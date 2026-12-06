@@ -3,25 +3,19 @@
 // written to src/render/cards/portraits/<id>.webp. Run again after a model changes; under the old repository's heavy
 // queue (a browser on the GPU):
 //   node tools/look/portraits.mjs
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite';
-import { chromium } from 'playwright';
+import { launchBrowser, startVite } from '../lib/lookPage.mjs';
 
 process.chdir(fileURLToPath(new URL('../..', import.meta.url)));
 const OUT = 'src/render/cards/portraits';
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const server = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'error' });
-await server.listen();
-const browser = await chromium.launch({
-  headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'],
-});
+const { server, origin } = await startVite({ config: true });
+const browser = await launchBrowser();
 try {
   const tab = await browser.newPage({ viewport: { width: 1100, height: 700 } });
   tab.on('pageerror', e => console.error(`[page] ${String(e)}`));
   tab.on('console', m => { if (m.type() === 'error' || process.env.LOOK_DEBUG) console.error(`[page] ${m.text()}`); });
-  await tab.goto(`${server.resolvedUrls.local[0]}look/portraits.html`, { waitUntil: 'load', timeout: 120000 });
+  await tab.goto(`${origin}look/portraits.html`, { waitUntil: 'load', timeout: 120000 });
   const shots = await tab.evaluate(() => window.__portraits);
   mkdirSync(OUT, { recursive: true });
   for (const [id, url] of Object.entries(shots)) {

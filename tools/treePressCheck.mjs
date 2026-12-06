@@ -9,28 +9,25 @@
 // non-zero if a check fails.
 //
 //   node tools/treePressCheck.mjs <out folder> [WxH, 1280x720]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { AWAKE_FLAGS, WEBGPU_FLAG, launchBrowser, seedSave, startVite } from './lib/lookPage.mjs';
 
 const out = process.argv[2], [W, H] = (process.argv[3] ?? '1280x720').split('x').map(Number);
 if (!out) throw new Error('treePressCheck: node tools/treePressCheck.mjs <out folder> [WxH]');
 mkdirSync(out, { recursive: true });
 /** A save with the LIGHT owned and none of its tree: the owner's case. */
 const SAVE = { version: 1, currency: 2000, unlocked: ['hog', 'light'], missions: { 'geisa-1': { won: true, stars: [true, true, false], bestKills: 900 } } };
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5394, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const base = `http://127.0.0.1:${server.httpServer.address().port}/look/game.html`;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-webgpu', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const { server, origin } = await startVite({ port: 5394 });
+const base = `${origin}look/game.html`;
+const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG]);
 const report = { checks: {}, samples: {}, frames: [], errors: [] };
 let ok = true;
 const check = (name, isOk, what) => { report.checks[name] = { ok: isOk, ...what }; if (!isOk) ok = false; };
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => report.errors.push(String(e)));
-  await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, SAVE);
+  await seedSave(page, SAVE, { clear: false });
   await page.goto(base, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   const tree = () => page.evaluate(() => window.__table.tree?.() ?? null);

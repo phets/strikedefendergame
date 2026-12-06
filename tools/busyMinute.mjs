@@ -10,22 +10,15 @@
 //   BUSY_ALLOC=<file.json>: a sampling heap profile of the minute (what allocates, for the collector's pauses)
 //   BUSY_SHOTS=<prefix>: screenshots at BUSY_SHOT_AT seconds (default 9,16,24: several hits at once), <prefix>-<s>s.png
 //   (a shots run: its frame times are disturbed by the shots)
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { closeSync, openSync, writeFileSync, writeSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const [W, H] = (process.argv[2] ?? '1920x1080').split('x').map(Number), SECONDS = Number(process.argv[3] ?? 60);
 // (BUSY_DEV=1: the source served by vite instead, unminified, for the profile's names.)
 const dev = process.env.BUSY_DEV ? await (await import('vite')).createServer({ server: { port: 0 }, logLevel: 'error' }) : null;
 if (dev) await dev.listen();
-const url = dev ? `${dev.resolvedUrls.local[0]}look/game.html?mission=geisa-1` : `${pathToFileURL(resolve(process.env.BUSY_FILE ?? 'dist/strikedefendergame-look.html')).href}?mission=geisa-1`;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({
-  headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling', '--disable-gpu-vsync', '--disable-frame-rate-limit'],
-});
+const url = dev ? `${dev.resolvedUrls.local[0]}look/game.html?mission=geisa-1` : `${lookFileUrl(process.env.BUSY_FILE ?? 'dist/strikedefendergame-look.html')}?mission=geisa-1`;
+const browser = await launchBrowser([...AWAKE_FLAGS, ...UNCAPPED_FLAGS, COVERED_AWAKE_FLAG]);
 /** The strikes of the minute: which type, first at (s), then every (s). */
 const PLAN = [['hog', 1, 10], ['buff', 3, 20], ['pig', 6, 15]];
 let code = 0;

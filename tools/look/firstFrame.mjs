@@ -5,20 +5,14 @@
 //
 //   node tools/look/firstFrame.mjs <file.html> [runs] [mission]
 // (The page opened on a mission, Geisa's first by default: opened bare it shows the chapter screen and never plays.)
-import { existsSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { statSync } from 'node:fs';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from '../lib/lookPage.mjs';
 
 const [file = 'dist/strikedefendergame-look.html', runs = '2', mission = 'geisa-1'] = process.argv.slice(2);
-const url = `${pathToFileURL(resolve(file)).href}?mission=${encodeURIComponent(mission)}`;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
+const url = lookFileUrl(file, `mission=${encodeURIComponent(mission)}`);
 const times = [];
 for (let k = 0; k < Number(runs); k++) {
-  const browser = await chromium.launch({
-    headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-    args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
-  });
+  const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     const t0 = Date.now();

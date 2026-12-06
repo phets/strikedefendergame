@@ -7,22 +7,19 @@
 //   WORLD_QUERY=rung=5: the page asked for one rung (a laptop's warm-up: its likely rungs)
 //   WORLD_PROFILE=<file.cpuprofile>: a sampling CPU profile of the build
 //   WORLD_TRIPS=3: the world built and freed that many times, the renderer's GPU memory read after each (a leak check)
-import { existsSync, writeFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { createServer } from 'vite';
+import { AWAKE_FLAGS, UNCAPPED_FLAGS, launchBrowser, startVite } from './lib/lookPage.mjs';
 
 const [area = 'pointalpha-1985', patch = 'patch-geisa'] = process.argv.slice(2);
-const server = await createServer({ server: { port: 0 }, logLevel: 'error' });
-await server.listen();
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
+const { server, origin } = await startVite({ config: true });
+const browser = await launchBrowser([...AWAKE_FLAGS, ...UNCAPPED_FLAGS]);
 let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.goto(`${server.resolvedUrls.local[0]}look/game.html${process.env.WORLD_QUERY ? `?${process.env.WORLD_QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html${process.env.WORLD_QUERY ? `?${process.env.WORLD_QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   await page.waitForTimeout(2000);
   const prof = process.env.WORLD_PROFILE, cdp = prof ? await page.context().newCDPSession(page) : null;

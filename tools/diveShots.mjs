@@ -4,19 +4,16 @@
 // frames each, the GPU waited for: the step's cost), then the battle's first frames after the hand-over.
 //
 //   node tools/diveShots.mjs <out folder> [mission, geisa-1] [query, e.g. rung=6] [W x H]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { UNCAPPED_FLAGS, launchBrowser, startVite } from './lib/lookPage.mjs';
 
 const out = process.argv[2], id = process.argv[3] ?? 'geisa-1', query = process.argv[4] ?? '';
 const [W, H] = (process.argv[5] ?? '1280x720').split('x').map(Number);
 if (!out) throw new Error('diveShots: node tools/diveShots.mjs <out folder> [mission] [query] [WxH]');
 mkdirSync(out, { recursive: true });
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5393, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
+const { server, origin } = await startVite({ port: 5393 });
+const browser = await launchBrowser(UNCAPPED_FLAGS);
 const report = { query, steps: [], table: null, battle: null, errors: [] };
 let code = 0;
 try {
@@ -47,7 +44,7 @@ try {
   const won = (process.env.DIVE_WON ?? '').split(',').filter(Boolean), save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(won.map(m => [m, { won: true, stars: [true, true, true], bestKills: 10 }])) };
   await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); if (Object.keys(s.missions).length) localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
   if (process.env.DIVE_LAY) { const c = await page.context().newCDPSession(page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 100 }); c.on('Profiler.consoleProfileFinished', e => writeFileSync(process.env.DIVE_LAY, JSON.stringify(e.profile))); }
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   await page.evaluate(m => { window.__table.paces(); window.__table.pick(m); }, id);
   await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 500 });

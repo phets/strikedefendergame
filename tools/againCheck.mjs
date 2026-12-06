@@ -10,11 +10,10 @@
 // AGAIN_ROUTE=pause: each again by the owner's steps of 2026-11-28 (a strike flown, then the pause menu's "again").
 //
 //   node tools/againCheck.mjs <out folder> [query, rung=4] [agains, 3] [mission, luebeck-1]
-import { existsSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
 import sharp from 'sharp';
-import { createServer } from 'vite';
+import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
 
 /** The largest mean difference allowed between a battle after "again" and the fresh one, of 255 per channel (the same
  * battle again differs by 0.1 to 0.2, its smoke; drawn at the table's size instead of its rung's, by 1.9). */
@@ -24,12 +23,9 @@ const SKY = { left: 0, top: 0, width: 1280, height: 140 };
 const out = process.argv[2], query = process.argv[3] ?? 'rung=4', agains = Number(process.argv[4] ?? 3), mission = process.argv[5] ?? 'luebeck-1';
 if (!out) throw new Error('againCheck: node tools/againCheck.mjs <out folder> [query] [agains]');
 mkdirSync(out, { recursive: true });
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
-const won = { won: true, stars: [true, true, true], bestKills: 10 };
-const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1', 'luebeck-2'].map(id => [id, won])) };
+const { server, origin } = await startVite();
+const browser = await launchBrowser(AWAKE_FLAGS);
+const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1', 'luebeck-2']);
 const fails = [];
 /** The mean difference of two pictures, of 255 per channel. */
 async function differenceOf(a, b, region) {
@@ -69,8 +65,8 @@ try {
       return b;
     };
   });
-  await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
+  await seedSave(page, save);
+  await page.goto(`${origin}look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   const mb = () => page.evaluate(() => ({ mb: Math.round((globalThis.__gpu?.bytes ?? 0) / 1e6), peakMb: Math.round((globalThis.__gpu?.peak ?? 0) / 1e6), rung: window.__look?.rung ?? null }));
   /** The battle running: its camera tilted to the horizon, held paused, pictured as `name`. */

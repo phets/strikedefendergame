@@ -9,15 +9,14 @@
 //   glass), a key up, down and lit, and the scanlines' tile: src/ui/styles/console/plates/*.png.
 //
 //   node tools/consoleBake.mjs
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
+import { launchBrowser } from './lib/lookPage.mjs';
 
 const FROM = 'src/render/cards/portraits', TO = 'src/ui/styles/console';
 mkdirSync(join(TO, 'portraits'), { recursive: true });
 mkdirSync(join(TO, 'plates'), { recursive: true });
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}) });
+const browser = await launchBrowser([], { gpu: false });
 
 /** A portrait on phosphor (run in the page): the picture `url` drawn small and a little soft, its light spread over the
  * tube's few levels by an ordered dither, its outline at full light; one PNG a colour (the ramp from the phosphor's

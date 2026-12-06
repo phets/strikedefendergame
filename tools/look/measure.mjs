@@ -4,24 +4,17 @@
 //   node tools/look/measure.mjs <page, e.g. look/step0.html> <out.png> [width height]
 // For a page that will not get ready: LOOK_DEBUG=1 prints its console and failed requests, LOOK_EVAL=<expression> prints
 // what it evaluates to on the loaded page, LOOK_TIMEOUT=<ms> bounds the wait (300000).
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite';
-import { chromium } from 'playwright';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, startVite } from '../lib/lookPage.mjs';
 
 // The arguments after the script (run as `node measure.mjs ...`, or imported by `node -e`, where they start one sooner).
 const args = process.argv.slice(process.argv[1]?.endsWith('measure.mjs') ? 2 : 1);
 const [page = 'look/step0.html', out = 'look.png', w = '2560', h = '1440'] = args;
 // Vite serves the repository this script lives in, wherever it is run from.
 process.chdir(fileURLToPath(new URL('../..', import.meta.url)));
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const server = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'error' });
-await server.listen();
-const url = `${server.resolvedUrls.local[0]}${page}`;
-const browser = await chromium.launch({
-  headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling', '--enable-unsafe-webgpu-timestamp-queries'],
-});
+const { server, origin } = await startVite({ config: true });
+const url = `${origin}${page}`;
+const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG, '--enable-unsafe-webgpu-timestamp-queries']);
 const errors = [];
 try {
   const tab = await browser.newPage({ viewport: { width: Number(w), height: Number(h) } });

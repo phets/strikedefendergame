@@ -8,9 +8,9 @@
  * @module
  */
 import { build } from 'esbuild';
-import { chromium } from 'playwright';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { launchBrowser } from './lib/lookPage.mjs';
 
 const out = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'release/audio';
 if (!process.argv.includes('--levels')) mkdirSync(out, { recursive: true });
@@ -130,8 +130,7 @@ window.renderAll = async () => ({
 `;
 const bundle = await build({ stdin: { contents: entry, resolveDir: join(process.cwd(), 'tools'), loader: 'ts' }, bundle: true, write: false, format: 'iife' });
 // The installed Chrome in headless mode, muted (as tools/smoke.mjs): nothing is played aloud.
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, args: ['--mute-audio'], ...(CHROME ? { executablePath: CHROME } : {}) });
+const browser = await launchBrowser([], { gpu: false });
 try {
   const page = await browser.newPage();
   await page.setContent('<html><body></body></html>');

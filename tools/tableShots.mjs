@@ -12,10 +12,9 @@
 //           (the HOG's next lens picked, then bought), each dropped again; the frame times beside the same table with no tree up (TREE_ONLY=viper,hog: those only).
 //
 //   node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs, e.g. 0,3,4,5,6,7] [W x H]
-import { existsSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { AWAKE_FLAGS, UNCAPPED_FLAGS, WEBGPU_FLAG, launchBrowser, startVite } from './lib/lookPage.mjs';
 
 const out = process.argv[2], what = (process.argv[3] ?? 'stills,motion,rungs').split(','), rungs = (process.argv[4] ?? '0,3,4,5,6,7').split(',').map(Number);
 const [W, H] = (process.argv[5] ?? '1280x720').split('x').map(Number);
@@ -23,11 +22,9 @@ if (!out) throw new Error('tableShots: node tools/tableShots.mjs <out folder> [s
 mkdirSync(out, { recursive: true });
 // The lead's worst case: 7 of 12 stars, 690 to spend, the viper and the heavy battery bought, NIGHTFALL next.
 const SEEDED = process.env.TABLE_SEED ? JSON.parse(process.env.TABLE_SEED) : { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': { won: true, stars: [true, true, true], bestKills: 900 }, 'geisa-2': { won: true, stars: [true, true, false], bestKills: 1200 }, 'geisa-3': { won: true, stars: [true, false, true], bestKills: 1500 } } };
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5392, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const base = `http://127.0.0.1:${server.httpServer.address().port}/look/game.html`;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--enable-precise-memory-info', '--js-flags=--expose-gc', '--enable-unsafe-webgpu', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', ...(what.includes('pace') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] });
+const { server, origin } = await startVite({ port: 5392 });
+const base = `${origin}look/game.html`;
+const browser = await launchBrowser([...AWAKE_FLAGS, '--enable-precise-memory-info', '--js-flags=--expose-gc', WEBGPU_FLAG, ...(what.includes('pace') ? UNCAPPED_FLAGS : [])]);
 
 /** A page on the chapter screen with `save` (none: a new game), `query` added. */
 async function open(save, query = '') {

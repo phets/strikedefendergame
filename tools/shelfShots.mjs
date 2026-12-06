@@ -4,19 +4,12 @@
 // Pictured whole and the shelf close up, at 1920 × 1080 and 1366 × 768; first the store, opened from an empty stand.
 //
 //   node tools/shelfShots.mjs <prefix>     writes <prefix>-<w>.png and <prefix>-<w>-shelf.png
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const prefix = process.argv[2];
 if (!prefix) throw new Error('shelfShots: node tools/shelfShots.mjs <prefix>');
-const file = pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html')).href;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({
-  headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
-});
+const file = lookFileUrl(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html');
+const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 /** The stars staged: the win open, one met, one failed, one open. */
 const STARS = [
   { id: 'win', picto: 'cond-position', label: 'HOLD', target: 'TO END', now: '2/6', state: 'open' },

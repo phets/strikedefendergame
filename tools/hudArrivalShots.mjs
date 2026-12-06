@@ -8,7 +8,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { AWAKE_FLAGS, WEBGPU_FLAG, launchBrowser } from './lib/lookPage.mjs';
 
 const out = process.argv[2];
 if (!out) throw new Error('hudArrivalShots: node tools/hudArrivalShots.mjs <out folder>');
@@ -17,8 +17,7 @@ if (!existsSync(PAGE)) throw new Error('hudArrivalShots: no dist/strikedefenderg
 /** The frames kept: every STEP_MS, from BEFORE_MS before each moment to its span after. */
 const STEP_MS = 50, BEFORE_MS = 100, SPANS = { arrive: 750, leave: 1300 };
 const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': { won: true, stars: [true, true, true], bestKills: 900 } } };
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-webgpu', '--allow-file-access-from-files', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG, '--allow-file-access-from-files']);
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => console.error(`hudArrivalShots: page error: ${String(e).slice(0, 200)}`));

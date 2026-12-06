@@ -5,11 +5,11 @@
 //
 //   node tools/rungGpu.mjs <out json> [WxH, 1920x1080] [mission, geisa-1] <query> [query ...]
 //   e.g. node tools/rungGpu.mjs dist/fxaa.json 1920x1080 geisa-1 rung=5 rung=6
-import { existsSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, WEBGPU_FLAG, launchBrowser } from './lib/lookPage.mjs';
 
 const [out, size = '1920x1080', mission = 'geisa-1', ...queries] = process.argv.slice(2);
 if (!out || !queries.length) throw new Error('rungGpu: node tools/rungGpu.mjs <out json> [WxH] [mission] <query> [query ...]');
@@ -17,11 +17,10 @@ const [W, H] = size.split('x').map(Number), SAMPLES = 240;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** The cameras: the play camera as it starts, then nearer and lower over the same point (distance share, tilt). */
 const VIEWS = { play: null, near: { share: 0.45, el: 0.42 }, low: { share: 0.25, el: 0.22 } };
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const server = await createServer({ root: ROOT, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
 await server.listen();
 const base = `http://127.0.0.1:${server.httpServer.address().port}`;
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling', '--enable-unsafe-webgpu', '--enable-dawn-features=allow_unsafe_apis', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
+const browser = await launchBrowser([...AWAKE_FLAGS, ...UNCAPPED_FLAGS, COVERED_AWAKE_FLAG, WEBGPU_FLAG, '--enable-dawn-features=allow_unsafe_apis']);
 const report = { size, mission, samples: SAMPLES, runs: [] };
 const stats = a => { const s = [...a].sort((p, q) => p - q); return { median: +s[Math.floor(s.length / 2)].toFixed(3), p90: +s[Math.floor(s.length * 0.9)].toFixed(3) }; };
 try {

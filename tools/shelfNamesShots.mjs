@@ -5,19 +5,12 @@
 // read from the shelf's own window.__shelf (src/ui/shelf/shelf.ts) are printed beside the pictures.
 //
 //   node tools/shelfNamesShots.mjs <prefix>     writes <prefix>-<moment>.png
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const prefix = process.argv[2];
 if (!prefix) throw new Error('shelfNamesShots: node tools/shelfNamesShots.mjs <prefix>');
-const file = pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html')).href;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({
-  headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
-});
+const file = lookFileUrl(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html');
+const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 const W = 1366, H = 768, SH = Math.round(H * 0.22);
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
