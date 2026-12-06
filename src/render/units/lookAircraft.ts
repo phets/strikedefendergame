@@ -19,6 +19,7 @@ import { createGltfLoader } from '../core/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
 import { aircraftSkin, glassUnderSky } from './aircraftSkin';
 import { modelOf } from './modelIds';
+import { holdStill } from '../core/stillMatrices';
 import type { MetresPerPx } from '../types';
 
 export { MODEL_OF, modelOf } from './modelIds';
@@ -112,6 +113,8 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
         r.visible = false;
         spins.splice(spins.indexOf(r), 1);
       }
+      // (Its parts never move but its rotors: held still (stillMatrices.ts), the root too, composed where it is placed.)
+      holdStill(root, o => spins.includes(o));
       root.visible = false;
       scene.add(root);
       return { root, levels, stores, spins, heading: NaN };
@@ -138,6 +141,7 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
     one.root.position.set(a.x, a.z, -a.y);
     one.root.quaternion.setFromEuler(e.set(pitch, -a.heading, -bank, 'YXZ'));
     one.root.scale.setScalar(size / real);
+    one.root.updateMatrix();
     one.root.visible = true;
     // Its spent stores hidden: a store shows while its weapon has at least its round left.
     const view = s.hud?.assets.find(v => v.spec.id === a.asset);
