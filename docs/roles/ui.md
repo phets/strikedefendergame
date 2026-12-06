@@ -32,6 +32,31 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-06): one key registry, Wave 2 lane B (UI-B7, C20)
+
+Every key the game listens for goes through `src/ui/keymap.ts` (a pure refactor: no key changed). `KEYMAP` is the one
+list: each listener's row (its id, the screens it lives in, its codes, the rows it shares a code with on purpose), in
+the order a key is offered. The `first` rows hear a key before anything else on the page and may take it (`down`
+returns true: nothing later hears it); the `last` rows hear it after the page's elements. A screen binds its keys with
+`bindKeys(id, listener, signal)`; the set-up order no longer matters (a drag's Escape beats the panels' because its row
+comes first, not because `app.ts` set it up first).
+
+- **The listeners**, each a named handler next to its screen: `audioKeys` (src/audio/audioKeys.ts), `dragKeys`
+  (orderInput), `storeKeys` and `shelfKeys` (shelf/shelfKeys.ts), `graphicsKeys`, `pauseKeys`, `balanceKeys`,
+  `styleKeys`, `tableKeys` (table/tableKeys.ts), `panKeys` (camera), `watchKeys` (stopwatchInput), `chapterKeys`
+  (outer/chapterKeys.ts); the trial page's P inline in `lookGame.ts`.
+- **A new key:** add its code to its row (or a new row where its order puts it), and name in `shares` every row of the
+  same screen acting on the same code on purpose. `tests/keymap.test.ts` fails on an undeclared clash, an Alt key, or a
+  `keydown`/`keyup` listener anywhere but the registry (the balance table's element guard excepted).
+- **The key table:** `tests/keyTable.test.ts`, a row per key, screen and state (what each listener does, in order, and
+  whether the default is prevented), run in the old set-up order and through the registry bound in reverse. Change a
+  key's behaviour there first.
+- **Traps:** every key starts the sound, even one a panel takes (the sound's row is first). A key typed in the balance
+  table reaches the `first` rows (M still mutes, Escape still opens the pause panel) but never the `last` ones. Enter's
+  release always reaches the pause panel (a no-op with nothing held). The table screen's keys are never unbound (one
+  table a page; they do nothing while it is not drawn). The registry is one per window (`WeakMap`): a test's stand-in
+  window gets its own.
+
 ## Current state (2026-12-06): the table screen split, Wave 1 lane 3
 
 The code review's plan (`review-ui.md` section 2, TS-1 to TS-6) moved the first half of the 955-line `tableScreen`
@@ -96,7 +121,7 @@ Pure refactors, nothing on screen changed (the owner's "Go with wave 1", 2026-12
   The shot tools serve or open the worktree they run in: run them from the worktree (`bash -c "cd <worktree> && ..."`
   through the heavy queue), not from MERGE. They aren't repeatable run to run (wall-clock time on the dial): compare
   by eye, prove sameness with tests.
-- **Left for later waves:** the shared hit button and overlay card (UI-B4, UI-B5), the key registry (UI-B7), and the
+- **Left for later waves:** the shared hit button and overlay card (UI-B4, UI-B5), and the
   owner's morning question on the result sheet's time (59.6 s reads 0:00, `mmssRound`).
 
 ## Earlier state (2026-11-30)

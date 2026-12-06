@@ -5,6 +5,8 @@
  *
  * @module
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { KEYMAP, SCREENS, keyRegistry, type KeyOwner, type KeyRow } from '../src/ui/keymap';
 import { fakePage } from './support/keyPage';
@@ -36,6 +38,13 @@ describe('the key map', () => {
       }
     }
     expect(clashes).toEqual([]);
+  });
+
+  it('is the only listener of the page\'s keys (the balance table keeps its own element\'s)', () => {
+    const files = (readdirSync('src', { recursive: true }) as string[]).filter(f => /\.ts$/.test(f)).map(f => join('src', f).replace(/\\/g, '/'));
+    const listening = files.filter(f => /addEventListener\(\s*['"]key(down|up|press)['"]/.test(readFileSync(f, 'utf8')));
+    expect(listening.sort()).toEqual(['src/ui/balancePanel.ts', 'src/ui/keymap.ts']);
+    expect(readFileSync('src/ui/balancePanel.ts', 'utf8')).toMatch(/host\.addEventListener\('keydown', e => e\.stopPropagation\(\)\)/);
   });
 
   it('uses no Alt key', () => {
