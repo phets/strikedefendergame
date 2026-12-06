@@ -16,14 +16,12 @@ import type { LoosePuff } from '../units/smoke';
 import { landmarkLook, landmarkRuin, moundMaterial } from './landmarkRuin';
 import { isInside } from './ruinPlan';
 import { ownOf, playBaked, standBaked, type BakedFall } from './landmarkBakes';
+import { sineHash } from '../hash';
 
 /** The fall: how long it sinks, s; how far it shakes, m; the mound's height over the landmark's, at least, at most, m. */
 export const FALL = { s: 3.2, shake: 0.35, mound: 0.22, least: 1.5, most: 7 } as const;
 /** The dust: its puffs, their size from and to, m, how long it hangs, s, how fast it rises, m/s, its colour and density. */
 const DUST = { puffs: 40, from: 6, to: 30, s: 11, rise: 1.1, colour: [0.52, 0.49, 0.44], density: 0.8 } as const;
-
-/** A seeded number, 0 to 1. */
-const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 /** A rubble mound on footprint `ring` ([x, y] in the area's frame), `height` m at its crest: a grid of CELL m over the
  * footprint, each point raised by its distance in from the outline (a heap, its top uneven by `seed`), each on the drawn
@@ -48,7 +46,7 @@ export function rubbleMound(ring: readonly (readonly [number, number])[], height
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * CELL, y = y0 + j * CELL, k = j * nx + i, u = inward[k]! / deepest;
     // (A heap: steep at its edge, rounded over its top, broken by blocks a metre or two across.)
-    const lump = u > 0 ? (0.75 + 0.5 * hash(i * 1.3 + seed, j * 0.7)) : 0, h = height * Math.sqrt(u) * lump;
+    const lump = u > 0 ? (0.75 + 0.5 * sineHash(i * 1.3 + seed, j * 0.7)) : 0, h = height * Math.sqrt(u) * lump;
     pos.set([x, groundAt(x, y) + h - (u > 0 ? 0 : 0.3), -y], 3 * k);
     if (i < nx - 1 && j < ny - 1 && (u > 0 || inward[k + 1]! > 0 || inward[k + nx]! > 0 || inward[k + nx + 1]! > 0)) idx.push(k, k + 1, k + nx, k + 1, k + nx + 1, k + nx);
   }
@@ -132,14 +130,14 @@ export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y
         } else {
           // The landmark sinks, shaking, eased in, and is gone once under; the mound rises out of the ground as it sinks.
           q.f.object.position.y = q.y0 - drop * q.tall * 1.05;
-          q.f.object.position.x = q.x0 + (hash(t * 40, 1) - 0.5) * 2 * FALL.shake * (1 - u);
+          q.f.object.position.x = q.x0 + (sineHash(t * 40, 1) - 0.5) * 2 * FALL.shake * (1 - u);
           q.f.object.visible = u < 1;
           q.mound.position.y = -(1 - drop) * q.rise;
         }
         if (t < 0.2 || t > DUST.s + 0.2) continue;
         const f = (t - 0.2) / DUST.s;
         for (let k = 0; k < DUST.puffs; k++) {
-          const a = hash(k, name.length) * 2 * Math.PI, w = hash(name.length, k), rr = q.at.r * (0.2 + 1.5 * w) * (0.5 + Math.sqrt(f));
+          const a = sineHash(k, name.length) * 2 * Math.PI, w = sineHash(name.length, k), rr = q.at.r * (0.2 + 1.5 * w) * (0.5 + Math.sqrt(f));
           dust.push({ x: q.at.x + Math.cos(a) * rr + 2.2 * t * 0.35, y: q.at.y + Math.sin(a) * rr + 1.1 * t * 0.35, z: q.at.z + 2 + DUST.rise * t * (0.4 + w), size: DUST.from + (DUST.to - DUST.from) * Math.sqrt(f), f, colour: DUST.colour, density: DUST.density * (1 - f) ** 0.7, seed: (a + w) % 1 });
         }
       }

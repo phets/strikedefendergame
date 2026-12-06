@@ -1,5 +1,5 @@
 /**
- * The HUD's feedback motions (a video game's interface): each cue of a frame (src/game/cues.ts) played once as one
+ * The HUD's feedback motions (a video game's interface): each cue of a frame (src/game/hudCues.ts) played once as one
  * motion, in the style in use. This module only puts a class on the thing concerned, or adds a short-lived thing (the
  * slip that marks a wave beaten); what moves, and for how long, is the style's (src/ui/feedback.css, timed by the
  * --kit-t-… tokens; a class comes off when its animation ends).
@@ -12,7 +12,7 @@
  *
  * @module
  */
-import type { Cue } from '../game/cues';
+import type { HudCue } from '../game/hudCues';
 import sheet from './feedback.css?inline';
 import tickGlyph from './glyphs/tick.svg?raw';
 import { useKit } from './kit';
@@ -70,7 +70,7 @@ export function feedback(host: HTMLElement = document.body) {
   useKit(host.appendChild(Object.assign(document.createElement('i'), { hidden: true })), { id: 'kit-feedback-sheet', sheet });
   return {
     /** Plays `cues`. */
-    play(cues: readonly Cue[]) {
+    play(cues: readonly HudCue[]) {
       for (const c of cues) {
         if (c.is === 'waveTick') flash(document.querySelector('.wave-strip'), 'tick');
         if (c.is === 'waveBeaten') passing(host, 'wave-slip', `<div class="slip"><span>WAVE</span><b>${c.wave}</b><i class="stamp">${tickGlyph}</i></div>`);

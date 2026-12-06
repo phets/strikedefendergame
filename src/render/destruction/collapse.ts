@@ -32,6 +32,7 @@ import { ringArea } from '../houses/houseShapes';
 import type { StagePose } from './houseStages';
 import type { FirePoint } from '../units/houseFlames';
 import { ONE_BLOW_S, loadStaged, sideOf, stagedClipAt, stagesOf, type StagedBakes, type StagedTimes } from './stagedFalls';
+import { sineHash } from '../hash';
 
 /** (For the measures: `?collapseOff=load,pool,pieces,dust,cover,heap,settle,warm,shadow,anim` leaves those parts out, one cost told from another;
  * `?collapseTiming` logs each bake's preparation.) */
@@ -570,13 +571,7 @@ function dustOf(p: Piece, a: number, dust: LoosePuff[], puffs: number): void {
   if (a < 0 || a > DUST.s) return;
   const f = a / DUST.s, spread = 0.6 + 0.8 * Math.sqrt(f), size = DUST.from + (DUST.to - DUST.from) * Math.sqrt(f), density = DUST.density * (1 - f) ** 0.7;
   for (let k = 0; k < puffs; k++) {
-    const u = seeded(k, p.x), w = seeded(k + 101, p.y), turn = u * Math.PI * 2, reach = p.r * (0.3 + 1.4 * w) * spread;
+    const u = sineHash(k, p.x), w = sineHash(k + 101, p.y), turn = u * Math.PI * 2, reach = p.r * (0.3 + 1.4 * w) * spread;
     dust.push({ x: p.x + Math.cos(turn) * reach + DUST.drift[0] * a, y: p.y + Math.sin(turn) * reach + DUST.drift[1] * a, z: p.z + 1 + DUST.rise * a * (0.4 + w), size, f, colour: DUST.colour, density, seed: (u + w) % 1 });
   }
-}
-
-/** A seeded number in 0 … 1 from a puff and a place. */
-function seeded(k: number, at: number): number {
-  const v = Math.sin(k * 12.9898 + at * 78.233) * 43758.5453;
-  return v - Math.floor(v);
 }

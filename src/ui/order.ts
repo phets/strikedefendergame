@@ -32,6 +32,7 @@ import { aimsOf, layPattern, offset, outlineOf, type Laid, type XY } from '../ru
 import { createRng } from '../rules/rng';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { callMarks } from './callMarks';
+import { mmssFloor } from './timeText';
 import { appear, marksNow, type MarkStyle } from './marks';
 import { chipMarks, countText, cursorRing, launchMarks, lossText, passMarks, placeWindow, pressRing, snapLine, tagMark, refusedMarks, slotMarks, targetMarks, warningMarks, windowMarks, type RefusedWhy } from './orderMarks';
 
@@ -119,9 +120,6 @@ function toSegment(p: { x: number; y: number }, a: { x: number; y: number }, b: 
   return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
 }
 
-/** Seconds as m:ss. */
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
-
 /** A screen point. */
 type Px = { x: number; y: number };
 
@@ -201,7 +199,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
   /** What the marks need of the view. */
   const v = { project: (p: { x: number; y: number; z: number }) => c.project(p), heightAt: (x: number, y: number) => c.heightAt(x, y), metresPerPx: (p: { x: number; y: number; z: number }) => c.metresPerPx(p), view: () => c.view() };
   /** The countdown as the style writes it: m:ss, or whole seconds. */
-  const time = (s: number) => (m.count.format === 'clock' || s >= 100 ? mmss(s) : `${Math.max(0, Math.ceil(s))} s`);
+  const time = (s: number) => (m.count.format === 'clock' || s >= 100 ? mmssFloor(s) : `${Math.max(0, Math.ceil(s))} s`);
 
   /** Which side of its call each countdown window stands on (by its key), kept from frame to frame so it does not flit. */
   const sides = new Map<string, number>();

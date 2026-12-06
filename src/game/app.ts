@@ -18,7 +18,7 @@ import { callEarly } from '../rules/earlyCall';
 import { dropPreview, cloneBattle, positionsOf, isPickable, placeIn, isLost, isReady, newBattle, orderStrike, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec } from '../rules/battle';
 import { battleRoutes, routesOnGround } from '../rules/mission';
 import { sharedShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
-import { cuesOf, type StarView } from './cues';
+import { cuesOf, type StarView } from './hudCues';
 import { hudModel, type HudModel } from './hudModel';
 import { economySvg } from '../ui/economy';
 import { rearmOf } from '../rules/rearm';
@@ -568,7 +568,7 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
     // No words: the time, a pause sign, the speed.
     watch.update(battle.time, isLost(battle), hud);
     panel.update(clock.isPaused);
-    // The moments the HUD answers with a motion (src/game/cues.ts), played once each.
+    // The moments the HUD answers with a motion (src/game/hudCues.ts), played once each.
     motions.play(cuesOf(lastHud, hud, met));
     lastHud = hud;
     frames++;

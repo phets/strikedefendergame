@@ -18,8 +18,8 @@
 import type { HudModel } from './hudModel';
 import type { StarView } from './starView';
 
-/** One cue. */
-export type Cue =
+/** One of the HUD's cues. */
+export type HudCue =
   | { is: 'moneyIn'; amount: number }
   | { is: 'ready'; id: string; isFirst: boolean }
   | { is: 'bought'; id: string }
@@ -46,8 +46,8 @@ const pipsOf = (hold: number) => Math.floor(Math.max(0, Math.min(1, hold)) * HOL
 
 /** The cues between frame `prev` (null on the first) and frame `next`. `met` holds the assets already seen ready in
  * this mission and is kept up here (the caller keeps it for the mission). */
-export function cuesOf(prev: HudModel | null, next: HudModel, met: Set<string>): Cue[] {
-  const cues: Cue[] = [];
+export function cuesOf(prev: HudModel | null, next: HudModel, met: Set<string>): HudCue[] {
+  const cues: HudCue[] = [];
   const before = new Map((prev?.assets ?? []).map(a => [a.spec.id, a.state.kind]));
   for (const a of next.assets) {
     const was = before.get(a.spec.id);

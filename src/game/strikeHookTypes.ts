@@ -6,7 +6,7 @@
  */
 import type { StagePose } from '../render/destruction/houseStages';
 import type { CameraState, FallenPose } from '../render/view';
-import type { Cue, StarView } from './cues';
+import type { HudCue, StarView } from './hudCues';
 
 /** What the smoke check reads and does (window.__strike). */
 export interface StrikeHook {
@@ -37,8 +37,8 @@ export interface StrikeHook {
   /** The buildings brought down so far (Battle.fallen, as the picture is given them). */
   fallen(): readonly FallenPose[];
   stageForecast(loss: number | null): void;
-  /** For the HUD's pictures: plays one of the feedback's cues (src/game/cues.ts). */
-  playCue(cue: Cue): void;
+  /** For the HUD's pictures: plays one of the feedback's cues (src/game/hudCues.ts). */
+  playCue(cue: HudCue): void;
   /** For the HUD's pictures: shows these stars on the shelf's pennants (none: the model's own again). */
   stageStars(stars: StarView[] | null): void;
   money(): number;

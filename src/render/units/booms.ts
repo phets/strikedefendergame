@@ -42,6 +42,7 @@ import type { FirePoint } from './houseFlames';
 import { set4, uploadUsed } from '../uploadUsed';
 import { BLAST_S, blasts, type BlastSheets } from './blast/blasts';
 import { drawSlick, slickAt, SLICK, type Slick, type SlickPaint } from './petrolSlick';
+import { sineHash } from '../hash';
 
 /** What struck. */
 type Kind = 'gun' | 'missile' | 'light' | 'bomb' | 'heavy' | 'carpet';
@@ -84,9 +85,6 @@ const WRECK_FIRE = { spread: 2.4, lift: 1.2 } as const;
 const MAX = { fire: 1200, glow: 1600, top: 200, disc: 300, ring: 400, dirt: 400 } as const;
 /** The fireball's colours (linear, over 1 for the hot ones): white-hot, orange, dark red, black-brown smoke. */
 const HEAT = { white: [2.4, 1.4, 0.35], orange: [1.9, 0.34, 0.02], red: [0.5, 0.05, 0.0], smoke: [0.035, 0.028, 0.022] } as const;
-
-/** A seeded number in 0 … 1. */
-const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 /** One blast as the picture keeps it: where, when it goes off (its strike's ripple added), what struck, its seed. */
 interface Boom { x: number; y: number; z: number; t: number; kind: Kind; seed: number; isWreck?: boolean; isStruck?: boolean; isWet?: boolean; keepsColumn?: boolean }
@@ -186,17 +184,17 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       // A long line down the strafe: from its first hit through its last, stretched to GUN.m, GUN.hits at least.
       const last = hits[hits.length - 1]!, len = Math.max(1, Math.hypot(last.x - end.x, last.y - end.y)), ux = (last.x - end.x) / len, uy = (last.y - end.y) / len, span = Math.max(GUN.m, len);
       const n0 = Math.max(GUN.hits, group.length), sx = mx - (ux * span) / 2, sy = my - (uy * span) / 2;
-      hits = Array.from({ length: n0 }, (_, k) => { const a = (k + 0.5) / n0, side = (hash(k, my) - 0.5) * GUN.across; return { x: sx + ux * span * a - uy * side, y: sy + uy * span * a + ux * side }; });
+      hits = Array.from({ length: n0 }, (_, k) => { const a = (k + 0.5) / n0, side = (sineHash(k, my) - 0.5) * GUN.across; return { x: sx + ux * span * a - uy * side, y: sy + uy * span * a + ux * side }; });
     }
     if (kind === 'carpet') {
       // A wall down its line: from its first hit through its last, stretched to CARPET.m, CARPET.blasts at least.
       const last = hits[hits.length - 1]!, len = Math.max(1, Math.hypot(last.x - end.x, last.y - end.y)), ux = (last.x - end.x) / len, uy = (last.y - end.y) / len, span = Math.max(CARPET.m, len);
       const n0 = Math.max(CARPET.blasts, group.length), sx = mx - (ux * span) / 2, sy = my - (uy * span) / 2;
-      hits = Array.from({ length: n0 }, (_, k) => { const a = (k + 0.5) / n0, side = (hash(k, mx) - 0.5) * CARPET.across; return { x: sx + ux * span * a - uy * side, y: sy + uy * span * a + ux * side }; });
+      hits = Array.from({ length: n0 }, (_, k) => { const a = (k + 0.5) / n0, side = (sineHash(k, mx) - 0.5) * CARPET.across; return { x: sx + ux * span * a - uy * side, y: sy + uy * span * a + ux * side }; });
     }
     const t0 = group[0]!.t, key0 = `${t0}:${group[0]!.x}:${group[0]!.y}`;
     hits.forEach((h, k) => {
-      const seed = hash(h.x, h.y);
+      const seed = sineHash(h.x, h.y);
       // (A gun's hit on a vehicle: sparks and smoke off it at once.)
       const isStruck = kind === 'gun' && lastUnits.some(u => u.health > 0 && Math.hypot(u.x - h.x, u.y - h.y) < GUN.struck);
       kept.set(k === 0 ? key0 : `${key0}:${k}`, { x: h.x, y: h.y, z: heightAt(h.x, h.y), t: t0 + k * SIZE[kind].gap * (0.8 + 0.4 * seed), kind, seed, isStruck, isWet: isWater(h.x, h.y) });
@@ -245,13 +243,13 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     // The spark burst: bright sparks thrown out of the hit for a quarter of a second (more off a vehicle).
     const spk = b.isStruck ? GUN.sparks * 2 : GUN.sparks;
     if (age < 0.25) for (let k = 0; k < spk; k++) {
-      const h1 = hash(b.seed * 3 + k, 9.1), h2 = hash(k, b.seed * 5), rr = (2 + 6 * h2) * (age / 0.25), az = h1 * 2 * Math.PI;
+      const h1 = sineHash(b.seed * 3 + k, 9.1), h2 = sineHash(k, b.seed * 5), rr = (2 + 6 * h2) * (age / 0.25), az = h1 * 2 * Math.PI;
       sprite(glows, p.set(b.x + Math.cos(az) * rr, g + 1 + (3 + 5 * h1) * (age / 0.25), -(b.y + Math.sin(az) * rr)), 1.6, 2.6, 1.8, 0.7, 1 - age / 0.25, camera);
     }
     // The low dust, a few puffs a hit drifting downwind, joining into one long plume.
     if (age < GUN.plumeS) {
       const f = age / GUN.plumeS;
-      for (let k = 0; k < GUN.plume; k++) puffs.push({ x: b.x + WIND[0] * age * 0.7 + (hash(b.seed, k + 7) - 0.5) * 4, y: b.y + WIND[1] * age * 0.7 + (hash(k + 7, b.seed) - 0.5) * 4, z: g + 2 + 1.2 * age, size: 5 + 12 * Math.sqrt(f), f, colour: b.isWet ? [0.78, 0.81, 0.83] : [0.42, 0.36, 0.28], density: 0.45, seed: (b.seed + k * 0.29) % 1 });
+      for (let k = 0; k < GUN.plume; k++) puffs.push({ x: b.x + WIND[0] * age * 0.7 + (sineHash(b.seed, k + 7) - 0.5) * 4, y: b.y + WIND[1] * age * 0.7 + (sineHash(k + 7, b.seed) - 0.5) * 4, z: g + 2 + 1.2 * age, size: 5 + 12 * Math.sqrt(f), f, colour: b.isWet ? [0.78, 0.81, 0.83] : [0.42, 0.36, 0.28], density: 0.45, seed: (b.seed + k * 0.29) % 1 });
     }
     // On a vehicle: its smoke at once, dark, rising.
     if (b.isStruck && age < 4) for (let k = 0; k < 3; k++) { const f = age / 4; puffs.push({ x: b.x + WIND[0] * age * 0.5, y: b.y + WIND[1] * age * 0.5, z: g + 2 + 4 * age + k * 2, size: 3 + 6 * Math.sqrt(f), f, colour: [0.08, 0.075, 0.07], density: 0.8, seed: (b.seed + k * 0.41) % 1 }); }
@@ -289,7 +287,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       // 2. The fireball: its layers grow fast, roll up and darken; its hot core and its halo are light.
       const count = isLeast ? Math.min(3, S.layers) : S.layers;
       for (let j = 0; j < count; j++) {
-        const h1 = hash(b.seed * 31 + j, 1.7), h2 = hash(b.seed * 17 + j, 4.1), a = age - j * 0.035;
+        const h1 = sineHash(b.seed * 31 + j, 1.7), h2 = sineHash(b.seed * 17 + j, 4.1), a = age - j * 0.035;
         if (a < 0 || a > S.life) continue;
         const f = a / S.life, grow = 1 - (1 - Math.min(1, f * 3)) ** 3, size = D * (0.45 + 0.75 * grow) * (0.75 + 0.5 * h1);
         const rise = D * S.climb * (0.3 + 0.5 * f + 0.25 * h2) + D * 0.6 * S.climb * f * f;
@@ -312,7 +310,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     // 4. Debris on ballistic arcs (a gun's: ricochets, low and fast) and the dirt a gun's hit throws up.
     if (isFull && !b.isWreck) {
       for (let k = 0; k < S.debris; k++) {
-        const h1 = hash(b.seed * 13 + k, 2.3), h2 = hash(b.seed * 7 + k, 5.9), az = h1 * 2 * Math.PI, el = b.kind === 'gun' ? 0.15 + 0.35 * h2 : 0.8 + 0.6 * h2, v = S.speed * (0.5 + 0.7 * hash(k, b.seed));
+        const h1 = sineHash(b.seed * 13 + k, 2.3), h2 = sineHash(b.seed * 7 + k, 5.9), az = h1 * 2 * Math.PI, el = b.kind === 'gun' ? 0.15 + 0.35 * h2 : 0.8 + 0.6 * h2, v = S.speed * (0.5 + 0.7 * sineHash(k, b.seed));
         const at = (a: number): Xyz => ({ x: b.x + Math.cos(az) * Math.cos(el) * v * a, y: b.y + Math.sin(az) * Math.cos(el) * v * a, z: g + 1 + Math.sin(el) * v * a - 0.5 * 14 * a * a });
         const head = at(age);
         if (age > (b.kind === 'gun' ? 0.9 : 2.4) || head.z < g) continue;
@@ -327,7 +325,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
         const a = age - born;
         if (a > COLUMN.life) continue;
         const f = a / COLUMN.life, k = born / every;
-        puffs.push({ x: b.x + WIND[0] * a * 0.9 + (hash(b.seed, k) - 0.5) * 4, y: b.y + WIND[1] * a * 0.9 + (hash(k, b.seed) - 0.5) * 4, z: g + D * 0.4 + rise * a * (1 - 0.3 * f), size: D * width * (0.6 + 1.4 * Math.sqrt(f)), f, colour: [0.06, 0.055, 0.05], density: 0.6, seed: (b.seed + k * 0.137) % 1 });
+        puffs.push({ x: b.x + WIND[0] * a * 0.9 + (sineHash(b.seed, k) - 0.5) * 4, y: b.y + WIND[1] * a * 0.9 + (sineHash(k, b.seed) - 0.5) * 4, z: g + D * 0.4 + rise * a * (1 - 0.3 * f), size: D * width * (0.6 + 1.4 * Math.sqrt(f)), f, colour: [0.06, 0.055, 0.05], density: 0.6, seed: (b.seed + k * 0.137) % 1 });
       }
     }
     if (!isFull) return;
@@ -335,17 +333,17 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     // (None on water but a wreck's, still afloat: the owner's rule of 2026-11-30.)
     const fires = b.isWreck ? 2 : b.isWet ? 0 : S.fires;
     for (let k = 0; k < fires && age > 0.3 && age < FIRE_S; k++) {
-      const h1 = hash(b.seed * 5 + k, 3.3), h2 = hash(b.seed * 9 + k, 7.7), reach = b.isWreck ? WRECK_FIRE.spread * 2 : D * 0.7, fade = Math.min(1, (FIRE_S - age) / 3);
+      const h1 = sineHash(b.seed * 5 + k, 3.3), h2 = sineHash(b.seed * 9 + k, 7.7), reach = b.isWreck ? WRECK_FIRE.spread * 2 : D * 0.7, fade = Math.min(1, (FIRE_S - age) / 3);
       const fx = b.x + (h1 - 0.5) * reach, fy = b.y + (h2 - 0.5) * reach, foot = heightAt(fx, fy) + (b.isWreck ? WRECK_FIRE.lift : 0);
       const flick = 0.75 + 0.25 * Math.sin(time * 13 + k * 2.1) * Math.sin(time * 7.3 + h1 * 9), size = (5 + 5 * h2) * flick;
       groundFires.push({ x: fx, y: foot, z: -fy, size: size * 1.6, heat: 0.85 * fade });
     }
     if (!b.isWreck && !b.isWet && b.kind !== 'gun' && age > 0.8 && age < EMBERS.s) {
       for (let k = 0; k < EMBERS.n; k++) {
-        const h1 = hash(b.seed * 23 + k, 1.1), a = age - 0.8, top0 = D * (0.6 + 0.8 * h1);
+        const h1 = sineHash(b.seed * 23 + k, 1.1), a = age - 0.8, top0 = D * (0.6 + 0.8 * h1);
         const ez = g + top0 - a * (3 + 4 * h1);
         if (ez < g) continue;
-        sprite(glows, p.set(b.x + (h1 - 0.5) * D + WIND[0] * a, ez, -(b.y + (hash(k, b.seed) - 0.5) * D + WIND[1] * a)), 1.6, 2, 0.7, 0.15, 0.9 * (1 - a / (EMBERS.s - 0.8)), camera);
+        sprite(glows, p.set(b.x + (h1 - 0.5) * D + WIND[0] * a, ez, -(b.y + (sineHash(k, b.seed) - 0.5) * D + WIND[1] * a)), 1.6, 2, 0.7, 0.15, 0.9 * (1 - a / (EMBERS.s - 0.8)), camera);
       }
     }
   };
@@ -388,8 +386,8 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
         // (Its pop on the water a water blast too: drawn as a land one, it scattered ground fires over the water round
         // the wreck and threw a crown of dark earth jets, the "hair" round it, 2026-12-01. Its smoke column kept: the
         // wreck burns afloat as on land, the lead the same day.)
-        kept.set(`pop:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: hash(u.x, u.y), isWet: isWater(u.x, u.y), keepsColumn: true });
-        kept.set(`wreck:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: hash(u.y, u.x), isWreck: true, isWet: isWater(u.x, u.y) });
+        kept.set(`pop:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: sineHash(u.x, u.y), isWet: isWater(u.x, u.y), keepsColumn: true });
+        kept.set(`wreck:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: sineHash(u.y, u.x), isWreck: true, isWet: isWater(u.x, u.y) });
         // (Now and then, at the water, its fuel spilt and burning on the water as it pops.)
         const slick = slickAt(u.x, u.y, isWater, heightAt, slickChance);
         if (slick) slicks.set(u.id, { slick, t: time + POP_S + 0.3 });

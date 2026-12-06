@@ -1,3 +1,4 @@
+import { sineHash } from '../hash';
 /**
  * Where a fallen landmark's ruin lies (in the strike video game; pure, no three): the rubble kit's pieces (3D Models'
  * collapse bake: three rubble shapes, a roof tile, two wall pieces, a rafter) scattered over the footprint, heaped
@@ -32,9 +33,6 @@ interface RuinPiece { kind: KitKind; x: number; y: number; z: number; scale: num
 export interface Stub { ax: number; ay: number; bx: number; by: number; heights: number[]; thick: number; soot: number; pick: number }
 /** Each standing block of a broken wall, m. */
 const STUB_STEP = 0.6;
-
-/** A seeded number in 0 … 1. */
-const hash = (a: number, b: number): number => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 /** Whether (x, y) lies in `ring`. */
 export function isInside(ring: Ring, x: number, y: number): boolean {
@@ -83,12 +81,12 @@ function kindOf(u: number): KitKind {
 export function ruinPieces(ring: Ring, height: number, seed: number, most: number = SCATTER.most): RuinPiece[] {
   const m = measure(ring), n = Math.round(Math.min(most, SCATTER.most, Math.max(Math.min(SCATTER.least, most), m.area * SCATTER.perM2))), out: RuinPiece[] = [];
   for (let tries = 0, k = 0; out.length < n && tries < n * 40; tries++) {
-    const x = m.x0 + (m.x1 - m.x0) * hash(tries + seed, 1.7), y = m.y0 + (m.y1 - m.y0) * hash(tries + seed, 5.3), u = inwardOf(ring, x, y) / m.deepest;
+    const x = m.x0 + (m.x1 - m.x0) * sineHash(tries + seed, 1.7), y = m.y0 + (m.y1 - m.y0) * sineHash(tries + seed, 5.3), u = inwardOf(ring, x, y) / m.deepest;
     // (Heaped: a place near the outline kept less often than one in the middle.)
-    if (u <= 0 || hash(tries, seed + 9.1) > 0.3 + 0.7 * u) continue;
-    const kind = kindOf(hash(k, seed + 3.3)), [lo, hi] = SCATTER.scale[kind]!, r = hash(k, seed + 4.4), scale = lo + (hi - lo) * r * (0.6 + 0.4 * u);
+    if (u <= 0 || sineHash(tries, seed + 9.1) > 0.3 + 0.7 * u) continue;
+    const kind = kindOf(sineHash(k, seed + 3.3)), [lo, hi] = SCATTER.scale[kind]!, r = sineHash(k, seed + 4.4), scale = lo + (hi - lo) * r * (0.6 + 0.4 * u);
     const lying = kind >= 3, tilt = lying ? SCATTER.lying : Math.PI;
-    out.push({ kind, x, y, z: heapAt(ring, m.deepest, height, x, y) - SCATTER.sunk * scale * 0.5, scale, rx: (hash(k, seed + 6.6) - 0.5) * tilt, ry: hash(k, seed + 7.7) * Math.PI * 2, rz: (hash(k, seed + 8.8) - 0.5) * tilt, soot: 0.95 - 0.55 * u * hash(k, seed + 2.2), pick: hash(k, seed + 1.1) });
+    out.push({ kind, x, y, z: heapAt(ring, m.deepest, height, x, y) - SCATTER.sunk * scale * 0.5, scale, rx: (sineHash(k, seed + 6.6) - 0.5) * tilt, ry: sineHash(k, seed + 7.7) * Math.PI * 2, rz: (sineHash(k, seed + 8.8) - 0.5) * tilt, soot: 0.95 - 0.55 * u * sineHash(k, seed + 2.2), pick: sineHash(k, seed + 1.1) });
     k++;
   }
   return out;
@@ -101,11 +99,11 @@ function brokenWall(ax: number, ay: number, bx: number, by: number, high: number
   // (Ragged, not stepped: a walk that wanders a little block to block, now and then broken down by a fallen piece.)
   let walk = 1;
   for (let k = 0; k < steps; k++) {
-    walk = Math.min(1, Math.max(0.55, walk + (hash(k, seed) - 0.5) * 0.25));
-    const broken = hash(k, seed + 5) < 0.12 ? 0.55 : 1;
+    walk = Math.min(1, Math.max(0.55, walk + (sineHash(k, seed) - 0.5) * 0.25));
+    const broken = sineHash(k, seed + 5) < 0.12 ? 0.55 : 1;
     heights.push(Math.max(0.3, high * (1 - (falloff * k) / steps) * walk * broken));
   }
-  return { ax, ay, bx, by, heights, thick, soot: 0.55 + 0.4 * hash(seed, 3), pick: hash(seed, 7) };
+  return { ax, ay, bx, by, heights, thick, soot: 0.55 + 0.4 * sineHash(seed, 3), pick: sineHash(seed, 7) };
 }
 
 /** The stubs at `ring`'s sharpest corners: from each, a broken wall along both its walls, inside the outline. */
@@ -118,9 +116,9 @@ export function cornerStubs(ring: Ring, seed: number): Stub[] {
   }
   const out: Stub[] = [];
   for (const { k } of corners.sort((a, b) => b.turn - a.turn).slice(0, STUB.corners)) {
-    const [x, y] = ring[k]!, high = STUB.height[0] + (STUB.height[1] - STUB.height[0]) * hash(k, seed);
+    const [x, y] = ring[k]!, high = STUB.height[0] + (STUB.height[1] - STUB.height[0]) * sineHash(k, seed);
     for (const other of [ring[(k + n - 1) % n]!, ring[(k + 1) % n]!]) {
-      const dx = other[0] - x, dy = other[1] - y, d = Math.hypot(dx, dy) || 1, len = Math.min(d * STUB.wallShare, STUB.length[0] + (STUB.length[1] - STUB.length[0]) * hash(k + other[0], seed));
+      const dx = other[0] - x, dy = other[1] - y, d = Math.hypot(dx, dy) || 1, len = Math.min(d * STUB.wallShare, STUB.length[0] + (STUB.length[1] - STUB.length[0]) * sineHash(k + other[0], seed));
       // (Set in by half its thickness, so it stands on the footprint, not beside it.)
       const ix = (-dy / d) * STUB.thick * 0.5, iy = (dx / d) * STUB.thick * 0.5, side = isInside(ring, x + dx * 0.5 / d + ix, y + dy * 0.5 / d + iy) ? 1 : -1;
       out.push(brokenWall(x + ix * side, y + iy * side, x + (dx / d) * len + ix * side, y + (dy / d) * len + iy * side, high, STUB.thick, seed + k * 7 + other[1]));
@@ -133,9 +131,9 @@ export function cornerStubs(ring: Ring, seed: number): Stub[] {
  * m, ragged along their tops, one of them broken low. */
 export function towerBase(cx: number, cy: number, side: number, turn: number, seed: number): Stub[] {
   const h = side / 2 - TOWER.thick / 2, c = Math.cos(turn), s = Math.sin(turn), at = (u: number, v: number): [number, number] => [cx + u * c - v * s, cy + u * s + v * c];
-  const corners = [at(-h, -h), at(h, -h), at(h, h), at(-h, h)], low = Math.floor(hash(seed, 11) * 4);
+  const corners = [at(-h, -h), at(h, -h), at(h, h), at(-h, h)], low = Math.floor(sineHash(seed, 11) * 4);
   return corners.map((p, k) => {
-    const q = corners[(k + 1) % 4]!, high = (TOWER.height[0] + (TOWER.height[1] - TOWER.height[0]) * hash(k, seed)) * (k === low ? TOWER.broken + 0.2 * hash(seed, k) : 1);
+    const q = corners[(k + 1) % 4]!, high = (TOWER.height[0] + (TOWER.height[1] - TOWER.height[0]) * sineHash(k, seed)) * (k === low ? TOWER.broken + 0.2 * sineHash(seed, k) : 1);
     return brokenWall(p[0], p[1], q[0], q[1], high, TOWER.thick, seed + 31 * k, TOWER.falloff);
   });
 }
