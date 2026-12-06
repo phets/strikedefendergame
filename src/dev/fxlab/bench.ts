@@ -39,7 +39,7 @@ declare global {
 
 /** The bench, or null when the page does not ask for one; `heightAt` the drawn ground, `gpuMs` the view's last frame
  * GPU time. */
-export function fxBench(heightAt: HeightFn, gpuMs: () => number | null) {
+export function createFxBench(heightAt: HeightFn, gpuMs: () => number | null) {
   const name = new URLSearchParams(location.search).get('fxbench');
   if (!name) return null;
   const spot = { x: 0, y: 0, isSet: false };

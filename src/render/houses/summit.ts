@@ -12,7 +12,7 @@
 
 import * as THREE from 'three/webgpu';
 import { float, materialColor, mix, positionLocal, smoothstep, uv } from 'three/tsl';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import { SUN } from '../core/sun';
 import { FAR_FORCED, showFarLevels } from '../farForced';
 import type { HeightFn } from '../types';
@@ -98,7 +98,7 @@ export function standingOver(plans: readonly Plan[], x: number, y: number): stri
  * the structure standing over a point, by its node's name, or null (a rules building under it, the GRU's radomes of
  * #423, is that structure's, not a house drawn inside it). */
 export async function summit(url: string, s: Summit): Promise<{ inside(x: number, y: number): boolean; standingOver(x: number, y: number): string | null; place(groundAt: HeightFn): THREE.Group }> {
-  const gltf = await gltfLoader().loadAsync(url), root = gltf.scene.getObjectByName('brocken') ?? gltf.scene;
+  const gltf = await createGltfLoader().loadAsync(url), root = gltf.scene.getObjectByName('brocken') ?? gltf.scene;
   const at = (o: THREE.Object3D) => (o.userData as { at?: [number, number] }).at;
   const course = ((root.userData as { wallCourse?: [number, number][] }).wallCourse ?? []).map(([e, n]) => [s.stone.x + e, s.stone.y + n] as [number, number]);
   const plans = plansOf(root, s.stone);

@@ -39,7 +39,7 @@ export const RUNGS: readonly Rung[] = [
 /** The picture's settings held: `apply` puts a rung (with its resolution scale, and its preset's index, -1 for settings
  * of the player's own) into the picture; it starts at `start` (a preset's index or the settings themselves) and stays
  * there until `set`. The frame times are averaged for the reports (`state().ms`) and change nothing. */
-export function qualityHolder(apply: (rung: Rung, scale: number, index: number) => void, start: number | Rung = 0) {
+export function createQualityHolder(apply: (rung: Rung, scale: number, index: number) => void, start: number | Rung = 0) {
   const presetAt = (k: number) => RUNGS[Math.max(0, Math.min(RUNGS.length - 1, k))]!;
   let rung: Rung = typeof start === 'number' ? presetAt(start) : start, index = typeof start === 'number' ? RUNGS.indexOf(rung) : -1, ema = 16;
   const put = () => apply(rung, rung.scale, index);

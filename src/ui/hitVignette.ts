@@ -15,7 +15,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { gltfLoader, ktx2Loader } from '../render/core/ktx2';
+import { createGltfLoader, ktx2Loader } from '../render/core/ktx2';
 import { CARD_MIDDLE, placeCardOnScreen, type ScreenRect } from './overlayPlace';
 
 const FILE = new URL('../../packed/props/hitvignette.glb', import.meta.url).href;
@@ -45,7 +45,7 @@ export function loadHitVignette(renderer: THREE.WebGPURenderer): Promise<HitVign
 /** The file, its scene in a scene of its own with its lights, its picture and its card. */
 async function loadFile(renderer: THREE.WebGPURenderer) {
   ktx2Loader(renderer);
-  const gltf = await gltfLoader().loadAsync(FILE), root = gltf.scene;
+  const gltf = await createGltfLoader().loadAsync(FILE), root = gltf.scene;
   const own = new THREE.Scene();
   own.add(new THREE.HemisphereLight(0xffffff, 0x556655, 2.2));
   const sun = new THREE.DirectionalLight(0xffffff, 2.4);
@@ -80,7 +80,7 @@ const PREWARM = 'a10';
 async function dress(f: Pick<HitVignetteFile, 'dressed'>, id: string): Promise<THREE.Object3D> {
   const known = f.dressed.get(id);
   if (known) return known;
-  const plane = (await gltfLoader().loadAsync(aircraftFile(id))).scene;
+  const plane = (await createGltfLoader().loadAsync(aircraftFile(id))).scene;
   plane.traverse(o => { if (/^(middle|far|muzzle_flash)$|_disc/.test(o.name)) o.visible = false; });
   const near = plane.getObjectByName('near') ?? plane, box = new THREE.Box3().setFromObject(near), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
   const k = 1 / Math.max(size.x, size.z, 1e-6);

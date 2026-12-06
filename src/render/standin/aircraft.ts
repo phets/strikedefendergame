@@ -24,7 +24,7 @@ const MOST_PX = 60;
 
 /** The aircraft layer: added to a scene (on camera layer `layer`; the arrowhead itself only if `arrow`), updated each
  * frame. */
-export function aircraftLayer(scene: THREE.Scene, layer = 0, arrow = true) {
+export function createAircraftLayer(scene: THREE.Scene, layer = 0, arrow = true) {
   // An arrowhead pointing to −z (north at heading 0), flat in the horizontal plane, both faces drawn.
   const shape = new THREE.Shape([new THREE.Vector2(0, -LENGTH / 2), new THREE.Vector2(SPAN / 2, LENGTH / 2), new THREE.Vector2(0, LENGTH / 4), new THREE.Vector2(-SPAN / 2, LENGTH / 2)]);
   const geometry = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);

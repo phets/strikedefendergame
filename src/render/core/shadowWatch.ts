@@ -50,7 +50,7 @@ function castersKey(casters: readonly THREE.Mesh[]): number {
 /** Watches `scene`'s shadow casters, `camera` and `sun` (its place and its target's): isStill(settings) once a frame,
  * before it is drawn, with the graphics settings held (a new object whenever one changes: the casters listed again, the
  * maps drawn again). */
-export function shadowWatch(scene: THREE.Scene, camera: THREE.Camera, sun: THREE.DirectionalLight): { isStill(settings: object): boolean } {
+export function createShadowWatch(scene: THREE.Scene, camera: THREE.Camera, sun: THREE.DirectionalLight): { isStill(settings: object): boolean } {
   let casters: THREE.Mesh[] = [], frame = 0, lastKey = NaN, lastSettings: object | null = null;
   const last = new THREE.Matrix4(), lastProjection = new THREE.Matrix4(), lastSun = new THREE.Matrix4(), lastTarget = new THREE.Matrix4();
   const relist = () => {

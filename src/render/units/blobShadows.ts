@@ -24,7 +24,7 @@ const LIFT = 0.15;
 
 /** The ovals: added to `scene`, hidden until `setOn(true)`; `surfaceAt` the drawn ground's height; `toSun` the unit
  * vector toward the sun (three's axes). */
-export function blobShadows(scene: THREE.Scene, surfaceAt: HeightFn, toSun: THREE.Vector3) {
+export function createBlobShadows(scene: THREE.Scene, surfaceAt: HeightFn, toSun: THREE.Vector3) {
   const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0x000000 });
   // A soft oval: dark in the middle, fading to nothing at the quad's edge.

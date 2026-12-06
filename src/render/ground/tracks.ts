@@ -23,7 +23,7 @@ const SOIL = [0.3, 0.24, 0.17] as const, CONCRETE = [0.47, 0.46, 0.42] as const;
 interface NetRoad { cls?: string; surface?: string; pts: [number, number][] }
 
 /** The tracks of `roads` inside `box`, on the drawn ground `surfaceAt`. */
-export function tracks(roads: readonly NetRoad[], box: { x0: number; y0: number; size: number }, surfaceAt: (x: number, y: number) => number): THREE.Mesh {
+export function createTracks(roads: readonly NetRoad[], box: { x0: number; y0: number; size: number }, surfaceAt: (x: number, y: number) => number): THREE.Mesh {
   const pos: number[] = [], across: number[] = [], paved: number[] = [], index: number[] = [];
   const inside = (x: number, y: number) => x > box.x0 + 1 && y > box.y0 + 1 && x < box.x0 + box.size - 1 && y < box.y0 + box.size - 1;
   for (const r of roads) {

@@ -8,26 +8,26 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { HIGHLIGHT, LEVEL_PX, highlightAt, levelAt, motionOf } from '../../src/render/units/lookUnits';
 import { VEHICLE_MODEL_OF as MODELS } from '../../src/render/units/modelIds';
-import { linkLength, trackRuns } from '../../src/render/units/trackScroll';
+import { linkLength, createTrackRuns } from '../../src/render/units/trackScroll';
 
 const pose = (x: number, y: number, heading: number) => ({ id: 'u1', type: 't72', x, y, z: 0, heading, turret: 0, gun: 0, speed: 0, number: 0, health: 1, body: 5.7 });
 
 describe('track runs', () => {
   it('runs both tracks forward as the vehicle drives ahead, and back as it reverses', () => {
-    const runs = trackRuns();
+    const runs = createTrackRuns();
     runs.of(pose(0, 0, 0), 1.4);
     expect(runs.of(pose(0, 3, 0), 1.4)).toMatchObject({ left: 3, right: 3 });
     expect(runs.of(pose(0, 2, 0), 1.4)).toMatchObject({ left: 2, right: 2 });
   });
   it('runs the left track further on a turn to the right (the heading growing)', () => {
-    const runs = trackRuns();
+    const runs = createTrackRuns();
     runs.of(pose(0, 0, 0), 1.4);
     const r = runs.of(pose(0, 0, 0.5), 1.4);
     expect(r.left).toBeCloseTo(0.7);
     expect(r.right).toBeCloseTo(-0.7);
   });
   it('starts again after a jump in time', () => {
-    const runs = trackRuns();
+    const runs = createTrackRuns();
     runs.of(pose(0, 0, 0), 1.4);
     runs.of(pose(0, 5, 0), 1.4);
     expect(runs.of(pose(500, 5, 0), 1.4)).toMatchObject({ left: 0, right: 0 });

@@ -102,7 +102,7 @@ function canvasTexture(cv: HTMLCanvasElement): THREE.CanvasTexture {
 }
 
 /** The markers layer: added to `scene`, updated each frame. */
-export function unitMarkers(scene: THREE.Scene, heightAt: HeightFn, isAntiAir: (type: string) => boolean) {
+export function createUnitMarkers(scene: THREE.Scene, heightAt: HeightFn, isAntiAir: (type: string) => boolean) {
   const tex = atlas(), treeTex = trees();
   // The glyph: a quad turned to the camera, its cell of the atlas, tinted by its colour (the white parts; the outline
   // stays dark), a covered vehicle's conifer over it untinted.

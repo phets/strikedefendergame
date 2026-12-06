@@ -19,7 +19,7 @@
 
 import * as THREE from 'three/webgpu';
 import { atan, float, normalView, positionViewDirection, smoothstep, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
-import { gltfLoader, ktx2Loader } from '../core/ktx2';
+import { createGltfLoader, ktx2Loader } from '../core/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
 import type { AssetView } from '../../game/hudModel';
 
@@ -39,8 +39,8 @@ type Store = { node: THREE.Object3D; weapon: string; round: number; mats: THREE.
 /** The window over the main `scene`, its pane in `overlay` (laid over the finished frame, with its own camera), drawn by
  * `renderer`; `camera` the world's (the pane lags its turns); `inset` renders the scene from a camera into a
  * target; `centre` the patch's middle (the rules' frame); `heightAt` the drawn ground. */
-export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THREE.Scene, overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }, camera: THREE.PerspectiveCamera, inset: (c: THREE.Camera, t: THREE.RenderTarget) => Promise<void>, centre: { x: number; y: number }, heightAt: (x: number, y: number) => number, urls: { model: string; damage: string }) {
-  const gltf = await gltfLoader().loadAsync(urls.model), damageMap = await ktx2Loader(renderer).loadAsync(urls.damage);
+export async function createAircraftWindow(renderer: THREE.WebGPURenderer, scene: THREE.Scene, overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }, camera: THREE.PerspectiveCamera, inset: (c: THREE.Camera, t: THREE.RenderTarget) => Promise<void>, centre: { x: number; y: number }, heightAt: (x: number, y: number) => number, urls: { model: string; damage: string }) {
+  const gltf = await createGltfLoader().loadAsync(urls.model), damageMap = await ktx2Loader(renderer).loadAsync(urls.damage);
   const root = gltf.scene, near = root.getObjectByName('near')!;
   for (const name of ['middle', 'far']) { const o = root.getObjectByName(name); if (o) o.visible = false; }
   const damage = uniform(0), lit = new Map<THREE.Material, THREE.Node>();

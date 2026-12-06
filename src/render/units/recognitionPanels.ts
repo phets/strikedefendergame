@@ -72,7 +72,7 @@ function panelGeometry(): THREE.BufferGeometry {
 }
 
 /** The panels: added to `scene`, laid each frame; `surfaceAt` the drawn ground. */
-export function recognitionPanels(scene: THREE.Scene, surfaceAt: HeightFn) {
+export function createRecognitionPanels(scene: THREE.Scene, surfaceAt: HeightFn) {
   const geometry = panelGeometry();
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, side: THREE.DoubleSide });
   const tint = attribute<'vec3'>('aTint', 'vec3');

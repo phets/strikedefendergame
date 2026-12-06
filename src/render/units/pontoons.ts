@@ -140,7 +140,7 @@ function foamMaterial(flow: THREE.Node<'float'>): THREE.Material {
 
 /** The pontoon bridges in `scene` on the ground `heightAt` (the drawn surface: the water's, over water). `sync` each
  * frame with the battle's crossings made for the game and its time. */
-export function pontoonBridges(scene: THREE.Scene, heightAt: HeightFn, isWater: (x: number, y: number) => boolean) {
+export function createPontoonBridges(scene: THREE.Scene, heightAt: HeightFn, isWater: (x: number, y: number) => boolean) {
   const grey = new THREE.MeshStandardNodeMaterial({ color: GREY, roughness: 0.85, metalness: 0.1, vertexColors: true });
   const material = new THREE.MeshStandardNodeMaterial({ color: MATTING, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
   const flow = uniform(0), foam = foamMaterial(flow);

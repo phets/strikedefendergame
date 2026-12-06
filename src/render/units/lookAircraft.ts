@@ -16,7 +16,7 @@
 
 import * as THREE from 'three/webgpu';
 import { cameraPosition, float, max, normalView, normalWorld, normalize, positionViewDirection, positionWorld, uniform, vec3 } from 'three/tsl';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
 import { aircraftSkin, glassUnderSky } from './aircraftSkin';
 import { modelOf } from './modelIds';
@@ -48,7 +48,7 @@ interface Kind { real: number; leastPx: number; pool: { root: THREE.Object3D; le
 /** The aircraft layer: each model in `urls` (by id) loaded, added to `scene` on camera layer `layer`, updated each
  * frame; `sun` the light whose glint they catch when shown off. A model that fails to load is left out (its type's
  * arrowhead stands in). */
-export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<string, string>>, layer: number, sun?: THREE.DirectionalLight) {
+export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Record<string, string>>, layer: number, sun?: THREE.DirectionalLight) {
   // The sun's glint (shown off only): a sharp warm flash where the skin's normal halves the sun and the eye.
   const glintOn = uniform(0), toSun = uniform(new THREE.Vector3(0, 1, 0));
   const half = normalize(toSun.add(normalize(cameraPosition.sub(positionWorld))));
@@ -120,7 +120,7 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
     return { real, pool, leastPx: isLow ? LOW.leastPx : LEAST_PX };
   };
   const loaded = await Promise.all(Object.entries(urls).map(async ([id, url]) => {
-    try { return [id, kindOf(id, (await gltfLoader().loadAsync(url)).scene)] as const; } catch (e) { console.warn(`the ${id} model did not load: ${String(e)}`); return null; }
+    try { return [id, kindOf(id, (await createGltfLoader().loadAsync(url)).scene)] as const; } catch (e) { console.warn(`the ${id} model did not load: ${String(e)}`); return null; }
   }));
   const kinds = new Map(loaded.filter((k): k is readonly [string, Kind] => !!k));
   const e = new THREE.Euler(0, 0, 0, 'YXZ'), used = new Map<string, number>();

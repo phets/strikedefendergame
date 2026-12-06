@@ -21,7 +21,7 @@ const FIRE = { burst: 1, rounds: 30, streakM: 60, px: 4.5, flashPx: 34, lineM: 1
 interface Line { from: Xyz; to: Xyz; at: number; opens: number }
 
 /** The gun passes' fire layer: placed each frame, drawn by flightFx.ts. */
-export function gunFire() {
+export function createGunFire() {
   const lines = new Map<string, Line>();
   const rounds: FxExtra['rounds'][number][] = [], flashes: FxExtra['flashes'][number][] = [];
   const lerp = (a: Xyz, b: Xyz, f: number): Xyz => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f });

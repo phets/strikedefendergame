@@ -46,7 +46,7 @@ interface CameraRig {
 }
 
 /** The rig of camera `camera` drawing into `canvas` over the drawn ground `heightAt`. */
-export function cameraRig(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCamera, heightAt: HeightFn): CameraRig {
+export function createBattleCameraRig(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCamera, heightAt: HeightFn): CameraRig {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   let rect = canvas.getBoundingClientRect(), viewH = Math.max(1, rect.height);
   /** The camera of the frame on the screen, and of the frame being drawn. */

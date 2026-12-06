@@ -67,7 +67,7 @@ function materials() {
 }
 
 /** The ground's marks and the flashes, added to `scene`; `heightAt` the drawn ground. */
-export function blastGround(scene: THREE.Scene, heightAt: HeightFn) {
+export function createBlastGround(scene: THREE.Scene, heightAt: HeightFn) {
   const mats = materials();
   const scorch = quads(scene, 256, mats.scorch, true, 5), splat = quads(scene, 256, mats.splat, true, 6), flash = quads(scene, 128, mats.flash, false, 13);
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), toCamera = new THREE.Vector3();

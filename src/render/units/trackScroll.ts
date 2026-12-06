@@ -48,7 +48,7 @@ export function linkLength(geometry: THREE.BufferGeometry): number {
 }
 
 /** Each vehicle's track run so far, left and right, m: forward as it drives, the outer side further on a turn. */
-export function trackRuns() {
+export function createTrackRuns() {
   const last = new Map<string, { x: number; y: number; heading: number; left: number; right: number }>();
   return {
     /** The runs of `u` after its pose this frame; `halfGauge` the drawn distance from its middle to a track, m. */

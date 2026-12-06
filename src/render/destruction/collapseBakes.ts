@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import type { Trim } from '../houses/houseTypes';
 import { bandsOf, type Bands } from './collapsePaint';
 import { ARCHETYPES, type Archetype, type BakeSize } from './collapsePlan';
@@ -21,7 +21,7 @@ export type Bakes = Record<Archetype, { variants: GLTF[]; size: BakeSize; bands:
 /** The bakes of every archetype under `dir`, and each one's standing size (its first variant's box at rest). */
 export async function loadBakes(dir: string, trim?: Trim): Promise<Bakes> {
   const entries = await Promise.all(ARCHETYPES.map(async name => {
-    const variants = await Promise.all(['a', 'b', 'c'].map(v => gltfLoader().loadAsync(`${dir}/${name}_${v}.glb`)));
+    const variants = await Promise.all(['a', 'b', 'c'].map(v => createGltfLoader().loadAsync(`${dir}/${name}_${v}.glb`)));
     return [name, { variants, size: sizeOf(variants[0]!.scene), bands: trim ? bandsOf(trim, houseUvs(variants[0]!.scene)) : NO_BANDS }] as const;
   }));
   // (The most bones of any bake: every skeleton padded to it, one skinned shader for all.)

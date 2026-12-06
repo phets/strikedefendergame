@@ -52,7 +52,7 @@ const radial = () => uv().sub(0.5).length().mul(2);
 
 /** The overlays' layer: added to `scene`, updated each frame; `isWater(x, y)`: whether the land there is water (no scorch
  * laid there). */
-export function groundMarks(scene: THREE.Scene, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false, isWater: (x: number, y: number) => boolean = () => false) {
+export function createGroundMarks(scene: THREE.Scene, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false, isWater: (x: number, y: number) => boolean = () => false) {
   // (No haze on the rings: at 1,500 m it paled them against the ground while the glyphs held.)
   const ringMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
   const r = radial();

@@ -24,11 +24,11 @@ import type { Area } from '../../area/area';
 import type { PickHandlers, PositionPose, Snapshot, View } from '../view';
 import { ktx2Loader } from '../core/ktx2';
 import type { Place } from '../core/patchFiles';
-import { lookScene } from './lookScene';
-import { qualityHolder, RUNGS, type Rung } from '../core/quality';
+import { createLookScene } from './lookScene';
+import { createQualityHolder, RUNGS, type Rung } from '../core/quality';
 import { loadGraphics, postKey, postVariants } from '../core/graphicsSettings';
-import { passTimer, type PassTimes } from './passTimes';
-import { shadowWatch } from '../core/shadowWatch';
+import { createPassTimer, type PassTimes } from './passTimes';
+import { createShadowWatch } from '../core/shadowWatch';
 import { setSunShadows } from './daylight';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { storageInstances } from './storageInstances';
@@ -37,10 +37,10 @@ import { disposeScene } from '../disposeScene';
 import { frameSlicer } from '../../game/worldBuild';
 import { gpuIdle, keepPipelines } from '../core/rendererInternals';
 import { rendererSettings } from './view/rendererSettings';
-import { crossFade } from './view/crossFade';
-import { cameraRig } from './view/cameraRig';
+import { createCrossFade } from './view/crossFade';
+import { createBattleCameraRig } from './view/cameraRig';
 import { drawOffScreen, offScreenTarget } from './view/drawOffScreen';
-import { battleLayers } from './view/battleLayers';
+import { createBattleLayers } from './view/battleLayers';
 import { textFlag } from '../core/flags';
 
 /** The picture's mood: how long the pause takes to settle in or lift, s; how long a hit's red takes to fade to a
@@ -150,7 +150,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const creep = () => { const was = built; built = Math.min(nextMark - 0.01, built + BUILD_CREEP); if (built > was) progress(BUILT_SHARE * 0.8 * built); };
   // (Behind: the host's settings back while the build waits for the next frame, the view's own while it works.)
   const step = slicer ? async () => { try { await swap.asHost(() => slicer.step()); } finally { creep(); } } : null;
-  const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}), ...(step ? { step } : {}) });
+  const look = await createLookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}), ...(step ? { step } : {}) });
   // (Built: the view's settings kept for its own work, the host's back on the renderer.)
   swap.built();
   progress(BUILT_SHARE * 0.8);
@@ -174,7 +174,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   if (look.marks) await look.marks.layer.setGround(heightAt, step ?? undefined);
   // The battle's layers over the world, in the order a frame updates them (battleLayers.ts).
   let picks: PickHandlers | null = null;
-  const layers = await battleLayers({
+  const layers = await createBattleLayers({
     renderer, canvas, area, look, camera, heightAt, groundAt, positions: options.positions ?? [], report,
     setDeckAt: d => { deckAt = d; },
     mark: name => { stages[name] = Math.round(performance.now() - t0); },
@@ -208,16 +208,16 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (Whether a place is in the woods, for the scorch's pictures: window.__look.isWoods(x, y).)
   report.isWoods = (x: number, y: number) => look.scorch?.isWoods(x, y) ?? false;
   // The camera, its shake and the picture's measures (cameraRig.ts).
-  const rig = cameraRig(canvas, camera, heightAt), perPx = rig.perPx;
+  const rig = createBattleCameraRig(canvas, camera, heightAt), perPx = rig.perPx;
   /** The frame the layers are handed (one object, its snapshot set each frame). */
   const frame: { s: Snapshot; readonly camera: THREE.PerspectiveCamera; readonly perPx: typeof perPx; readonly bus: typeof layers.bus } = { s: null as unknown as Snapshot, camera, perPx, bus: layers.bus };
   let drawn = 0;
   const keyed = new WeakSet<THREE.Material>();
   /** Whether the shadow maps stand this frame (nothing moved): G4. */
-  const stillShadows = shadowWatch(scene, camera, look.sun);
+  const stillShadows = createShadowWatch(scene, camera, look.sun);
   let inFlight = false, lastGpu: number | null = null, lastPasses: PassTimes = {};
   /** The GPU's time per pass (passTimes.ts), named only while timestamps are tracked. */
-  const passes = passTimer(renderer);
+  const passes = createPassTimer(renderer);
   if ((renderer.backend as unknown as { trackTimestamp?: boolean }).trackTimestamp) passes.install();
   /** The GPU's time for the frames drawn, read back without holding the next frame: the read-back waits for the GPU to
    * finish and for its result to map, which landed after the next display refresh, so a frame that waited for it
@@ -226,7 +226,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
    * drawn meanwhile wait for the next, which gives the latest frame's time. */
   const readGpu = () => { void renderer.resolveTimestampsAsync('render').then(ms => { if (typeof ms === 'number') { lastGpu = ms; lastPasses = passes.times() ?? lastPasses; } }); };
   // The battle's picture onto the canvas, and the cross-fade from the sand table over it (crossFade.ts).
-  const fader = crossFade(renderer, report);
+  const fader = createCrossFade(renderer, report);
 
   // The adapter, reported (the start is the full look on every machine: the owner, 2026-12-04).
   const info = (renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string; isFallbackAdapter?: boolean } } }).device?.adapterInfo;
@@ -279,7 +279,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const firstRung = heldRung !== null ? Math.max(0, Math.min(RUNGS.length - 1, Number(heldRung) || 0)) : -1;
   // (The plain ground baked before the first rung puts it on: its pipeline built in the background, not in a frame.)
   if (rungOf(firstRung).liteGround) await look.prepareGroundLite();
-  const settings = qualityHolder(applyRung, firstRung < 0 ? startSettings : firstRung);
+  const settings = createQualityHolder(applyRung, firstRung < 0 ? startSettings : firstRung);
   /** The latest settings asked for while others are being warmed (only the last is put in). */
   let wanted: Rung | null = null, isWarming = false;
   /** Settings `r` put into the picture live (the graphics panel), their pipelines built first: drawn once off the screen

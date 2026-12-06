@@ -24,7 +24,7 @@ const RING_FROM_PX = 14, RING_PX = 9;
 const BURST_S = 1.6;
 
 /** The vehicles, bursts and marks layer: added to a scene, updated each frame. */
-export function unitsLayer(scene: THREE.Scene) {
+export function createUnitsLayer(scene: THREE.Scene) {
   const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(BOX.w, BOX.h, BOX.l), new THREE.MeshStandardMaterial({ roughness: 0.9 }), MAX_UNITS);
   const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.78, 1, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 }), MAX_UNITS);
   const bursts = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.75, depthWrite: false }), MAX_BURSTS);

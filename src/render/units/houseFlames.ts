@@ -22,7 +22,7 @@ const MAX = 96, EMBERS = { each: 2, life: 2.4, rise: 3.2, size: 0.45 } as const,
 const SOOT = vec3(0.035, 0.032, 0.03);
 
 /** The flames' layer, added to `scene`, drawn from the blasts' flame sheet `flame`. */
-export function houseFlames(scene: THREE.Scene, flame: THREE.Texture) {
+export function createHouseFlames(scene: THREE.Scene, flame: THREE.Texture) {
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.copy(new THREE.PlaneGeometry(1, 1) as unknown as THREE.InstancedBufferGeometry);
   // (Each card: its foot's middle and size; its pace, heat, height over width and kind: 0 a flame, 1 an ember.)

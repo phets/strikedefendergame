@@ -43,7 +43,7 @@ const smoothstepOf = (w: number) => w * w * (3 - 2 * w);
 
 /** The smoke layer: added to `scene`, updated each frame; `sun` the scene's sun (its direction lights the puffs);
  * `cuts` when a hurt enemy vehicle smokes and burns (balance.json column.hurt: hurtSmoke.ts). */
-export function smoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.DirectionalLight, cuts: HurtCuts = HURT_CUTS) {
+export function createSmoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.DirectionalLight, cuts: HurtCuts = HURT_CUTS) {
   const geometry = new THREE.PlaneGeometry(1, 1), life = new Float32Array(MAX), seed = new Float32Array(MAX), tint = new Float32Array(MAX * 4);
   geometry.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 1));
   geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 1));

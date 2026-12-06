@@ -13,7 +13,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import type { HeightFn } from '../types';
 
 /** A road's line (the area's frame, m), its points in order from the column's head backwards. */
@@ -24,8 +24,8 @@ interface Column { group: THREE.Group; at: { x: number; y: number }[]; scale: nu
 
 /** `count` tanks along `line` from its start, `gap` m apart (at the drawn scale), at `size` ('drawn' or 'real'), each
  * on `groundAt`. `body`: the rules' body radius, m. */
-export async function column(url: string, line: Line, opts: { count: number; gap: number; body: number; size: 'drawn' | 'real' }, groundAt: HeightFn): Promise<Column> {
-  const gltf = await gltfLoader().loadAsync(url), root = gltf.scene.children[0] ?? gltf.scene;
+export async function createColumn(url: string, line: Line, opts: { count: number; gap: number; body: number; size: 'drawn' | 'real' }, groundAt: HeightFn): Promise<Column> {
+  const gltf = await createGltfLoader().loadAsync(url), root = gltf.scene.children[0] ?? gltf.scene;
   const real = (root.userData as { size?: { length: number } }).size?.length ?? 6.95;
   const drawnLength = 1.75 * opts.body, scale = opts.size === 'drawn' ? drawnLength / real : 1;
   // The near level only.

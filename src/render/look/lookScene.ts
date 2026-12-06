@@ -170,7 +170,7 @@ interface LookScene {
 const MARK_MARGIN = 2000;
 
 /** The look's scene for step `s`, drawn by `renderer` (WebGPU, its KTX2 loader made). */
-export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): Promise<LookScene> {
+export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchStep): Promise<LookScene> {
   const at = s.place ?? DEFAULT_PLACE, urls = patchUrls(at);
   const p = await jsonOf<PatchFile>(urls.patchJson), n = p.heights.n;
   // The patch's middle: the sun's and the haze's centre, and the full-area measure's play box.

@@ -152,7 +152,7 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, cou
 
 /** The position's things: added to `scene`, shown from the first snapshot with a position; `surfaceAt` the drawn
  * ground, `roads` the area's. */
-export function commandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads: readonly Road[]) {
+export function createCommandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads: readonly Road[]) {
   const group = new THREE.Group();
   group.visible = false;
   scene.add(group);

@@ -16,7 +16,7 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, fract, mx_noise_float, smoothstep, texture, vec2, vec3, float } from 'three/tsl';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import type { WallFoot } from './houseTypes';
 import { sharedGeometry } from '../disposeScene';
 import { hideInstance } from '../hideInstance';
@@ -38,7 +38,7 @@ const LIFT = { apron: 0.07, damp: 0.04 } as const;
 
 /** The wall-foot layer over `feet`, on the drawn ground; `roadAt` the distance to the nearest road's edge. */
 export async function wallFoot(url: string, feet: readonly WallFoot[], groundAt: HeightFn, roadAt?: (x: number, y: number) => number, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; hide(house: number, isHidden: boolean): void }> {
-  const gltf = await gltfLoader().loadAsync(url), group = new THREE.Group();
+  const gltf = await createGltfLoader().loadAsync(url), group = new THREE.Group();
   const kitMesh = (name: string) => { const n = gltf.scene.getObjectByName(name); return ((n as THREE.Mesh)?.isMesh ? n : n?.getObjectsByProperty('isMesh', true)[0]) as THREE.Mesh | undefined; };
   const sheet = kitMesh('step_1')!.material as THREE.MeshStandardMaterial;
   group.add(await paced(apron(feet, groundAt, roadAt, sheet), step), await paced(dampBand(feet, groundAt), step));

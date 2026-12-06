@@ -28,7 +28,7 @@ interface PostMood {
 }
 
 /** The mood's uniforms and nodes, made once a chain. */
-export function postMood(): PostMood {
+export function createPostMood(): PostMood {
   const paused = uniform(0), hit = uniform(0), graded = uniform(0), dip = uniform(0);
   /** The pause's darkened edges (0 in the middle, 1 at the frame's corners) and the hit's band (its outer 11 %). */
   const pauseEdge = smoothstep(0.18, 0.7, screenUV.sub(0.5).mul(vec2(1.25, 1)).length());

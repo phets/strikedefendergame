@@ -89,7 +89,7 @@ function pieceMesh(scene: THREE.Scene, geometry: THREE.BufferGeometry): THREE.In
 
 /** The debris layer, added to `scene`; `heightAt` the drawn ground; `nearMisses` whether near misses are thrown (once
  * the wreck parts are loaded by `loadParts`: `ready`). */
-export function debris(scene: THREE.Scene, heightAt: HeightFn, nearMisses = false, loadParts: (scene: THREE.Scene) => Promise<WreckParts | null> = wreckParts, isWater: (x: number, y: number) => boolean = () => false) {
+export function createDebris(scene: THREE.Scene, heightAt: HeightFn, nearMisses = false, loadParts: (scene: THREE.Scene) => Promise<WreckParts | null> = wreckParts, isWater: (x: number, y: number) => boolean = () => false) {
   // Plates and clods (a squashed, stretched rough solid) and wheels (a short cylinder).
   const chunks = pieceMesh(scene, new THREE.DodecahedronGeometry(0.5, 0)), wheels = pieceMesh(scene, new THREE.CylinderGeometry(0.5, 0.5, 0.35, 10));
   // The near miss's wreck parts, loaded beside the rest (in the scene, hidden, before the loading's warm-up).

@@ -77,7 +77,7 @@ interface NearInputs {
 }
 
 /** The near ground over the patch (the module comment). */
-export function nearGround(t: NearInputs): NearGround {
+export function createNearGround(t: NearInputs): NearGround {
   const { p } = t, hn = p.heights.n, hs = p.heights.step;
   const heightTex = new THREE.DataTexture(t.heights, hn, hn, THREE.RedFormat, THREE.FloatType);
   heightTex.needsUpdate = true;

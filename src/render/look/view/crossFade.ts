@@ -33,7 +33,7 @@ interface CrossFade {
 }
 
 /** The cross-fade on `renderer`; each fade's strength logged into `report.fadeLog` when a measure puts an array there. */
-export function crossFade(renderer: THREE.WebGPURenderer, report: Record<string, unknown>): CrossFade {
+export function createCrossFade(renderer: THREE.WebGPURenderer, report: Record<string, unknown>): CrossFade {
   const fade: { quad: THREE.QuadMesh | null; material: THREE.MeshBasicNodeMaterial | null; at: number; seconds: number } = { quad: null, material: null, at: NaN, seconds: 0.4 };
   // (Its strength a uniform of its own: the material's opacity, set between frames, did not reach the quad's draw.)
   const fadeLeft = uniform(1);

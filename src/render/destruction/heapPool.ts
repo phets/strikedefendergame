@@ -25,7 +25,7 @@ export interface PoolPiece { kind: number; matrix: THREE.Matrix4; u: number; v: 
 export interface HeapPool { group: THREE.Group; add(pieces: readonly PoolPiece[]): void; reset(): void }
 
 /** The pool of the rubble kit `kit` (KIT's order) on the trim sheet's colour `albedo`. */
-export function heapPool(kit: readonly THREE.BufferGeometry[], albedo: THREE.Texture): HeapPool {
+export function createHeapPool(kit: readonly THREE.BufferGeometry[], albedo: THREE.Texture): HeapPool {
   const material = poolMaterial(albedo), group = new THREE.Group(), meshes: THREE.InstancedMesh[] = [];
   group.name = 'heap pool';
   for (const [k, shape] of [...kit.slice(0, KIT.length), new THREE.BoxGeometry(1, 1, 1)].entries()) {

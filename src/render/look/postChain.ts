@@ -27,7 +27,7 @@ import { glareOf, glowOutput } from './glare';
 import type { MarkGpu } from '../marks/markLayer';
 import { marksOver, type MarkUniforms } from '../marks/markNode';
 import { hasFlag, tuned } from '../core/flags';
-import { postMood } from './postMood';
+import { createPostMood } from './postMood';
 import { mirrored } from './waterMirror';
 
 /** GTAO's reach, m, and its share of the picture: 6 m and 80 % (the village study's C, the owner's pick of 2026-12-02:
@@ -53,7 +53,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // (AgX and the screen's colour space applied in the last pass by `screen`, so the marks are laid after them.)
   pipeline.outputColorTransform = false;
   // The picture's mood (postMood.ts): paused, hit, the console style's grade and a flash's dip.
-  const mood = postMood();
+  const mood = createPostMood();
   // (The overlay's pass clears to nothing, so its colour comes premultiplied by its alpha.)
   const uiPass = overlay ? pass(overlay.scene, overlay.camera) : null, ui = uiPass ? uiPass.getTextureNode('output') : null;
   /** The grade: richer colour, and contrast round mid-grey (0.18 linear). The contrast is a power round mid-grey, so it

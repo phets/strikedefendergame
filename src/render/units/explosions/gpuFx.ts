@@ -167,7 +167,7 @@ function vertexOf(spec: ParticleSpec, vQ: N<'vec2'>, vLife: N, vData: N<'vec4'>,
 }
 
 /** A layer of particles from `spec`, added to `scene`. `place(effects, time)` puts the effects of this frame. */
-export function particleLayer(scene: THREE.Scene, spec: ParticleSpec) {
+export function createParticleLayer(scene: THREE.Scene, spec: ParticleSpec) {
   const geometry = quadGeometry(spec.count);
   const fxA = new Float32Array(MAX_FX * 4), fxB = new Float32Array(MAX_FX * 4);
   const attrA = new THREE.InstancedBufferAttribute(fxA, 4).setUsage(THREE.DynamicDrawUsage), attrB = new THREE.InstancedBufferAttribute(fxB, 4).setUsage(THREE.DynamicDrawUsage);

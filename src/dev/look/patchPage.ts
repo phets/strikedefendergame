@@ -9,7 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { startReport } from './report';
 import { ktx2Loader } from '../../render/core/ktx2';
-import { GEISA, lookScene, type PatchStep } from '../../render/look/lookScene';
+import { GEISA, createLookScene, type PatchStep } from '../../render/look/lookScene';
 import { listenCamera } from '../../ui/camera';
 import type { CameraState } from '../../render/view';
 import type { Place } from '../../render/core/patchFiles';
@@ -118,7 +118,7 @@ async function start(s: PatchStep): Promise<void> {
   // (Another area's place drawn as the battle draws it: its far ground, water and houses too (lookView.ts's flags); the
   // full-area page alone leaves them out, and showed the Harz's far woods and lakes as its plain backdrop.)
   const at = placeAsked();
-  const look = await lookScene(renderer, at ? { ...s, place: at, far: true, houses: true } : s), { scene, camera, groundAt, woods } = look;
+  const look = await createLookScene(renderer, at ? { ...s, place: at, far: true, houses: true } : s), { scene, camera, groundAt, woods } = look;
   Object.assign(window.__look, look.info);
   const views = at ? PLACE_VIEWS[at.area] ?? {} : s.area ? { ...AREA_VIEWS, mid: VIEWS.mid!, wood: VIEWS.wood! } : VIEWS;
   const draw = { render: look.render };

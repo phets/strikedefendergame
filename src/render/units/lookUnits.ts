@@ -19,9 +19,9 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, cameraFar, cameraNear, float, normalMap, normalView, positionView, positionViewDirection, texture, viewZToPerspectiveDepth } from 'three/tsl';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import type { UnitPose } from '../view';
-import { linkLength, scrolledUv, trackRuns } from './trackScroll';
+import { linkLength, scrolledUv, createTrackRuns } from './trackScroll';
 import { uploadUsed } from '../uploadUsed';
 import { sharedGeometry } from '../disposeScene';
 import type { HeightFn, MetresPerPx } from '../types';
@@ -119,7 +119,7 @@ function levelOf(scene: THREE.Scene, level: THREE.Object3D, shared: Map<string, 
 
 /** A model loaded from `url`: its three levels, added to `scene`. */
 async function modelOf(scene: THREE.Scene, url: string, shared: Map<string, THREE.Material>): Promise<Model> {
-  const gltf = await gltfLoader().loadAsync(url), root = gltf.scene.children[0] ?? gltf.scene;
+  const gltf = await createGltfLoader().loadAsync(url), root = gltf.scene.children[0] ?? gltf.scene;
   gltf.scene.updateMatrixWorld(true);
   const real = (root.userData as { size?: { length: number } }).size?.length ?? 6.95;
   const levels = ['near', 'middle', 'far'].map(name => levelOf(scene, gltf.scene.getObjectByName(name)!, shared));
@@ -156,11 +156,11 @@ async function modelOrBox(scene: THREE.Scene, file: string, url: string | undefi
 
 /** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. `urlOf` gives a model file's URL
  * (MODELS' names). */
-export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string | undefined, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: MetresPerPx, time?: number, raised?: (u: UnitPose) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
+export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) => string | undefined, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: MetresPerPx, time?: number, raised?: (u: UnitPose) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
   const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOrBox(scene, f, urlOf(f), shared)));
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
-  const runs = trackRuns(), base = new THREE.Matrix4(), turn = new THREE.Matrix4();
+  const runs = createTrackRuns(), base = new THREE.Matrix4(), turn = new THREE.Matrix4();
   const q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ'), c = new THREE.Color();
   /** `u`'s base matrix, draped on the drawn ground: its height the drawn ground's under its middle; its pitch and roll
    * from the ground under its ends and sides (the drawn length and width). Forward is −Z (north at heading 0); the

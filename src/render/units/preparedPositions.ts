@@ -11,7 +11,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import type { PreparedPose } from '../view';
 import type { HeightFn, MetresPerPx } from '../types';
 
@@ -26,7 +26,7 @@ const MAX = 16;
  * `surfaceAt` the drawn ground. */
 export async function preparedPositions(scene: THREE.Scene, url: string, surfaceAt: HeightFn) {
   let source: THREE.Object3D | null = null;
-  try { source = (await gltfLoader().loadAsync(url)).scene; } catch (e) { console.warn(`the prepared position did not load: ${String(e)}`); }
+  try { source = (await createGltfLoader().loadAsync(url)).scene; } catch (e) { console.warn(`the prepared position did not load: ${String(e)}`); }
   const length = ((source?.children[0]?.userData as { size?: { length: number } } | undefined)?.size?.length) ?? 12.75;
   const pool = source ? Array.from({ length: MAX }, () => {
     const root = source!.clone(true);

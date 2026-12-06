@@ -19,7 +19,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { attribute, positionLocal, sin, time, vec3 } from 'three/tsl';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import type { LoosePuff } from './smokeTypes';
 import type { HeightFn, MetresPerPx } from '../types';
 import type { DropPose, ClothPose, HeldPose, NestPose } from '../../contract/snapshot';
@@ -51,8 +51,8 @@ const files = { canopy: new URL('../../../packed/props/canopy.glb', import.meta.
 /** The paratroopers' models loaded into `scene`, on the drawn ground `groundAt` and the drawn roofs `roofAt` (a house's
  * highest roof point at a place, src/render/houses/roofTops.ts; none: the rules' roof, the map's top); `update` puts
  * them where the frame's drops, chutes and held houses are. */
-export async function paraDrop(scene: THREE.Scene, groundAt: HeightFn, roofAt: (x: number, y: number) => number | null = () => null) {
-  const [canopyFile, clothFile, kitFile, nestFile] = await Promise.all([gltfLoader().loadAsync(files.canopy), gltfLoader().loadAsync(files.cloth), gltfLoader().loadAsync(files.kit), gltfLoader().loadAsync(files.nest)]);
+export async function createParaDrop(scene: THREE.Scene, groundAt: HeightFn, roofAt: (x: number, y: number) => number | null = () => null) {
+  const [canopyFile, clothFile, kitFile, nestFile] = await Promise.all([createGltfLoader().loadAsync(files.canopy), createGltfLoader().loadAsync(files.cloth), createGltfLoader().loadAsync(files.kit), createGltfLoader().loadAsync(files.nest)]);
   const group = new THREE.Group();
   group.name = 'paraDrop';
   scene.add(group);

@@ -79,7 +79,7 @@ const along = (a: Xyz, b: Xyz, s: number, out: Xyz) => { out.x = a.x + (b.x - a.
 
 /** The reach shown in the world over the drawn ground (`heightAt`): `update` fills `extra` (for flightFx.ts) and `puffs`
  * (for smoke.ts). */
-export function aaReach(heightAt: HeightFn) {
+export function createAaReach(heightAt: HeightFn) {
   const sparks: FxExtra['sparks'][number][] = [], sparkPool: { at: Xyz }[] = [], rounds: FxExtra['rounds'][number][] = [], trails: FxExtra['trails'][number][] = [], flashes: FxExtra['flashes'][number][] = [], puffs: LoosePuff[] = [];
   const roundPool: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], trailPool: { from: Xyz; to: Xyz; age: number; px?: number }[] = [], flashPool: { at: Xyz; age: number; px?: number }[] = [], puffPool: LoosePuff[] = [];
   const xyz = (): Xyz => ({ x: 0, y: 0, z: 0 });

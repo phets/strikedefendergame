@@ -13,7 +13,7 @@ import { decodeGrid, type AreaFile } from '../../area/area';
 import { areaFile } from '../../area/areaFiles';
 import { placeFile, type Place } from '../core/patchFiles';
 import { ktx2Loader } from '../core/ktx2';
-import { lookScene } from './lookScene';
+import { createLookScene } from './lookScene';
 
 /** The picture's box in the area's frame, m, and its size, px. */
 export interface ReliefPicture { box: { x0: number; y0: number; x1: number; y1: number }; width: number; height: number; lit: number; png: string }
@@ -33,7 +33,7 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   // Drawn out to the area's farthest corner from the patch's middle (its far ground, roads, villages and woods).
   const patch = (await (await fetch(placeFile(place, 'patch.json'))).json()) as { box: { x0: number; y0: number; size: number } }, mx = patch.box.x0 + patch.box.size / 2, my = patch.box.y0 + patch.box.size / 2;
   const reach = Math.max(...[[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]].map(([x, y]) => Math.hypot(x! - mx, y! - my))) + 100;
-  const look = await lookScene(renderer, { fields: true, edges: true, day: true, houses: true, far: true, hull: true, farWhole: true, place, reach });
+  const look = await createLookScene(renderer, { fields: true, edges: true, day: true, houses: true, far: true, hull: true, farWhole: true, place, reach });
   // (Each side a multiple of 4: the picture is packed in 4-by-4 blocks (BC7 and the like), and the Harz's 1,565 rows made
   // the GPU refuse it, its table drawn blank, 2026-12-01.)
   const four = (n: number) => Math.max(4, Math.round(n / 4) * 4);

@@ -41,11 +41,11 @@ import { WIND } from '../smokeTuning';
 import type { LoosePuff } from '../smokeTypes';
 import type { FirePoint } from '../houseFlames';
 import { set4, uploadUsed } from '../../uploadUsed';
-import { blasts, type BlastSheets } from './blasts';
+import { createBlasts, type BlastSheets } from './blasts';
 import { drawSlick, slickAt, SLICK, type Slick, type SlickPaint } from '../petrolSlick';
 import { sineHash } from '../../hash';
 import type { HeightFn } from '../../types';
-import { quadLayer } from '../quadLayer';
+import { createQuadLayer } from '../quadLayer';
 import { BLAST_SCALE, CARPET, COLUMN, EMBERS, FIRE_S, GUN, HALO, HEAT, KEEP_S, kindOf, LIGHT, MAX, MOST_SHAKE, POP_S, PUNCH_S, SHAKE_S, SHOCK, SIZE, WRECK_FIRE, type BoomLevel, type Kind } from './boomTuning';
 
 /** One blast as the picture keeps it: where, when it goes off (its strike's ripple added), what struck, its seed. */
@@ -55,16 +55,16 @@ interface Boom { x: number; y: number; z: number; t: number; kind: Kind; seed: n
 function layer(scene: THREE.Scene, max: number, material: THREE.MeshBasicNodeMaterial, isFlat: boolean, order: number) {
   // (One instance, unseen (its strength 0), until the first update: so the loading's warm-up builds its shader, and
   // the first explosion does not stall on it.)
-  return { ...quadLayer(scene, max, material, { isFlat, count: 1, order }), n: 0, max };
+  return { ...createQuadLayer(scene, max, material, { isFlat, count: 1, order }), n: 0, max };
 }
 
 /** The explosions' layer, added to `scene`; `heightAt` the drawn ground; `sheets` the blasts' baked sheets;
  * `isWater(x, y)`: whether the area's land there is water (its land classes, the rules' own grid): a blast there
  * makes spray, not fire, scorch, earth or smoke; a vehicle knocked out at the water now and then leaves a burning petrol
  * slick (petrolSlick.ts), one time in `1 / slickChance`. */
-export function booms(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheets, isWater: (x: number, y: number) => boolean = () => false, slickChance: number = SLICK.chance) {
+export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheets, isWater: (x: number, y: number) => boolean = () => false, slickChance: number = SLICK.chance) {
   // Every blast but a gun's and a wreck's fire: the GPU explosion (explosions/blasts.ts).
-  const fx = blasts(scene, heightAt, sheets);
+  const fx = createBlasts(scene, heightAt, sheets);
   const t = attribute<'vec4'>('aTint', 'vec4'), d = uv().sub(0.5).mul(2), r = d.length();
   // The fireball: a ragged soft round, its colour by its heat (hotter at its core, broken by noise), darker at its edge.
   const fireMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });

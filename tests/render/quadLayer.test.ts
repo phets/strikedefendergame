@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { quadLayer } from '../../src/render/units/quadLayer';
+import { createQuadLayer } from '../../src/render/units/quadLayer';
 
 /** booms.ts's layer as it was, before quadLayer. */
 function oldLayer(scene: THREE.Scene, max: number, mat: THREE.Material, flat: boolean, order: number) {
@@ -37,14 +37,14 @@ describe('quadLayer', () => {
   it('builds what booms.ts built, flat and upright', () => {
     const mat = new THREE.MeshBasicNodeMaterial();
     for (const flat of [false, true]) {
-      const was = oldLayer(new THREE.Scene(), 300, mat, flat, 7), now = quadLayer(new THREE.Scene(), 300, mat, { isFlat: flat, count: 1, order: 7 });
+      const was = oldLayer(new THREE.Scene(), 300, mat, flat, 7), now = createQuadLayer(new THREE.Scene(), 300, mat, { isFlat: flat, count: 1, order: 7 });
       expect(traitsOf(now.mesh)).toEqual(traitsOf(was.mesh));
       expect(now.tint).toBe(now.attr.array);
     }
   });
 
   it('builds what flightFx.ts built (upright, none drawn, no shadows)', () => {
-    const now = quadLayer(new THREE.Scene(), 64, new THREE.MeshBasicNodeMaterial(), { count: 0, order: 6 });
+    const now = createQuadLayer(new THREE.Scene(), 64, new THREE.MeshBasicNodeMaterial(), { count: 0, order: 6 });
     expect(now.mesh.count).toBe(0);
     expect([now.mesh.castShadow, now.mesh.receiveShadow]).toEqual([false, false]);
     expect(now.tint.length).toBe(64 * 4);

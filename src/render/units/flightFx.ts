@@ -23,7 +23,7 @@ import { TRAIL_S } from '../../ui/threat';
 import type { AircraftPose, Snapshot, Xyz } from '../view';
 import { set4, uploadUsed } from '../uploadUsed';
 import type { HeightFn, MetresPerPx } from '../types';
-import { quadLayer } from './quadLayer';
+import { createQuadLayer } from './quadLayer';
 
 /** How long a trail lingers, s: a missile's smoke, an aircraft's contrail (and its smoke when hurt), its ground track. */
 const TRAIL = { missile: 7, contrail: 2.5, smoke: 6, ground: 8 } as const;
@@ -70,12 +70,12 @@ function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) 
     material.opacityNode = soft.mul(t.w);
   }
   // (No shadows: a mesh casts and receives none by default.)
-  return quadLayer(scene, max, material, { count: 0, order: glow ? 7 : 6 });
+  return createQuadLayer(scene, max, material, { count: 0, order: glow ? 7 : 6 });
 }
 
 /** The flight effects layer: added to `scene` (its smoke on camera layer `smokeLayer`), updated each frame with the
  * snapshot. */
-export function flightFx(scene: THREE.Scene, heightAt: HeightFn, smokeLayer = 0) {
+export function createFlightFx(scene: THREE.Scene, heightAt: HeightFn, smokeLayer = 0) {
   const smoke = quads(scene, MAX, true, false), bright = quads(scene, MAX, true, true), glows = quads(scene, MAX_GLOWS, false, true);
   // (The smoke on its own layer: from the aircraft's window's chase camera its own contrail stood up like a post.)
   smoke.mesh.layers.set(smokeLayer);

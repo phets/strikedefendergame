@@ -232,7 +232,7 @@ function standIns(group: THREE.Group, pic: StandInPicture, capacity: number): { 
 }
 
 /** The forest of `t` drawn with the tree files at `urls` (the module comment). */
-export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls: readonly string[], groundAt: HeightFn): Promise<Forest> {
+export async function createForest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls: readonly string[], groundAt: HeightFn): Promise<Forest> {
   const files = await Promise.all(urls.map(loadTree)), group = new THREE.Group();
   const near = files.map(f => new BandMeshes(group, f.near, true, 2048));
   // (The middle bands start at a quarter of their old size and grow when they must (BandMeshes.set): three sends a

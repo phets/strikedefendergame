@@ -10,8 +10,8 @@ import type { CameraState } from '../snapshot';
 import type { View } from '../view';
 import { groundMesh } from './ground';
 import { roadsMesh } from './roads';
-import { unitsLayer } from './units';
-import { aircraftLayer } from './aircraft';
+import { createUnitsLayer } from './units';
+import { createAircraftLayer } from './aircraft';
 
 /** The camera placed where the state says, kept above the ground. */
 function placeCamera(camera: THREE.PerspectiveCamera, v: CameraState, area: Area): void {
@@ -42,7 +42,7 @@ export async function createView(area: Area, canvas: HTMLCanvasElement, hints: {
   sun.position.set(-0.5, 0.8, 0.4);
   const ground = groundMesh(area);
   scene.add(sun, ground, roadsMesh(area));
-  const units = unitsLayer(scene), planes = aircraftLayer(scene);
+  const units = createUnitsLayer(scene), planes = createAircraftLayer(scene);
   const camera = new THREE.PerspectiveCamera(35, 1, 10, 80000);
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
   /** The metres one pixel covers at a point of the rules' frame. */

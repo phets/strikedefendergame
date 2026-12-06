@@ -22,7 +22,7 @@ import { slopeShadeAt } from './slopeShade';
 import { CHAR, charred, kept, scorchAt } from './scorch';
 import { BATTLE_LOOK, paintTree } from '../core/battleLook';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import { uploadUsed } from '../uploadUsed';
 import { sharedGeometry } from '../disposeScene';
 
@@ -84,7 +84,7 @@ const files = new Map<string, Promise<GLTF>>();
 /** The tree at `ref` (a packed file and its scene, `file.glb#1`), its levels' meshes with swaying materials. */
 export async function loadTree(ref: string): Promise<TreeFile> {
   const [url, n] = ref.split('#') as [string, string | undefined];
-  if (!files.has(url)) files.set(url, gltfLoader().loadAsync(url));
+  if (!files.has(url)) files.set(url, createGltfLoader().loadAsync(url));
   const gltf = await files.get(url)!, scene = gltf.scenes[Number(n ?? 0)] ?? gltf.scene, levels: Record<string, Level> = {};
   for (const name of ['near', 'middle']) {
     const cache = new Map<THREE.Material, THREE.Material>();
