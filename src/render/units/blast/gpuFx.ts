@@ -7,7 +7,7 @@
  * A layer is a spec: its particles per effect, a `vertex` function (where a particle is, its size, its life share, and
  * four numbers for its pixel) and a `fragment` function (its premultiplied colour and coverage, and the light it gives
  * the glare). Every layer blends premultiplied (One, OneMinusSrcAlpha): fire adds light with a coverage of 0, smoke
- * covers, one sprite does both. A layer's light is written to the scene pass's `glow` attachment too (daylight.ts), the
+ * covers, one sprite does both. A layer's light is written to the scene pass's `glow` attachment too (postChain.ts), the
  * only thing the glare blooms.
  *
  * @module
@@ -112,7 +112,7 @@ export function premultiplied<T extends THREE.Material>(mat: T): T {
   return mat;
 }
 
-/** The effect materials' glare light: what daylight.ts's scene pass writes to its `glow` attachment for each (vec4:
+/** The effect materials' glare light: what postChain.ts's scene pass writes to its `glow` attachment for each (vec4:
  * the light, premultiplied, and the coverage). */
 export const glowOf = new WeakMap<THREE.Material, THREE.Node<'vec4'>>();
 
@@ -224,7 +224,7 @@ export const flight = (o: N<'vec3'>, v: N<'vec3'>, k: number | N, g: number, t: 
 /**
  * A colour of fire by its temperature (0 to 1), linear, authored through AgX at the game's exposure (white-hot far
  * over 1, so AgX leaves it white; then yellow, orange, dark red). AgX alone greys the middle two toward peach;
- * daylight.ts's last pass gives the glowing pixels their colour back (by the `glow` attachment).
+ * postChain.ts's last pass gives the glowing pixels their colour back (by the `glow` attachment).
  */
 export const fireColour = (T: N): N<'vec3'> => {
   const red = vec3(0.16, 0.014, 0.0), orange = vec3(0.62, 0.095, 0.0), yellow = vec3(1.5, 0.55, 0.03), white = vec3(9, 6.2, 1.4);

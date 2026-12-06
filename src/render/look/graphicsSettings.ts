@@ -93,7 +93,7 @@ export function saveGraphics(g: Graphics, store: Pick<Storage, 'setItem'> | null
   try { store?.setItem(GRAPHICS_KEY, JSON.stringify(g)); } catch { /* A private window: the choice lasts the page. */ }
 }
 
-/** A setting's post chain, as the picture's chain is keyed by it (daylight.ts configure): occlusion, TRAA, sharpen, FXAA. */
+/** A setting's post chain, as the picture's chain is keyed by it (postChain.ts configure): occlusion, TRAA, sharpen, FXAA. */
 export const postKey = (r: Rung): string => `${r.ao} ${r.traa} ${r.sharpen} ${r.fxaa}`;
 
 /** The post chains one press of the panel away from `r` (occlusion turned, TRAA off, FXAA on without TRAA, both off,

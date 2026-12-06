@@ -1,10 +1,10 @@
 /**
- * The video game's tests: which effects write the normal buffer (src/render/look/daylight.ts).
+ * The video game's tests: which effects write the normal buffer (src/render/look/postChain.ts).
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { writesNormal } from '../src/render/look/daylight';
+import { writesNormal } from '../src/render/look/postChain';
 
 describe('writesNormal', () => {
   it('lets solid surfaces and depth-writing layers write their normal', () => {

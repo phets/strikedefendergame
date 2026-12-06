@@ -24,7 +24,7 @@ import { sharedGeometry } from '../disposeScene';
 import { BATTLE_LOOK, paintTree } from '../look/battleLook';
 import type { AreaTrees } from './areaForest';
 import { slopeShadeAt } from './slopeShade';
-import { SUN } from '../look/daylight';
+import { SUN } from '../look/sun';
 import { charred, kept, scorchAt } from './scorch';
 import { standInAgreement } from './standInCheck';
 import { loadTree, THROUGH, type TreeFile } from './treeStands';

@@ -3,7 +3,7 @@
  * (blastLayers.ts: the white-hot core, the baked fireball and its hot puffs, the radial sparks, the chunks and their
  * trails, the crown of earth jets, the clods and the earth cloud, the tall column with its embers, the ground fires)
  * and the ground's marks and flash (blastGround.ts: scorch, light splat, flash). The fire's light goes to the glare
- * (daylight.ts's `glow` attachment).
+ * (postChain.ts's `glow` attachment).
  *
  * Levels (the picture's settings): `full` everything; `lite` (the laptop's rungs) the thinning layers at LITE_SHARE of their
  * particles; `least` (the lowest rung) the core, the fireball, the sparks and the crown thinned, the column and the

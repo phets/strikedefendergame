@@ -13,7 +13,7 @@
 import * as THREE from 'three/webgpu';
 import { float, materialColor, mix, positionLocal, smoothstep, uv } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
-import { SUN } from '../look/daylight';
+import { SUN } from '../look/sun';
 import { FAR_FORCED, showFarLevels } from '../farForced';
 import type { HeightFn } from '../types';
 
@@ -158,7 +158,7 @@ function wallLook(m: THREE.MeshStandardMaterial): THREE.Material {
   return lit;
 }
 
-/** The wall's shadow on the ground, a soft dark band away from the day's sun (daylight.ts SUN) as long as the wall's
+/** The wall's shadow on the ground, a soft dark band away from the day's sun (sun.ts SUN) as long as the wall's
  * would be: the shadow map, its texels a metre and more over a patch, drew none a 3.6 m wall could read by. One quad an
  * element, on the ground under its middle, in one draw. */
 function wallShade(places: readonly WallPlace[], groundAt: HeightFn): THREE.InstancedMesh {

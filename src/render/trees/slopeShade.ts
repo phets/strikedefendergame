@@ -11,7 +11,7 @@
 
 import * as THREE from 'three/webgpu';
 import { texture, uniform, vec2 } from 'three/tsl';
-import { SUN } from '../look/daylight';
+import { SUN } from '../look/sun';
 
 /** The area's grid as the shade is made from it: its corner (x0, y0), step, size and heights (rows south to north). */
 export interface ShadeGrid { x0: number; y0: number; step: number; nx: number; ny: number; heights: Float32Array }

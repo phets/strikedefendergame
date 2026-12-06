@@ -19,7 +19,9 @@ import { decodeGrid, type AreaFile } from '../../area/area';
 import { arrayFromStrip, groundMaterial, patchMeshInPieces, weightTextures, type PatchFile } from '../ground/patchGround';
 import { fieldTextures } from '../ground/fieldShading';
 import { edgeTextures } from '../ground/hardEdges';
-import { cascadeShadows, dayPost, depthHaze, lightTheDay } from './daylight';
+import { cascadeShadows, lightTheDay } from './daylight';
+import { dayPost } from './postChain';
+import { depthHaze } from './depthHaze';
 import { farGroundInPieces, farHeight, farRoadsInPieces, REACH as FAR_REACH } from '../ground/farGround';
 import { treeStands, type TreeStands } from '../trees/treeStands';
 import { nearGround, type NearGround } from '../ground/nearGround';
@@ -171,7 +173,7 @@ export interface PatchStep {
   /** The owner's preview (look/preview.html): flown with the game's own camera controls, drawn every frame. */
   fly?: boolean;
   /** The game's look view: the area's ground round the patch in its materials (farGround.ts), under depth haze
-   * (daylight.ts depthHaze), so the patch has no outline. */
+   * (depthHaze.ts), so the patch has no outline. */
   far?: boolean;
   /** Where it is drawn: an area and its patch (src/render/look/patchFiles.ts); Geisa's when absent. */
   place?: Place;

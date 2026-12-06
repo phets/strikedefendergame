@@ -1,7 +1,7 @@
 /**
  * The explosions' glare (the video game's blast VFX, the owner's review of 2026-11-29: "no blinding white-hot core and
  * no glare"; "the tone map is turning the bright orange to peach"): only the effects' fire blooms, nothing else on the
- * map, through the battle's full post chain (daylight.ts; the laptop's plain rungs have none).
+ * map, through the battle's full post chain (postChain.ts; the laptop's plain rungs have none).
  *
  * - **The glow attachment**: the scene pass writes a third attachment, `glow`, blended as each material is: an effect
  *   material's light (blast/gpuFx.ts `glowOf`), and for every other material nothing, covering what is

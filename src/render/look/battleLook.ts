@@ -57,7 +57,7 @@ function tiltRadius(tilt?: THREE.Node<'float'>): THREE.Node<'float'> {
 }
 
 /** `tex` at this pixel through the tilt-shift: `base` (its own sample, or a filtered one) in the band in focus, a disc
- * blur of 12 taps away from it, the more the farther (the world's in lookGrade, and the marks' in daylight.ts, so they
+ * blur of 12 taps away from it, the more the farther (the world's in lookGrade, and the marks' in postChain.ts, so they
  * blur alike). */
 export function tiltShifted(tex: THREE.TextureNode, base: THREE.Node<'vec3'>, tilt?: THREE.Node<'float'>): THREE.Node<'vec3'> {
   const px = vec2(1, 1).div(screenSize).mul(screenSize.y.div(720)), r = tiltRadius(tilt);

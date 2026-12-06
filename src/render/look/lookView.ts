@@ -273,7 +273,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       postSignals.push(...post.signals);
     }
   };
-  /** The picture's mood (daylight.ts dayPost): paused, easing in and out over MOOD.ease s; hit, one beat fading over
+  /** The picture's mood (postChain.ts dayPost): paused, easing in and out over MOOD.ease s; hit, one beat fading over
    * MOOD.hit s when the held position is hit: an enemy more inside it, or its hold dropping again after MOOD.beat s
    * without a drop (not a beat on every frame of its draining). */
   const mood = { paused: 0, hit: 0, hold: NaN, inside: 0, at: 0, droppedAt: -1e9 };

@@ -1,12 +1,12 @@
 /**
- * The marks laid after the grade and the tone map (a video game; src/render/look/daylight.ts dayPost): the last pass
+ * The marks laid after the grade and the tone map (a video game; src/render/look/postChain.ts dayPost): the last pass
  * tone maps the world itself, so the marks' screen colours are laid on the finished picture, not drained or greyed.
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { dayPost } from '../src/render/look/daylight';
+import { dayPost } from '../src/render/look/postChain';
 import { markLayer } from '../src/render/marks/markLayer';
 import { emptyAtlas } from '../src/render/marks/faces';
 import { markUniforms } from '../src/render/marks/markNode';

@@ -22,7 +22,7 @@
 
 import * as THREE from 'three/webgpu';
 import { clamp, dot, float, max, mix, normalWorld, pow, smoothstep, texture, vec3 } from 'three/tsl';
-import { SUN } from '../look/daylight';
+import { SUN } from '../look/sun';
 
 /** Painted metal: the model's roughness times `smooth` (never under `leastRough`), its metalness at least `metal`; the
  * sky probe's strength on it (`env`) and on a glass canopy (`glass`). */
@@ -60,7 +60,7 @@ export function skyProbe(): THREE.DataTexture {
   if (probe) return probe;
   const { w, h } = PROBE_PX, data = new Uint16Array(w * h * 4), c = [0, 0, 0];
   const el = (SUN.el * Math.PI) / 180, az = (SUN.az * Math.PI) / 180;
-  // (daylight.ts sunDirection's own, without the look pages' URL tuning: a bearing from north clockwise.)
+  // (sun.ts sunDirection's own, without the look pages' URL tuning: a bearing from north clockwise.)
   const sun = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   for (let j = 0; j < h; j++) {
     // (three's equirectangular mapping: v = asin(y) / π + ½, u = atan2(z, x) / 2π + ½; row 0 is v = 0, straight down.)
@@ -80,7 +80,7 @@ export function skyProbe(): THREE.DataTexture {
   return probe;
 }
 
-/** The direction toward the sun (three's axes), as daylight.ts sunDirection without the look pages' URL tuning. */
+/** The direction toward the sun (three's axes), as sun.ts sunDirection without the look pages' URL tuning. */
 function sunToward(): THREE.Vector3 {
   const el = (SUN.el * Math.PI) / 180, az = (SUN.az * Math.PI) / 180;
   return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
