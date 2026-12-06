@@ -34,6 +34,7 @@ import { color, cos, float, fract, mix, positionLocal, sin, step, time, uv, vec3
 import type { Road } from '../../area/area';
 import type { PositionPose, UnitPose, Xyz } from '../view';
 import { WIND, type Signal } from './smoke';
+import type { HeightFn, MetresPerPx } from '../types';
 
 /** The roadblocks' things over life size (more than the vehicles' 1.5: they must read from 424 m). */
 const SCALE = 2.5;
@@ -150,7 +151,7 @@ function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, count: number
 
 /** The position's things: added to `scene`, shown from the first snapshot with a position; `surfaceAt` the drawn
  * ground, `roads` the area's. */
-export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number) => number, roads: readonly Road[]) {
+export function commandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads: readonly Road[]) {
   const group = new THREE.Group();
   group.visible = false;
   scene.add(group);
@@ -313,7 +314,7 @@ export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number
     stats: () => ({ blocks: blocks.length, fallen: blocks.filter(b => b.isFallen).length, bags: nBags }),
     /** The post as `pos` stands at game time `t`, the vehicles `units` round it; `perPx` the metres a screen pixel covers at
      * a point (the least sizes on the screen). */
-    update(pos: PositionPose | undefined, units: readonly UnitPose[], t: number, perPx: (x: number, y: number, z: number) => number) {
+    update(pos: PositionPose | undefined, units: readonly UnitPose[], t: number, perPx: MetresPerPx) {
       if (!pos) { group.visible = false; fire.length = 0; signals.length = 0; return; }
       if (!built || built.x !== pos.x || built.y !== pos.y || built.radius !== pos.radius) build(pos);
       const want = fallenCount(blocks.length, pos.hold);

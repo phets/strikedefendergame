@@ -11,6 +11,7 @@ import { gltfLoader } from '../look/ktx2';
 import type { BurstPose } from '../standin/units';
 import type { PropPlace } from './propPlan';
 import { FAR_FORCED } from '../farForced';
+import type { HeightFn } from '../types';
 
 /** A burst's reach for a prop: its radius times this, and this much more for the prop's own size, m. */
 const REACH = { share: 1.1, more: 1.5 } as const;
@@ -23,7 +24,7 @@ interface Piece { whole: THREE.InstancedMesh[]; wrecked: THREE.InstancedMesh[]; 
 export interface Props { group: THREE.Group; update(bursts: readonly BurstPose[], time: number): void; wrecked(): number; ready: Promise<void> }
 
 /** The props `places` from the kits under `dir` (`<kit>_kit.glb`), set on `groundAt`. */
-export function props(places: readonly PropPlace[], dir: string, groundAt: (x: number, y: number) => number): Props {
+export function props(places: readonly PropPlace[], dir: string, groundAt: HeightFn): Props {
   const group = new THREE.Group(), pieces = new Map<string, Piece>();
   group.name = 'props';
   // (Which props show their wreck now, as last drawn; changed only when a burst lands or the time goes back.)
@@ -73,7 +74,7 @@ export function props(places: readonly PropPlace[], dir: string, groundAt: (x: n
 }
 
 /** Prop `p`'s matrix: on the ground under it, turned. */
-function placeOf(p: PropPlace, groundAt: (x: number, y: number) => number): THREE.Matrix4 {
+function placeOf(p: PropPlace, groundAt: HeightFn): THREE.Matrix4 {
   return new THREE.Matrix4().compose(new THREE.Vector3(p.x, groundAt(p.x, p.y), -p.y), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.turn), new THREE.Vector3(1, 1, 1));
 }
 

@@ -29,6 +29,7 @@ import { type DormerPlan, ridgeTurns, roofPlan, sidesOf } from './roofRules';
 import { drain, type Pieces } from '../look/paced';
 import { GrowArray } from '../growArray';
 import { createRng } from '../../rules/rng';
+import type { HeightFn } from '../types';
 
 /** A strip of the trim sheet (trim.json `strips`). */
 export interface Strip { name: string; u0: number; u1: number; v0: number; v1: number; heightMetres: number; tileWidthMetres: number; tintable: boolean }
@@ -212,13 +213,13 @@ function tintOf(trim: Trim, name: string, rnd: () => number): number[] {
 type HouseLevel = 'near' | 'far';
 
 /** The shapes of every footprint in `list` (the module comment). */
-export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, level: HouseLevel = 'near'): Shapes {
+export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: HeightFn, roadAt?: (x: number, y: number) => number, level: HouseLevel = 'near'): Shapes {
   return drain(houseShapesInPieces(list, trim, seed, groundAt, roadAt, level));
 }
 
 /** `houseShapes` in pieces (src/render/look/paced.ts): a yield every HOUSES_PIECE footprints, so the sand table's
  * frames go on while a world builds behind them. The same shapes. */
-export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, level: HouseLevel = 'near'): Pieces<Shapes> {
+export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: HeightFn, roadAt?: (x: number, y: number) => number, level: HouseLevel = 'near'): Pieces<Shapes> {
   const B = new Builder(), chimneys: number[] = [], counts: Record<string, number> = {}, built: Built[] = [], inside = othersIndex(list);
   const strip = (name: string) => trim.strips.find(s => s.name === name) ?? trim.strips[0]!;
   const opening = (name: string) => trim.openings.find(o => o.name === name)!;
@@ -273,7 +274,7 @@ interface Ctx {
   high: number; storeys: number; worst: { edge: number; ratio: number; forms: string[]; dormerOverRidge: number };
   /** The drawn ground, where the drawing has it (the plinth steps with it); the distance to the nearest road's edge
    * (the street side, for dormers and cross gables). */
-  groundAt?: (x: number, y: number) => number;
+  groundAt?: HeightFn;
   roadAt?: (x: number, y: number) => number;
   /** Whether a point is inside another building; how many boxes the outline came out as. */
   others?: (x: number, y: number) => boolean;

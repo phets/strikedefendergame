@@ -12,6 +12,7 @@
 import * as THREE from 'three/webgpu';
 import { gltfLoader } from '../look/ktx2';
 import { hideFarLevels, isInsideRing } from './summit';
+import type { HeightFn } from '../types';
 
 /** A model of landmarks: its file in packed/, its root node's name, and the root's place in the area's frame, m. */
 interface LandmarkSet { file: string; root: string; origin: { x: number; y: number } }
@@ -61,7 +62,7 @@ function outlineOf(o: THREE.Object3D): [number, number][] {
 
 /** The landmarks of `s` loaded from `url`: their middles (for leaving the map's buildings out) and `place`, which stands
  * them on the drawn ground `groundAt`. */
-export async function landmarkSet(url: string, s: LandmarkSet): Promise<{ marks: LandmarkMark[]; place(groundAt: (x: number, y: number) => number): { group: THREE.Group; placed: PlacedLandmark[] } }> {
+export async function landmarkSet(url: string, s: LandmarkSet): Promise<{ marks: LandmarkMark[]; place(groundAt: HeightFn): { group: THREE.Group; placed: PlacedLandmark[] } }> {
   const gltf = await gltfLoader().loadAsync(url), root = gltf.scene.getObjectByName(s.root) ?? gltf.scene;
   const nodes = root.children.filter(o => Array.isArray((o.userData as { at?: unknown }).at));
   root.updateMatrixWorld(true);

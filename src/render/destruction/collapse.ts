@@ -33,6 +33,7 @@ import type { StagePose } from './houseStages';
 import type { FirePoint } from '../units/houseFlames';
 import { ONE_BLOW_S, loadStaged, sideOf, stagedClipAt, stagesOf, type StagedBakes, type StagedTimes } from './stagedFalls';
 import { sineHash } from '../hash';
+import type { HeightFn } from '../types';
 
 /** (For the measures: `?collapseOff=load,pool,pieces,dust,cover,heap,settle,warm,shadow,anim` leaves those parts out, one cost told from another;
  * `?collapseTiming` logs each bake's preparation.) */
@@ -90,7 +91,7 @@ export function collapseLook(t: TrimTextures, trim?: Trim, kit?: readonly THREE.
 /** The collapses from the archetypes' bakes under `dir` (`<archetype>_<variant>.glb`), drawn in `look`; `houseOf` the
  * house of a building's index (null: not drawn here), `hide` leaves a building out of the village or puts it back,
  * `groundAt` the drawn ground (where a blown building's fragments land). */
-export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index: number) => Footprint | null, hide: (index: number, isHidden: boolean) => boolean, groundAt: (x: number, y: number) => number, paintOf: (index: number) => HousePaint | null = () => null): HouseCollapses {
+export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index: number) => Footprint | null, hide: (index: number, isHidden: boolean) => boolean, groundAt: HeightFn, paintOf: (index: number) => HousePaint | null = () => null): HouseCollapses {
   // (Loaded behind the battle's start: until they are, a fallen house stands; it falls, from its time, once they are.)
   let bakes: Bakes | null = null;
   const t0 = performance.now();
@@ -308,7 +309,7 @@ export function sizeOf(scene: THREE.Object3D): BakeSize {
 
 /** `down`'s pieces built for `house`, fallen as `f`: each its archetype's bake of its variant, stretched to its piece
  * and its height, turned and set on the house's lowest ground; or, too small for a bake, its burst. */
-function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, look: CollapseLook, groundAt: (x: number, y: number) => number, pool?: Map<string, Prepared[]>, paint: HousePaint | null = null, rubble: HeapPool | null = null, jobs: Jobs = NOW): void {
+function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, look: CollapseLook, groundAt: HeightFn, pool?: Map<string, Prepared[]>, paint: HousePaint | null = null, rubble: HeapPool | null = null, jobs: Jobs = NOW): void {
   const { later, soon, prime } = jobs;
   const base = house.ground?.min ?? house.base, sizes = Object.fromEntries(ARCHETYPES.map(n => [n, bakes[n].size])) as Record<Archetype, BakeSize>;
   const plan = collapsePlan(house, f.x === null || f.y === null ? null : { x: f.x, y: f.y }, sizes);
@@ -331,7 +332,7 @@ function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, lo
 
 /** The ground a fall leaves (dirt and scorch over its outline, not the floor the ground's shading paints there) and a
  * big building's heap, rising as it falls, in its own look: `later` jobs. */
-function groundJobs(down: Down, house: Footprint, f: FallenPose, look: CollapseLook, groundAt: (x: number, y: number) => number, paint: HousePaint | null, rubble: HeapPool | null, later: (job: () => void) => void): void {
+function groundJobs(down: Down, house: Footprint, f: FallenPose, look: CollapseLook, groundAt: HeightFn, paint: HousePaint | null, rubble: HeapPool | null, later: (job: () => void) => void): void {
   if (!OFF.has('cover')) later(() => down.group.add(rubbleGround(house.ring, groundAt)));
   const high = heapHeight(ringArea(house.ring).area);
   if (high > 0 && look.kit && look.trim && look.albedo && !OFF.has('heap')) {

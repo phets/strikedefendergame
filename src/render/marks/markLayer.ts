@@ -20,6 +20,7 @@
 import * as THREE from 'three/webgpu';
 import { CELL, PICTURE_PX, layoutText, sharedAtlas, type Atlas, type TextSet } from './faces';
 import { uploadRows, wholeData } from '../uploadUsed';
+import type { HeightFn } from '../types';
 
 /** The shapes' kinds (markNode.ts draws each). */
 export const KIND = { segment: 0, arc: 1, disc: 2, triangle: 3, rect: 4, outline: 5, glyph: 6, quad: 7, roof: 8, dome: 9 } as const;
@@ -102,7 +103,7 @@ export interface MarkLayer {
   end(camera: THREE.PerspectiveCamera, w: number, h: number): void;
   /** The ground's heights (the faint test) from `heightAt` over the layer's box, `step` awaited between slices (a world
    * built behind the table). */
-  setGround(heightAt: (x: number, y: number) => number, step?: () => Promise<void>): Promise<void>;
+  setGround(heightAt: HeightFn, step?: () => Promise<void>): Promise<void>;
   /** The ground's field: warm within `reach` m of any of `points` (a soft edge `soft` m wide), cold elsewhere; sent
    * only when the points change. */
   setField(points: readonly Pt[], reach: number, soft?: number): void;
@@ -221,7 +222,7 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
   };
   /** The shapes last sent (the presses look at what is on the screen). */
   let sentShapes: Shape[] = [];
-  let lastSent = -1, heightAt: (x: number, y: number) => number = () => 0;
+  let lastSent = -1, heightAt: HeightFn = () => 0;
   const layer: MarkLayer = {
     gpu,
     begin() { shapes.length = 0; anchors.length = 0; },
@@ -302,7 +303,7 @@ function hashOf(data: Float32Array, n: number, seed: number): number {
 }
 
 /** The frame's shapes, anchors and tiles written into the textures; a hash of what was written. */
-function send(gpu: MarkGpu, shapes: readonly Shape[], anchors: readonly { x: number; y: number; z: number }[], camera: THREE.PerspectiveCamera, w: number, h: number, heightAt: (x: number, y: number) => number): number {
+function send(gpu: MarkGpu, shapes: readonly Shape[], anchors: readonly { x: number; y: number; z: number }[], camera: THREE.PerspectiveCamera, w: number, h: number, heightAt: HeightFn): number {
   const data = wholeData(gpu.shapes), a = gpu.anchors.image.data as Float32Array;
   data.fill(0);
   a.fill(0);
@@ -342,7 +343,7 @@ const LISTS: number[][] = Array.from({ length: TILES * TILES * 2 }, () => []);
 
 /** Each tile's shapes (the ground's tiles, then the screen's), by each shape's reach: its points' box widened by its
  * width (px turned to metres at the shape's distance from `camera` on the ground). */
-function binShapes(shapes: readonly Shape[], camera: THREE.PerspectiveCamera, w: number, h: number, box: MarkGpu['box'], heightAt: (x: number, y: number) => number): number[][] {
+function binShapes(shapes: readonly Shape[], camera: THREE.PerspectiveCamera, w: number, h: number, box: MarkGpu['box'], heightAt: HeightFn): number[][] {
   const lists = LISTS, tile = box.size / TILES;
   for (const l of lists) l.length = 0;
   const perPx = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (camera.zoom * Math.max(1, h));

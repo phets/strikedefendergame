@@ -29,6 +29,7 @@ import { set4, uploadUsed } from '../uploadUsed';
 import { DECK_FIRE, deckAt, HURT, HURT_CUTS, hurtStageOf, type HurtCuts } from './hurtSmoke';
 import { handLights, newLightSlots } from './fireLights';
 import { sineHash } from '../hash';
+import type { HeightFn } from '../types';
 
 /** The most puffs drawn at once; the wind (east, north), m/s (the flags fly with it: commandPost.ts). */
 const MAX = 4000;
@@ -72,7 +73,7 @@ export interface LoosePuff { x: number; y: number; z: number; size: number; f: n
 
 /** The smoke layer: added to `scene`, updated each frame; `sun` the scene's sun (its direction lights the puffs);
  * `cuts` when a hurt enemy vehicle smokes and burns (balance.json column.hurt: hurtSmoke.ts). */
-export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => number, sun?: THREE.DirectionalLight, cuts: HurtCuts = HURT_CUTS) {
+export function smoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.DirectionalLight, cuts: HurtCuts = HURT_CUTS) {
   const geo = new THREE.PlaneGeometry(1, 1), life = new Float32Array(MAX), seed = new Float32Array(MAX), tint = new Float32Array(MAX * 4);
   geo.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 1));
   geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 1));

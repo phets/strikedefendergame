@@ -18,6 +18,7 @@ import { hideInstance } from '../hideInstance';
 import { sharedGeometry } from '../disposeScene';
 import { roofTops } from './roofTops';
 import { FAR_FORCED } from '../farForced';
+import type { HeightFn } from '../types';
 
 /** A patch's town: its landmark (its model in packed/, its origin in the area's frame, its ground, how far round it the
  * map's own outline of it is left out, m, and its outline round its origin) and its old town's middle, either none. */
@@ -41,7 +42,7 @@ const OLD_TOWN = 260;
 
 /** The buildings of the area package (buildings.bin: rings as float pairs; buildings.json: offsets in points, base,
  * top) whose middle lies in `box`, less `town`'s landmark's (Geisa's when absent). */
-export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, box: { x0: number; y0: number; size: number }, groundAt?: (x: number, y: number) => number, town: Town = GEISA_TOWN): Footprint[] {
+export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, box: { x0: number; y0: number; size: number }, groundAt?: HeightFn, town: Town = GEISA_TOWN): Footprint[] {
   const mark = town.landmark, old = town.oldTown;
   const out: Footprint[] = [];
   for (let k = 0; k + 1 < json.offsets.length; k++) {
@@ -67,7 +68,7 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
 /** The village: the houses' mesh, the chimneys and `town`'s landmark (Geisa's when absent), the houses' counts by
  * look, the drawn roof's top at a place (roofTops.ts), and `hide` (a building of the area's, by its index in
  * buildings.json, left out of the picture or put back: its collapse stands in its place, src/render/destruction). */
-export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null; hide(index: number, isHidden: boolean): boolean; damage(index: number, soot: number, heat: number): boolean; trim: TrimTextures; sheet: Trim; paintOf(index: number): HousePaint | null }> {
+export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: HeightFn, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: HeightFn }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null; hide(index: number, isHidden: boolean): boolean; damage(index: number, soot: number, heat: number): boolean; trim: TrimTextures; sheet: Trim; paintOf(index: number): HousePaint | null }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
   const s = await paced(houseShapesInPieces(footprints, trim, 1985, groundAt, roadAt, FAR_FORCED.has('houses') ? 'far' : 'near'), step), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
   const hidden = hiddenHouses(footprints.length), houses = await paced(houseMesh(s, tex, hidden), step);
@@ -138,7 +139,7 @@ function* houseMesh(s: Shapes, tex: TrimTextures, hidden?: THREE.DataTexture): P
 
 /** The buildings of the area package round (`cx`, `cy`) within `reach` m and outside `box` (the far ground's villages),
  * on `groundAt`. */
-export function footprintsAround(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, at: { x: number; y: number; reach: number }, box: { x0: number; y0: number; size: number }, groundAt: (x: number, y: number) => number): Footprint[] {
+export function footprintsAround(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, at: { x: number; y: number; reach: number }, box: { x0: number; y0: number; size: number }, groundAt: HeightFn): Footprint[] {
   const out: Footprint[] = [];
   for (let k = 0; k + 1 < json.offsets.length; k++) {
     const ring = bin.subarray(2 * json.offsets[k]!, 2 * json.offsets[k + 1]!);
@@ -176,7 +177,7 @@ async function chimneys(url: string, at: number[], tex: TrimTextures): Promise<{
 
 /** A landmark `m` (Geisa's church), its near level, in place (built in place: +X east, +Z south, the origin on its
  * ground). */
-async function landmark(url: string, m: NonNullable<Town['landmark']>, groundAt?: (x: number, y: number) => number): Promise<THREE.Object3D> {
+async function landmark(url: string, m: NonNullable<Town['landmark']>, groundAt?: HeightFn): Promise<THREE.Object3D> {
   const gltf = await gltfLoader().loadAsync(url), near = gltf.scene.getObjectByName('near') ?? gltf.scene;
   // (The far level instead, when the page asks for it: farForced.ts.)
   const shown = FAR_FORCED.has('landmarks') ? 'far' : 'near';

@@ -19,6 +19,7 @@ import { rubbleMound } from './landmarkFall';
 import { KIT, cornerStubs, ruinPieces, type Ring } from './ruinPlan';
 import type { PoolPiece } from './heapPool';
 import { sineHash } from '../hash';
+import type { HeightFn } from '../types';
 
 /** The heap: the least outline area that has one, m²; its height a square metre's root of the area, m, and at most, m;
  * how long its mound takes to rise, s (the bake's fall), and the share of that when its pieces come; its kit pieces at
@@ -45,7 +46,7 @@ function bandOf(trim: Trim, name: string): [number, number] {
 
 /** The heap of a fallen building of outline `ring`, `height` m at its middle (heapHeight), in the look `paint` on the
  * trim sheet `albedo` (described by `trim`), on the drawn ground `groundAt`. */
-export function collapseHeap(albedo: THREE.Texture, trim: Trim, paint: HousePaint | null, ring: Ring, height: number, groundAt: (x: number, y: number) => number, seed: number): Heap {
+export function collapseHeap(albedo: THREE.Texture, trim: Trim, paint: HousePaint | null, ring: Ring, height: number, groundAt: HeightFn, seed: number): Heap {
   const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
   const reach = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2, tint = paint?.wallTint ?? [1, 1, 1];
   const wall = bandOf(trim, paint?.wall ?? 'wall_plaster'), roof = bandOf(trim, paint?.roof ?? 'roof_clay');

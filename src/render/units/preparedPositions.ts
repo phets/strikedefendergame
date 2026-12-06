@@ -13,6 +13,7 @@
 import * as THREE from 'three/webgpu';
 import { gltfLoader } from '../look/ktx2';
 import type { PreparedPose } from '../view';
+import type { HeightFn, MetresPerPx } from '../types';
 
 /** The drawn size over the model's (the vehicles' 1.5 × life); how far it is sunk into the ground, m. */
 const SCALE = 1.5, SINK = 0.08;
@@ -23,7 +24,7 @@ const MAX = 16;
 
 /** The prepared positions' layer: the model at `url` added to `scene` MAX times, hidden until a spot is given;
  * `surfaceAt` the drawn ground. */
-export async function preparedPositions(scene: THREE.Scene, url: string, surfaceAt: (x: number, y: number) => number) {
+export async function preparedPositions(scene: THREE.Scene, url: string, surfaceAt: HeightFn) {
   let source: THREE.Object3D | null = null;
   try { source = (await gltfLoader().loadAsync(url)).scene; } catch (e) { console.warn(`the prepared position did not load: ${String(e)}`); }
   const length = ((source?.children[0]?.userData as { size?: { length: number } } | undefined)?.size?.length) ?? 12.75;
@@ -37,7 +38,7 @@ export async function preparedPositions(scene: THREE.Scene, url: string, surface
   }) : [];
   return {
     /** Each spot in `prepared` drawn (`perPx` the metres a screen pixel covers at a point). */
-    update(prepared: readonly PreparedPose[], perPx: (x: number, y: number, z: number) => number) {
+    update(prepared: readonly PreparedPose[], perPx: MetresPerPx) {
       pool.forEach((one, k) => {
         const sp = prepared[k];
         one.root.visible = !!sp;

@@ -10,6 +10,7 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, mix, mx_noise_float, positionWorld, smoothstep, vec3 } from 'three/tsl';
+import type { HeightFn } from '../types';
 
 /** The cover: its grid's cell (m), its margin past the outline (m), how high over the drawn ground it lies (m), how far
  * in its scorch deepens (m), its edge's raggedness (m), and its dirt, dust and scorch colours (linear). */
@@ -50,7 +51,7 @@ function coverMaterial(): THREE.MeshStandardNodeMaterial {
 }
 
 /** The cover over the outline `ring` (x, y pairs, m), draped on the drawn ground `groundAt` (three's axes). */
-export function rubbleGround(ring: ArrayLike<number>, groundAt: (x: number, y: number) => number): THREE.Mesh {
+export function rubbleGround(ring: ArrayLike<number>, groundAt: HeightFn): THREE.Mesh {
   const pairs: [number, number][] = [];
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let k = 0; k + 1 < ring.length; k += 2) { const x = ring[k]!, y = ring[k + 1]!; pairs.push([x, y]); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }

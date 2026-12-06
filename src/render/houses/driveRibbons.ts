@@ -9,13 +9,14 @@
 import * as THREE from 'three/webgpu';
 import { abs, float, mix, mx_noise_float, positionWorld, smoothstep, uv, vec3 } from 'three/tsl';
 import type { Drive } from './drives';
+import type { HeightFn } from '../types';
 
 /** A drive's width, m; its ribbon's lift over the ground, m; its length's step, m; the gravel's colour and its wheel
  * tracks', linear. */
 const RIBBON = { width: 2.8, lift: 0.04, step: 1, gravel: [0.34, 0.31, 0.26], track: [0.22, 0.2, 0.17] } as const;
 
 /** The drives' ribbon geometry over the ground `groundAt` (m, the area's frame): uv.x across (0 to 1), uv.y along, m. */
-function driveGeometry(drives: readonly Drive[], groundAt: (x: number, y: number) => number): THREE.BufferGeometry {
+function driveGeometry(drives: readonly Drive[], groundAt: HeightFn): THREE.BufferGeometry {
   const pos: number[] = [], uvs: number[] = [], index: number[] = [];
   for (const d of drives) {
     const len = Math.hypot(d.bx - d.ax, d.by - d.ay);
@@ -42,7 +43,7 @@ function driveGeometry(drives: readonly Drive[], groundAt: (x: number, y: number
 
 /** The drives' mesh: gravel, two darker wheel tracks, its edges dithered into the grass (alpha-hashed, so it stays in
  * the opaque pass). */
-export function driveRibbons(drives: readonly Drive[], groundAt: (x: number, y: number) => number): THREE.Mesh {
+export function driveRibbons(drives: readonly Drive[], groundAt: HeightFn): THREE.Mesh {
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
   const across = uv().x, grain = mx_noise_float(positionWorld.xz.mul(3.1)).mul(0.5).add(0.5), patch = mx_noise_float(positionWorld.xz.mul(0.35)).mul(0.5).add(0.5);
   // (The wheel tracks a quarter of the way in from each edge.)
