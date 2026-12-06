@@ -28,6 +28,7 @@ import { dormer, hippedRoof, roofWindow } from './roofForms';
 import { type DormerPlan, ridgeTurns, roofPlan, sidesOf } from './roofRules';
 import { drain, type Pieces } from '../look/paced';
 import { GrowArray } from '../growArray';
+import { createRng } from '../../rules/rng';
 
 /** A strip of the trim sheet (trim.json `strips`). */
 export interface Strip { name: string; u0: number; u1: number; v0: number; v1: number; heightMetres: number; tileWidthMetres: number; tintable: boolean }
@@ -119,12 +120,6 @@ const LOOKS: { below: number; look: Look }[] = [
   { below: 400, look: { name: 'house', walls: ['wall_plaster', 'wall_plaster', 'wall_halftimber', 'wall_roughcast_grey'], roofs: ['roof_clay', 'roof_clay', 'roof_slate'], form: 'gable', pitch: 45, windows: ['window_shutters', 'window_wide', 'window_shutters'], door: 'door_front', plinth: true, chimneys: 2 } },
   { below: Infinity, look: { name: 'barn', walls: ['wall_barn_boards', 'wall_concrete_block'], roofs: ['roof_clay', 'roof_corrugated'], form: 'gable', pitch: 35, windows: ['vent_barn', 'window_stable'], door: 'door_barn', plinth: true, chimneys: 0 } },
 ];
-
-/** A seeded generator (mulberry32). */
-function seeded(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
 
 /** An outline's area (positive) and whether it runs anticlockwise. */
 export function ringArea(r: ArrayLike<number>): { area: number; ccw: boolean } {
@@ -232,7 +227,7 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     const given = list[n]!;
     // On the drawn ground: the walls from its lowest under the outline, the map's height kept over it.
     const f: Footprint = given.ground ? { ...given, base: given.ground.min, top: given.ground.min + (given.top - given.base) } : given;
-    const rnd = seeded(seed * 7919 + n), { area } = ringArea(f.ring);
+    const numbers = createRng(seed * 7919 + n), rnd = () => numbers.next(), { area } = ringArea(f.ring);
     if (area < 4) continue;
     // By area, as trim.json's looks say; but a building of a garage's area as tall as a house is a small house (the
     // first pictures had such cottages as tall grey boxes).

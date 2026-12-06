@@ -6,10 +6,10 @@
  */
 
 /** The sounds played, by name, the newest last (the last 200). */
-export const HEARD: string[] = [];
+export const heardLog: string[] = [];
 
 /** Notes that sound `name` was played. */
 export function noteHeard(name: string): void {
-  HEARD.push(name);
-  if (HEARD.length > 200) HEARD.shift();
+  heardLog.push(name);
+  if (heardLog.length > 200) heardLog.shift();
 }

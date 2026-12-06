@@ -6,11 +6,10 @@
 //   node tools/aircraftShots.mjs <out folder> [model id, f16] [card template, viper] [mission, geisa-1]
 //   (FILE=f16_2048: the close views of another packing of it; CLOSE_ONLY=1: the close views alone; BG: a backdrop's URL;
 //   VIEW_<name>: that view's query instead, as for a cockpit further forward)
-import { existsSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
 import { assertPackedFresh } from './packedFresh.mjs';
+import { WEBGPU_FLAG, launchBrowser, startVite } from './lib/lookPage.mjs';
 
 const [out, id = 'f16', template = 'viper', mission = 'geisa-1'] = process.argv.slice(2);
 if (!out) throw new Error('aircraftShots: node tools/aircraftShots.mjs <out folder> [model id] [card template] [mission]');
@@ -28,11 +27,9 @@ const VIEWS = {
   nozzle: 'az=24&el=8&dist=14&fov=16&ahead=-7.0&look=0',
 };
 const FRAME_MS = 400, FRAMES = 30;
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5411, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const base = `http://127.0.0.1:${server.httpServer.address().port}`;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-webgpu'] });
+const { server, origin } = await startVite({ port: 5411 });
+const base = origin.slice(0, -1);
+const browser = await launchBrowser([WEBGPU_FLAG]);
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   page.on('pageerror', e => console.error(`aircraftShots: page error: ${e}`));

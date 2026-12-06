@@ -16,12 +16,15 @@
  *
  * @module
  */
-import pictureGlyph from './glyphs/picture.svg?raw';
 import { useKit } from './kit';
 import sheet from './graphics.css?inline';
 import type { Rung } from '../render/look/quality';
 import { presetMatching, presetOf, SETTINGS, withSetting, type Group, type Setting } from '../render/look/graphicsSettings';
 import { GRAPHICS_GLYPHS } from './graphicsGlyphs';
+import { glyphFile } from './glyphs';
+
+/** The pictograms drawn here (src/ui/glyphs). */
+const pictureGlyph = glyphFile('picture');
 
 /** What the panel's controls act on: the settings held and setting them, the stats overlay, the live numbers, and
  * holding the game while the panel is open. */
