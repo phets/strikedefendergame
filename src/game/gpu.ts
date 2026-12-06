@@ -19,6 +19,21 @@ export async function hasWebGpu(): Promise<boolean> {
   try { return !!(await gpu?.requestAdapter()); } catch { return false; }
 }
 
+/** The most textures a shader stage may read that the game asks for: the ground's full material reads 16, WebGPU's
+ * default, and its near and far one (G5, src/render/look/world/nearFarGround.ts) a 17th, the bake. */
+const TEXTURES_A_STAGE = 24;
+
+/** The device's limits asked beyond WebGPU's defaults, as far as this machine's adapter offers them (none where it
+ * offers no more: the ground is then drawn in full, groundBake.ts). */
+async function roomierLimits(): Promise<Record<string, number>> {
+  type Adapter = { limits: { maxSampledTexturesPerShaderStage: number } };
+  try {
+    const adapter = await (navigator as { gpu?: { requestAdapter(o?: object): Promise<Adapter | null> } }).gpu?.requestAdapter({ powerPreference: 'high-performance' });
+    const most = adapter?.limits.maxSampledTexturesPerShaderStage ?? 16;
+    return most > 16 ? { maxSampledTexturesPerShaderStage: Math.min(most, TEXTURES_A_STAGE) } : {};
+  } catch { return {}; }
+}
+
 /** The page's gpu once made (one a page). */
 let made: Promise<Gpu> | null = null;
 
@@ -30,7 +45,7 @@ export function pageGpu(options: { timestamps?: boolean } = {}): Promise<Gpu> {
     const canvas = document.body.appendChild(document.createElement('canvas'));
     // (GPU timestamps where the measures ask, or where the player keeps the stats overlay on: its GPU panel reads them;
     // turned on in the panel, they start with the next load.)
-    const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !!options.timestamps || loadGraphics().stats, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !!options.timestamps || loadGraphics().stats, powerPreference: 'high-performance', requiredLimits: await roomierLimits() });
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(innerWidth, innerHeight, false);
     await renderer.init();

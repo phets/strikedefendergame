@@ -45,6 +45,31 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **G5, the ground full near and baked far** (`look/g5-ground-near-far`, the owner's "Start G5" of 2026-12-06; the plan:
+  the lead's notes, `graphics-settings/optimize-plan.md`, results in `graphics-settings/g5/`). A cap on the G panel,
+  BAKED FAR (`Rung.bakedFar`, **off in every preset**): the patch's full ground (patchGround.ts) is worked out only
+  within `NEAR_M` 500 m of the camera, blended over `BAND_M` 100 m to the plain ground's bake beyond
+  (`src/render/ground/nearFar.ts` the numbers and `groundDrawnOf`; `look/world/nearFarGround.ts` the material, a real
+  `If` branch per output; `groundBake.ts` one bake for both the plain and the far ground). The bake is now of the
+  ground before the battle's scorch (`groundColourOf`), and the scorch is laid over it live, on the plain rungs too.
+  **Measured: no saving on the 5080** (full, near-far and plain ground within 0.1 ms at 1920x1080 DPR 1 and 2, and at an
+  8K diagnostic size), so it ships off: an option for the laptop, the owner's call. Tools: `tools/groundGpu.mjs`
+  (same-tick variants via the new `__strike.setGraphics`, frame pace, `__strike.waitGpu`) and `tools/groundShots.mjs`
+  (the look gate). Traps:
+  - **The per-pass timestamps (passTimes.ts) miss the world pass's shading**: the whole frame read 0.8 ms at DPR 1 and
+    the world pass 0.03 ms while the ground switch moved nothing. Use same-tick frame pace (or a larger size as a
+    diagnostic) for anything drawn in the world pass.
+  - **The first reading after the strikes is slow** (the DAM at DPR 2: 14 ms, then 8.3 ms for the same settings): the
+    scene settling. Measure every setting twice in alternating order; main's "full 16.2 vs plain 8.6" (separate page
+    loads) was this, not the ground.
+  - **The ground's fragment stage is at 16 textures**: the bake is a 17th. `src/game/gpu.ts` now asks the device for up
+    to 24 a stage where the adapter offers more (the 5080 offers 48); where it does not, BAKED FAR draws the full ground.
+  - **TSL shares a node by building it once, where it is first used**: a node first built inside an `If` is unset
+    outside it. The first try lit the far ground dark (the geometry's normal first built in the near branch). Each output
+    works its far value and share out at its own top, from varyings only.
+  - `look/aircraft.html` and `look/hitvignette.html` still import `gltfLoader` from `core/ktx2.ts` (renamed in Wave 4):
+    vite's dependency scan fails on them (harmless to the game).
+
 - **Wave 4 of the code review, the render names lane** (`look/w4-render-names`, 2026-12-06; names and comments only,
   the game the same). `docs/GLOSSARY.md` lists the few short names allowed (`dpr`, `gfx`, `ctx`, `uv`, `id`, `x y z`,
   `i j k n`); `cam`, `geo`, `mat`, `rnd`, `idx`, `col`, `pc` are spelled out in `src/render`, `src/rules`,

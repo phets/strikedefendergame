@@ -12,29 +12,32 @@
  * 125 % drew 1.56 times the pixels); a sharpening of the upscaled picture; the small pieces (wall-foot kit, chimneys,
  * hedges); the trees as stand-ins only (with the canopy hull); shadows; ambient occlusion; TRAA (else FXAA if `fxaa`, else no antialiasing); the near grass; the share of the
  * trees' band budgets drawn as trees; the stand-ins' shadows; the fires' lights and the smoke's shadows; the window rooms; the ground drawn plain (baked from above); the aircraft shown off (larger on its pass, with the sun's glint). */
-export interface Rung { scale: number; hiDpi: boolean; sharpen: boolean; pieces: boolean; standInsOnly: boolean; liteGround: boolean; liteHouses: boolean; shadows: boolean; ao: boolean; traa: boolean; fxaa: boolean; grass: boolean; trees: number; standInShadows: boolean; fireLights: number; smokeShadows: boolean; rooms: boolean; showOff: boolean;
+export interface Rung { scale: number; hiDpi: boolean; sharpen: boolean; pieces: boolean; standInsOnly: boolean; liteGround: boolean;
+  /** The full ground only near the camera, its bake far (G5, src/render/ground/nearFar.ts); the plain ground wins. Off in
+   * every preset: on the 5080 it saved nothing measurable (the owner's call, 2026-12-06's G5 report). */
+  bakedFar: boolean; liteHouses: boolean; shadows: boolean; ao: boolean; traa: boolean; fxaa: boolean; grass: boolean; trees: number; standInShadows: boolean; fireLights: number; smokeShadows: boolean; rooms: boolean; showOff: boolean;
   /** The sun's shadows from one whole-patch map drawn once (staticSun.ts), the vehicles' as ovals; `name` a laptop
    * candidate's. */
   staticShadows: boolean; name?: string }
 
 /** The rungs, best first: each every setting at once (the presets). */
 export const RUNGS: readonly Rung[] = [
-  { scale: 1, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 1, standInShadows: true, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
-  { scale: 0.85, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 0.8, standInShadows: false, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
-  { scale: 0.75, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: false, traa: true, fxaa: false, grass: false, trees: 0.6, standInShadows: false, fireLights: 1, smokeShadows: false, rooms: true, showOff: true, staticShadows: false },
-  { scale: 0.62, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.4, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
-  { scale: 0.5, hiDpi: false, sharpen: true, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.12, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
+  { scale: 1, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, bakedFar: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 1, standInShadows: true, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
+  { scale: 0.85, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, bakedFar: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 0.8, standInShadows: false, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
+  { scale: 0.75, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, bakedFar: false, liteHouses: false, shadows: true, ao: false, traa: true, fxaa: false, grass: false, trees: 0.6, standInShadows: false, fireLights: 1, smokeShadows: false, rooms: true, showOff: true, staticShadows: false },
+  { scale: 0.62, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, bakedFar: false, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.4, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
+  { scale: 0.5, hiDpi: false, sharpen: true, pieces: true, standInsOnly: false, liteGround: true, bakedFar: false, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.12, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
   // The lowest (the owner's class of machine, a U-series laptop's integrated graphics): the picture at 38 % and
   // sharpened, the trees as stand-ins with the canopy hull, no small pieces; units, markers and the HUD as on every rung.
   // FXAA over it (the lead, 2026-12-01: the woods' and roofs' edges stair-stepped hard in the owner's laptop shot, each
   // step a pixel of the 38 % picture; one full-screen pass, no cost the 5080's timestamps could see at this rung).
-  { scale: 0.38, hiDpi: false, sharpen: true, pieces: false, standInsOnly: true, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.5, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
+  { scale: 0.38, hiDpi: false, sharpen: true, pieces: false, standInsOnly: true, liteGround: true, bakedFar: false, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.5, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
   // The laptop's candidates (the lead, for the owner's test: "from rung 3: FXAA, the real middle-level trees, a
   // whole-patch shadow map drawn once ..., about 0.70 scale ... and a second variant at full resolution"): rung 3's
   // plain ground and houses, its trees, FXAA, the shadows drawn once (and every tree's, the stand-ins' too, since
   // they cost nothing after).
-  { name: 'L70', scale: 0.7, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.4, standInShadows: true, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: true },
-  { name: 'L100', scale: 1, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.4, standInShadows: true, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: true },
+  { name: 'L70', scale: 0.7, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, bakedFar: false, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.4, standInShadows: true, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: true },
+  { name: 'L100', scale: 1, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, bakedFar: false, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.4, standInShadows: true, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: true },
 ];
 /** The picture's settings held: `apply` puts a rung (with its resolution scale, and its preset's index, -1 for settings
  * of the player's own) into the picture; it starts at `start` (a preset's index or the settings themselves) and stays

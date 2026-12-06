@@ -38,6 +38,7 @@ export const SETTINGS: readonly Setting[] = [
   { key: 'standInsOnly', kind: 'cap', group: 'world', label: 'FLAT TREES' },
   { key: 'grass', kind: 'cap', group: 'world', label: 'GRASS' },
   { key: 'liteGround', kind: 'cap', group: 'world', label: 'PLAIN GROUND' },
+  { key: 'bakedFar', kind: 'cap', group: 'world', label: 'BAKED FAR' },
   { key: 'liteHouses', kind: 'cap', group: 'world', label: 'PLAIN HOUSES' },
   { key: 'rooms', kind: 'cap', group: 'world', label: 'ROOMS' },
   { key: 'showOff', kind: 'cap', group: 'world', label: 'AIRCRAFT' },

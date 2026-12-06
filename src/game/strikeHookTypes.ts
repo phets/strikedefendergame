@@ -7,6 +7,7 @@
 import type { StagePose } from '../contract/snapshot';
 import type { CameraState, FallenPose } from '../contract/snapshot';
 import type { HudCue, StarView } from './hudCues';
+import type { Rung } from '../render/core/quality';
 
 /** What the smoke check reads and does (window.__strike). */
 export interface StrikeHook {
@@ -118,6 +119,11 @@ export interface StrikeHook {
   gpuMs(): number | null;
   /** The last frame's GPU time per pass, ms (src/render/look/passTimes.ts). */
   gpuPasses(): Record<string, number>;
+  /** Resolves once the GPU has done every frame sent so far (the measures' frames timed GPU and all). */
+  waitGpu(): Promise<void>;
+  /** The picture's settings changed live, as the graphics panel does (`change` over the settings held; the measures'
+   * same-tick comparisons: tools/groundGpu.mjs). */
+  setGraphics(change: Partial<Rung>): Promise<void>;
   spotAt(id: string): { x: number; y: number } | null;
   /** The screen point of the next wave's entry and of position `k` (the main one at 0), or null off screen. */
   entryAt(): { x: number; y: number } | null;
