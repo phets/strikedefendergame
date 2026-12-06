@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the sand table's cut (src/ui/table/cut.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { CUT, cutRound } from '../src/ui/table/cut';
 import chapter from '../src/missions/geisa/chapter.json';

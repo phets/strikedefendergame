@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the farm and village props' plan (src/render/props/propPlan.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { propPlan } from '../../src/render/props/propPlan';
 import { circlesOf, shapeOf, type PropSite } from '../../src/render/props/propPlacement';

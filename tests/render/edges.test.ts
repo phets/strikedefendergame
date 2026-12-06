@@ -1,4 +1,8 @@
-// The hard edges as distance fields (tools/bake/edges.ts).
+/**
+ * The hard edges as distance fields (tools/bake/edges.ts).
+ *
+ * @module
+ */
 import { expect, test } from 'vitest';
 
 import { footprintDistance, lineDistance } from '../../tools/bake/edges';

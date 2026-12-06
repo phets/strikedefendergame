@@ -1,8 +1,12 @@
-// The cross-fade from the sand table into the battle (a video game; the one-page seam), pictured on the battle's own
-// page and frame loop: the view cross-faded from a frame of one colour (window.__strike.fadeFrom, as from the table's
-// last frame), pictures at 0, 0.15, 0.3 and 0.45 s of a 0.4 s fade into <out>: node tools/fadeShots.mjs <out>. Fails
-// unless the first picture shows the colour as filled, within FADE_TOLERANCE (default 12) a channel (the picture is taken a frame into the fade, at 0.95; encoded twice the fill read 255,99,99), at the frame's middle
-// (the table's last frame shown as it was: encoded twice it came out washed out).
+/**
+ * The cross-fade from the sand table into the battle (a video game; the one-page seam), pictured on the battle's own
+ * page and frame loop: the view cross-faded from a frame of one colour (window.__strike.fadeFrom, as from the table's
+ * last frame), pictures at 0, 0.15, 0.3 and 0.45 s of a 0.4 s fade into <out>: node tools/fadeShots.mjs <out>. Fails
+ * unless the first picture shows the colour as filled, within FADE_TOLERANCE (default 12) a channel (the picture is taken a frame into the fade, at 0.95; encoded twice the fill read 255,99,99), at the frame's middle
+ * (the table's last frame shown as it was: encoded twice it came out washed out).
+ *
+ * @module
+ */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { launchBrowser, startVite } from './lib/lookPage.mjs';

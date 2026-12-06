@@ -1,4 +1,8 @@
-// A typed array that grows as numbers are pushed (a video game; src/render/growArray.ts).
+/**
+ * A typed array that grows as numbers are pushed (a video game; src/render/growArray.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { GrowArray } from '../src/render/growArray';
 

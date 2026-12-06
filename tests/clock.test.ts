@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the fixed-step clock, its pause and its speed (src/rules/clock.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { frameSteps, newClock, nextSpeed, SPEEDS, STEP, toggledSpeed } from '../src/rules/clock';
 

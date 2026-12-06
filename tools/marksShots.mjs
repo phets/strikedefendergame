@@ -1,17 +1,19 @@
-// The marks' pictures (a video game's interface, src/ui/marks.ts): the game on the look (dist/strikedefendergame-look.html,
-// tools/lookGame.mjs), opened from disk in headless Chrome on the GPU as the smoke does, in style <style>, played until
-// the first column is near the position, all at 1280 × 720:
-//
-// - with a call being drawn ahead of the column, from near and from far, the position, a prepared spot, the column and
-//   the call in view (<prefix>-near-1280.png, <prefix>-far-1280.png);
-// - with three calls ordered and on their way (<prefix>-queue-1280.png);
-// - from close to the position's post (<prefix>-nearpost-1280.png).
-//
-//   node tools/marksShots.mjs <style> <prefix>
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+/**
+ * The marks' pictures (a video game's interface, src/ui/marks.ts): the game on the look (dist/strikedefendergame-look.html,
+ * tools/lookGame.mjs), opened from disk in headless Chrome on the GPU as the smoke does, in style <style>, played until
+ * the first column is near the position, all at 1280 × 720:
+ *
+ * - with a call being drawn ahead of the column, from near and from far, the position, a prepared spot, the column and
+ *   the call in view (<prefix>-near-1280.png, <prefix>-far-1280.png);
+ * - with three calls ordered and on their way (<prefix>-queue-1280.png);
+ * - from close to the position's post (<prefix>-nearpost-1280.png).
+ *
+ *   node tools/marksShots.mjs <style> <prefix>
+ *
+ * @module
+ */
+import { readFileSync } from 'node:fs';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const [style, prefix] = process.argv.slice(2);
 if (!style || !prefix) throw new Error('marksShots: node tools/marksShots.mjs <style> <prefix>');
@@ -24,12 +26,8 @@ const NEAR = Number(process.env.MARKS_NEAR ?? 620), FAR = Number(process.env.MAR
 const table = JSON.parse(readFileSync('src/balance.json', 'utf8')), spot = table.spots?.[0] ?? { x: table.position.x - 177, y: table.position.y - 252 };
 const mid = { x: (table.position.x + spot.x) / 2, y: (table.position.y + spot.y) / 2 };
 // (MARKS_QUERY: more of the address, such as `&glow=1` or `&rung=5`.)
-const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html')).href}?mission=free&cash=20000&style=${style}${process.env.MARKS_QUERY ?? ''}`;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({
-  headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
-});
+const url = `${lookFileUrl(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html')}?mission=free&cash=20000&style=${style}${process.env.MARKS_QUERY ?? ''}`;
+const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => console.error(`marksShots: page error: ${e}`));

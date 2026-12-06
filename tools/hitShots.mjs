@@ -1,8 +1,12 @@
-// The hit vignette's contact sheets (a video game asset; look/hitvignette.html): every shelf aircraft at 12 moments of
-// each clip (the 1.2 s loop `hit`, the 1.6 s `lost`), at the battle's size (40 px tall, as on a 1366 × 768 screen) and enlarged (160 px), headless on the
-// GPU; the page served by vite, closed at the end.
-//
-//   node tools/hitShots.mjs <out folder> [px,px...] [background image: a battle screenshot, over which the frames sit]
+/**
+ * The hit vignette's contact sheets (a video game asset; look/hitvignette.html): every shelf aircraft at 12 moments of
+ * each clip (the 1.2 s loop `hit`, the 1.6 s `lost`), at the battle's size (40 px tall, as on a 1366 × 768 screen) and enlarged (160 px), headless on the
+ * GPU; the page served by vite, closed at the end.
+ *
+ *   node tools/hitShots.mjs <out folder> [px,px...] [background image: a battle screenshot, over which the frames sit]
+ *
+ * @module
+ */
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { launchBrowser, startVite, watchErrors, WEBGPU_FLAG } from './lib/lookPage.mjs';

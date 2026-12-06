@@ -1,17 +1,20 @@
-// The sand table after a battle (a video game; the owner's reports of 2026-11-28: back at the table, the world laid on it
-// spilt past the model's edges, and two thirds of Lübeck's table turned dark at lay-in): the look's page served by vite
-// (closed at the end), headless on the GPU, a save with Geisa done and Lübeck's first mission won; Lübeck 1 played to its
-// result at the top speed, the war room, Lübeck 2 picked on the same place. The table with the world laid in is pictured
-// before the battle and after the return, from the same camera: the strip along the frame's front edge (EDGE, where the
-// world spilt) must be the same (a mean difference over TABLE_DIFF of 255 fails; the whole picture's is printed, the toy
-// aircraft turning in it); then Lübeck 2's battle, its camera tilted to the horizon (the sky pictured).
-//
-//   node tools/tableReturn.mjs <out folder> [query, rung=4] [mission, luebeck-1] [next, luebeck-2]
-import { existsSync, mkdirSync } from 'node:fs';
+/**
+ * The sand table after a battle (a video game; the owner's reports of 2026-11-28: back at the table, the world laid on it
+ * spilt past the model's edges, and two thirds of Lübeck's table turned dark at lay-in): the look's page served by vite
+ * (closed at the end), headless on the GPU, a save with Geisa done and Lübeck's first mission won; Lübeck 1 played to its
+ * result at the top speed, the war room, Lübeck 2 picked on the same place. The table with the world laid in is pictured
+ * before the battle and after the return, from the same camera: the strip along the frame's front edge (EDGE, where the
+ * world spilt) must be the same (a mean difference over TABLE_DIFF of 255 fails; the whole picture's is printed, the toy
+ * aircraft turning in it); then Lübeck 2's battle, its camera tilted to the horizon (the sky pictured).
+ *
+ *   node tools/tableReturn.mjs <out folder> [query, rung=4] [mission, luebeck-1] [next, luebeck-2]
+ *
+ * @module
+ */
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
 import sharp from 'sharp';
-import { createServer } from 'vite';
+import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
 
 /** The largest mean difference allowed between the table before the battle and after the return, of 255 per channel. */
 const TABLE_DIFF = 4;
@@ -20,12 +23,9 @@ const EDGE = { left: 0, top: 420, width: 720, height: 120 };
 const out = process.argv[2], query = process.argv[3] ?? 'rung=4', mission = process.argv[4] ?? 'luebeck-1', next = process.argv[5] ?? 'luebeck-2';
 if (!out) throw new Error('tableReturn: node tools/tableReturn.mjs <out folder> [query]');
 mkdirSync(out, { recursive: true });
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
-const won = { won: true, stars: [true, true, true], bestKills: 10 };
-const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1', 'luebeck-2'].map(id => [id, won])) };
+const { server, origin } = await startVite();
+const browser = await launchBrowser(AWAKE_FLAGS);
+const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1', 'luebeck-2']);
 const fails = [];
 /** The mean difference of two pictures, of 255 per channel. */
 async function differenceOf(a, b, region) {
@@ -37,8 +37,8 @@ async function differenceOf(a, b, region) {
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => fails.push(`page error: ${e}`));
-  await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
+  await seedSave(page, save);
+  await page.goto(`${origin}look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   /** Mission `id` picked and its world laid into the table; the table pictured as `name`. */
   const laid = async (id, name) => {

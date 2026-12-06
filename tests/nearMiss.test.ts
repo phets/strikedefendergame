@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the near miss announcement (src/render/nearMiss.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { announceNearMiss, onNearMiss, type NearMiss } from '../src/render/nearMiss';
 

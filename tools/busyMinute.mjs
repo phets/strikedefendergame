@@ -1,31 +1,28 @@
-// The busiest minute's frame times on this machine (a video game; the owner, 2026-11-27: "A frame on my 5080 machine
-// should ALWAYS be below 16.6ms"): the built game as the owner plays it (the look's build, dist/strikedefendergame-look.html: node tools/lookGame.mjs) on geisa-1, headless on the GPU,
-// vsync and the frame-rate limit off, nothing waiting for the GPU. For a minute: A-10 runs, B-52 carpets and F-111
-// sticks struck on the column's lead (window.__strike.strikeLead), the camera kept on it; every frame's time from
-// lookView.ts's own frame timing (from one drawn frame to the next, as the quality ladder sees them). Prints the median, p95 and worst, the rung the game ran at, and the slowest frames' game times.
-//
-//   node tools/busyMinute.mjs [WxH] [seconds]        BUSY_MAX_P95=16.6 fails (exit 1) when the p95 is over it
-//   BUSY_TRACE=<file.json>: a Chrome trace of the minute and its frames over 16.6 ms, for finding their causes
-//   BUSY_PROFILE=<file.cpuprofile>: a sampling CPU profile of the minute (its frames over 16.6 ms alongside)
-//   BUSY_ALLOC=<file.json>: a sampling heap profile of the minute (what allocates, for the collector's pauses)
-//   BUSY_SHOTS=<prefix>: screenshots at BUSY_SHOT_AT seconds (default 9,16,24: several hits at once), <prefix>-<s>s.png
-//   (a shots run: its frame times are disturbed by the shots)
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+/**
+ * The busiest minute's frame times on this machine (a video game; the owner, 2026-11-27: "A frame on my 5080 machine
+ * should ALWAYS be below 16.6ms"): the built game as the owner plays it (the look's build, dist/strikedefendergame-look.html: node tools/lookGame.mjs) on geisa-1, headless on the GPU,
+ * vsync and the frame-rate limit off, nothing waiting for the GPU. For a minute: A-10 runs, B-52 carpets and F-111
+ * sticks struck on the column's lead (window.__strike.strikeLead), the camera kept on it; every frame's time from
+ * lookView.ts's own frame timing (from one drawn frame to the next, as the quality ladder sees them). Prints the median, p95 and worst, the rung the game ran at, and the slowest frames' game times.
+ *
+ *   node tools/busyMinute.mjs [WxH] [seconds]        BUSY_MAX_P95=16.6 fails (exit 1) when the p95 is over it
+ *   BUSY_TRACE=<file.json>: a Chrome trace of the minute and its frames over 16.6 ms, for finding their causes
+ *   BUSY_PROFILE=<file.cpuprofile>: a sampling CPU profile of the minute (its frames over 16.6 ms alongside)
+ *   BUSY_ALLOC=<file.json>: a sampling heap profile of the minute (what allocates, for the collector's pauses)
+ *   BUSY_SHOTS=<prefix>: screenshots at BUSY_SHOT_AT seconds (default 9,16,24: several hits at once), <prefix>-<s>s.png
+ *   (a shots run: its frame times are disturbed by the shots)
+ *
+ * @module
+ */
 import { closeSync, openSync, writeFileSync, writeSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const [W, H] = (process.argv[2] ?? '1920x1080').split('x').map(Number), SECONDS = Number(process.argv[3] ?? 60);
 // (BUSY_DEV=1: the source served by vite instead, unminified, for the profile's names.)
 const dev = process.env.BUSY_DEV ? await (await import('vite')).createServer({ server: { port: 0 }, logLevel: 'error' }) : null;
 if (dev) await dev.listen();
-const url = dev ? `${dev.resolvedUrls.local[0]}look/game.html?mission=geisa-1` : `${pathToFileURL(resolve(process.env.BUSY_FILE ?? 'dist/strikedefendergame-look.html')).href}?mission=geisa-1`;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({
-  headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling', '--disable-gpu-vsync', '--disable-frame-rate-limit'],
-});
+const url = dev ? `${dev.resolvedUrls.local[0]}look/game.html?mission=geisa-1` : `${lookFileUrl(process.env.BUSY_FILE ?? 'dist/strikedefendergame-look.html')}?mission=geisa-1`;
+const browser = await launchBrowser([...AWAKE_FLAGS, ...UNCAPPED_FLAGS, COVERED_AWAKE_FLAG]);
 /** The strikes of the minute: which type, first at (s), then every (s). */
 const PLAN = [['hog', 1, 10], ['buff', 3, 20], ['pig', 6, 15]];
 let code = 0;

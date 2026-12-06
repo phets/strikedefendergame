@@ -1,7 +1,11 @@
-// The owner's preview (docs/HOUSE-RULES.md 5): the game built on this computer as one HTML file
-// (dist/strikedefendergame.html, npm run build) and published as the GitHub pre-release `preview-<branch>`, replacing the
-// last, with its link printed and put on the branch's pull request. He downloads it and opens it in Chrome or Edge.
-// GitHub Actions are not used. Needs `gh`, signed in; the branch committed and pushed.
+/**
+ * The owner's preview (docs/HOUSE-RULES.md 5): the game built on this computer as one HTML file
+ * (dist/strikedefendergame.html, npm run build) and published as the GitHub pre-release `preview-<branch>`, replacing the
+ * last, with its link printed and put on the branch's pull request. He downloads it and opens it in Chrome or Edge.
+ * GitHub Actions are not used. Needs `gh`, signed in; the branch committed and pushed.
+ *
+ * @module
+ */
 import { execFileSync } from 'node:child_process';
 
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' }).trim();

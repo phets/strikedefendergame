@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the heaviest shell, and its sound (src/rules/battle.ts, src/audio/blast.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { blastClassOf } from '../src/audio/blast';

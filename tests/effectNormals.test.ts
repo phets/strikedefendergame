@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: which effects write the normal buffer (src/render/look/daylight.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { writesNormal } from '../src/render/look/daylight';
 

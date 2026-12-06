@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the HUD's styles (src/ui/style.ts).
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_STYLE, nextStyle, styleFrom, STYLES } from '../src/ui/style';

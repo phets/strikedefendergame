@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the near miss's wreck parts (src/render/units/wreckParts.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { nearHeat, NEAR } from '../src/render/units/debris';
 import { PARTS, partOf, partScale } from '../src/render/units/wreckParts';

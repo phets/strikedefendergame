@@ -6,19 +6,18 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { buy, canBuy, newBattle, orderStrike, shopOf, standsTaken, step, type Balance, type Battle } from '../src/rules/battle';
+import { buy, canBuy, newBattle, orderStrike, shopOf, standsTaken, step, type Balance } from '../src/rules/battle';
 import { rearmOf, storesShown } from '../src/rules/rearm';
-import { routeOf } from '../src/rules/road';
 import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
+import { runFor, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
-const route = routeOf([[3000, 0], [0, 0]]);
+const route = straightRoute(3000);
 /** A table with no column (nothing shoots back), the fleet `start`, `stands` stands and money to spend. */
 const table = (start: string[], stands?: number): Balance => ({
   ...SHIPPED, waves: undefined, column: { ...SHIPPED.column, types: [], firstAt: 1e9, every: 1e9 },
   position: { x: 9000, y: 9000, radius: 10, hold: 1e9, drain: 0 }, fleet: { ...SHIPPED.fleet, start, unlocked: undefined, stands },
 });
-const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
 
 describe('the shelf’s stands', () => {
   it('six to start: aircraft and artillery share them, those on their way counted; the seventh is refused', () => {
@@ -79,7 +78,7 @@ describe('a unit’s turnaround, for the shelf’s reload', () => {
       shown = now;
     }
     expect(seen).toEqual([0, 1, 2, 3, 4]);
-    run(s, b, 1);
+    runFor(s, b, 1);
     expect(rearmOf(s, a)).toMatchObject({ state: 'ready', rounds: 2, refill: 1 });
     expect(storesShown(rearmOf(s, a), 4)).toBe(4);
   });
@@ -88,9 +87,9 @@ describe('a unit’s turnaround, for the shelf’s reload', () => {
     const b = table(['light']), s = newBattle([route], b, 1), a = s.fleet[0]!;
     expect(orderStrike(s, a, a.weapon, { x: 1000, y: 0 }, { x: 1000, y: 0 })).toBe(true);
     expect(rearmOf(s, a)).toMatchObject({ state: 'rearming', refill: 0 });
-    run(s, b, a.weapon.toImpact + a.rearm / 2);
+    runFor(s, b, a.weapon.toImpact + a.rearm / 2);
     expect(rearmOf(s, a).refill).toBeCloseTo(0.5, 1);
-    run(s, b, a.rearm / 2 + 1);
+    runFor(s, b, a.rearm / 2 + 1);
     expect(rearmOf(s, a).state).toBe('ready');
   });
 

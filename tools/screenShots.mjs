@@ -1,8 +1,12 @@
-// The BTR-80's smoke screen pictured (a video game; src/render/units/smoke.ts SCREEN, the rules' src/rules/smoke.ts):
-// the look's one file on geisa-1 with ?swap=btr80 (each wave's first T-72 a BTR-80), headless on the GPU; strikes on
-// the column's lead until a screen is fired, then the camera over it, paused, at its build-up and its full bank.
-//
-//   node tools/screenShots.mjs <look file> <out folder> [WxH, 1600x900]
+/**
+ * The BTR-80's smoke screen pictured (a video game; src/render/units/smoke.ts SCREEN, the rules' src/rules/smoke.ts):
+ * the look's one file on geisa-1 with ?swap=btr80 (each wave's first T-72 a BTR-80), headless on the GPU; strikes on
+ * the column's lead until a screen is fired, then the camera over it, paused, at its build-up and its full bank.
+ *
+ *   node tools/screenShots.mjs <look file> <out folder> [WxH, 1600x900]
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';

@@ -7,12 +7,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { driveSpeed, newBattle, speedOf, step, vehiclePlace, type Balance, type Battle, type Vehicle } from '../src/rules/battle';
+import { driveSpeed, newBattle, speedOf, vehiclePlace, type Balance, type Battle, type Vehicle } from '../src/rules/battle';
 import { isFree } from '../src/rules/ground';
-import { routeOf } from '../src/rules/road';
+import { runFor, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
-const road = routeOf([[4000, 0], [0, 0]]);
+const road = straightRoute(4000);
 /** Three houses by the road at x = 2000, and one far off it. */
 const spots = [
   { id: 'h0', x: 2000, y: 60, heading: 0, kind: 'building' as const },
@@ -25,13 +25,12 @@ const table: Balance = {
   ...SHIPPED, fleet: { start: [] }, spots, position: { x: 0, y: 0, radius: 100, hold: 1e9, drain: 0 }, entries: [[4000, 0]],
   waves: { first: 0, every: 1e9, mixes: [['bmp2', 't72']], growth: [], bonus: 0, bonusGrowth: 0, last: 1 },
 };
-const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
 const nestsOf = (s: Battle) => s.vehicles.filter(v => v.type === 'nest');
 
 describe('the BMP-2’s dismounts', () => {
   it('drops its squad into the two nearest houses it reaches; they stay there and take them', () => {
     const b = table, s = newBattle([road], b, 1);
-    run(s, b, 400);
+    runFor(s, b, 400);
     const nests = nestsOf(s);
     expect(nests.map(n => n.spot).sort()).toEqual(['h0', 'h1']);
     for (const n of nests) {
@@ -46,12 +45,12 @@ describe('the BMP-2’s dismounts', () => {
 
   it('the wave is beaten only once its nests are knocked out', () => {
     const b = table, s = newBattle([road], b, 1);
-    run(s, b, 400);
+    runFor(s, b, 400);
     for (const v of s.vehicles.filter(q => q.type !== 'nest')) v.hp = 0;
-    run(s, b, 1);
+    runFor(s, b, 1);
     expect(s.beaten).toEqual([]);
     for (const n of nestsOf(s)) n.hp = 0;
-    run(s, b, 1);
+    runFor(s, b, 1);
     expect(s.beaten).toEqual([0]);
     // A nest knocked out frees its house.
     expect(isFree(s, 'h0')).toBe(true);
@@ -64,9 +63,9 @@ describe('the BMP-2’s dismounts', () => {
 
   it('knocked out before it reaches the houses, it drops nothing', () => {
     const b = table, s = newBattle([road], b, 1);
-    run(s, b, 30);
+    runFor(s, b, 30);
     s.vehicles.find(v => v.type === 'bmp2')!.hp = 0;
-    run(s, b, 400);
+    runFor(s, b, 400);
     expect(nestsOf(s)).toEqual([]);
   });
 

@@ -1,13 +1,17 @@
-// The upgrade trees' bot table (a video game; the owner's card-by-card answers of 2026-11-30): every unit type's tree
-// played by the scripted player (src/rules/bot.ts) on each mission whose player has that type (the chapter's start and
-// the mission's `expects`), with nothing of the tree, its standard, each path's first node and each path whole. Prints,
-// per tree and variant, the wins, the runs with every star, the kills and the aircraft lost, so each node's price can
-// follow what it is worth and neither path wins everywhere. Not part of the check (minutes):
-// npx vite-node tools/treeProbe.ts [runs] [asset ids...]
+/**
+ * The upgrade trees' bot table (a video game; the owner's card-by-card answers of 2026-11-30): every unit type's tree
+ * played by the scripted player (tests/support/bot.ts) on each mission whose player has that type (the chapter's start and
+ * the mission's `expects`), with nothing of the tree, its standard, each path's first node and each path whole. Prints,
+ * per tree and variant, the wins, the runs with every star, the kills and the aircraft lost, so each node's price can
+ * follow what it is worth and neither path wins everywhere. Not part of the check (minutes):
+ * npx vite-node tools/treeProbe.ts [runs] [asset ids...]
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import balance from '../src/balance.json';
 import { lookBalance, step, type Balance } from '../src/rules/battle';
-import { chase, play, type Strategy } from '../src/rules/bot';
+import { chase, play, type Strategy } from '../tests/support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 import { outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { isMet } from '../src/rules/stars';

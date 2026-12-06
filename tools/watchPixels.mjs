@@ -1,7 +1,11 @@
-// The stopwatch found in the battle's own pixels (a video game's check; the owner's laptop, 2026-11-28: its hotspots
-// stood off the drawn watch, and a check that read the placing maths agreed with the wrong answer). With the clock
-// paused, two pictures of the corner, the watch's card shown and hidden (the page's hook, __strike.watchShown): what
-// differs is the watch as drawn. Its box is compared with the hit areas' (the host's block over the watch).
+/**
+ * The stopwatch found in the battle's own pixels (a video game's check; the owner's laptop, 2026-11-28: its hotspots
+ * stood off the drawn watch, and a check that read the placing maths agreed with the wrong answer). With the clock
+ * paused, two pictures of the corner, the watch's card shown and hidden (the page's hook, __strike.watchShown): what
+ * differs is the watch as drawn. Its box is compared with the hit areas' (the host's block over the watch).
+ *
+ * @module
+ */
 import sharp from 'sharp';
 
 /** How far the drawn watch's box may stand from the hit areas' box, each edge, as a share of the box's height: the

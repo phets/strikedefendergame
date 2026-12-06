@@ -1,13 +1,18 @@
+/**
+ * The video game's tests: the feedback's cues (src/game/hudCues.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { cuesOf, HOLD_PIPS, storesLamp } from '../src/game/hudCues';
 import { hudModel, type HudModel } from '../src/game/hudModel';
 import { buy, newBattle, step, type Balance } from '../src/rules/battle';
-import { routeOf } from '../src/rules/road';
+import { straightRoute } from './support/battle';
 
 // A video game's feedback: the moments the HUD answers with a motion, found between two frames' models.
 const B = balance as unknown as Balance;
-const route = routeOf([[3000, 0], [0, 0]]);
+const route = straightRoute(3000);
 const picks = { picked: 0, isDrawing: false, forecastLoss: null }, clock = { speed: 1, isPaused: false };
 const model = (over: Partial<HudModel> = {}): HudModel => ({ ...hudModel(newBattle([route], B, 1), B, picks, clock), ...over });
 

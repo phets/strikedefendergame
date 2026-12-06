@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: a chip at the screen's edge (src/ui/edgeChip.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { edgePoint } from '../src/ui/edgeChip';
 

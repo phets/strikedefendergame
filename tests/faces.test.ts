@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the marks' type faces and their fallback characters (src/render/marks/faces.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { ATLAS_W, BASE, CELL, FACES, PAD, RADIUS, emptyAtlas, fillAtlas, layoutText, sdfOf, type Raster } from '../src/render/marks/faces';
 import { printBoard, PRINT, PRINT_TEXELS } from '../src/render/marks/printOn';

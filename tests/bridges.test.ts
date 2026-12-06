@@ -7,12 +7,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
+import { newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
 import { afterFall, LINK_SHARE, throughSlow, withDetours, type BridgeSpec } from '../src/rules/bridges';
 import { battleRoutes } from '../src/rules/mission';
 import { routeOf } from '../src/rules/road';
 import { roadGraph } from '../src/rules/roadGraph';
 import type { Road } from '../src/area/area';
+import { runFor, STEPS_PER_SECOND } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
 /** A road through the points given. */
@@ -58,7 +59,6 @@ describe('a bridge’s detours, made at the start', () => {
 describe('a bridge brought down in the battle', () => {
   const table = (): Balance => ({ ...SHIPPED, fleet: { start: ['heavy'] }, bridges: [BRIDGE], position: { x: 2000, y: 0, radius: 50, hold: 1e9, drain: 0 }, entries: [[0, 0]],
     waves: { first: 1e9, every: 1e9, mixes: [['t72']], growth: [], bonus: 0, bonusGrowth: 0, last: 5 } });
-  const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
 
   it('drops under a strike that reaches its span: what is on it is lost, the rest go round from where they stand', () => {
     const b = table(), s = newBattle(battleRoutes(g, [main], b), b, 1);
@@ -68,7 +68,7 @@ describe('a bridge brought down in the battle', () => {
     expect(orderStrike(s, heavy, heavy.weapon, { x: 1150, y: 0 }, { x: 1150, y: 0 })).toBe(true);
     // Step to the fall, keeping each vehicle's place the step before it.
     let before = s.vehicles.map(v => vehiclePlace(s, v));
-    for (let k = 0; k < 20 * 50 && !s.bridgesDown.b1; k++) { before = s.vehicles.map(v => vehiclePlace(s, v)); step(s, b); }
+    for (let k = 0; k < 20 * STEPS_PER_SECOND && !s.bridgesDown.b1; k++) { before = s.vehicles.map(v => vehiclePlace(s, v)); step(s, b); }
     // Its fall kept for the picture: when, and the point of the shell that brought it down (near the span).
     expect(Math.abs(s.bridgesDown.b1!.y)).toBeLessThan(60);
     const [on, past, ahead, over] = s.vehicles;
@@ -85,9 +85,9 @@ describe('a bridge brought down in the battle', () => {
     s.bridgeDamage.b1 = 299;
     const heavy = s.fleet.find(a => a.id === 'heavy')!;
     orderStrike(s, heavy, heavy.weapon, { x: 1100, y: 0 }, { x: 1100, y: 0 });
-    run(s, b, heavy.weapon.toImpact + 0.04);
+    runFor(s, b, heavy.weapon.toImpact + 0.04);
     s.nextColumn = s.time;
-    run(s, b, 0.04);
+    runFor(s, b, 0.04);
     expect(s.vehicles.at(-1)!.route).toBe(1);
   });
 

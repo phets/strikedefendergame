@@ -1,22 +1,23 @@
-// The one-page round trip pictured (a video game): the table, a start pressed before the world is ready (the lamp),
-// the dive and the cross-fade into the battle (the seam), the battle lost at the top speed, the result's "again", the
-// table pulling out from the battle's last camera, and the dive back in. The look's page served by vite, headless on the
-// GPU at a laptop rung (?rung=5 by default), frames taken as fast as the browser gives them and every frame's interval
-// logged, so a seam or a stall shows.
-//   node tools/roundTripShots.mjs <out folder> [rung]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+/**
+ * The one-page round trip pictured (a video game): the table, a start pressed before the world is ready (the lamp),
+ * the dive and the cross-fade into the battle (the seam), the battle lost at the top speed, the result's "again", the
+ * table pulling out from the battle's last camera, and the dive back in. The look's page served by vite, headless on the
+ * GPU at a laptop rung (?rung=5 by default), frames taken as fast as the browser gives them and every frame's interval
+ * logged, so a seam or a stall shows.
+ *   node tools/roundTripShots.mjs <out folder> [rung]
+ *
+ * @module
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { AWAKE_FLAGS, WEBGPU_FLAG, launchBrowser, seedSave, startVite } from './lib/lookPage.mjs';
 
 const out = process.argv[2], rung = process.argv[3] ?? '5';
 if (!out) throw new Error('roundTripShots: node tools/roundTripShots.mjs <out folder> [rung]');
 for (const d of ['lamp', 'seam', 'back']) mkdirSync(join(out, d), { recursive: true });
 const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': { won: true, stars: [true, true, true], bestKills: 900 } } };
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5401, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-webgpu', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const { server, origin } = await startVite({ port: 5401 });
+const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG]);
 const log = [];
 const note = s => { log.push(s); console.log(`roundTrip: ${s}`); };
 try {
@@ -24,8 +25,8 @@ try {
   page.on('pageerror', e => note(`page error: ${String(e).slice(0, 200)}`));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) note(`console: ${m.text().slice(0, 200)}`); });
   page.on('framenavigated', f => { if (f === page.mainFrame() && log.length) note(`the page loaded again: ${f.url().slice(0, 120)}`); });
-  await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, SEEDED);
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
+  await seedSave(page, SEEDED, { clear: false });
+  await page.goto(`${origin}look/game.html?rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   // Every frame's interval from here, with a mark for each moment.
   await page.evaluate(() => { const w = window; w.__paces = []; let last = performance.now(); const tick = n => { w.__paces.push([Math.round(n), +(n - last).toFixed(1)]); last = n; requestAnimationFrame(tick); }; requestAnimationFrame(tick); });

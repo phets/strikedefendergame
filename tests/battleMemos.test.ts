@@ -6,17 +6,17 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, step, type Balance } from '../src/rules/battle';
-import { routeOf } from '../src/rules/road';
+import { newBattle, type Balance } from '../src/rules/battle';
 import { battleMemos, crossingsFrom, groupsNow, memoOn } from '../src/game/battleMemos';
+import { runFor, straightRoute } from './support/battle';
 
 const SHIPPED: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined };
 /** One column on a straight road 3 km long, coming at once. */
 const table: Balance = { ...SHIPPED, column: { ...SHIPPED.column, types: ['t72', 't72', 't72'], firstAt: 0, every: 1e9 } };
-const route = routeOf([[3000, 0], [0, 0]]);
+const route = straightRoute(3000);
 const flat = { heightAt: () => 7 };
 /** A battle run `seconds` of game time. */
-const running = (seconds: number) => { const s = newBattle([route], table, 1); for (let k = 0; k < seconds * 50; k++) step(s, table); return s; };
+const running = (seconds: number) => { const s = newBattle([route], table, 1); runFor(s, table, seconds); return s; };
 
 describe('memoOn', () => {
   it('holds no key at first, then the one kept', () => {

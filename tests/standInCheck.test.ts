@@ -1,5 +1,9 @@
-// The stand-ins' upright check (a video game; src/render/trees/standInCheck.ts): an outline matches itself as drawn,
-// and one turned over matches it turned over.
+/**
+ * The stand-ins' upright check (a video game; src/render/trees/standInCheck.ts): an outline matches itself as drawn,
+ * and one turned over matches it turned over.
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { outlineAgreement } from '../src/render/trees/standInCheck';
 

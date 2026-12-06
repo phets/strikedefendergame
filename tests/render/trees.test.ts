@@ -1,4 +1,8 @@
-// Where the patch's trees stand (tools/bake/trees.ts).
+/**
+ * Where the patch's trees stand (tools/bake/trees.ts).
+ *
+ * @module
+ */
 import { expect, test } from 'vitest';
 
 import { seeded } from '../../tools/bake/fields';

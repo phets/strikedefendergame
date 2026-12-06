@@ -1,5 +1,9 @@
-// The unit shelf's picture kept through a small change of the window (a video game; src/ui/shelf/shelf.ts isResized): a
-// target sized again is disposed and the shelf's every material built once more, so it is made again only past 40 %.
+/**
+ * The unit shelf's picture kept through a small change of the window (a video game; src/ui/shelf/shelf.ts isResized): a
+ * target sized again is disposed and the shelf's every material built once more, so it is made again only past 40 %.
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { isResized } from '../src/ui/shelf/shelf';
 

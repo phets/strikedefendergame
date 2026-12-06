@@ -7,20 +7,20 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, refusalOf, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
+import { newBattle, orderStrike, refusalOf, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
 import { withCover } from '../src/rules/cover';
-import { routeOf } from '../src/rules/road';
+import { runFor, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
 /** A road 4 km west from x = 4000, under trees between x = 1500 and x = 2500; six T-72s, or a ZSU-23-4 among them. */
-const road = routeOf([[4000, 0], [0, 0]]);
+const road = straightRoute(4000);
 const tableOf = (types: string[]): Balance => ({
   ...SHIPPED, waves: undefined, fleet: undefined, spots: [], position: { x: 0, y: 0, radius: 100, hold: 1e9, drain: 0 }, entries: [[4000, 0]],
   column: { ...SHIPPED.column, types, firstAt: 0, every: 1e9, cover: true },
 });
 const battleOf = (types: string[], seconds = 30) => {
   const b = tableOf(types), s = newBattle([withCover(road, x => x > 1500 && x < 2500)], b, 1);
-  for (let k = 0; k < seconds * 50; k++) step(s, b);
+  runFor(s, b, seconds);
   return { b, s };
 };
 /** refusalOf's answer for asset `id` pressed at `at`, and whether orderStrike then takes it (on a copy). */

@@ -8,14 +8,14 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { newBattle, step, type Balance, type Battle } from '../src/rules/battle';
-import { play, reachesEmptyHouse } from '../src/rules/bot';
+import { play, reachesEmptyHouse } from './support/bot';
 import type { Structure } from '../src/rules/buildings';
-import { routeOf } from '../src/rules/road';
+import { STEPS_PER_SECOND, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
 /** A road from the east to the position at the origin; a row of houses beside it, 25 m off, every 50 m from x = 3500 to
  * 5000 (a village where the column comes in, where the bots meet it); house 0 holds a place. */
-const road = routeOf([[5000, 0], [0, 0]]);
+const road = straightRoute(5000);
 const houses: Structure[] = Array.from({ length: 31 }, (_, k) => ({ index: k, x: 3500 + 50 * k, y: 25, reach: 6, hp: 300 }));
 const table = (start: string[]): Balance => ({
   ...SHIPPED, fleet: { start }, structures: houses, spots: [{ id: 'h0', x: 3500, y: 25, heading: 0, kind: 'building', building: 0 }],
@@ -42,7 +42,7 @@ describe('a bot sparing the town', () => {
   const razed = (spare: boolean, seconds = 400) => {
     const b = table(['heavy', 'pig', 'light']), t: Battle = newBattle([road], b, 1);
     t.money = 0;
-    for (let k = 0; k < seconds * 50; k++) { step(t, b); if (k % 50 === 0) play(t, b, 'careful', spare); }
+    for (let k = 0; k < seconds * STEPS_PER_SECOND; k++) { step(t, b); if (k % STEPS_PER_SECOND === 0) play(t, b, 'careful', spare); }
     return { razed: t.razed, kills: t.kills };
   };
   it('razes no empty house where the same bot without it razes some, and kills less for it', () => {

@@ -1,24 +1,25 @@
-// The battle's stopwatch pictured and measured (a video game's HUD): the look's page served by vite (closed at the
-// end), geisa-1 played headless on the GPU, then
-//   stills:  the whole view at 1280x720, 1920x1080 and 2560x1080 (the watch inside its corner at each), and its corner;
-//   presses: the crown, the pushers and their keys, each checked on the watch's readout (data-paused, data-speed);
-//   pace:    the battle's own frame times for 20 s, vsync off, nothing waited for (Rendering's way);
-//   under:   the watch over the busiest corner, at 1920x1080 and a laptop's rung, and its face up close.
-//
-//   node tools/stopwatchShots.mjs <out folder> [stills,presses,pace,under]
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+/**
+ * The battle's stopwatch pictured and measured (a video game's HUD): the look's page served by vite (closed at the
+ * end), geisa-1 played headless on the GPU, then
+ *   stills:  the whole view at 1280x720, 1920x1080 and 2560x1080 (the watch inside its corner at each), and its corner;
+ *   presses: the crown, the pushers and their keys, each checked on the watch's readout (data-paused, data-speed);
+ *   pace:    the battle's own frame times for 20 s, vsync off, nothing waited for (Rendering's way);
+ *   under:   the watch over the busiest corner, at 1920x1080 and a laptop's rung, and its face up close.
+ *
+ *   node tools/stopwatchShots.mjs <out folder> [stills,presses,pace,under]
+ *
+ * @module
+ */
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { AWAKE_FLAGS, WEBGPU_FLAG, launchBrowser, startVite } from './lib/lookPage.mjs';
 
 const out = process.argv[2], what = (process.argv[3] ?? 'stills,presses,pace').split(',');
 if (!out) throw new Error('stopwatchShots: node tools/stopwatchShots.mjs <out folder> [stills,presses,pace]');
 mkdirSync(out, { recursive: true });
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5398, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const base = `http://127.0.0.1:${server.httpServer.address().port}/look/game.html?mission=geisa-1`;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const launch = extra => chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-webgpu', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', ...extra] });
+const { server, origin } = await startVite({ port: 5398 });
+const base = `${origin}look/game.html?mission=geisa-1`;
+const launch = extra => launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG, ...extra]);
 let failed = false;
 /** The battle at `w` × `h`, played until the watch is drawn. */
 async function battle(browser, w, h, extra = '') {

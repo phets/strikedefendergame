@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: a house's damage stages (src/render/destruction/houseStages.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { houseStages, stageLook, type StagePose } from '../src/render/destruction/houseStages';
 

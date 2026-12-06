@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: every sound rendered alone against its loudness target (src/audio/levels.ts, tools/audioRender.mjs).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';

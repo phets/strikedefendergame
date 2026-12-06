@@ -1,10 +1,14 @@
-// The game on the look as one file (the look's entry, look/game.html and src/lookMain.ts): built on this computer as
-// dist/strikedefendergame-look.html, which the owner opens from disk in Chrome or Edge. As the engine track's preview
-// of the look (tools/look/preview.mjs, whose shim this is): every file the page loads (the patch's data, the packed
-// models and textures, the Basis transcoder, the trim sheet's description) goes inside the page, gzipped, and a small
-// script answers the page's fetches for them from there. Needs packed/ (npm run pack:assets). The first chapter's area
-// rides in the payload read at the start; every other area in a payload of its own, read only when a page plays it
-// (src/area/areaFiles.ts), so a second chapter costs Geisa's start nothing but the file's size.
+/**
+ * The game on the look as one file (the look's entry, look/game.html and src/lookMain.ts): built on this computer as
+ * dist/strikedefendergame-look.html, which the owner opens from disk in Chrome or Edge. As the engine track's preview
+ * of the look (tools/look/preview.mjs, whose shim this is): every file the page loads (the patch's data, the packed
+ * models and textures, the Basis transcoder, the trim sheet's description) goes inside the page, gzipped, and a small
+ * script answers the page's fetches for them from there. Needs packed/ (npm run pack:assets). The first chapter's area
+ * rides in the payload read at the start; every other area in a payload of its own, read only when a page plays it
+ * (src/area/areaFiles.ts), so a second chapter costs Geisa's start nothing but the file's size.
+ *
+ * @module
+ */
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';

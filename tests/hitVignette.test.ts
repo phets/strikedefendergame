@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the hit vignette (src/ui/hitVignette.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { tierOf } from '../src/ui/hitVignette';
 

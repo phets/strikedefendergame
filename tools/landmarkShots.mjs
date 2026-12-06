@@ -1,10 +1,14 @@
-// A landmark's fall pictured (a video game; src/render/destruction/landmarkFall.ts): the look's one file
-// (tools/lookGame.mjs) on a mission started at once by the page's address, headless on the GPU, paused, the camera
-// put over each place given (its point, turn, tilt and distance, as window.__strike.lookFrom takes them), the landmark
-// LANDMARK (window.__landmarks's names: church, summit:<structure>) felled and held at each time given (FALL_AT, s).
-//
-//   node tools/landmarkShots.mjs <look file> <out folder> <label> <mission> <views json> [query, rung=0] [WxH, 1920x1080]
-//   views json: {"name": {"x": -768, "y": 6767, "az": 2.36, "el": 0.75, "dist": 450}, ...}
+/**
+ * A landmark's fall pictured (a video game; src/render/destruction/landmarkFall.ts): the look's one file
+ * (tools/lookGame.mjs) on a mission started at once by the page's address, headless on the GPU, paused, the camera
+ * put over each place given (its point, turn, tilt and distance, as window.__strike.lookFrom takes them), the landmark
+ * LANDMARK (window.__landmarks's names: church, summit:<structure>) felled and held at each time given (FALL_AT, s).
+ *
+ *   node tools/landmarkShots.mjs <look file> <out folder> <label> <mission> <views json> [query, rung=0] [WxH, 1920x1080]
+ *   views json: {"name": {"x": -768, "y": 6767, "az": 2.36, "el": 0.75, "dist": 450}, ...}
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl, watchErrors } from './lib/lookPage.mjs';

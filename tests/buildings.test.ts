@@ -7,14 +7,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, step, type Balance, type Battle } from '../src/rules/battle';
+import { newBattle, orderStrike, step, type Balance } from '../src/rules/battle';
 import { hpOf, hurtBuildings, isStanding, stageOf, WALL_SHARE, structureAt, structuresOf, wearBuilding, type BuildingsSpec, type Fallen, type Staged, type Structure } from '../src/rules/buildings';
 import { isFree } from '../src/rules/ground';
-import { routeOf } from '../src/rules/road';
+import { runFor, STEPS_PER_SECOND, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
 const T = SHIPPED.buildings!;
-const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
 
 describe('a building’s hit points and damage', () => {
   it('come from its floor area, capped', () => {
@@ -112,7 +111,7 @@ describe('a building’s hit points and damage', () => {
 
 describe('a destroyed building in the battle', () => {
   /** A road from the east; two houses by it at x = 2000 (building 5 and 6), the position far off. */
-  const road = routeOf([[4000, 0], [0, 0]]);
+  const road = straightRoute(4000);
   const spots = [{ id: 'h0', x: 2000, y: 60, heading: 0, kind: 'building' as const, building: 5 }, { id: 'h1', x: 2050, y: -80, heading: 0, kind: 'building' as const, building: 6 }];
   const structures: Structure[] = [{ index: 5, x: 2000, y: 60, reach: 6, hp: 400 }, { index: 6, x: 2050, y: -80, reach: 6, hp: 400 }];
   const table = (mixes: string[][], start: string[]): Balance => ({
@@ -123,12 +122,12 @@ describe('a destroyed building in the battle', () => {
   it('takes the nest in it down with it, paid as a kill, and is no one’s place after', () => {
     // (A BUFF's Mk 84s: a bomb's blast fells what lies within its first ring, src/rules/buildings.ts.)
     const b = table([['bmp2', 't72']], ['buff']), s = newBattle([road], b, 1);
-    for (let k = 0; k < 400 * 50 && !s.vehicles.some(v => v.type === 'nest'); k++) step(s, b);
+    for (let k = 0; k < 400 * STEPS_PER_SECOND && !s.vehicles.some(v => v.type === 'nest'); k++) step(s, b);
     const nest = s.vehicles.find(v => v.type === 'nest' && v.spot === 'h0')!;
     expect(nest).toBeDefined();
     const buff = s.fleet.find(a => a.id === 'buff')!, money = s.money, kills = s.kills;
     expect(orderStrike(s, buff, buff.weapon, { x: 1900, y: 60 }, { x: 2100, y: 60 })).toBe(true);
-    run(s, b, buff.weapon.toImpact + 1);
+    runFor(s, b, buff.weapon.toImpact + 1);
     expect(isStanding(b.structures, s.wrecks, 5)).toBe(false);
     expect(nest.hp).toBe(0);
     expect(s.kills).toBeGreaterThan(kills);
@@ -139,7 +138,7 @@ describe('a destroyed building in the battle', () => {
   it('is denied to a squad: a BMP-2 drops into the houses still standing only', () => {
     const b = table([['bmp2']], []), s = newBattle([road], b, 1);
     s.wrecks[5] = 400;
-    run(s, b, 400);
+    runFor(s, b, 400);
     expect(s.vehicles.filter(v => v.type === 'nest').map(v => v.spot)).toEqual(['h1']);
   });
 
@@ -148,7 +147,7 @@ describe('a destroyed building in the battle', () => {
     const para = SHIPPED.units!.find(u => u.id === 'para')!;
     // A team that outlasts the house: its own hit points stay up while the house comes down.
     s.units.push({ id: 'u0', row: para.id, spot: 'h0', hp: 1e6, readyAt: 0, reloadAt: 1e9 });
-    for (let k = 0; k < 900 * 50 && isStanding(b.structures, s.wrecks, 5); k++) step(s, b);
+    for (let k = 0; k < 900 * STEPS_PER_SECOND && isStanding(b.structures, s.wrecks, 5); k++) step(s, b);
     expect(isStanding(b.structures, s.wrecks, 5)).toBe(false);
     expect(s.units[0]!.hp).toBe(0);
     // Worn down, not burst: its fall has a time and no point to throw it from.
@@ -166,7 +165,7 @@ describe('a destroyed building in the battle', () => {
 });
 
 describe('the empty houses destroyed (the spare-the-town star)', () => {
-  const road = routeOf([[4000, 0], [0, 0]]);
+  const road = straightRoute(4000);
   /** House 5 holds a place by the road; houses 7 and 8 are no one's place, beside it. */
   const spots = [{ id: 'h0', x: 2000, y: 60, heading: 0, kind: 'building' as const, building: 5 }];
   const structures: Structure[] = [{ index: 5, x: 2000, y: 60, reach: 6, hp: 100 }, { index: 7, x: 2030, y: 60, reach: 6, hp: 100 }, { index: 8, x: 3000, y: 900, reach: 6, hp: 100 }];
@@ -179,7 +178,7 @@ describe('the empty houses destroyed (the spare-the-town star)', () => {
     s.vehicles.push({ id: 'n', type: 'nest', route: 0, slot: 0, along: 0, hp: 120, reloadAt: 0, wave: 0, at: { x: 2000, y: 60 }, spot: 'h0' });
     const heavy = s.fleet.find(a => a.id === 'heavy')!;
     expect(orderStrike(s, heavy, heavy.weapon, { x: 2015, y: 60 }, { x: 2015, y: 60 })).toBe(true);
-    run(s, table, heavy.weapon.toImpact + 1);
+    runFor(s, table, heavy.weapon.toImpact + 1);
     expect(isStanding(table.structures, s.wrecks, 5)).toBe(false);
     expect(isStanding(table.structures, s.wrecks, 7)).toBe(false);
     expect(isStanding(table.structures, s.wrecks, 8)).toBe(true);

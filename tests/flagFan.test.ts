@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the sand table's flags (src/ui/table/flagFan.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { crosses, fanOut, shapeOf } from '../src/ui/table/flagFan';
 

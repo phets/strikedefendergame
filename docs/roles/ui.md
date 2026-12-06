@@ -92,7 +92,7 @@ Pure refactors, nothing on screen changed (the owner's "Go with wave 1", 2026-12
   `focusAfter`), `graphicsPanel` (`showControls`, `showLive`, `leverValue`) split into named parts.
 - **Tests:** `easing`, `timeText`, `glyphs`, `stopwatchParts`, `orderInput`, `panelParts`.
 - **Traps:** `tools/marksShots.mjs` waits for the request tray (`.request`), deleted in Wave 0: it times out until it
-  is fixed (tools are lane 7's); the order marks are covered by the mark-recording tests (`tests/markRecorder.ts`).
+  is fixed (tools are lane 7's); the order marks are covered by the mark-recording tests (`tests/support/markRecorder.ts`).
   The shot tools serve or open the worktree they run in: run them from the worktree (`bash -c "cd <worktree> && ..."`
   through the heavy queue), not from MERGE. They aren't repeatable run to run (wall-clock time on the dial): compare
   by eye, prove sameness with tests.
@@ -153,7 +153,7 @@ Pure refactors, nothing on screen changed (the owner's "Go with wave 1", 2026-12
     calls' patterns and, while paused, the passes in the air (under the enemy's ghosts); `over(layer)`, called last in
     `app.ts` after the "!" sign, draws the countdown windows and tags, the cursor's ring and chip, our own units' warning
     rings, a guided weapon's target and launch. Shapes in `orderMarks.ts` (`placeWindow` is the pure side-picking).
-    Tests read the marks through `tests/markRecorder.ts` (a recording layer) and `settled()` (mocks the clock so
+    Tests read the marks through `tests/support/markRecorder.ts` (a recording layer) and `settled()` (mocks the clock so
     `appear` has finished). Trap: a window that has not begun to appear draws nothing, so a test must settle first.
     No new material: the marks layer's own pass draws them.
 - **In flight:**

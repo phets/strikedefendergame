@@ -1,5 +1,9 @@
-// A landmark's fall until it has a collapse of its own (a video game; src/render/destruction/landmarkFall.ts): it sinks
-// out of sight under its dust and leaves a rubble mound on its footprint; no landmark stands once it has fallen.
+/**
+ * A landmark's fall until it has a collapse of its own (a video game; src/render/destruction/landmarkFall.ts): it sinks
+ * out of sight under its dust and leaves a rubble mound on its footprint; no landmark stands once it has fallen.
+ *
+ * @module
+ */
 import { expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { FALL, landmarkFalls, rubbleMound } from '../../src/render/destruction/landmarkFall';

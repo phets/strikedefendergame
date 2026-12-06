@@ -1,8 +1,12 @@
-// The packed files the game's code names (a video game; packed/ is not in git, so a builder's may be older than the
-// game's), and those of them a checkout lacks: the one-file look build (tools/lookGame.mjs) refuses to build without
-// them. A file the page asks for that is not in its payload is fetched from the page's own folder, which a page opened
-// from disk cannot do ("Failed to fetch"); a glob that matches nothing gives the code no URL at all, and a loader then
-// fetches the page itself. Both are caught here, at build time, never in the owner's file.
+/**
+ * The packed files the game's code names (a video game; packed/ is not in git, so a builder's may be older than the
+ * game's), and those of them a checkout lacks: the one-file look build (tools/lookGame.mjs) refuses to build without
+ * them. A file the page asks for that is not in its payload is fetched from the page's own folder, which a page opened
+ * from disk cannot do ("Failed to fetch"); a glob that matches nothing gives the code no URL at all, and a loader then
+ * fetches the page itself. Both are caught here, at build time, never in the owner's file.
+ *
+ * @module
+ */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 

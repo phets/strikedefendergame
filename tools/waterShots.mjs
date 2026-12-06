@@ -1,16 +1,19 @@
-// The water's pictures and frame costs (a video game; src/render/ground/waterLook.ts): the look's page served by vite
-// (closed at the end), headless on the GPU, a save with Geisa done; the Lübeck harbour (luebeck-1) and the Ulster at
-// Geisa (geisa-1) at fixed cameras: the battle's own view and close ones. At each, a shot (<out>/<label>-<view>.webp)
-// and the frames' GPU time (`?gputime`: the passes' timestamps summed, the median of 90 frames), into
-// <out>/report.json under <label>.
-//
-//   node tools/waterShots.mjs <out folder> [label, after] [query, rung=0]      VIEW=1920x1080 by default;
-//   MISSIONS=luebeck-1 only those missions (each mission's load is about a minute: the heavy queue cuts a job at 10)
+/**
+ * The water's pictures and frame costs (a video game; src/render/ground/waterLook.ts): the look's page served by vite
+ * (closed at the end), headless on the GPU, a save with Geisa done; the Lübeck harbour (luebeck-1) and the Ulster at
+ * Geisa (geisa-1) at fixed cameras: the battle's own view and close ones. At each, a shot (<out>/<label>-<view>.webp)
+ * and the frames' GPU time (`?gputime`: the passes' timestamps summed, the median of 90 frames), into
+ * <out>/report.json under <label>.
+ *
+ *   node tools/waterShots.mjs <out folder> [label, after] [query, rung=0]      VIEW=1920x1080 by default;
+ *   MISSIONS=luebeck-1 only those missions (each mission's load is about a minute: the heavy queue cuts a job at 10)
+ *
+ * @module
+ */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
 import sharp from 'sharp';
-import { createServer } from 'vite';
+import { AWAKE_FLAGS, UNCAPPED_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
 
 const out = process.argv[2], looks = [process.argv[3] ?? 'after'], query = process.argv[4] ?? 'rung=0';
 if (!out) throw new Error('waterShots: node tools/waterShots.mjs <out folder> [label] [query]');
@@ -28,12 +31,9 @@ const VIEWS = {
     river: { at: { x: 924, y: -4278 }, az: 0.3, el: 0.5, dist: 200 },
   },
 };
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
-const won = { won: true, stars: [true, true, true], bestKills: 10 };
-const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4'].map(id => [id, won])) };
+const { server, origin } = await startVite();
+const browser = await launchBrowser([...AWAKE_FLAGS, ...UNCAPPED_FLAGS]);
+const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']);
 const reportPath = join(out, 'report.json');
 const report = existsSync(reportPath) ? JSON.parse(readFileSync(reportPath, 'utf8')) : { query, looks: {}, errors: [] };
 let code = 0;
@@ -43,11 +43,11 @@ try {
     const page = await browser.newPage({ viewport: { width: VW, height: VH } });
     page.on('pageerror', e => { report.errors.push(`${look} ${mission}: ${e}`); console.error(`waterShots: page error: ${e}`); code = 1; });
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) { report.errors.push(`${look} ${mission}: ${m.text().slice(0, 400)}`); console.error(`waterShots: ${m.text().slice(0, 400)}`); } });
-    await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
+    await seedSave(page, save);
     // (Lübeck through the sand table, as a player comes to it; Geisa, its chapter done in the save, straight from the
     // page's address, as tools/busyMinute.mjs: the table's start was refused for it.)
     const direct = mission.startsWith('geisa');
-    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?${query}&gputime${direct ? `&mission=${mission}` : ''}`, { waitUntil: 'load', timeout: 180000 });
+    await page.goto(`${origin}look/game.html?${query}&gputime${direct ? `&mission=${mission}` : ''}`, { waitUntil: 'load', timeout: 180000 });
     if (!direct) {
       await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
       await page.evaluate(m => window.__table.pick(m), mission);

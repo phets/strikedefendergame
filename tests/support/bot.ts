@@ -34,15 +34,15 @@
  *
  * @module
  */
-import { approachOf, buy, canBuy, shopOf, forecastPass, isReady, orderStrike, seenIn, typeOf, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
-import { callEarly } from './earlyCall';
-import type { Condition } from './stars';
-import type { Tally } from './tally';
-import { isFree, isHeld } from './ground';
-import { aimsOf, layPattern, offset, sizeOf, type XY } from './pattern';
-import { isStanding } from './buildings';
-import { createRng } from './rng';
-import { placeAlong } from './road';
+import { approachOf, buy, canBuy, shopOf, forecastPass, isReady, orderStrike, seenIn, typeOf, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from '../../src/rules/battle';
+import { callEarly } from '../../src/rules/earlyCall';
+import type { Condition } from '../../src/rules/stars';
+import type { Tally } from '../../src/rules/tally';
+import { isFree, isHeld } from '../../src/rules/ground';
+import { aimsOf, layPattern, offset, sizeOf, type XY } from '../../src/rules/pattern';
+import { isStanding } from '../../src/rules/buildings';
+import { createRng } from '../../src/rules/rng';
+import { placeAlong } from '../../src/rules/road';
 
 /** A way to play. */
 export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly' | 'liner' | 'caller';

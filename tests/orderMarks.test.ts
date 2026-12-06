@@ -13,7 +13,7 @@ import { chipMarks, cursorRing, RING_PX } from '../src/ui/orderMarks';
 import { lossText } from '../src/ui/orderMarkKit';
 import { passMarks } from '../src/ui/passMarks';
 import { EDGE, placeWindow, SWAP_PX, windowMarks } from '../src/ui/windowMarks';
-import { markRecorder, middleOf, numbersOf } from './markRecorder';
+import { markRecorder, middleOf, numbersOf } from './support/markRecorder';
 
 const m = MARKS.console!, view = { w: 1366, h: 768 };
 /** A call at the screen's middle running up it, nothing near, fully out. */

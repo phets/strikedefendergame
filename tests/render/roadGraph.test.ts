@@ -1,4 +1,8 @@
-// The baker's road graph (tools/bake/roadGraph.ts): lines joined into junctions and edges the rules route on.
+/**
+ * The baker's road graph (tools/bake/roadGraph.ts): lines joined into junctions and edges the rules route on.
+ *
+ * @module
+ */
 import { expect, test } from 'vitest';
 
 import { lengthOf, roadGraph, type Line } from '../../tools/bake/roadGraph';

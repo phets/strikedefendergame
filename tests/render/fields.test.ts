@@ -1,4 +1,8 @@
-// The field splitter (tools/bake/fields.ts): farmland cut into the fields a farm works.
+/**
+ * The field splitter (tools/bake/fields.ts): farmland cut into the fields a farm works.
+ *
+ * @module
+ */
 import { expect, test } from 'vitest';
 
 import { COLLECTIVE, EDGE_MAX, EDGE_UNIT, longAxis, SMALL_STRIPS, splitFields } from '../../tools/bake/fields';

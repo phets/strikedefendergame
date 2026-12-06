@@ -8,19 +8,19 @@
 import * as THREE from 'three/webgpu';
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, step, type Balance, type WeaponSpec } from '../src/rules/battle';
-import { routeOf } from '../src/rules/road';
+import { newBattle, type Balance, type WeaponSpec } from '../src/rules/battle';
 import { columnsOf } from '../src/game/columns';
 import { columnAimOf } from '../src/game/aimView';
 import { columnMarker } from '../src/ui/columnMarks';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 import { KIND, TEXELS, markLayer } from '../src/render/marks/markLayer';
 import { CELL, emptyAtlas, fillAtlas } from '../src/render/marks/faces';
-import { markRecorder, settled } from './markRecorder';
+import { markRecorder, settled } from './support/markRecorder';
+import { runFor, straightRoute } from './support/battle';
 
 const B: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
 /** A straight road west, the column on it. */
-const route = routeOf([[3000, 0], [0, 0]]);
+const route = straightRoute(3000);
 /** A view straight down on the road: 1 px a metre round (2400, 0). */
 const view = { project: (p: { x: number; y: number; z: number }) => ({ x: 640 + (p.x - 2400), y: 360 - p.y, isVisible: true }), heightAt: () => 0, metresPerPx: () => 1, view: () => ({ w: 1280, h: 720 }) };
 const inks = { enemy: '245,85,60', gun: '255,170,40', missile: '190,110,255' };
@@ -48,7 +48,7 @@ const ev = (o: object) => ({ preventDefault() {}, stopImmediatePropagation() {},
 describe('the call drawn over a column lying along it', () => {
   it('lays the whole lane first and every ghost over it, the countdown’s window over them', () => {
     const s = newBattle([route], B, 1);
-    for (let k = 0; k < (B.column.firstAt + 30) * 50; k++) step(s, B);
+    runFor(s, B, B.column.firstAt + 30);
     const cols = columnsOf(s, B, weapon.toImpact), col = cols[0]!, head = col.at(col.vehicles[0]!.thenAlong), tail = col.at(col.vehicles[col.vehicles.length - 1]!.thenAlong);
     const { on, orders } = rig(), px = (p: { x: number; y: number }) => view.project({ ...p, z: 0 });
     // The call drawn along the road from past the column's head at T back over its tail.

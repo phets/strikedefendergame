@@ -1,5 +1,9 @@
-// A burning petrol slick (a video game; src/render/units/petrolSlick.ts): only at the water, only on it, rare, the same
-// every run; flat and low, gone after its burn.
+/**
+ * A burning petrol slick (a video game; src/render/units/petrolSlick.ts): only at the water, only on it, rare, the same
+ * every run; flat and low, gone after its burn.
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { drawSlick, slickAt, SLICK, type SlickPaint } from '../src/render/units/petrolSlick';
 

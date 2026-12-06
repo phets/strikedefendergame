@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the easing curves (src/ui/easing.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { easeOutCubic, smoothstep } from '../src/ui/easing';
 

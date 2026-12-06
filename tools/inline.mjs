@@ -1,6 +1,10 @@
-// After `vite build`: the page and its scripts made into one HTML file, dist/strikedefendergame.html, which the owner
-// downloads and opens from disk (docs/HOUSE-RULES.md 5). The area's files are already inside the script as data URLs
-// (vite.config.ts); a page opened from disk is a secure context, so WebGPU works in it.
+/**
+ * After `vite build`: the page and its scripts made into one HTML file, dist/strikedefendergame.html, which the owner
+ * downloads and opens from disk (docs/HOUSE-RULES.md 5). The area's files are already inside the script as data URLs
+ * (vite.config.ts); a page opened from disk is a secure context, so WebGPU works in it.
+ *
+ * @module
+ */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { leftToFetch } from './packedNames.mjs';

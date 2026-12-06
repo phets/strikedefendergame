@@ -1,5 +1,9 @@
-// The marks laid after the grade and the tone map (a video game; src/render/look/daylight.ts dayPost): the last pass
-// tone maps the world itself, so the marks' screen colours are laid on the finished picture, not drained or greyed.
+/**
+ * The marks laid after the grade and the tone map (a video game; src/render/look/daylight.ts dayPost): the last pass
+ * tone maps the world itself, so the marks' screen colours are laid on the finished picture, not drained or greyed.
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { dayPost } from '../src/render/look/daylight';

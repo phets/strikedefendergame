@@ -1,15 +1,19 @@
+/**
+ * The video game's tests: the waves, the money and the shop (src/rules/battle.ts).
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { buy, shopOf, isLost, newBattle, orderStrike, placeIn, routesOf, standsTaken, step, waveMix, type Balance } from '../src/rules/battle';
-import { play } from '../src/rules/bot';
-import { routeOf } from '../src/rules/road';
+import { play } from './support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
+import { runFor, STEPS_PER_SECOND, straightRoute } from './support/battle';
 
 // A video game's rules: waves, money, the shop.
 const B = balance as unknown as Balance;
-const route = routeOf([[3000, 0], [0, 0]]);
-const steps = (s: ReturnType<typeof newBattle>, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
+const route = straightRoute(3000);
 
 describe('waves, money and the shop', () => {
   it('starts with one flight and the light artillery, and the start money', () => {
@@ -25,12 +29,12 @@ describe('waves, money and the shop', () => {
   it('pays each kill by its type, and the wave’s bonus once all of it is knocked out', () => {
     const one: Balance = { ...B, waves: { ...B.waves!, mixes: [['t72']], growth: [], every: 1e9 } };
     const s = newBattle([route], one, 1), arty = s.fleet.find(a => a.id === 'light')!;
-    steps(s, one, 30);
+    runFor(s, one, 30);
     // Where it will be when the salvo lands, at its wave's pace (the rules' own prediction).
     const v = s.vehicles[0]!, p = placeIn(s, one, v, arty.weapon.toImpact);
     const before = s.money;
     orderStrike(s, arty, arty.weapon, p, { x: p.x + 1, y: p.y });
-    steps(s, one, arty.weapon.toImpact + 1);
+    runFor(s, one, arty.weapon.toImpact + 1);
     expect(v.hp).toBe(0);
     expect(s.money - before).toBe(one.types.t72!.reward! + one.waves!.bonus);
     expect(s.earned.map(e => e.amount)).toEqual([one.types.t72!.reward, one.waves!.bonus]);
@@ -43,7 +47,7 @@ describe('waves, money and the shop', () => {
     expect(buy(s, 'buy-hog')).toBe(true);
     expect(s.money).toBe(2000 - hog.price);
     expect(s.fleet.length).toBe(2);
-    steps(s, B, hog.delay + 0.1);
+    runFor(s, B, hog.delay + 0.1);
     expect(s.fleet.length).toBe(3);
     const second = s.fleet[2]!;
     expect(second.id).not.toBe('hog');
@@ -54,18 +58,18 @@ describe('waves, money and the shop', () => {
     const s = newBattle([route], B, 1);
     s.airHp.hog = 0;
     s.flights.push({ id: 'fx', asset: 'hog', from: { x: 0, y: 0 }, heading: 0, speed: 100, height: 100, t0: 0, releaseAt: 5, endAt: 50, side: 1 });
-    steps(s, B, 0.1);
+    runFor(s, B, 0.1);
     expect(s.fleet.some(a => a.template === 'hog')).toBe(false);
     s.money = 1000;
     expect(buy(s, 'buy-hog')).toBe(true);
-    steps(s, B, 31);
+    runFor(s, B, 31);
     expect(s.fleet.some(a => a.template === 'hog' && (s.airHp[a.id] ?? 0) > 0)).toBe(true);
   });
   it('prioritising pays: anti-aircraft first, then bomb at once, clearly outlasts greedy, and loses fewer aircraft', () => {
     const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')), routes = routesOf(roadGraph(net.roads), B);
     const play20 = (how: 'greedy' | 'aaFirst', seed: number, until = 20 * 60) => {
       const s = newBattle(routes, B, seed);
-      for (let k = 0; k < until * 50 && !isLost(s); k++) { step(s, B); if (k % 50 === 0) play(s, B, how); }
+      for (let k = 0; k < until * STEPS_PER_SECOND && !isLost(s); k++) { step(s, B); if (k % STEPS_PER_SECOND === 0) play(s, B, how); }
       return { held: s.time, lost: s.lost };
     };
     const seeds = [21, 22, 23], greedy = seeds.map(n => play20('greedy', n));
@@ -87,7 +91,7 @@ describe('waves, money and the shop', () => {
     for (const seed of [11, 12]) {
       const s = newBattle(routes, B, seed);
       let most = 0;
-      for (let k = 0; k < 15 * 60 * 50 && !isLost(s); k++) { step(s, B); if (k % 50 === 0) { play(s, B, 'greedy'); if (standsTaken(s) < (B.fleet?.stands ?? Infinity)) most = Math.max(most, s.money); } }
+      for (let k = 0; k < 15 * 60 * STEPS_PER_SECOND && !isLost(s); k++) { step(s, B); if (k % STEPS_PER_SECOND === 0) { play(s, B, 'greedy'); if (standsTaken(s) < (B.fleet?.stands ?? Infinity)) most = Math.max(most, s.money); } }
       expect(s.fleet.length, `seed ${seed}`).toBeLessThanOrEqual(8);
       expect(most, `seed ${seed}`).toBeLessThan(saving + 400);
     }

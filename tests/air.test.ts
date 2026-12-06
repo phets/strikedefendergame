@@ -1,25 +1,31 @@
+/**
+ * The video game's tests: aircraft on a pass (src/rules/air.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { BREAK, flightAt, flightPose } from '../src/rules/air';
-import { forecastPass, isReady, newBattle, orderStrike, step, type AssetSpec, type Balance } from '../src/rules/battle';
+import { forecastPass, isReady, newBattle, orderStrike, type AssetSpec, type Balance } from '../src/rules/battle';
 import { layPattern } from '../src/rules/pattern';
 import { routeOf } from '../src/rules/road';
+import { runFor, straightRoute } from './support/battle';
 
 // A video game's rules: aircraft on a pass over parked anti-aircraft vehicles at the origin (a short road ending there).
 const SHIPPED: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined };
 const withColumn = (types: string[]): Balance => ({ ...SHIPPED, column: { ...SHIPPED.column, types, firstAt: 0, every: 1e9 }, position: { x: 5000, y: 5000, radius: 10, hold: 1e9, drain: 0 } });
-const route = routeOf([[300, 0], [0, 0]]);
+const route = straightRoute(300);
 const asset = (b: Balance, id: string) => b.assets.find(a => a.id === id)!;
 /** An asset's one weapon (the HOG's gun, the PIG's Snakeyes, the BUFF's Mk 84s). */
 const bomb = (a: AssetSpec) => a.weapon;
 /** A battle whose column has parked at the origin. */
-const parked = (b: Balance) => { const s = newBattle([route], b, 1); for (let k = 0; k < 60 * 50; k++) step(s, b); return s; };
+const parked = (b: Balance) => { const s = newBattle([route], b, 1); runFor(s, b, 60); return s; };
 /** Flies asset `id` east-bound with the anti-aircraft at the origin mid-way along its pass, its bombs falling from
  * 100 m past it (a careless pass: over the anti-aircraft, not at it); its hit points lost. */
 const pass = (b: Balance, id: string, start = { x: 100, y: 0 }, end = { x: 190, y: 0 }) => {
   const s = parked(b), a = asset(b, id), before = s.airHp[id]!;
   expect(orderStrike(s, a, bomb(a), start, end)).toBe(true);
-  for (let k = 0; k < 60 * 50; k++) step(s, b);
+  runFor(s, b, 60);
   return { s, loss: before - Math.max(0, s.airHp[id]!) };
 };
 
@@ -58,7 +64,7 @@ describe('aircraft on a pass', () => {
     const tough: Balance = { ...b, types: { ...b.types, zsu234: { hp: 60, aa: { kind: 'gun', range: 2500, ceiling: 1500, dps: 100 } } } };
     const s = parked(tough), a = asset(tough, 'hog'), bursts = s.bursts.length;
     orderStrike(s, a, bomb(a), { x: -40, y: 0 }, { x: 40, y: 0 });
-    for (let k = 0; k < 30 * 50; k++) step(s, tough);
+    runFor(s, tough, 30);
     expect(s.airHp.hog).toBeLessThanOrEqual(0);
     expect(s.bursts.length).toBe(bursts);
     expect(s.flights.length).toBe(0);
@@ -71,7 +77,7 @@ describe('aircraft on a pass', () => {
     const slow: Balance = { ...b, types: { ...b.types, zsu234: { hp: 60, aa: { kind: 'gun', range: 2500, ceiling: 1500, dps: 20 } } } };
     const s = parked(slow), a = asset(slow, 'hog'), bursts = s.bursts.length;
     orderStrike(s, a, bomb(a), { x: 600, y: 0 }, { x: 700, y: 0 });
-    for (let k = 0; k < 30 * 50; k++) step(s, slow);
+    runFor(s, slow, 30);
     expect(s.airHp.hog).toBeLessThanOrEqual(0);
     expect(s.bursts.length).toBeGreaterThan(bursts);
     expect(s.falls.length).toBe(1);
@@ -82,7 +88,7 @@ describe('aircraft on a pass', () => {
       const b = withColumn([...types]), s = parked(b), a = asset(b, id);
       const f = forecastPass(s, b, a, bomb(a), { x: -40, y: 0 }, { x: 40, y: 0 })!, before = s.airHp[id]!;
       orderStrike(s, a, bomb(a), { x: -40, y: 0 }, { x: 40, y: 0 });
-      for (let k = 0; k < 60 * 50; k++) step(s, b);
+      runFor(s, b, 60);
       expect(f.loss, `${types.join('+')} ${id}`).toBeCloseTo(before - Math.max(0, s.airHp[id]!), 6);
       if (f.loss > 0) expect(f.hot.length).toBeGreaterThan(0);
     }
@@ -115,7 +121,7 @@ describe('aircraft on a pass', () => {
     for (const [gunAt, away] of [[{ x: 400, y: 900 }, -1], [{ x: -400, y: 900 }, 1]] as const) {
       // A gun parked east (then west) of a northbound pass's release point: the break turns from it.
       const b = withColumn(['zsu234']), s = newBattle([routeOf([[gunAt.x + 300, gunAt.y], [gunAt.x, gunAt.y]])], b, 1), a = asset(b, 'hog');
-      for (let k = 0; k < 60 * 50; k++) step(s, b);
+      runFor(s, b, 60);
       orderStrike(s, a, bomb(a), { x: 0, y: 900 }, { x: 0, y: 990 });
       const f = s.flights[0]!, tb = f.releaseAt + BREAK.delay;
       expect(f.side).toBe(away);

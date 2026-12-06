@@ -1,26 +1,23 @@
-// The HUD's pictures (a video game): the game on the look (dist/strikedefendergame-look.html, tools/lookGame.mjs), opened
-// from disk in headless Chrome on the GPU as the smoke does, pictured with the request tray open and money for some of it only, then played into the HUD's worst case (a full rack: six flights
-// and two batteries; one picked, strikes on their way, some waiting, the last one bought still coming), then pictured
-// at 1280 × 720 and 1920 × 1080.
-//
-// Last, staged (window.__strike): a flight shot down, and the loss a pass being drawn would cost (<prefix>-lost-…).
-//
-//   node tools/hudShots.mjs <prefix>     writes <prefix>-1280.png, <prefix>-1920.png and <prefix>-tray-1280.png, -1920.png
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+/**
+ * The HUD's pictures (a video game): the game on the look (dist/strikedefendergame-look.html, tools/lookGame.mjs), opened
+ * from disk in headless Chrome on the GPU as the smoke does, pictured with the request tray open and money for some of it only, then played into the HUD's worst case (a full rack: six flights
+ * and two batteries; one picked, strikes on their way, some waiting, the last one bought still coming), then pictured
+ * at 1280 × 720 and 1920 × 1080.
+ *
+ * Last, staged (window.__strike): a flight shot down, and the loss a pass being drawn would cost (<prefix>-lost-…).
+ *
+ *   node tools/hudShots.mjs <prefix>     writes <prefix>-1280.png, <prefix>-1920.png and <prefix>-tray-1280.png, -1920.png
+ *
+ * @module
+ */
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const prefix = process.argv[2];
 if (!prefix) throw new Error('hudShots: node tools/hudShots.mjs <prefix>');
 // The endless battle (`?mission=free`), with money for the whole roster; HUD_STYLE names the HUD's style (`?style=`).
-const file = pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html')).href, style = process.env.HUD_STYLE ? `&style=${process.env.HUD_STYLE}` : '';
+const file = lookFileUrl(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html'), style = process.env.HUD_STYLE ? `&style=${process.env.HUD_STYLE}` : '';
 const url = `${file}?mission=free&cash=20000${style}`;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({
-  headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
-});
+const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => console.error(`hudShots: page error: ${e}`));

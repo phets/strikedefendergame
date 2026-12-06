@@ -1,19 +1,23 @@
-// The explosion bench's driver (the video game's VFX lab: src/render/units/fxlab/bench.ts, dev only), headless on the
-// GPU, the page served by vite and closed at the end.
-//
-//   node tools/fxBench.mjs bake <out folder>                    the flipbook sheets (look/fxbake.html) as PNGs (assets/fx)
-//   node tools/fxBench.mjs sheet <name> <out folder> [ref.png]  frames at FX_FRAMES s, a contact sheet, a side-by-side
-//   node tools/fxBench.mjs perf <name> <out folder> [n] [every] [seconds] [rung]   frame times with n effects at once
-//   node tools/fxBench.mjs compare <out.png> <refs folder> <label>=<sheet folder> ...   the references over rows of
-//                                                                 sheet frames (each folder's <name>-<age>s.png crops)
-//
-// <name> labels the files (the bench plays the game's own effect). 1366 × 768, the owner's laptop size; FX_DIST (m)
-// and FX_OFF (x,y m from the camera's spot) set the camera and the spot.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+/**
+ * The explosion bench's driver (the video game's VFX lab: src/render/units/fxlab/bench.ts, dev only), headless on the
+ * GPU, the page served by vite and closed at the end.
+ *
+ *   node tools/fxBench.mjs bake <out folder>                    the flipbook sheets (look/fxbake.html) as PNGs (assets/fx)
+ *   node tools/fxBench.mjs sheet <name> <out folder> [ref.png]  frames at FX_FRAMES s, a contact sheet, a side-by-side
+ *   node tools/fxBench.mjs perf <name> <out folder> [n] [every] [seconds] [rung]   frame times with n effects at once
+ *   node tools/fxBench.mjs compare <out.png> <refs folder> <label>=<sheet folder> ...   the references over rows of
+ *                                                                 sheet frames (each folder's <name>-<age>s.png crops)
+ *
+ * <name> labels the files (the bench plays the game's own effect). 1366 × 768, the owner's laptop size; FX_DIST (m)
+ * and FX_OFF (x,y m from the camera's spot) set the camera and the spot.
+ *
+ * @module
+ */
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { WEBGPU_FLAG, launchBrowser } from './lib/lookPage.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const [cmd, a1, a2, a3, a4, a5, a6] = process.argv.slice(2);
@@ -26,9 +30,8 @@ process.chdir(ROOT);
 const server = await createServer({ root: ROOT, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
 await server.listen();
 const base = `http://127.0.0.1:${server.httpServer.address().port}`;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const perfArgs = ['--disable-gpu-vsync', '--disable-frame-rate-limit', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'];
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-webgpu', ...(cmd === 'perf' ? perfArgs : [])] });
+const browser = await launchBrowser([WEBGPU_FLAG, ...(cmd === 'perf' ? perfArgs : [])]);
 let failed = false;
 
 /** A page of the game with the bench `name` on, ready, its camera on the spot. */

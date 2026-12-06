@@ -1,9 +1,14 @@
+/**
+ * The video game's tests: the battle state (src/rules/state.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { cloneBattle, newBattle, waveMix } from '../src/rules/state';
 import { positionsOf, type Balance } from '../src/rules/spec';
-import { step } from '../src/rules/battle';
 import { routeOf } from '../src/rules/road';
+import { runFor } from './support/battle';
 
 // A video game's rules: the battle's state on its own (src/rules/state.ts), on a small made-up road into the origin.
 const B: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
@@ -17,10 +22,10 @@ describe('the battle state', () => {
   });
   it('copies a battle that can be stepped on without touching the original (the forecast)', () => {
     const s = newBattle([route], B, 1);
-    for (let k = 0; k < (B.column.firstAt + 5) * 50; k++) step(s, B);
+    runFor(s, B, B.column.firstAt + 5);
     const before = JSON.stringify({ ...s, rng: s.rng.state, cfg: undefined, routes: undefined });
     const c = cloneBattle(s);
-    for (let k = 0; k < 20 * 50; k++) step(c, B);
+    runFor(c, B, 20);
     expect(c.time).toBeGreaterThan(s.time);
     expect(JSON.stringify({ ...s, rng: s.rng.state, cfg: undefined, routes: undefined })).toBe(before);
     // The copy draws the same numbers the original would.

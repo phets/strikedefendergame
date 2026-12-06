@@ -1,26 +1,30 @@
-// The owner's path, in the check (a video game): the look's one file (dist/strikedefendergame-look.html, built by
-// tools/lookGame.mjs) opened from disk with no query, as the owner opens it, and played through one mission:
-//   1. the chapter screen must be seen: nothing over it (read from the picture, since a cover that lets clicks through,
-//      as the loading screen does, hides nothing from the page's hit tests);
-//   2. its start cap must start the first mission, whose clock must run; the window resized behind the table and again
-//      in the dive (and in the first "again"'s dive), the stopwatch must be drawn where its hit areas are, in pixels;
-//   3. the mission, left to itself at the top speed, is lost, and the result screen must be seen;
-//   4. its "again" must go back to the table, which dives again into the same mission, whose clock must run: TRIPS
-//      times, the page's JS heap and GPU textures no bigger after the last trip than after the first.
-// All on one page (the one-page plan, src/game/stage.ts): any navigation after the first load fails it, as does the
-// loading screen seen after the table has drawn, or a table frame late while a world builds behind it (a frame of
-// the page's taking more than LATE_MS: the owner's 16.6 ms budget missed by a whole frame at 60 Hz).
-// Any page error, console error or failed request on the way fails it (a file the one-file build left outside, a
-// pictogram missing). The screens are found by their `data-smoke` hooks (src/ui/outer/outerScreens.ts), never by
-// their look. Needs packed/ (npm run pack:assets); where it is missing it says so and passes, since a clone without
-// the packed assets cannot build the look. The pictures of the three screens go to dist/smoke-owner-*.png.
+/**
+ * The owner's path, in the check (a video game): the look's one file (dist/strikedefendergame-look.html, built by
+ * tools/lookGame.mjs) opened from disk with no query, as the owner opens it, and played through one mission:
+ *   1. the chapter screen must be seen: nothing over it (read from the picture, since a cover that lets clicks through,
+ *      as the loading screen does, hides nothing from the page's hit tests);
+ *   2. its start cap must start the first mission, whose clock must run; the window resized behind the table and again
+ *      in the dive (and in the first "again"'s dive), the stopwatch must be drawn where its hit areas are, in pixels;
+ *   3. the mission, left to itself at the top speed, is lost, and the result screen must be seen;
+ *   4. its "again" must go back to the table, which dives again into the same mission, whose clock must run: TRIPS
+ *      times, the page's JS heap and GPU textures no bigger after the last trip than after the first.
+ * All on one page (the one-page plan, src/game/stage.ts): any navigation after the first load fails it, as does the
+ * loading screen seen after the table has drawn, or a table frame late while a world builds behind it (a frame of
+ * the page's taking more than LATE_MS: the owner's 16.6 ms budget missed by a whole frame at 60 Hz).
+ * Any page error, console error or failed request on the way fails it (a file the one-file build left outside, a
+ * pictogram missing). The screens are found by their `data-smoke` hooks (src/ui/outer/outerScreens.ts), never by
+ * their look. Needs packed/ (npm run pack:assets); where it is missing it says so and passes, since a clone without
+ * the packed assets cannot build the look. The pictures of the three screens go to dist/smoke-owner-*.png.
+ *
+ * @module
+ */
 import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { isBrowserNoise } from './browserNoise.mjs';
-import { chromium } from 'playwright';
 import { watchDrawnBox } from './watchPixels.mjs';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser } from './lib/lookPage.mjs';
 
 if (!existsSync('packed')) {
   console.log('smoke:owner SKIPPED: no packed/ here (npm run pack:assets), so the look file cannot be built');
@@ -30,11 +34,7 @@ const started = Date.now();
 // (Built once by tools/offBattle.mjs for its three runs: SMOKE_OWNER_PREBUILT=1 uses the file already in dist/.)
 if (process.env.SMOKE_OWNER_PREBUILT !== '1') execFileSync('node', ['tools/lookGame.mjs'], { stdio: ['ignore', 'ignore', 'inherit'] });
 const file = resolve('dist/strikedefendergame-look.html');
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({
-  headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-  args: ['--js-flags=--expose-gc', '--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
-});
+const browser = await launchBrowser([...AWAKE_FLAGS, '--js-flags=--expose-gc', COVERED_AWAKE_FLAG]);
 const errors = [], steps = [];
 /** The frames off the battle, for tools/offBattle.mjs (written to SMOKE_OWNER_FIGURES when it is set). */
 let offBattle = null;

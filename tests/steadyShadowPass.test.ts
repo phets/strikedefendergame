@@ -1,4 +1,8 @@
-// The shadow pass's material kept from changing its version (a video game; src/render/look/steadyShadowPass.ts).
+/**
+ * The shadow pass's material kept from changing its version (a video game; src/render/look/steadyShadowPass.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { steadyShadowPass } from '../src/render/look/steadyShadowPass';

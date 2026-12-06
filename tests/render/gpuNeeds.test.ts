@@ -1,4 +1,8 @@
-// What the game asks of the browser's GPU (src/render/gpuNeeds.ts).
+/**
+ * What the game asks of the browser's GPU (src/render/gpuNeeds.ts).
+ *
+ * @module
+ */
 import { expect, test } from 'vitest';
 
 import { gpuShortfall, limitsToAsk, REQUIRED_LIMITS } from '../../src/render/gpuNeeds';

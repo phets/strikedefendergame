@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: facing (src/render/facing.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { facingOf, putFacing, putFlat } from '../src/render/facing';

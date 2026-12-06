@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the rows uploaded to the GPU (src/render/uploadUsed.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { uploadRows, wholeData } from '../src/render/uploadUsed';

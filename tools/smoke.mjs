@@ -1,13 +1,15 @@
-// The check's headless smoke (docs/HOUSE-RULES.md): the one-file build opened from disk, as the owner opens it, in
-// headless Chrome on the GPU with no WebGPU flag; it passes when the game starts on WebGPU, its clock runs, P pauses
-// it, the picture is not blank, a strike drawn over where the column will be knocks a vehicle out, and the page
-// logs no error.
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+/**
+ * The check's headless smoke (docs/HOUSE-RULES.md): the one-file build opened from disk, as the owner opens it, in
+ * headless Chrome on the GPU with no WebGPU flag; it passes when the game starts on WebGPU, its clock runs, P pauses
+ * it, the picture is not blank, a strike drawn over where the column will be knocks a vehicle out, and the page
+ * logs no error.
+ *
+ * @module
+ */
+import { readFileSync } from 'node:fs';
 import { isBrowserNoise } from './browserNoise.mjs';
-import { chromium } from 'playwright';
 import { domOverWatch, watchDrawnBox } from './watchPixels.mjs';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 // The very file the owner opens: dist/strikedefendergame.html from disk (npm run build makes it).
 // SMOKE_FILE=dist/strikedefendergame-look.html checks the game on the look the same way.
@@ -17,13 +19,9 @@ const clearOfPanes = ({ a, b }) => Array.from({ length: 9 }, (_, k) => k / 8).ev
   return !!el && (el.tagName === 'CANVAS' || !!el.closest('svg'));
 });
 // The endless battle (`?mission=free`, src/game/outerLoop.ts); without it the page opens on the chapter screen.
-const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href}?mission=free&testSpeed=8`;
+const url = `${lookFileUrl(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')}?mission=free&testSpeed=8`;
 // The installed Chrome in its new headless mode, on the GPU, muted, never throttled (as phets/merge's tools/dev/browser.mjs).
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({
-  headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
-});
+const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 const errors = [];
 /** The longest frame allowed on the look after its first, ms. */
 const FREEZE_MS = 100;

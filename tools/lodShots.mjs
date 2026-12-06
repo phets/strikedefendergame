@@ -1,10 +1,14 @@
-// The far levels measured on the screen (a video game's LOD plan; src/render/farForced.ts): the look's one file
-// (tools/lookGame.mjs) on a mission started at once by the page's address, headless on the GPU, paused, the camera over
-// one place at each distance given, once per variant of the page's `far` option (none: every class near; then each
-// class, and all, at its far level), each shot at the same place and time. lodSheet.py compares them.
-//
-//   node tools/lodShots.mjs <look file> <out folder> <mission> <x> <y> [az 0.8] [el 0.75] [WxH 1920x1080]
-//   DISTS=150,200,... (m)  VARIANTS=near,near2,houses,landmarks,props,all (near2: near again, the noise between two pages)
+/**
+ * The far levels measured on the screen (a video game's LOD plan; src/render/farForced.ts): the look's one file
+ * (tools/lookGame.mjs) on a mission started at once by the page's address, headless on the GPU, paused, the camera over
+ * one place at each distance given, once per variant of the page's `far` option (none: every class near; then each
+ * class, and all, at its far level), each shot at the same place and time. lodSheet.py compares them.
+ *
+ *   node tools/lodShots.mjs <look file> <out folder> <mission> <x> <y> [az 0.8] [el 0.75] [WxH 1920x1080]
+ *   DISTS=150,200,... (m)  VARIANTS=near,near2,houses,landmarks,props,all (near2: near again, the noise between two pages)
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';

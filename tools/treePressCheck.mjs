@@ -1,36 +1,37 @@
-// The upgrade tree's presses checked on the chapter table (a video game; the owner's bug of 2026-12-02: "Clicking on
-// the A-REARM lens doesn't upgrade. It instead closes and reopens the tree"). The look's page served by vite (closed at
-// the end), headless on the GPU, with a save where the LIGHT is owned and nothing of its tree bought (SOONER next,
-// A REARM locked behind it): its stand pressed (the tree up), then
-//   - A REARM pressed: refused; the tree must stay up the whole time (grown never under 0.95), nothing picked, the press
-//     marked refused (window.__table.tree, tableScreen.ts);
-//   - SOONER pressed twice: picked, then bought; the tree stays up through both.
-// Frames are kept from just before the refused press to 0.6 s after it (the lens's shake, the pulse on SOONER). Exits
-// non-zero if a check fails.
-//
-//   node tools/treePressCheck.mjs <out folder> [WxH, 1280x720]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+/**
+ * The upgrade tree's presses checked on the chapter table (a video game; the owner's bug of 2026-12-02: "Clicking on
+ * the A-REARM lens doesn't upgrade. It instead closes and reopens the tree"). The look's page served by vite (closed at
+ * the end), headless on the GPU, with a save where the LIGHT is owned and nothing of its tree bought (SOONER next,
+ * A REARM locked behind it): its stand pressed (the tree up), then
+ *   - A REARM pressed: refused; the tree must stay up the whole time (grown never under 0.95), nothing picked, the press
+ *     marked refused (window.__table.tree, tableScreen.ts);
+ *   - SOONER pressed twice: picked, then bought; the tree stays up through both.
+ * Frames are kept from just before the refused press to 0.6 s after it (the lens's shake, the pulse on SOONER). Exits
+ * non-zero if a check fails.
+ *
+ *   node tools/treePressCheck.mjs <out folder> [WxH, 1280x720]
+ *
+ * @module
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { AWAKE_FLAGS, WEBGPU_FLAG, launchBrowser, seedSave, startVite } from './lib/lookPage.mjs';
 
 const out = process.argv[2], [W, H] = (process.argv[3] ?? '1280x720').split('x').map(Number);
 if (!out) throw new Error('treePressCheck: node tools/treePressCheck.mjs <out folder> [WxH]');
 mkdirSync(out, { recursive: true });
 /** A save with the LIGHT owned and none of its tree: the owner's case. */
 const SAVE = { version: 1, currency: 2000, unlocked: ['hog', 'light'], missions: { 'geisa-1': { won: true, stars: [true, true, false], bestKills: 900 } } };
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5394, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const base = `http://127.0.0.1:${server.httpServer.address().port}/look/game.html`;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-webgpu', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const { server, origin } = await startVite({ port: 5394 });
+const base = `${origin}look/game.html`;
+const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG]);
 const report = { checks: {}, samples: {}, frames: [], errors: [] };
 let ok = true;
 const check = (name, isOk, what) => { report.checks[name] = { ok: isOk, ...what }; if (!isOk) ok = false; };
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => report.errors.push(String(e)));
-  await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, SAVE);
+  await seedSave(page, SAVE, { clear: false });
   await page.goto(base, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   const tree = () => page.evaluate(() => window.__table.tree?.() ?? null);

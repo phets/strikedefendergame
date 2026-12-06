@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the smoke of a hurt vehicle (src/render/units/hurtSmoke.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { deckAt, HURT, HURT_CUTS, hurtStageOf, layHurtStream } from '../src/render/units/hurtSmoke';

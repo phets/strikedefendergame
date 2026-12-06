@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the pause panel (src/game/pauseMenu.ts, src/ui/pausePanel.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { addressWith, pauseActionsOf } from '../src/game/pauseMenu';
 import { newClock } from '../src/rules/clock';

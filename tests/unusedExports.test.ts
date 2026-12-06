@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the unused-export check (tools/unusedExports.mjs).
+ *
+ * @module
+ */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

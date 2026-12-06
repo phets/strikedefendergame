@@ -1,8 +1,12 @@
-// The woods pictured at a rung (a video game; the owner's laptop drew its stand-in trees upside down, 2026-12-01): the
-// look's one file (tools/lookGame.mjs) on a mission started at once by the page's address, headless on the GPU, held at
-// `?rung=` (by default 5, the stand-ins only), pictured from the play camera's own place and from nearer and lower.
-//
-//   node tools/treeShots.mjs <look file> <out folder> [label, shot] [query, rung=5] [mission, geisa-1] [WxH, 1600x900]
+/**
+ * The woods pictured at a rung (a video game; the owner's laptop drew its stand-in trees upside down, 2026-12-01): the
+ * look's one file (tools/lookGame.mjs) on a mission started at once by the page's address, headless on the GPU, held at
+ * `?rung=` (by default 5, the stand-ins only), pictured from the play camera's own place and from nearer and lower.
+ *
+ *   node tools/treeShots.mjs <look file> <out folder> [label, shot] [query, rung=5] [mission, geisa-1] [WxH, 1600x900]
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';

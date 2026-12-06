@@ -9,10 +9,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, picksOf, pickedTargets, step, vehiclePlace, type AssetSpec, type Balance, type Battle } from '../src/rules/battle';
+import { newBattle, orderStrike, picksOf, pickedTargets, step, vehiclePlace, type AssetSpec, type Balance } from '../src/rules/battle';
 import { catchOf } from '../src/rules/catch';
 import { routeOf } from '../src/rules/road';
 import { setIn } from '../src/rules/upgrade';
+import { runFor } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
 /** One road east to west, a column of `types`, nothing of ours on the ground. */
@@ -21,7 +22,6 @@ const tableOf = (types: string[], assets = SHIPPED.assets): Balance => ({
   column: { ...SHIPPED.column, types },
 });
 const route = routeOf([[4000, 0], [2000, 400], [0, 0]]);
-const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
 const row = (id: string) => SHIPPED.assets.find(a => a.id === id)!;
 /** Row `id` with the figures `set` laid over it, as a tree node lays them. */
 const withSet = (id: string, set: Record<string, number | string>): AssetSpec => Object.entries(set).reduce((r, [p, v]) => setIn(r, p, v), row(id));
@@ -31,7 +31,7 @@ describe('the upgrade nodes’ rules', () => {
   it('R1: a call that picks two takes two presses, one vehicle each, one pass, both rounds spent', () => {
     const viper = withSet('viper', { 'weapon.picks': 2 }), B = tableOf(['t72', 't72', 't72', 't72'], swap(viper));
     const s = newBattle([route], B, 1);
-    run(s, B, B.column.firstAt + 3 * B.column.every / 4 + 40);
+    runFor(s, B, B.column.firstAt + 3 * B.column.every / 4 + 40);
     const [v1, , v3] = s.vehicles, p1 = vehiclePlace(s, v1!), p3 = vehiclePlace(s, v3!);
     const a = s.fleet.find(q => q.id === 'viper') ?? viper;
     expect(picksOf(s, a, a.weapon)).toBe(2);
@@ -49,7 +49,7 @@ describe('the upgrade nodes’ rules', () => {
   it('R1: one round left picks one; a weapon that picks one, or is not guided, refuses further presses', () => {
     const viper = withSet('viper', { 'weapon.picks': 2, 'weapon.rounds': 1 }), B = tableOf(['t72', 't72'], swap(viper));
     const s = newBattle([route], B, 1);
-    run(s, B, B.column.firstAt + 40);
+    runFor(s, B, B.column.firstAt + 40);
     const p = vehiclePlace(s, s.vehicles[0]!);
     expect(picksOf(s, viper, viper.weapon)).toBe(1);
     expect(orderStrike(s, viper, viper.weapon, p, p, [p])).toBe(false);
@@ -64,10 +64,10 @@ describe('the upgrade nodes’ rules', () => {
       // Hit points no gun can take, so both passes fly the whole way and only the share differs.
       const pig = withSet('pig', { 'pass.gunShare': share, 'pass.hp': 1e6 }), B = tableOf(['zsu234', 'zsu234', 'zsu234'], swap(pig));
       const s = newBattle([route], B, 1);
-      run(s, B, B.column.firstAt + 40);
+      runFor(s, B, B.column.firstAt + 40);
       const lead = s.vehicles[0]!, p = vehiclePlace(s, lead), q = vehiclePlace(s, { ...lead, along: lead.along + 120 });
       expect(orderStrike(s, pig, pig.weapon, p, q)).toBe(true);
-      run(s, B, 60);
+      runFor(s, B, 60);
       return 1e6 - s.airHp[pig.id]!;
     };
     const full = lossWith(1);
@@ -77,14 +77,14 @@ describe('the upgrade nodes’ rules', () => {
 
   it('R3: the radar-hunting missile set to take any vehicle takes the nearest at full damage', () => {
     const B0 = tableOf(['t72', 't72']), s0 = newBattle([route], B0, 1);
-    run(s0, B0, B0.column.firstAt + 40);
+    runFor(s0, B0, B0.column.firstAt + 40);
     const p = vehiclePlace(s0, s0.vehicles[0]!), weasel = row('weasel');
     // As shipped it takes only air defence: none here, refused.
     expect(pickedTargets(s0, weasel.weapon, [p])).toEqual([null]);
     expect(orderStrike(s0, weasel, weasel.weapon, p, p)).toBe(false);
     const multi = withSet('weasel', { 'weapon.guided.only': 'any' }), B = tableOf(['t72', 't72'], swap(multi));
     const s = newBattle([route], B, 1);
-    run(s, B, B.column.firstAt + 40);
+    runFor(s, B, B.column.firstAt + 40);
     const v = s.vehicles[0]!, hp = v.hp;
     expect(orderStrike(s, multi, multi.weapon, vehiclePlace(s, v), vehiclePlace(s, v))).toBe(true);
     while (s.missiles.length) step(s, B);
@@ -97,7 +97,7 @@ describe('the upgrade nodes’ rules', () => {
       // Hit points no hit takes whole, so half and full damage differ.
       const B0 = tableOf([type, type], swap(half)), B = { ...B0, types: { ...B0.types, [type]: { ...B0.types[type]!, hp: 1000 } } };
       const s = newBattle([route], B, 1);
-      run(s, B, B.column.firstAt + 40);
+      runFor(s, B, B.column.firstAt + 40);
       const v = s.vehicles[0]!, hp = v.hp;
       expect(orderStrike(s, half, half.weapon, vehiclePlace(s, v), vehiclePlace(s, v))).toBe(true);
       while (s.missiles.length) step(s, B);

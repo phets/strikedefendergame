@@ -1,11 +1,15 @@
-// A TrueType font cut down to the few glyphs the HUD writes (a video game's kit faces, src/ui/fonts): the outlines of
-// the characters asked for (and the parts a composite glyph is made of) are kept, every other glyph is emptied, the
-// character map is made again for those characters only (so any other character falls through to the next font), the
-// layout tables are dropped (the HUD's short names and numbers need none), the hinting kept, and the name table is made
-// again under the new family name with the font's copyright and licence lines (the SIL Open Font License asks that a
-// changed font keeps its notice and does not carry a reserved name).
-//
-//   node tools/fontSubset.mjs <in.ttf> <out.ttf> <family> <characters> <copyright>
+/**
+ * A TrueType font cut down to the few glyphs the HUD writes (a video game's kit faces, src/ui/fonts): the outlines of
+ * the characters asked for (and the parts a composite glyph is made of) are kept, every other glyph is emptied, the
+ * character map is made again for those characters only (so any other character falls through to the next font), the
+ * layout tables are dropped (the HUD's short names and numbers need none), the hinting kept, and the name table is made
+ * again under the new family name with the font's copyright and licence lines (the SIL Open Font License asks that a
+ * changed font keeps its notice and does not carry a reserved name).
+ *
+ *   node tools/fontSubset.mjs <in.ttf> <out.ttf> <family> <characters> <copyright>
+ *
+ * @module
+ */
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const [, , from, to, family, chars, copyright] = process.argv;

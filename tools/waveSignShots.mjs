@@ -1,9 +1,13 @@
-// The next wave's sign in the world (a video game): the game on the look (dist/strikedefendergame-look.html,
-// tools/lookGame.mjs), opened from disk in headless Chrome on the GPU as the smoke does, a mission's first wave
-// announced. Pictured: the sign at its entry near and far (its strip gold while the call is open), the pointer over
-// the strip (the bonus shown), the entry off the screen (the edge plate), paused, and at 1366 × 768.
-//
-//   node tools/waveSignShots.mjs <prefix>     writes <prefix>-<name>-<w>.png
+/**
+ * The next wave's sign in the world (a video game): the game on the look (dist/strikedefendergame-look.html,
+ * tools/lookGame.mjs), opened from disk in headless Chrome on the GPU as the smoke does, a mission's first wave
+ * announced. Pictured: the sign at its entry near and far (its strip gold while the call is open), the pointer over
+ * the strip (the bonus shown), the entry off the screen (the edge plate), paused, and at 1366 × 768.
+ *
+ *   node tools/waveSignShots.mjs <prefix>     writes <prefix>-<name>-<w>.png
+ *
+ * @module
+ */
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const prefix = process.argv[2];

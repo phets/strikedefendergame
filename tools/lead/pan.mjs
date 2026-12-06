@@ -1,5 +1,9 @@
-// pan.mjs <html> <outPrefix> <node_modules> <mission>: open a mission of the look build, wait, then pan the
-// camera with a middle-button drag and with the arrow keys; screenshot before and after each.
+/**
+ * pan.mjs <html> <outPrefix> <node_modules> <mission>: open a mission of the look build, wait, then pan the
+ * camera with a middle-button drag and with the arrow keys; screenshot before and after each.
+ *
+ * @module
+ */
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';

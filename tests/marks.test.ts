@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the marks over the scene (src/ui/marks.ts).
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
@@ -7,7 +12,7 @@ import { listenOrders, type OrderContext } from '../src/ui/order';
 import { positionSvg } from '../src/ui/position';
 import { STYLES } from '../src/ui/style';
 import { threatSvg } from '../src/ui/threat';
-import { markRecorder, middleOf, numbersOf, settled, type Drawn } from './markRecorder';
+import { markRecorder, middleOf, numbersOf, settled, type Drawn } from './support/markRecorder';
 
 // A video game's interface: the marks drawn over the 3D scene take their whole look from one table a style
 // (src/ui/marks.ts). The page is stood in for by a root element with the style's name.

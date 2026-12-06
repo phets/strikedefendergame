@@ -1,11 +1,13 @@
-// Temporary probe (not committed): the table's frames while the world builds behind it, and a CPU profile of the build.
-import { existsSync, writeFileSync } from 'node:fs';
+/**
+ * Temporary probe (not committed): the table's frames while the world builds behind it, and a CPU profile of the build.
+ *
+ * @module
+ */
+import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser } from './lib/lookPage.mjs';
 const file = process.env.PROBE_FILE, out = process.env.PROBE_OUT, [w, h] = (process.argv[2] ?? '1920x1080').split('x').map(Number);
-const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const browser = await chromium.launch({ headless: true, executablePath: existsSync(CHROME) ? CHROME : undefined,
-  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
+const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 const page = await browser.newPage({ viewport: { width: w, height: h } });
 await page.addInitScript(() => {
   const o = window.__probe = { t0: performance.now(), gaps: [], chapterAt: 0, worldAt: 0 };

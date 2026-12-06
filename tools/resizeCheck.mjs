@@ -1,33 +1,33 @@
-// The battle's picture fitted to the window whatever the moment of a resize (a video game; the owner of 2026-11-28: the
-// browser put to fullscreen during the table's dive, the battle came "squashed horizontally but not the watch's
-// hotspots"): the look's page served by vite (closed at the end), headless on the GPU, a save with Geisa done; the
-// window resized in the room, again in the middle of the dive (each time to another shape: a stale camera aspect shows only then), and again in the middle of the dive after the result's
-// "again". After each battle's first frames the canvas's drawing buffer must have the window's shape (ASPECT_OFF) and the
-// battle camera's aspect the window's: else the picture is stretched and the page's hit areas sit off what is drawn.
-//
-//   node tools/resizeCheck.mjs <out folder> [query, rung=4]
-import { existsSync, mkdirSync } from 'node:fs';
+/**
+ * The battle's picture fitted to the window whatever the moment of a resize (a video game; the owner of 2026-11-28: the
+ * browser put to fullscreen during the table's dive, the battle came "squashed horizontally but not the watch's
+ * hotspots"): the look's page served by vite (closed at the end), headless on the GPU, a save with Geisa done; the
+ * window resized in the room, again in the middle of the dive (each time to another shape: a stale camera aspect shows only then), and again in the middle of the dive after the result's
+ * "again". After each battle's first frames the canvas's drawing buffer must have the window's shape (ASPECT_OFF) and the
+ * battle camera's aspect the window's: else the picture is stretched and the page's hit areas sit off what is drawn.
+ *
+ *   node tools/resizeCheck.mjs <out folder> [query, rung=4]
+ *
+ * @module
+ */
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
 
 /** The largest share the canvas's or the camera's shape may be off the window's. */
 const ASPECT_OFF = 0.01;
 const out = process.argv[2], query = process.argv[3] ?? 'rung=4';
 if (!out) throw new Error('resizeCheck: node tools/resizeCheck.mjs <out folder> [query]');
 mkdirSync(out, { recursive: true });
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
-const won = { won: true, stars: [true, true, true], bestKills: 10 };
-const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4'].map(id => [id, won])) };
+const { server, origin } = await startVite();
+const browser = await launchBrowser(AWAKE_FLAGS);
+const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']);
 const fails = [];
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => fails.push(`page error: ${e}`));
-  await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
+  await seedSave(page, save);
+  await page.goto(`${origin}look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   /** The battle's first frames after a dive resized to `size` `afterMs` into it: its canvas and camera against the window. */
   const judge = async (name, size) => {

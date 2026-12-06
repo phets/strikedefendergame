@@ -1,23 +1,25 @@
-// Houses brought down in a real battle, pictured and measured (in the strike video game; src/render/destruction): the
-// look's one file (tools/lookGame.mjs), headless on the GPU, the mission's battle started by its address, then blows by the rules' own hurtBuildings (window.__strike.bringDown) on the houses nearest the
-// patch's middle: the first struck in its middle (the blast), the second from the street beside it (the street hit).
-// Shots from close and from the battle's height at each time in AT (s after the blows), and the frames' times standing
-// and while they fall.
-//
-//   node tools/collapseShots.mjs <look file> <out folder> [query, rung=0] [mission, geisa-1]
-//   TABLE=1: in by the chapter's table (picked, the world built behind it, started), not the mission's address.
-//   MEASURE=1: no sequence, but the frames' times over MEASURE_MS (12 s) standing, then as long from the blows.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+/**
+ * Houses brought down in a real battle, pictured and measured (in the strike video game; src/render/destruction): the
+ * look's one file (tools/lookGame.mjs), headless on the GPU, the mission's battle started by its address, then blows by the rules' own hurtBuildings (window.__strike.bringDown) on the houses nearest the
+ * patch's middle: the first struck in its middle (the blast), the second from the street beside it (the street hit).
+ * Shots from close and from the battle's height at each time in AT (s after the blows), and the frames' times standing
+ * and while they fall.
+ *
+ *   node tools/collapseShots.mjs <look file> <out folder> [query, rung=0] [mission, geisa-1]
+ *   TABLE=1: in by the chapter's table (picked, the world built behind it, started), not the mission's address.
+ *   MEASURE=1: no sequence, but the frames' times over MEASURE_MS (12 s) standing, then as long from the blows.
+ *
+ * @module
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AWAKE_FLAGS, UNCAPPED_FLAGS, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const [file, out, query = 'rung=0', mission = 'geisa-1'] = process.argv.slice(2);
 if (!file || !out) throw new Error('collapseShots: node tools/collapseShots.mjs <look file> <out folder> [query] [mission]');
 mkdirSync(out, { recursive: true });
 const AT = (process.env.AT ?? '0,1,2,4,8,15').split(',').map(Number);
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
+const browser = await launchBrowser([...AWAKE_FLAGS, ...UNCAPPED_FLAGS]);
 const report = { query, mission, struck: [], frames: {}, errors: [] };
 let code = 0;
 try {
@@ -29,12 +31,12 @@ try {
   if (process.env.TABLE) {
     // (TABLE=1: the game's own way in, as smoke:owner takes it: the chapter's table, the first mission's world built
     // behind it and laid in, its warm-up behind the table given time, then Start.)
-    await page.goto(`${pathToFileURL(resolve(file)).href}?${query}`, { waitUntil: 'load', timeout: 180000 });
+    await page.goto(lookFileUrl(file, `${query}`), { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction(() => window.__tableLaidAt !== undefined, null, { timeout: 300000, polling: 250 });
     report.world = await page.evaluate(() => ({ built: Number(document.body.dataset.worldMs), laid: Math.round(window.__tableLaidAt - window.__tableShownAt) }));
     await page.waitForTimeout(Number(process.env.TABLE_MS ?? 15000));
     await page.click('[data-smoke="start"]');
-  } else await page.goto(`${pathToFileURL(resolve(file)).href}?${query}&mission=${mission}`, { waitUntil: 'load', timeout: 180000 });
+  } else await page.goto(lookFileUrl(file, `${query}&mission=${mission}`), { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 420000 });
   const paces = ms => page.evaluate(t => new Promise(done => { const g = []; let last = performance.now(); const t0 = last; const at = []; const tick = () => { const n = performance.now(); g.push(n - last); at.push([+(n - last).toFixed(1), Math.round(n - t0)]); last = n; if (n - t0 < t) requestAnimationFrame(tick); else { g.sort((a, b) => a - b); done({ frames: g.length, median: +g[Math.floor(g.length / 2)].toFixed(1), p99: +g[Math.floor(g.length * 0.99)].toFixed(1), over: g.filter(v => v > 16.6).length, worst: at.sort((a, b) => b[0] - a[0]).slice(0, 6) }); } }; requestAnimationFrame(tick); }), ms);
   // (The battle's opening, where the bakes load and the warm-up plays.)

@@ -1,4 +1,8 @@
-// The drawn roofs' heights by place (a video game; the strike game's nests): the kit stands on the drawn ridge.
+/**
+ * The drawn roofs' heights by place (a video game; the strike game's nests): the kit stands on the drawn ridge.
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { roofTops } from '../src/render/houses/roofTops';
 import type { Built, Footprint } from '../src/render/houses/houseTypes';

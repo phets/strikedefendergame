@@ -108,19 +108,41 @@ export function packImage(input: string, output: string, kind: 'normal' | 'colou
  * aircraft's window, 2048 carried four times the bytes for nothing seen (the lead: the one-file build over 50 MB). */
 const VEHICLE_TEXELS = 1024;
 
-/** Everything the look pages draw, packed into packed/: the files, their sources' sizes and theirs. */
-export async function packAll(): Promise<{ out: string; from: string[]; before: number; after: number; sha256?: Record<string, string> }[]> {
-  // (Stopped at once, before anything is written, if toktx is missing: gltf-transform's own error says only that a
-  // command failed.)
-  if (!toktxDir()) throw new Error(NO_TOKTX);
-  const size = (f: string) => statSync(f).size, rows: { out: string; from: string[]; before: number; after: number; sha256?: Record<string, string> }[] = [];
-  const tex = (species: string) => readdirSync('assets/trees/textures').filter(f => f.startsWith(`${species}_`) && !f.endsWith('.json')).map(f => `assets/trees/textures/${f}`);
-  const model = async (out: string, ins: string[], normals: 'uastc' | 'etc1s' | 'none', extra: string[], texels?: number) => {
+/** A packed file's row in packed/sizes.json: the file, its sources, their sizes and its own, and (a packed model's)
+ * each source's hash. */
+interface Row { out: string; from: string[]; before: number; after: number; sha256?: Record<string, string> }
+/** A file's size, bytes. */
+const size = (f: string) => statSync(f).size;
+
+/** The model packer for `rows`: packs models `ins` into `out` (packModel, with the model's smoke points) and adds its
+ * row, `extra` naming the textures it was made from too. */
+function modelPacker(rows: Row[]) {
+  return async (out: string, ins: string[], normals: 'uastc' | 'etc1s' | 'none', extra: string[], texels?: number): Promise<void> => {
     await packModel(ins, out, normals, texels, SMOKE[out.replace(/^.*\/|\.glb$/g, '')]?.smoke);
     const from = [...ins, ...extra].filter(f => { try { statSync(f); return true; } catch { return false; } });
     // (Each source's hash: a shot tool refuses a packed model its checkout's sources no longer match: tools/packedFresh.mjs.)
     rows.push({ out, from, before: from.reduce((s, f) => s + size(f), 0), after: size(out), sha256: Object.fromEntries(from.map(f => [f, createHash('sha256').update(readFileSync(f)).digest('hex')])) });
   };
+}
+/** A model packer (modelPacker). */
+type PackModel = ReturnType<typeof modelPacker>;
+
+/** Copies `from` to `out` as it is and adds its row. */
+function copyPacked(rows: Row[], from: string, out: string): void {
+  mkdirSync(dirname(out), { recursive: true });
+  copyFileSync(from, out);
+  rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+}
+
+/** Packs loose PNG `from` to `out` by its kind (packImage) and adds its row. */
+function packImageRow(rows: Row[], from: string, out: string, kind: 'normal' | 'colour' | 'data' | 'sheet'): void {
+  packImage(from, out, kind);
+  rows.push({ out, from: [from], before: size(from), after: size(out) });
+}
+
+/** Packs the trees, the forest and border props, the Herrenbrücke and Geisa's church. */
+async function packScenery(model: PackModel): Promise<void> {
+  const tex = (species: string) => readdirSync('assets/trees/textures').filter(f => f.startsWith(`${species}_`) && !f.endsWith('.json')).map(f => `assets/trees/textures/${f}`);
   for (const s of ['spruce', 'beech', 'oak']) await model(`packed/trees/${s}.glb`, [`assets/trees/${s}_a.glb`, `assets/trees/${s}_b.glb`], 'etc1s', tex(s));
   await model('packed/trees/apple.glb', ['assets/trees/apple_a.glb'], 'etc1s', tex('apple'));
   // The forest and roads props (assets/props/forest): timber piles, the hunting stand, kilometre posts, guard rails, whole and wrecked.
@@ -135,45 +157,37 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The border props (assets/props/border): the watchtower, pillars, sandbags, wire, the fence, road blocks, whole and wrecked.
   await model('packed/props/border_kit.glb', ['assets/props/border/border_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'cards'].map(m => `assets/props/border/border_${m}.png`));
   await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
+}
+
+/** The houses' and the landmarks' baked falls, copied as they are. */
+function copyCollapses(rows: Row[]): void {
   // The houses' collapses (assets/destruction/house-collapse: seven archetypes, each broken and dropped offline in three
   // ways, each one skinned mesh and one animation, the house's faces on the trim sheet): kept meshopt-compressed as
   // baked (EXT_meshopt_compression: the loader carries three's MeshoptDecoder), copied as they are.
   for (const n of ['house1', 'house2', 'house3', 'houseL', 'barn', 'garage', 'shed']) for (const v of ['a', 'b', 'c']) {
-    const from = `assets/destruction/house-collapse/archetypes/${n}/collapse_${v}.glb`, out = `packed/destruction/archetypes/${n}_${v}.glb`;
-    mkdirSync(dirname(out), { recursive: true });
-    copyFileSync(from, out);
-    rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+    copyPacked(rows, `assets/destruction/house-collapse/archetypes/${n}/collapse_${v}.glb`, `packed/destruction/archetypes/${n}_${v}.glb`);
   }
   // The houses' staged falls (the same archetypes; tools/collapse.py with STAGED=1): by the hit's side (f, b, l, r), each
   // one skinned mesh with three clips, `damaged`, `burning` and `collapse`, each from the last one's end. Copied as
   // they are. (Their far levels, staged_<side>_far.glb, stay in assets until the game loads one: every packed file rides
   // in the one-file build, and the far levels were 11 MB gzipped of it, unseen.)
   for (const n of ['house1', 'house2', 'house3', 'houseL', 'barn', 'garage', 'shed']) for (const s of ['f', 'b', 'l', 'r']) {
-    const from = `assets/destruction/house-collapse/archetypes/${n}/staged_${s}.glb`, out = `packed/destruction/archetypes/${n}_staged_${s}.glb`;
-    mkdirSync(dirname(out), { recursive: true });
-    copyFileSync(from, out);
-    rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+    copyPacked(rows, `assets/destruction/house-collapse/archetypes/${n}/staged_${s}.glb`, `packed/destruction/archetypes/${n}_staged_${s}.glb`);
   }
   // The landmarks' staged falls (as the houses': damaged, burning, collapse, by the hit's side); their far levels stay
   // in assets, as the houses'.
   for (const n of ['andreasberg-church', 'geisa-church', 'brocken-station', 'brocken-post', 'brocken-weather', 'brocken-moschee', 'brocken-wolkenhaeuschen', 'brocken-oldtower']) {
-    for (const s of ['f', 'b', 'l', 'r']) {
-      const from = `assets/destruction/house-collapse/landmarks/${n}/staged_${s}.glb`, out = `packed/destruction/landmarks/${n}_staged_${s}.glb`;
-      mkdirSync(dirname(out), { recursive: true });
-      copyFileSync(from, out);
-      rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
-    }
+    for (const s of ['f', 'b', 'l', 'r']) copyPacked(rows, `assets/destruction/house-collapse/landmarks/${n}/staged_${s}.glb`, `packed/destruction/landmarks/${n}_staged_${s}.glb`);
   }
   // The landmarks' own collapses (assets/destruction/house-collapse/landmarks: the Martini-Kirche, Geisa's church, the
   // Brocken's buildings), baked as the houses', copied as they are; their far levels (`_far`) stay in assets.
   for (const n of ['andreasberg-church', 'geisa-church', 'brocken-station', 'brocken-post', 'brocken-weather', 'brocken-moschee', 'brocken-wolkenhaeuschen', 'brocken-oldtower', 'brocken-newtower', 'brocken-hvamast', 'brocken-gru']) {
-    for (const v of ['a', 'b', 'c']) {
-      const from = `assets/destruction/house-collapse/landmarks/${n}/collapse_${v}.glb`, out = `packed/destruction/landmarks/${n}_${v}.glb`;
-      mkdirSync(dirname(out), { recursive: true });
-      copyFileSync(from, out);
-      rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
-    }
+    for (const v of ['a', 'b', 'c']) copyPacked(rows, `assets/destruction/house-collapse/landmarks/${n}/collapse_${v}.glb`, `packed/destruction/landmarks/${n}_${v}.glb`);
   }
+}
+
+/** Packs the rubble kit, the village and garden props, and the Harz's landmarks. */
+async function packKitsAndLandmarks(model: PackModel): Promise<void> {
   // The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit: 3D Models' collapse bake's
   // rubble, a tile, wall pieces and a rafter, taken out by tools/bake/rubbleKit.mjs); drawn in the landmark's textures.
   await model('packed/destruction/rubble_kit.glb', ['assets/destruction/rubble-kit/rubble_kit.glb'], 'none', []);
@@ -185,6 +199,10 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/landmarks/brocken.glb', ['assets/landmarks/brocken-1985/brocken.glb'], 'etc1s', ['assets/landmarks/brocken-1985/brocken_albedo.png']);
   // The Martini-Kirche of Sankt Andreasberg and its bell tower (the Harz landmark for SILVER): one node a structure.
   await model('packed/landmarks/andreasberg_church.glb', ['assets/landmarks/andreasberg-church/church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/andreasberg-church/church_${m}.png`));
+}
+
+/** Packs the enemy's vehicles, at VEHICLE_TEXELS. */
+async function packVehicles(model: PackModel): Promise<void> {
   await model('packed/vehicles/t72.glb', ['assets/vehicles/t72/t72.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/t72/t72_${m}.png`), VEHICLE_TEXELS);
   // The column's anti-aircraft vehicles (the wave table's zsu234 and sa9), in the tank's format.
   await model('packed/vehicles/zsu23_4.glb', ['assets/vehicles/zsu23_4/zsu23_4.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/zsu23_4/zsu23_4_${m}.png`), VEHICLE_TEXELS);
@@ -197,6 +215,11 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/vehicles/uaz.glb', ['assets/vehicles/uaz/uaz.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/uaz/uaz_${m}.png`), VEHICLE_TEXELS);
   // The infantry fighting vehicle ahead of the tanks (the BMP-2, P3 of the Harz design), in the tank's format.
   await model('packed/vehicles/bmp2.glb', ['assets/vehicles/bmp2/bmp2.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/bmp2/bmp2_${m}.png`), VEHICLE_TEXELS);
+}
+
+/** Packs the props: the chimneys, the occupied house's kit, the shelf and its stands, the stopwatch, the nest, the
+ * parachutes, the debris, the hit vignette, the wave sign, the farm props and the wall-foot kit. */
+async function packProps(model: PackModel): Promise<void> {
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
   // The occupied house's kit (Rendering instances each kind): one material, its one 256 atlas.
   await model('packed/props/occupied.glb', ['assets/props/occupied/occupied.glb'], 'etc1s', ['assets/props/occupied/occupied_albedo.png']);
@@ -221,6 +244,11 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The farm props (assets/props/farm): bales, firewood, the ZT 300, the pasture fence, each whole and wrecked.
   await model('packed/props/farm_kit.glb', ['assets/props/farm/farm_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'cards'].map(m => `assets/props/farm/farm_${m}.png`));
   await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
+}
+
+/** Packs the player's placed units (the M1, the M3 Bradley, the batteries' pieces and their damage masks, the prepared
+ * position) and the roster's aircraft with their damage masks. */
+async function packPlayerUnits(model: PackModel, rows: Row[]): Promise<void> {
   // The player's placed vehicles (the M1, the M3 Bradley) and the prepared position they fill, in the tank's format
   // (3D MODELS' lines, 2026-11-26).
   await model('packed/vehicles/m1.glb', ['assets/vehicles/m1/m1.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/m1/m1_${m}.png`), VEHICLE_TEXELS);
@@ -230,30 +258,24 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The light battery's piece, the M102 (the cards' portrait), in the tank's format.
   await model('packed/vehicles/m102.glb', ['assets/vehicles/m102/m102.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/m102/m102_${m}.png`), VEHICLE_TEXELS);
   // The batteries' damage masks, the aircraft's rule (assets/vehicles/tools/damage_mask.py): the shelf's scorched guns.
-  for (const id of ['m110', 'm102']) {
-    const from = `assets/vehicles/${id}/${id}_damage.png`, out = `packed/vehicles/${id}_damage.ktx2`;
-    packImage(from, out, 'data');
-    rows.push({ out, from: [from], before: size(from), after: size(out) });
-  }
+  for (const id of ['m110', 'm102']) packImageRow(rows, `assets/vehicles/${id}/${id}_damage.png`, `packed/vehicles/${id}_damage.ktx2`, 'data');
   await model('packed/positions/position.glb', ['assets/positions/prepared/position.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/positions/prepared/position_${m}.png`), VEHICLE_TEXELS);
   // The roster's aircraft, in the A-10's format, each with its damage mask (HOG adopted from KOG_THORNS' since 2026-11-30); the
   // look draws each type by its own (src/render/units/lookAircraft.ts); the Cobra and the Hercules with their rotor or
   // propeller discs' image too.
   for (const id of ['a10', 'f16', 'f111', 'f4g', 'b52', 'ah1', 'c130']) {
     await model(`packed/aircraft/${id}.glb`, [`assets/aircraft/${id}/${id}.glb`], 'etc1s', ['albedo', 'normal', 'orm', ...(id === 'ah1' || id === 'c130' ? ['disc'] : [])].map(m => `assets/aircraft/${id}/${id}_${m}.png`), VEHICLE_TEXELS);
-    packImage(`assets/aircraft/${id}/${id}_damage.png`, `packed/aircraft/${id}_damage.ktx2`, 'data');
-    rows.push({ out: `packed/aircraft/${id}_damage.ktx2`, from: [`assets/aircraft/${id}/${id}_damage.png`], before: size(`assets/aircraft/${id}/${id}_damage.png`), after: size(`packed/aircraft/${id}_damage.ktx2`) });
+    packImageRow(rows, `assets/aircraft/${id}/${id}_damage.png`, `packed/aircraft/${id}_damage.ktx2`, 'data');
   }
-  for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data'], ['weather', 'data']] as const) {
-    const from = `assets/houses/trim_${name}.png`, out = `packed/houses/trim_${name}.ktx2`;
-    packImage(from, out, kind);
-    rows.push({ out, from: [from], before: size(from), after: size(out) });
-  }
+}
+
+/** Packs the loose textures: the houses' trim sheet, the map room's concrete and far tables' pictures, the explosions'
+ * sheets. */
+function packTextures(rows: Row[]): void {
+  for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data'], ['weather', 'data']] as const) packImageRow(rows, `assets/houses/trim_${name}.png`, `packed/houses/trim_${name}.ktx2`, kind);
   // The map room's concrete (the chapter screen: src/ui/table/room.ts), floor and walls.
   for (const surface of ['floor', 'wall']) for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data']] as const) {
-    const from = `assets/room/${surface}_${name}.png`, out = `packed/room/${surface}_${name}.ktx2`;
-    packImage(from, out, kind);
-    rows.push({ out, from: [from], before: size(from), after: size(out) });
+    packImageRow(rows, `assets/room/${surface}_${name}.png`, `packed/room/${surface}_${name}.ktx2`, kind);
   }
   // The map room's far tables' pictures (tools/bake/relief.mjs: each area's look world from above), and their boxes.
   for (const name of existsSync('assets/relief') ? readdirSync('assets/relief').filter(f => f.endsWith('.png')) : []) {
@@ -263,11 +285,22 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     rows.push({ out, from: [from], before: size(from), after: size(out) });
   }
   // The explosions' baked sheets (tools/fxBench.mjs bake: fireball, smoke puff, looping flame; src/render/units/blast).
-  for (const name of ['fire', 'smoke', 'flame']) {
-    const from = `assets/fx/${name}.png`, out = `packed/fx/${name}.ktx2`;
-    packImage(from, out, 'sheet');
-    rows.push({ out, from: [from], before: size(from), after: size(out) });
-  }
+  for (const name of ['fire', 'smoke', 'flame']) packImageRow(rows, `assets/fx/${name}.png`, `packed/fx/${name}.ktx2`, 'sheet');
+}
+
+/** Everything the look pages draw, packed into packed/: the files, their sources' sizes and theirs. */
+export async function packAll(): Promise<Row[]> {
+  // (Stopped at once, before anything is written, if toktx is missing: gltf-transform's own error says only that a
+  // command failed.)
+  if (!toktxDir()) throw new Error(NO_TOKTX);
+  const rows: Row[] = [], model = modelPacker(rows);
+  await packScenery(model);
+  copyCollapses(rows);
+  await packKitsAndLandmarks(model);
+  await packVehicles(model);
+  await packProps(model);
+  await packPlayerUnits(model, rows);
+  packTextures(rows);
   // Only what the game loads stays (the lead, 2026-12-02: every packed file rides in the one-file build, seen or not):
   // a file no code names (tools/packedNames.mjs) is taken out again, and is packed as soon as a loader names it.
   const unloaded = new Set<string>(unloadedHere(rows.map(r => r.out)));

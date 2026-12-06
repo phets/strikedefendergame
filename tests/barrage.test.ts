@@ -10,10 +10,10 @@ import balance from '../src/balance.json';
 import { newBattle, orderStrike, type Balance } from '../src/rules/battle';
 import { aimsOf, layPattern, outlineOf, sizeOf, type Pattern, type XY } from '../src/rules/pattern';
 import { createRng } from '../src/rules/rng';
-import { routeOf } from '../src/rules/road';
 import { withNode, withTrees } from '../src/rules/trees';
 import { setIn } from '../src/rules/upgrade';
 import { TREES } from '../src/missions';
+import { straightRoute } from './support/battle';
 
 const B = balance as unknown as Balance;
 const BARRAGE: Pattern = { shape: 'barrage', count: 12, length: 100, width: 30 };
@@ -68,7 +68,7 @@ describe('the HEAVY’s path B', () => {
 
   it('an order lays its shells in the pillbox along the drag', () => {
     const b = withNode({ ...B, waves: undefined, fleet: undefined, spots: [] }, TREES, 'heavy-barrage');
-    const s = newBattle([routeOf([[3000, 0], [0, 0]])], b, 1), a = s.fleet.find(q => q.template === 'heavy' || q.id === 'heavy') ?? heavy(b);
+    const s = newBattle([straightRoute(3000)], b, 1), a = s.fleet.find(q => q.template === 'heavy' || q.id === 'heavy') ?? heavy(b);
     expect(orderStrike(s, a, a.weapon, { x: 500, y: 0 }, { x: 500, y: 300 })).toBe(true);
     const k = s.strikes.at(-1)!;
     expect(k.aims).toHaveLength(12);
