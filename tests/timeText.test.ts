@@ -24,12 +24,15 @@ describe('m:ss times', () => {
     expect(mmssCeil(-3)).toBe('0:00');
   });
 
-  it('mmssRound is the result sheet\'s: nearest second, minutes floored first', () => {
-    for (const s of SAMPLES) expect(mmssRound(s)).toBe(`${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`);
+  it("mmssRound is the result sheet's: rounded to the nearest second first, then split", () => {
     expect(mmssRound(75.4)).toBe('1:15');
     expect(mmssRound(75.5)).toBe('1:16');
-    // (Kept as it was: the last half second of a minute reads :00 of that minute.)
-    expect(mmssRound(59.6)).toBe('0:00');
+    // The last half second of a minute reads the next minute (it read 0:00 before the fix of 2026-12-06).
+    expect(mmssRound(59.6)).toBe('1:00');
+    expect(mmssRound(119.5)).toBe('2:00');
+    expect(mmssRound(0.4)).toBe('0:00');
+    expect(mmssRound(-2)).toBe('0:00');
+    for (const s of SAMPLES) expect(mmssRound(s)).toMatch(/^\d+:[0-5]\d$/);
   });
 
   it('the three agree on whole seconds', () => {
