@@ -6,14 +6,14 @@
  * @module
  */
 import balanceTable from '../balance.json';
-import type { Balance } from '../rules/battle';
+import { loadBalance, type Balance } from '../rules/spec';
 import { loadKept } from '../ui/balancePanel';
 
 /** The shipped table, as it came with the game (the F2 panel's "shipped"). */
 export const SHIPPED: unknown = balanceTable;
 
-/** The page's table. */
-export const BALANCE = structuredClone(balanceTable) as unknown as Balance;
+/** The page's table, checked as it is read (src/rules/spec.ts loadBalance: a typo in the table fails at load). */
+export const BALANCE: Balance = loadBalance(structuredClone(balanceTable));
 
 /** BALANCE as a battle starts from it, in place: the shipped table, the changes kept in this browser with F2 laid
  * over it, and the look's own figures where the page draws the look (`isLook`: src/balance.json look). A mission is
