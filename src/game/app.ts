@@ -144,8 +144,8 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   // The orders: the player's press and drag on the map, wired to the battle (src/game/orderPanel.ts).
   const { orders, lastOrder } = orderPanel({ canvas, ground, view, battle, table: BALANCE, memos, clock, asset, frame: () => ui.frames, columns, signAt: () => sign.at(), signal });
   // The HUD (src/game/battleHud.ts): the unit shelf and its store, the wave's board, the graphics and pause panels, the
-  // stopwatch and the feedback's motions. Set up after the orders: both take Escape in the capture phase, and a drag's
-  // Escape must cancel the drag first.
+  // stopwatch and the feedback's motions. (A drag's Escape cancels the drag before any panel hears it: the keys' order
+  // is src/ui/keymap.ts's, not the set-up order.)
   const hud0 = await mountHud(ctx, { root, status, shelfModel, watchModel, hasWatch, vignette, audio, leave: play.leave, cardsOf, pickAsset, signal });
   const { waveBoard, watch, stats } = hud0;
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight), { signal });

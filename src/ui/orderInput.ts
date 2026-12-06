@@ -10,7 +10,7 @@
  */
 import { offset, type XY } from '../rules/pattern';
 import type { OrderContext } from './order';
-import type { KeyListener } from './keymap';
+import { bindKeys, type KeyListener } from './keymap';
 
 /** How far the pointer moves from the press before it is a drag, px (less is a click, ordered as previewed). */
 const DRAG_PX = 6;
@@ -100,11 +100,11 @@ export function listenOrderInput(el: HTMLElement, c: OrderContext, signal?: Abor
     c.order(start, end);
     start = null;
   }, { signal });
-  // Escape during the drag cancels it and nothing else: taken in the capture phase and stopped there, so the pause
-  // panel's Escape (src/ui/pausePanel.ts, also capture, set up after the orders in src/game/app.ts) never sees it.
-  // With no drag it passes on, and Escape opens the panel as usual.
+  // Escape during the drag cancels it and nothing else: taken there, before the store's, the graphics panel's and the
+  // pause panel's Escape (src/ui/keymap.ts's order), so none of them sees it. With no drag it passes on, and Escape
+  // opens the pause panel as usual.
   const keys = dragKeys({ isDrawing: () => !!start || !!picked.length, cancel });
-  window.addEventListener('keydown', e => { if (keys.down!(e)) e.stopImmediatePropagation(); }, { capture: true, signal });
+  bindKeys('orderDrag', keys, signal);
   return {
     get cursor() { return cursor; },
     get start() { return start; },

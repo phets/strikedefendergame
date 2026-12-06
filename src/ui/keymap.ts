@@ -120,11 +120,12 @@ export function keyRegistry(target: KeyTarget): { bind(id: KeyOwner, keys: KeyLi
   };
 }
 
-/** The page's registry, made at its first use. */
-let pageKeys: ReturnType<typeof keyRegistry> | null = null;
+/** The page's registry, made at its first use (one a window: a test's stand-in window has its own). */
+const pageKeys = new WeakMap<object, ReturnType<typeof keyRegistry>>();
 
 /** Binds `keys` as the `KEYMAP` listener `id` on the page until `signal` aborts. */
 export function bindKeys(id: KeyOwner, keys: KeyListener, signal?: AbortSignal): void {
-  pageKeys ??= keyRegistry(window);
-  pageKeys.bind(id, keys, signal);
+  let keysOf = pageKeys.get(window);
+  if (!keysOf) { keysOf = keyRegistry(window); pageKeys.set(window, keysOf); }
+  keysOf.bind(id, keys, signal);
 }

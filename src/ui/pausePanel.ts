@@ -20,7 +20,7 @@
 import { useKit } from './kit';
 import sheet from './pause.css?inline';
 import { glyphFile } from './glyphs';
-import type { KeyListener } from './keymap';
+import { bindKeys, type KeyListener } from './keymap';
 
 /** The pictograms drawn here (src/ui/glyphs). */
 const againGlyph = glyphFile('again'), chapterGlyph = glyphFile('chapter'), muteGlyph = glyphFile('mute'), playGlyph = glyphFile('play'), soundGlyph = glyphFile('sound');
@@ -165,16 +165,14 @@ export function pausePanel(actions: PauseActions, at: HTMLElement = document.bod
   });
   lever.addEventListener('pointermove', e => { if (lever.hasPointerCapture(e.pointerId)) slide(e); });
   window.addEventListener('pointerup', release, { signal });
-  // Before the other keys' listeners: Escape opens the panel only when it closes nothing else (a call being drawn,
-  // src/ui/orderInput.ts, takes its Escape first), and while the panel is open the keys are its own.
-  const keys = pauseKeys({
+  // Before the screen's other keys (src/ui/keymap.ts): Escape opens the panel only when it closes nothing else (a call
+  // being drawn, the store and the graphics panel take their Escape first), and while the panel is open the keys are its own.
+  bindKeys('pause', pauseKeys({
     isOpen, open, focus: () => focus, setFocus: k => { focus = k; }, count: controls.length,
     isLeverAt: k => controls[k] === lever,
     stepVolume: by => actions.setVolume(Math.round(actions.volume() * VOLUME_STEPS + by) / VOLUME_STEPS),
     pressAt: k => press(controls[k]!), release, redraw: () => { shown = ''; },
-  });
-  window.addEventListener('keydown', e => { if (keys.down!(e)) e.stopImmediatePropagation(); }, { capture: true, signal });
-  window.addEventListener('keyup', e => keys.up!(e), { capture: true, signal });
+  }), signal);
   return {
     isOpen,
     /** Opens the panel (the clock's menu cap), or closes it. */

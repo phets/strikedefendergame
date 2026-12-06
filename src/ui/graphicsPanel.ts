@@ -22,7 +22,7 @@ import type { Rung } from '../render/look/quality';
 import { presetMatching, presetOf, SETTINGS, withSetting, type Group, type Setting } from '../render/look/graphicsSettings';
 import { GRAPHICS_GLYPHS } from './graphicsGlyphs';
 import { glyphFile } from './glyphs';
-import type { KeyListener } from './keymap';
+import { bindKeys, type KeyListener } from './keymap';
 
 /** The pictograms drawn here (src/ui/glyphs). */
 const pictureGlyph = glyphFile('picture');
@@ -158,9 +158,8 @@ export function graphicsPanel(actions: GraphicsActions, at: HTMLElement = docume
     if (el.classList.contains('lever')) { el.setPointerCapture(e.pointerId); slide(el, e.clientX); } else press(el.dataset.do!);
   });
   host.addEventListener('pointermove', e => { const el = (e.target as HTMLElement).closest<HTMLElement>('.lever'); if (el?.hasPointerCapture(e.pointerId)) slide(el, e.clientX); });
-  // (Registered before the pause panel's: Escape here closes this panel only, and while it is open the keys are its own.)
-  const keys = graphicsKeys({ isOpen, open, isPauseOpen: () => !!document.querySelector('.pause.open') });
-  window.addEventListener('keydown', e => { if (keys.down!(e)) e.stopImmediatePropagation(); }, { capture: true, signal });
+  // (Before the pause panel's in src/ui/keymap.ts: Escape here closes this panel only, and while it is open the keys are its own.)
+  bindKeys('graphics', graphicsKeys({ isOpen, open, isPauseOpen: () => !!document.querySelector('.pause.open') }), signal);
   signal?.addEventListener('abort', () => { clearInterval(liveTimer); host.remove(); });
   return { isOpen, toggle: () => open(!isOpen()) };
 }
