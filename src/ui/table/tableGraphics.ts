@@ -35,7 +35,7 @@ interface TableGraphicsHost {
 interface TableGraphics { on(): Rung; off(): void; begin(): void; end(): void }
 
 /** The panel and overlay for the table described by `host`, off until `on`. */
-export function tableGraphics(host: TableGraphicsHost): TableGraphics {
+export function createTableGraphics(host: TableGraphicsHost): TableGraphics {
   const stats = mountStatsOverlay(document.body);
   let chosen: Graphics = loadGraphics(), scope: AbortController | null = null;
   const keep = (next: Graphics) => { chosen = next; saveGraphics(chosen); };

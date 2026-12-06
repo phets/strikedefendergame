@@ -19,10 +19,10 @@ import { loadArea } from './loadArea';
 import { prepareGraph } from './roadGraphs';
 import { loadProgress, saveProgress, type Store } from './save';
 import { FADE_S, type BattleRun, type Handover, type PrepareWorld, type TableScreen, type World } from './stage';
-import { frameSlicer, worldOf } from './worldBuild';
+import { createFrameSlicer, buildWorld } from './worldBuild';
 
 /** A world with nothing in it: ready at once (where no preparation is given: the plain view builds its own). */
-const noWorld: PrepareWorld = (_, place, signal) => worldOf(place, {}, signal);
+const noWorld: PrepareWorld = (_, place, signal) => buildWorld(place, {}, signal);
 
 /** What the table's controls share as the player goes: the progress, the world of the place last picked (kept while
  * its place stays picked), the table's screen once drawn, and its rebuild behind the result screen while it runs
@@ -44,7 +44,7 @@ interface ChapterPage {
 
 /** The table's controls on `cp`: their shared state, the controls the table is given, the chapter's model and every
  * chapter's (the map room shows them all), and a unit type bought (the chapter's model after it, or null). */
-export function tableControls(cp: ChapterPage) {
+export function createTableControls(cp: ChapterPage) {
   const { store, table, page, chapter: c } = cp;
   const state: ChapterState = { progress: cp.progress, world: null, screen: null, preparing: null };
   const model = () => chapterModel(state.progress, OUTER, CHAPTERS, MISSIONS, chapterAt(state.progress, OUTER, CHAPTERS), TREES);
@@ -76,7 +76,7 @@ export function tableControls(cp: ChapterPage) {
     const made = state.world = (page?.prepareWorld ?? noWorld)(page!.gpu, place, new AbortController().signal, positionsOn(place, table, state.progress)), from = performance.now();
     // The battle's road graph made behind the table with it (src/game/roadGraphs.ts), so the dive does not make it.
     const graphScope = new AbortController();
-    void loadArea(place.area).then(a => prepareGraph(a.roads, frameSlicer(graphScope.signal))).catch(() => {});
+    void loadArea(place.area).then(a => prepareGraph(a.roads, createFrameSlicer(graphScope.signal))).catch(() => {});
     made.ready.catch(() => graphScope.abort());
     // Its place and how long it took, for the checks (tools/smokeOwner.mjs), once built.
     made.ready.then(() => { if (state.world === made) Object.assign(document.body.dataset, { world: `${place.area}/${place.patch}`, worldMs: String(Math.round(performance.now() - from)) }); }, () => {});

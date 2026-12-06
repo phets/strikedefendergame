@@ -34,7 +34,7 @@ import type { WeaponSpec } from '../rules/spec';
 import { layPattern, outlineOf, type Laid, type XY } from '../rules/pattern';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { listenOrderInput } from './orderInput';
-import { orderView } from './orderView';
+import { createOrderView } from './orderView';
 import type { RefusedWhy } from './refusedMarks';
 
 /** A screen point. */
@@ -113,7 +113,7 @@ export const PATH_STEP_M = 20;
  * (before the enemy's ghosts, which lie over them), and `over(layer)` last, over the rest: the countdowns, the cursor's
  * ring and chip, our own units under the call drawn, a guided weapon's target. */
 export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec, signal?: AbortSignal): { world(layer: MarkLayer): void; over(layer: MarkLayer): void; isDrawing(): boolean; aim(): Aim | null } {
-  const input = listenOrderInput(el, c, signal), view = orderView(c, weapon, input);
+  const input = listenOrderInput(el, c, signal), view = createOrderView(c, weapon, input);
   return {
     isDrawing: () => !!input.start,
     world: view.world,

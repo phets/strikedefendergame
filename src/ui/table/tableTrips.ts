@@ -30,7 +30,7 @@ export function createTableTrips(p: TableParts) {
   const build = async () => {
     const renderer = p.rd.renderer, room = st.room = await buildRoom(st.seats, st.missions, st.balance, renderer.shadowMap.enabled, ktx2Loader(renderer));
     room.status(p.seats.statusLines());
-    p.rd.buildChain({ room, camera, worldHolder: p.world.holder, worldCam: p.world.cam, isWorldDue: p.world.isDue });
+    p.rd.buildChain({ room, camera, worldHolder: p.world.holder, worldCamera: p.world.worldCamera, isWorldDue: p.world.isDue });
     p.hitLayer.clear();
     room.hits.forEach((h, k) => p.hitLayer.add(h, HIT_M.table, { chapter: `${k}`, sound: 'tile' }, true));
     await p.seats.buildAll();

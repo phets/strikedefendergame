@@ -55,7 +55,7 @@ export function flightPoseOf(s: Battle, f: Flight, heightAt: (x: number, y: numb
 /** The leaving aircraft's poses, frame by frame: keeps each flight last seen, and when one is gone at the end of its
  * pass (not shot down before it), draws it leaving; one shot down, it keeps where the picture drew it then, for its
  * fall (`fallFrom`). */
-export function egressTracker(heightAt: (x: number, y: number) => number) {
+export function createEgressTracker(heightAt: (x: number, y: number) => number) {
   const seen = new Map<string, Flight>(), leaving = new Map<string, Flight>(), downed = new Map<string, { x: number; y: number; height: number; heading: number }>();
   return {
     /** The poses of the aircraft leaving at battle `s`'s time. */

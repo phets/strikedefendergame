@@ -51,8 +51,8 @@ export async function scorched(g: THREE.Object3D, id: string, renderer: THREE.We
   const dressed = (src: THREE.Material): THREE.Material => {
     const was = src as THREE.MeshStandardMaterial;
     if (!was.isMeshStandardMaterial) return src;
-    let mat = made.get(src);
-    if (mat) return mat;
+    let material = made.get(src);
+    if (material) return material;
     const node = new THREE.MeshStandardNodeMaterial({ map: was.map, normalMap: was.normalMap, roughnessMap: was.roughnessMap, metalnessMap: was.metalnessMap, aoMap: was.aoMap, roughness: was.roughness, metalness: was.metalness, transparent: was.transparent, opacity: was.opacity, side: was.side });
     const base = (was.map ? texture(was.map, uv()).rgb.mul(color(was.color)) : color(was.color)).mul(light);
     if (map) {
@@ -61,8 +61,8 @@ export async function scorched(g: THREE.Object3D, id: string, renderer: THREE.We
       node.colorNode = base.mul(float(1).sub(soot).mul(float(1).sub(scorch))).mul(float(1).sub(hole.mul(DARK.hole)));
     } else node.colorNode = base;
     node.name = src.name;
-    made.set(src, node); mat = node;
-    return mat;
+    made.set(src, node); material = node;
+    return material;
   };
   g.traverse(o => {
     const m = o as THREE.Mesh;

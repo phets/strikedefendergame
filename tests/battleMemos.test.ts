@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { newBattle } from '../src/rules/state';
 import type { Balance } from '../src/rules/spec';
-import { battleMemos, crossingsFrom, groupsNow, memoOn } from '../src/game/battleMemos';
+import { createBattleMemos, crossingsFrom, groupsNow, createMemo } from '../src/game/battleMemos';
 import { runFor, straightRoute } from './support/battle';
 
 const SHIPPED: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined };
@@ -19,9 +19,9 @@ const flat = { heightAt: () => 7 };
 /** A battle run `seconds` of game time. */
 const running = (seconds: number) => { const s = newBattle([route], table, 1); runFor(s, table, seconds); return s; };
 
-describe('memoOn', () => {
+describe('createMemo', () => {
   it('holds no key at first, then the one kept', () => {
-    const m = memoOn<string, number>(0);
+    const m = createMemo<string, number>(0);
     expect(m.value).toBe(0);
     expect(m.holds('')).toBe(false);
     expect(m.keep('a', 5)).toBe(5);
@@ -30,7 +30,7 @@ describe('memoOn', () => {
     expect(m.value).toBe(5);
   });
   it('tells an undefined key kept from none', () => {
-    const m = memoOn<unknown, number>(0);
+    const m = createMemo<unknown, number>(0);
     expect(m.holds(undefined)).toBe(false);
     m.keep(undefined, 1);
     expect(m.holds(undefined)).toBe(true);
@@ -67,23 +67,23 @@ describe('crossingsFrom', () => {
   });
 });
 
-describe('battleMemos', () => {
+describe('createBattleMemos', () => {
   it('works the groups out once a frame', () => {
-    const s = running(20), memos = battleMemos(s, table, flat);
+    const s = running(20), memos = createBattleMemos(s, table, flat);
     const first = memos.groupsOf(0);
     expect(memos.groupsOf(0)).toBe(first);
     expect(memos.groupsOf(1)).not.toBe(first);
   });
   it('keeps the bridges and crossings the same arrays while the mission\'s bridges are', () => {
     const t = { ...table, bridges: [{ id: 'a', from: [0, 0], to: [10, 0], link: [[0, 5], [10, 5]] }] } as Balance;
-    const memos = battleMemos(newBattle([route], t, 1), t, flat);
+    const memos = createBattleMemos(newBattle([route], t, 1), t, flat);
     const bridges = memos.bridgesOf(), crossings = memos.crossingsOf();
     expect(bridges).toEqual([{ id: 'a', from: [0, 0], to: [10, 0] }]);
     expect(memos.bridgesOf()).toBe(bridges);
     expect(memos.crossingsOf()).toBe(crossings);
   });
   it('makes the fallen list again only when one more has fallen', () => {
-    const s = running(1), memos = battleMemos(s, table, flat);
+    const s = running(1), memos = createBattleMemos(s, table, flat);
     const none = memos.fallenOf();
     expect(none).toEqual([]);
     expect(memos.fallenOf()).toBe(none);
@@ -91,7 +91,7 @@ describe('battleMemos', () => {
     expect(memos.fallenOf()).toEqual([{ index: 3, t: 2, x: 1, y: 2 }]);
   });
   it('keeps a missile\'s track on the ground\'s height, and lets it go after it hit', () => {
-    const s = running(1), memos = battleMemos(s, table, flat);
+    const s = running(1), memos = createBattleMemos(s, table, flat);
     s.missiles.push({ id: 'm1', at: { x: 1, y: 2, z: 30 } } as (typeof s.missiles)[number]);
     memos.keepTrails();
     expect(memos.trails.get('m1')!.pts).toEqual([{ x: 1, y: 2, z: 37, t: s.time }]);

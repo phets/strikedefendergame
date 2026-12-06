@@ -30,7 +30,7 @@ interface Memo<K, V> {
 }
 
 /** A memo holding `initial` for no key yet. */
-export function memoOn<K, V>(initial: V): Memo<K, V> {
+export function createMemo<K, V>(initial: V): Memo<K, V> {
   let isKept = false, kept: K | undefined;
   const memo = {
     value: initial,
@@ -79,17 +79,17 @@ export function crossingsFrom(bridges: BridgeRows): CrossingView[] {
 }
 
 /** The memos of `battle`, laid over `table`, on `area`'s ground. */
-export function battleMemos(battle: Battle, table: Balance, area: Pick<Area, 'heightAt'>) {
+export function createBattleMemos(battle: Battle, table: Balance, area: Pick<Area, 'heightAt'>) {
   /** The pass the drawing would fly, as last forecast, by the asset, weapon, drawing and time. */
-  const forecast = memoOn<string, PassView | null>(null);
+  const forecast = createMemo<string, PassView | null>(null);
   /** Our units the drawing would hurt, as last forecast, by the drawing and the time. */
-  const friendly = memoOn<string, { at: { x: number; y: number }; loss: number; isDown: boolean }[]>([]);
+  const friendly = createMemo<string, { at: { x: number; y: number }; loss: number; isDown: boolean }[]>([]);
   /** The passes in the air as last forecast, by the time and the flights then. */
-  const flights = memoOn<string, PassView[]>([]);
+  const flights = createMemo<string, PassView[]>([]);
   /** The enemy's groups, by the frame. */
-  const groups = memoOn<number, EnemyGroup[]>([]);
+  const groups = createMemo<number, EnemyGroup[]>([]);
   /** The mission's destructible bridges and crossings, the same arrays while its bridges are the same. */
-  const bridges = memoOn<unknown, readonly BridgeView[]>([]), crossings = memoOn<unknown, readonly CrossingView[]>([]);
+  const bridges = createMemo<unknown, readonly BridgeView[]>([]), crossings = createMemo<unknown, readonly CrossingView[]>([]);
   /** Each missile's track, by its id. */
   const trails = new Map<string, Trail>();
   /** The buildings brought down, as the picture draws them: made again only when one more has fallen. */
@@ -167,5 +167,5 @@ export function battleMemos(battle: Battle, table: Balance, area: Pick<Area, 'he
 }
 
 
-/** The memos of one battle (battleMemos). */
-export type BattleMemos = ReturnType<typeof battleMemos>;
+/** The memos of one battle (createBattleMemos). */
+export type BattleMemos = ReturnType<typeof createBattleMemos>;

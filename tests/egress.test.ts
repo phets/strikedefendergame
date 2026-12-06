@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { EGRESS_S, egressTracker } from '../src/game/egress';
+import { EGRESS_S, createEgressTracker } from '../src/game/egress';
 import { drawnFlight } from '../src/game/drawnPass';
 import { newBattle } from '../src/rules/state';
 import { orderStrike } from '../src/rules/order';
@@ -25,7 +25,7 @@ describe('the egress', () => {
     const quiet: Balance = { ...B, waves: { ...B.waves!, first: 1e9 } };
     const s = newBattle([straightRoute(3000)], quiet, 1), hog = s.fleet.find(a => a.id === 'hog')!;
     orderStrike(s, hog, hog.weapon, { x: 1500, y: 500 }, { x: 1500, y: 600 });
-    const f = s.flights[0]!, egress = egressTracker(flat);
+    const f = s.flights[0]!, egress = createEgressTracker(flat);
     let seen: ReturnType<typeof egress.of> = [];
     run(s, quiet, f.endAt - s.time + 5, () => { seen = egress.of(s); });
     // Five seconds past its end: gone from the rules, still drawn, on its line and higher than its pass.
@@ -44,7 +44,7 @@ describe('the egress', () => {
     const quiet: Balance = { ...B, waves: { ...B.waves!, first: 1e9 } };
     const s = newBattle([straightRoute(3000)], quiet, 1), hog = s.fleet.find(a => a.id === 'hog')!;
     orderStrike(s, hog, hog.weapon, { x: 1500, y: 500 }, { x: 1500, y: 600 });
-    const egress = egressTracker(flat);
+    const egress = createEgressTracker(flat);
     stepBattle(s, quiet); egress.of(s);
     s.airHp.hog = 0;
     let seen: ReturnType<typeof egress.of> = [];

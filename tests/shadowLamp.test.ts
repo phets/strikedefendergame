@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { shadowLamp } from '../src/ui/table/shadowLamp';
+import { createShadowLamp } from '../src/ui/table/shadowLamp';
 import { ROOM_LAMP } from '../src/ui/table/roomLights';
 import type { Built } from '../src/ui/table/roomSeat';
 
@@ -15,7 +15,7 @@ const seatAt = (x: number, state: 'open' | 'locked'): Built => ({ x, spot: new T
 
 describe('the shadow lamp', () => {
   it('stands over the first seat focused at once, that seat\'s own lamp off', () => {
-    const spot = new THREE.SpotLight(), seats = [seatAt(0, 'open'), seatAt(4.6, 'open')], lamp = shadowLamp(spot, seats);
+    const spot = new THREE.SpotLight(), seats = [seatAt(0, 'open'), seatAt(4.6, 'open')], lamp = createShadowLamp(spot, seats);
     expect(lamp.fullAt).toBe(-1);
     lamp.focus(0, 0);
     expect(lamp.fullAt).toBe(0);
@@ -25,7 +25,7 @@ describe('the shadow lamp', () => {
   });
 
   it('hands over to the next seat: shadows out, the light moved, shadows in, the last seat\'s own lamp back on', () => {
-    const spot = new THREE.SpotLight(), seats = [seatAt(0, 'open'), seatAt(4.6, 'open')], lamp = shadowLamp(spot, seats);
+    const spot = new THREE.SpotLight(), seats = [seatAt(0, 'open'), seatAt(4.6, 'open')], lamp = createShadowLamp(spot, seats);
     lamp.focus(0, 0);
     lamp.focus(1, 1);
     lamp.update(1.2);
@@ -44,7 +44,7 @@ describe('the shadow lamp', () => {
   });
 
   it('lights nothing over a locked seat', () => {
-    const spot = new THREE.SpotLight(), lamp = shadowLamp(spot, [seatAt(0, 'locked')]);
+    const spot = new THREE.SpotLight(), lamp = createShadowLamp(spot, [seatAt(0, 'locked')]);
     lamp.focus(0, 0);
     expect(spot.intensity).toBe(0);
   });

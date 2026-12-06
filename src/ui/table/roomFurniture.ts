@@ -6,7 +6,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { bunkerDoor, cableTray, cageLamp, chair, crates, droppedCable, extinguisher, filingCabinet, radioDesk, situationMap, statusBoard, wallClock } from './roomKit';
+import { bunkerDoor, cableTray, cageLamp, chair, crates, droppedCable, extinguisher, filingCabinet, radioDesk, situationMap, buildStatusBoard, buildWallClock } from './roomKit';
 import { SPACING_M, CEILING_M, WALL_Z_M } from './roomShell';
 import type { Seat } from './room';
 
@@ -58,9 +58,9 @@ export function furnishBackWall(scene: THREE.Scene, start: number, span: number,
   for (let k = 1; k < n; k++) {
     for (let j = 0; j < (k % 2 ? 2 : 1); j++) { const cab = filingCabinet(k * 2 + j); cab.position.set(xOf(k) + SPACING_M / 2 - 0.26 + j * 0.5, 0, WALL_Z_M + 0.33); scene.add(cab); }
   }
-  const clock = wallClock();
+  const clock = buildWallClock();
   clock.group.position.set(deskAt + 1.05, 2.75, WALL_Z_M + 0.04);
-  const board = statusBoard([]);
+  const board = buildStatusBoard([]);
   board.group.position.set(deskAt - 0.15, 2.05, WALL_Z_M + 0.03);
   board.group.scale.setScalar(1.3);
   scene.add(clock.group, board.group);

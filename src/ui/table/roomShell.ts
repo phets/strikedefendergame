@@ -27,9 +27,9 @@ export async function buildShell(scene: THREE.Scene, ktx2: KTX2Loader, start: nu
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(span, 14), concrete(wallMaps, 2.5, 'xz', 0.45));
   ceiling.rotation.x = Math.PI / 2; ceiling.position.set(start + span / 2, CEILING_M, 3.7);
   scene.add(floor, wall, endWall, ceiling);
-  const beamMat = concrete(wallMaps, 2.5, 'zy', 0.5);
+  const beamMaterial = concrete(wallMaps, 2.5, 'zy', 0.5);
   for (let x = start + 1.2; x < end; x += SPACING_M / 2) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 14), beamMat);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 14), beamMaterial);
     beam.position.set(x, CEILING_M - 0.2, 3.7); beam.receiveShadow = true;
     scene.add(beam);
   }

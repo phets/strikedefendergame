@@ -270,7 +270,7 @@ function showChapter(s: ChapterScreen, isFirst: boolean): void {
 
 /** A new chapter screen in `host`: its things, and its presses and keys (a tag picks its mission, and plays it once
  * picked; the cap plays the one picked; a number key plays that mission; an offer is bought). */
-function newChapter(host: HTMLElement, m: ChapterModel): ChapterScreen {
+function createChapterScreen(host: HTMLElement, m: ChapterModel): ChapterScreen {
   const root = screenIn(host, m.next ? 'chapter' : 'chapter last');
   const s: ChapterScreen = { root, key: makeOf(m), model: m, picked: null, funds: m.currency, play: () => {}, buy: () => {} };
   root.innerHTML = chapterHtml(m);
@@ -289,7 +289,7 @@ function newChapter(host: HTMLElement, m: ChapterModel): ChapterScreen {
 /** The chapter screen of `m` in `host`: `play` with a mission's id, `buy` with an offer's. Drawn again in the same
  * host with the same chapter (after a purchase), it changes what is there. */
 export function chapterScreen(host: HTMLElement, m: ChapterModel, play: (id: string) => void, buy: (id: string) => void): void {
-  const old = chapters.get(host), isFirst = !old || !old.root.isConnected || old.key !== makeOf(m), s = isFirst ? newChapter(host, m) : old;
+  const old = chapters.get(host), isFirst = !old || !old.root.isConnected || old.key !== makeOf(m), s = isFirst ? createChapterScreen(host, m) : old;
   chapters.set(host, Object.assign(s, { model: m, play, buy }));
   showChapter(s, isFirst);
   if (isFirst) s.root.querySelector<HTMLElement>('.cap.go')?.focus({ preventScroll: true });

@@ -44,13 +44,13 @@ interface WorldDeps {
 }
 
 /** The world laid into a table: the world, its camera, the table it is laid into, its mission. */
-interface Laid { world: TableWorld; cam: THREE.PerspectiveCamera; on: TableScene; id: string }
+interface Laid { world: TableWorld; worldCamera: THREE.PerspectiveCamera; on: TableScene; id: string }
 
 /** The world layer of the screen's `deps`. */
 export function createWorldLayer(deps: WorldDeps) {
   const { renderer, camera, controls } = deps;
   /** The empty stand-in the world pass draws while no world is laid in, and the camera it draws the world from. */
-  const holder = new THREE.Scene(), cam = new THREE.PerspectiveCamera();
+  const holder = new THREE.Scene(), worldCamera = new THREE.PerspectiveCamera();
   /** Whether this page lays a world into the table at all (the look's one-page build; `?noWorld` leaves it out). */
   const worldsOnTable = !!controls.world && !new URLSearchParams(location.search).has('noWorld');
   // Whether the world's pass draws this frame, and the camera it last drew from (its view and projection).
@@ -161,8 +161,8 @@ export function createWorldLayer(deps: WorldDeps) {
     worldOn = world;
     // (The woods' bands chosen for the table's view first: the warm-up builds what the table will draw, not a band
     // made afterwards.)
-    tableCamera(cam, camera, reliefFrame(scene));
-    world.update(cam);
+    tableCamera(worldCamera, camera, reliefFrame(scene));
+    world.update(worldCamera);
     // (Once a world: laid in again at once on the way back from its battles. Stopped if the table hands the world back
     // first: left running, a warm-up drew on through the battle, its targets piling up a trip.)
     if (!warmed.has(world)) {
@@ -185,7 +185,7 @@ export function createWorldLayer(deps: WorldDeps) {
    * a battle, 4 mm more at every return.) */
   const layIn = (world: TableWorld, id: string, on: TableScene, worldPass: ReturnType<typeof pass>) => {
     worldPass.scene = world.scene;
-    model = { world, cam, on, id };
+    model = { world, worldCamera, on, id };
     // (Faded in over the bake from nothing: the frames run WORLD_FADE up.)
     WORLD_FADE.value = 0; leaving = false;
     // (The checks' clock: the world laid into the table (tools/smokeOwner.mjs).)
@@ -233,9 +233,9 @@ export function createWorldLayer(deps: WorldDeps) {
   /** The world's camera kept on the table's; the world's pass due when it moved; its woods chosen again. */
   const follow = () => {
     if (model) {
-      tableCamera(model.cam, camera, reliefFrame(model.on));
+      tableCamera(model.worldCamera, camera, reliefFrame(model.on));
       // (Drawn again when the camera moved (the dive, a pan along the room) or the world was just laid in.)
-      due = hasCameraMoved(model.cam);
+      due = hasCameraMoved(model.worldCamera);
       chooseWoods(model);
     }
     // (Once, the world laid in: the table's last quad in its last frame's format, made in the background.)
@@ -249,7 +249,7 @@ export function createWorldLayer(deps: WorldDeps) {
     if (due) woodsStale = true;
     // (Near the dive's end, one choice from where it lands, and none after: the battle, its camera where the dive's
     // ends, then finds its woods chosen; chosen by both, the hand-over's frames queued 28 MB of buffers at once.)
-    if (woodsFinal === 'due') { m.world.update(m.cam); woodsFinal = 'done'; woodsStale = false; } else if (woodsFinal === 'no' && woodsStale && (!due || at - woodsAt >= WOODS_EVERY_S)) { m.world.update(m.cam); woodsAt = at; woodsStale = due; }
+    if (woodsFinal === 'due') { m.world.update(m.worldCamera); woodsFinal = 'done'; woodsStale = false; } else if (woodsFinal === 'no' && woodsStale && (!due || at - woodsAt >= WOODS_EVERY_S)) { m.world.update(m.worldCamera); woodsAt = at; woodsStale = due; }
   };
   /** The frame drawn by `draw`. (With the world laid in, any shader still unbuilt (one the warm-up could not reach) is
    * built by the GPU's compiler in the background, its object left out of the frames until then, never built inside a
@@ -261,7 +261,7 @@ export function createWorldLayer(deps: WorldDeps) {
     } else draw();
   };
   return {
-    holder, cam,
+    holder, worldCamera,
     /** Whether the world's pass draws this frame. */
     isDue: () => due,
     isLaidIn,

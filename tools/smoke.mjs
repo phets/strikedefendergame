@@ -188,15 +188,15 @@ try {
    * of the watch's box (a Jacobian from two small steps, then Newton's steps). */
   const bringUnder = async (where, seen, fx, fy) => {
     const aim = { x: wb.x + wb.w * fx, y: wb.y + wb.h * fy }, look = async a => { await page.evaluate(([p, d]) => window.__strike.lookAtPoint(p.x, p.y, d), [a, 900]); await page.waitForTimeout(120); return page.evaluate(seen); };
-    let camAt = { x: where.x, y: where.y };
+    let cameraAt = { x: where.x, y: where.y };
     for (let k = 0; k < 6; k++) {
-      const s0 = await look(camAt), sx = await look({ x: camAt.x + 40, y: camAt.y }), sy = await look({ x: camAt.x, y: camAt.y + 40 });
+      const s0 = await look(cameraAt), sx = await look({ x: cameraAt.x + 40, y: cameraAt.y }), sy = await look({ x: cameraAt.x, y: cameraAt.y + 40 });
       if (!s0 || !sx || !sy) break;
       const a = (sx.x - s0.x) / 40, c = (sx.y - s0.y) / 40, bq = (sy.x - s0.x) / 40, dq = (sy.y - s0.y) / 40, det = a * dq - bq * c, ex = aim.x - s0.x, ey = aim.y - s0.y;
       if (Math.hypot(ex, ey) < 6 || Math.abs(det) < 1e-9) break;
-      camAt = { x: camAt.x + (dq * ex - bq * ey) / det, y: camAt.y + (-c * ex + a * ey) / det };
+      cameraAt = { x: cameraAt.x + (dq * ex - bq * ey) / det, y: cameraAt.y + (-c * ex + a * ey) / det };
     }
-    await look(camAt);
+    await look(cameraAt);
     await page.waitForTimeout(600);
   };
   await bringUnder(table.position, () => window.__strike.positionAt(0), 0.3, 0.7);

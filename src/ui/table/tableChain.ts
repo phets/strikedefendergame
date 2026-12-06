@@ -33,7 +33,7 @@ interface ChainParts {
   room: Pick<Room, 'scene' | 'haze'>;
   camera: THREE.PerspectiveCamera;
   worldHolder: THREE.Scene;
-  worldCam: THREE.PerspectiveCamera;
+  worldCamera: THREE.PerspectiveCamera;
   hasAo: boolean;
   isWorldDue: () => boolean;
 }
@@ -65,7 +65,7 @@ export function buildChain(p: ChainParts): TableChain {
   scenePass.setMRT(mrt(p.hasAo ? { output, normal: normalView, albedo: diffuseColor } : { output, albedo: diffuseColor }));
   // The world's pass, on an empty stand-in until a world is laid in (its scene swapped then: the chain and every one
   // of its pipelines made once, with the table).
-  const worldPass = pass(p.worldHolder, p.worldCam, { samples: 0 });
+  const worldPass = pass(p.worldHolder, p.worldCamera, { samples: 0 });
   // (Drawn only on a frame that asks for it (worldDue): the table's camera stands still most of the time, and the
   // world drawn again each frame cost about 16 ms on the 5080, half the table's frames over 16.6 ms. Its last
   // picture stays in its targets; the room, the flags, the rings and the lamp's haze, drawn by the other passes,

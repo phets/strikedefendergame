@@ -17,7 +17,7 @@
  */
 import * as THREE from 'three/webgpu';
 import type { StarView } from '../../game/starView';
-import { cardCanvas, kitFace, partsNamed } from './shelfScene';
+import { createCardCanvas, kitFace, partsNamed } from './shelfScene';
 
 /** The money's counters: dollars each, how many to a well, the wells, a counter's drop when it lands, m, and how long
  * one takes to land or lift, s. */
@@ -65,7 +65,7 @@ function enlarge(tag: THREE.Object3D, scale: number): void {
 
 /** The money end `end` (its tray, its card) dressed with counters cloned from the file's `counter`. Returns its
  * `show(money, now)`: whether it is still moving. */
-export function moneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
+export function dressMoneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
   const tray = partsNamed(end, /^tray$/)[0]!, tag = partsNamed(end, /^money_tag$/)[0]!, proto = file.getObjectByName('counter')!;
   end.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(tray), size = box.getSize(new THREE.Vector3());
@@ -85,7 +85,7 @@ export function moneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
     end.add(c); return c;
   });
   tag.visible = true; enlarge(tag, PRINT.scale);
-  const pen = cardCanvas(tag, PRINT.money.w, PRINT.money.h);
+  const pen = createCardCanvas(tag, PRINT.money.w, PRINT.money.h);
   let shown = -1, last = 0, printed = '';
   return {
     /** The counters and the card for `money` at time `now`, s: one counter landing or lifting a step at a time. */
@@ -152,11 +152,11 @@ function cardAt(frame: THREE.Object3D, x: number, width: number, high: number): 
 }
 
 /** One pin's pennant: its cloth (its own canvas, its pictogram printed on it), its card's pen, its height now. */
-interface Pennant { flag: THREE.Object3D; pin: THREE.Object3D; cork: THREE.Object3D | null; tag: THREE.Object3D; cloth: THREE.CanvasTexture; morphs: THREE.Mesh[]; card: ReturnType<typeof cardCanvas>; at: number; drawn: string }
+interface Pennant { flag: THREE.Object3D; pin: THREE.Object3D; cork: THREE.Object3D | null; tag: THREE.Object3D; cloth: THREE.CanvasTexture; morphs: THREE.Mesh[]; card: ReturnType<typeof createCardCanvas>; at: number; drawn: string }
 
 /** The stars end `end` (its pins, its cards) dressed with pennants cloned from the file's `pennant`. Returns its
  * `show(stars, dt)`: whether a pennant is still moving. */
-export function starsEnd(end: THREE.Object3D, file: THREE.Object3D) {
+export function dressStarsEnd(end: THREE.Object3D, file: THREE.Object3D) {
   const proto = file.getObjectByName('pennant')!, frame = file.getObjectByName('money_tag')!;
   // (The cork's own little cards lie flat, unread from the shelf's view: each star's figure on a brass-framed card on
   // the rail's front instead, as the bays' and the money's are.)
@@ -181,7 +181,7 @@ export function starsEnd(end: THREE.Object3D, file: THREE.Object3D) {
     });
     flag.position.set(pin.position.x, PENNANTS.open, pin.position.z); flag.scale.setScalar(PENNANTS.scale); flag.rotation.y = PENNANTS.yaw; flag.visible = false;
     end.add(flag);
-    return { flag, pin, cork, tag, cloth, morphs, card: cardCanvas(tag, PRINT.star.w, PRINT.star.h), at: PENNANTS.open, drawn: '' };
+    return { flag, pin, cork, tag, cloth, morphs, card: createCardCanvas(tag, PRINT.star.w, PRINT.star.h), at: PENNANTS.open, drawn: '' };
   });
   let last = -1;
   return {

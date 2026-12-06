@@ -22,7 +22,7 @@ import { isMet } from '../rules/stars';
 import { starsEarned } from '../rules/chapter';
 import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
 import { resultModel, showScreen, type ChapterModel } from './outerModel';
-import { tableScreen } from '../ui/table/tableScreen';
+import { createTableScreen } from '../ui/table/tableScreen';
 import { loadStopwatch } from '../ui/stopwatch';
 import { HUD_LEAVE_MS } from '../ui/feedback';
 import { pageGpu, type Gpu } from './gpu';
@@ -32,7 +32,7 @@ import type { OpeningCamera } from './opening';
 import { liveStars, type StarView } from './starView';
 import { pageFlags } from './pageFlags';
 import { chapterOf, placeOf } from './places';
-import { tableControls } from './tableControls';
+import { createTableControls } from './tableControls';
 
 /** The page's play: its seed, for a mission what watches its end, and its opening camera when it sets one. */
 export interface Play {
@@ -79,11 +79,11 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
   // so the table takes it away once it has drawn its own (the owner's "loading bar stuck at 0%", 2026-11-26).
   const c = CHAPTERS[chapterAt(g, OUTER, CHAPTERS)]!;
   // The table's controls (src/game/tableControls.ts): its purchases, the worlds behind it, its battles on this page.
-  const t = tableControls({ store, progress: g, table, ...(page ? { page } : {}), chapter: c, play: (q, id, onward) => playOf(store, q, id, table, onward), go });
+  const t = createTableControls({ store, progress: g, table, ...(page ? { page } : {}), chapter: c, play: (q, id, onward) => playOf(store, q, id, table, onward), go });
   // The battle's stopwatch loaded first, behind the loading screen (kept for every battle: src/ui/stopwatch.ts), so the
   // first dive does not wait on it; loaded while the table idled, it held one of the table's frames about 170 ms.
   const watchFirst = page ? loadStopwatch(page.gpu.renderer).then(() => page.gpu, e => { console.error(e); return page.gpu; }) : pageGpu();
-  watchFirst.then(gpu => tableScreen(at, CHAPTERS, MISSIONS, table, t.models(), c.id, t.controls, gpu)).then(screen => {
+  watchFirst.then(gpu => createTableScreen(at, CHAPTERS, MISSIONS, table, t.models(), c.id, t.controls, gpu)).then(screen => {
     t.state.screen = screen;
   }).catch(e => {
     console.error(e);

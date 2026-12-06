@@ -56,15 +56,15 @@ const CHEVRON = { rgb: '208,58,42' } as const;
 /** The pause's drain pushed back on the plate (the marks' `keep`, markNode.ts undrainSat and undrainGain): the gold
  * strip holds its gold while paused, when an early call is planned. */
 const UNDRAIN = { sat: uniform(1), gain: uniform(1) };
-/** `col` pushed against the pause's drain on the time strip only (its band, from uv; the rest of the plate drains with
+/** `colour` pushed against the pause's drain on the time strip only (its band, from uv; the rest of the plate drains with
  * the world, as steel does). */
-const kept = (col: THREE.Node<'vec3'>, q: THREE.Node<'vec2'>): THREE.Node<'vec3'> => {
-  const lum = dot(col, vec3(0.2126, 0.7152, 0.0722)), s = stripBox();
+const kept = (colour: THREE.Node<'vec3'>, q: THREE.Node<'vec2'>): THREE.Node<'vec3'> => {
+  const lum = dot(colour, vec3(0.2126, 0.7152, 0.0722)), s = stripBox();
   const inStrip = step(float(1 - s.y1), q.y).mul(step(q.y, float(1 - s.y0))).mul(step(float(s.x0), q.x)).mul(step(q.x, float(s.x1)));
   // (Its saturation pushed no further than its colour stays in gamut: a channel pushed below 0 was clipped and the
   // gold came out of the drain salmon.)
-  const least = col.x.min(col.y).min(col.z), k = UNDRAIN.sat.min(lum.div(lum.sub(least).max(1e-4)));
-  return mix(col, mix(vec3(lum, lum, lum), col, k).mul(UNDRAIN.gain), inStrip) as THREE.Node<'vec3'>;
+  const least = colour.x.min(colour.y).min(colour.z), k = UNDRAIN.sat.min(lum.div(lum.sub(least).max(1e-4)));
+  return mix(colour, mix(vec3(lum, lum, lum), colour, k).mul(UNDRAIN.gain), inStrip) as THREE.Node<'vec3'>;
 };
 
 /** 3D Models' kit-steel sign (#281): its ground plate, its hinge (rotation.x 0 up, -pi/2 folded back), its painted
@@ -117,7 +117,7 @@ export function mountWaveSign(parts: SignParts, props: THREE.Group, overlay: { s
   const { board, root, swing, plate, square, edge, edgePlate, arrow } = parts;
   root.visible = edge.visible = false;
   props.add(root); overlay?.scene.add(edge);
-  const strip = stripButton(host, call, signal), button = strip.button;
+  const strip = addStripButton(host, call, signal), button = strip.button;
   // (`primed`: the sign drawn whole in the battle's first frame, before its timing starts: whatever its first draw
   // still makes, it makes there, not in play (smoke:owner: 130 ms at 0.14 s).)
   let up = 0, last = 0, primed = false;
@@ -216,7 +216,7 @@ export function mountWaveSign(parts: SignParts, props: THREE.Group, overlay: { s
 
 /** The strip's press: a plain button over it on the screen (hidden until placed), in `host`, calling `call` when
  * pressed until `signal` aborts; whether the pointer is over it (the strip shows the bonus then). */
-function stripButton(host: HTMLElement, call: () => void, signal: AbortSignal): { button: HTMLButtonElement; isHover(): boolean } {
+function addStripButton(host: HTMLElement, call: () => void, signal: AbortSignal): { button: HTMLButtonElement; isHover(): boolean } {
   const button = addHitButton(host, { call: 'early', sound: 'tile' }, { position: 'fixed', extra: 'display:none;z-index:3', onPress: call, signal });
   let isHover = false;
   button.addEventListener('pointerenter', () => { isHover = true; });

@@ -7,7 +7,7 @@
  * @module
  */
 import { gpuIdle } from '../../render/core/rendererInternals';
-import { tableGraphics } from './tableGraphics';
+import { createTableGraphics } from './tableGraphics';
 import type { StartLamp } from './tableScene';
 import type { TableParts } from './tableState';
 
@@ -54,7 +54,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   // The graphics panel (G) and the stats overlay at the table (tableGraphics.ts): the picture's size put in at once;
   // the shadows and the occlusion, built with the room, kept for its next build; every setting handed to the battle's
   // view built behind the table.
-  const gfx = tableGraphics({
+  const gfx = createTableGraphics({
     canvas,
     apply: r => { if (p.rd.resizeTo(r)) fit(); },
     world: r => st.controls.graphics?.(r),

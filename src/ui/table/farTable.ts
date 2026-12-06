@@ -36,7 +36,7 @@ export async function farTable(seatBuilt: Built, missions: Readonly<Record<strin
     // Plaster to paint, swept from the west along a brushed edge: `edge` below the sheet's start all plaster, 1.3 all paint.
     const map = (relief.mesh.material as THREE.MeshStandardMaterial).map!, edge = uniform(seatBuilt.seat.state === 'open' ? 1.3 : -0.4, 'float');
     const at = uv().x.mul(0.85).add(uv().y.mul(0.15)).add(mx_noise_float(uv().mul(vec2(14, 7))).mul(0.07));
-    const mat = new THREE.MeshStandardNodeMaterial({ roughness: SWEEP.dry, metalness: 0 });
+    const material = new THREE.MeshStandardNodeMaterial({ roughness: SWEEP.dry, metalness: 0 });
     // Its paint: the area's baked look where it has one (the world as the battle draws it, the main table's look),
     // its cut read off the whole area's picture; else the relief's own painted map.
     const baked = await bakedLook(c.area, ktx2);
@@ -44,9 +44,9 @@ export async function farTable(seatBuilt: Built, missions: Readonly<Record<strin
     if (baked) map.dispose();
     // (The bake is an unlit picture, brighter than the room's paint: toned down, so the lamp's pool and its falloff
     // read across it as across the wood, not a flat print on the desk.)
-    mat.colorNode = mix(color(PLASTER), paint.rgb.mul(baked ? baked.paint : FAR_TABLE.paint), edge.sub(at).div(0.05).clamp(0, 1));
+    material.colorNode = mix(color(PLASTER), paint.rgb.mul(baked ? baked.paint : FAR_TABLE.paint), edge.sub(at).div(0.05).clamp(0, 1));
     (relief.mesh.material as THREE.Material).dispose();
-    relief.mesh.material = mat;
+    relief.mesh.material = material;
     t.add(relief.mesh);
     seatBuilt.far.add(reliefPlinth(relief.d), t);
     seatBuilt.relief = relief; seatBuilt.edge = edge;

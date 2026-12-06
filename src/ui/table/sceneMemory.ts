@@ -34,13 +34,13 @@ export function freeScene(scene: THREE.Object3D): void {
     if (kept.shared) { kept.dark?.dispose(); return; }
     mesh.geometry.dispose();
     const all = [mesh.material, ...Object.values(mesh.userData as Record<string, unknown>)].flat().filter((q): q is THREE.Material => q instanceof THREE.Material);
-    for (const mat of all) {
-      for (const v of Object.values(mat)) {
+    for (const material of all) {
+      for (const v of Object.values(material)) {
         if (v instanceof THREE.Texture) textures.add(v);
         // (A node material holds its textures inside its nodes: the room's concrete, the far tables' paint.)
         else if ((v as { isNode?: boolean } | null)?.isNode) (v as THREE.Node).traverse(n => { const tex = (n as { value?: unknown }).value; if (tex instanceof THREE.Texture) textures.add(tex); });
       }
-      mat.dispose();
+      material.dispose();
     }
   });
   for (const t of textures) t.dispose();

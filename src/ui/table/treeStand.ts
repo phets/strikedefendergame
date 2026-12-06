@@ -83,7 +83,7 @@ const ease = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * 
 const tube = (points: readonly { u: number; v: number }[], z = 0) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.u, p.v, z)), false, 'centripetal'), 48, TREE.stem, 12, false);
 
 /** Pedestal brass. */
-const stemMat = () => new THREE.MeshStandardMaterial({ color: STEM.color, roughness: STEM.roughness, metalness: STEM.metalness });
+const stemMaterial = () => new THREE.MeshStandardMaterial({ color: STEM.color, roughness: STEM.roughness, metalness: STEM.metalness });
 
 /** One lens at `id` (placed by the tree's shape): a brass bezel, tinted glass under its painted face, the shutter; its
  * tag. */
@@ -116,16 +116,16 @@ export function buildTreeStand(steps: number): TreeStand {
   group.add(crown);
   group.rotation.order = 'YXZ';
   group.visible = false;
-  const trunkMat = stemMat(), stems = { a: stemMat(), b: stemMat() }, stub = [{ u: 0, v: 0 }, { u: 0, v: 0.1 }];
+  const trunkMaterial = stemMaterial(), stems = { a: stemMaterial(), b: stemMaterial() }, stub = [{ u: 0, v: 0 }, { u: 0, v: 0.1 }];
   // (Placeholder shapes, made by `shape`.)
-  const trunk = new THREE.Mesh(tube(stub), trunkMat), upper = new THREE.Mesh(tube(stub), trunkMat);
+  const trunk = new THREE.Mesh(tube(stub), trunkMaterial), upper = new THREE.Mesh(tube(stub), trunkMaterial);
   // The fork's knuckle: a brass ball in a collar, the branches leaving it sideways; a collar where the trunk leaves the
   // model, as the pedestals' rods sit in their seats.
-  const joint = new THREE.Group(), knuckle = new THREE.Mesh(new THREE.SphereGeometry(TREE.stem * 2.3, 18, 14), trunkMat);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(TREE.stem * 1.9, TREE.stem * 0.7, 10, 24), trunkMat);
+  const joint = new THREE.Group(), knuckle = new THREE.Mesh(new THREE.SphereGeometry(TREE.stem * 2.3, 18, 14), trunkMaterial);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(TREE.stem * 1.9, TREE.stem * 0.7, 10, 24), trunkMaterial);
   collar.position.y = -TREE.stem * 2.2; collar.rotation.x = Math.PI / 2;
   joint.add(knuckle, collar);
-  const foot = new THREE.Mesh(new THREE.TorusGeometry(TREE.stem * 1.7, TREE.stem * 0.6, 10, 24), trunkMat);
+  const foot = new THREE.Mesh(new THREE.TorusGeometry(TREE.stem * 1.7, TREE.stem * 0.6, 10, 24), trunkMaterial);
   foot.rotation.x = Math.PI / 2;
   group.add(foot);
   const branch = (m: THREE.Material) => new THREE.Mesh(tube(stub), m);

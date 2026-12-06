@@ -12,18 +12,18 @@ import { isFree } from '../rules/ground';
 import { modelOf } from '../rules/shop';
 import { typeOf, vehiclePlace } from '../rules/vehicles';
 import type { PositionPose } from '../contract/snapshot';
-import type { columnMarker } from '../ui/columnMarks';
+import type { createColumnMarker } from '../ui/columnMarks';
 import { mountDropMarks, heldMarks } from '../ui/dropMarks';
 import { economySvg } from '../ui/economy';
 import { mountGroupMarks } from '../ui/groupMarks';
-import { tierOf, type hitVignette } from '../ui/hitVignette';
+import { tierOf, type createHitVignette } from '../ui/hitVignette';
 import { marksDefs, marksGroup, marksNow, syncGfx } from '../ui/marks';
 import { mountMarksSample, wantsMarksSample } from '../ui/marksSample';
 import { positionSvg } from '../ui/position';
 import { positionMarks } from '../ui/positionMarks';
 import type { mountStopwatch } from '../ui/stopwatch';
 import { threatSvg, TRAIL_S } from '../ui/threat';
-import type { threatSign } from '../ui/threatSign';
+import type { createThreatSign } from '../ui/threatSign';
 import type { mountWaveSign } from '../ui/waveSign';
 import { columnAimOf, dropViewOf, heldOf, signThreatOf, watchBox } from './aimView';
 import { pickedAsset, type BattleCtx, type Ground } from './battleCtx';
@@ -31,7 +31,7 @@ import type { BattleMemos } from './battleMemos';
 import { columnsOf } from './columns';
 import { drawnFlight } from './drawnPass';
 import type { HudModel } from './hudModel';
-import type { orderPanel } from './orderPanel';
+import type { createOrderPanel } from './orderPanel';
 import { pageFlags } from './pageFlags';
 
 /** How long the drop's ground field takes to fade in or out, ms. */
@@ -52,10 +52,10 @@ export const fieldFaded = (shown: number, isOn: boolean, elapsedMs: number): num
 interface MarkParts {
   ground: Ground;
   overlay: HTMLElement;
-  orders: ReturnType<typeof orderPanel>['orders'];
-  columns: ReturnType<typeof columnMarker>;
-  sign: ReturnType<typeof threatSign>;
-  vignette: ReturnType<typeof hitVignette>;
+  orders: ReturnType<typeof createOrderPanel>['orders'];
+  columns: ReturnType<typeof createColumnMarker>;
+  sign: ReturnType<typeof createThreatSign>;
+  vignette: ReturnType<typeof createHitVignette>;
   watch: ReturnType<typeof mountStopwatch>;
   waveBoard: ReturnType<typeof mountWaveSign> | null;
   memos: BattleMemos;

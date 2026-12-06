@@ -10,7 +10,7 @@ import type { Chapter } from '../../rules/chapter';
 import { emitStrike } from '../../contract/events';
 import { ktx2Loader } from '../../render/core/ktx2';
 import { boundInSlices } from '../../render/core/warmUp';
-import { sweepOn, type BuildSweep } from './buildSweep';
+import { createBuildSweep, type BuildSweep } from './buildSweep';
 import { UNLOCK, type Room, type Seat } from './room';
 import { freeScene, fixShadowKeys } from './sceneMemory';
 import { buildTable, type TableScene } from './tableScene';
@@ -66,7 +66,7 @@ export function createSeats(p: TableParts) {
       const t = await buildTable(c, st.missions, st.balance, m);
       // (The room handed back meanwhile, a rebuild: the table left unplaced, freed.)
       if (!st.room) { freeScene(t.group); return; }
-      paints[k] = await sweepOn(t.relief, c.area, ktx2Loader(p.rd.renderer)).catch((e: unknown) => { console.error(e); return null; });
+      paints[k] = await createBuildSweep(t.relief, c.area, ktx2Loader(p.rd.renderer)).catch((e: unknown) => { console.error(e); return null; });
       tables[k] = t; risingAt[k] = -1;
       t.show(m, k === st.at ? st.picked : nextOf(st, k), st.nowS);
       st.room.place(k, t.group);

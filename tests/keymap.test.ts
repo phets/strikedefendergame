@@ -8,7 +8,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { KEYMAP, SCREENS, keyRegistry, type KeyOwner, type KeyRow } from '../src/ui/keymap';
+import { KEYMAP, SCREENS, createKeyRegistry, type KeyOwner, type KeyRow } from '../src/ui/keymap';
 import { fakePage } from './support/keyPage';
 
 const rows: readonly KeyRow[] = KEYMAP;
@@ -60,7 +60,7 @@ describe('the key map', () => {
 describe('the key registry', () => {
   /** A registry on a stand-in page, each listener noting its id as it hears a key. */
   const rig = () => {
-    const page = fakePage(), keys = keyRegistry(page as unknown as EventTarget), heard: string[] = [];
+    const page = fakePage(), keys = createKeyRegistry(page as unknown as EventTarget), heard: string[] = [];
     const note = (id: KeyOwner, takes = false) => ({ down: () => { heard.push(id); return takes; }, up: () => { heard.push(`${id}↑`); } });
     return { page, keys, heard, note };
   };

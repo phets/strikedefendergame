@@ -38,7 +38,7 @@ function toSegment(p: Px, a: Px, b: Px): number {
 }
 
 /** The marks of ordering through `c` with the picked `weapon`, drawing the state of `input`. */
-export function orderView(c: OrderContext, weapon: () => WeaponSpec, input: OrderInput): { world(layer: MarkLayer): void; over(layer: MarkLayer): void } {
+export function createOrderView(c: OrderContext, weapon: () => WeaponSpec, input: OrderInput): { world(layer: MarkLayer): void; over(layer: MarkLayer): void } {
   /** The marks of the style in use, taken at each drawing. */
   let m: MarkStyle = marksNow();
   const at = (p: XY) => ({ ...p, z: c.heightAt(p.x, p.y) });

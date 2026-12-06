@@ -61,7 +61,7 @@ import { createTableTrips } from './tableTrips';
 /** The map room in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table `balance`
  * they are laid over), each one's model in `models`, chapter `focus` the one at its table; `controls` what its picks
  * and presses call. */
-export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, balance: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls, gpu: Gpu): Promise<TableScreen> {
+export async function createTableScreen(host: HTMLElement, chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, balance: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls, gpu: Gpu): Promise<TableScreen> {
   const hook = installTableHook();
   const startedAtMs = performance.now(), root = mountRoot(host, gpu.canvas);
   const query = new URLSearchParams(location.search);

@@ -31,7 +31,7 @@ import { buildShell, guardStripe, SPACING_M } from './roomShell';
 import { ROOM_LAMP, lightRoom } from './roomLights';
 import { cagesAndExtinguisher, doorAndCrates, furnishBackWall, hangMap } from './roomFurniture';
 import { drawBoard, drawNeed, seatOf, type Built } from './roomSeat';
-import { shadowLamp } from './shadowLamp';
+import { createShadowLamp } from './shadowLamp';
 import { farTable } from './farTable';
 import { woodGrain } from './roomMaterials';
 
@@ -104,7 +104,7 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
   // (A frame drawn between seats, as between the room's other parts: built again behind the result, the room must not
   // hold the page's frames.)
   for (const [k, seat] of seats.entries()) { built.push(seatOf(seat, k, xOf, grain, scene, haze)); await waitNextFrame(); }
-  const shadow = shadowLamp(shadowSpot, built);
+  const shadow = createShadowLamp(shadowSpot, built);
   /** The far tables' building, one call after another (buildFar). */
   let farQueue: Promise<void> = Promise.resolve();
   /** Each seat's chapter table, where one is set (place). */

@@ -167,9 +167,9 @@ export function paint(w: number, h: number, draw: (p: Pen) => void): Painted {
 
 /** A flat face `w` by `h` (m) carrying `map`: lit like paint, or shining by itself at `glow`. */
 export function face(w: number, h: number, map: THREE.Texture, glow = 0): THREE.Mesh {
-  const mat = glow ? new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, color: new THREE.Color(glow, glow, glow) })
+  const material = glow ? new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, color: new THREE.Color(glow, glow, glow) })
     : new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.85, metalness: 0, alphaTest: 0.02 });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
   m.receiveShadow = !glow;
   return m;
 }
@@ -177,13 +177,13 @@ export function face(w: number, h: number, map: THREE.Texture, glow = 0): THREE.
 /** A box with rounded edges, casting and taking shadows. */
 export function box(w: number, h: number, d: number, color: number, o: { r?: number; rough?: number; metal?: number; map?: THREE.Texture; emissive?: number } = {}): THREE.Mesh {
   const r = Math.min(o.r ?? Math.min(w, h, d) * 0.12, Math.min(w, h, d) / 2 - 1e-4);
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.75, metalness: o.metal ?? 0, map: o.map ?? null, emissive: o.emissive ?? 0 });
+  const material = new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.75, metalness: o.metal ?? 0, map: o.map ?? null, emissive: o.emissive ?? 0 });
   // (Each size's rounded box made once per page and copied after (BOXES): made anew, the room's furniture held one
   // frame for 20 ms when the table was rebuilt behind a result.)
   const key = `${w} ${h} ${d} ${r}`;
   let made = BOXES.get(key);
   if (!made) { made = new RoundedBoxGeometry(w, h, d, 3, r); BOXES.set(key, made); }
-  const m = new THREE.Mesh(made.clone(), mat);
+  const m = new THREE.Mesh(made.clone(), material);
   m.castShadow = m.receiveShadow = true;
   return m;
 }

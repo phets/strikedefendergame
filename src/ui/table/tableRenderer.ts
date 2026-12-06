@@ -23,7 +23,7 @@ interface Settings { tone: THREE.ToneMapping; exposure: number; shadows: boolean
 
 /** What the post chain is built from besides the renderer: the room, the camera, the world's stand-in scene and its
  * camera, and whether the world's pass draws this frame (worldLayer.ts). */
-interface ChainFrom { room: Room; camera: THREE.PerspectiveCamera; worldHolder: THREE.Scene; worldCam: THREE.PerspectiveCamera; isWorldDue(): boolean }
+interface ChainFrom { room: Room; camera: THREE.PerspectiveCamera; worldHolder: THREE.Scene; worldCamera: THREE.PerspectiveCamera; isWorldDue(): boolean }
 
 /** The table's renderer on the page's `gpu`, its rung held at `?rung=` in `query` where given. */
 export function createTableRenderer(gpu: Gpu, query: URLSearchParams) {

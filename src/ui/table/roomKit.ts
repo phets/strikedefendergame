@@ -101,7 +101,7 @@ function drawClock(p: Pen): void {
 }
 
 /** A wall clock 0.42 m across, facing +z, that keeps the time: `set(date)` turns its hands. */
-export function wallClock(): { group: THREE.Group; set(d: Date): void } {
+export function buildWallClock(): { group: THREE.Group; set(d: Date): void } {
   const g = new THREE.Group(), rim = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.06, 40), new THREE.MeshStandardMaterial({ color: PAINTS.dark, roughness: 0.4, metalness: 0.6 }));
   rim.rotation.x = Math.PI / 2;
   const dial = face(0.42, 0.42, paint(512, 512, drawClock).texture);
@@ -139,7 +139,7 @@ function drawStatus(p: Pen, lines: readonly StatusLine[]): void {
 }
 
 /** The status board on the wall, 1.6 × 0.9 m, facing +z: `show(lines)` writes it again. */
-export function statusBoard(lines: readonly StatusLine[]): { group: THREE.Group; show(lines: readonly StatusLine[]): void } {
+export function buildStatusBoard(lines: readonly StatusLine[]): { group: THREE.Group; show(lines: readonly StatusLine[]): void } {
   const g = new THREE.Group(), frame = box(1.66, 0.96, 0.04, 0x3c2a18, { rough: 0.7, r: 0.01 }), art: Painted = paint(1024, 600, p => drawStatus(p, lines)), board = face(1.6, 0.9, art.texture);
   board.position.z = 0.0205;
   g.add(frame, board);
@@ -212,10 +212,10 @@ export function situationMap(w: number, h: number, places: readonly { u: number;
 export function cableTray(w: number): THREE.Group {
   const g = new THREE.Group(), tray = box(w, 0.05, 0.22, 0x4a4d45, { metal: 0.6, rough: 0.5, r: 0.005 });
   g.add(tray);
-  const mat = new THREE.MeshStandardMaterial({ color: PAINTS.rubber, roughness: 0.7 });
+  const material = new THREE.MeshStandardMaterial({ color: PAINTS.rubber, roughness: 0.7 });
   for (let k = 0; k < 4; k++) {
     const pts = Array.from({ length: 9 }, (_, j) => new THREE.Vector3(-w / 2 + (j / 8) * w, 0.04 + 0.01 * Math.sin(j * 1.7 + k), -0.07 + k * 0.045 + 0.01 * Math.sin(j * 2.3 + k * 3)));
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.016, 6), mat));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.016, 6), material));
   }
   return g;
 }

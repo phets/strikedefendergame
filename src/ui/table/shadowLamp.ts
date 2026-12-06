@@ -15,7 +15,7 @@ const SHADOW_HAND_S = 0.45;
 
 /** The shadow lamp `shadowSpot` over the seats `built`: which seat it stands over, focusing a seat, and its hand-over
  * and sway each frame. */
-export function shadowLamp(shadowSpot: THREE.SpotLight, built: readonly Built[]) {
+export function createShadowLamp(shadowSpot: THREE.SpotLight, built: readonly Built[]) {
   /** The seat the shadow lamp stands over (-1: none yet); the seat it is being handed to, and when that began. */
   let fullAt = -1, handTo = -1, handAt = 0;
   /** The shadow lamp over seat `k`, that seat's own lamp off (the same light, moved), the last seat's own back on. */

@@ -34,7 +34,7 @@ import { ROOMS_ON } from '../houses/windowRooms';
 import { storageInstances } from './storageInstances';
 import { boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
 import { disposeScene } from '../disposeScene';
-import { frameSlicer } from '../../game/worldBuild';
+import { createFrameSlicer } from '../../game/worldBuild';
 import { gpuIdle, keepPipelines } from '../core/rendererInternals';
 import { rendererSettings } from './view/rendererSettings';
 import { crossFade } from './view/crossFade';
@@ -143,7 +143,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     report.firstPicture ??= Math.round(performance.now() - t0);
   };
   // Behind another screen the scene is built a slice a frame (src/game/worldBuild.ts frameSlicer, the Architect's).
-  const slicer = behind ? frameSlicer(signal ?? new AbortController().signal) : null;
+  const slicer = behind ? createFrameSlicer(signal ?? new AbortController().signal) : null;
   const progress = options.onProgress ?? (() => {});
   // (The build's share done: each stage's mark, and between marks a creep a slice of the build, short of the next.)
   let built = 0, nextMark = BUILD_MARKS[0]!.at;

@@ -16,7 +16,7 @@ import { loadGraphics, saveGraphics } from '../render/core/graphicsSettings';
 import type { createAudio } from '../audio/audio';
 import { mountFeedback } from '../ui/feedback';
 import { mountGraphicsPanel } from '../ui/graphicsPanel';
-import type { hitVignette } from '../ui/hitVignette';
+import type { createHitVignette } from '../ui/hitVignette';
 import { mountPausePanel } from '../ui/pausePanel';
 import { mountUnitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { mountStatsOverlay } from '../ui/statsOverlay';
@@ -49,7 +49,7 @@ interface HudMount extends Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock'
   shelfModel: ShelfModel;
   watchModel: Awaited<ReturnType<typeof loadStopwatch>>;
   hasWatch: boolean;
-  vignette: ReturnType<typeof hitVignette>;
+  vignette: ReturnType<typeof createHitVignette>;
   audio: ReturnType<typeof createAudio>;
   leave: Play['leave'];
   cardsOf(): AssetSpec[];
@@ -65,7 +65,7 @@ interface HudPanels {
   graphics: void;
   pause: ReturnType<typeof mountPausePanel>;
   watch: ReturnType<typeof mountStopwatch>;
-  vignette: ReturnType<typeof hitVignette>;
+  vignette: ReturnType<typeof createHitVignette>;
   motions: ReturnType<typeof mountFeedback>;
 }
 

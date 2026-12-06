@@ -56,10 +56,10 @@ try {
     }
     await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
     await page.waitForTimeout(6000);
-    for (const [name, cam] of Object.entries(views)) {
-      await page.evaluate(c => window.__strike.lookFrom(c), cam);
+    for (const [name, camera] of Object.entries(views)) {
+      await page.evaluate(c => window.__strike.lookFrom(c), camera);
       await page.waitForTimeout(2500);
-      await page.evaluate(c => window.__strike.lookFrom(c), cam);
+      await page.evaluate(c => window.__strike.lookFrom(c), camera);
       // (Off the picture: the cursor's own marks.)
       await page.mouse.move(VW - 4, 4);
       await page.waitForTimeout(800);

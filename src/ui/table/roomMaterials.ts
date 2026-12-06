@@ -51,13 +51,13 @@ export function concrete(maps: Maps, tileM: number, plane: 'xz' | 'xy' | 'zy', t
   const uv2 = vec2(uv1.x.mul(cos).sub(uv1.y.mul(sin)), uv1.x.mul(sin).add(uv1.y.mul(cos))).mul(0.73).add(vec2(0.31, 0.17));
   const mask = smoothstep(0.3, 0.7, mx_noise_float(at.mul(0.21)).mul(0.5).add(0.5));
   const drift = mx_noise_float(at.mul(0.06).add(vec2(3.1, 7.7))).mul(0.5).add(0.5).mul(0.34).add(0.83);
-  const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
   // (`contrast` below 1 pulls the maps toward their own mean, read from their smallest level: a fine, quiet aggregate.)
   const mean = texture(maps.albedo, vec2(0.5, 0.5)).level(float(12)).rgb, read = mix(texture(maps.albedo, uv1), texture(maps.albedo, uv2), mask).rgb;
-  mat.colorNode = mix(mean, read, float(contrast)).mul(drift).mul(tone);
+  material.colorNode = mix(mean, read, float(contrast)).mul(drift).mul(tone);
   const orm = mix(texture(maps.orm, uv1), texture(maps.orm, uv2), mask);
-  mat.roughnessNode = orm.g; mat.aoNode = orm.r;
+  material.roughnessNode = orm.g; material.aoNode = orm.r;
   // (The normals from the first reading only: the turned one's tangent frame is turned too.)
-  mat.normalNode = normalMap(texture(maps.normal, uv1).rgb);
-  return mat;
+  material.normalNode = normalMap(texture(maps.normal, uv1).rgb);
+  return material;
 }

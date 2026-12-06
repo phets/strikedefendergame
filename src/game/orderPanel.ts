@@ -57,7 +57,7 @@ interface OrderPage {
 }
 
 /** The orders listened for on `page`'s map, and the last order released (window.__strike.lastOrder). */
-export function orderPanel(page: OrderPage) {
+export function createOrderPanel(page: OrderPage) {
   const { battle, table, memos, clock, asset, view, columns } = page;
   /** The picked asset's one weapon. */
   const weapon = () => asset().weapon;

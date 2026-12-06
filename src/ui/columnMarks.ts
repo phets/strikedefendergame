@@ -52,7 +52,7 @@ const GHOST = { px: 40, least: 26, merge: 0.8, popScale: 1.35, popMs: 220, ringP
 const AFTER = { holdMs: 400, fadeMs: 300 } as const, NEAR = { lengths: 2, least: 150, dim: 0.35 } as const;
 
 /** The marks of the enemy's columns, keeping what moves from frame to frame (the ghosts' pops, the slides). */
-export function columnMarker() {
+export function createColumnMarker() {
   let aimAt = -1, endedAt = -Infinity, last: ColumnAim | null = null, released = false;
   const inside = new Map<string, number>();
   return {
@@ -70,10 +70,10 @@ export function columnMarker() {
       // ghosts lingering) while they fade.
       const out = aim ? Math.min(1, (now - aimAt) / CHEVRON.outMs) : released ? 1 : 1 - Math.min(1, since / CHEVRON.backMs);
       const strength = aim ? 1 : released ? 1 - Math.min(1, Math.max(0, since - AFTER.holdMs) / AFTER.fadeMs) : out;
-      for (const col of columns) {
-        const ink = inkOf(col.vehicles[0]!, inks), near = shown && strength > 0 && isNear(col, shown);
-        if (near) drawn(layer, c, col, shown, ink, inks, { out: easeOutCubic(out), strength, now, inside });
-        else chevrons(layer, c, col, ink, shown && strength > 0 ? NEAR.dim : 1);
+      for (const column of columns) {
+        const ink = inkOf(column.vehicles[0]!, inks), near = shown && strength > 0 && isNear(column, shown);
+        if (near) drawn(layer, c, column, shown, ink, inks, { out: easeOutCubic(out), strength, now, inside });
+        else chevrons(layer, c, column, ink, shown && strength > 0 ? NEAR.dim : 1);
       }
     },
   };
@@ -87,24 +87,24 @@ const lift = (c: ColumnContext, p: XY) => ({ x: p.x, y: p.y, z: c.heightAt(p.x, 
 const ahead = (h: number): XY => ({ x: Math.sin(h), y: Math.cos(h) });
 
 /** Whether the column's head will be within NEAR of the call. */
-function isNear(col: Column, aim: ColumnAim): boolean {
-  const head = col.at(col.vehicles[0]!.thenAlong);
+function isNear(column: Column, aim: ColumnAim): boolean {
+  const head = column.at(column.vehicles[0]!.thenAlong);
   return Math.hypot(head.x - aim.centre.x, head.y - aim.centre.y) <= Math.max(NEAR.least, NEAR.lengths * aim.length);
 }
 
 /** The chevrons off the draw: three at the head, along its road, a fixed size on the screen (fewer when the column is
  * short on the screen); a stop square for a stopped column. */
-function chevrons(layer: MarkLayer, c: ColumnContext, col: Column, rgb: string, alpha: number): void {
-  const head = col.vehicles[0]!, tail = col.vehicles[col.vehicles.length - 1]!, p = col.at(head.along), mpp = c.metresPerPx(lift(c, p));
-  if (col.isStopped) { layer.screen.rect({ x: 0, y: 0 }, { x: 4, y: 4 }, 1, { rgb, alpha, casing: 1, under: 0.8 }, layer.anchorAt({ ...lift(c, p), z: c.heightAt(p.x, p.y) + 3 })); return; }
+function chevrons(layer: MarkLayer, c: ColumnContext, column: Column, rgb: string, alpha: number): void {
+  const head = column.vehicles[0]!, tail = column.vehicles[column.vehicles.length - 1]!, p = column.at(head.along), mpp = c.metresPerPx(lift(c, p));
+  if (column.isStopped) { layer.screen.rect({ x: 0, y: 0 }, { x: 4, y: 4 }, 1, { rgb, alpha, casing: 1, under: 0.8 }, layer.anchorAt({ ...lift(c, p), z: c.heightAt(p.x, p.y) + 3 })); return; }
   const long = Math.max(head.along - tail.along, 8) / mpp, n = long < CHEVRON.none ? 0 : long < CHEVRON.few ? 2 : CHEVRON.count;
-  for (let k = 0; k < n; k++) chevron(layer, col, head.along + (CHEVRON.from + k * (CHEVRON.px + CHEVRON.gap) + CHEVRON.px / 2) * mpp, CHEVRON.px * mpp, { rgb, alpha });
+  for (let k = 0; k < n; k++) chevron(layer, column, head.along + (CHEVRON.from + k * (CHEVRON.px + CHEVRON.gap) + CHEVRON.px / 2) * mpp, CHEVRON.px * mpp, { rgb, alpha });
 }
 
 /** A chevron on the road `d` m along it, `size` m long, pointing the way the road runs. */
-function chevron(layer: MarkLayer, col: Column, d: number, size: number, ink: { rgb: string; alpha: number; keep?: boolean }): void {
+function chevron(layer: MarkLayer, column: Column, d: number, size: number, ink: { rgb: string; alpha: number; keep?: boolean }): void {
   // (Pointing the way the column drives: forward along its route, a narrow V so its way reads at a glance.)
-  const p = col.at(Math.min(col.length, d)), f = ahead(p.heading), n = { x: -f.y, y: f.x }, h = size / 2;
+  const p = column.at(Math.min(column.length, d)), f = ahead(p.heading), n = { x: -f.y, y: f.x }, h = size / 2;
   const tip = { x: p.x + f.x * h, y: p.y + f.y * h }, arm = (s: number): Pt => ({ x: p.x - f.x * h + n.x * h * 0.75 * s, y: p.y - f.y * h + n.y * h * 0.75 * s });
   layer.ground.polyline([arm(1), tip, arm(-1)], { ...ink, width: 2.2, casing: 1, under: 0.6 });
 }
@@ -113,18 +113,18 @@ function chevron(layer: MarkLayer, col: Column, d: number, size: number, ink: { 
 interface Motion { out: number; strength: number; now: number; inside: Map<string, number> }
 
 /** A column near the call while drawing: its strip, its flowing chevrons, its ghosts. */
-function drawn(layer: MarkLayer, c: ColumnContext, col: Column, aim: ColumnAim, rgb: string, inks: ColumnInks, m: Motion): void {
-  const head = col.vehicles[0]!, tail = col.vehicles[col.vehicles.length - 1]!, p = col.at(head.along), mpp = c.metresPerPx(lift(c, p));
+function drawn(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnAim, rgb: string, inks: ColumnInks, m: Motion): void {
+  const head = column.vehicles[0]!, tail = column.vehicles[column.vehicles.length - 1]!, p = column.at(head.along), mpp = c.metresPerPx(lift(c, p));
   // The strip: the road from the tail now to the head at T, sampled every few px.
   const from = tail.along, to = head.along + (head.thenAlong - head.along) * m.out;
   if (to - from > 1) {
-    const step = Math.max(4, 6 * mpp), n = Math.min(64, Math.ceil((to - from) / step)), pts = Array.from({ length: n + 1 }, (_, k) => col.at(from + ((to - from) * k) / n));
+    const step = Math.max(4, 6 * mpp), n = Math.min(64, Math.ceil((to - from) / step)), pts = Array.from({ length: n + 1 }, (_, k) => column.at(from + ((to - from) * k) / n));
     layer.ground.polyline(pts, { rgb, keep: true, alpha: STRIP.from * m.strength, fadeTo: STRIP.to * m.strength, metres: STRIP.metres, width: STRIP.px, casing: 1, under: 0.5 * m.strength });
   }
   // The chevrons: flowing from the head now to its ghost, a spacing every CHEVRON.flowS s, at least two.
   const span = to - head.along, every = Math.min(CHEVRON.every * mpp, span / 2), phase = (m.now / 1000 / CHEVRON.flowS) % 1;
-  if (span > 1) for (let d = head.along + every * phase; d < to - every * 0.5; d += every) chevron(layer, col, d, CHEVRON.px * mpp, { rgb, alpha: m.strength, keep: true });
-  if (m.out >= 1) ghosts(layer, c, col, aim, inks, m);
+  if (span > 1) for (let d = head.along + every * phase; d < to - every * 0.5; d += every) chevron(layer, column, d, CHEVRON.px * mpp, { rgb, alpha: m.strength, keep: true });
+  if (m.out >= 1) ghosts(layer, c, column, aim, inks, m);
 }
 
 /** A ghost to draw: its vehicles (one, or several merged), where, on the screen, and whether under the call. */
@@ -132,19 +132,19 @@ interface Ghost { vehicles: ColumnVehicle[]; at: XY & { heading: number }; px: P
 
 /** The column's ghosts at T: merged where closer than their width, the head's carrying the count; a bar across the
  * road where the column stops before T. */
-function ghosts(layer: MarkLayer, c: ColumnContext, col: Column, aim: ColumnAim, inks: ColumnInks, m: Motion): void {
+function ghosts(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnAim, inks: ColumnInks, m: Motion): void {
   const { h } = c.view(), px = Math.max(GHOST.least, (GHOST.px * h) / 1080), merged: Ghost[] = [];
-  for (const v of col.vehicles) {
-    const at = col.at(v.thenAlong), q = c.project(lift(c, at));
+  for (const v of column.vehicles) {
+    const at = column.at(v.thenAlong), q = c.project(lift(c, at));
     if (!q.isVisible) continue;
     const g = merged[merged.length - 1];
     if (g && Math.hypot(q.x - g.px.x, q.y - g.px.y) < GHOST.merge * px) { g.vehicles.push(v); g.under += aim.inside(at) ? 1 : 0; continue; }
     merged.push({ vehicles: [v], at, px: q, under: aim.inside(at) ? 1 : 0 });
   }
-  merged.forEach((g, k) => ghost(layer, c, g, px, inks, m, k === 0 ? col.vehicles.length : 0));
-  const end = col.vehicles[0]!;
+  merged.forEach((g, k) => ghost(layer, c, g, px, inks, m, k === 0 ? column.vehicles.length : 0));
+  const end = column.vehicles[0]!;
   if (end.isAtEnd) {
-    const p = col.at(col.length), f = ahead(p.heading), mpp = c.metresPerPx(lift(c, p)), r = 8 * mpp;
+    const p = column.at(column.length), f = ahead(p.heading), mpp = c.metresPerPx(lift(c, p)), r = 8 * mpp;
     layer.ground.segment({ x: p.x - f.y * r, y: p.y + f.x * r }, { x: p.x + f.y * r, y: p.y - f.x * r }, { rgb: inkOf(end, inks), width: 3, casing: 1, under: 0.7, alpha: m.strength });
   }
 }

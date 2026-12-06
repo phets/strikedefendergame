@@ -35,13 +35,13 @@ export function hungLamp(on: boolean): { rig: THREE.Group; spot: THREE.SpotLight
   rose.position.y = -0.015; cord.position.y = -(CEILING_M - ROOM_LAMP.y) / 2; cap.position.y = -(CEILING_M - ROOM_LAMP.y) + 0.12; shade.position.y = -(CEILING_M - ROOM_LAMP.y); bulbMesh.position.y = -(CEILING_M - ROOM_LAMP.y) - 0.06;
   spot.position.y = -(CEILING_M - ROOM_LAMP.y) - 0.08; spot.target.position.set(0, -CEILING_M, -0.05);
   // The haze: an open cone under the shade, faint, brighter toward the lamp and where it is seen edge on.
-  const haze = uniform(on ? 1 : 0, 'float'), hazeMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  hazeMat.colorNode = vec3(1.0, 0.9, 0.76);
+  const haze = uniform(on ? 1 : 0, 'float'), hazeMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  hazeMaterial.colorNode = vec3(1.0, 0.9, 0.76);
   // as a pale triangle on the wall.)
   // (Strongest about two thirds up, fading to nothing at the shade and at the table: no hard apex, no hard foot.)
   const along = uv().y, swell = along.mul(along.oneMinus()).mul(4).pow(0.7);
-  hazeMat.opacityNode = normalView.dot(positionViewDirection).abs().pow(3).mul(swell).mul(haze).mul(0.022);
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.25, ROOM_LAMP.y - TABLE.top - 0.15, 40, 1, true), hazeMat);
+  hazeMaterial.opacityNode = normalView.dot(positionViewDirection).abs().pow(3).mul(swell).mul(haze).mul(0.022);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.25, ROOM_LAMP.y - TABLE.top - 0.15, 40, 1, true), hazeMaterial);
   cone.position.y = ROOM_LAMP.y - (ROOM_LAMP.y - TABLE.top - 0.15) / 2 - 0.05; cone.visible = on;
   rig.add(rose, cord, cap, shade, bulbMesh, spot, spot.target);
   return { rig, spot, bulb, haze, cone };

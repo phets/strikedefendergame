@@ -60,9 +60,9 @@ function tableFrame(grain: THREE.Texture): THREE.Group {
 /** A dust sheet draped over `relief` (its frame's, the relief's middle at the origin, its foot at y = 0), or over a lump
  * where there is none (a chapter to come); its edges falling to the table, a few folds. */
 export function dustSheet(relief: Relief | null, seed: number): THREE.Mesh {
-  const w = (relief?.w ?? TABLE.relief) + 0.3, d = (relief?.d ?? 1.05) + 0.3, nx = 72, nz = 40, geo = new THREE.PlaneGeometry(w, d, nx, nz);
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position as THREE.BufferAttribute, cut = relief?.cut;
+  const w = (relief?.w ?? TABLE.relief) + 0.3, d = (relief?.d ?? 1.05) + 0.3, nx = 72, nz = 40, geometry = new THREE.PlaneGeometry(w, d, nx, nz);
+  geometry.rotateX(-Math.PI / 2);
+  const pos = geometry.attributes.position as THREE.BufferAttribute, cut = relief?.cut;
   /** The model's height under (x, z) of the sheet's frame (0 off the model). */
   const under = (x: number, z: number) => {
     if (!relief || !cut || Math.abs(x) > relief.w / 2 || Math.abs(z) > relief.d / 2) return 0;
@@ -85,8 +85,8 @@ export function dustSheet(relief: Relief | null, seed: number): THREE.Mesh {
     const fold = 0.035 * Math.abs(Math.sin(x * 11 + Math.sin(z * 5 + seed) * 2.5)) * (0.6 + 0.4 * Math.sin(z * 4 + x)) + 0.006 * Math.abs(Math.sin(z * 23 + x * 7));
     pos.setY(k, (y + 0.025 + billow + fold) * drape - 0.035 * (1 - drape));
   }
-  geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: CLOTH, roughness: 1 }));
+  geometry.computeVertexNormals();
+  const m = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: CLOTH, roughness: 1 }));
   m.castShadow = m.receiveShadow = true;
   return m;
 }

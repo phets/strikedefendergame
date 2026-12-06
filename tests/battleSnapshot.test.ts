@@ -12,7 +12,7 @@ import type { Balance } from '../src/rules/spec';
 import { newClock } from '../src/rules/clock';
 import { routeOf } from '../src/rules/road';
 import type { View } from '../src/render/view';
-import { battleMemos } from '../src/game/battleMemos';
+import { createBattleMemos } from '../src/game/battleMemos';
 import { POSITION_ID, snapshotMaker } from '../src/game/battleSnapshot';
 import type { HudModel } from '../src/game/hudModel';
 
@@ -26,7 +26,7 @@ const setUp = (seconds: number) => {
   const battle = newBattle([routeOf([[3000, 0], [0, 0]])], table, 1);
   for (let k = 0; k < seconds * 50; k++) stepBattle(battle, table);
   const ctx = { battle, table, area, view: {} as View, clock: newClock(), camera };
-  return { battle, snapshotOf: snapshotMaker(ctx, battleMemos(battle, table, area)) };
+  return { battle, snapshotOf: snapshotMaker(ctx, createBattleMemos(battle, table, area)) };
 };
 
 describe('snapshotMaker', () => {

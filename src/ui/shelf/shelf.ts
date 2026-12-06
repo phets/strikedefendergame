@@ -27,11 +27,11 @@ import { deskModel } from '../table/deskModel';
 import { isHudAway } from '../feedback';
 import type { StarView } from '../../game/starView';
 import { drawPicture, isGunOf, modelOf, SEAT, SHELF, SHELF_W, shelfScene, standX } from './shelfScene';
-import { moneyEnd, starsEnd } from './shelfEnds';
+import { dressMoneyEnd, dressStarsEnd } from './shelfEnds';
 import { preloadScorch, scorched, type ShelfPaint } from './scorch';
 import type { RearmView } from '../../rules/rearm';
 import type { StoreItem, StoreView } from './shelfStore';
-import { storeUi } from './storeUi';
+import { createStoreUi } from './storeUi';
 import { shelfKeys } from './shelfKeys';
 import { bindKeys } from '../keymap';
 import { warmUp } from '../../render/core/warmUp';
@@ -95,7 +95,7 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
   // (Every kind a stand may be given in a battle, bought or arriving, made ready now: a new desk model's textures and
   // pipelines made in a battle, as a stand took it, held the busy minute's frames 45 and 61 ms.)
   const ready = await readyModels(kinds, renderer, scene);
-  const ends = { money: moneyEnd(money, shelf), stars: starsEnd(stars, shelf) };
+  const ends = { money: dressMoneyEnd(money, shelf), stars: dressStarsEnd(stars, shelf) };
   const camera = new THREE.PerspectiveCamera(9.6, SHELF_PLACE.aspect, 0.1, 20);
   camera.position.set(0, 1.45, 2.14); camera.lookAt(0, 0.075, 0); camera.updateMatrixWorld();
   // (Its picture at the size the battle gives it (mountUnitShelf's place, pictureSize): a picture sized again in the battle drew
@@ -107,11 +107,11 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
   // (A WebGPU target's rows run from its top: the card reads it upside down unless its v is turned over.)
   for (let k = 0; k < uvs.count; k++) uvs.setY(k, 1 - uvs.getY(k));
   // (Tone-mapped on the card: a render into a target is linear, and the shelf wants the room's filmic warmth.)
-  const cardMat = new THREE.MeshBasicNodeMaterial({ transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, toneMapped: false });
+  const cardMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, toneMapped: false });
   const shot = texture(picture.texture);
-  cardMat.colorNode = toneMapping(THREE.ACESFilmicToneMapping, float(1), shot.rgb);
-  cardMat.opacityNode = shot.a;
-  const card = new THREE.Mesh(plane, cardMat);
+  cardMaterial.colorNode = toneMapping(THREE.ACESFilmicToneMapping, float(1), shot.rgb);
+  cardMaterial.opacityNode = shot.a;
+  const card = new THREE.Mesh(plane, cardMaterial);
   card.renderOrder = 9;
   // (In front of the overlay's camera until it is placed: the view's warm-up draws it there, so it must not be culled.)
   card.position.set(-0.15, -0.15, -1); card.scale.setScalar(0.3);
@@ -188,7 +188,7 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
   const block = addPressBlock(host);
   const buttons = stands.map((_, k) => addHitButton(host, { stand: String(k) }, { onPress: () => { if (k < assets.length) pick(k); else if (k < open) store.toggle(); } }));
   // The store, from an empty stand (or R while one is empty).
-  const store = storeUi(model.renderer, model.files, shop.items, shop.buy, host, signal, shop.onOpen);
+  const store = createStoreUi(model.renderer, model.files, shop.items, shop.buy, host, signal, shop.onOpen);
   model.group.add(store.card);
   bindKeys('shelf', shelfKeys({ canStore: () => assets.length < open, toggleStore: () => store.toggle(), count: () => Math.min(assets.length, stands.length), pick }), signal);
   const v = new THREE.Vector3();

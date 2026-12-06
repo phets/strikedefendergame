@@ -18,7 +18,7 @@ interface ShelfPlace { left: number; top: number; w: number; h: number; drop: nu
 
 /** The store for `items` on `renderer`, from 3D Models' files (`shelf`, `standsFile`) lit by `env`, its presses in
  * `host`: `buy(id)` called for a press on an item that can be bought. */
-export function storeUi(renderer: THREE.WebGPURenderer, files: { shelf: THREE.Object3D; standsFile: THREE.Group; env: THREE.Texture }, items: readonly StoreItem[], buy: (id: string) => void, host: HTMLElement, signal: AbortSignal, onOpen: (isOpen: boolean) => void = () => {}) {
+export function createStoreUi(renderer: THREE.WebGPURenderer, files: { shelf: THREE.Object3D; standsFile: THREE.Group; env: THREE.Texture }, items: readonly StoreItem[], buy: (id: string) => void, host: HTMLElement, signal: AbortSignal, onOpen: (isOpen: boolean) => void = () => {}) {
   const { scene, bays, width } = storeScene(items, files.shelf, files.standsFile, files.env);
   // (At the shelf's own scale: the shelf's camera's view, as high at its target, over the store's width.)
   const high = 2 * new THREE.Vector3(0, 1.45, 2.14).distanceTo(new THREE.Vector3(0, 0.075, 0)) * Math.tan((9.6 * Math.PI) / 360);

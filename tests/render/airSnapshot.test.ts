@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { airSnapshot } from '../../src/game/airSnapshot';
+import { createAirSnapshot } from '../../src/game/airSnapshot';
 import type { Battle } from '../../src/rules/state';
 
 /** A battle with only what the air fields read. */
@@ -14,7 +14,7 @@ const flat = () => 100;
 
 describe('air snapshot', () => {
   it('gives a missile its heading and climb from its motion between frames, z above the ground', () => {
-    const air = airSnapshot(flat), m = { id: 'm1', asset: 'a', weapon: 'w', target: 't', flight: 'f', launchAt: 0 };
+    const air = createAirSnapshot(flat), m = { id: 'm1', asset: 'a', weapon: 'w', target: 't', flight: 'f', launchAt: 0 };
     air.of(battle({ missiles: [{ ...m, at: { x: 0, y: 0, z: 150 } }] }));
     const [p] = air.of(battle({ missiles: [{ ...m, at: { x: 100, y: 0, z: 50 } }] })).missiles;
     expect(p).toMatchObject({ id: 'm1', x: 100, z: 50 });
@@ -22,7 +22,7 @@ describe('air snapshot', () => {
     expect(p!.climb).toBeCloseTo(-Math.PI / 4);
   });
   it('fires a gun from its vehicle at its flight, and drops a shot older than the trail', () => {
-    const air = airSnapshot(flat);
+    const air = createAirSnapshot(flat);
     const route = { pts: [[0, 0], [1000, 0]], cum: [0, 1000], length: 1000 };
     const s = battle({
       time: 10, gunsOn: { v1: 'f1' }, routes: [route] as never,

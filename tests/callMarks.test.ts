@@ -12,7 +12,7 @@ import { newBattle } from '../src/rules/state';
 import type { Balance, WeaponSpec } from '../src/rules/spec';
 import { columnsOf } from '../src/game/columns';
 import { columnAimOf } from '../src/game/aimView';
-import { columnMarker } from '../src/ui/columnMarks';
+import { createColumnMarker } from '../src/ui/columnMarks';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 import { KIND, TEXELS, markLayer } from '../src/render/marks/markLayer';
 import { CELL, emptyAtlas, fillAtlas } from '../src/render/marks/faces';
@@ -58,7 +58,7 @@ describe('the call drawn over a column lying along it', () => {
     const aim = orders.aim()!;
     const atlas = emptyAtlas();
     fillAtlas(atlas, () => ({ alpha: new Float32Array(CELL * CELL).fill(1), advance: 16 }));
-    const layer = markLayer({ x0: 0, y0: -3200, size: 6400 }, atlas), marker = columnMarker();
+    const layer = markLayer({ x0: 0, y0: -3200, size: 6400 }, atlas), marker = createColumnMarker();
     const frame = (now: number) => { layer.begin(); orders.world(layer); marker.draw(layer, view, cols, columnAimOf(aim), inks, now); layer.end(camera(), 1280, 720); };
     frame(0);
     frame(500);
