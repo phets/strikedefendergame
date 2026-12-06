@@ -122,6 +122,8 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
   // still makes, it makes there, not in play (smoke:owner: 130 ms at 0.14 s).)
   let up = 0, last = 0, primed = false;
   const v = new THREE.Vector3(), box: { x: number; y: number }[] = [];
+  /** The edge plate's view and its metres a pixel (filled each frame). */
+  const edgeView = { w: 0, h: 0 }, edgeK = { kx: 0, ky: 0 };
   return {
     /** The sign for this frame: `wave` (null: none announced), at the page's clock `now`, s; its chevrons on `marks`. */
     update(c: WaveSignContext, wave: WaveSignView | null, now: number, marks?: MarkLayer, undrain?: { sat: number; gain: number }): void {
@@ -193,8 +195,6 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
     Object.assign(b.style, { display: 'block', left: `${r.x0}px`, top: `${r.y0}px`, width: `${r.x1 - r.x0}px`, height: `${r.y1 - r.y0}px` });
   }
 
-  /** The edge plate's view and its metres a pixel (filled each frame). */
-  const edgeView = { w: 0, h: 0 }, edgeK = { kx: 0, ky: 0 };
   /** The edge plate: held inside the screen's edge toward the entry at `at`, its arrow pointing there; its middle and
    * side on the screen, px. */
   function edgeOf(at: { x: number; y: number; isVisible: boolean }, vw: number, vh: number): { x: number; y: number; side: number } | null {
