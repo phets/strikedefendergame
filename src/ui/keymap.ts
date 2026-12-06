@@ -17,7 +17,7 @@
 
 /** Where a listener lives: every page of the game, the chapter table, the battle, the plain chapter screen (no
  * WebGPU table), the look's trial page (src/lookMain.ts). */
-export type KeyScope = 'page' | 'table' | 'battle' | 'chapter' | 'trial';
+type KeyScope = 'page' | 'table' | 'battle' | 'chapter' | 'trial';
 
 /** Every scope live together on each screen. */
 export const SCREENS: Readonly<Record<string, readonly KeyScope[]>> = {

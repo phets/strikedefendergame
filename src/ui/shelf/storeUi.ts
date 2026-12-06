@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { drawPicture, SHELF } from './shelfScene';
+import { storeKeys } from './shelfKeys';
 import { riseOf, seat, showBay, STORE, storeCard, storeScene, type StoreItem, type StoreView } from './shelfStore';
 
 /** Where the shelf's card stands now, px, and how to put a card at a box of the screen in the view's overlay. */
@@ -40,7 +41,8 @@ export function storeUi(renderer: THREE.WebGPURenderer, files: { shelf: THREE.Ob
     return el;
   });
   // (Escape closes the store only: taken first, before the pause panel's and the watch's own Escape.)
-  addEventListener('keydown', e => { if (e.code === 'Escape' && isOpen) { toggle(false); e.stopImmediatePropagation(); } }, { signal, capture: true });
+  const keys = storeKeys({ isOpen: () => isOpen, close: () => toggle(false) });
+  addEventListener('keydown', e => { if (keys.down!(e)) e.stopImmediatePropagation(); }, { signal, capture: true });
   /** Opens or closes it (`on`, or the other way). */
   function toggle(on = !isOpen): void { if (on !== isOpen) onOpen(on); isOpen = on; isStale = true; }
   const v = new THREE.Vector3();

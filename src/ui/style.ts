@@ -8,6 +8,7 @@
  *
  * @module
  */
+import type { KeyListener } from './keymap';
 
 /** Every sheet in src/ui/styles, by its file's name. */
 const SHEETS = import.meta.glob<string>('./styles/*.css', { query: '?inline', import: 'default', eager: true });
@@ -50,6 +51,11 @@ function setStyle(name: string, isChosen = true): void {
   try { localStorage.setItem(KEPT, name); } catch { /* not kept in this browser */ }
 }
 
+/** The styles' key: F4 steps to the next style (`next`); never with Alt (Alt+F4 closes the window). */
+export function styleKeys(next: () => void): KeyListener {
+  return { down: e => { if (e.code === 'F4' && !e.altKey) { e.preventDefault(); next(); } } };
+}
+
 /** Puts the styles' sheets in the page and the style to use on the root (once), and listens for F4. */
 export function useStyles(): void {
   if (document.getElementById('kit-style-kit')) return;
@@ -58,5 +64,6 @@ export function useStyles(): void {
   try { kept = localStorage.getItem(KEPT); } catch { /* none kept */ }
   const style = styleFrom(location.search, kept);
   setStyle(style, new URLSearchParams(location.search).get('style') === style);
-  window.addEventListener('keydown', e => { if (e.code === 'F4' && !e.altKey) { e.preventDefault(); setStyle(nextStyle(styleNow())); } });
+  const keys = styleKeys(() => setStyle(nextStyle(styleNow())));
+  window.addEventListener('keydown', e => keys.down!(e));
 }
