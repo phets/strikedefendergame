@@ -1,0 +1,20 @@
+/**
+ * The chapter screen's shared uniforms (a video game's map room of sand tables, tableScreen.ts): the values its post
+ * chain (tableChain.ts) reads every frame and the screen moves (the dive's landing, the world's fade, the tree's focus).
+ * Module-level on purpose: one chain is built at a time, and each build reads these same nodes.
+ *
+ * @module
+ */
+import * as THREE from 'three/webgpu';
+import { uniform } from 'three/tsl';
+
+/** The tilt-shift's blur on the table and in the battle (px at 720 p). */
+export const TILT = { table: 8, battle: 4 } as const;
+/** The lamp's share of the world's light (1 on the table, 0 landed). */
+export const LAMP = uniform(1);
+/** The table's tilt-shift blur now (px at 720 p). */
+export const TABLE_BLUR = uniform(TILT.table as number);
+/** The world laid in: its ground's middle (three's x and z, m) and half side. */
+export const REACH = uniform(new THREE.Vector3(0, 0, 1e9));
+/** How much of the world laid in is drawn over the table's bake (0 to 1). */
+export const WORLD_FADE = uniform(0);

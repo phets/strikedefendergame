@@ -32,6 +32,41 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-06): the table screen split, Wave 1 lane 3
+
+The code review's plan (`review-ui.md` section 2, TS-1 to TS-6) moved the first half of the 955-line `tableScreen`
+function into files of their own in `src/ui/table/`, as pure refactors (shots matched main each step, tests for each):
+
+- `tableShots.ts`: the camera's views (`overview`, `focusOf`, `onTable`, `roomShot`, `seatShot`), `NEAR`, `ease`.
+- `tableSeats.ts`: `seatsOf` (the pure half; the stateful seats come in TS-9).
+- `sceneMemory.ts`: `steadyShadowKeys`, `freeScene`. (`src/render/look/freeScene.ts` is the battle's own; merging
+  them is Rendering's, Wave 3.)
+- `rendererInternals.ts`: every reach into three's private renderer parts (`collectingPipelines`, `nextNodeFrame`,
+  `gpuIdle`). A three.js upgrade that moves `_pipelines`, `_nodes` or the backend's device changes this file only.
+- `tableUniforms.ts` (TILT, LAMP, TABLE_BLUR, REACH, WORLD_FADE: module-level, one chain at a time) and
+  `tableChain.ts` (`buildChain`: the room's pass, the haze, the world laid in, GTAO, the tree's focus, grade, FXAA).
+- `tableHook.ts`: `window.__table`'s type (every member the tools read, typed: no casts left), the `Window`
+  declarations of `__table`, `__tableLaidAt` and `__tableShownAt`, and the rehearsed trips (`tripsOf`).
+- `cameraRig.ts` (the eased moves, drift, near plane, along/then callbacks) and `hitLayer.ts` (the buttons over the
+  picture, placed each frame).
+- `tableDive.ts`: the dive's and the way back's curves (`diveStep`, `riseStep`, written into one object a frame).
+
+**What's left (after Wave 3):** TS-7 `tableTree.ts` (and one owner of the tree state, now in both the screen and
+`tableScene.ts`), TS-8 `worldLayer.ts` (the riskiest: 4 timers, 2 abort controllers; run diveShots, worldBehind,
+smokeOwner), TS-9 the stateful seats and `tableRenderer.ts`, TS-10 `tableInput.ts` and `TableState`. `tableScreen.ts`
+is about 910 lines now.
+
+**Traps:**
+- `tools/tableShots.mjs` stills follow the wall clock: the camera's drift and the turning shelf models differ between
+  any two runs (main against main: mean 1–5 of 255 on the table stills). Compare against a second run of main, not
+  zero; the room shots hold the clock and match to 0.02.
+- The trips' geometry counts vary by 3–4 between runs of the same build.
+- Run shots from the worktree's own folder (`node <merge>/tools/heavyLock.mjs run ...` with the worktree as the
+  current directory): `npm run heavy` runs in the MERGE checkout, and vite would serve the wrong folder.
+- Don't edit a worktree while a shot run serves it: vite serves the files live.
+- A push used to drop after the 6-minute pre-push check (GitHub closed the idle connection). Run the stamped check
+  first (`npm --prefix <worktree> run check` through the heavy queue), then `git push`.
+
 ## Current state (2026-12-06): Wave 1 of the code review, lane 5 (Ui outside the table and the shelf)
 
 Pure refactors, nothing on screen changed (the owner's "Go with wave 1", 2026-12-05; the plan in the lead's notes,
