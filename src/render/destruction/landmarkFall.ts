@@ -12,7 +12,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import type { LoosePuff } from '../units/smoke';
+import type { LoosePuff } from '../units/smokeTypes';
 import { landmarkLook, landmarkRuin, moundMaterial } from './landmarkRuin';
 import { isInside } from './ruinPlan';
 import { ownOf, playBaked, standBaked, type BakedFall } from './landmarkBakes';

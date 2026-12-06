@@ -33,7 +33,8 @@ import * as THREE from 'three/webgpu';
 import { color, cos, float, fract, mix, positionLocal, sin, step, time, uv, vec3 } from 'three/tsl';
 import type { Road } from '../../area/area';
 import type { PositionPose, UnitPose, Xyz } from '../view';
-import { WIND, type Signal } from './smoke';
+import { WIND } from './smokeTuning';
+import type { Signal } from './smokeTypes';
 import type { HeightFn, MetresPerPx } from '../types';
 
 /** The roadblocks' things over life size (more than the vehicles' 1.5: they must read from 424 m). */

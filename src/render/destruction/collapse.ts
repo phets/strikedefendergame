@@ -19,7 +19,7 @@ import type { Footprint } from '../houses/houseShapes';
 import type { TrimTextures } from '../houses/houseMaterial';
 import type { HousePaint, Trim } from '../houses/houseShapes';
 import { bandsOf, charredCore, charredInside, painter, type Bands, type PaintData, type Painter } from './collapsePaint';
-import type { LoosePuff } from '../units/smoke';
+import type { LoosePuff } from '../units/smokeTypes';
 import type { FallenPose } from '../view';
 import { ARCHETYPES, collapsePlan, type Archetype, type BakeSize, type CollapsePiece } from './collapsePlan';
 import { blowApart, type Burst } from './blowApart';

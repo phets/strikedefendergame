@@ -14,7 +14,7 @@
  *
  * @module
  */
-import type { Signal } from '../units/smoke';
+import type { Signal } from '../units/smokeTypes';
 
 /** A building's stage as the picture is handed it (Snapshot.staged): its index in the area's buildings, the stage, when
  * it was reached (game time, s) and the point of the blow that brought it there (m; null: worn down by fire). */

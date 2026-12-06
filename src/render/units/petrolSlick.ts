@@ -8,7 +8,8 @@
  * @module
  */
 
-import { WIND, type LoosePuff } from './smoke';
+import { WIND } from './smokeTuning';
+import type { LoosePuff } from './smokeTypes';
 import { sineHash } from '../hash';
 import type { HeightFn } from '../types';
 

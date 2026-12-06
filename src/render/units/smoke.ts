@@ -26,50 +26,20 @@ import type { BurstPose, UnitPose } from '../view';
 import { facingOf, putFacing, putFlat } from '../facing';
 import { softAgainstScene } from './blast/gpuFx';
 import { set4, uploadUsed } from '../uploadUsed';
-import { DECK_FIRE, deckAt, HURT, HURT_CUTS, hurtStageOf, type HurtCuts } from './hurtSmoke';
+import { DECK_FIRE, deckAt, HURT_CUTS, layHurtStream, type HurtCuts } from './hurtSmoke';
+import { COLUMN_LOOK, DUST, EMBER, FIRE, HOT_FOOT, SCREEN, SIGNAL, WIND } from './smokeTuning';
+import type { LoosePuff, Screen, Signal } from './smokeTypes';
 import { handLights, newLightSlots } from './fireLights';
 import { sineHash } from '../hash';
 import type { HeightFn } from '../types';
 
-/** The most puffs drawn at once; the wind (east, north), m/s (the flags fly with it: commandPost.ts). */
+export type { LoosePuff, Signal } from './smokeTypes';
+
+/** The most puffs drawn at once. */
 const MAX = 4000;
-export const WIND = [2.2, 1.1] as const;
-/** A hit's dust: how long, its puffs, how fast they rise and how that slows, their size over the hit's radius (birth,
- * end), its density, its colour (linear). */
-const DUST = { s: 6, puffs: 7, rise: 4, decay: 0.5, from: 0.15, to: 0.5, density: 0.55, colour: [0.42, 0.36, 0.28] } as const;
-/** A wreck's fire: how long it burns from when it is first seen knocked out, s, and how long its smoke thins after;
- * puffs alive at once, each puff's life, s, its rise (m/s), its size (m, birth and end), its density, its colour; the
- * point lights' count, colour, strength and reach (m). */
-/** A smoke pot's stream: puffs alive at once, each puff's life, s, its rise (m/s), its size (m, birth and end), its
- * density. */
-const SIGNAL = { puffs: 40, life: 18, rise: 4.5, from: 2.5, to: 32, density: 1.1 } as const;
-/** A column's own look, from a hash of where it stands, so no two are alike: its lean (a share of the wind's drift),
- * its height (a share of SIGNAL.life), its turn off the wind (rad); its billows' reach sideways (a share of a puff's
- * size); and a burning column's foot, glowing (linear, the puffs in its lowest share HOT_FOOT). */
-const COLUMN_LOOK = { lean: [0.55, 1.45], tall: [0.8, 1.25], turn: 0.5, billow: 0.55 } as const;
-const HOT_FOOT = 0.1, EMBER = [0.42, 0.16, 0.05] as const;
-// (Smaller, thinner and shorter than it was, 50 s and a 40 s fade, 2 to 15 m, 0.9: a town's wrecks stood as one black
-// wall over half of it and its ring, the owner's shots of 2026-11-30. It marks the burn; the play stays readable.)
-const FIRE = { s: 25, fade: 15, puffs: 14, life: 8, rise: 6, from: 1.5, to: 9, density: 0.6, colour: [0.05, 0.045, 0.04], lights: 2, light: 0xff7a2e, strength: 260, reach: 28 } as const;
 
 /** `w` (0–1) eased in and out: a light's fade. */
 const smoothstepOf = (w: number) => w * w * (3 - 2 * w);
-
-/** A smoke screen as the picture is handed it (src/rules/smoke.ts Smoke): its centre, radius, when fired and until. */
-interface Screen { x: number; y: number; radius: number; t: number; until: number }
-/** A smoke screen's look: its puffs, their size (m, rising and full), how high the bank stands, m, how long it takes to
- * billow up and to thin away, s, a puff's roll, s, its density and its colour (linear: a white-grey, unlike the black
- * of a fire's column). */
-const SCREEN = { puffs: 44, from: 12, to: 30, high: 9, buildS: 3, fadeS: 8, rollS: 9, density: 0.8, colour: [0.62, 0.63, 0.62] } as const;
-
-/** A smoke pot: where (the area's frame, m), its smoke's colour (linear), its density and size over SIGNAL's (1 when
- * not given), whether a fire burns at its foot (a glow, and one of the fires' lights: an overrun roadblock's), and how
- * high over the ground its foot is, m (a burning house's roof: 0 when not given). */
-export interface Signal { x: number; y: number; colour: readonly number[]; density?: number; size?: number; isBurning?: boolean; z?: number }
-
-/** A puff placed by its caller (the anti-aircraft's flak, trails and bursts: aaReach.ts): where (z above sea level), its
- * size, m, its life share (0 to 1), its colour (linear), density and seed. */
-export interface LoosePuff { x: number; y: number; z: number; size: number; f: number; colour: readonly number[]; density: number; seed: number }
 
 /** The smoke layer: added to `scene`, updated each frame; `sun` the scene's sun (its direction lights the puffs);
  * `cuts` when a hurt enemy vehicle smokes and burns (balance.json column.hurt: hurtSmoke.ts). */
@@ -139,19 +109,9 @@ export function smoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.Direct
   /** A hurt enemy vehicle's stream (hurtSmoke.ts), left behind its deck as it drives, and, burning, its deck's fire
    * (a glow at `g`, and a light's place in `fires`); the glows' count after. */
   const hurt = (u: UnitPose, time: number, camera: THREE.Camera, g: number, fires: { x: number; y: number; z: number; heat: number; dist: number }[]) => {
-    const stage = hurtStageOf(u.health, u.side, cuts);
-    if (stage === 'none') return g;
-    const look = HURT[stage], key = u.x * 0.37 + u.y * 0.71, id = sineHash(u.number, 7);
-    for (let k = 0; k < look.puffs; k++) {
-      // (Each puff's phase from the clock and the vehicle's own seed, not where it is: it drives, the stream must not jump.)
-      const phase = (time / look.life + k / look.puffs + id) % 1, a = phase * look.life;
-      deckAt(u, a, deck);
-      const ground = heightAt(deck[0]!, deck[1]!), size = (look.from + (look.to - look.from) * Math.sqrt(phase)) * (0.8 + 0.4 * sineHash(id, k));
-      puff(deck[0]! + WIND[0] * a, deck[1]! + WIND[1] * a, ground + 1.5 + look.rise * a * (1 - phase * 0.35), size, phase * HURT.fade, look.colour, look.density, sineHash(id, k + 50), ground);
-    }
-    if (stage !== 'burning' || g >= 64) return g;
+    if (layHurtStream(u, time, cuts, heightAt, deck, puff) !== 'burning' || g >= 64) return g;
     deckAt(u, 0, deck);
-    const ground = heightAt(deck[0]!, deck[1]!), flick = 0.75 + 0.25 * Math.sin(time * 19 + key) * Math.sin(time * 8.1 + key * 2);
+    const key = u.x * 0.37 + u.y * 0.71, ground = heightAt(deck[0]!, deck[1]!), flick = 0.75 + 0.25 * Math.sin(time * 19 + key) * Math.sin(time * 8.1 + key * 2);
     m.compose(p.set(deck[0]!, ground + DECK_FIRE.lift, -deck[1]!), camera.quaternion, s.setScalar(DECK_FIRE.size * (1 + 0.3 * flick)));
     glows.setMatrixAt(g, m);
     glowAmt[g] = flick * DECK_FIRE.glow;

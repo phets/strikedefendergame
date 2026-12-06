@@ -22,7 +22,8 @@
 
 import type { AaPose, Xyz } from '../view';
 import type { FxExtra } from './flightFx';
-import { WIND, type LoosePuff } from './smoke';
+import { WIND } from './smokeTuning';
+import type { LoosePuff } from './smokeTypes';
 import type { HeightFn, MetresPerPx } from '../types';
 
 /** A gun's searching bursts: how many streams at once (their bearings spread round it) and the period between one

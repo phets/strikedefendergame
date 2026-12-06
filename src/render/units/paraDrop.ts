@@ -20,7 +20,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, positionLocal, sin, time, vec3 } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
-import type { LoosePuff } from './smoke';
+import type { LoosePuff } from './smokeTypes';
 import type { HeightFn, MetresPerPx } from '../types';
 
 /** A point of the area, m (x east, y north, z up: above sea level). */

@@ -20,7 +20,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, vec3 } from 'three/tsl';
 import type { BurstPose, UnitPose, Xyz } from '../view';
-import type { LoosePuff } from './smoke';
+import type { LoosePuff } from './smokeTypes';
 import { announceNearMiss } from '../nearMiss';
 import { uploadUsed } from '../uploadUsed';
 import { partOf, partScale, wreckParts, type PartName, type WreckParts } from './wreckParts';

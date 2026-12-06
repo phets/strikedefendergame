@@ -12,6 +12,9 @@
  */
 
 import type { UnitPose } from '../standin/units';
+import { sineHash } from '../hash';
+import type { HeightFn } from '../types';
+import { WIND } from './smokeTuning';
 
 /** The cut points, a share of a vehicle's hit points (balance.json column.hurt). */
 export interface HurtCuts { smokeBelow: number; burnBelow: number }
@@ -46,6 +49,26 @@ export function hurtStageOf(health: number, side: UnitPose['side'], cuts: HurtCu
   if (side === 'ours' || health <= 0) return 'none';
   if (health < cuts.burnBelow) return 'burning';
   return health < cuts.smokeBelow ? 'smoking' : 'none';
+}
+
+/** Lays a puff as smoke.ts does: at (x, y, z), `size` m, its life share `f`, its colour and density, its seed, over
+ * the ground at `ground` (its shadow's). */
+type PuffFn = (x: number, y: number, z: number, size: number, f: number, colour: readonly number[], density: number, seed: number, ground: number) => void;
+
+/** Lays hurt vehicle `u`'s stream at `time` (left behind its deck as it drives, leaning downwind) with `puff`, on the
+ * ground `heightAt`; `deck` a scratch [x, y]. Returns its stage (a burning one has a fire on its deck too: smoke.ts). */
+export function layHurtStream(u: UnitPose, time: number, cuts: HurtCuts, heightAt: HeightFn, deck: number[], puff: PuffFn): HurtStage {
+  const stage = hurtStageOf(u.health, u.side, cuts);
+  if (stage === 'none') return stage;
+  const look = HURT[stage], id = sineHash(u.number, 7);
+  for (let k = 0; k < look.puffs; k++) {
+    // (Each puff's phase from the clock and the vehicle's own seed, not where it is: it drives, the stream must not jump.)
+    const phase = (time / look.life + k / look.puffs + id) % 1, a = phase * look.life;
+    deckAt(u, a, deck);
+    const ground = heightAt(deck[0]!, deck[1]!), size = (look.from + (look.to - look.from) * Math.sqrt(phase)) * (0.8 + 0.4 * sineHash(id, k));
+    puff(deck[0]! + WIND[0] * a, deck[1]! + WIND[1] * a, ground + 1.5 + look.rise * a * (1 - phase * 0.35), size, phase * HURT.fade, look.colour, look.density, sineHash(id, k + 50), ground);
+  }
+  return stage;
 }
 
 /** The place puff `k`'s born (its deck, `age` s ago as it drove: behind it along its heading by HURT.trail of the way it
