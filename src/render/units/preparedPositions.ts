@@ -24,7 +24,7 @@ const MAX = 16;
 
 /** The prepared positions' layer: the model at `url` added to `scene` MAX times, hidden until a spot is given;
  * `surfaceAt` the drawn ground. */
-export async function preparedPositions(scene: THREE.Scene, url: string, surfaceAt: HeightFn) {
+export async function createPreparedPositions(scene: THREE.Scene, url: string, surfaceAt: HeightFn) {
   let source: THREE.Object3D | null = null;
   try { source = (await createGltfLoader().loadAsync(url)).scene; } catch (e) { console.warn(`the prepared position did not load: ${String(e)}`); }
   const length = ((source?.children[0]?.userData as { size?: { length: number } } | undefined)?.size?.length) ?? 12.75;

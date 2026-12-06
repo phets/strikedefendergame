@@ -51,7 +51,7 @@ export const PATH_NODES = 2;
 const NO_TREE: TreeState = { standard: false, path: null, depth: 0 };
 
 /** The player's state of tree `t` (none bought when the progress has none). */
-export const stateOf = (g: Pick<Progress, 'trees'>, t: UnitTree): TreeState => g.trees?.[t.asset] ?? NO_TREE;
+export const treeStateOf = (g: Pick<Progress, 'trees'>, t: UnitTree): TreeState => g.trees?.[t.asset] ?? NO_TREE;
 
 /** The nodes owned in state `s` of tree `t`: the standard, then the chosen path's first `depth`. */
 function ownedNodes(t: UnitTree, s: TreeState): TreeNode[] {
@@ -90,7 +90,7 @@ export function treeViewOf(t: UnitTree, s: TreeState, money: number): TreeView {
 /** The progress after buying the next node of tree `t` on path `on` (the standard while it is not had, whatever
  * `on`): unchanged when there is none or the currency does not pay for it. */
 export function buyNode(g: Progress, t: UnitTree, on: 'a' | 'b'): Progress {
-  const s = stateOf(g, t), path = t.paths.find(p => p.id === on)!;
+  const s = treeStateOf(g, t), path = t.paths.find(p => p.id === on)!;
   const node = s.standard ? nextOn(s, path) : t.standard;
   if (!node || g.currency < node.price) return g;
   const after: TreeState = !s.standard ? { ...s, standard: true } : { standard: true, path: on, depth: s.path ? s.depth + 1 : 1 };
@@ -100,7 +100,7 @@ export function buyNode(g: Progress, t: UnitTree, on: 'a' | 'b'): Progress {
 /** The progress after refitting tree `t` to its other path, restarted at its first node: unchanged with no path
  * chosen, an other path with no node, or not enough currency. */
 export function refit(g: Progress, t: UnitTree): Progress {
-  const s = stateOf(g, t), price = refitPrice(t, s);
+  const s = treeStateOf(g, t), price = refitPrice(t, s);
   const to = t.paths.find(p => p.id !== s.path)!;
   if (!s.path || !to.nodes.length || g.currency < price) return g;
   return { ...g, currency: g.currency - price, trees: { ...g.trees, [t.asset]: { ...s, path: to.id, depth: 1 } } };
@@ -110,7 +110,7 @@ export function refit(g: Progress, t: UnitTree): Progress {
  * the tree's order, and the fielding price raised by its nodes'. */
 export function withTrees(b: Balance, trees: readonly UnitTree[], g: Pick<Progress, 'trees'>): Balance {
   const assets = b.assets.map(a => {
-    const t = trees.find(q => q.asset === a.id), owned = t ? ownedNodes(t, stateOf(g, t)) : [];
+    const t = trees.find(q => q.asset === a.id), owned = t ? ownedNodes(t, treeStateOf(g, t)) : [];
     const row = owned.reduce((r, q) => Object.entries(q.set ?? {}).reduce((s, [p, v]) => setIn(s, p, v), r), a);
     const raise = owned.reduce((n, q) => n + (q.fielding ?? 0), 0);
     return raise && row.price !== undefined ? { ...row, price: row.price + raise } : row;

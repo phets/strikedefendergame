@@ -62,7 +62,7 @@ export interface Chapter {
 }
 
 /** The stars of a mission played (choice 1): `met` is whether each of its conditions was met (src/rules/stars.ts
- * `starsOf`). Nothing for a mission lost. */
+ * `metStarsOf`). Nothing for a mission lost. */
 export function starsEarned(r: OuterRules, won: boolean, met: readonly boolean[]): boolean[] {
   if (r.stars === 'winIsFirst') return won ? [true, ...met] : [false, ...met.map(() => false)];
   if (!won) return met.map(() => false);

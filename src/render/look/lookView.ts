@@ -103,7 +103,7 @@ type LookView = View & { inset: Inset; gpuMs(): number | null; gpuPasses(): Pass
  * (lookScene.ts) with the battle's layers over it (view/battleLayers.ts), its shaders built before it is handed back
  * (behind another screen, a slice a frame: `options.behind`). */
 export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<LookView> {
-  const behind = !!options.behind, signal = options.signal;
+  const isBehind = !!options.behind, signal = options.signal;
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
   // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
   // (The page's renderer when it hands one, src/game/gpu.ts: kept when the view is freed.)
@@ -111,10 +111,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const renderer = options.renderer ?? new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !!options.timestamps, powerPreference: 'high-performance' });
   // (Behind another screen the canvas's size is that screen's: a resize clears the canvas. The view sizes it on its
   // first frame, `isSizing`.)
-  let isSizing = !behind;
+  let isSizing = !isBehind;
   // (Behind another screen, the renderer's settings are that screen's too, the view's own put on only round its own
   // work: rendererSettings.ts.)
-  const swap = rendererSettings(renderer, behind);
+  const swap = rendererSettings(renderer, isBehind);
   if (isSizing) {
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
@@ -139,11 +139,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     camera.updateMatrixWorld();
     signal?.throwIfAborted();
     // (Behind another screen nothing is drawn: the canvas is that screen's.)
-    if (!behind) await draw();
+    if (!isBehind) await draw();
     report.firstPicture ??= Math.round(performance.now() - t0);
   };
   // Behind another screen the scene is built a slice a frame (src/game/worldBuild.ts frameSlicer, the Architect's).
-  const slicer = behind ? frameSlicer(signal ?? new AbortController().signal) : null;
+  const slicer = isBehind ? frameSlicer(signal ?? new AbortController().signal) : null;
   const progress = options.onProgress ?? (() => {});
   // (The build's share done: each stage's mark, and between marks a creep a slice of the build, short of the next.)
   let built = 0, nextMark = BUILD_MARKS[0]!.at;
@@ -167,15 +167,15 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
   // (The drawn ground, and over a pontoon bridge its deck: what crosses rides on it, pontoons.ts.)
-  const groundAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
+  const drawnGroundAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
   let deckAt: (x: number, y: number) => number | null = () => null;
-  const heightAt = (x: number, y: number) => deckAt(x, y) ?? groundAt(x, y);
+  const heightAt = (x: number, y: number) => deckAt(x, y) ?? drawnGroundAt(x, y);
   // The marks' ground (their faint test under trees and roofs), a slice a frame behind another screen.
   if (look.marks) await look.marks.layer.setGround(heightAt, step ?? undefined);
   // The battle's layers over the world, in the order a frame updates them (battleLayers.ts).
   let picks: PickHandlers | null = null;
   const layers = await createBattleLayers({
-    renderer, canvas, area, look, camera, heightAt, groundAt, positions: options.positions ?? [], report,
+    renderer, canvas, area, look, camera, heightAt, groundAt: drawnGroundAt, positions: options.positions ?? [], report,
     setDeckAt: d => { deckAt = d; },
     mark: name => { stages[name] = Math.round(performance.now() - t0); },
     checkAborted: () => signal?.throwIfAborted(),
@@ -215,7 +215,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const keyed = new WeakSet<THREE.Material>();
   /** Whether the shadow maps stand this frame (nothing moved): G4. */
   const stillShadows = createShadowWatch(scene, camera, look.sun);
-  let inFlight = false, lastGpu: number | null = null, lastPasses: PassTimes = {};
+  let isInFlight = false, lastGpu: number | null = null, lastPasses: PassTimes = {};
   /** The GPU's time per pass (passTimes.ts), named only while timestamps are tracked. */
   const passes = createPassTimer(renderer);
   if ((renderer.backend as unknown as { trackTimestamp?: boolean }).trackTimestamp) passes.install();
@@ -431,7 +431,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // One frame in flight at a time (the post chain renders asynchronously): a draw asked for meanwhile changes nothing,
       // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
       // owner at 3 fps: "the symbology lags the 3d view").
-      if (inFlight) return;
+      if (isInFlight) return;
       // (The sun's cascades, made on its first draw, kept to the shadows' setting: setSunShadows does nothing when they are.)
       const held = settings.state().settings;
       setSunShadows(look.sun, held.shadows, stillShadows.isStill(held));
@@ -449,7 +449,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // (The layers' JavaScript this frame, ms, for the measure.)
       report.cpuMs = +(performance.now() - now).toFixed(2);
       stages.firstCpu ??= Math.round(performance.now() - now);
-      inFlight = true;
+      isInFlight = true;
       // The camera this frame is drawn with: the one on the screen once it is shown (project, groundAt, metresPerPx).
       rig.sending();
       // (The draws counted over the frame's every pass, for the measures: window.__look.draws.)
@@ -463,7 +463,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       look.marks?.layer.end(camera, rig.rect.width, rig.rect.height);
       const rendered = look.render();
       renderer.setRenderTarget(null);
-      void rendered.then(() => { fader.show(); rig.shown(); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW_FRAME_MS && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => layers.win?.renderPicture()).finally(() => { inFlight = false; readGpu(); });
+      void rendered.then(() => { fader.show(); rig.shown(); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW_FRAME_MS && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => layers.win?.renderPicture()).finally(() => { isInFlight = false; readGpu(); });
     },
     resize(width, height) {
       if (isSizing) renderer.setSize(width, height, false);
@@ -595,9 +595,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (The small instanced meshes' matrices in storage buffers, before their shaders are built: storageInstances.ts.)
   report.storageInstances = storageInstances(scene) + storageInstances(look.overlay.scene);
   steadyShadowKeys(scene, keyed);
-  if (behind) await warmBehind(); else for (const k of [warmFrom]) { applyRung(rungOf(k), rungOf(k).scale, k); await warmUp(scene, () => look.render()); }
+  if (isBehind) await warmBehind(); else for (const k of [warmFrom]) { applyRung(rungOf(k), rungOf(k).scale, k); await warmUp(scene, () => look.render()); }
   settings.reapply();
-  if (behind) { stages.warm = Math.round(performance.now() - t0); return view; }
+  if (isBehind) { stages.warm = Math.round(performance.now() - t0); return view; }
   // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
   // GPU's side after the draws are sent, and the first frames of play waited seconds for them.
   await look.render();

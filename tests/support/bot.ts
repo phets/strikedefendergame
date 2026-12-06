@@ -45,7 +45,7 @@ import { callEarly } from '../../src/rules/earlyCall';
 import type { Condition } from '../../src/rules/stars';
 import type { Tally } from '../../src/rules/tally';
 import { isFree, isHeld } from '../../src/rules/ground';
-import { aimsOf, layPattern, offset, sizeOf, type XY } from '../../src/rules/pattern';
+import { aimsOf, layPattern, offset, patternSizeOf, type XY } from '../../src/rules/pattern';
 import { isStanding } from '../../src/rules/buildings';
 import { createRng } from '../../src/rules/rng';
 import { placeAlong } from '../../src/rules/road';
@@ -97,7 +97,7 @@ function strikeAt(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle
 function strikeAlong(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle, order: Order): boolean {
   const shape = w.pattern.shape;
   if (w.guided || (shape !== 'strafe' && shape !== 'stick' && shape !== 'cluster' && shape !== 'barrage')) return strikeReading(s, b, a, w, v, order);
-  const t = w.toImpact, back = sizeOf(w.pattern) / Math.max(1, b.column.speed);
+  const t = w.toImpact, back = patternSizeOf(w.pattern) / Math.max(1, b.column.speed);
   return order(a, w, seenIn(s, b, v, t), seenIn(s, b, v, t - back));
 }
 

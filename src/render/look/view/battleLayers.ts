@@ -47,11 +47,11 @@ import { createDebris } from '../../units/debris';
 import { createGunFire } from '../../units/gunFire';
 import { createRecognitionPanels } from '../../units/recognitionPanels';
 import { createParaDrop } from '../../units/paraDrop';
-import { preparedPositions } from '../../units/preparedPositions';
+import { createPreparedPositions } from '../../units/preparedPositions';
 import { createAircraftLayer } from '../../standin/aircraft';
 import { createLookAircraft } from '../../units/lookAircraft';
 import { createBlobShadows } from '../../units/blobShadows';
-import { staticSun } from '../staticSun';
+import { createStaticSun } from '../staticSun';
 import { createAircraftWindowHost } from './aircraftWindowHost';
 import { hasFlag, textFlag } from '../../core/flags';
 import balance from '../../../balance.json';
@@ -175,9 +175,9 @@ export async function createBattleLayers(c: LayerContext) {
   // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
   const panels = createRecognitionPanels(scene, heightAt);
   // (The paratroopers' canopies, chutes and occupied kits: src/render/units/paraDrop.ts.)
-  const para = await createParaDrop(scene, heightAt, (x, y) => look.roofTopAt(x, y)).catch(e => { console.error(e); return null; });
+  const paraDrops = await createParaDrop(scene, heightAt, (x, y) => look.roofTopAt(x, y)).catch(e => { console.error(e); return null; });
   // The prepared positions themselves (3D MODELS' scrape, at each spot, empty or filled).
-  const spots = await preparedPositions(scene, new URL('../../../../packed/positions/position.glb', import.meta.url).href, heightAt);
+  const preparedSpots = await createPreparedPositions(scene, new URL('../../../../packed/positions/position.glb', import.meta.url).href, heightAt);
   // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
   // those known at the start made with the view (and built before the shaders are), any other on its first draw.
   const posts = new Map<string, ReturnType<typeof createCommandPost>>();
@@ -203,7 +203,7 @@ export async function createBattleLayers(c: LayerContext) {
   // (Water by the area's land classes, the rules' own grid: a blast or a piece there makes spray or sinks, never burns.)
   const isWater = (x: number, y: number) => { const k = area.classAt(x, y); return k === LAND.lake || k === LAND.sea || k === LAND.pond; };
   // (`?slick=always`: every vehicle knocked out at the water spills a burning slick, for pictures; petrolSlick.ts.)
-  const boom = createBooms(scene, heightAt, sheets, isWater, textFlag('slick') === 'always' ? 1 : undefined);
+  const booms = createBooms(scene, heightAt, sheets, isWater, textFlag('slick') === 'always' ? 1 : undefined);
   // The battle's destructible bridges as structures, standing or fallen (bridgeSpans.ts), the road paint under their decks
   // left out (hardEdges.ts).
   const spans = createBridgeSpans(scene, new URL('../../../../packed/landmarks', import.meta.url).href, paintRoad);
@@ -217,8 +217,8 @@ export async function createBattleLayers(c: LayerContext) {
   // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
   // (The near miss thrown in the game now that its chunk is a real wreck part; `?nearmiss=0` turns it off. Its parts
   // loaded before the warm-up, so their shader is built behind the loading screen.)
-  const bits = createDebris(scene, heightAt, textFlag('nearmiss') !== '0', undefined, isWater);
-  await bits.ready;
+  const debris = createDebris(scene, heightAt, textFlag('nearmiss') !== '0', undefined, isWater);
+  await debris.ready;
   // The attack aircraft in the world by their packed models, in place of the arrowhead (main camera only: the window's
   // camera draws its own). Every packed aircraft model, by its id (packed/aircraft/<id>.glb): a type without one keeps
   // the arrowhead.
@@ -226,29 +226,29 @@ export async function createBattleLayers(c: LayerContext) {
   const aircraft3d = await createLookAircraft(scene, aircraftUrls, 1, look.sun);
   c.mark('aircraft');
   // The laptop's rungs' shadows: the sun's drawn once over the patch, the vehicles' as ovals (quality.ts staticShadows).
-  const still = staticSun(scene, look.sun, look.patch.box, heightAt), blobs = createBlobShadows(scene, heightAt, new THREE.Vector3().subVectors(look.sun.position, look.sun.target.position).normalize());
+  const staticShadows = createStaticSun(scene, look.sun, look.patch.box, heightAt), blobShadows = createBlobShadows(scene, heightAt, new THREE.Vector3().subVectors(look.sun.position, look.sun.target.position).normalize());
   c.camera.layers.enable(1);
   // The attack aircraft's window (a trial, aircraftWindowHost.ts), in a build that asks for it.
-  const win = await createAircraftWindowHost(c.renderer, c.canvas, look, c.camera, heightAt, () => c.picks());
+  const aircraftWindow = await createAircraftWindowHost(c.renderer, c.canvas, look, c.camera, heightAt, () => c.picks());
 
   const list: BattleLayer[] = [
     { name: 'guns', update: f => guns.update(f.s.aircraft, f.s.clock.time, f.metresPerPx), restart: () => guns.restart() },
-    { name: 'booms', update: f => boom.update(f.s.marks, f.s.units, f.s.clock.time, f.camera, f.s.clock.isPaused, guns.starts()), setQuality: r => boom.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full'), dispose: () => boom.dispose() },
-    { name: 'debris', update: f => bits.update(f.s.marks, f.s.units, f.s.clock.time, f.camera, f.s.clock.isPaused), setQuality: r => bits.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full'), dispose: () => bits.dispose() },
+    { name: 'booms', update: f => booms.update(f.s.marks, f.s.units, f.s.clock.time, f.camera, f.s.clock.isPaused, guns.starts()), setQuality: r => booms.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full'), dispose: () => booms.dispose() },
+    { name: 'debris', update: f => debris.update(f.s.marks, f.s.units, f.s.clock.time, f.camera, f.s.clock.isPaused), setQuality: r => debris.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full'), dispose: () => debris.dispose() },
     // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
-    { name: 'shake', update: f => c.shake(boom.shake(), boom.punch(), f.s) },
+    { name: 'shake', update: f => c.shake(booms.shake(), booms.punch(), f.s) },
     { name: 'unit fire', update: f => fire.update(f.s.unitShots ?? [], f.s.clock.time), restart: () => fire.restart() },
     { name: 'units', update: f => units.update(f.s.units, f.metresPerPx, f.s.clock.time, fire.isRaised), setQuality: r => units.setCastShadow(!r.staticShadows), dispose: () => units.dispose() },
     { name: 'panels', update: f => panels.update(f.s.prepared ?? [], f.s.units, f.metresPerPx, units.deckOf) },
     {
       name: 'paratroopers',
       update: f => {
-        para?.update(f.s.para?.drops ?? [], f.s.para?.cloths ?? [], f.s.para?.held ?? [], f.s.clock.time, f.metresPerPx, f.s.para?.nests ?? []);
-        report.para = { ...(para?.group.userData.report ?? {}), loaded: !!para, inScene: !!para?.group.parent };
+        paraDrops?.update(f.s.para?.drops ?? [], f.s.para?.cloths ?? [], f.s.para?.held ?? [], f.s.clock.time, f.metresPerPx, f.s.para?.nests ?? []);
+        report.para = { ...(paraDrops?.group.userData.report ?? {}), loaded: !!paraDrops, inScene: !!paraDrops?.group.parent };
       },
     },
-    { name: 'prepared positions', update: f => spots.update(f.s.prepared ?? [], f.metresPerPx) },
-    { name: 'blob shadows', update: f => blobs.update(f.s.units), setQuality: r => blobs.setOn(r.staticShadows), dispose: () => blobs.dispose() },
+    { name: 'prepared positions', update: f => preparedSpots.update(f.s.prepared ?? [], f.metresPerPx) },
+    { name: 'blob shadows', update: f => blobShadows.update(f.s.units), setQuality: r => blobShadows.setOn(r.staticShadows), dispose: () => blobShadows.dispose() },
     {
       // The enemy's pins and finding rings on theirs only (ours are marked by their panel).
       name: 'markers',
@@ -260,7 +260,7 @@ export async function createBattleLayers(c: LayerContext) {
     {
       // (The arrays reused, emptied and filled again, so a frame allocates none.)
       name: 'gathered effects',
-      update: ({ bus: { extra } }) => { for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); } },
+      update: ({ bus: { extra } }) => { for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...booms.extra[k], ...guns.extra[k]); } },
     },
     {
       // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke; the props
@@ -285,7 +285,7 @@ export async function createBattleLayers(c: LayerContext) {
       update: ({ camera, bus: { allFires } }) => {
         allFires.length = 0;
         for (const f of look.collapses?.fires ?? NO_FIRES) allFires.push(f);
-        for (const f of boom.fires) allFires.push(f);
+        for (const f of booms.fires) allFires.push(f);
         flames.update(allFires, performance.now() / 1000, camera);
       },
     },
@@ -303,7 +303,7 @@ export async function createBattleLayers(c: LayerContext) {
       name: 'smoke',
       update: ({ s, camera, bus: { loose, postSignals } }) => {
         loose.length = 0;
-        loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(s.clock.time));
+        loose.push(...reach.puffs, ...fire.puffs, ...booms.puffs, ...debris.puffs, ...(paraDrops?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(s.clock.time));
         smokes.update(s.marks, s.clock.time, camera, s.units, postSignals, loose, s.smokes ?? []);
         // (For the checks: the smoke screens standing, and the first one's centre.)
         report.screens = s.smokes?.length ? [s.smokes.length, Math.round(s.smokes[0]!.x), Math.round(s.smokes[0]!.y), s.smokes[0]!.t] : 0;
@@ -316,7 +316,7 @@ export async function createBattleLayers(c: LayerContext) {
     { name: 'aircraft', update: f => aircraft3d.update(f.s, f.metresPerPx), setQuality: r => { aircraft3d.setCastShadow(!r.staticShadows); aircraft3d.setShowOff(r.showOff); }, dispose: () => aircraft3d.dispose() },
     // (The roadblocks' tracer drawn as the guns' fire; the anti-aircraft's searching rounds and ranging trails added.)
     { name: 'what flies', update: ({ s, camera, metresPerPx, bus }) => flightEffects.update(bus.postFire.length ? { ...s, aaGuns: [...s.aaGuns, ...bus.postFire] } : s, camera, metresPerPx, bus.extra), restart: () => flightEffects.restart(), dispose: () => flightEffects.dispose() },
-    ...(win ? [win.layer] : []),
+    ...(aircraftWindow ? [aircraftWindow.layer] : []),
     // (No sphere of a flash: the explosions draw theirs.)
     { name: 'ground marks', update: f => marks.update(f.bus.theirs, [], f.s.marks, f.s.clock.time, f.metresPerPx), dispose: () => marks.dispose() },
     // (The woods scorched by the landed bursts: the picture only, from the same record, so a replay draws the same.)
@@ -326,16 +326,16 @@ export async function createBattleLayers(c: LayerContext) {
     list,
     bus,
     /** The explosions (their exposure dip for the picture's mood). */
-    boom,
+    boom: booms,
     /** The vehicles' oval shadows (shown on the sand table). */
-    blobs,
+    blobs: blobShadows,
     /** The sun's shadows drawn once (the laptop's rungs and the sand table). */
-    still,
+    still: staticShadows,
     /** The explosion bench (dev only), or null. */
     bench,
     /** The posts moved to the start's positions (built before the shaders are). */
     updatePosts,
     /** The aircraft's window (a trial), drawn after each frame, or null. */
-    win,
+    win: aircraftWindow,
   };
 }

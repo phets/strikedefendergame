@@ -22,7 +22,7 @@ export type Bakes = Record<Archetype, { variants: GLTF[]; size: BakeSize; bands:
 export async function loadBakes(dir: string, trim?: Trim): Promise<Bakes> {
   const entries = await Promise.all(ARCHETYPES.map(async name => {
     const variants = await Promise.all(['a', 'b', 'c'].map(v => createGltfLoader().loadAsync(`${dir}/${name}_${v}.glb`)));
-    return [name, { variants, size: sizeOf(variants[0]!.scene), bands: trim ? bandsOf(trim, houseUvs(variants[0]!.scene)) : NO_BANDS }] as const;
+    return [name, { variants, size: bakeSizeOf(variants[0]!.scene), bands: trim ? bandsOf(trim, houseUvs(variants[0]!.scene)) : NO_BANDS }] as const;
   }));
   // (The most bones of any bake: every skeleton padded to it, one skinned shader for all.)
   let bones = 0;
@@ -47,7 +47,7 @@ export function houseUvs(scene: THREE.Object3D): number[] {
 
 /** A bake's standing size: the box of its meshes at rest (three's axes). A skinned mesh's box with its bones at rest
  * (its bind matrices carry the meshopt quantisation's scale: its raw vertices' box is in quantised units). */
-export function sizeOf(scene: THREE.Object3D): BakeSize {
+export function bakeSizeOf(scene: THREE.Object3D): BakeSize {
   scene.updateMatrixWorld(true);
   const box = new THREE.Box3(), part = new THREE.Box3();
   scene.traverse(o => {

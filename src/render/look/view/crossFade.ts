@@ -38,8 +38,8 @@ export function createCrossFade(renderer: THREE.WebGPURenderer, report: Record<s
   // (Its strength a uniform of its own: the material's opacity, set between frames, did not reach the quad's draw.)
   const fadeLeft = uniform(1);
   // (A new fade, the next battle's, waits for its own end.)
-  let landed = false;
-  const land = () => { if (landed || fade.quad) return; landed = true; emitStrike('strike:landed', { at: performance.now() }); };
+  let hasLanded = false;
+  const land = () => { if (hasLanded || fade.quad) return; hasLanded = true; emitStrike('strike:landed', { at: performance.now() }); };
   const copy = { target: new THREE.RenderTarget(1, 1), opacity: uniform(1), quad: null as THREE.QuadMesh | null };
   {
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
@@ -85,7 +85,7 @@ export function createCrossFade(renderer: THREE.WebGPURenderer, report: Record<s
     fade.quad = new THREE.QuadMesh(fade.material);
     fade.at = NaN;
     fade.seconds = seconds;
-    landed = false;
+    hasLanded = false;
   };
   return {
     battleTarget() {
