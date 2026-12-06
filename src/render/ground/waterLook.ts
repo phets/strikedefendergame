@@ -18,7 +18,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { cameraPosition, cos, dot, float, Fn, fwidth, If, max, mix, mx_noise_float, normalize, positionWorld, reflect, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl';
-import { sunDirection } from '../look/sun';
+import { sunDirection } from '../core/sun';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;

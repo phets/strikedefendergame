@@ -7,10 +7,10 @@
  * @module
  */
 
-import { vertexNormalsInPieces, type Pieces } from '../look/paced';
+import { vertexNormalsInPieces, type Pieces } from '../core/paced';
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, float, fract, mx_noise_float, positionWorld, screenCoordinate, sin, smoothstep, vec3 } from 'three/tsl';
-import { BATTLE_LOOK, paintTree } from '../look/battleLook';
+import { BATTLE_LOOK, paintTree } from '../core/battleLook';
 import type { Box, LandGrid } from './areaForest';
 import { slopeShadeAt } from './slopeShade';
 import { charred, scorchAt } from './scorch';
@@ -19,7 +19,7 @@ import { charred, scorchAt } from './scorch';
 const CANOPY = 22, FOREST = 2;
 
 /** The hull over `box` of grid `g`, `sink` m below its heights (as the backdrop), faded in from `from` m (a uniform:
- * the stand-ins' reach, which grows with the camera's height). Built in pieces (src/render/look/paced.ts): a yield
+ * the stand-ins' reach, which grows with the camera's height). Built in pieces (src/render/core/paced.ts): a yield
  * every few rows and through its normals. */
 export function* canopyHullInPieces(g: LandGrid, box: Box, sink: number, from: THREE.UniformNode<'float', number>): Pieces<THREE.Mesh> {
   const i0 = Math.max(0, Math.floor((box.x0 - g.x0) / g.step)), i1 = Math.min(g.nx - 1, Math.ceil((box.x0 + box.w - g.x0) / g.step));

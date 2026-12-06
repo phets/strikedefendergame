@@ -16,11 +16,11 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, fract, mx_noise_float, smoothstep, texture, vec2, vec3, float } from 'three/tsl';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 import type { WallFoot } from './houseTypes';
 import { sharedGeometry } from '../disposeScene';
 import { hideInstance } from '../hideInstance';
-import { boundingSphereInPieces, paced, type Pieces, type Step } from '../look/paced';
+import { boundingSphereInPieces, paced, type Pieces, type Step } from '../core/paced';
 import { createRng } from '../../rules/rng';
 import type { HeightFn } from '../types';
 

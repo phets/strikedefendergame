@@ -1,5 +1,5 @@
 /**
- * The chapter screen's and the battle view's reach into three's renderer (a video game's map room and battle, src/render/look/rendererInternals.ts), on a
+ * The chapter screen's and the battle view's reach into three's renderer (a video game's map room and battle, src/render/core/rendererInternals.ts), on a
  * fake renderer: the pipelines made in the background while a draw runs and the renderer's own way put back after it,
  * even when the draw throws; the node frame moved on; the GPU's queue waited for.
  *
@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type * as THREE from 'three/webgpu';
-import { collectingPipelines, gpuIdle, keepPipelines, nextNodeFrame } from '../src/render/look/rendererInternals';
+import { collectingPipelines, gpuIdle, keepPipelines, nextNodeFrame } from '../src/render/core/rendererInternals';
 
 /** A renderer with only the private parts the screen reads: each pipeline asked for is logged with where its promise
  * went (null: built at once, three's own way). */

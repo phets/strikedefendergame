@@ -9,10 +9,10 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 import { houseShapesInPieces } from './houseShapes';
 import type { Footprint, HousePaint, Shapes, Trim } from './houseTypes';
-import { boundingSphereInPieces, paced, type Pieces, type Step } from '../look/paced';
+import { boundingSphereInPieces, paced, type Pieces, type Step } from '../core/paced';
 import { hiddenHouses, houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
 import { wallFoot } from './wallFoot';
 import { hideInstance } from '../hideInstance';

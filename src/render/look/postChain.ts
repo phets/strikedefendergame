@@ -21,12 +21,12 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 // The grade's numbers are shared with the chapter screen's sand table (grade.ts: rich but natural, not acid meadows and
 // orange roofs).
-import { GRADE, graded as gradeOf } from './grade';
-import { BATTLE_LOOK, lampPool, lookGrade, tiltShifted } from './battleLook';
+import { GRADE, graded as gradeOf } from '../core/grade';
+import { BATTLE_LOOK, lampPool, lookGrade, tiltShifted } from '../core/battleLook';
 import { glareOf, glowOutput } from './glare';
 import type { MarkGpu } from '../marks/markLayer';
 import { marksOver, type MarkUniforms } from '../marks/markNode';
-import { tuned } from './flags';
+import { tuned } from '../core/flags';
 import { postMood } from './postMood';
 import { mirrored } from './waterMirror';
 

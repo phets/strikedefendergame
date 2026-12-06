@@ -19,7 +19,7 @@
 
 import * as THREE from 'three/webgpu';
 import { atan, float, normalView, positionViewDirection, smoothstep, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
-import { gltfLoader, ktx2Loader } from '../look/ktx2';
+import { gltfLoader, ktx2Loader } from '../core/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
 import type { AssetView } from '../../game/hudModel';
 

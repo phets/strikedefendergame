@@ -22,7 +22,7 @@
 
 import * as THREE from 'three/webgpu';
 import { clamp, dot, float, max, mix, normalWorld, pow, smoothstep, texture, vec3 } from 'three/tsl';
-import { SUN } from '../look/sun';
+import { SUN } from '../core/sun';
 
 /** Painted metal: the model's roughness times `smooth` (never under `leastRough`), its metalness at least `metal`; the
  * sky probe's strength on it (`env`) and on a glass canopy (`glass`). */

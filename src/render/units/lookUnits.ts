@@ -19,7 +19,7 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, cameraFar, cameraNear, float, normalMap, normalView, positionView, positionViewDirection, texture, viewZToPerspectiveDepth } from 'three/tsl';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 import type { UnitPose } from '../view';
 import { linkLength, scrolledUv, trackRuns } from './trackScroll';
 import { uploadUsed } from '../uploadUsed';

@@ -15,9 +15,9 @@
 import * as THREE from 'three/webgpu';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
-import { GRADE } from './grade';
-import { tuned } from './flags';
-import { sunDirection } from './sun';
+import { GRADE } from '../core/grade';
+import { tuned } from '../core/flags';
+import { sunDirection } from '../core/sun';
 import { valleyHaze } from './depthHaze';
 
 /** The day's light set on `scene` round `focus` (three's axes): the sky, the sun with its shadows over `ground`, the

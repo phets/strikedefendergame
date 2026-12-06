@@ -236,7 +236,7 @@ export function smoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.Direct
       uploadUsed(flat.getAttribute('aShade') as THREE.InstancedBufferAttribute, n);
       uploadUsed(glowGeo.getAttribute('aGlow') as THREE.InstancedBufferAttribute, g);
     },
-    /** The picture's settings (src/render/look/quality.ts): how many fires light their surroundings, and whether
+    /** The picture's settings (src/render/core/quality.ts): how many fires light their surroundings, and whether
      * the puffs cast shadows on the ground. */
     setQuality(q: { lights: number; shadows: boolean }) { lightCount = Math.min(FIRE.lights, q.lights); lights.forEach(l => { l.visible = lightCount > 0; }); shadows.visible = q.shadows; },
     dispose() { scene.remove(mesh, shadows, glows, ...lights); for (const o of [geo, flat, glowGeo]) o.dispose(); for (const o of [mat, shadowMat, glowMat]) o.dispose(); },

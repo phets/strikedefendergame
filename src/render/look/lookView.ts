@@ -18,14 +18,14 @@
 
 import * as THREE from 'three/webgpu';
 import { texture, uniform } from 'three/tsl';
-import type { TableWorld } from './tableWorld';
+import type { TableWorld } from '../core/tableWorld';
 import { LAND, type Area } from '../../area/area';
 import { houseStages } from '../destruction/houseStages';
 import type { StagePose } from '../../contract/snapshot';
 import { houseFlames, type FirePoint } from '../units/houseFlames';
 import type { CameraState, FallenPose, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
-import { ktx2Loader } from './ktx2';
-import type { Place } from './patchFiles';
+import { ktx2Loader } from '../core/ktx2';
+import type { Place } from '../core/patchFiles';
 import { lookScene } from './lookScene';
 import { lookUnits } from '../units/lookUnits';
 import { groundMarks } from '../units/groundMarks';
@@ -51,23 +51,23 @@ import { preparedPositions } from '../units/preparedPositions';
 import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
-import { qualityHolder, RUNGS, type Rung } from './quality';
-import { loadGraphics, postKey, postVariants } from './graphicsSettings';
+import { qualityHolder, RUNGS, type Rung } from '../core/quality';
+import { loadGraphics, postKey, postVariants } from '../core/graphicsSettings';
 import { passTimer, type PassTimes } from './passTimes';
-import { shadowWatch } from './shadowWatch';
+import { shadowWatch } from '../core/shadowWatch';
 import { setSunShadows } from './daylight';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
 import { staticSun } from './staticSun';
 import { storageInstances } from './storageInstances';
-import { boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from './warmUp';
+import { boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
 import { disposeScene } from '../disposeScene';
 import { frameSlicer } from '../../game/worldBuild';
 import { aircraftWindow } from '../cards/aircraftWindow';
 import type { HudModel } from '../../game/hudModel';
 import balance from '../../balance.json';
-import { collectingPipelines, gpuIdle, keepPipelines } from './rendererInternals';
+import { collectingPipelines, gpuIdle, keepPipelines } from '../core/rendererInternals';
 import { emitStrike } from '../../contract/events';
 
 /** The renderer's settings that three keys what it draws to: a screen's own, kept apart from another's. */

@@ -8,11 +8,11 @@
  */
 import * as THREE from 'three/webgpu';
 import { startReport } from './report';
-import { ktx2Loader } from './ktx2';
+import { ktx2Loader } from '../core/ktx2';
 import { GEISA, lookScene, type PatchStep } from './lookScene';
 import { listenCamera } from '../../ui/camera';
 import type { CameraState } from '../view';
-import type { Place } from './patchFiles';
+import type { Place } from '../core/patchFiles';
 
 /** The three heights every step is pictured from: the camera's distance from Geisa's middle along its line of sight,
  * m, its angle above the ground, °, and its bearing from Geisa, ° from north. */

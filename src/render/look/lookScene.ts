@@ -9,7 +9,7 @@
 import { loadFaces } from '../marks/faces';
 import { markLayer, type MarkLayer } from '../marks/markLayer';
 import { markUniforms, type MarkUniforms } from '../marks/markNode';
-import { paced, vertexNormalsInPieces, type Pieces, type Step } from './paced';
+import { paced, vertexNormalsInPieces, type Pieces, type Step } from '../core/paced';
 import { freeScene } from './freeScene';
 
 import * as THREE from 'three/webgpu';
@@ -42,12 +42,12 @@ import { LANDMARK_SETS, isReplaced, landmarkSet } from '../houses/landmarkSet';
 import { landmarkFalls, landmarksOver, type Fallable, type LandmarkFalls } from '../destruction/landmarkFall';
 import { landmarkBakes } from '../destruction/landmarkBakes';
 import { KIT } from '../destruction/ruinPlan';
-import { gltfLoader } from './ktx2';
+import { gltfLoader } from '../core/ktx2';
 import type { LoosePuff } from '../units/smoke';
-import { steadyShadowPass } from './steadyShadowPass';
+import { steadyShadowPass } from '../core/steadyShadowPass';
 import { column } from '../units/column';
 import { tracks } from '../ground/tracks';
-import { DEFAULT_PLACE, placeFile, type Place } from './patchFiles';
+import { DEFAULT_PLACE, placeFile, type Place } from '../core/patchFiles';
 import balance from '../../balance.json';
 import { hedgesInPieces, plotTextures } from '../houses/gardens';
 import colorStrip from '../../../assets/ground/ground-color.jpg?url';
@@ -175,7 +175,7 @@ export interface PatchStep {
   /** The game's look view: the area's ground round the patch in its materials (farGround.ts), under depth haze
    * (depthHaze.ts), so the patch has no outline. */
   far?: boolean;
-  /** Where it is drawn: an area and its patch (src/render/look/patchFiles.ts); Geisa's when absent. */
+  /** Where it is drawn: an area and its patch (src/render/core/patchFiles.ts); Geisa's when absent. */
   place?: Place;
   /** Called as the scene is built, after each stage ('ground', 'trees', 'far', 'houses'), with its camera and a call that
    * draws a plain picture of what is built (without the trees' own meshes): the game's look view draws one at each, so

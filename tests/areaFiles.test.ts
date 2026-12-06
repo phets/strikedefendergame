@@ -1,5 +1,5 @@
 /**
- * The areas a video game carries, by id (src/area/areaFiles.ts, src/render/look/patchFiles.ts): every package's rule
+ * The areas a video game carries, by id (src/area/areaFiles.ts, src/render/core/patchFiles.ts): every package's rule
  * files and every patch's files are found by area and patch, Point Alpha with Geisa's patch by default, and a patch
  * other than Geisa's has no landmark and its own old town (src/render/houses/village.ts townOf).
  *
@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { areaFile, areaIds, DEFAULT_AREA } from '../src/area/areaFiles';
-import { DEFAULT_PLACE, placeFile } from '../src/render/look/patchFiles';
+import { DEFAULT_PLACE, placeFile } from '../src/render/core/patchFiles';
 import { GEISA_TOWN, townOf } from '../src/render/houses/village';
 
 describe('the areas by id', () => {

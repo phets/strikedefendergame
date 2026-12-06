@@ -10,7 +10,7 @@
  * @module
  */
 import { stripPixels } from './stripPixels';
-import { vertexNormalsInPieces, type Pieces, type Step } from '../look/paced';
+import { vertexNormalsInPieces, type Pieces, type Step } from '../core/paced';
 
 import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
@@ -18,7 +18,7 @@ import { waterMaskOf } from './waterLook';
 import { hardEdges, type EdgeTextures } from './hardEdges';
 import { plotLook, type PlotTextures } from '../houses/gardens';
 import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry, luminance, fract, vertexStage } from 'three/tsl';
-import { BATTLE_LOOK, PAINT, reliefShade } from '../look/battleLook';
+import { BATTLE_LOOK, PAINT, reliefShade } from '../core/battleLook';
 import { CHAR, scorchAt } from '../trees/scorch';
 
 /** The houses' contact band on the ground: how dark at the wall, and how wide, m. */
@@ -38,7 +38,7 @@ const TILE_M = [3, 3, 4, 2, 3, 5, 12, 2];
 /** How far the ground's normals tilt by the textures' (0: flat as the mesh). */
 const NORMAL_STRENGTH = 1.0;
 
-/** The patch's heights as a mesh, three's axes, built in pieces (src/render/look/paced.ts): its heights set and its
+/** The patch's heights as a mesh, three's axes, built in pieces (src/render/core/paced.ts): its heights set and its
  * normals made a stretch at a time. */
 export function* patchMeshInPieces(p: PatchFile, heights: Float32Array): Pieces<THREE.BufferGeometry> {
   const n = p.heights.n, size = p.box.size, geo = new THREE.PlaneGeometry(size, size, n - 1, n - 1).rotateX(-Math.PI / 2);

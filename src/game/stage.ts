@@ -18,12 +18,12 @@
  * @module
  */
 import type * as THREE from 'three/webgpu';
-import type { Place } from '../render/look/patchFiles';
+import type { Place } from '../render/core/patchFiles';
 import type { View } from '../render/view';
 import type { CameraState, PositionPose } from '../contract/snapshot';
 import type { ChapterModel } from './outerModel';
 import type { Gpu } from './gpu';
-import type { Rung } from '../render/look/quality';
+import type { Rung } from '../render/core/quality';
 
 export type { Place };
 
@@ -81,7 +81,7 @@ export interface TableControls {
   whenReady(id: string): Promise<void>;
   /** How far mission `id`'s world is built, 0 to 1 (the lamp's, while it waits). */
   progress(id: string): number;
-  /** Mission `id`'s built world as the table's model (src/render/look/tableWorld.ts TableWorld; the match mock), once
+  /** Mission `id`'s built world as the table's model (src/render/core/tableWorld.ts TableWorld; the match mock), once
    * it is ready; null where the page builds none. */
   world?(id: string): Promise<unknown> | null;
   /** The dive ended: the battle starts on this page from it. */

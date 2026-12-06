@@ -14,7 +14,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { ktx2Loader } from '../../look/ktx2';
+import { ktx2Loader } from '../../core/ktx2';
 import { blastGround, type GroundSpot } from './blastGround';
 import { BLAST_S, chunks, chunkTrails, column, core, dirtClods, dirtCloud, dirtCrown, embers, FIRES_S, fireball, groundFires, hotPuffs, sparks } from './blastLayers';
 import { fxShare, particleLayer, setFxFrame, type FxSpot } from './gpuFx';

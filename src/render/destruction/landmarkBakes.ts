@@ -13,7 +13,7 @@ import * as THREE from 'three/webgpu';
 import { float, materialColor, mix, mx_noise_float, positionWorld, smoothstep, uniform, vec2 } from 'three/tsl';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 import { boneClip, pose, type BoneClip } from './boneClip';
 import { settle } from './settle';
 

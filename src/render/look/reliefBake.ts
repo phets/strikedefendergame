@@ -11,8 +11,8 @@
 import * as THREE from 'three/webgpu';
 import { decodeGrid, type AreaFile } from '../../area/area';
 import { areaFile } from '../../area/areaFiles';
-import { placeFile, type Place } from './patchFiles';
-import { ktx2Loader } from './ktx2';
+import { placeFile, type Place } from '../core/patchFiles';
+import { ktx2Loader } from '../core/ktx2';
 import { lookScene } from './lookScene';
 
 /** The picture's box in the area's frame, m, and its size, px. */

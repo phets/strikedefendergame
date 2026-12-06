@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { drain, type Pieces } from '../look/paced';
+import { drain, type Pieces } from '../core/paced';
 import { mxNoise3 } from './mxNoise';
 import { blendStands } from './stands';
 import { gridHash } from '../hash';
@@ -64,7 +64,7 @@ export function areaTrees(g: LandGrid, box: Box, patch: Float32Array, patchBox: 
   return drain(areaTreesInPieces(g, box, patch, patchBox, sink));
 }
 
-/** `areaTrees` in pieces (src/render/look/paced.ts): a yield after each row of the lattice and each stretch of the
+/** `areaTrees` in pieces (src/render/core/paced.ts): a yield after each row of the lattice and each stretch of the
  * sort, so the sand table's frames go on while a world builds behind them. The same trees. */
 export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, patchBox: Box, sink: number, isClear: (x: number, y: number) => boolean = () => true): Pieces<AreaTrees> {
   const numbers = createRng(1985), rnd = () => numbers.next(), list: number[] = [];

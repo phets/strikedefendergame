@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { attribute, uniform, vec3 } from 'three/tsl';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 
 /** The parts in the file, by node name. */
 export const PARTS = ['plate', 'wheel', 'hatch'] as const;

@@ -1,12 +1,12 @@
 /**
- * The picture's settings as the player chooses them (a video game; src/render/look/graphicsSettings.ts, the owner's
+ * The picture's settings as the player chooses them (a video game; src/render/core/graphicsSettings.ts, the owner's
  * graphics panel of 2026-12-04): one setting a rung field, the presets, the choice kept and read back.
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { graphicsOf, loadGraphics, postKey, postVariants, presetMatching, presetOf, saveGraphics, SETTINGS, withSetting } from '../../src/render/look/graphicsSettings';
-import { RUNGS } from '../../src/render/look/quality';
+import { graphicsOf, loadGraphics, postKey, postVariants, presetMatching, presetOf, saveGraphics, SETTINGS, withSetting } from '../../src/render/core/graphicsSettings';
+import { RUNGS } from '../../src/render/core/quality';
 
 /** A store in memory. */
 const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } }; };

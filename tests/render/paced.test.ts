@@ -1,12 +1,12 @@
 /**
- * The look's long builds in pieces (a video game; src/render/look/paced.ts): the trees and the houses built paced,
+ * The look's long builds in pieces (a video game; src/render/core/paced.ts): the trees and the houses built paced,
  * with a yield between pieces, are the very ones built at once, and the pieces are small.
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { drain, paced, vertexNormalsInPieces } from '../../src/render/look/paced';
+import { drain, paced, vertexNormalsInPieces } from '../../src/render/core/paced';
 import { areaTrees, areaTreesInPieces } from '../../src/render/trees/areaForest';
 import { houseShapes, houseShapesInPieces } from '../../src/render/houses/houseShapes';
 import type { Trim } from '../../src/render/houses/houseTypes';

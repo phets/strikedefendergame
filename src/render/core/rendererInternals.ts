@@ -1,0 +1,52 @@
+/**
+ * The one typed place where the video game reaches into three.js's renderer past its public face (the chapter screen,
+ * src/ui/table/tableScreen.ts, and the battle's view, lookView.ts): its pipelines made in the background and kept once
+ * made, its node frame moved on, the GPU's queue waited for. A three.js upgrade that moves these changes this file
+ * only.
+ *
+ * @module
+ */
+import type * as THREE from 'three/webgpu';
+
+/** The renderer's private parts read here (three r186's `Renderer`, its WebGPU backend). */
+interface Internals {
+  _pipelines: {
+    updateForRender(r: unknown): void; getForRender(r: unknown, made: Promise<unknown>[] | null): void;
+    _releasePipeline(p: unknown): void; _releaseProgram(p: unknown): void;
+  };
+  _nodes: { nodeFrame: { frameId: number } };
+  backend: { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } };
+}
+
+/** `renderer`'s private parts. */
+const internalsOf = (renderer: THREE.Renderer) => renderer as unknown as Internals;
+
+/** Runs `draw` with every pipeline it needs made by the GPU's own compiler in the background, each one's promise
+ * pushed into `made` (three's async hook, as the look's warm-up does), never built inside the draw; the renderer's own
+ * way put back afterwards, even when `draw` throws. Returns what `draw` returns. */
+export function collectingPipelines<T>(renderer: THREE.Renderer, made: Promise<unknown>[], draw: () => T): T {
+  const pipes = internalsOf(renderer)._pipelines, own = pipes.updateForRender;
+  pipes.updateForRender = r => pipes.getForRender(r, made);
+  try { return draw(); } finally { pipes.updateForRender = own; }
+}
+
+/** Moves three's node frame on: a pass draws once a node frame, so a draw of its own (a warm-up's) after the frame's
+ * is not skipped as already drawn. */
+export function nextNodeFrame(renderer: THREE.Renderer): void {
+  internalsOf(renderer)._nodes.nodeFrame.frameId++;
+}
+
+/** Settles once the GPU has finished every piece of work sent to it so far (at once while the backend has no device
+ * yet). */
+export async function gpuIdle(renderer: THREE.Renderer): Promise<void> {
+  await internalsOf(renderer).backend.device?.queue.onSubmittedWorkDone();
+}
+
+/** Keeps every pipeline and shader program `renderer` makes: three releases one as soon as no object uses it, so a
+ * warmed-up rung put back would drop all it built and build it again at its next use (a few hundred small GPU
+ * objects kept). */
+export function keepPipelines(renderer: THREE.Renderer): void {
+  const pipes = internalsOf(renderer)._pipelines;
+  pipes._releasePipeline = () => {};
+  pipes._releaseProgram = () => {};
+}

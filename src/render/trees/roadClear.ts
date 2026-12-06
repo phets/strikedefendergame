@@ -23,7 +23,7 @@ export function roadClearance(roads: readonly RoadLine[], margin: number): (x: n
   for (let r = pieces.next(); ; r = pieces.next()) if (r.done) return r.value;
 }
 
-/** `roadClearance` in pieces (src/render/look/paced.ts): a yield after every ROADS_A_PIECE roads, so the sand table's
+/** `roadClearance` in pieces (src/render/core/paced.ts): a yield after every ROADS_A_PIECE roads, so the sand table's
  * frames go on while the world builds behind it (the Harz's 24,500 roads were about a million bucket entries). */
 export function* roadClearanceInPieces(roads: readonly RoadLine[], margin: number): Generator<void, (x: number, y: number) => boolean, void> {
   const buckets = new Map<number, number[]>();

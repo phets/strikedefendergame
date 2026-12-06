@@ -1,11 +1,11 @@
 /**
- * The shadow pass's material kept from changing its version (a video game; src/render/look/steadyShadowPass.ts).
+ * The shadow pass's material kept from changing its version (a video game; src/render/core/steadyShadowPass.ts).
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { steadyShadowPass } from '../src/render/look/steadyShadowPass';
+import { steadyShadowPass } from '../src/render/core/steadyShadowPass';
 
 describe('steadyShadowPass', () => {
   it('keeps a shadow material its version as casters flip its alpha test', () => {

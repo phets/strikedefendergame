@@ -11,7 +11,7 @@
 
 import * as THREE from 'three/webgpu';
 import { texture, uniform, vec2 } from 'three/tsl';
-import { SUN } from '../look/sun';
+import { SUN } from '../core/sun';
 
 /** The area's grid as the shade is made from it: its corner (x0, y0), step, size and heights (rows south to north). */
 export interface ShadeGrid { x0: number; y0: number; step: number; nx: number; ny: number; heights: Float32Array }
@@ -46,7 +46,7 @@ export function slopeFactor(g: ShadeGrid, i: number, j: number, sun: THREE.Vecto
 }
 
 /** The shade of grid `g` made and put in place for every tree's material (the world's own; a later world's replaces
- * it), in pieces (src/render/look/paced.ts): a yield every 48 rows, so the sand table's frames go on while a world
+ * it), in pieces (src/render/core/paced.ts): a yield every 48 rows, so the sand table's frames go on while a world
  * builds behind it (the Harz's grid is a million cells). */
 export function* useSlopeShadeInPieces(g: ShadeGrid): Generator<void, void, void> {
   const el = (SUN.el * Math.PI) / 180, az = (SUN.az * Math.PI) / 180;

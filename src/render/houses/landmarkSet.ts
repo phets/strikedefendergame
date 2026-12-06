@@ -10,7 +10,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 import { hideFarLevels, isInsideRing } from './summit';
 import type { HeightFn } from '../types';
 

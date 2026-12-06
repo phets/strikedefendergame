@@ -12,8 +12,8 @@
 
 import * as THREE from 'three/webgpu';
 import { float, materialColor, mix, positionLocal, smoothstep, uv } from 'three/tsl';
-import { gltfLoader } from '../look/ktx2';
-import { SUN } from '../look/sun';
+import { gltfLoader } from '../core/ktx2';
+import { SUN } from '../core/sun';
 import { FAR_FORCED, showFarLevels } from '../farForced';
 import type { HeightFn } from '../types';
 

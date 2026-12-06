@@ -2,7 +2,7 @@
  * A place's world built behind the sand table (a video game; the one-page plan of 2026-11-27, part B, Rendering's
  * half): the look's view of the place (its ground, woods, village, the battle's layers) made on the page's renderer
  * with nothing drawn on the canvas, every shader the battle's first minute draws built off the screen a slice a frame
- * (src/render/look/warmUp.ts warmInSlices), then kept for its place: every mission on it is drawn on this one view, the
+ * (src/render/core/warmUp.ts warmInSlices), then kept for its place: every mission on it is drawn on this one view, the
  * battle's layers starting again with each battle's clock (their restart guards).
  *
  * The world build itself (the ground's, the trees' and the houses' work spread over frames) is the Architect's half,

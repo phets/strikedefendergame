@@ -1,0 +1,60 @@
+/**
+ * The picture's settings (in the strike video game): RUNGS from the full look (0) down to the lowest, each every
+ * setting the picture has at once; one is held and put into the picture as it is (the owner, 2026-12-04: nothing changes
+ * the graphics by itself, a fresh install starts at the full look). No frame times are read to step it, no resolution
+ * moves by itself, and no key changes it here: the settings panel sets it (G), and the page's `?rung=N` for the
+ * checks.
+ *
+ * @module
+ */
+
+/** A rung: the resolution scale (of the device's pixels if `hiDpi`, else of the page's: a laptop's display scaling of
+ * 125 % drew 1.56 times the pixels); a sharpening of the upscaled picture; the small pieces (wall-foot kit, chimneys,
+ * hedges); the trees as stand-ins only (with the canopy hull); shadows; ambient occlusion; TRAA (else FXAA if `fxaa`, else no antialiasing); the near grass; the share of the
+ * trees' band budgets drawn as trees; the stand-ins' shadows; the fires' lights and the smoke's shadows; the window rooms; the ground drawn plain (baked from above); the aircraft shown off (larger on its pass, with the sun's glint). */
+export interface Rung { scale: number; hiDpi: boolean; sharpen: boolean; pieces: boolean; standInsOnly: boolean; liteGround: boolean; liteHouses: boolean; shadows: boolean; ao: boolean; traa: boolean; fxaa: boolean; grass: boolean; trees: number; standInShadows: boolean; fireLights: number; smokeShadows: boolean; rooms: boolean; showOff: boolean;
+  /** The sun's shadows from one whole-patch map drawn once (staticSun.ts), the vehicles' as ovals; `name` a laptop
+   * candidate's. */
+  staticShadows: boolean; name?: string }
+
+/** The rungs, best first: each every setting at once (the presets). */
+export const RUNGS: readonly Rung[] = [
+  { scale: 1, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 1, standInShadows: true, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
+  { scale: 0.85, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 0.8, standInShadows: false, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
+  { scale: 0.75, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: false, traa: true, fxaa: false, grass: false, trees: 0.6, standInShadows: false, fireLights: 1, smokeShadows: false, rooms: true, showOff: true, staticShadows: false },
+  { scale: 0.62, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.4, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
+  { scale: 0.5, hiDpi: false, sharpen: true, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.12, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
+  // The lowest (the owner's class of machine, a U-series laptop's integrated graphics): the picture at 38 % and
+  // sharpened, the trees as stand-ins with the canopy hull, no small pieces; units, markers and the HUD as on every rung.
+  // FXAA over it (the lead, 2026-12-01: the woods' and roofs' edges stair-stepped hard in the owner's laptop shot, each
+  // step a pixel of the 38 % picture; one full-screen pass, no cost the 5080's timestamps could see at this rung).
+  { scale: 0.38, hiDpi: false, sharpen: true, pieces: false, standInsOnly: true, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.5, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
+  // The laptop's candidates (the lead, for the owner's test: "from rung 3: FXAA, the real middle-level trees, a
+  // whole-patch shadow map drawn once ..., about 0.70 scale ... and a second variant at full resolution"): rung 3's
+  // plain ground and houses, its trees, FXAA, the shadows drawn once (and every tree's, the stand-ins' too, since
+  // they cost nothing after).
+  { name: 'L70', scale: 0.7, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.4, standInShadows: true, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: true },
+  { name: 'L100', scale: 1, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.4, standInShadows: true, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: true },
+];
+/** The picture's settings held: `apply` puts a rung (with its resolution scale, and its preset's index, -1 for settings
+ * of the player's own) into the picture; it starts at `start` (a preset's index or the settings themselves) and stays
+ * there until `set`. The frame times are averaged for the reports (`state().ms`) and change nothing. */
+export function qualityHolder(apply: (rung: Rung, scale: number, index: number) => void, start: number | Rung = 0) {
+  const presetAt = (k: number) => RUNGS[Math.max(0, Math.min(RUNGS.length - 1, k))]!;
+  let rung: Rung = typeof start === 'number' ? presetAt(start) : start, index = typeof start === 'number' ? RUNGS.indexOf(rung) : -1, ema = 16;
+  const put = () => apply(rung, rung.scale, index);
+  put();
+  return {
+    /** A frame drawn `dtMs` after the last: its time averaged for the reports. */
+    frame(dtMs: number) { if (dtMs > 0 && dtMs < 10000) ema += (dtMs - ema) * 0.08; },
+    /** A battle starting afresh: the average begun again. */
+    restart() { ema = 16; },
+    /** Preset `k`, or settings of the player's own, held and put into the picture. */
+    set(k: number | Rung) { if (typeof k === 'number') { rung = presetAt(k); index = RUNGS.indexOf(rung); } else { rung = k; index = -1; } put(); },
+    /** The settings held put into the picture again (after the loading's warm-up). */
+    reapply: put,
+    /** The preset held (-1 for the player's own settings), the settings, their resolution scale and the frames'
+     * average time, ms. */
+    state: () => ({ rung: index, settings: rung, scale: rung.scale, ms: ema }),
+  };
+}
