@@ -1,0 +1,82 @@
+/**
+ * Vehicles on the map (a video game's rules): a vehicle's type, place, speed and tactical number, where it will be in a
+ * while, and which one a press picks (the nearest running one, not under forest or in smoke). Split out of
+ * src/rules/battle.ts, which re-exports it.
+ *
+ * @module
+ */
+import { placeAlong } from './road';
+import type { XY } from './pattern';
+import { isInSmoke } from './smoke';
+import { advance, isAfloat, WATER_SHARE } from './water';
+import { advanceClimbing, climbShareAt } from './climb';
+import { isCovered } from './cover';
+import { throughSlow } from './bridges';
+import type { Balance, VehicleType } from './spec';
+import type { Battle, Vehicle } from './state';
+
+/** A vehicle's type. */
+export const typeOf = (b: Balance, v: Vehicle): VehicleType => b.types[v.type] ?? { hp: 100 };
+
+/** The running vehicle nearest `at` (of those `can` takes, when given; those under forest too with `isCoveredToo`), or
+ * null. */
+export function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean, isCoveredToo = false): Vehicle | null {
+  let best: Vehicle | null = null, bestD = Infinity;
+  for (const v of s.vehicles) {
+    if (v.hp <= 0 || v.along < 0 || (can && !can(v)) || (!isCoveredToo && !isPickable(s, v))) continue;
+    const p = vehiclePlace(s, v), d = Math.hypot(p.x - at.x, p.y - at.y);
+    // (One in smoke can't be taken: src/rules/smoke.ts.)
+    if (isInSmoke(s, p)) continue;
+    if (d < bestD) { best = v; bestD = d; }
+  }
+  return best;
+}
+
+/** Whether vehicle `v` can be picked by a call that picks a vehicle: not under forest, with the table's cover on
+ * (src/rules/cover.ts); a nest stands in a building, never under trees. */
+export const isPickable = (s: Battle, v: Vehicle): boolean => !s.cfg.column.cover || !!v.at || !isCovered(s.routes[v.route]!, v.along);
+
+/** A vehicle's ground speed now, m/s: the column's while it drives, 0 once stopped at its road's end or knocked out. */
+export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => {
+  const r = s.routes[v.route]!;
+  if (v.hp <= 0 || v.isHalted || v.at || v.along < 0 || v.along >= r.length) return 0;
+  return driveSpeed(b, v) * (isAfloat(r, v.along) ? shareOf(b) : 1) * (b.column.climb && r.zs ? climbShareAt(r, v.along, b.column.climb) : 1) * (r.slow && v.along >= r.slow.from && v.along < r.slow.to ? r.slow.share : 1);
+};
+
+/** The share of its speed a vehicle keeps afloat (the table's, else src/rules/water.ts WATER_SHARE). */
+const shareOf = (b: Balance): number => b.column.waterShare ?? WATER_SHARE;
+
+/** How far along its route vehicle `v` gets in `dt` s, slowed afloat (src/rules/water.ts) and, with the table's
+ * `column.climb`, on its route's climbs (src/rules/climb.ts); a nest, nowhere. */
+export function aheadIn(s: Battle, b: Balance, v: Vehicle, dt: number): number {
+  if (v.at) return v.along;
+  const r = s.routes[v.route]!, o = { speed: driveSpeed(b, v), share: shareOf(b), dt };
+  const next = b.column.climb && r.zs ? advanceClimbing(r, v.along, { ...o, climb: b.column.climb }) : advance(r, v.along, o);
+  // (Slowed through a crossing made for the game: src/rules/bridges.ts.)
+  return throughSlow(r, v.along, next, dt);
+}
+
+/** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
+export const numberOf = (v: Vehicle): number => { const col = Number(v.id.slice(1, v.id.indexOf('-'))); return (col % 9 + 1) * 100 + v.slot + 1; };
+
+/** A vehicle's speed while it drives on the level, m/s: the column's, times its type's share and its wave's pace
+ * (src/balance.json waves.pace). */
+export function driveSpeed(b: Balance, v: Vehicle): number {
+  const pace = b.waves?.pace;
+  return b.column.speed * (typeOf(b, v).speed ?? 1) * (pace ? Math.min(1, pace.start + ((1 - pace.start) * v.wave) / Math.max(1, pace.waves)) : 1);
+}
+
+/** Where a vehicle is (m, the area's frame) and its heading. */
+export const vehiclePlace = (s: Battle, v: Vehicle) => (v.at ? { x: v.at.x, y: v.at.y, heading: 0 } : placeAlong(s.routes[v.route]!, v.along));
+
+/** Where a player can tell a vehicle will be in `dt` s: placeIn, or, for one in smoke (src/rules/smoke.ts), where it is
+ * now. */
+export const seenIn = (s: Battle, b: Balance, v: Vehicle, dt: number) => { const now = vehiclePlace(s, v); return isInSmoke(s, now) ? now : placeIn(s, b, v, dt); };
+
+/** Where a vehicle will be in `dt` s at the column's speed if nothing stops it. */
+export const placeIn = (s: Battle, b: Balance, v: Vehicle, dt: number) => (v.at ? vehiclePlace(s, v) : placeAlong(s.routes[v.route]!, Math.min(s.routes[v.route]!.length, aheadIn(s, b, v, dt))));
+
+/** Each running vehicle on the map: where it is now and where it will be in `dt` s if nothing stops it. */
+export function vehiclesIn(s: Battle, b: Balance, dt: number): { now: XY; then: XY }[] {
+  return s.vehicles.filter(v => v.hp > 0 && aheadIn(s, b, v, dt) >= 0).map(v => { const n = vehiclePlace(s, { ...v, along: Math.max(0, v.along) }), t = placeIn(s, b, v, dt); return { now: { x: n.x, y: n.y }, then: { x: t.x, y: t.y } }; });
+}

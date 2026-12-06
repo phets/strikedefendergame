@@ -49,7 +49,10 @@ The cards: [lead](lead.md) · [ui](ui.md) · [rendering](rendering.md) · [model
 - **Tests:** vitest in `tests/<subject>.test.ts`. Put logic you can test in pure functions (for example
   `src/ui/shelf/shelfMotion.ts`), and test those. A test-only hook on `window` (`window.__strike`, `window.__shelf`) is
   read-only.
-- **The check:** `npm run check` (lint, types and build, tests, `smoke`, `smoke:owner`) runs in the pre-push hook. In a fresh
+- **The check:** `npm run check` (lint, types and build, tests, `smoke`, `smoke:owner`) runs in the pre-push hook. **Run it
+  first, then push:** a passing `npm run check` stamps its tree (`tools/checkStamp.mjs`), and the hook doesn't run it again
+  for a commit with that exact tree. A check inside the hook holds GitHub's connection for six minutes and the push then
+  fails ("curl 52"). In a fresh
   worktree it needs `packed/` first (not in git): copy it from the lead's clone (`~/.sdg-lead/ol2/packed`) or run
   `npm run pack:assets`. Without it the smoke times out.
 - **Reporting to the lead:** SendMessage with the PR link, its head sha, "green and 0 behind main", the shot paths,
