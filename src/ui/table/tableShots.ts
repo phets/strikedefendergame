@@ -16,6 +16,8 @@ export interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
 
 /** The battle's field of view (src/render/view.ts), deg. */
 export const BATTLE_FOV = 35;
+/** How long the camera takes to and from the room, s. */
+export const ROOM_S = 2.0;
 
 /** The room camera's near plane, m: `share` of its height over the model's highest ground (TABLE.top + `model`),
  * between `least` (the dive's end, at the model's ground) and `most`. */
