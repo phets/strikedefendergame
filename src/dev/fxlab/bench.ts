@@ -1,6 +1,6 @@
 /**
- * The explosion bench (the video game's VFX lab; dev only: lookView.ts loads it under `import.meta.env.DEV`, so no
- * build carries it): `?fxbench=1` on the game's page plays the game's own explosion (booms.ts and blast/, with
+ * The explosion bench (the video game's VFX lab; dev only: the battle's layers, src/render/look/view/battleLayers.ts,
+ * load it under `import.meta.env.DEV`, so no build carries it): `?fxbench=1` on the game's page plays the game's own explosion (units/explosions/: booms.ts and the blasts, with
  * smoke.ts, groundMarks.ts and debris.ts) fed the bench's hits, on the real terrain, at the game's strategy camera,
  * through the game's own post chain and grade.
  *
@@ -13,9 +13,9 @@
  * @module
  */
 
-import type { BurstPose, Snapshot } from '../../view';
-import { sineHash } from '../../hash';
-import type { HeightFn } from '../../types';
+import type { BurstPose, Snapshot } from '../../render/view';
+import { sineHash } from '../../render/hash';
+import type { HeightFn } from '../../render/types';
 
 /** The game time the bench's clock starts from, s (clear of the battle's own start). */
 const BASE = 100;

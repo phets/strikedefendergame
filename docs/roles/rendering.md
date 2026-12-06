@@ -17,10 +17,10 @@ This game is WebGPU (HOUSE-RULES 0).
 
 - **Frame budget:** every frame under 16.6 ms on the RTX 5080, about 20 fps on the owner's laptop's integrated
   graphics, and the battle's first frame under 100 ms. Never quote a stress test's frame times as play.
-- **Warm-up** (`src/render/look/warmUp.ts`): see [ui.md](ui.md). Every new material is warmed there.
+- **Warm-up** (`src/render/core/warmUp.ts`): see [ui.md](ui.md). Every new material is warmed there.
 - **Effects:** short world effects (flashes, puffs, dust rings, streaks) are drawn by `src/render/units/`
   (`booms.ts`, `gunFire.ts`, `flightFx.ts`). Keep them in the world, cheap, and on every quality rung.
-- **Explosions** (`src/render/units/blast/`, drawn by `booms.ts` for every blast but a gun's): stateless GPU particles
+- **Explosions** (`src/render/units/explosions/`, drawn by `booms.ts` for every blast but a gun's): stateless GPU particles
   (`gpuFx.ts`: each particle worked out in the vertex shader from its blast's origin, start time and index; one draw
   per layer for all blasts), the layers in `blastLayers.ts`, the ground's scorch, light splat and flash in
   `blastGround.ts`. Three baked flipbook sheets (`assets/fx/*.png`, baked by `tools/fxBench.mjs bake`) are packed
@@ -33,7 +33,7 @@ This game is WebGPU (HOUSE-RULES 0).
   the last pass gives back saturation where `glow` says fire. Only the full chain (rungs 0–2); the plain rungs have
   no glare and peachier fire.
 - **Look:** the painted sand table. The battle's grading must match the chapter screen.
-- **GTAO's normals** (`daylight.ts`, #300): the scene pass writes a second attachment, the normals GTAO reads, which
+- **GTAO's normals** (`postChain.ts`, #300): the scene pass writes a second attachment, the normals GTAO reads, which
   three leaves unblended. Before #300, every transparent quad overwrote it across its whole square and left a pale
   square over the far water at rungs 0 and 1. Now an effect drawn without depth writes nothing there (`writesNormal`).
   A new effect material only needs `transparent: true, depthWrite: false`. Shots that judge GTAO must run at rung 0:
@@ -44,6 +44,36 @@ This game is WebGPU (HOUSE-RULES 0).
   Start) and a smoke start-profile. They're worth a tools-only PR when the next first-frame hunt needs them.
 
 ## Current state (2026-11-30)
+
+- **Wave 3 of the code review, the look lane** (`look/w3-look-cleanup`, 2026-12-06; the review's R3, R5, R11, R14,
+  R16 to R21; pure refactors, the game the same). Where things live now:
+  - `src/render/core/`: the look's foundation, read across src/render and by the game: `ktx2`, `paced`, `sun`
+    (SUN, sunDirection), `flags` (tuned, textFlag, hasFlag: every URL switch), `battleLook`, `grade`, `quality`,
+    `graphicsSettings`, `patchFiles`, `shadowWatch`, `rendererInternals`, `warmUp`, `steadyShadowPass`, `tableWorld`.
+    **The lint refuses any import of `look/` from outside it** (eslint.config.js); `src/lookMain.ts` and `src/dev/`
+    may. Nine one-line re-export files stay in `look/` (ktx2, warmUp, steadyShadowPass, battleLook, grade,
+    graphicsSettings, quality, tableWorld, rendererInternals) only for `src/ui/table` and `src/ui/shelf`, whose 15
+    imports are in the lint's baseline (`eslint-suppressions.json`) until the table lane imports `core/`; then delete
+    them and the baseline's entries.
+  - The day's light: `daylight.ts` (sky, sun, shadows, FILL), `depthHaze.ts`, `postChain.ts` (dayPost, writesNormal,
+    with a diagram of the full and plain chains), `postMood.ts`, `waterMirror.ts`. `tests/render/dayPostPinned.test.ts`
+    pins every configuration's node graph: a change to the chain's nodes changes its numbers (update them on purpose).
+  - The battle view: `lookView.ts` (976 -> about 600 lines) with `look/view/`: `battleLayers.ts` (**a new battle layer
+    is its own file plus one `BattleLayer` entry there**, in the update order written at its top; cross-layer data in
+    its `FrameBus`), `cameraRig.ts`, `crossFade.ts`, `rendererSettings.ts`, `drawOffScreen.ts`,
+    `aircraftWindowHost.ts` (the window trial as a layer).
+  - The scene: `lookScene.ts` (653 -> 320 lines) with `look/world/`: `worldPart.ts` (**a new world part is its own
+    file plus one entry in `WORLD_PARTS`**), `woodsPart`, `farPart`, `villagePart`, `minorParts` (tanks, tracks, near
+    ground), `patchData`, `backdrop` (its half-width now a parameter, not a module variable), `groundBake` (the low
+    rungs' plain ground), `fieldProofLight`.
+  - `src/render/units/explosions/`: booms.ts, its tables in `boomTuning.ts`, and the blasts (from `units/blast/`).
+  - `src/render/areaSpecials.ts`: by patch, the summit, the landmark set, Geisa's town and the landmark bakes.
+  - `src/dev/`: the look's trial and dev pages (`dev/look/`: step launchers, preview, patchPage, lookGame,
+    portraitPage, report) and the explosion bench (`dev/fxlab/`).
+  - **Left:** `lookView.ts` still holds the quality rungs (`applyRung`, `setWarmed`), the table mode and the warm-ups
+    (the review's qualityApply.ts, tableMode.ts, shaderWarmUp.ts); `LOADING` (Geisa's loading camera, also the
+    warm-up's camera on every map) and `vehicleUrls` (now in battleLayers.ts) are not in the registries yet; the step
+    launchers keep their trial names; R3-1 outside look/ (cards/aircraftWindow.ts:237).
 
 - **Wave 2 lane E, one table of the units' models** (`look/w2-vehicles`, 2026-12-06; the review's R13 and UI-D5; a
   pure refactor, every unit drawn as before). `src/render/units/modelIds.ts` `MODEL_ROWS`: a row a unit (its type, its

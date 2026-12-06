@@ -1,5 +1,5 @@
 /**
- * The game's glTF loader reads meshopt-compressed files (a video game; src/render/look/ktx2.ts): a model packed with
+ * The game's glTF loader reads meshopt-compressed files (a video game; src/render/core/ktx2.ts): a model packed with
  * EXT_meshopt_compression (destruction-prototypes A's collapses at half the size) loads with its geometry and animation.
  *
  * @module

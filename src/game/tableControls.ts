@@ -11,7 +11,7 @@ import type { Balance } from '../rules/spec';
 import type { Chapter } from '../rules/chapter';
 import { buyOffer, chapterAt, type Progress } from '../rules/progress';
 import { buyNode, refit } from '../rules/trees';
-import type { Rung } from '../render/look/quality';
+import type { Rung } from '../render/core/quality';
 import { chapterModel, showScreen } from './outerModel';
 import type { InPage, Onward, Play } from './outerLoop';
 import { chapterOf, isSamePlace, placeOf, positionsOn } from './places';

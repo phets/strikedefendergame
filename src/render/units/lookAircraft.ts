@@ -16,7 +16,7 @@
 
 import * as THREE from 'three/webgpu';
 import { cameraPosition, float, max, normalView, normalWorld, normalize, positionViewDirection, positionWorld, uniform, vec3 } from 'three/tsl';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
 import { aircraftSkin, glassUnderSky } from './aircraftSkin';
 import { modelOf } from './modelIds';

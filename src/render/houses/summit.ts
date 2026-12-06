@@ -12,18 +12,13 @@
 
 import * as THREE from 'three/webgpu';
 import { float, materialColor, mix, positionLocal, smoothstep, uv } from 'three/tsl';
-import { gltfLoader } from '../look/ktx2';
-import { SUN } from '../look/daylight';
+import { gltfLoader } from '../core/ktx2';
+import { SUN } from '../core/sun';
 import { FAR_FORCED, showFarLevels } from '../farForced';
 import type { HeightFn } from '../types';
 
-/** A summit: its model in packed/ and its stone's place in the area's frame, m (harz-1985: 51.7991 N, 10.6156 E, the
- * README's stone, by tools/bake/openArea.ts's frame round 51.78 N, 10.59 E). */
-interface Summit { file: string; stone: { x: number; y: number } }
-/** The Brocken's, on patch-brocken. */
-const BROCKEN: Summit = { file: 'landmarks/brocken.glb', stone: { x: 1763.1, y: 2126.2 } };
-/** The patches that have a summit, by name. */
-export const SUMMITS: Readonly<Record<string, Summit>> = { 'patch-brocken': BROCKEN };
+/** A summit: its model in packed/ and its stone's place in the area's frame, m (the patches' own: areaSpecials.ts). */
+export interface Summit { file: string; stone: { x: number; y: number } }
 
 /** A wall element's place: its middle (x, y, m, the area's frame) and its turn about the vertical, rad (three's: its
  * own X along the wall, its +Z, its foot, toward the inside). */
@@ -158,7 +153,7 @@ function wallLook(m: THREE.MeshStandardMaterial): THREE.Material {
   return lit;
 }
 
-/** The wall's shadow on the ground, a soft dark band away from the day's sun (daylight.ts SUN) as long as the wall's
+/** The wall's shadow on the ground, a soft dark band away from the day's sun (sun.ts SUN) as long as the wall's
  * would be: the shadow map, its texels a metre and more over a patch, drew none a 3.6 m wall could read by. One quad an
  * element, on the ground under its middle, in one draw. */
 function wallShade(places: readonly WallPlace[], groundAt: HeightFn): THREE.InstancedMesh {

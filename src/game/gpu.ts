@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { loadGraphics } from '../render/look/graphicsSettings';
+import { loadGraphics } from '../render/core/graphicsSettings';
 import * as THREE from 'three/webgpu';
 
 /** The page's canvas (on the page, behind every screen's panels) and its renderer, initialised. */

@@ -14,7 +14,7 @@
  * @module
  */
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 import { ARCHETYPES, type Archetype, type BakeSize, type CollapsePiece } from './collapsePlan';
 import type { StagePose } from '../../contract/snapshot';
 

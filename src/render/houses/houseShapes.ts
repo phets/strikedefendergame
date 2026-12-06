@@ -26,7 +26,7 @@
 
 import { dormer, hippedRoof, roofWindow } from './roofForms';
 import { ridgeTurns, roofPlan, sidesOf } from './roofRules';
-import { drain, type Pieces } from '../look/paced';
+import { drain, type Pieces } from '../core/paced';
 import { createRng } from '../../rules/rng';
 import type { HeightFn } from '../types';
 import type { Built, Footprint, Shapes, Trim } from './houseTypes';
@@ -63,7 +63,7 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985,
   return drain(houseShapesInPieces(list, trim, seed, groundAt, roadAt, level));
 }
 
-/** `houseShapes` in pieces (src/render/look/paced.ts): a yield every HOUSES_PIECE footprints, so the sand table's
+/** `houseShapes` in pieces (src/render/core/paced.ts): a yield every HOUSES_PIECE footprints, so the sand table's
  * frames go on while a world builds behind them. The same shapes. */
 export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: HeightFn, roadAt?: (x: number, y: number) => number, level: HouseLevel = 'near'): Pieces<Shapes> {
   const B = new Builder(), chimneys: number[] = [], counts: Record<string, number> = {}, built: Built[] = [], inside = othersIndex(list);

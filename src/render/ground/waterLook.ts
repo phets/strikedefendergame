@@ -8,7 +8,7 @@
  *   at deep water's speed, in groups, each fading out as it nears four pixels);
  * - the sun's glint and its broad sheen; foam lapping along the shore;
  * - what stands on the banks mirrored in it by screen-space reflections over the mask the ground writes (`waterMaskOf`;
- *   daylight.ts, the full chain's rungs only).
+ *   postChain.ts, the full chain's rungs only).
  *
  * The plain rungs (the laptop's, `liteGround`) draw it lighter: `waterDetail` 0 keeps the four longest waves without
  * their groups, and the plain chain has no reflections; the plain ground's bake (lookScene.ts) takes the sky as seen
@@ -18,7 +18,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { cameraPosition, cos, dot, float, Fn, fwidth, If, max, mix, mx_noise_float, normalize, positionWorld, reflect, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl';
-import { sunDirection } from '../look/daylight';
+import { sunDirection } from '../core/sun';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -103,5 +103,5 @@ export function waterSurface(east: F, north: F, edge: F): WaterSurface {
   return { color, light: skyIn(r).mul(fresnel).mul(float(1).sub(foam)), rough: float(0.85), slope };
 }
 
-/** The ground materials that hold water and how much of each pixel is water (the reflections' mask, daylight.ts). */
+/** The ground materials that hold water and how much of each pixel is water (the reflections' mask, postChain.ts). */
 export const waterMaskOf = new WeakMap<THREE.Material, F>();

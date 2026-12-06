@@ -1,10 +1,10 @@
 /**
  * @module
- * In the strike video game: the sun's shadow cache (src/render/look/shadowWatch.ts) and its use (setSunShadows).
+ * In the strike video game: the sun's shadow cache (src/render/core/shadowWatch.ts) and its use (setSunShadows).
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { markShadowsChanged, shadowWatch } from '../../src/render/look/shadowWatch';
+import { markShadowsChanged, shadowWatch } from '../../src/render/core/shadowWatch';
 import { setSunShadows } from '../../src/render/look/daylight';
 
 /** A scene with one house (a mesh) and three trees (instances), both casting, and its camera. */

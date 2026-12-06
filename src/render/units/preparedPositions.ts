@@ -11,7 +11,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 import type { PreparedPose } from '../view';
 import type { HeightFn, MetresPerPx } from '../types';
 

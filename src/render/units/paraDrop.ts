@@ -19,7 +19,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { attribute, positionLocal, sin, time, vec3 } from 'three/tsl';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 import type { LoosePuff } from './smokeTypes';
 import type { HeightFn, MetresPerPx } from '../types';
 import type { DropPose, ClothPose, HeldPose, NestPose } from '../../contract/snapshot';

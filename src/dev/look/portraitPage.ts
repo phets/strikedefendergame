@@ -10,7 +10,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { gltfLoader, ktx2Loader } from './ktx2';
+import { gltfLoader, ktx2Loader } from '../../render/core/ktx2';
 
 /** The portrait's size, px, and how many times larger it is drawn before it is scaled down. */
 const SIZE = { w: 512, h: 320, over: 2 } as const;

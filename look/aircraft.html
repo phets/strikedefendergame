@@ -17,10 +17,10 @@
 <script type="module">
 import * as THREE from 'three/webgpu';
 import { pass, vec4 } from 'three/tsl';
-import { gltfLoader, ktx2Loader } from '../src/render/look/ktx2';
+import { gltfLoader, ktx2Loader } from '../src/render/core/ktx2';
 import { aircraftSkin, glassUnderSky, skyProbe } from '../src/render/units/aircraftSkin';
 import { FILL } from '../src/render/look/daylight';
-import { graded } from '../src/render/look/grade';
+import { graded } from '../src/render/core/grade';
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));

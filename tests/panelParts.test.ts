@@ -6,7 +6,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { SETTINGS, type Setting } from '../src/render/look/graphicsSettings';
+import { SETTINGS, type Setting } from '../src/render/core/graphicsSettings';
 import { leverValue } from '../src/ui/graphicsPanel';
 import { focusAfter } from '../src/ui/pausePanel';
 
