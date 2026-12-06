@@ -11,22 +11,12 @@ import type { Object3D } from 'three/webgpu';
 import { frameSteps, newClock, SPEEDS } from '../rules/clock';
 import { placesNear, PLACE_REACH } from '../rules/ground';
 import { structuresOf } from '../rules/buildings';
-import { signParts, waveSign } from '../ui/waveSign';
-import type { Kind } from '../ui/waveFace';
-import { callEarly } from '../rules/earlyCall';
-import { positionsOf, isLost, newBattle, isDown, buy, shopOf, routesOf, step, type AssetSpec } from '../rules/battle';
+import { positionsOf, isLost, newBattle, isDown, routesOf, step, type AssetSpec } from '../rules/battle';
 import { battleRoutes, routesOnGround } from '../rules/mission';
-import { sharedShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
-import { cuesOf } from './hudCues';
-import { hudModel, type HudModel } from './hudModel';
-import { rearmOf } from '../rules/rearm';
-import { loadStopwatch, stopwatch } from '../ui/stopwatch';
-import { feedback, hudArrive, hudAway } from '../ui/feedback';
-import { pausePanel } from '../ui/pausePanel';
-import { graphicsPanel } from '../ui/graphicsPanel';
-import { statsOverlay } from '../ui/statsOverlay';
-import { loadGraphics, saveGraphics } from '../render/look/graphicsSettings';
-import { pauseActionsOf } from './pauseMenu';
+import { sharedShelf, type ShelfModel } from '../ui/shelf/shelf';
+import { hudModel } from './hudModel';
+import { loadStopwatch } from '../ui/stopwatch';
+import { hudArrive, hudAway } from '../ui/feedback';
 import { balancePanel } from '../ui/balancePanel';
 import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
 import { graphOf } from './roadGraphs';
@@ -54,6 +44,7 @@ import { groundOf, pickedAsset, type BattleCtx, type BattleUi } from './battleCt
 import { strikeHook } from './strikeHook';
 import { POSITION_ID, snapshotMaker } from './battleSnapshot';
 import { marksDrawer } from './battleMarks';
+import { mountHud } from './battleHud';
 
 
 /** The page shown where WebGPU is missing. */
@@ -61,8 +52,6 @@ function showNoWebGpu(): void {
   document.body.innerHTML = '<div class="nogpu"><h1>This game needs WebGPU</h1><p>Open it in Chrome or Edge, up to date, on a computer whose graphics support WebGPU.</p></div>';
 }
 
-/** The armoured infantry carriers among the vehicle types (drawn on the wave's board with the infantry's cross). */
-const MECH: readonly string[] = ['btr60', 'btr70', 'btr80', 'bmp1', 'bmp2'];
 /** The longest the game waits for the HUD's first paint before its first battle step, ms (prepaint). */
 const PREPAINT_MS = 3000;
 /** The frames painted after it before the first step (two left a raster of about 100 ms in the first frames). */
@@ -205,73 +194,25 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   void loadFaces().then(() => portraitsReady).then(() => loadPictures(sharedAtlas(), Object.fromEntries(Object.keys(BALANCE.types).flatMap(t => { const u = portraitOf(t); return u ? [[t, u]] : []; }))));
   // The orders: the player's press and drag on the map, wired to the battle (src/game/orderPanel.ts).
   const { orders, lastOrder } = orderPanel({ canvas, ground, view, battle, table: BALANCE, memos, clock, asset, frame: () => frames, columns, signAt: () => sign.at(), signal });
-  // The shelf's host outside the battle's layers, as the watch's: they are masked by the watch's outline, and its presses
-  // must not be.
-  const shelfHost = document.body.appendChild(document.createElement('div'));
-  // The next wave's sign standing in the world where the view takes props (src/ui/waveSign.ts): its gold strip calls
-  // the wave early (paused too); the page's drawn board otherwise.
-  // (Each type's kind on the board: its air defence's, or an armoured infantry carrier's, MECH; the rest armour.)
-  const kinds = Object.fromEntries(Object.entries(BALANCE.types).flatMap(([id, t]): [string, Kind][] => (t.aa ? [[id, t.aa.kind]] : MECH.includes(id) ? [[id, 'mech']] : []))) as Record<string, Kind>;
-  const boardParts = view.props ? await signParts() : null;
-  const waveBoard = boardParts && view.props ? waveSign(boardParts, view.props, view.overlay, kinds, shelfHost, () => { callEarly(battle, BALANCE); }, signal) : null;
-  signal.addEventListener('abort', () => waveBoard?.dispose());
-  // The store, opened from an empty stand: an item bought is on its way (the rules take the purchase).
-  const storeItems = shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; });
-  // (Time stands still while the store is open, the safer default: a choice for the owner. Closed, as it was.)
-  let wasPaused = false;
-  const onStore = (isOpen: boolean) => { if (isOpen) { wasPaused = clock.isPaused; clock.isPaused = true; } else if (!wasPaused && !isLost(battle)) clock.isPaused = false; };
-  const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, { items: storeItems, buy: id => { buy(battle, id); }, onOpen: onStore }, signal);
-  // The picture's own controls (the look view's aircraft window) pick as the cards do.
-  view.listen?.({ pickAsset });
-  /** The fleet's ids as the cards were last made: made again when it changes. */
-  let cardsKey = '';
-  // (The money and the mission's stars are the shelf's ends, src/ui/shelf/shelfEnds.ts: the shelf is the whole HUD
-  // apart from the watch, the owner's brief of 2026-11-28. The kit's counter and objectives card are no longer shown.)
-  // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
-  // Set up after the orders: both take Escape in the capture phase, and a drag's Escape must cancel the drag first.
-  // The graphics panel (G, src/ui/graphicsPanel.ts) and the stats overlay it turns on (src/ui/statsOverlay.ts): the
-  // player's settings put into the picture at once and kept in this browser; set up before the pause panel, so its
-  // Escape closes the graphics panel only.
-  const kept = loadGraphics(), stats = statsOverlay(root);
-  stats.show(kept.stats);
-  let pausedBefore = false;
-  const keep = () => saveGraphics({ rung: view.graphics?.get() ?? kept.rung, stats: stats.isShown });
-  graphicsPanel({
-    get: () => view.graphics?.get() ?? kept.rung,
-    // (What is asked for kept at once: the view holds its old settings until the new ones' pipelines are built.)
-    set: r => { const done = view.graphics?.set(r); saveGraphics({ rung: r, stats: stats.isShown }); return done; },
-    stats: () => stats.isShown,
-    setStats: on => { stats.show(on); keep(); },
-    live: () => { const f = view.graphics?.frameStats(); return { gpuMs: f?.gpuMs ?? null, cpuMs: f?.cpuMs ?? 0, w: canvas.width, h: canvas.height }; },
-    hold: () => { pausedBefore = clock.isPaused; clock.isPaused = true; },
-    release: () => { clock.isPaused = pausedBefore; },
-  }, root, signal);
-  const panel = pausePanel(pauseActionsOf(audio, clock, play.leave), root, signal);
-  // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
-  // wave's strip; in the view's overlay where it has one.
-  const watch = stopwatch(watchModel, status, clock, () => panel.toggle(), signal, [root]);
-  if (view.overlay && hasWatch) watch.attach(view.overlay);
-  if (view.overlay) vignette.attach(view.overlay);
-  if (view.overlay) list.attach(view.overlay);
-  signal.addEventListener('abort', () => { list.dispose(); shelfHost.remove(); });
-  signal.addEventListener('abort', () => watch.dispose());
+  // The HUD (src/game/battleHud.ts): the unit shelf and its store, the wave's board, the graphics and pause panels, the
+  // stopwatch and the feedback's motions. Set up after the orders: both take Escape in the capture phase, and a drag's
+  // Escape must cancel the drag first.
+  const hud0 = await mountHud(ctx, { root, status, shelfModel, watchModel, hasWatch, vignette, audio, leave: play.leave, cardsOf, pickAsset, signal });
+  const { waveBoard, watch, stats } = hud0;
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight), { signal });
   // (The window as it is now: the view may have been built behind the sand table at another size, the window resized
   // since, and its cameras' aspects stale: the world stretched and the watch's card off its hit areas.)
   view.resize(innerWidth, innerHeight);
 
-  /** The feedback's motions: the last frame's model, the assets seen ready in this mission, whether the mission has
-   * ended; a sum's chit starts where the newest money was made, if that is in view. */
-  let lastHud: HudModel | null = null, isEnded = false;
-  const met = new Set<string>();
-  const motions = feedback(root);
+  /** Whether the mission has ended (its outcome reached: the clock held, the result screen up). */
+  let isEnded = false;
   /** This frame's marks (src/game/battleMarks.ts). */
   const drawMarks = marksDrawer(ctx, { ground, overlay, orders, columns, sign, vignette, watch, waveBoard, memos, frames: () => frames, viewDrawsAir, positionInWorld });
   /** This frame's snapshot for the picture and the audio (src/game/battleSnapshot.ts). */
   const snapshotOf = snapshotMaker(ctx, memos);
   let last = performance.now(), frames = 0;
   // The test hook (window.__strike, src/game/strikeHook.ts): the checks' and the shot tools' reads and stagings.
-  const hook = strikeHook(ctx, { memos, motions, waveBoard, watch, lastOrder, frames: () => frames });
+  const hook = strikeHook(ctx, { memos, motions: hud0.motions, waveBoard, watch, lastOrder, frames: () => frames });
   window.__strike = hook;
   /** The frame asked for, whether the battle has ended (its frames and its prepaint then do nothing), and what settles
    * `begun`. */
@@ -313,17 +254,9 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
     heard = snapshot;
     // The marks: the wave's board, the economy's, the positions', the calls' and the threat's (src/game/battleMarks.ts).
     drawMarks(hud, positions);
-    const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
-    if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (ui.picked >= battle.fleet.length) ui.picked = 0; }
-    if (ui.stagedStars) Object.assign(hud, { stars: ui.stagedStars });
-    list.update(hud.assets, { money: hud.money, stars: hud.stars, shop: hud.shop, turnarounds: cardsOf().map(a => (battle.fleet.includes(a) ? rearmOf(battle, a) : undefined)), stands: BALANCE.fleet?.stands });
     memos.keepTrails();
-    // No words: the time, a pause sign, the speed.
-    watch.update(battle.time, isLost(battle), hud);
-    panel.update(clock.isPaused);
-    // The moments the HUD answers with a motion (src/game/hudCues.ts), played once each.
-    motions.play(cuesOf(lastHud, hud, met));
-    lastHud = hud;
+    // The HUD's frame: the cards, the shelf, the stopwatch, the pause panel, the motions.
+    hud0.update(hud);
     frames++;
     if (isFirst) {
       // The battle's first step only once the HUD is painted: its first raster held the first frames of play by about
