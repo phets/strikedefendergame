@@ -6,6 +6,7 @@
  * @module
  */
 import type { CameraState } from '../contract/snapshot';
+import { bindKeys, type KeyListener } from './keymap';
 
 /** How low and how high the view may tilt, rad, and how near and far it may be, m. */
 const EL_MIN = 0.2, EL_MAX = 1.45;
@@ -18,6 +19,11 @@ export interface CameraLimits { distMin: number; distMax: number; box?: { x0: nu
 export const AREA_LIMITS: CameraLimits = { distMin: 150, distMax: 40000 };
 /** The keys that pan: right and forward. */
 const PAN_KEYS: Record<string, [number, number]> = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
+
+/** The camera's pan keys: W, A, S, D held in `held` from their press to their release. */
+export function panKeys(held: Set<string>): KeyListener {
+  return { down: e => { if (e.code in PAN_KEYS) held.add(e.code); }, up: e => { held.delete(e.code); } };
+}
 
 /** Listens for the camera's inputs on `el`, moving `v`; the held keys pan each frame by `keyPan`. */
 export function listenCamera(el: HTMLElement, v: CameraState, limits: CameraLimits = AREA_LIMITS, signal?: AbortSignal): { keyPan(dt: number): void } {
@@ -43,8 +49,7 @@ export function listenCamera(el: HTMLElement, v: CameraState, limits: CameraLimi
     pan(-dx * mpp, (dy * mpp) / Math.max(0.3, Math.sin(v.el)));
   }, { signal });
   el.addEventListener('pointerup', e => { if (e.button === 1 || e.button === 2) drag = null; }, { signal });
-  window.addEventListener('keydown', e => { if (e.code in PAN_KEYS) held.add(e.code); }, { signal });
-  window.addEventListener('keyup', e => held.delete(e.code), { signal });
+  bindKeys('camera', panKeys(held), signal);
   window.addEventListener('blur', () => held.clear(), { signal });
   return {
     keyPan(dt) {

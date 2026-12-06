@@ -8,6 +8,7 @@
  *
  * @module
  */
+import { bindKeys, type KeyListener } from './keymap';
 import type { MarkStyle } from './marks';
 
 /** One style of the HUD, all of it in one file of src/ui/styles (`<name>.ts`, exporting it as `style`): a new style is
@@ -67,6 +68,11 @@ function setStyle(name: string, isChosen = true): void {
   try { localStorage.setItem(KEPT, name); } catch { /* not kept in this browser */ }
 }
 
+/** The styles' key: F4 steps to the next style (`next`); never with Alt (Alt+F4 closes the window). */
+export function styleKeys(next: () => void): KeyListener {
+  return { down: e => { if (e.code === 'F4' && !e.altKey) { e.preventDefault(); next(); } } };
+}
+
 /** Puts the styles' sheets in the page and the style to use on the root (once), and listens for F4. */
 export function useStyles(): void {
   if (document.getElementById('kit-style-kit')) return;
@@ -75,5 +81,5 @@ export function useStyles(): void {
   try { kept = localStorage.getItem(KEPT); } catch { /* none kept */ }
   const style = styleFrom(location.search, kept);
   setStyle(style, new URLSearchParams(location.search).get('style') === style);
-  window.addEventListener('keydown', e => { if (e.code === 'F4' && !e.altKey) { e.preventDefault(); setStyle(nextStyle(styleNow())); } });
+  bindKeys('style', styleKeys(() => setStyle(nextStyle(styleNow()))));
 }

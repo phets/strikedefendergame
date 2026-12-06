@@ -12,6 +12,7 @@
 import { nextSpeed, toggledSpeed, type Clock } from '../rules/clock';
 import { PARTS, type Part } from './stopwatchModel';
 import { addHitButton, addPressBlock } from './hitButton';
+import { bindKeys, type KeyListener } from './keymap';
 import { emitStrike } from '../contract/events';
 
 /** What a key does to the watch: the part it sinks, and whether it acts (`act`: as the part's button does), sets fast
@@ -40,6 +41,21 @@ export function actOn(clock: Clock, part: Part, menu: () => void): void {
   if (part === 'menu') menu();
 }
 
+/** The watch's keys (`watchKeyOf`): a key that acts presses its part as its button does (`act`), ] sets fast
+ * (`faster`), Escape only sinks the menu pusher (`press`); P and Space keep the page's default from happening. */
+export function watchKeys(p: { act(part: Part): void; press(part: Part): void; faster(part: Part): void }): KeyListener {
+  return {
+    down(e) {
+      const k = watchKeyOf(e.code);
+      if (!k) return;
+      if (k.isTaken) e.preventDefault();
+      if (k.does === 'act') p.act(k.part);
+      else if (k.does === 'faster') p.faster(k.part);
+      else p.press(k.part);
+    },
+  };
+}
+
 /** The watch's presses in `host`, acting on `clock` (`menu` opens the pause panel), its keys listened for until
  * `signal` aborts; each press's time stamped in `pressedAt` (ms, the page's clock). Returns the block over the watch
  * and the buttons over its parts, for the watch to lay over its picture. */
@@ -52,13 +68,6 @@ export function watchPresses(host: HTMLElement, clock: Clock, menu: () => void, 
     const b = addHitButton(host, { watch: part, sound: part === 'crown' ? 'watch-crown' : 'watch-pusher' }, { onPress: () => { act(part); } });
     return { b, part };
   });
-  addEventListener('keydown', e => {
-    const k = watchKeyOf(e.code);
-    if (!k) return;
-    if (k.isTaken) e.preventDefault();
-    if (k.does === 'act') act(k.part);
-    else if (k.does === 'faster') { press(k.part); clock.speed = nextSpeed(clock.speed, 1); }
-    else press(k.part);
-  }, { signal });
+  bindKeys('watch', watchKeys({ act, press, faster: part => { press(part); clock.speed = nextSpeed(clock.speed, 1); } }), signal);
   return { block, buttons };
 }

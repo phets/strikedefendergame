@@ -17,7 +17,8 @@ afterEach(() => { delete page.window; });
 function rig(over: Partial<OrderContext> = {}) {
   const on: Record<string, (e: unknown) => void> = {}, onWindow: Record<string, (e: unknown) => void> = {}, ordered: unknown[][] = [], refused: string[] = [];
   const el = { addEventListener: (type: string, f: (e: unknown) => void) => { on[type] = f; }, setPointerCapture: () => {} };
-  page.window = { addEventListener: (type: string, f: (e: unknown) => void) => { onWindow[type] = f; }, dispatchEvent: (e: Event) => { refused.push(e.type); return true; } };
+  // (A key's listener here is the keys' registry's first half, src/ui/keymap.ts, which offers Escape to the drag.)
+  page.window = { addEventListener: (type: string, f: (e: unknown) => void, o?: { capture?: boolean }) => { if (!type.startsWith('key') || o?.capture) onWindow[type] ??= f; }, dispatchEvent: (e: Event) => { refused.push(e.type); return true; } };
   const c = {
     project: (p: { x: number; y: number }) => ({ x: 640 + 2 * p.x, y: 360 - 2 * p.y, isVisible: true }), heightAt: () => 0,
     groundAt: (px: number, py: number) => ({ x: (px - 640) / 2, y: (360 - py) / 2, z: 0 }), readiness: () => 1, approach: () => 0,

@@ -7,6 +7,8 @@
  *
  * @module
  */
+import { bindKeys, type KeyListener } from './keymap';
+
 
 /** Where this browser keeps the changed table. */
 const KEY = 'strikedefendergame.balance';
@@ -40,6 +42,11 @@ export function loadKept(table: Record<string, unknown>): void {
   try { const kept = localStorage.getItem(KEY); if (kept) overlay(table, JSON.parse(kept)); } catch { /* no storage: the table as shipped */ }
 }
 
+/** The balance table's key: F2 shows and hides it (`toggle`). */
+export function balanceKeys(toggle: () => void): KeyListener {
+  return { down: e => { if (e.code === 'F2') { e.preventDefault(); toggle(); } } };
+}
+
 /** The panel, toggled by F2, editing `table` in place; `shipped` is the table as the build has it (for RESET). */
 export function balancePanel(table: Record<string, unknown>, shipped: unknown): void {
   const host = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'balance' }));
@@ -63,7 +70,7 @@ export function balancePanel(table: Record<string, unknown>, shipped: unknown): 
     if (act === 'copy') void navigator.clipboard?.writeText(`${JSON.stringify(table, null, 2)}\n`);
     if (act === 'reset') { overlay(table, shipped); try { localStorage.removeItem(KEY); } catch { /* none kept */ } draw(); }
   });
-  // Keys typed into the table are its own, never the game's.
+  // Keys typed into the table are its own, never the game's last listeners' (src/ui/keymap.ts).
   host.addEventListener('keydown', e => e.stopPropagation());
-  window.addEventListener('keydown', e => { if (e.code === 'F2') { e.preventDefault(); host.hidden = !host.hidden; if (!host.hidden) draw(); } });
+  bindKeys('balance', balanceKeys(() => { host.hidden = !host.hidden; if (!host.hidden) draw(); }));
 }

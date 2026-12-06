@@ -20,6 +20,7 @@
 import { useKit } from './kit';
 import sheet from './pause.css?inline';
 import { glyphFile } from './glyphs';
+import { bindKeys, type KeyListener } from './keymap';
 
 /** The pictograms drawn here (src/ui/glyphs). */
 const againGlyph = glyphFile('again'), chapterGlyph = glyphFile('chapter'), muteGlyph = glyphFile('mute'), playGlyph = glyphFile('play'), soundGlyph = glyphFile('sound');
@@ -91,6 +92,41 @@ function holdCaps(act: (what: string) => void): { press(el: HTMLElement): void; 
   };
 }
 
+/** What the pause panel's keys move: whether it is open, its opening, the control in focus (of `count`, in the arrow
+ * keys' order), whether that is the volume lever, the lever's step, a control's press and release, and its redraw. */
+interface PauseKeyParts {
+  isOpen(): boolean;
+  open(willOpen: boolean): void;
+  focus(): number;
+  setFocus(k: number): void;
+  count: number;
+  isLeverAt(k: number): boolean;
+  stepVolume(by: 1 | -1): void;
+  pressAt(k: number): void;
+  release(): void;
+  redraw(): void;
+}
+
+/** The pause panel's keys: Escape opens it when nothing before it took the key (src/ui/keymap.ts); while it is open
+ * every key is its own: Escape, Space and P close it, the arrows move the focus, - and = step the lever in focus,
+ * Enter presses the control in focus (its release acts on a held cap). */
+export function pauseKeys(p: PauseKeyParts): KeyListener {
+  return {
+    down(e) {
+      if (!p.isOpen()) { if (e.code === 'Escape') p.open(true); return false; }
+      e.preventDefault();
+      const at = p.focus(), moved = focusAfter(e.code, at, p.count);
+      if (e.code === 'Escape' || e.code === 'Space' || e.code === 'KeyP') p.open(false);
+      else if (moved !== null) p.setFocus(moved);
+      else if ((e.code === 'Minus' || e.code === 'Equal') && p.isLeverAt(at)) p.stepVolume(e.code === 'Equal' ? 1 : -1);
+      else if (e.code === 'Enter' && !e.repeat) p.pressAt(at);
+      p.redraw();
+      return true;
+    },
+    up(e) { if (e.code === 'Enter') p.release(); },
+  };
+}
+
 /** The panel, added to the page; returns its opening, and its update for each frame. */
 export function pausePanel(actions: PauseActions, at: HTMLElement = document.body, signal?: AbortSignal) {
   const host = at.appendChild(Object.assign(document.createElement('div'), { className: 'pause' }));
@@ -129,20 +165,14 @@ export function pausePanel(actions: PauseActions, at: HTMLElement = document.bod
   });
   lever.addEventListener('pointermove', e => { if (lever.hasPointerCapture(e.pointerId)) slide(e); });
   window.addEventListener('pointerup', release, { signal });
-  // Before the other keys' listeners: Escape opens the panel only when it closes nothing else (a call being drawn,
-  // src/ui/orderInput.ts, takes its Escape first), and while the panel is open the keys are its own.
-  window.addEventListener('keydown', e => {
-    if (!isOpen()) { if (e.code === 'Escape') open(true); return; }
-    e.stopImmediatePropagation();
-    e.preventDefault();
-    const at = controls[focus]!, moved = focusAfter(e.code, focus, controls.length);
-    if (e.code === 'Escape' || e.code === 'Space' || e.code === 'KeyP') open(false);
-    else if (moved !== null) focus = moved;
-    else if ((e.code === 'Minus' || e.code === 'Equal') && at === lever) actions.setVolume(Math.round(actions.volume() * VOLUME_STEPS + (e.code === 'Equal' ? 1 : -1)) / VOLUME_STEPS);
-    else if (e.code === 'Enter' && !e.repeat) press(at);
-    shown = '';
-  }, { capture: true, signal });
-  window.addEventListener('keyup', e => { if (e.code === 'Enter') release(); }, { capture: true, signal });
+  // Before the screen's other keys (src/ui/keymap.ts): Escape opens the panel only when it closes nothing else (a call
+  // being drawn, the store and the graphics panel take their Escape first), and while the panel is open the keys are its own.
+  bindKeys('pause', pauseKeys({
+    isOpen, open, focus: () => focus, setFocus: k => { focus = k; }, count: controls.length,
+    isLeverAt: k => controls[k] === lever,
+    stepVolume: by => actions.setVolume(Math.round(actions.volume() * VOLUME_STEPS + by) / VOLUME_STEPS),
+    pressAt: k => press(controls[k]!), release, redraw: () => { shown = ''; },
+  }), signal);
   return {
     isOpen,
     /** Opens the panel (the clock's menu cap), or closes it. */

@@ -24,6 +24,7 @@ import type { Balance } from '../../rules/spec';
 import { flightAt } from '../../rules/air';
 import { frameSteps, newClock } from '../../rules/clock';
 import { listenCamera } from '../../ui/camera';
+import { bindKeys } from '../../ui/keymap';
 import type { CameraState, UnitPose, UnitShot } from '../view';
 import { startReport } from './report';
 import { createLookView } from './lookView';
@@ -99,7 +100,7 @@ async function start(): Promise<void> {
   const camera: CameraState = { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 };
   const input = listenCamera(canvas, camera), clock = newClock();
   addEventListener('resize', () => view.resize(innerWidth, innerHeight));
-  addEventListener('keydown', e => { if (e.code === 'KeyP') clock.isPaused = !clock.isPaused; });
+  bindKeys('trialPause', { down: e => { if (e.code === 'KeyP') clock.isPaused = !clock.isPaused; } });
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
   let nextStrike = STRIKE_EVERY;
   /** The trial's striker: the first asset in the player's fleet (the money rules buy it; the rest are down). */
