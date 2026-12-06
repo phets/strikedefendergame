@@ -8,7 +8,7 @@
 import { vehiclePlace, type Balance, type Battle } from '../rules/battle';
 import { flightAt, flightHeight } from '../rules/air';
 import { boxOf } from '../render/marks/markLayer';
-import type { ClothPose, DropPose, HeldPose, NestPose } from '../render/units/paraDrop';
+import type { ClothPose, DropPose, HeldPose, NestPose } from '../contract/snapshot';
 
 /** The C-130's ramp from its middle, m (the drawn aircraft, 1.5 × its 29.8 m, so half its length back), and how far
  * under its middle a team leaves it. */

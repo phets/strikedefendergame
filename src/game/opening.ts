@@ -9,7 +9,7 @@
  */
 import { positionsOf, type Balance } from '../rules/battle';
 import type { Route } from '../rules/road';
-import type { CameraState } from '../render/view';
+import type { CameraState } from '../contract/snapshot';
 
 /** A mission's opening camera: a point (m, the area's frame) and a distance, m, with a heading (rad, clockwise from
  * north; toward the main position when absent), or `frame`. */

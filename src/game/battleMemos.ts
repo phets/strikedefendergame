@@ -7,8 +7,8 @@
  * @module
  */
 import type { Area } from '../area/area';
-import type { StagePose } from '../render/destruction/houseStages';
-import type { FallenPose, UnitShot } from '../render/view';
+import type { StagePose } from '../contract/snapshot';
+import type { FallenPose, UnitShot } from '../contract/snapshot';
 import { stageOf, structureAt } from '../rules/buildings';
 import { isCovered } from '../rules/cover';
 import { rowOf, unitPlace } from '../rules/ground';

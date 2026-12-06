@@ -10,7 +10,7 @@
 import { vehiclePlace, type Battle } from '../rules/battle';
 import { drawnFlight } from './drawnPass';
 import { TRAIL_S } from '../ui/threat';
-import type { AaPose, MissilePose, Snapshot, Xyz } from '../render/view';
+import type { AaPose, MissilePose, Snapshot, Xyz } from '../contract/snapshot';
 
 /** How high over the ground an anti-aircraft vehicle's fire starts, m (its gun or rail over the hull). */
 const MUZZLE = 3;

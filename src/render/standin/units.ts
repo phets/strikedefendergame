@@ -10,30 +10,8 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
+import type { UnitPose, BurstPose } from '../../contract/snapshot';
 
-/** A vehicle as the picture is handed it (the snapshot agreed with the engine track); `health`: its hit points left as
- * a share (1 unhurt, 0 knocked out); `body`: the radius of its body in the rules, m (it is drawn to it). */
-export interface UnitPose {
-  id: string;
-  /** Its model (src/balance.json column.type; 3D MODELS' assets/vehicles/<type>/). */
-  type: string;
-  /** Where (m, the area's frame, z its ground), its heading (rad, clockwise from north). */
-  x: number; y: number; z: number; heading: number;
-  /** Its turret's turn from the hull's heading and its gun's elevation, rad: 0 while no mechanic aims them. */
-  turret: number; gun: number;
-  /** Its ground speed, m/s (the tracks' scroll). */
-  speed: number;
-  /** Its tactical number, painted on it: its column's digit then its place in the column (e.g. 315). */
-  number: number;
-  health: number; body: number;
-  /** Whether it is under forest, so a call can't pick it (src/rules/cover.ts): drawn dimmed. */
-  isCovered?: boolean;
-  /** Whose it is: the player's (`ours`, marked by its deck's recognition panel: src/render/units/recognitionPanels.ts)
-   * or the enemy's (`theirs`, the same when not given). */
-  side?: 'ours' | 'theirs';
-}
-/** A burst as the picture is handed it: where, when (game time, s), and its area's true radius, m. */
-export interface BurstPose { x: number; y: number; z: number; t: number; radius: number }
 
 /** The most vehicles, bursts and marks drawn at once. */
 const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;

@@ -10,7 +10,8 @@ import type { Clock } from '../rules/clock';
 import type { AssetSpec, Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import { isDown } from '../rules/battle';
-import type { CameraState, View } from '../render/view';
+import type { View } from '../render/view';
+import type { CameraState } from '../contract/snapshot';
 import type { Gpu } from './gpu';
 import type { StarView } from './hudCues';
 

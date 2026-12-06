@@ -24,7 +24,7 @@ import { FAN, fanOut } from './flagFan';
 import * as THREE from 'three/webgpu';
 import type { ChapterModel, MissionTile, OfferTile } from '../../game/outerModel';
 import { openingCamera } from '../../game/opening';
-import type { CameraState } from '../../render/view';
+import type { CameraState } from '../../contract/snapshot';
 import { deskModel, loaded } from './deskModel';
 import { MODEL_OF } from '../../render/units/modelIds';
 import { positionsOf, routesOf, type Balance } from '../../rules/battle';

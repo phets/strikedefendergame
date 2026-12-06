@@ -8,7 +8,7 @@ import balance from '../src/balance.json';
 import { deckAt, HURT, HURT_CUTS, hurtStageOf, layHurtStream } from '../src/render/units/hurtSmoke';
 import { WIND } from '../src/render/units/smokeTuning';
 import { sineHash } from '../src/render/hash';
-import type { UnitPose } from '../src/render/view';
+import type { UnitPose } from '../src/contract/snapshot';
 
 describe('hurtStageOf', () => {
   it('smokes once hurt and burns when nearly dead', () => {

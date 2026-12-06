@@ -16,7 +16,7 @@
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from '../look/ktx2';
 import { ARCHETYPES, type Archetype, type BakeSize, type CollapsePiece } from './collapsePlan';
-import type { StagePose } from './houseStages';
+import type { StagePose } from '../../contract/snapshot';
 
 /** The hit's sides a bake is made for. */
 const SIDES = ['f', 'b', 'l', 'r'] as const;

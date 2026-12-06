@@ -11,7 +11,7 @@
  * @module
  */
 
-import type { UnitPose } from '../standin/units';
+import type { UnitPose } from '../../contract/snapshot';
 import { sineHash } from '../hash';
 import type { HeightFn } from '../types';
 import { WIND } from './smokeTuning';

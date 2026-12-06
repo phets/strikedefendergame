@@ -10,7 +10,7 @@ import type { Chapter } from '../rules/chapter';
 import { missionBalance, type Mission } from '../rules/mission';
 import type { Progress } from '../rules/progress';
 import { withTrees } from '../rules/trees';
-import type { PositionPose } from '../render/view';
+import type { PositionPose } from '../contract/snapshot';
 import type { Place } from './stage';
 
 /** The chapter that holds mission `id`. */

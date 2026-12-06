@@ -19,7 +19,8 @@
  */
 import type * as THREE from 'three/webgpu';
 import type { Place } from '../render/look/patchFiles';
-import type { CameraState, PositionPose, View } from '../render/view';
+import type { View } from '../render/view';
+import type { CameraState, PositionPose } from '../contract/snapshot';
 import type { ChapterModel } from './outerModel';
 import type { Gpu } from './gpu';
 import type { Rung } from '../render/look/quality';
