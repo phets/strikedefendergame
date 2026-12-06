@@ -122,6 +122,11 @@ export function groundLife(color: V, east: F, north: F): V {
   return mix(color, color.mul(vec3(1.12, 1.04, 0.78)), dry.mul(0.7)).mul(near.mul(0.22).add(far.mul(0.28)).add(1));
 }
 
+/** A ground material's colour as the battle found it (`base`: no scorch) and the scorch's darkening over it (`burnt`, read
+ * at the mesh's vertices): its colour is their product. The plain ground's bake is of `base`, so a scorch still shows
+ * live over it (groundBake.ts). */
+export const groundColourOf = new WeakMap<THREE.Material, { base: V; burnt: F }>();
+
 /** The ground's material: the eight materials blended by the weights (the module comment). */
 export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTexture], arrays: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; roughness: THREE.DataArrayTexture }, fields?: FieldTextures, edges?: EdgeTextures, cloudShadows = false, plots?: PlotTextures): THREE.MeshStandardNodeMaterial {
   // The area's frame from three's world position: x east, y north (three's −z).
@@ -165,7 +170,10 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   // (The ground darkened at the houses' walls, a soft contact band CONTACT.width m wide down to CONTACT.dark: the village
   // study's C, the owner's pick of 2026-12-02.)
   const contact = mix(float(CONTACT.dark), float(1), smoothstep(float(0), float(CONTACT.width), houseDist));
-  material.colorNode = (BATTLE_LOOK === 'painted' ? painted : cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground).mul(burnt).mul(contact);
+  const base = (BATTLE_LOOK === 'painted' ? painted : cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground).mul(contact);
+  material.colorNode = base.mul(burnt);
+  // (Its colour before the battle's scorch, and the scorch, for the plain ground's bake: groundBake.ts.)
+  groundColourOf.set(material, { base, burnt });
   // The water's roughness its own (its glint is its own light, waterLook.ts).
   // (No smoother than 0.7 elsewhere: at 0.35 the meadows mirrored the sun as a white glare looking toward it.)
   material.roughnessNode = hard ? mix(rough.clamp(0.7, 1), hard.rough, hard.wet) : rough.clamp(0.7, 1);

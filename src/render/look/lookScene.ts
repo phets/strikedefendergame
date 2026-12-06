@@ -40,6 +40,7 @@ import roughStrip from '../../../assets/ground/ground-roughness.jpg?url';
 import { bytesOf, gunzip, jsonOf, patchUrls } from './world/patchData';
 import { backdrop } from './world/backdrop';
 import { plainGround } from './world/groundBake';
+import type { GroundDrawn } from '../ground/nearFar';
 import { fieldProofPost, lightBySun } from './world/fieldProofLight';
 import { noVillage } from './world/villagePart';
 import type { WorldContext, WorldPart, WorldState } from './world/worldPart';
@@ -152,11 +153,12 @@ interface LookScene {
   near?: NearGround;
   /** The scene's parts by name: ground, trees, hull, far, houses, hedges, near. */
   parts: Record<string, THREE.Object3D[]>;
-  /** The ground drawn plain (baked from above) or in full, and the houses plain or in full (`houses`, the ground's by default): the picture settings' low rungs. */
-  setGroundLite(on: boolean, houses?: boolean): void;
-  /** The plain ground baked ahead, its shader built by the GPU's compiler in the background (else baked at the first
-   * setGroundLite, in one frame: 1.4 s at a laptop rung on the 5080, its pipeline made at once). */
-  prepareGroundLite(): Promise<void>;
+  /** The ground drawn in full, full near and baked far (G5), or plain (baked from above), and the houses plain or in
+   * full: the picture settings' ground (groundBake.ts). */
+  setGround(drawn: GroundDrawn, plainHouses: boolean): void;
+  /** The ground's bake made ahead, its shader built by the GPU's compiler in the background (else baked at the first
+   * setGround that needs it, in one frame: 1.4 s at a laptop rung on the 5080, its pipeline made at once). */
+  prepareBake(): Promise<void>;
   /** The scene made ready for a frame from `camera` other than its own (the sand table's view of it): the woods' bands
    * and the hull's reach chosen for it. */
   prepareFor(camera: THREE.PerspectiveCamera): void;
@@ -308,8 +310,8 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
     footprint,
     reach: s.far ? reach : 0,
     marks, scene, camera, sun, ground, patch: p,
-    setGroundLite: (on, houses) => plain.setGroundLite(on, houses),
-    prepareGroundLite: () => plain.prepareGroundLite(),
+    setGround: (drawn, plainHouses) => plain.setGround(drawn, plainHouses),
+    prepareBake: () => plain.prepareBake(),
     prepareFor, groundAt, surfaceAt: bilinear,
     roofTopAt: (x, y) => village.roofTopAt(x, y),
     render: draw.render,

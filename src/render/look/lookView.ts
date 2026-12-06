@@ -26,6 +26,7 @@ import { ktx2Loader } from '../core/ktx2';
 import type { Place } from '../core/patchFiles';
 import { createLookScene } from './lookScene';
 import { createQualityHolder, RUNGS, type Rung } from '../core/quality';
+import { groundDrawnOf } from '../ground/nearFar';
 import { loadGraphics, postKey, postVariants } from '../core/graphicsSettings';
 import { createPassTimer, type PassTimes } from './passTimes';
 import { createShadowWatch } from '../core/shadowWatch';
@@ -272,12 +273,13 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     if (!isWarm) look.woods?.setQuality({ budget: r.trees, standInShadows: r.standInShadows, standInsOnly: r.standInsOnly });
     for (const o of [...(look.parts.wallfoot ?? []), ...(look.parts.hedges ?? [])]) o.visible = r.pieces;
     ROOMS_ON.value = r.rooms ? 1 : 0;
-    look.setGroundLite(r.liteGround, r.liteHouses);
+    look.setGround(groundDrawnOf(r), r.liteHouses);
     if (!isWarm) report.rung = index;
   };
   const firstRung = heldRung !== null ? Math.max(0, Math.min(RUNGS.length - 1, Number(heldRung) || 0)) : -1;
-  // (The plain ground baked before the first rung puts it on: its pipeline built in the background, not in a frame.)
-  if (rungOf(firstRung).liteGround) await look.prepareGroundLite();
+  // (The ground's bake made before the first rung draws with it, plain or far: its pipeline built in the background, not
+  // in a frame.)
+  if (groundDrawnOf(rungOf(firstRung)) !== 'full') await look.prepareBake();
   const settings = createQualityHolder(applyRung, firstRung < 0 ? startSettings : firstRung);
   /** The latest settings asked for while others are being warmed (only the last is put in). */
   let wanted: Rung | null = null, isWarming = false;
@@ -285,7 +287,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
    * with them on, each pipeline made by the GPU's compiler in the background (createRenderPipelineAsync, as warmMore
    * does), the picture drawn meanwhile with the settings it had; then put in. (Put in at once, a new post chain's
    * pipelines were compiled in the draw: the GPU's process held the page's frames 15 s and more, Rendering measured.)
-   * The plain ground baked first where it is asked for. */
+   * The ground's bake made first where it is asked for (the plain ground, or the full ground's far). */
   const setWarmed = async (r: Rung): Promise<void> => {
     wanted = r;
     if (isWarming) { await waitWarmed(); return; }
@@ -294,7 +296,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       while (wanted) {
         const next: Rung = wanted;
         wanted = null;
-        if (next.liteGround) await look.prepareGroundLite();
+        if (groundDrawnOf(next) !== 'full') await look.prepareBake();
         const cur = applied, target = offScreenTarget(renderer);
         const promises: Promise<unknown>[] = [];
         setPost(next);

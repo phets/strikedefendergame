@@ -26,6 +26,7 @@ export const GRAPHICS_GLYPHS: Readonly<Record<string, string>> = {
   standInsOnly: g('<path d="M8 4l4 7H4zM16 4l4 7h-8zM8 11v8M16 11v8"/><path d="M3 15h18" stroke-dasharray="3 2"/>'),
   grass: g('<path d="M4 20c1-4 1-7 0-10M8 20c0-4 1-8 3-11M12 20c0-3 0-6-1-9M16 20c0-4 2-7 4-9M20 20c-1-3-1-6 0-8"/>'),
   liteGround: g('<path d="M3 18l6-6 4 3 8-7M3 20h18"/>'),
+  bakedFar: g('<path d="M3 20h18M5 20l3-8M19 20l-3-8"/><path d="M9 9h6M10.5 6h3" stroke-dasharray="1.5 1.5"/>'),
   liteHouses: g('<path d="M4 11l8-6 8 6v9H4z"/>'),
   rooms: g('<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 4v16M4 12h16"/><rect x="6" y="14" width="4" height="4" fill="currentColor" opacity=".4"/>'),
   showOff: g('<path d="M3 12h18M12 7l-3 5 3 5 3-5z"/><path d="M18 5l1.2 2.4L22 8.5l-2.8 1L18 12" opacity=".6"/>'),

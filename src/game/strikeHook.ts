@@ -122,6 +122,8 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     standInsUpright: () => (view as { standInsUpright?: () => Promise<{ upright: number; flipped: number }[]> }).standInsUpright?.() ?? Promise.resolve([]),
     gpuMs: () => (view as { gpuMs?: () => number | null }).gpuMs?.() ?? null,
     gpuPasses: () => (view as { gpuPasses?: () => Record<string, number> }).gpuPasses?.() ?? {},
+    waitGpu: () => (view as { waitGpu?: () => Promise<void> }).waitGpu?.() ?? Promise.resolve(),
+    setGraphics: async change => { const g = view.graphics; if (g) await g.set({ ...g.get(), ...change }); },
     lookAtSpot(id, dist) { const sp = table.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
     entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     positionAt(k) { const p = positionsOf(table)[k]; if (!p) return null; const q = view.project({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
