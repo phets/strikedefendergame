@@ -10,7 +10,7 @@ import * as THREE from 'three/webgpu';
 import { float, smoothstep, uv } from 'three/tsl';
 import type { UnitPose } from '../view';
 import { uploadUsed } from '../uploadUsed';
-import { NOT_VEHICLES } from './lookUnits';
+import { NOT_VEHICLES } from './modelIds';
 import type { HeightFn } from '../types';
 
 /** The most ovals drawn. */

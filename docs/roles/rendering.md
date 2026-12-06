@@ -45,6 +45,16 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **Wave 2 lane E, one table of the units' models** (`look/w2-vehicles`, 2026-12-06; the review's R13 and UI-D5; a
+  pure refactor, every unit drawn as before). `src/render/units/modelIds.ts` `MODEL_ROWS`: a row a unit (its type, its
+  model id, aircraft, gun, vehicle or nest), and the views the places read: `MODEL_OF` (aircraft: lookAircraft, the
+  roster), `VEHICLE_MODEL_OF` and `NOT_VEHICLES` (lookUnits, blobShadows), `CARD_MODEL_OF` (portraits.ts),
+  `STAND_MODEL_OF` and `PIECE_OF` (the shelf's shelfScene.ts, the table's tableScene.ts). A new vehicle or model is one
+  row there, plus its packed file. Pinned by `tests/render/modelTable.test.ts` (the five lists as they were on main
+  1832f023, checked over every asset id, copy, vehicle type and model id). **Left for Wave 3 (`look/`):**
+  `lookView.ts` `vehicleUrls` and `portraitPage.ts` `SIDE` and `FILES` still list the vehicles' files by hand; the
+  packed globs (`deskModel.ts`, `portraitPage.ts`) must stay literal for Vite, so a new model's file is still added
+  there too.
 - **Wave 1 of the code review, lane 4** (2026-12-06; the plan: the lead's notes, `code-review/fix-plan.md`; pure
   refactors, the game the same). Where things live now, outside `look/`:
   - one `src/render/hash.ts` (`sineHash`, `sineHash3`, `gridHash`) for the copied `fract(sin)` hashes (#464); the

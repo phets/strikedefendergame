@@ -1,6 +1,6 @@
 /**
  * The game's vehicles on the look (lookView.ts): each UnitPose drawn with 3D MODELS' model of its type (packed/vehicles:
- * the T-72, the ZSU-23-4, the SA-9, the PT-76 and the BTR-60PB; MODELS below), at the rules' drawn size (the body's length, balance.json
+ * the T-72, the ZSU-23-4, the SA-9, the PT-76 and the BTR-60PB; MODELS below, from modelIds.ts), at the rules' drawn size (the body's length, balance.json
  * column.body), draped on the patch's drawn ground and tilted to its slope; its turret turned and its gun, guns or
  * launcher raised as the pose says, the ZSU's radar dish turning on its own; a knocked-out vehicle dark and burnt. The
  * rules' x and y are kept (what is hit is what is drawn); only its height and tilt come from the drawn ground (the
@@ -25,6 +25,7 @@ import { linkLength, scrolledUv, trackRuns } from './trackScroll';
 import { uploadUsed } from '../uploadUsed';
 import { sharedGeometry } from '../disposeScene';
 import type { HeightFn, MetresPerPx } from '../types';
+import { NOT_VEHICLES, VEHICLE_MODEL_OF } from './modelIds';
 
 /** The most vehicles of one type drawn at once. */
 const MAX_UNITS = 400;
@@ -34,14 +35,12 @@ const LENGTH_PER_BODY = 1.75;
 const BURNT = new THREE.Color(0.16, 0.14, 0.12), WORN = new THREE.Color(0.62, 0.6, 0.58), WHOLE = new THREE.Color(1, 1, 1);
 /** A vehicle under forest (src/rules/cover.ts): its tone and its highlight's share, dimmed into the trees' shade. */
 const COVERED = { tone: 0.45, highlight: 0.3 } as const;
-/** The rules' vehicle types and their models' files (packed/vehicles/<file>.glb); any other type drawn as the tank. */
 /** The Bradley's TOW launcher raised, rad (3D MODELS: 0 stowed to 90°). */
 const TOW_RAISED = Math.PI / 2;
-
-/** Types drawn by another layer, not as a vehicle: a nest, the enemy's squad in a building (paraDrop.ts: his kit on
- * its roof, 3D Models' crewless SAM set, #333). */
-export const NOT_VEHICLES: ReadonlySet<string> = new Set(['nest']);
-export const MODELS: Record<string, string> = { t72: 't72', zsu234: 'zsu23_4', sa9: 'sa9', pt76: 'pt76', btr60: 'btr60', bmp2: 'bmp2', btr80: 'btr80', m1: 'm1', m3: 'm3', uaz: 'uaz' };
+/** The rules' vehicle types and their models' files (packed/vehicles/<file>.glb: modelIds.ts, the units' one table);
+ * any other type drawn as the tank. Types drawn by another layer (NOT_VEHICLES: a nest, the enemy's squad in a
+ * building, paraDrop.ts: his kit on its roof, 3D Models' crewless SAM set, #333) are skipped. */
+const MODELS = VEHICLE_MODEL_OF;
 /** How fast the ZSU's radar dish turns, rad/s. */
 const RADAR_SPIN = 1.3;
 /** The drawn length on the screen, px, from which a vehicle takes the near level, and under which the far one. */

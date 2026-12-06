@@ -12,7 +12,7 @@
  */
 
 // (The table, not lookAircraft.ts: importing that from the HUD's side brought a first-frame freeze: modelIds.ts.)
-import { MODEL_OF } from '../units/modelIds';
+import { CARD_MODEL_OF } from '../units/modelIds';
 
 /** Each portrait's file's URL as the build gives it, by model id (a data URL in the plain build; a file beside the
  * page in the look's, held inside it and answered by its fetch: tools/lookGame.mjs). */
@@ -29,13 +29,10 @@ export const portraitsReady: Promise<void> = Promise.all(Object.entries(FILES).m
   try { PORTRAITS[id] = URL.createObjectURL(new Blob([await (await fetch(url)).arrayBuffer()], { type: 'image/webp' })); } catch { /* its file's URL kept */ }
 })).then(() => undefined);
 
-/** The piece each artillery asset fires (src/balance.json's assets: the M102 105 mm, the M110 203 mm); the enemy's
- * vehicle types' models whose id differs from the type's (src/render/units/lookUnits.ts MODELS). */
-const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110', zsu234: 'zsu23_4', nest: 'bmp2' };
-
-/** The portrait's URL for `id` (an asset's, a vehicle type's or a model's), or undefined if none is drawn. The enemy's
- * vehicles (t72, zsu234, sa9, pt76, btr60, btr80, bmp2, uaz) are drawn from the side, for their silhouettes. */
+/** The portrait's URL for `id` (an asset's, a vehicle type's or a model's: its model by the units' one table,
+ * modelIds.ts CARD_MODEL_OF, else `id` itself), or undefined if none is drawn. The enemy's vehicles are drawn from the
+ * side, for their silhouettes. */
 export function portraitOf(id: string): string | undefined {
   const type = id.replace(/-\d+$/, '');
-  return PORTRAITS[MODEL_OF[type] ?? PIECE_OF[type] ?? type];
+  return PORTRAITS[CARD_MODEL_OF[type] ?? type];
 }
