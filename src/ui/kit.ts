@@ -7,26 +7,11 @@
  * @module
  */
 import sheet from './kit.css?inline';
-import { useStyles } from './style';
-import frame from './plates/hud-plate-metal-frame.webp?inline';
-import solid from './plates/hud-plate-metal-solid.webp?inline';
-import glass from './plates/hud-plate-glass.webp?inline';
-import struck from './plates/hud-plate-tag-struck.webp?inline';
-import tag from './plates/hud-plate-tag.webp?inline';
-import capUp from './plates/hud-plate-button-round-up.webp?inline';
-import capDown from './plates/hud-plate-button-round-pressed.webp?inline';
-import keyUp from './plates/hud-plate-button-square-up.webp?inline';
-import keyDown from './plates/hud-plate-button-square-pressed.webp?inline';
-import acetate from './plates/hud-plate-acetate.webp?inline';
-import lever from './plates/hud-plate-lever.webp?inline';
+import { STYLE_DEFS, useStyles } from './style';
 import stencil from './fonts/kit-stencil.ttf?url';
 import digits from './fonts/kit-digits.ttf?url';
 import mono from './fonts/kit-mono.ttf?url';
 import segments from './fonts/kit-segments.ttf?url';
-
-/** The style "kit"'s material plates (src/ui/plates: generated images), by their token's name (src/ui/styles/kit.css);
- * another style sets those tokens itself, or leaves them `none`. */
-const PLATES: Readonly<Record<string, string>> = { frame, solid, glass, struck, tag, acetate, lever, 'cap-up': capUp, 'cap-down': capDown, 'key-up': keyUp, 'key-down': keyDown };
 
 /** The kit's one family, "Kit", of two bundled faces (src/ui/fonts, each a subset under the SIL Open Font License, its
  * text beside it): a stencil for names (capitals, the space, the hyphen) and a display mono for numerals and their
@@ -40,11 +25,9 @@ const FACES: readonly { family: string; url: string; unicodeRange?: string }[] =
   { family: 'Kit Segments', url: segments },
 ];
 
-/** A style's own plates (src/ui/styles/<style>/plates/<name>.png), each the token `--<style>-plate-<name>` under that
- * style; and its own portraits (src/ui/styles/<style>/portraits/<model>-<variant>.png: a treatment of the card
+/** A style's own portraits (src/ui/styles/<style>/portraits/<model>-<variant>.png: a treatment of the card
  * portraits baked for that style, tools/consoleBake.mjs), each the variable `--art-<style>-<variant>` on the element
  * that holds the portrait's image, so the style's sheet draws it in the image's place. */
-const STYLE_PLATES = import.meta.glob<string>('./styles/*/plates/*.png', { query: '?url', import: 'default', eager: true });
 const STYLE_ART = import.meta.glob<string>('./styles/*/portraits/*.png', { query: '?url', import: 'default', eager: true });
 /** A style file's style and name, from its path. */
 const partsOf = (path: string) => { const m = /styles\/([^/]+)\/[^/]+\/(.+)\.png$/.exec(path)!; return { style: m[1]!, name: m[2]! }; };
@@ -59,21 +42,18 @@ const pictureOf = (url: string): Promise<string> => {
 };
 
 /** Puts the kit's sheet in the page (once) and marks `host` as one of the kit's things; `own` is that thing's own
- * sheet, put in the page once under `own.id`. The styles' sheets go in first (src/ui/style.ts). The style "kit"'s plates follow as its
- * tokens once they are loaded (with its plate, the solid metal needs no paint under it), then every other style's own
- * plates as its tokens, and the bundled faces. */
+ * sheet, put in the page once under `own.id`. The styles' sheets go in first (src/ui/style.ts), then the bundled faces,
+ * and each style's plates as its tokens once they are loaded (src/ui/styles/<name>.ts). */
 export function useKit(host: HTMLElement, own?: { id: string; sheet: string }): void {
   const add = (id: string, textContent: string) => document.head.appendChild(Object.assign(document.createElement('style'), { id, textContent }));
   if (own && !document.getElementById(own.id)) add(own.id, own.sheet);
   if (!document.getElementById('kit-sheet')) {
     useStyles();
     add('kit-sheet', sheet);
-    void Promise.all(Object.entries(PLATES).map(async ([name, url]) => `--kit-plate-${name}: url("${await pictureOf(url)}");`))
-      .then(vars => add('kit-plates', `:root[data-style="kit"] .kit { ${vars.join(' ')} --kit-solid-bg: none; }`), () => { /* The painted fallbacks stay. */ });
     for (const f of FACES) void pictureOf(f.url).then(src => new FontFace(f.family, `url("${src}")`, f.unicodeRange ? { unicodeRange: f.unicodeRange } : {}).load()).then(face => document.fonts.add(face), () => { /* The system face stays. */ });
-    for (const style of new Set(Object.keys(STYLE_PLATES).map(p => partsOf(p).style))) {
-      void Promise.all(Object.entries(STYLE_PLATES).filter(([p]) => partsOf(p).style === style).map(async ([p, url]) => `--${style}-plate-${partsOf(p).name}: url("${await pictureOf(url)}");`))
-        .then(vars => add(`kit-plates-${style}`, `:root[data-style="${style}"] .kit { ${vars.join(' ')} }`), () => { /* That style's painted fallbacks stay. */ });
+    for (const { id, plates, withPlates = '' } of STYLE_DEFS.filter(d => d.plates)) {
+      void Promise.all(Object.entries(plates!).map(async ([name, url]) => `--${id}-plate-${name}: url("${await pictureOf(url)}");`))
+        .then(vars => add(`kit-plates-${id}`, `:root[data-style="${id}"] .kit { ${vars.join(' ')} ${withPlates}}`), () => { /* That style's painted fallbacks stay. */ });
     }
   }
   host.classList.add('kit');

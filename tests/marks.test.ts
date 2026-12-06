@@ -7,10 +7,11 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import type { WeaponSpec } from '../src/rules/battle';
-import { appear, faint, MARKS, marksDefs, marksGroup, marksNow, mix, PHOSPHOR, stroke, tint, wantsGlow } from '../src/ui/marks';
+import { appear, faint, MARKS, marksDefs, marksGroup, marksNow, mix, stroke, tint, wantsGlow } from '../src/ui/marks';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 import { positionSvg } from '../src/ui/position';
 import { STYLES } from '../src/ui/style';
+import { PHOSPHOR } from '../src/ui/styles/console';
 import { threatSvg } from '../src/ui/threat';
 import { markRecorder, middleOf, numbersOf, settled, type Drawn } from './support/markRecorder';
 
