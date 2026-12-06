@@ -1,6 +1,6 @@
 /**
  * The chapter screen's renderer settings and post chain (a video game's map room of sand tables, tableScreen.ts): the
- * picture's size and rung (the battle's ladder, src/render/look/quality.ts: the player's choice in the graphics panel,
+ * picture's size and rung (the battle's ladder, src/render/core/quality.ts: the player's choice in the graphics panel,
  * or the checks' `?rung=`), the table's tone mapping and shadows held round each of its draws, the post chain built
  * with the room and freed after a dive, the warm-up's draws behind the loading screen and the result, and the last
  * frame handed to the battle.
@@ -10,11 +10,11 @@
 import * as THREE from 'three/webgpu';
 import type { pass } from 'three/tsl';
 import type { Gpu } from '../../game/gpu';
-import { GRADE } from '../../render/look/grade';
-import { uploadInSlices, warmInSlices } from '../../render/look/warmUp';
-import { RUNGS, type Rung } from '../../render/look/quality';
-import { loadGraphics } from '../../render/look/graphicsSettings';
-import { collectingPipelines, gpuIdle, nextNodeFrame } from '../../render/look/rendererInternals';
+import { GRADE } from '../../render/core/grade';
+import { uploadInSlices, warmInSlices } from '../../render/core/warmUp';
+import { RUNGS, type Rung } from '../../render/core/quality';
+import { loadGraphics } from '../../render/core/graphicsSettings';
+import { collectingPipelines, gpuIdle, nextNodeFrame } from '../../render/core/rendererInternals';
 import { buildChain } from './tableChain';
 import type { Room } from './room';
 

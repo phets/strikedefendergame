@@ -1,6 +1,6 @@
 /**
  * The world built behind the sand table and laid into it (a video game's map room, tableScreen.ts; the look's one-page
- * build, src/render/look/tableWorld.ts): asked of the outer loop once the picked mission's world is built, its shaders
+ * build, src/render/core/tableWorld.ts): asked of the outer loop once the picked mission's world is built, its shaders
  * built off the screen a slice a frame, then laid in over the relief's cut and faded in over the table's bake; faded out
  * and handed back as the camera leaves its table, or at once for another place. Its woods chosen again as the camera
  * moves (at most every WOODS_EVERY s), once more near the dive's end, and none after. Whether the table is ready to dive
@@ -10,12 +10,12 @@
  */
 import * as THREE from 'three/webgpu';
 import type { pass } from 'three/tsl';
-import { tableCamera, type TableWorld } from '../../render/look/tableWorld';
+import { tableCamera, type TableWorld } from '../../render/core/tableWorld';
 import type { TableControls } from '../../game/stage';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
-import { warmInSlices, type Sent } from '../../render/look/warmUp';
-import { collectingPipelines, gpuIdle, nextNodeFrame } from '../../render/look/rendererInternals';
+import { warmInSlices, type Sent } from '../../render/core/warmUp';
+import { collectingPipelines, gpuIdle, nextNodeFrame } from '../../render/core/rendererInternals';
 import { reliefFrame } from './tableShots';
 import { REACH, WORLD_FADE } from './tableUniforms';
 import type { TableScene } from './tableScene';

@@ -2,7 +2,7 @@
  * The graphics panel in the map room (in the strike video game; the owner, 2026-12-04: the panel "should also be
  * available in the table room"): the battle's G panel (src/ui/graphicsPanel.ts) and its stats overlay
  * (src/ui/statsOverlay.ts) on the sand table, the same settings kept in this browser
- * (src/render/look/graphicsSettings.ts).
+ * (src/render/core/graphicsSettings.ts).
  *
  * A change is kept at once and handed on: to the table (`apply`: its picture's size live; its shadows and ambient
  * occlusion, built with the room, from its next build, after the next battle), and to the battle's view built behind
@@ -13,8 +13,8 @@
  */
 import { graphicsPanel } from '../graphicsPanel';
 import { statsOverlay } from '../statsOverlay';
-import { loadGraphics, saveGraphics, type Graphics } from '../../render/look/graphicsSettings';
-import type { Rung } from '../../render/look/quality';
+import { loadGraphics, saveGraphics, type Graphics } from '../../render/core/graphicsSettings';
+import type { Rung } from '../../render/core/quality';
 
 /** What the table hands the panel: its canvas, its settings put into its picture, the battle's view's, and its frames'
  * pace and counts. */

@@ -1,7 +1,7 @@
 /**
  * The chapter screen as a map room of sand tables (a video game; the owner's pick of 2026-11-27 and his wish for one
  * room of every chapter's table): the room (room.ts) with the chapter in play's full table (tableScene.ts) on its
- * seat, drawn on the page's one renderer (src/game/gpu.ts) under the look's own grade (src/render/look/grade.ts), with
+ * seat, drawn on the page's one renderer (src/game/gpu.ts) under the look's own grade (src/render/core/grade.ts), with
  * its camera and its controls. One page from the table to the battle and back, and between chapters (the one-page
  * plan, src/game/stage.ts): nothing here loads a page.
  *
@@ -30,7 +30,7 @@
  * The presses land on plain buttons laid over the picture at each thing's place, moved every frame (the sound's
  * `data-sound`, the checks' `data-smoke` hooks on them). No sentence, nothing scrolls.
  *
- * Quality follows the battle's ladder (src/render/look/quality.ts): the rung an integrated chip starts at, or `?rung=`;
+ * Quality follows the battle's ladder (src/render/core/quality.ts): the rung an integrated chip starts at, or `?rung=`;
  * its resolution scale and its shadows. `window.__table` is the pictures' and the measures' hook (tableHook.ts).
  *
  * @module
@@ -39,7 +39,7 @@ import * as THREE from 'three/webgpu';
 import type { Gpu } from '../../game/gpu';
 import type { ChapterModel } from '../../game/outerModel';
 import type { TableControls, TableScreen } from '../../game/stage';
-import { ktx2Loader } from '../../render/look/ktx2';
+import { ktx2Loader } from '../../render/core/ktx2';
 import type { Balance } from '../../rules/spec';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';

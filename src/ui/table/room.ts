@@ -26,7 +26,7 @@ import type { Mission } from '../../rules/mission';
 import type { StatusLine } from './roomKit';
 import { TABLE } from './tableScene';
 import { nextFrame } from './relief';
-import { steadyShadowPass } from '../../render/look/steadyShadowPass';
+import { steadyShadowPass } from '../../render/core/steadyShadowPass';
 import { buildShell, guardStripe, SPACING } from './roomShell';
 import { LAMP, lightRoom } from './roomLights';
 import { cagesAndExtinguisher, doorAndCrates, furnishBackWall, hangMap } from './roomFurniture';
@@ -79,7 +79,7 @@ export interface Room {
  * the table `b`), the full table's lamp casting shadows where `shadows`. */
 export async function buildRoom(seats: readonly Seat[], missions: Readonly<Record<string, Mission>>, b: Balance, shadows: boolean, ktx2: KTX2Loader): Promise<Room> {
   const haze = new THREE.Scene(), scene = new THREE.Scene(), n = seats.length, xOf = (k: number) => k * SPACING, end = xOf(n - 1) + 3.1, start = -3.2, span = end - start;
-  // (Its shadow pass's material keeps its version: src/render/look/steadyShadowPass.ts.)
+  // (Its shadow pass's material keeps its version: src/render/core/steadyShadowPass.ts.)
   steadyShadowPass(scene);
   scene.background = new THREE.Color(0x07080a);
   scene.fog = new THREE.Fog(0x07080a, 18, 42);

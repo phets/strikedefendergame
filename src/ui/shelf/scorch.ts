@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { color, float, step, texture, uniform, uv } from 'three/tsl';
-import { ktx2Loader } from '../../render/look/ktx2';
+import { ktx2Loader } from '../../render/core/ktx2';
 
 /** Each aircraft's damage mask by its model's id. */
 const MASKS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>('../../../packed/aircraft/*_damage.ktx2', { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|_damage\.ktx2$/g, ''), url]));

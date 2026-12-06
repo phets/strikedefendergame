@@ -8,8 +8,8 @@
  * @module
  */
 import type { Handover, TableOpening } from '../../game/stage';
-import { ktx2Loader } from '../../render/look/ktx2';
-import { boundInSlices } from '../../render/look/warmUp';
+import { ktx2Loader } from '../../render/core/ktx2';
+import { boundInSlices } from '../../render/core/warmUp';
 import { HIT_M } from './hitLayer';
 import { buildRoom } from './room';
 import { freeScene } from './sceneMemory';

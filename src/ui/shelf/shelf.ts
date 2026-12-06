@@ -34,7 +34,7 @@ import type { StoreItem, StoreView } from './shelfStore';
 import { storeUi } from './storeUi';
 import { shelfKeys } from './shelfKeys';
 import { bindKeys } from '../keymap';
-import { warmUp } from '../../render/look/warmUp';
+import { warmUp } from '../../render/core/warmUp';
 import { addHitButton, addPressBlock } from '../hitButton';
 import { CARD_BOTTOM_LEFT, placeCardOnScreen, type ScreenRect } from '../overlayPlace';
 import { movingOf, noParts, storesOf } from './unitParts';

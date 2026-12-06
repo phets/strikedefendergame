@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { gpuIdle } from '../../render/look/rendererInternals';
+import { gpuIdle } from '../../render/core/rendererInternals';
 import { tableGraphics } from './tableGraphics';
 import type { StartLamp } from './tableScene';
 import type { TableParts } from './tableState';

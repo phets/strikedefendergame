@@ -8,8 +8,8 @@
 import type { ChapterModel } from '../../game/outerModel';
 import type { Chapter } from '../../rules/chapter';
 import { emitStrike } from '../../contract/events';
-import { ktx2Loader } from '../../render/look/ktx2';
-import { boundInSlices } from '../../render/look/warmUp';
+import { ktx2Loader } from '../../render/core/ktx2';
+import { boundInSlices } from '../../render/core/warmUp';
 import { sweepOn, type BuildSweep } from './buildSweep';
 import { UNLOCK, type Room, type Seat } from './room';
 import { freeScene, steadyShadowKeys } from './sceneMemory';
