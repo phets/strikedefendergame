@@ -34,6 +34,10 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 
 ## Current state (2026-12-06): the table screen split, Wave 1 lane 3
 
+- **UI-D5 (Wave 2 lane E):** the shelf's and the sand table's models now come from the units' one table
+  (`src/render/units/modelIds.ts` `STAND_MODEL_OF`, `PIECE_OF`); their own `PIECE_OF` copies are gone. See
+  rendering.md.
+
 The code review's plan (`review-ui.md` section 2, TS-1 to TS-6) moved the first half of the 955-line `tableScreen`
 function into files of their own in `src/ui/table/`, as pure refactors (shots matched main each step, tests for each):
 
