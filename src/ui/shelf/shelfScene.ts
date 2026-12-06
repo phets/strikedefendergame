@@ -13,7 +13,7 @@ import { color, float, mix, step, uniform, uv } from 'three/tsl';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loaded } from '../table/deskModel';
 import type { AssetSpec } from '../../rules/battle';
-import { MODEL_OF } from '../../render/units/modelIds';
+import { PIECE_OF, STAND_MODEL_OF } from '../../render/units/modelIds';
 
 /** 3D Models' files: the shelf's modules and the stands. */
 const FILES = {
@@ -21,10 +21,9 @@ const FILES = {
   stands: new URL('../../../packed/props/stands.glb', import.meta.url).href,
 } as const;
 
-/** The guns' models by battery (the cards' own). */
-const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110' };
-/** A unit's model id from its asset's id (`hog-2` a second HOG). */
-export const modelOf = (a: AssetSpec): string | undefined => { const t = a.id.replace(/-\d+$/, ''); return a.model ?? MODEL_OF[t] ?? PIECE_OF[t]; };
+/** A unit's model id from its asset's id (`hog-2` a second HOG): its own, else its type's (the units' one table,
+ * modelIds.ts). */
+export const modelOf = (a: AssetSpec): string | undefined => a.model ?? STAND_MODEL_OF[a.id.replace(/-\d+$/, '')];
 /** Whether asset `a` is a battery's gun (on a gun's stand, not an aircraft's). */
 export const isGunOf = (a: AssetSpec): boolean => !!PIECE_OF[a.id.replace(/-\d+$/, '')];
 

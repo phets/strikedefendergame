@@ -60,6 +60,7 @@ describe('the units\' models, as the five lists gave them', () => {
   it('has one row a unit, and gives the five lists back', () => {
     expect(new Set(MODEL_ROWS.map(r => r.type)).size).toBe(MODEL_ROWS.length);
     expect(PIECE_OF).toEqual(BEFORE.guns);
+    // (The sand table's stands, tableScene.ts offerLook: its MODEL_OF[unit] ?? PIECE_OF[unit], now STAND_MODEL_OF.)
     expect(STAND_MODEL_OF).toEqual({ ...BEFORE.aircraft, ...BEFORE.guns });
     for (const id of IDS) {
       const type = id.replace(/-\d+$/, '');

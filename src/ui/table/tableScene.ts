@@ -26,7 +26,7 @@ import type { ChapterModel, MissionTile, OfferTile } from '../../game/outerModel
 import { openingCamera } from '../../game/opening';
 import type { CameraState } from '../../render/view';
 import { deskModel, loaded } from './deskModel';
-import { MODEL_OF } from '../../render/units/modelIds';
+import { STAND_MODEL_OF } from '../../render/units/modelIds';
 import { positionsOf, routesOf, type Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
 import { missionBalance, type Mission } from '../../rules/mission';
@@ -47,8 +47,6 @@ const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
 /** The shelf's middle (z), and the room its stands share along it (x from, x to), m: one stand per unit type (the owner,
  * 2026-11-30), centred in the frame, kept in from its sides so each one's upgrade tree rises above it on screen. */
 const SHELF = { z: 0.74, x0: -1.06, x1: 0.78 } as const;
-/** The guns' models by battery (the cards' own: src/render/cards/portraits.ts). */
-const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110' };
 
 /** A mission's flag: its group (in the relief's frame), its pennant's painting, its pennant's middle (for the hit
  * area), its scale, and its roads to the position (in the relief's frame). */
@@ -129,7 +127,7 @@ async function depotStand(isGun: boolean): Promise<{ stand: THREE.Object3D; ring
 
 /** The model, the short name and the unit type (its asset row's id: its upgrade tree's) of stand `o`. */
 function offerLook(o: OfferTile): { model?: string; name: string; unit: string } {
-  const unit = o.id, model = MODEL_OF[unit] ?? PIECE_OF[unit];
+  const unit = o.id, model = STAND_MODEL_OF[unit];
   return { ...(model ? { model } : {}), name: unit.replace(/-/g, ' ').toUpperCase(), unit };
 }
 
