@@ -10,7 +10,7 @@
 import type { Snapshot, Xyz } from '../render/view';
 
 /** A one-shot sound and where it is (none for the panels' own sounds). */
-export type Cue =
+export type SoundCue =
   | { kind: 'impact'; at: Xyz; radius: number; offsetS?: number }
   | { kind: 'gunOpens'; at: Xyz; inS: number }
   | { kind: 'star'; isMet: boolean }
@@ -45,8 +45,8 @@ interface Memory {
   isPaused: boolean; isLost: boolean; down: Set<string>; falling: Map<string, Xyz>; missiles: Set<string>; states: string[]; artyInbound: Set<string>; stars: Map<string, string>;
 }
 
-/** The cue finder: hand it each frame's snapshot, it gives what started this frame. The first frame gives nothing. */
-export class Cues {
+/** The sound cue finder: hand it each frame's snapshot, it gives what started this frame. The first frame gives nothing. */
+export class SoundCues {
   private m: Memory | null = null;
   /** When the alarm last sounded (game time): at most once every ALARM_S while the hold drains. */
   private alarmAt = -Infinity;
@@ -54,11 +54,11 @@ export class Cues {
   private gunsCued = new Set<string>();
 
   /** The cues of frame `s`. */
-  next(s: Snapshot): Cue[] {
+  next(s: Snapshot): SoundCue[] {
     const was = this.m, now = memoryOf(s);
     this.m = now;
     if (!was) return [];
-    const out: Cue[] = [];
+    const out: SoundCue[] = [];
     // The bursts and shots are kept for a few seconds: what is new is what is newer than the last frame's newest.
     // A strike's blasts go off in a ripple (a few hundredths of a second apart): those new this frame keep their spacing,
     // on the sound's clock (game time over the speed), so a carpet rolls instead of landing as one boom.
@@ -80,7 +80,7 @@ export class Cues {
   /** A gun pass's gun opening (AircraftPose.gunOpensAt, set by the picture on the A-10's pass: its first hit less the
    * rounds' time of flight), cued GUN_LOOK_S ahead with the time
    * left until it opens (`inS`, on the sound's clock), so its sound can be started when the picture's muzzle fire starts. */
-  private gunCues(s: Snapshot, out: Cue[]): void {
+  private gunCues(s: Snapshot, out: SoundCue[]): void {
     const speed = Math.max(0.1, s.clock.speed);
     if (s.clock.isPaused) return;
     for (const a of s.aircraft) {
@@ -95,7 +95,7 @@ export class Cues {
   }
 
   /** The cues the panels and the position give. */
-  private panelCues(s: Snapshot, was: Memory, now: Memory, out: Cue[]): void {
+  private panelCues(s: Snapshot, was: Memory, now: Memory, out: SoundCue[]): void {
     const hud = s.hud;
     if (hud) {
       if (hud.money > was.money) out.push({ kind: 'earned', amount: hud.money - was.money });

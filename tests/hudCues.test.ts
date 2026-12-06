@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { cuesOf, HOLD_PIPS, storesLamp } from '../src/game/cues';
+import { cuesOf, HOLD_PIPS, storesLamp } from '../src/game/hudCues';
 import { hudModel, type HudModel } from '../src/game/hudModel';
 import { buy, newBattle, step, type Balance } from '../src/rules/battle';
 import { routeOf } from '../src/rules/road';

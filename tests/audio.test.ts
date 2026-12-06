@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { dopplerOf, earOf, heardAt } from '../src/audio/hearing';
-import { Cues } from '../src/audio/cues';
+import { SoundCues } from '../src/audio/soundCues';
 import { ENGINE_SOUNDS } from '../src/audio/engines';
-import { GUN_LOOK_S } from '../src/audio/cues';
+import { GUN_LOOK_S } from '../src/audio/soundCues';
 import { gunStartOf, latencyOf } from '../src/audio/clips';
 import type { Snapshot } from '../src/render/view';
 import type { HudModel } from '../src/game/hudModel';
@@ -58,7 +58,7 @@ const snap = (t: number, o: { bursts?: { t: number; radius: number }[]; hud?: Hu
 
 describe('audio: what began this frame', () => {
   it('gives nothing on the first frame, then each new burst once', () => {
-    const c = new Cues();
+    const c = new SoundCues();
     expect(c.next(snap(1, { bursts: [{ t: 0.5, radius: 30 }] }))).toEqual([]);
     const k = c.next(snap(1.1, { bursts: [{ t: 0.5, radius: 30 }, { t: 1.05, radius: 60 }] }));
     expect(k).toEqual([{ kind: 'impact', at: expect.objectContaining({ t: 1.05 }), radius: 60 }]);
@@ -66,25 +66,25 @@ describe('audio: what began this frame', () => {
   });
 
   it('keeps a ripple of blasts spaced as they went off, and hears a star met or lost', () => {
-    const c = new Cues();
+    const c = new SoundCues();
     c.next(snap(1));
     const k = c.next(snap(1.2, { bursts: [0, 1, 2].map(n => ({ t: 1.02 + n * 0.08, radius: 60 })) }));
     expect(k.map(q => (q.kind === 'impact' ? q.offsetS ?? 0 : -1)).map(v => +v.toFixed(2))).toEqual([0, 0.08, 0.16]);
     const star = (state: 'open' | 'met' | 'failed') => ({ ...hud(0, 0, 'ready'), stars: [{ id: 's1', picto: '', label: '', target: '', now: '', state }] });
-    const d = new Cues();
+    const d = new SoundCues();
     d.next(snap(1, { hud: star('open') }));
     expect(d.next(snap(1.1, { hud: star('met') })).filter(q => q.kind === 'star')).toEqual([{ kind: 'star', isMet: true }]);
   });
 
   it('sounds the alarm at most once every few seconds while the hold drains', () => {
-    const c = new Cues(), hits = (t: number, hold: number) => c.next(snap(t, { hold })).filter(q => q.kind === 'positionHit').length;
+    const c = new SoundCues(), hits = (t: number, hold: number) => c.next(snap(t, { hold })).filter(q => q.kind === 'positionHit').length;
     c.next(snap(1));
     expect(hits(1.1, 0.9) + hits(1.2, 0.8) + hits(1.3, 0.7)).toBe(1);
     expect(hits(5, 0.6)).toBe(1);
   });
 
   it('hears the money, a purchase, the wave clock, a wave beaten, the battery firing, a kill, the position hit, the pause and the loss', () => {
-    const c = new Cues();
+    const c = new SoundCues();
     c.next(snap(1));
     const kinds = (s: Snapshot) => c.next(s).map(q => q.kind);
     expect(kinds(snap(2, { hud: hud(100, 0, 'ready') }))).toEqual(['earned']);
@@ -97,7 +97,7 @@ describe('audio: what began this frame', () => {
 
 describe('audio: an aircraft shot down, and our missiles', () => {
   it('hears it hit as it starts to fall, its crash where it falls out of the picture, and each missile away once', () => {
-    const c = new Cues(), plane = (h: number) => ({ id: 'fall0', x: 10, y: 20, z: 300, ground: 5, heading: 0, health: h });
+    const c = new SoundCues(), plane = (h: number) => ({ id: 'fall0', x: 10, y: 20, z: 300, ground: 5, heading: 0, health: h });
     const at = (t: number, aircraft: unknown[], missiles: unknown[] = []) => c.next({ ...snap(t), aircraft, missiles } as Snapshot).map(q => q.kind);
     at(1, []);
     expect(at(2, [plane(0)], [{ id: 'm1', x: 0, y: 0, z: 50, heading: 0, climb: 0 }])).toEqual(['shotDown', 'ourMissile']);
@@ -112,7 +112,7 @@ describe('audio: the A-10 gun heard as it opens, ahead of its hits', () => {
   /** Runs frames every `frameS` of game time at `speed` and returns, for a device of `latencyS`, how long before the
    * first hit (on the sound's clock) the gun's sound is heard. */
   const leadOf = (speed: number, latencyS: number, frameS: number) => {
-    const c = new Cues(), hog = { id: 'hog0', model: 'a10', gunOpensAt: releaseAt, x: 0, y: 0, z: 150, ground: 0, heading: 0, health: 1 };
+    const c = new SoundCues(), hog = { id: 'hog0', model: 'a10', gunOpensAt: releaseAt, x: 0, y: 0, z: 150, ground: 0, heading: 0, health: 1 };
     for (let t = 18, audioNow = 100; t < releaseAt + 1; t += frameS, audioNow += frameS / speed) {
       const q = c.next({ ...snap(t), clock: { time: t, speed, isPaused: false }, aircraft: [hog] } as Snapshot).find(k => k.kind === 'gunOpens');
       if (!q || q.kind !== 'gunOpens') continue;
@@ -132,7 +132,7 @@ describe('audio: the A-10 gun heard as it opens, ahead of its hits', () => {
   });
 
   it('is cued once a run, at most GUN_LOOK_S ahead, and not for a run first seen long after it opened', () => {
-    const c = new Cues(), hog = (r: number) => ({ id: 'hog0', model: 'a10', gunOpensAt: r, x: 0, y: 0, z: 150, ground: 0, heading: 0, health: 1 });
+    const c = new SoundCues(), hog = (r: number) => ({ id: 'hog0', model: 'a10', gunOpensAt: r, x: 0, y: 0, z: 150, ground: 0, heading: 0, health: 1 });
     const at = (t: number, r: number) => c.next({ ...snap(t), aircraft: [hog(r)] } as Snapshot).filter(q => q.kind === 'gunOpens');
     at(1, 5);
     expect(at(5 - GUN_LOOK_S - 0.1, 5)).toEqual([]);

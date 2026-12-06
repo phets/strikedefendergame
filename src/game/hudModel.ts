@@ -54,7 +54,7 @@ export interface HudModel {
    * covers it: then what stops it, if anything, is that no slot is free). */
   shop: { id: string; price: number; isAffordable: boolean; short: number }[];
   /** The main position's hold left, as a share (1 whole, 0 lost); the waves beaten so far; whether the battle is over
-   * (lost, or the mission ended): the feedback's cues read these (src/game/cues.ts). */
+   * (lost, or the mission ended): the feedback's cues read these (src/game/hudCues.ts). */
   hold: number;
   beaten: number;
   isOver: boolean;
