@@ -17,7 +17,7 @@
 <script type="module">
 import * as THREE from 'three/webgpu';
 import { pass, vec4 } from 'three/tsl';
-import { gltfLoader, ktx2Loader } from '../src/render/core/ktx2';
+import { createGltfLoader, ktx2Loader } from '../src/render/core/ktx2';
 import { aircraftSkin, glassUnderSky, skyProbe } from '../src/render/units/aircraftSkin';
 import { FILL } from '../src/render/look/daylight';
 import { graded } from '../src/render/core/grade';
@@ -34,7 +34,7 @@ renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = LIGH
 await renderer.init();
 ktx2Loader(renderer);
 const url = new URL(`../packed/aircraft/${q.get('file') ?? ID}.glb`, import.meta.url).href;   // ?file: another packing of it
-const root = (await gltfLoader().loadAsync(url)).scene;
+const root = (await createGltfLoader().loadAsync(url)).scene;
 for (const name of ['middle', 'far']) { const l = root.getObjectByName(name); if (l) l.visible = false; }
 root.traverse(o => { if (o.userData?.hiddenByDefault) o.visible = false; });
 // the gear up, as the game flies it (lookAircraft.ts: each gear_* node to the far end of its hingeLimits); ?gear=down
