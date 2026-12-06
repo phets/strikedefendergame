@@ -1,0 +1,69 @@
+/**
+ * The chapter screen's camera views (a video game's map room of sand tables, tableScreen.ts): over the whole table, a
+ * mission's flag, the battle's camera on the table, the room and a seat in it; and the ease the camera moves with.
+ * Pure: each takes what it looks at as its arguments.
+ *
+ * @module
+ */
+import * as THREE from 'three/webgpu';
+import type { CameraState } from '../../render/view';
+import { EXAGGERATION } from './relief';
+import type { Room } from './room';
+import { TABLE, type TableScene } from './tableScene';
+
+/** A view of the camera: where it stands, what it looks at, its field of view (deg). */
+export interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
+
+/** The battle's field of view (src/render/view.ts), deg. */
+export const BATTLE_FOV = 35;
+
+/** The room camera's near plane, m: `share` of its height over the model's highest ground (TABLE.top + `model`),
+ * between `least` (the dive's end, at the model's ground) and `most`. */
+export const NEAR = { model: 0.12, share: 0.25, least: 0.008, most: 0.2 } as const;
+
+/** Eases 0 to 1 (smoother step). */
+export const ease = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * v * (v * (6 * v - 15) + 10); };
+
+/** The table's relief as tableCamera reads it. */
+export const reliefFrame = (s: TableScene) => ({ mesh: s.relief.mesh, w: s.relief.w, d: s.relief.d, scale: s.relief.scale, low: s.relief.low, exaggeration: EXAGGERATION, cut: s.relief.cut });
+
+/** The battle's camera `c` (the area's frame) as a camera on the table, the heights raised `ex` times. */
+export function onTable(s: TableScene, c: CameraState, ex: number): Shot {
+  const r = s.relief, h = Math.cos(c.el) * c.dist, at = r.at(c.at.x, c.at.y, 0, ex);
+  const from = r.at(c.at.x - Math.sin(c.az) * h, c.at.y - Math.cos(c.az) * h, 0, ex);
+  from.y = at.y + Math.sin(c.el) * c.dist * r.scale;
+  return { pos: s.world(from), look: s.world(at), fov: BATTLE_FOV };
+}
+
+/** The view over the whole table at `x` along the room (the shelf along the frame's bottom, the plates at its sides). */
+export function overview(aspect: number, x: number): Shot {
+  // (A narrower screen stands back, so the plates stay in.)
+  const back = Math.max(1, 1.78 / aspect);
+  return { pos: new THREE.Vector3(x - 0.08, 0.95 + 1.45 * back, 0.4 + 2.5 * back), look: new THREE.Vector3(x - 0.08, TABLE.top, -0.02), fov: 40 };
+}
+
+/** The view of mission `id`: its flag, the mission plate and the start key in the frame. */
+export function focusOf(s: TableScene, id: string): Shot {
+  const flag = new THREE.Vector3(), plate = new THREE.Vector3();
+  s.flags.get(id)?.group.getWorldPosition(flag);
+  s.plates.mission.getWorldPosition(plate);
+  const look = flag.clone().lerp(plate, 0.5).setY(TABLE.top + 0.08);
+  look.z = 0.02;
+  return { pos: look.clone().add(new THREE.Vector3(-0.35, 1.05, 1.55)), look, fov: 40 };
+}
+
+/** The room's view: down the row of tables from its near end, the first table near, the rest going into the room, the
+ * boards over them (a narrower screen stands back). */
+export function roomShot(room: Pick<Room, 'x'>, n: number, aspect: number): Shot {
+  const mid = room.x(n - 1) / 2, back = Math.max(1, 1.78 / aspect);
+  // (From beside the first table, looking down the row: the near tables fill the frame's foot, the rest and the end
+  // wall's map close it; no empty floor.)
+  return { pos: new THREE.Vector3(room.x(0) - 4.6 * back, 3.4, 3.9 * back), look: new THREE.Vector3(mid + 2.2, 1.15, -1.1), fov: 46 };
+}
+
+/** The look at seat `k`'s table from the room (a locked one under its sheet, its board over it); `near` closer, for the
+ * end of the unlock's push-in. */
+export function seatShot(room: Pick<Room, 'x'>, k: number, near = false): Shot {
+  const x = room.x(k);
+  return near ? { pos: new THREE.Vector3(x - 0.7, 2.75, 3.7), look: new THREE.Vector3(x, 1.45, -1.2), fov: 44 } : { pos: new THREE.Vector3(x - 0.9, 2.6, 3.9), look: new THREE.Vector3(x, 1.25, -0.9), fov: 44 };
+}
