@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three/webgpu';
 
-/** The start key's size and place (x, z) on the table, m. */
+/** The start key's size and place (x, z) on the table, all m. */
 export const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
 
 /** The start key's lamp: its world not ready, ready, or a press kept until it is. */

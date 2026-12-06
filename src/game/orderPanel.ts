@@ -16,7 +16,7 @@ import type { PassForecast } from '../rules/forecast';
 import type { Refusal } from '../rules/refusal';
 import type { AssetSpec, Balance, WeaponSpec } from '../rules/spec';
 import type { Battle } from '../rules/state';
-import { listenOrders, PATH_STEP, type OrderContext, type PassView } from '../ui/order';
+import { listenOrders, PATH_STEP_M, type OrderContext, type PassView } from '../ui/order';
 import type { RefusedWhy } from '../ui/orderMarks';
 import { marksNow } from '../ui/marks';
 import type { View } from '../render/view';
@@ -33,8 +33,8 @@ export const callsignOf = (a: AssetSpec): string => (a.pass ? a.name : a.name.sp
 
 /** A pass's forecast as the order draws it (src/ui/order.ts PassView), for weapon `w`. */
 export function passView(f: PassForecast, w: WeaponSpec): PassView {
-  const fl = f.flight, n = Math.ceil((fl.speed * (fl.endAt - fl.t0)) / PATH_STEP);
-  const path = Array.from({ length: n + 1 }, (_, k) => flightAt(fl, fl.t0 + Math.min(k * PATH_STEP, fl.speed * (fl.endAt - fl.t0)) / fl.speed));
+  const fl = f.flight, n = Math.ceil((fl.speed * (fl.endAt - fl.t0)) / PATH_STEP_M);
+  const path = Array.from({ length: n + 1 }, (_, k) => flightAt(fl, fl.t0 + Math.min(k * PATH_STEP_M, fl.speed * (fl.endAt - fl.t0)) / fl.speed));
   return { from: fl.from, to: flightEnd(fl), heading: fl.heading, path, hot: f.hot, loss: f.loss, lossBy: f.lossBy, isDown: f.isDown, impactIn: f.impactAt - f.flight.t0, ...(w.guided ? { launch: flightAt(f.flight, f.flight.releaseAt) } : {}) };
 }
 

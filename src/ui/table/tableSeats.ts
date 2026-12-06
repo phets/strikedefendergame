@@ -68,7 +68,7 @@ export function createSeats(p: TableParts) {
       if (!st.room) { freeScene(t.group); return; }
       paints[k] = await sweepOn(t.relief, c.area, ktx2Loader(p.rd.renderer)).catch((e: unknown) => { console.error(e); return null; });
       tables[k] = t; risingAt[k] = -1;
-      t.show(m, k === st.at ? st.picked : nextOf(st, k), st.now);
+      t.show(m, k === st.at ? st.picked : nextOf(st, k), st.nowS);
       st.room.place(k, t.group);
       await boundInSlices([t.group]);
       if (k === st.at) { st.s = t; st.sweep = paints[k] ?? null; }
@@ -98,7 +98,7 @@ export function createSeats(p: TableParts) {
    * plate are the company's), the status board, the tree's sounds. */
   const show = (next: ChapterModel) => {
     st.all = { ...st.all, [next.id]: next };
-    tables.forEach((t, k) => { if (t && st.chapters[k]) t.show(st.all[st.chapters[k].id]!, k === st.at ? st.picked : nextOf(st, k), st.now); });
+    tables.forEach((t, k) => { if (t && st.chapters[k]) t.show(st.all[st.chapters[k].id]!, k === st.at ? st.picked : nextOf(st, k), st.nowS); });
     st.room?.status(statusLines());
     p.tree.sounds();
   };
@@ -114,7 +114,7 @@ export function createSeats(p: TableParts) {
   };
   /** Seat `k`'s unlocking in room `r` once the camera is out in the room. */
   const unlocking = (r: Room, k: number, then?: () => void) => {
-    r.unlock(k, st.now);
+    r.unlock(k, st.nowS);
     // (Told with its beat, s from now, for Sound's cues: the padlock springs and lands, the lamp catches, the sheet is
     // pulled off, the paint sweeps, the board clears: room.ts UNLOCK.)
     emitStrike('strike:unlock', { chapter: st.seats[k]?.chapter?.id ?? null, beat: UNLOCK });
@@ -124,7 +124,7 @@ export function createSeats(p: TableParts) {
     p.rig.moveTo(seatShot(r, k, true), UNLOCK.end, u => {
       if (isRevealed || u * UNLOCK.end < UNLOCK.board) return;
       isRevealed = true;
-      r.reveal(k); tables[k]?.dressed(0); risingAt[k] = st.now;
+      r.reveal(k); tables[k]?.dressed(0); risingAt[k] = st.nowS;
     }, () => {
       st.seats = st.seats.map((q, j) => (j === k ? { ...q, state: 'open' } : q));
       st.room?.status(statusLines());
@@ -146,7 +146,7 @@ export function createSeats(p: TableParts) {
       seatBuilt.clear();
       await ensure(st.at);
       st.s = tables[st.at] ?? null; st.sweep = paints[st.at] ?? null;
-      st.room?.focus(st.at, st.now);
+      st.room?.focus(st.at, st.nowS);
       await st.room?.lumps();
     },
     statusLines,
@@ -169,8 +169,8 @@ export function createSeats(p: TableParts) {
     update() {
       for (const [k, t] of tables.entries()) {
         if (!t) continue;
-        if (risingAt[k]! >= 0) { const u = (st.now - risingAt[k]!) / RISE_S; t.dressed(u); if (u >= 1) risingAt[k] = -1; }
-        t.update(st.now);
+        if (risingAt[k]! >= 0) { const u = (st.nowS - risingAt[k]!) / RISE_S; t.dressed(u); if (u >= 1) risingAt[k] = -1; }
+        t.update(st.nowS);
       }
     },
     /** The tables let go (the screen's dispose: the room freed with them). */

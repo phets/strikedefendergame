@@ -18,7 +18,7 @@ import { focusBlur } from './treeFocus';
 import { LAMP, REACH, TABLE_BLUR, WORLD_FADE } from './tableUniforms';
 
 /** How far before the laid world's edge it fades into the bake, m. */
-const WORLD_FEATHER = 400;
+const WORLD_FEATHER_M = 400;
 /** The most lamp light the world takes from the relief under it, per channel (its lamp-lit colour over its own): a
  * highlight's far more, the lamp's pool on matte paint under it. */
 const LIGHT_MAX = 2.5;
@@ -73,10 +73,10 @@ export function buildChain(p: ChainParts): TableChain {
   const own = worldPass.getUpdateBeforeType.bind(worldPass);
   worldPass.getUpdateBeforeType = () => (p.isWorldDue() ? own() : 'none');
   // (What the world drew, as 1: its pass's colour is cleared to the renderer's, so it cannot tell.)
-  // (Its cover: 1 where the world drew, falling to 0 over WORLD_FEATHER m before the edge of its ground's reach (the
+  // (Its cover: 1 where the world drew, falling to 0 over WORLD_FEATHER_M before the edge of its ground's reach (the
   // laid world's REACH, its middle and half side, m in three's axes), so it meets the bake round it without a seam.)
   const inside = REACH.z.sub(positionWorld.x.sub(REACH.x).abs().max(positionWorld.z.sub(REACH.y).abs()));
-  worldPass.setMRT(mrt({ output, cover: vec4(smoothstep(0, WORLD_FEATHER, inside), 0, 0, 1) }));
+  worldPass.setMRT(mrt({ output, cover: vec4(smoothstep(0, WORLD_FEATHER_M, inside), 0, 0, 1) }));
   passes.push(worldPass);
   let occlusion: ReturnType<typeof ao> | null = null;
   if (p.hasAo) {

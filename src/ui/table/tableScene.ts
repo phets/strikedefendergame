@@ -46,7 +46,7 @@ import { depotStand, dim, drawTag, hold, offerLook, RING, SHELF, standsOf, type 
 export type { StartLamp } from './startKey';
 export { chapterPlaces } from './chapterPlaces';
 
-/** The table top's height and size, m; the relief's width and its middle's place on the table (z, toward the viewer). */
+/** The table top's height and size; the relief's width and its middle's place on the table (z, toward the viewer). All m. */
 export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } as const;
 
 /** The sand table's model, built: its group (to set on a table's frame), the relief, and what the screen reads and

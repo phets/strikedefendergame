@@ -9,16 +9,16 @@ import { padlock } from './roomKit';
 import { box, face, FACE, INK, paint, type Painted, type Pen } from './tableArt';
 import type { Relief } from './relief';
 import { TABLE } from './tableScene';
-import { WALL_Z } from './roomShell';
+import { WALL_Z_M } from './roomShell';
 import { hungLamp } from './roomLights';
 import { CLOTH } from './roomMaterials';
 import type { Seat } from './room';
 
 /** The boards' height on the wall (their middle), m: over the lamps' shades as the room's view sees them. */
 const BOARD_Y = 3.9;
-/** The boards' width, m, and how far along the row each hangs from its seat's middle: the room's view (tableScreen.ts
+/** The boards' width and how far along the row each hangs from its seat's middle: the room's view (tableScreen.ts
  * roomShot) sees each lamp's cord on the wall behind, the first one's about 4.1 m along, which ran through LÜBECK's C;
- * moved along and narrowed, every board's name reads whole between the cords, at 16:9 and 4:3. */
+ * moved along and narrowed, every board's name reads whole between the cords, at 16:9 and 4:3. All m. */
 const BOARD = { w: 2.7, shift: 1.1 } as const;
 /** How high at least the model's shape shows under a dust sheet, m (its relief's highest point raised to it). */
 const SHEET_RISE = 0.11;
@@ -103,7 +103,7 @@ export function seatOf(seat: Seat, k: number, xOf: (k: number) => number, grain:
   const art = paint(px, 300, p => drawBoard(p, seat)), front = face(BOARD.w - 0.06, 0.55, art.texture);
   const glow = paint(px, 300, p => drawNeed(p, seat)), shine = face(BOARD.w - 0.06, 0.55, glow.texture, 1.3);
   const bx = x + BOARD.shift;
-  plate.position.set(bx, BOARD_Y, WALL_Z + 0.03); front.position.set(bx, BOARD_Y, WALL_Z + 0.0505); shine.position.set(bx, BOARD_Y, WALL_Z + 0.052);
+  plate.position.set(bx, BOARD_Y, WALL_Z_M + 0.03); front.position.set(bx, BOARD_Y, WALL_Z_M + 0.0505); shine.position.set(bx, BOARD_Y, WALL_Z_M + 0.052);
   const hit = new THREE.Object3D(); hit.position.set(x, TABLE.top + 0.25, -0.2);
   scene.add(frame, far, lamp.rig, plate, front, shine, hit);
   let lock: THREE.Group | null = null;

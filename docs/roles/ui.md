@@ -171,7 +171,7 @@ Pure refactors, nothing on screen changed (the owner's "Go with wave 1", 2026-12
   (`loadStopwatch` is re-exported from `stopwatch.ts`); `stopwatchInput.ts` the buttons and keys (`watchKeyOf`, `actOn`);
   `stopwatchPlace.ts` the placing as pure numbers (`watchBox`, `cardPose`, `leavingNext`, `liftOf`, `swingOf`);
   `outlineMask.ts` the outline read back and the layers' mask, reusable for the shelf or the sign.
-- **The order:** `order.ts` holds the page's contract (`OrderContext`, `Aim`, `PassView`, `PATH_STEP`) and wires
+- **The order:** `order.ts` holds the page's contract (`OrderContext`, `Aim`, `PassView`, `PATH_STEP_M`) and wires
   `orderInput.ts` (pointer and Escape; its state read through getters: `cursor`, `start`, `picked`, `refusedFlash`,
   `endNow()`) to `orderView.ts` (the marks each frame). The shapes: `orderMarks.ts` (rings, chip, target, slots,
   launch; re-exports `RefusedWhy`), `windowMarks.ts` (countdown windows, `placeWindow`), `passMarks.ts`,

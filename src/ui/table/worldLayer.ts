@@ -3,7 +3,7 @@
  * build, src/render/core/tableWorld.ts): asked of the outer loop once the picked mission's world is built, its shaders
  * built off the screen a slice a frame, then laid in over the relief's cut and faded in over the table's bake; faded out
  * and handed back as the camera leaves its table, or at once for another place. Its woods chosen again as the camera
- * moves (at most every WOODS_EVERY s), once more near the dive's end, and none after. Whether the table is ready to dive
+ * moves (at most every WOODS_EVERY_S), once more near the dive's end, and none after. Whether the table is ready to dive
  * (`isLaidIn`) and how far toward it (`readiness`) are read here.
  *
  * @module
@@ -26,7 +26,7 @@ const BUILD_SHARE = 0.9;
 /** How long the world laid in takes to fade over the table's bake, s (the lead: 0.4 s or more, never a switch). */
 const WORLD_FADE_S = 0.5;
 /** The shortest time between two choices of the world's woods while the table's camera moves, s. */
-const WOODS_EVERY = 0.12;
+const WOODS_EVERY_S = 0.12;
 
 /** What the world layer reads of the screen. */
 interface WorldDeps {
@@ -73,7 +73,7 @@ export function createWorldLayer(deps: WorldDeps) {
   let worldless = false;
   /** The share of the table's own lay-in done (warm). */
   let layShare = 0;
-  let fadedAt = performance.now();
+  let fadedAtMs = performance.now();
 
   /** Whether `c` sees the world otherwise than when it was last drawn (its matrices kept then). */
   const worldMoved = (c: THREE.PerspectiveCamera): boolean => {
@@ -222,11 +222,11 @@ export function createWorldLayer(deps: WorldDeps) {
   const fade = () => {
     if (model) {
       // (At most a 30th of a second's step a frame: the lay-in's own frame is a long one, and it faded the whole way in it.)
-      const to = leaving ? 0 : 1, step = Math.min(1 / 30, (performance.now() - fadedAt) / 1000) / WORLD_FADE_S;
+      const to = leaving ? 0 : 1, step = Math.min(1 / 30, (performance.now() - fadedAtMs) / 1000) / WORLD_FADE_S;
       WORLD_FADE.value += Math.sign(to - WORLD_FADE.value) * Math.min(Math.abs(to - WORLD_FADE.value), step);
       if (leaving && WORLD_FADE.value <= 0) hide();
     }
-    fadedAt = performance.now();
+    fadedAtMs = performance.now();
   };
   /** The world's camera kept on the table's; the world's pass due when it moved; its woods chosen again. */
   const follow = () => {
@@ -239,7 +239,7 @@ export function createWorldLayer(deps: WorldDeps) {
     // (Once, the world laid in: the table's last quad in its last frame's format, made in the background.)
     if (canvasWarm && model) { canvasWarm = false; warmLastFrame(); }
   };
-  /** The woods chosen again at most every WOODS_EVERY s while the camera moves, and once when it stops: three sends
+  /** The woods chosen again at most every WOODS_EVERY_S while the camera moves, and once when it stops: three sends
    * a band's whole instance buffer at each choice, a megabyte a mesh, and chosen every frame of the dive they sent
    * 13 MB a frame, 2.4 GB a dive, still queued when the battle's first frames waited behind it. */
   const chooseWoods = (m: Laid) => {
@@ -247,7 +247,7 @@ export function createWorldLayer(deps: WorldDeps) {
     if (due) woodsStale = true;
     // (Near the dive's end, one choice from where it lands, and none after: the battle, its camera where the dive's
     // ends, then finds its woods chosen; chosen by both, the hand-over's frames queued 28 MB of buffers at once.)
-    if (woodsFinal === 'due') { m.tw.update(m.cam); woodsFinal = 'done'; woodsStale = false; } else if (woodsFinal === 'no' && woodsStale && (!due || at - woodsAt >= WOODS_EVERY)) { m.tw.update(m.cam); woodsAt = at; woodsStale = due; }
+    if (woodsFinal === 'due') { m.tw.update(m.cam); woodsFinal = 'done'; woodsStale = false; } else if (woodsFinal === 'no' && woodsStale && (!due || at - woodsAt >= WOODS_EVERY_S)) { m.tw.update(m.cam); woodsAt = at; woodsStale = due; }
   };
   /** The frame drawn by `draw`. (With the world laid in, any shader still unbuilt (one the warm-up could not reach) is
    * built by the GPU's compiler in the background, its object left out of the frames until then, never built inside a

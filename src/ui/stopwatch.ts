@@ -46,7 +46,7 @@ import { emitStrike } from '../contract/events';
 export { loadStopwatch } from './stopwatchModel';
 
 /** How far a hand turns before the watch's picture is drawn again, rad (about a third of a pixel at its tip). */
-const HAND_STEP = 0.002;
+const HAND_STEP_RAD = 0.002;
 /** How long a pressed part stays down, ms. */
 const PRESS_MS = 140;
 
@@ -137,7 +137,7 @@ export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: 
    * third of a pixel at its tip); the countdown's last seconds told once each (Sound's tick-tick). */
   const moveHands = (time: number, toNext: number | null, sc: number, isStopped: boolean) => {
     const mainAt = -((time % TURN_S) / TURN_S) * Math.PI * 2, subAt = -((toNext ?? 0) / sc) * Math.PI * 2;
-    if (Math.abs(mainAt - main.rotation.z) > HAND_STEP || Math.abs(subAt - subHand.rotation.z) > HAND_STEP) { main.rotation.z = mainAt; subHand.rotation.z = subAt; isStale = true; }
+    if (Math.abs(mainAt - main.rotation.z) > HAND_STEP_RAD || Math.abs(subAt - subHand.rotation.z) > HAND_STEP_RAD) { main.rotation.z = mainAt; subHand.rotation.z = subAt; isStale = true; }
     const s = toNext !== null && toNext <= SOON_S && !isStopped ? Math.ceil(toNext) : -1;
     if (s > 0 && s !== ticked) emitStrike('strike:watch', { part: 'countdown', seconds: s });
     ticked = s;

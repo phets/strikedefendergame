@@ -10,8 +10,8 @@ import { concrete, mapsOf } from './roomMaterials';
 import { paint } from './tableArt';
 
 /** The tables' spacing along the room, m; the back wall's z, the ceiling's height, m. */
-export const SPACING = 4.6;
-export const WALL_Z = -3.3, CEILING = 4.8;
+export const SPACING_M = 4.6;
+export const WALL_Z_M = -3.3, CEILING_M = 4.8;
 
 /** The bunker's floor, walls and ceiling with its beams in `scene`, from `start` to `end` along the room (`span` m),
  * their concrete read with `ktx2`. */
@@ -20,17 +20,17 @@ export async function buildShell(scene: THREE.Scene, ktx2: KTX2Loader, start: nu
   const [floorMaps, wallMaps] = await Promise.all([mapsOf(ktx2, 'floor'), mapsOf(ktx2, 'wall')]);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(span, 14), concrete(floorMaps, 1.6, 'xz', 0.42, 0.4));
   floor.rotation.x = -Math.PI / 2; floor.position.set(start + span / 2, 0, 3.7); floor.receiveShadow = true;
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(span, CEILING), concrete(wallMaps, 2.5, 'xy', 0.62));
-  wall.position.set(start + span / 2, CEILING / 2, WALL_Z); wall.receiveShadow = true;
-  const endWall = new THREE.Mesh(new THREE.PlaneGeometry(14, CEILING), concrete(wallMaps, 2.5, 'zy', 0.62));
-  endWall.rotation.y = -Math.PI / 2; endWall.position.set(end, CEILING / 2, 3.7);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(span, CEILING_M), concrete(wallMaps, 2.5, 'xy', 0.62));
+  wall.position.set(start + span / 2, CEILING_M / 2, WALL_Z_M); wall.receiveShadow = true;
+  const endWall = new THREE.Mesh(new THREE.PlaneGeometry(14, CEILING_M), concrete(wallMaps, 2.5, 'zy', 0.62));
+  endWall.rotation.y = -Math.PI / 2; endWall.position.set(end, CEILING_M / 2, 3.7);
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(span, 14), concrete(wallMaps, 2.5, 'xz', 0.45));
-  ceiling.rotation.x = Math.PI / 2; ceiling.position.set(start + span / 2, CEILING, 3.7);
+  ceiling.rotation.x = Math.PI / 2; ceiling.position.set(start + span / 2, CEILING_M, 3.7);
   scene.add(floor, wall, endWall, ceiling);
   const beamMat = concrete(wallMaps, 2.5, 'zy', 0.5);
-  for (let x = start + 1.2; x < end; x += SPACING / 2) {
+  for (let x = start + 1.2; x < end; x += SPACING_M / 2) {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 14), beamMat);
-    beam.position.set(x, CEILING - 0.2, 3.7); beam.receiveShadow = true;
+    beam.position.set(x, CEILING_M - 0.2, 3.7); beam.receiveShadow = true;
     scene.add(beam);
   }
 }

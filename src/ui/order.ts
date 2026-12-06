@@ -100,13 +100,13 @@ export interface Aim { laid: Laid; outline: XY[] | null; target: XY | null; inS:
  * where it comes in) with the vehicles that reach them, the hit points it would lose, whether it would be shot down,
  * the seconds to impact, and a guided weapon's launch point. */
 export interface PassView { from: XY; to: XY; heading: number;
-  /** Its path, a point every PATH_STEP m from where it comes in (straight, then its break's turn). */
+  /** Its path, a point every PATH_STEP_M from where it comes in (straight, then its break's turn). */
   path: XY[]; hot: { from: number; to: number; by: { id: string; at: XY }[] }[]; loss: number; isDown: boolean; impactIn: number; launch?: XY;
   /** The loss by kind of shooter, hit points (the rules' forecast: the guns' fire and the missiles', summing to `loss`). */
   lossBy?: { gun: number; missile: number } }
 
 /** The spacing of a pass's path points, m. */
-export const PATH_STEP = 20;
+export const PATH_STEP_M = 20;
 
 /** Listens for orders on `el`. Its marks are drawn in the world (src/render/marks), in the look of the style in use
  * (src/ui/marks.ts), in two parts each frame: `world(layer)` the calls' patterns and the passes in the air, first

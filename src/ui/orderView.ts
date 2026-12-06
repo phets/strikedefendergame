@@ -14,7 +14,7 @@ import { createRng } from '../rules/rng';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { mountCallMarks } from './callMarks';
 import { appear, marksNow, type MarkStyle } from './marks';
-import { PATH_STEP, type OrderContext } from './order';
+import { PATH_STEP_M, type OrderContext } from './order';
 import type { OrderInput } from './orderInput';
 import { chipMarks, cursorRing, launchMarks, pressRing, slotMarks, snapLine, targetMarks, warningMarks } from './orderMarks';
 import { lossText } from './orderMarkKit';
@@ -139,7 +139,7 @@ export function orderView(c: OrderContext, weapon: () => WeaponSpec, input: Orde
   return {
     world(layer) {
       m = marksNow();
-      for (const q of c.inFlight()) passMarks(layer, v, m, q, PATH_STEP);
+      for (const q of c.inFlight()) passMarks(layer, v, m, q, PATH_STEP_M);
       for (const q of c.pending()) mountCallMarks(layer, v, m, { laid: q.laid, aims: q.aims, weapon: q.weapon ?? weapon(), alpha: m.call.pending, key: `${q.laid.start.x} ${q.laid.start.y}` });
       // The call drawn from the press, or before any press its preview under the pointer, muted (a guided weapon's
       // target ring and a point weapon's ring say all instead).

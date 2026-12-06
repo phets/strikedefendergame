@@ -45,7 +45,7 @@ interface TableState {
   /** The press kept for a mission whose world is not ready yet; the last mission played (its flag the way back). */
   kept: string | null; played: string | null;
   /** The screen's time, s; held there by the checks (null: running). */
-  now: number; held: number | null;
+  nowS: number; heldS: number | null;
   /** Whether the camera is on a dive; whether the screen draws its frames. */
   busy: boolean; isDrawing: boolean;
   /** The room and the full table in focus (null: freed after a dive, or not built yet). */
@@ -58,7 +58,7 @@ interface TableState {
 export function createTableState(chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, b: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls): TableState {
   const st: TableState = {
     chapters, missions, b, controls, all: models, seats: seatsOf(chapters, models), at: Math.max(0, chapters.findIndex(c => c.id === focus)),
-    view: 'table', picked: null, focused: null, told: null, kept: null, played: null, now: 0, held: null, busy: false, isDrawing: false,
+    view: 'table', picked: null, focused: null, told: null, kept: null, played: null, nowS: 0, heldS: null, busy: false, isDrawing: false,
     room: null, s: null, sweep: null,
   };
   st.picked = nextOf(st, st.at);

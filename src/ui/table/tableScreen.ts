@@ -63,7 +63,7 @@ import { createTableTrips } from './tableTrips';
  * and presses call. */
 export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, b: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls, gpu: Gpu): Promise<TableScreen> {
   const hook = installTableHook();
-  const startedAt = performance.now(), root = mountRoot(host, gpu.canvas);
+  const startedAtMs = performance.now(), root = mountRoot(host, gpu.canvas);
   const query = new URLSearchParams(location.search);
   // The settings the player chose in the graphics panel (graphicsSettings.ts, kept in this browser), or the checks' ?rung.
   const rd = createTableRenderer(gpu, query);
@@ -83,7 +83,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   p.rig.jumpTo(p.input.tableView());
   Object.assign(hook, hookCalls(p), hookMeasures(p));
   await p.frames.draw();
-  shown(p, startedAt);
+  shown(p, startedAtMs);
   const screen = screenOf(p);
   Object.assign(hook, hookTrips(p, screen));
   return screen;
@@ -119,7 +119,7 @@ function makeParts(base: Pick<TableParts, 'st' | 'root' | 'camera' | 'hook' | 'r
   // The world built behind the table and laid into it (worldLayer.ts).
   p.world = createWorldLayer({ renderer: rd.renderer, camera, controls: st.controls, chapters: st.chapters, missions: st.missions, scene: () => st.s, picked: () => st.picked, chain: () => ({ pipeline: rd.pipeline, worldPass: rd.worldPass }) });
   // The camera: from one view to the next, eased; a slow drift once there (cameraRig.ts).
-  p.rig = createCameraRig(camera, overview(camera.aspect, 0), () => st.now);
+  p.rig = createCameraRig(camera, overview(camera.aspect, 0), () => st.nowS);
   // The seats' tables, each built when its chapter is turned to, and their unlocking (tableSeats.ts).
   p.seats = createSeats(p);
   // The upgrade tree's presses and focus (tableTree.ts); its state is the table's own (tableScene.ts treeState).
@@ -149,7 +149,7 @@ function hookCalls(p: TableParts) {
       await p.trips.warmRoom();
       return performance.now();
     },
-    at: (sec: number | null) => { st.held = sec; },
+    at: (sec: number | null) => { st.heldS = sec; },
   };
 }
 
@@ -171,14 +171,14 @@ function hookMeasures(p: TableParts) {
 
 /** The screen drawn: the look's loading screen (look/game.html) goes only now, so the page is never a black void while
  * the room is built; the checks' hook set (tools/smokeOwner.mjs looks for a drawn screen) and their clock started. */
-function shown(p: TableParts, startedAt: number): void {
+function shown(p: TableParts, startedAtMs: number): void {
   const { st, hook, tree } = p;
   document.getElementById('loading')?.remove();
   p.root.dataset.smoke = 'chapter';
   // (The checks' clock: the table's first frame, and the world laid into it (tools/smokeOwner.mjs).)
   window.__tableShownAt ??= performance.now();
   hook.tree = () => { const k = tree.picked(); return { at: tree.at(), grown: st.s?.tree?.grown() ?? 0, picked: k ? `${k.path}:${k.k}` : null, refusedAt: st.s?.tree?.refusedAt() ?? NaN }; };
-  hook.builtMs = Math.round(performance.now() - startedAt);
+  hook.builtMs = Math.round(performance.now() - startedAtMs);
   hook.ready = true;
 }
 

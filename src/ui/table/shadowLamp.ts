@@ -7,7 +7,7 @@
  */
 import type * as THREE from 'three/webgpu';
 import { LAMP } from './roomLights';
-import { CEILING } from './roomShell';
+import { CEILING_M } from './roomShell';
 import type { Built } from './roomSeat';
 
 /** How long the shadows fade out on the table left and in on the table focused, s each. */
@@ -47,7 +47,7 @@ export function shadowLamp(shadowSpot: THREE.SpotLight, built: readonly Built[])
         shadowSpot.shadow.intensity = u < SHADOW_HAND_S ? 1 - u / SHADOW_HAND_S : Math.min(1, (u - SHADOW_HAND_S) / SHADOW_HAND_S);
         if (u >= 2 * SHADOW_HAND_S) handTo = -1;
       }
-      shadowSpot.position.x = (built[fullAt]?.x ?? 0) + Math.sin(t * 1.1 + fullAt * 1.7) * 0.012 * (CEILING - LAMP.y);
+      shadowSpot.position.x = (built[fullAt]?.x ?? 0) + Math.sin(t * 1.1 + fullAt * 1.7) * 0.012 * (CEILING_M - LAMP.y);
     },
   };
 }

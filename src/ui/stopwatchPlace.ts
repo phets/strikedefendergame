@@ -13,7 +13,7 @@ import { CARD_MIDDLE_TOP, cardPoseOf } from './overlayPlace';
 export const PLACE = { depth: 1, share: 0.34, margin: 0.025, tilt: 0.05, turn: -0.08, roll: 0.04 } as const;
 /** How far the watch comes down each frame as the HUD arrives (from 1, up out of the frame, to 0: about a third of a
  * second at 60 frames a second, with the plates; feedback.css `kit-arrive`), and how far it goes up as it leaves. */
-const LAND_STEP = 0.05, LEAVE_STEP = 0.04;
+const LAND_PER_FRAME = 0.05, LEAVE_PER_FRAME = 0.04;
 
 /** A box on the screen, CSS px. */
 interface Box { left: number; top: number; right: number; bottom: number }
@@ -38,7 +38,7 @@ export function cardPose(box: Box, lift: number, camera: { fov: number; aspect: 
 
 /** How far the watch is out of the frame this frame (0 in place, 1 up and out) from `leaving` last frame, the HUD away
  * or not. */
-export const leavingNext = (leaving: number, isAway: boolean): number => Math.min(1, Math.max(0, leaving + (isAway ? LEAVE_STEP : -LAND_STEP)));
+export const leavingNext = (leaving: number, isAway: boolean): number => Math.min(1, Math.max(0, leaving + (isAway ? LEAVE_PER_FRAME : -LAND_PER_FRAME)));
 
 /** How high the watch stands as it leaves, CSS px of a view `viewH` high. */
 export const liftOf = (leaving: number, viewH: number): number => leaving * leaving * viewH * 0.6;

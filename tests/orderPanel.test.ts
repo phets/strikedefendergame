@@ -12,7 +12,7 @@ import { forecastPass } from '../src/rules/forecast';
 import { newBattle } from '../src/rules/state';
 import type { AssetSpec, Balance } from '../src/rules/spec';
 import { routeOf } from '../src/rules/road';
-import { PATH_STEP } from '../src/ui/order';
+import { PATH_STEP_M } from '../src/ui/order';
 import { callsignOf, passView } from '../src/game/orderPanel';
 
 const table: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined };
@@ -31,11 +31,11 @@ describe('callsignOf', () => {
 });
 
 describe('passView', () => {
-  it('draws the pass from where it comes in to where it leaves, a point every PATH_STEP', () => {
+  it('draws the pass from where it comes in to where it leaves, a point every PATH_STEP_M', () => {
     const f = forecastOf('hog'), v = passView(f, asset('hog').weapon), fl = f.flight;
     expect(v.from).toEqual(fl.from);
     expect(v.to).toEqual(flightEnd(fl));
-    expect(v.path).toHaveLength(Math.ceil((fl.speed * (fl.endAt - fl.t0)) / PATH_STEP) + 1);
+    expect(v.path).toHaveLength(Math.ceil((fl.speed * (fl.endAt - fl.t0)) / PATH_STEP_M) + 1);
     expect(v.path[0]).toEqual(flightAt(fl, fl.t0));
     expect(v.path[v.path.length - 1]).toEqual(flightAt(fl, fl.endAt));
     expect(v.impactIn).toBeCloseTo(f.impactAt - fl.t0, 9);

@@ -8,9 +8,9 @@ import * as THREE from 'three/webgpu';
 import { normalView, positionViewDirection, uniform, uv, vec3 } from 'three/tsl';
 import { box } from './tableArt';
 import { TABLE } from './tableScene';
-import { CEILING } from './roomShell';
+import { CEILING_M } from './roomShell';
 
-/** The lamps: where the shade hangs (y), their colour (the look's sun: the battle's light), power, cone (its half angle,
+/** The lamps: where the shade hangs (y, m), their colour (the look's sun: the battle's light), power, cone (its half angle,
  * rad), penumbra and decay, every table's the same (the shadow lamp moved over the table in focus is one of them, so
  * focusing a table changes nothing on it but its shadows, faded in); the fill's. */
 export const LAMP = { y: 2.85, color: 0xfff1dc, power: 36, angle: 0.8, penumbra: 0.55, decay: 1.6 } as const;
@@ -25,15 +25,15 @@ const BULB_ON = new THREE.Color(4, 3.6, 3), BULB_OFF = new THREE.Color(0.05, 0.0
 export function hungLamp(on: boolean): { rig: THREE.Group; spot: THREE.SpotLight; bulb: THREE.MeshBasicMaterial; haze: { value: number }; cone: THREE.Mesh } {
   const rig = new THREE.Group(), shade = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.2, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0x1c2a1e, roughness: 0.6, side: THREE.DoubleSide }));
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0x1c2a1e, roughness: 0.5, metalness: 0.3 }));
-  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, CEILING - LAMP.y, 6), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6 }));
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, CEILING_M - LAMP.y, 6), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6 }));
   const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 16), new THREE.MeshStandardMaterial({ color: 0x2a2c28, roughness: 0.6 }));
   const bulb = new THREE.MeshBasicMaterial({ color: (on ? BULB_ON : BULB_OFF).clone(), toneMapped: false }), bulbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), bulb);
   // (The shadow lamp's light exactly: over the table in focus, `shadowSpot` stands in for it.)
   const spot = new THREE.SpotLight(LAMP.color, on ? LAMP.power : 0, 9, LAMP.angle, LAMP.penumbra, LAMP.decay);
   // (The rig hangs from the ceiling's rose: it sways about it.)
-  rig.position.set(0, CEILING, 0.1);
-  rose.position.y = -0.015; cord.position.y = -(CEILING - LAMP.y) / 2; cap.position.y = -(CEILING - LAMP.y) + 0.12; shade.position.y = -(CEILING - LAMP.y); bulbMesh.position.y = -(CEILING - LAMP.y) - 0.06;
-  spot.position.y = -(CEILING - LAMP.y) - 0.08; spot.target.position.set(0, -CEILING, -0.05);
+  rig.position.set(0, CEILING_M, 0.1);
+  rose.position.y = -0.015; cord.position.y = -(CEILING_M - LAMP.y) / 2; cap.position.y = -(CEILING_M - LAMP.y) + 0.12; shade.position.y = -(CEILING_M - LAMP.y); bulbMesh.position.y = -(CEILING_M - LAMP.y) - 0.06;
+  spot.position.y = -(CEILING_M - LAMP.y) - 0.08; spot.target.position.set(0, -CEILING_M, -0.05);
   // The haze: an open cone under the shade, faint, brighter toward the lamp and where it is seen edge on.
   const haze = uniform(on ? 1 : 0, 'float'), hazeMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   hazeMat.colorNode = vec3(1.0, 0.9, 0.76);

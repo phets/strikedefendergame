@@ -42,7 +42,7 @@ export function createTableTrips(p: TableParts) {
     const room = st.room, scene = st.s;
     if (!room || !p.rd.pipeline || !scene) return;
     p.rig.jumpTo(overview(camera.aspect, room.x(st.at)));
-    scene.show(modelAt(st), st.picked, st.now); scene.lamp('dark');
+    scene.show(modelAt(st), st.picked, st.nowS); scene.lamp('dark');
     await p.rd.warmRoom(room);
   };
   /** Dives into mission `id`'s model: the hand-over once the camera is at the battle's opening camera, its last frame
@@ -55,7 +55,7 @@ export function createTableTrips(p: TableParts) {
     st.busy = true; st.picked = id; st.kept = null;
     // (The battle's own panel from here: src/game/app.ts.)
     p.frames.panelOff();
-    scene.show(modelAt(st), id, st.now);
+    scene.show(modelAt(st), id, st.nowS);
     // (The heights easing to the real ground's, the flags fading; the landing: the lamp's light giving way to the
     // world's own sun, the table's tilt-shift closing to the battle's: tableDive.ts.)
     p.rig.moveTo(onTable(scene, f.camera, 1), DIVE_S, u => {
@@ -96,7 +96,7 @@ export function createTableTrips(p: TableParts) {
     riseOut(o, opened);
     await p.frames.draw();
     // (And started again once that first frame is drawn: what its drawing cost, its shaders made, is not the move's.)
-    if (st.held === null) p.rig.restartAt(p.frames.clock());
+    if (st.heldS === null) p.rig.restartAt(p.frames.clock());
   };
   /** From where the battle's camera ended (`o.from`), out to the mission's flag: the dive backwards; then the unlocking
    * of seat `opened` (-1: none), then `o.next` started where given. */
@@ -105,7 +105,7 @@ export function createTableTrips(p: TableParts) {
     p.rig.jumpTo(onTable(scene, o.from, 1));
     // (The screen's time brought to now before the move starts: it only moves when a frame is drawn, and it stood where
     // the dive left it, so after the rebuild the pull-out counted as long over and its first frame was the flag's.)
-    st.now = p.frames.clock();
+    st.nowS = p.frames.clock();
     scene.flatten(1, 0);
     const after = () => { if (opened >= 0) p.seats.unlock(opened, next ? () => { input.toSeat(st.at); input.start(next); } : undefined); else if (next) input.start(next); };
     // (The dive undone (tableDive.ts): the landing over the way up's first part, the lamp's light back, the table's

@@ -14,7 +14,7 @@ import { aimParts, spinParts, type Moving } from '../shelf/unitParts';
 import { AIM, FLY, holdPose, pose, REST } from '../shelf/shelfMotion';
 
 /** The shelf's middle (z), and the room its stands share along it (x from, x to), m: one stand per unit type (the owner,
- * 2026-11-30), centred in the frame, kept in from its sides so each one's upgrade tree rises above it on screen. */
+ * 2026-11-30), centred in the frame, kept in from its sides so each one's upgrade tree rises above it on screen. All m. */
 export const SHELF = { z: 0.74, x0: -1.06, x1: 0.78 } as const;
 
 /** An offer on the shelf: its tile, the turning stand, its model, its stand's ring inlay, its tag and its lamp; when it was bought. */
