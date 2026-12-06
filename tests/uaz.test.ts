@@ -6,7 +6,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { driveSpeed, newBattle, type Balance, type Battle } from '../src/rules/battle';
+import { driveSpeed } from '../src/rules/vehicles';
+import { newBattle } from '../src/rules/state';
+import type { Balance } from '../src/rules/spec';
+import type { Battle } from '../src/rules/state';
 import { runFor, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;

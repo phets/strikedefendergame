@@ -1,7 +1,7 @@
 /**
  * Whether an order can be given (a video game's rules): the battle lost, an asset down or not ready, the vehicle a
  * guided or point weapon would take, the houses a drop plans its teams into, and why an order would be refused. Split
- * out of src/rules/battle.ts, which re-exports it.
+ * out of the old src/rules/battle.ts (now gone).
  *
  * @module
  */

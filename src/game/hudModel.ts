@@ -10,7 +10,12 @@
  * @module
  */
 import { isFree } from '../rules/ground';
-import { canBuy, isDown, isLost, isReady, shopOf, vehiclePlace, waveMix, type AssetSpec, type Balance, type Battle, type WeaponSpec } from '../rules/battle';
+import { canBuy, shopOf } from '../rules/shop';
+import { isDown, isLost, isReady } from '../rules/refusal';
+import { vehiclePlace } from '../rules/vehicles';
+import { waveMix } from '../rules/state';
+import type { AssetSpec, Balance, WeaponSpec } from '../rules/spec';
+import type { Battle } from '../rules/state';
 import { earlyBonus, isCallOpen } from '../rules/earlyCall';
 import type { StarView } from './starView';
 

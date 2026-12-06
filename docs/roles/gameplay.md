@@ -60,10 +60,20 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     `cloneBattle` into `src/rules/state.ts`.
   - #457 (C6) split the rest of `battle.ts` by subject: `vehicles.ts`, `refusal.ts`, `shop.ts`, `order.ts`, `step.ts`
     and `forecast.ts`. Imports run one way: spec -> state -> vehicles -> refusal -> shop -> order -> step -> forecast.
-    `battle.ts` is a barrel of the same public names until Wave 2's C5/C7 codemods point the importers at the files
-    and delete it.
-  - **New rules go in their subject's file, never back in `battle.ts`.** `dropHouses` lives in `refusal.ts`, because
-    `refusalOf` needs it and `order.ts` imports `refusal.ts`.
+  - **New rules go in their subject's file.** `dropHouses` lives in `refusal.ts`, because `refusalOf` needs it and
+    `order.ts` imports `refusal.ts`.
+- **Done (2026-12-06, Wave 2, lane A: contracts and imports):**
+  - `battle.ts` is gone (C5, C7): every importer names the file that declares what it takes (`spec`, `state`,
+    `vehicles`, `refusal`, `shop`, `order`, `step`, `forecast`). Renamed: `step` -> `stepBattle`, `join` ->
+    `addToFleet`, and inside `step.ts` `burst` -> `applyBurst`, `pay` -> `payReward`.
+  - The snapshot the game hands the picture, and its poses, are types in `src/contract/snapshot.ts` (C14); the game,
+    the sound and the UI import them from there, never from `src/render`. `src/render/view.ts` keeps the `View`
+    (R15 split out `render/snapshot.ts`, a re-export, and the stand-in's `render/standin/view.ts`).
+  - The `strike:*` window events are typed in `src/contract/events.ts`: send with `emitStrike`, listen with
+    `onStrike`. A new event gets its row in `StrikeEvents` first.
+  - Not done: the other renames the review lists (`holdTo`, `lookBalance`, `numberOf`, `placeIn`, `seenIn`), the
+    near-miss event still in `src/render/nearMiss.ts`, and `src/balance.json`'s `about_units` still naming
+    `src/rules/battle.ts dropHouses` (now `refusal.ts`).
   - C19 (this PR) checks the data as it is read:
     - `loadBalance` (`spec.ts`) and `loadMission`/`loadChapter`/`loadOuter`/`loadTrees` (`src/rules/dataFiles.ts`), on
       the helpers in `src/rules/check.ts`.

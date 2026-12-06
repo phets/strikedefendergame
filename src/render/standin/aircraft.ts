@@ -7,30 +7,9 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import type { Xyz } from '../view';
 import { sharedGeometry } from '../disposeScene';
+import type { AircraftPose } from '../../contract/snapshot';
 
-/** An aircraft as the picture is handed it: where (m; z its true height above sea level), its heading (rad, clockwise
- * from north), the ground under it (m), its hit points left as a share. */
-export interface AircraftPose { id: string; x: number; y: number; z: number; ground: number; heading: number; health: number;
-  /** The asset it is (Flight.asset), when known: the aircraft's window finds its own by it. */
-  asset?: string;
-  /** Its 3D model's id (its roster row's `model`: a10, f16, f111, b52, f4g, ah1), when known; the picture draws its
-   * model by it, the arrowhead while it has none. */
-  model?: string;
-  /** Its bank, rad (right wing down positive), as the rules fly it (src/rules/air.ts flightPose): the model rolls into
-   * its break. */
-  bank?: number;
-  /** Dispensing flares, for show (no rule effect): near the anti-aircraft's reach on the way in, and through its break. */
-  flares?: boolean;
-  /** Its pitch, rad (nose up positive), as the picture flies it (src/game/drawnPass.ts: the gun pass's dive). */
-  pitch?: number;
-  /** On a gun pass, when its gun opens, game s (src/game/drawnPass.ts gunOpensAt, just before its first hit: the time
-   * agreed with the sound expert, 2026-11-27, so the picture's muzzle fire and the gun's sound start together). */
-  gunOpensAt?: number;
-  /** A gun's line on the ground while its strike is due: from its first hit to its last (z the ground's height, m),
-   * and when the first lands, game s (the picture's tracers run to it: src/render/units/gunFire.ts). */
-  gun?: { from: Xyz; to: Xyz; at: number } }
 
 /** The most aircraft drawn at once. */
 const MAX = 16;

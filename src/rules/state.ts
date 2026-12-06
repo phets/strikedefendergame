@@ -1,7 +1,7 @@
 /**
  * The battle's state (a video game's rules): the vehicles, strikes, flights, missiles and everything else a battle
  * holds, and how one is made (its routes, its start, its waves' mixes) and copied for a forecast. Split out of
- * src/rules/battle.ts, which re-exports it. Pure and seeded.
+ * the old src/rules/battle.ts (now gone). Pure and seeded.
  *
  * @module
  */
@@ -156,7 +156,7 @@ export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   if (!routes.length) throw new Error('no entry reaches the position by road');
   const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [], called: [], wrecks: {}, fallen: {}, staged: {}, razed: 0, bridgeDamage: {}, bridgesDown: {}, detoured: {} };
   // The fleet at the start: the templates named (all of them when the table names none).
-  for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) join(s, t); }
+  for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) addToFleet(s, t); }
   return s;
 }
 
@@ -165,7 +165,7 @@ export const fullRounds = (a: AssetSpec): Record<string, number> => ({ [a.weapon
 
 /** A copy of template `t` joins the fleet under its own id (the template's for the first, then numbered), its hit points
  * and its rounds full. */
-export function join(s: Battle, t: AssetSpec): AssetSpec {
+export function addToFleet(s: Battle, t: AssetSpec): AssetSpec {
   // The template's own id the first time; then numbered by every asset the battle has had (never used twice).
   const id = s.rounds[t.id] === undefined ? t.id : `${t.id}-${Object.keys(s.rounds).length + 1}`;
   const a: AssetSpec = { ...structuredClone(t), id, template: t.id };

@@ -5,7 +5,7 @@
  *
  * @module
  */
-import type { AssetSpec } from './battle';
+import type { AssetSpec } from './spec';
 
 /** A figure a node sets: a number, a word (a guided weapon's `only`), or a whole part of the row replaced (a weapon's
  * `pattern`: the HEAVY's barrage). */

@@ -7,7 +7,7 @@
  * @module
  */
 import { CHAPTERS, MISSIONS, OUTER, TREES } from '../missions';
-import type { Balance } from '../rules/battle';
+import type { Balance } from '../rules/spec';
 import type { Chapter } from '../rules/chapter';
 import { buyOffer, chapterAt, type Progress } from '../rules/progress';
 import { buyNode, refit } from '../rules/trees';

@@ -4,7 +4,10 @@
  *
  * @module
  */
-import { dropPreview, typeOf, type Balance, type Battle, type WeaponSpec } from '../rules/battle';
+import { dropPreview } from '../rules/order';
+import { typeOf } from '../rules/vehicles';
+import type { Balance, WeaponSpec } from '../rules/spec';
+import type { Battle } from '../rules/state';
 import { isFree, rowOf, type Spot } from '../rules/ground';
 import { offset, type XY } from '../rules/pattern';
 import type { DropHouse, DropView, HeldHouse } from '../ui/dropMarks';

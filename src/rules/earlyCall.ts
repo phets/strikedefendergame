@@ -11,7 +11,9 @@
  *
  * @module
  */
-import { isLost, type Balance, type Battle, type WavesSpec } from './battle';
+import { isLost } from './refusal';
+import type { Balance, WavesSpec } from './spec';
+import type { Battle } from './state';
 
 /** The least time left before the next wave for a call to be open, s: under it, calling gains nothing worth a press. */
 export const EARLY_MIN_S = 5;

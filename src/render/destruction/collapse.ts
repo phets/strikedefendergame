@@ -20,7 +20,7 @@ import type { FallenPose } from '../view';
 import { heapPool } from './heapPool';
 import { settle } from './settle';
 import { pose } from './boneClip';
-import type { StagePose } from './houseStages';
+import type { StagePose } from '../../contract/snapshot';
 import type { FirePoint } from '../units/houseFlames';
 import { ONE_BLOW_S, loadStaged, stagesOf, type StagedBakes, type StagedTimes } from './stagedFalls';
 import type { HeightFn } from '../types';

@@ -9,7 +9,11 @@
 import * as THREE from 'three/webgpu';
 import { hurtBuildings, stageBookOf } from '../rules/buildings';
 import { isFree, rowOf } from '../rules/ground';
-import { cloneBattle, dropPreview, isDown, isPickable, isReady, orderStrike, placeIn, positionsOf, typeOf, vehiclePlace } from '../rules/battle';
+import { cloneBattle } from '../rules/state';
+import { dropPreview, orderStrike } from '../rules/order';
+import { isDown, isReady } from '../rules/refusal';
+import { isPickable, placeIn, typeOf, vehiclePlace } from '../rules/vehicles';
+import { positionsOf } from '../rules/spec';
 import type { BattleMemos } from './battleMemos';
 import { pickedAsset, type BattleCtx } from './battleCtx';
 import { drawnFlight } from './drawnPass';

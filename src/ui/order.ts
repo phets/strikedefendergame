@@ -23,14 +23,14 @@
  * its window, the others their seconds alone) is the style's: src/ui/marks.ts.
  *
  * Every mark is drawn in the three.js world (the owner's rule of 2026-11-28), its shapes in src/ui/callMarks.ts and
- * src/ui/orderMarks.ts. Drawing and input only: the rules take the order (src/rules/battle.ts orderStrike).
+ * src/ui/orderMarks.ts. Drawing and input only: the rules take the order (src/rules/order.ts orderStrike).
  *
  * This file holds what the page gives and takes (OrderContext, Aim, PassView) and wires the two halves: the pointer and
  * keys (src/ui/orderInput.ts) and the marks (src/ui/orderView.ts).
  *
  * @module
  */
-import type { WeaponSpec } from '../rules/battle';
+import type { WeaponSpec } from '../rules/spec';
 import { layPattern, outlineOf, type Laid, type XY } from '../rules/pattern';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { listenOrderInput } from './orderInput';
@@ -59,18 +59,18 @@ export interface OrderContext {
   approach(): number;
   /** Orders the strike drawn from `start` to `end`, with `more` presses for a call that picks several vehicles. */
   order(start: XY, end: XY, more?: readonly XY[]): void;
-  /** How many vehicles a call of the weapon picks now (src/rules/battle.ts picksOf: its picks, at most the rounds left). */
+  /** How many vehicles a call of the weapon picks now (src/rules/refusal.ts picksOf: its picks, at most the rounds left). */
   picks?(): number;
   /** For a guided weapon, the vehicle a press at `at` would take (where it is), else null. */
   target(at: XY): XY | null;
-  /** A press at `at` refused (src/rules/battle.ts refusalOf): where to mark it (the covered or smoked vehicle, or the
+  /** A press at `at` refused (src/rules/refusal.ts refusalOf): where to mark it (the covered or smoked vehicle, or the
    * press itself), why, and for none of its class the missing class's picture; else null. */
   hidden?(at: XY): { at: XY; why: RefusedWhy; of?: string } | null;
   /** For an aircraft asset, the pass a drawing from `start` to `end` would fly and what it would cost (the rules' own
-   * forecast, src/rules/battle.ts forecastPass): where it comes in and leaves, its heading, the stretches under fire
+   * forecast, src/rules/forecast.ts forecastPass): where it comes in and leaves, its heading, the stretches under fire
    * (m along it from where it comes in), the hit points it would lose, and whether it would be shot down. */
   forecast(start: XY, end: XY): PassView | null;
-  /** Our own units the drawing's hits would hurt (the rules' forecast, src/rules/battle.ts forecastFriendly): where,
+  /** Our own units the drawing's hits would hurt (the rules' forecast, src/rules/forecast.ts forecastFriendly): where,
    * the hit points each would lose, and whether it would be destroyed. */
   friendly(start: XY, end: XY): { at: XY; loss: number; isDown: boolean }[];
   /** The picked weapon's rounds left. */

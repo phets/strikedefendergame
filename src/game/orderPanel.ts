@@ -7,7 +7,13 @@
  * @module
  */
 import { flightAt, flightEnd } from '../rules/air';
-import { approachOf, forecastFlights, forecastFriendly, forecastPass, guidedTarget, isReady, orderStrike, picksOf, positionsOf, refusalOf, vehiclePlace, type PassForecast, type Refusal } from '../rules/battle';
+import { approachOf, orderStrike } from '../rules/order';
+import { forecastFlights, forecastFriendly, forecastPass } from '../rules/forecast';
+import { guidedTarget, isReady, picksOf, refusalOf } from '../rules/refusal';
+import { positionsOf } from '../rules/spec';
+import { vehiclePlace } from '../rules/vehicles';
+import type { PassForecast } from '../rules/forecast';
+import type { Refusal } from '../rules/refusal';
 import type { AssetSpec, Balance, WeaponSpec } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import { listenOrders, PATH_STEP, type OrderContext, type PassView } from '../ui/order';
@@ -16,6 +22,7 @@ import { marksNow } from '../ui/marks';
 import type { View } from '../render/view';
 import type { BattleMemos } from './battleMemos';
 import { readiness } from './hudModel';
+import { emitStrike } from '../contract/events';
 
 /** The refusals the order's refusal mark shows at the pointer (or at the covered or smoked vehicle): the rest have their
  * own cue (the cursor ring's rearm arc; the drop's roofless teams; the result). */
@@ -68,8 +75,8 @@ export function orderPanel(page: OrderPage) {
       const ready = isReady(battle, asset(), weapon()), money = battle.money;
       const ok = orderStrike(battle, asset(), weapon(), a, z, more ?? []);
       lastOrder = { ok, ready, money, asset: asset().id, start: a, end: z, time: battle.time };
-      // (Every refused press sounds the refusal, the owner's "silent refusals are bugs": src/rules/battle.ts refusalOf.)
-      if (!ok && ready && refusalOf(battle, asset(), weapon(), a)) window.dispatchEvent(new Event('strike:refused'));
+      // (Every refused press sounds the refusal, the owner's "silent refusals are bugs": src/rules/refusal.ts refusalOf.)
+      if (!ok && ready && refusalOf(battle, asset(), weapon(), a)) emitStrike('strike:refused');
       columns.release();
     },
     // (A call that picks several vehicles, the VIPER's and the WEASEL's nodes: the page collects that many presses.)

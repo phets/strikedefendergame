@@ -9,8 +9,9 @@
  */
 import { flightAt, flightHeight } from '../rules/air';
 import { isFree } from '../rules/ground';
-import { modelOf, typeOf, vehiclePlace } from '../rules/battle';
-import type { PositionPose } from '../render/view';
+import { modelOf } from '../rules/shop';
+import { typeOf, vehiclePlace } from '../rules/vehicles';
+import type { PositionPose } from '../contract/snapshot';
 import type { columnMarker } from '../ui/columnMarks';
 import { dropMarks, heldMarks } from '../ui/dropMarks';
 import { economySvg } from '../ui/economy';

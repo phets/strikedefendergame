@@ -9,7 +9,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import type { WeaponSpec } from '../src/rules/battle';
+import type { WeaponSpec } from '../src/rules/spec';
 import { sizeOf } from '../src/rules/pattern';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 

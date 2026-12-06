@@ -17,11 +17,11 @@ const REFUSED = { r: 20, gap: 9, cross: 8, glyph: { x: 40, y: -20, px: 26, plate
  * magazine's and the rearm arc's (the cursor ring's wait). */
 const GLYPH_RGB = { tree: '185,185,180', smoke: '214,214,208', coin: '226,186,72', coinDark: '150,112,30', empty: '210,210,200', wait: '238,196,90' } as const;
 
-/** Why a call is refused, as the mark shows it (src/rules/battle.ts Refusal, less the lost mission, whose cue is the
+/** Why a call is refused, as the mark shows it (src/rules/refusal.ts Refusal, less the lost mission, whose cue is the
  * result; and the drop's roofless teams, which its own marks show). */
 export type RefusedWhy = 'covered' | 'inSmoke' | 'noTarget' | 'noMoney' | 'noRounds' | 'notReady';
 
-/** A call refused at screen point `q` (src/rules/battle.ts refusalOf; the owner's c2 of 2026-12-02, and "silent
+/** A call refused at screen point `q` (src/rules/refusal.ts refusalOf; the owner's c2 of 2026-12-02, and "silent
  * refusals are bugs"): over the vehicle under forest or in smoke that refuses it, or at the press when nothing of the
  * weapon's class runs, the drop can't be paid or no round is left. The call's reticle broken into four quarters splayed
  * apart, a red cross in the middle; never words (the owner's rule: no instruction text). Its reason shows beside it

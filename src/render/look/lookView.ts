@@ -20,7 +20,8 @@ import * as THREE from 'three/webgpu';
 import { texture, uniform } from 'three/tsl';
 import type { TableWorld } from './tableWorld';
 import { LAND, type Area } from '../../area/area';
-import { houseStages, type StagePose } from '../destruction/houseStages';
+import { houseStages } from '../destruction/houseStages';
+import type { StagePose } from '../../contract/snapshot';
 import { houseFlames, type FirePoint } from '../units/houseFlames';
 import type { CameraState, FallenPose, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
 import { ktx2Loader } from './ktx2';
@@ -66,6 +67,7 @@ import { frameSlicer } from '../../game/worldBuild';
 import { aircraftWindow } from '../cards/aircraftWindow';
 import type { HudModel } from '../../game/hudModel';
 import balance from '../../balance.json';
+import { emitStrike } from '../../contract/events';
 
 /** The renderer's settings that three keys what it draws to: a screen's own, kept apart from another's. */
 interface RendererSettings { shadows: boolean; tone: THREE.ToneMapping; exposure: number; space: string }
@@ -395,7 +397,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // from the table done, or a battle's first frame where there was none: 'strike:landed' on the window, once a battle
   // (a new fade, the next battle's, waits for its own end).
   let landed = false;
-  const land = () => { if (landed || fade.quad) return; landed = true; dispatchEvent(new CustomEvent('strike:landed', { detail: { at: performance.now() } })); };
+  const land = () => { if (landed || fade.quad) return; landed = true; emitStrike('strike:landed', { at: performance.now() }); };
   const fadeOver = () => {
     if (!fade.quad || !fade.mat) return;
     const now = performance.now();
