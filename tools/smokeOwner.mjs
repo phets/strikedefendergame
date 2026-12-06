@@ -19,8 +19,8 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { isBrowserNoise } from './browserNoise.mjs';
-import { chromium } from 'playwright';
 import { watchDrawnBox } from './watchPixels.mjs';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser } from './lib/lookPage.mjs';
 
 if (!existsSync('packed')) {
   console.log('smoke:owner SKIPPED: no packed/ here (npm run pack:assets), so the look file cannot be built');
@@ -30,11 +30,7 @@ const started = Date.now();
 // (Built once by tools/offBattle.mjs for its three runs: SMOKE_OWNER_PREBUILT=1 uses the file already in dist/.)
 if (process.env.SMOKE_OWNER_PREBUILT !== '1') execFileSync('node', ['tools/lookGame.mjs'], { stdio: ['ignore', 'ignore', 'inherit'] });
 const file = resolve('dist/strikedefendergame-look.html');
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({
-  headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-  args: ['--js-flags=--expose-gc', '--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
-});
+const browser = await launchBrowser([...AWAKE_FLAGS, '--js-flags=--expose-gc', COVERED_AWAKE_FLAG]);
 const errors = [], steps = [];
 /** The frames off the battle, for tools/offBattle.mjs (written to SMOKE_OWNER_FIGURES when it is set). */
 let offBattle = null;
