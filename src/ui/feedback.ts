@@ -14,8 +14,11 @@
  */
 import type { HudCue } from '../game/hudCues';
 import sheet from './feedback.css?inline';
-import tickGlyph from './glyphs/tick.svg?raw';
 import { useKit } from './kit';
+import { glyphFile } from './glyphs';
+
+/** The pictograms drawn here (src/ui/glyphs). */
+const tickGlyph = glyphFile('tick');
 
 /** Puts class `name` on `el` until the animation it starts has ended (at once if it starts none). */
 function flash(el: Element | null | undefined, name: string): void {

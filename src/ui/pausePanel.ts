@@ -17,13 +17,12 @@
  *
  * @module
  */
-import againGlyph from './glyphs/again.svg?raw';
-import chapterGlyph from './glyphs/chapter.svg?raw';
-import muteGlyph from './glyphs/mute.svg?raw';
-import playGlyph from './glyphs/play.svg?raw';
-import soundGlyph from './glyphs/sound.svg?raw';
 import { useKit } from './kit';
 import sheet from './pause.css?inline';
+import { glyphFile } from './glyphs';
+
+/** The pictograms drawn here (src/ui/glyphs). */
+const againGlyph = glyphFile('again'), chapterGlyph = glyphFile('chapter'), muteGlyph = glyphFile('mute'), playGlyph = glyphFile('play'), soundGlyph = glyphFile('sound');
 
 /** What the panel's controls do and read. */
 export interface PauseActions {
