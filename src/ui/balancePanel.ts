@@ -7,7 +7,7 @@
  *
  * @module
  */
-import type { KeyListener } from './keymap';
+import { bindKeys, type KeyListener } from './keymap';
 
 
 /** Where this browser keeps the changed table. */
@@ -70,8 +70,7 @@ export function balancePanel(table: Record<string, unknown>, shipped: unknown): 
     if (act === 'copy') void navigator.clipboard?.writeText(`${JSON.stringify(table, null, 2)}\n`);
     if (act === 'reset') { overlay(table, shipped); try { localStorage.removeItem(KEY); } catch { /* none kept */ } draw(); }
   });
-  // Keys typed into the table are its own, never the game's.
+  // Keys typed into the table are its own, never the game's last listeners' (src/ui/keymap.ts).
   host.addEventListener('keydown', e => e.stopPropagation());
-  const keys = balanceKeys(() => { host.hidden = !host.hidden; if (!host.hidden) draw(); });
-  window.addEventListener('keydown', e => keys.down!(e));
+  bindKeys('balance', balanceKeys(() => { host.hidden = !host.hidden; if (!host.hidden) draw(); }));
 }

@@ -24,6 +24,7 @@ import { RadioQueue } from './radioQueue';
 import { clipsFor, pickOf, RadioSet, VOICE_URLS, type RadioEventLike } from './radioVoice';
 import { WatchSound } from './watch';
 import { audioKeys } from './audioKeys';
+import { bindKeys } from '../ui/keymap';
 
 /** Where the player's volume and mute are kept. */
 const KEPT = 'strike.audio';
@@ -113,11 +114,10 @@ export function createAudio(): GameAudio {
   window.addEventListener('strike:refused', () => { if (started) { noteHeard('click:refused'); sfx.playDenied(started.ctx, started.buses.panel); } });
   // A chapter's seat opening in the map room (src/ui/table/tableScreen.ts): its beat's sounds (src/audio/unlock.ts).
   window.addEventListener('strike:unlock', e => { if (started) { noteHeard('unlock'); unlockSound(started.ctx, started.buses.panel, beatOf((e as CustomEvent).detail)); } });
-  const keys = audioKeys({
+  bindKeys('audio', audioKeys({
     start, kept, keep: () => { setMaster(); keep(); },
     latch: kind => { if (!started) return; noteHeard(`click:${kind}`); playLatch(started.ctx, started.buses.panel, kind === 'tile'); },
-  });
-  window.addEventListener('keydown', e => keys.down!(e), { capture: true });
+  }));
 
   // The radio: its queue (told battle time and speed, it waits in real time), the set it plays through, the clip said last by each speaker.
   const radioQ = new RadioQueue<{ e: RadioEventLike; missionId: string }>(), lastClip = new Map<string, string>();

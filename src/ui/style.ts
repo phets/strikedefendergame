@@ -8,7 +8,7 @@
  *
  * @module
  */
-import type { KeyListener } from './keymap';
+import { bindKeys, type KeyListener } from './keymap';
 
 /** Every sheet in src/ui/styles, by its file's name. */
 const SHEETS = import.meta.glob<string>('./styles/*.css', { query: '?inline', import: 'default', eager: true });
@@ -64,6 +64,5 @@ export function useStyles(): void {
   try { kept = localStorage.getItem(KEPT); } catch { /* none kept */ }
   const style = styleFrom(location.search, kept);
   setStyle(style, new URLSearchParams(location.search).get('style') === style);
-  const keys = styleKeys(() => setStyle(nextStyle(styleNow())));
-  window.addEventListener('keydown', e => keys.down!(e));
+  bindKeys('style', styleKeys(() => setStyle(nextStyle(styleNow()))));
 }
