@@ -12,11 +12,12 @@
  */
 
 import * as THREE from 'three/webgpu';
-import type { LoosePuff } from '../units/smoke';
+import type { LoosePuff } from '../units/smokeTypes';
 import { landmarkLook, landmarkRuin, moundMaterial } from './landmarkRuin';
 import { isInside } from './ruinPlan';
 import { ownOf, playBaked, standBaked, type BakedFall } from './landmarkBakes';
 import { sineHash } from '../hash';
+import type { HeightFn } from '../types';
 
 /** The fall: how long it sinks, s; how far it shakes, m; the mound's height over the landmark's, at least, at most, m. */
 export const FALL = { s: 3.2, shake: 0.35, mound: 0.22, least: 1.5, most: 7 } as const;
@@ -26,7 +27,7 @@ const DUST = { puffs: 40, from: 6, to: 30, s: 11, rise: 1.1, colour: [0.52, 0.49
 /** A rubble mound on footprint `ring` ([x, y] in the area's frame), `height` m at its crest: a grid of CELL m over the
  * footprint, each point raised by its distance in from the outline (a heap, its top uneven by `seed`), each on the drawn
  * ground `groundAt`; three's axes (x, height, −y). */
-export function rubbleMound(ring: readonly (readonly [number, number])[], height: number, groundAt: (x: number, y: number) => number, seed = 1): THREE.BufferGeometry {
+export function rubbleMound(ring: readonly (readonly [number, number])[], height: number, groundAt: HeightFn, seed = 1): THREE.BufferGeometry {
   const CELL = 1.5, xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
   const x0 = Math.min(...xs) - CELL, x1 = Math.max(...xs) + CELL, y0 = Math.min(...ys) - CELL, y1 = Math.max(...ys) + CELL;
   const nx = Math.ceil((x1 - x0) / CELL) + 1, ny = Math.ceil((y1 - y0) / CELL) + 1;
@@ -91,7 +92,7 @@ export interface LandmarkFalls { group: THREE.Group; fall(name: string, t: numbe
 /** The falls of `list` on the drawn ground `groundAt`; with the rubble kit `kit` (landmarkRuin.ts, KIT's order), each
  * mound heaped with its landmark's broken pieces, stubs and tower base; `baked(group)` its baked falls (landmarkBakes.ts),
  * made ready in the group, with the core material to stand them again. */
-export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y: number) => number, kit?: readonly THREE.BufferGeometry[], baked?: { make(group: THREE.Group): Map<string, BakedFall>; core: THREE.Material }): LandmarkFalls {
+export function landmarkFalls(list: readonly Fallable[], groundAt: HeightFn, kit?: readonly THREE.BufferGeometry[], baked?: { make(group: THREE.Group): Map<string, BakedFall>; core: THREE.Material }): LandmarkFalls {
   const group = new THREE.Group(), bakedFalls = baked?.make(group) ?? new Map<string, BakedFall>(), rubble = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.36, 0.33, 0.3), roughness: 0.95, metalness: 0 });
   group.name = 'landmark falls';
   const box = new THREE.Box3(), falling = new Map<string, { f: Fallable; began: number; x0: number; y0: number; tall: number; rise: number; mound: THREE.Object3D; at: { x: number; y: number; z: number; r: number } }>(), dust: LoosePuff[] = [];

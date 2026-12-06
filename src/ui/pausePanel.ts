@@ -53,14 +53,49 @@ const HOLD_MS = 600;
 /** The arc that closes round a held cap. */
 const ARC = '<svg class="arc" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/></svg>';
 
+/** A cap: a square push-button doing `name`, its pictogram `glyph`, and `more` inside it (a held cap's arc). */
+const cap = (name: string, glyph: string, more = '') => `<button class="cap ${name}" data-do="${name}" data-sound="tile" tabindex="-1">${glyph}${more}</button>`;
+
+/** The panel's inside: the sound's line (its sign, the volume lever, the mute cap) and the mission's (back to the
+ * chapter and again, each held; go on). */
+const panelHtml = (): string => '<div class="panel kit-solid">'
+  + `<div class="line"><div class="sign">${soundGlyph}</div><div class="lever" data-do="lever"><div class="ticks"></div><div class="slot"></div><div class="knob"></div></div>${cap('mute round', muteGlyph)}</div>`
+  + `<div class="line">${cap('chapter', chapterGlyph, ARC)}${cap('again', againGlyph, ARC)}${cap('resume round', playGlyph)}</div></div>`;
+
+/** Where the arrow key `code` moves the keyboard's focus from `focus` among `n` controls (round the end), or null for
+ * another key. */
+export function focusAfter(code: string, focus: number, n: number): number | null {
+  if (code === 'ArrowRight' || code === 'ArrowDown') return (focus + 1) % n;
+  if (code === 'ArrowLeft' || code === 'ArrowUp') return (focus + n - 1) % n;
+  return null;
+}
+
+/** The presses of the panel's caps, `act` doing what a cap does: a cap that throws the mission away (with an arc) acts
+ * only once held HOLD_MS, a press on another at once; the lever is no cap. */
+function holdCaps(act: (what: string) => void): { press(el: HTMLElement): void; release(): void } {
+  /** The cap being held, and when its hold began. */
+  let held: { el: HTMLElement; at: number } | null = null;
+  return {
+    press(el) {
+      const what = el.dataset.do!.split(' ')[0]!;
+      if (what === 'lever') return;
+      if (el.querySelector('.arc')) { held = { el, at: performance.now() }; el.classList.add('holding'); } else act(what);
+    },
+    release() {
+      if (!held) return;
+      const { el, at } = held;
+      held = null;
+      el.classList.remove('holding');
+      if (performance.now() - at >= HOLD_MS) act(el.dataset.do!.split(' ')[0]!);
+    },
+  };
+}
+
 /** The panel, added to the page; returns its opening, and its update for each frame. */
 export function pausePanel(actions: PauseActions, at: HTMLElement = document.body, signal?: AbortSignal) {
   const host = at.appendChild(Object.assign(document.createElement('div'), { className: 'pause' }));
   useKit(host, { id: 'kit-pause-sheet', sheet });
-  const cap = (name: string, glyph: string, more = '') => `<button class="cap ${name}" data-do="${name}" data-sound="tile" tabindex="-1">${glyph}${more}</button>`;
-  host.innerHTML = '<div class="panel kit-solid">'
-    + `<div class="line"><div class="sign">${soundGlyph}</div><div class="lever" data-do="lever"><div class="ticks"></div><div class="slot"></div><div class="knob"></div></div>${cap('mute round', muteGlyph)}</div>`
-    + `<div class="line">${cap('chapter', chapterGlyph, ARC)}${cap('again', againGlyph, ARC)}${cap('resume round', playGlyph)}</div></div>`;
+  host.innerHTML = panelHtml();
   const q = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel)!;
   const lever = q('.lever'), knob = q('.knob'), mute = q('.mute');
   /** The controls in the arrow keys' order, the default (go on) last. */
@@ -80,20 +115,7 @@ export function pausePanel(actions: PauseActions, at: HTMLElement = document.bod
     if (what === 'chapter') actions.chapter();
     if (what === 'again') actions.again();
   };
-  /** The cap being held (one that throws the mission away), and when its hold began. */
-  let held: { el: HTMLElement; at: number } | null = null;
-  const press = (el: HTMLElement) => {
-    const what = el.dataset.do!.split(' ')[0]!;
-    if (what === 'lever') return;
-    if (el.querySelector('.arc')) { held = { el, at: performance.now() }; el.classList.add('holding'); } else act(what);
-  };
-  const release = () => {
-    if (!held) return;
-    const { el, at } = held;
-    held = null;
-    el.classList.remove('holding');
-    if (performance.now() - at >= HOLD_MS) act(el.dataset.do!.split(' ')[0]!);
-  };
+  const { press, release } = holdCaps(act);
   const slide = (e: PointerEvent) => { const r = q('.slot').getBoundingClientRect(); actions.setVolume(stepAt(e.clientX - r.left, r.width) / VOLUME_STEPS); };
   // Every press on the panel is the panel's (none reaches the map).
   host.addEventListener('pointerdown', e => {
@@ -107,16 +129,15 @@ export function pausePanel(actions: PauseActions, at: HTMLElement = document.bod
   });
   lever.addEventListener('pointermove', e => { if (lever.hasPointerCapture(e.pointerId)) slide(e); });
   window.addEventListener('pointerup', release, { signal });
-  // Before the other keys' listeners: Escape opens the panel only when it closes nothing else (the request tray), and
-  // while the panel is open the keys are its own.
+  // Before the other keys' listeners: Escape opens the panel only when it closes nothing else (a call being drawn,
+  // src/ui/orderInput.ts, takes its Escape first), and while the panel is open the keys are its own.
   window.addEventListener('keydown', e => {
     if (!isOpen()) { if (e.code === 'Escape') open(true); return; }
     e.stopImmediatePropagation();
     e.preventDefault();
-    const at = controls[focus]!;
+    const at = controls[focus]!, moved = focusAfter(e.code, focus, controls.length);
     if (e.code === 'Escape' || e.code === 'Space' || e.code === 'KeyP') open(false);
-    else if (e.code === 'ArrowRight' || e.code === 'ArrowDown') focus = (focus + 1) % controls.length;
-    else if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') focus = (focus + controls.length - 1) % controls.length;
+    else if (moved !== null) focus = moved;
     else if ((e.code === 'Minus' || e.code === 'Equal') && at === lever) actions.setVolume(Math.round(actions.volume() * VOLUME_STEPS + (e.code === 'Equal' ? 1 : -1)) / VOLUME_STEPS);
     else if (e.code === 'Enter' && !e.repeat) press(at);
     shown = '';

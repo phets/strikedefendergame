@@ -29,6 +29,7 @@ import { charred, kept, scorchAt } from './scorch';
 import { standInAgreement } from './standInCheck';
 import { loadTree, THROUGH, type TreeFile } from './treeStands';
 import { set4, uploadUsed } from '../uploadUsed';
+import type { HeightFn } from '../types';
 
 /** The bands' outer distances, m. */
 // The bands the full-area measure chose (its first run, 140 / 1000 / 1600 / 4000 m, took 17.6 and 24.3 ms over the
@@ -231,7 +232,7 @@ function standIns(group: THREE.Group, pic: StandInPicture, capacity: number): { 
 }
 
 /** The forest of `t` drawn with the tree files at `urls` (the module comment). */
-export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls: readonly string[], groundAt: (x: number, y: number) => number): Promise<Forest> {
+export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls: readonly string[], groundAt: HeightFn): Promise<Forest> {
   const files = await Promise.all(urls.map(loadTree)), group = new THREE.Group();
   const near = files.map(f => new BandMeshes(group, f.near, true, 2048));
   // (The middle bands start at a quarter of their old size and grow when they must (BandMeshes.set): three sends a

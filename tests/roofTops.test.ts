@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { roofTops } from '../src/render/houses/roofTops';
-import type { Built, Footprint } from '../src/render/houses/houseShapes';
+import type { Built, Footprint } from '../src/render/houses/houseTypes';
 
 const square = (x: number, y: number, s: number): Footprint => ({ ring: new Float32Array([x, y, x + s, y, x + s, y + s, x, y + s]), base: 300, top: 306 });
 const built = (n: number, top: number) => ({ n, top }) as Built;

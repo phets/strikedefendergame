@@ -23,8 +23,33 @@ Every sound in the game: effects, engines, radio voices, music.
   to him.
 - **Tests that play sound** mute first, then close the tab after: the browser pane plays aloud on his PC.
 
-## Current state (2026-11-29)
+## How the code is laid out (Wave 1 refactor, 2026-12-06)
 
-- **Done today:** #290, `shelf-seat.ogg` (an 85 ms click, a round seating) and `shelf-ready.ogg` (a 0.55 s brass strike,
+- **A new one-shot sound** is two edits: a new kind in `SoundCue` (`src/audio/soundCues.ts`, which finds what began
+  this frame), and its row in `SOUNDS` (`src/audio/cueSounds.ts`). TypeScript refuses a kind without a row. `HudCue`
+  (`src/game/hudCues.ts`) is the HUD's motion cue, a different thing.
+- **Names:**
+  - Every function that sounds is a verb, `play…` (`sfx.playCoin`, `playBlast`, `playLatch`).
+  - A node maker is `make…` (`makeFilter`, `makeNoise`, `makePlacedBus`).
+  - Times on the audio clock end in `S` (`atS`, `passAtS`). `playClip`'s option is still `t`.
+- **Proving a refactor changed no sound:**
+  - `tests/soundCues.test.ts` compares every cue's calls with `tests/soundCuesExpected.ts`, recorded from the old code.
+  - That test stubs the effects themselves (sfx.ts, blast.ts). To check those, trace every Web Audio call through a
+    recording fake context with `Math.random` seeded, before and after the change, and diff the two. C16 did this in a
+    throwaway test: all 33 traces were identical.
+- **The heard log:** `window.__audio.heard` is `heardLog` in `src/audio/heard.ts`.
+
+## Current state (2026-12-06)
+
+- **Wave 1, lane 6 done:** #459 (C15, the sound table, `SoundCue` and `HudCue`) and C16 (`play…` verbs, `…S` times).
+  No sound changed in either.
+- **Left from the code review:**
+  - Move `createAudio`'s window listeners into an `audioInput.ts`.
+  - Give `HudCue` the same discriminant (`kind`); it touches `src/ui/feedback.ts`.
+  - The R key latches a tile click even when the shelf has no room to open. Fixing it changes a sound, so the owner
+    hears it first.
+- **The balance table:** `src/audio/blast.ts` reads it through `loadBalance` (src/rules/spec.ts), on its own copy, not
+  the page's kept overrides.
+- **Done 2026-11-29:** #290, `shelf-seat.ogg` (an 85 ms click, a round seating) and `shelf-ready.ogg` (a 0.55 s brass strike,
   the unit ready). The owner approved both.
 - **Held:** #282 (the paratrooper sounds), waiting for the owner's ear.

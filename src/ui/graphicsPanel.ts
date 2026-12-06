@@ -60,6 +60,35 @@ function markup(): string {
     + `<div class="sections">${group('picture')}${group('light')}${group('world')}</div></div>`;
 }
 
+/** The value lever `s` takes from a press `x` px across the page, its slot standing at `slot` (px): the share of the
+ * slot's width, held to its ends, of the lever's range. */
+export const leverValue = (s: Extract<Setting, { kind: 'lever' }>, x: number, slot: { left: number; width: number }): number => s.min + Math.max(0, Math.min(1, (x - slot.left) / Math.max(1, slot.width))) * (s.max - s.min);
+
+/** Every control in `host` shown as the settings `actions` hold stand: the caps lit, the levers' knobs and values, the
+ * preset matching them, the stats cap. */
+function showControls(host: HTMLElement, actions: GraphicsActions): void {
+  const q = (sel: string) => host.querySelector<HTMLElement>(sel);
+  const r = actions.get(), preset = presetMatching(r);
+  for (const s of SETTINGS) {
+    if (s.kind === 'cap') { q(`[data-do="${s.key}"]`)?.classList.toggle('on', r[s.key]); continue; }
+    const lever = q(`.lever[data-do="${s.key}"]`)!, v = r[s.key];
+    lever.querySelector<HTMLElement>('.knob')!.style.left = `${((v - s.min) / (s.max - s.min)) * 100}%`;
+    lever.querySelector<HTMLElement>('.val')!.textContent = shownValue(s, v);
+  }
+  for (const p of PRESETS) q(`[data-do="preset${p.k}"]`)?.classList.toggle('on', p.k === preset);
+  q('[data-do="stats"]')?.classList.toggle('on', actions.stats());
+}
+
+/** The live numbers `l` written in `host`. The GPU's time where its timestamps are measured (the stats overlay kept on
+ * when the page loaded: src/game/gpu.ts); its line left out where they are not, the table's included. */
+function showLive(host: HTMLElement, l: ReturnType<GraphicsActions['live']>): void {
+  const q = (sel: string) => host.querySelector<HTMLElement>(sel)!;
+  q('[data-live-row="gpu"]').hidden = l.gpuMs === null;
+  if (l.gpuMs !== null) q('[data-live="gpu"]').textContent = l.gpuMs.toFixed(1);
+  q('[data-live="cpu"]').textContent = l.cpuMs.toFixed(1);
+  q('[data-live="size"]').textContent = `${l.w}×${l.h}`;
+}
+
 /** The panel, added to the page; returns its toggle and whether it is open. */
 export function graphicsPanel(actions: GraphicsActions, at: HTMLElement = document.body, signal?: AbortSignal) {
   const host = at.appendChild(Object.assign(document.createElement('div'), { className: 'graphics' }));
@@ -68,28 +97,9 @@ export function graphicsPanel(actions: GraphicsActions, at: HTMLElement = docume
   const q = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel);
   const isOpen = () => host.classList.contains('open');
   let liveTimer = 0;
-  /** Every control shown as the settings stand. */
-  const show = () => {
-    const r = actions.get(), preset = presetMatching(r);
-    for (const s of SETTINGS) {
-      if (s.kind === 'cap') { q(`[data-do="${s.key}"]`)?.classList.toggle('on', r[s.key]); continue; }
-      const lever = q(`.lever[data-do="${s.key}"]`)!, v = r[s.key];
-      lever.querySelector<HTMLElement>('.knob')!.style.left = `${((v - s.min) / (s.max - s.min)) * 100}%`;
-      lever.querySelector<HTMLElement>('.val')!.textContent = shownValue(s, v);
-    }
-    for (const p of PRESETS) q(`[data-do="preset${p.k}"]`)?.classList.toggle('on', p.k === preset);
-    q('[data-do="stats"]')?.classList.toggle('on', actions.stats());
-  };
+  const show = () => showControls(host, actions);
   /** The live numbers, four times a second while open. */
-  const live = () => {
-    const l = actions.live();
-    // (The GPU's time where its timestamps are measured (the stats overlay kept on when the page loaded: src/game/gpu.ts);
-    // its line left out where they are not, the table's included.)
-    q('[data-live-row="gpu"]')!.hidden = l.gpuMs === null;
-    if (l.gpuMs !== null) q('[data-live="gpu"]')!.textContent = l.gpuMs.toFixed(1);
-    q('[data-live="cpu"]')!.textContent = l.cpuMs.toFixed(1);
-    q('[data-live="size"]')!.textContent = `${l.w}×${l.h}`;
-  };
+  const live = () => showLive(host, actions.live());
   const open = (willOpen: boolean) => {
     if (willOpen === isOpen()) return;
     host.classList.toggle('open', willOpen);
@@ -116,7 +126,7 @@ export function graphicsPanel(actions: GraphicsActions, at: HTMLElement = docume
   const slide = (el: HTMLElement, x: number) => {
     const s = SETTINGS.find(v => v.key === el.dataset.do)!, r = el.querySelector('.slot')!.getBoundingClientRect();
     if (s.kind !== 'lever') return;
-    const value = s.min + Math.max(0, Math.min(1, (x - r.left) / Math.max(1, r.width))) * (s.max - s.min), next = withSetting(actions.get(), s, value);
+    const next = withSetting(actions.get(), s, leverValue(s, x, r));
     if (next[s.key] !== actions.get()[s.key]) apply(el, next);
     show();
   };

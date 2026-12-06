@@ -5,7 +5,7 @@
  * @module
  */
 import { readFileSync } from 'node:fs';
-import type { Trim } from '../../src/render/houses/houseShapes';
+import type { Trim } from '../../src/render/houses/houseTypes';
 
 /** The area's folder, relative to the repo. */
 export const AREA = 'areas/pointalpha-1985/';

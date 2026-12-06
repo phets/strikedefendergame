@@ -22,6 +22,7 @@ import { attribute, float, mix, mx_noise_float, normalView, positionViewDirectio
 import type { BurstPose, UnitPose } from '../view';
 import { HIGHLIGHT } from './lookUnits';
 import { uploadUsed } from '../uploadUsed';
+import type { HeightFn, MetresPerPx } from '../types';
 
 /** Where a mark's or ring's footprint is tested against the ground: its four diagonal corners (a share of its radius). */
 const CORNERS = [[0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]] as const;
@@ -51,7 +52,7 @@ const radial = () => uv().sub(0.5).length().mul(2);
 
 /** The overlays' layer: added to `scene`, updated each frame; `isWater(x, y)`: whether the land there is water (no scorch
  * laid there). */
-export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false, isWater: (x: number, y: number) => boolean = () => false) {
+export function groundMarks(scene: THREE.Scene, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false, isWater: (x: number, y: number) => boolean = () => false) {
   // (No haze on the rings: at 1,500 m it paled them against the ground while the glyphs held.)
   const ringMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
   const r = radial();
@@ -115,7 +116,7 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
   return {
     /** Draws the rings of `units` too small to find, the bursts of the last BURST_S s before `time` and a mark for
      * every hit landed; `perPx(x, y, z)` the metres a pixel covers there. */
-    update(units: readonly UnitPose[], recent: readonly BurstPose[], landed: readonly BurstPose[], time: number, perPx: (x: number, y: number, z: number) => number) {
+    update(units: readonly UnitPose[], recent: readonly BurstPose[], landed: readonly BurstPose[], time: number, perPx: MetresPerPx) {
       // The marks laid once each, as they land (they never move; they grow at the list's end, and a restart starts it
       // again): laid every frame, they were most of the layer's work in a busy minute.
       if (landed.length < laid) laid = 0;

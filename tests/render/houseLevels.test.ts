@@ -8,7 +8,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
-import { houseShapes, type Shapes } from '../../src/render/houses/houseShapes';
+import { houseShapes } from '../../src/render/houses/houseShapes';
+import type { Shapes } from '../../src/render/houses/houseTypes';
 import { footprintsIn } from '../../src/render/houses/village';
 import { AREA, floatsIn, ground, patch, TRIM } from '../support/geisaPatch';
 

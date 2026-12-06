@@ -8,8 +8,10 @@
  * @module
  */
 
-import { WIND, type LoosePuff } from './smoke';
+import { WIND } from './smokeTuning';
+import type { LoosePuff } from './smokeTypes';
 import { sineHash } from '../hash';
+import type { HeightFn } from '../types';
 
 /** The slick: how often a vehicle knocked out at the water spills a burning one (0 to 1: rare); how far from the water
  * a wreck may be, m; its widest radius, m, how long it takes to spread, s, and how long it burns, s (its last FADE_S
@@ -37,7 +39,7 @@ function waterNear(x: number, y: number, isWater: (x: number, y: number) => bool
 /** The slick a vehicle knocked out at (x, y) spills, or null: none away from the water, none but one time in
  * `1 / chance` (by the place: the same wreck spills the same way every run); `heightAt` the drawn ground (the water's
  * surface on the water). */
-export function slickAt(x: number, y: number, isWater: (x: number, y: number) => boolean, heightAt: (x: number, y: number) => number, chance: number = SLICK.chance): Slick | null {
+export function slickAt(x: number, y: number, isWater: (x: number, y: number) => boolean, heightAt: HeightFn, chance: number = SLICK.chance): Slick | null {
   const seed = sineHash(x * 0.71 + 3.1, y * 0.29 + 1.7);
   if (seed >= chance) return null;
   const at = waterNear(x, y, isWater);

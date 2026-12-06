@@ -1,0 +1,54 @@
+/**
+ * The battle's snapshot for the picture (a video game): what the view draws and the audio hears this frame, made from
+ * the rules' state (src/render/view.ts Snapshot): the vehicles and our units, the prepared spots, the bursts and the
+ * marks they leave, the aircraft in the air, leaving and falling, the positions, the paratroopers, the buildings and
+ * bridges (from the battle's memos), and the HUD's model. It decides nothing (docs/HOUSE-RULES.md 1).
+ *
+ * @module
+ */
+import { isFree, rowOf } from '../rules/ground';
+import { isPickable, modelOf, numberOf, positionsOf, speedOf, typeOf, vehiclePlace } from '../rules/battle';
+import type { BattleCtx } from './battleCtx';
+import type { BattleMemos } from './battleMemos';
+import { airSnapshot } from './airSnapshot';
+import { egressTracker, FALL_S, flightPoseOf } from './egress';
+import type { HudModel } from './hudModel';
+import { paraOf } from './paraView';
+
+/** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
+export const POSITION_ID = 'p0';
+
+/** The snapshot maker of the battle `ctx`, its buildings and bridges from `memos`: keeps the marks every burst left
+ * (made once each) and the aircraft leaving; each call is one frame's snapshot, with the HUD's model `hud`. */
+export function snapshotMaker(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | 'view' | 'clock' | 'camera'>, memos: BattleMemos) {
+  const { battle, table, area, view, clock, camera } = ctx;
+  /** The snapshot's air fields (the missiles, the guns' fire, the anti-aircraft missiles). */
+  const air = airSnapshot(area.heightAt);
+  /** The aircraft leaving after their passes (drawn only; src/game/egress.ts). */
+  const egress = egressTracker(area.heightAt);
+  /** Every hit landed, with its ground height (kept, not made again each frame). */
+  const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
+  return (hud: HudModel) => {
+    const theirs = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, side: 'theirs' as const, isCovered: !isPickable(battle, v), x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, table, v), number: numberOf(v), health: v.hp / typeOf(table, v).hp, body: table.column.body }; });
+    // Our ground units in place (by their row's model), facing out of their spot's entrance.
+    // (A row without a model, the paratroopers in their house, draws no unit: nothing of ours stands in the open.)
+    const ours = battle.units.filter(u => battle.time >= u.readyAt && rowOf(table, u).model).map(u => { const r = rowOf(table, u), sp = table.spots!.find(q => q.id === u.spot)!; return { id: u.id, type: r.model, side: 'ours' as const, x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y), heading: sp.heading, turret: 0, gun: 0, speed: 0, number: 0, health: u.hp / r.hp, body: table.column.body }; });
+    const units = [...theirs, ...ours];
+    const prepared = (table.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ id: sp.id, x: sp.x, y: sp.y, heading: sp.heading, isEmpty: isFree(battle, sp.id) }));
+    const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
+    if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
+    // An aircraft shot down falls for FALL_S, on along its heading, nose down to the ground (a plain shape for now).
+    // (From where the picture drew it when it was hit: src/game/drawnPass.ts.)
+    const leaving = egress.of(battle);
+    const falling = battle.falls.filter(f => battle.time - f.t < FALL_S).map((f, k) => {
+      const from = egress.fallFrom(f), age = battle.time - f.t, d = f.speed * 0.6 * age, x = from.x + Math.sin(from.heading) * d, y = from.y + Math.cos(from.heading) * d, g = area.heightAt(x, y);
+      return { id: `fall${k}`, asset: f.asset, model: modelOf(battle, f.asset), x, y, z: g + from.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: from.heading, health: 0 };
+    });
+    const aircraft = [...falling, ...leaving, ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
+    // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
+    const positions = positionsOf(table).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
+    const para = paraOf(battle, table, k => view.footprint?.(k) ?? null, area.heightAt);
+    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: memos.unitShotsOf(), fallen: memos.fallenOf(), staged: memos.stagedOf(), bridges: memos.bridgesOf(), bridgesDown: battle.bridgesDown, crossings: memos.crossingsOf(), hud, para };
+    return snapshot;
+  };
+}

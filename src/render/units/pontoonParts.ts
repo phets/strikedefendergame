@@ -9,6 +9,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import type { HeightFn } from '../types';
 
 /** A bay: its length along the line, its width, its deck's thickness, how far its deck stands above the water, the
  * gap between bays and its hull's depth, m; and its rocking (its rise, m, its roll and pitch, rad, and their period, s). */
@@ -65,7 +66,7 @@ export function foamGeometry(): THREE.BufferGeometry {
 
 /** The engineers' matting laid along `track` (its points, m, the area's frame), RAMP's width and 3 m past its end, draped
  * on the ground `heightAt`: its panels every 1.2 m a shade apart. */
-export function mattingGeometry(track: readonly (readonly [number, number])[], heightAt: (x: number, y: number) => number, width = 7): THREE.BufferGeometry {
+export function mattingGeometry(track: readonly (readonly [number, number])[], heightAt: HeightFn, width = 7): THREE.BufferGeometry {
   const pts = [...track], [a, b] = [pts[pts.length - 2] ?? pts[0]!, pts[pts.length - 1]!], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   pts.push([b[0] + ((b[0] - a[0]) / len) * 3, b[1] + ((b[1] - a[1]) / len) * 3]);
   const pos: number[] = [], col: number[] = [], idx: number[] = [];

@@ -11,6 +11,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, instancedBufferAttribute, mx_noise_float, positionWorld, texture, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KIT, cornerStubs, ruinPieces, towerBase, type Ring, type Stub } from './ruinPlan';
+import type { HeightFn } from '../types';
 
 /** The texture places sampled from a landmark, a kind: how many. */
 const SAMPLES = 400;
@@ -81,7 +82,7 @@ function ruinMaterial(look: LandmarkLook, pick: THREE.Node): THREE.MeshStandardN
 
 /** The ruin of a landmark of `look` over `ring`, heaped `height` m, from the kit's pieces `kit` (KIT's order), on the
  * drawn ground `groundAt` (three's axes: x, height, −y). */
-export function landmarkRuin(kit: readonly THREE.BufferGeometry[], look: LandmarkLook, ring: Ring, height: number, groundAt: (x: number, y: number) => number, seed: number): THREE.Group {
+export function landmarkRuin(kit: readonly THREE.BufferGeometry[], look: LandmarkLook, ring: Ring, height: number, groundAt: HeightFn, seed: number): THREE.Group {
   const group = new THREE.Group(), pieces = ruinPieces(ring, height, seed), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), at = new THREE.Vector3();
   group.name = 'ruin';
   KIT.forEach((_, kind) => {
@@ -118,7 +119,7 @@ function longestTurn(ring: Ring): number {
 
 /** The stubs' blocks as one geometry: each block a box from 0.3 m under the drawn ground to its height, its uvs and its
  * pick (its place on the texture, its soot) its wall's. */
-function stubsGeometry(stubs: readonly Stub[], look: LandmarkLook, groundAt: (x: number, y: number) => number): THREE.BufferGeometry {
+function stubsGeometry(stubs: readonly Stub[], look: LandmarkLook, groundAt: HeightFn): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   for (const w of stubs) {
     const dx = w.bx - w.ax, dy = w.by - w.ay, len = Math.hypot(dx, dy) || 1, step = len / w.heights.length, turn = Math.atan2(dy, dx), [pu, pv] = placeOn(look, look.wall, w.pick);

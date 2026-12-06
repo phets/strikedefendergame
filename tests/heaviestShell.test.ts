@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { sizeOf } from '../src/audio/blast';
+import { blastClassOf } from '../src/audio/blast';
 import { heaviestShellM, type Balance } from '../src/rules/battle';
 
 // A video game's presentation follows its balance table: "the biggest blast" is the heaviest shell's radius, so a
@@ -21,8 +21,8 @@ describe('the heaviest shell', () => {
 
   it('sounds large, and the blast just under it medium', () => {
     const m = heaviestShellM(B);
-    expect(sizeOf(m)).toBe('large');
-    expect(sizeOf(m - 1)).toBe('medium');
-    expect(sizeOf(10)).toBe('small');
+    expect(blastClassOf(m)).toBe('large');
+    expect(blastClassOf(m - 1)).toBe('medium');
+    expect(blastClassOf(10)).toBe('small');
   });
 });

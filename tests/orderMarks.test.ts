@@ -9,7 +9,10 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import type { WeaponSpec } from '../src/rules/battle';
 import { MARKS } from '../src/ui/marks';
-import { chipMarks, cursorRing, EDGE, lossText, passMarks, placeWindow, RING_PX, SWAP_PX, windowMarks } from '../src/ui/orderMarks';
+import { chipMarks, cursorRing, RING_PX } from '../src/ui/orderMarks';
+import { lossText } from '../src/ui/orderMarkKit';
+import { passMarks } from '../src/ui/passMarks';
+import { EDGE, placeWindow, SWAP_PX, windowMarks } from '../src/ui/windowMarks';
 import { markRecorder, middleOf, numbersOf } from './support/markRecorder';
 
 const m = MARKS.console!, view = { w: 1366, h: 768 };

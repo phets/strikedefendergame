@@ -19,47 +19,15 @@
  */
 import * as THREE from 'three/webgpu';
 import { CELL, PICTURE_PX, layoutText, sharedAtlas, type Atlas, type TextSet } from './faces';
-import { uploadRows, wholeData } from '../uploadUsed';
+import { uploadRows } from '../uploadUsed';
+import type { HeightFn } from '../types';
+import { ANCHORS, FIELD, HEIGHTS, KIND, LIST_ROW, LIST_ROWS, SHAPE_ROW, SHAPE_ROWS, TEXELS, TILES } from './markLayout';
+import type { Ink, MarkGpu, Pt, Shape } from './markTypes';
+import { listEntriesUsed, send } from './markUpload';
+import { pickShape } from './markPick';
 
-/** The shapes' kinds (markNode.ts draws each). */
-export const KIND = { segment: 0, arc: 1, disc: 2, triangle: 3, rect: 4, outline: 5, glyph: 6, quad: 7, roof: 8, dome: 9 } as const;
-/** Texels a shape takes in the shapes' texture, and the texture's size (SHAPE_ROW shapes a row). */
-export const TEXELS = 5, SHAPE_ROW = 64;
-const SHAPE_ROWS = 32;
-/** The ground's tiles a side, and the screen's tile, px (TILES a side at most). */
-export const TILES = 64, TILE_PX = 32;
-/** The tiles' list of shapes: entries a row and rows. */
-export const LIST_ROW = 1024;
-const LIST_ROWS = 64;
-/** The most anchors a frame. */
-export const ANCHORS = 64;
-/** The ground's heights a side (the faint test under trees and roofs). */
-const HEIGHTS = 512;
-/** The ground's field a side (the drop's warm and cold ground: near a free roof or not). */
-export const FIELD = 256;
-
-/** How a shape is drawn: its colour "r,g,b" and strength, its width (px on the screen at least; wider where `metres`
- * wide is), its dashes (px, on and off), its dark under-stroke (px wider each side, and how dark), its glow (0 none, 1
- * the style's), whether it is vital (shown faint and dashed where a hill, a wood or a roof hides it; the rest hide), and
- * what it is for (presses), and whether it beats with the layer's `pulse` and flashes white with its `flash`
- * (markUniforms). A filled shape has no width; a text's `casing` is its dark outline, px, and a glyph `hollow` is only
- * a band that wide inside its edge (a ghost outside the pattern). A polyline's strength runs from `alpha` at its start
- * to `fadeTo` at its end where that is given (the time strip, faint at the vehicle, strong at its ghost). A mark to
- * `keep` keeps its colours through the pause's drain (the plan is made paused: markUniforms's `undrain…`). A ground
- * fill may be `hatch`ed: only lines across the screen inside it, `spacing` px apart, `width` px wide, slanted `slant`
- * degrees from upright toward the right, as an SVG pattern's (its lines on the screen's own grid, still as the view
- * moves). A mark drawn `whole` is drawn at its full strength over whatever hides it (a group's band: the forest it
- * drives under is what its hatch says). */
-export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; id?: string }
-
-/** A fill's hatch: its lines' spacing and width, px, and their slant, degrees (Ink.hatch). */
-interface Hatch { spacing: number; width: number; slant: number }
-
-/** A point, m (the ground) or px (the screen). */
-export interface Pt { x: number; y: number }
-
-/** One frame's shapes, kept for the presses. */
-interface Shape { space: 0 | 1; kind: number; p: number[]; ink: Ink; anchor: number; goesOn?: boolean; bold?: number }
+export { FIELD, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES } from './markLayout';
+export type { Ink, MarkGpu, Pt } from './markTypes';
 
 /** The layer: the shapes' textures and the frame's shapes. */
 export interface MarkLayer {
@@ -102,7 +70,7 @@ export interface MarkLayer {
   end(camera: THREE.PerspectiveCamera, w: number, h: number): void;
   /** The ground's heights (the faint test) from `heightAt` over the layer's box, `step` awaited between slices (a world
    * built behind the table). */
-  setGround(heightAt: (x: number, y: number) => number, step?: () => Promise<void>): Promise<void>;
+  setGround(heightAt: HeightFn, step?: () => Promise<void>): Promise<void>;
   /** The ground's field: warm within `reach` m of any of `points` (a soft edge `soft` m wide), cold elsewhere; sent
    * only when the points change. */
   setField(points: readonly Pt[], reach: number, soft?: number): void;
@@ -110,22 +78,6 @@ export interface MarkLayer {
    * ground shape's with one within `slop` px of `ground` (the point under the press, m; `mpp` its metres a px). */
   pick(px: Pt, ground: Pt | null, mpp: number, slop?: number): string | null;
 }
-
-/** What the last pass reads. */
-export interface MarkGpu {
-  shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture; atlas: THREE.DataTexture; field: THREE.DataTexture;
-  /** The ground's box (x0, y0, size, m) and its tile's size; the screen's tile (px). */
-  box: { x0: number; y0: number; size: number };
-}
-
-/** The colours read so far, by their "r,g,b" (a frame's shapes use a few dozen: read once, not split every frame). */
-const RGB = new Map<string, readonly [number, number, number]>();
-/** A colour "r,g,b" as 0 to 1. */
-const rgbOf = (s: string): readonly [number, number, number] => {
-  let c = RGB.get(s);
-  if (!c) { const [r = 0, g = 0, b = 0] = s.split(',').map(Number); RGB.set(s, c = [r / 255, g / 255, b / 255]); }
-  return c;
-};
 
 /** A quadratic curve's points, its pull moved a hair off a straight line (the shader's closed form needs a bend). */
 function curve(a: Pt, via: Pt, b: Pt): number[] {
@@ -148,9 +100,6 @@ export function fillField(data: Uint8Array, box: { x0: number; y0: number; size:
     }
   }
 }
-
-/** How far behind a roof the ground its pixels are binned by may lie, m. */
-const ROOF_REACH = 40;
 
 /** A building outline's smallest box: its centre, half sizes and the cos and sin of its turn (one edge's way each tried). */
 export function boxOf(ring: ArrayLike<number>): number[] {
@@ -221,7 +170,7 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
   };
   /** The shapes last sent (the presses look at what is on the screen). */
   let sentShapes: Shape[] = [];
-  let lastSent = -1, heightAt: (x: number, y: number) => number = () => 0;
+  let lastSent = -1, heightAt: HeightFn = () => 0;
   const layer: MarkLayer = {
     gpu,
     begin() { shapes.length = 0; anchors.length = 0; },
@@ -268,7 +217,7 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       sentShapes = shapes.slice();
       // (Sent only when something changed: the same frame's textures stay.)
       // (The shapes' and the lists' used rows only: the rest is never read, the heads say how far each list runs.)
-      if (sent !== lastSent) { lastSent = sent; uploadRows(gpu.shapes, shapes.length / SHAPE_ROW); uploadRows(gpu.list, listUsed / LIST_ROW); gpu.heads.needsUpdate = gpu.anchors.needsUpdate = true; }
+      if (sent !== lastSent) { lastSent = sent; uploadRows(gpu.shapes, shapes.length / SHAPE_ROW); uploadRows(gpu.list, listEntriesUsed() / LIST_ROW); gpu.heads.needsUpdate = gpu.anchors.needsUpdate = true; }
     },
     async setGround(at, step) {
       heightAt = at;
@@ -289,153 +238,4 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
     },
   };
   return layer;
-}
-
-const v = new THREE.Vector3();
-
-/** A hash of `data`'s first `n` numbers, from `seed` (FNV-1a over their bits). */
-function hashOf(data: Float32Array, n: number, seed: number): number {
-  const bits = new Uint32Array(data.buffer, data.byteOffset, Math.min(n, data.length));
-  let h = (seed ^ 2166136261) >>> 0;
-  for (let k = 0; k < bits.length; k++) h = Math.imul(h ^ bits[k]!, 16777619) >>> 0;
-  return h;
-}
-
-/** The frame's shapes, anchors and tiles written into the textures; a hash of what was written. */
-function send(gpu: MarkGpu, shapes: readonly Shape[], anchors: readonly { x: number; y: number; z: number }[], camera: THREE.PerspectiveCamera, w: number, h: number, heightAt: (x: number, y: number) => number): number {
-  const data = wholeData(gpu.shapes), a = gpu.anchors.image.data as Float32Array;
-  data.fill(0);
-  a.fill(0);
-  anchors.forEach((p, k) => { v.set(p.x, p.z, -p.y).project(camera); a.set([(v.x + 1) / 2, (1 - v.y) / 2, v.z, v.z < 1 && v.z > -1 ? 1 : 0], k * 4); });
-  // (A shape held to an anchor is given from it, px: placed where the camera drawing this frame sees the anchor, so it
-  // never lags the world.)
-  for (const s of shapes) if (s.space === 1 && s.anchor >= 0) {
-    const ax = a[s.anchor * 4]! * w, ay = a[s.anchor * 4 + 1]! * h, n = s.kind === KIND.triangle || s.kind === KIND.quad ? 3 : s.kind === KIND.segment || s.kind === KIND.glyph ? 2 : 1;
-    for (let j = 0; j < n; j++) { s.p[2 * j] = s.p[2 * j]! + ax; s.p[2 * j + 1] = s.p[2 * j + 1]! + ay; }
-  }
-  shapes.forEach((s, k) => writeShape(data, k, s));
-  const lists = binShapes(shapes, camera, w, h, gpu.box, heightAt);
-  writeTiles(gpu, lists);
-  const heads = wholeData(gpu.heads);
-  return hashOf(data, shapes.length * TEXELS * 4 + SHAPE_ROW * TEXELS * 4, hashOf(heads, heads.length, hashOf(a, anchors.length * 4, w * 7919 + h)));
-}
-
-/** Shape `k` into the shapes' texture: kind, space (and vital, pulse), points; widths (a glyph's cell's far corner),
- * colour, dashes, casing, anchor. */
-function writeShape(data: Float32Array, k: number, s: Shape): void {
-  const at = ((Math.floor(k / SHAPE_ROW) * SHAPE_ROW * TEXELS) + (k % SHAPE_ROW) * TEXELS) * 4, i = s.ink, rgb = rgbOf(i.rgb), p = s.p;
-  const kind = s.kind === KIND.rect && i.width !== undefined ? KIND.outline : s.kind, glyph = s.kind === KIND.glyph;
-  // (Written in place: an array of twenty a shape, every frame, was a gigabyte of a busy minute's garbage.)
-  data[at] = kind; data[at + 1] = s.space + (i.vital ? 2 : 0) + (i.pulse ? 4 : 0) + (s.goesOn ? 8 : 0) + (i.keep ? 16 : 0) + (i.whole ? 32 : 0);
-  data[at + 2] = p[0]!; data[at + 3] = p[1]!; data[at + 4] = p[2]!; data[at + 5] = p[3]!; data[at + 6] = p[4]!; data[at + 7] = p[5]!;
-  data[at + 8] = glyph ? p[6]! : (i.width ?? 0) / 2; data[at + 9] = glyph ? p[7]! : (i.metres ?? 0) / 2;
-  data[at + 10] = s.anchor; data[at + 11] = i.glow ?? 0;
-  data[at + 12] = rgb[0]; data[at + 13] = rgb[1]; data[at + 14] = rgb[2]; data[at + 15] = i.alpha ?? 1;
-  data[at + 16] = glyph ? s.bold ?? 0 : i.dash?.[0] ?? 0; data[at + 17] = i.dash?.[1] ?? 0;
-  data[at + 18] = glyph && i.hollow ? -i.hollow : i.casing ?? 0; data[at + 19] = i.under ?? 0;
-  // (A hatched triangle: its dashes' and casing's texels, which a fill does not read, carry the hatch.)
-  if (i.hatch && s.kind === KIND.triangle) { data[at + 16] = i.hatch.spacing; data[at + 17] = i.hatch.width; data[at + 18] = (i.hatch.slant * Math.PI) / 180; }
-}
-
-/** The tiles' lists, emptied and filled again each frame (made afresh, 8192 arrays a frame). */
-const LISTS: number[][] = Array.from({ length: TILES * TILES * 2 }, () => []);
-
-/** Each tile's shapes (the ground's tiles, then the screen's), by each shape's reach: its points' box widened by its
- * width (px turned to metres at the shape's distance from `camera` on the ground). */
-function binShapes(shapes: readonly Shape[], camera: THREE.PerspectiveCamera, w: number, h: number, box: MarkGpu['box'], heightAt: (x: number, y: number) => number): number[][] {
-  const lists = LISTS, tile = box.size / TILES;
-  for (const l of lists) l.length = 0;
-  const perPx = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (camera.zoom * Math.max(1, h));
-  shapes.forEach((s, k) => {
-    reachOf(s, REACH);
-    const x0 = REACH[0]!, y0 = REACH[1]!, x1 = REACH[2]!, y1 = REACH[3]!;
-    if (s.space === 0) {
-      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, mpp = Math.max(0.05, v.set(cx, heightAt(cx, cy), -cy).distanceTo(camera.position) * perPx);
-      // (A roof's pixels find their tile by the ground behind them, along the ray: as far again as a tall house.)
-      const pad = ((s.ink.width ?? 0) / 2 + (s.ink.casing ?? 0) + 2 + (s.ink.glow ? (s.ink.width ?? 0) * 4 : 0)) * mpp * 3 + (s.ink.metres ?? 0) / 2 + (s.kind === KIND.roof ? ROOF_REACH : 0);
-      cover(lists, 0, k, (x0 - pad - box.x0) / tile, (y0 - pad - box.y0) / tile, (x1 + pad - box.x0) / tile, (y1 + pad - box.y0) / tile, TILES, TILES);
-    } else {
-      const pad = (s.ink.width ?? 0) / 2 + (s.ink.casing ?? 0) + 2 + (s.ink.glow ? (s.ink.width ?? 0) * 4 : 0);
-      cover(lists, TILES * TILES, k, (x0 - pad) / TILE_PX, (y0 - pad) / TILE_PX, (x1 + pad) / TILE_PX, (y1 + pad) / TILE_PX, Math.min(TILES, Math.ceil(w / TILE_PX)), Math.min(TILES, Math.ceil(h / TILE_PX)));
-    }
-  });
-  return lists;
-}
-
-/** Shape `k` added to the tiles from (i0, j0) to (i1, j1) of a `nx` × `ny` grid starting at `base`. */
-function cover(lists: number[][], base: number, k: number, i0: number, j0: number, i1: number, j1: number, nx: number, ny: number): void {
-  for (let j = Math.max(0, Math.floor(j0)); j <= Math.min(ny - 1, Math.floor(j1)); j++) for (let i = Math.max(0, Math.floor(i0)); i <= Math.min(nx - 1, Math.floor(i1)); i++) lists[base + j * TILES + i]!.push(k);
-}
-
-/** reachOf's box, written in place each shape. */
-const REACH = new Float64Array(4);
-
-/** A shape's points' box (x0, y0, x1, y1), into `out`. */
-function reachOf(s: Shape, out: Float64Array): Float64Array {
-  const p = s.p;
-  if (s.kind === KIND.arc || s.kind === KIND.disc) return box4(out, p[0]! - p[2]!, p[1]! - p[2]!, p[0]! + p[2]!, p[1]! + p[2]!);
-  if (s.kind === KIND.rect) return box4(out, p[0]! - p[2]!, p[1]! - p[3]!, p[0]! + p[2]!, p[1]! + p[3]!);
-  if (s.kind === KIND.dome) return box4(out, p[0]! - p[2]!, p[1]! - p[3]!, p[0]! + p[2]!, p[1]!);
-  if (s.kind === KIND.roof) { const r = Math.hypot(p[2]!, p[3]!); return box4(out, p[0]! - r, p[1]! - r, p[0]! + r, p[1]! + r); }
-  if (s.kind === KIND.triangle || s.kind === KIND.quad) return box4(out, Math.min(p[0]!, p[2]!, p[4]!), Math.min(p[1]!, p[3]!, p[5]!), Math.max(p[0]!, p[2]!, p[4]!), Math.max(p[1]!, p[3]!, p[5]!));
-  return box4(out, Math.min(p[0]!, p[2]!), Math.min(p[1]!, p[3]!), Math.max(p[0]!, p[2]!), Math.max(p[1]!, p[3]!));
-}
-
-/** `out` set to (a, b, c, d). */
-function box4(out: Float64Array, a: number, b: number, c: number, d: number): Float64Array {
-  out[0] = a; out[1] = b; out[2] = c; out[3] = d;
-  return out;
-}
-
-/** How much of the lists' texture the last writeTiles filled. */
-let listUsed = 0;
-
-/** The tiles' heads (where each tile's list starts, how long) and their lists written. */
-function writeTiles(gpu: MarkGpu, lists: readonly number[][]): void {
-  const heads = wholeData(gpu.heads), list = wholeData(gpu.list);
-  heads.fill(0);
-  let at = 0;
-  lists.forEach((l, t) => {
-    const n = Math.min(l.length, LIST_ROW * LIST_ROWS - at), half = t < TILES * TILES ? 0 : 1, local = t - half * TILES * TILES;
-    const texel = (Math.floor(local / TILES) * TILES * 2 + half * TILES + (local % TILES)) * 4;
-    heads[texel] = at; heads[texel + 1] = n;
-    for (let k = 0; k < n; k++) list[at + k] = l[k]!;
-    at += n;
-  });
-  listUsed = at;
-}
-
-/** The topmost screen shape with an id within `slop` px of `px`, else the nearest ground one's within `slop` px. */
-function pickShape(shapes: readonly Shape[], px: Pt, ground: Pt | null, mpp: number, slop: number): string | null {
-  for (let k = shapes.length - 1; k >= 0; k--) {
-    const s = shapes[k]!;
-    if (s.space === 1 && s.ink.id && distanceTo(s, px) <= slop) return s.ink.id;
-  }
-  if (!ground) return null;
-  let best: string | null = null, bestD = slop * mpp;
-  for (const s of shapes) if (s.space === 0 && s.ink.id) { const d = distanceTo(s, ground); if (d <= bestD) { bestD = d; best = s.ink.id; } }
-  return best;
-}
-
-/** How far `q` is from shape `s`'s line or area (0 inside a filled one), in the shape's units. */
-function distanceTo(s: Shape, q: Pt): number {
-  const p = s.p, half = (s.ink.width ?? 0) / 2;
-  if (s.kind === KIND.disc) return Math.max(0, Math.hypot(q.x - p[0]!, q.y - p[1]!) - p[2]!);
-  if (s.kind === KIND.arc) return Math.max(0, Math.abs(Math.hypot(q.x - p[0]!, q.y - p[1]!) - p[2]!) - half);
-  if (s.kind === KIND.rect) return Math.max(0, Math.abs(q.x - p[0]!) - p[2]!, Math.abs(q.y - p[1]!) - p[3]!);
-  if (s.kind === KIND.glyph) return Math.max(0, p[0]! - q.x, q.x - p[2]!, p[1]! - q.y, q.y - p[3]!);
-  if (s.kind === KIND.quad) return Math.max(0, quadDistance(p, q) - half);
-  const [ax, ay, bx, by] = s.kind === KIND.triangle ? [p[0]!, p[1]!, (p[2]! + p[4]!) / 2, (p[3]! + p[5]!) / 2] : [p[0]!, p[1]!, p[2]!, p[3]!];
-  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((q.x - ax) * dx + (q.y - ay) * dy) / Math.max(1e-9, dx * dx + dy * dy)));
-  return Math.max(0, Math.hypot(q.x - ax - t * dx, q.y - ay - t * dy) - half);
-}
-
-/** How far `q` is from the quadratic curve p (a, via, b), sampled at 33 points (the presses need no more). */
-function quadDistance(p: readonly number[], q: Pt): number {
-  let best = Infinity;
-  for (let k = 0; k <= 32; k++) {
-    const t = k / 32, a = (1 - t) ** 2, m = 2 * t * (1 - t), b = t * t;
-    best = Math.min(best, Math.hypot(q.x - (a * p[0]! + m * p[2]! + b * p[4]!), q.y - (a * p[1]! + m * p[3]! + b * p[5]!)));
-  }
-  return best;
 }

@@ -29,13 +29,13 @@ export function clickOf(el: Element | null): Click {
 }
 
 /** A latch's click: a short filtered tick and a thud (a card picked, a tile pressed). */
-export function latch(ctx: BaseAudioContext, out: AudioNode, isTile: boolean, t = ctx.currentTime): void {
+export function playLatch(ctx: BaseAudioContext, out: AudioNode, isTile: boolean, atS = ctx.currentTime): void {
   const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = 'square'; o.frequency.setValueAtTime(isTile ? 2200 : 1700, t); o.frequency.exponentialRampToValueAtTime(isTile ? 900 : 600, t + 0.03);
-  g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-  o.connect(g).connect(out); o.start(t); o.stop(t + 0.06);
+  o.type = 'square'; o.frequency.setValueAtTime(isTile ? 2200 : 1700, atS); o.frequency.exponentialRampToValueAtTime(isTile ? 900 : 600, atS + 0.03);
+  g.gain.setValueAtTime(0.08, atS); g.gain.exponentialRampToValueAtTime(0.0001, atS + 0.05);
+  o.connect(g).connect(out); o.start(atS); o.stop(atS + 0.06);
   const th = ctx.createOscillator(), tg = ctx.createGain();
-  th.frequency.setValueAtTime(180, t); th.frequency.exponentialRampToValueAtTime(70, t + 0.06);
-  tg.gain.setValueAtTime(0.12, t); tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
-  th.connect(tg).connect(out); th.start(t); th.stop(t + 0.1);
+  th.frequency.setValueAtTime(180, atS); th.frequency.exponentialRampToValueAtTime(70, atS + 0.06);
+  tg.gain.setValueAtTime(0.12, atS); tg.gain.exponentialRampToValueAtTime(0.0001, atS + 0.08);
+  th.connect(tg).connect(out); th.start(atS); th.stop(atS + 0.1);
 }

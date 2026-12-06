@@ -4,7 +4,8 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { circlesOf, propPlan, shapeOf, type PropSite } from '../../src/render/props/propPlan';
+import { propPlan } from '../../src/render/props/propPlan';
+import { circlesOf, shapeOf, type PropSite } from '../../src/render/props/propPlacement';
 import { drivesOf, openHedges, toDrive } from '../../src/render/houses/drives';
 
 /** The runs of a hedges.bin, as points. */
@@ -108,5 +109,22 @@ describe('the farm and village props', () => {
     expect(garden.some(p => ['dustbins', 'bicycle', 'washing_line', 'rabbit_hutch', 'compost_heap', 'flower_tubs'].includes(p.piece))).toBe(true);
     // (Nothing but a car on a drive: each piece's middle more than its short half and the clearance off every drive.)
     for (const p of garden) expect(Math.min(...s.drives!.map(d => toDrive(d, p.x, p.y)))).toBeGreaterThan(1.4);
+  });
+});
+
+/** FNV-1a over a value's JSON, as hex. */
+function jsonSum(v: unknown): string {
+  const b = new TextEncoder().encode(JSON.stringify(v));
+  let x = 0x811c9dc5;
+  for (let i = 0; i < b.length; i++) x = Math.imul(x ^ b[i]!, 0x01000193) >>> 0;
+  return x.toString(16);
+}
+
+describe('propPlan pinned', () => {
+  it('places every prop where it did before propPlan.ts was split by kit (code review R12)', () => {
+    const grass = site();
+    grass.fields = { ...grass.fields, list: [[2, 0.4, 0, 0]] };
+    const plans = { stubble: [1985, 7, 42].map(seed => jsonSum(propPlan(site(), seed))), grass: [1985, 3, 11, 19].map(seed => jsonSum(propPlan(grass, seed))) };
+    expect(plans).toEqual({ stubble: ['cfabf9af', '7b8159ef', 'c70ccc9e'], grass: ['7e5c99cc', '5763aa9a', '800f7f8e', '1c272831'] });
   });
 });

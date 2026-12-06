@@ -166,3 +166,6 @@ export function battleMemos(battle: Battle, table: Balance, area: Pick<Area, 'he
   };
 }
 
+
+/** The memos of one battle (battleMemos). */
+export type BattleMemos = ReturnType<typeof battleMemos>;

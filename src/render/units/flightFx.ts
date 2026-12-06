@@ -22,6 +22,8 @@ import { attribute, float, mix, smoothstep, uv, vec3 } from 'three/tsl';
 import { TRAIL_S } from '../../ui/threat';
 import type { AircraftPose, Snapshot, Xyz } from '../view';
 import { set4, uploadUsed } from '../uploadUsed';
+import type { HeightFn, MetresPerPx } from '../types';
+import { quadLayer } from './quadLayer';
 
 /** How long a trail lingers, s: a missile's smoke, an aircraft's contrail (and its smoke when hurt), its ground track. */
 const TRAIL = { missile: 7, contrail: 2.5, smoke: 6, ground: 8 } as const;
@@ -52,8 +54,6 @@ type Pt = Xyz & { t: number; g?: number };
 
 /** A layer of instanced quads with a colour and alpha each (blended normally, or added for glows). */
 function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) {
-  const geo = new THREE.PlaneGeometry(1, 1), tint = new Float32Array(max * 4);
-  geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage));
   const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: !glow, side: THREE.DoubleSide, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
   const t = attribute<'vec4'>('aTint', 'vec4'), d = uv().sub(0.5).mul(2);
   // Soft across a streak; soft round a glow.
@@ -69,18 +69,13 @@ function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) 
     mat.colorNode = vec3(t.x, t.y, t.z);
     mat.opacityNode = soft.mul(t.w);
   }
-  const mesh = new THREE.InstancedMesh(geo, mat, max);
-  mesh.frustumCulled = false;
-  mesh.castShadow = mesh.receiveShadow = false;
-  mesh.count = 0;
-  mesh.renderOrder = glow ? 7 : 6;
-  scene.add(mesh);
-  return { mesh, tint, attr: geo.getAttribute('aTint') as THREE.InstancedBufferAttribute };
+  // (No shadows: a mesh casts and receives none by default.)
+  return quadLayer(scene, max, mat, { count: 0, order: glow ? 7 : 6 });
 }
 
 /** The flight effects layer: added to `scene` (its smoke on camera layer `smokeLayer`), updated each frame with the
  * snapshot. */
-export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) => number, smokeLayer = 0) {
+export function flightFx(scene: THREE.Scene, heightAt: HeightFn, smokeLayer = 0) {
   const smoke = quads(scene, MAX, true, false), bright = quads(scene, MAX, true, true), glows = quads(scene, MAX_GLOWS, false, true);
   // (The smoke on its own layer: from the aircraft's window's chase camera its own contrail stood up like a post.)
   smoke.mesh.layers.set(smokeLayer);
@@ -94,7 +89,7 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
    * each number boxed on the way, some 230 bytes of garbage a streak, thousands of streaks a frame: 6 GB a minute, and
    * the collector's 5 to 7 ms pauses in its slow frames). The same sums as makeBasis(side × w, dir × len, side × dir)
    * at the midpoint, in the same order. */
-  const streak = (layer: 'smoke' | 'bright', p: Xyz, q: Xyz, px: number, metres: number, r: number, g: number, bl: number, alpha: number, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) => {
+  const streak = (layer: 'smoke' | 'bright', p: Xyz, q: Xyz, px: number, metres: number, r: number, g: number, bl: number, alpha: number, camera: THREE.Camera, perPx: MetresPerPx) => {
     const L = layer === 'smoke' ? smoke : bright, k = layer === 'smoke' ? ns : nb;
     if (k >= MAX || alpha <= 0.003) return;
     // (The rules' frame to the scene's: x, z, −y.)
@@ -125,7 +120,7 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
     if (layer === 'smoke') ns++; else nb++;
   };
   /** A glow at `p`, `px` across on the screen at least (else `metres`). */
-  const glow = (p: Xyz, px: number, metres: number, r: number, g: number, bl: number, alpha: number, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) => {
+  const glow = (p: Xyz, px: number, metres: number, r: number, g: number, bl: number, alpha: number, camera: THREE.Camera, perPx: MetresPerPx) => {
     if (ng >= MAX_GLOWS || alpha <= 0.003) return;
     const w = Math.max(metres, px * perPx(p.x, p.y, p.z));
     m.compose(a.set(p.x, p.z, -p.y), camera.quaternion, s3.set(w, w, 1));
@@ -143,7 +138,7 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
    * FLARE.every s, out to its sides and down at its speed, falling and slowing; each a hot white-orange point with a short
    * smoke trail, burning out in FLARE.s. Points and streaks only (no lights), so every rung draws them. */
   const flares: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number }[] = [], lastPop = new Map<string, number>();
-  const drawFlares = (aircraft: readonly AircraftPose[], time: number, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) => {
+  const drawFlares = (aircraft: readonly AircraftPose[], time: number, camera: THREE.Camera, perPx: MetresPerPx) => {
     for (const pl of aircraft as readonly (AircraftPose & { flares?: boolean })[]) {
       if (!pl.flares) continue;
       const pts = planes.get(pl.id)?.pts, a = pts?.[pts.length - 2], b = pts?.[pts.length - 1];
@@ -169,7 +164,7 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
   };
   /** The aircraft's contrails (smoke when hurt) and their tracks on the ground. */
   const gp: Xyz = { x: 0, y: 0, z: 0 }, gq: Xyz = { x: 0, y: 0, z: 0 };
-  const drawPlanes = (aircraft: readonly AircraftPose[], time: number, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) => {
+  const drawPlanes = (aircraft: readonly AircraftPose[], time: number, camera: THREE.Camera, perPx: MetresPerPx) => {
     for (const pl of aircraft) {
       let tr = planes.get(pl.id);
       if (!tr) planes.set(pl.id, tr = { pts: [], hurt: false, seen: time });
@@ -203,7 +198,7 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
     restart() { missiles.clear(); planes.clear(); aims.clear(); flares.length = 0; lastPop.clear(); },
     /** Draws the snapshot's missiles, the aircraft's trails, the guns' fire and the anti-aircraft missiles; and `extra`,
      * placed by its caller (the anti-aircraft's searching rounds, ranging trails and their flashes: aaReach.ts). */
-    update(s: Snapshot, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number, extra?: FxExtra) {
+    update(s: Snapshot, camera: THREE.Camera, perPx: MetresPerPx, extra?: FxExtra) {
       const time = s.clock.time;
       ns = nb = ng = 0;
       // The player's missiles: their tracks kept up, each ending (and flashing) when it leaves the snapshot.

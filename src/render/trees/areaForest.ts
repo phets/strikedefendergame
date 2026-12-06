@@ -10,6 +10,7 @@ import { drain, type Pieces } from '../look/paced';
 import { mxNoise3 } from './mxNoise';
 import { blendStands } from './stands';
 import { gridHash } from '../hash';
+import { createRng } from '../../rules/rng';
 
 /** How far the woods' line wanders from the grid's, in forest share (mx_noise_float's ±1 times this), and the noise's
  * cell, m, and seed: the shaders' (the far ground's wood paint, farGround.ts; the canopy hull's cut, canopyHull.ts). */
@@ -51,12 +52,6 @@ const SORT_PIECE = 50000;
 /** The chunk's side, m. */
 const CHUNK = 100;
 
-/** A seeded generator (mulberry32). */
-function seeded(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-
 /** A smooth value from 0 to 1 at (x, y) on a lattice of `cell` m. */
 function patchNoise(x: number, y: number, cell: number, salt: number): number {
   const fx = x / cell, fy = y / cell, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
@@ -72,7 +67,7 @@ export function areaTrees(g: LandGrid, box: Box, patch: Float32Array, patchBox: 
 /** `areaTrees` in pieces (src/render/look/paced.ts): a yield after each row of the lattice and each stretch of the
  * sort, so the sand table's frames go on while a world builds behind them. The same trees. */
 export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, patchBox: Box, sink: number, isClear: (x: number, y: number) => boolean = () => true): Pieces<AreaTrees> {
-  const rnd = seeded(1985), list: number[] = [];
+  const numbers = createRng(1985), rnd = () => numbers.next(), list: number[] = [];
   const cls = (x: number, y: number) => {
     const i = Math.round((x - g.x0) / g.step), j = Math.round((y - g.y0) / g.step);
     return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : g.classes[j * g.nx + i]!;
