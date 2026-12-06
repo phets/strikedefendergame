@@ -11,7 +11,7 @@
  */
 import { nextSpeed, toggledSpeed, type Clock } from '../rules/clock';
 import { PARTS, type Part } from './stopwatchModel';
-import type { KeyListener } from './keymap';
+import { bindKeys, type KeyListener } from './keymap';
 
 /** What a key does to the watch: the part it sinks, and whether it acts (`act`: as the part's button does), sets fast
  * (`faster`) or only sinks the part (`sink`); `isTaken`: the page's default for the key is stopped. */
@@ -71,7 +71,6 @@ export function watchPresses(host: HTMLElement, clock: Clock, menu: () => void, 
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); act(part); });
     return { b, part };
   });
-  const keys = watchKeys({ act, press, faster: part => { press(part); clock.speed = nextSpeed(clock.speed, 1); } });
-  addEventListener('keydown', e => keys.down!(e), { signal });
+  bindKeys('watch', watchKeys({ act, press, faster: part => { press(part); clock.speed = nextSpeed(clock.speed, 1); } }), signal);
   return { block, buttons };
 }

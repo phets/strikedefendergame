@@ -6,7 +6,7 @@
  * @module
  */
 import type { CameraState } from '../render/view';
-import type { KeyListener } from './keymap';
+import { bindKeys, type KeyListener } from './keymap';
 
 /** How low and how high the view may tilt, rad, and how near and far it may be, m. */
 const EL_MIN = 0.2, EL_MAX = 1.45;
@@ -49,9 +49,7 @@ export function listenCamera(el: HTMLElement, v: CameraState, limits: CameraLimi
     pan(-dx * mpp, (dy * mpp) / Math.max(0.3, Math.sin(v.el)));
   }, { signal });
   el.addEventListener('pointerup', e => { if (e.button === 1 || e.button === 2) drag = null; }, { signal });
-  const keys = panKeys(held);
-  window.addEventListener('keydown', e => keys.down!(e), { signal });
-  window.addEventListener('keyup', e => keys.up!(e), { signal });
+  bindKeys('camera', panKeys(held), signal);
   window.addEventListener('blur', () => held.clear(), { signal });
   return {
     keyPan(dt) {
