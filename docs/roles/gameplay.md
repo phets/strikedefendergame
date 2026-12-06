@@ -44,7 +44,7 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - 6 stands (`BALANCE.fleet.stands`).
   - The pacing guidelines (last-star upgrade and the like) are guidelines, not rules. Don't chase every bot.
 
-## Current state (2026-11-30)
+## Current state (2026-12-06)
 
 - **Done:** #301, fixed footprints; #304, the upgrade trees' rules; #311, the nodes' rules (R1 one press a vehicle, R2
   the guns' share, R3 any vehicle, the refit restart, at most 2 of each type).
@@ -55,5 +55,25 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   The offer machinery is deleted (#319): an `Offer` is a type and a price. **In review:** one roster of the nine
   types for the whole game (outer.json `roster`: the start types, then those for sale), so every chapter's table
   has all nine stands (the owner, 2026-11-30: "available on all tables"); chapters carry no `start` or `offers`.
+- **Done (2026-12-06, the code review's Wave 1, Rules lane):**
+  - #454 (C4) moved the table's types into `src/rules/spec.ts`, and the battle's state, `newBattle` and
+    `cloneBattle` into `src/rules/state.ts`.
+  - #457 (C6) split the rest of `battle.ts` by subject: `vehicles.ts`, `refusal.ts`, `shop.ts`, `order.ts`, `step.ts`
+    and `forecast.ts`. Imports run one way: spec -> state -> vehicles -> refusal -> shop -> order -> step -> forecast.
+    `battle.ts` is a barrel of the same public names until Wave 2's C5/C7 codemods point the importers at the files
+    and delete it.
+  - **New rules go in their subject's file, never back in `battle.ts`.** `dropHouses` lives in `refusal.ts`, because
+    `refusalOf` needs it and `order.ts` imports `refusal.ts`.
+  - C19 (this PR) checks the data as it is read:
+    - `loadBalance` (`spec.ts`) and `loadMission`/`loadChapter`/`loadOuter`/`loadTrees` (`src/rules/dataFiles.ts`), on
+      the helpers in `src/rules/check.ts`.
+    - `src/game/pageBalance.ts` and `src/missions/index.ts` read through them, with no `as unknown as` cast left.
+    - A typo fails at load, with every problem listed by file and field.
+    - Names that point into another file (a wave's vehicle type, a fleet's asset, a chapter's missions, a third star's
+      node) are checked by `tests/dataFiles.test.ts`.
+  - **A new field in a data file** gets its type and its check in the same file (`spec.ts` for the balance table,
+    `dataFiles.ts` for the outer loop), and a test case if it names another file's rows.
+  - Left for its owner: `src/audio/blast.ts` still casts `balance.json` (the Sound lane's file). It can call
+    `loadBalance`.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.

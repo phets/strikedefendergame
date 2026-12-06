@@ -1,7 +1,8 @@
 /**
  * The balance table's shape (a video game's rules): the types of src/balance.json that the battle reads (its weapons,
  * assets, vehicle types, waves, positions and fleet), and the few figures worked out from it alone. Types and pure
- * look-ups only; split out of src/rules/battle.ts, which re-exports them.
+ * look-ups, and loadBalance, which checks the table as it is read; split out of src/rules/battle.ts, which
+ * re-exports them.
  *
  * @module
  */
@@ -12,6 +13,7 @@ import type { DismountSpec } from './dismount';
 import type { SmokeSpec } from './smoke';
 import type { BridgeSpec, Crossing } from './bridges';
 import type { BlastRing, BuildingsSpec, Structure } from './buildings';
+import { checkArray, checkBoolean, checkIds, checkNumber, checkObject, checkPoint, checkString, fieldsOf, throwProblems, type Problems } from './check';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
  * s, how far short of its target it launches, m, the missile's speed, m/s, what it can take (`aa`: only an
@@ -154,4 +156,133 @@ export interface Balance {
 /** The table as the look plays it: its `look` figures laid over it (a copy; the table itself untouched). */
 export function lookBalance(b: Balance): Balance {
   return { ...b, column: { ...b.column, ...(b.look?.column ?? {}) } };
+}
+
+/** Each pattern shape's sizes (src/rules/pattern.ts Pattern), all numbers from 0. */
+const PATTERN_SIZES: Record<Pattern['shape'], readonly string[]> = {
+  stick: ['count', 'spacing'], cluster: ['count', 'length', 'widthRatio'], point: [], salvo: ['count', 'radius'],
+  strafe: ['count', 'length', 'width'], barrage: ['count', 'length', 'width'],
+};
+
+/** Notes the problems of weapon row `v` at `path`. */
+function checkWeapon(out: Problems, path: string, v: unknown): void {
+  const w = checkObject(out, path, v);
+  if (!w) return;
+  checkString(out, `${path}.id`, w.id);
+  checkString(out, `${path}.name`, w.name);
+  for (const k of ['toImpact', 'scatter', 'radius', 'damage']) checkNumber(out, `${path}.${k}`, w[k], 0);
+  checkNumber(out, `${path}.rounds`, w.rounds, 1);
+  for (const k of ['picks', 'structure']) checkNumber(out, `${path}.${k}`, w[k], 0, Infinity, true);
+  const p = checkObject(out, `${path}.pattern`, w.pattern);
+  if (p && checkString(out, `${path}.pattern.shape`, p.shape, Object.keys(PATTERN_SIZES))) {
+    for (const k of PATTERN_SIZES[p.shape as Pattern['shape']]) checkNumber(out, `${path}.pattern.${k}`, p[k], 0);
+  }
+  const g = checkObject(out, `${path}.guided`, w.guided, true);
+  if (g) {
+    for (const k of ['lead', 'standOff']) checkNumber(out, `${path}.guided.${k}`, g[k], 0);
+    checkNumber(out, `${path}.guided.speed`, g.speed, Number.MIN_VALUE);
+    checkString(out, `${path}.guided.only`, g.only, ['aa', 'any'], true);
+    checkNumber(out, `${path}.guided.share`, g.share, 0, 1, true);
+  }
+  const d = checkObject(out, `${path}.drop`, w.drop, true);
+  if (d) {
+    checkString(out, `${path}.drop.row`, d.row);
+    for (const k of ['glide', 'cost']) checkNumber(out, `${path}.drop.${k}`, d[k], 0);
+  }
+}
+
+/** Notes the problems of asset row `v` at `path`. */
+function checkAsset(out: Problems, path: string, v: unknown): void {
+  const a = checkObject(out, path, v);
+  if (!a) return;
+  checkString(out, `${path}.id`, a.id);
+  checkString(out, `${path}.name`, a.name);
+  checkNumber(out, `${path}.approach`, a.approach);
+  for (const k of ['turn', 'rearm']) checkNumber(out, `${path}.${k}`, a[k], 0);
+  for (const k of ['price', 'delay']) checkNumber(out, `${path}.${k}`, a[k], 0, Infinity, true);
+  checkWeapon(out, `${path}.weapon`, a.weapon);
+  const p = checkObject(out, `${path}.pass`, a.pass, true);
+  if (p) {
+    for (const k of ['height', 'fall', 'runOut']) checkNumber(out, `${path}.pass.${k}`, p[k], 0);
+    for (const k of ['speed', 'hp']) checkNumber(out, `${path}.pass.${k}`, p[k], Number.MIN_VALUE);
+    checkNumber(out, `${path}.pass.gunShare`, p.gunShare, 0, Infinity, true);
+  }
+}
+
+/** Notes the problems of the column (`c`, the table's `column`), its types named in `types`. */
+function checkColumn(out: Problems, c: Record<string, unknown>, types: ReadonlySet<string>): void {
+  checkIds(out, 'column.types', c.types, types);
+  for (const k of ['gap', 'speed', 'every']) checkNumber(out, `column.${k}`, c[k], Number.MIN_VALUE);
+  for (const k of ['body', 'firstAt']) checkNumber(out, `column.${k}`, c[k], 0);
+  for (const k of ['jam', 'edge', 'climb']) checkNumber(out, `column.${k}`, c[k], 0, Infinity, true);
+  checkNumber(out, 'column.waterShare', c.waterShare, 0, 1, true);
+  checkBoolean(out, 'column.cover', c.cover, true);
+}
+
+/** Notes the problems of position `v` at `path` (every figure required, or, `isPartial`, each optional: a mission's
+ * changes to the table's). */
+export function checkPosition(out: Problems, path: string, v: unknown, isPartial = false): void {
+  const p = checkObject(out, path, v);
+  if (!p) return;
+  for (const k of ['x', 'y']) checkNumber(out, `${path}.${k}`, p[k], -Infinity, Infinity, isPartial);
+  for (const k of ['radius', 'hold']) checkNumber(out, `${path}.${k}`, p[k], Number.MIN_VALUE, Infinity, isPartial);
+  checkNumber(out, `${path}.drain`, p.drain, 0, Infinity, isPartial);
+}
+
+/** Notes the problems of the vehicle types (`v`, the table's `types`), and gives their ids. */
+function checkTypes(out: Problems, v: unknown): Set<string> {
+  const types = checkObject(out, 'types', v) ?? {};
+  for (const [id, t] of Object.entries(types)) {
+    const row = checkObject(out, `types.${id}`, t);
+    if (!row) continue;
+    checkNumber(out, `types.${id}.hp`, row.hp, Number.MIN_VALUE);
+    checkNumber(out, `types.${id}.reward`, row.reward, 0, Infinity, true);
+    checkNumber(out, `types.${id}.speed`, row.speed, Number.MIN_VALUE, Infinity, true);
+  }
+  return new Set(Object.keys(types));
+}
+
+/** Notes the problems of the waves (`v`, the table's `waves`, when it has them), their vehicles named in `types`. */
+function checkWaves(out: Problems, v: unknown, types: ReadonlySet<string>): void {
+  const w = checkObject(out, 'waves', v, true);
+  if (!w) return;
+  checkNumber(out, 'waves.first', w.first, 0);
+  checkNumber(out, 'waves.every', w.every, Number.MIN_VALUE);
+  checkArray(out, 'waves.mixes', w.mixes).forEach((m, k) => checkIds(out, `waves.mixes[${k}]`, m, types));
+  checkIds(out, 'waves.growth', w.growth, types);
+  for (const k of ['bonus', 'bonusGrowth']) checkNumber(out, `waves.${k}`, w[k], 0);
+  checkNumber(out, 'waves.early', w.early, 0, Infinity, true);
+}
+
+/** Notes the problems of the fleet (`v`, the table's `fleet`, when it has one), its assets named in `assets`. */
+function checkFleet(out: Problems, v: unknown, assets: ReadonlySet<string>): void {
+  const fleet = checkObject(out, 'fleet', v, true);
+  if (!fleet) return;
+  checkIds(out, 'fleet.start', fleet.start, assets);
+  checkIds(out, 'fleet.unlocked', fleet.unlocked, assets, true);
+  for (const k of ['slots', 'batteries', 'perType', 'stands']) checkNumber(out, `fleet.${k}`, fleet[k], 0, Infinity, true);
+}
+
+/** The balance table read from its JSON (src/balance.json), checked: every field the battle reads is there with a
+ * number in its range, every shape known, and every vehicle type and asset it names a row of the table. Throws every
+ * problem at once (a typo in the table fails at load, not mid-battle); the table itself is given back untouched. */
+export function loadBalance(json: unknown): Balance {
+  const out: Problems = [], b = checkObject(out, 'the table', json);
+  if (!b) { throwProblems('src/balance.json', out); return json as Balance; }
+  const typeIds = checkTypes(out, b.types);
+  const column = checkObject(out, 'column', b.column);
+  if (column) checkColumn(out, column, typeIds);
+  checkPosition(out, 'position', b.position);
+  checkArray(out, 'positions', b.positions, true).forEach((p, k) => checkPosition(out, `positions[${k}]`, p));
+  checkArray(out, 'entries', b.entries).forEach((p, k) => checkPoint(out, `entries[${k}]`, p));
+  const assets = checkArray(out, 'assets', b.assets);
+  assets.forEach((a, k) => checkAsset(out, `assets[${k}]`, a));
+  const assetIds = new Set(assets.map(a => fieldsOf(a)?.id).filter((id): id is string => typeof id === 'string'));
+  if (assetIds.size < assets.length) out.push('assets: two rows with one id');
+  checkWaves(out, b.waves, typeIds);
+  const economy = checkObject(out, 'economy', b.economy, true);
+  if (economy) checkNumber(out, 'economy.start', economy.start, 0);
+  checkFleet(out, b.fleet, assetIds);
+  throwProblems('src/balance.json', out);
+  return json as Balance;
 }
