@@ -40,16 +40,16 @@ import type { HeightFn, MetresPerPx } from '../types';
 /** The roadblocks' things over life size (more than the vehicles' 1.5: they must read from 424 m). */
 const SCALE = 2.5;
 /** A sandbag's length, height and depth, m. */
-const BAG = { w: 0.75 * SCALE, h: 0.3 * SCALE, d: 0.45 * SCALE } as const;
+const BAG = { wM: 0.75 * SCALE, hM: 0.3 * SCALE, dM: 0.45 * SCALE } as const;
 /** A roadblock's horseshoe: its radius, m, its bags a layer and its layers; and its barrier's height over the road, m. */
-const NEST = { radius: 2.6 * SCALE, bags: 9, layers: 2, pole: 1.1 * SCALE } as const;
+const NEST = { radiusM: 2.6 * SCALE, bags: 9, layers: 2, poleM: 1.1 * SCALE } as const;
 /** The ring round the mast's foot: radius, m, bags a layer, layers. */
-const RING = { radius: 11, bags: 30, layers: 2 } as const;
+const RING = { radiusM: 11, bags: 30, layers: 2 } as const;
 /** The mast's height and the flag's size, m; the flag's middle at the hold's end, m over the ground: half-mast, still
  * flying above the roofs (a position nearly lost is still the player's). */
-const MAST = 36, FLAG = { w: 15, h: 9.5 } as const, FLAG_LOW = 18;
+const MAST_M = 36, FLAG = { wM: 15, hM: 9.5 } as const, FLAG_LOW_M = 18;
 /** A roadblock's pennant pole's height, m, and its pennant's size over the flag's. */
-const PENNANT = { pole: 14, size: 0.42 } as const;
+const PENNANT = { poleM: 14, size: 0.42 } as const;
 /** The camouflage nets over the post's vehicles: their size over the net's (bigger than life: the near view's place to
  * look at). */
 const NET_SCALE = 2;
@@ -122,17 +122,17 @@ export function smokeColour(hold: number, out: number[]): number[] {
   return out;
 }
 
-/** The flag's middle over the ground, m, with `hold` (0 to 1) left: at the mast's top when full, FLAG_LOW at none. */
+/** The flag's middle over the ground, m, with `hold` (0 to 1) left: at the mast's top when full, FLAG_LOW_M at none. */
 export function flagHeight(hold: number): number {
-  const top = MAST - FLAG.h / 2 - 0.3;
-  return FLAG_LOW + (top - FLAG_LOW) * Math.max(0, Math.min(1, hold));
+  const top = MAST_M - FLAG.hM / 2 - 0.3;
+  return FLAG_LOW_M + (top - FLAG_LOW_M) * Math.max(0, Math.min(1, hold));
 }
 
 /** The flag's cloth: flying from its hoist along local x, waving (its cloth moved and shaded in the shader), a white
  * band at the hoist. */
 function createFlagMaterial(): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.9 });
-  const along = positionLocal.x.div(FLAG.w), phase = positionLocal.x.mul(0.45).sub(time.mul(3.6));
+  const along = positionLocal.x.div(FLAG.wM), phase = positionLocal.x.mul(0.45).sub(time.mul(3.6));
   const wave = sin(phase).add(sin(phase.mul(2.3).add(1.7)).mul(0.3)).mul(along);
   material.positionNode = positionLocal.add(vec3(along.mul(along).mul(-1.2), wave.mul(0.12), wave));
   material.colorNode = mix(color(BLUE), vec3(0.85, 0.86, 0.88), step(uv().x, float(0.1))).mul(cos(phase).mul(0.32).add(0.78));
@@ -167,16 +167,16 @@ export function createCommandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads
   const poles = instanced(poleGeometry, poleMaterial, 64, true);
   // The mast and its flag; the roadblocks' pennant poles and pennants (the flag's cloth, smaller); the nets.
   const mastMaterial = new THREE.MeshStandardNodeMaterial({ color: 0xd8dce0, roughness: 0.5, metalness: 0.4 });
-  const mastGeometry = new THREE.CylinderGeometry(0.35, 0.55, MAST, 8).translate(0, MAST / 2, 0), mast = new THREE.Mesh(mastGeometry, mastMaterial);
+  const mastGeometry = new THREE.CylinderGeometry(0.35, 0.55, MAST_M, 8).translate(0, MAST_M / 2, 0), mast = new THREE.Mesh(mastGeometry, mastMaterial);
   mast.castShadow = true;
-  const flagGeometry = new THREE.PlaneGeometry(FLAG.w, FLAG.h, 16, 8).translate(FLAG.w / 2, 0, 0), flagMaterial = createFlagMaterial();
+  const flagGeometry = new THREE.PlaneGeometry(FLAG.wM, FLAG.hM, 16, 8).translate(FLAG.wM / 2, 0, 0), flagMaterial = createFlagMaterial();
   const flag = new THREE.Mesh(flagGeometry, flagMaterial);
   const downwind = Math.atan2(WIND[1], WIND[0]);
   flag.rotation.y = downwind;
   // (The mast and flag together, grown from the mast's foot when the camera is far.)
   const pole = new THREE.Group();
   pole.add(mast, flag);
-  const staffGeometry = new THREE.CylinderGeometry(0.3, 0.42, PENNANT.pole, 8).translate(0, PENNANT.pole / 2, 0);
+  const staffGeometry = new THREE.CylinderGeometry(0.3, 0.42, PENNANT.poleM, 8).translate(0, PENNANT.poleM / 2, 0);
   // (The staffs' own material: one shared with a plain mesh is built without the instances' placement. The pennants are
   // plain meshes, one each, so their cloth waves as the flag's: a moved cloth, positionNode, loses the instances'
   // placement too.)
@@ -195,9 +195,9 @@ export function createCommandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads
   /** Places sandbag `k` at (x, y) on the ground, `level` bags up, its length along `yaw` (rad, from east toward north),
    * or thrown down. */
   const bag = (k: number, x: number, y: number, level: number, yaw: number, isDown: boolean) => {
-    const g = surfaceAt(x, y), lift = isDown ? 0.35 * BAG.h : (level + 0.5) * BAG.h * 0.92;
+    const g = surfaceAt(x, y), lift = isDown ? 0.35 * BAG.hM : (level + 0.5) * BAG.hM * 0.92;
     e.set(isDown ? 0.4 * Math.sin(k * 3.1) : 0, yaw, isDown ? 0.3 * Math.cos(k * 1.7) : 0, 'YXZ');
-    bags.setMatrixAt(k, m.compose(p.set(x, g + lift, -y), q.setFromEuler(e), s.set(BAG.w, BAG.h * (isDown ? 0.7 : 1), BAG.d)));
+    bags.setMatrixAt(k, m.compose(p.set(x, g + lift, -y), q.setFromEuler(e), s.set(BAG.wM, BAG.hM * (isDown ? 0.7 : 1), BAG.dM)));
     const v = 0.85 + 0.3 * (((k * 7919) % 97) / 97), c = isDown ? BURNT : BURLAP;
     bags.setColorAt(k, colour.setRGB(c[0] * v, c[1] * v, c[2] * v));
   };
@@ -206,13 +206,13 @@ export function createCommandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads
     let j = 0;
     for (let l = 0; l < NEST.layers; l++) {
       for (let i = 0; i < NEST.bags - l; i++) {
-        const a = b.out + ((i + l * 0.5) / (NEST.bags - 1) - 0.5) * 2.7, r = NEST.radius + (b.isFallen ? Math.sin(i * 2.3) * 1.5 : 0);
+        const a = b.out + ((i + l * 0.5) / (NEST.bags - 1) - 0.5) * 2.7, r = NEST.radiusM + (b.isFallen ? Math.sin(i * 2.3) * 1.5 : 0);
         bag(b.bags[j++]!, b.nest.x + Math.cos(a) * r, b.nest.y + Math.sin(a) * r, b.isFallen ? 0 : l, a + Math.PI / 2, b.isFallen);
       }
     }
     const g = surfaceAt(b.x, b.y);
     e.set(0, b.along + Math.PI / 2 + (b.isFallen ? 0.7 : 0), b.isFallen ? 0.08 : 0, 'YXZ');
-    poles.setMatrixAt(b.index, m.compose(p.set(b.x, g + (b.isFallen ? 0.2 : NEST.pole), -b.y), q.setFromEuler(e), s.set(b.width + 2.5, 1, 1)));
+    poles.setMatrixAt(b.index, m.compose(p.set(b.x, g + (b.isFallen ? 0.2 : NEST.poleM), -b.y), q.setFromEuler(e), s.set(b.width + 2.5, 1, 1)));
   };
   /** Places a roadblock's pennant and its pole at the nest's back, grown `k` times from its foot (none once overrun). */
   const layPennant = (b: Block, k: number) => {
@@ -220,14 +220,14 @@ export function createCommandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads
     staffs.setMatrixAt(b.index, m.compose(p.set(b.nest.x, gn, -b.nest.y), q.identity(), s.setScalar(keep)));
     const cloth = pennants[b.index]!;
     cloth.visible = keep > 0;
-    cloth.position.set(b.nest.x, gn + (PENNANT.pole - (FLAG.h * PENNANT.size) / 2 - 0.2) * keep, -b.nest.y);
+    cloth.position.set(b.nest.x, gn + (PENNANT.poleM - (FLAG.hM * PENNANT.size) / 2 - 0.2) * keep, -b.nest.y);
     cloth.scale.setScalar(PENNANT.size * Math.max(keep, 1e-3));
   };
   /** The roadblock at crossing `c` of the position `pos`, its bags from index nBags on. */
   const block = (pos: PositionPose, c: { x: number; y: number; along: number; width: number }, index: number): Block => {
     const out = Math.atan2(c.y - pos.y, c.x - pos.x), side = c.along + Math.PI / 2;
     // The nest on the road's shoulder, on the side turned more outward.
-    const sign = Math.cos(side - out) >= 0 ? 1 : -1, off = c.width / 2 + NEST.radius + 1.5;
+    const sign = Math.cos(side - out) >= 0 ? 1 : -1, off = c.width / 2 + NEST.radiusM + 1.5;
     const n = NEST.bags * NEST.layers - (NEST.layers * (NEST.layers - 1)) / 2, from = nBags;
     nBags += n;
     const b: Block = { ...c, nest: { x: c.x + Math.cos(side) * off * sign, y: c.y + Math.sin(side) * off * sign }, out, bags: Array.from({ length: n }, (_, i) => from + i), index, isFallen: false };
@@ -248,7 +248,7 @@ export function createCommandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads
     for (let l = 0; l < RING.layers; l++) {
       for (let i = 0; i < RING.bags; i++) {
         const a = ((i + l * 0.5) / RING.bags) * Math.PI * 1.8 + 0.5;
-        bag(nBags++, pos.x + Math.cos(a) * RING.radius, pos.y + Math.sin(a) * RING.radius, l, a + Math.PI / 2, false);
+        bag(nBags++, pos.x + Math.cos(a) * RING.radiusM, pos.y + Math.sin(a) * RING.radiusM, l, a + Math.PI / 2, false);
       }
     }
     pole.position.set(pos.x, surfaceAt(pos.x, pos.y), -pos.y);
@@ -313,9 +313,9 @@ export function createCommandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads
     signals: signals as readonly Signal[],
     /** The roadblocks: how many, how many overrun, and the bags (for the measure). */
     stats: () => ({ blocks: blocks.length, fallen: blocks.filter(b => b.isFallen).length, bags: nBags }),
-    /** The post as `pos` stands at game time `t`, the vehicles `units` round it; `perPx` the metres a screen pixel covers at
+    /** The post as `pos` stands at game time `t`, the vehicles `units` round it; `metresPerPx` the metres a screen pixel covers at
      * a point (the least sizes on the screen). */
-    update(pos: PositionPose | undefined, units: readonly UnitPose[], t: number, perPx: MetresPerPx) {
+    update(pos: PositionPose | undefined, units: readonly UnitPose[], t: number, metresPerPx: MetresPerPx) {
       if (!pos) { group.visible = false; fire.length = 0; signals.length = 0; return; }
       if (!built || built.x !== pos.x || built.y !== pos.y || built.radius !== pos.radius) build(pos);
       const want = fallenCount(blocks.length, pos.hold);
@@ -324,11 +324,11 @@ export function createCommandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads
       const isLost = pos.hold <= 0;
       if (isLost && lostAt === null) lostAt = t;
       // The flag's height on the mast is the hold left; once lost it comes down and is gone. Both keep their least size.
-      const down = lostAt === null ? 0 : Math.min(1, (t - lostAt) / LOWER_S), g = surfaceAt(pos.x, pos.y), atPost = capped(perPx(pos.x, pos.y, g));
-      pole.scale.setScalar(THREE.MathUtils.clamp((FLAG_PX * atPost) / FLAG.w, 1, MOST_GROWN));
-      flag.position.set(0, flagHeight(pos.hold) * (1 - down) + (FLAG.h / 2) * down, 0);
+      const down = lostAt === null ? 0 : Math.min(1, (t - lostAt) / LOWER_S), g = surfaceAt(pos.x, pos.y), atPost = capped(metresPerPx(pos.x, pos.y, g));
+      pole.scale.setScalar(THREE.MathUtils.clamp((FLAG_PX * atPost) / FLAG.wM, 1, MOST_GROWN));
+      flag.position.set(0, flagHeight(pos.hold) * (1 - down) + (FLAG.hM / 2) * down, 0);
       flag.visible = down < 1;
-      for (const b of blocks) layPennant(b, THREE.MathUtils.clamp((PENNANT_PX * capped(perPx(b.nest.x, b.nest.y, g))) / (FLAG.w * PENNANT.size), 1, MOST_GROWN));
+      for (const b of blocks) layPennant(b, THREE.MathUtils.clamp((PENNANT_PX * capped(metresPerPx(b.nest.x, b.nest.y, g))) / (FLAG.wM * PENNANT.size), 1, MOST_GROWN));
       staffs.instanceMatrix.needsUpdate = true;
       // The smoke's colour the hold left: blue, grey, black (a column like the roadblocks' once lost); larger from afar.
       smokeColour(pos.hold, smokeNow);
@@ -336,7 +336,7 @@ export function createCommandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads
       post.density = isLost ? COLUMN.density : 1;
       post.isBurning = isLost;
       post.size = (isLost ? COLUMN.size : 1) * Math.max(1, atPost / SMOKE_M_PX);
-      for (let k = 1; k < signals.length; k++) signals[k]!.size = COLUMN.size * Math.max(1, capped(perPx(signals[k]!.x, signals[k]!.y, g)) / SMOKE_M_PX);
+      for (let k = 1; k < signals.length; k++) signals[k]!.size = COLUMN.size * Math.max(1, capped(metresPerPx(signals[k]!.x, signals[k]!.y, g)) / SMOKE_M_PX);
     },
     dispose() {
       scene.remove(group);

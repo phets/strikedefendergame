@@ -105,8 +105,8 @@ async function start(): Promise<void> {
   let nextStrike = STRIKE_EVERY;
   /** The trial's striker: the first asset in the player's fleet (the money rules buy it; the rest are down). */
   const striker = () => balance.assets.find(a => battle.rounds[a.id] && !isDown(battle, a)) ?? balance.assets[0]!;
-  const tick = (dt: number) => {
-    for (let k = frameSteps(clock, dt); k > 0; k--) stepBattle(battle, balance);
+  const tick = (dtS: number) => {
+    for (let k = frameSteps(clock, dtS); k > 0; k--) stepBattle(battle, balance);
     const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
     const asset = striker();
     if (lead && battle.time > nextStrike && isReady(battle, asset)) {
@@ -132,10 +132,10 @@ async function start(): Promise<void> {
   // While the extra view is timed, the page draws nothing else (the timestamps would mix the two).
   let last = performance.now(), timing = false;
   const frame = (now: number) => {
-    const dt = Math.min(0.25, (now - last) / 1000);
+    const dtS = Math.min(0.25, (now - last) / 1000);
     last = now;
-    input.keyPan(dt);
-    if (!timing) tick(dt);
+    input.keyPan(dtS);
+    if (!timing) tick(dtS);
     requestAnimationFrame(frame);
   };
   // The measure's views: over the square from the play camera's 300 m; over the southern column as it comes in.

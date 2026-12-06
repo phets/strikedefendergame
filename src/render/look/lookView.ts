@@ -45,10 +45,10 @@ import { textFlag } from '../core/flags';
 
 /** The picture's mood: how long the pause takes to settle in or lift, s; how long a hit's red takes to fade to a
  * third, s; how long the hold must have stood still for its next drop to be a new hit, s. */
-const MOOD = { ease: 0.25, hit: 0.45, beat: 1.2 } as const;
+const MOOD = { easeS: 0.25, hitFadeS: 0.45, beatS: 1.2 } as const;
 
 /** A frame slower than this, ms, after the first, is logged (window.__look.slow). */
-const SLOW = 50;
+const SLOW_FRAME_MS = 50;
 
 /** The drawn frames' log, when a measure asks for it (tools/busyMinute.mjs sets `window.__frameLog` to an array): each
  * drawn frame's time since the last one, ms, the game time it showed, s, and when it was done (performance.now), in
@@ -188,16 +188,16 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   /** The battle's layers that keep what they saw by id and time, started again (a new battle on this world: its clock
    * back at 0, the same ids again; a restart after a strike drew the last battle's contrail as a white tube). */
   const restartLayers = () => { for (const l of layers.list) l.restart?.(); };
-  /** The picture's mood (postChain.ts dayPost): paused, easing in and out over MOOD.ease s; hit, one beat fading over
-   * MOOD.hit s when the held position is hit: an enemy more inside it, or its hold dropping again after MOOD.beat s
+  /** The picture's mood (postChain.ts dayPost): paused, easing in and out over MOOD.easeS s; hit, one beat fading over
+   * MOOD.hitFadeS s when the held position is hit: an enemy more inside it, or its hold dropping again after MOOD.beatS s
    * without a drop (not a beat on every frame of its draining). */
   const mood = { paused: 0, hit: 0, hold: NaN, inside: 0, at: 0, droppedAt: -1e9 };
   const setMood = (s: Snapshot, now: number) => {
-    const dt = mood.at ? Math.min(0.25, (now - mood.at) / 1000) : 0, hold = s.positions?.[0]?.hold ?? NaN, inside = s.positions?.[0]?.inside ?? 0;
+    const dtS = mood.at ? Math.min(0.25, (now - mood.at) / 1000) : 0, hold = s.positions?.[0]?.hold ?? NaN, inside = s.positions?.[0]?.inside ?? 0;
     mood.at = now;
-    mood.paused += Math.sign((s.clock.isPaused ? 1 : 0) - mood.paused) * Math.min(Math.abs((s.clock.isPaused ? 1 : 0) - mood.paused), dt / MOOD.ease);
-    const isDropping = hold < mood.hold - 1e-6, isHit = inside > mood.inside || (isDropping && now - mood.droppedAt > MOOD.beat * 1000);
-    mood.hit = isHit ? 1 : mood.hit * Math.exp(-dt / MOOD.hit);
+    mood.paused += Math.sign((s.clock.isPaused ? 1 : 0) - mood.paused) * Math.min(Math.abs((s.clock.isPaused ? 1 : 0) - mood.paused), dtS / MOOD.easeS);
+    const isDropping = hold < mood.hold - 1e-6, isHit = inside > mood.inside || (isDropping && now - mood.droppedAt > MOOD.beatS * 1000);
+    mood.hit = isHit ? 1 : mood.hit * Math.exp(-dtS / MOOD.hitFadeS);
     if (isDropping) mood.droppedAt = now;
     mood.hold = hold;
     mood.inside = inside;
@@ -208,9 +208,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (Whether a place is in the woods, for the scorch's pictures: window.__look.isWoods(x, y).)
   report.isWoods = (x: number, y: number) => look.scorch?.isWoods(x, y) ?? false;
   // The camera, its shake and the picture's measures (cameraRig.ts).
-  const rig = createBattleCameraRig(canvas, camera, heightAt), perPx = rig.perPx;
+  const rig = createBattleCameraRig(canvas, camera, heightAt), metresPerPx = rig.metresPerPx;
   /** The frame the layers are handed (one object, its snapshot set each frame). */
-  const frame: { s: Snapshot; readonly camera: THREE.PerspectiveCamera; readonly perPx: typeof perPx; readonly bus: typeof layers.bus } = { s: null as unknown as Snapshot, camera, perPx, bus: layers.bus };
+  const frame: { s: Snapshot; readonly camera: THREE.PerspectiveCamera; readonly metresPerPx: typeof metresPerPx; readonly bus: typeof layers.bus } = { s: null as unknown as Snapshot, camera, metresPerPx, bus: layers.bus };
   let drawn = 0;
   const keyed = new WeakSet<THREE.Material>();
   /** Whether the shadow maps stand this frame (nothing moved): G4. */
@@ -315,7 +315,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   let lastFrameAt = 0, drawnAt = 0;
   /** The canvas's size (CSS px) and the device's pixel ratio the picture was last fitted to (draw: -1 to fit again). */
   const fitted = { w: -1, h: -1, ratio: 0 };
-  // The slow frames after the first (the owner: "big almost 10s freezes always before explosions"): each over SLOW ms,
+  // The slow frames after the first (the owner: "big almost 10s freezes always before explosions"): each over SLOW_FRAME_MS ms,
   // with the battle's time it was drawn at; the look smoke fails on any over its limit.
   const slow: { ms: number; at: number }[] = [];
   report.slow = slow;
@@ -463,7 +463,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       look.marks?.layer.end(camera, rig.rect.width, rig.rect.height);
       const rendered = look.render();
       renderer.setRenderTarget(null);
-      void rendered.then(() => { fader.show(); rig.shown(); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => layers.win?.renderPicture()).finally(() => { inFlight = false; readGpu(); });
+      void rendered.then(() => { fader.show(); rig.shown(); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW_FRAME_MS && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => layers.win?.renderPicture()).finally(() => { inFlight = false; readGpu(); });
     },
     resize(width, height) {
       if (isSizing) renderer.setSize(width, height, false);
@@ -589,7 +589,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // battle at ?rung=5 built some 240 of the world's pipelines on its first frames.)
   const warmFrom = Number(textFlag('warmFrom') ?? (heldRung !== null ? firstRung : -1));
   // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
-  layers.updatePosts(options.positions ?? [], [], 0, perPx);
+  layers.updatePosts(options.positions ?? [], [], 0, metresPerPx);
   // (Before the shaders are built, so the warm-up builds them with the test.)
   gather();
   // (The small instanced meshes' matrices in storage buffers, before their shaders are built: storageInstances.ts.)

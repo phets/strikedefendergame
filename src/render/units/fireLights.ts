@@ -37,12 +37,12 @@ function fireOf(slot: LightSlot, fires: readonly LitFire[]): number {
 }
 
 /**
- * Moves the pool on by `dt` s: the first `lit` slots follow the nearest fires of `fires` (sorted nearest first), the
+ * Moves the pool on by `dtS` s: the first `lit` slots follow the nearest fires of `fires` (sorted nearest first), the
  * rest fade out. Writes into `onFire` each slot's fire (an index into `fires`, or −1); each slot's `weight` is its
  * light's share, 0–1.
  */
-export function handLights(slots: LightSlot[], fires: readonly LitFire[], lit: number, dt: number, onFire: Int32Array): void {
-  const step = dt / HAND_OVER.fade;
+export function handLights(slots: LightSlot[], fires: readonly LitFire[], lit: number, dtS: number, onFire: Int32Array): void {
+  const step = dtS / HAND_OVER.fade;
   for (let k = 0; k < slots.length; k++) onFire[k] = fireOf(slots[k]!, fires);
   for (let k = 0; k < slots.length; k++) {
     const slot = slots[k]!, i = onFire[k]!;

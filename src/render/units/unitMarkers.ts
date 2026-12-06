@@ -131,12 +131,12 @@ export function createUnitMarkers(scene: THREE.Scene, heightAt: HeightFn, isAnti
   scene.add(pins, glyphs);
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
   return {
-    /** Places the markers of `units` for `camera`; `perPx(x, y, z)` the metres a pixel covers there. */
-    update(units: readonly UnitPose[], camera: THREE.Camera, perPx: MetresPerPx) {
+    /** Places the markers of `units` for `camera`; `metresPerPx(x, y, z)` the metres a pixel covers there. */
+    update(units: readonly UnitPose[], camera: THREE.Camera, metresPerPx: MetresPerPx) {
       let n = 0;
       for (const u of units) {
         if (u.health <= 0 || n >= MAX) continue;
-        const z = heightAt(u.x, u.y), mpp = perPx(u.x, u.y, z), vehiclePx = (LENGTH_PER_BODY * u.body) / mpp;
+        const z = heightAt(u.x, u.y), mpp = metresPerPx(u.x, u.y, z), vehiclePx = (LENGTH_PER_BODY * u.body) / mpp;
         // Fading only once the vehicle is drawn larger than the glyph (gone at three times it).
         const f = 1 - Math.min(1, Math.max(0, (vehiclePx - GLYPH_PX * 1.5) / (GLYPH_PX * 1.5)));
         if (f <= 0) continue;

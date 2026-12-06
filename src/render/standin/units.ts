@@ -38,9 +38,9 @@ export function createUnitsLayer(scene: THREE.Scene) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   const unhurt = new THREE.Color(0xd03a2a), hurt = new THREE.Color(0x4a140c), out = new THREE.Color(0x121212), c = new THREE.Color();
   return {
-    /** Draws `units`, the bursts of the last BURST_S s before `time` and a mark for every hit landed; `perPx(p)` is
+    /** Draws `units`, the bursts of the last BURST_S s before `time` and a mark for every hit landed; `metresPerPx(p)` is
      * the metres a pixel covers there. */
-    update(units: readonly UnitPose[], recent: readonly BurstPose[], landed: readonly BurstPose[], time: number, perPx: (x: number, y: number, z: number) => number) {
+    update(units: readonly UnitPose[], recent: readonly BurstPose[], landed: readonly BurstPose[], time: number, metresPerPx: (x: number, y: number, z: number) => number) {
       let j = 0;
       for (const r of landed) {
         if (r.t > time || j >= MAX_MARKS) continue;
@@ -52,7 +52,7 @@ export function createUnitsLayer(scene: THREE.Scene) {
       const n = Math.min(MAX_UNITS, units.length);
       let k2 = 0;
       for (let k = 0; k < n; k++) {
-        const u = units[k]!, mpp = perPx(u.x, u.y, u.z);
+        const u = units[k]!, mpp = metresPerPx(u.x, u.y, u.z);
         c.copy(u.health <= 0 ? out : hurt).lerp(unhurt, Math.max(0, u.health));
         if (u.health <= 0) c.copy(out);
         p.set(u.x, u.z + (BOX.h * u.body) / 2, -u.y);

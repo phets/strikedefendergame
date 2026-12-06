@@ -115,8 +115,8 @@ export function createGroundMarks(scene: THREE.Scene, surfaceAt: HeightFn, isAnt
   let laid = 0;
   return {
     /** Draws the rings of `units` too small to find, the bursts of the last BURST_S s before `time` and a mark for
-     * every hit landed; `perPx(x, y, z)` the metres a pixel covers there. */
-    update(units: readonly UnitPose[], recent: readonly BurstPose[], landed: readonly BurstPose[], time: number, perPx: MetresPerPx) {
+     * every hit landed; `metresPerPx(x, y, z)` the metres a pixel covers there. */
+    update(units: readonly UnitPose[], recent: readonly BurstPose[], landed: readonly BurstPose[], time: number, metresPerPx: MetresPerPx) {
       // The marks laid once each, as they land (they never move; they grow at the list's end, and a restart starts it
       // again): laid every frame, they were most of the layer's work in a busy minute.
       if (landed.length < laid) laid = 0;
@@ -132,7 +132,7 @@ export function createGroundMarks(scene: THREE.Scene, surfaceAt: HeightFn, isAnt
       marks.count = Math.min(laid, MAX_MARKS);
       let k2 = 0;
       for (let k = 0; k < Math.min(MAX_UNITS, units.length); k++) {
-        const u = units[k]!, mpp = perPx(u.x, u.y, u.z);
+        const u = units[k]!, mpp = metresPerPx(u.x, u.y, u.z);
         // Every running vehicle; none round a knocked-out one (its wreck tells).
         if (u.health <= 0) continue;
         const px = (LENGTH_PER_BODY * u.body) / mpp, small = 1 - Math.min(1, Math.max(0, (px - RING_SMALL_PX) / (RING_SMALL_PX * 3)));

@@ -156,7 +156,7 @@ async function modelOrBox(scene: THREE.Scene, file: string, url: string | undefi
 
 /** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. `urlOf` gives a model file's URL
  * (MODELS' names). */
-export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) => string | undefined, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: MetresPerPx, time?: number, raised?: (u: UnitPose) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
+export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) => string | undefined, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], metresPerPx: MetresPerPx, time?: number, raised?: (u: UnitPose) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
   const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOrBox(scene, f, urlOf(f), shared)));
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
@@ -205,13 +205,13 @@ export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) 
       deck.copy(model.panel).applyMatrix4(drape(u, len, scale));
       return { x: deck.x, y: -deck.z, z: deck.y };
     },
-    update(units, perPx, time = 0, raised = () => false) {
+    update(units, metresPerPx, time = 0, raised = () => false) {
       isRaised = raised;
       for (const m of models.values()) for (const level of m.levels) level.n = 0;
       for (let k = 0; k < units.length; k++) {
         const u = units[k]!;
         if (NOT_VEHICLES.has(u.type)) continue;
-        const model = modelFor(u.type), len = LENGTH_PER_BODY * u.body, px = len / perPx(u.x, u.y, u.z), level = model.levels[levelAt(px)]!;
+        const model = modelFor(u.type), len = LENGTH_PER_BODY * u.body, px = len / metresPerPx(u.x, u.y, u.z), level = model.levels[levelAt(px)]!;
         if (level.n >= MAX_UNITS) continue;
         // The highlight: none on a wreck; else its kind's colour, as strong as it is small on the screen.
         lay(model, level, level.n++, u, len, len / model.real, u.health <= 0 ? 0 : highlightAt(px), time);

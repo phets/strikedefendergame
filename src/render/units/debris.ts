@@ -182,13 +182,13 @@ export function createDebris(scene: THREE.Scene, heightAt: HeightFn, nearMisses 
     return Math.hypot(x - cameraAt.x, y - cameraAt.y, z - cameraAt.z) > NEAR.hideM;
   };
 
-  /** Steps `piece` by `dt` s of game time: its flight, its bounce, its slide, its rest. */
-  const fly = (piece: Piece, dt: number, time: number) => {
+  /** Steps `piece` by `dtS` s of game time: its flight, its bounce, its slide, its rest. */
+  const fly = (piece: Piece, dtS: number, time: number) => {
     const g = heightAt(piece.x, piece.y), lowest = g + piece.sy * 0.3;
     if (Number.isNaN(piece.rest)) {
-      piece.vz -= DEBRIS.g * dt;
-      piece.x += piece.vx * dt; piece.y += piece.vy * dt; piece.z += piece.vz * dt;
-      piece.angle += piece.spin * dt;
+      piece.vz -= DEBRIS.g * dtS;
+      piece.x += piece.vx * dtS; piece.y += piece.vy * dtS; piece.z += piece.vz * dtS;
+      piece.angle += piece.spin * dtS;
       if (piece.z > lowest) return;
       piece.z = lowest;
       // (On water it does not bounce or lie: it sinks at once, the owner's floating rocks of 2026-11-30.)
@@ -198,9 +198,9 @@ export function createDebris(scene: THREE.Scene, heightAt: HeightFn, nearMisses 
       piece.vz = 0;
       piece.rest = wet ? time - DEBRIS.lie : time;
     }
-    const k = Math.max(0, 1 - DEBRIS.slide * dt);
+    const k = Math.max(0, 1 - DEBRIS.slide * dtS);
     piece.vx *= k; piece.vy *= k; piece.spin *= k;
-    piece.x += piece.vx * dt; piece.y += piece.vy * dt; piece.angle += piece.spin * dt;
+    piece.x += piece.vx * dtS; piece.y += piece.vy * dtS; piece.angle += piece.spin * dtS;
     piece.z = lowest - Math.max(0, time - piece.rest - DEBRIS.lie) / DEBRIS.sink * piece.sy;
     if (time - piece.rest > DEBRIS.lie + DEBRIS.sink) piece.isOn = false;
   };
@@ -253,9 +253,9 @@ export function createDebris(scene: THREE.Scene, heightAt: HeightFn, nearMisses 
     update(landed: readonly BurstPose[], units: readonly UnitPose[], time: number, camera: THREE.Camera, isPaused = false) {
       // (Game time gone back, a restart: what was seen and what flies are forgotten, so the new run's kills throw.)
       if (time < last - 0.5 || landed.length < taken) { seenDead.clear(); taken = 0; for (const piece of pool) piece.isOn = false; lastNear = -Infinity; }
-      const dt = Number.isNaN(last) ? 0 : Math.min(0.1, Math.max(0, time - last));
+      const dtS = Number.isNaN(last) ? 0 : Math.min(0.1, Math.max(0, time - last));
       last = time;
-      const isRunning = !isPaused && dt > 0;
+      const isRunning = !isPaused && dtS > 0;
       // (A vehicle knocked out afloat throws nothing: its blast's spray is all, and it sinks; dark plates over the sea
       // read as a cloud of rocks, the lead's 55 s picture, 2026-12-01.)
       for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) { seenDead.add(u.id); if (isWater(u.x, u.y)) continue; const at = { x: u.x, y: u.y, z: u.z }; kill(at, time); if (isRunning) nearMiss(at, time, camera); }
@@ -273,7 +273,7 @@ export function createDebris(scene: THREE.Scene, heightAt: HeightFn, nearMisses 
       let nc = 0, nw = 0, isNearShown = false;
       for (const piece of pool) {
         if (!piece.isOn) continue;
-        if (piece.near) { if (!flyNear(piece, time, camera)) { piece.isOn = false; continue; } piece.angle += piece.spin * dt; } else fly(piece, dt, time);
+        if (piece.near) { if (!flyNear(piece, time, camera)) { piece.isOn = false; continue; } piece.angle += piece.spin * dtS; } else fly(piece, dtS, time);
         if (!piece.isOn) continue;
         if (piece.isSmoky) smoke(piece, time);
         if (piece.near && parts) { showNear(piece, time); isNearShown = true; } else if (piece.shape === 1) place(wheels, nw++, piece, time); else place(chunks, nc++, piece, time);

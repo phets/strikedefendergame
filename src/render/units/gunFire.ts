@@ -33,8 +33,8 @@ export function createGunFire() {
     extra: { rounds, sparks: [], trails: [], flashes } as FxExtra,
     /** Where each gun line being fired starts (its first hit), for the hits to walk away from the aircraft. */
     starts(): { x: number; y: number }[] { return [...lines.values()].map(l => l.from); },
-    /** Places the fire of the aircraft `aircraft` at game time `time`; `perPx` the metres a pixel spans at a point. */
-    update(aircraft: readonly AircraftPose[], time: number, perPx: MetresPerPx) {
+    /** Places the fire of the aircraft `aircraft` at game time `time`; `metresPerPx` the metres a pixel spans at a point. */
+    update(aircraft: readonly AircraftPose[], time: number, metresPerPx: MetresPerPx) {
       rounds.length = flashes.length = 0;
       for (const a of aircraft) if (a.gun && a.gunOpensAt !== undefined) lines.set(a.id, { ...a.gun, opens: a.gunOpensAt });
       for (const [id, L] of lines) {
@@ -43,7 +43,7 @@ export function createGunFire() {
         if (!a || a.health <= 0 || age > FIRE.burst + tof + 0.3) { lines.delete(id); continue; }
         if (age < 0) continue;
         // The nose: half the drawn length ahead along the heading and pitch (the model is never under its least size).
-        const half = Math.max(FIRE.lengthM, FIRE.leastPx * perPx(a.x, a.y, a.z)) / 2, p = a.pitch ?? 0;
+        const half = Math.max(FIRE.lengthM, FIRE.leastPx * metresPerPx(a.x, a.y, a.z)) / 2, p = a.pitch ?? 0;
         const nose = { x: a.x + Math.sin(a.heading) * Math.cos(p) * half, y: a.y + Math.cos(a.heading) * Math.cos(p) * half, z: a.z + Math.sin(p) * half };
         if (age < FIRE.burst) flashes.push({ at: nose, age: 0.1 + 0.5 * gridHash(Math.floor(time * 60), 3.7), px: FIRE.flashPx * (0.75 + 0.5 * gridHash(Math.floor(time * 60), 9.1)) });
         // The line the rounds walk down, stretched as the hits are (booms.ts), from its first hit to its last.

@@ -46,7 +46,7 @@ export async function createView(area: Area, canvas: HTMLCanvasElement, hints: {
   const camera = new THREE.PerspectiveCamera(35, 1, 10, 80000);
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
   /** The metres one pixel covers at a point of the rules' frame. */
-  const perPx = (x: number, y: number, z: number) => (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
+  const metresPerPx = (x: number, y: number, z: number) => (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
 
   const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / Math.max(1, innerHeight), 0.05, 50) };
   for (const o of hints.overlayParts ?? []) overlay.scene.add(o);
@@ -57,8 +57,8 @@ export async function createView(area: Area, canvas: HTMLCanvasElement, hints: {
     draw(s) {
       placeCamera(camera, s.camera, area);
       camera.updateMatrixWorld();
-      units.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
-      planes.update(s.aircraft, perPx);
+      units.update(s.units, s.bursts, s.marks, s.clock.time, metresPerPx);
+      planes.update(s.aircraft, metresPerPx);
       renderer.render(scene, camera);
       // The overlay over it (the stopwatch): the picture kept, the depth cleared.
       if (overlay.scene.children.length) { renderer.autoClearColor = false; renderer.render(overlay.scene, overlay.camera); renderer.autoClearColor = true; }
@@ -81,7 +81,7 @@ export async function createView(area: Area, canvas: HTMLCanvasElement, hints: {
       v.set(p.x, p.z, -p.y).project(camera);
       return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, isVisible: v.z < 1 && v.z > -1 };
     },
-    metresPerPx: p => perPx(p.x, p.y, p.z),
+    metresPerPx: p => metresPerPx(p.x, p.y, p.z),
     dispose() {
       units.dispose();
       planes.dispose();

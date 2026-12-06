@@ -52,7 +52,7 @@ import { nearPart, tanksPart, tracksPart } from './world/minorParts';
  * round it). */
 export const GEISA = { x: 900, y: -4376 };
 /** The backdrop's half-width round the patch, m (the full-area measure's reaches further: lookScene). */
-const BACKDROP = 7000;
+const BACKDROP_M = 7000;
 /** The haze's colour (the sky near the horizon). */
 const HAZE = 0xb4c6d6;
 
@@ -205,7 +205,7 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
   const gridRaw = await gunzip(await (await fetch(urls.groundBin)).arrayBuffer());
   // (With the far ground, the backdrop only beyond its reach: under it, it showed through along long strips. With the
   // whole area's trees, out past the far ground's reach.)
-  scene.add(ground, await paced(backdrop(area, gridRaw, p, s.far ? reach - 120 : 0, s.area ? Math.max(11000, reach + 500) : BACKDROP), s.step));
+  scene.add(ground, await paced(backdrop(area, gridRaw, p, s.far ? reach - 120 : 0, s.area ? Math.max(11000, reach + 500) : BACKDROP_M), s.step));
   await s.step?.();
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
   sun.position.set(-3000, 4200, 1500);

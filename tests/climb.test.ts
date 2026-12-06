@@ -41,14 +41,14 @@ describe('climbs', () => {
   it('a vehicle crosses the climb slower than the level, and on the level drives as without climbs', () => {
     const r = withHeights(road, hill), o = { speed: 10, share: 1 / 3, climb: 4 };
     // Level: 50 s from the start covers 500 m, as advance does.
-    expect(advanceClimbing(r, 0, { ...o, dt: 50 })).toBeCloseTo(advance(road, 0, { speed: 10, share: 1 / 3, dt: 50 }));
+    expect(advanceClimbing(r, 0, { ...o, dtS: 50 })).toBeCloseTo(advance(road, 0, { speed: 10, share: 1 / 3, dtS: 50 }));
     // The climb (1000 m at 10 %): 60 % of the speed, so 1000 m takes 166.7 s, against 100 s level.
-    expect(advanceClimbing(r, 1000, { ...o, dt: 1000 / 6 })).toBeCloseTo(2000, 0);
+    expect(advanceClimbing(r, 1000, { ...o, dtS: 1000 / 6 })).toBeCloseTo(2000, 0);
     // Across the climb's foot in one call: 100 m level, then the climb.
-    expect(advanceClimbing(r, 900, { ...o, dt: 10 + 10 })).toBeCloseTo(1000 + 10 * 6, 0);
+    expect(advanceClimbing(r, 900, { ...o, dtS: 10 + 10 })).toBeCloseTo(1000 + 10 * 6, 0);
     // Before the start (a vehicle queued off the map) and past the end, at the first and last legs' speeds.
-    expect(advanceClimbing(r, -100, { ...o, dt: 5 })).toBeCloseTo(-50);
-    expect(advanceClimbing(r, 2990, { ...o, dt: 5 })).toBeCloseTo(3040);
+    expect(advanceClimbing(r, -100, { ...o, dtS: 5 })).toBeCloseTo(-50);
+    expect(advanceClimbing(r, 2990, { ...o, dtS: 5 })).toBeCloseTo(3040);
   });
 
   describe('in a battle', () => {

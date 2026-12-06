@@ -20,10 +20,10 @@ export interface Clock { time: number; owed: number; isPaused: boolean; speed: n
 /** A clock at the game's start. */
 export const newClock = (): Clock => ({ time: 0, owed: 0, isPaused: false, speed: 1 });
 
-/** How many steps a frame of `dt` s real time asks for; the clock moves on by them (the part of a step left, owed). */
-export function frameSteps(c: Clock, dt: number): number {
+/** How many steps a frame of `dtS` s real time asks for; the clock moves on by them (the part of a step left, owed). */
+export function frameSteps(c: Clock, dtS: number): number {
   if (c.isPaused) return 0;
-  c.owed += Math.max(0, dt) * c.speed;
+  c.owed += Math.max(0, dtS) * c.speed;
   const n = Math.min(MAX_STEPS, Math.floor(c.owed / STEP + 1e-9));
   c.owed = n === MAX_STEPS ? 0 : Math.max(0, c.owed - n * STEP);
   c.time += n * STEP;

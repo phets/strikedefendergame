@@ -127,8 +127,8 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
   let mostPx: number = MOST_PX;
 
   /** Draws pose `a` with clone `one` of a model `real` m long, never under `leastPx` on the screen. */
-  const place = (one: Kind['pool'][number], real: number, leastPx: number, a: AircraftPose, s: Snapshot, perPx: MetresPerPx) => {
-    const mpp = perPx(a.x, a.y, a.z);
+  const place = (one: Kind['pool'][number], real: number, leastPx: number, a: AircraftPose, s: Snapshot, metresPerPx: MetresPerPx) => {
+    const mpp = metresPerPx(a.x, a.y, a.z);
     const size = THREE.MathUtils.clamp(real * SCALE, leastPx * mpp, Math.max(leastPx, a.health > 0 ? mostPx : MOST_PX) * mpp), shown = size / mpp;
     one.levels.forEach((l, j) => { l.visible = j === (shown >= LEVEL_PX.near ? 0 : shown < LEVEL_PX.far ? 2 : 1); });
     // Banking into its turn (from its heading's change), nose down falling; pitched as the pose gives it (a gun's dive).
@@ -152,8 +152,8 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
     hasModel: (a: AircraftPose) => { const id = modelOf(a); return !!id && kinds.has(id); },
     /** The model ids loaded. */
     ids: () => [...kinds.keys()],
-    /** Draws the snapshot's aircraft; `perPx(p)` the metres a pixel covers there. */
-    update(s: Snapshot, perPx: MetresPerPx) {
+    /** Draws the snapshot's aircraft; `metresPerPx(p)` the metres a pixel covers there. */
+    update(s: Snapshot, metresPerPx: MetresPerPx) {
       if (sun) toSun.value.subVectors(sun.position, sun.target.position).normalize();
       used.clear();
       for (const a of s.aircraft) {
@@ -162,7 +162,7 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
         const k = used.get(id) ?? 0;
         if (k >= PER_TYPE) continue;
         used.set(id, k + 1);
-        place(kind.pool[k]!, kind.real, kind.leastPx, a, s, perPx);
+        place(kind.pool[k]!, kind.real, kind.leastPx, a, s, metresPerPx);
       }
       // The clones not used this frame hidden (their bank forgotten).
       for (const [id, kind] of kinds) kind.pool.forEach((one, k) => { if (k >= (used.get(id) ?? 0)) { one.root.visible = false; one.heading = NaN; } });

@@ -25,17 +25,17 @@ describe('the water rule', () => {
 
   it('keeps a third of the speed afloat, then the road speed from the landing', () => {
     expect(WATER_SHARE).toBeCloseTo(1 / 3, 9);
-    expect(advance(sea, 0, { speed: 12, share: WATER_SHARE, dt: 10 })).toBeCloseTo(40, 9);
+    expect(advance(sea, 0, { speed: 12, share: WATER_SHARE, dtS: 10 })).toBeCloseTo(40, 9);
     // 560 m afloat, 40 m from the landing: 10 s to land, then 2 s at 12 m/s.
-    expect(advance(sea, 560, { speed: 12, share: WATER_SHARE, dt: 12 })).toBeCloseTo(624, 9);
-    expect(advance(sea, 700, { speed: 12, share: WATER_SHARE, dt: 1 })).toBeCloseTo(712, 9);
+    expect(advance(sea, 560, { speed: 12, share: WATER_SHARE, dtS: 12 })).toBeCloseTo(624, 9);
+    expect(advance(sea, 700, { speed: 12, share: WATER_SHARE, dtS: 1 })).toBeCloseTo(712, 9);
     expect([isAfloat(sea, -20), isAfloat(sea, 599), isAfloat(sea, 600)]).toEqual([true, true, false]);
   });
 
   it('leaves a route on land as it was: nobody afloat, queued vehicles at the road speed', () => {
     const land = routeOf([[0, 0], [0, -500]]);
     expect(isAfloat(land, -20)).toBe(false);
-    expect(advance(land, -45, { speed: 12, share: WATER_SHARE, dt: 1 })).toBeCloseTo(-33, 9);
+    expect(advance(land, -45, { speed: 12, share: WATER_SHARE, dtS: 1 })).toBeCloseTo(-33, 9);
   });
 
   it('runs a sea route straight over the water to its beach, then on by road', () => {
