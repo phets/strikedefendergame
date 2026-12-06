@@ -16,7 +16,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
-import { gpuShortfall } from '../gpuNeeds';
+import { gpuShortfall } from '../../render/gpuNeeds';
 import { startReport } from './report';
 
 /** How many trees: the forest's worst case for a 16 × 12 km area's near view. */

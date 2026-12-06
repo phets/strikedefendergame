@@ -16,7 +16,7 @@
  */
 
 /** Where a listener lives: every page of the game, the chapter table, the battle, the plain chapter screen (no
- * WebGPU table), the look's trial pages (src/render/look/lookGame.ts, patchPage.ts). */
+ * WebGPU table), the look's trial pages (src/dev/look/lookGame.ts, patchPage.ts). */
 type KeyScope = 'page' | 'table' | 'battle' | 'chapter' | 'trial';
 
 /** Every scope live together on each screen. */
@@ -68,7 +68,7 @@ export const KEYMAP = [
   { id: 'chapter', scopes: ['chapter'], phase: 'last', codes: [...DIGITS],
     does: 'src/ui/outer/outerScreens.ts: a digit plays that mission' },
   { id: 'trialPause', scopes: ['trial'], phase: 'last', codes: ['KeyP'],
-    does: 'src/render/look/lookGame.ts: P pauses and resumes the trial' },
+    does: 'src/dev/look/lookGame.ts: P pauses and resumes the trial' },
 ] as const satisfies readonly KeyRow[];
 
 /** A listener's id in `KEYMAP`. */

@@ -70,6 +70,6 @@ describe('the blasts (the video game\'s explosion VFX)', () => {
     // (Built with the battle's layers: src/render/look/view/battleLayers.ts.)
     const layers = readFileSync('src/render/look/view/battleLayers.ts', 'utf8');
     expect(layers).not.toMatch(/^import .*fxlab/m);
-    expect(layers).toMatch(/import\.meta\.env\.DEV && .*await import\('\.\.\/\.\.\/units\/fxlab\/bench'\)/);
+    expect(layers).toMatch(/import\.meta\.env\.DEV && .*await import\('\.\.\/\.\.\/\.\.\/dev\/fxlab\/bench'\)/);
   });
 });

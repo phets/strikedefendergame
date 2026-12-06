@@ -1,7 +1,7 @@
 /**
  * Another chapter's area pictured and timed (a video game; the Harz's mountain relief, chapter 3, 2026-11-30): the
  * full-area page (look/stressArea.html: the area's woods, houses and far ground under the day's light) served by vite
- * at `?place=<area>/<patch>`, headless on the GPU; for each of the place's views (src/render/look/patchPage.ts
+ * at `?place=<area>/<patch>`, headless on the GPU; for each of the place's views (src/dev/look/patchPage.ts
  * PLACE_VIEWS) its picture and its frames' GPU and CPU time (60 frames, every pass's timestamps).
  *
  *   node tools/reliefShots.mjs <area>/<patch> <out folder> [WxH, 1920x1080]

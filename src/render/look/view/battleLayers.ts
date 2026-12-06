@@ -212,8 +212,8 @@ export async function battleLayers(c: LayerContext) {
   c.setDeckAt(pontoons.deckAt);
   // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
   setFxSun(look.sun);
-  // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)
-  const bench = import.meta.env.DEV && hasFlag('fxbench') ? (await import('../../units/fxlab/bench')).fxBench(heightAt, () => c.gpuMs()) : null;
+  // (The explosion bench, ?fxbench=1, dev only: src/dev/fxlab/bench.ts; no build carries it.)
+  const bench = import.meta.env.DEV && hasFlag('fxbench') ? (await import('../../../dev/fxlab/bench')).fxBench(heightAt, () => c.gpuMs()) : null;
   // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
   // (The near miss thrown in the game now that its chunk is a real wreck part; `?nearmiss=0` turns it off. Its parts
   // loaded before the warm-up, so their shader is built behind the loading screen.)
