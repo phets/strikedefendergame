@@ -1,6 +1,6 @@
 /**
  * The HUD's pictures (a video game): the game on the look (dist/strikedefendergame-look.html, tools/lookGame.mjs), opened
- * from disk in headless Chrome on the GPU as the smoke does, pictured with the request tray open and money for some of it only, then played into the HUD's worst case (a full rack: six flights
+ * from disk in headless Chrome on the GPU as the smoke does, pictured with the shelf's store open and money for some of it only, then played into the HUD's worst case (a full rack: six flights
  * and two batteries; one picked, strikes on their way, some waiting, the last one bought still coming), then pictured
  * at 1280 × 720 and 1920 × 1080.
  *
@@ -43,7 +43,9 @@ try {
   await page.addStyleTag({ content: 'body > div[style*="11px monospace"] { display: none !important; }' });
   // HUD_FLAT: the HUD alone over a flat ground (to compare two builds' HUDs point by point).
   if (process.env.HUD_FLAT) await page.addStyleTag({ content: 'canvas, .overlay { visibility: hidden !important; } body { background: #5b6f4c !important; }' });
-  /** Buys shop item `id` as a player does (the shop is opened first where it is a tray). */
+  /** Closes the shelf's store if it's still open (it closes itself when the shelf's last empty stand fills; an Escape
+   * then would open the pause panel and stop the clock). */
+  const closeStore = async () => { if (await page.locator('[data-store]:visible').count()) await page.keyboard.press('Escape'); };
   /** Buys shop item `id` as a player does: an empty stand of the shelf pressed (the store rising), then the item. */
   const buy = async id => {
     if (!(await page.locator('[data-store]:visible').count())) {
@@ -63,9 +65,9 @@ try {
     console.log(`hudShots: ${prefix}-two-${w}.png`);
   }
   await page.setViewportSize({ width: 1280, height: 720 });
-  // First the tray's worst case: money for some items only (the rest struck, their shortfall shown).
+  // First the store's worst case: money for some items only (the rest unpainted, their prices red).
   await page.evaluate(() => window.__strike.setMoney(900));
-  await page.locator('.request').click();
+  await page.locator('[data-stand="5"]').dispatchEvent('pointerdown');
   for (const [w, h] of [[1280, 720], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(800);
@@ -76,7 +78,7 @@ try {
   await page.evaluate(() => window.__strike.setMoney(20000));
   await page.waitForTimeout(200);
   for (const id of process.env.HUD_FINAL || process.env.HUD_OBJECTIVES ? ['viper', 'pig', 'weasel'] : ['viper', 'pig', 'buff', 'weasel', 'heavy']) await buy(id);
-  await page.keyboard.press('Escape');
+  await closeStore();
   await page.keyboard.press('BracketRight');
   await page.keyboard.press('BracketRight');
   // Until the column is on the road and everything bought has arrived.
@@ -94,7 +96,7 @@ try {
     await page.mouse.up();
     await page.waitForTimeout(2500);
   }
-  if (!process.env.HUD_FINAL && !process.env.HUD_OBJECTIVES) { await buy('cobra'); await page.keyboard.press('Escape'); }
+  if (!process.env.HUD_FINAL && !process.env.HUD_OBJECTIVES) { await buy('cobra'); await closeStore(); }
   await page.evaluate(() => window.__strike.pick(2));
   await page.mouse.move(900, 300);
   await page.waitForTimeout(1500);
@@ -128,12 +130,12 @@ try {
     };
     await page.evaluate(() => window.__strike.setMoney(900));
     await shoot('live');
-    await page.locator('.request').click();
+    await page.locator('[data-stand="5"]').dispatchEvent('pointerdown');
     await shoot('stores');
     await page.keyboard.press('Space');
     await shoot('stores-paused');
     await page.keyboard.press('Escape');
-    await page.locator('.hud .menu').click();
+    await closeStore(); await page.keyboard.press('Escape');
     await shoot('pause');
     await browser.close();
     process.exit(0);
@@ -148,15 +150,15 @@ try {
     await page.screenshot({ path: `${prefix}-${w}.png` });
     console.log(`hudShots: ${prefix}-${w}.png`);
   }
-  // The pause panel, opened by the clock's menu cap.
-  await page.locator('.hud .menu').click();
+  // The pause panel, opened by Escape (the old clock's menu cap is gone).
+  await closeStore(); await page.keyboard.press('Escape');
   for (const [w, h] of [[1280, 720], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${prefix}-pause-${w}.png` });
     console.log(`hudShots: ${prefix}-pause-${w}.png`);
   }
-  await page.locator('.hud .menu').click();
+  await closeStore(); await page.keyboard.press('Escape');
   await page.keyboard.press('Space');
   // Staged: a flight shot down, and the loss a pass being drawn would cost the picked one.
   await page.evaluate(() => { window.__strike.shootDown(4); window.__strike.pick(2); window.__strike.stageForecast(30); });
