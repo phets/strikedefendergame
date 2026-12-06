@@ -1,0 +1,148 @@
+/**
+ * The chapter screen's trips to the battle and back (a video game's map room of sand tables, tableScreen.ts): the room
+ * and the full table built and warmed off the screen; the dive into a mission's model to the battle's opening camera,
+ * its last frame handed over; the table built again behind the result (`prepare`), then opened from where the battle's
+ * camera ended, out to the mission's flag (a chapter the result opened unlocked on the way); and everything freed after
+ * a dive.
+ *
+ * @module
+ */
+import type { Handover, TableOpening } from '../../game/stage';
+import { ktx2Loader } from '../../render/core/ktx2';
+import { boundInSlices } from '../../render/core/warmUp';
+import { HIT_M } from './hitLayer';
+import { buildRoom } from './room';
+import { freeScene } from './sceneMemory';
+import { DIVE_S, diveStep, diveStepOf, riseStep, WOODS_FINAL } from './tableDive';
+import { BATTLE_FOV, focusOf, onTable, overview } from './tableShots';
+import { modelAt, openMission, type TableParts } from './tableState';
+import { LAMP, TABLE_BLUR } from './tableUniforms';
+
+/** The trips over the screen's parts `p`. */
+export function createTableTrips(p: TableParts) {
+  const { st, camera } = p;
+  /** The dive's or the way back's step now (tableDive.ts), written into each frame. */
+  const diving = diveStepOf();
+  /** A prepare() still running (its build in slices): open() waits for it, so it never finds a half-built table (an
+   * "again" pressed mid-rebuild read a scene not made yet: smoke:owner's "reading 'flags'"). */
+  let preparing: Promise<void> | null = null;
+  /** The room, its post chain, its tables' hit areas and the focused seat's table built. */
+  const build = async () => {
+    const renderer = p.rd.renderer, room = st.room = await buildRoom(st.seats, st.missions, st.b, renderer.shadowMap.enabled, ktx2Loader(renderer));
+    room.status(p.seats.statusLines());
+    p.rd.buildChain({ room, camera, worldHolder: p.world.holder, worldCam: p.world.cam, isWorldDue: p.world.isDue });
+    p.hitLayer.clear();
+    room.hits.forEach((h, k) => p.hitLayer.add(h, HIT_M.table, { chapter: `${k}`, sound: 'tile' }, true));
+    await p.seats.buildAll();
+    await boundInSlices([room.scene, room.haze]);
+  };
+  /** The room's textures sent and its shaders made, a slice a frame, off the screen (prepare(), and the page's first
+   * table behind the loading screen). */
+  const warmRoom = async () => {
+    const room = st.room, scene = st.s;
+    if (!room || !p.rd.pipeline || !scene) return;
+    p.rig.jumpTo(overview(camera.aspect, room.x(st.at)));
+    scene.show(modelAt(st), st.picked, st.now); scene.lamp('dark');
+    await p.rd.warmRoom(room);
+  };
+  /** Dives into mission `id`'s model: the hand-over once the camera is at the battle's opening camera, its last frame
+   * drawn into a render target. */
+  const dive = (id: string) => new Promise<Handover | null>(done => {
+    // (The dive's frames the table's alone: the rest of the warm-up stopped, the battle's rung as it was.)
+    p.world.stopMore();
+    const scene = st.s, f = scene?.flags.get(id);
+    if (!scene || !f?.camera || !openMission(st, id) || st.busy) { done(null); return; }
+    st.busy = true; st.picked = id; st.kept = null;
+    // (The battle's own panel from here: src/game/app.ts.)
+    p.frames.panelOff();
+    scene.show(modelAt(st), id, st.now);
+    // (The heights easing to the real ground's, the flags fading; the landing: the lamp's light giving way to the
+    // world's own sun, the table's tilt-shift closing to the battle's: tableDive.ts.)
+    p.rig.moveTo(onTable(scene, f.camera, 1), DIVE_S, u => {
+      diveStep(u, diving);
+      scene.flatten(diving.exaggeration, diving.flags);
+      if (u >= WOODS_FINAL) p.world.woodsDue();
+      LAMP.value = diving.lamp;
+      TABLE_BLUR.value = diving.blurPx;
+    }, () => {
+      p.rig.place(st.busy, st.view === 'table');
+      done({ mission: id, camera: { ...f.camera!, at: { ...f.camera!.at } }, fov: BATTLE_FOV, lastFrame: p.rd.drawLastFrame() });
+    });
+  });
+  /** Hands the table over to the battle: its frames stopped, its presses hidden. */
+  const leave = () => { p.frames.panelOff(); st.isDrawing = false; p.root.style.display = 'none'; p.world.hide(); };
+  /** The table built behind the result, and one frame drawn (prepare). */
+  const prepareNow = async (o: Pick<TableOpening, 'models' | 'focus'>) => {
+    const opened = p.seats.takeOn(o);
+    if (!st.room) await build();
+    await p.seats.readyToOpen(opened);
+    // The room drawn through its real chain into a target never shown, a few meshes a frame (Rendering's warmInSlices,
+    // the battle world's way): its shaders made now, behind the result, not in open()'s first frames; in one draw, three's
+    // node building held a frame 100 to 150 ms.
+    await warmRoom();
+  };
+  /** The way back from the battle (`o`): the table taken on and built where it was freed, the mission played picked
+   * (its flag the way back), then the dive undone out to it. */
+  const open = async (o: TableOpening) => {
+    if (preparing) await preparing;
+    const opened = p.seats.takeOn(o);
+    if (!st.room) await build();
+    st.busy = false; st.kept = null; st.view = 'table';
+    const back = st.played && st.s!.flags.get(st.played) ? st.played : null;
+    st.picked = back ?? modelAt(st).missions.find(t => t.isNext)?.id ?? st.picked;
+    st.focused = st.picked;
+    p.seats.show(modelAt(st));
+    p.input.tell();
+    riseOut(o, opened);
+    await p.frames.draw();
+    // (And started again once that first frame is drawn: what its drawing cost, its shaders made, is not the move's.)
+    if (st.held === null) p.rig.restartAt(p.frames.clock());
+  };
+  /** From where the battle's camera ended (`o.from`), out to the mission's flag: the dive backwards; then the unlocking
+   * of seat `opened` (-1: none), then `o.next` started where given. */
+  const riseOut = (o: TableOpening, opened: number) => {
+    const scene = st.s!, next = o.next, { input } = p;
+    p.rig.jumpTo(onTable(scene, o.from, 1));
+    // (The screen's time brought to now before the move starts: it only moves when a frame is drawn, and it stood where
+    // the dive left it, so after the rebuild the pull-out counted as long over and its first frame was the flag's.)
+    st.now = p.frames.clock();
+    scene.flatten(1, 0);
+    const after = () => { if (opened >= 0) p.seats.unlock(opened, next ? () => { input.toSeat(st.at); input.start(next); } : undefined); else if (next) input.start(next); };
+    // (The dive undone (tableDive.ts): the landing over the way up's first part, the lamp's light back, the table's
+    // tilt-shift; the heights raised, the flags back.)
+    p.rig.moveTo(st.picked ? focusOf(scene, st.picked) : input.tableView(), DIVE_S, u => {
+      riseStep(u, diving);
+      scene.flatten(diving.exaggeration, diving.flags);
+      LAMP.value = diving.lamp;
+      TABLE_BLUR.value = diving.blurPx;
+    }, after);
+  };
+  return {
+    build, warmRoom, dive, leave, open,
+    /** Dives into mission `id` and hands it to the outer loop to play. */
+    async play(id: string) {
+      const h = await dive(id);
+      if (!h) return;
+      st.played = id;
+      leave();
+      st.controls.play(id, h);
+    },
+    /** The table built again behind the result, in slices (one at a time: a second call while one runs waits for it). */
+    prepare(o: Pick<TableOpening, 'models' | 'focus'>) {
+      preparing ??= prepareNow(o).finally(() => { preparing = null; });
+      return preparing;
+    },
+    /** Everything the table holds on the GPU freed after a dive (built again for `open`). */
+    dispose() {
+      p.frames.panelOff();
+      st.isDrawing = false;
+      p.root.style.display = 'none';
+      p.hitLayer.clear();
+      if (st.s) freeScene(st.s.group);
+      if (st.room) { freeScene(st.room.scene); freeScene(st.room.haze); }
+      p.rd.dispose();
+      p.seats.drop();
+      st.s = null; st.room = null; p.rig.drop();
+    },
+  };
+}

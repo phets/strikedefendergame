@@ -6,7 +6,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from '../../render/look/ktx2';
+import { gltfLoader } from '../../render/core/ktx2';
 
 /** Each model file as loaded, kept for the page (the table is built again after every battle, from clones: their
  * geometries and materials the file's, freed on the GPU with the table and sent again when drawn). */

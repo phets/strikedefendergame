@@ -32,6 +32,46 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-06): the table and shelf files split, Wave 3 table lane (TS-7 to TS-10, C11 to C17)
+
+Pure refactors (the owner's "Start Wave 3", 2026-12-06), run on the laptop. Nothing on screen changed. `tableScreen.ts`
+went from 911 lines to 189 lines of wiring, with no function over 30 lines. Where things now live in `src/ui/table/`:
+
+- **The screen's parts:** `tableState.ts` holds `TableState`, the one object of the screen's state (every chapter's
+  model, the seats, the chapter at its table, the view, the missions picked, focused, kept and played, the clock, the
+  room and the table in focus). It also holds `TableParts`, the parts wired by `tableScreen.ts`. Each part reads the
+  others through `TableParts` when it acts, never when it is made, so the order they are made in doesn't matter.
+- **The parts:**
+  - `tableTree.ts`: the upgrade tree's presses, sounds and focus. The tree's state belongs to the table alone, read
+    through `TableScene.treeState()`. The screen keeps no copy.
+  - `worldLayer.ts`: the world laid into the table. It covers asking for the world, the warm-up, the lay-in and fade,
+    the woods' choices and the hand-back, plus `isLaidIn` and `readiness`.
+  - `tableSeats.ts`: `seatsOf`, `takeOnSeats` (pure) and `createSeats`. These cover the seats' tables, each built when
+    its chapter is turned to, the hit areas (`layHits`), `show` and the unlocking.
+  - `tableRenderer.ts`: the rung, the table's settings round each draw (`asTable`), the post chain, the warm-up draws
+    and the last frame.
+  - `tableInput.ts`: `pressOf` (pure: what a press does), plus pick, back, `toSeat`, start and the keys.
+  - `tableFrames.ts`: each frame's work in its order, the loop, the graphics panel and the checks' measures.
+  - `tableTrips.ts`: the builds, the dive, `prepare`, `open` and `dispose`.
+- **Moved constants:** `ROOM_S` is now in `tableShots.ts`, and `HIT_M` in `hitLayer.ts`.
+- **The models' files:**
+  - `tableScene.ts` keeps `buildTable`. The plates, flags, start key, shelf stands, yarn and places are in
+    `tablePlates`, `tableFlags`, `startKey`, `tableShelf`, `tableYarn` and `chapterPlaces`.
+  - `room.ts` keeps `buildRoom` and the unlocking, with its parts in `roomShell`, `roomLights`, `roomFurniture`,
+    `roomSeat`, `shadowLamp` (its hand-over state is its own now), `farTable` and `roomMaterials`.
+  - `relief.ts` keeps the relief's build, with its paint in `reliefPaint.ts` and its baked look in `reliefBake.ts`.
+  - `shelf.ts` keeps the battle shelf, with its parts in `shelfFx.ts`, `unitParts.ts` (shared with the table) and
+    `slotShow.ts`.
+- **Tests:** `tableTree`, `worldLayer`, `tableSeats`, `tableInput`, `shadowLamp`.
+- **Not done:**
+  - The plates' and the start key's building blocks are still inside `buildTable`. They read `TABLE`, and moving them
+    out would make two files import each other.
+  - There is no `frames.ts`: `relief.ts` has no frame code. The plinths are in `buildTable` and `farTable.ts`.
+- **Traps:**
+  - On the laptop, the headless warm-up of the battle's rungs behind the table is very slow at the player's rung
+    (worldBehind: `warmRung-1` 490 s). `tools/diveShots.mjs` then times out waiting for the lamp. Run it with `rung=6`.
+  - smoke:owner fails its 100 ms first-frame gate on the laptop, on main as on the branch. It is reported, not gating.
+
 ## Current state (2026-12-06): one key registry, Wave 2 lane B (UI-B7, C20)
 
 Every key the game listens for goes through `src/ui/keymap.ts` (a pure refactor: no key changed). `KEYMAP` is the one
@@ -102,10 +142,7 @@ function into files of their own in `src/ui/table/`, as pure refactors (shots ma
   picture, placed each frame).
 - `tableDive.ts`: the dive's and the way back's curves (`diveStep`, `riseStep`, written into one object a frame).
 
-**What's left (after Wave 3):** TS-7 `tableTree.ts` (and one owner of the tree state, now in both the screen and
-`tableScene.ts`), TS-8 `worldLayer.ts` (the riskiest: 4 timers, 2 abort controllers; run diveShots, worldBehind,
-smokeOwner), TS-9 the stateful seats and `tableRenderer.ts`, TS-10 `tableInput.ts` and `TableState`. `tableScreen.ts`
-is about 910 lines now.
+**What's left:** done in Wave 3 (TS-7 to TS-10, above).
 
 **Traps:**
 - `tools/tableShots.mjs` stills follow the wall clock: the camera's drift and the turning shelf models differ between
