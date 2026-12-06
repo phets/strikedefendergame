@@ -9,7 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { gltfLoader } from '../look/ktx2';
 import type { BurstPose } from '../standin/units';
-import type { PropPlace } from './propPlan';
+import type { PropPlace } from './propPlacement';
 import { FAR_FORCED } from '../farForced';
 import type { HeightFn } from '../types';
 
