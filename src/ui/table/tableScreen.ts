@@ -57,7 +57,7 @@ import { loadTableKit } from './tableArt';
 import { buildTable, type StartLamp, type TableScene } from './tableScene';
 import { isBuyable, isSame, neededFirst, pressOn, pressStand, type Pickable } from './treeLook';
 import { FOCUS } from './treeFocus';
-import { BATTLE_FOV, ease, focusOf, NEAR, onTable, overview, reliefFrame, roomShot, seatShot } from './tableShots';
+import { BATTLE_FOV, focusOf, NEAR, onTable, overview, reliefFrame, roomShot, seatShot } from './tableShots';
 import { seatsOf } from './tableSeats';
 import { freeScene, steadyShadowKeys } from './sceneMemory';
 import { collectingPipelines, gpuIdle, nextNodeFrame } from './rendererInternals';
@@ -66,24 +66,19 @@ import { buildChain } from './tableChain';
 import { installTableHook, tripsOf } from './tableHook';
 import { createCameraRig } from './cameraRig';
 import { createHitLayer } from './hitLayer';
+import { DIVE_S, diveStep, diveStepOf, riseStep, WOODS_FINAL } from './tableDive';
 
-/** How long the camera takes to a mission and back over the table, to and from the room, and the dive, s; the dive's
- * share in which the heights ease to the real ground's, and in which the flags fade. */
-const ROOM_S = 2.0, DIVE_S = 1.8, FLATTEN_FROM = 0.6, FADE_TO = 0.5;
+/** How long the camera takes to and from the room, s. */
+const ROOM_S = 2.0;
 /** The world's build's share of the wait for a dive, where the table lays the world in after (the rest the lay-in's):
  * most of it: 212 s of 224 at the laptop's rung, the lamp's probe of #213). */
 const BUILD_SHARE = 0.9;
-/** The landing's length at the dive's end, s. */
-const LANDING_S = 0.8;
 /** How long the world laid in takes to fade over the table's bake, s (the lead: 0.4 s or more, never a switch). */
 const WORLD_FADE_S = 0.5;
 /** How long an unlocked chapter's table takes to rise in round its model, s. */
 const RISE_S = 0.9;
 /** The shortest time between two choices of the world's woods while the table's camera moves, s. */
 const WOODS_EVERY = 0.12;
-/** The share of the dive after which the world's woods are chosen once more, from (nearly) where it lands, and no more:
- * the camera there within a few metres of its end (the ease), inside what the woods choose again for (forest.ts). */
-const WOODS_FINAL = 0.92;
 /** The hit areas' sizes round each thing's middle, m: a flag's pennant, an offer's model, the start key, a table in
  * the room, a lens or the refit cap on a unit's upgrade tree. */
 const HIT_M = { flag: 0.12, offer: 0.15, start: 0.17, table: 1.5, lens: 0.12 } as const;
@@ -536,27 +531,33 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // (The battle's own panel from here: src/game/app.ts.)
     gfx.off();
     scene.show(modelAt(), id, now);
+    // (The heights easing to the real ground's, the flags fading; the landing: the lamp's light giving way to the
+    // world's own sun, the table's tilt-shift closing to the battle's: tableDive.ts.)
     moveTo(onTable(scene, f.camera, 1), DIVE_S, u => {
-      scene.flatten(EXAGGERATION + (1 - EXAGGERATION) * ease((u - FLATTEN_FROM) / (1 - FLATTEN_FROM)), 1 - ease(u / FADE_TO));
-      // The landing: the lamp's light giving way to the world's own sun, the table's tilt-shift closing to the
-      // battle's, over the last LANDING_S.
-      const landing = ease((u - (1 - LANDING_S / DIVE_S)) / (LANDING_S / DIVE_S));
+      diveStep(u, diving);
+      scene.flatten(diving.exaggeration, diving.flags);
       if (u >= WOODS_FINAL && woodsFinal === 'no') woodsFinal = 'due';
-      LAMP.value = 1 - landing;
-      TABLE_BLUR.value = TILT.table + (TILT.battle - TILT.table) * landing;
+      LAMP.value = diving.lamp;
+      TABLE_BLUR.value = diving.blurPx;
     }, () => {
       place();
-      const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-      lastFrame?.dispose();
-      lastFrame = new THREE.RenderTarget(size.x, size.y);
-      // (What the screen shows: graded, tone-mapped and encoded by the post chain, so drawn from as it is.)
-      lastFrame.texture.colorSpace = THREE.SRGBColorSpace;
-      renderer.setRenderTarget(lastFrame);
-      pipeline!.render();
-      renderer.setRenderTarget(null);
-      done({ mission: id, camera: { ...f.camera!, at: { ...f.camera!.at } }, fov: BATTLE_FOV, lastFrame });
+      done({ mission: id, camera: { ...f.camera!, at: { ...f.camera!.at } }, fov: BATTLE_FOV, lastFrame: drawLastFrame() });
     });
   });
+  /** The dive's or the way back's step now (tableDive.ts), written into each frame. */
+  const diving = diveStepOf();
+  /** The table's frame as it stands drawn into a render target of its own (the dive's end, the battle's hand-over). */
+  const drawLastFrame = () => {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    lastFrame?.dispose();
+    lastFrame = new THREE.RenderTarget(size.x, size.y);
+    // (What the screen shows: graded, tone-mapped and encoded by the post chain, so drawn from as it is.)
+    lastFrame.texture.colorSpace = THREE.SRGBColorSpace;
+    renderer.setRenderTarget(lastFrame);
+    pipeline!.render();
+    renderer.setRenderTarget(null);
+    return lastFrame;
+  };
   /** Hands the table over to the battle: its frames stopped, its presses hidden. */
   const leave = () => { gfx.off(); isDrawing = false; root.style.display = 'none'; hideWorld(); };
   const play = async (id: string) => {
@@ -873,12 +874,13 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       now = held ?? (performance.now() - t0) / 1000;
       scene.flatten(1, 0);
       const after = () => { if (opened >= 0) unlockBeat(opened, next ? () => { toSeat(at); start(next); } : undefined); else if (next) start(next); };
+      // (The dive undone (tableDive.ts): the landing over the way up's first part, the lamp's light back, the table's
+      // tilt-shift; the heights raised, the flags back.)
       moveTo(picked ? focusOf(scene, picked) : tableView(), DIVE_S, u => {
-        scene.flatten(1 + (EXAGGERATION - 1) * ease(u / (1 - FLATTEN_FROM)), ease((u - FADE_TO) / (1 - FADE_TO)));
-        // (The landing undone over the way up's first LANDING_S: the lamp's light back, the table's tilt-shift.)
-        const up = ease(u / (LANDING_S / DIVE_S));
-        LAMP.value = up;
-        TABLE_BLUR.value = TILT.battle + (TILT.table - TILT.battle) * up;
+        riseStep(u, diving);
+        scene.flatten(diving.exaggeration, diving.flags);
+        LAMP.value = diving.lamp;
+        TABLE_BLUR.value = diving.blurPx;
       }, after);
       await draw();
       // (And started again once that first frame is drawn: what its drawing cost, its shaders made, is not the move's.)
