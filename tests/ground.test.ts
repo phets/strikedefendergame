@@ -6,7 +6,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { forecastFriendly, isLost, newBattle, orderStrike, routesOf, step, vehiclePlace, type Balance } from '../src/rules/battle';
+import { forecastFriendly } from '../src/rules/forecast';
+import { isLost } from '../src/rules/refusal';
+import { newBattle, routesOf } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { stepBattle } from '../src/rules/step';
+import { vehiclePlace } from '../src/rules/vehicles';
+import type { Balance } from '../src/rules/spec';
 import { isFree, placesNear, PLACE_REACH, placeUnit } from '../src/rules/ground';
 import { play } from './support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
@@ -50,7 +56,7 @@ describe('our ground units', () => {
     const money = s.money;
     // Its shot kept for the picture: the unit, its target, when.
     let shot = null as (typeof s.unitShots)[number] | null;
-    for (let k = 0; k < 200 * STEPS_PER_SECOND && !shot; k++) { step(s, b); shot = s.unitShots[0] ?? null; }
+    for (let k = 0; k < 200 * STEPS_PER_SECOND && !shot; k++) { stepBattle(s, b); shot = s.unitShots[0] ?? null; }
     expect(shot).toMatchObject({ unit: s.units[0]!.id, target: s.vehicles[0]!.id });
     runFor(s, b, 100);
     const v = s.vehicles[0]!;
@@ -93,7 +99,7 @@ describe('our ground units', () => {
     placeUnit(s, 'tank', 'e');
     let first = null as { along: number } | null;
     for (let k = 0; k < 60 * STEPS_PER_SECOND && !first; k++) {
-      step(s, b);
+      stepBattle(s, b);
       const q = s.unitShots[0];
       if (q) first = { along: s.vehicles.find(v => v.id === q.target)!.along };
       // (The lead halts to fight only past the edge; those queued behind it may wait nearer the edge.)
@@ -138,7 +144,7 @@ describe('our ground units', () => {
       const s = newBattle(routes, b, seed), c130 = b.assets.find(a => a.weapon.drop)!;
       // A C-130 and two drops' worth at the start; after that only what their kills pay.
       s.money = c130.price! + 2 * c130.weapon.drop!.cost;
-      for (let k = 0; k < 25 * 60 * STEPS_PER_SECOND && !isLost(s); k++) { step(s, b); if (k % STEPS_PER_SECOND === 0) play(s, b, 'unitsOnly'); }
+      for (let k = 0; k < 25 * 60 * STEPS_PER_SECOND && !isLost(s); k++) { stepBattle(s, b); if (k % STEPS_PER_SECOND === 0) play(s, b, 'unitsOnly'); }
       expect(s.units.length, `seed ${seed}`).toBeGreaterThanOrEqual(1);
       expect(isLost(s), `seed ${seed}`).toBe(true);
     }

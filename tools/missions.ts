@@ -18,7 +18,9 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { makeArea, type Area, type AreaFile } from '../src/area/area';
 import balance from '../src/balance.json';
-import { lookBalance, step, type Balance } from '../src/rules/battle';
+import { lookBalance } from '../src/rules/spec';
+import { stepBattle } from '../src/rules/step';
+import type { Balance } from '../src/rules/spec';
 import { chase, play, type Strategy } from '../tests/support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 import { outcomeOf, startMission, type Mission } from '../src/rules/mission';
@@ -53,7 +55,7 @@ export function runMission(m: Mission, c: Chapter, how: Strategy, seed: number, 
   const had = [...OUTER.roster.start, ...(m.expects ?? [])], table = withUpgrade && m.thirdStarNeeds ? withNode(B, TREES, m.thirdStarNeeds) : B;
   const { balance: b, battle: s } = startMission(graphOf(c), table, { ...asFlagged(m), seed }, had, placesOf(c), groundOf(c), structuresOf(c, m)), t = newTally(s);
   const spare = SPARE || m.stars.some(q => q.is === 'spareTown');
-  for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { step(s, b); watch(t, s, b); if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how, spare); }
+  for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { stepBattle(s, b); watch(t, s, b); if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how, spare); }
   return { won: outcomeOf(s, m) === 'won', figures: m.stars.map(q => figureOf(t, q)), met: m.stars.map(q => isMet(t, q)), razed: s.razed };
 }
 

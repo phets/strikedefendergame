@@ -11,7 +11,7 @@ import manifest from '../src/audio/voices/manifest.json';
 import { clipsFor, type RadioEventLike } from '../src/audio/radioVoice';
 import { voiceOf } from '../src/game/radioEvents';
 import { MISSIONS } from '../src/missions';
-import type { AssetSpec } from '../src/rules/battle';
+import type { AssetSpec } from '../src/rules/spec';
 
 const FILES = new Set(manifest.clips.map(c => c.file));
 const inManifest = (f: string) => FILES.has(f);

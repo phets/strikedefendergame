@@ -8,12 +8,12 @@
  * @module
  */
 import balance from '../balance.json';
-import { heaviestShellM } from '../rules/battle';
+import { heaviestShellM } from '../rules/spec';
 import { loadBalance } from '../rules/spec';
 import { playClip } from './clips';
 import { freeAfter, makeFilter, makeNoise, noiseOf } from './sfx';
 
-/** The heaviest blast, m: the heaviest shell's radius (src/rules/battle.ts heaviestShellM: it follows the balance table,
+/** The heaviest blast, m: the heaviest shell's radius (src/rules/spec.ts heaviestShellM: it follows the balance table,
  * so the 203 mm always sounds the biggest). */
 const LARGE_M = heaviestShellM(loadBalance(structuredClone(balance)));
 

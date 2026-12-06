@@ -5,7 +5,9 @@
  *
  * @module
  */
-import { aheadIn, speedOf, typeOf, type Balance, type Battle, type Vehicle } from '../rules/battle';
+import { aheadIn, speedOf, typeOf } from '../rules/vehicles';
+import type { Balance } from '../rules/spec';
+import type { Battle, Vehicle } from '../rules/state';
 import { placeAlong } from '../rules/road';
 import type { XY } from '../rules/pattern';
 

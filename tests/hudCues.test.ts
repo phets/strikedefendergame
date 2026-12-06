@@ -7,7 +7,10 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { cuesOf, HOLD_PIPS, storesLamp } from '../src/game/hudCues';
 import { hudModel, type HudModel } from '../src/game/hudModel';
-import { buy, newBattle, step, type Balance } from '../src/rules/battle';
+import { buy } from '../src/rules/shop';
+import { newBattle } from '../src/rules/state';
+import { stepBattle } from '../src/rules/step';
+import type { Balance } from '../src/rules/spec';
 import { straightRoute } from './support/battle';
 
 // A video game's feedback: the moments the HUD answers with a motion, found between two frames' models.
@@ -35,7 +38,7 @@ describe('the feedback’s cues', () => {
     expect(buy(s, 'buy-viper')).toBe(true);
     const after = hudModel(s, B, picks, clock), id = after.assets[after.assets.length - 1]!.spec.id;
     expect(cuesOf(before, after, met)).toEqual([{ is: 'bought', id }]);
-    for (let k = 0; k < 50 * 60 && s.arriving.length; k++) step(s, B);
+    for (let k = 0; k < 50 * 60 && s.arriving.length; k++) stepBattle(s, B);
     expect(cuesOf(after, hudModel(s, B, picks, clock), met)).toContainEqual({ is: 'ready', id, isFirst: true });
   });
   it('says money came in by its sum, a pip of the hold lost, a wave beaten, the battle over', () => {

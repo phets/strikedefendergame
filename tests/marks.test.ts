@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import type { WeaponSpec } from '../src/rules/battle';
+import type { WeaponSpec } from '../src/rules/spec';
 import { appear, faint, MARKS, marksDefs, marksGroup, marksNow, mix, stroke, tint, wantsGlow } from '../src/ui/marks';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 import { positionSvg } from '../src/ui/position';

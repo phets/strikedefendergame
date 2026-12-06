@@ -9,7 +9,8 @@
  */
 import type { Object3D } from 'three/webgpu';
 import { newClock } from '../rules/clock';
-import { positionsOf, type AssetSpec } from '../rules/battle';
+import { positionsOf } from '../rules/spec';
+import type { AssetSpec } from '../rules/spec';
 import { balancePanel } from '../ui/balancePanel';
 import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
 import { columnMarker } from '../ui/columnMarks';
@@ -20,7 +21,8 @@ import { portraitOf, portraitsReady } from '../render/cards/portraits';
 import { loadArea } from './loadArea';
 import { beginPlay } from './outerLoop';
 import { openingCamera } from './opening';
-import type { CameraState, PositionPose, View } from '../render/view';
+import type { View } from '../render/view';
+import type { CameraState, PositionPose } from '../contract/snapshot';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { limitsForPlace } from './cameraBox';
 import { createAudio } from '../audio/audio';

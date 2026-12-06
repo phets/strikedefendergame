@@ -8,7 +8,8 @@
  * @module
  */
 import { callEarly } from '../rules/earlyCall';
-import { buy, isLost, shopOf } from '../rules/battle';
+import { buy, shopOf } from '../rules/shop';
+import { isLost } from '../rules/refusal';
 import { rearmOf } from '../rules/rearm';
 import type { AssetSpec, Balance } from '../rules/spec';
 import { loadGraphics, saveGraphics } from '../render/look/graphicsSettings';

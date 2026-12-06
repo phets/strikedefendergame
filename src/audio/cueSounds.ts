@@ -6,7 +6,7 @@
  *
  * @module
  */
-import type { Xyz } from '../render/view';
+import type { Xyz } from '../contract/snapshot';
 import type { SoundCue } from './soundCues';
 import type { Music } from './music';
 import { heardAt, type Ear } from './hearing';

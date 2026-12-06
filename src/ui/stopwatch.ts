@@ -41,6 +41,7 @@ import { watchPresses } from './stopwatchInput';
 import { SOON_S, TURN_S, watchLook } from './stopwatchLook';
 import { drawPicture, PARTS, type Part, type StopwatchModel } from './stopwatchModel';
 import { cardPose, leavingNext, liftOf, PLACE, swingOf, watchBox } from './stopwatchPlace';
+import { emitStrike } from '../contract/events';
 
 export { loadStopwatch } from './stopwatchModel';
 
@@ -138,7 +139,7 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
     const mainAt = -((time % TURN_S) / TURN_S) * Math.PI * 2, subAt = -((toNext ?? 0) / sc) * Math.PI * 2;
     if (Math.abs(mainAt - main.rotation.z) > HAND_STEP || Math.abs(subAt - subHand.rotation.z) > HAND_STEP) { main.rotation.z = mainAt; subHand.rotation.z = subAt; isStale = true; }
     const s = toNext !== null && toNext <= SOON_S && !isStopped ? Math.ceil(toNext) : -1;
-    if (s > 0 && s !== ticked) dispatchEvent(new CustomEvent('strike:watch', { detail: { part: 'countdown', seconds: s } }));
+    if (s > 0 && s !== ticked) emitStrike('strike:watch', { part: 'countdown', seconds: s });
     ticked = s;
   };
   /** Each pressed part sunk along its own axis and back over PRESS_MS. */

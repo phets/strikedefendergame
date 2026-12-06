@@ -9,7 +9,12 @@
  */
 import { readFileSync } from 'node:fs';
 import balance from '../src/balance.json';
-import { isLost, lookBalance, newBattle, routesOf, step, type Balance, type Battle } from '../src/rules/battle';
+import { isLost } from '../src/rules/refusal';
+import { lookBalance } from '../src/rules/spec';
+import { newBattle, routesOf } from '../src/rules/state';
+import { stepBattle } from '../src/rules/step';
+import type { Balance } from '../src/rules/spec';
+import type { Battle } from '../src/rules/state';
 import { play, type Strategy } from '../tests/support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 
@@ -25,7 +30,7 @@ function run(how: Strategy, seed: number) {
   let earned = 0, wave = -1, spent = 0, replaced = 0, hurt = 0;
   for (let k = 0; k < LIMIT_S * 50 && !isLost(s); k++) {
     const before = s.earned.length, hp = { ...s.airHp };
-    step(s, B);
+    stepBattle(s, B);
     // The hit points the aircraft took this step (a risk taken, whether or not one is lost).
     for (const [id, v] of Object.entries(hp)) hurt += Math.max(0, v - Math.max(0, s.airHp[id] ?? v));
     for (const e of s.earned.slice(before)) earned += e.amount;

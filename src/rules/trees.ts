@@ -13,7 +13,7 @@
  *
  * @module
  */
-import type { Balance } from './battle';
+import type { Balance } from './spec';
 import type { Progress } from './progress';
 import { setIn, type Figure } from './upgrade';
 

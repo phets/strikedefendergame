@@ -1,12 +1,19 @@
 /**
- * The video game's tests: the roster (src/rules/battle.ts, air.ts).
+ * The video game's tests: the roster (src/rules/state.ts, step.ts, air.ts).
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { flightAt } from '../src/rules/air';
-import { buy, forecastPass, guidedTarget, modelOf, newBattle, orderStrike, shopOf, step, vehiclePlace, type Balance } from '../src/rules/battle';
+import { buy, modelOf, shopOf } from '../src/rules/shop';
+import { forecastPass } from '../src/rules/forecast';
+import { guidedTarget } from '../src/rules/refusal';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { stepBattle } from '../src/rules/step';
+import { vehiclePlace } from '../src/rules/vehicles';
+import type { Balance } from '../src/rules/spec';
 import { runFor, straightRoute } from './support/battle';
 
 // A video game's rules: the roster, one aircraft one weapon (the owner, 2026-11-26), each told apart by what can
@@ -98,7 +105,7 @@ describe('the roster', () => {
     const lost = s.fleet.find(a => a.pass)!;
     s.airHp[lost.id] = 0;
     s.flights.push({ id: 'fx', asset: lost.id, from: { x: 0, y: 0 }, heading: 0, speed: 100, height: 100, t0: s.time, releaseAt: s.time + 5, endAt: s.time + 50, side: 1 });
-    step(s, b);
+    stepBattle(s, b);
     expect(buy(s, 'buy-hog')).toBe(true);
   });
   it('keeps on each vehicle knocked out the order that did it, two strikes of one pause told apart', () => {

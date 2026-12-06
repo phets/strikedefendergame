@@ -7,7 +7,8 @@
  * @module
  */
 import { frameSteps, SPEEDS } from '../rules/clock';
-import { isLost, step } from '../rules/battle';
+import { isLost } from '../rules/refusal';
+import { stepBattle } from '../rules/step';
 import type { createAudio } from '../audio/audio';
 import { hudArrive } from '../ui/feedback';
 import type { statsOverlay } from '../ui/statsOverlay';
@@ -75,7 +76,7 @@ export function startLoop(ctx: BattleCtx, parts: LoopParts): BattleRun {
     if (isLost(battle)) clock.isPaused = true;
     const n = isFirst ? 0 : frameSteps(clock, testFast && clock.speed === SPEEDS[1] ? (dt * testFast) / SPEEDS[1] : dt);
     for (let k = 0; k < n; k++) {
-      step(battle, table);
+      stepBattle(battle, table);
       // A mission ends on its outcome: the clock held, the result screen up.
       if (ending?.afterStep(table)) { clock.isPaused = true; isEnded = true; break; }
     }

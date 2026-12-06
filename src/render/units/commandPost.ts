@@ -23,7 +23,7 @@
  * growing stops at about 1,600 m (FAR_M_PX): farther they shrink with the village.
  *
  * The mast, the pennants and the blue smoke are the held position's own kit (prepared spots for our units, later, have
- * none of them). Which roadblock falls is the picture's choice; the rules decide only the hold (src/rules/battle.ts).
+ * none of them). Which roadblock falls is the picture's choice; the rules decide only the hold (src/rules/step.ts).
  * One instanced draw each for the bags, barriers, pennant poles, pennants and nets, and one each for the mast and flag.
  *
  * @module

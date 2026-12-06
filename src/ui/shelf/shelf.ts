@@ -21,7 +21,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { float, texture, toneMapping } from 'three/tsl';
-import type { AssetSpec } from '../../rules/battle';
+import type { AssetSpec } from '../../rules/spec';
 import type { AssetView } from '../../game/hudModel';
 import { deskModel } from '../table/deskModel';
 import { isHudAway } from '../feedback';
@@ -34,6 +34,7 @@ import { storesShown, type RearmView } from '../../rules/rearm';
 import type { StoreItem, StoreView } from './shelfStore';
 import { storeUi } from './storeUi';
 import { warmUp } from '../../render/look/warmUp';
+import { emitStrike } from '../../contract/events';
 
 /** Where the shelf stands on the screen: its height as a share of the view's, its width over its height, its margins
  * from the left and bottom edges, px. */
@@ -528,7 +529,7 @@ function noticeFlight(s: Slot, onStand: boolean, lost: boolean, now: number): vo
  * whether one still pops. */
 function pops(m: Moment, list: readonly THREE.Object3D[], n: number, lost: boolean, isReload: boolean, now: number): boolean {
   // (Each seated with the rack's click, src/audio/audio.ts: one for those seated in the same frame.)
-  if (m.shown >= 0 && isReload && n > m.shown) { for (let j = m.shown; j < n; j++) m.popAt[j] = now; dispatchEvent(new Event('strike:seat')); }
+  if (m.shown >= 0 && isReload && n > m.shown) { for (let j = m.shown; j < n; j++) m.popAt[j] = now; emitStrike('strike:seat'); }
   m.shown = n;
   let isPopping = false;
   list.forEach((o, j) => {

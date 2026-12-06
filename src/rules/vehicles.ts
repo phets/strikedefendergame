@@ -1,7 +1,7 @@
 /**
  * Vehicles on the map (a video game's rules): a vehicle's type, place, speed and tactical number, where it will be in a
  * while, and which one a press picks (the nearest running one, not under forest or in smoke). Split out of
- * src/rules/battle.ts, which re-exports it.
+ * the old src/rules/battle.ts (now gone).
  *
  * @module
  */

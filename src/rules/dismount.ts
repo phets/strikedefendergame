@@ -5,12 +5,13 @@
  * nest of the squad's type: an enemy that stands in its building and does not move, a vehicle to the rules (hit,
  * picked, firing and paid for as any; it belongs to its carrier's wave). A building with a nest is taken: our
  * paratroopers can't land in it. A carrier knocked out before it reaches buildings never drops its squad. Pure;
- * stepped by src/rules/battle.ts.
+ * stepped by src/rules/step.ts.
  *
  * @module
  */
 import type { XY } from './pattern';
-import type { Balance, Battle, Vehicle } from './battle';
+import type { Balance } from './spec';
+import type { Battle, Vehicle } from './state';
 
 /** A type's squad (src/balance.json `types`, the BMP-2's): the type of the nest it makes, how close to a building its
  * carrier must come for it to get out, m, how far from the carrier then its men go, m, and the most buildings they

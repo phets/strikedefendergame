@@ -1,11 +1,17 @@
 /**
- * The video game's tests: the battle as a whole: waves, strikes, losses (src/rules/battle.ts).
+ * The video game's tests: the battle as a whole: waves, strikes, losses (src/rules/state.ts, step.ts).
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { isLost, lookBalance, typeOf, numberOf, speedOf, vehiclesIn, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
+import { isLost } from '../src/rules/refusal';
+import { lookBalance } from '../src/rules/spec';
+import { typeOf, numberOf, speedOf, vehiclesIn, vehiclePlace } from '../src/rules/vehicles';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { stepBattle } from '../src/rules/step';
+import type { Balance } from '../src/rules/spec';
 import { routeOf } from '../src/rules/road';
 import { runFor } from './support/battle';
 
@@ -62,7 +68,7 @@ describe('the battle', () => {
       const p = vehiclePlace(s, { ...lead, along: at - 120 }), q = vehiclePlace(s, { ...lead, along: at + 120 });
       expect(orderStrike(s, a, w, p, q)).toBe(true);
       // Stepped to the step the hits land on: the vehicles stand where they were when the hits burst.
-      while (s.strikes.length) step(s, B);
+      while (s.strikes.length) stepBattle(s, B);
       expect(s.bursts.length).toBeGreaterThan(0);
       for (const v of s.vehicles.filter(w => w.along >= 0)) {
         const where = vehiclePlace(s, v), isTouched = s.bursts.some(b => Math.hypot(b.x - where.x, b.y - where.y) < b.radius + B.column.body);
