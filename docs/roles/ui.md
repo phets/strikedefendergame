@@ -32,6 +32,30 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-06): names and comments, Wave 4 ui names lane (UI-D1 to D3, UI-A5)
+
+Names and comments only, nothing on screen changed (the owner's "Start Wave 4"). The rules the names now follow:
+
+- **Functions that act are verbs.** Panels and marks are `mount*` (`mountPausePanel`, `mountStopwatch`,
+  `mountUnitShelf`, ...); style sheets are `install*`; stateful factories are `create*` (`createTableScreen`,
+  `createBuildSweep`, `createHitVignette`, ...); others are `build*` or `dress*`. Lookups stay nouns (`threatSvg`).
+  The key listeners keep their `*Keys` names, because the registry and its tests read them.
+- **Units in names:** `_M`, `_S`, `Ms`, `Rad` (`nowS`, `heldS`, `startMs`, `PATH_STEP_M`, `HAND_STEP_RAD`). A share per
+  frame says so (`LAND_PER_FRAME`). Objects of metres say "All m" in their doc.
+- **One meaning per name:** `ROOM_LAMP`, `LAMP_SHARE`, `START_LAMP_*`; `TYPEFACE`, `WAVE_FACE`; `WATCH_PLACE`,
+  `SHELF_PLACE`; `NEAR_PLANE`; `FAR_TABLE`; `TABLE_HTML`. marks.ts's helpers say what they return (`mixRgb`, `inkRgba`,
+  `labelMark`, ...).
+- **No short names:** `camera`, `geometry`, `material`, `index`, `colour` or `column`. `dpr`, `gfx`, `px` and `py` stay
+  (docs/GLOSSARY.md).
+- **The map bake script** is `tools/bakeMap.mjs`.
+- **Comments state the rule, not its history:** no dates, names or PR numbers. A measured number stays where it
+  justifies a limit.
+- **Traps:**
+  - Never rename what a page or tool reads by its text: the hooks' members (`paces()`, `camera().ex`), `data-*`,
+    CSS names, events and storage keys.
+  - Lübeck's committed map is older than its area data: baking it again gives other files. Re-bake it on purpose,
+    never as part of a rename.
+
 ## Current state (2026-12-06): the table and shelf files split, Wave 3 table lane (TS-7 to TS-10, C11 to C17)
 
 Pure refactors (the owner's "Start Wave 3", 2026-12-06), run on the laptop. Nothing on screen changed. `tableScreen.ts`
@@ -176,7 +200,7 @@ Pure refactors, nothing on screen changed (the owner's "Go with wave 1", 2026-12
   `endNow()`) to `orderView.ts` (the marks each frame). The shapes: `orderMarks.ts` (rings, chip, target, slots,
   launch; re-exports `RefusedWhy`), `windowMarks.ts` (countdown windows, `placeWindow`), `passMarks.ts`,
   `refusedMarks.ts`, and what they share in `orderMarkKit.ts`.
-- **Panels:** `waveSign` (`stripButton`, `poseSign`, `placeOnEdge`), `pausePanel` (`panelHtml`, `holdCaps`,
+- **Panels:** `waveSign` (`addStripButton`, `poseSign`, `placeOnEdge`), `pausePanel` (`panelHtml`, `createHoldCaps`,
   `focusAfter`), `graphicsPanel` (`showControls`, `showLive`, `leverValue`) split into named parts.
 - **Tests:** `easing`, `timeText`, `glyphs`, `stopwatchParts`, `orderInput`, `panelParts`.
 - **Traps:** `tools/marksShots.mjs` waits for the request tray (`.request`), deleted in Wave 0: it times out until it
