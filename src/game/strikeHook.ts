@@ -1,0 +1,178 @@
+/**
+ * The battle's test hook (a video game): `window.__strike` (its type: src/game/strikeHookTypes.ts), what the smoke
+ * check and the shot tools (tools/*.mjs) read and do while a battle runs: the clock and the fleet read, the camera put
+ * over a vehicle, a spot or a point, a drawing's screen points worked out, pictures staged (a building's damage, a
+ * burst, smoke, a chute, a forecast loss, stars). Read-only for play: the player's game never calls it.
+ *
+ * @module
+ */
+import * as THREE from 'three/webgpu';
+import { hurtBuildings, stageBookOf } from '../rules/buildings';
+import { isFree, rowOf } from '../rules/ground';
+import { cloneBattle, dropPreview, isDown, isPickable, isReady, orderStrike, placeIn, positionsOf, typeOf, vehiclePlace } from '../rules/battle';
+import type { BattleMemos } from './battleMemos';
+import { pickedAsset, type BattleCtx } from './battleCtx';
+import { drawnFlight } from './drawnPass';
+import { FALL_S } from './egress';
+import type { HudCue } from './hudCues';
+import { paraOf } from './paraView';
+import type { StrikeHook } from './strikeHookTypes';
+
+/** The battle's parts the hook reads besides its context: its memos, the HUD's motions, the wave's board, the
+ * stopwatch, the last order released and the frames drawn so far. */
+interface HookParts {
+  memos: BattleMemos;
+  motions: { play(cues: readonly HudCue[]): void };
+  waveBoard: { callAt(): { x: number; y: number } | null } | null;
+  watch: { partsOnScreen(): Record<string, { x: number; y: number }> | null; setShown(on: boolean): void };
+  lastOrder(): unknown;
+  frames(): number;
+}
+
+/** The test hook of the battle `ctx`, with its `parts` (installed as window.__strike by the battle). */
+export function strikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
+  const { battle, table, area, view, clock, camera, gpu, ui } = ctx, { memos } = parts;
+  const asset = () => pickedAsset(ctx), weapon = () => asset().weapon;
+  const pos = table.position;
+  return {
+    time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => parts.frames(), kills: () => battle.kills, isReady: () => isReady(battle, asset(), weapon()),
+    pick: (k: number) => { ui.picked = k; },
+    setMoney: n => { battle.money = n; },
+    shootDown: k => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = 0; },
+    buildingsNear: (x, y, n) => (table.structures ?? []).filter(st => !battle.fallen[st.index]).map(st => ({ index: st.index, x: st.x, y: st.y, reach: st.reach, d: Math.hypot(st.x - x, st.y - y) })).sort((p, q) => p.d - q.d).slice(0, n).map(({ index, x: sx, y: sy, reach }) => ({ index, x: sx, y: sy, reach })),
+    bringDown: (x, y, radius) => hurtBuildings(table.structures, battle.wrecks, battle.fallen, battle.time, { x, y }, radius, Number.MAX_SAFE_INTEGER, 1),
+    damageAround: (x, y, radius, left) => (table.structures ?? []).filter(st => !battle.fallen[st.index] && Math.hypot(st.x - x, st.y - y) < radius + st.reach).map(st => {
+      hurtBuildings([st], battle.wrecks, battle.fallen, battle.time, { x, y }, radius, Math.max(0, st.hp * (1 - left) - (battle.wrecks[st.index] ?? 0)), 1, stageBookOf(battle));
+      return st.index;
+    }),
+    staged: () => memos.stagedOf().map(p => ({ ...p })),
+    fallen: () => memos.fallenOf(),
+    landBurst: (x, y, radius) => { battle.bursts.push({ x, y, t: battle.time, radius }); },
+    hurtVehicles: shares => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).slice(0, shares.length).map((v, k) => { v.hp = Math.round(typeOf(table, v).hp * shares[k]!); const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; }),
+    hurt: (k, share) => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = Math.max(1, Math.round(a.pass.hp * share)); },
+    stageForecast: loss => { ui.stagedLoss = loss; },
+    playCue: cue => parts.motions.play([cue]),
+    stageStars: stars => { ui.stagedStars = stars; },
+    money: () => battle.money,
+    pickType: (template: string) => { const k = battle.fleet.findIndex(a => (a.template ?? a.id) === template && !isDown(battle, a)); if (k >= 0) ui.picked = k; return k >= 0; },
+    forecastLoss: () => memos.forecast.value?.loss ?? null,
+    airHp: id => battle.airHp[id] ?? 0,
+    hold: () => battle.hold, inside: () => battle.inside,
+    aheadOfLead(seconds = weapon().toImpact) {
+      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
+      if (!lead) return null;
+      // Drawn along the road over the column's place at the impact: 150 m either side of it.
+      const d = lead.along + table.column.speed * seconds - 3 * table.column.gap;
+      const p = vehiclePlace(battle, { ...lead, along: d - 150 }), q = vehiclePlace(battle, { ...lead, along: d + 150 });
+      return { a: view.project({ ...p, z: area.heightAt(p.x, p.y) }), b: view.project({ ...q, z: area.heightAt(q.x, q.y) }) };
+    },
+    aaAt(type) {
+      const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && typeOf(table, w).aa && (!type || w.type === type));
+      if (!v) return null;
+      const p = vehiclePlace(battle, v);
+      return view.project({ ...p, z: area.heightAt(p.x, p.y) });
+    },
+    overAa(seconds) {
+      const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && typeOf(table, w).aa);
+      if (!v) return null;
+      camera.at = (({ x, y }) => ({ x, y }))(vehiclePlace(battle, v));
+      const d = v.along + table.column.speed * seconds;
+      const p = vehiclePlace(battle, { ...v, along: d + 200 }), q = vehiclePlace(battle, { ...v, along: d + 290 });
+      return { a: view.project({ ...p, z: area.heightAt(p.x, p.y) }), b: view.project({ ...q, z: area.heightAt(q.x, q.y) }) };
+    },
+    lookAtPlane(dist) {
+      const f = battle.flights[0], fall = battle.falls[battle.falls.length - 1], p = f ? drawnFlight(battle, f, battle.time, area.heightAt) : fall ? { x: fall.x + Math.sin(fall.heading) * fall.speed * 0.6 * Math.min(FALL_S, battle.time - fall.t), y: fall.y + Math.cos(fall.heading) * fall.speed * 0.6 * Math.min(FALL_S, battle.time - fall.t) } : null;
+      if (!p) return false;
+      camera.at = { x: p.x, y: p.y }; camera.dist = dist;
+      return true;
+    },
+    lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
+    lookAtPoint(x, y, dist) { camera.at = { x, y }; camera.dist = dist; },
+    waveCallAt: () => parts.waveBoard?.callAt() ?? null,
+    lookAtEntry(dist) { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return false; camera.at = { x: e[0], y: e[1] }; camera.dist = dist; return true; },
+    screenOf(x, y) { const q = view.project({ x, y, z: area.heightAt(x, y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
+    lastOrder: parts.lastOrder,
+    paraNow: () => { const p = paraOf(battle, table, k => view.footprint?.(k) ?? null, area.heightAt); return { time: battle.time, drops: p.drops.map(d => ({ t0: +d.t0.toFixed(1), t1: +d.t1.toFixed(1), fromZ: Math.round(d.from.z), toZ: Math.round(d.to.z), dist: Math.round(Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y)) })), cloths: p.cloths.length, held: p.held.length, strikes: battle.strikes.map(k => ({ at: +k.at.toFixed(1), flight: k.flight ?? null, houses: k.houses ?? null })), flights: battle.flights.map(f => ({ id: f.id, releaseAt: +f.releaseAt.toFixed(1), t0: +f.t0.toFixed(1) })) }; },
+    givePicks(template, n) { const fleet = battle.fleet.filter(q => (q.template ?? q.id) === template); for (const q of fleet) q.weapon = { ...q.weapon, picks: n }; return fleet.length > 0; },
+    stageSmoke(x, y, radius, s) { (battle.smokes ??= []).push({ x, y, radius, t: battle.time, until: battle.time + s }); },
+    stageChute(px, py) { const g = view.groundAt(px, py); if (!g) return false; (battle.chutes ??= []).push({ x: g.x, y: g.y, t: battle.time }); return true; },
+    dropSpot() {
+      const w = weapon(), mid = view.groundAt(innerWidth / 2, innerHeight / 2);
+      if (!w.drop || !mid) return null;
+      const near = (table.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)).sort((p, q) => Math.hypot(p.x - mid.x, p.y - mid.y) - Math.hypot(q.x - mid.x, q.y - mid.y)).slice(0, 40);
+      for (const sp of near) for (let k = 0; k < 8; k++) {
+        const h = (k * Math.PI) / 4, a = { x: sp.x - Math.sin(h) * 60, y: sp.y - Math.cos(h) * 60 }, b = { x: sp.x + Math.sin(h) * 60, y: sp.y + Math.cos(h) * 60 };
+        if (dropPreview(battle, w, a).every(t => !!t)) { const pa = view.project({ ...a, z: area.heightAt(a.x, a.y) }), pb = view.project({ ...b, z: area.heightAt(b.x, b.y) }); if (pa.isVisible && pb.isVisible) return { a: { x: pa.x, y: pa.y }, b: { x: pb.x, y: pb.y } }; }
+      }
+      return null;
+    },
+    markKinds() {
+      const d = view.marks?.gpu.shapes.image.data as Float32Array | undefined, n: Record<string, number> = {};
+      if (d) for (let k = 0; k < d.length; k += 20) { if (!d[k] && !d[k + 2] && !d[k + 3]) continue; n[d[k]!] = (n[d[k]!] ?? 0) + 1; }
+      return n;
+    },
+    buyNow(id) { const a = table.assets.find(q => q.id === id); if (!a) return false; battle.arriving.push({ asset: a, at: battle.time }); return true; },
+    leadIn(seconds, aa) { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && (!aa || !!typeOf(table, w).aa)); if (!v) return null; const p = placeIn(battle, table, v, seconds); return { x: p.x, y: p.y }; },
+    lookFrom(c) { Object.assign(camera, { at: { ...c.at }, az: c.az, el: c.el, dist: c.dist }); },
+    cameraNow: () => ({ ...camera, at: { ...camera.at } }),
+    standInsUpright: () => (view as { standInsUpright?: () => Promise<{ upright: number; flipped: number }[]> }).standInsUpright?.() ?? Promise.resolve([]),
+    gpuMs: () => (view as { gpuMs?: () => number | null }).gpuMs?.() ?? null,
+    gpuPasses: () => (view as { gpuPasses?: () => Record<string, number> }).gpuPasses?.() ?? {},
+    lookAtSpot(id, dist) { const sp = table.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
+    entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
+    positionAt(k) { const p = positionsOf(table)[k]; if (!p) return null; const q = view.project({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
+    spotAt(id) { const sp = table.spots?.find(q => q.id === id); if (!sp) return null; const q = view.project({ x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
+    unitsPlaced: () => battle.units.length,
+    unitShots: () => battle.unitShots.length,
+    lastShot: () => { const q = battle.unitShots[battle.unitShots.length - 1], u = q && battle.units.find(w => w.id === q.unit); return q && u ? { weapon: rowOf(table, u).shot, age: battle.time - q.t } : null; },
+    halted: () => battle.vehicles.filter(v => v.hp > 0 && v.isHalted).length,
+    onMap: () => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).length,
+    coveredAt: () => { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && !isPickable(battle, w)); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
+    strikeLead(template) {
+      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 60), t = table.assets.find(q => q.id === template);
+      if (!lead || !t) return false;
+      let a = battle.fleet.find(q => (q.template ?? q.id) === template);
+      if (!a) { a = { ...structuredClone(t), id: `${t.id}-busy`, template: t.id }; battle.fleet.push(a); }
+      if (a.pass) battle.airHp[a.id] = a.pass.hp;
+      battle.readyAt[a.id] = 0;
+      battle.rounds[a.id] = { [a.weapon.id]: 99 };
+      const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 160 });
+      return orderStrike(battle, a, a.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y });
+    },
+    dropLine() {
+      const t = table.assets.find(q => q.weapon.drop);
+      if (!t) return null;
+      let a = battle.fleet.find(q => (q.template ?? q.id) === t.id);
+      if (!a) { a = { ...structuredClone(t), id: `${t.id}-smoke`, template: t.id }; battle.fleet.push(a); }
+      if (a.pass) battle.airHp[a.id] = a.pass.hp;
+      battle.readyAt[a.id] = 0;
+      battle.rounds[a.id] = { [a.weapon.id]: 1 };
+      battle.money = Math.max(battle.money, t.weapon.drop!.cost);
+      const near = (table.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)).sort((p, q) => Math.hypot(p.x - pos.x, p.y - pos.y) - Math.hypot(q.x - pos.x, q.y - pos.y)).slice(0, 12);
+      for (const sp of near) for (const h of [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) {
+        const from = { x: sp.x - Math.sin(h) * 60, y: sp.y - Math.cos(h) * 60 }, to = { x: sp.x + Math.sin(h) * 60, y: sp.y + Math.cos(h) * 60 };
+        if (!orderStrike(cloneBattle(battle), a, a.weapon, from, to)) continue;
+        camera.at = { x: sp.x, y: sp.y };
+        const p = view.project({ ...from, z: area.heightAt(from.x, from.y) }), q = view.project({ ...to, z: area.heightAt(to.x, to.y) });
+        return { a: { x: p.x, y: p.y }, b: { x: q.x, y: q.y } };
+      }
+      return null;
+    },
+    fadeFrom(color, seconds) {
+      if (!view.crossFade) return false;
+      const rt = new THREE.RenderTarget(Math.max(1, gpu.canvas.width), Math.max(1, gpu.canvas.height)), r = gpu.renderer, was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha();
+      rt.texture.colorSpace = THREE.SRGBColorSpace;
+      // (Filled with the colour as the screen shows it, as the table's last frame is: its components unconverted.)
+      r.setRenderTarget(rt); r.setClearColor(new THREE.Color().setHex(color, THREE.LinearSRGBColorSpace), 1); r.clear(); r.setRenderTarget(was); r.setClearColor(clear, alpha);
+      view.crossFade(rt, seconds);
+      return true;
+    },
+    called: () => battle.called.length,
+    watchParts: () => parts.watch.partsOnScreen(),
+    watchShown: on => parts.watch.setShown(on),
+    lookAtLead() {
+      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
+      if (lead) { const p = vehiclePlace(battle, lead); camera.at = { x: p.x, y: p.y }; }
+    },
+  };
+}

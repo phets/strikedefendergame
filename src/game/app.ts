@@ -8,52 +8,18 @@
  * @module
  */
 import type { Object3D } from 'three/webgpu';
-import { frameSteps, newClock, SPEEDS } from '../rules/clock';
-import * as THREE from 'three/webgpu';
-import { isFree, placesNear, PLACE_REACH, rowOf } from '../rules/ground';
-import { hurtBuildings, stageBookOf, structuresOf } from '../rules/buildings';
-import { signParts, waveSign } from '../ui/waveSign';
-import type { Kind } from '../ui/waveFace';
-import { callEarly } from '../rules/earlyCall';
-import { dropPreview, cloneBattle, positionsOf, isPickable, placeIn, isLost, isReady, newBattle, orderStrike, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec } from '../rules/battle';
-import { battleRoutes, routesOnGround } from '../rules/mission';
-import { sharedShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
-import { cuesOf, type StarView } from './hudCues';
-import { hudModel, type HudModel } from './hudModel';
-import { economySvg } from '../ui/economy';
-import { rearmOf } from '../rules/rearm';
-import { loadStopwatch, stopwatch } from '../ui/stopwatch';
-import { feedback, hudArrive, hudAway } from '../ui/feedback';
-import { pausePanel } from '../ui/pausePanel';
-import { graphicsPanel } from '../ui/graphicsPanel';
-import { statsOverlay } from '../ui/statsOverlay';
-import { loadGraphics, saveGraphics } from '../render/look/graphicsSettings';
-import { pauseActionsOf } from './pauseMenu';
-import { threatSvg, TRAIL_S } from '../ui/threat';
-import { marksDefs, marksGroup, marksNow, syncGfx } from '../ui/marks';
-import { flightAt, flightHeight } from '../rules/air';
+import { newClock } from '../rules/clock';
+import { positionsOf, type AssetSpec } from '../rules/battle';
 import { balancePanel } from '../ui/balancePanel';
 import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
-import { graphOf } from './roadGraphs';
-import { positionSvg } from '../ui/position';
-import { positionMarks } from '../ui/positionMarks';
-import { marksSample, wantsMarksSample } from '../ui/marksSample';
 import { columnMarker } from '../ui/columnMarks';
-import { groupMarks } from '../ui/groupMarks';
 import { threatSign } from '../ui/threatSign';
-import { hitVignette, loadHitVignette, tierOf } from '../ui/hitVignette';
-import { columnsOf } from './columns';
-import { paraOf } from './paraView';
-import { columnAimOf, dropViewOf, heldOf, signThreatOf, watchBox } from './aimView';
-import { dropMarks, heldMarks } from '../ui/dropMarks';
+import { hitVignette } from '../ui/hitVignette';
 import { loadFaces, loadPictures, sharedAtlas } from '../render/marks/faces';
 import { portraitOf, portraitsReady } from '../render/cards/portraits';
 import { loadArea } from './loadArea';
 import { beginPlay } from './outerLoop';
 import { openingCamera } from './opening';
-import { airSnapshot } from './airSnapshot';
-import { egressTracker, flightPoseOf } from './egress';
-import { drawnFlight } from './drawnPass';
 import type { CameraState, PositionPose, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { limitsForPlace } from './cameraBox';
@@ -66,27 +32,20 @@ import { onScreen } from './outerModel';
 import { pageFlags } from './pageFlags';
 import { battleMemos } from './battleMemos';
 import { orderPanel } from './orderPanel';
-import type { StrikeHook } from './strikeHookTypes';
+import { cardsIn, groundOf, pickedAsset, pickIn, type BattleCtx, type BattleUi } from './battleCtx';
+import { strikeHook } from './strikeHook';
+import { POSITION_ID, snapshotMaker } from './battleSnapshot';
+import { marksDrawer } from './battleMarks';
+import { mountHud } from './battleHud';
+import { startLoop } from './battleLoop';
+import { battleLayers, landedOf, layBattle, loadBattleModels } from './battleSetup';
 
-/** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
-const POSITION_ID = 'p0';
 
 /** The page shown where WebGPU is missing. */
 function showNoWebGpu(): void {
   document.body.innerHTML = '<div class="nogpu"><h1>This game needs WebGPU</h1><p>Open it in Chrome or Edge, up to date, on a computer whose graphics support WebGPU.</p></div>';
 }
 
-/** How long an aircraft shot down is seen falling, s. */
-const FALL_S = 4;
-/** The armoured infantry carriers among the vehicle types (drawn on the wave's board with the infantry's cross). */
-const MECH: readonly string[] = ['btr60', 'btr70', 'btr80', 'bmp1', 'bmp2'];
-/** The longest the game waits for the HUD's first paint before its first battle step, ms (prepaint). */
-const PREPAINT_MS = 3000;
-/** The frames painted after it before the first step (two left a raster of about 100 ms in the first frames). */
-const PREPAINT_FRAMES = 6;
-/** How long after the dive's fade should have ended the HUD waits for the view's `strike:landed` before arriving
- * anyway, ms. */
-const LANDED_LATE_MS = 600;
 
 /** A picture's maker: over `area`, into `canvas`; `hints` what it can build before play (the positions, known at the
  * start: the look builds its things then, with the shaders, src/render/look/lookView.ts). */
@@ -127,74 +86,39 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   await runBattle(kit, play);
 }
 
-/** The unit shelf's model on `renderer`, made once a page, its kinds the game's assets (src/ui/shelf/shelf.ts sharedShelf:
- * the world's warm-up behind the table loads it first). */
-const shelfOf = (renderer: Parameters<typeof sharedShelf>[0]): Promise<ShelfModel> => sharedShelf(renderer, BALANCE.assets);
-
 /** Runs one battle of `play` on the page, laid over BALANCE as it is now: from the dive's hand-over `from` when the
  * sand table hands one (its camera the opening's), else from the play's opening camera. Its every panel goes into one
  * host, its every listener on one signal, so `end()` leaves the page as it found it but for the world. Drawn on
  * `built`, the view its place's world made behind the table, where one is given (kept: the world frees it). */
 async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Promise<View>): Promise<BattleRun> {
   const { gpu, makeView, viewDrawsAir, audio } = kit;
-  const root = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'battle' }));
-  // (Over the whole view, letting presses through to the map: the stopwatch's outline masks it, src/ui/stopwatch.ts,
-  // and a mask reaches its fixed layers only when it covers the view, Chrome's way; each layer keeps its own presses.)
-  root.style.cssText = 'position:fixed;inset:0;pointer-events:none';
-  // (Each layer under it takes its presses as before: the property is inherited, so the layers are given it back, at no
-  // weight, so any rule of their own still decides.)
-  if (!document.getElementById('battle-presses')) document.head.append(Object.assign(document.createElement('style'), { id: 'battle-presses', textContent: ':where(.battle > *) { pointer-events: auto; }' }));
-  // The HUD off its edges until the dive has landed (feedback.ts): it arrives then, not over the half-dived picture.
-  hudAway();
+  // The battle's layer over the whole view, the HUD off its edges until the dive has landed (src/game/battleSetup.ts).
+  const { root, overlay } = battleLayers();
   const scope = new AbortController(), signal = scope.signal;
   // The mission's area (its chapter's), fetched alone: another chapter's costs nothing here.
   const area = await loadArea(play.place?.area);
   // The camera held over this mission's own patch (src/game/cameraBox.ts), not the page's first patch: a Lübeck
   // mission's camera held to Geisa's box left the map at the first pan.
   const limits = play.place && kit.limits.box ? await limitsForPlace(kit.limits, play.place) : kit.limits;
-  // The battle's building places for paratroopers: the area's houses near its own routes (src/rules/ground.ts).
-  // (Each route with its climbs and its stretches under trees: src/rules/mission.ts routesOnGround.)
-  // (Its waves' routes, then the detours round its destructible bridges: src/rules/bridges.ts.)
-  const graph = graphOf(area.roads), routes = routesOnGround(battleRoutes(graph, routesOf(graph, BALANCE), BALANCE), BALANCE, area);
-  BALANCE.spots = placesNear(routes.slice(0, BALANCE.waveRoutes), area.places, PLACE_REACH);
-  // The battle's buildings, which its strikes can destroy: every building of the mission's patch (src/rules/buildings.ts).
-  BALANCE.structures = BALANCE.buildings ? structuresOf(area.structures[play.place?.patch ?? Object.keys(area.structures)[0] ?? ''] ?? [], BALANCE.buildings) : [];
-  const battle = newBattle(routes, BALANCE, play.seed);
+  // The battle laid over the mission's area (src/game/battleSetup.ts): its routes, spots and buildings.
+  const battle = layBattle(BALANCE, area, play);
   /** What the page works out from the battle for the picture, the orders and the hook (src/game/battleMemos.ts). */
   const memos = battleMemos(battle, BALANCE, area);
   // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).
   const radioWatch = play.mission ? newRadioWatch(battle) : null;
-  // A try-out's start money, never the game's: `?cash=5000` on the page, or a preview copy that sets
-  // window.__startCash (tools/previewCash.mjs), so every type can be bought in the first minutes.
-  const cash = pageFlags().cash;
-  if (cash > 0) battle.money = cash;
   const ending = play.watch?.(battle);
-  const pos = BALANCE.position;
   /** The look draws the position in the world (src/render/units/commandPost.ts): the overlay keeps only the chip at the
    * screen's edge for it out of view; `?ring=1` brings the old disc and ring back (to compare). */
   const positionInWorld = viewDrawsAir && !pageFlags().ring;
-  /** The asset picked (its card glows; the cursor ring is its): the first at the start. */
-  let picked = 0;
-  /** The cards: the fleet, then the assets on their way (not to be picked until they arrive). */
-  const cardsOf = (): AssetSpec[] => [...battle.fleet, ...battle.arriving.map(r => r.asset)];
-  const asset = (): AssetSpec => battle.fleet[picked] ?? battle.fleet[0] ?? BALANCE.assets[0]!;
-  /** The picked asset's one weapon. */
-  const weapon = () => asset().weapon;
-  /** Picks asset `k` (not one shot down). */
-  const pickAsset = (k: number) => {
-    const a = battle.fleet[k];
-    if (!a || isDown(battle, a)) return;
-    picked = k;
-  };
+  /** The page values the battle's parts change (src/game/battleCtx.ts): the asset picked, the first at the start. */
+  const ui: BattleUi = { picked: 0, stagedLoss: null, stagedStars: null, frames: 0 };
+  const cardsOf = (): AssetSpec[] => cardsIn(battle), asset = (): AssetSpec => pickedAsset(ctx);
+  const pickAsset = (k: number) => { pickIn(ctx, k); };
   audio.setGround((x, y) => area.heightAt(x, y));
   const canvas = gpu.canvas;
-  // The stopwatch's model first, handed to the view for its overlay: the view's warm-up draws it before play
-  // (src/ui/stopwatch.ts). (?nowatch: a test switch for the measures, the watch left out of the picture.)
-  const watchModel = await loadStopwatch(gpu.renderer), hasWatch = !pageFlags().noWatch;
-  // (The hit vignette's file, beside the "!": src/ui/hitVignette.ts.)
-  const vignetteFile = await loadHitVignette(gpu.renderer);
-  // The unit shelf (src/ui/shelf/shelf.ts): its scene and picture made once a page, as the watch's.
-  const shelfModel = await shelfOf(gpu.renderer);
+  // The stopwatch's, the hit vignette's and the unit shelf's models (src/game/battleSetup.ts); the watch handed to the
+  // view for its overlay (?nowatch: a test switch for the measures, the watch left out of the picture).
+  const { watchModel, vignetteFile, shelfModel } = await loadBattleModels(gpu.renderer, BALANCE), hasWatch = !pageFlags().noWatch;
   // The view its place's world built behind the table (kept by the world: never freed here), else its own.
   const isOwnView = !built;
   const view = built ? await built : await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, overlayParts: [...(hasWatch ? [watchModel.group] : []), vignetteFile.group] });
@@ -203,429 +127,44 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   const camera: CameraState = from ? { ...from.camera, at: { ...from.camera.at } } : openingCamera(BALANCE, battle.routes, play.camera);
   // From the table's last frame to the battle's first, the only seam (FADE_S; the table frees its frame after it).
   if (from?.lastFrame) view.crossFade?.(from.lastFrame, FADE_S);
-  /** The dive landed: the view's `strike:landed` (Rendering's: the cross-fade over, or a battle without a dive drawn
-   * once). (Its time over, LANDED_LATE_MS after the fade's end, it is taken as landed: a view that never tells it
-   * must not keep the HUD away.) */
-  const landed = new Promise<void>(r => {
-    addEventListener('strike:landed', () => r(), { once: true, signal });
-    setTimeout(r, (from?.lastFrame && view.crossFade ? FADE_S * 1000 : 0) + LANDED_LATE_MS);
-  });
+  // The dive landed (src/game/battleSetup.ts): the HUD arrives then.
+  const landed = landedOf(view, !!from?.lastFrame, signal);
   const input = listenCamera(canvas, camera, limits, signal);
   const clock = newClock();
-  const overlay = root.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
+  /** The battle as its parts see it (src/game/battleCtx.ts). */
+  const ctx: BattleCtx = { battle, table: BALANCE, area, view, clock, camera, gpu, ui };
   // (The stopwatch's host outside the battle's layers: they are masked by its outline, src/ui/stopwatch.ts, and its
   // presses must not be.)
   const status = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'hud' }));
-  const ground = { project: (p: { x: number; y: number; z: number }) => view.project(p), heightAt: (x: number, y: number) => area.heightAt(x, y), view: () => ({ w: innerWidth, h: innerHeight }) };
+  const ground = groundOf(view, area);
   // The columns' marks and the pass's "!" drawn in the world (src/ui/columnMarks.ts, threatSign.ts), the enemy's
   // silhouettes for the ghosts put in the marks' atlas once the faces are in.
   const columns = columnMarker(), sign = threatSign(), vignette = hitVignette(vignetteFile);
-  /** The drop's ground field: how far it is shown (0 to 1) and when that was last moved, ms; its fade, ms. */
-  let fieldOn = 0, fieldAt = 0;
-  const FIELD_FADE_MS = 200;
   void loadFaces().then(() => portraitsReady).then(() => loadPictures(sharedAtlas(), Object.fromEntries(Object.keys(BALANCE.types).flatMap(t => { const u = portraitOf(t); return u ? [[t, u]] : []; }))));
   // The orders: the player's press and drag on the map, wired to the battle (src/game/orderPanel.ts).
-  const { orders, lastOrder } = orderPanel({ canvas, ground, view, battle, table: BALANCE, memos, clock, asset, frame: () => frames, columns, signAt: () => sign.at(), signal });
-  // The shelf's host outside the battle's layers, as the watch's: they are masked by the watch's outline, and its presses
-  // must not be.
-  const shelfHost = document.body.appendChild(document.createElement('div'));
-  // The next wave's sign standing in the world where the view takes props (src/ui/waveSign.ts): its gold strip calls
-  // the wave early (paused too); the page's drawn board otherwise.
-  // (Each type's kind on the board: its air defence's, or an armoured infantry carrier's, MECH; the rest armour.)
-  const kinds = Object.fromEntries(Object.entries(BALANCE.types).flatMap(([id, t]): [string, Kind][] => (t.aa ? [[id, t.aa.kind]] : MECH.includes(id) ? [[id, 'mech']] : []))) as Record<string, Kind>;
-  const boardParts = view.props ? await signParts() : null;
-  const waveBoard = boardParts && view.props ? waveSign(boardParts, view.props, view.overlay, kinds, shelfHost, () => { callEarly(battle, BALANCE); }, signal) : null;
-  signal.addEventListener('abort', () => waveBoard?.dispose());
-  // The store, opened from an empty stand: an item bought is on its way (the rules take the purchase).
-  const storeItems = shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; });
-  // (Time stands still while the store is open, the safer default: a choice for the owner. Closed, as it was.)
-  let wasPaused = false;
-  const onStore = (isOpen: boolean) => { if (isOpen) { wasPaused = clock.isPaused; clock.isPaused = true; } else if (!wasPaused && !isLost(battle)) clock.isPaused = false; };
-  const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, { items: storeItems, buy: id => { buy(battle, id); }, onOpen: onStore }, signal);
-  // The picture's own controls (the look view's aircraft window) pick as the cards do.
-  view.listen?.({ pickAsset });
-  /** The fleet's ids as the cards were last made: made again when it changes. */
-  let cardsKey = '';
-  // (The money and the mission's stars are the shelf's ends, src/ui/shelf/shelfEnds.ts: the shelf is the whole HUD
-  // apart from the watch, the owner's brief of 2026-11-28. The kit's counter and objectives card are no longer shown.)
-  // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
-  // Set up after the orders: both take Escape in the capture phase, and a drag's Escape must cancel the drag first.
-  // The graphics panel (G, src/ui/graphicsPanel.ts) and the stats overlay it turns on (src/ui/statsOverlay.ts): the
-  // player's settings put into the picture at once and kept in this browser; set up before the pause panel, so its
-  // Escape closes the graphics panel only.
-  const kept = loadGraphics(), stats = statsOverlay(root);
-  stats.show(kept.stats);
-  let pausedBefore = false;
-  const keep = () => saveGraphics({ rung: view.graphics?.get() ?? kept.rung, stats: stats.isShown });
-  graphicsPanel({
-    get: () => view.graphics?.get() ?? kept.rung,
-    // (What is asked for kept at once: the view holds its old settings until the new ones' pipelines are built.)
-    set: r => { const done = view.graphics?.set(r); saveGraphics({ rung: r, stats: stats.isShown }); return done; },
-    stats: () => stats.isShown,
-    setStats: on => { stats.show(on); keep(); },
-    live: () => { const f = view.graphics?.frameStats(); return { gpuMs: f?.gpuMs ?? null, cpuMs: f?.cpuMs ?? 0, w: canvas.width, h: canvas.height }; },
-    hold: () => { pausedBefore = clock.isPaused; clock.isPaused = true; },
-    release: () => { clock.isPaused = pausedBefore; },
-  }, root, signal);
-  const panel = pausePanel(pauseActionsOf(audio, clock, play.leave), root, signal);
-  // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
-  // wave's strip; in the view's overlay where it has one.
-  const watch = stopwatch(watchModel, status, clock, () => panel.toggle(), signal, [root]);
-  if (view.overlay && hasWatch) watch.attach(view.overlay);
-  if (view.overlay) vignette.attach(view.overlay);
-  if (view.overlay) list.attach(view.overlay);
-  signal.addEventListener('abort', () => { list.dispose(); shelfHost.remove(); });
-  signal.addEventListener('abort', () => watch.dispose());
+  const { orders, lastOrder } = orderPanel({ canvas, ground, view, battle, table: BALANCE, memos, clock, asset, frame: () => ui.frames, columns, signAt: () => sign.at(), signal });
+  // The HUD (src/game/battleHud.ts): the unit shelf and its store, the wave's board, the graphics and pause panels, the
+  // stopwatch and the feedback's motions. Set up after the orders: both take Escape in the capture phase, and a drag's
+  // Escape must cancel the drag first.
+  const hud0 = await mountHud(ctx, { root, status, shelfModel, watchModel, hasWatch, vignette, audio, leave: play.leave, cardsOf, pickAsset, signal });
+  const { waveBoard, watch, stats } = hud0;
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight), { signal });
   // (The window as it is now: the view may have been built behind the sand table at another size, the window resized
   // since, and its cameras' aspects stale: the world stretched and the watch's card off its hit areas.)
   view.resize(innerWidth, innerHeight);
-
-  /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
-  const threatOf = () => {
-    const flightOf = (id: string) => battle.flights.find(f => f.id === id);
-    const placed = (id: string) => { const f = flightOf(id); if (!f) return null; const p = flightAt(f, battle.time); return { to: p, toZ: area.heightAt(p.x, p.y) + flightHeight(f, battle.time) }; };
-    return {
-      aa: battle.vehicles.flatMap(v => { const aa = typeOf(BALANCE, v).aa; if (!aa || v.hp <= 0 || v.along < 0) return []; const p = vehiclePlace(battle, v); return [{ at: { x: p.x, y: p.y }, aa }]; }),
-      tracers: viewDrawsAir ? [] : Object.entries(battle.gunsOn).flatMap(([vid, fid]) => { const v = battle.vehicles.find(w => w.id === vid), t = placed(fid); if (!v || !t) return []; const p = vehiclePlace(battle, v); return [{ from: { x: p.x, y: p.y }, ...t }]; }),
-      missiles: viewDrawsAir ? [] : battle.shots.filter(m => battle.time - m.t < TRAIL_S).flatMap(m => { const f = flightOf(m.flight); const p = f ? flightAt(f, m.t) : null; return p && f ? [{ from: m.from, to: p, toZ: area.heightAt(p.x, p.y) + flightHeight(f, m.t), age: battle.time - m.t }] : []; }),
-      smoke: viewDrawsAir ? [] : battle.flights.filter(f => (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) < 0.5).map(f => ({ track: Array.from({ length: 9 }, (_, k) => { const t = Math.max(f.t0, battle.time - k * 0.5), p = flightAt(f, t); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + flightHeight(f, t) - 5 }; }) })),
-      drawingHeight: orders.isDrawing() ? asset().pass?.height ?? null : null,
-      ringsWhileDrawing: viewDrawsAir && !pageFlags().ring,
-      time: battle.time,
-      groups: marksNow().enemy.group ? memos.groupsOf(frames) : undefined,
-      inWorld: view.marks ? { isDrawing: !!orders.aim() } : undefined,
-      picks: !!weapon().guided || weapon().pattern.shape === 'point',
-      planes: battle.flights.map(f => { const p = drawnFlight(battle, f, battle.time, area.heightAt); return { x: p.x, y: p.y, z: p.z }; }),
-      view: { w: innerWidth, h: innerHeight },
-      outgoing: viewDrawsAir ? [] : [...memos.trails.values()].map(t => ({ track: t.pts.map(p => ({ x: p.x, y: p.y, z: p.z, age: battle.time - p.t })), head: t.ended === null ? t.pts[t.pts.length - 1]! : null, flash: t.ended !== null ? { ...t.pts[t.pts.length - 1]!, age: battle.time - t.ended } : null })),
-    };
-  };
-
-  /** The snapshot's air fields (the missiles, the guns' fire, the anti-aircraft missiles). */
-  const air = airSnapshot(area.heightAt);
-  /** The aircraft leaving after their passes (drawn only; src/game/egress.ts). */
-  const egress = egressTracker(area.heightAt);
-  /** Every hit landed, with its ground height (kept, not made again each frame). */
-  const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
-  /** The feedback's motions: the last frame's model, the assets seen ready in this mission, whether the mission has
-   * ended; a sum's chit starts where the newest money was made, if that is in view. */
-  let lastHud: HudModel | null = null, isEnded = false;
-  /** Stars shown in the objectives in the model's place (the HUD's pictures, window.__strike.stageStars). */
-  let stagedStars: StarView[] | null = null;
-  const met = new Set<string>();
-  const motions = feedback(root);
-  /** A loss shown on the picked asset as if a pass were being drawn (the HUD's pictures, window.__strike.stageForecast). */
-  let stagedLoss: number | null = null;
-  let last = performance.now(), frames = 0;
-  const hook: StrikeHook = {
-    time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => frames, kills: () => battle.kills, isReady: () => isReady(battle, asset(), weapon()),
-    pick: (k: number) => { picked = k; },
-    setMoney: n => { battle.money = n; },
-    shootDown: k => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = 0; },
-    buildingsNear: (x, y, n) => (BALANCE.structures ?? []).filter(st => !battle.fallen[st.index]).map(st => ({ index: st.index, x: st.x, y: st.y, reach: st.reach, d: Math.hypot(st.x - x, st.y - y) })).sort((p, q) => p.d - q.d).slice(0, n).map(({ index, x: sx, y: sy, reach }) => ({ index, x: sx, y: sy, reach })),
-    bringDown: (x, y, radius) => hurtBuildings(BALANCE.structures, battle.wrecks, battle.fallen, battle.time, { x, y }, radius, Number.MAX_SAFE_INTEGER, 1),
-    damageAround: (x, y, radius, left) => (BALANCE.structures ?? []).filter(st => !battle.fallen[st.index] && Math.hypot(st.x - x, st.y - y) < radius + st.reach).map(st => {
-      hurtBuildings([st], battle.wrecks, battle.fallen, battle.time, { x, y }, radius, Math.max(0, st.hp * (1 - left) - (battle.wrecks[st.index] ?? 0)), 1, stageBookOf(battle));
-      return st.index;
-    }),
-    staged: () => memos.stagedOf().map(p => ({ ...p })),
-    fallen: () => memos.fallenOf(),
-    landBurst: (x, y, radius) => { battle.bursts.push({ x, y, t: battle.time, radius }); },
-    hurtVehicles: shares => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).slice(0, shares.length).map((v, k) => { v.hp = Math.round(typeOf(BALANCE, v).hp * shares[k]!); const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; }),
-    hurt: (k, share) => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = Math.max(1, Math.round(a.pass.hp * share)); },
-    stageForecast: loss => { stagedLoss = loss; },
-    playCue: cue => motions.play([cue]),
-    stageStars: stars => { stagedStars = stars; },
-    money: () => battle.money,
-    pickType: (template: string) => { const k = battle.fleet.findIndex(a => (a.template ?? a.id) === template && !isDown(battle, a)); if (k >= 0) picked = k; return k >= 0; },
-    forecastLoss: () => memos.forecast.value?.loss ?? null,
-    airHp: id => battle.airHp[id] ?? 0,
-    hold: () => battle.hold, inside: () => battle.inside,
-    aheadOfLead(seconds = weapon().toImpact) {
-      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
-      if (!lead) return null;
-      // Drawn along the road over the column's place at the impact: 150 m either side of it.
-      const d = lead.along + BALANCE.column.speed * seconds - 3 * BALANCE.column.gap;
-      const p = vehiclePlace(battle, { ...lead, along: d - 150 }), q = vehiclePlace(battle, { ...lead, along: d + 150 });
-      return { a: view.project({ ...p, z: area.heightAt(p.x, p.y) }), b: view.project({ ...q, z: area.heightAt(q.x, q.y) }) };
-    },
-    aaAt(type) {
-      const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && typeOf(BALANCE, w).aa && (!type || w.type === type));
-      if (!v) return null;
-      const p = vehiclePlace(battle, v);
-      return view.project({ ...p, z: area.heightAt(p.x, p.y) });
-    },
-    overAa(seconds) {
-      const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && typeOf(BALANCE, w).aa);
-      if (!v) return null;
-      camera.at = (({ x, y }) => ({ x, y }))(vehiclePlace(battle, v));
-      const d = v.along + BALANCE.column.speed * seconds;
-      const p = vehiclePlace(battle, { ...v, along: d + 200 }), q = vehiclePlace(battle, { ...v, along: d + 290 });
-      return { a: view.project({ ...p, z: area.heightAt(p.x, p.y) }), b: view.project({ ...q, z: area.heightAt(q.x, q.y) }) };
-    },
-    lookAtPlane(dist) {
-      const f = battle.flights[0], fall = battle.falls[battle.falls.length - 1], p = f ? drawnFlight(battle, f, battle.time, area.heightAt) : fall ? { x: fall.x + Math.sin(fall.heading) * fall.speed * 0.6 * Math.min(FALL_S, battle.time - fall.t), y: fall.y + Math.cos(fall.heading) * fall.speed * 0.6 * Math.min(FALL_S, battle.time - fall.t) } : null;
-      if (!p) return false;
-      camera.at = { x: p.x, y: p.y }; camera.dist = dist;
-      return true;
-    },
-    lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
-    lookAtPoint(x, y, dist) { camera.at = { x, y }; camera.dist = dist; },
-    waveCallAt: () => waveBoard?.callAt() ?? null,
-    lookAtEntry(dist) { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return false; camera.at = { x: e[0], y: e[1] }; camera.dist = dist; return true; },
-    screenOf(x, y) { const q = view.project({ x, y, z: area.heightAt(x, y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
-    lastOrder,
-    paraNow: () => { const p = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt); return { time: battle.time, drops: p.drops.map(d => ({ t0: +d.t0.toFixed(1), t1: +d.t1.toFixed(1), fromZ: Math.round(d.from.z), toZ: Math.round(d.to.z), dist: Math.round(Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y)) })), cloths: p.cloths.length, held: p.held.length, strikes: battle.strikes.map(k => ({ at: +k.at.toFixed(1), flight: k.flight ?? null, houses: k.houses ?? null })), flights: battle.flights.map(f => ({ id: f.id, releaseAt: +f.releaseAt.toFixed(1), t0: +f.t0.toFixed(1) })) }; },
-    givePicks(template, n) { const fleet = battle.fleet.filter(q => (q.template ?? q.id) === template); for (const q of fleet) q.weapon = { ...q.weapon, picks: n }; return fleet.length > 0; },
-    stageSmoke(x, y, radius, s) { (battle.smokes ??= []).push({ x, y, radius, t: battle.time, until: battle.time + s }); },
-    stageChute(px, py) { const g = view.groundAt(px, py); if (!g) return false; (battle.chutes ??= []).push({ x: g.x, y: g.y, t: battle.time }); return true; },
-    dropSpot() {
-      const w = weapon(), mid = view.groundAt(innerWidth / 2, innerHeight / 2);
-      if (!w.drop || !mid) return null;
-      const near = (BALANCE.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)).sort((p, q) => Math.hypot(p.x - mid.x, p.y - mid.y) - Math.hypot(q.x - mid.x, q.y - mid.y)).slice(0, 40);
-      for (const sp of near) for (let k = 0; k < 8; k++) {
-        const h = (k * Math.PI) / 4, a = { x: sp.x - Math.sin(h) * 60, y: sp.y - Math.cos(h) * 60 }, b = { x: sp.x + Math.sin(h) * 60, y: sp.y + Math.cos(h) * 60 };
-        if (dropPreview(battle, w, a).every(t => !!t)) { const pa = view.project({ ...a, z: area.heightAt(a.x, a.y) }), pb = view.project({ ...b, z: area.heightAt(b.x, b.y) }); if (pa.isVisible && pb.isVisible) return { a: { x: pa.x, y: pa.y }, b: { x: pb.x, y: pb.y } }; }
-      }
-      return null;
-    },
-    markKinds() {
-      const d = view.marks?.gpu.shapes.image.data as Float32Array | undefined, n: Record<string, number> = {};
-      if (d) for (let k = 0; k < d.length; k += 20) { if (!d[k] && !d[k + 2] && !d[k + 3]) continue; n[d[k]!] = (n[d[k]!] ?? 0) + 1; }
-      return n;
-    },
-    buyNow(id) { const a = BALANCE.assets.find(q => q.id === id); if (!a) return false; battle.arriving.push({ asset: a, at: battle.time }); return true; },
-    leadIn(seconds, aa) { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && (!aa || !!typeOf(BALANCE, w).aa)); if (!v) return null; const p = placeIn(battle, BALANCE, v, seconds); return { x: p.x, y: p.y }; },
-    lookFrom(c) { Object.assign(camera, { at: { ...c.at }, az: c.az, el: c.el, dist: c.dist }); },
-    cameraNow: () => ({ ...camera, at: { ...camera.at } }),
-    standInsUpright: () => (view as { standInsUpright?: () => Promise<{ upright: number; flipped: number }[]> }).standInsUpright?.() ?? Promise.resolve([]),
-    gpuMs: () => (view as { gpuMs?: () => number | null }).gpuMs?.() ?? null,
-    gpuPasses: () => (view as { gpuPasses?: () => Record<string, number> }).gpuPasses?.() ?? {},
-    lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
-    entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
-    positionAt(k) { const p = positionsOf(BALANCE)[k]; if (!p) return null; const q = view.project({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
-    spotAt(id) { const sp = BALANCE.spots?.find(q => q.id === id); if (!sp) return null; const q = view.project({ x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
-    unitsPlaced: () => battle.units.length,
-    unitShots: () => battle.unitShots.length,
-    lastShot: () => { const q = battle.unitShots[battle.unitShots.length - 1], u = q && battle.units.find(w => w.id === q.unit); return q && u ? { weapon: rowOf(BALANCE, u).shot, age: battle.time - q.t } : null; },
-    halted: () => battle.vehicles.filter(v => v.hp > 0 && v.isHalted).length,
-    onMap: () => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).length,
-    coveredAt: () => { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && !isPickable(battle, w)); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
-    strikeLead(template) {
-      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 60), t = BALANCE.assets.find(q => q.id === template);
-      if (!lead || !t) return false;
-      let a = battle.fleet.find(q => (q.template ?? q.id) === template);
-      if (!a) { a = { ...structuredClone(t), id: `${t.id}-busy`, template: t.id }; battle.fleet.push(a); }
-      if (a.pass) battle.airHp[a.id] = a.pass.hp;
-      battle.readyAt[a.id] = 0;
-      battle.rounds[a.id] = { [a.weapon.id]: 99 };
-      const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 160 });
-      return orderStrike(battle, a, a.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y });
-    },
-    dropLine() {
-      const t = BALANCE.assets.find(q => q.weapon.drop);
-      if (!t) return null;
-      let a = battle.fleet.find(q => (q.template ?? q.id) === t.id);
-      if (!a) { a = { ...structuredClone(t), id: `${t.id}-smoke`, template: t.id }; battle.fleet.push(a); }
-      if (a.pass) battle.airHp[a.id] = a.pass.hp;
-      battle.readyAt[a.id] = 0;
-      battle.rounds[a.id] = { [a.weapon.id]: 1 };
-      battle.money = Math.max(battle.money, t.weapon.drop!.cost);
-      const near = (BALANCE.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)).sort((p, q) => Math.hypot(p.x - pos.x, p.y - pos.y) - Math.hypot(q.x - pos.x, q.y - pos.y)).slice(0, 12);
-      for (const sp of near) for (const h of [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) {
-        const from = { x: sp.x - Math.sin(h) * 60, y: sp.y - Math.cos(h) * 60 }, to = { x: sp.x + Math.sin(h) * 60, y: sp.y + Math.cos(h) * 60 };
-        if (!orderStrike(cloneBattle(battle), a, a.weapon, from, to)) continue;
-        camera.at = { x: sp.x, y: sp.y };
-        const p = view.project({ ...from, z: area.heightAt(from.x, from.y) }), q = view.project({ ...to, z: area.heightAt(to.x, to.y) });
-        return { a: { x: p.x, y: p.y }, b: { x: q.x, y: q.y } };
-      }
-      return null;
-    },
-    fadeFrom(color, seconds) {
-      if (!view.crossFade) return false;
-      const rt = new THREE.RenderTarget(Math.max(1, canvas.width), Math.max(1, canvas.height)), r = gpu.renderer, was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha();
-      rt.texture.colorSpace = THREE.SRGBColorSpace;
-      // (Filled with the colour as the screen shows it, as the table's last frame is: its components unconverted.)
-      r.setRenderTarget(rt); r.setClearColor(new THREE.Color().setHex(color, THREE.LinearSRGBColorSpace), 1); r.clear(); r.setRenderTarget(was); r.setClearColor(clear, alpha);
-      view.crossFade(rt, seconds);
-      return true;
-    },
-    called: () => battle.called.length,
-    watchParts: () => watch.partsOnScreen(),
-    watchShown: on => watch.setShown(on),
-    lookAtLead() {
-      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
-      if (lead) { const p = vehiclePlace(battle, lead); camera.at = { x: p.x, y: p.y }; }
-    },
-  };
+  /** This frame's marks (src/game/battleMarks.ts). */
+  const drawMarks = marksDrawer(ctx, { ground, overlay, orders, columns, sign, vignette, watch, waveBoard, memos, frames: () => ui.frames, viewDrawsAir, positionInWorld });
+  /** This frame's snapshot for the picture and the audio (src/game/battleSnapshot.ts). */
+  const snapshotOf = snapshotMaker(ctx, memos);
+  // The test hook (window.__strike, src/game/strikeHook.ts): the checks' and the shot tools' reads and stagings.
+  const hook = strikeHook(ctx, { memos, motions: hud0.motions, waveBoard, watch, lastOrder, frames: () => ui.frames });
   window.__strike = hook;
-  /** The frame asked for, whether the battle has ended (its frames and its prepaint then do nothing), and what settles
-   * `begun`. */
-  let frameId = 0, isOver = false, onBegun = () => {};
-  /** The last picture the audio heard: heard once more with nothing in it as the battle ends, so its engines stop. */
-  let heard: Parameters<typeof audio.hear>[0] | null = null;
-  const begun = new Promise<void>(r => { onBegun = r; });
-  /** The first frame: the scene drawn at the battle's start, its clock not run until the HUD has been painted once
-   * (prepaint). */
-  let isFirst = true;
-  /** The checks' fast clock (?testSpeed=N): fast play runs at N instead of the player's ×4, so a check's battles left
-   * to be lost end sooner. Never on the watch nor the keys: the clock's speed stays ×4, only its frames are stretched. */
-  const testFast = pageFlags().testSpeed;
-  const frame = (now: number) => {
-    if (isOver) return;
-    // (The stats overlay round the whole frame: the rules' steps, the picture, the HUD.)
-    stats.begin();
-    const dt = Math.min(0.25, (now - last) / 1000);
-    last = now;
-    // The battle stops where it is lost: the position fallen, the clock held.
-    if (isLost(battle)) clock.isPaused = true;
-    const n = isFirst ? 0 : frameSteps(clock, testFast && clock.speed === SPEEDS[1] ? (dt * testFast) / SPEEDS[1] : dt);
-    for (let k = 0; k < n; k++) {
-      step(battle, BALANCE);
-      // A mission ends on its outcome: the clock held, the result screen up.
-      if (ending?.afterStep(BALANCE)) { clock.isPaused = true; isEnded = true; break; }
-    }
-    input.keyPan(dt);
-    const theirs = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, side: 'theirs' as const, isCovered: !isPickable(battle, v), x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, BALANCE, v), number: numberOf(v), health: v.hp / typeOf(BALANCE, v).hp, body: BALANCE.column.body }; });
-    // Our ground units in place (by their row's model), facing out of their spot's entrance.
-    // (A row without a model, the paratroopers in their house, draws no unit: nothing of ours stands in the open.)
-    const ours = battle.units.filter(u => battle.time >= u.readyAt && rowOf(BALANCE, u).model).map(u => { const r = rowOf(BALANCE, u), sp = BALANCE.spots!.find(q => q.id === u.spot)!; return { id: u.id, type: r.model, side: 'ours' as const, x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y), heading: sp.heading, turret: 0, gun: 0, speed: 0, number: 0, health: u.hp / r.hp, body: BALANCE.column.body }; });
-    const units = [...theirs, ...ours];
-    const prepared = (BALANCE.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ id: sp.id, x: sp.x, y: sp.y, heading: sp.heading, isEmpty: isFree(battle, sp.id) }));
-    const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
-    if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
-    // An aircraft shot down falls for FALL_S, on along its heading, nose down to the ground (a plain shape for now).
-    // (From where the picture drew it when it was hit: src/game/drawnPass.ts.)
-    const leaving = egress.of(battle);
-    const falling = battle.falls.filter(f => battle.time - f.t < FALL_S).map((f, k) => {
-      const from = egress.fallFrom(f), age = battle.time - f.t, d = f.speed * 0.6 * age, x = from.x + Math.sin(from.heading) * d, y = from.y + Math.cos(from.heading) * d, g = area.heightAt(x, y);
-      return { id: `fall${k}`, asset: f.asset, model: modelOf(battle, f.asset), x, y, z: g + from.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: from.heading, health: 0 };
-    });
-    const aircraft = [...falling, ...leaving, ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
-    const hud = hudModel(battle, BALANCE, { picked, isDrawing: orders.isDrawing() || stagedLoss !== null, forecastLoss: stagedLoss ?? memos.forecast.value?.loss ?? null, isEnded }, clock);
-    // The mission's stars, live from its tally (src/game/starView.ts).
-    hud.stars = ending?.stars() ?? [];
-    // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
-    const positions = positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
-    const para = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt);
-    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: memos.unitShotsOf(), fallen: memos.fallenOf(), staged: memos.stagedOf(), bridges: memos.bridgesOf(), bridgesDown: battle.bridgesDown, crossings: memos.crossingsOf(), hud, para };
-    view.draw(snapshot);
-    // The marks in the world begun again: the overlay's builders below add theirs, the view's next draw sends them.
-    view.marks?.begin();
-    // The audio hears what the picture is handed (src/audio/audio.ts): it decides nothing.
-    if (radioWatch && play.mission && n > 0) audio.radio(radioEvents(radioWatch, battle, BALANCE, play.mission), play.mission.id);
-    audio.hear(snapshot);
-    heard = snapshot;
-    // The next wave marked where it comes in (src/ui/waveSign.ts), not by the economy's chip: its road's way in.
-    const road = battle.routes[battle.sent % battle.routes.length]?.pts, inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
-    const wave = hud.next ? { ...hud.next, along: { x: inward.x / (Math.hypot(inward.x, inward.y) || 1), y: inward.y / (Math.hypot(inward.x, inward.y) || 1) } } : null;
-    // The overlay: the economy's marks, then the marks
-    // over the scene in the look of the style in use (src/ui/marks.ts), in one group: one glow, where the machine is
-    // known to be strong (the look's rung, read as it moves).
-    syncGfx();
-    const scene = { ...ground, az: () => camera.az };
-    waveBoard?.update({ ...scene, metresPerPx: p => view.metresPerPx(p) }, wave, performance.now() / 1000, view.marks, view.undrain ? { sat: view.undrain.sat.value, gain: view.undrain.gain.value } : undefined);
-    const boards = `${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}`;
-    // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
-    const positionsSvg = positions.map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
-    if (view.marks && positions[0] && wantsMarksSample()) marksSample(view.marks, ground, positions[0]);
-    // (The call aimed, worked out every frame on every view: its forecast is the HUD's loss to come.)
-    const aim = orders.aim();
-    if (view.marks) {
-      const now = performance.now(), e = marksNow().enemy, inks = { enemy: e.rgb, gun: e.gun, missile: e.missile };
-      const context = { ...ground, metresPerPx: (q: { x: number; y: number; z: number }) => view.metresPerPx(q), watch: () => watchBox(watch.partsOnScreen()) };
-      // (A drop hits no vehicle: its call lights houses, not the columns' strips.)
-      const drop = weapon().drop;
-      // The enemy's groups' bands under the rest (src/ui/groupMarks.ts), then the calls' patterns: the columns' ghosts
-      // added after them lie over them, both whole.
-      groupMarks(view.marks, context, memos.groupsOf(frames), marksNow(), !!weapon().guided || weapon().pattern.shape === 'point', !!aim, now);
-      orders.world(view.marks);
-      columns.draw(view.marks, context, columnsOf(battle, BALANCE, aim?.inS ?? columns.inS()), aim && !drop ? columnAimOf(aim) : null, inks, now);
-      if (aim && drop) dropMarks(view.marks, context, dropViewOf(aim, weapon(), battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
-      // The drop's ground while the C-130 is picked: warm near a free roof (its teams' glide less the scatter), fading in.
-      fieldOn = Math.max(0, Math.min(1, fieldOn + (drop ? 1 : -1) * (now - (fieldAt || now)) / FIELD_FADE_MS));
-      fieldAt = now;
-      view.showField?.(fieldOn);
-      if (drop && fieldOn > 0) view.marks.setField((BALANCE.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)), Math.max(0, drop.glide - weapon().scatter));
-      heldMarks(view.marks, context, heldOf(battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
-      const threat = aim ? signThreatOf(aim, battle, BALANCE) : null;
-      sign.draw(view.marks, context, threat, inks, now);
-      // The aircraft being hit beside the "!" (its tier from the loss over what it has left), a pale halo under it.
-      const left = battle.airHp[asset().id] ?? asset().pass?.hp ?? 1;
-      vignette.update(threat && aim?.pass ? modelOf(battle, asset().id) ?? null : null, threat && aim?.pass ? tierOf(aim.pass.loss, left) : null, sign.at(), now);
-      const v = vignette.box;
-      if (v) view.marks.screen.disc({ x: v.x + v.w / 2, y: v.y + v.h / 2 }, v.w * 0.62, { rgb: '240,236,226', alpha: 0.7, metres: v.w * 1.24, keep: true });
-      // The call's countdowns, the cursor's ring and chip last, over the rest.
-      orders.over(view.marks);
-    }
-    overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}`)}</svg>`;
-    const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
-    if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
-    if (stagedStars) Object.assign(hud, { stars: stagedStars });
-    list.update(hud.assets, { money: hud.money, stars: hud.stars, shop: hud.shop, turnarounds: cardsOf().map(a => (battle.fleet.includes(a) ? rearmOf(battle, a) : undefined)), stands: BALANCE.fleet?.stands });
-    memos.keepTrails();
-    // No words: the time, a pause sign, the speed.
-    watch.update(battle.time, isLost(battle), hud);
-    panel.update(clock.isPaused);
-    // The moments the HUD answers with a motion (src/game/hudCues.ts), played once each.
-    motions.play(cuesOf(lastHud, hud, met));
-    lastHud = hud;
-    frames++;
-    if (isFirst) {
-      // The battle's first step only once the HUD is painted: its first raster held the first frames of play by about
-      // 300 ms (the look's file, 2026-11-26), now spent before the clock runs, the view's frame timing started after it.
-      isFirst = false;
-      onBegun();
-      void prepaint().then(() => {
-        if (isOver) return;
-        view.restartTiming?.(); last = performance.now(); frameId = requestAnimationFrame(frame);
-        // The HUD painted once: it arrives once the dive has landed.
-        void landed.then(() => { if (!isOver) hudArrive(); });
-      });
-      stats.end();
-      return;
-    }
-    const counts = view.graphics?.frameStats();
-    if (counts) stats.sample(counts);
-    stats.end();
-    frameId = requestAnimationFrame(frame);
-  };
-  // (The view's timing and its quality choice started afresh before the first frame: on the one-page game's "again" the
-  // view last drew the battle before, behind its result, and the first frame read as some 4 s long stepped the rung
-  // down; the next rung's shaders, never warmed, stepped it down again, to rung 4, the first "again" taking 30 s.)
-  view.restartTiming?.();
-  frameId = requestAnimationFrame(frame);
-  return {
-    begun,
-    camera: () => ({ ...camera, at: { ...camera.at } }),
-    end() {
-      if (!isOver) {
-        isOver = true;
-        cancelAnimationFrame(frameId);
-        scope.abort();
-        root.remove();
-        status.remove();
-        if (isOwnView) view.dispose();
-        if (heard) audio.hear(Object.fromEntries(Object.entries(heard).map(([k, v]) => [k, Array.isArray(v) ? [] : v])) as typeof heard);
-        if (window.__strike === hook) delete window.__strike;
-      }
-      return { camera: { ...camera, at: { ...camera.at } } };
-    },
-  };
-}
-
-/** The HUD painted once (the first-frame freeze, 2026-11-26: the browser's first raster of the HUD's page cost about
- * 300 ms on the GPU's own thread, holding the picture): the loading screen gone (look/game.html takes it away after the
- * picture's first frame, and what it covers is not painted), every picture of the HUD decoded (the cards' portraits,
- * the tray's, the plates), its faces loaded, then PREPAINT_FRAMES frames painted. At most PREPAINT_MS in all. */
-async function prepaint(): Promise<void> {
-  const until = performance.now() + PREPAINT_MS, nextFrame = () => new Promise(r => requestAnimationFrame(r));
-  while (document.getElementById('loading') && performance.now() < until) await nextFrame();
-  await Promise.race([
-    Promise.all([...document.querySelectorAll('img')].map(i => i.decode().catch(() => undefined))).then(() => document.fonts.ready),
-    new Promise(r => setTimeout(r, Math.max(0, until - performance.now()))),
-  ]);
-  for (let k = 0; k < PREPAINT_FRAMES; k++) await nextFrame();
+  // The frame loop (src/game/battleLoop.ts): the rules stepped, the picture drawn and heard, the marks and the HUD; and
+  // the battle's end, which leaves the page as it found it but for the world.
+  return startLoop(ctx, {
+    ending, orders, memos, keyPan: dt => input.keyPan(dt), stats, snapshotOf, drawMarks, hud: hud0, audio, landed, hook,
+    radio: radioWatch && play.mission ? (mission => () => audio.radio(radioEvents(radioWatch, battle, BALANCE, mission), mission.id))(play.mission) : null,
+    teardown: () => { scope.abort(); root.remove(); status.remove(); if (isOwnView) view.dispose(); },
+  });
 }
 

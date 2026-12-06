@@ -75,5 +75,35 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     `dataFiles.ts` for the outer loop), and a test case if it names another file's rows.
   - Left for its owner: `src/audio/blast.ts` still casts `balance.json` (the Sound lane's file). It can call
     `loadBalance`.
+- **Done (2026-12-06, the code review's Wave 1, Game lane):** `src/game/app.ts` taken apart. #456 (C8), #461 (C9) and
+  #467 (C10) landed one at a time; C11–C13, C17 and C18 came as one PR (the owner's rule for Wave 1's rest).
+  - **`runBattle` is a 77-line composition.** Each part of a battle has its own file in `src/game/`:
+    - `battleCtx.ts`: `BattleCtx`, what every part may read (battle, table, area, view, clock, camera, gpu), and
+      `BattleUi`, the few page values the parts change (`picked`, `stagedLoss`, `stagedStars`, `frames`). It also
+      holds `groundOf`, `pickedAsset`, `cardsIn` and `pickIn`.
+    - `battleSetup.ts`: the battle's layers, `layBattle` (routes, spots, buildings, `?cash`), the models it loads,
+      and `landedOf`.
+    - `battleMemos.ts`: what is worked out from the battle and kept until it changes (forecasts, groups, trails,
+      bridges, fallen and staged buildings, unit shots). It uses `memoOn`: ask `holds(key)` and `keep` a new value
+      only when it doesn't hold, so no closure is made per frame.
+    - `orderPanel.ts`: the `listenOrders` wiring.
+    - `battleHud.ts`: the shelf, store, wave board, panels, stopwatch and motions, plus `update(hud)` each frame.
+    - `battleSnapshot.ts`: the view's snapshot (`snapshotMaker`, `POSITION_ID`).
+    - `battleMarks.ts`: the marks and the threat overlay.
+    - `battleLoop.ts`: the frame, prepaint and `end()`.
+    - `strikeHook.ts` and `strikeHookTypes.ts`: `window.__strike`.
+    - `pageFlags.ts`: every address switch, read once.
+  - **A new HUD part, mark, snapshot field or hook member goes in its part's file,** plus at most one line in
+    `runBattle`. A part takes the narrow `Pick<BattleCtx, ...>` it needs and its own `parts` object. Page state goes
+    in `BattleUi`, never in a closure `let` in `runBattle`.
+  - **The radio** is split under `src/game/radio/` (events, grouping, flight, controller). `radioEvents.ts` keeps the
+    watcher and re-exports what its importers read.
+  - **The sand table's controls** live in `tableControls.ts` (their shared state is one object), and the place
+    helpers in `places.ts`. `outerLoop.showChapter` is 21 lines.
+  - **Traps:**
+    - `FALL_S` lives in `egress.ts`, next to the falls.
+    - `strikeHook.ts` imports `three/webgpu` (for `fadeFrom`), so keep it out of pure tests.
+    - The frame's allocations are the same as before the split, which still means some per frame: making the
+      snapshot and the overlay allocation-free is separate work.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.
