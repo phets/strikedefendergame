@@ -9,12 +9,12 @@
  */
 import type { Object3D } from 'three/webgpu';
 import { frameSteps, newClock, SPEEDS } from '../rules/clock';
-import { isFree, placesNear, PLACE_REACH, rowOf } from '../rules/ground';
+import { isFree, placesNear, PLACE_REACH } from '../rules/ground';
 import { structuresOf } from '../rules/buildings';
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
-import { positionsOf, isPickable, isLost, newBattle, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec } from '../rules/battle';
+import { positionsOf, isLost, newBattle, isDown, modelOf, buy, shopOf, routesOf, step, typeOf, vehiclePlace, type AssetSpec } from '../rules/battle';
 import { battleRoutes, routesOnGround } from '../rules/mission';
 import { sharedShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf } from './hudCues';
@@ -42,7 +42,6 @@ import { groupMarks } from '../ui/groupMarks';
 import { threatSign } from '../ui/threatSign';
 import { hitVignette, loadHitVignette, tierOf } from '../ui/hitVignette';
 import { columnsOf } from './columns';
-import { paraOf } from './paraView';
 import { columnAimOf, dropViewOf, heldOf, signThreatOf, watchBox } from './aimView';
 import { dropMarks, heldMarks } from '../ui/dropMarks';
 import { loadFaces, loadPictures, sharedAtlas } from '../render/marks/faces';
@@ -50,8 +49,6 @@ import { portraitOf, portraitsReady } from '../render/cards/portraits';
 import { loadArea } from './loadArea';
 import { beginPlay } from './outerLoop';
 import { openingCamera } from './opening';
-import { airSnapshot } from './airSnapshot';
-import { egressTracker, FALL_S, flightPoseOf } from './egress';
 import { drawnFlight } from './drawnPass';
 import type { CameraState, PositionPose, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
@@ -67,9 +64,8 @@ import { battleMemos } from './battleMemos';
 import { orderPanel } from './orderPanel';
 import { pickedAsset, type BattleCtx, type BattleUi } from './battleCtx';
 import { strikeHook } from './strikeHook';
+import { POSITION_ID, snapshotMaker } from './battleSnapshot';
 
-/** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
-const POSITION_ID = 'p0';
 
 /** The page shown where WebGPU is missing. */
 function showNoWebGpu(): void {
@@ -301,17 +297,13 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
     };
   };
 
-  /** The snapshot's air fields (the missiles, the guns' fire, the anti-aircraft missiles). */
-  const air = airSnapshot(area.heightAt);
-  /** The aircraft leaving after their passes (drawn only; src/game/egress.ts). */
-  const egress = egressTracker(area.heightAt);
-  /** Every hit landed, with its ground height (kept, not made again each frame). */
-  const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
   /** The feedback's motions: the last frame's model, the assets seen ready in this mission, whether the mission has
    * ended; a sum's chit starts where the newest money was made, if that is in view. */
   let lastHud: HudModel | null = null, isEnded = false;
   const met = new Set<string>();
   const motions = feedback(root);
+  /** This frame's snapshot for the picture and the audio (src/game/battleSnapshot.ts). */
+  const snapshotOf = snapshotMaker(ctx, memos);
   let last = performance.now(), frames = 0;
   // The test hook (window.__strike, src/game/strikeHook.ts): the checks' and the shot tools' reads and stagings.
   const hook = strikeHook(ctx, { memos, motions, waveBoard, watch, lastOrder, frames: () => frames });
@@ -343,29 +335,10 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
       if (ending?.afterStep(BALANCE)) { clock.isPaused = true; isEnded = true; break; }
     }
     input.keyPan(dt);
-    const theirs = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, side: 'theirs' as const, isCovered: !isPickable(battle, v), x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, BALANCE, v), number: numberOf(v), health: v.hp / typeOf(BALANCE, v).hp, body: BALANCE.column.body }; });
-    // Our ground units in place (by their row's model), facing out of their spot's entrance.
-    // (A row without a model, the paratroopers in their house, draws no unit: nothing of ours stands in the open.)
-    const ours = battle.units.filter(u => battle.time >= u.readyAt && rowOf(BALANCE, u).model).map(u => { const r = rowOf(BALANCE, u), sp = BALANCE.spots!.find(q => q.id === u.spot)!; return { id: u.id, type: r.model, side: 'ours' as const, x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y), heading: sp.heading, turret: 0, gun: 0, speed: 0, number: 0, health: u.hp / r.hp, body: BALANCE.column.body }; });
-    const units = [...theirs, ...ours];
-    const prepared = (BALANCE.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ id: sp.id, x: sp.x, y: sp.y, heading: sp.heading, isEmpty: isFree(battle, sp.id) }));
-    const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
-    if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
-    // An aircraft shot down falls for FALL_S, on along its heading, nose down to the ground (a plain shape for now).
-    // (From where the picture drew it when it was hit: src/game/drawnPass.ts.)
-    const leaving = egress.of(battle);
-    const falling = battle.falls.filter(f => battle.time - f.t < FALL_S).map((f, k) => {
-      const from = egress.fallFrom(f), age = battle.time - f.t, d = f.speed * 0.6 * age, x = from.x + Math.sin(from.heading) * d, y = from.y + Math.cos(from.heading) * d, g = area.heightAt(x, y);
-      return { id: `fall${k}`, asset: f.asset, model: modelOf(battle, f.asset), x, y, z: g + from.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: from.heading, health: 0 };
-    });
-    const aircraft = [...falling, ...leaving, ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
     const hud = hudModel(battle, BALANCE, { picked: ui.picked, isDrawing: orders.isDrawing() || ui.stagedLoss !== null, forecastLoss: ui.stagedLoss ?? memos.forecast.value?.loss ?? null, isEnded }, clock);
     // The mission's stars, live from its tally (src/game/starView.ts).
     hud.stars = ending?.stars() ?? [];
-    // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
-    const positions = positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
-    const para = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt);
-    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: memos.unitShotsOf(), fallen: memos.fallenOf(), staged: memos.stagedOf(), bridges: memos.bridgesOf(), bridgesDown: battle.bridgesDown, crossings: memos.crossingsOf(), hud, para };
+    const snapshot = snapshotOf(hud), positions = snapshot.positions;
     view.draw(snapshot);
     // The marks in the world begun again: the overlay's builders below add theirs, the view's next draw sends them.
     view.marks?.begin();
