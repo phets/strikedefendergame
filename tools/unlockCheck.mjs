@@ -8,14 +8,13 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { AWAKE_FLAGS, launchBrowser } from './lib/lookPage.mjs';
 
 /** The longest the beat may take to start once asked for, ms, and the longest frame meanwhile, ms. */
 const BEAT_MS = 300, WAIT_FRAME_MS = 100;
 const file = resolve(process.argv[2] ?? 'dist/strikedefendergame-look.html');
 if (!existsSync(file)) throw new Error(`unlockCheck: ${file} missing (smoke:owner builds it)`);
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const browser = await launchBrowser(AWAKE_FLAGS);
 const won = { won: true, stars: [true, true, true], bestKills: 10 };
 /** The chapters unlocked: its seat, its name and the save it starts from (null: a fresh one). */
 const CASES = [
