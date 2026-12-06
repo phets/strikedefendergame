@@ -37,9 +37,9 @@ export interface Relief {
   mesh: THREE.Mesh; w: number; d: number; top: number; scale: number; cut: Cut;
   /** The lowest ground of the cut, m (the model's foot). */
   low: number;
-  /** A place of the ground (m east, m north) on the model, `lift` above its surface; `ex` the heights' raise
+  /** A place of the ground (m east, m north) on the model, `lift` above its surface; `exaggeration` the heights' raise
    * (EXAGGERATION as built). */
-  at(x: number, y: number, lift?: number, ex?: number): THREE.Vector3;
+  at(x: number, y: number, lift?: number, exaggeration?: number): THREE.Vector3;
 }
 
 /** Gunzips bytes. */
@@ -130,7 +130,7 @@ export async function makeRelief(id: string, places: readonly [number, number][]
   const mesh = new THREE.Mesh(geo, top);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.add(sides(pos, skirt, q));
-  return { roads: a.roads, mesh, w, d, low, top: (high - low) * scale * EXAGGERATION, scale, cut, at: (x, y, lift = 0, ex = EXAGGERATION) => new THREE.Vector3(((x - cut.x0) / mw) * w - w / 2, (hAt(x, y) - low) * scale * ex + lift, ((cut.y1 - y) / mh) * d - d / 2) };
+  return { roads: a.roads, mesh, w, d, low, top: (high - low) * scale * EXAGGERATION, scale, cut, at: (x, y, lift = 0, exaggeration = EXAGGERATION) => new THREE.Vector3(((x - cut.x0) / mw) * w - w / 2, (hAt(x, y) - low) * scale * exaggeration + lift, ((cut.y1 - y) / mh) * d - d / 2) };
 }
 
 /** The relief's top's mark in the table chain's albedo target's alpha: halfway (an opaque surface writes its opacity, 1,

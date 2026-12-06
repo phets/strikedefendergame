@@ -20,7 +20,7 @@ import { ROUTES } from './chapterPlaces';
 
 /** A mission's flag: its group (in the relief's frame), its pennant's painting, its pennant's middle (for the hit
  * area), its scale, and its roads to the position (in the relief's frame). */
-export interface Flag { tile: MissionTile; group: THREE.Group; pennant: Painted; knob: THREE.Mesh; hit: THREE.Object3D; s: number; roads: THREE.CatmullRomCurve3[]; camera: CameraState | null }
+export interface Flag { tile: MissionTile; group: THREE.Group; pennant: Painted; knob: THREE.Mesh; hit: THREE.Object3D; scale: number; roads: THREE.CatmullRomCurve3[]; camera: CameraState | null }
 
 /** A pennant's painting: its number, its name, its stars; on blue, cerise or grey, a padlock while locked. */
 export function drawPennant(p: Pen, t: MissionTile, picked: boolean): void {
@@ -49,7 +49,7 @@ export function plantFlags(m: ChapterModel, balances: Map<string, Balance>, reli
   for (const [k, { t, q, where }] of sites.entries()) {
     const routes = q ? ROUTES.get(t.id) ?? ROUTES.set(t.id, routesOf(graph, q)).get(t.id)! : [], { side: sd, level } = stances[k]!;
     const h = FAN.pole + level * FAN.step;
-    const s = 1, group = new THREE.Group(), pennant = paint(512, 190, p => drawPennant(p, t, false));
+    const group = new THREE.Group(), pennant = paint(512, 190, p => drawPennant(p, t, false));
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, h, 6), new THREE.MeshStandardMaterial({ color: 0x1a1a18, roughness: 0.5 }));
     pole.position.y = h / 2; pole.castShadow = true;
     const cloth = face(0.26, 0.096, pennant.texture);
@@ -63,7 +63,7 @@ export function plantFlags(m: ChapterModel, balances: Map<string, Balance>, reli
     table.add(group);
     const roads = routes.map(r => new THREE.CatmullRomCurve3(r.pts.filter((_, k) => k % 2 === 0 || k === r.pts.length - 1).map(([x, y]) => relief.at(x, y, 0.006)), false, 'centripetal'));
     const camera = q && routes.length ? openingCamera(q, routes, missions[t.id]?.look?.camera) : null;
-    flags.set(t.id, { tile: t, group, pennant, knob, hit, s, roads, camera });
+    flags.set(t.id, { tile: t, group, pennant, knob, hit, scale: 1, roads, camera });
   }
   return flags;
 }

@@ -28,7 +28,7 @@ export function createTableTrips(p: TableParts) {
   let preparing: Promise<void> | null = null;
   /** The room, its post chain, its tables' hit areas and the focused seat's table built. */
   const build = async () => {
-    const renderer = p.rd.renderer, room = st.room = await buildRoom(st.seats, st.missions, st.b, renderer.shadowMap.enabled, ktx2Loader(renderer));
+    const renderer = p.rd.renderer, room = st.room = await buildRoom(st.seats, st.missions, st.balance, renderer.shadowMap.enabled, ktx2Loader(renderer));
     room.status(p.seats.statusLines());
     p.rd.buildChain({ room, camera, worldHolder: p.world.holder, worldCam: p.world.cam, isWorldDue: p.world.isDue });
     p.hitLayer.clear();
@@ -39,7 +39,7 @@ export function createTableTrips(p: TableParts) {
   /** The room's textures sent and its shaders made, a slice a frame, off the screen (prepare(), and the page's first
    * table behind the loading screen). */
   const warmRoom = async () => {
-    const room = st.room, scene = st.s;
+    const room = st.room, scene = st.scene;
     if (!room || !p.rd.pipeline || !scene) return;
     p.rig.jumpTo(overview(camera.aspect, room.x(st.at)));
     scene.show(modelAt(st), st.picked, st.nowS); scene.lamp('dark');
@@ -50,7 +50,7 @@ export function createTableTrips(p: TableParts) {
   const dive = (id: string) => new Promise<Handover | null>(done => {
     // (The dive's frames the table's alone: the rest of the warm-up stopped, the battle's rung as it was.)
     p.world.stopMore();
-    const scene = st.s, f = scene?.flags.get(id);
+    const scene = st.scene, f = scene?.flags.get(id);
     if (!scene || !f?.camera || !openMission(st, id) || st.busy) { done(null); return; }
     st.busy = true; st.picked = id; st.kept = null;
     // (The battle's own panel from here: src/game/app.ts.)
@@ -88,7 +88,7 @@ export function createTableTrips(p: TableParts) {
     const opened = p.seats.takeOn(o);
     if (!st.room) await build();
     st.busy = false; st.kept = null; st.view = 'table';
-    const back = st.played && st.s!.flags.get(st.played) ? st.played : null;
+    const back = st.played && st.scene!.flags.get(st.played) ? st.played : null;
     st.picked = back ?? modelAt(st).missions.find(t => t.isNext)?.id ?? st.picked;
     st.focused = st.picked;
     p.seats.show(modelAt(st));
@@ -101,7 +101,7 @@ export function createTableTrips(p: TableParts) {
   /** From where the battle's camera ended (`o.from`), out to the mission's flag: the dive backwards; then the unlocking
    * of seat `opened` (-1: none), then `o.next` started where given. */
   const riseOut = (o: TableOpening, opened: number) => {
-    const scene = st.s!, next = o.next, { input } = p;
+    const scene = st.scene!, next = o.next, { input } = p;
     p.rig.jumpTo(onTable(scene, o.from, 1));
     // (The screen's time brought to now before the move starts: it only moves when a frame is drawn, and it stood where
     // the dive left it, so after the rebuild the pull-out counted as long over and its first frame was the flag's.)
@@ -138,11 +138,11 @@ export function createTableTrips(p: TableParts) {
       st.isDrawing = false;
       p.root.style.display = 'none';
       p.hitLayer.clear();
-      if (st.s) freeScene(st.s.group);
+      if (st.scene) freeScene(st.scene.group);
       if (st.room) { freeScene(st.room.scene); freeScene(st.room.haze); }
       p.rd.dispose();
       p.seats.drop();
-      st.s = null; st.room = null; p.rig.drop();
+      st.scene = null; st.room = null; p.rig.drop();
     },
   };
 }

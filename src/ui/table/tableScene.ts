@@ -73,9 +73,9 @@ export interface TableScene {
   show(m: ChapterModel, picked: string | null, t: number): void;
   /** Moves what moves at time `t`, s. */
   update(t: number): void;
-  /** Sets the relief's heights to `ex` times the real (EXAGGERATION as built; 1 at the end of the dive, the battle's),
+  /** Sets the relief's heights to `exaggeration` times the real (EXAGGERATION as built; 1 at the end of the dive, the battle's),
    * the flags, the yarn and the marks faded out below `fade` (0 to 1). */
-  flatten(ex: number, fade: number): void;
+  flatten(exaggeration: number, fade: number): void;
   /** The world place of a point of the relief's frame. */
   world(v: THREE.Vector3): THREE.Vector3;
   /** The start key's lamp (its ring): dark while the picked mission's world is built, lit once it is ready, blinking
@@ -85,12 +85,12 @@ export interface TableScene {
   dressed(u: number): void;
 }
 
-/** The sand table of chapter `c` (its missions in `missions`, the table `b` they are laid over) drawn first with
+/** The sand table of chapter `c` (its missions in `missions`, the table `balance` they are laid over) drawn first with
  * model `m`. */
-export async function buildTable(c: Chapter, missions: Readonly<Record<string, Mission>>, b: Balance, m: ChapterModel): Promise<TableScene> {
+export async function buildTable(c: Chapter, missions: Readonly<Record<string, Mission>>, balance: Balance, m: ChapterModel): Promise<TableScene> {
   // (Everything the table shows goes into one group: `scene` below is that group.)
   const scene = new THREE.Group();
-  const balances = balancesOf(c, missions, b), places = placesOf(balances);
+  const balances = balancesOf(c, missions, balance), places = placesOf(balances);
   const relief = await makeRelief(c.area, places, TABLE.relief, 0x5a5548), table = new THREE.Group();
   table.position.set(0, TABLE.top + 0.03, TABLE.reliefZ);
   const plinth = box(TABLE.relief + 0.08, 0.03, relief.d + 0.08, 0x1d1c19, { r: 0.006 });
@@ -187,7 +187,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
    * is a grain pass and an upload, about 0.1 s in all, which held the way back's first frame). */
   const shown = new Map<string, string>();
   const once = (name: string, what: unknown, paint: () => void) => { const key = JSON.stringify(what); if (shown.get(name) !== key) { shown.set(name, key); paint(); } };
-  const w3 = new THREE.Vector3(), p3 = new THREE.Vector3(), q3 = new THREE.Vector3();
+  const tmpLookAt = new THREE.Vector3(), tmpOnRoad = new THREE.Vector3(), tmpAhead = new THREE.Vector3();
   let heldAt = NaN;
   const self: TableScene = {
     group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate }, tree,
@@ -204,8 +204,8 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         if (!f) continue;
         f.tile = tile;
         const isPicked = tile.id === pick;
-        f.s = isPicked ? 1.35 : 1;
-        f.group.scale.setScalar(f.s);
+        f.scale = isPicked ? 1.35 : 1;
+        f.group.scale.setScalar(f.scale);
         once(`flag ${tile.id}`, [tile, isPicked], () => f.pennant.redraw(p => drawPennant(p, tile, isPicked)));
         (f.knob.material as THREE.MeshStandardMaterial).color.set(!tile.isOpen ? 0x6d6c63 : isPicked ? INK.cerise : INK.blue);
       }
@@ -254,9 +254,9 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         s.tank.visible = !!road;
         if (!road) return;
         const u = (((t - startedAt) / 24 + s.phase) % 0.7 + 0.7) % 0.7;
-        road.getPointAt(u, p3); road.getPointAt(Math.min(1, u + 0.01), q3);
-        s.tank.position.copy(p3);
-        s.tank.lookAt(w3.copy(p3).multiplyScalar(2).sub(q3).add(table.position));
+        road.getPointAt(u, tmpOnRoad); road.getPointAt(Math.min(1, u + 0.01), tmpAhead);
+        s.tank.position.copy(tmpOnRoad);
+        s.tank.lookAt(tmpLookAt.copy(tmpOnRoad).multiplyScalar(2).sub(tmpAhead).add(table.position));
       });
       tree?.update(t);
       const grown = tree?.grown() ?? 0, up = treeAt ? shelf.get(treeAt) : undefined;
@@ -271,10 +271,10 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         hold(s, s === up, t, heldDt);
       }
     },
-    flatten(ex, fade) {
-      relief.mesh.scale.y = ex / EXAGGERATION;
+    flatten(exaggeration, fade) {
+      relief.mesh.scale.y = exaggeration / EXAGGERATION;
       const shown = fade > 0.02;
-      for (const [, f] of flags) { f.group.visible = shown; f.group.scale.setScalar(f.s * Math.max(0.02, fade)); }
+      for (const [, f] of flags) { f.group.visible = shown; f.group.scale.setScalar(f.scale * Math.max(0.02, fade)); }
       yarn.visible = ring.visible = homeRing.visible = fort.visible = shown && !!picked;
       for (const s of tanks) s.tank.scale.setScalar(Math.max(0.02, fade));
     },
@@ -282,7 +282,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       rise = Math.min(1, Math.max(0, u));
       dressing.forEach((o, k) => o.scale.setScalar(risen(k)));
       let k = 3;
-      for (const [, f] of flags) f.group.scale.setScalar(f.s * risen(k++));
+      for (const [, f] of flags) f.group.scale.setScalar(f.scale * risen(k++));
     },
     world: v => table.localToWorld(v.clone()),
     lamp: (state, ready = 0) => { if (state === 'blink' && lampState !== 'blink') blinkPhase = 0; lampState = state; lampReady = Math.min(1, Math.max(0, ready)); },

@@ -28,7 +28,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     st.sweep?.set(st.kept || st.busy ? ready : 0, st.nowS);
     // (For the checks: how far toward the dive, and how far the sweep shows it (-1: no sweep on this relief).)
     Object.assign(hook, { toward: ready, swept: st.sweep?.shown() ?? -1 });
-    st.s?.lamp(hook.lamp, ready);
+    st.scene?.lamp(hook.lamp, ready);
   };
   const frame = async () => {
     const room = st.room, pipeline = p.rd.pipeline;

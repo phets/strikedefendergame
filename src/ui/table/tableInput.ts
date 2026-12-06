@@ -55,16 +55,16 @@ export function createTableInput(p: TableParts) {
   };
   const tableView = () => overview(camera.aspect, st.room?.x(st.at) ?? 0);
   const pick = (id: string | null) => {
-    const s = st.s;
-    if (!s) return;
+    const scene = st.scene;
+    if (!scene) return;
     const t = id ? openMission(st, id) : undefined;
     st.picked = t?.id ?? st.picked;
     st.focused = t?.id ?? null;
     if (st.kept && st.kept !== st.picked) st.kept = null;
-    s.show(modelAt(st), st.picked, st.nowS);
+    scene.show(modelAt(st), st.picked, st.nowS);
     reportPick();
     st.view = 'table';
-    moveTo(t ? focusOf(s, t.id) : tableView());
+    moveTo(t ? focusOf(scene, t.id) : tableView());
   };
   /** Back over the table (from a mission), or out to the room (from over the table). */
   const back = () => {
@@ -100,10 +100,10 @@ export function createTableInput(p: TableParts) {
   const turnTo = (k: number) => {
     p.world.leave();
     st.at = k; st.kept = null;
-    st.s = p.seats.tableAt(k) ?? st.s; st.sweep = p.seats.paintAt(k);
+    st.scene = p.seats.tableAt(k) ?? st.scene; st.sweep = p.seats.paintAt(k);
     st.sweep?.clear();
     st.picked = nextOf(st, k);
-    st.s?.show(modelAt(st), st.picked, st.nowS);
+    st.scene?.show(modelAt(st), st.picked, st.nowS);
     reportPick();
     st.room?.focus(k, st.nowS);
     p.seats.rebuildHits();
@@ -113,7 +113,7 @@ export function createTableInput(p: TableParts) {
    * through the old relief). */
   const start = (id: string) => {
     const t = openMission(st, id), { controls } = st;
-    if (!st.s || st.busy || !t || st.view !== 'table') return;
+    if (!st.scene || st.busy || !t || st.view !== 'table') return;
     if (st.picked !== id) pick(id);
     if (controls.isReady(id) && p.world.isLaidIn()) { void p.trips.play(id); return; }
     st.kept = id;

@@ -58,10 +58,10 @@ import { createTableInput } from './tableInput';
 import { createTableFrames } from './tableFrames';
 import { createTableTrips } from './tableTrips';
 
-/** The map room in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table `b`
+/** The map room in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table `balance`
  * they are laid over), each one's model in `models`, chapter `focus` the one at its table; `controls` what its picks
  * and presses call. */
-export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, b: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls, gpu: Gpu): Promise<TableScreen> {
+export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, balance: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls, gpu: Gpu): Promise<TableScreen> {
   const hook = installTableHook();
   const startedAtMs = performance.now(), root = mountRoot(host, gpu.canvas);
   const query = new URLSearchParams(location.search);
@@ -72,7 +72,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   ktx2Loader(gpu.renderer);
   await loadTableKit();
   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, NEAR_PLANE.least, 60);
-  const st = createTableState(chapters, missions, b, models, focus, controls);
+  const st = createTableState(chapters, missions, balance, models, focus, controls);
   const p = makeParts({ st, root, camera, hook, rd }, gpu.canvas, query.has('timing'));
   p.input.listen();
   await p.trips.build();
@@ -117,14 +117,14 @@ function makeParts(base: Pick<TableParts, 'st' | 'root' | 'camera' | 'hook' | 'r
   // The hit areas over the picture: the full table's (made again with each table built), the room's tables'.
   p.hitLayer = createHitLayer(root);
   // The world built behind the table and laid into it (worldLayer.ts).
-  p.world = createWorldLayer({ renderer: rd.renderer, camera, controls: st.controls, chapters: st.chapters, missions: st.missions, scene: () => st.s, picked: () => st.picked, chain: () => ({ pipeline: rd.pipeline, worldPass: rd.worldPass }) });
+  p.world = createWorldLayer({ renderer: rd.renderer, camera, controls: st.controls, chapters: st.chapters, missions: st.missions, scene: () => st.scene, picked: () => st.picked, chain: () => ({ pipeline: rd.pipeline, worldPass: rd.worldPass }) });
   // The camera: from one view to the next, eased; a slow drift once there (cameraRig.ts).
   p.rig = createCameraRig(camera, overview(camera.aspect, 0), () => st.nowS);
   // The seats' tables, each built when its chapter is turned to, and their unlocking (tableSeats.ts).
   p.seats = createSeats(p);
   // The upgrade tree's presses and focus (tableTree.ts); its state is the table's own (tableScene.ts treeState).
   p.tree = createTableTree({
-    scene: () => st.s, hitLayer: p.hitLayer, camera, controls: st.controls, chapterId: () => st.chapters[st.at]!.id, show: next => p.seats.show(next), isBusy: () => st.busy, hook,
+    scene: () => st.scene, hitLayer: p.hitLayer, camera, controls: st.controls, chapterId: () => st.chapters[st.at]!.id, show: next => p.seats.show(next), isBusy: () => st.busy, hook,
   });
   p.input = createTableInput(p);
   p.frames = createTableFrames(p, canvas, timing);
@@ -158,12 +158,12 @@ function hookCalls(p: TableParts) {
 function hookMeasures(p: TableParts) {
   const { st, camera, rig } = p;
   const project = (x: number, y: number) => {
-    const s = st.s!, v = s.world(s.relief.at(x, y, 0, s.relief.mesh.scale.y * EXAGGERATION)).project(camera);
+    const scene = st.scene!, v = scene.world(scene.relief.at(x, y, 0, scene.relief.mesh.scale.y * EXAGGERATION)).project(camera);
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   };
   const cameraNow = () => {
     const d = camera.position.distanceTo(rig.look);
-    return { dist: d / st.s!.relief.scale, el: Math.asin((camera.position.y - rig.look.y) / d), fov: camera.fov, aspect: camera.aspect, ex: st.s!.relief.mesh.scale.y };
+    return { dist: d / st.scene!.relief.scale, el: Math.asin((camera.position.y - rig.look.y) / d), fov: camera.fov, aspect: camera.aspect, ex: st.scene!.relief.mesh.scale.y };
   };
   // (The checks' read-out of the world on the table (tools/diveShots.mjs): whether it is laid in.)
   return { paces: p.frames.paces, frames: p.frames.measure, project, camera: cameraNow, model: () => ({ shown: p.world.isShown() }) };
@@ -177,7 +177,7 @@ function shown(p: TableParts, startedAtMs: number): void {
   p.root.dataset.smoke = 'chapter';
   // (The checks' clock: the table's first frame, and the world laid into it (tools/smokeOwner.mjs).)
   window.__tableShownAt ??= performance.now();
-  hook.tree = () => { const k = tree.picked(); return { at: tree.at(), grown: st.s?.tree?.grown() ?? 0, picked: k ? `${k.path}:${k.k}` : null, refusedAt: st.s?.tree?.refusedAt() ?? NaN }; };
+  hook.tree = () => { const k = tree.picked(); return { at: tree.at(), grown: st.scene?.tree?.grown() ?? 0, picked: k ? `${k.path}:${k.k}` : null, refusedAt: st.scene?.tree?.refusedAt() ?? NaN }; };
   hook.builtMs = Math.round(performance.now() - startedAtMs);
   hook.ready = true;
 }

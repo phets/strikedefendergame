@@ -63,7 +63,7 @@ export function createSeats(p: TableParts) {
   const build = async (k: number) => {
     const c = st.seats[k]?.chapter, m = c ? st.all[c.id] : undefined;
     if (c && m && st.room) {
-      const t = await buildTable(c, st.missions, st.b, m);
+      const t = await buildTable(c, st.missions, st.balance, m);
       // (The room handed back meanwhile, a rebuild: the table left unplaced, freed.)
       if (!st.room) { freeScene(t.group); return; }
       paints[k] = await sweepOn(t.relief, c.area, ktx2Loader(p.rd.renderer)).catch((e: unknown) => { console.error(e); return null; });
@@ -71,7 +71,7 @@ export function createSeats(p: TableParts) {
       t.show(m, k === st.at ? st.picked : nextOf(st, k), st.nowS);
       st.room.place(k, t.group);
       await boundInSlices([t.group]);
-      if (k === st.at) { st.s = t; st.sweep = paints[k] ?? null; }
+      if (k === st.at) { st.scene = t; st.sweep = paints[k] ?? null; }
       fixShadowKeys(st.room.scene);
       rebuildHits();
     }
@@ -84,14 +84,14 @@ export function createSeats(p: TableParts) {
   });
   /** The full table's hit areas laid again (the room's kept), its tree dropped. */
   const rebuildHits = () => {
-    const s = st.s, add = p.hitLayer.add;
+    const scene = st.scene, add = p.hitLayer.add;
     p.hitLayer.dropTable();
-    if (!s) return;
-    for (const [id, f] of s.flags) add(f.hit, HIT_M.flag, { mission: id, sound: 'tile' });
-    for (const [id] of s.shelf) add(s.shelf.get(id)!.hit, HIT_M.offer, { offer: id, sound: 'buy' });
-    add(s.start.hit, HIT_M.start, { smoke: 'start', sound: 'tile' });
-    for (const h of s.tree?.hits ?? []) add(h.at, HIT_M.lens, { ...h.data, sound: 'tile' });
-    s.treeUp(null, null);
+    if (!scene) return;
+    for (const [id, f] of scene.flags) add(f.hit, HIT_M.flag, { mission: id, sound: 'tile' });
+    for (const [id] of scene.shelf) add(scene.shelf.get(id)!.hit, HIT_M.offer, { offer: id, sound: 'buy' });
+    add(scene.start.hit, HIT_M.start, { smoke: 'start', sound: 'tile' });
+    for (const h of scene.tree?.hits ?? []) add(h.at, HIT_M.lens, { ...h.data, sound: 'tile' });
+    scene.treeUp(null, null);
     show(modelAt(st));
   };
   /** Chapter model `next` taken (a purchase, a result): every chapter's table shown with it (the funds on each one's
@@ -145,7 +145,7 @@ export function createSeats(p: TableParts) {
       tables = st.seats.map(() => null); paints = st.seats.map(() => null); risingAt = st.seats.map(() => -1);
       seatBuilt.clear();
       await ensure(st.at);
-      st.s = tables[st.at] ?? null; st.sweep = paints[st.at] ?? null;
+      st.scene = tables[st.at] ?? null; st.sweep = paints[st.at] ?? null;
       st.room?.focus(st.at, st.nowS);
       await st.room?.lumps();
     },

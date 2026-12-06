@@ -40,7 +40,7 @@ export function createHitLayer(root: HTMLElement): HitLayer {
   const layer = root.appendChild(Object.assign(document.createElement('div'), { className: 'table-hits' }));
   layer.style.cssText = 'position:absolute;inset:0';
   let hits: Hit[] = [];
-  const w3 = new THREE.Vector3(), onScreen = new THREE.Vector3();
+  const tmpWorld = new THREE.Vector3(), tmpScreen = new THREE.Vector3();
   return {
     get hits() { return hits; },
     add(at, size, data, inRoom = false) {
@@ -54,8 +54,8 @@ export function createHitLayer(root: HTMLElement): HitLayer {
       // (The view's height a metre away: over the screen's height, metres a pixel at a thing's distance.)
       const span = 2 * Math.tan((camera.fov * Math.PI) / 360);
       for (const h of hits) {
-        h.at.getWorldPosition(w3);
-        const side = h.size / ((span * camera.position.distanceTo(w3)) / innerHeight), p = onScreen.copy(w3).project(camera);
+        h.at.getWorldPosition(tmpWorld);
+        const side = h.size / ((span * camera.position.distanceTo(tmpWorld)) / innerHeight), p = tmpScreen.copy(tmpWorld).project(camera);
         const shown = !busy && p.z < 1 && isShown(h.at) && (h.inRoom ? view === 'room' : view === 'table');
         h.el.style.display = shown ? '' : 'none';
         h.el.style.left = `${((p.x + 1) / 2) * innerWidth - side / 2}px`; h.el.style.top = `${((1 - p.y) / 2) * innerHeight - side / 2}px`;
