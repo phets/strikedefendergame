@@ -11,6 +11,7 @@
 import { offset, type XY } from '../rules/pattern';
 import type { OrderContext } from './order';
 import { bindKeys, type KeyListener } from './keymap';
+import { emitStrike } from '../contract/events';
 
 /** How far the pointer moves from the press before it is a drag, px (less is a click, ordered as previewed). */
 const DRAG_PX = 6;
@@ -78,7 +79,7 @@ export function listenOrderInput(el: HTMLElement, c: OrderContext, signal?: Abor
     if (e.button === 2 && start) { cancel(); e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (e.button !== 0) return;
     // (A press while it is not ready is refused: the refusal at the press for a moment, its rearm arc beside it.)
-    if (c.readiness() < 1) { const at = toGround(e); if (at) { refusedFlash = { at, t: performance.now() }; window.dispatchEvent(new Event('strike:refused')); } return; }
+    if (c.readiness() < 1) { const at = toGround(e); if (at) { refusedFlash = { at, t: performance.now() }; emitStrike('strike:refused'); } return; }
     start = toGround(e);
     if (start) { cursor = start; pressPx = { x: e.clientX, y: e.clientY }; isDragged = false; clickEnd = screenAhead(start); el.setPointerCapture(e.pointerId); }
   }, { capture: true, signal });

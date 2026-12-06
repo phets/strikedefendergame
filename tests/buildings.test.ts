@@ -7,7 +7,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, step, type Balance } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { stepBattle } from '../src/rules/step';
+import type { Balance } from '../src/rules/spec';
 import { hpOf, hurtBuildings, isStanding, stageOf, WALL_SHARE, structureAt, structuresOf, wearBuilding, type BuildingsSpec, type Fallen, type Staged, type Structure } from '../src/rules/buildings';
 import { isFree } from '../src/rules/ground';
 import { runFor, STEPS_PER_SECOND, straightRoute } from './support/battle';
@@ -122,7 +125,7 @@ describe('a destroyed building in the battle', () => {
   it('takes the nest in it down with it, paid as a kill, and is no one’s place after', () => {
     // (A BUFF's Mk 84s: a bomb's blast fells what lies within its first ring, src/rules/buildings.ts.)
     const b = table([['bmp2', 't72']], ['buff']), s = newBattle([road], b, 1);
-    for (let k = 0; k < 400 * STEPS_PER_SECOND && !s.vehicles.some(v => v.type === 'nest'); k++) step(s, b);
+    for (let k = 0; k < 400 * STEPS_PER_SECOND && !s.vehicles.some(v => v.type === 'nest'); k++) stepBattle(s, b);
     const nest = s.vehicles.find(v => v.type === 'nest' && v.spot === 'h0')!;
     expect(nest).toBeDefined();
     const buff = s.fleet.find(a => a.id === 'buff')!, money = s.money, kills = s.kills;
@@ -147,7 +150,7 @@ describe('a destroyed building in the battle', () => {
     const para = SHIPPED.units!.find(u => u.id === 'para')!;
     // A team that outlasts the house: its own hit points stay up while the house comes down.
     s.units.push({ id: 'u0', row: para.id, spot: 'h0', hp: 1e6, readyAt: 0, reloadAt: 1e9 });
-    for (let k = 0; k < 900 * STEPS_PER_SECOND && isStanding(b.structures, s.wrecks, 5); k++) step(s, b);
+    for (let k = 0; k < 900 * STEPS_PER_SECOND && isStanding(b.structures, s.wrecks, 5); k++) stepBattle(s, b);
     expect(isStanding(b.structures, s.wrecks, 5)).toBe(false);
     expect(s.units[0]!.hp).toBe(0);
     // Worn down, not burst: its fall has a time and no point to throw it from.

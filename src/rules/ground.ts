@@ -4,13 +4,14 @@
  * nearest running enemy vehicle in its reach, at its own rate. An enemy vehicle that can fire on the ground and has one
  * of our units in its reach halts and fights it ("halt and fight", his choice): it stops, fires at the nearest at its
  * own rate, and drives on once the unit is gone; the vehicles behind it on its road close up and wait (the road's
- * queue). Our own strikes hurt our units as they hurt the enemy's (src/rules/battle.ts burst). A unit destroyed frees
- * its spot. No dice: every number is the balance table's. Pure; stepped by src/rules/battle.ts.
+ * queue). Our own strikes hurt our units as they hurt the enemy's (src/rules/step.ts applyBurst). A unit destroyed frees
+ * its spot. No dice: every number is the balance table's. Pure; stepped by src/rules/step.ts.
  *
  * @module
  */
 import type { XY } from './pattern';
-import type { Balance, Battle, Vehicle } from './battle';
+import type { Balance } from './spec';
+import type { Battle, Vehicle } from './state';
 import type { Route } from './road';
 import { isStanding, wearBuilding, stageBookOf } from './buildings';
 
@@ -260,5 +261,5 @@ export function hurtUnits(s: Battle, b: Balance, p: XY, radius: number, damage: 
 
 /** What one order would do to our own units: each unit its hits would hurt (its place, the hit points it would lose,
  * whether it would be destroyed), by running the rules twice on copies of the battle, with the order and without it, to
- * the order's last hit. The same rules as the battle (src/rules/battle.ts forecastFriendly). */
+ * the order's last hit. The same rules as the battle (src/rules/forecast.ts forecastFriendly). */
 export interface FriendlyHit { id: string; at: XY; loss: number; isDown: boolean }

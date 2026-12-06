@@ -5,7 +5,7 @@
  *
  * @module
  */
-import type { CameraState } from '../render/view';
+import type { CameraState } from '../contract/snapshot';
 import { bindKeys, type KeyListener } from './keymap';
 
 /** How low and how high the view may tilt, rad, and how near and far it may be, m. */

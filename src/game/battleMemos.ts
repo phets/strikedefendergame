@@ -7,14 +7,14 @@
  * @module
  */
 import type { Area } from '../area/area';
-import type { StagePose } from '../render/destruction/houseStages';
-import type { FallenPose, UnitShot } from '../render/view';
+import type { StagePose } from '../contract/snapshot';
+import type { FallenPose, UnitShot } from '../contract/snapshot';
 import { stageOf, structureAt } from '../rules/buildings';
 import { isCovered } from '../rules/cover';
 import { rowOf, unitPlace } from '../rules/ground';
 import type { Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
-import { vehiclePlace } from '../rules/battle';
+import { vehiclePlace } from '../rules/vehicles';
 import { TRAIL_S, type EnemyGroup } from '../ui/threat';
 import type { PassView } from '../ui/order';
 

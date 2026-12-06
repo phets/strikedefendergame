@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { BALANCE, freshBalance } from '../src/game/pageBalance';
-import type { WeaponSpec } from '../src/rules/battle';
+import type { WeaponSpec } from '../src/rules/spec';
 import { listenCamera } from '../src/ui/camera';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 

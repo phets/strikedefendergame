@@ -8,7 +8,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { isLost, newBattle, orderStrike, routesOf, step, type Balance } from '../src/rules/battle';
+import { isLost } from '../src/rules/refusal';
+import { newBattle, routesOf } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { stepBattle } from '../src/rules/step';
+import type { Balance } from '../src/rules/spec';
 import { play } from './support/bot';
 import { placesNear, PLACE_REACH, rowOf } from '../src/rules/ground';
 import { roadGraph } from '../src/rules/roadGraph';
@@ -69,7 +73,7 @@ describe('the HERK’s paths', () => {
       const b: Balance = { ...withTrees(SHIPPED, TREES, { trees: { c130: { standard: true, path, depth: 2 } } }), spots: placesNear(routes, places, PLACE_REACH) };
       const s = newBattle(routes, b, 3), c130 = b.assets.find(a => a.weapon.drop)!;
       s.money = c130.price! + 2 * c130.weapon.drop!.cost;
-      for (let k = 0; k < 25 * 60 * STEPS_PER_SECOND && !isLost(s); k++) { step(s, b); if (k % STEPS_PER_SECOND === 0) play(s, b, 'unitsOnly'); }
+      for (let k = 0; k < 25 * 60 * STEPS_PER_SECOND && !isLost(s); k++) { stepBattle(s, b); if (k % STEPS_PER_SECOND === 0) play(s, b, 'unitsOnly'); }
       expect(s.units.length, path).toBeGreaterThanOrEqual(1);
       expect(isLost(s), path).toBe(true);
     }

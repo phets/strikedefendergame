@@ -4,7 +4,10 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { newBattle, step, type Balance, type Battle } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import { stepBattle } from '../src/rules/step';
+import type { Balance } from '../src/rules/spec';
+import type { Battle } from '../src/rules/state';
 import { STEP } from '../src/rules/clock';
 import { chase, DARE_SAFE_M } from './support/bot';
 import { callEarly, earlyBonus, EARLY_MIN_S, isCallOpen } from '../src/rules/earlyCall';
@@ -29,7 +32,7 @@ const withWaves = (w: Partial<NonNullable<Balance['waves']>>): Balance => ({ ...
 
 /** Steps the battle to game time `until`, s, the tally watching. */
 function runTo(s: Battle, b: Balance, until: number, t?: Tally): void {
-  while (s.time < until - 1e-9) { step(s, b); if (t) watch(t, s, b); }
+  while (s.time < until - 1e-9) { stepBattle(s, b); if (t) watch(t, s, b); }
 }
 /** Knocks out every vehicle sent (the field cleared by hand: the call reads only the hit points). */
 const clearField = (s: Battle) => { for (const v of s.vehicles) v.hp = 0; };
@@ -44,7 +47,7 @@ describe('the early call', () => {
     expect(s.money).toBe(100);
     expect(s.called).toEqual([0]);
     expect(s.earned.at(-1)).toMatchObject({ amount: 100, x: 0, y: 0 });
-    step(s, T);
+    stepBattle(s, T);
     expect(s.sent).toBe(1);
     // Every later wave moves up with it: the next one a full gap after the call (at 0 s, not 20 s).
     expect(s.nextColumn).toBeCloseTo(30, 9);

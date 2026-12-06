@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { hpOf, hurtBuildings, isStanding, structuresOf, type Structure } from '../src/rules/buildings';
-import type { Balance } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { ringOf, SIDES, withExtra, type BuildingsJson, type ExtraBuilding } from '../tools/bake/extraBuildings';
 
 const B = balance as unknown as Balance;

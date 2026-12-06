@@ -8,7 +8,7 @@
  *
  * @module
  */
-import type { Snapshot } from '../render/view';
+import type { Snapshot } from '../contract/snapshot';
 import { SoundCues } from './soundCues';
 import { playCue, type Buses } from './cueSounds';
 import { heardLog, noteHeard } from './heard';
@@ -25,6 +25,7 @@ import { clipsFor, pickOf, RadioSet, VOICE_URLS, type RadioEventLike } from './r
 import { WatchSound } from './watch';
 import { audioKeys } from './audioKeys';
 import { bindKeys } from '../ui/keymap';
+import { onStrike } from '../contract/events';
 
 /** Where the player's volume and mute are kept. */
 const KEPT = 'strike.audio';
@@ -109,11 +110,11 @@ export function createAudio(): GameAudio {
   }, { capture: true });
   // A store or round seated on the unit shelf as its unit reloads (src/ui/shelf/shelf.ts): the rack's click (Sound's
   // recorded take, quiet; a latch's tick until it is in).
-  window.addEventListener('strike:seat', () => { if (!started) return; noteHeard('seat'); if (!playClip(started.ctx, started.buses.panel, 'shelf-seat', { gain: 0.2 })) playLatch(started.ctx, started.buses.panel, true); });
+  onStrike('strike:seat', () => { if (!started) return; noteHeard('seat'); if (!playClip(started.ctx, started.buses.panel, 'shelf-seat', { gain: 0.2 })) playLatch(started.ctx, started.buses.panel, true); });
   // A call refused over a vehicle under forest (src/game/app.ts): the panels' refusal, at the press.
-  window.addEventListener('strike:refused', () => { if (started) { noteHeard('click:refused'); sfx.playDenied(started.ctx, started.buses.panel); } });
+  onStrike('strike:refused', () => { if (started) { noteHeard('click:refused'); sfx.playDenied(started.ctx, started.buses.panel); } });
   // A chapter's seat opening in the map room (src/ui/table/tableScreen.ts): its beat's sounds (src/audio/unlock.ts).
-  window.addEventListener('strike:unlock', e => { if (started) { noteHeard('unlock'); unlockSound(started.ctx, started.buses.panel, beatOf((e as CustomEvent).detail)); } });
+  onStrike('strike:unlock', detail => { if (started) { noteHeard('unlock'); unlockSound(started.ctx, started.buses.panel, beatOf(detail)); } });
   bindKeys('audio', audioKeys({
     start, kept, keep: () => { setMaster(); keep(); },
     latch: kind => { if (!started) return; noteHeard(`click:${kind}`); playLatch(started.ctx, started.buses.panel, kind === 'tile'); },

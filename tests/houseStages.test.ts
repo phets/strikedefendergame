@@ -4,7 +4,8 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { houseStages, stageLook, type StagePose } from '../src/render/destruction/houseStages';
+import { houseStages, stageLook } from '../src/render/destruction/houseStages';
+import type { StagePose } from '../src/contract/snapshot';
 
 // A video game's houses damaged short of their fall (src/render/destruction/houseStages.ts): the soot and fire each
 // stage leaves on the standing house, from the stage's own time, and the burning houses' smoke.

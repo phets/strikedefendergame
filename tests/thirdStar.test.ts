@@ -13,7 +13,9 @@ import { gunzipSync } from 'node:zlib';
 import { makeArea, type Area, type AreaFile } from '../src/area/area';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { lookBalance, step, type Balance } from '../src/rules/battle';
+import { lookBalance } from '../src/rules/spec';
+import { stepBattle } from '../src/rules/step';
+import type { Balance } from '../src/rules/spec';
 import { chase, play, type Strategy } from './support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 import { outcomeOf, startMission, type Mission } from '../src/rules/mission';
@@ -41,7 +43,7 @@ function allStars(m: Mission, c: Chapter, how: Strategy, seed: number, up: boole
   const had = [...OUTER.roster.start, ...(m.expects ?? [])], table = up && m.thirdStarNeeds ? withNode(B, TREES, m.thirdStarNeeds) : B;
   const { balance: b, battle: s } = startMission(graphOf(c), table, { ...m, seed }, had, placesOf(c), groundOf(c), structuresOf(c, m)), t = newTally(s);
   for (let k = 0; k < 30 * 60 * STEPS_PER_SECOND && !outcomeOf(s, m); k++) {
-    step(s, b);
+    stepBattle(s, b);
     watch(t, s, b);
     // Each player also chases the mission's own stars (calls early, lets waves pile up), as a player after them would.
     // (A mission with the spare-the-town star: the bot spares the town, as its player would.)

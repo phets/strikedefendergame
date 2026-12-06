@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import type { Balance } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { newProgress, parseProgress, type Progress } from '../src/rules/progress';
 import { buyNode, owning, PATH_NODES, refit, stateOf, treeViewOf, withNode, withTrees, type UnitTree } from '../src/rules/trees';
 import { TREES } from '../src/missions';

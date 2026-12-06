@@ -1,7 +1,7 @@
 /**
  * One step of the battle (a video game's rules): columns sent, vehicles driven, holds worn, the anti-aircraft's fire,
  * flights shot down or done, hits and missiles landing with their damage, money paid. Pure and seeded; at the clock's
- * fixed STEP. Split out of src/rules/battle.ts, which re-exports it.
+ * fixed STEP. Split out of the old src/rules/battle.ts (now gone).
  *
  * @module
  */
@@ -14,14 +14,14 @@ import { type Flight, flightAt, flightHeight, flightPose, reaches } from './air'
 import { afterFall, hurtBridges } from './bridges';
 import { type BlastRing, hurtBuildings, stageBookOf } from './buildings';
 import { type Balance, type GuidedSpec, positionsOf, type WeaponSpec } from './spec';
-import { type Battle, fullRounds, join, type Vehicle, waveMix } from './state';
+import { type Battle, fullRounds, addToFleet, type Vehicle, waveMix } from './state';
 import { aheadIn, typeOf, vehiclePlace } from './vehicles';
 import { isLost } from './refusal';
 
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
  * the enemy inside it, the anti-aircraft's fire on the flights, the flights that are shot down or done taken away, the
  * strikes landed when due (an aircraft's only if it lived to let go) and their damage dealt. */
-export function step(s: Battle, b: Balance): void {
+export function stepBattle(s: Battle, b: Balance): void {
   s.time += STEP;
   if (!isLost(s) && s.time >= s.nextColumn) {
     // Its entry's route, or that route's detour once its bridge is down (src/rules/bridges.ts).
@@ -37,7 +37,7 @@ export function step(s: Battle, b: Balance): void {
     s.nextColumn = b.waves?.last !== undefined && s.sent >= b.waves.last ? Infinity : s.nextColumn + (b.waves?.before?.[s.sent] ?? b.waves?.every ?? b.column.every);
   }
   // The assets bought join the fleet when they arrive.
-  for (const r of s.arriving.filter(q => q.at <= s.time)) join(s, r.asset);
+  for (const r of s.arriving.filter(q => q.at <= s.time)) addToFleet(s, r.asset);
   s.arriving = s.arriving.filter(q => q.at > s.time);
   // Convoy spacing (src/rules/ground.ts queueMoves): no vehicle passes another, each keeps the gap behind the one
   // ahead; behind a stopped one (fighting our units, or at the road's end at our position) the column jams up.
@@ -46,7 +46,7 @@ export function step(s: Battle, b: Balance): void {
   dismountSquads(s, b, v => vehiclePlace(s, v), id => isFree(s, id));
   wearHolds(s, b);
   fireAa(s, b);
-  groundFire(s, b, v => vehiclePlace(s, v), (v, by) => { v.by = by; s.kills++; pay(s, v); });
+  groundFire(s, b, v => vehiclePlace(s, v), (v, by) => { v.by = by; s.kills++; payReward(s, v); });
   // A flight shot down is gone, and so is its load if it had not let go yet; a flight done leaves.
   const downed = new Set(s.flights.filter(f => (s.airHp[f.asset] ?? 0) <= 0).map(f => f.id));
   s.strikes = s.strikes.filter(k => !(k.flight && downed.has(k.flight) && s.time < s.flights.find(f => f.id === k.flight)!.releaseAt));
@@ -60,7 +60,7 @@ export function step(s: Battle, b: Balance): void {
   for (const k of s.strikes.filter(q => q.at <= s.time)) {
     const w = weaponOfAsset(s, k.asset);
     // Paratroopers land (each glides to a building, or is lost); anything else bursts.
-    k.impacts.forEach((p, i) => { if (w.drop) landTeam(s, b, p, w.drop, k.houses?.[i]); else burst(s, w.radius, w.damage, p, b.column.body, k.id, w.structure ?? 1, w.blast); });
+    k.impacts.forEach((p, i) => { if (w.drop) landTeam(s, b, p, w.drop, k.houses?.[i]); else applyBurst(s, w.radius, w.damage, p, b.column.body, k.id, w.structure ?? 1, w.blast); });
   }
   s.strikes = s.strikes.filter(q => q.at > s.time);
   flyMissiles(s, b, downed);
@@ -126,7 +126,7 @@ function flyMissiles(s: Battle, b: Balance, downed: Set<string>): void {
     }
     const w = weaponOfAsset(s, m.asset), g = w.guided!, v = s.vehicles.find(q => q.id === m.target);
     const to = v ? vehiclePlace(s, v) : { x: m.at.x, y: m.at.y }, dx = to.x - m.at.x, dy = to.y - m.at.y, d = Math.hypot(dx, dy, m.at.z), stepM = g.speed * STEP;
-    if (d <= stepM) { burst(s, w.radius, w.damage * missileShare(s, g, v), { x: to.x, y: to.y }, b.column.body, m.id, w.structure ?? 1); done.add(m.id); continue; }
+    if (d <= stepM) { applyBurst(s, w.radius, w.damage * missileShare(s, g, v), { x: to.x, y: to.y }, b.column.body, m.id, w.structure ?? 1); done.add(m.id); continue; }
     m.at = { x: m.at.x + (dx / d) * stepM, y: m.at.y + (dy / d) * stepM, z: m.at.z - (m.at.z / d) * stepM };
   }
   s.missiles = s.missiles.filter(m => !done.has(m.id));
@@ -169,14 +169,14 @@ function fireAa(s: Battle, b: Balance): void {
  * (src/rules/buildings.ts).
  * One rule for what is seen and what happens: the mark drawn for the hit is its area at its true size, so a mark that
  * touches a vehicle means that vehicle was hurt. */
-function burst(s: Battle, radius: number, damage: number, p: XY, body: number, by: string, structure: number, blast?: readonly BlastRing[]): void {
+function applyBurst(s: Battle, radius: number, damage: number, p: XY, body: number, by: string, structure: number, blast?: readonly BlastRing[]): void {
   s.bursts.push({ x: p.x, y: p.y, t: s.time, radius });
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0) continue;
     const at = vehiclePlace(s, v), gap = Math.max(0, Math.hypot(at.x - p.x, at.y - p.y) - body);
     if (gap >= radius) continue;
     v.hp -= damage;
-    if (v.hp <= 0) { v.hp = 0; v.by = by; s.kills++; pay(s, v); }
+    if (v.hp <= 0) { v.hp = 0; v.by = by; s.kills++; payReward(s, v); }
   }
   // A carrier of smoke near it, still running, fires it (src/rules/smoke.ts).
   setOffSmoke(s, p, v => vehiclePlace(s, v), v => typeOf(s.cfg, v));
@@ -186,7 +186,7 @@ function burst(s: Battle, radius: number, damage: number, p: XY, body: number, b
   const gone = hurtBuildings(s.cfg.structures, s.wrecks, s.fallen, s.time, p, radius, damage, structure, stageBookOf(s), blast);
   if (gone.length) {
     s.razed += gone.filter(i => !isHeld(s, s.cfg, i)).length;
-    collapseHouses(s, s.cfg, gone, by, v => { s.kills++; pay(s, v); });
+    collapseHouses(s, s.cfg, gone, by, v => { s.kills++; payReward(s, v); });
   }
   // The bridges it reaches; one it brings down drops what is on it and sends the rest round (src/rules/bridges.ts).
   for (const id of hurtBridges(s.cfg.bridges, s.bridgeDamage, s.bridgesDown, p, radius, damage, structure)) dropBridge(s, id, p, by);
@@ -202,12 +202,12 @@ function dropBridge(s: Battle, id: string, p: XY, by: string): void {
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.at) continue;
     const next = afterFall(crossings, id, v.route, v.along);
-    if (next === 'lost') { v.hp = 0; v.by = by; s.kills++; pay(s, v); } else if (next) { v.route = next.route; v.along = next.along; }
+    if (next === 'lost') { v.hp = 0; v.by = by; s.kills++; payReward(s, v); } else if (next) { v.route = next.route; v.along = next.along; }
   }
 }
 
 /** A vehicle knocked out pays its type's reward, shown rising from where it stands. */
-function pay(s: Battle, v: Vehicle): void {
+function payReward(s: Battle, v: Vehicle): void {
   const reward = s.cfg.types[v.type]?.reward ?? 0;
   if (!reward) return;
   s.money += reward;

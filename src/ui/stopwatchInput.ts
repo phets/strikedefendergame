@@ -12,6 +12,7 @@
 import { nextSpeed, toggledSpeed, type Clock } from '../rules/clock';
 import { PARTS, type Part } from './stopwatchModel';
 import { bindKeys, type KeyListener } from './keymap';
+import { emitStrike } from '../contract/events';
 
 /** What a key does to the watch: the part it sinks, and whether it acts (`act`: as the part's button does), sets fast
  * (`faster`) or only sinks the part (`sink`); `isTaken`: the page's default for the key is stopped. */
@@ -58,7 +59,7 @@ export function watchKeys(p: { act(part: Part): void; press(part: Part): void; f
  * `signal` aborts; each press's time stamped in `pressedAt` (ms, the page's clock). Returns the block over the watch
  * and the buttons over its parts, for the watch to lay over its picture. */
 export function watchPresses(host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal, pressedAt: Partial<Record<Part, number>>) {
-  const press = (part: Part) => { pressedAt[part] = performance.now(); dispatchEvent(new CustomEvent('strike:watch', { detail: { part } })); };
+  const press = (part: Part) => { pressedAt[part] = performance.now(); emitStrike('strike:watch', { part }); };
   const act = (part: Part) => { press(part); actOn(clock, part, menu); };
   const block = host.appendChild(document.createElement('div'));
   block.style.cssText = 'position:absolute;pointer-events:auto';

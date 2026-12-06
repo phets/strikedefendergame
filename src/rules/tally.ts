@@ -1,7 +1,7 @@
 /**
  * The tally (a video game's rules): what a battle's star conditions need counted (src/rules/stars.ts), gathered by
  * watching the battle from outside its step. `newTally` is taken at the battle's start and `watch` is called after
- * every `step` (src/rules/battle.ts); the tally only reads the battle and never changes it, so a battle watched is the
+ * every `stepBattle` (src/rules/step.ts); the tally only reads the battle and never changes it, so a battle watched is the
  * same battle. Ten figures: the hold left, the enemy vehicles that entered the position, the aircraft shot down, the
  * longest an anti-aircraft vehicle lived on the map, the waves beaten before the next entered, the money spent, the
  * strikes by how many vehicles each knocked out, the waves called early (src/rules/earlyCall.ts), the most waves on
@@ -15,7 +15,10 @@
  *
  * @module
  */
-import { positionsOf, vehiclePlace, type Balance, type Battle } from './battle';
+import { positionsOf } from './spec';
+import { vehiclePlace } from './vehicles';
+import type { Balance } from './spec';
+import type { Battle } from './state';
 import { STEP } from './clock';
 
 /** How long after a strike's first knock-out its others still count as the same strike, s. */
