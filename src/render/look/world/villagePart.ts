@@ -213,7 +213,7 @@ export const villagePart: WorldPart = {
     // builds their pipelines with the world's: at most COLLAPSE_WAIT_MS.)
     await Promise.race([collapses.ready, new Promise(done => setTimeout(done, COLLAPSE_WAIT_MS))]);
     // (`?hideHouses=12,40`: those buildings left out from the start, the check of the hide.)
-    for (const k of (new URLSearchParams(globalThis.location?.search ?? '').get('hideHouses') ?? '').split(',').filter(Boolean)) hideHouse(Number(k), true);
+    for (const k of (textFlag('hideHouses') ?? '').split(',').filter(Boolean)) hideHouse(Number(k), true);
     world.village = {
       roofTopAt: (x, y) => roofTopAt(x, y), hideHouse: (index, isHidden) => hideHouse(index, isHidden), damageHouse: (index, soot, heat) => damageHouse(index, soot, heat), houseAt: index => houseAt(index),
       collapses, props, buildings,

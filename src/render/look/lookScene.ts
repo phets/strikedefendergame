@@ -63,14 +63,14 @@ const playBox = (mid: { x: number; y: number }): Box => ({ x0: mid.x - 8000, y0:
  * own file and one entry here. */
 const WORLD_PARTS: readonly WorldPart[] = [woodsPart, farPart, villagePart, tanksPart, tracksPart, nearPart];
 
-/** What a step adds to the patch: from step 2, the fields. */
+/** What a scene draws over the patch's ground (the look pages' steps ask for a few, the game's view for most). */
 export interface PatchStep {
   fields: boolean; sun?: boolean; edges?: boolean; day?: boolean; trees?: boolean; near?: boolean;
   /** The full-area measure: the whole play area's trees (areaForest.ts, forest.ts) and the canopy hull. */
   area?: boolean;
-  /** From step 6: the houses, their chimneys and the church (src/render/houses). */
+  /** The village: the houses, their chimneys and the landmarks (src/render/houses; world/villagePart.ts). */
   houses?: boolean;
-  /** The tank trial: a column of T-72s on the road into Geisa from the south, drawn (the rules' size) or real (?tanks=). */
+  /** The look pages' tank column on the road into Geisa from the south, drawn (the rules' size) or real (?tanks=). */
   tanks?: boolean;
   /** The owner's preview (look/preview.html): flown with the game's own camera controls, drawn every frame. */
   fly?: boolean;

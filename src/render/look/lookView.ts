@@ -1,15 +1,17 @@
 /**
- * The game drawn on the look (the joint scope with the Architect, approved by the lead): `createLookView(area, canvas)`
- * gives the game's View (src/render/view.ts) over the look's scene (lookScene.ts: the patch round Geisa, its trees,
- * houses and near ground, under the day's light), so the game's code is unchanged and picks this view by a flag.
+ * The game drawn on the look (a video game): `createLookView(area, canvas)` gives the game's View (src/render/view.ts)
+ * over the look's scene (lookScene.ts: the patch and the area round it, its woods, village and near ground, under the
+ * day's light), and the game's page (src/lookMain.ts) draws every frame through it.
  *
- * - **Vehicles** (src/render/units/lookUnits.ts): the T-72 by each UnitPose, draped on the drawn ground.
- * - **Rings, scorch marks, bursts** (src/render/units/groundMarks.ts): in the world, on the ground, soft-edged.
- * - **Aircraft** (src/render/standin/aircraft.ts, until the A-10's model): an arrowhead, its drop line and shadow.
- * - **What flies** (src/render/units/flightFx.ts): missiles and their trails, contrails, tracks, tracer, flashes.
- * - **Picking** (`groundAt`): the camera's ray marched over the drawn ground (the patch's heights; the area's grid
- *   outside it), so an order lands where the ground is drawn, not on the stand-in's.
- * - **`project`, `metresPerPx`, `groundAt`** as the stand-in view's, with the camera of the frame on the screen.
+ * - **The battle's layers** (view/battleLayers.ts): the units, their marks, fire and smoke, the explosions, the
+ *   aircraft and what flies, the posts, the bridges and the houses' damage, updated in one list's order each frame.
+ * - **The camera** (view/cameraRig.ts): placed by the game's camera state over the drawn ground; picking, projecting
+ *   and metres a pixel by the frame on the screen.
+ * - **The picture**: the day's post chain (postChain.ts) into a target of its own, laid onto the canvas with the cross-
+ *   fade from the sand table over it (view/crossFade.ts); the picture settings' rungs (core/quality.ts) put in live.
+ * - **Built behind the sand table** (the one-page plan): the renderer's settings swapped round the view's own work
+ *   (view/rendererSettings.ts), the scene built a slice a frame, its shaders warmed off the screen
+ *   (view/drawOffScreen.ts, core/warmUp.ts).
  *
  * Rendering decides nothing: the rules' x and y are drawn as they are; only heights come from the drawn ground.
  *
@@ -39,6 +41,7 @@ import { crossFade } from './view/crossFade';
 import { cameraRig } from './view/cameraRig';
 import { drawOffScreen, offScreenTarget } from './view/drawOffScreen';
 import { battleLayers } from './view/battleLayers';
+import { textFlag } from '../core/flags';
 
 /** The picture's mood: how long the pause takes to settle in or lift, s; how long a hit's red takes to fade to a
  * third, s; how long the hold must have stood still for its next drop to be a new hit, s. */
@@ -79,7 +82,6 @@ type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promise<numbe
  * game's own opening view. */
 const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, dist: 1500 } as const;
 
-/** The look's view of the game over `area`, drawing into `canvas`. */
 /** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
  * `behind`, built behind another screen (the sand table, the one-page plan of 2026-11-27): nothing drawn on the canvas
  * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
@@ -93,7 +95,14 @@ const BUILD_MARKS: readonly { name: string; at: number }[] = [{ name: 'ground', 
 /** The share a slice of the build adds between two marks (a few hundred slices a build). */
 const BUILD_CREEP = 0.003;
 
-export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null; gpuPasses(): PassTimes; waitGpu(): Promise<void>; table: TableWorld; standInsUpright(): Promise<{ upright: number; flipped: number }[]> }> {
+/** The game's View with what the look adds: the picture-in-picture, the GPU's times, the world as the sand table's
+ * model, the woods' stand-in check. */
+type LookView = View & { inset: Inset; gpuMs(): number | null; gpuPasses(): PassTimes; waitGpu(): Promise<void>; table: TableWorld; standInsUpright(): Promise<{ upright: number; flipped: number }[]> };
+
+/** The look's view of the game over `area`, drawing into `canvas` (src/lookMain.ts, the game's page): the look's scene
+ * (lookScene.ts) with the battle's layers over it (view/battleLayers.ts), its shaders built before it is handed back
+ * (behind another screen, a slice a frame: `options.behind`). */
+export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<LookView> {
   const behind = !!options.behind, signal = options.signal;
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
   // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
@@ -224,7 +233,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   report.adapter = info ? `${info.vendor ?? ''} ${info.architecture ?? ''} ${info.description ?? ''}`.trim() : null;
   // The settings the player chose (graphicsSettings.ts: kept in this browser, the full look on a fresh install), or the
   // preset ?rung=N holds for the checks; `rungOf(-1)` is them, `rungOf(k)` preset k.
-  const heldRung = new URLSearchParams(location.search).get('rung'), startSettings: Rung = heldRung !== null ? RUNGS[Math.max(0, Math.min(RUNGS.length - 1, Number(heldRung) || 0))]! : loadGraphics().rung;
+  const heldRung = textFlag('rung'), startSettings: Rung = heldRung !== null ? RUNGS[Math.max(0, Math.min(RUNGS.length - 1, Number(heldRung) || 0))]! : loadGraphics().rung;
   const rungOf = (k: number): Rung => (k < 0 ? startSettings : RUNGS[k]!);
   // The picture's settings (quality.ts): the rung held put into the picture; ?rung=N holds rung N.
   let lastConfig = '';
@@ -237,7 +246,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   let applied: { r: Rung; scale: number; index: number } | null = null;
   // (`isWarm`: a rung put on for a warm-up slice and taken off again in the same task (warmMore): the canvas's size,
   // the post chain (set once a rung) and the woods' bands (chosen for the table's camera) left as they are.)
-  const FULL_SIZE_MARKS = new URLSearchParams(location.search).get('marksFull') !== '0';
+  const FULL_SIZE_MARKS = textFlag('marksFull') !== '0';
   const applyRung = (r: Rung, scale: number, index: number, isWarm = false) => {
     if (!isWarm) applied = { r, scale, index };
     // (A pipeline does not depend on the picture's size: the warm-up behind another screen leaves the canvas alone.)
@@ -311,7 +320,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const slow: { ms: number; at: number }[] = [];
   report.slow = slow;
   // ?hide=a,b: the scene's parts hidden (a measure of what each costs; not for play).
-  for (const name of (new URLSearchParams(location.search).get('hide') ?? '').split(',').filter(Boolean)) for (const o of look.parts[name] ?? []) o.visible = false;
+  for (const name of (textFlag('hide') ?? '').split(',').filter(Boolean)) for (const o of look.parts[name] ?? []) o.visible = false;
   stages.view = Math.round(performance.now() - t0);
   // The world as the sand table's model (tableWorld.ts): what the table draws of it, and how.
   let tableFog: THREE.Fog | THREE.FogExp2 | null = null, tableFogNode: unknown = null, wasStill = false;
@@ -376,7 +385,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     shadowsAgain() { still.redraw(); },
     warmMore: signal => warmMore(signal),
   };
-  const view: View & { inset: Inset; gpuMs(): number | null; gpuPasses(): PassTimes; waitGpu(): Promise<void>; table: TableWorld; standInsUpright(): Promise<{ upright: number; flipped: number }[]> } = {
+  const view: LookView = {
     table,
     ...(look.marks ? { marks: look.marks.layer } : {}),
     footprint: k => look.footprint?.(k) ?? null,
@@ -494,8 +503,6 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (three releases a pipeline, and its shaders, as soon as no object uses it: a rung put back after its warm-up
   // dropped all it built, and the next change to it built them again. Kept: a few hundred small GPU objects.)
   keepPipelines(renderer);
-  /** The warm-up behind another screen: each likely rung's shaders built off the screen, a slice a frame, into a target
-   * of the canvas's size (the post chain's last quad draws into the renderer's target: the canvas is left alone). */
   /** The rungs whose shaders are built (warmBehind's start rung, then warmMore's). */
   const warmedRungs = new Set<number>();
   /** The post chains warmed behind the table (graphicsSettings.ts postKey), each once. */
@@ -537,6 +544,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       target.dispose();
     }
   }
+  /** The warm-up behind another screen: each likely rung's shaders built off the screen, a slice a frame, into a target
+   * of the canvas's size (the post chain's last quad draws into the renderer's target: the canvas is left alone). */
   async function warmBehind() {
     const target = offScreenTarget(renderer);
     // Each slice's pipelines made by the GPU's own compiler in the background (createRenderPipelineAsync), in the very
@@ -578,7 +587,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)
   // (?rung=N holds rung N, so the warm-up starts there too: from the adapter's rung, a fast card's 0, the
   // battle at ?rung=5 built some 240 of the world's pipelines on its first frames.)
-  const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? (heldRung !== null ? firstRung : -1));
+  const warmFrom = Number(textFlag('warmFrom') ?? (heldRung !== null ? firstRung : -1));
   // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
   layers.updatePosts(options.positions ?? [], [], 0, perPx);
   // (Before the shaders are built, so the warm-up builds them with the test.)

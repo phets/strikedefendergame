@@ -26,7 +26,7 @@ import { BATTLE_LOOK, lampPool, lookGrade, tiltShifted } from '../core/battleLoo
 import { glareOf, glowOutput } from './glare';
 import type { MarkGpu } from '../marks/markLayer';
 import { marksOver, type MarkUniforms } from '../marks/markNode';
-import { tuned } from '../core/flags';
+import { hasFlag, tuned } from '../core/flags';
 import { postMood } from './postMood';
 import { mirrored } from './waterMirror';
 
@@ -171,7 +171,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.
-  configure({ ao: !tuned('noao', 0), traa: !(tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa')) });
+  configure({ ao: !tuned('noao', 0), traa: !(tuned('notraa', 0) || hasFlag('notraa')) });
   return {
     // (For the tests: the last pass's node, and whether the pipeline tone maps it itself.)
     get output() { return { node: pipeline.outputNode, transformed: pipeline.outputColorTransform }; },
