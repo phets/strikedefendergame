@@ -1,0 +1,146 @@
+/**
+ * The test hook's type (a video game): what the smoke check and the shot tools (tools/*.mjs) read and do through
+ * `window.__strike`, installed by the battle (src/game/app.ts). Read-only for the game: nothing in play depends on it.
+ *
+ * @module
+ */
+import type { StagePose } from '../render/destruction/houseStages';
+import type { CameraState, FallenPose } from '../render/view';
+import type { HudCue, StarView } from './hudCues';
+
+/** What the smoke check reads and does (window.__strike). */
+export interface StrikeHook {
+  pick(k: number): void;
+  /** Sets the money (for the screenshots' runs) and reads it. */
+  setMoney(n: number): void;
+  /** For the HUD's pictures: shoots the fleet's `k`-th asset down (an aircraft), and shows on the picked asset the
+   * loss a pass being drawn would cost (`null` ends it). */
+  shootDown(k: number): void;
+  /** For the HUD's pictures: leaves the fleet's `k`-th asset (an aircraft) `share` of its hit points. */
+  hurt(k: number, share: number): void;
+  /** For the smoke's pictures (tools/hurtSmokeShots.mjs): leaves the first vehicles on the road these shares of
+   * their hit points, in column order; their places now. */
+  hurtVehicles(shares: readonly number[]): { x: number; y: number }[];
+  /** For the collapses' pictures (tools/collapseShots.mjs): the `n` buildings standing nearest (x, y) (each its index
+   * in the area's buildings and its middle), and a blow at (x, y) of `radius` m that brings down every building it
+   * reaches (the rules' own hurtBuildings); the indices brought down. */
+  buildingsNear(x: number, y: number, n: number): { index: number; x: number; y: number; reach: number }[];
+  bringDown(x: number, y: number, radius: number): number[];
+  /** For the damage stages' pictures (houseStages.ts): a blow at (x, y) that leaves every building within `radius` m
+   * at `left` of its hit points (0.5 damaged, 0.15 burning), through the rules' own hurtBuildings; their indices. */
+  damageAround(x: number, y: number, radius: number, left: number): number[];
+  /** The buildings' stages as the picture is given them (Snapshot.staged), copied. */
+  staged(): StagePose[];
+  /** For the scorch's pictures (tools/scorchShots.mjs): a burst of `radius` m landed at (x, y) now, as the battle's
+   * record keeps one (its smoke and marks follow from it; no harm done by it). */
+  landBurst(x: number, y: number, radius: number): void;
+  /** The buildings brought down so far (Battle.fallen, as the picture is given them). */
+  fallen(): readonly FallenPose[];
+  stageForecast(loss: number | null): void;
+  /** For the HUD's pictures: plays one of the feedback's cues (src/game/hudCues.ts). */
+  playCue(cue: HudCue): void;
+  /** For the HUD's pictures: shows these stars on the shelf's pennants (none: the model's own again). */
+  stageStars(stars: StarView[] | null): void;
+  money(): number;
+  /** Picks the first asset of the fleet of type `template` (its row's id); false when there is none. */
+  pickType(template: string): boolean;
+  /** The hit points the pass drawn now would cost (the number shown), and an aircraft asset's hit points left. */
+  forecastLoss(): number | null;
+  airHp(id: string): number;
+  time(): number; isPaused(): boolean; backend(): string; frames(): number; kills(): number; isReady(): boolean; hold(): number; inside(): number;
+  /** The screen points of a drawing along the road over the first anti-aircraft vehicle still running, where it
+   * will be in `seconds` (for the smoke's low pass), or null. */
+  overAa(seconds: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
+  /** The screen point of the first anti-aircraft vehicle still running (of `type` when given), or null. */
+  aaAt(type?: string): { x: number; y: number } | null;
+  /** Puts the camera over the first column's lead, or over the position from `dist` m. */
+  lookAtLead(): void;
+  /** For the seam's pictures (tools/fadeShots.mjs): the view cross-faded from a frame of one colour over `seconds`, as
+   * from the sand table's last frame; false when the view has no cross-fade (the stand-in). */
+  fadeFrom(color: number, seconds: number): boolean;
+  /** For the frame-time check (tools/busyMinute.mjs): asset type `template`'s weapon struck at once on the first
+   * column's lead, along its road (the type joined to the fleet if missing, ready, its rounds topped up); false
+   * when no vehicle is on the map. */
+  strikeLead(template: string): boolean;
+  /** For the smoke (tools/smoke.mjs): a C-130 joined to the fleet if missing, ready, with a drop's money; the camera
+   * over the free houses nearest the position; and on the screen a drop line over them that every team can glide
+   * from (src/rules/ground.ts dropPlan: tried on a copy of the battle), or null. */
+  dropLine(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
+  /** The enemy vehicles on the map and running now. */
+  onMap(): number;
+  /** The first running vehicle under forest (src/rules/cover.ts): where it is, or null (the cover's pictures). */
+  coveredAt(): { x: number; y: number } | null;
+  /** The early calls made so far (Battle.called). */
+  called(): number;
+  lookAtPosition(dist: number): void;
+  /** Puts the camera over the point (x, y) of the area, from `dist` m (for the marks' pictures). */
+  lookAtPoint(x: number, y: number, dist: number): void;
+  /** Puts the camera over the next wave's entry, from `dist` m (the wave sign's pictures); false when there is none. */
+  lookAtEntry(dist: number): boolean;
+  /** The screen point of the wave board's call (its time strip, gold and pressable while the early call is open), or
+   * null while it is closed or not pressable (Gameplay's smoke step presses it, phets/strikedefendergame#270). */
+  waveCallAt(): { x: number; y: number } | null;
+  /** Where the first column's lead (`aa`: the first anti-aircraft vehicle) will be in `seconds` (the area's m), or
+   * null (for the columns' pictures). */
+  leadIn(seconds: number, aa?: boolean): { x: number; y: number } | null;
+  /** Has asset `id` join the fleet at the next step, unbought (the drop's pictures); false when there is none. */
+  buyNow(id: string): boolean;
+  /** Ground point (x, y) on the screen, px, or null behind the camera (the marks' pictures). */
+  screenOf(x: number, y: number): { x: number; y: number } | null;
+  /** The last order released: whether the rules took it, whether the asset was ready and the money then, its asset,
+   * line and game time (the pictures' checks). */
+  lastOrder(): unknown;
+  /** A drop line near the camera's middle that every team of the picked asset can glide from to a free roof (the
+   * rules' dropPreview), as its press and release on the screen (px), or null (the drop's pictures). */
+  dropSpot(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
+  /** Lays a lost team's chute on the ground at the screen point (px), for a picture of one (a miss is rare). */
+  stageChute(px: number, py: number): boolean;
+  /** Gives the fleet's assets of type `template` `n` picks a call, as the VIPER's and WEASEL's nodes do (the multi-pick's pictures); false when there is none. */
+  givePicks(template: string, n: number): boolean;
+  /** Lays a smoke cloud (src/rules/smoke.ts) of `radius` m for `s` s at the area's (x, y), for a picture of it (the refusal's in-smoke glyph). */
+  stageSmoke(x: number, y: number, radius: number, s: number): void;
+  /** The paratroopers handed to the picture this frame (the drop's checks). */
+  paraNow(): unknown;
+  /** The world's marks last sent: how many of each kind (the marks' checks). */
+  markKinds(): Record<string, number>;
+  /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the
+   * screen; our units placed. */
+  lookAtSpot(id: string, dist?: number): void;
+  /** The camera wholly as given (the water look study's frames, tools/waterShots.mjs): its point, turn, tilt and
+   * distance. */
+  lookFrom(c: CameraState): void;
+  /** The camera as it is now (its point, turn, tilt and distance: the trees' pictures, tools/treeShots.mjs). */
+  cameraNow(): CameraState;
+  /** Each tree variant's stand-in against its tree, as drawn and turned over (the check's: upright beats turned). */
+  standInsUpright(): Promise<{ upright: number; flipped: number }[]>;
+  /** The last frame's GPU time, ms, or null (only with `?gputime` in development: the timestamps cost on some
+   * drivers). */
+  gpuMs(): number | null;
+  /** The last frame's GPU time per pass, ms (src/render/look/passTimes.ts). */
+  gpuPasses(): Record<string, number>;
+  spotAt(id: string): { x: number; y: number } | null;
+  /** The screen point of the next wave's entry and of position `k` (the main one at 0), or null off screen. */
+  entryAt(): { x: number; y: number } | null;
+  positionAt(k: number): { x: number; y: number } | null;
+  unitsPlaced(): number;
+  /** Our units' shots in the picture's window now; the newest one's kind and age, s; the enemy vehicles halted. */
+  unitShots(): number;
+  lastShot(): { weapon: string; age: number } | null;
+  halted(): number;
+  /** Puts the camera over the aircraft in the air, or the last one shot down; false when there is none. */
+  lookAtPlane(dist: number): boolean;
+  /** The screen points of a drawing over the first column's lead where it will be in `seconds` (by default
+   * when the picked weapon would land): its press and its release (for the smoke's drag). */
+  aheadOfLead(seconds?: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
+  /** Where each of the stopwatch's parts shows on the screen, CSS px (src/ui/stopwatch.ts partsOnScreen). */
+  watchParts(): Record<string, { x: number; y: number }> | null;
+  /** Shows or hides the stopwatch's card (the checks' picture of its own pixels). */
+  watchShown(on: boolean): void;
+}
+
+declare global {
+  interface Window {
+    /** The battle's test hook, while a battle runs. */
+    __strike?: StrikeHook;
+  }
+}

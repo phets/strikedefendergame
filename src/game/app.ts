@@ -20,7 +20,7 @@ import { isCovered } from '../rules/cover';
 import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, picksOf, refusalOf, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type Battle, type PassForecast, type Refusal, type WeaponSpec } from '../rules/battle';
 import { battleRoutes, routesOnGround } from '../rules/mission';
 import { sharedShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
-import { cuesOf, type HudCue, type StarView } from './hudCues';
+import { cuesOf, type StarView } from './hudCues';
 import { hudModel, readiness, type HudModel } from './hudModel';
 import { economySvg } from '../ui/economy';
 import { rearmOf } from '../rules/rearm';
@@ -67,143 +67,11 @@ import { hasWebGpu, pageGpu, type Gpu } from './gpu';
 import { FADE_S, type BattleRun, type Handover, type PrepareWorld } from './stage';
 import type { Play } from './outerLoop';
 import { onScreen } from './outerModel';
+import { pageFlags } from './pageFlags';
+import type { StrikeHook } from './strikeHookTypes';
 
 /** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
 const POSITION_ID = 'p0';
-
-/** What the smoke check reads and does (window.__strike). */
-declare global {
-  interface Window {
-    __strike?: {
-      pick(k: number): void;
-      /** Sets the money (for the screenshots' runs) and reads it. */
-      setMoney(n: number): void;
-      /** For the HUD's pictures: shoots the fleet's `k`-th asset down (an aircraft), and shows on the picked asset the
-       * loss a pass being drawn would cost (`null` ends it). */
-      shootDown(k: number): void;
-      /** For the HUD's pictures: leaves the fleet's `k`-th asset (an aircraft) `share` of its hit points. */
-      hurt(k: number, share: number): void;
-      /** For the smoke's pictures (tools/hurtSmokeShots.mjs): leaves the first vehicles on the road these shares of
-       * their hit points, in column order; their places now. */
-      hurtVehicles(shares: readonly number[]): { x: number; y: number }[];
-      /** For the collapses' pictures (tools/collapseShots.mjs): the `n` buildings standing nearest (x, y) (each its index
-       * in the area's buildings and its middle), and a blow at (x, y) of `radius` m that brings down every building it
-       * reaches (the rules' own hurtBuildings); the indices brought down. */
-      buildingsNear(x: number, y: number, n: number): { index: number; x: number; y: number; reach: number }[];
-      bringDown(x: number, y: number, radius: number): number[];
-      /** For the damage stages' pictures (houseStages.ts): a blow at (x, y) that leaves every building within `radius` m
-       * at `left` of its hit points (0.5 damaged, 0.15 burning), through the rules' own hurtBuildings; their indices. */
-      damageAround(x: number, y: number, radius: number, left: number): number[];
-      /** The buildings' stages as the picture is given them (Snapshot.staged), copied. */
-      staged(): StagePose[];
-      /** For the scorch's pictures (tools/scorchShots.mjs): a burst of `radius` m landed at (x, y) now, as the battle's
-       * record keeps one (its smoke and marks follow from it; no harm done by it). */
-      landBurst(x: number, y: number, radius: number): void;
-      /** The buildings brought down so far (Battle.fallen, as the picture is given them). */
-      fallen(): readonly FallenPose[];
-      stageForecast(loss: number | null): void;
-      /** For the HUD's pictures: plays one of the feedback's cues (src/game/hudCues.ts). */
-      playCue(cue: HudCue): void;
-      /** For the HUD's pictures: shows these stars on the shelf's pennants (none: the model's own again). */
-      stageStars(stars: StarView[] | null): void;
-      money(): number;
-      /** Picks the first asset of the fleet of type `template` (its row's id); false when there is none. */
-      pickType(template: string): boolean;
-      /** The hit points the pass drawn now would cost (the number shown), and an aircraft asset's hit points left. */
-      forecastLoss(): number | null;
-      airHp(id: string): number;
-      time(): number; isPaused(): boolean; backend(): string; frames(): number; kills(): number; isReady(): boolean; hold(): number; inside(): number;
-      /** The screen points of a drawing along the road over the first anti-aircraft vehicle still running, where it
-       * will be in `seconds` (for the smoke's low pass), or null. */
-      overAa(seconds: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
-      /** The screen point of the first anti-aircraft vehicle still running (of `type` when given), or null. */
-      aaAt(type?: string): { x: number; y: number } | null;
-      /** Puts the camera over the first column's lead, or over the position from `dist` m. */
-      lookAtLead(): void;
-      /** For the seam's pictures (tools/fadeShots.mjs): the view cross-faded from a frame of one colour over `seconds`, as
-       * from the sand table's last frame; false when the view has no cross-fade (the stand-in). */
-      fadeFrom(color: number, seconds: number): boolean;
-      /** For the frame-time check (tools/busyMinute.mjs): asset type `template`'s weapon struck at once on the first
-       * column's lead, along its road (the type joined to the fleet if missing, ready, its rounds topped up); false
-       * when no vehicle is on the map. */
-      strikeLead(template: string): boolean;
-      /** For the smoke (tools/smoke.mjs): a C-130 joined to the fleet if missing, ready, with a drop's money; the camera
-       * over the free houses nearest the position; and on the screen a drop line over them that every team can glide
-       * from (src/rules/ground.ts dropPlan: tried on a copy of the battle), or null. */
-      dropLine(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
-      /** The enemy vehicles on the map and running now. */
-      onMap(): number;
-      /** The first running vehicle under forest (src/rules/cover.ts): where it is, or null (the cover's pictures). */
-      coveredAt(): { x: number; y: number } | null;
-      /** The early calls made so far (Battle.called). */
-      called(): number;
-      lookAtPosition(dist: number): void;
-      /** Puts the camera over the point (x, y) of the area, from `dist` m (for the marks' pictures). */
-      lookAtPoint(x: number, y: number, dist: number): void;
-      /** Puts the camera over the next wave's entry, from `dist` m (the wave sign's pictures); false when there is none. */
-      lookAtEntry(dist: number): boolean;
-      /** The screen point of the wave board's call (its time strip, gold and pressable while the early call is open), or
-       * null while it is closed or not pressable (Gameplay's smoke step presses it, phets/strikedefendergame#270). */
-      waveCallAt(): { x: number; y: number } | null;
-      /** Where the first column's lead (`aa`: the first anti-aircraft vehicle) will be in `seconds` (the area's m), or
-       * null (for the columns' pictures). */
-      leadIn(seconds: number, aa?: boolean): { x: number; y: number } | null;
-      /** Has asset `id` join the fleet at the next step, unbought (the drop's pictures); false when there is none. */
-      buyNow(id: string): boolean;
-      /** Ground point (x, y) on the screen, px, or null behind the camera (the marks' pictures). */
-      screenOf(x: number, y: number): { x: number; y: number } | null;
-      /** The last order released: whether the rules took it, whether the asset was ready and the money then, its asset,
-       * line and game time (the pictures' checks). */
-      lastOrder(): unknown;
-      /** A drop line near the camera's middle that every team of the picked asset can glide from to a free roof (the
-       * rules' dropPreview), as its press and release on the screen (px), or null (the drop's pictures). */
-      dropSpot(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
-      /** Lays a lost team's chute on the ground at the screen point (px), for a picture of one (a miss is rare). */
-      stageChute(px: number, py: number): boolean;
-      /** Gives the fleet's assets of type `template` `n` picks a call, as the VIPER's and WEASEL's nodes do (the multi-pick's pictures); false when there is none. */
-      givePicks(template: string, n: number): boolean;
-      /** Lays a smoke cloud (src/rules/smoke.ts) of `radius` m for `s` s at the area's (x, y), for a picture of it (the refusal's in-smoke glyph). */
-      stageSmoke(x: number, y: number, radius: number, s: number): void;
-      /** The paratroopers handed to the picture this frame (the drop's checks). */
-      paraNow(): unknown;
-      /** The world's marks last sent: how many of each kind (the marks' checks). */
-      markKinds(): Record<string, number>;
-      /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the
-       * screen; our units placed. */
-      lookAtSpot(id: string, dist?: number): void;
-      /** The camera wholly as given (the water look study's frames, tools/waterShots.mjs): its point, turn, tilt and
-       * distance. */
-      lookFrom(c: CameraState): void;
-      /** The camera as it is now (its point, turn, tilt and distance: the trees' pictures, tools/treeShots.mjs). */
-      cameraNow(): CameraState;
-      /** Each tree variant's stand-in against its tree, as drawn and turned over (the check's: upright beats turned). */
-      standInsUpright(): Promise<{ upright: number; flipped: number }[]>;
-      /** The last frame's GPU time, ms, or null (only with `?gputime` in development: the timestamps cost on some
-       * drivers). */
-      gpuMs(): number | null;
-      /** The last frame's GPU time per pass, ms (src/render/look/passTimes.ts). */
-      gpuPasses(): Record<string, number>;
-      spotAt(id: string): { x: number; y: number } | null;
-      /** The screen point of the next wave's entry and of position `k` (the main one at 0), or null off screen. */
-      entryAt(): { x: number; y: number } | null;
-      positionAt(k: number): { x: number; y: number } | null;
-      unitsPlaced(): number;
-      /** Our units' shots in the picture's window now; the newest one's kind and age, s; the enemy vehicles halted. */
-      unitShots(): number;
-      lastShot(): { weapon: string; age: number } | null;
-      halted(): number;
-      /** Puts the camera over the aircraft in the air, or the last one shot down; false when there is none. */
-      lookAtPlane(dist: number): boolean;
-      /** The screen points of a drawing over the first column's lead where it will be in `seconds` (by default
-       * when the picked weapon would land): its press and its release (for the smoke's drag). */
-      aheadOfLead(seconds?: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
-      /** Where each of the stopwatch's parts shows on the screen, CSS px (src/ui/stopwatch.ts partsOnScreen). */
-      watchParts(): Record<string, { x: number; y: number }> | null;
-      /** Shows or hides the stopwatch's card (the checks' picture of its own pixels). */
-      watchShown(on: boolean): void;
-    };
-  }
-}
 
 /** The page shown where WebGPU is missing. */
 function showNoWebGpu(): void {
@@ -270,7 +138,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   // The table's changes in this browser (F2): the page's, over every battle on it.
   balancePanel(BALANCE as unknown as Record<string, unknown>, SHIPPED);
   // (`?gputime` in development: GPU timestamps for the measures, window.__strike.gpuMs.)
-  const gpu = await pageGpu({ timestamps: import.meta.env.DEV && new URLSearchParams(location.search).has('gputime') }), kit: BattleKit = { gpu, makeView, limits, viewDrawsAir, audio };
+  const gpu = await pageGpu({ timestamps: import.meta.env.DEV && pageFlags().gpuTime }), kit: BattleKit = { gpu, makeView, limits, viewDrawsAir, audio };
   // From the sand table, every battle on this page: BALANCE fresh, the mission laid over it, the battle run from the
   // dive's hand-over (src/game/stage.ts).
   const play = beginPlay(BALANCE, { gpu, ...(prepareWorld ? { prepareWorld } : {}), run: (lay, from, world) => { freshBalance(isLookMode); return runBattle(kit, lay(), from, world.view); } });
@@ -315,13 +183,13 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   const radioWatch = play.mission ? newRadioWatch(battle) : null;
   // A try-out's start money, never the game's: `?cash=5000` on the page, or a preview copy that sets
   // window.__startCash (tools/previewCash.mjs), so every type can be bought in the first minutes.
-  const cash = Number(new URLSearchParams(location.search).get('cash') ?? (window as { __startCash?: number }).__startCash ?? 0);
+  const cash = pageFlags().cash;
   if (cash > 0) battle.money = cash;
   const ending = play.watch?.(battle);
   const pos = BALANCE.position;
   /** The look draws the position in the world (src/render/units/commandPost.ts): the overlay keeps only the chip at the
    * screen's edge for it out of view; `?ring=1` brings the old disc and ring back (to compare). */
-  const positionInWorld = viewDrawsAir && new URLSearchParams(location.search).get('ring') !== '1';
+  const positionInWorld = viewDrawsAir && !pageFlags().ring;
   /** The asset picked (its card glows; the cursor ring is its): the first at the start. */
   let picked = 0;
   /** The cards: the fleet, then the assets on their way (not to be picked until they arrive). */
@@ -339,7 +207,7 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   const canvas = gpu.canvas;
   // The stopwatch's model first, handed to the view for its overlay: the view's warm-up draws it before play
   // (src/ui/stopwatch.ts). (?nowatch: a test switch for the measures, the watch left out of the picture.)
-  const watchModel = await loadStopwatch(gpu.renderer), hasWatch = !new URLSearchParams(location.search).has('nowatch');
+  const watchModel = await loadStopwatch(gpu.renderer), hasWatch = !pageFlags().noWatch;
   // (The hit vignette's file, beside the "!": src/ui/hitVignette.ts.)
   const vignetteFile = await loadHitVignette(gpu.renderer);
   // The unit shelf (src/ui/shelf/shelf.ts): its scene and picture made once a page, as the watch's.
@@ -548,7 +416,7 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
       missiles: viewDrawsAir ? [] : battle.shots.filter(m => battle.time - m.t < TRAIL_S).flatMap(m => { const f = flightOf(m.flight); const p = f ? flightAt(f, m.t) : null; return p && f ? [{ from: m.from, to: p, toZ: area.heightAt(p.x, p.y) + flightHeight(f, m.t), age: battle.time - m.t }] : []; }),
       smoke: viewDrawsAir ? [] : battle.flights.filter(f => (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) < 0.5).map(f => ({ track: Array.from({ length: 9 }, (_, k) => { const t = Math.max(f.t0, battle.time - k * 0.5), p = flightAt(f, t); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + flightHeight(f, t) - 5 }; }) })),
       drawingHeight: orders.isDrawing() ? asset().pass?.height ?? null : null,
-      ringsWhileDrawing: viewDrawsAir && new URLSearchParams(location.search).get('ring') !== '1',
+      ringsWhileDrawing: viewDrawsAir && !pageFlags().ring,
       time: battle.time,
       groups: marksNow().enemy.group ? groupsOf() : undefined,
       inWorld: view.marks ? { isDrawing: !!orders.aim() } : undefined,
@@ -618,7 +486,7 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   /** A loss shown on the picked asset as if a pass were being drawn (the HUD's pictures, window.__strike.stageForecast). */
   let stagedLoss: number | null = null;
   let last = performance.now(), frames = 0;
-  const hook: NonNullable<Window['__strike']> = {
+  const hook: StrikeHook = {
     time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => frames, kills: () => battle.kills, isReady: () => isReady(battle, asset(), weapon()),
     pick: (k: number) => { picked = k; },
     setMoney: n => { battle.money = n; },
@@ -771,7 +639,7 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   let isFirst = true;
   /** The checks' fast clock (?testSpeed=N): fast play runs at N instead of the player's ×4, so a check's battles left
    * to be lost end sooner. Never on the watch nor the keys: the clock's speed stays ×4, only its frames are stretched. */
-  const testFast = Number(new URLSearchParams(location.search).get('testSpeed')) || 0;
+  const testFast = pageFlags().testSpeed;
   const frame = (now: number) => {
     if (isOver) return;
     // (The stats overlay round the whole frame: the rules' steps, the picture, the HUD.)
