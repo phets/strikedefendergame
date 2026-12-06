@@ -19,6 +19,7 @@
  */
 
 import { toDrive, type Drive } from '../houses/drives';
+import { createRng } from '../../rules/rng';
 
 /** A prop placed: its kit, its piece (the kit's node), where (the area's frame, m) and its turn about the vertical
  * (three's rotation.y, rad). */
@@ -94,12 +95,6 @@ const VILLAGE = { cars: 0.34, carsTwo: 0.3, sheds: 0.25, least: 12, gap: 45, thr
 /** The most of any one piece (the bales of a big patch). */
 const MOST = 2500;
 
-/** A seeded random number source (mulberry32). */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-
 /** The turn that lays a piece's own +X along (dx, dy) (the area's frame). */
 const alongX = (dx: number, dy: number): number => Math.atan2(dy, dx);
 /** The turn that lays a piece's own +Z along (dx, dy). */
@@ -107,7 +102,7 @@ const alongZ = (dx: number, dy: number): number => Math.atan2(dx, -dy);
 
 /** The props of `site`, seeded by `seed`. */
 export function propPlan(site: PropSite, seed = 1985): PropPlace[] {
-  const out: PropPlace[] = [], r = rng(seed), counts = new Map<string, number>(), hedgeAt = hedgeField(site.hedges);
+  const out: PropPlace[] = [], numbers = createRng(seed), r = () => numbers.next(), counts = new Map<string, number>(), hedgeAt = hedgeField(site.hedges);
   // (The drives by cells of 16 m: a prop other than a car keeps off them, so every car has its way out.)
   const driveCells = new Map<string, Drive[]>(), DC = 16;
   for (const d of site.drives ?? []) for (let i = Math.floor(Math.min(d.ax, d.bx) / DC) - 1; i <= Math.floor(Math.max(d.ax, d.bx) / DC) + 1; i++) for (let j = Math.floor(Math.min(d.ay, d.by) / DC) - 1; j <= Math.floor(Math.max(d.ay, d.by) / DC) + 1; j++) (driveCells.get(`${i},${j}`) ?? driveCells.set(`${i},${j}`, []).get(`${i},${j}`)!).push(d);
