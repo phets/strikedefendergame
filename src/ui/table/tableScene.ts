@@ -38,7 +38,7 @@ import { box, face, FACE, hasGlyph, INK, legend, paint, pushButton, type Painted
 import { EXAGGERATION, makeRelief, nextFrame, type Relief } from './relief';
 import { buildTreeStand, type TreeStand } from './treeStand';
 import { lockedView, stepsOf, type Pickable } from './treeLook';
-import { aimParts, movingOf, spinParts, type Moving } from '../shelf/shelf';
+import { aimParts, movingOf, spinParts, type Moving } from '../shelf/unitParts';
 import { AIM, FLY, holdPose, pose, REST } from '../shelf/shelfMotion';
 import type { TreeView } from '../../rules/trees';
 
