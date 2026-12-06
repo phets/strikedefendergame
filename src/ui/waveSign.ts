@@ -27,6 +27,7 @@ import { countsOf, printFace, rowsOf, stripBox, URGENT_S, type Kind } from './wa
 import type { XY } from '../rules/pattern';
 import { smoothstep } from './easing';
 import { addHitButton } from './hitButton';
+import { metresPerPxOf } from './overlayPlace';
 
 /** The next wave as the sign shows it: where it enters (and the way its road runs in, a unit vector), its seconds to
  * come, its vehicles' types, whether it may be called early and what that pays. */
@@ -192,6 +193,8 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
     Object.assign(b.style, { display: 'block', left: `${r.x0}px`, top: `${r.y0}px`, width: `${r.x1 - r.x0}px`, height: `${r.y1 - r.y0}px` });
   }
 
+  /** The edge plate's view and its metres a pixel (filled each frame). */
+  const edgeView = { w: 0, h: 0 }, edgeK = { kx: 0, ky: 0 };
   /** The edge plate: held inside the screen's edge toward the entry at `at`, its arrow pointing there; its middle and
    * side on the screen, px. */
   function edgeOf(at: { x: number; y: number; isVisible: boolean }, vw: number, vh: number): { x: number; y: number; side: number } | null {
@@ -200,7 +203,9 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
     let dx = at.x - vw / 2, dy = at.y - vh / 2;
     if (!at.isVisible) { dx = -dx; dy = -dy; }
     const p = edgePoint(dx, dy, vw, vh, r + SIGN.margin, keptOut()), a = Math.atan2(dy, dx);
-    const cam = overlay.camera, depth = 1, viewH = 2 * depth * Math.tan((cam.fov * Math.PI) / 360), k = viewH / Math.max(1, vh);
+    // (One scale both ways, the view's height's: the plate stays square whatever the camera's aspect.)
+    edgeView.w = vw; edgeView.h = vh;
+    const depth = 1, k = metresPerPxOf(overlay.camera, depth, edgeView, edgeK).ky;
     edge.visible = true;
     edge.position.set((p.x - vw / 2) * k, (vh / 2 - p.y) * k, -depth);
     edgePlate.scale.setScalar(ph * k);

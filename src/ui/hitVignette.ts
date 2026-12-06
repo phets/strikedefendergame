@@ -16,6 +16,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { gltfLoader, ktx2Loader } from '../render/look/ktx2';
+import { CARD_MIDDLE, placeCardOnScreen, type ScreenRect } from './overlayPlace';
 
 const FILE = new URL('../../packed/props/hitvignette.glb', import.meta.url).href;
 /** An aircraft's packed model, by its model id. */
@@ -119,6 +120,8 @@ export function hitVignette(f: HitVignetteFile) {
     next.play();
     action = next;
   };
+  /** The vignette's box on the screen, CSS px, for its card (filled each frame). */
+  const rect: ScreenRect = { left: 0, top: 0, w: 0, h: 0 };
   return {
     /** Its card put in the view's overlay (its camera). */
     attach(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }) { camera = overlay.camera; if (!f.group.parent) overlay.scene.add(f.group); },
@@ -146,9 +149,8 @@ export function hitVignette(f: HitVignetteFile) {
       if (x + w > innerWidth - VIGNETTE.margin) x = at.x - VIGNETTE.gap - 20 - w;
       const y = Math.min(innerHeight - VIGNETTE.margin - h, Math.max(VIGNETTE.margin, at.y - h / 2));
       this.box = { x, y, w, h };
-      const viewH = 2 * VIGNETTE.depth * Math.tan((camera.fov * Math.PI) / 360), ky = viewH / Math.max(1, innerHeight), kx = (viewH * camera.aspect) / Math.max(1, innerWidth);
-      f.card.position.set((x + w / 2 - innerWidth / 2) * kx, (innerHeight / 2 - y - h / 2) * ky, -VIGNETTE.depth);
-      f.card.scale.set(w * kx, h * ky, 1);
+      rect.left = x; rect.top = y; rect.w = w; rect.h = h;
+      placeCardOnScreen(f.card, camera, rect, VIGNETTE.depth, CARD_MIDDLE);
       const dpr = devicePixelRatio || 1, pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(h * dpr));
       if (f.picture.width !== pw || f.picture.height !== ph) f.picture.setSize(pw, ph);
       drawPicture(f);

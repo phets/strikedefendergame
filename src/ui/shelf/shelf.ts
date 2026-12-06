@@ -35,6 +35,7 @@ import type { StoreItem, StoreView } from './shelfStore';
 import { storeUi } from './storeUi';
 import { warmUp } from '../../render/look/warmUp';
 import { addHitButton, addPressBlock } from '../hitButton';
+import { CARD_BOTTOM_LEFT, placeCardOnScreen, type ScreenRect } from '../overlayPlace';
 
 /** Where the shelf stands on the screen: its height as a share of the view's, its width over its height, its margins
  * from the left and bottom edges, px. */
@@ -344,13 +345,13 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   /** The card where the shelf stands now, `drop` px below its place (as the HUD comes and goes), in the overlay
    * camera's frame (its origin, looking down −Z), through the camera's own aspect. */
   const placeCard = (drop: number) => put(card, rect.left, rect.top + drop, rect.w, rect.h);
+  const putRect: ScreenRect = { left: 0, top: 0, w: 0, h: 0 };
   /** Card `c` over the screen's box (`left`, `top`, `w`, `h`), px, in the overlay camera's frame (its origin, looking
    * down -Z), through the camera's own aspect. */
   function put(c: THREE.Object3D, left: number, top: number, w: number, h: number): void {
     if (!camera) return;
-    const viewH = 2 * PLACE.depth * Math.tan((camera.fov * Math.PI) / 360), ky = viewH / Math.max(1, innerHeight), kx = (viewH * camera.aspect) / Math.max(1, innerWidth);
-    c.position.set((left - innerWidth / 2) * kx, (innerHeight / 2 - top - h) * ky, -PLACE.depth);
-    c.scale.set(w * kx, h * ky, 1);
+    putRect.left = left; putRect.top = top; putRect.w = w; putRect.h = h;
+    placeCardOnScreen(c, camera, putRect, PLACE.depth, CARD_BOTTOM_LEFT);
   }
   /** The stands made to follow `list`: each asset on its stand in order, its desk model loaded once. */
   const rebuild = (list: readonly AssetSpec[]) => {
