@@ -23,6 +23,7 @@ import { TRAIL_S } from '../../ui/threat';
 import type { AircraftPose, Snapshot, Xyz } from '../view';
 import { set4, uploadUsed } from '../uploadUsed';
 import type { HeightFn, MetresPerPx } from '../types';
+import { quadLayer } from './quadLayer';
 
 /** How long a trail lingers, s: a missile's smoke, an aircraft's contrail (and its smoke when hurt), its ground track. */
 const TRAIL = { missile: 7, contrail: 2.5, smoke: 6, ground: 8 } as const;
@@ -53,8 +54,6 @@ type Pt = Xyz & { t: number; g?: number };
 
 /** A layer of instanced quads with a colour and alpha each (blended normally, or added for glows). */
 function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) {
-  const geo = new THREE.PlaneGeometry(1, 1), tint = new Float32Array(max * 4);
-  geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage));
   const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: !glow, side: THREE.DoubleSide, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
   const t = attribute<'vec4'>('aTint', 'vec4'), d = uv().sub(0.5).mul(2);
   // Soft across a streak; soft round a glow.
@@ -70,13 +69,8 @@ function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) 
     mat.colorNode = vec3(t.x, t.y, t.z);
     mat.opacityNode = soft.mul(t.w);
   }
-  const mesh = new THREE.InstancedMesh(geo, mat, max);
-  mesh.frustumCulled = false;
-  mesh.castShadow = mesh.receiveShadow = false;
-  mesh.count = 0;
-  mesh.renderOrder = glow ? 7 : 6;
-  scene.add(mesh);
-  return { mesh, tint, attr: geo.getAttribute('aTint') as THREE.InstancedBufferAttribute };
+  // (No shadows: a mesh casts and receives none by default.)
+  return quadLayer(scene, max, mat, { count: 0, order: glow ? 7 : 6 });
 }
 
 /** The flight effects layer: added to `scene` (its smoke on camera layer `smokeLayer`), updated each frame with the

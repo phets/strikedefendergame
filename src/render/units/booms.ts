@@ -44,6 +44,7 @@ import { BLAST_S, blasts, type BlastSheets } from './blast/blasts';
 import { drawSlick, slickAt, SLICK, type Slick, type SlickPaint } from './petrolSlick';
 import { sineHash } from '../hash';
 import type { HeightFn } from '../types';
+import { quadLayer } from './quadLayer';
 
 /** What struck. */
 type Kind = 'gun' | 'missile' | 'light' | 'bomb' | 'heavy' | 'carpet';
@@ -91,19 +92,10 @@ const HEAT = { white: [2.4, 1.4, 0.35], orange: [1.9, 0.34, 0.02], red: [0.5, 0.
 interface Boom { x: number; y: number; z: number; t: number; kind: Kind; seed: number; isWreck?: boolean; isStruck?: boolean; isWet?: boolean; keepsColumn?: boolean }
 
 /** A layer of instanced quads with a colour (rgb) and a strength or heat (a) each. */
-function layer(scene: THREE.Scene, max: number, mat: THREE.MeshBasicNodeMaterial, flat: boolean, order: number) {
-  const geo = new THREE.PlaneGeometry(1, 1);
-  if (flat) geo.rotateX(-Math.PI / 2);
-  const tint = new Float32Array(max * 4);
-  geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage));
-  const mesh = new THREE.InstancedMesh(geo, mat, max);
-  mesh.frustumCulled = false;
+function layer(scene: THREE.Scene, max: number, mat: THREE.MeshBasicNodeMaterial, isFlat: boolean, order: number) {
   // (One instance, unseen (its strength 0), until the first update: so the loading's warm-up builds its shader, and
   // the first explosion does not stall on it.)
-  mesh.count = 1;
-  mesh.renderOrder = order;
-  scene.add(mesh);
-  return { mesh, tint, attr: geo.getAttribute('aTint') as THREE.InstancedBufferAttribute, n: 0, max };
+  return { ...quadLayer(scene, max, mat, { isFlat, count: 1, order }), n: 0, max };
 }
 
 /** What struck a strike's hits: from their weapon's radius and how many came together. */
