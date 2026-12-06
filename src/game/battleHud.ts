@@ -1,8 +1,9 @@
 /**
  * The battle's HUD (a video game): the unit shelf with its cards and store (src/ui/shelf/shelf.ts), the next wave's
  * board standing in the world (src/ui/waveSign.ts), the graphics panel and its stats overlay, the pause panel, the
- * stopwatch (src/ui/stopwatch.ts) and the feedback's motions (src/ui/feedback.ts); mounted once a battle, its every
- * listener on the battle's signal, and brought up to date each frame from the HUD's model.
+ * stopwatch (src/ui/stopwatch.ts), the hit vignette and the feedback's motions (src/ui/feedback.ts): one list of
+ * panels (HUD_PANELS, src/ui/panels.ts), mounted once a battle in its order, their every listener on the battle's
+ * signal, and brought up to date each frame from the HUD's model. A new panel is one entry.
  *
  * @module
  */
@@ -26,6 +27,7 @@ import { cuesOf } from './hudCues';
 import type { HudModel } from './hudModel';
 import { pauseActionsOf } from './pauseMenu';
 import type { Play } from './outerLoop';
+import type { PanelList } from '../ui/panels';
 
 /** The armoured infantry carriers among the vehicle types (drawn on the wave's board with the infantry's cross). */
 const MECH: readonly string[] = ['btr60', 'btr70', 'btr80', 'bmp1', 'bmp2'];
@@ -34,13 +36,15 @@ const MECH: readonly string[] = ['btr60', 'btr70', 'btr80', 'bmp1', 'bmp2'];
  * are armour, left out. */
 export const boardKinds = (types: Balance['types']): Record<string, Kind> => Object.fromEntries(Object.entries(types).flatMap(([id, t]): [string, Kind][] => (t.aa ? [[id, t.aa.kind]] : MECH.includes(id) ? [[id, 'mech']] : []))) as Record<string, Kind>;
 
-/** What the HUD is mounted with: the battle's layer and the stopwatch's host, the shelf's and the stopwatch's models
- * (the watch left out of the picture with `?nowatch`), the hit vignette (laid in the view's overlay), the page's sound,
- * the play's way to leave, the cards (the fleet, then the assets on their way), how a card is picked, and the battle's
- * signal. */
-interface HudParts {
+/** What the HUD is mounted with: the battle's parts, its layer and the stopwatch's host, the shelf's and the
+ * stopwatch's models (the watch left out of the picture with `?nowatch`), the hit vignette (laid in the view's overlay),
+ * the page's sound, the play's way to leave, the cards (the fleet, then the assets on their way), how a card is picked,
+ * the battle's signal, and the shelf's host (outside the battle's layers, as the watch's: they are masked by the
+ * watch's outline, and its presses must not be). */
+interface HudMount extends Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock' | 'gpu' | 'ui'> {
   root: HTMLElement;
   status: HTMLElement;
+  shelfHost: HTMLElement;
   shelfModel: ShelfModel;
   watchModel: Awaited<ReturnType<typeof loadStopwatch>>;
   hasWatch: boolean;
@@ -52,22 +56,36 @@ interface HudParts {
   signal: AbortSignal;
 }
 
-/** The HUD of the battle `ctx`, mounted with `parts`: its wave board, stopwatch, stats overlay and motions, and its
- * frame's `update` from the HUD's model. */
-export async function mountHud(ctx: Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock' | 'gpu' | 'ui'>, parts: HudParts) {
-  const { battle, table, view, clock, ui } = ctx, { root, status, shelfModel, watchModel, hasWatch, vignette, audio, cardsOf, pickAsset, signal } = parts;
-  const canvas = ctx.gpu.canvas;
-  // The shelf's host outside the battle's layers, as the watch's: they are masked by the watch's outline, and its presses
-  // must not be.
-  const shelfHost = document.body.appendChild(document.createElement('div'));
-  // The next wave's sign standing in the world where the view takes props (src/ui/waveSign.ts): its gold strip calls
-  // the wave early (paused too); the page's drawn board otherwise.
+/** The HUD's panels, by their entry's id: what each hands the others and the page. */
+interface HudPanels {
+  board: ReturnType<typeof waveSign> | null;
+  shelf: ReturnType<typeof unitShelf>;
+  stats: ReturnType<typeof statsOverlay>;
+  graphics: void;
+  pause: ReturnType<typeof pausePanel>;
+  watch: ReturnType<typeof stopwatch>;
+  vignette: ReturnType<typeof hitVignette>;
+  motions: ReturnType<typeof feedback>;
+}
+
+/** The battle `ctx` and the HUD's `parts` as the panels are mounted with them, the shelf's host made. */
+export const hudMount = (ctx: Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock' | 'gpu' | 'ui'>, parts: Omit<HudMount, keyof BattleCtx | 'shelfHost'>): HudMount => ({
+  battle: ctx.battle, table: ctx.table, view: ctx.view, clock: ctx.clock, gpu: ctx.gpu, ui: ctx.ui, ...parts, shelfHost: document.body.appendChild(document.createElement('div')),
+});
+
+/** The next wave's sign standing in the world where the view takes props (src/ui/waveSign.ts): its gold strip calls the
+ * wave early (paused too); none otherwise. */
+async function boardIn({ battle, table, view, shelfHost, signal }: HudMount) {
   // (Each type's kind on the board: its air defence's, or an armoured infantry carrier's, MECH; the rest armour.)
   const kinds = boardKinds(table.types);
   const boardParts = view.props ? await signParts() : null;
   const waveBoard = boardParts && view.props ? waveSign(boardParts, view.props, view.overlay, kinds, shelfHost, () => { callEarly(battle, table); }, signal) : null;
-  signal.addEventListener('abort', () => waveBoard?.dispose());
-  // The store, opened from an empty stand: an item bought is on its way (the rules take the purchase).
+  return { value: waveBoard, dispose: () => waveBoard?.dispose() };
+}
+
+/** The unit shelf and its store, opened from an empty stand: an item bought is on its way (the rules take the
+ * purchase); the cards made again each frame the fleet changes. */
+function shelfIn({ battle, table, view, clock, ui, shelfHost, shelfModel, cardsOf, pickAsset, signal }: HudMount) {
   const storeItems = shopOf(table).flatMap(i => { const a = table.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; });
   // (Time stands still while the store is open, the safer default: a choice for the owner. Closed, as it was.)
   let wasPaused = false;
@@ -79,13 +97,23 @@ export async function mountHud(ctx: Pick<BattleCtx, 'battle' | 'table' | 'view' 
   let cardsKey = '';
   // (The money and the mission's stars are the shelf's ends, src/ui/shelf/shelfEnds.ts: the shelf is the whole HUD
   // apart from the watch, the owner's brief of 2026-11-28. The kit's counter and objectives card are no longer shown.)
-  // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
-  // Set up after the orders: both take Escape in the capture phase, and a drag's Escape must cancel the drag first.
-  // The graphics panel (G, src/ui/graphicsPanel.ts) and the stats overlay it turns on (src/ui/statsOverlay.ts): the
-  // player's settings put into the picture at once and kept in this browser; set up before the pause panel, so its
-  // Escape closes the graphics panel only.
-  const kept = loadGraphics(), stats = statsOverlay(root);
-  stats.show(kept.stats);
+  return {
+    value: list,
+    update(hud: HudModel): void {
+      const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
+      if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (ui.picked >= battle.fleet.length) ui.picked = 0; }
+      if (ui.stagedStars) Object.assign(hud, { stars: ui.stagedStars });
+      list.update(hud.assets, { money: hud.money, stars: hud.stars, shop: hud.shop, turnarounds: cardsOf().map(a => (battle.fleet.includes(a) ? rearmOf(battle, a) : undefined)), stands: table.fleet?.stands });
+    },
+    attach: () => { if (view.overlay) list.attach(view.overlay); },
+    dispose: () => { list.dispose(); shelfHost.remove(); },
+  };
+}
+
+/** The graphics panel (G, src/ui/graphicsPanel.ts) over the stats overlay `stats` it turns on: the player's settings put
+ * into the picture at once and kept in this browser. */
+function graphicsIn({ view, clock, gpu, root, signal }: HudMount, stats: ReturnType<typeof statsOverlay>) {
+  const kept = loadGraphics(), canvas = gpu.canvas;
   let pausedBefore = false;
   const keep = () => saveGraphics({ rung: view.graphics?.get() ?? kept.rung, stats: stats.isShown });
   graphicsPanel({
@@ -98,34 +126,38 @@ export async function mountHud(ctx: Pick<BattleCtx, 'battle' | 'table' | 'view' 
     hold: () => { pausedBefore = clock.isPaused; clock.isPaused = true; },
     release: () => { clock.isPaused = pausedBefore; },
   }, root, signal);
-  const panel = pausePanel(pauseActionsOf(audio, clock, parts.leave), root, signal);
-  // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
-  // wave's strip; in the view's overlay where it has one.
-  const watch = stopwatch(watchModel, status, clock, () => panel.toggle(), signal, [root]);
-  if (view.overlay && hasWatch) watch.attach(view.overlay);
-  if (view.overlay) vignette.attach(view.overlay);
-  if (view.overlay) list.attach(view.overlay);
-  signal.addEventListener('abort', () => { list.dispose(); shelfHost.remove(); });
-  signal.addEventListener('abort', () => watch.dispose());
-  /** The feedback's motions: the last frame's model, the assets seen ready in this mission; a sum's chit starts where
-   * the newest money was made, if that is in view. */
+  return { value: undefined };
+}
+
+/** The feedback's motions: the moments the HUD answers with a motion (src/game/hudCues.ts), played once each; the last
+ * frame's model, the assets seen ready in this mission. */
+function motionsIn({ root }: HudMount) {
   let lastHud: HudModel | null = null;
   const met = new Set<string>();
   const motions = feedback(root);
-  return {
-    waveBoard, watch, stats, motions,
-    /** The HUD brought up to date from this frame's model `hud`. */
-    update(hud: HudModel): void {
-      const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
-      if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (ui.picked >= battle.fleet.length) ui.picked = 0; }
-      if (ui.stagedStars) Object.assign(hud, { stars: ui.stagedStars });
-      list.update(hud.assets, { money: hud.money, stars: hud.stars, shop: hud.shop, turnarounds: cardsOf().map(a => (battle.fleet.includes(a) ? rearmOf(battle, a) : undefined)), stands: table.fleet?.stands });
-      // No words: the time, a pause sign, the speed.
-      watch.update(battle.time, isLost(battle), hud);
-      panel.update(clock.isPaused);
-      // The moments the HUD answers with a motion (src/game/hudCues.ts), played once each.
-      motions.play(cuesOf(lastHud, hud, met));
-      lastHud = hud;
-    },
-  };
+  return { value: motions, update(hud: HudModel): void { motions.play(cuesOf(lastHud, hud, met)); lastHud = hud; } };
 }
+
+/** The battle's HUD, panel by panel, in the order they are mounted (and take their keys) and brought up to date; the
+ * view's overlay holds the watch, then the vignette, then the shelf. The graphics panel is set up before the pause
+ * panel, so its Escape closes the graphics panel only; both after the orders (src/game/app.ts), as both take Escape in
+ * the capture phase and a drag's Escape must cancel the drag first. */
+export const HUD_PANELS: PanelList<HudMount, HudPanels, HudModel> = [
+  { id: 'board', mount: boardIn },
+  { id: 'shelf', overlay: 2, mount: shelfIn },
+  { id: 'stats', mount: ({ root }) => { const stats = statsOverlay(root); stats.show(loadGraphics().stats); return { value: stats }; } },
+  { id: 'graphics', mount: (m, { stats }) => graphicsIn(m, stats!) },
+  // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
+  { id: 'pause', mount: ({ audio, clock, leave, root, signal }) => { const panel = pausePanel(pauseActionsOf(audio, clock, leave), root, signal); return { value: panel, update: () => panel.update(clock.isPaused) }; } },
+  // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
+  // wave's strip; in the view's overlay where it has one.
+  {
+    id: 'watch', overlay: 0, mount: ({ battle, view, clock, root, status, watchModel, hasWatch, signal }, { pause }) => {
+      const watch = stopwatch(watchModel, status, clock, () => pause!.toggle(), signal, [root]);
+      // No words: the time, a pause sign, the speed.
+      return { value: watch, update: (hud: HudModel) => watch.update(battle.time, isLost(battle), hud), attach: () => { if (view.overlay && hasWatch) watch.attach(view.overlay); }, dispose: () => watch.dispose() };
+    },
+  },
+  { id: 'vignette', overlay: 1, mount: ({ view, vignette }) => ({ value: vignette, attach: () => { if (view.overlay) vignette.attach(view.overlay); } }) },
+  { id: 'motions', mount: motionsIn },
+];
