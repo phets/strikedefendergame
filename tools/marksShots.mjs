@@ -38,12 +38,19 @@ try {
   const shot = async name => { await page.screenshot({ path: `${prefix}-${name}-1280.png` }); console.log(`marksShots: ${prefix}-${name}-1280.png`); };
   const lookAt = (at, dist) => page.evaluate(([p, d]) => window.__strike.lookAtPoint(p.x, p.y, d), [at, dist]);
   // Two more flights for the queue's picture, bought as a player does (they arrive while the column drives up).
+  /** Closes the shelf's store if it's still open (it closes itself when the shelf's last empty stand fills; an Escape
+   * then would open the pause panel and stop the clock). */
+  const closeStore = async () => { if (await page.locator('[data-store]:visible').count()) await page.keyboard.press('Escape'); };
+  // (The shelf's store, risen from its last stand, empty while the shelf has room; the request tray is gone, Wave 0.)
   for (const id of ['pig', 'buff']) {
-    if (!(await page.locator('.tray.open').count())) await page.locator('.request').click();
+    if (!(await page.locator('[data-store]:visible').count())) {
+      await page.locator('[data-stand="5"]').dispatchEvent('pointerdown');
+      await page.waitForTimeout(500);
+    }
+    await page.locator(`[data-store="buy-${id}"]`).dispatchEvent('pointerdown');
     await page.waitForTimeout(300);
-    await page.locator(`.tray [data-id="buy-${id}"]`).click();
   }
-  await page.keyboard.press('Escape');
+  await closeStore();
   await page.keyboard.press('BracketRight');
   await page.keyboard.press('BracketRight');
   // Until the column's lead is in the near view.
