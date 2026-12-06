@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { flightAt } from '../src/rules/air';
-import { forecastPass, isReady, newBattle, orderStrike, vehiclePlace, type Balance } from '../src/rules/battle';
+import { forecastPass, isReady, newBattle, orderStrike, vehiclePlace } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { runFor, straightRoute } from './support/battle';
 
 // A video game's rules: an aircraft's weapons, rounds and guided missiles.

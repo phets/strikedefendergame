@@ -8,7 +8,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { positionsOf, type Balance } from '../src/rules/battle';
+import { positionsOf } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { roadGraph } from '../src/rules/roadGraph';
 import { startMission } from '../src/rules/mission';
 import { openingCamera } from '../src/game/opening';

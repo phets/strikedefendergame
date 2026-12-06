@@ -47,7 +47,7 @@ import { boundInSlices, uploadInSlices, warmInSlices, type Sent } from '../../re
 import { RUNGS, type Rung } from '../../render/look/quality';
 import { loadGraphics } from '../../render/look/graphicsSettings';
 import { tableGraphics } from './tableGraphics';
-import type { Balance } from '../../rules/battle';
+import type { Balance } from '../../rules/spec';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { sweepOn, type BuildSweep } from './buildSweep';

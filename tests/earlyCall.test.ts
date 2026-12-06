@@ -4,7 +4,9 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { newBattle, step, type Balance, type Battle } from '../src/rules/battle';
+import { newBattle, step } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
+import type { Battle } from '../src/rules/state';
 import { STEP } from '../src/rules/clock';
 import { chase, DARE_SAFE_M } from './support/bot';
 import { callEarly, earlyBonus, EARLY_MIN_S, isCallOpen } from '../src/rules/earlyCall';

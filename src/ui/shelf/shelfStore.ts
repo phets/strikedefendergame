@@ -16,7 +16,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { float, texture, toneMapping } from 'three/tsl';
-import type { AssetSpec } from '../../rules/battle';
+import type { AssetSpec } from '../../rules/spec';
 import { deskModel } from '../table/deskModel';
 import { cardCanvas, isGunOf, kitFace, lightRoom, modelOf, partsNamed, SEAT, SHELF, standOf, type StandParts } from './shelfScene';
 

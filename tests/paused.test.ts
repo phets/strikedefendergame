@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { forecastFlights, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
+import { forecastFlights, newBattle, orderStrike, step, vehiclePlace } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { frameSteps, newClock } from '../src/rules/clock';
 import { runFor, straightRoute } from './support/battle';
 

@@ -18,7 +18,8 @@
  * @module
  */
 import { flightPose, type Flight, type PassSpec } from '../rules/air';
-import type { AssetSpec, Battle } from '../rules/battle';
+import type { AssetSpec } from '../rules/spec';
+import type { Battle } from '../rules/state';
 
 /** The gun pass:
  * - its dive angle, rad;

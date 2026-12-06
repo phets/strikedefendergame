@@ -8,7 +8,8 @@
 import * as THREE from 'three/webgpu';
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, type Balance, type WeaponSpec } from '../src/rules/battle';
+import { newBattle } from '../src/rules/battle';
+import type { Balance, WeaponSpec } from '../src/rules/spec';
 import { columnsOf } from '../src/game/columns';
 import { columnAimOf } from '../src/game/aimView';
 import { columnMarker } from '../src/ui/columnMarks';

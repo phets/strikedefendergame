@@ -7,7 +7,9 @@
  * @module
  */
 import { flightAt, flightEnd } from '../rules/air';
-import { approachOf, forecastFlights, forecastFriendly, forecastPass, guidedTarget, isReady, orderStrike, picksOf, positionsOf, refusalOf, vehiclePlace, type PassForecast, type Refusal } from '../rules/battle';
+import { approachOf, forecastFlights, forecastFriendly, forecastPass, guidedTarget, isReady, orderStrike, picksOf, positionsOf, refusalOf, vehiclePlace } from '../rules/battle';
+import type { PassForecast } from '../rules/forecast';
+import type { Refusal } from '../rules/refusal';
 import type { AssetSpec, Balance, WeaponSpec } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import { listenOrders, PATH_STEP, type OrderContext, type PassView } from '../ui/order';

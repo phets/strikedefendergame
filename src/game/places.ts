@@ -5,7 +5,8 @@
  * @module
  */
 import { CHAPTERS, MISSIONS, TREES } from '../missions';
-import { positionsOf, type Balance } from '../rules/battle';
+import { positionsOf } from '../rules/battle';
+import type { Balance } from '../rules/spec';
 import type { Chapter } from '../rules/chapter';
 import { missionBalance, type Mission } from '../rules/mission';
 import type { Progress } from '../rules/progress';

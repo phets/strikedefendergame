@@ -7,7 +7,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, step, type Balance, type Battle } from '../src/rules/battle';
+import { newBattle, step } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
+import type { Battle } from '../src/rules/state';
 import { play, reachesEmptyHouse } from './support/bot';
 import type { Structure } from '../src/rules/buildings';
 import { STEPS_PER_SECOND, straightRoute } from './support/battle';

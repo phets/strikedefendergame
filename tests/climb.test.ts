@@ -6,7 +6,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { aheadIn, newBattle, speedOf, type Balance, type Battle } from '../src/rules/battle';
+import { aheadIn, newBattle, speedOf } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
+import type { Battle } from '../src/rules/state';
 import { advanceClimbing, CLIMB_FLOOR, climbShare, gradeOf, withHeights } from '../src/rules/climb';
 import { advance } from '../src/rules/water';
 import { runFor, straightRoute } from './support/battle';

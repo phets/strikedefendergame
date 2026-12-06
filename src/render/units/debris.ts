@@ -25,7 +25,8 @@ import { announceNearMiss } from '../nearMiss';
 import { uploadUsed } from '../uploadUsed';
 import { partOf, partScale, wreckParts, type PartName, type WreckParts } from './wreckParts';
 import balance from '../../balance.json';
-import { heaviestShellM, type Balance } from '../../rules/battle';
+import { heaviestShellM } from '../../rules/battle';
+import type { Balance } from '../../rules/spec';
 import { sineHash } from '../hash';
 import type { HeightFn } from '../types';
 

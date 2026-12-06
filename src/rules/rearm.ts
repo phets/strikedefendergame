@@ -10,7 +10,9 @@
  *
  * @module
  */
-import { isDown, type AssetSpec, type Battle } from './battle';
+import { isDown } from './battle';
+import type { AssetSpec } from './spec';
+import type { Battle } from './state';
 
 /** Where a unit is in its turnaround (rearmOf). */
 type Turnaround = 'ready' | 'away' | 'turning' | 'rearming' | 'down';

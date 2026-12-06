@@ -21,7 +21,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { float, texture, toneMapping } from 'three/tsl';
-import type { AssetSpec } from '../../rules/battle';
+import type { AssetSpec } from '../../rules/spec';
 import type { AssetView } from '../../game/hudModel';
 import { deskModel } from '../table/deskModel';
 import { isHudAway } from '../feedback';

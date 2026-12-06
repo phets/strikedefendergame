@@ -7,7 +7,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, step, type Balance } from '../src/rules/battle';
+import { newBattle, orderStrike, step } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { hpOf, hurtBuildings, isStanding, stageOf, WALL_SHARE, structureAt, structuresOf, wearBuilding, type BuildingsSpec, type Fallen, type Staged, type Structure } from '../src/rules/buildings';
 import { isFree } from '../src/rules/ground';
 import { runFor, STEPS_PER_SECOND, straightRoute } from './support/battle';

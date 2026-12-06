@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { airSnapshot } from '../../src/game/airSnapshot';
-import type { Battle } from '../../src/rules/battle';
+import type { Battle } from '../../src/rules/state';
 
 /** A battle with only what the air fields read. */
 const battle = (over: Partial<Battle>): Battle => ({ time: 10, missiles: [], gunsOn: {}, shots: [], flights: [], vehicles: [], routes: [], ...over }) as unknown as Battle;

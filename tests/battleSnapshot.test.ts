@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, step, type Balance } from '../src/rules/battle';
+import { newBattle, step } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { newClock } from '../src/rules/clock';
 import { routeOf } from '../src/rules/road';
 import type { View } from '../src/render/view';

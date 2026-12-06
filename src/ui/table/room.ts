@@ -21,7 +21,7 @@
 import * as THREE from 'three/webgpu';
 import { color, float, mix, mx_noise_float, normalMap, normalView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import type { Balance } from '../../rules/battle';
+import type { Balance } from '../../rules/spec';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { SWEEP } from './buildSweep';

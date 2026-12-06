@@ -6,7 +6,8 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, type Balance } from '../src/rules/battle';
+import { newBattle } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { routeOf } from '../src/rules/road';
 import { columnsOf } from '../src/game/columns';
 import { columnAimOf, isInside, signThreatOf, watchBox } from '../src/game/aimView';

@@ -8,7 +8,7 @@
  *
  * @module
  */
-import type { WeaponSpec } from '../rules/battle';
+import type { WeaponSpec } from '../rules/spec';
 import { aimsOf, layPattern, offset, type Laid, type XY } from '../rules/pattern';
 import { createRng } from '../rules/rng';
 import type { MarkLayer } from '../render/marks/markLayer';

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import type { WeaponSpec } from '../src/rules/battle';
+import type { WeaponSpec } from '../src/rules/spec';
 import { MARKS } from '../src/ui/marks';
 import { chipMarks, cursorRing, RING_PX } from '../src/ui/orderMarks';
 import { lossText } from '../src/ui/orderMarkKit';

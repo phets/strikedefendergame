@@ -9,7 +9,9 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { flightPose } from '../src/rules/air';
-import { HOVER_REACH, hoverOf, newBattle, orderStrike, step, vehiclePlace, type AssetSpec, type Balance, type Battle } from '../src/rules/battle';
+import { HOVER_REACH, hoverOf, newBattle, orderStrike, step, vehiclePlace } from '../src/rules/battle';
+import type { AssetSpec, Balance } from '../src/rules/spec';
+import type { Battle } from '../src/rules/state';
 import { withNode } from '../src/rules/trees';
 import { TREES } from '../src/missions';
 import { STEPS_PER_SECOND, straightRoute } from './support/battle';

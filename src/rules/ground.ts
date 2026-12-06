@@ -10,7 +10,8 @@
  * @module
  */
 import type { XY } from './pattern';
-import type { Balance, Battle, Vehicle } from './battle';
+import type { Balance } from './spec';
+import type { Battle, Vehicle } from './state';
 import type { Route } from './road';
 import { isStanding, wearBuilding, stageBookOf } from './buildings';
 

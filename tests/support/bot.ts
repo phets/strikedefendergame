@@ -34,7 +34,9 @@
  *
  * @module
  */
-import { approachOf, buy, canBuy, shopOf, forecastPass, isReady, orderStrike, seenIn, typeOf, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from '../../src/rules/battle';
+import { approachOf, buy, canBuy, shopOf, forecastPass, isReady, orderStrike, seenIn, typeOf } from '../../src/rules/battle';
+import type { AssetSpec, Balance, WeaponSpec } from '../../src/rules/spec';
+import type { Battle, Vehicle } from '../../src/rules/state';
 import { callEarly } from '../../src/rules/earlyCall';
 import type { Condition } from '../../src/rules/stars';
 import type { Tally } from '../../src/rules/tally';

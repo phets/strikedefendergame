@@ -15,7 +15,9 @@
  *
  * @module
  */
-import { positionsOf, vehiclePlace, type Balance, type Battle } from './battle';
+import { positionsOf, vehiclePlace } from './battle';
+import type { Balance } from './spec';
+import type { Battle } from './state';
 import { STEP } from './clock';
 
 /** How long after a strike's first knock-out its others still count as the same strike, s. */

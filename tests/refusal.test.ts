@@ -7,7 +7,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, refusalOf, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
+import { newBattle, orderStrike, refusalOf, vehiclePlace } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
+import type { Battle } from '../src/rules/state';
 import { withCover } from '../src/rules/cover';
 import { runFor, straightRoute } from './support/battle';
 

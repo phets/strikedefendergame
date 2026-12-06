@@ -7,7 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { isLost, positionsOf, step, type Balance } from '../src/rules/battle';
+import { isLost, positionsOf, step } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { roadGraph } from '../src/rules/roadGraph';
 import { startMission, outcomeOf } from '../src/rules/mission';
 import { newTally, watch } from '../src/rules/tally';

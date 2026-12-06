@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { BREAK, flightAt, flightPose } from '../src/rules/air';
-import { forecastPass, isReady, newBattle, orderStrike, type AssetSpec, type Balance } from '../src/rules/battle';
+import { forecastPass, isReady, newBattle, orderStrike } from '../src/rules/battle';
+import type { AssetSpec, Balance } from '../src/rules/spec';
 import { layPattern } from '../src/rules/pattern';
 import { routeOf } from '../src/rules/road';
 import { runFor, straightRoute } from './support/battle';

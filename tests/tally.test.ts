@@ -6,7 +6,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { buy, isLost, newBattle, orderStrike, routesOf, step, vehiclePlace, type Balance, type Battle, type Vehicle } from '../src/rules/battle';
+import { buy, isLost, newBattle, orderStrike, routesOf, step, vehiclePlace } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
+import type { Battle, Vehicle } from '../src/rules/state';
 import { play, type Strategy } from './support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 import { starsOf } from '../src/rules/stars';

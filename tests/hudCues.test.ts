@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { cuesOf, HOLD_PIPS, storesLamp } from '../src/game/hudCues';
 import { hudModel, type HudModel } from '../src/game/hudModel';
-import { buy, newBattle, step, type Balance } from '../src/rules/battle';
+import { buy, newBattle, step } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { straightRoute } from './support/battle';
 
 // A video game's feedback: the moments the HUD answers with a motion, found between two frames' models.

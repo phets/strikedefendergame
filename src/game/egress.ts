@@ -8,7 +8,8 @@
  * @module
  */
 import { flightPose, isInBand, type Flight } from '../rules/air';
-import { modelOf, typeOf, vehiclePlace, type Battle, type Fall } from '../rules/battle';
+import { modelOf, typeOf, vehiclePlace } from '../rules/battle';
+import type { Battle, Fall } from '../rules/state';
 import type { AircraftPose } from '../contract/snapshot';
 import { drawnFlight, drawnLag, gunOpensOf, passLookOf } from './drawnPass';
 

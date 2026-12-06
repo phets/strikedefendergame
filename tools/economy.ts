@@ -9,7 +9,9 @@
  */
 import { readFileSync } from 'node:fs';
 import balance from '../src/balance.json';
-import { isLost, lookBalance, newBattle, routesOf, step, type Balance, type Battle } from '../src/rules/battle';
+import { isLost, lookBalance, newBattle, routesOf, step } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
+import type { Battle } from '../src/rules/state';
 import { play, type Strategy } from '../tests/support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 

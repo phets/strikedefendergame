@@ -30,7 +30,7 @@
  *
  * @module
  */
-import type { WeaponSpec } from '../rules/battle';
+import type { WeaponSpec } from '../rules/spec';
 import { layPattern, outlineOf, type Laid, type XY } from '../rules/pattern';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { listenOrderInput } from './orderInput';

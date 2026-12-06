@@ -15,7 +15,9 @@
 import { aimsOf, layPattern, type XY } from './pattern';
 import { createRng } from './rng';
 import { isInSmoke } from './smoke';
-import { aheadIn, approachOf, pickedTargets, placeIn, vehiclePlace, type AssetSpec, type Battle, type WeaponSpec } from './battle';
+import { aheadIn, approachOf, pickedTargets, placeIn, vehiclePlace } from './battle';
+import type { AssetSpec, WeaponSpec } from './spec';
+import type { Battle } from './state';
 
 /** An aim's catch: when its hits land (game time, s), the ids of the vehicles they would touch, and each running
  * vehicle's place then (its id; m, the area's frame), the ghost column; all empty when the order could not be given. */

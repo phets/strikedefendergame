@@ -11,7 +11,7 @@
  * @module
  */
 import type { MarkLayer, Pt } from '../render/marks/markLayer';
-import type { WeaponSpec } from '../rules/battle';
+import type { WeaponSpec } from '../rules/spec';
 import { offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { appear, type MarkStyle } from './marks';
 

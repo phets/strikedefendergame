@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { EGRESS_S, egressTracker } from '../src/game/egress';
 import { drawnFlight } from '../src/game/drawnPass';
-import { newBattle, orderStrike, step, type Balance, type Battle } from '../src/rules/battle';
+import { newBattle, orderStrike, step } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
+import type { Battle } from '../src/rules/state';
 import { STEP } from '../src/rules/clock';
 import { straightRoute } from './support/battle';
 

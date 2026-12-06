@@ -12,7 +12,9 @@
  *
  * @module
  */
-import { isLost, newBattle, routesOf, type Balance, type Battle, type Position, type WavesSpec } from './battle';
+import { isLost, newBattle, routesOf } from './battle';
+import type { Balance, Position, WavesSpec } from './spec';
+import type { Battle } from './state';
 import { placesNear, PLACE_REACH } from './ground';
 import { structuresOf, type StructureRow } from './buildings';
 import { withDetours, type BridgeSpec } from './bridges';

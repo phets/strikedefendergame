@@ -20,7 +20,9 @@
  *
  * @module
  */
-import { isLost, type AssetSpec, type Balance, type Battle } from '../rules/battle';
+import { isLost } from '../rules/battle';
+import type { AssetSpec, Balance } from '../rules/spec';
+import type { Battle } from '../rules/state';
 import type { Mission } from '../rules/mission';
 import { positionEvents, riskEvents, waveEvents } from './radio/controller';
 import type { RadioEvent, RadioWatch } from './radio/events';

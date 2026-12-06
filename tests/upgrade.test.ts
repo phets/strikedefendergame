@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { buy, newBattle, shopOf, type Balance } from '../src/rules/battle';
+import { buy, newBattle, shopOf } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { missionBalance } from '../src/rules/mission';
 import { MISSIONS } from '../src/missions';
 

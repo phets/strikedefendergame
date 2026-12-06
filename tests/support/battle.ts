@@ -4,7 +4,9 @@
  *
  * @module
  */
-import { step, type Balance, type Battle } from '../../src/rules/battle';
+import { step } from '../../src/rules/battle';
+import type { Balance } from '../../src/rules/spec';
+import type { Battle } from '../../src/rules/state';
 import { STEP } from '../../src/rules/clock';
 import { routeOf, type Route } from '../../src/rules/road';
 

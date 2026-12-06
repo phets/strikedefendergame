@@ -5,7 +5,9 @@
  *
  * @module
  */
-import { vehiclePlace, type Balance, type Battle } from '../rules/battle';
+import { vehiclePlace } from '../rules/battle';
+import type { Balance } from '../rules/spec';
+import type { Battle } from '../rules/state';
 import { flightAt, flightHeight } from '../rules/air';
 import { boxOf } from '../render/marks/markLayer';
 import type { ClothPose, DropPose, HeldPose, NestPose } from '../contract/snapshot';

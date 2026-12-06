@@ -9,7 +9,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, picksOf, pickedTargets, step, vehiclePlace, type AssetSpec, type Balance } from '../src/rules/battle';
+import { newBattle, orderStrike, picksOf, pickedTargets, step, vehiclePlace } from '../src/rules/battle';
+import type { AssetSpec, Balance } from '../src/rules/spec';
 import { catchOf } from '../src/rules/catch';
 import { routeOf } from '../src/rules/road';
 import { setIn } from '../src/rules/upgrade';

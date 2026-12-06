@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { flightAt } from '../src/rules/air';
-import { buy, forecastPass, guidedTarget, modelOf, newBattle, orderStrike, shopOf, step, vehiclePlace, type Balance } from '../src/rules/battle';
+import { buy, forecastPass, guidedTarget, modelOf, newBattle, orderStrike, shopOf, step, vehiclePlace } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { runFor, straightRoute } from './support/battle';
 
 // A video game's rules: the roster, one aircraft one weapon (the owner, 2026-11-26), each told apart by what can

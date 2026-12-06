@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { buy, canBuy, newBattle, orderStrike, shopOf, standsTaken, step, type Balance } from '../src/rules/battle';
+import { buy, canBuy, newBattle, orderStrike, shopOf, standsTaken, step } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { rearmOf, storesShown } from '../src/rules/rearm';
 import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
 import { runFor, straightRoute } from './support/battle';

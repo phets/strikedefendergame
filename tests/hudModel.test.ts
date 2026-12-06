@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { hudModel } from '../src/game/hudModel';
-import { buy, newBattle, step, type Balance } from '../src/rules/battle';
+import { buy, newBattle, step } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { earlyBonus, isCallOpen } from '../src/rules/earlyCall';
 import { routeOf } from '../src/rules/road';
 import { runFor, straightRoute } from './support/battle';

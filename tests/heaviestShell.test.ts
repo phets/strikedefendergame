@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { blastClassOf } from '../src/audio/blast';
-import { heaviestShellM, type Balance } from '../src/rules/battle';
+import { heaviestShellM } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 
 // A video game's presentation follows its balance table: "the biggest blast" is the heaviest shell's radius, so a
 // change to the 203 mm (60 -> 40 m, 2026-11-28) keeps it sounding and throwing like the biggest.

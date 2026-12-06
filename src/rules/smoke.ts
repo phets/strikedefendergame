@@ -10,7 +10,8 @@
  * @module
  */
 import type { XY } from './pattern';
-import type { Battle, Vehicle, VehicleType } from './battle';
+import type { Battle, Vehicle } from './state';
+import type { VehicleType } from './spec';
 
 /** A type's smoke (src/balance.json `types`): how near a hit must land to set it off, m, the cloud's radius, m, and how
  * long it stands, s. */

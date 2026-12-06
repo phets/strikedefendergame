@@ -7,7 +7,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
+import { newBattle, orderStrike, step, vehiclePlace } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { afterFall, LINK_SHARE, throughSlow, withDetours, type BridgeSpec } from '../src/rules/bridges';
 import { battleRoutes } from '../src/rules/mission';
 import { routeOf } from '../src/rules/road';

@@ -10,7 +10,8 @@
  * @module
  */
 import type { XY } from './pattern';
-import type { Balance, Battle, Vehicle } from './battle';
+import type { Balance } from './spec';
+import type { Battle, Vehicle } from './state';
 
 /** A type's squad (src/balance.json `types`, the BMP-2's): the type of the nest it makes, how close to a building its
  * carrier must come for it to get out, m, how far from the carrier then its men go, m, and the most buildings they

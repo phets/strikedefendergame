@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, type Balance } from '../src/rules/battle';
+import { newBattle } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { battleMemos, crossingsFrom, groupsNow, memoOn } from '../src/game/battleMemos';
 import { runFor, straightRoute } from './support/battle';
 
