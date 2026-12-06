@@ -63,6 +63,7 @@ import { FOCUS, focusBlur } from './treeFocus';
 import { BATTLE_FOV, ease, focusOf, NEAR, onTable, overview, reliefFrame, roomShot, seatShot, type Shot } from './tableShots';
 import { seatsOf } from './tableSeats';
 import { freeScene, steadyShadowKeys } from './sceneMemory';
+import { collectingPipelines, gpuIdle, nextNodeFrame } from './rendererInternals';
 
 /** How long the camera takes to a mission and back over the table, to and from the room, and the dive, s; the dive's
  * share in which the heights ease to the real ground's, and in which the flags fade. */
@@ -203,14 +204,13 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   /** The table's chain drawn once into a target of its last frame's format (lastFrame, the dive's end), its pipelines
    * made in the background: made at once, the dive's end waited for its last quad's. */
   const warmLastFrame = () => {
-    const t = new THREE.RenderTarget(1, 1), was = renderer.getRenderTarget(), own = tablePipes.updateForRender, made: Promise<unknown>[] = [];
+    const t = new THREE.RenderTarget(1, 1), was = renderer.getRenderTarget(), made: Promise<unknown>[] = [];
     t.texture.colorSpace = THREE.SRGBColorSpace;
     renderer.setRenderTarget(t);
-    tablePipes.updateForRender = r => tablePipes.getForRender(r, made);
-    try { pipeline?.render(); } finally { tablePipes.updateForRender = own; renderer.setRenderTarget(was); }
+    try { collectingPipelines(renderer, made, () => pipeline?.render()); } finally { renderer.setRenderTarget(was); }
     void Promise.all(made).then(() => t.dispose());
   };
-  const tablePipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines, lateBuilds: Promise<unknown>[] = [];
+  const lateBuilds: Promise<unknown>[] = [];
   /** The world laid into a table: the world, its camera, the table it is laid into. */
   let model: { tw: TableWorld; cam: THREE.PerspectiveCamera; on: TableScene; id: string } | null = null, asking: string | null = null;
   /** The world laid in is fading out, the camera leaving its table: handed back once faded (hideWorld). */
@@ -624,18 +624,16 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // drawn before it in the frame (the room's outputs, then the world's); through a chain of its own, the table's first
     // frame with the world built every material again, 1.4 s.)
     const worldNow = worldPass!, warm = pipeline!;
-    const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
     const draw = async (shadows = true): Promise<Sent> => {
-      const was = renderer.getRenderTarget(), promises: Promise<unknown>[] = [], own = pipes.updateForRender;
+      const was = renderer.getRenderTarget(), promises: Promise<unknown>[] = [];
       renderer.setRenderTarget(target);
-      pipes.updateForRender = r => pipes.getForRender(r, promises);
       worldNow.scene = scene;
       worldDue = true;
       if (shadows) tw.shadowsAgain();
       // (A pass draws once a frame: the table's frame drew this one with the stand-in already, so the warm-up's draw is
       // a frame of its own to three's nodes.)
-      (renderer as unknown as { _nodes: { nodeFrame: { frameId: number } } })._nodes.nodeFrame.frameId++;
-      try { warm.render(); } finally { pipes.updateForRender = own; renderer.setRenderTarget(was); worldNow.scene = worldHolder; }
+      nextNodeFrame(renderer);
+      try { collectingPipelines(renderer, promises, () => warm.render()); } finally { renderer.setRenderTarget(was); worldNow.scene = worldHolder; }
       return { wait: Promise.all(promises) };
     };
     try {
@@ -647,7 +645,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     } finally { target.dispose(); }
     // (The GPU let finish the warm-up's work before the world is laid in: laid in at once, its first frames' buffer
     // writes waited on it, 0.5 to 0.7 s each.)
-    await (renderer.backend as unknown as { device: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device.queue.onSubmittedWorkDone();
+    await gpuIdle(renderer);
   };
   /** The world handed back (the battle's own again), the relief as it was. */
   const hideWorld = () => {
@@ -800,9 +798,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // in the background, its object left out of the frames until then, never built inside a frame: three made 15 such
     // pipelines at once in the first frames, and the frames waited 1 to 3 s on them.)
     if (model) {
-      const own = tablePipes.updateForRender;
-      tablePipes.updateForRender = r => tablePipes.getForRender(r, lateBuilds);
-      try { asTable(() => pipeline!.render()); } finally { tablePipes.updateForRender = own; }
+      collectingPipelines(renderer, lateBuilds, () => asTable(() => pipeline!.render()));
       lateBuilds.length = 0;
     } else asTable(() => pipeline!.render());
     placeHits();
@@ -902,7 +898,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
         const a = performance.now();
         await frame();
         // (The GPU waited for: the frame's work done before its time is taken.)
-        await (renderer.backend as unknown as { device: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device.queue.onSubmittedWorkDone();
+        await gpuIdle(renderer);
         const ms = performance.now() - a;
         cpu += ms; worst = Math.max(worst, ms);
         const g = timing ? await renderer.resolveTimestampsAsync('render') : 0;
@@ -964,7 +960,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), warm = new THREE.RenderTarget(size.x, size.y);
     try { await warmInSlices(room.scene, () => warmDraw(chain, warm)); } finally { warm.dispose(); }
     // (The GPU's own share of it, the pipelines' and uploads' last work, done before the table is shown.)
-    await (renderer.backend as unknown as { device: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device.queue.onSubmittedWorkDone();
+    await gpuIdle(renderer);
   }
   /** One warm draw of `chain` into `warm`: the renderer set as the table sets it (its tone mapping and shadows: each
    * render object's key holds them, and a draw with the battle's would be built again in open()) for this draw only, the
@@ -972,15 +968,12 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
    * warm-up does), waited for. */
   async function warmDraw(chain: THREE.RenderPipeline, warm: THREE.RenderTarget): Promise<void> {
     const was = { tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadows: renderer.shadowMap.enabled, target: renderer.getRenderTarget() };
-    const r = renderer as unknown as { _pipelines: { updateForRender(o: unknown): void; getForRender(o: unknown, p: Promise<unknown>[] | null): void }; _nodes: { nodeFrame: { frameId: number } } };
-    const pipes = r._pipelines, own = pipes.updateForRender, promises: Promise<unknown>[] = [];
+    const promises: Promise<unknown>[] = [];
     renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = GRADE.exposure; renderer.shadowMap.enabled = rung.shadows || rung.staticShadows;
     // (A pass draws once a node frame: moved on, so this draw is not skipped as the battle's frame's.)
-    r._nodes.nodeFrame.frameId++;
+    nextNodeFrame(renderer);
     renderer.setRenderTarget(warm);
-    pipes.updateForRender = o => pipes.getForRender(o, promises);
-    try { chain.render(); } finally {
-      pipes.updateForRender = own;
+    try { collectingPipelines(renderer, promises, () => chain.render()); } finally {
       renderer.setRenderTarget(was.target);
       renderer.toneMapping = was.tone; renderer.toneMappingExposure = was.exposure; renderer.shadowMap.enabled = was.shadows;
     }
