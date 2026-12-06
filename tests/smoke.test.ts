@@ -7,7 +7,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { guidedTarget, newBattle, orderStrike, placeIn, seenIn, vehiclePlace, type Balance } from '../src/rules/battle';
+import { guidedTarget } from '../src/rules/refusal';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { placeIn, seenIn, vehiclePlace } from '../src/rules/vehicles';
+import type { Balance } from '../src/rules/spec';
 import { catchOf } from '../src/rules/catch';
 import { isInSmoke } from '../src/rules/smoke';
 import { runFor, straightRoute } from './support/battle';

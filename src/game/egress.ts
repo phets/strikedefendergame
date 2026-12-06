@@ -8,8 +8,10 @@
  * @module
  */
 import { flightPose, isInBand, type Flight } from '../rules/air';
-import { modelOf, typeOf, vehiclePlace, type Battle, type Fall } from '../rules/battle';
-import type { AircraftPose } from '../render/view';
+import { modelOf } from '../rules/shop';
+import { typeOf, vehiclePlace } from '../rules/vehicles';
+import type { Battle, Fall } from '../rules/state';
+import type { AircraftPose } from '../contract/snapshot';
 import { drawnFlight, drawnLag, gunOpensOf, passLookOf } from './drawnPass';
 
 /** How long an aircraft is drawn leaving after its pass ends, s. */

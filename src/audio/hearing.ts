@@ -6,7 +6,7 @@
  *
  * @module
  */
-import type { CameraState, Xyz } from '../render/view';
+import type { CameraState, Xyz } from '../contract/snapshot';
 
 /** The speed of sound, m/s. */
 const SOUND_M_PER_S = 343;

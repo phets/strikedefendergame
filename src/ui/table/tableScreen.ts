@@ -47,7 +47,7 @@ import { boundInSlices, uploadInSlices, warmInSlices, type Sent } from '../../re
 import { RUNGS, type Rung } from '../../render/look/quality';
 import { loadGraphics } from '../../render/look/graphicsSettings';
 import { tableGraphics } from './tableGraphics';
-import type { Balance } from '../../rules/battle';
+import type { Balance } from '../../rules/spec';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { sweepOn, type BuildSweep } from './buildSweep';
@@ -67,6 +67,7 @@ import { installTableHook, tripsOf } from './tableHook';
 import { createCameraRig } from './cameraRig';
 import { createHitLayer } from './hitLayer';
 import { DIVE_S, diveStep, diveStepOf, riseStep, WOODS_FINAL } from './tableDive';
+import { emitStrike } from '../../contract/events';
 
 /** How long the camera takes to and from the room, s. */
 const ROOM_S = 2.0;
@@ -718,7 +719,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       r.unlock(k, now);
       // (Told with its beat, s from now, for Sound's cues: the padlock springs and lands, the lamp catches, the sheet is
       // pulled off, the paint sweeps, the board clears: room.ts UNLOCK.)
-      dispatchEvent(new CustomEvent('strike:unlock', { detail: { chapter: seats[k]?.chapter?.id ?? null, beat: UNLOCK } }));
+      emitStrike('strike:unlock', { chapter: seats[k]?.chapter?.id ?? null, beat: UNLOCK });
       // (Its chapter's table in place of the plaster relief once the paint has swept it (the same relief, in the same
       // place), what stands round the model rising in.)
       let isRevealed = false;

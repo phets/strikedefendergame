@@ -1,8 +1,7 @@
 /**
  * The balance table's shape (a video game's rules): the types of src/balance.json that the battle reads (its weapons,
  * assets, vehicle types, waves, positions and fleet), and the few figures worked out from it alone. Types and pure
- * look-ups, and loadBalance, which checks the table as it is read; split out of src/rules/battle.ts, which
- * re-exports them.
+ * look-ups, and loadBalance, which checks the table as it is read; split out of the old src/rules/battle.ts (now gone).
  *
  * @module
  */

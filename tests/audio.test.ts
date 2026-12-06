@@ -9,7 +9,7 @@ import { SoundCues } from '../src/audio/soundCues';
 import { ENGINE_SOUNDS } from '../src/audio/engines';
 import { GUN_LOOK_S } from '../src/audio/soundCues';
 import { gunStartOf, latencyOf } from '../src/audio/clips';
-import type { Snapshot } from '../src/render/view';
+import type { Snapshot } from '../src/contract/snapshot';
 import type { HudModel } from '../src/game/hudModel';
 
 const flat = () => 0;

@@ -1,6 +1,6 @@
 /**
  * The shop (a video game's rules): what can be bought in battle, the stands and slots taken, and buying. Split out of
- * src/rules/battle.ts, which re-exports it.
+ * the old src/rules/battle.ts (now gone).
  *
  * @module
  */

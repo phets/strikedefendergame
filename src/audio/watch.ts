@@ -10,6 +10,7 @@
  * @module
  */
 import { playClip } from './clips';
+import { onStrike, type StrikeEvents } from '../contract/events';
 
 /** A stopwatch event's part, as the page event `strike:watch` names it. */
 export type WatchPart = 'crown' | 'faster' | 'slower' | 'menu' | 'countdown';
@@ -44,11 +45,11 @@ export class WatchSound {
 
   /** Listens to the page's `strike:watch` events on `target`; `out` gives the context and the bus once started. */
   constructor(private readonly out: () => { ctx: BaseAudioContext; bus: AudioNode } | null, target: EventTarget = window, private readonly note: (name: string) => void = () => {}, private readonly isWatchShown: () => boolean = () => typeof document !== 'undefined' && document.querySelector('[data-sound^="watch-"]') !== null) {
-    target.addEventListener('strike:watch', e => {
+    onStrike('strike:watch', detail => {
       this.hasWatch = true;
-      const d = (e as CustomEvent<{ part?: string; seconds?: number }>).detail ?? {};
+      const d: Partial<StrikeEvents['strike:watch']> = detail ?? {};
       this.press(String(d.part ?? ''), d.seconds);
-    });
+    }, { target });
   }
 
   /** Plays part `part`'s sound (`seconds` left, for the countdown). */

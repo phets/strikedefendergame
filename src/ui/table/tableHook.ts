@@ -7,7 +7,7 @@
  * @module
  */
 import type { Handover } from '../../game/stage';
-import type { CameraState } from '../../render/view';
+import type { CameraState } from '../../contract/snapshot';
 import type { StartLamp } from './tableScene';
 
 /** The screen's hook for the pictures and the measures. */

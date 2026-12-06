@@ -5,7 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { dropPreview, newBattle, orderStrike, type Balance } from '../src/rules/battle';
+import { dropPreview, orderStrike } from '../src/rules/order';
+import { newBattle } from '../src/rules/state';
+import type { Balance } from '../src/rules/spec';
 import { dropPlan, dropTargets, isFree, placesNear, PLACE_REACH } from '../src/rules/ground';
 import { runFor, straightRoute } from './support/battle';
 

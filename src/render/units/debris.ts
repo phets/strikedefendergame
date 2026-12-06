@@ -25,7 +25,8 @@ import { announceNearMiss } from '../nearMiss';
 import { uploadUsed } from '../uploadUsed';
 import { partOf, partScale, wreckParts, type PartName, type WreckParts } from './wreckParts';
 import balance from '../../balance.json';
-import { heaviestShellM, type Balance } from '../../rules/battle';
+import { heaviestShellM } from '../../rules/spec';
+import type { Balance } from '../../rules/spec';
 import { sineHash } from '../hash';
 import type { HeightFn } from '../types';
 
@@ -51,7 +52,7 @@ const HOT = { s: 1.8, glow: [3.2, 1.1, 0.25], share: 0.6 } as const;
  * a blast the heaviest shell's radius or more, BIG_M). */
 const SPEED = { kill: [30, 40], blast: [28, 34] } as const;
 /** A big blast, m: the heaviest shell's radius or more (the 203 mm and the heaviest bombs) throws pieces at the camera
- * (src/rules/battle.ts heaviestShellM: it follows the balance table). */
+ * (src/rules/spec.ts heaviestShellM: it follows the balance table). */
 const BIG_M = heaviestShellM(balance as unknown as Balance);
 /** The picture settings' levels: the share of the pieces thrown. */
 const SHARE = { full: 1, lite: 0.5, least: 0.25 } as const;

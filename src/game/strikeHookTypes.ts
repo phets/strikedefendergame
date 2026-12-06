@@ -4,8 +4,8 @@
  *
  * @module
  */
-import type { StagePose } from '../render/destruction/houseStages';
-import type { CameraState, FallenPose } from '../render/view';
+import type { StagePose } from '../contract/snapshot';
+import type { CameraState, FallenPose } from '../contract/snapshot';
 import type { HudCue, StarView } from './hudCues';
 
 /** What the smoke check reads and does (window.__strike). */

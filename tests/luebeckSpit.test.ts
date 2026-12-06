@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { MISSIONS } from '../src/missions';
-import type { Balance } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { startMission } from '../src/rules/mission';
 import { aimsOf, layPattern, type Pattern, type XY } from '../src/rules/pattern';
 import { placeAlong } from '../src/rules/road';

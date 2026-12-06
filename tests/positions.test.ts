@@ -7,7 +7,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { isLost, positionsOf, step, type Balance } from '../src/rules/battle';
+import { isLost } from '../src/rules/refusal';
+import { positionsOf } from '../src/rules/spec';
+import { stepBattle } from '../src/rules/step';
+import type { Balance } from '../src/rules/spec';
 import { roadGraph } from '../src/rules/roadGraph';
 import { startMission, outcomeOf } from '../src/rules/mission';
 import { newTally, watch } from '../src/rules/tally';
@@ -32,7 +35,7 @@ describe('two positions', () => {
     const { balance: b, battle: s } = startMission(g(), B, m), t = newTally(s);
     let eastFirst = -1;
     for (let k = 0; k < 20 * 60 * STEPS_PER_SECOND && !isLost(s); k++) {
-      step(s, b); watch(t, s, b);
+      stepBattle(s, b); watch(t, s, b);
       if (eastFirst < 0 && s.holds[1]! < b.positions![0]!.hold) eastFirst = s.time;
     }
     // The second wave (the first to the east) comes in at first + every; the east is untouched before.

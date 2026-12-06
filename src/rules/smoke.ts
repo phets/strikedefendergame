@@ -3,14 +3,15 @@
  * will be at impact time"): a vehicle whose type carries smoke (`smoke`, the BTR-80's) fires it once, the first time a
  * hit lands within its `trigger` of it while it runs; the cloud stands where it was fired, `radius` m round, for
  * `lasts` s. A vehicle inside a cloud has no forecast: the aim's ghosts and lit vehicles leave it out
- * (src/rules/catch.ts), a guided call can't take it (src/rules/battle.ts nearestVehicle), and the bots aim at where it
+ * (src/rules/catch.ts), a guided call can't take it (src/rules/vehicles.ts nearestVehicle), and the bots aim at where it
  * is, not where it will be. Where it is now is still seen, and a pattern still lands on it as anywhere. Pure; stepped
- * by src/rules/battle.ts.
+ * by src/rules/step.ts.
  *
  * @module
  */
 import type { XY } from './pattern';
-import type { Battle, Vehicle, VehicleType } from './battle';
+import type { Battle, Vehicle } from './state';
+import type { VehicleType } from './spec';
 
 /** A type's smoke (src/balance.json `types`): how near a hit must land to set it off, m, the cloud's radius, m, and how
  * long it stands, s. */

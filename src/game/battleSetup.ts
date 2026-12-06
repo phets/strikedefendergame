@@ -9,7 +9,7 @@ import type { Area } from '../area/area';
 import { structuresOf } from '../rules/buildings';
 import { placesNear, PLACE_REACH } from '../rules/ground';
 import { battleRoutes, routesOnGround } from '../rules/mission';
-import { newBattle, routesOf } from '../rules/battle';
+import { newBattle, routesOf } from '../rules/state';
 import type { Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import type { View } from '../render/view';
@@ -21,6 +21,7 @@ import type { Play } from './outerLoop';
 import { pageFlags } from './pageFlags';
 import { graphOf } from './roadGraphs';
 import { FADE_S } from './stage';
+import { onStrike } from '../contract/events';
 
 /** How long after the dive's fade should have ended the HUD waits for the view's `strike:landed` before arriving
  * anyway, ms. */
@@ -74,7 +75,7 @@ export async function loadBattleModels(renderer: Parameters<typeof loadStopwatch
  * not keep the HUD away.) `isFromTable`: the battle opens from the sand table's last frame. */
 export function landedOf(view: Pick<View, 'crossFade'>, isFromTable: boolean, signal: AbortSignal): Promise<void> {
   return new Promise<void>(r => {
-    addEventListener('strike:landed', () => r(), { once: true, signal });
+    onStrike('strike:landed', () => r(), { once: true, signal });
     setTimeout(r, (isFromTable && view.crossFade ? FADE_S * 1000 : 0) + LANDED_LATE_MS);
   });
 }

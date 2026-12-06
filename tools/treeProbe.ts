@@ -10,7 +10,9 @@
  */
 import { readFileSync } from 'node:fs';
 import balance from '../src/balance.json';
-import { lookBalance, step, type Balance } from '../src/rules/battle';
+import { lookBalance } from '../src/rules/spec';
+import { stepBattle } from '../src/rules/step';
+import type { Balance } from '../src/rules/spec';
 import { chase, play, type Strategy } from '../tests/support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 import { outcomeOf, startMission, type Mission } from '../src/rules/mission';
@@ -32,7 +34,7 @@ const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/house
 function run(b0: Balance, m: Mission, c: Chapter, how: Strategy, seed: number) {
   const had = [...OUTER.roster.start, ...(m.expects ?? [])];
   const { balance: b, battle: s } = startMission(graphOf(c), b0, { ...m, seed }, had, placesOf(c)), t = newTally(s);
-  for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { step(s, b); watch(t, s, b); if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how); }
+  for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { stepBattle(s, b); watch(t, s, b); if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how); }
   const won = outcomeOf(s, m) === 'won';
   return { won, all: won && m.stars.every(q => isMet(t, q)), kills: s.kills, lost: s.lost };
 }

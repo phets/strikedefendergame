@@ -14,7 +14,7 @@
  * @module
  */
 import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
-import type { WeaponSpec } from '../rules/battle';
+import type { WeaponSpec } from '../rules/spec';
 import type { XY } from '../rules/pattern';
 import type { MarkStyle } from './marks';
 import { cased, lift, midOf, plateMark, type OrderView } from './orderMarkKit';

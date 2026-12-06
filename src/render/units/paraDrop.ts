@@ -22,20 +22,8 @@ import { attribute, positionLocal, sin, time, vec3 } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
 import type { LoosePuff } from './smokeTypes';
 import type { HeightFn, MetresPerPx } from '../types';
+import type { DropPose, ClothPose, HeldPose, NestPose } from '../../contract/snapshot';
 
-/** A point of the area, m (x east, y north, z up: above sea level). */
-interface Xyz { x: number; y: number; z: number }
-/** A team under its canopy: where it was let go and the roof it lands on (its middle, the roof's height), when it was
- * let go and when it lands (game time, s), and the side it turns to (1 right, −1 left). */
-export interface DropPose { id: string; from: Xyz; to: Xyz; t0: number; t1: number; side: number }
-/** A lost team's chute on the ground: where (z the ground's height), its heading (rad, clockwise from north), which of
- * the three shapes. */
-export interface ClothPose { id: string; x: number; y: number; z: number; heading: number; kind: number }
-/** A house we hold: its outline's box (middle, half sizes, the cos and sin of its turn: markLayer's boxOf), its ground
- * and its roof's height (m above sea level). */
-export interface HeldPose { id: string; box: readonly number[]; ground: number; roof: number }
-/** A house the enemy holds: as a held one, and where its carrier is now (the rules' frame), or null when gone. */
-export interface NestPose extends HeldPose { from: { x: number; y: number } | null }
 /** The enemy's kit: its flag's colour (linear, a faded red cloth); the run to the door: how long it takes, s, how long
  * its dust hangs after, s, its puffs, their size (m, birth and end), density and colour (DUST's, smoke.ts). */
 // (The dust larger and darker than a hit's: at 2.5 to 6 m and a hit's pale colour it did not read on the pale fields.)

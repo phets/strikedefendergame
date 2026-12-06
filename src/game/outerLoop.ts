@@ -11,7 +11,8 @@
  * @module
  */
 import { CHAPTERS, MISSIONS, OUTER, TREES } from '../missions';
-import { type Balance, type Battle } from '../rules/battle';
+import type { Balance } from '../rules/spec';
+import type { Battle } from '../rules/state';
 import type { Chapter } from '../rules/chapter';
 import { missionBalance, outcomeOf, type Mission } from '../rules/mission';
 import { chapterAt, recordPlay, type Progress } from '../rules/progress';

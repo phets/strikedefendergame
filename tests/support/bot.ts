@@ -14,7 +14,7 @@
  *   BRIDGE with WEASELs it never flew;
  * - `aaFirst`: the anti-aircraft first with whatever can reach it from where it cannot shoot back (artillery, a missile),
  *   and every other asset ready bombs the column's lead at once (no aircraft held back); it reads the warning drawn
- *   while dragging, as a player does (src/rules/battle.ts forecastPass), and flies the approach that costs least: for a
+ *   while dragging, as a player does (src/rules/forecast.ts forecastPass), and flies the approach that costs least: for a
  *   missile, one of eight directions; for bombs, along the road either way or across it. Buys as `careful` does.
  *
  * - `defender`: plays as `aaFirst` but drops paratroopers first (`dropTeams`: a C-130 bought, then drops on the houses
@@ -34,7 +34,13 @@
  *
  * @module
  */
-import { approachOf, buy, canBuy, shopOf, forecastPass, isReady, orderStrike, seenIn, typeOf, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from '../../src/rules/battle';
+import { approachOf, orderStrike } from '../../src/rules/order';
+import { buy, canBuy, shopOf } from '../../src/rules/shop';
+import { forecastPass } from '../../src/rules/forecast';
+import { isReady } from '../../src/rules/refusal';
+import { seenIn, typeOf } from '../../src/rules/vehicles';
+import type { AssetSpec, Balance, WeaponSpec } from '../../src/rules/spec';
+import type { Battle, Vehicle } from '../../src/rules/state';
 import { callEarly } from '../../src/rules/earlyCall';
 import type { Condition } from '../../src/rules/stars';
 import type { Tally } from '../../src/rules/tally';

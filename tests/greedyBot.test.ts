@@ -5,7 +5,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { lookBalance, newBattle, shopOf, type Balance } from '../src/rules/battle';
+import { lookBalance } from '../src/rules/spec';
+import { newBattle } from '../src/rules/state';
+import { shopOf } from '../src/rules/shop';
+import type { Balance } from '../src/rules/spec';
 import { play, valueOf } from './support/bot';
 import { straightRoute } from './support/battle';
 

@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu';
 import { debris } from '../src/render/units/debris';
 import { onNearMiss } from '../src/render/nearMiss';
 import type { WreckParts } from '../src/render/units/wreckParts';
-import type { UnitPose } from '../src/render/view';
+import type { UnitPose } from '../src/contract/snapshot';
 
 // A video game: the debris thrown by kills, and its guard for a restart (game time going back) and a pause.
 const unit = (id: string, health: number) => ({ id, type: 't72', side: 'theirs', x: 0, y: 0, z: 0, heading: 0, turret: 0, gun: 0, speed: 0, number: 1, health, body: 7 }) as unknown as UnitPose;
