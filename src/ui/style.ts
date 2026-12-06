@@ -74,7 +74,7 @@ export function styleKeys(next: () => void): KeyListener {
 }
 
 /** Puts the styles' sheets in the page and the style to use on the root (once), and listens for F4. */
-export function useStyles(): void {
+export function installStyles(): void {
   if (document.getElementById('kit-style-kit')) return;
   for (const [name, sheet] of Object.entries(STYLES)) document.head.appendChild(Object.assign(document.createElement('style'), { id: `kit-style-${name}`, textContent: sheet }));
   let kept: string | null = null;

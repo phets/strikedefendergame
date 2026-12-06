@@ -38,7 +38,7 @@ try {
   const t1 = await page.evaluate(() => window.__strike.time());
   await wait(1500);
   const t2 = await page.evaluate(() => window.__strike.time());
-  // The look's woods drawn (the lead found the near and middle trees missing once, the page otherwise fine): in the
+  // The look's woods drawn (the near and middle trees can go missing with the page otherwise fine): in the
   // opening view, the share of the picture's lower half that is the woods' dark green, where the page has trees.
   const woods = await page.evaluate(() => !!window.__look?.trees) ? await page.evaluate(async png => {
     const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
@@ -163,10 +163,10 @@ try {
   }
   // A picture that is all one colour compresses to almost nothing: the ground must be drawn, not only the sky.
   const shot = await page.screenshot(process.argv[2] ? { path: process.argv[2] } : {});
-  // No freeze on the look (the owner: "big almost 10s freezes always before explosions"): every frame after the first,
+  // No freeze on the look (a long freeze can come before the explosions): every frame after the first,
   // through the hits, the wrecks' fires, the low pass under fire and its flares, under FREEZE_MS.
   const slow = await page.evaluate(() => window.__look?.slow ?? null), worst = slow?.reduce((a, b) => (b.ms > a.ms ? b : a), { ms: 0, at: 0 }) ?? null;
-  // Paratroopers dropped as a player does (the owner's of 2026-11-28, in place of the prepared spots): a C-130 ready
+  // Paratroopers dropped as a player does: a C-130 ready
   // (the hook joins one, with a drop's money: the smoke tests the drop, not the economy), its card picked, and a drop
   // line dragged over houses every team can glide to; the clock run until the teams hold them.
   await page.evaluate(() => window.__strike.dropLine());
@@ -178,9 +178,8 @@ try {
   if (await isPausedNow()) await page.keyboard.press('KeyP');
   await page.waitForFunction(() => window.__strike.unitsPlaced() > 0, null, { timeout: 60000, polling: 250 }).catch(() => {});
   const placed = await page.evaluate(() => window.__strike.unitsPlaced());
-  // Nothing the page draws shows over the stopwatch (the owner: "EVERYTHING ... has to be behind the watch"), in the
-  // worst case, paused: the camera moved until the position's ring and flag stand under the watch's lower left (the
-  // prepared spots' marks, which once did too, are gone with the paratroopers), and the watch read
+  // Nothing the page draws shows over the stopwatch, in the worst case, paused: the camera moved until the
+  // position's ring and flag stand under the watch's lower left, and the watch read
   // in the picture's own pixels each time (tools/watchPixels.mjs).
   if (!(await isPausedNow())) await page.keyboard.press('KeyP');
   const table = JSON.parse(readFileSync('src/balance.json', 'utf8')), wb = await page.evaluate(() => { const r = document.querySelector('.watch > div').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
@@ -188,15 +187,15 @@ try {
    * of the watch's box (a Jacobian from two small steps, then Newton's steps). */
   const bringUnder = async (where, seen, fx, fy) => {
     const aim = { x: wb.x + wb.w * fx, y: wb.y + wb.h * fy }, look = async a => { await page.evaluate(([p, d]) => window.__strike.lookAtPoint(p.x, p.y, d), [a, 900]); await page.waitForTimeout(120); return page.evaluate(seen); };
-    let camAt = { x: where.x, y: where.y };
+    let cameraAt = { x: where.x, y: where.y };
     for (let k = 0; k < 6; k++) {
-      const s0 = await look(camAt), sx = await look({ x: camAt.x + 40, y: camAt.y }), sy = await look({ x: camAt.x, y: camAt.y + 40 });
+      const s0 = await look(cameraAt), sx = await look({ x: cameraAt.x + 40, y: cameraAt.y }), sy = await look({ x: cameraAt.x, y: cameraAt.y + 40 });
       if (!s0 || !sx || !sy) break;
       const a = (sx.x - s0.x) / 40, c = (sx.y - s0.y) / 40, bq = (sy.x - s0.x) / 40, dq = (sy.y - s0.y) / 40, det = a * dq - bq * c, ex = aim.x - s0.x, ey = aim.y - s0.y;
       if (Math.hypot(ex, ey) < 6 || Math.abs(det) < 1e-9) break;
-      camAt = { x: camAt.x + (dq * ex - bq * ey) / det, y: camAt.y + (-c * ex + a * ey) / det };
+      cameraAt = { x: cameraAt.x + (dq * ex - bq * ey) / det, y: cameraAt.y + (-c * ex + a * ey) / det };
     }
-    await look(camAt);
+    await look(cameraAt);
     await page.waitForTimeout(600);
   };
   await bringUnder(table.position, () => window.__strike.positionAt(0), 0.3, 0.7);
@@ -222,7 +221,7 @@ try {
   // The early call as a player makes it (the stars early n need it reachable from the HUD, not only from the bots'
   // direct call), on a fresh page of the same build, so the real call (the first wave in at once) changes nothing the
   // checks above timed: paused on the clear field before the first wave, the wave card's time strip, gold while the
-  // call is open, pressed where it is; one call counted (the wave board's strip, #274, must be there).
+  // call is open, pressed where it is; one call counted (the wave board's strip must be there).
   const CALL_REQUIRED = true;
   let calls = 'none pressable';
   const fresh = await browser.newPage({ viewport: { width: 1280, height: 720 } });

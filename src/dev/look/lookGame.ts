@@ -28,8 +28,8 @@ import { bindKeys } from '../../ui/keymap';
 import type { CameraState, UnitPose, UnitShot } from '../../render/view';
 import { startReport } from './report';
 import { createLookView } from '../../render/look/lookView';
-import { airSnapshot } from '../../game/airSnapshot';
-import { egressTracker, flightPoseOf } from '../../game/egress';
+import { createAirSnapshot } from '../../game/airSnapshot';
+import { createEgressTracker, flightPoseOf } from '../../game/egress';
 import { hudModel } from '../../game/hudModel';
 
 /** The joint scope's position and entries (the area's frame, m). */
@@ -92,7 +92,7 @@ async function start(): Promise<void> {
   const canvas = document.body.appendChild(document.createElement('canvas'));
   canvas.style.cssText = 'display:block;width:100vw;height:100vh';
   const view = await createLookView(area, canvas, { timestamps: true, positions: [{ id: 'p0', x: balance.position.x, y: balance.position.y, radius: balance.position.radius, hold: 1, inside: 0 }] });
-  const air = airSnapshot(area.heightAt), egress = egressTracker(area.heightAt);
+  const air = createAirSnapshot(area.heightAt), egress = createEgressTracker(area.heightAt);
   /** A view's camera that moves with something each frame (the `pass` view's aircraft), or none. */
   let follow: (() => void) | null = null;
   /** The asset picked (none: the aircraft's window stands slanted; the `facing` view picks it). */

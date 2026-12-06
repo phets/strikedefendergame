@@ -11,11 +11,11 @@ import * as THREE from 'three/webgpu';
 import { diffuseColor, mrt, vec4 } from 'three/tsl';
 import { decodeGrid, type AreaFile } from '../../area/area';
 import { cutRound, type Cut } from './cut';
-import { FULL, heightOn, nextFrame, paintedMap, type AreaRead, type Detail } from './reliefPaint';
+import { FULL, heightOn, waitNextFrame, paintedMap, type AreaRead, type Detail } from './reliefPaint';
 
 /** The names the table's other files take from here: the frame's wait (reliefPaint.ts) and the baked look
  * (reliefBake.ts). */
-export { nextFrame } from './reliefPaint';
+export { waitNextFrame } from './reliefPaint';
 export { bakedLook, bakedUv, WORLD_GAIN } from './reliefBake';
 
 /** Each area's files, by the area's id. */
@@ -37,9 +37,9 @@ export interface Relief {
   mesh: THREE.Mesh; w: number; d: number; top: number; scale: number; cut: Cut;
   /** The lowest ground of the cut, m (the model's foot). */
   low: number;
-  /** A place of the ground (m east, m north) on the model, `lift` above its surface; `ex` the heights' raise
+  /** A place of the ground (m east, m north) on the model, `lift` above its surface; `exaggeration` the heights' raise
    * (EXAGGERATION as built). */
-  at(x: number, y: number, lift?: number, ex?: number): THREE.Vector3;
+  at(x: number, y: number, lift?: number, exaggeration?: number): THREE.Vector3;
 }
 
 /** Gunzips bytes. */
@@ -66,7 +66,7 @@ async function readArea(id: string): Promise<AreaRead> {
 }
 
 /** A relief as worked out on the CPU: its cut, its heights' range, its mesh's arrays, its painted map. */
-interface Made { cut: Cut; low: number; high: number; pos: Float32Array; uv: Float32Array; idx: Uint32Array; normal: Float32Array; map: HTMLCanvasElement }
+interface Made { cut: Cut; low: number; high: number; pos: Float32Array; uv: Float32Array; index: Uint32Array; normal: Float32Array; map: HTMLCanvasElement }
 
 /** The reliefs worked out on this page, by area, places, width and detail: the table rebuilt behind a battle's result
  * makes the same ones again, and their painting (its blur alone about 50 ms in one go) and arrays are kept, not done
@@ -91,46 +91,46 @@ async function work(id: string, places: readonly [number, number][], w: number, 
   const hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
   let low = Infinity, high = -Infinity;
   for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) { const h = hAt(cut.x0 + (i / (q.nx - 1)) * mw, cut.y1 - (j / (q.nz - 1)) * mh); low = Math.min(low, h); high = Math.max(high, h); }
-  const n = q.nx * q.nz, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = new Uint32Array((q.nx - 1) * (q.nz - 1) * 6);
+  const n = q.nx * q.nz, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), index = new Uint32Array((q.nx - 1) * (q.nz - 1) * 6);
   let m = 0;
   for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) {
     const u = i / (q.nx - 1), v = j / (q.nz - 1), x = cut.x0 + u * mw, y = cut.y1 - v * mh, k = j * q.nx + i;
     pos[3 * k] = u * w - w / 2; pos[3 * k + 1] = (hAt(x, y) - low) * scale * EXAGGERATION; pos[3 * k + 2] = v * d - d / 2;
     uv[2 * k] = u; uv[2 * k + 1] = 1 - v;
-    if (i < q.nx - 1 && j < q.nz - 1) { idx.set([k, k + q.nx, k + 1, k + 1, k + q.nx, k + q.nx + 1], m); m += 6; }
+    if (i < q.nx - 1 && j < q.nz - 1) { index.set([k, k + q.nx, k + 1, k + 1, k + q.nx, k + q.nx + 1], m); m += 6; }
   }
   // (The normals worked out on a geometry of its own once, kept with the rest.)
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setIndex(new THREE.BufferAttribute(idx, 1));
-  geo.computeVertexNormals();
-  const normal = (geo.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array;
-  await nextFrame();
-  return { cut, low, high, pos, uv, idx, normal, map: await paintedMap(a, cut, q) };
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  geometry.computeVertexNormals();
+  const normal = (geometry.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array;
+  await waitNextFrame();
+  return { cut, low, high, pos, uv, index, normal, map: await paintedMap(a, cut, q) };
 }
 
 /** The relief of area `id` round `places` (m, the area's frame), `w` m wide on the table, with its cut sides in `skirt`,
  * made as finely as `q` says. */
 export async function makeRelief(id: string, places: readonly [number, number][], w: number, skirt: number, q: Detail = FULL): Promise<Relief> {
-  const a = await areaOf(id), { cut, low, high, pos, uv, idx, normal, map: canvas } = await madeOf(id, places, w, q);
+  const a = await areaOf(id), { cut, low, high, pos, uv, index, normal, map: canvas } = await madeOf(id, places, w, q);
   const mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
   const hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
   // (The kept arrays shared, never written: only the GPU's copies are made again.)
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const top = new THREE.MeshStandardNodeMaterial({ map, roughness: 0.8, metalness: 0 });
   // (Its top marked in the table's albedo target (RELIEF_MARK in the alpha, every other surface's is its opacity): the
   // world laid in is drawn only where the room sees the top, never over the frame round it (tableScreen.ts).)
   markTop(top);
-  const mesh = new THREE.Mesh(geo, top);
+  const mesh = new THREE.Mesh(geometry, top);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.add(sides(pos, skirt, q));
-  return { roads: a.roads, mesh, w, d, low, top: (high - low) * scale * EXAGGERATION, scale, cut, at: (x, y, lift = 0, ex = EXAGGERATION) => new THREE.Vector3(((x - cut.x0) / mw) * w - w / 2, (hAt(x, y) - low) * scale * ex + lift, ((cut.y1 - y) / mh) * d - d / 2) };
+  return { roads: a.roads, mesh, w, d, low, top: (high - low) * scale * EXAGGERATION, scale, cut, at: (x, y, lift = 0, exaggeration = EXAGGERATION) => new THREE.Vector3(((x - cut.x0) / mw) * w - w / 2, (hAt(x, y) - low) * scale * exaggeration + lift, ((cut.y1 - y) / mh) * d - d / 2) };
 }
 
 /** The relief's top's mark in the table chain's albedo target's alpha: halfway (an opaque surface writes its opacity, 1,

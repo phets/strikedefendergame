@@ -43,14 +43,14 @@ const EARLY_S = 2, EARLY_MS = 100;
 /** The longest gap between two of the page's frames allowed from the table's first frame to a battle's first, ms (a
  * frame over the 16.6 ms budget shows as a 33 ms gap at 60 Hz), and the trips to the battle and back after the first. */
 const LATE_MS = 25, TRIPS = 3;
-/** Whether a late frame off the battle fails the check, or is only reported: reported for now (the lead, 2026-11-27:
- * the table's loading stalls are fixed in their own PR, which sets this back to true; the other gates stay strict). */
+/** Whether a late frame off the battle fails the check, or is only reported: reported until the table's loading
+ * stalls are fixed, which sets this back to true; the other gates stay strict. */
 const IS_LATE_GATED = false;
 /** How much the page's JS heap and its GPU textures may grow from the first trip to the last (a leak grows each). */
 const GROWTH = 1.15;
 
-/** In `page`, from the sand table's first frame (as the owner sees it: its first draws held the page a second and more
- * while the check still looked away, 2026-11-27): each gap between the page's frames while no battle draws (the
+/** In `page`, from the sand table's first frame (as a player sees it: its first draws can hold the page a second
+ * and more, so the watch starts there): each gap between the page's frames while no battle draws (the
  * table's, the dive's, a world's build behind them), and whether the loading screen was seen after it. Set before the
  * page loads; it keeps nothing until the table is there. */
 const watchPage = page => page.addInitScript(() => {
@@ -143,8 +143,8 @@ try {
   // frame.
   await page.waitForFunction(() => window.__tableLaidAt !== undefined, null, { timeout: 240000 });
   steps.push(`world laid into the table ${((await page.evaluate(() => window.__tableLaidAt - window.__tableShownAt)) / 1000).toFixed(1)} s after its first frame`);
-  // The window resized behind the table (the owner maximises it after opening the file), then again in the middle of
-  // the dive (he switched to fullscreen then): the battle must take each new size, its stopwatch drawn where its hit
+  // The window resized behind the table (as a player maximises it after opening the file), then again in the middle
+  // of the dive (as one goes fullscreen there): the battle must take each new size, its stopwatch drawn where its hit
   // areas are, found in the picture's own pixels (src/ui/stopwatch.ts; tools/watchPixels.mjs). Each to another shape:
   // a stale camera aspect shows only then (Rendering's timings, tools/resizeCheck.mjs).
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -165,7 +165,7 @@ try {
   if (worst.ms > EARLY_MS) errors.push(`the battle's start froze: a ${Math.round(worst.ms)} ms frame at ${worst.at.toFixed(2)} s (at most ${EARLY_MS} ms in the first ${EARLY_S} s)`);
   steps.push(`worst early frame ${Math.round(worst.ms)} ms`);
   // The trees' stand-ins upright: each variant's drawn alone against its tree's near level, from its picture's camera;
-  // upside down (its trunk in the air: the owner's laptop, the lowest rung, 2026-12-01) it matches the tree turned
+  // upside down (its trunk in the air, as at the lowest rung) it matches the tree turned
   // over better than as drawn (src/render/trees/standInCheck.ts).
   const stands = await page.evaluate(() => window.__strike.standInsUpright());
   for (const [v, st] of stands.entries()) if (!(st.upright > st.flipped)) errors.push(`tree stand-in ${v} is drawn upside down (its outline matches its tree ${st.upright.toFixed(2)} as drawn, ${st.flipped.toFixed(2)} turned over)`);

@@ -14,15 +14,15 @@ import { rearmOf } from '../rules/rearm';
 import type { AssetSpec, Balance } from '../rules/spec';
 import { loadGraphics, saveGraphics } from '../render/core/graphicsSettings';
 import type { createAudio } from '../audio/audio';
-import { feedback } from '../ui/feedback';
-import { graphicsPanel } from '../ui/graphicsPanel';
-import type { hitVignette } from '../ui/hitVignette';
-import { pausePanel } from '../ui/pausePanel';
-import { unitShelf, type ShelfModel } from '../ui/shelf/shelf';
-import { statsOverlay } from '../ui/statsOverlay';
-import { stopwatch, type loadStopwatch } from '../ui/stopwatch';
+import { mountFeedback } from '../ui/feedback';
+import { mountGraphicsPanel } from '../ui/graphicsPanel';
+import type { createHitVignette } from '../ui/hitVignette';
+import { mountPausePanel } from '../ui/pausePanel';
+import { mountUnitShelf, type ShelfModel } from '../ui/shelf/shelf';
+import { mountStatsOverlay } from '../ui/statsOverlay';
+import { mountStopwatch, type loadStopwatch } from '../ui/stopwatch';
 import type { Kind } from '../ui/waveFace';
-import { signParts, waveSign } from '../ui/waveSign';
+import { signParts, mountWaveSign } from '../ui/waveSign';
 import type { BattleCtx } from './battleCtx';
 import { cuesOf } from './hudCues';
 import type { HudModel } from './hudModel';
@@ -49,7 +49,7 @@ interface HudMount extends Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock'
   shelfModel: ShelfModel;
   watchModel: Awaited<ReturnType<typeof loadStopwatch>>;
   hasWatch: boolean;
-  vignette: ReturnType<typeof hitVignette>;
+  vignette: ReturnType<typeof createHitVignette>;
   audio: ReturnType<typeof createAudio>;
   leave: Play['leave'];
   cardsOf(): AssetSpec[];
@@ -59,14 +59,14 @@ interface HudMount extends Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock'
 
 /** The HUD's panels, by their entry's id: what each hands the others and the page. */
 interface HudPanels {
-  board: ReturnType<typeof waveSign> | null;
-  shelf: ReturnType<typeof unitShelf>;
-  stats: ReturnType<typeof statsOverlay>;
+  board: ReturnType<typeof mountWaveSign> | null;
+  shelf: ReturnType<typeof mountUnitShelf>;
+  stats: ReturnType<typeof mountStatsOverlay>;
   graphics: void;
-  pause: ReturnType<typeof pausePanel>;
-  watch: ReturnType<typeof stopwatch>;
-  vignette: ReturnType<typeof hitVignette>;
-  motions: ReturnType<typeof feedback>;
+  pause: ReturnType<typeof mountPausePanel>;
+  watch: ReturnType<typeof mountStopwatch>;
+  vignette: ReturnType<typeof createHitVignette>;
+  motions: ReturnType<typeof mountFeedback>;
 }
 
 /** The battle `ctx` and the HUD's `parts` as the panels are mounted with them, the shelf's host made. */
@@ -80,7 +80,7 @@ async function boardIn({ battle, table, view, shelfHost, signal }: HudMount) {
   // (Each type's kind on the board: its air defence's, or an armoured infantry carrier's, MECH; the rest armour.)
   const kinds = boardKinds(table.types);
   const boardParts = view.props ? await signParts() : null;
-  const waveBoard = boardParts && view.props ? waveSign(boardParts, view.props, view.overlay, kinds, shelfHost, () => { callEarly(battle, table); }, signal) : null;
+  const waveBoard = boardParts && view.props ? mountWaveSign(boardParts, view.props, view.overlay, kinds, shelfHost, () => { callEarly(battle, table); }, signal) : null;
   return { value: waveBoard, dispose: () => waveBoard?.dispose() };
 }
 
@@ -91,7 +91,7 @@ function shelfIn({ battle, table, view, clock, ui, shelfHost, shelfModel, cardsO
   // (Time stands still while the store is open, the safer default: a choice for the owner. Closed, as it was.)
   let wasPaused = false;
   const onStore = (isOpen: boolean) => { if (isOpen) { wasPaused = clock.isPaused; clock.isPaused = true; } else if (!wasPaused && !isLost(battle)) clock.isPaused = false; };
-  const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, { items: storeItems, buy: id => { buy(battle, id); }, onOpen: onStore }, signal);
+  const list = mountUnitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, { items: storeItems, buy: id => { buy(battle, id); }, onOpen: onStore }, signal);
   // The picture's own controls (the look view's aircraft window) pick as the cards do.
   view.listen?.({ pickAsset });
   /** The fleet's ids as the cards were last made: made again when it changes. */
@@ -113,11 +113,11 @@ function shelfIn({ battle, table, view, clock, ui, shelfHost, shelfModel, cardsO
 
 /** The graphics panel (G, src/ui/graphicsPanel.ts) over the stats overlay `stats` it turns on: the player's settings put
  * into the picture at once and kept in this browser. */
-function graphicsIn({ view, clock, gpu, root, signal }: HudMount, stats: ReturnType<typeof statsOverlay>) {
+function graphicsIn({ view, clock, gpu, root, signal }: HudMount, stats: ReturnType<typeof mountStatsOverlay>) {
   const kept = loadGraphics(), canvas = gpu.canvas;
   let pausedBefore = false;
   const keep = () => saveGraphics({ rung: view.graphics?.get() ?? kept.rung, stats: stats.isShown });
-  graphicsPanel({
+  mountGraphicsPanel({
     get: () => view.graphics?.get() ?? kept.rung,
     // (What is asked for kept at once: the view holds its old settings until the new ones' pipelines are built.)
     set: r => { const done = view.graphics?.set(r); saveGraphics({ rung: r, stats: stats.isShown }); return done; },
@@ -135,7 +135,7 @@ function graphicsIn({ view, clock, gpu, root, signal }: HudMount, stats: ReturnT
 function motionsIn({ root }: HudMount) {
   let lastHud: HudModel | null = null;
   const met = new Set<string>();
-  const motions = feedback(root);
+  const motions = mountFeedback(root);
   return { value: motions, update(hud: HudModel): void { motions.play(cuesOf(lastHud, hud, met)); lastHud = hud; } };
 }
 
@@ -146,15 +146,15 @@ function motionsIn({ root }: HudMount) {
 export const HUD_PANELS: PanelList<HudMount, HudPanels, HudModel> = [
   { id: 'board', mount: boardIn },
   { id: 'shelf', overlay: 2, mount: shelfIn },
-  { id: 'stats', mount: ({ root }) => { const stats = statsOverlay(root); stats.show(loadGraphics().stats); return { value: stats }; } },
+  { id: 'stats', mount: ({ root }) => { const stats = mountStatsOverlay(root); stats.show(loadGraphics().stats); return { value: stats }; } },
   { id: 'graphics', mount: (m, { stats }) => graphicsIn(m, stats!) },
   // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
-  { id: 'pause', mount: ({ audio, clock, leave, root, signal }) => { const panel = pausePanel(pauseActionsOf(audio, clock, leave), root, signal); return { value: panel, update: () => panel.update(clock.isPaused) }; } },
+  { id: 'pause', mount: ({ audio, clock, leave, root, signal }) => { const panel = mountPausePanel(pauseActionsOf(audio, clock, leave), root, signal); return { value: panel, update: () => panel.update(clock.isPaused) }; } },
   // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
   // wave's strip; in the view's overlay where it has one.
   {
     id: 'watch', overlay: 0, mount: ({ battle, view, clock, root, status, watchModel, hasWatch, signal }, { pause }) => {
-      const watch = stopwatch(watchModel, status, clock, () => pause!.toggle(), signal, [root]);
+      const watch = mountStopwatch(watchModel, status, clock, () => pause!.toggle(), signal, [root]);
       // No words: the time, a pause sign, the speed.
       return { value: watch, update: (hud: HudModel) => watch.update(battle.time, isLost(battle), hud), attach: () => { if (view.overlay && hasWatch) watch.attach(view.overlay); }, dispose: () => watch.dispose() };
     },

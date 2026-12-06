@@ -90,7 +90,7 @@ interface Bound { rank: number; phase: 'first' | 'last'; keys: KeyListener; isGo
 
 /** A registry of keys on `target`: `bind` binds a listener of `KEYMAP` until `signal` aborts. Its two page listeners are
  * added at the first bind. */
-export function keyRegistry(target: KeyTarget): { bind(id: KeyOwner, keys: KeyListener, signal?: AbortSignal): void } {
+export function createKeyRegistry(target: KeyTarget): { bind(id: KeyOwner, keys: KeyListener, signal?: AbortSignal): void } {
   let bound: Bound[] = [], isListening = false;
   /** Offers the event `e` of `type` to every listener of `phase`, in order. */
   const offer = (phase: 'first' | 'last', type: 'down' | 'up', e: KeyboardEvent) => {
@@ -121,11 +121,11 @@ export function keyRegistry(target: KeyTarget): { bind(id: KeyOwner, keys: KeyLi
 }
 
 /** The page's registry, made at its first use (one a window: a test's stand-in window has its own). */
-const pageKeys = new WeakMap<object, ReturnType<typeof keyRegistry>>();
+const pageKeys = new WeakMap<object, ReturnType<typeof createKeyRegistry>>();
 
 /** Binds `keys` as the `KEYMAP` listener `id` on the page until `signal` aborts. */
 export function bindKeys(id: KeyOwner, keys: KeyListener, signal?: AbortSignal): void {
   let keysOf = pageKeys.get(window);
-  if (!keysOf) { keysOf = keyRegistry(window); pageKeys.set(window, keysOf); }
+  if (!keysOf) { keysOf = createKeyRegistry(window); pageKeys.set(window, keysOf); }
   keysOf.bind(id, keys, signal);
 }

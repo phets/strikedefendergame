@@ -20,23 +20,23 @@ import { dustSheet, type Built } from './roomSeat';
 
 /** A locked table's paint's tone (the bake is brighter than the room's paint: buildSweep.ts SWEEP.paint, the open
  * tables'). */
-const FAR = { paint: SWEEP.paint } as const;
+const FAR_TABLE = { paint: SWEEP.paint } as const;
 
 /** A locked or coming seat's table: a locked chapter's relief, made and set exactly as its chapter's table's (the same
  * size, place and heights: tableScene.ts buildTable), plaster under its sheet, the paint swept in by its unlocking; or
  * a sheet over a lump for a chapter to come, or (`isLump`) for any seat until its own is made. */
-export async function farTable(q: Built, missions: Readonly<Record<string, Mission>>, b: Balance, ktx2: KTX2Loader, isLump = false): Promise<void> {
+export async function farTable(seatBuilt: Built, missions: Readonly<Record<string, Mission>>, balance: Balance, ktx2: KTX2Loader, isLump = false): Promise<void> {
   // (Its lump taken off first, where one stood in for it.)
-  q.far.clear();
-  q.sheet = null;
+  seatBuilt.far.clear();
+  seatBuilt.sheet = null;
   const t = new THREE.Group();
   t.position.set(0, TABLE.top + 0.03, TABLE.reliefZ);
-  if (q.seat.chapter && !isLump) {
-    const c = q.seat.chapter, relief = await makeRelief(c.area, chapterPlaces(c, missions, b), TABLE.relief, 0x5a5548);
+  if (seatBuilt.seat.chapter && !isLump) {
+    const c = seatBuilt.seat.chapter, relief = await makeRelief(c.area, chapterPlaces(c, missions, balance), TABLE.relief, 0x5a5548);
     // Plaster to paint, swept from the west along a brushed edge: `edge` below the sheet's start all plaster, 1.3 all paint.
-    const map = (relief.mesh.material as THREE.MeshStandardMaterial).map!, edge = uniform(q.seat.state === 'open' ? 1.3 : -0.4, 'float');
+    const map = (relief.mesh.material as THREE.MeshStandardMaterial).map!, edge = uniform(seatBuilt.seat.state === 'open' ? 1.3 : -0.4, 'float');
     const at = uv().x.mul(0.85).add(uv().y.mul(0.15)).add(mx_noise_float(uv().mul(vec2(14, 7))).mul(0.07));
-    const mat = new THREE.MeshStandardNodeMaterial({ roughness: SWEEP.dry, metalness: 0 });
+    const material = new THREE.MeshStandardNodeMaterial({ roughness: SWEEP.dry, metalness: 0 });
     // Its paint: the area's baked look where it has one (the world as the battle draws it, the main table's look),
     // its cut read off the whole area's picture; else the relief's own painted map.
     const baked = await bakedLook(c.area, ktx2);
@@ -44,17 +44,17 @@ export async function farTable(q: Built, missions: Readonly<Record<string, Missi
     if (baked) map.dispose();
     // (The bake is an unlit picture, brighter than the room's paint: toned down, so the lamp's pool and its falloff
     // read across it as across the wood, not a flat print on the desk.)
-    mat.colorNode = mix(color(PLASTER), paint.rgb.mul(baked ? baked.paint : FAR.paint), edge.sub(at).div(0.05).clamp(0, 1));
+    material.colorNode = mix(color(PLASTER), paint.rgb.mul(baked ? baked.paint : FAR_TABLE.paint), edge.sub(at).div(0.05).clamp(0, 1));
     (relief.mesh.material as THREE.Material).dispose();
-    relief.mesh.material = mat;
+    relief.mesh.material = material;
     t.add(relief.mesh);
-    q.far.add(reliefPlinth(relief.d), t);
-    q.relief = relief; q.edge = edge;
-    q.sheet = dustSheet(relief, q.seat.n); t.add(q.sheet);
+    seatBuilt.far.add(reliefPlinth(relief.d), t);
+    seatBuilt.relief = relief; seatBuilt.edge = edge;
+    seatBuilt.sheet = dustSheet(relief, seatBuilt.seat.n); t.add(seatBuilt.sheet);
   } else {
-    q.sheet = dustSheet(null, q.seat.n);
-    t.add(q.sheet);
-    q.far.add(reliefPlinth(1.05), t);
+    seatBuilt.sheet = dustSheet(null, seatBuilt.seat.n);
+    t.add(seatBuilt.sheet);
+    seatBuilt.far.add(reliefPlinth(1.05), t);
   }
 }
 

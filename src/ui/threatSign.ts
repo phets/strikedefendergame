@@ -29,7 +29,7 @@ export interface SignThreat { centre: XY; guns: number; missiles: number; isLost
 const SIGN = { px: 34, lift: 46, bob: 3, bobHz: 1.2, drop: 12, dropMs: 180, goneMs: 150, flashHz: 3, margin: 24 } as const;
 
 /** The "!" sign, keeping its appearing and going from frame to frame. */
-export function threatSign() {
+export function createThreatSign() {
   let since = -1, goneAt = -Infinity, last: SignThreat | null = null, shownAt: { x: number; y: number } | null = null;
   return {
     /** Where the sign was last drawn on the screen (px), or null: the call's countdown window keeps clear of it. */

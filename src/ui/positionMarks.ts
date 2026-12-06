@@ -12,7 +12,7 @@
  */
 import type { MarkLayer, Pt } from '../render/marks/markLayer';
 import { edgePoint } from './edgeChip';
-import { appear, marksNow, mix, type MarkStyle } from './marks';
+import { appearedShare, marksNow, mixRgb, type MarkStyle } from './marks';
 import { catchBox } from './pane';
 import type { PositionContext, PositionState } from './position';
 
@@ -25,7 +25,7 @@ export function positionMarks(layer: MarkLayer, c: PositionContext, s: PositionS
   const m = marksNow(), p = m.position, isLost = s.hold <= 0, { w, h } = c.view(), centre = c.project({ x: s.x, y: s.y, z: c.heightAt(s.x, s.y) });
   if (!(centre.isVisible && centre.x >= 0 && centre.x <= w && centre.y >= 0 && centre.y <= h)) return edgeChip(layer, m, centre, w, h, s.hold, isLost);
   if (s.isInWorld && !p.overWorld) return '';
-  const pulse = s.inside > 0 ? 0.5 + 0.5 * Math.sin(s.time * (3 + s.inside)) : 0, rgb = isLost ? p.lost : mix(p.calm, p.pressed, pulse);
+  const pulse = s.inside > 0 ? 0.5 + 0.5 * Math.sin(s.time * (3 + s.inside)) : 0, rgb = isLost ? p.lost : mixRgb(p.calm, p.pressed, pulse);
   const anchor = layer.anchorAt({ x: s.x, y: s.y, z: c.heightAt(s.x, s.y) });
   if (p.shape === 'reticle') reticle(layer, m, c, s, rgb, anchor);
   else disc(layer, m, s, rgb, anchor);
@@ -45,7 +45,7 @@ function disc(layer: MarkLayer, m: MarkStyle, s: PositionState, rgb: string, anc
 /** The console's reticle: on the ground its tint, its ring by quarters, the dashed inner ring and the ticks; on the
  * screen, held to its centre, the cross-hair, the drop line and the flag tag with its corner brackets. */
 function reticle(layer: MarkLayer, m: MarkStyle, c: PositionContext, s: PositionState, rgb: string, anchor: number): void {
-  const p = m.position, isLost = s.hold <= 0, hold = Math.max(0, Math.min(1, s.hold)), a = appear(m, `position ${s.x} ${s.y}`), at = { x: s.x, y: s.y };
+  const p = m.position, isLost = s.hold <= 0, hold = Math.max(0, Math.min(1, s.hold)), a = appearedShare(m, `position ${s.x} ${s.y}`), at = { x: s.x, y: s.y };
   const r = s.radius * (1 + 0.25 * (1 - a)), isLit = (quarter: number) => isLost || hold > quarter / 4, under = { casing: m.casing, under: p.under, vital: true, glow: m.glow > 0 ? 1 : 0 };
   // (The metres a px covers at the centre, for the ticks' length on the screen.)
   const centre = c.project({ x: s.x, y: s.y, z: c.heightAt(s.x, s.y) }), east = c.project({ x: s.x + 10, y: s.y, z: c.heightAt(s.x, s.y) });

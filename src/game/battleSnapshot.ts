@@ -12,8 +12,8 @@ import { modelOf } from '../rules/shop';
 import { positionsOf } from '../rules/spec';
 import type { BattleCtx } from './battleCtx';
 import type { BattleMemos } from './battleMemos';
-import { airSnapshot } from './airSnapshot';
-import { egressTracker, FALL_S, flightPoseOf } from './egress';
+import { createAirSnapshot } from './airSnapshot';
+import { createEgressTracker, FALL_S, flightPoseOf } from './egress';
 import type { HudModel } from './hudModel';
 import { paraOf } from './paraView';
 
@@ -25,9 +25,9 @@ export const POSITION_ID = 'p0';
 export function snapshotMaker(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | 'view' | 'clock' | 'camera'>, memos: BattleMemos) {
   const { battle, table, area, view, clock, camera } = ctx;
   /** The snapshot's air fields (the missiles, the guns' fire, the anti-aircraft missiles). */
-  const air = airSnapshot(area.heightAt);
+  const air = createAirSnapshot(area.heightAt);
   /** The aircraft leaving after their passes (drawn only; src/game/egress.ts). */
-  const egress = egressTracker(area.heightAt);
+  const egress = createEgressTracker(area.heightAt);
   /** Every hit landed, with its ground height (kept, not made again each frame). */
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
   return (hud: HudModel) => {

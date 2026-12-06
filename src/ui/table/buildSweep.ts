@@ -28,7 +28,7 @@ export interface BuildSweep { set(share: number, t: number): void; clear(): void
 
 /** Relief `relief` (of area `area`) painted with its area's bake and ready for the varnish's sweep (its painted map where
  * the area has no bake). */
-export async function sweepOn(relief: Relief, area: string, ktx2: { loadAsync(url: string): Promise<THREE.Texture> }): Promise<BuildSweep> {
+export async function createBuildSweep(relief: Relief, area: string, ktx2: { loadAsync(url: string): Promise<THREE.Texture> }): Promise<BuildSweep> {
   const baked = await bakedLook(area, ktx2), old = relief.mesh.material as THREE.MeshStandardMaterial;
   const edge = uniform(-1, 'float'), drift = uniform(0, 'float');
   const bakedPaint = baked ? (() => { const u = bakedUv(baked, relief.cut); return texture(baked.map, uv().mul(vec2(...u.scale)).add(vec2(...u.offset))).rgb.mul(baked.paint); })() : null;
@@ -41,14 +41,14 @@ export async function sweepOn(relief: Relief, area: string, ktx2: { loadAsync(ur
   // Varnished: the paint's contrast and colour lifted round its own grey.
   // (A bake lit as the day is the world's own tone already: its varnish only a gloss, its colour as the world laid in.)
   const grey = paint.dot(vec3(0.3, 0.59, 0.11)), rich = baked?.isLit ? paint : mix(vec3(grey, grey, grey), paint, 1 + SWEEP.rich).mul(1 + SWEEP.rich * 0.4).max(0);
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: SWEEP.dry, metalness: 0 });
-  mat.colorNode = mix(paint, rich, done);
-  mat.roughnessNode = mix(float(SWEEP.dry), float(SWEEP.gloss), done).sub(band.mul(SWEEP.gloss - 0.08));
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: SWEEP.dry, metalness: 0 });
+  material.colorNode = mix(paint, rich, done);
+  material.roughnessNode = mix(float(SWEEP.dry), float(SWEEP.gloss), done).sub(band.mul(SWEEP.gloss - 0.08));
   // (The wet edge catching the lamp: a warm sheen on the band.)
-  mat.emissiveNode = vec3(1, 0.9, 0.72).mul(band.mul(SWEEP.shine));
+  material.emissiveNode = vec3(1, 0.9, 0.72).mul(band.mul(SWEEP.shine));
   // (Marked as the relief's top: the world is laid in wherever the room sees it, relief.ts RELIEF_MARK.)
-  markTop(mat);
-  relief.mesh.material = mat;
+  markTop(material);
+  relief.mesh.material = material;
   if (baked) old.map?.dispose();
   old.dispose();
   let shown = 0, lastAt = NaN;

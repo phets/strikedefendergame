@@ -6,7 +6,7 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { KIND, markLayer, TEXELS } from '../src/render/marks/markLayer';
-import { bandOf, groupMarks } from '../src/ui/groupMarks';
+import { bandOf, mountGroupMarks } from '../src/ui/groupMarks';
 import { MARKS } from '../src/ui/marks';
 import type { EnemyGroup } from '../src/ui/threat';
 import { markRecorder, numbersOf, settled, type Drawn } from './support/markRecorder';
@@ -26,7 +26,7 @@ const of = (drawn: Drawn[], space: Drawn['space'], kind: string) => drawn.filter
 describe('a group in the world', () => {
   it('lays its band whole on the ground: a fill under all of it, its edges and round ends solid', () => {
     const { layer, drawn } = markRecorder();
-    settled(() => { layer.begin(); groupMarks(layer, view, [group()], CONSOLE, false, false); });
+    settled(() => { layer.begin(); mountGroupMarks(layer, view, [group()], CONSOLE, false, false); });
     const fills = of(drawn, 'ground', 'fill'), lines = of(drawn, 'ground', 'polyline');
     expect(fills).toHaveLength(1);
     // (Six quads of two triangles, and two round ends of three.)
@@ -39,8 +39,8 @@ describe('a group in the world', () => {
 
   it('hatches and dashes its stretch under forest only while the weapon picks a vehicle', () => {
     const picked = markRecorder(), area = markRecorder();
-    settled(() => { picked.layer.begin(); groupMarks(picked.layer, view, [group(FOREST)], CONSOLE, true, false); });
-    settled(() => { area.layer.begin(); groupMarks(area.layer, view, [group(FOREST)], CONSOLE, false, false); });
+    settled(() => { picked.layer.begin(); mountGroupMarks(picked.layer, view, [group(FOREST)], CONSOLE, true, false); });
+    settled(() => { area.layer.begin(); mountGroupMarks(area.layer, view, [group(FOREST)], CONSOLE, false, false); });
     const hatched = of(picked.drawn, 'ground', 'fill').filter(d => d.ink.hatch);
     expect(hatched).toHaveLength(1);
     // (Road points 2 to 4 under forest: the two quads between them.)
@@ -55,8 +55,8 @@ describe('a group in the world', () => {
 
   it('puts its diamond and count over the band, and none while a call is drawn', () => {
     const { layer, drawn } = markRecorder(), drawing = markRecorder();
-    settled(() => { layer.begin(); groupMarks(layer, view, [group()], CONSOLE, false, false); });
-    settled(() => { drawing.layer.begin(); groupMarks(drawing.layer, view, [group()], CONSOLE, false, true); });
+    settled(() => { layer.begin(); mountGroupMarks(layer, view, [group()], CONSOLE, false, false); });
+    settled(() => { drawing.layer.begin(); mountGroupMarks(drawing.layer, view, [group()], CONSOLE, false, true); });
     const [text] = of(drawn, 'screen', 'text'), [diamond] = of(drawn, 'screen', 'polygon');
     expect(text!.text).toBe('5');
     // (Its bottom corner the band's half-width and the lift over the group's middle on the screen.)
@@ -66,7 +66,7 @@ describe('a group in the world', () => {
 
   it('draws nothing in a style without groups', () => {
     const { layer, drawn } = markRecorder();
-    groupMarks(layer, view, [group(FOREST)], MARKS.kit!, true, false);
+    mountGroupMarks(layer, view, [group(FOREST)], MARKS.kit!, true, false);
     expect(drawn).toHaveLength(0);
   });
 

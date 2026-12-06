@@ -38,6 +38,7 @@ export function metresPerPxOf(camera: OverlayLens, depth: number, view: ScreenVi
   return out;
 }
 
+/** The card's metres a pixel across and down (kx, ky: m per px), filled for each pose. */
 const k = { kx: 0, ky: 0 };
 
 /** The pose of a card over `rect` raised by `lift` CSS px, its origin at `anchor`, `depth` m in front of `camera` on a

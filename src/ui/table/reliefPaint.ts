@@ -70,7 +70,7 @@ function boxBlur(d: Uint8ClampedArray, w: number, h: number, r: number, isRows: 
  * must not hold its frames: TableScreen.prepare). */
 const SLICE_MS = 4;
 /** A frame's wait: the page draws, then the work goes on. */
-export const nextFrame = (): Promise<void> => new Promise(r => requestAnimationFrame(() => r()));
+export const waitNextFrame = (): Promise<void> => new Promise(r => requestAnimationFrame(() => r()));
 
 /** The painted map of `cut`: land colours under a hill shade, the roads and the water drawn over. */
 export async function paintedMap(a: AreaRead, cut: Cut, q: Detail): Promise<HTMLCanvasElement> {
@@ -99,9 +99,9 @@ export async function paintedMap(a: AreaRead, cut: Cut, q: Detail): Promise<HTML
     return d;
   };
   const colours = blurred(cls => LAND_RGB[cls] ?? LAND_RGB[LAND.grass]!);
-  await nextFrame();
+  await waitNextFrame();
   const farms = blurred(cls => (cls === LAND.farm ? [255, 255, 255] : [0, 0, 0]));
-  await nextFrame();
+  await waitNextFrame();
   /** How much of the last colour painted was farmland (0 to 1). */
   let farmShare = 0;
   /** The painted land's colour at (x, y) into `out`, bilinear on the blurred picture. */
@@ -122,7 +122,7 @@ export async function paintedMap(a: AreaRead, cut: Cut, q: Detail): Promise<HTML
   const dx = Math.max(mw / sw, a.grid.step * 1.5), c: [number, number, number] = [0, 0, 0];
   let since = performance.now();
   for (let j = 0; j < sh; j++) {
-    if (performance.now() - since > SLICE_MS) { await nextFrame(); since = performance.now(); }
+    if (performance.now() - since > SLICE_MS) { await waitNextFrame(); since = performance.now(); }
     for (let i = 0; i < sw; i++) {
       const x = cut.x0 + ((i + 0.5) / sw) * mw, y = cut.y1 - ((j + 0.5) / sh) * mh;
       const shade = Math.max(0.55, Math.min(1.35, 1 + ((hAt(x - dx, y + dx) - hAt(x + dx, y - dx)) / dx) * 1.5));

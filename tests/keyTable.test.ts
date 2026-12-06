@@ -12,7 +12,7 @@ import { audioKeys } from '../src/audio/audioKeys';
 import { balanceKeys } from '../src/ui/balancePanel';
 import { panKeys } from '../src/ui/camera';
 import { graphicsKeys } from '../src/ui/graphicsPanel';
-import { keyRegistry, KEYMAP, type KeyListener, type KeyOwner } from '../src/ui/keymap';
+import { createKeyRegistry, KEYMAP, type KeyListener, type KeyOwner } from '../src/ui/keymap';
 import { dragKeys } from '../src/ui/orderInput';
 import { chapterKeys } from '../src/ui/outer/chapterKeys';
 import { pauseKeys } from '../src/ui/pausePanel';
@@ -172,7 +172,7 @@ function run(row: Row, how: 'old' | 'registry') {
       if (l.up) page.addEventListener('keyup', e => l.up!(e as unknown as KeyboardEvent), { capture });
     }
   } else {
-    const keys = keyRegistry(page as unknown as EventTarget);
+    const keys = createKeyRegistry(page as unknown as EventTarget);
     for (const [id, l] of [...listeners].reverse()) keys.bind(id, l);
   }
   const { inField, inTable, ...rest } = o, field = { closest: () => ({}) };

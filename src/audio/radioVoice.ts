@@ -64,9 +64,9 @@ export function clipsFor(e: RadioEventLike, missionId: string, has: (file: strin
 }
 
 /** One of `clips`, never `lastFile` when another can be had. */
-export function pickOf(clips: readonly VoiceClip[], lastFile: string | null, rnd = Math.random): VoiceClip | null {
+export function pickOf(clips: readonly VoiceClip[], lastFile: string | null, random = Math.random): VoiceClip | null {
   const fresh = clips.length > 1 ? clips.filter(c => c.file !== lastFile) : clips;
-  return fresh.length ? fresh[Math.floor(rnd() * fresh.length)]! : null;
+  return fresh.length ? fresh[Math.floor(random() * fresh.length)]! : null;
 }
 
 /** The radio's output: a line played through its sound into `out`. */

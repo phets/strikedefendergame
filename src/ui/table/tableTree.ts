@@ -59,9 +59,9 @@ export function createTableTree(deps: TreeDeps): TableTree {
   const { hitLayer, camera, controls } = deps;
   const state = () => deps.scene()?.treeState() ?? { at: null, picked: null };
   /** The tree up now. */
-  const treeNow = () => { const s = deps.scene(), at = state().at; return at && s ? s.treeOf(at) : null; };
+  const treeNow = () => { const scene = deps.scene(), at = state().at; return at && scene ? scene.treeOf(at) : null; };
   /** Each lens press's sound for what it does next: buy (picked, payable), pick (payable), or refused. */
-  const lensSounds = () => {
+  const setLensSounds = () => {
     const v = treeNow(), picked = state().picked;
     for (const h of hitLayer.hits) {
       const lens = h.el.dataset.lens;
@@ -72,55 +72,55 @@ export function createTableTree(deps: TreeDeps): TableTree {
   };
   /** Each stand's sound for what a press does next: its tree up (tile), or, its unowned tree up, buying it (buy, or
    * refused when too dear). */
-  const standSounds = () => {
-    const s = deps.scene(), at = state().at;
+  const setStandSounds = () => {
+    const scene = deps.scene(), at = state().at;
     for (const h of hitLayer.hits) {
-      const id = h.el.dataset.offer, o = id ? s?.standOf(id) : null;
+      const id = h.el.dataset.offer, o = id ? scene?.standOf(id) : null;
       if (!id || !o) continue;
       h.el.dataset.sound = at === id && !o.isHad ? (o.canBuy ? 'buy' : 'refused') : 'tile';
     }
   };
-  const up = (offer: string | null) => { deps.scene()?.treeUp(offer, null); lensSounds(); standSounds(); };
+  const up = (offer: string | null) => { deps.scene()?.treeUp(offer, null); setLensSounds(); setStandSounds(); };
   const pressLens = (el: HTMLElement) => {
-    const s = deps.scene(), v = treeNow(), what = pickOf(el.dataset.lens!);
-    if (!s || !v) return;
+    const scene = deps.scene(), v = treeNow(), what = pickOf(el.dataset.lens!);
+    if (!scene || !v) return;
     // (Refused: the tree stays as it is, the pick too; the lens shakes and the lens to buy first pulses, the press's
     // sound the refused one: no words. The owner's bug of 2026-12-02.)
-    if (!isBuyable(v, what)) { s.tree?.refuse(what, neededFirst(v, what)); return; }
-    const { at, picked } = s.treeState(), r = pressOn(v, picked, what);
+    if (!isBuyable(v, what)) { scene.tree?.refuse(what, neededFirst(v, what)); return; }
+    const { at, picked } = scene.treeState(), r = pressOn(v, picked, what);
     const next = r.buy ? controls.buyTree?.(v.asset, r.buy, deps.chapterId()) ?? null : null;
     if (next) deps.show(next);
-    s.treeUp(at, r.picked);
-    lensSounds();
+    scene.treeUp(at, r.picked);
+    setLensSounds();
   };
   /** A press on a stand: its tree up (an unowned unit's all locked, its price at the foot); again, an owned unit's tree
    * down, an unowned unit bought (pick-then-confirm). */
   const pressShelf = (offer: string) => {
-    const s = deps.scene(), at = state().at, o = s?.standOf(offer);
-    const r = pressStand(offer, at, !!o?.isHad, !!s?.treeOf(offer), !!o?.canBuy);
+    const scene = deps.scene(), at = state().at, o = scene?.standOf(offer);
+    const r = pressStand(offer, at, !!o?.isHad, !!scene?.treeOf(offer), !!o?.canBuy);
     if (r.up !== at) up(r.up);
     if (r.buy) { const next = controls.buy(offer, deps.chapterId()); if (next) deps.show(next); }
-    standSounds();
+    setStandSounds();
   };
   const frameOf = frameMeasure(camera);
   /** The focus on the tree up (treeFocus.ts): its crown's and its stand's frames on the screen and its depth, the blur
    * as far in as the tree has grown. */
   const focus = () => {
-    const s = deps.scene(), grown = s?.tree?.grown() ?? 0, stand = s?.treeStand() ?? null;
+    const scene = deps.scene(), grown = scene?.tree?.grown() ?? 0, stand = scene?.treeStand() ?? null;
     FOCUS.amount.value = stand ? grown : 0;
     // (The look's tilt-shift eased off while a tree is up: the tree rises into the frame's top, which it blurs; the
     // focus blurs the rest.)
     if (!deps.isBusy()) TABLE_BLUR.value = TILT.table * (1 - FOCUS.amount.value);
-    if (!stand || !s?.tree) return;
+    if (!stand || !scene?.tree) return;
     // (The crown's frame, from the standard lens up, and the unit's: the stands beside it on the shelf stay out of both.)
-    const crownFar = frameOf(s.tree.crown, FOCUS.crown.value, s.tree.crownBox), unitFar = frameOf(stand, FOCUS.unit.value);
+    const crownFar = frameOf(scene.tree.crown, FOCUS.crown.value, scene.tree.crownBox), unitFar = frameOf(stand, FOCUS.unit.value);
     FOCUS.far.value = Math.max(crownFar, unitFar) + 0.03;
     // (For the pictures' checks: the focus's frames and depths.)
     deps.hook.focus = [...FOCUS.crown.value.toArray(), ...FOCUS.unit.value.toArray(), crownFar, unitFar];
   };
   return {
     at: () => state().at, picked: () => state().picked, up, pressLens, pressStand: pressShelf,
-    sounds: () => { standSounds(); lensSounds(); }, focus,
+    sounds: () => { setStandSounds(); setLensSounds(); }, focus,
   };
 }
 

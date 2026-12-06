@@ -17,7 +17,7 @@
  *
  * @module
  */
-import { useKit } from './kit';
+import { installKit } from './kit';
 import sheet from './pause.css?inline';
 import { glyphFile } from './glyphs';
 import { bindKeys, type KeyListener } from './keymap';
@@ -73,7 +73,7 @@ export function focusAfter(code: string, focus: number, n: number): number | nul
 
 /** The presses of the panel's caps, `act` doing what a cap does: a cap that throws the mission away (with an arc) acts
  * only once held HOLD_MS, a press on another at once; the lever is no cap. */
-function holdCaps(act: (what: string) => void): { press(el: HTMLElement): void; release(): void } {
+function createHoldCaps(act: (what: string) => void): { press(el: HTMLElement): void; release(): void } {
   /** The cap being held, and when its hold began. */
   let held: { el: HTMLElement; at: number } | null = null;
   return {
@@ -128,9 +128,9 @@ export function pauseKeys(p: PauseKeyParts): KeyListener {
 }
 
 /** The panel, added to the page; returns its opening, and its update for each frame. */
-export function pausePanel(actions: PauseActions, at: HTMLElement = document.body, signal?: AbortSignal) {
+export function mountPausePanel(actions: PauseActions, at: HTMLElement = document.body, signal?: AbortSignal) {
   const host = at.appendChild(Object.assign(document.createElement('div'), { className: 'pause' }));
-  useKit(host, { id: 'kit-pause-sheet', sheet });
+  installKit(host, { id: 'kit-pause-sheet', sheet });
   host.innerHTML = panelHtml();
   const q = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel)!;
   const lever = q('.lever'), knob = q('.knob'), mute = q('.mute');
@@ -151,7 +151,7 @@ export function pausePanel(actions: PauseActions, at: HTMLElement = document.bod
     if (what === 'chapter') actions.chapter();
     if (what === 'again') actions.again();
   };
-  const { press, release } = holdCaps(act);
+  const { press, release } = createHoldCaps(act);
   const slide = (e: PointerEvent) => { const r = q('.slot').getBoundingClientRect(); actions.setVolume(stepAt(e.clientX - r.left, r.width) / VOLUME_STEPS); };
   // Every press on the panel is the panel's (none reaches the map).
   host.addEventListener('pointerdown', e => {

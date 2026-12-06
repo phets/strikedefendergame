@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import type { WeaponSpec } from '../src/rules/spec';
-import { appear, faint, MARKS, marksDefs, marksGroup, marksNow, mix, stroke, tint, wantsGlow } from '../src/ui/marks';
+import { appearedShare, faintAlpha, MARKS, marksDefs, marksGroup, marksNow, mixRgb, strokeShape, tintRgba, wantsGlow } from '../src/ui/marks';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 import { positionSvg } from '../src/ui/position';
 import { STYLES } from '../src/ui/style';
@@ -49,8 +49,8 @@ describe('the marks over the scene', () => {
   });
   it('lay every console stroke on a dark under-stroke 1.5 px wider each side, and the kit’s on none', () => {
     const paint = { rgb: '109,255,166', width: 2 };
-    expect(stroke(MARKS.kit!, 'path d="M0,0L9,9"', paint)).toBe('<path d="M0,0L9,9" fill="none" stroke="rgba(109,255,166,1.00)" stroke-width="2"/>');
-    const cased = stroke(MARKS.console!, 'path d="M0,0L9,9"', paint);
+    expect(strokeShape(MARKS.kit!, 'path d="M0,0L9,9"', paint)).toBe('<path d="M0,0L9,9" fill="none" stroke="rgba(109,255,166,1.00)" stroke-width="2"/>');
+    const cased = strokeShape(MARKS.console!, 'path d="M0,0L9,9"', paint);
     expect(cased.startsWith('<path d="M0,0L9,9" fill="none" stroke="rgba(0,0,0,0.60)" stroke-width="5"')).toBe(true);
     expect(cased.match(/<path /g)).toHaveLength(2);
   });
@@ -85,11 +85,11 @@ describe('the marks over the scene', () => {
     // The tint: the ring's colour at the table's strength, 6 % at most; nothing dark is laid over the ground.
     expect(p.fill).toBeGreaterThan(0);
     expect(p.fill).toBeLessThanOrEqual(0.06);
-    expect(far).toContain(`fill="${tint(MARKS.console!, PHOSPHOR.green, p.fill)}"`);
+    expect(far).toContain(`fill="${tintRgba(MARKS.console!, PHOSPHOR.green, p.fill)}"`);
     // (Under the glow a flat fill is laid three times, so it is drawn fainter and seen as the table says; with no glow, as it is.)
-    expect(1 - (1 - faint(MARKS.console!, 0.06)) ** 3).toBeCloseTo(0.06, 6);
+    expect(1 - (1 - faintAlpha(MARKS.console!, 0.06)) ** 3).toBeCloseTo(0.06, 6);
     wear('console', true);
-    expect(tint(MARKS.console!, PHOSPHOR.green, 0.06)).toBe(`rgba(${PHOSPHOR.green},0.060)`);
+    expect(tintRgba(MARKS.console!, PHOSPHOR.green, 0.06)).toBe(`rgba(${PHOSPHOR.green},0.060)`);
     wear('console');
     // The rim: thin, at three quarters' strength, on a lighter under-stroke; with 60 % of the hold left three quarters
     // of it are lit and the fourth is dim; the dashed ring fainter still.
@@ -110,7 +110,7 @@ describe('the marks over the scene', () => {
     wear('console');
     const group = { id: '0 0', at: { x: 0, y: 0 }, along: { x: 0, y: 1 }, path: [{ x: 0, y: -40 }, { x: 0, y: 0 }, { x: 0, y: 40 }], count: 3, ahead: [] };
     const svg = threatSvg(ground, { aa: [], tracers: [], missiles: [], smoke: [], drawingHeight: null, time: 3, planes: [], view: ground.view(), outgoing: [], groups: [group] });
-    expect(svg).toContain(`fill="${tint(c, PHOSPHOR.red, 0.1)}" stroke="rgba(${PHOSPHOR.red},0.70)" stroke-width="1.5"`);
+    expect(svg).toContain(`fill="${tintRgba(c, PHOSPHOR.red, 0.1)}" stroke="rgba(${PHOSPHOR.red},0.70)" stroke-width="1.5"`);
     // The diamond and its count stay crisp.
     expect(svg).toContain(`fill="rgba(46,0,0,0.72)" stroke="rgba(${PHOSPHOR.red},1.00)" stroke-width="2.8"`);
   });
@@ -161,15 +161,15 @@ describe('the marks over the scene', () => {
     const ms = MARKS.console!.appearMs;
     expect(ms).toBeGreaterThanOrEqual(120);
     expect(ms).toBeLessThanOrEqual(250);
-    expect(appear(MARKS.console!, 'test mark', 1000)).toBe(0);
-    const half = appear(MARKS.console!, 'test mark', 1000 + ms / 2);
+    expect(appearedShare(MARKS.console!, 'test mark', 1000)).toBe(0);
+    const half = appearedShare(MARKS.console!, 'test mark', 1000 + ms / 2);
     expect(half).toBeGreaterThan(0.5);
     expect(half).toBeLessThan(1);
-    expect(appear(MARKS.console!, 'test mark', 1000 + ms)).toBe(1);
+    expect(appearedShare(MARKS.console!, 'test mark', 1000 + ms)).toBe(1);
     // Gone for a while, it appears again.
-    expect(appear(MARKS.console!, 'test mark', 5000)).toBe(0);
-    expect(appear(MARKS.kit!, 'test mark', 0)).toBe(1);
-    expect(mix('0,0,0', '100,200,50', 0.5)).toBe('50,100,25');
+    expect(appearedShare(MARKS.console!, 'test mark', 5000)).toBe(0);
+    expect(appearedShare(MARKS.kit!, 'test mark', 0)).toBe(1);
+    expect(mixRgb('0,0,0', '100,200,50', 0.5)).toBe('50,100,25');
   });
   it('draw every mark in every style', () => {
     const drawn: Record<string, string> = {}, texts: Record<string, string[]> = {};

@@ -132,7 +132,7 @@ const TAG = { w: 1024, h: 181, card: '#cbbf9f', ink: '#14120e', name: 150, key: 
 /** A card of the file's (`tag`, its `tag_card` material) made to take print: a canvas of `w` × `h` px as its map, lit by
  * the room only (the file's card glows a little, which washed its print out). Returns the canvas's pen, the card's
  * colour and ink, and `commit` to show what was drawn. */
-export function cardCanvas(tag: THREE.Object3D, w: number, h: number) {
+export function createCardCanvas(tag: THREE.Object3D, w: number, h: number) {
   const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
   for (const card of ownMaterials(tag, /^tag_card$/)) { card.map = map; card.color.set(0xffffff); card.emissive.set(0x000000); card.emissiveMap = null; card.roughness = 0.85; card.metalness = 0; }
@@ -149,7 +149,7 @@ export function cardCanvas(tag: THREE.Object3D, w: number, h: number) {
 /** How to print on bay tag `tag`: a callsign printed across it in the kit's stencil, its key number small at its left
  * edge (a label). */
 function printer(tag: THREE.Object3D): (callsign: string, key: number) => Promise<void> {
-  const pen = cardCanvas(tag, TAG.w, TAG.h), g = pen.g;
+  const pen = createCardCanvas(tag, TAG.w, TAG.h), g = pen.g;
   // (Blank and sent with the shelf's warm-up, behind the table: its first print in a battle made the texture then.)
   g.fillStyle = TAG.card; g.fillRect(0, 0, TAG.w, TAG.h); pen.commit();
   let printed = '';
@@ -224,7 +224,7 @@ function recess(felt: THREE.MeshStandardMaterial | null, walnut: THREE.MeshStand
 }
 
 /** The parts of stand `s` shown for its unit: the gun's stand for a gun, the aircraft's otherwise. */
-export const partsOf = (s: Stand, isGun: boolean): StandParts => (isGun ? s.gun : s.air);
+export const shownPartsOf = (s: Stand, isGun: boolean): StandParts => (isGun ? s.gun : s.air);
 
 /** Sets stand parts `p`'s ring to `share` of a turn (0: none), white while away, amber while reloading. */
 export function setRing(p: StandParts, share: number, kind: 'away' | 'reload'): void {

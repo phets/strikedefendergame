@@ -17,7 +17,7 @@
  */
 import * as THREE from 'three/webgpu';
 import type { StarView } from '../../game/starView';
-import { cardCanvas, kitFace, partsNamed } from './shelfScene';
+import { createCardCanvas, kitFace, partsNamed } from './shelfScene';
 
 /** The money's counters: dollars each, how many to a well, the wells, a counter's drop when it lands, m, and how long
  * one takes to land or lift, s. */
@@ -45,13 +45,13 @@ const GLYPH_BOX = { x: 8, y: 17, size: 94 } as const;
 const GLYPHS = Object.fromEntries(Object.entries(import.meta.glob<string>('../glyphs/*.svg', { query: '?raw', import: 'default', eager: true })).map(([path, text]) => [path.replace(/^.*\/|\.svg$/g, ''), text]));
 
 /** How many counters `money` dollars is (floored to a hundred, at most the tray's). */
-export const countersOf = (money: number): number => Math.max(0, Math.min(COUNTERS.wells * COUNTERS.perWell, Math.floor(money / COUNTERS.each)));
+export const counterCount = (money: number): number => Math.max(0, Math.min(COUNTERS.wells * COUNTERS.perWell, Math.floor(money / COUNTERS.each)));
 
 /** Where the `n`-th counter lies: its well and its place in the stack (both from 0). */
-export const counterPlace = (n: number): { well: number; level: number } => ({ well: Math.floor(n / COUNTERS.perWell), level: n % COUNTERS.perWell });
+export const counterSlot = (n: number): { well: number; level: number } => ({ well: Math.floor(n / COUNTERS.perWell), level: n % COUNTERS.perWell });
 
 /** A pennant's height on its pin for its star's state, m. */
-export const mastOf = (state: StarView['state']): number => PENNANTS[state === 'met' ? 'met' : state === 'failed' ? 'failed' : 'open'];
+export const mastHeightM = (state: StarView['state']): number => PENNANTS[state === 'met' ? 'met' : state === 'failed' ? 'failed' : 'open'];
 
 /** The card `tag` drawn `scale` times the file's about its own middle (the file's cards are a few px high on the
  * screen, their print unread). */
@@ -65,7 +65,7 @@ function enlarge(tag: THREE.Object3D, scale: number): void {
 
 /** The money end `end` (its tray, its card) dressed with counters cloned from the file's `counter`. Returns its
  * `show(money, now)`: whether it is still moving. */
-export function moneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
+export function dressMoneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
   const tray = partsNamed(end, /^tray$/)[0]!, tag = partsNamed(end, /^money_tag$/)[0]!, proto = file.getObjectByName('counter')!;
   end.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(tray), size = box.getSize(new THREE.Vector3());
@@ -77,7 +77,7 @@ export function moneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
   // (The tray in the same brass, a shade darker and duller, so the counters stand off it.)
   tray.traverse(q => { if ((q as THREE.Mesh).isMesh) (q as THREE.Mesh).material = new THREE.MeshStandardMaterial({ ...BRASS, color: new THREE.Color(BRASS.color).multiplyScalar(0.62), roughness: 0.5 }); });
   const counters = Array.from({ length: COUNTERS.wells * COUNTERS.perWell }, (_, n) => {
-    const c = proto.clone(true), { well, level } = counterPlace(n);
+    const c = proto.clone(true), { well, level } = counterSlot(n);
     c.traverse(q => { if ((q as THREE.Mesh).isMesh) (q as THREE.Mesh).material = brass; });
     c.position.copy(local(well, level)); c.rotation.y = n * 2.39; c.visible = false;
     c.traverse(q => { q.castShadow = q.receiveShadow = (q as THREE.Mesh).isMesh === true; });
@@ -85,12 +85,12 @@ export function moneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
     end.add(c); return c;
   });
   tag.visible = true; enlarge(tag, PRINT.scale);
-  const pen = cardCanvas(tag, PRINT.money.w, PRINT.money.h);
+  const pen = createCardCanvas(tag, PRINT.money.w, PRINT.money.h);
   let shown = -1, last = 0, printed = '';
   return {
     /** The counters and the card for `money` at time `now`, s: one counter landing or lifting a step at a time. */
     show(money: number, now: number): boolean {
-      const want = countersOf(money), text = `$${Math.max(0, Math.floor(money))}`;
+      const want = counterCount(money), text = `$${Math.max(0, Math.floor(money))}`;
       if (text !== printed) { printed = text; void print(text); }
       if (shown < 0) { shown = want; counters.forEach((c, n) => { c.visible = n < want; }); return false; }
       if (shown === want) return settle(now);
@@ -123,14 +123,14 @@ export function moneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
 }
 
 /** A star's figure as printed: its number alone (the pennant's pictogram says what it counts). */
-export const figureOf = (now: string): string => now.replace(/\s*(LOST|IN|WAVES|EARLY|AT ONCE|s|%)$/i, '').replace(/\s+/g, '');
+export const printedFigure = (now: string): string => now.replace(/\s*(LOST|IN|WAVES|EARLY|AT ONCE|s|%)$/i, '').replace(/\s+/g, '');
 
 /** Seconds as m:ss. */
 const mmss = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 
 /** A star's card: its figure against its target ("2/6", "$1200/3500", "0:52/0:45", "1/1"), the pennant's pictogram
  * saying what they count; the win's own "beaten/waves" as it is. */
-export function cardOf(s: { id: string; now: string; target: string }): string {
+export function cardText(s: { id: string; now: string; target: string }): string {
   if (s.id === 'win' || !/\d/.test(s.target)) return s.now.replace(/\s+/g, '');
   const num = (t: string) => Number((t.match(/\d+(\.\d+)?/) ?? ['0'])[0]);
   if (/\ds$/.test(s.target.replace(/\s+/g, ''))) return `${mmss(num(s.now))}/${mmss(num(s.target))}`;
@@ -152,11 +152,11 @@ function cardAt(frame: THREE.Object3D, x: number, width: number, high: number): 
 }
 
 /** One pin's pennant: its cloth (its own canvas, its pictogram printed on it), its card's pen, its height now. */
-interface Pennant { flag: THREE.Object3D; pin: THREE.Object3D; cork: THREE.Object3D | null; tag: THREE.Object3D; cloth: THREE.CanvasTexture; morphs: THREE.Mesh[]; card: ReturnType<typeof cardCanvas>; at: number; drawn: string }
+interface Pennant { flag: THREE.Object3D; pin: THREE.Object3D; cork: THREE.Object3D | null; tag: THREE.Object3D; cloth: THREE.CanvasTexture; morphs: THREE.Mesh[]; card: ReturnType<typeof createCardCanvas>; at: number; drawn: string }
 
 /** The stars end `end` (its pins, its cards) dressed with pennants cloned from the file's `pennant`. Returns its
  * `show(stars, dt)`: whether a pennant is still moving. */
-export function starsEnd(end: THREE.Object3D, file: THREE.Object3D) {
+export function dressStarsEnd(end: THREE.Object3D, file: THREE.Object3D) {
   const proto = file.getObjectByName('pennant')!, frame = file.getObjectByName('money_tag')!;
   // (The cork's own little cards lie flat, unread from the shelf's view: each star's figure on a brass-framed card on
   // the rail's front instead, as the bays' and the money's are.)
@@ -181,7 +181,7 @@ export function starsEnd(end: THREE.Object3D, file: THREE.Object3D) {
     });
     flag.position.set(pin.position.x, PENNANTS.open, pin.position.z); flag.scale.setScalar(PENNANTS.scale); flag.rotation.y = PENNANTS.yaw; flag.visible = false;
     end.add(flag);
-    return { flag, pin, cork, tag, cloth, morphs, card: cardCanvas(tag, PRINT.star.w, PRINT.star.h), at: PENNANTS.open, drawn: '' };
+    return { flag, pin, cork, tag, cloth, morphs, card: createCardCanvas(tag, PRINT.star.w, PRINT.star.h), at: PENNANTS.open, drawn: '' };
   });
   let last = -1;
   return {
@@ -197,7 +197,7 @@ export function starsEnd(end: THREE.Object3D, file: THREE.Object3D) {
         if (!s) return;
         const key = `${s.picto} ${s.state} ${s.now}`;
         if (key !== p.drawn) { p.drawn = key; void dress(p, s); }
-        const to = mastOf(s.state), step = PENNANTS.speed * dt;
+        const to = mastHeightM(s.state), step = PENNANTS.speed * dt;
         p.at = Math.abs(to - p.at) <= step ? to : p.at + Math.sign(to - p.at) * step;
         p.flag.position.y = p.at;
         isMoving = isMoving || p.at !== to;
@@ -225,6 +225,6 @@ async function dress(p: Pennant, s: StarView): Promise<void> {
   const pen = p.card, { w, h, size } = PRINT.star, t = pen.g;
   t.fillStyle = pen.card; t.fillRect(0, 0, w, h);
   t.fillStyle = t.strokeStyle = INK[s.state]; t.textBaseline = 'middle'; t.lineJoin = 'round'; t.textAlign = 'center';
-  t.font = `${size}px Kit`; pen.print(cardOf(s), w / 2, h / 2 + 6, w - 50, PRINT.weight);
+  t.font = `${size}px Kit`; pen.print(cardText(s), w / 2, h / 2 + 6, w - 50, PRINT.weight);
   pen.commit();
 }

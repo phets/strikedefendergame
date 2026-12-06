@@ -57,7 +57,7 @@ const overlaps = (a: Box, b: Box, pad: number) => a.x0 - pad < b.x1 && b.x0 - pa
 interface Placed { house: DropHouse; team: number; at: Pt; anchor: number; mpp: number; l: number; mast: number; cloth: number; w: number; h: number; houseBox: Box; depth: number }
 
 /** The drop's marks added to `layer` for this frame. */
-export function dropMarks(layer: MarkLayer, c: DropContext, v: DropView): void {
+export function mountDropMarks(layer: MarkLayer, c: DropContext, v: DropView): void {
   const strength = v.isValid ? 1 : 0.55;
   for (const r of v.reachable) layer.ground.roof(r.ring, r.high, { rgb: DROP_INK.rim, alpha: 0.5, width: 1.3, keep: true });
   const placed = v.houses.flatMap((h, k) => (h ? [place(layer, c, h, k + 1)] : [])).filter((p): p is Placed => !!p).sort((a, b) => a.depth - b.depth);

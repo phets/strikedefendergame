@@ -18,7 +18,7 @@ import * as THREE from 'three/webgpu';
 import { float, texture, toneMapping } from 'three/tsl';
 import type { AssetSpec } from '../../rules/spec';
 import { deskModel } from '../table/deskModel';
-import { cardCanvas, isGunOf, kitFace, lightRoom, modelOf, partsNamed, SEAT, SHELF, standOf, type StandParts } from './shelfScene';
+import { createCardCanvas, isGunOf, kitFace, lightRoom, modelOf, partsNamed, SEAT, SHELF, standOf, type StandParts } from './shelfScene';
 
 /** One thing the store offers: the shop item's id, the asset type it gives, its price. */
 export interface StoreItem { id: string; asset: AssetSpec; price: number }
@@ -69,7 +69,7 @@ export function storeScene(items: readonly StoreItem[], shelf: THREE.Object3D, s
 /** How to print on store bay tag `tag` for `item`: its callsign at the left, its price at the right, in red when the
  * money is short. */
 function printer(tag: THREE.Object3D, item: StoreItem): (look: string) => Promise<void> {
-  const pen = cardCanvas(tag, TAG.w, TAG.h), g = pen.g, name = item.asset.name.split(' ')[0]!.toUpperCase();
+  const pen = createCardCanvas(tag, TAG.w, TAG.h), g = pen.g, name = item.asset.name.split(' ')[0]!.toUpperCase();
   return async look => {
     await kitFace();
     g.fillStyle = pen.card; g.fillRect(0, 0, TAG.w, TAG.h);
@@ -83,7 +83,7 @@ function printer(tag: THREE.Object3D, item: StoreItem): (look: string) => Promis
 }
 
 /** Bay `b`'s desk model loaded and stood on its stand, its pipelines built in the background. */
-export async function seat(b: Bay, renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
+export async function seatUnit(b: Bay, renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
   const id = modelOf(b.item.asset), isGun = isGunOf(b.item.asset);
   const g = id ? await deskModel(id, SHELF.pitch * (isGun ? 0.95 : SHELF.unit)) : null;
   if (!g) return;
@@ -122,11 +122,11 @@ export function storeCard(aspect: number) {
   const picture = new THREE.RenderTarget(64, 64, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
   const plane = new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0), uvs = plane.getAttribute('uv') as THREE.BufferAttribute;
   for (let k = 0; k < uvs.count; k++) uvs.setY(k, 1 - uvs.getY(k));
-  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, toneMapped: false });
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, toneMapped: false });
   const shot = texture(picture.texture);
-  mat.colorNode = toneMapping(THREE.ACESFilmicToneMapping, float(1), shot.rgb);
-  mat.opacityNode = shot.a;
-  const card = new THREE.Mesh(plane, mat);
+  material.colorNode = toneMapping(THREE.ACESFilmicToneMapping, float(1), shot.rgb);
+  material.opacityNode = shot.a;
+  const card = new THREE.Mesh(plane, material);
   card.renderOrder = 8; card.visible = false;
   return { camera, picture, card };
 }

@@ -6,7 +6,7 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { FIELD, KIND, TEXELS, boxOf, fillField, markLayer } from '../src/render/marks/markLayer';
-import { dropMarks, heldMarks, zoomOf, type DropHouse } from '../src/ui/dropMarks';
+import { mountDropMarks, heldMarks, zoomOf, type DropHouse } from '../src/ui/dropMarks';
 
 // A video game's C-130 drop drawn in the world (src/ui/dropMarks.ts): each team's house lit on its own faces, a ghost
 // canopy over it that leans clear of its neighbours, the aims; and a building outline's smallest box for the roof's mark.
@@ -40,7 +40,7 @@ describe('the drop\'s marks', () => {
   it('lights each team\'s house on its own faces and hangs a canopy over it; rims the free roofs within reach', () => {
     const layer = markLayer({ x0: -3200, y0: -3200, size: 6400 });
     layer.begin();
-    dropMarks(layer, view, { aims: [{ x: 0, y: -60 }], houses: [house(0, 0)], isValid: true, reachable: [house(100, 0)] });
+    mountDropMarks(layer, view, { aims: [{ x: 0, y: -60 }], houses: [house(0, 0)], isValid: true, reachable: [house(100, 0)] });
     layer.end(camera(), 1280, 720);
     const kinds = shapesOf(layer).map(s => s.kind);
     // (One rim on the free roof, then the house's tint and its edge; two domes, the fill and the edge.)
@@ -53,7 +53,7 @@ describe('the drop\'s marks', () => {
     const layer = markLayer({ x0: -3200, y0: -3200, size: 6400 });
     layer.begin();
     // (Two houses side by side, 12 m apart: their canopies, 30 px wide at the least, would overlap where they stand.)
-    dropMarks(layer, view, { aims: [{ x: 0, y: -60 }, { x: 12, y: -60 }], houses: [house(0, 0), house(12, 0)], isValid: true, reachable: [] });
+    mountDropMarks(layer, view, { aims: [{ x: 0, y: -60 }, { x: 12, y: -60 }], houses: [house(0, 0), house(12, 0)], isValid: true, reachable: [] });
     layer.end(camera(), 1280, 720);
     const domes = shapesOf(layer).filter(s => s.kind === KIND.dome);
     // (Each dome twice: its fill and its edge, at the same place; the two canopies far enough apart across the screen.)
@@ -65,7 +65,7 @@ describe('the drop\'s marks', () => {
   it('marks a team that finds no house with a hollow ring, its line refused', () => {
     const layer = markLayer({ x0: -3200, y0: -3200, size: 6400 });
     layer.begin();
-    dropMarks(layer, view, { aims: [{ x: 0, y: -60 }], houses: [null], isValid: false, reachable: [] });
+    mountDropMarks(layer, view, { aims: [{ x: 0, y: -60 }], houses: [null], isValid: false, reachable: [] });
     layer.end(camera(), 1280, 720);
     const kinds = shapesOf(layer).map(s => s.kind);
     expect(kinds[0]).toBe(KIND.arc);

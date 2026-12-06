@@ -34,7 +34,7 @@ interface HookParts {
 }
 
 /** The test hook of the battle `ctx`, with its `parts` (installed as window.__strike by the battle). */
-export function strikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
+export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
   const { battle, table, area, view, clock, camera, gpu, ui } = ctx, { memos } = parts;
   const asset = () => pickedAsset(ctx), weapon = () => asset().weapon;
   const pos = table.position;

@@ -8,7 +8,7 @@
  * @module
  */
 import { edgePoint } from './edgeChip';
-import { appear, ink, isLowGfx, label, line, marksNow, stroke, tint, type MarkStyle, type Paint } from './marks';
+import { appearedShare, inkRgba, isLowGfx, labelMark, strokeLine, marksNow, strokeShape, tintRgba, type MarkStyle, type Paint } from './marks';
 import { catchBox } from './pane';
 import type { AaSpec } from '../rules/air';
 import type { XY } from '../rules/pattern';
@@ -120,7 +120,7 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
     const isOut = s.drawingHeight !== null && s.drawingHeight > aa.ceiling, colour = aa.kind === 'gun' ? e.gun : e.missile;
     // While a pass is drawn, every ring that can reach that aircraft is plain: filled, its edge solid.
     const isThreat = s.drawingHeight !== null && !isOut;
-    svg += stroke(m, `path d="${path(ring)}Z"`, { rgb: colour, alpha: isOut ? 0.2 : isThreat ? 1 : 0.85, width: isThreat ? e.ringThreat : e.ring, dash: isThreat ? undefined : aa.kind === 'gun' ? '2 5' : '10 5', fill: tint(m, colour, isOut ? 0.02 : isThreat ? e.reachThreat : e.reach), cap: 'butt' });
+    svg += strokeShape(m, `path d="${path(ring)}Z"`, { rgb: colour, alpha: isOut ? 0.2 : isThreat ? 1 : 0.85, width: isThreat ? e.ringThreat : e.ring, dash: isThreat ? undefined : aa.kind === 'gun' ? '2 5' : '10 5', fill: tintRgba(m, colour, isOut ? 0.02 : isThreat ? e.reachThreat : e.reach), cap: 'butt' });
   }
   // (Where the view has the world's marks, the groups are drawn there: src/ui/groupMarks.ts.)
   if (e.group && !s.inWorld) { const now = performance.now(); for (const g of s.groups ?? []) svg += groupSvg(m, c, g, now, !!s.picks); }
@@ -129,20 +129,20 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
   for (const { at, aa } of s.aa) {
     const q = on(at, c.heightAt(at.x, at.y) + 30);
     if (!q.isVisible) continue;
-    svg += `<path d="M${q.x},${q.y - 9}L${q.x + 7},${q.y}L${q.x},${q.y + 9}L${q.x - 7},${q.y}Z" fill="${ink(aa.kind === 'gun' ? e.gun : e.missile)}" stroke="${ink(e.markEdge)}" stroke-width="1.5"/>`;
+    svg += `<path d="M${q.x},${q.y - 9}L${q.x + 7},${q.y}L${q.x},${q.y + 9}L${q.x - 7},${q.y}Z" fill="${inkRgba(aa.kind === 'gun' ? e.gun : e.missile)}" stroke="${inkRgba(e.markEdge)}" stroke-width="1.5"/>`;
   }
   // Tracer: a dashed bright line that crawls toward the aircraft with the game time.
   for (const t of s.tracers) {
     const a = on(t.from), b = on(t.to, t.toZ);
-    if (a.isVisible || b.isVisible) svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${ink(air.tracer, 0.9)}" stroke-width="2" stroke-dasharray="3 9" stroke-dashoffset="${(-s.time * 120).toFixed(0)}"/>`;
+    if (a.isVisible || b.isVisible) svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${inkRgba(air.tracer, 0.9)}" stroke-width="2" stroke-dasharray="3 9" stroke-dashoffset="${(-s.time * 120).toFixed(0)}"/>`;
   }
   for (const t of s.missiles) {
     const a = on(t.from), b = on(t.to, t.toZ), fade = Math.max(0, 1 - t.age / TRAIL_S);
-    if (a.isVisible || b.isVisible) svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${ink(air.trail, 0.85 * fade)}" stroke-width="${(1 + 2 * fade).toFixed(1)}"/>`;
+    if (a.isVisible || b.isVisible) svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${inkRgba(air.trail, 0.85 * fade)}" stroke-width="${(1 + 2 * fade).toFixed(1)}"/>`;
   }
   for (const sm of s.smoke) {
     const pts = sm.track.map(p => c.project(p)).filter(p => p.isVisible);
-    if (pts.length > 1) svg += `<path d="${path(pts)}" fill="none" stroke="${ink(air.smoke, 0.55)}" stroke-width="5" stroke-linecap="round"/>`;
+    if (pts.length > 1) svg += `<path d="${path(pts)}" fill="none" stroke="${inkRgba(air.smoke, 0.55)}" stroke-width="5" stroke-linecap="round"/>`;
   }
   // The player's missiles: a smoke trail that lingers (each piece fading with its age), a bright head while it flies,
   // and a flash where it hits.
@@ -150,15 +150,15 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
     const pts = t.track.map(p => ({ q: c.project(p), age: p.age })).filter(p => p.q.isVisible);
     for (let k = 1; k < pts.length; k++) {
       const a = pts[k - 1]!, b = pts[k]!, fade = Math.max(0, 1 - b.age / TRAIL_S);
-      svg += `<line x1="${a.q.x.toFixed(1)}" y1="${a.q.y.toFixed(1)}" x2="${b.q.x.toFixed(1)}" y2="${b.q.y.toFixed(1)}" stroke="${ink(air.ownTrail, 0.75 * fade)}" stroke-width="${(3 + 5 * (1 - fade)).toFixed(1)}" stroke-linecap="round"/>`;
+      svg += `<line x1="${a.q.x.toFixed(1)}" y1="${a.q.y.toFixed(1)}" x2="${b.q.x.toFixed(1)}" y2="${b.q.y.toFixed(1)}" stroke="${inkRgba(air.ownTrail, 0.75 * fade)}" stroke-width="${(3 + 5 * (1 - fade)).toFixed(1)}" stroke-linecap="round"/>`;
     }
     if (t.head) {
       const h = c.project(t.head);
-      if (h.isVisible) svg += `<circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="9" fill="${ink(air.headEdge, 0.35)}"/><circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="5" fill="${ink(air.head)}" stroke="${ink(air.headEdge)}" stroke-width="2"/>`;
+      if (h.isVisible) svg += `<circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="9" fill="${inkRgba(air.headEdge, 0.35)}"/><circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="5" fill="${inkRgba(air.head)}" stroke="${inkRgba(air.headEdge)}" stroke-width="2"/>`;
     }
     if (t.flash && t.flash.age < 0.7) {
       const f = c.project(t.flash), r = 10 + 50 * (t.flash.age / 0.7);
-      if (f.isVisible) svg += `<circle cx="${f.x.toFixed(1)}" cy="${f.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${ink(air.flash, 0.9 * (1 - t.flash.age / 0.7))}"/>`;
+      if (f.isVisible) svg += `<circle cx="${f.x.toFixed(1)}" cy="${f.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${inkRgba(air.flash, 0.9 * (1 - t.flash.age / 0.7))}"/>`;
     }
   }
   // An aircraft out of view: a chip at the screen's edge pointing to it (as the position's), in its own colour.
@@ -168,8 +168,8 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
     let dx = q.x - w / 2, dy = q.y - h / 2;
     if (!q.isVisible) { dx = -dx; dy = -dy; }
     const { x, y } = edgePoint(dx, dy, w, h, 34), a = Math.atan2(dy, dx), r = 13;
-    svg += `<g class="pane">${catchBox(x, y, r + 10)}<polygon points="${x + Math.cos(a) * (r + 10)},${y + Math.sin(a) * (r + 10)} ${x + Math.cos(a + 0.5) * r},${y + Math.sin(a + 0.5) * r} ${x + Math.cos(a - 0.5) * r},${y + Math.sin(a - 0.5) * r}" fill="${ink(m.chip.plane)}"/>`
-      + `<circle cx="${x}" cy="${y}" r="${r}" fill="${ink(m.chip.planeDark)}" stroke="${ink(m.chip.plane)}" stroke-width="2"/><path d="M${x},${y - 8}L${x + 7},${y + 6}L${x},${y + 2}L${x - 7},${y + 6}Z" fill="${ink(m.chip.planeInk)}"/></g>`;
+    svg += `<g class="pane">${catchBox(x, y, r + 10)}<polygon points="${x + Math.cos(a) * (r + 10)},${y + Math.sin(a) * (r + 10)} ${x + Math.cos(a + 0.5) * r},${y + Math.sin(a + 0.5) * r} ${x + Math.cos(a - 0.5) * r},${y + Math.sin(a - 0.5) * r}" fill="${inkRgba(m.chip.plane)}"/>`
+      + `<circle cx="${x}" cy="${y}" r="${r}" fill="${inkRgba(m.chip.planeDark)}" stroke="${inkRgba(m.chip.plane)}" stroke-width="2"/><path d="M${x},${y - 8}L${x + 7},${y + 6}L${x},${y + 2}L${x - 7},${y + 6}Z" fill="${inkRgba(m.chip.planeInk)}"/></g>`;
   }
   return svg;
 }
@@ -193,7 +193,7 @@ type Px = { x: number; y: number };
 function coveredBand(m: MarkStyle, id: string, left: Px[], right: Px[], edge: Px[], isHid: (k: number) => boolean, band: Paint, fill: string): string {
   const f = (p: Px) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`, n = left.length, hatch = `cover-${id.replace(/\W/g, '-')}`;
   let svg = `<defs><pattern id="${hatch}" width="${COVER.spacing}" height="${COVER.spacing}" patternUnits="userSpaceOnUse" patternTransform="rotate(${COVER.slant})">`
-    + `<line x1="0" y1="0" x2="0" y2="${COVER.spacing}" stroke="${ink(COVER.hatch, COVER.alpha)}" stroke-width="2.4"/></pattern></defs>`
+    + `<line x1="0" y1="0" x2="0" y2="${COVER.spacing}" stroke="${inkRgba(COVER.hatch, COVER.alpha)}" stroke-width="2.4"/></pattern></defs>`
     + `<path d="M${edge.map(f).join('L')}Z" fill="${fill}" stroke="none"/>`;
   // (The runs of road points between which it is all open, or all under forest.)
   for (let a = 0; a < n - 1;) {
@@ -201,11 +201,11 @@ function coveredBand(m: MarkStyle, id: string, left: Px[], right: Px[], edge: Px
     while (b < n - 1 && isHid(b) === isHid(a)) b++;
     const l = left.slice(a, b + 1), r = right.slice(a, b + 1), hid = isHid(a);
     if (hid) svg += `<path d="M${[...l, ...[...r].reverse()].map(f).join('L')}Z" fill="url(#${hatch})" stroke="none"/>`;
-    for (const side of [l, r]) svg += stroke(m, `polyline points="${side.map(f).join(' ')}"`, { ...band, ...(hid ? { dash: COVER.dash } : {}) });
+    for (const side of [l, r]) svg += strokeShape(m, `polyline points="${side.map(f).join(' ')}"`, { ...band, ...(hid ? { dash: COVER.dash } : {}) });
     a = b;
   }
   // (Its two round ends, always solid.)
-  for (const end of [edge.slice(n - 1, n + 4), [...edge.slice(2 * n + 2), edge[0]!]]) svg += stroke(m, `polyline points="${end.map(f).join(' ')}"`, band);
+  for (const end of [edge.slice(n - 1, n + 4), [...edge.slice(2 * n + 2), edge[0]!]]) svg += strokeShape(m, `polyline points="${end.map(f).join(' ')}"`, band);
   return svg;
 }
 
@@ -216,7 +216,7 @@ function coveredBand(m: MarkStyle, id: string, left: Px[], right: Px[], edge: Px
 function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number, picks = false): string {
   const e = m.enemy, ground = (p: XY) => c.project({ x: p.x, y: p.y, z: c.heightAt(p.x, p.y) + 1 }), q = ground(g.at);
   if (!q.isVisible || g.path.length < 2) return '';
-  const a = appear(m, `group ${g.id}`), f = (p: { x: number; y: number }) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+  const a = appearedShare(m, `group ${g.id}`), f = (p: { x: number; y: number }) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
   // The metres a pixel covers at the group (for what keeps its size on the screen).
   const ten = ground({ x: g.at.x + g.along.y * 10, y: g.at.y - g.along.x * 10 }), mpp = 10 / Math.max(1, Math.hypot(ten.x - q.x, ten.y - q.y));
   // The band: the road's points pushed out to either side, a round end at its head and at its tail.
@@ -227,8 +227,8 @@ function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number, pi
   const edge = [...sides.map(k => out(k, quarter)), out(last, quarter / 2), out(last, 0), out(last, -quarter / 2), ...sides.reverse().map(k => out(k, -quarter)), out(0, -1.5 * quarter), out(0, 2 * quarter), out(0, 1.5 * quarter)];
   const band = { rgb: e.rgb, alpha: e.bandAlpha, width: e.bandWidth, join: true, under: e.bandUnder };
   const isHid = (k: number) => picks && !!g.covered?.[k] && !!g.covered[k + 1];
-  let svg = g.path.some((_, k) => isHid(k)) ? coveredBand(m, g.id, g.path.map((_, k) => out(k, quarter)), g.path.map((_, k) => out(k, -quarter)), edge, isHid, band, tint(m, e.rgb, e.bandFill))
-    : stroke(m, `path d="M${edge.map(f).join('L')}Z"`, { ...band, fill: tint(m, e.rgb, e.bandFill) });
+  let svg = g.path.some((_, k) => isHid(k)) ? coveredBand(m, g.id, g.path.map((_, k) => out(k, quarter)), g.path.map((_, k) => out(k, -quarter)), edge, isHid, band, tintRgba(m, e.rgb, e.bandFill))
+    : strokeShape(m, `path d="M${edge.map(f).join('L')}Z"`, { ...band, fill: tintRgba(m, e.rgb, e.bandFill) });
   // The chevrons: along the route ahead on the screen, a spacing apart, each pointing the way the route runs there;
   // they march a spacing in 1 / `march` s, fading in at the lead and out at the far end.
   const route = g.ahead.map(ground).filter(p => p.isVisible), lengths = route.map((p, k) => (k ? Math.hypot(p.x - route[k - 1]!.x, p.y - route[k - 1]!.y) : 0));
@@ -238,12 +238,12 @@ function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number, pi
     let s = (k + phase) * GROUP.spacing, j = 1;
     while (j < route.length - 1 && s > lengths[j]!) s -= lengths[j++]!;
     const p0 = route[j - 1]!, p1 = route[j]!, len = lengths[j] || 1, ux = (p1.x - p0.x) / len, uy = (p1.y - p0.y) / len, x = p0.x + ux * s, y = p0.y + uy * s, r = GROUP.chevron;
-    svg += stroke(m, `path d="M${(x - ux * r - uy * r).toFixed(1)},${(y - uy * r + ux * r).toFixed(1)}L${x.toFixed(1)},${y.toFixed(1)}L${(x - ux * r + uy * r).toFixed(1)},${(y - uy * r - ux * r).toFixed(1)}"`, { rgb: e.rgb, alpha: Math.min(1, (k + phase) * 1.5, n - k - phase), width: 2.2 });
+    svg += strokeShape(m, `path d="M${(x - ux * r - uy * r).toFixed(1)},${(y - uy * r + ux * r).toFixed(1)}L${x.toFixed(1)},${y.toFixed(1)}L${(x - ux * r + uy * r).toFixed(1)},${(y - uy * r - ux * r).toFixed(1)}"`, { rgb: e.rgb, alpha: Math.min(1, (k + phase) * 1.5, n - k - phase), width: 2.2 });
   }
   // The diamond: over the band at the group's middle, dropping onto its line as it appears.
   const x = q.x, y = q.y - half / mpp - GROUP.lift - 10 * (1 - a), h = GROUP.half;
-  svg += line(m, q, { x, y }, { rgb: e.rgb, width: 1.6, dash: '5 4' })
-    + stroke(m, `path d="M${x.toFixed(1)},${(y - 2 * h).toFixed(1)}l${h},${h}l${-h},${h}l${-h},${-h}z"`, { rgb: e.rgb, width: 2.8, fill: ink('46,0,0', 0.72) })
-    + label(m, x, y - h + 8, String(g.count), { rgb: e.core, size: 23, anchor: 'middle', under: 0.8, digits: true });
+  svg += strokeLine(m, q, { x, y }, { rgb: e.rgb, width: 1.6, dash: '5 4' })
+    + strokeShape(m, `path d="M${x.toFixed(1)},${(y - 2 * h).toFixed(1)}l${h},${h}l${-h},${h}l${-h},${-h}z"`, { rgb: e.rgb, width: 2.8, fill: inkRgba('46,0,0', 0.72) })
+    + labelMark(m, x, y - h + 8, String(g.count), { rgb: e.core, size: 23, anchor: 'middle', under: 0.8, digits: true });
   return `<g opacity="${a.toFixed(2)}">${svg}</g>`;
 }

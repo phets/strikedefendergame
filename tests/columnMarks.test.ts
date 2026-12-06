@@ -11,8 +11,8 @@ import type { Balance } from '../src/rules/spec';
 import { routeOf } from '../src/rules/road';
 import { columnsOf } from '../src/game/columns';
 import { columnAimOf, isInside, signThreatOf, watchBox } from '../src/game/aimView';
-import { columnMarker } from '../src/ui/columnMarks';
-import { threatSign } from '../src/ui/threatSign';
+import { createColumnMarker } from '../src/ui/columnMarks';
+import { createThreatSign } from '../src/ui/threatSign';
 import { KIND, TEXELS, markLayer } from '../src/render/marks/markLayer';
 import { CELL, emptyAtlas, fillAtlas } from '../src/render/marks/faces';
 import { runFor } from './support/battle';
@@ -75,7 +75,7 @@ describe('the marks a frame adds', () => {
   it('off the draw: three chevrons at the column\'s head, no strip, no ghost', () => {
     const s = battle(), layer = markLayer({ x0: 0, y0: -3200, size: 6400 }), cols = columnsOf(s, B, 10);
     layer.begin();
-    columnMarker().draw(layer, view, cols, null, inks, 0);
+    createColumnMarker().draw(layer, view, cols, null, inks, 0);
     layer.end(camera(), 1280, 720);
     // (Each chevron a polyline of two segments.)
     expect(kindsOf(layer, 7)).toEqual([KIND.segment, KIND.segment, KIND.segment, KIND.segment, KIND.segment, KIND.segment, 0]);
@@ -85,7 +85,7 @@ describe('the marks a frame adds', () => {
     const atlas = emptyAtlas();
     fillAtlas(atlas, () => ({ alpha: new Float32Array(CELL * CELL).fill(1), advance: 16 }));
     const s = battle(), layer = markLayer({ x0: 0, y0: -3200, size: 6400 }, atlas), cols = columnsOf(s, B, 10), head = cols[0]!.at(cols[0]!.vehicles[0]!.thenAlong);
-    const aim = { inside: (p: { x: number; y: number }) => Math.hypot(p.x - head.x, p.y - head.y) < 30, centre: head, length: 200, inS: 10 }, marker = columnMarker();
+    const aim = { inside: (p: { x: number; y: number }) => Math.hypot(p.x - head.x, p.y - head.y) < 30, centre: head, length: 200, inS: 10 }, marker = createColumnMarker();
     layer.begin(); marker.draw(layer, view, cols, aim, inks, 0); layer.end(camera(), 1280, 720);
     layer.begin(); marker.draw(layer, view, cols, aim, inks, 500); layer.end(camera(), 1280, 720);
     const kinds = kindsOf(layer, 200);
@@ -99,7 +99,7 @@ describe('the marks a frame adds', () => {
   it('the "!" over a pass under fire: a dark disc, a rim split by the shares, the sign; gone when the loss is', () => {
     const atlas = emptyAtlas();
     fillAtlas(atlas, () => ({ alpha: new Float32Array(CELL * CELL).fill(1), advance: 16 }));
-    const layer = markLayer({ x0: 0, y0: -3200, size: 6400 }, atlas), sign = threatSign();
+    const layer = markLayer({ x0: 0, y0: -3200, size: 6400 }, atlas), sign = createThreatSign();
     layer.begin(); sign.draw(layer, view, { centre: { x: 2400, y: 100 }, guns: 1, missiles: 1, isLost: false }, inks, 0); layer.end(camera(), 1280, 720);
     expect(kindsOf(layer, 5)).toEqual([KIND.disc, KIND.arc, KIND.arc, KIND.glyph, 0]);
     // (It shrinks away over 150 ms, then is gone.)

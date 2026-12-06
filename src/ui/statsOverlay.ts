@@ -18,7 +18,7 @@ const MAX = { draws: 3000, ktris: 4000, gpuMs: 33 } as const;
 interface StatsOverlay { begin(): void; end(): void; sample(s: { draws: number; triangles: number; gpuMs: number | null }): void; show(on: boolean): void; readonly isShown: boolean }
 
 /** The stats overlay, off the page until shown. */
-export function statsOverlay(host: HTMLElement = document.body): StatsOverlay {
+export function mountStatsOverlay(host: HTMLElement = document.body): StatsOverlay {
   const stats = new Stats(), draws = stats.addPanel(new Stats.Panel('DRAWS', '#ff8', '#220')), tris = stats.addPanel(new Stats.Panel('KTRIS', '#f80', '#210')), gpu = stats.addPanel(new Stats.Panel('GPU MS', '#8cf', '#012'));
   Object.assign(stats.dom.style, { top: 'auto', left: 'auto', right: '12px', bottom: '12px' });
   stats.showPanel(0);

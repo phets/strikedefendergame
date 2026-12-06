@@ -21,20 +21,20 @@ export const ROOM_S = 2.0;
 
 /** The room camera's near plane, m: `share` of its height over the model's highest ground (TABLE.top + `model`),
  * between `least` (the dive's end, at the model's ground) and `most`. */
-export const NEAR = { model: 0.12, share: 0.25, least: 0.008, most: 0.2 } as const;
+export const NEAR_PLANE = { model: 0.12, share: 0.25, least: 0.008, most: 0.2 } as const;
 
 /** Eases 0 to 1 (smoother step). */
 export const ease = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * v * (v * (6 * v - 15) + 10); };
 
 /** The table's relief as tableCamera reads it. */
-export const reliefFrame = (s: TableScene) => ({ mesh: s.relief.mesh, w: s.relief.w, d: s.relief.d, scale: s.relief.scale, low: s.relief.low, exaggeration: EXAGGERATION, cut: s.relief.cut });
+export const reliefFrame = (scene: TableScene) => ({ mesh: scene.relief.mesh, w: scene.relief.w, d: scene.relief.d, scale: scene.relief.scale, low: scene.relief.low, exaggeration: EXAGGERATION, cut: scene.relief.cut });
 
-/** The battle's camera `c` (the area's frame) as a camera on the table, the heights raised `ex` times. */
-export function onTable(s: TableScene, c: CameraState, ex: number): Shot {
-  const r = s.relief, h = Math.cos(c.el) * c.dist, at = r.at(c.at.x, c.at.y, 0, ex);
-  const from = r.at(c.at.x - Math.sin(c.az) * h, c.at.y - Math.cos(c.az) * h, 0, ex);
+/** The battle's camera `c` (the area's frame) as a camera on the table, the heights raised `exaggeration` times. */
+export function onTable(scene: TableScene, c: CameraState, exaggeration: number): Shot {
+  const r = scene.relief, h = Math.cos(c.el) * c.dist, at = r.at(c.at.x, c.at.y, 0, exaggeration);
+  const from = r.at(c.at.x - Math.sin(c.az) * h, c.at.y - Math.cos(c.az) * h, 0, exaggeration);
   from.y = at.y + Math.sin(c.el) * c.dist * r.scale;
-  return { pos: s.world(from), look: s.world(at), fov: BATTLE_FOV };
+  return { pos: scene.world(from), look: scene.world(at), fov: BATTLE_FOV };
 }
 
 /** The view over the whole table at `x` along the room (the shelf along the frame's bottom, the plates at its sides). */
@@ -45,10 +45,10 @@ export function overview(aspect: number, x: number): Shot {
 }
 
 /** The view of mission `id`: its flag, the mission plate and the start key in the frame. */
-export function focusOf(s: TableScene, id: string): Shot {
+export function focusOf(scene: TableScene, id: string): Shot {
   const flag = new THREE.Vector3(), plate = new THREE.Vector3();
-  s.flags.get(id)?.group.getWorldPosition(flag);
-  s.plates.mission.getWorldPosition(plate);
+  scene.flags.get(id)?.group.getWorldPosition(flag);
+  scene.plates.mission.getWorldPosition(plate);
   const look = flag.clone().lerp(plate, 0.5).setY(TABLE.top + 0.08);
   look.z = 0.02;
   return { pos: look.clone().add(new THREE.Vector3(-0.35, 1.05, 1.55)), look, fov: 40 };

@@ -71,22 +71,22 @@ export function marksNow(): MarkStyle {
 }
 
 /** The colour a share `t` (0 to 1) of the way from `a` to `b` (each "r,g,b"). */
-export function mix(a: string, b: string, t: number): string {
+export function mixRgb(a: string, b: string, t: number): string {
   const p = a.split(',').map(Number), q = b.split(',').map(Number);
   return p.map((v, k) => Math.round(v + ((q[k] ?? v) - v) * t)).join(',');
 }
 
 /** A colour "r,g,b" at strength `a`. */
-export const ink = (rgb: string, a = 1): string => `rgba(${rgb},${Math.max(0, Math.min(1, a)).toFixed(2)})`;
+export const inkRgba = (rgb: string, a = 1): string => `rgba(${rgb},${Math.max(0, Math.min(1, a)).toFixed(2)})`;
 
 /** The strength to draw a flat fill at so that it is SEEN at strength `a`: under the glow a fill is laid three times
  * (the blur twice, then itself: marksDefs), so it is drawn that much fainter; with no glow, as it is. */
-export function faint(m: MarkStyle, a: number): number {
+export function faintAlpha(m: MarkStyle, a: number): number {
   return m.glow > 0 && !isLowGfx() ? 1 - (1 - Math.max(0, Math.min(1, a))) ** (1 / 3) : a;
 }
 
-/** A colour "r,g,b" as a flat fill seen at strength `a` (faint), to a thousandth. */
-export const tint = (m: MarkStyle, rgb: string, a: number): string => `rgba(${rgb},${faint(m, a).toFixed(3)})`;
+/** A colour "r,g,b" as a flat fill seen at strength `a` (faintAlpha), to a thousandth. */
+export const tintRgba = (m: MarkStyle, rgb: string, a: number): string => `rgba(${rgb},${faintAlpha(m, a).toFixed(3)})`;
 
 /** How a shape is stroked: its colour and strength, its width, its dashes, its fill (none), its ends, and how dark its
  * under-stroke is where the style has one (the style's `casingAlpha` unless given). */
@@ -94,22 +94,22 @@ export interface Paint { rgb: string; alpha?: number; width: number; dash?: stri
 
 /** `shape` (an SVG element without its paint: `path d="…"`, `circle cx="…" cy="…" r="…"`) stroked as `p`, on the style's
  * dark under-stroke where it has one. */
-export function stroke(m: MarkStyle, shape: string, p: Paint): string {
+export function strokeShape(m: MarkStyle, shape: string, p: Paint): string {
   const a = p.alpha ?? 1, cap = p.cap ?? m.cap;
   const rest = `${p.dash ? ` stroke-dasharray="${p.dash}"` : ''}${cap ? ` stroke-linecap="${cap}"` : ''}${p.join || m.cap ? ' stroke-linejoin="round"' : ''}`;
-  const under = m.casing > 0 && a > 0.02 ? `<${shape} fill="none" stroke="${ink('0,0,0', (p.under ?? m.casingAlpha) * Math.min(1, a * 1.5))}" stroke-width="${p.width + 2 * m.casing}"${rest}/>` : '';
-  return `${under}<${shape} fill="${p.fill ?? 'none'}" stroke="${ink(p.rgb, a)}" stroke-width="${p.width}"${rest}/>`;
+  const under = m.casing > 0 && a > 0.02 ? `<${shape} fill="none" stroke="${inkRgba('0,0,0', (p.under ?? m.casingAlpha) * Math.min(1, a * 1.5))}" stroke-width="${p.width + 2 * m.casing}"${rest}/>` : '';
+  return `${under}<${shape} fill="${p.fill ?? 'none'}" stroke="${inkRgba(p.rgb, a)}" stroke-width="${p.width}"${rest}/>`;
 }
 
 /** The line from `a` to `b` (screen px), stroked as `p`. */
-export const line = (m: MarkStyle, a: { x: number; y: number }, b: { x: number; y: number }, p: Paint): string =>
-  stroke(m, `line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"`, p);
+export const strokeLine = (m: MarkStyle, a: { x: number; y: number }, b: { x: number; y: number }, p: Paint): string =>
+  strokeShape(m, `line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"`, p);
 
 /** `text` at (x, y) in the style's face (its numerals' face for `digits`), `size` px, on a dark edge of strength
  * `under`. */
-export function label(m: MarkStyle, x: number, y: number, text: string, p: { rgb: string; alpha?: number; size: number; anchor?: 'middle' | 'end'; under?: number; digits?: boolean }): string {
+export function labelMark(m: MarkStyle, x: number, y: number, text: string, p: { rgb: string; alpha?: number; size: number; anchor?: 'middle' | 'end'; under?: number; digits?: boolean }): string {
   const a = p.alpha ?? 1;
-  return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}"${p.anchor ? ` text-anchor="${p.anchor}"` : ''} fill="${ink(p.rgb, a)}" stroke="${ink('0,0,0', p.under ?? a)}" stroke-width="3" paint-order="stroke" style="font:${p.digits ? 'normal' : m.weight} ${p.size}px ${p.digits ? m.digits : m.face}">${text}</text>`;
+  return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}"${p.anchor ? ` text-anchor="${p.anchor}"` : ''} fill="${inkRgba(p.rgb, a)}" stroke="${inkRgba('0,0,0', p.under ?? a)}" stroke-width="3" paint-order="stroke" style="font:${p.digits ? 'normal' : m.weight} ${p.size}px ${p.digits ? m.digits : m.face}">${text}</text>`;
 }
 
 /** Whether the glow and the marching are left out: the root element's `data-lowgfx` (the rule until the machine is
@@ -141,7 +141,7 @@ export function syncGfx(): void {
  * the hatch of a call's area; '' for a style with neither. */
 export function marksDefs(m: MarkStyle = marksNow()): string {
   const glow = m.glow > 0 && !isLowGfx() ? `<filter id="marks-glow" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${m.glow}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` : '';
-  const hatch = m.call.hatch > 0 ? `<pattern id="marks-hatch" width="${m.call.hatch}" height="${m.call.hatch}" patternUnits="userSpaceOnUse" patternTransform="rotate(135)"><line x1="0" y1="0" x2="0" y2="${m.call.hatch}" stroke="${ink(m.call.rgb, 0.7)}" stroke-width="1.4"/></pattern>` : '';
+  const hatch = m.call.hatch > 0 ? `<pattern id="marks-hatch" width="${m.call.hatch}" height="${m.call.hatch}" patternUnits="userSpaceOnUse" patternTransform="rotate(135)"><line x1="0" y1="0" x2="0" y2="${m.call.hatch}" stroke="${inkRgba(m.call.rgb, 0.7)}" stroke-width="1.4"/></pattern>` : '';
   return glow || hatch ? `<defs>${glow}${hatch}</defs>` : '';
 }
 
@@ -157,7 +157,7 @@ const GONE_MS = 250;
 
 /** How far the mark `key` has appeared, 0 to 1, eased out over the style's `appearMs` from the frame it was first
  * asked for (asked every frame it is drawn: a change of state is a new key). `now` the page's clock, ms. */
-export function appear(m: MarkStyle, key: string, now: number = performance.now()): number {
+export function appearedShare(m: MarkStyle, key: string, now: number = performance.now()): number {
   if (m.appearMs <= 0) return 1;
   const s = seen.get(key);
   if (!s || now - s.last > GONE_MS) {

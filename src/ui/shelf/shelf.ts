@@ -1,5 +1,5 @@
 /**
- * The unit shelf (a video game; the owner's design of 2026-11-28, bottom-left, about 15 % of the view's height): the
+ * The unit shelf (a video game; bottom-left, about 15 % of the view's height): the
  * player's units as desk models on a wooden shelf held in front of the camera, as the stopwatch is (its own scene and
  * narrow camera drawn into a picture of its own, shown on a flat card in the view's overlay), rebuilt and updated from
  * the panels' model (src/game/hudModel.ts).
@@ -27,11 +27,11 @@ import { deskModel } from '../table/deskModel';
 import { isHudAway } from '../feedback';
 import type { StarView } from '../../game/starView';
 import { drawPicture, isGunOf, modelOf, SEAT, SHELF, SHELF_W, shelfScene, standX } from './shelfScene';
-import { moneyEnd, starsEnd } from './shelfEnds';
+import { dressMoneyEnd, dressStarsEnd } from './shelfEnds';
 import { preloadScorch, scorched, type ShelfPaint } from './scorch';
 import type { RearmView } from '../../rules/rearm';
 import type { StoreItem, StoreView } from './shelfStore';
-import { storeUi } from './storeUi';
+import { createStoreUi } from './storeUi';
 import { shelfKeys } from './shelfKeys';
 import { bindKeys } from '../keymap';
 import { warmUp } from '../../render/core/warmUp';
@@ -46,7 +46,7 @@ export { partOf, spinOf, storesOf } from './unitParts';
 
 /** Where the shelf stands on the screen: its height as a share of the view's, its width over its height, its margins
  * from the left and bottom edges, px. */
-const PLACE = { share: 0.15, aspect: (SHELF_W + 0.09) / 0.4267, left: 6, bottom: 2, depth: 1 } as const;
+const SHELF_PLACE = { share: 0.15, aspect: (SHELF_W + 0.09) / 0.4267, left: 6, bottom: 2, depth: 1 } as const;
 
 /** The shelf as loaded on a renderer: its scene, camera, picture, card and stands (loadShelf). */
 export type ShelfModel = Awaited<ReturnType<typeof loadShelf>>;
@@ -80,9 +80,9 @@ export function isResized(picture: { width: number; height: number }, w: number,
   return f > 1 + PICTURE_KEEP || f < 1 / (1 + PICTURE_KEEP) || Math.abs(w / Math.max(1, picture.width) - f) > 0.05;
 }
 
-/** The shelf's picture's size in the screen's pixels now, as the battle places it (unitShelf's place). */
+/** The shelf's picture's size in the screen's pixels now, as the battle places it (mountUnitShelf's place). */
 function pictureSize(): { w: number; h: number } {
-  const dpr = devicePixelRatio || 1, h = Math.round(PLACE.share * innerHeight), w = Math.round(h * PLACE.aspect);
+  const dpr = devicePixelRatio || 1, h = Math.round(SHELF_PLACE.share * innerHeight), w = Math.round(h * SHELF_PLACE.aspect);
   return { w: Math.max(1, Math.round(w * dpr)), h: Math.max(1, Math.round(h * dpr)) };
 }
 
@@ -93,13 +93,13 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
   // (The aircraft's damage masks read and sent now, behind the table: never at the battle's start.)
   await preloadScorch(renderer);
   // (Every kind a stand may be given in a battle, bought or arriving, made ready now: a new desk model's textures and
-  // pipelines made in a battle, as a stand took it, held the busy minute's frames 45 and 61 ms.)
+  // pipelines made in a battle, as a stand takes it, hold the battle's frames 45 to 61 ms.)
   const ready = await readyModels(kinds, renderer, scene);
-  const ends = { money: moneyEnd(money, shelf), stars: starsEnd(stars, shelf) };
-  const camera = new THREE.PerspectiveCamera(9.6, PLACE.aspect, 0.1, 20);
+  const ends = { money: dressMoneyEnd(money, shelf), stars: dressStarsEnd(stars, shelf) };
+  const camera = new THREE.PerspectiveCamera(9.6, SHELF_PLACE.aspect, 0.1, 20);
   camera.position.set(0, 1.45, 2.14); camera.lookAt(0, 0.075, 0); camera.updateMatrixWorld();
-  // (Its picture at the size the battle gives it (unitShelf's place, pictureSize): a picture sized again in the battle drew
-  // the shelf's every material into a new target, each built once more in the dive, Rendering measured, 2026-12-02.)
+  // (Its picture at the size the battle gives it (mountUnitShelf's place, pictureSize): a picture sized again in the battle draws
+  // the shelf's every material into a new target, each built once more in the dive.)
   const size = pictureSize();
   const picture = new THREE.RenderTarget(size.w, size.h, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
   const plane = new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0);
@@ -107,11 +107,11 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
   // (A WebGPU target's rows run from its top: the card reads it upside down unless its v is turned over.)
   for (let k = 0; k < uvs.count; k++) uvs.setY(k, 1 - uvs.getY(k));
   // (Tone-mapped on the card: a render into a target is linear, and the shelf wants the room's filmic warmth.)
-  const cardMat = new THREE.MeshBasicNodeMaterial({ transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, toneMapped: false });
+  const cardMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, toneMapped: false });
   const shot = texture(picture.texture);
-  cardMat.colorNode = toneMapping(THREE.ACESFilmicToneMapping, float(1), shot.rgb);
-  cardMat.opacityNode = shot.a;
-  const card = new THREE.Mesh(plane, cardMat);
+  cardMaterial.colorNode = toneMapping(THREE.ACESFilmicToneMapping, float(1), shot.rgb);
+  cardMaterial.opacityNode = shot.a;
+  const card = new THREE.Mesh(plane, cardMaterial);
   card.renderOrder = 9;
   // (In front of the overlay's camera until it is placed: the view's warm-up draws it there, so it must not be culled.)
   card.position.set(-0.15, -0.15, -1); card.scale.setScalar(0.3);
@@ -135,8 +135,7 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
 const SHELVES = new WeakMap<object, Promise<ShelfModel>>();
 /** The unit shelf's model on `renderer` with `kinds` made ready (loadShelf), made once a page: loaded behind the table
  * with the world (src/render/look/lookWorld.ts), so its pipelines are built there, not in the dive (its materials and
- * their shadows compiled after the Start press: the battle's start gate's 60 to 150 ms frames, Rendering measured,
- * 2026-11-29). */
+ * their shadows compiled after the Start press make the battle's first frames 60 to 150 ms). */
 export function sharedShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSpec[] = []): Promise<ShelfModel> {
   let m = SHELVES.get(renderer);
   if (!m) { m = loadShelf(renderer, kinds); SHELVES.set(renderer, m); m.catch(() => SHELVES.delete(renderer)); }
@@ -169,7 +168,7 @@ const drawShelf = (m: ShelfModel): void => drawPicture(m.renderer, m.picture, m.
 /** The shelf `model` in `host`: `pick(k)` called with the asset's index when its stand or key is pressed; an empty
  * stand opens the store of `shop` (src/ui/shelf/storeUi.ts), `buy(id)` called for an item bought. Returns how to place
  * it in a view's overlay, follow the fleet, show each frame's panels, and free it. */
-export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void, shop: { items: readonly StoreItem[]; buy: (id: string) => void; onOpen?: (isOpen: boolean) => void }, signal: AbortSignal) {
+export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void, shop: { items: readonly StoreItem[]; buy: (id: string) => void; onOpen?: (isOpen: boolean) => void }, signal: AbortSignal) {
   host.className = 'shelf';
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
   const { stands, card, camera: own, picture } = model;
@@ -188,19 +187,19 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   const block = addPressBlock(host);
   const buttons = stands.map((_, k) => addHitButton(host, { stand: String(k) }, { onPress: () => { if (k < assets.length) pick(k); else if (k < open) store.toggle(); } }));
   // The store, from an empty stand (or R while one is empty).
-  const store = storeUi(model.renderer, model.files, shop.items, shop.buy, host, signal, shop.onOpen);
+  const store = createStoreUi(model.renderer, model.files, shop.items, shop.buy, host, signal, shop.onOpen);
   model.group.add(store.card);
   bindKeys('shelf', shelfKeys({ canStore: () => assets.length < open, toggleStore: () => store.toggle(), count: () => Math.min(assets.length, stands.length), pick }), signal);
   const v = new THREE.Vector3();
   /** The shelf placed: its picture sized to its box in the screen's pixels, its card at the bottom left, the presses. */
   const place = () => {
     if (!camera) return;
-    const h = Math.round(PLACE.share * innerHeight), w = Math.round(h * PLACE.aspect);
-    Object.assign(rect, { left: PLACE.left, top: innerHeight - PLACE.bottom - h, w, h });
+    const h = Math.round(SHELF_PLACE.share * innerHeight), w = Math.round(h * SHELF_PLACE.aspect);
+    Object.assign(rect, { left: SHELF_PLACE.left, top: innerHeight - SHELF_PLACE.bottom - h, w, h });
     const { w: pw, h: ph } = pictureSize();
     // (Kept at its size through a small change, the card scaling it: a target sized again is disposed (three's setSize)
-    // and the shelf's every material built once more, the owner's window made fullscreen in the dive, Rendering
-    // measured, 2026-12-02. Made again only past PICTURE_KEEP of its size either way.)
+    // and the shelf's every material built once more, as a window made fullscreen in the dive would. Made again only
+    // past PICTURE_KEEP of its size either way.)
     if (isResized(picture, pw, ph)) { picture.setSize(pw, ph); isStale = true; }
     Object.assign(block.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${w}px`, height: `${h}px` });
     stands.forEach((_, k) => {
@@ -219,7 +218,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   function put(c: THREE.Object3D, left: number, top: number, w: number, h: number): void {
     if (!camera) return;
     putRect.left = left; putRect.top = top; putRect.w = w; putRect.h = h;
-    placeCardOnScreen(c, camera, putRect, PLACE.depth, CARD_BOTTOM_LEFT);
+    placeCardOnScreen(c, camera, putRect, SHELF_PLACE.depth, CARD_BOTTOM_LEFT);
   }
   /** The stands made to follow `list`: each asset on its stand in order, its desk model loaded once. */
   const rebuild = (list: readonly AssetSpec[]) => {
@@ -279,9 +278,9 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       // Away while the HUD is away (the dive not landed): the shelf below the screen's edge, rising as it lands.
       const was = away;
       away = Math.min(1, Math.max(0, away + (isHudAway() ? 0.05 : -0.05)));
-      if (camera && (innerWidth !== placedW || innerHeight !== placedH || away !== was)) { placedW = innerWidth; placedH = innerHeight; place(); placeCard(away * away * (rect.h + PLACE.bottom + 4)); }
+      if (camera && (innerWidth !== placedW || innerHeight !== placedH || away !== was)) { placedW = innerWidth; placedH = innerHeight; place(); placeCard(away * away * (rect.h + SHELF_PLACE.bottom + 4)); }
       if (isStale || isMoving || key !== shown) { shown = key; isStale = false; drawShelf(model); }
-      if (camera) store.update(purse.shop, assets.length < open, { ...rect, drop: away * away * (rect.h + PLACE.bottom + 4), put });
+      if (camera) store.update(purse.shop, assets.length < open, { ...rect, drop: away * away * (rect.h + SHELF_PLACE.bottom + 4), put });
     },
     /** Takes it out of the overlay and empties the host (the model stays for the page's next battle). */
     dispose() { store.dispose(); model.group.removeFromParent(); host.replaceChildren(); slots.forEach(s => { if (s.unit) model.scene.remove(s.unit); for (const t of [...s.smoke, s.trail, ...s.glow, s.fire.core, s.fire.glow, ...s.fire.rings]) t.removeFromParent(); }); },

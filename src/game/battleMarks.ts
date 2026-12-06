@@ -12,26 +12,26 @@ import { isFree } from '../rules/ground';
 import { modelOf } from '../rules/shop';
 import { typeOf, vehiclePlace } from '../rules/vehicles';
 import type { PositionPose } from '../contract/snapshot';
-import type { columnMarker } from '../ui/columnMarks';
-import { dropMarks, heldMarks } from '../ui/dropMarks';
+import type { createColumnMarker } from '../ui/columnMarks';
+import { mountDropMarks, heldMarks } from '../ui/dropMarks';
 import { economySvg } from '../ui/economy';
-import { groupMarks } from '../ui/groupMarks';
-import { tierOf, type hitVignette } from '../ui/hitVignette';
+import { mountGroupMarks } from '../ui/groupMarks';
+import { tierOf, type createHitVignette } from '../ui/hitVignette';
 import { marksDefs, marksGroup, marksNow, syncGfx } from '../ui/marks';
-import { marksSample, wantsMarksSample } from '../ui/marksSample';
+import { mountMarksSample, wantsMarksSample } from '../ui/marksSample';
 import { positionSvg } from '../ui/position';
 import { positionMarks } from '../ui/positionMarks';
-import type { stopwatch } from '../ui/stopwatch';
+import type { mountStopwatch } from '../ui/stopwatch';
 import { threatSvg, TRAIL_S } from '../ui/threat';
-import type { threatSign } from '../ui/threatSign';
-import type { waveSign } from '../ui/waveSign';
+import type { createThreatSign } from '../ui/threatSign';
+import type { mountWaveSign } from '../ui/waveSign';
 import { columnAimOf, dropViewOf, heldOf, signThreatOf, watchBox } from './aimView';
 import { pickedAsset, type BattleCtx, type Ground } from './battleCtx';
 import type { BattleMemos } from './battleMemos';
 import { columnsOf } from './columns';
 import { drawnFlight } from './drawnPass';
 import type { HudModel } from './hudModel';
-import type { orderPanel } from './orderPanel';
+import type { createOrderPanel } from './orderPanel';
 import { pageFlags } from './pageFlags';
 
 /** How long the drop's ground field takes to fade in or out, ms. */
@@ -52,12 +52,12 @@ export const fieldFaded = (shown: number, isOn: boolean, elapsedMs: number): num
 interface MarkParts {
   ground: Ground;
   overlay: HTMLElement;
-  orders: ReturnType<typeof orderPanel>['orders'];
-  columns: ReturnType<typeof columnMarker>;
-  sign: ReturnType<typeof threatSign>;
-  vignette: ReturnType<typeof hitVignette>;
-  watch: ReturnType<typeof stopwatch>;
-  waveBoard: ReturnType<typeof waveSign> | null;
+  orders: ReturnType<typeof createOrderPanel>['orders'];
+  columns: ReturnType<typeof createColumnMarker>;
+  sign: ReturnType<typeof createThreatSign>;
+  vignette: ReturnType<typeof createHitVignette>;
+  watch: ReturnType<typeof mountStopwatch>;
+  waveBoard: ReturnType<typeof mountWaveSign> | null;
   memos: BattleMemos;
   frames(): number;
   viewDrawsAir: boolean;
@@ -103,7 +103,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
     const boards = `${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}`;
     // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
     const positionsSvg = positions.map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
-    if (view.marks && positions[0] && wantsMarksSample()) marksSample(view.marks, ground, positions[0]);
+    if (view.marks && positions[0] && wantsMarksSample()) mountMarksSample(view.marks, ground, positions[0]);
     // (The call aimed, worked out every frame on every view: its forecast is the HUD's loss to come.)
     const aim = orders.aim();
     if (view.marks) {
@@ -113,10 +113,10 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       const drop = weapon().drop;
       // The enemy's groups' bands under the rest (src/ui/groupMarks.ts), then the calls' patterns: the columns' ghosts
       // added after them lie over them, both whole.
-      groupMarks(view.marks, context, memos.groupsOf(parts.frames()), marksNow(), !!weapon().guided || weapon().pattern.shape === 'point', !!aim, now);
+      mountGroupMarks(view.marks, context, memos.groupsOf(parts.frames()), marksNow(), !!weapon().guided || weapon().pattern.shape === 'point', !!aim, now);
       orders.world(view.marks);
       columns.draw(view.marks, context, columnsOf(battle, table, aim?.inS ?? columns.inS()), aim && !drop ? columnAimOf(aim) : null, inks, now);
-      if (aim && drop) dropMarks(view.marks, context, dropViewOf(aim, weapon(), battle, table, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
+      if (aim && drop) mountDropMarks(view.marks, context, dropViewOf(aim, weapon(), battle, table, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       // The drop's ground while the C-130 is picked: warm near a free roof (its teams' glide less the scatter), fading in.
       fieldOn = fieldFaded(fieldOn, !!drop, now - (fieldAt || now));
       fieldAt = now;

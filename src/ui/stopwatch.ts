@@ -1,23 +1,23 @@
 /**
- * The battle's stopwatch (a video game's HUD; the owner's pick of 2026-11-27, placement A): a 1950s decimal stopwatch,
+ * The battle's stopwatch (a video game's HUD): a 1950s decimal stopwatch,
  * 3D MODELS' model (packed/props/stopwatch.glb), held still in the top-right corner of the view. It replaces the clock
  * plate and the wave's strip.
  *
- * - **Its own camera** (the owner's note of 2026-11-28): a narrow one looking straight at it draws it into a picture of
+ * - **Its own camera:** a narrow one looking straight at it draws it into a picture of
  *   its own, multisampled, which a flat card in the view's overlay scene shows in the corner (the look's post chain
- *   composites it over the world; the stand-in view draws it after its scene). The overlay's wide camera stretched the
- *   model into an oval there; a card square to it keeps its picture's shape, so the face is a true circle.
- * - **In front of everything** (the owner, 2026-11-28: "EVERYTHING except the debris ... has to be behind the
- *   watch"): the page's battle layers are masked by its outline, read back from its picture once per size, so no
- *   plate, card, chip, label or mark the page draws ever shows over it; the world's marks are drawn under it.
+ *   composites it over the world; the stand-in view draws it after its scene). The overlay's wide camera would stretch
+ *   the model into an oval there; a card square to it keeps its picture's shape, so the face is a true circle.
+ * - **In front of everything** but the debris: the page's battle layers are masked by its outline, read back from its
+ *   picture once per size, so no plate, card, chip, label or mark the page draws ever shows over it; the world's marks
+ *   are drawn under it.
  *
  * - **The main hand** sweeps the game time: one turn ten game minutes, the dial's 0 to 9 the minutes, its hundred ticks
  *   six seconds each. **The window** at six o'clock prints the time; **the red figure** left of the centre the speed.
  * - **The sub-dial**, between the 0 and the centre, counts the next wave down: its scale printed for the countdown (30,
  *   60, 120 s), its hand at 0 as the wave comes in, its last five seconds in red; the wave's number in its window.
  * - **Paused**, the hands stop and the dial dims.
- * - **The crown** pauses and resumes (P, Space); **the pusher at two** toggles normal and fast, ×1 and ×4 (the
- *   owner, 2026-11-28; ] sets fast, [ normal, sinking the pushers at two and four); **the pusher at ten** opens the
+ * - **The crown** pauses and resumes (P, Space); **the pusher at two** toggles normal and fast, ×1 and ×4 (] sets
+ *   fast, [ normal, sinking the pushers at two and four); **the pusher at ten** opens the
  *   pause panel (Escape). Each part sinks when pressed, by the pointer or its key; each press
  *   is told to the page (`strike:watch`, for Sound), and so is each of the countdown's last five seconds.
  *
@@ -40,19 +40,19 @@ import { drawDial, drawSub } from './stopwatchDial';
 import { watchPresses } from './stopwatchInput';
 import { SOON_S, TURN_S, watchLook } from './stopwatchLook';
 import { drawPicture, PARTS, type Part, type StopwatchModel } from './stopwatchModel';
-import { cardPose, leavingNext, liftOf, PLACE, swingOf, watchBox } from './stopwatchPlace';
+import { cardPose, leavingNext, liftOf, WATCH_PLACE, swingOf, watchBox } from './stopwatchPlace';
 import { emitStrike } from '../contract/events';
 
 export { loadStopwatch } from './stopwatchModel';
 
 /** How far a hand turns before the watch's picture is drawn again, rad (about a third of a pixel at its tip). */
-const HAND_STEP = 0.002;
+const HAND_STEP_RAD = 0.002;
 /** How long a pressed part stays down, ms. */
 const PRESS_MS = 140;
 
 /** The stopwatch `model` in `host`, acting on `clock` (`menu` opens the pause panel), listening for its keys until
  * `signal` aborts. Returns how to place it in a view's overlay and its update for each frame. */
-export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal, under: readonly HTMLElement[] = []) {
+export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal, under: readonly HTMLElement[] = []) {
   host.className = 'hud watch';
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
   const { card, camera: ownCamera, picture, aspect, renderer, dial, subArt, main, subHand, parts, rest, travel } = model;
@@ -76,7 +76,7 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
   const placeCard = (swing: number) => {
     if (!camera) return;
     const pose = cardPose(keepOut, lift, camera, { w: innerWidth, h: innerHeight });
-    card.position.set(pose.x, pose.y, -PLACE.depth);
+    card.position.set(pose.x, pose.y, -WATCH_PLACE.depth);
     card.scale.set(pose.w, pose.h, 1);
     card.rotation.set(0, 0, swing);
     maskLayers(under, outline, keepOut, lift);
@@ -137,7 +137,7 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
    * third of a pixel at its tip); the countdown's last seconds told once each (Sound's tick-tick). */
   const moveHands = (time: number, toNext: number | null, sc: number, isStopped: boolean) => {
     const mainAt = -((time % TURN_S) / TURN_S) * Math.PI * 2, subAt = -((toNext ?? 0) / sc) * Math.PI * 2;
-    if (Math.abs(mainAt - main.rotation.z) > HAND_STEP || Math.abs(subAt - subHand.rotation.z) > HAND_STEP) { main.rotation.z = mainAt; subHand.rotation.z = subAt; isStale = true; }
+    if (Math.abs(mainAt - main.rotation.z) > HAND_STEP_RAD || Math.abs(subAt - subHand.rotation.z) > HAND_STEP_RAD) { main.rotation.z = mainAt; subHand.rotation.z = subAt; isStale = true; }
     const s = toNext !== null && toNext <= SOON_S && !isStopped ? Math.ceil(toNext) : -1;
     if (s > 0 && s !== ticked) emitStrike('strike:watch', { part: 'countdown', seconds: s });
     ticked = s;
@@ -152,7 +152,7 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
       isStale = true;
     }
   };
-  /** Away (the dive not landed yet) or over (the battle's end): the plates are off their edges (feedback.ts hudAway,
+  /** Away (the dive not landed yet) or over (the battle's end): the plates are off their edges (feedback.ts setHudAway,
    * `over`), the watch up out of the frame; it swings down on its bow as they arrive, and rises as they leave. Placed
    * again only when the view's size changes or while it moves. */
   const placeIfMoved = () => {
@@ -179,7 +179,7 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
       for (const el of under) el.style.maskImage = '';
       outline = '';
       for (const [o, at] of rest) o.position.copy(at);
-      card.position.set(0, 0, -PLACE.depth); card.rotation.set(0, 0, 0); card.scale.setScalar(0.3);
+      card.position.set(0, 0, -WATCH_PLACE.depth); card.rotation.set(0, 0, 0); card.scale.setScalar(0.3);
       drawPicture(model);
     },
     /** Shows or hides the watch's card (the checks: the watch's own pixels, from two pictures with and without it). */

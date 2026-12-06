@@ -11,11 +11,11 @@ import type { Object3D } from 'three/webgpu';
 import { newClock } from '../rules/clock';
 import { positionsOf } from '../rules/spec';
 import type { AssetSpec } from '../rules/spec';
-import { balancePanel } from '../ui/balancePanel';
+import { mountBalancePanel } from '../ui/balancePanel';
 import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
-import { columnMarker } from '../ui/columnMarks';
-import { threatSign } from '../ui/threatSign';
-import { hitVignette } from '../ui/hitVignette';
+import { createColumnMarker } from '../ui/columnMarks';
+import { createThreatSign } from '../ui/threatSign';
+import { createHitVignette } from '../ui/hitVignette';
 import { loadFaces, loadPictures, sharedAtlas } from '../render/marks/faces';
 import { portraitOf, portraitsReady } from '../render/cards/portraits';
 import { loadArea } from './loadArea';
@@ -32,10 +32,10 @@ import { FADE_S, type BattleRun, type Handover, type PrepareWorld } from './stag
 import type { Play } from './outerLoop';
 import { onScreen } from './outerModel';
 import { pageFlags } from './pageFlags';
-import { battleMemos } from './battleMemos';
-import { orderPanel } from './orderPanel';
+import { createBattleMemos } from './battleMemos';
+import { createOrderPanel } from './orderPanel';
 import { cardsIn, groundOf, pickedAsset, pickIn, type BattleCtx, type BattleUi } from './battleCtx';
-import { strikeHook } from './strikeHook';
+import { createStrikeHook } from './strikeHook';
 import { POSITION_ID, snapshotMaker } from './battleSnapshot';
 import { marksDrawer } from './battleMarks';
 import { HUD_PANELS, hudMount } from './battleHud';
@@ -72,14 +72,14 @@ export function startGame(makeView: MakeView, limits: CameraLimits, mode: 'map' 
 async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boolean, prepareWorld?: PrepareWorld): Promise<void> {
   // viewDrawsAir: the look draws the air in the world itself (src/render/units/flightFx.ts, from the snapshot's missiles,
   // aaGuns and aaMissiles), so the overlay leaves those out there and keeps only the chip for an aircraft out of view.
-  // WebGPU is required (the owner's choice of 2026-11-25): no fallback renderer, a plain page where it is missing.
+  // WebGPU is required (docs/HOUSE-RULES.md 0): no fallback renderer, a plain page where it is missing.
   if (!(await hasWebGpu())) { showNoWebGpu(); return; }
   /** The game's sound, heard from the camera (src/audio): made before the outer loop, so its screens have their music. */
   const audio = createAudio();
   onScreen(s => audio.screen(s.is === 'result' ? { is: 'result', won: s.won, stars: s.stars.filter(Boolean).length } : { is: s.is }));
   // The outer loop (src/game/outerLoop.ts): a mission laid over the table, the endless battle, or the chapter screen.
   // The table's changes in this browser (F2): the page's, over every battle on it.
-  balancePanel(BALANCE as unknown as Record<string, unknown>, SHIPPED);
+  mountBalancePanel(BALANCE as unknown as Record<string, unknown>, SHIPPED);
   // (`?gputime` in development: GPU timestamps for the measures, window.__strike.gpuMs.)
   const gpu = await pageGpu({ timestamps: import.meta.env.DEV && pageFlags().gpuTime }), kit: BattleKit = { gpu, makeView, limits, viewDrawsAir, audio };
   // From the sand table, every battle on this page: BALANCE fresh, the mission laid over it, the battle run from the
@@ -108,7 +108,7 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   // The battle laid over the mission's area (src/game/battleSetup.ts): its routes, spots and buildings.
   const battle = layBattle(BALANCE, area, play);
   /** What the page works out from the battle for the picture, the orders and the hook (src/game/battleMemos.ts). */
-  const memos = battleMemos(battle, BALANCE, area);
+  const memos = createBattleMemos(battle, BALANCE, area);
   // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).
   const radioWatch = play.mission ? newRadioWatch(battle) : null;
   const ending = play.watch?.(battle);
@@ -144,10 +144,10 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   const ground = groundOf(view, area);
   // The columns' marks and the pass's "!" drawn in the world (src/ui/columnMarks.ts, threatSign.ts), the enemy's
   // silhouettes for the ghosts put in the marks' atlas once the faces are in.
-  const columns = columnMarker(), sign = threatSign(), vignette = hitVignette(vignetteFile);
+  const columns = createColumnMarker(), sign = createThreatSign(), vignette = createHitVignette(vignetteFile);
   void loadFaces().then(() => portraitsReady).then(() => loadPictures(sharedAtlas(), Object.fromEntries(Object.keys(BALANCE.types).flatMap(t => { const u = portraitOf(t); return u ? [[t, u]] : []; }))));
   // The orders: the player's press and drag on the map, wired to the battle (src/game/orderPanel.ts).
-  const { orders, lastOrder } = orderPanel({ canvas, ground, view, battle, table: BALANCE, memos, clock, asset, frame: () => ui.frames, columns, signAt: () => sign.at(), signal });
+  const { orders, lastOrder } = createOrderPanel({ canvas, ground, view, battle, table: BALANCE, memos, clock, asset, frame: () => ui.frames, columns, signAt: () => sign.at(), signal });
   // The HUD, one list of panels (src/game/battleHud.ts HUD_PANELS): the wave's board, the unit shelf and its store, the
   // graphics and pause panels, the stopwatch, the vignette and the feedback's motions. (A drag's Escape cancels the drag
   // before any panel hears it: the keys' order is src/ui/keymap.ts's, not the set-up order.)
@@ -162,7 +162,7 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   /** This frame's snapshot for the picture and the audio (src/game/battleSnapshot.ts). */
   const snapshotOf = snapshotMaker(ctx, memos);
   // The test hook (window.__strike, src/game/strikeHook.ts): the checks' and the shot tools' reads and stagings.
-  const hook = strikeHook(ctx, { memos, motions, waveBoard, watch, lastOrder, frames: () => ui.frames });
+  const hook = createStrikeHook(ctx, { memos, motions, waveBoard, watch, lastOrder, frames: () => ui.frames });
   window.__strike = hook;
   // The frame loop (src/game/battleLoop.ts): the rules stepped, the picture drawn and heard, the marks and the HUD; and
   // the battle's end, which leaves the page as it found it but for the world.

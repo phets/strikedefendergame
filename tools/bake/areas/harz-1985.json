@@ -204,7 +204,7 @@
     }
   ],
   "map": {
-    "about": "The chapter map's cut (src/ui/outer/maps/bakeMap.mjs) until the chapter's file says its own: held for the box's chapter map.",
+    "about": "The chapter map's cut (tools/bakeMap.mjs) until the chapter's file says its own: held for the box's chapter map.",
     "at": [
       0,
       0

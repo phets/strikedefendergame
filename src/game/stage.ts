@@ -1,7 +1,6 @@
 /**
- * The seams of the one-page game (a video game; the one-page plan of 2026-11-27, agreed with the lead, Rendering and
- * the UI expert): the page never loads again between the sand table and the battle, nor between chapters; only a new
- * terrain may pause it. These are the types the three tracks build against:
+ * The seams of the one-page game (a video game): the page never loads again between the sand table and the battle,
+ * nor between chapters; only a new terrain may pause it. These are the types the three tracks build against:
  *
  * - **The world** (Rendering, src/render/look): a place's terrain, village, trees and shaders, built behind the table
  *   in slices of a frame and kept while its place stays picked. Every mission on a place shares it; only the battle
@@ -32,7 +31,7 @@ export type { Place };
 export interface World {
   readonly place: Place;
   /** Settles when every part is built and every shader the battle's first minute draws is compiled (a world's
-   * stalls never move into play: the lead's ruling of 2026-11-27). Rejects when it is cancelled. */
+   * stalls never move into play). Rejects when it is cancelled. */
   readonly ready: Promise<void>;
   isReady(): boolean;
   /** The share of the build done, 0 to 1 (the start lamp's: src/game/worldBuild.ts). */
@@ -45,7 +44,7 @@ export interface World {
 }
 
 /** Builds `place`'s world on `gpu` behind whatever the page is drawing: its work in slices short enough that every
- * frame of the page stays within the frame budget (16.6 ms on the owner's machine), stopped by `signal`. */
+ * frame of the page stays within the frame budget (16.6 ms at 60 Hz), stopped by `signal`. */
 export type PrepareWorld = (gpu: Gpu, place: Place, signal: AbortSignal, positions?: readonly PositionPose[]) => World;
 
 /** The cross-fade from the sand table's last frame to the battle's first, s: the one seam between them. */
@@ -99,7 +98,7 @@ export interface TableControls {
 
 /** How the table opens after a battle: from the battle's last camera, every chapter's model after the result (by the
  * chapter's id; the map room shows them all), the chapter in focus (the one played), and the mission it starts at once
- * when given (Retry, Next: the lead's ruling of 2026-11-27; its world's readiness gates it like any start). */
+ * when given (Retry, Next; its world's readiness gates it like any start). */
 export interface TableOpening { from: CameraState; models: Readonly<Record<string, ChapterModel>>; focus: string; next?: string }
 
 /** The sand table on the page (src/ui/table/tableScreen.ts). */

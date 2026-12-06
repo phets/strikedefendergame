@@ -23,7 +23,7 @@ export interface Slicer {
 const afterNextFrame = (): Promise<void> => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
 
 /** A slicer giving the work `budgetMs` of each frame (by `now`, ms), waiting with `wait` once it is spent. */
-export function frameSlicer(signal: AbortSignal, budgetMs = 4, now: () => number = () => performance.now(), wait: () => Promise<void> = afterNextFrame): Slicer {
+export function createFrameSlicer(signal: AbortSignal, budgetMs = 4, now: () => number = () => performance.now(), wait: () => Promise<void> = afterNextFrame): Slicer {
   let sliceAt = now(), longestMs = 0;
   return {
     async step() {
@@ -65,10 +65,10 @@ interface PartsWorld<R> extends World {
  * by `signal` or by `dispose()`, or failing in a part, it frees the parts built, last first, and `ready` rejects;
  * `dispose()` after `ready` frees them all.
  */
-export function worldOf<R>(place: Place, parts: WorldParts<R>, signal: AbortSignal, options: { budgetMs?: number; now?: () => number; wait?: () => Promise<void> } = {}): PartsWorld<R> {
+export function buildWorld<R>(place: Place, parts: WorldParts<R>, signal: AbortSignal, options: { budgetMs?: number; now?: () => number; wait?: () => Promise<void> } = {}): PartsWorld<R> {
   const own = new AbortController(), stop = () => own.abort(signal.reason);
   if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
-  const slicer = frameSlicer(own.signal, options.budgetMs, options.now, options.wait);
+  const slicer = createFrameSlicer(own.signal, options.budgetMs, options.now, options.wait);
   const built: Partial<R> = {}, order: (keyof R)[] = [], keys = Object.keys(parts) as (keyof R)[];
   const total = keys.reduce((s, k) => s + parts[k].weight, 0) || 1;
   let done = 0, isDone = false, isFreed = false, worst = { ms: 0, part: '' };

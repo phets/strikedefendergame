@@ -1,8 +1,8 @@
 /**
- * The chapter screen as a map room of sand tables (a video game; the owner's pick of 2026-11-27 and his wish for one
- * room of every chapter's table): the room (room.ts) with the chapter in play's full table (tableScene.ts) on its
- * seat, drawn on the page's one renderer (src/game/gpu.ts) under the look's own grade (src/render/core/grade.ts), with
- * its camera and its controls. One page from the table to the battle and back, and between chapters (the one-page
+ * The chapter screen as a map room of sand tables (a video game; one room of every chapter's table): the room
+ * (room.ts) with the chapter in play's full table (tableScene.ts) on its seat, drawn on the page's one renderer
+ * (src/game/gpu.ts) under the look's own grade (src/render/core/grade.ts), with its camera and its controls. One
+ * page from the table to the battle and back, and between chapters (the one-page
  * plan, src/game/stage.ts): nothing here loads a page.
  *
  * - **At a table.** The camera opens over the whole table and drifts; a press on a flag picks its mission and eases the
@@ -13,14 +13,14 @@
  *   once it is. The start key, a second press on the picked flag, Enter or Space, or a mission's number key starts it:
  *   at once when its world is ready; else the press is kept (the lamp blinks) and the start follows the moment it is,
  *   never a wait half-way. The camera dives into the model and ends at the battle's opening camera
- *   (src/game/opening.ts), the heights easing from the model's raise to the real ground's over the last part (agreed
- *   with Rendering); its last frame drawn into a render target, the hand-over goes to the battle in memory.
+ *   (src/game/opening.ts), the heights easing from the model's raise to the real ground's over the last part; its last
+ *   frame drawn into a render target, the hand-over goes to the battle in memory.
  * - **The room.** Escape over a table pulls back to the room: every chapter's table in a row. A press on a table, or
  *   its number key, goes to it: an open chapter's becomes the full table (its flags, plates and depot built on it, the
  *   one acceptable wait, seen in the room); a locked one's is looked at under its sheet.
  * - **After the battle** (`open`): the camera starts where the battle's ended and pulls out to the mission's flag; a
  *   chapter the result opened is unlocked in the room (the camera pulled back and pushed in on it: the lamp, the
- *   sheet, the paint, the board); then `next`, when given, starts (Retry, Next: the lead's ruling).
+ *   sheet, the paint, the board); then `next`, when given, starts (Retry, Next).
  * - A press on a desk model buys its offer (when the funds allow).
  * - The upgrade tree (treeStand.ts): a press on a unit's stand grows its tree out of its model (again: drops it; an
  *   unowned unit's tree all locked with its price at the foot, and a second press buys it),
@@ -46,7 +46,7 @@ import type { Mission } from '../../rules/mission';
 import { EXAGGERATION } from './relief';
 import { loadTableKit } from './tableArt';
 import { createTableTree } from './tableTree';
-import { NEAR, overview } from './tableShots';
+import { NEAR_PLANE, overview } from './tableShots';
 import { createSeats } from './tableSeats';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
@@ -58,12 +58,12 @@ import { createTableInput } from './tableInput';
 import { createTableFrames } from './tableFrames';
 import { createTableTrips } from './tableTrips';
 
-/** The map room in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table `b`
+/** The map room in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table `balance`
  * they are laid over), each one's model in `models`, chapter `focus` the one at its table; `controls` what its picks
  * and presses call. */
-export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, b: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls, gpu: Gpu): Promise<TableScreen> {
+export async function createTableScreen(host: HTMLElement, chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, balance: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls, gpu: Gpu): Promise<TableScreen> {
   const hook = installTableHook();
-  const startedAt = performance.now(), root = mountRoot(host, gpu.canvas);
+  const startedAtMs = performance.now(), root = mountRoot(host, gpu.canvas);
   const query = new URLSearchParams(location.search);
   // The settings the player chose in the graphics panel (graphicsSettings.ts, kept in this browser), or the checks' ?rung.
   const rd = createTableRenderer(gpu, query);
@@ -71,19 +71,19 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   rd.take();
   ktx2Loader(gpu.renderer);
   await loadTableKit();
-  const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, NEAR.least, 60);
-  const st = createTableState(chapters, missions, b, models, focus, controls);
+  const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, NEAR_PLANE.least, 60);
+  const st = createTableState(chapters, missions, balance, models, focus, controls);
   const p = makeParts({ st, root, camera, hook, rd }, gpu.canvas, query.has('timing'));
   p.input.listen();
   await p.trips.build();
-  // Behind the loading screen, the room warmed as prepare() warms it (its first frames held the page about 1 s writing
-  // its textures, then 0.7 s on the GPU): the break the owner allows at the page's load, none once it shows.
+  // Behind the loading screen, the room warmed as prepare() warms it (its first frames hold the page over a second
+  // writing its textures): a break is allowed at the page's load, none once it shows.
   await p.trips.warmRoom();
-  p.input.tell();
+  p.input.reportPick();
   p.rig.jumpTo(p.input.tableView());
   Object.assign(hook, hookCalls(p), hookMeasures(p));
   await p.frames.draw();
-  shown(p, startedAt);
+  shown(p, startedAtMs);
   const screen = screenOf(p);
   Object.assign(hook, hookTrips(p, screen));
   return screen;
@@ -117,14 +117,14 @@ function makeParts(base: Pick<TableParts, 'st' | 'root' | 'camera' | 'hook' | 'r
   // The hit areas over the picture: the full table's (made again with each table built), the room's tables'.
   p.hitLayer = createHitLayer(root);
   // The world built behind the table and laid into it (worldLayer.ts).
-  p.world = createWorldLayer({ renderer: rd.renderer, camera, controls: st.controls, chapters: st.chapters, missions: st.missions, scene: () => st.s, picked: () => st.picked, chain: () => ({ pipeline: rd.pipeline, worldPass: rd.worldPass }) });
+  p.world = createWorldLayer({ renderer: rd.renderer, camera, controls: st.controls, chapters: st.chapters, missions: st.missions, scene: () => st.scene, picked: () => st.picked, chain: () => ({ pipeline: rd.pipeline, worldPass: rd.worldPass }) });
   // The camera: from one view to the next, eased; a slow drift once there (cameraRig.ts).
-  p.rig = createCameraRig(camera, overview(camera.aspect, 0), () => st.now);
+  p.rig = createCameraRig(camera, overview(camera.aspect, 0), () => st.nowS);
   // The seats' tables, each built when its chapter is turned to, and their unlocking (tableSeats.ts).
   p.seats = createSeats(p);
   // The upgrade tree's presses and focus (tableTree.ts); its state is the table's own (tableScene.ts treeState).
   p.tree = createTableTree({
-    scene: () => st.s, hitLayer: p.hitLayer, camera, controls: st.controls, chapterId: () => st.chapters[st.at]!.id, show: next => p.seats.show(next), isBusy: () => st.busy, hook,
+    scene: () => st.scene, hitLayer: p.hitLayer, camera, controls: st.controls, chapterId: () => st.chapters[st.at]!.id, show: next => p.seats.show(next), isBusy: () => st.busy, hook,
   });
   p.input = createTableInput(p);
   p.frames = createTableFrames(p, canvas, timing);
@@ -149,7 +149,7 @@ function hookCalls(p: TableParts) {
       await p.trips.warmRoom();
       return performance.now();
     },
-    at: (sec: number | null) => { st.held = sec; },
+    at: (sec: number | null) => { st.heldS = sec; },
   };
 }
 
@@ -158,12 +158,12 @@ function hookCalls(p: TableParts) {
 function hookMeasures(p: TableParts) {
   const { st, camera, rig } = p;
   const project = (x: number, y: number) => {
-    const s = st.s!, v = s.world(s.relief.at(x, y, 0, s.relief.mesh.scale.y * EXAGGERATION)).project(camera);
+    const scene = st.scene!, v = scene.world(scene.relief.at(x, y, 0, scene.relief.mesh.scale.y * EXAGGERATION)).project(camera);
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   };
   const cameraNow = () => {
     const d = camera.position.distanceTo(rig.look);
-    return { dist: d / st.s!.relief.scale, el: Math.asin((camera.position.y - rig.look.y) / d), fov: camera.fov, aspect: camera.aspect, ex: st.s!.relief.mesh.scale.y };
+    return { dist: d / st.scene!.relief.scale, el: Math.asin((camera.position.y - rig.look.y) / d), fov: camera.fov, aspect: camera.aspect, ex: st.scene!.relief.mesh.scale.y };
   };
   // (The checks' read-out of the world on the table (tools/diveShots.mjs): whether it is laid in.)
   return { paces: p.frames.paces, frames: p.frames.measure, project, camera: cameraNow, model: () => ({ shown: p.world.isShown() }) };
@@ -171,14 +171,14 @@ function hookMeasures(p: TableParts) {
 
 /** The screen drawn: the look's loading screen (look/game.html) goes only now, so the page is never a black void while
  * the room is built; the checks' hook set (tools/smokeOwner.mjs looks for a drawn screen) and their clock started. */
-function shown(p: TableParts, startedAt: number): void {
+function shown(p: TableParts, startedAtMs: number): void {
   const { st, hook, tree } = p;
   document.getElementById('loading')?.remove();
   p.root.dataset.smoke = 'chapter';
   // (The checks' clock: the table's first frame, and the world laid into it (tools/smokeOwner.mjs).)
   window.__tableShownAt ??= performance.now();
-  hook.tree = () => { const k = tree.picked(); return { at: tree.at(), grown: st.s?.tree?.grown() ?? 0, picked: k ? `${k.path}:${k.k}` : null, refusedAt: st.s?.tree?.refusedAt() ?? NaN }; };
-  hook.builtMs = Math.round(performance.now() - startedAt);
+  hook.tree = () => { const k = tree.picked(); return { at: tree.at(), grown: st.scene?.tree?.grown() ?? 0, picked: k ? `${k.path}:${k.k}` : null, refusedAt: st.scene?.tree?.refusedAt() ?? NaN }; };
+  hook.builtMs = Math.round(performance.now() - startedAtMs);
   hook.ready = true;
 }
 

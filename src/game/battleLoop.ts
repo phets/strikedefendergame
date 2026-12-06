@@ -10,8 +10,8 @@ import { frameSteps, SPEEDS } from '../rules/clock';
 import { isLost } from '../rules/refusal';
 import { stepBattle } from '../rules/step';
 import type { createAudio } from '../audio/audio';
-import { hudArrive } from '../ui/feedback';
-import type { statsOverlay } from '../ui/statsOverlay';
+import { startHudArrival } from '../ui/feedback';
+import type { mountStatsOverlay } from '../ui/statsOverlay';
 import type { BattleCtx } from './battleCtx';
 import type { BattleMemos } from './battleMemos';
 import type { marksDrawer } from './battleMarks';
@@ -36,7 +36,7 @@ interface LoopParts {
   orders: { isDrawing(): boolean };
   memos: BattleMemos;
   keyPan(dt: number): void;
-  stats: ReturnType<typeof statsOverlay>;
+  stats: ReturnType<typeof mountStatsOverlay>;
   snapshotOf: ReturnType<typeof snapshotMaker>;
   drawMarks: ReturnType<typeof marksDrawer>;
   hud: { update(hud: HudModel): void };
@@ -107,7 +107,7 @@ export function startLoop(ctx: BattleCtx, parts: LoopParts): BattleRun {
         if (isOver) return;
         view.restartTiming?.(); last = performance.now(); frameId = requestAnimationFrame(frame);
         // The HUD painted once: it arrives once the dive has landed.
-        void landed.then(() => { if (!isOver) hudArrive(); });
+        void landed.then(() => { if (!isOver) startHudArrival(); });
       });
       stats.end();
       return;

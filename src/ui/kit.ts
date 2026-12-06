@@ -2,12 +2,12 @@
  * The HUD's kit (a video game): "the forward air controller's field kit, 1985", one family of physical things (worn
  * olive-drab metal, matte display glass) drawn with DOM, CSS and pre-made plate images only, in perspective, every
  * length scaled with the screen's height. Its sheet (src/ui/kit.css) rides inside the script, so both one-file builds
- * carry it with no change to their pages; `useKit` puts it in the page once.
+ * carry it with no change to their pages; `installKit` puts it in the page once.
  *
  * @module
  */
 import sheet from './kit.css?inline';
-import { STYLE_DEFS, useStyles } from './style';
+import { STYLE_DEFS, installStyles } from './style';
 import stencil from './fonts/kit-stencil.ttf?url';
 import digits from './fonts/kit-digits.ttf?url';
 import mono from './fonts/kit-mono.ttf?url';
@@ -30,7 +30,7 @@ const FACES: readonly { family: string; url: string; unicodeRange?: string }[] =
  * that holds the portrait's image, so the style's sheet draws it in the image's place. */
 const STYLE_ART = import.meta.glob<string>('./styles/*/portraits/*.png', { query: '?url', import: 'default', eager: true });
 /** A style file's style and name, from its path. */
-const partsOf = (path: string) => { const m = /styles\/([^/]+)\/[^/]+\/(.+)\.png$/.exec(path)!; return { style: m[1]!, name: m[2]! }; };
+const portraitPartsOf = (path: string) => { const m = /styles\/([^/]+)\/[^/]+\/(.+)\.png$/.exec(path)!; return { style: m[1]!, name: m[2]! }; };
 
 /** Each picture's URL as the page can load it, by its URL in the build: a data URL as it is; a file the page's own
  * fetch answers (the look's one-file build keeps its files inside the page, tools/lookGame.mjs), fetched once and
@@ -44,11 +44,11 @@ const pictureOf = (url: string): Promise<string> => {
 /** Puts the kit's sheet in the page (once) and marks `host` as one of the kit's things; `own` is that thing's own
  * sheet, put in the page once under `own.id`. The styles' sheets go in first (src/ui/style.ts), then the bundled faces,
  * and each style's plates as its tokens once they are loaded (src/ui/styles/<name>.ts). */
-export function useKit(host: HTMLElement, own?: { id: string; sheet: string }): void {
+export function installKit(host: HTMLElement, own?: { id: string; sheet: string }): void {
   const add = (id: string, textContent: string) => document.head.appendChild(Object.assign(document.createElement('style'), { id, textContent }));
   if (own && !document.getElementById(own.id)) add(own.id, own.sheet);
   if (!document.getElementById('kit-sheet')) {
-    useStyles();
+    installStyles();
     add('kit-sheet', sheet);
     for (const f of FACES) void pictureOf(f.url).then(src => new FontFace(f.family, `url("${src}")`, f.unicodeRange ? { unicodeRange: f.unicodeRange } : {}).load()).then(face => document.fonts.add(face), () => { /* The system face stays. */ });
     for (const { id, plates, withPlates = '' } of STYLE_DEFS.filter(d => d.plates)) {
@@ -67,7 +67,7 @@ export function loadPictures(root: HTMLElement): void {
     const art = img.dataset.art, holder = img.parentElement;
     if (!art || !holder) continue;
     for (const [path, url] of Object.entries(STYLE_ART)) {
-      const { style, name } = partsOf(path);
+      const { style, name } = portraitPartsOf(path);
       if (name.startsWith(`${art}-`)) void pictureOf(url).then(src => holder.style.setProperty(`--art-${style}-${name.slice(art.length + 1)}`, `url("${src}")`), () => { /* That style shows the plain portrait. */ });
     }
   }

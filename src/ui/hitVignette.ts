@@ -92,7 +92,7 @@ async function dress(f: Pick<HitVignetteFile, 'dressed'>, id: string): Promise<T
 }
 
 /** The vignette in a view's overlay: where its card stands and what it shows, frame by frame. */
-export function hitVignette(f: HitVignetteFile) {
+export function createHitVignette(f: HitVignetteFile) {
   let camera: THREE.PerspectiveCamera | null = null, shownId = '', loading = '', tier: Tier | null = null, wanted: Tier | null = null, wantedAt = 0, last = 0;
   let action: THREE.AnimationAction | null = null;
   const mount = f.root.getObjectByName('mount'), puff = f.root.getObjectByName('puff_anchor');

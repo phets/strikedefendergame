@@ -12,7 +12,7 @@ import { createGltfLoader, ktx2Loader } from '../render/core/ktx2';
 import { loadTableKit, paint, type Painted } from './table/tableArt';
 import { drawDial, drawSub } from './stopwatchDial';
 import { watchLook } from './stopwatchLook';
-import { PLACE } from './stopwatchPlace';
+import { WATCH_PLACE } from './stopwatchPlace';
 
 /** The model's file (3D MODELS': assets/props/stopwatch, packed). */
 const MODEL = new URL('../../packed/props/stopwatch.glb', import.meta.url).href;
@@ -84,7 +84,7 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   // (multisampled: a clean rim), which a flat card in the overlay shows in the screen's corner. A card square to the
   // overlay camera keeps its picture's shape wherever it stands, so the face stays round.
   const own = new THREE.Scene(), turn = new THREE.Group();
-  turn.rotation.set(PLACE.tilt, PLACE.turn, PLACE.roll);
+  turn.rotation.set(WATCH_PLACE.tilt, WATCH_PLACE.turn, WATCH_PLACE.roll);
   turn.add(root); own.add(turn);
   const box = new THREE.Box3().setFromObject(turn), size = box.getSize(new THREE.Vector3());
   turn.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-1);
@@ -103,13 +103,13 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   card.renderOrder = 10;
   // (In front of the overlay's camera until it is placed: the view's warm-up draws it, so it must not be culled.)
   const group = new THREE.Group();
-  group.add(card); card.position.set(0, 0, -PLACE.depth); card.scale.setScalar(0.3);
+  group.add(card); card.position.set(0, 0, -WATCH_PLACE.depth); card.scale.setScalar(0.3);
   const look0 = watchLook(0, 1, false, false, { wave: 0, next: null });
   dial.redraw(p => drawDial(p, look0)); subArt.redraw(p => drawSub(p, look0));
   const model = { group, card, own, camera, picture, aspect: size.x / size.y, renderer, dial, subArt, main, subHand, parts, rest, travel, env };
   // Drawn once here, behind the table, at its size on this screen (placeWatch): its pipelines and its targets are made
   // before the battle (drawn first at the battle's landing, it cost that frame about 34 ms).
-  const hPx = Math.round(PLACE.share * innerHeight), dpr = devicePixelRatio || 1;
+  const hPx = Math.round(WATCH_PLACE.share * innerHeight), dpr = devicePixelRatio || 1;
   picture.setSize(Math.max(1, Math.round(hPx * model.aspect * dpr)), Math.max(1, Math.round(hPx * dpr)));
   drawPicture(model);
   return model;

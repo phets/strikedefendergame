@@ -12,7 +12,7 @@ import type { PositionContext } from './position';
 export const wantsMarksSample = (): boolean => new URLSearchParams(globalThis.location?.search ?? '').has('marksSample');
 
 /** The sample added to `layer` round the point (x, y), m. */
-export function marksSample(layer: MarkLayer, c: PositionContext, at: { x: number; y: number }): void {
+export function mountMarksSample(layer: MarkLayer, c: PositionContext, at: { x: number; y: number }): void {
   const anchor = layer.anchorAt({ x: at.x, y: at.y, z: c.heightAt(at.x, at.y) });
   const outlined = { casing: 1.5, under: 1, vital: true } as const;
   layer.screen.text({ x: 0, y: -60 }, '0:42', { face: 'digits', px: 40, align: 'centre', ink: { rgb: '255,179,64', pulse: true, ...outlined } }, anchor);

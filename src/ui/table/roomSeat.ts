@@ -6,19 +6,19 @@
  */
 import * as THREE from 'three/webgpu';
 import { padlock } from './roomKit';
-import { box, face, FACE, INK, paint, type Painted, type Pen } from './tableArt';
+import { box, face, TYPEFACE, INK, paint, type Painted, type Pen } from './tableArt';
 import type { Relief } from './relief';
 import { TABLE } from './tableScene';
-import { WALL_Z } from './roomShell';
+import { WALL_Z_M } from './roomShell';
 import { hungLamp } from './roomLights';
 import { CLOTH } from './roomMaterials';
 import type { Seat } from './room';
 
 /** The boards' height on the wall (their middle), m: over the lamps' shades as the room's view sees them. */
 const BOARD_Y = 3.9;
-/** The boards' width, m, and how far along the row each hangs from its seat's middle: the room's view (tableScreen.ts
+/** The boards' width and how far along the row each hangs from its seat's middle: the room's view (tableScreen.ts
  * roomShot) sees each lamp's cord on the wall behind, the first one's about 4.1 m along, which ran through LÜBECK's C;
- * moved along and narrowed, every board's name reads whole between the cords, at 16:9 and 4:3. */
+ * moved along and narrowed, every board's name reads whole between the cords, at 16:9 and 4:3. All m. */
 const BOARD = { w: 2.7, shift: 1.1 } as const;
 /** How high at least the model's shape shows under a dust sheet, m (its relief's highest point raised to it). */
 const SHEET_RISE = 0.11;
@@ -36,8 +36,8 @@ export function drawBoard(p: Pen, s: Seat): void {
   p.ground('#4c5136', 0.1, s.n + 2);
   p.g.strokeStyle = '#2a2c22'; p.g.lineWidth = 14; p.g.strokeRect(7, 7, p.w - 14, p.h - 14);
   const open = s.state === 'open', ink = open ? INK.light : 'rgba(235,230,208,.55)';
-  p.text(`${s.n}`, 74, p.h / 2 + 6, 150, ink, FACE.num, 'center');
-  if (s.state !== 'coming') p.text(s.name, 156, p.h / 2 + 4, 120, ink, FACE.name, 'left', { most: open ? p.w - 196 : p.w - 640 });
+  p.text(`${s.n}`, 74, p.h / 2 + 6, 150, ink, TYPEFACE.num, 'center');
+  if (s.state !== 'coming') p.text(s.name, 156, p.h / 2 + 4, 120, ink, TYPEFACE.name, 'left', { most: open ? p.w - 196 : p.w - 640 });
   if (!open) p.glyph('lock', p.w - (s.state === 'coming' ? 110 : 470), p.h / 2, 120, INK.red);
 }
 /** A locked board's lit figures: a star and the stars got of those needed, in the lamps' gold. */
@@ -45,7 +45,7 @@ export function drawNeed(p: Pen, s: Seat): void {
   p.g.clearRect(0, 0, p.w, p.h);
   if (s.state !== 'locked' || !s.need) return;
   p.star(p.w - 360, p.h / 2, 48, true, '#ffcf6a');
-  p.text(`${s.stars ?? 0}/${s.need}`, p.w - 44, p.h / 2 + 6, 128, '#ffcf6a', FACE.num, 'right', { glow: 18 });
+  p.text(`${s.stars ?? 0}/${s.need}`, p.w - 44, p.h / 2 + 6, 128, '#ffcf6a', TYPEFACE.num, 'right', { glow: 18 });
 }
 
 /** A table's frame: the wooden top and legs (the full table's model and a far table stand on it). */
@@ -60,9 +60,9 @@ function tableFrame(grain: THREE.Texture): THREE.Group {
 /** A dust sheet draped over `relief` (its frame's, the relief's middle at the origin, its foot at y = 0), or over a lump
  * where there is none (a chapter to come); its edges falling to the table, a few folds. */
 export function dustSheet(relief: Relief | null, seed: number): THREE.Mesh {
-  const w = (relief?.w ?? TABLE.relief) + 0.3, d = (relief?.d ?? 1.05) + 0.3, nx = 72, nz = 40, geo = new THREE.PlaneGeometry(w, d, nx, nz);
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position as THREE.BufferAttribute, cut = relief?.cut;
+  const w = (relief?.w ?? TABLE.relief) + 0.3, d = (relief?.d ?? 1.05) + 0.3, nx = 72, nz = 40, geometry = new THREE.PlaneGeometry(w, d, nx, nz);
+  geometry.rotateX(-Math.PI / 2);
+  const pos = geometry.attributes.position as THREE.BufferAttribute, cut = relief?.cut;
   /** The model's height under (x, z) of the sheet's frame (0 off the model). */
   const under = (x: number, z: number) => {
     if (!relief || !cut || Math.abs(x) > relief.w / 2 || Math.abs(z) > relief.d / 2) return 0;
@@ -85,8 +85,8 @@ export function dustSheet(relief: Relief | null, seed: number): THREE.Mesh {
     const fold = 0.035 * Math.abs(Math.sin(x * 11 + Math.sin(z * 5 + seed) * 2.5)) * (0.6 + 0.4 * Math.sin(z * 4 + x)) + 0.006 * Math.abs(Math.sin(z * 23 + x * 7));
     pos.setY(k, (y + 0.025 + billow + fold) * drape - 0.035 * (1 - drape));
   }
-  geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: CLOTH, roughness: 1 }));
+  geometry.computeVertexNormals();
+  const m = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: CLOTH, roughness: 1 }));
   m.castShadow = m.receiveShadow = true;
   return m;
 }
@@ -103,7 +103,7 @@ export function seatOf(seat: Seat, k: number, xOf: (k: number) => number, grain:
   const art = paint(px, 300, p => drawBoard(p, seat)), front = face(BOARD.w - 0.06, 0.55, art.texture);
   const glow = paint(px, 300, p => drawNeed(p, seat)), shine = face(BOARD.w - 0.06, 0.55, glow.texture, 1.3);
   const bx = x + BOARD.shift;
-  plate.position.set(bx, BOARD_Y, WALL_Z + 0.03); front.position.set(bx, BOARD_Y, WALL_Z + 0.0505); shine.position.set(bx, BOARD_Y, WALL_Z + 0.052);
+  plate.position.set(bx, BOARD_Y, WALL_Z_M + 0.03); front.position.set(bx, BOARD_Y, WALL_Z_M + 0.0505); shine.position.set(bx, BOARD_Y, WALL_Z_M + 0.052);
   const hit = new THREE.Object3D(); hit.position.set(x, TABLE.top + 0.25, -0.2);
   scene.add(frame, far, lamp.rig, plate, front, shine, hit);
   let lock: THREE.Group | null = null;

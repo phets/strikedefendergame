@@ -1,15 +1,14 @@
 /**
- * The sand table's frames off the battle, gated (a video game; the one-page plan, the lead's ruling of 2026-11-27):
+ * The sand table's frames off the battle, gated (a video game; the one-page plan, src/game/stage.ts):
  * smoke:owner's whole round trip (the table, the world built behind it, the dive, the battle, three trips "again" and
  * back) run RUNS times on the look's one file, built once, and the best run judged, as Rendering's battle gate judges
- * its own (on this shared machine a single run can come out several times worse than the next: ab-197, 2026-11-27).
+ * its own (on a shared machine a single run can come out several times worse than the next).
  * It fails if the best run has a gap between two frames over MAX_GAP_MS or a p99 over MAX_P99_MS, or if any run fails
  * smoke:owner's own gates (no navigation, no loading screen, flat memory). The 16.6 ms target and the gaps over 25 ms
  * are reported beside, so a regression shows before it fails.
  *
- * Part of `npm run check:merge` (the lead's at merge), not of the pre-push check: three runs are about 11 minutes.
- * Gated once the view's warm-up (Rendering) and the table's reopening (UI) are fixed: until then IS_GATED is false and
- * it only reports (their best run's longest gap was 150-183 ms on 2026-11-27).
+ * Part of `npm run check:merge`, not of the pre-push check: three runs are about 11 minutes. Gated once the view's
+ * warm-up and the table's reopening are fixed: until then IS_GATED is false and it only reports.
  *
  * @module
  */

@@ -12,9 +12,9 @@ import type { WeaponSpec } from '../rules/spec';
 import { aimsOf, layPattern, offset, type Laid, type XY } from '../rules/pattern';
 import { createRng } from '../rules/rng';
 import type { MarkLayer } from '../render/marks/markLayer';
-import { callMarks } from './callMarks';
-import { appear, marksNow, type MarkStyle } from './marks';
-import { PATH_STEP, type OrderContext } from './order';
+import { mountCallMarks } from './callMarks';
+import { appearedShare, marksNow, type MarkStyle } from './marks';
+import { PATH_STEP_M, type OrderContext } from './order';
 import type { OrderInput } from './orderInput';
 import { chipMarks, cursorRing, launchMarks, pressRing, slotMarks, snapLine, targetMarks, warningMarks } from './orderMarks';
 import { lossText } from './orderMarkKit';
@@ -38,7 +38,7 @@ function toSegment(p: Px, a: Px, b: Px): number {
 }
 
 /** The marks of ordering through `c` with the picked `weapon`, drawing the state of `input`. */
-export function orderView(c: OrderContext, weapon: () => WeaponSpec, input: OrderInput): { world(layer: MarkLayer): void; over(layer: MarkLayer): void } {
+export function createOrderView(c: OrderContext, weapon: () => WeaponSpec, input: OrderInput): { world(layer: MarkLayer): void; over(layer: MarkLayer): void } {
   /** The marks of the style in use, taken at each drawing. */
   let m: MarkStyle = marksNow();
   const at = (p: XY) => ({ ...p, z: c.heightAt(p.x, p.y) });
@@ -63,7 +63,7 @@ export function orderView(c: OrderContext, weapon: () => WeaponSpec, input: Orde
     const k = m.count, text = time(inS);
     if (k.shape === 'text') { countText(layer, m, p, text, alpha); return; }
     if (tag) { tagMark(layer, m, p, dir, text); return; }
-    windowMarks(layer, m, placeWindow(sides, crowd, c.view(), { p, dir, clear, key, text, size: k.size, alpha, appearing: appear(m, `count ${key}`) }), text, name);
+    windowMarks(layer, m, placeWindow(sides, crowd, c.view(), { p, dir, clear, key, text, size: k.size, alpha, appearing: appearedShare(m, `count ${key}`) }), text, name);
   };
 
   /** A guided weapon's target: a ring round the vehicle with four ticks, and its number (the time to impact). */
@@ -104,7 +104,7 @@ export function orderView(c: OrderContext, weapon: () => WeaponSpec, input: Orde
     pickedRings(layer);
     const w = weapon(), end = input.endNow() ?? from, laid = layPattern(w.pattern, from, end, c.approach()), pass = c.forecast(from, end);
     // Our own units under it: a warning ring round each, and what it would lose on a plate (an X: destroyed).
-    for (const f of c.friendly(from, end)) { const q = on(f.at); if (q.isVisible) warningMarks(layer, m, q, lossText(f.loss, f.isDown), appear(m, `warn ${f.at.x} ${f.at.y}`)); }
+    for (const f of c.friendly(from, end)) { const q = on(f.at); if (q.isVisible) warningMarks(layer, m, q, lossText(f.loss, f.isDown), appearedShare(m, `warn ${f.at.x} ${f.at.y}`)); }
     const taken = w.guided ? c.target(from) : null, inS = pass?.impactIn ?? w.toImpact, name = c.callsign?.() ?? '';
     // A guided weapon's launch: a mark where it is let go, a line from there to its target (the aircraft's break away
     // is its pass's own path).
@@ -133,21 +133,21 @@ export function orderView(c: OrderContext, weapon: () => WeaponSpec, input: Orde
     hiddenRing(layer, p);
     if (taken && t?.isVisible && q.isVisible) { snapLine(layer, m, q, t); targetRing(layer, taken, 0.85, null, ''); }
     // (The ring eases in as the asset comes ready.)
-    cursorRing(layer, v, m, p, 1, 8 * (1 - appear(m, 'cursor ready')), '');
+    cursorRing(layer, v, m, p, 1, 8 * (1 - appearedShare(m, 'cursor ready')), '');
   };
 
   return {
     world(layer) {
       m = marksNow();
-      for (const q of c.inFlight()) passMarks(layer, v, m, q, PATH_STEP);
-      for (const q of c.pending()) callMarks(layer, v, m, { laid: q.laid, aims: q.aims, weapon: q.weapon ?? weapon(), alpha: m.call.pending, key: `${q.laid.start.x} ${q.laid.start.y}` });
+      for (const q of c.inFlight()) passMarks(layer, v, m, q, PATH_STEP_M);
+      for (const q of c.pending()) mountCallMarks(layer, v, m, { laid: q.laid, aims: q.aims, weapon: q.weapon ?? weapon(), alpha: m.call.pending, key: `${q.laid.start.x} ${q.laid.start.y}` });
       // The call drawn from the press, or before any press its preview under the pointer, muted (a guided weapon's
       // target ring and a point weapon's ring say all instead).
       const from = input.start ?? (input.cursor && c.readiness() >= 1 ? input.cursor : null), w = weapon();
       if (!from || (w.guided && c.target(from)) || (!input.start && (w.guided || w.pattern.shape === 'point'))) return;
       // (A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.)
       const laid = layPattern(w.pattern, from, input.endNow() ?? from, c.approach());
-      callMarks(layer, v, m, { laid, aims: aimsOf(w.pattern, laid, createRng(7)), weapon: w, alpha: input.start ? 1 : m.call.preview, key: 'drawn', isMuted: !input.start });
+      mountCallMarks(layer, v, m, { laid, aims: aimsOf(w.pattern, laid, createRng(7)), weapon: w, alpha: input.start ? 1 : m.call.preview, key: 'drawn', isMuted: !input.start });
     },
     over(layer) {
       m = marksNow();

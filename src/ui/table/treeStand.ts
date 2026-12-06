@@ -1,17 +1,16 @@
 /**
- * The upgrade tree growing out of a unit on the chapter table's shelf (a video game; the owner's pick of 2026-11-30,
- * concept 4 "SHELF TREE", and his round-2 change: "the whole upgrade tree should spawn out of the actual 3d model of the
- * unit along the bottom ... held up by the lines of the tree which should have a 3d presence like the stems of the 3d
- * model pedestals"). A brass stem, as thick as the pedestals' rods, rises straight out of the unit's model through the
- * standard lens to a brass knuckle, where it forks into each path's column of glass lenses (the whole tree straight
- * above its unit, small enough to show at every stand), each lens holding its paper tag (its path's chip, its name, its price, what
+ * The upgrade tree growing out of a unit on the chapter table's shelf (a video game; the tree grows out of the unit's
+ * own model, held up by stems with a 3D presence, like the pedestals' rods). A brass stem, as thick as the pedestals'
+ * rods, rises straight out of the unit's model through the standard lens to a brass knuckle, where it forks into each
+ * path's column of glass lenses (the whole tree straight above its unit, small enough to show at every stand), each
+ * lens holding its paper tag (its path's chip, its name, its price, what
  * it adds to the fielding price), sized to what it says.
  *
  * Owned lenses fill amber with a green tick; the next one, payable, has a lit green rim and a green price; too dear, it
  * is dimmed with a red price; a locked one carries a padlock. Both paths hang from the fork on the same curved brass
- * supports (the owner, 2026-11-30: the dark path "also connected to the main stand with a curved support which should
- * remain unlit"); once a path is chosen its supports glow in its colour, and the other's lenses are capped by screwed
- * metal shutters, the refit cap beside its first lens (its price on a tag). A picked lens (the first press) stands out from the tree and its tag swings. The tree grows up out of the
+ * supports (the dark path's too, unlit); once a path is chosen its supports glow in its colour, and the other's
+ * lenses are capped by screwed metal shutters, the refit cap beside its first lens (its price on a tag). A picked lens
+ * (the first press) stands out from the tree and its tag swings. The tree grows up out of the
  * model and drops back into it (GROW_S); one tree at a time: another stand's drops before the next grows. Logic in treeLook.ts, paintings in treeArt.ts; every mesh built at once with
  * the table (the warm-up builds their shaders), states shown by colours and visibility, the stems' shapes made again
  * only when a tree comes up on another stand.
@@ -22,7 +21,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { TreeView } from '../../rules/trees';
 import { box, face, paint, pushButton, type Painted } from './tableArt';
-import { drawLens, drawRefit, drawRefitPrice, drawShutter, drawTag } from './treeArt';
+import { drawLens, drawRefit, drawRefitPrice, drawShutter, drawLensTag } from './treeArt';
 import { branchCourse, columnCourses, isAnotherTree, isSame, lensLook, nodeAt, supportOf, tagName, TREE, treeSpots, trunkCourse, type LensId, type Pickable } from './treeLook';
 
 /** The stems: the pedestals' brass (their rods' colour, stands.glb; their thickness is TREE.stem). */
@@ -83,7 +82,7 @@ const ease = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * 
 const tube = (points: readonly { u: number; v: number }[], z = 0) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.u, p.v, z)), false, 'centripetal'), 48, TREE.stem, 12, false);
 
 /** Pedestal brass. */
-const stemMat = () => new THREE.MeshStandardMaterial({ color: STEM.color, roughness: STEM.roughness, metalness: STEM.metalness });
+const stemMaterial = () => new THREE.MeshStandardMaterial({ color: STEM.color, roughness: STEM.roughness, metalness: STEM.metalness });
 
 /** One lens at `id` (placed by the tree's shape): a brass bezel, tinted glass under its painted face, the shutter; its
  * tag. */
@@ -116,16 +115,16 @@ export function buildTreeStand(steps: number): TreeStand {
   group.add(crown);
   group.rotation.order = 'YXZ';
   group.visible = false;
-  const trunkMat = stemMat(), stems = { a: stemMat(), b: stemMat() }, stub = [{ u: 0, v: 0 }, { u: 0, v: 0.1 }];
+  const trunkMaterial = stemMaterial(), stems = { a: stemMaterial(), b: stemMaterial() }, stub = [{ u: 0, v: 0 }, { u: 0, v: 0.1 }];
   // (Placeholder shapes, made by `shape`.)
-  const trunk = new THREE.Mesh(tube(stub), trunkMat), upper = new THREE.Mesh(tube(stub), trunkMat);
+  const trunk = new THREE.Mesh(tube(stub), trunkMaterial), upper = new THREE.Mesh(tube(stub), trunkMaterial);
   // The fork's knuckle: a brass ball in a collar, the branches leaving it sideways; a collar where the trunk leaves the
   // model, as the pedestals' rods sit in their seats.
-  const joint = new THREE.Group(), knuckle = new THREE.Mesh(new THREE.SphereGeometry(TREE.stem * 2.3, 18, 14), trunkMat);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(TREE.stem * 1.9, TREE.stem * 0.7, 10, 24), trunkMat);
+  const joint = new THREE.Group(), knuckle = new THREE.Mesh(new THREE.SphereGeometry(TREE.stem * 2.3, 18, 14), trunkMaterial);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(TREE.stem * 1.9, TREE.stem * 0.7, 10, 24), trunkMaterial);
   collar.position.y = -TREE.stem * 2.2; collar.rotation.x = Math.PI / 2;
   joint.add(knuckle, collar);
-  const foot = new THREE.Mesh(new THREE.TorusGeometry(TREE.stem * 1.7, TREE.stem * 0.6, 10, 24), trunkMat);
+  const foot = new THREE.Mesh(new THREE.TorusGeometry(TREE.stem * 1.7, TREE.stem * 0.6, 10, 24), trunkMaterial);
   foot.rotation.x = Math.PI / 2;
   group.add(foot);
   const branch = (m: THREE.Material) => new THREE.Mesh(tube(stub), m);
@@ -208,10 +207,10 @@ export function buildTreeStand(steps: number): TreeStand {
       once('unit price', [unit.price, unit.canPay], () => unitArt.redraw(p => drawRefitPrice(p, unit.price, unit.canPay)));
     } else if (priced) { priced = false; tornAt = lastT; }
     if (!next || !top) { growing = false; pending = null; return; }
-    // (On another stand, with a tree up: that one drops into its model first, then this one grows (the owner: one tree
-    // at a time); with none up, it grows at once.)
-    // (The same unit's tree measured again a little off, as it flies in place, is the same tree: the owner's bug of
-    // 2026-12-02, every press dropped it and grew it again.)
+    // (On another stand, with a tree up: that one drops into its model first, then this one grows (one tree at a
+    // time); with none up, it grows at once.)
+    // (The same unit's tree measured again a little off, as it flies in place, is the same tree: else every press
+    // drops it and grows it again.)
     const isElsewhere = isAnotherTree(view ? { asset: view.asset, at: group.position } : null, next.asset, top);
     if (isElsewhere && grow > 0.001) { pending = { next, top: top.clone(), picked }; growing = false; return; }
     if (isElsewhere) grow = 0;
@@ -240,7 +239,7 @@ export function buildTreeStand(steps: number): TreeStand {
       l.bezel.emissive.copy(look.rim ? RIM_GLOW : NO_GLOW);
       l.shutter.visible = look.shutter;
       once(`lens ${l.id.path}${l.id.k}`, [n.node.sign, look.glass, look.badge, look.rim], () => l.face.redraw(p => drawLens(p, n.node.sign, look)));
-      once(`tag ${l.id.path}${l.id.k}`, [next.asset, n.node.id, n.node.price, n.node.fielding, look.price, look.shutter, look.badge], () => { l.tagArt.redraw(p => { l.size = drawTag(p, l.id.path, tagName(next.asset, n.node.id), n.node.price, n.node.fielding ?? 0, look); }); sizeTag(l); });
+      once(`tag ${l.id.path}${l.id.k}`, [next.asset, n.node.id, n.node.price, n.node.fielding, look.price, look.shutter, look.badge], () => { l.tagArt.redraw(p => { l.size = drawLensTag(p, l.id.path, tagName(next.asset, n.node.id), n.node.price, n.node.fielding ?? 0, look); }); sizeTag(l); });
     }
     // The refit cap, once a path is chosen and the other has a node: under the closed path's first lens.
     refitGroup.visible = !!next.refit && !!next.paths.find(p => p.id === next.refit!.to)?.nodes.length;

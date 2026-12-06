@@ -13,7 +13,7 @@
 import type { MarkLayer, Pt } from '../render/marks/markLayer';
 import type { WeaponSpec } from '../rules/spec';
 import { offset, outlineOf, type Laid, type XY } from '../rules/pattern';
-import { appear, type MarkStyle } from './marks';
+import { appearedShare, type MarkStyle } from './marks';
 
 /** What the call's marks need of the view: a ground point on the screen, the ground's height, the metres a px covers. */
 interface CallContext {
@@ -42,7 +42,7 @@ function laneArea(w: WeaponSpec, laid: Laid, half: number): XY[] {
 }
 
 /** The call `call` added to `layer` in style `m`. */
-export function callMarks(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
+export function mountCallMarks(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
   const k = m.call, style = call.isMuted ? { ...m, call: { ...k, rgb: k.previewRgb, core: k.previewRgb, edge: k.edge * 1.5, fill: k.fill / 3, fillDense: k.fillDense / 3, area: k.area / 3 } } : m;
   if (m.call.shape === 'lane') lane(layer, c, style, call);
   else plain(layer, c, style, call);
@@ -64,7 +64,7 @@ function haloUnder(layer: MarkLayer, m: MarkStyle, call: CallMark, pts: XY[]): v
 
 /** A lane: area, edge, line and ticks on the ground; the impact marks, A and B, and the aim point on the screen. */
 function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
-  const { laid, weapon: w, alpha } = call, k = m.call, p = w.pattern, a = appear(m, `lane ${call.key}`), mpp = c.metresPerPx(lift(c, laid.start));
+  const { laid, weapon: w, alpha } = call, k = m.call, p = w.pattern, a = appearedShare(m, `lane ${call.key}`), mpp = c.metresPerPx(lift(c, laid.start));
   const end = offset(laid.start, laid.heading, laid.length, 0), isDrawn = laid.length > 0 && p.shape !== 'salvo';
   const area = laneArea(w, laid, Math.max(w.radius, BAND_PX * mpp));
   // The area's tint (its hatching's share of colour laid in with it), then its edge.

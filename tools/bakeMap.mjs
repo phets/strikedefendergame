@@ -1,17 +1,22 @@
-// The chapter map baked from the area's own data (a video game's chapter screen): the real place as a small vector
-// drawing, read by src/ui/outer/outerScreens.ts. From the chapter's area package (chapter.json `area`, under areas/):
-// the ground grid's heights as contour lines, its built-up cells, its sea and lakes, the road network's major and minor
-// roads, the rivers and streams. Run by hand when the area or the cut changes; its output is committed:
-//
-//   node src/ui/outer/maps/bakeMap.mjs [chapter [area patch]]       writes src/ui/outer/maps/<chapter>.svg and <chapter>.json
-//
-// (chapter: a folder of src/missions, geisa when none.) The cut is drawn 1172 x 570 units (the situation screen's
-// shape), north up, round its middle: Geisa's 4800 m wide round its patch's middle (a little west and north, so every
-// entry and the position lie well inside); another chapter's as its chapter.json `map` says ({ at: [x, y], width }, m
-// in the area's frame), else round its patch. Coordinates are whole units; a line shorter than a few units is left out.
-// Beside the drawing, <chapter>.json says where the cut lies (so a place of the area can be put on the drawing), where
-// the position held is, and for every entry of the chapter's missions the road from it to the position, as the columns
-// drive it (the shortest way over the network).
+/**
+ * The chapter map baked from the area's own data (a video game's chapter screen): the real place as a small vector
+ * drawing, read by src/ui/outer/outerScreens.ts. From the chapter's area package (chapter.json `area`, under areas/):
+ * the ground grid's heights as contour lines, its built-up cells, its sea and lakes, the road network's major and minor
+ * roads, the rivers and streams. Run by hand, from the repository's root, when the area or the cut changes; its output
+ * is committed:
+ *
+ *   node tools/bakeMap.mjs [chapter [area patch]]       writes src/ui/outer/maps/<chapter>.svg and <chapter>.json
+ *
+ * (chapter: a folder of src/missions, geisa when none.) The cut is drawn 1172 x 570 units (the situation screen's
+ * shape), north up, round its middle: Geisa's 4800 m wide round its patch's middle (a little west and north, so every
+ * entry and the position lie well inside); another chapter's as its chapter.json `map` says ({ at: [x, y], width }, m
+ * in the area's frame), else round its patch. Coordinates are whole units; a line shorter than a few units is left out.
+ * Beside the drawing, <chapter>.json says where the cut lies (so a place of the area can be put on the drawing), where
+ * the position held is, and for every entry of the chapter's missions the road from it to the position, as the columns
+ * drive it (the shortest way over the network).
+ *
+ * @module
+ */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 

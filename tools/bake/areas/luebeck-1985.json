@@ -9,7 +9,7 @@
     { "id": "patch-travemuende", "at": { "lat": 53.958, "lon": 10.879 }, "size": 2000, "farming": "strips", "church": { "lat": 53.9617, "lon": 10.8697 } },
     { "id": "patch-herrenbruecke", "at": { "lat": 53.9017, "lon": 10.7725 }, "size": 2000, "farming": "strips", "church": null }
   ],
-  "map": { "about": "The chapter map's cut (src/ui/outer/maps/bakeMap.mjs) until the chapter's file says its own: from the Herrenbrücke to the Trave mouth and Pötenitz, m in the area frame.", "at": [-2300, 0], "width": 17000 },
+  "map": { "about": "The chapter map's cut (tools/bakeMap.mjs) until the chapter's file says its own: from the Herrenbrücke to the Trave mouth and Pötenitz, m in the area frame.", "at": [-2300, 0], "width": 17000 },
   "bridge1985": {
     "about": "The Herrenbrücke (a bascule bridge, 1964, pulled down 2005-06 after the Herrentunnel opened beside it; Structurae: 53° 54' 6\" N, 10° 46' 21\" E): the tunnel's road is drawn as the bridge of 1985.",
     "tunnelName": "Herrentunnel",

@@ -95,7 +95,7 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     - `battleSetup.ts`: the battle's layers, `layBattle` (routes, spots, buildings, `?cash`), the models it loads,
       and `landedOf`.
     - `battleMemos.ts`: what is worked out from the battle and kept until it changes (forecasts, groups, trails,
-      bridges, fallen and staged buildings, unit shots). It uses `memoOn`: ask `holds(key)` and `keep` a new value
+      bridges, fallen and staged buildings, unit shots). It uses `createMemo`: ask `holds(key)` and `keep` a new value
       only when it doesn't hold, so no closure is made per frame.
     - `orderPanel.ts`: the `listenOrders` wiring.
     - `battleHud.ts`: the shelf, store, wave board, panels, stopwatch and motions, plus `update(hud)` each frame.

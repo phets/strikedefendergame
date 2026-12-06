@@ -17,7 +17,7 @@ import type { AaPose, MissilePose, Snapshot, Xyz } from '../contract/snapshot';
 const MUZZLE = 3;
 
 /** The air fields' maker: keeps each missile's last place (for its heading and climb) from frame to frame. */
-export function airSnapshot(heightAt: (x: number, y: number) => number) {
+export function createAirSnapshot(heightAt: (x: number, y: number) => number) {
   const last = new Map<string, { x: number; y: number; z: number; heading: number; climb: number }>();
   /** Where flight `id` is drawn now (z above sea level; src/game/drawnPass.ts), or null once it is gone. */
   const flightPlace = (s: Battle, id: string): Xyz | null => {

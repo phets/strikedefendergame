@@ -1,10 +1,10 @@
 /**
- * Ordering the asset, with no instruction text: the ground and the cursor say it (the owner's rule of 2026-11-25,
- * "think AAA, diegetic, spatial"). Everything here is drawn ON the ground (its points follow the terrain, projected):
+ * Ordering the asset, with no instruction text: the ground and the cursor say it (diegetic,
+ * spatial). Everything here is drawn ON the ground (its points follow the terrain, projected):
  *
  * - The cursor carries a ring on the ground: solid when the asset is ready ("you can strike here"); hollow and dim
  *   with a thin arc that fills as it rearms when it is not.
- * - Every footprint is fixed (src/rules/pattern.ts; the owner's option A, 2026-12-01). Before any press, with the asset
+ * - Every footprint is fixed (src/rules/pattern.ts). Before any press, with the asset
  *   ready, it follows the pointer, muted: its start under the pointer, running to the right along the screen (the
  *   screen is wider than tall). The press pins the start; dragging turns the footprint about it toward the pointer,
  *   never stretching it; the release orders it. A click with no drag orders it as it was shown.
@@ -22,7 +22,7 @@
  * ticks, its area hatched, its countdown in an amber window on the side with room; of several ordered calls one shows
  * its window, the others their seconds alone) is the style's: src/ui/marks.ts.
  *
- * Every mark is drawn in the three.js world (the owner's rule of 2026-11-28), its shapes in src/ui/callMarks.ts and
+ * Every mark is drawn in the three.js world, its shapes in src/ui/callMarks.ts and
  * src/ui/orderMarks.ts. Drawing and input only: the rules take the order (src/rules/order.ts orderStrike).
  *
  * This file holds what the page gives and takes (OrderContext, Aim, PassView) and wires the two halves: the pointer and
@@ -34,7 +34,7 @@ import type { WeaponSpec } from '../rules/spec';
 import { layPattern, outlineOf, type Laid, type XY } from '../rules/pattern';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { listenOrderInput } from './orderInput';
-import { orderView } from './orderView';
+import { createOrderView } from './orderView';
 import type { RefusedWhy } from './refusedMarks';
 
 /** A screen point. */
@@ -100,20 +100,20 @@ export interface Aim { laid: Laid; outline: XY[] | null; target: XY | null; inS:
  * where it comes in) with the vehicles that reach them, the hit points it would lose, whether it would be shot down,
  * the seconds to impact, and a guided weapon's launch point. */
 export interface PassView { from: XY; to: XY; heading: number;
-  /** Its path, a point every PATH_STEP m from where it comes in (straight, then its break's turn). */
+  /** Its path, a point every PATH_STEP_M from where it comes in (straight, then its break's turn). */
   path: XY[]; hot: { from: number; to: number; by: { id: string; at: XY }[] }[]; loss: number; isDown: boolean; impactIn: number; launch?: XY;
   /** The loss by kind of shooter, hit points (the rules' forecast: the guns' fire and the missiles', summing to `loss`). */
   lossBy?: { gun: number; missile: number } }
 
 /** The spacing of a pass's path points, m. */
-export const PATH_STEP = 20;
+export const PATH_STEP_M = 20;
 
 /** Listens for orders on `el`. Its marks are drawn in the world (src/render/marks), in the look of the style in use
  * (src/ui/marks.ts), in two parts each frame: `world(layer)` the calls' patterns and the passes in the air, first
  * (before the enemy's ghosts, which lie over them), and `over(layer)` last, over the rest: the countdowns, the cursor's
  * ring and chip, our own units under the call drawn, a guided weapon's target. */
 export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec, signal?: AbortSignal): { world(layer: MarkLayer): void; over(layer: MarkLayer): void; isDrawing(): boolean; aim(): Aim | null } {
-  const input = listenOrderInput(el, c, signal), view = orderView(c, weapon, input);
+  const input = listenOrderInput(el, c, signal), view = createOrderView(c, weapon, input);
   return {
     isDrawing: () => !!input.start,
     world: view.world,

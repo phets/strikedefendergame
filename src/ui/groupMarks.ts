@@ -17,7 +17,7 @@
  * @module
  */
 import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
-import { appear, type MarkStyle } from './marks';
+import { appearedShare, type MarkStyle } from './marks';
 import type { EnemyGroup } from './threat';
 import type { XY } from '../rules/pattern';
 
@@ -39,7 +39,7 @@ const DIAMOND = { fill: '46,0,0', fillAlpha: 0.72, edge: 2.8, drop: 1.6, dropDas
 
 /** Each group's marks for this frame added to `layer`, in style `m`: `picks` whether the weapon in hand picks one
  * vehicle (its forest stretches drawn as cover), `isDrawing` whether a call is being drawn (no diamond then). */
-export function groupMarks(layer: MarkLayer, c: GroupContext, groups: readonly EnemyGroup[], m: MarkStyle, picks: boolean, isDrawing: boolean, now: number = performance.now()): void {
+export function mountGroupMarks(layer: MarkLayer, c: GroupContext, groups: readonly EnemyGroup[], m: MarkStyle, picks: boolean, isDrawing: boolean, now: number = performance.now()): void {
   if (!m.enemy.group) return;
   for (const g of groups) groupMark(layer, c, g, m, picks, isDrawing, now);
 }
@@ -48,7 +48,7 @@ export function groupMarks(layer: MarkLayer, c: GroupContext, groups: readonly E
 function groupMark(layer: MarkLayer, c: GroupContext, g: EnemyGroup, m: MarkStyle, picks: boolean, isDrawing: boolean, now: number): void {
   const e = m.enemy, mid = { x: g.at.x, y: g.at.y, z: c.heightAt(g.at.x, g.at.y) + 1 }, q = c.project(mid);
   if (!q.isVisible || g.path.length < 2) return;
-  const a = appear(m, `group ${g.id}`, now), mpp = c.metresPerPx(mid), half = Math.max(GROUP.bandM, GROUP.bandPx * mpp);
+  const a = appearedShare(m, `group ${g.id}`, now), mpp = c.metresPerPx(mid), half = Math.max(GROUP.bandM, GROUP.bandPx * mpp);
   const { left, right, edge } = bandOf(g.path, half), n = left.length;
   const glow = m.glow > 0 ? 1 : 0, line: Ink = { rgb: e.rgb, alpha: e.bandAlpha * a, width: e.bandWidth, casing: m.casing, under: e.bandUnder, glow, whole: true, keep: true };
   const isHid = (k: number) => picks && !!g.covered?.[k] && !!g.covered[k + 1];

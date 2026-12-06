@@ -1,7 +1,7 @@
 /**
- * The next wave's sign in the world (a video game; the lead's brief of 2026-11-28 for #249: "a physical object at the
- * road's entry: a painted plate on a post, lit and depth-tested, with a minimum screen size; it swings up and folds as
- * now; the edge plate an overlay-scene 3D plate; the road chevrons in the world"). With no words:
+ * The next wave's sign in the world (a video game; a physical object at the road's entry: a painted plate on a post,
+ * lit and depth-tested, with a least size on the screen; the edge plate a 3D plate in the overlay scene; the road
+ * chevrons in the world). With no words:
  *
  * - **at the entry:** a square steel plate on a post beside the road, facing the camera and leaning back, its face
  *   printed (src/ui/waveFace.ts): the wave's kinds as unit symbols with their counts, the countdown on the time strip.
@@ -56,18 +56,18 @@ const CHEVRON = { rgb: '208,58,42' } as const;
 /** The pause's drain pushed back on the plate (the marks' `keep`, markNode.ts undrainSat and undrainGain): the gold
  * strip holds its gold while paused, when an early call is planned. */
 const UNDRAIN = { sat: uniform(1), gain: uniform(1) };
-/** `col` pushed against the pause's drain on the time strip only (its band, from uv; the rest of the plate drains with
+/** `colour` pushed against the pause's drain on the time strip only (its band, from uv; the rest of the plate drains with
  * the world, as steel does). */
-const kept = (col: THREE.Node<'vec3'>, q: THREE.Node<'vec2'>): THREE.Node<'vec3'> => {
-  const lum = dot(col, vec3(0.2126, 0.7152, 0.0722)), s = stripBox();
+const kept = (colour: THREE.Node<'vec3'>, q: THREE.Node<'vec2'>): THREE.Node<'vec3'> => {
+  const lum = dot(colour, vec3(0.2126, 0.7152, 0.0722)), s = stripBox();
   const inStrip = step(float(1 - s.y1), q.y).mul(step(q.y, float(1 - s.y0))).mul(step(float(s.x0), q.x)).mul(step(q.x, float(s.x1)));
-  // (Its saturation pushed no further than its colour stays in gamut: a channel pushed below 0 was clipped and the
-  // gold came out of the drain salmon.)
-  const least = col.x.min(col.y).min(col.z), k = UNDRAIN.sat.min(lum.div(lum.sub(least).max(1e-4)));
-  return mix(col, mix(vec3(lum, lum, lum), col, k).mul(UNDRAIN.gain), inStrip) as THREE.Node<'vec3'>;
+  // (Its saturation pushed no further than its colour stays in gamut: a channel pushed below 0 is clipped and turns
+  // the gold salmon.)
+  const least = colour.x.min(colour.y).min(colour.z), k = UNDRAIN.sat.min(lum.div(lum.sub(least).max(1e-4)));
+  return mix(colour, mix(vec3(lum, lum, lum), colour, k).mul(UNDRAIN.gain), inStrip) as THREE.Node<'vec3'>;
 };
 
-/** 3D Models' kit-steel sign (#281): its ground plate, its hinge (rotation.x 0 up, -pi/2 folded back), its painted
+/** 3D Models' kit-steel sign: its ground plate, its hinge (rotation.x 0 up, -pi/2 folded back), its painted
  * tube post with its clamp, its plate (bolts, worn edges, a dent) and its printable `face` (UV 0 to 1 over the square,
  * its worn albedo the print's ground). Origin at the post's foot, the face's middle 1.05 up, in the sign's units. */
 const FILE = new URL('../../packed/props/wavesign.glb', import.meta.url).href;
@@ -75,7 +75,7 @@ const FILE = new URL('../../packed/props/wavesign.glb', import.meta.url).href;
 /** The sign's parts, made once a page: its face's board, its world group (`root`, the plate swung on `swing`, the
  * file's hinge), its face (`plate`) and that face's square in its own frame (`square`), and its edge plate (`edge`, its
  * arrow). The world's build puts them in its warm-up (src/render/look/lookWorld.ts), so their pipelines are made in the
- * real chain before play: the printed plate built on its first frame froze the battle's start (135 ms). */
+ * real chain before play: the printed plate built on its first frame holds the battle's start (135 ms). */
 interface SignParts { board: PrintBoard; root: THREE.Group; swing: THREE.Object3D; plate: THREE.Mesh; square: THREE.Box3; edge: THREE.Group; edgePlate: THREE.Mesh; arrow: THREE.Mesh }
 let parts: Promise<SignParts> | undefined;
 /** The page's sign parts, loaded once. */
@@ -88,7 +88,7 @@ async function makeParts(): Promise<SignParts> {
   const was = plate.material as THREE.MeshStandardMaterial;
   // The face's print laid on its worn paint (the file's albedo), and a little light of its own: it reads in a
   // valley's shade.
-  // (The face's v runs up, as the print's square wants it, #286; a plane's too.)
+  // (The face's v runs up, as the print's square wants it; a plane's too.)
   const board = printBoard(128);
   /** The face's material, its print read at square point `q` (v up). */
   const printed = (q: THREE.Node<'vec2'>) => {
@@ -113,13 +113,13 @@ async function makeParts(): Promise<SignParts> {
 
 /** The sign (its page's `parts`, signParts) in `props` (the world's, View.props) and, off the screen, in `overlay`; its strip's presses in `host`;
  * `call()` asked for when the gold strip is pressed. */
-export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined, kinds: Readonly<Record<string, Kind>>, host: HTMLElement, call: () => void, signal: AbortSignal) {
+export function mountWaveSign(parts: SignParts, props: THREE.Group, overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined, kinds: Readonly<Record<string, Kind>>, host: HTMLElement, call: () => void, signal: AbortSignal) {
   const { board, root, swing, plate, square, edge, edgePlate, arrow } = parts;
   root.visible = edge.visible = false;
   props.add(root); overlay?.scene.add(edge);
-  const strip = stripButton(host, call, signal), button = strip.button;
+  const strip = addStripButton(host, call, signal), button = strip.button;
   // (`primed`: the sign drawn whole in the battle's first frame, before its timing starts: whatever its first draw
-  // still makes, it makes there, not in play (smoke:owner: 130 ms at 0.14 s).)
+  // still makes, it makes there, not in play (130 ms of it).)
   let up = 0, last = 0, primed = false;
   const v = new THREE.Vector3(), box: { x: number; y: number }[] = [];
   /** The edge plate's view and its metres a pixel (filled each frame). */
@@ -216,7 +216,7 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
 
 /** The strip's press: a plain button over it on the screen (hidden until placed), in `host`, calling `call` when
  * pressed until `signal` aborts; whether the pointer is over it (the strip shows the bonus then). */
-function stripButton(host: HTMLElement, call: () => void, signal: AbortSignal): { button: HTMLButtonElement; isHover(): boolean } {
+function addStripButton(host: HTMLElement, call: () => void, signal: AbortSignal): { button: HTMLButtonElement; isHover(): boolean } {
   const button = addHitButton(host, { call: 'early', sound: 'tile' }, { position: 'fixed', extra: 'display:none;z-index:3', onPress: call, signal });
   let isHover = false;
   button.addEventListener('pointerenter', () => { isHover = true; });
