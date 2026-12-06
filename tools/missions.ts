@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { makeArea, type Area, type AreaFile } from '../src/area/area';
 import balance from '../src/balance.json';
-import { lookBalance } from '../src/rules/spec';
+import { balanceForLook } from '../src/rules/spec';
 import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import { chase, play, type Strategy } from '../tests/support/bot';
@@ -30,7 +30,7 @@ import type { Chapter } from '../src/rules/chapter';
 import { ALL_CHAPTERS, CHAPTERS, MISSIONS, OUTER, TREES } from '../src/missions';
 import { withNode } from '../src/rules/trees';
 
-const SHIPPED = lookBalance(balance as unknown as Balance), LIMIT_S = 30 * 60;
+const SHIPPED = balanceForLook(balance as unknown as Balance), LIMIT_S = 30 * 60;
 const B: Balance = process.argv.includes('--nosmoke') ? { ...SHIPPED, types: Object.fromEntries(Object.entries(SHIPPED.types).map(([k, v]) => [k, { ...v, smoke: undefined }])) } : SHIPPED;
 const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) ?? 12), only = process.argv.slice(2).filter(a => !/^\d+$/.test(a) && !a.startsWith('--'));
 const SWAP = process.argv.includes('--bmp2') ? 'bmp2' : process.argv.includes('--btr80') ? 'btr80' : process.argv.includes('--uaz') ? 'uaz' : null;

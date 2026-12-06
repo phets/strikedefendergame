@@ -26,7 +26,7 @@ export function* backdrop(file: AreaFile, raw: Uint8Array, p: PatchFile, hole: n
   const cx = p.box.x0 + p.box.size / 2, cy = p.box.y0 + p.box.size / 2;
   const i0 = Math.max(0, Math.floor((cx - halfWidth - g.x0) / g.step)), i1 = Math.min(g.nx - 1, Math.ceil((cx + halfWidth - g.x0) / g.step));
   const j0 = Math.max(0, Math.floor((cy - halfWidth - g.y0) / g.step)), j1 = Math.min(g.ny - 1, Math.ceil((cy + halfWidth - g.y0) / g.step));
-  const w = i1 - i0 + 1, h = j1 - j0 + 1, pos = new Float32Array(w * h * 3), col = new Float32Array(w * h * 3), idx: number[] = [];
+  const w = i1 - i0 + 1, h = j1 - j0 + 1, pos = new Float32Array(w * h * 3), colour = new Float32Array(w * h * 3), index: number[] = [];
   for (let j = 0; j < h; j++, j % 8 === 0 ? yield : 0) for (let i = 0; i < w; i++) {
     const k = (j0 + j) * g.nx + i0 + i, v = j * w + i;
     pos.set([g.x0 + (i0 + i) * g.step, heights[k]! - 1.5, -(g.y0 + (j0 + j) * g.step)], 3 * v);
@@ -34,18 +34,18 @@ export function* backdrop(file: AreaFile, raw: Uint8Array, p: PatchFile, hole: n
     // A field's cell by a hash of its place (the grid's farmland has no fields of its own).
     const fi = Math.floor(x / FIELD.w + Math.floor(y / FIELD.h) * 0.37), fj = Math.floor(y / FIELD.h), hash = Math.abs(Math.sin(fi * 127.1 + fj * 311.7) * 43758.5453) % 1;
     c.setHex(cls === 1 ? FIELDS[Math.floor(hash * FIELDS.length)]! : BACKDROP_COLOR[cls] ?? BACKDROP_COLOR[0]!).convertSRGBToLinear();
-    col.set([c.r, c.g, c.b], 3 * v);
+    colour.set([c.r, c.g, c.b], 3 * v);
     const far = Math.hypot(x - cx, y - cy) > hole || Math.hypot(x + g.step - cx, y + g.step - cy) > hole;
-    if (i < w - 1 && j < h - 1 && far) idx.push(v, v + 1, v + w, v + 1, v + w + 1, v + w);
+    if (i < w - 1 && j < h - 1 && far) index.push(v, v + 1, v + w, v + 1, v + w + 1, v + w);
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setIndex(idx);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+  geometry.setIndex(index);
   yield;
-  yield* vertexNormalsInPieces(geo, a => new THREE.BufferAttribute(a, 3));
+  yield* vertexNormalsInPieces(geometry, a => new THREE.BufferAttribute(a, 3));
   // Mottled at a few tens of metres (meadows and crops are never one flat colour).
-  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
-  mat.colorNode = attribute<'vec3'>('color', 'vec3').mul(mx_noise_float(positionWorld.mul(0.025)).mul(0.14).add(mx_noise_float(positionWorld.mul(0.11)).mul(0.06)).add(1));
-  return new THREE.Mesh(geo, mat);
+  const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
+  material.colorNode = attribute<'vec3'>('color', 'vec3').mul(mx_noise_float(positionWorld.mul(0.025)).mul(0.14).add(mx_noise_float(positionWorld.mul(0.11)).mul(0.06)).add(1));
+  return new THREE.Mesh(geometry, material);
 }

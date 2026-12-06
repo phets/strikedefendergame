@@ -21,12 +21,12 @@ const FLASH = { s: 0.12, size: 1.6 } as const, SPLAT = { reach: 2.4, s: 0.8 } as
 export interface GroundSpot { x: number; y: number; t: number; seed: number; width: number; wet?: boolean }
 
 /** Instanced quads with a vec4 per instance (`aTint`), lying flat or turned to the camera. */
-function quads(scene: THREE.Scene, max: number, mat: THREE.MeshBasicNodeMaterial, isFlat: boolean, order: number) {
-  const geo = new THREE.PlaneGeometry(1, 1);
-  if (isFlat) geo.rotateX(-Math.PI / 2);
+function quads(scene: THREE.Scene, max: number, material: THREE.MeshBasicNodeMaterial, isFlat: boolean, order: number) {
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  if (isFlat) geometry.rotateX(-Math.PI / 2);
   const tint = new Float32Array(max * 4), attr = new THREE.InstancedBufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('aTint', attr);
-  const mesh = new THREE.InstancedMesh(geo, mat, max);
+  geometry.setAttribute('aTint', attr);
+  const mesh = new THREE.InstancedMesh(geometry, material, max);
   mesh.frustumCulled = false;
   mesh.count = 1;
   mesh.renderOrder = order;
@@ -67,10 +67,10 @@ function materials() {
 }
 
 /** The ground's marks and the flashes, added to `scene`; `heightAt` the drawn ground. */
-export function blastGround(scene: THREE.Scene, heightAt: HeightFn) {
+export function createBlastGround(scene: THREE.Scene, heightAt: HeightFn) {
   const mats = materials();
   const scorch = quads(scene, 256, mats.scorch, true, 5), splat = quads(scene, 256, mats.splat, true, 6), flash = quads(scene, 128, mats.flash, false, 13);
-  const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), toCam = new THREE.Vector3();
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), toCamera = new THREE.Vector3();
   /** A flat quad at (x, y), `rad` m in radius, laid on the ground's slope there, its tint. */
   const lay = (L: ReturnType<typeof quads>, x: number, y: number, rad: number, a: number, b: number, c: number, w: number) => {
     if (L.n >= L.max) return;
@@ -97,8 +97,8 @@ export function blastGround(scene: THREE.Scene, heightAt: HeightFn) {
       if (flashK + fireK > 0.003) lay(splat, b.x, b.y, D * SPLAT.reach, 1.2 * flashK + 1.5 * fireK, 0.85 * flashK + 0.45 * fireK, 0.4 * flashK + 0.06 * fireK, 1.2);
       if (withFlash && age < FLASH.s && flash.n < flash.max) {
         const f = age / FLASH.s, g = heightAt(b.x, b.y);
-        toCam.set(camera.position.x - b.x, camera.position.y - g, camera.position.z + b.y).normalize();
-        m.compose(p.set(b.x, g + D * 0.3, -b.y).addScaledVector(toCam, D), camera.quaternion, s.set(D * FLASH.size, D * FLASH.size, 1));
+        toCamera.set(camera.position.x - b.x, camera.position.y - g, camera.position.z + b.y).normalize();
+        m.compose(p.set(b.x, g + D * 0.3, -b.y).addScaledVector(toCamera, D), camera.quaternion, s.set(D * FLASH.size, D * FLASH.size, 1));
         flash.mesh.setMatrixAt(flash.n, m);
         const k = flash.n * 4, w = (1 - f) ** 1.5;
         flash.tint[k] = 4; flash.tint[k + 1] = 3.2; flash.tint[k + 2] = 2; flash.tint[k + 3] = w;

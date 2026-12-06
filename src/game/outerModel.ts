@@ -12,7 +12,7 @@ import type { Mission } from '../rules/mission';
 import { chapterStars, isChapterOpen, isMissionOpen, payOf, type Played, type Progress } from '../rules/progress';
 import { figureOf, isMet, targetOf, type Condition } from '../rules/stars';
 import type { Tally } from '../rules/tally';
-import { stateOf, treeViewOf, type TreeView, type UnitTree } from '../rules/trees';
+import { treeStateOf, treeViewOf, type TreeView, type UnitTree } from '../rules/trees';
 import { liveStars, plannedStars, type StarView } from './starView';
 
 /** A mission's tile on the chapter screen: its number in the chapter (from 1), whether it can be played, its star
@@ -74,7 +74,7 @@ export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chap
   // once the progress has it.)
   const offers = [...r.roster.start.map(id => ({ id, kind: 'start', price: 0 })), ...r.roster.offers].map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price }));
   const after = chapters[k + 1] ? { stars: chapterStars(g, c), need: r.nextChapterStars, isOpen: isChapterOpen(g, r, chapters, k + 1) } : null;
-  return { id: c.id, name: c.name ?? c.id.toUpperCase(), year: c.year ?? null, gate: r.nextChapterStars, currency: g.currency, missions: tiles, offers, stars: chapterStars(g, c), slots: tiles.reduce((n, t) => n + t.stars.length, 0), next: after, trees: trees.map(t => treeViewOf(t, stateOf(g, t), g.currency)) };
+  return { id: c.id, name: c.name ?? c.id.toUpperCase(), year: c.year ?? null, gate: r.nextChapterStars, currency: g.currency, missions: tiles, offers, stars: chapterStars(g, c), slots: tiles.reduce((n, t) => n + t.stars.length, 0), next: after, trees: trees.map(t => treeViewOf(t, treeStateOf(g, t), g.currency)) };
 }
 
 /** A condition on the result screen: its id (the glyph's key), its figure, its target, whether it was met, and

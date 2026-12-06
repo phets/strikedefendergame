@@ -46,8 +46,8 @@ const SMALL_HOUSE = 4.5;
 const HOUSES_PIECE = 4;
 /** How high a shed's or garage's walls stand, m (the map's top for them is often a house's guess). */
 const LOW_WALLS = { shed: 2.6, garage: 2.8 } as const;
-/** A storey's height to the eaves, m (a floor and its ceiling), and the roof's height at most over the walls' (the lead's
- * rule after the owner's question, "roofs all the way to the ground"). */
+/** A storey's height to the eaves, m (a floor and its ceiling), and the roof's height at most over the walls' (no roof
+ * reaches the ground). */
 const STOREY_EAVES = 2.9, ROOF_OVER_WALL = 1.5;
 /** The widest a house's pitch may be on a wide outline: 35° from 14 m across, 28° from 20 m. */
 const WIDE = [{ from: 20, pitch: 28 }, { from: 14, pitch: 35 }] as const;
@@ -74,22 +74,21 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     const given = list[n]!;
     // On the drawn ground: the walls from its lowest under the outline, the map's height kept over it.
     const f: Footprint = given.ground ? { ...given, base: given.ground.min, top: given.ground.min + (given.top - given.base) } : given;
-    const numbers = createRng(seed * 7919 + n), rnd = () => numbers.next(), { area } = ringArea(f.ring);
+    const numbers = createRng(seed * 7919 + n), random = () => numbers.next(), { area } = ringArea(f.ring);
     if (area < 4) continue;
     // By area, as trim.json's looks say; but a building of a garage's area as tall as a house is a small house (the
     // first pictures had such cottages as tall grey boxes).
     const byArea = LOOKS.find(l => area < l.below)!.look, box = orientedBox(f.ring);
     const look = byArea.name === 'garage' && f.top - f.base > SMALL_HOUSE ? LOOKS[2]!.look : byArea;
-    const wall = pick(look.walls, rnd), roof = pick(look.roofs, rnd);
+    const wall = pick(look.walls, random), roof = pick(look.roofs, random);
     // (Every house worn, none fresh: 0.55 to 0.95, the village study's B.)
-    B.house.wear = 0.55 + rnd() * 0.4;
-    // Each house starts its strips at its own place along them, so no two show the same patches and stains (the lead on
-    // step 6: the same cloud-shaped blotches on every house).
-    B.house.offset = rnd() * 30;
+    B.house.wear = 0.55 + random() * 0.4;
+    // Each house starts its strips at its own place along them, so no two show the same patches and stains.
+    B.house.offset = random() * 30;
     B.house.base = f.base;
     B.house.n = n;
     B.house.top = -Infinity;
-    B.house.tints = new Map([[wall, tintOf(trim, wall, rnd)], [roof, tintOf(trim, roof, rnd)]]);
+    B.house.tints = new Map([[wall, tintOf(trim, wall, random)], [roof, tintOf(trim, roof, random)]]);
     B.house.tints.set('roof_ridge', B.house.tints.get(roof)!);
     const rect = box.fill >= FILL;
     const kind = look.name + (rect ? '' : wings(f.ring, box) ? '_wings' : '_outline');
@@ -97,11 +96,11 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     const high = f.ground?.max ?? f.base;
     // Storeys: the old town's houses two; elsewhere two where the map's height says so (7 m and more), else one.
     const storeys = look.name === 'house' ? (f.oldTown || f.top - f.base >= 7 ? 2 : 1) : 1;
-    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip(plinthOf(look.name, !!f.oldTown, rnd)), terrace: strip('wall_concrete_block'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt, others: (x, y) => inside(x, y, n), far: level === 'far' };
+    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip(plinthOf(look.name, !!f.oldTown, random)), terrace: strip('wall_concrete_block'), opening, random, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt, others: (x, y) => inside(x, y, n), far: level === 'far' };
     const parts = rect ? [box] : wings(f.ring, box);
     ctx.parts = parts?.length ?? 0;
-    // Chimneys by the house's size (fewer, and mostly brick: the lead on step 6), on its largest wing only.
-    const flues = look.chimneys ? (area < 90 ? (rnd() < 0.7 ? 1 : 0) : area < 250 ? 1 : 2) : 0;
+    // Chimneys by the house's size (few, and mostly brick), on its largest wing only.
+    const flues = look.chimneys ? (area < 90 ? (random() < 0.7 ? 1 : 0) : area < 250 ? 1 : 2) : 0;
     if (parts) parts.forEach((part, k) => boxBuilding({ ...ctx, flues: k === 0 ? flues : 0 }, part, chimneys));
     else outlineBuilding(ctx);
     built.push({ look: look.name, storeys, edge: ctx.worst.edge, roofOverWall: ctx.worst.ratio, oldTown: !!f.oldTown, forms: ctx.worst.forms, dormerOverRidge: ctx.worst.dormerOverRidge, n, top: B.house.top, paint: { wall, roof, wallTint: B.house.tints.get(wall)!, roofTint: B.house.tints.get(roof)! } });
@@ -109,7 +108,7 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
   yield;
   return {
     position: B.pos.done(), normal: B.nrm.done(), tangent: B.tan.done(), rect: B.rect.done(),
-    tile: B.tile.done(), tint: B.tint.done(), info: B.info.done(), size: B.size.done(), index: B.idx.done(), chimneys, counts, built, feet: B.feet,
+    tile: B.tile.done(), tint: B.tint.done(), info: B.info.done(), size: B.size.done(), index: B.index.done(), chimneys, counts, built, feet: B.feet,
   };
 }
 
@@ -125,15 +124,14 @@ function boxBuilding(c: Ctx, given: ReturnType<typeof orientedBox>, chimneys: nu
     c.worst.forms.push('ridge turned: eaves to the street');
   }
   const { cx, cy, ux, uy } = box, L = box.length, W = box.width, vx = -uy, vy = ux;
-  // Each building its own pitch (±6°) and eaves (±0.4 m), so a row of alike buildings is no row of one roof (the lead on
-  // step 6).
+  // Each building its own pitch (±6°) and eaves (±0.4 m), so a row of alike buildings is no row of one roof.
   // The eaves by storeys over the highest ground (a barn's walls one tall storey), each building a little its own.
   const low = LOW_WALLS[c.look.name as keyof typeof LOW_WALLS];
-  const eaves = low ? c.high + low : c.high + PLINTH + (c.look.name === 'barn' ? 3.6 : c.storeys * STOREY_EAVES) + (c.rnd() - 0.5) * 0.5;
+  const eaves = low ? c.high + low : c.high + PLINTH + (c.look.name === 'barn' ? 3.6 : c.storeys * STOREY_EAVES) + (c.random() - 0.5) * 0.5;
   const wallH = eaves - c.high;
   // The pitch: the look's, each building its own (±6°), lower on a wide outline, and no steeper than keeps the roof
   // within ROOF_OVER_WALL × the walls' height.
-  let pitch = c.look.form === 'flat' ? 0 : c.look.pitch + (c.rnd() - 0.5) * 12;
+  let pitch = c.look.form === 'flat' ? 0 : c.look.pitch + (c.random() - 0.5) * 12;
   for (const w of WIDE) if (W >= w.from) { pitch = Math.min(pitch, w.pitch); break; }
   const run = c.look.form === 'gable' ? W / 2 : W;
   pitch = Math.min(pitch, (Math.atan((ROOF_OVER_WALL * wallH) / run) * 180) / Math.PI);
@@ -148,8 +146,8 @@ function boxBuilding(c: Ctx, given: ReturnType<typeof orientedBox>, chimneys: nu
   const G = (s: number, t: number, z = c.f.base) => [cx + ux * s + vx * t, cy + uy * s + vy * t, z];
   const corners = [G(-L / 2, -W / 2), G(L / 2, -W / 2), G(L / 2, W / 2), G(-L / 2, W / 2)];
   // Long walls (t = ∓W/2) and gable walls; the corners run anticlockwise, so each wall's outside is to its right.
-  const doorWall = Math.floor(c.rnd() * 2) * 2;
-  const forms = c.look.form === 'gable' ? roofPlan(who(box), sides, rise, c.rnd) : { half: -1, dormers: [], rules: [] };
+  const doorWall = Math.floor(c.random() * 2) * 2;
+  const forms = c.look.form === 'gable' ? roofPlan(who(box), sides, rise, c.random) : { half: -1, dormers: [], rules: [] };
   c.worst.forms.push(...forms.rules);
   for (let k = 0; k < 4; k++) {
     const a = corners[k]!, b = corners[(k + 1) % 4]!, isLong = k % 2 === 0, t = k === 0 ? -W / 2 : W / 2;
@@ -174,8 +172,8 @@ function boxBuilding(c: Ctx, given: ReturnType<typeof orientedBox>, chimneys: nu
   if (c.flues && c.look.form === 'gable') {
     // Near the ridge, apart along it; brick three times in four.
     for (let k = 0; k < c.flues; k++) {
-      const s = (c.flues === 1 ? (c.rnd() - 0.5) * 0.5 : k === 0 ? -0.3 : 0.3) * L, p = G(s, (c.rnd() - 0.5) * 0.8, at(0) - 0.3);
-      chimneys.push(p[0]!, p[1]!, p[2]!, Math.atan2(uy, ux), c.rnd() < 0.75 ? 0 : 1, c.B.house.n);
+      const s = (c.flues === 1 ? (c.random() - 0.5) * 0.5 : k === 0 ? -0.3 : 0.3) * L, p = G(s, (c.random() - 0.5) * 0.8, at(0) - 0.3);
+      chimneys.push(p[0]!, p[1]!, p[2]!, Math.atan2(uy, ux), c.random() < 0.75 ? 0 : 1, c.B.house.n);
     }
   }
 }

@@ -70,13 +70,13 @@ interface Piece {
   near: { t0: number; from: Xyz; side: -1 | 1; part: PartName } | null;
 }
 
-/** An instanced mesh of `geo` for the pieces, lit, coloured per instance. */
-function pieceMesh(scene: THREE.Scene, geo: THREE.BufferGeometry): THREE.InstancedMesh {
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0.2 });
+/** An instanced mesh of `geometry` for the pieces, lit, coloured per instance. */
+function pieceMesh(scene: THREE.Scene, geometry: THREE.BufferGeometry): THREE.InstancedMesh {
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0.2 });
   // (Hot at first: a glow by the instance's heat, 0 to 1, so the pieces read against the ground as they fly.)
-  geo.setAttribute('aHeat', new THREE.InstancedBufferAttribute(new Float32Array(DEBRIS.most), 1).setUsage(THREE.DynamicDrawUsage));
-  mat.emissiveNode = vec3(...HOT.glow).mul(attribute<'float'>('aHeat', 'float'));
-  const mesh = new THREE.InstancedMesh(geo, mat, DEBRIS.most);
+  geometry.setAttribute('aHeat', new THREE.InstancedBufferAttribute(new Float32Array(DEBRIS.most), 1).setUsage(THREE.DynamicDrawUsage));
+  material.emissiveNode = vec3(...HOT.glow).mul(attribute<'float'>('aHeat', 'float'));
+  const mesh = new THREE.InstancedMesh(geometry, material, DEBRIS.most);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(DEBRIS.most * 3), 3).setUsage(THREE.DynamicDrawUsage);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
@@ -89,7 +89,7 @@ function pieceMesh(scene: THREE.Scene, geo: THREE.BufferGeometry): THREE.Instanc
 
 /** The debris layer, added to `scene`; `heightAt` the drawn ground; `nearMisses` whether near misses are thrown (once
  * the wreck parts are loaded by `loadParts`: `ready`). */
-export function debris(scene: THREE.Scene, heightAt: HeightFn, nearMisses = false, loadParts: (scene: THREE.Scene) => Promise<WreckParts | null> = wreckParts, isWater: (x: number, y: number) => boolean = () => false) {
+export function createDebris(scene: THREE.Scene, heightAt: HeightFn, nearMisses = false, loadParts: (scene: THREE.Scene) => Promise<WreckParts | null> = wreckParts, isWater: (x: number, y: number) => boolean = () => false) {
   // Plates and clods (a squashed, stretched rough solid) and wheels (a short cylinder).
   const chunks = pieceMesh(scene, new THREE.DodecahedronGeometry(0.5, 0)), wheels = pieceMesh(scene, new THREE.CylinderGeometry(0.5, 0.5, 0.35, 10));
   // The near miss's wreck parts, loaded beside the rest (in the scene, hidden, before the loading's warm-up).
@@ -104,23 +104,23 @@ export function debris(scene: THREE.Scene, heightAt: HeightFn, nearMisses = fals
   // How many of the landed hits have been taken.
   let taken = 0;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s3 = new THREE.Vector3(), axis = new THREE.Vector3(), c = new THREE.Color();
-  const right = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3(), cam = new THREE.Vector3(), ndc = new THREE.Vector3();
+  const right = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3(), cameraAt = new THREE.Vector3(), ndc = new THREE.Vector3();
   let share: number = SHARE.full, last = NaN, lastNear = -Infinity, next = 0;
 
   /** A free piece of the pool, or null when all fly. */
-  const free = (): Piece | null => { for (let k = 0; k < pool.length; k++) { const pc = pool[(next + k) % pool.length]!; if (!pc.isOn) { next = (next + k + 1) % pool.length; return pc; } } return null; };
+  const free = (): Piece | null => { for (let k = 0; k < pool.length; k++) { const piece = pool[(next + k) % pool.length]!; if (!piece.isOn) { next = (next + k + 1) % pool.length; return piece; } } return null; };
 
   /** Throws one piece of `shape` (`colour`, size `size` m) from `at` at game time `t`, `seed` its variety, `speed` m/s. */
   const throwOne = (at: Xyz, t: number, seed: number, shape: 0 | 1, colour: readonly number[], sizeM: number, speed: number) => {
     let size = sizeM;
-    const pc = free();
-    if (!pc) return;
+    const piece = free();
+    if (!piece) return;
     const az = 2 * Math.PI * sineHash(seed, 1.3), out = speed * (0.35 + 0.65 * sineHash(seed, 2.7)), upV = speed * (0.6 + 0.8 * sineHash(seed, 3.1));
-    Object.assign(pc, { isOn: true, shape, x: at.x, y: at.y, z: at.z + 1, vx: Math.cos(az) * out, vy: Math.sin(az) * out, vz: upV, spin: 4 + 10 * sineHash(seed, 4.4), angle: 0, rest: NaN, isSmoky: sineHash(seed, 5.9) < DEBRIS.smoky, trailN: 0, laid: t, born: t, isHot: colour !== COLOUR.earth && sineHash(seed, 6.6) < HOT.share, near: null });
-    pc.ax = sineHash(seed, 6.1) - 0.5; pc.ay = sineHash(seed, 6.2) - 0.5; pc.az = sineHash(seed, 6.3) - 0.5;
+    Object.assign(piece, { isOn: true, shape, x: at.x, y: at.y, z: at.z + 1, vx: Math.cos(az) * out, vy: Math.sin(az) * out, vz: upV, spin: 4 + 10 * sineHash(seed, 4.4), angle: 0, rest: NaN, isSmoky: sineHash(seed, 5.9) < DEBRIS.smoky, trailN: 0, laid: t, born: t, isHot: colour !== COLOUR.earth && sineHash(seed, 6.6) < HOT.share, near: null });
+    piece.ax = sineHash(seed, 6.1) - 0.5; piece.ay = sineHash(seed, 6.2) - 0.5; piece.az = sineHash(seed, 6.3) - 0.5;
     size *= DEBRIS.scale;
-    if (shape === 1) { pc.sx = pc.sz = size; pc.sy = size; } else { pc.sx = size * (1.2 + sineHash(seed, 7.1)); pc.sy = size * (0.3 + 0.4 * sineHash(seed, 7.2)); pc.sz = size * (0.8 + 0.6 * sineHash(seed, 7.3)); }
-    colours.set(pc, colour);
+    if (shape === 1) { piece.sx = piece.sz = size; piece.sy = size; } else { piece.sx = size * (1.2 + sineHash(seed, 7.1)); piece.sy = size * (0.3 + 0.4 * sineHash(seed, 7.2)); piece.sz = size * (0.8 + 0.6 * sineHash(seed, 7.3)); }
+    colours.set(piece, colour);
   };
 
   /** A vehicle knocked out at `at`, at `t`: metal and wheels. */
@@ -147,26 +147,26 @@ export function debris(scene: THREE.Scene, heightAt: HeightFn, nearMisses = fals
   /** Throws the near miss's chunk from `at` at `t`, if it is time for one and the blast is near the screen's middle. */
   const nearMiss = (at: Xyz, t: number, camera: THREE.Camera) => {
     if (!nearMisses || !parts || t - lastNear < NEAR.every || !isCentral(at, camera)) return;
-    const pc = free();
-    if (!pc) return;
+    const piece = free();
+    if (!piece) return;
     lastNear = t;
     const side: -1 | 1 = sineHash(at.x, at.y) < 0.5 ? -1 : 1;
     const part = partOf(sineHash(at.y, at.x + t)), k = partScale(parts.sizes[part], NEAR.size * 1.3);
-    Object.assign(pc, { isOn: true, shape: 0, x: at.x, y: at.y, z: at.z + 2, vx: 0, vy: 0, vz: 0, spin: 7, angle: 0, rest: NaN, isSmoky: true, trailN: 0, laid: t, born: t, isHot: false, near: { t0: t, from: { ...at }, side, part } });
+    Object.assign(piece, { isOn: true, shape: 0, x: at.x, y: at.y, z: at.z + 2, vx: 0, vy: 0, vz: 0, spin: 7, angle: 0, rest: NaN, isSmoky: true, trailN: 0, laid: t, born: t, isHot: false, near: { t0: t, from: { ...at }, side, part } });
     // (The part at its own shape, scaled evenly so its longest side is the chunk's; glowing only at its torn edges: a
     // glow all over flattened a piece this large on the screen.)
-    pc.ax = 0.3; pc.ay = 0.8; pc.az = 0.5; pc.sx = pc.sy = pc.sz = k;
+    piece.ax = 0.3; piece.ay = 0.8; piece.az = 0.5; piece.sx = piece.sy = piece.sz = k;
     announceNearMiss({ passAt: t + NEAR.rise + (NEAR.ahead / NEAR.speed), side, from: { ...at } });
   };
 
-  /** The near miss's chunk `pc` at time `time`: false once it is gone. Its path is the camera's, so it never touches it. */
-  const flyNear = (pc: Piece, time: number, camera: THREE.Camera): boolean => {
-    const n = pc.near!, u = time - n.t0;
+  /** The near miss's chunk `piece` at time `time`: false once it is gone. Its path is the camera's, so it never touches it. */
+  const flyNear = (piece: Piece, time: number, camera: THREE.Camera): boolean => {
+    const n = piece.near!, u = time - n.t0;
     camera.matrixWorld.extractBasis(right, up, fwd);
     fwd.negate();
-    cam.setFromMatrixPosition(camera.matrixWorld);
+    cameraAt.setFromMatrixPosition(camera.matrixWorld);
     // The point ahead and to the side (three's frame), then on past the camera, NEAR.beside m to that side.
-    const ahead = p.copy(cam).addScaledVector(fwd, NEAR.ahead).addScaledVector(right, n.side * NEAR.side);
+    const ahead = p.copy(cameraAt).addScaledVector(fwd, NEAR.ahead).addScaledVector(right, n.side * NEAR.side);
     let x: number, y: number, z: number;
     if (u < NEAR.rise) {
       // Up out of the blast and over, toward the point ahead: a curve through a point high over the blast.
@@ -174,71 +174,71 @@ export function debris(scene: THREE.Scene, heightAt: HeightFn, nearMisses = fals
       x = (1 - f) ** 2 * a.x + 2 * f * (1 - f) * h.x + f * f * ahead.x; y = (1 - f) ** 2 * a.y + 2 * f * (1 - f) * h.y + f * f * ahead.y; z = (1 - f) ** 2 * a.z + 2 * f * (1 - f) * h.z + f * f * ahead.z;
     } else {
       // Straight past the camera at NEAR.speed: from the point ahead to one NEAR.beside m beside it, and on behind.
-      const d = (u - NEAR.rise) * NEAR.speed, by = s3.copy(cam).addScaledVector(right, n.side * NEAR.beside).sub(ahead).normalize();
+      const d = (u - NEAR.rise) * NEAR.speed, by = s3.copy(cameraAt).addScaledVector(right, n.side * NEAR.beside).sub(ahead).normalize();
       x = ahead.x + by.x * d; y = ahead.y + by.y * d; z = ahead.z + by.z * d;
       if (d > NEAR.ahead + 40) return false;
     }
-    pc.x = x; pc.y = -z; pc.z = y;
-    return Math.hypot(x - cam.x, y - cam.y, z - cam.z) > NEAR.hideM;
+    piece.x = x; piece.y = -z; piece.z = y;
+    return Math.hypot(x - cameraAt.x, y - cameraAt.y, z - cameraAt.z) > NEAR.hideM;
   };
 
-  /** Steps piece `pc` by `dt` s of game time: its flight, its bounce, its slide, its rest. */
-  const fly = (pc: Piece, dt: number, time: number) => {
-    const g = heightAt(pc.x, pc.y), lowest = g + pc.sy * 0.3;
-    if (Number.isNaN(pc.rest)) {
-      pc.vz -= DEBRIS.g * dt;
-      pc.x += pc.vx * dt; pc.y += pc.vy * dt; pc.z += pc.vz * dt;
-      pc.angle += pc.spin * dt;
-      if (pc.z > lowest) return;
-      pc.z = lowest;
+  /** Steps `piece` by `dtS` s of game time: its flight, its bounce, its slide, its rest. */
+  const fly = (piece: Piece, dtS: number, time: number) => {
+    const g = heightAt(piece.x, piece.y), lowest = g + piece.sy * 0.3;
+    if (Number.isNaN(piece.rest)) {
+      piece.vz -= DEBRIS.g * dtS;
+      piece.x += piece.vx * dtS; piece.y += piece.vy * dtS; piece.z += piece.vz * dtS;
+      piece.angle += piece.spin * dtS;
+      if (piece.z > lowest) return;
+      piece.z = lowest;
       // (On water it does not bounce or lie: it sinks at once, the owner's floating rocks of 2026-11-30.)
-      const wet = isWater(pc.x, pc.y);
+      const wet = isWater(piece.x, piece.y);
       // A bounce while it hits hard; else it slides and lies.
-      if (pc.vz < -5 && !wet) { pc.vz = -pc.vz * DEBRIS.bounce; pc.vx *= 0.6; pc.vy *= 0.6; pc.spin *= 0.6; return; }
-      pc.vz = 0;
-      pc.rest = wet ? time - DEBRIS.lie : time;
+      if (piece.vz < -5 && !wet) { piece.vz = -piece.vz * DEBRIS.bounce; piece.vx *= 0.6; piece.vy *= 0.6; piece.spin *= 0.6; return; }
+      piece.vz = 0;
+      piece.rest = wet ? time - DEBRIS.lie : time;
     }
-    const k = Math.max(0, 1 - DEBRIS.slide * dt);
-    pc.vx *= k; pc.vy *= k; pc.spin *= k;
-    pc.x += pc.vx * dt; pc.y += pc.vy * dt; pc.angle += pc.spin * dt;
-    pc.z = lowest - Math.max(0, time - pc.rest - DEBRIS.lie) / DEBRIS.sink * pc.sy;
-    if (time - pc.rest > DEBRIS.lie + DEBRIS.sink) pc.isOn = false;
+    const k = Math.max(0, 1 - DEBRIS.slide * dtS);
+    piece.vx *= k; piece.vy *= k; piece.spin *= k;
+    piece.x += piece.vx * dtS; piece.y += piece.vy * dtS; piece.angle += piece.spin * dtS;
+    piece.z = lowest - Math.max(0, time - piece.rest - DEBRIS.lie) / DEBRIS.sink * piece.sy;
+    if (time - piece.rest > DEBRIS.lie + DEBRIS.sink) piece.isOn = false;
   };
 
-  /** Lays piece `pc`'s smoke trail at `time` and adds its puffs (none within DEBRIS.clearM of the camera at `cam`). */
-  const smoke = (pc: Piece, time: number) => {
-    const tr = pc.trail, flying = Number.isNaN(pc.rest);
-    if (flying && time - pc.laid >= DEBRIS.every) {
-      if (pc.trailN === TRAIL_N) tr.copyWithin(0, 4);
-      const k = Math.min(pc.trailN, TRAIL_N - 1);
-      tr[k * 4] = pc.x; tr[k * 4 + 1] = pc.y; tr[k * 4 + 2] = pc.z; tr[k * 4 + 3] = time;
-      pc.trailN = Math.min(TRAIL_N, pc.trailN + 1); pc.laid = time;
+  /** Lays `piece`'s smoke trail at `time` and adds its puffs (none within DEBRIS.clearM of the camera at `cameraAt`). */
+  const smoke = (piece: Piece, time: number) => {
+    const tr = piece.trail, flying = Number.isNaN(piece.rest);
+    if (flying && time - piece.laid >= DEBRIS.every) {
+      if (piece.trailN === TRAIL_N) tr.copyWithin(0, 4);
+      const k = Math.min(piece.trailN, TRAIL_N - 1);
+      tr[k * 4] = piece.x; tr[k * 4 + 1] = piece.y; tr[k * 4 + 2] = piece.z; tr[k * 4 + 3] = time;
+      piece.trailN = Math.min(TRAIL_N, piece.trailN + 1); piece.laid = time;
     }
-    for (let k = 0; k < pc.trailN; k++) {
+    for (let k = 0; k < piece.trailN; k++) {
       const f = (time - tr[k * 4 + 3]!) / DEBRIS.trailS, x = tr[k * 4]!, y = tr[k * 4 + 1]!, z = tr[k * 4 + 2]!;
-      if (f >= 1 || f < 0 || Math.hypot(x - cam.x, z - cam.y, -y - cam.z) < DEBRIS.clearM) continue;
+      if (f >= 1 || f < 0 || Math.hypot(x - cameraAt.x, z - cameraAt.y, -y - cameraAt.z) < DEBRIS.clearM) continue;
       if (puffs.length >= PUFF_MOST) return;
       const pf = pool2[puffs.length]!;
-      pf.x = x; pf.y = y; pf.z = z; pf.f = f; pf.size = DEBRIS.puffM * (pc.near ? 2 : 1) * (0.6 + 1.4 * f);
+      pf.x = x; pf.y = y; pf.z = z; pf.f = f; pf.size = DEBRIS.puffM * (piece.near ? 2 : 1) * (0.6 + 1.4 * f);
       puffs.push(pf);
     }
   };
 
-  /** Writes piece `pc` into its mesh's instance `n`. */
-  const place = (mesh: THREE.InstancedMesh, n: number, pc: Piece, time: number) => {
-    q.setFromAxisAngle(axis.set(pc.ax, pc.ay, pc.az).normalize(), pc.angle);
-    m.compose(p.set(pc.x, pc.z, -pc.y), q, s3.set(pc.sx, pc.sy, pc.sz));
+  /** Writes `piece` into its mesh's instance `n`. */
+  const place = (mesh: THREE.InstancedMesh, n: number, piece: Piece, time: number) => {
+    q.setFromAxisAngle(axis.set(piece.ax, piece.ay, piece.az).normalize(), piece.angle);
+    m.compose(p.set(piece.x, piece.z, -piece.y), q, s3.set(piece.sx, piece.sy, piece.sz));
     mesh.setMatrixAt(n, m);
-    const col = colours.get(pc) ?? COLOUR.metal;
-    mesh.setColorAt(n, c.setRGB(col[0]!, col[1]!, col[2]!));
-    (mesh.geometry.getAttribute('aHeat') as THREE.InstancedBufferAttribute).array[n] = pc.isHot ? THREE.MathUtils.clamp(1 - (time - pc.born) / HOT.s, 0, 1) ** 2 : 0;
+    const colour = colours.get(piece) ?? COLOUR.metal;
+    mesh.setColorAt(n, c.setRGB(colour[0]!, colour[1]!, colour[2]!));
+    (mesh.geometry.getAttribute('aHeat') as THREE.InstancedBufferAttribute).array[n] = piece.isHot ? THREE.MathUtils.clamp(1 - (time - piece.born) / HOT.s, 0, 1) ** 2 : 0;
   };
 
-  /** The near miss's part `pc` drawn at `time`: its torn edges cooling from white-hot over its flight. */
-  const showNear = (pc: Piece, time: number) => {
-    q.setFromAxisAngle(axis.set(pc.ax, pc.ay, pc.az).normalize(), pc.angle);
-    m.compose(p.set(pc.x, pc.z, -pc.y), q, s3.set(pc.sx, pc.sy, pc.sz));
-    parts!.show(pc.near!.part, m, nearHeat(time - pc.near!.t0));
+  /** The near miss's part `piece` drawn at `time`: its torn edges cooling from white-hot over its flight. */
+  const showNear = (piece: Piece, time: number) => {
+    q.setFromAxisAngle(axis.set(piece.ax, piece.ay, piece.az).normalize(), piece.angle);
+    m.compose(p.set(piece.x, piece.z, -piece.y), q, s3.set(piece.sx, piece.sy, piece.sz));
+    parts!.show(piece.near!.part, m, nearHeat(time - piece.near!.t0));
   };
 
   return {
@@ -252,10 +252,10 @@ export function debris(scene: THREE.Scene, heightAt: HeightFn, nearMisses = fals
      * `camera`; `isPaused`: no near miss is thrown. */
     update(landed: readonly BurstPose[], units: readonly UnitPose[], time: number, camera: THREE.Camera, isPaused = false) {
       // (Game time gone back, a restart: what was seen and what flies are forgotten, so the new run's kills throw.)
-      if (time < last - 0.5 || landed.length < taken) { seenDead.clear(); taken = 0; for (const pc of pool) pc.isOn = false; lastNear = -Infinity; }
-      const dt = Number.isNaN(last) ? 0 : Math.min(0.1, Math.max(0, time - last));
+      if (time < last - 0.5 || landed.length < taken) { seenDead.clear(); taken = 0; for (const piece of pool) piece.isOn = false; lastNear = -Infinity; }
+      const dtS = Number.isNaN(last) ? 0 : Math.min(0.1, Math.max(0, time - last));
       last = time;
-      const isRunning = !isPaused && dt > 0;
+      const isRunning = !isPaused && dtS > 0;
       // (A vehicle knocked out afloat throws nothing: its blast's spray is all, and it sinks; dark plates over the sea
       // read as a cloud of rocks, the lead's 55 s picture, 2026-12-01.)
       for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) { seenDead.add(u.id); if (isWater(u.x, u.y)) continue; const at = { x: u.x, y: u.y, z: u.z }; kill(at, time); if (isRunning) nearMiss(at, time, camera); }
@@ -269,14 +269,14 @@ export function debris(scene: THREE.Scene, heightAt: HeightFn, nearMisses = fals
       }
       taken = landed.length;
       puffs.length = 0;
-      cam.setFromMatrixPosition(camera.matrixWorld);
+      cameraAt.setFromMatrixPosition(camera.matrixWorld);
       let nc = 0, nw = 0, isNearShown = false;
-      for (const pc of pool) {
-        if (!pc.isOn) continue;
-        if (pc.near) { if (!flyNear(pc, time, camera)) { pc.isOn = false; continue; } pc.angle += pc.spin * dt; } else fly(pc, dt, time);
-        if (!pc.isOn) continue;
-        if (pc.isSmoky) smoke(pc, time);
-        if (pc.near && parts) { showNear(pc, time); isNearShown = true; } else if (pc.shape === 1) place(wheels, nw++, pc, time); else place(chunks, nc++, pc, time);
+      for (const piece of pool) {
+        if (!piece.isOn) continue;
+        if (piece.near) { if (!flyNear(piece, time, camera)) { piece.isOn = false; continue; } piece.angle += piece.spin * dtS; } else fly(piece, dtS, time);
+        if (!piece.isOn) continue;
+        if (piece.isSmoky) smoke(piece, time);
+        if (piece.near && parts) { showNear(piece, time); isNearShown = true; } else if (piece.shape === 1) place(wheels, nw++, piece, time); else place(chunks, nc++, piece, time);
       }
       if (!isNearShown) parts?.hide();
       for (const [mesh, n] of [[chunks, nc], [wheels, nw]] as const) {

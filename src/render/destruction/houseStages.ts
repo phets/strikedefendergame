@@ -30,7 +30,7 @@ interface StageScene { damage(index: number, soot: number, heat: number): boolea
   hasFlames?(index: number): boolean }
 
 /** The damage stages, kept from frame to frame (the houses set, so each is cleared once it drops out). */
-export function houseStages(scene: StageScene) {
+export function createHouseStages(scene: StageScene) {
   const shown = new Set<number>(), signals: Signal[] = [], burning: { s: Signal; d: number }[] = [];
   return {
     /** The burning houses' smoke columns this frame (for the smoke layer). */

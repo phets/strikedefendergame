@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { aimsOf, layPattern, sizeOf, type Pattern } from '../src/rules/pattern';
+import { aimsOf, layPattern, patternSizeOf, type Pattern } from '../src/rules/pattern';
 import { createRng } from '../src/rules/rng';
 
 const at = { x: 100, y: 200 }, east = Math.PI / 2;
@@ -16,7 +16,7 @@ describe('every weapon has one fixed footprint; the drag sets only its direction
   it('lays a stick at its fixed spacing from the press, along the drag, however long the drag', () => {
     for (const end of [{ x: 120, y: 200 }, { x: 220, y: 200 }, { x: 1000, y: 200 }]) {
       const l = layPattern(stick, at, end, 0), pts = aimsOf(stick, l, createRng(1));
-      expect(l.length).toBe(sizeOf(stick));
+      expect(l.length).toBe(patternSizeOf(stick));
       expect(l.heading).toBeCloseTo(east, 9);
       expect(pts[0]!.x).toBeCloseTo(100, 6);
       expect(pts[1]!.x - pts[0]!.x).toBeCloseTo(10, 6);
@@ -24,7 +24,7 @@ describe('every weapon has one fixed footprint; the drag sets only its direction
   });
   it('makes a click the same footprint at the press, along the approach', () => {
     const l = layPattern(stick, at, at, east);
-    expect(l.length).toBe(sizeOf(stick));
+    expect(l.length).toBe(patternSizeOf(stick));
     expect(l.heading).toBe(east);
     const pts = aimsOf(stick, l, createRng(1));
     expect(dist(pts[0]!, at)).toBeCloseTo(0, 6);
@@ -53,7 +53,7 @@ describe('every weapon has one fixed footprint; the drag sets only its direction
     for (const a of balance.assets) {
       const keys = Object.keys(a.weapon.pattern);
       expect(keys.filter(k => /^(min|max)/.test(k)), a.id).toEqual([]);
-      expect(sizeOf(a.weapon.pattern as Pattern), a.id).toBeGreaterThanOrEqual(0);
+      expect(patternSizeOf(a.weapon.pattern as Pattern), a.id).toBeGreaterThanOrEqual(0);
     }
   });
 });

@@ -9,7 +9,7 @@
 import { paced } from '../../core/paced';
 import { areaTreesInPieces, woodsLine } from '../../trees/areaForest';
 import { canopyHullInPieces } from '../../trees/canopyHull';
-import { forest } from '../../trees/forest';
+import { createForest } from '../../trees/forest';
 import { roadClearanceInPieces } from '../../trees/roadClear';
 import { useScorch } from '../../trees/scorch';
 import { useSlopeShadeInPieces } from '../../trees/slopeShade';
@@ -38,7 +38,7 @@ export const woodsPart: WorldPart = {
       await paced(useSlopeShadeInPieces(grid), s.step);
       // (The woods and their ground scorched by the battle's bursts, the picture only: scorch.ts.)
       world.scorch = useScorch(p.box, woodsLine(grid));
-      const woods = await forest(renderer, t, TREE_FILES, (x, y) => groundAt(x, y));
+      const woods = await createForest(renderer, t, TREE_FILES, (x, y) => groundAt(x, y));
       world.woods = woods;
       await s.step?.();
       const hull = await paced(canopyHullInPieces(grid, play, 1.5, hullFrom), s.step);

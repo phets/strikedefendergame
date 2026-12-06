@@ -7,14 +7,14 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { SCORCH, scorchField, stamp, useScorch } from '../src/render/trees/scorch';
+import { SCORCH, createScorchField, stamp, useScorch } from '../src/render/trees/scorch';
 
 const BOX = { x0: 0, y0: 0, size: 400 };
-const at = (f: ReturnType<typeof scorchField>, x: number, y: number) => f.data[Math.floor(y / SCORCH.cell) * f.n + Math.floor(x / SCORCH.cell)]!;
+const at = (f: ReturnType<typeof createScorchField>, x: number, y: number) => f.data[Math.floor(y / SCORCH.cell) * f.n + Math.floor(x / SCORCH.cell)]!;
 
 describe('scorch', () => {
   it('stamps a soft disc: burnt at the middle, none past the reach', () => {
-    const f = scorchField(BOX);
+    const f = createScorchField(BOX);
     stamp(f, { x: 200, y: 200, radius: 20 });
     expect(at(f, 200, 200)).toBeGreaterThan(200);
     expect(at(f, 200 + 20 * SCORCH.reach + 8, 200)).toBe(0);
@@ -23,7 +23,7 @@ describe('scorch', () => {
 
   it('draws the same field from the same bursts', () => {
     const bursts = [{ x: 100, y: 120, radius: 15 }, { x: 110, y: 125, radius: 25 }, { x: 300, y: 50, radius: 10 }];
-    const a = scorchField(BOX), b = scorchField(BOX);
+    const a = createScorchField(BOX), b = createScorchField(BOX);
     for (const q of bursts) { stamp(a, q); stamp(b, q); }
     expect(Buffer.from(a.data).equals(Buffer.from(b.data))).toBe(true);
   });

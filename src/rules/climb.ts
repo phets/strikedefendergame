@@ -53,12 +53,12 @@ export function legAt(r: Route, along: number): number {
   return k;
 }
 
-/** How far along route `r` a vehicle at `along` m gets in `dt` s at road speed `speed`, m/s: each leg at its climb's
+/** How far along route `r` a vehicle at `along` m gets in `dtS` s at road speed `speed`, m/s: each leg at its climb's
  * share (`climb`) and, afloat, at `share` (src/rules/water.ts); before the start and past the end at the first and the
  * last leg's. */
-export function advanceClimbing(r: Route, along: number, o: { speed: number; share: number; dt: number; climb: number }): number {
+export function advanceClimbing(r: Route, along: number, o: { speed: number; share: number; dtS: number; climb: number }): number {
   const { speed, share, climb } = o;
-  let at = along, left = o.dt;
+  let at = along, left = o.dtS;
   if (speed <= 0) return along;
   for (let guard = 0; left > 0 && guard < 100000; guard++) {
     const k = legAt(r, at), afloat = r.water !== undefined && at < r.water;

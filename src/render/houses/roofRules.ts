@@ -75,7 +75,7 @@ export function ridgeTurns(b: Building, sides: readonly Side[]): boolean {
 
 /** The roof's ends (-1 a gable, 0 a hip, else a half-hip keeping that share of the rise), its dormers, and the rules
  * that gave them (for the counts). `rise` the main roof's rise over the eaves, m. */
-export function roofPlan(b: Building, sides: readonly Side[], rise: number, rnd: () => number): { half: number; dormers: DormerPlan[]; rules: string[] } {
+export function roofPlan(b: Building, sides: readonly Side[], rise: number, random: () => number): { half: number; dormers: DormerPlan[]; rules: string[] } {
   const rules: string[] = [], dormers: DormerPlan[] = [];
   if (b.look === 'barn') {
     const exposed = !b.oldTown && b.L * b.W < HALL && sides.every(s => s.gap >= EXPOSED);
@@ -99,12 +99,12 @@ export function roofPlan(b: Building, sides: readonly Side[], rise: number, rnd:
   }
   // A hip only where no wall dormer breaks the eaves (they keep a gable roof).
   if (!cross && !dormers.length && !row && free && b.L * b.W >= LARGE) {
-    half = rnd() < 0.5 ? 0 : HALF_HIP;
+    half = random() < 0.5 ? 0 : HALF_HIP;
     rules.push(half === 0 ? 'hip: large free-standing' : 'half-hip: large free-standing');
   }
   const streets = dormers.filter(d => d.kind === 'wall').map(d => d.side);
   if (!cross && b.parts === 1 && b.storeys >= 2 && rise >= ATTIC && streets.length < 2) {
-    const side = streets.length === 1 ? (-streets[0]! as -1 | 1) : gardenSide(sides, rnd), kind = rnd() < 0.5 ? 'roof' : 'windows';
+    const side = streets.length === 1 ? (-streets[0]! as -1 | 1) : gardenSide(sides, random), kind = random() < 0.5 ? 'roof' : 'windows';
     dormers.push({ kind, side, n: kind === 'roof' ? Math.min(2, Math.max(1, Math.floor(b.L / 6))) : b.L >= 10 ? 2 : 1 });
     rules.push(kind === 'roof' ? 'roof dormers: an attic room, garden side' : 'roof windows: an attic room, garden side');
   }
@@ -120,7 +120,7 @@ function towardRoad(sides: readonly Side[]): -1 | 1 {
 }
 
 /** The long side away from the roads (the garden); the seed between equals. */
-function gardenSide(sides: readonly Side[], rnd: () => number): -1 | 1 {
+function gardenSide(sides: readonly Side[], random: () => number): -1 | 1 {
   const a = sides[0]!.road, b = sides[2]!.road;
-  return a > b ? -1 : b > a ? 1 : rnd() < 0.5 ? -1 : 1;
+  return a > b ? -1 : b > a ? 1 : random() < 0.5 ? -1 : 1;
 }

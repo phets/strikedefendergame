@@ -4,7 +4,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { houseStages, stageLook } from '../src/render/destruction/houseStages';
+import { createHouseStages, stageLook } from '../src/render/destruction/houseStages';
 import type { StagePose } from '../src/contract/snapshot';
 
 // A video game's houses damaged short of their fall (src/render/destruction/houseStages.ts): the soot and fire each
@@ -29,7 +29,7 @@ describe('a house\'s damage stages', () => {
   });
 
   it('draws nothing before its time (a scrub back), cleans a house fallen or no longer staged, and smokes only the burning', () => {
-    const s = scene(), stages = houseStages(s);
+    const s = scene(), stages = createHouseStages(s);
     stages.sync([stage(1, 'damaged', 5), stage(2, 'burning', 5), stage(3, 'burning', 50)], new Set(), 20, { x: 0, y: 0 });
     expect(s.set.get(1)![0]).toBeGreaterThan(0); expect(s.set.get(2)![1]).toBe(1); expect(s.set.has(3)).toBe(false);
     expect(stages.signals.map(g => [g.x, g.z, g.isBurning])).toEqual([[200, 8, true]]);
@@ -39,7 +39,7 @@ describe('a house\'s damage stages', () => {
   });
 
   it('smokes the nearest eight burning houses only', () => {
-    const s = scene(), stages = houseStages(s);
+    const s = scene(), stages = createHouseStages(s);
     stages.sync(Array.from({ length: 10 }, (_, k) => stage(k, 'burning', 0)), new Set(), 10, { x: 900, y: 0 });
     expect(stages.signals.map(g => g.x)).toEqual([900, 800, 700, 600, 500, 400, 300, 200]);
   });

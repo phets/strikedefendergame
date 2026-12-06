@@ -32,12 +32,12 @@ export const LINK_SHARE = 0.25;
 
 /** How far along route `r` a vehicle at `along` m gets when it would get to `next` m on the road: slowed through the
  * route's slow stretch (its share of the speed there), at the same speed before and after it. */
-export function throughSlow(r: Route, along: number, next: number, dt: number): number {
+export function throughSlow(r: Route, along: number, next: number, dtS: number): number {
   const sl = r.slow;
-  if (!sl || next <= sl.from || along >= sl.to || dt <= 0) return next;
-  const speed = (next - along) / dt;
+  if (!sl || next <= sl.from || along >= sl.to || dtS <= 0) return next;
+  const speed = (next - along) / dtS;
   if (speed <= 0) return next;
-  let t = dt, at = along;
+  let t = dtS, at = along;
   if (at < sl.from) { t -= (sl.from - at) / speed; at = sl.from; }
   const inside = (sl.to - at) / (speed * sl.share);
   return t <= inside ? at + speed * sl.share * t : sl.to + speed * (t - inside);

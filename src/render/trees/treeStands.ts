@@ -1,5 +1,5 @@
 /**
- * The patch's trees drawn (the look trial's step 5): the 3D MODELS expert's six trees (assets/trees: spruce, beech and
+ * The patch's trees drawn: the six trees of assets/trees (spruce, beech and
  * oak in two shapes, each a `near` and a `middle` level, bark and leaves) instanced where the bake placed them
  * (tools/bake/trees.ts, trees.bin).
  *
@@ -9,7 +9,7 @@
  * - Wind: each vertex of the near level sways by its `_wind` attribute (x: how far out on the tree, squared; y: its
  *   branch's phase), a slow lean and a quicker flutter, each tree in its own phase. The middle level stands still: from
  *   beyond NEAR its sway is less than a pixel, and moved the leaves' cut across the pixels from frame to frame, a
- *   shimmer that at a few frames a second (the owner's laptop, rungs 1 and 2) was seen as the trees wobbling.
+ *   shimmer that at a few frames a second (a laptop, rungs 1 and 2) was seen as the trees wobbling.
  * - Shadows: every tree casts and receives (the sun's cascades, daylight.ts); a leaf passes some light on (THROUGH),
  *   so a crown's shade side is dark green, not black.
  *
@@ -22,7 +22,7 @@ import { slopeShadeAt } from './slopeShade';
 import { CHAR, charred, kept, scorchAt } from './scorch';
 import { BATTLE_LOOK, paintTree } from '../core/battleLook';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import { uploadUsed } from '../uploadUsed';
 import { sharedGeometry } from '../disposeScene';
 
@@ -33,7 +33,7 @@ const RECHOOSE = 4;
 /** The sway at a tree's top, m: the slow lean and the flutter. */
 const LEAN = 0.18, FLUTTER = 0.05;
 /** The light a leaf passes on (the sky's and the sun's through and around the crown), as a share of its own colour:
- * without it a crown's shade side was black (the lead's finding on step 5); a wood in shade is dark green. */
+ * without it a crown's shade side is black; a wood in shade is dark green. */
 export const THROUGH = vec3(0.3, 0.34, 0.27);
 
 /** One level of one tree: its meshes (bark, leaves), each with its geometry and material. */
@@ -51,7 +51,7 @@ function swaying(m: THREE.MeshStandardMaterial, isWindy: boolean): THREE.MeshSta
   out.name = m.name;
   // Leaves (alpha-tested cards): the light through them, unshadowed and soft.
   if (m.alphaTest > 0 && m.map) {
-    // The crown (3D MODELS' convention, assets/trees README): NORMAL is the crown's ellipsoid's (85 %), on both sides of
+    // The crown (the models' convention, assets/trees README): NORMAL is the crown's ellipsoid's (85 %), on both sides of
     // a card (three's back-face flip would turn half the cards dark), and _CROWN.w how deep the card sits in the crown.
     const leaf = texture(m.map, uv()), depth = attribute<'vec4'>('_crown', 'vec4').w;
     out.normalNode = normalViewGeometry;
@@ -63,7 +63,7 @@ function swaying(m: THREE.MeshStandardMaterial, isWindy: boolean): THREE.MeshSta
     out.emissiveNode = leaf.rgb.mul(THROUGH).mul(float(1).sub(depth.mul(0.7))).mul(float(1).sub(burnt));
     if (BATTLE_LOOK === 'painted') out.emissiveNode = vec3(0);
     // The cut firmer as the leaves' texture shrinks: its mips average the alpha down, and far crowns broke into
-    // speckles against the sky (the lead on step 4b). Each mip level below the first lifts the alpha a quarter.
+    // speckles against the sky. Each mip level below the first lifts the alpha a quarter.
     const size = m.map.image ? (m.map.image as { width: number }).width : 2048, d1 = dFdx(uv()).mul(size), d2 = dFdy(uv()).mul(size);
     const level = log2(max(dot(d1, d1), dot(d2, d2)).max(1e-8)).mul(0.5).max(0);
     out.opacityNode = leaf.a.mul(level.mul(0.25).add(1)).mul(kept(positionWorld, burnt));
@@ -84,7 +84,7 @@ const files = new Map<string, Promise<GLTF>>();
 /** The tree at `ref` (a packed file and its scene, `file.glb#1`), its levels' meshes with swaying materials. */
 export async function loadTree(ref: string): Promise<TreeFile> {
   const [url, n] = ref.split('#') as [string, string | undefined];
-  if (!files.has(url)) files.set(url, gltfLoader().loadAsync(url));
+  if (!files.has(url)) files.set(url, createGltfLoader().loadAsync(url));
   const gltf = await files.get(url)!, scene = gltf.scenes[Number(n ?? 0)] ?? gltf.scene, levels: Record<string, Level> = {};
   for (const name of ['near', 'middle']) {
     const cache = new Map<THREE.Material, THREE.Material>();

@@ -94,7 +94,7 @@ export function deckAt(decks: readonly Deck[], x: number, y: number): number | n
 }
 
 /** The bays of crossing `c`, turned so their +z faces upstream, and its ramps' and matting's meshes. */
-function layCrossing(c: Crossing, heightAt: HeightFn, isWater: (x: number, y: number) => boolean, paint: { grey: THREE.Material; mat: THREE.Material }) {
+function layCrossing(c: Crossing, heightAt: HeightFn, isWater: (x: number, y: number) => boolean, paint: { grey: THREE.Material; material: THREE.Material }) {
   const laid = layBays(c.line, isWater), out = { bays: [] as Placed[], meshes: [] as THREE.Mesh[], decks: [] as Deck[] };
   if (!laid.banks) return out;
   out.bays = laid.bays.map((b, k) => {
@@ -113,7 +113,7 @@ function layCrossing(c: Crossing, heightAt: HeightFn, isWater: (x: number, y: nu
 }
 
 /** A ramp from the head of `track` down to `bay`'s deck, and the matting laid along the track to the road's end. */
-function landing(track: Track, bay: Placed, heightAt: HeightFn, paint: { grey: THREE.Material; mat: THREE.Material }, decks: Deck[]): THREE.Mesh[] {
+function landing(track: Track, bay: Placed, heightAt: HeightFn, paint: { grey: THREE.Material; material: THREE.Material }, decks: Deck[]): THREE.Mesh[] {
   const bank = track[0]!, ux = Math.cos(bay.turn), uy = Math.sin(bay.turn), dir = Math.sign((bay.x - bank[0]) * ux + (bay.y - bank[1]) * uy) || 1;
   const endX = bay.x - dir * ux * BAY.length / 2, endY = bay.y - dir * uy * BAY.length / 2;
   const top = new THREE.Vector3(bank[0], heightAt(bank[0], bank[1]) + 0.1, -bank[1]), foot = new THREE.Vector3(endX, bay.z + BAY.freeboard, -endY);
@@ -124,10 +124,10 @@ function landing(track: Track, bay: Placed, heightAt: HeightFn, paint: { grey: T
   ramp.name = 'pontoon ramp';
   decks.push({ ax: bank[0], ay: bank[1], za: top.y, bx: endX, by: endY, zb: foot.y, half: RAMP.width / 2 });
   // (The engineers' matting from the ramp's head along the line to the road's end, where the detour leaves it.)
-  const mat = new THREE.Mesh(mattingGeometry(track, heightAt), paint.mat);
-  mat.receiveShadow = true;
-  mat.name = 'pontoon matting';
-  return [ramp, mat];
+  const material = new THREE.Mesh(mattingGeometry(track, heightAt), paint.material);
+  material.receiveShadow = true;
+  material.name = 'pontoon matting';
+  return [ramp, material];
 }
 
 /** The foam's material: broken streaks drifting with the battle's time `flow` (s), thinning in long patches. */
@@ -140,9 +140,9 @@ function foamMaterial(flow: THREE.Node<'float'>): THREE.Material {
 
 /** The pontoon bridges in `scene` on the ground `heightAt` (the drawn surface: the water's, over water). `sync` each
  * frame with the battle's crossings made for the game and its time. */
-export function pontoonBridges(scene: THREE.Scene, heightAt: HeightFn, isWater: (x: number, y: number) => boolean) {
+export function createPontoonBridges(scene: THREE.Scene, heightAt: HeightFn, isWater: (x: number, y: number) => boolean) {
   const grey = new THREE.MeshStandardNodeMaterial({ color: GREY, roughness: 0.85, metalness: 0.1, vertexColors: true });
-  const mat = new THREE.MeshStandardNodeMaterial({ color: MATTING, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardNodeMaterial({ color: MATTING, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
   const flow = uniform(0), foam = foamMaterial(flow);
   const group = new THREE.Group();
   group.name = 'pontoons';
@@ -171,7 +171,7 @@ export function pontoonBridges(scene: THREE.Scene, heightAt: HeightFn, isWater: 
   };
   const build = (crossings: readonly Crossing[]) => {
     for (const o of [...group.children]) { group.remove(o); (o as THREE.Mesh).geometry.dispose(); }
-    const laid = crossings.map(c => layCrossing(c, heightAt, isWater, { grey, mat })), bays = laid.flatMap(l => l.bays);
+    const laid = crossings.map(c => layCrossing(c, heightAt, isWater, { grey, material })), bays = laid.flatMap(l => l.bays);
     decks = laid.flatMap(l => l.decks);
     if (laid.length) group.add(...laid.flatMap(l => l.meshes));
     const bowed = bays.filter(b => b.isBowed), plain = bays.filter(b => !b.isBowed);
@@ -193,6 +193,6 @@ export function pontoonBridges(scene: THREE.Scene, heightAt: HeightFn, isWater: 
       if ((crossings ?? null) !== seen) { seen = crossings ?? null; build(crossings ?? []); }
       if (kinds.length && time !== lastT) { lastT = time; pose(time); }
     },
-    dispose() { for (const o of group.children) (o as THREE.Mesh).geometry.dispose(); for (const x of [grey, mat, foam]) x.dispose(); scene.remove(group); },
+    dispose() { for (const o of group.children) (o as THREE.Mesh).geometry.dispose(); for (const x of [grey, material, foam]) x.dispose(); scene.remove(group); },
   };
 }

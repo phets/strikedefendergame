@@ -11,7 +11,7 @@ import type { AssetSpec, WeaponSpec } from './spec';
 import type { Battle, Vehicle } from './state';
 import { isPickable, nearestVehicle, typeOf, vehiclePlace } from './vehicles';
 
-/** Whether the battle is lost: a position has fallen (any of them, the owner's choice). */
+/** Whether the battle is lost: a position has fallen (any of them). */
 export const isLost = (s: Battle): boolean => s.hold <= 0 || s.holds.some(h => h <= 0);
 
 /** Whether an aircraft asset has been shot down (gone for the mission). */
@@ -22,8 +22,7 @@ export const isReady = (s: Battle, a: AssetSpec, w?: WeaponSpec): boolean => !is
 
 /** The running vehicle a guided weapon `w` pressed at `at` takes: the nearest it could take (for one that takes only
  * anti-aircraft, the nearest anti-aircraft vehicle), or null when none runs or that one is under forest: then the press
- * is refused and nothing is fired, never handed to another in the open (the owner, 2026-12-02: "Refuse, fire
- * nothing"). */
+ * is refused and nothing is fired, never handed to another in the open. */
 export const guidedTarget = (s: Battle, at: XY, w?: WeaponSpec): Vehicle | null => {
   const v = nearestVehicle(s, at, w?.guided?.only === 'aa' ? q => !!typeOf(s.cfg, q).aa : undefined, true);
   return v && isPickable(s, v) ? v : null;
@@ -38,8 +37,7 @@ export const refusingVehicle = (s: Battle, at: XY, w: WeaponSpec): Vehicle | nul
   return v && !isPickable(s, v) ? v : null;
 };
 
-/** Why an order is refused (the owner, 2026-12-02: "no limiting rule without an in-world cue; silent refusals are
- * bugs"): the mission is lost; the asset is not ready (turning, rearming, inbound) or has no rounds of the weapon; its
+/** Why an order is refused (every limiting rule has its cue in the world; no refusal is silent): the mission is lost; the asset is not ready (turning, rearming, inbound) or has no rounds of the weapon; its
  * pick is a vehicle under forest (src/rules/cover.ts); its guided weapon has no running vehicle of its class (the
  * WEASEL takes only anti-aircraft); every one it could take is in smoke (src/rules/smoke.ts); a drop costs more than
  * the money in hand, or a team would find no free roof in its glide. */
@@ -67,8 +65,7 @@ export function refusalOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY): { 
 }
 
 /** The houses a drop by weapon `w` pressed at `at` plans its teams into: the free ones nearest the press, one a team
- * (the owner, 2026-11-29: "nearest houses to the click"; src/rules/ground.ts dropTargets, every team aimed at the
- * press), or null for a team with none in its reach. */
+ * (src/rules/ground.ts dropTargets, every team aimed at the press), or null for a team with none in its reach. */
 export function dropHouses(s: Battle, w: WeaponSpec & { drop: NonNullable<WeaponSpec['drop']> }, at: XY): (Spot | null)[] {
   const teams = w.pattern.shape === 'point' ? 1 : w.pattern.count;
   return dropTargets(s, s.cfg, Array.from({ length: teams }, () => at), w.drop, w.scatter);

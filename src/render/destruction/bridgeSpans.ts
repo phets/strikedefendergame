@@ -12,7 +12,7 @@
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import { boneClip, pose, type BoneClip } from './boneClip';
 import { settle } from './settle';
 import type { RoadSeg } from '../ground/hardEdges';
@@ -114,7 +114,7 @@ function ready(gltf: GLTF): THREE.Object3D {
 
 /** The bridges in `scene` from the bakes under `dir` (packed/landmarks); `paintRoad` leaves the road paint out under a
  * deck and corrects it round it. `sync` each frame with the battle's bridges, those down and its time. */
-export function bridgeSpans(scene: THREE.Scene, dir: string, paintRoad: (cut?: readonly RoadSeg[], add?: readonly RoadSeg[]) => void) {
+export function createBridgeSpans(scene: THREE.Scene, dir: string, paintRoad: (cut?: readonly RoadSeg[], add?: readonly RoadSeg[]) => void) {
   const group = new THREE.Group(), drawn = new Map<string, Drawn>();
   group.name = 'bridges';
   scene.add(group);
@@ -126,9 +126,9 @@ export function bridgeSpans(scene: THREE.Scene, dir: string, paintRoad: (cut?: r
     d.group.name = model.name;
     group.add(d.group);
     drawn.set(b.id, d);
-    void gltfLoader().loadAsync(`${dir}/${model.name}.glb`).then(g => { d.standing = ready(g); d.standing.visible = !d.shown; d.group.add(d.standing); }, e => console.warn(`bridges: ${model.name} did not load: ${String(e)}`));
+    void createGltfLoader().loadAsync(`${dir}/${model.name}.glb`).then(g => { d.standing = ready(g); d.standing.visible = !d.shown; d.group.add(d.standing); }, e => console.warn(`bridges: ${model.name} did not load: ${String(e)}`));
     for (const v of model.falls) {
-      void gltfLoader().loadAsync(`${dir}/${model.name}_collapse_${v}.glb`).then(g => {
+      void createGltfLoader().loadAsync(`${dir}/${model.name}_collapse_${v}.glb`).then(g => {
         d.bakes.set(v, g);
         const fall = readyFall(g, d.group);
         if (fall) d.falls.set(v, fall);

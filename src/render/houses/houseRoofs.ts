@@ -24,17 +24,17 @@ export function layDormers(c: Ctx, L: number, W: number, eaves: number, rise: nu
   // The walls' window axes (wallOpenings: windows about 1.2 m wide, 1.6 m apart), and n of them spread from the middle.
   const m = Math.max(1, Math.floor((L - 1.2) / 2.8)), axis = (j: number) => ((Math.min(m - 1, Math.round(((j + 0.5) * m) / n - 0.5)) + 0.5) * L) / m - L / 2;
   if (kind === 'windows') {
-    for (let k = 0; k < n; k++) out.push({ kind: 'window', picture: win, o: { s: axis(k), side, W, u: Math.min(W / 2 - 1.5, 1.6 + c.rnd()), w: 0.78, l: 1.1, eaves, tanP } });
+    for (let k = 0; k < n; k++) out.push({ kind: 'window', picture: win, o: { s: axis(k), side, W, u: Math.min(W / 2 - 1.5, 1.6 + c.random()), w: 0.78, l: 1.1, eaves, tanP } });
     return out;
   }
   if (kind === 'cross') {
     // A cross gable: a third to a half of the length, its ridge at least 0.6 m under the main one.
-    const width = Math.min(L * (0.36 + c.rnd() * 0.14), W * 0.85, (2 * (rise - 0.6)) / tanP);
-    if (width > 3) out.push({ kind: 'dormer', o: { s: (c.rnd() - 0.5) * (L - width) * 0.6, side, W, width, t0: 0, wallUp: 0, pitch, eaves, tanP, base: c.high + PLINTH, win: c.opening('window_shutters') } });
+    const width = Math.min(L * (0.36 + c.random() * 0.14), W * 0.85, (2 * (rise - 0.6)) / tanP);
+    if (width > 3) out.push({ kind: 'dormer', o: { s: (c.random() - 0.5) * (L - width) * 0.6, side, W, width, t0: 0, wallUp: 0, pitch, eaves, tanP, base: c.high + PLINTH, win: c.opening('window_shutters') } });
     return out;
   }
-  const wall = kind === 'wall', width = wall ? 2.6 + c.rnd() * 0.5 : 1.7 + c.rnd() * 0.3;
-  const wallUp = wall ? 1.5 + c.rnd() * 0.3 : 1.25, t0 = wall ? 0 : ROOF_DORMER_IN;
+  const wall = kind === 'wall', width = wall ? 2.6 + c.random() * 0.5 : 1.7 + c.random() * 0.3;
+  const wallUp = wall ? 1.5 + c.random() * 0.3 : 1.25, t0 = wall ? 0 : ROOF_DORMER_IN;
   for (let k = 0; k < n; k++) {
     if (eaves + t0 * tanP + wallUp + width / 2 > top - 0.35) continue;
     out.push({ kind: 'dormer', o: { s: axis(k), side, W, width, t0, wallUp, pitch: 45, eaves, tanP, base: c.high + PLINTH, win: wall ? c.opening('window_shutters') : win, fill: !wall } });

@@ -14,7 +14,7 @@
  * @module
  */
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import { ARCHETYPES, type Archetype, type BakeSize, type CollapsePiece } from './collapsePlan';
 import type { StagePose } from '../../contract/snapshot';
 
@@ -29,7 +29,7 @@ export type StagedBakes = Record<Archetype, Record<Side, GLTF>>;
 /** Every archetype's staged bakes under `dir` (`<archetype>_staged_<side>.glb`). */
 export async function loadStaged(dir: string): Promise<StagedBakes> {
   const entries = await Promise.all(ARCHETYPES.map(async name => {
-    const sides = await Promise.all(SIDES.map(s => gltfLoader().loadAsync(`${dir}/${name}_staged_${s}.glb`)));
+    const sides = await Promise.all(SIDES.map(s => createGltfLoader().loadAsync(`${dir}/${name}_staged_${s}.glb`)));
     return [name, Object.fromEntries(SIDES.map((s, k) => [s, sides[k]!])) as Record<Side, GLTF>] as const;
   }));
   return Object.fromEntries(entries) as StagedBakes;

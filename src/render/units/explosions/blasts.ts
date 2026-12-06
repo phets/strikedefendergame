@@ -15,9 +15,9 @@
 
 import * as THREE from 'three/webgpu';
 import { ktx2Loader } from '../../core/ktx2';
-import { blastGround, type GroundSpot } from './blastGround';
+import { createBlastGround, type GroundSpot } from './blastGround';
 import { BLAST_S, chunks, chunkTrails, column, core, dirtClods, dirtCloud, dirtCrown, embers, FIRES_S, fireball, groundFires, hotPuffs, sparks } from './blastLayers';
-import { fxShare, particleLayer, setFxFrame, type FxSpot } from './gpuFx';
+import { fxShare, createParticleLayer, setFxFrame, type FxSpot } from './gpuFx';
 import type { HeightFn } from '../../types';
 
 export { BLAST_S };
@@ -59,10 +59,10 @@ export const fireLight = (age: number, time: number) => (1 - Math.min(1, Math.ma
 interface BlastSpot extends GroundSpot { z: number; sparks?: number; keepsColumn?: boolean }
 
 /** The explosions' VFX, added to `scene`; `heightAt` the drawn ground; `sheets` the baked sheets (blastSheets). */
-export function blasts(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheets) {
-  const ground = blastGround(scene, heightAt);
+export function createBlasts(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheets) {
+  const ground = createBlastGround(scene, heightAt);
   const specs = { core: core(), hot: hotPuffs(), fire: fireball(sheets.fire), sparks: sparks(), chunks: chunks(), trails: chunkTrails(), crown: dirtCrown(), clods: dirtClods(), cloud: dirtCloud(sheets.smoke), column: column(sheets.smoke), embers: embers(), fires: groundFires(sheets.flame) };
-  const layers = Object.fromEntries(Object.entries(specs).map(([k, s]) => [k, particleLayer(scene, s)])) as Record<keyof typeof specs, ReturnType<typeof particleLayer>>;
+  const layers = Object.fromEntries(Object.entries(specs).map(([k, s]) => [k, createParticleLayer(scene, s)])) as Record<keyof typeof specs, ReturnType<typeof createParticleLayer>>;
   /** The layers drawn at the least level. */
   const layerList = Object.values(layers);
   const LEAST = new Set<keyof typeof specs>(['core', 'fire', 'sparks', 'crown', 'column']);

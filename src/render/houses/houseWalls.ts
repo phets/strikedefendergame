@@ -69,7 +69,7 @@ function wallOpenings(c: Ctx, P: (s: number, z: number) => number[], along: numb
     const Q = (ds: number, dz: number) => P(s + ds, z + dz).map((v, k) => v + off[k]!);
     c.B.poly([Q(-w, 0), Q(w, 0), Q(w, h), Q(-w, h)], out, along, o, [[0, 0], [1, 0], [1, 1], [0, 1]], false, true);
   };
-  const win = c.look.windows.length ? c.opening(pick(c.look.windows, c.rnd)) : null;
+  const win = c.look.windows.length ? c.opening(pick(c.look.windows, c.random)) : null;
   for (let st = 0; st < storeys; st++) {
     const sill = zp + st * STOREY + (c.look.name === 'barn' ? 1.6 : 0.9);
     if (!win || sill + win.heightMetres > top - 0.2) break;

@@ -44,20 +44,20 @@ function driveGeometry(drives: readonly Drive[], groundAt: HeightFn): THREE.Buff
 /** The drives' mesh: gravel, two darker wheel tracks, its edges dithered into the grass (alpha-hashed, so it stays in
  * the opaque pass). */
 export function driveRibbons(drives: readonly Drive[], groundAt: HeightFn): THREE.Mesh {
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
   const across = uv().x, grain = mx_noise_float(positionWorld.xz.mul(3.1)).mul(0.5).add(0.5), patch = mx_noise_float(positionWorld.xz.mul(0.35)).mul(0.5).add(0.5);
   // (The wheel tracks a quarter of the way in from each edge.)
   const track = smoothstep(float(0.12), float(0.03), abs(abs(across.sub(0.5)).sub(0.26)));
   const gravel = vec3(...RIBBON.gravel).mul(grain.mul(0.3).add(0.85)).mul(patch.mul(0.2).add(0.9));
-  mat.colorNode = mix(gravel, vec3(...RIBBON.track), track.mul(0.7));
+  material.colorNode = mix(gravel, vec3(...RIBBON.track), track.mul(0.7));
   // (The edges frayed: the grass grows over the last 15 % each side, unevenly.)
   const edge = abs(across.sub(0.5)).mul(2), fray = mx_noise_float(positionWorld.xz.mul(1.7)).mul(0.12);
-  mat.opacityNode = smoothstep(float(1), float(0.82), edge.add(fray));
-  mat.alphaHash = true;
-  mat.polygonOffset = true;
-  mat.polygonOffsetFactor = -2;
-  mat.polygonOffsetUnits = -2;
-  const mesh = new THREE.Mesh(driveGeometry(drives, groundAt), mat);
+  material.opacityNode = smoothstep(float(1), float(0.82), edge.add(fray));
+  material.alphaHash = true;
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = -2;
+  material.polygonOffsetUnits = -2;
+  const mesh = new THREE.Mesh(driveGeometry(drives, groundAt), material);
   mesh.name = 'drives';
   mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = false;
