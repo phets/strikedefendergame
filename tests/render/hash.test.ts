@@ -30,11 +30,14 @@ describe('the picture\'s seeded hashes', () => {
     expect(gridHash(42, 7)).toBe(0.8451269782017334);
   });
 
-  it('gridHash with no salt is the gun\'s two-number hash, bit for bit', () => {
-    for (let k = 0; k < 200; k++) {
-      const a = k * 7.31 - 500, b = k * k * 0.017 - 30;
-      const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-      expect(gridHash(a, b)).toBe(v - Math.floor(v));
+  it('each is its old copy\'s formula, bit for bit, over many inputs', () => {
+    const fract = (v: number) => v - Math.floor(v);
+    for (let k = 0; k < 500; k++) {
+      const a = k * 7.31 - 500, b = k * k * 0.017 - 30, c = (k % 13) - 4;
+      expect(sineHash(a, b)).toBe(fract(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453));
+      expect(sineHash3(a, b, c)).toBe(fract(Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453));
+      expect(gridHash(a, b, c)).toBe(fract(Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453));
+      expect(gridHash(a, b)).toBe(fract(Math.sin(a * 127.1 + b * 311.7) * 43758.5453));
     }
   });
 });
