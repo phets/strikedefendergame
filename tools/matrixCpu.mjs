@@ -115,19 +115,19 @@ try {
     };
     const row = { mission, struck, time: await page.evaluate(() => +window.__strike.time().toFixed(1)), draws: await page.evaluate(() => window.__strike.frameStats()?.draws ?? null) };
     // (Paused at one tick: still matrices on, off, on, off; then the clock at x1, the same.)
-    const read = async (on, isPlay) => {
+    const read = async on => {
       await page.evaluate(v => window.__strike.setStillMatrices(v), on);
       await page.waitForTimeout(1500);
       const pace = median(await paceOf()), census = await page.evaluate(() => window.__strike.matrixCensus()), profile = await profiled();
       return { on, pace, ...census, updateMatrixWorld: profile.inclusive.updateMatrixWorld, render: profile.inclusive.render, profile };
     };
     row.paused = [];
-    for (const on of ORDER) row.paused.push(await read(on, false));
+    for (const on of ORDER) row.paused.push(await read(on));
     await page.screenshot({ path: `${prefix}-${W}x${H}@${DPR}-${view}.png` });
     await page.keyboard.press('BracketLeft');
     await page.keyboard.press('KeyP');
     row.play = [];
-    for (const on of ORDER) row.play.push(await read(on, true));
+    for (const on of ORDER) row.play.push(await read(on));
     await page.keyboard.press('KeyP');
     await page.evaluate(() => window.__strike.setStillMatrices(true));
     const brief = list => list.map(r => `${r.on ? 'held' : 'moving'} pace ${r.pace} umw ${r.updateMatrixWorld} render ${r.render} objects ${r.objects} auto ${r.autoMatrix}`);
