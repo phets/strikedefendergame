@@ -68,6 +68,8 @@ export interface TableScene {
   treeUp(offer: string | null, picked: Pickable | null): void;
   /** The tree of the unit on shelf stand `offer` (null: none, the stand's unit has no tree). */
   treeOf(offer: string): TreeView | null;
+  /** The tree's state, this table's own: the stand whose tree is up (null: none) and the lens picked on it. */
+  treeState(): { at: string | null; picked: Pickable | null };
   /** Shelf stand `offer`'s tile (its offer, or its unit's own stand: shelfUnits.ts); null: no such stand. */
   standOf(offer: string): OfferTile | null;
   /** The stand whose tree is up and its turning group (its model), for the focus's frame; null with no tree up. */
@@ -381,6 +383,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate }, tree,
     treeUp(offer, pickedNode) { treeAt = offer; treePicked = pickedNode; showTree(lastModel); },
     treeOf: offer => treeOf(offer, lastModel),
+    treeState: () => ({ at: treeAt, picked: treePicked }),
     standOf: offer => standsOf(lastModel).find(q => q.id === offer) ?? null,
     treeStand: () => (treeAt && tree && tree.grown() > 0 ? shelf.get(treeAt)?.spin ?? null : null),
     show(next, pick, t) {

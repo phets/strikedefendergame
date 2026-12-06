@@ -57,13 +57,12 @@ import { EXAGGERATION } from './relief';
 import { buildRoom, UNLOCK, type Room } from './room';
 import { loadTableKit } from './tableArt';
 import { buildTable, type StartLamp, type TableScene } from './tableScene';
-import { isBuyable, isSame, neededFirst, pressOn, pressStand, type Pickable } from './treeLook';
-import { FOCUS } from './treeFocus';
+import { createTableTree } from './tableTree';
 import { BATTLE_FOV, focusOf, NEAR, onTable, overview, reliefFrame, roomShot, seatShot } from './tableShots';
 import { seatsOf } from './tableSeats';
 import { freeScene, steadyShadowKeys } from './sceneMemory';
 import { collectingPipelines, gpuIdle, nextNodeFrame } from '../../render/look/rendererInternals';
-import { LAMP, REACH, TABLE_BLUR, TILT, WORLD_FADE } from './tableUniforms';
+import { LAMP, REACH, TABLE_BLUR, WORLD_FADE } from './tableUniforms';
 import { buildChain } from './tableChain';
 import { installTableHook, tripsOf } from './tableHook';
 import { createCameraRig } from './cameraRig';
@@ -214,7 +213,6 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     for (const [id] of s.shelf) hitOver(s.shelf.get(id)!.hit, HIT_M.offer, { offer: id, sound: 'buy' });
     hitOver(s.start.hit, HIT_M.start, { smoke: 'start', sound: 'tile' });
     for (const h of s.tree?.hits ?? []) hitOver(h.at, HIT_M.lens, { ...h.data, sound: 'tile' });
-    treeAt = null; treePicked = null;
     s.treeUp(null, null);
     show(modelAt());
   };
@@ -286,87 +284,10 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   const rig = createCameraRig(camera, overview(camera.aspect, 0), () => now), { moveTo, jumpTo } = rig;
   const place = () => rig.place(busy, view === 'table');
 
-  // The upgrade tree: the shelf stand whose tree is up (null: none), and the lens or refit cap picked (the first press
-  // picks it, a second on the same buys it: treeLook.ts pressOn).
-  let treeAt: string | null = null, treePicked: Pickable | null = null;
-  /** The tree up now. */
-  const treeNow = () => (treeAt && s ? s.treeOf(treeAt) : null);
-  /** Each tree press's sound for what it does next: buy (picked, payable), pick (payable), or refused. */
-  const treeSounds = () => {
-    const v = treeNow();
-    for (const h of hitLayer.hits) {
-      const lens = h.el.dataset.lens;
-      if (!lens || !v) continue;
-      const [path, k] = lens.split(':'), what = { path, k: Number(k) } as Pickable;
-      h.el.dataset.sound = !isBuyable(v, what) ? 'refused' : isSame(treePicked, what) ? 'buy' : 'tile';
-    }
-  };
-  /** The tree of stand `offer` up (null: down), nothing picked. */
-  const treeUp = (offer: string | null) => { treeAt = offer; treePicked = null; s?.treeUp(offer, null); treeSounds(); standSounds(); };
-  /** A press on a lens or the refit cap of the tree up: picked, then bought. */
-  const pressTree = (el: HTMLElement) => {
-    const v = treeNow(), [path, k] = el.dataset.lens!.split(':'), what = { path, k: Number(k) } as Pickable;
-    if (!s || !v) return;
-    // (Refused: the tree stays as it is, the pick too; the lens shakes and the lens to buy first pulses, the press's
-    // sound the refused one: no words. The owner's bug of 2026-12-02.)
-    if (!isBuyable(v, what)) { s.tree?.refuse(what, neededFirst(v, what)); return; }
-    const r = pressOn(v, treePicked, what);
-    treePicked = r.picked;
-    const next = r.buy ? controls.buyTree?.(v.asset, r.buy, chapters[at]!.id) ?? null : null;
-    if (next) show(next);
-    s.treeUp(treeAt, treePicked);
-    treeSounds();
-  };
-  /** Each stand's sound for what a press does next: its tree up (tile), or, its unowned tree up, buying it (buy, or
-   * refused when too dear). */
-  const standSounds = () => {
-    for (const h of hitLayer.hits) {
-      const id = h.el.dataset.offer, o = id ? s?.standOf(id) : null;
-      if (!id || !o) continue;
-      h.el.dataset.sound = treeAt === id && !o.isHad ? (o.canBuy ? 'buy' : 'refused') : 'tile';
-    }
-  };
-  /** A press on shelf stand `offer`: its tree up (an unowned unit's all locked, its price at the foot); again, an owned
-   * unit's tree down, an unowned unit bought (pick-then-confirm). */
-  const pressShelf = (offer: string) => {
-    const o = s?.standOf(offer), r = pressStand(offer, treeAt, !!o?.isHad, !!s?.treeOf(offer), !!o?.canBuy);
-    if (r.up !== treeAt) treeUp(r.up);
-    if (r.buy) { const next = controls.buy(offer, chapters[at]!.id); if (next) show(next); }
-    standSounds();
-  };
-  /** The focus on the tree up (treeFocus.ts): its crown's and its stand's frames on the screen and its depth, the blur
-   * as far in as the tree has grown. */
-  const focusBox = new THREE.Box3(), corner = new THREE.Vector3(), inView = new THREE.Vector3();
-  /** The frame on the screen of box `b` (in `o`'s frame; none: `o`'s world bounds) into `into`, and its farthest view
-   * depth (m). */
-  const frameOf = (o: THREE.Object3D, into: THREE.Vector4, b?: THREE.Box3): number => {
-    if (!b) focusBox.setFromObject(o);
-    const box = b ?? focusBox;
-    let x0 = 1, y0 = 1, x1 = 0, y1 = 0, far = 0;
-    for (let k = 0; k < 8; k++) {
-      corner.set(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z);
-      if (b) corner.applyMatrix4(o.matrixWorld);
-      far = Math.max(far, -inView.copy(corner).applyMatrix4(camera.matrixWorldInverse).z);
-      corner.project(camera);
-      const u = (corner.x + 1) / 2, v = (1 - corner.y) / 2;
-      x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v);
-    }
-    into.set(x0, y0, x1, y1);
-    return far;
-  };
-  const focusTree = () => {
-    const grown = s?.tree?.grown() ?? 0, stand = s?.treeStand() ?? null;
-    FOCUS.amount.value = stand ? grown : 0;
-    // (The look's tilt-shift eased off while a tree is up: the tree rises into the frame's top, which it blurs; the
-    // focus blurs the rest.)
-    if (!busy) TABLE_BLUR.value = TILT.table * (1 - FOCUS.amount.value);
-    if (!stand || !s?.tree) return;
-    // (The crown's frame, from the standard lens up, and the unit's: the stands beside it on the shelf stay out of both.)
-    const crownFar = frameOf(s.tree.crown, FOCUS.crown.value, s.tree.crownBox), unitFar = frameOf(stand, FOCUS.unit.value);
-    FOCUS.far.value = Math.max(crownFar, unitFar) + 0.03;
-    // (For the pictures' checks: the focus's frames and depths.)
-    hook.focus = [...FOCUS.crown.value.toArray(), ...FOCUS.unit.value.toArray(), crownFar, unitFar];
-  };
+  // The upgrade tree's presses and focus (tableTree.ts); its state is the table's own (tableScene.ts treeState).
+  const tree = createTableTree({
+    scene: () => s, hitLayer, camera, controls, chapterId: () => chapters[at]!.id, show: next => show(next), isBusy: () => busy, hook,
+  });
 
   // What the presses do.
   /** Tells the outer loop the picked mission (its world built from then), once for each change. */
@@ -584,17 +505,17 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   root.addEventListener('click', e => {
     const hit = (e.target as Element).closest<HTMLElement>('[data-mission],[data-offer],[data-smoke="start"],[data-chapter],[data-lens]');
     if (busy) return;
-    if (hit?.dataset.lens) { pressTree(hit); return; }
-    if (hit?.dataset.offer) { pressShelf(hit.dataset.offer); return; }
+    if (hit?.dataset.lens) { tree.pressLens(hit); return; }
+    if (hit?.dataset.offer) { tree.pressStand(hit.dataset.offer); return; }
     // (With a tree up, any other press only drops it.)
-    if (treeAt) { treeUp(null); return; }
+    if (tree.at()) { tree.up(null); return; }
     if (!hit) { if (view === 'table') { focused = null; kept = null; moveTo(tableView()); } else if (view === 'seat') back(); return; }
     if (hit.dataset.chapter) toSeat(Number(hit.dataset.chapter));
     else if (hit.dataset.mission) { if (hit.dataset.mission === focused) start(focused); else pick(hit.dataset.mission); }
     else if (picked) start(picked);
   });
   bindKeys('table', tableKeys({
-    isLive: () => isDrawing && !busy, view: () => view, hasTree: () => !!treeAt, dropTree: () => treeUp(null), back,
+    isLive: () => isDrawing && !busy, view: () => view, hasTree: () => !!tree.at(), dropTree: () => tree.up(null), back,
     seatCount: () => seats.length, toSeat, picked: () => picked, missions: () => modelAt().missions, start,
   }));
   const show = (next: ChapterModel) => {
@@ -602,8 +523,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // (Every chapter's table: the funds on each one's plate are the company's.)
     tables.forEach((t, k) => { if (t && chapters[k]) t.show(all[chapters[k].id]!, k === at ? picked : nextOf(k), now); });
     room?.status(statusLines());
-    standSounds();
-    treeSounds();
+    tree.sounds();
   };
 
   // The frames.
@@ -639,7 +559,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     }
     fadedAt = performance.now();
     room.update(now);
-    focusTree();
+    tree.focus();
     if (!model && s && picked && asking !== picked && controls.isReady(picked) && controls.world && worldsOnTable) {
       const id = asking = picked;
       // (A place with no world to lay in lets a kept Start go: it dives into the relief, as it always did.)
@@ -783,7 +703,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   root.dataset.smoke = 'chapter';
   // (The checks' clock: the table's first frame, and the world laid into it (tools/smokeOwner.mjs).)
   window.__tableShownAt ??= performance.now();
-  hook.tree = () => ({ at: treeAt, grown: s?.tree?.grown() ?? 0, picked: treePicked ? `${treePicked.path}:${treePicked.k}` : null, refusedAt: s?.tree?.refusedAt() ?? NaN });
+  hook.tree = () => { const p = tree.picked(); return { at: tree.at(), grown: s?.tree?.grown() ?? 0, picked: p ? `${p.path}:${p.k}` : null, refusedAt: s?.tree?.refusedAt() ?? NaN }; };
   hook.builtMs = Math.round(performance.now() - startedAt);
   hook.ready = true;
 
