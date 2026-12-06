@@ -20,41 +20,34 @@
  *
  * @module
  */
-import { FAN, fanOut } from './flagFan';
 import * as THREE from 'three/webgpu';
-import type { ChapterModel, MissionTile, OfferTile } from '../../game/outerModel';
-import { openingCamera } from '../../game/opening';
-import type { CameraState } from '../../contract/snapshot';
-import { deskModel, loaded } from './deskModel';
-import { STAND_MODEL_OF } from '../../render/units/modelIds';
-import { positionsOf } from '../../rules/spec';
-import { routesOf } from '../../rules/state';
+import type { ChapterModel, OfferTile } from '../../game/outerModel';
+import { deskModel } from './deskModel';
 import type { Balance } from '../../rules/spec';
 import type { Chapter } from '../../rules/chapter';
-import { missionBalance, type Mission } from '../../rules/mission';
+import type { Mission } from '../../rules/mission';
 import { roadGraph } from '../../rules/roadGraph';
 import type { Road } from '../../area/area';
-import { box, face, FACE, hasGlyph, INK, legend, paint, pushButton, type Painted, type Pen } from './tableArt';
+import { box, face, FACE, INK, legend, paint, pushButton } from './tableArt';
 import { EXAGGERATION, makeRelief, nextFrame, type Relief } from './relief';
 import { buildTreeStand, type TreeStand } from './treeStand';
 import { lockedView, stepsOf, type Pickable } from './treeLook';
-import { aimParts, movingOf, spinParts, type Moving } from '../shelf/unitParts';
-import { AIM, FLY, holdPose, pose, REST } from '../shelf/shelfMotion';
+import { movingOf } from '../shelf/unitParts';
+import { FLY } from '../shelf/shelfMotion';
 import type { TreeView } from '../../rules/trees';
+import { BLINK_HZ, LAMP_DARK, LAMP_LIT, START_KEY, type StartLamp } from './startKey';
+import { balancesOf, GRAPHS, placesOf } from './chapterPlaces';
+import { drawMission, drawStatus, standingPlate } from './tablePlates';
+import { drawPennant, plantFlags, type Flag } from './tableFlags';
+import { layYarn } from './tableYarn';
+import { depotStand, dim, drawTag, hold, offerLook, RING, SHELF, standsOf, type Shelved } from './tableShelf';
+
+/** The names the table's other files and checks take from here (startKey.ts, chapterPlaces.ts). */
+export type { StartLamp } from './startKey';
+export { chapterPlaces } from './chapterPlaces';
 
 /** The table top's height and size, m; the relief's width and its middle's place on the table (z, toward the viewer). */
 export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } as const;
-/** The start key's size and place (x, z) on the table, m. */
-const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
-/** The shelf's middle (z), and the room its stands share along it (x from, x to), m: one stand per unit type (the owner,
- * 2026-11-30), centred in the frame, kept in from its sides so each one's upgrade tree rises above it on screen. */
-const SHELF = { z: 0.74, x0: -1.06, x1: 0.78 } as const;
-
-/** A mission's flag: its group (in the relief's frame), its pennant's painting, its pennant's middle (for the hit
- * area), its scale, and its roads to the position (in the relief's frame). */
-interface Flag { tile: MissionTile; group: THREE.Group; pennant: Painted; knob: THREE.Mesh; hit: THREE.Object3D; s: number; roads: THREE.CatmullRomCurve3[]; camera: CameraState | null }
-/** An offer on the shelf: its tile, the turning stand, its model, its stand's ring inlay, its tag and its lamp; when it was bought. */
-interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; ring: THREE.MeshStandardMaterial; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number; isGun: boolean; seat: number; parts: Moving | null; hold: number }
 
 /** The sand table's model, built: its group (to set on a table's frame), the relief, and what the screen reads and
  * moves. */
@@ -92,131 +85,6 @@ export interface TableScene {
   dressed(u: number): void;
 }
 
-/** The start key's lamp: its world not ready, ready, or a press kept until it is. */
-export type StartLamp = 'dark' | 'lit' | 'blink';
-
-/** The start lamp's colours: lit (cerise, the picked mission's), and dark (an unlit bulb). */
-const LAMP_LIT = new THREE.Color(2.2, 0.35, 0.9), LAMP_DARK = new THREE.Color(0.1, 0.07, 0.08);
-/** How often a kept press blinks the lamp, Hz: `slow` with the world's build just begun, quickening to `fast` as it
- * nears ready; from `near` ready on, its light `brighter` times as bright. */
-const BLINK_HZ = { slow: 1, fast: 5, near: 0.85, brighter: 1.7 } as const;
-
-/** Each area's road graph and each mission's routes on it, made once a page (src/rules/roadGraph.ts, battle.ts). */
-const GRAPHS = new Map<string, ReturnType<typeof roadGraph>>(), ROUTES = new Map<string, ReturnType<typeof routesOf>>();
-
-/** The walnut stands, the battle shelf's own (3D models' packed/props/stands.glb): the owner's "wood everywhere". */
-const STANDS = new URL('../../../packed/props/stands.glb', import.meta.url).href;
-/** The held pose of the unit whose upgrade tree is up (the battle shelf's pick, shelfMotion.ts holdPose). */
-const HELD = pose();
-/** The ring inlay's colours on a depot stand: near-black enamel, gold once the offer is bought. */
-const RING = { open: 0x0f0f0e, had: 0xa8842e } as const;
-
-/** A walnut stand for the depot, an aircraft's (with its short rod) or a gun's, standing on y = 0: the battle's parts
- * (the ammunition pips, the mourning band, the gun's shell rack) hidden; its ring inlay given a material of its own (the
- * table's, freed with it), to turn gold once bought. `seat`: the height its model stands at. */
-async function depotStand(isGun: boolean): Promise<{ stand: THREE.Object3D; ring: THREE.MeshStandardMaterial; seat: number }> {
-  const stand = (await loaded(STANDS)).getObjectByName(isGun ? 'stand_gun' : 'stand_air')!.clone(true);
-  stand.position.set(0, 0, 0);
-  // (Both stands' parts share their names in the file; three's loader makes the second's unique, "ring_1", "pip_2_1".)
-  const part = (name: string) => stand.children.find(o => o.name === name || o.name.startsWith(`${name}_`) && /^\d+$/.test(o.name.slice(name.length + 1)))!;
-  stand.traverse(o => {
-    if (/^(pip_\d|band|rack|shell_\d)(_\d+)?$/.test(o.name)) o.visible = false;
-    if ((o as THREE.Mesh).isMesh) o.castShadow = true;
-  });
-  const inlay = part('ring') as THREE.Mesh, ring = (inlay.material as THREE.MeshStandardMaterial).clone();
-  // (Kept where the table's freeing finds the copies it made of a model file's materials: sceneMemory.ts `freeScene`.)
-  inlay.material = ring; (inlay.userData as { dark?: THREE.Material }).dark = ring;
-  return { stand, ring, seat: part('seat').position.y };
-}
-
-/** The model, the short name and the unit type (its asset row's id: its upgrade tree's) of stand `o`. */
-function offerLook(o: OfferTile): { model?: string; name: string; unit: string } {
-  const unit = o.id, model = STAND_MODEL_OF[unit];
-  return { ...(model ? { model } : {}), name: unit.replace(/-/g, ' ').toUpperCase(), unit };
-}
-
-/** The shelf's stands of model `m`: one per unit type, the chapter's start then its shop's (outerModel.ts). */
-const standsOf = (m: ChapterModel): OfferTile[] => m.offers;
-
-/** A pennant's painting: its number, its name, its stars; on blue, cerise or grey, a padlock while locked. */
-function drawPennant(p: Pen, t: MissionTile, picked: boolean): void {
-  const ground = !t.isOpen ? '#6d6c63' : picked ? INK.cerise : INK.blue, ink = '#fbf6e6', h = p.h;
-  p.ground(ground, 0.12, t.n + 3);
-  p.text(`${t.n}`, h * 0.12, h * 0.52, h * 0.78, ink, FACE.num);
-  p.text(t.name === `${t.n}` ? '' : t.name.toUpperCase(), h * 0.64, h * 0.31, h * 0.4, ink, FACE.name, 'left', { most: p.w - h * 0.74 });
-  if (!t.isOpen) p.glyph('lock', h * 0.98, h * 0.73, h * 0.36, ink);
-  else t.stars.forEach((s, k) => p.star(h * 0.82 + k * h * 0.44, h * 0.73, h * 0.17, s, picked ? '#fff3b0' : INK.gold, ink));
-}
-
-/** The status plate: the place and its year, the funds' glass, the chapter's stars with its gate. `funds` the figure
- * the glass shows now (it counts toward the model's). */
-function drawStatus(p: Pen, m: ChapterModel, place: string, funds: number): void {
-  p.ground('#4c5136', 0.1, 9);
-  p.text(place, 52, 112, 150, INK.light, FACE.name, 'left', { most: 600 });
-  if (m.year) p.text(`${m.year}`, p.w - 52, 118, 96, INK.light, FACE.num, 'right');
-  p.line(40, 214, p.w - 40, 214, 'rgba(0,0,0,.4)', 4);
-  p.rect(52, 250, p.w - 104, 220, '#07100c', 18);
-  p.g.strokeStyle = '#1e2118'; p.g.lineWidth = 10; p.g.strokeRect(52, 250, p.w - 104, 220);
-  p.glyph('currency', 150, 360, 130, INK.phos, 14);
-  p.text(`${funds}`, p.w - 90, 366, 190, INK.phos, FACE.num, 'right', { glow: 16 });
-  p.line(40, 510, p.w - 40, 510, 'rgba(0,0,0,.4)', 4);
-  // Every star the chapter has to give, in rows of six; after the gate's count a red bar and a padlock (none once the
-  // next chapter is open).
-  const per = 6, gateShown = m.gate < m.slots && !m.next?.isOpen, at = (k: number) => [96 + (k % per) * 100, 610 + Math.floor(k / per) * 120] as const;
-  for (let k = 0; k < m.slots; k++) { const [x, y] = at(k); p.star(x, y, 42, k < m.stars, INK.gold, 'rgba(235,230,208,.55)'); }
-  if (gateShown) { const [x, y] = at(m.gate); p.line(x - 50, y - 52, x - 50, y + 52, INK.red, 10); p.glyph('lock', x - 50, y - 82, 46, INK.red); }
-  p.text(`${m.stars}/${m.next ? m.next.need : m.slots}`, p.w - 48, 668, 112, INK.light, FACE.num, 'right', { most: 300 });
-}
-
-/** The mission plate: the mission's number, name and stars on paper, its three stars said below (lamp lit once got). */
-function drawMission(p: Pen, t: MissionTile | undefined): void {
-  p.ground('#4c5136', 0.1, 5);
-  if (!t) return;
-  p.rect(40, 36, p.w - 80, 190, '#d9d0b4', 10);
-  p.text(`${t.n}`, 62, 132, 150, INK.dark, FACE.num);
-  p.text(t.name === `${t.n}` ? '' : t.name.toUpperCase(), 170, 92, 76, INK.dark, FACE.name, 'left', { most: p.w - 230 });
-  t.stars.forEach((s, k) => p.star(196 + k * 80, 172, 28, s, '#b8860b', INK.dark));
-  p.line(40, 262, p.w - 40, 262, 'rgba(0,0,0,.4)', 4);
-  t.starViews.slice(0, 3).forEach((v, k) => {
-    const y = 290 + 170 * (k + 0.5), picto = hasGlyph(v.picto) ? v.picto : hasGlyph(`cond-${v.picto}`) ? `cond-${v.picto}` : 'cond-position';
-    p.lamp(94, y, 29, v.state === 'failed' ? INK.red : INK.phos, v.state !== 'open');
-    p.glyph(picto, 206, y, 120, INK.light);
-    p.text(v.label, 290, y + 4, 78, INK.light, FACE.name, 'left', { most: 330 });
-    p.text(v.target, p.w - 56, y + 4, 74, INK.light, FACE.num, 'right', { most: 300 });
-  });
-}
-
-/** An offer's tag: its name and its price, red when too dear; a green tick once bought. */
-function drawTag(p: Pen, o: OfferTile, k: number): void {
-  const look = offerLook(o), ink = o.isHad || o.canBuy ? INK.dark : INK.red;
-  p.ground('#e3d9bc', 0.08, k + 11);
-  p.text(look.name, 22, 62, 78, INK.dark, FACE.name, 'left', { most: 520 });
-  if (o.isHad) { p.glyph('tick', p.w - 84, 132, 120, INK.green); p.g.strokeStyle = INK.green; p.g.lineWidth = 9; p.g.beginPath(); p.g.arc(p.w - 84, 130, 66, 0, 7); p.g.stroke(); }
-  else p.text(`${o.price}`, p.w - 24, 142, 118, ink, FACE.num, 'right');
-}
-
-/** A plate standing on the table: olive metal with thickness, leaning back on a prop, its painted face (and what
- * shines on it). */
-function standingPlate(w: number, h: number, lit: THREE.Texture, glow?: THREE.Texture): THREE.Group {
-  const g = new THREE.Group(), body = box(w, h, 0.028, 0x4c5136, { rough: 0.7, metal: 0.25, r: 0.008 });
-  const front = face(w * 0.96, h * 0.96, lit), prop = box(0.03, h * 0.8, 0.03, 0x2a2c22);
-  body.position.y = front.position.y = h / 2;
-  front.position.z = 0.0145;
-  prop.position.set(0, h * 0.38, -0.11); prop.rotation.x = 0.45;
-  g.add(body, front, prop);
-  if (glow) { const shine = face(w * 0.96, h * 0.96, glow, 1.1); shine.position.set(0, h / 2, 0.0155); g.add(shine); }
-  return g;
-}
-
-/** Each mission's balance in chapter `c` (its positions, entries), by the mission's id. */
-function balancesOf(c: Chapter, missions: Readonly<Record<string, Mission>>, b: Balance): Map<string, Balance> {
-  return new Map(c.missions.flatMap(id => (missions[id] ? [[id, missionBalance(b, missions[id]!, [])] as const] : [])));
-}
-/** The places a chapter's relief must hold: its missions' entries and positions (m, the area's frame). */
-const placesOf = (balances: Map<string, Balance>): [number, number][] => [...balances.values()].flatMap(q => [...q.entries, ...positionsOf(q).map(p => [p.x, p.y] as [number, number])]);
-/** The places chapter `c`'s relief must hold (the map room's far tables cut theirs round the same). */
-export const chapterPlaces = (c: Chapter, missions: Readonly<Record<string, Mission>>, b: Balance): [number, number][] => placesOf(balancesOf(c, missions, b));
-
 /** The sand table of chapter `c` (its missions in `missions`, the table `b` they are laid over) drawn first with
  * model `m`. */
 export async function buildTable(c: Chapter, missions: Readonly<Record<string, Mission>>, b: Balance, m: ChapterModel): Promise<TableScene> {
@@ -234,48 +102,10 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const graph = GRAPHS.get(c.area) ?? GRAPHS.set(c.area, roadGraph(relief.roads as unknown as Road[])).get(c.area)!;
 
   // The flags, and each mission's roads and opening camera.
-  const flags = new Map<string, Flag>();
-  // Where each stands: on the model, kept a pennant's width inside its edge (a site at the cut's edge, as SURF's on the
-  // shore, stood half off it); how each stands: fanned out so every name reads (flagFan.ts).
-  const sites = m.missions.flatMap(t => {
-    const q = balances.get(t.id), at = t.entry ?? q?.entries[0];
-    if (!at) return [];
-    const where = relief.at(at[0], at[1]), inside = relief.w / 2 - 0.05, deep = relief.d / 2 - 0.04;
-    where.x = Math.max(-inside, Math.min(inside, where.x)); where.z = Math.max(-deep, Math.min(deep, where.z));
-    return [{ t, q, where }];
-  });
-  const stances = fanOut(sites.map(({ where }) => ({ x: where.x, z: where.z })));
-  for (const [k, { t, q, where }] of sites.entries()) {
-    const routes = q ? ROUTES.get(t.id) ?? ROUTES.set(t.id, routesOf(graph, q)).get(t.id)! : [], { side: sd, level } = stances[k]!;
-    const h = FAN.pole + level * FAN.step;
-    const s = 1, group = new THREE.Group(), pennant = paint(512, 190, p => drawPennant(p, t, false));
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, h, 6), new THREE.MeshStandardMaterial({ color: 0x1a1a18, roughness: 0.5 }));
-    pole.position.y = h / 2; pole.castShadow = true;
-    const cloth = face(0.26, 0.096, pennant.texture);
-    (cloth.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-    cloth.castShadow = true; cloth.position.set(sd * 0.134, h - 0.05, 0);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), new THREE.MeshStandardMaterial({ color: 0x1f6fd0, roughness: 0.35 }));
-    knob.position.y = h;
-    const hit = new THREE.Object3D(); hit.position.set(sd * 0.134, h - 0.05, 0);
-    group.add(pole, cloth, knob, hit);
-    group.position.copy(where);
-    table.add(group);
-    const roads = routes.map(r => new THREE.CatmullRomCurve3(r.pts.filter((_, k) => k % 2 === 0 || k === r.pts.length - 1).map(([x, y]) => relief.at(x, y, 0.006)), false, 'centripetal'));
-    const camera = q && routes.length ? openingCamera(q, routes, missions[t.id]?.look?.camera) : null;
-    flags.set(t.id, { tile: t, group, pennant, knob, hit, s, roads, camera });
-  }
+  const flags = plantFlags(m, balances, relief, graph, table, missions);
   await nextFrame();
   // The picked mission's ring, the position held, the yarn and the tanks (moved to the picked mission by `show`).
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.0045, 6, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.35, 0.9), toneMapped: false }));
-  ring.rotation.x = Math.PI / 2;
-  // (No light of its own: every chapter's table stands in the room at once, and a light more or less made three build
-  // every material in the room again.)
-  const fort = box(0.045, 0.03, 0.045, 0x1f6fd0, { rough: 0.5 }), homeRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.003, 6, 32), new THREE.MeshStandardMaterial({ color: 0x2a7fe6, roughness: 0.6, emissive: 0x1f6fd0, emissiveIntensity: 0.6 }));
-  homeRing.rotation.x = Math.PI / 2;
-  const yarn = new THREE.Group(), tanks: { tank: THREE.Group; k: number; phase: number }[] = [];
-  table.add(ring, fort, homeRing, yarn);
-  const t72 = await loadEnemy();
-  for (let n = 0; n < 12 && t72; n++) { const copy = t72.clone(true); copy.visible = false; table.add(copy); tanks.push({ tank: copy, k: n % 4, phase: Math.floor(n / 4) * 0.06 + (n % 4) * 0.017 }); }
+  const { ring, fort, homeRing, yarn, tanks } = await layYarn(table);
 
   await nextFrame();
   // The plates and the start key.
@@ -357,28 +187,8 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
    * is a grain pass and an upload, about 0.1 s in all, which held the way back's first frame). */
   const shown = new Map<string, string>();
   const once = (name: string, what: unknown, paint: () => void) => { const key = JSON.stringify(what); if (shown.get(name) !== key) { shown.set(name, key); paint(); } };
-  /** A model dimmed (too dear: its materials swapped for darkened copies) or put back. */
-  const dim = (unit: THREE.Group | null, on: boolean) => unit?.traverse(o => {
-    const mesh = o as THREE.Mesh, kept = mesh.userData as { lit?: THREE.Material; dark?: THREE.Material };
-    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-    kept.lit ??= mesh.material;
-    if (on && !kept.dark) { const d = kept.lit.clone() as THREE.MeshStandardMaterial; if (d.color) d.color.multiplyScalar(0.12); kept.dark = d; }
-    mesh.material = on ? kept.dark! : kept.lit;
-  });
   const w3 = new THREE.Vector3(), p3 = new THREE.Vector3(), q3 = new THREE.Vector3();
   let heldAt = NaN;
-  /** Stand `s`'s unit picked (`on`: its tree up) or let go, at `t` s, `dt` since the last frame: an aircraft lifts off
-   * and flies in place, its propellers turning; a gun traverses and raises its barrel (the battle shelf's pick,
-   * shelfMotion.ts and shelf.ts, shared). */
-  const hold = (s: Shelved, on: boolean, t: number, dt: number) => {
-    if (!s.unit || !s.parts || (!on && s.hold === 0)) return;
-    s.hold = Math.min(1, Math.max(0, s.hold + (on ? dt : -dt) / (s.isGun ? AIM.s : FLY.liftS)));
-    if (s.isGun) { aimParts(s.parts, s.hold); return; }
-    holdPose(s.hold, t, HELD);
-    s.unit.position.y = s.seat + HELD.y;
-    s.unit.rotation.set(0.12 + HELD.pitch - REST.pitch, HELD.yaw - REST.yaw, HELD.roll - REST.roll);
-    spinParts(s.parts, dt * s.hold);
-  };
   const self: TableScene = {
     group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate }, tree,
     treeUp(offer, pickedNode) { treeAt = offer; treePicked = pickedNode; showTree(lastModel); },
@@ -479,17 +289,4 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   };
   self.show(m, null, 0);
   return self;
-}
-
-/** The enemy's tank for the yarn (the T-72, the waves' own), 5 cm long. */
-async function loadEnemy(): Promise<THREE.Group | null> {
-  const url = Object.values(import.meta.glob<string>('../../../packed/vehicles/t72.glb', { query: '?url', import: 'default', eager: true }))[0];
-  if (!url) return null;
-  const root = (await loaded(url)).clone(true), g = new THREE.Group();
-  for (const name of ['middle', 'far']) { const l = root.getObjectByName(name); if (l) l.visible = false; }
-  root.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
-  const b = new THREE.Box3().setFromObject(root), size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), k = 0.05 / Math.max(size.x, size.z);
-  root.position.set(-c.x * k, -b.min.y * k, -c.z * k); root.scale.setScalar(k);
-  g.add(root);
-  return g;
 }
