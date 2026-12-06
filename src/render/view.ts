@@ -7,7 +7,7 @@
  *
  * @module
  */
-import type { Rung } from './look/quality';
+import type { Rung } from './core/quality';
 import type { MarkLayer } from './marks/markLayer';
 import type * as THREE from 'three/webgpu';
 import type { Snapshot } from './snapshot';
@@ -36,7 +36,7 @@ export interface View {
    * src/game/app.ts prepaint) is not counted as a slow frame; called as each battle starts, it also lets the quality
    * choice settle afresh (a battle after another on the same view is judged as the first was). */
   restartTiming?(): void;
-  /** The picture's settings (src/render/look/graphicsSettings.ts, the G panel): put into the picture now, the ones held,
+  /** The picture's settings (src/render/core/graphicsSettings.ts, the G panel): put into the picture now, the ones held,
    * and the last frame's draw calls, triangles, GPU time (ms, null without timestamps) and average frame time, ms. */
   graphics?: { set(r: Rung): Promise<void>; get(): Rung; frameStats(): { draws: number; triangles: number; gpuMs: number | null; cpuMs: number } };
   resize(w: number, h: number): void;

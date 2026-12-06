@@ -1,14 +1,14 @@
 /**
- * The video game's tests: the blasts as drawn (src/render/units/blast/).
+ * The video game's tests: the blasts as drawn (src/render/units/explosions/).
  *
  * @module
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { BLAST_S, blasts, fireLight, type BlastSheets } from '../src/render/units/blast/blasts';
-import { COLUMN, FIRES_S } from '../src/render/units/blast/blastLayers';
-import { glowOf, MAX_FX, particleLayer, type ParticleSpec } from '../src/render/units/blast/gpuFx';
+import { BLAST_S, blasts, fireLight, type BlastSheets } from '../src/render/units/explosions/blasts';
+import { COLUMN, FIRES_S } from '../src/render/units/explosions/blastLayers';
+import { glowOf, MAX_FX, particleLayer, type ParticleSpec } from '../src/render/units/explosions/gpuFx';
 import { vec3, vec4, float } from 'three/tsl';
 
 /** Blank sheets (the tests draw nothing). */
@@ -67,8 +67,9 @@ describe('the blasts (the video game\'s explosion VFX)', () => {
   });
 
   it('keeps the explosion bench out of the build (a dev-only dynamic import)', () => {
-    const view = readFileSync('src/render/look/lookView.ts', 'utf8');
-    expect(view).not.toMatch(/^import .*fxlab/m);
-    expect(view).toMatch(/import\.meta\.env\.DEV && .*await import\('\.\.\/units\/fxlab\/bench'\)/);
+    // (Built with the battle's layers: src/render/look/view/battleLayers.ts.)
+    const layers = readFileSync('src/render/look/view/battleLayers.ts', 'utf8');
+    expect(layers).not.toMatch(/^import .*fxlab/m);
+    expect(layers).toMatch(/import\.meta\.env\.DEV && .*await import\('\.\.\/\.\.\/\.\.\/dev\/fxlab\/bench'\)/);
   });
 });

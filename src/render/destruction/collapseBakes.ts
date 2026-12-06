@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 import type { Trim } from '../houses/houseTypes';
 import { bandsOf, type Bands } from './collapsePaint';
 import { ARCHETYPES, type Archetype, type BakeSize } from './collapsePlan';

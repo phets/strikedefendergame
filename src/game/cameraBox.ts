@@ -11,7 +11,7 @@
  *
  * @module
  */
-import { placeFile, type Place } from '../render/look/patchFiles';
+import { placeFile, type Place } from '../render/core/patchFiles';
 import type { CameraLimits } from '../ui/camera';
 
 /** How far inside the patch's edge the point looked at is held, m (the engine track's figure). */

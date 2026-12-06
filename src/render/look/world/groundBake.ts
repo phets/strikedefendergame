@@ -1,0 +1,93 @@
+/**
+ * The plain ground of the picture settings' low rungs (a video game; quality.ts liteGround): the patch's colour baked
+ * once from above into a texture, then a plain lit material reading it (on a weak device the full ground's eight
+ * layers, fields and edges were its largest cost); the houses' plain twins with it.
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+import { float, positionWorld, texture, vec2 } from 'three/tsl';
+import type { PatchFile } from '../../ground/patchGround';
+import { waterDetail } from '../../ground/waterLook';
+import type { Step } from '../../core/paced';
+
+/** The ground's bake's texels a side (about 1 m each over the 2 km patch). */
+const GROUND_BAKE = 2048;
+
+/** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a
+ * side over the patch), and a plain lit material reading it by the world's east and north. */
+interface GroundBake { scene: THREE.Scene; camera: THREE.OrthographicCamera; target: THREE.RenderTarget; material: THREE.MeshStandardNodeMaterial }
+
+/** `bake` drawn into its texture. */
+function drawBake(renderer: THREE.WebGPURenderer, bake: GroundBake): void {
+  const was = renderer.getRenderTarget(), tone = renderer.toneMapping;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setRenderTarget(bake.target);
+  // (The water baked with its plain sky, waterLook.ts.)
+  const detail = waterDetail.value;
+  waterDetail.value = 0;
+  renderer.render(bake.scene, bake.camera);
+  waterDetail.value = detail;
+  renderer.setRenderTarget(was);
+  renderer.toneMapping = tone;
+}
+
+/** The plain ground's bake of `ground` (its `full` material's colour) over patch `p`, not yet drawn. */
+function groundBake(ground: THREE.Mesh, full: THREE.MeshStandardNodeMaterial, p: PatchFile): GroundBake {
+  const { x0, y0, size } = p.box, target = new THREE.RenderTarget(GROUND_BAKE, GROUND_BAKE, { type: THREE.HalfFloatType });
+  target.texture.generateMipmaps = true;
+  target.texture.minFilter = THREE.LinearMipmapLinearFilter;
+  const flat = new THREE.MeshBasicNodeMaterial();
+  flat.colorNode = full.colorNode;
+  const scene = new THREE.Scene(), mesh = new THREE.Mesh(ground.geometry, flat), cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, -10000, 10000);
+  scene.add(mesh);
+  // Straight down over the patch's middle, north up the picture.
+  cam.position.set(x0 + size / 2, 5000, -(y0 + size / 2));
+  cam.up.set(0, 0, -1);
+  cam.lookAt(x0 + size / 2, 0, -(y0 + size / 2));
+  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
+  // (A WebGPU render target's rows run from its top, the picture's north edge: north is v = 0. Read the other way the
+  // ground came out mirrored north to south, fields and yards where they are not; seen as washed crops, pale blocks.)
+  mat.colorNode = texture(target.texture, vec2(positionWorld.x.sub(x0).div(size), float(1).sub(positionWorld.z.negate().sub(y0).div(size)))).rgb;
+  return { scene, camera: cam, target, material: mat };
+}
+
+/** The plain ground and houses of a scene. */
+interface PlainGround {
+  /** The ground drawn plain (baked from above) or in full, and the houses plain or in full (`houses`, the ground's by
+   * default). */
+  setGroundLite(on: boolean, houses?: boolean): void;
+  /** The plain ground baked ahead, its shader built by the GPU's compiler in the background (else baked at the first
+   * setGroundLite, in one frame: 1.4 s at a laptop rung on the 5080, its pipeline made at once). */
+  prepareGroundLite(): Promise<void>;
+  /** The ground's two materials made so far (freed with the scene). */
+  materials(): THREE.Material[];
+}
+
+/** The plain ground of `ground` over patch `p`, and the houses' plain twins `houseMats`, drawn by `renderer`. */
+export function plainGround(renderer: THREE.WebGPURenderer, ground: THREE.Mesh, p: PatchFile, houseMats: readonly { mesh: THREE.Mesh; full: THREE.Material; plain: THREE.Material }[], step?: Step): PlainGround {
+  let full: THREE.Material | null = null, lite: THREE.MeshStandardNodeMaterial | null = null;
+  return {
+    setGroundLite(on, houses = on) {
+      full ??= ground.material as THREE.Material;
+      if (on && !lite) { const b = groundBake(ground, full as THREE.MeshStandardNodeMaterial, p); drawBake(renderer, b); lite = b.material; }
+      (ground as THREE.Mesh).material = on ? lite! : full;
+      // (The water's detail by the rung's ground: the plain rungs' fewer waves, waterLook.ts.)
+      waterDetail.value = on ? 0 : 1;
+      for (const h of houseMats) h.mesh.material = houses ? h.plain : h.full;
+    },
+    async prepareGroundLite() {
+      full ??= ground.material as THREE.Material;
+      if (lite) return;
+      const b = groundBake(ground, full as THREE.MeshStandardNodeMaterial, p), was = renderer.getRenderTarget();
+      renderer.setRenderTarget(b.target);
+      try { await renderer.compileAsync(b.scene, b.camera); } finally { renderer.setRenderTarget(was); }
+      await step?.();
+      if (lite) return;
+      drawBake(renderer, b);
+      lite = b.material;
+    },
+    materials: () => [full, lite].filter((m): m is THREE.Material => !!m),
+  };
+}

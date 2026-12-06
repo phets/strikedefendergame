@@ -17,9 +17,9 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { ktx2Loader } from '../look/ktx2';
+import { ktx2Loader } from '../core/ktx2';
 import { attribute, clamp, cross, dFdx, dFdy, dot, float, floor, fract, inverseSqrt, max, mix, mod, mx_noise_float, normalize, positionLocal, positionWorld, smoothstep, step, texture, time, transformNormalToView, vec2, vec3, vertexStage } from 'three/tsl';
-import { BATTLE_LOOK, paintSurface } from '../look/battleLook';
+import { BATTLE_LOOK, paintSurface } from '../core/battleLook';
 import { windowRoom } from './windowRooms';
 
 /** TSL values: a number, a colour. */

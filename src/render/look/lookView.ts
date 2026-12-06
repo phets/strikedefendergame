@@ -1,15 +1,17 @@
 /**
- * The game drawn on the look (the joint scope with the Architect, approved by the lead): `createLookView(area, canvas)`
- * gives the game's View (src/render/view.ts) over the look's scene (lookScene.ts: the patch round Geisa, its trees,
- * houses and near ground, under the day's light), so the game's code is unchanged and picks this view by a flag.
+ * The game drawn on the look (a video game): `createLookView(area, canvas)` gives the game's View (src/render/view.ts)
+ * over the look's scene (lookScene.ts: the patch and the area round it, its woods, village and near ground, under the
+ * day's light), and the game's page (src/lookMain.ts) draws every frame through it.
  *
- * - **Vehicles** (src/render/units/lookUnits.ts): the T-72 by each UnitPose, draped on the drawn ground.
- * - **Rings, scorch marks, bursts** (src/render/units/groundMarks.ts): in the world, on the ground, soft-edged.
- * - **Aircraft** (src/render/standin/aircraft.ts, until the A-10's model): an arrowhead, its drop line and shadow.
- * - **What flies** (src/render/units/flightFx.ts): missiles and their trails, contrails, tracks, tracer, flashes.
- * - **Picking** (`groundAt`): the camera's ray marched over the drawn ground (the patch's heights; the area's grid
- *   outside it), so an order lands where the ground is drawn, not on the stand-in's.
- * - **`project`, `metresPerPx`, `groundAt`** as the stand-in view's, with the camera of the frame on the screen.
+ * - **The battle's layers** (view/battleLayers.ts): the units, their marks, fire and smoke, the explosions, the
+ *   aircraft and what flies, the posts, the bridges and the houses' damage, updated in one list's order each frame.
+ * - **The camera** (view/cameraRig.ts): placed by the game's camera state over the drawn ground; picking, projecting
+ *   and metres a pixel by the frame on the screen.
+ * - **The picture**: the day's post chain (postChain.ts) into a target of its own, laid onto the canvas with the cross-
+ *   fade from the sand table over it (view/crossFade.ts); the picture settings' rungs (core/quality.ts) put in live.
+ * - **Built behind the sand table** (the one-page plan): the renderer's settings swapped round the view's own work
+ *   (view/rendererSettings.ts), the scene built a slice a frame, its shaders warmed off the screen
+ *   (view/drawOffScreen.ts, core/warmUp.ts).
  *
  * Rendering decides nothing: the rules' x and y are drawn as they are; only heights come from the drawn ground.
  *
@@ -17,81 +19,33 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { texture, uniform } from 'three/tsl';
-import type { TableWorld } from './tableWorld';
-import { LAND, type Area } from '../../area/area';
-import { houseStages } from '../destruction/houseStages';
-import type { StagePose } from '../../contract/snapshot';
-import { houseFlames, type FirePoint } from '../units/houseFlames';
-import type { CameraState, FallenPose, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
-import { ktx2Loader } from './ktx2';
-import type { Place } from './patchFiles';
+import type { TableWorld } from '../core/tableWorld';
+import type { Area } from '../../area/area';
+import type { PickHandlers, PositionPose, Snapshot, View } from '../view';
+import { ktx2Loader } from '../core/ktx2';
+import type { Place } from '../core/patchFiles';
 import { lookScene } from './lookScene';
-import { lookUnits } from '../units/lookUnits';
-import { groundMarks } from '../units/groundMarks';
-import { unitMarkers } from '../units/unitMarkers';
-import { smoke } from '../units/smoke';
-import type { HurtCuts } from '../units/hurtSmoke';
-import { commandPost } from '../units/commandPost';
-import { aaReach } from '../units/aaReach';
-import { unitFire } from '../units/unitFire';
-import type { FxExtra } from '../units/flightFx';
-import type { LoosePuff } from '../units/smoke';
-import { bridgeSpans } from '../destruction/bridgeSpans';
-import { paintRoad } from '../ground/hardEdges';
-import { pontoonBridges } from '../units/pontoons';
-import { booms } from '../units/booms';
-import { setFxSun } from '../units/blast/gpuFx';
-import { blastSheets } from '../units/blast/blasts';
-import { debris } from '../units/debris';
-import { gunFire } from '../units/gunFire';
-import { recognitionPanels } from '../units/recognitionPanels';
-import { paraDrop } from '../units/paraDrop';
-import { preparedPositions } from '../units/preparedPositions';
-import type { Signal } from '../units/smoke';
-import { aircraftLayer } from '../standin/aircraft';
-import { flightFx } from '../units/flightFx';
-import { qualityHolder, RUNGS, type Rung } from './quality';
-import { loadGraphics, postKey, postVariants } from './graphicsSettings';
+import { qualityHolder, RUNGS, type Rung } from '../core/quality';
+import { loadGraphics, postKey, postVariants } from '../core/graphicsSettings';
 import { passTimer, type PassTimes } from './passTimes';
-import { shadowWatch } from './shadowWatch';
+import { shadowWatch } from '../core/shadowWatch';
 import { setSunShadows } from './daylight';
 import { ROOMS_ON } from '../houses/windowRooms';
-import { lookAircraft } from '../units/lookAircraft';
-import { blobShadows } from '../units/blobShadows';
-import { staticSun } from './staticSun';
 import { storageInstances } from './storageInstances';
-import { boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from './warmUp';
+import { boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
 import { disposeScene } from '../disposeScene';
 import { frameSlicer } from '../../game/worldBuild';
-import { aircraftWindow } from '../cards/aircraftWindow';
-import type { HudModel } from '../../game/hudModel';
-import balance from '../../balance.json';
-import { collectingPipelines, gpuIdle, keepPipelines } from './rendererInternals';
-import { emitStrike } from '../../contract/events';
+import { gpuIdle, keepPipelines } from '../core/rendererInternals';
+import { rendererSettings } from './view/rendererSettings';
+import { crossFade } from './view/crossFade';
+import { cameraRig } from './view/cameraRig';
+import { drawOffScreen, offScreenTarget } from './view/drawOffScreen';
+import { battleLayers } from './view/battleLayers';
+import { textFlag } from '../core/flags';
 
-/** The renderer's settings that three keys what it draws to: a screen's own, kept apart from another's. */
-interface RendererSettings { shadows: boolean; tone: THREE.ToneMapping; exposure: number; space: string }
-
-/** How far the picking ray is marched, m, its first step, m, and how finely the hit is refined, m. */
-const PICK: { far: number; step: number; fine: number } = { far: 12000, step: 2, fine: 0.05 };
-/** No building brought down (a snapshot without its fallen). */
-const NO_FALLEN: readonly FallenPose[] = [];
-/** No building damaged (a snapshot without its stages). */
-const NO_STAGED: readonly StagePose[] = [];
-/** No house burning in its own flames. */
-const NO_FIRES: readonly FirePoint[] = [];
-/** The camera's least height over the ground under it, m (the stand-in view's). */
-const CLEARANCE = 20;
-/** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
-const SHOW_POST = new URLSearchParams(location.search).get('post') !== '0';
 /** The picture's mood: how long the pause takes to settle in or lift, s; how long a hit's red takes to fade to a
  * third, s; how long the hold must have stood still for its next drop to be a new hit, s. */
 const MOOD = { ease: 0.25, hit: 0.45, beat: 1.2 } as const;
-/** Whether the anti-aircraft's reach is shown by its fire (`?reach=0` leaves it out: its cost measured against none). */
-const SHOW_REACH = new URLSearchParams(location.search).get('reach') !== '0';
-/** `?scorchOff`: the woods' scorch never stamped (its cost measured apart from the bursts'). */
-const SCORCH_OFF = new URLSearchParams(globalThis.location?.search ?? '').has('scorchOff');
 
 /** A frame slower than this, ms, after the first, is logged (window.__look.slow). */
 const SLOW = 50;
@@ -128,7 +82,6 @@ type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promise<numbe
  * game's own opening view. */
 const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, dist: 1500 } as const;
 
-/** The look's view of the game over `area`, drawing into `canvas`. */
 /** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
  * `behind`, built behind another screen (the sand table, the one-page plan of 2026-11-27): nothing drawn on the canvas
  * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
@@ -142,7 +95,14 @@ const BUILD_MARKS: readonly { name: string; at: number }[] = [{ name: 'ground', 
 /** The share a slice of the build adds between two marks (a few hundred slices a build). */
 const BUILD_CREEP = 0.003;
 
-export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null; gpuPasses(): PassTimes; waitGpu(): Promise<void>; table: TableWorld; standInsUpright(): Promise<{ upright: number; flipped: number }[]> }> {
+/** The game's View with what the look adds: the picture-in-picture, the GPU's times, the world as the sand table's
+ * model, the woods' stand-in check. */
+type LookView = View & { inset: Inset; gpuMs(): number | null; gpuPasses(): PassTimes; waitGpu(): Promise<void>; table: TableWorld; standInsUpright(): Promise<{ upright: number; flipped: number }[]> };
+
+/** The look's view of the game over `area`, drawing into `canvas` (src/lookMain.ts, the game's page): the look's scene
+ * (lookScene.ts) with the battle's layers over it (view/battleLayers.ts), its shaders built before it is handed back
+ * (behind another screen, a slice a frame: `options.behind`). */
+export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<LookView> {
   const behind = !!options.behind, signal = options.signal;
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
   // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
@@ -152,22 +112,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (Behind another screen the canvas's size is that screen's: a resize clears the canvas. The view sizes it on its
   // first frame, `isSizing`.)
   let isSizing = !behind;
-  // (Behind another screen, the renderer's settings are that screen's too: they are part of what three keys every
-  // object it draws to, and the day's light, set on the shared renderer while the world built, made the sand table
-  // build all its materials again. The view keeps its own (`own`) and puts them on only around its own work: its
-  // build's steps and its warm-up's draws, then for good at the battle's first frame.)
-  const settingsOf = (): RendererSettings => ({ shadows: renderer.shadowMap.enabled, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, space: renderer.outputColorSpace });
-  const put = (r: RendererSettings) => { renderer.shadowMap.enabled = r.shadows; renderer.toneMapping = r.tone; renderer.toneMappingExposure = r.exposure; renderer.outputColorSpace = r.space; };
-  let host: RendererSettings | null = behind ? settingsOf() : null, own: RendererSettings | null = null;
-  /** The view's own settings once it has taken the canvas (own and host are then gone): warmMore's draws on the table. */
-  let viewSettings: RendererSettings | null = null;
-  /** Runs `work` with the view's own settings on, the host's put back after (behind another screen; else just runs it). */
-  const asOwn = async <T>(work: () => Promise<T>): Promise<T> => {
-    if (!host || !own) return work();
-    host = settingsOf();
-    put(own);
-    try { return await work(); } finally { own = settingsOf(); put(host); }
-  };
+  // (Behind another screen, the renderer's settings are that screen's too, the view's own put on only round its own
+  // work: rendererSettings.ts.)
+  const swap = rendererSettings(renderer, behind);
   if (isSizing) {
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
@@ -202,10 +149,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   let built = 0, nextMark = BUILD_MARKS[0]!.at;
   const creep = () => { const was = built; built = Math.min(nextMark - 0.01, built + BUILD_CREEP); if (built > was) progress(BUILT_SHARE * 0.8 * built); };
   // (Behind: the host's settings back while the build waits for the next frame, the view's own while it works.)
-  const step = slicer ? async () => { const mine = settingsOf(); put(host!); try { await slicer.step(); } finally { host = settingsOf(); put(mine); creep(); } } : null;
+  const step = slicer ? async () => { try { await swap.asHost(() => slicer.step()); } finally { creep(); } } : null;
   const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}), ...(step ? { step } : {}) });
   // (Built: the view's settings kept for its own work, the host's back on the renderer.)
-  if (host) { own = settingsOf(); put(host); }
+  swap.built();
   progress(BUILT_SHARE * 0.8);
   // What the game stands over the world (the stopwatch), in the overlay before the warm-up: drawn by it in the real
   // chain, its pipelines and textures made before play (Rendering's agreement with the UI expert, 2026-11-27).
@@ -225,55 +172,23 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const heightAt = (x: number, y: number) => deckAt(x, y) ?? groundAt(x, y);
   // The marks' ground (their faint test under trees and roofs), a slice a frame behind another screen.
   if (look.marks) await look.marks.layer.setGround(heightAt, step ?? undefined);
-  // The anti-aircraft vehicles (the balance table's types with an `aa`): their highlight their own colour.
-  const antiAir = new Set(Object.entries((balance as unknown as { types: Record<string, { aa?: unknown }> }).types).filter(([, t]) => t.aa).map(([k]) => k));
-  const isAntiAir = (type: string) => antiAir.has(type);
-  // (Each file named whole, so the build finds and bundles it.)
-  const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href, pt76: new URL('../../../packed/vehicles/pt76.glb', import.meta.url).href, btr60: new URL('../../../packed/vehicles/btr60.glb', import.meta.url).href, btr80: new URL('../../../packed/vehicles/btr80.glb', import.meta.url).href, bmp2: new URL('../../../packed/vehicles/bmp2.glb', import.meta.url).href, m1: new URL('../../../packed/vehicles/m1.glb', import.meta.url).href, m3: new URL('../../../packed/vehicles/m3.glb', import.meta.url).href, uaz: new URL('../../../packed/vehicles/uaz.glb', import.meta.url).href };
-  const units = await lookUnits(scene, f => vehicleUrls[f], heightAt, isAntiAir);
-  stages.units = Math.round(performance.now() - t0);
-  signal?.throwIfAborted();
-  // (The marks read the water below, isWater, when they draw: a hit there leaves no scorch.)
-  const marks = groundMarks(scene, heightAt, isAntiAir, (x, y) => isWater(x, y)), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun, (balance as { column: { hurt?: HurtCuts } }).column.hurt);
-  // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
-  // those known at the start made with the view (and built before the shaders are, below), any other on its first draw.
-  // The anti-aircraft's reach drawn by its fire (searching tracer, flak, ranging shots).
-  const reach = aaReach(heightAt);
-  // Our ground units' fire (TOW streaks, the tank's flash and tracer), and the effects of both gathered for flightFx.ts
-  // and smoke.ts.
-  const fire = unitFire();
-  // The houses' damage stages short of their fall: soot, fire in the windows, smoke from the roof (houseStages.ts).
-  // (The smoke from a staged house's roof hole, and no glow of its own where its flames burn: houseFlames.ts.)
-  const opening = (k: number) => { const o = look.collapses?.openingOf(k); return o ? { x: o.x, y: o.y, roof: Math.max(0, o.z - heightAt(o.x, o.y)) } : null; };
-  const houseDamage = houseStages({ damage: (k, soot, heat) => look.damageHouse(k, soot, heat), houseAt: k => opening(k) ?? look.houseAt(k), hasFlames: k => !!look.collapses?.openingOf(k) });
-  const sheets = await blastSheets(renderer), flames = houseFlames(scene, sheets.flame), allFires: FirePoint[] = [];
-  /** The buildings fallen, by index (made again only when the snapshot's list changes). */
-  let fallenFor: readonly FallenPose[] | null = null;
-  const fallenSet = new Set<number>(), eyeAt = { x: 0, y: 0 };
-  // A gun pass's muzzle flash and rounds (the A-10's dive: src/game/drawnPass.ts).
-  const guns = gunFire();
-  const extra = { rounds: [] as FxExtra['rounds'][number][], sparks: [] as FxExtra['sparks'][number][], trails: [] as FxExtra['trails'][number][], flashes: [] as FxExtra['flashes'][number][] }, loose: LoosePuff[] = [];
-  // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
-  const panels = recognitionPanels(scene, heightAt);
-  // (The paratroopers' canopies, chutes and occupied kits: src/render/units/paraDrop.ts.)
-  const para = await paraDrop(scene, heightAt, (x, y) => look.roofTopAt(x, y)).catch(e => { console.error(e); return null; });
-  // The prepared positions themselves (3D MODELS' scrape, at each spot, empty or filled).
-  const spots = await preparedPositions(scene, new URL('../../../packed/positions/position.glb', import.meta.url).href, heightAt);
-  const posts = new Map<string, ReturnType<typeof commandPost>>();
-  const postOf = (id: string) => { let p = posts.get(id); if (!p) posts.set(id, p = commandPost(scene, heightAt, area.roads)); return p; };
-  for (const p of options.positions ?? []) postOf(p.id);
-  /** The posts' tracer and smoke this frame (gathered from each). */
-  const postFire: { from: Xyz; to: Xyz }[] = [], postSignals: Signal[] = [];
-  const updatePosts = (positions: readonly PositionPose[], units: readonly UnitPose[], t: number) => {
-    postFire.length = postSignals.length = 0;
-    for (const p of positions) postOf(p.id);
-    for (const [id, post] of posts) {
-      post.update(SHOW_POST ? positions.find(p => p.id === id) : undefined, units, t, perPx);
-      postFire.push(...post.fire);
-      postSignals.push(...post.signals);
-    }
-  };
-  /** The picture's mood (daylight.ts dayPost): paused, easing in and out over MOOD.ease s; hit, one beat fading over
+  // The battle's layers over the world, in the order a frame updates them (battleLayers.ts).
+  let picks: PickHandlers | null = null;
+  const layers = await battleLayers({
+    renderer, canvas, area, look, cam, heightAt, groundAt, positions: options.positions ?? [], report,
+    setDeckAt: d => { deckAt = d; },
+    mark: name => { stages[name] = Math.round(performance.now() - t0); },
+    checkAborted: () => signal?.throwIfAborted(),
+    gpuMs: () => lastGpu,
+    picks: () => picks,
+    // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
+    shake: (shakePx, punch, s) => { rig.shake(shakePx * rig.viewH / 720, s.camera); cam.zoom = 1 + 0.02 * punch; cam.updateProjectionMatrix(); },
+  });
+  const { boom, blobs, still, bench } = layers;
+  /** The battle's layers that keep what they saw by id and time, started again (a new battle on this world: its clock
+   * back at 0, the same ids again; a restart after a strike drew the last battle's contrail as a white tube). */
+  const restartLayers = () => { for (const l of layers.list) l.restart?.(); };
+  /** The picture's mood (postChain.ts dayPost): paused, easing in and out over MOOD.ease s; hit, one beat fading over
    * MOOD.hit s when the held position is hit: an enemy more inside it, or its hold dropping again after MOOD.beat s
    * without a drop (not a beat on every frame of its draining). */
   const mood = { paused: 0, hit: 0, hold: NaN, inside: 0, at: 0, droppedAt: -1e9 };
@@ -292,92 +207,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   report.hit = () => { mood.hit = 1; };
   // (Whether a place is in the woods, for the scorch's pictures: window.__look.isWoods(x, y).)
   report.isWoods = (x: number, y: number) => look.scorch?.isWoods(x, y) ?? false;
-  /** How many of the battle's fallen buildings the landmarks have been told of. */
-  let landmarksSeen = 0;
-  // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
-  // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
-  const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
-  /** The battle's layers that keep what they saw by id and time, started again (a new battle on this world: its clock
-   * back at 0, the same ids again; the owner's restart after a strike drew the last battle's contrail as a white tube). */
-  const restartLayers = () => { fx.restart(); guns.restart(); fire.restart(); smokes.restart(); };
-  // The explosions (booms.ts, blast/): their flash, fireball, sparks, chunks, earth, columns and the camera's shake;
-  // their baked sheets loaded first, so the warm-up builds their pipelines with them.
-  // (Water by the area's land classes, the rules' own grid: a blast or a piece there makes spray or sinks, never burns.)
-  const isWater = (x: number, y: number) => { const c = area.classAt(x, y); return c === LAND.lake || c === LAND.sea || c === LAND.pond; };
-  // (`?slick=always`: every vehicle knocked out at the water spills a burning slick, for pictures; petrolSlick.ts.)
-  const boom = booms(scene, heightAt, sheets, isWater, new URLSearchParams(location.search).get('slick') === 'always' ? 1 : undefined);
-  // The battle's destructible bridges as structures, standing or fallen (bridgeSpans.ts), the road paint under their decks
-  // left out (hardEdges.ts).
-  const spans = bridgeSpans(scene, new URL('../../../packed/landmarks', import.meta.url).href, paintRoad);
-  // The battle's crossings made for the game, as pontoon bridges on the water (pontoons.ts).
-  const pontoons = pontoonBridges(scene, groundAt, isWater);
-  deckAt = pontoons.deckAt;
-  // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
-  setFxSun(look.sun);
-  // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)
-  const bench = import.meta.env.DEV && new URLSearchParams(location.search).has('fxbench') ? (await import('../units/fxlab/bench')).fxBench(heightAt, () => lastGpu) : null;
-  // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
-  // (The near miss thrown in the game now that its chunk is a real wreck part (3D Models' #154); `?nearmiss=0` turns it
-  // off. Its parts loaded before the warm-up below, so their shader is built behind the loading screen.)
-  const bits = debris(scene, heightAt, new URLSearchParams(location.search).get('nearmiss') !== '0', undefined, isWater);
-  await bits.ready;
-  const right = new THREE.Vector3(), up = new THREE.Vector3();
-  /** The camera shaken by `px` pixels on the screen (the explosions'), round the point it looks at. */
-  const shakeCamera = (px: number, s: CameraState) => {
-    if (px <= 0.05) return;
-    const mpp = perPx(s.at.x, s.at.y, heightAt(s.at.x, s.at.y)), t = performance.now() / 1000;
-    right.setFromMatrixColumn(cam.matrixWorld, 0);
-    up.setFromMatrixColumn(cam.matrixWorld, 1);
-    cam.position.addScaledVector(right, (Math.sin(t * 83.1) + Math.sin(t * 47.3)) * 0.5 * px * mpp).addScaledVector(up, (Math.sin(t * 71.7) + Math.sin(t * 39.9)) * 0.5 * px * mpp);
-    cam.updateMatrixWorld();
-  };
-  // The attack aircraft itself in the world, 3D MODELS' A-10, in place of the arrowhead (main camera only: the window's
-  // camera draws its own).
-  // Every packed aircraft model, by its id (packed/aircraft/<id>.glb): a type without one keeps the arrowhead.
-  const aircraftUrls = Object.fromEntries(Object.entries(import.meta.glob<string>('../../../packed/aircraft/*.glb', { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
-  const aircraft3d = await lookAircraft(scene, aircraftUrls, 1, look.sun);
-  stages.aircraft = Math.round(performance.now() - t0);
-  // The laptop's rungs' shadows: the sun's drawn once over the patch, the vehicles' as ovals (quality.ts staticShadows).
-  const still = staticSun(scene, look.sun, patch.box, heightAt), blobs = blobShadows(scene, heightAt, new THREE.Vector3().subVectors(look.sun.position, look.sun.target.position).normalize());
-  cam.layers.enable(1);
-  // The attack aircraft's window (a trial: src/render/cards/aircraftWindow.ts), when its model is packed.
-  const centre = { x: patch.box.x0 + patch.box.size / 2, y: patch.box.y0 + patch.box.size / 2 };
-  // (A trial, on only in a build that asks for it, VITE_LOOK_WINDOW=1, so a commit is one game whatever is on disk;
-  // that build needs the model packed, packed/aircraft, until 3D MODELS' A-10 is on main.)
-  const a10 = import.meta.env.VITE_LOOK_WINDOW !== '1' ? {} : import.meta.glob<string>(['../../../packed/aircraft/a10.glb', '../../../packed/aircraft/a10_damage.ktx2'], { query: '?url', import: 'default', eager: true });
-  const model = Object.entries(a10).find(([k]) => k.endsWith('.glb'))?.[1], damage = Object.entries(a10).find(([k]) => k.endsWith('.ktx2'))?.[1];
-  if (import.meta.env.VITE_LOOK_WINDOW === '1' && !(model && damage)) throw new Error('VITE_LOOK_WINDOW=1: the aircraft window needs packed/aircraft/a10.glb and a10_damage.ktx2');
-  const win = model && damage ? await aircraftWindow(renderer, scene, look.overlay, cam, look.inset, centre, heightAt, { model, damage }).catch(() => null) : null;
-  let picks: PickHandlers | null = null, winAsset = -1;
-  const toNdc = (ev: PointerEvent) => { const r = canvas.getBoundingClientRect(); return { x: ((ev.clientX - r.left) / r.width) * 2 - 1, y: -((ev.clientY - r.top) / r.height) * 2 + 1 }; };
-  // The pane's place on the screen as a page element, transparent, over the canvas (its box round the slanted slab, kept
-  // up each frame): the pointer over it is the window's, so the map's ground cursor leaves and the map's orders never
-  // see a press there, as with any panel of the page (and a check that keeps clear of the panels sees it).
-  const hit = win ? document.body.appendChild(document.createElement('div')) : null;
-  if (hit) hit.style.cssText = 'position: fixed; left: 0; top: 0; width: 0; height: 0; background: transparent;';
-  hit?.addEventListener('pointermove', ev => win?.point(toNdc(ev)));
-  hit?.addEventListener('pointerleave', () => win?.point(null));
-  hit?.addEventListener('pointerdown', ev => {
-    ev.preventDefault();
-    win?.point(toNdc(ev));
-    const what = win?.clickTarget(), hud = lastHud;
-    if (!what || !hud || winAsset < 0 || !picks) return;
-    picks.pickAsset(winAsset);
-  });
-  let lastHud: HudModel | undefined;
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
-  // (The canvas's size and place read once a frame (measure()): read for every streak, puff and mark, they were 8 % of a
-  // busy minute's main thread, each read a layout query.)
-  let rect = canvas.getBoundingClientRect(), viewH = Math.max(1, rect.height), drawn = 0;
+  // The camera, its shake and the picture's measures (cameraRig.ts).
+  const rig = cameraRig(canvas, cam, heightAt), perPx = rig.perPx;
+  /** The frame the layers are handed (one object, its snapshot set each frame). */
+  const frame: { s: Snapshot; readonly cam: THREE.PerspectiveCamera; readonly perPx: typeof perPx; readonly bus: typeof layers.bus } = { s: null as unknown as Snapshot, cam, perPx, bus: layers.bus };
+  let drawn = 0;
   const keyed = new WeakSet<THREE.Material>();
   /** Whether the shadow maps stand this frame (nothing moved): G4. */
   const stillShadows = shadowWatch(scene, cam, look.sun);
-  const measure = () => { rect = canvas.getBoundingClientRect(); viewH = Math.max(1, rect.height); };
-  const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / viewH;
-  /** The camera of the frame on the screen, and of the frame being drawn: the page's marks (the SVG overlay, the clicks)
-   * follow the picture shown, not the camera already moved for the next frame. */
-  const shown = cam.clone(), drawing = cam.clone();
-  const shownPerPx = (x: number, y: number, z: number) => (2 * Math.tan((shown.fov * Math.PI) / 360) * shown.position.distanceTo(w.set(x, z, -y))) / viewH;
   let inFlight = false, lastGpu: number | null = null, lastPasses: PassTimes = {};
   /** The GPU's time per pass (passTimes.ts), named only while timestamps are tracked. */
   const passes = passTimer(renderer);
@@ -388,108 +225,15 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
    * 2026-12-04). One read-back at a time (three's pool hands a second caller the pending one); the queries of the frames
    * drawn meanwhile wait for the next, which gives the latest frame's time. */
   const readGpu = () => { void renderer.resolveTimestampsAsync('render').then(ms => { if (typeof ms === 'number') { lastGpu = ms; lastPasses = passes.times() ?? lastPasses; } }); };
-  /** The cross-fade from the sand table (the one-page seam): its last frame over the battle's, fading over `seconds`, from
-   * the first frame drawn after it is asked for. Laid over the finished picture, untouched by the tone mapping: the
-   * table's frame is finished already. */
-  const fade: { quad: THREE.QuadMesh | null; mat: THREE.MeshBasicNodeMaterial | null; at: number; seconds: number } = { quad: null, mat: null, at: NaN, seconds: 0.4 };
-  // (Its strength a uniform of its own: the material's opacity, set between frames, did not reach the quad's draw.)
-  const fadeLeft = uniform(1);
-  // The battle landed (the lead's AAA review, 2026-11-27: the HUD comes in only then, never over the dive): the fade
-  // from the table done, or a battle's first frame where there was none: 'strike:landed' on the window, once a battle
-  // (a new fade, the next battle's, waits for its own end).
-  let landed = false;
-  const land = () => { if (landed || fade.quad) return; landed = true; emitStrike('strike:landed', { at: performance.now() }); };
-  const fadeOver = () => {
-    if (!fade.quad || !fade.mat) return;
-    const now = performance.now();
-    if (Number.isNaN(fade.at)) fade.at = now;
-    const left = 1 - (now - fade.at) / (fade.seconds * 1000);
-    if (left <= 0) { fade.mat.dispose(); fade.quad = fade.mat = null; return; }
-    fadeLeft.value = left;
-    (report.fadeLog as number[] | undefined)?.push(+left.toFixed(2));
-    fadeOverOnce();
-  };
-  /** The fade's quad drawn once over the canvas at its strength now: as three's own render pipeline draws its last quad,
-   * straight onto the canvas, its colour put out in the shader (with the renderer's tone mapping on, three drew it
-   * through a frame buffer of its own, copied over the battle's picture whole). */
-  // The battle's picture drawn into a target of its own (the warm-up's format), then laid onto the canvas by a plain
-  // quad: the chain's last quad onto the canvas (the canvas's own format) could not be built behind the table without
-  // drawing on it, and was built at once on the battle's first frame (125 to 290 ms); this quad is, drawn unseen
-  // (opacity 0) by the warm-up, as the fade's is.
-  const copy = { target: new THREE.RenderTarget(1, 1), opacity: uniform(1), quad: null as THREE.QuadMesh | null };
-  {
-    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-    // (The chain's picture as the screen shows it, put out as it is: see crossFade.)
-    mat.colorNode = texture(copy.target.texture).rgb;
-    mat.opacityNode = copy.opacity;
-    copy.quad = new THREE.QuadMesh(mat);
-  }
-  const sizeBuffer = new THREE.Vector2();
-  /** The battle's target at the canvas's drawing size. */
-  const battleTarget = () => {
-    renderer.getDrawingBufferSize(sizeBuffer);
-    const w = Math.max(1, sizeBuffer.x), h = Math.max(1, sizeBuffer.y);
-    if (copy.target.width !== w || copy.target.height !== h) copy.target.setSize(w, h);
-    return copy.target;
-  };
-  /** The battle's picture laid onto the canvas (`clear`: the canvas cleared first; unseen at opacity 0, for the
-   * warm-up, over whatever it shows). */
-  const copyToCanvas = (clear: boolean) => {
-    const was = renderer.autoClear, target = renderer.getRenderTarget(), tone = renderer.toneMapping, space = renderer.outputColorSpace;
-    renderer.autoClear = clear;
-    renderer.toneMapping = THREE.NoToneMapping;
-    renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace;
-    renderer.setRenderTarget(null);
-    copy.quad!.render(renderer);
-    renderer.setRenderTarget(target);
-    renderer.toneMapping = tone;
-    renderer.outputColorSpace = space;
-    renderer.autoClear = was;
-  };
-  const fadeOverOnce = () => {
-    if (!fade.quad) return;
-    const was = renderer.autoClear, target = renderer.getRenderTarget(), tone = renderer.toneMapping, space = renderer.outputColorSpace;
-    renderer.autoClear = false;
-    renderer.toneMapping = THREE.NoToneMapping;
-    renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace;
-    renderer.setRenderTarget(null);
-    fade.quad.render(renderer);
-    renderer.setRenderTarget(target);
-    renderer.toneMapping = tone;
-    renderer.outputColorSpace = space;
-    renderer.autoClear = was;
-  };
-
-  /** The camera placed where the state says, kept above the drawn ground. */
-  const place = (s: CameraState) => {
-    const z = heightAt(s.at.x, s.at.y), h = Math.cos(s.el) * s.dist;
-    const x = s.at.x - Math.sin(s.az) * h, y = s.at.y - Math.cos(s.az) * h;
-    cam.position.set(x, Math.max(z + Math.sin(s.el) * s.dist, heightAt(x, y) + CLEARANCE), -y);
-    cam.lookAt(s.at.x, z, -s.at.y);
-    cam.updateMatrixWorld();
-  };
-
-  /** Where the ray from the camera through (px, py) first meets the drawn ground: marched, then halved down to PICK.fine. */
-  const pick = (px: number, py: number) => {
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((px - r.left) / r.width) * 2 - 1, -((py - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, shown);
-    const o = ray.ray.origin, d = ray.ray.direction, at = (t: number) => ({ x: o.x + d.x * t, y: -(o.z + d.z * t), z: o.y + d.y * t });
-    const above = (t: number) => { const p = at(t); return p.z - heightAt(p.x, p.y); };
-    let t0 = 0, t1 = PICK.step;
-    while (t1 < PICK.far && above(t1) > 0) { t0 = t1; t1 += Math.max(PICK.step, t1 * 0.01); }
-    if (t1 >= PICK.far) return null;
-    while (t1 - t0 > PICK.fine) { const mid = (t0 + t1) / 2; if (above(mid) > 0) t0 = mid; else t1 = mid; }
-    const p = at(t1);
-    return { x: p.x, y: p.y, z: heightAt(p.x, p.y) };
-  };
+  // The battle's picture onto the canvas, and the cross-fade from the sand table over it (crossFade.ts).
+  const fader = crossFade(renderer, report);
 
   // The adapter, reported (the start is the full look on every machine: the owner, 2026-12-04).
   const info = (renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string; isFallbackAdapter?: boolean } } }).device?.adapterInfo;
   report.adapter = info ? `${info.vendor ?? ''} ${info.architecture ?? ''} ${info.description ?? ''}`.trim() : null;
   // The settings the player chose (graphicsSettings.ts: kept in this browser, the full look on a fresh install), or the
   // preset ?rung=N holds for the checks; `rungOf(-1)` is them, `rungOf(k)` preset k.
-  const heldRung = new URLSearchParams(location.search).get('rung'), startSettings: Rung = heldRung !== null ? RUNGS[Math.max(0, Math.min(RUNGS.length - 1, Number(heldRung) || 0))]! : loadGraphics().rung;
+  const heldRung = textFlag('rung'), startSettings: Rung = heldRung !== null ? RUNGS[Math.max(0, Math.min(RUNGS.length - 1, Number(heldRung) || 0))]! : loadGraphics().rung;
   const rungOf = (k: number): Rung => (k < 0 ? startSettings : RUNGS[k]!);
   // The picture's settings (quality.ts): the rung held put into the picture; ?rung=N holds rung N.
   let lastConfig = '';
@@ -502,7 +246,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   let applied: { r: Rung; scale: number; index: number } | null = null;
   // (`isWarm`: a rung put on for a warm-up slice and taken off again in the same task (warmMore): the canvas's size,
   // the post chain (set once a rung) and the woods' bands (chosen for the table's camera) left as they are.)
-  const FULL_SIZE_MARKS = new URLSearchParams(location.search).get('marksFull') !== '0';
+  const FULL_SIZE_MARKS = textFlag('marksFull') !== '0';
   const applyRung = (r: Rung, scale: number, index: number, isWarm = false) => {
     if (!isWarm) applied = { r, scale, index };
     // (A pipeline does not depend on the picture's size: the warm-up behind another screen leaves the canvas alone.)
@@ -515,25 +259,20 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       look.post?.setScale(isPlain ? scale : 1);
       renderer.setPixelRatio(isPlain ? base : base * scale);
       renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
-      measure();
+      rig.measure();
     }
     if (!isWarm) setPost(r);
     // (The sun keeps casting; its shadows shown or not without a shader built again: daylight.ts setSunShadows.)
     look.sun.castShadow = true;
     setSunShadows(look.sun, r.shadows);
     // (What moves out of the map drawn once, before it is drawn.)
-    units.setCastShadow(!r.staticShadows);
-    aircraft3d.setCastShadow(!r.staticShadows);
-    blobs.setOn(r.staticShadows);
+    // (The battle's layers' own settings: battleLayers.ts.)
+    for (const l of layers.list) l.setQuality?.(r);
     still.setOn(r.staticShadows);
     if (look.near) look.near.mesh.visible = r.grass;
     if (!isWarm) look.woods?.setQuality({ budget: r.trees, standInShadows: r.standInShadows, standInsOnly: r.standInsOnly });
     for (const o of [...(look.parts.wallfoot ?? []), ...(look.parts.hedges ?? [])]) o.visible = r.pieces;
-    smokes.setQuality({ lights: r.fireLights, shadows: r.smokeShadows });
-    boom.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full');
-    bits.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full');
     ROOMS_ON.value = r.rooms ? 1 : 0;
-    aircraft3d.setShowOff(r.showOff);
     look.setGroundLite(r.liteGround, r.liteHouses);
     if (!isWarm) report.rung = index;
   };
@@ -557,13 +296,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         const next: Rung = wanted;
         wanted = null;
         if (next.liteGround) await look.prepareGroundLite();
-        const cur = applied, size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
-        const promises: Promise<unknown>[] = [], was = renderer.getRenderTarget();
+        const cur = applied, target = offScreenTarget(renderer);
+        const promises: Promise<unknown>[] = [];
         setPost(next);
         applyRung(next, next.scale, -1, true);
-        renderer.setRenderTarget(target);
-        try { collectingPipelines(renderer, promises, () => { void look.renderAsIs(); }); } finally {
-          renderer.setRenderTarget(was);
+        try { drawOffScreen(renderer, target, promises, () => { void look.renderAsIs(); }); } finally {
           if (cur) { setPost(cur.r); applyRung(cur.r, cur.scale, cur.index, true); }
         }
         await Promise.all(promises).catch(() => undefined);
@@ -583,7 +320,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const slow: { ms: number; at: number }[] = [];
   report.slow = slow;
   // ?hide=a,b: the scene's parts hidden (a measure of what each costs; not for play).
-  for (const name of (new URLSearchParams(location.search).get('hide') ?? '').split(',').filter(Boolean)) for (const o of look.parts[name] ?? []) o.visible = false;
+  for (const name of (textFlag('hide') ?? '').split(',').filter(Boolean)) for (const o of look.parts[name] ?? []) o.visible = false;
   stages.view = Math.round(performance.now() - t0);
   // The world as the sand table's model (tableWorld.ts): what the table draws of it, and how.
   let tableFog: THREE.Fog | THREE.FogExp2 | null = null, tableFogNode: unknown = null, wasStill = false;
@@ -618,7 +355,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       isOnTable = on;
       // (Taken by the table: the canvas and the renderer's settings the table's until the battle's next frame takes them
       // back.)
-      if (on && viewSettings) isSizing = false;
+      if (on && swap.hasTaken()) isSizing = false;
       if (on) {
         tableFog = scene.fog; scene.fog = null; tableFogNode = fogged.fogNode; fogged.fogNode = null; wasStill = still.isOn(); still.setOn(true);
         const b = box ?? { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.size, y1: patch.box.y0 + patch.box.size };
@@ -648,7 +385,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     shadowsAgain() { still.redraw(); },
     warmMore: signal => warmMore(signal),
   };
-  const view: View & { inset: Inset; gpuMs(): number | null; gpuPasses(): PassTimes; waitGpu(): Promise<void>; table: TableWorld; standInsUpright(): Promise<{ upright: number; flipped: number }[]> } = {
+  const view: LookView = {
     table,
     ...(look.marks ? { marks: look.marks.layer } : {}),
     footprint: k => look.footprint?.(k) ?? null,
@@ -680,7 +417,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // rung was the wrong size and built every material again.)
       // (The world taken back from the table too, whatever the table did: the battle never draws with the table's cut,
       // its hidden sky and ground, or its static sun.)
-      if (!isSizing) { isSizing = true; if (isOnTable) table.setOnTable(false); const mine = own ?? viewSettings; if (mine) put(mine); viewSettings = settingsOf(); host = own = null; fitted.w = -1; }
+      if (!isSizing) { isSizing = true; if (isOnTable) table.setOnTable(false); swap.take(); fitted.w = -1; }
       // (The window's size read every frame, not trusted to a resize event: one during the table's dive or the hand-over
       // came while the table held the canvas and the battle's listener was not yet on, and the battle stayed at the old
       // size, its picture stretched to the new window (the owner's fullscreen mid-dive: the watch's hit areas 70 to 110 px
@@ -698,95 +435,35 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // (The sun's cascades, made on its first draw, kept to the shadows' setting: setSunShadows does nothing when they are.)
       const held = settings.state().settings;
       setSunShadows(look.sun, held.shadows, stillShadows.isStill(held));
-      measure();
+      rig.measure();
       // (Casters added since: the vehicles' and aircraft's models as they come.)
       if (++drawn % 120 === 0) steadyShadowKeys(scene, keyed);
       const now = performance.now();
       // The trees each band draws (the look smoke checks the woods are drawn: the lead found them bare once).
       if (look.woods) report.trees = { ...look.woods.stats };
-      place(s.camera);
-      guns.update(s.aircraft, s.clock.time, perPx);
-      boom.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused, guns.starts());
-      bits.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused);
-      // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
-      shakeCamera(boom.shake() * viewH / 720, s.camera);
-      cam.zoom = 1 + 0.02 * boom.punch();
-      cam.updateProjectionMatrix();
+      rig.place(s.camera);
       drawnAt = s.clock.time;
-      fire.update(s.unitShots ?? [], s.clock.time);
-      units.update(s.units, perPx, s.clock.time, fire.isRaised);
-      panels.update(s.prepared ?? [], s.units, perPx, units.deckOf);
-      para?.update(s.para?.drops ?? [], s.para?.cloths ?? [], s.para?.held ?? [], s.clock.time, perPx, s.para?.nests ?? []);
-      (report as Record<string, unknown>).para = { ...(para?.group.userData.report ?? {}), loaded: !!para, inScene: !!para?.group.parent };
-      spots.update(s.prepared ?? [], perPx);
-      blobs.update(s.units);
-      // The enemy's pins and finding rings on theirs only (ours are marked by their panel).
-      const theirs = s.units.some(u => u.side === 'ours') ? s.units.filter(u => u.side !== 'ours') : s.units;
-      markers.update(theirs, cam, perPx);
-      updatePosts(s.positions ?? [], s.units, s.clock.time);
+      frame.s = s;
+      for (const l of layers.list) l.update(frame);
       setMood(s, now);
-      reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
-      for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
-      // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke.
-      look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, cam.position, s.staged ?? NO_STAGED);
-      // (The props wrecked where the bursts have landed by now.)
-      look.props?.update(s.marks, s.clock.time);
-      spans.sync(s.bridges, s.bridgesDown, s.clock.time);
-      pontoons.sync(s.crossings, s.clock.time);
-      if (s.fallen !== fallenFor) { fallenFor = s.fallen ?? null; fallenSet.clear(); for (const f of s.fallen ?? NO_FALLEN) fallenSet.add(f.index); }
-      eyeAt.x = cam.position.x; eyeAt.y = -cam.position.z;
-      houseDamage.sync(s.staged ?? NO_STAGED, fallenSet, s.clock.time, eyeAt);
-      // (Their smoke with the posts': the list is made afresh each frame by updatePosts.)
-      for (const sg of houseDamage.signals) postSignals.push(sg);
-      // (The houses' fires and the strikes' ground fires, one layer of flames.)
-      allFires.length = 0;
-      for (const f of look.collapses?.fires ?? NO_FIRES) allFires.push(f);
-      for (const f of boom.fires) allFires.push(f);
-      flames.update(allFires, performance.now() / 1000, cam);
-      // (The landmarks the rules have felled, at their time; all standing again for a new battle.)
-      const fallenNow = s.fallen ?? NO_FALLEN;
-      if (fallenNow.length < landmarksSeen) look.standLandmarks();
-      for (let k = Math.min(landmarksSeen, fallenNow.length); k < fallenNow.length; k++) look.fellLandmark(fallenNow[k]!.index, fallenNow[k]!.t);
-      landmarksSeen = fallenNow.length;
-      loose.length = 0;
-      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(s.clock.time));
-      smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose, s.smokes ?? []);
-      // (For the checks: the smoke screens standing, and the first one's centre.)
-      (report as Record<string, unknown>).screens = s.smokes?.length ? [s.smokes.length, Math.round(s.smokes[0]!.x), Math.round(s.smokes[0]!.y), s.smokes[0]!.t] : 0;
-      planes.update(s.aircraft, perPx, heightAt, aircraft3d.hasModel);
-      aircraft3d.update(s, perPx);
-      // (The roadblocks' tracer drawn as the guns' fire; the anti-aircraft's searching rounds and ranging trails added.)
-      fx.update(postFire.length ? { ...s, aaGuns: [...s.aaGuns, ...postFire] } : s, cam, perPx, extra);
-      if (win) {
-        // The attack aircraft: the fleet's first HOG, the A-10 the window's model is (the trial's one window).
-        lastHud = s.hud;
-        winAsset = s.hud?.assets.findIndex(a => (a.spec.template ?? a.spec.id) === 'hog' && a.state.kind !== 'down') ?? -1;
-        if (winAsset >= 0) win.update(s, winAsset, cam.aspect);
-        const b = win.box(), r = canvas.getBoundingClientRect();
-        if (hit) Object.assign(hit.style, { left: `${r.left + ((b.x0 + 1) / 2) * r.width}px`, top: `${r.top + ((1 - b.y1) / 2) * r.height}px`, width: `${((b.x1 - b.x0) / 2) * r.width}px`, height: `${((b.y1 - b.y0) / 2) * r.height}px` });
-      }
-      // (No sphere of a flash: the explosions draw theirs.)
-      marks.update(theirs, [], s.marks, s.clock.time, perPx);
-      // (The woods scorched by the landed bursts: the picture only, from the same record, so a replay draws the same.)
-      if (!SCORCH_OFF) look.scorch?.sync(s.marks);
       // (The layers' JavaScript this frame, ms, for the measure.)
       report.cpuMs = +(performance.now() - now).toFixed(2);
       stages.firstCpu ??= Math.round(performance.now() - now);
       inFlight = true;
       // The camera this frame is drawn with: the one on the screen once it is shown (project, groundAt, metresPerPx).
-      drawing.copy(cam);
+      rig.sending();
       // (The draws counted over the frame's every pass, for the measures: window.__look.draws.)
       renderer.info.autoReset = false;
       renderer.info.reset();
       const submit = performance.now();
       // (The frames are timed finished, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
-      renderer.setRenderTarget(battleTarget());
+      renderer.setRenderTarget(fader.battleTarget());
       // (The page's marks for this frame sent with the camera it is drawn with.)
-      look.marks?.layer.end(cam, rect.width, rect.height);
+      look.marks?.layer.end(cam, rig.rect.width, rig.rect.height);
       const rendered = look.render();
       renderer.setRenderTarget(null);
-      void rendered.then(() => { copyToCanvas(true); fadeOver(); land(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).finally(() => { inFlight = false; readGpu(); });
+      void rendered.then(() => { fader.show(); rig.shown(); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => layers.win?.renderPicture()).finally(() => { inFlight = false; readGpu(); });
     },
     resize(width, height) {
       if (isSizing) renderer.setSize(width, height, false);
@@ -795,32 +472,16 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       look.overlay.camera.aspect = cam.aspect;
       look.overlay.camera.updateProjectionMatrix();
     },
-    groundAt: pick,
-    project(p) {
-      const r = rect;
-      v.set(p.x, p.z, -p.y).project(shown);
-      return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, isVisible: v.z < 1 && v.z > -1 };
-    },
-    metresPerPx: p => shownPerPx(p.x, p.y, p.z),
+    groundAt: (px, py) => rig.pick(px, py),
+    project: p => rig.project(p),
+    metresPerPx: p => rig.shownPerPx(p),
     async inset(from, target) {
       await look.inset(from, target);
       const ms = await renderer.resolveTimestampsAsync('render');
       return typeof ms === 'number' ? ms : null;
     },
-    crossFade(from, seconds = 0.4) {
-      fade.mat?.dispose();
-      fade.mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-      // (The picture as the screen showed it: graded, tone-mapped and encoded already by the table's chain, so drawn
-      // as it is, with the renderer's output left linear: encoded again here it came out washed out, a pale cream.)
-      fade.mat.colorNode = texture(from.texture).rgb;
-      fade.mat.opacityNode = fadeLeft;
-      fade.quad = new THREE.QuadMesh(fade.mat);
-      fade.at = NaN;
-      fade.seconds = seconds;
-      landed = false;
-    },
+    crossFade(from, seconds = 0.4) { fader.start(from, seconds); },
     dispose() {
-      fade.mat?.dispose();
       // Everything the look built on the GPU first, while it is all still in the scene (the layers' own dispose takes
       // their meshes out of it): the scene's every geometry, material, texture and shadow map (the ground, the woods,
       // the village, the aircraft and vehicle models, the layers), the overlay's, the post chain's targets (the one-page
@@ -830,21 +491,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       look.dispose();
       disposeScene(look.overlay.scene, [], renderer);
       report.freed = disposeScene(scene, [], renderer);
-      copy.target.dispose();
-      (copy.quad?.material as THREE.Material | undefined)?.dispose();
-      units.dispose();
-      marks.dispose();
-      markers.dispose();
-      smokes.dispose();
-      planes.dispose();
-      aircraft3d.dispose();
-      blobs.dispose();
-      win?.dispose();
-      hit?.remove();
-      fx.dispose();
-      boom.dispose();
-      pontoons.dispose();
-      bits.dispose();
+      fader.dispose();
+      for (const l of layers.list) l.dispose?.();
       if (isOwn) renderer.dispose();
     },
   };
@@ -855,8 +503,6 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (three releases a pipeline, and its shaders, as soon as no object uses it: a rung put back after its warm-up
   // dropped all it built, and the next change to it built them again. Kept: a few hundred small GPU objects.)
   keepPipelines(renderer);
-  /** The warm-up behind another screen: each likely rung's shaders built off the screen, a slice a frame, into a target
-   * of the canvas's size (the post chain's last quad draws into the renderer's target: the canvas is left alone). */
   /** The rungs whose shaders are built (warmBehind's start rung, then warmMore's). */
   const warmedRungs = new Set<number>();
   /** The post chains warmed behind the table (graphicsSettings.ts postKey), each once. */
@@ -868,16 +514,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
    * its own put back at the end or at once on `signal`. A rung set before it is warmed builds then. */
   async function warmMore(signal: AbortSignal): Promise<void> {
     // (The settings' own rung if not yet warmed, then the post chains one press of the panel away, each once.)
-    const rest = [...(warmedRungs.has(warmFrom) ? [] : [rungOf(warmFrom)]), ...postVariants(rungOf(warmFrom)).filter(r => !warmedPost.has(postKey(r)))], cur = applied, mine = viewSettings ?? own;
+    const rest = [...(warmedRungs.has(warmFrom) ? [] : [rungOf(warmFrom)]), ...postVariants(rungOf(warmFrom)).filter(r => !warmedPost.has(postKey(r)))], cur = applied, mine = swap.mine();
     if (!rest.length || !cur || !mine || onTableCut === null) return;
-    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
-    const tableCut = onTableCut;
+    const target = offScreenTarget(renderer), tableCut = onTableCut;
     // (Sent at once, with the view's settings on only round the sending; its pipelines' promises returned.)
     const offScreenNow = (): Promise<unknown> => {
-      const promises: Promise<unknown>[] = [], was = renderer.getRenderTarget(), theirs = settingsOf();
-      put(mine);
-      renderer.setRenderTarget(target);
-      try { collectingPipelines(renderer, promises, () => { void look.renderAsIs(); }); } finally { renderer.setRenderTarget(was); put(theirs); }
+      const promises: Promise<unknown>[] = [], theirs = swap.now();
+      swap.put(mine);
+      try { drawOffScreen(renderer, target, promises, () => { void look.renderAsIs(); }); } finally { swap.put(theirs); }
       return Promise.all(promises);
     };
     const putPost = () => setPost(cur.r);
@@ -900,8 +544,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       target.dispose();
     }
   }
+  /** The warm-up behind another screen: each likely rung's shaders built off the screen, a slice a frame, into a target
+   * of the canvas's size (the post chain's last quad draws into the renderer's target: the canvas is left alone). */
   async function warmBehind() {
-    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
+    const target = offScreenTarget(renderer);
     // Each slice's pipelines made by the GPU's own compiler in the background (createRenderPipelineAsync), in the very
     // passes the battle draws with, the slice waiting for them without holding the page: three makes a pipeline that way
     // only while it is given a list for their promises (its compileAsync does), else at once in the draw, and the draw
@@ -911,16 +557,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     // table build its every material again each frame: 190 s to lay a world in at ?rung=5.)
     const offScreen = async (): Promise<Sent> => {
       const promises: Promise<unknown>[] = [];
-      await asOwn(async () => {
-        const was = renderer.getRenderTarget();
-        renderer.setRenderTarget(target);
-        let drawn: Promise<void>;
-        try { drawn = collectingPipelines(renderer, promises, () => look.render()); } finally { renderer.setRenderTarget(was); }
-        await drawn;
-      });
+      await swap.asOwn(async () => { await drawOffScreen(renderer, target, promises, () => look.render()); });
       return { wait: Promise.all(promises) };
     };
-    place({ at: { x: LOADING.x, y: LOADING.y }, az: LOADING.az, el: LOADING.el, dist: LOADING.dist });
+    rig.place({ at: { x: LOADING.x, y: LOADING.y }, az: LOADING.az, el: LOADING.el, dist: LOADING.dist });
     try {
       // Every texture uploaded first, a few a frame (their first draw uploaded them all at once).
       // (Every bound worked out first, a few a frame: the warm-up's first draw worked them out in one.)
@@ -939,25 +579,17 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       }
       // The page's own pictures drawn into their targets with the view's settings on (the unit shelf's: drawn behind the
       // table with the table's, its every material was built again in the dive, Rendering measured, 2026-12-02).
-      for (const draw of options.warmDraws ?? []) await asOwn(async () => { draw(); });
-      // The cross-fade's quad drawn once, unseen (opacity 0, over the canvas as it will be): its pipeline built now, not
-      // on the battle's first frame.
-      // The copy's quad onto the canvas drawn once, unseen (opacity 0), its pipeline built now.
-      copy.opacity.value = 0;
-      copyToCanvas(false);
-      copy.opacity.value = 1;
-      const probe = new THREE.RenderTarget(1, 1);
-      view.crossFade?.(probe, 1e-6);
-      if (fade.mat) { fade.at = performance.now(); fadeLeft.value = 0; fadeOverOnce(); fade.mat.dispose(); fade.quad = fade.mat = null; }
-      probe.dispose();
+      for (const draw of options.warmDraws ?? []) await swap.asOwn(async () => { draw(); });
+      // The copy's and the fade's quads drawn once, unseen: their pipelines built now, not on the battle's first frame.
+      fader.warm();
     } finally { target.dispose(); }
   }
   // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)
   // (?rung=N holds rung N, so the warm-up starts there too: from the adapter's rung, a fast card's 0, the
   // battle at ?rung=5 built some 240 of the world's pipelines on its first frames.)
-  const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? (heldRung !== null ? firstRung : -1));
+  const warmFrom = Number(textFlag('warmFrom') ?? (heldRung !== null ? firstRung : -1));
   // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
-  updatePosts(options.positions ?? [], [], 0);
+  layers.updatePosts(options.positions ?? [], [], 0, perPx);
   // (Before the shaders are built, so the warm-up builds them with the test.)
   gather();
   // (The small instanced meshes' matrices in storage buffers, before their shaders are built: storageInstances.ts.)

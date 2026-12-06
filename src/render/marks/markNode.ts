@@ -1,6 +1,6 @@
 /**
  * The marks drawn in the world (a video game; markLayer.ts holds the shapes): laid on the finished picture, after the
- * grade, the pause's drain and the tone map (daylight.ts dayPost), in the screen's own colours, so each reads in its
+ * grade, the pause's drain and the tone map (postChain.ts dayPost), in the screen's own colours, so each reads in its
  * authored colour, running or paused; still of the world, hidden by its trees, roofs and hills by the scene's depth and
  * held to its ground. Each pixel looks at the shapes of its tile only.
  *

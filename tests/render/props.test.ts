@@ -22,7 +22,7 @@ function fakeKit() {
   return { scene: root, animations: [] };
 }
 
-vi.mock('../../src/render/look/ktx2', () => ({ gltfLoader: () => ({ loadAsync: async () => fakeKit() }) }));
+vi.mock('../../src/render/core/ktx2', () => ({ gltfLoader: () => ({ loadAsync: async () => fakeKit() }) }));
 
 test('a prop within a burst\'s reach shows its wreck from the burst\'s time; a scrub back stands it whole', async () => {
   const { props } = await import('../../src/render/props/props');

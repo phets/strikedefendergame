@@ -15,7 +15,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { gltfLoader, ktx2Loader } from '../render/look/ktx2';
+import { gltfLoader, ktx2Loader } from '../render/core/ktx2';
 import { CARD_MIDDLE, placeCardOnScreen, type ScreenRect } from './overlayPlace';
 
 const FILE = new URL('../../packed/props/hitvignette.glb', import.meta.url).href;

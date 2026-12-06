@@ -1,6 +1,6 @@
 /**
  * The cards' portraits (src/render/cards/portraits.ts): look/portraits.html served by Vite, opened in the installed
- * Chrome headless on the GPU (as measure.mjs), each model drawn there (src/render/look/portraitPage.ts) and its WebP
+ * Chrome headless on the GPU (as measure.mjs), each model drawn there (src/dev/look/portraitPage.ts) and its WebP
  * written to src/render/cards/portraits/<id>.webp. Run again after a model changes; under the old repository's heavy
  * queue (a browser on the GPU):
  *   node tools/look/portraits.mjs

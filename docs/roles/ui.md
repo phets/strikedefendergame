@@ -21,7 +21,7 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   marks and clamped geometry. An empty or wrong atlas region draws as solid black.
 - **The overlay scene:** the stopwatch and the shelf draw in their own overlay scene, in front of the world.
   Nothing but near-miss debris goes in front of the watch's whole silhouette.
-- **Warm-up** (`src/render/look/warmUp.ts`): every material is compiled behind the loading table (`compileAsync`
+- **Warm-up** (`src/render/core/warmUp.ts`): every material is compiled behind the loading table (`compileAsync`
   for the colour, depth and shadow variants). A new material not warmed there spikes the battle's first frame.
   A nested glTF mesh needs its parent meshes shown while it is warmed (#274's fix). Measure with smoke:owner,
   the first-frame gate is 100 ms.

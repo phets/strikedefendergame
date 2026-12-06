@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { gltfLoader, ktx2Loader } from '../render/look/ktx2';
+import { gltfLoader, ktx2Loader } from '../render/core/ktx2';
 import { loadTableKit, paint, type Painted } from './table/tableArt';
 import { drawDial, drawSub } from './stopwatchDial';
 import { watchLook } from './stopwatchLook';

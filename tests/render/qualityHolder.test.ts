@@ -1,15 +1,15 @@
 /**
- * The picture's settings held (a video game; src/render/look/quality.ts; the owner, 2026-12-04: nothing changes the
+ * The picture's settings held (a video game; src/render/core/quality.ts; the owner, 2026-12-04: nothing changes the
  * graphics by itself, a fresh install starts at the full look): the rung held stays through any frame times, its
  * scale with it, until it is set.
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { qualityHolder, RUNGS } from '../../src/render/look/quality';
+import { qualityHolder, RUNGS } from '../../src/render/core/quality';
 
 /** A holder and the rungs and scales it put into the picture. */
-function holder(start?: number | import('../../src/render/look/quality').Rung) {
+function holder(start?: number | import('../../src/render/core/quality').Rung) {
   const put: { k: number; scale: number }[] = [];
   return { h: qualityHolder((_r, scale, k) => { put.push({ k, scale }); }, start), put };
 }

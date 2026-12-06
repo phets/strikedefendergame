@@ -17,7 +17,7 @@
 
 import * as THREE from 'three/webgpu';
 import { clamp, float, fwidth, int, ivec2, mix, mx_noise_float, select, smoothstep, texture, textureLoad, uniform, uniformArray, vec2, vec3, Fn, If } from 'three/tsl';
-import { BATTLE_LOOK } from '../look/battleLook';
+import { BATTLE_LOOK } from '../core/battleLook';
 import type { PatchFile } from './patchGround';
 import { waterSurface } from './waterLook';
 

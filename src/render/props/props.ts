@@ -7,7 +7,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 import type { BurstPose } from '../../contract/snapshot';
 import type { PropPlace } from './propPlacement';
 import { FAR_FORCED } from '../farForced';

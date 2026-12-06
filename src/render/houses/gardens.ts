@@ -11,7 +11,7 @@
  *
  * @module
  */
-import { boundingSphereInPieces, vertexNormalsInPieces, type Pieces } from '../look/paced';
+import { boundingSphereInPieces, vertexNormalsInPieces, type Pieces } from '../core/paced';
 
 import * as THREE from 'three/webgpu';
 import { abs, clamp, cos, float, Fn, fract, If, int, ivec2, mix, mx_noise_float, mx_noise_vec3, normalize, normalWorld, positionWorld, select, sin, smoothstep, textureLoad, transformNormalToView, vec2, vec3 } from 'three/tsl';
@@ -126,7 +126,7 @@ const HEDGE_SIZE = { height: [1.1, 1.7], width: [0.75, 0.95], wander: 0.12, ever
 /** The hedges (hedges.bin: runs along the plots' boundaries, each its points x, y, z): each run one continuous clipped
  * hedge, its cross-section PROFILE swept along it, mitred at its corners, its height and width wandering a little; its
  * leaves from noise in the world (the owner: bushes on the grid's cell edges made "this awful staircase effect").
- * Built in pieces (src/render/look/paced.ts): a yield between runs and through its normals. */
+ * Built in pieces (src/render/core/paced.ts): a yield between runs and through its normals. */
 export function* hedgesInPieces(bin: Float32Array): Pieces<THREE.Mesh> {
   const pos: number[] = [], idx: number[] = [], P = PROFILE.length;
   let seed = 7;

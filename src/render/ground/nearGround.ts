@@ -22,7 +22,7 @@
 
 import * as THREE from 'three/webgpu';
 import { clamp, float, fract, instanceIndex, int, ivec2, mix, mx_noise_float, positionLocal, select, sin, smoothstep, texture, textureLoad, time, transformNormalToView, uniform, uv, varying, vec2, vec3, cos } from 'three/tsl';
-import { BATTLE_LOOK } from '../look/battleLook';
+import { BATTLE_LOOK } from '../core/battleLook';
 import { groundLife, groundSample, type PatchFile } from './patchGround';
 import { cropStand, fieldAt, type FieldTextures } from './fieldShading';
 import type { EdgeTextures } from './hardEdges';

@@ -1,5 +1,5 @@
 /**
- * The owner's preview of the look (look/preview.html, src/render/look/preview.ts): built on this computer as one HTML
+ * The owner's preview of the look (look/preview.html, src/dev/look/preview.ts): built on this computer as one HTML
  * file the owner opens from disk in Chrome or Edge, dist/look-preview.html, and with `--publish` published as the
  * GitHub pre-release `preview-look` (as tools/preview.mjs does the game's).
  *

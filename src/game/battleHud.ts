@@ -12,7 +12,7 @@ import { buy, shopOf } from '../rules/shop';
 import { isLost } from '../rules/refusal';
 import { rearmOf } from '../rules/rearm';
 import type { AssetSpec, Balance } from '../rules/spec';
-import { loadGraphics, saveGraphics } from '../render/look/graphicsSettings';
+import { loadGraphics, saveGraphics } from '../render/core/graphicsSettings';
 import type { createAudio } from '../audio/audio';
 import { feedback } from '../ui/feedback';
 import { graphicsPanel } from '../ui/graphicsPanel';

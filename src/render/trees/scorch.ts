@@ -14,7 +14,7 @@
 
 import * as THREE from 'three/webgpu';
 import { Fn, If, float, mix, mx_noise_float, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
-import { markShadowsChanged } from '../look/shadowWatch';
+import { markShadowsChanged } from '../core/shadowWatch';
 
 /** The field: its texel, m; a burst's scorched reach over its radius; the burn at its middle (more where bursts
  * overlap, to 1); and how far from the woods a burst still scorches them, m. */

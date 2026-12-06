@@ -1,5 +1,5 @@
 /**
- * The explosion bench's driver (the video game's VFX lab: src/render/units/fxlab/bench.ts, dev only), headless on the
+ * The explosion bench's driver (the video game's VFX lab: src/dev/fxlab/bench.ts, dev only), headless on the
  * GPU, the page served by vite and closed at the end.
  *
  *   node tools/fxBench.mjs bake <out folder>                    the flipbook sheets (look/fxbake.html) as PNGs (assets/fx)

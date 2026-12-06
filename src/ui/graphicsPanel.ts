@@ -7,7 +7,7 @@
  *   all its own, none once one is changed by hand. Beside them the stats.js overlay's cap, and the live GPU and frame
  *   time (ms) and the picture's size.
  * - Below, three sections (the picture; light and shadow; the world), one control a setting
- *   (src/render/look/graphicsSettings.ts SETTINGS): a square cap with its lamp (on or off), or a lever with its value
+ *   (src/render/core/graphicsSettings.ts SETTINGS): a square cap with its lamp (on or off), or a lever with its value
  *   beside it; each with its name under it, one or two words (the owner's exception to the no-words rule, this panel
  *   only).
  *
@@ -18,8 +18,8 @@
  */
 import { useKit } from './kit';
 import sheet from './graphics.css?inline';
-import type { Rung } from '../render/look/quality';
-import { presetMatching, presetOf, SETTINGS, withSetting, type Group, type Setting } from '../render/look/graphicsSettings';
+import type { Rung } from '../render/core/quality';
+import { presetMatching, presetOf, SETTINGS, withSetting, type Group, type Setting } from '../render/core/graphicsSettings';
 import { GRAPHICS_GLYPHS } from './graphicsGlyphs';
 import { glyphFile } from './glyphs';
 import { bindKeys, type KeyListener } from './keymap';

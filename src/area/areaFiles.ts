@@ -3,7 +3,7 @@
  * ground grid and the roads, as URLs the build makes (vite.config.ts: data URLs in the plain build; files served from
  * the page's payload in the look's, tools/lookGame.mjs). A page fetches only the area its mission names (src/game/
  * loadArea.ts), so a second chapter's area costs nothing until it is played. The patches' and buildings' files, which
- * only the look draws, are src/render/look/patchFiles.ts's.
+ * only the look draws, are src/render/core/patchFiles.ts's.
  *
  * @module
  */

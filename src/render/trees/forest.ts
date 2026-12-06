@@ -21,10 +21,10 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, cameraViewMatrix, cross, float, instancedBufferAttribute, max, mix, normalGeometry, normalize, positionLocal, positionWorld, texture, uv, vec3, vec4 } from 'three/tsl';
 import { sharedGeometry } from '../disposeScene';
-import { BATTLE_LOOK, paintTree } from '../look/battleLook';
+import { BATTLE_LOOK, paintTree } from '../core/battleLook';
 import type { AreaTrees } from './areaForest';
 import { slopeShadeAt } from './slopeShade';
-import { SUN } from '../look/daylight';
+import { SUN } from '../core/sun';
 import { charred, kept, scorchAt } from './scorch';
 import { standInAgreement } from './standInCheck';
 import { loadTree, THROUGH, type TreeFile } from './treeStands';
@@ -74,7 +74,7 @@ interface ForestStats { near: number; middle: number; middleFar: number; standIn
 
 /** The forest: what to add to the scene, `update` (the lists for the camera), and the counts. */
 export interface Forest { group: THREE.Group; update(camera: THREE.PerspectiveCamera): void; stats: ForestStats; bands: { near: number; middle: number; middleFar: number; standIn: number };
-  /** The picture's settings (src/render/look/quality.ts): the share of each band's budget drawn as trees (the rest
+  /** The picture's settings (src/render/core/quality.ts): the share of each band's budget drawn as trees (the rest
    * left to the next band and the hull), and whether the stand-ins cast shadows. */
   setQuality(q: { budget: number; standInShadows: boolean; standInsOnly?: boolean }): void;
   /** Each variant's stand-in against its tree, as drawn and turned over (standInCheck.ts: the check's). */

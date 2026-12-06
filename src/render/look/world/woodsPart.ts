@@ -1,0 +1,65 @@
+/**
+ * The look's woods (a video game; a world part, worldPart.ts): the whole play area's trees (areaForest.ts, forest.ts)
+ * and the canopy hull round them; or the hull alone (the map room's relief bake, from straight above); or the patch's
+ * own stands (the look pages' early steps).
+ *
+ * @module
+ */
+
+import { paced } from '../../core/paced';
+import { areaTreesInPieces, woodsLine } from '../../trees/areaForest';
+import { canopyHullInPieces } from '../../trees/canopyHull';
+import { forest } from '../../trees/forest';
+import { roadClearanceInPieces } from '../../trees/roadClear';
+import { useScorch } from '../../trees/scorch';
+import { useSlopeShadeInPieces } from '../../trees/slopeShade';
+import { treeStands } from '../../trees/treeStands';
+import { cascadeShadows } from '../daylight';
+import { bytesOf, jsonOf } from './patchData';
+import type { WorldPart } from './worldPart';
+
+/** The tree files (packed by tools/bake/pack.ts: a species' shapes as its file's scenes), in trees.bin's variant order
+ * (tools/bake/trees.ts VARIANTS). */
+const TREE_FILES = ['spruce#0', 'spruce#1', 'beech#0', 'beech#1', 'oak#0', 'oak#1', 'apple#0'].map(v => { const [f, n] = v.split('#'); return `${new URL(`../../../../packed/trees/${f}.glb`, import.meta.url).href}#${n}`; });
+
+/** The woods as a world part. */
+export const woodsPart: WorldPart = {
+  name: 'woods',
+  isIn: s => !!(s.area || s.hull || s.trees),
+  // (After the ground's heights: the trees' lists read them.)
+  stage: s => (s.area || s.trees ? 'trees' : null),
+  async build({ renderer, s, p, urls, grid, groundAt, scene, sun, play, hullFrom, parts, info, world }) {
+    if (s.area) {
+      const patchBox = { x0: p.box.x0, y0: p.box.y0, w: p.box.size, h: p.box.size };
+      // (The roads' cut corridors through the woods: no tree within a road's half width and 4 m of it, roadClear.ts.)
+      const lanes = (await jsonOf<{ roads: { pts: [number, number][]; width?: number }[] }>(urls.network)).roads;
+      const t = await paced(areaTreesInPieces(grid, play, new Float32Array((await bytesOf(urls.trees)).buffer), patchBox, 1.5, await paced(roadClearanceInPieces(lanes, 4), s.step)), s.step);
+      // (The woods lit by the slopes they stand on, the area's grid: slopeShade.ts.)
+      await paced(useSlopeShadeInPieces(grid), s.step);
+      // (The woods and their ground scorched by the battle's bursts, the picture only: scorch.ts.)
+      world.scorch = useScorch(p.box, woodsLine(grid));
+      const woods = await forest(renderer, t, TREE_FILES, (x, y) => groundAt(x, y));
+      world.woods = woods;
+      await s.step?.();
+      const hull = await paced(canopyHullInPieces(grid, play, 1.5, hullFrom), s.step);
+      await s.step?.();
+      scene.add(woods.group, hull);
+      parts.trees = [woods.group];
+      parts.hull = [hull];
+      info.trees = woods.stats.total;
+      if (s.day) cascadeShadows(scene, sun);
+    } else if (s.hull) {
+      // The woods as their canopy alone, without a tree (the map room's relief bake, seen from straight above).
+      const hull = await paced(canopyHullInPieces(grid, play, 1.5, hullFrom), s.step);
+      hullFrom.value = 0;
+      scene.add(hull);
+      parts.hull = [hull];
+    } else if (s.trees) {
+      const stands = await treeStands(new Float32Array((await bytesOf(urls.trees)).buffer), TREE_FILES);
+      world.stands = stands;
+      scene.add(stands.group);
+      info.trees = stands.count;
+      if (s.day) cascadeShadows(scene, sun);
+    }
+  },
+};

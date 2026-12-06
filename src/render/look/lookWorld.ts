@@ -2,7 +2,7 @@
  * A place's world built behind the sand table (a video game; the one-page plan of 2026-11-27, part B, Rendering's
  * half): the look's view of the place (its ground, woods, village, the battle's layers) made on the page's renderer
  * with nothing drawn on the canvas, every shader the battle's first minute draws built off the screen a slice a frame
- * (src/render/look/warmUp.ts warmInSlices), then kept for its place: every mission on it is drawn on this one view, the
+ * (src/render/core/warmUp.ts warmInSlices), then kept for its place: every mission on it is drawn on this one view, the
  * battle's layers starting again with each battle's clock (their restart guards).
  *
  * The world build itself (the ground's, the trees' and the houses' work spread over frames) is the Architect's half,
@@ -11,6 +11,7 @@
  * @module
  */
 import { signParts } from '../../ui/waveSign';
+import { hasFlag } from '../core/flags';
 import type { Gpu } from '../../game/gpu';
 import { loadArea } from '../../game/loadArea';
 import type { Place, World } from '../../game/stage';
@@ -40,7 +41,7 @@ export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, po
     // The battle's stopwatch (src/ui/stopwatch.ts, loaded once per page) in the view's overlay for its warm-up, so its
     // shaders are built here, in the real chain, not on the battle's first frame (13 pipelines, Rendering measured); taken
     // out again once built: the battle puts it back (its attach), and a world freed must not free the page's watch.
-    const watch = new URLSearchParams(location.search).has('nowatch') ? null : await loadStopwatch(gpu.renderer), vignette = await loadHitVignette(gpu.renderer);
+    const watch = hasFlag('nowatch') ? null : await loadStopwatch(gpu.renderer), vignette = await loadHitVignette(gpu.renderer);
     // The unit shelf too (src/ui/shelf/shelf.ts, once per page, every kind of the roster made ready in it): loaded and
     // drawn here, its card through the warm-up, so the dive builds none of it.
     const shelf = await sharedShelf(gpu.renderer, (balance as unknown as { assets: AssetSpec[] }).assets).catch(() => null);

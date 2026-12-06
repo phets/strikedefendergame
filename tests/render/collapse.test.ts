@@ -82,7 +82,7 @@ function fakeBake() {
   return { scene: root, animations: [clip] };
 }
 
-vi.mock('../../src/render/look/ktx2', () => ({ gltfLoader: () => ({ loadAsync: async () => fakeBake() }) }));
+vi.mock('../../src/render/core/ktx2', () => ({ gltfLoader: () => ({ loadAsync: async () => fakeBake() }) }));
 
 test('a fallen house is hidden, its collapse played from its fall, a hut blown apart, all undone for a new battle', async () => {
   const { houseCollapses } = await import('../../src/render/destruction/collapse');

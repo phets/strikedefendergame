@@ -20,9 +20,9 @@ import * as THREE from 'three/webgpu';
 import { attribute, dFdx, dFdy, dot, float, hash, instanceIndex, log2, max, mix, normalViewGeometry, positionLocal, positionWorld, sin, texture, time, uv, vec3 } from 'three/tsl';
 import { slopeShadeAt } from './slopeShade';
 import { CHAR, charred, kept, scorchAt } from './scorch';
-import { BATTLE_LOOK, paintTree } from '../look/battleLook';
+import { BATTLE_LOOK, paintTree } from '../core/battleLook';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { gltfLoader } from '../look/ktx2';
+import { gltfLoader } from '../core/ktx2';
 import { uploadUsed } from '../uploadUsed';
 import { sharedGeometry } from '../disposeScene';
 
