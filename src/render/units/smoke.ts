@@ -24,7 +24,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, cos, float, mx_noise_float, positionView, sin, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { BurstPose, UnitPose } from '../view';
 import { facingOf, putFacing, putFlat } from '../facing';
-import { softAgainstScene } from './blast/gpuFx';
+import { softAgainstScene } from './explosions/gpuFx';
 import { set4, uploadUsed } from '../uploadUsed';
 import { DECK_FIRE, deckAt, HURT_CUTS, layHurtStream, type HurtCuts } from './hurtSmoke';
 import { COLUMN_LOOK, DUST, EMBER, FIRE, HOT_FOOT, SCREEN, SIGNAL, WIND } from './smokeTuning';

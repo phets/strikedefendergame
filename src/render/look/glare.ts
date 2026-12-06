@@ -4,7 +4,7 @@
  * map, through the battle's full post chain (postChain.ts; the laptop's plain rungs have none).
  *
  * - **The glow attachment**: the scene pass writes a third attachment, `glow`, blended as each material is: an effect
- *   material's light (blast/gpuFx.ts `glowOf`), and for every other material nothing, covering what is
+ *   material's light (explosions/gpuFx.ts `glowOf`), and for every other material nothing, covering what is
  *   behind it by its own alpha (smoke in front of a fireball hides its glare; an opaque house hides it all).
  * - **The bloom**: three's BloomNode over that attachment alone (its mip chain at half size and below), added to the
  *   scene's light before the grade and AgX, so the halo is light like the fire.
@@ -18,7 +18,7 @@
 import * as THREE from 'three/webgpu';
 import { float, Fn, luminance, output, saturation, smoothstep, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { glowOf } from '../units/blast/gpuFx';
+import { glowOf } from '../units/explosions/gpuFx';
 
 /** The bloom's strength, its radius (0 to 1), the light below which nothing blooms (linear luminance); how much
  * saturation fire gets back after AgX; the glow at which it is all given back. */

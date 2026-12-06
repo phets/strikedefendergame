@@ -14,13 +14,9 @@ import { gltfLoader } from '../core/ktx2';
 import { hideFarLevels, isInsideRing } from './summit';
 import type { HeightFn } from '../types';
 
-/** A model of landmarks: its file in packed/, its root node's name, and the root's place in the area's frame, m. */
-interface LandmarkSet { file: string; root: string; origin: { x: number; y: number } }
-/** The Martini-Kirche of Sankt Andreasberg and its bell tower (3D Models' #384: 51.7094996 N, 10.5192144 E, by the
- * harz-1985 frame round 51.78 N, 10.59 E). */
-const ANDREASBERG: LandmarkSet = { file: 'landmarks/andreasberg_church.glb', root: 'martinikirche', origin: { x: -4875.11, y: -7848.07 } };
-/** The patches that have such landmarks, by name. */
-export const LANDMARK_SETS: Readonly<Record<string, LandmarkSet>> = { 'patch-andreasberg': ANDREASBERG };
+/** A model of landmarks: its file in packed/, its root node's name, and the root's place in the area's frame, m (the
+ * patches' own: areaSpecials.ts). */
+export interface LandmarkSet { file: string; root: string; origin: { x: number; y: number } }
 
 /** One landmark placed: its name, its middle in the area's frame (m) and the object standing. */
 interface PlacedLandmark { name: string; x: number; y: number; object: THREE.Object3D }

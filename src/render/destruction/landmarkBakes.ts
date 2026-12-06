@@ -16,15 +16,11 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from '../core/ktx2';
 import { boneClip, pose, type BoneClip } from './boneClip';
 import { settle } from './settle';
+import { AREA_SPECIALS } from '../areaSpecials';
 
 /** The bakes by patch and landmark name (landmarkFall.ts's names: `church`, `summit:<node>`), under
- * packed/destruction/landmarks as `<bake>_<v>.glb`. */
-export const LANDMARK_BAKES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'patch-geisa': { church: 'geisa-church' },
-  'patch-andreasberg': { church: 'andreasberg-church' },
-  // (The Brocken's summit: every building of it, the new tower, the HVA's mast and the Soviet station's dome (#406) too.)
-  ...Object.fromEntries(['patch-brocken'].map(p => [p, Object.fromEntries(['station', 'post', 'weather', 'moschee', 'wolkenhaeuschen', 'oldtower', 'newtower', 'hvamast', 'gru'].map(n => [`summit:${n}`, `brocken-${n}`]))])),
-};
+ * packed/destruction/landmarks as `<bake>_<v>.glb` (each patch's own: areaSpecials.ts). */
+export const LANDMARK_BAKES: Readonly<Record<string, Readonly<Record<string, string>>>> = Object.fromEntries(Object.entries(AREA_SPECIALS).flatMap(([patch, a]) => (a.landmarkBakes ? [[patch, a.landmarkBakes]] : [])));
 
 /** Each bake's broken stone, its cut faces' colour (linear): the landmark's own (Geisa's red-brown sandstone, the
  * Martini-Kirche's timber and plaster, the Brocken's dark boards and grey granite and concrete), so its rubble reads as

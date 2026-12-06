@@ -17,8 +17,9 @@ import { propPlan } from '../../props/propPlan';
 import { driveRibbons } from '../../houses/driveRibbons';
 import { drivesOf, openHedges } from '../../houses/drives';
 import { props as propsLayer, type Props } from '../../props/props';
-import { SUMMITS, summit } from '../../houses/summit';
-import { LANDMARK_SETS, isReplaced, landmarkSet } from '../../houses/landmarkSet';
+import { summit } from '../../houses/summit';
+import { isReplaced, landmarkSet } from '../../houses/landmarkSet';
+import { AREA_SPECIALS } from '../../areaSpecials';
 import { landmarkFalls, landmarksOver, type Fallable, type LandmarkFalls } from '../../destruction/landmarkFall';
 import { landmarkBakes } from '../../destruction/landmarkBakes';
 import { KIT } from '../../destruction/ruinPlan';
@@ -104,10 +105,10 @@ export const villagePart: WorldPart = {
     const town = townOf(at.patch, (p as { oldTown?: { x: number; y: number } }).oldTown);
     // A patch's summit (the Brocken's station of 1985, summit.ts): the map's buildings inside its wall left out, its own
     // structures drawn in their place. (Left out with a warning if its model does not load: the map's houses stand.)
-    const top = SUMMITS[at.patch] ? await summit(new URL(`../../../../packed/${SUMMITS[at.patch]!.file}`, import.meta.url).href, SUMMITS[at.patch]!).catch(e => { console.warn(`the summit did not load, the map's houses drawn: ${String(e)}`); return null; }) : null;
+    const own = AREA_SPECIALS[at.patch], top = own?.summit ? await summit(new URL(`../../../../packed/${own.summit.file}`, import.meta.url).href, own.summit).catch(e => { console.warn(`the summit did not load, the map's houses drawn: ${String(e)}`); return null; }) : null;
     // A patch's landmarks from one model (Sankt Andreasberg's church and bell tower, landmarkSet.ts): the map's buildings
     // they stand on left out. (Left out with a warning if the model does not load: the map's houses stand.)
-    const set = LANDMARK_SETS[at.patch] ? await landmarkSet(new URL(`../../../../packed/${LANDMARK_SETS[at.patch]!.file}`, import.meta.url).href, LANDMARK_SETS[at.patch]!).catch(e => { console.warn(`the patch's landmarks did not load, the map's houses drawn: ${String(e)}`); return null; }) : null;
+    const set = own?.landmarks ? await landmarkSet(new URL(`../../../../packed/${own.landmarks.file}`, import.meta.url).href, own.landmarks).catch(e => { console.warn(`the patch's landmarks did not load, the map's houses drawn: ${String(e)}`); return null; }) : null;
     const middleOf = (r: ArrayLike<number>) => { let x = 0, y = 0; for (let k = 0; k < r.length; k += 2) { x += r[k]!; y += r[k + 1]!; } return { x: (2 * x) / r.length, y: (2 * y) / r.length }; };
     // (A rules building a summit's structure stands over (#423's radomes under the GRU's domes) is that structure's: not
     // drawn as a house inside it, where its fall would leave it standing; it falls with the structure.)

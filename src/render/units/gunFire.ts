@@ -2,7 +2,7 @@
  * A gun pass's fire, for the picture (a video game; the owner's play notes of 2026-11-27: the A-10 "should do a 15
  * degree dive and shoot its gun"): from when its gun opens (AircraftPose.gunOpensAt: the time agreed with the sound
  * expert) for FIRE.burst s, a flickering muzzle flash at the nose and a stream of bright rounds
- * running from it down to the gun's line, each landing where and when its hit bursts (src/render/units/booms.ts walks
+ * running from it down to the gun's line, each landing where and when its hit bursts (src/render/units/explosions/booms.ts walks
  * the hits down the same line). Streaks and glows only, drawn by flightFx.ts as its `extra`, so every rung draws it.
  *
  * @module

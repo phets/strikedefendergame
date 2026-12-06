@@ -20,23 +20,20 @@ import { sharedGeometry } from '../disposeScene';
 import { roofTops } from './roofTops';
 import { FAR_FORCED } from '../farForced';
 import type { HeightFn } from '../types';
+import { AREA_SPECIALS } from '../areaSpecials';
 
 /** A patch's town: its landmark (its model in packed/, its origin in the area's frame, its ground, how far round it the
  * map's own outline of it is left out, m, and its outline round its origin) and its old town's middle, either none. */
-interface Town {
+export interface Town {
   landmark: { file: string; x: number; y: number; ground: number; clear: number; ring: readonly (readonly [number, number])[] } | null;
   oldTown: { x: number; y: number } | null;
 }
-/** Geisa's: its church (assets/landmarks/geisa-church README: its origin, its ground and the area package's ring), the
- * old town's middle. */
-export const GEISA_TOWN: Town = {
-  landmark: { file: 'landmarks/geisa_church.glb', x: 705, y: -4459, ground: 293.8, clear: 20, ring: [[13, -8.2], [-10.8, -7.8], [-10.8, -2.1], [-17.9, -2.1], [-17.6, 5.1], [-10.4, 4.7], [-10.4, 7.7], [13.4, 7.3], [13.4, 3.5], [14.2, 3.5], [17.6, 0.1], [17.6, -5.2]] },
-  oldTown: { x: 705, y: -4459 },
-};
-/** Patch `patch`'s town: Geisa's for its patch; another's, no landmark and its old town's middle as its bake gives it
- * (patch.json `oldTown`, tools/bake/patch.ts), if any. */
+/** Geisa's: its church and its old town's middle (areaSpecials.ts). */
+export const GEISA_TOWN: Town = AREA_SPECIALS['patch-geisa']!.town!;
+/** Patch `patch`'s town: its own where areaSpecials.ts gives one (Geisa's); another's, no landmark and its old town's
+ * middle as its bake gives it (patch.json `oldTown`, tools/bake/patch.ts), if any. */
 export function townOf(patch: string, oldTown?: { x: number; y: number }): Town {
-  return patch === 'patch-geisa' ? GEISA_TOWN : { landmark: null, oldTown: oldTown ?? null };
+  return AREA_SPECIALS[patch]?.town ?? { landmark: null, oldTown: oldTown ?? null };
 }
 /** The old town's reach round its middle, m (tools/bake/plots.ts OLD_TOWN_RADIUS). */
 const OLD_TOWN = 260;

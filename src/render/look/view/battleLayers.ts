@@ -40,9 +40,9 @@ import { flightFx, type FxExtra } from '../../units/flightFx';
 import { bridgeSpans } from '../../destruction/bridgeSpans';
 import { paintRoad } from '../../ground/hardEdges';
 import { pontoonBridges } from '../../units/pontoons';
-import { booms } from '../../units/booms';
-import { setFxSun } from '../../units/blast/gpuFx';
-import { blastSheets } from '../../units/blast/blasts';
+import { booms } from '../../units/explosions/booms';
+import { setFxSun } from '../../units/explosions/gpuFx';
+import { blastSheets } from '../../units/explosions/blasts';
 import { debris } from '../../units/debris';
 import { gunFire } from '../../units/gunFire';
 import { recognitionPanels } from '../../units/recognitionPanels';
@@ -198,7 +198,7 @@ export async function battleLayers(c: LayerContext) {
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, where a type has no model (on
   // layer 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
   const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
-  // The explosions (booms.ts, blast/): their flash, fireball, sparks, chunks, earth, columns and the camera's shake;
+  // The explosions (booms.ts, explosions/): their flash, fireball, sparks, chunks, earth, columns and the camera's shake;
   // their baked sheets loaded first, so the warm-up builds their pipelines with them.
   // (Water by the area's land classes, the rules' own grid: a blast or a piece there makes spray or sinks, never burns.)
   const isWater = (x: number, y: number) => { const k = area.classAt(x, y); return k === LAND.lake || k === LAND.sea || k === LAND.pond; };

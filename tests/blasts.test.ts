@@ -1,14 +1,14 @@
 /**
- * The video game's tests: the blasts as drawn (src/render/units/blast/).
+ * The video game's tests: the blasts as drawn (src/render/units/explosions/).
  *
  * @module
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { BLAST_S, blasts, fireLight, type BlastSheets } from '../src/render/units/blast/blasts';
-import { COLUMN, FIRES_S } from '../src/render/units/blast/blastLayers';
-import { glowOf, MAX_FX, particleLayer, type ParticleSpec } from '../src/render/units/blast/gpuFx';
+import { BLAST_S, blasts, fireLight, type BlastSheets } from '../src/render/units/explosions/blasts';
+import { COLUMN, FIRES_S } from '../src/render/units/explosions/blastLayers';
+import { glowOf, MAX_FX, particleLayer, type ParticleSpec } from '../src/render/units/explosions/gpuFx';
 import { vec3, vec4, float } from 'three/tsl';
 
 /** Blank sheets (the tests draw nothing). */

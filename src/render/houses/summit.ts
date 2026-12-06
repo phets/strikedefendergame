@@ -17,13 +17,8 @@ import { SUN } from '../core/sun';
 import { FAR_FORCED, showFarLevels } from '../farForced';
 import type { HeightFn } from '../types';
 
-/** A summit: its model in packed/ and its stone's place in the area's frame, m (harz-1985: 51.7991 N, 10.6156 E, the
- * README's stone, by tools/bake/openArea.ts's frame round 51.78 N, 10.59 E). */
-interface Summit { file: string; stone: { x: number; y: number } }
-/** The Brocken's, on patch-brocken. */
-const BROCKEN: Summit = { file: 'landmarks/brocken.glb', stone: { x: 1763.1, y: 2126.2 } };
-/** The patches that have a summit, by name. */
-export const SUMMITS: Readonly<Record<string, Summit>> = { 'patch-brocken': BROCKEN };
+/** A summit: its model in packed/ and its stone's place in the area's frame, m (the patches' own: areaSpecials.ts). */
+export interface Summit { file: string; stone: { x: number; y: number } }
 
 /** A wall element's place: its middle (x, y, m, the area's frame) and its turn about the vertical, rad (three's: its
  * own X along the wall, its +Z, its foot, toward the inside). */

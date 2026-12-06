@@ -1,6 +1,6 @@
 /**
  * A burning house's flames (in the strike video game; the lead, 2026-12-02: "flames licking out of the roof holes and
- * windows, with embers"): the blasts' baked looping flame (blast/blastLayers.ts frame, the fxlab's flame sheet) played
+ * windows, with embers"): the blasts' baked looping flame (explosions/blastLayers.ts frame, the fxlab's flame sheet) played
  * on upright cards at each fire point its staged bake carries (3D Models' fire_0, fire_1, fire_2: the blown wall, the
  * crumbling gable, the roof's hole; collapse.ts fires), each its own pace and size, swaying; and embers rising from
  * them, drifting downwind and dying. One draw, the cards placed on the CPU (a few dozen at most).
@@ -9,8 +9,8 @@
  */
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, positionGeometry, time, uniform, uv, vec3, vec4 } from 'three/tsl';
-import { baked, frame } from './blast/blastLayers';
-import { WIND } from './blast/gpuFx';
+import { baked, frame } from './explosions/blastLayers';
+import { WIND } from './explosions/gpuFx';
 
 /** A fire point as the flames are handed it: where (three's axes), its size, m, and how hard it burns, 0 to 1. */
 export interface FirePoint { x: number; y: number; z: number; size: number; heat: number }
