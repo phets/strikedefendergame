@@ -270,9 +270,9 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     if (stage) await s.stage?.(stage, scene, camera, follow);
   }
   const { woods, stands, near, scorch, village } = world;
-  /** What changes with the camera before a frame from `cam`: the stands, the woods' bands, the hull's reach (past the
+  /** What changes with the camera before a frame from `viewer`: the stands, the woods' bands, the hull's reach (past the
    * stand-ins'), the near grass. */
-  const prepareFor = (cam: THREE.PerspectiveCamera) => { stands?.update(cam); if (woods) { woods.update(cam); hullFrom.value = woods.bands.standIn; } near?.update(cam); };
+  const prepareFor = (viewer: THREE.PerspectiveCamera) => { stands?.update(viewer); if (woods) { woods.update(viewer); hullFrom.value = woods.bands.standIn; } near?.update(viewer); };
   const draw = { render: async () => { prepareFor(camera); await drawn.render(); } };
   const inset = async (from: THREE.Camera, target: THREE.RenderTarget) => {
     // No shadow pass of its own (the cascades follow the main camera; a second set doubled the frame): the subject is

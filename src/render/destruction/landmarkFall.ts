@@ -43,19 +43,19 @@ export function rubbleMound(ring: readonly (readonly [number, number])[], height
   const inward = new Float32Array(nx * ny);
   let deepest = 1e-6;
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const v = edge(x0 + i * CELL, y0 + j * CELL); inward[j * nx + i] = v; deepest = Math.max(deepest, v); }
-  const pos = new Float32Array(nx * ny * 3), idx: number[] = [];
+  const pos = new Float32Array(nx * ny * 3), index: number[] = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * CELL, y = y0 + j * CELL, k = j * nx + i, u = inward[k]! / deepest;
     // (A heap: steep at its edge, rounded over its top, broken by blocks a metre or two across.)
     const lump = u > 0 ? (0.75 + 0.5 * sineHash(i * 1.3 + seed, j * 0.7)) : 0, h = height * Math.sqrt(u) * lump;
     pos.set([x, groundAt(x, y) + h - (u > 0 ? 0 : 0.3), -y], 3 * k);
-    if (i < nx - 1 && j < ny - 1 && (u > 0 || inward[k + 1]! > 0 || inward[k + nx]! > 0 || inward[k + nx + 1]! > 0)) idx.push(k, k + 1, k + nx, k + 1, k + nx + 1, k + nx);
+    if (i < nx - 1 && j < ny - 1 && (u > 0 || inward[k + 1]! > 0 || inward[k + nx]! > 0 || inward[k + nx + 1]! > 0)) index.push(k, k + 1, k + nx, k + 1, k + nx + 1, k + nx);
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return geo;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 /** The landmark standing in place of each building the village leaves out (`kept`: the indices it draws): the area's

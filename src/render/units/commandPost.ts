@@ -130,20 +130,20 @@ export function flagHeight(hold: number): number {
 
 /** The flag's cloth: flying from its hoist along local x, waving (its cloth moved and shaded in the shader), a white
  * band at the hoist. */
-function flagMaterial(): THREE.MeshStandardNodeMaterial {
-  const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.9 });
+function createFlagMaterial(): THREE.MeshStandardNodeMaterial {
+  const material = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.9 });
   const along = positionLocal.x.div(FLAG.w), phase = positionLocal.x.mul(0.45).sub(time.mul(3.6));
   const wave = sin(phase).add(sin(phase.mul(2.3).add(1.7)).mul(0.3)).mul(along);
-  mat.positionNode = positionLocal.add(vec3(along.mul(along).mul(-1.2), wave.mul(0.12), wave));
-  mat.colorNode = mix(color(BLUE), vec3(0.85, 0.86, 0.88), step(uv().x, float(0.1))).mul(cos(phase).mul(0.32).add(0.78));
+  material.positionNode = positionLocal.add(vec3(along.mul(along).mul(-1.2), wave.mul(0.12), wave));
+  material.colorNode = mix(color(BLUE), vec3(0.85, 0.86, 0.88), step(uv().x, float(0.1))).mul(cos(phase).mul(0.32).add(0.78));
   // (A little of its own light, so its blue holds in the shade and the haze.)
-  mat.emissiveNode = mat.colorNode.mul(GLOW);
-  return mat;
+  material.emissiveNode = material.colorNode.mul(GLOW);
+  return material;
 }
 
 /** An instanced mesh of `count`, never culled (its instances spread over the position), none drawn yet. */
-function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, count: number, isShadowed: boolean): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(geo, mat, count);
+function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number, isShadowed: boolean): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = isShadowed;
   mesh.count = 0;
@@ -158,33 +158,33 @@ export function commandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads: read
   scene.add(group);
   // The sandbags: soft pillows, each its own shade (the colours there from the start: a colour attribute added later
   // would build the shader again in play, a freeze).
-  const bagGeo = new THREE.SphereGeometry(0.5, 8, 5), bagMat = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
-  const bags = instanced(bagGeo, bagMat, MAX_BAGS, true);
+  const bagGeometry = new THREE.SphereGeometry(0.5, 8, 5), bagMaterial = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
+  const bags = instanced(bagGeometry, bagMaterial, MAX_BAGS, true);
   bags.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_BAGS * 3).fill(0.4), 3);
   // The barriers: red and white bands.
-  const poleGeo = new THREE.CylinderGeometry(0.09 * SCALE, 0.09 * SCALE, 1, 6).rotateZ(Math.PI / 2), poleMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.6 });
-  poleMat.colorNode = mix(vec3(0.8, 0.78, 0.74), vec3(0.62, 0.04, 0.03), step(0.5, fract(uv().y.mul(7))));
-  const poles = instanced(poleGeo, poleMat, 64, true);
+  const poleGeometry = new THREE.CylinderGeometry(0.09 * SCALE, 0.09 * SCALE, 1, 6).rotateZ(Math.PI / 2), poleMaterial = new THREE.MeshStandardNodeMaterial({ roughness: 0.6 });
+  poleMaterial.colorNode = mix(vec3(0.8, 0.78, 0.74), vec3(0.62, 0.04, 0.03), step(0.5, fract(uv().y.mul(7))));
+  const poles = instanced(poleGeometry, poleMaterial, 64, true);
   // The mast and its flag; the roadblocks' pennant poles and pennants (the flag's cloth, smaller); the nets.
-  const mastMat = new THREE.MeshStandardNodeMaterial({ color: 0xd8dce0, roughness: 0.5, metalness: 0.4 });
-  const mastGeo = new THREE.CylinderGeometry(0.35, 0.55, MAST, 8).translate(0, MAST / 2, 0), mast = new THREE.Mesh(mastGeo, mastMat);
+  const mastMaterial = new THREE.MeshStandardNodeMaterial({ color: 0xd8dce0, roughness: 0.5, metalness: 0.4 });
+  const mastGeometry = new THREE.CylinderGeometry(0.35, 0.55, MAST, 8).translate(0, MAST / 2, 0), mast = new THREE.Mesh(mastGeometry, mastMaterial);
   mast.castShadow = true;
-  const flagGeo = new THREE.PlaneGeometry(FLAG.w, FLAG.h, 16, 8).translate(FLAG.w / 2, 0, 0), flagMat = flagMaterial();
-  const flag = new THREE.Mesh(flagGeo, flagMat);
+  const flagGeometry = new THREE.PlaneGeometry(FLAG.w, FLAG.h, 16, 8).translate(FLAG.w / 2, 0, 0), flagMaterial = createFlagMaterial();
+  const flag = new THREE.Mesh(flagGeometry, flagMaterial);
   const downwind = Math.atan2(WIND[1], WIND[0]);
   flag.rotation.y = downwind;
   // (The mast and flag together, grown from the mast's foot when the camera is far.)
   const pole = new THREE.Group();
   pole.add(mast, flag);
-  const staffGeo = new THREE.CylinderGeometry(0.3, 0.42, PENNANT.pole, 8).translate(0, PENNANT.pole / 2, 0);
+  const staffGeometry = new THREE.CylinderGeometry(0.3, 0.42, PENNANT.pole, 8).translate(0, PENNANT.pole / 2, 0);
   // (The staffs' own material: one shared with a plain mesh is built without the instances' placement. The pennants are
   // plain meshes, one each, so their cloth waves as the flag's: a moved cloth, positionNode, loses the instances'
   // placement too.)
-  const staffMat = mastMat.clone(), pennantMat = flagMaterial();
-  const staffs = instanced(staffGeo, staffMat, 64, true), pennantGroup = new THREE.Group();
+  const staffMaterial = mastMaterial.clone(), pennantMaterial = createFlagMaterial();
+  const staffs = instanced(staffGeometry, staffMaterial, 64, true), pennantGroup = new THREE.Group();
   let pennants: THREE.Mesh[] = [];
-  const netGeo = new THREE.ConeGeometry(5.5 * NET_SCALE, 2.8 * NET_SCALE, 6).translate(0, 1.4 * NET_SCALE, 0), netMat = new THREE.MeshStandardNodeMaterial({ color: 0x3d4a2a, roughness: 1, flatShading: true });
-  const nets = instanced(netGeo, netMat, 2, true);
+  const netGeometry = new THREE.ConeGeometry(5.5 * NET_SCALE, 2.8 * NET_SCALE, 6).translate(0, 1.4 * NET_SCALE, 0), netMaterial = new THREE.MeshStandardNodeMaterial({ color: 0x3d4a2a, roughness: 1, flatShading: true });
+  const nets = instanced(netGeometry, netMaterial, 2, true);
   group.add(bags, poles, pole, staffs, pennantGroup, nets);
 
   let built: PositionPose | null = null, blocks: Block[] = [], lostAt: number | null = null, nBags = 0;
@@ -243,7 +243,7 @@ export function commandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads: read
     nBags = 0;
     blocks = roadCrossings(roads, pos, pos.radius).map((c, k) => block(pos, c, k));
     pennantGroup.clear();
-    pennants = blocks.map(() => { const cloth = new THREE.Mesh(flagGeo, pennantMat); cloth.rotation.y = downwind; pennantGroup.add(cloth); return cloth; });
+    pennants = blocks.map(() => { const cloth = new THREE.Mesh(flagGeometry, pennantMaterial); cloth.rotation.y = downwind; pennantGroup.add(cloth); return cloth; });
     // The ring round the mast's foot, with a gap to walk in.
     for (let l = 0; l < RING.layers; l++) {
       for (let i = 0; i < RING.bags; i++) {
@@ -340,8 +340,8 @@ export function commandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads: read
     },
     dispose() {
       scene.remove(group);
-      for (const o of [bagGeo, poleGeo, mastGeo, flagGeo, staffGeo, netGeo]) o.dispose();
-      for (const o of [bagMat, poleMat, mastMat, flagMat, staffMat, pennantMat, netMat]) o.dispose();
+      for (const o of [bagGeometry, poleGeometry, mastGeometry, flagGeometry, staffGeometry, netGeometry]) o.dispose();
+      for (const o of [bagMaterial, poleMaterial, mastMaterial, flagMaterial, staffMaterial, pennantMaterial, netMaterial]) o.dispose();
       for (const o of [bags, poles, staffs, nets]) o.dispose();
     },
   };

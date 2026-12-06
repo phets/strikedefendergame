@@ -95,18 +95,18 @@ function levelOf(scene: THREE.Scene, level: THREE.Object3D, shared: Map<string, 
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const base = o.name.replace(/_[0-9]+$/, ''), side = base === 'tracks_L' ? 'x' : base === 'tracks_R' ? 'y' : undefined;
-    const geo = m.geometry.clone();
-    geo.setAttribute('aHighlight', hi);
-    if (side) { geo.setAttribute('aTrack', track); link = linkLength(geo); }
+    const geometry = m.geometry.clone();
+    geometry.setAttribute('aHighlight', hi);
+    if (side) { geometry.setAttribute('aTrack', track); link = linkLength(geometry); }
     const src = m.material as THREE.MeshStandardMaterial, key = `${src.uuid}:${side ?? ''}`;
     if (!shared.has(key)) shared.set(key, rimmed(src, side));
     if (!shared.has('through')) shared.set('through', throughCover());
     // (Each on a geometry of its own: freed with it, its instances go too, ../disposeScene.ts sharedGeometry.)
-    const inst = new THREE.InstancedMesh(sharedGeometry(geo), shared.get(key)!, MAX_UNITS);
+    const inst = new THREE.InstancedMesh(sharedGeometry(geometry), shared.get(key)!, MAX_UNITS);
     inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_UNITS * 3).fill(1), 3);
     inst.castShadow = inst.receiveShadow = true;
     // Its silhouette through what covers it: the same instances, drawn only where something nearer hides them.
-    const ghost = new THREE.InstancedMesh(sharedGeometry(geo), shared.get('through')!, MAX_UNITS);
+    const ghost = new THREE.InstancedMesh(sharedGeometry(geometry), shared.get('through')!, MAX_UNITS);
     ghost.instanceMatrix = inst.instanceMatrix;
     ghost.renderOrder = 10;
     for (const x of [inst, ghost]) { x.frustumCulled = false; x.count = 0; }
@@ -187,9 +187,9 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
       else if (nd.motion === 'tow') w.multiply(turn.makeRotationX(isRaised(u) ? TOW_RAISED : 0));
       if (nd.inst) { nd.inst.setMatrixAt(k, w); nd.inst.setColorAt(k, c); }
     });
-    const col = isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
+    const colour = isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
     // (Ours carry no enemy highlight: their mark is the recognition panel, recognitionPanels.ts.)
-    level.hi.setXYZW(k, col.r, col.g, col.b, u.side === 'ours' ? 0 : strength * (u.isCovered ? COVERED.highlight : 1));
+    level.hi.setXYZW(k, colour.r, colour.g, colour.b, u.side === 'ours' ? 0 : strength * (u.isCovered ? COVERED.highlight : 1));
     level.track.setXY(k, run.left / scale / level.link, run.right / scale / level.link);
   };
   const deck = new THREE.Vector3();
@@ -236,32 +236,32 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
 /** The model's material, with the highlight's rim: its colour where the vehicle's surface turns from the eye (a fresnel
  * edge), as strong as the vehicle's highlight; on a track (`side` its run's component of aTrack), its links running. */
 function rimmed(src: THREE.MeshStandardMaterial, side?: 'x' | 'y'): THREE.MeshStandardNodeMaterial {
-  const mat = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap, roughness: src.roughness, metalness: src.metalness });
+  const material = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap, roughness: src.roughness, metalness: src.metalness });
   const h = attribute<'vec4'>('aHighlight', 'vec4'), edge = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2.5);
-  mat.emissiveNode = h.xyz.mul(edge.mul(HIGHLIGHT.rim).mul(h.w));
+  material.emissiveNode = h.xyz.mul(edge.mul(HIGHLIGHT.rim).mul(h.w));
   if (side && src.map && src.normalMap && src.roughnessMap) {
     // Every map read at the shifted coordinates (glTF's ORM: occlusion R, roughness G, metalness B).
     const st = scrolledUv(side === 'x' ? attribute<'vec2'>('aTrack', 'vec2').x : attribute<'vec2'>('aTrack', 'vec2').y), at = (t: THREE.Texture) => texture(t, st.uv).grad(st.dx, st.dy);
     const orm = at(src.roughnessMap);
-    mat.colorNode = at(src.map);
-    mat.normalNode = normalMap(at(src.normalMap));
-    mat.roughnessNode = orm.g.mul(src.roughness);
-    mat.metalnessNode = orm.b.mul(src.metalness);
-    mat.aoNode = orm.r;
+    material.colorNode = at(src.map);
+    material.normalNode = normalMap(at(src.normalMap));
+    material.roughnessNode = orm.g.mul(src.roughness);
+    material.metalnessNode = orm.b.mul(src.metalness);
+    material.aoNode = orm.r;
   }
-  return mat;
+  return material;
 }
 
 /** The silhouette through cover: the highlight's colour, dimmed, drawn only where something nearer (a roof, a wall, a
  * crown) hides the vehicle (the depth test reversed, taken HIGHLIGHT.clear m nearer), soft at its outline; never written
  * to the depth. */
 function throughCover(): THREE.MeshBasicNodeMaterial {
-  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth });
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth });
   const h = attribute<'vec4'>('aHighlight', 'vec4'), face = normalView.dot(positionViewDirection).abs();
   // Its depth taken HIGHLIGHT.clear m nearer the eye, so the vehicle's own parts (a turret over its hull) never count as
   // what covers it; a roof, a wall or a crown well in front of it does.
-  mat.depthNode = viewZToPerspectiveDepth(positionView.z.add(HIGHLIGHT.clear), cameraNear, cameraFar);
-  mat.colorNode = h.xyz;
-  mat.opacityNode = h.w.mul(HIGHLIGHT.through).mul(face.mul(0.5).add(0.5));
-  return mat;
+  material.depthNode = viewZToPerspectiveDepth(positionView.z.add(HIGHLIGHT.clear), cameraNear, cameraFar);
+  material.colorNode = h.xyz;
+  material.opacityNode = h.w.mul(HIGHLIGHT.through).mul(face.mul(0.5).add(0.5));
+  return material;
 }

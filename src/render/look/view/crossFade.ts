@@ -34,7 +34,7 @@ interface CrossFade {
 
 /** The cross-fade on `renderer`; each fade's strength logged into `report.fadeLog` when a measure puts an array there. */
 export function crossFade(renderer: THREE.WebGPURenderer, report: Record<string, unknown>): CrossFade {
-  const fade: { quad: THREE.QuadMesh | null; mat: THREE.MeshBasicNodeMaterial | null; at: number; seconds: number } = { quad: null, mat: null, at: NaN, seconds: 0.4 };
+  const fade: { quad: THREE.QuadMesh | null; material: THREE.MeshBasicNodeMaterial | null; at: number; seconds: number } = { quad: null, material: null, at: NaN, seconds: 0.4 };
   // (Its strength a uniform of its own: the material's opacity, set between frames, did not reach the quad's draw.)
   const fadeLeft = uniform(1);
   // (A new fade, the next battle's, waits for its own end.)
@@ -42,11 +42,11 @@ export function crossFade(renderer: THREE.WebGPURenderer, report: Record<string,
   const land = () => { if (landed || fade.quad) return; landed = true; emitStrike('strike:landed', { at: performance.now() }); };
   const copy = { target: new THREE.RenderTarget(1, 1), opacity: uniform(1), quad: null as THREE.QuadMesh | null };
   {
-    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+    const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
     // (The chain's picture as the screen shows it, put out as it is: see `start`.)
-    mat.colorNode = texture(copy.target.texture).rgb;
-    mat.opacityNode = copy.opacity;
-    copy.quad = new THREE.QuadMesh(mat);
+    material.colorNode = texture(copy.target.texture).rgb;
+    material.opacityNode = copy.opacity;
+    copy.quad = new THREE.QuadMesh(material);
   }
   /** `quad` drawn once onto the canvas (`clear`: the canvas cleared first): as three's own render pipeline draws its last
    * quad, straight onto the canvas, its colour put out in the shader (with the renderer's tone mapping on, three drew it
@@ -65,24 +65,24 @@ export function crossFade(renderer: THREE.WebGPURenderer, report: Record<string,
   };
   const fadeOverOnce = () => { if (fade.quad) onCanvas(fade.quad, false); };
   const fadeOver = () => {
-    if (!fade.quad || !fade.mat) return;
+    if (!fade.quad || !fade.material) return;
     const now = performance.now();
     if (Number.isNaN(fade.at)) fade.at = now;
     const left = 1 - (now - fade.at) / (fade.seconds * 1000);
-    if (left <= 0) { fade.mat.dispose(); fade.quad = fade.mat = null; return; }
+    if (left <= 0) { fade.material.dispose(); fade.quad = fade.material = null; return; }
     fadeLeft.value = left;
     (report.fadeLog as number[] | undefined)?.push(+left.toFixed(2));
     fadeOverOnce();
   };
   const sizeBuffer = new THREE.Vector2();
   const start = (from: THREE.RenderTarget, seconds: number) => {
-    fade.mat?.dispose();
-    fade.mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+    fade.material?.dispose();
+    fade.material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
     // (The picture as the screen showed it: graded, tone-mapped and encoded already by the table's chain, so drawn as it
     // is, with the renderer's output left linear: encoded again here it came out washed out, a pale cream.)
-    fade.mat.colorNode = texture(from.texture).rgb;
-    fade.mat.opacityNode = fadeLeft;
-    fade.quad = new THREE.QuadMesh(fade.mat);
+    fade.material.colorNode = texture(from.texture).rgb;
+    fade.material.opacityNode = fadeLeft;
+    fade.quad = new THREE.QuadMesh(fade.material);
     fade.at = NaN;
     fade.seconds = seconds;
     landed = false;
@@ -105,11 +105,11 @@ export function crossFade(renderer: THREE.WebGPURenderer, report: Record<string,
       // on the battle's first frame.
       const probe = new THREE.RenderTarget(1, 1);
       start(probe, 1e-6);
-      if (fade.mat) { fade.at = performance.now(); fadeLeft.value = 0; fadeOverOnce(); fade.mat.dispose(); fade.quad = fade.mat = null; }
+      if (fade.material) { fade.at = performance.now(); fadeLeft.value = 0; fadeOverOnce(); fade.material.dispose(); fade.quad = fade.material = null; }
       probe.dispose();
     },
     dispose() {
-      fade.mat?.dispose();
+      fade.material?.dispose();
       copy.target.dispose();
       (copy.quad?.material as THREE.Material | undefined)?.dispose();
     },

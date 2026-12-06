@@ -54,7 +54,7 @@ type Pt = Xyz & { t: number; g?: number };
 
 /** A layer of instanced quads with a colour and alpha each (blended normally, or added for glows). */
 function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) {
-  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: !glow, side: THREE.DoubleSide, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: !glow, side: THREE.DoubleSide, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
   const t = attribute<'vec4'>('aTint', 'vec4'), d = uv().sub(0.5).mul(2);
   // Soft across a streak; soft round a glow.
   const soft = streak ? float(1).sub(smoothstep(0.3, 1, d.x.abs())) : float(1).sub(smoothstep(0, 1, d.length())).pow(1.5);
@@ -63,14 +63,14 @@ function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) 
     // (uv's v 0, the streak's start), its own colour along it, a hot yellow in a thin core at its very head (v 1).
     const along = uv().y, core = float(1).sub(smoothstep(0, 0.45, d.x.abs()));
     const hot = mix(vec3(0.55, 0.06, 0.01), vec3(t.x, t.y, t.z), smoothstep(0, 0.55, along));
-    mat.colorNode = mix(hot, vec3(1, 0.88, 0.6), core.mul(smoothstep(0.85, 1, along)));
-    mat.opacityNode = soft.mul(t.w).mul(along.pow(1.6));
+    material.colorNode = mix(hot, vec3(1, 0.88, 0.6), core.mul(smoothstep(0.85, 1, along)));
+    material.opacityNode = soft.mul(t.w).mul(along.pow(1.6));
   } else {
-    mat.colorNode = vec3(t.x, t.y, t.z);
-    mat.opacityNode = soft.mul(t.w);
+    material.colorNode = vec3(t.x, t.y, t.z);
+    material.opacityNode = soft.mul(t.w);
   }
   // (No shadows: a mesh casts and receives none by default.)
-  return quadLayer(scene, max, mat, { count: 0, order: glow ? 7 : 6 });
+  return quadLayer(scene, max, material, { count: 0, order: glow ? 7 : 6 });
 }
 
 /** The flight effects layer: added to `scene` (its smoke on camera layer `smokeLayer`), updated each frame with the
@@ -89,7 +89,7 @@ export function flightFx(scene: THREE.Scene, heightAt: HeightFn, smokeLayer = 0)
    * each number boxed on the way, some 230 bytes of garbage a streak, thousands of streaks a frame: 6 GB a minute, and
    * the collector's 5 to 7 ms pauses in its slow frames). The same sums as makeBasis(side × w, dir × len, side × dir)
    * at the midpoint, in the same order. */
-  const streak = (layer: 'smoke' | 'bright', p: Xyz, q: Xyz, px: number, metres: number, r: number, g: number, bl: number, alpha: number, camera: THREE.Camera, perPx: MetresPerPx) => {
+  const streak = (layer: 'smoke' | 'bright', p: Xyz, q: Xyz, px: number, metres: number, r: number, g: number, blue: number, alpha: number, camera: THREE.Camera, perPx: MetresPerPx) => {
     const L = layer === 'smoke' ? smoke : bright, k = layer === 'smoke' ? ns : nb;
     if (k >= MAX || alpha <= 0.003) return;
     // (The rules' frame to the scene's: x, z, −y.)
@@ -116,16 +116,16 @@ export function flightFx(scene: THREE.Scene, heightAt: HeightFn, smokeLayer = 0)
     e[o + 4] = dx * len; e[o + 5] = dy * len; e[o + 6] = dz * len; e[o + 7] = 0;
     e[o + 8] = nx; e[o + 9] = ny; e[o + 10] = nz; e[o + 11] = 0;
     e[o + 12] = mx; e[o + 13] = my; e[o + 14] = mz; e[o + 15] = 1;
-    set4(L.tint, k * 4, r, g, bl, alpha);
+    set4(L.tint, k * 4, r, g, blue, alpha);
     if (layer === 'smoke') ns++; else nb++;
   };
   /** A glow at `p`, `px` across on the screen at least (else `metres`). */
-  const glow = (p: Xyz, px: number, metres: number, r: number, g: number, bl: number, alpha: number, camera: THREE.Camera, perPx: MetresPerPx) => {
+  const glow = (p: Xyz, px: number, metres: number, r: number, g: number, blue: number, alpha: number, camera: THREE.Camera, perPx: MetresPerPx) => {
     if (ng >= MAX_GLOWS || alpha <= 0.003) return;
     const w = Math.max(metres, px * perPx(p.x, p.y, p.z));
     m.compose(a.set(p.x, p.z, -p.y), camera.quaternion, s3.set(w, w, 1));
     glows.mesh.setMatrixAt(ng, m);
-    set4(glows.tint, ng * 4, r, g, bl, alpha);
+    set4(glows.tint, ng * 4, r, g, blue, alpha);
     ng++;
   };
   /** Adds `p` at `t` to a track if it has moved, and drops what is older than `keep` s. */

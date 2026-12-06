@@ -44,40 +44,40 @@ const smoothstepOf = (w: number) => w * w * (3 - 2 * w);
 /** The smoke layer: added to `scene`, updated each frame; `sun` the scene's sun (its direction lights the puffs);
  * `cuts` when a hurt enemy vehicle smokes and burns (balance.json column.hurt: hurtSmoke.ts). */
 export function smoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.DirectionalLight, cuts: HurtCuts = HURT_CUTS) {
-  const geo = new THREE.PlaneGeometry(1, 1), life = new Float32Array(MAX), seed = new Float32Array(MAX), tint = new Float32Array(MAX * 4);
-  geo.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 1));
-  geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 1));
-  geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4));
+  const geometry = new THREE.PlaneGeometry(1, 1), life = new Float32Array(MAX), seed = new Float32Array(MAX), tint = new Float32Array(MAX * 4);
+  geometry.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 1));
+  geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 1));
+  geometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4));
   // The sun's direction on the screen (its right and up), set each frame.
   const sunScreen = uniform(new THREE.Vector2(0.3, 0.9));
   // (Each puff's ragged edge turned with the sun on the screen, so it turns with the world as the camera goes round:
   // left in the quad's own frame it stood still on the screen while the ground turned, and the eye read the smoke
   // turning the other way, the owner, 2026-11-30.)
   const sunTurn = uniform(0);
-  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const t = attribute<'float'>('aLife', 'float'), sd = attribute<'float'>('aSeed', 'float'), tn = attribute<'vec4'>('aTint', 'vec4');
   const d = uv().sub(0.5).mul(2), c = cos(sunTurn), sn = sin(sunTurn), dw = vec2(d.x.mul(c).add(d.y.mul(sn)), d.y.mul(c).sub(d.x.mul(sn)));
   const r = d.length().add(mx_noise_float(vec3(dw.mul(2.2), sd.mul(31))).mul(0.28));
   // Lit on the sun's side, shaded on the other; a little lighter on top (the sky's light).
   const lit = d.dot(vec2(sunScreen.x, sunScreen.y)).mul(0.45).add(1).mul(d.y.mul(0.15).add(1));
-  mat.colorNode = vec3(tn.x, tn.y, tn.z).mul(lit).mul(t.mul(0.5).add(0.8));
+  material.colorNode = vec3(tn.x, tn.y, tn.z).mul(lit).mul(t.mul(0.5).add(0.8));
   // Thick while fresh, thinning to nothing; soft and ragged at its edge (never over 1: a denser puff blended with more
   // than full opacity turns what is behind it to its negative, blue blobs at the black columns' feet).
   // (Faded where it meets what stands behind it, over 3 m: a puff cut by a wood or a roof showed a hard, stepped edge.)
-  mat.opacityNode = float(1).sub(smoothstep(0.35, 1, r)).mul(float(1).sub(t).pow(1.3)).mul(smoothstep(0, 0.04, t)).mul(tn.w).min(1).mul(softAgainstScene(positionView.z.negate(), float(12)));
-  const mesh = new THREE.InstancedMesh(geo, mat, MAX);
+  material.opacityNode = float(1).sub(smoothstep(0.35, 1, r)).mul(float(1).sub(t).pow(1.3)).mul(smoothstep(0, 0.04, t)).mul(tn.w).min(1).mul(softAgainstScene(positionView.z.negate(), float(12)));
+  const mesh = new THREE.InstancedMesh(geometry, material, MAX);
   // Their shadows: the same puffs laid flat on the ground, soft and faint, cast away from the sun.
   const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade = new Float32Array(MAX);
   flat.setAttribute('aShade', new THREE.InstancedBufferAttribute(shade, 1));
-  const shadowMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  shadowMat.opacityNode = float(1).sub(smoothstep(0.2, 1, uv().sub(0.5).mul(2).length())).mul(attribute<'float'>('aShade', 'float'));
-  const shadows = new THREE.InstancedMesh(flat, shadowMat, MAX);
+  const shadowMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  shadowMaterial.opacityNode = float(1).sub(smoothstep(0.2, 1, uv().sub(0.5).mul(2).length())).mul(attribute<'float'>('aShade', 'float'));
+  const shadows = new THREE.InstancedMesh(flat, shadowMaterial, MAX);
   // The fire's glow at a wreck's foot: added light, flickering.
-  const glowGeo = new THREE.PlaneGeometry(1, 1), glowAmt = new Float32Array(64);
-  glowGeo.setAttribute('aGlow', new THREE.InstancedBufferAttribute(glowAmt, 1));
-  const glowMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  glowMat.colorNode = vec3(1, 0.45, 0.12).mul(float(1).sub(smoothstep(0, 1, uv().sub(0.5).mul(2).length())).pow(1.6)).mul(attribute<'float'>('aGlow', 'float').mul(2.2));
-  const glows = new THREE.InstancedMesh(glowGeo, glowMat, 64);
+  const glowGeometry = new THREE.PlaneGeometry(1, 1), glowAmt = new Float32Array(64);
+  glowGeometry.setAttribute('aGlow', new THREE.InstancedBufferAttribute(glowAmt, 1));
+  const glowMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  glowMaterial.colorNode = vec3(1, 0.45, 0.12).mul(float(1).sub(smoothstep(0, 1, uv().sub(0.5).mul(2).length())).pow(1.6)).mul(attribute<'float'>('aGlow', 'float').mul(2.2));
+  const glows = new THREE.InstancedMesh(glowGeometry, glowMaterial, 64);
   for (const o of [mesh, shadows, glows]) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.count = 0; }
   mesh.renderOrder = 5;
   glows.renderOrder = 6;
@@ -93,11 +93,11 @@ export function smoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.Direct
   /** The camera's turn this frame (facing.ts: each puff's matrix written in numbers, not composed). */
   const turn = new Float64Array(9), puffs = mesh.instanceMatrix.array as Float32Array, shadowAt = shadows.instanceMatrix.array as Float32Array;
   /** Adds a puff: at (x, y, z), `size` m, its life share `f`, its colour and density, its seed (turned by `turn`). */
-  const puff = (x: number, y: number, z: number, size: number, f: number, c: readonly number[], density: number, sdv: number, ground: number) => {
+  const puff = (x: number, y: number, z: number, size: number, f: number, c: readonly number[], density: number, puffSeed: number, ground: number) => {
     if (n >= MAX) return;
     putFacing(puffs, n, turn, x, z, -y, size);
     life[n] = f;
-    seed[n] = sdv;
+    seed[n] = puffSeed;
     set4(tint, n * 4, c[0]!, c[1]!, c[2]!, density);
     // Its shadow: on the ground under it, moved away from the sun by its height.
     const h = Math.max(0, z - ground), k = sunDir.y > 0.1 ? h / sunDir.y : 0;
@@ -232,13 +232,13 @@ export function smoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.Direct
       // (Only the used puffs sent: uploadUsed.ts.)
       for (const o of [mesh, shadows]) uploadUsed(o.instanceMatrix, n);
       uploadUsed(glows.instanceMatrix, g);
-      for (const name of ['aLife', 'aSeed', 'aTint']) uploadUsed(geo.getAttribute(name) as THREE.InstancedBufferAttribute, n);
+      for (const name of ['aLife', 'aSeed', 'aTint']) uploadUsed(geometry.getAttribute(name) as THREE.InstancedBufferAttribute, n);
       uploadUsed(flat.getAttribute('aShade') as THREE.InstancedBufferAttribute, n);
-      uploadUsed(glowGeo.getAttribute('aGlow') as THREE.InstancedBufferAttribute, g);
+      uploadUsed(glowGeometry.getAttribute('aGlow') as THREE.InstancedBufferAttribute, g);
     },
     /** The picture's settings (src/render/core/quality.ts): how many fires light their surroundings, and whether
      * the puffs cast shadows on the ground. */
     setQuality(q: { lights: number; shadows: boolean }) { lightCount = Math.min(FIRE.lights, q.lights); lights.forEach(l => { l.visible = lightCount > 0; }); shadows.visible = q.shadows; },
-    dispose() { scene.remove(mesh, shadows, glows, ...lights); for (const o of [geo, flat, glowGeo]) o.dispose(); for (const o of [mat, shadowMat, glowMat]) o.dispose(); },
+    dispose() { scene.remove(mesh, shadows, glows, ...lights); for (const o of [geometry, flat, glowGeometry]) o.dispose(); for (const o of [material, shadowMaterial, glowMaterial]) o.dispose(); },
   };
 }

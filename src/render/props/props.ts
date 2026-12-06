@@ -86,8 +86,8 @@ function drawsOf(node: THREE.Object3D, matrices: readonly THREE.Matrix4[]): THRE
   node.traverse(o => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    const geo = m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld));
-    const d = new THREE.InstancedMesh(geo, m.material, matrices.length);
+    const geometry = m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld));
+    const d = new THREE.InstancedMesh(geometry, m.material, matrices.length);
     matrices.forEach((mx, i) => d.setMatrixAt(i, mx));
     d.castShadow = d.receiveShadow = true;
     d.computeBoundingSphere();

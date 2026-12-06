@@ -33,9 +33,9 @@ export function landmarkLook(object: THREE.Object3D, ring: Ring): LandmarkLook {
   object.traverse(o => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || !isShown(m)) return;
-    const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
-    look.map ??= mat.map ?? null;
-    if (mat.color) look.colour.copy(mat.color);
+    const material = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
+    look.map ??= material.map ?? null;
+    if (material.color) look.colour.copy(material.color);
     const pos = m.geometry.getAttribute('position'), nor = m.geometry.getAttribute('normal'), tex = m.geometry.getAttribute('uv');
     nm.getNormalMatrix(m.matrixWorld);
     const every = Math.max(1, Math.floor(pos.count / (3 * SAMPLES)));
@@ -73,11 +73,11 @@ function placeOn(look: LandmarkLook, from: number[], u: number): [number, number
 /** A material drawing the ruin in `look`'s colours from `pick` (its place on the texture, its soot): the texture at the
  * place, a little of the piece's own uvs for its grain, darkened by its soot and by soot's patches in the world. */
 function ruinMaterial(look: LandmarkLook, pick: THREE.Node): THREE.MeshStandardNodeMaterial {
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 }), p = pick as unknown as THREE.Node<'vec4'> & { xy: THREE.Node<'vec2'>; z: THREE.Node<'float'> };
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 }), p = pick as unknown as THREE.Node<'vec4'> & { xy: THREE.Node<'vec2'>; z: THREE.Node<'float'> };
   const base = look.map ? texture(look.map, p.xy.add(uv().sub(0.5).mul(0.02))).rgb : vec3(look.colour.r, look.colour.g, look.colour.b);
   const patches = mx_noise_float(positionWorld.div(3.5)).mul(0.25).add(0.85).clamp(0.55, 1);
-  mat.colorNode = base.mul(p.z).mul(patches).mul(float(0.92));
-  return mat;
+  material.colorNode = base.mul(p.z).mul(patches).mul(float(0.92));
+  return material;
 }
 
 /** The ruin of a landmark of `look` over `ring`, heaped `height` m, from the kit's pieces `kit` (KIT's order), on the
@@ -86,9 +86,9 @@ export function landmarkRuin(kit: readonly THREE.BufferGeometry[], look: Landmar
   const group = new THREE.Group(), pieces = ruinPieces(ring, height, seed), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), at = new THREE.Vector3();
   group.name = 'ruin';
   KIT.forEach((_, kind) => {
-    const mine = pieces.filter(p => p.kind === kind), geo = kit[kind];
-    if (!mine.length || !geo) return;
-    const picks = new Float32Array(4 * mine.length), inst = new THREE.InstancedMesh(geo, undefined, mine.length);
+    const mine = pieces.filter(p => p.kind === kind), geometry = kit[kind];
+    if (!mine.length || !geometry) return;
+    const picks = new Float32Array(4 * mine.length), inst = new THREE.InstancedMesh(geometry, undefined, mine.length);
     mine.forEach((p, k) => {
       inst.setMatrixAt(k, m.compose(at.set(p.x, groundAt(p.x, p.y) + p.z, -p.y), q.setFromEuler(e.set(p.rx, p.ry, p.rz)), s.setScalar(p.scale)));
       picks.set([...placeOn(look, kind === 3 ? look.roof : look.wall, p.pick), p.soot, 0], 4 * k);
@@ -137,9 +137,9 @@ function stubsGeometry(stubs: readonly Stub[], look: LandmarkLook, groundAt: Hei
 /** The heap under the pieces in `look`'s colours: three places on its walls, chosen by patches a few metres across,
  * dark with soot and dust. */
 export function moundMaterial(look: LandmarkLook, seed: number): THREE.MeshStandardNodeMaterial {
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 }), places = [0.17, 0.5, 0.83].map(u => placeOn(look, look.wall, (u + seed * 0.37) % 1));
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 }), places = [0.17, 0.5, 0.83].map(u => placeOn(look, look.wall, (u + seed * 0.37) % 1));
   const n = mx_noise_float(positionWorld.div(4.5)), pick = (k: number) => vec3(...(look.map ? [0, 0, 0] : [look.colour.r, look.colour.g, look.colour.b]) as [number, number, number]).add(look.map ? texture(look.map, vec2(places[k]![0], places[k]![1])).rgb : vec3(0, 0, 0));
   const base = n.greaterThan(0.2).select(pick(0), n.lessThan(-0.2).select(pick(1), pick(2)));
-  mat.colorNode = base.mul(mx_noise_float(positionWorld.div(1.3)).mul(0.15).add(0.5));
-  return mat;
+  material.colorNode = base.mul(mx_noise_float(positionWorld.div(1.3)).mul(0.15).add(0.5));
+  return material;
 }

@@ -40,17 +40,17 @@ function groundBake(ground: THREE.Mesh, full: THREE.MeshStandardNodeMaterial, p:
   target.texture.minFilter = THREE.LinearMipmapLinearFilter;
   const flat = new THREE.MeshBasicNodeMaterial();
   flat.colorNode = full.colorNode;
-  const scene = new THREE.Scene(), mesh = new THREE.Mesh(ground.geometry, flat), cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, -10000, 10000);
+  const scene = new THREE.Scene(), mesh = new THREE.Mesh(ground.geometry, flat), camera = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, -10000, 10000);
   scene.add(mesh);
   // Straight down over the patch's middle, north up the picture.
-  cam.position.set(x0 + size / 2, 5000, -(y0 + size / 2));
-  cam.up.set(0, 0, -1);
-  cam.lookAt(x0 + size / 2, 0, -(y0 + size / 2));
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
+  camera.position.set(x0 + size / 2, 5000, -(y0 + size / 2));
+  camera.up.set(0, 0, -1);
+  camera.lookAt(x0 + size / 2, 0, -(y0 + size / 2));
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
   // (A WebGPU render target's rows run from its top, the picture's north edge: north is v = 0. Read the other way the
   // ground came out mirrored north to south, fields and yards where they are not; seen as washed crops, pale blocks.)
-  mat.colorNode = texture(target.texture, vec2(positionWorld.x.sub(x0).div(size), float(1).sub(positionWorld.z.negate().sub(y0).div(size)))).rgb;
-  return { scene, camera: cam, target, material: mat };
+  material.colorNode = texture(target.texture, vec2(positionWorld.x.sub(x0).div(size), float(1).sub(positionWorld.z.negate().sub(y0).div(size)))).rgb;
+  return { scene, camera: camera, target, material: material };
 }
 
 /** The plain ground and houses of a scene. */

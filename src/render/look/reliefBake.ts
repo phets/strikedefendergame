@@ -64,12 +64,12 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   // paint round it (the lead, 2026-11-27); the far ground is drawn under it too (farWhole).
   for (const n of look.parts.ground ?? []) n.visible = false;
   // Straight down over the box, north up.
-  const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 20000);
-  cam.position.set((box.x0 + box.x1) / 2, 10000, -(box.y0 + box.y1) / 2);
-  cam.up.set(0, 0, -1);
-  cam.lookAt((box.x0 + box.x1) / 2, 0, -(box.y0 + box.y1) / 2);
-  cam.updateMatrixWorld();
-  look.woods?.update(cam as unknown as THREE.PerspectiveCamera);
+  const camera = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 20000);
+  camera.position.set((box.x0 + box.x1) / 2, 10000, -(box.y0 + box.y1) / 2);
+  camera.up.set(0, 0, -1);
+  camera.lookAt((box.x0 + box.x1) / 2, 0, -(box.y0 + box.y1) / 2);
+  camera.updateMatrixWorld();
+  look.woods?.update(camera as unknown as THREE.PerspectiveCamera);
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.NoToneMapping;
   const target = new THREE.RenderTarget(width, height, { samples: 4 });
@@ -77,7 +77,7 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   renderer.setRenderTarget(target);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
-  await renderer.renderAsync(scene, cam);
+  await renderer.renderAsync(scene, camera);
   renderer.setRenderTarget(null);
   const px = (await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height)) as Uint8Array;
   // (A WebGPU target's rows run from its top: north is row 0, as the picture wants.)

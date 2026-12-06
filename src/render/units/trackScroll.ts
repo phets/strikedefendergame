@@ -30,9 +30,9 @@ export function scrolledUv(links: Node<'float'>) {
   return { uv: vec2(st.x, select(v.greaterThan(EDGE_FROM), v, shifted)), dx: dFdx(st), dy: dFdy(st) };
 }
 
-/** The length of track one link tile covers on the mesh `geo`, in its own units (the median over its tread faces). */
-export function linkLength(geo: THREE.BufferGeometry): number {
-  const pos = geo.getAttribute('position'), st = geo.getAttribute('uv'), index = geo.getIndex(), lengths: number[] = [];
+/** The length of track one link tile covers on the mesh `geometry`, in its own units (the median over its tread faces). */
+export function linkLength(geometry: THREE.BufferGeometry): number {
+  const pos = geometry.getAttribute('position'), st = geometry.getAttribute('uv'), index = geometry.getIndex(), lengths: number[] = [];
   const at = (k: number) => (index ? index.getX(k) : k), count = index ? index.count : pos.count;
   for (let t = 0; t < count; t += 3) {
     for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) {

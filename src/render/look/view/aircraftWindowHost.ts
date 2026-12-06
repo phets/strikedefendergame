@@ -19,12 +19,12 @@ import type { BattleLayer } from './battleLayers';
 import { aircraftWindow } from '../../cards/aircraftWindow';
 
 /** The window as a battle layer, its picture drawn after each frame, or null when the build has none. */
-export async function aircraftWindowHost(renderer: THREE.WebGPURenderer, canvas: HTMLCanvasElement, look: Awaited<ReturnType<typeof lookScene>>, cam: THREE.PerspectiveCamera, heightAt: HeightFn, picks: () => PickHandlers | null): Promise<{ layer: BattleLayer; renderPicture(): Promise<void> | void } | null> {
+export async function aircraftWindowHost(renderer: THREE.WebGPURenderer, canvas: HTMLCanvasElement, look: Awaited<ReturnType<typeof lookScene>>, camera: THREE.PerspectiveCamera, heightAt: HeightFn, picks: () => PickHandlers | null): Promise<{ layer: BattleLayer; renderPicture(): Promise<void> | void } | null> {
   const box = look.patch.box, centre = { x: box.x0 + box.size / 2, y: box.y0 + box.size / 2 };
   const a10 = import.meta.env.VITE_LOOK_WINDOW !== '1' ? {} : import.meta.glob<string>(['../../../../packed/aircraft/a10.glb', '../../../../packed/aircraft/a10_damage.ktx2'], { query: '?url', import: 'default', eager: true });
   const model = Object.entries(a10).find(([k]) => k.endsWith('.glb'))?.[1], damage = Object.entries(a10).find(([k]) => k.endsWith('.ktx2'))?.[1];
   if (import.meta.env.VITE_LOOK_WINDOW === '1' && !(model && damage)) throw new Error('VITE_LOOK_WINDOW=1: the aircraft window needs packed/aircraft/a10.glb and a10_damage.ktx2');
-  const win = model && damage ? await aircraftWindow(renderer, look.scene, look.overlay, cam, look.inset, centre, heightAt, { model, damage }).catch(() => null) : null;
+  const win = model && damage ? await aircraftWindow(renderer, look.scene, look.overlay, camera, look.inset, centre, heightAt, { model, damage }).catch(() => null) : null;
   if (!win) return null;
   let winAsset = -1, lastHud: HudModel | undefined;
   const toNdc = (ev: PointerEvent) => { const r = canvas.getBoundingClientRect(); return { x: ((ev.clientX - r.left) / r.width) * 2 - 1, y: -((ev.clientY - r.top) / r.height) * 2 + 1 }; };
@@ -46,7 +46,7 @@ export async function aircraftWindowHost(renderer: THREE.WebGPURenderer, canvas:
         // The attack aircraft: the fleet's first HOG, the A-10 the window's model is (the trial's one window).
         lastHud = s.hud;
         winAsset = s.hud?.assets.findIndex(a => (a.spec.template ?? a.spec.id) === 'hog' && a.state.kind !== 'down') ?? -1;
-        if (winAsset >= 0) win.update(s, winAsset, cam.aspect);
+        if (winAsset >= 0) win.update(s, winAsset, camera.aspect);
         const b = win.box(), r = canvas.getBoundingClientRect();
         Object.assign(hit.style, { left: `${r.left + ((b.x0 + 1) / 2) * r.width}px`, top: `${r.top + ((1 - b.y1) / 2) * r.height}px`, width: `${((b.x1 - b.x0) / 2) * r.width}px`, height: `${((b.y1 - b.y0) / 2) * r.height}px` });
       },

@@ -106,21 +106,21 @@ export function unitMarkers(scene: THREE.Scene, heightAt: HeightFn, isAntiAir: (
   const tex = atlas(), treeTex = trees();
   // The glyph: a quad turned to the camera, its cell of the atlas, tinted by its colour (the white parts; the outline
   // stays dark), a covered vehicle's conifer over it untinted.
-  const glyphGeo = new THREE.PlaneGeometry(1, 1), glyphIdx = new Float32Array(MAX), fade = new Float32Array(MAX), tint = new Float32Array(MAX * 3);
-  glyphGeo.setAttribute('aGlyph', new THREE.InstancedBufferAttribute(glyphIdx, 1));
-  glyphGeo.setAttribute('aFade', new THREE.InstancedBufferAttribute(fade, 1));
-  glyphGeo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 3));
+  const glyphGeometry = new THREE.PlaneGeometry(1, 1), glyphIndex = new Float32Array(MAX), fade = new Float32Array(MAX), tint = new Float32Array(MAX * 3);
+  glyphGeometry.setAttribute('aGlyph', new THREE.InstancedBufferAttribute(glyphIndex, 1));
+  glyphGeometry.setAttribute('aFade', new THREE.InstancedBufferAttribute(fade, 1));
+  glyphGeometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 3));
   const cell = vec2(uv().x.add(attribute<'float'>('aGlyph', 'float')).div(GLYPHS.length * 2), uv().y), px = texture(tex, cell), tree = texture(treeTex, cell);
-  const glyphMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
-  glyphMat.colorNode = mix(px.rgb.mul(attribute<'vec3'>('aTint', 'vec3')), tree.rgb, tree.a);
-  glyphMat.opacityNode = max(px.a, tree.a).mul(attribute<'float'>('aFade', 'float'));
-  const glyphs = new THREE.InstancedMesh(glyphGeo, glyphMat, MAX);
+  const glyphMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
+  glyphMaterial.colorNode = mix(px.rgb.mul(attribute<'vec3'>('aTint', 'vec3')), tree.rgb, tree.a);
+  glyphMaterial.opacityNode = max(px.a, tree.a).mul(attribute<'float'>('aFade', 'float'));
+  const glyphs = new THREE.InstancedMesh(glyphGeometry, glyphMaterial, MAX);
   // The pin: a thin quad standing from the vehicle to the glyph, turned about the vertical to the camera.
-  const pinGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  pinGeo.setAttribute('aFade', new THREE.InstancedBufferAttribute(fade, 1));
-  const pinMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
-  pinMat.opacityNode = attribute<'float'>('aFade', 'float').mul(0.9);
-  const pins = new THREE.InstancedMesh(pinGeo, pinMat, MAX);
+  const pinGeometry = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  pinGeometry.setAttribute('aFade', new THREE.InstancedBufferAttribute(fade, 1));
+  const pinMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
+  pinMaterial.opacityNode = attribute<'float'>('aFade', 'float').mul(0.9);
+  const pins = new THREE.InstancedMesh(pinGeometry, pinMaterial, MAX);
   pins.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
   for (const o of [glyphs, pins]) {
     o.frustumCulled = false;
@@ -148,7 +148,7 @@ export function unitMarkers(scene: THREE.Scene, heightAt: HeightFn, isAntiAir: (
         m.compose(p.set(u.x, z + 1, -u.y), q.setFromAxisAngle(up, Math.atan2(camera.position.x - u.x, camera.position.z + u.y)), s.set(PIN_WIDTH_PX * mpp, top - 1, 1));
         pins.setMatrixAt(n, m);
         pins.setColorAt(n, c);
-        glyphIdx[n] = glyphOf(u.type) + (u.isCovered ? GLYPHS.length : 0);
+        glyphIndex[n] = glyphOf(u.type) + (u.isCovered ? GLYPHS.length : 0);
         fade[n] = f;
         n++;
       }
@@ -157,10 +157,10 @@ export function unitMarkers(scene: THREE.Scene, heightAt: HeightFn, isAntiAir: (
         uploadUsed(o.instanceMatrix, n);
       }
       uploadUsed(pins.instanceColor!, n);
-      uploadUsed(glyphGeo.getAttribute('aTint') as THREE.InstancedBufferAttribute, n);
-      uploadUsed(glyphGeo.getAttribute('aGlyph') as THREE.InstancedBufferAttribute, n);
-      uploadUsed(glyphGeo.getAttribute('aFade') as THREE.InstancedBufferAttribute, n);
-      uploadUsed(pinGeo.getAttribute('aFade') as THREE.InstancedBufferAttribute, n);
+      uploadUsed(glyphGeometry.getAttribute('aTint') as THREE.InstancedBufferAttribute, n);
+      uploadUsed(glyphGeometry.getAttribute('aGlyph') as THREE.InstancedBufferAttribute, n);
+      uploadUsed(glyphGeometry.getAttribute('aFade') as THREE.InstancedBufferAttribute, n);
+      uploadUsed(pinGeometry.getAttribute('aFade') as THREE.InstancedBufferAttribute, n);
     },
     dispose() { for (const o of [glyphs, pins]) { scene.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose(); } tex.dispose(); treeTex.dispose(); },
   };

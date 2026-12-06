@@ -29,10 +29,10 @@ export function heapPool(kit: readonly THREE.BufferGeometry[], albedo: THREE.Tex
   const material = poolMaterial(albedo), group = new THREE.Group(), meshes: THREE.InstancedMesh[] = [];
   group.name = 'heap pool';
   for (const [k, shape] of [...kit.slice(0, KIT.length), new THREE.BoxGeometry(1, 1, 1)].entries()) {
-    const room = k < KIT.length ? ROOM.piece : ROOM.block, geo = shape.clone();
-    geo.setAttribute('aPick', new THREE.InstancedBufferAttribute(new Float32Array(4 * room), 4));
-    geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(4 * room), 4));
-    const mesh = new THREE.InstancedMesh(geo, material, room);
+    const room = k < KIT.length ? ROOM.piece : ROOM.block, geometry = shape.clone();
+    geometry.setAttribute('aPick', new THREE.InstancedBufferAttribute(new Float32Array(4 * room), 4));
+    geometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(4 * room), 4));
+    const mesh = new THREE.InstancedMesh(geometry, material, room);
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.castShadow = mesh.receiveShadow = true;
@@ -66,7 +66,7 @@ export function heapPool(kit: readonly THREE.BufferGeometry[], albedo: THREE.Tex
  * sheet allows it, its soot, and soot's patches in the world. */
 function poolMaterial(albedo: THREE.Texture): THREE.Material {
   const pick = attribute<'vec4'>('aPick', 'vec4'), tint = attribute<'vec4'>('aTint', 'vec4').xyz, px = texture(albedo, pick.xy.add(uv().sub(0.5).mul(0.02)));
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
-  mat.colorNode = px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a)).mul(pick.z).mul(mx_noise_float(positionWorld.div(3.5)).mul(0.25).add(0.85).clamp(0.55, 1)).mul(float(0.92));
-  return mat;
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+  material.colorNode = px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a)).mul(pick.z).mul(mx_noise_float(positionWorld.div(3.5)).mul(0.25).add(0.85).clamp(0.55, 1)).mul(float(0.92));
+  return material;
 }

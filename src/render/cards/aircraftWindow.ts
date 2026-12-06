@@ -47,14 +47,14 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
   // The model's material with its damage (soot and scorch darken where the mask's value is under the damage; holes
   // black) and a light for a store under the pointer.
   const dressed = (src: THREE.MeshStandardMaterial, store: boolean): THREE.MeshStandardNodeMaterial => {
-    const mat = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap });
+    const material = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap });
     const mask = texture(damageMap, uv()), base = texture(src.map!, uv());
     const soot = step(mask.g, damage).mul(0.6), scorch = step(mask.b, damage).mul(0.35), hole = step(mask.r, damage);
-    mat.colorNode = base.rgb.mul(float(1).sub(soot).mul(float(1).sub(scorch))).mul(float(1).sub(hole.mul(0.92)));
+    material.colorNode = base.rgb.mul(float(1).sub(soot).mul(float(1).sub(scorch))).mul(float(1).sub(hole.mul(0.92)));
     // A store's light: a bright rim where its surface turns from the eye, and a glow (the one under the pointer
     // strongly, the picked weapon's softly, so the pick stays marked after the pointer leaves).
-    if (store) { const glow = uniform(0); lit.set(mat, glow); const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(1.6); mat.emissiveNode = vec3(1, 0.72, 0.3).mul(glow.mul(rim.mul(2.5).add(0.25))); }
-    return mat;
+    if (store) { const glow = uniform(0); lit.set(material, glow); const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(1.6); material.emissiveNode = vec3(1, 0.72, 0.3).mul(glow.mul(rim.mul(2.5).add(0.25))); }
+    return material;
   };
   const stores: Store[] = [];
   near.traverse(o => {
@@ -99,18 +99,18 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
   const edge = new THREE.MeshBasicNodeMaterial({ color: 0x1c1f22, depthTest: false, fog: false });
   // (Its origin on its bottom edge: it stands on the screen's bottom and tilts back from there.)
   const slab = new THREE.Mesh(new THREE.BoxGeometry(PANE.aspect, 1, PANE.thick).translate(0, 0.5, 0), [edge, edge, edge, edge, face, edge]);
-  const shadowMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false });
-  shadowMat.colorNode = vec3(0, 0, 0);
+  const shadowMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false });
+  shadowMaterial.colorNode = vec3(0, 0, 0);
   // A contact shadow on the scene under its foot: dark at the edge it stands on, fading behind it.
-  shadowMat.opacityNode = float(1).sub(uv().sub(vec2(0.5, 0.75)).mul(vec2(2, 2.6)).length()).clamp(0, 1).pow(1.2).mul(0.7);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(PANE.aspect * 1.25, 0.7), shadowMat);
+  shadowMaterial.opacityNode = float(1).sub(uv().sub(vec2(0.5, 0.75)).mul(vec2(2, 2.6)).length()).clamp(0, 1).pow(1.2).mul(0.7);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(PANE.aspect * 1.25, 0.7), shadowMaterial);
   // The cannon's rounds: a digit on a small plate (the one number on the pane).
-  const digits = digitTexture(), plateMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, fog: false });
+  const digits = digitTexture(), plateMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, fog: false });
   const digit = uniform(0);
   const cell = texture(digits, uv().mul(vec2(0.1, 1)).add(vec2(digit.mul(0.1), 0)));
-  plateMat.colorNode = cell.rgb;
-  plateMat.opacityNode = cell.a;
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.2), plateMat);
+  plateMaterial.colorNode = cell.rgb;
+  plateMaterial.opacityNode = cell.a;
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.2), plateMaterial);
   plate.position.set(PANE.aspect / 2 - 0.12, 0.14, 0.05);
   slab.add(plate);
   const pane = new THREE.Group();

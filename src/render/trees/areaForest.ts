@@ -67,7 +67,7 @@ export function areaTrees(g: LandGrid, box: Box, patch: Float32Array, patchBox: 
 /** `areaTrees` in pieces (src/render/core/paced.ts): a yield after each row of the lattice and each stretch of the
  * sort, so the sand table's frames go on while a world builds behind them. The same trees. */
 export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, patchBox: Box, sink: number, isClear: (x: number, y: number) => boolean = () => true): Pieces<AreaTrees> {
-  const numbers = createRng(1985), rnd = () => numbers.next(), list: number[] = [];
+  const numbers = createRng(1985), random = () => numbers.next(), list: number[] = [];
   const cls = (x: number, y: number) => {
     const i = Math.round((x - g.x0) / g.step), j = Math.round((y - g.y0) / g.step);
     return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : g.classes[j * g.nx + i]!;
@@ -80,16 +80,16 @@ export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, p
   const inPatch = (x: number, y: number) => x >= patchBox.x0 && x < patchBox.x0 + patchBox.w && y >= patchBox.y0 && y < patchBox.y0 + patchBox.h;
   const isWood = woodsLine(g);
   for (let y = box.y0; y < box.y0 + box.h; y += SPACING, yield) for (let x = box.x0; x < box.x0 + box.w; x += SPACING) {
-    const px = x + (rnd() - 0.5) * SPACING * 0.8, py = y + (rnd() - 0.5) * SPACING * 0.8;
+    const px = x + (random() - 0.5) * SPACING * 0.8, py = y + (random() - 0.5) * SPACING * 0.8;
     // (Off the roads' corridors too: roadClear.ts.)
     if (inPatch(px, py) || !isWood(px, py) || !isClear(px, py)) continue;
     let isEdge = false;
     for (let k = 0; k < 8 && !isEdge; k++) { const a = (k / 8) * Math.PI * 2; isEdge = cls(px + Math.cos(a) * 10, py + Math.sin(a) * 10) !== FOREST; }
-    if (isEdge && rnd() < 0.3) continue;
-    const isSpruce = patchNoise(px, py, 260, 1) < SPRUCE_SHARE && (!isEdge || rnd() < 0.35);
-    const variant = isSpruce ? (rnd() < 0.5 ? 0 : 1) : rnd() < 0.75 ? 2 + (rnd() < 0.5 ? 0 : 1) : 4 + (rnd() < 0.5 ? 0 : 1);
+    if (isEdge && random() < 0.3) continue;
+    const isSpruce = patchNoise(px, py, 260, 1) < SPRUCE_SHARE && (!isEdge || random() < 0.35);
+    const variant = isSpruce ? (random() < 0.5 ? 0 : 1) : random() < 0.75 ? 2 + (random() < 0.5 ? 0 : 1) : 4 + (random() < 0.5 ? 0 : 1);
     // (The stands' borders blended: stands.ts.)
-    list.push(px, py, heightAt(px, py), isEdge ? 0.6 + rnd() * 0.3 : 0.85 + rnd() * 0.3, rnd() * Math.PI * 2, isEdge ? variant : blendStands(px, py, variant));
+    list.push(px, py, heightAt(px, py), isEdge ? 0.6 + random() * 0.3 : 0.85 + random() * 0.3, random() * Math.PI * 2, isEdge ? variant : blendStands(px, py, variant));
   }
   // (The patch's trees with their stands' borders blended too: an inner tree of a wood, as the bake makes them, at least
   // 0.9 of a grown tree; the edges and the lines along the ways as baked.)

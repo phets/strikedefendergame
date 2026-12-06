@@ -18,7 +18,7 @@ export const EAVES_OUT = 0.5, GABLE_OUT = 0.3;
 export class Builder {
   // (Typed and growing, not plain arrays: GrowArray's note.)
   pos = new GrowArray(Float32Array); nrm = new GrowArray(Float32Array); tan = new GrowArray(Float32Array); rect = new GrowArray(Float32Array); tile = new GrowArray(Float32Array);
-  tint = new GrowArray(Float32Array); info = new GrowArray(Float32Array); size = new GrowArray(Float32Array); idx = new GrowArray(Uint32Array);
+  tint = new GrowArray(Float32Array); info = new GrowArray(Float32Array); size = new GrowArray(Float32Array); index = new GrowArray(Uint32Array);
   /** The house being built: its tint for the strip, wear, the ground under it, its walls' top and its roof's highest
    * point so far. */
   house = { wear: 0.5, base: 0, wallTop: 3, tints: new Map<string, number[]>(), offset: 0, n: 0, top: -Infinity };
@@ -50,13 +50,13 @@ export class Builder {
       // An opening's size, m (its room behind the glass, windowRooms.ts); none for a strip.
       this.size.push2(isOpening ? tw : 0, isOpening ? hm : 0);
     });
-    for (let k = 1; k < points.length - 1; k++) this.idx.push3(base, base + k, base + k + 1);
+    for (let k = 1; k < points.length - 1; k++) this.index.push3(base, base + k, base + k + 1);
   }
 }
 
 /** What a building's parts share. */
 export interface Ctx {
-  B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; terrace: Strip; opening: (n: string) => Opening; rnd: () => number; f: Footprint; strip: (n: string) => Strip; flues?: number;
+  B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; terrace: Strip; opening: (n: string) => Opening; random: () => number; f: Footprint; strip: (n: string) => Strip; flues?: number;
   /** The highest ground under the outline, the storeys, and the worst roof edge and roof-over-wall so far. */
   high: number; storeys: number; worst: { edge: number; ratio: number; forms: string[]; dormerOverRidge: number };
   /** The drawn ground, where the drawing has it (the plinth steps with it); the distance to the nearest road's edge

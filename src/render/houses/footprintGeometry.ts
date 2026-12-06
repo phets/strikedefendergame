@@ -117,8 +117,8 @@ export function cross(a: number[], b: number[]): number[] {
 
 /** A simple polygon's triangles by ear clipping (indices into its points). */
 export function earcut(r: ArrayLike<number>): number[] {
-  const m = r.length / 2, { ccw } = ringArea(r), idx = [...Array(m).keys()];
-  if (!ccw) idx.reverse();
+  const m = r.length / 2, { ccw } = ringArea(r), index = [...Array(m).keys()];
+  if (!ccw) index.reverse();
   const out: number[] = [], X = (i: number) => r[2 * i]!, Y = (i: number) => r[2 * i + 1]!;
   const convex = (a: number, b: number, c: number) => (X(b) - X(a)) * (Y(c) - Y(a)) - (X(c) - X(a)) * (Y(b) - Y(a)) > 1e-9;
   const inside = (p: number, a: number, b: number, c: number) => {
@@ -127,18 +127,18 @@ export function earcut(r: ArrayLike<number>): number[] {
     return d1 >= 0 && d2 >= 0 && d3 >= 0;
   };
   let guard = 0;
-  while (idx.length > 3 && guard++ < m * m) {
+  while (index.length > 3 && guard++ < m * m) {
     let cut = false;
-    for (let k = 0; k < idx.length; k++) {
-      const a = idx[(k + idx.length - 1) % idx.length]!, b = idx[k]!, c = idx[(k + 1) % idx.length]!;
-      if (!convex(a, b, c) || idx.some(p => p !== a && p !== b && p !== c && inside(p, a, b, c))) continue;
+    for (let k = 0; k < index.length; k++) {
+      const a = index[(k + index.length - 1) % index.length]!, b = index[k]!, c = index[(k + 1) % index.length]!;
+      if (!convex(a, b, c) || index.some(p => p !== a && p !== b && p !== c && inside(p, a, b, c))) continue;
       out.push(a, b, c);
-      idx.splice(k, 1);
+      index.splice(k, 1);
       cut = true;
       break;
     }
     if (!cut) break;
   }
-  if (idx.length === 3) out.push(idx[0]!, idx[1]!, idx[2]!);
+  if (index.length === 3) out.push(index[0]!, index[1]!, index[2]!);
   return out;
 }

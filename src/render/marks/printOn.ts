@@ -80,7 +80,7 @@ export function printBoard(most = 64, atlas: Atlas = sharedAtlas()): PrintBoard 
 export function printOn(board: PrintBoard, uv: V2, under: V3, atlas: Atlas = sharedAtlas()): V3 {
   const items = texture(board.texture), cells = texture(atlas.texture);
   return Fn(() => {
-    const q = vec2(uv.x, float(1).sub(uv.y)).toVar(), pixel = length(fwidth(q)).mul(Math.SQRT1_2).max(1e-6).toVar(), col = vec3(under).toVar();
+    const q = vec2(uv.x, float(1).sub(uv.y)).toVar(), pixel = length(fwidth(q)).mul(Math.SQRT1_2).max(1e-6).toVar(), colour = vec3(under).toVar();
     Loop({ start: int(0), end: int(board.count), type: 'int', condition: '<' }, ({ i }: { i: THREE.Node<'int'> }) => {
       const at = (j: number) => textureLoad(items.value, ivec2(i.mul(PRINT_TEXELS).add(j), int(0))).toVar();
       // (Texels: kind and a, b; c and the cell's far corner; the width and the colour; the strength and the outline.)
@@ -92,10 +92,10 @@ export function printOn(board: PrintBoard, uv: V2, under: V3, atlas: Atlas = sha
         .ElseIf(kind.lessThan(PRINT.quad - 0.5), () => { edge.assign(segmentDistance(a, b, q).sub(t2.y.mul(0.5))); })
         .Else(() => { edge.assign(curveDistance(a, b, c, q).sub(t2.y.mul(0.5))); });
       const outline = clamp(t3.z.sub(edge).div(pixel).add(0.5), 0, 1).mul(t3.w).mul(t3.z.greaterThan(0).select(float(1), float(0)));
-      col.assign(mix(col, vec3(...OUTLINE), outline.mul(t3.y)));
-      col.assign(mix(col, rgb, clamp(float(0.5).sub(edge.div(pixel)), 0, 1).mul(t3.y)));
+      colour.assign(mix(colour, vec3(...OUTLINE), outline.mul(t3.y)));
+      colour.assign(mix(colour, rgb, clamp(float(0.5).sub(edge.div(pixel)), 0, 1).mul(t3.y)));
     });
-    return col;
+    return colour;
   })() as V3;
 }
 

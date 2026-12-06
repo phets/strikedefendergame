@@ -39,8 +39,8 @@ export function houseUvs(scene: THREE.Object3D): number[] {
   scene.traverse(o => {
     const m = o as THREE.Mesh, uv = m.isMesh && (m.material as THREE.Material).name === 'house' ? m.geometry.getAttribute('uv') : null;
     if (!uv) return;
-    const idx = m.geometry.index;
-    for (let k = 0; k < (idx ? idx.count : uv.count); k += 3) { const i = idx ? idx.getX(k) : k; out.push(uv.getX(i), uv.getY(i)); }
+    const index = m.geometry.index;
+    for (let k = 0; k < (index ? index.count : uv.count); k += 3) { const i = index ? index.getX(k) : k; out.push(uv.getX(i), uv.getY(i)); }
   });
   return out;
 }

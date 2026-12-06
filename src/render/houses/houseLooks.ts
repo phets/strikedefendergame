@@ -11,8 +11,8 @@ import type { Trim } from './houseTypes';
 const PLINTHS = { old: ['plinth_stone', 'plinth_stone', 'plinth_render'], new: ['plinth_render', 'plinth_render', 'plinth_tar', 'plinth_stone'], barn: ['plinth_stone', 'plinth_render'] } as const;
 
 /** A building's plinth strip. */
-export function plinthOf(look: string, oldTown: boolean, rnd: () => number): string {
-  return pick(look === 'barn' ? PLINTHS.barn : oldTown ? PLINTHS.old : PLINTHS.new, rnd);
+export function plinthOf(look: string, oldTown: boolean, random: () => number): string {
+  return pick(look === 'barn' ? PLINTHS.barn : oldTown ? PLINTHS.old : PLINTHS.new, random);
 }
 
 /** A look: its wall and roof strips, its roof's form and pitch, its openings, whether it has a plinth and chimneys. */
@@ -30,15 +30,15 @@ export const LOOKS: { below: number; look: Look }[] = [
 /** sRGB (0–255) to linear light. */
 const linear = (c: number) => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
 
-/** Picks one of `list` with `rnd`. */
-export const pick = <T>(list: readonly T[], rnd: () => number): T => list[Math.floor(rnd() * list.length)]!;
+/** Picks one of `list` with `random`. */
+export const pick = <T>(list: readonly T[], random: () => number): T => list[Math.floor(random() * list.length)]!;
 
 /** A strip's tint for one house: its palette's colour by weight, as a linear ratio to its base (1 where untintable). */
-export function tintOf(trim: Trim, name: string, rnd: () => number): number[] {
+export function tintOf(trim: Trim, name: string, random: () => number): number[] {
   const t = trim.tints[name];
   if (!t || typeof t === 'string' || typeof t.palette === 'string') return [1, 1, 1];
   const w = t.weights ?? t.palette.map(() => 1), sum = w.reduce((a, b) => a + b, 0);
-  let r = rnd() * sum, i = 0;
+  let r = random() * sum, i = 0;
   while (i < w.length - 1 && r >= w[i]!) { r -= w[i]!; i++; }
   const c = t.palette[i]!;
   return [0, 1, 2].map(k => linear(c[k]!) / linear(t.baseMean[k]!));

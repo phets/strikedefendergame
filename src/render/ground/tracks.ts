@@ -24,7 +24,7 @@ interface NetRoad { cls?: string; surface?: string; pts: [number, number][] }
 
 /** The tracks of `roads` inside `box`, on the drawn ground `surfaceAt`. */
 export function tracks(roads: readonly NetRoad[], box: { x0: number; y0: number; size: number }, surfaceAt: (x: number, y: number) => number): THREE.Mesh {
-  const pos: number[] = [], across: number[] = [], paved: number[] = [], idx: number[] = [];
+  const pos: number[] = [], across: number[] = [], paved: number[] = [], index: number[] = [];
   const inside = (x: number, y: number) => x > box.x0 + 1 && y > box.y0 + 1 && x < box.x0 + box.size - 1 && y < box.y0 + box.size - 1;
   for (const r of roads) {
     if (r.cls !== 'track') continue;
@@ -43,24 +43,24 @@ export function tracks(roads: readonly NetRoad[], box: { x0: number; y0: number;
           paved.push(isPaved);
         }
         // Wound to face up (as the walls' feet: along × left points up in the area's frame).
-        for (let j = 0; j < n; j++) { const v = base + 2 * j; idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
+        for (let j = 0; j < n; j++) { const v = base + 2 * j; index.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
       }
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
-  geo.setAttribute('aAcross', new THREE.Float32BufferAttribute(across, 1));
-  geo.setAttribute('aPaved', new THREE.Float32BufferAttribute(paved, 1));
-  geo.setIndex(idx);
-  geo.computeBoundingSphere();
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+  geometry.setAttribute('aAcross', new THREE.Float32BufferAttribute(across, 1));
+  geometry.setAttribute('aPaved', new THREE.Float32BufferAttribute(paved, 1));
+  geometry.setIndex(index);
+  geometry.computeBoundingSphere();
   const a = attribute<'float'>('aAcross', 'float'), isPaved = attribute<'float'>('aPaved', 'float');
   const grain = mx_noise_float(positionWorld.mul(1.7)).mul(0.12).add(1), wear = mx_noise_float(positionWorld.mul(0.15));
-  const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.95, alphaHash: true });
-  mat.colorNode = mix(vec3(...SOIL), vec3(...CONCRETE), isPaved).mul(grain);
+  const material = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.95, alphaHash: true });
+  material.colorNode = mix(vec3(...SOIL), vec3(...CONCRETE), isPaved).mul(grain);
   // Soft across each band, and broken along it where grass grows into it (less on concrete).
-  mat.opacityNode = float(1).sub(smoothstep(0.35, 1, a.abs())).mul(smoothstep(-0.55, -0.1, wear).mul(float(1).sub(isPaved)).add(isPaved)).mul(0.92);
-  const mesh = new THREE.Mesh(geo, mat);
+  material.opacityNode = float(1).sub(smoothstep(0.35, 1, a.abs())).mul(smoothstep(-0.55, -0.1, wear).mul(float(1).sub(isPaved)).add(isPaved)).mul(0.92);
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   return mesh;
 }

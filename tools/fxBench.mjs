@@ -46,7 +46,7 @@ async function benchPage(name, rung = 0) {
   const off = process.env.FX_OFF;
   if (off) { const [dx, dy] = off.split(',').map(Number); await page.evaluate(([dx, dy]) => { const s = window.__fx.state(); window.__fx.spot(s.spot.x + dx, s.spot.y + dy); }, [dx, dy]); }
   const dist = process.env.FX_DIST;
-  if (dist) await page.evaluate(d => window.__fx.cam({ dist: d }), Number(dist));
+  if (dist) await page.evaluate(d => window.__fx.camera({ dist: d }), Number(dist));
   // (The HUD's pieces hidden: the look of the world only.)
   await page.addStyleTag({ content: 'body > *:not(canvas):not(#app):not(main) { visibility: hidden !important }' }).catch(() => {});
   await page.waitForTimeout(1500);

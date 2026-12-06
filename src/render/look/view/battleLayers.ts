@@ -93,7 +93,7 @@ interface LayerFrame {
   /** The rules' snapshot drawn. */
   readonly s: Snapshot;
   /** The camera the frame is drawn with (placed, and shaken once the explosions have set the shake). */
-  readonly cam: THREE.PerspectiveCamera;
+  readonly camera: THREE.PerspectiveCamera;
   /** Metres a pixel by the frame's camera. */
   readonly perPx: MetresPerPx;
   /** What the layers hand each other. */
@@ -120,7 +120,7 @@ interface LayerContext {
   readonly canvas: HTMLCanvasElement;
   readonly area: Area;
   readonly look: LookScene;
-  readonly cam: THREE.PerspectiveCamera;
+  readonly camera: THREE.PerspectiveCamera;
   /** The drawn ground, and over a pontoon bridge its deck. */
   readonly heightAt: HeightFn;
   /** The drawn ground alone. */
@@ -197,7 +197,7 @@ export async function battleLayers(c: LayerContext) {
   let landmarksSeen = 0;
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, where a type has no model (on
   // layer 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
-  const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
+  const planes = aircraftLayer(scene, 1, true), flightEffects = flightFx(scene, heightAt, 1);
   // The explosions (booms.ts, explosions/): their flash, fireball, sparks, chunks, earth, columns and the camera's shake;
   // their baked sheets loaded first, so the warm-up builds their pipelines with them.
   // (Water by the area's land classes, the rules' own grid: a blast or a piece there makes spray or sinks, never burns.)
@@ -227,14 +227,14 @@ export async function battleLayers(c: LayerContext) {
   c.mark('aircraft');
   // The laptop's rungs' shadows: the sun's drawn once over the patch, the vehicles' as ovals (quality.ts staticShadows).
   const still = staticSun(scene, look.sun, look.patch.box, heightAt), blobs = blobShadows(scene, heightAt, new THREE.Vector3().subVectors(look.sun.position, look.sun.target.position).normalize());
-  c.cam.layers.enable(1);
+  c.camera.layers.enable(1);
   // The attack aircraft's window (a trial, aircraftWindowHost.ts), in a build that asks for it.
-  const win = await aircraftWindowHost(c.renderer, c.canvas, look, c.cam, heightAt, () => c.picks());
+  const win = await aircraftWindowHost(c.renderer, c.canvas, look, c.camera, heightAt, () => c.picks());
 
   const list: BattleLayer[] = [
     { name: 'guns', update: f => guns.update(f.s.aircraft, f.s.clock.time, f.perPx), restart: () => guns.restart() },
-    { name: 'booms', update: f => boom.update(f.s.marks, f.s.units, f.s.clock.time, f.cam, f.s.clock.isPaused, guns.starts()), setQuality: r => boom.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full'), dispose: () => boom.dispose() },
-    { name: 'debris', update: f => bits.update(f.s.marks, f.s.units, f.s.clock.time, f.cam, f.s.clock.isPaused), setQuality: r => bits.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full'), dispose: () => bits.dispose() },
+    { name: 'booms', update: f => boom.update(f.s.marks, f.s.units, f.s.clock.time, f.camera, f.s.clock.isPaused, guns.starts()), setQuality: r => boom.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full'), dispose: () => boom.dispose() },
+    { name: 'debris', update: f => bits.update(f.s.marks, f.s.units, f.s.clock.time, f.camera, f.s.clock.isPaused), setQuality: r => bits.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full'), dispose: () => bits.dispose() },
     // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
     { name: 'shake', update: f => c.shake(boom.shake(), boom.punch(), f.s) },
     { name: 'unit fire', update: f => fire.update(f.s.unitShots ?? [], f.s.clock.time), restart: () => fire.restart() },
@@ -252,7 +252,7 @@ export async function battleLayers(c: LayerContext) {
     {
       // The enemy's pins and finding rings on theirs only (ours are marked by their panel).
       name: 'markers',
-      update: f => { f.bus.theirs = f.s.units.some(u => u.side === 'ours') ? f.s.units.filter(u => u.side !== 'ours') : f.s.units; markers.update(f.bus.theirs, f.cam, f.perPx); },
+      update: f => { f.bus.theirs = f.s.units.some(u => u.side === 'ours') ? f.s.units.filter(u => u.side !== 'ours') : f.s.units; markers.update(f.bus.theirs, f.camera, f.perPx); },
       dispose: () => markers.dispose(),
     },
     { name: 'posts', update: f => updatePosts(f.s.positions ?? [], f.s.units, f.s.clock.time, f.perPx) },
@@ -266,13 +266,13 @@ export async function battleLayers(c: LayerContext) {
       // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke; the props
       // wrecked where the bursts have landed by now; the bridges and pontoons; the houses' damage stages.
       name: 'structures',
-      update: ({ s, cam, bus }) => {
-        look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, cam.position, s.staged ?? NO_STAGED);
+      update: ({ s, camera, bus }) => {
+        look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, camera.position, s.staged ?? NO_STAGED);
         look.props?.update(s.marks, s.clock.time);
         spans.sync(s.bridges, s.bridgesDown, s.clock.time);
         pontoons.sync(s.crossings, s.clock.time);
         if (s.fallen !== fallenFor) { fallenFor = s.fallen ?? null; fallenSet.clear(); for (const f of s.fallen ?? NO_FALLEN) fallenSet.add(f.index); }
-        eyeAt.x = cam.position.x; eyeAt.y = -cam.position.z;
+        eyeAt.x = camera.position.x; eyeAt.y = -camera.position.z;
         houseDamage.sync(s.staged ?? NO_STAGED, fallenSet, s.clock.time, eyeAt);
         // (Their smoke with the posts': the list is made afresh each frame by the posts.)
         for (const sg of houseDamage.signals) bus.postSignals.push(sg);
@@ -282,11 +282,11 @@ export async function battleLayers(c: LayerContext) {
     {
       // (The houses' fires and the strikes' ground fires, one layer of flames.)
       name: 'flames',
-      update: ({ cam, bus: { allFires } }) => {
+      update: ({ camera, bus: { allFires } }) => {
         allFires.length = 0;
         for (const f of look.collapses?.fires ?? NO_FIRES) allFires.push(f);
         for (const f of boom.fires) allFires.push(f);
-        flames.update(allFires, performance.now() / 1000, cam);
+        flames.update(allFires, performance.now() / 1000, camera);
       },
     },
     {
@@ -301,10 +301,10 @@ export async function battleLayers(c: LayerContext) {
     },
     {
       name: 'smoke',
-      update: ({ s, cam, bus: { loose, postSignals } }) => {
+      update: ({ s, camera, bus: { loose, postSignals } }) => {
         loose.length = 0;
         loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(s.clock.time));
-        smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose, s.smokes ?? []);
+        smokes.update(s.marks, s.clock.time, camera, s.units, postSignals, loose, s.smokes ?? []);
         // (For the checks: the smoke screens standing, and the first one's centre.)
         report.screens = s.smokes?.length ? [s.smokes.length, Math.round(s.smokes[0]!.x), Math.round(s.smokes[0]!.y), s.smokes[0]!.t] : 0;
       },
@@ -315,7 +315,7 @@ export async function battleLayers(c: LayerContext) {
     { name: 'arrowheads', update: f => planes.update(f.s.aircraft, f.perPx, heightAt, aircraft3d.hasModel), dispose: () => planes.dispose() },
     { name: 'aircraft', update: f => aircraft3d.update(f.s, f.perPx), setQuality: r => { aircraft3d.setCastShadow(!r.staticShadows); aircraft3d.setShowOff(r.showOff); }, dispose: () => aircraft3d.dispose() },
     // (The roadblocks' tracer drawn as the guns' fire; the anti-aircraft's searching rounds and ranging trails added.)
-    { name: 'what flies', update: ({ s, cam, perPx, bus }) => fx.update(bus.postFire.length ? { ...s, aaGuns: [...s.aaGuns, ...bus.postFire] } : s, cam, perPx, bus.extra), restart: () => fx.restart(), dispose: () => fx.dispose() },
+    { name: 'what flies', update: ({ s, camera, perPx, bus }) => flightEffects.update(bus.postFire.length ? { ...s, aaGuns: [...s.aaGuns, ...bus.postFire] } : s, camera, perPx, bus.extra), restart: () => flightEffects.restart(), dispose: () => flightEffects.dispose() },
     ...(win ? [win.layer] : []),
     // (No sphere of a flash: the explosions draw theirs.)
     { name: 'ground marks', update: f => marks.update(f.bus.theirs, [], f.s.marks, f.s.clock.time, f.perPx), dispose: () => marks.dispose() },

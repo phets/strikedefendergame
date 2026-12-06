@@ -75,9 +75,9 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
       if (src.transparent) { glassUnderSky(src); return; }
       if (!rimmed.has(src)) {
         // (Painted metal under the day's sky probe: aircraftSkin.ts.)
-        const mat = aircraftSkin(src);
-        mat.emissiveNode = isLow ? lowRim : rim;
-        rimmed.set(src, mat);
+        const material = aircraftSkin(src);
+        material.emissiveNode = isLow ? lowRim : rim;
+        rimmed.set(src, material);
       }
       m.material = rimmed.get(src)!;
     });

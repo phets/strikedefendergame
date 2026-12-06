@@ -293,16 +293,16 @@ async function start(): Promise<void> {
     // One small extra view (a picture-in-picture of a vehicle, as the aircraft's will be) drawn `count` times: its GPU
     // time, ms, at `w` × `h` px.
     extra: async (count = 60, w = 384, h = 216) => {
-      const target = new THREE.RenderTarget(w, h, { depthBuffer: true }), cam = new THREE.PerspectiveCamera(30, w / h, 1, 3000);
+      const target = new THREE.RenderTarget(w, h, { depthBuffer: true }), insetCamera = new THREE.PerspectiveCamera(30, w / h, 1, 3000);
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0), p = lead ? vehiclePlace(battle, lead) : POSITION;
-      cam.position.set(p.x + 40, area.heightAt(p.x, p.y) + 18, -(p.y - 40));
-      cam.lookAt(p.x, area.heightAt(p.x, p.y), -p.y);
-      cam.updateMatrixWorld();
+      insetCamera.position.set(p.x + 40, area.heightAt(p.x, p.y) + 18, -(p.y - 40));
+      insetCamera.lookAt(p.x, area.heightAt(p.x, p.y), -p.y);
+      insetCamera.updateMatrixWorld();
       const times: number[] = [];
       timing = true;
       for (let k = 0; k < 4; k++) await new Promise(r => requestAnimationFrame(r));
-      await view.inset(cam, target);
-      for (let k = 0; k < count; k++) { const ms = await view.inset(cam, target); if (ms !== null) times.push(ms); }
+      await view.inset(insetCamera, target);
+      for (let k = 0; k < count; k++) { const ms = await view.inset(insetCamera, target); if (ms !== null) times.push(ms); }
       timing = false;
       target.dispose();
       times.sort((a, b) => a - b);

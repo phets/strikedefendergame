@@ -27,13 +27,13 @@ const MOST_PX = 60;
 export function aircraftLayer(scene: THREE.Scene, layer = 0, arrow = true) {
   // An arrowhead pointing to −z (north at heading 0), flat in the horizontal plane, both faces drawn.
   const shape = new THREE.Shape([new THREE.Vector2(0, -LENGTH / 2), new THREE.Vector2(SPAN / 2, LENGTH / 2), new THREE.Vector2(0, LENGTH / 4), new THREE.Vector2(-SPAN / 2, LENGTH / 2)]);
-  const geo = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
-  const planes = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), MAX);
+  const geometry = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
+  const planes = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), MAX);
   planes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
   // The drop line: a thin upright box from the ground to the aircraft, scaled to the height each frame.
   const drops = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xdfe9f5, transparent: true, opacity: 0.45 }), MAX);
   // Its shadow: the same arrowhead flat on the ground under it, dark.
-  const shadows = new THREE.InstancedMesh(sharedGeometry(geo), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6 }), MAX);
+  const shadows = new THREE.InstancedMesh(sharedGeometry(geometry), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6 }), MAX);
   planes.frustumCulled = false; drops.frustumCulled = false; shadows.frustumCulled = false;
   for (const o of [planes, drops, shadows]) o.layers.set(layer);
   // (Without the arrowhead where a model flies in its place: the drop line and the shadow kept; `update`'s `isModelled`

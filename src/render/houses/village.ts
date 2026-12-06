@@ -119,18 +119,18 @@ async function orNone<T>(what: string, make: () => Promise<T>): Promise<T | null
 
 /** The houses' mesh of `s`, on the trim sheet; `hidden` the houses left out (none for the far villages). */
 function* houseMesh(s: Shapes, tex: TrimTextures, hidden?: THREE.DataTexture): Pieces<THREE.Mesh> {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
-  geo.setAttribute('aAlong', new THREE.BufferAttribute(s.tangent, 3));
-  geo.setAttribute('aSize', new THREE.BufferAttribute(s.size, 2));
-  geo.setAttribute('aRect', new THREE.BufferAttribute(s.rect, 4));
-  geo.setAttribute('aTile', new THREE.BufferAttribute(s.tile, 2));
-  geo.setAttribute('aTint', new THREE.BufferAttribute(s.tint, 4));
-  geo.setAttribute('aInfo', new THREE.BufferAttribute(s.info, 4));
-  geo.setIndex(new THREE.BufferAttribute(s.index, 1));
-  yield* boundingSphereInPieces(geo, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
-  const houses = new THREE.Mesh(geo, houseMaterial(tex, hidden));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
+  geometry.setAttribute('aAlong', new THREE.BufferAttribute(s.tangent, 3));
+  geometry.setAttribute('aSize', new THREE.BufferAttribute(s.size, 2));
+  geometry.setAttribute('aRect', new THREE.BufferAttribute(s.rect, 4));
+  geometry.setAttribute('aTile', new THREE.BufferAttribute(s.tile, 2));
+  geometry.setAttribute('aTint', new THREE.BufferAttribute(s.tint, 4));
+  geometry.setAttribute('aInfo', new THREE.BufferAttribute(s.info, 4));
+  geometry.setIndex(new THREE.BufferAttribute(s.index, 1));
+  yield* boundingSphereInPieces(geometry, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
+  const houses = new THREE.Mesh(geometry, houseMaterial(tex, hidden));
   houses.castShadow = houses.receiveShadow = true;
   return houses;
 }

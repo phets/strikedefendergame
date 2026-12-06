@@ -25,14 +25,14 @@ const LIFT = 0.15;
 /** The ovals: added to `scene`, hidden until `setOn(true)`; `surfaceAt` the drawn ground's height; `toSun` the unit
  * vector toward the sun (three's axes). */
 export function blobShadows(scene: THREE.Scene, surfaceAt: HeightFn, toSun: THREE.Vector3) {
-  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0x000000 });
+  const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0x000000 });
   // A soft oval: dark in the middle, fading to nothing at the quad's edge.
   const r = uv().sub(0.5).mul(2).length();
-  mat.opacityNode = float(DARK).mul(smoothstep(float(1), float(0.35), r));
-  mat.polygonOffset = true;
-  mat.polygonOffsetFactor = mat.polygonOffsetUnits = -2;
-  const mesh = new THREE.InstancedMesh(geo, mat, MAX);
+  material.opacityNode = float(DARK).mul(smoothstep(float(1), float(0.35), r));
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = material.polygonOffsetUnits = -2;
+  const mesh = new THREE.InstancedMesh(geometry, material, MAX);
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = false;
   mesh.count = 0;
@@ -57,6 +57,6 @@ export function blobShadows(scene: THREE.Scene, surfaceAt: HeightFn, toSun: THRE
       mesh.count = n;
       uploadUsed(mesh.instanceMatrix, n);
     },
-    dispose() { scene.remove(mesh); geo.dispose(); mat.dispose(); mesh.dispose(); },
+    dispose() { scene.remove(mesh); geometry.dispose(); material.dispose(); mesh.dispose(); },
   };
 }

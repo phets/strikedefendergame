@@ -73,13 +73,13 @@ function panelGeometry(): THREE.BufferGeometry {
 
 /** The panels: added to `scene`, laid each frame; `surfaceAt` the drawn ground. */
 export function recognitionPanels(scene: THREE.Scene, surfaceAt: HeightFn) {
-  const geo = panelGeometry();
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, side: THREE.DoubleSide });
+  const geometry = panelGeometry();
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, side: THREE.DoubleSide });
   const tint = attribute<'vec3'>('aTint', 'vec3');
-  mat.colorNode = tint;
+  material.colorNode = tint;
   // (Fluorescent: the cloth gives off some of its own colour; the pegs nothing.)
-  mat.emissiveNode = tint.mul(GLOW).mul(step(0.3, tint.x));
-  const mesh = new THREE.InstancedMesh(geo, mat, MAX);
+  material.emissiveNode = tint.mul(GLOW).mul(step(0.3, tint.x));
+  const mesh = new THREE.InstancedMesh(geometry, material, MAX);
   mesh.frustumCulled = false;
   mesh.castShadow = false;
   mesh.receiveShadow = true;
@@ -118,6 +118,6 @@ export function recognitionPanels(scene: THREE.Scene, surfaceAt: HeightFn) {
       mesh.instanceMatrix.clearUpdateRanges();
       mesh.instanceMatrix.needsUpdate = true;
     },
-    dispose() { scene.remove(mesh); geo.dispose(); mat.dispose(); mesh.dispose(); },
+    dispose() { scene.remove(mesh); geometry.dispose(); material.dispose(); mesh.dispose(); },
   };
 }

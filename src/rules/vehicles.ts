@@ -57,7 +57,7 @@ export function aheadIn(s: Battle, b: Balance, v: Vehicle, dt: number): number {
 }
 
 /** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
-export const numberOf = (v: Vehicle): number => { const col = Number(v.id.slice(1, v.id.indexOf('-'))); return (col % 9 + 1) * 100 + v.slot + 1; };
+export const numberOf = (v: Vehicle): number => { const colour = Number(v.id.slice(1, v.id.indexOf('-'))); return (colour % 9 + 1) * 100 + v.slot + 1; };
 
 /** A vehicle's speed while it drives on the level, m/s: the column's, times its type's share and its wave's pace
  * (src/balance.json waves.pace). */

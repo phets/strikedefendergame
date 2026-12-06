@@ -160,11 +160,11 @@ function wallShade(places: readonly WallPlace[], groundAt: HeightFn): THREE.Inst
   const az = (SUN.az * Math.PI) / 180, length = WALL.height / Math.tan((SUN.el * Math.PI) / 180);
   // (The shadow falls away from the sun: toward its azimuth plus half a turn, in the area's frame east, north.)
   const fall = { x: -Math.sin(az), y: -Math.cos(az) };
-  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat = new THREE.MeshBasicNodeMaterial({ color: WALL.shadeColour, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material = new THREE.MeshBasicNodeMaterial({ color: WALL.shadeColour, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   // (Darkest at the wall's foot, fading out at the shadow's far edge: the quad's v runs from its far edge, 0, to the
   // wall, 1, whichever side it lies.)
-  mat.opacityNode = float(WALL.shade).mul(uv().y.smoothstep(0, 0.7));
-  const shade = new THREE.InstancedMesh(geo, mat, places.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), size = new THREE.Vector3();
+  material.opacityNode = float(WALL.shade).mul(uv().y.smoothstep(0, 0.7));
+  const shade = new THREE.InstancedMesh(geometry, material, places.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), size = new THREE.Vector3();
   places.forEach((w, k) => {
     // (The wall's own direction from its turn: east cos, north sin; the band across it as deep as the shadow reaches.)
     const ax = Math.cos(w.turn), ay = Math.sin(w.turn), nx = ay, ny = -ax, across = (fall.x * nx + fall.y * ny) * length, side = Math.sign(across) || 1;

@@ -45,13 +45,13 @@ interface CameraRig {
   shown(): void;
 }
 
-/** The rig of camera `cam` drawing into `canvas` over the drawn ground `heightAt`. */
-export function cameraRig(canvas: HTMLCanvasElement, cam: THREE.PerspectiveCamera, heightAt: HeightFn): CameraRig {
+/** The rig of camera `camera` drawing into `canvas` over the drawn ground `heightAt`. */
+export function cameraRig(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCamera, heightAt: HeightFn): CameraRig {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   let rect = canvas.getBoundingClientRect(), viewH = Math.max(1, rect.height);
   /** The camera of the frame on the screen, and of the frame being drawn. */
-  const shown = cam.clone(), drawing = cam.clone();
-  const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / viewH;
+  const shown = camera.clone(), drawing = camera.clone();
+  const perPx = (x: number, y: number, z: number) => (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(w.set(x, z, -y))) / viewH;
   return {
     measure() { rect = canvas.getBoundingClientRect(); viewH = Math.max(1, rect.height); },
     get rect() { return rect; },
@@ -61,17 +61,17 @@ export function cameraRig(canvas: HTMLCanvasElement, cam: THREE.PerspectiveCamer
     place(s) {
       const z = heightAt(s.at.x, s.at.y), h = Math.cos(s.el) * s.dist;
       const x = s.at.x - Math.sin(s.az) * h, y = s.at.y - Math.cos(s.az) * h;
-      cam.position.set(x, Math.max(z + Math.sin(s.el) * s.dist, heightAt(x, y) + CLEARANCE), -y);
-      cam.lookAt(s.at.x, z, -s.at.y);
-      cam.updateMatrixWorld();
+      camera.position.set(x, Math.max(z + Math.sin(s.el) * s.dist, heightAt(x, y) + CLEARANCE), -y);
+      camera.lookAt(s.at.x, z, -s.at.y);
+      camera.updateMatrixWorld();
     },
     shake(px, s) {
       if (px <= 0.05) return;
       const mpp = perPx(s.at.x, s.at.y, heightAt(s.at.x, s.at.y)), t = performance.now() / 1000;
-      right.setFromMatrixColumn(cam.matrixWorld, 0);
-      up.setFromMatrixColumn(cam.matrixWorld, 1);
-      cam.position.addScaledVector(right, (Math.sin(t * 83.1) + Math.sin(t * 47.3)) * 0.5 * px * mpp).addScaledVector(up, (Math.sin(t * 71.7) + Math.sin(t * 39.9)) * 0.5 * px * mpp);
-      cam.updateMatrixWorld();
+      right.setFromMatrixColumn(camera.matrixWorld, 0);
+      up.setFromMatrixColumn(camera.matrixWorld, 1);
+      camera.position.addScaledVector(right, (Math.sin(t * 83.1) + Math.sin(t * 47.3)) * 0.5 * px * mpp).addScaledVector(up, (Math.sin(t * 71.7) + Math.sin(t * 39.9)) * 0.5 * px * mpp);
+      camera.updateMatrixWorld();
     },
     // (Marched, then halved down to PICK.fine.)
     pick(px, py) {
@@ -92,7 +92,7 @@ export function cameraRig(canvas: HTMLCanvasElement, cam: THREE.PerspectiveCamer
       v.set(p.x, p.z, -p.y).project(shown);
       return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, isVisible: v.z < 1 && v.z > -1 };
     },
-    sending() { drawing.copy(cam); },
+    sending() { drawing.copy(camera); },
     shown() { shown.copy(drawing); },
   };
 }

@@ -66,10 +66,10 @@ const CASTER_ALPHA_TEST = 1e-4;
 function steadyShadowKeys(scene: THREE.Scene, done: WeakSet<THREE.Material>): void {
   scene.traverse(o => {
     const m = (o as THREE.Mesh).isMesh && o.castShadow ? (o as THREE.Mesh).material : null;
-    for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
-      if (done.has(mat)) continue;
-      done.add(mat);
-      if (mat.alphaTest === 0) mat.alphaTest = CASTER_ALPHA_TEST;
+    for (const material of Array.isArray(m) ? m : m ? [m] : []) {
+      if (done.has(material)) continue;
+      done.add(material);
+      if (material.alphaTest === 0) material.alphaTest = CASTER_ALPHA_TEST;
     }
   });
 }
@@ -159,7 +159,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   for (const o of options.overlayParts ?? []) look.overlay.scene.add(o);
   stages.scene = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
-  const { scene, camera: cam, patch } = look;
+  const { scene, camera: camera, patch } = look;
   // What the page stands in the world (View.props): the next wave's board.
   const props = new THREE.Group(); props.name = 'page props'; scene.add(props);
   // (And what it will stand there, in it for the warm-up: built in the real chain, not on the battle's first frame.)
@@ -175,14 +175,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The battle's layers over the world, in the order a frame updates them (battleLayers.ts).
   let picks: PickHandlers | null = null;
   const layers = await battleLayers({
-    renderer, canvas, area, look, cam, heightAt, groundAt, positions: options.positions ?? [], report,
+    renderer, canvas, area, look, camera, heightAt, groundAt, positions: options.positions ?? [], report,
     setDeckAt: d => { deckAt = d; },
     mark: name => { stages[name] = Math.round(performance.now() - t0); },
     checkAborted: () => signal?.throwIfAborted(),
     gpuMs: () => lastGpu,
     picks: () => picks,
     // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
-    shake: (shakePx, punch, s) => { rig.shake(shakePx * rig.viewH / 720, s.camera); cam.zoom = 1 + 0.02 * punch; cam.updateProjectionMatrix(); },
+    shake: (shakePx, punch, s) => { rig.shake(shakePx * rig.viewH / 720, s.camera); camera.zoom = 1 + 0.02 * punch; camera.updateProjectionMatrix(); },
   });
   const { boom, blobs, still, bench } = layers;
   /** The battle's layers that keep what they saw by id and time, started again (a new battle on this world: its clock
@@ -208,13 +208,13 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (Whether a place is in the woods, for the scorch's pictures: window.__look.isWoods(x, y).)
   report.isWoods = (x: number, y: number) => look.scorch?.isWoods(x, y) ?? false;
   // The camera, its shake and the picture's measures (cameraRig.ts).
-  const rig = cameraRig(canvas, cam, heightAt), perPx = rig.perPx;
+  const rig = cameraRig(canvas, camera, heightAt), perPx = rig.perPx;
   /** The frame the layers are handed (one object, its snapshot set each frame). */
-  const frame: { s: Snapshot; readonly cam: THREE.PerspectiveCamera; readonly perPx: typeof perPx; readonly bus: typeof layers.bus } = { s: null as unknown as Snapshot, cam, perPx, bus: layers.bus };
+  const frame: { s: Snapshot; readonly camera: THREE.PerspectiveCamera; readonly perPx: typeof perPx; readonly bus: typeof layers.bus } = { s: null as unknown as Snapshot, camera, perPx, bus: layers.bus };
   let drawn = 0;
   const keyed = new WeakSet<THREE.Material>();
   /** Whether the shadow maps stand this frame (nothing moved): G4. */
-  const stillShadows = shadowWatch(scene, cam, look.sun);
+  const stillShadows = shadowWatch(scene, camera, look.sun);
   let inFlight = false, lastGpu: number | null = null, lastPasses: PassTimes = {};
   /** The GPU's time per pass (passTimes.ts), named only while timestamps are tracked. */
   const passes = passTimer(renderer);
@@ -423,7 +423,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // size, its picture stretched to the new window (the owner's fullscreen mid-dive: the watch's hit areas 70 to 110 px
       // off the watch drawn).)
       const fitW = canvas.clientWidth || innerWidth, fitH = canvas.clientHeight || innerHeight;
-      if (fitW !== fitted.w || fitH !== fitted.h || devicePixelRatio !== fitted.ratio) { Object.assign(fitted, { w: fitW, h: fitH, ratio: devicePixelRatio }); settings.reapply(); view.resize(fitW, fitH); report.fit = { w: fitW, h: fitH, aspect: cam.aspect }; }
+      if (fitW !== fitted.w || fitH !== fitted.h || devicePixelRatio !== fitted.ratio) { Object.assign(fitted, { w: fitW, h: fitH, ratio: devicePixelRatio }); settings.reapply(); view.resize(fitW, fitH); report.fit = { w: fitW, h: fitH, aspect: camera.aspect }; }
       stages.firstDraw ??= Math.round(performance.now() - t0);
       // (Its clock gone back, whatever the route to it (the pause menu's restart, the result's "again", the table): the
       // layers started again too.)
@@ -460,16 +460,16 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // draws' own pace is the screen's, not the picture's.)
       renderer.setRenderTarget(fader.battleTarget());
       // (The page's marks for this frame sent with the camera it is drawn with.)
-      look.marks?.layer.end(cam, rig.rect.width, rig.rect.height);
+      look.marks?.layer.end(camera, rig.rect.width, rig.rect.height);
       const rendered = look.render();
       renderer.setRenderTarget(null);
       void rendered.then(() => { fader.show(); rig.shown(); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => layers.win?.renderPicture()).finally(() => { inFlight = false; readGpu(); });
     },
     resize(width, height) {
       if (isSizing) renderer.setSize(width, height, false);
-      cam.aspect = width / Math.max(1, height);
-      cam.updateProjectionMatrix();
-      look.overlay.camera.aspect = cam.aspect;
+      camera.aspect = width / Math.max(1, height);
+      camera.updateProjectionMatrix();
+      look.overlay.camera.aspect = camera.aspect;
       look.overlay.camera.updateProjectionMatrix();
     },
     groundAt: (px, py) => rig.pick(px, py),
