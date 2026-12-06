@@ -8,9 +8,7 @@
  * @module
  */
 import { catchBox } from './pane';
-
-/** Seconds as m:ss. */
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+import { mmssFloor } from './timeText';
 
 /** What drawing the money loop needs of the page. */
 interface EconomyContext {
@@ -75,7 +73,7 @@ export function economySvg(c: EconomyContext, s: {
     const rows = [...counts], wd = 58 + rows.length * 38;
     svg += `<g class="pane" transform="translate(${(x - wd / 2).toFixed(1)},${(y - 16).toFixed(1)})"><rect width="${wd}" height="32" rx="5" fill="rgba(40,8,6,0.85)" stroke="#d03a2a" stroke-width="1.5"/>`
       + rows.map(([t, n], k) => `<g transform="translate(${8 + k * 38},9)">${typeIcon(t)}<text x="17" y="11" fill="#f0d0c8" style="font:bold 12px monospace">${n}</text></g>`).join('')
-      + `<text x="${wd - 46}" y="21" fill="#ffb0a0" style="font:bold 13px monospace">${mmss(s.next.inS)}</text></g>`;
+      + `<text x="${wd - 46}" y="21" fill="#ffb0a0" style="font:bold 13px monospace">${mmssFloor(s.next.inS)}</text></g>`;
   }
   return svg;
 }

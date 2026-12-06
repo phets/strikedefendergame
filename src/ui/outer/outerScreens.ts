@@ -23,6 +23,7 @@
 import type { ChapterModel, MissionTile, OfferTile, ResultModel } from '../../game/outerModel';
 import { PORTRAITS, portraitOf } from '../../render/cards/portraits';
 import { loadPictures, useKit } from '../kit';
+import { mmssRound } from '../timeText';
 import consoleSheet from '../styles/console.outer.css?inline';
 import againGlyph from '../glyphs/again.svg?raw';
 import chapterGlyph from '../glyphs/chapter.svg?raw';
@@ -142,9 +143,6 @@ function glyph(name: keyof typeof GLYPHS, cls = '', width = 2.3, filter = ''): s
   const body = GLYPHS[name];
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${filter ? `<g filter="url(#${filter})">${body}</g>` : body}</svg>`;
 }
-
-/** Seconds as the sheet's time: m:ss. */
-const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 
 /** A housing's label (a style with housings shows it; the kit's paper and metal carry none). */
 const label = (word: string, cls = '') => `<span class="lbl cx ${cls}">${word}</span>`;
@@ -327,7 +325,7 @@ function resultSlot(l: StarLine, j: number, won: boolean): string {
 export function resultScreen(host: HTMLElement, r: ResultModel, again: () => void, next: (() => void) | undefined, chapter: () => void): void {
   const root = screenIn(host, `result ${r.won ? 'won' : 'lost'}`), ink = r.won ? '#2f8a3c' : '#c8302a';
   root.innerHTML = `${DEFS}<div class="scene">${TABLE}<div class="abs map"></div>`
-    + `<div class="abs board"><div class="sheet paper"><div class="head"><span>${r.chapter.toUpperCase()}</span><b>${r.n}</b><span>${r.name === `${r.n}` ? '' : r.name.toUpperCase()}</span><em>${clockOf(r.time)}</em></div><div class="status cx"><b>${r.won ? 'WON' : 'LOST'}</b></div>`
+    + `<div class="abs board"><div class="sheet paper"><div class="head"><span>${r.chapter.toUpperCase()}</span><b>${r.n}</b><span>${r.name === `${r.n}` ? '' : r.name.toUpperCase()}</span><em>${mmssRound(r.time)}</em></div><div class="status cx"><b>${r.won ? 'WON' : 'LOST'}</b></div>`
     + `<svg class="verdict" viewBox="0 0 540 150"><g filter="url(#loop-ink)"><rect x="8" y="8" width="524" height="134" rx="10" fill="none" stroke="${ink}" stroke-width="9"/><text x="277" y="112" text-anchor="middle" fill="${ink}">${r.won ? 'WON' : 'LOST'}</text></g></svg>`
     + `<div class="trio">${linesOf(r, (r as { conditions?: OldLine[] }).conditions, !r.won).map((l, j) => resultSlot(l, j, r.won)).join('')}</div></div><div class="clip"></div></div>`
     + `<div class="abs pay frame">${label('PAY')}<div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span>0</span></div><div class="bar"><b></b></div>${label('FUNDS', 'total-lbl')}<div class="total cx"><b>${r.currency}</b></div></div>`
