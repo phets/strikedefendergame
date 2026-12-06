@@ -18,7 +18,7 @@
 <body><div id="sheet"><canvas id="c"></canvas></div>
 <script type="module">
 import * as THREE from 'three/webgpu';
-import { gltfLoader, ktx2Loader } from '../src/render/core/ktx2';
+import { createGltfLoader, ktx2Loader } from '../src/render/core/ktx2';
 
 const q = new URLSearchParams(location.search), PX = Number(q.get('px') ?? 40), CELL_W = Math.round(PX * 1.5), GAP = Math.round(PX * 0.25);
 const TYPES = (q.get('types') ?? 'a10,f16,f111,f4g,b52,ah1,c130').split(','), STEPS = 12, LABEL = 44, CLIP = q.get('clip') ?? 'hit';
@@ -29,7 +29,7 @@ const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true
 renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
 await renderer.init();
 ktx2Loader(renderer);
-const load = url => gltfLoader().loadAsync(url);
+const load = url => createGltfLoader().loadAsync(url);
 const vignetteFile = await load('../packed/props/hitvignette.glb');
 const scene = new THREE.Scene();
 scene.add(new THREE.HemisphereLight(0xffffff, 0x556655, 2.2));
