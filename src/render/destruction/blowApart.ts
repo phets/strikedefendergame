@@ -8,13 +8,11 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { sineHash } from '../hash';
 
 /** The fragments: how many, their size (m) from and to, their speed out and up (m/s) from and to, gravity (m/s²), how
  * fast they spin (rad/s) and how far into the ground they settle (a share of their size). */
 const BURST = { pieces: 18, size: [0.35, 1.1], out: [2, 7], up: [3, 9], gravity: 9.81, spin: 6, settle: 0.3 } as const;
-
-/** A seeded number in 0 … 1. */
-const hash = (a: number, b: number): number => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 /** One fragment: where it starts (m, the area's frame, its height), its velocity (m/s), its size and spin axis. */
 interface Fragment { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; axis: THREE.Vector3; ground: number }
@@ -32,10 +30,10 @@ export function blowApart(ring: ArrayLike<number>, height: number, groundAt: (x:
   const frags: Fragment[] = [];
   for (let k = 0; k < BURST.pieces; k++) {
     // (From a point of the outline, toward its own side: the walls fly out, the roof up.)
-    const corner = Math.floor(hash(k, seed) * n), px = ring[2 * corner]!, py = ring[2 * corner + 1]!, ox = px - cx, oy = py - cy, d = Math.hypot(ox, oy) || 1;
-    const out = BURST.out[0] + (BURST.out[1] - BURST.out[0]) * hash(k, seed + 1), up = BURST.up[0] + (BURST.up[1] - BURST.up[0]) * hash(k, seed + 2), lean = (hash(k, seed + 3) - 0.5) * 0.8;
-    const dx = ox / d, dy = oy / d, x = cx + ox * hash(k, seed + 4), y = cy + oy * hash(k, seed + 4);
-    frags.push({ x, y, z: groundAt(x, y) + height * hash(k, seed + 5), vx: (dx - dy * lean) * out, vy: (dy + dx * lean) * out, vz: up, size: BURST.size[0] + (BURST.size[1] - BURST.size[0]) * hash(k, seed + 6), axis: new THREE.Vector3(hash(k, 7) - 0.5, hash(k, 8) - 0.5, hash(k, 9) - 0.5).normalize(), ground: 0 });
+    const corner = Math.floor(sineHash(k, seed) * n), px = ring[2 * corner]!, py = ring[2 * corner + 1]!, ox = px - cx, oy = py - cy, d = Math.hypot(ox, oy) || 1;
+    const out = BURST.out[0] + (BURST.out[1] - BURST.out[0]) * sineHash(k, seed + 1), up = BURST.up[0] + (BURST.up[1] - BURST.up[0]) * sineHash(k, seed + 2), lean = (sineHash(k, seed + 3) - 0.5) * 0.8;
+    const dx = ox / d, dy = oy / d, x = cx + ox * sineHash(k, seed + 4), y = cy + oy * sineHash(k, seed + 4);
+    frags.push({ x, y, z: groundAt(x, y) + height * sineHash(k, seed + 5), vx: (dx - dy * lean) * out, vy: (dy + dx * lean) * out, vz: up, size: BURST.size[0] + (BURST.size[1] - BURST.size[0]) * sineHash(k, seed + 6), axis: new THREE.Vector3(sineHash(k, 7) - 0.5, sineHash(k, 8) - 0.5, sineHash(k, 9) - 0.5).normalize(), ground: 0 });
   }
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.35, 0.7), material, frags.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   mesh.castShadow = mesh.receiveShadow = true;

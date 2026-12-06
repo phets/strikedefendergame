@@ -26,6 +26,7 @@ import { uploadUsed } from '../uploadUsed';
 import { partOf, partScale, wreckParts, type PartName, type WreckParts } from './wreckParts';
 import balance from '../../balance.json';
 import { heaviestShellM, type Balance } from '../../rules/battle';
+import { sineHash } from '../hash';
 
 /** The pieces: how many a kill and a big blast throw (at the full level), the most at once, the pull down, m/s², the
  * bounce kept, the ground's slide (its speed's share lost each second), how long a piece lies, s, how long it sinks
@@ -66,9 +67,6 @@ interface Piece {
   /** A near miss's chunk: thrown at `t0` from `from` to the side `side` of the camera, drawn as wreck part `part`. */
   near: { t0: number; from: Xyz; side: -1 | 1; part: PartName } | null;
 }
-
-/** A cheap repeatable hash in [0, 1). */
-const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 /** An instanced mesh of `geo` for the pieces, lit, coloured per instance. */
 function pieceMesh(scene: THREE.Scene, geo: THREE.BufferGeometry): THREE.InstancedMesh {
@@ -115,11 +113,11 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
     let size = sizeM;
     const pc = free();
     if (!pc) return;
-    const az = 2 * Math.PI * hash(seed, 1.3), out = speed * (0.35 + 0.65 * hash(seed, 2.7)), upV = speed * (0.6 + 0.8 * hash(seed, 3.1));
-    Object.assign(pc, { isOn: true, shape, x: at.x, y: at.y, z: at.z + 1, vx: Math.cos(az) * out, vy: Math.sin(az) * out, vz: upV, spin: 4 + 10 * hash(seed, 4.4), angle: 0, rest: NaN, isSmoky: hash(seed, 5.9) < DEBRIS.smoky, trailN: 0, laid: t, born: t, isHot: colour !== COLOUR.earth && hash(seed, 6.6) < HOT.share, near: null });
-    pc.ax = hash(seed, 6.1) - 0.5; pc.ay = hash(seed, 6.2) - 0.5; pc.az = hash(seed, 6.3) - 0.5;
+    const az = 2 * Math.PI * sineHash(seed, 1.3), out = speed * (0.35 + 0.65 * sineHash(seed, 2.7)), upV = speed * (0.6 + 0.8 * sineHash(seed, 3.1));
+    Object.assign(pc, { isOn: true, shape, x: at.x, y: at.y, z: at.z + 1, vx: Math.cos(az) * out, vy: Math.sin(az) * out, vz: upV, spin: 4 + 10 * sineHash(seed, 4.4), angle: 0, rest: NaN, isSmoky: sineHash(seed, 5.9) < DEBRIS.smoky, trailN: 0, laid: t, born: t, isHot: colour !== COLOUR.earth && sineHash(seed, 6.6) < HOT.share, near: null });
+    pc.ax = sineHash(seed, 6.1) - 0.5; pc.ay = sineHash(seed, 6.2) - 0.5; pc.az = sineHash(seed, 6.3) - 0.5;
     size *= DEBRIS.scale;
-    if (shape === 1) { pc.sx = pc.sz = size; pc.sy = size; } else { pc.sx = size * (1.2 + hash(seed, 7.1)); pc.sy = size * (0.3 + 0.4 * hash(seed, 7.2)); pc.sz = size * (0.8 + 0.6 * hash(seed, 7.3)); }
+    if (shape === 1) { pc.sx = pc.sz = size; pc.sy = size; } else { pc.sx = size * (1.2 + sineHash(seed, 7.1)); pc.sy = size * (0.3 + 0.4 * sineHash(seed, 7.2)); pc.sz = size * (0.8 + 0.6 * sineHash(seed, 7.3)); }
     colours.set(pc, colour);
   };
 
@@ -128,14 +126,14 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
     const n = Math.round(DEBRIS.kill * share);
     for (let k = 0; k < n; k++) {
       const seed = at.x * 0.13 + at.y * 0.07 + k * 1.7, isWheel = k % 5 === 0;
-      throwOne(at, t, seed, isWheel ? 1 : 0, isWheel ? COLOUR.rubber : hash(seed, 8.1) < 0.5 ? COLOUR.metal : COLOUR.burnt, isWheel ? 0.9 : 0.5 + 1.1 * hash(seed, 8.2) ** 2, SPEED.kill[0] + SPEED.kill[1] * hash(seed, 8.3));
+      throwOne(at, t, seed, isWheel ? 1 : 0, isWheel ? COLOUR.rubber : sineHash(seed, 8.1) < 0.5 ? COLOUR.metal : COLOUR.burnt, isWheel ? 0.9 : 0.5 + 1.1 * sineHash(seed, 8.2) ** 2, SPEED.kill[0] + SPEED.kill[1] * sineHash(seed, 8.3));
     }
   };
 
   /** A big blast at `at`, at `t`: clods of earth. */
   const blast = (at: Xyz, t: number) => {
     const n = Math.round(DEBRIS.blast * share);
-    for (let k = 0; k < n; k++) { const seed = at.x * 0.11 + at.y * 0.05 + k * 2.3; throwOne(at, t, seed, 0, COLOUR.earth, 0.5 + 0.9 * hash(seed, 9.1), SPEED.blast[0] + SPEED.blast[1] * hash(seed, 9.2)); }
+    for (let k = 0; k < n; k++) { const seed = at.x * 0.11 + at.y * 0.05 + k * 2.3; throwOne(at, t, seed, 0, COLOUR.earth, 0.5 + 0.9 * sineHash(seed, 9.1), SPEED.blast[0] + SPEED.blast[1] * sineHash(seed, 9.2)); }
   };
 
   /** Whether `at` lies near the middle of the screen seen from `camera`. */
@@ -150,8 +148,8 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
     const pc = free();
     if (!pc) return;
     lastNear = t;
-    const side: -1 | 1 = hash(at.x, at.y) < 0.5 ? -1 : 1;
-    const part = partOf(hash(at.y, at.x + t)), k = partScale(parts.sizes[part], NEAR.size * 1.3);
+    const side: -1 | 1 = sineHash(at.x, at.y) < 0.5 ? -1 : 1;
+    const part = partOf(sineHash(at.y, at.x + t)), k = partScale(parts.sizes[part], NEAR.size * 1.3);
     Object.assign(pc, { isOn: true, shape: 0, x: at.x, y: at.y, z: at.z + 2, vx: 0, vy: 0, vz: 0, spin: 7, angle: 0, rest: NaN, isSmoky: true, trailN: 0, laid: t, born: t, isHot: false, near: { t0: t, from: { ...at }, side, part } });
     // (The part at its own shape, scaled evenly so its longest side is the chunk's; glowing only at its torn edges: a
     // glow all over flattened a piece this large on the screen.)

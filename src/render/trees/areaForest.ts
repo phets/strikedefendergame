@@ -9,6 +9,7 @@
 import { drain, type Pieces } from '../look/paced';
 import { mxNoise3 } from './mxNoise';
 import { blendStands } from './stands';
+import { gridHash } from '../hash';
 
 /** How far the woods' line wanders from the grid's, in forest share (mx_noise_float's ±1 times this), and the noise's
  * cell, m, and seed: the shaders' (the far ground's wood paint, farGround.ts; the canopy hull's cut, canopyHull.ts). */
@@ -58,9 +59,8 @@ function seeded(seed: number): () => number {
 
 /** A smooth value from 0 to 1 at (x, y) on a lattice of `cell` m. */
 function patchNoise(x: number, y: number, cell: number, salt: number): number {
-  const h = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.7 + salt * 74.7) * 43758.5453; return s - Math.floor(s); };
   const fx = x / cell, fy = y / cell, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
-  return (h(i, j) * (1 - su) + h(i + 1, j) * su) * (1 - sv) + (h(i, j + 1) * (1 - su) + h(i + 1, j + 1) * su) * sv;
+  return (gridHash(i, j, salt) * (1 - su) + gridHash(i + 1, j, salt) * su) * (1 - sv) + (gridHash(i, j + 1, salt) * (1 - su) + gridHash(i + 1, j + 1, salt) * su) * sv;
 }
 
 /** The area's trees in `box`: `patch` (trees.bin) inside `patchBox`, the land cover's woods outside it, `sink` m below

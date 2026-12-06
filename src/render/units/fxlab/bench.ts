@@ -14,6 +14,7 @@
  */
 
 import type { BurstPose, Snapshot } from '../../view';
+import { sineHash } from '../../hash';
 
 /** The game time the bench's clock starts from, s (clear of the battle's own start). */
 const BASE = 100;
@@ -44,7 +45,6 @@ export function fxBench(heightAt: (x: number, y: number) => number, gpuMs: () =>
   let camera: Snapshot['camera'] | null = null;
   let mode: 'at' | 'busy' = 'at', age = 0, target = 0, blank = 0, hits: BurstPose[] = [];
   const busy = { n: 20, every: 4, spread: 260, startedAt: 0, next: 0, k: 0 };
-  const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
   const one = () => [{ x: spot.x, y: spot.y, z: heightAt(spot.x, spot.y), t: BASE, radius: RADIUS }];
   const now = () => (mode === 'at' ? BASE + age : BASE + (performance.now() - busy.startedAt) / 1000);
 
@@ -72,7 +72,7 @@ export function fxBench(heightAt: (x: number, y: number) => number, gpuMs: () =>
       if (mode === 'busy') while (busy.next <= time) {
         // A busy minute's worth: n blasts round the spot, rippled a tenth of a second apart.
         for (let k = 0; k < busy.n; k++, busy.k++) {
-          const a = hash(busy.k, 1.3) * Math.PI * 2, r = Math.sqrt(hash(busy.k, 7.9)) * busy.spread, x = spot.x + Math.cos(a) * r, y = spot.y + Math.sin(a) * r;
+          const a = sineHash(busy.k, 1.3) * Math.PI * 2, r = Math.sqrt(sineHash(busy.k, 7.9)) * busy.spread, x = spot.x + Math.cos(a) * r, y = spot.y + Math.sin(a) * r;
           hits.push({ x, y, z: heightAt(x, y), t: busy.next + k * 0.1, radius: RADIUS });
         }
         busy.next += busy.every;
