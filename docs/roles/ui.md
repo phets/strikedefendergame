@@ -32,7 +32,39 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
-## Current state (2026-11-30)
+## Current state (2026-12-06): Wave 1 of the code review, lane 5 (Ui outside the table and the shelf)
+
+Pure refactors, nothing on screen changed (the owner's "Go with wave 1", 2026-12-05; the plan in the lead's notes,
+`code-review/fix-plan.md`). Where things now live:
+
+- **Shared helpers:** `easing.ts` (named curves: `easeOutCubic`, `smoothstep`; add a curve here by its own name, never
+  a generic `ease`), `timeText.ts` (m:ss as `mmssFloor`, `mmssCeil`, `mmssRound`: the callers round differently on
+  purpose; the stopwatch's mm:ss is `stopwatchLook.ts`'s own), `glyphs.ts` (`glyphFile`, `glyphBody`: every
+  pictogram in `glyphs/` by file name; a missing name throws at module load). The copies left in `table/` and `shelf/`
+  (`shelfMotion`, `tableScreen`, `treeStand` easings; `shelfEnds` m:ss and glyph glob; `tableArt` glyph glob) can import
+  these.
+- **The stopwatch** (#472): `stopwatch.ts` places it and runs its frames (`redrawFaces`, `moveHands`, `sinkPressed`,
+  `placeIfMoved`); `stopwatchDial.ts` paints the dials; `stopwatchModel.ts` loads the model and draws its picture
+  (`loadStopwatch` is re-exported from `stopwatch.ts`); `stopwatchInput.ts` the buttons and keys (`watchKeyOf`, `actOn`);
+  `stopwatchPlace.ts` the placing as pure numbers (`watchBox`, `cardPose`, `leavingNext`, `liftOf`, `swingOf`);
+  `outlineMask.ts` the outline read back and the layers' mask, reusable for the shelf or the sign.
+- **The order:** `order.ts` holds the page's contract (`OrderContext`, `Aim`, `PassView`, `PATH_STEP`) and wires
+  `orderInput.ts` (pointer and Escape; its state read through getters: `cursor`, `start`, `picked`, `refusedFlash`,
+  `endNow()`) to `orderView.ts` (the marks each frame). The shapes: `orderMarks.ts` (rings, chip, target, slots,
+  launch; re-exports `RefusedWhy`), `windowMarks.ts` (countdown windows, `placeWindow`), `passMarks.ts`,
+  `refusedMarks.ts`, and what they share in `orderMarkKit.ts`.
+- **Panels:** `waveSign` (`stripButton`, `poseSign`, `placeOnEdge`), `pausePanel` (`panelHtml`, `holdCaps`,
+  `focusAfter`), `graphicsPanel` (`showControls`, `showLive`, `leverValue`) split into named parts.
+- **Tests:** `easing`, `timeText`, `glyphs`, `stopwatchParts`, `orderInput`, `panelParts`.
+- **Traps:** `tools/marksShots.mjs` waits for the request tray (`.request`), deleted in Wave 0: it times out until it
+  is fixed (tools are lane 7's); the order marks are covered by the mark-recording tests (`tests/markRecorder.ts`).
+  The shot tools serve or open the worktree they run in: run them from the worktree (`bash -c "cd <worktree> && ..."`
+  through the heavy queue), not from MERGE. They aren't repeatable run to run (wall-clock time on the dial): compare
+  by eye, prove sameness with tests.
+- **Left for later waves:** the shared hit button and overlay card (UI-B4, UI-B5), the key registry (UI-B7), and the
+  owner's morning question on the result sheet's time (59.6 s reads 0:00, `mmssRound`).
+
+## Earlier state (2026-11-30)
 
 - **The upgrade tree on the chapter table** (`ui/upgrade-tree`, concept 4 "SHELF TREE", round 2 after the owner's
   change of 2026-11-30: no board, no tiles; the tree grows out of the unit's model). A press on an owned unit's shelf
