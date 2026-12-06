@@ -4,30 +4,25 @@
 // camera; the battle paused at moments of its flight (AT, ms of game time after) for a shot each.
 //
 //   node tools/nearMissShots.mjs <out folder> [query, rung=0] [mission, luebeck-1]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, watchErrors, wonSave } from './lib/lookPage.mjs';
 
 const out = process.argv[2], query = process.argv[3] ?? 'rung=0', mission = process.argv[4] ?? 'luebeck-1';
 if (!out) throw new Error('nearMissShots: node tools/nearMissShots.mjs <out folder> [query] [mission]');
 mkdirSync(out, { recursive: true });
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
-const won = { won: true, stars: [true, true, true], bestKills: 10 };
-const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4'].map(id => [id, won])) };
+const { server, origin } = await startVite();
+const browser = await launchBrowser(AWAKE_FLAGS);
+const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']);
 const report = { query, shots: {}, errors: [] };
 const AT = (process.env.AT ?? '700,900,1050').split(',').map(Number);
-let code = 0;
+let code = 0, watch;
 try {
   const [VW, VH] = (process.env.VIEW ?? '1366x768').split('x').map(Number);
   const page = await browser.newPage({ viewport: { width: VW, height: VH } });
-  page.on('pageerror', e => { report.errors.push(String(e)); console.error(`nearMissShots: page error: ${e}`); code = 1; });
-  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) { report.errors.push(m.text().slice(0, 400)); console.error(`nearMissShots: ${m.text().slice(0, 400)}`); } });
-  await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
+  watch = watchErrors(page, { tag: 'nearMissShots', errors: report.errors });
+  await seedSave(page, save);
+  await page.goto(`${origin}look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   await page.evaluate(m => window.__table.pick(m), mission);
   await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 });
@@ -51,6 +46,7 @@ try {
   }
 } catch (e) { console.error(`nearMissShots: ${e?.stack ?? e}`); code = 1; }
 finally {
+  if (watch?.failed) code = 1;
   writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 2));
   await browser.close();
   await server.close();
