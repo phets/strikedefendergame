@@ -40,7 +40,7 @@ import { drawDial, drawSub } from './stopwatchDial';
 import { watchPresses } from './stopwatchInput';
 import { SOON_S, TURN_S, watchLook } from './stopwatchLook';
 import { drawPicture, PARTS, type Part, type StopwatchModel } from './stopwatchModel';
-import { cardPose, leavingNext, liftOf, PLACE, swingOf, watchBox } from './stopwatchPlace';
+import { cardPose, leavingNext, liftOf, WATCH_PLACE, swingOf, watchBox } from './stopwatchPlace';
 import { emitStrike } from '../contract/events';
 
 export { loadStopwatch } from './stopwatchModel';
@@ -76,7 +76,7 @@ export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: 
   const placeCard = (swing: number) => {
     if (!camera) return;
     const pose = cardPose(keepOut, lift, camera, { w: innerWidth, h: innerHeight });
-    card.position.set(pose.x, pose.y, -PLACE.depth);
+    card.position.set(pose.x, pose.y, -WATCH_PLACE.depth);
     card.scale.set(pose.w, pose.h, 1);
     card.rotation.set(0, 0, swing);
     maskLayers(under, outline, keepOut, lift);
@@ -179,7 +179,7 @@ export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: 
       for (const el of under) el.style.maskImage = '';
       outline = '';
       for (const [o, at] of rest) o.position.copy(at);
-      card.position.set(0, 0, -PLACE.depth); card.rotation.set(0, 0, 0); card.scale.setScalar(0.3);
+      card.position.set(0, 0, -WATCH_PLACE.depth); card.rotation.set(0, 0, 0); card.scale.setScalar(0.3);
       drawPicture(model);
     },
     /** Shows or hides the watch's card (the checks: the watch's own pixels, from two pictures with and without it). */

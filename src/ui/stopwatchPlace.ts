@@ -10,7 +10,7 @@ import { CARD_MIDDLE_TOP, cardPoseOf } from './overlayPlace';
 /** Where the watch stands on the screen: its card's depth in the overlay camera's frame (m), its height as a share of the
  * view's (bow and pushers included), the margin from the top and right edges (a share of the view's height), and its
  * turn toward the screen's middle (rad about x, y, z: so slight that its face stays a true circle, about 0.3 % out). */
-export const PLACE = { depth: 1, share: 0.34, margin: 0.025, tilt: 0.05, turn: -0.08, roll: 0.04 } as const;
+export const WATCH_PLACE = { depth: 1, share: 0.34, margin: 0.025, tilt: 0.05, turn: -0.08, roll: 0.04 } as const;
 /** How far the watch comes down each frame as the HUD arrives (from 1, up out of the frame, to 0: about a third of a
  * second at 60 frames a second, with the plates; feedback.css `kit-arrive`), and how far it goes up as it leaves. */
 const LAND_PER_FRAME = 0.05, LEAVE_PER_FRAME = 0.04;
@@ -22,8 +22,8 @@ interface Box { left: number; top: number; right: number; bottom: number }
  * in device pixels at `dpr` (one texel a pixel: crisp; the screen's own pixels, not the renderer's, so a low quality
  * rung draws the world at fewer, never the watch). */
 export function watchBox(view: { w: number; h: number }, aspect: number, dpr: number): { box: Box; picture: { w: number; h: number } } {
-  const hPx = Math.round(PLACE.share * view.h), wPx = Math.round(hPx * aspect);
-  const right = view.w - Math.round(PLACE.margin * view.h), top = Math.round(PLACE.margin * view.h);
+  const hPx = Math.round(WATCH_PLACE.share * view.h), wPx = Math.round(hPx * aspect);
+  const right = view.w - Math.round(WATCH_PLACE.margin * view.h), top = Math.round(WATCH_PLACE.margin * view.h);
   return { box: { left: right - wPx, top, right, bottom: top + hPx }, picture: { w: Math.max(1, Math.round(wPx * dpr)), h: Math.max(1, Math.round(hPx * dpr)) } };
 }
 
@@ -33,7 +33,7 @@ export function watchBox(view: { w: number; h: number }, aspect: number, dpr: nu
  * the hit areas' box even if the camera's aspect is not the window's (as when the window was resized while the battle
  * was built behind the sand table). */
 export function cardPose(box: Box, lift: number, camera: { fov: number; aspect: number }, view: { w: number; h: number }): { x: number; y: number; w: number; h: number } {
-  return cardPoseOf({ left: box.left, top: box.top, w: box.right - box.left, h: box.bottom - box.top }, CARD_MIDDLE_TOP, camera, PLACE.depth, view, lift);
+  return cardPoseOf({ left: box.left, top: box.top, w: box.right - box.left, h: box.bottom - box.top }, CARD_MIDDLE_TOP, camera, WATCH_PLACE.depth, view, lift);
 }
 
 /** How far the watch is out of the frame this frame (0 in place, 1 up and out) from `leaving` last frame, the HUD away

@@ -15,7 +15,7 @@ import { graded } from '../../render/core/grade';
 import { RELIEF_MARK, WORLD_GAIN } from './relief';
 import type { Room } from './room';
 import { focusBlur } from './treeFocus';
-import { LAMP, REACH, TABLE_BLUR, WORLD_FADE } from './tableUniforms';
+import { LAMP_SHARE, REACH, TABLE_BLUR, WORLD_FADE } from './tableUniforms';
 
 /** How far before the laid world's edge it fades into the bake, m. */
 const WORLD_FEATHER_M = 400;
@@ -93,7 +93,7 @@ export function buildChain(p: ChainParts): TableChain {
   // past the model's edges over the plinth.)
   const markAt = scenePass.getTextureNode('albedo').a, onTop = step(RELIEF_MARK - 0.25, markAt).mul(step(markAt, RELIEF_MARK + 0.25));
   const near = w.getTextureNode('cover').r.mul(onTop);
-  // (Lamp-lit on the table; over the dive's last 0.8 s, LAMP to 0, its own sun's light, the battle's.)
+  // (Lamp-lit on the table; over the dive's last 0.8 s, LAMP_SHARE to 0, its own sun's light, the battle's.)
   // (The lamp's light read off the relief, held under LIGHT_MAX: the varnish's highlight over its dark paint (the woods)
   // made the light many times the lamp's, and the woods under it flashed white in the dive.)
   // (Its colour the per-channel ratio's, its strength the luminances' ratio over a floor: on a lit bake's dark water a
@@ -101,7 +101,7 @@ export function buildChain(p: ChainParts): TableChain {
   // lamp's, the river white through the dive.)
   const LUMA = vec3(0.2126, 0.7152, 0.0722), tint = roomNow.div(albedo.max(0.05)), strength = dot(roomNow, LUMA).div(dot(albedo, LUMA).max(LIGHT_FLOOR)).min(LIGHT_MAX);
   const lampLight = tint.div(dot(tint, LUMA).max(1e-3)).mul(strength);
-  const worldLit = w.getTextureNode('output').rgb.mul(mix(vec3(1, 1, 1), lampLight.mul(WORLD_GAIN), LAMP));
+  const worldLit = w.getTextureNode('output').rgb.mul(mix(vec3(1, 1, 1), lampLight.mul(WORLD_GAIN), LAMP_SHARE));
   // (Faded in over the bake as it is laid in, and out as the camera leaves its table: WORLD_FADE.)
   const seen = mix(roomLit, worldLit, near.mul(WORLD_FADE));
   // (The battle's own last grade over the table too (battleLook.ts: the lamp's tint and pool, the tilt-shift), its blur
@@ -110,7 +110,7 @@ export function buildChain(p: ChainParts): TableChain {
   const planes = scenePass as unknown as { _cameraNear: THREE.Node<'float'>; _cameraFar: THREE.Node<'float'> };
   const focused = focusBlur(seen, scenePass.getTextureNode('depth'), planes._cameraNear, planes._cameraFar);
   passes.push(focused.texture);
-  const aa = fxaa(convertToTexture(lookGrade(vec4(graded(focused.node.add(haze.mul(LAMP))), 1), TABLE_BLUR), null, null, { depthBuffer: false }));
+  const aa = fxaa(convertToTexture(lookGrade(vec4(graded(focused.node.add(haze.mul(LAMP_SHARE))), 1), TABLE_BLUR), null, null, { depthBuffer: false }));
   // (FXAA reads its input from a render target of its own: freed with the rest, as it kept two textures a trip.)
   passes.push({ dispose: () => (aa as unknown as { textureNode: { dispose(): void } }).textureNode.dispose() });
   pipeline.outputNode = aa as unknown as THREE.Node;

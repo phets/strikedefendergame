@@ -113,7 +113,7 @@ const DEFS = '<svg class="defs" aria-hidden="true"><defs>'
   + '</defs></svg>';
 
 /** The table every screen lies on: the wood and the lamp's pool of light. */
-const TABLE = '<div class="wood"></div><div class="lamp"></div>';
+const TABLE_HTML = '<div class="wood"></div><div class="lamp"></div>';
 
 /** Each mission tag's turn on its pin, degrees, by its turn in the chapter. */
 const TAG_TILT = [-3, 2.5, -2, 3];
@@ -208,7 +208,7 @@ function chapterHtml(m: ChapterModel): string {
   const meta = METAS[m.id], home = meta ? onMap(meta, meta.home) : null;
   const roads = meta ? m.missions.map(t => (t.entry && meta.routes[t.entry.join()] ? `<path data-road="${t.id}" d="${meta.routes[t.entry.join()]}"/>` : '')).join('') : '';
   const offers = m.offers.slice(0, MOST_OFFERS), fit = Math.min(1, (FULL_OFFERS * 19.4 + (FULL_OFFERS - 1) * 2.08) / (offers.length * 19.4 + (offers.length - 1) * 2.08));
-  return `${DEFS}<div class="scene">${TABLE}<div class="abs wall cx">${label('SITUATION')}<i class="vent"></i><i class="led on"></i><i class="led amber on"></i></div>`
+  return `${DEFS}<div class="scene">${TABLE_HTML}<div class="abs wall cx">${label('SITUATION')}<i class="vent"></i><i class="led on"></i><i class="led amber on"></i></div>`
     + `<div class="abs map"><svg class="terrain cx" viewBox="0 0 1172 570" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">${MAPS[m.id] ?? ''}</svg>${FRONT}<svg class="roads cx" viewBox="0 0 1172 570" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">${roads}</svg>${home ? `<i class="home cx" style="left:${(home[0] * 100).toFixed(2)}%;top:${(home[1] * 100).toFixed(2)}%"></i>` : ''}${route(m.missions)}${m.missions.map((t, j) => missionTag(t, j, meta)).join('')}<i class="scan cx"></i></div>`
     + `<div class="abs title plate light"><b>${m.name ?? m.id.toUpperCase()}</b>${m.year ? `<span>${m.year}</span>` : ''}</div>`
     + `<div class="abs funds frame">${label('FUNDS')}<div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span></span></div><i class="vent cx"></i></div>`
@@ -307,7 +307,7 @@ function resultSlot(l: StarLine, j: number, won: boolean): string {
 /** The result screen of `r` in `host`: `again`, `next` (no cap without a next mission) and `chapter`. */
 export function resultScreen(host: HTMLElement, r: ResultModel, again: () => void, next: (() => void) | undefined, chapter: () => void): void {
   const root = screenIn(host, `result ${r.won ? 'won' : 'lost'}`), ink = r.won ? '#2f8a3c' : '#c8302a';
-  root.innerHTML = `${DEFS}<div class="scene">${TABLE}<div class="abs map"></div>`
+  root.innerHTML = `${DEFS}<div class="scene">${TABLE_HTML}<div class="abs map"></div>`
     + `<div class="abs board"><div class="sheet paper"><div class="head"><span>${r.chapter.toUpperCase()}</span><b>${r.n}</b><span>${r.name === `${r.n}` ? '' : r.name.toUpperCase()}</span><em>${mmssRound(r.time)}</em></div><div class="status cx"><b>${r.won ? 'WON' : 'LOST'}</b></div>`
     + `<svg class="verdict" viewBox="0 0 540 150"><g filter="url(#loop-ink)"><rect x="8" y="8" width="524" height="134" rx="10" fill="none" stroke="${ink}" stroke-width="9"/><text x="277" y="112" text-anchor="middle" fill="${ink}">${r.won ? 'WON' : 'LOST'}</text></g></svg>`
     + `<div class="trio">${linesOf(r, (r as { conditions?: OldLine[] }).conditions, !r.won).map((l, j) => resultSlot(l, j, r.won)).join('')}</div></div><div class="clip"></div></div>`

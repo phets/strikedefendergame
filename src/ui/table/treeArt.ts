@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { FACE, hasGlyph, INK, type Pen } from './tableArt';
+import { TYPEFACE, hasGlyph, INK, type Pen } from './tableArt';
 import type { LensLook } from './treeLook';
 
 /** The paths' colours (their chips). */
@@ -29,26 +29,26 @@ export function drawLens(p: Pen, sign: string, look: LensLook): void {
 /** A tag: its path's chip and the node's name on the first line, its price large on the second (green, red or grey)
  * with "+N" when it raises the fielding price; a tag with neither (owned, or on the path closed) has the first line
  * only. Returns the width it took (px) and its lines, to size its card to its content. */
-export function drawTag(p: Pen, path: 'std' | 'a' | 'b', name: string, price: number, fielding: number, look: LensLook): { w: number; lines: 1 | 2 } {
+export function drawLensTag(p: Pen, path: 'std' | 'a' | 'b', name: string, price: number, fielding: number, look: LensLook): { w: number; lines: 1 | 2 } {
   const isDim = look.shutter || look.badge === 'lock', pad = 16;
   p.ground(isDim ? '#a9a28c' : '#e6dcbf', 0.08, path === 'b' ? 3 : 7);
   let x = pad;
-  if (path !== 'std') { p.rect(12, 12, 50, 50, PATH_INK[path], 7); p.text(path.toUpperCase(), 37, 39, 44, INK.dark, FACE.num, 'center'); x = 72; }
-  const nameW = Math.min(p.w - x - pad, p.measure(name, 46, FACE.name));
-  p.text(name, x, 40, 46, INK.dark, FACE.name, 'left', { most: p.w - x - pad });
+  if (path !== 'std') { p.rect(12, 12, 50, 50, PATH_INK[path], 7); p.text(path.toUpperCase(), 37, 39, 44, INK.dark, TYPEFACE.num, 'center'); x = 72; }
+  const nameW = Math.min(p.w - x - pad, p.measure(name, 46, TYPEFACE.name));
+  p.text(name, x, 40, 46, INK.dark, TYPEFACE.name, 'left', { most: p.w - x - pad });
   let w = x + nameW + pad;
   const ink = look.price === 'green' ? INK.green : look.price === 'red' ? INK.red : '#6d6a5e', second = !!look.price || (!!fielding && !look.shutter);
   let after = x;
   if (look.price) {
     p.glyph('currency', 38, 118, 54, ink);
-    const priceW = Math.min(fielding ? 130 : 196, p.measure(`${price}`, 66, FACE.num));
-    p.text(`${price}`, 72, 122, 66, ink, FACE.num, 'left', { most: fielding ? 130 : 196 });
+    const priceW = Math.min(fielding ? 130 : 196, p.measure(`${price}`, 66, TYPEFACE.num));
+    p.text(`${price}`, 72, 122, 66, ink, TYPEFACE.num, 'left', { most: fielding ? 130 : 196 });
     w = Math.max(w, 72 + priceW + pad); after = 72 + priceW + 22;
   }
   if (fielding && second) {
     const at = after;
-    p.text(`+${fielding}`, at, 122, 44, INK.dark, FACE.num, 'left');
-    w = Math.max(w, at + p.measure(`+${fielding}`, 44, FACE.num) + pad);
+    p.text(`+${fielding}`, at, 122, 44, INK.dark, TYPEFACE.num, 'left');
+    w = Math.max(w, at + p.measure(`+${fielding}`, 44, TYPEFACE.num) + pad);
   }
   return { w: Math.min(p.w, Math.max(120, w)), lines: second ? 2 : 1 };
 }
@@ -56,8 +56,8 @@ export function drawTag(p: Pen, path: 'std' | 'a' | 'b', name: string, price: nu
 /** The refit cap's legend: the chosen path's chip, an arrow, the other's. */
 export function drawRefit(p: Pen, from: 'a' | 'b', to: 'a' | 'b'): void {
   p.g.clearRect(0, 0, p.w, p.h);
-  p.rect(10, 18, 42, 42, PATH_INK[from], 6); p.text(from.toUpperCase(), 31, 41, 34, INK.dark, FACE.num, 'center');
-  p.rect(76, 18, 42, 42, PATH_INK[to], 6); p.text(to.toUpperCase(), 97, 41, 34, INK.dark, FACE.num, 'center');
+  p.rect(10, 18, 42, 42, PATH_INK[from], 6); p.text(from.toUpperCase(), 31, 41, 34, INK.dark, TYPEFACE.num, 'center');
+  p.rect(76, 18, 42, 42, PATH_INK[to], 6); p.text(to.toUpperCase(), 97, 41, 34, INK.dark, TYPEFACE.num, 'center');
   p.line(28, 92, 100, 92, INK.light, 8); p.line(84, 80, 100, 92, INK.light, 8); p.line(84, 104, 100, 92, INK.light, 8);
 }
 
@@ -66,7 +66,7 @@ export function drawRefitPrice(p: Pen, price: number, canPay: boolean): void {
   const ink = canPay ? INK.green : INK.red;
   p.ground('#e6dcbf', 0.08, 2);
   p.glyph('currency', 36, p.h / 2, 48, ink);
-  p.text(`${price}`, 66, p.h / 2 + 3, 58, ink, FACE.num, 'left', { most: p.w - 76 });
+  p.text(`${price}`, 66, p.h / 2 + 3, 58, ink, TYPEFACE.num, 'left', { most: p.w - 76 });
 }
 
 /** The shutter's metal face: brushed grey, two screws. */

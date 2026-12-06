@@ -16,7 +16,7 @@ import { freeScene } from './sceneMemory';
 import { DIVE_S, diveStep, diveStepOf, riseStep, WOODS_FINAL } from './tableDive';
 import { BATTLE_FOV, focusOf, onTable, overview } from './tableShots';
 import { modelAt, openMission, type TableParts } from './tableState';
-import { LAMP, TABLE_BLUR } from './tableUniforms';
+import { LAMP_SHARE, TABLE_BLUR } from './tableUniforms';
 
 /** The trips over the screen's parts `p`. */
 export function createTableTrips(p: TableParts) {
@@ -62,7 +62,7 @@ export function createTableTrips(p: TableParts) {
       diveStep(u, diving);
       scene.flatten(diving.exaggeration, diving.flags);
       if (u >= WOODS_FINAL) p.world.woodsDue();
-      LAMP.value = diving.lamp;
+      LAMP_SHARE.value = diving.lamp;
       TABLE_BLUR.value = diving.blurPx;
     }, () => {
       p.rig.place(st.busy, st.view === 'table');
@@ -113,7 +113,7 @@ export function createTableTrips(p: TableParts) {
     p.rig.moveTo(st.picked ? focusOf(scene, st.picked) : input.tableView(), DIVE_S, u => {
       riseStep(u, diving);
       scene.flatten(diving.exaggeration, diving.flags);
-      LAMP.value = diving.lamp;
+      LAMP_SHARE.value = diving.lamp;
       TABLE_BLUR.value = diving.blurPx;
     }, after);
   };

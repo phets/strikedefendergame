@@ -17,7 +17,7 @@ import stencilFont from '../fonts/kit-stencil.ttf?url';
 export const INK = { dark: '#23201a', light: '#ebe6d0', phos: '#7dff7a', red: '#c8302a', green: '#2f8a3c', cerise: '#ee3a86', blue: '#1f6fd0', gold: '#e2b23a', grey: '#8a8a80' } as const;
 
 /** The faces: names (stencil), figures (mono), lamp windows (segments). */
-export const FACE = { name: 'kit-stencil', num: 'kit-mono', seg: 'kit-segments', digits: 'kit-digits' } as const;
+export const TYPEFACE = { name: 'kit-stencil', num: 'kit-mono', seg: 'kit-segments', digits: 'kit-digits' } as const;
 
 const GLYPH_FILES = import.meta.glob<string>('../glyphs/*.svg', { query: '?raw', import: 'default', eager: true });
 /** The plain upgrade's pictogram (the upgrades' own signs are files among src/ui/glyphs: rounds, dense, armour, rearm). */
@@ -40,7 +40,7 @@ async function svgImage(svg: string, size: number): Promise<HTMLImageElement> {
 /** The faces and the pictograms made ready (once, before anything is drawn). */
 export async function loadTableKit(): Promise<void> {
   if (Object.keys(GLYPHS).length) return;
-  const fonts = [[FACE.name, stencilFont], [FACE.num, monoFont], [FACE.seg, segFont], [FACE.digits, digitsFont]] as const;
+  const fonts = [[TYPEFACE.name, stencilFont], [TYPEFACE.num, monoFont], [TYPEFACE.seg, segFont], [TYPEFACE.digits, digitsFont]] as const;
   await Promise.all(fonts.map(async ([name, url]) => document.fonts.add(await new FontFace(name, `url(${url})`).load())));
   const files: [string, string][] = Object.entries(GLYPH_FILES).map(([path, text]) => [path.replace(/^.*\/|\.svg$/g, ''), text]);
   for (const [name, body] of Object.entries(UPGRADES)) files.push([name, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`]);
@@ -74,7 +74,7 @@ export class Pen {
     const g = this.g; g.strokeStyle = color; g.lineWidth = width; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); return this;
   }
   /** Text with its left, middle or right at x and its middle at y, shrunk to `most` px wide if given; `glow` a halo. */
-  text(s: string, x: number, y: number, size: number, color: string, face: string = FACE.name, align: CanvasTextAlign = 'left', o: { glow?: number; most?: number } = {}): this {
+  text(s: string, x: number, y: number, size: number, color: string, face: string = TYPEFACE.name, align: CanvasTextAlign = 'left', o: { glow?: number; most?: number } = {}): this {
     const g = this.g, fit = o.most ? Math.min(size, (o.most / Math.max(1, this.measure(s, 100, face))) * 100) : size;
     g.font = `${fit}px "${face}"`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = color;
     g.shadowColor = color; g.shadowBlur = o.glow ?? 0;
@@ -83,7 +83,7 @@ export class Pen {
     return this;
   }
   /** The width of `s` at `size` px. */
-  measure(s: string, size: number, face: string = FACE.name): number { this.g.font = `${size}px "${face}"`; return this.g.measureText(s).width; }
+  measure(s: string, size: number, face: string = TYPEFACE.name): number { this.g.font = `${size}px "${face}"`; return this.g.measureText(s).width; }
   /** Pictogram `name`, its middle at (x, y), `size` px. */
   glyph(name: string, x: number, y: number, size: number, color: string, glow = 0): this {
     const src = GLYPHS[name];
@@ -203,5 +203,5 @@ export function pushButton(size: number, legend: THREE.Texture | null, cap = 0x3
 
 /** A legend for a push-button: a pictogram, or a short figure, in `color`. */
 export function legend(what: string, color: string, isGlyph = true): THREE.CanvasTexture {
-  return paint(128, 128, p => { if (isGlyph) p.glyph(what, 64, 64, 92, color, 4); else p.text(what, 64, 68, 84, color, FACE.num, 'center'); }).texture;
+  return paint(128, 128, p => { if (isGlyph) p.glyph(what, 64, 64, 92, color, 4); else p.text(what, 64, 68, 84, color, TYPEFACE.num, 'center'); }).texture;
 }

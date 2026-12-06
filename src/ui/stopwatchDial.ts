@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { FACE, INK, Pen } from './table/tableArt';
+import { TYPEFACE, INK, Pen } from './table/tableArt';
 import type { WatchLook } from './stopwatchLook';
 
 /** The main dial's paper and its fixed printing (the grain, the decimal track, the minutes), painted once per page: its
@@ -28,7 +28,7 @@ function faceOf(px: number): HTMLCanvasElement {
   g.strokeStyle = ink; g.lineWidth = 2.5; g.beginPath(); g.arc(c, c, R * 0.96, 0, 7); g.stroke(); g.beginPath(); g.arc(c, c, R * 0.87, 0, 7); g.stroke();
   for (let k = 0; k < 100; k++) { const a = (k / 100) * Math.PI * 2, [x0, y0] = at(a, R * (k % 10 ? 0.9 : 0.84)), [x1, y1] = at(a, R * 0.96); p.line(x0, y0, x1, y1, ink, k % 10 ? 2 : 5); }
   // The minutes, outside the sub-dial's circle.
-  for (let k = 0; k < 10; k++) { const [x, y] = at((k / 10) * Math.PI * 2, R * 0.75); p.text(`${k}`, x, y + 6, 104, ink, FACE.name, 'center'); }
+  for (let k = 0; k < 10; k++) { const [x, y] = at((k / 10) * Math.PI * 2, R * 0.75); p.text(`${k}`, x, y + 6, 104, ink, TYPEFACE.name, 'center'); }
   return (dialFace = canvas);
 }
 
@@ -39,13 +39,13 @@ export function drawDial(p: Pen, w: WatchLook): void {
   // The speed, large and bold in red, left of the centre; the time in its window at six; the outfit's mark.
   // (The second thing the eye finds after the hands: large, heavy, outlined in its own red.)
   const size = R * 0.4, sx = c - R * 0.36, sy = c + R * 0.1;
-  g.font = `${size}px "${FACE.name}"`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `${size}px "${TYPEFACE.name}"`; g.textAlign = 'center'; g.textBaseline = 'middle';
   const fit = Math.min(1, (R * 0.44) / Math.max(1, g.measureText(w.speed).width));
-  g.font = `${size * fit}px "${FACE.name}"`;
+  g.font = `${size * fit}px "${TYPEFACE.name}"`;
   g.lineJoin = 'round'; g.lineWidth = R * 0.025; g.strokeStyle = INK.red; g.strokeText(w.speed, sx, sy);
   g.fillStyle = INK.red; g.fillText(w.speed, sx, sy);
   p.rect(c - R * 0.33, c + R * 0.36, R * 0.66, R * 0.22, '#1b1d1c', 8);
-  p.text(w.time, c, c + R * 0.47 + 4, R * 0.17, '#efe9cf', FACE.num, 'center');
+  p.text(w.time, c, c + R * 0.47 + 4, R * 0.17, '#efe9cf', TYPEFACE.num, 'center');
   // The seconds to the next wave, beside the sub-dial at about one o'clock (off the main hand's line in the minute it
   // spends over the sub-dial), red in the last seconds.
   if (w.toNext !== null) {
@@ -53,10 +53,10 @@ export function drawDial(p: Pen, w: WatchLook): void {
     const x = c + R * 0.42, y = c - R * 0.4;
     p.rect(x - R * 0.17, y - R * 0.12, R * 0.34, R * 0.24, w.isSoon ? INK.red : '#f4f1e2', 6);
     g.strokeStyle = INK.red; g.lineWidth = R * 0.025; g.strokeRect(x - R * 0.17, y - R * 0.12, R * 0.34, R * 0.24);
-    p.text(`${Math.ceil(w.toNext)}`, x, y + 3, R * 0.19, w.isSoon ? '#fbf6e6' : INK.red, FACE.num, 'center', { most: R * 0.3 });
+    p.text(`${Math.ceil(w.toNext)}`, x, y + 3, R * 0.19, w.isSoon ? '#fbf6e6' : INK.red, TYPEFACE.num, 'center', { most: R * 0.3 });
   }
   // The wave's number in a window at three o'clock (as a date's on a watch).
-  if (w.wave) { p.rect(c + R * 0.26, c - R * 0.04, R * 0.28, R * 0.2, '#1b1d1c', 6); p.text(w.wave, c + R * 0.4, c + R * 0.06 + 3, R * 0.16, '#efe9cf', FACE.num, 'center'); }
+  if (w.wave) { p.rect(c + R * 0.26, c - R * 0.04, R * 0.28, R * 0.2, '#1b1d1c', 6); p.text(w.wave, c + R * 0.4, c + R * 0.06 + 3, R * 0.16, '#efe9cf', TYPEFACE.num, 'center'); }
   if (w.isStopped) { g.fillStyle = 'rgba(18,20,22,.24)'; g.beginPath(); g.arc(c, c, R, 0, 7); g.fill(); }
 }
 

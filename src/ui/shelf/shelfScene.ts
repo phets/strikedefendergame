@@ -224,7 +224,7 @@ function recess(felt: THREE.MeshStandardMaterial | null, walnut: THREE.MeshStand
 }
 
 /** The parts of stand `s` shown for its unit: the gun's stand for a gun, the aircraft's otherwise. */
-export const partsOf = (s: Stand, isGun: boolean): StandParts => (isGun ? s.gun : s.air);
+export const shownPartsOf = (s: Stand, isGun: boolean): StandParts => (isGun ? s.gun : s.air);
 
 /** Sets stand parts `p`'s ring to `share` of a turn (0: none), white while away, amber while reloading. */
 export function setRing(p: StandParts, share: number, kind: 'away' | 'reload'): void {

@@ -21,7 +21,7 @@ export const ROOM_S = 2.0;
 
 /** The room camera's near plane, m: `share` of its height over the model's highest ground (TABLE.top + `model`),
  * between `least` (the dive's end, at the model's ground) and `most`. */
-export const NEAR = { model: 0.12, share: 0.25, least: 0.008, most: 0.2 } as const;
+export const NEAR_PLANE = { model: 0.12, share: 0.25, least: 0.008, most: 0.2 } as const;
 
 /** Eases 0 to 1 (smoother step). */
 export const ease = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * v * (v * (6 * v - 15) + 10); };

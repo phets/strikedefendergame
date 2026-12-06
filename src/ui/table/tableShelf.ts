@@ -9,7 +9,7 @@ import * as THREE from 'three/webgpu';
 import type { ChapterModel, OfferTile } from '../../game/outerModel';
 import { loaded } from './deskModel';
 import { STAND_MODEL_OF } from '../../render/units/modelIds';
-import { FACE, INK, type Painted, type Pen } from './tableArt';
+import { TYPEFACE, INK, type Painted, type Pen } from './tableArt';
 import { aimParts, spinParts, type Moving } from '../shelf/unitParts';
 import { AIM, FLY, holdPose, pose, REST } from '../shelf/shelfMotion';
 
@@ -55,12 +55,12 @@ export function offerLook(o: OfferTile): { model?: string; name: string; unit: s
 export const standsOf = (m: ChapterModel): OfferTile[] => m.offers;
 
 /** An offer's tag: its name and its price, red when too dear; a green tick once bought. */
-export function drawTag(p: Pen, o: OfferTile, k: number): void {
+export function drawOfferTag(p: Pen, o: OfferTile, k: number): void {
   const look = offerLook(o), ink = o.isHad || o.canBuy ? INK.dark : INK.red;
   p.ground('#e3d9bc', 0.08, k + 11);
-  p.text(look.name, 22, 62, 78, INK.dark, FACE.name, 'left', { most: 520 });
+  p.text(look.name, 22, 62, 78, INK.dark, TYPEFACE.name, 'left', { most: 520 });
   if (o.isHad) { p.glyph('tick', p.w - 84, 132, 120, INK.green); p.g.strokeStyle = INK.green; p.g.lineWidth = 9; p.g.beginPath(); p.g.arc(p.w - 84, 130, 66, 0, 7); p.g.stroke(); }
-  else p.text(`${o.price}`, p.w - 24, 142, 118, ink, FACE.num, 'right');
+  else p.text(`${o.price}`, p.w - 24, 142, 118, ink, TYPEFACE.num, 'right');
 }
 
 /** A model dimmed (too dear: its materials swapped for darkened copies) or put back. */

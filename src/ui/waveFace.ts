@@ -28,7 +28,7 @@ interface Row { kind: 'gun' | 'missile' | 'armour' | 'mech'; n: number }
 /** The face's places in its square (0 to 1, y down): the rows' field (top and bottom), the most rows, the symbols'
  * left and line, the counts' x; the time strip's middle, height, ends and print size; the rim's inset and width; the dark outline that
  * thickens the digits' light cut. */
-const FACE = { field: [0.07, 0.69], rows: 4, symX: 0.12, line: 0.02, countX: 0.74, stripY: 0.83, stripH: 0.2, stripX: [0.07, 0.93], timePx: 0.15, rim: 0.035, rimW: 0.03, bold: 0.006 } as const;
+const WAVE_FACE = { field: [0.07, 0.69], rows: 4, symX: 0.12, line: 0.02, countX: 0.74, stripY: 0.83, stripH: 0.2, stripX: [0.07, 0.93], timePx: 0.15, rim: 0.035, rimW: 0.03, bold: 0.006 } as const;
 /** The inks: the plate's paper, the kinds' colours (the world's marks': gun amber, missile violet, armour red), the
  * strip's dark and its gold, the dark print on gold. */
 const INKS = { paper: '232,220,184', gun: '255,170,40', missile: '190,110,255', armour: '208,58,42', mech: '208,58,42', strip: '28,20,16', gold: '226,178,34', onGold: '24,16,8', wear: '150,146,128' } as const;
@@ -44,7 +44,7 @@ export function rowsOf(counts: readonly Count[]): Row[] {
   const armour = total(null), mech = total('mech');
   if (armour) rows.push({ kind: 'armour', n: armour });
   if (mech) rows.push({ kind: 'mech', n: mech });
-  return rows.slice(0, FACE.rows);
+  return rows.slice(0, WAVE_FACE.rows);
 }
 
 /** The wave's `mix` (a type a vehicle) counted by type, each with its air defence's kind from `aa`. */
@@ -58,7 +58,7 @@ export function countsOf(mix: readonly string[], kinds: Readonly<Record<string, 
 export const stripText = (inS: number, call: { canCall: boolean; bonus: number; isHover: boolean }): string => (call.canCall && call.isHover ? `+$${Math.round(call.bonus)}` : mmssCeil(inS));
 
 /** The time strip's box in the square: its left, top, right and bottom. */
-export const stripBox = (): { x0: number; y0: number; x1: number; y1: number } => ({ x0: FACE.stripX[0], y0: FACE.stripY - FACE.stripH / 2, x1: FACE.stripX[1], y1: FACE.stripY + FACE.stripH / 2 });
+export const stripBox = (): { x0: number; y0: number; x1: number; y1: number } => ({ x0: WAVE_FACE.stripX[0], y0: WAVE_FACE.stripY - WAVE_FACE.stripH / 2, x1: WAVE_FACE.stripX[1], y1: WAVE_FACE.stripY + WAVE_FACE.stripH / 2 });
 
 /** The face printed on `board`: its rows, its strip (gold while `call.canCall`), its rim at `beat` (0 to 1); `pulse`
  * (0 to 1) the air defence's in the last seconds. */
@@ -67,24 +67,24 @@ export function printFace(board: PrintBoard, rows: readonly Row[], inS: number, 
   // The steel's wear: scuffs along the edges and at the corners, where hands and the weather take the paint off.
   for (const [a, b] of WEAR) board.segment(a, b, { rgb: INKS.wear, width: 0.012, alpha: 0.35 });
   // The rim, red, its strength the beat.
-  const r = FACE.rim, rim: PrintInk = { rgb: INKS.armour, width: FACE.rimW, alpha: 0.55 + 0.45 * beat };
+  const r = WAVE_FACE.rim, rim: PrintInk = { rgb: INKS.armour, width: WAVE_FACE.rimW, alpha: 0.55 + 0.45 * beat };
   board.polyline([{ x: r, y: r }, { x: 1 - r, y: r }, { x: 1 - r, y: 1 - r }, { x: r, y: 1 - r }, { x: r, y: r }], rim);
   // (The rows filling the field above the strip, every symbol on a board the same size: as large as the rows allow.)
-  const { gap, h } = rowSize(rows.length), top = FACE.field[0] + (FACE.field[1] - FACE.field[0] - gap * rows.length) / 2 + gap / 2;
+  const { gap, h } = rowSize(rows.length), top = WAVE_FACE.field[0] + (WAVE_FACE.field[1] - WAVE_FACE.field[0] - gap * rows.length) / 2 + gap / 2;
   rows.forEach((row, k) => {
     const y = top + k * gap, isAa = row.kind !== 'armour', a = isAa ? 1 - 0.5 * pulse : 1;
-    symbol(board, row.kind, { x: FACE.symX, y: y - h / 2 }, h, { rgb: INKS[row.kind], width: FACE.line, alpha: a });
-    board.text({ x: FACE.countX, y }, String(row.n), { face: 'digits', px: Math.min(0.24, h * 1.15), align: 'centre', ink: { rgb: INKS.paper, outline: FACE.bold, under: 1 } });
+    symbol(board, row.kind, { x: WAVE_FACE.symX, y: y - h / 2 }, h, { rgb: INKS[row.kind], width: WAVE_FACE.line, alpha: a });
+    board.text({ x: WAVE_FACE.countX, y }, String(row.n), { face: 'digits', px: Math.min(0.24, h * 1.15), align: 'centre', ink: { rgb: INKS.paper, outline: WAVE_FACE.bold, under: 1 } });
   });
   // The strip: a band (a segment as wide as the strip is high), the time or the bonus on it.
   const s = stripBox();
-  board.segment({ x: s.x0 + FACE.stripH / 2, y: FACE.stripY }, { x: s.x1 - FACE.stripH / 2, y: FACE.stripY }, { rgb: call.canCall ? INKS.gold : INKS.strip, width: FACE.stripH });
-  board.text({ x: 0.5, y: FACE.stripY }, stripText(inS, call), { face: 'digits', px: FACE.timePx, align: 'centre', ink: { rgb: call.canCall ? INKS.onGold : INKS.paper, outline: call.canCall ? FACE.bold : 0, under: 1 } });
+  board.segment({ x: s.x0 + WAVE_FACE.stripH / 2, y: WAVE_FACE.stripY }, { x: s.x1 - WAVE_FACE.stripH / 2, y: WAVE_FACE.stripY }, { rgb: call.canCall ? INKS.gold : INKS.strip, width: WAVE_FACE.stripH });
+  board.text({ x: 0.5, y: WAVE_FACE.stripY }, stripText(inS, call), { face: 'digits', px: WAVE_FACE.timePx, align: 'centre', ink: { rgb: call.canCall ? INKS.onGold : INKS.paper, outline: call.canCall ? WAVE_FACE.bold : 0, under: 1 } });
   board.end();
 }
 
 /** A row's spacing and a symbol's height for `n` rows, in the square: the field shared, a symbol 0.2 at most. */
-const rowSize = (n: number): { gap: number; h: number } => { const gap = (FACE.field[1] - FACE.field[0]) / Math.max(1, n); return { gap, h: Math.min(0.2, gap * 0.78) }; };
+const rowSize = (n: number): { gap: number; h: number } => { const gap = (WAVE_FACE.field[1] - WAVE_FACE.field[0]) / Math.max(1, n); return { gap, h: Math.min(0.2, gap * 0.78) }; };
 
 /** The steel's scuffs: short strokes along the edges and across the corners, in the square. */
 const WEAR: readonly (readonly [SquarePt, SquarePt])[] = [

@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CARD_BOTTOM_LEFT, CARD_MIDDLE, CARD_MIDDLE_TOP, cardPoseOf, metresPerPxOf, placeCardOnScreen } from '../src/ui/overlayPlace';
-import { cardPose, PLACE } from '../src/ui/stopwatchPlace';
+import { cardPose, WATCH_PLACE } from '../src/ui/stopwatchPlace';
 
 // A video game's HUD: the stopwatch, the shelf, the hit vignette and the wave sign each had their own copy of the
 // "card over a screen box" sum. The shared one must give every one of them the very same numbers (to the last bit), so
@@ -55,7 +55,7 @@ describe('placeCardOnScreen against the old copies', () => {
     for (const c of cases) {
       vi.stubGlobal('innerWidth', c.W); vi.stubGlobal('innerHeight', c.H);
       const camera = { fov: c.fov, aspect: c.aspect }, left = c.left, top = c.top, w = c.w, h = c.h, depth = c.depth;
-      // (shelf.ts put before: PLACE.depth as `depth`.)
+      // (shelf.ts put before: SHELF_PLACE.depth as `depth`.)
       const viewH = 2 * depth * Math.tan((camera.fov * Math.PI) / 360), ky = viewH / Math.max(1, innerHeight), kx = (viewH * camera.aspect) / Math.max(1, innerWidth);
       const card = fakeCard();
       placeCardOnScreen(card as never, camera, { left, top, w, h }, depth, CARD_BOTTOM_LEFT);
@@ -71,11 +71,11 @@ describe('the watch and the wave sign against the old copies', () => {
       const camera = { fov: c.fov, aspect: c.aspect }, view = { w: c.W, h: c.H }, lift = c.lift;
       const box = { left: c.left, top: c.top, right: c.left + c.w, bottom: c.top + c.h };
       // (stopwatchPlace.ts cardPose before.)
-      const viewH = 2 * PLACE.depth * Math.tan((camera.fov * Math.PI) / 360), ky = viewH / Math.max(1, view.h), kx = (viewH * camera.aspect) / Math.max(1, view.w);
+      const viewH = 2 * WATCH_PLACE.depth * Math.tan((camera.fov * Math.PI) / 360), ky = viewH / Math.max(1, view.h), kx = (viewH * camera.aspect) / Math.max(1, view.w);
       const w = box.right - box.left, h = box.bottom - box.top;
       const was = { x: (box.left + w / 2 - view.w / 2) * kx, y: (view.h / 2 - box.top + lift) * ky, w: w * kx, h: h * ky };
       expect(cardPose(box, lift, camera, view)).toEqual(was);
-      expect(cardPoseOf({ left: box.left, top: box.top, w, h }, CARD_MIDDLE_TOP, camera, PLACE.depth, view, lift)).toEqual(was);
+      expect(cardPoseOf({ left: box.left, top: box.top, w, h }, CARD_MIDDLE_TOP, camera, WATCH_PLACE.depth, view, lift)).toEqual(was);
     }
   });
 

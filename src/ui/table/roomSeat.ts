@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { padlock } from './roomKit';
-import { box, face, FACE, INK, paint, type Painted, type Pen } from './tableArt';
+import { box, face, TYPEFACE, INK, paint, type Painted, type Pen } from './tableArt';
 import type { Relief } from './relief';
 import { TABLE } from './tableScene';
 import { WALL_Z_M } from './roomShell';
@@ -36,8 +36,8 @@ export function drawBoard(p: Pen, s: Seat): void {
   p.ground('#4c5136', 0.1, s.n + 2);
   p.g.strokeStyle = '#2a2c22'; p.g.lineWidth = 14; p.g.strokeRect(7, 7, p.w - 14, p.h - 14);
   const open = s.state === 'open', ink = open ? INK.light : 'rgba(235,230,208,.55)';
-  p.text(`${s.n}`, 74, p.h / 2 + 6, 150, ink, FACE.num, 'center');
-  if (s.state !== 'coming') p.text(s.name, 156, p.h / 2 + 4, 120, ink, FACE.name, 'left', { most: open ? p.w - 196 : p.w - 640 });
+  p.text(`${s.n}`, 74, p.h / 2 + 6, 150, ink, TYPEFACE.num, 'center');
+  if (s.state !== 'coming') p.text(s.name, 156, p.h / 2 + 4, 120, ink, TYPEFACE.name, 'left', { most: open ? p.w - 196 : p.w - 640 });
   if (!open) p.glyph('lock', p.w - (s.state === 'coming' ? 110 : 470), p.h / 2, 120, INK.red);
 }
 /** A locked board's lit figures: a star and the stars got of those needed, in the lamps' gold. */
@@ -45,7 +45,7 @@ export function drawNeed(p: Pen, s: Seat): void {
   p.g.clearRect(0, 0, p.w, p.h);
   if (s.state !== 'locked' || !s.need) return;
   p.star(p.w - 360, p.h / 2, 48, true, '#ffcf6a');
-  p.text(`${s.stars ?? 0}/${s.need}`, p.w - 44, p.h / 2 + 6, 128, '#ffcf6a', FACE.num, 'right', { glow: 18 });
+  p.text(`${s.stars ?? 0}/${s.need}`, p.w - 44, p.h / 2 + 6, 128, '#ffcf6a', TYPEFACE.num, 'right', { glow: 18 });
 }
 
 /** A table's frame: the wooden top and legs (the full table's model and a far table stand on it). */

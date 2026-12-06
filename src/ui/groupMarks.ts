@@ -17,7 +17,7 @@
  * @module
  */
 import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
-import { appear, type MarkStyle } from './marks';
+import { appearedShare, type MarkStyle } from './marks';
 import type { EnemyGroup } from './threat';
 import type { XY } from '../rules/pattern';
 
@@ -48,7 +48,7 @@ export function mountGroupMarks(layer: MarkLayer, c: GroupContext, groups: reado
 function groupMark(layer: MarkLayer, c: GroupContext, g: EnemyGroup, m: MarkStyle, picks: boolean, isDrawing: boolean, now: number): void {
   const e = m.enemy, mid = { x: g.at.x, y: g.at.y, z: c.heightAt(g.at.x, g.at.y) + 1 }, q = c.project(mid);
   if (!q.isVisible || g.path.length < 2) return;
-  const a = appear(m, `group ${g.id}`, now), mpp = c.metresPerPx(mid), half = Math.max(GROUP.bandM, GROUP.bandPx * mpp);
+  const a = appearedShare(m, `group ${g.id}`, now), mpp = c.metresPerPx(mid), half = Math.max(GROUP.bandM, GROUP.bandPx * mpp);
   const { left, right, edge } = bandOf(g.path, half), n = left.length;
   const glow = m.glow > 0 ? 1 : 0, line: Ink = { rgb: e.rgb, alpha: e.bandAlpha * a, width: e.bandWidth, casing: m.casing, under: e.bandUnder, glow, whole: true, keep: true };
   const isHid = (k: number) => picks && !!g.covered?.[k] && !!g.covered[k + 1];

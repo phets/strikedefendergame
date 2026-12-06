@@ -128,13 +128,13 @@ every style on the chapter screen, the HUD with the shelf, the pause panel and t
 The code review's plan (`review-ui.md` section 2, TS-1 to TS-6) moved the first half of the 955-line `tableScreen`
 function into files of their own in `src/ui/table/`, as pure refactors (shots matched main each step, tests for each):
 
-- `tableShots.ts`: the camera's views (`overview`, `focusOf`, `onTable`, `roomShot`, `seatShot`), `NEAR`, `ease`.
+- `tableShots.ts`: the camera's views (`overview`, `focusOf`, `onTable`, `roomShot`, `seatShot`), `NEAR_PLANE`, `ease`.
 - `tableSeats.ts`: `seatsOf` (the pure half; the stateful seats come in TS-9).
 - `sceneMemory.ts`: `fixShadowKeys`, `freeScene`. (`src/render/look/freeScene.ts` is the battle's own; merging
   them is Rendering's, Wave 3.)
 - `rendererInternals.ts` (now `src/render/look/`, shared with the battle's `lookView.ts`, Wave 2): every reach into three's private renderer parts (`collectingPipelines`, `nextNodeFrame`,
   `gpuIdle`). A three.js upgrade that moves `_pipelines`, `_nodes` or the backend's device changes this file only.
-- `tableUniforms.ts` (TILT, LAMP, TABLE_BLUR, REACH, WORLD_FADE: module-level, one chain at a time) and
+- `tableUniforms.ts` (TILT, LAMP_SHARE, TABLE_BLUR, REACH, WORLD_FADE: module-level, one chain at a time) and
   `tableChain.ts` (`buildChain`: the room's pass, the haze, the world laid in, GTAO, the tree's focus, grade, FXAA).
 - `tableHook.ts`: `window.__table`'s type (every member the tools read, typed: no casts left), the `Window`
   declarations of `__table`, `__tableLaidAt` and `__tableShownAt`, and the rehearsed trips (`tripsOf`).
@@ -205,7 +205,7 @@ Pure refactors, nothing on screen changed (the owner's "Go with wave 1", 2026-12
   Round 3 (the lead's review): the stems are the pedestals' rods' thickness (TREE.stem, 8.2 mm) and colour, the trunk
   rising straight out of the model then bending into a run sideways (`trunkCourse`), the fork a brass knuckle; the
   columns run behind their lenses (through them, they showed across the faces); tags sized to their content
-  (`drawTag` returns its width and lines; the card and its texture's repeat follow); the tag's paper 2.5 mm clear of its
+  (`drawLensTag` returns its width and lines; the card and its texture's repeat follow); the tag's paper 2.5 mm clear of its
   backing (nearer, they fought in the depth); the blur's taps skip the tree's pixels (else a halo doubled the tags'
   edges); a warm ring of light round the stand whose tree is up (tableScene.ts).
   Round 4–5 (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"; one tree at a time; the shop data of #316): the
@@ -242,7 +242,7 @@ Pure refactors, nothing on screen changed (the owner's "Go with wave 1", 2026-12
     `app.ts` after the "!" sign, draws the countdown windows and tags, the cursor's ring and chip, our own units' warning
     rings, a guided weapon's target and launch. Shapes in `orderMarks.ts` (`placeWindow` is the pure side-picking).
     Tests read the marks through `tests/support/markRecorder.ts` (a recording layer) and `settled()` (mocks the clock so
-    `appear` has finished). Trap: a window that has not begun to appear draws nothing, so a test must settle first.
+    `appearedShare` has finished). Trap: a window that has not begun to appear draws nothing, so a test must settle first.
     No new material: the marks layer's own pass draws them.
 - **In flight:**
   - Removing the old SVG board (`waveEntry.ts`, `consoleBoard.ts`, and their fallback at `app.ts` ~711).

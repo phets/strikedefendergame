@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { createCameraRig } from '../src/ui/table/cameraRig';
 import { createHitLayer } from '../src/ui/table/hitLayer';
-import { NEAR, type Shot } from '../src/ui/table/tableShots';
+import { NEAR_PLANE, type Shot } from '../src/ui/table/tableShots';
 
 const shot = (x: number, y: number, z: number, fov = 40): Shot => ({ pos: new THREE.Vector3(x, y, z), look: new THREE.Vector3(x, 0.9, z - 2), fov });
 
@@ -48,9 +48,9 @@ describe('the camera rig', () => {
     let now = 0;
     const camera = new THREE.PerspectiveCamera(), rig = createCameraRig(camera, shot(0, 50, 3), () => now);
     rig.jumpTo(shot(0, 50, 3)); rig.place(true, true);
-    expect(camera.near).toBe(NEAR.most);
+    expect(camera.near).toBe(NEAR_PLANE.most);
     rig.jumpTo(shot(0, 0.5, 3)); rig.place(true, true);
-    expect(camera.near).toBe(NEAR.least);
+    expect(camera.near).toBe(NEAR_PLANE.least);
     const then = vi.fn();
     rig.moveTo(shot(1, 1, 1), 1, undefined, then);
     rig.drop(); now = 5; rig.arriveIfDone();

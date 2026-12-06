@@ -28,7 +28,7 @@ import { TABLE } from './tableScene';
 import { waitNextFrame } from './relief';
 import { steadyShadowPass } from '../../render/core/steadyShadowPass';
 import { buildShell, guardStripe, SPACING_M } from './roomShell';
-import { LAMP, lightRoom } from './roomLights';
+import { ROOM_LAMP, lightRoom } from './roomLights';
 import { cagesAndExtinguisher, doorAndCrates, furnishBackWall, hangMap } from './roomFurniture';
 import { drawBoard, drawNeed, seatOf, type Built } from './roomSeat';
 import { shadowLamp } from './shadowLamp';
@@ -169,7 +169,7 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
     }
     // The lamp: a tungsten red first, full in about a second, a stutter as it catches.
     const warm = into(UNLOCK.lamp), stutter = u > UNLOCK.lamp[0] && u < UNLOCK.lamp[0] + 0.4 ? (Math.sin(u * 60) > 0.2 ? 1 : 0.3) : 1, w = warm * stutter;
-    const power = LAMP.power * warm * warm * stutter;
+    const power = ROOM_LAMP.power * warm * warm * stutter;
     if (k === shadow.fullAt) shadowSpot.intensity = power; else q.spot.intensity = power;
     q.bulb.color.setRGB(0.05 + 3.95 * w, 0.045 + 3.555 * warm ** 1.8 * stutter, 0.04 + 2.96 * warm ** 2.6 * stutter);
     q.haze.value = warm * warm * stutter;

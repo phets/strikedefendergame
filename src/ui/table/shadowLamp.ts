@@ -6,7 +6,7 @@
  * @module
  */
 import type * as THREE from 'three/webgpu';
-import { LAMP } from './roomLights';
+import { ROOM_LAMP } from './roomLights';
 import { CEILING_M } from './roomShell';
 import type { Built } from './roomSeat';
 
@@ -21,13 +21,13 @@ export function shadowLamp(shadowSpot: THREE.SpotLight, built: readonly Built[])
   /** The shadow lamp over seat `k`, that seat's own lamp off (the same light, moved), the last seat's own back on. */
   const lampOver = (k: number) => {
     const was = built[fullAt];
-    if (was && fullAt !== k) was.spot.intensity = was.seat.state === 'open' ? LAMP.power : 0;
+    if (was && fullAt !== k) was.spot.intensity = was.seat.state === 'open' ? ROOM_LAMP.power : 0;
     fullAt = k;
     const q = built[k];
     if (!q) return;
-    shadowSpot.intensity = q.spot.intensity > 0 || q.seat.state === 'open' ? LAMP.power : 0;
+    shadowSpot.intensity = q.spot.intensity > 0 || q.seat.state === 'open' ? ROOM_LAMP.power : 0;
     q.spot.intensity = 0;
-    shadowSpot.position.set(q.x, LAMP.y - 0.08, 0.1); shadowSpot.target.position.set(q.x, 0, 0.05);
+    shadowSpot.position.set(q.x, ROOM_LAMP.y - 0.08, 0.1); shadowSpot.target.position.set(q.x, 0, 0.05);
   };
   return {
     /** The seat the shadow lamp stands over (-1: none yet). */
@@ -47,7 +47,7 @@ export function shadowLamp(shadowSpot: THREE.SpotLight, built: readonly Built[])
         shadowSpot.shadow.intensity = u < SHADOW_HAND_S ? 1 - u / SHADOW_HAND_S : Math.min(1, (u - SHADOW_HAND_S) / SHADOW_HAND_S);
         if (u >= 2 * SHADOW_HAND_S) handTo = -1;
       }
-      shadowSpot.position.x = (built[fullAt]?.x ?? 0) + Math.sin(t * 1.1 + fullAt * 1.7) * 0.012 * (CEILING_M - LAMP.y);
+      shadowSpot.position.x = (built[fullAt]?.x ?? 0) + Math.sin(t * 1.1 + fullAt * 1.7) * 0.012 * (CEILING_M - ROOM_LAMP.y);
     },
   };
 }

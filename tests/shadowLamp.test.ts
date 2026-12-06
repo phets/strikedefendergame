@@ -7,11 +7,11 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { shadowLamp } from '../src/ui/table/shadowLamp';
-import { LAMP } from '../src/ui/table/roomLights';
+import { ROOM_LAMP } from '../src/ui/table/roomLights';
 import type { Built } from '../src/ui/table/roomSeat';
 
 /** A seat as the shadow lamp reads it: its x, its own lamp lit while open, its state. */
-const seatAt = (x: number, state: 'open' | 'locked'): Built => ({ x, spot: new THREE.SpotLight(0xffffff, state === 'open' ? LAMP.power : 0), seat: { n: 1, name: '', state } }) as unknown as Built;
+const seatAt = (x: number, state: 'open' | 'locked'): Built => ({ x, spot: new THREE.SpotLight(0xffffff, state === 'open' ? ROOM_LAMP.power : 0), seat: { n: 1, name: '', state } }) as unknown as Built;
 
 describe('the shadow lamp', () => {
   it('stands over the first seat focused at once, that seat\'s own lamp off', () => {
@@ -19,7 +19,7 @@ describe('the shadow lamp', () => {
     expect(lamp.fullAt).toBe(-1);
     lamp.focus(0, 0);
     expect(lamp.fullAt).toBe(0);
-    expect(spot.intensity).toBe(LAMP.power);
+    expect(spot.intensity).toBe(ROOM_LAMP.power);
     expect(seats[0]!.spot.intensity).toBe(0);
     expect(spot.position.x).toBe(0);
   });
@@ -33,7 +33,7 @@ describe('the shadow lamp', () => {
     expect(spot.shadow.intensity).toBeCloseTo(1 - 0.2 / 0.45);
     lamp.update(1.6);
     expect(lamp.fullAt).toBe(1);
-    expect(seats[0]!.spot.intensity).toBe(LAMP.power);
+    expect(seats[0]!.spot.intensity).toBe(ROOM_LAMP.power);
     expect(seats[1]!.spot.intensity).toBe(0);
     expect(spot.shadow.intensity).toBeCloseTo((0.6 - 0.45) / 0.45);
     lamp.update(2);

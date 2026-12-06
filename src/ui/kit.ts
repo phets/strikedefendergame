@@ -30,7 +30,7 @@ const FACES: readonly { family: string; url: string; unicodeRange?: string }[] =
  * that holds the portrait's image, so the style's sheet draws it in the image's place. */
 const STYLE_ART = import.meta.glob<string>('./styles/*/portraits/*.png', { query: '?url', import: 'default', eager: true });
 /** A style file's style and name, from its path. */
-const partsOf = (path: string) => { const m = /styles\/([^/]+)\/[^/]+\/(.+)\.png$/.exec(path)!; return { style: m[1]!, name: m[2]! }; };
+const portraitPartsOf = (path: string) => { const m = /styles\/([^/]+)\/[^/]+\/(.+)\.png$/.exec(path)!; return { style: m[1]!, name: m[2]! }; };
 
 /** Each picture's URL as the page can load it, by its URL in the build: a data URL as it is; a file the page's own
  * fetch answers (the look's one-file build keeps its files inside the page, tools/lookGame.mjs), fetched once and
@@ -67,7 +67,7 @@ export function loadPictures(root: HTMLElement): void {
     const art = img.dataset.art, holder = img.parentElement;
     if (!art || !holder) continue;
     for (const [path, url] of Object.entries(STYLE_ART)) {
-      const { style, name } = partsOf(path);
+      const { style, name } = portraitPartsOf(path);
       if (name.startsWith(`${art}-`)) void pictureOf(url).then(src => holder.style.setProperty(`--art-${style}-${name.slice(art.length + 1)}`, `url("${src}")`), () => { /* That style shows the plain portrait. */ });
     }
   }

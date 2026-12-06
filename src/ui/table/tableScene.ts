@@ -28,19 +28,19 @@ import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { roadGraph } from '../../rules/roadGraph';
 import type { Road } from '../../area/area';
-import { box, face, FACE, INK, legend, paint, pushButton } from './tableArt';
+import { box, face, TYPEFACE, INK, legend, paint, pushButton } from './tableArt';
 import { EXAGGERATION, makeRelief, waitNextFrame, type Relief } from './relief';
 import { buildTreeStand, type TreeStand } from './treeStand';
 import { lockedView, stepsOf, type Pickable } from './treeLook';
 import { movingOf } from '../shelf/unitParts';
 import { FLY } from '../shelf/shelfMotion';
 import type { TreeView } from '../../rules/trees';
-import { BLINK_HZ, LAMP_DARK, LAMP_LIT, START_KEY, type StartLamp } from './startKey';
+import { BLINK_HZ, START_LAMP_DARK, START_LAMP_LIT, START_KEY, type StartLamp } from './startKey';
 import { balancesOf, GRAPHS, placesOf } from './chapterPlaces';
 import { drawMission, drawStatus, standingPlate } from './tablePlates';
 import { drawPennant, plantFlags, type Flag } from './tableFlags';
 import { layYarn } from './tableYarn';
-import { depotStand, dim, drawTag, hold, offerLook, RING, SHELF, standsOf, type Shelved } from './tableShelf';
+import { depotStand, dim, drawOfferTag, hold, offerLook, RING, SHELF, standsOf, type Shelved } from './tableShelf';
 
 /** The names the table's other files and checks take from here (startKey.ts, chapterPlaces.ts). */
 export type { StartLamp } from './startKey';
@@ -114,7 +114,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   statusPlate.position.set(-1.5, TABLE.top, -0.4); statusPlate.rotation.set(-0.18, 0.5, 0, 'YXZ');
   missionPlate.position.set(1.5, TABLE.top, -0.4); missionPlate.rotation.set(-0.18, -0.5, 0, 'YXZ');
   const keyTag = paint(128, 128, p => p.rect(6, 6, 116, 116, '#e6dcc0', 12));
-  const go = pushButton(START_KEY.size, legend('play', INK.light), 0x45484e), goRing = new THREE.Mesh(new THREE.TorusGeometry(START_KEY.size * 0.92, 0.006, 6, 48), new THREE.MeshBasicMaterial({ color: LAMP_DARK.clone(), toneMapped: false }));
+  const go = pushButton(START_KEY.size, legend('play', INK.light), 0x45484e), goRing = new THREE.Mesh(new THREE.TorusGeometry(START_KEY.size * 0.92, 0.006, 6, 48), new THREE.MeshBasicMaterial({ color: START_LAMP_DARK.clone(), toneMapped: false }));
   go.position.set(START_KEY.x, TABLE.top, START_KEY.z); go.rotation.y = -0.35;
   goRing.rotation.x = Math.PI / 2; goRing.position.set(START_KEY.x, TABLE.top + 0.005, START_KEY.z);
   const tagFace = face(0.09, 0.09, keyTag.texture);
@@ -141,7 +141,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const unit = look.model ? await deskModel(look.model, length).catch(() => null) : null, spin = new THREE.Group();
     spin.position.set(x, y, SHELF.z - 0.06);
     if (unit) { unit.position.y = seat; unit.rotation.order = 'YXZ'; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
-    const tag = paint(580, 200, p => drawTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), 0.09, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), art = face(Math.min(0.252, gap * 0.87), 0.083, tag.texture);
+    const tag = paint(580, 200, p => drawOfferTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), 0.09, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), art = face(Math.min(0.252, gap * 0.87), 0.083, tag.texture);
     art.position.z = 0.0045; card.add(art);
     card.position.set(x, y + 0.03, SHELF.z + 0.15); card.rotation.x = -1.05;
     const lampMesh = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.4, 0.6), toneMapped: false }));
@@ -225,14 +225,14 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       const pickedTile = next.missions.find(x => x.id === pick);
       once('mission', [pickedTile], () => missionArt.redraw(p => drawMission(p, pickedTile)));
       const tile = next.missions.find(x => x.id === pick);
-      once('key', [tile?.n], () => keyTag.redraw(p => { p.rect(6, 6, 116, 116, '#e6dcc0', 12); if (tile) p.text(`${tile.n}`, 64, 68, 86, INK.dark, FACE.num, 'center'); }));
+      once('key', [tile?.n], () => keyTag.redraw(p => { p.rect(6, 6, 116, 116, '#e6dcc0', 12); if (tile) p.text(`${tile.n}`, 64, 68, 86, INK.dark, TYPEFACE.num, 'center'); }));
       go.visible = goRing.visible = !!tile;
       standsOf(next).forEach((o, k) => {
         const s = shelf.get(o.id);
         if (!s) return;
         if (o.isHad && !s.tile.isHad) s.boughtAt = t;
         s.tile = o;
-        once(`tag ${o.id}`, [o], () => s.tag.redraw(p => drawTag(p, o, k)));
+        once(`tag ${o.id}`, [o], () => s.tag.redraw(p => drawOfferTag(p, o, k)));
         s.ring.color.set(o.isHad ? RING.had : RING.open);
         s.lamp.visible = o.isHad;
         dim(s.unit, !o.isHad && !o.canBuy);
@@ -246,7 +246,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       blinkPhase = (blinkPhase + dt * (BLINK_HZ.slow + (BLINK_HZ.fast - BLINK_HZ.slow) * lampReady * lampReady)) % 1;
       const isOn = lampState === 'lit' || (lampState === 'blink' && blinkPhase < 0.5);
       // (Nearly ready, a kept press's lamp a step brighter: the last stretch.)
-      (goRing.material as THREE.MeshBasicMaterial).color.copy(isOn ? LAMP_LIT : LAMP_DARK).multiplyScalar(isOn && lampState === 'blink' && lampReady >= BLINK_HZ.near ? BLINK_HZ.brighter : 1);
+      (goRing.material as THREE.MeshBasicMaterial).color.copy(isOn ? START_LAMP_LIT : START_LAMP_DARK).multiplyScalar(isOn && lampState === 'blink' && lampReady >= BLINK_HZ.near ? BLINK_HZ.brighter : 1);
       goRing.scale.setScalar((lampState === 'lit' ? 1 + 0.04 * Math.sin(t * 3) : 1) * risen(2));
       const f = picked ? flags.get(picked) : undefined;
       tanks.forEach(s => {

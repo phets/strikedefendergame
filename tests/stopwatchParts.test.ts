@@ -10,15 +10,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { nextSpeed, toggledSpeed, type Clock } from '../src/rules/clock';
 import { coverageOf, maskOf } from '../src/ui/outlineMask';
 import { actOn, watchKeyOf } from '../src/ui/stopwatchInput';
-import { cardPose, leavingNext, liftOf, PLACE, swingOf, watchBox } from '../src/ui/stopwatchPlace';
+import { cardPose, leavingNext, liftOf, WATCH_PLACE, swingOf, watchBox } from '../src/ui/stopwatchPlace';
 
 const VIEWS = [{ w: 1280, h: 720 }, { w: 1366, h: 768 }, { w: 1920, h: 1080 }, { w: 2560, h: 1080 }, { w: 800, h: 1200 }];
 
 describe('where the stopwatch stands', () => {
   it('its box and picture size are the old placing\'s', () => {
     for (const view of VIEWS) for (const aspect of [0.76, 1]) for (const dpr of [1, 1.25, 2]) {
-      const hPx = Math.round(PLACE.share * view.h), wPx = Math.round(hPx * aspect);
-      const right = view.w - Math.round(PLACE.margin * view.h), top = Math.round(PLACE.margin * view.h);
+      const hPx = Math.round(WATCH_PLACE.share * view.h), wPx = Math.round(hPx * aspect);
+      const right = view.w - Math.round(WATCH_PLACE.margin * view.h), top = Math.round(WATCH_PLACE.margin * view.h);
       expect(watchBox(view, aspect, dpr)).toEqual({ box: { left: right - wPx, top, right, bottom: top + hPx }, picture: { w: Math.max(1, Math.round(wPx * dpr)), h: Math.max(1, Math.round(hPx * dpr)) } });
     }
   });
@@ -26,7 +26,7 @@ describe('where the stopwatch stands', () => {
   it('its card is the old card\'s, lifted or not, whatever the camera\'s aspect', () => {
     for (const view of VIEWS) for (const camera of [{ fov: 40, aspect: view.w / view.h }, { fov: 55, aspect: 1.2 }]) for (const lift of [0, 37.5]) {
       const box = watchBox(view, 0.76, 1).box;
-      const viewH = 2 * PLACE.depth * Math.tan((camera.fov * Math.PI) / 360), ky = viewH / Math.max(1, view.h), kx = (viewH * camera.aspect) / Math.max(1, view.w);
+      const viewH = 2 * WATCH_PLACE.depth * Math.tan((camera.fov * Math.PI) / 360), ky = viewH / Math.max(1, view.h), kx = (viewH * camera.aspect) / Math.max(1, view.w);
       const w = box.right - box.left, h = box.bottom - box.top;
       expect(cardPose(box, lift, camera, view)).toEqual({ x: (box.left + w / 2 - view.w / 2) * kx, y: (view.h / 2 - box.top + lift) * ky, w: w * kx, h: h * ky });
     }

@@ -46,7 +46,7 @@ import type { Mission } from '../../rules/mission';
 import { EXAGGERATION } from './relief';
 import { loadTableKit } from './tableArt';
 import { createTableTree } from './tableTree';
-import { NEAR, overview } from './tableShots';
+import { NEAR_PLANE, overview } from './tableShots';
 import { createSeats } from './tableSeats';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
@@ -71,7 +71,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   rd.take();
   ktx2Loader(gpu.renderer);
   await loadTableKit();
-  const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, NEAR.least, 60);
+  const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, NEAR_PLANE.least, 60);
   const st = createTableState(chapters, missions, b, models, focus, controls);
   const p = makeParts({ st, root, camera, hook, rd }, gpu.canvas, query.has('timing'));
   p.input.listen();

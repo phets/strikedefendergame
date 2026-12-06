@@ -22,7 +22,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { TreeView } from '../../rules/trees';
 import { box, face, paint, pushButton, type Painted } from './tableArt';
-import { drawLens, drawRefit, drawRefitPrice, drawShutter, drawTag } from './treeArt';
+import { drawLens, drawRefit, drawRefitPrice, drawShutter, drawLensTag } from './treeArt';
 import { branchCourse, columnCourses, isAnotherTree, isSame, lensLook, nodeAt, supportOf, tagName, TREE, treeSpots, trunkCourse, type LensId, type Pickable } from './treeLook';
 
 /** The stems: the pedestals' brass (their rods' colour, stands.glb; their thickness is TREE.stem). */
@@ -240,7 +240,7 @@ export function buildTreeStand(steps: number): TreeStand {
       l.bezel.emissive.copy(look.rim ? RIM_GLOW : NO_GLOW);
       l.shutter.visible = look.shutter;
       once(`lens ${l.id.path}${l.id.k}`, [n.node.sign, look.glass, look.badge, look.rim], () => l.face.redraw(p => drawLens(p, n.node.sign, look)));
-      once(`tag ${l.id.path}${l.id.k}`, [next.asset, n.node.id, n.node.price, n.node.fielding, look.price, look.shutter, look.badge], () => { l.tagArt.redraw(p => { l.size = drawTag(p, l.id.path, tagName(next.asset, n.node.id), n.node.price, n.node.fielding ?? 0, look); }); sizeTag(l); });
+      once(`tag ${l.id.path}${l.id.k}`, [next.asset, n.node.id, n.node.price, n.node.fielding, look.price, look.shutter, look.badge], () => { l.tagArt.redraw(p => { l.size = drawLensTag(p, l.id.path, tagName(next.asset, n.node.id), n.node.price, n.node.fielding ?? 0, look); }); sizeTag(l); });
     }
     // The refit cap, once a path is chosen and the other has a node: under the closed path's first lens.
     refitGroup.visible = !!next.refit && !!next.paths.find(p => p.id === next.refit!.to)?.nodes.length;

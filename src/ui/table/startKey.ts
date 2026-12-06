@@ -13,7 +13,7 @@ export const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
 export type StartLamp = 'dark' | 'lit' | 'blink';
 
 /** The start lamp's colours: lit (cerise, the picked mission's), and dark (an unlit bulb). */
-export const LAMP_LIT = new THREE.Color(2.2, 0.35, 0.9), LAMP_DARK = new THREE.Color(0.1, 0.07, 0.08);
+export const START_LAMP_LIT = new THREE.Color(2.2, 0.35, 0.9), START_LAMP_DARK = new THREE.Color(0.1, 0.07, 0.08);
 /** How often a kept press blinks the lamp, Hz: `slow` with the world's build just begun, quickening to `fast` as it
  * nears ready; from `near` ready on, its light `brighter` times as bright. */
 export const BLINK_HZ = { slow: 1, fast: 5, near: 0.85, brighter: 1.7 } as const;

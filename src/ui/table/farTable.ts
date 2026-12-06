@@ -20,7 +20,7 @@ import { dustSheet, type Built } from './roomSeat';
 
 /** A locked table's paint's tone (the bake is brighter than the room's paint: buildSweep.ts SWEEP.paint, the open
  * tables'). */
-const FAR = { paint: SWEEP.paint } as const;
+const FAR_TABLE = { paint: SWEEP.paint } as const;
 
 /** A locked or coming seat's table: a locked chapter's relief, made and set exactly as its chapter's table's (the same
  * size, place and heights: tableScene.ts buildTable), plaster under its sheet, the paint swept in by its unlocking; or
@@ -44,7 +44,7 @@ export async function farTable(q: Built, missions: Readonly<Record<string, Missi
     if (baked) map.dispose();
     // (The bake is an unlit picture, brighter than the room's paint: toned down, so the lamp's pool and its falloff
     // read across it as across the wood, not a flat print on the desk.)
-    mat.colorNode = mix(color(PLASTER), paint.rgb.mul(baked ? baked.paint : FAR.paint), edge.sub(at).div(0.05).clamp(0, 1));
+    mat.colorNode = mix(color(PLASTER), paint.rgb.mul(baked ? baked.paint : FAR_TABLE.paint), edge.sub(at).div(0.05).clamp(0, 1));
     (relief.mesh.material as THREE.Material).dispose();
     relief.mesh.material = mat;
     t.add(relief.mesh);

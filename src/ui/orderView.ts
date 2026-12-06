@@ -13,7 +13,7 @@ import { aimsOf, layPattern, offset, type Laid, type XY } from '../rules/pattern
 import { createRng } from '../rules/rng';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { mountCallMarks } from './callMarks';
-import { appear, marksNow, type MarkStyle } from './marks';
+import { appearedShare, marksNow, type MarkStyle } from './marks';
 import { PATH_STEP_M, type OrderContext } from './order';
 import type { OrderInput } from './orderInput';
 import { chipMarks, cursorRing, launchMarks, pressRing, slotMarks, snapLine, targetMarks, warningMarks } from './orderMarks';
@@ -63,7 +63,7 @@ export function orderView(c: OrderContext, weapon: () => WeaponSpec, input: Orde
     const k = m.count, text = time(inS);
     if (k.shape === 'text') { countText(layer, m, p, text, alpha); return; }
     if (tag) { tagMark(layer, m, p, dir, text); return; }
-    windowMarks(layer, m, placeWindow(sides, crowd, c.view(), { p, dir, clear, key, text, size: k.size, alpha, appearing: appear(m, `count ${key}`) }), text, name);
+    windowMarks(layer, m, placeWindow(sides, crowd, c.view(), { p, dir, clear, key, text, size: k.size, alpha, appearing: appearedShare(m, `count ${key}`) }), text, name);
   };
 
   /** A guided weapon's target: a ring round the vehicle with four ticks, and its number (the time to impact). */
@@ -104,7 +104,7 @@ export function orderView(c: OrderContext, weapon: () => WeaponSpec, input: Orde
     pickedRings(layer);
     const w = weapon(), end = input.endNow() ?? from, laid = layPattern(w.pattern, from, end, c.approach()), pass = c.forecast(from, end);
     // Our own units under it: a warning ring round each, and what it would lose on a plate (an X: destroyed).
-    for (const f of c.friendly(from, end)) { const q = on(f.at); if (q.isVisible) warningMarks(layer, m, q, lossText(f.loss, f.isDown), appear(m, `warn ${f.at.x} ${f.at.y}`)); }
+    for (const f of c.friendly(from, end)) { const q = on(f.at); if (q.isVisible) warningMarks(layer, m, q, lossText(f.loss, f.isDown), appearedShare(m, `warn ${f.at.x} ${f.at.y}`)); }
     const taken = w.guided ? c.target(from) : null, inS = pass?.impactIn ?? w.toImpact, name = c.callsign?.() ?? '';
     // A guided weapon's launch: a mark where it is let go, a line from there to its target (the aircraft's break away
     // is its pass's own path).
@@ -133,7 +133,7 @@ export function orderView(c: OrderContext, weapon: () => WeaponSpec, input: Orde
     hiddenRing(layer, p);
     if (taken && t?.isVisible && q.isVisible) { snapLine(layer, m, q, t); targetRing(layer, taken, 0.85, null, ''); }
     // (The ring eases in as the asset comes ready.)
-    cursorRing(layer, v, m, p, 1, 8 * (1 - appear(m, 'cursor ready')), '');
+    cursorRing(layer, v, m, p, 1, 8 * (1 - appearedShare(m, 'cursor ready')), '');
   };
 
   return {
