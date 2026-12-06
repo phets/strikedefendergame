@@ -62,6 +62,7 @@ import { isBuyable, isSame, neededFirst, pressOn, pressStand, type Pickable } fr
 import { FOCUS, focusBlur } from './treeFocus';
 import { BATTLE_FOV, ease, focusOf, NEAR, onTable, overview, reliefFrame, roomShot, seatShot, type Shot } from './tableShots';
 import { seatsOf } from './tableSeats';
+import { freeScene, steadyShadowKeys } from './sceneMemory';
 
 /** How long the camera takes to a mission and back over the table, to and from the room, and the dive, s; the dive's
  * share in which the heights ease to the real ground's, and in which the flags fade. */
@@ -109,47 +110,6 @@ interface TableHook {
   /** The upgrade tree now: the stand whose tree is up, how far it has grown (0 to 1), the lens picked, and when the
    * last press on it was refused (NaN: none), for the checks (tools/treePressCheck.mjs). */
   tree?(): { at: string | null; grown: number; picked: string | null; refusedAt: number };
-}
-
-/** Every opaque shadow caster in `scene` given a tiny alpha test (Rendering's battle fix, lookView.ts steadyShadowKeys):
- * three copies each caster's alpha test onto its one shadow material, and flipping between zero and not (the plates'
- * painted faces test their alpha, the boxes and models do not) made every caster after it work its program key out
- * again, each frame. */
-function steadyShadowKeys(scene: THREE.Object3D): void {
-  scene.traverse(o => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.castShadow) return;
-    for (const m of [mesh.material].flat()) if (m.alphaTest === 0) m.alphaTest = 1e-4;
-  });
-}
-
-/** Frees what `scene` holds on the GPU: its lamps' shadow maps, its geometries, materials and their textures (a model
- * file's parts kept: they stay for the page). */
-function freeScene(scene: THREE.Object3D): void {
-  const textures = new Set<THREE.Texture>();
-  scene.traverse(o => {
-    // (A lamp's shadow map is a render target of its own.)
-    const light = o as THREE.SpotLight;
-    if (light.isLight) { light.shadow?.dispose(); light.dispose(); }
-    const mesh = o as THREE.Mesh, kept = mesh.userData as { shared?: boolean; dark?: THREE.Material };
-    if (!mesh.isMesh) return;
-    // (A model file's parts stay on the GPU for the page, as its file stays loaded: tableScene.ts `loaded`; only the
-    // darkened copies the table made are its own.)
-    if (kept.shared) { kept.dark?.dispose(); return; }
-    mesh.geometry.dispose();
-    const all = [mesh.material, ...Object.values(mesh.userData as Record<string, unknown>)].flat().filter((q): q is THREE.Material => q instanceof THREE.Material);
-    for (const mat of all) {
-      for (const v of Object.values(mat)) {
-        if (v instanceof THREE.Texture) textures.add(v);
-        // (A node material holds its textures inside its nodes: the room's concrete, the far tables' paint.)
-        else if ((v as { isNode?: boolean } | null)?.isNode) (v as THREE.Node).traverse(n => { const tex = (n as { value?: unknown }).value; if (tex instanceof THREE.Texture) textures.add(tex); });
-      }
-      mat.dispose();
-    }
-  });
-  for (const t of textures) t.dispose();
-  // (Emptied too: whatever still holds the object then holds nothing heavy.)
-  scene.clear();
 }
 
 /** The map room in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table `b`

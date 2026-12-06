@@ -11,12 +11,12 @@
 import type { Snapshot } from '../render/view';
 import { SoundCues } from './soundCues';
 import { playCue, type Buses } from './cueSounds';
-import { HEARD, noteHeard } from './heard';
+import { heardLog, noteHeard } from './heard';
 import { EngineVoice, ENGINE_SOUNDS } from './engines';
 import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
 import { loadClips, playClip, preloadClips, takesOf } from './clips';
-import { clickOf, latch } from './clicks';
+import { clickOf, playLatch } from './clicks';
 import { beatOf, unlockSound } from './unlock';
 import { dangerOf, Music } from './music';
 import { onNearMiss } from '../render/nearMiss';
@@ -60,10 +60,10 @@ function loadKept(): { volume: number; isMuted: boolean } {
 }
 
 /** The mixing desk: the buses into the master, the master through the pause's dulling and a limiter. */
-function desk(ctx: AudioContext): { buses: Buses; master: GainNode; duck: GainNode; dull: BiquadFilterNode } {
+function makeBuses(ctx: AudioContext): { buses: Buses; master: GainNode; duck: GainNode; dull: BiquadFilterNode } {
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -6; limiter.knee.value = 3; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.2;
-  const master = ctx.createGain(), duck = ctx.createGain(), dull = sfx.filter(ctx, 'lowpass', 20000);
+  const master = ctx.createGain(), duck = ctx.createGain(), dull = sfx.makeFilter(ctx, 'lowpass', 20000);
   master.connect(limiter).connect(ctx.destination);
   duck.connect(dull).connect(master);
   const bus = (to: AudioNode, level: number) => { const g = ctx.createGain(); g.gain.value = level; g.connect(to); return g; };
@@ -84,7 +84,7 @@ export function createAudio(): GameAudio {
   const start = () => {
     if (!started) {
       const ctx = new AudioContext({ latencyHint: 'interactive' });
-      started = { ctx, ...desk(ctx) }; setMaster();
+      started = { ctx, ...makeBuses(ctx) }; setMaster();
       void loadClips(ctx, CLIPS);
       void loadClips(ctx, VOICE_URLS);
       radioSet = new RadioSet(ctx, started.buses.radio);
@@ -95,29 +95,29 @@ export function createAudio(): GameAudio {
     if (started.ctx.state === 'suspended') void started.ctx.resume();
   };
   // For the headless checks only: what was played, and the context and buses once started (the mix recordings).
-  (window as { __audio?: unknown }).__audio = { heard: HEARD, get started() { return started; } };
+  (window as { __audio?: unknown }).__audio = { heard: heardLog, get started() { return started; } };
   // A press starts the audio, and the panels' presses click (src/audio/clicks.ts).
   window.addEventListener('pointerdown', e => {
     start();
     const c = clickOf(e.target as Element | null), d = started;
     if (!c || !d) return;
     noteHeard(`click:${c}`);
-    if (c === 'refused') sfx.denied(d.ctx, d.buses.panel);
-    else latch(d.ctx, d.buses.panel, c === 'tile');
+    if (c === 'refused') sfx.playDenied(d.ctx, d.buses.panel);
+    else playLatch(d.ctx, d.buses.panel, c === 'tile');
   }, { capture: true });
   // A store or round seated on the unit shelf as its unit reloads (src/ui/shelf/shelf.ts): the rack's click (Sound's
   // recorded take, quiet; a latch's tick until it is in).
-  window.addEventListener('strike:seat', () => { if (!started) return; noteHeard('seat'); if (!playClip(started.ctx, started.buses.panel, 'shelf-seat', { gain: 0.2 })) latch(started.ctx, started.buses.panel, true); });
+  window.addEventListener('strike:seat', () => { if (!started) return; noteHeard('seat'); if (!playClip(started.ctx, started.buses.panel, 'shelf-seat', { gain: 0.2 })) playLatch(started.ctx, started.buses.panel, true); });
   // A call refused over a vehicle under forest (src/game/app.ts): the panels' refusal, at the press.
-  window.addEventListener('strike:refused', () => { if (started) { noteHeard('click:refused'); sfx.denied(started.ctx, started.buses.panel); } });
+  window.addEventListener('strike:refused', () => { if (started) { noteHeard('click:refused'); sfx.playDenied(started.ctx, started.buses.panel); } });
   // A chapter's seat opening in the map room (src/ui/table/tableScreen.ts): its beat's sounds (src/audio/unlock.ts).
   window.addEventListener('strike:unlock', e => { if (started) { noteHeard('unlock'); unlockSound(started.ctx, started.buses.panel, beatOf((e as CustomEvent).detail)); } });
   window.addEventListener('keydown', e => {
     start();
     // A card's number key latches it as its press would.
-    if (/^Digit[1-9]$/.test(e.code) && started) { noteHeard('click:card'); latch(started.ctx, started.buses.panel, false); }
+    if (/^Digit[1-9]$/.test(e.code) && started) { noteHeard('click:card'); playLatch(started.ctx, started.buses.panel, false); }
     // R opens and closes the unit shelf's stores (src/ui/shelf/shelf.ts), as its cap does: a tile's latch.
-    if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && started) { noteHeard('click:tile'); latch(started.ctx, started.buses.panel, true); }
+    if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && started) { noteHeard('click:tile'); playLatch(started.ctx, started.buses.panel, true); }
     if (e.code === 'KeyM') kept.isMuted = !kept.isMuted;
     else if (e.code === 'Minus') kept.volume = Math.max(0, Math.round((kept.volume - 0.1) * 10) / 10);
     else if (e.code === 'Equal') kept.volume = Math.min(1, Math.round((kept.volume + 0.1) * 10) / 10);
@@ -137,15 +137,15 @@ export function createAudio(): GameAudio {
   onNearMiss(e => {
     if (!started || started.ctx.state !== 'running' || wasPaused) return;
     const ctx = started.ctx, latencyS = Math.min(0.5, (ctx.baseLatency ?? 0) + (ctx.outputLatency ?? 0));
-    sfx.whoosh(ctx, started.buses.world, e.side, sfx.soundTimeOf(ctx.currentTime, e.passAt, lastT, lastSpeed, latencyS));
+    sfx.playWhoosh(ctx, started.buses.world, e.side, sfx.soundTimeOf(ctx.currentTime, e.passAt, lastT, lastSpeed, latencyS));
   });
-  /** Starts the radio's next line at battle time `t`, if one is due: a clip of it (never the one its speaker said
+  /** Starts the radio's next line at battle time `atS`, if one is due: a clip of it (never the one its speaker said
    * last), the world ducked 4 dB under it; a line with no clip is passed over. */
-  const speak = (ctx: AudioContext, buses: Buses, t: number) => {
+  const speak = (ctx: AudioContext, buses: Buses, atS: number) => {
     const set = radioSet;
     if (!set) return;
     for (let tries = 0; tries < 8; tries++) {
-      const n = radioQ.next(t, set.isSpeaking, lastSpeed);
+      const n = radioQ.next(atS, set.isSpeaking, lastSpeed);
       if (!n) return;
       const { e, missionId } = n.line.event, clip = pickOf(clipsFor(e, missionId, f => takesOf(ctx, f).length > 0), lastClip.get(n.line.speaker) ?? null);
       const buf = clip ? takesOf(ctx, clip.file)[0] : undefined;
@@ -165,7 +165,7 @@ export function createAudio(): GameAudio {
     setMuted(m) { kept.isMuted = m; setMaster(); keep(); },
     setGround(h) { heightAt = h; },
     screen(sc) { shown = sc; applyScreen(); },
-    denied() { if (started) sfx.denied(started.ctx, started.buses.panel); },
+    denied() { if (started) sfx.playDenied(started.ctx, started.buses.panel); },
     radio(events, missionId) {
       for (const e of events) {
         const speaker = e.by === 'control' ? 'control' : e.by.asset, key = e.is === 'starAtRisk' ? `${speaker}/star/${String(e.star)}` : undefined;
@@ -206,17 +206,17 @@ function dangerIn(s: Snapshot): number {
 /** A result's moment (pause-README 2.7 and 2.8): won, the sting, the WON stamp at 1350 ms and a ping for each star
  * every 350 ms after; lost, the falling sting and the LOST stamp at 1550 ms, no stars. */
 function resultMoment(ctx: AudioContext, out: AudioNode, music: Music | null, won: boolean, stars: number): void {
-  const t = ctx.currentTime;
+  const atS = ctx.currentTime;
   music?.sting(won, stars);
-  sfx.stamp(ctx, out, t + (won ? 1.35 : 1.55));
-  if (won) for (let k = 0; k < stars; k++) sfx.starPing(ctx, out, k, t + 1.35 + 0.35 * (k + 1));
+  sfx.playStamp(ctx, out, atS + (won ? 1.35 : 1.55));
+  if (won) for (let k = 0; k < stars; k++) sfx.playStarPing(ctx, out, k, atS + 1.35 + 0.35 * (k + 1));
 }
 
 /** A pause ducks and dulls the world, and the music (the panels' sounds stay clear). */
 function pauseMix(d: { ctx: AudioContext; duck: GainNode; dull: BiquadFilterNode }, isPaused: boolean): void {
-  const t = d.ctx.currentTime;
-  d.duck.gain.setTargetAtTime(isPaused ? 0.35 : 1, t, 0.12);
-  d.dull.frequency.setTargetAtTime(isPaused ? 700 : 20000, t, 0.12);
+  const atS = d.ctx.currentTime;
+  d.duck.gain.setTargetAtTime(isPaused ? 0.35 : 1, atS, 0.12);
+  d.dull.frequency.setTargetAtTime(isPaused ? 700 : 20000, atS, 0.12);
 }
 
 /** The recorded clips, by name (src/audio/clips/*.ogg, inlined by the build as data URLs). */

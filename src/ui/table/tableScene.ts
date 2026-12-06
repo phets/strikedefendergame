@@ -122,7 +122,7 @@ async function depotStand(isGun: boolean): Promise<{ stand: THREE.Object3D; ring
     if ((o as THREE.Mesh).isMesh) o.castShadow = true;
   });
   const inlay = part('ring') as THREE.Mesh, ring = (inlay.material as THREE.MeshStandardMaterial).clone();
-  // (Kept where the table's freeing finds the copies it made of a model file's materials: tableScreen.ts `freeScene`.)
+  // (Kept where the table's freeing finds the copies it made of a model file's materials: sceneMemory.ts `freeScene`.)
   inlay.material = ring; (inlay.userData as { dark?: THREE.Material }).dark = ring;
   return { stand, ring, seat: part('seat').position.y };
 }

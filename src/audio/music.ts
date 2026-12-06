@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { filter } from './sfx';
+import { makeFilter } from './sfx';
 
 /** The tempo, beats a minute, and a sixteenth's length, s. */
 const BPM = 96, SIXTEENTH = 60 / BPM / 4;
@@ -40,9 +40,9 @@ export class Music {
     const trim = ctx.createGain(); trim.gain.value = 0.3; trim.connect(out);
     const lvl = (g: number) => { const n = ctx.createGain(); n.gain.value = g; n.connect(trim); return n; };
     this.drone = lvl(0.07); this.pad = lvl(0.12); this.drum = lvl(0); this.bass = lvl(0);
-    this.bassF = filter(ctx, 'lowpass', 400, 6); this.bassF.connect(this.bass);
+    this.bassF = makeFilter(ctx, 'lowpass', 400, 6); this.bassF.connect(this.bass);
     // The drone: D1 and A1 as detuned saws, low-passed, slowly breathing.
-    const df = filter(ctx, 'lowpass', 170, 1), breath = ctx.createOscillator(), bg = ctx.createGain();
+    const df = makeFilter(ctx, 'lowpass', 170, 1), breath = ctx.createOscillator(), bg = ctx.createGain();
     breath.frequency.value = 0.07; bg.gain.value = 90; breath.connect(bg).connect(df.frequency); breath.start();
     for (const [hz, det] of [[36.7, -6], [36.7, 6], [55, 0]] as const) {
       const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.detune.value = det;
@@ -90,7 +90,7 @@ export class Music {
 
   /** A pad's note: two detuned saws, slow in, slow out. */
   private padNote(hz: number, at: number, lenS: number): void {
-    const g = this.ctx.createGain(), f = filter(this.ctx, 'lowpass', 1200, 0.5);
+    const g = this.ctx.createGain(), f = makeFilter(this.ctx, 'lowpass', 1200, 0.5);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.25, at + lenS * 0.3); g.gain.linearRampToValueAtTime(0, at + lenS);
     f.connect(g).connect(this.pad);
     for (const det of [-8, 8]) { const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.detune.value = det; o.connect(f); o.start(at); o.stop(at + lenS + 0.1); }
@@ -115,7 +115,7 @@ export class Music {
 
   /** A high tick on the off sixteenths when it is worst. */
   private tick16(at: number): void {
-    const o = this.ctx.createOscillator(), g = this.ctx.createGain(), f = filter(this.ctx, 'highpass', 6000);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain(), f = makeFilter(this.ctx, 'highpass', 6000);
     o.type = 'square'; o.frequency.value = 8000;
     g.gain.setValueAtTime(0.06, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.03);
     o.connect(f).connect(g).connect(this.drum); o.start(at); o.stop(at + 0.04);
