@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { drain, paced, vertexNormalsInPieces } from '../../src/render/look/paced';
 import { areaTrees, areaTreesInPieces } from '../../src/render/trees/areaForest';
-import { houseShapes, houseShapesInPieces, type Trim } from '../../src/render/houses/houseShapes';
+import { houseShapes, houseShapesInPieces } from '../../src/render/houses/houseShapes';
+import type { Trim } from '../../src/render/houses/houseTypes';
 
 /** A 3 km square of 30 m land cover, forest where a smooth pattern says, on a gentle slope. */
 function land() {

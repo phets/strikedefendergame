@@ -14,7 +14,7 @@
 
 import * as THREE from 'three/webgpu';
 import { float, hash, mix, mx_noise_float, positionWorld, smoothstep, texture, uniform, vec2 } from 'three/tsl';
-import type { HousePaint, Trim } from '../houses/houseShapes';
+import type { HousePaint, Trim } from '../houses/houseTypes';
 import { rubbleMound } from './landmarkFall';
 import { KIT, cornerStubs, ruinPieces, type Ring } from './ruinPlan';
 import type { PoolPiece } from './heapPool';

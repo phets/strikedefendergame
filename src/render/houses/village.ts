@@ -10,7 +10,8 @@
 
 import * as THREE from 'three/webgpu';
 import { gltfLoader } from '../look/ktx2';
-import { houseShapesInPieces, type Footprint, type HousePaint, type Shapes, type Trim } from './houseShapes';
+import { houseShapesInPieces } from './houseShapes';
+import type { Footprint, HousePaint, Shapes, Trim } from './houseTypes';
 import { boundingSphereInPieces, paced, type Pieces, type Step } from '../look/paced';
 import { hiddenHouses, houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
 import { wallFoot } from './wallFoot';
