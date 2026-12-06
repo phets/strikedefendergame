@@ -1,0 +1,341 @@
+/**
+ * The battle's layers over the world (a video game; lookView.ts draws them): what the rules' snapshot shows each frame,
+ * the units, their marks, fire and smoke, the explosions and debris, the aircraft and what flies, the posts, the
+ * bridges, the houses' damage. Each is a `BattleLayer` in one list, in the order a frame updates them; a new layer is
+ * its own file plus one entry here.
+ *
+ * The order matters, and is this:
+ * 1. the guns before the explosions (a gun pass's lines start the gun hits), the explosions and the debris before the
+ *    camera's shake (they set it), the shake before everything drawn facing the camera;
+ * 2. our fire before the units (a raised launcher), the units before the panels on their decks;
+ * 3. the posts, the anti-aircraft's reach, then the effects gathered from them all (`FrameBus.extra`);
+ * 4. the houses' collapses and damage before the flames and the smoke (their fires, dust and roof smoke);
+ * 5. the smoke after everything that leaves puffs (`FrameBus.loose`); the aircraft before what flies; the ground marks
+ *    and the woods' scorch last.
+ *
+ * What layers hand each other within a frame goes through the `FrameBus`: arrays emptied and filled again each frame
+ * (no allocation a frame).
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+import { LAND, type Area } from '../../../area/area';
+import type { FallenPose, PickHandlers, PositionPose, Snapshot, UnitPose, Xyz } from '../../view';
+import type { StagePose } from '../../../contract/snapshot';
+import type { HeightFn, MetresPerPx } from '../../types';
+import type { Rung } from '../../core/quality';
+import type { lookScene } from '../lookScene';
+import { houseStages } from '../../destruction/houseStages';
+import { houseFlames, type FirePoint } from '../../units/houseFlames';
+import { lookUnits } from '../../units/lookUnits';
+import { groundMarks } from '../../units/groundMarks';
+import { unitMarkers } from '../../units/unitMarkers';
+import { smoke, type LoosePuff, type Signal } from '../../units/smoke';
+import type { HurtCuts } from '../../units/hurtSmoke';
+import { commandPost } from '../../units/commandPost';
+import { aaReach } from '../../units/aaReach';
+import { unitFire } from '../../units/unitFire';
+import { flightFx, type FxExtra } from '../../units/flightFx';
+import { bridgeSpans } from '../../destruction/bridgeSpans';
+import { paintRoad } from '../../ground/hardEdges';
+import { pontoonBridges } from '../../units/pontoons';
+import { booms } from '../../units/booms';
+import { setFxSun } from '../../units/blast/gpuFx';
+import { blastSheets } from '../../units/blast/blasts';
+import { debris } from '../../units/debris';
+import { gunFire } from '../../units/gunFire';
+import { recognitionPanels } from '../../units/recognitionPanels';
+import { paraDrop } from '../../units/paraDrop';
+import { preparedPositions } from '../../units/preparedPositions';
+import { aircraftLayer } from '../../standin/aircraft';
+import { lookAircraft } from '../../units/lookAircraft';
+import { blobShadows } from '../../units/blobShadows';
+import { staticSun } from '../staticSun';
+import { aircraftWindowHost } from './aircraftWindowHost';
+import { hasFlag, textFlag } from '../../core/flags';
+import balance from '../../../balance.json';
+
+/** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
+const SHOW_POST = textFlag('post') !== '0';
+/** Whether the anti-aircraft's reach is shown by its fire (`?reach=0` leaves it out: its cost measured against none). */
+const SHOW_REACH = textFlag('reach') !== '0';
+/** `?scorchOff`: the woods' scorch never stamped (its cost measured apart from the bursts'). */
+const SCORCH_OFF = hasFlag('scorchOff');
+/** No building brought down (a snapshot without its fallen). */
+const NO_FALLEN: readonly FallenPose[] = [];
+/** No building damaged (a snapshot without its stages). */
+const NO_STAGED: readonly StagePose[] = [];
+/** No house burning in its own flames. */
+const NO_FIRES: readonly FirePoint[] = [];
+
+/** The look's scene the layers stand in. */
+type LookScene = Awaited<ReturnType<typeof lookScene>>;
+
+/** What the layers hand each other within a frame, emptied and filled again each frame. */
+interface FrameBus {
+  /** The enemy's units (ours are marked by their panels). */
+  theirs: readonly UnitPose[];
+  /** The rounds, sparks, trails and flashes gathered for what flies (flightFx.ts). */
+  readonly extra: { rounds: FxExtra['rounds'][number][]; sparks: FxExtra['sparks'][number][]; trails: FxExtra['trails'][number][]; flashes: FxExtra['flashes'][number][] };
+  /** The loose puffs gathered for the smoke (smoke.ts). */
+  readonly loose: LoosePuff[];
+  /** The posts' tracer this frame. */
+  readonly postFire: { from: Xyz; to: Xyz }[];
+  /** The posts' and the damaged houses' smoke this frame. */
+  readonly postSignals: Signal[];
+  /** The houses' fires and the strikes' ground fires, one layer of flames. */
+  readonly allFires: FirePoint[];
+}
+
+/** A frame as the layers see it. */
+interface LayerFrame {
+  /** The rules' snapshot drawn. */
+  readonly s: Snapshot;
+  /** The camera the frame is drawn with (placed, and shaken once the explosions have set the shake). */
+  readonly cam: THREE.PerspectiveCamera;
+  /** Metres a pixel by the frame's camera. */
+  readonly perPx: MetresPerPx;
+  /** What the layers hand each other. */
+  readonly bus: FrameBus;
+}
+
+/** One of the battle's layers. */
+export interface BattleLayer {
+  /** Its name, for the measures. */
+  readonly name: string;
+  /** Moved to the frame's snapshot. */
+  update(f: LayerFrame): void;
+  /** Started again (a new battle on this world: its clock back at 0, the same ids again). */
+  restart?(): void;
+  /** The picture's settings put in (quality.ts). */
+  setQuality?(r: Rung): void;
+  /** Freed with the view. */
+  dispose?(): void;
+}
+
+/** What the layers are built over. */
+interface LayerContext {
+  readonly renderer: THREE.WebGPURenderer;
+  readonly canvas: HTMLCanvasElement;
+  readonly area: Area;
+  readonly look: LookScene;
+  readonly cam: THREE.PerspectiveCamera;
+  /** The drawn ground, and over a pontoon bridge its deck. */
+  readonly heightAt: HeightFn;
+  /** The drawn ground alone. */
+  readonly groundAt: HeightFn;
+  /** The player's positions known at the start (their posts built with the view). */
+  readonly positions: readonly PositionPose[];
+  /** The page's measures (window.__look). */
+  readonly report: Record<string, unknown>;
+  /** The pontoons' decks handed to `heightAt`. */
+  setDeckAt(deckAt: (x: number, y: number) => number | null): void;
+  /** A build stage's time kept for the measures. */
+  mark(stage: string): void;
+  /** Throws when the build is stopped. */
+  checkAborted(): void;
+  /** The last frame's GPU time, ms (the explosion bench's). */
+  gpuMs(): number | null;
+  /** The page's pick handlers (the aircraft window's clicks). */
+  picks(): PickHandlers | null;
+  /** The camera shaken by the explosions' `shakePx` (at 720 p) and zoomed by their `punch`, for snapshot `s`. */
+  shake(shakePx: number, punch: number, s: Snapshot): void;
+}
+
+/** The battle's layers built over `c`, in update order, and the pieces the view itself reads. */
+export async function battleLayers(c: LayerContext) {
+  const { scene } = c.look, { look, heightAt, area, report } = c;
+  // The anti-aircraft vehicles (the balance table's types with an `aa`): their highlight their own colour.
+  const antiAir = new Set(Object.entries((balance as unknown as { types: Record<string, { aa?: unknown }> }).types).filter(([, t]) => t.aa).map(([k]) => k));
+  const isAntiAir = (type: string) => antiAir.has(type);
+  // (Each file named whole, so the build finds and bundles it.)
+  const vehicleUrls: Record<string, string> = { t72: new URL('../../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../../packed/vehicles/sa9.glb', import.meta.url).href, pt76: new URL('../../../../packed/vehicles/pt76.glb', import.meta.url).href, btr60: new URL('../../../../packed/vehicles/btr60.glb', import.meta.url).href, btr80: new URL('../../../../packed/vehicles/btr80.glb', import.meta.url).href, bmp2: new URL('../../../../packed/vehicles/bmp2.glb', import.meta.url).href, m1: new URL('../../../../packed/vehicles/m1.glb', import.meta.url).href, m3: new URL('../../../../packed/vehicles/m3.glb', import.meta.url).href, uaz: new URL('../../../../packed/vehicles/uaz.glb', import.meta.url).href };
+  const units = await lookUnits(scene, f => vehicleUrls[f], heightAt, isAntiAir);
+  c.mark('units');
+  c.checkAborted();
+  // (The marks read the water below, isWater, when they draw: a hit there leaves no scorch.)
+  const marks = groundMarks(scene, heightAt, isAntiAir, (x, y) => isWater(x, y)), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun, (balance as { column: { hurt?: HurtCuts } }).column.hurt);
+  // The anti-aircraft's reach drawn by its fire (searching tracer, flak, ranging shots).
+  const reach = aaReach(heightAt);
+  // Our ground units' fire (TOW streaks, the tank's flash and tracer), and the effects of both gathered for flightFx.ts
+  // and smoke.ts.
+  const fire = unitFire();
+  // The houses' damage stages short of their fall: soot, fire in the windows, smoke from the roof (houseStages.ts).
+  // (The smoke from a staged house's roof hole, and no glow of its own where its flames burn: houseFlames.ts.)
+  const opening = (k: number) => { const o = look.collapses?.openingOf(k); return o ? { x: o.x, y: o.y, roof: Math.max(0, o.z - heightAt(o.x, o.y)) } : null; };
+  const houseDamage = houseStages({ damage: (k, soot, heat) => look.damageHouse(k, soot, heat), houseAt: k => opening(k) ?? look.houseAt(k), hasFlames: k => !!look.collapses?.openingOf(k) });
+  const sheets = await blastSheets(c.renderer), flames = houseFlames(scene, sheets.flame);
+  /** The buildings fallen, by index (made again only when the snapshot's list changes). */
+  let fallenFor: readonly FallenPose[] | null = null;
+  const fallenSet = new Set<number>(), eyeAt = { x: 0, y: 0 };
+  // A gun pass's muzzle flash and rounds (the A-10's dive: src/game/drawnPass.ts).
+  const guns = gunFire();
+  const bus: FrameBus = { theirs: [], extra: { rounds: [], sparks: [], trails: [], flashes: [] }, loose: [], postFire: [], postSignals: [], allFires: [] };
+  // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
+  const panels = recognitionPanels(scene, heightAt);
+  // (The paratroopers' canopies, chutes and occupied kits: src/render/units/paraDrop.ts.)
+  const para = await paraDrop(scene, heightAt, (x, y) => look.roofTopAt(x, y)).catch(e => { console.error(e); return null; });
+  // The prepared positions themselves (3D MODELS' scrape, at each spot, empty or filled).
+  const spots = await preparedPositions(scene, new URL('../../../../packed/positions/position.glb', import.meta.url).href, heightAt);
+  // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
+  // those known at the start made with the view (and built before the shaders are), any other on its first draw.
+  const posts = new Map<string, ReturnType<typeof commandPost>>();
+  const postOf = (id: string) => { let p = posts.get(id); if (!p) posts.set(id, p = commandPost(scene, heightAt, area.roads)); return p; };
+  for (const p of c.positions) postOf(p.id);
+  /** The posts moved to the frame: their tracer and smoke gathered from each into the bus. */
+  const updatePosts = (positions: readonly PositionPose[], units: readonly UnitPose[], t: number, perPx: MetresPerPx) => {
+    bus.postFire.length = bus.postSignals.length = 0;
+    for (const p of positions) postOf(p.id);
+    for (const [id, post] of posts) {
+      post.update(SHOW_POST ? positions.find(p => p.id === id) : undefined, units, t, perPx);
+      bus.postFire.push(...post.fire);
+      bus.postSignals.push(...post.signals);
+    }
+  };
+  /** How many of the battle's fallen buildings the landmarks have been told of. */
+  let landmarksSeen = 0;
+  // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, where a type has no model (on
+  // layer 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
+  const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
+  // The explosions (booms.ts, blast/): their flash, fireball, sparks, chunks, earth, columns and the camera's shake;
+  // their baked sheets loaded first, so the warm-up builds their pipelines with them.
+  // (Water by the area's land classes, the rules' own grid: a blast or a piece there makes spray or sinks, never burns.)
+  const isWater = (x: number, y: number) => { const k = area.classAt(x, y); return k === LAND.lake || k === LAND.sea || k === LAND.pond; };
+  // (`?slick=always`: every vehicle knocked out at the water spills a burning slick, for pictures; petrolSlick.ts.)
+  const boom = booms(scene, heightAt, sheets, isWater, textFlag('slick') === 'always' ? 1 : undefined);
+  // The battle's destructible bridges as structures, standing or fallen (bridgeSpans.ts), the road paint under their decks
+  // left out (hardEdges.ts).
+  const spans = bridgeSpans(scene, new URL('../../../../packed/landmarks', import.meta.url).href, paintRoad);
+  // The battle's crossings made for the game, as pontoon bridges on the water (pontoons.ts).
+  const pontoons = pontoonBridges(scene, c.groundAt, isWater);
+  c.setDeckAt(pontoons.deckAt);
+  // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
+  setFxSun(look.sun);
+  // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)
+  const bench = import.meta.env.DEV && hasFlag('fxbench') ? (await import('../../units/fxlab/bench')).fxBench(heightAt, () => c.gpuMs()) : null;
+  // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
+  // (The near miss thrown in the game now that its chunk is a real wreck part; `?nearmiss=0` turns it off. Its parts
+  // loaded before the warm-up, so their shader is built behind the loading screen.)
+  const bits = debris(scene, heightAt, textFlag('nearmiss') !== '0', undefined, isWater);
+  await bits.ready;
+  // The attack aircraft in the world by their packed models, in place of the arrowhead (main camera only: the window's
+  // camera draws its own). Every packed aircraft model, by its id (packed/aircraft/<id>.glb): a type without one keeps
+  // the arrowhead.
+  const aircraftUrls = Object.fromEntries(Object.entries(import.meta.glob<string>('../../../../packed/aircraft/*.glb', { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
+  const aircraft3d = await lookAircraft(scene, aircraftUrls, 1, look.sun);
+  c.mark('aircraft');
+  // The laptop's rungs' shadows: the sun's drawn once over the patch, the vehicles' as ovals (quality.ts staticShadows).
+  const still = staticSun(scene, look.sun, look.patch.box, heightAt), blobs = blobShadows(scene, heightAt, new THREE.Vector3().subVectors(look.sun.position, look.sun.target.position).normalize());
+  c.cam.layers.enable(1);
+  // The attack aircraft's window (a trial, aircraftWindowHost.ts), in a build that asks for it.
+  const win = await aircraftWindowHost(c.renderer, c.canvas, look, c.cam, heightAt, () => c.picks());
+
+  const list: BattleLayer[] = [
+    { name: 'guns', update: f => guns.update(f.s.aircraft, f.s.clock.time, f.perPx), restart: () => guns.restart() },
+    { name: 'booms', update: f => boom.update(f.s.marks, f.s.units, f.s.clock.time, f.cam, f.s.clock.isPaused, guns.starts()), setQuality: r => boom.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full'), dispose: () => boom.dispose() },
+    { name: 'debris', update: f => bits.update(f.s.marks, f.s.units, f.s.clock.time, f.cam, f.s.clock.isPaused), setQuality: r => bits.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full'), dispose: () => bits.dispose() },
+    // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
+    { name: 'shake', update: f => c.shake(boom.shake(), boom.punch(), f.s) },
+    { name: 'unit fire', update: f => fire.update(f.s.unitShots ?? [], f.s.clock.time), restart: () => fire.restart() },
+    { name: 'units', update: f => units.update(f.s.units, f.perPx, f.s.clock.time, fire.isRaised), setQuality: r => units.setCastShadow(!r.staticShadows), dispose: () => units.dispose() },
+    { name: 'panels', update: f => panels.update(f.s.prepared ?? [], f.s.units, f.perPx, units.deckOf) },
+    {
+      name: 'paratroopers',
+      update: f => {
+        para?.update(f.s.para?.drops ?? [], f.s.para?.cloths ?? [], f.s.para?.held ?? [], f.s.clock.time, f.perPx, f.s.para?.nests ?? []);
+        report.para = { ...(para?.group.userData.report ?? {}), loaded: !!para, inScene: !!para?.group.parent };
+      },
+    },
+    { name: 'prepared positions', update: f => spots.update(f.s.prepared ?? [], f.perPx) },
+    { name: 'blob shadows', update: f => blobs.update(f.s.units), setQuality: r => blobs.setOn(r.staticShadows), dispose: () => blobs.dispose() },
+    {
+      // The enemy's pins and finding rings on theirs only (ours are marked by their panel).
+      name: 'markers',
+      update: f => { f.bus.theirs = f.s.units.some(u => u.side === 'ours') ? f.s.units.filter(u => u.side !== 'ours') : f.s.units; markers.update(f.bus.theirs, f.cam, f.perPx); },
+      dispose: () => markers.dispose(),
+    },
+    { name: 'posts', update: f => updatePosts(f.s.positions ?? [], f.s.units, f.s.clock.time, f.perPx) },
+    { name: 'reach', update: f => reach.update(SHOW_REACH ? f.s.aa ?? [] : [], f.s.clock.time, f.perPx) },
+    {
+      // (The arrays reused, emptied and filled again, so a frame allocates none.)
+      name: 'gathered effects',
+      update: ({ bus: { extra } }) => { for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); } },
+    },
+    {
+      // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke; the props
+      // wrecked where the bursts have landed by now; the bridges and pontoons; the houses' damage stages.
+      name: 'structures',
+      update: ({ s, cam, bus }) => {
+        look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, cam.position, s.staged ?? NO_STAGED);
+        look.props?.update(s.marks, s.clock.time);
+        spans.sync(s.bridges, s.bridgesDown, s.clock.time);
+        pontoons.sync(s.crossings, s.clock.time);
+        if (s.fallen !== fallenFor) { fallenFor = s.fallen ?? null; fallenSet.clear(); for (const f of s.fallen ?? NO_FALLEN) fallenSet.add(f.index); }
+        eyeAt.x = cam.position.x; eyeAt.y = -cam.position.z;
+        houseDamage.sync(s.staged ?? NO_STAGED, fallenSet, s.clock.time, eyeAt);
+        // (Their smoke with the posts': the list is made afresh each frame by the posts.)
+        for (const sg of houseDamage.signals) bus.postSignals.push(sg);
+      },
+      dispose: () => pontoons.dispose(),
+    },
+    {
+      // (The houses' fires and the strikes' ground fires, one layer of flames.)
+      name: 'flames',
+      update: ({ cam, bus: { allFires } }) => {
+        allFires.length = 0;
+        for (const f of look.collapses?.fires ?? NO_FIRES) allFires.push(f);
+        for (const f of boom.fires) allFires.push(f);
+        flames.update(allFires, performance.now() / 1000, cam);
+      },
+    },
+    {
+      // (The landmarks the rules have felled, at their time; all standing again for a new battle.)
+      name: 'landmarks',
+      update: ({ s }) => {
+        const fallenNow = s.fallen ?? NO_FALLEN;
+        if (fallenNow.length < landmarksSeen) look.standLandmarks();
+        for (let k = Math.min(landmarksSeen, fallenNow.length); k < fallenNow.length; k++) look.fellLandmark(fallenNow[k]!.index, fallenNow[k]!.t);
+        landmarksSeen = fallenNow.length;
+      },
+    },
+    {
+      name: 'smoke',
+      update: ({ s, cam, bus: { loose, postSignals } }) => {
+        loose.length = 0;
+        loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(s.clock.time));
+        smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose, s.smokes ?? []);
+        // (For the checks: the smoke screens standing, and the first one's centre.)
+        report.screens = s.smokes?.length ? [s.smokes.length, Math.round(s.smokes[0]!.x), Math.round(s.smokes[0]!.y), s.smokes[0]!.t] : 0;
+      },
+      restart: () => smokes.restart(),
+      setQuality: r => smokes.setQuality({ lights: r.fireLights, shadows: r.smokeShadows }),
+      dispose: () => smokes.dispose(),
+    },
+    { name: 'arrowheads', update: f => planes.update(f.s.aircraft, f.perPx, heightAt, aircraft3d.hasModel), dispose: () => planes.dispose() },
+    { name: 'aircraft', update: f => aircraft3d.update(f.s, f.perPx), setQuality: r => { aircraft3d.setCastShadow(!r.staticShadows); aircraft3d.setShowOff(r.showOff); }, dispose: () => aircraft3d.dispose() },
+    // (The roadblocks' tracer drawn as the guns' fire; the anti-aircraft's searching rounds and ranging trails added.)
+    { name: 'what flies', update: ({ s, cam, perPx, bus }) => fx.update(bus.postFire.length ? { ...s, aaGuns: [...s.aaGuns, ...bus.postFire] } : s, cam, perPx, bus.extra), restart: () => fx.restart(), dispose: () => fx.dispose() },
+    ...(win ? [win.layer] : []),
+    // (No sphere of a flash: the explosions draw theirs.)
+    { name: 'ground marks', update: f => marks.update(f.bus.theirs, [], f.s.marks, f.s.clock.time, f.perPx), dispose: () => marks.dispose() },
+    // (The woods scorched by the landed bursts: the picture only, from the same record, so a replay draws the same.)
+    { name: 'scorch', update: f => { if (!SCORCH_OFF) look.scorch?.sync(f.s.marks); } },
+  ];
+  return {
+    list,
+    bus,
+    /** The explosions (their exposure dip for the picture's mood). */
+    boom,
+    /** The vehicles' oval shadows (shown on the sand table). */
+    blobs,
+    /** The sun's shadows drawn once (the laptop's rungs and the sand table). */
+    still,
+    /** The explosion bench (dev only), or null. */
+    bench,
+    /** The posts moved to the start's positions (built before the shaders are). */
+    updatePosts,
+    /** The aircraft's window (a trial), drawn after each frame, or null. */
+    win,
+  };
+}
