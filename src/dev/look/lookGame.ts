@@ -3,7 +3,7 @@
  * the position and entries of the joint scope (the church square; r5594 from the south and r15901 from the west, each
  * entry under the trees about 150 m inside the patch), drawn by the look view (lookView.ts) and flown with the game's
  * camera controls. A strike is ordered on the leading vehicle every few seconds, so bursts and marks are seen. A
- * development page until the Architect's look build: the balance here is the trial's, not the game's.
+ * development page: the balance here is the trial's, not the game's.
  *
  * `window.__look` reports as the look pages do (tools/look/measure.mjs): its views (over the square, over a column) and
  * frame times, and `extra(size)` draws one small extra view (a picture-in-picture) and times it.
@@ -17,7 +17,7 @@ import { loadArea } from '../../game/loadArea';
 import { roadGraph } from '../../rules/roadGraph';
 import { isDown, isReady } from '../../rules/refusal';
 import { newBattle, routesOf } from '../../rules/state';
-import { numberOf, speedOf, vehiclePlace } from '../../rules/vehicles';
+import { tacticalNumberOf, speedOf, vehiclePlace } from '../../rules/vehicles';
 import { orderStrike } from '../../rules/order';
 import { stepBattle } from '../../rules/step';
 import type { Balance } from '../../rules/spec';
@@ -36,8 +36,8 @@ import { hudModel } from '../../game/hudModel';
 const POSITION = { x: 705, y: -4459 }, ENTRIES: [number, number][] = [[603, -5218], [86, -3747]];
 /** The hold shown at the position instead of the battle's (`?hold=0.4`: the post's pictures when hurt or nearly lost), or null. */
 const HOLD = new URLSearchParams(location.search).has('hold') ? Number(new URLSearchParams(location.search).get('hold')) : null;
-/** Test prepared positions for the pictures (`?prepared=1`): the Architect's four spots (balance.json `spots` in #75),
- * two filled with ours, two empty. */
+/** Test prepared positions for the pictures (`?prepared=1`): four spots (as balance.json's `spots`), two filled with
+ * ours, two empty. */
 const PREPARED = new URLSearchParams(location.search).has('prepared') ? [
   { id: 's1', x: 528, y: -4711, heading: 2.042, isEmpty: false },
   { id: 's2', x: 540, y: -5087, heading: -1.338, isEmpty: true },
@@ -85,7 +85,7 @@ async function start(): Promise<void> {
   balance.entries = ENTRIES;
   // The trial's bomber rearms quickly, so the pictures have hits to show.
   for (const a of balance.assets) a.rearm = Math.min(a.rearm, 20);
-  // The owner's size for the patch: about 1.5 × life (a T-72 some 10.4 m long; the Architect's patch balance sets it).
+  // The patch's size: about 1.5 × life (a T-72 some 10.4 m long).
   balance.column.body = 5.7;
   balance.column.gap = 45;
   const area = await loadArea(), battle = newBattle(routesOf(roadGraph(area.roads), balance), balance, 1985);
@@ -105,8 +105,8 @@ async function start(): Promise<void> {
   let nextStrike = STRIKE_EVERY;
   /** The trial's striker: the first asset in the player's fleet (the money rules buy it; the rest are down). */
   const striker = () => balance.assets.find(a => battle.rounds[a.id] && !isDown(battle, a)) ?? balance.assets[0]!;
-  const tick = (dt: number) => {
-    for (let k = frameSteps(clock, dt); k > 0; k--) stepBattle(battle, balance);
+  const tick = (dtS: number) => {
+    for (let k = frameSteps(clock, dtS); k > 0; k--) stepBattle(battle, balance);
     const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
     const asset = striker();
     if (lead && battle.time > nextStrike && isReady(battle, asset)) {
@@ -115,7 +115,7 @@ async function start(): Promise<void> {
       nextStrike = battle.time + STRIKE_EVERY;
     }
     follow?.();
-    const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, balance, v), number: numberOf(v), health: v.hp / (balance.types[v.type]?.hp ?? 100), body: balance.column.body, side: 'theirs' as 'ours' | 'theirs' }; });
+    const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, balance, v), number: tacticalNumberOf(v), health: v.hp / (balance.types[v.type]?.hp ?? 100), body: balance.column.body, side: 'theirs' as 'ours' | 'theirs' }; });
     // (Ours, for the pictures.)
     OURS.forEach((o, k) => units.push({ id: `ours${k}`, type: o.type, x: o.x, y: o.y, z: area.heightAt(o.x, o.y), heading: o.heading, turret: 0, gun: 0, speed: 0, number: 900 + k, health: 1, body: balance.column.body, side: 'ours' as const }));
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
@@ -132,10 +132,10 @@ async function start(): Promise<void> {
   // While the extra view is timed, the page draws nothing else (the timestamps would mix the two).
   let last = performance.now(), timing = false;
   const frame = (now: number) => {
-    const dt = Math.min(0.25, (now - last) / 1000);
+    const dtS = Math.min(0.25, (now - last) / 1000);
     last = now;
-    input.keyPan(dt);
-    if (!timing) tick(dt);
+    input.keyPan(dtS);
+    if (!timing) tick(dtS);
     requestAnimationFrame(frame);
   };
   // The measure's views: over the square from the play camera's 300 m; over the southern column as it comes in.
@@ -215,7 +215,7 @@ async function start(): Promise<void> {
       const leadS = Number(new URLSearchParams(location.search).get('boomlead') ?? 0.5);
       if (k) for (let t = 0; t < 200 && battle.time < k.at - leadS; t += 0.25) tick(0.25);
       const hits = k?.impacts ?? [], mid = hits.length ? { x: hits.reduce((a, h) => a + h.x, 0) / hits.length, y: hits.reduce((a, h) => a + h.y, 0) / hits.length } : { x: 603, y: -5100 };
-      // (From the owner's play distance, about 1,000 m, or `?boomdist=`.)
+      // (From the play distance, about 1,000 m, or `?boomdist=`.)
       Object.assign(camera, { at: mid, az: (10 * Math.PI) / 180, el: 0.6, dist: Number(new URLSearchParams(location.search).get('boomdist') ?? 1000) });
       Object.assign((window as unknown as { __look: Record<string, unknown> }).__look, { boomAt: k?.at ?? null, time: () => battle.time, speed: (v: number) => { clock.speed = v; } });
     },
@@ -240,9 +240,9 @@ async function start(): Promise<void> {
       follow = () => { const m = battle.missiles.find(q => q.at), a = f ? flightAt(f, battle.time) : null, at = m?.at ?? a; if (at) Object.assign(camera, { at: { x: at.x, y: at.y }, az: (f?.heading ?? 0) - Math.PI / 2, el: Math.PI / 4, dist: 424 }); };
     },
     hits: () => { const b = battle.bursts.at(-1) ?? { x: 603, y: -5100 }; Object.assign(camera, { at: { x: b.x, y: b.y }, az: (10 * Math.PI) / 180, el: 0.7, dist: 260 }); },
-    // The old town's street on the western route, by the bridge, from the play camera's 300 m (the owner's highlight).
+    // The old town's street on the western route, by the bridge, from the play camera's 300 m.
     street300: () => Object.assign(camera, { at: { x: 690, y: -4300 }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
-    // Like the owner's screenshot (owner-hedges-units.webp): close and steep over a newer street, on the western column.
+    // Close and steep over a newer street, on the western column.
     ownerStreet: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 1); const p = lead ? vehiclePlace(battle, lead) : { x: 300, y: -3900 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (30 * Math.PI) / 180, el: 1.0, dist: 230 }); },
     column300: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 1); const p = lead ? vehiclePlace(battle, lead) : { x: 300, y: -3900 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }); },
     column1500: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 1); const p = lead ? vehiclePlace(battle, lead) : { x: 300, y: -3900 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 2121 }); },
@@ -268,7 +268,7 @@ async function start(): Promise<void> {
     // vehicle knocked out last.
     wreck: () => { const v = [...battle.vehicles].reverse().find(w => w.hp <= 0 && w.along >= 0); const p = v ? vehiclePlace(battle, v) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (200 * Math.PI) / 180, el: 0.5, dist: 160 }); },
     // The near grass: low over the old town's gardens by the bridge (lawns short, the meadow beyond long).
-    // Zoomed well out over the town, still (the owner's laptop readings were taken so): the rungs compared.
+    // Zoomed well out over the town, still: the rungs compared.
     wide: () => Object.assign(camera, { at: { x: 600, y: -4300 }, az: (60 * Math.PI) / 180, el: 0.7, dist: 1500 }),
     // Straight down from 700 m east of the town (the baked ground against the full one).
     down: () => Object.assign(camera, { at: { x: 1250, y: -4250 }, az: 0, el: 1.45, dist: 700 }),
@@ -293,16 +293,16 @@ async function start(): Promise<void> {
     // One small extra view (a picture-in-picture of a vehicle, as the aircraft's will be) drawn `count` times: its GPU
     // time, ms, at `w` × `h` px.
     extra: async (count = 60, w = 384, h = 216) => {
-      const target = new THREE.RenderTarget(w, h, { depthBuffer: true }), cam = new THREE.PerspectiveCamera(30, w / h, 1, 3000);
+      const target = new THREE.RenderTarget(w, h, { depthBuffer: true }), insetCamera = new THREE.PerspectiveCamera(30, w / h, 1, 3000);
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0), p = lead ? vehiclePlace(battle, lead) : POSITION;
-      cam.position.set(p.x + 40, area.heightAt(p.x, p.y) + 18, -(p.y - 40));
-      cam.lookAt(p.x, area.heightAt(p.x, p.y), -p.y);
-      cam.updateMatrixWorld();
+      insetCamera.position.set(p.x + 40, area.heightAt(p.x, p.y) + 18, -(p.y - 40));
+      insetCamera.lookAt(p.x, area.heightAt(p.x, p.y), -p.y);
+      insetCamera.updateMatrixWorld();
       const times: number[] = [];
       timing = true;
       for (let k = 0; k < 4; k++) await new Promise(r => requestAnimationFrame(r));
-      await view.inset(cam, target);
-      for (let k = 0; k < count; k++) { const ms = await view.inset(cam, target); if (ms !== null) times.push(ms); }
+      await view.inset(insetCamera, target);
+      for (let k = 0; k < count; k++) { const ms = await view.inset(insetCamera, target); if (ms !== null) times.push(ms); }
       timing = false;
       target.dispose();
       times.sort((a, b) => a - b);

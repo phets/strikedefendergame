@@ -22,12 +22,12 @@ function fakeKit() {
   return { scene: root, animations: [] };
 }
 
-vi.mock('../../src/render/core/ktx2', () => ({ gltfLoader: () => ({ loadAsync: async () => fakeKit() }) }));
+vi.mock('../../src/render/core/ktx2', () => ({ createGltfLoader: () => ({ loadAsync: async () => fakeKit() }) }));
 
 test('a prop within a burst\'s reach shows its wreck from the burst\'s time; a scrub back stands it whole', async () => {
-  const { props } = await import('../../src/render/props/props');
+  const { createProps } = await import('../../src/render/props/props');
   const places: PropPlace[] = [{ kit: 'farm', piece: 'bale_round', x: 0, y: 0, turn: 0 }, { kit: 'farm', piece: 'bale_round', x: 100, y: 0, turn: 0 }];
-  const p = props(places, 'packed/props', () => 300);
+  const p = createProps(places, 'packed/props', () => 300);
   await p.ready;
   const draws = (name: 'whole' | 'wrecked') => p.group.children.filter((_, k) => (name === 'whole' ? k % 2 === 0 : k % 2 === 1)) as THREE.InstancedMesh[];
   // (A burst of 20 m at (10, 0) at t 5: the first bale within its reach, the second far beyond.)

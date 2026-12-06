@@ -129,18 +129,18 @@ export function houseMaterial(t: TrimTextures, hidden?: THREE.DataTexture): THRE
   // A damaged or burning house's soot and fire (houseStages.ts).
   const fire = hidden ? burnt(color, hidden, isRoof, up, wallTop, glassy) : null;
   if (fire) color = fire.color;
-  const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
-  if (fire) mat.emissiveNode = fire.glow;
+  const material = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
+  if (fire) material.emissiveNode = fire.glow;
   // (The painted model (battleLook.ts): a miniature's clean walls and one roof paint a house, no sheet.)
   const isModel = BATTLE_LOOK === 'painted';
-  mat.colorNode = isModel ? paintSurface(color) : color;
-  mat.roughnessNode = orm.g.clamp(0.3, 1);
+  material.colorNode = isModel ? paintSurface(color) : color;
+  material.roughnessNode = orm.g.clamp(0.3, 1);
   // Contact shading (the owner's "far from AAA" list): less of the sky's light reaches a wall's foot and the wall under
   // its eaves (the ambient only; the sun lights them as before).
   const contact = float(1).sub(clamp(float(1).sub(up.div(0.7)), 0, 1).mul(0.55)).mul(float(1).sub(clamp(float(1).sub(wallTop.sub(up).div(1.1)), 0, 1).mul(0.5)));
-  mat.aoNode = orm.r.mul(mix(float(1), contact, wallOnly));
-  mat.normalNode = transformNormalToView(sheetNormal(sample(t.normal).rgb, uvFlat));
-  if (isModel) mat.roughnessNode = float(0.9);
+  material.aoNode = orm.r.mul(mix(float(1), contact, wallOnly));
+  material.normalNode = transformNormalToView(sheetNormal(sample(t.normal).rgb, uvFlat));
+  if (isModel) material.roughnessNode = float(0.9);
   // Its plain twin (the picture settings' low rungs): the sheet's colour and tint alone, the mesh's own normals.
   const plain = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0, roughness: 0.85 });
   const plainFire = hidden ? burnt(px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a)), hidden, isRoof, up, wallTop, glassy) : null;
@@ -148,9 +148,9 @@ export function houseMaterial(t: TrimTextures, hidden?: THREE.DataTexture): THRE
   if (plainFire) plain.emissiveNode = plainFire.glow;
   // (The mesh's normals as the full material reads them: double sided, a face seen from behind went black.)
   plain.normalNode = transformNormalToView(normalize(attribute<'vec3'>('normal', 'vec3')));
-  if (hidden) mat.positionNode = plain.positionNode = unlessHidden(hidden);
-  mat.userData.plain = plain;
-  return mat;
+  if (hidden) material.positionNode = plain.positionNode = unlessHidden(hidden);
+  material.userData.plain = plain;
+  return material;
 }
 
 /** The sheet's normal (tangent space, OpenGL: +y towards the image's top, which is v0, the strip's top) in the world,

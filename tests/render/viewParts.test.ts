@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { rendererSettings } from '../../src/render/look/view/rendererSettings';
-import { cameraRig } from '../../src/render/look/view/cameraRig';
+import { createBattleCameraRig } from '../../src/render/look/view/cameraRig';
 
 /** A renderer stand-in with the four settings the swap moves. */
 const fakeRenderer = (shadows: boolean, exposure: number) => ({ shadowMap: { enabled: shadows }, toneMapping: THREE.NoToneMapping, toneMappingExposure: exposure, outputColorSpace: 'srgb' }) as unknown as THREE.WebGPURenderer;
@@ -49,7 +49,7 @@ describe('the camera rig', () => {
   const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) as DOMRect } as HTMLCanvasElement;
   const flat = () => 100;
   it('places the camera over the ground and picks the ground point under the screen\'s middle', () => {
-    const cam = new THREE.PerspectiveCamera(35, 800 / 600, 2, 40000), rig = cameraRig(canvas, cam, flat);
+    const cam = new THREE.PerspectiveCamera(35, 800 / 600, 2, 40000), rig = createBattleCameraRig(canvas, cam, flat);
     const state = { at: { x: 500, y: 300 }, az: 0.3, el: 0.8, dist: 1000 };
     rig.place(state);
     expect(cam.position.y).toBeCloseTo(100 + Math.sin(0.8) * 1000, 6);
@@ -65,7 +65,7 @@ describe('the camera rig', () => {
     expect(p.isVisible).toBe(true);
   });
   it('keeps the camera at least 20 m over the ground under it', () => {
-    const cam = new THREE.PerspectiveCamera(35, 4 / 3, 2, 40000), rig = cameraRig(canvas, cam, flat);
+    const cam = new THREE.PerspectiveCamera(35, 4 / 3, 2, 40000), rig = createBattleCameraRig(canvas, cam, flat);
     rig.place({ at: { x: 0, y: 0 }, az: 0, el: 0, dist: 500 });
     expect(cam.position.y).toBe(120);
   });

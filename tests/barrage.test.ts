@@ -10,7 +10,7 @@ import balance from '../src/balance.json';
 import { newBattle } from '../src/rules/state';
 import { orderStrike } from '../src/rules/order';
 import type { Balance } from '../src/rules/spec';
-import { aimsOf, layPattern, outlineOf, sizeOf, type Pattern, type XY } from '../src/rules/pattern';
+import { aimsOf, layPattern, outlineOf, patternSizeOf, type Pattern, type XY } from '../src/rules/pattern';
 import { createRng } from '../src/rules/rng';
 import { withNode, withTrees } from '../src/rules/trees';
 import { setIn } from '../src/rules/upgrade';
@@ -27,7 +27,7 @@ const fromCore = (p: XY, length: number, width: number) => {
 
 describe('the barrage pattern', () => {
   it('is a fixed 100 m from the press, turned by the drag; a click lays it along the approach', () => {
-    expect(sizeOf(BARRAGE)).toBe(100);
+    expect(patternSizeOf(BARRAGE)).toBe(100);
     const laid = layPattern(BARRAGE, { x: 10, y: 20 }, { x: 10 + 400, y: 20 }, 0);
     expect(laid.start).toEqual({ x: 10, y: 20 });
     expect(laid.heading).toBeCloseTo(Math.PI / 2);

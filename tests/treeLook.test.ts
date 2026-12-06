@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { newProgress, type Progress } from '../src/rules/progress';
-import { buyNode, refit, stateOf, treeViewOf, type UnitTree } from '../src/rules/trees';
+import { buyNode, refit, treeStateOf, treeViewOf, type UnitTree } from '../src/rules/trees';
 import { branchCourse, columnCourses, isAnotherTree, isBuyable, lockedView, neededFirst, supportOf, lensLook, pressOn, pressStand, SAME_TREE_M, stepsOf, tagName, TREE, treeSpots, trunkCourse, type Pickable } from '../src/ui/table/treeLook';
 
 const node = (id: string, price: number) => ({ id, price, sign: 'rounds' });
@@ -20,7 +20,7 @@ const T: UnitTree = {
     { id: 'b', mark: 'mb', nodes: [node('hog-fourth-pass', 250), node('hog-flares', 350)] },
   ],
 };
-const at = (g: Progress) => treeViewOf(T, stateOf(g, T), g.currency);
+const at = (g: Progress) => treeViewOf(T, treeStateOf(g, T), g.currency);
 const rich = (n = 5000): Progress => ({ ...newProgress(['hog']), currency: n });
 const A0: Pickable = { path: 'a', k: 0 }, STD: Pickable = { path: 'std', k: 0 }, REFIT: Pickable = { path: 'refit', k: 0 };
 
@@ -59,7 +59,7 @@ describe('the upgrade tree on the chapter table', () => {
     const swapped = at(refit(g, T));
     expect([supportOf(swapped, 'a').lit, supportOf(swapped, 'b').lit]).toEqual([false, true]);
     // A path with no nodes has no support.
-    const empty = treeViewOf({ ...T, paths: [T.paths[0], { ...T.paths[1], nodes: [] }] } as UnitTree, stateOf(g, T), g.currency);
+    const empty = treeViewOf({ ...T, paths: [T.paths[0], { ...T.paths[1], nodes: [] }] } as UnitTree, treeStateOf(g, T), g.currency);
     expect(supportOf(empty, 'b').shown).toBe(false);
   });
 
@@ -115,7 +115,7 @@ describe('the upgrade tree on the chapter table', () => {
   it('the tree: rows from the data (two today), straight above its unit, every part clear of the next', () => {
     expect(stepsOf([at(rich())])).toBe(2);
     const three = { ...T, paths: [{ ...T.paths[0], nodes: [...T.paths[0].nodes, node('hog-x', 1)] }, T.paths[1]] } as UnitTree;
-    expect(stepsOf([treeViewOf(three, stateOf(rich(), three), 0)])).toBe(3);
+    expect(stepsOf([treeViewOf(three, treeStateOf(rich(), three), 0)])).toBe(3);
     const t = treeSpots(2);
     // No lean: the trunk and the standard straight up the unit's middle, the paths either side of it.
     expect([...trunkCourse().lower, ...trunkCourse().upper].every(p => p.u === 0)).toBe(true);

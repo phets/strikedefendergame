@@ -24,16 +24,16 @@ const MOST_PX = 60;
 
 /** The aircraft layer: added to a scene (on camera layer `layer`; the arrowhead itself only if `arrow`), updated each
  * frame. */
-export function aircraftLayer(scene: THREE.Scene, layer = 0, arrow = true) {
+export function createAircraftLayer(scene: THREE.Scene, layer = 0, arrow = true) {
   // An arrowhead pointing to −z (north at heading 0), flat in the horizontal plane, both faces drawn.
   const shape = new THREE.Shape([new THREE.Vector2(0, -LENGTH / 2), new THREE.Vector2(SPAN / 2, LENGTH / 2), new THREE.Vector2(0, LENGTH / 4), new THREE.Vector2(-SPAN / 2, LENGTH / 2)]);
-  const geo = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
-  const planes = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), MAX);
+  const geometry = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
+  const planes = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), MAX);
   planes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
   // The drop line: a thin upright box from the ground to the aircraft, scaled to the height each frame.
   const drops = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xdfe9f5, transparent: true, opacity: 0.45 }), MAX);
   // Its shadow: the same arrowhead flat on the ground under it, dark.
-  const shadows = new THREE.InstancedMesh(sharedGeometry(geo), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6 }), MAX);
+  const shadows = new THREE.InstancedMesh(sharedGeometry(geometry), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6 }), MAX);
   planes.frustumCulled = false; drops.frustumCulled = false; shadows.frustumCulled = false;
   for (const o of [planes, drops, shadows]) o.layers.set(layer);
   // (Without the arrowhead where a model flies in its place: the drop line and the shadow kept; `update`'s `isModelled`
@@ -43,22 +43,22 @@ export function aircraftLayer(scene: THREE.Scene, layer = 0, arrow = true) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   const unhurt = new THREE.Color(0xc9d6e6), hurt = new THREE.Color(0x3a3a40), c = new THREE.Color();
   return {
-    /** Draws `aircraft`; `perPx(p)` is the metres a pixel covers there (the drop line keeps a pixel or two); `groundAt`,
+    /** Draws `aircraft`; `metresPerPx(p)` is the metres a pixel covers there (the drop line keeps a pixel or two); `groundAt`,
      * if given, the drawn ground's height under it (the look view's, not the rules' `ground`); `isModelled`, if given, the
      * aircraft drawn by a model instead (no arrowhead for them: the arrowhead stands in only where a model is missing). */
-    update(aircraft: readonly AircraftPose[], perPx: (x: number, y: number, z: number) => number, groundAt?: (x: number, y: number) => number, isModelled?: (a: AircraftPose) => boolean) {
+    update(aircraft: readonly AircraftPose[], metresPerPx: (x: number, y: number, z: number) => number, groundAt?: (x: number, y: number) => number, isModelled?: (a: AircraftPose) => boolean) {
       const n = Math.min(MAX, aircraft.length);
       for (let k = 0; k < n; k++) {
         const a = aircraft[k]!, ground = groundAt ? groundAt(a.x, a.y) : a.ground;
         q.setFromEuler(e.set(0, -a.heading, 0));
-        const mpp = perPx(a.x, a.y, a.z), k1 = Math.min(Math.max(1, (LEAST_PX * mpp) / LENGTH), (MOST_PX * mpp) / LENGTH);
+        const mpp = metresPerPx(a.x, a.y, a.z), k1 = Math.min(Math.max(1, (LEAST_PX * mpp) / LENGTH), (MOST_PX * mpp) / LENGTH);
         const shown = isModelled?.(a) ? 0 : k1;
         m.compose(p.set(a.x, a.z, -a.y), q, sc.set(shown, shown, shown));
         planes.setMatrixAt(k, m);
         m.compose(p.set(a.x, ground + 1.2, -a.y), q, sc.set(k1, 1, k1));
         shadows.setMatrixAt(k, m);
         planes.setColorAt(k, c.copy(hurt).lerp(unhurt, Math.max(0, a.health)));
-        const w = 1.5 * perPx(a.x, a.y, ground);
+        const w = 1.5 * metresPerPx(a.x, a.y, ground);
         m.compose(p.set(a.x, ground, -a.y), q.identity(), sc.set(w, Math.max(1, a.z - ground), w));
         drops.setMatrixAt(k, m);
       }

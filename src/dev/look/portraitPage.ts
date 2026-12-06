@@ -10,7 +10,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { gltfLoader, ktx2Loader } from '../../render/core/ktx2';
+import { createGltfLoader, ktx2Loader } from '../../render/core/ktx2';
 
 /** The portrait's size, px, and how many times larger it is drawn before it is scaled down. */
 const SIZE = { w: 512, h: 320, over: 2 } as const;
@@ -103,7 +103,7 @@ async function draw(): Promise<Record<string, string>> {
   const ids = Object.keys(FILES);
   for (const id of ids) {
     const scene = new THREE.Scene();
-    const root = prepared((await gltfLoader().loadAsync(FILES[id]!)).scene);
+    const root = prepared((await createGltfLoader().loadAsync(FILES[id]!)).scene);
     scene.add(root);
     const points = shownPoints(root);
     if ((SIDE.ids as readonly string[]).includes(id)) frame(camera, points, SIDE.az, SIDE.el);

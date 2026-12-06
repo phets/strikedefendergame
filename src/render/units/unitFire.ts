@@ -43,7 +43,7 @@ const RAISED_S = 8, SAME_PLACE = 6;
 const KEEP_S = 16;
 
 /** The fire layer: `update` fills `extra` (flightFx.ts) and `puffs` (smoke.ts), and says which launchers are raised. */
-export function unitFire() {
+export function createUnitFire() {
   const rounds: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], sparks: { at: Xyz }[] = [];
   const trails: { from: Xyz; to: Xyz; age: number; px?: number }[] = [], flashes: { at: Xyz; age: number; px?: number }[] = [];
   const puffs: LoosePuff[] = [], raisedAt: Xyz[] = [], raisedIds = new Set<string>();

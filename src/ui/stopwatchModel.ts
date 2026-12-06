@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { gltfLoader, ktx2Loader } from '../render/core/ktx2';
+import { createGltfLoader, ktx2Loader } from '../render/core/ktx2';
 import { loadTableKit, paint, type Painted } from './table/tableArt';
 import { drawDial, drawSub } from './stopwatchDial';
 import { watchLook } from './stopwatchLook';
@@ -55,7 +55,7 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   await loadTableKit();
   // (The page's KTX2 loader made here too: the stand-in view, unlike the look, never makes it.)
   ktx2Loader(renderer);
-  const gltf = await gltfLoader().loadAsync(MODEL), root = gltf.scene, extras = (root.getObjectByName('stopwatch')?.userData ?? root.userData) as Partial<Extras>;
+  const gltf = await createGltfLoader().loadAsync(MODEL), root = gltf.scene, extras = (root.getObjectByName('stopwatch')?.userData ?? root.userData) as Partial<Extras>;
   const travel = extras.pressTravel ?? 0.0015;
   const node = (n: string) => root.getObjectByName(n)!;
   // The chrome reflects a room (its own map: nothing else in the overlay is lit by it).

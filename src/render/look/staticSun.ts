@@ -16,7 +16,7 @@ import * as THREE from 'three/webgpu';
 const MAP = 4096, AWAY = 3000, DEPTH = 2000;
 
 /** The twin of `sun` over the patch (`box`, the area's frame; `heightAt` the drawn ground), added to `scene`, off. */
-export function staticSun(scene: THREE.Scene, sun: THREE.DirectionalLight, box: { x0: number; y0: number; size: number }, heightAt: (x: number, y: number) => number) {
+export function createStaticSun(scene: THREE.Scene, sun: THREE.DirectionalLight, box: { x0: number; y0: number; size: number }, heightAt: (x: number, y: number) => number) {
   const light = new THREE.DirectionalLight();
   const cx = box.x0 + box.size / 2, cy = box.y0 + box.size / 2, middle = new THREE.Vector3(cx, heightAt(cx, cy), -cy);
   light.castShadow = true;

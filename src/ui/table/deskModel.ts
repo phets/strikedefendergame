@@ -6,7 +6,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from '../../render/core/ktx2';
+import { createGltfLoader } from '../../render/core/ktx2';
 
 /** Each model file as loaded, kept for the page (the table is built again after every battle, from clones: their
  * geometries and materials the file's, freed on the GPU with the table and sent again when drawn). */
@@ -16,7 +16,7 @@ export function loaded(url: string): Promise<THREE.Group> {
   let q = LOADED.get(url);
   if (!q) {
     // (Its meshes marked shared, and so every clone's: the table frees none of them, sceneMemory.ts `freeScene`.)
-    q = gltfLoader().loadAsync(url).then(g => { g.scene.traverse(o => { o.userData.shared = true; }); return g.scene; });
+    q = createGltfLoader().loadAsync(url).then(g => { g.scene.traverse(o => { o.userData.shared = true; }); return g.scene; });
     LOADED.set(url, q); q.catch(() => LOADED.delete(url));
   }
   return q;

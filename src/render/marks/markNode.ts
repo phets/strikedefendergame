@@ -40,17 +40,17 @@ const MATCH = { halfAt: 7000, most: 0.96, horizon: [0.84, 0.88, 0.92] as const, 
  * (the wave board's, app.ts: the marks themselves are laid after the drain); `field` (0 to 1) how far
  * the ground's warm and cold field (the drop's: markLayer's setField) is shown. `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
 export function markUniforms() {
-  const inverse = uniform(new THREE.Matrix4()), eye = uniform(new THREE.Vector3()), perPx = uniform(1), view = uniform(new THREE.Vector2(1, 1));
+  const inverse = uniform(new THREE.Matrix4()), eye = uniform(new THREE.Vector3()), metresPerPx = uniform(1), view = uniform(new THREE.Vector2(1, 1));
   const world = uniform(0), faint = uniform(0.4), faintGlyph = uniform(0.5), cssToBuffer = uniform(1), vp = new THREE.Matrix4();
   const pulseInk = uniform(1), pulseWidth = uniform(1), flash = uniform(0), undrainSat = uniform(1), undrainGain = uniform(1), field = uniform(0);
   return {
-    inverse, eye, perPx, view, world, faint, faintGlyph, cssToBuffer, pulseInk, pulseWidth, flash, undrainSat, undrainGain, field,
+    inverse, eye, perPx: metresPerPx, view, world, faint, faintGlyph, cssToBuffer, pulseInk, pulseWidth, flash, undrainSat, undrainGain, field,
     update(camera: THREE.PerspectiveCamera, w: number, h: number, pixelRatio = 1): void {
       cssToBuffer.value = pixelRatio;
       camera.updateMatrixWorld();
       inverse.value.copy(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).invert();
       eye.value.setFromMatrixPosition(camera.matrixWorld);
-      perPx.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (camera.zoom * Math.max(1, h));
+      metresPerPx.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (camera.zoom * Math.max(1, h));
       view.value.set(w, h);
     },
   };
@@ -66,7 +66,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
   const box = vec3(gpu.box.x0, gpu.box.y0, gpu.box.size);
   const heightAt = (x: F, y: F) => heights.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
   return Fn(() => {
-    const col = vec3(color).toVar();
+    const colour = vec3(color).toVar();
     // Four depth samples round the pixel (a texel of a depth drawn below the canvas's size, and VOTE_PX more): each one's
     // point seen tested for something in front of the ground (over the ground's height by more than GROUND_OVER and a
     // texel of the depth's error); the share of them hidden eased into how hidden the pixel's marks are, so at a wood's
@@ -99,7 +99,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       // (On the ground of the field's box only, near: never the sky, the far haze or the land past the box.)
       const fieldAt = q.sub(box.xy).div(box.z), inBox = fieldAt.x.greaterThan(0).and(fieldAt.y.greaterThan(0)).and(fieldAt.x.lessThan(1)).and(fieldAt.y.lessThan(1));
       If(u.field.greaterThan(0).and(inBox).and(hiddenShare.lessThan(0.99)).and(far.lessThan(0.999999)), () => {
-        groundField(col, texture(gpu.field).sample(fieldAt).level(float(0)).x, u.field.mul(float(1).sub(smoothstep(FIELD_NEAR * 0.6, FIELD_NEAR, length(p.sub(u.eye))))));
+        groundField(colour, texture(gpu.field).sample(fieldAt).level(float(0)).x, u.field.mul(float(1).sub(smoothstep(FIELD_NEAR * 0.6, FIELD_NEAR, length(p.sub(u.eye))))));
       });
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       const tile = floor(q.sub(box.xy).div(box.z).mul(TILES));
@@ -107,13 +107,13 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
         // (The pixel's own point, for the marks laid on a building's own faces: inside its outline, over the ground.)
         const w0 = u.inverse.mul(vec4(ndc, depth.sample(screenUV).x, 1)), own = w0.xyz.div(w0.w);
         const roof = { at: vec2(own.x, own.z.negate()), over: own.y.sub(heightAt(own.x, own.z.negate())), mpp: length(own.sub(u.eye)).mul(u.perPx) };
-        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, col, fade, haze, u, { shapes, list, anchors, depth, atlas, roof });
+        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, colour, fade, haze, u, { shapes, list, anchors, depth, atlas, roof });
       });
     });
     // The screen's, over them.
     const px = screenUV.mul(u.view), tile = floor(px.div(TILE_PX));
-    drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, col, float(1), float(0), u, { shapes, list, anchors, depth, atlas });
-    return col;
+    drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, colour, float(1), float(0), u, { shapes, list, anchors, depth, atlas });
+    return colour;
   })() as V3;
 }
 
@@ -125,11 +125,11 @@ const FIELD_LOOK = { sand: [240, 214, 160], warm: 0.08, cool: [150, 165, 185], c
 const FIELD_NEAR = 6000;
 /** The lead's review of #277: a quiet cue, no stripes. Warm: the near reach a touch of sand. Cold: the ground drained
  * toward its grey, cooled and a little darker. The edge between is the field's own soft one. */
-function groundField(col: THREE.Node<'vec3'>, warm: F, on: F): void {
-  const toCol = (rgb: readonly number[]) => vec3(rgb[0]! / 255, rgb[1]! / 255, rgb[2]! / 255);
-  const cold = float(1).sub(warm).mul(on), grey = vec3(dot(col, vec3(0.299, 0.587, 0.114)));
-  col.assign(mix(col, toCol(FIELD_LOOK.sand), warm.mul(on).mul(FIELD_LOOK.warm)));
-  col.assign(mix(col, mix(grey, toCol(FIELD_LOOK.cool), FIELD_LOOK.coolMix).mul(1 - FIELD_LOOK.dark), cold.mul(FIELD_LOOK.drain)));
+function groundField(colour: THREE.Node<'vec3'>, warm: F, on: F): void {
+  const toColour = (rgb: readonly number[]) => vec3(rgb[0]! / 255, rgb[1]! / 255, rgb[2]! / 255);
+  const cold = float(1).sub(warm).mul(on), grey = vec3(dot(colour, vec3(0.299, 0.587, 0.114)));
+  colour.assign(mix(colour, toColour(FIELD_LOOK.sand), warm.mul(on).mul(FIELD_LOOK.warm)));
+  colour.assign(mix(colour, mix(grey, toColour(FIELD_LOOK.cool), FIELD_LOOK.coolMix).mul(1 - FIELD_LOOK.dark), cold.mul(FIELD_LOOK.drain)));
 }
 
 /** The textures a tile's shapes are read from. */
@@ -140,8 +140,8 @@ interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors:
 /** How point `q` moves for a CSS px right (`x`) and down (`y`): m on the ground, px on the screen. */
 interface Jac { x: V2; y: V2 }
 
-/** Lays the shapes of tile `at` (its head's texel) on `col`, at point `q` (m or px), `jac` its moves a px. */
-function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac, col: THREE.Node<'vec3'>, fade: F, haze: F, u: MarkUniforms, s: Sources): void {
+/** Lays the shapes of tile `at` (its head's texel) on `colour`, at point `q` (m or px), `jac` its moves a px. */
+function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac, colour: THREE.Node<'vec3'>, fade: F, haze: F, u: MarkUniforms, s: Sources): void {
   const head = textureLoad(heads, at);
   const start = int(head.x), count = int(head.y);
   // (A run: the shapes of one polyline, laid as one: each pixel takes the strongest of them, so a translucent strip is
@@ -149,17 +149,17 @@ function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac
   const run: Run = { glow: float(0).toVar(), glowRgb: vec3(0).toVar(), casing: float(0).toVar(), cover: float(0).toVar(), rgb: vec3(0).toVar() };
   Loop({ start: int(0), end: count, type: 'int', condition: '<' }, ({ i }: { i: THREE.Node<'int'> }) => {
     const n = start.add(i), k = int(textureLoad(s.list.value, ivec2(n.mod(LIST_ROW), n.div(LIST_ROW))).x);
-    drawShape(k, q, jac, col, fade, haze, u, s, run);
+    drawShape(k, q, jac, colour, fade, haze, u, s, run);
   });
   // (A run cut by the tile's edge, its last shape in another tile, laid on here.)
-  col.assign(mix(mix(mix(col, run.glowRgb, run.glow), vec3(0), run.casing), run.rgb, run.cover));
+  colour.assign(mix(mix(mix(colour, run.glowRgb, run.glow), vec3(0), run.casing), run.rgb, run.cover));
 }
 
 /** A run's strongest glow (and its colour), casing and cover (and its colour) so far. */
 interface Run { glow: F; glowRgb: V3; casing: F; cover: F; rgb: V3 }
 
-/** Lays shape `k` on `col` at `q`. */
-function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'>, fade: F, haze: F, u: MarkUniforms, s: Sources, run: Run): void {
+/** Lays shape `k` on `colour` at `q`. */
+function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'vec3'>, fade: F, haze: F, u: MarkUniforms, s: Sources, run: Run): void {
   const x0 = k.mod(SHAPE_ROW).mul(TEXELS), y = k.div(SHAPE_ROW), at = (j: number) => textureLoad(s.shapes.value, ivec2(x0.add(j), y));
   // (Each read once, before any branch: a node first built inside a branch is declared there.)
   const t0 = at(0).toVar(), t1 = at(1).toVar(), t2 = at(2).toVar(), t3 = at(3).toVar(), t4 = at(4).toVar();
@@ -215,9 +215,9 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   run.rgb.assign(select(v.greaterThanEqual(run.cover), rgb, run.rgb)); run.cover.assign(max(run.cover, v));
   run.casing.assign(max(run.casing, c));
   If(goesOn.not(), () => {
-    col.assign(mix(col, run.glowRgb, run.glow));
-    col.assign(mix(col, vec3(0), run.casing));
-    col.assign(mix(col, run.rgb, run.cover));
+    colour.assign(mix(colour, run.glowRgb, run.glow));
+    colour.assign(mix(colour, vec3(0), run.casing));
+    colour.assign(mix(colour, run.rgb, run.cover));
     run.glow.assign(0); run.casing.assign(0); run.cover.assign(0);
   });
 }

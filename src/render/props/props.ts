@@ -7,7 +7,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import type { BurstPose } from '../../contract/snapshot';
 import type { PropPlace } from './propPlacement';
 import { FAR_FORCED } from '../farForced';
@@ -24,7 +24,7 @@ interface Piece { whole: THREE.InstancedMesh[]; wrecked: THREE.InstancedMesh[]; 
 export interface Props { group: THREE.Group; update(bursts: readonly BurstPose[], time: number): void; wrecked(): number; ready: Promise<void> }
 
 /** The props `places` from the kits under `dir` (`<kit>_kit.glb`), set on `groundAt`. */
-export function props(places: readonly PropPlace[], dir: string, groundAt: HeightFn): Props {
+export function createProps(places: readonly PropPlace[], dir: string, groundAt: HeightFn): Props {
   const group = new THREE.Group(), pieces = new Map<string, Piece>();
   group.name = 'props';
   // (Which props show their wreck now, as last drawn; changed only when a burst lands or the time goes back.)
@@ -33,7 +33,7 @@ export function props(places: readonly PropPlace[], dir: string, groundAt: Heigh
     const mine = places.filter(p => p.kit === kit);
     if (!mine.length) return;
     try {
-      const g = await gltfLoader().loadAsync(`${dir}/${kit}_kit.glb`);
+      const g = await createGltfLoader().loadAsync(`${dir}/${kit}_kit.glb`);
       for (const name of new Set(mine.map(p => p.piece))) {
         // (A piece's `_lod1` where its kit has one, the garden kit's: from the closest zoom, 150 m, it is all that reads.)
         // (Its card, the far level, when the page asks for the far levels: farForced.ts.)
@@ -86,8 +86,8 @@ function drawsOf(node: THREE.Object3D, matrices: readonly THREE.Matrix4[]): THRE
   node.traverse(o => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    const geo = m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld));
-    const d = new THREE.InstancedMesh(geo, m.material, matrices.length);
+    const geometry = m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld));
+    const d = new THREE.InstancedMesh(geometry, m.material, matrices.length);
     matrices.forEach((mx, i) => d.setMatrixAt(i, mx));
     d.castShadow = d.receiveShadow = true;
     d.computeBoundingSphere();

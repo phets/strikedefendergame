@@ -15,15 +15,15 @@ interface QuadLayer { mesh: THREE.InstancedMesh; tint: Float32Array; attr: THREE
 interface QuadLayerHow { isFlat?: boolean; count: number; order: number }
 
 /** A layer of at most `max` quads drawn with `material`, added to `scene`. */
-export function quadLayer(scene: THREE.Scene, max: number, material: THREE.Material, how: QuadLayerHow): QuadLayer {
-  const geo = new THREE.PlaneGeometry(1, 1);
-  if (how.isFlat) geo.rotateX(-Math.PI / 2);
+export function createQuadLayer(scene: THREE.Scene, max: number, material: THREE.Material, how: QuadLayerHow): QuadLayer {
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  if (how.isFlat) geometry.rotateX(-Math.PI / 2);
   const tint = new Float32Array(max * 4);
-  geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage));
-  const mesh = new THREE.InstancedMesh(geo, material, max);
+  geometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage));
+  const mesh = new THREE.InstancedMesh(geometry, material, max);
   mesh.frustumCulled = false;
   mesh.count = how.count;
   mesh.renderOrder = how.order;
   scene.add(mesh);
-  return { mesh, tint, attr: geo.getAttribute('aTint') as THREE.InstancedBufferAttribute };
+  return { mesh, tint, attr: geometry.getAttribute('aTint') as THREE.InstancedBufferAttribute };
 }

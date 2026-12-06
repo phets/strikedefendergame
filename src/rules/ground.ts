@@ -1,5 +1,5 @@
 /**
- * Our ground units (a video game's rules; the owner, 2026-11-26): bought with kill money and placed on prepared spots
+ * Our ground units (a video game's rules): bought with kill money and placed on prepared spots
  * (the mission's `spots`), at any time; from then on they fight by themselves and cannot be ordered. Each fires at the
  * nearest running enemy vehicle in its reach, at its own rate. An enemy vehicle that can fire on the ground and has one
  * of our units in its reach halts and fights it ("halt and fight", his choice): it stops, fires at the nearest at its
@@ -48,7 +48,7 @@ export const rowOf = (b: Balance, u: Unit): UnitRow => b.units!.find(r => r.id =
  * ground is 280 m: a house farther off holds no column). */
 export const PLACE_REACH = 300;
 
-/** The building places of a battle (the owner's paratroopers, 2026-11-28): of the area's places (the middles of the
+/** The building places of a battle (for the paratroopers): of the area's places (the middles of the
  * buildings near its roads: the area's houses.json, tools/bake/houses.ts), those within `reach` m of one of the battle's
  * routes, as building spots each named by its place's index (`h<k>`), so a battle and its picture name them alike. */
 export function placesNear(routes: readonly Route[], places: readonly (readonly [number, number, number?])[], reach: number): Spot[] {
@@ -59,8 +59,8 @@ export function placesNear(routes: readonly Route[], places: readonly (readonly 
   return out;
 }
 
-/** Where each team of a drop released over `aims` would land (the owner, 2026-11-28: "prohibiting drops that are
- * outside of building gliding distance"): for each aim in turn, the nearest free building place within its glide reach,
+/** Where each team of a drop released over `aims` would land (no drop outside a building's gliding distance): for each
+ * aim in turn, the nearest free building place within its glide reach,
  * less the drop's scatter so the team surely reaches it, not taken by a team before it; null when any team would find
  * none (the drop may not be released there). The page draws the same answer while a drop line is drawn. */
 export function dropPlan(s: Battle, b: Balance, aims: readonly XY[], drop: { glide: number }, scatter = 0): Spot[] | null {
@@ -69,7 +69,7 @@ export function dropPlan(s: Battle, b: Balance, aims: readonly XY[], drop: { gli
 }
 
 /** Each team's house for a drop over `aims`, as dropPlan chooses it, or null for a team that would find none: the
- * page marks that team on a refused line (the UI expert, 2026-11-28). */
+ * page marks that team on a refused line. */
 export function dropTargets(s: Battle, b: Balance, aims: readonly XY[], drop: { glide: number }, scatter = 0): (Spot | null)[] {
   const taken = new Set<string>(), reach = Math.max(0, drop.glide - scatter);
   return aims.map(p => {
@@ -84,8 +84,7 @@ export function dropTargets(s: Battle, b: Balance, aims: readonly XY[], drop: { 
   });
 }
 
-/** A paratroop team landing at `p` (the owner's paratroopers, 2026-11-28; nothing moves on the ground: all its movement
- * is under canopy): it glides to its planned house (`planned`, the drop's plan) if that is still free and within reach,
+/** A paratroop team landing at `p` (nothing moves on the ground: all its movement is under canopy): it glides to its planned house (`planned`, the drop's plan) if that is still free and within reach,
  * else to the nearest free building place within the drop's glide reach, and holds it from now as a unit of the drop's
  * row; or it comes down short of one and is lost (a white cloth where it fell, `chutes`). */
 export function landTeam(s: Battle, b: Balance, p: XY, drop: { row: string; glide: number }, planned?: string): void {
@@ -207,8 +206,8 @@ export function groundFire(s: Battle, b: Balance, place: (v: Vehicle) => XY, kno
   }
 }
 
-/** The vehicles' moves this step along their roads, as convoys (the owner, 2026-11-28: "Such crowding should only be
- * created artificially using the fixed emplacements"): no vehicle passes another on its road; each keeps at least
+/** The vehicles' moves this step along their roads, as convoys (crowding only at the fixed emplacements): no vehicle
+ * passes another on its road; each keeps at least
  * `column.gap` behind the one ahead while that one drives, and closes up to `column.jam` only behind one that is
  * stopped, then stops too, so a halt jams the column back from it. Only our emplacements stop a vehicle: fighting
  * one of our units (it stays), or the road's end at our position. A vehicle closer than its gap to the one ahead (it

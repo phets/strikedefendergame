@@ -80,11 +80,11 @@ export function fillAtlas(atlas: Atlas, raster: Raster): void {
 
 /** A cell's coverage (CELL × CELL, rows from the top) added to `atlas` as `key`'s distances; false when it is full. */
 function addCell(atlas: Atlas, key: string, alpha: Float32Array, advance = 1): boolean {
-  const data = atlas.texture.image.data as Uint8Array, cols = Math.floor(ATLAS_W / CELL), col = atlas.used % cols, row = Math.floor(atlas.used / cols);
+  const data = atlas.texture.image.data as Uint8Array, cols = Math.floor(ATLAS_W / CELL), column = atlas.used % cols, row = Math.floor(atlas.used / cols);
   if ((row + 1) * CELL > ATLAS_H) return false;
   const sdf = sdfOf(alpha, CELL, CELL, RADIUS);
-  for (let y = 0; y < CELL; y++) data.set(sdf.subarray(y * CELL, (y + 1) * CELL), (row * CELL + y) * ATLAS_W + col * CELL);
-  atlas.cells.set(key, { u0: (col * CELL) / ATLAS_W, v0: (row * CELL) / ATLAS_H, u1: ((col + 1) * CELL) / ATLAS_W, v1: ((row + 1) * CELL) / ATLAS_H, advance });
+  for (let y = 0; y < CELL; y++) data.set(sdf.subarray(y * CELL, (y + 1) * CELL), (row * CELL + y) * ATLAS_W + column * CELL);
+  atlas.cells.set(key, { u0: (column * CELL) / ATLAS_W, v0: (row * CELL) / ATLAS_H, u1: ((column + 1) * CELL) / ATLAS_W, v1: ((row + 1) * CELL) / ATLAS_H, advance });
   atlas.used++;
   atlas.texture.needsUpdate = true;
   return true;

@@ -42,7 +42,7 @@ export const offset = (at: XY, heading: number, along: number, across: number): 
 });
 
 /** A weapon's footprint length, m: a stick's from its spacing, a salvo's its radius, a point's 0. */
-export function sizeOf(p: Pattern): number {
+export function patternSizeOf(p: Pattern): number {
   switch (p.shape) {
     case 'stick': return (p.count - 1) * p.spacing;
     case 'salvo': return p.radius;
@@ -59,7 +59,7 @@ const CLICK_M = 3;
 export function layPattern(p: Pattern, start: XY, end: XY, approach: number): Laid {
   const d = Math.hypot(end.x - start.x, end.y - start.y);
   const heading = d < CLICK_M ? approach : Math.atan2(end.x - start.x, end.y - start.y);
-  return { start: { ...start }, heading, length: sizeOf(p) };
+  return { start: { ...start }, heading, length: patternSizeOf(p) };
 }
 
 /** A point evenly at random in a pillbox `length` long from `at` along `heading` and `width` wide: drawn in its

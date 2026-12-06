@@ -41,14 +41,14 @@ const NORMAL_STRENGTH = 1.0;
 /** The patch's heights as a mesh, three's axes, built in pieces (src/render/core/paced.ts): its heights set and its
  * normals made a stretch at a time. */
 export function* patchMeshInPieces(p: PatchFile, heights: Float32Array): Pieces<THREE.BufferGeometry> {
-  const n = p.heights.n, size = p.box.size, geo = new THREE.PlaneGeometry(size, size, n - 1, n - 1).rotateX(-Math.PI / 2);
-  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+  const n = p.heights.n, size = p.box.size, geometry = new THREE.PlaneGeometry(size, size, n - 1, n - 1).rotateX(-Math.PI / 2);
+  const pos = geometry.getAttribute('position') as THREE.BufferAttribute;
   // The plane's rows run from its far (north) edge; the heights' from the south.
   for (let r = 0; r < n; r++) { for (let c = 0; c < n; c++) pos.setY(r * n + c, heights[(n - 1 - r) * n + c]!); if (r % 128 === 127) yield; }
-  geo.translate(p.box.x0 + size / 2, 0, -(p.box.y0 + size / 2));
+  geometry.translate(p.box.x0 + size / 2, 0, -(p.box.y0 + size / 2));
   yield;
-  yield* vertexNormalsInPieces(geo, a => new THREE.BufferAttribute(a, 3));
-  return geo;
+  yield* vertexNormalsInPieces(geometry, a => new THREE.BufferAttribute(a, 3));
+  return geometry;
 }
 
 /** A strip of `layers` square images stacked top to bottom (one image file) as a texture array with its whole mip
@@ -144,7 +144,7 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   const color = layers.map(m => layerColor(m).mul(weight[m]!)).reduce((a, b) => a.add(b));
   const normal = layers.map(m => texture(arrays.normal, uvA(m)).depth(int(m)).rgb.mul(2).sub(1).mul(weight[m]!)).reduce((a, b) => a.add(b));
   const rough = layers.map(m => texture(arrays.roughness, uvA(m)).depth(int(m)).r.mul(weight[m]!)).reduce((a, b) => a.add(b));
-  const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
   const wild = groundLife(color, east, north);
   // From step 6b: the gardens' ground round the houses (lawns, yards, vegetable beds, orchard grass).
   // The distance to the nearest house's walls (the edges' signed distance), for the yards.
@@ -165,18 +165,18 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   // (The ground darkened at the houses' walls, a soft contact band CONTACT.width m wide down to CONTACT.dark: the village
   // study's C, the owner's pick of 2026-12-02.)
   const contact = mix(float(CONTACT.dark), float(1), smoothstep(float(0), float(CONTACT.width), houseDist));
-  mat.colorNode = (BATTLE_LOOK === 'painted' ? painted : cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground).mul(burnt).mul(contact);
+  material.colorNode = (BATTLE_LOOK === 'painted' ? painted : cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground).mul(burnt).mul(contact);
   // The water's roughness its own (its glint is its own light, waterLook.ts).
   // (No smoother than 0.7 elsewhere: at 0.35 the meadows mirrored the sun as a white glare looking toward it.)
-  mat.roughnessNode = hard ? mix(rough.clamp(0.7, 1), hard.rough, hard.wet) : rough.clamp(0.7, 1);
+  material.roughnessNode = hard ? mix(rough.clamp(0.7, 1), hard.rough, hard.wet) : rough.clamp(0.7, 1);
   // (The sky and the sun mirrored in the water, waterLook.ts; and where it is, for the reflections.)
-  if (hard) { mat.emissiveNode = hard.light; waterMaskOf.set(mat, hard.wet); }
+  if (hard) { material.emissiveNode = hard.light; waterMaskOf.set(material, hard.wet); }
   // The textures' normals (tangent space, the ground lying flat: x east, y north) tilting the mesh's own.
   let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(BATTLE_LOOK === 'painted' ? 0.15 : NORMAL_STRENGTH);
   // The fields' rows and furrows tilt the ground across them (the field's direction turned a right angle).
   // The fields' relief (rows, tracks, lodging: their slope east and north) tilts the ground against its rise.
   if (farm) tilt = tilt.add(vec3(farm.tilt.x.negate(), float(0), farm.tilt.y).mul(weight[1]!));
   if (hard) tilt = tilt.add(vec3(hard.tilt.x.negate(), float(0), hard.tilt.y));
-  mat.normalNode = transformNormalToView(normalize(normalWorldGeometry.add(tilt)));
-  return mat;
+  material.normalNode = transformNormalToView(normalize(normalWorldGeometry.add(tilt)));
+  return material;
 }

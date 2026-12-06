@@ -10,7 +10,7 @@ import type { Spot } from './ground';
 import { type Flight, flightAt, flightOf, flightTo } from './air';
 import type { AssetSpec, WeaponSpec } from './spec';
 import type { Battle, Vehicle } from './state';
-import { nearestVehicle, placeIn, typeOf, vehiclePlace } from './vehicles';
+import { nearestVehicle, placeAfter, typeOf, vehiclePlace } from './vehicles';
 import { dropHouses, isReady, pickedTargets, picksOf, refusingVehicle } from './refusal';
 
 /** An asset's approach for a click, rad (`approach`, degrees clockwise from north). */
@@ -50,7 +50,7 @@ export const hoverOf = (s: Battle, a: AssetSpec): Flight | null =>
   s.flights.find(f => f.asset === a.id && f.holdUntil !== undefined && s.time >= f.releaseAt && s.time < f.holdUntil) ?? null;
 
 /** Flight `f` hovering until `until` (game time, s): its leaving moved by as much. */
-function holdTo(f: Flight, until: number): void {
+function holdFlightUntil(f: Flight, until: number): void {
   f.endAt += until - (f.holdUntil ?? f.releaseAt);
   f.holdUntil = until;
 }
@@ -83,11 +83,11 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
   if (w.guided && a.pass) {
     const targets = pickedTargets(s, w, [start, ...more]);
     if (targets.some(v => !v)) return false;
-    const first = targets[0]!, g = w.guided, launchAt = s.time + g.lead, then = placeIn(s, s.cfg, first, g.lead);
+    const first = targets[0]!, g = w.guided, launchAt = s.time + g.lead, then = placeAfter(s, s.cfg, first, g.lead);
     let flight = hoverOf(s, a);
     const over = flight ? flightAt(flight, flight.releaseAt) : null;
     const far = (v: Vehicle) => { const p = vehiclePlace(s, v); return over ? Math.hypot(p.x - over.x, p.y - over.y) : 0; };
-    if (flight && targets.some(v => far(v!) > HOVER_REACH * g.standOff)) { holdTo(flight, s.time); flight = null; }
+    if (flight && targets.some(v => far(v!) > HOVER_REACH * g.standOff)) { holdFlightUntil(flight, s.time); flight = null; }
     if (flight) impactAt = launchAt + Math.max(...targets.map(v => far(v!))) / g.speed;
     else {
       const at = { x: then.x - Math.sin(laid.heading) * g.standOff, y: then.y - Math.cos(laid.heading) * g.standOff };
@@ -103,8 +103,8 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
     spent = targets.length;
     // It hovers while it has rounds left (until its hover is over), and stays until its last missile strikes.
     const left = (s.rounds[a.id]?.[w.id] ?? 0) - spent;
-    if (a.pass.hover && left > 0) holdTo(f, impactAt + a.pass.hover);
-    else if (f.holdUntil !== undefined) holdTo(f, Math.max(s.time, impactAt));
+    if (a.pass.hover && left > 0) holdFlightUntil(f, impactAt + a.pass.hover);
+    else if (f.holdUntil !== undefined) holdFlightUntil(f, Math.max(s.time, impactAt));
   } else {
     // A point weapon unguided takes the vehicle nearest the press (the owner's "one chosen vehicle").
     const target = w.pattern.shape === 'point' ? nearestVehicle(s, start) : null;

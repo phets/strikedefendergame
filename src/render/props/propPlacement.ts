@@ -76,7 +76,7 @@ export const STUBBLE = 6, PLOUGHED = 7;
 /** The farm kit's densities and spacings (its README's): bales a hectare, the baler's rows apart (m), a bale's
  * clearance from its field's edge (m); a field at work's share and its tractor's clearance; firewood's share; two bale
  * stacks' share; a barn yard's tractor's share. */
-export const FARM = { bales: [8, 15], rows: 22, edge: 5, atWork: 0.2, workEdge: 18, firewood: 0.85, stackTwo: 0.5, yardTractor: 0.8 } as const;
+export const FARM = { bales: [8, 15], rowsM: 22, edgeM: 5, atWork: 0.2, workEdgeM: 18, firewood: 0.85, stackTwo: 0.5, yardTractor: 0.8 } as const;
 /** The village kit's (its README's): cars' share of houses and two cars' share of those, sheds' share; a village's least
  * houses and its houses' greatest gap (m); a through road's least width (m) and its reach from the middle (m). */
 export const VILLAGE = { cars: 0.34, carsTwo: 0.3, sheds: 0.25, least: 12, gap: 45, through: 5, reach: 180 } as const;

@@ -46,18 +46,18 @@ export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => {
 /** The share of its speed a vehicle keeps afloat (the table's, else src/rules/water.ts WATER_SHARE). */
 const shareOf = (b: Balance): number => b.column.waterShare ?? WATER_SHARE;
 
-/** How far along its route vehicle `v` gets in `dt` s, slowed afloat (src/rules/water.ts) and, with the table's
+/** How far along its route vehicle `v` gets in `dtS` s, slowed afloat (src/rules/water.ts) and, with the table's
  * `column.climb`, on its route's climbs (src/rules/climb.ts); a nest, nowhere. */
-export function aheadIn(s: Battle, b: Balance, v: Vehicle, dt: number): number {
+export function alongAfter(s: Battle, b: Balance, v: Vehicle, dtS: number): number {
   if (v.at) return v.along;
-  const r = s.routes[v.route]!, o = { speed: driveSpeed(b, v), share: shareOf(b), dt };
+  const r = s.routes[v.route]!, o = { speed: driveSpeed(b, v), share: shareOf(b), dtS };
   const next = b.column.climb && r.zs ? advanceClimbing(r, v.along, { ...o, climb: b.column.climb }) : advance(r, v.along, o);
   // (Slowed through a crossing made for the game: src/rules/bridges.ts.)
-  return throughSlow(r, v.along, next, dt);
+  return throughSlow(r, v.along, next, dtS);
 }
 
 /** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
-export const numberOf = (v: Vehicle): number => { const col = Number(v.id.slice(1, v.id.indexOf('-'))); return (col % 9 + 1) * 100 + v.slot + 1; };
+export const tacticalNumberOf = (v: Vehicle): number => { const column = Number(v.id.slice(1, v.id.indexOf('-'))); return (column % 9 + 1) * 100 + v.slot + 1; };
 
 /** A vehicle's speed while it drives on the level, m/s: the column's, times its type's share and its wave's pace
  * (src/balance.json waves.pace). */
@@ -69,14 +69,14 @@ export function driveSpeed(b: Balance, v: Vehicle): number {
 /** Where a vehicle is (m, the area's frame) and its heading. */
 export const vehiclePlace = (s: Battle, v: Vehicle) => (v.at ? { x: v.at.x, y: v.at.y, heading: 0 } : placeAlong(s.routes[v.route]!, v.along));
 
-/** Where a player can tell a vehicle will be in `dt` s: placeIn, or, for one in smoke (src/rules/smoke.ts), where it is
+/** Where a player can tell a vehicle will be in `dtS` s: placeAfter, or, for one in smoke (src/rules/smoke.ts), where it is
  * now. */
-export const seenIn = (s: Battle, b: Balance, v: Vehicle, dt: number) => { const now = vehiclePlace(s, v); return isInSmoke(s, now) ? now : placeIn(s, b, v, dt); };
+export const seenPlaceAfter = (s: Battle, b: Balance, v: Vehicle, dtS: number) => { const now = vehiclePlace(s, v); return isInSmoke(s, now) ? now : placeAfter(s, b, v, dtS); };
 
-/** Where a vehicle will be in `dt` s at the column's speed if nothing stops it. */
-export const placeIn = (s: Battle, b: Balance, v: Vehicle, dt: number) => (v.at ? vehiclePlace(s, v) : placeAlong(s.routes[v.route]!, Math.min(s.routes[v.route]!.length, aheadIn(s, b, v, dt))));
+/** Where a vehicle will be in `dtS` s at the column's speed if nothing stops it. */
+export const placeAfter = (s: Battle, b: Balance, v: Vehicle, dtS: number) => (v.at ? vehiclePlace(s, v) : placeAlong(s.routes[v.route]!, Math.min(s.routes[v.route]!.length, alongAfter(s, b, v, dtS))));
 
-/** Each running vehicle on the map: where it is now and where it will be in `dt` s if nothing stops it. */
-export function vehiclesIn(s: Battle, b: Balance, dt: number): { now: XY; then: XY }[] {
-  return s.vehicles.filter(v => v.hp > 0 && aheadIn(s, b, v, dt) >= 0).map(v => { const n = vehiclePlace(s, { ...v, along: Math.max(0, v.along) }), t = placeIn(s, b, v, dt); return { now: { x: n.x, y: n.y }, then: { x: t.x, y: t.y } }; });
+/** Each running vehicle on the map: where it is now and where it will be in `dtS` s if nothing stops it. */
+export function vehiclesIn(s: Battle, b: Balance, dtS: number): { now: XY; then: XY }[] {
+  return s.vehicles.filter(v => v.hp > 0 && alongAfter(s, b, v, dtS) >= 0).map(v => { const n = vehiclePlace(s, { ...v, along: Math.max(0, v.along) }), t = placeAfter(s, b, v, dtS); return { now: { x: n.x, y: n.y }, then: { x: t.x, y: t.y } }; });
 }

@@ -1,11 +1,10 @@
 /**
- * The unit upgrade trees (a video game's rules; the owner's answers of 2026-11-28 and 2026-11-29): every unit type has
- * a standard upgrade, then a fork into two paths of up to PATH_NODES (two) nodes each, three upgrades in all (the
- * owner's correction of 2026-11-30). Bought between missions with the campaign
+ * The unit upgrade trees (a video game's rules): every unit type has a standard upgrade, then a fork into two paths of
+ * up to PATH_NODES (two) nodes each, three upgrades in all. Bought between missions with the campaign
  * currency, one node at a time: the standard first, then the first node of either path, which chooses that path for
  * the type (all its cards share it); each next node of the chosen path after the one before. The other path is closed
  * while one is chosen; a refit gives up the old path's nodes (the standard is kept) and restarts the other path at its
- * first node, at that node's price (the owner, 2026-11-30: "switching path restarts the new path at step 1"). A node sets
+ * first node, at that node's price. A node sets
  * figures on its unit's row (src/rules/upgrade.ts setIn) and may raise the unit's fielding price.
  *
  * The screen reads treeViewOf: the whole tree, each node's state, whether the next node and the refit can be paid.
@@ -44,14 +43,14 @@ export interface TreeView {
   chosen: 'a' | 'b' | null; refit: { to: 'a' | 'b'; price: number; canPay: boolean } | null;
 }
 
-/** The most nodes a path has after the standard (the owner, 2026-11-30: "two steps after the standard upgrade"). */
+/** The most nodes a path has after the standard. */
 export const PATH_NODES = 2;
 
 /** A tree with nothing bought. */
 const NO_TREE: TreeState = { standard: false, path: null, depth: 0 };
 
 /** The player's state of tree `t` (none bought when the progress has none). */
-export const stateOf = (g: Pick<Progress, 'trees'>, t: UnitTree): TreeState => g.trees?.[t.asset] ?? NO_TREE;
+export const treeStateOf = (g: Pick<Progress, 'trees'>, t: UnitTree): TreeState => g.trees?.[t.asset] ?? NO_TREE;
 
 /** The nodes owned in state `s` of tree `t`: the standard, then the chosen path's first `depth`. */
 function ownedNodes(t: UnitTree, s: TreeState): TreeNode[] {
@@ -90,7 +89,7 @@ export function treeViewOf(t: UnitTree, s: TreeState, money: number): TreeView {
 /** The progress after buying the next node of tree `t` on path `on` (the standard while it is not had, whatever
  * `on`): unchanged when there is none or the currency does not pay for it. */
 export function buyNode(g: Progress, t: UnitTree, on: 'a' | 'b'): Progress {
-  const s = stateOf(g, t), path = t.paths.find(p => p.id === on)!;
+  const s = treeStateOf(g, t), path = t.paths.find(p => p.id === on)!;
   const node = s.standard ? nextOn(s, path) : t.standard;
   if (!node || g.currency < node.price) return g;
   const after: TreeState = !s.standard ? { ...s, standard: true } : { standard: true, path: on, depth: s.path ? s.depth + 1 : 1 };
@@ -100,7 +99,7 @@ export function buyNode(g: Progress, t: UnitTree, on: 'a' | 'b'): Progress {
 /** The progress after refitting tree `t` to its other path, restarted at its first node: unchanged with no path
  * chosen, an other path with no node, or not enough currency. */
 export function refit(g: Progress, t: UnitTree): Progress {
-  const s = stateOf(g, t), price = refitPrice(t, s);
+  const s = treeStateOf(g, t), price = refitPrice(t, s);
   const to = t.paths.find(p => p.id !== s.path)!;
   if (!s.path || !to.nodes.length || g.currency < price) return g;
   return { ...g, currency: g.currency - price, trees: { ...g.trees, [t.asset]: { ...s, path: to.id, depth: 1 } } };
@@ -110,7 +109,7 @@ export function refit(g: Progress, t: UnitTree): Progress {
  * the tree's order, and the fielding price raised by its nodes'. */
 export function withTrees(b: Balance, trees: readonly UnitTree[], g: Pick<Progress, 'trees'>): Balance {
   const assets = b.assets.map(a => {
-    const t = trees.find(q => q.asset === a.id), owned = t ? ownedNodes(t, stateOf(g, t)) : [];
+    const t = trees.find(q => q.asset === a.id), owned = t ? ownedNodes(t, treeStateOf(g, t)) : [];
     const row = owned.reduce((r, q) => Object.entries(q.set ?? {}).reduce((s, [p, v]) => setIn(s, p, v), r), a);
     const raise = owned.reduce((n, q) => n + (q.fielding ?? 0), 0);
     return raise && row.price !== undefined ? { ...row, price: row.price + raise } : row;

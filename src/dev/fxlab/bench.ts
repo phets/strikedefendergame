@@ -8,7 +8,7 @@
  * - `at(age)`: one effect at the spot, played up to `age` s after it went off (a 60th of a second a frame) and held
  *   there (the contact sheets);
  * - `busy(n, every)`: `n` effects at once round the spot, again every `every` s, time running (the frame cost);
- * - `spot(x, y)`, `cam()`: where it plays, and the camera it is seen from.
+ * - `spot(x, y)`, `camera()`: where it plays, and the camera it is seen from.
  *
  * @module
  */
@@ -30,7 +30,7 @@ declare global {
       clear(): void;
       busy(n: number, every: number, spread?: number): void;
       spot(x: number, y: number): void;
-      cam(c: Partial<Snapshot['camera']>): void;
+      camera(c: Partial<Snapshot['camera']>): void;
       state(): unknown;
       gpuMs(): number | null;
     };
@@ -39,7 +39,7 @@ declare global {
 
 /** The bench, or null when the page does not ask for one; `heightAt` the drawn ground, `gpuMs` the view's last frame
  * GPU time. */
-export function fxBench(heightAt: HeightFn, gpuMs: () => number | null) {
+export function createFxBench(heightAt: HeightFn, gpuMs: () => number | null) {
   const name = new URLSearchParams(location.search).get('fxbench');
   if (!name) return null;
   const spot = { x: 0, y: 0, isSet: false };
@@ -55,7 +55,7 @@ export function fxBench(heightAt: HeightFn, gpuMs: () => number | null) {
     clear() { mode = 'at'; age = target = 0; hits = []; },
     busy(n, every, spread = 260) { Object.assign(busy, { n, every, spread, startedAt: performance.now(), next: BASE, k: 0 }); mode = 'busy'; hits = []; },
     spot(x, y) { Object.assign(spot, { x, y, isSet: true }); hits = mode === 'at' ? one() : hits; blank = 2; },
-    cam(c) { if (camera) Object.assign(camera, c); },
+    camera(c) { if (camera) Object.assign(camera, c); },
     state: () => ({ name, mode, age, target, hits: hits.length, spot, camera, time: now() }),
     gpuMs,
   };

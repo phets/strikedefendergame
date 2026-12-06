@@ -52,7 +52,7 @@ import { nearPart, tanksPart, tracksPart } from './world/minorParts';
  * round it). */
 export const GEISA = { x: 900, y: -4376 };
 /** The backdrop's half-width round the patch, m (the full-area measure's reaches further: lookScene). */
-const BACKDROP = 7000;
+const BACKDROP_M = 7000;
 /** The haze's colour (the sky near the horizon). */
 const HAZE = 0xb4c6d6;
 
@@ -170,7 +170,7 @@ interface LookScene {
 const MARK_MARGIN = 2000;
 
 /** The look's scene for step `s`, drawn by `renderer` (WebGPU, its KTX2 loader made). */
-export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): Promise<LookScene> {
+export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchStep): Promise<LookScene> {
   const at = s.place ?? DEFAULT_PLACE, urls = patchUrls(at);
   const p = await jsonOf<PatchFile>(urls.patchJson), n = p.heights.n;
   // The patch's middle: the sun's and the haze's centre, and the full-area measure's play box.
@@ -205,7 +205,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   const gridRaw = await gunzip(await (await fetch(urls.groundBin)).arrayBuffer());
   // (With the far ground, the backdrop only beyond its reach: under it, it showed through along long strips. With the
   // whole area's trees, out past the far ground's reach.)
-  scene.add(ground, await paced(backdrop(area, gridRaw, p, s.far ? reach - 120 : 0, s.area ? Math.max(11000, reach + 500) : BACKDROP), s.step));
+  scene.add(ground, await paced(backdrop(area, gridRaw, p, s.far ? reach - 120 : 0, s.area ? Math.max(11000, reach + 500) : BACKDROP_M), s.step));
   await s.step?.();
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
   sun.position.set(-3000, 4200, 1500);
@@ -270,9 +270,9 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     if (stage) await s.stage?.(stage, scene, camera, follow);
   }
   const { woods, stands, near, scorch, village } = world;
-  /** What changes with the camera before a frame from `cam`: the stands, the woods' bands, the hull's reach (past the
+  /** What changes with the camera before a frame from `viewer`: the stands, the woods' bands, the hull's reach (past the
    * stand-ins'), the near grass. */
-  const prepareFor = (cam: THREE.PerspectiveCamera) => { stands?.update(cam); if (woods) { woods.update(cam); hullFrom.value = woods.bands.standIn; } near?.update(cam); };
+  const prepareFor = (viewer: THREE.PerspectiveCamera) => { stands?.update(viewer); if (woods) { woods.update(viewer); hullFrom.value = woods.bands.standIn; } near?.update(viewer); };
   const draw = { render: async () => { prepareFor(camera); await drawn.render(); } };
   const inset = async (from: THREE.Camera, target: THREE.RenderTarget) => {
     // No shadow pass of its own (the cascades follow the main camera; a second set doubled the frame): the subject is

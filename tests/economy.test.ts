@@ -10,7 +10,7 @@ import { buy, shopOf, standsTaken } from '../src/rules/shop';
 import { isLost } from '../src/rules/refusal';
 import { newBattle, routesOf, waveMix } from '../src/rules/state';
 import { orderStrike } from '../src/rules/order';
-import { placeIn } from '../src/rules/vehicles';
+import { placeAfter } from '../src/rules/vehicles';
 import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import { play } from './support/bot';
@@ -37,7 +37,7 @@ describe('waves, money and the shop', () => {
     const s = newBattle([route], one, 1), arty = s.fleet.find(a => a.id === 'light')!;
     runFor(s, one, 30);
     // Where it will be when the salvo lands, at its wave's pace (the rules' own prediction).
-    const v = s.vehicles[0]!, p = placeIn(s, one, v, arty.weapon.toImpact);
+    const v = s.vehicles[0]!, p = placeAfter(s, one, v, arty.weapon.toImpact);
     const before = s.money;
     orderStrike(s, arty, arty.weapon, p, { x: p.x + 1, y: p.y });
     runFor(s, one, arty.weapon.toImpact + 1);

@@ -19,7 +19,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { attribute, positionLocal, sin, time, vec3 } from 'three/tsl';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import type { LoosePuff } from './smokeTypes';
 import type { HeightFn, MetresPerPx } from '../types';
 import type { DropPose, ClothPose, HeldPose, NestPose } from '../../contract/snapshot';
@@ -51,8 +51,8 @@ const files = { canopy: new URL('../../../packed/props/canopy.glb', import.meta.
 /** The paratroopers' models loaded into `scene`, on the drawn ground `groundAt` and the drawn roofs `roofAt` (a house's
  * highest roof point at a place, src/render/houses/roofTops.ts; none: the rules' roof, the map's top); `update` puts
  * them where the frame's drops, chutes and held houses are. */
-export async function paraDrop(scene: THREE.Scene, groundAt: HeightFn, roofAt: (x: number, y: number) => number | null = () => null) {
-  const [canopyFile, clothFile, kitFile, nestFile] = await Promise.all([gltfLoader().loadAsync(files.canopy), gltfLoader().loadAsync(files.cloth), gltfLoader().loadAsync(files.kit), gltfLoader().loadAsync(files.nest)]);
+export async function createParaDrop(scene: THREE.Scene, groundAt: HeightFn, roofAt: (x: number, y: number) => number | null = () => null) {
+  const [canopyFile, clothFile, kitFile, nestFile] = await Promise.all([createGltfLoader().loadAsync(files.canopy), createGltfLoader().loadAsync(files.cloth), createGltfLoader().loadAsync(files.kit), createGltfLoader().loadAsync(files.nest)]);
   const group = new THREE.Group();
   group.name = 'paraDrop';
   scene.add(group);
@@ -98,11 +98,11 @@ export async function paraDrop(scene: THREE.Scene, groundAt: HeightFn, roofAt: (
   };
   const self = {
     group,
-    /** The frame's drops, chutes and held houses at game time `t`, `perPx` the metres a px covers at a point (each kept
+    /** The frame's drops, chutes and held houses at game time `t`, `metresPerPx` the metres a px covers at a point (each kept
      * to its least size on the screen). */
-    update(drops: readonly DropPose[], lost: readonly ClothPose[], held: readonly HeldPose[], t: number, perPx: MetresPerPx, nests: readonly NestPose[] = []): void {
+    update(drops: readonly DropPose[], lost: readonly ClothPose[], held: readonly HeldPose[], t: number, metresPerPx: MetresPerPx, nests: readonly NestPose[] = []): void {
       canopies.begin();
-      for (const d of drops) if (t >= d.t0 && t < d.t1) { const o = canopies.take(d.id); glide(o, d, t); o.scale.multiplyScalar(Math.max(1, (LEAST.canopy * perPx(o.position.x, -o.position.z, o.position.y)) / (LEAST.canopySpan * LOOK.scale))); }
+      for (const d of drops) if (t >= d.t0 && t < d.t1) { const o = canopies.take(d.id); glide(o, d, t); o.scale.multiplyScalar(Math.max(1, (LEAST.canopy * metresPerPx(o.position.x, -o.position.z, o.position.y)) / (LEAST.canopySpan * LOOK.scale))); }
       canopies.end();
       // (What is drawn, for the checks: window.__look.para.)
       const first = group.children.find(o => o.visible && o.userData.kind === 'canopy');
@@ -114,7 +114,7 @@ export async function paraDrop(scene: THREE.Scene, groundAt: HeightFn, roofAt: (
         // (On the drawn ground, not the rules' heights, and CHUTE_LIFT over it.)
         g.position.set(c.x, groundAt(c.x, c.y) + CHUTE_LIFT, -c.y);
         g.rotation.set(0, -c.heading, 0);
-        g.scale.setScalar(Math.max(LOOK.scale, (LEAST.chute * perPx(c.x, c.y, 0)) / LEAST.chuteLength));
+        g.scale.setScalar(Math.max(LOOK.scale, (LEAST.chute * metresPerPx(c.x, c.y, 0)) / LEAST.chuteLength));
       }
       cloths.end();
       const cloth = group.children.find(o => o.visible && o.userData.kind === 'cloth');
@@ -124,7 +124,7 @@ export async function paraDrop(scene: THREE.Scene, groundAt: HeightFn, roofAt: (
         const g = kits.take(h.id);
         const roof = roofAt(h.box[0] ?? 0, h.box[1] ?? 0) ?? h.roof;
         placeKit(g, { ...h, roof, ground: groundAt(h.box[0] ?? 0, h.box[1] ?? 0) });
-        const flag = g.getObjectByName('flag')!, grow = Math.min(LEAST.flagMost, Math.max(1, (LEAST.flag * perPx(h.box[0] ?? 0, h.box[1] ?? 0, roof)) / (LEAST.flagHeight * LOOK.scale)));
+        const flag = g.getObjectByName('flag')!, grow = Math.min(LEAST.flagMost, Math.max(1, (LEAST.flag * metresPerPx(h.box[0] ?? 0, h.box[1] ?? 0, roof)) / (LEAST.flagHeight * LOOK.scale)));
         flag.scale.multiplyScalar(grow);
       }
       kits.end();
@@ -137,7 +137,7 @@ export async function paraDrop(scene: THREE.Scene, groundAt: HeightFn, roofAt: (
         placeKit(g, { ...h, roof, ground: groundAt(h.box[0] ?? 0, h.box[1] ?? 0) });
         // The set on the roof's middle, aimed out with the front wall; the flag a third of the way along the ridge
         // (beside the set, not hidden by it); each kept to its least size on the screen.
-        const [cx = 0, cy = 0, hx = 1, hy = 1, c = 1, sn = 0] = h.box, long = hx >= hy, along = long ? { x: c, y: sn } : { x: -sn, y: c }, mpp = perPx(cx, cy, roof);
+        const [cx = 0, cy = 0, hx = 1, hy = 1, c = 1, sn = 0] = h.box, long = hx >= hy, along = long ? { x: c, y: sn } : { x: -sn, y: c }, mpp = metresPerPx(cx, cy, roof);
         const flag = g.getObjectByName('flag')!, sam = g.getObjectByName('sam')!, half = (long ? hx : hy) * 0.35;
         flag.position.set(cx + along.x * half, roof, -(cy + along.y * half));
         flag.scale.multiplyScalar(Math.min(NEST_LEAST.flagMost, Math.max(1, (NEST_LEAST.flag * mpp) / (LEAST.flagHeight * LOOK.scale))));

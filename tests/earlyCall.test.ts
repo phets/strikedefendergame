@@ -11,7 +11,7 @@ import type { Battle } from '../src/rules/state';
 import { STEP } from '../src/rules/clock';
 import { chase, DARE_SAFE_M } from './support/bot';
 import { callEarly, earlyBonus, EARLY_MIN_S, isCallOpen } from '../src/rules/earlyCall';
-import { starsOf } from '../src/rules/stars';
+import { metStarsOf } from '../src/rules/stars';
 import { newTally, watch, type Tally } from '../src/rules/tally';
 import { straightRoute } from './support/battle';
 
@@ -107,7 +107,7 @@ describe('the stars early and overlap', () => {
     expect(s.called).toEqual([0, 1, 2]);
     expect(t.early).toBe(3);
     expect(t.overlap).toBe(1);
-    expect(starsOf(t, [{ is: 'early', n: 3 }, { is: 'early', n: 4 }, { is: 'overlap', n: 2 }])).toEqual([true, false, false]);
+    expect(metStarsOf(t, [{ is: 'early', n: 3 }, { is: 'early', n: 4 }, { is: 'overlap', n: 2 }])).toEqual([true, false, false]);
   });
 
   it('overlap: the most waves running past their entry at once, kept after they are gone', () => {
@@ -122,7 +122,7 @@ describe('the stars early and overlap', () => {
     clearField(s);
     runTo(s, T, 90, t);
     expect(t.overlap).toBe(3);
-    expect(starsOf(t, [{ is: 'overlap', n: 3 }, { is: 'overlap', n: 4 }])).toEqual([true, false]);
+    expect(metStarsOf(t, [{ is: 'overlap', n: 3 }, { is: 'overlap', n: 4 }])).toEqual([true, false]);
   });
 });
 

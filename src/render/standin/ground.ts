@@ -19,28 +19,28 @@ const STRIDE = 2;
 /** The area's ground as a mesh in three's frame. */
 export function groundMesh(area: Area): THREE.Mesh {
   const g = area.grid, nx = Math.floor((g.nx - 1) / STRIDE) + 1, ny = Math.floor((g.ny - 1) / STRIDE) + 1;
-  const pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), c = new THREE.Color();
+  const pos = new Float32Array(nx * ny * 3), colour = new Float32Array(nx * ny * 3), c = new THREE.Color();
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const k = j * nx + i, x = g.x0 + i * STRIDE * g.step, y = g.y0 + j * STRIDE * g.step;
       pos[3 * k] = x; pos[3 * k + 1] = area.heights[j * STRIDE * g.nx + i * STRIDE]!; pos[3 * k + 2] = -y;
       c.setHex(CLASS_COLOUR[area.classAt(x, y) ?? LAND.grass] ?? CLASS_COLOUR[LAND.grass]!, THREE.SRGBColorSpace);
-      col[3 * k] = c.r; col[3 * k + 1] = c.g; col[3 * k + 2] = c.b;
+      colour[3 * k] = c.r; colour[3 * k + 1] = c.g; colour[3 * k + 2] = c.b;
     }
   }
-  const idx = new Uint32Array((nx - 1) * (ny - 1) * 6);
+  const index = new Uint32Array((nx - 1) * (ny - 1) * 6);
   let n = 0;
   for (let j = 0; j < ny - 1; j++) {
     for (let i = 0; i < nx - 1; i++) {
       const a = j * nx + i, b = a + 1, d = a + nx, e = d + 1;
       // Wound to face up in three's frame (north is −z).
-      idx.set([a, b, d, b, e, d], n); n += 6;
+      index.set([a, b, d, b, e, d], n); n += 6;
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setIndex(new THREE.BufferAttribute(idx, 1));
-  geo.computeVertexNormals();
-  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }));
 }

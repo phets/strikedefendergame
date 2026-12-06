@@ -71,8 +71,9 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     (R15 split out `render/snapshot.ts`, a re-export, and the stand-in's `render/standin/view.ts`).
   - The `strike:*` window events are typed in `src/contract/events.ts`: send with `emitStrike`, listen with
     `onStrike`. A new event gets its row in `StrikeEvents` first.
-  - Not done: the other renames the review lists (`holdTo`, `lookBalance`, `numberOf`, `placeIn`, `seenIn`), the
-    near-miss event still in `src/render/nearMiss.ts`, and `src/balance.json`'s `about_units` still naming
+  - Renamed in Wave 4 (2026-12-06): `holdTo` → `holdFlightUntil`, `lookBalance` → `balanceForLook`, `numberOf` →
+    `tacticalNumberOf`, `placeIn` → `placeAfter`, `seenIn` → `seenPlaceAfter`, `aheadIn` → `alongAfter`; `dt` → `dtS`.
+  - Not done: the near-miss event still in `src/render/nearMiss.ts`, and `src/balance.json`'s `about_units` still naming
     `src/rules/battle.ts dropHouses` (now `refusal.ts`).
   - C19 (this PR) checks the data as it is read:
     - `loadBalance` (`spec.ts`) and `loadMission`/`loadChapter`/`loadOuter`/`loadTrees` (`src/rules/dataFiles.ts`), on

@@ -8,19 +8,19 @@
 
 import * as THREE from 'three/webgpu';
 import { paced } from '../../core/paced';
-import { gltfLoader } from '../../core/ktx2';
+import { createGltfLoader } from '../../core/ktx2';
 import { textFlag } from '../../core/flags';
 import { REACH as FAR_REACH, farHeight } from '../../ground/farGround';
-import { footprintsAround, footprintsIn, townOf, village } from '../../houses/village';
-import { collapseLook, houseCollapses, type HouseCollapses } from '../../destruction/collapse';
+import { footprintsAround, footprintsIn, townOf, createVillage } from '../../houses/village';
+import { collapseLook, createHouseCollapses, type HouseCollapses } from '../../destruction/collapse';
 import { propPlan } from '../../props/propPlan';
 import { driveRibbons } from '../../houses/driveRibbons';
 import { drivesOf, openHedges } from '../../houses/drives';
-import { props as propsLayer, type Props } from '../../props/props';
+import { createProps as propsLayer, type Props } from '../../props/props';
 import { summit } from '../../houses/summit';
 import { isReplaced, landmarkSet } from '../../houses/landmarkSet';
 import { AREA_SPECIALS } from '../../areaSpecials';
-import { landmarkFalls, landmarksOver, type Fallable, type LandmarkFalls } from '../../destruction/landmarkFall';
+import { createLandmarkFalls, landmarksOver, type Fallable, type LandmarkFalls } from '../../destruction/landmarkFall';
 import { landmarkBakes } from '../../destruction/landmarkBakes';
 import { KIT } from '../../destruction/ruinPlan';
 import { hedgesInPieces } from '../../houses/gardens';
@@ -128,7 +128,7 @@ export const villagePart: WorldPart = {
     const buildings = { bin: new Float32Array((await bytesOf(urls.buildingsBin)).buffer), json };
     const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(urls.buildingsBin)).buffer), json, { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2, reach: Math.min(reach, FAR_REACH) }, p.box, farAt), groundAt: farAt } : undefined;
     await s.step?.();
-    const v = await village(renderer, fp, { trim: new URL('../../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town, s.step);
+    const v = await createVillage(renderer, fp, { trim: new URL('../../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town, s.step);
     // The yards' drives to the roads, and the hedges opened where a drive, a road or a farm track crosses them (drives.ts).
     const drives = drivesOf(fp, roadEdge), hedgeBin = openHedges(new Float32Array((await bytesOf(urls.hedges)).buffer), drives, roadEdge);
     const hg = await paced(hedgesInPieces(hedgeBin), s.step);
@@ -139,7 +139,7 @@ export const villagePart: WorldPart = {
     if (setPlaced) v.group.add(setPlaced.group);
     const ringOf = (r: ArrayLike<number>) => Array.from({ length: r.length / 2 }, (_, k) => [r[2 * k]!, r[2 * k + 1]!] as [number, number]);
     // (The rubble kit, a fallen landmark's ruin and a big house's heap heaped from; without it, mounds alone, warned.)
-    const kit = await gltfLoader().loadAsync(RUBBLE_KIT).then(g => KIT.map(name => (g.scene.getObjectByName(name) as THREE.Mesh | undefined)?.geometry ?? (g.scene.getObjectByName(name)?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined)?.geometry).filter((q): q is THREE.BufferGeometry => !!q)).then(k => (k.length === KIT.length ? k : undefined)).catch(e => { console.warn(`the rubble kit did not load, the ruins left bare: ${String(e)}`); return undefined; });
+    const kit = await createGltfLoader().loadAsync(RUBBLE_KIT).then(g => KIT.map(name => (g.scene.getObjectByName(name) as THREE.Mesh | undefined)?.geometry ?? (g.scene.getObjectByName(name)?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined)?.geometry).filter((q): q is THREE.BufferGeometry => !!q)).then(k => (k.length === KIT.length ? k : undefined)).catch(e => { console.warn(`the rubble kit did not load, the ruins left bare: ${String(e)}`); return undefined; });
     // The landmarks' falls (landmarkFall.ts; their own collapses where 3D Models baked one, landmarkBakes.ts): the
     // village's landmark (Geisa's church, its footprint the town's ring), each of the summit's structures (by its box) and
     // a patch's set (Sankt Andreasberg's). The battle fells them (lookView.ts); `window.__landmarks` fells one too.
@@ -148,7 +148,7 @@ export const villagePart: WorldPart = {
     if (fallable.length) {
       // (Their ruins heaped from the rubble kit loaded above; a mound alone if it did not load.)
       const core = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.36, 0.33, 0.3), roughness: 0.95, metalness: 0 });
-      falls = landmarkFalls(fallable, bilinear, kit, { make: g => landmarkBakes(at.patch, LANDMARK_DIR, fallable, g, core), core });
+      falls = createLandmarkFalls(fallable, bilinear, kit, { make: g => landmarkBakes(at.patch, LANDMARK_DIR, fallable, g, core), core });
       scene.add(falls.group);
       const f = falls;
       (globalThis as unknown as { __landmarks: unknown }).__landmarks = { names: f.names, fall: (name: string) => f.fall(name, lastTime), at: (t: number | null) => f.at(t), over: () => [...landmarkOf] };
@@ -189,7 +189,7 @@ export const villagePart: WorldPart = {
       middles.set(k, at);
       return at;
     };
-    collapses = houseCollapses(COLLAPSE_DIR, collapseLook(v.trim, v.sheet, kit), k => byIndex.get(k) ?? null, v.hide, bilinear, v.paintOf);
+    collapses = createHouseCollapses(COLLAPSE_DIR, collapseLook(v.trim, v.sheet, kit), k => byIndex.get(k) ?? null, v.hide, bilinear, v.paintOf);
     // The farm and village kits at their real densities (propPlan.ts): from the patch's fields, roads, houses and
     // gardens, the same every battle.
     if (!OFF_PROPS) {

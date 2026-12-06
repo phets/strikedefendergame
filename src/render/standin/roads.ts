@@ -19,7 +19,7 @@ const LIFT = 1.5;
 
 /** The area's roads as one mesh. */
 export function roadsMesh(area: Area): THREE.Mesh {
-  const pos: number[] = [], col: number[] = [], idx: number[] = [], c = new THREE.Color();
+  const pos: number[] = [], colour: number[] = [], index: number[] = [], c = new THREE.Color();
   for (const r of area.roads) {
     const look = LOOK[r.kind] ?? LOOK.minor, half = look.width / 2;
     c.setHex(look.colour, THREE.SRGBColorSpace);
@@ -28,14 +28,14 @@ export function roadsMesh(area: Area): THREE.Mesh {
       const nx = (-(by - ay) / len) * half, ny = ((bx - ax) / len) * half, steps = Math.max(1, Math.ceil(len / look.step));
       for (let s = 0; s <= steps; s++) {
         const x = ax + ((bx - ax) * s) / steps, y = ay + ((by - ay) * s) / steps, base = pos.length / 3;
-        for (const side of [-1, 1]) { const px = x + nx * side, py = y + ny * side; pos.push(px, area.heightAt(px, py) + LIFT, -py); col.push(c.r, c.g, c.b); }
-        if (s > 0) idx.push(base - 2, base, base - 1, base - 1, base, base + 1);
+        for (const side of [-1, 1]) { const px = x + nx * side, py = y + ny * side; pos.push(px, area.heightAt(px, py) + LIFT, -py); colour.push(c.r, c.g, c.b); }
+        if (s > 0) index.push(base - 2, base, base - 1, base - 1, base, base + 1);
       }
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(idx);
-  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
+  geometry.setIndex(index);
+  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
 }

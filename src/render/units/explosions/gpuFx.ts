@@ -21,7 +21,7 @@ type N<T extends string = 'float'> = THREE.Node<T>;
 /** What a layer's vertex function is given: the particle's index (0 … count − 1), its effect's seed (0 to 1) and
  * scale (the fireball's width, m), the effect's age, s, where it went off (three's frame), a random number per channel
  * `k`, the game time, s, and the share of its sparks drawn (`busy`: fewer in a carpet's many blasts). */
-interface Particle { pid: N; seed: N; scale: N; age: N; origin: N<'vec3'>; rnd(k: number): N; time: N; busy: N; wet: N }
+interface Particle { pid: N; seed: N; scale: N; age: N; origin: N<'vec3'>; random(k: number): N; time: N; busy: N; wet: N }
 /** Where a particle is and how it is drawn: its centre (or a streak's head) in three's frame, its width, m, its life
  * share (drawn while 0 ≤ life < 1), a streak's tail (a streak is drawn from it to `at`), its turn on the screen, rad, and
  * four numbers for the fragment. */
@@ -61,7 +61,7 @@ const fxTime = uniform(0), fxPerPx = uniform(0.001);
  * (-0.55, 0.75)) round to where the scene's sun is on the screen this frame. A card turned by it (and a small jitter of
  * its own) is lit from the real sun and turns with the world as the camera goes round it: turned by a fixed angle on the
  * screen, its baked light and its rolling stood still while the ground turned, and the eye read the smoke turning the
- * other way (the owner, 2026-11-30). */
+ * other way. */
 export const fxSunTurn = uniform(0);
 /** The bake's light on the card, as an angle (atan2 of its up and right shares). */
 const BAKED_LIGHT = Math.atan2(0.75, -0.55);
@@ -91,12 +91,11 @@ export function setFxFrame(time: number, camera: THREE.PerspectiveCamera, viewH:
 
 /** How much of a card is left where it meets what stands behind it: 0 where the scene's depth is at the card's, 1 a
  * quarter of its width `w` (m) in front, so a card cut by a wood or a roof fades into it instead of a hard, stepped
- * edge (the owner's shots of 2026-11-30). `depth`: the card's own distance from the camera, m. */
+ * edge. `depth`: the card's own distance from the camera, m. */
 export function softAgainstScene(depth: N, w: N): N {
   const behind = viewportLinearDepth.mul(cameraFar.sub(cameraNear)).add(cameraNear);
   // (And faded out as it comes within about one and a half of its widths of the camera: a low camera behind a column
-  // looked up through its nearest cards, each a disc wider than the screen's top, their round edges showing, the lead's
-  // low orbit views of 2026-11-30.)
+  // looked up through its nearest cards, each a disc wider than the screen's top, their round edges showing.)
   return smoothstep(float(0), max(w.mul(0.25), 0.5), behind.sub(depth)).mul(smoothstep(w.mul(0.6), w.mul(1.6), depth));
 }
 
@@ -104,12 +103,12 @@ export function softAgainstScene(depth: N, w: N): N {
  * share of its sparks drawn. */
 export interface FxSpot { x: number; y: number; z: number; t: number; seed: number; scale: number; sparks: number; wet?: number }
 
-/** Premultiplied blending (One, OneMinusSrcAlpha) on `mat`: light adds with a coverage of 0, soot covers. */
-export function premultiplied<T extends THREE.Material>(mat: T): T {
-  mat.blending = THREE.CustomBlending;
-  mat.blendSrc = THREE.OneFactor; mat.blendDst = THREE.OneMinusSrcAlphaFactor;
-  mat.blendSrcAlpha = THREE.OneFactor; mat.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
-  return mat;
+/** Premultiplied blending (One, OneMinusSrcAlpha) on `material`: light adds with a coverage of 0, soot covers. */
+export function premultiplied<T extends THREE.Material>(material: T): T {
+  material.blending = THREE.CustomBlending;
+  material.blendSrc = THREE.OneFactor; material.blendDst = THREE.OneMinusSrcAlphaFactor;
+  material.blendSrcAlpha = THREE.OneFactor; material.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+  return material;
 }
 
 /** The effect materials' glare light: what postChain.ts's scene pass writes to its `glow` attachment for each (vec4:
@@ -118,16 +117,16 @@ export const glowOf = new WeakMap<THREE.Material, THREE.Node<'vec4'>>();
 
 /** Quads, one per particle, `n` particles, each knowing its index (`pid`). */
 function quadGeometry(n: number): THREE.InstancedBufferGeometry {
-  const pos = new Float32Array(n * 4 * 3), pid = new Float32Array(n * 4), idx: number[] = [];
+  const pos = new Float32Array(n * 4 * 3), pid = new Float32Array(n * 4), index: number[] = [];
   for (let k = 0; k < n; k++) {
     for (let c = 0; c < 4; c++) { pos[(k * 4 + c) * 3] = c & 1 ? 1 : -1; pos[(k * 4 + c) * 3 + 1] = c & 2 ? 1 : -1; pid[k * 4 + c] = k; }
-    idx.push(k * 4, k * 4 + 1, k * 4 + 3, k * 4, k * 4 + 3, k * 4 + 2);
+    index.push(k * 4, k * 4 + 1, k * 4 + 3, k * 4, k * 4 + 3, k * 4 + 2);
   }
-  const geo = new THREE.InstancedBufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('pid', new THREE.BufferAttribute(pid, 1));
-  geo.setIndex(idx);
-  return geo;
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geometry.setAttribute('pid', new THREE.BufferAttribute(pid, 1));
+  geometry.setIndex(index);
+  return geometry;
 }
 
 /** The vertex stage of `spec`: each particle placed from its effect (instance attributes aFx, aFx2) and its index. */
@@ -136,8 +135,8 @@ function vertexOf(spec: ParticleSpec, vQ: N<'vec2'>, vLife: N, vData: N<'vec4'>,
     const a = attribute<'vec4'>('aFx', 'vec4'), b = attribute<'vec4'>('aFx2', 'vec4'), id = attribute<'float'>('pid', 'float');
     const corner = positionGeometry.xy;
     const seed = b.x, scale = b.y, busy = b.z, age = fxTime.sub(a.w);
-    const rnd = (k: number) => fract(sin(id.mul(12.9898).add(seed.mul(78.233)).add(k * 37.719)).mul(43758.5453));
-    const p = spec.vertex({ pid: id, seed, scale, age, origin: a.xyz, rnd, time: fxTime, busy, wet: b.w });
+    const random = (k: number) => fract(sin(id.mul(12.9898).add(seed.mul(78.233)).add(k * 37.719)).mul(43758.5453));
+    const p = spec.vertex({ pid: id, seed, scale, age, origin: a.xyz, random, time: fxTime, busy, wet: b.w });
     vWet.assign(b.w);
     let alive = p.life.greaterThanEqual(0).and(p.life.lessThan(1)).and(age.greaterThanEqual(0));
     if (spec.thins) alive = alive.and(id.lessThan(fxShare.mul(spec.count)));
@@ -167,26 +166,26 @@ function vertexOf(spec: ParticleSpec, vQ: N<'vec2'>, vLife: N, vData: N<'vec4'>,
 }
 
 /** A layer of particles from `spec`, added to `scene`. `place(effects, time)` puts the effects of this frame. */
-export function particleLayer(scene: THREE.Scene, spec: ParticleSpec) {
-  const geo = quadGeometry(spec.count);
+export function createParticleLayer(scene: THREE.Scene, spec: ParticleSpec) {
+  const geometry = quadGeometry(spec.count);
   const fxA = new Float32Array(MAX_FX * 4), fxB = new Float32Array(MAX_FX * 4);
   const attrA = new THREE.InstancedBufferAttribute(fxA, 4).setUsage(THREE.DynamicDrawUsage), attrB = new THREE.InstancedBufferAttribute(fxB, 4).setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('aFx', attrA);
-  geo.setAttribute('aFx2', attrB);
-  geo.instanceCount = 1;
+  geometry.setAttribute('aFx', attrA);
+  geometry.setAttribute('aFx2', attrB);
+  geometry.instanceCount = 1;
   fxA[1] = -1e5; fxA[3] = -1e9;
 
-  const mat = premultiplied(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  const material = premultiplied(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }));
   const vQ = varyingProperty('vec2', 'vFxQ'), vLife = varyingProperty('float', 'vFxLife'), vData = varyingProperty('vec4', 'vFxData'), vSoft = varyingProperty('vec2', 'vFxSoft'), vWet = varyingProperty('float', 'vFxWet');
-  mat.vertexNode = vertexOf(spec, vQ, vLife, vData, vSoft, vWet);
+  material.vertexNode = vertexOf(spec, vQ, vLife, vData, vSoft, vWet);
   const shade = spec.fragment({ q: vQ, life: vLife, data: vData, wet: vWet });
   // (A streak, its width 0 here, is not faded: a spark is thin, its edge never a cut.)
   const fade = select(vSoft.y.greaterThan(0), softAgainstScene(vSoft.x, vSoft.y), float(1));
   const soft = <T extends N<'float'> | N<'vec3'>>(v: T): T => (spec.soft === false ? v : (v.mul(fade) as T));
-  mat.colorNode = soft(shade.rgb);
-  mat.opacityNode = soft(shade.a);
-  glowOf.set(mat, vec4(soft(shade.glow ?? vec3(0)), soft(shade.a)));
-  const mesh = new THREE.Mesh(geo, mat);
+  material.colorNode = soft(shade.rgb);
+  material.opacityNode = soft(shade.a);
+  glowOf.set(material, vec4(soft(shade.glow ?? vec3(0)), soft(shade.a)));
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = spec.order ?? 8;
   scene.add(mesh);
@@ -207,10 +206,10 @@ export function particleLayer(scene: THREE.Scene, spec: ParticleSpec) {
       }
       // (One unseen effect kept while there are none, so the warm-up builds the pipeline and nothing is drawn.)
       if (m === 0) { fxA[1] = -1e5; fxA[3] = -1e9; }
-      geo.instanceCount = Math.max(1, m);
+      geometry.instanceCount = Math.max(1, m);
       attrA.needsUpdate = attrB.needsUpdate = true;
     },
-    dispose() { scene.remove(mesh); geo.dispose(); mat.dispose(); },
+    dispose() { scene.remove(mesh); geometry.dispose(); material.dispose(); },
   };
 }
 

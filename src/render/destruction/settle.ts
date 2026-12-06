@@ -20,7 +20,7 @@ export function settledMesh(m: THREE.SkinnedMesh): THREE.Mesh {
   m.updateMatrixWorld(true);
   for (const b of m.skeleton.bones) b.updateWorldMatrix(true, false);
   m.skeleton.update();
-  const geo = m.geometry, pos = geo.getAttribute('position'), nor = geo.getAttribute('normal'), bone = geo.getAttribute('skinIndex');
+  const geometry = m.geometry, pos = geometry.getAttribute('position'), nor = geometry.getAttribute('normal'), bone = geometry.getAttribute('skinIndex');
   const out = new Float32Array(3 * pos.count), normals = nor ? new Float32Array(3 * pos.count) : null, v = new THREE.Vector3(), n = new THREE.Vector3();
   // (Each bone's whole move, in the mesh's own frame: unbound, posed, bound again; and its turn for the normals.)
   const moves = new Map<number, { at: THREE.Matrix4; turn: THREE.Matrix3 }>(), posed = new THREE.Matrix4();
@@ -42,9 +42,9 @@ export function settledMesh(m: THREE.SkinnedMesh): THREE.Mesh {
   const still = new THREE.BufferGeometry();
   still.setAttribute('position', new THREE.BufferAttribute(out, 3));
   if (normals) still.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  const uv = geo.getAttribute('uv');
+  const uv = geometry.getAttribute('uv');
   if (uv) still.setAttribute('uv', uv);
-  if (geo.index) still.setIndex(geo.index);
+  if (geometry.index) still.setIndex(geometry.index);
   still.computeBoundingSphere();
   const mesh = new THREE.Mesh(still, m.material);
   mesh.position.copy(m.position);

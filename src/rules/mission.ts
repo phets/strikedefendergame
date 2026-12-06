@@ -55,7 +55,7 @@ export interface Mission {
   /** Its entries from the sea, by name: the beach each lands at (m, the area's frame; src/rules/water.ts). Only
    * amphibious types come in at them. */
   landings?: Record<string, [number, number]>;
-  /** Its destructible bridges (src/rules/bridges.ts; the owner, 2026-12-01): each one's span, hit points and the point
+  /** Its destructible bridges (src/rules/bridges.ts): each one's span, hit points and the point
    * on the next crossing its detours go by. */
   bridges?: BridgeSpec[];
   /** When the first wave comes and the time between waves, s; the waves in order; a wave's money when it differs;
@@ -70,11 +70,10 @@ export interface Mission {
   /** The hi-fi patch it is played on, of its chapter's area (the chapter's `patch` when absent): a chapter may spread
    * its missions over more than one (Lübeck Bay: the Trave mouth and the Herrenbrücke). */
   patch?: string;
-  /** The star conditions shown, in order (two under the owner's choice `winIsFirst`, src/rules/chapter.ts: the win is
+  /** The star conditions shown, in order (two under `winIsFirst`, src/rules/chapter.ts: the win is
    * the first star, these the second and third). */
   stars: Condition[];
-  /** `pending`: its radio lines wait for the sound push (the owner, 2026-11-30: all sound parked until he takes the
-   * voice subscription and records them in one go); its calls are silent until then, and the voices test lists them
+  /** `pending`: its radio lines wait to be recorded; its calls are silent until then, and the voices test lists them
    * as owed. The lines' words come from its `spoken` and `spokenAt`. */
   voice?: 'pending';
   /** The fewest building places for paratroopers its routes must pass, when fewer than the usual (tests/mission.test.ts),
@@ -83,13 +82,13 @@ export interface Mission {
   /** What a win pays, every run, and each star (the chapter's when absent; src/rules/progress.ts `payOf`). */
   pay?: { win: number; star: number };
   /** The node of the units' trees (its id in src/missions/trees.json) its last star is balanced against: out of reach
-   * for most players without it (tests/thirdStar.test.ts). None: the last star needs no upgrade (the owner, 2026-11-30,
-   * of the thrift stars: "Keep thrift, no upgrade"). */
+   * for most players without it (tests/thirdStar.test.ts). None: the last star needs no upgrade (as the thrift
+   * stars). */
   thirdStarNeeds?: string;
 }
 
 /** The waves as the battle reads them: the mission's mixes, and none past its last (a slow player is not fed an
- * endless tail: the lead's ruling, 2026-11-28). */
+ * endless tail). */
 function wavesOf(b: Balance, m: Mission): WavesSpec {
   const w = m.waves;
   return { first: w.first, every: w.every, before: w.list.map(q => q.before ?? w.every), mixes: w.list.map(q => q.mix), growth: [], bonus: w.bonus ?? b.waves?.bonus ?? 0,

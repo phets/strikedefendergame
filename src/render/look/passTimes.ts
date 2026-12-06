@@ -27,7 +27,7 @@ const frameOf = (uid: string) => Number(uid.slice(uid.lastIndexOf(':f') + 2));
 
 /** Times per pass for `renderer`: install() once; times() the newest frame resolved (after resolveTimestampsAsync), or
  * null when the read-back held nothing new. */
-export function passTimer(renderer: THREE.WebGPURenderer): { install(): void; times(): PassTimes | null } {
+export function createPassTimer(renderer: THREE.WebGPURenderer): { install(): void; times(): PassTimes | null } {
   /** Each render call's name by its timestamp id, until read. */
   const named = new Map<string, string>();
   class Namer extends THREE.InspectorBase {

@@ -30,15 +30,15 @@ export function fieldProps(site: PropSite, r: () => number, put: Put): void {
     const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, reach = Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2 + f.step;
     if (crop === STUBBLE) {
       // (Rows along the field's own rows, a bale every `along` m of them.)
-      const density = FARM.bales[0] + (FARM.bales[1] - FARM.bales[0]) * r(), along = 10000 / (density * FARM.rows), shift = r() * FARM.rows;
-      for (let s = -reach + shift; s <= reach; s += FARM.rows) for (let t = -reach + r() * along; t <= reach; t += along) {
+      const density = FARM.bales[0] + (FARM.bales[1] - FARM.bales[0]) * r(), along = 10000 / (density * FARM.rowsM), shift = r() * FARM.rowsM;
+      for (let s = -reach + shift; s <= reach; s += FARM.rowsM) for (let t = -reach + r() * along; t <= reach; t += along) {
         const x = cx + ux * t - uy * s + (r() - 0.5) * 3, y = cy + uy * t + ux * s + (r() - 0.5) * 3, at = idAt(x, y);
-        if (at.id === id && at.edge > FARM.edge) put('farm', 'bale_round', x, y, alongX(ux, uy) + (r() - 0.5) * 0.6);
+        if (at.id === id && at.edge > FARM.edgeM) put('farm', 'bale_round', x, y, alongX(ux, uy) + (r() - 0.5) * 0.6);
       }
     } else if (crop !== PLOUGHED && hectares > 1 && r() < FARM.atWork) {
       for (let tries = 0; tries < 20; tries++) {
         const x = cx + (r() - 0.5) * 2 * reach, y = cy + (r() - 0.5) * 2 * reach, at = idAt(x, y);
-        if (at.id === id && at.edge > FARM.workEdge) { put('farm', 'tractor', x, y, alongZ(ux, uy) + (r() < 0.5 ? Math.PI : 0)); break; }
+        if (at.id === id && at.edge > FARM.workEdgeM) { put('farm', 'tractor', x, y, alongZ(ux, uy) + (r() < 0.5 ? Math.PI : 0)); break; }
       }
     }
   }

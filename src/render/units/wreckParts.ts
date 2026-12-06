@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { attribute, uniform, vec3 } from 'three/tsl';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 
 /** The parts in the file, by node name. */
 export const PARTS = ['plate', 'wheel', 'hatch'] as const;
@@ -47,7 +47,7 @@ export interface WreckParts {
 /** Loads the parts into `scene`, hidden; null when the file is missing or fails (the near miss is then not thrown). */
 export async function wreckParts(scene: THREE.Scene): Promise<WreckParts | null> {
   // (Any failure, the loader's too (no KTX2 loader yet), is no parts, not a broken page.)
-  const gltf = await Promise.resolve().then(() => gltfLoader().loadAsync(FILE)).catch((e: unknown) => { console.warn(`wreckParts: ${String(e)}`); return null; });
+  const gltf = await Promise.resolve().then(() => createGltfLoader().loadAsync(FILE)).catch((e: unknown) => { console.warn(`wreckParts: ${String(e)}`); return null; });
   if (!gltf) return null;
   const heat = uniform(0);
   const group = new THREE.Group();
