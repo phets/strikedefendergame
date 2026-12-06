@@ -83,7 +83,7 @@ type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promise<numbe
 const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, dist: 1500 } as const;
 
 /** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
- * `behind`, built behind another screen (the sand table, the one-page plan of 2026-11-27): nothing drawn on the canvas
+ * `behind`, built behind another screen (the sand table): nothing drawn on the canvas
  * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
 interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[]; propParts?: readonly THREE.Object3D[]; warmDraws?: readonly (() => void)[] }
 
@@ -142,7 +142,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     if (!isBehind) await draw();
     report.firstPicture ??= Math.round(performance.now() - t0);
   };
-  // Behind another screen the scene is built a slice a frame (src/game/worldBuild.ts frameSlicer, the Architect's).
+  // Behind another screen the scene is built a slice a frame (src/game/worldBuild.ts frameSlicer).
   const slicer = isBehind ? frameSlicer(signal ?? new AbortController().signal) : null;
   const progress = options.onProgress ?? (() => {});
   // (The build's share done: each stage's mark, and between marks a creep a slice of the build, short of the next.)
@@ -155,7 +155,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   swap.built();
   progress(BUILT_SHARE * 0.8);
   // What the game stands over the world (the stopwatch), in the overlay before the warm-up: drawn by it in the real
-  // chain, its pipelines and textures made before play (Rendering's agreement with the UI expert, 2026-11-27).
+  // chain, its pipelines and textures made before play.
   for (const o of options.overlayParts ?? []) look.overlay.scene.add(o);
   stages.scene = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
@@ -220,15 +220,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const passes = createPassTimer(renderer);
   if ((renderer.backend as unknown as { trackTimestamp?: boolean }).trackTimestamp) passes.install();
   /** The GPU's time for the frames drawn, read back without holding the next frame: the read-back waits for the GPU to
-   * finish and for its result to map, which landed after the next display refresh, so a frame that waited for it
-   * skipped one (24 ms a frame where the picture took 8, while the stats overlay's timestamps were on; Rendering,
-   * 2026-12-04). One read-back at a time (three's pool hands a second caller the pending one); the queries of the frames
+   * finish and for its result to map, after the next display refresh, so a frame that waited for it would skip one.
+   * One read-back at a time (three's pool hands a second caller the pending one); the queries of the frames
    * drawn meanwhile wait for the next, which gives the latest frame's time. */
   const readGpu = () => { void renderer.resolveTimestampsAsync('render').then(ms => { if (typeof ms === 'number') { lastGpu = ms; lastPasses = passes.times() ?? lastPasses; } }); };
   // The battle's picture onto the canvas, and the cross-fade from the sand table over it (crossFade.ts).
   const fader = createCrossFade(renderer, report);
 
-  // The adapter, reported (the start is the full look on every machine: the owner, 2026-12-04).
+  // The adapter, reported (the start is the full look on every machine).
   const info = (renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string; isFallbackAdapter?: boolean } } }).device?.adapterInfo;
   report.adapter = info ? `${info.vendor ?? ''} ${info.architecture ?? ''} ${info.description ?? ''}`.trim() : null;
   // The settings the player chose (graphicsSettings.ts: kept in this browser, the full look on a fresh install), or the
@@ -315,8 +314,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   let lastFrameAt = 0, drawnAt = 0;
   /** The canvas's size (CSS px) and the device's pixel ratio the picture was last fitted to (draw: -1 to fit again). */
   const fitted = { w: -1, h: -1, ratio: 0 };
-  // The slow frames after the first (the owner: "big almost 10s freezes always before explosions"): each over SLOW_FRAME_MS ms,
-  // with the battle's time it was drawn at; the look smoke fails on any over its limit.
+  // The slow frames after the first: each over SLOW_FRAME_MS ms, with the battle's time it was drawn at; the look smoke
+  // fails on any over its limit.
   const slow: { ms: number; at: number }[] = [];
   report.slow = slow;
   // ?hide=a,b: the scene's parts hidden (a measure of what each costs; not for play).
@@ -419,9 +418,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // its hidden sky and ground, or its static sun.)
       if (!isSizing) { isSizing = true; if (isOnTable) table.setOnTable(false); swap.take(); fitted.w = -1; }
       // (The window's size read every frame, not trusted to a resize event: one during the table's dive or the hand-over
-      // came while the table held the canvas and the battle's listener was not yet on, and the battle stayed at the old
-      // size, its picture stretched to the new window (the owner's fullscreen mid-dive: the watch's hit areas 70 to 110 px
-      // off the watch drawn).)
+      // comes before the battle listens, and the picture would stay stretched at the old size.)
       const fitW = canvas.clientWidth || innerWidth, fitH = canvas.clientHeight || innerHeight;
       if (fitW !== fitted.w || fitH !== fitted.h || devicePixelRatio !== fitted.ratio) { Object.assign(fitted, { w: fitW, h: fitH, ratio: devicePixelRatio }); settings.reapply(); view.resize(fitW, fitH); report.fit = { w: fitW, h: fitH, aspect: camera.aspect }; }
       stages.firstDraw ??= Math.round(performance.now() - t0);
@@ -439,7 +436,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // (Casters added since: the vehicles' and aircraft's models as they come.)
       if (++drawn % 120 === 0) steadyShadowKeys(scene, keyed);
       const now = performance.now();
-      // The trees each band draws (the look smoke checks the woods are drawn: the lead found them bare once).
+      // The trees each band draws (the look smoke checks the woods are drawn).
       if (look.woods) report.trees = { ...look.woods.stats };
       rig.place(s.camera);
       drawnAt = s.clock.time;
@@ -484,10 +481,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     dispose() {
       // Everything the look built on the GPU first, while it is all still in the scene (the layers' own dispose takes
       // their meshes out of it): the scene's every geometry, material, texture and shadow map (the ground, the woods,
-      // the village, the aircraft and vehicle models, the layers), the overlay's, the post chain's targets (the one-page
-      // way back: a trip left about 1 GB, one-page-leak-2026-11-27.md).
+      // the village, the aircraft and vehicle models, the layers), the overlay's, the post chain's targets (else each trip
+      // back to the table leaks the battle's GPU memory).
       (look.post as { dispose?(): void } | undefined)?.dispose?.();
-      // (The look scene's own share by its own dispose, the Architect's; the rest, the battle's layers, by the walk.)
+      // (The look scene's own share by its own dispose; the rest, the battle's layers, by the walk.)
       look.dispose();
       disposeScene(look.overlay.scene, [], renderer);
       report.freed = disposeScene(scene, [], renderer);
@@ -567,8 +564,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       await boundInSlices([scene, look.overlay.scene], signal);
       report.uploaded = await uploadInSlices(renderer, scene, signal, [look.overlay.scene]);
       stages.uploaded = Math.round(performance.now() - t0);
-      // (The start rung only, before the table's lamp is lit (the owner on his laptop: "the game never starts": the five
-      // likely rungs warmed first). The rest warmed behind the table after (warmMore), for as long as it is shown.)
+      // (The start rung only, before the table's lamp is lit, so a slow machine starts; the rest warmed behind the table
+      // after (warmMore), for as long as it is shown.)
       const rungs = [warmFrom];
       for (const [n, k] of rungs.entries()) {
         applyRung(rungOf(k), rungOf(k).scale, k);
@@ -578,7 +575,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         warmedRungs.add(k);
       }
       // The page's own pictures drawn into their targets with the view's settings on (the unit shelf's: drawn behind the
-      // table with the table's, its every material was built again in the dive, Rendering measured, 2026-12-02).
+      // table with the table's, its every material would be built again in the dive).
       for (const draw of options.warmDraws ?? []) await swap.asOwn(async () => { draw(); });
       // The copy's and the fade's quads drawn once, unseen: their pipelines built now, not on the battle's first frame.
       fader.warm();

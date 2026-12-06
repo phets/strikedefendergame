@@ -1,6 +1,5 @@
 /**
- * The explosions (the owner, playing, 2026-11-27: "Explosions need to be MUCH MORE EPIC!"; spectacle and weight over
- * realism, held on integrated graphics; the lead's second round the same day: light, not paint; size and count by
+ * The explosions (spectacle and weight over realism, held on integrated graphics: light, not paint; size and count by
  * aircraft, exaggerated; the place looking hit afterwards), from the hits that landed (Snapshot.marks: where, when, the
  * weapon's radius). The rules burst a strike's hits all in one step; the picture ripples each strike down its line.
  *
@@ -8,7 +7,7 @@
  * and ricochets), a guided missile (one sharp, bright, tall burst), light artillery, a bomb, heavy artillery, and the
  * heavy bomber's carpet (a wall: at least CARPET.blasts overlapping blasts rolling down CARPET.m of its line, their
  * smoke one long black curtain). Every blast but a gun's is the GPU explosion of explosions/blasts.ts, at BLAST_SCALE of
- * its kind's fireball width (the owner's review, 2026-11-29: the four references, AAA):
+ * its kind's fireball width:
  *
  * 1. **a flash** and a **white-hot core** with its **glare** (only the effects' fire blooms: look/glare.ts), the rest
  *    of the picture dipping darker for a moment (`dip`), and its light on the ground (the splat: the ground's own
@@ -106,8 +105,8 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
   let lastUnits: readonly UnitPose[] = [];
   const rounds: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], sparks: { at: Xyz }[] = [];
   const puffs: LoosePuff[] = [];
-  /** The ground fires this frame, drawn as flames (houseFlames.ts), not glowing rounds (the lead, 2026-12-02: nothing
-   * in a strike reads as a glowing ball). */
+  /** The ground fires this frame, drawn as flames (houseFlames.ts), not glowing rounds (nothing in a strike reads as a
+   * glowing ball). */
   const groundFires: FirePoint[] = [];
   const spot = { x: 0, y: 0, z: 0, t: 0, seed: 0, width: 0, sparks: 1, wet: false, keepsColumn: false };
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s3 = new THREE.Vector3(), q = new THREE.Quaternion(), toCamera = new THREE.Vector3();
@@ -272,7 +271,7 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
     }
     if (!isFull) return;
     // Fires burning on the ground inside the smoke, flickering; embers falling.
-    // (None on water but a wreck's, still afloat: the owner's rule of 2026-11-30.)
+    // (None on water but a wreck's, still afloat.)
     const fires = b.isWreck ? 2 : b.isWet ? 0 : S.fires;
     for (let k = 0; k < fires && age > 0.3 && age < FIRE_S; k++) {
       const h1 = sineHash(b.seed * 5 + k, 3.3), h2 = sineHash(b.seed * 9 + k, 7.7), reach = b.isWreck ? WRECK_FIRE.spread * 2 : D * 0.7, fade = Math.min(1, (FIRE_S - age) / 3);
@@ -325,9 +324,8 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
       // A vehicle knocked out pops again a moment later, then burns under a tall thin column.
       for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) {
         seenDead.add(u.id);
-        // (Its pop on the water a water blast too: drawn as a land one, it scattered ground fires over the water round
-        // the wreck and threw a crown of dark earth jets, the "hair" round it, 2026-12-01. Its smoke column kept: the
-        // wreck burns afloat as on land, the lead the same day.)
+        // (Its pop on the water a water blast too: no ground fires or earth jets on the water. Its smoke column kept:
+        // the wreck burns afloat as on land.)
         kept.set(`pop:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: sineHash(u.x, u.y), isWet: isWater(u.x, u.y), keepsColumn: true });
         kept.set(`wreck:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: sineHash(u.y, u.x), isWreck: true, isWet: isWater(u.x, u.y) });
         // (Now and then, at the water, its fuel spilt and burning on the water as it pops.)

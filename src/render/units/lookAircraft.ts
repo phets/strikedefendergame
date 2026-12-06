@@ -1,6 +1,5 @@
 /**
- * The aircraft in the world on the look (the lead: "the real aircraft model in place of the arrowhead in the main
- * view too ... so the window and the world show the same aircraft"): 3D MODELS' aircraft (packed/aircraft/<id>.glb: the
+ * The aircraft in the world on the look, the same models the window shows (packed/aircraft/<id>.glb: the
  * A-10, F-16, F-111, F-4G, B-52 and Cobra as they are packed), each pose drawn by its own type's model, its id the
  * pose's `model` (the roster's) or, before the roster lands, the one its asset's type flies (MODEL_OF). A type whose
  * model is not packed is drawn by the stand-in's arrowhead (src/render/standin/aircraft.ts, `isModelled`).
@@ -30,7 +29,7 @@ const SCALE = 1.5, LEAST_PX = 45, MOST_PX = 60, SHOWN_OFF_PX = 90;
 /** The pale blue rim: its falloff from the silhouette (the facing's power) and strength. */
 const RIM = { power: 5, strength: 1.2 } as const;
 /** The camouflaged seen over the ground (the Cobra: dark olive a few tens of metres over the meadow, only its rotor disc
- * showed; the C-130: grey-green over the fields on its drop, the lead could not find it on its run): a wider, stronger
+ * showed; the C-130: grey-green over the fields on its drop, hard to find on its run): a wider, stronger
  * rim and a larger least size on the screen, px. */
 const LOW = { ids: ['ah1', 'c130'], power: 2.2, strength: 1.6, leastPx: 58 } as const;
 /** The sun's glint on the skin: its sharpness (the half-vector's power) and strength. */
@@ -54,7 +53,7 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
   const half = normalize(toSun.add(normalize(cameraPosition.sub(positionWorld))));
   const glint = vec3(1, 0.93, 0.8).mul(max(normalWorld.dot(half), 0).pow(GLINT.power).mul(GLINT.strength).mul(glintOn));
   // (The rim on the silhouette only, RIM.power: at the least size a wide rim covered every surface and washed each
-  // type's paint to the same chalk white; the lead wants the F-111's tan and green and the A-10's grey kept.)
+  // type's paint to the same chalk white; each type's own paint stays.)
   const rimOf = (power: number, strength: number) => vec3(0.55, 0.75, 0.95).mul(float(1).sub(normalView.dot(positionViewDirection).abs()).pow(power).mul(strength)).add(glint);
   const rim = rimOf(RIM.power, RIM.strength), lowRim = rimOf(LOW.power, LOW.strength);
   const isFlash = (m: THREE.Material) => m.name.endsWith('muzzle_flash');
@@ -90,7 +89,7 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
         // (Receiving too: its stores' and wings' shadows on its own skin, where the rung draws the sun's shadows; its glass
         // casts none on the cockpit.)
         if (m.isMesh) { m.receiveShadow = true; m.castShadow = !(m.material as THREE.Material).transparent; if (isFlash(m.material as THREE.Material)) m.visible = false; }
-        // Its gear up, as it flies (3D MODELS: each `gear_*` node turned about its +X to the far end of its
+        // Its gear up, as it flies (each `gear_*` node turned about its +X to the far end of its
         // `hingeLimits`, the legs up and the doors shut; the cards' portraits fold it the same way).
         const limits = (o.userData as { hingeLimits?: readonly number[] }).hingeLimits;
         if (o.name.startsWith('gear_') && limits) o.rotateX(THREE.MathUtils.degToRad(limits[1]!));
@@ -102,7 +101,7 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
         if (u.weapon && u.weapon !== 'gau8') stores.push({ node: o, weapon: u.weapon, round: u.round ?? 1 });
         if (u.spin) spins.push(o);
       });
-      // A rotor turning at game rate is its disc, not its blades (a spinning bar strobes: 3D MODELS' note): the disc
+      // A rotor turning at game rate is its disc, not its blades (a spinning bar strobes): the disc
       // lifted onto the rotor's parent where it stands and shown, the bladed rotor hidden. Where a level has no disc
       // (the far one) its blades spin.
       for (const r of [...spins]) {

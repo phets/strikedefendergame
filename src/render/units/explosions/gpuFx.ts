@@ -61,7 +61,7 @@ const fxTime = uniform(0), fxPerPx = uniform(0.001);
  * (-0.55, 0.75)) round to where the scene's sun is on the screen this frame. A card turned by it (and a small jitter of
  * its own) is lit from the real sun and turns with the world as the camera goes round it: turned by a fixed angle on the
  * screen, its baked light and its rolling stood still while the ground turned, and the eye read the smoke turning the
- * other way (the owner, 2026-11-30). */
+ * other way. */
 export const fxSunTurn = uniform(0);
 /** The bake's light on the card, as an angle (atan2 of its up and right shares). */
 const BAKED_LIGHT = Math.atan2(0.75, -0.55);
@@ -91,12 +91,11 @@ export function setFxFrame(time: number, camera: THREE.PerspectiveCamera, viewH:
 
 /** How much of a card is left where it meets what stands behind it: 0 where the scene's depth is at the card's, 1 a
  * quarter of its width `w` (m) in front, so a card cut by a wood or a roof fades into it instead of a hard, stepped
- * edge (the owner's shots of 2026-11-30). `depth`: the card's own distance from the camera, m. */
+ * edge. `depth`: the card's own distance from the camera, m. */
 export function softAgainstScene(depth: N, w: N): N {
   const behind = viewportLinearDepth.mul(cameraFar.sub(cameraNear)).add(cameraNear);
   // (And faded out as it comes within about one and a half of its widths of the camera: a low camera behind a column
-  // looked up through its nearest cards, each a disc wider than the screen's top, their round edges showing, the lead's
-  // low orbit views of 2026-11-30.)
+  // looked up through its nearest cards, each a disc wider than the screen's top, their round edges showing.)
   return smoothstep(float(0), max(w.mul(0.25), 0.5), behind.sub(depth)).mul(smoothstep(w.mul(0.6), w.mul(1.6), depth));
 }
 

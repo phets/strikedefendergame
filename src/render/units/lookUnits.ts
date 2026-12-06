@@ -1,12 +1,12 @@
 /**
- * The game's vehicles on the look (lookView.ts): each UnitPose drawn with 3D MODELS' model of its type (packed/vehicles:
+ * The game's vehicles on the look (lookView.ts): each UnitPose drawn with the model of its type (packed/vehicles:
  * the T-72, the ZSU-23-4, the SA-9, the PT-76 and the BTR-60PB; MODELS below, from modelIds.ts), at the rules' drawn size (the body's length, balance.json
  * column.body), draped on the patch's drawn ground and tilted to its slope; its turret turned and its gun, guns or
  * launcher raised as the pose says, the ZSU's radar dish turning on its own; a knocked-out vehicle dark and burnt. The
- * rules' x and y are kept (what is hit is what is drawn); only its height and tilt come from the drawn ground (the
- * Architect's agreement: a few decimetres at most along the routes).
+ * rules' x and y are kept (what is hit is what is drawn); only its height and tilt come from the drawn ground (a few
+ * decimetres at most along the routes).
  *
- * Its level by its size on the screen (the lead's tank levels item): the near level (road wheels, finer tracks and
+ * Its level by its size on the screen: the near level (road wheels, finer tracks and
  * turret) once it is drawn LEVEL_PX.near px long or more, the far one under LEVEL_PX.far, the middle between; its
  * tracks' links running as it drives (trackScroll.ts).
  *
@@ -35,18 +35,17 @@ const LENGTH_PER_BODY = 1.75;
 const BURNT = new THREE.Color(0.16, 0.14, 0.12), WORN = new THREE.Color(0.62, 0.6, 0.58), WHOLE = new THREE.Color(1, 1, 1);
 /** A vehicle under forest (src/rules/cover.ts): its tone and its highlight's share, dimmed into the trees' shade. */
 const COVERED = { tone: 0.45, highlight: 0.3 } as const;
-/** The Bradley's TOW launcher raised, rad (3D MODELS: 0 stowed to 90°). */
+/** The Bradley's TOW launcher raised, rad (the model's: 0 stowed to 90°). */
 const TOW_RAISED = Math.PI / 2;
 /** The rules' vehicle types and their models' files (packed/vehicles/<file>.glb: modelIds.ts, the units' one table);
  * any other type drawn as the tank. Types drawn by another layer (NOT_VEHICLES: a nest, the enemy's squad in a
- * building, paraDrop.ts: his kit on its roof, 3D Models' crewless SAM set, #333) are skipped. */
+ * building, paraDrop.ts: his kit on its roof, the crewless SAM set) are skipped. */
 const MODELS = VEHICLE_MODEL_OF;
 /** How fast the ZSU's radar dish turns, rad/s. */
 const RADAR_SPIN = 1.3;
 /** The drawn length on the screen, px, from which a vehicle takes the near level, and under which the far one. */
 export const LEVEL_PX = { near: 110, far: 22 } as const;
-/** The highlight (the owner after playing the look build: "The units are very hard to spot, they need to be
- * highlighted in some way"): the enemy's colour, and the anti-aircraft vehicles' own (told apart at a glance); a rim
+/** The highlight, so the units are easy to spot: the enemy's colour, and the anti-aircraft vehicles' own (told apart at a glance); a rim
  * of it on the vehicle where its sides turn from the eye; its silhouette, dimmed, through whatever stands in front of
  * it (a roof, a house, trees). Strongest where the vehicle is small on the screen (FULL_PX long or less), weakest where
  * it is large (FAINT_PX or more). */
@@ -130,8 +129,8 @@ async function modelOf(scene: THREE.Scene, url: string, shared: Map<string, THRE
   return { levels, real, gauge, panel: centre ? new THREE.Vector3(centre[0], centre[1], centre[2]) : undefined };
 }
 
-/** A model to draw a vehicle by when its file is missing or broken (a builder's packed/ older than the game's: the
- * lead's PT-76 and BTR-60 stall of 2026-11-27): a plain box the size of a tank, its three levels the same, so the game
+/** A model to draw a vehicle by when its file is missing or broken (a builder's packed/ older than the game's): a
+ * plain box the size of a tank, its three levels the same, so the game
  * plays on with that type drawn plainly and a warning in the console, instead of not starting. */
 export function boxModel(scene: THREE.Scene, shared: Map<string, THREE.Material>): Model {
   const level = new THREE.Group(), hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 6.95), new THREE.MeshStandardMaterial({ color: 0x4a4a3a, roughness: 0.9 }));

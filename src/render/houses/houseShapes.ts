@@ -46,8 +46,8 @@ const SMALL_HOUSE = 4.5;
 const HOUSES_PIECE = 4;
 /** How high a shed's or garage's walls stand, m (the map's top for them is often a house's guess). */
 const LOW_WALLS = { shed: 2.6, garage: 2.8 } as const;
-/** A storey's height to the eaves, m (a floor and its ceiling), and the roof's height at most over the walls' (the lead's
- * rule after the owner's question, "roofs all the way to the ground"). */
+/** A storey's height to the eaves, m (a floor and its ceiling), and the roof's height at most over the walls' (no roof
+ * reaches the ground). */
 const STOREY_EAVES = 2.9, ROOF_OVER_WALL = 1.5;
 /** The widest a house's pitch may be on a wide outline: 35° from 14 m across, 28° from 20 m. */
 const WIDE = [{ from: 20, pitch: 28 }, { from: 14, pitch: 35 }] as const;
@@ -83,8 +83,7 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     const wall = pick(look.walls, random), roof = pick(look.roofs, random);
     // (Every house worn, none fresh: 0.55 to 0.95, the village study's B.)
     B.house.wear = 0.55 + random() * 0.4;
-    // Each house starts its strips at its own place along them, so no two show the same patches and stains (the lead on
-    // step 6: the same cloud-shaped blotches on every house).
+    // Each house starts its strips at its own place along them, so no two show the same patches and stains.
     B.house.offset = random() * 30;
     B.house.base = f.base;
     B.house.n = n;
@@ -100,7 +99,7 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip(plinthOf(look.name, !!f.oldTown, random)), terrace: strip('wall_concrete_block'), opening, random, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt, others: (x, y) => inside(x, y, n), far: level === 'far' };
     const parts = rect ? [box] : wings(f.ring, box);
     ctx.parts = parts?.length ?? 0;
-    // Chimneys by the house's size (fewer, and mostly brick: the lead on step 6), on its largest wing only.
+    // Chimneys by the house's size (few, and mostly brick), on its largest wing only.
     const flues = look.chimneys ? (area < 90 ? (random() < 0.7 ? 1 : 0) : area < 250 ? 1 : 2) : 0;
     if (parts) parts.forEach((part, k) => boxBuilding({ ...ctx, flues: k === 0 ? flues : 0 }, part, chimneys));
     else outlineBuilding(ctx);
@@ -125,8 +124,7 @@ function boxBuilding(c: Ctx, given: ReturnType<typeof orientedBox>, chimneys: nu
     c.worst.forms.push('ridge turned: eaves to the street');
   }
   const { cx, cy, ux, uy } = box, L = box.length, W = box.width, vx = -uy, vy = ux;
-  // Each building its own pitch (±6°) and eaves (±0.4 m), so a row of alike buildings is no row of one roof (the lead on
-  // step 6).
+  // Each building its own pitch (±6°) and eaves (±0.4 m), so a row of alike buildings is no row of one roof.
   // The eaves by storeys over the highest ground (a barn's walls one tall storey), each building a little its own.
   const low = LOW_WALLS[c.look.name as keyof typeof LOW_WALLS];
   const eaves = low ? c.high + low : c.high + PLINTH + (c.look.name === 'barn' ? 3.6 : c.storeys * STOREY_EAVES) + (c.random() - 0.5) * 0.5;

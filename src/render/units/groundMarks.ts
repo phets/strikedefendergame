@@ -1,10 +1,10 @@
 /**
- * What the game marks on the look (lookView.ts), in the world, never flat on the screen (the owner: the HUD "a
- * placeholder far from AAA"; the lead: overlays sit in the world, on the ground, with depth and soft edges):
+ * What the game marks on the look (lookView.ts), in the world, never flat on the screen (on the ground, with depth and
+ * soft edges):
  *
  * - **finding rings**: round every running vehicle, a soft ring on the ground in the enemy's colour (darker as it is
  *   hurt), a little wider than the vehicle and never under RING_MIN_PX on the screen, stronger where the vehicle is small
- *   on the screen (the owner's choice with the 1.5× vehicles);
+ *   on the screen;
  * - **scorch marks**: where a hit landed, a crater burnt dark at its middle, the scorch falling off round it, its edge
  *   ragged and soft (no stain over the hit's area);
  * - **bursts**: the flash at the hit's true size, glowing at its middle and soft at its rim, growing then sinking.
@@ -29,15 +29,13 @@ const CORNERS = [[0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]] as const;
 
 /** The most rings, bursts and marks drawn at once. */
 const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;
-/** Under this length on the screen, px, a vehicle gets its finding ring, this radius on the screen, px. */
-/** The finding ring (the owner's choice with the 1.5× vehicles: a ring on the ground keeps each one findable from play
- * height): its radius over the vehicle's drawn length, at least RING_MIN_PX on the screen; its strength where the
+/** The finding ring (a ring on the ground keeps each vehicle findable from play height): its radius over the vehicle's drawn length, at least RING_MIN_PX on the screen; its strength where the
  * vehicle is large on the screen and where it is small (RING_SMALL_PX long or less). */
 const RING_OVER_LENGTH = 0.75, RING_MIN_PX = 13, RING_SMALL_PX = 12, RING_ALPHA = { large: 0.8, small: 1 } as const;
 /** A scorch mark's radius over the hit's (the hit's area itself is not drawn). */
 const MARK_SIZE = 0.6;
-/** How long a hit's true area shows as a ring on the ground, s, and how wide its band is over its radius (the lead's
- * choice: the hit's area marked while the strike lands, so "a mark touching a vehicle means it was hurt" holds then,
+/** How long a hit's true area shows as a ring on the ground, s, and how wide its band is over its radius (the hit's
+ * area marked while the strike lands, so "a mark touching a vehicle means it was hurt" holds then,
  * and nothing stains the town afterwards). */
 const AREA_S = 4, AREA_BAND = 0.08;
 /** How long a burst shows, s. */
@@ -72,8 +70,7 @@ export function createGroundMarks(scene: THREE.Scene, surfaceAt: HeightFn, isAnt
   // Burnt dark in the middle, browner out to a ragged rim.
   const rag = mx_noise_float(positionWorld.mul(0.35)).mul(0.18), rm = radial().add(rag);
   // The crater burnt dark at its middle, the scorch falling off round it to nothing at the disc's rim (MARK_SIZE of the
-  // hit's radius): damage where the bomb fell, no stain over the hit's area (the lead on the first cut).
-  // (Clearly darker since the explosions grew, 2026-11-27: the place must look hit.)
+  // hit's radius): damage where the bomb fell, no stain over the hit's area; dark enough that the place looks hit.
   markMaterial.colorNode = mix(vec3(0.012, 0.01, 0.008), vec3(0.07, 0.055, 0.04), smoothstep(0.15, 0.65, rm));
   markMaterial.opacityNode = float(1).sub(smoothstep(0.25, 1, rm)).pow(1.2).mul(0.96);
   const marks = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), markMaterial, MAX_MARKS);
@@ -122,7 +119,7 @@ export function createGroundMarks(scene: THREE.Scene, surfaceAt: HeightFn, isAnt
       if (landed.length < laid) laid = 0;
       if (landed.length > laid) {
         const from = laid;
-        // (None on the water, the owner's rule: a hit there leaves no scorch; its mark laid at no size.)
+        // (None on the water: a hit there leaves no scorch; its mark laid at no size.)
         for (; laid < landed.length && laid < MAX_MARKS; laid++) { const h = landed[laid]!; if (isWater(h.x, h.y)) m.makeScale(0, 0, 0); else lay(h.x, h.y, h.radius * MARK_SIZE); marks.setMatrixAt(laid, m); }
         marks.instanceMatrix.clearUpdateRanges();
         marks.instanceMatrix.addUpdateRange(from * 16, (laid - from) * 16);

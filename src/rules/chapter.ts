@@ -1,19 +1,19 @@
 /**
  * The chapters and the outer loop's choices (a video game's rules; OL1): a chapter (src/missions/<chapter>/chapter.json)
- * is a patch of ground with its missions in order, what it offers for the currency and what it pays; the owner's nine
- * choices of the outer loop are one file of values (src/missions/outer.json, `OuterRules`), each read by one small
- * function here or in src/rules/mission.ts, so an answer of his is one value changed. Pure.
+ * is a patch of ground with its missions in order, what it offers for the currency and what it pays; the nine choices
+ * of the outer loop are one file of values (src/missions/outer.json, `OuterRules`), each read by one small
+ * function here or in src/rules/mission.ts, so a changed choice is one value changed. Pure.
  *
  * @module
  */
 
-/** The owner's choices for the outer loop (the questions of outer-loop-scope.md section 6), one value each:
+/** The choices for the outer loop, one value each:
  *
  * 1. `stars`: `each` (each of three conditions met on a win is a star), `winIsFirst` (the win is star 1, two
  *    conditions), `ladder` (the three in order: a star only with every one before it);
  * 2. `lostWhen`: with several positions, the mission is lost when `any` falls, `all` fall, or the `main` (the first);
  * 3. `nextChapterStars`: the stars of a chapter that open the next;
- * 4. `pay`: `everyRun` (the owner's: every run won pays, replays too, its mission's `pay.win` and `pay.star` for each
+ * 4. `pay`: `everyRun` (every run won pays, replays too, its mission's `pay.win` and `pay.star` for each
  *    star; missions can be farmed, and a mission's third star may be balanced against a node of the units' trees, its
  *    `thirdStarNeeds`, priced at a couple of runs' pay), or as first scoped: `A` (fixed pay for a first win and each first star), `AB`
  *    (and a share of the kills above the mission's best), `C` (a share of the kill money left unspent);
@@ -40,12 +40,11 @@ export interface OuterRules {
 }
 
 /** Something the tables offer for the currency: an aircraft or battery type, by its row's id in src/balance.json
- * `assets`, and its price. Only unit types are sold (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"); the
- * upgrades are the units' trees, src/rules/trees.ts. */
+ * `assets`, and its price. Only unit types are sold; the upgrades
+ * are the units' trees, src/rules/trees.ts. */
 interface Offer { id: string; kind: 'aircraft' | 'battery'; price: number }
 
-/** The game's unit types for the tables, one for the whole game (the owner, 2026-11-30: the unit models, where each is
- * bought and upgraded, "should be available on all tables"): the types a new game starts with (`start`), and every
+/** The game's unit types for the tables, one for the whole game (every unit is bought and upgraded on every table): the types a new game starts with (`start`), and every
  * other type for sale (`offers`). Every chapter's table shows them all; which are owned is the progress's. */
 export interface Roster { start: string[]; offers: Offer[] }
 

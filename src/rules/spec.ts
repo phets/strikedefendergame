@@ -17,9 +17,8 @@ import { checkArray, checkBoolean, checkIds, checkNumber, checkObject, checkPoin
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
  * s, how far short of its target it launches, m, the missile's speed, m/s, what it can take (`aa`: only an
  * anti-aircraft vehicle, a radar-hunting missile; `any` or absent: any vehicle, at full damage; a tree node may set
- * `any`, the WEASEL's multi-role path, the owner 2026-11-30), the share of its damage on a vehicle that is not
- * anti-aircraft (`share`, 1 when absent: the WEASEL's path A takes them at half, then full damage, the owner
- * 2026-11-30), and whether it is wire-guided (its glyph trails a wire; no rule reads it). */
+ * `any`, the WEASEL's multi-role path), the share of its damage on a vehicle that is not anti-aircraft (`share`, 1
+ * when absent: the WEASEL's path A takes them at half, then full damage), and whether it is wire-guided (its glyph trails a wire; no rule reads it). */
 export interface GuidedSpec { lead: number; standOff: number; speed: number; only?: 'aa' | 'any'; share?: number; wire?: boolean }
 
 /** A weapon (src/balance.json `assets[].weapon`): its name, its pattern, its time to impact, s (a guided one's is
@@ -27,16 +26,14 @@ export interface GuidedSpec { lead: number; standOff: number; speed: number; onl
  * carries per sortie, and, for a guided missile, its flight. */
 export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpact: number; scatter: number; radius: number; damage: number; rounds: number; guided?: GuidedSpec;
   /** A guided weapon's vehicles a call: the player presses once a vehicle while the card is picked, up to this many
-   * (and the rounds left), then the pass flies, one round on each (the owner, 2026-11-30, R1: "one press per vehicle
-   * while the card is picked, then it flies"). 1 or absent: one press flies it. */
+   * (and the rounds left), then the pass flies, one round on each. 1 or absent: one press flies it. */
   picks?: number;
   /** Paratroopers (the C-130's, src/rules/ground.ts landTeam): each impact is a team landing, which takes the nearest
    * free building place within `glide` m as a unit of row `row`, or is lost; each drop costs `cost` (refused without it). */
   drop?: DropSpec;
-  /** Its share of its damage that a building takes (src/rules/buildings.ts; the owner's destruction rule of
-   * 2026-12-01): big bombs above 1, the cannon and the TOW well under, the anti-radar missile 0. 1 when absent. */
+  /** Its share of its damage that a building takes (src/rules/buildings.ts): big bombs above 1, the cannon and the TOW well under, the anti-radar missile 0. 1 when absent. */
   structure?: number;
-  /** A bomb's blast on buildings by distance from their walls (src/rules/buildings.ts BlastRing; the owner, 2026-12-02):
+  /** A bomb's blast on buildings by distance from their walls (src/rules/buildings.ts BlastRing):
    * when given, each of its hits takes these rings in place of its radius, damage and structure factor. */
   blast?: BlastRing[] }
 
@@ -77,7 +74,7 @@ export interface WavesSpec { first: number; every: number; before?: number[]; mi
   early?: number }
 
 /** The heaviest shell's blast radius, m: the largest of the artillery's (the assets that fly no pass). The picture and
- * the sound measure "the biggest blast" by it, so they follow the table (the heavy's 60 -> 40 m, 2026-11-28). */
+ * the sound measure "the biggest blast" by it, so they follow the table. */
 export const heaviestShellM = (b: Pick<Balance, 'assets'>): number => Math.max(0, ...b.assets.filter(a => !a.pass).map(a => a.weapon.radius));
 
 /** A position held: its id (a mission's), its centre (m, the area's frame), its radius, m, its hold, and how much each
@@ -101,11 +98,10 @@ export interface Balance {
     edge?: number;
     /** The share of its speed a vehicle keeps afloat (src/rules/water.ts WATER_SHARE when absent). */
     waterShare?: number;
-    /** The share of its speed a vehicle loses per unit of a climb's grade (src/rules/climb.ts; 4: −32 % on 8 %, the
-     * Harz design's climbs, 2026-11-30); no climbs read when absent. */
+    /** The share of its speed a vehicle loses per unit of a climb's grade (src/rules/climb.ts; 4: −32 % on 8 %); no
+     * climbs read when absent. */
     climb?: number;
-    /** Whether a vehicle under forest is hidden from a call that picks a vehicle (src/rules/cover.ts; the Harz
-     * design's forest cover, 2026-11-30). */
+    /** Whether a vehicle under forest is hidden from a call that picks a vehicle (src/rules/cover.ts). */
     cover?: boolean };
   types: Record<string, VehicleType>;
   /** The position held: its centre (m, the area's frame), its radius, m, its hold, and how much each enemy vehicle
@@ -129,8 +125,7 @@ export interface Balance {
    * prices (shopOf). */
   economy?: { start: number };
   fleet?: { start: string[]; slots?: number; batteries?: number; unlocked?: string[];
-    /** The most units of one type at once (the owner, 2026-11-29: "at most 2 of every unit type, artillery
-     * included"), counted as the stands are: those on their way and those shot down too; none: no limit. */
+    /** The most units of one type at once, artillery included, counted as the stands are: those on their way and those shot down too; none: no limit. */
     perType?: number;
     /** The shelf's stands: the most units at once, aircraft and artillery together (standsTaken); none: no limit. */
     stands?: number };

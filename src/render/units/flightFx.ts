@@ -1,6 +1,6 @@
 /**
- * What flies, drawn in the world (the lead: "give the aircraft and the missile enough presence to be noticed from the
- * usual play view without moving the camera"):
+ * What flies, drawn in the world, with enough presence to be noticed from the usual play view without moving the
+ * camera:
  *
  * - **the player's missiles**: a bright head, and a smoke trail left behind it that lingers TRAIL.missile s, from
  *   launch to hit, and a flash where it ends;
@@ -85,9 +85,8 @@ export function createFlightFx(scene: THREE.Scene, heightAt: HeightFn, smokeLaye
   const m = new THREE.Matrix4(), a = new THREE.Vector3(), s3 = new THREE.Vector3();
   let ns = 0, nb = 0, ng = 0;
   /** A streak from `p` to `q` (the rules' frame), `px` wide at least (else `metres`), coloured. Its matrix worked out in
-   * numbers and written straight into the instances (the busy minute, 2026-11-30: through Vector3 and Matrix4 calls,
-   * each number boxed on the way, some 230 bytes of garbage a streak, thousands of streaks a frame: 6 GB a minute, and
-   * the collector's 5 to 7 ms pauses in its slow frames). The same sums as makeBasis(side × w, dir × len, side × dir)
+   * numbers and written straight into the instances (through Vector3 and Matrix4 calls each streak left garbage, and
+   * thousands a frame meant the collector's pauses). The same sums as makeBasis(side × w, dir × len, side × dir)
    * at the midpoint, in the same order. */
   const streak = (layer: 'smoke' | 'bright', p: Xyz, q: Xyz, px: number, metres: number, r: number, g: number, blue: number, alpha: number, camera: THREE.Camera, metresPerPx: MetresPerPx) => {
     const L = layer === 'smoke' ? smoke : bright, k = layer === 'smoke' ? ns : nb;
@@ -134,7 +133,7 @@ export function createFlightFx(scene: THREE.Scene, heightAt: HeightFn, smokeLaye
     if (!last || Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) > 4) pts.push(onGround ? { ...p, t, g: heightAt(p.x, p.y) + 0.6 } : { ...p, t });
     while (pts.length && t - pts[0]!.t > keep) pts.shift();
   };
-  /** The decoy flares (the lead, for show, no rule): while an aircraft's pose says `flares`, a pair popped every
+  /** The decoy flares (for show, no rule): while an aircraft's pose says `flares`, a pair popped every
    * FLARE.every s, out to its sides and down at its speed, falling and slowing; each a hot white-orange point with a short
    * smoke trail, burning out in FLARE.s. Points and streaks only (no lights), so every rung draws them. */
   const flares: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number }[] = [], lastPop = new Map<string, number>();
@@ -181,13 +180,13 @@ export function createFlightFx(scene: THREE.Scene, heightAt: HeightFn, smokeLaye
         // Its pass on the ground: a dark track under it (its two ends in the same two points every time: one pair a
         // segment a frame was a third of the minute's garbage).
         gp.x = p.x; gp.y = p.y; gp.z = p.g!; gq.x = q.x; gq.y = q.y; gq.z = q.g!;
-        // (A wide, soft shadow band, not a line: thin and dark it read as one more road, the lead did not see it.)
+        // (A wide, soft shadow band, not a line: thin and dark it reads as one more road.)
         streak('smoke', gp, gq, PX.ground, 12, 0.02, 0.025, 0.03, 0.42 * (1 - age / TRAIL.ground), camera, metresPerPx);
         if (age > keep) continue;
         const f = age / keep;
         if (tr.hurt) streak('smoke', p, q, PX.trail + 6 * f, 3 + 10 * f, 0.12, 0.11, 0.1, 0.8 * (1 - f), camera, metresPerPx);
-        // (Thin and faint where fresh, wider and softer as it ages, gone from its tail forward: the lead found a hard
-        // white line the pass's length.)
+        // (Thin and faint where fresh, wider and softer as it ages, gone from its tail forward: never a hard white line
+        // the pass's length.)
         else streak('smoke', p, q, PX.contrail + 5 * f, 0.8 + 6 * f, 0.95, 0.96, 1, 0.4 * (1 - f) ** 1.5, camera, metresPerPx);
       }
     }

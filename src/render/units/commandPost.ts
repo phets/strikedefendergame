@@ -1,8 +1,6 @@
 /**
- * The player's position drawn as a defended place, not a symbol (the owner, 2026-11-26: "The player's positions need to
- * be more diegetically highlighted - a blue ring is not AAA level"; the proposal in the side notes,
- * strikedefendergame-diegetic-symbols-proposal.md). Read in a second from 424 m and from 1,500 m (the lead's bar, as
- * the find test's): where it is, how much hold is left, where the enemy breaks in. So the big things carry it, bigger
+ * The player's position drawn as a defended place, not a symbol. Read in a second from 424 m and from 1,500 m (as the
+ * find test checks): where it is, how much hold is left, where the enemy breaks in. So the big things carry it, bigger
  * than life:
  *
  * - **the command post** at its middle: a mast taller than the roofs with the player's big blue flag flying downwind,
@@ -53,13 +51,12 @@ const PENNANT = { poleM: 14, size: 0.42 } as const;
 /** The camouflage nets over the post's vehicles: their size over the net's (bigger than life: the near view's place to
  * look at). */
 const NET_SCALE = 2;
-/** The least width on the screen, px, of the flag and of a pennant; the most either grows over its life size (the lead,
- * 2026-11-26: at 90 px the masts stood as tall as the church from the far play camera, and several positions are
- * coming); the metres a pixel beyond which the smoke grows. */
+/** The least width on the screen, px, of the flag and of a pennant; the most either grows over its life size (at 90 px
+ * the masts stood as tall as the church from the far play camera); the metres a pixel beyond which the smoke grows. */
 const FLAG_PX = 56, PENNANT_PX = 30, MOST_GROWN = 2.2, SMOKE_M_PX = 1.2;
 /** The metres a pixel covers beyond which nothing grows more (about 1,600 m from the play camera): the least sizes
- * help the near and 1,500 m views, and farther the kit shrinks with the distance like the village under it (the lead:
- * from 3 km the pennants and flags stacked into a blue wall). */
+ * help the near and 1,500 m views, and farther the kit shrinks with the distance like the village under it (else from
+ * 3 km the pennants and flags stack into a blue wall). */
 const FAR_M_PX = 0.95;
 /** The metres a pixel covers at a point, as the least sizes count it (no more than FAR_M_PX). */
 const capped = (m: number) => Math.min(m, FAR_M_PX);
