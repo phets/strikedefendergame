@@ -30,5 +30,11 @@ export interface BattleCtx {
   readonly ui: BattleUi;
 }
 
+/** The ground as the marks and the orders project onto it: `view`'s projection, `area`'s height, the window's size. */
+export const groundOf = (view: Pick<View, 'project'>, area: Pick<Area, 'heightAt'>) => ({ project: (p: { x: number; y: number; z: number }) => view.project(p), heightAt: (x: number, y: number) => area.heightAt(x, y), view: () => ({ w: innerWidth, h: innerHeight }) });
+
+/** The ground (groundOf). */
+export type Ground = ReturnType<typeof groundOf>;
+
 /** The asset picked: the fleet's `ui.picked`-th, else its first, else the table's first. */
 export const pickedAsset = ({ battle, table, ui }: Pick<BattleCtx, 'battle' | 'table' | 'ui'>): AssetSpec => battle.fleet[ui.picked] ?? battle.fleet[0] ?? table.assets[0]!;
