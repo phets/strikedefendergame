@@ -24,6 +24,7 @@ import type { UnitPose } from '../view';
 import { linkLength, scrolledUv, trackRuns } from './trackScroll';
 import { uploadUsed } from '../uploadUsed';
 import { sharedGeometry } from '../disposeScene';
+import type { HeightFn, MetresPerPx } from '../types';
 
 /** The most vehicles of one type drawn at once. */
 const MAX_UNITS = 400;
@@ -156,7 +157,7 @@ async function modelOrBox(scene: THREE.Scene, file: string, url: string | undefi
 
 /** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. `urlOf` gives a model file's URL
  * (MODELS' names). */
-export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string | undefined, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number, raised?: (u: UnitPose) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
+export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string | undefined, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: MetresPerPx, time?: number, raised?: (u: UnitPose) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
   const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOrBox(scene, f, urlOf(f), shared)));
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;

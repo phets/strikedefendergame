@@ -22,7 +22,9 @@
 
 import type { AaPose, Xyz } from '../view';
 import type { FxExtra } from './flightFx';
-import { WIND, type LoosePuff } from './smoke';
+import { WIND } from './smokeTuning';
+import type { LoosePuff } from './smokeTypes';
+import type { HeightFn, MetresPerPx } from '../types';
 
 /** A gun's searching bursts: how many streams at once (their bearings spread round it) and the period between one
  * stream's bursts, s; rounds a burst, the time between them and each one's flight to the reach's edge, s (slower than a
@@ -77,7 +79,7 @@ const along = (a: Xyz, b: Xyz, s: number, out: Xyz) => { out.x = a.x + (b.x - a.
 
 /** The reach shown in the world over the drawn ground (`heightAt`): `update` fills `extra` (for flightFx.ts) and `puffs`
  * (for smoke.ts). */
-export function aaReach(heightAt: (x: number, y: number) => number) {
+export function aaReach(heightAt: HeightFn) {
   const sparks: FxExtra['sparks'][number][] = [], sparkPool: { at: Xyz }[] = [], rounds: FxExtra['rounds'][number][] = [], trails: FxExtra['trails'][number][] = [], flashes: FxExtra['flashes'][number][] = [], puffs: LoosePuff[] = [];
   const roundPool: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], trailPool: { from: Xyz; to: Xyz; age: number; px?: number }[] = [], flashPool: { at: Xyz; age: number; px?: number }[] = [], puffPool: LoosePuff[] = [];
   const xyz = (): Xyz => ({ x: 0, y: 0, z: 0 });
@@ -236,7 +238,7 @@ export function aaReach(heightAt: (x: number, y: number) => number) {
     /** The flak puffs and the ranging bursts this frame (smoke.ts). */
     puffs: puffs as readonly LoosePuff[],
     /** The reach of every vehicle in `aa` at game time `t`; `perPx` the metres a screen pixel covers at a point. */
-    update(aa: readonly AaPose[], t: number, perPx: (x: number, y: number, z: number) => number) {
+    update(aa: readonly AaPose[], t: number, perPx: MetresPerPx) {
       rounds.length = sparks.length = trails.length = flashes.length = puffs.length = 0;
       for (const v of aa) (v.kind === 'gun' ? gun : launcher)(v, t, perPx(v.x, v.y, v.z));
     },

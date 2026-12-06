@@ -8,7 +8,7 @@
  * @module
  */
 
-import type { Built, Footprint } from './houseShapes';
+import type { Built, Footprint } from './houseTypes';
 
 /** A bucket's side, m. */
 const BUCKET = 25;

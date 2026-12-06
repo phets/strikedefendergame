@@ -17,7 +17,8 @@
 
 import type { UnitPose, UnitShot, Xyz } from '../view';
 import type { FxExtra } from './flightFx';
-import { WIND, type LoosePuff } from './smoke';
+import { WIND } from './smokeTuning';
+import type { LoosePuff } from './smokeTypes';
 
 /** A TOW: its speed, m/s (slower than a real one, ~280, to be seen); its height over the ground in flight, m; its trail's
  * life, s, stretches and width, px; the launcher's height over the ground, m. */

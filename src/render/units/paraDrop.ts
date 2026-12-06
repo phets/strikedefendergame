@@ -20,7 +20,8 @@
 import * as THREE from 'three/webgpu';
 import { attribute, positionLocal, sin, time, vec3 } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
-import type { LoosePuff } from './smoke';
+import type { LoosePuff } from './smokeTypes';
+import type { HeightFn, MetresPerPx } from '../types';
 
 /** A point of the area, m (x east, y north, z up: above sea level). */
 interface Xyz { x: number; y: number; z: number }
@@ -62,7 +63,7 @@ const files = { canopy: new URL('../../../packed/props/canopy.glb', import.meta.
 /** The paratroopers' models loaded into `scene`, on the drawn ground `groundAt` and the drawn roofs `roofAt` (a house's
  * highest roof point at a place, src/render/houses/roofTops.ts; none: the rules' roof, the map's top); `update` puts
  * them where the frame's drops, chutes and held houses are. */
-export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: number) => number, roofAt: (x: number, y: number) => number | null = () => null) {
+export async function paraDrop(scene: THREE.Scene, groundAt: HeightFn, roofAt: (x: number, y: number) => number | null = () => null) {
   const [canopyFile, clothFile, kitFile, nestFile] = await Promise.all([gltfLoader().loadAsync(files.canopy), gltfLoader().loadAsync(files.cloth), gltfLoader().loadAsync(files.kit), gltfLoader().loadAsync(files.nest)]);
   const group = new THREE.Group();
   group.name = 'paraDrop';
@@ -111,7 +112,7 @@ export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: numb
     group,
     /** The frame's drops, chutes and held houses at game time `t`, `perPx` the metres a px covers at a point (each kept
      * to its least size on the screen). */
-    update(drops: readonly DropPose[], lost: readonly ClothPose[], held: readonly HeldPose[], t: number, perPx: (x: number, y: number, z: number) => number, nests: readonly NestPose[] = []): void {
+    update(drops: readonly DropPose[], lost: readonly ClothPose[], held: readonly HeldPose[], t: number, perPx: MetresPerPx, nests: readonly NestPose[] = []): void {
       canopies.begin();
       for (const d of drops) if (t >= d.t0 && t < d.t1) { const o = canopies.take(d.id); glide(o, d, t); o.scale.multiplyScalar(Math.max(1, (LEAST.canopy * perPx(o.position.x, -o.position.z, o.position.y)) / (LEAST.canopySpan * LOOK.scale))); }
       canopies.end();

@@ -20,6 +20,7 @@ import { gltfLoader } from '../look/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
 import { aircraftSkin, glassUnderSky } from './aircraftSkin';
 import { modelOf } from './modelIds';
+import type { MetresPerPx } from '../types';
 
 export { MODEL_OF, modelOf } from './modelIds';
 
@@ -126,7 +127,7 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
   let mostPx: number = MOST_PX;
 
   /** Draws pose `a` with clone `one` of a model `real` m long, never under `leastPx` on the screen. */
-  const place = (one: Kind['pool'][number], real: number, leastPx: number, a: AircraftPose, s: Snapshot, perPx: (x: number, y: number, z: number) => number) => {
+  const place = (one: Kind['pool'][number], real: number, leastPx: number, a: AircraftPose, s: Snapshot, perPx: MetresPerPx) => {
     const mpp = perPx(a.x, a.y, a.z);
     const size = THREE.MathUtils.clamp(real * SCALE, leastPx * mpp, Math.max(leastPx, a.health > 0 ? mostPx : MOST_PX) * mpp), shown = size / mpp;
     one.levels.forEach((l, j) => { l.visible = j === (shown >= LEVEL_PX.near ? 0 : shown < LEVEL_PX.far ? 2 : 1); });
@@ -152,7 +153,7 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
     /** The model ids loaded. */
     ids: () => [...kinds.keys()],
     /** Draws the snapshot's aircraft; `perPx(p)` the metres a pixel covers there. */
-    update(s: Snapshot, perPx: (x: number, y: number, z: number) => number) {
+    update(s: Snapshot, perPx: MetresPerPx) {
       if (sun) toSun.value.subVectors(sun.position, sun.target.position).normalize();
       used.clear();
       for (const a of s.aircraft) {

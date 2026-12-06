@@ -10,6 +10,7 @@
 import type { FxExtra } from './flightFx';
 import type { AircraftPose, Xyz } from '../view';
 import { gridHash } from '../hash';
+import type { MetresPerPx } from '../types';
 
 /** The gun's fire: how long it fires, s; the rounds drawn over the burst; a round's streak, m; its width on the screen,
  * px; the muzzle flash's size on the screen, px; the least length of the line the rounds walk down, m (booms.ts GUN.m);
@@ -33,7 +34,7 @@ export function gunFire() {
     /** Where each gun line being fired starts (its first hit), for the hits to walk away from the aircraft. */
     starts(): { x: number; y: number }[] { return [...lines.values()].map(l => l.from); },
     /** Places the fire of the aircraft `aircraft` at game time `time`; `perPx` the metres a pixel spans at a point. */
-    update(aircraft: readonly AircraftPose[], time: number, perPx: (x: number, y: number, z: number) => number) {
+    update(aircraft: readonly AircraftPose[], time: number, perPx: MetresPerPx) {
       rounds.length = flashes.length = 0;
       for (const a of aircraft) if (a.gun && a.gunOpensAt !== undefined) lines.set(a.id, { ...a.gun, opens: a.gunOpensAt });
       for (const [id, L] of lines) {

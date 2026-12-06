@@ -18,7 +18,7 @@
  * @module
  */
 
-import type { Opening, Strip } from './houseShapes';
+import type { Opening, Strip } from './houseTypes';
 
 /** What the forms draw with: a planar polygon (points in the area's frame, z up) on a strip, its normal, its direction
  * along the strip and each point's metres along and up it. */

@@ -10,7 +10,7 @@
  * @module
  */
 
-import { orientedBox, ringArea } from '../houses/houseShapes';
+import { orientedBox, ringArea } from '../houses/footprintGeometry';
 import { sineHash } from '../hash';
 
 /** The archetypes, as the files name them. */

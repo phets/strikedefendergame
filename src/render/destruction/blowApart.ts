@@ -9,6 +9,7 @@
 
 import * as THREE from 'three/webgpu';
 import { sineHash } from '../hash';
+import type { HeightFn } from '../types';
 
 /** The fragments: how many, their size (m) from and to, their speed out and up (m/s) from and to, gravity (m/s²), how
  * fast they spin (rad/s) and how far into the ground they settle (a share of their size). */
@@ -22,7 +23,7 @@ export interface Burst { mesh: THREE.InstancedMesh; at(t: number): void }
 
 /** The burst of the building of outline `ring` (x, y pairs, m), `height` m tall, on the drawn ground `groundAt`, drawn
  * in `material`; `seed` makes each its own. */
-export function blowApart(ring: ArrayLike<number>, height: number, groundAt: (x: number, y: number) => number, material: THREE.Material, seed: number): Burst {
+export function blowApart(ring: ArrayLike<number>, height: number, groundAt: HeightFn, material: THREE.Material, seed: number): Burst {
   let cx = 0, cy = 0;
   const n = ring.length / 2;
   for (let k = 0; k < n; k++) { cx += ring[2 * k]!; cy += ring[2 * k + 1]!; }
@@ -53,7 +54,7 @@ export function blowApart(ring: ArrayLike<number>, height: number, groundAt: (x:
 }
 
 /** When fragment `f` lands, s after the blow (its arc meeting the drawn ground, stepped at 50 ms; kept once found). */
-function landingOf(f: Fragment, groundAt: (x: number, y: number) => number): number {
+function landingOf(f: Fragment, groundAt: HeightFn): number {
   if (f.ground > 0) return f.ground;
   let t = 0.05;
   for (; t < 6; t += 0.05) { const x = f.x + f.vx * t, y = f.y + f.vy * t; if (f.z + f.vz * t - (BURST.gravity * t * t) / 2 <= groundAt(x, y)) break; }

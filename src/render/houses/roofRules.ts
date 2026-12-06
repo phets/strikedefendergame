@@ -8,6 +8,7 @@
  *
  * @module
  */
+import type { HeightFn } from '../types';
 
 /** A building's box (houseShapes.ts orientedBox): its middle, its long axis and its length and width, m. */
 interface Box { cx: number; cy: number; ux: number; uy: number; length: number; width: number }
@@ -17,7 +18,7 @@ interface Box { cx: number; cy: number; ux: number; uy: number; length: number; 
 interface Surroundings {
   others?: (x: number, y: number) => boolean;
   roadAt?: (x: number, y: number) => number;
-  groundAt?: (x: number, y: number) => number;
+  groundAt?: HeightFn;
 }
 
 /** One side of the box (0: the long side at t = −W/2, 1: the end at s = +L/2, 2: the long side at t = +W/2, 3: the end

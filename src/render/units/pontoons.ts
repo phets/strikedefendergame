@@ -12,6 +12,7 @@
 import * as THREE from 'three/webgpu';
 import { float, mx_noise_float, positionWorld, smoothstep, uniform, vec2 } from 'three/tsl';
 import { BAY, bayGeometry, foamGeometry, mattingGeometry } from './pontoonParts';
+import type { HeightFn } from '../types';
 
 export { BAY } from './pontoonParts';
 
@@ -93,7 +94,7 @@ export function deckAt(decks: readonly Deck[], x: number, y: number): number | n
 }
 
 /** The bays of crossing `c`, turned so their +z faces upstream, and its ramps' and matting's meshes. */
-function layCrossing(c: Crossing, heightAt: (x: number, y: number) => number, isWater: (x: number, y: number) => boolean, paint: { grey: THREE.Material; mat: THREE.Material }) {
+function layCrossing(c: Crossing, heightAt: HeightFn, isWater: (x: number, y: number) => boolean, paint: { grey: THREE.Material; mat: THREE.Material }) {
   const laid = layBays(c.line, isWater), out = { bays: [] as Placed[], meshes: [] as THREE.Mesh[], decks: [] as Deck[] };
   if (!laid.banks) return out;
   out.bays = laid.bays.map((b, k) => {
@@ -112,7 +113,7 @@ function layCrossing(c: Crossing, heightAt: (x: number, y: number) => number, is
 }
 
 /** A ramp from the head of `track` down to `bay`'s deck, and the matting laid along the track to the road's end. */
-function landing(track: Track, bay: Placed, heightAt: (x: number, y: number) => number, paint: { grey: THREE.Material; mat: THREE.Material }, decks: Deck[]): THREE.Mesh[] {
+function landing(track: Track, bay: Placed, heightAt: HeightFn, paint: { grey: THREE.Material; mat: THREE.Material }, decks: Deck[]): THREE.Mesh[] {
   const bank = track[0]!, ux = Math.cos(bay.turn), uy = Math.sin(bay.turn), dir = Math.sign((bay.x - bank[0]) * ux + (bay.y - bank[1]) * uy) || 1;
   const endX = bay.x - dir * ux * BAY.length / 2, endY = bay.y - dir * uy * BAY.length / 2;
   const top = new THREE.Vector3(bank[0], heightAt(bank[0], bank[1]) + 0.1, -bank[1]), foot = new THREE.Vector3(endX, bay.z + BAY.freeboard, -endY);
@@ -139,7 +140,7 @@ function foamMaterial(flow: THREE.Node<'float'>): THREE.Material {
 
 /** The pontoon bridges in `scene` on the ground `heightAt` (the drawn surface: the water's, over water). `sync` each
  * frame with the battle's crossings made for the game and its time. */
-export function pontoonBridges(scene: THREE.Scene, heightAt: (x: number, y: number) => number, isWater: (x: number, y: number) => boolean) {
+export function pontoonBridges(scene: THREE.Scene, heightAt: HeightFn, isWater: (x: number, y: number) => boolean) {
   const grey = new THREE.MeshStandardNodeMaterial({ color: GREY, roughness: 0.85, metalness: 0.1, vertexColors: true });
   const mat = new THREE.MeshStandardNodeMaterial({ color: MATTING, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
   const flow = uniform(0), foam = foamMaterial(flow);
