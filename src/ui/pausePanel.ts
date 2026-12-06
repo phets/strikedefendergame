@@ -129,8 +129,8 @@ export function pausePanel(actions: PauseActions, at: HTMLElement = document.bod
   });
   lever.addEventListener('pointermove', e => { if (lever.hasPointerCapture(e.pointerId)) slide(e); });
   window.addEventListener('pointerup', release, { signal });
-  // Before the other keys' listeners: Escape opens the panel only when it closes nothing else (the request tray), and
-  // while the panel is open the keys are its own.
+  // Before the other keys' listeners: Escape opens the panel only when it closes nothing else (a call being drawn,
+  // src/ui/orderInput.ts, takes its Escape first), and while the panel is open the keys are its own.
   window.addEventListener('keydown', e => {
     if (!isOpen()) { if (e.code === 'Escape') open(true); return; }
     e.stopImmediatePropagation();
