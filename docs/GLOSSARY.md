@@ -19,8 +19,9 @@ the APIs it calls. A new one is added here, with its reason, in the PR that firs
 
 These were short in the picture's and the rules' code and are now written in full; don't bring them back:
 `cam` → `camera`, `geo` → `geometry`, `mat` → `material`, `rnd` → `random`, `idx` → `index`, `col` → `column` or
-`colour` (whichever it is), `pc` → `piece`, `fx` → `effects`. An angle carries `Rad` (`azimuthRad`, `elevationRad`):
-`el` is never an elevation.
+`colour` (whichever it is), `pc` → `piece`, and their compounds (`ringMat` → `ringMaterial`). A new angle carries
+`Rad` (`azimuthRad`, `elevationRad`).
 
-Other short names still in the code (`pos`, `dir`, `len`, `rng`) are spelled out when their file is next touched,
-not added here.
+Other short names still in the code (`pos`, `dir`, `len`, `rng`; the camera's `az`, `el` and `dist`, which the shot
+tools write through `window.__strike.lookFrom`) are spelled out in their own PR or when their file is next touched,
+not added here. `fx` and `fy` as a point's fractional cell are fine: they are a pair with `x` and `y`.
