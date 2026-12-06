@@ -11,6 +11,7 @@
  */
 import { nextSpeed, toggledSpeed, type Clock } from '../rules/clock';
 import { PARTS, type Part } from './stopwatchModel';
+import { addHitButton, addPressBlock } from './hitButton';
 import { bindKeys, type KeyListener } from './keymap';
 import { emitStrike } from '../contract/events';
 
@@ -61,15 +62,10 @@ export function watchKeys(p: { act(part: Part): void; press(part: Part): void; f
 export function watchPresses(host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal, pressedAt: Partial<Record<Part, number>>) {
   const press = (part: Part) => { pressedAt[part] = performance.now(); emitStrike('strike:watch', { part }); };
   const act = (part: Part) => { press(part); actOn(clock, part, menu); };
-  const block = host.appendChild(document.createElement('div'));
-  block.style.cssText = 'position:absolute;pointer-events:auto';
-  block.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
+  const block = addPressBlock(host);
   // (No button over the pusher at four: one toggle, the pusher at two; [ still sinks it.)
   const buttons = (Object.keys(PARTS) as Part[]).filter(part => part !== 'slower').map(part => {
-    const b = host.appendChild(Object.assign(document.createElement('button'), { tabIndex: -1 }));
-    b.style.cssText = 'position:absolute;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none';
-    Object.assign(b.dataset, { watch: part, sound: part === 'crown' ? 'watch-crown' : 'watch-pusher' });
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); act(part); });
+    const b = addHitButton(host, { watch: part, sound: part === 'crown' ? 'watch-crown' : 'watch-pusher' }, { onPress: () => { act(part); } });
     return { b, part };
   });
   bindKeys('watch', watchKeys({ act, press, faster: part => { press(part); clock.speed = nextSpeed(clock.speed, 1); } }), signal);

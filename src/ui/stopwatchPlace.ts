@@ -5,6 +5,7 @@
  *
  * @module
  */
+import { CARD_MIDDLE_TOP, cardPoseOf } from './overlayPlace';
 
 /** Where the watch stands on the screen: its card's depth in the overlay camera's frame (m), its height as a share of the
  * view's (bow and pushers included), the margin from the top and right edges (a share of the view's height), and its
@@ -32,9 +33,7 @@ export function watchBox(view: { w: number; h: number }, aspect: number, dpr: nu
  * the hit areas' box even if the camera's aspect is not the window's (as when the window was resized while the battle
  * was built behind the sand table). */
 export function cardPose(box: Box, lift: number, camera: { fov: number; aspect: number }, view: { w: number; h: number }): { x: number; y: number; w: number; h: number } {
-  const viewH = 2 * PLACE.depth * Math.tan((camera.fov * Math.PI) / 360), ky = viewH / Math.max(1, view.h), kx = (viewH * camera.aspect) / Math.max(1, view.w);
-  const w = box.right - box.left, h = box.bottom - box.top;
-  return { x: (box.left + w / 2 - view.w / 2) * kx, y: (view.h / 2 - box.top + lift) * ky, w: w * kx, h: h * ky };
+  return cardPoseOf({ left: box.left, top: box.top, w: box.right - box.left, h: box.bottom - box.top }, CARD_MIDDLE_TOP, camera, PLACE.depth, view, lift);
 }
 
 /** How far the watch is out of the frame this frame (0 in place, 1 up and out) from `leaving` last frame, the HUD away

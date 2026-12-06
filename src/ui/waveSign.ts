@@ -26,6 +26,8 @@ import { edgePoint, keptOut } from './edgeChip';
 import { countsOf, printFace, rowsOf, stripBox, URGENT_S, type Kind } from './waveFace';
 import type { XY } from '../rules/pattern';
 import { smoothstep } from './easing';
+import { addHitButton } from './hitButton';
+import { metresPerPxOf } from './overlayPlace';
 
 /** The next wave as the sign shows it: where it enters (and the way its road runs in, a unit vector), its seconds to
  * come, its vehicles' types, whether it may be called early and what that pays. */
@@ -120,6 +122,8 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
   // still makes, it makes there, not in play (smoke:owner: 130 ms at 0.14 s).)
   let up = 0, last = 0, primed = false;
   const v = new THREE.Vector3(), box: { x: number; y: number }[] = [];
+  /** The edge plate's view and its metres a pixel (filled each frame). */
+  const edgeView = { w: 0, h: 0 }, edgeK = { kx: 0, ky: 0 };
   return {
     /** The sign for this frame: `wave` (null: none announced), at the page's clock `now`, s; its chevrons on `marks`. */
     update(c: WaveSignContext, wave: WaveSignView | null, now: number, marks?: MarkLayer, undrain?: { sat: number; gain: number }): void {
@@ -199,7 +203,9 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
     let dx = at.x - vw / 2, dy = at.y - vh / 2;
     if (!at.isVisible) { dx = -dx; dy = -dy; }
     const p = edgePoint(dx, dy, vw, vh, r + SIGN.margin, keptOut()), a = Math.atan2(dy, dx);
-    const cam = overlay.camera, depth = 1, viewH = 2 * depth * Math.tan((cam.fov * Math.PI) / 360), k = viewH / Math.max(1, vh);
+    // (One scale both ways, the view's height's: the plate stays square whatever the camera's aspect.)
+    edgeView.w = vw; edgeView.h = vh;
+    const depth = 1, k = metresPerPxOf(overlay.camera, depth, edgeView, edgeK).ky;
     edge.visible = true;
     edge.position.set((p.x - vw / 2) * k, (vh / 2 - p.y) * k, -depth);
     edgePlate.scale.setScalar(ph * k);
@@ -211,13 +217,10 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
 /** The strip's press: a plain button over it on the screen (hidden until placed), in `host`, calling `call` when
  * pressed until `signal` aborts; whether the pointer is over it (the strip shows the bonus then). */
 function stripButton(host: HTMLElement, call: () => void, signal: AbortSignal): { button: HTMLButtonElement; isHover(): boolean } {
-  const button = host.appendChild(Object.assign(document.createElement('button'), { tabIndex: -1 }));
-  button.style.cssText = 'position:fixed;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none;display:none;z-index:3';
-  button.dataset.call = 'early'; button.dataset.sound = 'tile';
+  const button = addHitButton(host, { call: 'early', sound: 'tile' }, { position: 'fixed', extra: 'display:none;z-index:3', onPress: call, signal });
   let isHover = false;
   button.addEventListener('pointerenter', () => { isHover = true; });
   button.addEventListener('pointerleave', () => { isHover = false; });
-  button.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); call(); }, { signal });
   return { button, isHover: () => isHover };
 }
 

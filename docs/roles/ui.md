@@ -92,7 +92,7 @@ function into files of their own in `src/ui/table/`, as pure refactors (shots ma
 - `tableSeats.ts`: `seatsOf` (the pure half; the stateful seats come in TS-9).
 - `sceneMemory.ts`: `steadyShadowKeys`, `freeScene`. (`src/render/look/freeScene.ts` is the battle's own; merging
   them is Rendering's, Wave 3.)
-- `rendererInternals.ts`: every reach into three's private renderer parts (`collectingPipelines`, `nextNodeFrame`,
+- `rendererInternals.ts` (now `src/render/look/`, shared with the battle's `lookView.ts`, Wave 2): every reach into three's private renderer parts (`collectingPipelines`, `nextNodeFrame`,
   `gpuIdle`). A three.js upgrade that moves `_pipelines`, `_nodes` or the backend's device changes this file only.
 - `tableUniforms.ts` (TILT, LAMP, TABLE_BLUR, REACH, WORLD_FADE: module-level, one chain at a time) and
   `tableChain.ts` (`buildChain`: the room's pass, the haze, the world laid in, GTAO, the tree's focus, grade, FXAA).

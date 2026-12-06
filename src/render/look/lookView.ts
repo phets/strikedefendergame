@@ -67,6 +67,7 @@ import { frameSlicer } from '../../game/worldBuild';
 import { aircraftWindow } from '../cards/aircraftWindow';
 import type { HudModel } from '../../game/hudModel';
 import balance from '../../balance.json';
+import { collectingPipelines, gpuIdle, keepPipelines } from './rendererInternals';
 import { emitStrike } from '../../contract/events';
 
 /** The renderer's settings that three keys what it draws to: a screen's own, kept apart from another's. */
@@ -557,14 +558,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         wanted = null;
         if (next.liteGround) await look.prepareGroundLite();
         const cur = applied, size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
-        const pipes = (renderer as unknown as { _pipelines: { updateForRender(o: unknown): void; getForRender(o: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
-        const promises: Promise<unknown>[] = [], was = renderer.getRenderTarget(), ownPipes = pipes.updateForRender;
+        const promises: Promise<unknown>[] = [], was = renderer.getRenderTarget();
         setPost(next);
         applyRung(next, next.scale, -1, true);
         renderer.setRenderTarget(target);
-        pipes.updateForRender = o => pipes.getForRender(o, promises);
-        try { void look.renderAsIs(); } finally {
-          pipes.updateForRender = ownPipes;
+        try { collectingPipelines(renderer, promises, () => { void look.renderAsIs(); }); } finally {
           renderer.setRenderTarget(was);
           if (cur) { setPost(cur.r); applyRung(cur.r, cur.scale, cur.index, true); }
         }
@@ -656,7 +654,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     footprint: k => look.footprint?.(k) ?? null,
     showField: on => { if (look.marks) look.marks.u.field.value = on; },
     /** Resolves once the GPU has done all the work sent so far (frame times measured with the GPU waited for). */
-    waitGpu: async () => { await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue.onSubmittedWorkDone(); },
+    waitGpu: () => gpuIdle(renderer),
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     /** The last frame's GPU time per pass, ms (passTimes.ts: shadows, world, ao, reflections, traa, post, screen). */
@@ -856,9 +854,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // shaders: the automatic choice moves rungs in the first seconds on a laptop), then its rung put back.
   // (three releases a pipeline, and its shaders, as soon as no object uses it: a rung put back after its warm-up
   // dropped all it built, and the next change to it built them again. Kept: a few hundred small GPU objects.)
-  const pipelines = (renderer as unknown as { _pipelines: { _releasePipeline(p: unknown): void; _releaseProgram(p: unknown): void } })._pipelines;
-  pipelines._releasePipeline = () => {};
-  pipelines._releaseProgram = () => {};
+  keepPipelines(renderer);
   /** The warm-up behind another screen: each likely rung's shaders built off the screen, a slice a frame, into a target
    * of the canvas's size (the post chain's last quad draws into the renderer's target: the canvas is left alone). */
   /** The rungs whose shaders are built (warmBehind's start rung, then warmMore's). */
@@ -875,15 +871,13 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     const rest = [...(warmedRungs.has(warmFrom) ? [] : [rungOf(warmFrom)]), ...postVariants(rungOf(warmFrom)).filter(r => !warmedPost.has(postKey(r)))], cur = applied, mine = viewSettings ?? own;
     if (!rest.length || !cur || !mine || onTableCut === null) return;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
-    const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
     const tableCut = onTableCut;
     // (Sent at once, with the view's settings on only round the sending; its pipelines' promises returned.)
     const offScreenNow = (): Promise<unknown> => {
-      const promises: Promise<unknown>[] = [], was = renderer.getRenderTarget(), ownPipes = pipes.updateForRender, theirs = settingsOf();
+      const promises: Promise<unknown>[] = [], was = renderer.getRenderTarget(), theirs = settingsOf();
       put(mine);
       renderer.setRenderTarget(target);
-      pipes.updateForRender = r => pipes.getForRender(r, promises);
-      try { void look.renderAsIs(); } finally { pipes.updateForRender = ownPipes; renderer.setRenderTarget(was); put(theirs); }
+      try { collectingPipelines(renderer, promises, () => { void look.renderAsIs(); }); } finally { renderer.setRenderTarget(was); put(theirs); }
       return Promise.all(promises);
     };
     const putPost = () => setPost(cur.r);
@@ -912,18 +906,16 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     // passes the battle draws with, the slice waiting for them without holding the page: three makes a pipeline that way
     // only while it is given a list for their promises (its compileAsync does), else at once in the draw, and the draw
     // waited for the GPU's compiler (setPipeline: a second and more in one frame behind the table).
-    const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
     // (The pipelines waited for with the host's settings back on: they take frames, and the host's frames drawn
     // meanwhile with the view's own settings on (a laptop rung's table without shadows, the world with them) made the
     // table build its every material again each frame: 190 s to lay a world in at ?rung=5.)
     const offScreen = async (): Promise<Sent> => {
       const promises: Promise<unknown>[] = [];
       await asOwn(async () => {
-        const was = renderer.getRenderTarget(), ownPipes = pipes.updateForRender;
+        const was = renderer.getRenderTarget();
         renderer.setRenderTarget(target);
-        pipes.updateForRender = r => pipes.getForRender(r, promises);
         let drawn: Promise<void>;
-        try { drawn = look.render(); } finally { pipes.updateForRender = ownPipes; renderer.setRenderTarget(was); }
+        try { drawn = collectingPipelines(renderer, promises, () => look.render()); } finally { renderer.setRenderTarget(was); }
         await drawn;
       });
       return { wait: Promise.all(promises) };
@@ -977,7 +969,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
   // GPU's side after the draws are sent, and the first frames of play waited seconds for them.
   await look.render();
-  await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue.onSubmittedWorkDone();
+  await gpuIdle(renderer);
   stages.warm = Math.round(performance.now() - t0);
   return view;
 }

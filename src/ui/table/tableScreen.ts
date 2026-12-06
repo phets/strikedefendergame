@@ -62,7 +62,7 @@ import { FOCUS } from './treeFocus';
 import { BATTLE_FOV, focusOf, NEAR, onTable, overview, reliefFrame, roomShot, seatShot } from './tableShots';
 import { seatsOf } from './tableSeats';
 import { freeScene, steadyShadowKeys } from './sceneMemory';
-import { collectingPipelines, gpuIdle, nextNodeFrame } from './rendererInternals';
+import { collectingPipelines, gpuIdle, nextNodeFrame } from '../../render/look/rendererInternals';
 import { LAMP, REACH, TABLE_BLUR, TILT, WORLD_FADE } from './tableUniforms';
 import { buildChain } from './tableChain';
 import { installTableHook, tripsOf } from './tableHook';

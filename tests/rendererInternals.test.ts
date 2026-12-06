@@ -1,5 +1,5 @@
 /**
- * The chapter screen's reach into three's renderer (a video game's map room, src/ui/table/rendererInternals.ts), on a
+ * The chapter screen's and the battle view's reach into three's renderer (a video game's map room and battle, src/render/look/rendererInternals.ts), on a
  * fake renderer: the pipelines made in the background while a draw runs and the renderer's own way put back after it,
  * even when the draw throws; the node frame moved on; the GPU's queue waited for.
  *
@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type * as THREE from 'three/webgpu';
-import { collectingPipelines, gpuIdle, nextNodeFrame } from '../src/ui/table/rendererInternals';
+import { collectingPipelines, gpuIdle, keepPipelines, nextNodeFrame } from '../src/render/look/rendererInternals';
 
 /** A renderer with only the private parts the screen reads: each pipeline asked for is logged with where its promise
  * went (null: built at once, three's own way). */
@@ -16,6 +16,9 @@ function fakeRenderer() {
   const pipes = {
     getForRender(_r: unknown, made: Promise<unknown>[] | null) { asked.push(made); made?.push(Promise.resolve()); },
     updateForRender(r: unknown) { this.getForRender(r, null); },
+    released: 0,
+    _releasePipeline() { this.released++; },
+    _releaseProgram() { this.released++; },
   };
   const own = pipes.updateForRender;
   let idle = 0;
@@ -45,5 +48,16 @@ describe('the renderer internals', () => {
     expect(f.fake._nodes.nodeFrame.frameId).toBe(8);
     await gpuIdle(f.renderer);
     expect(f.idle()).toBe(1);
+  });
+  it('waits for nothing while the backend has no device yet', async () => {
+    const f = fakeRenderer();
+    delete (f.fake.backend as { device?: unknown }).device;
+    await expect(gpuIdle(f.renderer)).resolves.toBeUndefined();
+  });
+  it('keeps every pipeline and program once made (the battle view’s warm-up)', () => {
+    const f = fakeRenderer();
+    keepPipelines(f.renderer);
+    f.fake._pipelines._releasePipeline(); f.fake._pipelines._releaseProgram();
+    expect(f.fake._pipelines.released).toBe(0);
   });
 });
