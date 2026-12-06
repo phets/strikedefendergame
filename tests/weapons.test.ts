@@ -1,12 +1,16 @@
 /**
- * The video game's tests: the weapons per aircraft (src/rules/battle.ts).
+ * The video game's tests: the weapons per aircraft (src/rules/state.ts, step.ts).
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { flightAt } from '../src/rules/air';
-import { forecastPass, isReady, newBattle, orderStrike, vehiclePlace } from '../src/rules/battle';
+import { forecastPass } from '../src/rules/forecast';
+import { isReady } from '../src/rules/refusal';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { vehiclePlace } from '../src/rules/vehicles';
 import type { Balance } from '../src/rules/spec';
 import { runFor, straightRoute } from './support/battle';
 

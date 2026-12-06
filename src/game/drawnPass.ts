@@ -44,7 +44,7 @@ type PassLook = 'dive' | 'low' | 'level';
  * positive). */
 interface DrawnPose { x: number; y: number; z: number; heading: number; bank: number; pitch: number }
 
-/** Flight `f`'s asset in battle `s`: in the fleet, else its type's row in the roster (as src/rules/battle.ts modelOf). */
+/** Flight `f`'s asset in battle `s`: in the fleet, else its type's row in the roster (as src/rules/shop.ts modelOf). */
 const assetOf = (s: Battle, f: Flight): AssetSpec | undefined =>
   s.fleet?.find(q => q.id === f.asset) ?? s.cfg?.assets.find(q => q.id === f.asset || f.asset.startsWith(`${q.id}-`));
 

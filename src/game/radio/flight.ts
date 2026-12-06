@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { isReady } from '../../rules/battle';
+import { isReady } from '../../rules/refusal';
 import type { Battle } from '../../rules/state';
 import { ev, speaker, type RadioEvent, type RadioWatch } from './events';
 

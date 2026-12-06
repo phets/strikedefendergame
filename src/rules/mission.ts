@@ -5,14 +5,15 @@
  * and its three star conditions (src/rules/stars.ts). A mission is won when its last wave is beaten with the position
  * still held (every one of them, when it holds several). Pure.
  *
- * The battle (src/rules/battle.ts) takes its entries in turn, wave n on route n modulo their count; the mission's
+ * The battle (src/rules/state.ts, step.ts) takes its entries in turn, wave n on route n modulo their count; the mission's
  * balance therefore lists one entry a wave, wave n's own, so every wave comes in where its file says without the
  * battle knowing about missions. Past the last wave the battle would go on sending the last mix: the caller stops at
  * `outcomeOf`.
  *
  * @module
  */
-import { isLost, newBattle, routesOf } from './battle';
+import { isLost } from './refusal';
+import { newBattle, routesOf } from './state';
 import type { Balance, Position, WavesSpec } from './spec';
 import type { Battle } from './state';
 import { placesNear, PLACE_REACH } from './ground';

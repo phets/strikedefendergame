@@ -12,7 +12,8 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { GROUP_S, newRadioWatch, radioEvents, ROLL_IN_GAP_S, voiceOf, type RadioEvent } from '../src/game/radioEvents';
 import { CHAPTER_OF, MISSIONS, OUTER } from '../src/missions';
-import { lookBalance, step } from '../src/rules/battle';
+import { lookBalance } from '../src/rules/spec';
+import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import type { Battle } from '../src/rules/state';
 import { play, type Strategy } from './support/bot';
@@ -28,7 +29,7 @@ function heard(id: string, how: Strategy, seconds = 900): { events: RadioEvent[]
   const m = MISSIONS[id]!, had = [...OUTER.roster.start, ...(m.expects ?? [])];
   const { balance: b, battle: s } = startMission(graphOf(id), B, m, had), w = newRadioWatch(s), events: RadioEvent[] = [];
   for (let k = 0; k < seconds * STEPS_PER_SECOND && !outcomeOf(s, m); k++) {
-    step(s, b);
+    stepBattle(s, b);
     if (k % STEPS_PER_SECOND === 0) { play(s, b, how); events.push(...radioEvents(w, s, b, m)); }
   }
   events.push(...radioEvents(w, s, b, m));
@@ -181,7 +182,7 @@ describe('the battle nudged', () => {
     radioEvents(w, s, b, m);
     s.readyAt[hog!.id] = s.time;
     expect(radioEvents(w, s, b, m).filter(e => e.is === 'ready')).toEqual([]);
-    for (let k = 0; k < GROUP_S * STEPS_PER_SECOND + 1; k++) step(s, b);
+    for (let k = 0; k < GROUP_S * STEPS_PER_SECOND + 1; k++) stepBattle(s, b);
     s.readyAt[light!.id] = s.time + 100;
     expect(radioEvents(w, s, b, m)).toContainEqual(expect.objectContaining({ is: 'ready', n: 1, by: expect.objectContaining({ asset: hog!.id }) }));
   });

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { cuesOf, starsOf, type StarView } from '../src/game/hudCues';
 import { hudModel } from '../src/game/hudModel';
-import { newBattle } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
 import type { Balance } from '../src/rules/spec';
 import { straightRoute } from './support/battle';
 

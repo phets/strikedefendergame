@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { DIVE, HIGH, drawnFlight, gunOpensOf } from '../src/game/drawnPass';
 import { flightPose } from '../src/rules/air';
-import { newBattle, orderStrike } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
 import type { Balance } from '../src/rules/spec';
 import { straightRoute } from './support/battle';
 

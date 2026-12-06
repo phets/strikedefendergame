@@ -14,7 +14,7 @@ import { isCovered } from '../rules/cover';
 import { rowOf, unitPlace } from '../rules/ground';
 import type { Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
-import { vehiclePlace } from '../rules/battle';
+import { vehiclePlace } from '../rules/vehicles';
 import { TRAIL_S, type EnemyGroup } from '../ui/threat';
 import type { PassView } from '../ui/order';
 

@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { vehiclePlace } from '../rules/battle';
+import { vehiclePlace } from '../rules/vehicles';
 import type { Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import { flightAt, flightHeight } from '../rules/air';

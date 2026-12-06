@@ -9,7 +9,7 @@ import type { Area } from '../area/area';
 import { structuresOf } from '../rules/buildings';
 import { placesNear, PLACE_REACH } from '../rules/ground';
 import { battleRoutes, routesOnGround } from '../rules/mission';
-import { newBattle, routesOf } from '../rules/battle';
+import { newBattle, routesOf } from '../rules/state';
 import type { Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import type { View } from '../render/view';

@@ -7,7 +7,11 @@
  * @module
  */
 import { flightAt, flightEnd } from '../rules/air';
-import { approachOf, forecastFlights, forecastFriendly, forecastPass, guidedTarget, isReady, orderStrike, picksOf, positionsOf, refusalOf, vehiclePlace } from '../rules/battle';
+import { approachOf, orderStrike } from '../rules/order';
+import { forecastFlights, forecastFriendly, forecastPass } from '../rules/forecast';
+import { guidedTarget, isReady, picksOf, refusalOf } from '../rules/refusal';
+import { positionsOf } from '../rules/spec';
+import { vehiclePlace } from '../rules/vehicles';
 import type { PassForecast } from '../rules/forecast';
 import type { Refusal } from '../rules/refusal';
 import type { AssetSpec, Balance, WeaponSpec } from '../rules/spec';
@@ -71,7 +75,7 @@ export function orderPanel(page: OrderPage) {
       const ready = isReady(battle, asset(), weapon()), money = battle.money;
       const ok = orderStrike(battle, asset(), weapon(), a, z, more ?? []);
       lastOrder = { ok, ready, money, asset: asset().id, start: a, end: z, time: battle.time };
-      // (Every refused press sounds the refusal, the owner's "silent refusals are bugs": src/rules/battle.ts refusalOf.)
+      // (Every refused press sounds the refusal, the owner's "silent refusals are bugs": src/rules/refusal.ts refusalOf.)
       if (!ok && ready && refusalOf(battle, asset(), weapon(), a)) emitStrike('strike:refused');
       columns.release();
     },

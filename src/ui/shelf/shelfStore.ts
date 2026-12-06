@@ -10,7 +10,7 @@
  *
  * Drawn in a scene of its own (lit as the room is) by its own camera into a picture of its own, on a card in the view's
  * overlay just above the shelf's, 1.4 times the shelf's scale (it is there for a moment: its prices read at 1366 x 768). No sentence anywhere (docs/HOUSE-RULES.md 0b). Drawing and
- * input only: the rules take the purchase (src/rules/battle.ts buy).
+ * input only: the rules take the purchase (src/rules/shop.ts buy).
  *
  * @module
  */

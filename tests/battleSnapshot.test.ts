@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, step } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import { newClock } from '../src/rules/clock';
 import { routeOf } from '../src/rules/road';
@@ -23,7 +24,7 @@ const hud = {} as HudModel;
 /** A battle run `seconds`, its snapshot maker. */
 const setUp = (seconds: number) => {
   const battle = newBattle([routeOf([[3000, 0], [0, 0]])], table, 1);
-  for (let k = 0; k < seconds * 50; k++) step(battle, table);
+  for (let k = 0; k < seconds * 50; k++) stepBattle(battle, table);
   const ctx = { battle, table, area, view: {} as View, clock: newClock(), camera };
   return { battle, snapshotOf: snapshotMaker(ctx, battleMemos(battle, table, area)) };
 };

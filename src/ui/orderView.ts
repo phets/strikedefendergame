@@ -111,7 +111,7 @@ export function orderView(c: OrderContext, weapon: () => WeaponSpec, input: Orde
     if (taken && pass?.launch) { const l = on(pass.launch), t = on(taken); if (l.isVisible && t.isVisible) launchMarks(layer, m, l, t); }
     hiddenRing(layer, from);
     if (taken) targetRing(layer, taken, 1, inS, name);
-    // (A guided weapon with nothing to take draws no call: the refusal mark says why, src/rules/battle.ts refusalOf.)
+    // (A guided weapon with nothing to take draws no call: the refusal mark says why, src/rules/refusal.ts refusalOf.)
     else if (!w.guided) callCount(layer, laid, 1, inS, name, 'drawn', false, w);
     if (m.call.shape !== 'lane') pressRing(layer, v, m, from);
   };

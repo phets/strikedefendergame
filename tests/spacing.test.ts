@@ -1,11 +1,12 @@
 /**
- * The video game's tests: convoy spacing (src/rules/battle.ts).
+ * The video game's tests: convoy spacing (src/rules/state.ts, step.ts).
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, step } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import type { Battle } from '../src/rules/state';
 import { runFor, STEPS_PER_SECOND, straightRoute } from './support/battle';
@@ -62,7 +63,7 @@ describe('convoy spacing', () => {
     const s = newBattle([route], b, 1);
     let was = s.vehicles.map(v => v.along);
     for (let k = 0; k < 360 * STEPS_PER_SECOND; k++) {
-      step(s, b);
+      stepBattle(s, b);
       const now = s.vehicles.map(v => v.along);
       for (let i = 0; i < was.length; i++) expect(now[i]!).toBeGreaterThanOrEqual(was[i]! - 1e-9);
       was = now;

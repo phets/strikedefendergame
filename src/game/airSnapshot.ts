@@ -7,7 +7,7 @@
  * @module
  */
 
-import { vehiclePlace } from '../rules/battle';
+import { vehiclePlace } from '../rules/vehicles';
 import type { Battle } from '../rules/state';
 import { drawnFlight } from './drawnPass';
 import { TRAIL_S } from '../ui/threat';

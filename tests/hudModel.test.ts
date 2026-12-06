@@ -6,7 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { hudModel } from '../src/game/hudModel';
-import { buy, newBattle, step } from '../src/rules/battle';
+import { buy } from '../src/rules/shop';
+import { newBattle } from '../src/rules/state';
+import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import { earlyBonus, isCallOpen } from '../src/rules/earlyCall';
 import { routeOf } from '../src/rules/road';
@@ -71,7 +73,7 @@ describe('the panels’ model', () => {
     expect(m.inPlay[0]!.at.x).toBeCloseTo(3000 - lead.along, 1);
     // The second wave knocked out: beaten, its chip gone.
     for (const v of s.vehicles.filter(v => v.wave === 1)) v.hp = 0;
-    step(s, two);
+    stepBattle(s, two);
     expect(hudModel(s, two, { picked: 0, isDrawing: false, forecastLoss: null }, clock).inPlay.map(p => p.wave)).toEqual([0]);
   });
 });

@@ -1,12 +1,17 @@
 /**
- * The video game's tests: the waves, the money and the shop (src/rules/battle.ts).
+ * The video game's tests: the waves, the money and the shop (src/rules/state.ts, step.ts).
  *
  * @module
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { buy, shopOf, isLost, newBattle, orderStrike, placeIn, routesOf, standsTaken, step, waveMix } from '../src/rules/battle';
+import { buy, shopOf, standsTaken } from '../src/rules/shop';
+import { isLost } from '../src/rules/refusal';
+import { newBattle, routesOf, waveMix } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { placeIn } from '../src/rules/vehicles';
+import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import { play } from './support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
@@ -70,7 +75,7 @@ describe('waves, money and the shop', () => {
     const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')), routes = routesOf(roadGraph(net.roads), B);
     const play20 = (how: 'greedy' | 'aaFirst', seed: number, until = 20 * 60) => {
       const s = newBattle(routes, B, seed);
-      for (let k = 0; k < until * STEPS_PER_SECOND && !isLost(s); k++) { step(s, B); if (k % STEPS_PER_SECOND === 0) play(s, B, how); }
+      for (let k = 0; k < until * STEPS_PER_SECOND && !isLost(s); k++) { stepBattle(s, B); if (k % STEPS_PER_SECOND === 0) play(s, B, how); }
       return { held: s.time, lost: s.lost };
     };
     const seeds = [21, 22, 23], greedy = seeds.map(n => play20('greedy', n));
@@ -92,7 +97,7 @@ describe('waves, money and the shop', () => {
     for (const seed of [11, 12]) {
       const s = newBattle(routes, B, seed);
       let most = 0;
-      for (let k = 0; k < 15 * 60 * STEPS_PER_SECOND && !isLost(s); k++) { step(s, B); if (k % STEPS_PER_SECOND === 0) { play(s, B, 'greedy'); if (standsTaken(s) < (B.fleet?.stands ?? Infinity)) most = Math.max(most, s.money); } }
+      for (let k = 0; k < 15 * 60 * STEPS_PER_SECOND && !isLost(s); k++) { stepBattle(s, B); if (k % STEPS_PER_SECOND === 0) { play(s, B, 'greedy'); if (standsTaken(s) < (B.fleet?.stands ?? Infinity)) most = Math.max(most, s.money); } }
       expect(s.fleet.length, `seed ${seed}`).toBeLessThanOrEqual(8);
       expect(most, `seed ${seed}`).toBeLessThan(saving + 400);
     }

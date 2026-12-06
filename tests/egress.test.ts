@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { EGRESS_S, egressTracker } from '../src/game/egress';
 import { drawnFlight } from '../src/game/drawnPass';
-import { newBattle, orderStrike, step } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import type { Battle } from '../src/rules/state';
 import { STEP } from '../src/rules/clock';
@@ -16,7 +18,7 @@ import { straightRoute } from './support/battle';
 // A video game: an aircraft drawn leaving after its pass, climbing out, instead of vanishing at its end.
 const B = balance as unknown as Balance;
 const flat = () => 0;
-const run = (s: Battle, b: Balance, seconds: number, each: () => void) => { for (let k = 0; k < seconds / STEP; k++) { step(s, b); each(); } };
+const run = (s: Battle, b: Balance, seconds: number, each: () => void) => { for (let k = 0; k < seconds / STEP; k++) { stepBattle(s, b); each(); } };
 
 describe('the egress', () => {
   it('carries an aircraft on and up after its pass ends, until it is out of sight, then drops it', () => {
@@ -43,7 +45,7 @@ describe('the egress', () => {
     const s = newBattle([straightRoute(3000)], quiet, 1), hog = s.fleet.find(a => a.id === 'hog')!;
     orderStrike(s, hog, hog.weapon, { x: 1500, y: 500 }, { x: 1500, y: 600 });
     const egress = egressTracker(flat);
-    step(s, quiet); egress.of(s);
+    stepBattle(s, quiet); egress.of(s);
     s.airHp.hog = 0;
     let seen: ReturnType<typeof egress.of> = [];
     run(s, quiet, 60, () => { seen = [...seen, ...egress.of(s)]; });

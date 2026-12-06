@@ -6,7 +6,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { buy, canBuy, newBattle, orderStrike, shopOf, standsTaken, step } from '../src/rules/battle';
+import { buy, canBuy, shopOf, standsTaken } from '../src/rules/shop';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import { rearmOf, storesShown } from '../src/rules/rearm';
 import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
@@ -59,12 +62,12 @@ describe('a unit’s turnaround, for the shelf’s reload', () => {
     expect(orderStrike(s, a, a.weapon, { x: 1000, y: 0 }, { x: 1200, y: 0 })).toBe(true);
     expect(rearmOf(s, a)).toMatchObject({ state: 'away', rounds: 1 });
     expect(rearmOf(s, a).backAt).toBeGreaterThan(s.time);
-    while (rearmOf(s, a).state === 'away') step(s, b);
+    while (rearmOf(s, a).state === 'away') stepBattle(s, b);
     expect(rearmOf(s, a).state === 'turning' || rearmOf(s, a).state === 'ready').toBe(true);
-    while (rearmOf(s, a).state !== 'ready') step(s, b);
+    while (rearmOf(s, a).state !== 'ready') stepBattle(s, b);
     // The second pass empties it: away, then rearming from its landing to its ready time.
     expect(orderStrike(s, a, a.weapon, { x: 1000, y: 0 }, { x: 1200, y: 0 })).toBe(true);
-    while (rearmOf(s, a).state === 'away') step(s, b);
+    while (rearmOf(s, a).state === 'away') stepBattle(s, b);
     const v = rearmOf(s, a);
     expect(v).toMatchObject({ state: 'rearming', rounds: 0 });
     expect(v.refill).toBeLessThan(0.1);
@@ -72,7 +75,7 @@ describe('a unit’s turnaround, for the shelf’s reload', () => {
     let shown = storesShown(v, 4);
     const seen = [shown];
     while (rearmOf(s, a).state === 'rearming') {
-      step(s, b);
+      stepBattle(s, b);
       const now = storesShown(rearmOf(s, a), 4);
       expect(now).toBeGreaterThanOrEqual(shown);
       if (now !== shown) seen.push(now);

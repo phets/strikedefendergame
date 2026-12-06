@@ -2,7 +2,7 @@
  * The stand-in's vehicles, bursts and scorch marks. One rule, so what is seen is what happened (the lead's note of
  * 2026-11-25): everything the eye compares with everything else is drawn at its TRUE size: a vehicle's box at the
  * size of its body in the rules, a hit's scorch mark at the true radius of its area. So a mark that touches a box
- * means that vehicle was hurt (src/rules/battle.ts burst), and a box outside every mark was not. Far off, where a box
+ * means that vehicle was hurt (src/rules/step.ts applyBurst), and a box outside every mark was not. Far off, where a box
  * is a few pixels, a flat ring on the ground round it, a fixed size on screen, finds it: a marker, never a body.
  * A vehicle's colour says its state: red unhurt, darkening as it loses hit points, black once knocked out. Each burst is
  * a sphere growing and fading by the game time, so a pause shows the same picture.

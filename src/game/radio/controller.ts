@@ -5,7 +5,9 @@
  *
  * @module
  */
-import { driveSpeed, isLost, shopOf } from '../../rules/battle';
+import { driveSpeed } from '../../rules/vehicles';
+import { isLost } from '../../rules/refusal';
+import { shopOf } from '../../rules/shop';
 import type { AssetSpec, Balance } from '../../rules/spec';
 import type { Battle, Vehicle } from '../../rules/state';
 import type { Mission } from '../../rules/mission';

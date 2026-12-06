@@ -4,7 +4,7 @@
  *
  * @module
  */
-import { step } from '../../src/rules/battle';
+import { stepBattle } from '../../src/rules/step';
 import type { Balance } from '../../src/rules/spec';
 import type { Battle } from '../../src/rules/state';
 import { STEP } from '../../src/rules/clock';
@@ -15,7 +15,7 @@ export const STEPS_PER_SECOND = Math.round(1 / STEP);
 
 /** Runs the battle `seconds` s of game time on the table: every step of it, a part step counting whole. */
 export function runFor(battle: Battle, table: Balance, seconds: number): void {
-  for (let k = 0; k < seconds * STEPS_PER_SECOND; k++) step(battle, table);
+  for (let k = 0; k < seconds * STEPS_PER_SECOND; k++) stepBattle(battle, table);
 }
 
 /** A straight road `lengthM` m long, run from east to the origin along the x axis. */

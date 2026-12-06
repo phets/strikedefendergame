@@ -4,7 +4,7 @@
  * the enemy vehicles their areas would touch then, and where every running vehicle will be then. The page lights the
  * caught ones and draws the ghosts from this, so what is lit is the rules' own answer, not the picture's guess.
  *
- * It reads the order as orderStrike lays it (src/rules/battle.ts): the fixed footprint, its aims and each hit's scatter
+ * It reads the order as orderStrike lays it (src/rules/order.ts): the fixed footprint, its aims and each hit's scatter
  * drawn from a copy of the battle's random stream (so the same draws the order will take, as long as nothing draws in
  * between: the battle stepped), a guided missile on the vehicle it would take, and the column driven on to the impact
  * as if nothing stops it (a halt or a jam before then is not foreseen); a vehicle in smoke has no ghost and is never lit
@@ -15,7 +15,9 @@
 import { aimsOf, layPattern, type XY } from './pattern';
 import { createRng } from './rng';
 import { isInSmoke } from './smoke';
-import { aheadIn, approachOf, pickedTargets, placeIn, vehiclePlace } from './battle';
+import { aheadIn, placeIn, vehiclePlace } from './vehicles';
+import { approachOf } from './order';
+import { pickedTargets } from './refusal';
 import type { AssetSpec, WeaponSpec } from './spec';
 import type { Battle } from './state';
 
@@ -24,7 +26,7 @@ import type { Battle } from './state';
 interface Catch { at: number; caught: string[]; ghosts: { id: string; x: number; y: number }[] }
 
 /** What an order of asset `a`'s weapon `w`, pressed at `start` and dragged to `end`, would catch (with `more`, a
- * guided call's further presses, src/rules/battle.ts picksOf: every vehicle it picks). */
+ * guided call's further presses, src/rules/refusal.ts picksOf: every vehicle it picks). */
 export function catchOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY, more: readonly XY[] = []): Catch {
   const none: Catch = { at: s.time, caught: [], ghosts: [] };
   const hits = hitsOf(s, a, w, start, end, more);

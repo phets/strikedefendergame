@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { positionsOf } from '../rules/battle';
+import { positionsOf } from '../rules/spec';
 import type { Balance } from '../rules/spec';
 import type { Route } from '../rules/road';
 import type { CameraState } from '../contract/snapshot';

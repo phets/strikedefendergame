@@ -7,7 +7,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, step, vehiclePlace } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { stepBattle } from '../src/rules/step';
+import { vehiclePlace } from '../src/rules/vehicles';
 import type { Balance } from '../src/rules/spec';
 import { afterFall, LINK_SHARE, throughSlow, withDetours, type BridgeSpec } from '../src/rules/bridges';
 import { battleRoutes } from '../src/rules/mission';
@@ -69,7 +72,7 @@ describe('a bridge brought down in the battle', () => {
     expect(orderStrike(s, heavy, heavy.weapon, { x: 1150, y: 0 }, { x: 1150, y: 0 })).toBe(true);
     // Step to the fall, keeping each vehicle's place the step before it.
     let before = s.vehicles.map(v => vehiclePlace(s, v));
-    for (let k = 0; k < 20 * STEPS_PER_SECOND && !s.bridgesDown.b1; k++) { before = s.vehicles.map(v => vehiclePlace(s, v)); step(s, b); }
+    for (let k = 0; k < 20 * STEPS_PER_SECOND && !s.bridgesDown.b1; k++) { before = s.vehicles.map(v => vehiclePlace(s, v)); stepBattle(s, b); }
     // Its fall kept for the picture: when, and the point of the shell that brought it down (near the span).
     expect(Math.abs(s.bridgesDown.b1!.y)).toBeLessThan(60);
     const [on, past, ahead, over] = s.vehicles;

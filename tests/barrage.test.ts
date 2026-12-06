@@ -7,7 +7,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
 import type { Balance } from '../src/rules/spec';
 import { aimsOf, layPattern, outlineOf, sizeOf, type Pattern, type XY } from '../src/rules/pattern';
 import { createRng } from '../src/rules/rng';

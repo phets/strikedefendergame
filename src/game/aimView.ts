@@ -4,7 +4,8 @@
  *
  * @module
  */
-import { dropPreview, typeOf } from '../rules/battle';
+import { dropPreview } from '../rules/order';
+import { typeOf } from '../rules/vehicles';
 import type { Balance, WeaponSpec } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import { isFree, rowOf, type Spot } from '../rules/ground';

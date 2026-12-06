@@ -9,7 +9,7 @@
  */
 import type { Object3D } from 'three/webgpu';
 import { newClock } from '../rules/clock';
-import { positionsOf } from '../rules/battle';
+import { positionsOf } from '../rules/spec';
 import type { AssetSpec } from '../rules/spec';
 import { balancePanel } from '../ui/balancePanel';
 import { BALANCE, freshBalance, SHIPPED } from './pageBalance';

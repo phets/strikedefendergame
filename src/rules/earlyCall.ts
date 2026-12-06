@@ -11,7 +11,7 @@
  *
  * @module
  */
-import { isLost } from './battle';
+import { isLost } from './refusal';
 import type { Balance, WavesSpec } from './spec';
 import type { Battle } from './state';
 

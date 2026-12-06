@@ -6,7 +6,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { buy, isLost, newBattle, orderStrike, routesOf, step, vehiclePlace } from '../src/rules/battle';
+import { buy } from '../src/rules/shop';
+import { isLost } from '../src/rules/refusal';
+import { newBattle, routesOf } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { stepBattle } from '../src/rules/step';
+import { vehiclePlace } from '../src/rules/vehicles';
 import type { Balance } from '../src/rules/spec';
 import type { Battle, Vehicle } from '../src/rules/state';
 import { play, type Strategy } from './support/bot';
@@ -40,7 +45,7 @@ const oneWave = (mix: string[]): Balance => ({ ...T, waves: { ...T.waves!, mixes
 
 /** Steps the battle to game time `until`, s, the tallies watching every step. */
 function runTo(s: Battle, b: Balance, until: number, ...tallies: Tally[]): void {
-  while (s.time < until - 1e-9) { step(s, b); for (const t of tallies) watch(t, s, b); }
+  while (s.time < until - 1e-9) { stepBattle(s, b); for (const t of tallies) watch(t, s, b); }
 }
 /** Orders asset `id`'s only weapon pressed on vehicle `v`. */
 function hit(s: Battle, id: string, v: Vehicle): void {
@@ -229,7 +234,7 @@ describe('the tally on a real battle: the shipped table on Point Alpha’s roads
     /** One step, watched, and the plain counts after it. */
     const stepOn = () => {
       const alive = new Set(s.vehicles.filter(v => v.hp > 0).map(v => v.id));
-      step(s, B);
+      stepBattle(s, B);
       if (isWatched) watch(t, s, B);
       for (const v of s.vehicles) {
         if (v.along >= 0 && !onAt.has(v.id)) onAt.set(v.id, s.time);

@@ -20,7 +20,7 @@
  *
  * @module
  */
-import { isLost } from '../rules/battle';
+import { isLost } from '../rules/refusal';
 import type { AssetSpec, Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import type { Mission } from '../rules/mission';

@@ -1,5 +1,5 @@
 /**
- * Why an order is refused (a video game's rules, src/rules/battle.ts refusalOf; the owner, 2026-12-02: "no limiting
+ * Why an order is refused (a video game's rules, src/rules/refusal.ts refusalOf; the owner, 2026-12-02: "no limiting
  * rule without an in-world cue; silent refusals are bugs"): every refusal has its reason, so the page can mark and
  * sound it, and refusalOf says null exactly when orderStrike takes the press.
  *
@@ -7,7 +7,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, refusalOf, vehiclePlace } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { refusalOf } from '../src/rules/refusal';
+import { vehiclePlace } from '../src/rules/vehicles';
 import type { Balance } from '../src/rules/spec';
 import type { Battle } from '../src/rules/state';
 import { withCover } from '../src/rules/cover';

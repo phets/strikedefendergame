@@ -8,7 +8,8 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { flightAt, flightEnd } from '../src/rules/air';
-import { forecastPass, newBattle } from '../src/rules/battle';
+import { forecastPass } from '../src/rules/forecast';
+import { newBattle } from '../src/rules/state';
 import type { AssetSpec, Balance } from '../src/rules/spec';
 import { routeOf } from '../src/rules/road';
 import { PATH_STEP } from '../src/ui/order';

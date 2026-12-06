@@ -1,12 +1,12 @@
 /**
- * The video game's tests: the columns on the road and the call as the marks read it (src/rules/battle.ts, src/ui/marks.ts).
+ * The video game's tests: the columns on the road and the call as the marks read it (src/rules/state.ts, step.ts, src/ui/marks.ts).
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
 import type { Balance } from '../src/rules/spec';
 import { routeOf } from '../src/rules/road';
 import { columnsOf } from '../src/game/columns';

@@ -15,7 +15,11 @@ import * as THREE from 'three/webgpu';
 import balanceTable from '../../balance.json';
 import { loadArea } from '../../game/loadArea';
 import { roadGraph } from '../../rules/roadGraph';
-import { isDown, isReady, newBattle, numberOf, orderStrike, routesOf, speedOf, step, vehiclePlace } from '../../rules/battle';
+import { isDown, isReady } from '../../rules/refusal';
+import { newBattle, routesOf } from '../../rules/state';
+import { numberOf, speedOf, vehiclePlace } from '../../rules/vehicles';
+import { orderStrike } from '../../rules/order';
+import { stepBattle } from '../../rules/step';
 import type { Balance } from '../../rules/spec';
 import { flightAt } from '../../rules/air';
 import { frameSteps, newClock } from '../../rules/clock';
@@ -101,7 +105,7 @@ async function start(): Promise<void> {
   /** The trial's striker: the first asset in the player's fleet (the money rules buy it; the rest are down). */
   const striker = () => balance.assets.find(a => battle.rounds[a.id] && !isDown(battle, a)) ?? balance.assets[0]!;
   const tick = (dt: number) => {
-    for (let k = frameSteps(clock, dt); k > 0; k--) step(battle, balance);
+    for (let k = frameSteps(clock, dt); k > 0; k--) stepBattle(battle, balance);
     const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
     const asset = striker();
     if (lead && battle.time > nextStrike && isReady(battle, asset)) {

@@ -4,13 +4,13 @@
  * rounds; and, while it rearms, how far the rearm has come, so the shelf's reload (the stores coming back one by one
  * under the model) is the rules' own timing, not a guess.
  *
- * The rules refill an emptied asset all at once when its rearm is over (src/rules/battle.ts, `readyAt`); the rearm runs
+ * The rules refill an emptied asset all at once when its rearm is over (src/rules/step.ts, `readyAt`); the rearm runs
  * from its last hit's impact (the artillery) or its landing back on the shelf, if later (an aircraft: its pass leaves
  * the map after the impact), to then. Pure; read-only.
  *
  * @module
  */
-import { isDown } from './battle';
+import { isDown } from './refusal';
 import type { AssetSpec } from './spec';
 import type { Battle } from './state';
 

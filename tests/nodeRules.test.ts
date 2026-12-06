@@ -9,7 +9,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, picksOf, pickedTargets, step, vehiclePlace } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { picksOf, pickedTargets } from '../src/rules/refusal';
+import { stepBattle } from '../src/rules/step';
+import { vehiclePlace } from '../src/rules/vehicles';
 import type { AssetSpec, Balance } from '../src/rules/spec';
 import { catchOf } from '../src/rules/catch';
 import { routeOf } from '../src/rules/road';
@@ -88,7 +92,7 @@ describe('the upgrade nodes’ rules', () => {
     runFor(s, B, B.column.firstAt + 40);
     const v = s.vehicles[0]!, hp = v.hp;
     expect(orderStrike(s, multi, multi.weapon, vehiclePlace(s, v), vehiclePlace(s, v))).toBe(true);
-    while (s.missiles.length) step(s, B);
+    while (s.missiles.length) stepBattle(s, B);
     expect(hp - Math.max(0, s.vehicles.find(q => q.id === v.id)!.hp)).toBe(Math.min(hp, multi.weapon.damage));
   });
 
@@ -101,7 +105,7 @@ describe('the upgrade nodes’ rules', () => {
       runFor(s, B, B.column.firstAt + 40);
       const v = s.vehicles[0]!, hp = v.hp;
       expect(orderStrike(s, half, half.weapon, vehiclePlace(s, v), vehiclePlace(s, v))).toBe(true);
-      while (s.missiles.length) step(s, B);
+      while (s.missiles.length) stepBattle(s, B);
       return hp - Math.max(0, s.vehicles.find(q => q.id === v.id)!.hp);
     };
     expect(lossOf('t72')).toBe(half.weapon.damage / 2);

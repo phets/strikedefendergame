@@ -1,11 +1,15 @@
 /**
- * The video game's tests: orders given while paused (src/rules/battle.ts).
+ * The video game's tests: orders given while paused (src/rules/state.ts, step.ts).
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { forecastFlights, newBattle, orderStrike, step, vehiclePlace } from '../src/rules/battle';
+import { forecastFlights } from '../src/rules/forecast';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { stepBattle } from '../src/rules/step';
+import { vehiclePlace } from '../src/rules/vehicles';
 import type { Balance } from '../src/rules/spec';
 import { frameSteps, newClock } from '../src/rules/clock';
 import { runFor, straightRoute } from './support/battle';
@@ -25,7 +29,7 @@ describe('orders given while paused', () => {
     // Four orders while paused, a frame's worth of time passing between each: the clock steps nothing.
     const orders = [[one!, { x: 1500, y: 0 }], [two!, { x: 1500, y: 300 }], [light!, { x: 1200, y: 0 }], [heavy!, { x: 1800, y: 0 }]] as const;
     for (const [a, p] of orders) {
-      for (let k = frameSteps(clock, 0.5); k > 0; k--) step(s, B);
+      for (let k = frameSteps(clock, 0.5); k > 0; k--) stepBattle(s, B);
       expect(orderStrike(s, a, a.weapon, p, { x: p.x + 80, y: p.y })).toBe(true);
     }
     expect(s.time).toBe(at);
@@ -34,7 +38,7 @@ describe('orders given while paused', () => {
     // Unpaused: they run together; every strike lands.
     clock.isPaused = false;
     const bursts = s.bursts.length;
-    for (let t = 0; t < 20; t += 0.25) for (let k = frameSteps(clock, 0.25); k > 0; k--) step(s, B);
+    for (let t = 0; t < 20; t += 0.25) for (let k = frameSteps(clock, 0.25); k > 0; k--) stepBattle(s, B);
     expect(s.strikes).toHaveLength(0);
     expect(s.bursts.length).toBeGreaterThan(bursts);
   });

@@ -6,7 +6,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, step, vehiclePlace } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { stepBattle } from '../src/rules/step';
+import { vehiclePlace } from '../src/rules/vehicles';
 import type { Balance } from '../src/rules/spec';
 import { catchOf } from '../src/rules/catch';
 import { routeOf } from '../src/rules/road';
@@ -33,7 +36,7 @@ describe('what an aim would catch', () => {
       const seen = catchOf(s, a, w, p, q), hp = new Map(s.vehicles.map(v => [v.id, v.hp]));
       expect(seen.ghosts.length, a.id).toBeGreaterThan(0);
       expect(orderStrike(s, a, w, p, q), a.id).toBe(true);
-      while (s.strikes.length || s.missiles.length) step(s, B);
+      while (s.strikes.length || s.missiles.length) stepBattle(s, B);
       const hurt = s.vehicles.filter(v => v.hp < hp.get(v.id)!).map(v => v.id).sort();
       expect(hurt, `${a.id} seed ${seed}`).toEqual([...seen.caught].sort());
       lit += seen.caught.length;
@@ -53,7 +56,7 @@ describe('what an aim would catch', () => {
     // Aimed just inside the area's edge from the vehicle's body (and the next vehicle, a gap behind, out of it).
     const off = { x: at.x, y: at.y + B.column.body + w.radius - 1 }, before = v.hp;
     expect(orderStrike(s, a, w, off, off)).toBe(true);
-    while (s.strikes.length) step(s, T);
+    while (s.strikes.length) stepBattle(s, T);
     expect(before - v.hp).toBeCloseTo(7, 6);
   });
 

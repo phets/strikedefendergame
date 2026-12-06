@@ -7,7 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { shopOf, step } from '../src/rules/battle';
+import { shopOf } from '../src/rules/shop';
+import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import { play, type Strategy } from './support/bot';
 import { PLACE_REACH } from '../src/rules/ground';
@@ -25,7 +26,7 @@ const graph = (area = 'pointalpha-1985') => roadGraph(JSON.parse(readFileSync(`a
 function playOut(m: Mission, how: Strategy) {
   const { balance: b, battle: s } = startMission(graph(), B, m);
   for (let k = 0; k < 30 * 60 * STEPS_PER_SECOND && !outcomeOf(s, m); k++) {
-    step(s, b);
+    stepBattle(s, b);
     if (k % STEPS_PER_SECOND === 0) play(s, b, how);
   }
   return { outcome: outcomeOf(s, m), s };
@@ -63,7 +64,7 @@ describe('a wave’s own time', () => {
   it('comes after the wave before by its own before, else every', () => {
     // A position that never falls, so every wave comes.
     const m = { ...MISSIONS['geisa-1']!, position: { hold: 1e9 } }, { balance: b, battle: s } = startMission(graph(), B, m), at: number[] = [];
-    for (let k = 0; k < 10 * 60 * STEPS_PER_SECOND && at.length < m.waves.list.length; k++) { step(s, b); if (s.sent > at.length) at.push(s.time); }
+    for (let k = 0; k < 10 * 60 * STEPS_PER_SECOND && at.length < m.waves.list.length; k++) { stepBattle(s, b); if (s.sent > at.length) at.push(s.time); }
     let due = m.waves.first;
     m.waves.list.forEach((w, n) => {
       if (n) due += w.before ?? m.waves.every;
@@ -92,7 +93,7 @@ describe('the win', () => {
     const m = MISSIONS['geisa-1']!, { balance: b, battle: s } = startMission(graph(), B, m);
     let first: number | undefined;
     for (let k = 0; k < 30 * 60 * STEPS_PER_SECOND && !outcomeOf(s, m); k++) {
-      step(s, b);
+      stepBattle(s, b);
       if (k % STEPS_PER_SECOND === 0) play(s, b, 'aaFirst');
       if (first === undefined && s.beaten.length) first = s.time;
     }

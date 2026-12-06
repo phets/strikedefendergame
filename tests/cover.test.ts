@@ -8,7 +8,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { guidedTarget, refusingVehicle, newBattle, orderStrike, vehiclePlace } from '../src/rules/battle';
+import { guidedTarget, refusingVehicle } from '../src/rules/refusal';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import { vehiclePlace } from '../src/rules/vehicles';
 import type { Balance } from '../src/rules/spec';
 import { coveredShare, isCovered, withCover } from '../src/rules/cover';
 import { runFor, straightRoute } from './support/battle';
