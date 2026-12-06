@@ -37,6 +37,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { tableKeys } from './tableKeys';
+import { bindKeys } from '../keymap';
 import type { pass } from 'three/tsl';
 import { tableCamera, type TableWorld } from '../../render/look/tableWorld';
 import type { Gpu } from '../../game/gpu';
@@ -591,11 +592,10 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     else if (hit.dataset.mission) { if (hit.dataset.mission === focused) start(focused); else pick(hit.dataset.mission); }
     else if (picked) start(picked);
   });
-  const keys = tableKeys({
+  bindKeys('table', tableKeys({
     isLive: () => isDrawing && !busy, view: () => view, hasTree: () => !!treeAt, dropTree: () => treeUp(null), back,
     seatCount: () => seats.length, toSeat, picked: () => picked, missions: () => modelAt().missions, start,
-  });
-  addEventListener('keydown', e => keys.down!(e));
+  }));
   const show = (next: ChapterModel) => {
     all = { ...all, [next.id]: next };
     // (Every chapter's table: the funds on each one's plate are the company's.)

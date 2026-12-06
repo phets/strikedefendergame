@@ -31,6 +31,7 @@ import consoleSheet from '../styles/console.outer.css?inline';
 import sheet from './outer.css?inline';
 import { useOuterPlates } from './outerPlates';
 import { chapterKeys } from './chapterKeys';
+import { bindKeys } from '../keymap';
 
 /** Each chapter's map drawn from its area's own data (src/ui/outer/maps, baked by bakeMap.mjs): the SVG's inside, by
  * the chapter's id. A style shows it or not (the kit's map is a paper sheet). */
@@ -281,8 +282,7 @@ function newChapter(host: HTMLElement, m: ChapterModel): ChapterScreen {
     else if (offer) s.buy(offer);
     else if (at.closest('.cap.go') && s.picked) s.play(s.picked);
   });
-  const keys = chapterKeys({ isShown: () => root.isConnected, missions: () => s.model.missions, play: id => s.play(id) });
-  window.addEventListener('keydown', e => keys.down!(e));
+  bindKeys('chapter', chapterKeys({ isShown: () => root.isConnected, missions: () => s.model.missions, play: id => s.play(id) }));
   return s;
 }
 
