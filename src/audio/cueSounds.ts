@@ -11,7 +11,7 @@ import type { SoundCue } from './soundCues';
 import type { Music } from './music';
 import { heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
-import { blast, cookOff, sizeOf } from './blast';
+import { blastClassOf, playBlast, playCookOff } from './blast';
 import { gunStartOf, latencyOf, playClip } from './clips';
 import { noteHeard } from './heard';
 
@@ -31,48 +31,48 @@ const RIPPLE_S = 0.3, ripple = new Map<string, number>();
 /** Every cue kind's sound. */
 const SOUNDS: { [K in SoundCue['kind']]: SoundOf<K> } = {
   impact: ({ ctx, b, ear, late }, c) => {
-    const t = late(c.at) + (c.offsetS ?? 0), size = sizeOf(c.radius), isFollower = t - (ripple.get(size) ?? -Infinity) < RIPPLE_S;
-    ripple.set(size, t);
+    const atS = late(c.at) + (c.offsetS ?? 0), size = blastClassOf(c.radius), isFollower = atS - (ripple.get(size) ?? -Infinity) < RIPPLE_S;
+    ripple.set(size, atS);
     // A gun run's rounds land a few hundredths apart: every other one of a close pair is heard, the rip carries the rest.
     if (size === 'small' && isFollower && Math.random() < 0.5) return;
-    blast(ctx, placed(ctx, b.world, ear, c.at, 500), c.radius, t, isFollower);
-    if (size !== 'small' && !isFollower) hitHard(b, t);
+    playBlast(ctx, makePlacedBus(ctx, b.world, ear, c.at, 500), c.radius, atS, isFollower);
+    if (size !== 'small' && !isFollower) dipMusic(b, atS);
   },
-  gunOpens: ({ ctx, b, ear }, c) => gunRip(ctx, b, ear, c.at, c.inS),
-  star: ({ ctx, b }, c) => { if (c.isMet) sfx.starMet(ctx, b.panel); else sfx.starFailed(ctx, b.panel); },
+  gunOpens: ({ ctx, b, ear }, c) => playGunRip(ctx, b, ear, c.at, c.inS),
+  star: ({ ctx, b }, c) => { if (c.isMet) sfx.playStarMet(ctx, b.panel); else sfx.playStarFailed(ctx, b.panel); },
   // A missile's launch: a real one recorded (src/audio/clips), the enemy's heavier launcher pitched down; its synthesis under it.
   aaMissile: ({ ctx, b, ear, late }, c) => {
-    const o = placed(ctx, b.world, ear, c.at, 400);
-    sfx.aaMissile(ctx, o, late(c.at));
+    const o = makePlacedBus(ctx, b.world, ear, c.at, 400);
+    sfx.playAaMissile(ctx, o, late(c.at));
     playClip(ctx, o, 'launch-', { t: late(c.at), rate: 0.7, gain: 0.6 });
   },
-  knockedOut: ({ ctx, b, ear, late }, c) => cookOff(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)),
-  ourShot: ({ ctx, b, ear, late }, c) => sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), c.weapon, late(c.at)),
-  shotDown: ({ ctx, b, ear, late }, c) => sfx.shotDown(ctx, placed(ctx, b.world, ear, c.at, 500), late(c.at)),
+  knockedOut: ({ ctx, b, ear, late }, c) => playCookOff(ctx, makePlacedBus(ctx, b.world, ear, c.at, 400), late(c.at)),
+  ourShot: ({ ctx, b, ear, late }, c) => sfx.playOurShot(ctx, makePlacedBus(ctx, b.world, ear, c.at, 400), c.weapon, late(c.at)),
+  shotDown: ({ ctx, b, ear, late }, c) => sfx.playShotDown(ctx, makePlacedBus(ctx, b.world, ear, c.at, 500), late(c.at)),
   crash: ({ ctx, b, ear, late }, c) => {
-    blast(ctx, placed(ctx, b.world, ear, c.at, 600), 70, late(c.at));
-    cookOff(ctx, placed(ctx, b.world, ear, c.at, 600), late(c.at) + 0.3);
-    hitHard(b, late(c.at));
+    playBlast(ctx, makePlacedBus(ctx, b.world, ear, c.at, 600), 70, late(c.at));
+    playCookOff(ctx, makePlacedBus(ctx, b.world, ear, c.at, 600), late(c.at) + 0.3);
+    dipMusic(b, late(c.at));
   },
   ourMissile: ({ ctx, b, ear, late }, c) => {
-    const o = placed(ctx, b.world, ear, c.at, 400);
-    if (!playClip(ctx, o, 'launch-', { t: late(c.at), gain: 0.6 })) sfx.ourShot(ctx, o, 'tow', late(c.at));
+    const o = makePlacedBus(ctx, b.world, ear, c.at, 400);
+    if (!playClip(ctx, o, 'launch-', { t: late(c.at), gain: 0.6 })) sfx.playOurShot(ctx, o, 'tow', late(c.at));
   },
   // The guns beyond the map: their recorded report, dulled by the distance, over the synthesised thud.
   battery: ({ ctx, b }, c) => {
-    sfx.battery(ctx, b.world, c.heavy);
-    const far = sfx.filter(ctx, 'lowpass', c.heavy ? 700 : 1000); far.connect(b.world); sfx.freeAfter(ctx, far, 6);
+    sfx.playBattery(ctx, b.world, c.heavy);
+    const far = sfx.makeFilter(ctx, 'lowpass', c.heavy ? 700 : 1000); far.connect(b.world); sfx.freeAfter(ctx, far, 6);
     playClip(ctx, far, 'fire-arty-', { rate: c.heavy ? 0.8 : 1, gain: c.heavy ? 0.55 : 0.45 });
   },
   earned: ({ ctx, b }, c) => earn(ctx, b.panel, c.amount),
-  bought: ({ ctx, b }) => sfx.purchase(ctx, b.panel),
-  ready: ({ ctx, b }) => { if (!playClip(ctx, b.panel, 'shelf-ready')) sfx.relay(ctx, b.panel); },
-  positionHit: ({ ctx, b }, c) => { if (c.share <= 0) sfx.alarm(ctx, b.panel, c.share); else sfx.positionHit(ctx, b.panel); },
-  countdown: ({ ctx, b }, c) => sfx.clockTick(ctx, b.panel, c.left <= 3),
-  waveBeaten: ({ ctx, b }) => sfx.waveBeaten(ctx, b.panel),
-  pause: ({ ctx, b }, c) => sfx.pause(ctx, b.panel, c.isPaused),
+  bought: ({ ctx, b }) => sfx.playPurchase(ctx, b.panel),
+  ready: ({ ctx, b }) => { if (!playClip(ctx, b.panel, 'shelf-ready')) sfx.playRelay(ctx, b.panel); },
+  positionHit: ({ ctx, b }, c) => { if (c.share <= 0) sfx.playAlarm(ctx, b.panel, c.share); else sfx.playPositionHit(ctx, b.panel); },
+  countdown: ({ ctx, b }, c) => sfx.playClockTick(ctx, b.panel, c.left <= 3),
+  waveBeaten: ({ ctx, b }) => sfx.playWaveBeaten(ctx, b.panel),
+  pause: ({ ctx, b }, c) => sfx.playPause(ctx, b.panel, c.isPaused),
   // The battle lost: the score's stinger (the endless battle has no result screen to give it).
-  lost: ({ ctx, b, music }) => { if (music) music.sting(false); else sfx.lost(ctx, b.panel); },
+  lost: ({ ctx, b, music }) => { if (music) music.sting(false); else sfx.playLost(ctx, b.panel); },
 };
 
 /** Plays cue `c`, heard by `ear`, into buses `b`. */
@@ -84,8 +84,8 @@ export function playCue(ctx: AudioContext, b: Buses, ear: Ear, c: SoundCue, musi
 }
 
 /** A chain for a one-shot heard at `p`: its level, the air's dulling and its pan, into `out`. */
-function placed(ctx: AudioContext, out: AudioNode, ear: Ear, p: Xyz, refM: number): AudioNode {
-  const h = heardAt(ear, p, refM), g = ctx.createGain(), pan = ctx.createStereoPanner(), air = sfx.filter(ctx, 'lowpass', h.lowHz);
+function makePlacedBus(ctx: AudioContext, out: AudioNode, ear: Ear, p: Xyz, refM: number): AudioNode {
+  const h = heardAt(ear, p, refM), g = ctx.createGain(), pan = ctx.createStereoPanner(), air = sfx.makeFilter(ctx, 'lowpass', h.lowHz);
   g.gain.value = h.gain; pan.pan.value = h.pan;
   air.connect(pan).connect(g).connect(out);
   // Freed once its sound has ended (the longest one-shot is under 8 s).
@@ -95,15 +95,15 @@ function placed(ctx: AudioContext, out: AudioNode, ear: Ear, p: Xyz, refM: numbe
 
 /** The A-10's gun opening at `at`, `inS` from now: its rip, tight (its take's opening quiet skipped), heard with the
  * picture's muzzle fire, ahead of the rounds' hits (no travel delay added: the picture and the sound start together). */
-function gunRip(ctx: AudioContext, b: Buses, ear: Ear, at: Xyz, inS: number): void {
-  playClip(ctx, placed(ctx, b.world, ear, at, 900), 'gun-a10-', { t: gunStartOf(ctx.currentTime, inS, latencyOf(ctx)), gain: 0.7, isTight: true });
+function playGunRip(ctx: AudioContext, b: Buses, ear: Ear, at: Xyz, inS: number): void {
+  playClip(ctx, makePlacedBus(ctx, b.world, ear, at, 900), 'gun-a10-', { t: gunStartOf(ctx.currentTime, inS, latencyOf(ctx)), gain: 0.7, isTight: true });
 }
 
-/** A big blast hits: the music dips for about 400 ms at `t` so the explosion lands clear of it. */
-function hitHard(b: Buses, t: number): void {
+/** A big blast hits: the music dips for about 400 ms at `atS` so the explosion lands clear of it. */
+function dipMusic(b: Buses, atS: number): void {
   const g = b.music.gain;
-  g.setTargetAtTime(0.25, t, 0.01);
-  g.setTargetAtTime(0.8, t + 0.4, 0.2);
+  g.setTargetAtTime(0.25, atS, 0.01);
+  g.setTargetAtTime(0.8, atS + 0.4, 0.2);
 }
 
 /** The money coming in within a 400 ms window, summed, and its tick's timer (the chits merge: pause-README 2.1). */
@@ -113,5 +113,5 @@ let earning: { sum: number; timer: ReturnType<typeof setTimeout> | null } = { su
 function earn(ctx: AudioContext, out: AudioNode, amount: number): void {
   earning.sum += amount;
   if (earning.timer) return;
-  earning.timer = setTimeout(() => { sfx.coin(ctx, out, earning.sum, ctx.currentTime + 0.12); earning = { sum: 0, timer: null }; }, 400);
+  earning.timer = setTimeout(() => { sfx.playCoin(ctx, out, earning.sum, ctx.currentTime + 0.12); earning = { sum: 0, timer: null }; }, 400);
 }

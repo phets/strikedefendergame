@@ -32,15 +32,15 @@ const rec = vi.hoisted(() => {
 });
 
 vi.mock('../src/audio/sfx', () => {
-  const names = ['impact', 'battery', 'aaMissile', 'shotDown', 'knockedOut', 'ourShot', 'earned', 'bought', 'ready', 'denied', 'pause', 'wave', 'alarm', 'lost', 'coin', 'relay', 'purchase', 'positionHit', 'stamp', 'waveBeaten', 'clockTick', 'starPing', 'starMet', 'starFailed', 'whoosh'];
+  const names = ['playImpact', 'playBattery', 'playAaMissile', 'playShotDown', 'playKnockedOut', 'playOurShot', 'playEarned', 'playBought', 'playReady', 'playDenied', 'playPause', 'playWave', 'playAlarm', 'playLost', 'playCoin', 'playRelay', 'playPurchase', 'playPositionHit', 'playStamp', 'playWaveBeaten', 'playClockTick', 'playStarPing', 'playStarMet', 'playStarFailed', 'playWhoosh'];
   const m: Record<string, unknown> = Object.fromEntries(names.map(n => [n, rec.fn(`sfx.${n}`)]));
-  m.filter = (_ctx: unknown, type: string, hz: number) => rec.node(`filter(${type},${hz})`);
+  m.makeFilter = (_ctx: unknown, type: string, hz: number) => rec.node(`filter(${type},${hz})`);
   m.freeAfter = rec.fn('freeAfter');
   m.soundTimeOf = () => 0;
-  m.noiseOf = () => ({}); m.noise = () => ({});
+  m.noiseOf = () => ({}); m.makeNoise = () => ({});
   return m;
 });
-vi.mock('../src/audio/blast', async orig => ({ ...(await orig<typeof import('../src/audio/blast')>()), blast: rec.fn('blast'), cookOff: rec.fn('cookOff') }));
+vi.mock('../src/audio/blast', async orig => ({ ...(await orig<typeof import('../src/audio/blast')>()), playBlast: rec.fn('playBlast'), playCookOff: rec.fn('playCookOff') }));
 vi.mock('../src/audio/clips', async orig => ({ ...(await orig<typeof import('../src/audio/clips')>()), playClip: rec.fn('playClip', () => rec.state.isClipLoaded), preloadClips: async () => {}, loadClips: async () => {} }));
 
 import { playCue } from '../src/audio/cueSounds';

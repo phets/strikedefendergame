@@ -8,7 +8,7 @@
  * @module
  */
 import { takesOf } from './clips';
-import { filter, noise, noiseOf } from './sfx';
+import { makeFilter, makeNoise, noiseOf } from './sfx';
 
 /** A voice's character: its rumble (brown noise, low-passed), its hiss (white noise, band-passed), its tones (Hz), a
  * throb (an amplitude beat, Hz and depth 0 to 1), and the distance at which it is at full level, m. */
@@ -54,9 +54,9 @@ export class EngineVoice {
     const { white, brown } = noiseOf(ctx), body = ctx.createGain(), t = ctx.currentTime;
     this.level = ctx.createGain(); this.level.gain.value = 0;
     this.pan = ctx.createStereoPanner();
-    this.air = filter(ctx, 'lowpass', 18000);
-    this.rumbleSrc = noise(ctx, brown); this.rumbleF = filter(ctx, 'lowpass', sound.rumbleHz);
-    this.hissSrc = noise(ctx, white); this.hissF = filter(ctx, 'bandpass', sound.hissHz, sound.hissQ);
+    this.air = makeFilter(ctx, 'lowpass', 18000);
+    this.rumbleSrc = makeNoise(ctx, brown); this.rumbleF = makeFilter(ctx, 'lowpass', sound.rumbleHz);
+    this.hissSrc = makeNoise(ctx, white); this.hissF = makeFilter(ctx, 'bandpass', sound.hissHz, sound.hissQ);
     const rg = ctx.createGain(), hg = ctx.createGain(), tg = ctx.createGain();
     rg.gain.value = sound.rumble; hg.gain.value = sound.hiss; tg.gain.value = sound.tone;
     this.rumbleSrc.connect(this.rumbleF).connect(rg).connect(body);
