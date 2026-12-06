@@ -42,6 +42,7 @@ When a PR adds packed files, run `npm run pack:copy -- <the author's checkout>` 
     the "!", with a helper agent of the lead's.
   - The shelf gun's flash, puff and dust ring (the owner chose the shelf only, no guns on the map), with Rendering.
   - Removing the old SVG wave board (`waveEntry.ts`, `consoleBoard.ts`), with UI.
+- **Wave 1, Tools and tests lane (2026-12-06):** every browser script starts through `tools/lib/lookPage.mjs` (`launchBrowser`, `startVite`, `seedSave`); `tools/lead/pan.mjs` and `walk.mjs` are left on their own start-up because the lead runs a standalone copy of `tools/lead/` (`~/.sdg-lead/bin`) with no `tools/lib` beside it. Test helpers live in `tests/support/` (`runFor`, `straightRoute`, the scripted player `bot.ts`); the bake tools are split by subject; `module-comment/first` makes every test and tool open with its `@module` comment. `marksShots.mjs` and `hudShots.mjs` are stale (they wait for a `.request` element the game no longer has).
 - **Held:** #282 (paratrooper sounds, waiting for the owner's ear); #154 (wreck parts, waiting on the debris wiring).
 - **Owner's open questions:** a post-tone-map pass for the threat red and the paused gold; the roadblock proposal;
   the ElevenLabs paid month; deleting stale release assets.
