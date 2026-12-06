@@ -39,13 +39,12 @@ import * as THREE from 'three/webgpu';
 import { tableKeys } from './tableKeys';
 import { bindKeys } from '../keymap';
 import type { pass } from 'three/tsl';
-import { tableCamera, type TableWorld } from '../../render/look/tableWorld';
 import type { Gpu } from '../../game/gpu';
 import type { ChapterModel } from '../../game/outerModel';
 import type { Handover, TableControls, TableOpening, TableScreen } from '../../game/stage';
 import { GRADE } from '../../render/look/grade';
 import { ktx2Loader } from '../../render/look/ktx2';
-import { boundInSlices, uploadInSlices, warmInSlices, type Sent } from '../../render/look/warmUp';
+import { boundInSlices, uploadInSlices, warmInSlices } from '../../render/look/warmUp';
 import { RUNGS, type Rung } from '../../render/look/quality';
 import { loadGraphics } from '../../render/look/graphicsSettings';
 import { tableGraphics } from './tableGraphics';
@@ -58,11 +57,12 @@ import { buildRoom, UNLOCK, type Room } from './room';
 import { loadTableKit } from './tableArt';
 import { buildTable, type StartLamp, type TableScene } from './tableScene';
 import { createTableTree } from './tableTree';
-import { BATTLE_FOV, focusOf, NEAR, onTable, overview, reliefFrame, roomShot, seatShot } from './tableShots';
+import { BATTLE_FOV, focusOf, NEAR, onTable, overview, roomShot, seatShot } from './tableShots';
 import { seatsOf } from './tableSeats';
 import { freeScene, steadyShadowKeys } from './sceneMemory';
 import { collectingPipelines, gpuIdle, nextNodeFrame } from '../../render/look/rendererInternals';
-import { LAMP, REACH, TABLE_BLUR, WORLD_FADE } from './tableUniforms';
+import { LAMP, TABLE_BLUR } from './tableUniforms';
+import { createWorldLayer } from './worldLayer';
 import { buildChain } from './tableChain';
 import { installTableHook, tripsOf } from './tableHook';
 import { createCameraRig } from './cameraRig';
@@ -72,15 +72,8 @@ import { emitStrike } from '../../contract/events';
 
 /** How long the camera takes to and from the room, s. */
 const ROOM_S = 2.0;
-/** The world's build's share of the wait for a dive, where the table lays the world in after (the rest the lay-in's):
- * most of it: 212 s of 224 at the laptop's rung, the lamp's probe of #213). */
-const BUILD_SHARE = 0.9;
-/** How long the world laid in takes to fade over the table's bake, s (the lead: 0.4 s or more, never a switch). */
-const WORLD_FADE_S = 0.5;
 /** How long an unlocked chapter's table takes to rise in round its model, s. */
 const RISE_S = 0.9;
-/** The shortest time between two choices of the world's woods while the table's camera moves, s. */
-const WOODS_EVERY = 0.12;
 /** The hit areas' sizes round each thing's middle, m: a flag's pennant, an offer's model, the start key, a table in
  * the room, a lens or the refit cap on a unit's upgrade tree. */
 const HIT_M = { flag: 0.12, offer: 0.15, start: 0.17, table: 1.5, lens: 0.12 } as const;
@@ -140,67 +133,11 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
 
   // The room, the full table, and the post chain: built now, freed after a dive (`dispose`), built again for `open`.
   let room: Room | null = null, s: TableScene | null = null, scenePass: ReturnType<typeof pass> | null = null, pipeline: THREE.RenderPipeline | null = null;
-  // The world as the table's model (src/render/look/tableWorld.ts): the chain made with its pass or
-  // without; the world shown, its pass and camera.
-  const worldHolder = new THREE.Scene(), worldCam = new THREE.PerspectiveCamera();
-  // Whether the world's pass draws this frame, and the camera it last drew from (its view and projection).
-  let worldDue = true;
-  let woodsAt = -Infinity, woodsStale = true, woodsFinal: 'no' | 'due' | 'done' = 'no';
-  const lastSeen = new Float64Array(32).fill(NaN);
-  /** Whether `cam` sees the world otherwise than when it was last drawn (its matrices kept then). */
-  const worldMoved = (cam: THREE.PerspectiveCamera): boolean => {
-    const a = cam.matrixWorldInverse.elements, b = cam.projectionMatrix.elements;
-    let moved = false;
-    for (let k = 0; k < 16; k++) {
-      if (!(Math.abs(a[k]! - lastSeen[k]!) <= 1e-9 * Math.max(1, Math.abs(a[k]!)) && Math.abs(b[k]! - lastSeen[16 + k]!) <= 1e-9)) moved = true;
-      lastSeen[k] = a[k]!; lastSeen[16 + k] = b[k]!;
-    }
-    return moved;
-  };
+  // The world built behind the table and laid into it (worldLayer.ts).
+  const world = createWorldLayer({ renderer, camera, controls, chapters, missions, scene: () => s, picked: () => picked, chain: () => ({ pipeline, worldPass }) });
   let worldPass: ReturnType<typeof pass> | null = null;
-  let worldOn: TableWorld | null = null, warmStop: AbortController | null = null;
-  // (The battle's other rungs warmed behind the table once its lamp is lit (lookView.ts warmMore): stopped by the dive.)
-  let moreStop: AbortController | null = null;
-  const warmed = new WeakSet<TableWorld>();
-  let canvasWarm = false;
-  /** The table's chain drawn once into a target of its last frame's format (lastFrame, the dive's end), its pipelines
-   * made in the background: made at once, the dive's end waited for its last quad's. */
-  const warmLastFrame = () => {
-    const t = new THREE.RenderTarget(1, 1), was = renderer.getRenderTarget(), made: Promise<unknown>[] = [];
-    t.texture.colorSpace = THREE.SRGBColorSpace;
-    renderer.setRenderTarget(t);
-    try { collectingPipelines(renderer, made, () => pipeline?.render()); } finally { renderer.setRenderTarget(was); }
-    void Promise.all(made).then(() => t.dispose());
-  };
-  const lateBuilds: Promise<unknown>[] = [];
-  /** The world laid into a table: the world, its camera, the table it is laid into. */
-  let model: { tw: TableWorld; cam: THREE.PerspectiveCamera; on: TableScene; id: string } | null = null, asking: string | null = null;
-  /** The world laid in is fading out, the camera leaving its table: handed back once faded (hideWorld). */
-  let worldLeaving = false;
-  /** Whether this page lays a world into the table at all (the look's one-page build; `?noWorld` leaves it out). */
-  const worldsOnTable = !!controls.world && !new URLSearchParams(location.search).has('noWorld');
-  /** Who waits for a world laid into the table (a Start pressed before: the dive must go into the world, not through
-   * the old relief); told when one is (showWorld), or when none can be (the place has none). */
-  let laidWaiters: (() => void)[] = [];
-  /** Whether the table is ready to dive: a world laid in where the page lays one. */
-  const isLaidIn = () => !worldsOnTable || (model !== null && model.on === s && !worldLeaving && (!picked || placeKeyOf(model.id) === placeKeyOf(picked))) || worldless;
-  /** The place picked has no world to lay in (its relief is the model). */
-  let worldless = false;
-  /** Settles once the table's world is laid in (at once where it is, or where the page lays none). */
-  const laidIn = () => (isLaidIn() ? Promise.resolve() : new Promise<void>(r => { laidWaiters.push(r); }));
-  /** Tells the waiters (laidIn). */
-  const tellLaid = () => { const w = laidWaiters; laidWaiters = []; for (const r of w) r(); };
-  /** The relief's sweep of the world's build (buildSweep.ts), and the share of the table's own lay-in done (warmWorld). */
-  let sweep: BuildSweep | null = null, layShare = 0;
-  /** How far the picked mission's world is toward the dive, 0 to 1: its build (BUILD_SHARE of it), then the table's
-   * lay-in where the page lays one; 1 once both are done. */
-  const readiness = (): number => {
-    if (!picked) return 0;
-    const isBuilt = controls.isReady(picked);
-    if (isBuilt && isLaidIn()) return 1;
-    if (!worldsOnTable || worldless) return isBuilt ? 1 : controls.progress(picked);
-    return isBuilt ? BUILD_SHARE + (1 - BUILD_SHARE) * layShare : BUILD_SHARE * controls.progress(picked);
-  };
+  /** The relief's sweep of the world's build (buildSweep.ts). */
+  let sweep: BuildSweep | null = null;
   /** The post chain's other passes (their render targets freed with it): the haze's, the occlusion's. */
   let passes: { dispose(): void }[] = [];
   /** Every chapter's table by seat (a chapter to come has none), and each one's paint (buildSweep.ts); when a seat's
@@ -263,7 +200,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   const build = async () => {
     room = await buildRoom(seats, missions, b, renderer.shadowMap.enabled, ktx2Loader(renderer));
     room.status(statusLines());
-    ({ pipeline, scenePass, worldPass, passes } = buildChain({ renderer, room, camera, worldHolder, worldCam, hasAo: rung.ao, isWorldDue: () => worldDue }));
+    ({ pipeline, scenePass, worldPass, passes } = buildChain({ renderer, room, camera, worldHolder: world.holder, worldCam: world.cam, hasAo: rung.ao, isWorldDue: world.isDue }));
     hitLayer.clear();
     room.hits.forEach((h, k) => hitOver(h, HIT_M.table, { chapter: `${k}`, sound: 'tile' }, true));
     await buildTables();
@@ -290,15 +227,12 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   });
 
   // What the presses do.
-  /** Tells the outer loop the picked mission (its world built from then), once for each change. */
-  /** The place mission `id` is played on: its chapter's area and patch (a mission's own patch where it has one). */
-  const placeKeyOf = (id: string) => { const c = chapters.find(q => q.missions.includes(id)); return `${c?.area}/${(missions[id] as Mission & { patch?: string })?.patch ?? c?.patch}`; };
   const tell = () => {
     if (!picked || picked === told) return;
     // (A mission on another place than the world laid in (Lübeck's BRIDGE, on its own patch): that world handed back at
     // once, before the outer loop frees it for the new place's (outerLoop.ts worldFor). Left laid in, the table drew the
     // freed world, washed out over the bay with a seam at its edge, and lit the lamp for a world not the mission's.)
-    if (model && placeKeyOf(model.id) !== placeKeyOf(picked)) hideWorld();
+    world.dropIfElsewhere(picked);
     told = picked;
     controls.pick(picked);
   };
@@ -343,7 +277,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     if (isNew) {
       // (Its table stands there already, laid out as in focus, its next mission picked: only the camera moves, the
       // shadow lamp handed over on the way, a world laid into the table left faded out first.)
-      if (model) worldLeaving = true; else hideWorld();
+      world.leave();
       at = k; kept = null;
       s = tables[k] ?? s; sweep = paints[k] ?? null;
       sweep?.clear();
@@ -357,97 +291,9 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   };
   /** Dives into mission `id`'s model: the hand-over once the camera is at the battle's opening camera, its last frame
    * drawn into a render target. */
-  /** The world `tw` drawn as the table's model, over the whole of the relief's cut: laid wherever the room's pass sees
-   * the relief's top (relief.ts RELIEF_MARK), lit by the lamp's light the room's pass shows on it (its pool, the flags'
-   * shadows); its pass laid into the chain. */
-  const showWorld = async (tw: TableWorld, id: string) => {
-    if (!s || !pipeline || !worldPass) return;
-    const on = s;
-    tw.setOnTable(true, s.relief.cut);
-    REACH.value.set(tw.box.x0 + tw.box.size / 2, -(tw.box.y0 + tw.box.size / 2), tw.reach);
-    worldOn = tw;
-    // (The woods' bands chosen for the table's view first: the warm-up builds what the table will draw, not a band
-    // made afterwards.)
-    tableCamera(worldCam, camera, reliefFrame(s));
-    tw.update(worldCam);
-    // (Once a world: laid in again at once on the way back from its battles. Stopped if the table hands the world back
-    // first: left running, a warm-up drew on through the battle, its targets piling up a trip.)
-    if (!warmed.has(tw)) {
-      warmStop = new AbortController();
-      try { await warmWorld(tw, warmStop.signal); } catch { return; } finally { warmStop = null; }
-      warmed.add(tw);
-    }
-    // (No map of the static sun drawn here: the warm-up's whole draw left it whole, and it keeps through the battles;
-    // drawn again at each lay-in, it held the first frame 1 to 1.5 s.)
-    // (Not laid into a table the camera has left meanwhile.)
-    if (!s || s !== on || worldOn !== tw || !worldPass) return;
-    // (The relief left where it is: the world is laid wherever the room sees its top (RELIEF_MARK), no depth test to win.
-    // Let down 4 mm under the world instead, its low ground and water sank under the plinth's top (two thirds of Lübeck's
-    // table dark at lay-in), and, written into the relief's kept arrays and not put back when the table was freed during
-    // a battle, 4 mm more at every return.)
-    worldPass.scene = tw.scene;
-    model = { tw, cam: worldCam, on, id };
-    // (Faded in over the bake from nothing: the frames run WORLD_FADE up.)
-    WORLD_FADE.value = 0; worldLeaving = false;
-    // (The checks' clock: the world laid into the table (tools/smokeOwner.mjs).)
-    window.__tableLaidAt ??= performance.now();
-    lastSeen.fill(NaN);
-    canvasWarm = true;
-    tellLaid();
-    moreStop?.abort();
-    const more = (moreStop = new AbortController());
-    void tw.warmMore?.(more.signal).catch(() => {}).finally(() => { if (moreStop === more) moreStop = null; });
-  };
-  /** Every shader the world's pass on the table draws with built before it is laid in, off the screen, a slice a
-   * frame, each pipeline made by the GPU's own compiler in the background (as lookView.ts warmBehind does for the
-   * battle's passes): laid in at once, it built them all in one frame (1.3 s, and 10.7 s in the smoke). */
-  const warmWorld = async (tw: TableWorld, signal: AbortSignal) => {
-    const scene = tw.scene;
-    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
-    // (Through the table's own world pass, its scene swapped in for the warm-up's draws only (the table's frames meanwhile
-    // draw the empty stand-in): what three makes for each object in that pass (its pipeline, its render object and
-    // bindings) is then what the table's frames find. Through a pass of its own, the first frame with the world made
-    // them all again: 1.6 s.)
-    // (Drawn by the table's own chain, as its frames draw it: three keys what it builds for an object to the passes
-    // drawn before it in the frame (the room's outputs, then the world's); through a chain of its own, the table's first
-    // frame with the world built every material again, 1.4 s.)
-    const worldNow = worldPass!, warm = pipeline!;
-    const draw = async (shadows = true): Promise<Sent> => {
-      const was = renderer.getRenderTarget(), promises: Promise<unknown>[] = [];
-      renderer.setRenderTarget(target);
-      worldNow.scene = scene;
-      worldDue = true;
-      if (shadows) tw.shadowsAgain();
-      // (A pass draws once a frame: the table's frame drew this one with the stand-in already, so the warm-up's draw is
-      // a frame of its own to three's nodes.)
-      nextNodeFrame(renderer);
-      try { collectingPipelines(renderer, promises, () => warm.render()); } finally { renderer.setRenderTarget(was); worldNow.scene = worldHolder; }
-      return { wait: Promise.all(promises) };
-    };
-    try {
-      layShare = 0;
-      await warmInSlices(scene, draw, signal, f => { layShare = f; }, { overDraw: true });
-      // (The table's own frame once more, as it will be drawn: every object as it stands, culled by the camera.)
-      // (The static sun's map drawn whole once, by the first: it keeps from then.)
-      for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await (await draw(k === 0)).wait; }
-    } finally { target.dispose(); }
-    // (The GPU let finish the warm-up's work before the world is laid in: laid in at once, its first frames' buffer
-    // writes waited on it, 0.5 to 0.7 s each.)
-    await gpuIdle(renderer);
-  };
-  /** The world handed back (the battle's own again), the relief as it was. */
-  const hideWorld = () => {
-    // (On the table already while its shaders were built, not yet laid in: handed back all the same.)
-    warmStop?.abort();
-    moreStop?.abort();
-    worldOn?.setOnTable(false);
-    worldOn = null; asking = null; woodsFinal = 'no';
-    if (worldPass) worldPass.scene = worldHolder;
-    model = null; worldLeaving = false; worldless = false; WORLD_FADE.value = 0;
-  };
   const dive = (id: string) => new Promise<Handover | null>(done => {
     // (The dive's frames the table's alone: the rest of the warm-up stopped, the battle's rung as it was.)
-    moreStop?.abort();
+    world.stopMore();
     const f = s?.flags.get(id), t = modelAt().missions.find(q => q.id === id && q.isOpen);
     if (!s || !f?.camera || !t || busy) { done(null); return; }
     const scene = s;
@@ -460,7 +306,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     moveTo(onTable(scene, f.camera, 1), DIVE_S, u => {
       diveStep(u, diving);
       scene.flatten(diving.exaggeration, diving.flags);
-      if (u >= WOODS_FINAL && woodsFinal === 'no') woodsFinal = 'due';
+      if (u >= WOODS_FINAL) world.woodsDue();
       LAMP.value = diving.lamp;
       TABLE_BLUR.value = diving.blurPx;
     }, () => {
@@ -483,7 +329,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     return lastFrame;
   };
   /** Hands the table over to the battle: its frames stopped, its presses hidden. */
-  const leave = () => { gfx.off(); isDrawing = false; root.style.display = 'none'; hideWorld(); };
+  const leave = () => { gfx.off(); isDrawing = false; root.style.display = 'none'; world.hide(); };
   const play = async (id: string) => {
     const h = await dive(id);
     if (!h) return;
@@ -498,9 +344,9 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     const t = modelAt().missions.find(q => q.id === id && q.isOpen);
     if (!s || busy || !t || view !== 'table') return;
     if (picked !== id) pick(id);
-    if (controls.isReady(id) && isLaidIn()) { void play(id); return; }
+    if (controls.isReady(id) && world.isLaidIn()) { void play(id); return; }
     kept = id;
-    controls.whenReady(id).then(laidIn).then(() => { if (kept === id && isDrawing && !busy) void play(id); }, () => { if (kept === id) kept = null; });
+    controls.whenReady(id).then(world.laidIn).then(() => { if (kept === id && isDrawing && !busy) void play(id); }, () => { if (kept === id) kept = null; });
   };
   root.addEventListener('click', e => {
     const hit = (e.target as Element).closest<HTMLElement>('[data-mission],[data-offer],[data-smoke="start"],[data-chapter],[data-lens]');
@@ -528,18 +374,18 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
 
   // The frames.
   const t0 = performance.now();
-  let held: number | null = null, fadedAt = performance.now();
-  const lampNow = (): StartLamp => kept ? 'blink' : picked && controls.isReady(picked) && isLaidIn() ? 'lit' : 'dark';
+  let held: number | null = null;
+  const lampNow = (): StartLamp => kept ? 'blink' : picked && controls.isReady(picked) && world.isLaidIn() ? 'lit' : 'dark';
   const frame = async () => {
     if (!room || !pipeline) return;
     now = held ?? (performance.now() - t0) / 1000;
     place();
     hook.lamp = lampNow(); hook.view = view;
     // (For the checks: whether a world is laid into the table, or the place has none to lay.)
-    hook.laid = model ? 'world' : worldless ? 'none' : worldsOnTable ? 'waiting' : 'off';
+    hook.laid = world.laidState();
     // The world's build shown once Start is pressed: the varnish swept across the table as far as it has got (held
     // through the dive), the kept press's blink quickening, its lamp a step brighter near the end.
-    const ready = readiness();
+    const ready = world.readiness();
     sweep?.set(kept || busy ? ready : 0, now);
     // (For the checks: how far toward the dive, and how far the sweep shows it (-1: no sweep on this relief).)
     Object.assign(hook, { toward: ready, swept: sweep?.shown() ?? -1 });
@@ -551,45 +397,12 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       t.update(now);
     }
     // The world laid in faded in over the bake, or out as the camera leaves its table (then handed back).
-    if (model) {
-      // (At most a 30th of a second's step a frame: the lay-in's own frame is a long one, and it faded the whole way in it.)
-      const to = worldLeaving ? 0 : 1, step = Math.min(1 / 30, (performance.now() - fadedAt) / 1000) / WORLD_FADE_S;
-      WORLD_FADE.value += Math.sign(to - WORLD_FADE.value) * Math.min(Math.abs(to - WORLD_FADE.value), step);
-      if (worldLeaving && WORLD_FADE.value <= 0) hideWorld();
-    }
-    fadedAt = performance.now();
+    world.fade();
     room.update(now);
     tree.focus();
-    if (!model && s && picked && asking !== picked && controls.isReady(picked) && controls.world && worldsOnTable) {
-      const id = asking = picked;
-      // (A place with no world to lay in lets a kept Start go: it dives into the relief, as it always did.)
-      const asked = controls.world(id), none = () => { worldless = true; tellLaid(); };
-      worldless = false;
-      if (!asked) none();
-      void asked?.then(tw => { if (!tw) { none(); return; } if (asking === id && s) return showWorld(tw as TableWorld, id); }, none);
-    }
-    if (model) {
-      tableCamera(model.cam, camera, reliefFrame(model.on));
-      // (Drawn again when the camera moved (the dive, a pan along the room) or the world was just laid in.)
-      worldDue = worldMoved(model.cam);
-      // (The woods chosen again at most every WOODS_EVERY s while the camera moves, and once when it stops: three sends
-      // a band's whole instance buffer at each choice, a megabyte a mesh, and chosen every frame of the dive they sent
-      // 13 MB a frame, 2.4 GB a dive, still queued when the battle's first frames waited behind it.)
-      const at = performance.now() / 1000;
-      if (worldDue) woodsStale = true;
-      // (Near the dive's end, one choice from where it lands, and none after: the battle, its camera where the dive's
-      // ends, then finds its woods chosen; chosen by both, the hand-over's frames queued 28 MB of buffers at once.)
-      if (woodsFinal === 'due') { model.tw.update(model.cam); woodsFinal = 'done'; woodsStale = false; } else if (woodsFinal === 'no' && woodsStale && (!worldDue || at - woodsAt >= WOODS_EVERY)) { model.tw.update(model.cam); woodsAt = at; woodsStale = worldDue; }
-    }
-    // (Once, the world laid in: the table's last quad in its last frame's format, made in the background.)
-    if (canvasWarm && model) { canvasWarm = false; warmLastFrame(); }
-    // (With the world laid in, any shader still unbuilt (one the warm-up could not reach) is built by the GPU's compiler
-    // in the background, its object left out of the frames until then, never built inside a frame: three made 15 such
-    // pipelines at once in the first frames, and the frames waited 1 to 3 s on them.)
-    if (model) {
-      collectingPipelines(renderer, lateBuilds, () => asTable(() => pipeline!.render()));
-      lateBuilds.length = 0;
-    } else asTable(() => pipeline!.render());
+    world.ask();
+    world.follow();
+    world.render(() => asTable(() => pipeline!.render()));
     hitLayer.place(camera, busy, view);
     rig.arriveIfDone();
   };
@@ -678,7 +491,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     camera: () => ({ dist: camera.position.distanceTo(rig.look) / s!.relief.scale, el: Math.asin((camera.position.y - rig.look.y) / camera.position.distanceTo(rig.look)), fov: camera.fov, aspect: camera.aspect, ex: s!.relief.mesh.scale.y }),
     at: (sec: number | null) => { held = sec; },
     // (The checks' read-out of the world on the table (tools/diveShots.mjs): whether it is laid in.)
-    model: () => ({ shown: !!model }),
+    model: () => ({ shown: world.isShown() }),
     frames: async (n: number) => {
       let cpu = 0, worst = 0, gpuMs = 0, gpuN = 0;
       for (let k = 0; k < n; k++) {
