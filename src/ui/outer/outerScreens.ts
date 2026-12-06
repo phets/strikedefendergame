@@ -25,9 +25,9 @@
 import type { ChapterModel, MissionTile, OfferTile, ResultModel } from '../../game/outerModel';
 import { PORTRAITS, portraitOf } from '../../render/cards/portraits';
 import { loadPictures, useKit } from '../kit';
+import { STYLE_DEFS } from '../style';
 import { mmssRound } from '../timeText';
 import { glyphBody } from '../glyphs';
-import consoleSheet from '../styles/console.outer.css?inline';
 import sheet from './outer.css?inline';
 import { useOuterPlates } from './outerPlates';
 import { chapterKeys } from './chapterKeys';
@@ -137,14 +137,14 @@ const label = (word: string, cls = '') => `<span class="lbl cx ${cls}">${word}</
 /** The pips of `stars` as slots: stamped gold for each got, a pencil outline for the others. */
 const pips = (stars: readonly boolean[]) => stars.map(s => `<i class="${s ? 'on' : ''}"></i>`).join('');
 
-/** A fresh screen in `host` (anything there before is taken out): the kit's sheet and this one's in the page once, its
- * plates set. */
+/** A fresh screen in `host` (anything there before is taken out): the kit's sheet, this one's and each style's for these
+ * screens (src/ui/styles/<name>.ts `outerSheet`) in the page once, its plates set. */
 function screenIn(host: HTMLElement, extra: string): HTMLElement {
   host.replaceChildren();
   const root = host.appendChild(Object.assign(document.createElement('div'), { className: `loop ${extra}` }));
   root.dataset.smoke = extra.split(' ')[0]!; // the check's hook (tools/smokeOwner.mjs): `chapter` or `result`
   useKit(root, { id: 'outer-sheet', sheet });
-  if (!document.getElementById('outer-console-sheet')) document.head.appendChild(Object.assign(document.createElement('style'), { id: 'outer-console-sheet', textContent: consoleSheet }));
+  for (const { id, outerSheet } of STYLE_DEFS) if (outerSheet && !document.getElementById(`outer-${id}-sheet`)) document.head.appendChild(Object.assign(document.createElement('style'), { id: `outer-${id}-sheet`, textContent: outerSheet }));
   useOuterPlates();
   return root;
 }

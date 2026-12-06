@@ -1,7 +1,7 @@
 /**
  * The HUD's styles (a video game's interface): the whole look of the HUD and of the screens between missions is one
- * named style, sheets of its own in src/ui/styles (the tokens it sets and, where its shapes differ, its own rules, all
- * under `:root[data-style="<name>"]`). The first, "kit", is every token's first value, so another style sets only what
+ * named style, one file of its own in src/ui/styles (`<name>.ts`, a {@link StyleDef}: its sheets, the tokens it sets
+ * and, where its shapes differ, its own rules, all under `:root[data-style="<name>"]`; its marks; its plates). The first, "kit", is every token's first value, so another style sets only what
  * it changes. The style in use is the page's `?style=<name>`, else the one the player chose before in this browser
  * (by the address or F4; a style the game merely started in is not remembered), else {@link DEFAULT_STYLE}; it is the
  * root element's `data-style`, and F4 goes to the next one in play, at once.
@@ -9,18 +9,35 @@
  * @module
  */
 import { bindKeys, type KeyListener } from './keymap';
+import type { MarkStyle } from './marks';
 
-/** Every sheet in src/ui/styles, by its file's name. */
-const SHEETS = import.meta.glob<string>('./styles/*.css', { query: '?inline', import: 'default', eager: true });
+/** One style of the HUD, all of it in one file of src/ui/styles (`<name>.ts`, exporting it as `style`): a new style is
+ * one new file there. */
+export interface StyleDef {
+  /** Its name: the address's `?style=`, the root element's `data-style`. */
+  readonly id: string;
+  /** Its sheet: the tokens it sets and its own rules, all under `:root[data-style="<id>"]`. */
+  readonly sheet: string;
+  /** Its sheet for the screens between missions, put in the page with those screens (src/ui/outer/outerScreens.ts). */
+  readonly outerSheet?: string;
+  /** Its marks' values (src/ui/marks.ts). */
+  readonly marks: MarkStyle;
+  /** Its plates, each the token `--<id>-plate-<name>` once loaded (src/ui/kit.ts): the picture's URL by its name. */
+  readonly plates?: Readonly<Record<string, string>>;
+  /** Declarations set with its plates, once they are loaded. */
+  readonly withPlates?: string;
+}
 
-/** Each style's sheet, by its name: a style is the sheets named after it (`<name>.css` and any `<name>.<part>.css`, one
- * a part of the interface, so two people can work on one style), in the files' order. The first is "kit", the one every
- * token starts from. */
-export const STYLES: Readonly<Record<string, string>> = (() => {
-  const styles: Record<string, string> = { kit: '' };
-  for (const path of Object.keys(SHEETS).sort()) { const name = path.replace(/^.*\//, '').split('.')[0]!; styles[name] = `${styles[name] ?? ''}${SHEETS[path]}\n`; }
-  return styles;
-})();
+/** The first style, the one every token starts from. */
+const FIRST = 'kit';
+
+/** Every style, the first ("kit") first, the others by name. */
+export const STYLE_DEFS: readonly StyleDef[] = Object.values(import.meta.glob<StyleDef>('./styles/*.ts', { import: 'style', eager: true }))
+  .sort((a, b) => (a.id === FIRST) !== (b.id === FIRST) ? (a.id === FIRST ? -1 : 1) : a.id < b.id ? -1 : 1);
+
+/** Each style's sheet, by its name, the first ("kit") first. */
+export const STYLES: Readonly<Record<string, string>> = Object.fromEntries(STYLE_DEFS.map(d => [d.id, `${d.sheet}
+`]));
 
 /** The style a new player gets: the 1985 command post (the owner's comparison of five styles, 2026-11-26). */
 export const DEFAULT_STYLE = 'console';

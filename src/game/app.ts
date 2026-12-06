@@ -38,7 +38,8 @@ import { cardsIn, groundOf, pickedAsset, pickIn, type BattleCtx, type BattleUi }
 import { strikeHook } from './strikeHook';
 import { POSITION_ID, snapshotMaker } from './battleSnapshot';
 import { marksDrawer } from './battleMarks';
-import { mountHud } from './battleHud';
+import { HUD_PANELS, hudMount } from './battleHud';
+import { mountPanels } from '../ui/panels';
 import { startLoop } from './battleLoop';
 import { battleLayers, landedOf, layBattle, loadBattleModels } from './battleSetup';
 
@@ -145,11 +146,11 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   void loadFaces().then(() => portraitsReady).then(() => loadPictures(sharedAtlas(), Object.fromEntries(Object.keys(BALANCE.types).flatMap(t => { const u = portraitOf(t); return u ? [[t, u]] : []; }))));
   // The orders: the player's press and drag on the map, wired to the battle (src/game/orderPanel.ts).
   const { orders, lastOrder } = orderPanel({ canvas, ground, view, battle, table: BALANCE, memos, clock, asset, frame: () => ui.frames, columns, signAt: () => sign.at(), signal });
-  // The HUD (src/game/battleHud.ts): the unit shelf and its store, the wave's board, the graphics and pause panels, the
-  // stopwatch and the feedback's motions. (A drag's Escape cancels the drag before any panel hears it: the keys' order
-  // is src/ui/keymap.ts's, not the set-up order.)
-  const hud0 = await mountHud(ctx, { root, status, shelfModel, watchModel, hasWatch, vignette, audio, leave: play.leave, cardsOf, pickAsset, signal });
-  const { waveBoard, watch, stats } = hud0;
+  // The HUD, one list of panels (src/game/battleHud.ts HUD_PANELS): the wave's board, the unit shelf and its store, the
+  // graphics and pause panels, the stopwatch, the vignette and the feedback's motions. (A drag's Escape cancels the drag
+  // before any panel hears it: the keys' order is src/ui/keymap.ts's, not the set-up order.)
+  const hud0 = await mountPanels(HUD_PANELS, hudMount(ctx, { root, status, shelfModel, watchModel, hasWatch, vignette, audio, leave: play.leave, cardsOf, pickAsset, signal }), signal);
+  const { board: waveBoard, watch, stats, motions } = hud0.panels;
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight), { signal });
   // (The window as it is now: the view may have been built behind the sand table at another size, the window resized
   // since, and its cameras' aspects stale: the world stretched and the watch's card off its hit areas.)
@@ -159,7 +160,7 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   /** This frame's snapshot for the picture and the audio (src/game/battleSnapshot.ts). */
   const snapshotOf = snapshotMaker(ctx, memos);
   // The test hook (window.__strike, src/game/strikeHook.ts): the checks' and the shot tools' reads and stagings.
-  const hook = strikeHook(ctx, { memos, motions: hud0.motions, waveBoard, watch, lastOrder, frames: () => ui.frames });
+  const hook = strikeHook(ctx, { memos, motions, waveBoard, watch, lastOrder, frames: () => ui.frames });
   window.__strike = hook;
   // The frame loop (src/game/battleLoop.ts): the rules stepped, the picture drawn and heard, the marks and the HUD; and
   // the battle's end, which leaves the page as it found it but for the world.

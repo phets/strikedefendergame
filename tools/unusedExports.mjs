@@ -64,6 +64,20 @@ function ownExports(sf) {
   return names;
 }
 
+/** Whether `node` is Vite's `import.meta.glob('<pattern>', ...)`, its pattern a plain string. */
+const isGlobCall = (node) => ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'glob'
+  && ts.isMetaProperty(node.expression.expression) && node.arguments.length > 0 && ts.isStringLiteralLike(node.arguments[0]);
+
+/** The repo's code files (relative, forward slashes) that glob `pattern` (`*` within one folder's name) matches from
+ * file `fromRel`. */
+function globbed(root, fromRel, pattern) {
+  const full = path.posix.normalize(path.posix.join(path.posix.dirname(fromRel), pattern));
+  const dir = full.slice(0, full.lastIndexOf('/'));
+  if (dir.includes('*') || !fs.existsSync(path.join(root, dir))) return [];
+  const name = new RegExp('^' + full.slice(dir.length + 1).split('*').map((part) => part.replace(/[.+?^$|()[\]{}\\]/g, '\\$&')).join('[^/]*') + '$');
+  return fs.readdirSync(path.join(root, dir)).filter((n) => name.test(n) && CODE.test(n)).map((n) => `${dir}/${n}`);
+}
+
 /** Marks, in `used`, every name a file takes from another file: `target -> Set(name)`, `'*'` for all of them. */
 function collectUses(root, rel, sf, used) {
   const mark = (spec, name) => {
@@ -89,6 +103,11 @@ function collectUses(root, rel, sf, used) {
     } else if (ts.isCallExpression(node) && node.arguments.length > 0 && ts.isStringLiteralLike(node.arguments[0])
       && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'mock'))) {
       mark(node.arguments[0].text, '*');
+    } else if (isGlobCall(node)) {
+      const options = node.arguments[1];
+      const picked = options && ts.isObjectLiteralExpression(options) ? options.properties.find((p) => ts.isPropertyAssignment(p) && p.name.getText(sf) === 'import') : undefined;
+      const name = picked && ts.isStringLiteralLike(picked.initializer) ? picked.initializer.text : '*';
+      for (const file of globbed(root, rel, node.arguments[0].text)) mark(`/${file}`, name);
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
       mark(node.argument.literal.text, node.qualifier && ts.isIdentifier(node.qualifier) ? node.qualifier.text : '*');
     }
