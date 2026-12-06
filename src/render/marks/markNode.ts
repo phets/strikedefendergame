@@ -15,7 +15,8 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, acos, atan, smoothstep, clamp, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, pow, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
 import { CELL, RADIUS } from './faces';
-import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX, type MarkGpu } from './markLayer';
+import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX } from './markLayout';
+import type { MarkGpu } from './markTypes';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
