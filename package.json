@@ -12,6 +12,7 @@
     "smoke": "node tools/smoke.mjs",
     "smoke:owner": "node tools/smokeOwner.mjs && node tools/unlockCheck.mjs",
     "check:offbattle": "node tools/offBattle.mjs",
+    "check:light": "npm run lint && npm run build && npm run test && npm run smoke && node tools/checkStamp.mjs write light",
     "check:merge": "npm run check && npm run check:offbattle",
     "check": "npm run lint && npm run build && npm run test && npm run smoke && npm run smoke:owner && node tools/checkStamp.mjs write",
     "preview": "node tools/preview.mjs",

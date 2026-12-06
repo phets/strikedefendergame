@@ -7,6 +7,13 @@ SHAS=""
 while read -r LOCAL_REF LOCAL_SHA REMOTE_REF REMOTE_SHA; do
   case "$LOCAL_SHA" in 0000000000000000000000000000000000000000) ;; *) SHAS="$SHAS $LOCAL_SHA";; esac
 done
+# SDG_PUSH_CHECK=light (set only on the owner's laptop, 2026-12-06): the light check (lint, types and build, tests, smoke;
+# no frame-timed smoke:owner, which is calibrated on the tower's RTX 5080). Every PR still gets the full check at landing.
+if [ "$SDG_PUSH_CHECK" = "light" ]; then
+  if [ -n "$SHAS" ] && node tools/checkStamp.mjs fresh --light $SHAS; then echo "pre-push: the light check already passed on this tree; pushing."; exit 0; fi
+  npm run check:light || { echo "pre-push: npm run check:light failed; nothing pushed." >&2; exit 1; }
+  exit 0
+fi
 if [ -n "$SHAS" ] && node tools/checkStamp.mjs fresh $SHAS; then
   echo "pre-push: npm run check already passed on this tree; pushing."
   exit 0
