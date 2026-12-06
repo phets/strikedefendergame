@@ -15,11 +15,11 @@ import { hurtBuildings, stageBookOf, structuresOf } from '../rules/buildings';
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
-import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, picksOf, refusalOf, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type PassForecast, type Refusal, type WeaponSpec } from '../rules/battle';
+import { dropPreview, cloneBattle, positionsOf, isPickable, placeIn, isLost, isReady, newBattle, orderStrike, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec } from '../rules/battle';
 import { battleRoutes, routesOnGround } from '../rules/mission';
 import { sharedShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type StarView } from './cues';
-import { hudModel, readiness, type HudModel } from './hudModel';
+import { hudModel, type HudModel } from './hudModel';
 import { economySvg } from '../ui/economy';
 import { rearmOf } from '../rules/rearm';
 import { loadStopwatch, stopwatch } from '../ui/stopwatch';
@@ -31,7 +31,7 @@ import { loadGraphics, saveGraphics } from '../render/look/graphicsSettings';
 import { pauseActionsOf } from './pauseMenu';
 import { threatSvg, TRAIL_S } from '../ui/threat';
 import { marksDefs, marksGroup, marksNow, syncGfx } from '../ui/marks';
-import { flightAt, flightEnd, flightHeight } from '../rules/air';
+import { flightAt, flightHeight } from '../rules/air';
 import { balancePanel } from '../ui/balancePanel';
 import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
 import { graphOf } from './roadGraphs';
@@ -39,7 +39,6 @@ import { positionSvg } from '../ui/position';
 import { positionMarks } from '../ui/positionMarks';
 import { marksSample, wantsMarksSample } from '../ui/marksSample';
 import { columnMarker } from '../ui/columnMarks';
-import type { RefusedWhy } from '../ui/orderMarks';
 import { groupMarks } from '../ui/groupMarks';
 import { threatSign } from '../ui/threatSign';
 import { hitVignette, loadHitVignette, tierOf } from '../ui/hitVignette';
@@ -58,7 +57,6 @@ import { drawnFlight } from './drawnPass';
 import type { CameraState, PositionPose, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { limitsForPlace } from './cameraBox';
-import { listenOrders, PATH_STEP, type PassView } from '../ui/order';
 import { createAudio } from '../audio/audio';
 import { newRadioWatch, radioEvents } from './radioEvents';
 import { hasWebGpu, pageGpu, type Gpu } from './gpu';
@@ -67,6 +65,7 @@ import type { Play } from './outerLoop';
 import { onScreen } from './outerModel';
 import { pageFlags } from './pageFlags';
 import { battleMemos } from './battleMemos';
+import { orderPanel } from './orderPanel';
 import type { StrikeHook } from './strikeHookTypes';
 
 /** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
@@ -77,16 +76,10 @@ function showNoWebGpu(): void {
   document.body.innerHTML = '<div class="nogpu"><h1>This game needs WebGPU</h1><p>Open it in Chrome or Edge, up to date, on a computer whose graphics support WebGPU.</p></div>';
 }
 
-/** An asset's callsign as a mark writes it: an aircraft's whole name, a battery's first word. */
-const callsignOf = (a: AssetSpec): string => (a.pass ? a.name : a.name.split(' ')[0]!);
-
 /** How long an aircraft shot down is seen falling, s. */
 const FALL_S = 4;
 /** The armoured infantry carriers among the vehicle types (drawn on the wave's board with the infantry's cross). */
 const MECH: readonly string[] = ['btr60', 'btr70', 'btr80', 'bmp1', 'bmp2'];
-/** The refusals the order's refusal mark shows at the pointer (or at the covered or smoked vehicle): the rest have their
- * own cue (the cursor ring's rearm arc; the drop's roofless teams; the result). */
-const SHOWN_REFUSALS: readonly Refusal[] = ['covered', 'inSmoke', 'noTarget', 'noMoney', 'noRounds'];
 /** The longest the game waits for the HUD's first paint before its first battle step, ms (prepaint). */
 const PREPAINT_MS = 3000;
 /** The frames painted after it before the first step (two left a raster of about 100 ms in the first frames). */
@@ -105,13 +98,6 @@ interface BattleKit { gpu: Gpu; makeView: MakeView; limits: CameraLimits; viewDr
 
 /** Whether the page draws the look (its own figures laid over the table: src/game/pageBalance.ts). */
 let isLookMode = false;
-
-/** A pass's forecast as the order draws it (src/ui/order.ts PassView), for weapon `w`. */
-function passView(f: PassForecast, w: WeaponSpec): PassView {
-  const fl = f.flight, n = Math.ceil((fl.speed * (fl.endAt - fl.t0)) / PATH_STEP);
-  const path = Array.from({ length: n + 1 }, (_, k) => flightAt(fl, fl.t0 + Math.min(k * PATH_STEP, fl.speed * (fl.endAt - fl.t0)) / fl.speed));
-  return { from: fl.from, to: flightEnd(fl), heading: fl.heading, path, hot: f.hot, loss: f.loss, lossBy: f.lossBy, isDown: f.isDown, impactIn: f.impactAt - f.flight.t0, ...(w.guided ? { launch: flightAt(f.flight, f.flight.releaseAt) } : {}) };
-}
 
 /** Starts the game drawn by `makeView` (the stand-in, src/render/view.ts, or the look, src/render/look/lookView.ts),
  * its camera held to `limits`. A plain page says so where WebGPU is missing, or where the game cannot start. */
@@ -234,62 +220,12 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   // The columns' marks and the pass's "!" drawn in the world (src/ui/columnMarks.ts, threatSign.ts), the enemy's
   // silhouettes for the ghosts put in the marks' atlas once the faces are in.
   const columns = columnMarker(), sign = threatSign(), vignette = hitVignette(vignetteFile);
-  /** The last order released (window.__strike.lastOrder). */
-  let lastOrder: unknown = null;
   /** The drop's ground field: how far it is shown (0 to 1) and when that was last moved, ms; its fade, ms. */
   let fieldOn = 0, fieldAt = 0;
   const FIELD_FADE_MS = 200;
   void loadFaces().then(() => portraitsReady).then(() => loadPictures(sharedAtlas(), Object.fromEntries(Object.keys(BALANCE.types).flatMap(t => { const u = portraitOf(t); return u ? [[t, u]] : []; }))));
-  const orders = listenOrders(canvas, {
-    ...ground, groundAt: (x, y) => view.groundAt(x, y), metresPerPx: p => view.metresPerPx(p),
-    readiness: () => readiness(battle, asset()),
-    readyIn: () => Math.max(0, (battle.readyAt[asset().id] ?? 0) - battle.time),
-    rounds: () => battle.rounds[asset().id]?.[weapon().id] ?? 0,
-    callsign: () => callsignOf(asset()),
-    others: () => [...positionsOf(BALANCE).map(p => ({ x: p.x, y: p.y })), ...(BALANCE.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ x: sp.x, y: sp.y })), ...(marksNow().enemy.group ? memos.groupsOf(frames).map(g => g.at) : [])],
-    approach: () => approachOf(asset()), order: (a, z, more) => {
-      const ready = isReady(battle, asset(), weapon()), money = battle.money;
-      const ok = orderStrike(battle, asset(), weapon(), a, z, more ?? []);
-      lastOrder = { ok, ready, money, asset: asset().id, start: a, end: z, time: battle.time };
-      // (Every refused press sounds the refusal, the owner's "silent refusals are bugs": src/rules/battle.ts refusalOf.)
-      if (!ok && ready && refusalOf(battle, asset(), weapon(), a)) window.dispatchEvent(new Event('strike:refused'));
-      columns.release();
-    },
-    // (A call that picks several vehicles, the VIPER's and the WEASEL's nodes: the page collects that many presses.)
-    picks: () => picksOf(battle, asset(), weapon()),
-    crowdPx: () => { const p = sign.at(); return p ? [p] : []; },
-    // (The vehicle under forest that refuses a call pressed at the pointer, one that picks a vehicle: src/rules/cover.ts.)
-    hidden: at => {
-      const r = refusalOf(battle, asset(), weapon(), at), w = weapon();
-      if (!r || !SHOWN_REFUSALS.includes(r.why)) return null;
-      // (None of its class: the missing class's picture, the SA-9 for a weapon that takes only anti-aircraft.)
-      return { at: r.at ?? at, why: r.why as RefusedWhy, ...(r.why === 'noTarget' ? { of: w.guided?.only === 'aa' ? 'sa9' : 't72' } : {}) };
-    },
-    target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
-    forecast: (a, z) => {
-      // The rules' own forecast (about a millisecond), for the exact drawing at the exact moment: a few metres can decide
-      // whether a bomb silences a gun, so nothing is rounded. Worked out again only when either changes.
-      const key = `${asset().id} ${weapon().id} ${a.x} ${a.y} ${z.x} ${z.y} ${battle.time}`;
-      if (!memos.forecast.holds(key)) {
-        const f = forecastPass(battle, BALANCE, asset(), weapon(), a, z);
-        memos.forecast.keep(key, f ? passView(f, weapon()) : null);
-      }
-      return memos.forecast.value;
-    },
-    pending: () => battle.strikes.map(k => { const a = battle.fleet.find(q => q.id === k.asset); return { laid: k.laid, aims: k.aims, inS: k.at - battle.time, name: a ? callsignOf(a) : '', weapon: a?.weapon }; }),
-    friendly: (a, z) => {
-      const key = `${asset().id} ${a.x} ${a.y} ${z.x} ${z.y} ${battle.time}`;
-      if (!memos.friendly.holds(key)) memos.friendly.keep(key, forecastFriendly(battle, BALANCE, asset(), weapon(), a, z).map(h => ({ at: h.at, loss: h.loss, isDown: h.isDown })));
-      return memos.friendly.value;
-    },
-    inFlight: () => {
-      // While paused only: the time stands still, so the forecast is worked out once for the orders given so far.
-      if (!clock.isPaused) return [];
-      const key = `${battle.time} ${battle.flights.map(f => f.id).join(' ')}`;
-      if (!memos.flights.holds(key)) memos.flights.keep(key, forecastFlights(battle, BALANCE).flatMap(f => { const a = battle.fleet.find(q => q.id === f.flight.asset); return a ? [passView(f, a.weapon)] : []; }));
-      return memos.flights.value;
-    },
-  }, weapon, signal);
+  // The orders: the player's press and drag on the map, wired to the battle (src/game/orderPanel.ts).
+  const { orders, lastOrder } = orderPanel({ canvas, ground, view, battle, table: BALANCE, memos, clock, asset, frame: () => frames, columns, signAt: () => sign.at(), signal });
   // The shelf's host outside the battle's layers, as the watch's: they are masked by the watch's outline, and its presses
   // must not be.
   const shelfHost = document.body.appendChild(document.createElement('div'));
@@ -439,7 +375,7 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
     waveCallAt: () => waveBoard?.callAt() ?? null,
     lookAtEntry(dist) { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return false; camera.at = { x: e[0], y: e[1] }; camera.dist = dist; return true; },
     screenOf(x, y) { const q = view.project({ x, y, z: area.heightAt(x, y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
-    lastOrder: () => lastOrder,
+    lastOrder,
     paraNow: () => { const p = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt); return { time: battle.time, drops: p.drops.map(d => ({ t0: +d.t0.toFixed(1), t1: +d.t1.toFixed(1), fromZ: Math.round(d.from.z), toZ: Math.round(d.to.z), dist: Math.round(Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y)) })), cloths: p.cloths.length, held: p.held.length, strikes: battle.strikes.map(k => ({ at: +k.at.toFixed(1), flight: k.flight ?? null, houses: k.houses ?? null })), flights: battle.flights.map(f => ({ id: f.id, releaseAt: +f.releaseAt.toFixed(1), t0: +f.t0.toFixed(1) })) }; },
     givePicks(template, n) { const fleet = battle.fleet.filter(q => (q.template ?? q.id) === template); for (const q of fleet) q.weapon = { ...q.weapon, picks: n }; return fleet.length > 0; },
     stageSmoke(x, y, radius, s) { (battle.smokes ??= []).push({ x, y, radius, t: battle.time, until: battle.time + s }); },
