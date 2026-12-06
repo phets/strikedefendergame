@@ -1,4 +1,14 @@
 #!/bin/sh
 # The check before every push (docs/HOUSE-RULES.md): lint, types and build, the rules' tests, the headless smoke.
-# Installed by `npm run hooks`. Never skipped.
+# Installed by `npm run hooks`. Never skipped: when `npm run check` has just passed on exactly the tree being pushed
+# (tools/checkStamp.mjs), that run counts and the hook doesn't run it again while git holds GitHub's connection open
+# (a 6-minute check in the hook made GitHub hang up before the upload, 2026-12-06). Otherwise it runs the check here.
+SHAS=""
+while read -r LOCAL_REF LOCAL_SHA REMOTE_REF REMOTE_SHA; do
+  case "$LOCAL_SHA" in 0000000000000000000000000000000000000000) ;; *) SHAS="$SHAS $LOCAL_SHA";; esac
+done
+if [ -n "$SHAS" ] && node tools/checkStamp.mjs fresh $SHAS; then
+  echo "pre-push: npm run check already passed on this tree; pushing."
+  exit 0
+fi
 npm run check || { echo "pre-push: npm run check failed; nothing pushed." >&2; exit 1; }
