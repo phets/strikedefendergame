@@ -9,6 +9,9 @@
  *   - `flying`: an aircraft on its pass, from PLANE_M, tilted PLANE_EL; `wreck`: the same aircraft a second after it is shot down.
  * And `motion-<k>`: the fall shot every half second, held, so the falling pieces are seen moving.
  *
+ * `SWITCH=skipEmpty` in the environment: the same gate for fewer draws (C2's second step): `held` the empty instanced
+ * meshes passed over, `moving` drawn as three does (`__strike.setSkipEmpty`).
+ *
  *   node tools/stillShots.mjs <out prefix> [dpr, 1]
  *
  * Writes `<prefix>-<mission>-<shot>-{held,moving}.png` and `<prefix>-report.json`.
@@ -27,6 +30,8 @@ if (!prefix) throw new Error('stillShots: node tools/stillShots.mjs <out prefix>
 const DPR = Number(dprArg), W = 1920, H = 1080;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MISSIONS = { 'geisa-1': { strikes: 12, untilS: 150, camera: 'start' }, 'harz-2': { strikes: 12, untilS: 250, camera: 'lead' } };
+/** The change's switch on the hook: still matrices (the default) or the empty instanced meshes passed over. */
+const SWITCH = process.env.SWITCH === 'skipEmpty' ? 'setSkipEmpty' : 'setStillMatrices';
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];
 /** How far the camera stands from an aircraft's ground point, m (it flies some 150 m up). */
 const PLANE_M = Number(process.env.PLANE_M ?? 400);
@@ -76,10 +81,10 @@ try {
       await page.waitForTimeout(1500);
       const file = kind => `${prefix}-${mission}-${name}-${kind}.png`;
       await page.screenshot({ path: file('held') });
-      await page.evaluate(() => window.__strike.setStillMatrices(false));
+      await page.evaluate(sw => window.__strike[sw](false), SWITCH);
       await page.waitForTimeout(1500);
       await page.screenshot({ path: file('moving') });
-      await page.evaluate(() => window.__strike.setStillMatrices(true));
+      await page.evaluate(sw => window.__strike[sw](true), SWITCH);
       await page.waitForTimeout(1500);
       await page.screenshot({ path: file('again') });
       const census = await page.evaluate(() => window.__strike.matrixCensus());

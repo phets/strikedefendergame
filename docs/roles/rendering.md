@@ -45,6 +45,22 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **C2 PR 2, fewer draws** (`look/c2-fewer-draws`, the lead's start of 2026-12-07; results in
+  `graphics-settings/c2/draws/`). The draw census (`src/render/core/drawCensus.ts`, `__strike.drawCensus`,
+  `tools/drawCensus.mjs`: every object three's `renderObject` is given, by the containers above it, world and shadow
+  passes) found the wrecks, debris and smoke already instanced, and **half the DAM wave's draws (522 of ~1,000 in play)
+  instanced meshes with no instances**: the vehicles' parts at each level and their outlines through cover, the tree
+  stands, the pools of debris, smoke, blasts and marks, sized for the most and mostly empty. three r186 lists such a
+  mesh and does a draw's whole work on it (pipeline, bindings, uniforms) in every pass before the backend finds nothing
+  to draw; the renderer's own draw count never showed them. `skipEmptyInstances` (rendererInternals.ts, set by
+  lookView.ts) wraps three's scene walk to pass over one with no instances (one with children is walked); the warm-up
+  still builds their shaders (it gives an empty pool one instance). `__strike.setSkipEmpty` is the measures' switch
+  (`tools/drawCpu.mjs`, `SWITCH=skipEmpty tools/stillShots.mjs`). Same tick, DPR 1: the DAM wave in play 868 objects
+  given to the renderer → 247, `render` 10.1–10.2 → 6.6 ms a frame, pace 13.1–14.2 → 6.7–6.8 ms; the battle camera in
+  play 1,634 → 1,135, `render` 10.8–11.7 → 8.4–8.6 ms, pace 13.6–14.4 → 11.2–11.8 ms. At DPR 2 the DAM wave paces
+  15.9–16.8 ms before and after alike (the GPU's). Look gate: every shot's difference within its own noise. Left for
+  later: the unit shelf (~170 small meshes, drawn twice) and the fallen buildings' settled pieces (one draw a piece, each
+  its own paint) could be merged.
 - **C2 PR 1, still matrices** (`look/c2-still-matrices`, the owner's "Start C2" of 2026-12-06; the plan: the lead's notes,
   `graphics-settings/optimize-plan.md`, results in `graphics-settings/c2/`). three r186 composes every object's matrix and
   multiplies it by its parent's on **every render call's** walk (`scene.updateMatrixWorld` in `Renderer.render`: the world
