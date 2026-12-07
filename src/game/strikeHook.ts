@@ -22,6 +22,7 @@ import type { HudCue } from './hudCues';
 import { paraOf } from './paraView';
 import { drawCensus } from '../render/core/drawCensus';
 import { setSkipEmpty } from '../render/core/rendererInternals';
+import { holdShelfDrawing, setCpuCut } from '../render/core/cpuCut';
 import { matrixCensus, setHeld } from '../render/core/stillMatrices';
 import type { StrikeHook } from './strikeHookTypes';
 
@@ -129,6 +130,8 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     frameStats: () => view.graphics?.frameStats() ?? null,
     matrixCensus: () => { const world = (view as { table?: { scene: THREE.Object3D } }).table; return world ? matrixCensus(world.scene) : { objects: 0, autoMatrix: 0 }; },
     setSkipEmpty: on => setSkipEmpty(on),
+    setCpuCut: on => setCpuCut(on),
+    holdShelfDrawing: on => holdShelfDrawing(on),
     drawCensus: frames => drawCensus(gpu.renderer, frames),
     setStillMatrices: on => { const world = (view as { table?: { scene: THREE.Object3D } }).table; if (world) setHeld(world.scene, on); },
     setGraphics: async change => { const g = view.graphics; if (g) await g.set({ ...g.get(), ...change }); },

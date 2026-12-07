@@ -28,6 +28,10 @@ import { isHudAway } from '../feedback';
 import type { StarView } from '../../game/starView';
 import { drawPicture, isGunOf, modelOf, SEAT, SHELF, SHELF_W, shelfScene, standX } from './shelfScene';
 import { dressMoneyEnd, dressStarsEnd } from './shelfEnds';
+import { createShadowWatch } from '../../render/core/shadowWatch';
+import { followCpuCut, isCpuCut, isShelfDrawnAlways } from '../../render/core/cpuCut';
+import { pipBoard } from './shelfPips';
+import { mergeStill, stillMeshesOf } from './stillMerge';
 import { preloadScorch, scorched, type ShelfPaint } from './scorch';
 import type { RearmView } from '../../rules/rearm';
 import type { StoreItem, StoreView } from './shelfStore';
@@ -57,6 +61,17 @@ interface ReadyModel { g: THREE.Group; paint: ShelfPaint }
 
 /** Each kind of `kinds` (the game's assets) as a desk model in its paint, keyed by model id: added to `scene` (at the
  * stands, all shown) for the shelf's warm-up to draw. */
+/** Unit model `g`'s still meshes merged a material under its near detail (stillMerge.ts), once a model: all but its
+ * moving parts (propellers, a gun's turret and barrel) and its stores. */
+function mergeModel(g: THREE.Object3D): void {
+  if (g.userData.isStillMerged) return;
+  g.userData.isStillMerged = true;
+  const parts = movingOf(g), root = g.getObjectByName('near') ?? g;
+  const moving = [...parts.spin.map(q => q.o), parts.turret, parts.gun, parts.slide].filter((o): o is THREE.Object3D => !!o);
+  // (A model that will not merge is drawn as it is: never a shelf left unloaded for it.)
+  try { mergeStill(root, stillMeshesOf(root, [...moving, ...storesOf(g)])); } catch (e) { console.warn(`the shelf's model was left unmerged: ${String(e)}`); }
+}
+
 async function readyModels(kinds: readonly AssetSpec[], renderer: THREE.WebGPURenderer, scene: THREE.Scene): Promise<Map<string, ReadyModel>> {
   const ready = new Map<string, ReadyModel>();
   for (const a of kinds) {
@@ -65,6 +80,7 @@ async function readyModels(kinds: readonly AssetSpec[], renderer: THREE.WebGPURe
     const g = await deskModel(id, SHELF.pitch * (isGunOf(a) ? 0.95 : SHELF.unit));
     if (!g) continue;
     ready.set(id, { g, paint: await scorched(g, id, renderer) });
+    mergeModel(g);
     g.position.set(standX(ready.size % SHELF.stands), isGunOf(a) ? SEAT.gun : SEAT.air, -0.02);
     scene.add(g);
   }
@@ -162,8 +178,24 @@ export function warmShelfDraw(m: ShelfModel): void {
   drawShelf(m);
 }
 
-/** The shelf drawn into its picture by its own camera. */
-const drawShelf = (m: ShelfModel): void => drawPicture(m.renderer, m.picture, m.scene, m.camera);
+/** Each shelf's lamp and the watch on its shadow's casters (shadowWatch.ts, as the battle's sun has). */
+const LAMPS = new WeakMap<ShelfModel, { lamp: THREE.SpotLight; watch: ReturnType<typeof createShadowWatch> } | null>();
+/** Each shelf's pips drawn as instances (shelfPips.ts). */
+const PIPS = new WeakMap<ShelfModel, ReturnType<typeof pipBoard>>();
+/** The lamp's settings never change (the watch lists its casters again only when they do). */
+const LAMP_SETTINGS = {};
+
+/** The shelf drawn into its picture by its own camera; its lamp's shadow drawn again only when a caster on it has moved
+ * or shown or hidden (C3, 2026-12-07: the shelf is drawn most frames of a busy wave, its rings filling, and its 2048
+ * shadow map with it was about a third of its 1.8 ms; a ring's fill or a tag's print casts nothing new). */
+function drawShelf(m: ShelfModel): void {
+  if (!PIPS.has(m)) PIPS.set(m, pipBoard(m.scene, m.stands.flatMap(st => [...st.air.pips, ...st.gun.pips])));
+  PIPS.get(m)!.write();
+  if (!LAMPS.has(m)) { let lamp: THREE.SpotLight | null = null; m.scene.traverse(o => { if ((o as THREE.SpotLight).isSpotLight && o.castShadow) lamp = o as THREE.SpotLight; }); LAMPS.set(m, lamp ? { lamp, watch: createShadowWatch(m.scene, m.camera, lamp) } : null); }
+  const held = LAMPS.get(m);
+  if (held) { const isStill = held.watch.isStill(LAMP_SETTINGS) && isCpuCut(); held.lamp.shadow.autoUpdate = !isStill; }
+  drawPicture(m.renderer, m.picture, m.scene, m.camera);
+}
 
 /** The shelf `model` in `host`: `pick(k)` called with the asset's index when its stand or key is pressed; an empty
  * stand opens the store of `shop` (src/ui/shelf/storeUi.ts), `buy(id)` called for an item bought. Returns how to place
@@ -242,6 +274,7 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
         // (Its own paint, an aircraft's damage mask on it, before its pipelines are built.)
         const paint = pooled?.paint ?? await scorched(g, id, model.renderer);
         if (s.id !== a.id || signal.aborted) return;
+        mergeModel(g);
         s.paint = paint; s.parts = movingOf(g);
         s.unit = g; g.rotation.order = 'YXZ';
         for (const o of storesOf(g)) { s.stores.push(o); o.userData.rest = o.scale.clone(); }
@@ -263,6 +296,8 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
   // (For the checks' pictures, tools/shelfMotionShots.mjs: each stand's moments, read only.)
   (window as unknown as { __shelf?: unknown }).__shelf = { moments: () => slots.map(s => ({ id: s.id, isGun: s.isGun, flight: s.m.flight, isOn: s.m.wasOn, low: s.m.low, firedAt: s.m.firedAt, readyAt: s.m.readyAt, now: performance.now() / 1000, spins: s.parts.spin.length, stores: s.stores.length, storesShown: s.stores.filter(o => o.visible).length })) };
   let shown = '';
+  // (The measures' switch changes what the shelf is drawn with: drawn again at once, cpuCut.ts.)
+  followCpuCut(() => { isStale = true; });
   return {
     /** Places the shelf in a view's overlay (its camera; the card in its scene). */
     attach(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }) { camera = overlay.camera; if (!model.group.parent) overlay.scene.add(model.group); placedW = 0; },
@@ -279,7 +314,7 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
       const was = away;
       away = Math.min(1, Math.max(0, away + (isHudAway() ? 0.05 : -0.05)));
       if (camera && (innerWidth !== placedW || innerHeight !== placedH || away !== was)) { placedW = innerWidth; placedH = innerHeight; place(); placeCard(away * away * (rect.h + SHELF_PLACE.bottom + 4)); }
-      if (isStale || isMoving || key !== shown) { shown = key; isStale = false; drawShelf(model); }
+      if (isStale || isMoving || key !== shown || isShelfDrawnAlways()) { shown = key; isStale = false; drawShelf(model); }
       if (camera) store.update(purse.shop, assets.length < open, { ...rect, drop: away * away * (rect.h + SHELF_PLACE.bottom + 4), put });
     },
     /** Takes it out of the overlay and empties the host (the model stays for the page's next battle). */

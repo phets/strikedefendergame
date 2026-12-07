@@ -45,6 +45,47 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **C3's measures made to agree** (`look/c3-measure-hold`, 2026-12-07, the lead's report from the laptop: two of its
+  three `cpuCut.mjs` runs read the shelf at 0, and `cpuCut` paced preset 5 at 10–11 ms against `presetProfile`'s 16).
+  The shelf draws only when something on it changes, so a run's shelf cost hung on the battle's moment: `cpuCut.mjs` now
+  holds it drawing every frame (`__strike.holdShelfDrawing`, a busy wave's case; `SHELF=natural` for the battle's own).
+  Held, parts 1 and 2 against neither: preset 5 main thread 4.57 → 3.88 ms (−15 %), pace 4.1 → 3.3; preset 0 −12 %. The
+  tools' gap was the renderer's timestamps: `presetGpu.mjs` (so `presetProfile.mjs`) asked for `?gputime`, and the
+  timestamps cost frame time themselves (the DAM wave at 1080p: preset 5 4.5 ms with them, 3.9 without; the full look 9.4
+  against 7.6). They are now off unless `GPUTIME=1`, in both tools: judge a preset's frame without them. `SHADOWS=1` in
+  `cpuCut.mjs` marks the shadow maps changed every frame, as `presetGpu.mjs` does (in play the units move them anyway).
+- **C3 part 2, the shelf's models merged** (`look/c3-part2`, the lead's start of 2026-12-07). Each unit's desk model on
+  the shelf (a B-52 30 meshes, an F-111 23) drawn with its still meshes merged a material under its near detail
+  (shelf.ts `mergeModel`, stillMerge.ts `stillMeshesOf`): all but its moving parts (propellers and rotors, a gun's
+  turret and barrel) and its stores, leaves only (a smoke point hangs under some meshes). Done once a model, for the
+  pool's behind the table before their warm-up. **Trap:** the files' attributes are quantized and some pieces lack a
+  `uv`: `mergeGeometries` failed on them and the shelf never loaded, the battle stuck at its start; now each piece is
+  turned to plain floats and grouped by material and attributes, and a model that will not merge is drawn as it is.
+  **Measured** (tools/cpuCut.mjs, parts 1 and 2 against neither, same page): preset 5 main thread 4.93 → 4.32 ms a
+  frame (−12 %), the shelf 1.62 → 1.07; preset 0 6.88 → 5.85 (−15 %), pace 4.9 → 4.3. Look gate (cpuCutShots.mjs): within
+  the noise. **Ruled out:** the marks' "send only on a change": their content changes every frame, paused too (301 of
+  301 frames in play, 180 of 180 paused), so nothing would be skipped; their cost (~0.3 ms) needs cheaper binning
+  instead. The world's 359-child group is its clipping group (C2), every layer's meshes, not tiles to merge. **Left:**
+  the shelf's smoke puffs (sprites, ~20 a draw when units are hurt), the battle's ~200 objects a frame by layer.
+- **C3 part 1, the CPU cut: the unit shelf** (`look/c3-cpu-cut`, the owner's "C3 CPU cut first" of 2026-12-07; results
+  in the lead's notes, `graphics-settings/c3/`). Aim: the DAM wave at preset 5 at about 13 ms on the owner's laptop
+  (RTX 3070, 1080p), which waits on its CPU's main thread (presets' retuning, #494). **The census** (sampled profile
+  by caller, in play): at preset 5 the matrix walk is only 0.3 ms of a 4.3 ms frame (3,185 objects); the largest single
+  cost is **the unit shelf** (`drawShelf`, src/ui/shelf/shelf.ts): about 1.7 ms a frame, as much as the battle's own
+  draw. It is drawn on about a third of the frames of a busy wave (a stand moving, a ring's fill stepping), each draw
+  ~4.7 ms on the 5080: ~200 meshes in its picture and ~200 in its lamp's 2048 shadow. The cuts, none changing the
+  picture: the money's 50 counters one instanced mesh (shelfEnds.ts); the 36 pips two instanced meshes, lit and dark
+  (shelfPips.ts: the pips stay the code's data on layer 31, no camera draws it); the bays' rails merged a material
+  (stillMerge.ts); the lamp's shadow kept while no caster on the shelf moves (shadowWatch.ts's watch, as G4's sun); the
+  empty meshes' walk without its rest list (rendererInternals.ts). Every cut follows one measures' switch,
+  `__strike.setCpuCut` (src/render/core/cpuCut.ts; off builds the old clones only then). **Measured** (tools/cpuCut.mjs:
+  in play, the switch on and off three times each, medians): preset 5 main thread 4.55 → 4.15 ms a frame (−9 %), pace
+  3.9 → 3.5, the shelf 1.54 → 1.13; preset 0 −5 %. Look gate (tools/cpuCutShots.mjs, paused, two money sums, presets 5
+  and 0): on against off within the noise of the same setting shot twice. **Left for part 2** (the rest of the 20 %):
+  the marks' upload and binning (`markUpload.send`, ~0.3 ms a frame: every shape written and binned each frame, sent
+  only on a change), the shelf's desk models (30 meshes a B-52, moving parts among them), the battle's ~75 ground
+  pieces and sprites. Trap: a paused game redraws the shelf only when something on it changes, so the switch marks it
+  stale.
 - **The presets retuned** (`look/presets-retune`, 2026-12-07, the last step of the graphics plan; the owner: "Start
   presets"). `quality.ts RUNGS` from a fresh profile (the lead's notes, `graphics-settings/presets/report.md`), each
   preset's screen in its comment: 0 the owner's 4K at DPR 2 (the full look with BAKED FAR: the full ground everywhere
