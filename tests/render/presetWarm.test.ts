@@ -10,10 +10,10 @@ import { likelyRungs, shaderKey } from '../../src/render/core/presetWarm';
 import { RUNGS } from '../../src/render/core/quality';
 
 describe('the settings built ahead', () => {
-  it('keys a rung by what changes its shaders, not by its size, its name or its trees\' share', () => {
+  it('keys a rung by what changes its shaders, not by its size, its name, its trees\' share or its sun\'s shadows', () => {
     const r = RUNGS[0]!;
-    expect(shaderKey({ ...r, scale: 0.5, hiDpi: !r.hiDpi, trees: 0.2, name: 'x' })).toBe(shaderKey(r));
-    expect(shaderKey({ ...r, shadows: !r.shadows })).not.toBe(shaderKey(r));
+    expect(shaderKey({ ...r, scale: 0.5, hiDpi: !r.hiDpi, trees: 0.2, name: 'x', shadows: !r.shadows })).toBe(shaderKey(r));
+    expect(shaderKey({ ...r, staticShadows: !r.staticShadows })).not.toBe(shaderKey(r));
     expect(shaderKey({ ...r, bakedFar: !r.bakedFar })).not.toBe(shaderKey(r));
     expect(shaderKey({ ...r, ao: !r.ao })).not.toBe(shaderKey(r));
   });

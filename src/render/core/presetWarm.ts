@@ -12,10 +12,12 @@ import { postVariants } from './graphicsSettings';
 import type { Rung } from './quality';
 
 /** The fields that change no shader (shaderKey). */
-const SIZE_ONLY: ReadonlySet<string> = new Set(['name', 'scale', 'hiDpi', 'trees']);
+const SIZE_ONLY: ReadonlySet<string> = new Set(['name', 'scale', 'hiDpi', 'trees', 'shadows']);
 
 /** What of a rung changes the shaders it draws with: all of it but its name, its picture's size (the scale and HI-DPI:
- * a pipeline does not depend on the picture's size) and its trees' share (how many, not how they are drawn). */
+ * a pipeline does not depend on the picture's size), its trees' share (how many, not how they are drawn) and its sun's
+ * shadows (shown or not by their strength: daylight.ts setSunShadows; SHADOWS ONCE, which swaps the scene's suns, does
+ * change them). */
 export function shaderKey(r: Rung): string {
   return Object.keys(r).filter(k => !SIZE_ONLY.has(k)).sort().map(k => `${k}=${String((r as unknown as Record<string, unknown>)[k])}`).join(' ');
 }
