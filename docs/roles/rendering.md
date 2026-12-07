@@ -45,6 +45,19 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **C3 part 2, the shelf's models merged** (`look/c3-part2`, the lead's start of 2026-12-07). Each unit's desk model on
+  the shelf (a B-52 30 meshes, an F-111 23) drawn with its still meshes merged a material under its near detail
+  (shelf.ts `mergeModel`, stillMerge.ts `stillMeshesOf`): all but its moving parts (propellers and rotors, a gun's
+  turret and barrel) and its stores, leaves only (a smoke point hangs under some meshes). Done once a model, for the
+  pool's behind the table before their warm-up. **Trap:** the files' attributes are quantized and some pieces lack a
+  `uv`: `mergeGeometries` failed on them and the shelf never loaded, the battle stuck at its start; now each piece is
+  turned to plain floats and grouped by material and attributes, and a model that will not merge is drawn as it is.
+  **Measured** (tools/cpuCut.mjs, parts 1 and 2 against neither, same page): preset 5 main thread 4.93 → 4.32 ms a
+  frame (−12 %), the shelf 1.62 → 1.07; preset 0 6.88 → 5.85 (−15 %), pace 4.9 → 4.3. Look gate (cpuCutShots.mjs): within
+  the noise. **Ruled out:** the marks' "send only on a change": their content changes every frame, paused too (301 of
+  301 frames in play, 180 of 180 paused), so nothing would be skipped; their cost (~0.3 ms) needs cheaper binning
+  instead. The world's 359-child group is its clipping group (C2), every layer's meshes, not tiles to merge. **Left:**
+  the shelf's smoke puffs (sprites, ~20 a draw when units are hurt), the battle's ~200 objects a frame by layer.
 - **C3 part 1, the CPU cut: the unit shelf** (`look/c3-cpu-cut`, the owner's "C3 CPU cut first" of 2026-12-07; results
   in the lead's notes, `graphics-settings/c3/`). Aim: the DAM wave at preset 5 at about 13 ms on the owner's laptop
   (RTX 3070, 1080p), which waits on its CPU's main thread (presets' retuning, #494). **The census** (sampled profile

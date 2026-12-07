@@ -31,6 +31,7 @@ import { dressMoneyEnd, dressStarsEnd } from './shelfEnds';
 import { createShadowWatch } from '../../render/core/shadowWatch';
 import { followCpuCut, isCpuCut } from '../../render/core/cpuCut';
 import { pipBoard } from './shelfPips';
+import { mergeStill, stillMeshesOf } from './stillMerge';
 import { preloadScorch, scorched, type ShelfPaint } from './scorch';
 import type { RearmView } from '../../rules/rearm';
 import type { StoreItem, StoreView } from './shelfStore';
@@ -60,6 +61,17 @@ interface ReadyModel { g: THREE.Group; paint: ShelfPaint }
 
 /** Each kind of `kinds` (the game's assets) as a desk model in its paint, keyed by model id: added to `scene` (at the
  * stands, all shown) for the shelf's warm-up to draw. */
+/** Unit model `g`'s still meshes merged a material under its near detail (stillMerge.ts), once a model: all but its
+ * moving parts (propellers, a gun's turret and barrel) and its stores. */
+function mergeModel(g: THREE.Object3D): void {
+  if (g.userData.isStillMerged) return;
+  g.userData.isStillMerged = true;
+  const parts = movingOf(g), root = g.getObjectByName('near') ?? g;
+  const moving = [...parts.spin.map(q => q.o), parts.turret, parts.gun, parts.slide].filter((o): o is THREE.Object3D => !!o);
+  // (A model that will not merge is drawn as it is: never a shelf left unloaded for it.)
+  try { mergeStill(root, stillMeshesOf(root, [...moving, ...storesOf(g)])); } catch (e) { console.warn(`the shelf's model was left unmerged: ${String(e)}`); }
+}
+
 async function readyModels(kinds: readonly AssetSpec[], renderer: THREE.WebGPURenderer, scene: THREE.Scene): Promise<Map<string, ReadyModel>> {
   const ready = new Map<string, ReadyModel>();
   for (const a of kinds) {
@@ -68,6 +80,7 @@ async function readyModels(kinds: readonly AssetSpec[], renderer: THREE.WebGPURe
     const g = await deskModel(id, SHELF.pitch * (isGunOf(a) ? 0.95 : SHELF.unit));
     if (!g) continue;
     ready.set(id, { g, paint: await scorched(g, id, renderer) });
+    mergeModel(g);
     g.position.set(standX(ready.size % SHELF.stands), isGunOf(a) ? SEAT.gun : SEAT.air, -0.02);
     scene.add(g);
   }
@@ -261,6 +274,7 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
         // (Its own paint, an aircraft's damage mask on it, before its pipelines are built.)
         const paint = pooled?.paint ?? await scorched(g, id, model.renderer);
         if (s.id !== a.id || signal.aborted) return;
+        mergeModel(g);
         s.paint = paint; s.parts = movingOf(g);
         s.unit = g; g.rotation.order = 'YXZ';
         for (const o of storesOf(g)) { s.stores.push(o); o.userData.rest = o.scale.clone(); }

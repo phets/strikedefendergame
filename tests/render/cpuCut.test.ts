@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { followCpuCut, isCpuCut, setCpuCut } from '../../src/render/core/cpuCut';
 import { pipBoard } from '../../src/ui/shelf/shelfPips';
-import { mergeStill } from '../../src/ui/shelf/stillMerge';
+import { mergeStill, stillMeshesOf } from '../../src/ui/shelf/stillMerge';
 
 /** A pip: a small box with its own material, lit (an emissive light on) or dark, at `x`. */
 function pipAt(parent: THREE.Object3D, x: number, isLit: boolean, geometry: THREE.BufferGeometry): THREE.Mesh {
@@ -82,4 +82,44 @@ describe('the CPU cut', () => {
     expect(rails.every(m => m.parent === bay)).toBe(true);
     expect(merged[0]!.parent).toBe(null);
   });
+
+  it('finds the still meshes of a model: shown leaves, none under a moving part, none with a point hung under them', () => {
+    const root = new THREE.Group(), material = new THREE.MeshStandardMaterial(), geometry = new THREE.BoxGeometry(1, 1, 1);
+    const hull = new THREE.Mesh(geometry, material), fin = new THREE.Mesh(geometry, material), prop = new THREE.Mesh(geometry, material);
+    const blade = new THREE.Mesh(geometry, material), hidden = new THREE.Mesh(geometry, material), smokeHolder = new THREE.Mesh(geometry, material);
+    hidden.visible = false;
+    smokeHolder.add(new THREE.Object3D());
+    prop.add(blade);
+    hull.add(fin);
+    root.add(hull, prop, hidden, smokeHolder);
+    // (The hull has the fin under it: not a leaf, so it stays; the fin is.)
+    expect(stillMeshesOf(root, [prop])).toEqual([fin]);
+  });
+
+  it('merges pieces whose attributes are quantized and indexed, and keeps apart those whose attributes differ', () => {
+    const scene = new THREE.Scene(), material = new THREE.MeshStandardMaterial();
+    // (A file's quantized positions: 16-bit integers read as -1 to 1.)
+    const quantized = () => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Int16Array([0, 0, 0, 32767, 0, 0, 0, 32767, 0]), 3, true));
+      g.setIndex([0, 1, 2]);
+      return g;
+    };
+    const a = new THREE.Mesh(quantized(), material), b = new THREE.Mesh(quantized(), material);
+    b.position.y = 2;
+    const withUv = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material), alsoUv = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
+    withUv.geometry.deleteAttribute('uv');
+    scene.add(a, b, withUv, alsoUv);
+    mergeStill(scene, [a, b, withUv, alsoUv]);
+    const merged = scene.children.filter(o => o.name === 'still merged') as THREE.Mesh[];
+    expect(merged).toHaveLength(1);
+    const position = merged[0]!.geometry.attributes.position!;
+    expect(position.count).toBe(6);
+    expect(position.getX(1)).toBeCloseTo(1, 4);
+    expect(position.getY(5)).toBeCloseTo(3, 4);
+    // (The boxes, one with a uv and one without, stay as they were.)
+    expect(withUv.parent).toBe(scene);
+    expect(alsoUv.parent).toBe(scene);
+  });
 });
+
