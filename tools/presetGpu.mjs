@@ -17,7 +17,9 @@
  *   variant: full | p<k> (preset k) | <name>:<setting>=<0|1|number>,... from the full look, e.g. noShadows:shadows=0
  *
  * Missions: `geisa-1` (the battle camera, the opening's) and `harz-2` (the DAM wave: the lead column's camera). In the
- * environment: `SIZE=WxH` (default 1920x1080), `DPR` (default 1), `ROUNDS` (default 2), `SHOTS=1` a shot of each
+ * environment: `SIZE=WxH` (default 1920x1080), `DPR` (default 1), `SDG_EXTRA_FLAGS` Chrome flags of the machine's own
+ * (lookPage.mjs), the page pinned at preset 0 (`?rung=0`, so a kept choice never leaks in) and its GPU memory counted
+ * (each reading's `gpuMb`, the run's `peakGpuMb`, the adapter's name), `ROUNDS` (default 2), `SHOTS=1` a shot of each
  * variant running (the pause's grey off; `<prefix>-<size>-<variant>.png`), a second of play between each, after the
  * readings.
  *
@@ -27,7 +29,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, WEBGPU_FLAG, launchBrowser } from './lib/lookPage.mjs';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, WEBGPU_FLAG, launchBrowser, trackGpuBytes } from './lib/lookPage.mjs';
 
 const [prefix, mission, ...variantArgs] = process.argv.slice(2);
 if (!prefix || !mission || !variantArgs.length) throw new Error('presetGpu: node tools/presetGpu.mjs <out prefix> <mission> <variant> [variant ...]');
@@ -67,9 +69,10 @@ const t0 = Date.now();
 try {
   const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR });
   const page = await context.newPage();
+  await trackGpuBytes(page);
   page.on('pageerror', e => report.errors.push(String(e).slice(0, 300)));
   page.on('console', msg => { if (msg.type() === 'error') report.errors.push(`console: ${msg.text().slice(0, 300)}`); });
-  await page.goto(`${base}/look/game.html?mission=${mission}&gputime&testSpeed=8`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${base}/look/game.html?mission=${mission}&gputime&testSpeed=8&rung=0`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
   const start = await page.evaluate(() => window.__strike.cameraNow());
   // (Played fast, a strike on the lead column every 3 s of the game's time, until enough have gone in or the time.)
@@ -89,6 +92,7 @@ try {
   await page.waitForTimeout(3000);
   if (!(await page.evaluate(() => window.__strike.isPaused()))) await page.keyboard.press('KeyP');
   report.time = await page.evaluate(() => +window.__strike.time().toFixed(1));
+  report.adapter = await page.evaluate(() => globalThis.__gpu?.adapter ?? null);
   if (m.camera === 'lead') await page.evaluate(() => window.__strike.lookAtLead());
   else await page.evaluate(s => window.__strike.lookFrom(s), start);
   // The presets as quality.ts has them (the page's own copy of the module).
@@ -106,7 +110,7 @@ try {
     while (gpu.length < n && performance.now() < until) { await frame(); const f = s.frames(), g = s.gpuMs(); if (f !== last && typeof g === 'number') { gpu.push(g); last = f; } }
     const pace = []; let t = performance.now();
     while (pace.length < n) { await frame(); const now = performance.now(); pace.push(now - t); t = now; }
-    return { gpu, pace, stats: s.frameStats() };
+    return { gpu, pace, stats: s.frameStats(), mb: Math.round((globalThis.__gpu?.bytes ?? 0) / 1e6), rung: window.__look?.rung ?? null };
   }, SAMPLES);
   if (process.env.PLAY) { await page.keyboard.press('['); await page.keyboard.press('KeyP'); report.play = true; }
   // (The first reading thrown away: the scene settling after the strikes.)
@@ -115,7 +119,7 @@ try {
     await put(v);
     await page.waitForTimeout(1500);
     const r = await read();
-    const row = { name: v.name, pace: stats(r.pace), gpu: stats(r.gpu), draws: r.stats?.draws, triangles: r.stats?.triangles, at: Math.round((Date.now() - t0) / 1000) };
+    const row = { name: v.name, pace: stats(r.pace), gpu: stats(r.gpu), draws: r.stats?.draws, triangles: r.stats?.triangles, gpuMb: r.mb, rung: r.rung, at: Math.round((Date.now() - t0) / 1000) };
     if (process.env.PLAY) row.gameS = await page.evaluate(() => +window.__strike.time().toFixed(1));
     report.readings.push(row);
     console.log(JSON.stringify(row));
@@ -128,6 +132,7 @@ try {
     await page.keyboard.press('KeyP');
     await page.waitForTimeout(300);
   }
+  report.peakGpuMb = await page.evaluate(() => Math.round((globalThis.__gpu?.peak ?? 0) / 1e6));
   await context.close();
 } finally {
   await browser.close();
