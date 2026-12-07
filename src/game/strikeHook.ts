@@ -20,6 +20,8 @@ import { drawnFlight } from './drawnPass';
 import { FALL_S } from './egress';
 import type { HudCue } from './hudCues';
 import { paraOf } from './paraView';
+import { drawCensus } from '../render/core/drawCensus';
+import { setSkipEmpty } from '../render/core/rendererInternals';
 import { matrixCensus, setHeld } from '../render/core/stillMatrices';
 import type { StrikeHook } from './strikeHookTypes';
 
@@ -126,6 +128,8 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     waitGpu: () => (view as { waitGpu?: () => Promise<void> }).waitGpu?.() ?? Promise.resolve(),
     frameStats: () => view.graphics?.frameStats() ?? null,
     matrixCensus: () => { const world = (view as { table?: { scene: THREE.Object3D } }).table; return world ? matrixCensus(world.scene) : { objects: 0, autoMatrix: 0 }; },
+    setSkipEmpty: on => setSkipEmpty(on),
+    drawCensus: frames => drawCensus(gpu.renderer, frames),
     setStillMatrices: on => { const world = (view as { table?: { scene: THREE.Object3D } }).table; if (world) setHeld(world.scene, on); },
     setGraphics: async change => { const g = view.graphics; if (g) await g.set({ ...g.get(), ...change }); },
     lookAtSpot(id, dist) { const sp = table.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },

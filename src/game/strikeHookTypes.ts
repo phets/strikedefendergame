@@ -126,6 +126,12 @@ export interface StrikeHook {
   /** The world scene's objects, and those whose matrix three composes again on every walk (src/render/core/
    * stillMatrices.ts; tools/matrixCpu.mjs). */
   matrixCensus(): { objects: number; autoMatrix: number };
+  /** The measures' switch for the empty instanced meshes passed over (src/render/core/rendererInternals.ts
+   * skipEmptyInstances): off draws them, as before C2. Never play. */
+  setSkipEmpty(on: boolean): void;
+  /** The draws a frame over the next `frames` frames, by the containers above them, world pass and shadow passes
+   * (src/render/core/drawCensus.ts; tools/drawCensus.mjs). Never play. */
+  drawCensus(frames?: number): Promise<Record<string, { main: number; shadow: number }>>;
   /** The measures' switch for still matrices (tools/matrixCpu.mjs): off lets every held matrix move again, as before
    * C2; on holds them again. Never play. */
   setStillMatrices(on: boolean): void;

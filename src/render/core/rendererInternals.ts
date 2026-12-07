@@ -1,7 +1,7 @@
 /**
  * The one typed place where the video game reaches into three.js's renderer past its public face (the chapter screen,
  * src/ui/table/tableScreen.ts, and the battle's view, lookView.ts): its pipelines made in the background and kept once
- * made, its node frame moved on, the GPU's queue waited for. A three.js upgrade that moves these changes this file
+ * made, its node frame moved on, the GPU's queue waited for, its scene walk passing over what draws nothing. A three.js upgrade that moves these changes this file
  * only.
  *
  * @module
@@ -16,6 +16,7 @@ interface Internals {
   };
   _nodes: { nodeFrame: { frameId: number } };
   backend: { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } };
+  _projectObject(object: THREE.Object3D, ...rest: unknown[]): void;
 }
 
 /** `renderer`'s private parts. */
@@ -49,4 +50,27 @@ export function keepPipelines(renderer: THREE.Renderer): void {
   const pipes = internalsOf(renderer)._pipelines;
   pipes._releasePipeline = () => {};
   pipes._releaseProgram = () => {};
+}
+
+/** Whether `skipEmptyInstances`' walk passes over the empty instanced meshes (the measures' switch, C2: off draws them
+ * as three does). */
+let isSkippingEmpty = true;
+
+/** The measures' switch for `skipEmptyInstances` (tools/drawCensus.mjs's same-tick comparison). Never play. */
+export function setSkipEmpty(on: boolean): void {
+  isSkippingEmpty = on;
+}
+
+/** `renderer`'s scene walk passes over an instanced mesh with no instances (in the strike video game; C2 of the
+ * graphics plan, 2026-12-07): three r186 lists it, and every pass (the world's and each shadow cascade's) does a draw's
+ * whole work on it (its pipeline, bindings and uniforms) before the backend finds nothing to draw. The pools sized for
+ * the most (the vehicles' parts at each level and their outlines through cover, the trees' stands, the debris, smoke,
+ * blasts and marks) were half the DAM wave's draws, empty. One with children is walked as three does. */
+export function skipEmptyInstances(renderer: THREE.Renderer): void {
+  const own = internalsOf(renderer), project = own._projectObject;
+  own._projectObject = function (object, ...rest) {
+    const inst = object as THREE.InstancedMesh;
+    if (isSkippingEmpty && inst.isInstancedMesh && inst.count === 0 && inst.children.length === 0) return;
+    project.call(this, object, ...rest);
+  };
 }

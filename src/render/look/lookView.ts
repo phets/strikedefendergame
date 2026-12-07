@@ -36,7 +36,7 @@ import { storageInstances } from './storageInstances';
 import { boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
 import { disposeScene } from '../disposeScene';
 import { createFrameSlicer } from '../../game/worldBuild';
-import { gpuIdle, keepPipelines } from '../core/rendererInternals';
+import { gpuIdle, keepPipelines, skipEmptyInstances } from '../core/rendererInternals';
 import { rendererSettings } from './view/rendererSettings';
 import { createCrossFade } from './view/crossFade';
 import { createBattleCameraRig } from './view/cameraRig';
@@ -507,6 +507,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (three releases a pipeline, and its shaders, as soon as no object uses it: a rung put back after its warm-up
   // dropped all it built, and the next change to it built them again. Kept: a few hundred small GPU objects.)
   keepPipelines(renderer);
+  skipEmptyInstances(renderer);
   /** The rungs whose shaders are built (warmBehind's start rung, then warmMore's). */
   const warmedRungs = new Set<number>();
   /** The post chains warmed behind the table (graphicsSettings.ts postKey), each once. */
