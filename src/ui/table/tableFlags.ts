@@ -44,12 +44,20 @@ export interface Flag {
 /** The rim's ink of tile `t`: dull while locked, red for the mission to play next, grey once played. */
 const rimOf = (t: Pick<MissionTile, 'isOpen' | 'isNext'>): string => (!t.isOpen ? SIGN_INK.locked : t.isNext ? SIGN_INK.next : SIGN_INK.played);
 
-/** The plate's ground and rim, on `p` with rim ink `rim`. */
-function plateGround(p: Pen, rim: string, seed: number): void {
+/** The plate's rim and corners as parts of its height (the owner's pick of 2026-12-08: the panel's the same in metres):
+ * the rim's inset, width and rounding, and the board's own corners, rounded to keep the rim's distance off it. */
+const RIM = { inset: 0.05, width: 0.03, round: 0.06, corner: 0.11 } as const;
+
+/** The plate's ground and rim, on `p` with rim ink `rim`; the panel's (`panel`) drawn the plate's size in metres, its
+ * top corners square where it meets the plate. */
+function plateGround(p: Pen, rim: string, seed: number, panel = false): void {
+  // (The panel's canvas holds more pixels a metre than the plate's: `m` px to the plate's height.)
+  const m = panel ? (p.h / SIGN.panelH) * SIGN.h : p.h, k = m * RIM.inset, c = m * RIM.corner, g = p.g;
   p.ground(SIGN_INK.plate, 0.1, seed);
-  const k = p.h * 0.05, g = p.g;
-  g.strokeStyle = rim; g.lineWidth = Math.max(4, p.h * 0.03);
-  g.beginPath(); g.roundRect(k, k, p.w - 2 * k, p.h - 2 * k, p.h * 0.06); g.stroke();
+  g.save(); g.globalCompositeOperation = 'destination-in';
+  g.beginPath(); g.roundRect(0, 0, p.w, p.h, panel ? [0, 0, c, c] : c); g.fill(); g.restore();
+  g.strokeStyle = rim; g.lineWidth = Math.max(4, m * RIM.width);
+  g.beginPath(); g.roundRect(k, k, p.w - 2 * k, p.h - 2 * k, m * RIM.round); g.stroke();
 }
 
 /** The plate's painting: the number, the name (stepped down to fit), the stars got; dimmed while locked. */
@@ -80,7 +88,7 @@ export const wordsOf = (v: { label: string; target: string }): { label: string; 
  * once got); goal `hover`'s words on a paper tag beside its pictogram (none: -1); while locked, a padlock and the
  * mission before's plate in small on the strip's dark band. */
 export function drawSignPanel(p: Pen, t: MissionTile, hover: number): void {
-  plateGround(p, rimOf(t), t.n + 7);
+  plateGround(p, rimOf(t), t.n + 7, true);
   const m = PANEL.margin, ink = SIGN_INK.paper;
   t.starViews.slice(0, 3).forEach((v, k) => {
     const y = PANEL.rowY[k]!;
@@ -146,7 +154,10 @@ export function plantFlags(m: ChapterModel, balances: Map<string, Balance>, reli
     stripBack.position.set(0, -SIGN.panelH + SIGN.stripY, 0.0006); stripMark.position.set(0, -SIGN.panelH + SIGN.stripY, 0.0012);
     const startHit = new THREE.Object3D(); startHit.position.copy(stripBack.position);
     const goalHits = PANEL.rowY.map(y => { const o = new THREE.Object3D(); o.position.set(-SIGN.w * 0.32, -(y / PANEL.h) * SIGN.panelH, 0); return o; });
-    panel.add(panelFace, stripBack, stripMark, startHit, ...goalHits);
+    // (Behind the plate's rounded foot, a strip of its paint: open, the plate's lower corners meet the panel square.)
+    const seam = new THREE.Mesh(new THREE.PlaneGeometry(SIGN.w, SIGN.h * RIM.corner), new THREE.MeshStandardMaterial({ color: SIGN_INK.plate, roughness: 0.85 }));
+    seam.position.set(0, (SIGN.h * RIM.corner) / 2, -0.001);
+    panel.add(panelFace, seam, stripBack, stripMark, startHit, ...goalHits);
     panel.position.set(cx, h - SIGN.h, 0.0008);
     const hit = new THREE.Object3D(); hit.position.set(cx, h - SIGN.h / 2, 0);
     body.add(front, panel, hit);
