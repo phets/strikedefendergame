@@ -57,8 +57,8 @@ export interface ChapterModel {
   gate: number;
   /** The stars got in this chapter, and all it has to give (every mission's pips). */
   stars: number; slots: number;
-  /** The stars got in this chapter, those the next one needs, and whether it is open (none: no next chapter). */
-  next: { stars: number; need: number; isOpen: boolean } | null;
+  /** The stars got in this chapter, those the next one needs, whether it is open, and its name (none: no next chapter). */
+  next: { stars: number; need: number; isOpen: boolean; name: string } | null;
   /** Every unit type's upgrade tree as the screen reads it (src/rules/trees.ts treeViewOf), with the currency now. */
   trees: TreeView[];
 }
@@ -73,7 +73,7 @@ export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chap
   // it sells (the owner, 2026-11-30: one stand per type, where each is bought and upgraded, on all tables); each owned
   // once the progress has it.)
   const offers = [...r.roster.start.map(id => ({ id, kind: 'start', price: 0 })), ...r.roster.offers].map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price }));
-  const after = chapters[k + 1] ? { stars: chapterStars(g, c), need: r.nextChapterStars, isOpen: isChapterOpen(g, r, chapters, k + 1) } : null;
+  const following = chapters[k + 1], after = following ? { stars: chapterStars(g, c), need: r.nextChapterStars, isOpen: isChapterOpen(g, r, chapters, k + 1), name: following.name ?? following.id.toUpperCase() } : null;
   return { id: c.id, name: c.name ?? c.id.toUpperCase(), year: c.year ?? null, gate: r.nextChapterStars, currency: g.currency, missions: tiles, offers, stars: chapterStars(g, c), slots: tiles.reduce((n, t) => n + t.stars.length, 0), next: after, trees: trees.map(t => treeViewOf(t, treeStateOf(g, t), g.currency)) };
 }
 
