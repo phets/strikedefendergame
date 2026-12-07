@@ -13,27 +13,41 @@
  * hedges); the trees as stand-ins only (with the canopy hull); shadows; ambient occlusion; TRAA (else FXAA if `fxaa`, else no antialiasing); the near grass; the share of the
  * trees' band budgets drawn as trees; the stand-ins' shadows; the fires' lights and the smoke's shadows; the window rooms; the ground drawn plain (baked from above); the aircraft shown off (larger on its pass, with the sun's glint). */
 export interface Rung { scale: number; hiDpi: boolean; sharpen: boolean; pieces: boolean; standInsOnly: boolean; liteGround: boolean;
-  /** The full ground only near the camera, its bake far (G5, src/render/ground/nearFar.ts); the plain ground wins. Off in
-   * every preset: on the 5080 it saved nothing measurable (the owner's call, 2026-12-06's G5 report). */
+  /** The full ground only near the camera, its bake far (G5, src/render/ground/nearFar.ts); the plain ground wins. On in
+   * presets 0 and 2: with the shadow maps drawn every frame, as in play, it saved 5 to 7 ms of a DPR 2 frame (the
+   * presets' retuning, 2026-12-07; G5 had measured the paused game, whose maps were kept). */
   bakedFar: boolean; liteHouses: boolean; shadows: boolean; ao: boolean; traa: boolean; fxaa: boolean; grass: boolean; trees: number; standInShadows: boolean; fireLights: number; smokeShadows: boolean; rooms: boolean; showOff: boolean;
   /** The sun's shadows from one whole-patch map drawn once (staticSun.ts), the vehicles' as ovals; `name` a laptop
    * candidate's. */
   staticShadows: boolean; name?: string }
 
-/** The rungs, best first: each every setting at once (the presets). */
+/** The rungs, best first: each every setting at once (the presets). Retuned 2026-12-07 from the measured profile (the
+ * lead's notes, `graphics-settings/presets/report.md`; presetCost.ts sums it): on the RTX 5080 a DPR 2 frame waits on
+ * the GPU, whose work follows the pixels and, after them, the full ground and the trees; a DPR 1 frame waits on the CPU,
+ * whose one lever is the sun's shadow maps drawn again every frame. Each preset's screen in its comment. */
 export const RUNGS: readonly Rung[] = [
-  { scale: 1, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, bakedFar: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 1, standInShadows: true, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
-  { scale: 0.85, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, bakedFar: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 0.8, standInShadows: false, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
-  { scale: 0.75, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, bakedFar: false, liteHouses: false, shadows: true, ao: false, traa: true, fxaa: false, grass: false, trees: 0.6, standInShadows: false, fireLights: 1, smokeShadows: false, rooms: true, showOff: true, staticShadows: false },
+  // 0, the owner's: a 4K screen at DPR 2 on the 5080. The full look with the full ground near the camera and its bake
+  // beyond 500 m (BAKED FAR): the full ground everywhere paced the DAM wave at 16.5 to 17.2 ms, over the budget.
+  { scale: 1, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, bakedFar: true, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 1, standInShadows: true, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
+  // 1, a DPR 2 screen one step down (or the full ground everywhere): the full look at the page's pixels (hiDpi off, a
+  // quarter of the pixels). On a DPR 1 screen it is the full look.
+  { scale: 1, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, bakedFar: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 1, standInShadows: true, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
+  // 2, 1920x1080 at DPR 1 on a mid GPU (the laptop's RTX 3070 Laptop): the shadows drawn once (the CPU's 3.5 ms a frame
+  // of shadow maps gone, most of the look kept) and the ground baked far.
+  { scale: 1, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, bakedFar: true, liteHouses: false, shadows: false, ao: true, traa: true, fxaa: false, grass: true, trees: 1, standInShadows: true, fireLights: 2, smokeShadows: false, rooms: true, showOff: true, staticShadows: true },
+  // 3, 1366x768 or 1080p on a weak GPU: 75 % of the pixels, the plain ground (before AO: it saves the most), no AO, one
+  // fire light, no grass; the shadows still drawn once, TRAA kept.
+  { scale: 0.75, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, bakedFar: false, liteHouses: false, shadows: false, ao: false, traa: true, fxaa: false, grass: false, trees: 1, standInShadows: true, fireLights: 1, smokeShadows: false, rooms: true, showOff: true, staticShadows: true },
+  // 4, integrated graphics: the old rung 3 (62 %, plain ground and houses, no shadows, no AA: the plain chain, the marks
+  // at the screen's own pixels).
   { scale: 0.62, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, bakedFar: false, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.4, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
-  { scale: 0.5, hiDpi: false, sharpen: true, pieces: true, standInsOnly: false, liteGround: true, bakedFar: false, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.12, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
-  // The lowest (the owner's class of machine, a U-series laptop's integrated graphics): the picture at 38 % and
+  // 5, the lowest (the owner's class of machine, a U-series laptop's integrated graphics): the picture at 38 % and
   // sharpened, the trees as stand-ins with the canopy hull, no small pieces; units, markers and the HUD as on every rung.
   // FXAA over it (the lead, 2026-12-01: the woods' and roofs' edges stair-stepped hard in the owner's laptop shot, each
   // step a pixel of the 38 % picture; one full-screen pass, no cost the 5080's timestamps could see at this rung).
   { scale: 0.38, hiDpi: false, sharpen: true, pieces: false, standInsOnly: true, liteGround: true, bakedFar: false, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.5, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
   // The laptop's candidates (the lead, for the owner's test: "from rung 3: FXAA, the real middle-level trees, a
-  // whole-patch shadow map drawn once ..., about 0.70 scale ... and a second variant at full resolution"): rung 3's
+  // whole-patch shadow map drawn once ..., about 0.70 scale ... and a second variant at full resolution"): rung 4's
   // plain ground and houses, its trees, FXAA, the shadows drawn once (and every tree's, the stand-ins' too, since
   // they cost nothing after).
   { name: 'L70', scale: 0.7, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, bakedFar: false, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.4, standInShadows: true, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: true },

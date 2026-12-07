@@ -45,6 +45,26 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **The presets retuned** (`look/presets-retune`, 2026-12-07, the last step of the graphics plan; the owner: "Start
+  presets"). `quality.ts RUNGS` from a fresh profile (the lead's notes, `graphics-settings/presets/report.md`), each
+  preset's screen in its comment: 0 the owner's 4K at DPR 2 (the full look with BAKED FAR: the full ground everywhere
+  paced the DAM wave at 14.7 to 17.2 ms, its worst frames over 16.6), 1 the full look with hiDpi off (a DPR 2 screen's
+  first step), 2 1080p at DPR 1 (SHADOWS ONCE, BAKED FAR), 3 1366x768 or a weak GPU (75 %, plain ground, no AO, TRAA
+  kept), 4 the old rung 3, 5 the lowest; the old rung 4 is gone, L70 and L100 as they were. `presetCost.ts` sums the
+  measured costs (GPU per pixel at 4K, CPU a frame) and `tests/render/presetTable.test.ts` checks the table with it
+  (ranges, order by cost, the top one in budget, the order the settings step down in). Tools: `tools/presetGpu.mjs`
+  (each setting or preset at one tick, twice, the full look between; `PLAY=1` running) and `tools/presetShots.mjs` (the
+  presets side by side, whole and the middle at native pixels). What the profile says: **a DPR 2 frame waits on the
+  GPU** (levers: the pixels, then the full ground, then TREES 0, the bare hull; AO, TRAA, fire lights, flat trees,
+  grass and the rest under 1 ms each); **a DPR 1 frame waits on the CPU** (the one lever: the sun's four cascades drawn
+  again every frame, 3 to 4 ms; SHADOWS ONCE and SHADOWS off save the same). **Traps:** paused, the shadow cache (G4)
+  keeps the maps, so a paused reading hides the shadows' cost; `presetGpu.mjs` marks them changed every frame, as in
+  play (`HELD=1` for the paused game's own frames). G5's "BAKED FAR saves nothing" came from readings taken in an order
+  where the scene was still settling; read in this tool's order it saves 5 to 7 ms at DPR 2. The scene differs run to
+  run (the DAM wave's full look read 14.7 in one run and 16.6 in another): compare only within one run. Vite serves the
+  worktree live: never edit `src/` while a measuring run is going (a reload, or the wrong presets). Not done: the laptop
+  itself (the 3070 Laptop and the Iris Xe are not measured; presets 2 to 5 are placed by the 5080's per-pixel costs).
+
 - **C2 PR 2, fewer draws** (`look/c2-fewer-draws`, the lead's start of 2026-12-07; results in
   `graphics-settings/c2/draws/`). The draw census (`src/render/core/drawCensus.ts`, `__strike.drawCensus`,
   `tools/drawCensus.mjs`: every object three's `renderObject` is given, by the containers above it, world and shadow
