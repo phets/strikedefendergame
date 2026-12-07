@@ -39,7 +39,8 @@ import { BLINK_HZ, START_LAMP_DARK, START_LAMP_LIT, START_KEY, type StartLamp } 
 import { balancesOf, GRAPHS, placesOf } from './chapterPlaces';
 import { drawMission, drawStatus, standingPlate } from './tablePlates';
 import { drawPennant, plantFlags, type Flag } from './tableFlags';
-import { layYarn } from './tableYarn';
+import { disposeYarn, layYarn } from './tableYarn';
+import { enemyPreview } from './enemyPreview';
 import { depotStand, dim, drawOfferTag, hold, offerLook, RING, SHELF, standsOf, type Shelved } from './tableShelf';
 
 /** The names the table's other files and checks take from here (startKey.ts, chapterPlaces.ts). */
@@ -212,13 +213,12 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       const f = pick ? flags.get(pick) : undefined, q = pick ? balances.get(pick) : undefined;
       ring.visible = fort.visible = homeRing.visible = !!f;
       // (The last pick's yarn freed, not only taken off: a pick makes its own.)
-      for (const tube of yarn.children as THREE.Mesh[]) { tube.geometry.dispose(); (tube.material as THREE.Material).dispose(); }
-      yarn.clear();
+      disposeYarn(yarn);
       if (f && q) {
         ring.position.copy(f.group.position).y += 0.006;
         const home = q.position;
         fort.position.copy(relief.at(home.x, home.y, 0.022)); homeRing.position.copy(relief.at(home.x, home.y, 0.01));
-        for (const road of f.roads) { const tube = new THREE.Mesh(new THREE.TubeGeometry(road, 120, 0.0032, 5), new THREE.MeshStandardMaterial({ color: 0xb3261f, roughness: 0.9 })); tube.castShadow = true; yarn.add(tube); }
+        yarn.add(enemyPreview(q, f.roads));
         startedAt = t;
       }
       once('status', [next.name, next.year, next.currency, next.stars, next.slots, next.gate, next.next], () => status.redraw(p => drawStatus(p, next, next.name, next.currency)));
