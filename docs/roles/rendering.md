@@ -64,6 +64,36 @@ This game is WebGPU (HOUSE-RULES 0).
   only on a change), the shelf's desk models (30 meshes a B-52, moving parts among them), the battle's ~75 ground
   pieces and sprites. Trap: a paused game redraws the shelf only when something on it changes, so the switch marks it
   stale.
+- **The presets retuned** (`look/presets-retune`, 2026-12-07, the last step of the graphics plan; the owner: "Start
+  presets"). `quality.ts RUNGS` from a fresh profile (the lead's notes, `graphics-settings/presets/report.md`), each
+  preset's screen in its comment: 0 the owner's 4K at DPR 2 (the full look with BAKED FAR: the full ground everywhere
+  paced the DAM wave at 14.7 to 17.2 ms, its worst frames over 16.6), 1 the full look with hiDpi off (a DPR 2 screen's
+  first step), 2 1080p at DPR 1 (SHADOWS ONCE, BAKED FAR), 3 1366x768 or a weak GPU (75 %, plain ground, no AO, TRAA
+  kept), 4 the old rung 3, 5 the lowest; the old rung 4 is gone, L70 and L100 as they were. `presetCost.ts` sums the
+  measured costs (GPU per pixel at 4K, CPU a frame) and `tests/render/presetTable.test.ts` checks the table with it
+  (ranges, order by cost, the top one in budget, the order the settings step down in). Tools: `tools/presetGpu.mjs`
+  (each setting or preset at one tick, twice, the full look between; `PLAY=1` running) and `tools/presetShots.mjs` (the
+  presets side by side, whole and the middle at native pixels). What the profile says: **a DPR 2 frame waits on the
+  GPU** (levers: the pixels, then the full ground, then TREES 0, the bare hull; AO, TRAA, fire lights, flat trees,
+  grass and the rest under 1 ms each); **a DPR 1 frame waits on the CPU** (the one lever: the sun's four cascades drawn
+  again every frame, 3 to 4 ms; SHADOWS ONCE and SHADOWS off save the same). **Traps:** paused, the shadow cache (G4)
+  keeps the maps, so a paused reading hides the shadows' cost; `presetGpu.mjs` marks them changed every frame, as in
+  play (`HELD=1` for the paused game's own frames). G5's "BAKED FAR saves nothing" came from readings taken in an order
+  where the scene was still settling; read in this tool's order it saves 5 to 7 ms at DPR 2. The scene differs run to
+  run (the DAM wave's full look read 14.7 in one run and 16.6 in another): compare only within one run. Vite serves the
+  worktree live: never edit `src/` while a measuring run is going (a reload, or the wrong presets). **The laptop**
+  (`tools/presetProfile.mjs`, the same profile on any machine; `SDG_EXTRA_FLAGS` in lookPage.mjs for its own Chrome
+  flags): its RTX 3070 paced every preset at about 4 times the 5080's (DAM wave 1080p: 0 at 28.3 against 6.9, 5 at 16.0
+  against 3.9), so it waits on its CPU, and the lowest preset (5, the GTX 970 tier the owner set as the least supported)
+  misses the 13 ms aimed at by about 3 ms there. `tools/cpuProfile.mjs` (a sampled profile in play) shows the main thread
+  busy the whole frame; at preset 5 about 45 % is three's own per-object work (the scene walk, matrices, render objects,
+  uniforms), 15 % the browser's native work, 11 % the marks (`markUpload.ts`, `markBinning.ts`); the rules hardly show.
+  Next lever: fewer objects a frame (the units' parts instanced or merged). **A preset press freezes the picture 2 to
+  10 s** (the panel holds the game, so never in play): `setWarmed` (lookView.ts) draws off the screen in the node frame
+  already drawn, so three skips it and the next frame builds everything at once. A `nextNodeFrame` first makes the
+  warm-up run, but the freeze only moves into it: the cost is three's shader building on the main thread (every lit
+  material when the shadows change, the full ground's large graph when BAKED FAR goes off). Left for its own PR: build
+  the likely presets' materials behind the table, or in slices.
 
 - **C2 PR 2, fewer draws** (`look/c2-fewer-draws`, the lead's start of 2026-12-07; results in
   `graphics-settings/c2/draws/`). The draw census (`src/render/core/drawCensus.ts`, `__strike.drawCensus`,

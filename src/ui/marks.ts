@@ -116,7 +116,8 @@ export function labelMark(m: MarkStyle, x: number, y: number, text: string, p: {
  * known to be strong: syncGfx). */
 export const isLowGfx = (): boolean => typeof document !== 'undefined' && document.documentElement.dataset.lowgfx !== undefined;
 
-/** The look's quality rungs of a strong machine (src/render/core/quality.ts: full shadows and the full ground). */
+/** The look's quality rungs of a strong machine (src/render/core/quality.ts: the sun's shadows, live or drawn once, and
+ * the full ground, near at least). */
 const STRONG_RUNGS = 2;
 
 /** Whether the marks may glow: the address says so (`?glow=1`; `?glow=0` says no), else the look's quality rung `rung`

@@ -28,13 +28,51 @@ export const UNCAPPED_FLAGS = ['--disable-gpu-vsync', '--disable-frame-rate-limi
 /** WebGPU on, where Chrome would still hold it back on this GPU. */
 export const WEBGPU_FLAG = '--enable-unsafe-webgpu';
 
+/** Chrome flags a machine adds to every launch, from `SDG_EXTRA_FLAGS` (space-separated; the owner's laptop picks its
+ * GPU with `--use-adapter-luid=<luid>`, since Windows' per-app choice beats `--force_low_power_gpu`). */
+const EXTRA_FLAGS = (process.env.SDG_EXTRA_FLAGS ?? '').split(/\s+/).filter(Boolean);
+
 /**
- * Headless Chrome on the GPU: GPU_FLAGS, then `flags` (AWAKE_FLAGS and the others above, or a script's own).
- * `gpu: false` starts it with only `--mute-audio` (the scripts that draw nothing).
+ * Headless Chrome on the GPU: GPU_FLAGS, then `flags` (AWAKE_FLAGS and the others above, or a script's own), then the
+ * machine's own (`SDG_EXTRA_FLAGS`). `gpu: false` starts it with only `--mute-audio` (the scripts that draw nothing).
  */
 export async function launchBrowser(flags = [], { gpu = true } = {}) {
   const { chromium } = await import('playwright');
-  return chromium.launch({ headless: true, ...(CHROME_PATH ? { executablePath: CHROME_PATH } : {}), args: [...(gpu ? GPU_FLAGS : ['--mute-audio']), ...flags] });
+  return chromium.launch({ headless: true, ...(CHROME_PATH ? { executablePath: CHROME_PATH } : {}), args: [...(gpu ? GPU_FLAGS : ['--mute-audio']), ...flags, ...EXTRA_FLAGS] });
+}
+
+/**
+ * Counts the page's GPU memory (in the strike video game): textures and buffers made, less those destroyed, in
+ * `globalThis.__gpu` (`bytes`, `peak`; a texture by its size, format and mips, a compressed one at a byte a pixel), and
+ * the adapter's name in `__gpu.adapter`. Call before the page loads.
+ */
+export async function trackGpuBytes(page) {
+  await page.addInitScript(() => {
+    const g = globalThis, A = g.GPUAdapter?.prototype, D = g.GPUDevice?.prototype;
+    if (!A || !D) return;
+    g.__gpu = { bytes: 0, peak: 0, adapter: null };
+    const live = new WeakMap(), add = (o, n) => { live.set(o, n); g.__gpu.bytes += n; g.__gpu.peak = Math.max(g.__gpu.peak, g.__gpu.bytes); };
+    const drop = o => { g.__gpu.bytes -= live.get(o) ?? 0; live.set(o, 0); };
+    const ask = A.requestDevice;
+    A.requestDevice = async function (...a) {
+      const info = this.info ?? {};
+      g.__gpu.adapter = [info.vendor, info.architecture, info.device, info.description].filter(Boolean).join(' ');
+      return ask.apply(this, a);
+    };
+    const texBytes = { r8unorm: 1, rg8unorm: 2, r16float: 2, rgba8unorm: 4, 'rgba8unorm-srgb': 4, bgra8unorm: 4, rgba16float: 8, rg16float: 4, r32float: 4, rgba32float: 16, depth24plus: 4, 'depth24plus-stencil8': 4, depth32float: 4, depth16unorm: 2 };
+    const makeTexture = D.createTexture, makeBuffer = D.createBuffer;
+    D.createTexture = function (desc) {
+      const t = makeTexture.call(this, desc), s = desc.size, w = s.width ?? s[0], h = s.height ?? s[1] ?? 1, l = s.depthOrArrayLayers ?? s[2] ?? 1;
+      add(t, Math.round(w * h * l * (texBytes[desc.format] ?? 1) * (desc.mipLevelCount > 1 ? 1.333 : 1) * (desc.sampleCount ?? 1)));
+      const kill = t.destroy; t.destroy = function () { drop(t); return kill.call(this); };
+      return t;
+    };
+    D.createBuffer = function (desc) {
+      const b = makeBuffer.call(this, desc); add(b, desc.size);
+      const kill = b.destroy; b.destroy = function () { drop(b); return kill.call(this); };
+      return b;
+    };
+  });
 }
 
 /**
