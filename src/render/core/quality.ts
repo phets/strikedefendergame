@@ -41,7 +41,9 @@ export const RUNGS: readonly Rung[] = [
   // 4, integrated graphics: the old rung 3 (62 %, plain ground and houses, no shadows, no AA: the plain chain, the marks
   // at the screen's own pixels).
   { scale: 0.62, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, bakedFar: false, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.4, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
-  // 5, the lowest (the owner's class of machine, a U-series laptop's integrated graphics): the picture at 38 % and
+  // 5, the lowest: the GTX 970 tier, the least the game supports (the owner, 2026-12-07: no integrated graphics). On the
+  // laptop's RTX 3070 (its stand-in) the DAM wave at 1080p paced 16 ms against the 13 ms aimed at, held by the CPU's
+  // main thread (three's per-object work, the marks), which no setting here moves further. The picture at 38 % and
   // sharpened, the trees as stand-ins with the canopy hull, no small pieces; units, markers and the HUD as on every rung.
   // FXAA over it (the lead, 2026-12-01: the woods' and roofs' edges stair-stepped hard in the owner's laptop shot, each
   // step a pixel of the 38 % picture; one full-screen pass, no cost the 5080's timestamps could see at this rung).

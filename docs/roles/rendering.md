@@ -62,8 +62,19 @@ This game is WebGPU (HOUSE-RULES 0).
   play (`HELD=1` for the paused game's own frames). G5's "BAKED FAR saves nothing" came from readings taken in an order
   where the scene was still settling; read in this tool's order it saves 5 to 7 ms at DPR 2. The scene differs run to
   run (the DAM wave's full look read 14.7 in one run and 16.6 in another): compare only within one run. Vite serves the
-  worktree live: never edit `src/` while a measuring run is going (a reload, or the wrong presets). Not done: the laptop
-  itself (the 3070 Laptop and the Iris Xe are not measured; presets 2 to 5 are placed by the 5080's per-pixel costs).
+  worktree live: never edit `src/` while a measuring run is going (a reload, or the wrong presets). **The laptop**
+  (`tools/presetProfile.mjs`, the same profile on any machine; `SDG_EXTRA_FLAGS` in lookPage.mjs for its own Chrome
+  flags): its RTX 3070 paced every preset at about 4 times the 5080's (DAM wave 1080p: 0 at 28.3 against 6.9, 5 at 16.0
+  against 3.9), so it waits on its CPU, and the lowest preset (5, the GTX 970 tier the owner set as the least supported)
+  misses the 13 ms aimed at by about 3 ms there. `tools/cpuProfile.mjs` (a sampled profile in play) shows the main thread
+  busy the whole frame; at preset 5 about 45 % is three's own per-object work (the scene walk, matrices, render objects,
+  uniforms), 15 % the browser's native work, 11 % the marks (`markUpload.ts`, `markBinning.ts`); the rules hardly show.
+  Next lever: fewer objects a frame (the units' parts instanced or merged). **A preset press freezes the picture 2 to
+  10 s** (the panel holds the game, so never in play): `setWarmed` (lookView.ts) draws off the screen in the node frame
+  already drawn, so three skips it and the next frame builds everything at once. A `nextNodeFrame` first makes the
+  warm-up run, but the freeze only moves into it: the cost is three's shader building on the main thread (every lit
+  material when the shadows change, the full ground's large graph when BAKED FAR goes off). Left for its own PR: build
+  the likely presets' materials behind the table, or in slices.
 
 - **C2 PR 2, fewer draws** (`look/c2-fewer-draws`, the lead's start of 2026-12-07; results in
   `graphics-settings/c2/draws/`). The draw census (`src/render/core/drawCensus.ts`, `__strike.drawCensus`,
