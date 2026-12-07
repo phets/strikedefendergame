@@ -129,6 +129,9 @@ export interface StrikeHook {
   /** The measures' switch for the empty instanced meshes passed over (src/render/core/rendererInternals.ts
    * skipEmptyInstances): off draws them, as before C2. Never play. */
   setSkipEmpty(on: boolean): void;
+  /** The measures' switch for C3's CPU cut (src/render/core/cpuCut.ts; tools/cpuCut.mjs): off does the frame's work as
+   * before C3. Never play. */
+  setCpuCut(on: boolean): void;
   /** The draws a frame over the next `frames` frames, by the containers above them, world pass and shadow passes
    * (src/render/core/drawCensus.ts; tools/drawCensus.mjs). Never play. */
   drawCensus(frames?: number): Promise<Record<string, { main: number; shadow: number }>>;

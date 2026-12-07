@@ -45,6 +45,25 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **C3 part 1, the CPU cut: the unit shelf** (`look/c3-cpu-cut`, the owner's "C3 CPU cut first" of 2026-12-07; results
+  in the lead's notes, `graphics-settings/c3/`). Aim: the DAM wave at preset 5 at about 13 ms on the owner's laptop
+  (RTX 3070, 1080p), which waits on its CPU's main thread (presets' retuning, #494). **The census** (sampled profile
+  by caller, in play): at preset 5 the matrix walk is only 0.3 ms of a 4.3 ms frame (3,185 objects); the largest single
+  cost is **the unit shelf** (`drawShelf`, src/ui/shelf/shelf.ts): about 1.7 ms a frame, as much as the battle's own
+  draw. It is drawn on about a third of the frames of a busy wave (a stand moving, a ring's fill stepping), each draw
+  ~4.7 ms on the 5080: ~200 meshes in its picture and ~200 in its lamp's 2048 shadow. The cuts, none changing the
+  picture: the money's 50 counters one instanced mesh (shelfEnds.ts); the 36 pips two instanced meshes, lit and dark
+  (shelfPips.ts: the pips stay the code's data on layer 31, no camera draws it); the bays' rails merged a material
+  (stillMerge.ts); the lamp's shadow kept while no caster on the shelf moves (shadowWatch.ts's watch, as G4's sun); the
+  empty meshes' walk without its rest list (rendererInternals.ts). Every cut follows one measures' switch,
+  `__strike.setCpuCut` (src/render/core/cpuCut.ts; off builds the old clones only then). **Measured** (tools/cpuCut.mjs:
+  in play, the switch on and off three times each, medians): preset 5 main thread 4.55 → 4.15 ms a frame (−9 %), pace
+  3.9 → 3.5, the shelf 1.54 → 1.13; preset 0 −5 %. Look gate (tools/cpuCutShots.mjs, paused, two money sums, presets 5
+  and 0): on against off within the noise of the same setting shot twice. **Left for part 2** (the rest of the 20 %):
+  the marks' upload and binning (`markUpload.send`, ~0.3 ms a frame: every shape written and binned each frame, sent
+  only on a change), the shelf's desk models (30 meshes a B-52, moving parts among them), the battle's ~75 ground
+  pieces and sprites. Trap: a paused game redraws the shelf only when something on it changes, so the switch marks it
+  stale.
 - **The presets retuned** (`look/presets-retune`, 2026-12-07, the last step of the graphics plan; the owner: "Start
   presets"). `quality.ts RUNGS` from a fresh profile (the lead's notes, `graphics-settings/presets/report.md`), each
   preset's screen in its comment: 0 the owner's 4K at DPR 2 (the full look with BAKED FAR: the full ground everywhere

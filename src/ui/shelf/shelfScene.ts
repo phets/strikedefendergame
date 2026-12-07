@@ -14,6 +14,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loaded } from '../table/deskModel';
 import type { AssetSpec } from '../../rules/spec';
 import { PIECE_OF, STAND_MODEL_OF } from '../../render/units/modelIds';
+import { mergeStill } from './stillMerge';
 
 /** 3D Models' files: the shelf's modules and the stands. */
 const FILES = {
@@ -121,6 +122,10 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
     tag.position.set(...(TAG.middle.map(v => v * (1 - TAG.scale)) as [number, number, number]));
     return { air, gun, socket, tag, label: printer(tag) };
   });
+  // (The bays' rails, still, drawn as one mesh a material: stillMerge.ts.)
+  const rails: THREE.Mesh[] = [];
+  scene.traverse(o => { if ((o as THREE.Mesh).isMesh && /^rail$/.test(o.parent?.name.replace(/_\d+$/, '') ?? '')) rails.push(o as THREE.Mesh); });
+  mergeStill(scene, rails);
   return { scene, stands, money, stars, shelf, standsFile };
 }
 

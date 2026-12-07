@@ -28,6 +28,9 @@ import { isHudAway } from '../feedback';
 import type { StarView } from '../../game/starView';
 import { drawPicture, isGunOf, modelOf, SEAT, SHELF, SHELF_W, shelfScene, standX } from './shelfScene';
 import { dressMoneyEnd, dressStarsEnd } from './shelfEnds';
+import { createShadowWatch } from '../../render/core/shadowWatch';
+import { followCpuCut, isCpuCut } from '../../render/core/cpuCut';
+import { pipBoard } from './shelfPips';
 import { preloadScorch, scorched, type ShelfPaint } from './scorch';
 import type { RearmView } from '../../rules/rearm';
 import type { StoreItem, StoreView } from './shelfStore';
@@ -162,8 +165,24 @@ export function warmShelfDraw(m: ShelfModel): void {
   drawShelf(m);
 }
 
-/** The shelf drawn into its picture by its own camera. */
-const drawShelf = (m: ShelfModel): void => drawPicture(m.renderer, m.picture, m.scene, m.camera);
+/** Each shelf's lamp and the watch on its shadow's casters (shadowWatch.ts, as the battle's sun has). */
+const LAMPS = new WeakMap<ShelfModel, { lamp: THREE.SpotLight; watch: ReturnType<typeof createShadowWatch> } | null>();
+/** Each shelf's pips drawn as instances (shelfPips.ts). */
+const PIPS = new WeakMap<ShelfModel, ReturnType<typeof pipBoard>>();
+/** The lamp's settings never change (the watch lists its casters again only when they do). */
+const LAMP_SETTINGS = {};
+
+/** The shelf drawn into its picture by its own camera; its lamp's shadow drawn again only when a caster on it has moved
+ * or shown or hidden (C3, 2026-12-07: the shelf is drawn most frames of a busy wave, its rings filling, and its 2048
+ * shadow map with it was about a third of its 1.8 ms; a ring's fill or a tag's print casts nothing new). */
+function drawShelf(m: ShelfModel): void {
+  if (!PIPS.has(m)) PIPS.set(m, pipBoard(m.scene, m.stands.flatMap(st => [...st.air.pips, ...st.gun.pips])));
+  PIPS.get(m)!.write();
+  if (!LAMPS.has(m)) { let lamp: THREE.SpotLight | null = null; m.scene.traverse(o => { if ((o as THREE.SpotLight).isSpotLight && o.castShadow) lamp = o as THREE.SpotLight; }); LAMPS.set(m, lamp ? { lamp, watch: createShadowWatch(m.scene, m.camera, lamp) } : null); }
+  const held = LAMPS.get(m);
+  if (held) { const isStill = held.watch.isStill(LAMP_SETTINGS) && isCpuCut(); held.lamp.shadow.autoUpdate = !isStill; }
+  drawPicture(m.renderer, m.picture, m.scene, m.camera);
+}
 
 /** The shelf `model` in `host`: `pick(k)` called with the asset's index when its stand or key is pressed; an empty
  * stand opens the store of `shop` (src/ui/shelf/storeUi.ts), `buy(id)` called for an item bought. Returns how to place
@@ -263,6 +282,8 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
   // (For the checks' pictures, tools/shelfMotionShots.mjs: each stand's moments, read only.)
   (window as unknown as { __shelf?: unknown }).__shelf = { moments: () => slots.map(s => ({ id: s.id, isGun: s.isGun, flight: s.m.flight, isOn: s.m.wasOn, low: s.m.low, firedAt: s.m.firedAt, readyAt: s.m.readyAt, now: performance.now() / 1000, spins: s.parts.spin.length, stores: s.stores.length, storesShown: s.stores.filter(o => o.visible).length })) };
   let shown = '';
+  // (The measures' switch changes what the shelf is drawn with: drawn again at once, cpuCut.ts.)
+  followCpuCut(() => { isStale = true; });
   return {
     /** Places the shelf in a view's overlay (its camera; the card in its scene). */
     attach(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }) { camera = overlay.camera; if (!model.group.parent) overlay.scene.add(model.group); placedW = 0; },

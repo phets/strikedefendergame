@@ -18,6 +18,7 @@
 import * as THREE from 'three/webgpu';
 import type { StarView } from '../../game/starView';
 import { createCardCanvas, kitFace, partsNamed } from './shelfScene';
+import { followCpuCut } from '../../render/core/cpuCut';
 
 /** The money's counters: dollars each, how many to a well, the wells, a counter's drop when it lands, m, and how long
  * one takes to land or lift, s. */
@@ -76,13 +77,34 @@ export function dressMoneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
   const brass = new THREE.MeshStandardMaterial(BRASS);
   // (The tray in the same brass, a shade darker and duller, so the counters stand off it.)
   tray.traverse(q => { if ((q as THREE.Mesh).isMesh) (q as THREE.Mesh).material = new THREE.MeshStandardMaterial({ ...BRASS, color: new THREE.Color(BRASS.color).multiplyScalar(0.62), roughness: 0.5 }); });
+  // The counters drawn as one instanced mesh of the file's counter (C3, 2026-12-07: fifty clones were a quarter of the
+  // shelf's objects, each walked and drawn twice, its picture and its lamp's shadow, on most frames of a busy wave);
+  // each counter a place of its own (not in the scene), the shown ones written as the mesh's instances.
   const counters = Array.from({ length: COUNTERS.wells * COUNTERS.perWell }, (_, n) => {
-    const c = proto.clone(true), { well, level } = counterSlot(n);
-    c.traverse(q => { if ((q as THREE.Mesh).isMesh) (q as THREE.Mesh).material = brass; });
+    const c = new THREE.Object3D(), { well, level } = counterSlot(n);
+    c.rotation.copy(proto.rotation); c.scale.copy(proto.scale);
     c.position.copy(local(well, level)); c.rotation.y = n * 2.39; c.visible = false;
-    c.traverse(q => { q.castShadow = q.receiveShadow = (q as THREE.Mesh).isMesh === true; });
     c.userData.rest = c.position.y;
-    end.add(c); return c;
+    return c;
+  });
+  const stack = new THREE.InstancedMesh((proto as THREE.Mesh).geometry, brass, counters.length);
+  stack.name = 'counters'; stack.castShadow = stack.receiveShadow = true; stack.frustumCulled = false;
+  end.add(stack);
+  /** The fifty clones drawn as before C3, made only when the measures' switch is off (cpuCut.ts; never in play). */
+  let clones: THREE.Object3D[] | null = null;
+  /** The shown counters written as the mesh's instances (all of them until the first show: the warm-up draws them). */
+  const write = (all = false) => {
+    let k = 0;
+    for (const c of counters) { if (!all && !c.visible) continue; c.updateMatrix(); stack.setMatrixAt(k++, c.matrix); }
+    stack.count = k;
+    stack.instanceMatrix.needsUpdate = true;
+    clones?.forEach((q, n) => { q.position.copy(counters[n]!.position); q.visible = counters[n]!.visible; });
+  };
+  write(true);
+  followCpuCut(on => {
+    if (on) { clones?.forEach(q => q.removeFromParent()); clones = null; stack.visible = true; return; }
+    clones = counters.map(c => { const q = proto.clone(true); q.traverse(o => { if ((o as THREE.Mesh).isMesh) { (o as THREE.Mesh).material = brass; o.castShadow = o.receiveShadow = true; } }); q.position.copy(c.position); q.rotation.copy(c.rotation); q.visible = c.visible; end.add(q); return q; });
+    stack.visible = false;
   });
   tag.visible = true; enlarge(tag, PRINT.scale);
   const pen = createCardCanvas(tag, PRINT.money.w, PRINT.money.h);
@@ -92,11 +114,12 @@ export function dressMoneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
     show(money: number, now: number): boolean {
       const want = counterCount(money), text = `$${Math.max(0, Math.floor(money))}`;
       if (text !== printed) { printed = text; void print(text); }
-      if (shown < 0) { shown = want; counters.forEach((c, n) => { c.visible = n < want; }); return false; }
+      if (shown < 0) { shown = want; counters.forEach((c, n) => { c.visible = n < want; }); write(); return false; }
       if (shown === want) return settle(now);
       if (now - last < COUNTERS.landS) return true;
       last = now;
       if (want > shown) { const c = counters[shown]!; c.visible = true; c.position.y = (c.userData.rest as number) + COUNTERS.drop; shown++; } else { shown--; counters[shown]!.visible = false; }
+      write();
       return true;
     },
   };
@@ -108,6 +131,7 @@ export function dressMoneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
       if (!c.visible || c.position.y <= rest) continue;
       c.position.y = Math.max(rest, c.position.y - 0.004); isMoving = true;
     }
+    if (isMoving) write();
     void now;
     return isMoving;
   }
