@@ -56,7 +56,7 @@ export function offerLook(o: OfferTile): { model?: string; name: string; unit: s
 export const standsOf = (m: ChapterModel): OfferTile[] => m.offers;
 
 /** A price too dear: the price's ink faded into the tag's paper (the owner, 2026-12-07: unaffordable prices dim). */
-export const PRICE_DIM = 'rgba(35,32,26,0.22)';
+const PRICE_DIM = 'rgba(35,32,26,0.22)';
 
 /** An offer's tag: its name and its price, dimmed when too dear (the money on the chapter card is printed in the same
  * face and ink: tablePlates.ts drawChapterCard); a green tick once bought. */

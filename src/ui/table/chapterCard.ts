@@ -23,7 +23,7 @@ const GATE = { passed: INK.gold, tag: '#d8ccaa', tagPassed: '#ecd394' } as const
 
 /** Where everything on the card goes: each star's centre x (all on `rowY`), the gate post's x (null: no next chapter,
  * no gate), the right margin every figure ends on, and whether the gate is passed. */
-export interface CardLayout { starX: number[]; rowY: number; gateX: number | null; right: number; isPassed: boolean }
+interface CardLayout { starX: number[]; rowY: number; gateX: number | null; right: number; isPassed: boolean }
 
 /** The layout of model `m`'s card `w` px wide: the stars spread evenly from margin to margin, a gap opened after the
  * `m.gate`th for the post when there is a next chapter. */
