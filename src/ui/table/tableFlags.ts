@@ -72,8 +72,9 @@ const pictoOf = (t: MissionTile, k: number) => {
   return v && hasGlyph(v.picto) ? v.picto : v && hasGlyph(`cond-${v.picto}`) ? `cond-${v.picto}` : 'cond-position';
 };
 
-/** A goal's words: its label and its target, the target alone when it says the label already ("≥ 2 AT ONCE"). */
-export const wordsOf = (v: { label: string; target: string }): string => (v.target.toUpperCase().includes(v.label.toUpperCase()) ? v.target : `${v.label} ${v.target}`).trim().toUpperCase();
+/** A goal's words: its label (printed in the stencil, which has no figures) and its target (in the figures' face), no
+ * label when the target says it already ("≥ 2 AT ONCE"). */
+export const wordsOf = (v: { label: string; target: string }): { label: string; target: string } => ({ label: v.target.toUpperCase().includes(v.label.toUpperCase()) ? '' : v.label.toUpperCase(), target: v.target.toUpperCase() });
 
 /** The panel's painting: each star goal a row (its pictogram in the rim's red on the left, its star on the right, gold
  * once got); goal `hover`'s words on a paper tag beside its pictogram (none: -1); while locked, a padlock and the
@@ -87,10 +88,13 @@ export function drawSignPanel(p: Pen, t: MissionTile, hover: number): void {
     p.star(p.w - m - PANEL.star * 1.4, y, PANEL.star, !!t.stars[k], INK.gold, ink);
     if (k < 2) p.line(m, y + 100, p.w - m, y + 100, 'rgba(150,146,128,0.45)', 3);
     if (k === hover) {
-      const words = wordsOf(v), x = m + PANEL.glyph * 1.3, tw = Math.min(p.w - x - m - PANEL.star * 3, p.measure(words, PANEL.tagPx) + 60);
+      const w = wordsOf(v), x = m + PANEL.glyph * 1.3, gap = w.label ? 22 : 0;
+      const lw = w.label ? p.measure(w.label, PANEL.tagPx, TYPEFACE.name) : 0, fw = p.measure(w.target, PANEL.tagPx, TYPEFACE.num);
+      const room = p.w - x - m - PANEL.star * 3, tw = Math.min(room, lw + gap + fw + 60), k = Math.min(1, (tw - 60) / Math.max(1, lw + gap + fw));
       p.rect(x, y - PANEL.tagH / 2, tw, PANEL.tagH, ink, 12);
       p.rect(x, y - PANEL.tagH / 2, 14, PANEL.tagH, SIGN_INK.next, 4);
-      p.text(words, x + 36, y + 4, PANEL.tagPx, INK.dark, TYPEFACE.name, 'left', { most: tw - 50 });
+      if (w.label) p.text(w.label, x + 36, y + 4, PANEL.tagPx * k, INK.dark, TYPEFACE.name, 'left');
+      p.text(w.target, x + 36 + (lw + gap) * k, y + 4, PANEL.tagPx * k, INK.dark, TYPEFACE.num, 'left');
     }
   });
   if (!t.isOpen) {

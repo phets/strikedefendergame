@@ -16,8 +16,8 @@ const signOf = (height: number, open: number, sunk = 0) => ({
 
 describe('the mission signs', () => {
   it('says a goal\'s label once', () => {
-    expect(wordsOf({ label: 'AT ONCE', target: '≥ 2 at once' })).toBe('≥ 2 AT ONCE');
-    expect(wordsOf({ label: 'SPEND', target: '≤ $3300' })).toBe('SPEND ≤ $3300');
+    expect(wordsOf({ label: 'AT ONCE', target: '≥ 2 at once' })).toEqual({ label: '', target: '≥ 2 AT ONCE' });
+    expect(wordsOf({ label: 'SPEND', target: '≤ $3300' })).toEqual({ label: 'SPEND', target: '≤ $3300' });
   });
   it('ends the post at the plate\'s foot shut, and at the panel\'s foot open', () => {
     const shut = signOf(0.2, 0), open = signOf(0.2, 1);
