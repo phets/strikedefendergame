@@ -6,7 +6,8 @@
  * - The missions: pennant flags stuck in the model where each comes in (blue once open, cerise the one picked, in a
  *   ring of light; grey with a padlock while locked), its number, name and stars on the pennant. The picked one's
  *   enemy roads to the position are red yarn with small tanks creeping along them; the position a blue block.
- * - A plate at the left: the place and its year, the funds on display glass, the chapter's stars and its gate.
+ * - The chapter card at the shelf's left end (chapterCard.ts): the chapter's name, its stars in one row with the gate
+ *   to the next chapter, the money in the prices' face and ink.
  * - A plate at the right: the mission picked, its three stars said (lamp, pictogram, name, target).
  * - The start key: a large square push-button at the right front, ringed in cerise, the mission's number on a tag.
  * - The upgrade tree (treeStand.ts): an owned unit's tree of brass stems and glass lenses grown up out of its model on
@@ -37,7 +38,8 @@ import { FLY } from '../shelf/shelfMotion';
 import type { TreeView } from '../../rules/trees';
 import { BLINK_HZ, START_LAMP_DARK, START_LAMP_LIT, START_KEY, type StartLamp } from './startKey';
 import { balancesOf, GRAPHS, placesOf } from './chapterPlaces';
-import { drawMission, drawStatus, standingPlate } from './tablePlates';
+import { drawMission, standingPlate } from './tablePlates';
+import { CHAPTER_CARD, drawChapterCard } from './chapterCard';
 import { drawPennant, plantFlags, type Flag } from './tableFlags';
 import { layYarn } from './tableYarn';
 import { depotStand, dim, drawOfferTag, hold, offerLook, RING, SHELF, standsOf, type Shelved } from './tableShelf';
@@ -47,7 +49,7 @@ export type { StartLamp } from './startKey';
 export { chapterPlaces } from './chapterPlaces';
 
 /** The table top's height and size; the relief's width and its middle's place on the table (z, toward the viewer). All m. */
-export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } as const;
+export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.7, reliefZ: -0.42 } as const;
 
 /** The sand table's model, built: its group (to set on a table's frame), the relief, and what the screen reads and
  * moves. */
@@ -67,8 +69,8 @@ export interface TableScene {
   standOf(offer: string): OfferTile | null;
   /** The stand whose tree is up and its turning group (its model), for the focus's frame; null with no tree up. */
   treeStand(): THREE.Object3D | null;
-  /** The status plate and the mission plate's places, for the camera. */
-  plates: { status: THREE.Object3D; mission: THREE.Object3D };
+  /** The mission plate's place, for the camera. */
+  plates: { mission: THREE.Object3D };
   /** Draws model `m` with mission `picked` picked (null: none), at time `t`, s. */
   show(m: ChapterModel, picked: string | null, t: number): void;
   /** Moves what moves at time `t`, s. */
@@ -109,10 +111,9 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
 
   await waitNextFrame();
   // The plates and the start key.
-  const status = paint(1024, 826, p => drawStatus(p, m, m.name, m.currency)), missionArt = paint(1024, 826, p => drawMission(p, undefined));
-  const statusPlate = standingPlate(0.62, 0.5, status.texture), missionPlate = standingPlate(0.62, 0.5, missionArt.texture);
-  statusPlate.position.set(-1.5, TABLE.top, -0.4); statusPlate.rotation.set(-0.18, 0.5, 0, 'YXZ');
-  missionPlate.position.set(1.5, TABLE.top, -0.4); missionPlate.rotation.set(-0.18, -0.5, 0, 'YXZ');
+  const missionArt = paint(1024, 826, p => drawMission(p, undefined));
+  const missionPlate = standingPlate(0.62, 0.5, missionArt.texture);
+  missionPlate.position.set(1.62, TABLE.top, -0.22); missionPlate.rotation.set(-0.18, -0.55, 0, 'YXZ');
   const keyTag = paint(128, 128, p => p.rect(6, 6, 116, 116, '#e6dcc0', 12));
   const go = pushButton(START_KEY.size, legend('play', INK.light), 0x45484e), goRing = new THREE.Mesh(new THREE.TorusGeometry(START_KEY.size * 0.92, 0.006, 6, 48), new THREE.MeshBasicMaterial({ color: START_LAMP_DARK.clone(), toneMapped: false }));
   go.position.set(START_KEY.x, TABLE.top, START_KEY.z); go.rotation.y = -0.35;
@@ -120,16 +121,22 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const tagFace = face(0.09, 0.09, keyTag.texture);
   tagFace.rotation.set(-Math.PI / 2, 0, -0.35); tagFace.position.set(START_KEY.x - 0.17, TABLE.top + 0.004, START_KEY.z + 0.16);
   const goHit = new THREE.Object3D(); goHit.position.set(START_KEY.x, TABLE.top + 0.06, START_KEY.z);
-  scene.add(statusPlate, missionPlate, go, goRing, tagFace, goHit);
+  scene.add(missionPlate, go, goRing, tagFace, goHit);
   /** What stands on the table round the model (risen in by `dressed` when its chapter is unlocked), in the order it rises. */
-  const dressing: THREE.Object3D[] = [statusPlate, missionPlate, go, tagFace];
+  const dressing: THREE.Object3D[] = [missionPlate, go, tagFace];
 
   await waitNextFrame();
-  // The depot's shelf.
-  const felt = box(SHELF.x1 - SHELF.x0 + 0.2, 0.024, 0.52, 0x1e2a20, { rough: 1, r: 0.006 });
-  felt.position.set((SHELF.x0 + SHELF.x1) / 2, TABLE.top + 0.012, SHELF.z);
-  scene.add(felt);
-  dressing.push(felt);
+  // The depot's shelf, the chapter card at its left end.
+  const felt = box(SHELF.x1 - SHELF.cardX + 0.2 + CHAPTER_CARD.wM / 2, 0.024, 0.52, 0x1e2a20, { rough: 1, r: 0.006 });
+  felt.position.set((SHELF.cardX - CHAPTER_CARD.wM / 2 + SHELF.x1) / 2, TABLE.top + 0.012, SHELF.z);
+  const chapterArt = paint(CHAPTER_CARD.w, CHAPTER_CARD.h, p => drawChapterCard(p, m));
+  const chapterCard = box(CHAPTER_CARD.wM + 0.008, CHAPTER_CARD.hM + 0.008, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), chapterFace = face(CHAPTER_CARD.wM, CHAPTER_CARD.hM, chapterArt.texture);
+  chapterFace.position.z = 0.0045; chapterCard.add(chapterFace);
+  // (Its foot on the felt in line with the price tags' foot, leaning back less than they do.)
+  chapterCard.position.set(SHELF.cardX, TABLE.top + 0.026 + (CHAPTER_CARD.hM / 2) * Math.cos(CHAPTER_CARD.tilt), SHELF.z + 0.2 - (CHAPTER_CARD.hM / 2) * Math.sin(CHAPTER_CARD.tilt));
+  chapterCard.rotation.x = -CHAPTER_CARD.tilt;
+  scene.add(felt, chapterCard);
+  dressing.push(felt, chapterCard);
   // (One stand per unit type (shelfUnits.ts), not per offer.)
   const stands = standsOf(m), shelf = new Map<string, Shelved>(), n = stands.length, gap = Math.min(0.36, (SHELF.x1 - SHELF.x0) / Math.max(1, n - 1)), from = (SHELF.x0 + SHELF.x1) / 2 - (gap * (n - 1)) / 2;
   for (let k = 0; k < n; k++) {
@@ -190,7 +197,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const tmpLookAt = new THREE.Vector3(), tmpOnRoad = new THREE.Vector3(), tmpAhead = new THREE.Vector3();
   let heldAt = NaN;
   const self: TableScene = {
-    group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate }, tree,
+    group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { mission: missionPlate }, tree,
     treeUp(offer, pickedNode) { treeAt = offer; treePicked = pickedNode; showTree(lastModel); },
     treeOf: offer => treeOf(offer, lastModel),
     treeState: () => ({ at: treeAt, picked: treePicked }),
@@ -221,7 +228,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         for (const road of f.roads) { const tube = new THREE.Mesh(new THREE.TubeGeometry(road, 120, 0.0032, 5), new THREE.MeshStandardMaterial({ color: 0xb3261f, roughness: 0.9 })); tube.castShadow = true; yarn.add(tube); }
         startedAt = t;
       }
-      once('status', [next.name, next.year, next.currency, next.stars, next.slots, next.gate, next.next], () => status.redraw(p => drawStatus(p, next, next.name, next.currency)));
+      once('chapter card', [next.name, next.currency, next.stars, next.slots, next.gate, next.next], () => chapterArt.redraw(p => drawChapterCard(p, next)));
       const pickedTile = next.missions.find(x => x.id === pick);
       once('mission', [pickedTile], () => missionArt.redraw(p => drawMission(p, pickedTile)));
       const tile = next.missions.find(x => x.id === pick);

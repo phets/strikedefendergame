@@ -96,6 +96,22 @@ went from 911 lines to 189 lines of wiring, with no function over 30 lines. Wher
     (worldBehind: `warmRung-1` 490 s). `tools/diveShots.mjs` then times out waiting for the lamp. Run it with `rung=6`.
   - smoke:owner fails its 100 ms first-frame gate on the laptop, on main as on the branch. It is reported, not gating.
 
+## Current state (2026-12-07): the chapter table redesign, PR 1 of 3 (the chapter card)
+
+The owner's redesign of the chapter screen (mock-ups and his picks: the lead's notes, `table-redesign/`). PR 1:
+
+- **The chapter card** (`src/ui/table/chapterCard.ts`, his pick "E1 gate"): a card at the shelf's left end (`SHELF.cardX`)
+  with the chapter's name (no year), every star in one row with the count (`7/12`), a gate post after the
+  `nextChapterStars`th with a padlock tag naming the next chapter (`ChapterModel.next.name`, new), a tick and a gold
+  post once passed, and the money in the price tags' face and ink. `cardLayout` is the pure layout (tested).
+- **Prices too dear dim** (`PRICE_DIM` in `tableShelf.ts`) instead of red.
+- **The left status plate is gone** (`drawStatus` deleted); the relief is wider (`TABLE.relief` 2.7, was 2.1) and a
+  little further back; the shelf moved right to make room for the card.
+- **Still to come:** PR 2, the T1 signposts replacing the flags, the zoom and the gold start strip, and the removal of
+  the right plate and the start key (kept here so main stays playable); PR 3, the enemy preview A when zoomed.
+- **Traps:** `TABLE.relief` is shared by the far tables (`farTable.ts`, `roomSeat.ts`): they grew too. `tableShots.mjs`
+  takes a save through `TABLE_SEED` (used for the money-low shot).
+
 ## Current state (2026-12-06): one key registry, Wave 2 lane B (UI-B7, C20)
 
 Every key the game listens for goes through `src/ui/keymap.ts` (a pure refactor: no key changed). `KEYMAP` is the one

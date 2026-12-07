@@ -14,8 +14,9 @@ import { aimParts, spinParts, type Moving } from '../shelf/unitParts';
 import { AIM, FLY, holdPose, pose, REST } from '../shelf/shelfMotion';
 
 /** The shelf's middle (z), and the room its stands share along it (x from, x to), m: one stand per unit type (the owner,
- * 2026-11-30), centred in the frame, kept in from its sides so each one's upgrade tree rises above it on screen. All m. */
-export const SHELF = { z: 0.74, x0: -1.06, x1: 0.78 } as const;
+ * 2026-11-30), kept in from its sides so each one's upgrade tree rises above it on screen; the chapter card's middle at
+ * its left end (x, chapterCard.ts), the shelf and card together centred in the frame. All m. */
+export const SHELF = { z: 0.74, x0: -0.86, x1: 0.98, cardX: -1.27 } as const;
 
 /** An offer on the shelf: its tile, the turning stand, its model, its stand's ring inlay, its tag and its lamp; when it was bought. */
 export interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; ring: THREE.MeshStandardMaterial; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number; isGun: boolean; seat: number; parts: Moving | null; hold: number }
@@ -54,9 +55,13 @@ export function offerLook(o: OfferTile): { model?: string; name: string; unit: s
 /** The shelf's stands of model `m`: one per unit type, the chapter's start then its shop's (outerModel.ts). */
 export const standsOf = (m: ChapterModel): OfferTile[] => m.offers;
 
-/** An offer's tag: its name and its price, red when too dear; a green tick once bought. */
+/** A price too dear: the price's ink faded into the tag's paper (the owner, 2026-12-07: unaffordable prices dim). */
+export const PRICE_DIM = 'rgba(35,32,26,0.22)';
+
+/** An offer's tag: its name and its price, dimmed when too dear (the money on the chapter card is printed in the same
+ * face and ink: tablePlates.ts drawChapterCard); a green tick once bought. */
 export function drawOfferTag(p: Pen, o: OfferTile, k: number): void {
-  const look = offerLook(o), ink = o.isHad || o.canBuy ? INK.dark : INK.red;
+  const look = offerLook(o), ink = o.isHad || o.canBuy ? INK.dark : PRICE_DIM;
   p.ground('#e3d9bc', 0.08, k + 11);
   p.text(look.name, 22, 62, 78, INK.dark, TYPEFACE.name, 'left', { most: 520 });
   if (o.isHad) { p.glyph('tick', p.w - 84, 132, 120, INK.green); p.g.strokeStyle = INK.green; p.g.lineWidth = 9; p.g.beginPath(); p.g.arc(p.w - 84, 130, 66, 0, 7); p.g.stroke(); }

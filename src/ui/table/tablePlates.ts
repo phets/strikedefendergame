@@ -1,33 +1,12 @@
 /**
- * The sand table's plates (a video game's chapter screen): the status plate's painting (the place and its year, the
- * funds' glass, the chapter's stars and its gate), the mission plate's (the mission picked, its three stars said), and
- * a plate standing on the table built round its painted face.
+ * The sand table's plates (a video game's chapter screen): the mission plate's painting (the mission picked, its three
+ * stars said), and a plate standing on the table built round its painted face.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
-import type { ChapterModel, MissionTile } from '../../game/outerModel';
+import type { MissionTile } from '../../game/outerModel';
 import { box, face, TYPEFACE, hasGlyph, INK, type Pen } from './tableArt';
-
-/** The status plate: the place and its year, the funds' glass, the chapter's stars with its gate. `funds` the figure
- * the glass shows now (it counts toward the model's). */
-export function drawStatus(p: Pen, m: ChapterModel, place: string, funds: number): void {
-  p.ground('#4c5136', 0.1, 9);
-  p.text(place, 52, 112, 150, INK.light, TYPEFACE.name, 'left', { most: 600 });
-  if (m.year) p.text(`${m.year}`, p.w - 52, 118, 96, INK.light, TYPEFACE.num, 'right');
-  p.line(40, 214, p.w - 40, 214, 'rgba(0,0,0,.4)', 4);
-  p.rect(52, 250, p.w - 104, 220, '#07100c', 18);
-  p.g.strokeStyle = '#1e2118'; p.g.lineWidth = 10; p.g.strokeRect(52, 250, p.w - 104, 220);
-  p.glyph('currency', 150, 360, 130, INK.phos, 14);
-  p.text(`${funds}`, p.w - 90, 366, 190, INK.phos, TYPEFACE.num, 'right', { glow: 16 });
-  p.line(40, 510, p.w - 40, 510, 'rgba(0,0,0,.4)', 4);
-  // Every star the chapter has to give, in rows of six; after the gate's count a red bar and a padlock (none once the
-  // next chapter is open).
-  const per = 6, gateShown = m.gate < m.slots && !m.next?.isOpen, at = (k: number) => [96 + (k % per) * 100, 610 + Math.floor(k / per) * 120] as const;
-  for (let k = 0; k < m.slots; k++) { const [x, y] = at(k); p.star(x, y, 42, k < m.stars, INK.gold, 'rgba(235,230,208,.55)'); }
-  if (gateShown) { const [x, y] = at(m.gate); p.line(x - 50, y - 52, x - 50, y + 52, INK.red, 10); p.glyph('lock', x - 50, y - 82, 46, INK.red); }
-  p.text(`${m.stars}/${m.next ? m.next.need : m.slots}`, p.w - 48, 668, 112, INK.light, TYPEFACE.num, 'right', { most: 300 });
-}
 
 /** The mission plate: the mission's number, name and stars on paper, its three stars said below (lamp lit once got). */
 export function drawMission(p: Pen, t: MissionTile | undefined): void {
