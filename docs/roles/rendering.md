@@ -45,6 +45,15 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **C3's measures made to agree** (`look/c3-measure-hold`, 2026-12-07, the lead's report from the laptop: two of its
+  three `cpuCut.mjs` runs read the shelf at 0, and `cpuCut` paced preset 5 at 10–11 ms against `presetProfile`'s 16).
+  The shelf draws only when something on it changes, so a run's shelf cost hung on the battle's moment: `cpuCut.mjs` now
+  holds it drawing every frame (`__strike.holdShelfDrawing`, a busy wave's case; `SHELF=natural` for the battle's own).
+  Held, parts 1 and 2 against neither: preset 5 main thread 4.57 → 3.88 ms (−15 %), pace 4.1 → 3.3; preset 0 −12 %. The
+  tools' gap was the renderer's timestamps: `presetGpu.mjs` (so `presetProfile.mjs`) asked for `?gputime`, and the
+  timestamps cost frame time themselves (the DAM wave at 1080p: preset 5 4.5 ms with them, 3.9 without; the full look 9.4
+  against 7.6). They are now off unless `GPUTIME=1`, in both tools: judge a preset's frame without them. `SHADOWS=1` in
+  `cpuCut.mjs` marks the shadow maps changed every frame, as `presetGpu.mjs` does (in play the units move them anyway).
 - **C3 part 2, the shelf's models merged** (`look/c3-part2`, the lead's start of 2026-12-07). Each unit's desk model on
   the shelf (a B-52 30 meshes, an F-111 23) drawn with its still meshes merged a material under its near detail
   (shelf.ts `mergeModel`, stillMerge.ts `stillMeshesOf`): all but its moving parts (propellers and rotors, a gun's
