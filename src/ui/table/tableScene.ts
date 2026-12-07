@@ -42,7 +42,7 @@ import { drawMission, standingPlate } from './tablePlates';
 import { CHAPTER_CARD, drawChapterCard } from './chapterCard';
 import { drawPennant, plantFlags, type Flag } from './tableFlags';
 import { layYarn } from './tableYarn';
-import { depotStand, dim, drawOfferTag, hold, offerLook, RING, SHELF, standsOf, type Shelved } from './tableShelf';
+import { depotStand, dim, drawOfferTag, hold, offerLook, RING, SHELF, standsOf, TAG, type Shelved } from './tableShelf';
 
 /** The names the table's other files and checks take from here (startKey.ts, chapterPlaces.ts). */
 export type { StartLamp } from './startKey';
@@ -130,11 +130,12 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const felt = box(SHELF.x1 - SHELF.cardX + 0.2 + CHAPTER_CARD.wM / 2, 0.024, 0.52, 0x1e2a20, { rough: 1, r: 0.006 });
   felt.position.set((SHELF.cardX - CHAPTER_CARD.wM / 2 + SHELF.x1) / 2, TABLE.top + 0.012, SHELF.z);
   const chapterArt = paint(CHAPTER_CARD.w, CHAPTER_CARD.h, p => drawChapterCard(p, m));
-  const chapterCard = box(CHAPTER_CARD.wM + 0.008, CHAPTER_CARD.hM + 0.008, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), chapterFace = face(CHAPTER_CARD.wM, CHAPTER_CARD.hM, chapterArt.texture);
-  chapterFace.position.z = 0.0045; chapterCard.add(chapterFace);
-  // (Its foot on the felt in line with the price tags' foot, leaning back less than they do.)
-  chapterCard.position.set(SHELF.cardX, TABLE.top + 0.026 + (CHAPTER_CARD.hM / 2) * Math.cos(CHAPTER_CARD.tilt), SHELF.z + 0.2 - (CHAPTER_CARD.hM / 2) * Math.sin(CHAPTER_CARD.tilt));
-  chapterCard.rotation.x = -CHAPTER_CARD.tilt;
+  const chapterCard = box(CHAPTER_CARD.wM + 0.008, CHAPTER_CARD.hM + 0.008, TAG.depth, TAG.paper, { rough: TAG.rough, r: TAG.r }), chapterFace = face(CHAPTER_CARD.wM, CHAPTER_CARD.hM, chapterArt.texture);
+  chapterFace.position.z = TAG.depth / 2 + 0.0005; chapterCard.add(chapterFace);
+  // (A price tag's card, lean and shadow: its foot on the tags' foot line, the rest of it leaning back from there.)
+  const tagFoot = { y: TABLE.top + 0.024 + TAG.lift - (TAG.h / 2) * Math.cos(TAG.tilt), z: SHELF.z + TAG.z + (TAG.h / 2) * Math.sin(TAG.tilt) };
+  chapterCard.position.set(SHELF.cardX, tagFoot.y + (CHAPTER_CARD.hM / 2) * Math.cos(TAG.tilt), tagFoot.z - (CHAPTER_CARD.hM / 2) * Math.sin(TAG.tilt));
+  chapterCard.rotation.x = -TAG.tilt;
   scene.add(felt, chapterCard);
   dressing.push(felt, chapterCard);
   // (One stand per unit type (shelfUnits.ts), not per offer.)
@@ -148,9 +149,9 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const unit = look.model ? await deskModel(look.model, length).catch(() => null) : null, spin = new THREE.Group();
     spin.position.set(x, y, SHELF.z - 0.06);
     if (unit) { unit.position.y = seat; unit.rotation.order = 'YXZ'; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
-    const tag = paint(580, 200, p => drawOfferTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), 0.09, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), art = face(Math.min(0.252, gap * 0.87), 0.083, tag.texture);
+    const tag = paint(580, 200, p => drawOfferTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), TAG.h, TAG.depth, TAG.paper, { rough: TAG.rough, r: TAG.r }), art = face(Math.min(0.252, gap * 0.87), TAG.h - 0.007, tag.texture);
     art.position.z = 0.0045; card.add(art);
-    card.position.set(x, y + 0.03, SHELF.z + 0.15); card.rotation.x = -1.05;
+    card.position.set(x, y + TAG.lift, SHELF.z + TAG.z); card.rotation.x = -TAG.tilt;
     const lampMesh = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.4, 0.6), toneMapped: false }));
     lampMesh.position.set(x + 0.045, y + 0.016, SHELF.z - 0.03);
     const hit = new THREE.Object3D(); hit.position.set(x, y + 0.1, SHELF.z);

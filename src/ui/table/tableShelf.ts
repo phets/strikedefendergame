@@ -18,6 +18,11 @@ import { AIM, FLY, holdPose, pose, REST } from '../shelf/shelfMotion';
  * its left end (x, chapterCard.ts), the shelf and card together centred in the frame. All m. */
 export const SHELF = { z: 0.74, x0: -0.86, x1: 0.98, cardX: -1.27 } as const;
 
+/** The price tags in front of the stands, and the chapter card that stands with them (the same lean, card, height
+ * over the felt and line on it: the owner, 2026-12-07): its lean back, rad; its middle's height over the felt and its
+ * place in front of the shelf's middle, m; its height, thickness, paper, roughness and corner, m. */
+export const TAG = { tilt: 1.05, lift: 0.03, z: 0.15, h: 0.09, depth: 0.008, paper: 0xd9d0b4, rough: 0.95, r: 0.003 } as const;
+
 /** An offer on the shelf: its tile, the turning stand, its model, its stand's ring inlay, its tag and its lamp; when it was bought. */
 export interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; ring: THREE.MeshStandardMaterial; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number; isGun: boolean; seat: number; parts: Moving | null; hold: number }
 

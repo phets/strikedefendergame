@@ -1,6 +1,6 @@
 /**
  * The chapter card at the shelf's left end (a video game's chapter screen; the owner's pick "E1 gate", 2026-12-07):
- * the chapter's name, every star it has to give in one row with the count, a gate post after the stars that open the
+ * the chapter's name, every star it has to give in one row, a gate post after the stars that open the
  * next chapter with a padlock tag naming it (a tick once passed), and the money in the shelf prices' own face and ink.
  * No year. The layout is pure numbers (`cardLayout`, tested); `drawChapterCard` paints it.
  *
@@ -9,14 +9,14 @@
 import type { ChapterModel } from '../../game/outerModel';
 import { INK, TYPEFACE, type Pen } from './tableArt';
 
-/** The card's painting size, px; its size on the shelf, m (the same aspect); its lean back, rad (more upright than the
- * price tags', so its stars read from the table's camera). */
-export const CHAPTER_CARD = { w: 1024, h: 724, wM: 0.4, hM: 0.283, tilt: 0.72 } as const;
+/** The card's painting size, px, and its size on the shelf, m (the same aspect; its lean and its card are the price
+ * tags': tableShelf.ts TAG). */
+export const CHAPTER_CARD = { w: 1024, h: 724, wM: 0.4, hM: 0.283 } as const;
 
 /** The card's grid, px: the inner margin; the name line's middle and print size; the star row's middle, star radius
  * and the gate's extra gap; the gate post's reach above and below the row; the tag's top, height and print size; the
  * rule's height; the money line's middle and print sizes (the money in the prices' face, the size they read at). */
-const GRID = { margin: 56, nameY: 104, namePx: 124, countPx: 108, rowY: 296, starR: 31, gateGap: 48, postUp: 60, postDown: 72, tagY: 388, tagH: 96, tagPx: 66, ruleY: 534, moneyY: 628, moneyPx: 176, markPx: 120 } as const;
+const GRID = { margin: 56, nameY: 104, namePx: 124, rowY: 296, starR: 31, gateGap: 48, postUp: 60, postDown: 72, tagY: 388, tagH: 96, tagPx: 66, ruleY: 534, moneyY: 628, moneyPx: 176, markPx: 120 } as const;
 
 /** The ink of the gate once passed, and the tag's paper (passed: warm gold paper). */
 const GATE = { passed: INK.gold, tag: '#d8ccaa', tagPassed: '#ecd394' } as const;
@@ -39,10 +39,8 @@ export function cardLayout(m: Pick<ChapterModel, 'slots' | 'gate' | 'next' | 'st
 export function drawChapterCard(p: Pen, m: ChapterModel): void {
   const L = cardLayout(m, p.w);
   p.ground('#e3d9bc', 0.08, 5);
-  // The name, then the count on the same line, ending on the right margin.
-  const count = `${m.stars}/${m.slots}`, countW = p.measure(count, GRID.countPx, TYPEFACE.num);
-  p.text(m.name, GRID.margin, GRID.nameY, GRID.namePx, INK.dark, TYPEFACE.name, 'left', { most: L.right - GRID.margin - countW - 40 });
-  p.text(count, L.right, GRID.nameY, GRID.countPx, INK.dark, TYPEFACE.num, 'right');
+  // The name (no count: the row of stars and its gate say it, the owner, 2026-12-07).
+  p.text(m.name, GRID.margin, GRID.nameY, GRID.namePx, INK.dark, TYPEFACE.name, 'left', { most: L.right - GRID.margin });
   // Every star the chapter has to give, in one row.
   L.starX.forEach((x, k) => p.star(x, L.rowY, GRID.starR, k < m.stars, INK.gold, 'rgba(35,32,26,.38)'));
   if (L.gateX !== null && m.next) {
