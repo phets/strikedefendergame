@@ -1,13 +1,14 @@
 /**
  * The sand table's model (a video game's chapter screen): the chapter's
- * real ground as a painted relief model on its table, with its flags, plates, start key and depot. One group, set on
+ * real ground as a painted relief model on its table, with its mission signs, its chapter card and its depot. One group, set on
  * its table's frame in the map room (room.ts, which holds the frames, the lamps and the room itself).
  *
  * - The missions: a sign each, stood where it comes in (tableFlags.ts: the next-wave sign's plate on a post, its rim
  *   red for the next mission, grey once played, dull while locked). One in focus opens its panel (its goals, the gold
  *   start strip) and the others sink into the sand. Its enemy roads to the position are red yarn with small tanks
  *   creeping along them; the position a blue block.
- * - A plate at the left: the place and its year, the funds on display glass, the chapter's stars and its gate.
+ * - The chapter card at the shelf's left end (chapterCard.ts): the chapter's name, its stars in one row with the gate
+ *   to the next chapter, the money in the prices' face and ink.
  * - The upgrade tree (treeStand.ts): an owned unit's tree of brass stems and glass lenses grown up out of its model on
  *   the shelf (`treeUp`), dropped back into it.
  * - The depot: a felt shelf along the near edge, a desk model of each unit type turning on its stand (the chapter's
@@ -36,17 +37,17 @@ import { FLY } from '../shelf/shelfMotion';
 import type { TreeView } from '../../rules/trees';
 import { BLINK_HZ, type StartLamp } from './startKey';
 import { balancesOf, GRAPHS, placesOf } from './chapterPlaces';
-import { drawStatus, standingPlate } from './tablePlates';
+import { CHAPTER_CARD, drawChapterCard } from './chapterCard';
 import { drawSign, drawSignPanel, plantFlags, SIGN_INK, standSign, type Flag } from './tableFlags';
 import { layYarn } from './tableYarn';
-import { depotStand, dim, drawOfferTag, hold, offerLook, RING, SHELF, standsOf, type Shelved } from './tableShelf';
+import { depotStand, dim, drawOfferTag, hold, offerLook, RING, SHELF, standsOf, TAG, type Shelved } from './tableShelf';
 
 /** The names the table's other files and checks take from here (startKey.ts, chapterPlaces.ts). */
 export type { StartLamp } from './startKey';
 export { chapterPlaces } from './chapterPlaces';
 
 /** The table top's height and size; the relief's width and its middle's place on the table (z, toward the viewer). All m. */
-export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } as const;
+export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.7, reliefZ: -0.42 } as const;
 
 /** The sand table's model, built: its group (to set on a table's frame), the relief, and what the screen reads and
  * moves. */
@@ -66,8 +67,6 @@ export interface TableScene {
   standOf(offer: string): OfferTile | null;
   /** The stand whose tree is up and its turning group (its model), for the focus's frame; null with no tree up. */
   treeStand(): THREE.Object3D | null;
-  /** The status plate's place. */
-  plates: { status: THREE.Object3D };
   /** Mission `id`'s sign in focus (its panel opened, the others sunk), or none (null: every sign standing, shut), from
    * time `t`, s. */
   focus(id: string | null, t: number): void;
@@ -114,20 +113,22 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const { ring, fort, homeRing, yarn, tanks } = await layYarn(table);
 
   await waitNextFrame();
-  // The status plate.
-  const status = paint(1024, 826, p => drawStatus(p, m, m.name, m.currency));
-  const statusPlate = standingPlate(0.62, 0.5, status.texture);
-  statusPlate.position.set(-1.5, TABLE.top, -0.4); statusPlate.rotation.set(-0.18, 0.5, 0, 'YXZ');
-  scene.add(statusPlate);
   /** What stands on the table round the model (risen in by `dressed` when its chapter is unlocked), in the order it rises. */
-  const dressing: THREE.Object3D[] = [statusPlate];
+  const dressing: THREE.Object3D[] = [];
 
   await waitNextFrame();
-  // The depot's shelf.
-  const felt = box(SHELF.x1 - SHELF.x0 + 0.2, 0.024, 0.52, 0x1e2a20, { rough: 1, r: 0.006 });
-  felt.position.set((SHELF.x0 + SHELF.x1) / 2, TABLE.top + 0.012, SHELF.z);
-  scene.add(felt);
-  dressing.push(felt);
+  // The depot's shelf, the chapter card at its left end.
+  const felt = box(SHELF.x1 - SHELF.cardX + 0.2 + CHAPTER_CARD.wM / 2, 0.024, 0.52, 0x1e2a20, { rough: 1, r: 0.006 });
+  felt.position.set((SHELF.cardX - CHAPTER_CARD.wM / 2 + SHELF.x1) / 2, TABLE.top + 0.012, SHELF.z);
+  const chapterArt = paint(CHAPTER_CARD.w, CHAPTER_CARD.h, p => drawChapterCard(p, m));
+  const chapterCard = box(CHAPTER_CARD.wM + 0.008, CHAPTER_CARD.hM + 0.008, TAG.depth, TAG.paper, { rough: TAG.rough, r: TAG.r }), chapterFace = face(CHAPTER_CARD.wM, CHAPTER_CARD.hM, chapterArt.texture);
+  chapterFace.position.z = TAG.depth / 2 + 0.0005; chapterCard.add(chapterFace);
+  // (A price tag's card, lean and shadow: its foot on the tags' foot line, the rest of it leaning back from there.)
+  const tagFoot = { y: TABLE.top + 0.024 + TAG.lift - (TAG.h / 2) * Math.cos(TAG.tilt), z: SHELF.z + TAG.z + (TAG.h / 2) * Math.sin(TAG.tilt) };
+  chapterCard.position.set(SHELF.cardX, tagFoot.y + (CHAPTER_CARD.hM / 2) * Math.cos(TAG.tilt), tagFoot.z - (CHAPTER_CARD.hM / 2) * Math.sin(TAG.tilt));
+  chapterCard.rotation.x = -TAG.tilt;
+  scene.add(felt, chapterCard);
+  dressing.push(felt, chapterCard);
   // (One stand per unit type (shelfUnits.ts), not per offer.)
   const stands = standsOf(m), shelf = new Map<string, Shelved>(), n = stands.length, gap = Math.min(0.36, (SHELF.x1 - SHELF.x0) / Math.max(1, n - 1)), from = (SHELF.x0 + SHELF.x1) / 2 - (gap * (n - 1)) / 2;
   for (let k = 0; k < n; k++) {
@@ -139,9 +140,9 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const unit = look.model ? await deskModel(look.model, length).catch(() => null) : null, spin = new THREE.Group();
     spin.position.set(x, y, SHELF.z - 0.06);
     if (unit) { unit.position.y = seat; unit.rotation.order = 'YXZ'; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
-    const tag = paint(580, 200, p => drawOfferTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), 0.09, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), art = face(Math.min(0.252, gap * 0.87), 0.083, tag.texture);
+    const tag = paint(580, 200, p => drawOfferTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), TAG.h, TAG.depth, TAG.paper, { rough: TAG.rough, r: TAG.r }), art = face(Math.min(0.252, gap * 0.87), TAG.h - 0.007, tag.texture);
     art.position.z = 0.0045; card.add(art);
-    card.position.set(x, y + 0.03, SHELF.z + 0.15); card.rotation.x = -1.05;
+    card.position.set(x, y + TAG.lift, SHELF.z + TAG.z); card.rotation.x = -TAG.tilt;
     const lampMesh = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.4, 0.6), toneMapped: false }));
     lampMesh.position.set(x + 0.045, y + 0.016, SHELF.z - 0.03);
     const hit = new THREE.Object3D(); hit.position.set(x, y + 0.1, SHELF.z);
@@ -191,7 +192,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const tmpLookAt = new THREE.Vector3(), tmpOnRoad = new THREE.Vector3(), tmpAhead = new THREE.Vector3();
   let heldAt = NaN;
   const self: TableScene = {
-    group: scene, relief, table, flags, shelf, plates: { status: statusPlate }, tree,
+    group: scene, relief, table, flags, shelf, tree,
     focus(id, t) {
       focused = id; hovered = -1; startedAt = t;
       for (const [, f] of flags) paintPanel(f, -1);
@@ -228,7 +229,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         for (const road of f.roads) { const tube = new THREE.Mesh(new THREE.TubeGeometry(road, 120, 0.0032, 5), new THREE.MeshStandardMaterial({ color: 0xb3261f, roughness: 0.9 })); tube.castShadow = true; yarn.add(tube); }
         startedAt = t;
       }
-      once('status', [next.name, next.year, next.currency, next.stars, next.slots, next.gate, next.next], () => status.redraw(p => drawStatus(p, next, next.name, next.currency)));
+      once('chapter card', [next.name, next.currency, next.stars, next.slots, next.gate, next.next], () => chapterArt.redraw(p => drawChapterCard(p, next)));
       standsOf(next).forEach((o, k) => {
         const s = shelf.get(o.id);
         if (!s) return;

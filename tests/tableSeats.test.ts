@@ -19,14 +19,14 @@ const chapters = [chapter('one'), chapter('two'), chapter('three')];
 
 describe('the seats after a result', () => {
   it('keeps the chapter the result opened locked, to be unlocked in the room', () => {
-    const before = seatsOf(chapters, { one: model('one', { stars: 4, need: 9, isOpen: false }) });
-    const r = takeOnSeats(chapters, before, { one: model('one', { stars: 9, need: 9, isOpen: true }) });
+    const before = seatsOf(chapters, { one: model('one', { stars: 4, need: 9, isOpen: false, name: 'NEXT' }) });
+    const r = takeOnSeats(chapters, before, { one: model('one', { stars: 9, need: 9, isOpen: true, name: 'NEXT' }) });
     expect(r.opened).toBe(1);
     expect(r.seats.map(q => q.state)).toEqual(['open', 'locked', 'locked', 'coming', 'coming']);
     expect(r.seats[1]).toMatchObject({ stars: 9, need: 9 });
   });
   it('opens nothing when no chapter changed', () => {
-    const models = { one: model('one', { stars: 9, need: 9, isOpen: true }) };
+    const models = { one: model('one', { stars: 9, need: 9, isOpen: true, name: 'NEXT' }) };
     const r = takeOnSeats(chapters, seatsOf(chapters, models), models);
     expect(r.opened).toBe(-1);
     expect(r.seats).toEqual(seatsOf(chapters, models));
@@ -36,7 +36,7 @@ describe('the seats after a result', () => {
 describe('the screen\'s state at its start', () => {
   it('sits at the chapter in focus with its next mission picked', () => {
     const models = {
-      one: model('one', { stars: 9, need: 9, isOpen: true }, [{ id: 'm1', isOpen: true }]),
+      one: model('one', { stars: 9, need: 9, isOpen: true, name: 'NEXT' }, [{ id: 'm1', isOpen: true }]),
       two: model('two', null, [{ id: 'm2', isOpen: true }, { id: 'm3', isNext: true, isOpen: true }, { id: 'm4', isOpen: false }]),
     };
     const st = createTableState(chapters, {}, {} as Balance, models, 'two', {} as TableControls);

@@ -79,8 +79,8 @@ went from 911 lines to 189 lines of wiring, with no function over 30 lines. Wher
   - `tableTrips.ts`: the builds, the dive, `prepare`, `open` and `dispose`.
 - **Moved constants:** `ROOM_S` is now in `tableShots.ts`, and `HIT_M` in `hitLayer.ts`.
 - **The models' files:**
-  - `tableScene.ts` keeps `buildTable`. The plates, flags, start key, shelf stands, yarn and places are in
-    `tablePlates`, `tableFlags`, `startKey`, `tableShelf`, `tableYarn` and `chapterPlaces`.
+  - `tableScene.ts` keeps `buildTable`. The chapter card, signs, start lamp, shelf stands, yarn and places are in
+    `chapterCard`, `tableFlags`, `startKey`, `tableShelf`, `tableYarn` and `chapterPlaces`.
   - `room.ts` keeps `buildRoom` and the unlocking, with its parts in `roomShell`, `roomLights`, `roomFurniture`,
     `roomSeat`, `shadowLamp` (its hand-over state is its own now), `farTable` and `roomMaterials`.
   - `relief.ts` keeps the relief's build, with its paint in `reliefPaint.ts` and its baked look in `reliefBake.ts`.
@@ -112,9 +112,27 @@ The owner's pick "T1 wave plate" (the spec: the lead's notes, `table-redesign/mo
 - **Only the strip starts a mission** (`data-start` hit, also `data-smoke="start"` for the checks); no key does (digits
   zoom); a second press on the sign does nothing. **Back out:** Escape, a right-click, the wheel pulled back, a press
   beside the sign (a shelf stand too: units are bought only over the whole table).
-- **Gone:** the mission plate and the start key (`START_KEY`, `drawMission`). The yarn and tanks show only in focus
+- **Gone:** the mission plate and the start key (`START_KEY`, `drawMission`; with PR 1's status plate gone too,
+  `tablePlates.ts` is deleted). The panel's rim is as thin as the plate's and the board's corners are rounded (the
+  owner's pick A, 2026-12-08). The yarn and tanks show only in focus
   (PR 3 replaces them with the preview A arrows).
 - **Shots:** `tools/signShots.mjs <out> [WxH]` (overview, zoomed, a goal hovered, back out by the wheel, locked).
+
+## Current state (2026-12-07): the chapter table redesign, PR 1 of 3 (the chapter card)
+
+The owner's redesign of the chapter screen (mock-ups and his picks: the lead's notes, `table-redesign/`). PR 1:
+
+- **The chapter card** (`src/ui/table/chapterCard.ts`, his pick "E1 gate"): a card at the shelf's left end (`SHELF.cardX`)
+  with the chapter's name (no year), every star in one row (no count: the owner's ruling), a gate post after the
+  `nextChapterStars`th with a padlock tag naming the next chapter (`ChapterModel.next.name`, new), a tick and a gold
+  post once passed, and the money in the price tags' face and ink. `cardLayout` is the pure layout (tested).
+- **Prices too dear dim** (`PRICE_DIM` in `tableShelf.ts`) instead of red.
+- **The left status plate is gone** (`drawStatus` deleted); the relief is wider (`TABLE.relief` 2.7, was 2.1) and a
+  little further back; the shelf moved right to make room for the card.
+- **Still to come:** PR 2, the T1 signposts replacing the flags, the zoom and the gold start strip, and the removal of
+  the right plate and the start key (kept here so main stays playable); PR 3, the enemy preview A when zoomed.
+- **Traps:** `TABLE.relief` is shared by the far tables (`farTable.ts`, `roomSeat.ts`): they grew too. `tableShots.mjs`
+  takes a save through `TABLE_SEED` (used for the money-low shot).
 
 ## Current state (2026-12-06): one key registry, Wave 2 lane B (UI-B7, C20)
 
