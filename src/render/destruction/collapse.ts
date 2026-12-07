@@ -19,6 +19,7 @@ import type { LoosePuff } from '../units/smokeTypes';
 import type { FallenPose } from '../view';
 import { createHeapPool } from './heapPool';
 import { settle } from './settle';
+import { holdOne } from '../core/stillMatrices';
 import { pose } from './boneClip';
 import type { StagePose } from '../../contract/snapshot';
 import type { FirePoint } from '../units/houseFlames';
@@ -68,6 +69,9 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
   const rubble = look.kit && look.albedo ? createHeapPool(look.kit, look.albedo) : null;
   if (rubble) group.add(rubble.group);
   group.name = 'collapses';
+  // (The collapses' group and each building's never move: held still, so a settled pile under them is only passed over
+  // by three's matrix walk: stillMatrices.ts.)
+  holdOne(group);
   // (For the checks: the group, read by tools/collapseShots.mjs.)
   (globalThis as unknown as { __collapses?: THREE.Group }).__collapses = group;
   // (For the checks: each building fallen or staged, whether it has its collapse (pieces or a burst), a house drawn here,
@@ -117,6 +121,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       if (was?.staged && !was.staged.isFallen) { was.staged.isFallen = true; was.t = f.t; const house = houseOf(f.index); if (house) groundJobs(was, house, f, look, groundAt, paintOf(f.index), rubble, later); continue; }
       if (was) continue;
       const down: Down = { group: new THREE.Group(), pieces: [], burst: null, t: f.t, shown: -1 };
+      holdOne(down.group);
       downs.set(f.index, down);
       places.push(place(f, down));
     }
@@ -135,6 +140,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       const house = houseOf(index);
       if (!house) continue;
       const fresh: Down = { group: new THREE.Group(), pieces: [], burst: null, t: Infinity, shown: -1, staged: { ...st, isFallen: false } };
+      holdOne(fresh.group);
       downs.set(index, fresh);
       const bakesNow = bakes!, stagedNow = staged;
       places.push(() => { if (downs.get(index) !== fresh) return; if (!placeStaged(fresh, house, st.hit, bakesNow, stagedNow, look, paintOf(index), { later, soon, prime, hide: () => { fresh.hidden = hide(index, true); } })) { downs.delete(index); return; } group.add(fresh.group); });

@@ -121,6 +121,14 @@ export interface StrikeHook {
   gpuPasses(): Record<string, number>;
   /** Resolves once the GPU has done every frame sent so far (the measures' frames timed GPU and all). */
   waitGpu(): Promise<void>;
+  /** The last frame's draw calls and triangles, GPU and frame times (the graphics panel's figures), or null. */
+  frameStats(): { draws: number; triangles: number; gpuMs: number | null; cpuMs: number } | null;
+  /** The world scene's objects, and those whose matrix three composes again on every walk (src/render/core/
+   * stillMatrices.ts; tools/matrixCpu.mjs). */
+  matrixCensus(): { objects: number; autoMatrix: number };
+  /** The measures' switch for still matrices (tools/matrixCpu.mjs): off lets every held matrix move again, as before
+   * C2; on holds them again. Never play. */
+  setStillMatrices(on: boolean): void;
   /** The picture's settings changed live, as the graphics panel does (`change` over the settings held; the measures'
    * same-tick comparisons: tools/groundGpu.mjs). */
   setGraphics(change: Partial<Rung>): Promise<void>;

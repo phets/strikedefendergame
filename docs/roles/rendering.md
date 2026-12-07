@@ -45,6 +45,27 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **C2 PR 1, still matrices** (`look/c2-still-matrices`, the owner's "Start C2" of 2026-12-06; the plan: the lead's notes,
+  `graphics-settings/optimize-plan.md`, results in `graphics-settings/c2/`). three r186 composes every object's matrix and
+  multiplies it by its parent's on **every render call's** walk (`scene.updateMatrixWorld` in `Renderer.render`: the world
+  pass, and each shadow cascade drawn again), and a parent composed forces every child under it to multiply again. The
+  census (`__strike.matrixCensus`) found the scene is not wrecks and houses (those are instanced) but **the collapses'
+  pieces**: each piece a bake's clone with ~86 bones, kept in the scene after its fall as the pile (Geisa after a busy
+  battle: 19,327 of 21,667 objects), then the aircraft pool (~1,700, hidden, walked anyway) and the landmarks' falls.
+  `src/render/core/stillMatrices.ts`: `holdStill` (a tree's matrices composed once, `matrixAutoUpdate` off, minus a
+  `moving` part), `holdOne`, `matrixCensus`, `setHeld` (the measures' switch, `__strike.setStillMatrices`). Held: the
+  scene and its clipping group (lookView.ts); the collapses' group and each building's (collapse.ts); every piece from
+  its standing (collapsePieces.ts `stand`): its holder, root, meshes and bones, **and `pose()` (boneClip.ts) composes each
+  held bone it moves**, so a fall or a staged house's stage still moves; a settled root (settle.ts, also the bridges' and
+  landmarks') with its new still meshes; each aircraft clone but its rotors, its root composed where `place` puts it
+  (lookAircraft.ts). **Measured** (tools/matrixCpu.mjs, same tick, held and let move alternating, sampled profile):
+  `updateMatrixWorld` −30 to −55 %; the DAM wave in play 1.5–1.8 → 0.65–0.85 ms a frame, Geisa's big battle in play
+  3.1 → 1.9 ms. Frame pace mostly within noise (the CPU's submission, `render`, is the rest). **Traps:** an object you
+  hold and later move does not move until composed (`updateMatrix`/`holdOne`); never hold a root that bridgeSpans or
+  landmarkBakes still park under the ground before its fall (they move `root.position`); the scene's object count swings
+  3k–22k between runs (how many houses fell), so compare at one tick on one page, never across page loads. **Left:**
+  the ~600 battle layers' own meshes under the clipping group (their owners may move them); the skeletons' bone matrices
+  (`skeleton.update`, once a frame per skinned mesh still falling). **Next:** C2 PR 2, fewer draws.
 - **G5, the ground full near and baked far** (`look/g5-ground-near-far`, the owner's "Start G5" of 2026-12-06; the plan:
   the lead's notes, `graphics-settings/optimize-plan.md`, results in `graphics-settings/g5/`). A cap on the G panel,
   BAKED FAR (`Rung.bakedFar`, **off in every preset**): the patch's full ground (patchGround.ts) is worked out only

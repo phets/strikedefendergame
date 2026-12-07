@@ -10,8 +10,8 @@
 
 import * as THREE from 'three/webgpu';
 
-/** One bound track: its bone's position or turn, its keys' times and values. */
-interface Track { target: number[] | THREE.Quaternion | THREE.Vector3; isTurn: boolean; times: ArrayLike<number>; values: ArrayLike<number>; last: number }
+/** One bound track: its bone, the bone's position or turn, its keys' times and values. */
+interface Track { node: THREE.Object3D; target: number[] | THREE.Quaternion | THREE.Vector3; isTurn: boolean; times: ArrayLike<number>; values: ArrayLike<number>; last: number }
 
 /** A clip bound to a clone's bones: its tracks and length, s. */
 export interface BoneClip { tracks: Track[]; duration: number }
@@ -24,12 +24,13 @@ export function boneClip(root: THREE.Object3D, clip: THREE.AnimationClip): BoneC
   for (const t of clip.tracks) {
     const dot = t.name.lastIndexOf('.'), node = byName.get(t.name.slice(0, dot)), prop = t.name.slice(dot + 1);
     if (!node || (prop !== 'position' && prop !== 'quaternion')) continue;
-    tracks.push({ target: prop === 'quaternion' ? node.quaternion : node.position, isTurn: prop === 'quaternion', times: t.times, values: t.values, last: 0 });
+    tracks.push({ node, target: prop === 'quaternion' ? node.quaternion : node.position, isTurn: prop === 'quaternion', times: t.times, values: t.values, last: 0 });
   }
   return { tracks, duration: clip.duration };
 }
 
-/** The bones of `c` posed at `t` s (held at its ends). */
+/** The bones of `c` posed at `t` s (held at its ends); a bone held still (core/stillMatrices.ts) composed again where
+ * it was posed, so a pose that moves nothing costs three's matrix walk nothing. */
 export function pose(c: BoneClip, t: number): void {
   for (const tr of c.tracks) {
     const times = tr.times, n = times.length, size = tr.isTurn ? 4 : 3;
@@ -43,8 +44,14 @@ export function pose(c: BoneClip, t: number): void {
   }
 }
 
-/** Track `tr`'s target set between keys `a` and `b` by `f` (0: a). */
+/** Track `tr`'s target set between keys `a` and `b` by `f` (0: a), its bone composed again if it is held still. */
 function set(tr: Track, size: number, a: number, b: number, f: number): void {
+  setValue(tr, size, a, b, f);
+  if (!tr.node.matrixAutoUpdate) tr.node.updateMatrix();
+}
+
+/** Track `tr`'s target set between keys `a` and `b` by `f` (0: a). */
+function setValue(tr: Track, size: number, a: number, b: number, f: number): void {
   const v = tr.values;
   if (tr.isTurn) {
     const q = tr.target as THREE.Quaternion, out = SCRATCH;

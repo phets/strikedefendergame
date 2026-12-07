@@ -9,6 +9,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { holdStill } from '../core/stillMatrices';
 
 /** `m` (a skinned mesh posed: its skeleton's bones where they stand) as a plain mesh at that pose, in the same place,
  * material and look (its userData). */
@@ -57,7 +58,8 @@ export function settledMesh(m: THREE.SkinnedMesh): THREE.Mesh {
   return mesh;
 }
 
-/** Every skinned mesh under `root` swapped for its settled mesh (settledMesh), in place. */
+/** Every skinned mesh under `root` swapped for its settled mesh (settledMesh), in place, and `root` held still from
+ * then on (stillMatrices.ts: its settled meshes and its bones, a fall's pile never moves again). */
 export function settle(root: THREE.Object3D): void {
   const skinned: THREE.SkinnedMesh[] = [];
   root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh); });
@@ -67,4 +69,5 @@ export function settle(root: THREE.Object3D): void {
     parent.add(settledMesh(m));
     parent.remove(m);
   }
+  holdStill(root);
 }

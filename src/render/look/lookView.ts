@@ -43,6 +43,7 @@ import { createBattleCameraRig } from './view/cameraRig';
 import { drawOffScreen, offScreenTarget } from './view/drawOffScreen';
 import { createBattleLayers } from './view/battleLayers';
 import { textFlag } from '../core/flags';
+import { holdOne } from '../core/stillMatrices';
 
 /** The picture's mood: how long the pause takes to settle in or lift, s; how long a hit's red takes to fade to a
  * third, s; how long the hold must have stood still for its next drop to be a new hit, s. */
@@ -331,6 +332,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // three built every material again for the battle's first frames.)
   const OPEN = 1e9, cutPlanes = [new THREE.Plane(new THREE.Vector3(1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(-1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, 1), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, -1), OPEN)];
   const cut = new THREE.ClippingGroup();
+  // (The scene and its clipping group never move: held still, so three's matrix walk, on every render call, forces no
+  // matrix under them again and passes over what is held still there: core/stillMatrices.ts.)
+  holdOne(scene);
+  holdOne(cut);
   const tableHid: THREE.Object3D[] = [];
   /** The table's cut while on the table (warmMore puts the world back on it after each slice); null in the battle. */
   let onTableCut: { x0: number; y0: number; x1: number; y1: number } | undefined | null = null;

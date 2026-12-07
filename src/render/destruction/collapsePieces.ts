@@ -18,6 +18,7 @@ import { collapseHeap, heapHeight } from './collapseHeap';
 import type { HeapPool } from './heapPool';
 import { prepare, type Bakes, type Prepared } from './collapseBakes';
 import { OFF, type CollapseLook, type Down } from './collapseShared';
+import { holdStill } from '../core/stillMatrices';
 
 /** `down`'s pieces built for `house`, fallen as `f`: each its archetype's bake of its variant, stretched to its piece
  * and its height, turned and set on the house's lowest ground; or, too small for a bake, its burst. */
@@ -84,6 +85,9 @@ export function stand(down: Down, p: CollapsePiece, ready: Prepared, size: BakeS
   holder.add(ready.root);
   holder.position.set(p.cx, base, -p.cy);
   holder.rotation.y = p.turn;
+  // (Held still, its bones too: a fall's pose composes the bones it moves (boneClip.ts), and a piece standing in its
+  // staged damage, or waiting for its fall, costs three's matrix walk nothing: core/stillMatrices.ts.)
+  holdStill(holder);
   down.group.add(holder);
   down.pieces.push({ clip: ready.clip, duration: ready.duration, x: p.cx, y: p.cy, z: base, r: (Math.max(Math.abs(size.length * p.sx), size.depth * p.sz)) / 2, delay: p.delay, shown: -1, root: ready.root });
 }
