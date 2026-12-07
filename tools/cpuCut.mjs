@@ -61,6 +61,7 @@ try {
   const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR });
   const page = await context.newPage();
   page.on('pageerror', e => report.errors.push(String(e).slice(0, 300)));
+  page.on('console', msg => { if (msg.type() === 'error') console.error(`console: ${msg.text().slice(0, 300)}`); });
   await page.goto(`${base}/look/game.html?mission=${mission}&testSpeed=8&rung=${presets[0]}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
   await page.keyboard.press(']');
