@@ -37,6 +37,7 @@ import { storageInstances } from './storageInstances';
 import { boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
 import { disposeScene } from '../disposeScene';
 import { createFrameSlicer } from '../../game/worldBuild';
+import { keepBuilt } from '../core/keepBuilt';
 import { gpuIdle, keepPipelines, nextNodeFrame, skipEmptyInstances } from '../core/rendererInternals';
 import { rendererSettings } from './view/rendererSettings';
 import { createCrossFade } from './view/crossFade';
@@ -518,6 +519,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       report.freed = disposeScene(scene, [], renderer);
       fader.dispose();
       for (const l of layers.list) l.dispose?.();
+      // (The materials' built states kept for the view dropped with it: keepBuilt.ts.)
+      releaseBuilt();
       if (isOwn) renderer.dispose();
     },
   };
@@ -528,6 +531,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (three releases a pipeline, and its shaders, as soon as no object uses it: a rung put back after its warm-up
   // dropped all it built, and the next change to it built them again. Kept: a few hundred small GPU objects.)
   keepPipelines(renderer);
+  // (And every material's built state, so SHADOWS ONCE's press finds both suns' built: keepBuilt.ts.)
+  const releaseBuilt = keepBuilt(renderer);
   skipEmptyInstances(renderer);
   /** The likely settings not yet warmed (presetWarm.ts likelyRungs: the start's, every preset nearest first, the post
    * chains one press of the panel away), built behind the table while it shows the world laid in (its lamp lit), a
@@ -601,6 +606,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         stages[`warmRung${k}`] = Math.round(performance.now() - t0);
         report[`warmRung${k}`] = r;
         warmed.add(shaderKey(rungOf(k)));
+        // (Its materials with the other sun too, SHADOWS ONCE the other way: the scene's lights another set, every lit
+        // material built again for it (keepBuilt.ts), so a press of SHADOWS ONCE, or a preset with it, finds them built.)
+        const other = { ...rungOf(k), staticShadows: !rungOf(k).staticShadows };
+        applyRung(other, other.scale, -1, true);
+        report[`warmRung${k} sun`] = await warmInSlices(scene, offScreen, signal, () => {});
+        applyRung(rungOf(k), rungOf(k).scale, k);
+        stages[`warmRung${k} sun`] = Math.round(performance.now() - t0);
+        warmed.add(shaderKey(other));
       }
       // The page's own pictures drawn into their targets with the view's settings on (the unit shelf's: drawn behind the
       // table with the table's, its every material would be built again in the dive).
@@ -620,7 +633,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (The small instanced meshes' matrices in storage buffers, before their shaders are built: storageInstances.ts.)
   report.storageInstances = storageInstances(scene) + storageInstances(look.overlay.scene);
   steadyShadowKeys(scene, keyed);
-  if (isBehind) await warmBehind(); else for (const k of [warmFrom]) { applyRung(rungOf(k), rungOf(k).scale, k); await warmUp(scene, () => look.render()); warmed.add(shaderKey(rungOf(k))); }
+  if (isBehind) await warmBehind(); else for (const k of [warmFrom]) {
+    // (The start's materials with the other sun too, as warmBehind does: SHADOWS ONCE's press finds them built.)
+    const other = { ...rungOf(k), staticShadows: !rungOf(k).staticShadows };
+    applyRung(other, other.scale, -1, true); await warmUp(scene, () => look.render()); warmed.add(shaderKey(other));
+    applyRung(rungOf(k), rungOf(k).scale, k); await warmUp(scene, () => look.render()); warmed.add(shaderKey(rungOf(k)));
+  }
   settings.reapply();
   if (isBehind) { stages.warm = Math.round(performance.now() - t0); return view; }
   // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
