@@ -49,9 +49,10 @@ export function writesNormal(material: Pick<THREE.Material, 'transparent' | 'dep
  * `marks` (src/render/marks) are laid on the finished picture after AgX, in the screen's colours (crisp, in their
  * exact colours, running or paused), hidden by the world by its depth, under the overlay. */
 export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }, marks?: { gpu: MarkGpu; u: MarkUniforms }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void; setScale(scale: number): void; dispose(): void; readonly output: { readonly node: THREE.Node | null; readonly transformed: boolean } } {
-  const pipeline = new THREE.RenderPipeline(renderer);
+  /** A render pipeline for one configuration's output (configure): each keeps its own last quad, built once. */
+  const makePipeline = () => { const p = new THREE.RenderPipeline(renderer); p.outputColorTransform = false; return p; };
+  let pipeline = makePipeline();
   // (AgX and the screen's colour space applied in the last pass by `screen`, so the marks are laid after them.)
-  pipeline.outputColorTransform = false;
   // The picture's mood (postMood.ts): paused, hit, the console style's grade and a flash's dip.
   const mood = createPostMood();
   // (The overlay's pass clears to nothing, so its colour comes premultiplied by its alpha.)
@@ -148,12 +149,15 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const sharp = at(0, 0).mul(2).sub(at(1, 0).add(at(-1, 0)).add(at(0, 1)).add(at(0, -1)).mul(0.25)).max(0);
   /** The nodes with targets of their own made for the configurations used (each TRAA's history), freed with the chain. */
   const made: { dispose(): void }[] = [];
-  /** Each configuration's output, made once (the graphics panel switches them live: a TRAA made again at every switch
-   * kept its predecessors, each with its history, and one copied a depth no longer drawn: "reading 'depthTexture'"). */
-  const outputs = new Map<string, THREE.Node>();
+  /** Each configuration's output, made once, in a pipeline of its own (the graphics panel switches them live: a TRAA
+   * made again at every switch kept its predecessors, each with its history, and one copied a depth no longer drawn:
+   * "reading 'depthTexture'"; and one pipeline given another output built its last quad's whole shader again at
+   * every switch, some 60 ms on the laptop, twice a frame while a press's settings were built in slices: lookView.ts
+   * warmLive). */
+  const outputs = new Map<string, THREE.RenderPipeline>();
   const configure = (o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }) => {
     const key = `${o.ao} ${o.traa} ${!!o.sharpen} ${!!o.fxaa}`, known = outputs.get(key);
-    if (known) { pipeline.outputNode = known; pipeline.needsUpdate = true; return; }
+    if (known) { pipeline = known; return; }
     const graded = o.ao ? withAo : o.traa ? grade(color.rgb.add(glare.light)) : grade(o.sharpen ? sharp : plain.rgb);
     // (FXAA where there is no TRAA, if asked: a pass over the graded picture, before the overlay, which stays crisp. TRAA
     // jitters the picture each frame and settles over many: at a few frames a second its jitter showed as wobbling trees.)
@@ -165,8 +169,10 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     const world = lookGrade(mood.apply(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded)));
     // (The overlay (the watch) laid over the finished world, before AgX, and the marks after it: the last things drawn.)
     const full = o.ao || o.traa;
+    // (The first configuration takes the pipeline made with the chain; each other a new one.)
+    if (outputs.size) pipeline = makePipeline();
     pipeline.outputNode = screen(world, full ? depth : plainDepth, full ? float(1) : lowScale, full) as THREE.Node;
-    outputs.set(key, pipeline.outputNode);
+    outputs.set(key, pipeline);
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.
@@ -192,7 +198,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
         for (const v of Object.values(it ?? {})) if ((v as { isRTTNode?: boolean } | null)?.isRTTNode) (v as { dispose(): void }).dispose();
       }
       glare.dispose();
-      pipeline.dispose();
+      for (const p of outputs.values()) p.dispose();
     },
   };
 }

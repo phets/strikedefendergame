@@ -146,9 +146,12 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void 
  * sand table's model after its lamp is lit, the one-page plan's rest of the warm-up): each slice put on and taken off
  * again inside one task, `around.enter()` first (the scene set as the warm wants it) and `around.leave()` last, so no
  * frame of the page ever sees the scene shown in part. `draw` sends the slice's draw and returns what it waits for (the
- * pipelines), waited for after the scene is put back. */
-export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>, signal: AbortSignal, around: { enter(): void; leave(): void }): Promise<{ frames: number; meshes: number; longestMs: number }> {
-  let at = 0, batch: number = SLICE.first, frames = 0, total = 0, drawMs = 0, longest = 0;
+ * pipelines), waited for after the scene is put back. `overDraw`: what `draw` costs with nothing of `scene` shown (the
+ * battle's whole post chain round its world pass, warmShown in the battle: lookView.ts warmLive) measured first and left
+ * out of each slice's budget, as warmInSlices does (counted in, every slice held to one mesh: 269 s to build preset 5's
+ * shaders from the full look on the laptop). */
+export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>, signal: AbortSignal, around: { enter(): void; leave(): void }, options: { overDraw?: boolean } = {}): Promise<{ frames: number; meshes: number; longestMs: number }> {
+  let at = 0, batch: number = SLICE.first, frames = 0, total = 0, drawMs = 0, longest = 0, base = options.overDraw ? -1 : 0;
   const pending: Promise<unknown>[] = [];
   while (total === 0 || at < total) {
     signal.throwIfAborted();
@@ -162,14 +165,15 @@ export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>
     let wait: Promise<unknown>;
     try {
       total = meshes.length;
-      const end = Math.min(total, at + batch);
+      // (The first slice of an `overDraw` warm-up shows nothing: its draw's time is the base.)
+      const end = base < 0 ? at : Math.min(total, at + batch);
       for (const o of objects) { o.visible = true; o.frustumCulled = false; const inst = o as { count?: number }; if (inst.count === 0) inst.count = 1; }
       for (const m of meshes) m.visible = false;
       showBatch(meshes, at, end, new Set(meshes));
       const d = performance.now();
       wait = draw();
       drawMs = performance.now() - d;
-      at = end;
+      if (base < 0) { base = drawMs; drawMs = -1; } else { drawMs = Math.max(0, drawMs - base); at = end; }
     } finally {
       for (const w of was) { w.o.visible = w.visible; w.o.frustumCulled = w.culled; if (w.count !== undefined) (w.o as { count?: number }).count = w.count; }
       around.leave();
@@ -178,7 +182,7 @@ export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>
     longest = Math.max(longest, performance.now() - t);
     frames++;
     await keepInFlight(pending, wait);
-    batch = Math.max(1, Math.min(SLICE.most, batch * 2, Math.floor((SLICE.budgetMs / Math.max(0.05, drawMs)) * batch)));
+    if (drawMs >= 0) batch = Math.max(1, Math.min(SLICE.most, batch * 2, Math.floor((SLICE.budgetMs / Math.max(0.05, drawMs)) * batch)));
     if (total === 0) break;
   }
   await Promise.all(pending);

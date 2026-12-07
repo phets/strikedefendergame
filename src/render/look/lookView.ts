@@ -27,7 +27,8 @@ import type { Place } from '../core/patchFiles';
 import { createLookScene } from './lookScene';
 import { createQualityHolder, RUNGS, type Rung } from '../core/quality';
 import { groundDrawnOf } from '../ground/nearFar';
-import { loadGraphics, postKey, postVariants } from '../core/graphicsSettings';
+import { loadGraphics, postKey } from '../core/graphicsSettings';
+import { likelyRungs, shaderKey } from '../core/presetWarm';
 import { createPassTimer, type PassTimes } from './passTimes';
 import { createShadowWatch } from '../core/shadowWatch';
 import { setSunShadows } from './daylight';
@@ -36,7 +37,7 @@ import { storageInstances } from './storageInstances';
 import { boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
 import { disposeScene } from '../disposeScene';
 import { createFrameSlicer } from '../../game/worldBuild';
-import { gpuIdle, keepPipelines, skipEmptyInstances } from '../core/rendererInternals';
+import { gpuIdle, keepPipelines, nextNodeFrame, skipEmptyInstances } from '../core/rendererInternals';
 import { rendererSettings } from './view/rendererSettings';
 import { createCrossFade } from './view/crossFade';
 import { createBattleCameraRig } from './view/cameraRig';
@@ -284,11 +285,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const settings = createQualityHolder(applyRung, firstRung < 0 ? startSettings : firstRung);
   /** The latest settings asked for while others are being warmed (only the last is put in). */
   let wanted: Rung | null = null, isWarming = false;
-  /** Settings `r` put into the picture live (the graphics panel), their pipelines built first: drawn once off the screen
-   * with them on, each pipeline made by the GPU's compiler in the background (createRenderPipelineAsync, as warmMore
-   * does), the picture drawn meanwhile with the settings it had; then put in. (Put in at once, a new post chain's
-   * pipelines were compiled in the draw: the GPU's process held the page's frames 15 s and more, Rendering measured.)
-   * The ground's bake made first where it is asked for (the plain ground, or the full ground's far). */
+  /** The settings whose shaders are built (presetWarm.ts shaderKey): the start's, then warmMore's and warmLive's. */
+  const warmed = new Set<string>();
+  /** Settings `r` put into the picture live (the graphics panel), their shaders built first where they are not yet
+   * (presetWarm.ts: the likely ones are built behind the sand table, warmMore): a slice of the scene a frame drawn off
+   * the screen with them on and put back in the same task (warmLive), the picture drawn meanwhile with the settings it
+   * had; then put in. (Drawn whole in one frame, three built every lit material's shader at once on the main thread: the
+   * picture froze 2 to 9 s at a preset's first press on the 5080, 6 s on the laptop.) The ground's bake made first where
+   * it is asked for (the plain ground, or the full ground's far). */
   const setWarmed = async (r: Rung): Promise<void> => {
     wanted = r;
     if (isWarming) { await waitWarmed(); return; }
@@ -298,18 +302,35 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         const next: Rung = wanted;
         wanted = null;
         if (groundDrawnOf(next) !== 'full') await look.prepareBake();
-        const cur = applied, target = offScreenTarget(renderer);
-        const promises: Promise<unknown>[] = [];
-        setPost(next);
-        applyRung(next, next.scale, -1, true);
-        try { drawOffScreen(renderer, target, promises, () => { void look.renderAsIs(); }); } finally {
-          if (cur) { setPost(cur.r); applyRung(cur.r, cur.scale, cur.index, true); }
-        }
-        await Promise.all(promises).catch(() => undefined);
-        target.dispose();
+        if (!warmed.has(shaderKey(next))) await warmLive(next);
         settings.set(next);
       }
     } finally { isWarming = false; for (const done of warmedWaiters.splice(0)) done(); }
+  };
+  /** Settings `r`'s shaders built a slice a frame (warmUp.ts warmShown) while the picture keeps drawing with the
+   * settings it has: each slice drawn off the screen through the battle's chain with `r` on, its pipelines made by the
+   * GPU's compiler in the background (createRenderPipelineAsync, as warmMore does), the settings put back in the same
+   * task. */
+  const warmLive = async (r: Rung): Promise<void> => {
+    const cur = applied;
+    if (!cur) return;
+    const target = offScreenTarget(renderer), t = performance.now();
+    const offScreenNow = (): Promise<unknown> => {
+      const promises: Promise<unknown>[] = [];
+      // (In a node frame of its own: the battle's frame has drawn its passes in this one, and three draws a pass once a
+      // node frame, so the slice's draw was passed over and the next frame built and uploaded all it skipped at once.)
+      nextNodeFrame(renderer);
+      drawOffScreen(renderer, target, promises, () => { void look.renderAsIs(); });
+      return Promise.all(promises).catch(() => undefined);
+    };
+    try {
+      report[`warmLive ${r.name ?? postKey(r)}`] = await warmShown(scene, offScreenNow, new AbortController().signal, {
+        enter: () => { setPost(r); applyRung(r, r.scale, -1, true); },
+        leave: () => { setPost(cur.r); applyRung(cur.r, cur.scale, cur.index, true); },
+      }, { overDraw: true });
+      stages[`warmLive ${r.name ?? postKey(r)}`] = Math.round(performance.now() - t);
+      warmed.add(shaderKey(r));
+    } finally { target.dispose(); }
   };
   /** Those waiting for the settings asked for to be in. */
   const warmedWaiters: (() => void)[] = [];
@@ -508,18 +529,15 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // dropped all it built, and the next change to it built them again. Kept: a few hundred small GPU objects.)
   keepPipelines(renderer);
   skipEmptyInstances(renderer);
-  /** The rungs whose shaders are built (warmBehind's start rung, then warmMore's). */
-  const warmedRungs = new Set<number>();
-  /** The post chains warmed behind the table (graphicsSettings.ts postKey), each once. */
-  const warmedPost = new Set<string>();
-  /** The likely rungs not yet warmed, built behind the table while it shows the world laid in (its lamp lit), a slice
-   * a frame, until `signal` (the table's Start, or the world handed back): each slice the world taken off the table, the
-   * rung put on, drawn off the screen through the battle's chain, and all put back in the same task (warmUp.ts
-   * warmShown), so the table never draws it so; the post chain set for the rung meanwhile (the table never draws it),
-   * its own put back at the end or at once on `signal`. A rung set before it is warmed builds then. */
+  /** The likely settings not yet warmed (presetWarm.ts likelyRungs: the start's, every preset nearest first, the post
+   * chains one press of the panel away), built behind the table while it shows the world laid in (its lamp lit), a
+   * slice a frame, until `signal` (the table's Start, or the world handed back): each slice the world taken off the
+   * table, the rung put on, drawn off the screen through the battle's chain, and all put back in the same task
+   * (warmUp.ts warmShown), so the table never draws it so; the post chain set for the rung meanwhile (the table never
+   * draws it), its own put back at the end or at once on `signal`. Settings pressed before they are warmed build then
+   * (setWarmed). */
   async function warmMore(signal: AbortSignal): Promise<void> {
-    // (The settings' own rung if not yet warmed, then the post chains one press of the panel away, each once.)
-    const rest = [...(warmedRungs.has(warmFrom) ? [] : [rungOf(warmFrom)]), ...postVariants(rungOf(warmFrom)).filter(r => !warmedPost.has(postKey(r)))], cur = applied, mine = swap.mine();
+    const rest = likelyRungs(rungOf(warmFrom), warmFrom, RUNGS).filter(r => !warmed.has(shaderKey(r))), cur = applied, mine = swap.mine();
     if (!rest.length || !cur || !mine || onTableCut === null) return;
     const target = offScreenTarget(renderer), tableCut = onTableCut;
     // (Sent at once, with the view's settings on only round the sending; its pipelines' promises returned.)
@@ -533,15 +551,17 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     signal.addEventListener('abort', putPost, { once: true });
     try {
       for (const r of rest) {
-        const key = postKey(r);
+        const key = r.name ?? postKey(r);
+        // (The ground's bake made first where the settings draw with it: plain, or the full ground's far.)
+        if (groundDrawnOf(r) !== 'full') await look.prepareBake();
+        signal.throwIfAborted();
         setPost(r);
         report[`warmMore ${key}`] = await warmShown(scene, offScreenNow, signal, {
           enter: () => { table.setOnTable(false); applyRung(r, r.scale, -1, true); },
           leave: () => { applyRung(cur.r, cur.scale, cur.index, true); table.setOnTable(true, tableCut); },
         });
         stages[`warmMore ${key}`] = Math.round(performance.now() - t0);
-        warmedPost.add(key);
-        if (r === rungOf(warmFrom)) warmedRungs.add(warmFrom);
+        warmed.add(shaderKey(r));
       }
     } finally {
       signal.removeEventListener('abort', putPost);
@@ -580,7 +600,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * ((n + f) / rungs.length)));
         stages[`warmRung${k}`] = Math.round(performance.now() - t0);
         report[`warmRung${k}`] = r;
-        warmedRungs.add(k);
+        warmed.add(shaderKey(rungOf(k)));
       }
       // The page's own pictures drawn into their targets with the view's settings on (the unit shelf's: drawn behind the
       // table with the table's, its every material would be built again in the dive).
@@ -600,7 +620,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (The small instanced meshes' matrices in storage buffers, before their shaders are built: storageInstances.ts.)
   report.storageInstances = storageInstances(scene) + storageInstances(look.overlay.scene);
   steadyShadowKeys(scene, keyed);
-  if (isBehind) await warmBehind(); else for (const k of [warmFrom]) { applyRung(rungOf(k), rungOf(k).scale, k); await warmUp(scene, () => look.render()); }
+  if (isBehind) await warmBehind(); else for (const k of [warmFrom]) { applyRung(rungOf(k), rungOf(k).scale, k); await warmUp(scene, () => look.render()); warmed.add(shaderKey(rungOf(k))); }
   settings.reapply();
   if (isBehind) { stages.warm = Math.round(performance.now() - t0); return view; }
   // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
