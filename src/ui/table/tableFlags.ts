@@ -1,7 +1,11 @@
 /**
- * The sand table's mission flags (a video game's chapter screen): a pennant flag stuck in the relief where each mission
- * comes in, fanned out so every name reads (flagFan.ts), its pennant's painting, and each mission's roads to the
- * position and its opening camera.
+ * The sand table's mission signs (a video game's chapter screen; the owner's pick "T1 wave plate", 2026-12-07): each
+ * mission is a plate in the next-wave sign's paint (waveSign.ts, waveFace.ts) on a steel post under its middle, stood
+ * where the mission comes in and fanned out so every name reads (flagFan.ts). Zoomed out the plate shows the number,
+ * the name and the stars got, its rim red for the next mission, grey once played, dull while locked. Zoomed in (the
+ * mission in focus) a panel opens under the plate: the mission's star goals as rows (a goal's words only under the
+ * pointer) and the start strip, gold like the wave sign's strip when a call is open (dark, with a padlock and the
+ * mission before's number, while locked). Also each mission's roads to the position and its opening camera.
  *
  * @module
  */
@@ -14,30 +18,102 @@ import { routesOf } from '../../rules/state';
 import type { Balance } from '../../rules/spec';
 import type { Mission } from '../../rules/mission';
 import type { roadGraph } from '../../rules/roadGraph';
-import { face, TYPEFACE, INK, paint, type Painted, type Pen } from './tableArt';
+import { face, hasGlyph, TYPEFACE, INK, legend, paint, type Painted, type Pen } from './tableArt';
 import type { Relief } from './relief';
 import { ROUTES } from './chapterPlaces';
 
-/** A mission's flag: its group (in the relief's frame), its pennant's painting, its pennant's middle (for the hit
- * area), its scale, and its roads to the position (in the relief's frame). */
-export interface Flag { tile: MissionTile; group: THREE.Group; pennant: Painted; knob: THREE.Mesh; hit: THREE.Object3D; scale: number; roads: THREE.CatmullRomCurve3[]; camera: CameraState | null }
+/** The next-wave sign's paint (waveSign.ts STEEL.plate, waveFace.ts INKS): the plate, the rims (next: the armour red;
+ * played: the wear grey; locked: a duller grey), the print, the strip's dark and gold, the print on gold. */
+export const SIGN_INK = { plate: '#34362e', next: 'rgb(208,58,42)', played: 'rgb(150,146,128)', locked: 'rgb(90,90,84)', paper: 'rgb(232,220,184)', strip: 'rgb(28,20,16)', gold: 'rgb(226,178,34)', onGold: 'rgb(24,16,8)' } as const;
 
-/** A pennant's painting: its number, its name, its stars; on blue, cerise or grey, a padlock while locked. */
-export function drawPennant(p: Pen, t: MissionTile, picked: boolean): void {
-  const ground = !t.isOpen ? '#6d6c63' : picked ? INK.cerise : INK.blue, ink = '#fbf6e6', h = p.h;
-  p.ground(ground, 0.12, t.n + 3);
-  p.text(`${t.n}`, h * 0.12, h * 0.52, h * 0.78, ink, TYPEFACE.num);
-  p.text(t.name === `${t.n}` ? '' : t.name.toUpperCase(), h * 0.64, h * 0.31, h * 0.4, ink, TYPEFACE.name, 'left', { most: p.w - h * 0.74 });
-  if (!t.isOpen) p.glyph('lock', h * 0.98, h * 0.73, h * 0.36, ink);
-  else t.stars.forEach((s, k) => p.star(h * 0.82 + k * h * 0.44, h * 0.73, h * 0.17, s, picked ? '#fff3b0' : INK.gold, ink));
+/** The sign's measures, m: the plate (the old pennant's size), the post's radius, the panel under the plate when in
+ * focus, the start strip on it (its middle's height from the panel's foot, its size), the panel's foot over the
+ * ground at the least, and how much larger the whole sign grows open (from its foot). */
+const SIGN = { w: FAN.cloth, h: FAN.clothH, post: 0.0042, panelH: 0.27, stripY: 0.045, stripW: 0.22, stripH: 0.045, clear: 0.02, grow: 0.55 } as const;
+
+/** A mission's sign: its tile; its group (in the relief's frame) and the part that rises to make room for the panel;
+ * the plate's and the panel's paintings; the panel; the start strip's back and its play mark; the post; the hit areas
+ * (the plate, the strip, each goal row); its scale; how far it is sunk (0 standing, 1 under the sand) and open (0 shut,
+ * 1 the panel down); its plate's height; its roads to the position (the relief's frame) and its opening camera. */
+export interface Flag {
+  tile: MissionTile; group: THREE.Group; body: THREE.Group; plate: Painted; panelArt: Painted; panel: THREE.Group;
+  strip: THREE.MeshBasicMaterial; stripMark: THREE.Mesh; post: THREE.Mesh; hit: THREE.Object3D; startHit: THREE.Object3D; goalHits: THREE.Object3D[];
+  scale: number; sunk: number; open: number; height: number; roads: THREE.CatmullRomCurve3[]; camera: CameraState | null;
 }
 
-/** The missions' flags of model `m` stuck in `table` (the relief's frame), by the mission's id: each at its entry in
+/** The rim's ink of tile `t`: dull while locked, red for the mission to play next, grey once played. */
+const rimOf = (t: Pick<MissionTile, 'isOpen' | 'isNext'>): string => (!t.isOpen ? SIGN_INK.locked : t.isNext ? SIGN_INK.next : SIGN_INK.played);
+
+/** The plate's ground and rim, on `p` with rim ink `rim`. */
+function plateGround(p: Pen, rim: string, seed: number): void {
+  p.ground(SIGN_INK.plate, 0.1, seed);
+  const k = p.h * 0.05, g = p.g;
+  g.strokeStyle = rim; g.lineWidth = Math.max(4, p.h * 0.03);
+  g.beginPath(); g.roundRect(k, k, p.w - 2 * k, p.h - 2 * k, p.h * 0.06); g.stroke();
+}
+
+/** The plate's painting: the number, the name (stepped down to fit), the stars got; dimmed while locked. */
+export function drawSign(p: Pen, t: MissionTile): void {
+  const h = p.h, ink = t.isOpen ? SIGN_INK.paper : 'rgba(232,220,184,0.6)';
+  plateGround(p, rimOf(t), t.n + 3);
+  p.text(`${t.n}`, h * 0.16, h * 0.53, h * 0.72, ink, TYPEFACE.num);
+  const name = t.name === `${t.n}` ? '' : t.name.toUpperCase();
+  p.text(name, h * 0.66, h * 0.33, h * 0.34, ink, TYPEFACE.name, 'left', { most: p.w - h * 0.8 });
+  t.stars.forEach((s, k) => p.star(h * 0.84 + k * h * 0.3, h * 0.72, h * 0.11, s, INK.gold, ink));
+}
+
+/** The panel's rows, px of its painting: its size, the inner margin, each goal row's middle, the pictogram's and the
+ * star's sizes, the words' tag's height and print size; the strip's band's top (kept clear: its mesh lies over it). */
+const PANEL = { w: 1024, h: 1064, margin: 64, rowY: [130, 330, 530], glyph: 150, star: 48, tagH: 110, tagPx: 62, stripTop: 760 } as const;
+
+/** The star goal `k` of tile `t`'s pictogram (one the kit has). */
+const pictoOf = (t: MissionTile, k: number) => {
+  const v = t.starViews[k];
+  return v && hasGlyph(v.picto) ? v.picto : v && hasGlyph(`cond-${v.picto}`) ? `cond-${v.picto}` : 'cond-position';
+};
+
+/** A goal's words: its label and its target, the target alone when it says the label already ("≥ 2 AT ONCE"). */
+export const wordsOf = (v: { label: string; target: string }): string => (v.target.toUpperCase().includes(v.label.toUpperCase()) ? v.target : `${v.label} ${v.target}`).trim().toUpperCase();
+
+/** The panel's painting: each star goal a row (its pictogram in the rim's red on the left, its star on the right, gold
+ * once got); goal `hover`'s words on a paper tag beside its pictogram (none: -1); while locked, a padlock and the
+ * mission before's plate in small on the strip's dark band. */
+export function drawSignPanel(p: Pen, t: MissionTile, hover: number): void {
+  plateGround(p, rimOf(t), t.n + 7);
+  const m = PANEL.margin, ink = SIGN_INK.paper;
+  t.starViews.slice(0, 3).forEach((v, k) => {
+    const y = PANEL.rowY[k]!;
+    p.glyph(pictoOf(t, k), m + PANEL.glyph * 0.6, y, PANEL.glyph, SIGN_INK.next);
+    p.star(p.w - m - PANEL.star * 1.4, y, PANEL.star, !!t.stars[k], INK.gold, ink);
+    if (k < 2) p.line(m, y + 100, p.w - m, y + 100, 'rgba(150,146,128,0.45)', 3);
+    if (k === hover) {
+      const words = wordsOf(v), x = m + PANEL.glyph * 1.3, tw = Math.min(p.w - x - m - PANEL.star * 3, p.measure(words, PANEL.tagPx) + 60);
+      p.rect(x, y - PANEL.tagH / 2, tw, PANEL.tagH, ink, 12);
+      p.rect(x, y - PANEL.tagH / 2, 14, PANEL.tagH, SIGN_INK.next, 4);
+      p.text(words, x + 36, y + 4, PANEL.tagPx, INK.dark, TYPEFACE.name, 'left', { most: tw - 50 });
+    }
+  });
+  if (!t.isOpen) {
+    const y = PANEL.stripTop, sh = p.h - y - m, mid = y + sh / 2, bx = p.w / 2 + sh * 0.05;
+    p.rect(m, y, p.w - 2 * m, sh, SIGN_INK.strip, sh / 2);
+    p.glyph('lock', p.w / 2 - sh * 0.7, mid, sh * 0.6, ink);
+    p.rect(bx, mid - sh * 0.32, sh * 0.9, sh * 0.64, SIGN_INK.plate, 10);
+    p.g.strokeStyle = SIGN_INK.next; p.g.lineWidth = 6; p.g.beginPath(); p.g.roundRect(bx, mid - sh * 0.32, sh * 0.9, sh * 0.64, 10); p.g.stroke();
+    p.text(`${t.n - 1}`, bx + sh * 0.45, mid + 4, sh * 0.48, ink, TYPEFACE.num, 'center');
+  }
+}
+
+/** How high a sign's plate stands over its foot at `level` (flagFan.ts), m. */
+const heightOf = (level: number) => FAN.pole + level * FAN.step;
+/** How far a sign whose plate stands `height` m up rises in focus, m, so its panel clears the ground. */
+const riseOf = (height: number) => Math.max(0, SIGN.panelH + SIGN.clear - (height - SIGN.h));
+
+/** The missions' signs of model `m` stuck in `table` (the relief's frame), by the mission's id: each at its entry in
  * its balance (`balances`), with its roads to the position on the area's `graph` and its opening camera (`missions`). */
 export function plantFlags(m: ChapterModel, balances: Map<string, Balance>, relief: Relief, graph: ReturnType<typeof roadGraph>, table: THREE.Group, missions: Readonly<Record<string, Mission>>): Map<string, Flag> {
   const flags = new Map<string, Flag>();
-  // Where each stands: on the model, kept a pennant's width inside its edge (a site at the cut's edge, as SURF's on the
-  // shore, stood half off it); how each stands: fanned out so every name reads (flagFan.ts).
+  // Where each stands: on the model, kept a plate's width inside its edge; how each stands: fanned out so every name
+  // reads (flagFan.ts: the plate to the right or left of where it comes in, at one of a few heights).
   const sites = m.missions.flatMap(t => {
     const q = balances.get(t.id), at = t.entry ?? q?.entries[0];
     if (!at) return [];
@@ -46,24 +122,54 @@ export function plantFlags(m: ChapterModel, balances: Map<string, Balance>, reli
     return [{ t, q, where }];
   });
   const stances = fanOut(sites.map(({ where }) => ({ x: where.x, z: where.z })));
+  const goldMark = legend('play', SIGN_INK.onGold);
   for (const [k, { t, q, where }] of sites.entries()) {
     const routes = q ? ROUTES.get(t.id) ?? ROUTES.set(t.id, routesOf(graph, q)).get(t.id)! : [], { side: sd, level } = stances[k]!;
-    const h = FAN.pole + level * FAN.step;
-    const group = new THREE.Group(), pennant = paint(512, 190, p => drawPennant(p, t, false));
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, h, 6), new THREE.MeshStandardMaterial({ color: 0x1a1a18, roughness: 0.5 }));
-    pole.position.y = h / 2; pole.castShadow = true;
-    const cloth = face(0.26, 0.096, pennant.texture);
-    (cloth.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-    cloth.castShadow = true; cloth.position.set(sd * 0.134, h - 0.05, 0);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), new THREE.MeshStandardMaterial({ color: 0x1f6fd0, roughness: 0.35 }));
-    knob.position.y = h;
-    const hit = new THREE.Object3D(); hit.position.set(sd * 0.134, h - 0.05, 0);
-    group.add(pole, cloth, knob, hit);
+    const h = heightOf(level), cx = (sd * SIGN.w) / 2;
+    const group = new THREE.Group(), body = new THREE.Group(), plate = paint(512, 197, p => drawSign(p, t)), panelArt = paint(PANEL.w, PANEL.h, p => drawSignPanel(p, t, -1));
+    // (The post under the plate's middle, never behind it: from the ground to the plate's foot, stretched as the body
+    // rises: standSign.)
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(SIGN.post, SIGN.post, 1, 6), new THREE.MeshStandardMaterial({ color: 0x282a24, roughness: 0.5, metalness: 0.3 }));
+    post.castShadow = true; post.position.x = cx;
+    const front = face(SIGN.w, SIGN.h, plate.texture);
+    (front.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+    front.castShadow = true; front.position.set(cx, h - SIGN.h / 2, 0);
+    // The panel: hung under the plate, grown down from its top edge in focus (`open`).
+    const panel = new THREE.Group(), panelFace = face(SIGN.w, SIGN.panelH, panelArt.texture);
+    panelFace.position.y = -SIGN.panelH / 2;
+    const strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(SIGN_INK.gold), toneMapped: false });
+    const stripBack = new THREE.Mesh(new THREE.PlaneGeometry(SIGN.stripW, SIGN.stripH), strip), stripMark = face(SIGN.stripH * 0.8, SIGN.stripH * 0.8, goldMark);
+    stripBack.position.set(0, -SIGN.panelH + SIGN.stripY, 0.0006); stripMark.position.set(0, -SIGN.panelH + SIGN.stripY, 0.0012);
+    const startHit = new THREE.Object3D(); startHit.position.copy(stripBack.position);
+    const goalHits = PANEL.rowY.map(y => { const o = new THREE.Object3D(); o.position.set(-SIGN.w * 0.32, -(y / PANEL.h) * SIGN.panelH, 0); return o; });
+    panel.add(panelFace, stripBack, stripMark, startHit, ...goalHits);
+    panel.position.set(cx, h - SIGN.h, 0.0008);
+    const hit = new THREE.Object3D(); hit.position.set(cx, h - SIGN.h / 2, 0);
+    body.add(front, panel, hit);
+    group.add(post, body);
     group.position.copy(where);
     table.add(group);
     const roads = routes.map(r => new THREE.CatmullRomCurve3(r.pts.filter((_, k) => k % 2 === 0 || k === r.pts.length - 1).map(([x, y]) => relief.at(x, y, 0.006)), false, 'centripetal'));
     const camera = q && routes.length ? openingCamera(q, routes, missions[t.id]?.look?.camera) : null;
-    flags.set(t.id, { tile: t, group, pennant, knob, hit, scale: 1, roads, camera });
+    const f: Flag = { tile: t, group, body, plate, panelArt, panel, strip, stripMark, post, hit, startHit, goalHits, scale: 1, sunk: 0, open: 0, height: h, roads, camera };
+    standSign(f);
+    flags.set(t.id, f);
   }
   return flags;
+}
+
+/** Sign `f` stood as its `open` (0 shut, 1 the panel down and the body risen) and `sunk` (0 standing, 1 under the
+ * sand) say. */
+export function standSign(f: Flag): void {
+  // (The post ends under the panel once it opens: never behind a board.)
+  const lift = riseOf(f.height) * f.open - (f.height + 0.02) * f.sunk, len = Math.max(0.001, f.height - SIGN.h + lift - SIGN.panelH * f.open);
+  f.body.position.y = lift;
+  // (Open, the sign grows from its foot so its panel reads at the zoom's distance.)
+  f.scale = 1 + SIGN.grow * f.open;
+  f.group.scale.setScalar(f.scale);
+  f.post.scale.y = len;
+  f.post.position.y = len / 2;
+  f.panel.visible = f.open > 0.02;
+  f.panel.scale.y = Math.max(0.001, f.open);
+  f.group.visible = f.sunk < 0.98;
 }

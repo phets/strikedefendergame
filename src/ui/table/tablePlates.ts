@@ -6,8 +6,8 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import type { ChapterModel, MissionTile } from '../../game/outerModel';
-import { box, face, TYPEFACE, hasGlyph, INK, type Pen } from './tableArt';
+import type { ChapterModel } from '../../game/outerModel';
+import { box, face, TYPEFACE, INK, type Pen } from './tableArt';
 
 /** The status plate: the place and its year, the funds' glass, the chapter's stars with its gate. `funds` the figure
  * the glass shows now (it counts toward the model's). */
@@ -27,24 +27,6 @@ export function drawStatus(p: Pen, m: ChapterModel, place: string, funds: number
   for (let k = 0; k < m.slots; k++) { const [x, y] = at(k); p.star(x, y, 42, k < m.stars, INK.gold, 'rgba(235,230,208,.55)'); }
   if (gateShown) { const [x, y] = at(m.gate); p.line(x - 50, y - 52, x - 50, y + 52, INK.red, 10); p.glyph('lock', x - 50, y - 82, 46, INK.red); }
   p.text(`${m.stars}/${m.next ? m.next.need : m.slots}`, p.w - 48, 668, 112, INK.light, TYPEFACE.num, 'right', { most: 300 });
-}
-
-/** The mission plate: the mission's number, name and stars on paper, its three stars said below (lamp lit once got). */
-export function drawMission(p: Pen, t: MissionTile | undefined): void {
-  p.ground('#4c5136', 0.1, 5);
-  if (!t) return;
-  p.rect(40, 36, p.w - 80, 190, '#d9d0b4', 10);
-  p.text(`${t.n}`, 62, 132, 150, INK.dark, TYPEFACE.num);
-  p.text(t.name === `${t.n}` ? '' : t.name.toUpperCase(), 170, 92, 76, INK.dark, TYPEFACE.name, 'left', { most: p.w - 230 });
-  t.stars.forEach((s, k) => p.star(196 + k * 80, 172, 28, s, '#b8860b', INK.dark));
-  p.line(40, 262, p.w - 40, 262, 'rgba(0,0,0,.4)', 4);
-  t.starViews.slice(0, 3).forEach((v, k) => {
-    const y = 290 + 170 * (k + 0.5), picto = hasGlyph(v.picto) ? v.picto : hasGlyph(`cond-${v.picto}`) ? `cond-${v.picto}` : 'cond-position';
-    p.lamp(94, y, 29, v.state === 'failed' ? INK.red : INK.phos, v.state !== 'open');
-    p.glyph(picto, 206, y, 120, INK.light);
-    p.text(v.label, 290, y + 4, 78, INK.light, TYPEFACE.name, 'left', { most: 330 });
-    p.text(v.target, p.w - 56, y + 4, 74, INK.light, TYPEFACE.num, 'right', { most: 300 });
-  });
 }
 
 /** A plate standing on the table: olive metal with thickness, leaning back on a prop, its painted face (and what

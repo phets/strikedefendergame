@@ -87,9 +87,13 @@ export function createSeats(p: TableParts) {
     const scene = st.scene, add = p.hitLayer.add;
     p.hitLayer.dropTable();
     if (!scene) return;
-    for (const [id, f] of scene.flags) add(f.hit, HIT_M.flag, { mission: id, sound: 'tile' });
+    for (const [id, f] of scene.flags) {
+      add(f.hit, HIT_M.flag, { mission: id, sound: 'tile' });
+      // (The sign's panel's: its start strip, the only way a mission starts, and its goal rows, their words on hover.)
+      add(f.startHit, HIT_M.start, { smoke: 'start', start: id, sound: 'tile' });
+      f.goalHits.forEach((h, k) => add(h, HIT_M.goal, { goal: `${k}`, mission: id }));
+    }
     for (const [id] of scene.shelf) add(scene.shelf.get(id)!.hit, HIT_M.offer, { offer: id, sound: 'buy' });
-    add(scene.start.hit, HIT_M.start, { smoke: 'start', sound: 'tile' });
     for (const h of scene.tree?.hits ?? []) add(h.at, HIT_M.lens, { ...h.data, sound: 'tile' });
     scene.treeUp(null, null);
     show(modelAt(st));

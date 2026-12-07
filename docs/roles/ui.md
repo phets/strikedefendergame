@@ -96,6 +96,26 @@ went from 911 lines to 189 lines of wiring, with no function over 30 lines. Wher
     (worldBehind: `warmRung-1` 490 s). `tools/diveShots.mjs` then times out waiting for the lamp. Run it with `rung=6`.
   - smoke:owner fails its 100 ms first-frame gate on the laptop, on main as on the branch. It is reported, not gating.
 
+## Current state (2026-12-07): the chapter table redesign, PR 2 of 3 (the mission signs)
+
+The owner's pick "T1 wave plate" (the spec: the lead's notes, `table-redesign/mockups/round4/T1-signpost-spec.md`):
+
+- **The flags are signs** (`tableFlags.ts`, still `Flag`/`plantFlags` by name): a plate in the next-wave sign's paint
+  (`SIGN_INK`, from `waveSign.ts`/`waveFace.ts`) on a post under its middle, fanned as the flags were (`flagFan.ts`).
+  Rim: red for the next mission, grey once played, dull while locked.
+- **A click zooms at once** (`tableInput.ts` `pick`, locked missions too): `scene.focus(id)` opens that sign's panel
+  (`standSign`: the body rises, the panel grows down, the whole sign grows by `SIGN.grow`, the post ends under the
+  panel) and sinks the others; `focusOf` frames the sign and its roads' ends, close enough that the shelf leaves the
+  frame. The panel: the goal rows (pictogram, star; the words, `wordsOf`, only while a row's hit is under the pointer:
+  `scene.hover`) and the start strip (gold, dim while the world builds, blinking while a press is kept; dark with a
+  padlock and the mission before's number while locked, a press there shakes the sign: `scene.refuse`).
+- **Only the strip starts a mission** (`data-start` hit, also `data-smoke="start"` for the checks); no key does (digits
+  zoom); a second press on the sign does nothing. **Back out:** Escape, a right-click, the wheel pulled back, a press
+  beside the sign (a shelf stand too: units are bought only over the whole table).
+- **Gone:** the mission plate and the start key (`START_KEY`, `drawMission`). The yarn and tanks show only in focus
+  (PR 3 replaces them with the preview A arrows).
+- **Shots:** `tools/signShots.mjs <out> [WxH]` (overview, zoomed, a goal hovered, back out by the wheel, locked).
+
 ## Current state (2026-12-06): one key registry, Wave 2 lane B (UI-B7, C20)
 
 Every key the game listens for goes through `src/ui/keymap.ts` (a pure refactor: no key changed). `KEYMAP` is the one

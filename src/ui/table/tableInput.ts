@@ -1,10 +1,12 @@
 /**
- * What the chapter screen's presses and keys do (a video game's map room of sand tables, tableScreen.ts): a flag picks
- * its mission and eases the camera to it, a second press (or the start key, Enter, Space, a mission's number) starts it;
- * Escape or a press beside everything goes back over the table, then out to the room; in the room a table (or its
- * number) goes to it; a stand or a lens goes to the upgrade tree (tableTree.ts), any other press with a tree up only
- * drops it. Each pick is told to the outer loop once (`reportPick`), which builds its world. `pressOf` is the press's choice,
- * pure.
+ * What the chapter screen's presses and keys do (a video game's map room of sand tables, tableScreen.ts): a sign
+ * (or a mission's number) zooms to its mission at once, its panel opening, the other signs sinking (a locked one too:
+ * its stars and its enemies shown, its start refused); only the gold start strip on the panel starts it, no key does
+ * (the owner, 2026-12-07); Escape, a right-click, the wheel pulled back or a press beside the sign goes back over the
+ * table, then (Escape, a press beside) out to the room; a shelf stand only over the whole table (units bought only
+ * then); in the room a table (or its number) goes to it; a stand or a lens goes to the upgrade tree (tableTree.ts), any
+ * other press with a tree up only drops it. Each pick is told to the outer loop once (`reportPick`), which builds its
+ * world. `pressOf` is the press's choice, pure.
  *
  * @module
  */
@@ -19,21 +21,24 @@ type Press =
   | { kind: 'lens' } | { kind: 'stand'; offer: string } | { kind: 'dropTree' } | { kind: 'overTable' } | { kind: 'back' }
   | { kind: 'seat'; k: number } | { kind: 'start'; id: string } | { kind: 'pick'; id: string } | { kind: 'none' };
 
-/** What the press reads of the screen: on a move or a dive, a tree up, the view, the mission the camera is on, the one
- * picked. */
+/** What the press reads of the screen: on a move or a dive, a tree up, the view, the mission the camera is on (its sign
+ * open), the one picked. */
 interface PressState { busy: boolean; hasTree: boolean; view: 'table' | 'room' | 'seat'; focused: string | null; picked: string | null }
 
 /** What a press on a hit area carrying `data` does (null: beside everything), the screen as `now` has it. */
 export function pressOf(data: DOMStringMap | null, now: PressState): Press {
   if (now.busy) return { kind: 'none' };
   if (data?.lens) return { kind: 'lens' };
-  if (data?.offer) return { kind: 'stand', offer: data.offer };
+  // (Zoomed in, the shelf is out of the frame: a press there, like any beside the sign, goes back over the table.)
+  if (data?.offer) return now.focused ? { kind: 'overTable' } : { kind: 'stand', offer: data.offer };
   // (With a tree up, any other press only drops it.)
   if (now.hasTree) return { kind: 'dropTree' };
   if (!data) return now.view === 'table' ? { kind: 'overTable' } : now.view === 'seat' ? { kind: 'back' } : { kind: 'none' };
   if (data.chapter) return { kind: 'seat', k: Number(data.chapter) };
-  if (data.mission) return data.mission === now.focused ? { kind: 'start', id: data.mission } : { kind: 'pick', id: data.mission };
-  return now.picked ? { kind: 'start', id: now.picked } : { kind: 'none' };
+  if (data.start) return data.start === now.focused ? { kind: 'start', id: data.start } : { kind: 'none' };
+  if (data.goal) return { kind: 'none' };
+  if (data.mission) return data.mission === now.focused ? { kind: 'none' } : { kind: 'pick', id: data.mission };
+  return { kind: 'none' };
 }
 
 /** The presses and keys over the screen's parts `p`. */
@@ -54,22 +59,27 @@ export function createTableInput(p: TableParts) {
     st.controls.pick(picked);
   };
   const tableView = () => overview(camera.aspect, st.room?.x(st.at) ?? 0);
+  /** Zooms to mission `id` (null: over the whole table): its sign opens, the others sink; an open one is picked (its
+   * world built), a locked one only looked at. */
   const pick = (id: string | null) => {
     const scene = st.scene;
     if (!scene) return;
-    const t = id ? openMission(st, id) : undefined;
+    const tile = id ? modelAt(st).missions.find(q => q.id === id) : undefined, t = id ? openMission(st, id) : undefined;
     st.picked = t?.id ?? st.picked;
-    st.focused = t?.id ?? null;
+    st.focused = tile?.id ?? null;
     if (st.kept && st.kept !== st.picked) st.kept = null;
+    scene.focus(st.focused, st.nowS);
     scene.show(modelAt(st), st.picked, st.nowS);
     reportPick();
     st.view = 'table';
-    moveTo(t ? focusOf(scene, t.id) : tableView());
+    moveTo(tile ? focusOf(scene, tile.id, camera.aspect) : tableView());
   };
+  /** Over the whole table again: every sign standing, shut. */
+  const overTable = () => { st.focused = null; st.kept = null; st.scene?.focus(null, st.nowS); moveTo(tableView()); };
   /** Back over the table (from a mission), or out to the room (from over the table). */
   const back = () => {
     st.kept = null;
-    if (st.view === 'table' && st.focused) { st.focused = null; moveTo(tableView()); return; }
+    if (st.view === 'table' && st.focused) { overTable(); return; }
     if (st.view === 'table' || st.view === 'seat') {
       st.view = 'room'; st.focused = null; awaited = -1;
       if (st.room) moveTo(roomShot(st.room, st.seats.length, camera.aspect), ROOM_S);
@@ -113,7 +123,8 @@ export function createTableInput(p: TableParts) {
    * through the old relief). */
   const start = (id: string) => {
     const t = openMission(st, id), { controls } = st;
-    if (!st.scene || st.busy || !t || st.view !== 'table') return;
+    if (!st.scene || st.busy || st.view !== 'table') return;
+    if (!t) { st.scene.refuse(id, st.nowS); return; }
     if (st.picked !== id) pick(id);
     if (controls.isReady(id) && p.world.isLaidIn()) { void p.trips.play(id); return; }
     st.kept = id;
@@ -125,7 +136,7 @@ export function createTableInput(p: TableParts) {
     if (r.kind === 'lens') p.tree.pressLens(hit!);
     else if (r.kind === 'stand') p.tree.pressStand(r.offer);
     else if (r.kind === 'dropTree') p.tree.up(null);
-    else if (r.kind === 'overTable') { st.focused = null; st.kept = null; moveTo(tableView()); }
+    else if (r.kind === 'overTable') overTable();
     else if (r.kind === 'back') back();
     else if (r.kind === 'seat') toSeat(r.k);
     else if (r.kind === 'start') start(r.id);
@@ -133,11 +144,19 @@ export function createTableInput(p: TableParts) {
   };
   /** The presses on the screen's `root` and its keys (tableKeys.ts) listened for. */
   const listen = () => {
-    p.root.addEventListener('click', e => press((e.target as Element).closest<HTMLElement>('[data-mission],[data-offer],[data-smoke="start"],[data-chapter],[data-lens]')));
+    p.root.addEventListener('click', e => press((e.target as Element).closest<HTMLElement>('[data-start],[data-goal],[data-mission],[data-offer],[data-chapter],[data-lens]')));
+    // Back out of a mission: a right-click, or the wheel pulled back (toward the player).
+    p.root.addEventListener('contextmenu', e => { e.preventDefault(); if (st.isDrawing && !st.busy && st.focused) back(); });
+    p.root.addEventListener('wheel', e => { if (e.deltaY > 0 && st.isDrawing && !st.busy && st.focused && st.view === 'table') back(); }, { passive: true });
+    // A goal row under the pointer: its words shown on the panel (the only words on it).
+    p.root.addEventListener('pointerover', e => {
+      const goal = (e.target as Element).closest<HTMLElement>('[data-goal]');
+      st.scene?.hover(goal?.dataset.mission ?? null, goal ? Number(goal.dataset.goal) : -1);
+    });
     bindKeys('table', tableKeys({
       isLive: () => st.isDrawing && !st.busy, view: () => st.view, hasTree: () => !!p.tree.at(), dropTree: () => p.tree.up(null), back,
-      seatCount: () => st.seats.length, toSeat, picked: () => st.picked, missions: () => modelAt(st).missions, start,
+      seatCount: () => st.seats.length, toSeat, missions: () => modelAt(st).missions, pick,
     }));
   };
-  return { reportPick, tableView, pick, back, toSeat, start, press, listen };
+  return { reportPick, tableView, pick, overTable, back, toSeat, start, press, listen };
 }
