@@ -29,7 +29,7 @@ import type { StarView } from '../../game/starView';
 import { drawPicture, isGunOf, modelOf, SEAT, SHELF, SHELF_W, shelfScene, standX } from './shelfScene';
 import { dressMoneyEnd, dressStarsEnd } from './shelfEnds';
 import { createShadowWatch } from '../../render/core/shadowWatch';
-import { followCpuCut, isCpuCut } from '../../render/core/cpuCut';
+import { followCpuCut, isCpuCut, isShelfDrawnAlways } from '../../render/core/cpuCut';
 import { pipBoard } from './shelfPips';
 import { mergeStill, stillMeshesOf } from './stillMerge';
 import { preloadScorch, scorched, type ShelfPaint } from './scorch';
@@ -314,7 +314,7 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
       const was = away;
       away = Math.min(1, Math.max(0, away + (isHudAway() ? 0.05 : -0.05)));
       if (camera && (innerWidth !== placedW || innerHeight !== placedH || away !== was)) { placedW = innerWidth; placedH = innerHeight; place(); placeCard(away * away * (rect.h + SHELF_PLACE.bottom + 4)); }
-      if (isStale || isMoving || key !== shown) { shown = key; isStale = false; drawShelf(model); }
+      if (isStale || isMoving || key !== shown || isShelfDrawnAlways()) { shown = key; isStale = false; drawShelf(model); }
       if (camera) store.update(purse.shop, assets.length < open, { ...rect, drop: away * away * (rect.h + SHELF_PLACE.bottom + 4), put });
     },
     /** Takes it out of the overlay and empties the host (the model stays for the page's next battle). */

@@ -1,10 +1,10 @@
 /**
  * The graphics settings' costs and the presets' frame times measured (in the strike video game; the presets' retuning,
- * 2026-12-07): the game served by vite (`?gputime` is a development switch), one page a mission, played fast with
+ * 2026-12-07): the game served by vite (`?gputime`, with GPUTIME=1, is a development switch), one page a mission, played fast with
  * strikes on the lead column, paused; then at that one tick, from the mission's camera, each variant put in live as the
  * graphics panel does (`__strike.setGraphics`, which waits for its pipelines) and read over SAMPLES frames:
  *   - `pace`: the frames' own interval, uncapped (the larger of CPU and GPU), median, p90 and worst;
- *   - `gpu`: the renderer's timestamps summed (passTimes.ts; they miss most of the world pass's shading).
+ *   - `gpu`: the renderer's timestamps summed, with `GPUTIME=1` (passTimes.ts; they miss most of the world pass's shading).
  * Paused, nothing moves, so the shadow cache (shadowWatch.ts) would keep the sun's maps and hide their cost; in play the
  * units move every frame and the maps are drawn every frame. So the maps are marked changed every frame, as in play
  * (`HELD=1` in the environment: not, the paused game's own frames). `PLAY=1`: the readings taken with the game running
@@ -19,7 +19,9 @@
  * Missions: `geisa-1` (the battle camera, the opening's) and `harz-2` (the DAM wave: the lead column's camera). In the
  * environment: `SIZE=WxH` (default 1920x1080), `DPR` (default 1), `SDG_EXTRA_FLAGS` Chrome flags of the machine's own
  * (lookPage.mjs), the page pinned at preset 0 (`?rung=0`, so a kept choice never leaks in) and its GPU memory counted
- * (each reading's `gpuMb`, the run's `peakGpuMb`, the adapter's name), `ROUNDS` (default 2), `SHOTS=1` a shot of each
+ * (each reading's `gpuMb`, the run's `peakGpuMb`, the adapter's name), `GPUTIME=1` the renderer's timestamps on (the
+ * `gpu` column; off by default since they cost frame time themselves: the DAM wave at 1080p paced 4.5 ms against 3.9
+ * at preset 5, 9.4 against 7.6 at 0, the C3 report), `ROUNDS` (default 2), `SHOTS=1` a shot of each
  * variant running (the pause's grey off; `<prefix>-<size>-<variant>.png`), a second of play between each, after the
  * readings.
  *
@@ -72,7 +74,7 @@ try {
   await trackGpuBytes(page);
   page.on('pageerror', e => report.errors.push(String(e).slice(0, 300)));
   page.on('console', msg => { if (msg.type() === 'error') report.errors.push(`console: ${msg.text().slice(0, 300)}`); });
-  await page.goto(`${base}/look/game.html?mission=${mission}&gputime&testSpeed=8&rung=0`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${base}/look/game.html?mission=${mission}${process.env.GPUTIME === '1' ? '&gputime' : ''}&testSpeed=8&rung=0`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
   const start = await page.evaluate(() => window.__strike.cameraNow());
   // (Played fast, a strike on the lead column every 3 s of the game's time, until enough have gone in or the time.)
@@ -103,15 +105,15 @@ try {
   report.moving = !process.env.HELD;
   if (report.moving) await page.evaluate(async () => { const { markShadowsChanged } = await import('/src/render/core/shadowWatch.ts'); const each = () => { markShadowsChanged(); requestAnimationFrame(each); }; each(); });
   const put = v => page.evaluate(r => window.__strike.setGraphics(r), { ...presets[v.preset], ...v.change });
-  const read = () => page.evaluate(async n => {
+  const read = () => page.evaluate(async ([n, withGpu]) => {
     const s = window.__strike, frame = () => new Promise(r => requestAnimationFrame(r));
     const gpu = []; let last = -1;
     const until = performance.now() + 20000;
-    while (gpu.length < n && performance.now() < until) { await frame(); const f = s.frames(), g = s.gpuMs(); if (f !== last && typeof g === 'number') { gpu.push(g); last = f; } }
+    while (withGpu && gpu.length < n && performance.now() < until) { await frame(); const f = s.frames(), g = s.gpuMs(); if (f !== last && typeof g === 'number') { gpu.push(g); last = f; } }
     const pace = []; let t = performance.now();
     while (pace.length < n) { await frame(); const now = performance.now(); pace.push(now - t); t = now; }
     return { gpu, pace, stats: s.frameStats(), mb: Math.round((globalThis.__gpu?.bytes ?? 0) / 1e6), rung: window.__look?.rung ?? null };
-  }, SAMPLES);
+  }, [SAMPLES, process.env.GPUTIME === '1']);
   if (process.env.PLAY) { await page.keyboard.press('['); await page.keyboard.press('KeyP'); report.play = true; }
   // (The first reading thrown away: the scene settling after the strikes.)
   await put(full); await page.waitForTimeout(4000); await read();

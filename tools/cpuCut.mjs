@@ -10,8 +10,11 @@
  *
  *   node tools/cpuCut.mjs <out .json> [mission, harz-2] [preset ...]   (default presets: 5 0)
  *
- * In the environment: `SIZE=WxH` (default 1920x1080), `DPR` (default 1), `SDG_EXTRA_FLAGS` (lookPage.mjs). Run it
- * through the heavy queue.
+ * The unit shelf is held drawing every frame (`__strike.holdShelfDrawing`: a busy wave's case, every run alike; it
+ * otherwise draws only when something on it changes). In the environment: `SIZE=WxH` (default 1920x1080), `DPR`
+ * (default 1), `SDG_EXTRA_FLAGS` (lookPage.mjs), `SHELF=natural` the shelf as the battle draws it, `SHADOWS=1` the sun's
+ * shadow maps marked changed every frame (as presetGpu.mjs), `GPUTIME=1` the renderer's timestamps on (as
+ * presetGpu.mjs's `?gputime`). Run it through the heavy queue.
  *
  * @module
  */
@@ -62,7 +65,7 @@ try {
   const page = await context.newPage();
   page.on('pageerror', e => report.errors.push(String(e).slice(0, 300)));
   page.on('console', msg => { if (msg.type() === 'error') console.error(`console: ${msg.text().slice(0, 300)}`); });
-  await page.goto(`${base}/look/game.html?mission=${mission}&testSpeed=8&rung=${presets[0]}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${base}/look/game.html?mission=${mission}&testSpeed=8&rung=${presets[0]}${process.env.GPUTIME ? '&gputime' : ''}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
   await page.keyboard.press(']');
   report.struck = await page.evaluate(async types => {
@@ -79,6 +82,13 @@ try {
   }, TYPES);
   await page.keyboard.press('[');
   await page.evaluate(() => window.__strike.lookAtLead());
+  // (The shelf held drawing every frame, a busy wave's case, unless SHELF=natural: it otherwise draws only when something
+  // on it changes, and a run's shelf cost hung on the battle's moment. The sun's shadow maps marked changed every frame,
+  // as presetGpu.mjs does, when SHADOWS=1.)
+  report.shelf = process.env.SHELF === 'natural' ? 'natural' : 'every frame';
+  if (report.shelf !== 'natural') await page.evaluate(() => window.__strike.holdShelfDrawing(true));
+  report.shadowsEveryFrame = !!process.env.SHADOWS;
+  if (report.shadowsEveryFrame) await page.evaluate(async () => { const { markShadowsChanged } = await import('/src/render/core/shadowWatch.ts'); const each = () => { markShadowsChanged(); requestAnimationFrame(each); }; each(); });
   report.adapter = await page.evaluate(async () => { const a = await navigator.gpu?.requestAdapter(); return a ? [a.info?.vendor, a.info?.architecture].filter(Boolean).join(' ') : null; });
   const presetsOf = await page.evaluate(async () => (await import('/src/render/core/quality.ts')).RUNGS.map(r => { const o = { ...r }; delete o.name; return o; }));
   for (const k of presets) {

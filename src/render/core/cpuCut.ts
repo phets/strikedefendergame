@@ -25,3 +25,15 @@ export function setCpuCut(on: boolean): void {
   isCut = on;
   for (const follow of followers) follow(on);
 }
+
+/** Whether the unit shelf is drawn every frame (the measures' hold: a busy wave's case, every run alike). */
+let isShelfHeld = false;
+
+/** Whether the unit shelf is held drawing every frame (shelf.ts). */
+export const isShelfDrawnAlways = (): boolean => isShelfHeld;
+
+/** The measures' hold: the unit shelf drawn every frame, whatever moves on it (`__strike.holdShelfDrawing`; the shelf
+ * otherwise draws only when something on it changes, so a run's shelf cost hung on the battle's moment). Never play. */
+export function holdShelfDrawing(on: boolean): void {
+  isShelfHeld = on;
+}

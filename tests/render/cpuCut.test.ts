@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { followCpuCut, isCpuCut, setCpuCut } from '../../src/render/core/cpuCut';
+import { followCpuCut, holdShelfDrawing, isCpuCut, isShelfDrawnAlways, setCpuCut } from '../../src/render/core/cpuCut';
 import { pipBoard } from '../../src/ui/shelf/shelfPips';
 import { mergeStill, stillMeshesOf } from '../../src/ui/shelf/stillMerge';
 
@@ -33,6 +33,14 @@ describe('the CPU cut', () => {
     setCpuCut(false);
     setCpuCut(true);
     expect(seen).toEqual([true, false, true]);
+  });
+
+  it('holds the shelf drawing every frame only while the measures ask', () => {
+    expect(isShelfDrawnAlways()).toBe(false);
+    holdShelfDrawing(true);
+    expect(isShelfDrawnAlways()).toBe(true);
+    holdShelfDrawing(false);
+    expect(isShelfDrawnAlways()).toBe(false);
   });
 
   it('draws the shown pips as two instanced meshes, lit and dark, the pips themselves on a layer no camera draws', () => {
