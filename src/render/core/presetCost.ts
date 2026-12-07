@@ -12,7 +12,7 @@ import type { Rung } from './quality';
 
 /** The GPU's work a frame with every pixel of 3840x2160 drawn (1920x1080 at DPR 2), ms, by part: what turning each off
  * saved (the full look paced 16.6 ms there). */
-export const GPU_MS_4K = {
+const GPU_MS_4K = {
   /** Everything no setting turns off: the world's shading, the post chain, the marks. */
   base: 2.55,
   /** The patch's full ground everywhere (PLAIN GROUND saved 7.0); with BAKED FAR only near the camera (it saved 6.85). */
@@ -31,7 +31,7 @@ export const GPU_MS_4K = {
 
 /** The CPU's work a frame, ms (1920x1080 with hiDpi off, where the 5080 waits on the CPU): the rest, and the sun's four
  * shadow cascades drawn again every frame (SHADOWS and SHADOWS ONCE both saved 3.4 to 3.9 at DPR 1). */
-export const CPU_MS = { base: 3.0, liveShadows: 3.5 } as const;
+const CPU_MS = { base: 3.0, liveShadows: 3.5 } as const;
 
 /** The share of 3840x2160's pixels a rung draws at 1920x1080 CSS on a screen of `dpr`. */
 export const pixelShareOf = (r: Rung, dpr: number): number => (((r.hiDpi ? dpr : Math.min(1, dpr)) * r.scale) / 2) ** 2;
