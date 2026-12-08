@@ -46,7 +46,7 @@ import type { Mission } from '../../rules/mission';
 import { EXAGGERATION } from './relief';
 import { loadTableKit } from './tableArt';
 import { createTableTree } from './tableTree';
-import { NEAR_PLANE, overview, setOverviewPitch } from './tableShots';
+import { NEAR_PLANE, overview } from './tableShots';
 import { createSeats } from './tableSeats';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
@@ -65,8 +65,6 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   const hook = installTableHook();
   const startedAtMs = performance.now(), root = mountRoot(host, gpu.canvas);
   const query = new URLSearchParams(location.search);
-  // (The overview's look down, deg, for the owner's comparison (tableShots.ts OVERVIEW); none: the old view.)
-  setOverviewPitch(query.has('tablePitch') ? Number(query.get('tablePitch')) : null);
   // The settings the player chose in the graphics panel (graphicsSettings.ts, kept in this browser), or the checks' ?rung.
   const rd = createTableRenderer(gpu, query);
   hook.rung = rd.heldAt ?? 0;
