@@ -42,8 +42,8 @@ The owner's pick of the title mock-ups ("T4 layout and font but larger, lighter,
   the lamp's `colorNode`: each lit point's ray to the lamp is met with the cut-out's plane and the picture read there,
   so the wood, a dossier or a rising map all take it. Light (`SHADE.dark` 0.5) and soft-edged.
 - **The focus pull** (`titleFocus.ts`, pure and tested): the picture holds three blurs in its red, green and blue
-  (`BLUR_PX` 9, 18, 40 px of 2400: at 60 the first frame showed nothing); one uniform slides from the widest to the focused one, one texture read a lit pixel. It starts the first
-  time the chooser is bare and takes `TITLE_PULL.s` (1.8 s, after 0.3 s), eased; once a page (`st.isTitlePulled`; a room
+  (`BLUR_PX` 9, 18, 40 px of 2400: at 60 the first frame showed nothing); one uniform slides from the widest to the
+  focused one, one texture read a lit pixel. It starts the first time the chooser is bare and takes `TITLE_PULL.s` (1.8 s, after 0.3 s), eased; once a page (`st.isTitlePulled`; a room
   rebuilt after a battle shows it sharp). `?titleFocus=off` turns it off. The title fades as a sand map rises
   (`titleShown`, gone by half way).
 - **The row is lower:** `chooserShot` moves the camera on by `CHOOSER_DROP_M` (0.25 m).
