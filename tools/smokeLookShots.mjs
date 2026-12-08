@@ -47,7 +47,7 @@ try {
     const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1']);
     await seedSave(page, save);
   }
-  await page.goto(lookFileUrl(file, `${direct ? `mission=${mission}` : ''}${process.env.SMOKE_QUERY ? `&${process.env.SMOKE_QUERY}` : ""}`), { waitUntil: 'load', timeout: 180000 });
+  await page.goto(lookFileUrl(file, `table&${direct ? `mission=${mission}` : ''}${process.env.SMOKE_QUERY ? `&${process.env.SMOKE_QUERY}` : ""}`), { waitUntil: 'load', timeout: 180000 });
   if (!direct) {
     await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
     await page.evaluate(m => window.__table.pick(m), mission);

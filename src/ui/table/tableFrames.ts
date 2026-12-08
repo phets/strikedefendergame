@@ -34,7 +34,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     const room = st.room, pipeline = p.rd.pipeline;
     if (!room || !pipeline) return;
     st.nowS = clock();
-    p.rig.place(st.busy, st.view === 'table');
+    p.rig.place(st.busy, true);
     showBuild();
     // (Every chapter's table moves as the one in focus does: its tanks, its turning models.)
     p.seats.update();
@@ -45,7 +45,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     p.world.ask();
     p.world.follow();
     p.world.render(() => p.rd.asTable(() => pipeline.render()));
-    p.hitLayer.place(camera, st.busy, st.view);
+    p.hitLayer.place(camera, st.busy || st.trip, st.view);
     p.rig.arriveIfDone();
   };
   /** Each frame's time from the last drawn one, ms (the pictures' measure: the page's own pace, nothing waited for). */

@@ -70,7 +70,7 @@ try {
     };
   });
   await seedSave(page, save);
-  await page.goto(`${origin}look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?table&${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   const mb = () => page.evaluate(() => ({ mb: Math.round((globalThis.__gpu?.bytes ?? 0) / 1e6), peakMb: Math.round((globalThis.__gpu?.peak ?? 0) / 1e6), rung: window.__look?.rung ?? null }));
   /** The battle running: its camera tilted to the horizon, held paused, pictured as `name`. */

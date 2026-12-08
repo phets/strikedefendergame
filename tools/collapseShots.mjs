@@ -31,7 +31,7 @@ try {
   if (process.env.TABLE) {
     // (TABLE=1: the game's own way in, as smoke:owner takes it: the chapter's table, the first mission's world built
     // behind it and laid in, its warm-up behind the table given time, then Start.)
-    await page.goto(lookFileUrl(file, `${query}`), { waitUntil: 'load', timeout: 180000 });
+    await page.goto(lookFileUrl(file, `table&${query}`), { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction(() => window.__tableLaidAt !== undefined, null, { timeout: 300000, polling: 250 });
     report.world = await page.evaluate(() => ({ built: Number(document.body.dataset.worldMs), laid: Math.round(window.__tableLaidAt - window.__tableShownAt) }));
     await page.waitForTimeout(Number(process.env.TABLE_MS ?? 15000));

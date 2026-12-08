@@ -1,195 +1,136 @@
 /**
- * The map room (a video game's chapter screen; the owner's wish of 2026-11-27, the lead's notes on the mock-up): one
- * sand table a chapter, side by side along the bunker's back wall in the order of play, each under its own lamp hung on
- * a cord, a stencilled board on the wall above it.
+ * The endless table (a video game's chapter screen; the owner's "infinite table", 2026-12-08): no room round it, one
+ * wooden top running past every edge of the picture under one warm lamp, its pool falling off into the dark. On it:
  *
- * - **Open:** painted, its lamp lit, a faint haze in the lamp's cone.
- * - **Locked:** its relief under a dust sheet, its lamp off, a brass padlock on the table's edge, and on its board a red
- *   padlock with the stars got of those needed, lit.
- * - **To come** (no area yet): a dust sheet over a lump, a padlock, only its number on the board.
- * - **Unlocking** (`unlock`), the moment: the padlock springs and drops, the lamp catches (a tungsten red first, a
- *   stutter), the sheet is pulled off, the paint sweeps across the plaster, the board's padlock goes.
+ * - **The chooser:** a row of six manila dossiers, one per chapter (dossier.ts), the chapters to come sealed.
+ * - **A chapter's sand table** (tableScene.ts), each set in the table's middle, sunk under the top until its chapter is
+ *   chosen: then the dossiers slide off the frame's sides and it rises up through its slots (`slide`, `lift`; the
+ *   moves' numbers in chooser.ts). Going back, it sinks and the dossiers slide back in.
+ * - **Unlocking** (`unlock`), the moment, on the dossier: the seal cracks off, the print's grey lifts, the string is
+ *   pulled away, the label is inked (the beat: UNLOCK).
  *
- * The chapter in play is the full table (tableScene.ts), set on its seat's frame (`place`); the others are far tables,
- * relief and paint only (relief.ts), built after the room's first frame (`buildFar`). Round them the bunker:
- * a ceiling with beams, cable trays, a status board and a clock, a radio desk, filing cabinets, the situation map on
- * the end wall, a red lamp by the door (roomKit.ts). Pure picture: the screen (tableScreen.ts) owns the camera, the
- * presses and the time.
+ * Pure picture: the screen (tableScreen.ts) owns the camera, the presses and the time.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
 import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import type { Balance } from '../../rules/spec';
+import type { ChapterModel } from '../../game/outerModel';
 import type { Chapter } from '../../rules/chapter';
-import type { Mission } from '../../rules/mission';
-import type { StatusLine } from './roomKit';
 import { TABLE } from './tableScene';
-import { waitNextFrame } from './relief';
+import { bakedLook, waitNextFrame } from './relief';
 import { steadyShadowPass } from '../../render/core/steadyShadowPass';
-import { buildShell, guardStripe, SPACING_M } from './roomShell';
-import { ROOM_LAMP, lightRoom } from './roomLights';
-import { cagesAndExtinguisher, doorAndCrates, furnishBackWall, hangMap } from './roomFurniture';
-import { drawBoard, drawNeed, seatOf, type Built } from './roomSeat';
-import { createShadowLamp } from './shadowLamp';
-import { farTable } from './farTable';
-import { woodGrain } from './roomMaterials';
+import { lightRoom } from './roomLights';
+import { tableWood } from './roomMaterials';
+import { buildDossier, type Dossier } from './dossier';
+import { dossierPlaces, slotsOf, TRIP, type DossierPlace } from './chooser';
 
-/** The unlock's beat, s from its start: the padlock springs and drops, the lamp catches, the sheet comes off, the paint
- * sweeps, the board clears. */
-export const UNLOCK = { lock: [0.15, 0.8], lamp: [0.35, 1.45], sheet: [0.9, 1.9], paint: [1.5, 3.1], board: 3.2, end: 3.6 } as const;
+/** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
+const TOP_M = { w: 160, d: 90 } as const;
+/** The dark round the lamp's pool: the background's colour, and the fog's start and end, m from the camera. */
+const DARK = { color: 0x07080a, fogFrom: 9, fogTo: 30 } as const;
+/** The width of the seam a sand map rises through, m. */
+const SEAM_M = 0.012;
+/** How far the lamp sways either way along the table, m. */
+const SWAY_M = 0.023;
 
-/** A chapter's place in the room: its chapter (none: to come), its number, its name, its state, and toward a locked
+/** The unlock's beat, s from its start: the seal cracks off and lands, the print's grey lifts, the string is pulled
+ * away, the label is inked, the end. (Its names are the sound's cues: src/audio/unlock.ts.) */
+export const UNLOCK = { lock: [0.15, 0.8], lamp: [0.35, 1.45], sheet: [0.9, 1.9], board: 3.2, end: 3.6 } as const;
+
+/** A chapter's place on the chooser: its chapter (none: to come), its number, its name, its state, and toward a locked
  * one the stars got of those needed. */
 export interface Seat { chapter?: Chapter; n: number; name: string; state: 'open' | 'locked' | 'coming'; stars?: number; need?: number }
 
-/** The map room, built: its scene, and what the screen moves and reads. */
+/** The endless table, built: its scene, and what the screen moves and reads. */
 export interface Room {
   scene: THREE.Scene;
-  /** The lamps' haze, its own layer: drawn after the room's occlusion and added over it (in front of what it lights,
-   * as haze is; its cones in the occlusion's normals darkened or paled the wall behind them). */
-  haze: THREE.Scene;
-  /** Seat `k`'s middle along the room (x), m. */
-  x(k: number): number;
-  /** Over each seat's table, for its hit area in the room's view. */
-  hits: readonly THREE.Object3D[];
-  /** Builds the locked and coming seats' tables not built yet, or seat `k`'s alone (a relief's making is a long task:
-   * a chapter's is made from its whole area, so each is made only once its chapter is turned to, the start and the
-   * first chapter paying for none of the others', 2026-12-01). */
-  buildFar(k?: number): Promise<void>;
-  /** Every seat with nothing on it yet given a sheet over a lump (a chapter's own relief comes with buildFar). */
-  lumps(): Promise<void>;
-  /** Sets chapter table `g` (tableScene.ts) on seat `k`, as it stands in focus: every open chapter's table is there at
-   * once, so focusing one only moves the camera. A locked seat's is hidden under its sheet's relief until `reveal`. */
-  place(k: number, g: THREE.Group): void;
-  /** Seat `k`'s table shown in place of its locked relief (the unlock's end: the same relief, in the same place). */
-  reveal(k: number): void;
-  /** Seat `k`'s table in focus from time `t`, s: the shadow lamp handed over to it, the shadows faded out on the table
-   * left and in on this one (its light otherwise the same). */
-  focus(k: number, t: number): void;
-  /** Plays seat `k`'s unlocking from time `t`, s. */
+  /** The dossiers, by seat. */
+  dossiers: readonly Dossier[];
+  /** Sets chapter table `g` (tableScene.ts, its relief `reliefD` m deep) of seat `k` in the table's middle, sunk. */
+  place(k: number, g: THREE.Group, reliefD: number): void;
+  /** Seat `k`'s table risen `up` of the way (0 sunk and hidden, 1 up), every other one sunk; its slots open between. */
+  lift(k: number, up: number): void;
+  /** Each dossier slid `out[k]` of the way off the frame's side (0 on its place). */
+  slide(out: readonly number[]): void;
+  /** Every dossier drawn again for `seats` (their models in `models`). */
+  show(seats: readonly Seat[], models: Readonly<Record<string, ChapterModel>>): void;
+  /** Plays seat `k`'s unlocking on its dossier from time `t`, s. */
   unlock(k: number, t: number): void;
-  /** Writes the status board again. */
-  status(lines: readonly StatusLine[]): void;
-  /** Moves what moves at time `t`, s (the lamps' sway, the clock, an unlock). */
+  /** Moves what moves at time `t`, s (the lamp's sway, a refusal's shake, an unlocking). */
   update(t: number): void;
 }
 
-/** The map room for `seats` (the first the order of play's first; their chapters' missions in `missions`, laid over
- * the table `balance`), the full table's lamp casting shadows where `shadows`. */
-export async function buildRoom(seats: readonly Seat[], missions: Readonly<Record<string, Mission>>, balance: Balance, shadows: boolean, ktx2: KTX2Loader): Promise<Room> {
-  const haze = new THREE.Scene(), scene = new THREE.Scene(), n = seats.length, xOf = (k: number) => k * SPACING_M, end = xOf(n - 1) + 3.1, start = -3.2, span = end - start;
+/** A seat's model in `models` (none: a chapter to come). */
+const modelOf = (s: Seat, models: Readonly<Record<string, ChapterModel>>) => (s.chapter ? models[s.chapter.id] ?? null : null);
+
+/** The endless table for `seats` (their models in `models`), the lamp casting shadows where `shadows`, the prints' bakes
+ * read with `ktx2`. */
+export async function buildRoom(seats: readonly Seat[], models: Readonly<Record<string, ChapterModel>>, shadows: boolean, ktx2: KTX2Loader): Promise<Room> {
+  const scene = new THREE.Scene();
   // (Its shadow pass's material keeps its version: src/render/core/steadyShadowPass.ts.)
   steadyShadowPass(scene);
-  scene.background = new THREE.Color(0x07080a);
-  scene.fog = new THREE.Fog(0x07080a, 18, 42);
-  await buildShell(scene, ktx2, start, end, span);
-  cagesAndExtinguisher(scene, start, end);
-  guardStripe(scene, start, span);
-
-  const shadowSpot = lightRoom(scene, shadows, end);
-
+  scene.background = new THREE.Color(DARK.color);
+  scene.fog = new THREE.Fog(DARK.color, DARK.fogFrom, DARK.fogTo);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(TOP_M.w, TOP_M.d), tableWood());
+  top.rotation.x = -Math.PI / 2; top.position.y = TABLE.top; top.receiveShadow = true;
+  scene.add(top);
+  const lamp = lightRoom(scene, shadows);
   await waitNextFrame();
-  hangMap(scene, seats, end);
+  const places = dossierPlaces(seats.length), dossiers: Dossier[] = [];
+  for (const [k, s] of seats.entries()) {
+    const baked = s.chapter ? await bakedLook(s.chapter.area, ktx2) : null, place = places[k]!;
+    const d = buildDossier(s, modelOf(s, models), place.tabX, baked ? { map: baked.map, aspect: (baked.box.x1 - baked.box.x0) / (baked.box.y1 - baked.box.y0) } : null);
+    d.group.position.set(place.x, TABLE.top, place.z);
+    scene.add(d.group);
+    dossiers.push(d);
+    await waitNextFrame();
+  }
+  return roomOf(scene, lamp, dossiers, places);
+}
 
-  await waitNextFrame();
-  doorAndCrates(scene, seats, end);
-
-  await waitNextFrame();
-  const { clock, board } = furnishBackWall(scene, start, span, n, xOf);
-
-  await waitNextFrame();
-  // The seats.
-  const grain = woodGrain(), built: Built[] = [];
-  // (A frame drawn between seats, as between the room's other parts: built again behind the result, the room must not
-  // hold the page's frames.)
-  for (const [k, seat] of seats.entries()) { built.push(seatOf(seat, k, xOf, grain, scene, haze)); await waitNextFrame(); }
-  const shadow = createShadowLamp(shadowSpot, built);
-  /** The far tables' building, one call after another (buildFar). */
-  let farQueue: Promise<void> = Promise.resolve();
-  /** Each seat's chapter table, where one is set (place). */
-  const tables: (THREE.Group | null)[] = built.map(() => null);
-
-  const room: Room = {
-    scene, haze, x: xOf, hits: built.map(seatBuilt => seatBuilt.hit),
-    buildFar(k) {
-      // (One call at a time: a later call finds the tables an earlier one built, and builds only those still missing.)
-      farQueue = farQueue.then(async () => {
-        for (const [j, seatBuilt] of built.entries()) {
-          if ((k !== undefined && j !== k) || seatBuilt.seat.state === 'open') continue;
-          // (Built: a chapter's relief made, or a seat to come's lump.)
-          if (seatBuilt.seat.chapter ? seatBuilt.relief : seatBuilt.far.children.length) continue;
-          await farTable(seatBuilt, missions, balance, ktx2);
-        }
-      });
-      return farQueue;
-    },
-    lumps() {
-      farQueue = farQueue.then(async () => { for (const seatBuilt of built) if (!seatBuilt.far.children.length) await farTable(seatBuilt, missions, balance, ktx2, true); });
-      return farQueue;
-    },
-    place(k, g) {
-      const seatBuilt = built[k];
-      if (!seatBuilt) return;
-      tables[k]?.removeFromParent();
-      tables[k] = g;
-      g.position.x = xOf(k);
-      g.visible = seatBuilt.seat.state === 'open';
-      seatBuilt.far.visible = !g.visible;
+/** The room's moves over its `scene`, `lamp`, `dossiers` lying at `places`. */
+function roomOf(scene: THREE.Scene, lamp: THREE.SpotLight, dossiers: readonly Dossier[], places: readonly DossierPlace[]): Room {
+  /** Each seat's chapter table and its slots, where one is set (place). */
+  const tables = new Map<number, { g: THREE.Group; slots: THREE.Mesh[] }>();
+  const slotMaterial = new THREE.MeshBasicMaterial({ color: 0x030202, transparent: true, opacity: 0, depthWrite: false });
+  return {
+    scene, dossiers,
+    place(k, g, reliefD) {
+      tables.get(k)?.g.removeFromParent();
+      tables.get(k)?.slots.forEach(m => m.removeFromParent());
+      // (Each slot a dark seam round what rises, not a hole: the map comes up through the wood along it.)
+      const slots = slotsOf(reliefD).flatMap(q => [[0, -q.d / 2, q.w, SEAM_M], [0, q.d / 2, q.w, SEAM_M], [-q.w / 2, 0, SEAM_M, q.d], [q.w / 2, 0, SEAM_M, q.d]].map(([dx, dz, w, d]) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w!, d!), slotMaterial);
+        m.rotation.x = -Math.PI / 2; m.position.set(q.x + dx!, TABLE.top + 0.0008, q.z + dz!); m.visible = false;
+        scene.add(m);
+        return m;
+      }));
+      g.position.set(0, -TRIP.sinkM, 0); g.visible = false;
+      tables.set(k, { g, slots });
       scene.add(g);
     },
-    reveal(k) {
-      const seatBuilt = built[k], g = tables[k];
-      if (!seatBuilt || !g) return;
-      g.visible = true; seatBuilt.far.visible = false;
-    },
-    focus: (k, t) => shadow.focus(k, t),
-    unlock(k, t) { const seatBuilt = built[k]; if (seatBuilt && seatBuilt.seat.state === 'locked') seatBuilt.unlockAt = t; },
-    status: lines => board.show(lines),
-    update(t) {
-      clock.set(new Date());
-      for (const [k, seatBuilt] of built.entries()) {
-        seatBuilt.lampRig.rotation.z = Math.sin(t * 1.1 + k * 1.7) * 0.012; seatBuilt.lampRig.rotation.x = Math.sin(t * 0.8 + 1 + k) * 0.008;
-        if (seatBuilt.unlockAt >= 0) unlocking(k, seatBuilt, t - seatBuilt.unlockAt);
+    lift(k, up) {
+      for (const [j, t] of tables) {
+        const u = j === k ? Math.min(1, Math.max(0, up)) : 0;
+        t.g.position.y = -TRIP.sinkM * (1 - u); t.g.visible = u > 0;
+        t.slots.forEach(m => { m.visible = u > 0 && u < 1; });
+        // (The seams open as the move starts and close as it ends: no hard dark edge at either end.)
+        if (j === k) slotMaterial.opacity = Math.min(0.9, u * 6, (1 - u) * 6);
       }
-      shadow.update(t);
+    },
+    slide(out) {
+      dossiers.forEach((d, k) => {
+        const place = places[k]!, u = Math.min(1, Math.max(0, out[k] ?? 0));
+        d.group.position.x = place.x + place.side * TRIP.slideM * u;
+        d.group.visible = u < 1;
+      });
+    },
+    show(seats, models) { seats.forEach((s, k) => dossiers[k]?.show(s, modelOf(s, models))); },
+    unlock(k, t) { dossiers[k]?.unlock(t, UNLOCK); },
+    update(t) {
+      lamp.position.x = Math.sin(t * 1.1) * SWAY_M;
+      for (const d of dossiers) d.update(t);
     },
   };
-
-  /** Seat `seatBuilt` (the `k`-th) `u` s into its unlocking. */
-  function unlocking(k: number, seatBuilt: Built, u: number): void {
-    const into = (span: readonly [number, number]) => Math.min(1, Math.max(0, (u - span[0]) / (span[1] - span[0])));
-    // The padlock: its shackle springs, then it drops to the floor and lies there.
-    if (seatBuilt.lock) {
-      const spring = into([UNLOCK.lock[0], UNLOCK.lock[0] + 0.12]), drop = into([UNLOCK.lock[0] + 0.2, UNLOCK.lock[1]]);
-      (seatBuilt.lock.children[2] as THREE.Mesh).position.y = -0.105 + 0.03 * spring;
-      // (To the floor: its body's foot 0.3 m under its top, drawn half as large again.)
-      seatBuilt.lock.position.y = TABLE.top - 0.01 - (TABLE.top - 0.31) * drop * drop;
-      seatBuilt.lock.rotation.z = 1.2 * drop; seatBuilt.lock.rotation.x = 0.4 * drop;
-    }
-    // The lamp: a tungsten red first, full in about a second, a stutter as it catches.
-    const warm = into(UNLOCK.lamp), stutter = u > UNLOCK.lamp[0] && u < UNLOCK.lamp[0] + 0.4 ? (Math.sin(u * 60) > 0.2 ? 1 : 0.3) : 1, w = warm * stutter;
-    const power = ROOM_LAMP.power * warm * warm * stutter;
-    if (k === shadow.fullAt) shadowSpot.intensity = power; else seatBuilt.spot.intensity = power;
-    seatBuilt.bulb.color.setRGB(0.05 + 3.95 * w, 0.045 + 3.555 * warm ** 1.8 * stutter, 0.04 + 2.96 * warm ** 2.6 * stutter);
-    seatBuilt.haze.value = warm * warm * stutter;
-    seatBuilt.cone.visible = seatBuilt.haze.value > 0.01;
-    // The sheet pulled off toward the wall, lifting, then gone.
-    if (seatBuilt.sheet) {
-      const off = into(UNLOCK.sheet), e = off * off;
-      seatBuilt.sheet.position.set(0, 0.3 * Math.sin(Math.PI * off), -1.6 * e);
-      seatBuilt.sheet.rotation.x = -0.5 * e;
-      seatBuilt.sheet.visible = off < 1;
-    }
-    // The paint swept across the plaster.
-    if (seatBuilt.edge) seatBuilt.edge.value = -0.4 + 1.7 * into(UNLOCK.paint);
-    // The board: open now, its padlock and figures gone.
-    if (u >= UNLOCK.board && seatBuilt.seat.state === 'locked') {
-      seatBuilt.seat = { ...seatBuilt.seat, state: 'open' };
-      seatBuilt.board.redraw(p => drawBoard(p, seatBuilt.seat)); seatBuilt.glow.redraw(p => drawNeed(p, seatBuilt.seat));
-    }
-    if (u >= UNLOCK.end) seatBuilt.unlockAt = -1;
-  }
-
-  return room;
 }

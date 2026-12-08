@@ -1,6 +1,6 @@
 /**
- * The chapter screen's camera views (a video game's map room of sand tables, tableScreen.ts): over the whole table, a
- * mission's flag, the battle's camera on the table, the room and a seat in it; and the ease the camera moves with.
+ * The chapter screen's camera views (a video game's endless table, tableScreen.ts): over the whole table, a mission's
+ * sign, the battle's camera on the table, the chooser; and the ease the camera moves with.
  * Pure: each takes what it looks at as its arguments.
  *
  * @module
@@ -8,9 +8,8 @@
 import * as THREE from 'three/webgpu';
 import type { CameraState } from '../../contract/snapshot';
 import { EXAGGERATION } from './relief';
-import type { Room } from './room';
 import { TABLE, type TableScene } from './tableScene';
-import { SHELF } from './tableShelf';
+import { matWidth, SHELF, shelfRow } from './tableShelf';
 import { CHAPTER_CARD } from './chapterCard';
 import { FAN } from './flagFan';
 
@@ -19,8 +18,6 @@ export interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
 
 /** The battle's field of view (src/render/view.ts), deg. */
 export const BATTLE_FOV = 35;
-/** How long the camera takes to and from the room, s. */
-export const ROOM_S = 2.0;
 
 /** The room camera's near plane, m: `share` of its height over the model's highest ground (TABLE.top + `model`),
  * between `least` (the dive's end, at the model's ground) and `most`. */
@@ -85,13 +82,13 @@ export function overview(aspect: number, x: number, size: OverviewFrame = FRAME_
 /** What the overview keeps in its frame, m (the table's own frame, tableScene.ts): the shelf's felt's front corners,
  * the chapter card's top, the units' tops, the relief's plinth with its highest ground, and the signs' tops. */
 function framePoints(size: OverviewFrame): THREE.Vector3[] {
-  const feltX0 = SHELF.cardX - CHAPTER_CARD.wM / 2 - 0.1, feltX1 = SHELF.x1 + 0.1, front = SHELF.z + 0.26, y = TABLE.top + 0.024;
+  const row = shelfRow(matWidth(TABLE.relief), 9), feltX0 = -matWidth(TABLE.relief) / 2, feltX1 = -feltX0, front = SHELF.z + 0.26, y = TABLE.top + 0.024;
   const near = TABLE.reliefZ + size.d / 2 + 0.04, far = TABLE.reliefZ - size.d / 2 - 0.04, hx = TABLE.relief / 2 + 0.04, ground = TABLE.top + 0.03 + size.top;
   const v = (a: number, b: number, c: number) => new THREE.Vector3(a, b, c);
   return [
     v(feltX0, y, front), v(feltX1, y, front),
-    v(SHELF.cardX - CHAPTER_CARD.wM / 2, TABLE.top + 0.18, SHELF.z - 0.06), v(SHELF.cardX + CHAPTER_CARD.wM / 2, TABLE.top + 0.18, SHELF.z - 0.06),
-    v(SHELF.x0, y + 0.18, SHELF.z - 0.1), v(SHELF.x1, y + 0.18, SHELF.z - 0.1),
+    v(row.cardX - CHAPTER_CARD.wM / 2, TABLE.top + 0.18, SHELF.z - 0.06), v(row.cardX + CHAPTER_CARD.wM / 2, TABLE.top + 0.18, SHELF.z - 0.06),
+    v(row.standX[0]!, y + 0.18, SHELF.z - 0.1), v(row.standX[8]!, y + 0.18, SHELF.z - 0.1),
     v(-hx, TABLE.top + 0.03, near), v(hx, TABLE.top + 0.03, near), v(-hx, TABLE.top + 0.03, far), v(hx, TABLE.top + 0.03, far),
     v(-hx, ground, far), v(hx, ground, far), ...size.signs,
   ];
@@ -131,18 +128,6 @@ export function focusOf(scene: TableScene, id: string, aspect = 16 / 9): Shot {
   return { pos: look.clone().add(new THREE.Vector3(-0.08, 0.62, 0.78).normalize().multiplyScalar(dist)), look, fov: 40 };
 }
 
-/** The room's view: down the row of tables from its near end, the first table near, the rest going into the room, the
- * boards over them (a narrower screen stands back). */
-export function roomShot(room: Pick<Room, 'x'>, n: number, aspect: number): Shot {
-  const mid = room.x(n - 1) / 2, back = Math.max(1, 1.78 / aspect);
-  // (From beside the first table, looking down the row: the near tables fill the frame's foot, the rest and the end
-  // wall's map close it; no empty floor.)
-  return { pos: new THREE.Vector3(room.x(0) - 4.6 * back, 3.4, 3.9 * back), look: new THREE.Vector3(mid + 2.2, 1.15, -1.1), fov: 46 };
-}
-
-/** The look at seat `k`'s table from the room (a locked one under its sheet, its board over it); `near` closer, for the
- * end of the unlock's push-in. */
-export function seatShot(room: Pick<Room, 'x'>, k: number, near = false): Shot {
-  const x = room.x(k);
-  return near ? { pos: new THREE.Vector3(x - 0.7, 2.75, 3.7), look: new THREE.Vector3(x, 1.45, -1.2), fov: 44 } : { pos: new THREE.Vector3(x - 0.9, 2.6, 3.9), look: new THREE.Vector3(x, 1.25, -0.9), fov: 44 };
-}
+/** The chooser's view: the overview's look, moved along to the table's middle (the overview leans toward the chapter
+ * card), the row of dossiers across it. */
+export const chooserShot = (aspect: number): Shot => overview(aspect, -overview(aspect, 0).look.x);

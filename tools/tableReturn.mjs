@@ -38,7 +38,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => fails.push(`page error: ${e}`));
   await seedSave(page, save);
-  await page.goto(`${origin}look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?table&${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   /** Mission `id` picked and its world laid into the table; the table pictured as `name`. */
   const laid = async (id, name) => {

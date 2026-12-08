@@ -15,8 +15,11 @@ export interface StrikeEvents {
   'strike:refused': undefined;
   /** A unit seated on the shelf as it reloads: the seat's latch sounds. */
   'strike:seat': undefined;
-  /** A chapter unlocked on the table: which, and the beat of its lock, lamp, sheet and board (room.ts UNLOCK), s. */
+  /** A chapter unlocked on the chooser: which, and the beat of its seal, print, string and label (room.ts UNLOCK), s. */
   'strike:unlock': { chapter: string | null; beat: { lock: readonly [number, number]; lamp: readonly [number, number]; sheet: readonly [number, number]; board: number } };
+  /** A chapter's sand map rising out of the endless table (its dossier chosen) or sinking back into it (to the
+   * chooser): the table's mechanism sounds. */
+  'strike:table': { move: 'rise' | 'sink' };
   /** A part of the stopwatch pressed, or the countdown's tick with the seconds left. */
   'strike:watch': { part: string; seconds?: number };
 }

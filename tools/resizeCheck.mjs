@@ -27,7 +27,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => fails.push(`page error: ${e}`));
   await seedSave(page, save);
-  await page.goto(`${origin}look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?table&${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   /** The battle's first frames after a dive resized to `size` `afterMs` into it: its canvas and camera against the window. */
   const judge = async (name, size) => {

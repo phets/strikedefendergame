@@ -135,6 +135,10 @@ try {
   const prof = process.env.SMOKE_PROFILE ? await page.context().newCDPSession(page) : null;
   if (prof) { await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: 2000 }); await prof.send('Profiler.start'); }
   await seen(page, 'chapter');
+  // The first screen is the chooser (the owner's "infinite table"): the first chapter's dossier pressed, its sand map
+  // risen out of the table.
+  await page.click('[data-chapter="0"]', { force: true });
+  await page.waitForFunction(() => window.__table?.view === 'table', null, { timeout: 30000 });
   // The first mission's world, built behind the table (src/game/worldBuild.ts): the start waits for it, never a loading
   // screen; its time reported.
   await page.waitForFunction(() => document.body.dataset.world, null, { timeout: 180000 });

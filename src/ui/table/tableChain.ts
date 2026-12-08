@@ -1,6 +1,6 @@
 /**
- * The chapter screen's post chain (a video game's map room of sand tables, tableScreen.ts): the room's pass, the lamps'
- * haze, the world laid into the table's relief and lit by the lamp, ambient occlusion where the rung has it, the
+ * The chapter screen's post chain (a video game's endless table of sand tables, tableScreen.ts): the table's pass, the
+ * world laid into the table's relief and lit by the lamp, ambient occlusion where the rung has it, the
  * upgrade tree's focus blur, the look's grade and tilt-shift, then FXAA. Graph building only: what it draws each frame
  * moves through the shared uniforms (tableUniforms.ts).
  *
@@ -25,12 +25,12 @@ const LIGHT_MAX = 2.5;
 /** The least albedo luminance the lamp's light is read against (the darkest paint: water, woods). */
 const LIGHT_FLOOR = 0.08;
 
-/** What the chain is built from: the page's renderer, the room (its scene and its lamps' haze) and its camera, the
+/** What the chain is built from: the page's renderer, the endless table (its scene) and its camera, the
  * world's stand-in scene and camera (the world laid in later by swapping the world pass's scene), whether the rung has
  * ambient occlusion, and whether the world's pass draws this frame. */
 interface ChainParts {
   renderer: THREE.Renderer;
-  room: Pick<Room, 'scene' | 'haze'>;
+  room: Pick<Room, 'scene'>;
   camera: THREE.PerspectiveCamera;
   worldHolder: THREE.Scene;
   worldCamera: THREE.PerspectiveCamera;
@@ -57,9 +57,8 @@ export function buildChain(p: ChainParts): TableChain {
   // The look's grade over the room; ambient occlusion where the rung has it (the battle's ladder: the strong
   // machines), so the furniture, the models and the sheets sit in the room: half resolution, 8 samples, reaching
   // 0.6 m, at 70 %.
-  // The lamps' haze drawn on its own and added over the room (room.ts `haze`).
-  const lit = scenePass.getTextureNode('output').rgb, roomDepth = scenePass.getTextureNode('depth'), hazePass = pass(room.haze, camera), haze = hazePass.getTextureNode('output').rgb;
-  const passes: { dispose(): void }[] = [hazePass];
+  const lit = scenePass.getTextureNode('output').rgb, roomDepth = scenePass.getTextureNode('depth');
+  const passes: { dispose(): void }[] = [];
   // (The surfaces' own colour beside the lit picture: the world laid on the relief takes the lamp's light from it, the
   // lit relief over its colour, so laying a world in changes nothing the room draws.)
   scenePass.setMRT(mrt(p.hasAo ? { output, normal: normalView, albedo: diffuseColor } : { output, albedo: diffuseColor }));
@@ -68,7 +67,7 @@ export function buildChain(p: ChainParts): TableChain {
   const worldPass = pass(p.worldHolder, p.worldCamera, { samples: 0 });
   // (Drawn only on a frame that asks for it (worldDue): the table's camera stands still most of the time, and the
   // world drawn again each frame cost about 16 ms on the 5080, half the table's frames over 16.6 ms. Its last
-  // picture stays in its targets; the room, the flags, the rings and the lamp's haze, drawn by the other passes,
+  // picture stays in its targets; the table, the flags and the rings, drawn by the other passes,
   // move every frame.)
   const own = worldPass.getUpdateBeforeType.bind(worldPass);
   worldPass.getUpdateBeforeType = () => (p.isWorldDue() ? own() : 'none');
@@ -110,7 +109,7 @@ export function buildChain(p: ChainParts): TableChain {
   const planes = scenePass as unknown as { _cameraNear: THREE.Node<'float'>; _cameraFar: THREE.Node<'float'> };
   const focused = focusBlur(seen, scenePass.getTextureNode('depth'), planes._cameraNear, planes._cameraFar);
   passes.push(focused.texture);
-  const aa = fxaa(convertToTexture(lookGrade(vec4(graded(focused.node.add(haze.mul(LAMP_SHARE))), 1), TABLE_BLUR), null, null, { depthBuffer: false }));
+  const aa = fxaa(convertToTexture(lookGrade(vec4(graded(focused.node), 1), TABLE_BLUR), null, null, { depthBuffer: false }));
   // (FXAA reads its input from a render target of its own: freed with the rest, as it kept two textures a trip.)
   passes.push({ dispose: () => (aa as unknown as { textureNode: { dispose(): void } }).textureNode.dispose() });
   pipeline.outputNode = aa as unknown as THREE.Node;
