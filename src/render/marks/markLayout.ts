@@ -20,3 +20,8 @@ export const ANCHORS = 64;
 export const HEIGHTS = 512;
 /** The ground's field a side (the drop's warm and cold ground: near a free roof or not). */
 export const FIELD = 256;
+
+/** Whether the ground point `p` (m), and `reach` m round it, lies within the ground's box (x0, y0, size, m): the ground's
+ * shapes are drawn only there (its tiles); past it a mark is laid on the screen instead. */
+export const isOnGround = (box: { x0: number; y0: number; size: number }, p: { x: number; y: number }, reach = 0): boolean =>
+  p.x - reach >= box.x0 && p.y - reach >= box.y0 && p.x + reach < box.x0 + box.size && p.y + reach < box.y0 + box.size;

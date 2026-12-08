@@ -22,7 +22,8 @@ export function markRecorder(): { layer: MarkLayer; drawn: Drawn[] } {
       return undefined;
     },
   });
-  const layer = { ground: space('ground'), screen: space('screen'), begin: () => { drawn.length = 0; }, anchorAt: () => -1 } as unknown as MarkLayer;
+  // (Its ground everywhere: every ground mark laid on it, none put on the screen for want of room.)
+  const layer = { ground: space('ground'), screen: space('screen'), begin: () => { drawn.length = 0; }, anchorAt: () => -1, gpu: { box: { x0: -1e7, y0: -1e7, size: 2e7 } } } as unknown as MarkLayer;
   return { layer, drawn };
 }
 

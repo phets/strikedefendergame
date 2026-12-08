@@ -11,9 +11,10 @@ import type { Balance } from '../src/rules/spec';
 import { routeOf } from '../src/rules/road';
 import { columnsOf } from '../src/game/columns';
 import { columnAimOf, isInside, signThreatOf, watchBox } from '../src/game/aimView';
-import { createColumnMarker } from '../src/ui/columnMarks';
+import { BULLSEYE_RINGS, createColumnMarker } from '../src/ui/columnMarks';
 import { createThreatSign } from '../src/ui/threatSign';
 import { KIND, TEXELS, markLayer } from '../src/render/marks/markLayer';
+import { isOnGround } from '../src/render/marks/markLayout';
 import { CELL, emptyAtlas, fillAtlas } from '../src/render/marks/faces';
 import { runFor } from './support/battle';
 
@@ -89,11 +90,60 @@ describe('the marks a frame adds', () => {
     layer.begin(); marker.draw(layer, view, cols, aim, inks, 0); layer.end(camera(), 1280, 720);
     layer.begin(); marker.draw(layer, view, cols, aim, inks, 500); layer.end(camera(), 1280, 720);
     const kinds = kindsOf(layer, 200);
-    // (No silhouettes in this atlas: each ghost a disc in its place; the head's count a diamond with its digit.)
+    // (Each ghost a bullseye of discs on the ground; the head's count a diamond with its digit.)
     expect(kinds.filter(k => k === KIND.disc).length).toBeGreaterThan(0);
     expect(kinds).toContain(KIND.glyph);
     expect(kinds.filter(k => k === KIND.segment).length).toBeGreaterThan(10);
     expect(marker.inS()).toBe(10);
+  });
+
+  it('each ghost a flat bullseye on the ground, as wide as a ghost, its border and centre in its threat\'s colour', () => {
+    const s = battle(), layer = markLayer({ x0: 0, y0: -3200, size: 6400 }), cols = columnsOf(s, B, 10), head = cols[0]!.at(cols[0]!.vehicles[0]!.thenAlong);
+    const aim = { inside: (p: { x: number; y: number }) => Math.hypot(p.x - head.x, p.y - head.y) < 30, centre: head, length: 200, inS: 10 }, marker = createColumnMarker();
+    const discs: { at: { x: number; y: number }; r: number; rgb: string; whole?: boolean }[] = [], disc = layer.ground.disc;
+    layer.ground.disc = (at, r, ink) => { discs.push({ at, r, rgb: ink.rgb, whole: ink.whole }); disc(at, r, ink); };
+    // (Out, then come under the call, then its pop over: the frame at 1000 ms has each at its own size.)
+    for (const now of [0, 500, 1000]) { discs.length = 0; layer.begin(); marker.draw(layer, view, cols, aim, inks, now); layer.end(camera(), 1280, 720); }
+    expect(discs.length % BULLSEYE_RINGS.length).toBe(0);
+    expect(discs.length).toBeGreaterThan(0);
+    // (Whole: over trees and roofs, as the standing silhouettes were.)
+    expect(discs.every(d => d.whole)).toBe(true);
+    const borders = new Set<string>();
+    for (let k = 0; k < discs.length; k += BULLSEYE_RINGS.length) {
+      const one = discs.slice(k, k + BULLSEYE_RINGS.length);
+      // (One place, outside in, the outermost as wide as a ghost: 40 px at 1080 high, 26.7 at this view's 720, 1 m a px.)
+      expect(new Set(one.map(d => `${d.at.x},${d.at.y}`)).size).toBe(1);
+      expect(one[0]!.r).toBeCloseTo((40 * 720) / 1080 / 2, 6);
+      for (let j = 1; j < one.length; j++) expect(one[j]!.r).toBeLessThan(one[j - 1]!.r);
+      // (Border, white, dark, white, centre, white dot: the border and the centre in one colour, the threat's.)
+      const [border, w1, dark, w2, centre, dot] = one.map(d => d.rgb);
+      expect(centre).toBe(border);
+      expect(w1).toBe(w2);
+      expect(dot).toBe(w1);
+      expect(dark).not.toBe(w1);
+      expect(border).not.toBe(w1);
+      borders.add(border!);
+    }
+    // (Armour's red, an AAA gun's amber, a SAM's violet: nothing else.)
+    for (const b of borders) expect(['225,35,20', inks.gun, inks.missile]).toContain(b);
+  });
+
+  it('past the layer\'s ground (an entry far from the patch) each ring the ground\'s circle filled on the screen', () => {
+    expect(isOnGround({ x0: 0, y0: 0, size: 100 }, { x: 50, y: 50 }, 10)).toBe(true);
+    expect(isOnGround({ x0: 0, y0: 0, size: 100 }, { x: 95, y: 50 }, 10)).toBe(false);
+    expect(isOnGround({ x0: 0, y0: 0, size: 100 }, { x: -1, y: 50 })).toBe(false);
+    const s = battle(), cols = columnsOf(s, B, 10), head = cols[0]!.at(cols[0]!.vehicles[0]!.thenAlong);
+    const aim = { inside: (p: { x: number; y: number }) => Math.hypot(p.x - head.x, p.y - head.y) < 30, centre: head, length: 200, inS: 10 }, marker = createColumnMarker();
+    // (A ground box far from the road: none of the column on it.)
+    const layer = markLayer({ x0: -9000, y0: -9000, size: 1000 });
+    let discs = 0, polygons = 0;
+    const disc = layer.ground.disc, polygon = layer.screen.polygon;
+    layer.ground.disc = (at, r, ink) => { discs++; disc(at, r, ink); };
+    layer.screen.polygon = (pts, ink, anchor) => { polygons++; expect(pts).toHaveLength(12); polygon(pts, ink, anchor); };
+    for (const now of [0, 500, 1000]) { discs = polygons = 0; layer.begin(); marker.draw(layer, view, cols, aim, inks, now); layer.end(camera(), 1280, 720); }
+    expect(discs).toBe(0);
+    expect(polygons).toBeGreaterThan(0);
+    expect(polygons % BULLSEYE_RINGS.length).toBe(0);
   });
 
   it('the "!" over a pass under fire: a dark disc, a rim split by the shares, the sign; gone when the loss is', () => {

@@ -7,8 +7,10 @@
  * - **Drawing** (an asset picked and the pointer over the map, pressed or not): for each column whose head will be near
  *   the pattern, the time strip on its road from its tail now to its head's place at T (the rules' forecast,
  *   src/game/columns.ts), thin and quiet, the path to the ghosts; the chevrons run out along it and flow to the head's
- *   ghost; at each vehicle's place at T its ghost, its own side-on silhouette, solid in its threat's colour with a
- *   light rim and a dark drop, over the call's pattern (drawn in the world before it: src/ui/callMarks.ts), at full strength and popping when the
+ *   ghost; at each vehicle's place at T its ghost, a bullseye painted flat on the ground (the owner's mock-up of
+ *   2026-12-08, in place of a side-on silhouette standing up): a border ring in its threat's colour (armour red, AAA
+ *   amber, SAM violet, as on the shelf), white, a dark ring, white, a centre in the border's colour, a white dot; over
+ *   the call's pattern (drawn in the world before it: src/ui/callMarks.ts), at full strength and popping when the
  *   pattern will hit it there, a little quieter when not; ghosts closer than their width merge into one with a
  *   count; the head's ghost carries the column's count; a column that stops before T ends at a bar across its road.
  *   Columns far from the pattern keep their chevrons only, dimmed.
@@ -20,6 +22,7 @@ import type { MarkLayer, Pt } from '../render/marks/markLayer';
 import type { Column, ColumnVehicle } from '../game/columns';
 import type { XY } from '../rules/pattern';
 import { easeOutCubic } from './easing';
+import { isOnGround } from '../render/marks/markLayout';
 
 /** What the marks need of the view. */
 interface ColumnContext {
@@ -42,10 +45,34 @@ const CHEVRON = { px: 9, gap: 7, from: 4, count: 3, every: 12, flowS: 0.6, outMs
 /** The strip: its width (m), its least width (px), its strength at the vehicles and at the ghosts: quiet, the path to
  * the ghosts (the ghosts are the loudest thing while drawing). */
 const STRIP = { metres: 3, px: 2.5, from: 0.06, to: 0.3 } as const;
-/** The ghosts: length at 1080 px of screen height and least (px; at least 22 at 1366 × 768); closer than
- * `merge` of their length they merge; the pop (scale, ms) and its ring (px, ms); a ghost outside the call's strength;
- * its light rim and its dark drop (px grown, the drop's fall, px). */
-const GHOST = { px: 40, least: 26, merge: 0.8, popScale: 1.35, popMs: 220, ringPx: 22, ringMs: 300, outside: 0.72, rim: 1, rimRgb: '238,242,246', rimAlpha: 0.55, drop: 2.5, fall: 2, red: '225,35,20' } as const;
+/** The ghosts: size at 1080 px of screen height and least (px; at least 26 at 1366 × 768: the bullseye's width, the
+ * side-on silhouette's it took the place of); closer than `merge` of it they merge; the pop (scale, ms) and its ring
+ * (px past the edge, ms); a ghost outside the call's strength; armour's red. */
+const GHOST = { px: 40, least: 26, merge: 0.8, popScale: 1.35, popMs: 220, ringPx: 22, ringMs: 300, outside: 0.72, red: '225,35,20' } as const;
+/** The bullseye's light and dark (the white rings and the dot, the dark ring). */
+const BULLSEYE = { light: '246,244,238', dark: '26,24,22' } as const;
+
+/** A ghost's bullseye as discs laid one over the next, outside in (radius, its share of the whole; ink, 'border' the
+ * ghost's threat colour): a border ring, white, a dark ring, white, a centre in the border's colour, a small white dot. */
+export const BULLSEYE_RINGS: readonly { r: number; ink: 'border' | 'light' | 'dark' }[] = [
+  { r: 1, ink: 'border' }, { r: 0.78, ink: 'light' }, { r: 0.64, ink: 'dark' }, { r: 0.5, ink: 'light' }, { r: 0.36, ink: 'border' }, { r: 0.1, ink: 'light' },
+];
+
+/** Points round a ring laid on the screen where the layer's ground has no room (past its box). */
+const RING_POINTS = 12;
+
+/** `rgb` (the ghost's threat colour) as a bullseye on the ground: discs centred on `at` (m), `radius` m, outside in,
+ * whole (over trees and roofs, as the standing silhouettes were). Past the layer's ground (an entry far from the
+ * patch) each ring is the ground's circle as the screen sees it, filled on the screen: still lying flat. */
+function bullseye(layer: MarkLayer, c: Pick<ColumnContext, 'project' | 'heightAt'>, at: Pt, radius: number, rgb: string, alpha: number): void {
+  const onGround = isOnGround(layer.gpu.box, at, radius);
+  for (const ring of BULLSEYE_RINGS) {
+    const ink = { rgb: ring.ink === 'border' ? rgb : BULLSEYE[ring.ink], alpha, whole: true, keep: true }, r = radius * ring.r;
+    if (onGround) { layer.ground.disc(at, r, ink); continue; }
+    const pts = Array.from({ length: RING_POINTS }, (_, k) => { const a = (2 * Math.PI * k) / RING_POINTS, x = at.x + r * Math.cos(a), y = at.y + r * Math.sin(a); return c.project({ x, y, z: c.heightAt(x, y) }); });
+    if (pts.every(p => p.isVisible)) layer.screen.polygon(pts, ink);
+  }
+}
 /** After the release: the strips held, then faded (ms); a column whose head's ghost is further than `near` pattern
  * lengths (and at least `least` m) from the call keeps only its chevrons, at `dim`. */
 const AFTER = { holdMs: 400, fadeMs: 300 } as const, NEAR = { lengths: 2, least: 150, dim: 0.35 } as const;
@@ -148,28 +175,27 @@ function ghosts(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnA
   }
 }
 
-/** One ghost: the silhouette facing its way along the road, solid, at full strength under the call; its pop and ring
- * as it comes under; its count when merged; the column's count over the head's. */
+/** One ghost: a bullseye in its threat's colour painted flat on the ground where it will be, at full strength under
+ * the call; its pop and ring as it comes under; its count when merged; the column's count over the head's. */
 function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, inks: ColumnInks, m: Motion, count: number): void {
   // (Armour's ghost in a deeper red than the enemy's line colour: painted into the world, a light red greys under the
   // tone map, and the ghost must stay the loudest thing while drawing.)
   const v = g.vehicles[0]!, rgb = v.kind ? inkOf(v, inks) : GHOST.red, key = v.id, all = g.under === g.vehicles.length, none = g.under === 0;
   if (none) m.inside.delete(key); else if (!m.inside.has(key)) m.inside.set(key, m.now);
   const age = m.inside.has(key) ? m.now - m.inside.get(key)! : Infinity, pop = age < GHOST.popMs ? 1 + (GHOST.popScale - 1) * (1 - easeOutCubic(age / GHOST.popMs)) : 1;
-  // (Held 3 m over the ground: the road is drawn a little above it, and an anchor under its surface would be hidden.)
-  const anchor = layer.anchorAt({ ...lift(c, g.at), z: c.heightAt(g.at.x, g.at.y) + 3 }), f = ahead(g.at.heading), q2 = c.project(lift(c, { x: g.at.x + f.x * 5, y: g.at.y + f.y * 5 }));
-  const flip = q2.x < g.px.x, at = { x: 0, y: -px * 0.3 }, alpha = m.strength, size = px * pop;
-  // A solid silhouette in its threat's colour: a soft dark drop under it, a light rim round it; under the call at full
-  // strength (and popping as it comes under), outside a little quieter; some of a merged ghost under, between.
+  // (Its size held on the screen: `px` wide at its place, whatever the camera's distance.)
+  const mpp = c.metresPerPx(lift(c, g.at)), radius = (px / 2) * mpp, alpha = m.strength;
+  // Under the call at full strength (and popping as it comes under), outside a little quieter; a merged ghost partly
+  // under, between.
   const strength = (none ? GHOST.outside : all ? 1 : (1 + GHOST.outside) / 2) * alpha;
-  layer.screen.picture({ x: at.x, y: at.y + GHOST.fall }, v.type, { px: size, flip, bold: GHOST.drop, ink: { rgb: '0,0,0', alpha: 0.7 * strength, vital: true, keep: true } }, anchor);
-  layer.screen.picture(at, v.type, { px: size, flip, bold: GHOST.rim, ink: { rgb: GHOST.rimRgb, alpha: GHOST.rimAlpha * strength, vital: true, keep: true } }, anchor);
-  const drawnOk = layer.screen.picture(at, v.type, { px: size, flip, ink: { rgb, alpha: strength, vital: true, keep: true } }, anchor);
-  // (No silhouette yet in the atlas: a plain mark in its place.)
-  if (!drawnOk) layer.screen.disc(at, px / 4, none ? { rgb, alpha: 0.5 * alpha } : { rgb, alpha, casing: 1, under: 0.9 }, anchor);
-  if (age < GHOST.ringMs) layer.screen.arc(at, (GHOST.ringPx * age) / GHOST.ringMs, 0, 1, { rgb, alpha: (1 - age / GHOST.ringMs) * alpha, width: 2, keep: true }, anchor);
-  if (g.vehicles.length > 1) layer.screen.text({ x: at.x + px * 0.55, y: at.y - px * 0.3 }, String(g.vehicles.length), { face: 'digits', px: 14, ink: { rgb, alpha, casing: 1.5, under: 1, keep: true } }, anchor);
-  if (count > 0) countDiamond(layer, { x: at.x, y: at.y - px * 0.5 - 20 }, count, inks.enemy, alpha, anchor);
+  bullseye(layer, c, g.at, radius * pop, rgb, strength);
+  if (age < GHOST.ringMs) layer.ground.arc(g.at, radius + ((GHOST.ringPx * age) / GHOST.ringMs) * mpp, 0, 1, { rgb, alpha: (1 - age / GHOST.ringMs) * alpha, width: 2, whole: true, keep: true });
+  if (g.vehicles.length <= 1 && count <= 0) return;
+  // (The counts on the screen over it, held 3 m over the ground: the road is drawn a little above it, and an anchor
+  // under its surface would be hidden.)
+  const anchor = layer.anchorAt({ ...lift(c, g.at), z: c.heightAt(g.at.x, g.at.y) + 3 });
+  if (g.vehicles.length > 1) layer.screen.text({ x: px * 0.62, y: -px * 0.3 }, String(g.vehicles.length), { face: 'digits', px: 14, ink: { rgb, alpha, casing: 1.5, under: 1, keep: true } }, anchor);
+  if (count > 0) countDiamond(layer, { x: 0, y: -px * 0.5 - 20 }, count, inks.enemy, alpha, anchor);
 }
 
 /** The column's count in a diamond (the group's mark, carried by the head's ghost while drawing). */
