@@ -52,7 +52,7 @@ endless table.
   or coming dossier is refused: it shakes (`Dossier.refuse`, the signs' shake) and the hit area's `data-sound` is
   `refused` (a number key sends `strike:refused`).
 - **Sounds:** `strike:table` (`{ move: 'rise' | 'sink' }`, src/contract/events.ts) plays `table-rise` / `table-sink`
-  (recorded, the owner's picks; commit 4f46aa09 brought in) on the panel bus at gain 1; their rows in
+  (recorded, the owner's picks; commit 4f46aa09 brought in) on the panel bus at 0.7 (src/audio/tableMove.ts); their rows in
   `src/audio/levels.ts` (rise -27..-21, sink -29..-23, peak at most -6) and `tools/audioRender.mjs --levels`.
 - **The unlock** is on the dossier now (`Dossier.unlock`, room.ts `UNLOCK`'s beat, still `strike:unlock` for Sound):
   the seal pops off onto the table, the print's grey lifts, the string is pulled away, the label is inked. After a
