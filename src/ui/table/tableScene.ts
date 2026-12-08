@@ -1,15 +1,14 @@
 /**
  * The sand table's model (a video game's chapter screen): the chapter's
- * real ground as a painted relief model on its table, with its flags, plates, start key and depot. One group, set on
+ * real ground as a painted relief model on its table, with its mission signs, its chapter card and its depot. One group, set on
  * its table's frame in the map room (room.ts, which holds the frames, the lamps and the room itself).
  *
- * - The missions: pennant flags stuck in the model where each comes in (blue once open, cerise the one picked, in a
- *   ring of light; grey with a padlock while locked), its number, name and stars on the pennant. The picked one's
- *   enemy roads to the position are red yarn with small tanks creeping along them; the position a blue block.
+ * - The missions: a sign each, stood where it comes in (tableFlags.ts: the next-wave sign's plate on a post, its rim
+ *   red for the next mission, grey once played, dull while locked). One in focus opens its panel (its goals, the gold
+ *   start strip) and the others sink into the sand. Its enemy roads to the position are red yarn with small tanks
+ *   creeping along them; the position a blue block.
  * - The chapter card at the shelf's left end (chapterCard.ts): the chapter's name, its stars in one row with the gate
  *   to the next chapter, the money in the prices' face and ink.
- * - A plate at the right: the mission picked, its three stars said (lamp, pictogram, name, target).
- * - The start key: a large square push-button at the right front, ringed in cerise, the mission's number on a tag.
  * - The upgrade tree (treeStand.ts): an owned unit's tree of brass stems and glass lenses grown up out of its model on
  *   the shelf (`treeUp`), dropped back into it.
  * - The depot: a felt shelf along the near edge, a desk model of each unit type turning on its stand (the chapter's
@@ -29,18 +28,17 @@ import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { roadGraph } from '../../rules/roadGraph';
 import type { Road } from '../../area/area';
-import { box, face, TYPEFACE, INK, legend, paint, pushButton } from './tableArt';
+import { box, face, paint } from './tableArt';
 import { EXAGGERATION, makeRelief, waitNextFrame, type Relief } from './relief';
 import { buildTreeStand, type TreeStand } from './treeStand';
 import { lockedView, stepsOf, type Pickable } from './treeLook';
 import { movingOf } from '../shelf/unitParts';
 import { FLY } from '../shelf/shelfMotion';
 import type { TreeView } from '../../rules/trees';
-import { BLINK_HZ, START_LAMP_DARK, START_LAMP_LIT, START_KEY, type StartLamp } from './startKey';
+import { BLINK_HZ, type StartLamp } from './startKey';
 import { balancesOf, GRAPHS, placesOf } from './chapterPlaces';
-import { drawMission, standingPlate } from './tablePlates';
 import { CHAPTER_CARD, drawChapterCard } from './chapterCard';
-import { drawPennant, plantFlags, type Flag } from './tableFlags';
+import { drawSign, drawSignPanel, plantFlags, SIGN_INK, standSign, type Flag } from './tableFlags';
 import { layYarn } from './tableYarn';
 import { depotStand, dim, drawOfferTag, hold, offerLook, RING, SHELF, standsOf, TAG, type Shelved } from './tableShelf';
 
@@ -55,7 +53,7 @@ export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.7, reliefZ: -0.42 } a
  * moves. */
 export interface TableScene {
   group: THREE.Group; relief: Relief; table: THREE.Group;
-  flags: Map<string, Flag>; shelf: Map<string, Shelved>; start: { group: THREE.Group; hit: THREE.Object3D };
+  flags: Map<string, Flag>; shelf: Map<string, Shelved>;
   /** The upgrade tree (treeStand.ts; null when no unit has a tree). */
   tree: TreeStand | null;
   /** Grows the tree of the unit on shelf stand `offer` out of its model (null: the tree drops back), `picked` picked
@@ -69,8 +67,13 @@ export interface TableScene {
   standOf(offer: string): OfferTile | null;
   /** The stand whose tree is up and its turning group (its model), for the focus's frame; null with no tree up. */
   treeStand(): THREE.Object3D | null;
-  /** The mission plate's place, for the camera. */
-  plates: { mission: THREE.Object3D };
+  /** Mission `id`'s sign in focus (its panel opened, the others sunk), or none (null: every sign standing, shut), from
+   * time `t`, s. */
+  focus(id: string | null, t: number): void;
+  /** Goal `k` of mission `id`'s panel under the pointer (its words shown), or none (null). */
+  hover(id: string | null, k: number): void;
+  /** A press on mission `id`'s locked start strip refused at time `t`, s (the sign shakes). */
+  refuse(id: string, t: number): void;
   /** Draws model `m` with mission `picked` picked (null: none), at time `t`, s. */
   show(m: ChapterModel, picked: string | null, t: number): void;
   /** Moves what moves at time `t`, s. */
@@ -80,8 +83,8 @@ export interface TableScene {
   flatten(exaggeration: number, fade: number): void;
   /** The world place of a point of the relief's frame. */
   world(v: THREE.Vector3): THREE.Vector3;
-  /** The start key's lamp (its ring): dark while the picked mission's world is built, lit once it is ready, blinking
-   * while a press is kept for it, the faster the nearer the world is to ready (`ready`, 0 to 1). */
+  /** The start strip's lamp (the sign in focus): dim while the picked mission's world is built, full gold once it is
+   * ready, blinking while a press is kept for it, the faster the nearer the world is to ready (`ready`, 0 to 1). */
   lamp(state: StartLamp, ready?: number): void;
   /** Rises what stands on the table round the model in, `u` from 0 (none) to 1 (all, as built): a chapter unlocked. */
   dressed(u: number): void;
@@ -110,20 +113,8 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const { ring, fort, homeRing, yarn, tanks } = await layYarn(table);
 
   await waitNextFrame();
-  // The plates and the start key.
-  const missionArt = paint(1024, 826, p => drawMission(p, undefined));
-  const missionPlate = standingPlate(0.62, 0.5, missionArt.texture);
-  missionPlate.position.set(1.62, TABLE.top, -0.22); missionPlate.rotation.set(-0.18, -0.55, 0, 'YXZ');
-  const keyTag = paint(128, 128, p => p.rect(6, 6, 116, 116, '#e6dcc0', 12));
-  const go = pushButton(START_KEY.size, legend('play', INK.light), 0x45484e), goRing = new THREE.Mesh(new THREE.TorusGeometry(START_KEY.size * 0.92, 0.006, 6, 48), new THREE.MeshBasicMaterial({ color: START_LAMP_DARK.clone(), toneMapped: false }));
-  go.position.set(START_KEY.x, TABLE.top, START_KEY.z); go.rotation.y = -0.35;
-  goRing.rotation.x = Math.PI / 2; goRing.position.set(START_KEY.x, TABLE.top + 0.005, START_KEY.z);
-  const tagFace = face(0.09, 0.09, keyTag.texture);
-  tagFace.rotation.set(-Math.PI / 2, 0, -0.35); tagFace.position.set(START_KEY.x - 0.17, TABLE.top + 0.004, START_KEY.z + 0.16);
-  const goHit = new THREE.Object3D(); goHit.position.set(START_KEY.x, TABLE.top + 0.06, START_KEY.z);
-  scene.add(missionPlate, go, goRing, tagFace, goHit);
   /** What stands on the table round the model (risen in by `dressed` when its chapter is unlocked), in the order it rises. */
-  const dressing: THREE.Object3D[] = [missionPlate, go, tagFace];
+  const dressing: THREE.Object3D[] = [];
 
   await waitNextFrame();
   // The depot's shelf, the chapter card at its left end.
@@ -189,7 +180,10 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     tree?.show(v, top, treePicked, o && !o.isHad ? { price: o.price, canPay: o.canBuy } : null);
   };
 
-  let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark', lampReady = 0, blinkPhase = 0, lastT = NaN, rise = 1;
+  let picked: string | null = null, focused: string | null = null, hovered = -1, refusedAt = NaN, startedAt = 0, lampState: StartLamp = 'dark', lampReady = 0, blinkPhase = 0, lastT = NaN, rise = 1;
+  const gold = new THREE.Color(SIGN_INK.gold), goldDim = gold.clone().multiplyScalar(0.62);
+  /** Sign `f`'s panel painted again, goal `hover` under the pointer (-1 none). */
+  const paintPanel = (f: Flag, hover: number) => once(`panel ${f.tile.id}`, [f.tile, hover], () => f.panelArt.redraw(p => drawSignPanel(p, f.tile, hover)));
   const risen = (k: number) => { const u = Math.min(1, Math.max(0, rise * 1.6 - k * 0.035)); return Math.max(0.001, 1 - (1 - u) ** 3); };
   /** What each painting last showed: painted again only when that changes (show() runs on every opening; each painting
    * is a grain pass and an upload, about 0.1 s in all, held in the way back's first frame). */
@@ -198,7 +192,14 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const tmpLookAt = new THREE.Vector3(), tmpOnRoad = new THREE.Vector3(), tmpAhead = new THREE.Vector3();
   let heldAt = NaN;
   const self: TableScene = {
-    group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { mission: missionPlate }, tree,
+    group: scene, relief, table, flags, shelf, tree,
+    focus(id, t) {
+      focused = id; hovered = -1; startedAt = t;
+      for (const [, f] of flags) paintPanel(f, -1);
+      ring.visible = fort.visible = homeRing.visible = yarn.visible = !!id && id === picked;
+    },
+    hover(id, k) { const h = id && id === focused ? k : -1; if (h === hovered) return; hovered = h; const f = focused ? flags.get(focused) : undefined; if (f) paintPanel(f, h); },
+    refuse(id, t) { if (id === focused) refusedAt = t; },
     treeUp(offer, pickedNode) { treeAt = offer; treePicked = pickedNode; showTree(lastModel); },
     treeOf: offer => treeOf(offer, lastModel),
     treeState: () => ({ at: treeAt, picked: treePicked }),
@@ -211,14 +212,13 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         const f = flags.get(tile.id);
         if (!f) continue;
         f.tile = tile;
-        const isPicked = tile.id === pick;
-        f.scale = isPicked ? 1.35 : 1;
-        f.group.scale.setScalar(f.scale);
-        once(`flag ${tile.id}`, [tile, isPicked], () => f.pennant.redraw(p => drawPennant(p, tile, isPicked)));
-        (f.knob.material as THREE.MeshStandardMaterial).color.set(!tile.isOpen ? 0x6d6c63 : isPicked ? INK.cerise : INK.blue);
+        once(`flag ${tile.id}`, [tile], () => f.plate.redraw(p => drawSign(p, tile)));
+        paintPanel(f, tile.id === focused ? hovered : -1);
+        f.strip.color.copy(gold); f.stripMark.visible = tile.isOpen;
+        (f.strip as THREE.MeshBasicMaterial).visible = tile.isOpen;
       }
       const f = pick ? flags.get(pick) : undefined, q = pick ? balances.get(pick) : undefined;
-      ring.visible = fort.visible = homeRing.visible = !!f;
+      ring.visible = fort.visible = homeRing.visible = yarn.visible = !!f && pick === focused;
       // (The last pick's yarn freed, not only taken off: a pick makes its own.)
       for (const tube of yarn.children as THREE.Mesh[]) { tube.geometry.dispose(); (tube.material as THREE.Material).dispose(); }
       yarn.clear();
@@ -230,11 +230,6 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         startedAt = t;
       }
       once('chapter card', [next.name, next.currency, next.stars, next.slots, next.gate, next.next], () => chapterArt.redraw(p => drawChapterCard(p, next)));
-      const pickedTile = next.missions.find(x => x.id === pick);
-      once('mission', [pickedTile], () => missionArt.redraw(p => drawMission(p, pickedTile)));
-      const tile = next.missions.find(x => x.id === pick);
-      once('key', [tile?.n], () => keyTag.redraw(p => { p.rect(6, 6, 116, 116, '#e6dcc0', 12); if (tile) p.text(`${tile.n}`, 64, 68, 86, INK.dark, TYPEFACE.num, 'center'); }));
-      go.visible = goRing.visible = !!tile;
       standsOf(next).forEach((o, k) => {
         const s = shelf.get(o.id);
         if (!s) return;
@@ -253,10 +248,22 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       lastT = t;
       blinkPhase = (blinkPhase + dt * (BLINK_HZ.slow + (BLINK_HZ.fast - BLINK_HZ.slow) * lampReady * lampReady)) % 1;
       const isOn = lampState === 'lit' || (lampState === 'blink' && blinkPhase < 0.5);
-      // (Nearly ready, a kept press's lamp a step brighter: the last stretch.)
-      (goRing.material as THREE.MeshBasicMaterial).color.copy(isOn ? START_LAMP_LIT : START_LAMP_DARK).multiplyScalar(isOn && lampState === 'blink' && lampReady >= BLINK_HZ.near ? BLINK_HZ.brighter : 1);
-      goRing.scale.setScalar((lampState === 'lit' ? 1 + 0.04 * Math.sin(t * 3) : 1) * risen(2));
-      const f = picked ? flags.get(picked) : undefined;
+      // The signs: the one in focus opened, the others sunk while one is (about a third of a second each way); its
+      // strip full gold when its world is ready, dim while it is built, blinking while a press is kept (nearly ready, a
+      // step brighter); a refused press shakes it.
+      const step = dt / 0.35;
+      for (const [id, s] of flags) {
+        const isFocus = id === focused;
+        s.open += Math.max(-step, Math.min(step, (isFocus ? 1 : 0) - s.open));
+        s.sunk += Math.max(-step, Math.min(step, (focused && !isFocus ? 1 : 0) - s.sunk));
+        standSign(s);
+        if (isFocus) {
+          s.strip.color.copy(isOn ? gold : goldDim).multiplyScalar(isOn && lampState === 'blink' && lampReady >= BLINK_HZ.near ? 1.25 : 1);
+          const since = t - refusedAt;
+          s.body.position.x = since >= 0 && since < 0.35 ? Math.sin(since * 60) * 0.006 * (1 - since / 0.35) : 0;
+        }
+      }
+      const f = focused && picked === focused ? flags.get(picked) : undefined;
       tanks.forEach(s => {
         const road = f?.roads[s.k];
         s.tank.visible = !!road;
@@ -282,8 +289,8 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     flatten(exaggeration, fade) {
       relief.mesh.scale.y = exaggeration / EXAGGERATION;
       const shown = fade > 0.02;
-      for (const [, f] of flags) { f.group.visible = shown; f.group.scale.setScalar(f.scale * Math.max(0.02, fade)); }
-      yarn.visible = ring.visible = homeRing.visible = fort.visible = shown && !!picked;
+      for (const [, f] of flags) { f.group.visible = shown && f.sunk < 0.98; f.group.scale.setScalar(f.scale * Math.max(0.02, fade)); }
+      yarn.visible = ring.visible = homeRing.visible = fort.visible = shown && !!picked && picked === focused;
       for (const s of tanks) s.tank.scale.setScalar(Math.max(0.02, fade));
     },
     dressed(u) {

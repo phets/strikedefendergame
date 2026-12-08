@@ -64,7 +64,7 @@ export const standsOf = (m: ChapterModel): OfferTile[] => m.offers;
 const PRICE_DIM = 'rgba(35,32,26,0.22)';
 
 /** An offer's tag: its name and its price, dimmed when too dear (the money on the chapter card is printed in the same
- * face and ink: tablePlates.ts drawChapterCard); a green tick once bought. */
+ * face and ink: chapterCard.ts); a green tick once bought. */
 export function drawOfferTag(p: Pen, o: OfferTile, k: number): void {
   const look = offerLook(o), ink = o.isHad || o.canBuy ? INK.dark : PRICE_DIM;
   p.ground('#e3d9bc', 0.08, k + 11);
