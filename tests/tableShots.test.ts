@@ -34,9 +34,10 @@ describe('the camera views', () => {
     expect(narrow.pos.z).toBeGreaterThan(wide.pos.z);
     expect(narrow.pos.y).toBeGreaterThan(wide.pos.y);
   });
-  it('looks down the room from its first seat, and at one seat, nearer for the push-in', () => {
+  it('looks down the row from above its first seat, and at one seat, nearer for the push-in', () => {
     const r = roomShot(room, 4, 16 / 9);
-    expect(r.look.x).toBeCloseTo(9.7, 12);
+    expect(r.look.x).toBeCloseTo(7.5, 12);
+    expect(r.look.y).toBe(TABLE.top);
     expect(r.pos.x).toBeLessThan(0);
     expect(r.fov).toBe(46);
     const far = seatShot(room, 2), near = seatShot(room, 2, true);

@@ -131,18 +131,16 @@ export function focusOf(scene: TableScene, id: string, aspect = 16 / 9): Shot {
   return { pos: look.clone().add(new THREE.Vector3(-0.08, 0.62, 0.78).normalize().multiplyScalar(dist)), look, fov: 40 };
 }
 
-/** The room's view: down the row of tables from its near end, the first table near, the rest going into the room, the
- * boards over them (a narrower screen stands back). */
+/** The view down the row of tables: from above its near end, the first table near, the rest going off along the
+ * endless table, each one's board before it (a narrower screen stands back). */
 export function roomShot(room: Pick<Room, 'x'>, n: number, aspect: number): Shot {
   const mid = room.x(n - 1) / 2, back = Math.max(1, 1.78 / aspect);
-  // (From beside the first table, looking down the row: the near tables fill the frame's foot, the rest and the end
-  // wall's map close it; no empty floor.)
-  return { pos: new THREE.Vector3(room.x(0) - 4.6 * back, 3.4, 3.9 * back), look: new THREE.Vector3(mid + 2.2, 1.15, -1.1), fov: 46 };
+  return { pos: new THREE.Vector3(room.x(0) - 3.4 * back, 4.6, 4.4 * back), look: new THREE.Vector3(mid, TABLE.top, -0.2), fov: 46 };
 }
 
-/** The look at seat `k`'s table from the room (a locked one under its sheet, its board over it); `near` closer, for the
- * end of the unlock's push-in. */
+/** The look at seat `k`'s table from above its board (a locked one under its sheet); `near` closer, for the end of the
+ * unlock's push-in. */
 export function seatShot(room: Pick<Room, 'x'>, k: number, near = false): Shot {
   const x = room.x(k);
-  return near ? { pos: new THREE.Vector3(x - 0.7, 2.75, 3.7), look: new THREE.Vector3(x, 1.45, -1.2), fov: 44 } : { pos: new THREE.Vector3(x - 0.9, 2.6, 3.9), look: new THREE.Vector3(x, 1.25, -0.9), fov: 44 };
+  return near ? { pos: new THREE.Vector3(x - 0.4, 3.3, 3.2), look: new THREE.Vector3(x, TABLE.top, -0.1), fov: 44 } : { pos: new THREE.Vector3(x - 0.6, 3.6, 3.6), look: new THREE.Vector3(x, TABLE.top, 0), fov: 44 };
 }

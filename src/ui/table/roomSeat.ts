@@ -1,33 +1,31 @@
 /**
- * A seat in the map room (a video game's chapter screen): its table's frame, its board on the wall (the chapter's
- * number and name, a locked one's padlock and stars needed), its hung lamp, its padlock and its dust sheet.
+ * A seat on the endless table (a video game's chapter screen): its board on the table in front of it (the chapter's
+ * number and name, a locked one's padlock and stars needed), its lamp, its padlock and its dust sheet.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { padlock } from './roomKit';
+import { padlock } from './padlock';
 import { box, face, TYPEFACE, INK, paint, type Painted, type Pen } from './tableArt';
 import type { Relief } from './relief';
 import { TABLE } from './tableScene';
-import { WALL_Z_M } from './roomShell';
-import { hungLamp } from './roomLights';
+import { seatLamp } from './roomLights';
 import { CLOTH } from './roomMaterials';
 import type { Seat } from './room';
 
-/** The boards' height on the wall (their middle), m: over the lamps' shades as the room's view sees them. */
-const BOARD_Y = 3.9;
-/** The boards' width and how far along the row each hangs from its seat's middle: the room's view (tableScreen.ts
- * roomShot) sees each lamp's cord on the wall behind, the first one's about 4.1 m along, which ran through LÜBECK's C;
- * moved along and narrowed, every board's name reads whole between the cords, at 16:9 and 4:3. All m. */
-const BOARD = { w: 2.7, shift: 1.1 } as const;
+/** The boards: their width and height, where each lies in front of its seat (its near edge's z), and how far it is
+ * tipped up off the table toward the viewer (rad: low, so it hides nothing of the shelf behind it). All m. */
+const BOARD = { w: 2.7, h: 0.58, z: 2.1, tip: 0.15 } as const;
+/** Where a locked seat's padlock lies on the table (z, m: between the relief and the board). */
+const LOCK_Z_M = 0.8;
 /** How high at least the model's shape shows under a dust sheet, m (its relief's highest point raised to it). */
 const SHEET_RISE = 0.11;
 
 /** A seat as built: its seat, its x, its lamp, its board, its far relief, its sheet and padlock, and the unlock's start. */
 export interface Built {
   seat: Seat; x: number;
-  spot: THREE.SpotLight; bulb: THREE.MeshBasicMaterial; haze: { value: number }; cone: THREE.Mesh; lampRig: THREE.Group;
-  board: Painted; glow: Painted; frame: THREE.Group; far: THREE.Group; relief: Relief | null; edge: { value: number } | null;
+  spot: THREE.SpotLight; lampRig: THREE.Group;
+  board: Painted; glow: Painted; far: THREE.Group; relief: Relief | null; edge: { value: number } | null;
   sheet: THREE.Mesh | null; lock: THREE.Group | null; hit: THREE.Object3D; unlockAt: number;
 }
 
@@ -46,15 +44,6 @@ export function drawNeed(p: Pen, s: Seat): void {
   if (s.state !== 'locked' || !s.need) return;
   p.star(p.w - 360, p.h / 2, 48, true, '#ffcf6a');
   p.text(`${s.stars ?? 0}/${s.need}`, p.w - 44, p.h / 2 + 6, 128, '#ffcf6a', TYPEFACE.num, 'right', { glow: 18 });
-}
-
-/** A table's frame: the wooden top and legs (the full table's model and a far table stand on it). */
-function tableFrame(grain: THREE.Texture): THREE.Group {
-  const g = new THREE.Group(), top = box(TABLE.w, 0.08, TABLE.d, 0xffffff, { map: grain, rough: 0.65, r: 0.012 });
-  top.position.set(0, TABLE.top - 0.04, 0.02);
-  g.add(top);
-  for (const [x, z] of [[-1.7, -0.95], [1.7, -0.95], [-1.7, 1.0], [1.7, 1.0]] as const) { const leg = box(0.09, TABLE.top - 0.08, 0.09, 0x3c2a18); leg.position.set(x, (TABLE.top - 0.08) / 2, z); g.add(leg); }
-  return g;
 }
 
 /** A dust sheet draped over `relief` (its frame's, the relief's middle at the origin, its foot at y = 0), or over a lump
@@ -91,22 +80,23 @@ export function dustSheet(relief: Relief | null, seed: number): THREE.Mesh {
   return m;
 }
 
-/** Seat `seat` (the `k`-th, its middle at `xOf(k)`) built in `scene`: its table's frame (its top's grain `grain`),
- * its lamp (the cone in the room's `haze`), its board, its hit area, its padlock while not open. */
-export function seatOf(seat: Seat, k: number, xOf: (k: number) => number, grain: THREE.Texture, scene: THREE.Scene, haze: THREE.Scene): Built {
-  const x = xOf(k), open = seat.state === 'open', frame = tableFrame(grain), far = new THREE.Group(), lamp = hungLamp(open);
-  frame.position.x = x;
-  lamp.cone.position.x = x; lamp.cone.position.z = 0.1; haze.add(lamp.cone);
+/** Seat `seat` (the `k`-th, its middle at `xOf(k)`) built in `scene`: its lamp, its board lying tipped up in front of
+ * it, its hit area, its padlock while not open. */
+export function seatOf(seat: Seat, k: number, xOf: (k: number) => number, scene: THREE.Scene): Built {
+  const x = xOf(k), open = seat.state === 'open', far = new THREE.Group(), lamp = seatLamp(open);
   far.position.set(x, 0, 0);
   lamp.rig.position.x = x;
-  const plate = box(BOARD.w, 0.58, 0.04, 0x4c5136, { rough: 0.7, metal: 0.25, r: 0.01 }), px = Math.round(((BOARD.w - 0.06) / 0.55) * 300);
-  const art = paint(px, 300, p => drawBoard(p, seat)), front = face(BOARD.w - 0.06, 0.55, art.texture);
-  const glow = paint(px, 300, p => drawNeed(p, seat)), shine = face(BOARD.w - 0.06, 0.55, glow.texture, 1.3);
-  const bx = x + BOARD.shift;
-  plate.position.set(bx, BOARD_Y, WALL_Z_M + 0.03); front.position.set(bx, BOARD_Y, WALL_Z_M + 0.0505); shine.position.set(bx, BOARD_Y, WALL_Z_M + 0.052);
+  const board = new THREE.Group(), plate = box(BOARD.w, BOARD.h, 0.04, 0x4c5136, { rough: 0.7, metal: 0.25, r: 0.01 }), px = Math.round(((BOARD.w - 0.06) / (BOARD.h - 0.03)) * 300);
+  const art = paint(px, 300, p => drawBoard(p, seat)), front = face(BOARD.w - 0.06, BOARD.h - 0.03, art.texture);
+  const glow = paint(px, 300, p => drawNeed(p, seat)), shine = face(BOARD.w - 0.06, BOARD.h - 0.03, glow.texture, 1.3);
+  front.position.z = 0.0205; shine.position.z = 0.022;
+  board.add(plate, front, shine);
+  // (Its foot on the table, tipped up from lying flat toward the viewer.)
+  board.rotation.x = -Math.PI / 2 + BOARD.tip;
+  board.position.set(x, TABLE.top + (BOARD.h / 2) * Math.sin(BOARD.tip) + 0.02, BOARD.z - (BOARD.h / 2) * Math.cos(BOARD.tip));
   const hit = new THREE.Object3D(); hit.position.set(x, TABLE.top + 0.25, -0.2);
-  scene.add(frame, far, lamp.rig, plate, front, shine, hit);
+  scene.add(far, lamp.rig, board, hit);
   let lock: THREE.Group | null = null;
-  if (!open) { lock = padlock(); lock.position.set(x, TABLE.top - 0.01, TABLE.d / 2 + 0.03); scene.add(lock); }
-  return { seat, x, spot: lamp.spot, bulb: lamp.bulb, haze: lamp.haze, cone: lamp.cone, lampRig: lamp.rig, board: art, glow, frame, far, relief: null, edge: null, sheet: null, lock, hit, unlockAt: -1 };
+  if (!open) { lock = padlock(); lock.rotation.x = -Math.PI / 2; lock.position.set(x, TABLE.top + 0.001, LOCK_Z_M); scene.add(lock); }
+  return { seat, x, spot: lamp.spot, lampRig: lamp.rig, board: art, glow, far, relief: null, edge: null, sheet: null, lock, hit, unlockAt: -1 };
 }

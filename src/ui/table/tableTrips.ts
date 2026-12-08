@@ -29,12 +29,11 @@ export function createTableTrips(p: TableParts) {
   /** The room, its post chain, its tables' hit areas and the focused seat's table built. */
   const build = async () => {
     const renderer = p.rd.renderer, room = st.room = await buildRoom(st.seats, st.missions, st.balance, renderer.shadowMap.enabled, ktx2Loader(renderer));
-    room.status(p.seats.statusLines());
     p.rd.buildChain({ room, camera, worldHolder: p.world.holder, worldCamera: p.world.worldCamera, isWorldDue: p.world.isDue });
     p.hitLayer.clear();
     room.hits.forEach((h, k) => p.hitLayer.add(h, HIT_M.table, { chapter: `${k}`, sound: 'tile' }, true));
     await p.seats.buildAll();
-    await boundInSlices([room.scene, room.haze]);
+    await boundInSlices([room.scene]);
   };
   /** The room's textures sent and its shaders made, a slice a frame, off the screen (prepare(), and the page's first
    * table behind the loading screen). */
@@ -142,7 +141,7 @@ export function createTableTrips(p: TableParts) {
       p.root.style.display = 'none';
       p.hitLayer.clear();
       if (st.scene) freeScene(st.scene.group);
-      if (st.room) { freeScene(st.room.scene); freeScene(st.room.haze); }
+      if (st.room) freeScene(st.room.scene);
       p.rd.dispose();
       p.seats.drop();
       st.scene = null; st.room = null; p.rig.drop();

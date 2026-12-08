@@ -1,17 +1,18 @@
 /**
- * The map room's shadow lamp (a video game's chapter screen): the one light that casts shadows, moved over the seat in
+ * The endless table's shadow lamp (a video game's chapter screen): the one light that casts shadows, moved over the seat in
  * focus in place of that seat's own lamp (the same light), and handed over between seats with the shadows faded out on
  * the table left and in on the next.
  *
  * @module
  */
 import type * as THREE from 'three/webgpu';
-import { ROOM_LAMP } from './roomLights';
-import { CEILING_M } from './roomShell';
+import { lampPower, ROOM_LAMP } from './roomLights';
 import type { Built } from './roomSeat';
 
 /** How long the shadows fade out on the table left and in on the table focused, s each. */
 const SHADOW_HAND_S = 0.45;
+/** How far the lamp sways either way along the table, m. */
+const SWAY_M = 0.023;
 
 /** The shadow lamp `shadowSpot` over the seats `built`: which seat it stands over, focusing a seat, and its hand-over
  * and sway each frame. */
@@ -21,11 +22,11 @@ export function createShadowLamp(shadowSpot: THREE.SpotLight, built: readonly Bu
   /** The shadow lamp over seat `k`, that seat's own lamp off (the same light, moved), the last seat's own back on. */
   const lampOver = (k: number) => {
     const was = built[fullAt];
-    if (was && fullAt !== k) was.spot.intensity = was.seat.state === 'open' ? ROOM_LAMP.power : 0;
+    if (was && fullAt !== k) was.spot.intensity = lampPower(was.seat.state === 'open');
     fullAt = k;
     const q = built[k];
     if (!q) return;
-    shadowSpot.intensity = q.spot.intensity > 0 || q.seat.state === 'open' ? ROOM_LAMP.power : 0;
+    shadowSpot.intensity = q.spot.intensity;
     q.spot.intensity = 0;
     shadowSpot.position.set(q.x, ROOM_LAMP.y - 0.08, 0.1); shadowSpot.target.position.set(q.x, 0, 0.05);
   };
@@ -47,7 +48,7 @@ export function createShadowLamp(shadowSpot: THREE.SpotLight, built: readonly Bu
         shadowSpot.shadow.intensity = u < SHADOW_HAND_S ? 1 - u / SHADOW_HAND_S : Math.min(1, (u - SHADOW_HAND_S) / SHADOW_HAND_S);
         if (u >= 2 * SHADOW_HAND_S) handTo = -1;
       }
-      shadowSpot.position.x = (built[fullAt]?.x ?? 0) + Math.sin(t * 1.1 + fullAt * 1.7) * 0.012 * (CEILING_M - ROOM_LAMP.y);
+      shadowSpot.position.x = (built[fullAt]?.x ?? 0) + Math.sin(t * 1.1 + fullAt * 1.7) * SWAY_M;
     },
   };
 }

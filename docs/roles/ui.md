@@ -32,6 +32,30 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-08): the infinite table, PR A of 3 (the endless table)
+
+The owner's "infinite table" (his brief, answers and round-1 picks: the lead's notes, `table-redesign/infinite-table-brief-2026-12-08.md`).
+PR A takes the room away; the sand map and the shelf are as they were.
+
+- **No room:** the bunker's walls, ceiling, beams, desk, radio, printer, cabinets, chair, clock, status board,
+  situation map, door, crates and red lamp are gone (`roomShell.ts`, `roomFurniture.ts`, `roomKit.ts` deleted; the
+  padlock is in `padlock.ts`). So are the hung lamps' cords, shades and bulbs, and the haze cones and their pass in the
+  chain (`Room.haze`, `Room.status`, `statusLines` gone).
+- **The endless table** (`room.ts`): one wooden top at `TABLE.top`, 160 by 90 m, past every edge of any view. Its wood
+  (`roomMaterials.ts` `tableWood`) is planks laid by the world's place: each plank reads the grain picture from its own
+  offset and has its own tone, with dark seams and butt joints, so no tile is seen to repeat. The seats' tables have
+  no frames or legs; their relief plinths stand on the top.
+- **One warm lamp pool:** each seat's lamp (`roomLights.ts` `seatLamp`) is a spot out of sight above the table
+  (penumbra 0.75, so its pool falls off softly). The fill is faint (0.12), so the table falls off into the dark round
+  the pool. A locked or coming seat's lamp is turned low (`lampPower`, 15 %), not off, so its sheet reads; its unlock
+  brings it up. The shadow lamp is unchanged.
+- **Interim, until PR B's chooser:** the view down the row (`roomShot`) and a seat's view (`seatShot`) look down onto
+  the table. Each seat's board lies on the table in front of it (`roomSeat.ts` `BOARD`, out of the overview's frame), and
+  a locked seat's padlock lies flat between relief and board (its unlock pushes it aside).
+- **Frames** (`tools/endlessShots.mjs <out> table [WxH] [rung]`: over the table, a mission, the row, a locked seat, a new
+  game, the frame times): at rung 0, 1366x768 on the 5080, over the table 4.2 ms mean (main 4.7), down the row 4.2 ms.
+- **Not done:** `assets/room` and the concrete's packing (`tools/bake/pack.ts`) are no longer read by the game.
+
 ## Current state (2026-12-06): names and comments, Wave 4 ui names lane (UI-D1 to D3, UI-A5)
 
 Names and comments only, nothing on screen changed (the owner's "Start Wave 4"). The rules the names now follow:

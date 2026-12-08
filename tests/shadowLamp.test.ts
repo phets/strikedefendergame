@@ -1,5 +1,5 @@
 /**
- * The map room's shadow lamp (a video game's chapter screen): moved over the first seat focused, then handed over to
+ * The endless table's shadow lamp (a video game's chapter screen): moved over the first seat focused, then handed over to
  * the next with the shadows faded out and in, each seat's own lamp off while the shadow lamp stands in for it.
  *
  * @module
@@ -7,11 +7,11 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { createShadowLamp } from '../src/ui/table/shadowLamp';
-import { ROOM_LAMP } from '../src/ui/table/roomLights';
+import { lampPower, ROOM_LAMP } from '../src/ui/table/roomLights';
 import type { Built } from '../src/ui/table/roomSeat';
 
 /** A seat as the shadow lamp reads it: its x, its own lamp lit while open, its state. */
-const seatAt = (x: number, state: 'open' | 'locked'): Built => ({ x, spot: new THREE.SpotLight(0xffffff, state === 'open' ? ROOM_LAMP.power : 0), seat: { n: 1, name: '', state } }) as unknown as Built;
+const seatAt = (x: number, state: 'open' | 'locked'): Built => ({ x, spot: new THREE.SpotLight(0xffffff, lampPower(state === 'open')), seat: { n: 1, name: '', state } }) as unknown as Built;
 
 describe('the shadow lamp', () => {
   it('stands over the first seat focused at once, that seat\'s own lamp off', () => {
@@ -43,9 +43,9 @@ describe('the shadow lamp', () => {
     expect(spot.shadow.intensity).toBe(1);
   });
 
-  it('lights nothing over a locked seat', () => {
+  it('keeps a locked seat\'s lamp low', () => {
     const spot = new THREE.SpotLight(), lamp = createShadowLamp(spot, [seatAt(0, 'locked')]);
     lamp.focus(0, 0);
-    expect(spot.intensity).toBe(0);
+    expect(spot.intensity).toBe(0.15 * ROOM_LAMP.power);
   });
 });

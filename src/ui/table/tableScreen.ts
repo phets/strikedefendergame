@@ -1,5 +1,5 @@
 /**
- * The chapter screen as a map room of sand tables (a video game; one room of every chapter's table): the room
+ * The chapter screen as an endless table of sand tables (a video game; every chapter's on one table): the table
  * (room.ts) with the chapter in play's full table (tableScene.ts) on its seat, drawn on the page's one renderer
  * (src/game/gpu.ts) under the look's own grade (src/render/core/grade.ts), with its camera and its controls. One
  * page from the table to the battle and back, and between chapters (the one-page
@@ -15,7 +15,7 @@
  *   never a wait half-way. The camera dives into the model and ends at the battle's opening camera
  *   (src/game/opening.ts), the heights easing from the model's raise to the real ground's over the last part; its last
  *   frame drawn into a render target, the hand-over goes to the battle in memory.
- * - **The room.** Escape over a table pulls back to the room: every chapter's table in a row. A press on a table, or
+ * - **The row.** Escape over a table pulls back over the endless table: every chapter's table in a row. A press on a table, or
  *   its number key, goes to it: an open chapter's becomes the full table (its flags, plates and depot built on it, the
  *   one acceptable wait, seen in the room); a locked one's is looked at under its sheet.
  * - **After the battle** (`open`): the camera starts where the battle's ended and pulls out to the mission's flag; a

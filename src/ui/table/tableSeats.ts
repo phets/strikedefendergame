@@ -77,11 +77,6 @@ export function createSeats(p: TableParts) {
     }
     await st.room?.buildFar(k);
   };
-  /** The status board's lines: each chapter's number, name and stars (none locked), the chapters to come. */
-  const statusLines = () => st.seats.map(q => {
-    const m = q.chapter ? st.all[q.chapter.id] : undefined;
-    return { n: q.n, name: q.name, stars: q.state === 'open' && m ? m.stars : null, slots: q.state === 'open' && m ? m.slots : null };
-  });
   /** The full table's hit areas laid again (the room's kept), its tree dropped. */
   const rebuildHits = () => {
     const scene = st.scene, add = p.hitLayer.add;
@@ -99,11 +94,10 @@ export function createSeats(p: TableParts) {
     show(modelAt(st));
   };
   /** Chapter model `next` taken (a purchase, a result): every chapter's table shown with it (the funds on each one's
-   * plate are the company's), the status board, the tree's sounds. */
+   * plate are the company's), the tree's sounds. */
   const show = (next: ChapterModel) => {
     st.all = { ...st.all, [next.id]: next };
     tables.forEach((t, k) => { if (t && st.chapters[k]) t.show(st.all[st.chapters[k].id]!, k === st.at ? st.picked : nextOf(st, k), st.nowS); });
-    st.room?.status(statusLines());
     p.tree.sounds();
   };
   /** Plays seat `k`'s unlocking: the camera out to the room, then pushed in on it while the lamp catches, the sheet comes
@@ -131,7 +125,6 @@ export function createSeats(p: TableParts) {
       r.reveal(k); tables[k]?.dressed(0); risingAt[k] = st.nowS;
     }, () => {
       st.seats = st.seats.map((q, j) => (j === k ? { ...q, state: 'open' } : q));
-      st.room?.status(statusLines());
       st.view = 'seat';
       then?.();
     });
@@ -153,7 +146,6 @@ export function createSeats(p: TableParts) {
       st.room?.focus(st.at, st.nowS);
       await st.room?.lumps();
     },
-    statusLines,
     /** The progress after a result taken on: every chapter's model, the chapter in focus, the seats (takeOnSeats).
      * Returns the seat of the chapter the result opened (-1: none). (Twice over, prepare's then open's, the same.) */
     takeOn(o: { models: Readonly<Record<string, ChapterModel>>; focus: string }): number {
