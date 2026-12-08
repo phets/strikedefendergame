@@ -11,8 +11,9 @@
  * - The time to impact is a small number at the pattern. Once ordered, the pattern stays on the ground, dimmer, its
  *   number counting down, until the impacts.
  * - While drawing, where each enemy vehicle will be when the hits land, and the threat to the pass, are the columns'
- *   and the sign's (src/ui/columnMarks.ts, threatSign.ts); our own units under the call are rung, with what they would
- *   lose on a plate.
+ *   and the sign's (src/ui/columnMarks.ts, threatSign.ts); for a weapon that picks a unit, a bullseye under each unit it
+ *   can pick, where it is now (src/ui/pickMarks.ts); our own units under the call are rung, with what they would lose
+ *   on a plate.
  * - While paused, each pass ordered and still in the air on the ground from where it comes in to where it leaves:
  *   thin and cool where it is safe, thick and red where an anti-aircraft weapon that can hit it reaches it, a thin line
  *   from each such vehicle to its stretch, and on a dark plate by the first red stretch the hit points it would lose.
@@ -112,10 +113,12 @@ export const PATH_STEP_M = 20;
  * (src/ui/marks.ts), in two parts each frame: `world(layer)` the calls' patterns and the passes in the air, first
  * (before the enemy's ghosts, which lie over them), and `over(layer)` last, over the rest: the countdowns, the cursor's
  * ring and chip, our own units under the call drawn, a guided weapon's target. */
-export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec, signal?: AbortSignal): { world(layer: MarkLayer): void; over(layer: MarkLayer): void; isDrawing(): boolean; aim(): Aim | null } {
+export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec, signal?: AbortSignal): { world(layer: MarkLayer): void; over(layer: MarkLayer): void; isDrawing(): boolean; picked(): readonly XY[]; aim(): Aim | null } {
   const input = listenOrderInput(el, c, signal), view = createOrderView(c, weapon, input);
   return {
     isDrawing: () => !!input.start,
+    /** A call that picks several vehicles: the presses taken so far, before the last one orders them all. */
+    picked: () => input.picked,
     world: view.world,
     over: view.over,
     aim() {

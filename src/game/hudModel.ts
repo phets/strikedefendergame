@@ -13,7 +13,7 @@ import { isFree } from '../rules/ground';
 import { canBuy, shopOf } from '../rules/shop';
 import { isDown, isLost, isReady } from '../rules/refusal';
 import { vehiclePlace } from '../rules/vehicles';
-import { waveMix } from '../rules/state';
+import { waveMix, waveRouteOf } from '../rules/state';
 import type { AssetSpec, Balance, WeaponSpec } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import { earlyBonus, isCallOpen } from '../rules/earlyCall';
@@ -137,7 +137,7 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
       weapon: { spec: r.asset.weapon, rounds: r.asset.weapon.rounds, isSpending: false }, hp: null,
     };
   });
-  const route = s.routes[s.sent % s.routes.length], first = route?.pts[0];
+  const route = s.routes[waveRouteOf(s)], first = route?.pts[0];
   const inPlay = Array.from({ length: s.sent }, (_, n) => n).filter(n => !s.beaten.includes(n)).flatMap(n => {
     const running = s.vehicles.filter(v => v.wave === n && v.hp > 0);
     const lead = running.reduce<typeof running[number] | null>((m, v) => (!m || v.along > m.along ? v : m), null);
