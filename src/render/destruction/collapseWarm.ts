@@ -76,29 +76,23 @@ export function warmRest(down: Down, bakes: Bakes, look: CollapseLook, n: number
 }
 
 /** The staged bakes' warm-up (the strike video game's DAM flood, 2026-12-08: a staged house's bake drew for the first
- * time as its house took its first stage, each side's bake its own pipelines, 40 to 200 ms frames as the flood brought
- * the dam's foot down): staged bake `n` (each archetype's sides in turn) stood in `into` (far under the ground, never
- * culled), one a frame in the battle's opening as the collapses' own; false once every one has stood. */
+ * time as its house fell, each side's bake its own pipelines, 50 to 200 ms frames as the flood brought the dam's foot
+ * down): step `n` stands one piece in `into` (far under the ground, never culled), each archetype's sides in turn, each
+ * side four ways (plain, mirrored, settled, settled and mirrored: a broken-up house's pieces are mirrored at random, and
+ * each way draws its own pipelines, as warmUp's). One a frame in the battle's opening, as the collapses' own: four at
+ * once held smoke:owner's start 134 ms. False once every one has stood. */
 export function warmStaged(into: THREE.Group, staged: StagedBakes, bakes: Bakes, look: CollapseLook, n: number): boolean {
-  const name = ARCHETYPES[Math.floor(n / 4)];
+  const piece = Math.floor(n / 4), way = n % 4, name = ARCHETYPES[Math.floor(piece / 4)];
   if (!name) return false;
-  const sides = Object.values(staged[name]), ready = prepareFrom(sides[n % 4]!, bakes.bones, look), holder = new THREE.Group();
-  holder.add(ready.root);
-  holder.position.set((n % 4) * 40, 0, Math.floor(n / 4) * 40);
+  const ready = prepareFrom(Object.values(staged[name])[piece % 4]!, bakes.bones, look), holder = new THREE.Group();
   // (In the painted look a staged house takes, so its pipeline is the one built.)
   const own = look.paint?.dataFor(bakes[name].bands, null, new THREE.Vector3(0, -WARM.under, 0), 40), shared = look.paint?.material;
-  // (Mirrored too, and settled, plain and mirrored: a broken-up house's pieces are mirrored at random, and each way
-  // draws its own pipelines (warmUp's own).)
-  const mirrored = new THREE.Group(), settled = new THREE.Group();
-  mirrored.add(prepareFrom(sides[n % 4]!, bakes.bones, look).root);
-  mirrored.position.copy(holder.position).add(new THREE.Vector3(0, 0, 400));
-  mirrored.scale.x = -1;
-  if (own && shared) for (const g of [holder, mirrored]) g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'house') { m.material = shared; m.userData.paint = own; } });
-  holder.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) settled.add(settledMesh(o as THREE.SkinnedMesh)); });
-  settled.position.copy(holder.position).add(new THREE.Vector3(0, 0, 800));
-  const settledMirrored = settled.clone();
-  settledMirrored.position.z += 400;
-  settledMirrored.scale.x = -1;
-  for (const g of [holder, mirrored, settled, settledMirrored]) { g.traverse(q => { q.frustumCulled = false; }); into.add(g); }
+  if (own && shared) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'house') { m.material = shared; m.userData.paint = own; } });
+  if (way < 2) holder.add(ready.root);
+  else ready.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) holder.add(settledMesh(o as THREE.SkinnedMesh)); });
+  holder.position.set((piece % 4) * 40, 0, Math.floor(piece / 4) * 40 + way * 400);
+  if (way % 2) holder.scale.x = -1;
+  holder.traverse(q => { q.frustumCulled = false; });
+  into.add(holder);
   return true;
 }

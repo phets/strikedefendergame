@@ -99,7 +99,7 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   expect(before).toBe(1);
   expect(falls()).toHaveLength(0);
   // (The staged bakes' warm-up after it, one a frame, then gone too.)
-  for (let k = 0; k < 40; k++) c.sync([], 0);
+  for (let k = 0; k < 130; k++) c.sync([], 0);
   expect(c.group.children.some(o => o.name === 'staged warm-up')).toBe(false);
   const fallen = [{ index: 7, t: 10, x: null, y: null }, { index: 8, t: 10, x: null, y: null }, { index: 9, t: 10, x: 40, y: 0 }];
   // (Buildings fallen together placed a frame apart, then their other work, a job a frame.)
