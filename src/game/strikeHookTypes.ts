@@ -63,6 +63,14 @@ export interface StrikeHook {
    * column's lead, along its road (the type joined to the fleet if missing, ready, its rounds topped up); false
    * when no vehicle is on the map. */
   strikeLead(template: string): boolean;
+  /** For the dam's pictures (tools/floodShots.mjs): asset type `template`'s weapon ordered along the line from `from` to
+   * `to` (m), as a player lays it (the type joined to the fleet if missing, ready, its rounds topped up); false when the
+   * rules refuse the order. */
+  strikeLine(template: string, from: { x: number; y: number }, to: { x: number; y: number }): boolean;
+  /** The measures' switch: the dam's flood drawn or not (src/render/flood/floodLayer.ts). */
+  setFloodShown(on: boolean): void;
+  /** The mission's dam as the snapshot hands it the picture (its wear, 0 to 1, and its breach), or null with none. */
+  damNow(): { damage: number; breach: { t: number; x: number; y: number } | null } | null;
   /** For the smoke (tools/smoke.mjs): a C-130 joined to the fleet if missing, ready, with a drop's money; the camera
    * over the free houses nearest the position; and on the screen a drop line over them that every team can glide
    * from (src/rules/ground.ts dropPlan: tried on a copy of the battle), or null. */

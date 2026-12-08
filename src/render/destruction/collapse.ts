@@ -29,7 +29,7 @@ import { OFF, TIMING, type CollapseLook, type Down, type Piece } from './collaps
 import { fillPool, loadBakes, type Bakes, type Prepared } from './collapseBakes';
 import { groundJobs, placeDown } from './collapsePieces';
 import { EMBERS, firesOf, placeStaged, poseStaged } from './stagedDamage';
-import { WARM, warmRest, warmUp } from './collapseWarm';
+import { WARM, warmRest, warmStaged, warmUp } from './collapseWarm';
 import { DUST, playDown } from './collapsePlay';
 
 /** The fallen houses' collapses: their group (in the scene), `sync` (each frame, with the snapshot's fallen and the
@@ -94,7 +94,16 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
   }, e => { console.warn(`the houses' collapses did not load, fallen houses left standing: ${String(e)}`); });
   // (The staged bakes, loaded after the collapses: until they are, or if they fail, a damaged house stands sooted.)
   let staged: StagedBakes | null = null;
-  void ready.then(() => (bakes && !OFF.has('staged') ? loadStaged(dir) : null)).then(b => { staged = b; }, e => { console.warn(`the houses' staged falls did not load, damaged houses stand whole: ${String(e)}`); });
+  // (Once loaded, their warm-up too: each staged bake stood far under the ground one a frame, after the collapses'.)
+  let stagedWarm: THREE.Group | null = null, stagedNext = 0;
+  void ready.then(() => (bakes && !OFF.has('staged') ? loadStaged(dir) : null)).then(b => {
+    staged = b;
+    if (!b || OFF.has('warm')) return;
+    stagedWarm = new THREE.Group();
+    stagedWarm.name = 'staged warm-up';
+    stagedWarm.position.y = -WARM.under;
+    group.add(stagedWarm);
+  }, e => { console.warn(`the houses' staged falls did not load, damaged houses stand whole: ${String(e)}`); });
   const stageMap = new Map<number, StagedTimes>(), fallenAt = new Map<number, FallenPose>();
   let poolDone: () => void = () => undefined;
   const pooled = new Promise<void>(done => { poolDone = done; });
@@ -169,6 +178,8 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       // (The warm-up: its bakes one a frame, then its last frames, every bake drawn at once, its dust risen, then gone.)
       if (warm && warmNext >= 0) { if (!warmRest(warm, bakes, look, ++warmNext)) warmNext = -1; } else if (warm && warmFrames > 0) playDown(warm, WARM.at + warmFrames-- * 0.1, dust);
       else if (warm && warmFrames === 0) { group.remove(warm.group); freeGround(warm); warm = null; if (!downs.size) rubble?.reset(); }
+      // (The staged bakes' warm-up once the collapses' is done: one a frame, then gone.)
+      if (!warm && stagedWarm && staged && bakes && !warmStaged(stagedWarm, staged, bakes, look, stagedNext++)) { group.remove(stagedWarm); stagedWarm = null; }
       // (The dust shared among the buildings raising it: DUST.all puffs at most in all.)
       let dusty = 0;
       for (const down of downs.values()) { const a = time - down.t - DUST.after; if (a >= 0 && a <= DUST.s && down.pieces.length) dusty++; }

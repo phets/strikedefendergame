@@ -26,6 +26,7 @@ import type { AreaTrees } from './areaForest';
 import { slopeShadeAt } from './slopeShade';
 import { SUN } from '../core/sun';
 import { charred, kept, scorchAt } from './scorch';
+import { sweptAt, sweptKept } from './swept';
 import { standInAgreement } from './standInCheck';
 import { loadTree, THROUGH, type TreeFile } from './treeStands';
 import { set4, uploadUsed } from '../uploadUsed';
@@ -204,7 +205,8 @@ function standIns(group: THREE.Group, pic: StandInPicture, capacity: number): { 
   material.normalNode = normalize(cameraViewMatrix.mul(vec4(right.mul(n.x).add(upward.mul(n.y)).add(normalize(toCamera).mul(n.z)), 0)).xyz);
   // (The light through the leaves, none in the painted look nor through a charred crown: treeStands.ts.)
   material.emissiveNode = BATTLE_LOOK === 'painted' ? vec3(0) : colours.mul(THROUGH).mul(float(1).sub(burnt));
-  const left = px.a.mul(kept(vec3(centre.x.add(uv().x.mul(pic.width).mul(s)), centre.y.add(uv().y.mul(pic.height).mul(s)), centre.z), burnt));
+  // (Torn away where the flood sweeps the woods: swept.ts.)
+  const left = px.a.mul(sweptKept(vec3(centre.x, centre.y.add(uv().y.mul(pic.height).mul(s)), centre.z), sweptAt(centre.x, centre.z.negate()))).mul(kept(vec3(centre.x.add(uv().x.mul(pic.width).mul(s)), centre.y.add(uv().y.mul(pic.height).mul(s)), centre.z), burnt));
   material.opacityNode = left;
   // Its shadow (in the strike video game, G1: the stand-ins cast nothing that showed, and the far woods lost the shadows
   // their trees throw down a slope): in the shadow's pass three reads neither the opacity nor, dependably, the camera

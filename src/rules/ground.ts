@@ -114,7 +114,7 @@ function spotOf(spots: readonly Spot[] | undefined, id: string): Spot | undefine
 export const unitPlace = (b: Balance, u: Unit): XY => { const p = spotOf(b.spots, u.spot)!; return { x: p.x, y: p.y }; };
 
 /** Whether a unit is in place and standing (it fights and can be hit). */
-const isActive = (s: Battle, u: Unit): boolean => u.hp > 0 && s.time >= u.readyAt;
+export const isActive = (s: Battle, u: Unit): boolean => u.hp > 0 && s.time >= u.readyAt;
 
 /** Whether spot `id` is free: no unit of ours standing on it or on its way to it, and no enemy nest in it
  * (src/rules/dismount.ts). */

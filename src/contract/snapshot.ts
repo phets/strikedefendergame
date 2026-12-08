@@ -6,6 +6,7 @@
  * @module
  */
 import type { HudModel } from '../game/hudModel';
+import type { FloodFile } from '../rules/dam';
 
 /** A vehicle as the picture is handed it (the snapshot agreed with the engine track); `health`: its hit points left as
  * a share (1 unhurt, 0 knocked out); `body`: the radius of its body in the rules, m (it is drawn to it). */
@@ -159,6 +160,21 @@ export interface Snapshot {
    * and a point upstream (its bridge's middle), drawn as a pontoon bridge (src/render/units/pontoons.ts). The same
    * array every frame of a battle. */
   crossings?: readonly { line: readonly (readonly [number, number])[]; upstream?: readonly [number, number] }[];
+  /** The mission's dam, when it has one (src/rules/dam.ts): drawn by src/render/flood/. */
+  dam?: DamPose;
+}
+
+/** A mission's dam as the picture is handed it (Snapshot.dam, from src/rules/dam.ts): its id, the rules' crest (m), its
+ * wear as a share of its hit points (Battle.damDamage over its `hp`: 0 whole, 1 breached), its breach once it gives
+ * (Battle.breach: the game time and the point of the hit that did it, m; null before), and its flood's table (the same
+ * object every frame: the picture's water follows the rules' own). */
+export interface DamPose {
+  id: string;
+  from: readonly [number, number];
+  to: readonly [number, number];
+  damage: number;
+  breach: { t: number; x: number; y: number } | null;
+  flood: FloodFile;
 }
 
 /** A building brought down, as the picture draws it (Snapshot.fallen). */
