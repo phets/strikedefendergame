@@ -14,7 +14,7 @@ import { HIT_M } from './hitLayer';
 import { buildRoom } from './room';
 import { freeScene } from './sceneMemory';
 import { DIVE_S, diveStep, diveStepOf, riseStep, WOODS_FINAL } from './tableDive';
-import { BATTLE_FOV, focusOf, onTable, overview } from './tableShots';
+import { BATTLE_FOV, focusOf, frameOf, onTable, overview } from './tableShots';
 import { modelAt, openMission, type TableParts } from './tableState';
 import { LAMP_SHARE, TABLE_BLUR } from './tableUniforms';
 
@@ -41,7 +41,7 @@ export function createTableTrips(p: TableParts) {
   const warmRoom = async () => {
     const room = st.room, scene = st.scene;
     if (!room || !p.rd.pipeline || !scene) return;
-    p.rig.jumpTo(overview(camera.aspect, room.x(st.at)));
+    p.rig.jumpTo(overview(camera.aspect, room.x(st.at), frameOf(scene)));
     scene.show(modelAt(st), st.picked, st.nowS); scene.lamp('dark');
     await p.rd.warmRoom(room);
   };

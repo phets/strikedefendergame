@@ -12,7 +12,7 @@
  */
 import { bindKeys } from '../keymap';
 import { tableKeys } from './tableKeys';
-import { focusOf, overview, ROOM_S, roomShot, seatShot } from './tableShots';
+import { focusOf, frameOf, overview, ROOM_S, roomShot, seatShot } from './tableShots';
 import { modelAt, nextOf, openMission, type TableParts } from './tableState';
 
 /** What a press does: on a lens or a stand (the tree's), drops the tree up, goes back over the table, back out of a
@@ -58,7 +58,7 @@ export function createTableInput(p: TableParts) {
     st.told = picked;
     st.controls.pick(picked);
   };
-  const tableView = () => overview(camera.aspect, st.room?.x(st.at) ?? 0);
+  const tableView = () => overview(camera.aspect, st.room?.x(st.at) ?? 0, st.scene ? frameOf(st.scene) : undefined);
   /** Zooms to mission `id` (null: over the whole table): its sign opens, the others sink; an open one is picked (its
    * world built), a locked one only looked at. */
   const pick = (id: string | null) => {
@@ -102,7 +102,7 @@ export function createTableInput(p: TableParts) {
     }
     st.view = 'table'; st.focused = null;
     if (k !== st.at) turnTo(k);
-    moveTo(overview(camera.aspect, room.x(k)), ROOM_S);
+    moveTo(overview(camera.aspect, room.x(k), st.scene ? frameOf(st.scene) : undefined), ROOM_S);
   };
   /** Seat `k`'s table made the one in focus. (Its table stands there already, laid out as in focus, its next mission
    * picked: only the camera moves, the shadow lamp handed over on the way, a world laid into the table left faded out
