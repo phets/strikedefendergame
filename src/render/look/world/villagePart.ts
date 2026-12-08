@@ -20,7 +20,7 @@ import { createProps as propsLayer, type Props } from '../../props/props';
 import { summit } from '../../houses/summit';
 import { isReplaced, landmarkSet } from '../../houses/landmarkSet';
 import { AREA_SPECIALS } from '../../areaSpecials';
-import { DAM_MODEL_ON, onDamCrest } from '../../dam/damModel';
+import { atDamFoot, DAM_MODEL_ON, onDamCrest } from '../../dam/damModel';
 import { createLandmarkFalls, landmarksOver, type Fallable, type LandmarkFalls } from '../../destruction/landmarkFall';
 import { landmarkBakes } from '../../destruction/landmarkBakes';
 import { KIT } from '../../destruction/ruinPlan';
@@ -114,10 +114,11 @@ export const villagePart: WorldPart = {
     // (A rules building a summit's structure stands over (#423's radomes under the GRU's domes) is that structure's: not
     // drawn as a house inside it, where its fall would leave it standing; it falls with the structure.)
     const under = new Map<number, string>();
-    // (A patch's dam: the map's building on its crest, its intake house, is the dam model's: src/render/dam/damModel.ts.)
-    const damCrest = own?.dam && DAM_MODEL_ON ? own.dam.crest : null;
+    // (A patch's dam: the map's buildings on its crest and at its foot, its intake and valve houses, are the dam model's:
+    // src/render/dam/damModel.ts.)
+    const damCrest = own?.dam && DAM_MODEL_ON ? own.dam.crest : null, valve = damCrest ? own?.dam?.valve ?? null : null;
     const fpAll = footprintsIn(new Float32Array((await bytesOf(urls.buildingsBin)).buffer), (await (await fetch(urls.buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town).filter(f => {
-      if (damCrest) { const c = middleOf(f.ring); if (onDamCrest(damCrest, c.x, c.y)) return false; }
+      if (damCrest) { const c = middleOf(f.ring); if (onDamCrest(damCrest, c.x, c.y) || (valve && atDamFoot(valve, c.x, c.y))) return false; }
       if (!top) return true;
       const c = middleOf(f.ring), over = top.standingOver(c.x, c.y);
       if (over && f.index !== undefined) under.set(f.index, `summit:${over}`);

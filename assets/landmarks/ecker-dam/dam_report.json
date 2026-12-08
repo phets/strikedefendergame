@@ -2,6 +2,7 @@
  "crest": 197.5,
  "blocks": 22,
  "triangles": {
-  "dam": 9390
+  "dam": 9390,
+  "valve_house": 26
  }
 }

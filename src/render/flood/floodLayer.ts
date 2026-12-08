@@ -35,8 +35,9 @@ import type { FloodFile } from '../../rules/dam';
 export interface DrawnDam extends DamCut { crest: readonly (readonly [number, number])[]; top: number;
   /** The lake's level before the breach, m NN (the ground's water, waterLook.ts). */
   level: number;
-  /** 3D Models' model of the dam, drawn in place of the stand-in wall when loaded (src/render/dam/damModel.ts). */
-  model?: GLTF | null }
+  /** 3D Models' model of the dam, drawn in place of the stand-in wall when loaded (src/render/dam/damModel.ts), and its
+   * valve house's place at the foot (the map's building there, the area's frame, m). */
+  model?: GLTF | null; valve?: readonly [number, number] }
 
 /** Where the lake is (the area's land classes) and the patch's square it is drawn in. */
 interface LakePlace { box: { x0: number; y0: number; size: number }; isLake(x: number, y: number): boolean }

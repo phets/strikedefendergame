@@ -6,8 +6,10 @@
  * - every vertex at its point along the crest and across it, the road at the drawn dam's `top`;
  * - the valley face lifted clear of the drawn bank where the bank stands over it (the survey's bank is less steep than
  *   the real 1:0.68 face): by its own face point's ground (`_liftz`), so the ribs stay proud of the face.
- * The valve house at the foot is the map's own building, in its place; the map's building on the crest is the intake
- * house the model draws, so the village leaves it out (onDamCrest).
+ * - the valve house (node `valve_house`) at the drawn dam's `valve`, the map's building at the face's foot; the face
+ *   ending a few metres short of it, as the real face meets its back wall.
+ * The map's buildings there and on the crest (generic houses in the places of the valve house and the intake house)
+ * are the model's, so the village leaves them out (onDamCrest, atDamFoot).
  *
  * Its wear and breach as the stand-in's (damFace.ts), on the same rules: cracks, spalling and seeping round the heavy
  * hits; the gap opening from the breach's point at WIDEN, now block by block (the model's blocks, about 9 m), each
@@ -24,11 +26,11 @@ import { GAP_REACH, HITS } from '../flood/damFace';
 import { WIDEN } from '../flood/floodWater';
 
 /** The drawn dam the model is placed on (floodLayer.ts DrawnDam's crest and road). */
-interface Crest { crest: readonly (readonly [number, number])[]; top: number }
+interface Crest { crest: readonly (readonly [number, number])[]; top: number; valve?: readonly [number, number] }
 
-/** The model's crest length, m (gen_dam.py L: the patch's drawn crest), how far over the ground a lifted face stands,
- * m; the wear's stages (shares of the dam's hit points). */
-const MODEL_CREST = 197.5, CLEAR = 0.5, SPALL = 0.4, SEEP = 0.7;
+/** The model's crest length, m (gen_dam.py L: the patch's drawn crest), its concrete tile, m (gen_dam.py TILE), how far
+ * over the ground a lifted face stands, m; the wear's stages (shares of the dam's hit points). */
+const MODEL_CREST = 197.5, TILE = 6, CLEAR = 0.5, SPALL = 0.4, SEEP = 0.7;
 /** How far either side along the crest the drawn bank is read for the face's lift, m: the face lifted over the highest
  * (an average let the bank's bumps through it, the bank's own bumps under one point waved its lifts). */
 const LIFT_SPAN = 4;
@@ -53,6 +55,9 @@ function along(crest: Crest['crest'], s: number): { x: number; y: number; dx: nu
 
 /** How near the drawn crest a map building is the dam's own (its intake house, drawn by the model), m. */
 const CREST_OWN = 10;
+/** How near the valve house a map building is its own, m; how far short of the house's middle the valley face ends,
+ * m (the real face meets its back wall: the house half 3.5 m deep, and a step). */
+const FOOT_OWN = 12, FACE_SHORT = 6;
 
 /** Whether the model draws the dams: not with ?damModel=0 (the stand-in wall, to compare). */
 export const DAM_MODEL_ON = new URLSearchParams(globalThis.location?.search ?? '').get('damModel') !== '0';
@@ -60,12 +65,24 @@ export const DAM_MODEL_ON = new URLSearchParams(globalThis.location?.search ?? '
 /** Whether a map building at (x, y) stands on drawn crest `crest` (within CREST_OWN m of it): the dam's intake house,
  * which the model draws, so the village leaves the map's out. */
 export function onDamCrest(crest: Crest['crest'], x: number, y: number): boolean {
+  return distanceTo(crest, x, y) < CREST_OWN;
+}
+
+/** The distance from (x, y) to polyline `crest`, m. */
+function distanceTo(crest: Crest['crest'], x: number, y: number): number {
+  let best = Infinity;
   for (let k = 1; k < crest.length; k++) {
     const [ax, ay] = crest[k - 1]!, [bx, by] = crest[k]!, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
-    if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < CREST_OWN) return true;
+    best = Math.min(best, Math.hypot(x - ax - dx * t, y - ay - dy * t));
   }
-  return false;
+  return best;
+}
+
+/** Whether a map building at (x, y) is the dam's valve house at `valve` (within FOOT_OWN m): drawn by the model, so the
+ * village leaves the map's generic house out. */
+export function atDamFoot(valve: readonly [number, number], x: number, y: number): boolean {
+  return Math.hypot(x - valve[0], y - valve[1]) < FOOT_OWN;
 }
 
 /** The crest's length, m. */
@@ -77,19 +94,25 @@ function lengthOf(crest: Crest['crest']): number {
 
 /** The dam mesh `geo` (the model's frame) bent onto `dam` over `heightAt`, downstream on `downSign`'s side: positions
  * in the world, `along` (m along the drawn crest), the blocks' and caps' places scaled to it, normals made again. */
-function bend(geo: THREE.BufferGeometry, dam: Crest, heightAt: HeightFn, downSign: number, scale: number): void {
+function bend(geo: THREE.BufferGeometry, dam: Crest, heightAt: HeightFn, downSign: number, scale: number, faceMost: number): void {
   const pos = geo.getAttribute('position') as THREE.BufferAttribute, lift = geo.getAttribute('_liftz') as THREE.BufferAttribute | undefined;
+  const uv = geo.getAttribute('uv') as THREE.BufferAttribute | undefined, nrm = geo.getAttribute('normal') as THREE.BufferAttribute | undefined;
   const alongs = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
-    const s = pos.getX(i) * scale, up = pos.getY(i), across = pos.getZ(i), p = along(dam.crest, s), ex = p.dy * downSign, ey = -p.dx * downSign;
+    // (The valley face folded at faceMost across, the valve house's back: its rows past it lie on it.)
+    const lz0 = lift ? lift.getX(i) : NOLIFT, cut = lz0 > NOLIFT ? Math.max(0, lz0 - faceMost) : 0;
+    const s = pos.getX(i) * scale, up = pos.getY(i), across = pos.getZ(i) - cut, p = along(dam.crest, s), ex = p.dy * downSign, ey = -p.dx * downSign;
     const x = p.x + ex * across, y = p.y + ey * across;
     let h = dam.top + up;
-    const lz = lift ? lift.getX(i) : NOLIFT;
+    const lz = lz0 > NOLIFT ? lz0 - cut : NOLIFT;
     if (lz > NOLIFT) {
       const g = Math.max(...[-LIFT_SPAN, 0, LIFT_SPAN].map(o => { const q = along(dam.crest, s + o); return heightAt(q.x + q.dy * downSign * lz, q.y - q.dx * downSign * lz); }));
       h += Math.max(0, g + CLEAR - (dam.top + up));
     }
     pos.setXYZ(i, x, h, -y);
+    // (An upright or battered face's tile by its height as drawn: the concrete's lifts stay level where the face rides
+    // the bank, as a real dam's do; the model's own uvs elsewhere.)
+    if (uv && nrm && Math.abs(nrm.getY(i)) < 0.75) uv.setY(i, (h - dam.top) / TILE);
     alongs[i] = s;
   }
   for (const name of ['_block', '_cap']) {
@@ -152,19 +175,32 @@ function damMaterial(src: THREE.MeshStandardMaterial, length: number) {
 export function createDamModel(scene: THREE.Scene, heightAt: HeightFn, dam: Crest, downSign: number, gltf: GLTF) {
   const length = lengthOf(dam.crest), scale = length / MODEL_CREST, group = new THREE.Group();
   group.name = 'dam model';
-  const damNode = gltf.scene.getObjectByName('dam') as THREE.Mesh | undefined;
+  const damNode = gltf.scene.getObjectByName('dam') as THREE.Mesh | undefined, valveNode = gltf.scene.getObjectByName('valve_house') as THREE.Mesh | undefined;
   if (!damNode?.isMesh) throw new Error('dam model: no mesh named "dam"');
   const geometry = damNode.geometry.clone();
-  bend(geometry, dam, heightAt, downSign, scale);
+  // (The face ends short of the valve house: its distance from the crest, less FACE_SHORT; no house, no limit.)
+  const faceMost = dam.valve ? distanceTo(dam.crest, dam.valve[0], dam.valve[1]) - FACE_SHORT : Infinity;
+  bend(geometry, dam, heightAt, downSign, scale, faceMost);
   const look = damMaterial(damNode.material as THREE.MeshStandardMaterial, length);
   const mesh = new THREE.Mesh(geometry, look.material);
   mesh.name = 'dam face';
   mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh);
+  if (valveNode?.isMesh && dam.valve) {
+    // The valve house at the face's foot, at the map's building's place: its +Z downstream (the crest's way there, turned
+    // half round on its other side).
+    const [vx, vy] = dam.valve, m = along(dam.crest, length / 2);
+    const at = { x: vx, y: vy, z: heightAt(vx, vy), turn: Math.atan2(m.dy, m.dx) }, valve = new THREE.Mesh(valveNode.geometry, new THREE.MeshStandardNodeMaterial({ map: (valveNode.material as THREE.MeshStandardMaterial).map, vertexColors: true, roughness: 0.85, metalness: 0 }));
+    valve.position.set(at.x, at.z, -at.y);
+    valve.rotation.y = at.turn + (downSign > 0 ? 0 : Math.PI);
+    valve.castShadow = valve.receiveShadow = true;
+    valve.name = 'dam valve house';
+    group.add(valve);
+  }
   scene.add(group);
   return {
     mesh: group,
     update: look.update,
-    dispose(): void { scene.remove(group); geometry.dispose(); look.material.dispose(); },
+    dispose(): void { scene.remove(group); geometry.dispose(); look.material.dispose(); group.traverse(o => { if (o.name === 'dam valve house') ((o as THREE.Mesh).material as THREE.Material).dispose(); }); },
   };
 }
