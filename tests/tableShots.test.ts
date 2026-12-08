@@ -60,7 +60,7 @@ describe('the room\'s seats', () => {
   const model = (id: string, next: ChapterModel['next']) => ({ id, name: id.toUpperCase(), next }) as ChapterModel;
   it('opens the first, locks the next until its stars are got, and adds the chapters to come', () => {
     const chapters = [chapter('one'), chapter('two', 'TWO BAY'), chapter('three')];
-    const seats = seatsOf(chapters, { one: model('one', { stars: 9, need: 9, isOpen: true }), two: model('two', { stars: 2, need: 9, isOpen: false }) });
+    const seats = seatsOf(chapters, { one: model('one', { stars: 9, need: 9, isOpen: true, name: 'NEXT' }), two: model('two', { stars: 2, need: 9, isOpen: false, name: 'NEXT' }) });
     expect(seats.map(q => [q.n, q.state])).toEqual([[1, 'open'], [2, 'open'], [3, 'locked'], [4, 'coming'], [5, 'coming']]);
     expect(seats[1]).toMatchObject({ name: 'TWO', stars: 9, need: 9 });
     expect(seats[2]).toMatchObject({ name: 'THREE', stars: 2, need: 9 });

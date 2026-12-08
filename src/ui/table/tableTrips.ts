@@ -110,7 +110,10 @@ export function createTableTrips(p: TableParts) {
     const after = () => { if (opened >= 0) p.seats.unlock(opened, next ? () => { input.toSeat(st.at); input.start(next); } : undefined); else if (next) input.start(next); };
     // (The dive undone (tableDive.ts): the landing over the way up's first part, the lamp's light back, the table's
     // tilt-shift; the heights raised, the flags back.)
-    p.rig.moveTo(st.picked ? focusOf(scene, st.picked) : input.tableView(), DIVE_S, u => {
+    // (Back over the mission played, its sign open again.)
+    st.focused = st.picked;
+    scene.focus(st.focused, st.nowS);
+    p.rig.moveTo(st.picked ? focusOf(scene, st.picked, p.camera.aspect) : input.tableView(), DIVE_S, u => {
       riseStep(u, diving);
       scene.flatten(diving.exaggeration, diving.flags);
       LAMP_SHARE.value = diving.lamp;

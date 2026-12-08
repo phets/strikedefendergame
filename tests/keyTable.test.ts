@@ -43,7 +43,7 @@ function listenersOf(screen: 'battle' | 'table' | 'chapter', st: State, log: str
   if (screen === 'table') {
     return [...page, graphics, ['table', tableKeys({
       isLive: () => !st.busy, view: () => st.view ?? 'table', hasTree: () => !!st.tree, dropTree: () => log.push('table:dropTree'), back: () => log.push('table:back'),
-      seatCount: () => 3, toSeat: k => log.push(`table:toSeat ${k}`), picked: () => st.picked ?? null, missions: () => missions, start: id => log.push(`table:start ${id}`),
+      seatCount: () => 3, toSeat: k => log.push(`table:toSeat ${k}`), missions: () => missions, pick: id => log.push(`table:pick ${id}`),
     })]];
   }
   const held = new Set<string>(), hold = held.add.bind(held), drop = held.delete.bind(held);
@@ -136,15 +136,15 @@ const ROWS: Row[] = [
   ['table', { graphics: true }, 'Escape', ['graphics:close'], true],
   ['table', { busy: true }, 'Escape', []],
   ['table', {}, 'Escape', [], false, { altKey: true }],
-  ['table', {}, 'Digit2', ['audio:latch card', 'table:start b']],
-  ['table', {}, 'Digit3', ['audio:latch card']],
+  ['table', {}, 'Digit2', ['audio:latch card', 'table:pick b']],
+  ['table', {}, 'Digit3', ['audio:latch card', 'table:pick c']],
   ['table', {}, 'Digit2', ['audio:latch card'], false, { repeat: true }],
   ['table', { view: 'room' }, 'Digit2', ['audio:latch card', 'table:toSeat 1']],
   ['table', { view: 'room' }, 'Digit4', ['audio:latch card']],
   ['table', { view: 'seat' }, 'Digit2', ['audio:latch card']],
   ['table', { view: 'seat' }, 'Escape', ['table:back']],
-  ['table', { picked: 'a' }, 'Enter', ['table:start a'], true],
-  ['table', { picked: 'a' }, 'Space', ['table:start a'], true],
+  ['table', { picked: 'a' }, 'Enter', []],
+  ['table', { picked: 'a' }, 'Space', []],
   ['table', {}, 'Enter', []],
   ['table', {}, 'KeyG', ['graphics:open']],
   ['table', { graphics: true }, 'Digit2', ['audio:latch card'], true],

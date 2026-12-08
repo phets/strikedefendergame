@@ -2,7 +2,8 @@
  * What a press does on the chapter screen (a video game's map room of sand tables, src/ui/table/tableInput.ts
  * `pressOf`): nothing on a move or a dive; a lens or a stand goes to the upgrade tree first; with a tree up any other
  * press only drops it; beside everything, back over the table (or out of a seat); a table in the room goes to it; a
- * flag picks its mission and a second press starts it; the start key starts the one picked.
+ * sign zooms to its mission (a second press does nothing); only its start strip starts it; zoomed in, a shelf stand
+ * goes back over the table.
  *
  * @module
  */
@@ -36,12 +37,16 @@ describe('a press on the chapter screen', () => {
   it('goes to a table in the room by its seat', () => {
     expect(pressOf(on({ chapter: '2' }), { ...idle, view: 'room' })).toEqual({ kind: 'seat', k: 2 });
   });
-  it('picks a flag\'s mission, and starts it on a second press', () => {
+  it('zooms to the mission of a sign; a second press on the sign does nothing', () => {
     expect(pressOf(on({ mission: 'm2' }), idle)).toEqual({ kind: 'pick', id: 'm2' });
-    expect(pressOf(on({ mission: 'm2' }), { ...idle, focused: 'm2' })).toEqual({ kind: 'start', id: 'm2' });
+    expect(pressOf(on({ mission: 'm2' }), { ...idle, focused: 'm2' })).toEqual({ kind: 'none' });
   });
-  it('starts the mission picked on the start key, and nothing with none picked', () => {
-    expect(pressOf(on({ smoke: 'start' }), idle)).toEqual({ kind: 'start', id: 'm1' });
-    expect(pressOf(on({ smoke: 'start' }), { ...idle, picked: null })).toEqual({ kind: 'none' });
+  it('starts a mission only from its own start strip, while in focus', () => {
+    expect(pressOf(on({ smoke: 'start', start: 'm2' }), { ...idle, focused: 'm2' })).toEqual({ kind: 'start', id: 'm2' });
+    expect(pressOf(on({ smoke: 'start', start: 'm2' }), idle)).toEqual({ kind: 'none' });
+    expect(pressOf(on({ goal: '1', mission: 'm2' }), { ...idle, focused: 'm2' })).toEqual({ kind: 'none' });
+  });
+  it('buys only over the whole table: zoomed in, a stand goes back over it', () => {
+    expect(pressOf(on({ offer: 'hog' }), { ...idle, focused: 'm2' })).toEqual({ kind: 'overTable' });
   });
 });

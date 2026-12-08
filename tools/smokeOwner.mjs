@@ -149,7 +149,10 @@ try {
   // a stale camera aspect shows only then (Rendering's timings, tools/resizeCheck.mjs).
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(500);
-  await page.click('[data-smoke="start"]');
+  // (A mission starts only from its sign's start strip, the sign zoomed to first: the owner, 2026-12-07.)
+  await page.click('[data-mission="geisa-1"]', { force: true });
+  await page.waitForTimeout(1500);
+  await page.click('[data-start="geisa-1"]');
   await page.waitForTimeout(700);
   await page.setViewportSize({ width: 1600, height: 720 });
   const { mission, t1, t2 } = await running(page);

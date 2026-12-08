@@ -44,14 +44,20 @@ export function overview(aspect: number, x: number): Shot {
   return { pos: new THREE.Vector3(x - 0.08, 0.95 + 1.45 * back, 0.4 + 2.5 * back), look: new THREE.Vector3(x - 0.08, TABLE.top, -0.02), fov: 40 };
 }
 
-/** The view of mission `id`: its flag, the mission plate and the start key in the frame. */
-export function focusOf(scene: TableScene, id: string): Shot {
-  const flag = new THREE.Vector3(), plate = new THREE.Vector3();
-  scene.flags.get(id)?.group.getWorldPosition(flag);
-  scene.plates.mission.getWorldPosition(plate);
-  const look = flag.clone().lerp(plate, 0.5).setY(TABLE.top + 0.08);
-  look.z = 0.02;
-  return { pos: look.clone().add(new THREE.Vector3(-0.35, 1.05, 1.55)), look, fov: 40 };
+/** The view of mission `id`: its sign and every road its enemies come in on, framed from the front and above, close
+ * enough that the shelf leaves the frame (the owner, 2026-12-07: the camera frames the mission's area). */
+export function focusOf(scene: TableScene, id: string, aspect = 16 / 9): Shot {
+  const f = scene.flags.get(id), sign = new THREE.Vector3();
+  if (!f) return overview(aspect, 0);
+  f.group.getWorldPosition(sign);
+  const area = new THREE.Box3().expandByPoint(sign);
+  for (const road of f.roads) area.expandByPoint(scene.world(road.getPoint(0))).expandByPoint(scene.world(road.getPoint(1)));
+  const look = area.getCenter(new THREE.Vector3()), size = area.getSize(new THREE.Vector3());
+  // (The sign stands up from the sand, open in focus: the look raised toward its panel; the distance from the area's
+  // spread, wider screens a little nearer.)
+  look.y = TABLE.top + 0.34;
+  const spread = Math.max(0.55, size.x / Math.min(1.6, aspect / 1.1), size.z * 1.4), dist = 0.7 + spread * 1.15;
+  return { pos: look.clone().add(new THREE.Vector3(-0.08, 0.62, 0.78).normalize().multiplyScalar(dist)), look, fov: 40 };
 }
 
 /** The room's view: down the row of tables from its near end, the first table near, the rest going into the room, the
