@@ -50,7 +50,7 @@ export function setOverviewPitch(deg: number | null): void { overviewPitchDeg = 
 
 /** What the overview frames of a table: the relief's depth and its highest ground along its back edge over its foot,
  * m, and its signs' tops (the table's own frame). */
-export interface OverviewFrame { d: number; top: number; signs: THREE.Vector3[] }
+interface OverviewFrame { d: number; top: number; signs: THREE.Vector3[] }
 /** A table's frame before one is built (the deepest table's, about). */
 const FRAME_GUESS: OverviewFrame = { d: 1.9, top: 0.08, signs: [] };
 
