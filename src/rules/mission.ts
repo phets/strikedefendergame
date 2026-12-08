@@ -19,6 +19,8 @@ import type { Battle } from './state';
 import { placesNear, PLACE_REACH } from './ground';
 import { structuresOf, type StructureRow } from './buildings';
 import { withDetours, type BridgeSpec } from './bridges';
+import { withBreach, type DamBalance, type DamSpec } from './dam';
+import { FLOODS } from '../missions/floods';
 import { withHeights } from './climb';
 import { withCover } from './cover';
 import { LAND } from '../area/area';
@@ -58,6 +60,8 @@ export interface Mission {
   /** Its destructible bridges (src/rules/bridges.ts): each one's span, hit points and the point
    * on the next crossing its detours go by. */
   bridges?: BridgeSpec[];
+  /** Its dam that can be breached, and the flood that follows (src/rules/dam.ts). */
+  dam?: DamSpec;
   /** When the first wave comes and the time between waves, s; the waves in order; a wave's money when it differs;
    * the early call's share when it differs (0: no call in this mission; src/rules/earlyCall.ts). */
   waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number; early?: number };
@@ -115,8 +119,18 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     if (at) for (const t of w.mix) if (!b.types[t]?.amphibious) throw new Error(`mission ${m.id}: ${t} cannot come in from the sea`);
     return at ?? null;
   });
+  const dam = m.dam ? damOf(m, m.dam) : undefined;
   const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, ...(m.bridges ? { bridges: m.bridges } : {}), waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [] };
+  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, ...(m.bridges ? { bridges: m.bridges } : {}), ...(dam ? { dam } : {}), waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [] };
+}
+
+/** Mission `m`'s dam `d` as the battle reads it: its flood's table, the waves of the entry it closes, and where they
+ * come in once it is breached. */
+function damOf(m: Mission, d: DamSpec): DamBalance {
+  const flood = FLOODS[d.flood], opensAt = m.entries[d.opens];
+  if (!flood) throw new Error(`mission ${m.id}: no flood ${d.flood}`);
+  if (!opensAt || !m.entries[d.closes]) throw new Error(`mission ${m.id}: the dam's entries ${d.closes} and ${d.opens} must be its entries`);
+  return { id: d.id, from: d.from, to: d.to, hp: d.hp, least: d.least, flood, opensAt, waves: m.waves.list.flatMap((w, n) => (w.entry === d.closes ? [n] : [])) };
 }
 
 /** The area's ground as a battle reads it once at its start: its height and its land class at a point (src/area/area.ts
@@ -156,7 +170,9 @@ export function battleRoutes(g: RoadGraph, waves: readonly Route[], b: Balance):
   const { routes, crossings } = withDetours(g, waves, b.bridges);
   b.waveRoutes = waves.length;
   b.crossings = crossings;
-  return routes;
+  // A dam's closed entry: each of its waves' route from the entry it comes by once the dam is breached.
+  const d = b.dam;
+  return d ? withBreach(routes, d, n => routesOf(g, { ...b, entries: [d.opensAt], entryTo: [b.entryTo?.[n] ?? 0], landings: [null] })[0] ?? null) : routes;
 }
 
 /** How mission `m` stands: `won` once every one of its waves is beaten with the position held, `lost` once the

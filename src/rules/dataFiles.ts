@@ -66,6 +66,17 @@ function checkMissionPurse(out: Problems, m: Record<string, unknown>): void {
   if (pay) for (const k of ['win', 'star']) checkNumber(out, `pay.${k}`, pay[k], 0);
 }
 
+/** Notes the problems of a mission's dam (`v`, optional; src/rules/dam.ts): its crest, its hit points and least hit,
+ * its flood's name, and the two entries it closes and opens, each one of `entries`. */
+function checkMissionDam(out: Problems, v: unknown, entries: ReadonlySet<string>): void {
+  const d = checkObject(out, 'dam', v, true);
+  if (!d) return;
+  for (const k of ['id', 'flood']) checkString(out, `dam.${k}`, d[k]);
+  for (const k of ['from', 'to']) checkPoint(out, `dam.${k}`, d[k]);
+  for (const k of ['hp', 'least']) checkNumber(out, `dam.${k}`, d[k], 0);
+  for (const k of ['closes', 'opens']) if (checkString(out, `dam.${k}`, d[k]) && !entries.has(String(d[k]))) out.push(`dam.${k}: no entry ${String(d[k])}`);
+}
+
 /** Mission file `json` (at `path`, for the problems' message) read and checked. */
 export function loadMission(json: unknown, path: string): Mission {
   const out: Problems = [], m = checkObject(out, 'the mission', json) ?? {};
@@ -79,6 +90,7 @@ export function loadMission(json: unknown, path: string): Mission {
   checkMissionWaves(out, m.waves, entries, new Set(positions.map(p => String(fieldsOf(p)?.id))));
   checkConditions(out, m.stars);
   checkMissionPurse(out, m);
+  checkMissionDam(out, m.dam, entries);
   throwProblems(path, out);
   return json as Mission;
 }

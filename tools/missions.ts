@@ -46,7 +46,7 @@ const graphOf = (c: Chapter) => { let g = graphs.get(c.area); if (!g) graphs.set
 const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/houses.json`, 'utf8')) as { places: [number, number, number][] }).places;
 /** The buildings a battle can destroy, of a mission's patch (structures.json: tools/bake/structures.ts). */
 const structuresOf = (c: Chapter, m: Mission) => (JSON.parse(readFileSync(`areas/${c.area}/structures.json`, 'utf8')) as { patches: Record<string, [number, number, number, number, number][]> }).patches[m.patch ?? c.patch] ?? [];
-const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender', 'liner'];
+const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender', 'liner', 'breacher'];
 /** --spare: every bot spares the town. */
 const SPARE = process.argv.includes('--spare');
 
@@ -66,7 +66,8 @@ for (const c of only.length ? Object.values(ALL_CHAPTERS) : CHAPTERS) for (const
   if (only.length && !only.includes(id)) continue;
   const m = MISSIONS[id]!;
   console.log(`\n${id}: ${m.stars.map(s => JSON.stringify(s)).join(' ')}; third star needs ${m.thirdStarNeeds ?? '-'}`);
-  for (const how of STRATEGIES) for (const up of [false, true]) {
+  // (The breacher only where there is a dam to breach.)
+  for (const how of STRATEGIES.filter(q => q !== 'breacher' || m.dam)) for (const up of [false, true]) {
     const runs = Array.from({ length: RUNS }, (_, k) => runMission(m, c, how, m.seed + k, up)), won = runs.filter(r => r.won);
     const cols = m.stars.map((s, j) => `${s.is} ${q(won.map(r => r.figures[j]!), 0.25)}/${q(won.map(r => r.figures[j]!), 0.5)}/${q(won.map(r => r.figures[j]!), 0.75)} met ${won.filter(r => r.met[j]).length}`);
     const all = won.filter(r => r.met.every(Boolean)).length;

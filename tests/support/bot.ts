@@ -21,7 +21,10 @@
  *   ahead of the next column; the owner's paratroopers of 2026-11-28 replaced the prepared spots and their units). Before, it filled the spots (an anti-tank team, then a
  *   tank, by turns), then buys as `aaFirst` does;
  * - `unitsOnly`: never strikes; drops paratroopers whenever it can (ground forces alone must never win);
- * - `caller`: plays as `careful` and calls the next wave early whenever the call is open (src/rules/earlyCall.ts).
+ * - `caller`: plays as `careful` and calls the next wave early whenever the call is open (src/rules/earlyCall.ts);
+ * - `breacher`: plays as `aaFirst`, but keeps a bomber heavy enough for the mission's dam (src/rules/dam.ts: a PIG bought
+ *   if it has none) and bombs the crest once a column of the crest's entry is on it, so the flood takes it (the lead,
+ *   2026-12-02: is breaching a tactic or a trap?).
  *
  * Any of them may also chase a mission's stars (`chase`, before `play`): it calls early for a star that counts calls,
  * and lets the waves pile up for a star that counts waves at once. And any of them may spare the town (`play`'s
@@ -51,7 +54,7 @@ import { createRng } from '../../src/rules/rng';
 import { placeAlong } from '../../src/rules/road';
 
 /** A way to play. */
-export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly' | 'liner' | 'caller';
+export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly' | 'liner' | 'caller' | 'breacher';
 
 /** The running vehicles on the map. */
 const running = (s: Battle) => s.vehicles.filter(v => v.hp > 0 && v.along > 0);
@@ -128,14 +131,16 @@ export function play(s: Battle, b: Balance, given: Strategy, spare = false): voi
   if (given === 'unitsOnly') { dropTeams(s, b, 0); return; }
   if (given === 'defender') dropTeams(s, b, 200);
   if (given === 'caller') callEarly(s, b);
-  const how = given === 'defender' ? 'aaFirst' : given === 'caller' ? 'careful' : given, isLiner = given === 'liner';
+  const isBreaching = given === 'breacher' && !!b.dam && !s.breach;
+  const how = given === 'defender' || given === 'breacher' ? 'aaFirst' : given === 'caller' ? 'careful' : given, isLiner = given === 'liner';
   // How it orders: `dry`, only whether it may (the way a reading bot weighs its approaches).
   const order = (a: AssetSpec, w: WeaponSpec, start: XY, end: XY, dry = false): boolean => (spare && reachesEmptyHouse(s, a, w, start, end) ? false : dry || orderStrike(s, a, w, start, end));
   const enemies = running(s);
   // The lead: the foremost driving vehicle; a nest (src/rules/dismount.ts) only once none drives.
   const aa = enemies.filter(v => typeOf(b, v).aa), lead = [...enemies].sort((p, q) => Number(!!p.at) - Number(!!q.at) || q.along - p.along)[0];
+  if (isBreaching) breachDam(s, b, order);
   for (const a of s.fleet) {
-    if (!isReady(s, a)) continue;
+    if (!isReady(s, a) || (isBreaching && breaks(b, a))) continue;
     const has = (w: WeaponSpec) => (s.rounds[a.id]?.[w.id] ?? 0) > 0;
     if ((how === 'careful' || how === 'aaFirst' || isLiner) && aa.length) {
       // The anti-aircraft first: artillery (nothing can shoot it) or a missile (from stand-off).
@@ -166,6 +171,27 @@ export function play(s: Battle, b: Balance, given: Strategy, spare = false): voi
     const item = shop.find(i => i.id === want);
     if (item && s.money >= item.price + 200) buy(s, want);
   }
+}
+
+/** Whether asset `a`'s weapon wears the mission's dam (a hit of at least its least, src/rules/dam.ts). */
+const breaks = (b: Balance, a: AssetSpec): boolean => !!b.dam && a.weapon.damage * (a.weapon.structure ?? 1) >= b.dam.least;
+
+/** How many vehicles of the dam's crest entry the bot waits for on the crest's stretch before it bombs, and that
+ * stretch (m along their road from the entry). */
+const BREACH = { vehicles: 4, from: -150, to: 250 } as const;
+
+/** The breacher's dam: with a bomber that wears it ready, its stick laid along the crest once a column of the crest's
+ * entry is on its stretch; with none, one bought (the cheapest that would do) when the money is there. */
+function breachDam(s: Battle, b: Balance, order: (a: AssetSpec, w: WeaponSpec, start: XY, end: XY) => boolean): void {
+  const d = b.dam!, bomber = s.fleet.find(a => breaks(b, a) && isReady(s, a) && (s.rounds[a.id]?.[a.weapon.id] ?? 0) > 0);
+  if (!bomber) {
+    if (s.fleet.some(a => breaks(b, a)) || s.arriving.some(r => breaks(b, r.asset))) return;
+    const item = shopOf(b).filter(i => { const a = b.assets.find(q => q.id === i.asset); return !!a && breaks(b, a); }).sort((p, q) => p.price - q.price)[0];
+    if (item && s.money >= item.price) buy(s, item.id);
+    return;
+  }
+  const on = s.vehicles.filter(v => v.hp > 0 && d.waves.includes(v.wave) && v.along > BREACH.from && v.along < BREACH.to).length;
+  if (on >= BREACH.vehicles) order(bomber, bomber.weapon, { x: d.from[0], y: d.from[1] }, { x: d.to[0], y: d.to[1] });
 }
 
 /** What an asset is worth to a bot that strikes the column's lead: the damage it can deliver a minute, its weapon's
