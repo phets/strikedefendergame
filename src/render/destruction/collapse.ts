@@ -178,8 +178,9 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       // (The warm-up: its bakes one a frame, then its last frames, every bake drawn at once, its dust risen, then gone.)
       if (warm && warmNext >= 0) { if (!warmRest(warm, bakes, look, ++warmNext)) warmNext = -1; } else if (warm && warmFrames > 0) playDown(warm, WARM.at + warmFrames-- * 0.1, dust);
       else if (warm && warmFrames === 0) { group.remove(warm.group); freeGround(warm); warm = null; if (!downs.size) rubble?.reset(); }
-      // (The staged bakes' warm-up once the collapses' is done: one a frame, then gone.)
-      if (!warm && stagedWarm && staged && bakes && !warmStaged(stagedWarm, staged, bakes, look, stagedNext++)) { group.remove(stagedWarm); stagedWarm = null; }
+      // (The staged bakes' warm-up once the collapses' is done and the battle's opening is past (WARM.stagedFrom): one a
+      // frame, then gone.)
+      if (!warm && time >= WARM.stagedFrom && stagedWarm && staged && bakes && !warmStaged(stagedWarm, staged, bakes, look, stagedNext++)) { group.remove(stagedWarm); stagedWarm = null; }
       // (The dust shared among the buildings raising it: DUST.all puffs at most in all.)
       let dusty = 0;
       for (const down of downs.values()) { const a = time - down.t - DUST.after; if (a >= 0 && a <= DUST.s && down.pieces.length) dusty++; }
