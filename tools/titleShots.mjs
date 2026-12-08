@@ -56,6 +56,7 @@ try {
   await page.evaluate(() => window.__table.at(null));
   await page.waitForTimeout(4000);
   await shot(page, 'title');
+  await page.waitForTimeout(1000);
   const m = await page.evaluate(() => window.__table.frames(240));
   console.log(`titleShots: frames on the chooser (${W}x${H}): ${m.cpuMs.toFixed(2)} ms mean, worst ${m.worstMs.toFixed(2)} ms (GPU waited)`);
   await page.close();

@@ -79,7 +79,7 @@ function titlePicture(w: number, h: number): HTMLCanvasElement {
 
 /** The cut-out's plane for a lamp at `lampAt`: its corner at the far left (O), across (U) and toward the viewer (V),
  * hung level at PLACE.yM so its shadow falls on PLACE's footprint. */
-export function cutOutOf(lampAt: THREE.Vector3): { O: THREE.Vector3; U: THREE.Vector3; V: THREE.Vector3 } {
+function cutOutOf(lampAt: THREE.Vector3): { O: THREE.Vector3; U: THREE.Vector3; V: THREE.Vector3 } {
   const s = (lampAt.y - PLACE.yM) / (lampAt.y - TABLE.top);
   const back = (x: number, z: number) => lampAt.clone().add(new THREE.Vector3(x, TABLE.top, z).sub(lampAt).multiplyScalar(s));
   const O = back(-PLACE.hwM, PLACE.zFarM);
