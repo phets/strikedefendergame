@@ -7,6 +7,9 @@
  *            locked one refused (its shake), the rise into Geisa's sand map and the sink back as frame sequences on a
  *            held clock (rise-NN, sink-NN), a chapter's unlocking on its dossier (unlock-NN), a new game's chooser;
  *            the frame times on the chooser, through a rise and over the risen table.
+ *   wayback: the chapter card's index tab over the table, its press (the sink back, frames on a held clock: back-NN),
+ *            a right-click over the whole table back to the chooser, and a right-click with a sign zoomed (back over
+ *            the table only).
  *
  *   maps:    each chapter's sand table over the whole table (every chapter open), its relief's size logged: the
  *            mat and the map's alignment (works on main's room too: the hook's room() then seat(k)).
@@ -65,6 +68,7 @@ try {
     await fresh.close();
   }
   if (what.includes('chooser')) await chooser();
+  if (what.includes('wayback')) await wayBack();
   if (what.includes('maps')) await maps();
 } finally {
   await browser.close();
@@ -138,6 +142,37 @@ async function unlocking(page) {
   await page.evaluate(() => window.__table.unlock(1));
   await held(page, 'unlock', 5, 6, 0.6);
   await page.evaluate(() => window.__table.at(null));
+}
+
+/** The way back from a sand table to the chooser: the card's tab, a right-click. */
+async function wayBack() {
+  const page = await open(OPENED, '');
+  await page.waitForTimeout(4000);
+  await page.click('[data-chapter="0"]', { force: true });
+  await page.waitForTimeout(3000);
+  await shot(page, 'wayback-table');
+  // (The clock held where it stands, then the tab pressed: its sink on that held clock.)
+  const t0 = await page.evaluate(() => { const t = window.__table.now(); window.__table.at(t); return t; });
+  await page.waitForTimeout(200);
+  await page.click('[data-back]', { force: true });
+  await page.waitForTimeout(200);
+  await held(page, 'back', t0, 5, 0.3);
+  await page.evaluate(() => window.__table.at(null));
+  await page.waitForTimeout(800);
+  console.log(`endlessShots: after the tab: ${await page.evaluate(() => window.__table.view)}`);
+  await page.click('[data-chapter="0"]', { force: true });
+  await page.waitForTimeout(3000);
+  await page.click('[data-mission="geisa-2"]', { force: true });
+  await page.waitForTimeout(2000);
+  await page.mouse.click(683, 300, { button: 'right' });
+  await page.waitForTimeout(2000);
+  console.log(`endlessShots: a right-click with a sign zoomed: ${await page.evaluate(() => window.__table.view)} (back over the table)`);
+  await shot(page, 'wayback-unzoomed');
+  await page.mouse.click(683, 300, { button: 'right' });
+  await page.waitForTimeout(3000);
+  console.log(`endlessShots: a right-click over the whole table: ${await page.evaluate(() => window.__table.view)}`);
+  await shot(page, 'wayback-rightclick');
+  await page.close();
 }
 
 /** Each chapter's sand table, its relief's size where the hook gives it. */

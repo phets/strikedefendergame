@@ -4,6 +4,10 @@
  * next chapter with a padlock tag naming it (a tick once passed), and the money in the shelf prices' own face and ink.
  * No year. The layout is pure numbers (`cardLayout`, tested); `drawChapterCard` paints it.
  *
+ * The way back (the owner's pick C1, 2026-12-08): a manila index tab standing up from the card's top edge, like the
+ * chooser's dossiers' tabs, an arrow up over the six folders on it (`drawCardTab`): a press on it sinks the map back
+ * to the chooser (tableInput.ts).
+ *
  * @module
  */
 import type { ChapterModel } from '../../game/outerModel';
@@ -12,6 +16,12 @@ import { INK, TYPEFACE, type Pen } from './tableArt';
 /** The card's painting size, px, and its size on the shelf, m (the same aspect; its lean and its card are the price
  * tags': tableShelf.ts TAG). */
 export const CHAPTER_CARD = { w: 1024, h: 724, wM: 0.4, hM: 0.283 } as const;
+
+/** The index tab on the card's top edge, m: its width and height (how far it stands up over the edge), its middle's
+ * place along the edge from the card's middle; its painting's size, px. */
+export const CARD_TAB = { wM: 0.16, hM: 0.075, xM: -0.08, w: 416, h: 195 } as const;
+/** The tab's manila and its ink. */
+const TAB_INK = { manila: '#93703a', ink: '#2a1f12' } as const;
 
 /** The card's grid, px: the inner margin; the name line's middle and print size; the star row's middle, star radius
  * and the gate's extra gap; the gate post's reach above and below the row; the tag's top, height and print size; the
@@ -56,4 +66,20 @@ export function drawChapterCard(p: Pen, m: ChapterModel): void {
   // The money: the shelf prices' face and ink (tableShelf.ts drawOfferTag), the money mark before it.
   p.glyph('currency', GRID.margin + GRID.markPx * 0.6, GRID.moneyY, GRID.markPx, INK.dark);
   p.text(`${m.currency}`, L.right, GRID.moneyY, GRID.moneyPx, INK.dark, TYPEFACE.num, 'right');
+}
+
+/** The card's index tab: manila, a bold arrow up over a row of six small folders, each with its own stepped tab (the
+ * chooser above the map). */
+export function drawCardTab(p: Pen): void {
+  p.ground(TAB_INK.manila, 0.1, 7);
+  const g = p.g, ink = TAB_INK.ink, n = 6, fw = p.w * 0.1, gap = p.w * 0.045, x0 = (p.w - (n * fw + (n - 1) * gap)) / 2, y0 = p.h * 0.66, fh = p.h * 0.22;
+  g.fillStyle = ink;
+  for (let k = 0; k < n; k++) {
+    const x = x0 + k * (fw + gap), tx = x + (k * (fw - fw * 0.4)) / (n - 1);
+    g.fillRect(x, y0, fw, fh); g.fillRect(tx, y0 - fh * 0.28, fw * 0.4, fh * 0.32);
+  }
+  // The arrow: a shaft and a broad head, up from over the folders.
+  const cx = p.w / 2, top = p.h * 0.05, head = p.h * 0.3, base = y0 - p.h * 0.12;
+  g.beginPath(); g.moveTo(cx, top); g.lineTo(cx + head * 1.05, top + head); g.lineTo(cx + head * 0.36, top + head); g.lineTo(cx + head * 0.36, base);
+  g.lineTo(cx - head * 0.36, base); g.lineTo(cx - head * 0.36, top + head); g.lineTo(cx - head * 1.05, top + head); g.closePath(); g.fill();
 }

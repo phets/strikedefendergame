@@ -4,7 +4,8 @@
  * (it shakes, the refusal sounds). Over a sand table, a sign (or a mission's number) zooms to its mission at once, its
  * panel opening, the other signs sinking (a locked one too: its stars and its enemies shown, its start refused); only
  * the gold start strip on the panel starts it, no key does (the owner, 2026-12-07); Escape, a right-click, the wheel
- * pulled back or a press beside the sign goes back over the table, then (Escape) the map sinks back to the chooser; a
+ * pulled back or a press beside the sign goes back over the table, then (Escape, a right-click or the chapter card's
+ * index tab) the map sinks back to the chooser; a
  * shelf stand only over the whole table (units bought only then); a stand or a lens goes to the upgrade tree
  * (tableTree.ts), any other press with a tree up only drops it. Each pick is told to the outer loop once
  * (`reportPick`), which builds its world. `pressOf` is the press's choice, pure.
@@ -19,10 +20,10 @@ import { chooserShot, focusOf, frameOf, overview } from './tableShots';
 import { modelAt, nextOf, openMission, type TableParts } from './tableState';
 
 /** What a press does: on a lens or a stand (the tree's), drops the tree up, goes back over the table, a dossier on the
- * chooser, starts a mission, picks one, or nothing. */
+ * chooser, back to the chooser (the chapter card's tab), starts a mission, picks one, or nothing. */
 type Press =
   | { kind: 'lens' } | { kind: 'stand'; offer: string } | { kind: 'dropTree' } | { kind: 'overTable' }
-  | { kind: 'dossier'; k: number } | { kind: 'start'; id: string } | { kind: 'pick'; id: string } | { kind: 'none' };
+  | { kind: 'dossier'; k: number } | { kind: 'chooser' } | { kind: 'start'; id: string } | { kind: 'pick'; id: string } | { kind: 'none' };
 
 /** What the press reads of the screen: on a move, a rise or a dive, a tree up, the view, the mission the camera is on
  * (its sign open), the one picked. */
@@ -38,6 +39,7 @@ export function pressOf(data: DOMStringMap | null, now: PressState): Press {
   if (now.hasTree) return { kind: 'dropTree' };
   if (!data) return now.view === 'table' ? { kind: 'overTable' } : { kind: 'none' };
   if (data.chapter) return now.view === 'chooser' ? { kind: 'dossier', k: Number(data.chapter) } : { kind: 'none' };
+  if (data.back) return now.view === 'table' ? { kind: 'chooser' } : { kind: 'none' };
   if (data.start) return data.start === now.focused ? { kind: 'start', id: data.start } : { kind: 'none' };
   if (data.goal) return { kind: 'none' };
   if (data.mission) return data.mission === now.focused ? { kind: 'none' } : { kind: 'pick', id: data.mission };
@@ -162,14 +164,16 @@ export function createTableInput(p: TableParts) {
     else if (r.kind === 'dropTree') p.tree.up(null);
     else if (r.kind === 'overTable') overTable();
     else if (r.kind === 'dossier') choose(r.k);
+    else if (r.kind === 'chooser') toChooser();
     else if (r.kind === 'start') start(r.id);
     else if (r.kind === 'pick') pick(r.id);
   };
   /** The presses on the screen's `root` and its keys (tableKeys.ts) listened for. */
   const listen = () => {
-    p.root.addEventListener('click', e => press((e.target as Element).closest<HTMLElement>('[data-start],[data-goal],[data-mission],[data-offer],[data-chapter],[data-lens]')));
-    // Back out of a mission: a right-click, or the wheel pulled back (toward the player).
-    p.root.addEventListener('contextmenu', e => { e.preventDefault(); if (st.isDrawing && !st.busy && !st.trip && st.focused) back(); });
+    p.root.addEventListener('click', e => press((e.target as Element).closest<HTMLElement>('[data-start],[data-goal],[data-mission],[data-offer],[data-chapter],[data-back],[data-lens]')));
+    // Back out of a mission, or (no sign zoomed, no tree up) back to the chooser: a right-click; out of a mission also the
+    // wheel pulled back (toward the player).
+    p.root.addEventListener('contextmenu', e => { e.preventDefault(); if (st.isDrawing && !st.busy && !st.trip && st.view === 'table' && !p.tree.at()) back(); });
     p.root.addEventListener('wheel', e => { if (e.deltaY > 0 && st.isDrawing && !st.busy && !st.trip && st.focused && st.view === 'table') back(); }, { passive: true });
     // A goal row under the pointer: its words shown on the panel (the only words on it).
     p.root.addEventListener('pointerover', e => {
