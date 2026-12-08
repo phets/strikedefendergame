@@ -23,8 +23,9 @@ export const ROW = { n: 6, wM: 0.4, dM: 0.52, gapM: 0.08, z: 0.1, tabM: 0.075 } 
 /** The trip's time, s; how far each folder slides out past its own place (x, m); how far down the map stands sunk (y,
  * m: its tallest relief and the shelf's models hidden under the top). */
 export const TRIP = { s: 1.5, slideM: 2.6, sinkM: 0.45 } as const;
-/** The trip's beats, shares of TRIP.s: the folders' slide (each starting a little after the last), the map's move. */
-const BEAT = { slide: 0.42, stagger: 0.06, mapFrom: 0.3 } as const;
+/** The trip's beats, shares of TRIP.s: the folders' slide (each starting a little after the last), the map's move (a
+ * lift's: quick off its stop, slowing into its latch, so the table is never long bare between the two). */
+const BEAT = { slide: 0.35, stagger: 0.05, mapFrom: 0.2 } as const;
 
 /** A dossier's place: its middle (x, z, m), its index tab's middle along its back edge (x from the dossier's middle, m),
  * and the side it slides out to (-1 left, 1 right). */
@@ -62,7 +63,8 @@ export function liftOf(u: number, toMap: boolean, order: readonly number[]): { o
   // (Going back is the way there played backwards: the map sinks first, the folders come back last.)
   const t = toMap ? Math.min(1, Math.max(0, u)) : 1 - Math.min(1, Math.max(0, u)), last = Math.max(0, ...order);
   const out = order.map(j => smoother((t - j * BEAT.stagger) / (BEAT.slide - last * BEAT.stagger)));
-  return { out, up: smoother((t - BEAT.mapFrom) / (1 - BEAT.mapFrom)) };
+  const v = Math.min(1, Math.max(0, (t - BEAT.mapFrom) / (1 - BEAT.mapFrom)));
+  return { out, up: 1 - (1 - v) ** 3 };
 }
 
 /** Each dossier's order to slide out, 0 first: from the middle of the row out to its ends. */
