@@ -1,15 +1,15 @@
 /**
- * The overview's camera tries (a video game's map room, src/ui/table/tableShots.ts fitOverview): at each look down,
+ * The overview's camera (a video game's map room, src/ui/table/tableShots.ts fitOverview): at its look down (60 deg),
  * on a wide and a narrow screen, every framed point (the shelf, the chapter card, the relief, a sign) inside the
  * frame, the shelf's front on the frame's foot or across its whole width.
  *
  * @module
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { TABLE } from '../src/ui/table/tableScene';
 import { SHELF } from '../src/ui/table/tableShelf';
-import { OVERVIEW, overview, setOverviewPitch } from '../src/ui/table/tableShots';
+import { OVERVIEW, overview } from '../src/ui/table/tableShots';
 
 /** A table's frame: a relief 1.6 m deep, a sign standing near its back corner. */
 const frame = { d: 1.6, top: 0.05, signs: [new THREE.Vector3(1.1, TABLE.top + 0.35, -1.1)] };
@@ -20,14 +20,12 @@ function onScreen(s: ReturnType<typeof overview>, aspect: number, p: THREE.Vecto
   return p.clone().project(c);
 }
 
-afterEach(() => setOverviewPitch(null));
-
-describe('the overview tries', () => {
-  for (const pitch of [30, 45, 60]) for (const aspect of [16 / 9, 4 / 3]) {
-    it(`frames the shelf and the map at ${pitch} deg on ${aspect.toFixed(2)}`, () => {
-      setOverviewPitch(pitch);
+describe('the overview', () => {
+  it('looks down 60 deg, as the owner picked', () => expect(OVERVIEW.pitch).toBe(60));
+  for (const aspect of [16 / 9, 1366 / 768, 4 / 3, 1]) {
+    it(`frames the shelf and the map on ${aspect.toFixed(2)}`, () => {
       const s = overview(aspect, 0, frame), dir = s.look.clone().sub(s.pos).normalize();
-      expect(THREE.MathUtils.radToDeg(Math.asin(-dir.y))).toBeCloseTo(pitch, 6);
+      expect(THREE.MathUtils.radToDeg(Math.asin(-dir.y))).toBeCloseTo(OVERVIEW.pitch, 6);
       expect(s.fov).toBe(OVERVIEW.fov);
       const front = SHELF.z + 0.26, y = TABLE.top + 0.024, felt = [-1.57, 1.08].map(x => onScreen(s, aspect, new THREE.Vector3(x, y, front)));
       const far = TABLE.reliefZ - frame.d / 2 - 0.04, map = [-1.39, 1.39].map(x => onScreen(s, aspect, new THREE.Vector3(x, TABLE.top + 0.03, far)));

@@ -40,13 +40,10 @@ export function onTable(scene: TableScene, c: CameraState, exaggeration: number)
   return { pos: scene.world(from), look: scene.world(at), fov: BATTLE_FOV };
 }
 
-/** The overview's tries (the owner, 2026-12-08: closer and looking down more, the shelf along the frame's foot, the map
- * filling the rest): its look down below the horizontal, deg (null: the old view), its field of view, deg, and the
- * margin kept inside the frame's edges, a share of each half. The mock-up's test hook: ?tablePitch=30|45|60. */
-export const OVERVIEW = { fov: 40, margin: 0.03 } as const;
-let overviewPitchDeg: number | null = null;
-/** Sets the overview's look down, deg (null: the old view); the mock-up's test hook (tableScreen.ts, ?tablePitch). */
-export function setOverviewPitch(deg: number | null): void { overviewPitchDeg = deg; }
+/** The overview (the owner, 2026-12-08, of the tries at 30, 45 and 60 deg: 60, closer and looking down more, the shelf
+ * along the frame's foot, the map filling the rest): its look down below the horizontal, deg, its field of view, deg,
+ * and the margin kept inside the frame's edges, a share of each half. */
+export const OVERVIEW = { pitch: 60, fov: 40, margin: 0.03 } as const;
 
 /** What the overview frames of a table: the relief's depth and its highest ground along its back edge over its foot,
  * m, and its signs' tops (the table's own frame). */
@@ -79,13 +76,10 @@ function backTop(mesh: THREE.Mesh, d: number): number {
   return top;
 }
 
-/** The view over the whole table at `x` along the room (the shelf along the frame's bottom, the plates at its sides),
- * framing a relief of `size` at the pitch set (setOverviewPitch). */
+/** The view over the whole table at `x` along the room, framing a relief of `size` at the overview's look down
+ * (OVERVIEW.pitch): the shelf along the frame's foot, the map filling the rest. */
 export function overview(aspect: number, x: number, size: OverviewFrame = FRAME_GUESS): Shot {
-  if (overviewPitchDeg !== null) return fitOverview(aspect, x, size, overviewPitchDeg);
-  // (A narrower screen stands back, so the plates stay in.)
-  const back = Math.max(1, 1.78 / aspect);
-  return { pos: new THREE.Vector3(x - 0.08, 0.95 + 1.45 * back, 0.4 + 2.5 * back), look: new THREE.Vector3(x - 0.08, TABLE.top, -0.02), fov: 40 };
+  return fitOverview(aspect, x, size, OVERVIEW.pitch);
 }
 
 /** What the overview keeps in its frame, m (the table's own frame, tableScene.ts): the shelf's felt's front corners,
