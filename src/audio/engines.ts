@@ -1,8 +1,8 @@
 /**
  * The sounds that last (a video game's audio): each aircraft's engines on its pass, distinct by type so a player with
  * his eyes on the ground can tell which one is coming (the Hog's fan whistle, the Viper's roar, the Pig's low tearing
- * blast, the Buff's far eight-engine drone, the Weasel's smoky howl, the Cobra's blade slap and turbine whine), the
- * enemy columns' engines and tracks as one bed, and the anti-aircraft guns' fire. Each is a running Web Audio voice whose
+ * blast, the Buff's far eight-engine drone, the Herk's four-turboprop drone, the Weasel's smoky howl, the Cobra's blade slap and turbine whine), the
+ * enemy columns' engines and tracks as one bed, the anti-aircraft guns' fire, and the paratroopers' canopies gliding. Each is a running Web Audio voice whose
  * level, pan, air cutoff and pitch are set every frame from the camera (src/audio/hearing.ts).
  *
  * @module
@@ -36,6 +36,10 @@ export const ENGINE_SOUNDS: Record<string, EngineSound> = {
   f4g: { clip: { name: 'loop-jet', rate: 0.9, gain: 0.8, synth: 0.4 }, rumbleHz: 450, rumble: 0.8, hissHz: 1150, hissQ: 4, hiss: 0.6, tones: [], tone: 0, throbHz: 0, throb: 0, refM: 450, trim: 1.9 },
   // AH-1: the two-bladed rotor's slap and the turbine's whine.
   ah1: { clip: { name: 'loop-rotor', rate: 1, gain: 1.6, synth: 0.25 }, rumbleHz: 260, rumble: 0.7, hissHz: 1400, hissQ: 1, hiss: 0.25, tones: [6200], tone: 0.015, throbHz: 10.8, throb: 0.9, refM: 260, trim: 0.91 },
+  // C-130H: four T56 turboprops low (about 180 m), a deep drone with the propellers' beat (recorded on a static-line drop).
+  c130: { clip: { name: 'loop-c130', rate: 1, gain: 1.5, synth: 0.3 }, rumbleHz: 240, rumble: 0.8, hissHz: 900, hissQ: 1, hiss: 0.1, tones: [68, 136], tone: 0.12, throbHz: 1.1, throb: 0.25, refM: 450, trim: 0.6 },
+  // A canopy gliding: its cloth's flutter (recorded), no synthesis.
+  canopy: { clip: { name: 'para-flutter', rate: 1, gain: 0.6, synth: 0 }, rumbleHz: 200, rumble: 0, hissHz: 1000, hissQ: 1, hiss: 0, tones: [], tone: 0, throbHz: 0, throb: 0, refM: 120 },
   // The enemy columns: diesels and tracks, a low growl with a clatter.
   column: { rumbleHz: 180, rumble: 1, hissHz: 900, hissQ: 3, hiss: 0.25, tones: [], tone: 0, throbHz: 7, throb: 0.35, refM: 350 },
   // The anti-aircraft guns: a fast buzzing rattle.

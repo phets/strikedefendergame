@@ -59,7 +59,7 @@ export function snapshotMaker(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' |
     // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
     const positions = positionsOf(table).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
     const para = paraOf(battle, table, k => view.footprint?.(k) ?? null, area.heightAt);
-    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: memos.unitShotsOf(), fallen: memos.fallenOf(), staged: memos.stagedOf(), bridges: memos.bridgesOf(), bridgesDown: battle.bridgesDown, crossings: memos.crossingsOf(), hud, para, ...damOf(battle, table) };
+    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: memos.unitShotsOf(), fallen: memos.fallenOf(), staged: memos.stagedOf(), bridges: memos.bridgesOf(), bridgesDown: battle.bridgesDown, bridgeHurt: memos.bridgeHurtOf(), crossings: memos.crossingsOf(), hud, para, ...damOf(battle, table) };
     return snapshot;
   };
 }

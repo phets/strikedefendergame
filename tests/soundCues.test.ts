@@ -95,6 +95,9 @@ const CASES: { name: string; cue: Parameters<typeof playCue>[3]; isClipLoaded?: 
   { name: 'pause out', cue: { kind: 'pause', isPaused: false } },
   { name: 'lost, music', cue: { kind: 'lost' } },
   { name: 'lost, no music', cue: { kind: 'lost' }, hasMusic: false },
+  { name: 'canopyOpens', cue: { kind: 'canopyOpens', at } },
+  { name: 'touchdown', cue: { kind: 'touchdown', at } },
+  { name: 'flagUp', cue: { kind: 'flagUp', at } },
 ];
 
 /** What every case played, in order. */
@@ -126,6 +129,6 @@ describe('the sound table', () => {
 
   it('covers every cue kind', () => {
     const kinds = new Set(CASES.map(c => c.cue.kind));
-    expect([...kinds].sort()).toEqual(['aaMissile', 'battery', 'bought', 'countdown', 'crash', 'earned', 'gunOpens', 'impact', 'knockedOut', 'lost', 'ourMissile', 'ourShot', 'pause', 'positionHit', 'ready', 'shotDown', 'star', 'waveBeaten']);
+    expect([...kinds].sort()).toEqual(['aaMissile', 'battery', 'bought', 'canopyOpens', 'countdown', 'crash', 'earned', 'flagUp', 'gunOpens', 'impact', 'knockedOut', 'lost', 'ourMissile', 'ourShot', 'pause', 'positionHit', 'ready', 'shotDown', 'star', 'touchdown', 'waveBeaten']);
   });
 });

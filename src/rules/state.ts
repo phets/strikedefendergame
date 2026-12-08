@@ -186,6 +186,11 @@ export function waveMix(w: WavesSpec, n: number): string[] {
   return [...w.mixes[last]!, ...Array.from({ length: n - last }, () => w.growth).flat()];
 }
 
+/** The route wave `n` (the next to come when not given) drives: its entry's, or that route's detour once its bridge is
+ * down or its dam breached (Battle.detoured); the index into Battle.routes. The rules send the wave on it
+ * (src/rules/step.ts), and the wave sign and the entry's marks stand on it (the rules-must-show audit's row 18). */
+export const waveRouteOf = (s: Battle, n = s.sent): number => { const wave = n % (s.cfg.waveRoutes ?? s.routes.length); return s.detoured[wave] ?? wave; };
+
 /** A copy of the battle that can be stepped on without touching it (the forecast while ordering). */
 export function cloneBattle(s: Battle): Battle {
   const rng = createRng(1);

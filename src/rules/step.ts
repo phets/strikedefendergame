@@ -15,7 +15,7 @@ import { afterFall, hurtBridges } from './bridges';
 import { floodStep, hurtDam, isWading } from './dam';
 import { type BlastRing, hurtBuildings, stageBookOf } from './buildings';
 import { type Balance, type GuidedSpec, positionsOf, type WeaponSpec } from './spec';
-import { type Battle, fullRounds, addToFleet, type Vehicle, waveMix } from './state';
+import { type Battle, fullRounds, addToFleet, type Vehicle, waveMix, waveRouteOf } from './state';
 import { alongAfter, typeOf, vehiclePlace } from './vehicles';
 import { isLost } from './refusal';
 
@@ -25,8 +25,8 @@ import { isLost } from './refusal';
 export function stepBattle(s: Battle, b: Balance): void {
   s.time += STEP;
   if (!isLost(s) && s.time >= s.nextColumn) {
-    // Its entry's route, or that route's detour once its bridge is down (src/rules/bridges.ts).
-    const wave = s.sent % (b.waveRoutes ?? s.routes.length), route = s.detoured[wave] ?? wave, types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
+    // Its entry's route, or that route's detour once its bridge is down (src/rules/bridges.ts, waveRouteOf).
+    const route = waveRouteOf(s), types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
     // It queues behind the last vehicle still on its road (convoy spacing: a column never comes on into another; the
     // waves of one entry are separate routes on one road, src/rules/ground.ts roadsOf).
     let tail = b.column.gap;
@@ -122,8 +122,9 @@ function payWaves(s: Battle, b: Balance): void {
 export const weaponOfAsset = (s: Battle, asset: string): WeaponSpec => (s.fleet.find(q => q.id === asset) ?? s.cfg.assets.find(q => q.id === asset || asset.startsWith(`${q.id}-`))!).weapon;
 
 /** The share of guided weapon `g`'s damage on its target `v`: `g.share` on a vehicle that is not anti-aircraft, else
- * the whole. */
-const missileShare = (s: Battle, g: GuidedSpec, v: Vehicle | undefined): number => (v && g.share !== undefined && !typeOf(s.cfg, v).aa ? g.share : 1);
+ * the whole. Public for the target ring, which shows the share on the vehicle picked (the rules-must-show audit's
+ * row 14). */
+export const missileShare = (s: Battle, g: GuidedSpec, v: Vehicle | undefined): number => (v && g.share !== undefined && !typeOf(s.cfg, v).aa ? g.share : 1);
 
 /** The guided missiles: launched from their aircraft when it reaches its launch point (none if it was shot down first),
  * then flown straight at their target's place each step; a hit bursts on the target (where it was, if it is gone). */

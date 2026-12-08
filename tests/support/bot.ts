@@ -43,7 +43,7 @@ import { forecastPass } from '../../src/rules/forecast';
 import { isReady } from '../../src/rules/refusal';
 import { seenPlaceAfter, typeOf } from '../../src/rules/vehicles';
 import type { AssetSpec, Balance, WeaponSpec } from '../../src/rules/spec';
-import type { Battle, Vehicle } from '../../src/rules/state';
+import { waveRouteOf, type Battle, type Vehicle } from '../../src/rules/state';
 import { callEarly } from '../../src/rules/earlyCall';
 import type { Condition } from '../../src/rules/stars';
 import type { Tally } from '../../src/rules/tally';
@@ -219,7 +219,7 @@ function dropTeams(s: Battle, b: Balance, reserve: number): void {
     if (item && !s.arriving.some(r => r.asset.weapon.drop) && s.money >= item.price + reserve) buy(s, item.id);
     return;
   }
-  const r = s.routes[s.sent % s.routes.length];
+  const r = s.routes[waveRouteOf(s)];
   if (!r || !isReady(s, c130) || s.units.filter(u => u.hp > 0).length >= MOST_HELD) return;
   const mid = placeAlong(r, r.length * 0.55), dx = Math.sin(mid.heading), dy = Math.cos(mid.heading), half = 60;
   const near = (b.spots ?? []).filter(sp => sp.kind === 'building' && isFree(s, sp.id)).sort((p, q) => Math.hypot(p.x - mid.x, p.y - mid.y) - Math.hypot(q.x - mid.x, q.y - mid.y)).slice(0, 8);
