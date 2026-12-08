@@ -23,6 +23,8 @@ import { floodGrid, type DamCut, type FloodGrid } from './floodGrid';
 import { breachAt, floodGeometry, floodMaterial, floodSince, WIDEN } from './floodWater';
 import { createFloodSpray } from './floodSpray';
 import { createDamFace, GAP_REACH, HITS, ROAD_M } from './damFace';
+import { createDamModel } from '../dam/damModel';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { createFloodDebris } from './floodDebris';
 import { createLakeDrain } from './lakeDrain';
 import { useSwept } from '../trees/swept';
@@ -32,7 +34,9 @@ import type { FloodFile } from '../../rules/dam';
  * footprint the breach cuts (floodGrid.ts DamCut). */
 export interface DrawnDam extends DamCut { crest: readonly (readonly [number, number])[]; top: number;
   /** The lake's level before the breach, m NN (the ground's water, waterLook.ts). */
-  level: number }
+  level: number;
+  /** 3D Models' model of the dam, drawn in place of the stand-in wall when loaded (src/render/dam/damModel.ts). */
+  model?: GLTF | null }
 
 /** Where the lake is (the area's land classes) and the patch's square it is drawn in. */
 interface LakePlace { box: { x0: number; y0: number; size: number }; isLake(x: number, y: number): boolean }
@@ -101,7 +105,7 @@ export function createFloodLayer(scene: THREE.Scene, heightAt: HeightFn, dam: Dr
   const mid = along(dam.crest, nearestAlong(dam.crest, dam.crest[0]![0], dam.crest[0]![1]).length / 2);
   const sideOf = (sign: number) => heightAt(mid.x + mid.dy * sign * 60, mid.y - mid.dx * sign * 60);
   const downSign = sideOf(1) < sideOf(-1) ? 1 : -1;
-  const spray = createFloodSpray(scene, smoke), face = createDamFace(scene, heightAt, dam, downSign), debris = createFloodDebris(scene);
+  const spray = createFloodSpray(scene, smoke), face = dam.model ? createDamModel(scene, heightAt, dam, downSign, dam.model) : createDamFace(scene, heightAt, dam, downSign), debris = createFloodDebris(scene);
   const lake = createLakeDrain(scene, lakeAt.box, dam.level, heightAt, (x, y) => lakeAt.isLake(x, y), mid);
   let swept: ReturnType<typeof useSwept> | null = null, sweptSince = -1e6;
   /** The woods swept by grid `g`'s flood `since` s after the breach: each cell from the front's arrival over SWEEP.s s,
