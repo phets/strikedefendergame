@@ -147,6 +147,13 @@ export function hurtBridges(bridges: readonly BridgeSpec[] | undefined, damage: 
   return out;
 }
 
+/** Each destructible bridge's damage so far as a share of its hit points (0 whole, 1 down), by id, written into `into`
+ * (kept frame to frame, no new object), for the picture's stages (the rules-must-show audit's row 17). */
+export function bridgeHurt(bridges: readonly BridgeSpec[] | undefined, damage: Readonly<Record<string, number>>, into: Record<string, number>): Record<string, number> {
+  for (const br of bridges ?? []) into[br.id] = Math.min(1, (damage[br.id] ?? 0) / br.hp);
+  return into;
+}
+
 /** What a bridge's fall does to a vehicle on route `route` at `along` (m), by the crossings: lost (on the span),
  * moved onto its detour or its turn-back (route and along), or nothing (past it, or on no road over it). */
 export function afterFall(crossings: readonly Crossing[], bridge: string, route: number, along: number): 'lost' | { route: number; along: number } | null {
