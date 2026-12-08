@@ -52,8 +52,12 @@ try {
   await page.evaluate(() => window.__strike.lookAtEntry(150));
   await shot('band-150m');
   // The hover: a COBRA with a hover strikes the lead, run until it hovers.
-  report.cobra = await page.evaluate(() => window.__strike.giveHover('cobra', 600) && window.__strike.strikeLead('cobra') && window.__strike.pickType('cobra'));
+  // (Its lead tried again as the column runs on: a guided call takes no vehicle under forest.)
+  report.cobra = { hover: await page.evaluate(() => window.__strike.giveHover('cobra', 600)), tries: 0 };
   await page.keyboard.press('Space');
+  while (report.cobra.tries < 60 && !(await page.evaluate(() => window.__strike.strikeLead('cobra')))) { report.cobra.tries++; await page.waitForTimeout(1000); }
+  report.cobra.picked = await page.evaluate(() => window.__strike.pickType('cobra'));
+  console.log(`rulesShowShots: cobra ${JSON.stringify(report.cobra)}`);
   await page.waitForFunction(() => !!window.__strike.hoverReach(), null, { timeout: 120000, polling: 100 });
   await page.keyboard.press('Space');
   const reach = await page.evaluate(() => window.__strike.hoverReach());
