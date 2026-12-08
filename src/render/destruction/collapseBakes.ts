@@ -24,11 +24,19 @@ export async function loadBakes(dir: string, trim?: Trim): Promise<Bakes> {
     const variants = await Promise.all(['a', 'b', 'c'].map(v => createGltfLoader().loadAsync(`${dir}/${name}_${v}.glb`)));
     return [name, { variants, size: bakeSizeOf(variants[0]!.scene), bands: trim ? bandsOf(trim, houseUvs(variants[0]!.scene)) : NO_BANDS }] as const;
   }));
-  // (The most bones of any bake: every skeleton padded to it, one skinned shader for all.)
-  let bones = 0;
+  // (The most bones of any bake, and never fewer than SKELETON.bones: every skeleton padded to it, the staged bakes'
+  // too (loaded later), one skinned shader for all.)
+  let bones: number = SKELETON.bones;
   for (const [, { variants }] of entries) for (const g of variants) g.scene.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) bones = Math.max(bones, m.skeleton.bones.length); });
   return { ...(Object.fromEntries(entries) as Record<Archetype, { variants: GLTF[]; size: BakeSize; bands: Bands }>), bones };
 }
+
+/** The bone count every house's bake is padded to at least (padSkeleton): above the most of any staged bake (barn's,
+ * 489), so the staged bakes, loaded after the collapses' bakes, share their skinned shader, built behind the table.
+ * Padded to the collapses' own most (289) they drew in 15 shaders of their own, built in the battle's opening (the
+ * strike video game's smoke:owner start, 2026-12-08: frames of 67 to 157 ms). Under three's uniform limit (64 KB, 1,024
+ * bones); a bake with more is padded to its own count, with a warning. */
+export const SKELETON = { bones: 512 } as const;
 
 /** No bands (no trim description: the bakes as they are). */
 const NO_BANDS: Bands = { wallA: [-1, -1], wallB: [-1, -1], roof: [-1, -1] };

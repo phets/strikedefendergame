@@ -14,7 +14,9 @@
  * @module
  */
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import type * as THREE from 'three/webgpu';
 import { createGltfLoader } from '../core/ktx2';
+import { SKELETON } from './collapseBakes';
 import { ARCHETYPES, type Archetype, type BakeSize, type CollapsePiece } from './collapsePlan';
 import type { StagePose } from '../../contract/snapshot';
 
@@ -32,6 +34,9 @@ export async function loadStaged(dir: string): Promise<StagedBakes> {
     const sides = await Promise.all(SIDES.map(s => createGltfLoader().loadAsync(`${dir}/${name}_staged_${s}.glb`)));
     return [name, Object.fromEntries(SIDES.map((s, k) => [s, sides[k]!])) as Record<Side, GLTF>] as const;
   }));
+  // (Each skeleton padded to the collapses' count (SKELETON): one with more bones draws in a shader of its own, built in
+  // the battle as it first stands.)
+  for (const [name, sides] of entries) for (const [side, g] of Object.entries(sides)) g.scene.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && m.skeleton.bones.length > SKELETON.bones) console.warn(`staged bake ${name}_${side}: ${m.skeleton.bones.length} bones, over the ${SKELETON.bones} every bake shares`); });
   return Object.fromEntries(entries) as StagedBakes;
 }
 
