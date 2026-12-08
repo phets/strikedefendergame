@@ -9,6 +9,7 @@
  */
 import { flightAt, flightHeight } from '../rules/air';
 import { isFree } from '../rules/ground';
+import { picksVehicle } from '../rules/refusal';
 import { modelOf } from '../rules/shop';
 import { typeOf, vehiclePlace } from '../rules/vehicles';
 import type { PositionPose } from '../contract/snapshot';
@@ -19,13 +20,14 @@ import { mountGroupMarks } from '../ui/groupMarks';
 import { tierOf, type createHitVignette } from '../ui/hitVignette';
 import { marksDefs, marksGroup, marksNow, syncGfx } from '../ui/marks';
 import { mountMarksSample, wantsMarksSample } from '../ui/marksSample';
+import { mountPickMarks } from '../ui/pickMarks';
 import { positionSvg } from '../ui/position';
 import { positionMarks } from '../ui/positionMarks';
 import type { mountStopwatch } from '../ui/stopwatch';
 import { threatSvg, TRAIL_S } from '../ui/threat';
 import type { createThreatSign } from '../ui/threatSign';
 import type { mountWaveSign } from '../ui/waveSign';
-import { columnAimOf, dropViewOf, heldOf, signThreatOf, watchBox } from './aimView';
+import { columnAimOf, dropViewOf, heldOf, pickUnitsOf, signThreatOf, watchBox } from './aimView';
 import { pickedAsset, type BattleCtx, type Ground } from './battleCtx';
 import type { BattleMemos } from './battleMemos';
 import { columnsOf } from './columns';
@@ -85,7 +87,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       time: battle.time,
       groups: marksNow().enemy.group ? memos.groupsOf(parts.frames()) : undefined,
       inWorld: view.marks ? { isDrawing: !!orders.aim() } : undefined,
-      picks: !!weapon().guided || weapon().pattern.shape === 'point',
+      picks: picksVehicle(weapon()),
       planes: battle.flights.map(f => { const p = drawnFlight(battle, f, battle.time, area.heightAt); return { x: p.x, y: p.y, z: p.z }; }),
       view: { w: innerWidth, h: innerHeight },
       outgoing: viewDrawsAir ? [] : [...memos.trails.values()].map(t => ({ track: t.pts.map(p => ({ x: p.x, y: p.y, z: p.z, age: battle.time - p.t })), head: t.ended === null ? t.pts[t.pts.length - 1]! : null, flash: t.ended !== null ? { ...t.pts[t.pts.length - 1]!, age: battle.time - t.ended } : null })),
@@ -113,9 +115,13 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       const drop = weapon().drop;
       // The enemy's groups' bands under the rest (src/ui/groupMarks.ts), then the calls' patterns: the columns' ghosts
       // added after them lie over them, both whole.
-      mountGroupMarks(view.marks, context, memos.groupsOf(parts.frames()), marksNow(), !!weapon().guided || weapon().pattern.shape === 'point', !!aim, now);
+      const picks = picksVehicle(weapon());
+      mountGroupMarks(view.marks, context, memos.groupsOf(parts.frames()), marksNow(), picks, !!aim, now);
       orders.world(view.marks);
-      columns.draw(view.marks, context, columnsOf(battle, table, aim?.inS ?? columns.inS()), aim && !drop ? columnAimOf(aim) : null, inks, now);
+      // (A weapon that picks a unit draws no ghosts where the units will be: while it picks, each unit it can pick has
+      // a bullseye under it where it is now, src/ui/pickMarks.ts.)
+      columns.draw(view.marks, context, columnsOf(battle, table, aim?.inS ?? columns.inS()), aim && !drop && !picks ? columnAimOf(aim) : null, inks, now);
+      if (picks && (aim || orders.picked().length)) mountPickMarks(view.marks, context, pickUnitsOf(battle, table, weapon()), inks);
       if (aim && drop) mountDropMarks(view.marks, context, dropViewOf(aim, weapon(), battle, table, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       // The drop's ground while the C-130 is picked: warm near a free roof (its teams' glide less the scatter), fading in.
       fieldOn = fieldFaded(fieldOn, !!drop, now - (fieldAt || now));
