@@ -26,6 +26,7 @@ import { playBlast, playCookOff } from '../src/audio/blast';
 import { EngineVoice, ENGINE_SOUNDS } from '../src/audio/engines';
 import { dopplerOf, heardAt } from '../src/audio/hearing';
 import { playLatch } from '../src/audio/clicks';
+import { playCanopySnap, playFlagUp, playTouchdown } from '../src/audio/para';
 import { Music } from '../src/audio/music';
 const RATE = 44100;
 /** The heavy bomber's carpet: 20 blasts 0.08 s apart, each after the first a follower (as src/audio/audio.ts plays them). */
@@ -107,6 +108,8 @@ window.measureAll = async () => {
   'gun-a10': await oneShots(4, (c, o) => playClip(c, o, 'gun-a10-', { t: 0.1, take: 0, gain: 0.7 })),
   'pass-a10': await pass('a10', 150, 160, 10), 'pass-f16': await pass('f16', 300, 220, 10), 'pass-f111': await pass('f111', 60, 250, 8),
   'pass-b52': await pass('b52', 3000, 220, 16), 'pass-f4g': await pass('f4g', 1000, 230, 12), 'pass-ah1': await pass('ah1', 30, 40, 12),
+  'pass-c130': await pass('c130', 180, 140, 14),
+  'para-snap': await oneShots(2, (c, o) => playCanopySnap(c, o, 0.1)), 'para-land': await oneShots(2, (c, o) => playTouchdown(c, o, 0.1)), 'para-flag': await oneShots(2, (c, o) => playFlagUp(c, o, 0.1)),
   'music-top': await score(20, () => 1),
 }; RAW = false; return r; };
 window.renderAll = async () => ({
@@ -126,6 +129,10 @@ window.renderAll = async () => ({
   'panels': await oneShots(12, (c, o) => { sfx.playEarned(c, o, 50, 0.2); sfx.playEarned(c, o, 600, 0.8); sfx.playBought(c, o, 1.6); sfx.playReady(c, o, 2.4); sfx.playDenied(c, o, 3.2); sfx.playPause(c, o, true, 4); sfx.playPause(c, o, false, 4.8); sfx.playWave(c, o, 5.6); sfx.playAlarm(c, o, 0.2, 8.6); sfx.playLost(c, o, 9.6); }),
   'pass-a10': await pass('a10', 150, 160, 10), 'pass-f16': await pass('f16', 300, 220, 10), 'pass-f111': await pass('f111', 60, 250, 8),
   'pass-b52': await pass('b52', 3000, 220, 16), 'pass-f4g': await pass('f4g', 1000, 230, 12), 'pass-ah1': await pass('ah1', 30, 40, 12),
+  'pass-c130': await pass('c130', 180, 140, 14),
+  // A canopy gliding near the camera: its flutter alone, 4 s.
+  'canopy-glide': await oneShots(4, (c, o) => new EngineVoice(c, ENGINE_SOUNDS.canopy, o).set(1, 0, 18000, 1, 0.01)),
+  'paratroopers': await oneShots(6, (c, o) => { playCanopySnap(c, o, 0.2); playCanopySnap(c, o, 0.9); playTouchdown(c, o, 2.4); playFlagUp(c, o, 4); }),
 });
 `;
 const bundle = await build({ stdin: { contents: entry, resolveDir: join(process.cwd(), 'tools'), loader: 'ts' }, bundle: true, write: false, format: 'iife' });
