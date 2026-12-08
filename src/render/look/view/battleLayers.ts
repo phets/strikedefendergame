@@ -9,7 +9,8 @@
  *    camera's shake (they set it), the shake before everything drawn facing the camera;
  * 2. our fire before the units (a raised launcher), the units before the panels on their decks;
  * 3. the posts, the anti-aircraft's reach, then the effects gathered from them all (`FrameBus.extra`);
- * 4. the houses' collapses and damage before the flames and the smoke (their fires, dust and roof smoke);
+ * 4. the houses' collapses and damage before the flames and the smoke (their fires, dust and roof smoke); a dam's wear
+ *    and flood after the explosions (their particles' time);
  * 5. the smoke after everything that leaves puffs (`FrameBus.loose`); the aircraft before what flies; the ground marks
  *    and the woods' scorch last.
  *
@@ -54,6 +55,8 @@ import { createBlobShadows } from '../../units/blobShadows';
 import { createStaticSun } from '../staticSun';
 import { createAircraftWindowHost } from './aircraftWindowHost';
 import { hasFlag, textFlag } from '../../core/flags';
+import { AREA_SPECIALS } from '../../areaSpecials';
+import { createFloodLayer } from '../../flood/floodLayer';
 import balance from '../../../balance.json';
 
 /** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
@@ -166,6 +169,9 @@ export async function createBattleLayers(c: LayerContext) {
   const opening = (k: number) => { const o = look.collapses?.openingOf(k); return o ? { x: o.x, y: o.y, roof: Math.max(0, o.z - heightAt(o.x, o.y)) } : null; };
   const houseDamage = createHouseStages({ damage: (k, soot, heat) => look.damageHouse(k, soot, heat), houseAt: k => opening(k) ?? look.houseAt(k), hasFlames: k => !!look.collapses?.openingOf(k) });
   const sheets = await blastSheets(c.renderer), flames = createHouseFlames(scene, sheets.flame);
+  // The patch's dam, its wear, breach and flood (src/render/flood/), where the patch has one (areaSpecials.ts).
+  const box = look.patch.box, drawnDam = Object.values(AREA_SPECIALS).map(a => a.dam).find(d => !!d && d.crest.every(([x, y]) => x > box.x0 && y > box.y0 && x < box.x0 + box.size && y < box.y0 + box.size));
+  const flood = drawnDam ? createFloodLayer(scene, c.groundAt, drawnDam, sheets.smoke, { box, isLake: (x, y) => area.classAt(x, y) === LAND.lake }) : null;
   /** The buildings fallen, by index (made again only when the snapshot's list changes). */
   let fallenFor: readonly FallenPose[] | null = null;
   const fallenSet = new Set<number>(), eyeAt = { x: 0, y: 0 };
@@ -235,6 +241,8 @@ export async function createBattleLayers(c: LayerContext) {
     { name: 'guns', update: f => guns.update(f.s.aircraft, f.s.clock.time, f.metresPerPx), restart: () => guns.restart() },
     { name: 'booms', update: f => booms.update(f.s.marks, f.s.units, f.s.clock.time, f.camera, f.s.clock.isPaused, guns.starts()), setQuality: r => booms.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full'), dispose: () => booms.dispose() },
     { name: 'debris', update: f => debris.update(f.s.marks, f.s.units, f.s.clock.time, f.camera, f.s.clock.isPaused), setQuality: r => debris.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full'), dispose: () => debris.dispose() },
+    // (After the explosions, which set the particles' time.)
+    ...(flood ? [{ name: 'flood', update: (f: LayerFrame) => flood.update(f.s.dam, f.s.marks, f.s.clock.time), dispose: () => flood.dispose() }] : []),
     // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
     { name: 'shake', update: f => c.shake(booms.shake(), booms.punch(), f.s) },
     { name: 'unit fire', update: f => fire.update(f.s.unitShots ?? [], f.s.clock.time), restart: () => fire.restart() },
