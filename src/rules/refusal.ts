@@ -9,6 +9,7 @@ import type { XY } from './pattern';
 import { dropTargets, type Spot } from './ground';
 import type { AssetSpec, WeaponSpec } from './spec';
 import type { Battle, Vehicle } from './state';
+import { isInSmoke } from './smoke';
 import { isPickable, nearestVehicle, typeOf, vehiclePlace } from './vehicles';
 
 /** Whether the battle is lost: a position has fallen (any of them). */
@@ -19,6 +20,16 @@ export const isDown = (s: Battle, a: AssetSpec): boolean => !!a.pass && (s.airHp
 
 /** Whether an asset can be ordered now (with weapon `w`, when given: it must have rounds of it left). */
 export const isReady = (s: Battle, a: AssetSpec, w?: WeaponSpec): boolean => !isLost(s) && !isDown(s, a) && s.time >= (s.readyAt[a.id] ?? 0) && (!w || (s.rounds[a.id]?.[w.id] ?? 0) > 0);
+
+/** Whether weapon `w` picks one vehicle (guided, or a point weapon): its call takes a chosen unit, not a place. */
+export const picksVehicle = (w: WeaponSpec): boolean => !!w.guided || w.pattern.shape === 'point';
+
+/** The vehicles weapon `w` could pick now: running, of its class (only anti-aircraft for a weapon that takes only
+ * those), not under forest (src/rules/cover.ts) and not in smoke (src/rules/smoke.ts); none for a weapon that does not
+ * pick a vehicle. */
+export const pickableVehicles = (s: Battle, w: WeaponSpec): Vehicle[] => (picksVehicle(w)
+  ? s.vehicles.filter(v => v.hp > 0 && v.along >= 0 && (w.guided?.only !== 'aa' || !!typeOf(s.cfg, v).aa) && isPickable(s, v) && !isInSmoke(s, vehiclePlace(s, v)))
+  : []);
 
 /** The running vehicle a guided weapon `w` pressed at `at` takes: the nearest it could take (for one that takes only
  * anti-aircraft, the nearest anti-aircraft vehicle), or null when none runs or that one is under forest: then the press

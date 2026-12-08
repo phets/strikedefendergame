@@ -106,6 +106,11 @@ export interface StrikeHook {
   stageChute(px: number, py: number): boolean;
   /** Gives the fleet's assets of type `template` `n` picks a call, as the VIPER's and WEASEL's nodes do (the multi-pick's pictures); false when there is none. */
   givePicks(template: string, n: number): boolean;
+  /** Gives the fleet's asset of type `template` (joined if missing) a hover of `seconds` after its call, as the COBRA's
+   * tree node will (the hover reach's pictures, src/ui/hoverReach.ts); false when the type flies no pass. */
+  giveHover(template: string, seconds: number): boolean;
+  /** The picked asset's hover reach now (src/ui/hoverReach.ts hoverReachOf: its middle, the area's m, and radius), or null. */
+  hoverReach(): { at: { x: number; y: number }; r: number } | null;
   /** Lays a smoke cloud (src/rules/smoke.ts) of `radius` m for `s` s at the area's (x, y), for a picture of it (the refusal's in-smoke glyph). */
   stageSmoke(x: number, y: number, radius: number, s: number): void;
   /** The paratroopers handed to the picture this frame (the drop's checks). */

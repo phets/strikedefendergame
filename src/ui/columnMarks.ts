@@ -13,7 +13,8 @@
  *   the call's pattern (drawn in the world before it: src/ui/callMarks.ts), at full strength and popping when the
  *   pattern will hit it there, a little quieter when not; ghosts closer than their width merge into one with a
  *   count; the head's ghost carries the column's count; a column that stops before T ends at a bar across its road.
- *   Columns far from the pattern keep their chevrons only, dimmed.
+ *   Columns far from the pattern keep their chevrons only, dimmed. A weapon that picks a unit (guided) draws none of
+ *   this: its bullseyes lie under the units where they are now (src/ui/pickMarks.ts).
  * - After the release the strips stay 0.4 s and fade over 0.3 s; the chevrons slide back.
  *
  * @module
@@ -37,7 +38,7 @@ interface ColumnContext {
 export interface ColumnAim { inside(p: XY): boolean; centre: XY; length: number; inS: number }
 
 /** The colours: the enemy's, a gun's, a missile's ("r,g,b"). */
-interface ColumnInks { enemy: string; gun: string; missile: string }
+export interface ColumnInks { enemy: string; gun: string; missile: string }
 
 /** The chevrons: size, gap and start past the head (px), how many; drawing: their spacing (px) and the seconds a
  * spacing flows, the slide out and back (ms); a column shorter than `few` px keeps two, shorter than `none` none. */
@@ -64,7 +65,7 @@ const RING_POINTS = 12;
 /** `rgb` (the ghost's threat colour) as a bullseye on the ground: discs centred on `at` (m), `radius` m, outside in,
  * whole (over trees and roofs, as the standing silhouettes were). Past the layer's ground (an entry far from the
  * patch) each ring is the ground's circle as the screen sees it, filled on the screen: still lying flat. */
-function bullseye(layer: MarkLayer, c: Pick<ColumnContext, 'project' | 'heightAt'>, at: Pt, radius: number, rgb: string, alpha: number): void {
+export function bullseye(layer: MarkLayer, c: Pick<ColumnContext, 'project' | 'heightAt'>, at: Pt, radius: number, rgb: string, alpha: number): void {
   const onGround = isOnGround(layer.gpu.box, at, radius);
   for (const ring of BULLSEYE_RINGS) {
     const ink = { rgb: ring.ink === 'border' ? rgb : BULLSEYE[ring.ink], alpha, whole: true, keep: true }, r = radius * ring.r;
@@ -73,6 +74,12 @@ function bullseye(layer: MarkLayer, c: Pick<ColumnContext, 'project' | 'heightAt
     if (pts.every(p => p.isVisible)) layer.screen.polygon(pts, ink);
   }
 }
+/** A bullseye's width on a screen `h` px high, px (a ghost's, and a picked-target weapon's on each unit it can pick). */
+export const bullseyePx = (h: number): number => Math.max(GHOST.least, (GHOST.px * h) / 1080);
+
+/** A bullseye's border colour for a vehicle of `kind` (an AAA gun's, a SAM's, else armour's deeper red). */
+export const bullseyeRgb = (kind: ColumnVehicle['kind'] | undefined, inks: ColumnInks): string => (kind === 'gun' ? inks.gun : kind === 'missile' ? inks.missile : GHOST.red);
+
 /** After the release: the strips held, then faded (ms); a column whose head's ghost is further than `near` pattern
  * lengths (and at least `least` m) from the call keeps only its chevrons, at `dim`. */
 const AFTER = { holdMs: 400, fadeMs: 300 } as const, NEAR = { lengths: 2, least: 150, dim: 0.35 } as const;
@@ -159,7 +166,7 @@ interface Ghost { vehicles: ColumnVehicle[]; at: XY & { heading: number }; px: P
 /** The column's ghosts at T: merged where closer than their width, the head's carrying the count; a bar across the
  * road where the column stops before T. */
 function ghosts(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnAim, inks: ColumnInks, m: Motion): void {
-  const { h } = c.view(), px = Math.max(GHOST.least, (GHOST.px * h) / 1080), merged: Ghost[] = [];
+  const px = bullseyePx(c.view().h), merged: Ghost[] = [];
   for (const v of column.vehicles) {
     const at = column.at(v.thenAlong), q = c.project(lift(c, at));
     if (!q.isVisible) continue;
@@ -180,7 +187,7 @@ function ghosts(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnA
 function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, inks: ColumnInks, m: Motion, count: number): void {
   // (Armour's ghost in a deeper red than the enemy's line colour: painted into the world, a light red greys under the
   // tone map, and the ghost must stay the loudest thing while drawing.)
-  const v = g.vehicles[0]!, rgb = v.kind ? inkOf(v, inks) : GHOST.red, key = v.id, all = g.under === g.vehicles.length, none = g.under === 0;
+  const v = g.vehicles[0]!, rgb = bullseyeRgb(v.kind, inks), key = v.id, all = g.under === g.vehicles.length, none = g.under === 0;
   if (none) m.inside.delete(key); else if (!m.inside.has(key)) m.inside.set(key, m.now);
   const age = m.inside.has(key) ? m.now - m.inside.get(key)! : Infinity, pop = age < GHOST.popMs ? 1 + (GHOST.popScale - 1) * (1 - easeOutCubic(age / GHOST.popMs)) : 1;
   // (Its size held on the screen: `px` wide at its place, whatever the camera's distance.)

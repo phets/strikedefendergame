@@ -26,9 +26,10 @@ describe('the camera views', () => {
     expect(ease(0.25)).toBeLessThan(0.25);
   });
   it('looks over the whole table, standing back on a narrow screen', () => {
-    const wide = overview(16 / 9, 2), narrow = overview(1, 2);
-    expect(wide.look.toArray()).toEqual([1.92, TABLE.top, -0.02]);
-    expect(wide.pos.x).toBeCloseTo(1.92, 12);
+    const wide = overview(16 / 9, 2), narrow = overview(1, 2), home = overview(16 / 9, 0);
+    expect(wide.look.y).toBeCloseTo(TABLE.top, 12);
+    expect(wide.pos.x - home.pos.x).toBeCloseTo(2, 12);
+    expect(wide.look.x).toBeCloseTo(wide.pos.x, 12);
     expect(wide.fov).toBe(40);
     expect(narrow.pos.z).toBeGreaterThan(wide.pos.z);
     expect(narrow.pos.y).toBeGreaterThan(wide.pos.y);

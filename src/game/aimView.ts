@@ -1,11 +1,13 @@
 /**
  * The call being drawn, as the world's marks read it (a video game; src/ui/columnMarks.ts, src/ui/threatSign.ts):
- * whether a point is under it as the rules would hit it, and the threat to its pass by kind of shooter.
+ * whether a point is under it as the rules would hit it, the threat to its pass by kind of shooter, and the units a
+ * picked-target weapon can pick.
  *
  * @module
  */
 import { dropPreview } from '../rules/order';
-import { typeOf } from '../rules/vehicles';
+import { pickableVehicles } from '../rules/refusal';
+import { typeOf, vehiclePlace } from '../rules/vehicles';
 import type { Balance, WeaponSpec } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import { isFree, rowOf, type Spot } from '../rules/ground';
@@ -13,7 +15,15 @@ import { offset, type XY } from '../rules/pattern';
 import type { DropHouse, DropView, HeldHouse } from '../ui/dropMarks';
 import type { Aim } from '../ui/order';
 import type { ColumnAim } from '../ui/columnMarks';
+import type { PickUnit } from '../ui/pickMarks';
 import type { SignThreat } from '../ui/threatSign';
+
+/** The units weapon `w` can pick now (the rules' pickableVehicles), each where it is and its kind of threat, for their
+ * bullseyes (src/ui/pickMarks.ts); none for a weapon that does not pick a unit. */
+export const pickUnitsOf = (s: Battle, b: Balance, w: WeaponSpec): PickUnit[] => pickableVehicles(s, w).map(v => {
+  const p = vehiclePlace(s, v), aa = typeOf(b, v).aa;
+  return { at: { x: p.x, y: p.y }, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null };
+});
 
 /** Whether `p` is inside the polygon `poly` (even-odd). */
 export function isInside(poly: readonly XY[], p: XY): boolean {
