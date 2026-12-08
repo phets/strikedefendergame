@@ -163,7 +163,7 @@ function nearest<T>(among: readonly T[], placeOf: (t: T) => XY, at: XY, reach: n
 
 /** How far onto the map, m along its road, a vehicle must be before it fights our units or they fire at it (the
  * map's edge: nothing fights where the column only appears; src/balance.json column.edge, this when absent). */
-const EDGE_M = 150;
+export const EDGE_M = 150;
 
 /** Whether vehicle `v` is far enough onto the map to fight or be fought (EDGE_M, or the table's column.edge). */
 const isInPlay = (b: Balance, v: Vehicle): boolean => v.hp > 0 && v.along >= (b.column.edge ?? EDGE_M);
