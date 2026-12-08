@@ -227,5 +227,35 @@ export const EXPECTED: Record<string, string[]> = {
   ],
   'lost, no music': [
     "sfx.playLost(panel)"
+  ],
+  // The paratroopers (new with their sounds, recorded from the table itself).
+  "canopyOpens": [
+    "gain=0.200818",
+    "pan=0.291843",
+    "filter(lowpass,12074.763570773068)->pan",
+    "pan->gain",
+    "gain->world",
+    "freeAfter(gain, 8)",
+    "playClip(filter(lowpass,12074.763570773068), para-snap, {\"t\":422.910016,\"rate\":0.8,\"gain\":0.45})"
+  ],
+  "touchdown": [
+    "gain=0.160654",
+    "pan=0.291843",
+    "filter(lowpass,12074.763570773068)->pan",
+    "pan->gain",
+    "gain->world",
+    "freeAfter(gain, 8)",
+    "playClip(filter(lowpass,12074.763570773068), unlock-drop, {\"t\":432.910016,\"rate\":0.55,\"gain\":0.9})",
+    "playClip(filter(lowpass,12074.763570773068), para-snap, {\"t\":433.030016,\"rate\":0.6,\"gain\":0.35})"
+  ],
+  "flagUp": [
+    "gain=0.160654",
+    "pan=0.291843",
+    "filter(lowpass,12074.763570773068)->pan",
+    "pan->gain",
+    "gain->world",
+    "freeAfter(gain, 8)",
+    "playClip(filter(lowpass,12074.763570773068), unlock-shackle, {\"t\":442.910016,\"rate\":0.8,\"gain\":0.25})",
+    "playClip(filter(lowpass,12074.763570773068), para-snap, {\"t\":443.160016,\"rate\":1.25,\"gain\":0.3})"
   ]
 };

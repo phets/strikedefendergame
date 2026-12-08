@@ -20,6 +20,9 @@ const panel: Level = { loud: [-45, -29], peakMax: -12 };
 /** Every row keeps at least 1 dB between its measured level and its edges (the renders are seeded, each from the same
  * seed, so a level does not move from run to run; the margin is for a deliberate change elsewhere). */
 export const LEVELS: Record<string, Level> = {
+  'pass-c130': pass,
+  // The paratroopers: the canopy's crack and the roof's thump under the passes; the flag the quietest of the world's.
+  'para-snap': { loud: [-24, -16], peakMax: -3 }, 'para-land': { loud: [-26, -17], peakMax: -3 }, 'para-flag': { loud: [-30, -21], peakMax: -10 },
   'pass-a10': pass, 'pass-f16': pass, 'pass-f4g': pass, 'pass-ah1': rotorPass, 'pass-b52': loudPass, 'pass-f111': loudPass,
   'impact-small': { loud: [-20, -12], peakMax: 0 }, 'impact-mid': { loud: [-14, -5], peakMax: 0 }, 'impact-big': { loud: [-12, -4], peakMax: 0 },
   knockedOut: { loud: [-15, -4], peakMax: 0 }, shotDown: { loud: [-26, -16], peakMax: -3 }, battery: { loud: [-24, -13], peakMax: -3 },

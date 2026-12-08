@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { dopplerOf, earOf, heardAt } from '../src/audio/hearing';
 import { SoundCues } from '../src/audio/soundCues';
 import { ENGINE_SOUNDS } from '../src/audio/engines';
+import { canopyAt } from '../src/audio/para';
 import { GUN_LOOK_S } from '../src/audio/soundCues';
 import { gunStartOf, latencyOf } from '../src/audio/clips';
 import type { Snapshot } from '../src/contract/snapshot';
@@ -41,9 +42,9 @@ describe('audio: heard from the camera', () => {
   });
 
   it('gives every aircraft model of the roster its own engine sound', () => {
-    for (const m of ['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1']) expect(ENGINE_SOUNDS[m]).toBeDefined();
-    const keys = new Set(['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1'].map(m => JSON.stringify(ENGINE_SOUNDS[m])));
-    expect(keys.size).toBe(6);
+    const models = ['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1', 'c130'];
+    for (const m of models) expect(ENGINE_SOUNDS[m]).toBeDefined();
+    expect(new Set(models.map(m => JSON.stringify(ENGINE_SOUNDS[m]))).size).toBe(models.length);
   });
 });
 
@@ -155,5 +156,34 @@ describe('audio: a near miss whooshes past as it passes the camera', () => {
     // Thrown 1.2 s of game time before it passes, the game at 2x: heard 0.6 s from now, started 0.2 s early.
     expect(soundTimeOf(50, 11.2, 10, 2, 0.2)).toBeCloseTo(50.4, 9);
     expect(soundTimeOf(50, 11.2, 10, 1, 0)).toBeCloseTo(51.2, 9);
+  });
+});
+
+describe('audio: the paratroopers', () => {
+  const drop = { id: 'k1-0', from: { x: 0, y: 0, z: 200 }, to: { x: 100, y: 0, z: 10 }, t0: 2, t1: 12, side: 1 };
+  const para = (held: string[]) => ({ drops: [drop], cloths: [], held: held.map(id => ({ id, box: [100, 0, 5, 4, 1, 0], ground: 0, roof: 10 })) });
+  const at = (t: number, held: string[] = []) => ({ ...snap(t), para: para(held) }) as Snapshot;
+  it("hears a canopy open where it is let go, the team land on its roof, and a held house's flag go up, each once", () => {
+    const c = new SoundCues(), kinds = (s: Snapshot) => c.next(s).filter(q => ['canopyOpens', 'touchdown', 'flagUp'].includes(q.kind));
+    c.next(at(1));
+    expect(kinds(at(2.1))).toEqual([{ kind: 'canopyOpens', at: { x: 0, y: 0, z: 200 } }]);
+    expect(kinds(at(5))).toEqual([]);
+    expect(kinds(at(12.05))).toEqual([{ kind: 'touchdown', at: drop.to }]);
+    expect(kinds(at(12.1, ['para1']))).toEqual([{ kind: 'flagUp', at: { x: 100, y: 0, z: 10 } }]);
+    expect(kinds(at(12.2, ['para1']))).toEqual([]);
+  });
+  it('gives no paratrooper cue on a frame with no drops', () => {
+    const c = new SoundCues();
+    c.next(snap(1));
+    expect(c.next(snap(20)).filter(q => ['canopyOpens', 'touchdown', 'flagUp'].includes(q.kind))).toEqual([]);
+  });
+  it('places a gliding canopy on its line, and nowhere before it opens or after it lands', () => {
+    expect(canopyAt(drop, 7)).toEqual({ x: 50, y: 0, z: 105 });
+    expect(canopyAt(drop, 1)).toBeNull();
+    expect(canopyAt(drop, 12)).toBeNull();
+  });
+  it('glides on a recorded flutter alone, and the C-130 on its recorded drone', () => {
+    expect(ENGINE_SOUNDS.canopy!.clip).toMatchObject({ name: 'para-flutter', synth: 0 });
+    expect(ENGINE_SOUNDS.c130!.clip?.name).toBe('loop-c130');
   });
 });
