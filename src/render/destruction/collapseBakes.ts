@@ -11,7 +11,7 @@ import { createGltfLoader } from '../core/ktx2';
 import type { Trim } from '../houses/houseTypes';
 import { bandsOf, type Bands } from './collapsePaint';
 import { ARCHETYPES, type Archetype, type BakeSize } from './collapsePlan';
-import { boneClip, type BoneClip } from './boneClip';
+import { boneClip, holdSkeleton, type BoneClip } from './boneClip';
 import { OFF, TIMING, type CollapseLook } from './collapseShared';
 
 /** The archetypes' bakes (variants a, b and c) and standing sizes, and the most bones of any (every skeleton is padded
@@ -86,7 +86,8 @@ export function prepareFrom(bake: GLTF, bones: number, look: CollapseLook): Prep
   root.traverse(o => {
     const m = o as THREE.SkinnedMesh;
     if (!m.isMesh) return;
-    if (m.isSkinnedMesh) padSkeleton(m, bones);
+    // (Its skeleton held: worked out only when posed or moved, boneClip.ts holdSkeleton.)
+    if (m.isSkinnedMesh) { padSkeleton(m, bones); holdSkeleton(m); }
     const named = (m.material as THREE.Material).name;
     m.userData.face = named === 'core' || named === 'inside' ? named : 'house';
     // (Its house faces in the painted material from the start (its paint set when it stands): a material changed at the

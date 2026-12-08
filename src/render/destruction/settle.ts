@@ -10,6 +10,7 @@
 
 import * as THREE from 'three/webgpu';
 import { holdStill } from '../core/stillMatrices';
+import { touchSkeleton } from './boneClip';
 
 /** `m` (a skinned mesh posed: its skeleton's bones where they stand) as a plain mesh at that pose, in the same place,
  * material and look (its userData). */
@@ -20,6 +21,7 @@ export function settledMesh(m: THREE.SkinnedMesh): THREE.Mesh {
   m.parent?.updateWorldMatrix(true, false);
   m.updateMatrixWorld(true);
   for (const b of m.skeleton.bones) b.updateWorldMatrix(true, false);
+  touchSkeleton(m.skeleton);
   m.skeleton.update();
   const geometry = m.geometry, pos = geometry.getAttribute('position'), nor = geometry.getAttribute('normal'), bone = geometry.getAttribute('skinIndex');
   const out = new Float32Array(3 * pos.count), normals = nor ? new Float32Array(3 * pos.count) : null, v = new THREE.Vector3(), n = new THREE.Vector3();
