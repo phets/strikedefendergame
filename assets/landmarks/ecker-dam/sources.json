@@ -1,0 +1,15 @@
+{
+ "about": "What the strike game's Ecker dam (a video game landmark) is made from.",
+ "made": "assets/landmarks/ecker-dam/tools/gen_dam.py: built and painted here, no download",
+ "photos": [
+  {"what": "the valley face from the foot", "by": "Thorwalez", "licence": "CC BY 3.0", "url": "https://commons.wikimedia.org/wiki/File:Eckertalsperre_-_Staumauer.jpg"},
+  {"what": "the crest, the intake tower, the drum gates, the stilling basin from the crest", "by": "ProfessorX", "licence": "CC BY-SA 4.0",
+   "url": ["https://commons.wikimedia.org/wiki/File:Eckertalsperre_(7).jpg", "https://commons.wikimedia.org/wiki/File:Eckertalsperre_(11).jpg", "https://commons.wikimedia.org/wiki/File:Eckertalsperre_(12).jpg", "https://commons.wikimedia.org/wiki/File:Eckertalsperre_(15).jpg"]},
+  {"what": "the lake and the crest from afar", "by": "C.Mezzo-1", "licence": "Public domain", "url": "https://commons.wikimedia.org/wiki/File:Blick_%C3%BCber_den_Eckerstausee_1.JPG"},
+  {"what": "the lake from the crest", "by": "Ma Be Ha", "licence": "CC BY-SA 3.0", "url": "https://commons.wikimedia.org/wiki/File:Eckerstausee_Pano_(142581605).jpeg"}
+ ],
+ "measures": [
+  {"what": "65.0 m over the foundation, 57.0 m over the valley; crest 235.0 m, footway 2.2 m; faces 1:0.68 (valley) and 1:0.02 (lake); 168,000 m3 of concrete, 1939-42", "from": "German and English Wikipedia, Eckertalsperre"},
+  {"what": "its crest in the game, its road's height and the drawn ground", "from": "src/render/areaSpecials.ts patch-eckerdam and areas/harz-1985/patch-eckerdam/heights.bin"}
+ ]
+}

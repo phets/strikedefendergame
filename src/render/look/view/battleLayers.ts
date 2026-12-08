@@ -57,6 +57,7 @@ import { createAircraftWindowHost } from './aircraftWindowHost';
 import { hasFlag, textFlag } from '../../core/flags';
 import { AREA_SPECIALS } from '../../areaSpecials';
 import { createFloodLayer } from '../../flood/floodLayer';
+import { DAM_MODEL_ON, loadDamModel } from '../../dam/damModel';
 import balance from '../../../balance.json';
 
 /** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
@@ -171,7 +172,9 @@ export async function createBattleLayers(c: LayerContext) {
   const sheets = await blastSheets(c.renderer), flames = createHouseFlames(scene, sheets.flame);
   // The patch's dam, its wear, breach and flood (src/render/flood/), where the patch has one (areaSpecials.ts).
   const box = look.patch.box, drawnDam = Object.values(AREA_SPECIALS).map(a => a.dam).find(d => !!d && d.crest.every(([x, y]) => x > box.x0 && y > box.y0 && x < box.x0 + box.size && y < box.y0 + box.size));
-  const flood = drawnDam ? createFloodLayer(scene, c.groundAt, drawnDam, sheets.smoke, { box, isLake: (x, y) => area.classAt(x, y) === LAND.lake }) : null;
+  // (Its model, 3D Models': the stand-in wall where it does not load, or with ?damModel=0, to compare.)
+  const damModel = drawnDam && DAM_MODEL_ON ? await loadDamModel(new URL('../../../../packed/landmarks/ecker_dam.glb', import.meta.url).href).catch((e: unknown) => { console.warn(`the dam's model did not load, the stand-in wall drawn: ${String(e)}`); return null; }) : null;
+  const flood = drawnDam ? createFloodLayer(scene, c.groundAt, { ...drawnDam, model: damModel }, sheets.smoke, { box, isLake: (x, y) => area.classAt(x, y) === LAND.lake }) : null;
   /** The buildings fallen, by index (made again only when the snapshot's list changes). */
   let fallenFor: readonly FallenPose[] | null = null;
   const fallenSet = new Set<number>(), eyeAt = { x: 0, y: 0 };
