@@ -20,6 +20,7 @@ import { drawnFlight } from './drawnPass';
 import { FALL_S } from './egress';
 import type { HudCue } from './hudCues';
 import { paraOf } from './paraView';
+import { hoverReachOf } from '../ui/hoverReach';
 import { drawCensus } from '../render/core/drawCensus';
 import { setSkipEmpty } from '../render/core/rendererInternals';
 import { holdShelfDrawing, setCpuCut } from '../render/core/cpuCut';
@@ -102,6 +103,15 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     lastOrder: parts.lastOrder,
     paraNow: () => { const p = paraOf(battle, table, k => view.footprint?.(k) ?? null, area.heightAt); return { time: battle.time, drops: p.drops.map(d => ({ t0: +d.t0.toFixed(1), t1: +d.t1.toFixed(1), fromZ: Math.round(d.from.z), toZ: Math.round(d.to.z), dist: Math.round(Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y)) })), cloths: p.cloths.length, held: p.held.length, strikes: battle.strikes.map(k => ({ at: +k.at.toFixed(1), flight: k.flight ?? null, houses: k.houses ?? null })), flights: battle.flights.map(f => ({ id: f.id, releaseAt: +f.releaseAt.toFixed(1), t0: +f.t0.toFixed(1) })) }; },
     givePicks(template, n) { const fleet = battle.fleet.filter(q => (q.template ?? q.id) === template); for (const q of fleet) q.weapon = { ...q.weapon, picks: n }; return fleet.length > 0; },
+    giveHover(template, seconds) {
+      const t = table.assets.find(q => q.id === template);
+      if (!t?.pass) return false;
+      let a = battle.fleet.find(q => (q.template ?? q.id) === template);
+      if (!a) { a = { ...structuredClone(t), id: `${t.id}-hover`, template: t.id }; battle.fleet.push(a); battle.airHp[a.id] = t.pass.hp; }
+      a.pass = { ...a.pass!, hover: seconds };
+      return true;
+    },
+    hoverReach: () => hoverReachOf(battle, asset(), weapon()),
     stageSmoke(x, y, radius, s) { (battle.smokes ??= []).push({ x, y, radius, t: battle.time, until: battle.time + s }); },
     stageChute(px, py) { const g = view.groundAt(px, py); if (!g) return false; (battle.chutes ??= []).push({ x: g.x, y: g.y, t: battle.time }); return true; },
     dropSpot() {
