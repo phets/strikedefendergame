@@ -1,7 +1,7 @@
 # Recorded clips: credits
 
 For a video game's audio (the strike game). Each clip is cut, faded, loudness-normalised and encoded as mono Ogg Opus
-(40 kb/s) from a public-domain or CC0 recording on Wikimedia Commons. None needs attribution; credited anyway.
+(40 kb/s) from a public-domain or CC0 recording on Wikimedia Commons or Freesound. None needs attribution; credited anyway.
 
 | Clip | Source file (page) | Author | Licence | Cut |
 | --- | --- | --- | --- | --- |
@@ -39,6 +39,8 @@ For a video game's audio (the strike game). Each clip is cut, faded, loudness-no
 | loop-c130.ogg | https://commons.wikimedia.org/wiki/File:Multi-National_Airborne_Exercise_Static_Line_Jump_B-Roll_(994079).webm | U.S. Air Force video (DVIDS 994079), a C-130 dropping paratroopers | Public domain | 5.0-9.4 s (the C-130 overhead, its propellers' beat near 78 Hz), high-passed 55 Hz, looped (0.4 s crossfade) |
 | para-flutter.ogg | (same) | (same) | Public domain | 17.0-19.2 s (a canopy's cloth in the wind), looped (0.4 s crossfade) |
 | para-snap.ogg | (same) | (same) | Public domain | 18.06-18.56 s (the cloth's sharpest snap), faded out |
+| table-rise.ogg | https://freesound.org/people/stitch123242/sounds/877463/ | stitch123242 | CC0 | 15.35-17.00 s (a car lift's motor rising, ending on its latch's clunk), from Freesound's 128 kb/s preview; the map rising out of the table |
+| table-sink.ogg | https://freesound.org/people/waxsocks/sounds/500547/ | waxsocks | CC0 | 15.85-17.50 s (heavy bay doors' mechanism, ending on a softer seat), downmixed to mono, from Freesound's 128 kb/s preview; the map sinking back |
 
 The paratroopers' landing thump and the flag's halyard reuse unlock-drop.ogg and unlock-shackle.ogg, pitched (src/audio/para.ts).
 
