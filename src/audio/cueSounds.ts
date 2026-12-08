@@ -14,6 +14,7 @@ import * as sfx from './sfx';
 import { blastClassOf, playBlast, playCookOff } from './blast';
 import { gunStartOf, latencyOf, playClip } from './clips';
 import { noteHeard } from './heard';
+import { playCanopySnap, playFlagUp, playTouchdown } from './para';
 
 /** The buses a sound plays into. */
 export interface Buses { world: GainNode; music: GainNode; panel: GainNode; radio: GainNode }
@@ -73,6 +74,10 @@ const SOUNDS: { [K in SoundCue['kind']]: SoundOf<K> } = {
   pause: ({ ctx, b }, c) => sfx.playPause(ctx, b.panel, c.isPaused),
   // The battle lost: the score's stinger (the endless battle has no result screen to give it).
   lost: ({ ctx, b, music }) => { if (music) music.sting(false); else sfx.playLost(ctx, b.panel); },
+  // The paratroopers (src/audio/para.ts): a canopy cracking open, a team's thump on its roof, a held house's flag.
+  canopyOpens: ({ ctx, b, ear, late }, c) => playCanopySnap(ctx, makePlacedBus(ctx, b.world, ear, c.at, 250), late(c.at)),
+  touchdown: ({ ctx, b, ear, late }, c) => playTouchdown(ctx, makePlacedBus(ctx, b.world, ear, c.at, 200), late(c.at)),
+  flagUp: ({ ctx, b, ear, late }, c) => playFlagUp(ctx, makePlacedBus(ctx, b.world, ear, c.at, 200), late(c.at)),
 };
 
 /** Plays cue `c`, heard by `ear`, into buses `b`. */
