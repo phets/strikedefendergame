@@ -1,6 +1,6 @@
 /**
- * The map room's seats after a result (a video game's chapter screen, src/ui/table/tableSeats.ts `takeOnSeats`): a
- * chapter the result opened is kept locked until its unlocking plays in the room, and the others are as the models give
+ * The chooser's seats after a result (a video game's chapter screen, src/ui/table/tableSeats.ts `takeOnSeats`): a
+ * chapter the result opened is kept locked until its unlocking plays on the chooser, and the others are as the models give
  * them; the screen's state at its start (src/ui/table/tableState.ts).
  *
  * @module
@@ -18,11 +18,11 @@ const model = (id: string, next: ChapterModel['next'], missions: { id: string; i
 const chapters = [chapter('one'), chapter('two'), chapter('three')];
 
 describe('the seats after a result', () => {
-  it('keeps the chapter the result opened locked, to be unlocked in the room', () => {
+  it('keeps the chapter the result opened locked, to be unlocked on the chooser', () => {
     const before = seatsOf(chapters, { one: model('one', { stars: 4, need: 9, isOpen: false, name: 'NEXT' }) });
     const r = takeOnSeats(chapters, before, { one: model('one', { stars: 9, need: 9, isOpen: true, name: 'NEXT' }) });
     expect(r.opened).toBe(1);
-    expect(r.seats.map(q => q.state)).toEqual(['open', 'locked', 'locked', 'coming', 'coming']);
+    expect(r.seats.map(q => q.state)).toEqual(['open', 'locked', 'locked', 'coming', 'coming', 'coming']);
     expect(r.seats[1]).toMatchObject({ stars: 9, need: 9 });
   });
   it('opens nothing when no chapter changed', () => {
@@ -46,7 +46,8 @@ describe('the screen\'s state at its start', () => {
     expect(nextOf(st, 0)).toBeNull();
     expect(openMission(st, 'm4')).toBeUndefined();
     expect(openMission(st, 'm2')?.id).toBe('m2');
-    expect(st.view).toBe('table');
+    expect(st.view).toBe('chooser');
+    expect(createTableState(chapters, {}, {} as Balance, models, 'two', {} as TableControls, 'table').view).toBe('table');
   });
   it('falls back to the first chapter for a focus it does not know', () => {
     expect(createTableState(chapters, {}, {} as Balance, {}, 'nope', {} as TableControls).at).toBe(0);

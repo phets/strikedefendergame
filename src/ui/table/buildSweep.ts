@@ -20,7 +20,7 @@ import { bakedLook, bakedUv, markTop, type Relief } from './relief';
  * and wobble (in the relief's width); the bright band's width and its light (`shine`), the varnish's gloss (`gloss`, its
  * roughness; the dry paint's `dry`), its richness (`rich`: contrast and colour up); how fast the shown share follows the
  * build's (`follow`, per s) and the front's drift (`drift`, per s). */
-export const SWEEP = { paint: 0.72, front: 0.03, wobble: 0.05, band: 0.035, shine: 1.8, gloss: 0.3, dry: 0.85, rich: 0.35, follow: 1.5, drift: 0.12 } as const;
+const SWEEP = { paint: 0.72, front: 0.03, wobble: 0.05, band: 0.035, shine: 1.8, gloss: 0.3, dry: 0.85, rich: 0.35, follow: 1.5, drift: 0.12 } as const;
 
 /** A table's paint: `set` puts the shown share of the varnish toward `share` (0 to 1) at time `t`, s; `clear` takes it
  * off at once (a new wait). */

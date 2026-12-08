@@ -1,6 +1,6 @@
 /**
  * The endless table's materials (a video game's chapter screen): the wood of its top, planks laid by the world's own
- * place with nothing seen to repeat, and the plaster and dust sheet's colours.
+ * place with nothing seen to repeat.
  *
  * @module
  */
@@ -8,13 +8,10 @@ import * as THREE from 'three/webgpu';
 import { float, floor, fract, mix, positionWorld, sin, smoothstep, texture, vec2 } from 'three/tsl';
 import { paint } from './tableArt';
 
-/** The plaster under a locked table's sheet (sRGB), and the dust sheet's cloth. */
-export const PLASTER = 0xc6c0b2, CLOTH = 0x6c6553;
-
 /** The table top's planks: a plank's width across the table (z) and how long one board runs before its butt joint
  * (x); the grain picture's reach across (z); the joints' width; the planks' tone from the darkest to the lightest; the
  * varnish's roughness. All m but the shares. */
-const PLANKS = { wM: 0.21, lengthM: 2.4, grainM: 0.9, jointM: 0.0025, tone: [0.78, 1.08], rough: 0.5 } as const;
+const PLANKS = { wM: 0.21, lengthM: 2.4, grainM: 0.9, jointM: 0.0025, tone: [0.78, 1.08], rough: 0.62 } as const;
 
 /** One line of the grain's figure: dark or pale by `k`. */
 const figureInk = (k: number) => (k % 3 ? 'rgba(35,14,4,.20)' : 'rgba(185,120,70,.12)');

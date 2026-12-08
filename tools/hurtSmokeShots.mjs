@@ -28,7 +28,7 @@ try {
   page.on('pageerror', e => { report.errors.push(String(e)); console.error(`hurtSmokeShots: page error: ${e}`); code = 1; });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) { report.errors.push(m.text().slice(0, 400)); console.error(`hurtSmokeShots: ${m.text().slice(0, 400)}`); } });
   await seedSave(page, save);
-  await page.goto(`${origin}look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?table&${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   await page.evaluate(m => window.__table.pick(m), mission);
   await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 });

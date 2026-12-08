@@ -114,7 +114,10 @@ export function createAudio(): GameAudio {
   onStrike('strike:seat', () => { if (!started) return; noteHeard('seat'); if (!playClip(started.ctx, started.buses.panel, 'shelf-seat', { gain: 0.2 })) playLatch(started.ctx, started.buses.panel, true); });
   // A call refused over a vehicle under forest (src/game/app.ts): the panels' refusal, at the press.
   onStrike('strike:refused', () => { if (started) { noteHeard('click:refused'); sfx.playDenied(started.ctx, started.buses.panel); } });
-  // A chapter's seat opening in the map room (src/ui/table/tableScreen.ts): its beat's sounds (src/audio/unlock.ts).
+  // A chapter's sand map rising out of the endless table or sinking back (src/ui/table/tableInput.ts): the table's
+  // mechanism, recorded (src/audio/clips/table-rise.ogg, table-sink.ogg; their levels in levels.ts).
+  onStrike('strike:table', d => { if (started) { noteHeard(`table-${d.move}`); playClip(started.ctx, started.buses.panel, `table-${d.move}`, { gain: 1 }); } });
+  // A chapter's dossier unlocking on the chooser (src/ui/table/tableSeats.ts): its beat's sounds (src/audio/unlock.ts).
   onStrike('strike:unlock', detail => { if (started) { noteHeard('unlock'); unlockSound(started.ctx, started.buses.panel, beatOf(detail)); } });
   bindKeys('audio', audioKeys({
     start, kept, keep: () => { setMaster(); keep(); },

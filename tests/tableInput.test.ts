@@ -1,7 +1,7 @@
 /**
- * What a press does on the chapter screen (a video game's map room of sand tables, src/ui/table/tableInput.ts
- * `pressOf`): nothing on a move or a dive; a lens or a stand goes to the upgrade tree first; with a tree up any other
- * press only drops it; beside everything, back over the table (or out of a seat); a table in the room goes to it; a
+ * What a press does on the chapter screen (a video game's endless table, src/ui/table/tableInput.ts
+ * `pressOf`): nothing on a move, a rise or a dive; a lens or a stand goes to the upgrade tree first; with a tree up any
+ * other press only drops it; beside everything, back over the table; a dossier on the chooser is pressed; a
  * sign zooms to its mission (a second press does nothing); only its start strip starts it; zoomed in, a shelf stand
  * goes back over the table.
  *
@@ -27,15 +27,15 @@ describe('a press on the chapter screen', () => {
   it('only drops the tree up on any other press', () => {
     expect(pressOf(on({ mission: 'm2' }), { ...idle, hasTree: true })).toEqual({ kind: 'dropTree' });
     expect(pressOf(null, { ...idle, hasTree: true })).toEqual({ kind: 'dropTree' });
-    expect(pressOf(on({ chapter: '1' }), { ...idle, hasTree: true, view: 'room' })).toEqual({ kind: 'dropTree' });
+    expect(pressOf(on({ chapter: '1' }), { ...idle, hasTree: true, view: 'chooser' })).toEqual({ kind: 'dropTree' });
   });
-  it('goes back over the table, or out of a seat, on a press beside everything; nothing in the room', () => {
+  it('goes back over the table on a press beside everything; nothing on the chooser', () => {
     expect(pressOf(null, idle)).toEqual({ kind: 'overTable' });
-    expect(pressOf(null, { ...idle, view: 'seat' })).toEqual({ kind: 'back' });
-    expect(pressOf(null, { ...idle, view: 'room' })).toEqual({ kind: 'none' });
+    expect(pressOf(null, { ...idle, view: 'chooser' })).toEqual({ kind: 'none' });
   });
-  it('goes to a table in the room by its seat', () => {
-    expect(pressOf(on({ chapter: '2' }), { ...idle, view: 'room' })).toEqual({ kind: 'seat', k: 2 });
+  it('presses a dossier on the chooser by its seat, never over a table', () => {
+    expect(pressOf(on({ chapter: '2' }), { ...idle, view: 'chooser' })).toEqual({ kind: 'dossier', k: 2 });
+    expect(pressOf(on({ chapter: '2' }), idle)).toEqual({ kind: 'none' });
   });
   it('zooms to the mission of a sign; a second press on the sign does nothing', () => {
     expect(pressOf(on({ mission: 'm2' }), idle)).toEqual({ kind: 'pick', id: 'm2' });

@@ -32,7 +32,7 @@ try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => report.errors.push(String(e)));
   await seedSave(page, SAVE, { clear: false });
-  await page.goto(base, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${base}?table`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   const tree = () => page.evaluate(() => window.__table.tree?.() ?? null);
   /** The tree sampled every 40 ms for `ms` (frames kept as `name`-n when `frames`). */

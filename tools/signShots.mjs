@@ -28,7 +28,7 @@ async function open(save) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => console.error(`signShots: page error: ${e}`));
   await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
-  await page.goto(`${origin}look/game.html`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?table`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   await page.waitForTimeout(2500);
   return page;

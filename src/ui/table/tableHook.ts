@@ -12,8 +12,9 @@ import type { StartLamp } from './tableScene';
 
 /** The screen's hook for the pictures and the measures. */
 interface TableHook {
-  ready: boolean; builtMs?: number; rung: number; lamp: StartLamp; view: 'table' | 'room' | 'seat';
+  ready: boolean; builtMs?: number; rung: number; lamp: StartLamp; view: 'table' | 'chooser';
   pick(id: string | null): void; start(id: string): void; dive(id: string): Promise<Handover | null>;
+  /** Back to the chooser (the map sinking); dossier `k` pressed; seat `k`'s unlocking played (on the chooser). */
   room(): void; seat(k: number): void; unlock(k: number): void;
   /** A result opening seat `k` rehearsed up to its unlocking (made ready and warmed as behind the result); when done. */
   afterResult?(k: number): Promise<number>;

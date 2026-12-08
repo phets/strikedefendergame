@@ -36,7 +36,7 @@ async function open(save, query = '') {
   page.on('pageerror', e => console.error(`tableShots: page error: ${e}`));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`tableShots: ${m.text()}`); });
   await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { if (s) localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); else localStorage.clear(); sessionStorage.setItem('seeded', '1'); } }, save);
-  await page.goto(`${base}?${query}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${base}?table&${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   console.log(`tableShots: table built in ${await page.evaluate(() => window.__table.builtMs)} ms`);
   return page;
@@ -315,7 +315,7 @@ try {
       page.on('pageerror', e => console.error(`tableShots: page error: ${e}`));
       page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`tableShots: ${m.text()}`); });
       await page.addInitScript(save => { localStorage.setItem('strikedefender.progress.v1', JSON.stringify(save)); }, { ...SEEDED, unlocked: name.endsWith('-unowned') ? unlocked.filter(u => u !== stand) : unlocked, currency: 1650, trees: name.endsWith('-unowned') ? {} : trees });
-      await page.goto(base, { waitUntil: 'load', timeout: 180000 });
+      await page.goto(`${base}?table`, { waitUntil: 'load', timeout: 180000 });
       await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
       await page.waitForTimeout(2500);
       // (The baseline pressed too, beside everything, as the others are.)

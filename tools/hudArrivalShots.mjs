@@ -37,7 +37,7 @@ try {
     }).observe(document, { attributes: true, subtree: true, attributeFilter: ['class'] });
     addEventListener('strike:landed', () => { moments.landed ??= Date.now() / 1000; });
   }, SEEDED);
-  await page.goto(`${pathToFileURL(PAGE).href}?rung=5`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${pathToFileURL(PAGE).href}?table&rung=5`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   const cdp = await page.context().newCDPSession(page), frames = [];
   cdp.on('Page.screencastFrame', f => { frames.push({ t: f.metadata.timestamp, data: f.data }); void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });

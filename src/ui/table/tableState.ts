@@ -1,5 +1,5 @@
 /**
- * The chapter screen's state (a video game's map room of sand tables, tableScreen.ts): one plain object the screen's
+ * The chapter screen's state (a video game's endless table, tableScreen.ts): one plain object the screen's
  * parts read and write (the seats, the input, the frames), so none of them keeps a copy of another's: every chapter's
  * model, the seats, the chapter at its table, the view, the missions picked, focused, kept and played, the screen's
  * clock, and the room and table built.
@@ -34,12 +34,15 @@ interface TableState {
   readonly controls: TableControls;
   /** Every chapter's model, by its id. */
   all: Readonly<Record<string, ChapterModel>>;
-  /** The room's seats (tableSeats.ts seatsOf). */
+  /** The chooser's seats (tableSeats.ts seatsOf). */
   seats: Seat[];
   /** The seat of the chapter at its table. */
   at: number;
-  /** Over a full table, out in the room, or at a seat (a locked table, or one not made yet). */
-  view: 'table' | 'room' | 'seat';
+  /** Over a chapter's sand table, or on the chooser (its dossiers). */
+  view: 'table' | 'chooser';
+  /** Whether a sand table is rising or sinking (no press heard meanwhile); the seat whose unlocking waits for the
+   * chooser (-1: none). */
+  trip: boolean; pendingUnlock: number;
   /** The mission picked; the one the camera is on (null: over the whole table); the last told to the outer loop. */
   picked: string | null; focused: string | null; told: string | null;
   /** The press kept for a mission whose world is not ready yet; the last mission played (its flag the way back). */
@@ -48,17 +51,17 @@ interface TableState {
   nowS: number; heldS: number | null;
   /** Whether the camera is on a dive; whether the screen draws its frames. */
   busy: boolean; isDrawing: boolean;
-  /** The room and the full table in focus (null: freed after a dive, or not built yet). */
+  /** The endless table and the chapter's sand table in focus (null: freed after a dive, or not built yet). */
   room: Room | null; scene: TableScene | null;
   /** The table in focus's sweep of the world's build (buildSweep.ts). */
   sweep: BuildSweep | null;
 }
 
-/** The screen's state at its start: chapter `focus` at its table, its next mission picked. */
-export function createTableState(chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, balance: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls): TableState {
+/** The screen's state at its start: on the chooser (`view`), chapter `focus` the one in focus, its next mission picked. */
+export function createTableState(chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, balance: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls, view: TableState['view'] = 'chooser'): TableState {
   const st: TableState = {
     chapters, missions, balance, controls, all: models, seats: seatsOf(chapters, models), at: Math.max(0, chapters.findIndex(c => c.id === focus)),
-    view: 'table', picked: null, focused: null, told: null, kept: null, played: null, nowS: 0, heldS: null, busy: false, isDrawing: false,
+    view, trip: false, pendingUnlock: -1, picked: null, focused: null, told: null, kept: null, played: null, nowS: 0, heldS: null, busy: false, isDrawing: false,
     room: null, scene: null, sweep: null,
   };
   st.picked = nextOf(st, st.at);

@@ -1,10 +1,13 @@
 /**
- * The chapter screen as an endless table of sand tables (a video game; every chapter's on one table): the table
- * (room.ts) with the chapter in play's full table (tableScene.ts) on its seat, drawn on the page's one renderer
- * (src/game/gpu.ts) under the look's own grade (src/render/core/grade.ts), with its camera and its controls. One
- * page from the table to the battle and back, and between chapters (the one-page
- * plan, src/game/stage.ts): nothing here loads a page.
+ * The chapter screen as an endless table (a video game; the owner's "infinite table"): the table (room.ts) with its
+ * chooser's dossiers and each chapter's sand table (tableScene.ts) sunk in its middle, drawn on the page's one renderer
+ * (src/game/gpu.ts) under the look's own grade (src/render/core/grade.ts), with its camera and its controls. One page
+ * from the table to the battle and back, and between chapters (the one-page plan, src/game/stage.ts): nothing here
+ * loads a page.
  *
+ * - **The chooser** (the first screen): six dossiers in a row. A press on an open chapter's (or its number key) slides
+ *   them off the frame and rises its sand map out of the table (about 1.5 s, chooser.ts); a locked one's shakes and
+ *   the refusal sounds. Escape over the whole table sinks the map back and the dossiers return.
  * - **At a table.** The camera opens over the whole table and drifts; a press on a flag picks its mission and eases the
  *   camera to it (the mission plate shows its stars); Escape, or a press beside everything, goes back over the table.
  *   Each pick, and the suggested mission once at a table's opening, is told to the outer loop (`controls.pick`), which
@@ -15,12 +18,9 @@
  *   never a wait half-way. The camera dives into the model and ends at the battle's opening camera
  *   (src/game/opening.ts), the heights easing from the model's raise to the real ground's over the last part; its last
  *   frame drawn into a render target, the hand-over goes to the battle in memory.
- * - **The row.** Escape over a table pulls back over the endless table: every chapter's table in a row. A press on a table, or
- *   its number key, goes to it: an open chapter's becomes the full table (its flags, plates and depot built on it, the
- *   one acceptable wait, seen in the room); a locked one's is looked at under its sheet.
- * - **After the battle** (`open`): the camera starts where the battle's ended and pulls out to the mission's flag; a
- *   chapter the result opened is unlocked in the room (the camera pulled back and pushed in on it: the lamp, the
- *   sheet, the paint, the board); then `next`, when given, starts (Retry, Next).
+ * - **After the battle** (`open`): the camera starts where the battle's ended and pulls out to the mission's sign; a
+ *   chapter the result opened is unlocked on the chooser (the map sinks back to it, then its dossier's seal, string and
+ *   grey come off); with `next` given (Retry, Next) that starts at once and the unlocking waits for the chooser.
  * - A press on a desk model buys its offer (when the funds allow).
  * - The upgrade tree (treeStand.ts): a press on a unit's stand grows its tree out of its model (again: drops it; an
  *   unowned unit's tree all locked with its price at the foot, and a second press buys it),
@@ -52,13 +52,13 @@ import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
 import { createCameraRig } from './cameraRig';
 import { createHitLayer } from './hitLayer';
-import { createTableState, type TableParts } from './tableState';
+import { createTableState, modelAt, type TableParts } from './tableState';
 import { createTableRenderer } from './tableRenderer';
 import { createTableInput } from './tableInput';
 import { createTableFrames } from './tableFrames';
 import { createTableTrips } from './tableTrips';
 
-/** The map room in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table `balance`
+/** The endless table in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table `balance`
  * they are laid over), each one's model in `models`, chapter `focus` the one at its table; `controls` what its picks
  * and presses call. */
 export async function createTableScreen(host: HTMLElement, chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, balance: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls, gpu: Gpu): Promise<TableScreen> {
@@ -72,7 +72,8 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   ktx2Loader(gpu.renderer);
   await loadTableKit();
   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, NEAR_PLANE.least, 60);
-  const st = createTableState(chapters, missions, balance, models, focus, controls);
+  // (The first screen is the chooser; the checks and the shot tools may open on the chapter's table: `?table`.)
+  const st = createTableState(chapters, missions, balance, models, focus, controls, query.has('table') ? 'table' : 'chooser');
   const p = makeParts({ st, root, camera, hook, rd }, gpu.canvas, query.has('timing'));
   p.input.listen();
   await p.trips.build();
@@ -80,10 +81,11 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   // writing its textures): a break is allowed at the page's load, none once it shows.
   await p.trips.warmRoom();
   p.input.reportPick();
-  p.rig.jumpTo(p.input.tableView());
   Object.assign(hook, hookCalls(p), hookMeasures(p));
   await p.frames.draw();
   shown(p, startedAtMs);
+  // (Every open chapter's sand table made behind the first frames, so a press on its dossier rises at once.)
+  void p.seats.ensureOpen();
   const screen = screenOf(p);
   Object.assign(hook, hookTrips(p, screen));
   return screen;
@@ -138,13 +140,14 @@ function hookCalls(p: TableParts) {
   const { st, input } = p;
   return {
     pick: input.pick, start: input.start, dive: p.trips.dive,
-    room: () => { st.view = 'table'; st.focused = null; input.back(); },
-    seat: input.toSeat,
-    unlock: (k: number) => p.seats.unlock(k),
+    room: () => { st.focused = null; input.toChooser(); },
+    seat: (k: number) => input.choose(k),
+    unlock: (k: number) => input.unlockAt(k),
     // (A result opening seat `k` rehearsed, its battle left out: the seat locked as takeOn locks it, made ready and the
     // room warmed as prepare() does behind the result, then its unlocking played as open() plays it.)
     afterResult: async (k: number) => {
       st.seats = st.seats.map((q, j) => (j === k ? { ...q, state: 'locked' } : q));
+      p.seats.show(modelAt(st));
       await p.seats.readyToOpen(k);
       await p.trips.warmRoom();
       return performance.now();

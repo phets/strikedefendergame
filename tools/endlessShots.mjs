@@ -1,11 +1,14 @@
 /**
  * The endless table pictured and measured (a video game's chapter screen, src/ui/table/room.ts): the look's page served
  * by vite (closed at the end), headless on the GPU with a seeded save. Each step's still into `<out>`:
- *   table:  over the table (Geisa), a mission zoomed (the shelf's and the signs' shadows), the view down the row of
- *           seats, a locked seat, a new game's table; the frame times over the table and down the row (the GPU
- *           waited for each frame).
+ *   table:   over the table (Geisa, opened past the chooser: `?table`), a mission zoomed (the shelf's and the signs'
+ *            shadows), a new game's table; the frame times over the table (the GPU waited for each frame).
+ *   chooser: the first screen, the dossiers (Geisa and Lübeck open, the Harz locked, three to come), a press on the
+ *            locked one refused (its shake), the rise into Geisa's sand map and the sink back as frame sequences on a
+ *            held clock (rise-NN, sink-NN), a chapter's unlocking on its dossier (unlock-NN), a new game's chooser;
+ *            the frame times on the chooser, through a rise and over the risen table.
  *
- *   node tools/endlessShots.mjs <out folder> [table] [W x H] [rung]
+ *   node tools/endlessShots.mjs <out folder> [table,chooser] [W x H] [rung]
  *
  * @module
  */
@@ -20,16 +23,20 @@ mkdirSync(out, { recursive: true });
 const won = stars => ({ won: true, stars, bestKills: 900 });
 /** 7 stars of Geisa's 12, 690 to spend, the viper and the heavy battery bought (the lead's worst case). */
 const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': won([true, true, true]), 'geisa-2': won([true, true, false]), 'geisa-3': won([true, false, true]) } };
+/** Every mission of the three chapters won with every star: all three chapters open. */
+const ALL_OPEN = { ...SEEDED, missions: Object.fromEntries(['geisa', 'luebeck', 'harz'].flatMap(c => [1, 2, 3, 4, 5].map(k => [`${c}-${k}`, won([true, true, true])]))) };
+/** Nine of Geisa's stars: Lübeck Bay open, the Harz locked (the owner's round-1 mock-ups). */
+const OPENED = { ...SEEDED, missions: { 'geisa-1': won([true, true, true]), 'geisa-2': won([true, true, true]), 'geisa-3': won([true, true, true]) } };
 const { server, origin } = await startVite({ port: 5394 });
 const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG]);
 
 /** A page on the chapter screen with `save` (null: a new game). */
-async function open(save) {
+async function open(save, query = 'table') {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => console.error(`endlessShots: page error: ${e}`));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`endlessShots: ${m.text()}`); });
   await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { if (s) localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); else localStorage.clear(); sessionStorage.setItem('seeded', '1'); } }, save);
-  await page.goto(`${origin}look/game.html?rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?${query}&rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   await page.waitForTimeout(2500);
   return page;
@@ -49,21 +56,82 @@ try {
     await page.click('[data-mission="geisa-4"]', { force: true });
     await page.waitForTimeout(3800);
     await shot(page, 'table-mission');
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(2200);
-    await page.evaluate(() => window.__table.room());
-    await page.waitForTimeout(6000);
-    await shot(page, 'table-row');
-    await frames(page, 'down the row');
-    await page.evaluate(() => window.__table.seat(2));
-    await page.waitForTimeout(3500);
-    await shot(page, 'table-locked');
     await page.close();
     const fresh = await open(null);
     await shot(fresh, 'table-new-game');
     await fresh.close();
   }
+  if (what.includes('chooser')) await chooser();
 } finally {
   await browser.close();
   await server.close();
+}
+
+/** Frames of `name` on a held clock (held before the page's own time, so letting it go ends every move at once): `n` steps of `stepS` from `fromS`, each drawn before its shot. */
+async function held(page, name, fromS, n, stepS) {
+  for (let k = 0; k <= n; k++) {
+    await page.evaluate(t => window.__table.at(t), fromS + k * stepS);
+    await page.waitForTimeout(160);
+    await shot(page, `${name}-${String(k).padStart(2, '0')}`);
+  }
+}
+
+/** The chooser's stills, sequences and frame times. */
+async function chooser() {
+  const page = await open(OPENED, '');
+  // (Every open chapter's sand table made behind the first frames.)
+  await page.waitForTimeout(6000);
+  await shot(page, 'chooser');
+  await frames(page, 'on the chooser');
+  await page.click('[data-chapter="2"]', { force: true });
+  await page.waitForTimeout(90);
+  await shot(page, 'chooser-refused');
+  await page.waitForTimeout(800);
+  // The rise into Geisa's map, then the sink back, on a held clock (0.15 s a frame over the 1.5 s).
+  await page.evaluate(() => window.__table.at(1));
+  await page.waitForTimeout(200);
+  await page.click('[data-chapter="0"]', { force: true });
+  await page.waitForTimeout(300);
+  await held(page, 'rise', 1, 11, 0.15);
+  await page.evaluate(() => window.__table.at(null));
+  await page.waitForTimeout(1500);
+  await shot(page, 'chooser-risen');
+  await frames(page, 'over the risen table');
+  await page.evaluate(() => window.__table.at(3));
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  await held(page, 'sink', 3, 11, 0.15);
+  await page.evaluate(() => window.__table.at(null));
+  await page.waitForTimeout(800);
+  // A rise timed as it plays (the clock running), every frame's GPU work waited for.
+  await page.keyboard.press('Digit2');
+  await frames(page, 'through the rise into Lübeck Bay', 60);
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(2500);
+  await page.close();
+  // Lübeck Bay's unlocking on its dossier (tied and sealed), as after the result that opens it.
+  const locked = await open(SEEDED, '');
+  await locked.waitForTimeout(3000);
+  await unlocking(locked);
+  await locked.close();
+  const all = await open(ALL_OPEN, '');
+  await all.waitForTimeout(1500);
+  await shot(all, 'chooser-all-open');
+  await all.close();
+  const fresh = await open(null, '');
+  await fresh.waitForTimeout(1500);
+  await shot(fresh, 'chooser-new-game');
+  await fresh.close();
+}
+
+/** Lübeck Bay's unlocking on `page` (its seat locked), on a held clock. */
+async function unlocking(page) {
+  await page.evaluate(() => window.__table.afterResult(1));
+  await page.evaluate(() => window.__table.at(5));
+  await page.waitForTimeout(200);
+  await page.evaluate(() => window.__table.unlock(1));
+  await held(page, 'unlock', 5, 6, 0.6);
+  await page.evaluate(() => window.__table.at(null));
 }

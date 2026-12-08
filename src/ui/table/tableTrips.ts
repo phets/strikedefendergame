@@ -1,6 +1,6 @@
 /**
- * The chapter screen's trips to the battle and back (a video game's map room of sand tables, tableScreen.ts): the room
- * and the full table built and warmed off the screen; the dive into a mission's model to the battle's opening camera,
+ * The chapter screen's trips to the battle and back (a video game's endless table, tableScreen.ts): the endless table
+ * and the chapter's sand table built and warmed off the screen; the dive into a mission's model to the battle's opening camera,
  * its last frame handed over; the table built again behind the result (`prepare`), then opened from where the battle's
  * camera ended, out to the mission's flag (a chapter the result opened unlocked on the way); and everything freed after
  * a dive.
@@ -10,11 +10,10 @@
 import type { Handover, TableOpening } from '../../game/stage';
 import { ktx2Loader } from '../../render/core/ktx2';
 import { boundInSlices } from '../../render/core/warmUp';
-import { HIT_M } from './hitLayer';
 import { buildRoom } from './room';
 import { freeScene } from './sceneMemory';
 import { DIVE_S, diveStep, diveStepOf, riseStep, WOODS_FINAL } from './tableDive';
-import { BATTLE_FOV, focusOf, frameOf, onTable, overview } from './tableShots';
+import { BATTLE_FOV, chooserShot, focusOf, frameOf, onTable, overview } from './tableShots';
 import { modelAt, openMission, type TableParts } from './tableState';
 import { LAMP_SHARE, TABLE_BLUR } from './tableUniforms';
 
@@ -28,21 +27,32 @@ export function createTableTrips(p: TableParts) {
   let preparing: Promise<void> | null = null;
   /** The room, its post chain, its tables' hit areas and the focused seat's table built. */
   const build = async () => {
-    const renderer = p.rd.renderer, room = st.room = await buildRoom(st.seats, st.missions, st.balance, renderer.shadowMap.enabled, ktx2Loader(renderer));
+    const renderer = p.rd.renderer, room = st.room = await buildRoom(st.seats, st.all, renderer.shadowMap.enabled, ktx2Loader(renderer));
     p.rd.buildChain({ room, camera, worldHolder: p.world.holder, worldCamera: p.world.worldCamera, isWorldDue: p.world.isDue });
     p.hitLayer.clear();
-    room.hits.forEach((h, k) => p.hitLayer.add(h, HIT_M.table, { chapter: `${k}`, sound: 'tile' }, true));
     await p.seats.buildAll();
     await boundInSlices([room.scene]);
   };
-  /** The room's textures sent and its shaders made, a slice a frame, off the screen (prepare(), and the page's first
-   * table behind the loading screen). */
+  /** The endless table's textures sent and its shaders made, a slice a frame, off the screen (prepare(), and the
+   * page's first table behind the loading screen): the sand table in focus up and the dossiers on their places, both
+   * warmed; then as the view has them. */
   const warmRoom = async () => {
     const room = st.room, scene = st.scene;
     if (!room || !p.rd.pipeline || !scene) return;
-    p.rig.jumpTo(overview(camera.aspect, room.x(st.at), frameOf(scene)));
+    p.rig.jumpTo(overview(camera.aspect, 0, frameOf(scene)));
+    room.lift(st.at, 1); room.slide(room.dossiers.map(() => 0));
     scene.show(modelAt(st), st.picked, st.nowS); scene.lamp('dark');
     await p.rd.warmRoom(room);
+    standAsView();
+  };
+  /** The sand table in focus and the dossiers as the view has them: on the chooser the table sunk, the dossiers on
+   * their places, the camera over them; over the table it up, the dossiers off the frame. */
+  const standAsView = () => {
+    const room = st.room;
+    if (!room) return;
+    const onChooser = st.view === 'chooser';
+    room.lift(st.at, onChooser ? 0 : 1); room.slide(room.dossiers.map(() => (onChooser ? 0 : 1)));
+    p.rig.jumpTo(onChooser ? chooserShot(camera.aspect) : p.input.tableView());
   };
   /** Dives into mission `id`'s model: the hand-over once the camera is at the battle's opening camera, its last frame
    * drawn into a render target. */
@@ -86,7 +96,8 @@ export function createTableTrips(p: TableParts) {
     if (preparing) await preparing;
     const opened = p.seats.takeOn(o);
     if (!st.room) await build();
-    st.busy = false; st.kept = null; st.view = 'table';
+    st.busy = false; st.kept = null; st.view = 'table'; st.trip = false;
+    standAsView();
     const back = st.played && st.scene!.flags.get(st.played) ? st.played : null;
     st.picked = back ?? modelAt(st).missions.find(t => t.isNext)?.id ?? st.picked;
     st.focused = st.picked;
@@ -106,7 +117,13 @@ export function createTableTrips(p: TableParts) {
     // the dive left it, so after the rebuild the pull-out counted as long over and its first frame was the flag's.)
     st.nowS = p.frames.clock();
     scene.flatten(1, 0);
-    const after = () => { if (opened >= 0) p.seats.unlock(opened, next ? () => { input.toSeat(st.at); input.start(next); } : undefined); else if (next) input.start(next); };
+    // (A chapter the result opened: unlocked on the chooser, the sand table sinking back to it; with a mission to start
+    // next (Retry, Next), that starts first and the unlocking waits for the next return to the chooser.)
+    const after = () => {
+      if (opened >= 0 && !next) { input.unlockAt(opened); return; }
+      if (opened >= 0) st.pendingUnlock = opened;
+      if (next) input.start(next);
+    };
     // (The dive undone (tableDive.ts): the landing over the way up's first part, the lamp's light back, the table's
     // tilt-shift; the heights raised, the flags back.)
     // (Back over the mission played, its sign open again.)
@@ -120,7 +137,7 @@ export function createTableTrips(p: TableParts) {
     }, after);
   };
   return {
-    build, warmRoom, dive, leave, open,
+    build, warmRoom, standAsView, dive, leave, open,
     /** Dives into mission `id` and hands it to the outer loop to play. */
     async play(id: string) {
       const h = await dive(id);

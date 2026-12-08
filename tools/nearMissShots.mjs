@@ -26,7 +26,7 @@ try {
   const page = await browser.newPage({ viewport: { width: VW, height: VH } });
   watch = watchErrors(page, { tag: 'nearMissShots', errors: report.errors });
   await seedSave(page, save);
-  await page.goto(`${origin}look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?table&${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   await page.evaluate(m => window.__table.pick(m), mission);
   await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 });

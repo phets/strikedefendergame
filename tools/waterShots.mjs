@@ -47,7 +47,7 @@ try {
     // (Lübeck through the sand table, as a player comes to it; Geisa, its chapter done in the save, straight from the
     // page's address, as tools/busyMinute.mjs: the table's start was refused for it.)
     const direct = mission.startsWith('geisa');
-    await page.goto(`${origin}look/game.html?${query}&gputime${direct ? `&mission=${mission}` : ''}`, { waitUntil: 'load', timeout: 180000 });
+    await page.goto(`${origin}look/game.html?table&${query}&gputime${direct ? `&mission=${mission}` : ''}`, { waitUntil: 'load', timeout: 180000 });
     if (!direct) {
       await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
       await page.evaluate(m => window.__table.pick(m), mission);

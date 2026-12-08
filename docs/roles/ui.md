@@ -32,6 +32,41 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-08): the infinite table, PR B of 3 (the chooser)
+
+The owner's picks A1 (dossiers) and B1 (recon print). The first screen is the chooser; the sand table rises out of the
+endless table.
+
+- **The chooser** (`chooser.ts`, pure and tested; `dossier.ts`, `dossierArt.ts`): six manila dossiers in one row
+  (`ROW`, `dossierPlaces`), each one's index tab stepped one cut further right. An open chapter's cover carries a black
+  and white recon print of its area's bake (`reliefBake.ts` `bakedLook`, its middle cut to the print's shape, a TSL
+  material) paper-clipped on, over a typed label: the name, every star in one row and the gate after the stars that
+  open the next chapter (the chapter card's own `cardLayout`). A locked one: the print greyed, the label dimmed, red
+  string both ways under a wax seal, the need tag (padlock, star, stars still needed) on the string. To come (up to six
+  seats, `seatsOf`): a bare cover with its number, tied and sealed, no tag. No money and no shelf on the chooser.
+- **One press** on an open dossier (or its number key): `tableInput.ts` `choose` builds the table if needed
+  (`seats.ensure`; every open chapter's is made behind the first frames, `ensureOpen`), then `trip`: the dossiers slide
+  off the frame's sides, the middle ones first, and the sand table (sunk `TRIP.sinkM` under the top in the table's
+  middle, `Room.place`) rises up through a dark seam in the wood, in `TRIP.s` = 1.5 s (`liftOf`, the camera moving with
+  it from `chooserShot` to the table's overview). Escape over the whole table plays it backwards (`toChooser`). A locked
+  or coming dossier is refused: it shakes (`Dossier.refuse`, the signs' shake) and the hit area's `data-sound` is
+  `refused` (a number key sends `strike:refused`).
+- **Sounds:** `strike:table` (`{ move: 'rise' | 'sink' }`, src/contract/events.ts) plays `table-rise` / `table-sink`
+  (recorded, the owner's picks; commit 4f46aa09 brought in) on the panel bus at gain 1; their rows in
+  `src/audio/levels.ts` (rise -27..-21, sink -29..-23, peak at most -6) and `tools/audioRender.mjs --levels`.
+- **The unlock** is on the dossier now (`Dossier.unlock`, room.ts `UNLOCK`'s beat, still `strike:unlock` for Sound):
+  the seal pops off onto the table, the print's grey lifts, the string is pulled away, the label is inked. After a
+  result that opens a chapter the map sinks back to the chooser and it plays there (`input.unlockAt`); with Retry or
+  Next it waits (`st.pendingUnlock`) for the next return to the chooser.
+- **Gone:** the seats along the table, their far tables and dust sheets, the boards, the padlock, the per-seat lamps and
+  the shadow lamp's hand-over (`roomSeat.ts`, `farTable.ts`, `shadowLamp.ts`, `padlock.ts`). One lamp over the
+  table's middle (`roomLights.ts`). Views: `'table' | 'chooser'`.
+- **Checks and tools:** the page opens on the chooser. `?table` opens on the chapter's table (the shot tools that press
+  a sign at once pass it); `smokeOwner.mjs` presses the first dossier for real; `unlockCheck.mjs` waits for the chooser.
+  The hook's `room()` sinks back to the chooser and `seat(k)` presses dossier `k`. Shots: `tools/endlessShots.mjs <out>
+  chooser` (the chooser, a refusal, the rise and the sink as held-clock frame sequences, an unlocking, a new game, the
+  frame times).
+
 ## Current state (2026-12-08): the infinite table, PR A of 3 (the endless table)
 
 The owner's "infinite table" (his brief, answers and round-1 picks: the lead's notes, `table-redesign/infinite-table-brief-2026-12-08.md`).

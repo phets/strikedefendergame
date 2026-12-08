@@ -26,7 +26,7 @@ try {
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) note(`console: ${m.text().slice(0, 200)}`); });
   page.on('framenavigated', f => { if (f === page.mainFrame() && log.length) note(`the page loaded again: ${f.url().slice(0, 120)}`); });
   await seedSave(page, SEEDED, { clear: false });
-  await page.goto(`${origin}look/game.html?rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?table&rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   // Every frame's interval from here, with a mark for each moment.
   await page.evaluate(() => { const w = window; w.__paces = []; let last = performance.now(); const tick = n => { w.__paces.push([Math.round(n), +(n - last).toFixed(1)]); last = n; requestAnimationFrame(tick); }; requestAnimationFrame(tick); });

@@ -103,6 +103,8 @@ window.measureAll = async () => {
   'carpet': await oneShots(8, (c, o) => carpet(c, o, 0.1)),
   'whoosh': await oneShots(2, (c, o) => sfx.playWhoosh(c, o, 1, 0.9)),
   'launch-ours': await oneShots(4, (c, o) => playClip(c, o, 'launch-', { t: 0.1, take: 0, gain: 0.6 })),
+  // The endless table's mechanism as the chooser plays it (src/audio/audio.ts 'strike:table'): its sand map rising and sinking.
+  'table-rise': await oneShots(3, (c, o) => playClip(c, o, 'table-rise', { t: 0.1, gain: 1 })), 'table-sink': await oneShots(3, (c, o) => playClip(c, o, 'table-sink', { t: 0.1, gain: 1 })),
   'aaMissile-rec': await oneShots(4, (c, o) => { sfx.playAaMissile(c, o, 0.1); playClip(c, o, 'launch-', { t: 0.1, take: 0, rate: 0.7, gain: 0.6 }); }),
   'latch': await oneShots(1, (c, o) => playLatch(c, o, false, 0.1)),
   'gun-a10': await oneShots(4, (c, o) => playClip(c, o, 'gun-a10-', { t: 0.1, take: 0, gain: 0.7 })),
