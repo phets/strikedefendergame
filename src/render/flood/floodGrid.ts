@@ -110,3 +110,28 @@ export function depthAt(arrive: number, deepest: number, dry: number, since: num
 
 /** Hermite step from `a` to `b`. */
 const smooth = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** The grid's vertex at the north-east corner of the cell holding (x, y), whose south-west cell (cells[0]) it is; -1
+ * outside the grid. */
+function cornerOf(g: FloodGrid, x: number, y: number): number {
+  const i = Math.floor((x - g.x0) / g.cell) + 1, j = Math.floor((y - g.y0) / g.cell) + 1;
+  return i < 1 || j < 1 || i >= g.across || j >= g.up ? -1 : j * g.across + i;
+}
+
+/** The water's surface at (x, y) `since` s after the breach, m (its cell's bed plus its depth), and its depth there;
+ * null outside the flood's cells. */
+export function surfaceAt(g: FloodGrid, x: number, y: number, since: number): { z: number; depth: number } | null {
+  const v = cornerOf(g, x, y), c = g.cells[0]!;
+  if (v < 0 || c[v * 4 + 1]! >= NEVER) return null;
+  const depth = depthAt(c[v * 4 + 1]!, c[v * 4 + 2]!, c[v * 4 + 3]!, since);
+  return { z: c[v * 4]! + depth, depth };
+}
+
+/** The water's run at (x, y), m/s (east, north), from the vertices round it (bilinear); none outside the grid. */
+export function runAt(g: FloodGrid, x: number, y: number): [number, number] {
+  const fx = (x - g.x0) / g.cell, fy = (y - g.y0) / g.cell, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, w = fy - j;
+  if (i < 0 || j < 0 || i + 1 >= g.across || j + 1 >= g.up) return [0, 0];
+  const at = (a: number, b: number, k: number) => g.run[((j + b) * g.across + i + a) * 2 + k]!;
+  const lerp = (k: number) => (at(0, 0, k) * (1 - u) + at(1, 0, k) * u) * (1 - w) + (at(0, 1, k) * (1 - u) + at(1, 1, k) * u) * w;
+  return [lerp(0), lerp(1)];
+}

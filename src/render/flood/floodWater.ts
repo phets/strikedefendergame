@@ -6,7 +6,7 @@
  * - **The surface:** at each vertex the highest of its four cells' water (bed plus depth: depthAt's curve, the same in
  *   both); where none is wet yet, a little under the ground, so the shore is where the water meets the drawn slope.
  * - **The front:** where the water has just come, a surge a metre and a half high, churning and white (the first
- *   FRONT_S s of each cell).
+ *   FRONT_S s of each cell), its height growing with the water behind it: the wall of water.
  * - **The gap:** over the dam's footprint, once the breach has opened there (from the breach's point outward at
  *   WIDEN m/s), a white sheet of water over the drawn bank, the cascade from the lake.
  * - **The look:** a muddy flood's brown-olive body, darker where deep, with foam carried along the water's run (a flow
@@ -17,7 +17,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, dFdx, dFdy, dot, float, Fn, fract, max, min, mix, mx_noise_float, normalize, positionWorld, reflect, select, smoothstep, time, transformNormalToView, uniform, varying, vec2, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, dFdx, dFdy, dot, float, Fn, fract, max, mix, mx_noise_float, normalize, positionWorld, reflect, select, smoothstep, time, transformNormalToView, uniform, varying, vec2, vec3 } from 'three/tsl';
 import { waterMaskOf } from '../ground/waterLook';
 import { NEVER, type FloodGrid } from './floodGrid';
 
@@ -26,7 +26,7 @@ type V = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 
 /** The front's surge: how long a cell churns after the water comes, s, and the surge's height, m. */
-const FRONT_S = 5, SURGE_M = 1.6;
+const FRONT_S = 7, SURGE_M = 1.2, SURGE_PER_M = 0.4, SURGE_MOST = 7;
 /** The breach's gap: how fast it opens along the crest from the breach's point, m/s, and the sheet's depth over the
  * drawn bank, m. */
 export const WIDEN = 9;
@@ -78,7 +78,7 @@ export function floodMaterial(): THREE.MeshStandardNodeMaterial {
       wet.addAssign(select(isWet, float(0.25), float(0)));
       deep.assign(max(deep, d));
       const age = since.sub(c.y);
-      front.assign(max(front, smoothstep(float(-0.6), float(0.2), age).mul(float(1).sub(smoothstep(float(1), float(FRONT_S), age))).mul(min(c.z, 6).div(6).add(0.25).min(1))));
+      front.assign(max(front, smoothstep(float(-0.6), float(0.2), age).mul(float(1).sub(smoothstep(float(0.8), float(FRONT_S), age))).mul(c.z.mul(SURGE_PER_M).add(SURGE_M).min(SURGE_MOST))));
     }
     // The gap: open from the breach's point outward along the crest; its sheet over the drawn bank.
     const opened = smoothstep(float(0), float(3), since.sub(vec2(east, north).sub(breachAt).length().div(WIDEN))).mul(gap);
@@ -86,8 +86,8 @@ export function floodMaterial(): THREE.MeshStandardNodeMaterial {
     const top = max(level, select(opened.greaterThan(0.01), sheet, float(-1e4)));
     const isWater = top.greaterThan(-1e3);
     // (The churn: the surface broken by the run's noise, stronger on the front and in the gap.)
-    const churn = mx_noise_float(vec3(east.div(9), north.div(9), time.mul(1.3))).mul(front.mul(0.9).add(opened.mul(0.5)).add(0.12));
-    const y = select(isWater, top.add(front.mul(SURGE_M)).add(churn), ground.sub(3));
+    const churn = mx_noise_float(vec3(east.div(9), north.div(9), time.mul(1.3))).mul(front.mul(0.35).add(opened.mul(0.6)).add(0.15));
+    const y = select(isWater, top.add(front).add(churn), ground.sub(3));
     return vec3(east, y, north.negate());
   });
   material.positionNode = surface();
@@ -112,14 +112,16 @@ export function floodMaterial(): THREE.MeshStandardNodeMaterial {
   };
   const flowFoam = mix(foamAt(phaseA, 1), foamAt(phaseB, 9), blend);
   const fast = smoothstep(float(2.5), float(9), speed), shore = float(1).sub(smoothstep(float(0.45), float(0.95), vWet)), thin = float(1).sub(smoothstep(float(0.3), float(2.5), vDeep));
-  const want = fast.mul(0.75).add(vFront.mul(1.1)).add(vGap.mul(0.95)).add(shore.mul(0.6)).add(thin.mul(0.25)).clamp(0, 1.3);
+  const want = fast.mul(0.9).add(vFront.mul(1.2)).add(vGap.mul(0.95)).add(shore.mul(0.5)).add(thin.mul(0.2)).clamp(0, 1.3);
   // (The gap's cascade and the front white all over, broken only by the flow's noise.)
   const foam = max(smoothstep(float(0.85).sub(want.mul(0.6)), float(1.05).sub(want.mul(0.6)), flowFoam).mul(want.min(1)), max(vGap, vFront.mul(0.8)).mul(flowFoam.mul(0.5).add(0.5))).clamp(0, 1);
   // The body: a muddy flood's brown olive, darker and greener where deep; the foam a dirty cream.
-  const body = mix(srgb(150, 128, 88), srgb(96, 86, 60), smoothstep(float(0.5), float(8), vDeep));
-  const color = mix(body, srgb(214, 206, 186), foam);
+  const body = mix(mix(srgb(138, 114, 76), srgb(84, 72, 48), smoothstep(float(0.5), float(4), vDeep)), srgb(30, 36, 28), smoothstep(float(4), float(16), vDeep));
+  // (The gap's cascade white and grey, streaked down its fall, whatever the body's colour under it.)
+  const cascade = mix(srgb(206, 212, 214), srgb(246, 246, 242), flowFoam);
+  const color = mix(mix(body, srgb(238, 234, 222), foam), cascade, vGap.mul(0.9));
   material.colorNode = color;
-  material.roughnessNode = mix(float(0.3), float(0.9), foam);
+  material.roughnessNode = mix(float(0.12), float(0.9), foam);
   // A normal from the churn: a broad swell and the flow's own streaks (gentle: sharper read as cobbles).
   const bump = mx_noise_float(vec3(we.div(11), wn.div(11), time.mul(0.35))).mul(0.3).add(flowFoam.mul(0.15));
   const n = normalize(vec3(dFdx(bump).mul(-2.5), float(1), dFdy(bump).mul(2.5)));
@@ -127,7 +129,7 @@ export function floodMaterial(): THREE.MeshStandardNodeMaterial {
   // The sky mirrored where it is calm (the full chain's reflections), and a little of it in the colour everywhere.
   const view = normalize(cameraPosition.sub(positionWorld)), facing = max(dot(n, view), float(0)), fresnel = float(1).sub(facing).pow(5).mul(0.9).add(0.04);
   const sky = mix(srgb(196, 214, 232), srgb(64, 112, 190), reflect(view.negate(), n).y.max(0).pow(0.45));
-  material.emissiveNode = sky.mul(fresnel).mul(float(1).sub(foam)).mul(0.6);
-  waterMaskOf.set(material, float(1).sub(foam).mul(float(1).sub(vFront)).mul(0.8) as F);
+  material.emissiveNode = sky.mul(fresnel).mul(float(1).sub(foam)).mul(1.1);
+  waterMaskOf.set(material, float(1).sub(foam).mul(float(1).sub(vFront)).mul(0.95) as F);
   return material;
 }

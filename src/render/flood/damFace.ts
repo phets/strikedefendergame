@@ -18,7 +18,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, attribute, Discard, float, Fn, If, max, mix, mx_noise_float, smoothstep, uniform, vec3 } from 'three/tsl';
+import { abs, attribute, dFdx, dFdy, Discard, float, Fn, If, max, mix, mx_noise_float, normalize, normalWorld, smoothstep, transformNormalToView, uniform, vec3 } from 'three/tsl';
 import type { HeightFn } from '../types';
 import type { DrawnDam } from './floodLayer';
 import { WIDEN } from './floodWater';
@@ -28,6 +28,8 @@ type V = THREE.Node<'vec3'>;
 /** The crest's road's width, m; the lake face's depth into the water, m; the valley face's batter
  * near the crest (m down a metre out). */
 export const ROAD_M = 7;
+/** The parapets each side of the road: their height and thickness, m. */
+const PARAPET = { high: 1.1, thick: 0.6 } as const;
 const LAKE_FACE_M = 10, BATTER = 1.7;
 /** The wear's stages (a share of the dam's hit points). */
 const SPALL = 0.4, SEEP = 0.7;
@@ -42,14 +44,20 @@ const srgb = (r: number, g: number, b: number): V => vec3((r / 255) ** 2.2, (g /
 
 /** The wall's geometry along `crest` over the drawn ground `heightAt`, its road at `top` m: columns every COLUMN_M m,
  * rows from the lake face over the road and down the valley face to the bank's foot. Attributes: `along` (m along the
- * crest) and `down` (m from the crest's valley edge; negative on the road and the lake face). */
+ * crest), `down` (m from the crest's valley edge; negative on the road and the lake face) and `crest` (the road's
+ * height, m). */
 function damGeometry(crest: readonly (readonly [number, number])[], top: number, heightAt: HeightFn, downSign: number): THREE.BufferGeometry {
-  const COLUMN_M = 3, ROW_M = 2, FACE_MOST = 80, FOOT_SLOPE = 0.35, pos: number[] = [], along: number[] = [], down: number[] = [], index: number[] = [];
+  const COLUMN_M = 3, ROW_M = 2, FACE_MOST = 80, FOOT_SLOPE = 0.35, pos: number[] = [], along: number[] = [], down: number[] = [], crestZ: number[] = [], index: number[] = [];
   const lengths = [0];
   for (let k = 1; k < crest.length; k++) lengths.push(lengths[k - 1]! + Math.hypot(crest[k]![0] - crest[k - 1]![0], crest[k]![1] - crest[k - 1]![1]));
   const length = lengths[lengths.length - 1]!, columns = Math.ceil(length / COLUMN_M) + 1;
-  const offsets = [-ROAD_M - 0.01, -ROAD_M, -ROAD_M * 0.5, 0];
-  for (let d = ROW_M; d <= FACE_MOST; d += ROW_M) offsets.push(d);
+  // The crest's profile, lake side to valley side: each row its offset from the valley edge, m, and its height over the
+  // road (null: the valley face's, by the batter and the bank): the lake face from under the water, the lake parapet
+  // with its coping, the road, the valley parapet, then the face.
+  const P = PARAPET;
+  const offsets: [number, number | null][] = [[-ROAD_M - P.thick - 0.01, -LAKE_FACE_M], [-ROAD_M - P.thick, P.high], [-ROAD_M - P.thick * 0.5, P.high + 0.12], [-ROAD_M, P.high], [-ROAD_M + 0.01, 0],
+    [-ROAD_M * 0.5, 0.08], [-0.01, 0], [0, P.high], [P.thick * 0.5, P.high + 0.12], [P.thick, P.high], [P.thick + 0.01, 0]];
+  for (let d = ROW_M; d <= FACE_MOST; d += ROW_M) offsets.push([P.thick + d, null]);
   for (let c = 0; c < columns; c++) {
     const s = Math.min(length, c * COLUMN_M);
     let k = 0;
@@ -61,12 +69,11 @@ function damGeometry(crest: readonly (readonly [number, number])[], top: number,
     const groundAt = (d: number) => heightAt(x + ex * d, y + ey * d);
     let foot = ROW_M * 3;
     while (foot < FACE_MOST && (groundAt(foot) - groundAt(foot + 4)) / 4 > FOOT_SLOPE) foot += ROW_M;
-    for (const row of offsets) {
+    for (const [row, over] of offsets) {
       const d = Math.min(row, foot), px = x + ex * d, py = y + ey * d, g = heightAt(px, py);
-      // The lake face down into the water; the road; the valley face steep from the crest, then on the bank.
-      const z = d < -ROAD_M ? top - LAKE_FACE_M : d <= 0 ? top : Math.max(g + 0.4, top - d * BATTER);
+      const z = over !== null ? top + over : Math.max(g + 0.4, top - (d - P.thick) * BATTER);
       pos.push(px, z, -py);
-      along.push(s); down.push(d < -ROAD_M ? -ROAD_M - 1 : d);
+      along.push(s); crestZ.push(top); down.push(over !== null && over < -1 ? -ROAD_M - P.thick - 1 : d);
     }
   }
   const rows = offsets.length;
@@ -75,6 +82,7 @@ function damGeometry(crest: readonly (readonly [number, number])[], top: number,
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geometry.setAttribute('along', new THREE.Float32BufferAttribute(along, 1));
   geometry.setAttribute('down', new THREE.Float32BufferAttribute(down, 1));
+  geometry.setAttribute('crest', new THREE.Float32BufferAttribute(crestZ, 1));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
@@ -99,14 +107,21 @@ export function createDamFace(scene: THREE.Scene, heightAt: HeightFn, dam: Drawn
     }
     return most;
   })();
-  // Coursed granite: courses 1.1 m high, the joints staggered course by course.
-  const course = y.div(1.1), row = course.floor(), joint = s.div(2.4).add(row.mod(2).mul(0.5));
-  const mortar = max(smoothstep(float(0.06), float(0.0), course.fract().sub(0.03).abs()), smoothstep(float(0.05), float(0.0), joint.fract().sub(0.025).abs()));
-  const stone = mx_noise_float(vec3(joint.floor(), row, 3)).mul(0.5).add(0.5);
-  const weather = mx_noise_float(vec3(s.div(6), y.div(22), 7)).mul(0.5).add(0.5);
-  const base = mix(srgb(132, 124, 110), srgb(98, 94, 86), stone.mul(0.6).add(weather.mul(0.4))).mul(mix(float(1), float(0.55), mortar));
-  // The road on the crest: grey asphalt between kerbs.
-  const road = down.lessThan(0).and(down.greaterThan(-ROAD_M + 0.6));
+  // Coursed granite ashlar: courses 0.9 to 1.3 m high, each stone 1.6 to 3 m long, its joints staggered course by course;
+  // each stone its own grey, warmer or cooler, its arrises worn (a bevel's shade along its joints).
+  const course = y.div(1.1), row = course.floor(), rowSeed = mx_noise_float(vec3(row, 0.5, 31)).mul(0.5).add(0.5);
+  const joint = s.div(float(1.9).add(rowSeed.mul(1.1))).add(rowSeed.mul(7.3)), stoneId = vec3(joint.floor(), row, 3);
+  const across = joint.fract(), up = course.fract(), edge = max(abs(across.sub(0.5)).mul(2), abs(up.sub(0.5)).mul(2));
+  const mortar = smoothstep(float(0.9), float(0.96), edge), bevel = smoothstep(float(0.7), float(0.92), edge);
+  const stone = mx_noise_float(stoneId).mul(0.5).add(0.5), tint = mx_noise_float(stoneId.add(9.1)).mul(0.5).add(0.5);
+  const grain = mx_noise_float(vec3(s.div(0.35), y.div(0.35), 5)).mul(0.06);
+  const granite = mix(mix(srgb(136, 130, 118), srgb(104, 101, 96), stone), mix(srgb(140, 124, 104), srgb(112, 116, 118), tint), 0.3).add(grain);
+  // Weathering: lime and rain streaks running down from the crest, darker and greener toward the foot (moss in the
+  // joints), the copings paler.
+  const streaks = mx_noise_float(vec3(s.div(2.2), y.div(30), 7)).mul(0.5).add(0.5), foot = smoothstep(float(4), float(28), down);
+  const weathered = granite.mul(mix(float(1.06), float(0.78), streaks.mul(0.6).add(foot.mul(0.4)))).mul(mix(vec3(1, 1, 1), vec3(0.82, 0.92, 0.74), foot.mul(mortar.max(0.25))));
+  const coping = down.lessThan(PARAPET.thick + 0.02).and(down.greaterThan(-ROAD_M - PARAPET.thick - 0.02)).and(y.greaterThan(attribute<'float'>('crest', 'float').add(PARAPET.high - 0.05)));
+  const base = mix(weathered.mul(mix(float(1), float(0.72), bevel)).mul(mix(float(1), float(0.45), mortar)), srgb(176, 170, 156), coping.select(float(0.7), float(0)));
   // The stages: cracks (ridged noise, longer with the wear), spalling, seeping below them.
   const reach = max(near, wear.mul(0.35));
   const ridge = abs(mx_noise_float(vec3(s.div(7), y.div(9), 11)).add(mx_noise_float(vec3(s.div(2.3), y.div(3.1), 13)).mul(0.35)));
@@ -114,7 +129,9 @@ export function createDamFace(scene: THREE.Scene, heightAt: HeightFn, dam: Drawn
   const spall = smoothstep(float(SPALL), float(SPALL + 0.15), wear).mul(smoothstep(float(0.55), float(0.85), mx_noise_float(vec3(s.div(3.5), y.div(3.5), 17)).mul(0.5).add(0.5).add(near.mul(0.35))));
   const hole = spall.mul(smoothstep(float(0.72), float(0.9), mx_noise_float(vec3(s.div(1.6), y.div(1.6), 19)).mul(0.5).add(0.5)));
   const seep = smoothstep(float(SEEP), float(SEEP + 0.15), wear).mul(smoothstep(float(0.2), float(0.55), mx_noise_float(vec3(s.div(1.4), y.div(26), 23)).mul(0.5).add(0.5).add(near.mul(0.5)).sub(0.3))).mul(down.greaterThan(0).select(float(1), float(0)));
-  let colour: V = mix(base, srgb(70, 72, 74), road.select(float(1), float(0)));
+  // The road on the crest: grey asphalt between the parapets.
+  const road = down.lessThan(-0.02).and(down.greaterThan(-ROAD_M + 0.02)).and(y.lessThan(attribute<'float'>('crest', 'float').add(0.2)));
+  let colour: V = mix(base, srgb(64, 64, 62).mul(mx_noise_float(vec3(s.div(1.5), down.div(1.5), 41)).mul(0.1).add(1)), road.select(float(1), float(0)));
   colour = mix(colour, srgb(170, 160, 142), spall.mul(0.8));
   colour = mix(colour, srgb(30, 28, 26), max(crack, hole.mul(0.9)));
   colour = colour.mul(float(1).sub(seep.mul(0.45)));
@@ -126,6 +143,9 @@ export function createDamFace(scene: THREE.Scene, heightAt: HeightFn, dam: Drawn
     return colour;
   })();
   material.roughnessNode = mix(float(0.92), float(0.35), seep);
+  // The stones' worn arrises and the sunk joints, as a bump (the face lit stone by stone).
+  const height = float(1).sub(bevel.mul(0.5)).sub(mortar.mul(0.5)).sub(hole.mul(0.8));
+  material.normalNode = transformNormalToView(normalize(normalWorld.add(vec3(dFdx(height), float(0), dFdy(height)).mul(-1.5))));
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'dam face';
   mesh.castShadow = mesh.receiveShadow = true;

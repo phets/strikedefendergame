@@ -38,7 +38,7 @@ import { boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Se
 import { disposeScene } from '../disposeScene';
 import { createFrameSlicer } from '../../game/worldBuild';
 import { keepBuilt } from '../core/keepBuilt';
-import { gpuIdle, keepPipelines, nextNodeFrame, skipEmptyInstances } from '../core/rendererInternals';
+import { collectingPipelines, gpuIdle, keepPipelines, nextNodeFrame, skipEmptyInstances } from '../core/rendererInternals';
 import { rendererSettings } from './view/rendererSettings';
 import { createCrossFade } from './view/crossFade';
 import { createBattleCameraRig } from './view/cameraRig';
@@ -487,7 +487,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       renderer.setRenderTarget(fader.battleTarget());
       // (The page's marks for this frame sent with the camera it is drawn with.)
       look.marks?.layer.end(camera, rig.rect.width, rig.rect.height);
-      const rendered = look.render();
+      // (Any shader the warm-ups could not reach is built by the GPU's compiler in the background, its object left out
+      // of the frames until then, never built inside a frame, as the table's frames do (worldLayer.ts): a staged house's
+      // pieces drawn the first time held the DAM flood's frames 50 to 200 ms each, 2026-12-08.)
+      const rendered = collectingPipelines(renderer, lateBuilds, () => look.render());
+      lateBuilds.length = 0;
       renderer.setRenderTarget(null);
       void rendered.then(() => { fader.show(); rig.shown(); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW_FRAME_MS && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => layers.win?.renderPicture()).finally(() => { isInFlight = false; readGpu(); });
     },
@@ -534,6 +538,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (And every material's built state, so SHADOWS ONCE's press finds both suns' built: keepBuilt.ts.)
   const releaseBuilt = keepBuilt(renderer);
   skipEmptyInstances(renderer);
+  /** The pipelines a frame asked the GPU's compiler for in the background (their promises, not waited for). */
+  const lateBuilds: Promise<unknown>[] = [];
   /** The likely settings not yet warmed (presetWarm.ts likelyRungs: the start's, every preset nearest first, the post
    * chains one press of the panel away), built behind the table while it shows the world laid in (its lamp lit), a
    * slice a frame, until `signal` (the table's Start, or the world handed back): each slice the world taken off the

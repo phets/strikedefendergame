@@ -20,6 +20,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, dFdx, dFdy, dot, float, hash, instanceIndex, log2, max, mix, normalViewGeometry, positionLocal, positionWorld, sin, texture, time, uv, vec3 } from 'three/tsl';
 import { slopeShadeAt } from './slopeShade';
 import { CHAR, charred, kept, scorchAt } from './scorch';
+import { muddied, sweptAt, sweptKept } from './swept';
 import { BATTLE_LOOK, paintTree } from '../core/battleLook';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { createGltfLoader } from '../core/ktx2';
@@ -66,10 +67,12 @@ function swaying(m: THREE.MeshStandardMaterial, isWindy: boolean): THREE.MeshSta
     // speckles against the sky. Each mip level below the first lifts the alpha a quarter.
     const size = m.map.image ? (m.map.image as { width: number }).width : 2048, d1 = dFdx(uv()).mul(size), d2 = dFdy(uv()).mul(size);
     const level = log2(max(dot(d1, d1), dot(d2, d2)).max(1e-8)).mul(0.5).max(0);
-    out.opacityNode = leaf.a.mul(level.mul(0.25).add(1)).mul(kept(positionWorld, burnt));
+    // (Torn away where the flood sweeps the woods: swept.ts.)
+    out.opacityNode = leaf.a.mul(level.mul(0.25).add(1)).mul(kept(positionWorld, burnt)).mul(sweptKept(positionWorld, sweptAt(positionWorld.x, positionWorld.z.negate())));
   } else if (m.map) {
     // Bark and the rest blackened near a blast in the woods (scorch.ts).
-    out.colorNode = texture(m.map, uv()).rgb.mul(vec3(m.color.r, m.color.g, m.color.b)).mul(mix(float(1), float(CHAR.bark), scorchAt(positionWorld.x, positionWorld.z.negate())));
+    // (And muddied where the flood swept past: swept.ts.)
+    out.colorNode = muddied(texture(m.map, uv()).rgb.mul(vec3(m.color.r, m.color.g, m.color.b)).mul(mix(float(1), float(CHAR.bark), scorchAt(positionWorld.x, positionWorld.z.negate()))), sweptAt(positionWorld.x, positionWorld.z.negate()));
   }
   if (!isWindy) return out;
   const wind = attribute<'vec2'>('_wind', 'vec2'), phase = wind.y.mul(6.283).add(hash(instanceIndex).mul(40));

@@ -1,8 +1,7 @@
 /**
  * The DAM mission's dam worn down, breached and its flood, pictured and timed in a real battle (in the strike video
  * game; src/render/flood/): the look's page served by vite, headless on the GPU, harz-2 started by its address. A PIG
- * lays its stick along the dam's crest as a player would, a few bombs at a time reaching the rules' crest, until the
- * rules breach it (src/rules/dam.ts): the shots at each stage of its wear, at the breach, a few seconds in and at the
+ * lays its stick across the dam's crest as a player would, a few bombs at a time reaching it, until the rules breach it (src/rules/dam.ts): the shots at each stage of its wear, at the breach, a few seconds in and at the
  * flood's widest, from the valley below the dam and from over the valley, in play (a paused game's mood greys the
  * picture). The frames' pace in play from the breach and while the flood runs, and paused at two of its moments at
  * presets 0 and 5 (the sun's shadow maps drawn every frame, as in play).
@@ -31,18 +30,51 @@ const CAMERAS = {
   close: { at: { x: -760, y: 6772 }, az: 2.35, el: 0.42, dist: 230 },
   valley: { at: { x: -790, y: 6900 }, az: 2.75, el: 0.6, dist: 720 },
 };
-/** The rules' crest (src/missions/harz/m2.json dam) and the drawn crest's middle stretch (areaSpecials.ts). */
-const RULES = [[-840, 6860], [-680, 6680]], DRAWN = [[-783.6, 6740.5], [-725.3, 6810.2]];
-/** The stages pictured, by the wear they wait for (a share of the dam's hit points), and the bombs each pass lands on
- * the rules' crest. */
-const PASSES = [{ name: 'cracked', bombs: 2 }, { name: 'spalling', bombs: 2 }, { name: 'seeping', bombs: 3 }, { name: 'breach', bombs: 4 }];
+/** The rules' crest (src/missions/harz/m2.json dam, along the drawn one). */
+const CREST = [[-810, 6713], [-699, 6858]];
+/** The stages pictured, by the wear they wait for (a share of the dam's hit points): each pass's bombs that land on the
+ * crest, and where along it from its middle, m. */
+const PASSES = [{ name: 'cracked', bombs: 2, at: -45 }, { name: 'spalling', bombs: 2, at: 35 }, { name: 'seeping', bombs: 3, at: -10 }, { name: 'breach', bombs: 4, at: 5 }];
 /** The moments after the breach pictured, s. */
 const AFTER = [{ name: 'breach', s: 1 }, { name: 'pouring', s: 4 }, { name: 'flood-8s', s: 8 }, { name: 'flood-30s', s: 30 }, { name: 'flood-widest', s: 125 }];
 
-/** Where the two lines p and q cross. */
-function crossing([a, b], [c, d]) {
-  const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0], t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den;
-  return [a[0] + r[0] * t, a[1] + r[1] * t];
+
+/** A sampled JS profile of `seconds` s with each frame's time: the functions' own time, ms, in the frames over 16.6 ms
+ * and in the rest, and the long frames' times. */
+async function profileFrom(page, seconds) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+  // (Every pipeline and shader module made meanwhile, when and how long it held the main thread: the long frames'
+  // usual cause is a material drawn the first time.)
+  await page.evaluate(() => {
+    window.__builds = [];
+    const D = GPUDevice.prototype;
+    for (const name of ['createRenderPipeline', 'createShaderModule', 'createComputePipeline', 'createRenderPipelineAsync']) {
+      const was = D[name];
+      D[name] = function (desc) { const t = performance.now(), r = was.call(this, desc); window.__builds.push([name, +t.toFixed(0), +(performance.now() - t).toFixed(1), String(desc?.label ?? desc?.code?.slice(0, 0) ?? '').slice(0, 60), desc?.code?.length ?? 0]); return r; };
+    }
+  });
+  await page.evaluate(() => { window.__frameEnds = []; const each = () => { window.__frameEnds.push(performance.now()); if (window.__frameEnds.length < 100000) requestAnimationFrame(each); }; requestAnimationFrame(each); });
+  await cdp.send('Profiler.start');
+  const zero = await page.evaluate(() => performance.now());
+  await page.waitForTimeout(seconds * 1000);
+  const { profile } = await cdp.send('Profiler.stop');
+  const ends = await page.evaluate(() => window.__frameEnds), builds = await page.evaluate(() => window.__builds);
+  const long = [];
+  for (let k = 1; k < ends.length; k++) if (ends[k] - ends[k - 1] > 16.6) long.push([ends[k - 1], ends[k]]);
+  const nodeOf = new Map(profile.nodes.map(n => [n.id, n])), inLong = new Map(), rest = new Map();
+  let t = profile.startTime;
+  profile.samples.forEach((id, k) => {
+    t += profile.timeDeltas[k] ?? 0;
+    const at = zero + (t - profile.startTime) / 1000, call = nodeOf.get(id).callFrame;
+    if (call.functionName === '(idle)') return;
+    const name = `${call.functionName || '(anonymous)'} ${(call.url || '').replace(/^.*\/(src|node_modules)\//, '$1/').replace(/\?.*$/, '')}:${call.lineNumber}`;
+    const into = long.some(([a, b]) => at >= a && at < b) ? inLong : rest;
+    into.set(name, (into.get(name) ?? 0) + (profile.timeDeltas[k] ?? 0) / 1000);
+  });
+  const top = m => [...m].sort((p, q) => q[1] - p[1]).slice(0, 25).map(([n, ms]) => `${ms.toFixed(1)} ms  ${n}`);
+  return { builds: builds.map(([n, at, ms, label, size]) => [n, +(at - zero).toFixed(0), ms, label, size]), frames: ends.length, long: long.map(([a, b]) => [+(a - zero).toFixed(0), +(b - a).toFixed(1)]), inLong: top(inLong), rest: top(rest) };
 }
 
 const { server, origin } = await startVite();
@@ -86,10 +118,12 @@ try {
   await look('face');
   report.paces.standing = await paces(4000);
   await shoot('intact', ['close', 'face', 'valley']);
-  // The passes: each stick laid along the drawn crest so that its last `bombs` land within the rules' reach of their
-  // crest (the stick's bombs 15 m apart, ten of them), each waited for until the dam's wear moves.
-  const x = crossing(DRAWN, RULES), dir = (() => { const d = [DRAWN[1][0] - DRAWN[0][0], DRAWN[1][1] - DRAWN[0][1]], l = Math.hypot(...d); return [d[0] / l, d[1] / l]; })();
+  // The passes: each stick laid across the crest, from the valley out over the lake, so that `bombs` of its ten (15 m
+  // apart) land within a Mk 82's reach of it; each waited for until the dam's wear moves.
+  const length = Math.hypot(CREST[1][0] - CREST[0][0], CREST[1][1] - CREST[0][1]), along = [(CREST[1][0] - CREST[0][0]) / length, (CREST[1][1] - CREST[0][1]) / length];
+  const dir = [along[1], -along[0]], middle = [(CREST[0][0] + CREST[1][0]) / 2, (CREST[0][1] + CREST[1][1]) / 2];
   for (const pass of PASSES) {
+    const x = [middle[0] + along[0] * pass.at, middle[1] + along[1] * pass.at];
     const before = (await page.evaluate(() => window.__strike.damNow())).damage, last = -22.5 + 15 * (pass.bombs - 1), first = last - 135;
     const from = { x: x[0] + dir[0] * first, y: x[1] + dir[1] * first }, to = { x: x[0] + dir[0] * last, y: x[1] + dir[1] * last };
     let ordered = false;
@@ -108,9 +142,12 @@ try {
   await page.waitForFunction(() => !!window.__strike.damNow().breach, null, { timeout: 120000, polling: 100 });
   const breachT = (await page.evaluate(() => window.__strike.damNow())).breach.t;
   const waitFor = s => page.waitForFunction(t => window.__strike.time() >= t, breachT + s, { timeout: 300000, polling: 50 });
+  // (PROFILE=1: no more shots; a sampled profile of the PROFILE_S s from the breach on, and what the frames over
+  // 16.6 ms spent their time on, against the others.)
+  if (process.env.PROFILE) report.profile = await profileFrom(page, Number(process.env.PROFILE_S ?? 12));
   // (The frames from the breach on: whether its first frames hitch.)
   report.paces.breach = await paces(700);
-  for (const m of AFTER) {
+  for (const m of process.env.PROFILE ? [] : AFTER) {
     await waitFor(m.s);
     await shoot(m.name, m.s >= 8 ? ['face', 'valley'] : ['face']);
     if (m.name === 'flood-8s') {
@@ -120,7 +157,7 @@ try {
       await presetPaces('flood-10s');
     }
   }
-  await presetPaces('flood-widest');
+  if (!process.env.PROFILE) await presetPaces('flood-widest');
   report.failed = watch.failed;
   if (watch.failed) code = 1;
 } catch (e) { console.error(`floodShots: ${e?.stack ?? e}`); code = 1; }

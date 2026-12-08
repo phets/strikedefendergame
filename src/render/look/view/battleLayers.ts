@@ -171,7 +171,7 @@ export async function createBattleLayers(c: LayerContext) {
   const sheets = await blastSheets(c.renderer), flames = createHouseFlames(scene, sheets.flame);
   // The patch's dam, its wear, breach and flood (src/render/flood/), where the patch has one (areaSpecials.ts).
   const box = look.patch.box, drawnDam = Object.values(AREA_SPECIALS).map(a => a.dam).find(d => !!d && d.crest.every(([x, y]) => x > box.x0 && y > box.y0 && x < box.x0 + box.size && y < box.y0 + box.size));
-  const flood = drawnDam ? createFloodLayer(scene, c.groundAt, drawnDam, sheets.smoke) : null;
+  const flood = drawnDam ? createFloodLayer(scene, c.groundAt, drawnDam, sheets.smoke, { box, isLake: (x, y) => area.classAt(x, y) === LAND.lake }) : null;
   /** The buildings fallen, by index (made again only when the snapshot's list changes). */
   let fallenFor: readonly FallenPose[] | null = null;
   const fallenSet = new Set<number>(), eyeAt = { x: 0, y: 0 };

@@ -14,6 +14,7 @@ import { BATTLE_LOOK, paintTree } from '../core/battleLook';
 import type { Box, LandGrid } from './areaForest';
 import { slopeShadeAt } from './slopeShade';
 import { charred, scorchAt } from './scorch';
+import { sweptAt } from './swept';
 
 /** The canopy's height over the ground, m, and the forest class (area.ts LAND). */
 const CANOPY = 22, FOREST = 2;
@@ -55,7 +56,7 @@ export function* canopyHullInPieces(g: LandGrid, box: Box, sink: number, from: T
   // (A wide fade, wandering with the ground: a narrow one drew a straight, dithered band across a wood where the
   // stand-ins give way, seen from the table's height and in the dive.)
   const wander = mx_noise_float(vec3(east.div(90), north.div(90), 17)).mul(0.12);
-  material.opacityNode = smoothstep(from.mul(float(0.92).add(wander)), from.mul(float(1.3).add(wander)), d).sub(dither.mul(0.98)).add(0.5).mul(smoothstep(float(0.45), float(0.55), attribute<'float'>('forest', 'float').add(mx_noise_float(vec3(east.div(45), north.div(45), 9)).mul(0.22))));
+  material.opacityNode = smoothstep(from.mul(float(0.92).add(wander)), from.mul(float(1.3).add(wander)), d).sub(dither.mul(0.98)).add(0.5).mul(smoothstep(float(0.45), float(0.55), attribute<'float'>('forest', 'float').add(mx_noise_float(vec3(east.div(45), north.div(45), 9)).mul(0.22)))).mul(float(1).sub(sweptAt(east, north)));
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   return mesh;

@@ -72,6 +72,22 @@ describe('DAM as shipped', () => {
     expect(s.breach).toEqual({ t: s.time, x: crest.x, y: crest.y });
   });
 
+  it('counts a heavy hit anywhere along the dam, as the picture draws it', () => {
+    // (The drawn dam's crest, src/render/areaSpecials.ts: near its two ends and its middle; a PIG's Mk 82, 15 m off.)
+    const mk82 = { radius: 30, damage: 110, structure: 4.5 };
+    for (const p of [{ x: -800, y: 6727 }, { x: -760, y: 6770 }, { x: -712, y: 6838 }]) {
+      const { battle: s } = start();
+      hurtDam(s, { x: p.x + 9, y: p.y - 12 }, mk82.radius, mk82.damage, mk82.structure);
+      expect(s.damDamage).toBe(mk82.damage * mk82.structure);
+    }
+    // In the valley below it or out on the lake, none.
+    for (const p of [{ x: -830, y: 6850 }, { x: -690, y: 6700 }]) {
+      const { battle: s } = start();
+      hurtDam(s, p, mk82.radius, mk82.damage, mk82.structure);
+      expect(s.damDamage ?? 0).toBe(0);
+    }
+  });
+
   it('breached under a crest column: it is swept away and paid, the houses below fall, and the crest’s waves come by Torfhaus', () => {
     const { balance: b, battle: s } = start(), d = b.dam!;
     // Until the first crest column is below the crest, in the flood's way.
