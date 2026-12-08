@@ -41,7 +41,7 @@ import { CARD_TAB, CHAPTER_CARD, drawCardTab, drawChapterCard } from './chapterC
 import { drawSign, drawSignPanel, plantFlags, SIGN_INK, standSign, type Flag } from './tableFlags';
 import { disposeYarn, layYarn } from './tableYarn';
 import { enemyPreview } from './enemyPreview';
-import { depotStand, dim, drawOfferTag, hold, offerLook, RING, SHELF, standsOf, TAG, type Shelved } from './tableShelf';
+import { depotStand, dim, drawOfferTag, hold, matWidth, offerLook, RING, SHELF, shelfRow, standsOf, TAG, type Shelved } from './tableShelf';
 
 /** The names the table's other files and checks take from here (startKey.ts, chapterPlaces.ts). */
 export type { StartLamp } from './startKey';
@@ -121,8 +121,10 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
 
   await waitNextFrame();
   // The depot's shelf, the chapter card at its left end.
-  const felt = box(SHELF.x1 - SHELF.cardX + 0.2 + CHAPTER_CARD.wM / 2, 0.024, 0.52, 0x1e2a20, { rough: 1, r: 0.006 });
-  felt.position.set((SHELF.cardX - CHAPTER_CARD.wM / 2 + SHELF.x1) / 2, TABLE.top + 0.012, SHELF.z);
+  // (The mat flush with the relief's plinth, on its centre line; the card and the stands spaced evenly on it.)
+  const row = shelfRow(matWidth(relief.w), standsOf(m).length);
+  const felt = box(matWidth(relief.w), 0.024, 0.52, 0x1e2a20, { rough: 1, r: 0.006 });
+  felt.position.set(0, TABLE.top + 0.012, SHELF.z);
   const chapterArt = paint(CHAPTER_CARD.w, CHAPTER_CARD.h, p => drawChapterCard(p, m));
   const chapterCard = box(CHAPTER_CARD.wM + 0.008, CHAPTER_CARD.hM + 0.008, TAG.depth, TAG.paper, { rough: TAG.rough, r: TAG.r }), chapterFace = face(CHAPTER_CARD.wM, CHAPTER_CARD.hM, chapterArt.texture);
   chapterFace.position.z = TAG.depth / 2 + 0.0005; chapterCard.add(chapterFace);
@@ -134,15 +136,15 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   chapterCard.add(cardTab);
   // (A price tag's card, lean and shadow: its foot on the tags' foot line, the rest of it leaning back from there.)
   const tagFoot = { y: TABLE.top + 0.024 + TAG.lift - (TAG.h / 2) * Math.cos(TAG.tilt), z: SHELF.z + TAG.z + (TAG.h / 2) * Math.sin(TAG.tilt) };
-  chapterCard.position.set(SHELF.cardX, tagFoot.y + (CHAPTER_CARD.hM / 2) * Math.cos(TAG.tilt), tagFoot.z - (CHAPTER_CARD.hM / 2) * Math.sin(TAG.tilt));
+  chapterCard.position.set(row.cardX, tagFoot.y + (CHAPTER_CARD.hM / 2) * Math.cos(TAG.tilt), tagFoot.z - (CHAPTER_CARD.hM / 2) * Math.sin(TAG.tilt));
   chapterCard.rotation.x = -TAG.tilt;
   scene.add(felt, chapterCard);
   dressing.push(felt, chapterCard);
   // (One stand per unit type (shelfUnits.ts), not per offer.)
-  const stands = standsOf(m), shelf = new Map<string, Shelved>(), n = stands.length, gap = Math.min(0.36, (SHELF.x1 - SHELF.x0) / Math.max(1, n - 1)), from = (SHELF.x0 + SHELF.x1) / 2 - (gap * (n - 1)) / 2;
+  const stands = standsOf(m), shelf = new Map<string, Shelved>(), n = stands.length, gap = row.gap;
   for (let k = 0; k < n; k++) {
     if (k) await waitNextFrame();
-    const o = stands[k]!, x = from + k * gap, y = TABLE.top + 0.024, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
+    const o = stands[k]!, x = row.standX[k]!, y = TABLE.top + 0.024, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
     const { stand: base, ring, seat } = await depotStand(isGun);
     base.position.set(x, y, SHELF.z - 0.06);
     const length = look.model === 'b52' ? Math.min(0.34, gap * 0.98) : isGun ? 0.17 : Math.min(0.27, gap * 0.82);

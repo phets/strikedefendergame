@@ -11,6 +11,9 @@
  *            a right-click over the whole table back to the chooser, and a right-click with a sign zoomed (back over
  *            the table only).
  *
+ *   maps:    each chapter's sand table over the whole table (every chapter open), its relief's size logged: the
+ *            mat and the map's alignment (works on main's room too: the hook's room() then seat(k)).
+ *
  *   node tools/endlessShots.mjs <out folder> [table,chooser] [W x H] [rung]
  *
  * @module
@@ -66,6 +69,7 @@ try {
   }
   if (what.includes('chooser')) await chooser();
   if (what.includes('wayback')) await wayBack();
+  if (what.includes('maps')) await maps();
 } finally {
   await browser.close();
   await server.close();
@@ -168,5 +172,21 @@ async function wayBack() {
   await page.waitForTimeout(3000);
   console.log(`endlessShots: a right-click over the whole table: ${await page.evaluate(() => window.__table.view)}`);
   await shot(page, 'wayback-rightclick');
+  await page.close();
+}
+
+/** Each chapter's sand table, its relief's size where the hook gives it. */
+async function maps() {
+  const page = await open(ALL_OPEN, '');
+  await page.waitForTimeout(3000);
+  for (const [k, name] of ['geisa', 'luebeck', 'harz'].entries()) {
+    await page.evaluate(() => window.__table.room());
+    await page.waitForTimeout(3000);
+    await page.evaluate(j => window.__table.seat(j), k);
+    await page.waitForTimeout(9000);
+    const size = await page.evaluate(() => window.__table.relief?.() ?? null);
+    console.log(`endlessShots: map ${name}: ${size ? `${size.w.toFixed(3)} x ${size.d.toFixed(3)} m, aspect ${(size.w / size.d).toFixed(3)}, cut ${Math.round(size.cutW)} x ${Math.round(size.cutD)} m` : 'size not given'}`);
+    await shot(page, `map-${name}`);
+  }
   await page.close();
 }

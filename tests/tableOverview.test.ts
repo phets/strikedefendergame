@@ -8,7 +8,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { TABLE } from '../src/ui/table/tableScene';
-import { SHELF } from '../src/ui/table/tableShelf';
+import { matWidth, SHELF, shelfRow } from '../src/ui/table/tableShelf';
+import { CHAPTER_CARD } from '../src/ui/table/chapterCard';
 import { OVERVIEW, overview } from '../src/ui/table/tableShots';
 
 /** A table's frame: a relief 1.6 m deep, a sign standing near its back corner. */
@@ -27,7 +28,7 @@ describe('the overview', () => {
       const s = overview(aspect, 0, frame), dir = s.look.clone().sub(s.pos).normalize();
       expect(THREE.MathUtils.radToDeg(Math.asin(-dir.y))).toBeCloseTo(OVERVIEW.pitch, 6);
       expect(s.fov).toBe(OVERVIEW.fov);
-      const front = SHELF.z + 0.26, y = TABLE.top + 0.024, felt = [-1.57, 1.08].map(x => onScreen(s, aspect, new THREE.Vector3(x, y, front)));
+      const front = SHELF.z + 0.26, y = TABLE.top + 0.024, felt = [-1.39, 1.39].map(x => onScreen(s, aspect, new THREE.Vector3(x, y, front)));
       const far = TABLE.reliefZ - frame.d / 2 - 0.04, map = [-1.39, 1.39].map(x => onScreen(s, aspect, new THREE.Vector3(x, TABLE.top + 0.03, far)));
       for (const q of [...felt, ...map, onScreen(s, aspect, frame.signs[0]!)]) {
         expect(Math.abs(q.x)).toBeLessThanOrEqual(1 + 1e-9);
@@ -38,4 +39,22 @@ describe('the overview', () => {
       expect(Math.abs(foot + 1 - OVERVIEW.margin) < 1e-6 || wide > 2 * (1 - OVERVIEW.margin) - 1e-6).toBe(true);
     });
   }
+});
+
+describe('the shelf\'s row on the mat', () => {
+  const mat = matWidth(TABLE.relief), row = shelfRow(mat, 9), card = { x0: row.cardX - CHAPTER_CARD.wM / 2, x1: row.cardX + CHAPTER_CARD.wM / 2 };
+  it('lays the mat flush with the map\'s plinth, on its centre line', () => {
+    expect(mat).toBeCloseTo(TABLE.relief + 0.08, 12);
+  });
+  it('holds the card and nine stands at today\'s sizes, evenly spaced, inside the mat', () => {
+    expect(row.fits).toBe(true);
+    expect(row.tagW).toBeCloseTo(0.207, 3);
+    const edges = [[card.x0, card.x1], ...row.standX.map(x => [x - row.tagW / 2, x + row.tagW / 2])] as [number, number][];
+    const spaces = [edges[0]![0] + mat / 2, ...edges.slice(1).map((e, k) => e[0] - edges[k]![1]), mat / 2 - edges.at(-1)![1]];
+    for (const s of spaces) expect(s).toBeCloseTo(spaces[0]!, 9);
+    expect(spaces[0]).toBeGreaterThan(0);
+  });
+  it('says so when a mat is too narrow for them', () => {
+    expect(shelfRow(1.5, 9).fits).toBe(false);
+  });
 });

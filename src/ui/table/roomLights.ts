@@ -7,8 +7,9 @@
 import * as THREE from 'three/webgpu';
 
 /** The lamp: how high over the floor it hangs (y, m), its colour (the look's sun: the battle's light), power, cone (its
- * half angle, rad), penumbra and decay. */
-const ROOM_LAMP = { y: 2.85, color: 0xfff1dc, power: 36, angle: 0.8, penumbra: 0.75, decay: 1.6 } as const;
+ * half angle, rad), penumbra and decay. Its full light reaches as far as the room's lamps' did (a half angle of 0.38
+ * rad), so the map's edges are lit as before; past that it falls off softly into the dark. */
+const ROOM_LAMP = { y: 2.85, color: 0xfff1dc, power: 36, angle: 0.95, penumbra: 0.6, decay: 1.6 } as const;
 /** The fill (the sky's, from above, and the ground's): its colours and power. Faint: away from the lamp's pool the
  * table falls off into the dark. */
 const FILL = { sky: 0xc8ccc4, ground: 0x2e261c, power: 0.12 } as const;

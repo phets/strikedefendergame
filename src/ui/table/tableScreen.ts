@@ -170,7 +170,8 @@ function hookMeasures(p: TableParts) {
     return { dist: d / st.scene!.relief.scale, el: Math.asin((camera.position.y - rig.look.y) / d), fov: camera.fov, aspect: camera.aspect, ex: st.scene!.relief.mesh.scale.y };
   };
   // (The checks' read-out of the world on the table (tools/diveShots.mjs): whether it is laid in.)
-  return { paces: p.frames.paces, frames: p.frames.measure, project, camera: cameraNow, model: () => ({ shown: p.world.isShown() }) };
+  const relief = () => { const r = st.scene?.relief; return r ? { w: r.w, d: r.d, cutW: r.cut.x1 - r.cut.x0, cutD: r.cut.y1 - r.cut.y0 } : null; };
+  return { paces: p.frames.paces, frames: p.frames.measure, project, camera: cameraNow, model: () => ({ shown: p.world.isShown() }), relief };
 }
 
 /** The screen drawn: the look's loading screen (look/game.html) goes only now, so the page is never a black void while
