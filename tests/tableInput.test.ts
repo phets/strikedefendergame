@@ -37,6 +37,13 @@ describe('a press on the chapter screen', () => {
     expect(pressOf(on({ chapter: '2' }), { ...idle, view: 'chooser' })).toEqual({ kind: 'dossier', k: 2 });
     expect(pressOf(on({ chapter: '2' }), idle)).toEqual({ kind: 'none' });
   });
+  it('goes back to the chooser on the chapter card tab, over a table only; a tree up drops first', () => {
+    expect(pressOf(on({ back: 'chooser' }), idle)).toEqual({ kind: 'chooser' });
+    expect(pressOf(on({ back: 'chooser' }), { ...idle, focused: 'm2' })).toEqual({ kind: 'chooser' });
+    expect(pressOf(on({ back: 'chooser' }), { ...idle, view: 'chooser' })).toEqual({ kind: 'none' });
+    expect(pressOf(on({ back: 'chooser' }), { ...idle, hasTree: true })).toEqual({ kind: 'dropTree' });
+    expect(pressOf(on({ back: 'chooser' }), { ...idle, busy: true })).toEqual({ kind: 'none' });
+  });
   it('zooms to the mission of a sign; a second press on the sign does nothing', () => {
     expect(pressOf(on({ mission: 'm2' }), idle)).toEqual({ kind: 'pick', id: 'm2' });
     expect(pressOf(on({ mission: 'm2' }), { ...idle, focused: 'm2' })).toEqual({ kind: 'none' });

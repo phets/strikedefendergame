@@ -13,25 +13,26 @@ import * as THREE from 'three/webgpu';
 /** One bound track: its bone, the bone's position or turn, its keys' times and values. */
 interface Track { node: THREE.Object3D; target: number[] | THREE.Quaternion | THREE.Vector3; isTurn: boolean; times: ArrayLike<number>; values: ArrayLike<number>; last: number }
 
-/** A clip bound to a clone's bones: its tracks and length, s. */
-export interface BoneClip { tracks: Track[]; duration: number }
+/** A clip bound to a clone's bones: its tracks and length, s, and the skeletons under its root (each told when posed). */
+export interface BoneClip { tracks: Track[]; duration: number; skeletons: THREE.Skeleton[] }
 
 /** `clip` bound to the bones under `root` (each track named `<bone>.position` or `<bone>.quaternion`). */
 export function boneClip(root: THREE.Object3D, clip: THREE.AnimationClip): BoneClip {
-  const byName = new Map<string, THREE.Object3D>();
-  root.traverse(o => { if (o.name) byName.set(o.name, o); });
+  const byName = new Map<string, THREE.Object3D>(), skeletons: THREE.Skeleton[] = [];
+  root.traverse(o => { if (o.name) byName.set(o.name, o); const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && !skeletons.includes(m.skeleton)) skeletons.push(m.skeleton); });
   const tracks: Track[] = [];
   for (const t of clip.tracks) {
     const dot = t.name.lastIndexOf('.'), node = byName.get(t.name.slice(0, dot)), prop = t.name.slice(dot + 1);
     if (!node || (prop !== 'position' && prop !== 'quaternion')) continue;
     tracks.push({ node, target: prop === 'quaternion' ? node.quaternion : node.position, isTurn: prop === 'quaternion', times: t.times, values: t.values, last: 0 });
   }
-  return { tracks, duration: clip.duration };
+  return { tracks, duration: clip.duration, skeletons };
 }
 
 /** The bones of `c` posed at `t` s (held at its ends); a bone held still (core/stillMatrices.ts) composed again where
  * it was posed, so a pose that moves nothing costs three's matrix walk nothing. */
 export function pose(c: BoneClip, t: number): void {
+  for (const s of c.skeletons) MOVED.get(s)?.();
   for (const tr of c.tracks) {
     const times = tr.times, n = times.length, size = tr.isTurn ? 4 : 3;
     if (t <= times[0]! || n === 1) { set(tr, size, 0, 0, 0); continue; }
@@ -65,3 +66,31 @@ function setValue(tr: Track, size: number, a: number, b: number, f: number): voi
 
 /** A quaternion's four numbers, reused. */
 const SCRATCH: number[] = [0, 0, 0, 1];
+
+/** The held skeletons' "posed" calls (holdSkeleton). */
+const MOVED = new WeakMap<THREE.Skeleton, () => void>();
+
+/** `m`'s skeleton held (the strike video game's DAM flood, 2026-12-08): three works out every bone's matrix of every
+ * skinned mesh on every frame (Skeleton.update, from its skinning node), posed or not; a staged house's pieces held at
+ * their damaged pose, padded to the most bones of any bake, cost the 3070 about a millisecond a frame from two houses
+ * on. Held, it is worked out again only once a frame after its bones were posed (pose) or after `m` moved in the world
+ * (stood in its place, a pool clone taken from under the ground), else its last matrices are drawn again. */
+export function holdSkeleton(m: THREE.SkinnedMesh): void {
+  const s = m.skeleton;
+  if (MOVED.has(s)) return;
+  const update = s.update.bind(s), last = new THREE.Matrix4();
+  let isPosed = true;
+  MOVED.set(s, () => { isPosed = true; });
+  s.update = () => {
+    if (!isPosed && last.equals(m.matrixWorld)) return;
+    isPosed = false;
+    last.copy(m.matrixWorld);
+    update();
+  };
+}
+
+/** Whether `s` is held (holdSkeleton). */
+export function isHeld(s: THREE.Skeleton): boolean { return MOVED.has(s); }
+
+/** `s` worked out again at its next update, held or not (a settle reads its matrices: settle.ts). */
+export function touchSkeleton(s: THREE.Skeleton): void { MOVED.get(s)?.(); }

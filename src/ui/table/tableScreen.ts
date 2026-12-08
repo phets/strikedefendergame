@@ -157,6 +157,7 @@ function hookCalls(p: TableParts) {
     },
     at: (sec: number | null) => { st.heldS = sec; },
     titleFrom: () => st.room?.titleFromS() ?? null,
+    now: () => st.nowS,
   };
 }
 

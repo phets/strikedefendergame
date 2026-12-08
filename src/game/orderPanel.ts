@@ -38,6 +38,29 @@ export function passView(f: PassForecast, w: WeaponSpec): PassView {
   return { from: fl.from, to: flightEnd(fl), heading: fl.heading, path, hot: f.hot, loss: f.loss, lossBy: f.lossBy, isDown: f.isDown, impactIn: f.impactAt - f.flight.t0, ...(w.guided ? { launch: flightAt(f.flight, f.flight.releaseAt) } : {}) };
 }
 
+/** How often a forecast is worked out again for the same drawing while the clock runs, s of battle time (the lead,
+ * 2026-12-08: a quarter second old is lost in the pass's own spread). */
+export const FORECAST_EVERY_S = 0.25;
+
+/** When a forecast is due again (the strike video game, 2026-12-08: the pass's forecast steps a copy of the battle to
+ * the pass's end, 6 ms a frame on the 3070 with 20 vehicles on the map, and was worked out again every frame while
+ * the clock ran): `due(drawing)` is true for a new drawing (its asset, weapon and points), at once when the clock
+ * pauses, runs again or changes speed, when the battle's time goes back (a new battle), and while it runs every
+ * FORECAST_EVERY_S s of battle time (at the first step at or past it: the time is a sum of steps); paused, the time
+ * stands still and the forecast is exact. */
+export function forecastCadence(clock: () => { time: number; isPaused: boolean; speed: number }) {
+  let was: { drawing: string; time: number; isPaused: boolean; speed: number } | null = null;
+  return {
+    due(drawing: string): boolean {
+      const c = clock(), now = { drawing, time: c.time, isPaused: c.isPaused, speed: c.speed };
+      const isDue = !was || was.drawing !== drawing || was.isPaused !== now.isPaused || was.speed !== now.speed || now.time < was.time
+        || (now.isPaused ? now.time !== was.time : now.time - was.time >= FORECAST_EVERY_S - 1e-6);
+      if (isDue) was = now;
+      return isDue;
+    },
+  };
+}
+
 /** What the orders are wired to: the battle laid over `table`, its memos and clock, the map's ground and view, the
  * picked asset, the frame's number (for the enemy's groups), the columns' marks (let go at an order) and where the
  * pass's "!" stands on the screen (kept clear). */
@@ -48,7 +71,7 @@ interface OrderPage {
   battle: Battle;
   table: Balance;
   memos: BattleMemos;
-  clock: { readonly isPaused: boolean };
+  clock: { readonly isPaused: boolean; readonly speed: number };
   asset(): AssetSpec;
   frame(): number;
   columns: { release(): void };
@@ -59,6 +82,8 @@ interface OrderPage {
 /** The orders listened for on `page`'s map, and the last order released (window.__strike.lastOrder). */
 export function createOrderPanel(page: OrderPage) {
   const { battle, table, memos, clock, asset, view, columns } = page;
+  // (The pass's and the friendly fire's forecasts, each worked out again on its cadence: forecastCadence.)
+  const now = () => ({ time: battle.time, isPaused: clock.isPaused, speed: clock.speed }), passDue = forecastCadence(now), friendlyDue = forecastCadence(now);
   /** The picked asset's one weapon. */
   const weapon = () => asset().weapon;
   /** The last order released: whether the rules took it, whether the asset was ready and the money then, its asset,
@@ -91,10 +116,12 @@ export function createOrderPanel(page: OrderPage) {
     },
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     forecast: (a, z) => {
-      // The rules' own forecast (about a millisecond), for the exact drawing at the exact moment: a few metres can decide
-      // whether a bomb silences a gun, so nothing is rounded. Worked out again only when either changes.
-      const key = `${asset().id} ${weapon().id} ${a.x} ${a.y} ${z.x} ${z.y} ${battle.time}`;
-      if (!memos.forecast.holds(key)) {
+      // The rules' own forecast for the exact drawing: a few metres can decide whether a bomb silences a gun, so the
+      // drawing is never rounded. It steps a copy of the battle to the pass's end (6 ms on the 3070 with 20 vehicles on
+      // the map), so while the clock runs it is worked out again every FORECAST_EVERY_S s of battle time, and at once for
+      // a new drawing, a pause or a new speed (forecastCadence); paused, it is the exact moment's.
+      const key = `${asset().id} ${weapon().id} ${a.x} ${a.y} ${z.x} ${z.y}`;
+      if (passDue.due(key) || !memos.forecast.holds(key)) {
         const f = forecastPass(battle, table, asset(), weapon(), a, z);
         memos.forecast.keep(key, f ? passView(f, weapon()) : null);
       }
@@ -102,8 +129,9 @@ export function createOrderPanel(page: OrderPage) {
     },
     pending: () => battle.strikes.map(k => { const a = battle.fleet.find(q => q.id === k.asset); return { laid: k.laid, aims: k.aims, inS: k.at - battle.time, name: a ? callsignOf(a) : '', weapon: a?.weapon }; }),
     friendly: (a, z) => {
-      const key = `${asset().id} ${a.x} ${a.y} ${z.x} ${z.y} ${battle.time}`;
-      if (!memos.friendly.holds(key)) memos.friendly.keep(key, forecastFriendly(battle, table, asset(), weapon(), a, z).map(h => ({ at: h.at, loss: h.loss, isDown: h.isDown })));
+      // (On the pass's cadence: it steps two copies of the battle until the order's hits land.)
+      const key = `${asset().id} ${a.x} ${a.y} ${z.x} ${z.y}`;
+      if (friendlyDue.due(key) || !memos.friendly.holds(key)) memos.friendly.keep(key, forecastFriendly(battle, table, asset(), weapon(), a, z).map(h => ({ at: h.at, loss: h.loss, isDown: h.isDown })));
       return memos.friendly.value;
     },
     inFlight: () => {
