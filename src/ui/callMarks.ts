@@ -1,8 +1,8 @@
 /**
  * The call's pattern drawn in the 3D world (a video game; src/render/marks): what src/ui/order.ts drew over the picture
  * as SVG, in the same style's look (src/ui/marks.ts), as the world's marks, so the enemy's ghosts (src/ui/columnMarks.ts)
- * lie over it by draw order: added after it, on their own dark drop and light rim, both stay whole. The call's countdown
- * window stays with order.ts.
+ * lie over it by draw order: its tinted area is laid on the ground (whole: over trees and roofs, as before), and the
+ * ghosts, flat bullseyes on the ground too, are added after it. The call's countdown window stays with order.ts.
  *
  * - **The lane** (the console): its area tinted, its edge, the bright line from A to B with range ticks across it (on
  *   the ground, following the terrain), the impact marks, A and B, the ring-and-cross at the aim point (on the screen).
@@ -14,6 +14,7 @@ import type { MarkLayer, Pt } from '../render/marks/markLayer';
 import type { WeaponSpec } from '../rules/spec';
 import { offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { appearedShare, type MarkStyle } from './marks';
+import { isOnGround } from '../render/marks/markLayout';
 
 /** What the call's marks need of the view: a ground point on the screen, the ground's height, the metres a px covers. */
 interface CallContext {
@@ -125,8 +126,17 @@ function letter(layer: MarkLayer, at: Pt, text: string, rgb: string, alpha: numb
   layer.screen.text(at, text, { face: 'stencil', px: 16, align: 'centre', ink: { rgb, alpha, casing: 1.5, under: 0.8 * alpha, keep: true } });
 }
 
-/** An area on the ground (its edge's points) filled, as the screen sees it (none when any point is behind the camera). */
+/** An area on the ground (its edge's points, convex) filled on the ground itself, a fan from its first point, whole:
+ * under the marks laid after it, so the enemy's ghosts (flat bullseyes on the ground: src/ui/columnMarks.ts) read over
+ * it. Where any of it lies past the layer's ground (an entry far from the patch), filled on the screen as the screen
+ * sees it instead (none when any point is behind the camera). */
 function polygon(layer: MarkLayer, c: CallContext, ring: readonly XY[], ink: { rgb: string; alpha: number; keep: boolean }): void {
+  if (ring.every(p => isOnGround(layer.gpu.box, p))) {
+    const fan: XY[] = [];
+    for (let k = 2; k < ring.length; k++) fan.push(ring[0]!, ring[k - 1]!, ring[k]!);
+    layer.ground.fill(fan, { ...ink, whole: true });
+    return;
+  }
   const pts = ring.map(p => c.project(lift(c, p)));
   if (pts.some(p => !p.isVisible)) return;
   layer.screen.polygon(pts, ink);
