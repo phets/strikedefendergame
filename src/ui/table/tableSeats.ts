@@ -90,6 +90,8 @@ export function createSeats(p: TableParts) {
       f.goalHits.forEach((h, k) => add(h, HIT_M.goal, { goal: `${k}`, mission: id }));
     }
     for (const [id] of scene.shelf) add(scene.shelf.get(id)!.hit, HIT_M.offer, { offer: id, sound: 'buy' });
+    // (The chapter card's tab: back to the chooser.)
+    add(scene.cardTab, HIT_M.tab, { back: 'chooser', sound: 'tile' });
     for (const h of scene.tree?.hits ?? []) add(h.at, HIT_M.lens, { ...h.data, sound: 'tile' });
     scene.treeUp(null, null);
     show(modelAt(st));

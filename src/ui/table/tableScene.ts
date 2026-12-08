@@ -37,7 +37,7 @@ import { FLY } from '../shelf/shelfMotion';
 import type { TreeView } from '../../rules/trees';
 import { BLINK_HZ, type StartLamp } from './startKey';
 import { balancesOf, GRAPHS, placesOf } from './chapterPlaces';
-import { CHAPTER_CARD, drawChapterCard } from './chapterCard';
+import { CARD_TAB, CHAPTER_CARD, drawCardTab, drawChapterCard } from './chapterCard';
 import { drawSign, drawSignPanel, plantFlags, SIGN_INK, standSign, type Flag } from './tableFlags';
 import { disposeYarn, layYarn } from './tableYarn';
 import { enemyPreview } from './enemyPreview';
@@ -54,6 +54,8 @@ export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.7, reliefZ: -0.42 } a
  * moves. */
 export interface TableScene {
   group: THREE.Group; relief: Relief; table: THREE.Group;
+  /** The chapter card's index tab, the way back to the chooser (its hit area's place). */
+  cardTab: THREE.Object3D;
   flags: Map<string, Flag>; shelf: Map<string, Shelved>;
   /** The upgrade tree (treeStand.ts; null when no unit has a tree). */
   tree: TreeStand | null;
@@ -124,6 +126,12 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const chapterArt = paint(CHAPTER_CARD.w, CHAPTER_CARD.h, p => drawChapterCard(p, m));
   const chapterCard = box(CHAPTER_CARD.wM + 0.008, CHAPTER_CARD.hM + 0.008, TAG.depth, TAG.paper, { rough: TAG.rough, r: TAG.r }), chapterFace = face(CHAPTER_CARD.wM, CHAPTER_CARD.hM, chapterArt.texture);
   chapterFace.position.z = TAG.depth / 2 + 0.0005; chapterCard.add(chapterFace);
+  // The way back: a manila index tab standing up from the card's top edge, an arrow up over six folders on it.
+  const cardTab = box(CARD_TAB.wM, CARD_TAB.hM + 0.006, TAG.depth * 0.8, 0x93703a, { rough: 0.85, r: 0.002 }), tabFace = face(CARD_TAB.wM - 0.008, CARD_TAB.hM - 0.006, paint(CARD_TAB.w, CARD_TAB.h, drawCardTab).texture);
+  cardTab.position.set(CARD_TAB.xM, CHAPTER_CARD.hM / 2 + CARD_TAB.hM / 2 - 0.002, -TAG.depth * 0.1);
+  tabFace.position.z = TAG.depth * 0.4 + 0.0005; cardTab.add(tabFace);
+  const tabHit = new THREE.Object3D(); cardTab.add(tabHit);
+  chapterCard.add(cardTab);
   // (A price tag's card, lean and shadow: its foot on the tags' foot line, the rest of it leaning back from there.)
   const tagFoot = { y: TABLE.top + 0.024 + TAG.lift - (TAG.h / 2) * Math.cos(TAG.tilt), z: SHELF.z + TAG.z + (TAG.h / 2) * Math.sin(TAG.tilt) };
   chapterCard.position.set(SHELF.cardX, tagFoot.y + (CHAPTER_CARD.hM / 2) * Math.cos(TAG.tilt), tagFoot.z - (CHAPTER_CARD.hM / 2) * Math.sin(TAG.tilt));
@@ -193,7 +201,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const tmpLookAt = new THREE.Vector3(), tmpOnRoad = new THREE.Vector3(), tmpAhead = new THREE.Vector3();
   let heldAt = NaN;
   const self: TableScene = {
-    group: scene, relief, table, flags, shelf, tree,
+    group: scene, relief, table, flags, shelf, tree, cardTab: tabHit,
     focus(id, t) {
       focused = id; hovered = -1; startedAt = t;
       for (const [, f] of flags) paintPanel(f, -1);
