@@ -153,6 +153,7 @@ function hookCalls(p: TableParts) {
       return performance.now();
     },
     at: (sec: number | null) => { st.heldS = sec; },
+    now: () => st.nowS,
   };
 }
 

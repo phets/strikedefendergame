@@ -147,11 +147,12 @@ async function wayBack() {
   await page.click('[data-chapter="0"]', { force: true });
   await page.waitForTimeout(3000);
   await shot(page, 'wayback-table');
-  await page.evaluate(() => window.__table.at(1));
+  // (The clock held where it stands, then the tab pressed: its sink on that held clock.)
+  const t0 = await page.evaluate(() => { const t = window.__table.now(); window.__table.at(t); return t; });
   await page.waitForTimeout(200);
   await page.click('[data-back]', { force: true });
   await page.waitForTimeout(200);
-  await held(page, 'back', 1, 5, 0.3);
+  await held(page, 'back', t0, 5, 0.3);
   await page.evaluate(() => window.__table.at(null));
   await page.waitForTimeout(800);
   console.log(`endlessShots: after the tab: ${await page.evaluate(() => window.__table.view)}`);
@@ -164,7 +165,7 @@ async function wayBack() {
   console.log(`endlessShots: a right-click with a sign zoomed: ${await page.evaluate(() => window.__table.view)} (back over the table)`);
   await shot(page, 'wayback-unzoomed');
   await page.mouse.click(683, 300, { button: 'right' });
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(3000);
   console.log(`endlessShots: a right-click over the whole table: ${await page.evaluate(() => window.__table.view)}`);
   await shot(page, 'wayback-rightclick');
   await page.close();

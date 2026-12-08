@@ -11,7 +11,7 @@ import { addHitButton } from '../hitButton';
 
 /** The hit areas' sizes round each thing's middle, m: a flag's pennant, an offer's model, the start key, a dossier on
  * the chooser, the chapter card's tab, a lens or the refit cap on a unit's upgrade tree. */
-export const HIT_M = { flag: 0.12, offer: 0.15, start: 0.06, goal: 0.07, dossier: 0.38, tab: 0.08, lens: 0.12 } as const;
+export const HIT_M = { flag: 0.12, offer: 0.15, start: 0.06, goal: 0.07, dossier: 0.38, tab: 0.1, lens: 0.12 } as const;
 
 /** A hit area: its button, the thing it sits over, its size round the thing's middle (m), and whether it is one of the
  * chooser's (else the full table's). */

@@ -19,6 +19,8 @@ interface TableHook {
   /** A result opening seat `k` rehearsed up to its unlocking (made ready and warmed as behind the result); when done. */
   afterResult?(k: number): Promise<number>;
   frames(n: number): Promise<{ cpuMs: number; worstMs: number; gpuMs: number | null }>; at(s: number | null): void;
+  /** The screen's time now, s (to hold the clock where it stands). */
+  now?(): number;
   project(x: number, y: number): { x: number; y: number }; camera(): { dist: number; el: number; fov: number; aspect: number; ex: number };
   /** The upgrade tree now: the stand whose tree is up, how far it has grown (0 to 1), the lens picked, and when the
    * last press on it was refused (NaN: none), for the checks (tools/treePressCheck.mjs). */

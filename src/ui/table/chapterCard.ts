@@ -19,7 +19,7 @@ export const CHAPTER_CARD = { w: 1024, h: 724, wM: 0.4, hM: 0.283 } as const;
 
 /** The index tab on the card's top edge, m: its width and height (how far it stands up over the edge), its middle's
  * place along the edge from the card's middle; its painting's size, px. */
-export const CARD_TAB = { wM: 0.13, hM: 0.06, xM: -0.09, w: 416, h: 192 } as const;
+export const CARD_TAB = { wM: 0.16, hM: 0.075, xM: -0.08, w: 416, h: 195 } as const;
 /** The tab's manila and its ink. */
 const TAB_INK = { manila: '#93703a', ink: '#2a1f12' } as const;
 
@@ -72,14 +72,14 @@ export function drawChapterCard(p: Pen, m: ChapterModel): void {
  * chooser above the map). */
 export function drawCardTab(p: Pen): void {
   p.ground(TAB_INK.manila, 0.1, 7);
-  const g = p.g, ink = TAB_INK.ink, n = 6, fw = p.w * 0.12, gap = p.w * 0.025, x0 = (p.w - (n * fw + (n - 1) * gap)) / 2, y0 = p.h * 0.66, fh = p.h * 0.22;
+  const g = p.g, ink = TAB_INK.ink, n = 6, fw = p.w * 0.1, gap = p.w * 0.045, x0 = (p.w - (n * fw + (n - 1) * gap)) / 2, y0 = p.h * 0.66, fh = p.h * 0.22;
   g.fillStyle = ink;
   for (let k = 0; k < n; k++) {
     const x = x0 + k * (fw + gap), tx = x + (k * (fw - fw * 0.4)) / (n - 1);
     g.fillRect(x, y0, fw, fh); g.fillRect(tx, y0 - fh * 0.28, fw * 0.4, fh * 0.32);
   }
   // The arrow: a shaft and a broad head, up from over the folders.
-  const cx = p.w / 2, top = p.h * 0.08, head = p.h * 0.26, base = y0 - p.h * 0.12;
+  const cx = p.w / 2, top = p.h * 0.05, head = p.h * 0.3, base = y0 - p.h * 0.12;
   g.beginPath(); g.moveTo(cx, top); g.lineTo(cx + head * 1.05, top + head); g.lineTo(cx + head * 0.36, top + head); g.lineTo(cx + head * 0.36, base);
   g.lineTo(cx - head * 0.36, base); g.lineTo(cx - head * 0.36, top + head); g.lineTo(cx - head * 1.05, top + head); g.closePath(); g.fill();
 }
