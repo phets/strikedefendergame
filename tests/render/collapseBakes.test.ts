@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { bakeSizeOf } from '../../src/render/destruction/collapseBakes';
+import { bakeSizeOf, SKELETON } from '../../src/render/destruction/collapseBakes';
 
 /** Each archetype's footprint as its README gives it, m (length × depth over all). */
 const TABLE = { house1: [10, 8], house2: [12, 10], house3: [14, 10], houseL: [12, 13], barn: [24, 14], garage: [7, 5], shed: [4, 3] } as const;
@@ -59,6 +59,15 @@ test("the lean sampler poses a real bake as three's mixer does", async () => {
       expect(x.position.distanceTo(y.position)).toBeLessThan(1e-4);
       // (Within half a degree: the mixer and the sampler slerp the quantised keys a little differently.)
       expect(Math.abs(x.quaternion.dot(y.quaternion))).toBeGreaterThan(1 - 2e-5);
+    }
+  }
+});
+
+test('every bake and staged bake fits the bone count they are all padded to (one skinned shader for all)', () => {
+  for (const name of Object.keys(TABLE)) {
+    for (const file of ['collapse_a', 'collapse_b', 'collapse_c', 'staged_f', 'staged_b', 'staged_l', 'staged_r']) {
+      const bytes = readFileSync(`assets/destruction/house-collapse/archetypes/${name}/${file}.glb`), json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString()) as { skins?: { joints: number[] }[] };
+      for (const skin of json.skins ?? []) expect(skin.joints.length, `${name}/${file}`).toBeLessThanOrEqual(SKELETON.bones);
     }
   }
 });
