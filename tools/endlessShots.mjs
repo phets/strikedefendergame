@@ -8,6 +8,9 @@
  *            held clock (rise-NN, sink-NN), a chapter's unlocking on its dossier (unlock-NN), a new game's chooser;
  *            the frame times on the chooser, through a rise and over the risen table.
  *
+ *   maps:    each chapter's sand table over the whole table (every chapter open), its relief's size logged: the
+ *            mat and the map's alignment (works on main's room too: the hook's room() then seat(k)).
+ *
  *   node tools/endlessShots.mjs <out folder> [table,chooser] [W x H] [rung]
  *
  * @module
@@ -62,6 +65,7 @@ try {
     await fresh.close();
   }
   if (what.includes('chooser')) await chooser();
+  if (what.includes('maps')) await maps();
 } finally {
   await browser.close();
   await server.close();
@@ -134,4 +138,20 @@ async function unlocking(page) {
   await page.evaluate(() => window.__table.unlock(1));
   await held(page, 'unlock', 5, 6, 0.6);
   await page.evaluate(() => window.__table.at(null));
+}
+
+/** Each chapter's sand table, its relief's size where the hook gives it. */
+async function maps() {
+  const page = await open(ALL_OPEN, '');
+  await page.waitForTimeout(3000);
+  for (const [k, name] of ['geisa', 'luebeck', 'harz'].entries()) {
+    await page.evaluate(() => window.__table.room());
+    await page.waitForTimeout(3000);
+    await page.evaluate(j => window.__table.seat(j), k);
+    await page.waitForTimeout(9000);
+    const size = await page.evaluate(() => window.__table.relief?.() ?? null);
+    console.log(`endlessShots: map ${name}: ${size ? `${size.w.toFixed(3)} x ${size.d.toFixed(3)} m, aspect ${(size.w / size.d).toFixed(3)}, cut ${Math.round(size.cutW)} x ${Math.round(size.cutD)} m` : 'size not given'}`);
+    await shot(page, `map-${name}`);
+  }
+  await page.close();
 }

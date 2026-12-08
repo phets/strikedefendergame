@@ -13,9 +13,8 @@
  *
  * @module
  */
-import { CHAPTER_CARD } from './chapterCard';
 import { TABLE } from './tableScene';
-import { SHELF } from './tableShelf';
+import { matWidth, SHELF } from './tableShelf';
 
 /** The row: how many dossiers, a dossier's width and depth on the table, the gap between two, the row's middle (z), and
  * an index tab's width. All m. */
@@ -81,9 +80,7 @@ interface Slot { x: number; z: number; w: number; d: number }
 /** The slots a chapter's sand table rises through (its relief `reliefD` m deep): one under the relief's plinth, one
  * under the shelf's felt and the chapter card, each a little larger than what comes up through it. */
 export function slotsOf(reliefD: number): Slot[] {
-  const m = 0.03, feltX0 = SHELF.cardX - CHAPTER_CARD.wM / 2, feltX1 = SHELF.x1 + 0.2;
-  return [
-    { x: 0, z: TABLE.reliefZ, w: TABLE.relief + 0.08 + m, d: reliefD + 0.08 + m },
-    { x: (feltX0 + feltX1) / 2 - 0.1, z: SHELF.z, w: feltX1 - feltX0 + m, d: 0.52 + m },
-  ];
+  const m = 0.03, w = matWidth(TABLE.relief) + m;
+  // (The mat flush with the plinth: one width for both slots.)
+  return [{ x: 0, z: TABLE.reliefZ, w, d: reliefD + 0.08 + m }, { x: 0, z: SHELF.z, w, d: 0.52 + m }];
 }
