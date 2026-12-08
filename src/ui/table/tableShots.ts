@@ -128,6 +128,14 @@ export function focusOf(scene: TableScene, id: string, aspect = 16 / 9): Shot {
   return { pos: look.clone().add(new THREE.Vector3(-0.08, 0.62, 0.78).normalize().multiplyScalar(dist)), look, fov: 40 };
 }
 
+/** How far the chooser's view is moved on toward the far side of the table, m: the row of dossiers a little lower in
+ * the frame, the game's title's shadow in the wood above it (the owner, 2026-12-08). */
+export const CHOOSER_DROP_M = 0.25;
+
 /** The chooser's view: the overview's look, moved along to the table's middle (the overview leans toward the chapter
- * card), the row of dossiers across it. */
-export const chooserShot = (aspect: number): Shot => overview(aspect, -overview(aspect, 0).look.x);
+ * card) and on by CHOOSER_DROP_M, the row of dossiers across its lower half. */
+export function chooserShot(aspect: number): Shot {
+  const s = overview(aspect, -overview(aspect, 0).look.x);
+  s.pos.z -= CHOOSER_DROP_M; s.look.z -= CHOOSER_DROP_M;
+  return s;
+}

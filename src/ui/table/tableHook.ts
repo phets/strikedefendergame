@@ -19,6 +19,8 @@ interface TableHook {
   /** A result opening seat `k` rehearsed up to its unlocking (made ready and warmed as behind the result); when done. */
   afterResult?(k: number): Promise<number>;
   frames(n: number): Promise<{ cpuMs: number; worstMs: number; gpuMs: number | null }>; at(s: number | null): void;
+  /** When the game's title's focus pull started on the screen's clock, s (null: not yet, or none). */
+  titleFrom?(): number | null;
   /** The sand table in focus's relief: its size on the table and its cut of the ground, m (null: none built). */
   relief?(): { w: number; d: number; cutW: number; cutD: number } | null;
   project(x: number, y: number): { x: number; y: number }; camera(): { dist: number; el: number; fov: number; aspect: number; ex: number };

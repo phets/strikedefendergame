@@ -32,6 +32,24 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-08): the game's title on the chooser
+
+The owner's pick of the title mock-ups ("T4 layout and font but larger, lighter, and softer, like T3", and a focus pull):
+
+- **The title is a shadow** (`titleShadow.ts`): "POINT ALPHA" large over a small, spaced "1985" with a rule each side
+  (the stencil face; the figures in the mono face, as the stencil has none), cast by the room's one lamp through a
+  cut-out hung level under it, out of the frame (`PLACE`: its shadow's footprint in the wood above the row). Done in
+  the lamp's `colorNode`: each lit point's ray to the lamp is met with the cut-out's plane and the picture read there,
+  so the wood, a dossier or a rising map all take it. Light (`SHADE.dark` 0.5) and soft-edged.
+- **The focus pull** (`titleFocus.ts`, pure and tested): the picture holds three blurs in its red, green and blue
+  (`BLUR_PX`); one uniform slides from the widest to the focused one, one texture read a lit pixel. It starts the first
+  time the chooser is bare and takes `TITLE_PULL.s` (1.8 s, after 0.3 s), eased; once a page (`st.isTitlePulled`; a room
+  rebuilt after a battle shows it sharp). `?titleFocus=off` turns it off. The title fades as a sand map rises
+  (`titleShown`, gone by half way).
+- **The row is lower:** `chooserShot` moves the camera on by `CHOOSER_DROP_M` (0.25 m).
+- **Hook and shots:** `__table.titleFrom()` (the pull's start on the screen's clock); `tools/titleShots.mjs <out>` (the
+  pull on a held clock, the chooser after it with its frame times, the pull off).
+
 ## Current state (2026-12-08): the infinite table, PR B of 3 (the chooser)
 
 The owner's picks A1 (dossiers) and B1 (recon print). The first screen is the chooser; the sand table rises out of the

@@ -27,7 +27,9 @@ export function createTableTrips(p: TableParts) {
   let preparing: Promise<void> | null = null;
   /** The room, its post chain, its tables' hit areas and the focused seat's table built. */
   const build = async () => {
-    const renderer = p.rd.renderer, room = st.room = await buildRoom(st.seats, st.all, renderer.shadowMap.enabled, ktx2Loader(renderer));
+    const renderer = p.rd.renderer, room = st.room = await buildRoom(st.seats, st.all, renderer.shadowMap.enabled, ktx2Loader(renderer), st.isTitlePulled);
+    // (The title comes into focus once a page: a room built again after a battle shows it sharp.)
+    st.isTitlePulled = false;
     p.rd.buildChain({ room, camera, worldHolder: p.world.holder, worldCamera: p.world.worldCamera, isWorldDue: p.world.isDue });
     p.hitLayer.clear();
     await p.seats.buildAll();
