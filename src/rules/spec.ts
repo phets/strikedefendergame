@@ -11,6 +11,7 @@ import type { AaSpec, PassSpec } from './air';
 import type { DismountSpec } from './dismount';
 import type { SmokeSpec } from './smoke';
 import type { BridgeSpec, Crossing } from './bridges';
+import type { DamBalance } from './dam';
 import type { BlastRing, BuildingsSpec, Structure } from './buildings';
 import { checkArray, checkBoolean, checkIds, checkNumber, checkObject, checkPoint, checkString, fieldsOf, throwProblems, type Problems } from './check';
 
@@ -142,6 +143,8 @@ export interface Balance {
    * detours come after them). */
   bridges?: BridgeSpec[];
   crossings?: Crossing[];
+  /** The mission's dam and its flood (src/rules/dam.ts), set at its start. */
+  dam?: DamBalance;
   waveRoutes?: number;
   /** The look's own figures, laid over the table where it plays (src/lookMain.ts): for now the vehicles' body. */
   look?: { column?: Partial<Balance['column']> };

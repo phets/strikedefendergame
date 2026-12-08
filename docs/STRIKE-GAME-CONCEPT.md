@@ -146,6 +146,23 @@ the forest only scorches; and props react to weapons without rules.
   - **For the picture (Rendering):** a pontoon bridge of grey military pontoons with a ramp on each bank, along the
     mission's `link` line, there from the start, so the player sees where the detour goes before the bridge falls.
 
+**A dam can break [his answer, 2026-12-02: "we will keep the DAM mission!"; confirmed 2026-12-08]**
+- DAM's Ecker dam is destructible like a building, but only **heavy hits** wear it: a hit of at least 300 to a
+  building (a Mk 82 or Mk 84, a heavy shell). The cannon, the missiles and the light guns never do. One BUFF or PIG
+  pass on the crest breaches its 4000 hit points.
+- **The breach floods the valley below**, as Rendering's dam-break solver baked it (the same every time, so the
+  player can learn it). The water arrives at the dam's foot within seconds and stands there 8–27 m deep:
+  - a vehicle under 1.2 m or more of water is **swept away**, paid as our kill (floating vehicles only by the wave
+    front); in shallower water it waits until it drains;
+  - our paratroopers in a house under more than a storey (3 m) of water are **lost**, and the houses it reaches take
+    its depth's damage (the dam keeper's houses are flattened);
+  - a bridge it covers deep falls.
+- **The crest is gone:** the waves that would have crossed it come by the **Torfhaus road** from the south, a
+  kilometre longer.
+- **The decision:** when to breach, or whether to. A column on the crest goes with the dam, but so do the roofs below
+  it, and the heavy bombs are not on the column's lead. The bot tables (a `breacher` bot) show it is a tool, neither a
+  trap nor the one way to win. DAM's stars are unchanged (the owner: "Neither").
+
 **Sparing the town: a star [his answer]**
 - Some missions put a **spare-the-town** condition among their stars, and it is strict: destroy **zero empty houses**
   to keep it; **one** empty house destroyed loses it.

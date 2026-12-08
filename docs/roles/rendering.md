@@ -45,6 +45,58 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **DAM's dam: its wear, breach and flood** (`gameplay/dam-flood-2`, #506 with the rules; the owner's approval of
+  2026-12-02). `src/render/flood/` is one battle layer, `flood`. It runs after the explosions, because its particles
+  use the time `setFxFrame` sets. The snapshot carries `Snapshot.dam` (`DamPose`): the rules' crest, `damage` (that is
+  `damDamage / hp`), `breach`, and the flood's table (the same object every frame). The drawn dam is `areaSpecials.ts`
+  `dam`. For patch-eckerdam, its crest is fitted to the steep face of the bank in the survey's heights (they hold the
+  wall as a bank), and its footprint is the one the solver cut.
+  - `damFace.ts`: a coursed granite ashlar wall laid over the bank, with parapets and copings each side of its road.
+    The road stands 3.3 m over the lake, and the valley face folds onto the bank's foot.
+    - The wear grows with `damage`, round the heavy hits (the snapshot's marks within 30 m of the crest): cracks from
+      the first wear, spalling from 0.4, seeping from 0.7.
+    - The gap is discarded from the point nearest the hit, opening at `WIDEN` (9 m/s) along the crest's middle stretch.
+    - **A stand-in: 3D Models still owe the modelled crest and its breach.** The closed #371/#372 and
+      `models/ecker-breach` were made for the old landmark's crest.
+  - `floodGrid.ts` and `floodWater.ts`: the rules' own table, with no solver frames shipped.
+    - It is laid as a grid at the cells' corners, each vertex with its four cells.
+    - The vertex shader works out the surface from `floodSince`: the highest wet cell's bed plus its depth (`depthAt`'s
+      curve). The shore sits under the ground.
+    - Each cell's front is a surge for 7 s: 1.2 m plus 0.4 of the water behind it, up to 7 m. That is the wall of water.
+    - The water is dark where it is deep, white where it is fast or at the front, and reflects the sky where it is calm.
+      The gap gets a white cascade over the bank.
+  - `lakeDrain.ts`: the lake is the ground's own water, so its fall is drawn as wet mud bared along the shore, with
+    streaks drawn toward the gap.
+    - The fall comes from the flood table's water standing in the valley, plus the outflow the solver gives (2.03 M m3
+      by 600 s), taken over the solver's estimated bed.
+    - Its table is built 4 seconds of flood a frame, from the first frame with a dam.
+  - `floodDebris.ts`: 110 logs, trunks and planks. Each path is worked out once along the water's run; each frame
+    lays every piece on the water's surface.
+  - `src/render/trees/swept.ts`: a swept field read the way the scorch is read. Every tree's material tears its crown
+    away in clumps and muddies its trunk, cell by cell, as the front passes in deep water.
+  - `floodSpray.ts`: stateless GPU particles: mist round the break, spray along the gap, the crest's masonry, and brown
+    spray at the front.
+  - **The frames (the owner's ask of 2026-12-08: every frame under 16.6 ms during the sweep).** The 50–300 ms frames
+    were pipelines built inside a frame, logged by `PROFILE=1 tools/floodShots.mjs`. They came from the houses the flood
+    brings down: the staged bakes' pieces, plain and mirrored, drawn for the first time.
+    - Two fixes:
+      - `collapseWarm.ts warmStaged` stands every staged bake (plain, mirrored, settled) under the ground in the
+        battle's opening;
+      - `lookView.ts` draws the battle's frames through `collectingPipelines`, as the table's do. A pipeline still
+        unbuilt is built in the background and its object is left out until then.
+    - Now (1366x768, the 5080, in play):
+      - the flood's worst frame is 28.6 ms, and 8 of 749 frames are over 16.6 ms (before: 127–305 ms);
+      - the breach's worst frame is 24.4 ms;
+      - with the flood drawn and hidden by turns, the medians are within noise.
+    - Paused, with shadows drawn every frame:
+      - preset 0: 11.7–13.2 ms median (worst 14.4);
+      - preset 5: 4.7–5.7 ms.
+    - The frames still over 16.6 ms are several houses' collapses starting together: three's matrix walk over their
+      skinned pieces.
+  - **Not done:**
+    - the lake's own surface stays at its old level (the band shows the fall);
+    - houses are hit by the rules (they fall as staged collapses), with no water marks of their own.
+
 - **C3's measures made to agree** (`look/c3-measure-hold`, 2026-12-07, the lead's report from the laptop: two of its
   three `cpuCut.mjs` runs read the shelf at 0, and `cpuCut` paced preset 5 at 10–11 ms against `presetProfile`'s 16).
   The shelf draws only when something on it changes, so a run's shelf cost hung on the battle's moment: `cpuCut.mjs` now

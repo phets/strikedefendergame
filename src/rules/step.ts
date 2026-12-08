@@ -12,6 +12,7 @@ import { setOffSmoke } from './smoke';
 import { collapseHouses, groundFire, hurtUnits, isFree, isHeld, landTeam, queueMoves, roadsOf } from './ground';
 import { type Flight, flightAt, flightHeight, flightPose, reaches } from './air';
 import { afterFall, hurtBridges } from './bridges';
+import { floodStep, hurtDam, isWading } from './dam';
 import { type BlastRing, hurtBuildings, stageBookOf } from './buildings';
 import { type Balance, type GuidedSpec, positionsOf, type WeaponSpec } from './spec';
 import { type Battle, fullRounds, addToFleet, type Vehicle, waveMix, waveRouteOf } from './state';
@@ -42,11 +43,13 @@ export function stepBattle(s: Battle, b: Balance): void {
   // Convoy spacing (src/rules/ground.ts queueMoves): no vehicle passes another, each keeps the gap behind the one
   // ahead; behind a stopped one (fighting our units, or at the road's end at our position) the column jams up.
   for (const v of s.vehicles) v.isHalted = false;
-  queueMoves(s, b, v => Math.min(s.routes[v.route]!.length, alongAfter(s, b, v, STEP)), v => vehiclePlace(s, v));
+  // (One waiting in floodwater too shallow to sweep it away stays where it is: src/rules/dam.ts.)
+  queueMoves(s, b, v => (s.breach && isWading(s, b, v, vehiclePlace(s, v)) ? v.along : Math.min(s.routes[v.route]!.length, alongAfter(s, b, v, STEP))), v => vehiclePlace(s, v));
   dismountSquads(s, b, v => vehiclePlace(s, v), id => isFree(s, id));
   wearHolds(s, b);
   fireAa(s, b);
   groundFire(s, b, v => vehiclePlace(s, v), (v, by) => { v.by = by; s.kills++; payReward(s, v); });
+  runFlood(s, b);
   // A flight shot down is gone, and so is its load if it had not let go yet; a flight done leaves.
   const downed = new Set(s.flights.filter(f => (s.airHp[f.asset] ?? 0) <= 0).map(f => f.id));
   s.strikes = s.strikes.filter(k => !(k.flight && downed.has(k.flight) && s.time < s.flights.find(f => f.id === k.flight)!.releaseAt));
@@ -67,6 +70,16 @@ export function stepBattle(s: Battle, b: Balance): void {
   // An asset emptied and past its rearm has all its rounds again.
   for (const a of s.fleet) if (s.time >= (s.readyAt[a.id] ?? 0) && !Object.values(s.rounds[a.id] ?? {}).some(n => n > 0)) s.rounds[a.id] = fullRounds(a);
   payWaves(s, b);
+}
+
+/** The flood once the dam is breached: what it sweeps away, drowns and brings down (src/rules/dam.ts); the buildings
+ * it destroys bring down what was in them, as a burst's do. */
+function runFlood(s: Battle, b: Balance): void {
+  const by = `flood ${b.dam?.id}`;
+  const drowned = floodStep(s, b, STEP, v => vehiclePlace(s, v), v => { s.kills++; payReward(s, v); }, (id, p) => dropBridge(s, id, p, by));
+  if (!drowned.length) return;
+  s.razed += drowned.filter(i => !isHeld(s, b, i)).length;
+  collapseHouses(s, b, drowned, by, v => { s.kills++; payReward(s, v); });
 }
 
 /** The enemy inside the positions: each vehicle counted in the one its road leads to, each position's hold worn down
@@ -189,6 +202,8 @@ function applyBurst(s: Battle, radius: number, damage: number, p: XY, body: numb
     s.razed += gone.filter(i => !isHeld(s, s.cfg, i)).length;
     collapseHouses(s, s.cfg, gone, by, v => { s.kills++; payReward(s, v); });
   }
+  // The dam, if it reaches its crest with a heavy enough hit (src/rules/dam.ts).
+  hurtDam(s, p, radius, damage, structure);
   // The bridges it reaches; one it brings down drops what is on it and sends the rest round (src/rules/bridges.ts).
   for (const id of hurtBridges(s.cfg.bridges, s.bridgeDamage, s.bridgesDown, p, radius, damage, structure)) dropBridge(s, id, p, by);
 }

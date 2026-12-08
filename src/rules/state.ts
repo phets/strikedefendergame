@@ -135,6 +135,10 @@ export interface Battle {
   bridgeDamage: Record<string, number>;
   bridgesDown: Record<string, { t: number; x: number; y: number }>;
   detoured: Record<number, number>;
+  /** The damage done so far to the mission's dam, and its breach once it gives: when, and the hit's point (for the
+   * picture's flood; src/rules/dam.ts). */
+  damDamage?: number;
+  breach?: { t: number; x: number; y: number };
 }
 
 /** The routes from each entry to its position along the roads (b.entryTo; the main one when absent), each entry

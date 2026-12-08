@@ -92,12 +92,15 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   await c.ready;
   // (The warm-up: its bakes one a frame, a hidden fall of them all for a few frames, gone after; the ready clones made
   // in idle time from the first sync, as a battle's opening gives them, waited for themselves, not for the clock.)
-  const falls = () => c.group.children.filter(o => o.name !== 'primer' && o.name !== 'heap pool'), before = falls().length;
+  const falls = () => c.group.children.filter(o => o.name !== 'primer' && o.name !== 'heap pool' && o.name !== 'staged warm-up'), before = falls().length;
   c.sync([], 0);
   await c.pooled;
   for (let k = 1; k < 30; k++) c.sync([], 0);
   expect(before).toBe(1);
   expect(falls()).toHaveLength(0);
+  // (The staged bakes' warm-up after it, one a frame, then gone too.)
+  for (let k = 0; k < 130; k++) c.sync([], 0);
+  expect(c.group.children.some(o => o.name === 'staged warm-up')).toBe(false);
   const fallen = [{ index: 7, t: 10, x: null, y: null }, { index: 8, t: 10, x: null, y: null }, { index: 9, t: 10, x: 40, y: 0 }];
   // (Buildings fallen together placed a frame apart, then their other work, a job a frame.)
   for (let k = 0; k < 16; k++) c.sync(fallen, 11);
@@ -193,7 +196,7 @@ test('every fallen building ends hidden with its pile, past the falling pieces c
   for (let k = 0; k < 120; k++) c.sync(fallen, 10.2 + k * 0.1, eye);
   for (const f of fallen) expect(hidden.has(f.index)).toBe(true);
   // (Every piece at its pile: its bone 3 m down while skinned, or its settled mesh's floor 3 m down.)
-  const falls = c.group.children.filter(o => o.name !== 'primer' && o.name !== 'heap pool');
+  const falls = c.group.children.filter(o => o.name !== 'primer' && o.name !== 'heap pool' && o.name !== 'staged warm-up');
   let piles = 0;
   for (const g of falls) g.traverse(o => {
     const m = o as THREE.Mesh;

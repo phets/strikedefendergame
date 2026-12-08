@@ -24,6 +24,10 @@
     "reservoir": [
       -150,
       6700
+    ],
+    "torfhaus": [
+      -1268,
+      4795
     ]
   },
   "landings": {
@@ -31,6 +35,22 @@
       -840,
       6690
     ]
+  },
+  "dam": {
+    "id": "ecker",
+    "from": [
+      -810,
+      6713
+    ],
+    "to": [
+      -699,
+      6858
+    ],
+    "hp": 4000,
+    "least": 300,
+    "flood": "ecker",
+    "closes": "crest",
+    "opens": "torfhaus"
   },
   "waves": {
     "first": 40,
@@ -170,7 +190,8 @@
   },
   "spoken": {
     "crest": "over the dam",
-    "reservoir": "across the reservoir"
+    "reservoir": "across the reservoir",
+    "torfhaus": "by the Torfhaus road"
   },
   "spokenAt": {
     "main": "the valley road"

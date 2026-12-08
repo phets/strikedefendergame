@@ -11,7 +11,8 @@ import { rubbleGround } from './rubbleGround';
 import { collapseHeap } from './collapseHeap';
 import type { HeapPool } from './heapPool';
 import { settledMesh } from './settle';
-import { prepare, type Bakes } from './collapseBakes';
+import { prepare, prepareFrom, type Bakes } from './collapseBakes';
+import type { StagedBakes } from './stagedFalls';
 import type { CollapseLook, Down } from './collapseShared';
 
 /** The warm-up: how many frames it plays all at once, the time into the fall it shows (s, the dust risen), how far
@@ -71,5 +72,27 @@ export function warmRest(down: Down, bakes: Bakes, look: CollapseLook, n: number
   const k = Math.floor(n / 3), j = n % 3;
   if (k >= ARCHETYPES.length) return false;
   if (k > 0 || j > 1) warmPiece(down, bakes, look, k, j);
+  return true;
+}
+
+/** The staged bakes' warm-up (the strike video game's DAM flood, 2026-12-08: a staged house's bake drew for the first
+ * time as its house fell, each side's bake its own pipelines, 50 to 200 ms frames as the flood brought the dam's foot
+ * down): step `n` stands one piece in `into` (far under the ground, never culled), each archetype's sides in turn, each
+ * side four ways (plain, mirrored, settled, settled and mirrored: a broken-up house's pieces are mirrored at random, and
+ * each way draws its own pipelines, as warmUp's). One a frame in the battle's opening, as the collapses' own: four at
+ * once held smoke:owner's start 134 ms. False once every one has stood. */
+export function warmStaged(into: THREE.Group, staged: StagedBakes, bakes: Bakes, look: CollapseLook, n: number): boolean {
+  const piece = Math.floor(n / 4), way = n % 4, name = ARCHETYPES[Math.floor(piece / 4)];
+  if (!name) return false;
+  const ready = prepareFrom(Object.values(staged[name])[piece % 4]!, bakes.bones, look), holder = new THREE.Group();
+  // (In the painted look a staged house takes, so its pipeline is the one built.)
+  const own = look.paint?.dataFor(bakes[name].bands, null, new THREE.Vector3(0, -WARM.under, 0), 40), shared = look.paint?.material;
+  if (own && shared) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'house') { m.material = shared; m.userData.paint = own; } });
+  if (way < 2) holder.add(ready.root);
+  else ready.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) holder.add(settledMesh(o as THREE.SkinnedMesh)); });
+  holder.position.set((piece % 4) * 40, 0, Math.floor(piece / 4) * 40 + way * 400);
+  if (way % 2) holder.scale.x = -1;
+  holder.traverse(q => { q.frustumCulled = false; });
+  into.add(holder);
   return true;
 }
