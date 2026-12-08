@@ -42,13 +42,15 @@ The owner's pick of the title mock-ups ("T4 layout and font but larger, lighter,
   the lamp's `colorNode`: each lit point's ray to the lamp is met with the cut-out's plane and the picture read there,
   so the wood, a dossier or a rising map all take it. Light (`SHADE.dark` 0.5) and soft-edged.
 - **The focus pull** (`titleFocus.ts`, pure and tested): the picture holds three blurs in its red, green and blue
-  (`BLUR_PX`); one uniform slides from the widest to the focused one, one texture read a lit pixel. It starts the first
+  (`BLUR_PX` 9, 18, 40 px of 2400: at 60 the first frame showed nothing); one uniform slides from the widest to the focused one, one texture read a lit pixel. It starts the first
   time the chooser is bare and takes `TITLE_PULL.s` (1.8 s, after 0.3 s), eased; once a page (`st.isTitlePulled`; a room
   rebuilt after a battle shows it sharp). `?titleFocus=off` turns it off. The title fades as a sand map rises
   (`titleShown`, gone by half way).
 - **The row is lower:** `chooserShot` moves the camera on by `CHOOSER_DROP_M` (0.25 m).
 - **Hook and shots:** `__table.titleFrom()` (the pull's start on the screen's clock); `tools/titleShots.mjs <out>` (the
-  pull on a held clock, the chooser after it with its frame times, the pull off).
+  pull on a held clock, the frame times half way through it and after it, the pull off). At 1366x768 on the 5080:
+  4.2 ms mean during the pull (worst 14.6), 3.8 ms after (worst 10.3). Measure a second after a screenshot: right
+  after one a 48 ms frame shows, the read-back's, not the pull's.
 
 ## Current state (2026-12-08): the infinite table, PR B of 3 (the chooser)
 

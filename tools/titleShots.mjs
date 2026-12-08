@@ -2,7 +2,8 @@
  * The game's title on the chooser pictured and measured (a video game's first screen, src/ui/table/titleShadow.ts):
  * the look's page served by vite (closed at the end), headless on the GPU with Lübeck Bay open. Into `<out>`:
  *   pull-NN:   the title's focus pull on a held clock, from out of focus to sharp (`n` frames);
- *   title:     the chooser after the pull, the title sharp; and the frame times on it (the GPU waited for);
+ *   title:     the chooser after the pull, the title sharp; and the frame times half way through the pull and after
+ *              it (the GPU waited for);
  *   title-off: the chooser opened with the pull off (`?titleFocus=off`), sharp at once.
  *
  *   node tools/titleShots.mjs <out folder> [W x H] [frames]
@@ -46,6 +47,12 @@ try {
     await page.waitForTimeout(250);
     await shot(page, `pull-${String(k).padStart(2, '0')}`);
   }
+  // (The frames half way through the pull, on the held clock: the shadow's three blurs mixed; after a second, the
+  // screenshot's read-back settled.)
+  await page.evaluate(t => window.__table.at(t), fromS + TITLE_PULL.delayS + TITLE_PULL.s / 2);
+  await page.waitForTimeout(1000);
+  const mid = await page.evaluate(() => window.__table.frames(240));
+  console.log(`titleShots: frames during the pull (${W}x${H}): ${mid.cpuMs.toFixed(2)} ms mean, worst ${mid.worstMs.toFixed(2)} ms (GPU waited)`);
   await page.evaluate(() => window.__table.at(null));
   await page.waitForTimeout(4000);
   await shot(page, 'title');
