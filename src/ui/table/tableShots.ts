@@ -10,7 +10,7 @@ import type { CameraState } from '../../contract/snapshot';
 import { EXAGGERATION } from './relief';
 import { TABLE, type TableScene } from './tableScene';
 import { matWidth, SHELF, shelfRow } from './tableShelf';
-import { CHAPTER_CARD } from './chapterCard';
+import { CARD_TAB, CHAPTER_CARD } from './chapterCard';
 import { FAN } from './flagFan';
 
 /** A view of the camera: where it stands, what it looks at, its field of view (deg). */
@@ -80,7 +80,7 @@ export function overview(aspect: number, x: number, size: OverviewFrame = FRAME_
 }
 
 /** What the overview keeps in its frame, m (the table's own frame, tableScene.ts): the shelf's felt's front corners,
- * the chapter card's top, the units' tops, the relief's plinth with its highest ground, and the signs' tops. */
+ * the chapter card's top and its index tab, the units' tops, the relief's plinth with its highest ground, and the signs' tops. */
 function framePoints(size: OverviewFrame): THREE.Vector3[] {
   const row = shelfRow(matWidth(TABLE.relief), 9), feltX0 = -matWidth(TABLE.relief) / 2, feltX1 = -feltX0, front = SHELF.z + 0.26, y = TABLE.top + 0.024;
   const near = TABLE.reliefZ + size.d / 2 + 0.04, far = TABLE.reliefZ - size.d / 2 - 0.04, hx = TABLE.relief / 2 + 0.04, ground = TABLE.top + 0.03 + size.top;
@@ -88,6 +88,8 @@ function framePoints(size: OverviewFrame): THREE.Vector3[] {
   return [
     v(feltX0, y, front), v(feltX1, y, front),
     v(row.cardX - CHAPTER_CARD.wM / 2, TABLE.top + 0.18, SHELF.z - 0.06), v(row.cardX + CHAPTER_CARD.wM / 2, TABLE.top + 0.18, SHELF.z - 0.06),
+    // (The card's index tab standing up over its top edge.)
+    v(row.cardX + CARD_TAB.xM, TABLE.top + 0.18 + CARD_TAB.hM * 0.5, SHELF.z - 0.06 - CARD_TAB.hM * 0.87),
     v(row.standX[0]!, y + 0.18, SHELF.z - 0.1), v(row.standX[8]!, y + 0.18, SHELF.z - 0.1),
     v(-hx, TABLE.top + 0.03, near), v(hx, TABLE.top + 0.03, near), v(-hx, TABLE.top + 0.03, far), v(hx, TABLE.top + 0.03, far),
     v(-hx, ground, far), v(hx, ground, far), ...size.signs,

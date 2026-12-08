@@ -32,6 +32,15 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-08): the infinite table, PR C of 3 (the way back)
+
+The owner's pick C1, with a more explicit icon: a manila index tab stands up from the chapter card's top edge
+(`chapterCard.ts` `CARD_TAB`, `drawCardTab`: a bold arrow up over six small folders, each with its stepped tab), built
+with the card in `tableScene.ts` (`TableScene.cardTab`, its hit `data-back="chooser"`, `HIT_M.tab`). A press on it,
+Escape, or a right-click over the whole table (no sign zoomed, no tree up) sinks the map back to the chooser
+(`pressOf` `{ kind: 'chooser' }`, `toChooser`); a right-click with a sign zoomed backs out of the sign first, as
+before. The overview keeps the tab in its frame (`framePoints`). Shots: `tools/endlessShots.mjs <out> wayback`.
+
 ## Current state (2026-12-08): the infinite table, PR B of 3 (the chooser)
 
 The owner's picks A1 (dossiers) and B1 (recon print). The first screen is the chooser; the sand table rises out of the
