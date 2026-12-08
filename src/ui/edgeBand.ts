@@ -60,7 +60,7 @@ export function mountEdgeBand(layer: MarkLayer, s: Battle, b: Balance): void {
 }
 
 /** `pts` moved `by` m to their left (negative: to the right), each along its local normal. */
-export function offsetOf(pts: readonly Pt[], by: number): Pt[] {
+function offsetOf(pts: readonly Pt[], by: number): Pt[] {
   return pts.map((p, k) => { const a = pts[Math.max(0, k - 1)]!, c = pts[Math.min(pts.length - 1, k + 1)]!, l = Math.hypot(c.x - a.x, c.y - a.y) || 1; return { x: p.x - ((c.y - a.y) / l) * by, y: p.y + ((c.x - a.x) / l) * by }; });
 }
 
