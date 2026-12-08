@@ -10,7 +10,7 @@ import type { ChapterModel } from '../../game/outerModel';
 import type { Chapter } from '../../rules/chapter';
 import { emitStrike } from '../../contract/events';
 import { ktx2Loader } from '../../render/core/ktx2';
-import { boundInSlices } from '../../render/core/warmUp';
+import { boundInSlices, uploadInSlices } from '../../render/core/warmUp';
 import { createBuildSweep, type BuildSweep } from './buildSweep';
 import { UNLOCK, type Seat } from './room';
 import { freeScene, fixShadowKeys } from './sceneMemory';
@@ -66,6 +66,8 @@ export function createSeats(p: TableParts) {
     t.show(m, k === st.at ? st.picked : nextOf(st, k), st.nowS);
     st.room.place(k, t.group, t.relief.d);
     await boundInSlices([t.group]);
+    // (Its textures sent now, a slice a frame, behind the chooser: sent in its rise's first frame, they held it 20 ms.)
+    if (st.room) await uploadInSlices(p.rd.renderer, st.room.scene);
     if (k === st.at) { st.scene = t; st.sweep = paints[k] ?? null; }
     fixShadowKeys(st.room.scene);
     rebuildHits();

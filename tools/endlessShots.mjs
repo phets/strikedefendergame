@@ -114,7 +114,7 @@ async function chooser() {
   await page.waitForTimeout(800);
   // A rise timed as it plays (the clock running), every frame's GPU work waited for.
   await page.keyboard.press('Digit2');
-  await frames(page, 'through the rise into Lübeck Bay', 60);
+  await frames(page, 'through the rise into Lübeck Bay', 400);
   await page.waitForTimeout(1500);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(2500);

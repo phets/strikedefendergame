@@ -120,21 +120,22 @@ export function createTableInput(p: TableParts) {
     if (r.kind !== 'open') return;
     st.trip = true;
     void p.seats.ensure(k).then(() => {
-      if (k !== st.at || !st.scene) turnTo(k);
+      if (k !== st.at || !st.scene) turnTo(k, false);
       st.focused = null; st.scene?.focus(null, st.nowS);
-      trip(k, true);
+      // (Its mission told to the outer loop once it is up: the world's build, starting, held a frame of the rise.)
+      trip(k, true, reportPick);
     });
   };
-  /** Seat `k`'s chapter made the one in focus (its table built and set, its next mission picked; a world laid into the
-   * table left faded out first). */
-  const turnTo = (k: number) => {
+  /** Seat `k`'s chapter made the one in focus (its table built and set, its next mission picked, told to the outer loop
+   * where `isTold`; a world laid into the table left faded out first). */
+  const turnTo = (k: number, isTold = true) => {
     p.world.leave();
     st.at = k; st.kept = null;
     st.scene = p.seats.tableAt(k) ?? st.scene; st.sweep = p.seats.paintAt(k);
     st.sweep?.clear();
     st.picked = nextOf(st, k);
     st.scene?.show(modelAt(st), st.picked, st.nowS);
-    reportPick();
+    if (isTold) reportPick();
     p.seats.rebuildHits();
   };
   /** Seat `k`'s unlocking: on the chooser at once, else once the sand table has sunk back to it. */
