@@ -22,6 +22,7 @@ import type { HudCue } from './hudCues';
 import { paraOf } from './paraView';
 import { drawCensus } from '../render/core/drawCensus';
 import { setSkipEmpty } from '../render/core/rendererInternals';
+import { setFloodShown } from '../render/flood/floodLayer';
 import { holdShelfDrawing, setCpuCut } from '../render/core/cpuCut';
 import { matrixCensus, setHeld } from '../render/core/stillMatrices';
 import type { StrikeHook } from './strikeHookTypes';
@@ -156,6 +157,18 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
       const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 160 });
       return orderStrike(battle, a, a.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y });
     },
+    strikeLine(template, from, to) {
+      const t = table.assets.find(q => q.id === template);
+      if (!t) return false;
+      let a = battle.fleet.find(q => (q.template ?? q.id) === template);
+      if (!a) { a = { ...structuredClone(t), id: `${t.id}-line`, template: t.id }; battle.fleet.push(a); }
+      if (a.pass) battle.airHp[a.id] = a.pass.hp;
+      battle.readyAt[a.id] = 0;
+      battle.rounds[a.id] = { [a.weapon.id]: 99 };
+      return orderStrike(battle, a, a.weapon, from, to);
+    },
+    setFloodShown: on => setFloodShown(on),
+    damNow: () => (table.dam ? { damage: Math.min(1, (battle.damDamage ?? 0) / table.dam.hp), breach: battle.breach ?? null } : null),
     dropLine() {
       const t = table.assets.find(q => q.weapon.drop);
       if (!t) return null;

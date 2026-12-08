@@ -16,9 +16,18 @@ import { createAirSnapshot } from './airSnapshot';
 import { createEgressTracker, FALL_S, flightPoseOf } from './egress';
 import type { HudModel } from './hudModel';
 import { paraOf } from './paraView';
+import type { Battle } from '../rules/state';
+import type { Balance } from '../rules/spec';
+import type { DamPose } from '../contract/snapshot';
 
 /** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
 export const POSITION_ID = 'p0';
+
+/** The battle's dam for the picture (Snapshot.dam): its wear and its breach, none when the mission has no dam. */
+function damOf(battle: Battle, table: Balance): { dam?: DamPose } {
+  const d = table.dam;
+  return d ? { dam: { id: d.id, from: d.from, to: d.to, damage: Math.min(1, (battle.damDamage ?? 0) / d.hp), breach: battle.breach ?? null, flood: d.flood } } : {};
+}
 
 /** The snapshot maker of the battle `ctx`, its buildings and bridges from `memos`: keeps the marks every burst left
  * (made once each) and the aircraft leaving; each call is one frame's snapshot, with the HUD's model `hud`. */
@@ -50,7 +59,7 @@ export function snapshotMaker(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' |
     // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
     const positions = positionsOf(table).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
     const para = paraOf(battle, table, k => view.footprint?.(k) ?? null, area.heightAt);
-    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: memos.unitShotsOf(), fallen: memos.fallenOf(), staged: memos.stagedOf(), bridges: memos.bridgesOf(), bridgesDown: battle.bridgesDown, crossings: memos.crossingsOf(), hud, para };
+    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: memos.unitShotsOf(), fallen: memos.fallenOf(), staged: memos.stagedOf(), bridges: memos.bridgesOf(), bridgesDown: battle.bridgesDown, crossings: memos.crossingsOf(), hud, para, ...damOf(battle, table) };
     return snapshot;
   };
 }
