@@ -9,6 +9,7 @@
 import type { Area } from '../area/area';
 import type { StagePose } from '../contract/snapshot';
 import type { FallenPose, UnitShot } from '../contract/snapshot';
+import { bridgeHurt } from '../rules/bridges';
 import { stageOf, structureAt } from '../rules/buildings';
 import { isCovered } from '../rules/cover';
 import { rowOf, unitPlace } from '../rules/ground';
@@ -96,6 +97,8 @@ export function createBattleMemos(battle: Battle, table: Balance, area: Pick<Are
   let fallenFor: Battle['fallen'] | null = null, fallenSeen = -1, fallen: FallenPose[] = [];
   /** The buildings damaged or burning, reused frame to frame. */
   const staged: StagePose[] = [];
+  /** Each destructible bridge's damage as a share of its hit points, reused frame to frame. */
+  const hurt: Record<string, number> = {};
   const bridgeRows = (): BridgeRows => (table as { bridges?: BridgeRows }).bridges;
   return {
     forecast, friendly, flights, trails,
@@ -136,6 +139,10 @@ export function createBattleMemos(battle: Battle, table: Balance, area: Pick<Are
     bridgesOf(): readonly BridgeView[] {
       const rows = bridgeRows();
       return bridges.holds(rows) ? bridges.value : bridges.keep(rows, (rows ?? []).map(b => ({ id: b.id, from: b.from!, to: b.to! })));
+    },
+    /** Each destructible bridge's damage so far, a share of its hit points (src/rules/bridges.ts bridgeHurt). */
+    bridgeHurtOf(): Readonly<Record<string, number>> {
+      return bridgeHurt(table.bridges, battle.bridgeDamage, hurt);
     },
     /** The battle's crossings made for the game (crossingsFrom). */
     crossingsOf(): readonly CrossingView[] {

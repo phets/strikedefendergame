@@ -9,7 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { hurtBuildings, stageBookOf } from '../rules/buildings';
 import { isFree, rowOf } from '../rules/ground';
-import { cloneBattle } from '../rules/state';
+import { cloneBattle, waveRouteOf } from '../rules/state';
 import { dropPreview, orderStrike } from '../rules/order';
 import { isDown, isReady } from '../rules/refusal';
 import { isPickable, placeAfter, typeOf, vehiclePlace } from '../rules/vehicles';
@@ -98,7 +98,7 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
     lookAtPoint(x, y, dist) { camera.at = { x, y }; camera.dist = dist; },
     waveCallAt: () => parts.waveBoard?.callAt() ?? null,
-    lookAtEntry(dist) { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return false; camera.at = { x: e[0], y: e[1] }; camera.dist = dist; return true; },
+    lookAtEntry(dist) { const e = battle.routes[waveRouteOf(battle)]?.pts[0]; if (!e) return false; camera.at = { x: e[0], y: e[1] }; camera.dist = dist; return true; },
     screenOf(x, y) { const q = view.project({ x, y, z: area.heightAt(x, y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     lastOrder: parts.lastOrder,
     paraNow: () => { const p = paraOf(battle, table, k => view.footprint?.(k) ?? null, area.heightAt); return { time: battle.time, drops: p.drops.map(d => ({ t0: +d.t0.toFixed(1), t1: +d.t1.toFixed(1), fromZ: Math.round(d.from.z), toZ: Math.round(d.to.z), dist: Math.round(Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y)) })), cloths: p.cloths.length, held: p.held.length, strikes: battle.strikes.map(k => ({ at: +k.at.toFixed(1), flight: k.flight ?? null, houses: k.houses ?? null })), flights: battle.flights.map(f => ({ id: f.id, releaseAt: +f.releaseAt.toFixed(1), t0: +f.t0.toFixed(1) })) }; },
@@ -146,7 +146,7 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     setStillMatrices: on => { const world = (view as { table?: { scene: THREE.Object3D } }).table; if (world) setHeld(world.scene, on); },
     setGraphics: async change => { const g = view.graphics; if (g) await g.set({ ...g.get(), ...change }); },
     lookAtSpot(id, dist) { const sp = table.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
-    entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
+    entryAt() { const e = battle.routes[waveRouteOf(battle)]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     positionAt(k) { const p = positionsOf(table)[k]; if (!p) return null; const q = view.project({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     spotAt(id) { const sp = table.spots?.find(q => q.id === id); if (!sp) return null; const q = view.project({ x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     unitsPlaced: () => battle.units.length,

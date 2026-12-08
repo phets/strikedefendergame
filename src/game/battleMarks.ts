@@ -11,6 +11,7 @@ import { flightAt, flightHeight } from '../rules/air';
 import { isFree } from '../rules/ground';
 import { modelOf } from '../rules/shop';
 import { typeOf, vehiclePlace } from '../rules/vehicles';
+import { waveRouteOf } from '../rules/state';
 import type { PositionPose } from '../contract/snapshot';
 import type { createColumnMarker } from '../ui/columnMarks';
 import { mountDropMarks, heldMarks } from '../ui/dropMarks';
@@ -95,7 +96,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
   };
   return (hud: HudModel, positions: readonly PositionPose[]): void => {
     // The next wave marked where it comes in (src/ui/waveSign.ts), not by the economy's chip: its road's way in.
-    const wave = hud.next ? { ...hud.next, along: wayIn(battle.routes[battle.sent % battle.routes.length]?.pts) } : null;
+    const wave = hud.next ? { ...hud.next, along: wayIn(battle.routes[waveRouteOf(battle)]?.pts) } : null;
     // The overlay: the economy's marks, then the marks
     // over the scene in the look of the style in use (src/ui/marks.ts), in one group: one glow, where the machine is
     // known to be strong (the look's rung, read as it moves).
