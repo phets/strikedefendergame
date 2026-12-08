@@ -31,7 +31,7 @@ try {
   // (A save with Geisa's chapter and Lübeck's first done, so the table offers luebeck-2.)
   const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1']);
   await seedSave(page, save);
-  await page.goto(lookFileUrl(file, `slick=always${direct ? `&mission=${MISSION}` : ''}`), { waitUntil: 'load', timeout: 180000 });
+  await page.goto(lookFileUrl(file, `table&slick=always${direct ? `&mission=${MISSION}` : ''}`), { waitUntil: 'load', timeout: 180000 });
   if (!direct) {
     await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
     await page.evaluate(m => window.__table.pick(m), MISSION);

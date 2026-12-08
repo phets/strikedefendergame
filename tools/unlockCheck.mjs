@@ -42,7 +42,7 @@ try {
       let last = t0;
       const tick = now => {
         gaps.push(now - last); last = now;
-        if (window.__table.view === 'room') { done({ beatMs: now - t0, worst: Math.max(0, ...gaps) }); return; }
+        if (window.__table.view === 'chooser') { done({ beatMs: now - t0, worst: Math.max(0, ...gaps) }); return; }
         if (now - t0 > 20000) { done({ beatMs: Infinity, worst: Math.max(0, ...gaps) }); return; }
         requestAnimationFrame(tick);
       };

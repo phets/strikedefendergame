@@ -104,7 +104,7 @@ export function createTableRenderer(gpu: Gpu, query: URLSearchParams) {
       const pipeline = chain!.pipeline;
       // (Each texture's first upload one after another, not all inside the first draw: the page's first table spent
       // 664 ms of one frame writing them, the Architect measured.)
-      await uploadInSlices(renderer, room.scene, undefined, [room.haze]);
+      await uploadInSlices(renderer, room.scene);
       const size = renderer.getDrawingBufferSize(new THREE.Vector2()), warm = new THREE.RenderTarget(size.x, size.y);
       try { await warmInSlices(room.scene, () => warmDraw(pipeline, warm)); } finally { warm.dispose(); }
       // (The GPU's own share of it, the pipelines' and uploads' last work, done before the table is shown.)

@@ -16,8 +16,11 @@ import type { StagedBakes } from './stagedFalls';
 import type { CollapseLook, Down } from './collapseShared';
 
 /** The warm-up: how many frames it plays all at once, the time into the fall it shows (s, the dust risen), how far
- * under the ground it stands (m), and the wait between its pieces (ms, a frame or two). */
-export const WARM = { frames: 4, at: 1.2, under: 5000 } as const;
+ * under the ground it stands (m), and the battle's time the staged bakes' warm-up starts from (s): past the battle's
+ * opening, whose first 2 s smoke:owner holds under 100 ms a frame (the strike video game, 2026-12-08: its steps ran
+ * through the opening, and one of them, building the insides' pipelines again, made frames of 150 ms there). The
+ * quickest blow lands 3 s after its call, and a staged house standing before its warm-up is done builds its own. */
+export const WARM = { frames: 4, at: 1.2, under: 5000, stagedFrom: 2.5 } as const;
 
 /** A warm-up piece: bake `name` of variant `v` stood in `down` (far under the ground, never culled), the `k`-th
  * archetype's `j`-th. */

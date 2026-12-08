@@ -89,9 +89,9 @@ describe('the hit layer', () => {
     expect(f.dataset.mission).toBe('m1');
     expect(l.style.display).toBe('none');
     expect(t.style.display).toBe('none');
-    layer.place(camera, false, 'room');
+    layer.place(camera, false, 'chooser');
     expect([f.style.display, t.style.display]).toEqual(['none', '']);
-    layer.place(camera, true, 'room');
+    layer.place(camera, true, 'chooser');
     expect(t.style.display).toBe('none');
     layer.dropTable();
     expect(layer.hits.map(h => h.el)).toEqual([t]);

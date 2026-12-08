@@ -42,6 +42,8 @@ export const LEVELS: Record<string, Level> = {
   alarm: { loud: [-29, -23], peakMax: -6 },
   // The A-10's gun: as loud as a bomb, the rip the game is known by.
   whoosh: { loud: [-21, -13], peakMax: -1 },
+  // The endless table's mechanism (recorded): the rise a deep car lift to its latch, the sink heavy bay doors lowering.
+  'table-rise': { loud: [-27, -21], peakMax: -6 }, 'table-sink': { loud: [-29, -23], peakMax: -6 },
   'gun-a10': { loud: [-14, -6], peakMax: -1 },
   // The score at its worst: under the passes and the impacts.
   'music-top': { loud: [-27, -22], peakMax: -6 },

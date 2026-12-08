@@ -25,7 +25,7 @@ import { fakePage, type FakeKey } from './support/keyPage';
 /** A screen's state for a row: what is open or under way. */
 interface State {
   drag?: boolean; store?: boolean; emptyStand?: boolean; graphics?: boolean; pause?: boolean; focus?: number;
-  view?: 'table' | 'room' | 'seat'; tree?: boolean; picked?: string | null; busy?: boolean; hidden?: boolean;
+  view?: 'table' | 'chooser'; tree?: boolean; picked?: string | null; busy?: boolean; hidden?: boolean;
 }
 
 /** The listeners of `screen` in their old set-up order, each noting what it does in `log`. */
@@ -43,7 +43,7 @@ function listenersOf(screen: 'battle' | 'table' | 'chapter', st: State, log: str
   if (screen === 'table') {
     return [...page, graphics, ['table', tableKeys({
       isLive: () => !st.busy, view: () => st.view ?? 'table', hasTree: () => !!st.tree, dropTree: () => log.push('table:dropTree'), back: () => log.push('table:back'),
-      seatCount: () => 3, toSeat: k => log.push(`table:toSeat ${k}`), missions: () => missions, pick: id => log.push(`table:pick ${id}`),
+      seatCount: () => 3, choose: k => log.push(`table:choose ${k}`), missions: () => missions, pick: id => log.push(`table:pick ${id}`),
     })]];
   }
   const held = new Set<string>(), hold = held.add.bind(held), drop = held.delete.bind(held);
@@ -139,10 +139,9 @@ const ROWS: Row[] = [
   ['table', {}, 'Digit2', ['audio:latch card', 'table:pick b']],
   ['table', {}, 'Digit3', ['audio:latch card', 'table:pick c']],
   ['table', {}, 'Digit2', ['audio:latch card'], false, { repeat: true }],
-  ['table', { view: 'room' }, 'Digit2', ['audio:latch card', 'table:toSeat 1']],
-  ['table', { view: 'room' }, 'Digit4', ['audio:latch card']],
-  ['table', { view: 'seat' }, 'Digit2', ['audio:latch card']],
-  ['table', { view: 'seat' }, 'Escape', ['table:back']],
+  ['table', { view: 'chooser' }, 'Digit2', ['audio:latch card', 'table:choose 1']],
+  ['table', { view: 'chooser' }, 'Digit4', ['audio:latch card']],
+  ['table', { view: 'chooser' }, 'Escape', ['table:back']],
   ['table', { picked: 'a' }, 'Enter', []],
   ['table', { picked: 'a' }, 'Space', []],
   ['table', {}, 'Enter', []],

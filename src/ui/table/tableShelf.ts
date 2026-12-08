@@ -10,13 +10,27 @@ import type { ChapterModel, OfferTile } from '../../game/outerModel';
 import { loaded } from './deskModel';
 import { STAND_MODEL_OF } from '../../render/units/modelIds';
 import { TYPEFACE, INK, type Painted, type Pen } from './tableArt';
+import { CHAPTER_CARD } from './chapterCard';
 import { aimParts, spinParts, type Moving } from '../shelf/unitParts';
 import { AIM, FLY, holdPose, pose, REST } from '../shelf/shelfMotion';
 
-/** The shelf's middle (z), and the room its stands share along it (x from, x to), m: one stand per unit type (the owner,
- * 2026-11-30), kept in from its sides so each one's upgrade tree rises above it on screen; the chapter card's middle at
- * its left end (x, chapterCard.ts), the shelf and card together centred in the frame. All m. */
-export const SHELF = { z: 0.74, x0: -0.86, x1: 0.98, cardX: -1.27 } as const;
+/** The shelf's middle (z), and the room the stands' sizes are measured for (x from, x to: nine stands' tags 0.207 m
+ * wide, a stand per unit type, the owner, 2026-11-30). All m. Where they stand: `shelfRow`. */
+export const SHELF = { z: 0.74, x0: -0.86, x1: 0.98 } as const;
+
+/** The green mat's width over a relief `reliefW` m wide: flush with its plinth's edges (the owner, 2026-12-08: the
+ * sand map and the mat share one centre line, their edges flush), m. */
+export const matWidth = (reliefW: number): number => reliefW + 0.08;
+
+/** The shelf's row on a mat `matW` m wide centred on the map: the chapter card at its left, then `n` stands, at their
+ * sizes of today (`gap`: the spacing their models and tags are sized by), with even spaces between them and at both
+ * ends. The card's and each stand's middle (x, m), and whether they fit at those sizes (`fits`; else they overlap). */
+export function shelfRow(matW: number, n: number): { cardX: number; standX: number[]; gap: number; tagW: number; fits: boolean } {
+  const gap = Math.min(0.36, (SHELF.x1 - SHELF.x0) / Math.max(1, n - 1)), tagW = Math.min(0.26, gap * 0.9);
+  const free = matW - CHAPTER_CARD.wM - n * tagW, space = free / (n + 2), left = -matW / 2;
+  const standX = Array.from({ length: n }, (_, k) => left + 2 * space + CHAPTER_CARD.wM + k * (tagW + space) + tagW / 2);
+  return { cardX: left + space + CHAPTER_CARD.wM / 2, standX, gap, tagW, fits: free >= 0 };
+}
 
 /** The price tags in front of the stands, and the chapter card that stands with them (the same lean, card, height
  * over the felt and line on it: the owner, 2026-12-07): its lean back, rad; its middle's height over the felt and its

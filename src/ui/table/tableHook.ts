@@ -12,12 +12,15 @@ import type { StartLamp } from './tableScene';
 
 /** The screen's hook for the pictures and the measures. */
 interface TableHook {
-  ready: boolean; builtMs?: number; rung: number; lamp: StartLamp; view: 'table' | 'room' | 'seat';
+  ready: boolean; builtMs?: number; rung: number; lamp: StartLamp; view: 'table' | 'chooser';
   pick(id: string | null): void; start(id: string): void; dive(id: string): Promise<Handover | null>;
+  /** Back to the chooser (the map sinking); dossier `k` pressed; seat `k`'s unlocking played (on the chooser). */
   room(): void; seat(k: number): void; unlock(k: number): void;
   /** A result opening seat `k` rehearsed up to its unlocking (made ready and warmed as behind the result); when done. */
   afterResult?(k: number): Promise<number>;
   frames(n: number): Promise<{ cpuMs: number; worstMs: number; gpuMs: number | null }>; at(s: number | null): void;
+  /** The sand table in focus's relief: its size on the table and its cut of the ground, m (null: none built). */
+  relief?(): { w: number; d: number; cutW: number; cutD: number } | null;
   project(x: number, y: number): { x: number; y: number }; camera(): { dist: number; el: number; fov: number; aspect: number; ex: number };
   /** The upgrade tree now: the stand whose tree is up, how far it has grown (0 to 1), the lens picked, and when the
    * last press on it was refused (NaN: none), for the checks (tools/treePressCheck.mjs). */
