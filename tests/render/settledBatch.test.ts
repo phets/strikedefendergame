@@ -65,9 +65,16 @@ describe('the settled piles\' batch', () => {
     b.add(a, 'core', {});
     b.update();
     expect(b.count()).toBe(1);
+    const was = b.sends();
     p.heat = 0.2;
     b.update();
-    expect(b.count()).toBe(1);
+    expect(b.sends()).toBe(was + 1);
+    // (Sent in steps of 1/64: a heat moving less than half a step leaves the texture unsent, as the embers die slowly.)
+    p.heat = 0.2 + 0.004;
+    b.update();
+    expect(b.sends()).toBe(was + 1);
+    b.update();
+    expect(b.sends()).toBe(was + 1);
   });
 
   it('makes a mostly dead batch again from its standing piles', () => {

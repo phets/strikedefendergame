@@ -25,6 +25,8 @@ const SLOTS = { rows: 2048 } as const;
 const TEXELS = 6;
 /** Where a slot's heat and standing lie in its row (floats from its start). */
 const HEAT = 2 * 4 + 3, STANDS = 3 * 4 + 3;
+/** The heat's steps (a slot's heat sent rounded to one: stepless, the slot texture was sent every frame). */
+const HEAT_STEPS = 64;
 /** The batch's first room, vertices and indices; it doubles as it fills. */
 const FIRST_ROOM = 1 << 15;
 /** The most vertices copied into the batches a frame (their copy and upload a millisecond or two on the tower): what
@@ -97,7 +99,7 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
   const standing = <M extends THREE.Material>(m: M) => { (m as unknown as THREE.MeshStandardNodeMaterial).positionNode = stands.greaterThan(0.5).select(positionLocal, vec3(0, 0, 0)); return m; };
   const materials: Record<Face, THREE.Material> = { house: standing(paintedMaterial(t, nodes)), core: standing(charredCore(heat)), inside: standing(charredInside(t.albedo, heat)) };
   const batches = new Map<string, Batch>(), entries = new Map<THREE.Mesh, Entry>(), queued = new Map<THREE.Mesh, { face: Face; key: object }>(), slotOf = new Map<object, number>(), paintOfSlot: (PaintData | null)[] = [];
-  let isDirty = false;
+  let isDirty = false, sent = 0;
   /** Each slot's pile's middle (the world's frame), for the measures' pictures (pileSpots). */
   const spotOf = new Map<number, THREE.Vector3>();
   probeNow = () => [...entries].flatMap(([m, e]) => {
@@ -216,8 +218,10 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
         const ms = performance.now() - t0;
         COPYING.worst = Math.max(COPYING.worst, ms); COPYING.frames++;
       }
-      paintOfSlot.forEach((p, s) => { const h = p?.heat ?? 0, at = TEXELS * 4 * s + HEAT; if (data[at] !== h) { data[at] = h; isDirty = true; } });
-      if (isDirty) { slots.needsUpdate = true; isDirty = false; }
+      // (In HEAT_STEPS steps: the texture is sent whole when one changes; the embers dying over 30 s changed it every
+      // frame, a burning house's heat in steps of 1/64 changes it twice a second.)
+      paintOfSlot.forEach((p, s) => { const h = Math.round((p?.heat ?? 0) * HEAT_STEPS) / HEAT_STEPS, at = TEXELS * 4 * s + HEAT; if (data[at] !== h) { data[at] = h; isDirty = true; } });
+      if (isDirty) { slots.needsUpdate = true; isDirty = false; sent++; }
     },
     /** Everything taken away (a new battle): the line and the batches emptied, the slots freed. */
     reset(): void {
@@ -229,6 +233,8 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     /** How many meshes the batches hold, and how many wait in line (for the checks). */
     count: () => entries.size,
     waiting: () => queued.size,
+    /** How many times the slot texture was sent (for the checks). */
+    sends: () => sent,
   };
 
   /** Settled mesh `m` copied into face `face`'s batch and hidden; left as it is when there is no room for its slot. */
