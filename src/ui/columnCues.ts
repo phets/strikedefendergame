@@ -49,7 +49,7 @@ function crossing(a: Pt, b: Pt, c: Pt, d: Pt): Pt | null {
 
 /** A cue's path: its curve, and where it is broken round another's (crossings, m along it from its start not drawn
  * within CUE.cross). */
-export interface CuePath { cue: ColumnCue; pts: Pt[]; breaks: Pt[] }
+interface CuePath { cue: ColumnCue; pts: Pt[]; breaks: Pt[] }
 
 /** Each cue's path (pure): the curve from its lead to its end; a pincer move's curves pulled apart where they run
  * closer than CUE.apart (each's bend point pushed off the other's), and where two still cross, the later one broken
