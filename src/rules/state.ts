@@ -201,20 +201,24 @@ export function addToFleet(s: Battle, t: AssetSpec): AssetSpec {
 export function waveMix(w: WavesSpec, n: number): string[] {
   const last = w.mixes.length - 1;
   if (n <= last) return w.mixes[n]!;
-  return [...w.mixes[last]!, ...Array.from({ length: Math.floor((n - last) / (w.growthEvery ?? 1)) }, () => w.growth).flat()];
+  return [...w.mixes[w.loopFrom === undefined ? last : waveRow(w, n, last + 1)]!, ...Array.from({ length: Math.floor((n - last) / (w.growthEvery ?? 1)) }, () => w.growth).flat()];
 }
+
+/** The row of a list of `rows` rows that wave `n` (from 0) reads past the list's end: where the waves repeat their
+ * last act's rows (`loopFrom`), its row among those; else the rows in turn from the first. Its own row inside the list. */
+export const waveRow = (w: WavesSpec, n: number, rows: number): number => (n < rows ? n : w.loopFrom === undefined || w.loopFrom >= rows ? n % rows : w.loopFrom + ((n - w.loopFrom) % (rows - w.loopFrom)));
 
 /** Whether wave `n` (from 0) is sent together with the wave before it (a mission's `with`): by its row in the list,
  * which repeats past its end where the waves have none (a front mission's). */
-export const isTogether = (w: WavesSpec, n: number): boolean => !!w.together && n > 0 && !!w.together[w.last === undefined ? n % w.together.length : n];
+export const isTogether = (w: WavesSpec, n: number): boolean => !!w.together && n > 0 && !!w.together[w.last === undefined ? waveRow(w, n, w.together.length) : n];
 
 /** Whether wave `n` (from 0) is a counter-attack column (a mission's `counter`), by its row as `isTogether`. */
-export const isCounter = (w: WavesSpec, n: number): boolean => !!w.counter?.[w.last === undefined ? n % w.counter.length : n];
+export const isCounter = (w: WavesSpec, n: number): boolean => !!w.counter?.[w.last === undefined ? waveRow(w, n, w.counter.length) : n];
 
 /** The route wave `n` (the next to come when not given) drives: its entry's, or that route's detour once its bridge is
  * down or its dam breached (Battle.detoured); the index into Battle.routes. The rules send the wave on it
  * (src/rules/step.ts), and the wave sign and the entry's marks stand on it (the rules-must-show audit's row 18). */
-export const waveRouteOf = (s: Battle, n = s.sent): number => { const wave = n % (s.cfg.waveRoutes ?? s.routes.length); return s.detoured[wave] ?? wave; };
+export const waveRouteOf = (s: Battle, n = s.sent): number => { const routes = s.cfg.waveRoutes ?? s.routes.length, wave = s.cfg.waves ? waveRow(s.cfg.waves, n, routes) : n % routes; return s.detoured[wave] ?? wave; };
 
 /** A copy of the battle that can be stepped on without touching it (the forecast while ordering). */
 export function cloneBattle(s: Battle): Battle {

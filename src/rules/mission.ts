@@ -28,7 +28,7 @@ import type { Route } from './road';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
 import { isFrontWon } from './front';
-import { landOf, type FrontPlan, type FrontRules } from './frontFrame';
+import { landOf, type FrontAct, type FrontPlan, type FrontRules, type PlatoonPlan } from './frontFrame';
 import { ourRoadOf } from './frontArrive';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
@@ -37,6 +37,13 @@ import { ourRoadOf } from './frontArrive';
  * its own road (a front mission's pincers: the columns of one move feed different stretches, src/rules/frontArrive.ts);
  * `counter`: a front mission's counter-attack column, which drives at the base of a bulge of ours to cut it off. */
 interface MissionWave { entry: string; mix: string[]; to?: string; before?: number; with?: boolean; counter?: boolean }
+
+/** One act of a front mission in acts (src/rules/front.ts, "Acts"): its goal (`hold`: stand while pressed; `advance`:
+ * take all the ground: the only goal that wins, so the last act's); when it ends (`until.t`, game time, s: every act
+ * but the last); and, in every act after the first (which is the mission's own `front` and `waves`): the front's
+ * rules' numbers it sets for itself, our platoons' schedule in it (`first` counted from its beginning), and its
+ * waves (the first `first` s after it begins; the last act's list repeats, with the mission's `growth`). */
+interface Act { goal: 'hold' | 'advance'; until?: { t: number }; front?: Partial<FrontRules>; arrive?: PlatoonPlan; waves?: { first: number; list: MissionWave[] } }
 
 /** A mission's file. */
 export interface Mission {
@@ -100,33 +107,39 @@ export interface Mission {
    * our platoons' schedule; and any of the front's rules' numbers it sets for itself (the table's `frontRules`
    * otherwise). A front mission's waves never end: its list, then the last again with its `growth`. */
   front?: FrontPlan & Partial<FrontRules>;
+  /** A front mission in acts, in order (the first is the mission's own `front` and `waves`). */
+  acts?: Act[];
 }
 
 /** The waves as the battle reads them: the mission's mixes, and none past its last (a slow player is not fed an
  * endless tail). */
 function wavesOf(b: Balance, m: Mission): WavesSpec {
-  const w = m.waves;
-  return { first: w.first, every: w.every, before: w.list.map(q => (q.with ? 0 : q.before ?? w.every)), mixes: w.list.map(q => q.mix), ...(w.list.some(q => q.with) ? { together: w.list.map(q => !!q.with) } : {}), ...(w.list.some(q => q.counter) ? { counter: w.list.map(q => !!q.counter) } : {}), growth: w.growth ?? [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
+  const w = m.waves, list = allWaves(m), later = (m.acts ?? []).slice(1), loopFrom = list.length - (later[later.length - 1]?.waves?.list.length ?? 0);
+  return { first: w.first, every: w.every, before: list.map(q => (q.with ? 0 : q.before ?? w.every)), mixes: list.map(q => q.mix), ...(list.some(q => q.with) ? { together: list.map(q => !!q.with) } : {}), ...(list.some(q => q.counter) ? { counter: list.map(q => !!q.counter) } : {}), ...(later.length ? { loopFrom } : {}), growth: w.growth ?? [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
     // (A front mission's columns keep coming: the owner, 2026-12-09.)
-    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, ...(m.front ? { growthEvery: w.growthEvery ?? 1 } : { last: w.list.length }), early: w.early ?? b.waves?.early ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
+    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, ...(m.front ? { growthEvery: w.growthEvery ?? 1 } : { last: list.length }), early: w.early ?? b.waves?.early ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
 }
+
+/** Mission `m`'s waves in one list: its own, then each later act's in order (a mission in acts). */
+const allWaves = (m: Mission): MissionWave[] => [...m.waves.list, ...(m.acts ?? []).slice(1).flatMap(a => a.waves?.list ?? [])];
 
 /** The balance table with mission `m` laid over it (a copy): one entry a wave, the mission's waves, position, money,
  * and fleet (its building places come with its routes: startMission); `unlocked`, the types the player has, is what the shop sells (all the table's when absent). The
  * upgrades the player has are laid over the table before (withTrees, src/rules/trees.ts). */
 export function missionBalance(b: Balance, m: Mission, unlocked?: readonly string[]): Balance {
-  const entries = m.waves.list.map(w => {
+  const list = allWaves(m);
+  const entries = list.map(w => {
     const at = m.entries[w.entry];
     if (!at) throw new Error(`mission ${m.id}: no entry ${w.entry}`);
     return at;
   });
-  const entryTo = m.waves.list.map(w => {
+  const entryTo = list.map(w => {
     if (!w.to) return 0;
     const k = (m.positions ?? []).findIndex(p => p.id === w.to);
     if (k < 0) throw new Error(`mission ${m.id}: no position ${w.to}`);
     return k + 1;
   });
-  const landings = m.waves.list.map(w => {
+  const landings = list.map(w => {
     const at = m.landings?.[w.entry];
     if (at) for (const t of w.mix) if (!b.types[t]?.amphibious) throw new Error(`mission ${m.id}: ${t} cannot come in from the sea`);
     return at ?? null;
@@ -139,7 +152,16 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
 /** Mission `m`'s front as the battle reads it: its own figures over the table's rules for the front. */
 function frontOf(b: Balance, m: Mission): NonNullable<Balance['front']> {
   if (!b.frontRules) throw new Error(`mission ${m.id}: the table has no frontRules`);
-  return { ...structuredClone(b.frontRules), ...structuredClone(m.front!) };
+  const base: NonNullable<Balance['front']> = { ...structuredClone(b.frontRules), ...structuredClone(m.front!) };
+  if (!m.acts) return base;
+  let wave = 0;
+  const acts = m.acts.map((a, k): FrontAct => {
+    const first = wave;
+    wave += k ? a.waves?.list.length ?? 0 : m.waves.list.length;
+    const spec = k ? { ...base, ...structuredClone(a.front ?? {}), ours: { ...base.ours, ...(a.arrive ? { arrive: { ...a.arrive } } : {}) } } : undefined;
+    return { goal: a.goal, ...(a.until ? { until: a.until.t } : {}), wave: first, ...(k && a.waves ? { first: a.waves.first } : {}), ...(spec ? { spec } : {}) };
+  });
+  return { ...base, acts };
 }
 
 /** Mission `m`'s dam `d` as the battle reads it: its flood's table, the waves of the entry it closes, and where they
@@ -172,6 +194,8 @@ export function frontOnGround(b: Balance, ground?: Ground, g?: RoadGraph): void 
   if (b.front && ground) b.front.land = landOf(b.front, (x, y) => ground.classAt(x, y));
   const road = b.front && g ? ourRoadOf(g, b) : undefined;
   if (b.front && road) b.front.road = road;
+  // (Each act reads the same ground and road as the mission.)
+  for (const act of b.front?.acts ?? []) if (act.spec) Object.assign(act.spec, { ...(b.front!.land ? { land: b.front!.land } : {}), ...(b.front!.road ? { road: b.front!.road } : {}) });
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach

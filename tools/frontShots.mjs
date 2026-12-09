@@ -16,7 +16,8 @@
  * With `MISSION=<id>` it opens that front mission instead of front-1 (its middle stretch the one looked at); with
  * `PLAY=walk` it plays any front mission for three minutes as a player would look at it (the build plan 2's
  * try-outs): the lines at the start, our platoon and the enemy's column on their roads and leaving them, the fight
- * close up and from above, the HOG called on a column's lead now and then.
+ * close up and from above, the HOG called on a column's lead now and then. With `PLAY=acts` it plays a mission in
+ * acts (front-3) likewise: the pincer's arrows, the act's change and our reserve, the counter-attack column.
  *
  *   node tools/frontShots.mjs <out folder> [query, e.g. rung=4]
  *
@@ -104,6 +105,49 @@ try {
     await shot('w10-fight-close', 140, t => t.side === 'theirs' && t.hp > 0 && !t.isOnRoad, 260);
     await shot('w11-wreck', 160, t => t.hp <= 0, 200);
     await shot('w12-overview', 180);
+    throw Object.assign(new Error('played'), { isPlayed: true });
+  }
+  if (process.env.PLAY === 'acts') {
+    // (A mission in acts, front-3: the pincer's arrows, the hold, the act's change and our reserve, the counter-attack
+    // column's broad arrow and what it does; the HOG called on a column's lead now and then.)
+    const call = () => page.evaluate(() => window.__strike.front().onRoad > 0 && window.__strike.strikeLead('hog'));
+    /** A shot `dist` m over the middle of the first cue of kind `kind` (its lead to its end), once past `at` s. */
+    const cueShot = async (name, at, kind, dist) => {
+      // (Once past `at`, as soon as such a cue is there; 45 s of game time later at the latest.)
+      await page.waitForFunction(([t, want]) => window.__strike.time() >= t && (window.__strike.front().cues.some(q => q.kind === want) || window.__strike.time() >= t + 45), [at, kind], { timeout: 240000, polling: 100 });
+      const front = await page.evaluate(() => window.__strike.front()), cue = front.cues.find(q => q.kind === kind);
+      if (cue) await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), [(cue.from.x + cue.to.x) / 2, (cue.from.y + cue.to.y) / 2, dist]);
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: join(out, `${name}.png`) });
+      const row = { name, time: await page.evaluate(() => window.__strike.time()), cue: cue?.kind ?? null, cues: front.cues.map(q => q.kind), act: front.act, ours: front.ours, theirs: front.theirs, gaveUp: front.gaveUp, lines: front.stretches.map(q => Math.round(q.line)) };
+      report.shots.push(row);
+      console.log(`frontShots: ${JSON.stringify(row)}`);
+    };
+    await shot('a00-overview', 2);
+    await shot('a01-lines-close', 5, t => t.side === 'ours', 380);
+    await shot('a02-pincer-overview', 30);
+    await cueShot('a03-pincer-close', 34, 'pincer', 700);
+    console.log(`frontShots: the HOG called on the column's lead ${await call()}`);
+    await shot('a04-hold-fight', 70, t => t.side === 'theirs' && t.hp > 0, 300);
+    await shot('a05-overview', 100);
+    console.log(`frontShots: the HOG called on the column's lead ${await call()}`);
+    await shot('a06-reserve-on-road', 127, t => t.side === 'ours' && t.isOnRoad && t.hp > 0, 320);
+    await shot('a07-reserve-joining', 148, t => t.side === 'ours' && t.id.startsWith('p') && t.hp > 0, 320);
+    // (The heavy battery on the enemy's line of the middle stretch, twice: our line goes forward there, a bulge.)
+    const shell = () => page.evaluate(() => {
+      const front = window.__strike.front(), k = Math.floor(front.stretches.length / 2), all = front.tanks.filter(t => t.side === 'theirs' && t.hp > 0 && t.stretch === k);
+      if (!all.length) return false;
+      const ys = all.map(t => t.y), x = all.reduce((sum, t) => sum + t.x, 0) / all.length;
+      return window.__strike.strikeLine('heavy', { x, y: Math.min(...ys) - 10 }, { x, y: Math.max(...ys) + 10 });
+    });
+    console.log(`frontShots: the heavy battery called on the middle stretch's enemy ${await shell()}`);
+    await shot('a08-overview', 160);
+    console.log(`frontShots: the heavy battery called on the middle stretch's enemy ${await shell()}`);
+    await cueShot('a09-counter-close', 226, 'counter', 600);
+    await shot('a10-counter-overview', 0);
+    await shot('a11-overview', 262);
+    await shot('a12-gave-up', 268, t => t.side === 'ours' && t.hp <= 0, 260);
+    await shot('a13-overview', 275);
     throw Object.assign(new Error('played'), { isPlayed: true });
   }
   await shot('00-overview', 2);
