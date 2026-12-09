@@ -34,7 +34,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     const room = st.room, pipeline = p.rd.pipeline;
     if (!room || !pipeline) return;
     st.nowS = clock();
-    p.rig.place(st.busy, true);
+    p.rig.place();
     showBuild();
     // (Every chapter's table moves as the one in focus does: its tanks, its turning models.)
     p.seats.update();

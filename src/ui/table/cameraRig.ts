@@ -1,6 +1,6 @@
 /**
  * The chapter screen's camera (a video game's map room of sand tables, tableScreen.ts): eased from one view to the
- * next, a slow drift once there, its near plane following its height over the model, a callback along each move (the
+ * next, standing still once there (no drift: the owner, 2026-12-09, "stop that"), its near plane following its height over the model, a callback along each move (the
  * dive's flattening) and one once it ends.
  *
  * @module
@@ -11,8 +11,6 @@ import { ease, NEAR_PLANE, type Shot } from './tableShots';
 
 /** How long the camera takes to a mission and back over the table, s (a move's default). */
 const MOVE_S = 1.1;
-/** How far the camera drifts once arrived, m: over the table, and in the room or at a seat. */
-const DRIFT_M = { table: 0.012, room: 0.03 } as const;
 
 /** The camera's rig: its moves and where it stands now. */
 interface CameraRig {
@@ -23,9 +21,9 @@ interface CameraRig {
   moveTo(shot: Shot, seconds?: number, along?: (u: number) => void, then?: () => void): void;
   /** Puts the camera at `shot` at once. */
   jumpTo(shot: Shot): void;
-  /** The camera placed for now (the clock's): the move's eased share, the drift once arrived (none while `busy`; the
-   * table's or the room's), its near plane; the move's `along` called. */
-  place(busy: boolean, atTable: boolean): void;
+  /** The camera placed for now (the clock's): the move's eased share, still once arrived, its near plane; the move's
+   * `along` called. */
+  place(): void;
   /** Calls the move's `then` once it has ended (once). */
   arriveIfDone(): void;
   /** The move started again at `s` (the clock's): its first frame's cost not counted as the move's. */
@@ -46,10 +44,9 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, start: Shot, cl
       to = shot; movedAtS = clock(); moveS = seconds; flatten = along ?? null; arrived = then ?? null;
     },
     jumpTo(shot) { from = to = shot; camera.position.copy(shot.pos); look.copy(shot.look); },
-    place(busy, atTable) {
-      const now = clock(), u = ease((now - movedAtS) / moveS), drift = u >= 1 && !busy ? (atTable ? DRIFT_M.table : DRIFT_M.room) : 0;
+    place() {
+      const now = clock(), u = ease((now - movedAtS) / moveS);
       camera.position.lerpVectors(from.pos, to.pos, u);
-      camera.position.x += Math.sin(now * 0.31) * drift; camera.position.y += Math.sin(now * 0.23 + 1) * drift * 0.5;
       look.lerpVectors(from.look, to.look, u);
       camera.lookAt(look);
       camera.fov = from.fov + (to.fov - from.fov) * u;
