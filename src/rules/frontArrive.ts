@@ -1,7 +1,14 @@
 /**
  * The moving front's arrivals (a video game's rules; src/rules/front.ts, "The arrivals"): our platoons sent on the
- * mission's schedule, the stretch an arriving group chooses, the free place a tank takes in its line, and where a
- * column turns once it has chosen (the marks' chevrons). Pure.
+ * mission's schedule, the stretch an arriving group chooses, the free place a tank takes in its line, and each
+ * arriving column's cue for the picture (`columnCuesOf`). Pure.
+ *
+ * - **Pincers** (the build plan 2's A2): waves sent together (a mission's wave `with`, src/rules/state.ts isTogether)
+ *   are one move, each column on its own road. A column chooses as any does, but never the stretch another column of
+ *   its move has chosen (while another is open), so one move feeds different stretches.
+ * - **The choice counts the columns on their way:** a stretch already chosen by a column still on its road counts
+ *   that column's tanks as on it; of equal stretches a pincer's column takes the one nearest it, any column then
+ *   the lower.
  *
  * @module
  */
@@ -10,7 +17,7 @@ import type { XY } from './pattern';
 import { placeAlong, routeOf, type Route } from './road';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
 import type { Balance } from './spec';
-import type { Battle } from './state';
+import { isTogether, type Battle } from './state';
 import type { FrontState } from './front';
 import { depthOf, frameOf, isWaterAt, leftOf, pointOf, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
@@ -24,16 +31,55 @@ export const theirDepth = (f: FrontSpec, q: Frame, front: FrontState, k: number,
 
 /** The stretch an arriving group joins: where its side is pushed back furthest (`sign` 1: ours, the least line; -1:
  * the enemy's, the greatest), of those within a metre the one with the fewest of its side's tanks on it (`on`), then
- * the lower. Never one closed by water where its side's line stands (the lowest stretch when all are). */
-function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: readonly number[]): number {
-  let best = -1;
+ * the lower; for a pincer's column (`near`, its place on its road) the one whose line's middle is nearest it before
+ * the lower. Never one closed by water where its side's line stands, nor one of `skip` (a bit a stretch: those the
+ * other columns of its move have chosen) while another is open (the lowest stretch when all are closed). */
+function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: readonly number[], near?: XY, skip = 0): number {
+  let best = -1, least = Infinity;
   for (let k = 0; k < f.stretches; k++) {
-    if (isWaterAt(f, k, sign > 0 ? front.line[k]! : theirDepth(f, q, front, k, 0))) continue;
-    if (best < 0) { best = k; continue; }
-    const d = (front.line[k]! - front.line[best]!) * sign;
-    if (d < -1 || (d <= 1 && on[k]! < on[best]!)) best = k;
+    const depth = sign > 0 ? front.line[k]! : theirDepth(f, q, front, k, 0);
+    if (isWaterAt(f, k, depth) || (skip & (1 << k)) !== 0) continue;
+    const across = leftOf(f, k) + f.width / 2, far = near ? Math.hypot(f.from[0] + q.ux * depth + q.rx * across - near.x, f.from[1] + q.uy * depth + q.ry * across - near.y) : 0;
+    const d = best < 0 ? -Infinity : (front.line[k]! - front.line[best]!) * sign;
+    if (d < -1 || (d <= 1 && (on[k]! < on[best]! || (on[k] === on[best] && far < least - 1e-6)))) { best = k; least = far; }
   }
-  return Math.max(0, best);
+  return best < 0 && skip ? weakest(f, q, front, sign, on, near) : Math.max(0, best);
+}
+
+/** The first wave of wave `n`'s move: `n` itself, or the wave it was sent together with (and so on back). */
+function moveOf(s: Battle, n: number): number {
+  const w = s.cfg.waves;
+  while (w && n > 0 && isTogether(w, n)) n--;
+  return n;
+}
+
+/** Whether wave `n` is one of a pincer move: sent together with the wave before it or the one after. */
+const isPincer = (s: Battle, n: number): boolean => { const w = s.cfg.waves; return !!w && (isTogether(w, n) || isTogether(w, n + 1)); };
+
+/** The enemy's tanks each stretch counts for a column that chooses (COUNTED, kept between steps: no list is made in
+ * a step): those running on it (`theirsOn`) and those of the columns still on their roads that have chosen it. */
+function countChosen(s: Battle, front: FrontState, theirsOn: readonly number[]): readonly number[] {
+  for (let k = 0; k < theirsOn.length; k++) COUNTED[k] = theirsOn[k]!;
+  for (const v of s.vehicles) {
+    if (v.hp <= 0 || v.at || v.wave < 0) continue;
+    const k = front.joins[`e${v.wave}`];
+    if (k !== undefined) COUNTED[k]!++;
+  }
+  return COUNTED;
+}
+
+/** countChosen's answer. */
+const COUNTED: number[] = [];
+
+/** The stretches the other columns of wave `n`'s move have chosen, a bit a stretch (0 for a column sent alone). */
+function takenBy(s: Battle, front: FrontState, n: number): number {
+  if (!isPincer(s, n)) return 0;
+  let bits = 0;
+  for (let j = moveOf(s, n); j < s.sent && moveOf(s, j) === moveOf(s, n); j++) {
+    const k = front.joins[`e${j}`];
+    if (j !== n && k !== undefined) bits |= 1 << k;
+  }
+  return bits;
 }
 
 /** A free place in a stretch's line for a tank that joins it: of the line's rows from the front, the first with a
@@ -112,7 +158,7 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     const p = placeAlong(s.routes[v.route]!, v.along), depth = depthOf(f, q, p.x, p.y), key = `e${v.wave}`;
     let k = front.joins[key];
     if (k === undefined) {
-      const to = weakest(f, q, front, -1, theirsOn);
+      const to = weakest(f, q, front, -1, countChosen(s, front, theirsOn), isPincer(s, v.wave) ? p : undefined, takenBy(s, front, v.wave));
       if (depth > theirDepth(f, q, front, to, 0) + f.join.choose) continue;
       k = front.joins[key] = to;
     }
@@ -140,9 +186,33 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
   }
 }
 
-/** Where the enemy's column `wave` turns to once it has chosen its stretch (the marks' chevrons): the middle of that
- * stretch's enemy line, m; null before it chooses, and in a battle without a front. */
+/** Where the enemy's column `wave` turns to once it has chosen its stretch: the middle of that stretch's enemy line,
+ * m; null before it chooses, and in a battle without a front. */
 export function turnOf(s: Battle, wave: number): XY | null {
   const f = s.cfg.front, k = s.front?.joins[`e${wave}`];
   return f && k !== undefined ? pointOf(f, theirDepth(f, frameOf(f), s.front!, k, 0), leftOf(f, k) + f.width / 2) : null;
+}
+
+/** An arriving column's cue as the marks read it (src/ui/columnCues.ts ColumnCue, the same shape): its kind (`join`:
+ * a column sent alone; `pincer`: one of a move's), its lead vehicle's place and heading on its road (rad, clockwise
+ * from north), where it turns to (`to`: the middle of the enemy's line of the stretch it has chosen), that stretch,
+ * and a pincer's move (`move`: the same on every column of one move). */
+interface ColumnCue { kind: 'join' | 'pincer' | 'counter'; from: XY; heading: number; to: XY; stretch: number; move?: string; cut?: readonly [XY, XY] }
+
+/** The cue of each enemy column still on its road that has chosen its stretch, in the waves' order (for the picture:
+ * every rule of the arrivals has its mark); none in a battle without a front. */
+export function columnCuesOf(s: Battle): ColumnCue[] {
+  const front = s.front, out: ColumnCue[] = [];
+  if (!front) return out;
+  for (const key of Object.keys(front.joins)) {
+    if (key[0] !== 'e') continue;
+    const wave = Number(key.slice(1)), to = turnOf(s, wave);
+    let lead: Battle['vehicles'][number] | undefined;
+    for (const v of s.vehicles) if (v.wave === wave && v.hp > 0 && !v.at && v.along >= 0 && (!lead || v.along > lead.along)) lead = v;
+    const road = lead && s.routes[lead.route];
+    if (!lead || !road || !to) continue;
+    const p = placeAlong(road, lead.along), from = { x: p.x, y: p.y }, stretch = front.joins[key]!;
+    out.push(isPincer(s, wave) ? { kind: 'pincer', from, heading: p.heading, to, stretch, move: `m${moveOf(s, wave)}` } : { kind: 'join', from, heading: p.heading, to, stretch });
+  }
+  return out;
 }

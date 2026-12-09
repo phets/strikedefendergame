@@ -33,8 +33,9 @@ import { ourRoadOf } from './frontArrive';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the
- * wave before it, s (the mission's `every` when absent). */
-interface MissionWave { entry: string; mix: string[]; to?: string; before?: number }
+ * wave before it, s (the mission's `every` when absent); `with`: it is sent together with the wave before it, each on
+ * its own road (a front mission's pincers: the columns of one move feed different stretches, src/rules/frontArrive.ts). */
+interface MissionWave { entry: string; mix: string[]; to?: string; before?: number; with?: boolean }
 
 /** A mission's file. */
 export interface Mission {
@@ -104,7 +105,7 @@ export interface Mission {
  * endless tail). */
 function wavesOf(b: Balance, m: Mission): WavesSpec {
   const w = m.waves;
-  return { first: w.first, every: w.every, before: w.list.map(q => q.before ?? w.every), mixes: w.list.map(q => q.mix), growth: w.growth ?? [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
+  return { first: w.first, every: w.every, before: w.list.map(q => (q.with ? 0 : q.before ?? w.every)), mixes: w.list.map(q => q.mix), ...(w.list.some(q => q.with) ? { together: w.list.map(q => !!q.with) } : {}), growth: w.growth ?? [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
     // (A front mission's columns keep coming: the owner, 2026-12-09.)
     bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, ...(m.front ? { growthEvery: w.growthEvery ?? 1 } : { last: w.list.length }), early: w.early ?? b.waves?.early ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
 }
