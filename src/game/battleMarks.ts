@@ -30,7 +30,7 @@ import type { mountStopwatch } from '../ui/stopwatch';
 import { threatSvg, TRAIL_S } from '../ui/threat';
 import type { createThreatSign } from '../ui/threatSign';
 import type { mountWaveSign } from '../ui/waveSign';
-import { columnAimOf, dropViewOf, heldOf, pickUnitsOf, signThreatOf, watchBox } from './aimView';
+import { columnAimOf, dropViewOf, guidedSidesOf, heldOf, pickUnitsOf, signThreatOf, strafeSidesOf, watchBox } from './aimView';
 import { pickedAsset, type BattleCtx, type Ground } from './battleCtx';
 import type { BattleMemos } from './battleMemos';
 import { columnsOf } from './columns';
@@ -125,8 +125,11 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       orders.world(view.marks);
       // (A weapon that picks a unit draws no ghosts where the units will be: while it picks, each unit it can pick has
       // a bullseye under it where it is now, src/ui/pickMarks.ts.)
-      columns.draw(view.marks, context, columnsOf(battle, table, aim?.inS ?? columns.inS()), aim && !drop && !picks ? columnAimOf(aim) : null, inks, now);
-      if (picks && (aim || orders.picked().length)) mountPickMarks(view.marks, context, pickUnitsOf(battle, table, weapon()), inks);
+      // (A gun's call, a missile's: each bullseye's steel plate, lit by where the rules say the hit would land on its
+      // vehicle, src/rules/armour.ts; a bomb's or a shell's: none.)
+      const ahead = columnsOf(battle, table, aim?.inS ?? columns.inS());
+      columns.draw(view.marks, context, ahead, aim && !drop && !picks ? { ...columnAimOf(aim), sides: strafeSidesOf(aim, ahead, battle, weapon()) } : null, inks, now);
+      if (picks && (aim || orders.picked().length)) mountPickMarks(view.marks, context, pickUnitsOf(battle, table, weapon()), inks, guidedSidesOf(aim, battle, weapon()));
       if (aim && drop) mountDropMarks(view.marks, context, dropViewOf(aim, weapon(), battle, table, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       // The drop's ground while the C-130 is picked: warm near a free roof (its teams' glide less the scatter), fading in.
       fieldOn = fieldFaded(fieldOn, !!drop, now - (fieldAt || now));

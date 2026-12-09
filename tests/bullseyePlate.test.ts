@@ -6,8 +6,16 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
+import balance from '../src/balance.json';
+import { newBattle } from '../src/rules/state';
+import type { Balance } from '../src/rules/spec';
+import { routeOf } from '../src/rules/road';
+import { vehiclePlace } from '../src/rules/vehicles';
+import { columnsOf } from '../src/game/columns';
+import { guidedSidesOf, strafeSidesOf } from '../src/game/aimView';
+import { runFor } from './support/battle';
 import { LIGHT, PLATE, plateOutline } from '../src/ui/bullseyePlate';
-import { BULLSEYE_RINGS, bullseye } from '../src/ui/columnMarks';
+import { BULLSEYE_RINGS, SPARE, bullseye } from '../src/ui/columnMarks';
 import { mountPickMarks } from '../src/ui/pickMarks';
 import { MARKS } from '../src/ui/marks';
 import { markLayer, type Ink, type Pt } from '../src/render/marks/markLayer';
@@ -80,5 +88,51 @@ describe('the steel plate on a bullseye', () => {
       for (const ours of [m.call.rgb, m.position.calm, m.chip.arc]) expect(Math.abs(hueOf(m.enemy.sideHit) - hueOf(ours))).toBeGreaterThanOrEqual(35);
       expect(Math.max(...grey) - Math.min(...grey)).toBeLessThan(16);
     }
+  });
+});
+
+describe('the sides the rules give the marks', () => {
+  // (A column driving west down a straight road: its vehicles face west, 1.5 pi from north.)
+  const B: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 1e9, drain: 1 }, entries: [[3000, 0]] };
+  const weaponOf = (id: string) => B.assets.find(a => a.id === id)!.weapon;
+  const battle = () => { const s = newBattle([routeOf([[3000, 0], [0, 0]])], B, 1); runFor(s, B, B.column.firstAt + 20); return s; };
+  /** A call laid from `start` along `heading` for `length` m, T s to its impact, a guided one taking the vehicle at `target`. */
+  const aimOf = (start: { x: number; y: number }, heading: number, length: number, target: { x: number; y: number } | null = null, launch?: { x: number; y: number }) =>
+    ({ laid: { start, heading, length }, outline: null, target, inS: 5, radius: 20, start, end: start, pass: launch ? { from: launch, to: launch, heading, path: [], hot: [], loss: 0, isDown: false, impactIn: 5, launch } : null });
+
+  it('a gun call along the road into the column is a front hit, from behind or across it a side hit; a bomb has no side', () => {
+    const s = battle(), columns = columnsOf(s, B, 5), head = columns[0]!.at(columns[0]!.vehicles[0]!.thenAlong), gun = weaponOf('hog'), id = columns[0]!.vehicles[0]!.id;
+    expect(gun.direct).toBe(true);
+    // (Travelling east, head on to a column driving west; travelling west, from behind; travelling north, across.)
+    expect(strafeSidesOf(aimOf({ x: head.x - 60, y: head.y }, Math.PI / 2, 120), columns, s, gun)!.get(id)).toBe('front');
+    expect(strafeSidesOf(aimOf({ x: head.x + 60, y: head.y }, 1.5 * Math.PI, 120), columns, s, gun)!.get(id)).toBe('side');
+    const across = strafeSidesOf(aimOf({ x: head.x, y: head.y - 60 }, 0, 120), columns, s, gun)!;
+    expect(across.get(id)).toBe('side');
+    // (Only the vehicles under the call are lit: the rest keep the plate alone.)
+    expect(across.size).toBeLessThan(columns[0]!.vehicles.length);
+    const bomb = B.assets.map(a => a.weapon).find(w => !w.direct && !w.guided)!;
+    expect(strafeSidesOf(aimOf({ x: head.x - 60, y: head.y }, Math.PI / 2, 120), columns, s, bomb)).toBeUndefined();
+    expect(guidedSidesOf(null, s, bomb)).toBeUndefined();
+  });
+
+  it('a missile hits by its line from the launch point to the vehicle taken, and turns with the pass', () => {
+    const s = battle(), v = s.vehicles.find(q => q.hp > 0 && q.along > 0)!, p = vehiclePlace(s, v), at = { x: p.x, y: p.y }, missile = weaponOf('viper');
+    expect(guidedSidesOf(null, s, missile)!.size).toBe(0);
+    expect(guidedSidesOf(aimOf(at, 0, 0, at, { x: p.x - 2000, y: p.y }), s, missile)!.get(v.id)).toBe('front');
+    expect(guidedSidesOf(aimOf(at, 0, 0, at, { x: p.x, y: p.y - 2000 }), s, missile)!.get(v.id)).toBe('side');
+  });
+});
+
+describe('a bullseye past the ground of the marks', () => {
+  it('is laid plainer once the frame runs short of shapes, so a long line of targets cannot fill it', () => {
+    const layer = markLayer({ x0: 0, y0: 0, size: 100 }), plate = { facing: 0, hit: 'side' as const, side: inks.side, front: inks.front };
+    layer.begin();
+    const full = layer.left();
+    for (let k = 0; k < 30; k++) bullseye(layer, view, { x: 5000 + 60 * k, y: 5000 }, 20, inks.enemy, 1, plate);
+    expect(layer.left()).toBeGreaterThan(SPARE.least + 40);
+    for (let k = 30; k < 60; k++) bullseye(layer, view, { x: 5000 + 60 * k, y: 5000 }, 20, inks.enemy, 1, plate);
+    // (Sixty plated targets off the ground: the first thirty all drawn, and room still for the marks drawn after them.)
+    expect(layer.left()).toBeGreaterThanOrEqual(SPARE.least - 40);
+    expect(full).toBeGreaterThan(SPARE.below);
   });
 });

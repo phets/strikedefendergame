@@ -67,6 +67,12 @@ export const BULLSEYE_RINGS: readonly { r: number; ink: 'border' | 'light' | 'da
 
 /** Points round a ring laid on the screen where the layer's ground has no room (past its box). */
 const RING_POINTS = 12;
+/** A bullseye laid on the screen costs many of the frame's shapes (each ring a fan of triangles: about 60, about 80
+ * with its plate; about 20 on the ground). With fewer than `below` shapes left in the frame it is laid `spare`: only
+ * its border, one white ring and its centre (BULLSEYE_RINGS' `rings`), each of `points` sides, its plate without
+ * rivets (about 35 in all), so forty targets past the marks' ground fit a frame; with fewer than `least` left it is
+ * not laid at all: the marks drawn after it (the call's countdown) keep their room. */
+export const SPARE = { below: 900, least: 120, rings: [0, 3, 4], points: 8 } as const;
 /** How far a bullseye with its plate's light reaches, in its radii (the room it needs on the layer's ground). */
 const PLATE_REACH = 1.4;
 
@@ -76,14 +82,15 @@ const PLATE_REACH = 1.4;
  * (a weapon whose hit has a side is in hand), the steel plate on its vehicle's front and the hit's light round it
  * (src/ui/bullseyePlate.ts). */
 export function bullseye(layer: MarkLayer, c: Pick<ColumnContext, 'project' | 'heightAt'>, at: Pt, radius: number, rgb: string, alpha: number, plate?: Plate): void {
-  const onGround = isOnGround(layer.gpu.box, at, radius * PLATE_REACH);
-  for (const ring of BULLSEYE_RINGS) {
+  const onGround = isOnGround(layer.gpu.box, at, radius * PLATE_REACH), isSpare = !onGround && layer.left() < SPARE.below, points = isSpare ? SPARE.points : RING_POINTS;
+  if (!onGround && layer.left() < SPARE.least) return;
+  for (const ring of isSpare ? SPARE.rings.map(k => BULLSEYE_RINGS[k]!) : BULLSEYE_RINGS) {
     const ink = { rgb: ring.ink === 'border' ? rgb : BULLSEYE[ring.ink], alpha, whole: true, keep: true }, r = radius * ring.r;
     if (onGround) { layer.ground.disc(at, r, ink); continue; }
-    const pts = Array.from({ length: RING_POINTS }, (_, k) => { const a = (2 * Math.PI * k) / RING_POINTS, x = at.x + r * Math.cos(a), y = at.y + r * Math.sin(a); return c.project({ x, y, z: c.heightAt(x, y) }); });
+    const pts = Array.from({ length: points }, (_, k) => { const a = (2 * Math.PI * k) / points, x = at.x + r * Math.cos(a), y = at.y + r * Math.sin(a); return c.project({ x, y, z: c.heightAt(x, y) }); });
     if (pts.every(p => p.isVisible)) layer.screen.polygon(pts, ink);
   }
-  if (plate) steelPlate(layer, at, radius, plate, alpha, onGround ? undefined : p => { const q = c.project({ x: p.x, y: p.y, z: c.heightAt(p.x, p.y) }); return q.isVisible ? q : null; });
+  if (plate) steelPlate(layer, at, radius, plate, alpha, onGround ? undefined : { isSpare, at: p => { const q = c.project({ x: p.x, y: p.y, z: c.heightAt(p.x, p.y) }); return q.isVisible ? q : null; } });
 }
 /** A bullseye's width on a screen `h` px high, px (a ghost's, and a picked-target weapon's on each unit it can pick). */
 export const bullseyePx = (h: number): number => Math.max(GHOST.least, (GHOST.px * h) / 1080);
