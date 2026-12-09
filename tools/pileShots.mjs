@@ -103,6 +103,9 @@ try {
   await shoot('settled', 120, 0);
   // (The batch's copying: the longest a frame's took, ms, over the battle; BUDGET keeps it short.)
   report.copying = await page.evaluate(() => window.__strike.pileBatchMs());
+  // (Each batched pile's slot against its own paint: none should differ.)
+  report.probe = await page.evaluate(() => window.__strike.pileProbe());
+  console.log(`pileShots: probe ${report.probe.length} differ ${JSON.stringify(report.probe.slice(0, 12))}`);
   console.log(`pileShots: copying ${JSON.stringify(report.copying)}`);
   await context.close();
 } finally {

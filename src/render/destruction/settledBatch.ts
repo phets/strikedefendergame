@@ -37,6 +37,11 @@ const COPYING = { worst: 0, frames: 0 };
 let spotsNow: () => THREE.Vector3[] = () => [];
 /** The measures' read of the standing piles' middles (never play). */
 export function pileSpots(): THREE.Vector3[] { return spotsNow(); }
+/** The batched meshes whose slot's paint is not their own now (the measures' check; never play): each its face, slot,
+ * and the first values that differ. */
+let probeNow: () => { face: Face; slot: number; differs: string }[] = () => [];
+/** The measures' read of probeNow. */
+export function pileProbe(): { face: Face; slot: number; differs: string }[] { return probeNow(); }
 /** The measures' read of COPYING (never play). */
 export function pileBatchMs(): { worst: number; frames: number } { return { ...COPYING }; }
 
@@ -95,6 +100,12 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
   let isDirty = false;
   /** Each slot's pile's middle (the world's frame), for the measures' pictures (pileSpots). */
   const spotOf = new Map<number, THREE.Vector3>();
+  probeNow = () => [...entries].flatMap(([m, e]) => {
+    const p = (m.userData.paint as PaintData | undefined) ?? UNPAINTED, at = TEXELS * 4 * e.slot;
+    const own = [p.wallA.x, p.wallA.y, p.wallB.x, p.wallB.y, p.roof.x, p.roof.y, p.toWall.x, p.toWall.y, p.toRoof.x, p.toRoof.y, p.reach, -1, p.wallTint.x, p.wallTint.y, p.wallTint.z, -1, p.roofTint.x, p.roofTint.y, p.roofTint.z, -1, p.middle.x, p.middle.y, p.middle.z, -1];
+    const bad = own.flatMap((v, k) => (v !== -1 || k % 4 !== 3) && k !== 11 && Math.abs(data[at + k]! - v) > 1e-4 ? [`${k}: ${data[at + k]!.toFixed(3)} not ${v.toFixed(3)}`] : []);
+    return bad.length ? [{ face: e.face, slot: e.slot, differs: `${m.name} ${bad.slice(0, 4).join(', ')}` }] : [];
+  });
   spotsNow = () => [...spotOf].filter(([s]) => data[TEXELS * 4 * s + STANDS] === 1).map(([, c]) => c.clone());
 
   /** A new batch for `face` about `origin`, `room` vertices and `rooms` indices. */

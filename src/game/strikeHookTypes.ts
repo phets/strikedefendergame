@@ -151,6 +151,8 @@ export interface StrikeHook {
   pileBatchMs(): { worst: number; frames: number };
   /** The standing settled piles' middles (three's axes), for the pictures to look at. Never play. */
   pileSpots(): { x: number; y: number; z: number }[];
+  /** The batched piles whose slot's paint is not their own now (settledBatch.ts pileProbe). Never play. */
+  pileProbe(): { face: string; slot: number; differs: string }[];
   /** The measures' switch for C3's CPU cut (src/render/core/cpuCut.ts; tools/cpuCut.mjs): off does the frame's work as
    * before C3. Never play. */
   setCpuCut(on: boolean): void;
