@@ -71,11 +71,12 @@ export interface FrontRules {
 /** A front mission's own figures (its file's `front`): the strip's axis from the middle of our edge to the middle of
  * the far edge (m, the area's frame); how many stretches cut it across and each one's width, m; our line at the start
  * (its tanks' type, how many a stretch, how far along the axis, m) and our platoons' schedule (the first at `first`
- * s, then one every `every` s, of `tanks` tanks; none when absent); and the enemy's line (its type, how many a
+ * s, then one every `every` s, of `tanks` tanks, each starting `ahead` m along our road, already on its way, 0 when
+ * absent; none when absent); and the enemy's line (its type, how many a
  * stretch, the gap between the two lines, m). */
 export interface FrontPlan {
   from: [number, number]; to: [number, number]; stretches: number; width: number;
-  ours: { type: string; each: number; at: number; arrive?: { first: number; every: number; tanks: number } };
+  ours: { type: string; each: number; at: number; arrive?: { first: number; every: number; tanks: number; ahead?: number } };
   theirs: { type: string; each: number; gap: number };
 }
 
@@ -379,7 +380,7 @@ function sendPlatoon(s: Battle, b: Balance, f: FrontSpec, front: FrontState): vo
   const a = f.ours.arrive, road = s.routes[0];
   if (!a || !road || s.time < front.nextPlatoon) return;
   const p = placeAlong(road, road.length), hp = b.types[f.ours.type]?.hp ?? 100;
-  for (let j = 0; j < a.tanks; j++) front.ours.push({ id: `p${front.platoons}-${j}`, x: p.x, y: p.y, heading: p.heading + Math.PI, hp, reloadAt: 0, stretch: -1, across: 0, behind: 0, isMoving: true, hurtByOwn: false, along: -j * b.column.gap });
+  for (let j = 0; j < a.tanks; j++) front.ours.push({ id: `p${front.platoons}-${j}`, x: p.x, y: p.y, heading: p.heading + Math.PI, hp, reloadAt: 0, stretch: -1, across: 0, behind: 0, isMoving: true, hurtByOwn: false, along: (a.ahead ?? 0) - j * b.column.gap });
   front.platoons++;
   front.nextPlatoon += a.every;
 }

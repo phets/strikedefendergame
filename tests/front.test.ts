@@ -105,16 +105,17 @@ describe('the front mission’s two lines at the start', () => {
 });
 
 describe('the two lines’ fight', () => {
-  it('trades shot for shot: three against three standing, a tank lost a side about every minute, together on one enemy', () => {
+  it('trades shot for shot: three against three standing, a tank lost a side in the second minute, together on one enemy', () => {
     const s = alone(start().battle), b = start().balance, left = () => [s.front!.ours.filter(t => t.stretch === 2 && t.hp > 0).length, lineTanks(s, 2).filter(v => v.hp > 0).length];
     runFor(s, b, 20);
     // (A stretch's tanks fire together at one enemy: one tank hurt on each side, the others whole.)
     expect(s.front!.ours.filter(t => t.stretch === 2 && t.hp < 100).length).toBe(1);
     expect(lineTanks(s, 2).filter(v => v.hp < 100).length).toBe(1);
+    // (A calm opening: nobody lost in the first minute, a tank a side by the second.)
     runFor(s, b, 40);
-    expect(left()).toEqual([2, 2]);
+    expect(left()).toEqual([3, 3]);
     runFor(s, b, 60);
-    expect(left()).toEqual([1, 1]);
+    expect(left()).toEqual([2, 2]);
     // A tank knocked out stays where it fell, the enemy's paid for, and every shot kept its two ends for the picture.
     expect(s.front!.ours.length).toBe(f.stretches * f.ours.each);
     expect(s.kills).toBeGreaterThan(0);
@@ -122,10 +123,10 @@ describe('the two lines’ fight', () => {
     for (const q of s.unitShots) { expect(q.from).toBeDefined(); expect(q.to).toBeDefined(); }
   });
 
-  it('takes half a shot standing, a whole one driving', () => {
+  it('takes a share of a shot standing, a whole one driving', () => {
     const still = alone(start().battle), b = start().balance;
     runFor(still, b, 20);
-    for (const t of still.front!.ours) expect((100 - t.hp) % (f.fire.damage * f.fire.standing)).toBe(0);
+    for (const t of still.front!.ours) { const shots = (100 - t.hp) / (f.fire.damage * f.fire.standing); expect(shots).toBeCloseTo(Math.round(shots), 6); }
     expect(still.front!.ours.some(t => (100 - t.hp) % f.fire.damage > 0)).toBe(true);
     // Stretch 2's enemy gone but one: our three drive after their line under its fire.
     const s = alone(start().battle);
@@ -173,10 +174,10 @@ describe('the two lines’ fight', () => {
 describe('the fight left alone', () => {
   const alive = (s: Battle, but = -1) => [s.front!.ours.filter(t => t.hp > 0 && t.stretch !== but).length, lineTanks(s).filter(v => v.hp > 0).length];
 
-  it('lasts minutes: two thirds of each side stand at one minute, ours still fight at two', () => {
+  it('lasts minutes: nobody is lost in the first minute, ours still fight at two', () => {
     const { battle: s, balance: b } = start();
     runFor(s, b, 60);
-    expect(alive(s)).toEqual([10, 10]);
+    expect(alive(s)).toEqual([15, 15]);
     runFor(s, b, 60);
     expect(alive(s)[0]).toBeGreaterThanOrEqual(4);
   });
@@ -283,7 +284,7 @@ describe('the arrivals', () => {
     expect(new Set(platoon.map(t => t.across)).size).toBe(a.tanks);
     // In its line, the platoon counts: the stretch goes forward.
     expect(s.front!.line[0]).toBeGreaterThan(f.ours.at);
-    expect(s.front!.platoons).toBe(2);
+    expect(s.front!.platoons).toBe(1 + Math.floor((a.first + 201 - a.first) / a.every));
   });
 });
 
