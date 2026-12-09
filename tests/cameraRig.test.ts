@@ -21,35 +21,31 @@ describe('the camera rig', () => {
     rig.jumpTo(shot(0, 2, 3));
     const along: number[] = [], then = vi.fn();
     rig.moveTo(shot(1, 3, 3, 30), 2, u => along.push(u), then);
-    now = 1; rig.place(true, true); rig.arriveIfDone();
+    now = 1; rig.place(); rig.arriveIfDone();
     expect(camera.position.x).toBeCloseTo(0.5, 12);
     expect(camera.fov).toBeCloseTo(35, 12);
     expect(then).not.toHaveBeenCalled();
-    now = 2; rig.place(true, true); rig.arriveIfDone(); rig.arriveIfDone();
+    now = 2; rig.place(); rig.arriveIfDone(); rig.arriveIfDone();
     expect(camera.position.toArray()).toEqual([1, 3, 3]);
     expect(rig.look.toArray()).toEqual([1, 0.9, 1]);
     expect(along).toEqual([0.5, 1]);
     expect(then).toHaveBeenCalledTimes(1);
   });
-  it('drifts only once arrived and not busy, more in the room than over the table', () => {
+  it('stands still once arrived: no drift with the clock', () => {
     let now = 0;
     const camera = new THREE.PerspectiveCamera(), rig = createCameraRig(camera, shot(0, 2, 3), () => now);
     rig.jumpTo(shot(0, 2, 3));
-    now = 3;
-    rig.place(true, true);
-    expect(camera.position.x).toBe(0);
-    rig.place(false, true);
-    const table = camera.position.x;
-    rig.place(false, false);
-    expect(table).toBeCloseTo(Math.sin(3 * 0.31) * 0.012, 12);
-    expect(camera.position.x).toBeCloseTo(Math.sin(3 * 0.31) * 0.03, 12);
+    for (now = 3; now < 60; now += 0.7) {
+      rig.place();
+      expect(camera.position.toArray()).toEqual([0, 2, 3]);
+    }
   });
   it('holds the near plane between its bounds, and drops its callbacks', () => {
     let now = 0;
     const camera = new THREE.PerspectiveCamera(), rig = createCameraRig(camera, shot(0, 50, 3), () => now);
-    rig.jumpTo(shot(0, 50, 3)); rig.place(true, true);
+    rig.jumpTo(shot(0, 50, 3)); rig.place();
     expect(camera.near).toBe(NEAR_PLANE.most);
-    rig.jumpTo(shot(0, 0.5, 3)); rig.place(true, true);
+    rig.jumpTo(shot(0, 0.5, 3)); rig.place();
     expect(camera.near).toBe(NEAR_PLANE.least);
     const then = vi.fn();
     rig.moveTo(shot(1, 1, 1), 1, undefined, then);

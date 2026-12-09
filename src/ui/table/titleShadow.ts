@@ -13,17 +13,20 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { Fn, cross, dot, float, lightPosition, mix, positionWorld, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { Fn, cross, dot, float, mix, positionWorld, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { TYPEFACE } from './tableArt';
 import { TABLE } from './tableScene';
 
 /** Where the cut-out hangs, by its shadow on the table (m): the half width of its far edge's shadow, the far and the
  * near edges' z, and the cut-out's height over the floor. */
 const PLACE = { hwM: 1.05, zFarM: -0.88, zNearM: -0.27, yM: 2.3 } as const;
+/** The point of the cut-out on the lamp's line as it moves (shares of its width and depth): in "POINT", so the giant
+ * shadow of its arrival puts a letter, not the gap between the lines, over the row. */
+const ANCHOR = { u: 0.33, v: 0.36 } as const;
 /** The shadow: its darkness at its heart (a light one), and the picture's width, px. */
 const SHADE = { dark: 0.5, px: 2400 } as const;
 /** The three blurs, px of the picture: in focus (soft-edged even so), half-way, out of focus. */
-const BLUR_PX = [9, 18, 40] as const;
+const BLUR_PX = [9, 14, 24] as const;
 /** The title's lines: the name filling the width at the top, the year small under it with a rule each side; their
  * middles (shares of the height), widths (shares of the width) and letter spacing (shares of the size). */
 const LINES = { name: { text: 'POINT ALPHA', y: 0.36, w: 0.92, track: 0.05 }, year: { text: '1985', y: 0.8, w: 0.22, track: 0.3 }, rule: { w: 0.24, gap: 0.04, px: 8 } } as const;
@@ -94,12 +97,12 @@ export interface TitleShadow { set(f: number, sharpness: number, dark: number): 
 /** Puts the title's shadow into `lamp`'s light (the lamp at its rest at `lamp.position`). */
 export function castTitle(lamp: THREE.SpotLight): TitleShadow {
   const rest = cutOutOf(lamp.position), restLamp = lamp.position.clone(), { U: u, V: v } = rest;
-  // (The cut-out's middle from the lamp at rest, and its corner from its middle: it keeps its size as it moves.)
-  const middleOff = rest.O.clone().addScaledVector(u, 0.5).addScaledVector(v, 0.5).sub(restLamp), corner = u.clone().add(v).multiplyScalar(-0.5);
+  // (The cut-out's anchor from the lamp at rest, and its corner from its anchor: it keeps its size as it moves.)
+  const corner = u.clone().multiplyScalar(-ANCHOR.u).addScaledVector(v, -ANCHOR.v), anchorOff = rest.O.clone().sub(corner).sub(restLamp);
   const w = SHADE.px, h = Math.round((w * v.length()) / u.length());
   const map = new THREE.CanvasTexture(titlePicture(w, h));
   map.colorSpace = THREE.NoColorSpace;
-  const sharp = uniform(0), shown = uniform(0), O = uniform(rest.O.clone()), U = uniform(u), V = uniform(v), at = lightPosition(lamp);
+  const sharp = uniform(0), shown = uniform(0), O = uniform(rest.O.clone()), U = uniform(u), V = uniform(v), at = uniform(restLamp);
   // (three's spot light multiplies its colour by a colorNode called with the light's own projection; read here by the
   // world place instead. Not in the typings.)
   (lamp as unknown as { colorNode: unknown }).colorNode = Fn(() => {
@@ -114,10 +117,9 @@ export function castTitle(lamp: THREE.SpotLight): TitleShadow {
     set(f, s, k) {
       sharp.value = s; shown.value = f > 0 ? k : 0;
       if (f <= 0) return;
-      // (Its middle on the line from the lamp through its rest, f of the way, its size kept: its shadow 1/f its rest
-      // size. Near the lamp it hangs from it, swaying with it, so its giant shadow keeps still; at rest it hangs where
-      // it always has.)
-      O.value.copy(restLamp).lerp(lamp.position, 1 - f).addScaledVector(middleOff, f).add(corner);
+      // (Its anchor on the line from the lamp's rest through its rest, f of the way, its size kept: its shadow 1/f its
+      // rest size. Cast from the lamp's rest, not its sway: the title never swings (the owner, 2026-12-09).)
+      O.value.copy(restLamp).addScaledVector(anchorOff, f).add(corner);
     },
   };
 }

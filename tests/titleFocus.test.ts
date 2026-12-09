@@ -5,7 +5,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { arrivalAt, CUT_OUT, leavingAt, TITLE_ARRIVE, titleLook, titleMotion, titlePullOf } from '../src/ui/table/titleFocus';
+import { arrivalAt, CUT_OUT, leavingAt, TITLE_ARRIVE, TITLE_LEAVE, titleLook, titleMotion, titlePullOf } from '../src/ui/table/titleFocus';
 
 const end = TITLE_ARRIVE.delayS + TITLE_ARRIVE.s;
 
@@ -14,8 +14,10 @@ describe('the arrival', () => {
     expect(arrivalAt(10, 10, true)).toBe(CUT_OUT.fromF);
     expect(1 / CUT_OUT.fromF).toBeGreaterThanOrEqual(20);
     expect(arrivalAt(10 + TITLE_ARRIVE.delayS, 10, true)).toBeCloseTo(CUT_OUT.fromF, 12);
-    expect(arrivalAt(10 + end, 10, true)).toBe(1);
-    expect(arrivalAt(10 + end + 60, 10, true)).toBe(1);
+    expect(arrivalAt(10 + end, 10, true)).toBeCloseTo(1, 12);
+    expect(arrivalAt(10 + end + 60, 10, true)).toBeCloseTo(1, 12);
+    // (Evenly to the eye: half way, the shadow the square root of its first size, 5 times its rest.)
+    expect(1 / arrivalAt(10 + TITLE_ARRIVE.delayS + TITLE_ARRIVE.s / 2, 10, true)).toBeCloseTo(Math.sqrt(1 / CUT_OUT.fromF), 9);
   });
   it('eases, never going back, in some two to two and a half seconds', () => {
     for (let k = 1; k <= 100; k++) expect(arrivalAt((k / 100) * end, 0, true)).toBeGreaterThanOrEqual(arrivalAt(((k - 1) / 100) * end, 0, true));
@@ -41,7 +43,7 @@ describe('the shadow\'s look', () => {
   it('is sharp and whole at rest, the widest blur and faint at the lamp, nothing behind it', () => {
     expect(titleLook(1)).toEqual({ sharpness: 1, dark: 1 });
     expect(titleLook(CUT_OUT.fromF).sharpness).toBe(0);
-    expect(titleLook(CUT_OUT.fromF).dark).toBeLessThan(0.5);
+    expect(titleLook(CUT_OUT.fromF).dark).toBeLessThan(0.9);
     expect(titleLook(0)).toEqual({ sharpness: 0, dark: 0 });
     expect(titleLook(-0.05)).toEqual({ sharpness: 0, dark: 0 });
   });
@@ -70,14 +72,17 @@ describe('the cut-out over time', () => {
     expect(m.fromS()).toBeNull();
     expect(m.at(5, 0)).toBe(CUT_OUT.fromF);
     expect(m.fromS()).toBe(5);
-    expect(m.at(5 + end, 0)).toBe(1);
+    expect(m.at(5 + end, 0)).toBeCloseTo(1, 12);
   });
   it('leaves with the trip, stays behind the light on the way back, and arrives again on the bare chooser', () => {
     const m = titleMotion(true);
     m.at(0, 0);
-    expect(m.at(end, 0)).toBe(1);
-    expect(m.at(10, 0.5)).toBeCloseTo(leavingAt(0.5, 1), 12);
-    expect(m.at(11, 1)).toBeCloseTo(CUT_OUT.pastF, 12);
+    expect(m.at(end, 0)).toBeCloseTo(1, 12);
+    expect(m.at(10, TITLE_LEAVE.share / 2)).toBeCloseTo(leavingAt(0.5, 1), 9);
+    // (Behind the light by half the trip, before the rising map covers it.)
+    expect(m.at(11, TITLE_LEAVE.share)).toBeCloseTo(CUT_OUT.pastF, 9);
+    expect(TITLE_LEAVE.share).toBeLessThanOrEqual(0.5);
+    expect(m.at(11.5, 1)).toBeCloseTo(CUT_OUT.pastF, 9);
     // (The map sinking: the trip's progress coming back down, the cut-out still behind the light.)
     expect(m.at(12, 0.5)).toBeCloseTo(CUT_OUT.pastF, 12);
     expect(m.at(13, 0)).toBe(CUT_OUT.fromF);
@@ -87,7 +92,7 @@ describe('the cut-out over time', () => {
     const m = titleMotion(true);
     m.at(0, 0);
     const mid = arrivalAt(1, 0, true);
-    expect(m.at(1, 0.001)).toBeCloseTo(leavingAt(0.001, mid), 12);
+    expect(m.at(1, 0.001)).toBeCloseTo(leavingAt(0.001 / TITLE_LEAVE.share, mid), 12);
   });
   it('is at rest at once with the arrival off, and still leaves', () => {
     const m = titleMotion(false);

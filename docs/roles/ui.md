@@ -45,13 +45,15 @@ The owner's pick of the title mock-ups ("T4 layout and font but larger, lighter,
   focus", then smaller and into focus, and bigger again until "the object creating it has moved behind the light").
   It travels on the line from the lamp through its rest; its place `f` is its share of the rest distance, its shadow
   1/f its rest size. **Arrival** (`TITLE_ARRIVE`, 2.2 s after 0.2 s, eased) each time the chooser is bare, the page's
-  first and back from a table: from `CUT_OUT.fromF` 0.04 (the shadow 25 times its rest, all penumbra, faint) down to
-  rest. **Leaving** over the trip (`room.away(t)`, the trip's progress, 1.5 s): straight up from wherever it was to
-  `pastF` -0.1, behind the light at 0.91 of the trip, the shadow gone; it stays there while the map sinks back.
+  first and back from a table: from `CUT_OUT.fromF` 0.04 (the shadow 25 times its rest, all penumbra) down to rest,
+  the line through `ANCHOR` (in "POINT") so a giant letter, not a gap, lies over the row. **Leaving** over the trip's first half (`room.away(t)`, the trip's progress; `TITLE_LEAVE.share`, before the
+  rising map, lit by its own lights, covers it): straight up from wherever it was to `pastF` -0.1, behind the light, the shadow gone; it stays there while the map sinks back.
   `?titleFocus=off`: at rest at once (it still leaves). The penumbra is the picture's three blurs in its red, green
-  and blue (`BLUR_PX` 9, 18, 40 px of 2400), read on the moved plane so the blur grows with the projection; one texture
-  read a lit pixel, three vector uniforms set a frame. Near the lamp the cut-out sways with it, so the giant shadow
-  keeps still.
+  and blue (`BLUR_PX` 9, 14, 24 px of 2400: the projection adds the rest), read on the moved plane so the blur grows with the projection; one texture
+  read a lit pixel, one vector uniform set a frame. Cast from the lamp's rest point, never its sway: the title never
+  swings (the owner, 2026-12-09); the arrival's ease (smoother step, in the size's logarithm) never overshoots.
+- **The camera stands still** (the owner, 2026-12-09, "constantly bobbing ... stop that"): `cameraRig` has no drift;
+  it moves only on a move (a trip, the overview, a sign's zoom, a dive).
 - **The row is lower:** `chooserShot` moves the camera on by `CHOOSER_DROP_M` (0.25 m).
 - **Hook and shots:** `__table.titleFrom()` (the last arrival's start on the screen's clock); `tools/titleShots.mjs
   <out>` (the arrival and the leaving on a held clock, the frame times half way through the arrival and at rest, the
@@ -295,7 +297,7 @@ function into files of their own in `src/ui/table/`, as pure refactors (shots ma
   `tableChain.ts` (`buildChain`: the room's pass, the haze, the world laid in, GTAO, the tree's focus, grade, FXAA).
 - `tableHook.ts`: `window.__table`'s type (every member the tools read, typed: no casts left), the `Window`
   declarations of `__table`, `__tableLaidAt` and `__tableShownAt`, and the rehearsed trips (`tripsOf`).
-- `cameraRig.ts` (the eased moves, drift, near plane, along/then callbacks) and `hitLayer.ts` (the buttons over the
+- `cameraRig.ts` (the eased moves, near plane, along/then callbacks) and `hitLayer.ts` (the buttons over the
   picture, placed each frame).
 - `tableDive.ts`: the dive's and the way back's curves (`diveStep`, `riseStep`, written into one object a frame).
 

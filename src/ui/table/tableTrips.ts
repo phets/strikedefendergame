@@ -74,7 +74,7 @@ export function createTableTrips(p: TableParts) {
       LAMP_SHARE.value = diving.lamp;
       TABLE_BLUR.value = diving.blurPx;
     }, () => {
-      p.rig.place(st.busy, st.view === 'table');
+      p.rig.place();
       done({ mission: id, camera: { ...f.camera!, at: { ...f.camera!.at } }, fov: BATTLE_FOV, lastFrame: p.rd.drawLastFrame() });
     });
   });
