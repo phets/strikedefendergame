@@ -6,7 +6,10 @@
  */
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LANDMARK_BAKES, fallOf } from '../../src/render/destruction/landmarkBakes';
+import * as THREE from 'three/webgpu';
+import { LANDMARK_BAKES, fallOf, playBaked, standBaked, type BakedFall } from '../../src/render/destruction/landmarkBakes';
+import { boneClip } from '../../src/render/destruction/boneClip';
+import { holdStill } from '../../src/render/core/stillMatrices';
 
 describe('landmark bakes', () => {
   it("name 3D Models' eleven bakes, every one in the assets the packer copies: every summit building its own collapse", () => {
@@ -50,5 +53,28 @@ describe('landmarks over the buildings the village leaves out', () => {
     expect(church.visible).toBe(false);
     falls.stand();
     expect(church.visible).toBe(true);
+  });
+
+  it('hold a fall waiting under the ground still, let it move while it falls, and hold it again when it stands back', () => {
+    // (A bone the clip lifts 1 m over 2 s, held still under the ground as made() leaves it.)
+    const root = new THREE.Group(), bone = new THREE.Bone();
+    bone.name = 'b'; root.add(bone); root.position.y = -500;
+    const clip = new THREE.AnimationClip('collapse', 2, [new THREE.VectorKeyframeTrack('b.position', [0, 2], [0, 0, 0, 0, 1, 0])]);
+    holdStill(root);
+    const fall: BakedFall = { root, clip: boneClip(root, clip), duration: 2, isSettled: false, isHeld: true, gltf: {} as never, core: new THREE.MeshBasicNodeMaterial() };
+    const house = new THREE.Object3D();
+    house.position.set(10, 0, 20);
+    playBaked(fall, house, 1);
+    expect(fall.isHeld).toBe(false);
+    expect(root.matrixAutoUpdate && bone.matrixAutoUpdate).toBe(true);
+    root.updateMatrixWorld(true);
+    expect(new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld).toArray()).toEqual([10, 0.5, 20]);
+    standBaked(fall, new THREE.Group(), null);
+    expect(fall.isHeld).toBe(true);
+    expect(root.matrixAutoUpdate || bone.matrixAutoUpdate).toBe(false);
+    // (Its matrix composed where it stands back: under the ground, unfallen.)
+    root.updateMatrixWorld(true);
+    expect(new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld).y).toBeLessThan(-100);
+    expect(bone.position.y).toBe(0);
   });
 });

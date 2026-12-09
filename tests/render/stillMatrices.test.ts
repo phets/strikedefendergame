@@ -88,6 +88,28 @@ describe('still matrices', () => {
     expect(matrixCensus(root)).toEqual({ objects: 3, autoMatrix: 0 });
   });
 
+  it("leaves a settled pile's bone trees out of the walks (hidden, its world matrix left), its mesh drawn", () => {
+    // (A bone tree of two, the mesh beside it: the tree hidden and out of the matrix walk; a tree holding the mesh kept.)
+    const root = new THREE.Group(), bone = new THREE.Bone(), tip = new THREE.Bone(), geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+    geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(12).fill(0), 4));
+    geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4));
+    const skinned = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicNodeMaterial());
+    bone.add(tip);
+    root.add(bone, skinned);
+    skinned.bind(new THREE.Skeleton([bone, tip]));
+    settle(root);
+    const still = root.children.find(o => (o as THREE.Mesh).isMesh)!;
+    expect(bone.visible).toBe(false);
+    expect(bone.matrixWorldAutoUpdate).toBe(false);
+    expect(still.visible).toBe(true);
+    // (A mesh under its own bone (a glTF's way): that tree kept, drawn.)
+    const r2 = new THREE.Group(), b2 = new THREE.Bone(), s2 = new THREE.SkinnedMesh(geometry.clone(), new THREE.MeshBasicNodeMaterial());
+    r2.add(b2); b2.add(s2); s2.bind(new THREE.Skeleton([b2]));
+    settle(r2);
+    expect(b2.visible).toBe(true);
+  });
+
   it('moves a held bone where a fall poses it, and leaves it there between poses', () => {
     const root = new THREE.Group(), bone = new THREE.Bone();
     bone.name = 'piece';

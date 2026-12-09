@@ -15,7 +15,7 @@ import type { HeapPool } from './heapPool';
 import type { BoneClip } from './boneClip';
 import type { StagedTimes } from './stagedFalls';
 
-/** (For the measures: `?collapseOff=load,pool,pieces,dust,cover,heap,settle,warm,shadow,anim` leaves those parts out, one cost told from another;
+/** (For the measures: `?collapseOff=load,pool,pieces,dust,cover,heap,settle,warm,shadow,anim,walks` leaves those parts out, one cost told from another;
  * `?collapseTiming` logs each bake's preparation.) */
 export const TIMING = new URLSearchParams(globalThis.location?.search ?? '').has('collapseTiming');
 export const OFF = new Set((new URLSearchParams(globalThis.location?.search ?? '').get('collapseOff') ?? '').split(',').filter(Boolean));

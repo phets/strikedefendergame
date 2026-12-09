@@ -16,7 +16,7 @@ import { sideOf, stagedClipAt, type StagedBakes } from './stagedFalls';
 import { prepareFrom, type Bakes } from './collapseBakes';
 import { paintDown, stand, type Jobs } from './collapsePieces';
 import { OFF, type CollapseLook, type Down, type Piece } from './collapseShared';
-import { settledMesh } from './settle';
+import { boneTreesOf, settledMesh } from './settle';
 import { holdOne } from '../core/stillMatrices';
 
 /** The staged bakes' fire points: each its size, m, and whether it smoulders from damaged on (else it burns only once
@@ -95,8 +95,7 @@ function park(p: Piece): void {
     m.visible = false;
     return [s];
   });
-  const holds = (o: THREE.Object3D) => skinned.some(m => { for (let a: THREE.Object3D | null = m; a; a = a.parent) if (a === o) return true; return false; });
-  const bones = [...new Set(skinned.flatMap(m => m.skeleton.bones.map(b => { let r: THREE.Object3D = b; while (r.parent && (r.parent as THREE.Bone).isBone) r = r.parent; return r; })))].filter(r => !holds(r));
+  const bones = boneTreesOf(skinned);
   for (const b of bones) { b.visible = false; b.matrixWorldAutoUpdate = false; }
   PARKED.set(p, { still, skinned, bones });
 }
