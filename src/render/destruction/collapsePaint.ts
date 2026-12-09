@@ -64,8 +64,9 @@ const CHAR = { colour: [0.05, 0.04, 0.032], glow: [1, 0.35, 0.08], bright: 6 } a
 /** The bakes' cut faces charred: near black-brown in a grain (streaked along the timbers, patchy on the masonry), its
  * embers glowing while the house burns (the mesh's own PaintData.heat, as the painter reads it; none: cold). One
  * material for every fallen house. */
-export function charredCore(): THREE.Material {
-  const heat = uniform(0).onObjectUpdate(({ object }) => (object?.userData.paint as PaintData | undefined)?.heat ?? 0);
+export function charredCore(heatOf?: THREE.Node<'float'>): THREE.Material {
+  // (The mesh's own heat as it draws; or `heatOf`'s, a merged pile's per vertex: settledBatch.ts.)
+  const heat = heatOf ?? uniform(0).onObjectUpdate(({ object }) => (object?.userData.paint as PaintData | undefined)?.heat ?? 0);
   const grain = mx_noise_float(positionWorld.mul(vec3(0.6, 3.2, 0.6))).mul(0.5).add(0.5), patches = mx_noise_float(positionWorld.mul(0.45)).mul(0.5).add(0.5);
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
   material.colorNode = vec3(...CHAR.colour).mul(grain.mul(0.7).add(0.5)).mul(patches.mul(0.6).add(0.7));
@@ -77,8 +78,8 @@ export function charredCore(): THREE.Material {
 /** A staged bake's insides (its `inside` material: the walls' inner sides and the roof's undersides on roof_felt, the
  * attic floor and battens on wall_planks_rough) charred: the sheet's own grain at that place (`albedo`), darkened to
  * soot, its embers glowing while the house burns, as charredCore's. One material for every fallen house. */
-export function charredInside(albedo: THREE.Texture): THREE.Material {
-  const heat = uniform(0).onObjectUpdate(({ object }) => (object?.userData.paint as PaintData | undefined)?.heat ?? 0);
+export function charredInside(albedo: THREE.Texture, heatOf?: THREE.Node<'float'>): THREE.Material {
+  const heat = heatOf ?? uniform(0).onObjectUpdate(({ object }) => (object?.userData.paint as PaintData | undefined)?.heat ?? 0);
   const grain = texture(albedo, uv()).rgb, patches = mx_noise_float(positionWorld.mul(0.6)).mul(0.5).add(0.5);
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
   material.colorNode = grain.mul(INSIDE.dark).mul(patches.mul(0.5).add(0.75)).add(vec3(...CHAR.colour).mul(0.5));
@@ -103,7 +104,17 @@ export function painter(t: TrimTextures, trim: Trim): Painter {
   const none = dataFor({ wallA: NONE, wallB: NONE, roof: NONE }, null, new THREE.Vector3(), 1);
   // (Each value the drawn mesh's own: read from its userData.paint as it draws.)
   const of = <K extends keyof PaintData>(key: K) => uniform(none[key] as never).onObjectUpdate(({ object }) => ((object?.userData.paint as PaintData | undefined) ?? none)[key] as never);
-  const u = { wallA: of('wallA'), wallB: of('wallB'), roof: of('roof'), toWall: of('toWall'), toRoof: of('toRoof'), wallTint: of('wallTint'), roofTint: of('roofTint'), middle: of('middle'), reach: of('reach'), heat: of('heat') } as unknown as Record<'wallA' | 'wallB' | 'roof' | 'toWall' | 'toRoof', THREE.Node<'vec2'> & { x: THREE.Node<'float'>; y: THREE.Node<'float'> }> & Record<'wallTint' | 'roofTint', THREE.Node<'vec3'>> & { middle: THREE.Node<'vec3'> & { xz: THREE.Node<'vec2'> }; reach: THREE.Node<'float'>; heat: THREE.Node<'float'> };
+  const u = { wallA: of('wallA'), wallB: of('wallB'), roof: of('roof'), toWall: of('toWall'), toRoof: of('toRoof'), wallTint: of('wallTint'), roofTint: of('roofTint'), middle: of('middle'), reach: of('reach') } as unknown as PaintNodes;
+  return { material: paintedMaterial(t, u), dataFor };
+}
+
+/** A fallen house's paint as shader values: from the drawn mesh's own (painter's uniforms) or a merged pile's vertices
+ * (settledBatch.ts). */
+export type PaintNodes = Record<'wallA' | 'wallB' | 'roof' | 'toWall' | 'toRoof', THREE.Node<'vec2'> & { x: THREE.Node<'float'>; y: THREE.Node<'float'> }> & Record<'wallTint' | 'roofTint', THREE.Node<'vec3'>> & { middle: THREE.Node<'vec3'> & { xz: THREE.Node<'vec2'> }; reach: THREE.Node<'float'> };
+
+/** The fallen houses' faces' material on trim sheet `t`, its paint read from `u` (the painter's, and a merged pile's:
+ * the same look). */
+export function paintedMaterial(t: TrimTextures, u: PaintNodes): THREE.MeshStandardNodeMaterial {
   const v = uv().y, inBand = (b: typeof u.roof) => v.greaterThanEqual(b.x).and(v.lessThanEqual(b.y));
   const onto = (b: typeof u.roof, to: typeof u.roof) => to.x.add(v.sub(b.x).div(b.y.sub(b.x).max(1e-6)).mul(to.y.sub(to.x)));
   const isWallA = inBand(u.wallA), isWallB = inBand(u.wallB), isRoof = inBand(u.roof);
@@ -116,5 +127,5 @@ export function painter(t: TrimTextures, trim: Trim): Painter {
   material.colorNode = px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a)).mul(soot);
   material.roughnessNode = texture(t.orm, moved).g.clamp(0.3, 1);
   material.normalNode = normalMap(texture(t.normal, moved));
-  return { material, dataFor };
+  return material;
 }

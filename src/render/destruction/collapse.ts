@@ -19,6 +19,7 @@ import type { LoosePuff } from '../units/smokeTypes';
 import type { FallenPose } from '../view';
 import { createHeapPool } from './heapPool';
 import { settle } from './settle';
+import { createSettledBatch, type Face } from './settledBatch';
 import { holdOne } from '../core/stillMatrices';
 import { pose } from './boneClip';
 import type { StagePose } from '../../contract/snapshot';
@@ -47,7 +48,7 @@ export interface HouseCollapses { group: THREE.Group; /** Each frame: the snapsh
 export function collapseLook(t: TrimTextures, trim?: Trim, kit?: readonly THREE.BufferGeometry[]): CollapseLook {
   const house = new THREE.MeshStandardNodeMaterial({ map: t.albedo, normalMap: t.normal, roughnessMap: t.orm, aoMap: t.orm, metalness: 0, side: THREE.DoubleSide });
   const core = charredCore(), inside = charredInside(t.albedo);
-  return { house, core, inside, albedo: t.albedo, ...(trim ? { trim, paint: painter(t, trim) } : {}), ...(kit ? { kit } : {}) };
+  return { house, core, inside, albedo: t.albedo, textures: t, ...(trim ? { trim, paint: painter(t, trim) } : {}), ...(kit ? { kit } : {}) };
 }
 
 /** The collapses from the archetypes' bakes under `dir` (`<archetype>_<variant>.glb`), drawn in `look`; `houseOf` the
@@ -69,6 +70,22 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
   const rubble = look.kit && look.albedo ? createHeapPool(look.kit, look.albedo) : null;
   if (rubble) group.add(rubble.group);
   group.name = 'collapses';
+  // (The settled piles drawn together, a face's material for every house: settledBatch.ts. `?collapseOff=batch` draws
+  // each pile on its own, as before, to compare.)
+  const batch = look.textures && look.paint && !OFF.has('batch') ? createSettledBatch(look.textures) : null, batched = new WeakSet<Piece>();
+  if (batch) group.add(batch.group);
+  const faceOf = (m: THREE.Mesh): Face | null => (m.material === look.paint?.material ? 'house' : m.material === look.core ? 'core' : m.material === look.inside ? 'inside' : null);
+  /** Down `down`'s settled pieces not yet in the batch put in it (their meshes on the batch's faces). */
+  const batchSettled = (down: Down) => {
+    if (!batch) return;
+    for (const p of down.pieces) {
+      if (!p.isSettled || !p.root || batched.has(p)) continue;
+      batched.add(p);
+      p.root.traverse(o => { const m = o as THREE.Mesh, face = m.isMesh && m.userData.isSettled ? faceOf(m) : null; if (face) batch.add(m, face, down); });
+    }
+  };
+  /** Down `down`'s meshes taken out of the batch (it is taken away). */
+  const unbatch = (down: Down) => { if (!batch) return; const meshes: THREE.Mesh[] = []; down.group.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); }); batch.remove(meshes); };
   // (The collapses' group and each building's never move: held still, so a settled pile under them is only passed over
   // by three's matrix walk: stillMatrices.ts.)
   holdOne(group);
@@ -134,9 +151,9 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       downs.set(f.index, down);
       places.push(place(f, down));
     }
-    for (const [index, down] of downs) if (!now.has(index) && !(down.staged && !down.staged.isFallen)) { hide(index, false); group.remove(down.group); freeGround(down); downs.delete(index); }
-    // (None fallen (a new battle): the pool's rooms free again.)
-    if (!downs.size) rubble?.reset();
+    for (const [index, down] of downs) if (!now.has(index) && !(down.staged && !down.staged.isFallen)) { unbatch(down); hide(index, false); group.remove(down.group); freeGround(down); downs.delete(index); }
+    // (None fallen (a new battle): the pool's rooms free again, the batch emptied.)
+    if (!downs.size) { rubble?.reset(); batch?.reset(); }
   };
   // (Each frame: the buildings staged and not fallen stood in their staged bakes from their first stage; one no longer
   // staged nor fallen (a scrub back, a new battle) stands whole again.)
@@ -197,6 +214,8 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       // (One piece whose fall is over settled into still meshes a frame: the GPU skins only what falls; past LIVE.most
       // falling at once, the farthest from the camera skip to their piles.)
       if (!OFF.has('settle')) { settleOne(downs.values()); if (eye) capLive(downs.values(), eye); }
+      // (The pieces settled now into the batch; the batch's embers as their houses' are.)
+      if (batch) { for (const down of downs.values()) if (!down.staged || down.staged.isFallen) batchSettled(down); batch.update(); }
     },
   };
 }
