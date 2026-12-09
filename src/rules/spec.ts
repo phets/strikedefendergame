@@ -13,6 +13,7 @@ import type { SmokeSpec } from './smoke';
 import type { BridgeSpec, Crossing } from './bridges';
 import type { DamBalance } from './dam';
 import type { BlastRing, BuildingsSpec, Structure } from './buildings';
+import type { FrontSpec } from './front';
 import { checkArray, checkBoolean, checkIds, checkNumber, checkObject, checkPoint, checkString, fieldsOf, throwProblems, type Problems } from './check';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
@@ -146,6 +147,9 @@ export interface Balance {
   /** The mission's dam and its flood (src/rules/dam.ts), set at its start. */
   dam?: DamBalance;
   waveRoutes?: number;
+  /** A front mission's front (src/rules/front.ts FrontSpec; its file's `front`, src/rules/mission.ts): the strip, its
+   * stretches and the two lines at the start. Absent in every other mission and in the table itself. */
+  front?: FrontSpec;
   /** The look's own figures, laid over the table where it plays (src/lookMain.ts): for now the vehicles' body. */
   look?: { column?: Partial<Balance['column']> };
 }

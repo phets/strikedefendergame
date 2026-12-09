@@ -4,7 +4,7 @@
  *
  * @module
  */
-import { CHAPTERS, MISSIONS, TREES } from '../missions';
+import { CHAPTER_OF, CHAPTERS, MISSIONS, TREES } from '../missions';
 import { positionsOf } from '../rules/spec';
 import type { Balance } from '../rules/spec';
 import type { Chapter } from '../rules/chapter';
@@ -14,8 +14,13 @@ import { withTrees } from '../rules/trees';
 import type { PositionPose } from '../contract/snapshot';
 import type { Place } from './stage';
 
-/** The chapter that holds mission `id`. */
-export const chapterOf = (id: string): Chapter | undefined => CHAPTERS.find(c => c.missions.includes(id));
+/** The chapter that holds mission `id`: one of the game's, or a trial chapter's (a folder under src/missions that
+ * outer.json does not list: its missions play from `?mission=<id>` only, off the sand table). */
+export const chapterOf = (id: string): Chapter | undefined => CHAPTER_OF[id];
+
+/** Whether chapter `c` is a trial: not one of the game's chapters (outer.json), so a play of its missions is never
+ * saved (src/game/outerLoop.ts). */
+export const isTrial = (c: Chapter): boolean => !CHAPTERS.includes(c);
 
 /** Whether two places are the same terrain (their world shared). */
 export const isSamePlace = (a: Place, b: Place) => a.area === b.area && a.patch === b.patch;

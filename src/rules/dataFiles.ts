@@ -77,6 +77,36 @@ function checkMissionDam(out: Problems, v: unknown, entries: ReadonlySet<string>
   for (const k of ['closes', 'opens']) if (checkString(out, `dam.${k}`, d[k]) && !entries.has(String(d[k]))) out.push(`dam.${k}: no entry ${String(d[k])}`);
 }
 
+/** Notes the problems of a mission's front (`v`, optional; src/rules/front.ts FrontSpec): its axis, its stretches, the
+ * two lines, the room a standing tank keeps, the fire at the line, a stretch's speed and the win's margin. */
+function checkMissionFront(out: Problems, v: unknown): void {
+  const f = checkObject(out, 'front', v, true);
+  if (!f) return;
+  for (const k of ['from', 'to']) checkPoint(out, `front.${k}`, f[k]);
+  checkNumber(out, 'front.stretches', f.stretches, 1);
+  checkNumber(out, 'front.width', f.width, Number.MIN_VALUE);
+  checkNumber(out, 'front.clear', f.clear, 0);
+  checkNumber(out, 'front.won', f.won, 0);
+  const fire = checkObject(out, 'front.fire', f.fire), move = checkObject(out, 'front.move', f.move);
+  if (fire) {
+    for (const k of ['range', 'reload']) checkNumber(out, `front.fire.${k}`, fire[k], Number.MIN_VALUE);
+    checkNumber(out, 'front.fire.damage', fire.damage, 0);
+    checkNumber(out, 'front.fire.standing', fire.standing, 0, 1);
+  }
+  if (move) {
+    checkNumber(out, 'front.move.step', move.step, 0);
+    checkNumber(out, 'front.move.max', move.max, Number.MIN_VALUE);
+    checkNumber(out, 'front.move.forest', move.forest, 0, 1);
+  }
+  for (const [side, far] of [['ours', 'at'], ['theirs', 'gap']] as const) {
+    const line = checkObject(out, `front.${side}`, f[side]);
+    if (!line) continue;
+    checkString(out, `front.${side}.type`, line.type);
+    checkNumber(out, `front.${side}.each`, line.each, 1);
+    checkNumber(out, `front.${side}.${far}`, line[far], 0);
+  }
+}
+
 /** Mission file `json` (at `path`, for the problems' message) read and checked. */
 export function loadMission(json: unknown, path: string): Mission {
   const out: Problems = [], m = checkObject(out, 'the mission', json) ?? {};
@@ -91,6 +121,7 @@ export function loadMission(json: unknown, path: string): Mission {
   checkConditions(out, m.stars);
   checkMissionPurse(out, m);
   checkMissionDam(out, m.dam, entries);
+  checkMissionFront(out, m.front);
   throwProblems(path, out);
   return json as Mission;
 }

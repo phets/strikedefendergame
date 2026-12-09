@@ -40,7 +40,8 @@ describe('the opening camera', () => {
     }
     expect(b.dist).toBeGreaterThan(a.dist);
     for (const m of Object.values(MISSIONS)) {
-      if (m.look?.camera === 'frame') continue;
+      // (A front mission's camera is over its front, not its road: src/rules/front.ts.)
+      if (m.look?.camera === 'frame' || m.front) continue;
       // A mission names its own camera only when its way in is too long for the frame, which would stand at its 2 km
       // limit with the position off the screen's edge (chapter 2's SPIT and BRIDGE).
       const area = CHAPTER_OF[m.id]?.area ?? 'pointalpha-1985', { balance: mb, battle: ms } = startMission(roadGraph(JSON.parse(readFileSync(`areas/${area}/network.json`, 'utf8')).roads), B, m);

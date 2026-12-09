@@ -37,6 +37,15 @@
         "reload": 3
       }
     },
+    "m1": {
+      "about": "Our own tank at the front (src/rules/front.ts; the owner, 2026-12-09: equal to the enemy's, one for one): the T-72's hit points and fire. Never in a column, never paid for.",
+      "hp": 100,
+      "ground": {
+        "range": 280,
+        "damage": 60,
+        "reload": 3
+      }
+    },
     "zsu234": {
       "hp": 60,
       "aa": {

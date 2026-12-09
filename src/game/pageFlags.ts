@@ -9,7 +9,7 @@
  * | `?nowatch` | app.ts | the stopwatch left out of the picture (the measures) |
  * | `?testSpeed=N` | app.ts | the checks' fast play at N instead of ×4 |
  * | `?gputime` | app.ts | GPU timestamps (in development only) |
- * | `?mission=<id>` | outerLoop.ts | the mission played (`free`: the endless battle) |
+ * | `?mission=<id>` | outerLoop.ts | the mission played (`free`: the endless battle; `front-1`: the front mission's try-out, a trial chapter's, never saved) |
  * | `?swap=<type>`, `?bmp2` | outerLoop.ts | each wave's first T-72 swapped for that type |
  *
  * @module

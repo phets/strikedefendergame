@@ -66,8 +66,9 @@ export function driveSpeed(b: Balance, v: Vehicle): number {
   return b.column.speed * (typeOf(b, v).speed ?? 1) * (pace ? Math.min(1, pace.start + ((1 - pace.start) * v.wave) / Math.max(1, pace.waves)) : 1);
 }
 
-/** Where a vehicle is (m, the area's frame) and its heading. */
-export const vehiclePlace = (s: Battle, v: Vehicle) => (v.at ? { x: v.at.x, y: v.at.y, heading: 0 } : placeAlong(s.routes[v.route]!, v.along));
+/** Where a vehicle is (m, the area's frame) and its heading (one standing `at` its place: the way it faces, north
+ * when it has none). */
+export const vehiclePlace = (s: Battle, v: Vehicle) => (v.at ? { x: v.at.x, y: v.at.y, heading: v.facing ?? 0 } : placeAlong(s.routes[v.route]!, v.along));
 
 /** Where a player can tell a vehicle will be in `dtS` s: placeAfter, or, for one in smoke (src/rules/smoke.ts), where it is
  * now. */
