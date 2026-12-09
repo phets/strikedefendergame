@@ -31,6 +31,13 @@ describe('aaReach', () => {
       for (const p of r.puffs) expect(p.z).toBeLessThanOrEqual(3 + 1500 + 1e-6);
     }
   });
+  it('gives every puff a life share inside [0, 1) (past 1 the smoke layer drew it as a white square)', () => {
+    const r = createAaReach(() => 0);
+    for (let t = 0; t < 40; t += 0.01) {
+      r.update([gun, { ...gun, id: 'v2', kind: 'missile', reach: 1250, ceiling: 3500 }], t, () => 1);
+      for (const p of r.puffs) { expect(p.f).toBeGreaterThanOrEqual(0); expect(p.f).toBeLessThan(1); }
+    }
+  });
   it('stops searching while the gun fires at an aircraft', () => {
     const r = createAaReach(() => 0);
     r.update([{ ...gun, firingAt: 'f1' }], 0.5, () => 1);
