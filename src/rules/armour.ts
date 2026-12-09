@@ -33,10 +33,11 @@ export function hitSideOf(facing: number, from: number, frontDeg = 45): HitSide 
 export const comingFrom = (travel: number) => wrap(travel + Math.PI);
 
 /** The side vehicle `v` of battle `s` is struck on by a direct hit travelling along `travel` (rad); null where the rule
- * does not apply: no `armour` in the battle's table, or a vehicle standing in a building (a nest, with no facing). */
+ * does not apply: no `armour` in the battle's table, or a vehicle standing with no facing (a nest in its building; a
+ * front's tank standing in its line has one, src/rules/front.ts). */
 function sideOnVehicle(s: Battle, v: Vehicle, travel: number): HitSide | null {
   const spec = s.cfg.armour;
-  if (!spec || v.at) return null;
+  if (!spec || (v.at && v.facing === undefined)) return null;
   return hitSideOf(vehiclePlace(s, v).heading, comingFrom(travel), spec.frontDeg);
 }
 

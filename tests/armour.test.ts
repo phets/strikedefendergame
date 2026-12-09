@@ -53,6 +53,12 @@ describe('the side-hit rule', () => {
     expect(plannedSidesOf(s, [v], NORTH, true).get(v.id)).toBe('side');
     expect(plannedSidesOf(s, [v], EAST, true).get(v.id)).toBe('front');
     expect(plannedSidesOf(s, [v], NORTH, false).size).toBe(0);
+    // A front's tank standing in its line, facing south: struck in its face from the south, in its side from the
+    // west; a nest (standing, no facing): flat.
+    const tank = { ...v, at: { x: 0, y: 0 }, facing: Math.PI }, nest = { ...v, at: { x: 0, y: 0 } };
+    expect(sideShareOn(s, tank, NORTH)).toBe(1);
+    expect(sideShareOn(s, tank, EAST)).toBe(2);
+    expect(sideShareOn(s, nest, EAST)).toBe(1);
     // No `armour` in the table: every hit flat.
     const f = parked(FLAT);
     expect(sideShareOn(f, f.vehicles[0]!, NORTH)).toBe(1);
