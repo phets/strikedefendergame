@@ -42,6 +42,7 @@ import { warmInSlices } from '../../render/core/warmUp';
 import { addHitButton, addPressBlock } from '../hitButton';
 import { CARD_BOTTOM_LEFT, placeCardOnScreen, type ScreenRect } from '../overlayPlace';
 import { movingOf, noParts, storesOf } from './unitParts';
+import { mergeLevel, scaledMaterial } from '../../render/units/mergedStores';
 import { dustRingOf, fireOf, flashCoreOf, glowOf, puffOf, smokeOf, SMOKES, trailOf } from './shelfFx';
 import { moment, show, type Slot } from './slotShow';
 import { isFxShownOf, SHELF_DRAWS, shelfDrawOf } from './shelfDraw';
@@ -71,6 +72,17 @@ function mergeModel(g: THREE.Object3D): void {
   const moving = [...parts.spin.map(q => q.o), parts.turret, parts.gun, parts.slide].filter((o): o is THREE.Object3D => !!o);
   // (A model that will not merge is drawn as it is: never a shelf left unloaded for it.)
   try { mergeStill(root, stillMeshesOf(root, [...moving, ...storesOf(g)])); } catch (e) { console.warn(`the shelf's model was left unmerged: ${String(e)}`); }
+  // Its stores one mesh a material, each scaled about its own origin by the slot (slotShow.ts: hidden, or popping back
+  // in a rearm), instead of a mesh each (a B-52's 24 bombs drew 24 times on its stand, and again for the shadows). An
+  // aircraft's only: a gun's turret and barrel move.
+  const stores = storesOf(g);
+  g.userData.storeScales = [];
+  if (!parts.turret && !parts.gun && stores.length) {
+    try {
+      const { meshes } = mergeLevel(root, stores, m => m.name.endsWith('muzzle_flash'), moving, true, true);
+      g.userData.storeScales = meshes.map(m => { const own = scaledMaterial(m.material as THREE.Material); m.material = own.material; return own.scales; });
+    } catch (e) { console.warn(`the shelf's model's stores were left unmerged: ${String(e)}`); }
+  }
 }
 
 async function readyModels(kinds: readonly AssetSpec[], renderer: THREE.WebGPURenderer, scene: THREE.Scene): Promise<Map<string, ReadyModel>> {
@@ -228,7 +240,7 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
   let open = stands.length;
   let camera: THREE.PerspectiveCamera | null = null, assets = first, isStale = true, placedW = 0, placedH = 0, away = isHudAway() ? 1 : 0;
   const rect = { left: 0, top: 0, w: 0, h: 0 };
-  const slots: Slot[] = stands.map(() => ({ id: '', unit: null, stores: [], smoke: Array.from({ length: SMOKES }, smokeOf), points: [], paint: null, isGun: false, ringKey: '', fillStep: -1, firstIn: 0, isBuilt: false, parts: noParts(), trail: trailOf(), glow: Array.from({ length: SMOKES }, glowOf), fire: fireOf(), m: moment() }));
+  const slots: Slot[] = stands.map(() => ({ id: '', unit: null, stores: [], storeScales: [], smoke: Array.from({ length: SMOKES }, smokeOf), points: [], paint: null, isGun: false, ringKey: '', fillStep: -1, firstIn: 0, isBuilt: false, parts: noParts(), trail: trailOf(), glow: Array.from({ length: SMOKES }, glowOf), fire: fireOf(), m: moment() }));
   slots.forEach((s, k) => {
     for (const t of s.smoke) { t.position.set(standX(k) - 0.02, SEAT.air + 0.06, -0.12); model.scene.add(t); }
     model.scene.add(s.trail);
@@ -279,7 +291,7 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
       const a = list[k];
       if (s.id === (a?.id ?? '')) return;
       if (s.unit) { model.scene.remove(s.unit); s.unit = null; }
-      Object.assign(s, { id: a?.id ?? '', stores: [], points: [], paint: null, ringKey: '', fillStep: -1, firstIn: 0, isBuilt: false, parts: noParts(), m: moment() });
+      Object.assign(s, { id: a?.id ?? '', stores: [], storeScales: [], points: [], paint: null, ringKey: '', fillStep: -1, firstIn: 0, isBuilt: false, parts: noParts(), m: moment() });
       const id = a ? modelOf(a) : undefined;
       if (!a) return;
       // (Its tag: the callsign the marks write, an aircraft's whole name, a battery's first word; its key number.)
@@ -298,6 +310,7 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
         s.paint = paint; s.parts = movingOf(g);
         s.unit = g; g.rotation.order = 'YXZ';
         for (const o of storesOf(g)) { s.stores.push(o); o.userData.rest = o.scale.clone(); }
+        s.storeScales = (g.userData.storeScales as number[][] | undefined) ?? [];
         // (Its smoke points, in their order: smoke_1 first.)
         s.points = []; g.traverse(o => { if (/^smoke_\d+$/.test(o.name)) s.points.push(o); });
         s.points.sort((p, q) => Number(p.name.slice(6)) - Number(q.name.slice(6))); s.points.length = Math.min(SMOKES, s.points.length);
