@@ -43,10 +43,11 @@ export function arrivalAt(nowS: number, fromS: number, isOn: boolean): number {
 export const leavingAt = (away: number, fromF: number): number => fromF - (fromF - CUT_OUT.pastF) * Math.min(1, Math.max(0, away));
 
 /** How the shadow looks with the cut-out at place `f`: how sharp (0 the widest blur, 1 in focus) and how dark (a share
- * of its rest darkness: faint near the lamp, whose light wraps round it; 0 behind the light). */
+ * of its rest darkness: half as dark again while it is giant, so its letters read through the penumbra; 0 behind the
+ * light). */
 export function titleLook(f: number): { sharpness: number; dark: number } {
   if (f <= 0) return { sharpness: 0, dark: 0 };
-  return { sharpness: Math.min(1, Math.max(0, (f - CUT_OUT.fromF) / (1 - CUT_OUT.fromF))), dark: 0.8 + 0.2 * Math.min(1, f / 0.3) };
+  return { sharpness: Math.min(1, Math.max(0, (f - CUT_OUT.fromF) / (1 - CUT_OUT.fromF))), dark: 1.5 - 0.5 * Math.min(1, f / 0.5) };
 }
 
 /** Whether the page asks for the arrival (`query`'s `titleFocus`: anything but `off`). */

@@ -50,10 +50,10 @@ The owner's pick of the title mock-ups ("T4 layout and font but larger, lighter,
   (`room.away(t)`, the trip's progress; `TITLE_LEAVE.share`, before the rising map, lit by its own lights, covers it):
   straight up from wherever it was to `pastF` -0.1, behind the light, the shadow gone; it stays there while the map
   sinks back. `?titleFocus=off`: at rest at once (it still leaves). The penumbra is the picture's three blurs in its
-  red, green and blue (`BLUR_PX` 9, 14, 24 px of 2400: the projection adds the rest), read on the moved plane so the
-  blur grows with the projection; one texture read a lit pixel, one vector uniform set a frame. Cast from the lamp's
-  rest point, never its sway: the title never swings (the owner, 2026-12-09); the arrival's ease (smoother step, in the
-  size's logarithm) never overshoots.
+  red, green and blue (`BLUR_PX` 9, 12, 16 px of 2400: the projection adds the rest; the giant shadow up to 1.5 times
+  its rest darkness, so its letters read), read on the moved plane so the blur grows with the projection; one texture
+  read a lit pixel, one vector uniform set a frame. Cast from the lamp's rest point, never its sway: the title never
+  swings (the owner, 2026-12-09); the arrival's ease (smoother step, in the size's logarithm) never overshoots.
 - **The camera stands still** (the owner, 2026-12-09, "constantly bobbing ... stop that"): `cameraRig` has no drift;
   it moves only on a move (a trip, the overview, a sign's zoom, a dive).
 - **The row is lower:** `chooserShot` moves the camera on by `CHOOSER_DROP_M` (0.25 m).

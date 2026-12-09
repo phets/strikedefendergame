@@ -26,7 +26,7 @@ const ANCHOR = { u: 0.33, v: 0.36 } as const;
 /** The shadow: its darkness at its heart (a light one), and the picture's width, px. */
 const SHADE = { dark: 0.5, px: 2400 } as const;
 /** The three blurs, px of the picture: in focus (soft-edged even so), half-way, out of focus. */
-const BLUR_PX = [9, 14, 24] as const;
+const BLUR_PX = [9, 12, 16] as const;
 /** The title's lines: the name filling the width at the top, the year small under it with a rule each side; their
  * middles (shares of the height), widths (shares of the width) and letter spacing (shares of the size). */
 const LINES = { name: { text: 'POINT ALPHA', y: 0.36, w: 0.92, track: 0.05 }, year: { text: '1985', y: 0.8, w: 0.22, track: 0.3 }, rule: { w: 0.24, gap: 0.04, px: 8 } } as const;

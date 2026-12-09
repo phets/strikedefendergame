@@ -40,18 +40,19 @@ describe('the leaving', () => {
 });
 
 describe('the shadow\'s look', () => {
-  it('is sharp and whole at rest, the widest blur and faint at the lamp, nothing behind it', () => {
+  it('is sharp and whole at rest, the widest blur and darker at the lamp, nothing behind it', () => {
     expect(titleLook(1)).toEqual({ sharpness: 1, dark: 1 });
     expect(titleLook(CUT_OUT.fromF).sharpness).toBe(0);
-    expect(titleLook(CUT_OUT.fromF).dark).toBeLessThan(0.9);
+    expect(titleLook(CUT_OUT.fromF).dark).toBeGreaterThan(1.4);
     expect(titleLook(0)).toEqual({ sharpness: 0, dark: 0 });
     expect(titleLook(-0.05)).toEqual({ sharpness: 0, dark: 0 });
   });
-  it('sharpens and darkens together as the cut-out comes down', () => {
-    for (let k = 1; k <= 50; k++) {
+  it('sharpens and eases to its rest darkness as the cut-out comes down, never darker than 1.5', () => {
+    for (let k = 2; k <= 50; k++) {
       const a = titleLook(k / 50), b = titleLook((k - 1) / 50);
       expect(a.sharpness).toBeGreaterThanOrEqual(b.sharpness);
-      expect(a.dark).toBeGreaterThanOrEqual(b.dark);
+      expect(a.dark).toBeLessThanOrEqual(b.dark);
+      expect(a.dark).toBeLessThanOrEqual(1.5);
     }
   });
 });
