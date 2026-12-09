@@ -18,7 +18,8 @@ import type { createColumnMarker } from '../ui/columnMarks';
 import { mountDropMarks, heldMarks } from '../ui/dropMarks';
 import { economySvg } from '../ui/economy';
 import { mountEdgeBand } from '../ui/edgeBand';
-import { mountFrontMarks, mountJoinTurns, mountWhiteCloths } from '../ui/frontMarks';
+import { mountFrontMarks, mountWhiteCloths } from '../ui/frontMarks';
+import { mountColumnCues } from '../ui/columnCues';
 import { frontViewOf } from '../rules/front';
 import { turnOf } from '../rules/frontArrive';
 import { placeAlong } from '../rules/road';
@@ -127,7 +128,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       if (front) {
         mountFrontMarks(view.marks, front, marksNow(), area.extent);
         // (Each enemy column still on its road that has chosen its stretch, src/rules/front.ts joins: its turn there.)
-        mountJoinTurns(view.marks, Object.keys(battle.front?.joins ?? {}).flatMap(key => {
+        mountColumnCues(view.marks, Object.keys(battle.front?.joins ?? {}).flatMap(key => {
           if (key[0] !== 'e') return [];
           const wave = Number(key.slice(1)), to = turnOf(battle, wave);
           let lead: (typeof battle.vehicles)[number] | undefined;
@@ -135,7 +136,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
           const road = lead && battle.routes[lead.route];
           if (!lead || !road || !to) return [];
           const p = placeAlong(road, lead.along);
-          return [{ from: { x: p.x, y: p.y }, heading: p.heading, to }];
+          return [{ kind: 'join' as const, from: { x: p.x, y: p.y }, heading: p.heading, to, stretch: battle.front?.joins[key] ?? 0 }];
         }));
         // (The enemy's vehicles that gave up, cut off: a white cloth over each.)
         mountWhiteCloths(view.marks, battle.front?.gaveUp ?? [], area.heightAt, battle.time);

@@ -5,7 +5,9 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { flowMarkOf, frontShapeOf, lineCurveOf } from '../src/ui/frontMarks';
+import { flowMarkOf, frontShapeOf, lineCurveOf, mountFrontMarks } from '../src/ui/frontMarks';
+import type { MarkLayer } from '../src/render/marks/markLayer';
+import type { MarkStyle } from '../src/ui/marks';
 import { CLOSED, type FrontFixture, NINE_DIAGONAL, NORTH, SEVEN_HOOK, SOUTH, THREE_EAST } from './fixtures/frontLooks';
 import { PHOSPHOR } from '../src/ui/styles/console';
 
@@ -99,5 +101,18 @@ describe('the front’s marks read any front', () => {
       expect(p.x).toBeGreaterThanOrEqual(patch.x0 - 1e-6); expect(p.x).toBeLessThanOrEqual(patch.x1 + 1e-6);
       expect(p.y).toBeGreaterThanOrEqual(patch.y0 - 1e-6); expect(p.y).toBeLessThanOrEqual(patch.y1 + 1e-6);
     }
+  });
+});
+
+describe('before the line forms', () => {
+  it('a meeting (no held ground, no stretches yet) draws nothing and does not throw', () => {
+    const drawn: string[] = [], record = (name: string) => () => { drawn.push(name); };
+    const layer = { ground: new Proxy({}, { get: (_, k) => record(`ground.${String(k)}`) }), screen: new Proxy({}, { get: (_, k) => record(`screen.${String(k)}`) }) } as unknown as MarkLayer;
+    const style = { position: { calm: '0,0,0', rim: '0,0,0', fill: 0.1 } } as unknown as MarkStyle;
+    for (const front of [{ held: [], stretches: [] }, { held: [{ x: 0, y: 0 }, { x: 100, y: 0 }], stretches: [] }]) {
+      expect(frontShapeOf(front)).toEqual({ tint: [], curves: [], flows: [] });
+      expect(() => mountFrontMarks(layer, front, style, { x0: -1, y0: -1, x1: 1, y1: 1 })).not.toThrow();
+    }
+    expect(drawn).toEqual([]);
   });
 });
