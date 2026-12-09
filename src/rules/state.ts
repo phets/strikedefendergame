@@ -208,6 +208,9 @@ export function waveMix(w: WavesSpec, n: number): string[] {
  * which repeats past its end where the waves have none (a front mission's). */
 export const isTogether = (w: WavesSpec, n: number): boolean => !!w.together && n > 0 && !!w.together[w.last === undefined ? n % w.together.length : n];
 
+/** Whether wave `n` (from 0) is a counter-attack column (a mission's `counter`), by its row as `isTogether`. */
+export const isCounter = (w: WavesSpec, n: number): boolean => !!w.counter?.[w.last === undefined ? n % w.counter.length : n];
+
 /** The route wave `n` (the next to come when not given) drives: its entry's, or that route's detour once its bridge is
  * down or its dam breached (Battle.detoured); the index into Battle.routes. The rules send the wave on it
  * (src/rules/step.ts), and the wave sign and the entry's marks stand on it (the rules-must-show audit's row 18). */

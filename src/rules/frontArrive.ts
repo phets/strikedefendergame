@@ -6,6 +6,10 @@
  * - **Pincers** (the build plan 2's A2): waves sent together (a mission's wave `with`, src/rules/state.ts isTogether)
  *   are one move, each column on its own road. A column chooses as any does, but never the stretch another column of
  *   its move has chosen (while another is open), so one move feeds different stretches.
+ * - **The counter-attack column** (A4; a mission's wave `counter`, src/rules/state.ts isCounter) chooses the shoulder
+ *   of our bulge: the stretch beside our furthest-forward stretch, on the side where our line is furthest behind,
+ *   when that is `shape.flank` m or more behind; it joins the enemy's line there, and what it then does to the bulge
+ *   is src/rules/front.ts cutBulges. With no such bulge it chooses and joins as any column.
  * - **The choice counts the columns on their way:** a stretch already chosen by a column still on its road counts
  *   that column's tanks as on it; of equal stretches a pincer's column takes the one nearest it, any column then
  *   the lower.
@@ -17,7 +21,7 @@ import type { XY } from './pattern';
 import { placeAlong, routeOf, type Route } from './road';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
 import type { Balance } from './spec';
-import { isTogether, type Battle } from './state';
+import { isCounter, isTogether, type Battle } from './state';
 import type { FrontState } from './front';
 import { depthOf, frameOf, isWaterAt, leftOf, pointOf, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
@@ -45,6 +49,26 @@ function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: re
   }
   return best < 0 && skip ? weakest(f, q, front, sign, on, near) : Math.max(0, best);
 }
+
+/** The bulge of ours a counter-attack column drives at, and its shoulder (written into SHOULDER; false with none): our
+ * furthest-forward stretch with a running tank of ours on it (`oursOn`; the lower of equals), and the stretch beside
+ * it where our line is furthest behind, `shape.flank` m or more (the lower of equals; never one closed by water where
+ * the enemy's line stands). */
+function findShoulder(f: FrontSpec, q: Frame, front: FrontState, oursOn: readonly number[]): boolean {
+  let bulge = -1;
+  for (let k = 0; k < f.stretches; k++) if (oursOn[k]! > 0 && (bulge < 0 || front.line[k]! > front.line[bulge]!)) bulge = k;
+  let shoulder = -1;
+  for (let j = bulge - 1; bulge >= 0 && j <= bulge + 1; j += 2) {
+    if (j < 0 || j >= f.stretches || isWaterAt(f, j, theirDepth(f, q, front, j, 0)) || front.line[bulge]! - front.line[j]! < f.shape.flank) continue;
+    if (shoulder < 0 || front.line[j]! < front.line[shoulder]!) shoulder = j;
+  }
+  SHOULDER.bulge = bulge;
+  SHOULDER.at = shoulder;
+  return shoulder >= 0;
+}
+
+/** findShoulder's answer. */
+const SHOULDER = { bulge: 0, at: 0 };
 
 /** The first wave of wave `n`'s move: `n` itself, or the wave it was sent together with (and so on back). */
 function moveOf(s: Battle, n: number): number {
@@ -158,9 +182,11 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     const p = placeAlong(s.routes[v.route]!, v.along), depth = depthOf(f, q, p.x, p.y), key = `e${v.wave}`;
     let k = front.joins[key];
     if (k === undefined) {
-      const to = weakest(f, q, front, -1, countChosen(s, front, theirsOn), isPincer(s, v.wave) ? p : undefined, takenBy(s, front, v.wave));
+      const isAimed = !!s.cfg.waves && isCounter(s.cfg.waves, v.wave) && findShoulder(f, q, front, oursOn);
+      const to = isAimed ? SHOULDER.at : weakest(f, q, front, -1, countChosen(s, front, theirsOn), isPincer(s, v.wave) ? p : undefined, takenBy(s, front, v.wave));
       if (depth > theirDepth(f, q, front, to, 0) + f.join.choose) continue;
       k = front.joins[key] = to;
+      if (isAimed) (front.counters ??= {})[key] = SHOULDER.bulge;
     }
     const line = theirDepth(f, q, front, k, 0);
     if (depth > line + f.join.leave || (depth > line - f.join.leave && isHouseBetween(b, f, q, p.x, p.y, line, k))) continue;
@@ -196,8 +222,21 @@ export function turnOf(s: Battle, wave: number): XY | null {
 /** An arriving column's cue as the marks read it (src/ui/columnCues.ts ColumnCue, the same shape): its kind (`join`:
  * a column sent alone; `pincer`: one of a move's), its lead vehicle's place and heading on its road (rad, clockwise
  * from north), where it turns to (`to`: the middle of the enemy's line of the stretch it has chosen), that stretch,
- * and a pincer's move (`move`: the same on every column of one move). */
+ * and a pincer's move (`move`: the same on every column of one move). A counter-attack column's, while the bulge it
+ * drives at still stands (`counter`): `to` is its aim, the corner where the bulge's base meets the shoulder it joins,
+ * and `cut` the base it would cut, from the bulge's other corner to that one. */
 interface ColumnCue { kind: 'join' | 'pincer' | 'counter'; from: XY; heading: number; to: XY; stretch: number; move?: string; cut?: readonly [XY, XY] }
+
+/** The base of the bulge the counter-attack column `key` drives at, from its far corner to the corner at the column's
+ * shoulder (each where the bulge's side meets our line beside it; the far side's at the shoulder's depth where the
+ * strip ends); null for any other column, and once the bulge stands less than `shape.flank` m past the shoulder. */
+function cutOf(s: Battle, key: string): [XY, XY] | null {
+  const f = s.cfg.front, front = s.front, bulge = front?.counters?.[key], shoulder = front?.joins[key];
+  if (!f || !front || bulge === undefined || shoulder === undefined || front.line[bulge]! - front.line[shoulder]! < f.shape.flank) return null;
+  const near = front.line[shoulder]!, other = 2 * bulge - shoulder, far = other >= 0 && other < f.stretches ? Math.min(front.line[other]!, front.line[bulge]!) : near;
+  const left = leftOf(f, bulge), right = left + f.width;
+  return [pointOf(f, far, shoulder < bulge ? right : left), pointOf(f, near, shoulder < bulge ? left : right)];
+}
 
 /** The cue of each enemy column still on its road that has chosen its stretch, in the waves' order (for the picture:
  * every rule of the arrivals has its mark); none in a battle without a front. */
@@ -212,7 +251,9 @@ export function columnCuesOf(s: Battle): ColumnCue[] {
     const road = lead && s.routes[lead.route];
     if (!lead || !road || !to) continue;
     const p = placeAlong(road, lead.along), from = { x: p.x, y: p.y }, stretch = front.joins[key]!;
-    out.push(isPincer(s, wave) ? { kind: 'pincer', from, heading: p.heading, to, stretch, move: `m${moveOf(s, wave)}` } : { kind: 'join', from, heading: p.heading, to, stretch });
+    const cut = cutOf(s, key);
+    if (cut) out.push({ kind: 'counter', from, heading: p.heading, to: cut[1], stretch, cut });
+    else out.push(isPincer(s, wave) ? { kind: 'pincer', from, heading: p.heading, to, stretch, move: `m${moveOf(s, wave)}` } : { kind: 'join', from, heading: p.heading, to, stretch });
   }
   return out;
 }
