@@ -163,8 +163,15 @@ try {
   await seen(page, 'chapter');
   // The first screen is the chooser (the owner's "infinite table"): the first chapter's dossier pressed, its sand map
   // risen out of the table.
-  await page.click('[data-chapter="0"]', { force: true });
-  await page.waitForFunction(() => window.__table?.view === 'table', null, { timeout: 30000 });
+  // (The splash first, src/ui/table/splash.ts: its picture gone and its hand-off ended, the dossiers back on the
+  // table; a press during the hand-off is held, so the press is made again until the table answers.)
+  await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 60000 });
+  await page.waitForSelector('[data-chapter="0"]', { state: 'visible', timeout: 60000 });
+  for (let tries = 0; ; tries++) {
+    await page.click('[data-chapter="0"]', { force: true });
+    if (await page.waitForFunction(() => window.__table?.view === 'table', null, { timeout: 5000 }).then(() => true, () => false)) break;
+    if (tries >= 6) throw new Error('the chooser never opened the first chapter (7 presses over 35 s)');
+  }
   // The first mission's world, built behind the table (src/game/worldBuild.ts): the start waits for it, never a loading
   // screen; its time reported.
   await page.waitForFunction(() => document.body.dataset.world, null, { timeout: 180000 });
