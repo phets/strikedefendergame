@@ -180,6 +180,13 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     main road east to the wood (stretch 0 is the east one: the advance goes south). The enemy comes
     by the south road only (the crossroads south of the patch is not joined in the road graph, so no second road).
     A mission may set its own `waves.pace` (front-4: the first column at its whole speed).
+  - **The meeting reads from its first second** (front-4): both columns start along their roads (`waves.ahead`, the
+    first wave's lead so far along its road when it comes; `ours.arrive.ahead`), so both are on the opening picture,
+    which frames the two heads and the ground between; `closingCuesOf(s, side)` (`frontMeet.ts`) is each closing
+    column's cue, a `join` from its head to where its line would stand if the line formed between the heads now
+    (the battle's marks draw the enemy's; ours waits for the arrows' green). Once the line forms the tanks fan out
+    at `move.fan.speed` for `move.fan.for` s (`FrontState.formedAt`; front-4: 28 m/s for 30 s; both head starts 600 m, the line forms near 0:39), so every stretch
+    has one of each side in its place within 30 s.
   - **Every arriving column's cue** is `columnCuesOf` (`frontArrive.ts`), in the marks' `ColumnCue` shape
     (`src/ui/columnCues.ts`): `battleMarks.ts` hands it over whole.
   - **A joining tank keeps to its road past a house:** it leaves `join.leave` m short of its line, or, while one

@@ -72,6 +72,9 @@ export interface VehicleType { hp: number; reward?: number; aa?: AaSpec; ground?
  * first wave drives at `pace.start` of the column's speed, building to the whole of it over `pace.waves` waves (a
  * newcomer finds his feet before the pace is full). */
 export interface WavesSpec { first: number; every: number; before?: number[]; mixes: string[][];
+  /** How far along its road the first wave's lead starts, m (already on its way when it comes, as our platoons'
+   * `arrive.ahead`: a meeting's enemy column on the picture from the first seconds); 0 when absent. */
+  ahead?: number;
   /** The waves sent together with the one before them, on their own roads at once (a front mission's pincers,
    * src/rules/frontArrive.ts moveOf): one a mix; past the list it repeats where the waves have no end. */
   together?: boolean[];
@@ -302,6 +305,8 @@ function checkFrontRules(out: Problems, v: unknown): void {
     checkNumber(out, 'frontRules.move.step', move.step, 0);
     for (const k of ['max', 'free', 'join']) checkNumber(out, `frontRules.move.${k}`, move[k], Number.MIN_VALUE);
     checkNumber(out, 'frontRules.move.forest', move.forest, 0, 1);
+    const fan = checkObject(out, 'frontRules.move.fan', move.fan, true);
+    if (fan) { checkNumber(out, 'frontRules.move.fan.speed', fan.speed, Number.MIN_VALUE); checkNumber(out, 'frontRules.move.fan.for', fan.for, 0); }
   }
   if (join) for (const k of ['choose', 'leave']) checkNumber(out, `frontRules.join.${k}`, join[k], 0);
   const shape = checkObject(out, 'frontRules.shape', f.shape);

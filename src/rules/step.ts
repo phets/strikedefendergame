@@ -33,11 +33,12 @@ export function stepBattle(s: Battle, b: Balance): void {
     // Its entry's route, or that route's detour once its bridge is down (src/rules/bridges.ts, waveRouteOf).
     const route = waveRouteOf(s), types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
     // It queues behind the last vehicle still on its road (convoy spacing: a column never comes on into another; the
-    // waves of one entry are separate routes on one road, src/rules/ground.ts roadsOf).
+    // waves of one entry are separate routes on one road, src/rules/ground.ts roadsOf). The first wave of a mission
+    // that says so starts `waves.ahead` m along its road, already on its way.
     let tail = b.column.gap;
     const road = roadsOf(s.routes);
     for (const v of s.vehicles) if (v.hp > 0 && road[v.route] === road[route]) tail = Math.min(tail, v.along);
-    const first = Math.min(0, tail - b.column.gap);
+    const first = Math.min(0, tail - b.column.gap) + (s.sent ? 0 : b.waves?.ahead ?? 0);
     types.forEach((type, k) => s.vehicles.push({ id: `c${s.sent}-${k}`, type, route, slot: k, along: first - k * b.column.gap, hp: b.types[type]?.hp ?? 100, reloadAt: 0, wave: s.sent }));
     s.sent++;
     // (None after a mission's last wave, nor after the last of an act that is not the last: src/rules/front.ts.)

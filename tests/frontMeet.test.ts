@@ -2,7 +2,9 @@
  * The video game's tests: the front's meeting (src/rules/frontMeet.ts; the build plan 2's A5), on front-4 (CROSSROADS
  * on the moving front) and the real ground: no line, no held ground and nothing worn or won until our platoons and
  * the enemy's column meet on the road; the line then forms where they met, across every stretch, and both columns fan
- * out; where it forms follows what happened to the enemy's column before; left alone the mission is lost.
+ * out, fast enough that every stretch has its share of both sides within half a minute; before it forms, both columns
+ * are on the map from the first seconds (each starts along its road) and each has its cue toward the meeting ground;
+ * where it forms follows what happened to the enemy's column before; left alone the mission is lost.
  *
  * @module
  */
@@ -17,7 +19,8 @@ import { outcomeOf, startMission } from '../src/rules/mission';
 import { loadMission } from '../src/rules/dataFiles';
 import { frontInside, frontViewOf, isFrontWon } from '../src/rules/front';
 import { columnCuesOf } from '../src/rules/frontArrive';
-import { depthOf, frameOf } from '../src/rules/frontFrame';
+import { depthOf, frameOf, pointOf } from '../src/rules/frontFrame';
+import { closingCuesOf } from '../src/rules/frontMeet';
 import { placeAlong } from '../src/rules/road';
 import { makeArea, type AreaFile } from '../src/area/area';
 import { CHAPTER_OF, CHAPTERS, MISSIONS } from '../src/missions';
@@ -43,7 +46,7 @@ describe('the front’s meeting', () => {
     expect(s.front!.ours).toEqual([]);
     expect(s.vehicles).toEqual([]);
     expect(frontViewOf(s)).toEqual({ held: [], stretches: [] });
-    runFor(s, b, 40);
+    runFor(s, b, 30);
     // (Both sides drive on their roads: none in a line, none fired, the hold whole, no column's cue.)
     expect(s.front!.ours.length).toBeGreaterThan(0);
     expect(s.front!.ours.every(t => t.stretch < 0 && t.along !== undefined)).toBe(true);
@@ -59,31 +62,55 @@ describe('the front’s meeting', () => {
     expect(Math.hypot(view.meeting!.ours.x - view.meeting!.theirs.x, view.meeting!.ours.y - view.meeting!.theirs.y)).toBeGreaterThan(b.front!.fire.range);
   });
 
-  it('forms the line where the heads come within a tank’s reach, across every stretch, and both columns fan out', () => {
+  it('has both columns on the map from the first seconds, each already along its road', () => {
+    const { battle: s, balance: b } = start(), f = b.front!;
+    runFor(s, b, m.waves.first + 1);
+    // (The enemy's first column and our platoons start `ahead` m along their roads; a later column starts at its entry.)
+    expect(s.vehicles[0]!.along).toBeCloseTo(m.waves.ahead! + b.column.speed * 1, 0);
+    expect(s.front!.ours[0]!.along).toBeCloseTo(f.ours.arrive!.ahead! + b.column.speed * 1, 0);
+    expect(frontViewOf(s)!.meeting).toBeDefined();
+    runFor(s, b, 72);
+    expect(s.vehicles.some(v => v.wave === 1)).toBe(true);
+    expect(Math.max(...s.vehicles.filter(v => v.wave === 1).map(v => v.along))).toBeLessThan(m.waves.ahead! / 2);
+  });
+
+  it('gives each closing column its cue, from its head to where its line would stand; none once the line has formed', () => {
     const { battle: s, balance: b } = start(), f = b.front!, q = frameOf(f);
-    let apart = Infinity, mid = 0;
-    for (let k = 0; k < 300 * 50 && s.front!.isForming; k++) {
-      const heads = frontViewOf(s)!.meeting;
-      if (heads) { apart = Math.hypot(heads.ours.x - heads.theirs.x, heads.ours.y - heads.theirs.y); mid = (depthOf(f, q, heads.ours.x, heads.ours.y) + depthOf(f, q, heads.theirs.x, heads.theirs.y)) / 2; }
-      runFor(s, b, 1 / 50);
-    }
-    const front = s.front!;
-    expect(front.isForming).toBeUndefined();
-    // (The step before, the heads were still just out of reach; the line stands half a gap short of their middle.)
-    expect(apart).toBeGreaterThan(f.fire.range);
-    expect(apart).toBeLessThan(f.fire.range + 1);
-    expect(new Set(front.line).size).toBe(1);
-    expect(front.line[0]! + f.theirs.gap / 2).toBeCloseTo(mid, 0);
-    // (Every tank on the map has its stretch and place; each stretch has both sides' tanks.)
-    const ours = front.ours.filter(t => t.along === undefined), theirs = s.vehicles.filter(v => v.at);
-    expect(front.ours.filter(t => t.along !== undefined && t.along >= 0)).toEqual([]);
-    for (let k = 0; k < f.stretches; k++) {
-      expect(ours.filter(t => t.stretch === k).length).toBe(ours.length / f.stretches);
-      expect(theirs.filter(v => v.stretch === k).length).toBe(theirs.length / f.stretches);
-    }
-    const view = frontViewOf(s)!;
-    expect(view.meeting).toBeUndefined();
-    expect([view.stretches.length, view.held.length]).toEqual([f.stretches, 2 * f.stretches + 2]);
+    expect([closingCuesOf(s, 'ours'), closingCuesOf(s, 'theirs')]).toEqual([[], []]);
+    runFor(s, b, 10);
+    const heads = frontViewOf(s)!.meeting!, [ours] = closingCuesOf(s, 'ours'), [theirs] = closingCuesOf(s, 'theirs');
+    expect([ours!.kind, ours!.from, theirs!.kind, theirs!.from]).toEqual(['join', heads.ours, 'join', heads.theirs]);
+    // (Ours ends half a gap short of the heads' middle, the enemy's a gap beyond it, both on the stretch by the road;
+    // each column drives toward its arrow's end.)
+    const mid = (depthOf(f, q, heads.ours.x, heads.ours.y) + depthOf(f, q, heads.theirs.x, heads.theirs.y)) / 2;
+    expect(depthOf(f, q, ours!.to.x, ours!.to.y)).toBeCloseTo(mid - f.theirs.gap / 2, 6);
+    expect(depthOf(f, q, theirs!.to.x, theirs!.to.y)).toBeCloseTo(mid + f.theirs.gap / 2, 6);
+    expect([ours!.stretch, theirs!.stretch]).toEqual([f.stretches - 1, f.stretches - 1]);
+    expect(Math.cos(ours!.heading)).toBeLessThan(0);
+    expect(Math.cos(theirs!.heading)).toBeGreaterThan(0);
+    // (The line then forms within 40 m of where the arrows said, a head start before.)
+    expect(untilFormed(s, b)).toBe(true);
+    expect(Math.abs(s.front!.line[0]! - (mid - f.theirs.gap / 2))).toBeLessThan(40);
+    expect([closingCuesOf(s, 'ours'), closingCuesOf(s, 'theirs')]).toEqual([[], []]);
+  });
+
+  it('fans both columns out fast: every stretch has one of each side in its place 30 s after the line forms', () => {
+    /** How many stretches have a running tank of each side within 45 m of its place in the line, 30 s after the line
+     * of mission `of` forms. */
+    const manned = (of: typeof m): number => {
+      const { battle: s, balance: b } = startMission(graph, B, of, undefined, [], area), f = b.front!;
+      untilFormed(s, b);
+      runFor(s, b, 30);
+      const front = s.front!, isAt = (x: number, y: number, depth: number, across: number) => { const p = pointOf(f, depth, across); return Math.hypot(p.x - x, p.y - y) < 45; };
+      return front.line.filter((line, k) => front.ours.some(t => t.hp > 0 && t.stretch === k && isAt(t.x, t.y, line - t.behind, t.across))
+        && s.vehicles.some(v => v.hp > 0 && v.stretch === k && !!v.at && isAt(v.at.x, v.at.y, line + f.theirs.gap + (v.behind ?? 0), v.across ?? 0))).length;
+    };
+    expect(m.front!.move!.fan).toEqual({ speed: 28, for: 30 });
+    expect(manned(m)).toBe(m.front!.stretches);
+    // (Without the fan-out's own speed, at a joining tank's, the far stretches still stand empty then.)
+    const slow = structuredClone(m);
+    delete slow.front!.move!.fan;
+    expect(manned(slow)).toBeLessThan(m.front!.stretches);
   });
 
   it('forms the line further forward when the enemy’s first column was knocked out on its way; the same every run', () => {
@@ -91,7 +118,7 @@ describe('the front’s meeting', () => {
     expect(untilFormed(plain.battle, plain.balance) && untilFormed(again.battle, again.balance)).toBe(true);
     expect(again.battle.front!.line).toEqual(plain.battle.front!.line);
     expect(again.battle.time).toBe(plain.battle.time);
-    runFor(struck.battle, struck.balance, 40);
+    runFor(struck.battle, struck.balance, 30);
     for (const v of struck.battle.vehicles) v.hp = 0;
     expect(untilFormed(struck.battle, struck.balance)).toBe(true);
     expect(struck.battle.time).toBeGreaterThan(plain.battle.time);
