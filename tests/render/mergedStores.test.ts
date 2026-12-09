@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { allShown, isShown, maskOf, mergeLevel, MOST_STORES } from '../../src/render/units/mergedStores';
+import { allShown, isShown, maskOf, mergeLevel, MOST_STORES, scalesOf } from '../../src/render/units/mergedStores';
 
 describe('the stores mask', () => {
   it('drops store k and hides exactly k', () => {
@@ -97,5 +97,40 @@ describe('a level merged', () => {
     let n = 0;
     for (let i = 0; i < idx.count; i++) if (idx.getX(i) === 3) { mid.add(new THREE.Vector3().fromBufferAttribute(pos, i)); n++; }
     expect(mid.divideScalar(n).distanceTo(at)).toBeLessThan(1e-5);
+  });
+});
+
+describe("the shelf's stores, scaled", () => {
+  /** Three store nodes at rest, as the shelf takes them (their rest scale kept). */
+  const storesAt = () => [0, 1, 2].map(() => { const o = new THREE.Object3D(); o.userData.rest = o.scale.clone(); return o; });
+
+  it('writes a hidden store as 0, a shown one at rest as 1', () => {
+    const stores = storesAt(), scales = new Array<number>(MOST_STORES).fill(1);
+    stores[1]!.visible = false;
+    scalesOf(stores, scales);
+    expect(scales.slice(0, 3)).toEqual([1, 0, 1]);
+  });
+
+  it('writes a popping store at its pop, the others at rest, and all at rest again after', () => {
+    const stores = storesAt(), scales = new Array<number>(MOST_STORES).fill(1);
+    stores[2]!.scale.setScalar(1.35);
+    scalesOf(stores, scales);
+    expect(scales[2]).toBeCloseTo(1.35);
+    expect(scales.slice(0, 2)).toEqual([1, 1]);
+    stores[2]!.scale.setScalar(1);
+    scalesOf(stores, scales);
+    expect(scales.slice(0, 3)).toEqual([1, 1, 1]);
+  });
+
+  it("merges the stores alone with each vertex its store's origin, the rest left as it was", () => {
+    const level = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ name: 'jet' });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), skin); body.name = 'still merged'; level.add(body);
+    const stores = [0, 1].map(k => { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), skin); b.name = `mk82_${k + 1}`; b.position.set(k * 3, -1, 0); level.add(b); return b as THREE.Object3D; });
+    const { meshes } = mergeLevel(level, stores, () => false, [], true, true);
+    expect(meshes.length).toBe(1);
+    expect(level.getObjectByName('still merged')).toBe(body);
+    const g = meshes[0]!.geometry, idx = g.getAttribute('storeIndex'), pivot = g.getAttribute('storePivot');
+    for (let i = 0; i < idx.count; i++) expect(idx.getX(i)).toBeGreaterThan(0);
+    for (let i = 0; i < idx.count; i++) { const k = idx.getX(i) - 1; expect(pivot.getX(i)).toBeCloseTo(k * 3); expect(pivot.getY(i)).toBeCloseTo(-1); }
   });
 });

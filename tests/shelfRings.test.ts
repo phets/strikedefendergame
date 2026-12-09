@@ -18,7 +18,7 @@ import { noParts } from '../src/ui/shelf/unitParts';
 const partsOf = (): StandParts => ({ group: new THREE.Group(), wood: [], fill: { value: 0 }, tint: { value: new THREE.Color() }, pips: [], band: new THREE.Group(), rod: null, shells: [], ring: new THREE.Mesh() });
 const standOf = (): Stand => ({ air: partsOf(), gun: partsOf(), socket: new THREE.Group(), tag: new THREE.Group(), label: async () => undefined });
 /** A slot with no model loaded (its ring, band and pips only). */
-const slotOf = (): Slot => ({ id: 'hog', unit: null, stores: [], smoke: [], points: [], paint: null, isGun: false, ringKey: '', fillStep: -1, firstIn: 0, isBuilt: false, parts: noParts(), trail: new THREE.Group(), glow: [], fire: { core: new THREE.Mesh(), glow: new THREE.Sprite(), rings: [] } as unknown as Slot['fire'], m: moment() });
+const slotOf = (): Slot => ({ id: 'hog', unit: null, stores: [], storeScales: [], smoke: [], points: [], paint: null, isGun: false, ringKey: '', fillStep: -1, firstIn: 0, isBuilt: false, parts: noParts(), trail: new THREE.Group(), glow: [], fire: { core: new THREE.Mesh(), glow: new THREE.Sprite(), rings: [] } as unknown as Slot['fire'], m: moment() });
 /** A HOG reloading, `done` of its rearm through, with `rounds` left. */
 const reloading = (done: number, rounds = 2): AssetView => ({
   spec: { id: 'hog' } as AssetSpec, state: { kind: 'rearming', inS: 10, done, phase: 'reloading' }, isPicked: false,
