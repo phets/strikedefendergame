@@ -55,8 +55,8 @@ export const fireLight = (age: number, time: number) => (1 - Math.min(1, Math.ma
 
 /** A blast as blasts.ts takes it: where (the area's frame, m; z its ground), when (game time, s), its seed, its
  * fireball's width, m; on water (`wet`), whether it still feeds its smoke column (`keepsColumn`: a wreck's pop afloat,
- * burning as a wreck on land does). */
-interface BlastSpot extends GroundSpot { z: number; sparks?: number; keepsColumn?: boolean }
+ * burning as a wreck on land does); with no ground fires (`noFires`: a vehicle's pop, its wreck's fires on the hull). */
+interface BlastSpot extends GroundSpot { z: number; sparks?: number; keepsColumn?: boolean; noFires?: boolean }
 
 /** The explosions' VFX, added to `scene`; `heightAt` the drawn ground; `sheets` the baked sheets (blastSheets). */
 export function createBlasts(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheets) {
@@ -90,7 +90,7 @@ export function createBlasts(scene: THREE.Scene, heightAt: HeightFn, sheets: Bla
       ground.add(b, age, fireLight(age, time), Math.min(1, (BLAST_S - age) / 4), camera, withFlash);
       // (The spots reused frame to frame: no allocation.)
       const s = spots[used] ?? (spots[used] = { x: 0, y: 0, z: 0, t: 0, seed: 0, scale: 0, sparks: 1, wet: 0 });
-      s.x = b.x; s.y = b.z; s.z = -b.y; s.t = b.t; s.seed = b.seed; s.scale = b.width; s.sparks = b.sparks ?? 1; s.wet = b.wet ? (b.keepsColumn ? 2 : 1) : 0;
+      s.x = b.x; s.y = b.z; s.z = -b.y; s.t = b.t; s.seed = b.seed; s.scale = b.width; s.sparks = b.sparks ?? 1; s.wet = b.wet ? (b.keepsColumn ? 2 : 1) : b.noFires ? -1 : 0;
       used++;
     },
     /** Ends the frame: the blasts added sent to the GPU. */

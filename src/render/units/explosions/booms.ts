@@ -48,7 +48,7 @@ import { createQuadLayer } from '../quadLayer';
 import { BLAST_SCALE, CARPET, COLUMN, EMBERS, FIRE_S, GUN, HALO, HEAT, KEEP_S, kindOf, LIGHT, MAX, MOST_SHAKE, POP_S, PUNCH_S, SHAKE_S, SHOCK, SIZE, WRECK_FIRE, type BoomLevel, type Kind } from './boomTuning';
 
 /** One blast as the picture keeps it: where, when it goes off (its strike's ripple added), what struck, its seed. */
-interface Boom { x: number; y: number; z: number; t: number; kind: Kind; seed: number; isWreck?: boolean; isStruck?: boolean; isWet?: boolean; keepsColumn?: boolean }
+interface Boom { x: number; y: number; z: number; t: number; kind: Kind; seed: number; isWreck?: boolean; isStruck?: boolean; isWet?: boolean; keepsColumn?: boolean; isPop?: boolean }
 
 /** A layer of instanced quads with a colour (rgb) and a strength or heat (a) each. */
 function layer(scene: THREE.Scene, max: number, material: THREE.MeshBasicNodeMaterial, isFlat: boolean, order: number) {
@@ -108,7 +108,7 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
   /** The ground fires this frame, drawn as flames (houseFlames.ts), not glowing rounds (nothing in a strike reads as a
    * glowing ball). */
   const groundFires: FirePoint[] = [];
-  const spot = { x: 0, y: 0, z: 0, t: 0, seed: 0, width: 0, sparks: 1, wet: false, keepsColumn: false };
+  const spot = { x: 0, y: 0, z: 0, t: 0, seed: 0, width: 0, sparks: 1, wet: false, keepsColumn: false, noFires: false };
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s3 = new THREE.Vector3(), q = new THREE.Quaternion(), toCamera = new THREE.Vector3();
   let level: BoomLevel = 'full', shakePx = 0, punch = 0, dip = 0;
 
@@ -215,7 +215,7 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
       // The GPU explosion (explosions/blasts.ts): flash, white-hot core, fireball, sparks, chunks, the crown of earth, the
       // tall column with its embers, the ground fires, the scorch and the light on the ground.
       // (A carpet's two dozen blasts a quarter of the sparks each, a bomb stick's half: all of them read as fireworks.)
-      Object.assign(spot, { x: b.x, y: b.y, z: g, t: b.t, seed: b.seed, width: D * BLAST_SCALE, sparks: b.kind === 'carpet' ? 0.25 : b.kind === 'bomb' ? 0.5 : 1, wet: !!b.isWet, keepsColumn: !!b.keepsColumn });
+      Object.assign(spot, { x: b.x, y: b.y, z: g, t: b.t, seed: b.seed, width: D * BLAST_SCALE, sparks: b.kind === 'carpet' ? 0.25 : b.kind === 'bomb' ? 0.5 : 1, wet: !!b.isWet, keepsColumn: !!b.keepsColumn, noFires: !!b.isPop });
       fx.add(spot, camera);
       // The dust ring the blast leaves on the ground, hanging.
       if (!isLeast && age > SHOCK.s * 0.6 && age < SHOCK.dust) { const f = (age - SHOCK.s * 0.6) / SHOCK.dust; flat(rings, b.x, b.y, D * BLAST_SCALE * (SHOCK.reach + 0.4 * f), 0.36, 0.3, 0.22, (b.kind === 'carpet' ? 0.15 : 0.3) * (1 - f)); }
@@ -271,8 +271,9 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
     }
     if (!isFull) return;
     // Fires burning on the ground inside the smoke, flickering; embers falling.
-    // (None on water but a wreck's, still afloat.)
-    const fires = b.isWreck ? 2 : b.isWet ? 0 : S.fires;
+    // (None on water but a wreck's, still afloat; none of a vehicle's pop, whose fires are its wreck's two on the hull:
+    // scattered around it they stood on the grass like candles at a square's corners.)
+    const fires = b.isWreck ? 2 : b.isWet || b.isPop ? 0 : S.fires;
     for (let k = 0; k < fires && age > 0.3 && age < FIRE_S; k++) {
       const h1 = sineHash(b.seed * 5 + k, 3.3), h2 = sineHash(b.seed * 9 + k, 7.7), reach = b.isWreck ? WRECK_FIRE.spread * 2 : D * 0.7, fade = Math.min(1, (FIRE_S - age) / 3);
       const fx = b.x + (h1 - 0.5) * reach, fy = b.y + (h2 - 0.5) * reach, foot = heightAt(fx, fy) + (b.isWreck ? WRECK_FIRE.lift : 0);
@@ -326,7 +327,7 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
         seenDead.add(u.id);
         // (Its pop on the water a water blast too: no ground fires or earth jets on the water. Its smoke column kept:
         // the wreck burns afloat as on land.)
-        kept.set(`pop:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: sineHash(u.x, u.y), isWet: isWater(u.x, u.y), keepsColumn: true });
+        kept.set(`pop:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: sineHash(u.x, u.y), isWet: isWater(u.x, u.y), keepsColumn: true, isPop: true });
         kept.set(`wreck:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: sineHash(u.y, u.x), isWreck: true, isWet: isWater(u.x, u.y) });
         // (Now and then, at the water, its fuel spilt and burning on the water as it pops.)
         const slick = slickAt(u.x, u.y, isWater, heightAt, slickChance);

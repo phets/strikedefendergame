@@ -39,7 +39,8 @@ export const BLAST_S = COLUMN.s + COLUMN.life + 1;
 /** A life share kept on land and ended at once (2: not drawn) where the effect went off on water (`wet`): the fires,
  * the embers, the smoke and the earth that a blast on water does not make (the owner, 2026-11-30: "the only possible
  * fires on the water can be from a wreck that hasn't sunk yet, or petrol spills that catch fire"). */
-// (`wet`: 0 on land, 1 on water, 2 on water still feeding its smoke column, a wreck's pop afloat; blasts.ts.)
+// (`wet`: 0 on land, 1 on water, 2 on water still feeding its smoke column, a wreck's pop afloat; -1 on land with no
+// ground fires, a vehicle's pop, its fires its wreck's on the hull; blasts.ts. Mixed toward the spray clamped 0 to 1.)
 const dry = (life: N, wet: N): N => select(wet.greaterThan(0.5), float(2), life);
 /** What is left of the fire's light and smoke at life share `life` where the blast went off on water (`wet`): its first
  * share only, a brief flash, faded out by FLASH_WET of its life (the lead, 2026-12-01: "keep only a brief flash"); 1 on
@@ -202,7 +203,7 @@ export const dirtCrown = (count = 26): ParticleSpec => ({
     const across = float(1).sub(q.x.abs().div(taper).add(n.mul(0.45)).smoothstep(0.3, 1));
     const ends = along.smoothstep(0, 0.4).mul(float(1).sub(along.add(n.mul(0.2)).smoothstep(0.7, 1)));
     const a = across.mul(ends).mul(float(1).sub(life.smoothstep(0.35, 1))).mul(0.95);
-    return { rgb: mix(EARTH.mul(0.4), SPRAY, wet.min(1)).mul(SKY.mul(0.55).add(SUN.mul(0.35))).mul(a), a };
+    return { rgb: mix(EARTH.mul(0.4), SPRAY, wet.clamp(0, 1)).mul(SKY.mul(0.55).add(SUN.mul(0.35))).mul(a), a };
   },
 });
 
@@ -217,8 +218,8 @@ export const dirtClods = (count = 50): ParticleSpec => ({
   },
   fragment: ({ q, life, data, wet }) => {
     const shape = softRound(q, data.x, life, 0.6);
-    const a = shape.mul(float(1).sub(life).pow(0.7)).mul(mix(float(0.95), float(0.7), wet.min(1)));
-    return { rgb: mix(EARTH.mul(0.45), SPRAY, wet.min(1)).mul(SKY.mul(0.5).add(SUN.mul(q.y.mul(0.3).add(0.35)))).mul(a), a };
+    const a = shape.mul(float(1).sub(life).pow(0.7)).mul(mix(float(0.95), float(0.7), wet.clamp(0, 1)));
+    return { rgb: mix(EARTH.mul(0.45), SPRAY, wet.clamp(0, 1)).mul(SKY.mul(0.5).add(SUN.mul(q.y.mul(0.3).add(0.35)))).mul(a), a };
   },
 });
 
@@ -233,7 +234,7 @@ export const dirtCloud = (tex: THREE.Texture, count = 12): ParticleSpec => ({
     return { at, size: scale.mul(float(0.3).add(random(4).mul(0.15))).mul(float(0.5).add(float(1).sub(t.mul(-1.5).exp()).mul(1.7))), life, turn: sunTurned(random(6)), data: vec4(random(7), 0, 0, 0) };
   },
   fragment: ({ q, life, wet }) => {
-    const s = frame(tex, q, life.mul(0.9)), fade = float(1).sub(life.smoothstep(0.55, 1)), c = baked(s, mix(EARTH.mul(0.32), SPRAY, wet.min(1)));
+    const s = frame(tex, q, life.mul(0.9)), fade = float(1).sub(life.smoothstep(0.55, 1)), c = baked(s, mix(EARTH.mul(0.32), SPRAY, wet.clamp(0, 1)));
     return { rgb: c.lit.mul(fade), a: s.w.mul(fade).mul(0.97) };
   },
 });
@@ -283,7 +284,8 @@ export const embers = (count = 50): ParticleSpec => ({
   },
 });
 
-/** The ground fires: a looping baked flame on SPOTS spots inside the smoke's foot, flickering in size, dying out. */
+/** The ground fires: a looping baked flame on SPOTS spots inside the smoke's foot, flickering in size, dying out; none
+ * of a vehicle's pop (`wet` -1: scattered round its wreck they stood on the grass like candles at a square's corners). */
 const SPOTS = 4;
 export const groundFires = (tex: THREE.Texture, count = SPOTS): ParticleSpec => ({
   count, lifeS: FIRES_S, order: 9,
@@ -291,7 +293,7 @@ export const groundFires = (tex: THREE.Texture, count = SPOTS): ParticleSpec => 
     const base = origin.add(vec3(random(1).sub(0.5).mul(scale.mul(0.7)), 0, random(2).sub(0.5).mul(scale.mul(0.7))));
     const on = age.greaterThan(0.35).and(age.lessThan(FIRES_S));
     const h = float(11).add(random(3).mul(8)).mul(scale.div(46).sqrt()).mul(float(0.85).add(time.mul(float(9).add(random(4).mul(4))).sin().mul(0.15)));
-    return { at: base.add(vec3(0, h.mul(0.45), 0)), size: h.mul(0.8), life: dry(select(on, time.mul(float(0.9).add(random(5).mul(0.3))).add(random(6)).fract(), float(2)), wet), data: vec4(float(1).sub(age.smoothstep(FIRES_S - 3, FIRES_S)), 0, 0, 0) };
+    return { at: base.add(vec3(0, h.mul(0.45), 0)), size: h.mul(0.8), life: select(wet.lessThan(-0.5), float(2), dry(select(on, time.mul(float(0.9).add(random(5).mul(0.3))).add(random(6)).fract(), float(2)), wet)), data: vec4(float(1).sub(age.smoothstep(FIRES_S - 3, FIRES_S)), 0, 0, 0) };
   },
   fragment: ({ q, life, data }) => {
     const s = frame(tex, q, life, true), c = baked(s, SMOKE, 0.55), light = c.emit.mul(data.x);
