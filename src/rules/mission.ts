@@ -78,7 +78,10 @@ export interface Mission {
    * the early call's share when it differs (0: no call in this mission; src/rules/earlyCall.ts). */
   waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number; early?: number;
     /** A front mission's: the vehicles added to the last mix past the list, once more every `growthEvery` waves. */
-    growth?: string[]; growthEvery?: number };
+    growth?: string[]; growthEvery?: number;
+    /** Its own pace when it differs from the table's (src/rules/spec.ts WavesSpec `pace`): a meeting's first column
+     * drives in at the whole of its speed (`start` 1). */
+    pace?: { start: number; waves: number } };
   economy?: { start: number };
   /** The fleet at the start and its limits (the table's when absent; the types sold come from the player's progress). */
   fleet?: { start?: string[]; slots?: number; batteries?: number; stands?: number };
@@ -117,7 +120,7 @@ function wavesOf(b: Balance, m: Mission): WavesSpec {
   const w = m.waves, list = allWaves(m), later = (m.acts ?? []).slice(1), loopFrom = list.length - (later[later.length - 1]?.waves?.list.length ?? 0);
   return { first: w.first, every: w.every, before: list.map(q => (q.with ? 0 : q.before ?? w.every)), mixes: list.map(q => q.mix), ...(list.some(q => q.with) ? { together: list.map(q => !!q.with) } : {}), ...(list.some(q => q.counter) ? { counter: list.map(q => !!q.counter) } : {}), ...(later.length ? { loopFrom } : {}), growth: w.growth ?? [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
     // (A front mission's columns keep coming: the owner, 2026-12-09.)
-    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, ...(m.front ? { growthEvery: w.growthEvery ?? 1 } : { last: list.length }), early: w.early ?? b.waves?.early ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
+    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, ...(m.front ? { growthEvery: w.growthEvery ?? 1 } : { last: list.length }), early: w.early ?? b.waves?.early ?? 0, ...(w.pace ?? b.waves?.pace ? { pace: w.pace ?? b.waves!.pace! } : {}) };
 }
 
 /** Mission `m`'s waves in one list: its own, then each later act's in order (a mission in acts). */

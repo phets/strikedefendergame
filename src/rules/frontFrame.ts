@@ -40,6 +40,9 @@ export interface FrontRules {
  * behind the enemy's line it stands, m, 0 in the line: its anti-aircraft guns, "some in the line, some behind it"). */
 export interface FrontPlan {
   from: [number, number]; to: [number, number]; stretches: number; width: number;
+  /** A meeting (src/rules/frontMeet.ts): no line and no held ground until our platoons and the enemy's columns meet
+   * on their roads; the line forms where they do. Both lines then start empty (`each` 0), and `ours.at` is unread. */
+  meeting?: true;
   ours: { type: string; each: number | number[]; at: number | number[]; entry?: [number, number]; arrive?: PlatoonPlan };
   theirs: { type: string; each: number | number[]; gap: number; with?: { type: string; stretch: number; behind: number }[] };
 }

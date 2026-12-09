@@ -18,6 +18,8 @@
  * try-outs): the lines at the start, our platoon and the enemy's column on their roads and leaving them, the fight
  * close up and from above, the HOG called on a column's lead now and then. With `PLAY=acts` it plays a mission in
  * acts (front-3) likewise: the pincer's arrows, the act's change and our reserve, the counter-attack column.
+ * With `PLAY=meet` it plays a meeting (front-4) for three minutes: both columns on their roads with no line and no
+ * mark, the heads closing, the line as it forms and the marks with it, both columns fanning out, the fight after.
  *
  *   node tools/frontShots.mjs <out folder> [query, e.g. rung=4]
  *
@@ -33,6 +35,8 @@ mkdirSync(out, { recursive: true });
 const { server, origin } = await startVite();
 const browser = await launchBrowser(AWAKE_FLAGS);
 const report = { query, shots: [], errors: [] };
+/** A tank of ours that gave up (the white cloth over one of OUR tanks): a give-up shot centres on it when there is one. */
+const OURS_GAVE_UP = t => t.side === 'ours' && t.gaveUp;
 let code = 0;
 try {
   const [width, height] = (process.env.VIEW ?? '1366x768').split('x').map(Number);
@@ -43,16 +47,17 @@ try {
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30 && !!window.__strike.front(), null, { timeout: 300000 });
   const home = await page.evaluate(() => window.__strike.front());
   /** A shot named `name` once the battle's clock is past `at` s: from the opening camera, or `dist` m over the tank
-   * `pick` finds among the front's tanks (the middle stretch's line when it finds none). */
+   * `pick` finds among the front's tanks (the middle stretch's line when it finds none); `pick` may be a list, tried
+   * in order. Its report row names the tank, its side, and the give-ups so far by side. */
   const shot = async (name, at, pick, dist = 300) => {
     await page.waitForFunction(t => window.__strike.time() >= t, at, { timeout: 240000, polling: 100 });
     const front = await page.evaluate(() => window.__strike.front());
-    const tank = pick ? front.tanks.find(pick) : null, mid = home.stretches[Math.floor(home.stretches.length / 2)];
+    const tank = [pick ?? []].flat().reduce((found, by) => found ?? front.tanks.find(by), undefined) ?? null, mid = home.stretches[Math.floor(home.stretches.length / 2)] ?? { mid: home.mid };
     if (pick) await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), tank ? [tank.x, tank.y, dist] : [(mid.mid.x + (mid.ahead ?? mid.mid).x) / 2, mid.mid.y, dist]);
     else await page.evaluate(([x, y]) => window.__strike.lookAtPoint(x, y, 1500), [(mid.mid.x + (mid.ahead ?? mid.mid).x) / 2, mid.mid.y]);
     await page.waitForTimeout(700);
     await page.screenshot({ path: join(out, `${name}.png`) });
-    const row = { name, time: await page.evaluate(() => window.__strike.time()), on: tank?.id ?? null, ours: front.ours, theirs: front.theirs, gaveUp: front.gaveUp, lines: front.stretches.map(q => Math.round(q.line)), flows: front.stretches.map(q => q.flow) };
+    const row = { name, time: await page.evaluate(() => window.__strike.time()), on: tank?.id ?? null, side: tank?.side ?? null, ours: front.ours, theirs: front.theirs, gaveUp: front.gaveUp, gaveUpBy: front.gaveUpBy, lines: front.stretches.map(q => Math.round(q.line)), flows: front.stretches.map(q => q.flow) };
     report.shots.push(row);
     console.log(`frontShots: ${JSON.stringify(row)}`);
   };
@@ -84,7 +89,7 @@ try {
     await shot('s02-bulge-under-fire', 0, t => t.id === 'o1-2' || t.id === 'o1-1', 330);
     await shot('s03-overview-bulge', 0);
     await playOn(180, 5, openGap, q => q.front.gaveUp > 0);
-    await shot('s04-gave-up', 0, t => t.id.startsWith('f0-'), 300);
+    await shot('s04-gave-up', 0, [OURS_GAVE_UP, t => t.gaveUp, t => t.id.startsWith('f0-')], 300);
     await shot('s06-overview-after', 0);
     throw Object.assign(new Error('played'), { isPlayed: true });
   }
@@ -107,6 +112,44 @@ try {
     await shot('w12-overview', 180);
     throw Object.assign(new Error('played'), { isPlayed: true });
   }
+  if (process.env.PLAY === 'meet') {
+    // (A meeting, front-4: no line at the start; the shots before it forms centre on the heads, as the report gives them.)
+    const call = () => page.evaluate(() => window.__strike.front().onRoad > 0 && window.__strike.strikeLead('hog'));
+    /** A shot `dist` m over the meeting's head of `side` (`both`: over their middle), once past `at` s; the opening
+     * camera's shot when the line has formed by then. */
+    const headShot = async (name, at, side, dist) => {
+      await page.waitForFunction(t => window.__strike.time() >= t, at, { timeout: 240000, polling: 100 });
+      const front = await page.evaluate(() => window.__strike.front()), heads = front.meeting;
+      const p = !heads ? null : side === 'both' ? { x: (heads.ours.x + heads.theirs.x) / 2, y: (heads.ours.y + heads.theirs.y) / 2 } : heads[side];
+      if (p) await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), [p.x, p.y, dist]);
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: join(out, `${name}.png`) });
+      const row = { name, time: await page.evaluate(() => window.__strike.time()), on: p ? side : null, isForming: !!front.isForming, heads: heads ?? null, ours: front.ours, theirs: front.theirs, onRoad: front.onRoad, lines: front.stretches.map(q => Math.round(q.line)) };
+      report.shots.push(row);
+      console.log(`frontShots: ${JSON.stringify(row)}`);
+    };
+    await shot('m00-overview', 2);
+    await headShot('m01-our-column', 25, 'ours', 320);
+    await headShot('m02-their-column', 35, 'theirs', 320);
+    await shot('m03-overview', 55);
+    await headShot('m04-heads-closing', 78, 'both', 700);
+    // (The line forms: the marks appear, both columns leave the road.)
+    await page.waitForFunction(() => !window.__strike.front().isForming || window.__strike.time() >= 170, null, { timeout: 240000, polling: 50 });
+    const formedAt = await page.evaluate(() => window.__strike.time());
+    console.log(`frontShots: the line formed by ${formedAt.toFixed(1)} s`);
+    await shot('m05-formed-overview', formedAt + 1);
+    await shot('m06-fanning-out', formedAt + 6, t => t.side === 'ours' && t.isMoving && t.hp > 0, 420);
+    await shot('m07-fanning-out-theirs', formedAt + 12, t => t.side === 'theirs' && t.isMoving && t.hp > 0, 420);
+    await shot('m08-overview', formedAt + 22);
+    await shot('m09-line-left-end', formedAt + 30, t => t.side === 'ours' && t.stretch === 0, 420);
+    await shot('m10-line-right-end', formedAt + 36, t => t.side === 'ours' && t.stretch === home.stretchCount - 1, 420);
+    await shot('m11-fight-close', 140, t => t.side === 'theirs' && t.hp > 0, 280);
+    console.log(`frontShots: the HOG called on the column's lead ${await call()}`);
+    await shot('m12-overview', 155);
+    await shot('m13-ours-close', 168, t => t.side === 'ours' && t.hp > 0, 260);
+    await shot('m14-overview', 180);
+    throw Object.assign(new Error('played'), { isPlayed: true });
+  }
   if (process.env.PLAY === 'acts') {
     // (A mission in acts, front-3: the pincer's arrows, the hold, the act's change and our reserve, the counter-attack
     // column's broad arrow and what it does; the HOG called on a column's lead now and then.)
@@ -119,7 +162,7 @@ try {
       if (cue) await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), [(cue.from.x + cue.to.x) / 2, (cue.from.y + cue.to.y) / 2, dist]);
       await page.waitForTimeout(700);
       await page.screenshot({ path: join(out, `${name}.png`) });
-      const row = { name, time: await page.evaluate(() => window.__strike.time()), cue: cue?.kind ?? null, cues: front.cues.map(q => q.kind), act: front.act, ours: front.ours, theirs: front.theirs, gaveUp: front.gaveUp, lines: front.stretches.map(q => Math.round(q.line)) };
+      const row = { name, time: await page.evaluate(() => window.__strike.time()), cue: cue?.kind ?? null, cues: front.cues.map(q => q.kind), act: front.act, ours: front.ours, theirs: front.theirs, gaveUp: front.gaveUp, gaveUpBy: front.gaveUpBy, lines: front.stretches.map(q => Math.round(q.line)) };
       report.shots.push(row);
       console.log(`frontShots: ${JSON.stringify(row)}`);
     };
@@ -146,7 +189,7 @@ try {
     await cueShot('a09-counter-close', 226, 'counter', 600);
     await shot('a10-counter-overview', 0);
     await shot('a11-overview', 262);
-    await shot('a12-gave-up', 268, t => t.side === 'ours' && t.hp <= 0, 260);
+    await shot('a12-gave-up', 268, [OURS_GAVE_UP, t => t.side === 'ours' && t.hp <= 0], 260);
     await shot('a13-overview', 275);
     throw Object.assign(new Error('played'), { isPlayed: true });
   }
