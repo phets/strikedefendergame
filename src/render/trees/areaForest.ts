@@ -24,7 +24,16 @@ const LINE_WANDER = 0.22, LINE_CELL = 45, LINE_SEED = 9;
  */
 export function woodsLine(g: LandGrid): (x: number, y: number) => boolean {
   const isForest = (i: number, j: number) => (i >= 0 && j >= 0 && i < g.nx && j < g.ny && g.classes[j * g.nx + i] === FOREST ? 1 : 0);
-  const corner = (i: number, j: number) => (isForest(i, j) + isForest(i - 1, j) + isForest(i, j - 1) + isForest(i - 1, j - 1)) / 4;
+  // (Each corner's count of forest samples worked out once, at its first asking (-1 until then): the trees' lattice asks
+  // a 30 m cell's four corners for each of its 6 m points, 16 lookups each time; past the grid's corners, none.)
+  const cw = g.nx + 1, counts = new Int8Array(cw * (g.ny + 1)).fill(-1);
+  const corner = (i: number, j: number) => {
+    if (i < 0 || j < 0 || i > g.nx || j > g.ny) return 0;
+    const k = j * cw + i;
+    let c = counts[k]!;
+    if (c < 0) counts[k] = c = isForest(i, j) + isForest(i - 1, j) + isForest(i, j - 1) + isForest(i - 1, j - 1);
+    return c / 4;
+  };
   return (x, y) => {
     const fx = (x - g.x0) / g.step, fy = (y - g.y0) / g.step, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
     const share = (corner(i, j) * (1 - u) + corner(i + 1, j) * u) * (1 - v) + (corner(i, j + 1) * (1 - u) + corner(i + 1, j + 1) * u) * v;
@@ -49,6 +58,8 @@ export interface LandGrid { x0: number; y0: number; step: number; nx: number; ny
 const FOREST = 2, SPACING = 6, SPRUCE_SHARE = 0.6;
 /** The trees the sort goes through between two yields (well under a millisecond each). */
 const SORT_PIECE = 50000;
+/** The lattice's points between two yields, and the trees byChunk sorts between two. */
+const POINT_PIECE = 2000, CHUNK_PIECE = 10000;
 /** The chunk's side, m. */
 const CHUNK = 100;
 
@@ -79,7 +90,11 @@ export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, p
   };
   const inPatch = (x: number, y: number) => x >= patchBox.x0 && x < patchBox.x0 + patchBox.w && y >= patchBox.y0 && y < patchBox.y0 + patchBox.h;
   const isWood = woodsLine(g);
+  // (A yield after each row and every POINT_PIECE points: a row of the whole area is some 2,700 points, each with its
+  // edge test and its noise, 100 to 350 ms a row on the owner's laptop.)
+  let points = 0;
   for (let y = box.y0; y < box.y0 + box.h; y += SPACING, yield) for (let x = box.x0; x < box.x0 + box.w; x += SPACING) {
+    if (++points % POINT_PIECE === 0) yield;
     const px = x + (random() - 0.5) * SPACING * 0.8, py = y + (random() - 0.5) * SPACING * 0.8;
     // (Off the roads' corridors too: roadClear.ts.)
     if (inPatch(px, py) || !isWood(px, py) || !isClear(px, py)) continue;
@@ -110,9 +125,14 @@ function* byChunk(t: Float32Array, box: Box): Pieces<AreaTrees> {
   const nx = Math.ceil(box.w / CHUNK), ny = Math.ceil(box.h / CHUNK), n = t.length / 6;
   const chunkOf = (k: number) => Math.min(ny - 1, Math.max(0, Math.floor((t[6 * k + 1]! - box.y0) / CHUNK))) * nx + Math.min(nx - 1, Math.max(0, Math.floor((t[6 * k]! - box.x0) / CHUNK)));
   const start = new Uint32Array(nx * ny + 1);
-  for (let k = 0; k < n; k++) { start[chunkOf(k) + 1]!++; if (k % SORT_PIECE === SORT_PIECE - 1) yield; }
+  for (let k = 0; k < n; k++) { start[chunkOf(k) + 1]!++; if (k % CHUNK_PIECE === CHUNK_PIECE - 1) yield; }
   for (let c = 0; c < nx * ny; c++) start[c + 1]! += start[c]!;
   const at = start.slice(0, nx * ny), out = new Float32Array(t.length);
-  for (let k = 0; k < n; k++) { const c = chunkOf(k); out.set(t.subarray(6 * k, 6 * k + 6), 6 * at[c]!++); if (k % SORT_PIECE === SORT_PIECE - 1) yield; }
+  // (Each tree's six numbers copied by index: a view of them made a tree, 50,000 a piece, was most of the sort's time.)
+  for (let k = 0; k < n; k++) {
+    const to = 6 * at[chunkOf(k)]!++, from = 6 * k;
+    out[to] = t[from]!; out[to + 1] = t[from + 1]!; out[to + 2] = t[from + 2]!; out[to + 3] = t[from + 3]!; out[to + 4] = t[from + 4]!; out[to + 5] = t[from + 5]!;
+    if (k % CHUNK_PIECE === CHUNK_PIECE - 1) yield;
+  }
   return { trees: out, start, box, chunk: CHUNK, nx, ny };
 }
