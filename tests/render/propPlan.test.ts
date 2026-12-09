@@ -4,7 +4,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { propPlan } from '../../src/render/props/propPlan';
+import { propPlan, propPlanInPieces } from '../../src/render/props/propPlan';
 import { circlesOf, shapeOf, type PropSite } from '../../src/render/props/propPlacement';
 import { drivesOf, openHedges, toDrive } from '../../src/render/houses/drives';
 
@@ -126,5 +126,16 @@ describe('propPlan pinned', () => {
     grass.fields = { ...grass.fields, list: [[2, 0.4, 0, 0]] };
     const plans = { stubble: [1985, 7, 42].map(seed => jsonSum(propPlan(site(), seed))), grass: [1985, 3, 11, 19].map(seed => jsonSum(propPlan(grass, seed))) };
     expect(plans).toEqual({ stubble: ['cfabf9af', '7b8159ef', 'c70ccc9e'], grass: ['7e5c99cc', '5763aa9a', '800f7f8e', '1c272831'] });
+  });
+});
+
+describe('the props plan in pieces', () => {
+  it('yields between the fields and each house and village, and plans what the plan at once plans', () => {
+    const g = propPlanInPieces(site(), 7);
+    let pieces = 0, r = g.next();
+    for (; !r.done; r = g.next()) pieces++;
+    // (The fields, 13 houses' own props and 13 gardens' (a barn's empty), and the one village.)
+    expect(pieces).toBe(1 + 13 + 13 + 1);
+    expect(r.value).toEqual(propPlan(site(), 7));
   });
 });

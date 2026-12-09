@@ -13,7 +13,7 @@ import { textFlag } from '../../core/flags';
 import { REACH as FAR_REACH, farHeight } from '../../ground/farGround';
 import { footprintsAround, footprintsIn, townOf, createVillage } from '../../houses/village';
 import { collapseLook, createHouseCollapses, type HouseCollapses } from '../../destruction/collapse';
-import { propPlan } from '../../props/propPlan';
+import { propPlanInPieces } from '../../props/propPlan';
 import { driveRibbons } from '../../houses/driveRibbons';
 import { drivesOf, openHedges } from '../../houses/drives';
 import { createProps as propsLayer, type Props } from '../../props/props';
@@ -203,12 +203,13 @@ export const villagePart: WorldPart = {
       // (The area's roads touching the patch only: the area has some eighteen thousand.)
       const inBox = ([x, y]: [number, number]) => x >= p.box.x0 && y >= p.box.y0 && x <= p.box.x0 + p.box.size && y <= p.box.y0 + p.box.size;
       const roads = ((await (await fetch(urls.network)).json()) as { roads: { pts: [number, number][]; width?: number }[] }).roads.filter(r => r.pts.some(inBox));
-      const plan = propPlan({
+      // (In pieces, a house at a time, within the frame's budget: at once it was one frame of 130 ms behind the chooser.)
+      const plan = await paced(propPlanInPieces({
         houses: fp.filter(f => f.index !== undefined).map(f => ({ index: f.index!, ring: f.ring, isBarn: v.paintOf(f.index!)?.wall === 'wall_barn_boards' })),
         fields: { x0: p.box.x0, y0: p.box.y0, step: pf.step, n: pf.n, cells: fb, list: pf.list, edgeUnit: pf.edgeUnit ?? 1 },
         roadAt: roadEdge, houseAt: (x, y) => eb[cell(x, y) + 3]! / 10 - 12.8, plotAt: (x, y) => pb[cell(x, y)]!, roads,
         hedges: hedgeRuns(hedgeBin), drives,
-      });
+      }), s.step);
       props = propsLayer(plan, PROPS_DIR, bilinear);
       scene.add(props.group);
       Object.assign(info, { props: plan.length });
