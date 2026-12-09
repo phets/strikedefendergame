@@ -28,6 +28,7 @@ import type { XY } from '../rules/pattern';
 import type { MarkLayer, Pt } from '../render/marks/markLayer';
 import type { MarkStyle } from './marks';
 import { PHOSPHOR } from './styles/console';
+import type { FrontRun } from './frontRuns';
 
 /** One stretch as the marks read it: its line's two ends and middle, the middle of the enemy's line facing it (none
  * when no enemy faces it), its flow, and whether water closes it (no line across it). */
@@ -151,13 +152,31 @@ export function frontShapeOf(front: FrontLook, patch?: Box): { tint: Pt[]; curve
   return { tint, curves, flows };
 }
 
-/** The front's marks on `layer`'s ground: the held ground up to our line's curves (clipped to `patch`), the curves,
- * then each open stretch's flow mark off them. */
-export function mountFrontMarks(layer: MarkLayer, front: FrontLook, style: MarkStyle, patch?: Box): void {
+/** The line beyond the battle (src/ui/frontRuns.ts), calmer than the fought stretches: its width, px, its strength
+ * and its tint's (the battle's line's and tint's are HELD's and 0.9). */
+const BEYOND = { line: 2, alpha: 0.62, fill: 0.07 } as const;
+
+/** The front's marks on `layer`'s ground: the held ground up to our line's curves (clipped to `patch`), the line's
+ * runs beyond the battle and their fainter tint (`runs`, when given), the curves, then each open stretch's flow mark
+ * off them. */
+export function mountFrontMarks(layer: MarkLayer, front: FrontLook, style: MarkStyle, patch?: Box, runs: readonly FrontRun[] = []): void {
   const p = style.position, shape = frontShapeOf(front, patch);
+  for (const run of runs) mountRun(layer, run, p);
   if (shape.tint.length) layer.ground.fill(shape.tint, { rgb: p.calm, alpha: Math.max(p.fill, HELD.fill), keep: true });
   for (const c of shape.curves) layer.ground.polyline(c, { rgb: p.rim, width: HELD.line, alpha: 0.9, casing: 1, vital: true, keep: true });
   for (const f of shape.flows) drawFlow(layer, f, flowMarkOf(f.s.flow));
+}
+
+/** One end's run beyond the battle: its tint, then its line's pieces; the first's join with the battle's line starts
+ * at that line's strength and eases to the run's own. */
+function mountRun(layer: MarkLayer, run: FrontRun, p: MarkStyle['position']): void {
+  const ink = { rgb: p.rim, width: BEYOND.line, alpha: BEYOND.alpha, casing: 1, vital: true, keep: true };
+  if (run.tint.length) layer.ground.fill(run.tint, { rgb: p.calm, alpha: BEYOND.fill, keep: true });
+  run.lines.forEach((line, k) => {
+    const join = k ? 0 : run.join;
+    if (join > 1) layer.ground.polyline(line.slice(0, join), { ...ink, alpha: 0.9, fadeTo: BEYOND.alpha });
+    if (line.length - Math.max(0, join - 1) > 1) layer.ground.polyline(line.slice(Math.max(0, join - 1)), ink);
+  });
 }
 
 /** A stretch's flow mark `m` at its place: `back` m back from the curve's centre against `u` (the curve's normal,
