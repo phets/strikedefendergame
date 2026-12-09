@@ -88,6 +88,8 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
   }).catch(e => {
     console.error(e);
     document.getElementById('loading')?.remove();
+    // (The loading splash's picture too: no table to hand it on to, src/ui/table/splash.ts.)
+    document.getElementById('splash')?.remove();
     at.replaceChildren();
     const draw = (m: ChapterModel) => chapterScreen(at, m, go, id => { const m2 = t.buy(id); if (m2) draw(m2); });
     draw(t.model());

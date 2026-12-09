@@ -28,7 +28,8 @@ import { tableWood } from './roomMaterials';
 import { buildDossier, type Dossier } from './dossier';
 import { dossierPlaces, slotsOf, TRIP, type DossierPlace } from './chooser';
 import { castTitle, type TitleShadow } from './titleShadow';
-import { titleLook, titleMotion } from './titleFocus';
+import { CUT_OUT, titleLook, titleMotion } from './titleFocus';
+import type { SplashState } from './splash';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
 const TOP_M = { w: 160, d: 90 } as const;
@@ -63,6 +64,9 @@ export interface Room {
   /** How far the room has gone from the chooser toward a table, `t` (0 the bare chooser, 1 over a table; the trip's
    * progress): the title's cut-out leaves by it. */
   away(t: number): void;
+  /** The loading splash's state (splash.ts: the logo's strength, the dossiers slid off, the title held behind the
+   * light); null: none, the chooser as it is. */
+  splash(s: SplashState | null): void;
   /** Moves what moves at time `t`, s (the title's cut-out, a refusal's shake, an unlocking). */
   update(t: number): void;
   /** When the title's last arrival started, s (null: none yet). */
@@ -104,6 +108,8 @@ interface Lit { lamp: THREE.SpotLight; title: TitleShadow; motion: ReturnType<ty
 function roomOf(scene: THREE.Scene, lit: Lit, dossiers: readonly Dossier[], places: readonly DossierPlace[]): Room {
   /** How far the room has gone toward a table (0 the bare chooser). */
   let gone = 0;
+  /** The loading splash's state, while it is shown. */
+  let splashed: SplashState | null = null;
   /** Each seat's chapter table and its slots, where one is set (place). */
   const tables = new Map<number, { g: THREE.Group; slots: THREE.Mesh[] }>();
   const slotMaterial = new THREE.MeshBasicMaterial({ color: 0x030202, transparent: true, opacity: 0, depthWrite: false });
@@ -142,11 +148,17 @@ function roomOf(scene: THREE.Scene, lit: Lit, dossiers: readonly Dossier[], plac
     show(seats, models) { seats.forEach((s, k) => dossiers[k]?.show(s, modelOf(s, models))); },
     unlock(k, t) { dossiers[k]?.unlock(t, UNLOCK); },
     away(t) { gone = Math.min(1, Math.max(0, t)); },
+    splash(s) {
+      splashed = s;
+      lit.title.logo(s ? s.logo : 0);
+      if (s) dossiers.forEach((d, k) => { const place = places[k]!; d.group.position.x = place.x + place.side * TRIP.slideM * s.slide; d.group.visible = s.slide < 1; });
+    },
     titleFromS: () => lit.motion.fromS(),
     update(t) {
       // (The lamp hangs still: its sway moved every shadow and read as the camera bobbing. The owner, 2026-12-09.)
-      const f = lit.motion.at(t, gone), look = titleLook(f);
-      lit.title.set(f, look.sharpness, look.dark);
+      // (Held behind the light through the splash: its arrival starts once the splash lets it go.)
+      if (splashed?.holdsTitle) lit.title.set(CUT_OUT.pastF, 1, 0);
+      else { const f = lit.motion.at(t, gone), look = titleLook(f); lit.title.set(f, look.sharpness, look.dark); }
       for (const d of dossiers) d.update(t);
     },
   };

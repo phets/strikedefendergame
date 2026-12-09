@@ -16,6 +16,7 @@ import { DIVE_S, diveStep, diveStepOf, riseStep, WOODS_FINAL } from './tableDive
 import { BATTLE_FOV, chooserShot, focusOf, frameOf, onTable, overview } from './tableShots';
 import { modelAt, openMission, type TableParts } from './tableState';
 import { LAMP_SHARE, TABLE_BLUR } from './tableUniforms';
+import { startSplash } from './splash';
 
 /** The trips over the screen's parts `p`. */
 export function createTableTrips(p: TableParts) {
@@ -45,6 +46,8 @@ export function createTableTrips(p: TableParts) {
     await p.rd.warmRoom(room);
     standAsView();
   };
+  /** Whether the screen has stood as a view once (the splash only on the page's first). */
+  let hasOpened = false;
   /** The sand table in focus and the dossiers as the view has them: on the chooser the table sunk, the dossiers on
    * their places, the camera over them; over the table it up, the dossiers off the frame. */
   const standAsView = () => {
@@ -53,6 +56,9 @@ export function createTableTrips(p: TableParts) {
     const onChooser = st.view === 'chooser';
     room.lift(st.at, onChooser ? 0 : 1); room.slide(room.dossiers.map(() => (onChooser ? 0 : 1))); room.away(onChooser ? 0 : 1);
     p.rig.jumpTo(onChooser ? chooserShot(camera.aspect) : p.input.tableView());
+    // (The page's first chooser opens on the loading splash while the game starts up: splash.ts.)
+    if (!hasOpened) startSplash({ st, room, rig: p.rig, camera }, onChooser);
+    hasOpened = true;
   };
   /** Dives into mission `id`'s model: the hand-over once the camera is at the battle's opening camera, its last frame
    * drawn into a render target. */

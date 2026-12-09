@@ -16,6 +16,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, cross, dot, float, mix, positionWorld, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { TYPEFACE } from './tableArt';
 import { TABLE } from './tableScene';
+import { drawFezLogo, type Letters } from './fezLogo';
 
 /** Where the cut-out hangs, by its shadow on the table (m): the half width of its far edge's shadow, the far and the
  * near edges' z, and the cut-out's height over the floor. */
@@ -27,6 +28,9 @@ const ANCHOR = { u: 0.33, v: 0.36 } as const;
 const SHADE = { dark: 0.5, px: 2400 } as const;
 /** The three blurs, px of the picture: in focus (soft-edged even so), half-way, out of focus. */
 const BLUR_PX = [9, 12, 16] as const;
+/** The splash logo's blurs (fezLogo.ts), px of the picture: crisper than the title's, so the tassel's fringe keeps its
+ * points; and how dark its shadow is. Read in red only: the logo is cast at the cut-out's rest, in focus. */
+const LOGO_SHADE = { blurPx: [3, 5, 7], dark: 0.66 } as const;
 /** The title's lines: the name filling the width at the top, the year small under it with a rule each side; their
  * middles (shares of the height), widths (shares of the width) and letter spacing (shares of the size). */
 const LINES = { name: { text: 'POINT ALPHA', y: 0.36, w: 0.92, track: 0.05 }, year: { text: '1985', y: 0.8, w: 0.22, track: 0.3 }, rule: { w: 0.24, gap: 0.04, px: 8 } } as const;
@@ -50,6 +54,9 @@ function fill(g: CanvasRenderingContext2D, s: string, x: number, y: number, widt
   for (const ch of s) { g.font = fontOf(ch, size); g.fillText(ch, at, y); at += g.measureText(ch).width + track * size; }
 }
 
+/** The title's printing, for the logo's lettering (fezLogo.ts). */
+const LETTERS: Letters = { fill, fontOf, sizeOf: (g, s, widthPx, track) => (widthPx / widthOf(g, s, 100, track)) * 100 };
+
 /** The title drawn white on black into `g` (`w` x `h`). */
 function drawTitle(g: CanvasRenderingContext2D, w: number, h: number): void {
   const { name, year, rule } = LINES;
@@ -61,16 +68,17 @@ function drawTitle(g: CanvasRenderingContext2D, w: number, h: number): void {
   g.fillRect(w / 2 + ruleX, h * year.y - rule.px / 2, w * rule.w, rule.px);
 }
 
-/** The cut-out's picture, `w` x `h`: the title blurred `BLUR_PX[k]` in channel k (red, green, blue), black round it. */
-function titlePicture(w: number, h: number): HTMLCanvasElement {
+/** The cut-out's picture, `w` x `h`: `draw`'s drawing (the title's) blurred `blurs[k]` in channel k (red, green, blue),
+ * black round it. */
+function titlePicture(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void = drawTitle, blurs: readonly number[] = BLUR_PX): HTMLCanvasElement {
   const sharp = document.createElement('canvas'); sharp.width = w; sharp.height = h;
   const s = sharp.getContext('2d')!;
   s.fillStyle = '#000'; s.fillRect(0, 0, w, h);
-  drawTitle(s, w, h);
+  draw(s, w, h);
   const out = document.createElement('canvas'); out.width = w; out.height = h;
   const g = out.getContext('2d')!;
   g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
-  BLUR_PX.forEach((px, k) => {
+  blurs.forEach((px, k) => {
     // (Each blur on its own layer, kept to its channel, then added: the picture's edges stay black.)
     const layer = document.createElement('canvas'); layer.width = w; layer.height = h;
     const q = layer.getContext('2d')!;
@@ -91,8 +99,9 @@ function cutOutOf(lampAt: THREE.Vector3): { O: THREE.Vector3; U: THREE.Vector3; 
 }
 
 /** The title's shadow in a lamp's light, set each frame: the cut-out's place `f` (titleFocus.ts: 1 at rest, 0 at the
- * lamp), how sharp the shadow is and how dark (a share of its rest darkness). */
-export interface TitleShadow { set(f: number, sharpness: number, dark: number): void }
+ * lamp), how sharp the shadow is and how dark (a share of its rest darkness); and the splash's logo, `logo` its
+ * strength (0 none, 1 in full: splash.ts). */
+export interface TitleShadow { set(f: number, sharpness: number, dark: number): void; logo(shown: number): void }
 
 /** Puts the title's shadow into `lamp`'s light (the lamp at its rest at `lamp.position`). */
 export function castTitle(lamp: THREE.SpotLight): TitleShadow {
@@ -102,6 +111,10 @@ export function castTitle(lamp: THREE.SpotLight): TitleShadow {
   const w = SHADE.px, h = Math.round((w * v.length()) / u.length());
   const map = new THREE.CanvasTexture(titlePicture(w, h));
   map.colorSpace = THREE.NoColorSpace;
+  // (The splash's logo: a second picture on the same cut-out, cast from its rest.)
+  const logoMap = new THREE.CanvasTexture(titlePicture(w, h, (g, pw, ph) => drawFezLogo(g, pw, ph, LETTERS), LOGO_SHADE.blurPx));
+  logoMap.colorSpace = THREE.NoColorSpace;
+  const logoShown = uniform(0), restO = uniform(rest.O.clone());
   const sharp = uniform(0), shown = uniform(0), O = uniform(rest.O.clone()), U = uniform(u), V = uniform(v), at = uniform(restLamp);
   // (three's spot light multiplies its colour by a colorNode called with the light's own projection; read here by the
   // world place instead. Not in the typings.)
@@ -111,9 +124,14 @@ export function castTitle(lamp: THREE.SpotLight): TitleShadow {
     const c = texture(map, vec2(uv.x, uv.y.oneMinus()));
     const ink = mix(mix(c.b, c.g, sharp.mul(2).min(1)), c.r, sharp.mul(2).sub(1).max(0));
     const inside = t.greaterThan(0).and(t.lessThan(1)).and(uv.x.greaterThan(0)).and(uv.x.lessThan(1)).and(uv.y.greaterThan(0)).and(uv.y.lessThan(1));
-    return vec3(inside.select(float(1).sub(ink.mul(SHADE.dark).mul(shown)), float(1)));
+    // (The logo read where the ray meets the cut-out at its rest.)
+    const tR = dot(restO.sub(at), N).div(dot(d, N)), rR = at.add(d.mul(tR)).sub(restO), uvR = vec2(dot(rR, U).div(dot(U, U)), dot(rR, V).div(dot(V, V)));
+    const insideR = tR.greaterThan(0).and(tR.lessThan(1)).and(uvR.x.greaterThan(0)).and(uvR.x.lessThan(1)).and(uvR.y.greaterThan(0)).and(uvR.y.lessThan(1));
+    const logo = insideR.select(texture(logoMap, vec2(uvR.x, uvR.y.oneMinus())).r.mul(LOGO_SHADE.dark).mul(logoShown), float(0));
+    return vec3(float(1).sub(inside.select(ink.mul(SHADE.dark).mul(shown), float(0)).add(logo).min(0.9)));
   });
   return {
+    logo(v) { logoShown.value = v; },
     set(f, s, k) {
       sharp.value = s; shown.value = f > 0 ? k : 0;
       if (f <= 0) return;

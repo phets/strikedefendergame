@@ -19,9 +19,20 @@
       .nogpu { color: #e8e8e8; font: 16px sans-serif; max-width: 560px; margin: 20vh auto; }
       .overlay, .overlay svg { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
       .overlay .pane { pointer-events: all; cursor: default; }
+      #splash { position: fixed; inset: 0; z-index: 30; width: 100vw; height: 100vh; object-fit: cover; background: #744d38; pointer-events: none; user-select: none; }
     </style>
   </head>
   <body>
+    <!-- The loading splash (src/ui/table/splash.ts): the table's first frame as a picture (tools/bakeSplash.mjs), shown
+         from the first paint while the game warms up, then faded over the live table. Only on the way to the chooser:
+         a battle's page (?mission), a page opened on a table (?table), ?splash=off|hold or no WebGPU take it away. -->
+    <img id="splash" alt="" decoding="sync" fetchpriority="high" src="./assets/splash/splash-1920.webp" srcset="./assets/splash/splash-1280.webp 1280w, ./assets/splash/splash-1920.webp 1920w, ./assets/splash/splash-2560.webp 2560w" sizes="max(100vw, 177.78vh)" />
+    <script>
+      (() => {
+        const q = new URLSearchParams(location.search);
+        if (q.has('mission') || q.has('table') || q.has('splash') || !navigator.gpu) document.getElementById('splash').remove();
+      })();
+    </script>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
