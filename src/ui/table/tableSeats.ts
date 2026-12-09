@@ -58,13 +58,13 @@ export function createSeats(p: TableParts) {
   const build = async (k: number) => {
     const c = st.seats[k]?.chapter, m = c ? st.all[c.id] : undefined;
     if (!c || !m || !st.room) return;
-    const t = await buildTable(c, st.missions, st.balance, m);
+    const t = await buildTable(c, st.missions, st.balance, m, st.room.lights);
     // (The table handed back meanwhile, a rebuild: the table left unplaced, freed.)
     if (!st.room) { freeScene(t.group); return; }
     paints[k] = await createBuildSweep(t.relief, c.area, ktx2Loader(p.rd.renderer)).catch((e: unknown) => { console.error(e); return null; });
     tables[k] = t;
     t.show(m, k === st.at ? st.picked : nextOf(st, k), st.nowS);
-    st.room.place(k, t.group, t.relief.d);
+    st.room.place(k, t.group, t.relief.d, t.hole);
     await boundInSlices([t.group]);
     // (Its textures sent now, a slice a frame, behind the chooser: sent in its rise's first frame, they held it 20 ms.)
     if (st.room) await uploadInSlices(p.rd.renderer, st.room.scene);

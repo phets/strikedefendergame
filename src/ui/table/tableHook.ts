@@ -23,6 +23,14 @@ interface TableHook {
   titleFrom?(): number | null;
   /** The screen's time now, s (to hold the clock where it stands). */
   now?(): number;
+  /** The stands `ids` of the table in focus drawn locked (their compartments full of smoke: the rules lock none yet). */
+  lock?(ids: readonly string[]): void;
+  /** The camera set at `pos` looking at `look` (the room's frame, m) with field of view `fov`, deg: the pictures'
+   * close-ups (tools/caseShots.mjs). */
+  lookFrom?(pos: readonly [number, number, number], look: readonly [number, number, number], fov: number): void;
+  /** The display case of the table in focus: its footprint on the table (x and z from, to), the table top's height,
+   * m, and its stands' ids from left to right (null: no table built). */
+  depot?(): { x0: number; x1: number; z0: number; z1: number; top: number; stands: string[] } | null;
   /** The sand table in focus's relief: its size on the table and its cut of the ground, m (null: none built). */
   relief?(): { w: number; d: number; cutW: number; cutD: number } | null;
   project(x: number, y: number): { x: number; y: number }; camera(): { dist: number; el: number; fov: number; aspect: number; ex: number };
