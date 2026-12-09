@@ -11,7 +11,7 @@
  *   metre), an S with no corner at either end. So it follows the battle's line as that moves, with nothing to snap.
  * - **Ground sense:** over the sea or a lake neither line nor tint is drawn: the line stops at the shore and takes
  *   up again on the land beyond; water narrower than `bridge` m (a river, a pond) is crossed, land narrower than
- *   `islet` m is left out. The tint reaches back from the line to our edge's own line, or to the water before it.
+ *   `islet` m (a mole, an islet) is left out. The tint reaches back from the line to our edge's own line, or to the water before it.
  * - **Cheap:** `frontRunner` keeps each end's run and works it out again only when that end has moved; a run is a few
  *   segments and triangles in the marks' own upload.
  *
@@ -28,7 +28,7 @@ import type { Pt } from '../render/marks/markLayer';
  * onto the standing line, m, and how many metres of it a metre of the end's way takes at the least; the widest water
  * crossed and the narrowest land drawn, m; the step between the swing's points, m; the step along a run and back from
  * it at which the tint reads its ground, m; and a shore found to this, m. */
-export const RUN = { step: 10, blend: 300, slope: 3, bridge: 60, islet: 60, curve: 25, tint: 30, back: 10, shore: 1 } as const;
+export const RUN = { step: 10, blend: 300, slope: 3, bridge: 60, islet: 150, curve: 25, tint: 30, back: 10, shore: 1 } as const;
 
 /** A rectangle of the area's frame, m (Area.extent). */
 interface Box { x0: number; y0: number; x1: number; y1: number }
@@ -45,8 +45,8 @@ export interface RunFrom { end: XY; way: Pt; toward: Pt; past: number; depth: nu
 /** Whether the land class `land` is open water: sea, lake or pond (null, off the ground's data: not). */
 export const isOpenWater = (land: number | null): boolean => land === LAND.sea || land === LAND.lake || land === LAND.pond;
 
-/** The S's share at `t` of its length (0 to 1): flat at both ends. */
-const eased = (t: number): number => (t >= 1 ? 1 : t * t * (3 - 2 * t));
+/** The S's share at `t` of its length (0 to 1): flat and unbent at both ends. */
+const eased = (t: number): number => (t >= 1 ? 1 : t * t * t * (t * (6 * t - 15) + 10));
 
 /** The run's point `s` m along it: on from the end, swung back onto the standing line over the swing's length. */
 function runPoint(from: RunFrom, s: number): Pt {
@@ -74,7 +74,8 @@ function landOf(from: RunFrom, isWater: (x: number, y: number) => boolean, exten
   if (start >= 0) runs.push([start, s]);
   const joined: [number, number][] = [];
   for (const r of runs) { const last = joined[joined.length - 1]; if (last && r[0] - last[1] < RUN.bridge) last[1] = r[1]; else joined.push(r); }
-  return joined.filter(r => r[1] - r[0] >= RUN.islet);
+  // (The land the battle's line itself ends on is never left out, however short its way to the shore.)
+  return joined.filter(r => r[0] === 0 || r[1] - r[0] >= RUN.islet);
 }
 
 /** The places `a` to `b` along a run, every `step` m out to `fine` m along it and only `b` after. */

@@ -21,8 +21,8 @@ describe('the front line beyond the battle', () => {
     for (const past of [0, 180, -90]) {
       const line = frontRunOf({ ...EAST, past }, dry, EXTENT).lines[0]!;
       expect(line[0]).toEqual({ x: 0, y: 0 });
-      // (Its first step, a chord of the swing: along the line's way within 3.5°.)
-      expect(Math.abs(Math.atan2(line[1]!.y - line[0]!.y, line[1]!.x - line[0]!.x))).toBeLessThan(0.06);
+      // (Its first step, a chord of the swing: along the line's way within 1.5°.)
+      expect(Math.abs(Math.atan2(line[1]!.y - line[0]!.y, line[1]!.x - line[0]!.x))).toBeLessThan(0.026);
       // No corner anywhere: from one point to the next the way turns by less than 15°.
       for (let i = 1; i + 1 < line.length; i++) {
         const a = Math.atan2(line[i]!.y - line[i - 1]!.y, line[i]!.x - line[i - 1]!.x), b = Math.atan2(line[i + 1]!.y - line[i]!.y, line[i + 1]!.x - line[i]!.x);

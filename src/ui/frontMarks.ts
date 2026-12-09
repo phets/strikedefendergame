@@ -154,7 +154,7 @@ export function frontShapeOf(front: FrontLook, patch?: Box): { tint: Pt[]; curve
 
 /** The line beyond the battle (src/ui/frontRuns.ts), calmer than the fought stretches: its width, px, its strength
  * and its tint's (the battle's line's and tint's are HELD's and 0.9). */
-const BEYOND = { line: 2, alpha: 0.62, fill: 0.07 } as const;
+const BEYOND = { line: 2, alpha: 0.62, fill: 0.09 } as const;
 
 /** The front's marks on `layer`'s ground: the held ground up to our line's curves (clipped to `patch`), the line's
  * runs beyond the battle and their fainter tint (`runs`, when given), the curves, then each open stretch's flow mark
