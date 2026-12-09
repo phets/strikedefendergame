@@ -47,6 +47,11 @@ const COMPACT_DEAD = 0.5;
 const UNPAINTED: PaintData = { wallA: new THREE.Vector2(-1, -1), wallB: new THREE.Vector2(-1, -1), roof: new THREE.Vector2(-1, -1), toWall: new THREE.Vector2(-1, -1), toRoof: new THREE.Vector2(-1, -1),
   wallTint: new THREE.Vector3(1, 1, 1), roofTint: new THREE.Vector3(1, 1, 1), middle: new THREE.Vector3(), reach: 1, heat: 0 };
 
+/** A batch's cell, m: one batch a face's material and a cell, its vertices about the cell's middle (the map's piles
+ * lie kilometres out; stored from the world's middle, float32 kept them to half a millimetre, and a wall's faces and
+ * its inside a few millimetres behind fought: speckled plaster, the first shots of 2026-12-09). */
+const CELL = 256;
+
 /** The faces a pile's meshes are on. */
 export type Face = 'house' | 'core' | 'inside';
 
@@ -55,10 +60,11 @@ const ATTRS = { position: 3, normal: 3, uv: 2, slot: 1 } as const;
 type AttrName = keyof typeof ATTRS;
 
 /** A mesh copied in: its batch, its slot, its run of vertices and indices. */
-interface Entry { face: Face; slot: number; v0: number; vn: number; i0: number; in: number; source: THREE.Mesh }
+interface Entry { face: Face; /** Its batch's key (face and cell). */ cell: string; slot: number; v0: number; vn: number; i0: number; in: number; source: THREE.Mesh }
 
 /** One face's batch: its mesh and its geometry's arrays, how full, its entries. */
-interface Batch { /** Its vertices' bounds (the batch's frame), so it is culled as its piles were. */ box: THREE.Box3; mesh: THREE.Mesh; arrays: Record<AttrName, Float32Array>; index: Uint32Array; vertices: number; indices: number; dead: number; entries: Entry[] }
+interface Batch { face: Face; /** Its cell's middle (the collapses' frame): the mesh's place, its vertices about it. */ origin: THREE.Vector3;
+  /** Its vertices' bounds (the batch's frame), so it is culled as its piles were. */ box: THREE.Box3; mesh: THREE.Mesh; arrays: Record<AttrName, Float32Array>; index: Uint32Array; vertices: number; indices: number; dead: number; entries: Entry[] }
 
 /** Whether the settled piles are drawn together (the measures' switch, `__strike.setPileBatch`; never play). */
 let isBatching = true;
@@ -83,14 +89,14 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
   /** A face's material: the pile's own shader, a vertex folded away where its pile no longer stands. */
   const standing = <M extends THREE.Material>(m: M) => { (m as unknown as THREE.MeshStandardNodeMaterial).positionNode = stands.greaterThan(0.5).select(positionLocal, vec3(0, 0, 0)); return m; };
   const materials: Record<Face, THREE.Material> = { house: standing(paintedMaterial(t, nodes)), core: standing(charredCore(heat)), inside: standing(charredInside(t.albedo, heat)) };
-  const batches = new Map<Face, Batch>(), entries = new Map<THREE.Mesh, Entry>(), queued = new Map<THREE.Mesh, { face: Face; key: object }>(), slotOf = new Map<object, number>(), paintOfSlot: (PaintData | null)[] = [];
+  const batches = new Map<string, Batch>(), entries = new Map<THREE.Mesh, Entry>(), queued = new Map<THREE.Mesh, { face: Face; key: object }>(), slotOf = new Map<object, number>(), paintOfSlot: (PaintData | null)[] = [];
   let isDirty = false;
   /** Each slot's pile's middle (the world's frame), for the measures' pictures (pileSpots). */
   const spotOf = new Map<number, THREE.Vector3>();
   spotsNow = () => [...spotOf].filter(([s]) => data[TEXELS * 4 * s + STANDS] === 1).map(([, c]) => c.clone());
 
-  /** A new batch for `face`, `room` vertices and `rooms` indices. */
-  const batchOf = (face: Face, room = FIRST_ROOM, rooms = FIRST_ROOM * 3): Batch => {
+  /** A new batch for `face` about `origin`, `room` vertices and `rooms` indices. */
+  const batchOf = (face: Face, origin: THREE.Vector3, room = FIRST_ROOM, rooms = FIRST_ROOM * 3): Batch => {
     const geometry = new THREE.BufferGeometry(), arrays = {} as Record<AttrName, Float32Array>;
     for (const [name, size] of Object.entries(ATTRS) as [AttrName, number][]) { arrays[name] = new Float32Array(room * size); geometry.setAttribute(name, new THREE.BufferAttribute(arrays[name], size)); }
     const index = new Uint32Array(rooms);
@@ -98,21 +104,22 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     geometry.setDrawRange(0, 0);
     const mesh = new THREE.Mesh(geometry, materials[face]);
     mesh.name = `settled ${face}`;
+    mesh.position.copy(origin);
     mesh.castShadow = isShadowed;
     mesh.receiveShadow = true;
     const box = new THREE.Box3();
     geometry.boundingBox = box; geometry.boundingSphere = new THREE.Sphere();
     group.add(mesh);
-    return { box, mesh, arrays, index, vertices: 0, indices: 0, dead: 0, entries: [] };
+    return { face, origin, box, mesh, arrays, index, vertices: 0, indices: 0, dead: 0, entries: [] };
   };
 
   /** Batch `b` made with room for `vertices` and `indices` more (doubled; its contents kept). */
-  const grow = (face: Face, b: Batch, vertices: number, indices: number): Batch => {
+  const grow = (key: string, b: Batch, vertices: number, indices: number): Batch => {
     let room = b.arrays.position.length / 3, rooms = b.index.length;
     if (b.vertices + vertices <= room && b.indices + indices <= rooms) return b;
     while (b.vertices + vertices > room) room *= 2;
     while (b.indices + indices > rooms) rooms *= 2;
-    const bigger = batchOf(face, room, rooms);
+    const bigger = batchOf(b.face, b.origin, room, rooms);
     for (const name of Object.keys(ATTRS) as AttrName[]) bigger.arrays[name].set(b.arrays[name].subarray(0, b.vertices * ATTRS[name]));
     bigger.index.set(b.index.subarray(0, b.indices));
     bigger.box.copy(b.box); bigger.box.getBoundingSphere(bigger.mesh.geometry.boundingSphere!);
@@ -121,7 +128,7 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     for (const name of Object.keys(ATTRS) as AttrName[]) (bigger.mesh.geometry.getAttribute(name) as THREE.BufferAttribute).needsUpdate = true;
     bigger.mesh.geometry.getIndex()!.needsUpdate = true;
     bigger.mesh.geometry.setDrawRange(0, bigger.indices);
-    batches.set(face, bigger);
+    batches.set(key, bigger);
     return bigger;
   };
 
@@ -158,13 +165,13 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
         if (!e) continue;
         entries.delete(m);
         m.visible = true;
-        const b = batches.get(e.face)!;
+        const b = batches.get(e.cell)!;
         b.dead += e.vn;
         b.entries.splice(b.entries.indexOf(e), 1);
         // (Its slot dead once none of its meshes is left in any batch.)
         if (![...entries.values()].some(q => q.slot === e.slot)) { data[TEXELS * 4 * e.slot + STANDS] = 0; isDirty = true; }
       }
-      for (const [face, b] of batches) if (b.dead > COMPACT_DEAD * b.vertices) rebuild(face);
+      for (const [key, b] of batches) if (b.dead > COMPACT_DEAD * b.vertices) rebuild(key);
     },
     /** Each frame: meshes in line copied in, up to BUDGET's vertices; the slots' heats from their paints (their houses'
      * embers dying out), sent when one changed. */
@@ -203,11 +210,15 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
       // (Standing again, if its slot died while it waited in line: a batch made again.)
       if (data[TEXELS * 4 * s + STANDS] !== 1) { data[TEXELS * 4 * s + STANDS] = 1; isDirty = true; }
       const g = m.geometry, pos = g.getAttribute('position'), n = pos.count, idx = g.getIndex(), count = idx ? idx.count : n;
-      const b = grow(face, batches.get(face) ?? batchOf(face), n, count);
-      batches.set(face, b);
-      // (Into the batch's own frame: the pile's place under the collapses' group.)
+      // (Its cell by its middle, in the collapses' frame.)
       m.updateWorldMatrix(true, false); group.updateWorldMatrix(true, false);
-      const world = new THREE.Matrix4().copy(group.matrixWorld).invert().multiply(m.matrixWorld), turn = new THREE.Matrix3().getNormalMatrix(world), v = new THREE.Vector3(), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const inGroup = new THREE.Matrix4().copy(group.matrixWorld).invert().multiply(m.matrixWorld), mid = g.boundingSphere!.center.clone().applyMatrix4(inGroup);
+      const cx = Math.floor(mid.x / CELL), cz = Math.floor(mid.z / CELL), cell = `${face}:${cx}:${cz}`;
+      const b = grow(cell, batches.get(cell) ?? batchOf(face, new THREE.Vector3((cx + 0.5) * CELL, 0, (cz + 0.5) * CELL)), n, count);
+      batches.set(cell, b);
+      // (Into the batch's own frame: the pile's place under the collapses' group, about its cell's middle.)
+      const world = new THREE.Matrix4().makeTranslation(-b.origin.x, -b.origin.y, -b.origin.z).multiply(inGroup), turn = new THREE.Matrix3().getNormalMatrix(world), v = new THREE.Vector3(), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
       const at = b.vertices;
       for (let i = 0; i < n; i++) {
         const o = at + i;
@@ -218,25 +229,24 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
         b.arrays.slot[o] = s;
       }
       for (let j = 0; j < count; j++) b.index[b.indices + j] = at + (idx ? idx.getX(j) : j);
-      const e: Entry = { face, slot: s, v0: at, vn: n, i0: b.indices, in: count, source: m };
+      const e: Entry = { face, cell, slot: s, v0: at, vn: n, i0: b.indices, in: count, source: m };
       b.vertices += n; b.indices += count;
       b.entries.push(e); entries.set(m, e);
       for (const name of Object.keys(ATTRS) as AttrName[]) { const attr = b.mesh.geometry.getAttribute(name) as THREE.BufferAttribute; attr.addUpdateRange(at * ATTRS[name], n * ATTRS[name]); attr.needsUpdate = true; }
       const index = b.mesh.geometry.getIndex()!; index.addUpdateRange(e.i0, count); index.needsUpdate = true;
       b.mesh.geometry.setDrawRange(0, b.indices);
       b.box.getBoundingSphere(b.mesh.geometry.boundingSphere!);
-      if (!g.boundingSphere) g.computeBoundingSphere();
       spotOf.set(s, g.boundingSphere!.center.clone().applyMatrix4(m.matrixWorld));
       m.visible = false;
   }
-  /** Face `face`'s batch made again from its standing piles: each shown on its own and put first in line. */
-  function rebuild(face: Face): void {
-    const b = batches.get(face);
+  /** Batch `key` made again from its standing piles: each shown on its own and put first in line. */
+  function rebuild(key: string): void {
+    const b = batches.get(key);
     if (!b) return;
-    const keep = new Map(b.entries.map(e => [e.source, { face, key: e.source as object }]));
+    const keep = new Map(b.entries.map(e => [e.source, { face: b.face, key: e.source as object }]));
     for (const m of keep.keys()) { entries.delete(m); m.visible = true; }
     group.remove(b.mesh); b.mesh.geometry.dispose();
-    batches.delete(face);
+    batches.delete(key);
     for (const [m, q] of queued) keep.set(m, q);
     queued.clear();
     for (const [m, q] of keep) queued.set(m, q);

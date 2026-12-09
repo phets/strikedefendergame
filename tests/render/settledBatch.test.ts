@@ -37,12 +37,15 @@ describe('the settled piles\' batch', () => {
     expect(a.visible).toBe(false);
     expect(c.visible).toBe(false);
     // (The second pile's vertices 50 m along, on slot 1; the first's round 0 on slot 0.)
-    expect(Math.abs(pos.getX(24) - 50)).toBeCloseTo(0.5);
+    const ox = meshOf(b, 'house').position.x;
+    expect(Math.abs(pos.getX(24) + ox - 50)).toBeCloseTo(0.5);
+    // (Stored about its cell's middle, not the world's: float32 keeps millimetres.)
+    expect(ox).toBe(128);
     expect(slot.getX(0)).toBe(0);
     expect(slot.getX(24)).toBe(1);
     // (Culled as its piles were: its bounds round both, 50 m apart.)
     expect(g.boundingSphere!.radius).toBeGreaterThan(25);
-    expect(g.boundingSphere!.center.x).toBeCloseTo(25);
+    expect(g.boundingSphere!.center.x + ox).toBeCloseTo(25);
     // (Four vertex buffers only: WebGPU allows eight; the paint is the slot's, in its texture.)
     expect(Object.keys(g.attributes).sort()).toEqual(['normal', 'position', 'slot', 'uv']);
   });
@@ -78,7 +81,7 @@ describe('the settled piles\' batch', () => {
     const g = meshOf(b, 'inside').geometry;
     // (Three of four dead: past half, made again of the one standing.)
     expect(g.drawRange.count).toBe(36);
-    expect(Math.abs(g.getAttribute("position").getX(0) - 30)).toBeCloseTo(0.5);
+    expect(Math.abs(g.getAttribute('position').getX(0) + meshOf(b, 'inside').position.x - 30)).toBeCloseTo(0.5);
     expect(piles[3]!.visible).toBe(false);
   });
 
