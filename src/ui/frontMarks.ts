@@ -109,7 +109,8 @@ function drawFlow(layer: MarkLayer, s: FrontLook['stretches'][number], u: Pt, r:
 }
 
 /** An arriving enemy column's turn as the marks read it: its lead's place and heading on its road (rad, clockwise from
- * north), and the middle of the enemy's line of the stretch it will join (src/rules/front.ts FrontState.joins). */
+ * north), and where it turns to, the middle of the enemy's line of the stretch it will join (src/rules/front.ts
+ * turnOf). */
 interface JoinTurn { from: XY; heading: number; to: XY }
 
 /** The turn's dashes, m, and its gaps; how far along its road the curve runs on before it bends (a share of the way);
@@ -142,5 +143,27 @@ export function mountJoinTurns(layer: MarkLayer, turns: readonly JoinTurn[]): vo
     const e = at(1), b = at(1 - 1 / TURN.steps), l = Math.hypot(e.x - b.x, e.y - b.y) || 1, r = { x: (e.x - b.x) / l, y: (e.y - b.y) / l };
     const back = { x: e.x - r.x * TURN.headLong, y: e.y - r.y * TURN.headLong };
     layer.ground.polyline([{ x: back.x - r.y * TURN.headHalf, y: back.y + r.x * TURN.headHalf }, e, { x: back.x + r.y * TURN.headHalf, y: back.y - r.x * TURN.headHalf }], ink);
+  }
+}
+
+/** The white cloth's mast and cloth, px, the cloth's sag, its time to open, s, and its inks (as the drop's pennant,
+ * dropMarks.ts: a dark mast, the cloth with a dark edge). */
+const CLOTH = { mast: 24, wide: 15, high: 10, sag: 2, open: 0.35, white: '246,246,240', edge: '20,26,34', lift: 3 } as const;
+
+/** A white cloth over each enemy vehicle that gave up (the lead's U3: "a group that gives up shows a white cloth";
+ * src/rules/front.ts FrontState.gaveUp: where it stood and when): a dark mast standing over its wreck, a white cloth
+ * flying from its top, opening as it gives up. */
+export function mountWhiteCloths(layer: MarkLayer, gaveUp: readonly { x: number; y: number; t: number }[], heightAt: (x: number, y: number) => number, time: number): void {
+  for (const g of gaveUp) {
+    const k = Math.min(1, Math.max(0, (time - g.t) / CLOTH.open));
+    if (k <= 0) continue;
+    const anchor = layer.anchorAt({ x: g.x, y: g.y, z: heightAt(g.x, g.y) + CLOTH.lift });
+    if (anchor < 0) continue;
+    const top = { x: 0, y: -CLOTH.mast }, w = CLOTH.wide * k, foot = { x: 0, y: -CLOTH.mast + CLOTH.high };
+    const tip = { x: w, y: -CLOTH.mast + CLOTH.sag }, tipFoot = { x: w, y: -CLOTH.mast + CLOTH.high + CLOTH.sag };
+    const keep = { keep: true } as const;
+    layer.screen.segment({ x: 0, y: 0 }, top, { rgb: CLOTH.edge, width: 2.5, ...keep }, anchor);
+    layer.screen.polygon([top, tip, tipFoot, foot], { rgb: CLOTH.white, ...keep }, anchor);
+    layer.screen.polyline([top, tip, tipFoot, foot], { rgb: CLOTH.edge, width: 1.2, ...keep }, anchor);
   }
 }
