@@ -4,7 +4,9 @@
  * left to play for about 150 s with no call: the two lines at the start; an enemy column off its road, driving to its
  * place in the line; the fight as tanks fire, are hurt and are knocked out, one of ours among them, and its wreck;
  * our first platoon on its road. Each from the opening camera and close up. Each shot's game time and the front's
- * counts and lines are in report.json. The marks of the held ground join these shots with their slice (U2).
+ * counts and lines are in report.json. With them, the marks of the held ground and each stretch's flow
+ * (src/ui/frontMarks.ts); BACK=1 also calls a battery on our own line of stretch 3 after the first close shot, so
+ * that stretch has fewer of ours and is pushed back (the red flow mark).
  *
  *   node tools/frontShots.mjs <out folder> [query, e.g. rung=4]
  *
@@ -45,6 +47,10 @@ try {
   };
   await shot('00-overview', 2);
   await shot('01-lines-close', 4, t => t.id === 'o2-1', 420);
+  if (process.env.BACK) {
+    const o = home.stretches[3].mid, back = await page.evaluate(([x, y]) => window.__strike.strikeLine('heavy', { x, y: y + 70 }, { x, y: y - 70 }), [o.x, o.y]);
+    console.log(`frontShots: the call on our line given ${back}`);
+  }
   await shot('02-firing-close', 20, t => t.id === 'o2-1', 260);
   await shot('03-column-joining', 72, t => t.side === 'theirs' && t.isMoving && t.hp > 0, 260);
   await shot('04-overview', 80);

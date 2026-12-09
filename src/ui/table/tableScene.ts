@@ -7,13 +7,13 @@
  *   red for the next mission, grey once played, dull while locked). One in focus opens its panel (its goals, the gold
  *   start strip) and the others sink into the sand. Its enemy roads to the position are red yarn with small tanks
  *   creeping along them; the position a blue block.
- * - The chapter card at the shelf's left end (chapterCard.ts): the chapter's name, its stars in one row with the gate
- *   to the next chapter, the money in the prices' face and ink.
+ * - The chapter card at the depot's left end (chapterCard.ts): the chapter's name, its stars in one row with the gate
+ *   to the next chapter, the money in the prices' face and ink; its index tab, the way back to the chooser.
  * - The upgrade tree (treeStand.ts): an owned unit's tree of brass stems and glass lenses grown up out of its model on
- *   the shelf (`treeUp`), dropped back into it.
- * - The depot: a felt shelf along the near edge, a desk model of each unit type turning on its stand (the chapter's
- *   start, then its shop's), its tag in front
- *   (its price in dark ink; red and the model dimmed when too dear; a green tick and the walnut stand's ring inlay gold once bought).
+ *   in the case (`treeUp`), dropped back into it.
+ * - The depot: the sunken display case along the near edge (displayCase.ts), a desk model of each unit type on a
+ *   brass rod in its compartment behind dark glass (the chapter's start, then its shop's), its label on the beam above
+ *   (its price in dark ink, dimmed when too dear; a green tick once bought); a bulb lit over each unit owned.
  *
  * Everything shown comes from the chapter's model (src/game/outerModel.ts) and its missions' files; `show` draws a new
  * model over the same things. Pure picture: the screen (tableScreen.ts) owns the camera, the controls and the time.
@@ -28,12 +28,11 @@ import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { roadGraphInPieces } from '../../rules/roadGraph';
 import type { Road } from '../../area/area';
-import { box, face, paint } from './tableArt';
+import { box, paint, type Painted } from './tableArt';
 import { EXAGGERATION, makeRelief, waitNextFrame, type Relief } from './relief';
 import { buildTreeStand, type TreeStand } from './treeStand';
 import { lockedView, stepsOf, type Pickable } from './treeLook';
 import { movingOf } from '../shelf/unitParts';
-import { FLY } from '../shelf/shelfMotion';
 import type { TreeView } from '../../rules/trees';
 import { BLINK_HZ, type StartLamp } from './startKey';
 import { balancesOf, GRAPHS, placesOf } from './chapterPlaces';
@@ -41,7 +40,9 @@ import { CARD_TAB, CHAPTER_CARD, drawCardTab, drawChapterCard } from './chapterC
 import { drawSign, drawSignPanel, plantFlags, SIGN_INK, standSign, type Flag } from './tableFlags';
 import { disposeYarn, layYarn } from './tableYarn';
 import { enemyPreview } from './enemyPreview';
-import { depotStand, dim, drawOfferTag, hold, matWidth, offerLook, RING, SHELF, shelfRow, standsOf, TAG, type Shelved } from './tableShelf';
+import { drawOfferTag, hold, matWidth, offerLook, SHELF, standsOf, type Shelved } from './tableShelf';
+import { buildCase, SEAT, type CaseUnit } from './displayCase';
+import { CASE_FRONT_M, caseHole, caseSize } from './caseLayout';
 
 /** The names the table's other files and checks take from here (startKey.ts, chapterPlaces.ts). */
 export type { StartLamp } from './startKey';
@@ -56,6 +57,10 @@ export interface TableScene {
   group: THREE.Group; relief: Relief; table: THREE.Group;
   /** The chapter card's index tab, the way back to the chooser (its hit area's place). */
   cardTab: THREE.Object3D;
+  /** The hole the table top is cut with for the display case (the table's frame, m: caseLayout.ts `caseHole`). */
+  hole: { x0: number; x1: number; z0: number; z1: number };
+  /** Draws the stands `ids` locked (the pictures' and the checks': the rules lock no unit yet). */
+  lock(ids: readonly string[]): void;
   flags: Map<string, Flag>; shelf: Map<string, Shelved>;
   /** The upgrade tree (treeStand.ts; null when no unit has a tree). */
   tree: TreeStand | null;
@@ -93,12 +98,17 @@ export interface TableScene {
   dressed(u: number): void;
 }
 
+/** An aircraft's model on its rod: how far its foot sits below the rod's top, m (a gun's stands on its plate). */
+const AIR_SEAT_M = -0.004;
+/** A unit just bought hops on its rod: how long, s, and how high, m. */
+const BOUGHT_HOP = { s: 0.5, m: 0.04 } as const;
+
 /** The longest the table's build works before it lets the page draw a frame, ms (as the relief's painting: reliefPaint.ts). */
 const BUILD_SLICE_MS = 4;
 
 /** The sand table of chapter `c` (its missions in `missions`, the table `balance` they are laid over) drawn first with
- * model `m`. */
-export async function buildTable(c: Chapter, missions: Readonly<Record<string, Mission>>, balance: Balance, m: ChapterModel): Promise<TableScene> {
+ * model `m`; `roomLights`: the room's own lights (roomLights.ts), which fall inside the display case too. */
+export async function buildTable(c: Chapter, missions: Readonly<Record<string, Mission>>, balance: Balance, m: ChapterModel, roomLights: readonly THREE.Light[] = []): Promise<TableScene> {
   // (Everything the table shows goes into one group: `scene` below is that group.)
   const scene = new THREE.Group();
   const balances = balancesOf(c, missions, balance), places = placesOf(balances);
@@ -129,76 +139,50 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const { ring, fort, homeRing, yarn, tanks } = await layYarn(table);
 
   await waitNextFrame();
-  /** What stands on the table round the model (risen in by `dressed` when its chapter is unlocked), in the order it rises. */
-  const dressing: THREE.Object3D[] = [];
-
-  await waitNextFrame();
-  // The depot's shelf, the chapter card at its left end.
-  // (The mat flush with the relief's plinth, on its centre line; the card and the stands spaced evenly on it.)
-  const row = shelfRow(matWidth(relief.w), standsOf(m).length);
-  const felt = box(matWidth(relief.w), 0.024, 0.52, 0x1e2a20, { rough: 1, r: 0.006 });
-  felt.position.set(0, TABLE.top + 0.012, SHELF.z);
-  const chapterArt = paint(CHAPTER_CARD.w, CHAPTER_CARD.h, p => drawChapterCard(p, m));
-  const chapterCard = box(CHAPTER_CARD.wM + 0.008, CHAPTER_CARD.hM + 0.008, TAG.depth, TAG.paper, { rough: TAG.rough, r: TAG.r }), chapterFace = face(CHAPTER_CARD.wM, CHAPTER_CARD.hM, chapterArt.texture);
-  chapterFace.position.z = TAG.depth / 2 + 0.0005; chapterCard.add(chapterFace);
-  // The way back: a manila index tab standing up from the card's top edge, an arrow up over six folders on it.
-  const cardTab = box(CARD_TAB.wM, CARD_TAB.hM + 0.006, TAG.depth * 0.8, 0x93703a, { rough: 0.85, r: 0.002 }), tabFace = face(CARD_TAB.wM - 0.008, CARD_TAB.hM - 0.006, paint(CARD_TAB.w, CARD_TAB.h, drawCardTab).texture);
-  cardTab.position.set(CARD_TAB.xM, CHAPTER_CARD.hM / 2 + CARD_TAB.hM / 2 - 0.002, -TAG.depth * 0.1);
-  tabFace.position.z = TAG.depth * 0.4 + 0.0005; cardTab.add(tabFace);
-  const tabHit = new THREE.Object3D(); cardTab.add(tabHit);
-  chapterCard.add(cardTab);
-  // (A price tag's card, lean and shadow: its foot on the tags' foot line, the rest of it leaning back from there.)
-  const tagFoot = { y: TABLE.top + 0.024 + TAG.lift - (TAG.h / 2) * Math.cos(TAG.tilt), z: SHELF.z + TAG.z + (TAG.h / 2) * Math.sin(TAG.tilt) };
-  chapterCard.position.set(row.cardX, tagFoot.y + (CHAPTER_CARD.hM / 2) * Math.cos(TAG.tilt), tagFoot.z - (CHAPTER_CARD.hM / 2) * Math.sin(TAG.tilt));
-  chapterCard.rotation.x = -TAG.tilt;
-  scene.add(felt, chapterCard);
-  dressing.push(felt, chapterCard);
-  // (One stand per unit type (shelfUnits.ts), not per offer.)
-  const stands = standsOf(m), shelf = new Map<string, Shelved>(), n = stands.length, gap = row.gap;
+  // The depot: the sunken display case along the near edge, the chapter card at its left end, a compartment per unit
+  // type (shelfUnits.ts: one per type, not per offer).
+  const stands = standsOf(m), shelf = new Map<string, Shelved>(), n = stands.length, size = caseSize(n, matWidth(relief.w)), frontZ = SHELF.z + CASE_FRONT_M;
+  const chapterArt = paint(CHAPTER_CARD.w, CHAPTER_CARD.h, p => drawChapterCard(p, m)), units: CaseUnit[] = [], tags: Painted[] = [];
+  /** The stands drawn locked (their compartments full of smoke, a padlock on their labels). */
+  const locked = new Set<string>();
   for (let k = 0; k < n; k++) {
     if (k) await waitNextFrame();
-    const o = stands[k]!, x = row.standX[k]!, y = TABLE.top + 0.024, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
-    const { stand: base, ring, seat } = await depotStand(isGun);
-    base.position.set(x, y, SHELF.z - 0.06);
-    const length = look.model === 'b52' ? Math.min(0.34, gap * 0.98) : isGun ? 0.17 : Math.min(0.27, gap * 0.82);
-    const unit = look.model ? await deskModel(look.model, length).catch(() => null) : null, spin = new THREE.Group();
-    spin.position.set(x, y, SHELF.z - 0.06);
-    if (unit) { unit.position.y = seat; unit.rotation.order = 'YXZ'; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
-    const tag = paint(580, 200, p => drawOfferTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), TAG.h, TAG.depth, TAG.paper, { rough: TAG.rough, r: TAG.r }), art = face(Math.min(0.252, gap * 0.87), TAG.h - 0.007, tag.texture);
-    art.position.z = 0.0045; card.add(art);
-    card.position.set(x, y + TAG.lift, SHELF.z + TAG.z); card.rotation.x = -TAG.tilt;
-    const lampMesh = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.4, 0.6), toneMapped: false }));
-    lampMesh.position.set(x + 0.045, y + 0.016, SHELF.z - 0.03);
-    const hit = new THREE.Object3D(); hit.position.set(x, y + 0.1, SHELF.z);
-    scene.add(base, spin, card, lampMesh, hit);
-    dressing.push(base, spin, card, lampMesh);
-    shelf.set(o.id, { tile: o, spin, unit, ring, tag, lamp: lampMesh, hit, boughtAt: -1, isGun, seat, parts: unit ? movingOf(unit) : null, hold: 0 });
+    const o = stands[k]!, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
+    const model = look.model ? await deskModel(look.model, size.pitch * (isGun ? SEAT.gun : SEAT.air)).catch(() => null) : null;
+    if (model) model.rotation.order = 'YXZ';
+    tags.push(paint(580, 200, p => drawOfferTag(p, o, k)));
+    units.push({ model, isGun, label: tags[k]!.texture });
   }
+  const depot = buildCase(units, size, { card: chapterArt.texture, tab: paint(CARD_TAB.w, CARD_TAB.h, drawCardTab).texture }, roomLights);
+  depot.group.position.set(0, TABLE.top, frontZ);
+  scene.add(depot.group);
+  stands.forEach((o, k) => {
+    const bay = depot.bays[k]!, unit = units[k]!.model, isGun = units[k]!.isGun, seat = isGun ? 0 : AIR_SEAT_M;
+    if (unit) unit.position.y = seat;
+    shelf.set(o.id, { tile: o, bay, k, spin: bay.spin, unit, tag: tags[k]!, hit: bay.hit, boughtAt: -1, isGun, rodY: bay.spin.position.y, seat, parts: unit ? movingOf(unit) : null, hold: 0 });
+  });
 
   await waitNextFrame();
   // The upgrade tree, grown out of a stand's model when its stand is pressed.
   const tree = m.trees.length ? buildTreeStand(stepsOf(m.trees)) : null;
   // (The unit whose tree is up: picked as on the battle shelf (an aircraft lifts off and flies in place, a gun aims,
-  // as when it is picked in battle), a warm ring of light round its
-  // stand's foot, so it is plain which unit owns the tree.)
-  const glow = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.0045, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, 0.6), toneMapped: false }));
-  glow.rotation.x = Math.PI / 2; glow.visible = false;
-  if (tree) scene.add(tree.group, glow);
+  // as when it is picked in battle), a warm ring of light round its rod's foot (displayCase.ts `ring`), so it is plain
+  // which unit owns the tree.)
+  if (tree) scene.add(tree.group);
   let treeAt: string | null = null, treePicked: Pickable | null = null, lastModel = m;
   /** Stand `offer`'s tree in `model`: as the rules give it once the unit is owned, all locked before (lockedView). */
   const treeOf = (offer: string, model: ChapterModel) => {
     const o = standsOf(model).find(q => q.id === offer), v = o ? model.trees.find(q => q.asset === offerLook(o).unit) ?? null : null;
     return v && o && !o.isHad ? lockedView(v) : v;
   };
-  const modelTop = new THREE.Box3(), top = new THREE.Vector3();
-  /** The tree shown for model `next`: up out of its stand's model top (the table's frame), or dropped. */
+  const top = new THREE.Vector3();
+  /** The tree shown for model `next`: up from the case's beam over its unit's compartment (the table's frame), clear
+   * of the labels, or dropped. */
   const showTree = (next: ChapterModel) => {
     const st = treeAt ? shelf.get(treeAt) : undefined, v = treeAt ? treeOf(treeAt, next) : null;
     if (!st || !v) { tree?.show(null, null, null); return; }
-    modelTop.setFromObject(st.unit ?? st.spin);
-    // (Measured as it stands now, less how far it is held up, plus the hold's lift: its top once picked.)
-    const raised = st.unit ? st.unit.position.y - st.seat : 0;
-    top.set((modelTop.min.x + modelTop.max.x) / 2, modelTop.max.y - raised + (st.isGun ? 0 : FLY.up), (modelTop.min.z + modelTop.max.z) / 2);
+    scene.updateWorldMatrix(true, true);
+    st.spin.parent!.localToWorld(top.copy(st.bay.top));
     scene.worldToLocal(top);
     const o = standsOf(next).find(q => q.id === treeAt);
     tree?.show(v, top, treePicked, o && !o.isHad ? { price: o.price, canPay: o.canBuy } : null);
@@ -214,9 +198,10 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const shown = new Map<string, string>();
   const once = (name: string, what: unknown, paint: () => void) => { const key = JSON.stringify(what); if (shown.get(name) !== key) { shown.set(name, key); paint(); } };
   const tmpLookAt = new THREE.Vector3(), tmpOnRoad = new THREE.Vector3(), tmpAhead = new THREE.Vector3();
-  let heldAt = NaN;
+  let heldAt = NaN, lastY = NaN, lastShownS = 0;
   const self: TableScene = {
-    group: scene, relief, table, flags, shelf, tree, cardTab: tabHit,
+    group: scene, relief, table, flags, shelf, tree, cardTab: depot.cardTab, hole: caseHole(size, frontZ),
+    lock(ids) { locked.clear(); for (const id of ids) locked.add(id); self.show(lastModel, picked, lastShownS); },
     focus(id, t) {
       focused = id; hovered = -1; startedAt = t;
       for (const [, f] of flags) paintPanel(f, -1);
@@ -230,7 +215,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     standOf: offer => standsOf(lastModel).find(q => q.id === offer) ?? null,
     treeStand: () => (treeAt && tree && tree.grown() > 0 ? shelf.get(treeAt)?.spin ?? null : null),
     show(next, pick, t) {
-      picked = pick; lastModel = next;
+      picked = pick; lastModel = next; lastShownS = t;
       showTree(next);
       for (const tile of next.missions) {
         const f = flags.get(tile.id);
@@ -258,10 +243,10 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         if (!s) return;
         if (o.isHad && !s.tile.isHad) s.boughtAt = t;
         s.tile = o;
-        once(`tag ${o.id}`, [o], () => s.tag.redraw(p => drawOfferTag(p, o, k)));
-        s.ring.color.set(o.isHad ? RING.had : RING.open);
-        s.lamp.visible = o.isHad;
-        dim(s.unit, !o.isHad && !o.canBuy);
+        const isLocked = locked.has(o.id) && !o.isHad;
+        once(`tag ${o.id}`, [o, isLocked], () => s.tag.redraw(p => drawOfferTag(p, o, k, isLocked)));
+        // (Owned: its bulb lit. Not owned: no bulb, its model a faint silhouette in the dark. Locked: dim smoke.)
+        s.bay.light(o.isHad); s.bay.lock(isLocked);
       });
     },
     update(t) {
@@ -298,16 +283,20 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       });
       tree?.update(t);
       const grown = tree?.grown() ?? 0, up = treeAt ? shelf.get(treeAt) : undefined;
-      glow.visible = !!up && grown > 0.01;
-      if (up) { glow.position.set(up.spin.position.x, TABLE.top + 0.026, up.spin.position.z); glow.scale.setScalar(0.6 + 0.4 * grown); }
+      depot.ring(up ? up.k : null, grown);
       const heldDt = Number.isNaN(heldAt) ? 0 : Math.min(0.1, Math.max(0, t - heldAt));
       heldAt = t;
+      // (The bulbs' shadows drawn again only while something in the case moves, or the table itself does.)
+      let moved = scene.position.y !== lastY;
+      lastY = scene.position.y;
       for (const [, s] of shelf) {
-        s.spin.rotation.y = 2.4 + s.spin.position.x * 1.6 + t * ((Math.PI * 2) / 14);
-        const since = t - s.boughtAt;
-        s.spin.position.y = TABLE.top + 0.024 + (s.boughtAt >= 0 && since < 0.5 ? Math.sin((since / 0.5) * Math.PI) * 0.06 : 0);
+        // (A unit just bought hops on its rod.)
+        const since = t - s.boughtAt, hop = s.boughtAt >= 0 && since < BOUGHT_HOP.s ? Math.sin((since / BOUGHT_HOP.s) * Math.PI) * BOUGHT_HOP.m : 0;
+        if (s.spin.position.y !== s.rodY + hop) { s.spin.position.y = s.rodY + hop; moved = true; }
+        if (s === up || s.hold > 0) moved = true;
         hold(s, s === up, t, heldDt);
       }
+      if (moved) depot.shade();
     },
     flatten(exaggeration, fade) {
       relief.mesh.scale.y = exaggeration / EXAGGERATION;
@@ -318,7 +307,6 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     },
     dressed(u) {
       rise = Math.min(1, Math.max(0, u));
-      dressing.forEach((o, k) => o.scale.setScalar(risen(k)));
       let k = 3;
       for (const [, f] of flags) f.group.scale.setScalar(f.scale * risen(k++));
     },

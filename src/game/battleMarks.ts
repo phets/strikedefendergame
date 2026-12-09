@@ -18,6 +18,8 @@ import type { createColumnMarker } from '../ui/columnMarks';
 import { mountDropMarks, heldMarks } from '../ui/dropMarks';
 import { economySvg } from '../ui/economy';
 import { mountEdgeBand } from '../ui/edgeBand';
+import { mountFrontMarks } from '../ui/frontMarks';
+import { frontViewOf } from '../rules/front';
 import { mountGroupMarks } from '../ui/groupMarks';
 import { tierOf, type createHitVignette } from '../ui/hitVignette';
 import { mountHoverReach } from '../ui/hoverReach';
@@ -118,6 +120,9 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       const drop = weapon().drop;
       // (Calling a drop: the roads' first stretch our teams will not fight on, src/ui/edgeBand.ts.)
       if (drop) mountEdgeBand(view.marks, battle, table);
+      // (A front mission: the ground we hold and each stretch's flow, under the rest: src/ui/frontMarks.ts.)
+      const front = frontViewOf(battle);
+      if (front) mountFrontMarks(view.marks, front, marksNow());
       // The enemy's groups' bands under the rest (src/ui/groupMarks.ts), then the calls' patterns: the columns' ghosts
       // added after them lie over them, both whole.
       const picks = picksVehicle(weapon());
