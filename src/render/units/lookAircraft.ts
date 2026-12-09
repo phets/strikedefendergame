@@ -20,6 +20,7 @@ import type { AircraftPose, Snapshot } from '../view';
 import { aircraftSkin, glassUnderSky } from './aircraftSkin';
 import { modelOf } from './modelIds';
 import { holdStill } from '../core/stillMatrices';
+import { maskedMaterial, maskOf, mergeLevel } from './mergedStores';
 import type { MetresPerPx } from '../types';
 
 export { MODEL_OF, modelOf } from './modelIds';
@@ -43,7 +44,17 @@ const PER_TYPE = 4;
 const SPIN_HZ = 5;
 
 /** One model's aircraft: its source prepared once (its materials rimmed), its real length, its pool of clones. */
-interface Kind { real: number; leastPx: number; pool: { root: THREE.Object3D; levels: THREE.Object3D[]; stores: { node: THREE.Object3D; weapon: string; round: number }[]; spins: THREE.Object3D[]; heading: number }[] }
+interface Kind { real: number; leastPx: number; pool: { root: THREE.Object3D; levels: THREE.Object3D[]; stores: { node: THREE.Object3D; weapon: string; round: number }[]; spins: THREE.Object3D[]; heading: number;
+  /** Each merged mesh's mask (mergedStores.ts) and its level's store nodes, their order its bits'. */
+  masks: { mask: { value: number }; stores: THREE.Object3D[] }[] }[] }
+
+/** A level's store nodes in their order (a merged mesh's bits): those with a weapon in extras, the gun's (always shown)
+ * not among them. */
+function storesIn(level: THREE.Object3D): THREE.Object3D[] {
+  const out: THREE.Object3D[] = [];
+  level.traverse(o => { const w = (o.userData as { weapon?: string }).weapon; if (w && w !== 'gau8') out.push(o); });
+  return out;
+}
 
 /** The aircraft layer: each model in `urls` (by id) loaded, added to `scene` on camera layer `layer`, updated each
  * frame; `sun` the light whose glint they catch when shown off. A model that fails to load is left out (its type's
@@ -81,6 +92,16 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
       }
       m.material = rimmed.get(src)!;
     });
+    // Its gear up, as it flies (each `gear_*` node turned about its +X to the far end of its `hingeLimits`, the legs up
+    // and the doors shut; the cards' portraits fold it the same way): once, on the source, so its clones are alike and
+    // the gear joins the merge.
+    source.traverse(o => {
+      const limits = (o.userData as { hingeLimits?: readonly number[] }).hingeLimits;
+      if (o.name.startsWith('gear_') && limits) o.rotateX(THREE.MathUtils.degToRad(limits[1]!));
+    });
+    // Each level's still parts and stores one mesh a material, a store hidden by its bit (mergedStores.ts: a B-52 drew
+    // 30 meshes, 24 of them bombs).
+    for (const name of ['near', 'middle', 'far']) { const l = source.getObjectByName(name); if (l) mergeLevel(l, storesIn(l), isFlash); }
     const real = ((source.children[0]?.userData as { size?: { length: number } }).size?.length) ?? 16.26;
     const pool = Array.from({ length: PER_TYPE }, () => {
       const root = source.clone(true);
@@ -90,12 +111,14 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
         // (Receiving too: its stores' and wings' shadows on its own skin, where the rung draws the sun's shadows; its glass
         // casts none on the cockpit.)
         if (m.isMesh) { m.receiveShadow = true; m.castShadow = !(m.material as THREE.Material).transparent; if (isFlash(m.material as THREE.Material)) m.visible = false; }
-        // Its gear up, as it flies (each `gear_*` node turned about its +X to the far end of its
-        // `hingeLimits`, the legs up and the doors shut; the cards' portraits fold it the same way).
-        const limits = (o.userData as { hingeLimits?: readonly number[] }).hingeLimits;
-        if (o.name.startsWith('gear_') && limits) o.rotateX(THREE.MathUtils.degToRad(limits[1]!));
       });
       const levels = ['near', 'middle', 'far'].map(n => root.getObjectByName(n)!).filter(Boolean);
+      // (Its merged meshes each on a material of its own, its mask's: this aircraft's stores, not its kind's.)
+      const masks: Kind['pool'][number]['masks'] = [];
+      for (const l of levels) {
+        const st = storesIn(l);
+        l.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.name.includes('_merged_')) { const own = maskedMaterial(m.material as THREE.Material); m.material = own.material; masks.push({ mask: own.mask, stores: st }); } });
+      }
       const stores: Kind['pool'][number]['stores'] = [], spins: THREE.Object3D[] = [];
       root.traverse(o => {
         const u = o.userData as { weapon?: string; round?: number; spin?: unknown };
@@ -117,7 +140,7 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
       holdStill(root, o => spins.includes(o));
       root.visible = false;
       scene.add(root);
-      return { root, levels, stores, spins, heading: NaN };
+      return { root, levels, stores, spins, heading: NaN, masks };
     });
     return { real, pool, leastPx: isLow ? LOW.leastPx : LEAST_PX };
   };
@@ -145,7 +168,10 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
     one.root.visible = true;
     // Its spent stores hidden: a store shows while its weapon has at least its round left.
     const view = s.hud?.assets.find(v => v.spec.id === a.asset);
-    for (const st of one.stores) st.node.visible = !!view && st.weapon === view.weapon.spec.id && view.weapon.rounds >= st.round;
+    const shows = (u: { weapon?: string; round?: number }) => !!view && u.weapon === view.weapon.spec.id && view.weapon.rounds >= (u.round ?? 1);
+    for (const st of one.stores) st.node.visible = shows(st);
+    // (The merged stores by their bits: the same rule, read off each store node's extras.)
+    for (const m of one.masks) m.mask.value = maskOf(m.stores.flatMap((node, k) => (shows(node.userData as { weapon?: string; round?: number }) ? [k] : [])));
     // (About the axis its extras.spin names: the Cobra's main rotor +Y, its tail rotor +X.)
     for (const r of one.spins) r.rotation[String((r.userData as { spin?: string }).spin).toLowerCase().includes('x') ? 'x' : 'y'] = (s.clock.time * SPIN_HZ * 2 * Math.PI) % (2 * Math.PI);
   };
