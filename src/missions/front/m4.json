@@ -16,7 +16,7 @@
   "position": {
     "x": 1236,
     "y": -4196,
-    "hold": 240
+    "hold": 150
   },
   "entries": {
     "south": [
@@ -46,7 +46,7 @@
       ],
       "arrive": {
         "first": 3,
-        "every": 240,
+        "every": 300,
         "tanks": 4,
         "platoons": 2
       }
@@ -66,12 +66,11 @@
   },
   "waves": {
     "first": 3,
-    "every": 75,
+    "every": 60,
     "early": 0,
     "bonus": 0,
     "bonusGrowth": 0,
     "growth": [
-      "t72",
       "t72"
     ],
     "growthEvery": 1,
@@ -94,9 +93,10 @@
         "mix": [
           "t72",
           "t72",
+          "t72",
           "t72"
         ],
-        "before": 150
+        "before": 70
       },
       {
         "entry": "south",
@@ -104,6 +104,7 @@
           "t72",
           "zsu234",
           "t72",
+          "t72",
           "t72"
         ]
       },
@@ -113,10 +114,15 @@
           "t72",
           "t72",
           "t72",
+          "t72",
           "t72"
         ]
       }
-    ]
+    ],
+    "pace": {
+      "start": 1,
+      "waves": 1
+    }
   },
   "economy": {
     "start": 200

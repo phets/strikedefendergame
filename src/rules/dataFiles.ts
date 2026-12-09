@@ -30,6 +30,8 @@ function checkMissionWaves(out: Problems, v: unknown, entries: ReadonlySet<strin
   checkNumber(out, 'waves.every', w.every, Number.MIN_VALUE);
   for (const k of ['bonus', 'bonusGrowth', 'early']) checkNumber(out, `waves.${k}`, w[k], 0, Infinity, true);
   checkNumber(out, 'waves.growthEvery', w.growthEvery, 1, Infinity, true);
+  const pace = checkObject(out, 'waves.pace', w.pace, true);
+  if (pace) { checkNumber(out, 'waves.pace.start', pace.start, Number.MIN_VALUE, 1); checkNumber(out, 'waves.pace.waves', pace.waves, 1); }
   checkArray(out, 'waves.growth', w.growth, true).forEach((t, k) => checkString(out, `waves.growth[${k}]`, t));
   checkWaveRows(out, 'waves.list', w.list, entries, positions);
 }
