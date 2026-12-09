@@ -105,7 +105,12 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     const own = [p.wallA.x, p.wallA.y, p.wallB.x, p.wallB.y, p.roof.x, p.roof.y, p.toWall.x, p.toWall.y, p.toRoof.x, p.toRoof.y, p.reach, -1, p.wallTint.x, p.wallTint.y, p.wallTint.z, -1, p.roofTint.x, p.roofTint.y, p.roofTint.z, -1, p.middle.x, p.middle.y, p.middle.z, -1];
     const bad = own.flatMap((v, k) => (v !== -1 || k % 4 !== 3) && k !== 11 && Math.abs(data[at + k]! - v) > 1e-4 ? [`${k}: ${data[at + k]!.toFixed(3)} not ${v.toFixed(3)}`] : []);
     return bad.length ? [{ face: e.face, slot: e.slot, differs: `${m.name} ${bad.slice(0, 4).join(', ')}` }] : [];
-  });
+  }).concat((() => {
+    // (And the settled meshes drawn on their own still, outside the batch and its line: by face and material.)
+    const out = new Map<string, number>();
+    group.parent?.traverseVisible(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.isSettled && !entries.has(m) && !queued.has(m)) { const k = `${String(m.userData.face)} ${(m.material as THREE.Material).type}:${(m.material as THREE.Material).name || '-'} ${m.parent?.name || m.parent?.type}`; out.set(k, (out.get(k) ?? 0) + 1); } });
+    return [...out].map(([k, n]) => ({ face: 'apart' as Face, slot: n, differs: k }));
+  })());
   spotsNow = () => [...spotOf].filter(([s]) => data[TEXELS * 4 * s + STANDS] === 1).map(([, c]) => c.clone());
 
   /** A new batch for `face` about `origin`, `room` vertices and `rooms` indices. */
