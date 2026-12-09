@@ -55,6 +55,9 @@ interface TableState {
   room: Room | null; scene: TableScene | null;
   /** The table in focus's sweep of the world's build (buildSweep.ts). */
   sweep: BuildSweep | null;
+  /** Whether the game's title's cut-out arrives from the lamp each time the chooser is bare (titleFocus.ts; off with
+   * `?titleFocus=off`: at rest at once). */
+  isTitlePulled: boolean;
 }
 
 /** The screen's state at its start: on the chooser (`view`), chapter `focus` the one in focus, its next mission picked. */
@@ -62,7 +65,7 @@ export function createTableState(chapters: readonly Chapter[], missions: Readonl
   const st: TableState = {
     chapters, missions, balance, controls, all: models, seats: seatsOf(chapters, models), at: Math.max(0, chapters.findIndex(c => c.id === focus)),
     view, trip: false, pendingUnlock: -1, picked: null, focused: null, told: null, kept: null, played: null, nowS: 0, heldS: null, busy: false, isDrawing: false,
-    room: null, scene: null, sweep: null,
+    room: null, scene: null, sweep: null, isTitlePulled: true,
   };
   st.picked = nextOf(st, st.at);
   return st;

@@ -16,6 +16,14 @@
  * their look. Needs packed/ (npm run pack:assets); where it is missing it says so and passes, since a clone without
  * the packed assets cannot build the look. The pictures of the three screens go to dist/smoke-owner-*.png.
  *
+ * Its waits cut (2026-12-09, 278 s to 100 s with the unlock check; the gates unchanged, a WebGPU gate added): `--unlock` (npm run smoke:owner) runs
+ * tools/unlockCheck.mjs in a second browser while this page's world builds behind the table, and the mission is picked
+ * only once it has ended, so the battle's frame-timed start never shares the GPU with it; the page draws with no wait
+ * for the screen's refresh (UNCAPPED_FLAGS), so the world built a slice a frame behind the table is built in fewer
+ * seconds (each frame's slice the same 4 ms: a freeze still shows as one long frame); and the battles left to be lost
+ * run at ?testSpeed=TEST_SPEED instead of 8. A run for tools/offBattle.mjs (SMOKE_OWNER_FIGURES), which measures the
+ * table's frames at the screen's refresh, keeps vsync.
+ *
  * @module
  */
 import { existsSync, writeFileSync } from 'node:fs';
@@ -24,7 +32,8 @@ import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { isBrowserNoise } from './browserNoise.mjs';
 import { watchDrawnBox } from './watchPixels.mjs';
-import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser } from './lib/lookPage.mjs';
+import { spawn } from 'node:child_process';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, launchBrowser } from './lib/lookPage.mjs';
 
 if (!existsSync('packed')) {
   console.log('smoke:owner SKIPPED: no packed/ here (npm run pack:assets), so the look file cannot be built');
@@ -34,10 +43,23 @@ const started = Date.now();
 // (Built once by tools/offBattle.mjs for its three runs: SMOKE_OWNER_PREBUILT=1 uses the file already in dist/.)
 if (process.env.SMOKE_OWNER_PREBUILT !== '1') execFileSync('node', ['tools/lookGame.mjs'], { stdio: ['ignore', 'ignore', 'inherit'] });
 const file = resolve('dist/strikedefendergame-look.html');
-const browser = await launchBrowser([...AWAKE_FLAGS, '--js-flags=--expose-gc', COVERED_AWAKE_FLAG]);
+/** Whether this run measures the table's frames for tools/offBattle.mjs: at the screen's refresh, as the owner sees them. */
+const isFrameMeasure = !!process.env.SMOKE_OWNER_FIGURES;
+const browser = await launchBrowser([...AWAKE_FLAGS, '--js-flags=--expose-gc', COVERED_AWAKE_FLAG, ...(isFrameMeasure ? [] : UNCAPPED_FLAGS)]);
+/** tools/unlockCheck.mjs beside this run (`--unlock`): its exit code once it ends, its output passed through. */
+const unlockEnded = process.argv.includes('--unlock') ? new Promise(done => {
+  const child = spawn(process.execPath, ['tools/unlockCheck.mjs'], { stdio: ['ignore', 'inherit', 'inherit'] });
+  child.on('exit', code => done(code ?? 1));
+  child.on('error', () => done(1));
+}) : Promise.resolve(0);
+/** The unlock check's failure noted once (it is awaited before the start, and again on the way out). */
+const noteUnlock = code => { if (code !== 0 && !errors.some(e => e.startsWith('tools/unlockCheck.mjs'))) errors.push(`tools/unlockCheck.mjs failed (exit ${code})`); };
 const errors = [], steps = [];
 /** The frames off the battle, for tools/offBattle.mjs (written to SMOKE_OWNER_FIGURES when it is set). */
 let offBattle = null;
+/** The checks' fast play (?testSpeed, src/game/battleLoop.ts): the battles left to be lost end sooner. The clock's 40
+ * steps a frame (src/rules/clock.ts MAX_STEPS) cap it where frames are slow; drawn with no vsync, they are not. */
+const TEST_SPEED = 120;
 /** The battle's first seconds, by its own clock, and the longest frame allowed in them, ms (Rendering's figures). */
 const EARLY_S = 2, EARLY_MS = 100;
 /** The longest gap between two of the page's frames allowed from the table's first frame to a battle's first, ms (a
@@ -85,7 +107,7 @@ async function watchOnItsHits(page, when, errors, steps) {
 async function running(page) {
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 180000 });
   const t1 = await page.evaluate(() => window.__strike.time());
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(750);
   const t2 = await page.evaluate(() => window.__strike.time()), mission = await page.evaluate(() => document.body.dataset.mission ?? null);
   if (!(t2 > t1)) errors.push(`the battle's clock does not run (${t1} -> ${t2})`);
   if (!mission) errors.push('the start cap did not start a mission');
@@ -128,9 +150,9 @@ try {
   page.on('requestfailed', r => errors.push(`failed request: ${r.url().slice(0, 160)} (${r.failure()?.errorText ?? '?'})`));
   await watchPage(page);
   // (SMOKE_QUERY=rung=6: the page asked for one rung, a laptop's.)
-  // (The checks' fast clock, ?testSpeed=8, src/game/app.ts: the battles left to be lost end at ×8, as before the player's
+  // (The checks' fast clock, ?testSpeed=TEST_SPEED, src/game/battleLoop.ts: the battles left to be lost end sooner.)
   // speeds became ×1 and ×4.)
-  await page.goto(`${pathToFileURL(file).href}?testSpeed=8${process.env.SMOKE_QUERY ? `&${process.env.SMOKE_QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${pathToFileURL(file).href}?testSpeed=${TEST_SPEED}${process.env.SMOKE_QUERY ? `&${process.env.SMOKE_QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
   page.on('framenavigated', f => { if (f === page.mainFrame()) errors.push(`the page loaded again (${f.url().slice(0, 160)}): every screen after the first is on the same page`); });
   const prof = process.env.SMOKE_PROFILE ? await page.context().newCDPSession(page) : null;
   if (prof) { await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: 2000 }); await prof.send('Profiler.start'); }
@@ -151,6 +173,8 @@ try {
   // of the dive (as one goes fullscreen there): the battle must take each new size, its stopwatch drawn where its hit
   // areas are, found in the picture's own pixels (src/ui/stopwatch.ts; tools/watchPixels.mjs). Each to another shape:
   // a stale camera aspect shows only then (Rendering's timings, tools/resizeCheck.mjs).
+  // (The unlock check, beside this run since its start, ended first: the battle's start is frame-timed.)
+  noteUnlock(await unlockEnded);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(500);
   // (A mission starts only from its sign's start strip, the sign zoomed to first: the owner, 2026-12-07.)
@@ -160,6 +184,10 @@ try {
   await page.waitForTimeout(700);
   await page.setViewportSize({ width: 1600, height: 720 });
   const { mission, t1, t2 } = await running(page);
+  // (The game draws with WebGPU everywhere, docs/HOUSE-RULES.md: a faster run must never have fallen back to WebGL.)
+  const backend = await page.evaluate(() => window.__strike.backend());
+  if (backend !== 'webgpu') errors.push(`the battle draws with ${backend}, not webgpu`);
+  steps.push(`backend ${backend}`);
   await watchOnItsHits(page, 'after resizes behind the table and in the dive', errors, steps);
   await page.screenshot({ path: 'dist/smoke-owner-battle.png' });
   steps.push(`${mission} running (${t1.toFixed(2)} -> ${t2.toFixed(2)} s)`);
@@ -221,6 +249,8 @@ try {
   errors.push(`stopped: ${(e && (e.message || String(e))).split('\n')[0] || '(no message)'}`);
 } finally {
   await browser.close();
+  // (Stopped before the start: the unlock check still waited for.)
+  noteUnlock(await unlockEnded);
 }
 const took = `${Math.round((Date.now() - started) / 1000)} s with the look's build`;
 if (process.env.SMOKE_OWNER_FIGURES) writeFileSync(process.env.SMOKE_OWNER_FIGURES, JSON.stringify({ ok: !errors.length, errors, offBattle }));

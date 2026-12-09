@@ -32,6 +32,37 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-08): the game's title on the chooser
+
+The owner's pick of the title mock-ups ("T4 layout and font but larger, lighter, and softer, like T3"), and its motion:
+
+- **The title is a shadow** (`titleShadow.ts`): "POINT ALPHA" large over a small, spaced "1985" with a rule each side
+  (the stencil face; the figures in the mono face, as the stencil has none), cast by the room's one lamp through a
+  cut-out hung level under it, out of the frame (`PLACE`: its shadow's footprint in the wood above the row). Done in
+  the lamp's `colorNode`: each lit point's ray to the lamp is met with the cut-out's plane and the picture read there,
+  so the wood, a dossier or a rising map all take it. Light (`SHADE.dark` 0.5) and soft-edged.
+- **The cut-out moves** (`titleFocus.ts`, pure and tested; the owner, 2026-12-09: "very big ... and very out of focus",
+  then smaller and into focus, and bigger again until "the object creating it has moved behind the light"). It travels
+  on the line from the lamp through its rest; its place `f` is its share of the rest distance, its shadow 1/f its rest
+  size. **Arrival** (`TITLE_ARRIVE`, 2.2 s after 0.2 s, eased) each time the chooser is bare, the page's first and back
+  from a table: from `CUT_OUT.fromF` 0.04 (the shadow 25 times its rest, all penumbra) down to rest, the line through
+  `ANCHOR` (in "POINT") so a giant letter, not a gap, lies over the row. **Leaving** over the trip's first half
+  (`room.away(t)`, the trip's progress; `TITLE_LEAVE.share`, before the rising map, lit by its own lights, covers it):
+  straight up from wherever it was to `pastF` -0.1, behind the light, the shadow gone; it stays there while the map
+  sinks back. `?titleFocus=off`: at rest at once (it still leaves). The penumbra is the picture's three blurs in its
+  red, green and blue (`BLUR_PX` 9, 12, 16 px of 2400: the projection adds the rest; the giant shadow up to 1.5 times
+  its rest darkness, so its letters read), read on the moved plane so the blur grows with the projection; one texture
+  read a lit pixel, one vector uniform set a frame. Cast from the lamp's rest point, never its sway: the title never
+  swings (the owner, 2026-12-09); the arrival's ease (smoother step, in the size's logarithm) never overshoots.
+- **The camera stands still** (the owner, 2026-12-09, "constantly bobbing ... stop that"): `cameraRig` has no drift;
+  it moves only on a move (a trip, the overview, a sign's zoom, a dive).
+- **The row is lower:** `chooserShot` moves the camera on by `CHOOSER_DROP_M` (0.25 m).
+- **Hook and shots:** `__table.titleFrom()` (the last arrival's start on the screen's clock); `tools/titleShots.mjs
+  <out>` (the arrival and the leaving on a held clock, the frame times half way through the arrival and at rest, the
+  arrival off). Measure a second after a screenshot: right after one a 48 ms frame shows, the read-back's. The page's
+  first seconds have hitches of up to 0.5 s with the title off as on (the open chapters built behind the first
+  frames); the title's numbers are from after them.
+
 ## Current state (2026-12-08): the infinite table, PR C of 3 (the way back)
 
 The owner's pick C1, with a more explicit icon: a manila index tab stands up from the chapter card's top edge
@@ -268,14 +299,14 @@ function into files of their own in `src/ui/table/`, as pure refactors (shots ma
   `tableChain.ts` (`buildChain`: the room's pass, the haze, the world laid in, GTAO, the tree's focus, grade, FXAA).
 - `tableHook.ts`: `window.__table`'s type (every member the tools read, typed: no casts left), the `Window`
   declarations of `__table`, `__tableLaidAt` and `__tableShownAt`, and the rehearsed trips (`tripsOf`).
-- `cameraRig.ts` (the eased moves, drift, near plane, along/then callbacks) and `hitLayer.ts` (the buttons over the
+- `cameraRig.ts` (the eased moves, near plane, along/then callbacks) and `hitLayer.ts` (the buttons over the
   picture, placed each frame).
 - `tableDive.ts`: the dive's and the way back's curves (`diveStep`, `riseStep`, written into one object a frame).
 
 **What's left:** done in Wave 3 (TS-7 to TS-10, above).
 
 **Traps:**
-- `tools/tableShots.mjs` stills follow the wall clock: the camera's drift and the turning shelf models differ between
+- `tools/tableShots.mjs` stills follow the wall clock: the turning shelf models (and, until 2026-12-09, the camera's drift) differ between
   any two runs (main against main: mean 1–5 of 255 on the table stills). Compare against a second run of main, not
   zero; the room shots hold the clock and match to 0.02.
 - The trips' geometry counts vary by 3–4 between runs of the same build.
@@ -283,7 +314,7 @@ function into files of their own in `src/ui/table/`, as pure refactors (shots ma
   current directory): `npm run heavy` runs in the MERGE checkout, and vite would serve the wrong folder.
 - Don't edit a worktree while a shot run serves it: vite serves the files live.
 - A push used to drop after the 6-minute pre-push check (GitHub closed the idle connection). Run the stamped check
-  first (`npm --prefix <worktree> run check` through the heavy queue), then `git push`.
+  first (`npm --prefix <worktree> run check:light`, or the full `check` through the heavy queue), then `git push`.
 
 ## Current state (2026-12-06): Wave 1 of the code review, lane 5 (Ui outside the table and the shelf)
 

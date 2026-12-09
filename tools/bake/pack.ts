@@ -199,6 +199,8 @@ async function packKitsAndLandmarks(model: PackModel): Promise<void> {
   await model('packed/landmarks/brocken.glb', ['assets/landmarks/brocken-1985/brocken.glb'], 'etc1s', ['assets/landmarks/brocken-1985/brocken_albedo.png']);
   // The Martini-Kirche of Sankt Andreasberg and its bell tower (the Harz landmark for SILVER): one node a structure.
   await model('packed/landmarks/andreasberg_church.glb', ['assets/landmarks/andreasberg-church/church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/andreasberg-church/church_${m}.png`));
+  // The Ecker dam (DAM, harz-1985): the gravity dam in its crest's frame, its wall in blocks for the breach (assets/landmarks/ecker-dam; src/render/dam/damModel.ts bends it onto the patch's crest).
+  await model('packed/landmarks/ecker_dam.glb', ['assets/landmarks/ecker-dam/ecker_dam.glb'], 'uastc', ['albedo', 'normal'].map(m => `assets/landmarks/ecker-dam/concrete_${m}.png`));
 }
 
 /** Packs the enemy's vehicles, at VEHICLE_TEXELS. */

@@ -181,7 +181,7 @@ Worth carrying into any strike game:
 ## Open questions
 
 1. Whether and when to run the look trial; where the new renderer lives (a new repository, or a folder here).
-2. `WebGPURenderer` against `WebGLRenderer` (re-examine; the estimate above assumes WebGPU's compute for the trees).
+2. ~~`WebGPURenderer` against `WebGLRenderer`~~ **Decided: the game renders with `WebGPURenderer` everywhere (HOUSE-RULES 0, `src/game/gpu.ts`). The `WebGLRenderer` and `onBeforeCompile` notes above describe the old MERGE engine this plan replaced.**
 3. The area's size (16 × 12 km played inside 30 × 20 km is the Rendering expert's proposal).
 4. The period and place of the new game (the notes above assume Point Alpha's ground because its data exists).
 5. What happens to the JTAC code on main and to its open drafts (#1386, #1387, #1284): the owner has not said.

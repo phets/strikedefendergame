@@ -1,21 +1,24 @@
 #!/bin/sh
-# The check before every push (docs/HOUSE-RULES.md): lint, types and build, the rules' tests, the headless smoke.
-# Installed by `npm run hooks`. Never skipped: when `npm run check` has just passed on exactly the tree being pushed
-# (tools/checkStamp.mjs), that run counts and the hook doesn't run it again while git holds GitHub's connection open
-# (a 6-minute check in the hook made GitHub hang up before the upload, 2026-12-06). Otherwise it runs the check here.
+# The check before every push (docs/HOUSE-RULES.md): the light check, `npm run check:light` (lint, types and build, the
+# rules' tests, the headless smoke). Installed by `npm run hooks`. Never skipped.
+# The full check (`npm run check`, which adds the frame-timed smoke:owner and its unlock check) runs once per PR, at
+# landing (the lead's landing script), not on every push: the owner's decision of 2026-11-18, "light check on pushes,
+# full only at merge"; until 2026-12-09 the tower's pushes ran it too, so every PR waited for it twice.
+# SDG_PUSH_CHECK=full runs the full check here instead (before a push you want frame-checked at once).
+# When the check has just passed on exactly the tree being pushed (tools/checkStamp.mjs), that run counts and the hook
+# doesn't run it again while git holds GitHub's connection open (a 6-minute check in the hook made GitHub hang up before
+# the upload, 2026-12-06): a full check's stamp counts for the light check too.
 SHAS=""
 while read -r LOCAL_REF LOCAL_SHA REMOTE_REF REMOTE_SHA; do
   case "$LOCAL_SHA" in 0000000000000000000000000000000000000000) ;; *) SHAS="$SHAS $LOCAL_SHA";; esac
 done
-# SDG_PUSH_CHECK=light (set only on the owner's laptop, 2026-12-06): the light check (lint, types and build, tests, smoke;
-# no frame-timed smoke:owner, which is calibrated on the tower's RTX 5080). Every PR still gets the full check at landing.
-if [ "$SDG_PUSH_CHECK" = "light" ]; then
-  if [ -n "$SHAS" ] && node tools/checkStamp.mjs fresh --light $SHAS; then echo "pre-push: the light check already passed on this tree; pushing."; exit 0; fi
-  npm run check:light || { echo "pre-push: npm run check:light failed; nothing pushed." >&2; exit 1; }
+if [ "$SDG_PUSH_CHECK" = "full" ]; then
+  if [ -n "$SHAS" ] && node tools/checkStamp.mjs fresh $SHAS; then echo "pre-push: npm run check already passed on this tree; pushing."; exit 0; fi
+  npm run check || { echo "pre-push: npm run check failed; nothing pushed." >&2; exit 1; }
   exit 0
 fi
-if [ -n "$SHAS" ] && node tools/checkStamp.mjs fresh $SHAS; then
-  echo "pre-push: npm run check already passed on this tree; pushing."
+if [ -n "$SHAS" ] && node tools/checkStamp.mjs fresh --light $SHAS; then
+  echo "pre-push: the light check already passed on this tree; pushing."
   exit 0
 fi
-npm run check || { echo "pre-push: npm run check failed; nothing pushed." >&2; exit 1; }
+npm run check:light || { echo "pre-push: npm run check:light failed; nothing pushed." >&2; exit 1; }

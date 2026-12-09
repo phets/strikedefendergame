@@ -48,11 +48,11 @@ export function heightOn(grid: Grid, heights: Float32Array, x: number, y: number
   return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + grid.nx]! * (1 - u) + heights[k + grid.nx + 1]! * u) * v;
 }
 
-/** One box blur of radius `r` over the RGB of `d` (`w` × `h` RGBA), along its rows (`isRows`) or its columns; the edges
- * held. */
-function boxBlur(d: Uint8ClampedArray, w: number, h: number, r: number, isRows: boolean): void {
-  const n = isRows ? w : h, lines = isRows ? h : w, line = new Float32Array(n * 3), span = 2 * r + 1;
-  for (let l = 0; l < lines; l++) {
+/** One box blur of radius `r` over the RGB of `d` (`w` × `h` RGBA), along its rows (`isRows`) or its columns, of
+ * lines `from` to `to` (not included); the edges held. `line` is the scratch space, 3 floats a pixel of a line. */
+export function boxBlur(d: Uint8ClampedArray, w: number, h: number, r: number, isRows: boolean, from = 0, to = isRows ? h : w, line = new Float32Array(3 * (isRows ? w : h))): void {
+  const n = isRows ? w : h, span = 2 * r + 1;
+  for (let l = from; l < to; l++) {
     const at = (i: number) => 4 * (isRows ? l * w + i : i * w + l);
     for (let i = 0; i < n; i++) { const k = at(i); line[3 * i] = d[k]!; line[3 * i + 1] = d[k + 1]!; line[3 * i + 2] = d[k + 2]!; }
     for (let ch = 0; ch < 3; ch++) {
@@ -80,14 +80,17 @@ export async function paintedMap(a: AreaRead, cut: Cut, q: Detail): Promise<HTML
   // a cell and a half: the classes' squares become soft painted shapes.
   const g = a.grid, i0 = Math.floor((cut.x0 - g.x0) / g.step) - 2, j0 = Math.floor((cut.y0 - g.y0) / g.step) - 2;
   const cw = Math.ceil(mw / g.step) + 5, ch = Math.ceil(mh / g.step) + 5, up = q.up;
-  const blurred = (fill: (cls: number) => [number, number, number]) => {
+  const blurred = async (fill: (cls: number) => [number, number, number]) => {
     // The cells' colours, each cell `up` × `up` pixels (each class's colour looked up once, written byte by byte), then
     // blurred over about a cell and a half by three box blurs (a Gaussian's stand-in) in plain code: the canvas's blur
     // filter took 654 ms over Lübeck Bay's 654 × 322 cells, a frozen room.
     const lut = new Uint8Array(256 * 3);
     for (let c = 0; c < 256; c++) lut.set(fill(c), 3 * c);
     const w = cw * up, h = ch * up, d = new Uint8ClampedArray(w * h * 4);
+    let since = performance.now();
+    const pace = async () => { if (performance.now() - since > SLICE_MS) { await waitNextFrame(); since = performance.now(); } };
     for (let y = 0; y < h; y++) {
+      if ((y & 15) === 0) await pace();
       const gj = Math.min(g.ny - 1, Math.max(0, j0 + ch - 1 - Math.floor(y / up))), row = gj * g.nx;
       for (let x = 0; x < w; x++) {
         const c = 3 * a.classes[row + Math.min(g.nx - 1, Math.max(0, i0 + Math.floor(x / up)))]!, k = 4 * (y * w + x);
@@ -95,12 +98,18 @@ export async function paintedMap(a: AreaRead, cut: Cut, q: Detail): Promise<HTML
       }
     }
     const sigma = PAINT.blur * up, r = Math.max(1, Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2));
-    for (let pass = 0; pass < 3; pass++) { boxBlur(d, w, h, r, true); boxBlur(d, w, h, r, false); }
+    // (A few lines at a time, the page let draw every SLICE_MS: done at once, the two pictures held the room's frames
+    // 340-610 ms each on the 3070 as the chooser came up (2026-12-09). The same sums in the same order: the same bytes.)
+    const line = new Float32Array(3 * Math.max(w, h));
+    for (let pass = 0; pass < 3; pass++) for (const isRows of [true, false]) {
+      const lines = isRows ? h : w;
+      for (let l = 0; l < lines; l += 8) { await pace(); boxBlur(d, w, h, r, isRows, l, Math.min(lines, l + 8), line); }
+    }
     return d;
   };
-  const colours = blurred(cls => LAND_RGB[cls] ?? LAND_RGB[LAND.grass]!);
+  const colours = await blurred(cls => LAND_RGB[cls] ?? LAND_RGB[LAND.grass]!);
   await waitNextFrame();
-  const farms = blurred(cls => (cls === LAND.farm ? [255, 255, 255] : [0, 0, 0]));
+  const farms = await blurred(cls => (cls === LAND.farm ? [255, 255, 255] : [0, 0, 0]));
   await waitNextFrame();
   /** How much of the last colour painted was farmland (0 to 1). */
   let farmShare = 0;

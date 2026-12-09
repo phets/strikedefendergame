@@ -13,8 +13,8 @@
  * hook: exit 0 when every pushed commit's tree is the tree that passed, else 1).
  *
  * The light kind (`write light`, the end of `npm run check:light`; `fresh --light`, which also takes a full stamp) is
- * for a machine whose pushes run the light check (SDG_PUSH_CHECK=light: the owner's laptop, 2026-12-06, where the
- * frame-timed smoke:owner, calibrated on the RTX 5080, can't pass). The full check still runs on every PR at landing.
+ * the pushes' own: every push runs the light check (the owner, 2026-11-18: light on pushes, full only at merge; the
+ * hook's default since 2026-12-09). The full check runs on every PR at landing, and in the hook with SDG_PUSH_CHECK=full.
  *
  * @module
  */

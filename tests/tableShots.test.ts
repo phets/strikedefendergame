@@ -11,7 +11,7 @@ import type { ChapterModel } from '../src/game/outerModel';
 import type { Chapter } from '../src/rules/chapter';
 import { TABLE, type TableScene } from '../src/ui/table/tableScene';
 import { seatsOf } from '../src/ui/table/tableSeats';
-import { BATTLE_FOV, chooserShot, ease, onTable, overview } from '../src/ui/table/tableShots';
+import { BATTLE_FOV, CHOOSER_DROP_M, chooserShot, ease, onTable, overview } from '../src/ui/table/tableShots';
 
 describe('the camera views', () => {
   it('eases from 0 to 1, held outside, half way at the middle', () => {
@@ -35,6 +35,8 @@ describe('the camera views', () => {
     const c = chooserShot(16 / 9);
     expect(c.pos.y).toBeCloseTo(overview(16 / 9, 0).pos.y, 12);
     expect(c.look.x).toBeCloseTo(0, 12);
+    // (Moved on toward the far side: the row lower in the frame, the title's shadow above it.)
+    expect(c.look.z).toBeCloseTo(overview(16 / 9, 0).look.z - CHOOSER_DROP_M, 12);
   });
   it('carries the battle\'s camera onto the table at its field of view', () => {
     // (A flat relief at 1/1000 scale, its world the same frame.)

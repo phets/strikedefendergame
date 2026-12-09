@@ -1,7 +1,10 @@
 /**
  * @module
  * A damaged building before its fall (collapse.ts): its staged bakes stood for the side the blow came from, posed at
- * their stage (damaged, burning), and their fire points burning.
+ * their stage (damaged, burning), and their fire points burning. A piece whose stage's clip is done is parked: drawn
+ * as still meshes at its held pose (settle.ts settledMesh), its skinned meshes hidden and its bones out of three's
+ * walks, until its stage changes or it falls (the lead, 2026-12-08: two staged houses cost the 3070 about 3 ms a frame,
+ * their bone matrices uploaded and their ~6,000 bones walked every frame while they stand still).
  */
 
 import * as THREE from 'three/webgpu';
@@ -12,7 +15,9 @@ import { boneClip, pose } from './boneClip';
 import { sideOf, stagedClipAt, type StagedBakes } from './stagedFalls';
 import { prepareFrom, type Bakes } from './collapseBakes';
 import { paintDown, stand, type Jobs } from './collapsePieces';
-import { OFF, type CollapseLook, type Down } from './collapseShared';
+import { OFF, type CollapseLook, type Down, type Piece } from './collapseShared';
+import { settledMesh } from './settle';
+import { holdOne } from '../core/stillMatrices';
 
 /** The staged bakes' fire points: each its size, m, and whether it smoulders from damaged on (else it burns only once
  * its house burns). */
@@ -48,8 +53,9 @@ export function placeStaged(down: Down, house: Footprint, hit: { x: number; y: n
   return true;
 }
 
-/** A staged building before its fall posed at `time`: its pieces at their stage's clip (only when that changes). */
-export function poseStaged(down: Down, time: number): void {
+/** A staged building before its fall posed at `time`: its pieces at their stage's clip (only when that changes), and
+ * those whose clip is done parked while `can.park` lasts (one a frame: each a few ms of skinning on the CPU). */
+export function poseStaged(down: Down, time: number, can: { park: number } = { park: 0 }): void {
   const first = down.pieces.find(p => p.stages), at = stagedClipAt(down.staged!, time, first?.stages?.damaged.duration ?? 0);
   // (Its broken insides glowing as it burns: collapsePaint.ts.)
   const heat = at.clip === 'burning' ? Math.min(1, at.t / EMBERS.kindle) : 0;
@@ -57,10 +63,52 @@ export function poseStaged(down: Down, time: number): void {
   for (const p of down.pieces) {
     if (!p.stages) continue;
     const clip = p.stages[at.clip], t = Math.min(at.t, clip.duration), key = `${at.clip}${t.toFixed(3)}`;
-    if (key === p.stages.posed) continue;
+    if (key === p.stages.posed) {
+      if (can.park > 0 && t >= clip.duration && !PARKED.has(p) && !OFF.has('park')) { park(p); can.park--; }
+      continue;
+    }
+    unpark(p);
     p.stages.posed = key;
     pose(clip, OFF.has('anim') ? 0 : t);
   }
+}
+
+/** A staged building's pieces all skinned again, as they were before parking (its fall plays from their pose). */
+export function unparkStaged(down: Down): void {
+  for (const p of down.pieces) unpark(p);
+}
+
+/** A parked piece's still meshes, and its skinned meshes and bone trees set aside. */
+const PARKED = new WeakMap<Piece, { still: THREE.Mesh[]; skinned: THREE.SkinnedMesh[]; bones: THREE.Object3D[] }>();
+
+/** Piece `p` drawn as still meshes at its pose: each skinned mesh hidden beside its settled mesh, and each of its
+ * bone trees (those holding no mesh) left out of the cull's walk (hidden) and the matrix walk. */
+function park(p: Piece): void {
+  if (!p.root) return;
+  const skinned: THREE.SkinnedMesh[] = [];
+  p.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh); });
+  const still = skinned.flatMap(m => {
+    if (!m.parent) return [];
+    const s = settledMesh(m);
+    m.parent.add(s);
+    holdOne(s);
+    m.visible = false;
+    return [s];
+  });
+  const holds = (o: THREE.Object3D) => skinned.some(m => { for (let a: THREE.Object3D | null = m; a; a = a.parent) if (a === o) return true; return false; });
+  const bones = [...new Set(skinned.flatMap(m => m.skeleton.bones.map(b => { let r: THREE.Object3D = b; while (r.parent && (r.parent as THREE.Bone).isBone) r = r.parent; return r; })))].filter(r => !holds(r));
+  for (const b of bones) { b.visible = false; b.matrixWorldAutoUpdate = false; }
+  PARKED.set(p, { still, skinned, bones });
+}
+
+/** Piece `p` skinned again (if parked): its settled meshes gone, its skinned meshes and bones back. */
+function unpark(p: Piece): void {
+  const was = PARKED.get(p);
+  if (!was) return;
+  for (const s of was.still) { s.removeFromParent(); s.geometry.dispose(); }
+  for (const m of was.skinned) m.visible = true;
+  for (const b of was.bones) { b.visible = true; b.matrixWorldAutoUpdate = true; }
+  PARKED.delete(p);
 }
 
 /** A staged house's fire points burning at `time` into `out`: its roof hole smouldering once damaged, every opening

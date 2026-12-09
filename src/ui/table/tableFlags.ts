@@ -20,6 +20,7 @@ import type { Mission } from '../../rules/mission';
 import type { roadGraph } from '../../rules/roadGraph';
 import { face, hasGlyph, TYPEFACE, INK, legend, paint, type Painted, type Pen } from './tableArt';
 import type { Relief } from './relief';
+import { waitNextFrame } from './reliefPaint';
 import { ROUTES } from './chapterPlaces';
 
 /** The next-wave sign's paint (waveSign.ts STEEL.plate, waveFace.ts INKS): the plate, the rims (next: the armour red;
@@ -120,9 +121,14 @@ const heightOf = (level: number) => FAN.pole + level * FAN.step;
 /** How far a sign whose plate stands `height` m up rises in focus, m, so its panel clears the ground. */
 const riseOf = (height: number) => Math.max(0, SIGN.panelH + SIGN.clear - (height - SIGN.h));
 
+/** The longest the signs' planting works before it lets the page draw a frame, ms. */
+const PLANT_SLICE_MS = 4;
+
 /** The missions' signs of model `m` stuck in `table` (the relief's frame), by the mission's id: each at its entry in
- * its balance (`balances`), with its roads to the position on the area's `graph` and its opening camera (`missions`). */
-export function plantFlags(m: ChapterModel, balances: Map<string, Balance>, relief: Relief, graph: ReturnType<typeof roadGraph>, table: THREE.Group, missions: Readonly<Record<string, Mission>>): Map<string, Flag> {
+ * its balance (`balances`), with its roads to the position on the area's `graph` and its opening camera (`missions`).
+ * The page let draw between signs past PLANT_SLICE_MS: each paints its plate and its panel (1024 × 1064 px) and finds its
+ * routes, all of them in one task held the chooser's frames 200-260 ms on the 3070 (2026-12-09). */
+export async function plantFlags(m: ChapterModel, balances: Map<string, Balance>, relief: Relief, graph: ReturnType<typeof roadGraph>, table: THREE.Group, missions: Readonly<Record<string, Mission>>): Promise<Map<string, Flag>> {
   const flags = new Map<string, Flag>();
   // Where each stands: on the model, kept a plate's width inside its edge; how each stands: fanned out so every name
   // reads (flagFan.ts: the plate to the right or left of where it comes in, at one of a few heights).
@@ -135,7 +141,9 @@ export function plantFlags(m: ChapterModel, balances: Map<string, Balance>, reli
   });
   const stances = fanOut(sites.map(({ where }) => ({ x: where.x, z: where.z })));
   const goldMark = legend('play', SIGN_INK.onGold);
+  let since = performance.now();
   for (const [k, { t, q, where }] of sites.entries()) {
+    if (performance.now() - since > PLANT_SLICE_MS) { await waitNextFrame(); since = performance.now(); }
     const routes = q ? ROUTES.get(t.id) ?? ROUTES.set(t.id, routesOf(graph, q)).get(t.id)! : [], { side: sd, level } = stances[k]!;
     const h = heightOf(level), cx = (sd * SIGN.w) / 2;
     const group = new THREE.Group(), body = new THREE.Group(), plate = paint(512, 197, p => drawSign(p, t)), panelArt = paint(PANEL.w, PANEL.h, p => drawSignPanel(p, t, -1));
