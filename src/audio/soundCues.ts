@@ -20,7 +20,7 @@ export type SoundCue =
   | { kind: 'shotDown'; at: Xyz }
   | { kind: 'crash'; at: Xyz }
   | { kind: 'ourMissile'; at: Xyz }
-  | { kind: 'ourShot'; at: Xyz; weapon: 'tow' | 'gun' }
+  | { kind: 'ourShot'; at: Xyz; weapon: 'tow' | 'gun'; unit?: string }
   | { kind: 'battery'; heavy: boolean }
   | { kind: 'earned'; amount: number }
   | { kind: 'bought' }
@@ -72,8 +72,9 @@ export class SoundCues {
     // A star of the mission became certain, or was lost.
     for (const [id, st] of now.stars) if (was.stars.get(id) === 'open' && st !== 'open') out.push({ kind: 'star', isMet: st === 'met' });
     for (const m of s.aaMissiles) if (m.t > was.aaT) out.push({ kind: 'aaMissile', at: m.from });
-    for (const q of s.unitShots ?? []) if (q.t > was.shots) out.push({ kind: 'ourShot', at: q.from, weapon: q.weapon });
-    for (const u of s.units) if (u.side !== 'ours' && u.health <= 0 && !was.down.has(u.id)) out.push({ kind: 'knockedOut', at: u });
+    for (const q of s.unitShots ?? []) if (q.t > was.shots) out.push({ kind: 'ourShot', at: q.from, weapon: q.weapon, unit: q.unit });
+    // (Ours too: one of our tanks knocked out at the front goes up as theirs do, S1.)
+    for (const u of s.units) if (u.health <= 0 && !was.down.has(u.id)) out.push({ kind: 'knockedOut', at: u });
     for (const [id, at] of now.falling) if (!was.falling.has(id)) out.push({ kind: 'shotDown', at });
     for (const [id, at] of was.falling) if (!now.falling.has(id)) out.push({ kind: 'crash', at });
     for (const m of s.missiles) if (!was.missiles.has(m.id)) out.push({ kind: 'ourMissile', at: m });

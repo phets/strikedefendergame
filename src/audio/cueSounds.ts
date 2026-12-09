@@ -12,8 +12,9 @@ import type { Music } from './music';
 import { heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
 import { blastClassOf, playBlast, playCookOff } from './blast';
-import { gunStartOf, latencyOf, playClip } from './clips';
+import { gunStartOf, latencyOf, playClip, takesOf } from './clips';
 import { noteHeard } from './heard';
+import { GunVoices, gunVoiceOf } from './gunVoices';
 import { playCanopySnap, playFlagUp, playTouchdown } from './para';
 
 /** The buses a sound plays into. */
@@ -28,6 +29,9 @@ type SoundOf<K extends SoundCue['kind']> = (e: SoundEnv, c: Extract<SoundCue, { 
 
 /** A strike's ripple: a blast within RIPPLE_S of the last of its size follows it (src/audio/blast.ts), the last's time by size. */
 const RIPPLE_S = 0.3, ripple = new Map<string, number>();
+
+/** The tanks' guns sounding (gunVoices.ts), and the distance within which one is heard at full level, m. */
+const guns = new GunVoices(), GUN_REF_M = 400;
 
 /** Every cue kind's sound. */
 const SOUNDS: { [K in SoundCue['kind']]: SoundOf<K> } = {
@@ -48,7 +52,17 @@ const SOUNDS: { [K in SoundCue['kind']]: SoundOf<K> } = {
     playClip(ctx, o, 'launch-', { t: late(c.at), rate: 0.7, gain: 0.6 });
   },
   knockedOut: ({ ctx, b, ear, late }, c) => playCookOff(ctx, makePlacedBus(ctx, b.world, ear, c.at, 400), late(c.at)),
-  ourShot: ({ ctx, b, ear, late }, c) => sfx.playOurShot(ctx, makePlacedBus(ctx, b.world, ear, c.at, 400), c.weapon, late(c.at)),
+  // A tank's gun: the recorded report (src/audio/clips fire-arty-, a field gun's), each tank its own take and pitch,
+  // within the guns' voices (gunVoices.ts); the synthesis only before the clips are decoded.
+  ourShot: ({ ctx, b, ear, late }, c) => {
+    const atS = late(c.at);
+    if (c.weapon === 'gun') {
+      if (!guns.admit(atS, heardAt(ear, c.at, GUN_REF_M).gain)) return;
+      const v = gunVoiceOf(c.unit ?? '', takesOf(ctx, 'fire-arty-').length);
+      if (playClip(ctx, makePlacedBus(ctx, b.world, ear, c.at, GUN_REF_M), 'fire-arty-', { t: atS, take: v.take, rate: v.rate, gain: 0.6, isTight: true })) return;
+    }
+    sfx.playOurShot(ctx, makePlacedBus(ctx, b.world, ear, c.at, 400), c.weapon, atS);
+  },
   shotDown: ({ ctx, b, ear, late }, c) => sfx.playShotDown(ctx, makePlacedBus(ctx, b.world, ear, c.at, 500), late(c.at)),
   crash: ({ ctx, b, ear, late }, c) => {
     playBlast(ctx, makePlacedBus(ctx, b.world, ear, c.at, 600), 70, late(c.at));
