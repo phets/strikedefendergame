@@ -10,6 +10,7 @@
 
 import * as THREE from 'three/webgpu';
 import { holdStill } from '../core/stillMatrices';
+import { OFF } from './collapseShared';
 import { touchSkeleton } from './boneClip';
 
 /** `m` (a skinned mesh posed: its skeleton's bones where they stand) as a plain mesh at that pose, in the same place,
@@ -77,7 +78,8 @@ export function settle(root: THREE.Object3D): void {
     parent.remove(m);
   }
   holdStill(root);
-  for (const b of bones) { b.visible = false; b.matrixWorldAutoUpdate = false; }
+  // (`?collapseOff=walks`: the bone trees left in the walks, as before, to measure.)
+  if (!OFF.has('walks')) for (const b of bones) { b.visible = false; b.matrixWorldAutoUpdate = false; }
 }
 
 /** The bone trees of `skinned`'s skeletons (each its topmost bone) that hold none of them. */

@@ -140,6 +140,7 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     waitGpu: () => (view as { waitGpu?: () => Promise<void> }).waitGpu?.() ?? Promise.resolve(),
     frameStats: () => view.graphics?.frameStats() ?? null,
     matrixCensus: () => { const world = (view as { table?: { scene: THREE.Object3D } }).table; return world ? matrixCensus(world.scene) : { objects: 0, autoMatrix: 0 }; },
+    walkCensus: () => { const world = (view as { table?: { scene: THREE.Object3D } }).table; return world ? walkCensus(world.scene) : {}; },
     setSkipEmpty: on => setSkipEmpty(on),
     setCpuCut: on => setCpuCut(on),
     holdShelfDrawing: on => holdShelfDrawing(on),
@@ -215,4 +216,17 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
       if (lead) { const p = vehiclePlace(battle, lead); camera.at = { x: p.x, y: p.y }; }
     },
   };
+}
+
+/** `scene`'s objects each walk visits, by its top containers (strikeHookTypes walkCensus). */
+function walkCensus(scene: THREE.Object3D): Record<string, { objects: number; cull: number; world: number }> {
+  const out: Record<string, { objects: number; cull: number; world: number }> = {};
+  const visit = (o: THREE.Object3D, key: string, isCulled: boolean, isWorld: boolean) => {
+    const k = o.name === 'collapses' || o.name === 'landmarks' ? o.name : key, row = (out[k] ??= { objects: 0, cull: 0, world: 0 });
+    const cull = isCulled && o.visible, worldMade = isWorld && o.matrixWorldAutoUpdate;
+    row.objects++; if (cull) row.cull++; if (worldMade) row.world++;
+    for (const c of o.children) visit(c, k, cull, worldMade);
+  };
+  for (const c of scene.children) visit(c, c.name || c.type, true, true);
+  return out;
 }

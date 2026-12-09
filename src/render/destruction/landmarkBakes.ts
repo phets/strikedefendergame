@@ -16,6 +16,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { createGltfLoader } from '../core/ktx2';
 import { boneClip, pose, type BoneClip } from './boneClip';
 import { settle } from './settle';
+import { OFF } from './collapseShared';
 import { holdStill } from '../core/stillMatrices';
 import { AREA_SPECIALS } from '../areaSpecials';
 
@@ -112,6 +113,7 @@ function made(gltf: GLTF, group: THREE.Group, own: THREE.Material | null, core: 
 /** `fall` held still where it stands posed (waiting under the ground: its 233 or so objects out of the matrix walk),
  * until it falls (release). */
 function hold(fall: BakedFall): void {
+  if (OFF.has('walks')) return;
   fall.root.updateMatrixWorld(true);
   holdStill(fall.root);
   fall.isHeld = true;
