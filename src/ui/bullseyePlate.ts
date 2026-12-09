@@ -35,7 +35,7 @@ const SCREEN_RING = { sides: 12, spare: 8 } as const;
 
 /** How a bullseye past the layer's ground is laid on the screen: a ground point's place on it (null where it is not
  * seen), and whether the frame is short of shapes (src/ui/columnMarks.ts SPARE). */
-export interface OnScreen { at(p: Pt): Pt | null; isSpare: boolean }
+interface OnScreen { at(p: Pt): Pt | null; isSpare: boolean }
 
 /** The point `r` m from `at`, `angle` rad from north, clockwise. */
 const polar = (at: Pt, r: number, angle: number): Pt => ({ x: at.x + r * Math.sin(angle), y: at.y + r * Math.cos(angle) });
