@@ -6,10 +6,8 @@
  *
  *   node tools/drawCensus.mjs <out prefix> <dpr>
  *
- * The walks too (`__strike.walkCensus`): the objects the cull's and the matrix walks visit, by the same containers.
- *
- * `MISSION=<id>`: that mission only (geisa-4: GEISA NIGHTFALL). `QUERY=a=1&b=2`: added to the page's address (a
- * preset held, `rung=5`; a part left out, `collapseOff=walks`). Writes `<prefix>-1920x1080@<dpr>.json`.
+ * `MISSION=<id>`: that mission only; `QUERY=<more>`: more of the page's address (`rung=5`, a preset held). Writes
+ * `<prefix>-1920x1080@<dpr>.json`.
  *
  * @module
  */
@@ -26,8 +24,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MISSIONS = {
   'geisa-1': { strikes: 30, untilS: 200, camera: ['battle', 'start'] },
   'harz-2': { strikes: 30, untilS: 300, camera: ['dam', 'lead'] },
+  // (GEISA NIGHTFALL: the laptop's profile of the 3070 was taken there, at preset 5: QUERY=rung=5.)
   'geisa-4': { strikes: 30, untilS: 200, camera: ['battle', 'start'] },
 };
+/** More of the page's address for every mission (QUERY=rung=5: the preset held). */
+const QUERY = process.env.QUERY ? `&${process.env.QUERY}` : '';
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];
 const server = await createServer({ root: ROOT, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
 await server.listen();
@@ -40,7 +41,7 @@ try {
     const page = await context.newPage();
     page.on('pageerror', e => report.errors.push(`${mission}: ${String(e).slice(0, 300)}`));
     page.on('console', msg => { if (msg.type() === 'error') report.errors.push(`${mission} console: ${msg.text().slice(0, 300)}`); });
-    await page.goto(`${base}/look/game.html?mission=${mission}&testSpeed=8${process.env.QUERY ? `&${process.env.QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
+    await page.goto(`${base}/look/game.html?mission=${mission}&testSpeed=8${QUERY}`, { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
     const start = await page.evaluate(() => window.__strike.cameraNow());
     await page.keyboard.press(']');
@@ -64,8 +65,7 @@ try {
     await page.waitForTimeout(2500);
     const census = await page.evaluate(() => window.__strike.drawCensus(8));
     const total = Object.values(census).reduce((t, c) => ({ main: t.main + c.main, shadow: t.shadow + c.shadow }), { main: 0, shadow: 0 });
-    const walks = await page.evaluate(() => window.__strike.walkCensus?.() ?? null);
-    const row = { mission, struck, walks, time: await page.evaluate(() => +window.__strike.time().toFixed(1)), stats: await page.evaluate(() => window.__strike.frameStats()), total, census };
+    const row = { mission, struck, time: await page.evaluate(() => +window.__strike.time().toFixed(1)), stats: await page.evaluate(() => window.__strike.frameStats()), total, census };
     await page.keyboard.press('BracketLeft');
     await page.keyboard.press('KeyP');
     await page.waitForTimeout(1500);

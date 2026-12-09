@@ -140,10 +140,6 @@ export interface StrikeHook {
   /** The world scene's objects, and those whose matrix three composes again on every walk (src/render/core/
    * stillMatrices.ts; tools/matrixCpu.mjs). */
   matrixCensus(): { objects: number; autoMatrix: number };
-  /** The world scene's objects each walk visits, by the scene's top containers (`collapses` and `landmarks` apart):
-   * `cull`, those the cull's walk reaches (shown, under shown parents); `world`, those whose world matrix the matrix
-   * walk makes (under parents whose world matrix it makes too). The walks' census (tools/drawCensus.mjs). */
-  walkCensus(): Record<string, { objects: number; cull: number; world: number }>;
   /** The measures' switch for the empty instanced meshes passed over (src/render/core/rendererInternals.ts
    * skipEmptyInstances): off draws them, as before C2. Never play. */
   setSkipEmpty(on: boolean): void;
