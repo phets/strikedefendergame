@@ -228,7 +228,15 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
         if (uv) { b.arrays.uv[2 * o] = uv.getX(i); b.arrays.uv[2 * o + 1] = uv.getY(i); }
         b.arrays.slot[o] = s;
       }
-      for (let j = 0; j < count; j++) b.index[b.indices + j] = at + (idx ? idx.getX(j) : j);
+      // (A mirrored piece (collapsePlan.ts mirrors half of them) baked in turns its triangles over: three draws a mirrored
+      // mesh with its front faces swapped; baked into the batch, each triangle's winding is turned back instead, or its
+      // double-sided faces are lit from behind, dark.)
+      const flip = world.determinant() < 0, of = (j: number) => at + (idx ? idx.getX(j) : j);
+      for (let j = 0; j < count; j += 3) {
+        b.index[b.indices + j] = of(j);
+        b.index[b.indices + j + 1] = of(flip ? j + 2 : j + 1);
+        b.index[b.indices + j + 2] = of(flip ? j + 1 : j + 2);
+      }
       const e: Entry = { face, cell, slot: s, v0: at, vn: n, i0: b.indices, in: count, source: m };
       b.vertices += n; b.indices += count;
       b.entries.push(e); entries.set(m, e);

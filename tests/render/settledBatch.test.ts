@@ -108,4 +108,20 @@ describe('the settled piles\' batch', () => {
     expect(b.count()).toBe(30);
     expect(b.waiting()).toBe(0);
   });
+
+  it("turns a mirrored pile's triangles back, so its faces face as they did", () => {
+    // (One box mirrored in x: its first triangle's winding reversed in the batch, its corners where the mirror put them.)
+    const b = createSettledBatch(T), a = pileAt(10, paintOf());
+    a.scale.set(-1, 1, 1); a.updateMatrixWorld(true);
+    b.add(a, 'house', {});
+    b.update();
+    const g = meshOf(b, 'house').geometry, src = a.geometry.getIndex()!, idx = g.getIndex()!;
+    expect([idx.getX(0), idx.getX(1), idx.getX(2)]).toEqual([src.getX(0), src.getX(2), src.getX(1)]);
+    // (Its face's normal, from the batch's winding, the mirrored box's own: out of the box.)
+    const p = g.getAttribute('position'), v = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(p, idx.getX(k)));
+    const n = new THREE.Vector3().crossVectors(v[1]!.clone().sub(v[0]!), v[2]!.clone().sub(v[0]!)).normalize();
+    const nor = new THREE.Vector3().fromBufferAttribute(g.getAttribute('normal'), idx.getX(0));
+    expect(n.dot(nor)).toBeGreaterThan(0.99);
+  });
 });
+
