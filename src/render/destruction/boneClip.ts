@@ -3,15 +3,21 @@
  * piece's bone, its position and turn at 15 keys a second, the straight lines between already dropped) bound once to
  * the clone's bones, and each frame each track's key found and its value interpolated straight into the bone (a line
  * for a position, a slerp for a turn). Sixteen falling pieces through the mixer's general path took 40 % of the main
- * thread (a Mk 84's block: four big buildings at once).
+ * thread (a Mk 84's block: four big buildings at once). A track whose bone already holds the value it would set (before
+ * its first change, after its last, or never changing) is passed over, and a skeleton none of whose bones moved is
+ * not worked out again: a staged house's damaged clip moves about a quarter of its bones at a time, and the staged
+ * houses standing up posed 6,000 to 9,000 tracks a frame for some 5 s (the 3070, 2026-12-09: frames 4 to 5 ms longer).
  *
  * @module
  */
 
 import * as THREE from 'three/webgpu';
+import { OFF } from './collapseShared';
 
-/** One bound track: its bone, the bone's position or turn, its keys' times and values. */
-interface Track { node: THREE.Object3D; target: number[] | THREE.Quaternion | THREE.Vector3; isTurn: boolean; times: ArrayLike<number>; values: ArrayLike<number>; last: number }
+/** One bound track: its bone, the bone's position or turn, its keys' times and values; the times up to which it holds
+ * its first key's value and from which its last's (Infinity: it never changes), and the key it last set its bone to
+ * and held (0, its last key's index; -1 between keys). */
+interface Track { node: THREE.Object3D; target: number[] | THREE.Quaternion | THREE.Vector3; isTurn: boolean; times: ArrayLike<number>; values: ArrayLike<number>; last: number; from: number; to: number; held: number }
 
 /** A clip bound to a clone's bones: its tracks and length, s, and the skeletons under its root (each told when posed). */
 export interface BoneClip { tracks: Track[]; duration: number; skeletons: THREE.Skeleton[] }
@@ -24,25 +30,51 @@ export function boneClip(root: THREE.Object3D, clip: THREE.AnimationClip): BoneC
   for (const t of clip.tracks) {
     const dot = t.name.lastIndexOf('.'), node = byName.get(t.name.slice(0, dot)), prop = t.name.slice(dot + 1);
     if (!node || (prop !== 'position' && prop !== 'quaternion')) continue;
-    tracks.push({ node, target: prop === 'quaternion' ? node.quaternion : node.position, isTurn: prop === 'quaternion', times: t.times, values: t.values, last: 0 });
+    const isTurn = prop === 'quaternion', { from, to } = spanOf(t.times, t.values, isTurn ? 4 : 3);
+    tracks.push({ node, target: isTurn ? node.quaternion : node.position, isTurn, times: t.times, values: t.values, last: 0, from, to, held: -1 });
   }
   return { tracks, duration: clip.duration, skeletons };
 }
 
+/** The times up to which keys `values` (`size` numbers each, at `times`) hold their first value, and from which their
+ * last (Infinity both: they never change). */
+function spanOf(times: ArrayLike<number>, values: ArrayLike<number>, size: number): { from: number; to: number } {
+  const n = times.length, same = (a: number, b: number) => { for (let c = 0; c < size; c++) if (values[a * size + c] !== values[b * size + c]) return false; return true; };
+  let a = 0;
+  while (a < n - 1 && same(a + 1, 0)) a++;
+  if (a >= n - 1) return { from: Infinity, to: Infinity };
+  let b = n - 1;
+  while (b > 0 && same(b - 1, n - 1)) b--;
+  return { from: times[a]!, to: times[b]! };
+}
+
+/** The track that last set each bone's position or turn (its `held` the key it set): one that would set it to that
+ * key again is passed over. */
+const SETTER = new WeakMap<object, Track>();
+
 /** The bones of `c` posed at `t` s (held at its ends); a bone held still (core/stillMatrices.ts) composed again where
  * it was posed, so a pose that moves nothing costs three's matrix walk nothing. */
 export function pose(c: BoneClip, t: number): void {
-  for (const s of c.skeletons) MOVED.get(s)?.();
+  let isMoved = false;
+  const isEvery = OFF.has('idle');
   for (const tr of c.tracks) {
     const times = tr.times, n = times.length, size = tr.isTurn ? 4 : 3;
-    if (t <= times[0]! || n === 1) { set(tr, size, 0, 0, 0); continue; }
-    if (t >= times[n - 1]!) { set(tr, size, n - 1, n - 1, 0); continue; }
+    // (Held at its first or last key: set only if its bone holds something else.)
+    const at = isEvery ? (t <= times[0]! || n === 1 ? 0 : t >= times[n - 1]! ? n - 1 : -1) : t <= tr.from ? 0 : t >= tr.to ? n - 1 : -1;
+    if (at >= 0) {
+      if (!isEvery && tr.held === at && SETTER.get(tr.target) === tr) continue;
+      set(tr, size, at, at, 0);
+      tr.held = at; SETTER.set(tr.target, tr); isMoved = true;
+      continue;
+    }
+    tr.held = -1; SETTER.set(tr.target, tr); isMoved = true;
     // (The key before t: from the last one found, as time mostly runs forward; else a search.)
     let k = tr.last < n - 1 && times[tr.last]! <= t ? tr.last : 0;
     if (times[k + 1]! <= t) { let lo = k, hi = n - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (times[mid]! <= t) lo = mid; else hi = mid; } k = lo; }
     tr.last = k;
     set(tr, size, k, k + 1, (t - times[k]!) / (times[k + 1]! - times[k]!));
   }
+  if (isMoved) for (const s of c.skeletons) MOVED.get(s)?.();
 }
 
 /** Track `tr`'s target set between keys `a` and `b` by `f` (0: a), its bone composed again if it is held still. */
