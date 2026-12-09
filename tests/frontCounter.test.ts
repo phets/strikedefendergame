@@ -2,7 +2,7 @@
  * The video game's tests: the front's counter-attack column (src/rules/frontArrive.ts, src/rules/front.ts cutBulges;
  * the build plan 2's A4), on front-1's five stretches held still: it chooses the shoulder of our bulge and its cue is
  * the marks' `counter` (its aim and the base it would cut); once it stands in the shoulder's line our tanks on the
- * bulge give up; knocked out on its way it cuts nothing; with no bulge it joins as any column.
+ * bulge give up; knocked out on its way it cuts nothing; with no bulge it keeps looking, then joins as any column.
  *
  * @module
  */
@@ -73,10 +73,13 @@ describe('the front’s counter-attack column', () => {
 
   it('joins as any column when no stretch of ours stands a flank past its neighbour', () => {
     const { battle: s, balance: b } = start([100, 100, 100 + FLANK - 1, 100, 100]);
+    // (It keeps looking for a bulge while it drives: no stretch chosen, no cue; then it joins the line.)
     runFor(s, b, 3);
-    expect(s.front!.counters).toBeUndefined();
-    expect(columnCuesOf(s).map(q => q.kind)).toEqual(['join']);
+    expect(s.front!.joins.e0).toBeUndefined();
+    expect(columnCuesOf(s)).toEqual([]);
     runFor(s, b, 150);
+    expect(s.front!.counters).toBeUndefined();
+    expect(s.vehicles.filter(v => v.wave === 0 && v.at).length).toBe(3);
     expect(s.front!.gaveUp).toEqual([]);
   });
 });

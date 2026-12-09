@@ -5,7 +5,8 @@
   "patch": "patch-geisa",
   "year": 1985,
   "missions": [
-    "front-1"
+    "front-1",
+    "front-3"
   ],
   "pay": {
     "win": 0,

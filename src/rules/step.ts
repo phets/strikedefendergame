@@ -15,11 +15,11 @@ import { afterFall, hurtBridges } from './bridges';
 import { floodStep, hurtDam, isWading } from './dam';
 import { type BlastRing, hurtBuildings, stageBookOf } from './buildings';
 import { type Balance, type GuidedSpec, positionsOf, type WeaponSpec } from './spec';
-import { type Battle, fullRounds, addToFleet, isTogether, type Vehicle, waveMix, waveRouteOf } from './state';
+import { type Battle, fullRounds, addToFleet, isTogether, type Vehicle, waveMix, waveRouteOf, waveRow } from './state';
 import { alongAfter, typeOf, vehiclePlace } from './vehicles';
 import { sideShareOn } from './armour';
 import { isLost } from './refusal';
-import { frontInside, stepFront } from './front';
+import { changeAct, frontInside, isActSpent, stepFront } from './front';
 import { hurtOurs } from './frontFire';
 
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
@@ -27,6 +27,8 @@ import { hurtOurs } from './frontFire';
  * strikes landed when due (an aircraft's only if it lived to let go) and their damage dealt. */
 export function stepBattle(s: Battle, b: Balance): void {
   s.time += STEP;
+  // A front mission in acts: the next act begins when it is due (src/rules/front.ts).
+  if (s.front) changeAct(s, b);
   if (!isLost(s) && s.time >= s.nextColumn) {
     // Its entry's route, or that route's detour once its bridge is down (src/rules/bridges.ts, waveRouteOf).
     const route = waveRouteOf(s), types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
@@ -38,7 +40,9 @@ export function stepBattle(s: Battle, b: Balance): void {
     const first = Math.min(0, tail - b.column.gap);
     types.forEach((type, k) => s.vehicles.push({ id: `c${s.sent}-${k}`, type, route, slot: k, along: first - k * b.column.gap, hp: b.types[type]?.hp ?? 100, reloadAt: 0, wave: s.sent }));
     s.sent++;
-    s.nextColumn = b.waves?.last !== undefined && s.sent >= b.waves.last ? Infinity : s.nextColumn + (b.waves && isTogether(b.waves, s.sent) ? 0 : b.waves?.before?.[s.sent] ?? b.waves?.every ?? b.column.every);
+    // (None after a mission's last wave, nor after the last of an act that is not the last: src/rules/front.ts.)
+    const isOver = (b.waves?.last !== undefined && s.sent >= b.waves.last) || isActSpent(s);
+    s.nextColumn = isOver ? Infinity : s.nextColumn + (b.waves && isTogether(b.waves, s.sent) ? 0 : b.waves?.before?.[b.waves.loopFrom === undefined ? s.sent : waveRow(b.waves, s.sent, b.waves.mixes.length)] ?? b.waves?.every ?? b.column.every);
   }
   // The assets bought join the fleet when they arrive.
   for (const r of s.arriving.filter(q => q.at <= s.time)) addToFleet(s, r.asset);

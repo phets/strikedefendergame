@@ -33,7 +33,7 @@
  *     (our line level with it or past, on every stretch beside it; the strip's edge closes a side) gives up: each of
  *     its vehicles is paid as knocked out and listed in `gaveUp`;
  *   - a bulge of ours may be cut off: the enemy's counter-attack column (a mission's wave `counter`) drives at the
- *     shoulder of our furthest-forward stretch; once one of its tanks stands in the shoulder's line while the bulge
+ *     shoulder of the stretch of ours that stands furthest past its neighbour; once one of its tanks stands in the shoulder's line while the bulge
  *     still stands `flank` m or more past the shoulder, our tanks on the bulge give up as the enemy's do (lost, listed
  *     in `gaveUp`); knocked out on its way, or the bulge gone by then, it cuts nothing (src/rules/frontArrive.ts);
  *   - the line straightens: a stretch of ours `wait` m ahead of all its neighbours waits; one `behind` m behind a
@@ -43,6 +43,11 @@
  *   anti-aircraft guns), and our platoons' own road. A stretch whose ground is sea or lake where a line would stand
  *   is closed there: no tank is placed on it, no arrival joins it, and to the stretches beside it it is the strip's
  *   edge (`FrontView` `closed`; a stretch no enemy faces has no `ahead`).
+ * - **Acts** (the build plan 2's A3; a mission's `acts`, src/rules/mission.ts): a mission may be played in acts on the
+ *   same table in one battle ("hold, then advance"). An act ends at its set game time (`until`: the hold ends when
+ *   our reserve arrives); the next then begins at once: its own waves from their first, its platoons on its own
+ *   schedule, its own rules' numbers. Only the last act's goal wins the mission; the loss is the same in every act.
+ *   The picture reads `FrontView.act`.
  * - **The end:** won when every stretch is at the far edge (`isFrontWon`); the enemy's tanks on a stretch pushed
  *   back onto our edge wear the position's hold as if inside it (`frontInside`).
  *
@@ -72,8 +77,9 @@ export { LAND_STEP_M } from './frontFrame';
  * hit points, when it can fire next (game time, s), its stretch (from 0, the left of the advance; -1 while it is
  * still on its road), its place in its line (m across the axis, and m behind the line), whether it is driving,
  * whether one of our own calls has hurt it, the bearing of its last shot (rad: its turret's, for the picture), and,
- * while it comes by road, how far along it, m (under 0: not on the map yet). */
-export interface FrontTank { id: string; x: number; y: number; heading: number; hp: number; reloadAt: number; stretch: number; across: number; behind: number; isMoving: boolean; hurtByOwn: boolean; aim?: number; along?: number }
+ * while it comes by road, how far along it, m (under 0: not on the map yet); and, of platoons sent several at a time,
+ * the first one's number (`move`: the platoons of one move join different stretches). */
+export interface FrontTank { id: string; x: number; y: number; heading: number; hp: number; reloadAt: number; stretch: number; across: number; behind: number; isMoving: boolean; hurtByOwn: boolean; aim?: number; along?: number; move?: number }
 
 /** The front's state in a battle: how far along the axis our line stands on each stretch, m (the enemy's a gap
  * further), which way each stretch went this step (1 forward, 0 standing, -1 back), our tanks, the stretch each
@@ -82,15 +88,18 @@ export interface FrontTank { id: string; x: number; y: number; heading: number; 
  * the white cloth's place; `ours` on one of our tanks), and the bulge of ours each counter-attack column still on its
  * way drives at (`counters`: its stretch, by the column's key in `joins`; absent until one has chosen). Plain data: a
  * forecast's copy of the battle copies it whole. */
-export interface FrontState { line: number[]; flow: (1 | 0 | -1)[]; ours: FrontTank[]; joins: Record<string, number>; platoons: number; nextPlatoon: number; gaveUp: { id: string; x: number; y: number; t: number; ours?: true }[]; counters?: Record<string, number> }
+export interface FrontState { line: number[]; flow: (1 | 0 | -1)[]; ours: FrontTank[]; joins: Record<string, number>; platoons: number; nextPlatoon: number; gaveUp: { id: string; x: number; y: number; t: number; ours?: true }[]; counters?: Record<string, number>;
+  /** A mission in acts: the act played now (from 0; absent in the first, and in a mission without acts). */
+  act?: number }
 
 /** What the picture reads of the front (the marks' shape, src/ui/frontMarks.ts): the outline of the ground we hold
  * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
  * a strip, whose edge is `held`'s two ends); and for each stretch, left to right, its line's two ends and middle, the
  * point a gap ahead of the middle (where the enemy stands; absent when no enemy faces the stretch), which way it
  * flows (1 forward, 0 standing, -1 back), and `closed` when water closes it where its line stands (the strip's edge
- * to its neighbours: no line across it). */
-interface FrontView { held: XY[]; edge?: XY[]; stretches: { a: XY; b: XY; mid: XY; ahead?: XY; flow: 1 | 0 | -1; closed?: boolean }[] }
+ * to its neighbours: no line across it). In a mission in acts, `act`: the act played now (`n`, from 0) of how many
+ * (`of`), its goal, and the game time the next begins, s (`next`; absent in the last act). */
+interface FrontView { held: XY[]; edge?: XY[]; stretches: { a: XY; b: XY; mid: XY; ahead?: XY; flow: 1 | 0 | -1; closed?: boolean }[]; act?: { n: number; of: number; goal: 'hold' | 'advance'; next?: number } }
 
 /** How far along its line a tank may be put at the start to stand clear, m, and the step of the search, m. */
 const NUDGE_MAX_M = 60, NUDGE_STEP_M = 6;
@@ -181,7 +190,7 @@ export const GAVE_UP = 'gave-up';
  * stretches moved, the arrivals sent and joined, every tank driven toward its place, then both lines' fire;
  * `knockOut` is called for an enemy vehicle knocked out (the battle counts and pays it), with our tank's id. */
 export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: string) => void): void {
-  const f = b.front, front = s.front;
+  const front = s.front, f = b.front && front ? actSpecOf(b.front, front) : undefined;
   if (!f || !front) return;
   const q = frameOf(f);
   countTanks(s, b, f, q, front);
@@ -193,6 +202,30 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   cutBulges(s, b, f, q, front);
   aimStretches(f, front, OURS_ON, THEIRS_ON);
   fireFront(s, b, f, front, knockOut);
+}
+
+/** The front as the act played now reads it: the act's own (its rules' numbers, its platoons), or the mission's. */
+const actSpecOf = (f: FrontSpec, front: FrontState): FrontSpec => f.acts?.[front.act ?? 0]?.spec ?? f;
+
+/** A mission in acts: the next act begun once the one played is over (its `until`, game time, s): the columns go on
+ * from the new act's first wave, so long after as it says (the waves of the act before not yet sent never come), and
+ * our platoons take the new act's schedule when it has its own. Nothing in a mission without acts. */
+export function changeAct(s: Battle, b: Balance): void {
+  const acts = b.front?.acts, front = s.front;
+  if (!acts || !front) return;
+  const n = front.act ?? 0, next = acts[n + 1], until = acts[n]?.until;
+  if (!next || until === undefined || s.time < until) return;
+  front.act = n + 1;
+  s.sent = Math.max(s.sent, next.wave);
+  s.nextColumn = s.time + (next.first ?? Infinity);
+  const arrive = next.spec?.ours.arrive;
+  if (arrive && arrive !== b.front!.ours.arrive) front.nextPlatoon = s.time + arrive.first;
+}
+
+/** Whether the act played has sent its last wave and is not the last act: no column comes until the next begins. */
+export function isActSpent(s: Battle): boolean {
+  const next = s.cfg.front?.acts?.[(s.front?.act ?? 0) + 1];
+  return !!next && s.sent >= next.wave;
 }
 
 /** How far the tank at (x, y) is from its place in its line: `depth` m along the axis, `across` m across it. */
@@ -356,10 +389,10 @@ export function frontInside(s: Battle): number {
 }
 
 /** Whether the front mission is won: all the ground is ours, every stretch at the far edge (within the front's
- * `won` m of it). False in a battle without a front. */
+ * `won` m of it); in a mission in acts, never before its last act. False in a battle without a front. */
 export function isFrontWon(s: Battle): boolean {
   const f = s.cfg.front, front = s.front;
-  if (!f || !front) return false;
+  if (!f || !front || (f.acts && (front.act ?? 0) < f.acts.length - 1)) return false;
   return stretchesWon(s) === front.line.length;
 }
 
@@ -385,5 +418,6 @@ export function frontViewOf(s: Battle): FrontView | null {
     return { a, b, mid: pointOf(f, depth, left + f.width / 2), ...(isFaced ? { ahead: pointOf(f, depth + f.theirs.gap, left + f.width / 2) } : {}), flow: state.flow[k] ?? 0, ...(isWaterAt(f, k, depth) ? { closed: true } : {}) };
   });
   held.push(pointOf(f, 0, q.width / 2));
-  return { held, stretches };
+  const n = state.act ?? 0, act = f.acts?.[n];
+  return { held, stretches, ...(f.acts && act ? { act: { n, of: f.acts.length, goal: act.goal, ...(act.until !== undefined && n < f.acts.length - 1 ? { next: act.until } : {}) } } : {}) };
 }
