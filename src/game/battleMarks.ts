@@ -20,6 +20,7 @@ import { economySvg } from '../ui/economy';
 import { mountEdgeBand } from '../ui/edgeBand';
 import { mountFrontMarks, mountWhiteCloths } from '../ui/frontMarks';
 import { frontRunner } from '../ui/frontRuns';
+import { frontLooker, wantsFrontLook } from '../ui/frontLook';
 import { mountColumnCues } from '../ui/columnCues';
 import { frontViewOf } from '../rules/front';
 import { columnCuesOf } from '../rules/frontArrive';
@@ -81,6 +82,8 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
   const asset = () => pickedAsset(ctx), weapon = () => asset().weapon;
   /** A front mission's line beyond the battle, each end's run kept until it moves (src/ui/frontRuns.ts). */
   const runsOf = table.front ? frontRunner(table.front, area.classAt, area.extent) : null;
+  /** The mock-up front looks (?frontlook=a..e, src/ui/frontLook.ts): the line's keeper, in place of the marks' own. */
+  const looker = table.front && view.marks && wantsFrontLook() ? frontLooker(table.front, area.classAt, area.extent, view.marks.gpu.box) : null;
   /** The drop's ground field: how far it is shown (0 to 1) and when that was last moved, ms. */
   let fieldOn = 0, fieldAt = 0;
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
@@ -128,7 +131,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       // (A front mission: the ground we hold and each stretch's flow, under the rest: src/ui/frontMarks.ts.)
       const front = frontViewOf(battle);
       if (front) {
-        mountFrontMarks(view.marks, front, marksNow(), area.extent, runsOf?.(front));
+        if (looker) looker.draw(front, battle.time); else mountFrontMarks(view.marks, front, marksNow(), area.extent, runsOf?.(front));
         // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts.)
         mountColumnCues(view.marks, columnCuesOf(battle));
         // (The enemy's vehicles that gave up, cut off: a white cloth over each.)

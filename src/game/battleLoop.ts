@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { frontLookHook } from '../ui/frontLook';
 import { frameSteps, SPEEDS } from '../rules/clock';
 import { isLost } from '../rules/refusal';
 import { stepBattle } from '../rules/step';
@@ -74,7 +75,10 @@ export function startLoop(ctx: BattleCtx, parts: LoopParts): BattleRun {
     last = now;
     // The battle stops where it is lost: the position fallen, the clock held.
     if (isLost(battle)) clock.isPaused = true;
-    const n = isFirst ? 0 : frameSteps(clock, testFast && clock.speed === SPEEDS[1] ? (dt * testFast) / SPEEDS[1] : dt);
+    // (The mock-up front looks' shot tool holds the battle's clock and steps it itself: src/ui/frontLook.ts.)
+    const held = frontLookHook();
+    const n = held.freeze ? Math.min(25, Math.max(0, held.steps ?? 0)) : isFirst ? 0 : frameSteps(clock, testFast && clock.speed === SPEEDS[1] ? (dt * testFast) / SPEEDS[1] : dt);
+    if (held.freeze) held.steps = (held.steps ?? 0) - n;
     for (let k = 0; k < n; k++) {
       stepBattle(battle, table);
       // A mission ends on its outcome: the clock held, the result screen up.
