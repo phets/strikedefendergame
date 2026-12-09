@@ -19,7 +19,7 @@ import { createGltfLoader } from '../core/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
 import { aircraftSkin, glassUnderSky } from './aircraftSkin';
 import { modelOf } from './modelIds';
-import { holdStill } from '../core/stillMatrices';
+import { holdStill, walkedWhileShown } from '../core/stillMatrices';
 import { maskedMaterial, maskOf, mergeLevel } from './mergedStores';
 import type { MetresPerPx } from '../types';
 
@@ -139,6 +139,8 @@ export async function createLookAircraft(scene: THREE.Scene, urls: Readonly<Reco
       // (Its parts never move but its rotors: held still (stillMatrices.ts), the root too, composed where it is placed.)
       holdStill(root, o => spins.includes(o));
       root.visible = false;
+      // (Passed over by the matrix walk while it is not flying: placed with its matrix composed when it is shown.)
+      walkedWhileShown(root);
       scene.add(root);
       return { root, levels, stores, spins, heading: NaN, masks };
     });
