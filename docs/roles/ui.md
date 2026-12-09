@@ -29,6 +29,11 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   first one, which may be a hidden LOD: pick the shown LOD's node. On the battery models (m102, m110) the bore
   points −z, so a positive `rotation.x` raises the barrel. Recoil: `barrel.position = recoilBack × recoilM × t`
   (the barrel's glTF extras).
+- **The shelf's draws** (`src/ui/shelf/shelfDraw.ts`): a ring filling moves its uniform alone (`fillStep`, out of
+  the slot's `ringKey`); the rings' own pass (`drawRings`, `RING_LAYER` on the rings and the room's lights) draws
+  them over the kept picture and depth, the lamp's shadow map held. Anything else that changes a stand's look goes in
+  `ringKey` (a whole draw). An effect shown (smoke) draws the whole shelf, since smoke only drifts when it is drawn.
+  Measures: `tools/shelfRedraw.mjs`; look: `tools/shelfRingShots.mjs` (rings' pass against a whole draw, pixel diff).
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
