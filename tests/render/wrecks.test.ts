@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
-import { idShares, WRECK, wreckMotion } from '../../src/render/units/lookUnits';
+import { idShares, isBlownOff, WRECK, wreckMotion } from '../../src/render/units/lookUnits';
 
 const ids = Array.from({ length: 2000 }, (_, k) => `o${k % 5}-${k}`);
 /** Turret `id`'s pose with its ring at `restY` over the hull's origin: where its origin goes and its turn about Y. */
@@ -50,5 +50,22 @@ describe('the wrecks', () => {
 
   it('have the M1\'s and the T-72\'s damage masks', () => {
     for (const id of ['m1', 't72']) expect(existsSync(`assets/vehicles/${id}/${id}_damage.png`)).toBe(true);
+  });
+});
+
+describe('a turret blown off', () => {
+  it('lies clear of its hull, the M1\'s and the T-72\'s, however it landed', async () => {
+    const { NodeIO } = await import('@gltf-transform/core');
+    for (const file of ['assets/vehicles/m1/m1.glb', 'assets/vehicles/t72/t72.glb']) {
+      const root = (await new NodeIO().read(file)).getRoot(), near = root.listNodes().find(n => n.getName() === 'near')!;
+      const hull = near.listChildren().find(n => n.getName() === 'hull')!, turret = hull.listChildren().find(n => n.getName() === 'turret')!;
+      const box = (n: typeof hull) => { const a = n.getMesh()!.listPrimitives()[0]!.getAttribute('POSITION')!; return new THREE.Box3(new THREE.Vector3(...a.getMin([])), new THREE.Vector3(...a.getMax([]))); };
+      const hullBox = box(hull), ring = new THREE.Vector3(...turret.getTranslation());
+      for (const id of ids.filter(isBlownOff).slice(0, 60)) {
+        const w = wreckMotion(new THREE.Matrix4().makeTranslation(ring.x, ring.y, ring.z), 'turret', id, ring.y, new THREE.Matrix4());
+        const t = box(turret).applyMatrix4(w);
+        expect(t.intersectsBox(hullBox), `${file} ${id}`).toBe(false);
+      }
+    }
   });
 });

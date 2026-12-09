@@ -38,7 +38,7 @@ const BURNT = new THREE.Color(0.16, 0.14, 0.12), WORN = new THREE.Color(0.62, 0.
  * ring `rest` m over the ground, tipped `tip` rad and turned `landed` of its askew turn; its gun dropped `gun` rad. Each
  * from the unit's id, so a wreck keeps its pose from frame to frame and on every page. Its damage as its mask reads it,
  * `damage`: everything the mask holds shows, but not its untouched texels (1, never). */
-export const WRECK = { turn: 1.3, least: 0.35, blown: 0.25, aside: 4.2, landed: 0.3, rest: 0.45, tip: 0.4, gun: -0.13, damage: 0.99 } as const;
+export const WRECK = { turn: 1.3, least: 0.35, blown: 0.25, aside: 4.8, landed: 0.3, rest: 0.45, tip: 0.4, gun: -0.13, damage: 0.99 } as const;
 /** How dark a damage mask's soot and scorch make the paint, and its holes (the shelf's, src/ui/shelf/scorch.ts). */
 const DARK = { soot: 0.6, scorch: 0.35, hole: 0.92 } as const;
 /** A vehicle under forest (src/rules/cover.ts): its tone and its highlight's share, dimmed into the trees' shade. */
@@ -90,13 +90,16 @@ export function idShares(id: string): [number, number] {
   return [mix(h), mix(h ^ 0x9e3779b9)];
 }
 
+/** Whether wreck `id`'s turret is lifted off and set down beside its hull (WRECK.blown of them). */
+export const isBlownOff = (id: string) => idShares(id)[1] < WRECK.blown;
+
 /** A wreck's turret and gun, after its node's rest under its parent (`w` = parent x rest on entry): the turret askew and
  * now and then lifted off beside the hull (`restY` its ring's height in the model's frame), the gun dropped (WRECK). */
 export function wreckMotion(w: THREE.Matrix4, motion: 'turret' | 'raise', id: string, restY: number, m: THREE.Matrix4): THREE.Matrix4 {
-  const [a, b] = idShares(id);
+  const [a] = idShares(id);
   if (motion === 'raise') return w.multiply(m.makeRotationX(WRECK.gun));
   const turn = Math.sign(a - 0.5 || 1) * (WRECK.least + (WRECK.turn - WRECK.least) * Math.abs(a * 2 - 1));
-  if (b < WRECK.blown) {
+  if (isBlownOff(id)) {
     // (Set down beside the hull, on the side it turned to: out along x, down to its ring's resting height, tipped, and
     // turned only `landed` of the way, so a long turret lies along the hull instead of across it.)
     const side = Math.sign(turn);
@@ -219,7 +222,11 @@ export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) 
     const isWreck = u.health <= 0;
     level.nodes.forEach((nd, j) => {
       const w = level.world[j]!.multiplyMatrices(nd.parent < 0 ? base : level.world[nd.parent]!, nd.rest);
-      if (isWreck && (nd.motion === 'turret' || nd.motion === 'raise')) wreckMotion(w, nd.motion, u.id, nd.rest.elements[13], turn);
+      if (isWreck && (nd.motion === 'turret' || nd.motion === 'raise')) {
+        wreckMotion(w, nd.motion, u.id, nd.rest.elements[13], turn);
+        // (A turret set down beside the hull rests on the drawn ground where it lies, not the hull's: on a slope too.)
+        if (nd.motion === 'turret' && isBlownOff(u.id)) w.elements[13] = surfaceAt(w.elements[12], -w.elements[14]) + WRECK.rest * scale;
+      }
       else if (nd.motion === 'turret') w.multiply(turn.makeRotationY(-u.turret));
       // (The gun raised, and kicked back along its barrel (+Z, forward is -Z) the first moments after a shot: unitFire.ts.)
       else if (nd.motion === 'raise') { w.multiply(turn.makeRotationX(u.gun)); const kick = recoilOf(u); if (kick) w.multiply(turn.makeTranslation(0, 0, kick)); }
