@@ -288,7 +288,7 @@ function into files of their own in `src/ui/table/`, as pure refactors (shots ma
   current directory): `npm run heavy` runs in the MERGE checkout, and vite would serve the wrong folder.
 - Don't edit a worktree while a shot run serves it: vite serves the files live.
 - A push used to drop after the 6-minute pre-push check (GitHub closed the idle connection). Run the stamped check
-  first (`npm --prefix <worktree> run check` through the heavy queue), then `git push`.
+  first (`npm --prefix <worktree> run check:light`, or the full `check` through the heavy queue), then `git push`.
 
 ## Current state (2026-12-06): Wave 1 of the code review, lane 5 (Ui outside the table and the shelf)
 

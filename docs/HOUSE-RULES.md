@@ -16,8 +16,10 @@ Short on purpose. This is a video game: a tower defence in 1985 at Point Alpha w
    format changes only by agreement between the game track and the engine track, in a PR both look at.
 3. **Balance before realism.** Every number a player would feel lives in one table (`src/balance.json`), each weapon's pattern shape among them (stick, cluster, point, salvo, strafe, barrage: `src/rules/pattern.ts`). Sizes and speeds are faked freely
    wherever that reads and plays better.
-4. **The check:** `npm run check` (lint, types and build, the rules' tests, a headless smoke), under 3 minutes. It
-   runs in the pre-push hook (`npm run hooks` installs it). Never skip hooks, never force-push.
+4. **The check:** the light check, `npm run check:light` (lint, types and build, the rules' tests, a headless smoke),
+   runs in the pre-push hook (`npm run hooks` installs it). The full check, `npm run check` (the light check plus the
+   frame-timed `smoke:owner` and its unlock check), runs once per PR, at landing (the owner, 2026-11-18: light on pushes,
+   full only at merge); `SDG_PUSH_CHECK=full` runs it in the hook instead. Never skip hooks, never force-push.
    At merge the lead runs `npm run check:merge`: the check, then `check:offbattle` (tools/offBattle.mjs: the sand
    table's frames off the battle, best of three smoke:owner round trips, about 11 minutes), which pushes never wait for.
 5. **The preview:** `npm run preview` builds the game as one HTML file, `dist/strikedefendergame.html`, with the area
