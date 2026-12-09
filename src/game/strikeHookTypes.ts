@@ -143,6 +143,16 @@ export interface StrikeHook {
   /** The measures' switch for the empty instanced meshes passed over (src/render/core/rendererInternals.ts
    * skipEmptyInstances): off draws them, as before C2. Never play. */
   setSkipEmpty(on: boolean): void;
+  /** The measures' switch for the settled piles drawn together (src/render/destruction/settledBatch.ts): off draws
+   * each on its own, as before. Never play. */
+  setPileBatch(on: boolean): void;
+  /** The settled piles' copying into their batch (settledBatch.ts): the longest a frame's took, ms, and the frames
+   * that copied. Never play. */
+  pileBatchMs(): { worst: number; frames: number };
+  /** The standing settled piles' middles (three's axes), for the pictures to look at. Never play. */
+  pileSpots(): { x: number; y: number; z: number }[];
+  /** The batched piles whose slot's paint is not their own now (settledBatch.ts pileProbe). Never play. */
+  pileProbe(): { face: string; slot: number; differs: string }[];
   /** The measures' switch for C3's CPU cut (src/render/core/cpuCut.ts; tools/cpuCut.mjs): off does the frame's work as
    * before C3. Never play. */
   setCpuCut(on: boolean): void;

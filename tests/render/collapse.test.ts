@@ -215,3 +215,33 @@ test('every fallen building ends hidden with its pile, past the falling pieces c
   for (const g of falls) g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'inside') { insides++; expect(m.material).toBe(look.inside); } });
   expect(insides).toBe(14);
 }, 30_000);
+
+test('the settled piles drawn together, taken out on a scrub back to before the fall, together again once fallen again', async () => {
+  const { createHouseCollapses, collapseLook } = await import('../../src/render/destruction/collapse');
+  const tex = () => new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  const trim = { strips: [{ name: 'wall_plaster', v0: 0, v1: 0.5 }, { name: 'roof_clay', v0: 0.5, v1: 1 }], openings: [], tints: {} } as never;
+  const look = collapseLook({ albedo: tex(), normal: tex(), orm: tex() } as never, trim);
+  const houses: Record<number, { ring: number[]; base: number; top: number; index: number }> = { 7: { ring: box(0, 0, 12, 10), base: 300, top: 309, index: 7 } };
+  const c = createHouseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, k => k in houses, () => 300);
+  await c.ready;
+  c.sync([], 0);
+  await c.pooled;
+  for (let k = 0; k < 160; k++) c.sync([], 100);
+  const fallen = [{ index: 7, t: 10, x: null, y: null }];
+  const batchOf = () => c.group.getObjectByName('settled piles')!;
+  const drawn = () => batchOf().children.reduce((n, o) => n + (o as THREE.Mesh).geometry.drawRange.count, 0);
+  const shownPiles = () => c.group.getObjectsByProperty('isMesh', true).filter(o => o.userData.isSettled && o.visible).length;
+  // (Its fall over: its pieces settle one a frame, then go into the batch, hidden where they were.)
+  for (let k = 0; k < 20; k++) c.sync(fallen, 11 + k);
+  for (let k = 0; k < 20; k++) c.sync(fallen, 40);
+  expect(drawn()).toBeGreaterThan(0);
+  expect(shownPiles()).toBe(0);
+  // (Scrubbed back to before its fall: gone from the batch.)
+  c.sync([], 5);
+  expect(drawn()).toBe(0);
+  // (Played on: fallen again, settled again, in the batch again.)
+  for (let k = 0; k < 20; k++) c.sync(fallen, 11 + k);
+  for (let k = 0; k < 20; k++) c.sync(fallen, 40);
+  expect(drawn()).toBeGreaterThan(0);
+  expect(shownPiles()).toBe(0);
+}, 30_000);

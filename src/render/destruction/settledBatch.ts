@@ -1,0 +1,302 @@
+/**
+ * The fallen houses' settled piles drawn together (in the strike video game; C2 of the graphics plan, cut 2: in GEISA
+ * NIGHTFALL's battle view after 30 strikes the collapses drew 249 draws, two or three a fallen house). Once a piece's
+ * fall is over (settle.ts), its still meshes are copied into one mesh a face's material for every house (house faces,
+ * cut faces, insides), and hidden where they were. Each vertex carries its house's slot, whose row of a small texture
+ * holds its house's paint (the painter's values, as the painter reads them from a mesh: collapsePaint.ts PaintNodes),
+ * its ember heat (it dies out as the painter's did) and whether it still stands: a pile taken away (a scrub back, a new battle) has its
+ * slot dead, its vertices folded to a point, until the batch is made again without it. The same shaders as the
+ * piles' own (paintedMaterial, charredCore, charredInside), so the look is theirs.
+ *
+ * What is not settled (a piece still falling, a staged house standing in its stages) is drawn as before.
+ *
+ * @module
+ */
+import * as THREE from 'three/webgpu';
+import { attribute, int, ivec2, positionLocal, textureLoad, vec3 } from 'three/tsl';
+import type { TrimTextures } from '../houses/houseMaterial';
+import { charredCore, charredInside, paintedMaterial, type PaintData, type PaintNodes } from './collapsePaint';
+
+/** The slot texture: a row a slot (the most pile paints at once), TEXELS texels a row. */
+const SLOTS = { rows: 2048 } as const;
+/** A slot's texels: 0 its wall bands (A, B), 1 its roof band and the wall band it moves onto, 2 the roof band it moves
+ * onto, its reach and its heat, 3 its wall tint and whether it stands, 4 its roof tint, 5 the heap's middle. (In a
+ * texture, not on each vertex: a vertex holding them all took ten vertex buffers, and WebGPU allows eight.) */
+const TEXELS = 6;
+/** Where a slot's heat and standing lie in its row (floats from its start). */
+const HEAT = 2 * 4 + 3, STANDS = 3 * 4 + 3;
+/** The heat's steps (a slot's heat sent rounded to one: stepless, the slot texture was sent every frame). */
+const HEAT_STEPS = 64;
+/** The batch's first room, vertices and indices; it doubles as it fills. */
+const FIRST_ROOM = 1 << 15;
+/** The most vertices copied into the batches a frame (their copy and upload a millisecond or two on the tower): what
+ * settles together (a Mk 84 levels a block) or a batch made again goes in over the next frames, each pile drawn on its
+ * own till then (the reverted props merge, #533, built its one mesh in one task of 1.5 s). */
+const BUDGET = { vertices: 20_000 } as const;
+/** The longest a frame's copying took, ms, and the frames that copied (the measures': `__strike.pileBatchMs`). */
+const COPYING = { worst: 0, frames: 0 };
+/** The standing piles' middles now (the world's frame; the measures' pictures look at them, `__strike.pileSpots`). */
+let spotsNow: () => THREE.Vector3[] = () => [];
+/** The measures' read of the standing piles' middles (never play). */
+export function pileSpots(): THREE.Vector3[] { return spotsNow(); }
+/** The batched meshes whose slot's paint is not their own now (the measures' check; never play): each its face, slot,
+ * and the first values that differ. */
+let probeNow: () => { face: Face; slot: number; differs: string }[] = () => [];
+/** The measures' read of probeNow. */
+export function pileProbe(): { face: Face; slot: number; differs: string }[] { return probeNow(); }
+/** The measures' read of COPYING (never play). */
+export function pileBatchMs(): { worst: number; frames: number } { return { ...COPYING }; }
+
+/** The share of a batch's vertices dead (piles taken away) past which it is made again. */
+const COMPACT_DEAD = 0.5;
+
+/** A pile's paint when it has none (the painter's own: its bands none, its tints white, so its faces as baked). */
+const UNPAINTED: PaintData = { wallA: new THREE.Vector2(-1, -1), wallB: new THREE.Vector2(-1, -1), roof: new THREE.Vector2(-1, -1), toWall: new THREE.Vector2(-1, -1), toRoof: new THREE.Vector2(-1, -1),
+  wallTint: new THREE.Vector3(1, 1, 1), roofTint: new THREE.Vector3(1, 1, 1), middle: new THREE.Vector3(), reach: 1, heat: 0 };
+
+/** A batch's cell, m: one batch a face's material and a cell, its vertices about the cell's middle (the map's piles
+ * lie kilometres out; stored from the world's middle, float32 kept them to half a millimetre, and a wall's faces and
+ * its inside a few millimetres behind fought: speckled plaster, the first shots of 2026-12-09). */
+const CELL = 256;
+
+/** The faces a pile's meshes are on. */
+export type Face = 'house' | 'core' | 'inside';
+/** The faces in the bakes' own order (collapseBakes.ts: the bake's meshes, house, then its core and its inside). */
+const FACES: readonly Face[] = ['house', 'core', 'inside'];
+
+/** The attributes a batch keeps a vertex, and their sizes: the pile's own and its paint's. */
+const ATTRS = { position: 3, normal: 3, uv: 2, slot: 1 } as const;
+type AttrName = keyof typeof ATTRS;
+
+/** A mesh copied in: its batch, its slot, its run of vertices and indices. */
+interface Entry { face: Face; /** Its batch's key (face and cell). */ cell: string; slot: number; v0: number; vn: number; i0: number; in: number; source: THREE.Mesh }
+
+/** One face's batch: its mesh and its geometry's arrays, how full, its entries. */
+interface Batch { face: Face; /** Its cell's middle (the collapses' frame): the mesh's place, its vertices about it. */ origin: THREE.Vector3;
+  /** Its vertices' bounds (the batch's frame), so it is culled as its piles were. */ box: THREE.Box3; mesh: THREE.Mesh; arrays: Record<AttrName, Float32Array>; index: Uint32Array; vertices: number; indices: number; dead: number; entries: Entry[] }
+
+/** Whether the settled piles are drawn together (the measures' switch, `__strike.setPileBatch`; never play). */
+let isBatching = true;
+/** The measures' switch: `false` draws each settled pile on its own again, as before; `true` together again (the
+ * pictures of both from one paused page, tools/pileShots.mjs). */
+export function setPileBatch(on: boolean): void { isBatching = on; }
+/** Whether the settled piles are drawn together now. */
+export function isPileBatching(): boolean { return isBatching; }
+
+/** The settled piles' batches, over trim sheet `t` (the house faces' look). */
+/** (`isShadowed`: whether its meshes cast shadows, as the piles' own: collapseBakes.ts.) */
+export function createSettledBatch(t: TrimTextures, isShadowed = true) {
+  const group = new THREE.Group();
+  group.name = 'settled piles';
+  // (Each slot's paint, heat and standing: its row of the slot texture, read by the vertex's slot.)
+  const data = new Float32Array(TEXELS * SLOTS.rows * 4), slots = new THREE.DataTexture(data, TEXELS, SLOTS.rows, THREE.RGBAFormat, THREE.FloatType);
+  slots.needsUpdate = true;
+  const slot = int(attribute<'float'>('slot', 'float')), texel = (k: number) => textureLoad(slots, ivec2(k, slot)) as unknown as THREE.Node<'vec4'> & Record<'xy' | 'zw' | 'xyz', THREE.Node<'vec2'>> & Record<'z' | 'w', THREE.Node<'float'>>;
+  const [A, B, C, D, E, F] = [0, 1, 2, 3, 4, 5].map(texel) as [ReturnType<typeof texel>, ReturnType<typeof texel>, ReturnType<typeof texel>, ReturnType<typeof texel>, ReturnType<typeof texel>, ReturnType<typeof texel>];
+  const heat = C.w, stands = D.w;
+  const nodes = { wallA: A.xy, wallB: A.zw, roof: B.xy, toWall: B.zw, toRoof: C.xy, reach: C.z, wallTint: D.xyz, roofTint: E.xyz, middle: F.xyz } as unknown as PaintNodes;
+  /** A face's material: the pile's own shader, a vertex folded away where its pile no longer stands. */
+  const standing = <M extends THREE.Material>(m: M) => { (m as unknown as THREE.MeshStandardNodeMaterial).positionNode = stands.greaterThan(0.5).select(positionLocal, vec3(0, 0, 0)); return m; };
+  const materials: Record<Face, THREE.Material> = { house: standing(paintedMaterial(t, nodes)), core: standing(charredCore(heat)), inside: standing(charredInside(t.albedo, heat)) };
+  const batches = new Map<string, Batch>(), entries = new Map<THREE.Mesh, Entry>(), queued = new Map<THREE.Mesh, { face: Face; key: object }>(), slotOf = new Map<object, number>(), paintOfSlot: (PaintData | null)[] = [];
+  let isDirty = false, sent = 0;
+  /** Each slot's pile's middle (the world's frame), for the measures' pictures (pileSpots). */
+  const spotOf = new Map<number, THREE.Vector3>();
+  probeNow = () => [...entries].flatMap(([m, e]) => {
+    const p = (m.userData.paint as PaintData | undefined) ?? UNPAINTED, at = TEXELS * 4 * e.slot;
+    const own = [p.wallA.x, p.wallA.y, p.wallB.x, p.wallB.y, p.roof.x, p.roof.y, p.toWall.x, p.toWall.y, p.toRoof.x, p.toRoof.y, p.reach, -1, p.wallTint.x, p.wallTint.y, p.wallTint.z, -1, p.roofTint.x, p.roofTint.y, p.roofTint.z, -1, p.middle.x, p.middle.y, p.middle.z, -1];
+    const bad = own.flatMap((v, k) => (v !== -1 || k % 4 !== 3) && k !== 11 && Math.abs(data[at + k]! - v) > 1e-4 ? [`${k}: ${data[at + k]!.toFixed(3)} not ${v.toFixed(3)}`] : []);
+    return bad.length ? [{ face: e.face, slot: e.slot, differs: `${m.name} ${bad.slice(0, 4).join(', ')}` }] : [];
+  }).concat((() => {
+    // (And the settled meshes drawn on their own still, outside the batch and its line: by face and material.)
+    const out = new Map<string, number>();
+    group.parent?.traverseVisible(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.isSettled && !entries.has(m) && !queued.has(m)) { const k = `${String(m.userData.face)} ${(m.material as THREE.Material).type}:${(m.material as THREE.Material).name || '-'} ${m.parent?.name || m.parent?.type}`; out.set(k, (out.get(k) ?? 0) + 1); } });
+    return [...out].map(([k, n]) => ({ face: 'apart' as Face, slot: n, differs: k }));
+  })());
+  spotsNow = () => [...spotOf].filter(([s]) => data[TEXELS * 4 * s + STANDS] === 1).map(([, c]) => c.clone());
+
+  /** A new batch for `face` about `origin`, `room` vertices and `rooms` indices. */
+  const batchOf = (face: Face, origin: THREE.Vector3, room = FIRST_ROOM, rooms = FIRST_ROOM * 3): Batch => {
+    const geometry = new THREE.BufferGeometry(), arrays = {} as Record<AttrName, Float32Array>;
+    for (const [name, size] of Object.entries(ATTRS) as [AttrName, number][]) { arrays[name] = new Float32Array(room * size); geometry.setAttribute(name, new THREE.BufferAttribute(arrays[name], size)); }
+    const index = new Uint32Array(rooms);
+    geometry.setIndex(new THREE.BufferAttribute(index, 1));
+    geometry.setDrawRange(0, 0);
+    const mesh = new THREE.Mesh(geometry, materials[face]);
+    mesh.name = `settled ${face}`;
+    mesh.position.copy(origin);
+    // (Hidden till it holds a pile: a cell's faces are made together, not all of them used.)
+    mesh.visible = false;
+    mesh.castShadow = isShadowed;
+    mesh.receiveShadow = true;
+    const box = new THREE.Box3();
+    geometry.boundingBox = box; geometry.boundingSphere = new THREE.Sphere();
+    group.add(mesh);
+    return { face, origin, box, mesh, arrays, index, vertices: 0, indices: 0, dead: 0, entries: [] };
+  };
+
+  /** Cell `cx`, `cz`'s batches, a face's each, made together in the bakes' own order (house, core, inside): where a
+   * face and an inside lie on each other the same one is drawn last, as it was. */
+  const cellOf = (cx: number, cz: number) => {
+    const origin = new THREE.Vector3((cx + 0.5) * CELL, 0, (cz + 0.5) * CELL);
+    for (const f of FACES) { const key = `${f}:${cx}:${cz}`; if (!batches.has(key)) batches.set(key, batchOf(f, origin)); }
+  };
+
+  /** Batch `b` made with room for `vertices` and `indices` more (doubled; its contents kept). */
+  const grow = (key: string, b: Batch, vertices: number, indices: number): Batch => {
+    let room = b.arrays.position.length / 3, rooms = b.index.length;
+    if (b.vertices + vertices <= room && b.indices + indices <= rooms) return b;
+    while (b.vertices + vertices > room) room *= 2;
+    while (b.indices + indices > rooms) rooms *= 2;
+    const bigger = batchOf(b.face, b.origin, room, rooms);
+    for (const name of Object.keys(ATTRS) as AttrName[]) bigger.arrays[name].set(b.arrays[name].subarray(0, b.vertices * ATTRS[name]));
+    bigger.index.set(b.index.subarray(0, b.indices));
+    bigger.box.copy(b.box); bigger.box.getBoundingSphere(bigger.mesh.geometry.boundingSphere!);
+    Object.assign(bigger, { vertices: b.vertices, indices: b.indices, dead: b.dead, entries: b.entries });
+    group.remove(b.mesh); b.mesh.geometry.dispose();
+    for (const name of Object.keys(ATTRS) as AttrName[]) (bigger.mesh.geometry.getAttribute(name) as THREE.BufferAttribute).needsUpdate = true;
+    bigger.mesh.geometry.getIndex()!.needsUpdate = true;
+    bigger.mesh.geometry.setDrawRange(0, bigger.indices);
+    bigger.mesh.visible = bigger.indices > 0;
+    batches.set(key, bigger);
+    return bigger;
+  };
+
+  /** Pile paint `paint` (or, with none, the pile's own `key`) its slot: its heat and standing written. */
+  const slotFor = (paint: PaintData | null, key: object): number => {
+    const k = paint ?? key;
+    let s = slotOf.get(k);
+    if (s === undefined) {
+      s = paintOfSlot.length;
+      if (s >= SLOTS.rows) return -1;
+      slotOf.set(k, s); paintOfSlot.push(paint);
+      const p = paint ?? UNPAINTED;
+      data.set([p.wallA.x, p.wallA.y, p.wallB.x, p.wallB.y, p.roof.x, p.roof.y, p.toWall.x, p.toWall.y, p.toRoof.x, p.toRoof.y, p.reach, p.heat,
+        p.wallTint.x, p.wallTint.y, p.wallTint.z, 1, p.roofTint.x, p.roofTint.y, p.roofTint.z, 0, p.middle.x, p.middle.y, p.middle.z, 0], TEXELS * 4 * s);
+      isDirty = true;
+    }
+    return s;
+  };
+
+  return {
+    group,
+    /** Settled mesh `m` (on face `face`, its pile's paint in userData.paint, `key` its pile when it has none) put in
+     * line to be copied into its face's batch (update, under BUDGET), drawn on its own till then. */
+    add(m: THREE.Mesh, face: Face, key: object): void {
+      if (entries.has(m) || queued.has(m)) return;
+      queued.set(m, { face, key });
+    },
+    /** The piles of `meshes` taken away (their house stands again, or the battle is new): out of the line, their slots
+     * dead, their meshes shown where they are; a batch mostly dead made again (over the next frames). */
+    remove(meshes: Iterable<THREE.Mesh>): void {
+      for (const m of meshes) {
+        queued.delete(m);
+        const e = entries.get(m);
+        if (!e) continue;
+        entries.delete(m);
+        m.visible = true;
+        const b = batches.get(e.cell)!;
+        b.dead += e.vn;
+        b.entries.splice(b.entries.indexOf(e), 1);
+        // (Its slot dead once none of its meshes is left in any batch.)
+        if (![...entries.values()].some(q => q.slot === e.slot)) { data[TEXELS * 4 * e.slot + STANDS] = 0; isDirty = true; }
+      }
+      for (const [key, b] of batches) if (b.dead > COMPACT_DEAD * b.vertices) rebuild(key);
+    },
+    /** Each frame: meshes in line copied in, up to BUDGET's vertices; the slots' heats from their paints (their houses'
+     * embers dying out), sent when one changed. */
+    update(): void {
+      if (queued.size) {
+        const t0 = performance.now();
+        let spent = 0;
+        for (const [m, q] of queued) {
+          if (spent && spent + m.geometry.getAttribute('position').count > BUDGET.vertices) break;
+          queued.delete(m);
+          spent += m.geometry.getAttribute('position').count;
+          put(m, q.face, q.key);
+        }
+        const ms = performance.now() - t0;
+        COPYING.worst = Math.max(COPYING.worst, ms); COPYING.frames++;
+      }
+      // (In HEAT_STEPS steps: the texture is sent whole when one changes; the embers dying over 30 s changed it every
+      // frame, a burning house's heat in steps of 1/64 changes it twice a second.)
+      paintOfSlot.forEach((p, s) => { const h = Math.round((p?.heat ?? 0) * HEAT_STEPS) / HEAT_STEPS, at = TEXELS * 4 * s + HEAT; if (data[at] !== h) { data[at] = h; isDirty = true; } });
+      if (isDirty) { slots.needsUpdate = true; isDirty = false; sent++; }
+    },
+    /** Everything taken away (a new battle): the line and the batches emptied, the slots freed. */
+    reset(): void {
+      for (const m of entries.keys()) m.visible = true;
+      queued.clear(); entries.clear(); slotOf.clear(); spotOf.clear(); paintOfSlot.length = 0; data.fill(0); slots.needsUpdate = true;
+      for (const b of batches.values()) { group.remove(b.mesh); b.mesh.geometry.dispose(); }
+      batches.clear();
+    },
+    /** How many meshes the batches hold, and how many wait in line (for the checks). */
+    count: () => entries.size,
+    waiting: () => queued.size,
+    /** How many times the slot texture was sent (for the checks). */
+    sends: () => sent,
+  };
+
+  /** Settled mesh `m` copied into face `face`'s batch and hidden; left as it is when there is no room for its slot. */
+  function put(m: THREE.Mesh, face: Face, key: object): void {
+      const paint = (m.userData.paint as PaintData | undefined) ?? null, s = slotFor(paint, key);
+      if (s < 0) return;
+      // (Standing again, if its slot died while it waited in line: a batch made again.)
+      if (data[TEXELS * 4 * s + STANDS] !== 1) { data[TEXELS * 4 * s + STANDS] = 1; isDirty = true; }
+      const g = m.geometry, pos = g.getAttribute('position'), n = pos.count, idx = g.getIndex(), count = idx ? idx.count : n;
+      // (Its cell by its own place (in the collapses' frame), a piece's meshes all at one: its faces and their insides
+      // sharing corners stay exactly on each other, as they were drawn apart.)
+      m.updateWorldMatrix(true, false); group.updateWorldMatrix(true, false);
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const inGroup = new THREE.Matrix4().copy(group.matrixWorld).invert().multiply(m.matrixWorld), place = new THREE.Vector3().setFromMatrixPosition(inGroup);
+      const cx = Math.floor(place.x / CELL), cz = Math.floor(place.z / CELL), cell = `${face}:${cx}:${cz}`;
+      if (!batches.has(cell)) cellOf(cx, cz);
+      const b = grow(cell, batches.get(cell)!, n, count);
+      batches.set(cell, b);
+      // (Into the batch's own frame: the pile's place under the collapses' group, about its cell's middle.)
+      const world = new THREE.Matrix4().makeTranslation(-b.origin.x, -b.origin.y, -b.origin.z).multiply(inGroup), turn = new THREE.Matrix3().getNormalMatrix(world), v = new THREE.Vector3(), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
+      const at = b.vertices;
+      for (let i = 0; i < n; i++) {
+        const o = at + i;
+        v.fromBufferAttribute(pos, i).applyMatrix4(world).toArray(b.arrays.position, 3 * o);
+        b.box.expandByPoint(v);
+        if (nor) v.fromBufferAttribute(nor, i).applyMatrix3(turn).normalize().toArray(b.arrays.normal, 3 * o);
+        if (uv) { b.arrays.uv[2 * o] = uv.getX(i); b.arrays.uv[2 * o + 1] = uv.getY(i); }
+        b.arrays.slot[o] = s;
+      }
+      // (A mirrored piece (collapsePlan.ts mirrors half of them) baked in turns its triangles over: three draws a mirrored
+      // mesh with its front faces swapped; baked into the batch, each triangle's winding is turned back instead, or its
+      // double-sided faces are lit from behind, dark.)
+      const flip = world.determinant() < 0, of = (j: number) => at + (idx ? idx.getX(j) : j);
+      for (let j = 0; j < count; j += 3) {
+        b.index[b.indices + j] = of(j);
+        b.index[b.indices + j + 1] = of(flip ? j + 2 : j + 1);
+        b.index[b.indices + j + 2] = of(flip ? j + 1 : j + 2);
+      }
+      const e: Entry = { face, cell, slot: s, v0: at, vn: n, i0: b.indices, in: count, source: m };
+      b.vertices += n; b.indices += count;
+      b.entries.push(e); entries.set(m, e);
+      for (const name of Object.keys(ATTRS) as AttrName[]) { const attr = b.mesh.geometry.getAttribute(name) as THREE.BufferAttribute; attr.addUpdateRange(at * ATTRS[name], n * ATTRS[name]); attr.needsUpdate = true; }
+      const index = b.mesh.geometry.getIndex()!; index.addUpdateRange(e.i0, count); index.needsUpdate = true;
+      b.mesh.geometry.setDrawRange(0, b.indices);
+      b.mesh.visible = true;
+      b.box.getBoundingSphere(b.mesh.geometry.boundingSphere!);
+      spotOf.set(s, g.boundingSphere!.center.clone().applyMatrix4(m.matrixWorld));
+      m.visible = false;
+  }
+  /** Batch `key`'s cell made again from its standing piles, its faces' batches together (their order kept): each pile
+   * shown on its own and put first in line. */
+  function rebuild(key: string): void {
+    const at = key.slice(key.indexOf(':')), keep = new Map<THREE.Mesh, { face: Face; key: object }>();
+    for (const f of FACES) {
+      const b = batches.get(f + at);
+      if (!b) continue;
+      for (const e of b.entries) { keep.set(e.source, { face: f, key: e.source }); entries.delete(e.source); e.source.visible = true; }
+      group.remove(b.mesh); b.mesh.geometry.dispose();
+      batches.delete(f + at);
+    }
+    for (const [m, q] of queued) keep.set(m, q);
+    queued.clear();
+    for (const [m, q] of keep) queued.set(m, q);
+  }
+}

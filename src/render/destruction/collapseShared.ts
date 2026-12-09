@@ -4,6 +4,7 @@
  * down, and the look the bakes are drawn in.
  */
 
+import type { TrimTextures } from '../houses/houseMaterial';
 import type * as THREE from 'three/webgpu';
 import type { Trim } from '../houses/houseTypes';
 import type { PaintData, Painter } from './collapsePaint';
@@ -40,4 +41,5 @@ export interface CollapseLook { house: THREE.Material; core: THREE.Material;
    * material), charred on the sheet's own grain (collapsePaint.ts charredInside). */ inside: THREE.Material; /** The trim sheet's description and the
  * painter of a fallen house's own look (collapsePaint.ts), when the village gives it. */ trim?: Trim; paint?: Painter;
   /** The trim sheet's colour and the rubble kit (#383's), for a big building's heap (collapseHeap.ts), when loaded. */
-  albedo?: THREE.Texture; kit?: readonly THREE.BufferGeometry[] }
+  albedo?: THREE.Texture; kit?: readonly THREE.BufferGeometry[];
+  /** The trim sheet's textures, for the settled piles' batch (settledBatch.ts). */ textures?: TrimTextures }
