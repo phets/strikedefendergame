@@ -112,7 +112,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
     // (The call aimed, worked out every frame on every view: its forecast is the HUD's loss to come.)
     const aim = orders.aim();
     if (view.marks) {
-      const now = performance.now(), e = marksNow().enemy, inks = { enemy: e.rgb, gun: e.gun, missile: e.missile };
+      const now = performance.now(), e = marksNow().enemy, inks = { enemy: e.rgb, gun: e.gun, missile: e.missile, side: e.sideHit, front: e.frontHit };
       const context = { ...ground, metresPerPx: (q: { x: number; y: number; z: number }) => view.metresPerPx(q), watch: () => watchBox(watch.partsOnScreen()) };
       // (A drop hits no vehicle: its call lights houses, not the columns' strips.)
       const drop = weapon().drop;

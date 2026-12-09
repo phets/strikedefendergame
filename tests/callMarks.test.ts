@@ -24,7 +24,7 @@ const B: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet
 const route = straightRoute(3000);
 /** A view straight down on the road: 1 px a metre round (2400, 0). */
 const view = { project: (p: { x: number; y: number; z: number }) => ({ x: 640 + (p.x - 2400), y: 360 - p.y, isVisible: true }), heightAt: () => 0, metresPerPx: () => 1, view: () => ({ w: 1280, h: 720 }) };
-const inks = { enemy: '245,85,60', gun: '255,170,40', missile: '190,110,255' };
+const inks = { enemy: '245,85,60', gun: '255,170,40', missile: '190,110,255', side: '124,236,62', front: '170,174,180' };
 const camera = () => { const c = new THREE.PerspectiveCamera(35, 1280 / 720, 2, 40000); c.position.set(2400, 1000, 0); c.lookAt(2400, 0, 0); c.updateMatrixWorld(); return c; };
 const weapon = (balance.assets.find(a => a.id === 'hog') ?? balance.assets[0]!).weapon as unknown as WeaponSpec;
 

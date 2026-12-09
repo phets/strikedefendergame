@@ -22,7 +22,7 @@ import type { SignThreat } from '../ui/threatSign';
  * bullseyes (src/ui/pickMarks.ts); none for a weapon that does not pick a unit. */
 export const pickUnitsOf = (s: Battle, b: Balance, w: WeaponSpec): PickUnit[] => pickableVehicles(s, w).map(v => {
   const p = vehiclePlace(s, v), aa = typeOf(b, v).aa;
-  return { at: { x: p.x, y: p.y }, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null };
+  return { id: v.id, at: { x: p.x, y: p.y }, heading: p.heading, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null };
 });
 
 /** Whether `p` is inside the polygon `poly` (even-odd). */

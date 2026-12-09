@@ -37,6 +37,24 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-09): the steel plate on the bullseye (the moving front's U1)
+
+The side-hit rule's cue (the owner's "steel plate", "1, green and grey"), drawn and tested, **not yet shown in play**:
+it waits for the rules' answer (`src/rules/armour.ts` `plannedSidesOf`, the side-hit PR).
+
+- **The drawing** (`src/ui/bullseyePlate.ts` `steelPlate`, called by `columnMarks.ts` `bullseye`): a riveted steel
+  plate over the bullseye's front quarter (45 degrees each side of the vehicle's facing: where a hit is a front hit),
+  its point ahead of the white dot; a side hit lights a green ring with a halo, a front hit a flat grey ring, no call
+  over it the plate alone. The inks are `MarkStyle.enemy.sideHit` and `frontHit`; the green is a grass green kept at
+  least 35 degrees of hue from our own green (tests/bullseyePlate.test.ts).
+- **Its input is the rules' map,** vehicle id to `'side' | 'front'`: `ColumnAim.sides` (the ghosts of a gun's call),
+  `mountPickMarks(..., sides)` (a missile's units; `PickUnit` carries `id` and `heading`), `OrderContext.hitOn` (the
+  taken target's ring wears the hit's light, not the call's green). No map given: today's bullseye, unchanged.
+- **Past the marks' ground** (`isOnGround`) a plated bullseye is laid on the screen and costs about 100 of the frame's
+  2048 shapes: fine for an entry's few ghosts, not for a line of tanks. On the ground it costs about 20.
+- **Shots:** `tools/plateShots.mjs <out>` (`?marksSample=plate`, `src/ui/marksSample.ts`: each kind, in hand, front,
+  side, a pass along a line, at the battle's distance and close).
+
 ## Current state (2026-12-08): the game's title on the chooser
 
 The owner's pick of the title mock-ups ("T4 layout and font but larger, lighter, and softer, like T3"), and its motion:
