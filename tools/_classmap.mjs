@@ -1,0 +1,33 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import sharp from 'sharp';
+const [,, area, patch, mfile, out] = process.argv;
+const g = JSON.parse(readFileSync(`areas/${area}/ground.json`, 'utf8')).grid;
+const raw = gunzipSync(readFileSync(`areas/${area}/ground.bin`));
+const cls = raw.subarray(raw.length - g.nx * g.ny);
+const box = JSON.parse(readFileSync(`areas/${area}/${patch}/patch.json`, 'utf8')).box;
+const m = JSON.parse(readFileSync(mfile, 'utf8'));
+const pad = 1500, x0 = box.x0 - pad, y0 = box.y0 - pad, size = box.size + 2 * pad, S = 1000, k = S / size;
+const col = { 0: [150,190,120], 1: [200,200,140], 2: [40,100,50], 5: [60,120,220], 6: [40,90,200], 7: [200,90,90], 12: [120,170,170], 16: [60,120,220], 10: [110,150,90] };
+const buf = Buffer.alloc(S * S * 3);
+const classAt = (x, y) => { const i = Math.round((x - g.x0) / g.step), j = Math.round((y - g.y0) / g.step); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? 255 : cls[j * g.nx + i]; };
+const seen = {};
+for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) { const c = classAt(x0 + px / k, y0 + (S - 1 - py) / k); seen[c] = (seen[c] ?? 0) + 1; const rgb = col[c] ?? [128,128,128]; buf.set(rgb, (py * S + px) * 3); }
+const P = ([x, y]) => `${((x - x0) * k).toFixed(1)},${(S - (y - y0) * k).toFixed(1)}`;
+const net = JSON.parse(readFileSync(`areas/${area}/network.json`, 'utf8')).roads;
+let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}">`;
+for (const r of net) { if (!r.pts.some(p => p[0] > x0 && p[0] < x0 + size && p[1] > y0 && p[1] < y0 + size)) continue; svg += `<polyline fill="none" stroke="${r.kind === 'major' ? '#000' : '#555'}" stroke-width="${r.kind === 'track' ? 0.5 : 1.2}" points="${r.pts.map(P).join(' ')}"/>`; }
+svg += `<rect x="${(box.x0 - x0) * k}" y="${S - (box.y0 + box.size - y0) * k}" width="${box.size * k}" height="${box.size * k}" fill="none" stroke="#fff" stroke-width="2"/>`;
+const f = m.front, dx = f.to[0] - f.from[0], dy = f.to[1] - f.from[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, rx = uy, ry = -ux, W = f.stretches * f.width / 2;
+const pt = (d, a) => [f.from[0] + ux * d + rx * a, f.from[1] + uy * d + ry * a];
+svg += `<polygon fill="none" stroke="#ff0" stroke-width="1.5" points="${[pt(0, -W), pt(L, -W), pt(L, W), pt(0, W)].map(P).join(' ')}"/>`;
+const at = typeof f.ours.at === 'number' ? Array(f.stretches).fill(f.ours.at) : f.ours.at;
+at.forEach((d, i) => { svg += `<line stroke="#0f0" stroke-width="3" x1="${P(pt(d, (i - f.stretches / 2) * f.width)).split(',')[0]}" y1="${P(pt(d, (i - f.stretches / 2) * f.width)).split(',')[1]}" x2="${P(pt(d, (i + 1 - f.stretches / 2) * f.width)).split(',')[0]}" y2="${P(pt(d, (i + 1 - f.stretches / 2) * f.width)).split(',')[1]}"/>`; });
+for (const [n, e] of Object.entries(m.entries)) svg += `<circle cx="${P(e).split(',')[0]}" cy="${P(e).split(',')[1]}" r="6" fill="red"/>`;
+if (m.position?.x) svg += `<circle cx="${P([m.position.x, m.position.y]).split(',')[0]}" cy="${P([m.position.x, m.position.y]).split(',')[1]}" r="6" fill="lime"/>`;
+if (f.ours.entry) svg += `<circle cx="${P(f.ours.entry).split(',')[0]}" cy="${P(f.ours.entry).split(',')[1]}" r="5" fill="cyan"/>`;
+for (let v = Math.ceil(x0 / 500) * 500; v < x0 + size; v += 500) svg += `<text x="${(v - x0) * k}" y="12" font-size="11" fill="#fff">${v}</text><line x1="${(v - x0) * k}" x2="${(v - x0) * k}" y1="0" y2="${S}" stroke="#fff" stroke-opacity="0.15"/>`;
+for (let v = Math.ceil(y0 / 500) * 500; v < y0 + size; v += 500) svg += `<text x="2" y="${S - (v - y0) * k}" font-size="11" fill="#fff">${v}</text><line y1="${S - (v - y0) * k}" y2="${S - (v - y0) * k}" x1="0" x2="${S}" stroke="#fff" stroke-opacity="0.15"/>`;
+svg += '</svg>';
+console.log(seen, box);
+await sharp(buf, { raw: { width: S, height: S, channels: 3 } }).composite([{ input: Buffer.from(svg) }]).png().toFile(out);
