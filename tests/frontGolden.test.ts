@@ -4,6 +4,9 @@
  * real roads and its whole state pinned by a hash taken on main before src/rules/front.ts existed. Every later slice
  * of the front keeps these green, or says why the twelve missions changed.
  *
+ * The fleet is hashed by its ids only: its rows are copies of the table's (src/balance.json), and a new figure in a
+ * row (the side-hit rule's `direct`, G4a) is not a battle stepping differently.
+ *
  * @module
  */
 import { readFileSync } from 'node:fs';
@@ -22,7 +25,7 @@ const graph = roadGraph(JSON.parse(readFileSync('areas/pointalpha-1985/network.j
 /** The battle's state as one number: everything it holds but its table and routes, its numbers rounded to the
  * micrometre (so a platform's last bit never fails it), hashed (FNV-1a, 32 bits). */
 function hashOf(s: Battle): string {
-  const text = JSON.stringify({ ...s, cfg: undefined, routes: undefined, rng: s.rng.state }, (_, v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1e6) / 1e6 : v));
+  const text = JSON.stringify({ ...s, cfg: undefined, routes: undefined, fleet: s.fleet.map(q => q.id), rng: s.rng.state }, (_, v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1e6) / 1e6 : v));
   let h = 0x811c9dc5;
   for (let k = 0; k < text.length; k++) h = Math.imul(h ^ text.charCodeAt(k), 0x01000193);
   return (h >>> 0).toString(16);
@@ -33,11 +36,11 @@ describe('the missions without a front, as before the front’s rules', () => {
     const { balance: b, battle: s } = startMission(graph, B, MISSIONS['geisa-1']!);
     runFor(s, b, 240);
     expect(s.front).toBeUndefined();
-    expect(hashOf(s)).toBe('8d84ef68');
+    expect(hashOf(s)).toBe('c3bdb9fe');
   });
   it('the endless battle steps to the same state', () => {
     const b = structuredClone(B), s = newBattle(routesOf(graph, b), b, 1985);
     runFor(s, b, 240);
-    expect(hashOf(s)).toBe('e00b05ae');
+    expect(hashOf(s)).toBe('f6809b0');
   });
 });

@@ -14,9 +14,9 @@
     }
   },
   "entries": {
-    "south": [
-      603,
-      -5218
+    "east": [
+      1880,
+      -4840
     ]
   },
   "front": {
@@ -33,26 +33,18 @@
     "ours": {
       "type": "m1",
       "each": 3,
-      "at": 100
+      "at": 100,
+      "arrive": {
+        "first": 120,
+        "every": 150,
+        "tanks": 3
+      }
     },
     "theirs": {
       "type": "t72",
       "each": 3,
       "gap": 120
-    },
-    "clear": 6,
-    "fire": {
-      "range": 280,
-      "damage": 12,
-      "reload": 4,
-      "standing": 0.5
-    },
-    "move": {
-      "step": 1.1,
-      "max": 3.3,
-      "forest": 0.4
-    },
-    "won": 60
+    }
   },
   "waves": {
     "first": 40,
@@ -60,14 +52,14 @@
     "early": 0,
     "list": [
       {
-        "entry": "south",
+        "entry": "east",
         "mix": [
           "t72",
           "t72"
         ]
       },
       {
-        "entry": "south",
+        "entry": "east",
         "mix": [
           "t72",
           "t72",
@@ -75,7 +67,7 @@
         ]
       },
       {
-        "entry": "south",
+        "entry": "east",
         "mix": [
           "t72",
           "zsu234",
@@ -84,7 +76,7 @@
         "before": 110
       },
       {
-        "entry": "south",
+        "entry": "east",
         "mix": [
           "t72",
           "t72",
@@ -93,7 +85,7 @@
         ]
       },
       {
-        "entry": "south",
+        "entry": "east",
         "mix": [
           "t72",
           "t72",
@@ -101,7 +93,13 @@
           "t72"
         ]
       }
-    ]
+    ],
+    "bonus": 0,
+    "bonusGrowth": 0,
+    "growth": [
+      "t72"
+    ],
+    "growthEvery": 2
   },
   "economy": {
     "start": 200
@@ -128,7 +126,7 @@
   },
   "voice": "pending",
   "spoken": {
-    "south": "from the south road"
+    "east": "from the east road"
   },
   "spokenAt": {
     "main": "the post"

@@ -29,6 +29,8 @@ function checkMissionWaves(out: Problems, v: unknown, entries: ReadonlySet<strin
   checkNumber(out, 'waves.first', w.first, 0);
   checkNumber(out, 'waves.every', w.every, Number.MIN_VALUE);
   for (const k of ['bonus', 'bonusGrowth', 'early']) checkNumber(out, `waves.${k}`, w[k], 0, Infinity, true);
+  checkNumber(out, 'waves.growthEvery', w.growthEvery, 1, Infinity, true);
+  checkArray(out, 'waves.growth', w.growth, true).forEach((t, k) => checkString(out, `waves.growth[${k}]`, t));
   const list = checkArray(out, 'waves.list', w.list);
   if (Array.isArray(w.list) && !list.length) out.push('waves.list: at least one wave');
   list.forEach((q, k) => {
@@ -78,25 +80,19 @@ function checkMissionDam(out: Problems, v: unknown, entries: ReadonlySet<string>
 }
 
 /** Notes the problems of a mission's front (`v`, optional; src/rules/front.ts FrontSpec): its axis, its stretches, the
- * two lines, the room a standing tank keeps, the fire at the line, a stretch's speed and the win's margin. */
+ * two lines and our platoons' schedule (the rules' numbers it may set are checked with the table's,
+ * src/rules/spec.ts). */
 function checkMissionFront(out: Problems, v: unknown): void {
   const f = checkObject(out, 'front', v, true);
   if (!f) return;
   for (const k of ['from', 'to']) checkPoint(out, `front.${k}`, f[k]);
   checkNumber(out, 'front.stretches', f.stretches, 1);
   checkNumber(out, 'front.width', f.width, Number.MIN_VALUE);
-  checkNumber(out, 'front.clear', f.clear, 0);
-  checkNumber(out, 'front.won', f.won, 0);
-  const fire = checkObject(out, 'front.fire', f.fire), move = checkObject(out, 'front.move', f.move);
-  if (fire) {
-    for (const k of ['range', 'reload']) checkNumber(out, `front.fire.${k}`, fire[k], Number.MIN_VALUE);
-    checkNumber(out, 'front.fire.damage', fire.damage, 0);
-    checkNumber(out, 'front.fire.standing', fire.standing, 0, 1);
-  }
-  if (move) {
-    checkNumber(out, 'front.move.step', move.step, 0);
-    checkNumber(out, 'front.move.max', move.max, Number.MIN_VALUE);
-    checkNumber(out, 'front.move.forest', move.forest, 0, 1);
+  const arrive = checkObject(out, 'front.ours.arrive', fieldsOf(f.ours)?.arrive, true);
+  if (arrive) {
+    checkNumber(out, 'front.ours.arrive.first', arrive.first, 0);
+    checkNumber(out, 'front.ours.arrive.every', arrive.every, Number.MIN_VALUE);
+    checkNumber(out, 'front.ours.arrive.tanks', arrive.tanks, 1);
   }
   for (const [side, far] of [['ours', 'at'], ['theirs', 'gap']] as const) {
     const line = checkObject(out, `front.${side}`, f[side]);

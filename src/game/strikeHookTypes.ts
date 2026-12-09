@@ -80,8 +80,10 @@ export interface StrikeHook {
   onMap(): number;
   /** For the front's pictures (tools/frontShots.mjs): the front mission's two lines now, our tanks and the enemy's
    * line tanks still running, the middle of our line (m), and each stretch's line (m along the front), its middle,
-   * the enemy's middle and its flow; null in a battle without a front. */
-  front(): { ours: number; theirs: number; mid: { x: number; y: number }; stretches: { line: number; mid: { x: number; y: number }; ahead: { x: number; y: number }; flow: number }[] } | null;
+   * the enemy's middle and its flow, and every tank of the two lines on the map (whose, where, its hit points,
+   * whether it drives, whether it is still on its road); null in a battle without a front. */
+  front(): { ours: number; theirs: number; mid: { x: number; y: number }; stretches: { line: number; mid: { x: number; y: number }; ahead: { x: number; y: number }; flow: number }[];
+    tanks: { id: string; side: 'ours' | 'theirs'; x: number; y: number; hp: number; isMoving: boolean; isOnRoad: boolean }[] } | null;
   /** The first running vehicle under forest (src/rules/cover.ts): where it is, or null (the cover's pictures). */
   coveredAt(): { x: number; y: number } | null;
   /** The early calls made so far (Battle.called). */
