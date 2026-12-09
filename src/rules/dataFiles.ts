@@ -38,7 +38,7 @@ function checkMissionWaves(out: Problems, v: unknown, entries: ReadonlySet<strin
     if (!wave) return;
     checkString(out, `waves.list[${k}].entry`, wave.entry, [...entries]);
     checkString(out, `waves.list[${k}].to`, wave.to, [...positions], true);
-    if (wave.with !== undefined && typeof wave.with !== 'boolean') out.push(`waves.list[${k}].with: not true or false`);
+    for (const flag of ['with', 'counter']) if (wave[flag] !== undefined && typeof wave[flag] !== 'boolean') out.push(`waves.list[${k}].${flag}: not true or false`);
     if (wave.with === true && k === 0) out.push('waves.list[0].with: the first wave has none before it');
     const mix = checkArray(out, `waves.list[${k}].mix`, wave.mix);
     mix.forEach((t, n) => checkString(out, `waves.list[${k}].mix[${n}]`, t));

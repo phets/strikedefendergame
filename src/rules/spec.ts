@@ -74,7 +74,10 @@ export interface VehicleType { hp: number; reward?: number; aa?: AaSpec; ground?
 export interface WavesSpec { first: number; every: number; before?: number[]; mixes: string[][];
   /** The waves sent together with the one before them, on their own roads at once (a front mission's pincers,
    * src/rules/frontArrive.ts moveOf): one a mix; past the list it repeats where the waves have no end. */
-  together?: boolean[]; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number };
+  together?: boolean[];
+  /** The waves that are counter-attack columns (a front mission's, src/rules/frontArrive.ts): one a mix, repeating as
+   * `together`. */
+  counter?: boolean[]; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number };
   /** Past the last mix, the growth is added once every this many waves (1 when absent: every wave). */
   growthEvery?: number;
   /** The most waves sent (a mission's: its list), none after; every wave sent, the next column is never due. Absent:

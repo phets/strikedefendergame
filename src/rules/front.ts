@@ -32,6 +32,10 @@
  *     front and `flank` m past on a flank, or past on both flanks) falls back at `back` of the most; one cut off
  *     (our line level with it or past, on every stretch beside it; the strip's edge closes a side) gives up: each of
  *     its vehicles is paid as knocked out and listed in `gaveUp`;
+ *   - a bulge of ours may be cut off: the enemy's counter-attack column (a mission's wave `counter`) drives at the
+ *     shoulder of our furthest-forward stretch; once one of its tanks stands in the shoulder's line while the bulge
+ *     still stands `flank` m or more past the shoulder, our tanks on the bulge give up as the enemy's do (lost, listed
+ *     in `gaveUp`); knocked out on its way, or the bulge gone by then, it cuts nothing (src/rules/frontArrive.ts);
  *   - the line straightens: a stretch of ours `wait` m ahead of all its neighbours waits; one `behind` m behind a
  *     neighbour goes forward `hurry` times as fast.
  * - **The start is the mission's** (the build plan 2's A1): where our line stands on each stretch and how many tanks
@@ -74,9 +78,11 @@ export interface FrontTank { id: string; x: number; y: number; heading: number; 
 /** The front's state in a battle: how far along the axis our line stands on each stretch, m (the enemy's a gap
  * further), which way each stretch went this step (1 forward, 0 standing, -1 back), our tanks, the stretch each
  * arriving group has chosen (an enemy wave `e<n>`, a platoon of ours `p<n>`), our platoons sent and when the next
- * comes (game time, s), and the enemy's vehicles that gave up, cut off (each one's id, where it stood, m, and when,
- * game time, s: the white cloth's place). Plain data: a forecast's copy of the battle copies it whole. */
-export interface FrontState { line: number[]; flow: (1 | 0 | -1)[]; ours: FrontTank[]; joins: Record<string, number>; platoons: number; nextPlatoon: number; gaveUp: { id: string; x: number; y: number; t: number }[] }
+ * comes (game time, s), the vehicles that gave up, cut off (each one's id, where it stood, m, and when, game time, s:
+ * the white cloth's place; `ours` on one of our tanks), and the bulge of ours each counter-attack column still on its
+ * way drives at (`counters`: its stretch, by the column's key in `joins`; absent until one has chosen). Plain data: a
+ * forecast's copy of the battle copies it whole. */
+export interface FrontState { line: number[]; flow: (1 | 0 | -1)[]; ours: FrontTank[]; joins: Record<string, number>; platoons: number; nextPlatoon: number; gaveUp: { id: string; x: number; y: number; t: number; ours?: true }[]; counters?: Record<string, number> }
 
 /** What the picture reads of the front (the marks' shape, src/ui/frontMarks.ts): the outline of the ground we hold
  * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
@@ -184,6 +190,7 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   sendPlatoon(s, b, f, front);
   joinFront(s, b, f, q, front, OURS_ON, THEIRS_ON);
   driveTanks(s, f, q, front);
+  cutBulges(s, b, f, q, front);
   aimStretches(f, front, OURS_ON, THEIRS_ON);
   fireFront(s, b, f, front, knockOut);
 }
@@ -273,6 +280,34 @@ function giveUp(s: Battle, front: FrontState, knockOut: (v: Vehicle, by: string)
     v.isMoving = false;
     THEIRS_ON[v.stretch]!--;
     knockOut(v, GAVE_UP);
+  }
+}
+
+/** The counter-attack columns that reach their shoulder this step (the module's note; `counters`): once a tank of
+ * the column stands in the shoulder's line, near its place, our running tanks on the bulge it drove at give up, if
+ * the bulge still stands `shape.flank` m or more past the shoulder; either way the column has done (and so has one
+ * with no vehicle left). */
+function cutBulges(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState): void {
+  const live = front.counters;
+  if (!live) return;
+  for (const key in live) {
+    const bulge = live[key]!, shoulder = front.joins[key]!, wave = Number(key.slice(1));
+    let alive = 0, isThere = false;
+    for (const v of s.vehicles) {
+      if (v.wave !== wave || v.hp <= 0) continue;
+      alive++;
+      if (v.at && b.types[v.type]?.ground && gapTo(f, q, v.at.x, v.at.y, theirDepth(f, q, front, shoulder, v.behind ?? 0), v.across ?? 0) <= f.theirs.gap) isThere = true;
+    }
+    if (alive && !isThere) continue;
+    delete live[key];
+    if (!isThere || front.line[bulge]! - front.line[shoulder]! < f.shape.flank) continue;
+    for (const t of front.ours) {
+      if (t.hp <= 0 || t.stretch !== bulge) continue;
+      front.gaveUp.push({ id: t.id, x: t.x, y: t.y, t: s.time, ours: true });
+      t.hp = 0;
+      t.isMoving = false;
+      OURS_ON[bulge]!--;
+    }
   }
 }
 

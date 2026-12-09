@@ -147,6 +147,13 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     choose the same stretch while another is open; a column that chooses counts the tanks of the columns still on
     their roads; of equal stretches a pincer's column takes the nearest (a column alone the lower, as before, so
     front-1 and front-2 step the same: `tests/frontPincers.test.ts` pins both by a hash).
+  - **The counter-attack column** (A4; a wave `counter: true`, `isCounter`): it chooses the shoulder of our bulge
+    (the stretch beside our furthest-forward stretch where our line is furthest behind, `shape.flank` m or more;
+    `findShoulder`) and joins the enemy's line there. Once one of its tanks stands in that line while the bulge
+    still stands a flank past the shoulder, our tanks on the bulge give up (`front.ts cutBulges`; lost, in `gaveUp`
+    with `ours`, so they get the white cloth). Knocked out on its way, or the bulge gone, it cuts nothing; with no
+    bulge it joins as any column. `FrontState.counters` holds the bulge of each such column still on its way. Its
+    cue is `counter` (`to` the base's corner at the shoulder, `cut` the base) while the bulge stands, else a join.
   - **Every arriving column's cue** is `columnCuesOf` (`frontArrive.ts`), in the marks' `ColumnCue` shape
     (`src/ui/columnCues.ts`): `battleMarks.ts` hands it over whole.
   - **A joining tank keeps to its road past a house:** it leaves `join.leave` m short of its line, or, while one
