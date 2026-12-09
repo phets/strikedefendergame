@@ -7,7 +7,7 @@
  *     `drawShelfRings`, shelf.ts) and inside them the shelf lamp's shadow map (three's `updateShadow`);
  *   - `drawn`: the shelf's whole draws and rings' passes over the reading (none on a checkout without the count);
  *   - `away` and `reloading`: the stands away (their aircraft in the world) and reloading as the reading ends.
- * The calls go to aircraft only (a battery firing its 99 rounds keeps the shelf moving every frame).
+ * The calls go to aircraft only (a battery firing its 99 rounds keeps the shelf moving every frame), nothing picked.
  * The shelf is drawn as the battle draws it (never held drawing every frame).
  *
  *   node tools/shelfRedraw.mjs <out .json> [mission, harz-2] [preset ...]   (default presets: 5 0)
@@ -83,7 +83,8 @@ try {
       if (window.__strike.strikeLead(types[k % types.length])) { k++; next = t + every; }
     }, 200);
   }, { types: TYPES, every: STRIKE_S });
-  await page.evaluate(() => window.__strike.lookAtLead());
+  // (Nothing picked: a picked aircraft hovers over its stand, drawing the whole shelf every frame whatever its ring.)
+  await page.evaluate(() => { window.__strike.pick(-1); window.__strike.lookAtLead(); });
   await page.waitForTimeout(10000);
   report.adapter = await page.evaluate(async () => { const a = await navigator.gpu?.requestAdapter(); return a ? [a.info?.vendor, a.info?.architecture].filter(Boolean).join(' ') : null; });
   const presetsOf = await page.evaluate(async () => (await import('/src/render/core/quality.ts')).RUNGS.map(r => { const o = { ...r }; delete o.name; return o; }));
