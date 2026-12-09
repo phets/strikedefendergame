@@ -16,6 +16,7 @@
 
 import type * as THREE from 'three/webgpu';
 import { texturesInScene } from '../disposeScene';
+import { sendAttribute } from './rendererInternals';
 
 /** Shows all of `scene` (but its lights), draws it with `draw` twice, and puts it back. */
 export async function warmUp(scene: THREE.Scene, draw: () => Promise<void>): Promise<void> {
@@ -203,4 +204,37 @@ export async function uploadInSlices(renderer: THREE.WebGPURenderer, scene: THRE
     if (performance.now() - sliceAt >= SLICE.budgetMs) { await nextFrame(); frames++; sliceAt = performance.now(); }
   }
   return { textures: all.length, frames, longestMs: Math.round(longest) };
+}
+
+/** The geometry buffers at least this large sent ahead (bytes): three makes a buffer and copies its numbers in on its
+ * first draw, about 4 to 6 ms for each of the woods' 15 to 20 MB, a dozen of them in one batch of the warm-up. */
+const SENT_AHEAD_BYTES = 1 << 20;
+
+/** The large geometry buffers of the meshes under `roots` (their index and their attributes, SENT_AHEAD_BYTES or more;
+ * not an instanced mesh's own instances, which storageInstances.ts may make storage) sent to the GPU a few a frame,
+ * each within SLICE's budget (in the strike video game; the world's warm-up batch of 225 to 330 ms on the chooser,
+ * 2026-12-09): the warm-up's first draw of each finds it made, as before, but no frame makes many at once. */
+export async function attributesInSlices(renderer: THREE.WebGPURenderer, roots: readonly THREE.Object3D[], signal?: AbortSignal): Promise<{ sent: number; frames: number; longestMs: number }> {
+  const seen = new Set<unknown>(), all: [THREE.BufferAttribute | THREE.InterleavedBufferAttribute, boolean][] = [];
+  const add = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | null | undefined, isIndex: boolean) => {
+    if (!a || seen.has(a) || (a as unknown as { isStorageBufferAttribute?: boolean }).isStorageBufferAttribute) return;
+    seen.add(a);
+    const bytes = (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute).data.array.byteLength : (a as THREE.BufferAttribute).array.byteLength;
+    if (bytes >= SENT_AHEAD_BYTES) all.push([a, isIndex]);
+  };
+  for (const root of roots) root.traverse(o => {
+    const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    if (!g || !(o as THREE.Mesh).isMesh) return;
+    add(g.index, true);
+    for (const a of Object.values(g.attributes)) add(a, false);
+  });
+  let sliceAt = performance.now(), frames = 0, longest = 0;
+  for (const [a, isIndex] of all) {
+    signal?.throwIfAborted();
+    const at = performance.now();
+    sendAttribute(renderer, a, isIndex);
+    longest = Math.max(longest, performance.now() - at);
+    if (performance.now() - sliceAt >= SLICE.budgetMs) { await nextFrame(); frames++; sliceAt = performance.now(); }
+  }
+  return { sent: all.length, frames, longestMs: Math.round(longest) };
 }
