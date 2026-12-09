@@ -69,6 +69,8 @@ describe('the front line beyond the battle', () => {
     expect([shy(500 - RUN.shy - 1, 0), shy(500 - RUN.shy + 1, 0), shy(600, 0)]).toEqual([false, true, true]);
     const plan = { from: [0, 0] as [number, number], to: [0, 600] as [number, number], stretches: 3, width: 200, ours: { type: 'm1', each: 3, at: 100 }, theirs: { type: 't72', each: 3, gap: 120 } };
     const runs = frontRunner(plan, () => LAND.farm, EXTENT), view = (y: number) => ({ stretches: [{ a: { x: -300, y }, b: { x: -100, y } }, { a: { x: -100, y: 100 }, b: { x: 100, y: 100 } }, { a: { x: 100, y: 100 }, b: { x: 300, y: 100 } }] });
+    // (A front still forming, its view without stretches: no run.)
+    expect(runs({ stretches: [] })).toEqual([]);
     const [left, right] = runs(view(100)), again = runs(view(100)), moved = runs(view(160));
     expect(left!.lines[0]![left!.lines[0]!.length - 1]!.x).toBeLessThan(EXTENT.x0 + RUN.step);
     expect(right!.lines[0]![right!.lines[0]!.length - 1]!.x).toBeGreaterThan(EXTENT.x1 - RUN.step);

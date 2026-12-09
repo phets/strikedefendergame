@@ -130,7 +130,8 @@ interface Ends { stretches: readonly { a: XY; b: XY }[] }
  * ground `classAt` reads, to the edge of `extent`; each kept until its end moves. */
 export function frontRunner(f: FrontPlan, classAt: (x: number, y: number) => number | null, extent: Box): (view: Ends) => FrontRun[] {
   const q = frameOf(f), isWater = nearWater(classAt), kept: ({ end: XY; run: FrontRun } | undefined)[] = [];
-  return view => [0, 1].map(side => {
+  // (A front still forming has no line yet, src/rules/frontMeet.ts: no runs either.)
+  return view => (view.stretches.length ? [0, 1] : []).map(side => {
     const k = side ? f.stretches - 1 : 0, end = side ? view.stretches[view.stretches.length - 1]!.b : view.stretches[0]!.a, was = kept[side];
     if (was && was.end.x === end.x && was.end.y === end.y) return was.run;
     const depth = onStretch(f.ours.at, k), base = pointOf(f, depth, leftOf(f, k + side)), sign = side ? 1 : -1;
