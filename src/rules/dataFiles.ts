@@ -93,6 +93,7 @@ function checkMissionFront(out: Problems, v: unknown): void {
     checkNumber(out, 'front.ours.arrive.first', arrive.first, 0);
     checkNumber(out, 'front.ours.arrive.every', arrive.every, Number.MIN_VALUE);
     checkNumber(out, 'front.ours.arrive.tanks', arrive.tanks, 1);
+    checkNumber(out, 'front.ours.arrive.ahead', arrive.ahead, 0, Infinity, true);
   }
   for (const [side, far] of [['ours', 'at'], ['theirs', 'gap']] as const) {
     const line = checkObject(out, `front.${side}`, f[side]);

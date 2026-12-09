@@ -128,6 +128,11 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - **Its stars** are `within` (speed) and `cleanHands`; its win view counts stretches at the far edge; its HUD
     model counts no wave (`hudModel` `wave`, `beaten` and `inPlay` are empty on a front).
   - **For the marks:** `frontViewOf`, `turnOf(s, wave)`, `FrontState.gaveUp`.
+  - **Its pace** (tuned for the owner's first play, 2026-12-09): a shot does 8 every 5 s and a standing tank takes
+    0.2 of it, so nobody is lost in the first minute; our platoons start 1,000 m along their road
+    (`ours.arrive.ahead`) and the first is in the line near 107 s; the columns are 3, 3, 4 and 4, then two tanks
+    more each from 6:15. `tests/frontPace.test.ts` pins the ends loosely with a stand-in player. The outcome is
+    touchy: a small change in what the stand-in knocks out can turn a win into a loss.
   - **Not done:** a bot for the front (the plan's `fronter`) and its table; the numbers are from a rules-only
     stand-in, not from play.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
