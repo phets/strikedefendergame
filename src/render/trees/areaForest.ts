@@ -56,9 +56,8 @@ export interface LandGrid { x0: number; y0: number; step: number; nx: number; ny
 
 /** The forest class (area.ts LAND), the woods' spacing, m, the share of a wood's inside in spruce. */
 const FOREST = 2, SPACING = 6, SPRUCE_SHARE = 0.6;
-/** The trees the sort goes through between two yields (well under a millisecond each). */
-const SORT_PIECE = 50000;
-/** The lattice's points between two yields, and the trees byChunk sorts between two. */
+/** The lattice's points (and the patch's trees) between two yields, and the trees byChunk sorts between two (each piece
+ * a few ms at most on the owner's laptop). */
 const POINT_PIECE = 2000, CHUNK_PIECE = 10000;
 /** The chunk's side, m. */
 const CHUNK = 100;
@@ -78,7 +77,7 @@ export function areaTrees(g: LandGrid, box: Box, patch: Float32Array, patchBox: 
 /** `areaTrees` in pieces (src/render/core/paced.ts): a yield after each row of the lattice and each stretch of the
  * sort, so the sand table's frames go on while a world builds behind them. The same trees. */
 export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, patchBox: Box, sink: number, isClear: (x: number, y: number) => boolean = () => true): Pieces<AreaTrees> {
-  const numbers = createRng(1985), random = () => numbers.next(), list: number[] = [];
+  const numbers = createRng(1985), random = () => numbers.next(), list = new FloatList();
   const cls = (x: number, y: number) => {
     const i = Math.round((x - g.x0) / g.step), j = Math.round((y - g.y0) / g.step);
     return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : g.classes[j * g.nx + i]!;
@@ -104,7 +103,7 @@ export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, p
     const isSpruce = patchNoise(px, py, 260, 1) < SPRUCE_SHARE && (!isEdge || random() < 0.35);
     const variant = isSpruce ? (random() < 0.5 ? 0 : 1) : random() < 0.75 ? 2 + (random() < 0.5 ? 0 : 1) : 4 + (random() < 0.5 ? 0 : 1);
     // (The stands' borders blended: stands.ts.)
-    list.push(px, py, heightAt(px, py), isEdge ? 0.6 + random() * 0.3 : 0.85 + random() * 0.3, random() * Math.PI * 2, isEdge ? variant : blendStands(px, py, variant));
+    list.push6(px, py, heightAt(px, py), isEdge ? 0.6 + random() * 0.3 : 0.85 + random() * 0.3, random() * Math.PI * 2, isEdge ? variant : blendStands(px, py, variant));
   }
   // (The patch's trees with their stands' borders blended too: an inner tree of a wood, as the bake makes them, at least
   // 0.9 of a grown tree; the edges and the lines along the ways as baked.)
@@ -112,18 +111,48 @@ export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, p
     for (let j = 0; j < 5; j++) list.push(patch[k + j]!);
     const x = patch[k]!, y = patch[k + 1]!, variant = patch[k + 5]!;
     list.push(patch[k + 3]! >= 0.9 && isWood(x, y) ? blendStands(x, y, variant) : variant);
-    if (k % (6 * SORT_PIECE) === 6 * SORT_PIECE - 6) yield;
+    if (k % (6 * POINT_PIECE) === 6 * POINT_PIECE - 6) yield;
   }
-  // (Copied a stretch at a time: the whole area's millions of numbers in one go held a frame for about 30 ms.)
-  const all = new Float32Array(list.length);
-  for (let k = 0; k < list.length; k += 6 * SORT_PIECE) { const end = Math.min(list.length, k + 6 * SORT_PIECE); for (let j = k; j < end; j++) all[j] = list[j]!; yield; }
-  return yield* byChunk(all, box);
+  // (Sorted straight from the list's blocks: a copy of it first, the whole area's millions of numbers, was an allocation
+  // and a copy in one piece.)
+  return yield* byChunk(list, box);
 }
 
-/** Trees sorted by chunk (a counting sort). */
-function* byChunk(t: Float32Array, box: Box): Pieces<AreaTrees> {
+/** The numbers a block of FloatList holds (a power of two: 1M, 4 MB). */
+const BLOCK_BITS = 20, BLOCK = 1 << BLOCK_BITS;
+
+/** A list of numbers stored as float32 in blocks of BLOCK (in the strike video game; the trees' list, 2026-12-09): a
+ * plain array of the area's millions of numbers grew by copying itself whole, some 15 ms in one piece of the build;
+ * blocks are never copied as it grows. Its numbers read back as float32, as a Float32Array's. */
+class FloatList {
+  private readonly blocks: Float32Array[] = [];
+  private last = new Float32Array(0);
+  private at = 0;
+  /** How many numbers it holds. */
+  length = 0;
+
+  /** Number `x` added at its end. */
+  push(x: number): void {
+    if (this.at === this.last.length) { this.last = new Float32Array(BLOCK); this.blocks.push(this.last); this.at = 0; }
+    this.last[this.at++] = x;
+    this.length++;
+  }
+
+  /** Six numbers added at its end (a tree), no array made for them. */
+  push6(a: number, b: number, c: number, d: number, e: number, f: number): void {
+    this.push(a); this.push(b); this.push(c); this.push(d); this.push(e); this.push(f);
+  }
+
+  /** Its number `k`. */
+  get(k: number): number {
+    return this.blocks[k >>> BLOCK_BITS]![k & (BLOCK - 1)]!;
+  }
+}
+
+/** Trees `t` (six numbers each) sorted by chunk (a counting sort). */
+function* byChunk(t: FloatList, box: Box): Pieces<AreaTrees> {
   const nx = Math.ceil(box.w / CHUNK), ny = Math.ceil(box.h / CHUNK), n = t.length / 6;
-  const chunkOf = (k: number) => Math.min(ny - 1, Math.max(0, Math.floor((t[6 * k + 1]! - box.y0) / CHUNK))) * nx + Math.min(nx - 1, Math.max(0, Math.floor((t[6 * k]! - box.x0) / CHUNK)));
+  const chunkOf = (k: number) => Math.min(ny - 1, Math.max(0, Math.floor((t.get(6 * k + 1) - box.y0) / CHUNK))) * nx + Math.min(nx - 1, Math.max(0, Math.floor((t.get(6 * k) - box.x0) / CHUNK)));
   const start = new Uint32Array(nx * ny + 1);
   for (let k = 0; k < n; k++) { start[chunkOf(k) + 1]!++; if (k % CHUNK_PIECE === CHUNK_PIECE - 1) yield; }
   for (let c = 0; c < nx * ny; c++) start[c + 1]! += start[c]!;
@@ -131,7 +160,7 @@ function* byChunk(t: Float32Array, box: Box): Pieces<AreaTrees> {
   // (Each tree's six numbers copied by index: a view of them made a tree, 50,000 a piece, was most of the sort's time.)
   for (let k = 0; k < n; k++) {
     const to = 6 * at[chunkOf(k)]!++, from = 6 * k;
-    out[to] = t[from]!; out[to + 1] = t[from + 1]!; out[to + 2] = t[from + 2]!; out[to + 3] = t[from + 3]!; out[to + 4] = t[from + 4]!; out[to + 5] = t[from + 5]!;
+    out[to] = t.get(from); out[to + 1] = t.get(from + 1); out[to + 2] = t.get(from + 2); out[to + 3] = t.get(from + 3); out[to + 4] = t.get(from + 4); out[to + 5] = t.get(from + 5);
     if (k % CHUNK_PIECE === CHUNK_PIECE - 1) yield;
   }
   return { trees: out, start, box, chunk: CHUNK, nx, ny };
