@@ -4,7 +4,8 @@
  * played for about 110 s of battle: the two lines at the start, a battery's call on one stretch of the enemy's line
  * (so that stretch has more of ours and moves), then the fight shot from the opening camera and close up as tanks
  * fire, are hurt, are knocked out and leave wrecks, and the stretch goes forward. Each shot's game time and the
- * front's counts and lines are in report.json. The marks of the held ground join these shots with their slice (U2).
+ * front's counts and lines are in report.json. With them, the marks of the held ground and each stretch's flow
+ * (src/ui/frontMarks.ts); BACK=1 calls a battery on our own line of stretch 3 too, so it is pushed back.
  *
  *   node tools/frontShots.mjs <out folder> [query, e.g. rung=4]
  *
@@ -49,6 +50,12 @@ try {
   // A heavy battery's call along stretch 1's enemy line: that stretch then has more of ours.
   const e = home.stretches[1].ahead, called = await page.evaluate(([x, y]) => window.__strike.strikeLine('heavy', { x, y: y + 70 }, { x, y: y - 70 }), [e.x, e.y]);
   console.log(`frontShots: the call given ${called}`);
+  // (BACK=1: a battery's call on our own line of stretch 3 as well, so that stretch has fewer of ours and is pushed
+  // back: the red flow mark, src/ui/frontMarks.ts.)
+  if (process.env.BACK) {
+    const o = home.stretches[3].mid, back = await page.evaluate(([x, y]) => window.__strike.strikeLine('heavy', { x, y: y + 70 }, { x, y: y - 70 }), [o.x, o.y]);
+    console.log(`frontShots: the call on our line given ${back}`);
+  }
   await shot('02-firing-close', 22, 2, 300);
   await shot('03-stretch-moving', 40, 1, 420);
   await shot('04-overview', 50);
