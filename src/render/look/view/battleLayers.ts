@@ -249,7 +249,7 @@ export async function createBattleLayers(c: LayerContext) {
     // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
     { name: 'shake', update: f => c.shake(booms.shake(), booms.punch(), f.s) },
     { name: 'unit fire', update: f => fire.update(f.s.unitShots ?? [], f.s.clock.time), restart: () => fire.restart() },
-    { name: 'units', update: f => units.update(f.s.units, f.metresPerPx, f.s.clock.time, fire.isRaised), setQuality: r => units.setCastShadow(!r.staticShadows), dispose: () => units.dispose() },
+    { name: 'units', update: f => units.update(f.s.units, f.metresPerPx, f.s.clock.time, fire.isRaised, fire.recoilOf), setQuality: r => units.setCastShadow(!r.staticShadows), dispose: () => units.dispose() },
     { name: 'panels', update: f => panels.update(f.s.prepared ?? [], f.s.units, f.metresPerPx, units.deckOf) },
     {
       name: 'paratroopers',

@@ -36,12 +36,14 @@ const FLARE = { every: 0.35, out: 30, down: 12, drag: 1.2, s: 3 } as const;
 /** How long a hit's flash lasts, s. */
 const FLASH_S = 0.7;
 /** What a caller places for the effects to draw (aaReach.ts): tracer rounds (a streak each, its strength 0 to 1, and a spark at its head), smoke
- * trail stretches (their age 0 to 1: wider and fainter as it grows) and flashes (their age 0 to 1). */
+ * trail stretches (their age 0 to 1: wider and fainter as it grows) and flashes (their age 0 to 1). A round's colour and a
+ * trail's strength and widening may be the caller's own (a tank gun's: a warm white tracer over a faint thread,
+ * unitFire.ts). */
 export interface FxExtra {
-  rounds: readonly { from: Xyz; to: Xyz; alpha: number; px?: number }[];
+  rounds: readonly { from: Xyz; to: Xyz; alpha: number; px?: number; rgb?: readonly [number, number, number] }[];
   /** A bright spark at each tracer round's head. */
   sparks: readonly { at: Xyz }[];
-  trails: readonly { from: Xyz; to: Xyz; age: number; px?: number }[];
+  trails: readonly { from: Xyz; to: Xyz; age: number; px?: number; alpha?: number; grow?: number }[];
   flashes: readonly { at: Xyz; age: number; px?: number }[];
 }
 
@@ -223,9 +225,9 @@ export function createFlightFx(scene: THREE.Scene, heightAt: HeightFn, smokeLaye
       drawFlares(s.aircraft, time, camera, metresPerPx);
       if (extra) {
         // (Orange-red, as tracer burns: a pale yellow came out a white stick through the additive blend and AgX.)
-        for (const r of extra.rounds) streak('bright', r.from, r.to, r.px ?? PX.tracer, 0.8, 1, 0.42, 0.1, 0.9 * r.alpha, camera, metresPerPx);
+        for (const r of extra.rounds) streak('bright', r.from, r.to, r.px ?? PX.tracer, 0.8, r.rgb?.[0] ?? 1, r.rgb?.[1] ?? 0.42, r.rgb?.[2] ?? 0.1, 0.9 * r.alpha, camera, metresPerPx);
         for (const sp of extra.sparks) glow(sp.at, 12, 3, 1, 0.55, 0.2, 0.9, camera, metresPerPx);
-        for (const t of extra.trails) streak('smoke', t.from, t.to, (t.px ?? PX.trail) + (PX.trailOld - PX.trail) * t.age, 1.5 + 6 * t.age, 0.95, 0.95, 0.93, 0.9 * (1 - t.age) ** 1.3, camera, metresPerPx);
+        for (const t of extra.trails) streak('smoke', t.from, t.to, (t.px ?? PX.trail) + (t.grow ?? PX.trailOld - PX.trail) * t.age, 1.5 + 6 * t.age, 0.95, 0.95, 0.93, (t.alpha ?? 0.9) * (1 - t.age) ** 1.3, camera, metresPerPx);
         for (const f of extra.flashes) glow(f.at, f.px ?? PX.head + PX.flash * 0.5 * f.age, f.px ? 3 : 8 + 25 * f.age, 1, 0.8, 0.5, 1 - f.age, camera, metresPerPx);
       }
       // The guns' fire: tracer streaks running from the gun to the aircraft.

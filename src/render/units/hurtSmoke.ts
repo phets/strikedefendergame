@@ -1,5 +1,5 @@
 /**
- * A hurt enemy vehicle's smoke (the owner, 2026-11-29: a vehicle that has been hurt smokes, one that is nearly dead
+ * A hurt vehicle's smoke, ours as the enemy's (the owner, 2026-11-29: a vehicle that has been hurt smokes, one that is nearly dead
  * burns): what a vehicle shows for the hit points the rules leave it, and where its puffs are. Drawn by smoke.ts with
  * its puffs and glows (no material of its own, so nothing new to warm).
  *
@@ -44,9 +44,10 @@ export const HURT = {
  * ground round it (a share of a wreck's). */
 export const DECK_FIRE = { size: 7, glow: 2.6, lift: 3.5, light: 0.6 } as const;
 
-/** What a vehicle with `health` left (a share, 0 to 1) shows; nothing for ours or for a wreck (its own fire). */
-export function hurtStageOf(health: number, side: UnitPose['side'], cuts: HurtCuts = HURT_CUTS): HurtStage {
-  if (side === 'ours' || health <= 0) return 'none';
+/** What a vehicle with `health` left (a share, 0 to 1) shows, ours as theirs (the owner, R2: "a hurt tank smokes");
+ * nothing for a wreck (its own fire). */
+export function hurtStageOf(health: number, cuts: HurtCuts = HURT_CUTS): HurtStage {
+  if (health <= 0) return 'none';
   if (health < cuts.burnBelow) return 'burning';
   return health < cuts.smokeBelow ? 'smoking' : 'none';
 }
@@ -58,7 +59,7 @@ type PuffFn = (x: number, y: number, z: number, size: number, f: number, colour:
 /** Lays hurt vehicle `u`'s stream at `time` (left behind its deck as it drives, leaning downwind) with `puff`, on the
  * ground `heightAt`; `deck` a scratch [x, y]. Returns its stage (a burning one has a fire on its deck too: smoke.ts). */
 export function layHurtStream(u: UnitPose, time: number, cuts: HurtCuts, heightAt: HeightFn, deck: number[], puff: PuffFn): HurtStage {
-  const stage = hurtStageOf(u.health, u.side, cuts);
+  const stage = hurtStageOf(u.health, cuts);
   if (stage === 'none') return stage;
   const look = HURT[stage], id = sineHash(u.number, 7);
   for (let k = 0; k < look.puffs; k++) {
