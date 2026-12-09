@@ -291,10 +291,16 @@ function checkFrontRules(out: Problems, v: unknown): void {
   }
   if (move) {
     checkNumber(out, 'frontRules.move.step', move.step, 0);
-    for (const k of ['max', 'join']) checkNumber(out, `frontRules.move.${k}`, move[k], Number.MIN_VALUE);
+    for (const k of ['max', 'free', 'join']) checkNumber(out, `frontRules.move.${k}`, move[k], Number.MIN_VALUE);
     checkNumber(out, 'frontRules.move.forest', move.forest, 0, 1);
   }
   if (join) for (const k of ['choose', 'leave']) checkNumber(out, `frontRules.join.${k}`, join[k], 0);
+  const shape = checkObject(out, 'frontRules.shape', f.shape);
+  if (shape) {
+    for (const k of ['flank', 'wait', 'behind']) checkNumber(out, `frontRules.shape.${k}`, shape[k], 0);
+    checkNumber(out, 'frontRules.shape.hurry', shape.hurry, 1);
+    checkNumber(out, 'frontRules.shape.back', shape.back, 0, 1);
+  }
 }
 
 /** The balance table read from its JSON (src/balance.json), checked: every field the battle reads is there with a

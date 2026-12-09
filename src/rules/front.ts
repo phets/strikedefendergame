@@ -1,13 +1,13 @@
 /**
- * The moving front (a video game's rules; the build plan's G1 to G5): a front mission's ground is a strip from our
+ * The moving front (a video game's rules; the build plan's G1 to G6): a front mission's ground is a strip from our
  * edge to the far edge, cut across into stretches. On each stretch our tanks stand in line abreast, the enemy's line
  * facing them a gap further on. Our tanks are the front's own list (`FrontState.ours`), so no rule that means "the
  * enemy" ever meets them; the enemy's line tanks are ordinary vehicles standing off the road (src/rules/state.ts
  * Vehicle `at`, `facing`, `stretch`), so bursts, rewards, marks and picks treat them as any other.
  *
  * - **The fight:** a tank fires at the most hurt enemy in its reach on its own stretch (the first of equals in the
- *   battle's list: a stretch's tanks fire together at one), or, its own stretch empty of them, on the next stretch
- *   that has some; at its own reload. A shot takes its whole damage from a tank that
+ *   battle's list: a stretch's tanks fire together at one), at its own reload; never into another stretch at a
+ *   distance (only into a line exposed beside it: the line's shape, below). A shot takes its whole damage from a tank that
  *   drives and a share from one that stands (`fire.standing`), and the table's side share into a side or a rear
  *   (src/rules/armour.ts). The tanks' first shots are set by their places (`firstShot`), so of two equal tanks one
  *   fires half a reload before the other and wins by a shot; which, changes from pair to pair. A step's shots are all
@@ -22,6 +22,18 @@
  *   lower), leave the road `join.leave` m short of it and drive to a free place in its line. Our platoons come the
  *   same road the other way, on the mission's schedule, and join the stretch where we are pushed back furthest. On
  *   the road they do not fire and are not fired at by the line; our calls hurt them as anything.
+ * - **The line's shape** (the owner's four reactions, 2026-12-09; the numbers are `shape`):
+ *   - a bulge is exposed: where a line stands `flank` m or more past its neighbour's, a tank of the other side on
+ *     the neighbour stretch fires into it instead, at its nearest tank, when that one is nearer than any enemy on
+ *     the stretch it would fire into (the tanks beside the bulge turn on it, into its side; tanks with no enemy on their own
+ *     stretch fire at the nearest of it);
+ *   - a gap is flowed through: with no enemy tank on a stretch ours go forward at the most until they stand beside
+ *     the neighbours' enemy (a line's gap past them), and fire into them; an enemy group with ours on two sides (in
+ *     front and `flank` m past on a flank, or past on both flanks) falls back at `back` of the most; one cut off
+ *     (our line level with it or past, on every stretch beside it; the strip's edge closes a side) gives up: each of
+ *     its vehicles is paid as knocked out and listed in `gaveUp`;
+ *   - the line straightens: a stretch of ours `wait` m ahead of all its neighbours waits; one `behind` m behind a
+ *     neighbour goes forward `hurry` times as fast.
  * - **The end:** won when every stretch is at the far edge (`isFrontWon`); the enemy's tanks on a stretch pushed
  *   back onto our edge wear the position's hold as if inside it (`frontInside`).
  *
@@ -43,12 +55,16 @@ import { LAND } from '../area/area';
  * m, its damage a shot, the time between shots, s, and the share of a shot a standing tank takes); a stretch's speed
  * (m/s for each tank of difference, the most, m/s, the share of it kept under forest) and a tank's own off the road
  * on its way to its line, m/s; where an arriving column chooses its stretch and where it leaves its road, m short of
- * its line; and how near the far edge, m, every stretch must be for the mission to be won. */
+ * its line; the line's reactions to its shape (the module's note: how far past its neighbour a line is exposed and
+ * flanks it, m; how far ahead of all its neighbours a stretch of ours waits, m; how far behind one it hurries, m, and
+ * how many times as fast; the share of the most at which a flanked group falls back); and how near the far edge, m,
+ * every stretch must be for the mission to be won. */
 export interface FrontRules {
   clear: number;
   fire: { range: number; damage: number; reload: number; standing: number };
-  move: { step: number; max: number; forest: number; join: number };
+  move: { step: number; max: number; free: number; forest: number; join: number };
   join: { choose: number; leave: number };
+  shape: { flank: number; wait: number; behind: number; hurry: number; back: number };
   won: number;
 }
 
@@ -81,8 +97,9 @@ interface FrontTank { id: string; x: number; y: number; heading: number; hp: num
 /** The front's state in a battle: how far along the axis our line stands on each stretch, m (the enemy's a gap
  * further), which way each stretch went this step (1 forward, 0 standing, -1 back), our tanks, the stretch each
  * arriving group has chosen (an enemy wave `e<n>`, a platoon of ours `p<n>`), our platoons sent and when the next
- * comes (game time, s). Plain data: a forecast's copy of the battle copies it whole. */
-export interface FrontState { line: number[]; flow: (1 | 0 | -1)[]; ours: FrontTank[]; joins: Record<string, number>; platoons: number; nextPlatoon: number }
+ * comes (game time, s), and the enemy's vehicles that gave up, cut off (each one's id, where it stood, m, and when,
+ * game time, s: the white cloth's place). Plain data: a forecast's copy of the battle copies it whole. */
+export interface FrontState { line: number[]; flow: (1 | 0 | -1)[]; ours: FrontTank[]; joins: Record<string, number>; platoons: number; nextPlatoon: number; gaveUp: { id: string; x: number; y: number; t: number }[] }
 
 /** What the picture reads of the front: the outline of the ground we hold (from our edge to our line, stretch by
  * stretch), and for each stretch its line's two ends and middle, the point a gap ahead of the middle (where the enemy
@@ -104,8 +121,8 @@ const EDGE_M = 0.5;
 /** A line's places for the tanks that join it: how many across a stretch, how far apart its rows stand, m, how many
  * rows, and how near another tank's place a place counts as taken, m. */
 const PLACES = { across: 6, rowM: 40, rows: 3, takenM: 30 } as const;
-/** How many stretches from its own a tank fires, its own empty of enemies: the next one only. */
-const NEXT_STRETCHES = 1;
+/** How near level with the enemy's line beside it our line counts as level with it, m. */
+const LEVEL_M = 1;
 /** How far from its place a tank still drives nose first (nearer, it faces the enemy and backs or sidles), m. */
 const TURN_M = 40;
 
@@ -189,7 +206,7 @@ function firstShot(f: FrontSpec, k: number, j: number, each: number, isOurs: boo
  * along its line off the roads and the houses. */
 export function newFront(b: Balance, routes: readonly Route[]): { front: FrontState; theirs: Vehicle[] } {
   const f = b.front!, q = frameOf(f), room: Room = { routes, structures: b.structures ?? [], clear: f.clear, body: b.column.body };
-  const front: FrontState = { line: Array.from({ length: f.stretches }, () => f.ours.at), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity };
+  const front: FrontState = { line: Array.from({ length: f.stretches }, () => f.ours.at), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [] };
   const theirs: Vehicle[] = [], along = routes[0]?.length ?? 0, back = q.heading + Math.PI;
   for (let k = 0; k < f.stretches; k++) {
     for (let j = 0; j < f.ours.each; j++) {
@@ -207,6 +224,12 @@ export function newFront(b: Balance, routes: readonly Route[]): { front: FrontSt
 /** The step's counts on each stretch (kept between steps: no list is made in a step): the tanks that count for its
  * move, ours and the enemy's (running, near their places), and all those running on it, ours and the enemy's. */
 const OURS: number[] = [], THEIRS: number[] = [], OURS_ON: number[] = [], THEIRS_ON: number[] = [];
+/** The step's lines as they stood before any stretch moved, m; the stretches whose enemy is cut off this step; the
+ * exposed stretches beside a stretch that each side's tanks on it may fire into this step, a bit a stretch, and the
+ * stretch they fire into otherwise (aimStretches; kept between steps likewise). */
+const WAS: number[] = [], CUT: boolean[] = [], OURS_INTO: number[] = [], THEIRS_INTO: number[] = [], OURS_AT: number[] = [], THEIRS_AT: number[] = [];
+/** What knocks out a vehicle that gave up (its `by`). */
+export const GAVE_UP = 'gave-up';
 
 /** A shot found this step, landed once every shot is found: on one of ours or one of theirs, its damage, who fired. */
 interface Hit { ours?: FrontTank; theirs?: Vehicle; damage: number; by: string }
@@ -220,9 +243,11 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   const q = frameOf(f);
   countTanks(s, b, f, q, front);
   moveFront(f, q, front);
+  giveUp(s, front, knockOut);
   sendPlatoon(s, b, f, front);
   joinFront(s, b, f, q, front);
   driveTanks(s, f, q, front);
+  aimStretches(f, front);
   fireFront(s, b, f, front, knockOut);
 }
 
@@ -251,22 +276,69 @@ function countTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
   }
 }
 
-/** The stretches' moves this step by their counts (the module's note). */
+/** How stretch `k` of `n` stands beside its neighbours, from the lines before this step's moves: `ahead`, how far its
+ * line is past the further forward of them, m (under 0: behind one); `flanked` and `closed`, on how many sides our
+ * tanks on the neighbour stretch stand `flank` m, and `gap` m (level with the enemy's own line), past its line;
+ * `sides`, how many neighbours it has; `beside`, the furthest forward it may stand without passing a neighbour's
+ * enemy tanks (their own line; Infinity with none). Written into BESIDE. */
+function besideOf(n: number, k: number, flank: number, gap: number): typeof BESIDE {
+  const was = WAS[k]!;
+  BESIDE.ahead = Infinity; BESIDE.flanked = 0; BESIDE.closed = 0; BESIDE.sides = 0; BESIDE.beside = Infinity;
+  for (let j = k - 1; j <= k + 1; j += 2) {
+    if (j < 0 || j >= n) continue;
+    const lead = was - WAS[j]!;
+    BESIDE.sides++;
+    BESIDE.ahead = Math.min(BESIDE.ahead, lead);
+    if (OURS[j]! > 0 && -lead >= flank) BESIDE.flanked++;
+    if (OURS[j]! > 0 && -lead >= gap - LEVEL_M) BESIDE.closed++;
+    if (THEIRS_ON[j]! > 0) BESIDE.beside = Math.min(BESIDE.beside, WAS[j]! + gap);
+  }
+  return BESIDE;
+}
+
+/** besideOf's answer (one object, written again for each stretch). */
+const BESIDE = { ahead: 0, flanked: 0, closed: 0, sides: 0, beside: 0 };
+
+/** The stretches' moves this step by their counts and the line's shape (the module's note); CUT is set for each
+ * stretch whose enemy is cut off. */
 function moveFront(f: FrontSpec, q: Frame, front: FrontState): void {
-  const n = f.stretches, top = q.length - f.won, most = f.move.max;
+  const n = f.stretches, top = q.length - f.won, most = f.move.max, free = f.move.free, shape = f.shape;
+  for (let k = 0; k < n; k++) WAS[k] = front.line[k]!;
   for (let k = 0; k < n; k++) {
-    const ours = OURS[k]!, theirs = THEIRS[k]!, was = front.line[k]!;
+    const ours = OURS[k]!, theirs = THEIRS[k]!, was = WAS[k]!, at = besideOf(n, k, shape.flank, f.theirs.gap);
     let speed: number;
     if (!ours && !theirs) {
       // Nobody's: drawn level with its neighbours.
-      const left = k > 0 ? front.line[k - 1]! : front.line[k + 1] ?? was, right = k < n - 1 ? front.line[k + 1]! : left;
+      const left = k > 0 ? WAS[k - 1]! : WAS[k + 1] ?? was, right = k < n - 1 ? WAS[k + 1]! : left;
       speed = Math.max(-most, Math.min(most, ((left + right) / 2 - was) / STEP));
-    } else if (!theirs) speed = most;
-    else if (!ours) speed = -most;
-    else speed = Math.max(-most, Math.min(most, (ours - theirs) * f.move.step));
+    } else if (!theirs) speed = Math.max(0, Math.min(free, (at.beside - was) / STEP)); // (A gap, flowed through as far as beside the neighbours' enemy.)
+    else if (!ours) speed = -free;
+    else {
+      speed = Math.max(-most, Math.min(most, (ours - theirs) * f.move.step));
+      // The line straightens: ahead of all its neighbours it waits, behind one it hurries.
+      if (speed > 0 && at.sides && at.ahead >= shape.wait) speed = 0;
+      else if (speed > 0 && at.ahead <= -shape.behind) speed = Math.min(most, speed * shape.hurry);
+    }
+    // The enemy with ours on two sides falls back; cut off, it gives up (giveUp).
+    if (THEIRS_ON[k]! > 0 && at.flanked && at.flanked + (ours ? 1 : 0) >= 2) speed = Math.max(speed, most * shape.back);
+    CUT[k] = THEIRS_ON[k]! > 0 && at.sides > 0 && at.closed === at.sides;
     const land = f.land?.[k]?.[Math.floor(was / LAND_STEP_M)], next = Math.max(0, Math.min(top, was + speed * (land === LAND.forest ? f.move.forest : 1) * STEP));
     front.flow[k] = next > was + 1e-9 ? 1 : next < was - 1e-9 ? -1 : 0;
     front.line[k] = next;
+  }
+}
+
+/** The enemy's groups cut off this step give up (CUT, from moveFront): every running vehicle in the line of such a
+ * stretch is listed in `gaveUp` where it stands and knocked out by GAVE_UP (`knockOut` counts and pays it). */
+function giveUp(s: Battle, front: FrontState, knockOut: (v: Vehicle, by: string) => void): void {
+  if (!CUT.includes(true)) return;
+  for (const v of s.vehicles) {
+    if (v.hp <= 0 || v.stretch === undefined || !v.at || !CUT[v.stretch]) continue;
+    front.gaveUp.push({ id: v.id, x: v.at.x, y: v.at.y, t: s.time });
+    v.hp = 0;
+    v.isMoving = false;
+    THEIRS_ON[v.stretch]!--;
+    knockOut(v, GAVE_UP);
   }
 }
 
@@ -367,7 +439,7 @@ const DROVE: XY = { x: 0, y: 1 };
  * near its place keeps up with its line and faces the enemy; one far from it (joining) drives at its own speed,
  * nose first. */
 function driveTanks(s: Battle, f: FrontSpec, q: Frame, front: FrontState): void {
-  const keep = f.move.max * CATCH_UP * STEP, join = f.move.join * STEP;
+  const keep = Math.max(f.move.max, f.move.free) * CATCH_UP * STEP, join = f.move.join * STEP;
   for (const t of front.ours) {
     if (t.hp <= 0 || t.stretch < 0) continue;
     const depth = front.line[t.stretch]! - t.behind, far = gapTo(f, q, t.x, t.y, depth, t.across) > TURN_M, d = driveTo(f, q, t, depth, t.across, far ? join : keep);
@@ -382,14 +454,25 @@ function driveTanks(s: Battle, f: FrontSpec, q: Frame, front: FrontState): void 
   }
 }
 
-/** The stretch a tank of stretch `k` fires into: its own while the other side has a tank running on it (`on`), else
- * a next one that has (the lower of the two); -1 when neither has. */
-function targetStretch(n: number, k: number, on: readonly number[]): number {
-  for (let d = 0; d <= Math.min(n - 1, NEXT_STRETCHES); d++) {
-    if (k - d >= 0 && on[k - d]! > 0) return k - d;
-    if (k + d < n && on[k + d]! > 0) return k + d;
+/** Where each side's tanks fire this step: the stretch they fire into (OURS_AT, THEIRS_AT: their own while the other
+ * side has a tank running on it, else -1: never into another at a distance, or a stretch lost would cost its
+ * neighbours at once), and each
+ * neighbour stretch where the other side's line is exposed, `shape.flank` m or more past the one facing them
+ * (OURS_INTO, THEIRS_INTO, a bit a stretch: a bulge takes fire from both sides). */
+function aimStretches(f: FrontSpec, front: FrontState): void {
+  const n = f.stretches, flank = f.shape.flank, line = front.line;
+  for (let k = 0; k < n; k++) {
+    const ours = (OURS_AT[k] = THEIRS_ON[k]! > 0 ? k : -1), theirs = (THEIRS_AT[k] = OURS_ON[k]! > 0 ? k : -1);
+    let a = 0, b = 0;
+    for (let j = k - 1; j <= k + 1; j += 2) {
+      if (j < 0 || j >= n) continue;
+      // (The enemy's line on j stands nearer us than the one that faces us; ours on j stands past ours on k.)
+      if (j !== ours && THEIRS_ON[j]! > 0 && line[k]! - line[j]! >= flank) a |= 1 << j;
+      if (j !== theirs && OURS_ON[j]! > 0 && line[j]! - line[k]! >= flank) b |= 1 << j;
+    }
+    OURS_INTO[k] = a;
+    THEIRS_INTO[k] = b;
   }
-  return -1;
 }
 
 /** The share of a shot its target takes, fired from (fx, fy) at the target at (tx, ty) facing `facing`: `standing`
@@ -400,21 +483,27 @@ function shareOf(b: Balance, f: FrontSpec, isMoving: boolean, facing: number, tx
 }
 
 /** Both lines' fire this step (the module's note): each running tank in a line whose reload is over at the most
- * hurt enemy in its reach on the stretch it fires into; every shot found before any lands. A shot is kept for the picture
+ * hurt enemy in its reach on its own stretch, or the nearest of an exposed line beside it (aimStretches); every shot found before any lands. A shot is kept for the picture
  * with its two ends as they were when it was fired. */
 function fireFront(s: Battle, b: Balance, f: FrontSpec, front: FrontState, knockOut: (v: Vehicle, by: string) => void): void {
   if (s.unitShots.length && s.time - s.unitShots[0]!.t >= SHOT_S) s.unitShots = s.unitShots.filter(q => s.time - q.t < SHOT_S);
-  const { range, damage, reload } = f.fire, n = f.stretches;
+  const { range, damage, reload } = f.fire;
   let hits: Hit[] | null = null;
   for (const t of front.ours) {
     if (t.hp <= 0 || t.stretch < 0 || s.time < t.reloadAt) continue;
-    const into = targetStretch(n, t.stretch, THEIRS_ON);
-    let target: Vehicle | null = null, least = Infinity;
-    if (into >= 0) for (const v of s.vehicles) {
-      if (v.hp <= 0 || v.stretch !== into || !v.at || v.hp >= least || Math.hypot(v.at.x - t.x, v.at.y - t.y) > range) continue;
-      target = v;
-      least = v.hp;
+    const into = OURS_AT[t.stretch]!, beside = OURS_INTO[t.stretch]!;
+    let target: Vehicle | null = null, least = Infinity, near = Infinity, flank: Vehicle | null = null, flankAt = Infinity;
+    if (into >= 0 || beside) for (const v of s.vehicles) {
+      if (v.hp <= 0 || v.stretch === undefined || !v.at) continue;
+      const isBeside = v.stretch !== into && (beside & (1 << v.stretch)) !== 0;
+      if (v.stretch !== into && !isBeside) continue;
+      const d = Math.hypot(v.at.x - t.x, v.at.y - t.y);
+      if (d > range) continue;
+      if (isBeside) { if (d < flankAt) { flank = v; flankAt = d; } continue; }
+      near = Math.min(near, d);
+      if (v.hp < least) { target = v; least = v.hp; }
     }
+    if (flank && flankAt < near) target = flank;
     if (!target) { t.reloadAt = s.time + LOOK_S; continue; }
     const at = target.at!;
     t.reloadAt = s.time + reload;
@@ -424,13 +513,19 @@ function fireFront(s: Battle, b: Balance, f: FrontSpec, front: FrontState, knock
   }
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.stretch === undefined || !v.at || s.time < v.reloadAt || !b.types[v.type]?.ground) continue;
-    const into = targetStretch(n, v.stretch, OURS_ON), at = v.at;
-    let target: FrontTank | null = null, least = Infinity;
-    if (into >= 0) for (const t of front.ours) {
-      if (t.hp <= 0 || t.stretch !== into || t.hp >= least || Math.hypot(t.x - at.x, t.y - at.y) > range) continue;
-      target = t;
-      least = t.hp;
+    const into = THEIRS_AT[v.stretch]!, beside = THEIRS_INTO[v.stretch]!, at = v.at;
+    let target: FrontTank | null = null, least = Infinity, near = Infinity, flank: FrontTank | null = null, flankAt = Infinity;
+    if (into >= 0 || beside) for (const t of front.ours) {
+      if (t.hp <= 0 || t.stretch < 0) continue;
+      const isBeside = t.stretch !== into && (beside & (1 << t.stretch)) !== 0;
+      if (t.stretch !== into && !isBeside) continue;
+      const d = Math.hypot(t.x - at.x, t.y - at.y);
+      if (d > range) continue;
+      if (isBeside) { if (d < flankAt) { flank = t; flankAt = d; } continue; }
+      near = Math.min(near, d);
+      if (t.hp < least) { target = t; least = t.hp; }
     }
+    if (flank && flankAt < near) target = flank;
     if (!target) { v.reloadAt = s.time + LOOK_S; continue; }
     v.reloadAt = s.time + reload;
     v.aim = Math.atan2(target.x - at.x, target.y - at.y);
@@ -474,8 +569,24 @@ export function frontInside(s: Battle): number {
 export function isFrontWon(s: Battle): boolean {
   const f = s.cfg.front, front = s.front;
   if (!f || !front) return false;
+  return stretchesWon(s) === front.line.length;
+}
+
+/** How many of the front's stretches stand at the far edge (within the front's `won` m of it): 0 without a front. */
+export function stretchesWon(s: Battle): number {
+  const f = s.cfg.front, front = s.front;
+  if (!f || !front) return 0;
   const top = frameOf(f).length - f.won - 1e-6;
-  return front.line.every(d => d >= top);
+  let n = 0;
+  for (const d of front.line) if (d >= top) n++;
+  return n;
+}
+
+/** Where the enemy's column `wave` turns to once it has chosen its stretch (the marks' chevrons): the middle of that
+ * stretch's enemy line, m; null before it chooses, and in a battle without a front. */
+export function turnOf(s: Battle, wave: number): XY | null {
+  const f = s.cfg.front, k = s.front?.joins[`e${wave}`];
+  return f && k !== undefined ? pointOf(f, theirDepth(f, frameOf(f), s.front!, k, 0), leftOf(f, k) + f.width / 2) : null;
 }
 
 /** The front as the picture reads it, or null in a battle without one. */

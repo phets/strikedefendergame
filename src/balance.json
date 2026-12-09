@@ -235,11 +235,12 @@
     ]
   ],
   "frontRules": {
-    "about": "The moving front's rules (src/rules/front.ts; the owner and the lead, 2026-12-09): a tank's fire at the line (its reach, m, damage a shot, seconds between shots, the share a standing tank takes); a stretch's speed (m/s a tank of difference, the most, the share kept under forest) and a joining tank's own off the road; where an arriving column chooses its stretch and leaves its road, m short of its line; how near the far edge every stretch must be to win, m; how far a tank stands from a road or a house at the start, m. A front mission may set its own.",
+    "about": "The moving front's rules (src/rules/front.ts; the owner and the lead, 2026-12-09): a tank's fire at the line (its reach, m, damage a shot, seconds between shots, the share a standing tank takes); a stretch's speed (m/s a tank of difference, the most, the speed of a stretch one side has to itself, the share kept under forest) and a joining tank's own off the road; where an arriving column chooses its stretch and leaves its road, m short of its line; the line's reactions to its shape (how far past its neighbour a line is exposed to fire from the side and flanks the enemy beside it, m; how far ahead of all its neighbours a stretch of ours waits, m; how far behind one it hurries, m, and how many times as fast; the share of the most at which a flanked enemy group falls back); how near the far edge every stretch must be to win, m; how far a tank stands from a road or a house at the start, m. A front mission may set its own.",
     "clear": 6,
     "fire": { "range": 280, "damage": 10, "reload": 4.5, "standing": 0.5 },
-    "move": { "step": 0.4, "max": 1.1, "forest": 0.4, "join": 8 },
+    "move": { "step": 0.4, "max": 1.1, "free": 2.2, "forest": 0.4, "join": 8 },
     "join": { "choose": 300, "leave": 150 },
+    "shape": { "flank": 60, "wait": 100, "behind": 50, "hurry": 1.5, "back": 0.5 },
     "won": 60
   },
   "armour": { "about": "The side-hit rule (src/rules/armour.ts; the owner, 2026-12-09): a direct hit (a weapon with direct: the gun, the guided missiles) into a vehicle's side or rear does sideShare times its damage; into its front (within frontDeg either side of its facing), as before. Bombs and shells stay flat.", "frontDeg": 45, "sideShare": 2 },

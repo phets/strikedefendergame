@@ -83,23 +83,15 @@
           "t72",
           "t72"
         ]
-      },
-      {
-        "entry": "east",
-        "mix": [
-          "t72",
-          "t72",
-          "t72",
-          "t72"
-        ]
       }
     ],
     "bonus": 0,
     "bonusGrowth": 0,
     "growth": [
+      "t72",
       "t72"
     ],
-    "growthEvery": 2
+    "growthEvery": 1
   },
   "economy": {
     "start": 200
@@ -113,11 +105,11 @@
   "expects": [],
   "stars": [
     {
-      "is": "noLoss",
-      "n": 1
+      "is": "within",
+      "t": 420
     },
     {
-      "is": "spareTown"
+      "is": "cleanHands"
     }
   ],
   "pay": {
