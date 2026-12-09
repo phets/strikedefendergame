@@ -124,7 +124,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       // (A front mission: the ground we hold and each stretch's flow, under the rest: src/ui/frontMarks.ts.)
       const front = frontViewOf(battle);
       if (front) {
-        mountFrontMarks(view.marks, front, marksNow());
+        mountFrontMarks(view.marks, front, marksNow(), area.extent);
         // (Each enemy column still on its road that has chosen its stretch, src/rules/front.ts joins: its turn there.)
         mountJoinTurns(view.marks, Object.keys(battle.front?.joins ?? {}).flatMap(key => {
           if (key[0] !== 'e') return [];
