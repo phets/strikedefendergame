@@ -154,6 +154,20 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     with `ours`, so they get the white cloth). Knocked out on its way, or the bulge gone, it cuts nothing; with no
     bulge it joins as any column. `FrontState.counters` holds the bulge of each such column still on its way. Its
     cue is `counter` (`to` the base's corner at the shoulder, `cut` the base) while the bulge stands, else a join.
+  - **Acts** (A3; a mission's `acts`, `mission.ts Act`): the first act is the mission's own `front` and `waves`;
+    each later one has its waves (`first` s after it begins) and may set the front's rules' numbers and our
+    platoons' schedule. An act ends at its `until.t` (game time); `front.ts changeAct` begins the next at once
+    (`FrontState.act`; `FrontSpec.acts[k].spec` is the front as that act reads it). All the waves are one list in
+    the table; the last act's rows repeat (`WavesSpec.loopFrom`, `waveRow`); an earlier act's waves end with it.
+    Only the last act's goal (the advance) wins. The picture reads `FrontView.act`: `{ n, of, goal, next? }`.
+    Platoons sent several at a time (`arrive.platoons`) join different stretches (`FrontTank.move`).
+  - **The counter-attack column, since A3's PR:** the bulge is the stretch of ours furthest past a neighbour (not
+    only our furthest-forward one); with none yet, the column keeps looking until it must leave its road; its cue
+    stays `counter` until it reaches the shoulder.
+  - **`front-3`** (`?mission=front-3`, `src/missions/front/m3.json`): FARM as "hold, then advance" on front-1's
+    strip: even lines, pincers by the east road and the north track; at 2:00 our reserve (two platoons of four)
+    drives in and act 2 begins, with a counter-attack column among its waves. Its own `fire.damage` (4) and
+    `join` (`choose` 800 so a column's arrow shows as it comes in, `leave` 60).
   - **Every arriving column's cue** is `columnCuesOf` (`frontArrive.ts`), in the marks' `ColumnCue` shape
     (`src/ui/columnCues.ts`): `battleMarks.ts` hands it over whole.
   - **A joining tank keeps to its road past a house:** it leaves `join.leave` m short of its line, or, while one

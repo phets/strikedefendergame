@@ -1,0 +1,213 @@
+{
+  "id": "front-3",
+  "name": "FRONT: FARM",
+  "seed": 23,
+  "look": {
+    "hour": 7,
+    "weather": "mist",
+    "camera": {
+      "at": [
+        1450,
+        -4720
+      ],
+      "dist": 2100
+    }
+  },
+  "entries": {
+    "east": [
+      1880,
+      -4840
+    ],
+    "north": [
+      2154,
+      -3942
+    ]
+  },
+  "front": {
+    "from": [
+      1300,
+      -4840
+    ],
+    "to": [
+      1880,
+      -4840
+    ],
+    "stretches": 5,
+    "width": 200,
+    "ours": {
+      "type": "m1",
+      "each": 3,
+      "at": 140
+    },
+    "theirs": {
+      "type": "t72",
+      "each": 3,
+      "gap": 120
+    },
+    "join": {
+      "choose": 800,
+      "leave": 60
+    },
+    "fire": {
+      "range": 280,
+      "damage": 4,
+      "reload": 5,
+      "standing": 0.2
+    }
+  },
+  "waves": {
+    "first": 20,
+    "every": 70,
+    "early": 0,
+    "bonus": 0,
+    "bonusGrowth": 0,
+    "growth": [
+      "t72"
+    ],
+    "growthEvery": 2,
+    "list": [
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "north",
+        "mix": [
+          "t72",
+          "t72"
+        ],
+        "with": true
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "north",
+        "mix": [
+          "t72",
+          "t72"
+        ],
+        "with": true
+      }
+    ]
+  },
+  "economy": {
+    "start": 200
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [],
+  "stars": [
+    {
+      "is": "within",
+      "t": 720
+    },
+    {
+      "is": "cleanHands"
+    }
+  ],
+  "pay": {
+    "win": 0,
+    "star": 0
+  },
+  "voice": "pending",
+  "spoken": {
+    "east": "from the east road",
+    "north": "down the north track"
+  },
+  "spokenAt": {
+    "main": "the post"
+  },
+  "position": {
+    "hold": 240
+  },
+  "acts": [
+    {
+      "goal": "hold",
+      "until": {
+        "t": 120
+      }
+    },
+    {
+      "goal": "advance",
+      "arrive": {
+        "first": 0,
+        "every": 110,
+        "tanks": 4,
+        "platoons": 2,
+        "ahead": 2000
+      },
+      "waves": {
+        "first": 45,
+        "list": [
+          {
+            "entry": "east",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "north",
+            "mix": [
+              "t72",
+              "t72"
+            ],
+            "with": true
+          },
+          {
+            "entry": "east",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ],
+            "counter": true,
+            "before": 60
+          },
+          {
+            "entry": "east",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ],
+            "before": 80
+          },
+          {
+            "entry": "north",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ],
+            "with": true
+          },
+          {
+            "entry": "north",
+            "mix": [
+              "t72",
+              "zsu234",
+              "t72"
+            ],
+            "counter": true,
+            "before": 80
+          }
+        ]
+      }
+    }
+  ]
+}

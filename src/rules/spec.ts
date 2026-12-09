@@ -77,7 +77,10 @@ export interface WavesSpec { first: number; every: number; before?: number[]; mi
   together?: boolean[];
   /** The waves that are counter-attack columns (a front mission's, src/rules/frontArrive.ts): one a mix, repeating as
    * `together`. */
-  counter?: boolean[]; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number };
+  counter?: boolean[];
+  /** A mission in acts: the first row of its last act's waves; past the list, the rows from there repeat (waveRow).
+   * Absent: past the list the last mix comes again, on the list's roads in turn. */
+  loopFrom?: number; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number };
   /** Past the last mix, the growth is added once every this many waves (1 when absent: every wave). */
   growthEvery?: number;
   /** The most waves sent (a mission's: its list), none after; every wave sent, the next column is never due. Absent:

@@ -40,9 +40,20 @@ export interface FrontRules {
  * behind the enemy's line it stands, m, 0 in the line: its anti-aircraft guns, "some in the line, some behind it"). */
 export interface FrontPlan {
   from: [number, number]; to: [number, number]; stretches: number; width: number;
-  ours: { type: string; each: number | number[]; at: number | number[]; entry?: [number, number]; arrive?: { first: number; every: number; tanks: number; ahead?: number } };
+  ours: { type: string; each: number | number[]; at: number | number[]; entry?: [number, number]; arrive?: PlatoonPlan };
   theirs: { type: string; each: number | number[]; gap: number; with?: { type: string; stretch: number; behind: number }[] };
 }
+
+/** Our platoons' schedule: the first at `first` s (in an act after the first: so long after the act begins), then
+ * every `every` s; `platoons` at a time (1 when absent), each of `tanks` tanks, one behind the other on our road, the
+ * first starting `ahead` m along it (already on its way; 0 when absent). */
+export interface PlatoonPlan { first: number; every: number; tanks: number; ahead?: number; platoons?: number }
+
+/** One act of a front mission in acts, as the battle reads it (src/rules/mission.ts Act): its goal; the game time it
+ * ends at, s (absent in the last); the first row of its waves in the table's list, and how long after it begins its
+ * first wave comes, s; and the front as this act reads it (its own rules' numbers and platoons over the mission's;
+ * absent in the first act, which reads the mission's). */
+export interface FrontAct { goal: 'hold' | 'advance'; until?: number; wave: number; first?: number; spec?: FrontSpec }
 
 /** A line's figure on stretch `k`: `v` itself, or its `k`th when the mission gives one a stretch (0 past its end). */
 export const onStretch = (v: number | readonly number[], k: number): number => (typeof v === 'number' ? v : v[k] ?? 0);
@@ -56,6 +67,8 @@ export interface FrontSpec extends FrontPlan, FrontRules {
   /** Our platoons' own road, from the mission's `ours.entry` toward the enemy's first entry: made once from the
    * area's roads at the battle's start (src/rules/frontArrive.ts ourRoadOf), never from the file. */
   road?: Route;
+  /** A mission in acts: its acts in order (src/rules/front.ts changeAct). Never in an act's own `spec`. */
+  acts?: FrontAct[];
 }
 
 /** How far apart along a stretch its land is read, m. */

@@ -14,6 +14,7 @@ import { dropPreview, orderStrike } from '../rules/order';
 import { isDown, isReady } from '../rules/refusal';
 import { isPickable, placeAfter, typeOf, vehiclePlace } from '../rules/vehicles';
 import { frontViewOf } from '../rules/front';
+import { columnCuesOf } from '../rules/frontArrive';
 import { positionsOf } from '../rules/spec';
 import type { BattleMemos } from './battleMemos';
 import { pickedAsset, type BattleCtx } from './battleCtx';
@@ -169,7 +170,7 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
         ...(battle.front?.ours ?? []).filter(q => q.along === undefined || q.along >= 0).map(q => ({ id: q.id, side: 'ours' as const, x: q.x, y: q.y, hp: q.hp, stretch: q.stretch, isMoving: q.isMoving, isOnRoad: q.along !== undefined })),
         ...battle.vehicles.filter(v => v.stretch !== undefined && v.at).map(v => ({ id: v.id, side: 'theirs' as const, x: v.at!.x, y: v.at!.y, hp: v.hp, stretch: v.stretch!, isMoving: !!v.isMoving, isOnRoad: false })),
       ];
-      return view && mid ? { tanks, gaveUp: battle.front!.gaveUp.length, onRoad: battle.vehicles.filter(v => v.hp > 0 && v.along > 0 && !v.at).length, ours: battle.front!.ours.filter(q => q.hp > 0).length, theirs: battle.vehicles.filter(v => v.hp > 0 && v.stretch !== undefined).length, mid, stretches: view.stretches.map((q, k) => ({ line: battle.front!.line[k]!, mid: q.mid, ...(q.ahead ? { ahead: q.ahead } : {}), flow: q.flow })) } : null;
+      return view && mid ? { tanks, gaveUp: battle.front!.gaveUp.length, onRoad: battle.vehicles.filter(v => v.hp > 0 && v.along > 0 && !v.at).length, ours: battle.front!.ours.filter(q => q.hp > 0).length, theirs: battle.vehicles.filter(v => v.hp > 0 && v.stretch !== undefined).length, mid, stretches: view.stretches.map((q, k) => ({ line: battle.front!.line[k]!, mid: q.mid, ...(q.ahead ? { ahead: q.ahead } : {}), flow: q.flow })), cues: columnCuesOf(battle).map(q => ({ kind: q.kind, from: q.from, to: q.to })), ...(view.act ? { act: view.act.n } : {}) } : null;
     },
     coveredAt: () => { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && !isPickable(battle, w)); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     strikeLead(template) {
