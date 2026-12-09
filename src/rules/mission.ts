@@ -27,7 +27,7 @@ import { LAND } from '../area/area';
 import type { Route } from './road';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
-import { isFrontWon, landOf, type FrontSpec } from './front';
+import { isFrontWon, landOf, type FrontPlan, type FrontRules } from './front';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the
@@ -65,7 +65,9 @@ export interface Mission {
   dam?: DamSpec;
   /** When the first wave comes and the time between waves, s; the waves in order; a wave's money when it differs;
    * the early call's share when it differs (0: no call in this mission; src/rules/earlyCall.ts). */
-  waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number; early?: number };
+  waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number; early?: number;
+    /** A front mission's: the vehicles added to the last mix past the list, once more every `growthEvery` waves. */
+    growth?: string[]; growthEvery?: number };
   economy?: { start: number };
   /** The fleet at the start and its limits (the table's when absent; the types sold come from the player's progress). */
   fleet?: { start?: string[]; slots?: number; batteries?: number; stands?: number };
@@ -90,16 +92,19 @@ export interface Mission {
    * for most players without it (tests/thirdStar.test.ts). None: the last star needs no upgrade (as the thrift
    * stars). */
   thirdStarNeeds?: string;
-  /** Its front, when it is a front mission (src/rules/front.ts FrontSpec): the strip, its stretches, the two lines. */
-  front?: FrontSpec;
+  /** Its front, when it is a front mission (src/rules/front.ts FrontPlan): the strip, its stretches, the two lines,
+   * our platoons' schedule; and any of the front's rules' numbers it sets for itself (the table's `frontRules`
+   * otherwise). A front mission's waves never end: its list, then the last again with its `growth`. */
+  front?: FrontPlan & Partial<FrontRules>;
 }
 
 /** The waves as the battle reads them: the mission's mixes, and none past its last (a slow player is not fed an
  * endless tail). */
 function wavesOf(b: Balance, m: Mission): WavesSpec {
   const w = m.waves;
-  return { first: w.first, every: w.every, before: w.list.map(q => q.before ?? w.every), mixes: w.list.map(q => q.mix), growth: [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
-    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, last: w.list.length, early: w.early ?? b.waves?.early ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
+  return { first: w.first, every: w.every, before: w.list.map(q => q.before ?? w.every), mixes: w.list.map(q => q.mix), growth: w.growth ?? [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
+    // (A front mission's columns keep coming: the owner, 2026-12-09.)
+    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, ...(m.front ? { growthEvery: w.growthEvery ?? 1 } : { last: w.list.length }), early: w.early ?? b.waves?.early ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
 }
 
 /** The balance table with mission `m` laid over it (a copy): one entry a wave, the mission's waves, position, money,
@@ -124,7 +129,13 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
   });
   const dam = m.dam ? damOf(m, m.dam) : undefined;
   const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, ...(m.bridges ? { bridges: m.bridges } : {}), ...(dam ? { dam } : {}), waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [], ...(m.front ? { front: structuredClone(m.front) } : {}) };
+  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, ...(m.bridges ? { bridges: m.bridges } : {}), ...(dam ? { dam } : {}), waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [], ...(m.front ? { front: frontOf(b, m) } : {}) };
+}
+
+/** Mission `m`'s front as the battle reads it: its own figures over the table's rules for the front. */
+function frontOf(b: Balance, m: Mission): NonNullable<Balance['front']> {
+  if (!b.frontRules) throw new Error(`mission ${m.id}: the table has no frontRules`);
+  return { ...structuredClone(b.frontRules), ...structuredClone(m.front!) };
 }
 
 /** Mission `m`'s dam `d` as the battle reads it: its flood's table, the waves of the entry it closes, and where they

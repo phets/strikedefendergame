@@ -13,7 +13,8 @@ import type { SmokeSpec } from './smoke';
 import type { BridgeSpec, Crossing } from './bridges';
 import type { DamBalance } from './dam';
 import type { BlastRing, BuildingsSpec, Structure } from './buildings';
-import type { FrontSpec } from './front';
+import type { FrontRules, FrontSpec } from './front';
+import type { ArmourSpec } from './armour';
 import { checkArray, checkBoolean, checkIds, checkNumber, checkObject, checkPoint, checkString, fieldsOf, throwProblems, type Problems } from './check';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
@@ -37,7 +38,10 @@ export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpa
   structure?: number;
   /** A bomb's blast on buildings by distance from their walls (src/rules/buildings.ts BlastRing):
    * when given, each of its hits takes these rings in place of its radius, damage and structure factor. */
-  blast?: BlastRing[] }
+  blast?: BlastRing[];
+  /** A direct hit (a gun's, a guided missile's): into a vehicle's side or rear it does the table's `armour.sideShare`
+   * of its damage (src/rules/armour.ts). Bombs and shells burst flat all round. */
+  direct?: boolean }
 
 /** A drop of paratroopers: the unit row a team becomes, its glide reach under canopy, m, and the money a drop costs. */
 interface DropSpec { row: string; glide: number; cost: number }
@@ -68,6 +72,8 @@ export interface VehicleType { hp: number; reward?: number; aa?: AaSpec; ground?
  * first wave drives at `pace.start` of the column's speed, building to the whole of it over `pace.waves` waves (a
  * newcomer finds his feet before the pace is full). */
 export interface WavesSpec { first: number; every: number; before?: number[]; mixes: string[][]; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number };
+  /** Past the last mix, the growth is added once every this many waves (1 when absent: every wave). */
+  growthEvery?: number;
   /** The most waves sent (a mission's: its list), none after; every wave sent, the next column is never due. Absent:
    * no end (the balance tables' endless waves). */
   last?: number;
@@ -150,6 +156,12 @@ export interface Balance {
   /** A front mission's front (src/rules/front.ts FrontSpec; its file's `front`, src/rules/mission.ts): the strip, its
    * stretches and the two lines at the start. Absent in every other mission and in the table itself. */
   front?: FrontSpec;
+  /** The front's rules' numbers (src/rules/front.ts FrontRules): the fire at the line, a stretch's speed, the
+   * arrivals' joining, the win's margin. A front mission's `front` is laid over them. */
+  frontRules?: FrontRules;
+  /** The side-hit rule's numbers (src/rules/armour.ts): the front arc, deg, and the side's share of a direct hit's
+   * damage; none: every hit flat. */
+  armour?: ArmourSpec;
   /** The look's own figures, laid over the table where it plays (src/lookMain.ts): for now the vehicles' body. */
   look?: { column?: Partial<Balance['column']> };
 }
@@ -174,6 +186,7 @@ function checkWeapon(out: Problems, path: string, v: unknown): void {
   for (const k of ['toImpact', 'scatter', 'radius', 'damage']) checkNumber(out, `${path}.${k}`, w[k], 0);
   checkNumber(out, `${path}.rounds`, w.rounds, 1);
   for (const k of ['picks', 'structure']) checkNumber(out, `${path}.${k}`, w[k], 0, Infinity, true);
+  checkBoolean(out, `${path}.direct`, w.direct, true);
   const p = checkObject(out, `${path}.pattern`, w.pattern);
   if (p && checkString(out, `${path}.pattern.shape`, p.shape, Object.keys(PATTERN_SIZES))) {
     for (const k of PATTERN_SIZES[p.shape as Pattern['shape']]) checkNumber(out, `${path}.pattern.${k}`, p[k], 0);
@@ -264,6 +277,26 @@ function checkFleet(out: Problems, v: unknown, assets: ReadonlySet<string>): voi
   for (const k of ['slots', 'batteries', 'perType', 'stands']) checkNumber(out, `fleet.${k}`, fleet[k], 0, Infinity, true);
 }
 
+/** Notes the problems of the front's rules' numbers (`v`, the table's `frontRules`, when it has them;
+ * src/rules/front.ts FrontRules). */
+function checkFrontRules(out: Problems, v: unknown): void {
+  const f = checkObject(out, 'frontRules', v, true);
+  if (!f) return;
+  for (const k of ['clear', 'won']) checkNumber(out, `frontRules.${k}`, f[k], 0);
+  const fire = checkObject(out, 'frontRules.fire', f.fire), move = checkObject(out, 'frontRules.move', f.move), join = checkObject(out, 'frontRules.join', f.join);
+  if (fire) {
+    for (const k of ['range', 'reload']) checkNumber(out, `frontRules.fire.${k}`, fire[k], Number.MIN_VALUE);
+    checkNumber(out, 'frontRules.fire.damage', fire.damage, 0);
+    checkNumber(out, 'frontRules.fire.standing', fire.standing, 0, 1);
+  }
+  if (move) {
+    checkNumber(out, 'frontRules.move.step', move.step, 0);
+    for (const k of ['max', 'join']) checkNumber(out, `frontRules.move.${k}`, move[k], Number.MIN_VALUE);
+    checkNumber(out, 'frontRules.move.forest', move.forest, 0, 1);
+  }
+  if (join) for (const k of ['choose', 'leave']) checkNumber(out, `frontRules.join.${k}`, join[k], 0);
+}
+
 /** The balance table read from its JSON (src/balance.json), checked: every field the battle reads is there with a
  * number in its range, every shape known, and every vehicle type and asset it names a row of the table. Throws every
  * problem at once (a typo in the table fails at load, not mid-battle); the table itself is given back untouched. */
@@ -284,6 +317,9 @@ export function loadBalance(json: unknown): Balance {
   const economy = checkObject(out, 'economy', b.economy, true);
   if (economy) checkNumber(out, 'economy.start', economy.start, 0);
   checkFleet(out, b.fleet, assetIds);
+  checkFrontRules(out, b.frontRules);
+  const armour = checkObject(out, 'armour', b.armour, true);
+  if (armour) { checkNumber(out, 'armour.frontDeg', armour.frontDeg, 0, 180); checkNumber(out, 'armour.sideShare', armour.sideShare, 0); }
   throwProblems('src/balance.json', out);
   return json as Balance;
 }
