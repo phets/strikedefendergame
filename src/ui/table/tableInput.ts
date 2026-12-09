@@ -87,7 +87,7 @@ export function createTableInput(p: TableParts) {
     st.trip = true;
     emitStrike('strike:table', { move: toMap ? 'rise' : 'sink' });
     const order = slideOrder(dossierPlaces(st.seats.length));
-    moveTo(toMap ? tableView() : chooserShot(camera.aspect), TRIP.s, u => { const l = liftOf(u, toMap, order); room.slide(l.out); room.lift(k, l.up); }, () => {
+    moveTo(toMap ? tableView() : chooserShot(camera.aspect), TRIP.s, u => { const l = liftOf(u, toMap, order); room.slide(l.out); room.lift(k, l.up); room.away(toMap ? u : 1 - u); }, () => {
       st.trip = false; st.view = toMap ? 'table' : 'chooser';
       then?.();
     });
