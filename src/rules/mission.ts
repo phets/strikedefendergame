@@ -27,6 +27,7 @@ import { LAND } from '../area/area';
 import type { Route } from './road';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
+import { landOf, type FrontSpec } from './front';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the
@@ -89,6 +90,8 @@ export interface Mission {
    * for most players without it (tests/thirdStar.test.ts). None: the last star needs no upgrade (as the thrift
    * stars). */
   thirdStarNeeds?: string;
+  /** Its front, when it is a front mission (src/rules/front.ts FrontSpec): the strip, its stretches, the two lines. */
+  front?: FrontSpec;
 }
 
 /** The waves as the battle reads them: the mission's mixes, and none past its last (a slow player is not fed an
@@ -121,7 +124,7 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
   });
   const dam = m.dam ? damOf(m, m.dam) : undefined;
   const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, ...(m.bridges ? { bridges: m.bridges } : {}), ...(dam ? { dam } : {}), waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [] };
+  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, ...(m.bridges ? { bridges: m.bridges } : {}), ...(dam ? { dam } : {}), waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [], ...(m.front ? { front: structuredClone(m.front) } : {}) };
 }
 
 /** Mission `m`'s dam `d` as the battle reads it: its flood's table, the waves of the entry it closes, and where they
@@ -148,6 +151,12 @@ export function routesOnGround(routes: Route[], b: Pick<Balance, 'column'>, grou
   });
 }
 
+/** Table `b`'s front, when it has one, given each stretch's land from `ground` (src/rules/front.ts landOf), in place:
+ * read once, before the battle is made (startMission, and the page's src/game/battleSetup.ts layBattle). */
+export function frontOnGround(b: Balance, ground?: Ground): void {
+  if (b.front && ground) b.front.land = landOf(b.front, (x, y) => ground.classAt(x, y));
+}
+
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
  * the position by road (a route lost would shift the waves onto the wrong roads). Of the area's `places` (its
  * houses.json), those near its routes are the battle's building places for paratroopers (src/rules/ground.ts).
@@ -160,6 +169,7 @@ export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: re
   const routes = routesOnGround(battleRoutes(g, waves, balance), balance, ground);
   balance.spots = placesNear(routes.slice(0, waves.length), places, PLACE_REACH);
   if (balance.buildings) balance.structures = structuresOf(structures, balance.buildings);
+  frontOnGround(balance, ground);
   return { balance, battle: newBattle(routes, balance, m.seed) };
 }
 

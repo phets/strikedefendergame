@@ -77,6 +77,24 @@ function checkMissionDam(out: Problems, v: unknown, entries: ReadonlySet<string>
   for (const k of ['closes', 'opens']) if (checkString(out, `dam.${k}`, d[k]) && !entries.has(String(d[k]))) out.push(`dam.${k}: no entry ${String(d[k])}`);
 }
 
+/** Notes the problems of a mission's front (`v`, optional; src/rules/front.ts FrontSpec): its axis, its stretches, the
+ * two lines and the room a standing tank keeps. */
+function checkMissionFront(out: Problems, v: unknown): void {
+  const f = checkObject(out, 'front', v, true);
+  if (!f) return;
+  for (const k of ['from', 'to']) checkPoint(out, `front.${k}`, f[k]);
+  checkNumber(out, 'front.stretches', f.stretches, 1);
+  checkNumber(out, 'front.width', f.width, Number.MIN_VALUE);
+  checkNumber(out, 'front.clear', f.clear, 0);
+  for (const [side, far] of [['ours', 'at'], ['theirs', 'gap']] as const) {
+    const line = checkObject(out, `front.${side}`, f[side]);
+    if (!line) continue;
+    checkString(out, `front.${side}.type`, line.type);
+    checkNumber(out, `front.${side}.each`, line.each, 1);
+    checkNumber(out, `front.${side}.${far}`, line[far], 0);
+  }
+}
+
 /** Mission file `json` (at `path`, for the problems' message) read and checked. */
 export function loadMission(json: unknown, path: string): Mission {
   const out: Problems = [], m = checkObject(out, 'the mission', json) ?? {};
@@ -91,6 +109,7 @@ export function loadMission(json: unknown, path: string): Mission {
   checkConditions(out, m.stars);
   checkMissionPurse(out, m);
   checkMissionDam(out, m.dam, entries);
+  checkMissionFront(out, m.front);
   throwProblems(path, out);
   return json as Mission;
 }

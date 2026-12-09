@@ -31,7 +31,7 @@ import { loadProgress, saveProgress, type Store } from './save';
 import type { OpeningCamera } from './opening';
 import { liveStars, type StarView } from './starView';
 import { pageFlags } from './pageFlags';
-import { chapterOf, placeOf } from './places';
+import { chapterOf, isTrial, placeOf } from './places';
 import { createTableControls } from './tableControls';
 
 /** The page's play: its seed, for a mission what watches its end, and its opening camera when it sets one. */
@@ -150,8 +150,9 @@ function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Batt
       isOver = true;
       const won = o === 'won', stars = starsEarned(OUTER, won, m.stars.map(q => isMet(t, q)));
       const played = { won, stars, kills: s.earned.reduce((a, e) => a + e.amount, 0), unspent: s.money, time: s.time, beaten: beaten() };
-      const after = recordPlay(g, OUTER, c, m.id, played, m.pay);
-      saveProgress(store, after);
+      // (A trial chapter's mission, off the sand table: played, never recorded or saved.)
+      const after = isTrial(c) ? g : recordPlay(g, OUTER, c, m.id, played, m.pay);
+      if (after !== g) saveProgress(store, after);
       const r = resultModel(OUTER, c, m, t, played, g, after);
       // The result once the HUD has left (src/ui/feedback.ts): it came over the plates still leaving, two layers at once.
       setTimeout(() => {

@@ -44,7 +44,9 @@ export function snapshotMaker(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' |
     // Our ground units in place (by their row's model), facing out of their spot's entrance.
     // (A row without a model, the paratroopers in their house, draws no unit: nothing of ours stands in the open.)
     const ours = battle.units.filter(u => battle.time >= u.readyAt && rowOf(table, u).model).map(u => { const r = rowOf(table, u), sp = table.spots!.find(q => q.id === u.spot)!; return { id: u.id, type: r.model, side: 'ours' as const, x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y), heading: sp.heading, turret: 0, gun: 0, speed: 0, number: 0, health: u.hp / r.hp, body: table.column.body }; });
-    const units = [...theirs, ...ours];
+    // Our tanks at the front (src/rules/front.ts), by their type's model, those knocked out left as wrecks.
+    const line = (battle.front?.ours ?? []).map(t => ({ id: t.id, type: table.front!.ours.type, side: 'ours' as const, x: t.x, y: t.y, z: area.heightAt(t.x, t.y), heading: t.heading, turret: 0, gun: 0, speed: 0, number: 0, health: t.hp / (table.types[table.front!.ours.type]?.hp ?? 100), body: table.column.body }));
+    const units = [...theirs, ...ours, ...line];
     const prepared = (table.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ id: sp.id, x: sp.x, y: sp.y, heading: sp.heading, isEmpty: isFree(battle, sp.id) }));
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });

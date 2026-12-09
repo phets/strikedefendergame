@@ -1,0 +1,118 @@
+{
+  "id": "front-1",
+  "name": "FRONT",
+  "seed": 21,
+  "look": {
+    "hour": 10,
+    "weather": "clear",
+    "camera": "frame"
+  },
+  "entries": {
+    "south": [
+      603,
+      -5218
+    ]
+  },
+  "front": {
+    "from": [
+      705,
+      -4459
+    ],
+    "to": [
+      603,
+      -5218
+    ],
+    "stretches": 5,
+    "width": 200,
+    "ours": {
+      "type": "m1",
+      "each": 3,
+      "at": 150
+    },
+    "theirs": {
+      "type": "t72",
+      "each": 3,
+      "gap": 120
+    },
+    "clear": 6
+  },
+  "waves": {
+    "first": 40,
+    "every": 75,
+    "early": 0,
+    "list": [
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72"
+        ],
+        "before": 110
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      }
+    ]
+  },
+  "economy": {
+    "start": 200
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [],
+  "stars": [
+    {
+      "is": "noLoss",
+      "n": 1
+    },
+    {
+      "is": "spareTown"
+    }
+  ],
+  "pay": {
+    "win": 0,
+    "star": 0
+  },
+  "voice": "pending",
+  "spoken": {
+    "south": "from the south road"
+  },
+  "spokenAt": {
+    "main": "the post"
+  }
+}
