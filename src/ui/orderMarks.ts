@@ -97,10 +97,11 @@ export function warningMarks(layer: MarkLayer, m: MarkStyle, q: Pt, text: string
   plateMark(layer, m, { x: q.x + (isHazard ? 28 : 18), y: q.y }, text, k.edge, k.ink);
 }
 
-/** A guided weapon's target at screen point `q`: a ring round the vehicle with four ticks across it. */
-export function targetMarks(layer: MarkLayer, m: MarkStyle, q: Pt, alpha: number): void {
-  const k = m.call, r = 16, tick: Ink = { rgb: k.rgb, alpha, width: 2, ...cased(m) };
-  layer.screen.arc(q, r, 0, 1, { rgb: k.rgb, alpha, width: 2.5, ...cased(m) });
+/** A guided weapon's target at screen point `q`: a ring round the vehicle with four ticks across it, in the call's
+ * colour, or in `rgb` (the light of the hit it would be: src/ui/bullseyePlate.ts). */
+export function targetMarks(layer: MarkLayer, m: MarkStyle, q: Pt, alpha: number, rgb: string = m.call.rgb): void {
+  const r = 16, tick: Ink = { rgb, alpha, width: 2, ...cased(m) };
+  layer.screen.arc(q, r, 0, 1, { rgb, alpha, width: 2.5, ...cased(m) });
   for (let j = 0; j < 4; j++) {
     const ca = Math.cos((j * Math.PI) / 2), sa = Math.sin((j * Math.PI) / 2);
     layer.screen.segment({ x: q.x + ca * (r - 6), y: q.y + sa * (r - 6) }, { x: q.x + ca * (r + 6), y: q.y + sa * (r + 6) }, tick);

@@ -62,6 +62,7 @@ describe('the units a weapon can pick', () => {
   it('each where it is now, following it as it drives, with its kind of threat', () => {
     const s = battle(), w = weaponOf('viper'), before = pickUnitsOf(s, B, w);
     expect(before.map(u => u.at)).toEqual(running(s).map(v => { const p = vehiclePlace(s, v); return { x: p.x, y: p.y }; }));
+    expect(before.map(u => [u.id, u.heading])).toEqual(running(s).map(v => [v.id, vehiclePlace(s, v).heading]));
     expect(new Set(before.map(u => u.kind))).toContain(null);
     runFor(s, B, 5);
     const after = pickUnitsOf(s, B, w);
@@ -72,13 +73,13 @@ describe('the units a weapon can pick', () => {
 
 describe('the bullseyes', () => {
   const view = { project: (p: { x: number; y: number; z: number }) => ({ x: 640 + (p.x - 2400), y: 360 - (p.y - 100), isVisible: Math.abs(p.x - 2400) < 640 }), heightAt: () => 0, metresPerPx: () => 1, view: () => ({ w: 1280, h: 720 }) };
-  const inks = { enemy: '245,85,60', gun: '255,170,40', missile: '190,110,255' };
+  const inks = { enemy: '245,85,60', gun: '255,170,40', missile: '190,110,255', side: '124,236,62', front: '170,174,180' };
   const camera = () => { const c = new THREE.PerspectiveCamera(35, 1280 / 720, 2, 40000); c.position.set(2400, 1000, -100); c.lookAt(2400, 0, -100); c.updateMatrixWorld(); return c; };
 
   it('one under each unit on the screen, centred on it, a ghost\'s width, in its threat\'s colour', () => {
     const layer = markLayer({ x0: 0, y0: -3200, size: 6400 }), discs: { at: { x: number; y: number }; r: number; rgb: string }[] = [], disc = layer.ground.disc;
     layer.ground.disc = (at, r, ink) => { discs.push({ at, r, rgb: ink.rgb }); disc(at, r, ink); };
-    const units = [{ at: { x: 2400, y: 100 }, kind: null }, { at: { x: 2450, y: 90 }, kind: 'gun' as const }, { at: { x: 9000, y: 0 }, kind: 'missile' as const }];
+    const units = [{ id: 'a', at: { x: 2400, y: 100 }, heading: 0, kind: null }, { id: 'b', at: { x: 2450, y: 90 }, heading: 0, kind: 'gun' as const }, { id: 'c', at: { x: 9000, y: 0 }, heading: 0, kind: 'missile' as const }];
     layer.begin(); mountPickMarks(layer, view, units, inks); layer.end(camera(), 1280, 720);
     // (The third off the screen: none.)
     expect(discs).toHaveLength(2 * BULLSEYE_RINGS.length);

@@ -7,8 +7,11 @@
  *   target, wobbling a little on its wire, with a small bright head and a trail of smoke puffs (sized in metres, so it
  *   never balloons near the camera) that thicken, drift downwind and fade, a flash where it hits; the launcher is raised
  *   while a shot of its is in the air or its trail still hangs (`raised`, lookUnits.ts);
- * - **a gun** (the tank's): a muzzle flash and a burst of dust in front of the muzzle, a tracer streaking to the target,
- *   a spark where it strikes.
+ * - **a gun** (the tank's): a muzzle flash at its barrel's tip and a burst of dust in front of it, a tracer streaking
+ *   to the target over a faint thread of smoke gone a moment after, a flash and a burst of dust where it strikes; its gun kicked back (`recoilOf`, lookUnits.ts). Seen at
+ *   the front's overview (the lead, R2: "a tank's shot wasn't clearly visible"): the lines stand 120 m apart, so a
+ *   round at its true speed is gone in a few frames; the picture flies each at least GUN.minFlight s, its streak a
+ *   share of the way.
  *
  * The rounds, trails and flashes go to flightFx.ts (its `extra`), the puffs to smoke.ts: no draw of its own.
  *
@@ -26,9 +29,17 @@ const TOW = { speed: 170, height: 3.5, trail: 7, launcher: 3.2 } as const;
 /** A TOW's smoke: a puff every this many metres of its path, each's size (m, birth and end), density and colour
  * (linear); its wobble on the wire, m, and how many swings over its flight. */
 const TRAIL = { every: 2, from: 1.1, to: 4, density: 0.85, colour: [0.86, 0.86, 0.84], wobble: 1.6, swings: 3.5 } as const;
-/** A gun: its tracer's speed, m/s, streak's length, m (short: a long one read as a white stick) and width, px; the
- * muzzle's height over the ground, m. */
-const GUN = { speed: 1400, streak: 15, px: 3, muzzle: 2.6 } as const;
+/** A gun: its tracer's speed, m/s, the least time the picture flies a round, s, its streak's length, m, and at the
+ * most a share of the way (short: a long one read as a white stick), its width, px; the muzzle's height over the
+ * ground and its reach ahead of the hull's middle, m (the barrel's tip, turned at the target); its kick back, m, and
+ * for how long, s. */
+const GUN = { speed: 1400, minFlight: 0.3, streak: 10, streakShare: 0.15, px: 3, muzzle: 2.6, ahead: 5, kick: 0.6, kickS: 0.35 } as const;
+/** Its tracer's colour (linear): a warm white-orange, the round a fast bright streak. */
+const GUN_RGB = [1, 0.62, 0.3] as const;
+/** A gun round's thread of smoke behind it (the lead on the first look: "a thick solid white ribbon, like a beam";
+ * it should read as a fast shot): how long it lasts after the strike, s, its width and widening, px, and its most
+ * strength. Eaten from the muzzle end first, soft, and gone within GUN_TRAIL.s of the strike. */
+const GUN_TRAIL = { s: 0.4, px: 0.7, grow: 0.8, alpha: 0.22 } as const;
 /** A flash's life, s, and size on the screen, px (the muzzle's, a launch's, a hit's). */
 const FLASH = { life: 0.3, muzzle: 48, launch: 30, hit: 34 } as const;
 /** The smoke at a shot (a TOW's back-blast, the gun's muzzle dust): its life, s, size (m, birth and end), colour (linear)
@@ -44,9 +55,11 @@ const KEEP_S = 16;
 
 /** The fire layer: `update` fills `extra` (flightFx.ts) and `puffs` (smoke.ts), and says which launchers are raised. */
 export function createUnitFire() {
-  const rounds: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], sparks: { at: Xyz }[] = [];
-  const trails: { from: Xyz; to: Xyz; age: number; px?: number }[] = [], flashes: { at: Xyz; age: number; px?: number }[] = [];
+  const rounds: { from: Xyz; to: Xyz; alpha: number; px?: number; rgb?: readonly [number, number, number] }[] = [], sparks: { at: Xyz }[] = [];
+  const trails: { from: Xyz; to: Xyz; age: number; px?: number; alpha?: number; grow?: number }[] = [], flashes: { at: Xyz; age: number; px?: number }[] = [];
   const puffs: LoosePuff[] = [], raisedAt: Xyz[] = [], raisedIds = new Set<string>();
+  /** Each gun fired in the last GUN.kickS s: its unit's id and the shot's age, s. */
+  const kicks = new Map<string, number>();
   /** Every shot seen, by its time and place, drawn until KEEP_S after it (the snapshot keeps each only 3 s). */
   const seen = new Map<string, UnitShot>();
   const xyz = (p: Xyz, dz = 0): Xyz => ({ x: p.x, y: p.y, z: p.z + dz });
@@ -87,29 +100,40 @@ export function createUnitFire() {
     else if (age - flight < FLASH.life) flashes.push({ at: to, age: (age - flight) / FLASH.life, px: FLASH.hit });
   };
   const gun = (sh: UnitShot, age: number) => {
-    const from = xyz(sh.from, GUN.muzzle), to = xyz(sh.to, 1.5), run = Math.hypot(to.x - from.x, to.y - from.y);
-    const flight = Math.max(0.05, run / GUN.speed), s = age / flight;
+    const base = xyz(sh.from, GUN.muzzle), to = xyz(sh.to, 1.5), whole = Math.max(1, Math.hypot(to.x - base.x, to.y - base.y));
+    // (From the barrel's tip: the turret turned at the target, its gun reaching GUN.ahead m out.)
+    const from = along(base, to, Math.min(0.5, GUN.ahead / whole)), run = Math.hypot(to.x - from.x, to.y - from.y);
+    const flight = Math.max(GUN.minFlight, run / GUN.speed), s = age / flight, streak = Math.max(GUN.streak, run * GUN.streakShare);
+    if (sh.unit && age < GUN.kickS) kicks.set(sh.unit, age);
     if (age < FLASH.life) flashes.push({ at: from, age: age / FLASH.life, px: FLASH.muzzle });
     // (Its dust out in front, beyond the parapet the vehicle sits behind.)
     const ahead = along(from, to, Math.min(0.5, DUST_AHEAD / Math.max(1, run)));
     blast({ x: ahead.x, y: ahead.y, z: sh.from.z }, age, sh.t % 1);
-    if (s < 1) { rounds.push({ from: along(from, to, Math.max(0, s - GUN.streak / Math.max(1, run))), to: along(from, to, s), alpha: 1, px: GUN.px }); sparks.push({ at: along(from, to, s) }); }
-    else if (age - flight < FLASH.life) flashes.push({ at: to, age: (age - flight) / FLASH.life, px: FLASH.hit * 0.7 });
+    const life = flight + GUN_TRAIL.s;
+    if (age < life) trails.push({ from: along(from, to, (age / life) ** 2), to: s < 1 ? along(from, to, s) : to, age: Math.max(0, age - flight) / GUN_TRAIL.s, px: GUN_TRAIL.px, grow: GUN_TRAIL.grow, alpha: GUN_TRAIL.alpha });
+    if (s < 1) { rounds.push({ from: along(from, to, Math.max(0, s - streak / Math.max(1, run))), to: along(from, to, s), alpha: 1, px: GUN.px, rgb: GUN_RGB }); sparks.push({ at: along(from, to, s) }); }
+    else {
+      // Where it strikes: a flash, and dust thrown up off the target.
+      if (age - flight < FLASH.life) flashes.push({ at: to, age: (age - flight) / FLASH.life, px: FLASH.hit });
+      blast({ x: to.x, y: to.y, z: sh.to.z }, age - flight, (sh.t * 7.3) % 1);
+    }
   };
   return {
     /** Forgets the last battle's trails and what it saw (a restart: the battle's clock back at its start, the same ids
      * again; kept, the last battle's points were drawn in the new one, a white tube across the sky). */
-    restart() { seen.clear(); raisedIds.clear(); raisedAt.length = 0; },
+    restart() { seen.clear(); raisedIds.clear(); raisedAt.length = 0; kicks.clear(); },
     /** The fire's rounds, trails and flashes this frame (flightFx.ts). */
     extra: { rounds, sparks, trails, flashes } as FxExtra,
     /** The back-blast and muzzle dust this frame (smoke.ts). */
     puffs: puffs as readonly LoosePuff[],
     /** Whether `u`'s launcher is raised (a TOW of its in the air or its trail hanging). */
     isRaised: (u: UnitPose) => raisedIds.has(u.id) || raisedAt.some(p => Math.hypot(p.x - u.x, p.y - u.y) < SAME_PLACE),
+    /** How far `u`'s gun is kicked back now, m: GUN.kick at its shot, back home over GUN.kickS s. */
+    recoilOf: (u: UnitPose) => { const a = kicks.get(u.id); return a === undefined ? 0 : GUN.kick * (1 - a / GUN.kickS) ** 2; },
     /** The fire of `shots` (and of those seen before, until KEEP_S after each) at game time `t`. */
     update(shots: readonly UnitShot[], t: number) {
       rounds.length = sparks.length = trails.length = flashes.length = puffs.length = raisedAt.length = 0;
-      raisedIds.clear();
+      raisedIds.clear(); kicks.clear();
       for (const sh of shots) seen.set(`${sh.t}:${sh.from.x}:${sh.from.y}`, sh);
       for (const [key, sh] of seen) {
         const age = t - sh.t;

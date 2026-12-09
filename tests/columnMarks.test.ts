@@ -28,7 +28,7 @@ const route = routeOf([[3000, 0], [1500, 300], [0, 0]]);
 function battle() { const s = newBattle([route], B, 1); runFor(s, B, B.column.firstAt + 20); return s; }
 /** A view straight down on the road's first stretch: points on the ground 1 px a metre round (2400, 100). */
 const view = { project: (p: { x: number; y: number; z: number }) => ({ x: 640 + (p.x - 2400), y: 360 - (p.y - 100), isVisible: true }), heightAt: () => 0, metresPerPx: () => 1, view: () => ({ w: 1280, h: 720 }) };
-const inks = { enemy: '245,85,60', gun: '255,170,40', missile: '190,110,255' };
+const inks = { enemy: '245,85,60', gun: '255,170,40', missile: '190,110,255', side: '124,236,62', front: '170,174,180' };
 const camera = () => { const c = new THREE.PerspectiveCamera(35, 1280 / 720, 2, 40000); c.position.set(2400, 1000, -100); c.lookAt(2400, 0, -100); c.updateMatrixWorld(); return c; };
 
 describe('the columns', () => {
