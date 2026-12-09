@@ -94,7 +94,9 @@ export function createSmoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.
   const turn = new Float64Array(9), puffs = mesh.instanceMatrix.array as Float32Array, shadowAt = shadows.instanceMatrix.array as Float32Array;
   /** Adds a puff: at (x, y, z), `size` m, its life share `f`, its colour and density, its seed (turned by `turn`). */
   const puff = (x: number, y: number, z: number, size: number, f: number, c: readonly number[], density: number, puffSeed: number, ground: number) => {
-    if (n >= MAX) return;
+    // (A life share outside [0, 1) is no puff: past 1 its opacity's (1 - f) ** 1.3 is NaN on the GPU, and it drew as a
+    // hard white square, the AA's dust spurts at their last frames.)
+    if (n >= MAX || !(f >= 0 && f < 1)) return;
     putFacing(puffs, n, turn, x, z, -y, size);
     life[n] = f;
     seed[n] = puffSeed;
