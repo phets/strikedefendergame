@@ -8,9 +8,10 @@
     "camera": {
       "at": [
         1330,
-        -5000
+        -5080
       ],
-      "dist": 2100
+      "dist": 2100,
+      "az": 0.26
     }
   },
   "position": {
@@ -49,7 +50,7 @@
         "every": 300,
         "tanks": 4,
         "platoons": 2,
-        "ahead": 450
+        "ahead": 550
       }
     },
     "theirs": {
@@ -71,7 +72,7 @@
   },
   "waves": {
     "first": 3,
-    "ahead": 450,
+    "ahead": 550,
     "every": 60,
     "early": 0,
     "bonus": 0,

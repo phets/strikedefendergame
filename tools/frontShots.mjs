@@ -129,10 +129,10 @@ try {
       console.log(`frontShots: ${JSON.stringify(row)}`);
     };
     await shot('m00-overview', 5);
-    await headShot('m01-our-column', 12, 'ours', 320);
-    await headShot('m02-their-column', 18, 'theirs', 320);
-    await shot('m03-overview', 30);
-    await headShot('m04-heads-closing', 42, 'both', 700);
+    await headShot('m01-our-column', 10, 'ours', 320);
+    await headShot('m02-their-column', 15, 'theirs', 320);
+    await shot('m03-overview', 22);
+    await headShot('m04-heads-closing', 32, 'both', 700);
     // (The line forms: the marks appear, both columns leave the road.)
     await page.waitForFunction(() => !window.__strike.front().isForming || window.__strike.time() >= 170, null, { timeout: 240000, polling: 50 });
     const formedAt = await page.evaluate(() => window.__strike.time());
