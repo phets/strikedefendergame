@@ -23,9 +23,6 @@ const NAMES = names as Record<'win' | 'ground' | Condition['is'], { label: strin
 /** How a mission stands for its stars: going on, won or lost. */
 type Standing = 'on' | 'won' | 'lost';
 
-/** `s` seconds as minutes and seconds (7:00). */
-const clockText = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-
 /** Condition `c`'s target as shown: its threshold with its sign and unit. */
 export function targetText(c: Condition): string {
   switch (c.is) {
@@ -39,7 +36,7 @@ export function targetText(c: Condition): string {
     case 'early': return `≥ ${c.n} EARLY`;
     case 'overlap': return `≥ ${c.n} AT ONCE`;
     case 'spareTown': return '0 HOUSES';
-    case 'within': return `≤ ${clockText(c.t)}`;
+    case 'within': return `≤ ${c.t} s`;
     case 'cleanHands': return '0 OURS HIT';
   }
 }
@@ -58,7 +55,7 @@ export function nowText(c: Condition, t: Tally): string {
     case 'early': return `${f} EARLY`;
     case 'overlap': return `${f} AT ONCE`;
     case 'spareTown': return `${f} HOUSES`;
-    case 'within': return clockText(f);
+    case 'within': return `${f} s`;
     case 'cleanHands': return `${f} OURS HIT`;
   }
 }

@@ -9,7 +9,7 @@
  * With `PLAY=shape` it plays the line's reactions instead (the build plan's G6 and G7), with calls a player could
  * make (the heavy battery on a stretch's enemy line, bombs on a column's lead): stretch 1's enemy knocked out and the
  * columns kept off it, so our tanks flow through the gap, stand out as a bulge under fire from beside, and stretch
- * 0's group, cut off, gives up; then on at the fast speed, the stretch furthest back helped, to the mission's end.
+ * 0's group, cut off, gives up if it still stands (about 3 minutes of battle; the end is the rules' tests').
  *
  *   node tools/frontShots.mjs <out folder> [query, e.g. rung=4]
  *
@@ -75,20 +75,9 @@ try {
     await playOn(200, 5, openGap, q => q.front.stretches[1].line - q.front.stretches[2].line >= 70);
     await shot('s02-bulge-under-fire', 0, t => t.id === 'o1-2' || t.id === 'o1-1', 330);
     await shot('s03-overview-bulge', 0);
-    await playOn(260, 5, openGap, q => q.front.gaveUp > 0);
+    await playOn(180, 5, openGap, q => q.front.gaveUp > 0);
     await shot('s04-gave-up', 0, t => t.id.startsWith('f0-'), 300);
-    await page.waitForTimeout(4000);
-    await shot('s05-gave-up-later', 0, t => t.id.startsWith('f0-'), 300);
     await shot('s06-overview-after', 0);
-    await page.keyboard.press('BracketRight');
-    const far = home.stretches.length;
-    const weakest = q => q.front.stretches.map((s, k) => ({ k, line: s.line, n: enemyOn(q, k) })).filter(s => s.n).sort((a, b) => a.line - b.line)[0];
-    let mid = false;
-    const end = await playOn(900, 12, async q => { const w = weakest(q); if (w) await shell(w.k); if (q.front.onRoad) await page.evaluate(() => window.__strike.strikeLead('buff')); if (!mid && q.time > 240) { mid = true; await shot('s07-overview-mid', 0); } }, q => q.hold <= 0);
-    await page.waitForTimeout(2500);
-    await page.screenshot({ path: join(out, 's08-end.png') });
-    report.end = { time: end.time, hold: end.hold, lines: end.front?.stretches.map(s => Math.round(s.line)) ?? null, gaveUp: end.front?.gaveUp ?? null, stretches: far };
-    console.log(`frontShots: end ${JSON.stringify(report.end)}`);
     throw Object.assign(new Error('played'), { isPlayed: true });
   }
   await shot('00-overview', 2);
