@@ -20,6 +20,7 @@
 
 
 import { toDrive, type Drive } from '../houses/drives';
+import { drain, type Pieces } from '../core/paced';
 import { createRng } from '../../rules/rng';
 import { CLEAR, circlesOf, hedgeField, shapeOf, type PropPlace, type PropSite, type Put } from './propPlacement';
 import { fieldProps } from './fieldProps';
@@ -32,6 +33,13 @@ const MOST = 2500;
 
 /** The props of `site`, seeded by `seed`. */
 export function propPlan(site: PropSite, seed = 1985): PropPlace[] {
+  return drain(propPlanInPieces(site, seed));
+}
+
+/** propPlan in pieces (paced.ts): it yields after the fields' props and after each house's and each village's, so the
+ * world's build behind the table spreads it over frames (its 130 ms in one, in the strike video game, 2026-12-09); the
+ * same plan, its numbers drawn in the same order. */
+export function* propPlanInPieces(site: PropSite, seed = 1985): Pieces<PropPlace[]> {
   const out: PropPlace[] = [], numbers = createRng(seed), r = () => numbers.next(), counts = new Map<string, number>(), hedgeAt = hedgeField(site.hedges);
   // (The drives by cells of 16 m: a prop other than a car keeps off them, so every car has its way out.)
   const driveCells = new Map<string, Drive[]>(), DC = 16;
@@ -57,9 +65,10 @@ export function propPlan(site: PropSite, seed = 1985): PropPlace[] {
     return true;
   };
   fieldProps(site, r, put);
+  yield;
   const shapes = site.houses.map(h => shapeOf(h.ring));
-  site.houses.forEach((h, k) => houseProps(site, h.isBarn, shapes[k]!, r, put));
-  site.houses.forEach((h, k) => { if (!h.isBarn) gardenProps(site, shapes[k]!, r, put); });
-  for (const v of villages(site.houses, shapes)) villageProps(site, v, r, put);
+  for (const [k, h] of site.houses.entries()) { houseProps(site, h.isBarn, shapes[k]!, r, put); yield; }
+  for (const [k, h] of site.houses.entries()) { if (!h.isBarn) gardenProps(site, shapes[k]!, r, put); yield; }
+  for (const v of villages(site.houses, shapes)) { villageProps(site, v, r, put); yield; }
   return out;
 }
