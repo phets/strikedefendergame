@@ -24,7 +24,7 @@ import { PHOSPHOR } from './styles/console';
 interface FrontLook { held: readonly XY[]; stretches: readonly { a: XY; b: XY; mid: XY; ahead: XY; flow: 1 | 0 | -1 }[] }
 
 /** A stretch's flow mark: chevrons pointing forward (toward the enemy) or back, or bars along the line; its colour. */
-export interface FlowMark { kind: 'chevrons' | 'bars'; toward: 1 | 0 | -1; rgb: string }
+interface FlowMark { kind: 'chevrons' | 'bars'; toward: 1 | 0 | -1; rgb: string }
 
 /** Which mark a stretch flowing `flow` (1 forward, 0 standing, -1 back) wears. */
 export function flowMarkOf(flow: 1 | 0 | -1): FlowMark {
