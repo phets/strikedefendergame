@@ -168,6 +168,18 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     strip: even lines, pincers by the east road and the north track; at 2:00 our reserve (two platoons of four)
     drives in and act 2 begins, with a counter-attack column among its waves. Its own `fire.damage` (4) and
     `join` (`choose` 800 so a column's arrow shows as it comes in, `leave` 60).
+  - **The meeting (A5, `src/rules/frontMeet.ts`; a mission's front `meeting: true`):** no line at the start
+    (`FrontState.isForming`; both sides' `each` 0). Both sides drive in by road; when one of ours and one of theirs,
+    both on their roads, are within `fire.range`, the line forms across every stretch, the pair's middle halfway
+    between the two lines, and the two columns fan out (each tank to the stretch with the fewest of its side, the
+    nearest of equals). After that the front is as any other. Before it: no stretch moves, nobody fires, nothing is
+    won, the front wears no hold (a column that drove into the post unopposed would, as in any mission), and
+    `frontViewOf` is empty (`held: []`, `stretches: []`) with `meeting: { ours, theirs }`, the two heads.
+  - **`front-4`** (`?mission=front-4`, `src/missions/front/m4.json`): CROSSROADS as a meeting, on the fields south-east
+    of Geisa along the main road (the original's post-to-south road is town and forest): four stretches of 190 m; its
+    line's west end rests on the main road and the suburb's last houses, its east end on the wood. The enemy comes
+    by the south road only (the crossroads south of the patch is not joined in the road graph, so no second road).
+    A mission may set its own `waves.pace` (front-4: the first column at its whole speed).
   - **Every arriving column's cue** is `columnCuesOf` (`frontArrive.ts`), in the marks' `ColumnCue` shape
     (`src/ui/columnCues.ts`): `battleMarks.ts` hands it over whole.
   - **A joining tank keeps to its road past a house:** it leaves `join.leave` m short of its line, or, while one

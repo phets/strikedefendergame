@@ -20,7 +20,7 @@ import { columnCuesOf } from '../src/rules/frontArrive';
 import { depthOf, frameOf } from '../src/rules/frontFrame';
 import { placeAlong } from '../src/rules/road';
 import { makeArea, type AreaFile } from '../src/area/area';
-import { MISSIONS } from '../src/missions';
+import { CHAPTER_OF, CHAPTERS, MISSIONS } from '../src/missions';
 import { runFor } from './support/battle';
 import file from '../src/missions/front/m4.json';
 
@@ -107,7 +107,10 @@ describe('the front’s meeting', () => {
     expect([lead.x, lead.y, lead.isMoving]).toEqual([end.x, end.y, false]);
   });
 
-  it('is lost when left alone', () => {
+  it('is a trial mission beside the original CROSSROADS, lost when left alone', () => {
+    expect(CHAPTER_OF['front-4']!.id).toBe('front');
+    expect(CHAPTERS.some(c => c.missions.includes('front-4'))).toBe(false);
+    expect(MISSIONS['geisa-2']!.front).toBeUndefined();
     const { battle: s, balance: b } = start();
     for (let k = 0; k < 900 && !outcomeOf(s, m); k++) runFor(s, b, 1);
     expect(outcomeOf(s, m)).toBe('lost');

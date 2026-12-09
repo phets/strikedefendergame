@@ -22,11 +22,15 @@ interface ReportTank { id: string; side: 'ours' | 'theirs'; x: number; y: number
  * the act played (from 0, a mission in acts). `onRoad` counts the enemy's only; our tanks on their road are in `tanks`. */
 export interface FrontReport {
   ours: number; theirs: number; gaveUp: number; gaveUpBy: { ours: number; theirs: number }; onRoad: number; mid: XY;
+  /** How many stretches the front has (also while a meeting's line has not formed and `stretches` is empty). */
+  stretchCount: number;
   stretches: { line: number; mid: XY; ahead?: XY; flow: number }[];
   tanks: ReportTank[];
   cues: { kind: string; from: XY; to: XY }[]; act?: number;
   /** A meeting whose line has not formed yet (no stretch then; `mid` is the strip's middle). */
   isForming?: true;
+  /** A meeting before its line forms: the two heads nearest each other on their roads (FrontView `meeting`). */
+  meeting?: { ours: XY; theirs: XY };
 }
 
 /** The front's report of battle `s` now; null in a battle without a front. */
@@ -44,7 +48,8 @@ export function frontReportOf(s: Battle): FrontReport | null {
     tanks, gaveUp: front.gaveUp.length, gaveUpBy: { ours: oursGiven, theirs: front.gaveUp.length - oursGiven },
     onRoad: s.vehicles.filter(v => v.hp > 0 && v.along > 0 && !v.at).length, ours: front.ours.filter(q => q.hp > 0).length,
     theirs: s.vehicles.filter(v => v.hp > 0 && v.stretch !== undefined).length, mid,
+    stretchCount: f.stretches,
     stretches: view.stretches.map((q, k) => ({ line: front.line[k]!, mid: q.mid, ...(q.ahead ? { ahead: q.ahead } : {}), flow: q.flow })),
-    cues: columnCuesOf(s).map(q => ({ kind: q.kind, from: q.from, to: q.to })), ...(view.act ? { act: view.act.n } : {}), ...(front.isForming ? { isForming: true as const } : {}),
+    cues: columnCuesOf(s).map(q => ({ kind: q.kind, from: q.from, to: q.to })), ...(view.act ? { act: view.act.n } : {}), ...(front.isForming ? { isForming: true as const } : {}), ...(view.meeting ? { meeting: view.meeting } : {}),
   };
 }
