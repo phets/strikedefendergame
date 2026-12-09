@@ -34,7 +34,7 @@ import { createShadowWatch } from '../core/shadowWatch';
 import { setSunShadows } from './daylight';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { storageInstances } from './storageInstances';
-import { boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
+import { attributesInSlices, boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
 import { disposeScene } from '../disposeScene';
 import { createFrameSlicer } from '../../game/worldBuild';
 import { keepBuilt } from '../core/keepBuilt';
@@ -602,6 +602,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // (Every bound worked out first, a few a frame: the warm-up's first draw worked them out in one.)
       await boundInSlices([scene, look.overlay.scene], signal);
       report.uploaded = await uploadInSlices(renderer, scene, signal, [look.overlay.scene]);
+      // (And the large geometry buffers, a few a frame: made in the warm-up's batches, a dozen of the woods' at once.)
+      report.attributes = await attributesInSlices(renderer, [scene, look.overlay.scene], signal);
       stages.uploaded = Math.round(performance.now() - t0);
       // (The start rung only, before the table's lamp is lit, so a slow machine starts; the rest warmed behind the table
       // after (warmMore), for as long as it is shown.)
