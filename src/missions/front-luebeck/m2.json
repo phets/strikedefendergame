@@ -7,10 +7,10 @@
     "weather": "clear",
     "camera": {
       "at": [
-        1280,
-        2450
+        1240,
+        2470
       ],
-      "dist": 1300
+      "dist": 1200
     }
   },
   "position": {
@@ -30,15 +30,15 @@
       2520
     ],
     "to": [
-      1570,
-      2400
+      1440,
+      2429
     ],
     "stretches": 3,
     "width": 70,
     "ours": {
       "type": "m1",
       "each": 2,
-      "at": 140,
+      "at": 105,
       "entry": [
         836,
         2301
@@ -60,6 +60,10 @@
           "behind": 50
         }
       ]
+    },
+    "join": {
+      "choose": 300,
+      "leave": 60
     }
   },
   "waves": {

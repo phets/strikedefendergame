@@ -90,8 +90,21 @@ export function sendPlatoon(s: Battle, b: Balance, f: FrontSpec, front: FrontSta
   front.nextPlatoon += a.every;
 }
 
+/** Whether one of the battle's buildings stands in the straight way from (x, y) on a road to the middle of stretch
+ * `k`'s line `depth` m along the strip: within its reach of that way. A tank keeps to its road past such a place
+ * (joinFront), so it leaves where a gap between the houses lets it through. */
+function isHouseBetween(b: Balance, f: FrontSpec, q: Frame, x: number, y: number, depth: number, k: number): boolean {
+  const across = leftOf(f, k) + f.width / 2, dx = f.from[0] + q.ux * depth + q.rx * across - x, dy = f.from[1] + q.uy * depth + q.ry * across - y, d2 = dx * dx + dy * dy || 1;
+  for (const st of b.structures ?? []) {
+    const t = Math.max(0, Math.min(1, ((st.x - x) * dx + (st.y - y) * dy) / d2));
+    if (Math.hypot(x + dx * t - st.x, y + dy * t - st.y) < st.reach) return true;
+  }
+  return false;
+}
+
 /** The arrivals that choose and join this step (the module's note): each enemy column vehicle on its road and each
- * of our platoons' tanks on ours; `oursOn` and `theirsOn` are the step's counts of each side's running tanks on each
+ * of our platoons' tanks on ours. A tank leaves its road `join.leave` m short of its line, or, while a house stands in
+ * its way there (isHouseBetween), as soon as none does, `join.leave` m past its line at the latest. `oursOn` and `theirsOn` are the step's counts of each side's running tanks on each
  * stretch (src/rules/front.ts countTanks), raised by each tank that joins. */
 export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState, oursOn: number[], theirsOn: number[]): void {
   for (const v of s.vehicles) {
@@ -103,7 +116,8 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
       if (depth > theirDepth(f, q, front, to, 0) + f.join.choose) continue;
       k = front.joins[key] = to;
     }
-    if (depth > theirDepth(f, q, front, k, 0) + f.join.leave) continue;
+    const line = theirDepth(f, q, front, k, 0);
+    if (depth > line + f.join.leave || (depth > line - f.join.leave && isHouseBetween(b, f, q, p.x, p.y, line, k))) continue;
     Object.assign(v, freePlace(f, k, s.vehicles.filter(w => w.hp > 0 && w.stretch === k)), { at: { x: p.x, y: p.y }, stretch: k, facing: p.heading, isMoving: true, reloadAt: s.time });
     theirsOn[k]!++;
   }
@@ -118,7 +132,8 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     t.y = p.y;
     t.heading = p.heading;
     const k = front.joins[key] ?? weakest(f, q, front, 1, oursOn);
-    if (depth < front.line[k]! - f.join.leave && t.along < (f.road ?? road).length) continue;
+    const line = front.line[k]!, isShort = depth < line - f.join.leave || (depth < line + f.join.leave && isHouseBetween(b, f, q, p.x, p.y, line, k));
+    if (isShort && t.along < (f.road ?? road).length) continue;
     front.joins[key] = k;
     Object.assign(t, freePlace(f, k, front.ours.filter(w => w.hp > 0 && w.stretch === k)), { stretch: k, along: undefined, reloadAt: s.time });
     oursOn[k]!++;
