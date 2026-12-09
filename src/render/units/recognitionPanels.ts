@@ -7,7 +7,7 @@
  * - **an empty prepared position**: a panel pegged across its entrance, between the marker stakes, so the spot is found
  *   from 1,500 m on any ground (the fresh-earth scrape alone vanishes on ploughed fields); once a vehicle fills it the
  *   panel is gone from the ground;
- * - **our vehicles**: the panel on the deck, the friend mark when a vehicle is a few pixels: a pink chip, where the
+ * - **our vehicles**: the panel on the deck, kept small (the hull reads as a tank first): a pink chip, where the
  *   enemy's is a red pin standing up (colour and shape both differ).
  *
  * A panel is a thing, not a rectangle: cloth sagging between its four pegs, a fold across it, a little of its own light
@@ -28,14 +28,16 @@ const PANEL = { length: 2.7, width: 0.9 } as const;
 const CERISE = [0.62, 0.0, 0.14] as const, GLOW = 0.22, PEG = [0.06, 0.05, 0.04] as const;
 /** The least length on the screen, px, of a panel at an empty position and on a deck; the metres a pixel covers beyond
  * which they grow no more (as commandPost.ts). */
-const SPOT_PX = 44, DECK_PX = 20, FAR_M_PX = 0.95;
+const SPOT_PX = 44, DECK_PX = 9, FAR_M_PX = 0.95;
 /** How far behind a position's middle its entrance is, m (the pad's half length, 4.6, and a step, at the 1.5 × life
  * the position is drawn at: assets/positions/prepared/README.md, preparedPositions.ts); a deck's height over a vehicle's
  * ground, per metre of its body radius, for a model without its own place for the panel. */
 const ENTRANCE = 8.4, DECK_PER_BODY = 0.8;
-/** A deck panel's least length over its vehicle's (the vehicles stand at 1.5 × life: the panel at life size was lost on
- * the deck), as lookUnits.ts draws a vehicle 1.75 m long per metre of body radius. */
-const DECK_SHARE = 0.3, LENGTH_PER_BODY = 1.75;
+/** A deck panel's most length over its vehicle's (the lead's ruling for the moving front, logged for the owner: "at
+ * battle range the hull must read as a tank first"; a panel kept to 30 % of the hull and 20 px hid the M1 in a line of
+ * fifteen, a blue-and-pink blob by the T-72s: the blue rim, lookUnits.ts, and the held ground's tint carry ours), as
+ * lookUnits.ts draws a vehicle 1.75 m long per metre of body radius. */
+const DECK_SHARE = 0.15, LENGTH_PER_BODY = 1.75;
 /** The most panels. */
 const MAX = 256;
 
@@ -86,9 +88,10 @@ export function createRecognitionPanels(scene: THREE.Scene, surfaceAt: HeightFn)
   mesh.count = 0;
   scene.add(mesh);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  /** Lays panel `n` at (x, y, z) along `heading` (rad, clockwise from north), its least length `px` on the screen. */
-  const lay = (n: number, x: number, y: number, z: number, heading: number, px: number, metresPerPx: number, least = 1) => {
-    const k = Math.max(least, (px * Math.min(metresPerPx, FAR_M_PX)) / PANEL.length);
+  /** Lays panel `n` at (x, y, z) along `heading` (rad, clockwise from north), its least length `px` on the screen (and
+   * life size), at most `most` × life size. */
+  const lay = (n: number, x: number, y: number, z: number, heading: number, px: number, metresPerPx: number, most = Infinity) => {
+    const k = Math.min(most, Math.max(1, (px * Math.min(metresPerPx, FAR_M_PX)) / PANEL.length));
     // (+X along the panel: turned to lie across a heading.)
     q.setFromAxisAngle(up, -heading);
     mesh.setMatrixAt(n, m.compose(p.set(x, z, -y), q, s.setScalar(k)));
