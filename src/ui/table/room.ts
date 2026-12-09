@@ -36,8 +36,6 @@ const TOP_M = { w: 160, d: 90 } as const;
 const DARK = { color: 0x07080a, fogFrom: 9, fogTo: 30 } as const;
 /** The width of the seam a sand map rises through, m. */
 const SEAM_M = 0.012;
-/** How far the lamp sways either way along the table, m. */
-const SWAY_M = 0.023;
 
 /** The unlock's beat, s from its start: the seal cracks off and lands, the print's grey lifts, the string is pulled
  * away, the label is inked, the end. (Its names are the sound's cues: src/audio/unlock.ts.) */
@@ -65,7 +63,7 @@ export interface Room {
   /** How far the room has gone from the chooser toward a table, `t` (0 the bare chooser, 1 over a table; the trip's
    * progress): the title's cut-out leaves by it. */
   away(t: number): void;
-  /** Moves what moves at time `t`, s (the lamp's sway, the title's cut-out, a refusal's shake, an unlocking). */
+  /** Moves what moves at time `t`, s (the title's cut-out, a refusal's shake, an unlocking). */
   update(t: number): void;
   /** When the title's last arrival started, s (null: none yet). */
   titleFromS(): number | null;
@@ -146,7 +144,7 @@ function roomOf(scene: THREE.Scene, lit: Lit, dossiers: readonly Dossier[], plac
     away(t) { gone = Math.min(1, Math.max(0, t)); },
     titleFromS: () => lit.motion.fromS(),
     update(t) {
-      lit.lamp.position.x = Math.sin(t * 1.1) * SWAY_M;
+      // (The lamp hangs still: its sway moved every shadow and read as the camera bobbing. The owner, 2026-12-09.)
       const f = lit.motion.at(t, gone), look = titleLook(f);
       lit.title.set(f, look.sharpness, look.dark);
       for (const d of dossiers) d.update(t);
