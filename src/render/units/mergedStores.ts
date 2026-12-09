@@ -8,10 +8,13 @@
  * the muzzle flash; anything `hiddenByDefault`), and blended glass (a canopy: its own pass). The store nodes stay
  * where they were, empty, so what reads them (their weapon and round) is unchanged.
  *
+ * The shelf's desk models (src/ui/shelf) draw theirs the same way, each store scaled about its own origin by its entry
+ * in an array (0 hides it; its pop as it is seated in a rearm grows it): `pivots` keeps each vertex's store origin.
+ *
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { attribute, exp2, float, floor, mod, positionLocal, uniform, vec3 } from 'three/tsl';
+import { attribute, exp2, float, floor, int, mod, positionLocal, uniform, uniformArray, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** The most stores one level's mask holds (a float's exact bits: 2^24). */
@@ -60,19 +63,24 @@ function asFloats(geometry: THREE.BufferGeometry): void {
 
 /** Level `level`'s still parts and stores merged by material (its matrices as they stand: fold the gear first), the
  * merged meshes added to it and the parts' meshes taken off their nodes. `stores` are the store nodes in their order
- * (their index is their bit). Returns the merged meshes. */
-export function mergeLevel(level: THREE.Object3D, stores: readonly THREE.Object3D[], isFlash: (m: THREE.Material) => boolean): MergedLevel {
+ * (their index is their bit); `apart` more parts kept as they are, with all under them (what moves); `pivots` each
+ * vertex's store origin kept (`storePivot`, for scaledMaterial); `storesOnly` the stores alone merged (the rest left as
+ * it is: the shelf's, already merged by stillMerge.ts). Returns the merged meshes. */
+export function mergeLevel(level: THREE.Object3D, stores: readonly THREE.Object3D[], isFlash: (m: THREE.Material) => boolean, apart: readonly THREE.Object3D[] = [], pivots = false, storesOnly = false): MergedLevel {
   level.updateMatrixWorld(true);
   const toLevel = new THREE.Matrix4().copy(level.matrixWorld).invert(), groups = new Map<THREE.Material, { geometry: THREE.BufferGeometry; source: THREE.Mesh }[]>();
   const storeOf = (o: THREE.Object3D): number => { for (let q: THREE.Object3D | null = o; q && q !== level; q = q.parent) { const k = stores.indexOf(q); if (k >= 0) return k; } return -1; };
+  const pivotOf = stores.map(st => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().multiplyMatrices(toLevel, st.matrixWorld)));
   const walk = (o: THREE.Object3D) => {
-    if (keptApart(o, isFlash)) return;
+    if (keptApart(o, isFlash) || apart.includes(o)) return;
     const m = o as THREE.Mesh;
     if (m.isMesh && !Array.isArray(m.material) && !(m as THREE.SkinnedMesh).isSkinnedMesh && !(m as THREE.InstancedMesh).isInstancedMesh) {
       const k = storeOf(m);
-      if (k < MOST_STORES) {
+      if (k < MOST_STORES && !(storesOnly && k < 0)) {
         const g = m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(toLevel, m.matrixWorld));
         g.setAttribute('storeIndex', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(k + 1), 1));
+        // (Its store's origin in the level's frame, where its scale grows it from: none for the airframe.)
+        if (pivots) { const at = k >= 0 ? pivotOf[k]! : new THREE.Vector3(), n = g.getAttribute('position').count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) at.toArray(a, i * 3); g.setAttribute('storePivot', new THREE.Float32BufferAttribute(a, 3)); }
         const list = groups.get(m.material) ?? [];
         list.push({ geometry: g, source: m });
         groups.set(m.material, list);
@@ -126,4 +134,23 @@ export function maskedMaterial(shared: THREE.Material): { material: THREE.Materi
   const base = (shared as THREE.MeshStandardNodeMaterial).positionNode ?? positionLocal;
   material.positionNode = shown.select(base, vec3(0, 0, 0));
   return { material, mask };
+}
+
+/** A merged mesh's material made a desk model's own (from `shared`), its stores scaled each about its own origin by its
+ * entry of `scales` (0 hides it, 1 its rest, more its pop as it is seated; every store at rest at first). Needs the
+ * mesh merged with `pivots`. */
+export function scaledMaterial(shared: THREE.Material): { material: THREE.Material; scales: number[] } {
+  const material = shared.clone() as THREE.MeshStandardNodeMaterial, scales = new Array<number>(MOST_STORES).fill(1), table = uniformArray(scales, 'float');
+  const k = attribute<'float'>('storeIndex', 'float'), pivot = attribute<'vec3'>('storePivot', 'vec3');
+  const base = ((shared as THREE.MeshStandardNodeMaterial).positionNode ?? positionLocal) as THREE.Node<'vec3'>;
+  // (The airframe, 0, as it is; a store k + 1 about its origin by its scale.)
+  const scale = table.element(int(k.sub(1).max(0))) as unknown as THREE.Node<'float'>;
+  material.positionNode = k.lessThan(0.5).select(base, pivot.add(base.sub(pivot).mul(scale)));
+  return { material, scales };
+}
+
+/** Stores `stores` (their nodes, as the shelf shows and pops them) written into `scales` (scaledMaterial's): a hidden
+ * store 0, a shown one its scale over its rest (`userData.rest`, its scale when made: 1 at rest, more while it pops). */
+export function scalesOf(stores: readonly THREE.Object3D[], scales: number[]): void {
+  stores.forEach((o, j) => { if (j < scales.length) scales[j] = o.visible ? o.scale.x / ((o.userData.rest as THREE.Vector3 | undefined)?.x || 1) : 0; });
 }

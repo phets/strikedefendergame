@@ -14,12 +14,16 @@ import { storesShown, type RearmView } from '../../rules/rearm';
 import { emitStrike } from '../../contract/events';
 import { aimParts, spinParts, type Moving } from './unitParts';
 import { fireFor, glowFor, smokeFor, trailFor, V, type Fire } from './shelfFx';
+import { scalesOf } from '../../render/units/mergedStores';
 
 /** What one stand shows: its unit's model (loaded), its stores (shown back one by one), its smoke trails and the model's
  * smoke points they rise from (3D Models' `smoke_N` nodes, #269; none: one trail over the seat), its scorch's damage
  * (src/ui/shelf/scorch.ts; none for a gun); its look's key (`ringKey`, all a change of which draws the whole shelf again)
  * and its ring's fill in steps (`fillStep`, drawn by the rings' own pass: shelfDraw.ts). */
-export interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[]; smoke: THREE.Group[]; points: THREE.Object3D[]; paint: ShelfPaint | null; isGun: boolean; ringKey: string; fillStep: number; firstIn: number; isBuilt: boolean; parts: Moving; trail: THREE.Group; glow: THREE.Sprite[]; fire: Fire; m: Moment }
+export interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[];
+  /** Its stores' scales as its merged meshes draw them (src/render/units/mergedStores.ts scaledMaterial: 0 hidden), one
+   * array a merged mesh, its entries the stores' order; none for a model drawn unmerged (a gun's). */
+  storeScales: number[][]; smoke: THREE.Group[]; points: THREE.Object3D[]; paint: ShelfPaint | null; isGun: boolean; ringKey: string; fillStep: number; firstIn: number; isBuilt: boolean; parts: Moving; trail: THREE.Group; glow: THREE.Sprite[]; fire: Fire; m: Moment }
 
 /** A stand's moments, from the panels' model frame by frame: whether its unit was seen and on it, its flight off or
  * back and when it began, the picked hold's and the gun's aim's share, how low it sits, when it last fired and came
@@ -64,6 +68,8 @@ export function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t:
   noticeFlight(s, onStand, lost, now);
   const n = t ? storesShown(t, s.stores.length) : Math.ceil(stored * s.stores.length), isReload = kind === 'reload' || m.wasReload;
   let isMoving = s.isGun ? pops(m, p.shells, shells, lost, isReload, now) : pops(m, s.stores, n, lost, isReload, now);
+  // (The merged stores drawn as their nodes stand: hidden at 0, each its pop's scale over its rest.)
+  for (const scales of s.storeScales) scalesOf(s.stores, scales);
   if (s.isGun) s.stores.forEach((o, j) => { o.visible = j < n; });
   // (Reloading: low and dim, easing there once it has landed; ready again: the stand's flash, the lift.)
   if (m.flight) m.low = 0;
