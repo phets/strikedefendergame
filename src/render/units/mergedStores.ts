@@ -18,7 +18,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const MOST_STORES = 24;
 
 /** A store's bit in a mask (k from 0). */
-export const storeBit = (k: number): number => 2 ** k;
+const storeBit = (k: number): number => 2 ** k;
 
 /** The mask showing stores `shown` (their indices, from 0). */
 export function maskOf(shown: Iterable<number>): number {
@@ -36,7 +36,7 @@ export function isShown(mask: number, k: number): boolean {
 export const allShown = (count: number): number => storeBit(Math.min(count, MOST_STORES)) - 1;
 
 /** One level's merged meshes, each on its material (the source's, shared by the kind). */
-export interface MergedLevel { meshes: THREE.Mesh[] }
+interface MergedLevel { meshes: THREE.Mesh[] }
 
 /** Whether `o` is kept apart from the merge (moving, shown on its own, or blended), with all under it. */
 const keptApart = (o: THREE.Object3D, isFlash: (m: THREE.Material) => boolean): boolean => {
