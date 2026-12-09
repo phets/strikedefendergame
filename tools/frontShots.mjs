@@ -13,6 +13,11 @@
  * columns kept off it, so our tanks flow through the gap, stand out as a bulge under fire from beside, and stretch
  * 0's group, cut off, gives up if it still stands (about 3 minutes of battle; the end is the rules' tests').
  *
+ * With `MISSION=<id>` it opens that front mission instead of front-1 (its middle stretch the one looked at); with
+ * `PLAY=walk` it plays any front mission for three minutes as a player would look at it (the build plan 2's
+ * try-outs): the lines at the start, our platoon and the enemy's column on their roads and leaving them, the fight
+ * close up and from above, the HOG called on a column's lead now and then.
+ *
  *   node tools/frontShots.mjs <out folder> [query, e.g. rung=4]
  *
  * @module
@@ -21,7 +26,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, launchBrowser, startVite } from './lib/lookPage.mjs';
 
-const out = process.argv[2], query = process.argv[3] ?? '';
+const out = process.argv[2], query = process.argv[3] ?? '', MISSION = process.env.MISSION ?? 'front-1';
 if (!out) throw new Error('frontShots: node tools/frontShots.mjs <out folder> [query]');
 mkdirSync(out, { recursive: true });
 const { server, origin } = await startVite();
@@ -33,7 +38,7 @@ try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', e => { report.errors.push(String(e)); console.error(`frontShots: page error: ${e}`); code = 1; });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) { report.errors.push(m.text().slice(0, 400)); console.error(`frontShots: ${m.text().slice(0, 400)}`); } });
-  await page.goto(`${origin}look/game.html?mission=front-1${query ? `&${query}` : ''}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?mission=${MISSION}${query ? `&${query}` : ''}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30 && !!window.__strike.front(), null, { timeout: 300000 });
   const home = await page.evaluate(() => window.__strike.front());
   /** A shot named `name` once the battle's clock is past `at` s: from the opening camera, or `dist` m over the tank
@@ -41,9 +46,9 @@ try {
   const shot = async (name, at, pick, dist = 300) => {
     await page.waitForFunction(t => window.__strike.time() >= t, at, { timeout: 240000, polling: 100 });
     const front = await page.evaluate(() => window.__strike.front());
-    const tank = pick ? front.tanks.find(pick) : null, mid = home.stretches[2];
-    if (pick) await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), tank ? [tank.x, tank.y, dist] : [(mid.mid.x + mid.ahead.x) / 2, mid.mid.y, dist]);
-    else await page.evaluate(([x, y]) => window.__strike.lookAtPoint(x, y, 1500), [(mid.mid.x + mid.ahead.x) / 2, mid.mid.y]);
+    const tank = pick ? front.tanks.find(pick) : null, mid = home.stretches[Math.floor(home.stretches.length / 2)];
+    if (pick) await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), tank ? [tank.x, tank.y, dist] : [(mid.mid.x + (mid.ahead ?? mid.mid).x) / 2, mid.mid.y, dist]);
+    else await page.evaluate(([x, y]) => window.__strike.lookAtPoint(x, y, 1500), [(mid.mid.x + (mid.ahead ?? mid.mid).x) / 2, mid.mid.y]);
     await page.waitForTimeout(700);
     await page.screenshot({ path: join(out, `${name}.png`) });
     const row = { name, time: await page.evaluate(() => window.__strike.time()), on: tank?.id ?? null, ours: front.ours, theirs: front.theirs, gaveUp: front.gaveUp, lines: front.stretches.map(q => Math.round(q.line)), flows: front.stretches.map(q => q.flow) };
@@ -80,6 +85,25 @@ try {
     await playOn(180, 5, openGap, q => q.front.gaveUp > 0);
     await shot('s04-gave-up', 0, t => t.id.startsWith('f0-'), 300);
     await shot('s06-overview-after', 0);
+    throw Object.assign(new Error('played'), { isPlayed: true });
+  }
+  if (process.env.PLAY === 'walk') {
+    const onRoad = t => t.hp > 0 && t.isOnRoad, call = () => page.evaluate(() => window.__strike.front().onRoad > 0 && window.__strike.strikeLead('hog'));
+    await shot('w00-overview', 2);
+    await shot('w01-lines-close', 4, t => t.side === 'ours', 380);
+    await shot('w02-their-line-close', 8, t => t.side === 'theirs', 260);
+    await shot('w03-firing', 25, t => t.side === 'ours' && t.hp > 0, 240);
+    await shot('w04-column-on-road', 55, t => t.side === 'theirs' && onRoad(t), 300);
+    console.log(`frontShots: the HOG called on the column's lead ${await call()}`);
+    await shot('w05-column-leaving', 70, t => t.side === 'theirs' && t.isMoving && t.hp > 0 && !t.isOnRoad, 300);
+    await shot('w06-overview', 80);
+    await shot('w07-platoon-on-road', 92, t => t.side === 'ours' && onRoad(t), 300);
+    await shot('w08-platoon-joining', 104, t => t.side === 'ours' && t.id.startsWith('p') && t.hp > 0, 300);
+    await shot('w09-overview', 120);
+    console.log(`frontShots: the HOG called on the column's lead ${await call()}`);
+    await shot('w10-fight-close', 140, t => t.side === 'theirs' && t.hp > 0 && !t.isOnRoad, 260);
+    await shot('w11-wreck', 160, t => t.hp <= 0, 200);
+    await shot('w12-overview', 180);
     throw Object.assign(new Error('played'), { isPlayed: true });
   }
   await shot('00-overview', 2);

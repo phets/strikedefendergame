@@ -1,0 +1,143 @@
+{
+  "id": "front-2",
+  "name": "FRONT: SPIT",
+  "seed": 22,
+  "look": {
+    "hour": 9,
+    "weather": "clear",
+    "camera": {
+      "at": [
+        1240,
+        2470
+      ],
+      "dist": 1200
+    }
+  },
+  "position": {
+    "x": 935,
+    "y": 2420,
+    "hold": 240
+  },
+  "entries": {
+    "east": [
+      1516.7,
+      2087
+    ]
+  },
+  "front": {
+    "from": [
+      1030,
+      2520
+    ],
+    "to": [
+      1440,
+      2429
+    ],
+    "stretches": 3,
+    "width": 70,
+    "ours": {
+      "type": "m1",
+      "each": 2,
+      "at": 105,
+      "entry": [
+        836,
+        2301
+      ],
+      "arrive": {
+        "first": 80,
+        "every": 240,
+        "tanks": 2
+      }
+    },
+    "theirs": {
+      "type": "t72",
+      "each": 2,
+      "gap": 120,
+      "with": [
+        {
+          "type": "zsu234",
+          "stretch": 1,
+          "behind": 50
+        }
+      ]
+    },
+    "join": {
+      "choose": 300,
+      "leave": 60
+    }
+  },
+  "waves": {
+    "first": 40,
+    "every": 75,
+    "early": 0,
+    "list": [
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72"
+        ],
+        "before": 110
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      }
+    ],
+    "bonus": 0,
+    "bonusGrowth": 0,
+    "growth": [
+      "t72"
+    ],
+    "growthEvery": 1
+  },
+  "economy": {
+    "start": 200
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [],
+  "stars": [
+    {
+      "is": "within",
+      "t": 420
+    },
+    {
+      "is": "cleanHands"
+    }
+  ],
+  "pay": {
+    "win": 0,
+    "star": 0
+  },
+  "voice": "pending",
+  "spoken": {
+    "east": "along the beach road from the border"
+  },
+  "spokenAt": {
+    "main": "the dunes"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "front-luebeck",
+  "name": "THE FRONT",
+  "area": "luebeck-1985",
+  "patch": "patch-travemuende",
+  "year": 1985,
+  "missions": [
+    "front-2"
+  ],
+  "pay": {
+    "win": 0,
+    "star": 0,
+    "killShare": 0,
+    "unspentShare": 0
+  }
+}

@@ -128,6 +128,23 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - **Its stars** are `within` (speed) and `cleanHands`; its win view counts stretches at the far edge; its HUD
     model counts no wave (`hudModel` `wave`, `beaten` and `inPlay` are empty on a front).
   - **For the marks:** `frontViewOf`, `turnOf(s, wave)`, `FrontState.gaveUp`.
+  - **Four files** (#562): `front.ts` (the state, the step, the stretches' moves, the view), `frontFrame.ts` (the
+    mission's figures, the strip's frame: the rules reach the ground only through it), `frontArrive.ts` (platoons,
+    the stretch a column chooses, its place), `frontFire.ts` (the aim, the shots, our own calls' hurt).
+  - **The lines' start is the mission's** (the build plan 2's A1; `FrontPlan`): `ours.at` and each side's `each` a
+    number or one a stretch (0: an empty side); `theirs.with`, the vehicles that stand with the enemy's line or
+    `behind` it (its anti-aircraft guns; they follow the line and are not counted as tanks); `ours.entry`, a road
+    point our platoons come by (their road is made at the start, `FrontSpec.road`; the enemy's first route
+    backwards without it); a stretch whose ground is sea or lake where a line would stand is closed there (no tank
+    placed, no arrival, the strip's edge to its neighbours; the view's `closed`). A line that moves into water is
+    not stopped yet (A7).
+  - **`front-2`** (`?mission=front-2`): SPIT as an advance, on the dunes and beach north of the Priwall's houses (the
+    only open ground of the patch), 420 m long, three stretches of 70 m, two tanks a side on each, our line a
+    quarter in; it ends short of the row of houses along the beach road. A trial chapter an area: its file is
+    `src/missions/front-luebeck/` (a chapter has one area).
+  - **A joining tank keeps to its road past a house:** it leaves `join.leave` m short of its line, or, while one
+    of the battle's buildings stands in its straight way to its stretch's middle, where none does (`join.leave` m
+    past its line at the latest). It still drives straight from there: no way is found round a house.
   - **Its pace** (tuned for the owner's first play, 2026-12-09): a shot does 8 every 5 s and a standing tank takes
     0.2 of it, so nobody is lost in the first minute; our platoons start 1,000 m along their road
     (`ours.arrive.ahead`) and the first is in the line near 107 s; the columns are 3, 3, 4 and 4, then two tanks

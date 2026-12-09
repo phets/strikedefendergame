@@ -34,6 +34,11 @@
  *     its vehicles is paid as knocked out and listed in `gaveUp`;
  *   - the line straightens: a stretch of ours `wait` m ahead of all its neighbours waits; one `behind` m behind a
  *     neighbour goes forward `hurry` times as fast.
+ * - **The start is the mission's** (the build plan 2's A1): where our line stands on each stretch and how many tanks
+ *   each side has on it (a side may stand empty), the enemy's vehicles that stand with its line or behind it (its
+ *   anti-aircraft guns), and our platoons' own road. A stretch whose ground is sea or lake where a line would stand
+ *   is closed there: no tank is placed on it, no arrival joins it, and to the stretches beside it it is the strip's
+ *   edge (`FrontView` `closed`; a stretch no enemy faces has no `ahead`).
  * - **The end:** won when every stretch is at the far edge (`isFrontWon`); the enemy's tanks on a stretch pushed
  *   back onto our edge wear the position's hold as if inside it (`frontInside`).
  *
@@ -53,7 +58,7 @@ import type { Battle, Vehicle } from './state';
 import { LAND } from '../area/area';
 import { joinFront, sendPlatoon, theirDepth } from './frontArrive';
 import { aimStretches, fireFront } from './frontFire';
-import { frameOf, LAND_STEP_M, leftOf, pointOf, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
+import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
 // (The tests read these two from here, as before the rules were split.)
 export { turnOf } from './frontArrive';
@@ -73,10 +78,13 @@ export interface FrontTank { id: string; x: number; y: number; heading: number; 
  * game time, s: the white cloth's place). Plain data: a forecast's copy of the battle copies it whole. */
 export interface FrontState { line: number[]; flow: (1 | 0 | -1)[]; ours: FrontTank[]; joins: Record<string, number>; platoons: number; nextPlatoon: number; gaveUp: { id: string; x: number; y: number; t: number }[] }
 
-/** What the picture reads of the front: the outline of the ground we hold (from our edge to our line, stretch by
- * stretch), and for each stretch its line's two ends and middle, the point a gap ahead of the middle (where the enemy
- * stands), and which way it flows (1 forward, 0 standing, -1 back). */
-interface FrontView { held: XY[]; stretches: { a: XY; b: XY; mid: XY; ahead: XY; flow: 1 | 0 | -1 }[] }
+/** What the picture reads of the front (the marks' shape, src/ui/frontMarks.ts): the outline of the ground we hold
+ * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
+ * a strip, whose edge is `held`'s two ends); and for each stretch, left to right, its line's two ends and middle, the
+ * point a gap ahead of the middle (where the enemy stands; absent when no enemy faces the stretch), which way it
+ * flows (1 forward, 0 standing, -1 back), and `closed` when water closes it where its line stands (the strip's edge
+ * to its neighbours: no line across it). */
+interface FrontView { held: XY[]; edge?: XY[]; stretches: { a: XY; b: XY; mid: XY; ahead?: XY; flow: 1 | 0 | -1; closed?: boolean }[] }
 
 /** How far along its line a tank may be put at the start to stand clear, m, and the step of the search, m. */
 const NUDGE_MAX_M = 60, NUDGE_STEP_M = 6;
@@ -127,21 +135,30 @@ function firstShot(f: FrontSpec, k: number, j: number, each: number, isOurs: boo
 /** The two lines of table `b`'s front at a battle's start, on its `routes`: our tanks in the front's state, and the
  * enemy's as vehicles for the battle's list (standing `at` their places, facing ours, of no wave, their road the first
  * route's end so no column queues behind them). Each stretch's tanks stand in line abreast across it, each moved
- * along its line off the roads and the houses. */
+ * along its line off the roads and the houses; none on a stretch closed by water where its line stands. The enemy's
+ * `with` vehicles (`g<n>`) stand at their stretch's middle, each as far behind the line as the mission says. */
 export function newFront(b: Balance, routes: readonly Route[]): { front: FrontState; theirs: Vehicle[] } {
   const f = b.front!, q = frameOf(f), room: Room = { routes, structures: b.structures ?? [], clear: f.clear, body: b.column.body };
-  const front: FrontState = { line: Array.from({ length: f.stretches }, () => f.ours.at), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [] };
+  const front: FrontState = { line: Array.from({ length: f.stretches }, (_, k) => onStretch(f.ours.at, k)), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [] };
   const theirs: Vehicle[] = [], along = routes[0]?.length ?? 0, back = q.heading + Math.PI;
   for (let k = 0; k < f.stretches; k++) {
-    for (let j = 0; j < f.ours.each; j++) {
-      const across = standAcross(room, f, f.ours.at, leftOf(f, k) + ((j + 0.5) * f.width) / f.ours.each), p = pointOf(f, f.ours.at, across);
-      front.ours.push({ id: `o${k}-${j}`, x: p.x, y: p.y, heading: q.heading, hp: b.types[f.ours.type]?.hp ?? 100, reloadAt: firstShot(f, k, j, f.ours.each, true), stretch: k, across, behind: 0, isMoving: false, hurtByOwn: false });
+    const at = front.line[k]!, depth = Math.min(q.length, at + f.theirs.gap);
+    const ours = isWaterAt(f, k, at) ? 0 : onStretch(f.ours.each, k), each = isWaterAt(f, k, depth) ? 0 : onStretch(f.theirs.each, k);
+    for (let j = 0; j < ours; j++) {
+      const across = standAcross(room, f, at, leftOf(f, k) + ((j + 0.5) * f.width) / ours), p = pointOf(f, at, across);
+      front.ours.push({ id: `o${k}-${j}`, x: p.x, y: p.y, heading: q.heading, hp: b.types[f.ours.type]?.hp ?? 100, reloadAt: firstShot(f, k, j, ours, true), stretch: k, across, behind: 0, isMoving: false, hurtByOwn: false });
     }
-    for (let j = 0; j < f.theirs.each; j++) {
-      const depth = f.ours.at + f.theirs.gap, across = standAcross(room, f, depth, leftOf(f, k) + ((j + 0.5) * f.width) / f.theirs.each);
-      theirs.push({ id: `f${k}-${j}`, type: f.theirs.type, route: 0, slot: j, along, hp: b.types[f.theirs.type]?.hp ?? 100, reloadAt: firstShot(f, k, j, f.theirs.each, false), wave: -1, at: pointOf(f, depth, across), facing: back, stretch: k, across, behind: 0 });
+    for (let j = 0; j < each; j++) {
+      const across = standAcross(room, f, depth, leftOf(f, k) + ((j + 0.5) * f.width) / each);
+      theirs.push({ id: `f${k}-${j}`, type: f.theirs.type, route: 0, slot: j, along, hp: b.types[f.theirs.type]?.hp ?? 100, reloadAt: firstShot(f, k, j, each, false), wave: -1, at: pointOf(f, depth, across), facing: back, stretch: k, across, behind: 0 });
     }
   }
+  (f.theirs.with ?? []).forEach((w, n) => {
+    const k = w.stretch, depth = Math.min(q.length, front.line[k]! + f.theirs.gap + w.behind);
+    if (isWaterAt(f, k, depth)) return;
+    const across = standAcross(room, f, depth, leftOf(f, k) + f.width / 2);
+    theirs.push({ id: `g${n}`, type: w.type, route: 0, slot: 0, along, hp: b.types[w.type]?.hp ?? 100, reloadAt: 0, wave: -1, at: pointOf(f, depth, across), facing: back, stretch: k, across, behind: w.behind });
+  });
   return { front, theirs };
 }
 
@@ -196,12 +213,13 @@ function countTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
  * line is past the further forward of them, m (under 0: behind one); `flanked` and `closed`, on how many sides our
  * tanks on the neighbour stretch stand `flank` m, and `gap` m (level with the enemy's own line), past its line;
  * `sides`, how many neighbours it has; `beside`, the furthest forward it may stand without passing a neighbour's
- * enemy tanks (their own line; Infinity with none). Written into BESIDE. */
-function besideOf(n: number, k: number, flank: number, gap: number): typeof BESIDE {
-  const was = WAS[k]!;
+ * enemy tanks (their own line; Infinity with none). A neighbour closed by water beside this stretch's line is no
+ * neighbour: the strip's edge. Written into BESIDE. */
+function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof BESIDE {
+  const was = WAS[k]!, n = f.stretches;
   BESIDE.ahead = Infinity; BESIDE.flanked = 0; BESIDE.closed = 0; BESIDE.sides = 0; BESIDE.beside = Infinity;
   for (let j = k - 1; j <= k + 1; j += 2) {
-    if (j < 0 || j >= n) continue;
+    if (j < 0 || j >= n || isWaterAt(f, j, was)) continue;
     const lead = was - WAS[j]!;
     BESIDE.sides++;
     BESIDE.ahead = Math.min(BESIDE.ahead, lead);
@@ -221,7 +239,7 @@ function moveFront(f: FrontSpec, q: Frame, front: FrontState): void {
   const n = f.stretches, top = q.length - f.won, most = f.move.max, free = f.move.free, shape = f.shape;
   for (let k = 0; k < n; k++) WAS[k] = front.line[k]!;
   for (let k = 0; k < n; k++) {
-    const ours = OURS[k]!, theirs = THEIRS[k]!, was = WAS[k]!, at = besideOf(n, k, shape.flank, f.theirs.gap);
+    const ours = OURS[k]!, theirs = THEIRS[k]!, was = WAS[k]!, at = besideOf(f, k, shape.flank, f.theirs.gap);
     let speed: number;
     if (!ours && !theirs) {
       // Nobody's: drawn level with its neighbours.
@@ -328,7 +346,8 @@ export function frontViewOf(s: Battle): FrontView | null {
   const stretches = state.line.map((depth, k) => {
     const left = leftOf(f, k), a = pointOf(f, depth, left), b = pointOf(f, depth, left + f.width);
     held.push(a, b);
-    return { a, b, mid: pointOf(f, depth, left + f.width / 2), ahead: pointOf(f, depth + f.theirs.gap, left + f.width / 2), flow: state.flow[k] ?? 0 };
+    const isFaced = s.vehicles.some(v => v.hp > 0 && v.stretch === k && !!v.at);
+    return { a, b, mid: pointOf(f, depth, left + f.width / 2), ...(isFaced ? { ahead: pointOf(f, depth + f.theirs.gap, left + f.width / 2) } : {}), flow: state.flow[k] ?? 0, ...(isWaterAt(f, k, depth) ? { closed: true } : {}) };
   });
   held.push(pointOf(f, 0, q.width / 2));
   return { held, stretches };

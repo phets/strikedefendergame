@@ -79,8 +79,17 @@ function checkMissionDam(out: Problems, v: unknown, entries: ReadonlySet<string>
   for (const k of ['closes', 'opens']) if (checkString(out, `dam.${k}`, d[k]) && !entries.has(String(d[k]))) out.push(`dam.${k}: no entry ${String(d[k])}`);
 }
 
-/** Notes the problems of a mission's front (`v`, optional; src/rules/front.ts FrontSpec): its axis, its stretches, the
- * two lines and our platoons' schedule (the rules' numbers it may set are checked with the table's,
+/** Notes the problems of a line's figure `v` at `path`: one number for every stretch, or one a stretch (`n` of them),
+ * none under 0. */
+function checkPerStretch(out: Problems, path: string, v: unknown, n: number): void {
+  if (!Array.isArray(v)) { checkNumber(out, path, v, 0); return; }
+  if (v.length !== n) out.push(`${path}: ${v.length} figures for ${n} stretches`);
+  v.forEach((x, k) => checkNumber(out, `${path}[${k}]`, x, 0));
+}
+
+/** Notes the problems of a mission's front (`v`, optional; src/rules/frontFrame.ts FrontPlan): its axis, its
+ * stretches, the two lines (each one's figures a number or one a stretch), the enemy's vehicles that stand with its
+ * line, our platoons' entry and their schedule (the rules' numbers it may set are checked with the table's,
  * src/rules/spec.ts). */
 function checkMissionFront(out: Problems, v: unknown): void {
   const f = checkObject(out, 'front', v, true);
@@ -88,20 +97,30 @@ function checkMissionFront(out: Problems, v: unknown): void {
   for (const k of ['from', 'to']) checkPoint(out, `front.${k}`, f[k]);
   checkNumber(out, 'front.stretches', f.stretches, 1);
   checkNumber(out, 'front.width', f.width, Number.MIN_VALUE);
-  const arrive = checkObject(out, 'front.ours.arrive', fieldsOf(f.ours)?.arrive, true);
+  const arrive = checkObject(out, 'front.ours.arrive', fieldsOf(f.ours)?.arrive, true), n = Number(f.stretches);
   if (arrive) {
     checkNumber(out, 'front.ours.arrive.first', arrive.first, 0);
     checkNumber(out, 'front.ours.arrive.every', arrive.every, Number.MIN_VALUE);
     checkNumber(out, 'front.ours.arrive.tanks', arrive.tanks, 1);
     checkNumber(out, 'front.ours.arrive.ahead', arrive.ahead, 0, Infinity, true);
   }
-  for (const [side, far] of [['ours', 'at'], ['theirs', 'gap']] as const) {
+  for (const side of ['ours', 'theirs'] as const) {
     const line = checkObject(out, `front.${side}`, f[side]);
     if (!line) continue;
     checkString(out, `front.${side}.type`, line.type);
-    checkNumber(out, `front.${side}.each`, line.each, 1);
-    checkNumber(out, `front.${side}.${far}`, line[far], 0);
+    checkPerStretch(out, `front.${side}.each`, line.each, n);
+    if (side === 'ours') checkPerStretch(out, 'front.ours.at', line.at, n);
+    else checkNumber(out, 'front.theirs.gap', line.gap, 0);
   }
+  const entry = fieldsOf(f.ours)?.entry;
+  if (entry !== undefined) checkPoint(out, 'front.ours.entry', entry);
+  checkArray(out, 'front.theirs.with', fieldsOf(f.theirs)?.with, true).forEach((w, k) => {
+    const row = checkObject(out, `front.theirs.with[${k}]`, w);
+    if (!row) return;
+    checkString(out, `front.theirs.with[${k}].type`, row.type);
+    if (checkNumber(out, `front.theirs.with[${k}].stretch`, row.stretch, 0, n - 1) && !Number.isInteger(row.stretch)) out.push(`front.theirs.with[${k}].stretch: not a whole number`);
+    checkNumber(out, `front.theirs.with[${k}].behind`, row.behind, 0);
+  });
 }
 
 /** Mission file `json` (at `path`, for the problems' message) read and checked. */

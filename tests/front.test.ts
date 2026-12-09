@@ -35,7 +35,8 @@ import { runFor, STEPS_PER_SECOND } from './support/battle';
 const B = balance as unknown as Balance, DIR = 'areas/pointalpha-1985';
 const graph = roadGraph(JSON.parse(readFileSync(`${DIR}/network.json`, 'utf8')).roads);
 const area = makeArea(JSON.parse(readFileSync(`${DIR}/ground.json`, 'utf8')) as AreaFile, gunzipSync(readFileSync(`${DIR}/ground.bin`)));
-const m = MISSIONS['front-1']!, f = missionBalance(B, m).front!;
+// (front-1's lines start the same on every stretch: one number each, not one a stretch.)
+const m = MISSIONS['front-1']!, f = missionBalance(B, m).front! as NonNullable<Balance['front']> & { ours: { each: number; at: number }; theirs: { each: number } };
 const start = (mission: Mission = m) => startMission(graph, B, mission, undefined, [], area);
 
 /** How far point `p` is along the front's axis and across it, m. */
@@ -83,7 +84,7 @@ describe('the front mission’s two lines at the start', () => {
     view.stretches.forEach((q, k) => {
       expect(Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y)).toBeCloseTo(f.width, 6);
       expect(inStrip(q.mid).depth).toBeCloseTo(f.ours.at, 6);
-      expect(inStrip(q.ahead).depth).toBeCloseTo(f.ours.at + f.theirs.gap, 6);
+      expect(inStrip(q.ahead!).depth).toBeCloseTo(f.ours.at + f.theirs.gap, 6);
       if (k) expect(q.a).toEqual(view.stretches[k - 1]!.b);
     });
     // Each stretch's land, read once from the area: one class every LAND_STEP_M from our edge to the far edge.

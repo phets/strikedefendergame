@@ -62,6 +62,7 @@ describe('the outer loop’s files as they are read', () => {
     const nodes = new Set(TREES.flatMap(t => [t.standard.id, ...t.paths.flatMap(p => p.nodes.map(n => n.id))]));
     for (const m of Object.values(MISSIONS)) {
       for (const w of m.waves.list) for (const t of w.mix) expect(types, `${m.id}: ${t}`).toContain(t);
+      for (const t of m.front ? [m.front.ours.type, m.front.theirs.type, ...(m.front.theirs.with ?? []).map(w => w.type)] : []) expect(types, `${m.id}: ${t}`).toContain(t);
       for (const id of [...(m.fleet?.start ?? []), ...(m.expects ?? [])]) expect(assets, `${m.id}: ${id}`).toContain(id);
       if (m.thirdStarNeeds) expect(nodes, m.id).toContain(m.thirdStarNeeds);
     }
