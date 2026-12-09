@@ -10,6 +10,7 @@
 
 import * as THREE from 'three/webgpu';
 import { holdStill } from '../core/stillMatrices';
+import { OFF } from './collapseShared';
 import { touchSkeleton } from './boneClip';
 
 /** `m` (a skinned mesh posed: its skeleton's bones where they stand) as a plain mesh at that pose, in the same place,
@@ -61,10 +62,15 @@ export function settledMesh(m: THREE.SkinnedMesh): THREE.Mesh {
 }
 
 /** Every skinned mesh under `root` swapped for its settled mesh (settledMesh), in place, and `root` held still from
- * then on (stillMatrices.ts: its settled meshes and its bones, a fall's pile never moves again). */
+ * then on (stillMatrices.ts: its settled meshes and its bones, a fall's pile never moves again). Its bone trees that
+ * hold no mesh are then left out of the walks: hidden (the cull's walk passes over them) and out of the matrix walk
+ * (stagedDamage.ts park's way). A settled pile is never skinned again: a scrub back or a new battle makes its fall
+ * anew from the bake (collapse.ts, bridgeSpans.ts, landmarkBakes.ts), so nothing puts them back. In GEISA NIGHTFALL
+ * the collapses held about 4,500 such objects across 8 fallen buildings, every walk visiting each. */
 export function settle(root: THREE.Object3D): void {
   const skinned: THREE.SkinnedMesh[] = [];
   root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh); });
+  const bones = boneTreesOf(skinned);
   for (const m of skinned) {
     const parent = m.parent;
     if (!parent) continue;
@@ -72,4 +78,14 @@ export function settle(root: THREE.Object3D): void {
     parent.remove(m);
   }
   holdStill(root);
+  // (`?collapseOff=walks`: the bone trees left in the walks, as before, to measure.)
+  if (!OFF.has('walks')) for (const b of bones) { b.visible = false; b.matrixWorldAutoUpdate = false; }
+}
+
+/** The bone trees of `skinned`'s skeletons (each its topmost bone) that hold none of them. */
+export function boneTreesOf(skinned: readonly THREE.SkinnedMesh[]): THREE.Object3D[] {
+  const holds = (o: THREE.Object3D) => skinned.some(m => { for (let a: THREE.Object3D | null = m; a; a = a.parent) if (a === o) return true; return false; });
+  const tops = new Set<THREE.Object3D>();
+  for (const m of skinned) for (const b of m.skeleton.bones) { let r: THREE.Object3D = b; while (r.parent && (r.parent as THREE.Bone).isBone) r = r.parent; tops.add(r); }
+  return [...tops].filter(r => !holds(r));
 }
