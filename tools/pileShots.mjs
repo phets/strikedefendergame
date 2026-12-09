@@ -54,14 +54,14 @@ try {
   const paused = async on => { if ((await page.evaluate(() => window.__strike.isPaused())) !== on) await page.keyboard.press('KeyP'); };
   /** The moment `name` pictured both ways, compared: from `dist` m, at settled pile `pile` (`__strike.pileSpots`'s
    * index; -1 the latest; none: the column's lead). */
-  const shoot = async (name, dist, pile) => {
+  const shoot = async (name, dist, pile, turn = 0) => {
     await paused(true);
-    const at = await page.evaluate(([d, k]) => {
+    const at = await page.evaluate(([d, k, t]) => {
       window.__strike.lookAtLead();
       const spots = window.__strike.pileSpots(), p = k == null ? null : spots.at(k), c = window.__strike.cameraNow();
-      window.__strike.lookFrom({ ...c, ...(p ? { at: { x: p.x, y: -p.z } } : {}), dist: d ?? c.dist });
+      window.__strike.lookFrom({ ...c, ...(p ? { at: { x: p.x, y: -p.z } } : {}), az: c.az + t, dist: d ?? c.dist });
       return p ? { x: Math.round(p.x), y: Math.round(-p.z), piles: spots.length } : null;
-    }, [dist, pile]);
+    }, [dist, pile, turn]);
     const files = {}, draws = {};
     for (const [tag, on] of [['together', true], ['apart', false], ['again', true]]) {
       await page.evaluate(v => window.__strike.setPileBatch(v), on);
@@ -100,6 +100,8 @@ try {
   // (The latest pile while its house's embers glow, from near; then the first pile from further: both settled in the batch.)
   await page.waitForTimeout(8000);
   await shoot('embers', 70, -1);
+  // (The same, the camera turned a little: whether the piles apart change which of two slabs in one plane shows.)
+  await shoot('embersTurned', 70, -1, 0.06);
   await shoot('settled', 120, 0);
   // (The batch's copying: the longest a frame's took, ms, over the battle; BUDGET keeps it short.)
   report.copying = await page.evaluate(() => window.__strike.pileBatchMs());
