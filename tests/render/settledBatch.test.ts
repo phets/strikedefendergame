@@ -36,7 +36,8 @@ describe('the settled piles\' batch', () => {
     expect(Math.abs(pos.getX(24) - 50)).toBeCloseTo(0.5);
     expect(slot.getX(0)).toBe(0);
     expect(slot.getX(24)).toBe(1);
-    expect(g.getAttribute('bandsC').getZ(0)).toBe(12);
+    // (Four vertex buffers only: WebGPU allows eight; the paint is the slot's, in its texture.)
+    expect(Object.keys(g.attributes).sort()).toEqual(['normal', 'position', 'slot', 'uv']);
   });
 
   it('takes one house\'s pile away: its slot dead, its mesh shown, the other standing', () => {

@@ -2,9 +2,9 @@
  * The fallen houses' settled piles drawn together (in the strike video game; C2 of the graphics plan, cut 2: in GEISA
  * NIGHTFALL's battle view after 30 strikes the collapses drew 249 draws, two or three a fallen house). Once a piece's
  * fall is over (settle.ts), its still meshes are copied into one mesh a face's material for every house (house faces,
- * cut faces, insides), and hidden where they were. Each vertex carries its house's paint (the painter's values, as the
- * painter reads them from a mesh: collapsePaint.ts PaintNodes) and its slot, whose texel holds its house's ember heat
- * (it dies out as the painter's did) and whether it still stands: a pile taken away (a scrub back, a new battle) has its
+ * cut faces, insides), and hidden where they were. Each vertex carries its house's slot, whose row of a small texture
+ * holds its house's paint (the painter's values, as the painter reads them from a mesh: collapsePaint.ts PaintNodes),
+ * its ember heat (it dies out as the painter's did) and whether it still stands: a pile taken away (a scrub back, a new battle) has its
  * slot dead, its vertices folded to a point, until the batch is made again without it. The same shaders as the
  * piles' own (paintedMaterial, charredCore, charredInside), so the look is theirs.
  *
@@ -17,8 +17,14 @@ import { attribute, int, ivec2, positionLocal, textureLoad, vec3 } from 'three/t
 import type { TrimTextures } from '../houses/houseMaterial';
 import { charredCore, charredInside, paintedMaterial, type PaintData, type PaintNodes } from './collapsePaint';
 
-/** The slot texture's width (texels a row) and rows: the most pile paints at once. */
-const SLOTS = { across: 256, rows: 16 } as const;
+/** The slot texture: a row a slot (the most pile paints at once), TEXELS texels a row. */
+const SLOTS = { rows: 2048 } as const;
+/** A slot's texels: 0 its wall bands (A, B), 1 its roof band and the wall band it moves onto, 2 the roof band it moves
+ * onto, its reach and its heat, 3 its wall tint and whether it stands, 4 its roof tint, 5 the heap's middle. (In a
+ * texture, not on each vertex: a vertex holding them all took ten vertex buffers, and WebGPU allows eight.) */
+const TEXELS = 6;
+/** Where a slot's heat and standing lie in its row (floats from its start). */
+const HEAT = 2 * 4 + 3, STANDS = 3 * 4 + 3;
 /** The batch's first room, vertices and indices; it doubles as it fills. */
 const FIRST_ROOM = 1 << 15;
 /** The share of a batch's vertices dead (piles taken away) past which it is made again. */
@@ -32,7 +38,7 @@ const UNPAINTED: PaintData = { wallA: new THREE.Vector2(-1, -1), wallB: new THRE
 export type Face = 'house' | 'core' | 'inside';
 
 /** The attributes a batch keeps a vertex, and their sizes: the pile's own and its paint's. */
-const ATTRS = { position: 3, normal: 3, uv: 2, slot: 1, bandsA: 4, bandsB: 4, bandsC: 4, wallTint: 3, roofTint: 3, middle: 3 } as const;
+const ATTRS = { position: 3, normal: 3, uv: 2, slot: 1 } as const;
 type AttrName = keyof typeof ATTRS;
 
 /** A mesh copied in: its batch, its slot, its run of vertices and indices. */
@@ -54,14 +60,13 @@ export function isPileBatching(): boolean { return isBatching; }
 export function createSettledBatch(t: TrimTextures, isShadowed = true) {
   const group = new THREE.Group();
   group.name = 'settled piles';
-  // (Each slot's ember heat (r) and whether its pile stands (g): read per vertex by its slot.)
-  const data = new Float32Array(SLOTS.across * SLOTS.rows * 4), slots = new THREE.DataTexture(data, SLOTS.across, SLOTS.rows, THREE.RGBAFormat, THREE.FloatType);
+  // (Each slot's paint, heat and standing: its row of the slot texture, read by the vertex's slot.)
+  const data = new Float32Array(TEXELS * SLOTS.rows * 4), slots = new THREE.DataTexture(data, TEXELS, SLOTS.rows, THREE.RGBAFormat, THREE.FloatType);
   slots.needsUpdate = true;
-  const slot = attribute<'float'>('slot', 'float'), texel = textureLoad(slots, ivec2(int(slot).mod(SLOTS.across), int(slot).div(SLOTS.across)));
-  const heat = texel.r as unknown as THREE.Node<'float'>, stands = texel.g as unknown as THREE.Node<'float'>;
-  const a4 = (name: string) => attribute<'vec4'>(name, 'vec4'), a3 = (name: string) => attribute<'vec3'>(name, 'vec3');
-  const A = a4('bandsA'), B = a4('bandsB'), C = a4('bandsC');
-  const nodes = { wallA: A.xy, wallB: A.zw, roof: B.xy, toWall: B.zw, toRoof: C.xy, reach: C.z, wallTint: a3('wallTint'), roofTint: a3('roofTint'), middle: a3('middle') } as unknown as PaintNodes;
+  const slot = int(attribute<'float'>('slot', 'float')), texel = (k: number) => textureLoad(slots, ivec2(k, slot)) as unknown as THREE.Node<'vec4'> & Record<'xy' | 'zw' | 'xyz', THREE.Node<'vec2'>> & Record<'z' | 'w', THREE.Node<'float'>>;
+  const [A, B, C, D, E, F] = [0, 1, 2, 3, 4, 5].map(texel) as [ReturnType<typeof texel>, ReturnType<typeof texel>, ReturnType<typeof texel>, ReturnType<typeof texel>, ReturnType<typeof texel>, ReturnType<typeof texel>];
+  const heat = C.w, stands = D.w;
+  const nodes = { wallA: A.xy, wallB: A.zw, roof: B.xy, toWall: B.zw, toRoof: C.xy, reach: C.z, wallTint: D.xyz, roofTint: E.xyz, middle: F.xyz } as unknown as PaintNodes;
   /** A face's material: the pile's own shader, a vertex folded away where its pile no longer stands. */
   const standing = <M extends THREE.Material>(m: M) => { (m as unknown as THREE.MeshStandardNodeMaterial).positionNode = stands.greaterThan(0.5).select(positionLocal, vec3(0, 0, 0)); return m; };
   const materials: Record<Face, THREE.Material> = { house: standing(paintedMaterial(t, nodes)), core: standing(charredCore(heat)), inside: standing(charredInside(t.albedo, heat)) };
@@ -108,9 +113,11 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     let s = slotOf.get(k);
     if (s === undefined) {
       s = paintOfSlot.length;
-      if (s >= SLOTS.across * SLOTS.rows) return -1;
+      if (s >= SLOTS.rows) return -1;
       slotOf.set(k, s); paintOfSlot.push(paint);
-      data[4 * s] = paint?.heat ?? 0; data[4 * s + 1] = 1;
+      const p = paint ?? UNPAINTED;
+      data.set([p.wallA.x, p.wallA.y, p.wallB.x, p.wallB.y, p.roof.x, p.roof.y, p.toWall.x, p.toWall.y, p.toRoof.x, p.toRoof.y, p.reach, p.heat,
+        p.wallTint.x, p.wallTint.y, p.wallTint.z, 1, p.roofTint.x, p.roofTint.y, p.roofTint.z, 0, p.middle.x, p.middle.y, p.middle.z, 0], TEXELS * 4 * s);
       isDirty = true;
     }
     return s;
@@ -130,19 +137,13 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
       // (Into the batch's own frame: the pile's place under the collapses' group.)
       m.updateWorldMatrix(true, false); group.updateWorldMatrix(true, false);
       const world = new THREE.Matrix4().copy(group.matrixWorld).invert().multiply(m.matrixWorld), turn = new THREE.Matrix3().getNormalMatrix(world), v = new THREE.Vector3(), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
-      const p = paint ?? UNPAINTED, at = b.vertices;
+      const at = b.vertices;
       for (let i = 0; i < n; i++) {
         const o = at + i;
         v.fromBufferAttribute(pos, i).applyMatrix4(world).toArray(b.arrays.position, 3 * o);
         if (nor) v.fromBufferAttribute(nor, i).applyMatrix3(turn).normalize().toArray(b.arrays.normal, 3 * o);
         if (uv) { b.arrays.uv[2 * o] = uv.getX(i); b.arrays.uv[2 * o + 1] = uv.getY(i); }
         b.arrays.slot[o] = s;
-        {
-          b.arrays.bandsA.set([p.wallA.x, p.wallA.y, p.wallB.x, p.wallB.y], 4 * o);
-          b.arrays.bandsB.set([p.roof.x, p.roof.y, p.toWall.x, p.toWall.y], 4 * o);
-          b.arrays.bandsC.set([p.toRoof.x, p.toRoof.y, p.reach, 0], 4 * o);
-          p.wallTint.toArray(b.arrays.wallTint, 3 * o); p.roofTint.toArray(b.arrays.roofTint, 3 * o); p.middle.toArray(b.arrays.middle, 3 * o);
-        }
       }
       for (let j = 0; j < count; j++) b.index[b.indices + j] = at + (idx ? idx.getX(j) : j);
       const e: Entry = { face, slot: s, v0: at, vn: n, i0: b.indices, in: count, source: m };
@@ -166,7 +167,7 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
         b.dead += e.vn;
         b.entries.splice(b.entries.indexOf(e), 1);
         // (Its slot dead once none of its meshes is left in any batch.)
-        if (![...entries.values()].some(q => q.slot === e.slot)) { data[4 * e.slot + 1] = 0; isDirty = true; }
+        if (![...entries.values()].some(q => q.slot === e.slot)) { data[TEXELS * 4 * e.slot + STANDS] = 0; isDirty = true; }
       }
       for (const [face, b] of batches) if (b.dead > COMPACT_DEAD * b.vertices) this.rebuild(face);
     },
@@ -182,7 +183,7 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     },
     /** Each frame: the slots' heats from their paints (their houses' embers dying out), sent when one changed. */
     update(): void {
-      paintOfSlot.forEach((p, s) => { const h = p?.heat ?? 0; if (data[4 * s] !== h) { data[4 * s] = h; isDirty = true; } });
+      paintOfSlot.forEach((p, s) => { const h = p?.heat ?? 0, at = TEXELS * 4 * s + HEAT; if (data[at] !== h) { data[at] = h; isDirty = true; } });
       if (isDirty) { slots.needsUpdate = true; isDirty = false; }
     },
     /** Everything taken away (a new battle): the batches emptied and the slots freed. */

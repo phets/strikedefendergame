@@ -3,8 +3,8 @@
  * settledBatch.ts): the game served by vite, headless on the GPU, the mission played fast with real strikes on the lead
  * column (the rules bring the houses down), and at each moment of SHOTS the battle paused and pictured from the lead's
  * camera twice, the piles together (`__strike.setPileBatch(true)`) and each on its own (false, as before), and the two
- * compared: the pixels that differ by more than DIFF of 255, and the mean difference. The moments: `falling` (a strike
- * just landed, its houses mid-collapse), `settled` (the strikes done, the piles still), `embers` (as settled, from
+ * compared: the pixels that differ by more than DIFF of 255, and the mean difference. The moments: `falling` (from the
+ * fourth strike on, the first to bring a house down, its houses mid-collapse), `settled` (the strikes done, the piles still), `embers` (as settled, from
  * nearer: the burning houses' charred faces glowing). The fallen houses and the frame's draws printed with each.
  *
  *   node tools/pileShots.mjs <out folder> [query, rung=5] [mission, geisa-4]
@@ -76,12 +76,14 @@ try {
     const hit = await page.evaluate(type => { window.__strike.setMoney(99999); return window.__strike.strikeLead(type); }, TYPES[k++ % TYPES.length]);
     if (hit) done++;
     // (Once some houses are down, a strike's houses caught mid-collapse.)
-    if (hit && done === 12) {
+    if (hit && done >= 4 && !report.shots.falling) {
       const was = await page.evaluate(() => window.__strike.fallen().length);
-      await page.waitForFunction(n => window.__strike.fallen().length > n, was, { timeout: 60000 }).catch(() => {});
-      await page.waitForTimeout(600);
-      await shoot('falling', 250);
-      await paused(false);
+      const fell = await page.waitForFunction(n => window.__strike.fallen().length > n, was, { timeout: 20000 }).then(() => true, () => false);
+      if (fell) {
+        await page.waitForTimeout(600);
+        await shoot('falling', 250);
+        await paused(false);
+      }
     }
   }
   report.struck = done;
