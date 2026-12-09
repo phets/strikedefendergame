@@ -28,7 +28,7 @@ import type { HeightFn } from '../types';
 import { OFF, TIMING, type CollapseLook, type Down, type Piece } from './collapseShared';
 import { fillPool, loadBakes, type Bakes, type Prepared } from './collapseBakes';
 import { groundJobs, placeDown } from './collapsePieces';
-import { EMBERS, firesOf, placeStaged, poseStaged } from './stagedDamage';
+import { EMBERS, firesOf, placeStaged, poseStaged, unparkStaged } from './stagedDamage';
 import { WARM, warmRest, warmStaged, warmUp } from './collapseWarm';
 import { DUST, playDown } from './collapsePlay';
 
@@ -127,7 +127,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       now.add(f.index);
       const was = downs.get(f.index);
       // (A staged building falling: its collapse played on from its burning pose, its ground and heap from now.)
-      if (was?.staged && !was.staged.isFallen) { was.staged.isFallen = true; was.t = f.t; const house = houseOf(f.index); if (house) groundJobs(was, house, f, look, groundAt, paintOf(f.index), rubble, later); continue; }
+      if (was?.staged && !was.staged.isFallen) { unparkStaged(was); was.staged.isFallen = true; was.t = f.t; const house = houseOf(f.index); if (house) groundJobs(was, house, f, look, groundAt, paintOf(f.index), rubble, later); continue; }
       if (was) continue;
       const down: Down = { group: new THREE.Group(), pieces: [], burst: null, t: f.t, shown: -1 };
       holdOne(down.group);
@@ -154,7 +154,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       const bakesNow = bakes!, stagedNow = staged;
       places.push(() => { if (downs.get(index) !== fresh) return; if (!placeStaged(fresh, house, st.hit, bakesNow, stagedNow, look, paintOf(index), { later, soon, prime, hide: () => { fresh.hidden = hide(index, true); } })) { downs.delete(index); return; } group.add(fresh.group); });
     }
-    for (const [index, down] of downs) if (down.staged && !down.staged.isFallen && !stageMap.has(index)) { hide(index, false); group.remove(down.group); downs.delete(index); }
+    for (const [index, down] of downs) if (down.staged && !down.staged.isFallen && !stageMap.has(index)) { unparkStaged(down); hide(index, false); group.remove(down.group); downs.delete(index); }
   };
   const fires: FirePoint[] = [], spot = new THREE.Vector3();
   return {
@@ -186,8 +186,10 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       for (const down of downs.values()) { const a = time - down.t - DUST.after; if (a >= 0 && a <= DUST.s && down.pieces.length) dusty++; }
       const share = Math.floor(Math.min(DUST.most, DUST.all / Math.max(1, dusty)));
       fires.length = 0;
+      // (One staged piece standing still parked a frame: stagedDamage.ts.)
+      const can = { park: 1 };
       for (const down of downs.values()) {
-        if (down.staged && !down.staged.isFallen) { poseStaged(down, time); firesOf(down, time, fires); continue; }
+        if (down.staged && !down.staged.isFallen) { poseStaged(down, time, can); firesOf(down, time, fires); continue; }
         playDown(down, time - down.t, dust, share);
         // (A burnt house's pile glowing on, dying out.)
         if (down.staged?.tB != null) { const heat = Math.max(0, 1 - (time - down.t) / EMBERS.die); down.paints?.forEach(p => { p.heat = heat; }); }
