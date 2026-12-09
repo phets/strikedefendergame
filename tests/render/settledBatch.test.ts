@@ -40,6 +40,9 @@ describe('the settled piles\' batch', () => {
     expect(Math.abs(pos.getX(24) - 50)).toBeCloseTo(0.5);
     expect(slot.getX(0)).toBe(0);
     expect(slot.getX(24)).toBe(1);
+    // (Culled as its piles were: its bounds round both, 50 m apart.)
+    expect(g.boundingSphere!.radius).toBeGreaterThan(25);
+    expect(g.boundingSphere!.center.x).toBeCloseTo(25);
     // (Four vertex buffers only: WebGPU allows eight; the paint is the slot's, in its texture.)
     expect(Object.keys(g.attributes).sort()).toEqual(['normal', 'position', 'slot', 'uv']);
   });

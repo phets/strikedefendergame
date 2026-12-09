@@ -4,9 +4,10 @@
  * column (the rules bring the houses down), and at each moment of SHOTS the battle paused and pictured from the lead's
  * camera twice, the piles together (`__strike.setPileBatch(true)`) and each on its own (false, as before), and the two
  * compared: the pixels that differ by more than DIFF of 255, and the mean difference. The moments: `falling` (from the
- * fourth strike on, the first to bring a house down, its houses mid-collapse), `settled` (the strikes done, the piles still), `embers` (as settled, from
- * nearer: the burning houses' charred faces glowing). The fallen houses, the frame's draws and the collapses' draws
- * each way (`__strike.drawCensus`, by kind) printed with each.
+ * fourth strike on, the first to bring a house down, its houses mid-collapse, from the column's lead), then with the
+ * strikes done `embers` (the latest settled pile, `__strike.pileSpots`, its house's charred faces glowing) and
+ * `settled` (the first pile, from further). The fallen houses, the frame's draws and the collapses' draws each way
+ * (`__strike.drawCensus`, by kind) printed with each; at the end the batch's worst frame of copying.
  *
  *   node tools/pileShots.mjs <out folder> [query, rung=5] [mission, geisa-4]
  *
@@ -51,10 +52,16 @@ try {
   await page.goto(`${base}/look/game.html?mission=${mission}&testSpeed=8&${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
   const paused = async on => { if ((await page.evaluate(() => window.__strike.isPaused())) !== on) await page.keyboard.press('KeyP'); };
-  /** The moment `name` pictured both ways (the lead's camera at `dist`, m), compared. */
-  const shoot = async (name, dist) => {
+  /** The moment `name` pictured both ways, compared: from `dist` m, at settled pile `pile` (`__strike.pileSpots`'s
+   * index; -1 the latest; none: the column's lead). */
+  const shoot = async (name, dist, pile) => {
     await paused(true);
-    await page.evaluate(d => { window.__strike.lookAtLead(); const c = window.__strike.cameraNow(); window.__strike.lookFrom({ ...c, dist: d ?? c.dist }); }, dist);
+    const at = await page.evaluate(([d, k]) => {
+      window.__strike.lookAtLead();
+      const spots = window.__strike.pileSpots(), p = k == null ? null : spots.at(k), c = window.__strike.cameraNow();
+      window.__strike.lookFrom({ ...c, ...(p ? { at: { x: p.x, y: -p.z } } : {}), dist: d ?? c.dist });
+      return p ? { x: Math.round(p.x), y: Math.round(-p.z), piles: spots.length } : null;
+    }, [dist, pile]);
     const files = {}, draws = {};
     for (const [tag, on] of [['together', true], ['apart', false], ['again', true]]) {
       await page.evaluate(v => window.__strike.setPileBatch(v), on);
@@ -64,7 +71,7 @@ try {
       // (The collapses' draws in this frame, by kind: the same houses both ways.)
       draws[tag] = await page.evaluate(async () => Object.fromEntries(Object.entries(await window.__strike.drawCensus(8)).filter(([k]) => k.includes('collapses')).map(([k, v]) => [k, v.main])));
     }
-    const row = { time: await page.evaluate(() => +window.__strike.time().toFixed(1)), fallen: await page.evaluate(() => window.__strike.fallen().length), stats: await page.evaluate(() => window.__strike.frameStats()),
+    const row = { at, time: await page.evaluate(() => +window.__strike.time().toFixed(1)), fallen: await page.evaluate(() => window.__strike.fallen().length), stats: await page.evaluate(() => window.__strike.frameStats()),
       apart: await compare(files.together, files.apart), again: await compare(files.together, files.again), draws };
     report.shots[name] = row;
     console.log(`pileShots: ${name} ${JSON.stringify(row)}`);
@@ -90,9 +97,10 @@ try {
     }
   }
   report.struck = done;
+  // (The latest pile while its house's embers glow, from near; then the first pile from further: both settled in the batch.)
   await page.waitForTimeout(8000);
-  await shoot('settled', null);
-  await shoot('embers', 120);
+  await shoot('embers', 70, -1);
+  await shoot('settled', 120, 0);
   // (The batch's copying: the longest a frame's took, ms, over the battle; BUDGET keeps it short.)
   report.copying = await page.evaluate(() => window.__strike.pileBatchMs());
   console.log(`pileShots: copying ${JSON.stringify(report.copying)}`);

@@ -33,6 +33,10 @@ const FIRST_ROOM = 1 << 15;
 const BUDGET = { vertices: 20_000 } as const;
 /** The longest a frame's copying took, ms, and the frames that copied (the measures': `__strike.pileBatchMs`). */
 const COPYING = { worst: 0, frames: 0 };
+/** The standing piles' middles now (the world's frame; the measures' pictures look at them, `__strike.pileSpots`). */
+let spotsNow: () => THREE.Vector3[] = () => [];
+/** The measures' read of the standing piles' middles (never play). */
+export function pileSpots(): THREE.Vector3[] { return spotsNow(); }
 /** The measures' read of COPYING (never play). */
 export function pileBatchMs(): { worst: number; frames: number } { return { ...COPYING }; }
 
@@ -54,7 +58,7 @@ type AttrName = keyof typeof ATTRS;
 interface Entry { face: Face; slot: number; v0: number; vn: number; i0: number; in: number; source: THREE.Mesh }
 
 /** One face's batch: its mesh and its geometry's arrays, how full, its entries. */
-interface Batch { mesh: THREE.Mesh; arrays: Record<AttrName, Float32Array>; index: Uint32Array; vertices: number; indices: number; dead: number; entries: Entry[] }
+interface Batch { /** Its vertices' bounds (the batch's frame), so it is culled as its piles were. */ box: THREE.Box3; mesh: THREE.Mesh; arrays: Record<AttrName, Float32Array>; index: Uint32Array; vertices: number; indices: number; dead: number; entries: Entry[] }
 
 /** Whether the settled piles are drawn together (the measures' switch, `__strike.setPileBatch`; never play). */
 let isBatching = true;
@@ -81,6 +85,9 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
   const materials: Record<Face, THREE.Material> = { house: standing(paintedMaterial(t, nodes)), core: standing(charredCore(heat)), inside: standing(charredInside(t.albedo, heat)) };
   const batches = new Map<Face, Batch>(), entries = new Map<THREE.Mesh, Entry>(), queued = new Map<THREE.Mesh, { face: Face; key: object }>(), slotOf = new Map<object, number>(), paintOfSlot: (PaintData | null)[] = [];
   let isDirty = false;
+  /** Each slot's pile's middle (the world's frame), for the measures' pictures (pileSpots). */
+  const spotOf = new Map<number, THREE.Vector3>();
+  spotsNow = () => [...spotOf].filter(([s]) => data[TEXELS * 4 * s + STANDS] === 1).map(([, c]) => c.clone());
 
   /** A new batch for `face`, `room` vertices and `rooms` indices. */
   const batchOf = (face: Face, room = FIRST_ROOM, rooms = FIRST_ROOM * 3): Batch => {
@@ -93,9 +100,10 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     mesh.name = `settled ${face}`;
     mesh.castShadow = isShadowed;
     mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    const box = new THREE.Box3();
+    geometry.boundingBox = box; geometry.boundingSphere = new THREE.Sphere();
     group.add(mesh);
-    return { mesh, arrays, index, vertices: 0, indices: 0, dead: 0, entries: [] };
+    return { box, mesh, arrays, index, vertices: 0, indices: 0, dead: 0, entries: [] };
   };
 
   /** Batch `b` made with room for `vertices` and `indices` more (doubled; its contents kept). */
@@ -107,6 +115,7 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     const bigger = batchOf(face, room, rooms);
     for (const name of Object.keys(ATTRS) as AttrName[]) bigger.arrays[name].set(b.arrays[name].subarray(0, b.vertices * ATTRS[name]));
     bigger.index.set(b.index.subarray(0, b.indices));
+    bigger.box.copy(b.box); bigger.box.getBoundingSphere(bigger.mesh.geometry.boundingSphere!);
     Object.assign(bigger, { vertices: b.vertices, indices: b.indices, dead: b.dead, entries: b.entries });
     group.remove(b.mesh); b.mesh.geometry.dispose();
     for (const name of Object.keys(ATTRS) as AttrName[]) (bigger.mesh.geometry.getAttribute(name) as THREE.BufferAttribute).needsUpdate = true;
@@ -178,7 +187,7 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     /** Everything taken away (a new battle): the line and the batches emptied, the slots freed. */
     reset(): void {
       for (const m of entries.keys()) m.visible = true;
-      queued.clear(); entries.clear(); slotOf.clear(); paintOfSlot.length = 0; data.fill(0); slots.needsUpdate = true;
+      queued.clear(); entries.clear(); slotOf.clear(); spotOf.clear(); paintOfSlot.length = 0; data.fill(0); slots.needsUpdate = true;
       for (const b of batches.values()) { group.remove(b.mesh); b.mesh.geometry.dispose(); }
       batches.clear();
     },
@@ -203,6 +212,7 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
       for (let i = 0; i < n; i++) {
         const o = at + i;
         v.fromBufferAttribute(pos, i).applyMatrix4(world).toArray(b.arrays.position, 3 * o);
+        b.box.expandByPoint(v);
         if (nor) v.fromBufferAttribute(nor, i).applyMatrix3(turn).normalize().toArray(b.arrays.normal, 3 * o);
         if (uv) { b.arrays.uv[2 * o] = uv.getX(i); b.arrays.uv[2 * o + 1] = uv.getY(i); }
         b.arrays.slot[o] = s;
@@ -214,6 +224,9 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
       for (const name of Object.keys(ATTRS) as AttrName[]) { const attr = b.mesh.geometry.getAttribute(name) as THREE.BufferAttribute; attr.addUpdateRange(at * ATTRS[name], n * ATTRS[name]); attr.needsUpdate = true; }
       const index = b.mesh.geometry.getIndex()!; index.addUpdateRange(e.i0, count); index.needsUpdate = true;
       b.mesh.geometry.setDrawRange(0, b.indices);
+      b.box.getBoundingSphere(b.mesh.geometry.boundingSphere!);
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      spotOf.set(s, g.boundingSphere!.center.clone().applyMatrix4(m.matrixWorld));
       m.visible = false;
   }
   /** Face `face`'s batch made again from its standing piles: each shown on its own and put first in line. */
