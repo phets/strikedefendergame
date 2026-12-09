@@ -3,11 +3,14 @@
  * only"), drawn on the ground in the 3D world (src/render/marks), from the rules' own view of the front
  * (src/rules/front.ts frontViewOf):
  *
- * - **The held ground:** our side of the front, from our edge to our line stretch by stretch, tinted in the style's
- *   colour for ours (the position's, src/ui/marks.ts), our line drawn along its edge.
- * - **Each stretch's flow** (the owner: "the flow, not intentions"), on its middle out in the gap between the two
- *   lines (clear of our line, which wears the style's green too): green chevrons pointing
- *   at the enemy where the line goes forward now, amber bars along it where it stands, red chevrons pointing back
+ * - **Our line:** one smooth curve through each stretch's centre (the owner on the first shots: "a continuous line,
+ *   not stair-stepped"), a Catmull-Rom spline through the centres, run on flat to the front's two ends; as a stretch
+ *   moves, the curve bends with it.
+ * - **The held ground:** our side of the front, from our edge up to that curve, tinted in the style's colour for ours
+ *   (the position's, src/ui/marks.ts), the curve drawn along its edge.
+ * - **Each stretch's flow** (the owner: "the flow, not intentions"), off the curve at the stretch's centre, out along
+ *   its normal into the gap between the two lines (clear of our line, which wears the style's green too): green
+ *   chevrons pointing at the enemy where the line goes forward now, amber bars along it where it stands, red chevrons pointing back
  *   where it is pushed back now. Drawn whole, in a dark outline, so a stretch under forest reads as well as
  *   one in the open.
  *
@@ -39,29 +42,57 @@ export function flowMarkOf(flow: 1 | 0 | -1): FlowMark {
 const MARK = { span: 0.16, depth: 0.1, apart: 0.09, bar: 0.17, barGap: 0.06, out: 0.45, metres: 4, px: 3, casing: 1.5 } as const;
 
 /** The held ground's fill strength (the position's own where that is stronger: the green style's 0.06 does not read
- * over a field), and our line's width, px. */
-const HELD = { fill: 0.15, line: 2.5 } as const;
+ * over a field), and our line's width, px; how many points the curve takes between two stretches' centres. */
+const HELD = { fill: 0.15, line: 2.5, steps: 12 } as const;
 
-/** The front's marks on `layer`'s ground: the held ground, then each stretch's flow mark over it. */
+/** The point a share `t` of the way along the Catmull-Rom segment from `p1` to `p2` (`p0` before, `p3` after). */
+function catmull(p0: XY, p1: XY, p2: XY, p3: XY, t: number): Pt {
+  const t2 = t * t, t3 = t2 * t, at = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
+  return { x: at(p0.x, p1.x, p2.x, p3.x), y: at(p0.y, p1.y, p2.y, p3.y) };
+}
+
+/** Our line as one curve (HELD.steps points a span): through the stretches' centres, run on flat from the first
+ * stretch's left end and to the last one's right end. */
+export function lineCurveOf(stretches: FrontLook['stretches']): Pt[] {
+  const first = stretches[0]!, last = stretches[stretches.length - 1]!;
+  const pts: XY[] = [first.a, ...stretches.map(s => s.mid), last.b], out: Pt[] = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    // (Its ends' neighbours mirrored, so the curve leaves each end straight along it.)
+    const p0 = pts[i - 1] ?? { x: 2 * pts[i]!.x - pts[i + 1]!.x, y: 2 * pts[i]!.y - pts[i + 1]!.y };
+    const p3 = pts[i + 2] ?? { x: 2 * pts[i + 1]!.x - pts[i]!.x, y: 2 * pts[i + 1]!.y - pts[i]!.y };
+    for (let k = 0; k < HELD.steps; k++) out.push(catmull(p0, pts[i]!, pts[i + 1]!, p3, k / HELD.steps));
+  }
+  out.push({ x: last.b.x, y: last.b.y });
+  return out;
+}
+
+/** The front's marks on `layer`'s ground: the held ground up to our line's curve, the curve, then each stretch's flow
+ * mark off it. */
 export function mountFrontMarks(layer: MarkLayer, front: FrontLook, style: MarkStyle): void {
   const n = front.stretches.length;
   if (!n) return;
-  const p = style.position, first = front.held[0]!, last = front.held[front.held.length - 1]!;
-  // (Stretch k's ground: from its stretch of our edge (a straight line, cut evenly) to its line's two ends.)
-  const edge = (t: number): Pt => ({ x: first.x + (last.x - first.x) * t, y: first.y + (last.y - first.y) * t });
+  const p = style.position, e0 = front.held[0]!, e1 = front.held[front.held.length - 1]!, curve = lineCurveOf(front.stretches);
+  // (Each curve point's foot on our edge, a straight line: the tint's strip between the two.)
+  const ex = e1.x - e0.x, ey = e1.y - e0.y, el = ex * ex + ey * ey || 1;
+  const foot = (c: Pt): Pt => { const t = Math.min(1, Math.max(0, ((c.x - e0.x) * ex + (c.y - e0.y) * ey) / el)); return { x: e0.x + ex * t, y: e0.y + ey * t }; };
   const tris: Pt[] = [];
-  front.stretches.forEach((s, k) => { const e0 = edge(k / n), e1 = edge((k + 1) / n); tris.push(e0, e1, s.b, e0, s.b, s.a); });
+  for (let i = 0; i + 1 < curve.length; i++) { const c0 = curve[i]!, c1 = curve[i + 1]!, f0 = foot(c0), f1 = foot(c1); tris.push(f0, f1, c1, f0, c1, c0); }
   layer.ground.fill(tris, { rgb: p.calm, alpha: Math.max(p.fill, HELD.fill), keep: true });
-  // Our line: along each stretch, and across from one to the next where they stand apart.
-  layer.ground.polyline(front.stretches.flatMap(s => [s.a, s.b]), { rgb: p.rim, width: HELD.line, alpha: 0.9, casing: 1, vital: true, keep: true });
-  for (const s of front.stretches) drawFlow(layer, s, flowMarkOf(s.flow));
+  layer.ground.polyline(curve, { rgb: p.rim, width: HELD.line, alpha: 0.9, casing: 1, vital: true, keep: true });
+  front.stretches.forEach((s, k) => {
+    // (The curve's way at this centre, Catmull-Rom's: from the centre before to the one after; its normal toward the
+    // enemy.)
+    const before = k ? front.stretches[k - 1]!.mid : s.a, after = k + 1 < n ? front.stretches[k + 1]!.mid : s.b;
+    const tl = Math.hypot(after.x - before.x, after.y - before.y) || 1, r = { x: (after.x - before.x) / tl, y: (after.y - before.y) / tl };
+    const toward = (s.ahead.x - s.mid.x) * -r.y + (s.ahead.y - s.mid.y) * r.x >= 0 ? 1 : -1, u = { x: -r.y * toward, y: r.x * toward };
+    drawFlow(layer, s, u, r, flowMarkOf(s.flow));
+  });
 }
 
-/** Stretch `s`'s flow mark `m`, on its middle, MARK.out of the way across the gap. */
-function drawFlow(layer: MarkLayer, s: FrontLook['stretches'][number], m: FlowMark): void {
+/** Stretch `s`'s flow mark `m`, off the curve at its centre: MARK.out of the way across the gap along `u` (the curve's
+ * normal, toward the enemy), laid across `r` (the curve's way there). */
+function drawFlow(layer: MarkLayer, s: FrontLook['stretches'][number], u: Pt, r: Pt, m: FlowMark): void {
   const w = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) || 1, gap = Math.hypot(s.ahead.x - s.mid.x, s.ahead.y - s.mid.y) || 1;
-  // (u: toward the enemy; r: along the line.)
-  const u = { x: (s.ahead.x - s.mid.x) / gap, y: (s.ahead.y - s.mid.y) / gap }, r = { x: (s.b.x - s.a.x) / w, y: (s.b.y - s.a.y) / w };
   const o = { x: s.mid.x + u.x * gap * MARK.out, y: s.mid.y + u.y * gap * MARK.out };
   const at = (along: number, across: number): Pt => ({ x: o.x + u.x * along * w + r.x * across * w, y: o.y + u.y * along * w + r.y * across * w });
   const ink = { rgb: m.rgb, metres: MARK.metres, width: MARK.px, casing: MARK.casing, whole: true, keep: true };
