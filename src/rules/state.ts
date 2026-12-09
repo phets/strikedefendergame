@@ -34,6 +34,9 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
    * its last shot at the front (rad, clockwise from north: its turret's, for the picture). */
   isMoving?: boolean;
   aim?: number;
+  /** A line tank's place in its line: m across the front's axis, and m behind its line (src/rules/front.ts). */
+  across?: number;
+  behind?: number;
   /** The building place it holds (a nest). */
   spot?: string;
   /** Whether its squad has got out (a carrier, src/rules/dismount.ts). */
@@ -193,11 +196,12 @@ export function addToFleet(s: Battle, t: AssetSpec): AssetSpec {
   return a;
 }
 
-/** The vehicles of wave `n` (from 0): its mix, or past the last the last with the growth added once more a wave. */
+/** The vehicles of wave `n` (from 0): its mix, or past the last the last with the growth added once more a wave (or
+ * every `growthEvery` waves). */
 export function waveMix(w: WavesSpec, n: number): string[] {
   const last = w.mixes.length - 1;
   if (n <= last) return w.mixes[n]!;
-  return [...w.mixes[last]!, ...Array.from({ length: n - last }, () => w.growth).flat()];
+  return [...w.mixes[last]!, ...Array.from({ length: Math.floor((n - last) / (w.growthEvery ?? 1)) }, () => w.growth).flat()];
 }
 
 /** The route wave `n` (the next to come when not given) drives: its entry's, or that route's detour once its bridge is
