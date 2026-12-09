@@ -261,6 +261,8 @@ async function packPlayerUnits(model: PackModel, rows: Row[]): Promise<void> {
   await model('packed/vehicles/m102.glb', ['assets/vehicles/m102/m102.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/m102/m102_${m}.png`), VEHICLE_TEXELS);
   // The batteries' damage masks, the aircraft's rule (assets/vehicles/tools/damage_mask.py): the shelf's scorched guns.
   for (const id of ['m110', 'm102']) packImageRow(rows, `assets/vehicles/${id}/${id}_damage.png`, `packed/vehicles/${id}_damage.ktx2`, 'data');
+  // The tanks' damage masks: soot, scorch and holes on the hurt and the wrecks in battle (src/render/units/lookUnits.ts).
+  for (const id of ['t72', 'm1']) packImageRow(rows, `assets/vehicles/${id}/${id}_damage.png`, `packed/vehicles/${id}_damage.ktx2`, 'data');
   await model('packed/positions/position.glb', ['assets/positions/prepared/position.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/positions/prepared/position_${m}.png`), VEHICLE_TEXELS);
   // The roster's aircraft, in the A-10's format, each with its damage mask (HOG adopted from KOG_THORNS' since 2026-11-30); the
   // look draws each type by its own (src/render/units/lookAircraft.ts); the Cobra and the Hercules with their rotor or

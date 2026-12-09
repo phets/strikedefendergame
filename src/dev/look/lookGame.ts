@@ -45,6 +45,14 @@ const PREPARED = new URLSearchParams(location.search).has('prepared') ? [
   { id: 's4', x: 228, y: -3964, heading: 0.882, isEmpty: true },
 ] : [];
 /** Ours in the filled test positions, as the game places them (on the spot, its heading): an M1 at s1, an M3 at s3. */
+/** Wrecks for the pictures (`?wrecks=1`, 3D Models' wreck check): on the open ground east of the wood south of the post,
+ * three M1s of ours and three T-72s in a row, each trio hurt (WRECKS.hurt left), burning (knocked out at WRECKS.burnsFrom
+ * s, just before the pictures: its fire young) and burnt out (knocked out from the start, its fire long over). */
+const WRECKS = new URLSearchParams(location.search).has('wrecks') ? { at: { x: 1030, y: -4950 }, gap: 22, hurt: 0.35, burnsFrom: 110 } : null;
+const wrecksAt = (time: number): UnitPose[] => !WRECKS ? [] : (['m1', 't72'] as const).flatMap((type, side) => [0, 1, 2].map(k => {
+  const health = k === 0 ? WRECKS.hurt : k === 1 ? (time < WRECKS.burnsFrom ? 1 : 0) : 0, x = WRECKS.at.x + (side * 3 + k - 2.5) * WRECKS.gap;
+  return { id: `wreck-${type}-${k}`, type, x, y: WRECKS.at.y, z: 0, heading: 0.4 + k, turret: 0.3, gun: 0.03, speed: 0, number: 330 + k, health, body: 5.7, side: side ? 'theirs' as const : 'ours' as const };
+}));
 const OURS = PREPARED.length ? [{ type: 'm1', x: 528, y: -4711, heading: 2.042 }, { type: 'm3', x: 500, y: -4178, heading: -1.172 }] : [];
 
 /** One of each aircraft type parked in the air (`?fleet=1`, for the pictures): a row over the grass east of the square,
@@ -109,7 +117,8 @@ async function start(): Promise<void> {
     for (let k = frameSteps(clock, dtS); k > 0; k--) stepBattle(battle, balance);
     const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
     const asset = striker();
-    if (lead && battle.time > nextStrike && isReady(battle, asset)) {
+    // (None while the wrecks stand, `?wrecks=1`: the pictures are of them.)
+    if (lead && !WRECKS && battle.time > nextStrike && isReady(battle, asset)) {
       const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 });
       orderStrike(battle, asset, asset.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y });
       nextStrike = battle.time + STRIKE_EVERY;
@@ -117,6 +126,7 @@ async function start(): Promise<void> {
     follow?.();
     const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, balance, v), number: tacticalNumberOf(v), health: v.hp / (balance.types[v.type]?.hp ?? 100), body: balance.column.body, side: 'theirs' as 'ours' | 'theirs' }; });
     // (Ours, for the pictures.)
+    for (const u of wrecksAt(battle.time)) units.push({ ...u, z: area.heightAt(u.x, u.y), side: u.side ?? 'theirs' });
     OURS.forEach((o, k) => units.push({ id: `ours${k}`, type: o.type, x: o.x, y: o.y, z: area.heightAt(o.x, o.y), heading: o.heading, turret: 0, gun: 0, speed: 0, number: 900 + k, health: 1, body: balance.column.body, side: 'ours' as const }));
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
@@ -275,6 +285,10 @@ async function start(): Promise<void> {
     lawns: () => Object.assign(camera, { at: { x: 700, y: -4290 }, az: (60 * Math.PI) / 180, el: 0.28, dist: 14 }),
     verge: () => Object.assign(camera, { at: { x: 300, y: -3900 }, az: (60 * Math.PI) / 180, el: 0.25, dist: 14 }),
     // The tank levels: low along the southern column at the battle's 230 s (the near, middle and far levels down it).
+    // The wrecks (`?wrecks=1`): the row from the play camera's tilt, close; each trio closer.
+    wrecks: () => Object.assign(camera, { at: { ...WRECKS!.at }, az: 0.5, el: 0.55, dist: 110 }),
+    wrecksOurs: () => Object.assign(camera, { at: { x: WRECKS!.at.x - 1.5 * WRECKS!.gap, y: WRECKS!.at.y }, az: 0.5, el: 0.5, dist: 60 }),
+    wrecksTheirs: () => Object.assign(camera, { at: { x: WRECKS!.at.x + 1.5 * WRECKS!.gap, y: WRECKS!.at.y }, az: 0.5, el: 0.5, dist: 60 }),
     levels: () => { while (battle.time < 230) tick(0.25);
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 0); const p = lead ? vehiclePlace(battle, lead) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: Math.PI, el: 0.22, dist: 120 }); },
   };

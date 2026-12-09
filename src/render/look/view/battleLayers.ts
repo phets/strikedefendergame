@@ -30,6 +30,7 @@ import type { createLookScene } from '../lookScene';
 import { createHouseStages } from '../../destruction/houseStages';
 import { createHouseFlames, type FirePoint } from '../../units/houseFlames';
 import { createLookUnits } from '../../units/lookUnits';
+import { ktx2Loader } from '../../core/ktx2';
 import { createGroundMarks } from '../../units/groundMarks';
 import { createUnitMarkers } from '../../units/unitMarkers';
 import { createSmoke, type LoosePuff, type Signal } from '../../units/smoke';
@@ -155,7 +156,10 @@ export async function createBattleLayers(c: LayerContext) {
   const isAntiAir = (type: string) => antiAir.has(type);
   // (Each file named whole, so the build finds and bundles it.)
   const vehicleUrls: Record<string, string> = { t72: new URL('../../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../../packed/vehicles/sa9.glb', import.meta.url).href, pt76: new URL('../../../../packed/vehicles/pt76.glb', import.meta.url).href, btr60: new URL('../../../../packed/vehicles/btr60.glb', import.meta.url).href, btr80: new URL('../../../../packed/vehicles/btr80.glb', import.meta.url).href, bmp2: new URL('../../../../packed/vehicles/bmp2.glb', import.meta.url).href, m1: new URL('../../../../packed/vehicles/m1.glb', import.meta.url).href, m3: new URL('../../../../packed/vehicles/m3.glb', import.meta.url).href, uaz: new URL('../../../../packed/vehicles/uaz.glb', import.meta.url).href };
-  const units = await createLookUnits(scene, f => vehicleUrls[f], heightAt, isAntiAir);
+  // (Each vehicle's damage mask, where 3D Models made one: soot, scorch and holes on the hurt and the wrecks.)
+  const masks = import.meta.glob<string>('../../../../packed/vehicles/*_damage.ktx2', { query: '?url', import: 'default', eager: true });
+  const maskOf = (f: string) => { const url = masks[`../../../../packed/vehicles/${f}_damage.ktx2`]; return url ? ktx2Loader(c.renderer).loadAsync(url) : Promise.resolve(null); };
+  const units = await createLookUnits(scene, f => vehicleUrls[f], heightAt, isAntiAir, maskOf);
   c.mark('units');
   c.checkAborted();
   // (The marks read the water below, isWater, when they draw: a hit there leaves no scorch.)
