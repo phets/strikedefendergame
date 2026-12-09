@@ -39,8 +39,10 @@ export function onTable(scene: TableScene, c: CameraState, exaggeration: number)
 
 /** The overview (the owner, 2026-12-08, of the tries at 30, 45 and 60 deg: 60, closer and looking down more, the shelf
  * along the frame's foot, the map filling the rest): its look down below the horizontal, deg, its field of view, deg,
- * and the margin kept inside the frame's edges, a share of each half. */
-export const OVERVIEW = { pitch: 60, fov: 40, margin: 0.03 } as const;
+ * the margin kept inside the frame's edges, a share of each half, and the dolly: the camera moved back along its own
+ * view, its distance to the table that many times the nearest fit's (the owner, 2026-12-09: the map and the units
+ * "dollied back a little bit (rather than zoomed out)", a margin of table around them). */
+export const OVERVIEW = { pitch: 60, fov: 40, margin: 0.03, dolly: 1.12 } as const;
 
 /** What the overview frames of a table: the relief's depth and its highest ground along its back edge over its foot,
  * m, and its signs' tops (the table's own frame). */
@@ -97,7 +99,7 @@ function framePoints(size: OverviewFrame): THREE.Vector3[] {
 }
 
 /** The overview at `pitchDeg` below the horizontal: the camera as near as every frame point allows at `aspect`, the
- * shelf's front on the frame's foot, the rest centred across (a fixed look: each edge of the frame is a plane linear
+ * shelf's front on the frame's foot, the rest centred across, then dollied back OVERVIEW.dolly times as far (a fixed look: each edge of the frame is a plane linear
  * in the camera's place, so the nearest place is found in closed form). */
 function fitOverview(aspect: number, x: number, size: OverviewFrame, pitchDeg: number): Shot {
   const p = THREE.MathUtils.degToRad(pitchDeg), f = new THREE.Vector3(0, -Math.sin(p), -Math.cos(p)), u = new THREE.Vector3(0, Math.cos(p), -Math.sin(p));
@@ -109,9 +111,10 @@ function fitOverview(aspect: number, x: number, size: OverviewFrame, pitchDeg: n
   for (const a of pts) for (const b of pts) t = Math.max(t, ((a.x - b.x) / tx - a.z - b.z) / 2, ((a.y - b.y) / ty - a.z - b.z) / 2);
   let sLo = -Infinity, sHi = Infinity, wHi = Infinity;
   for (const q of pts) { sLo = Math.max(sLo, q.x - tx * (q.z + t)); sHi = Math.min(sHi, q.x + tx * (q.z + t)); wHi = Math.min(wHi, q.y + ty * (q.z + t)); }
-  const pos = new THREE.Vector3((sLo + sHi) / 2 + x, 0, 0).addScaledVector(u, wHi).addScaledVector(f, -t);
-  const dist = (pos.y - TABLE.top) / Math.sin(p);
-  return { pos, look: pos.clone().addScaledVector(f, dist), fov: OVERVIEW.fov };
+  const near = new THREE.Vector3((sLo + sHi) / 2 + x, 0, 0).addScaledVector(u, wHi).addScaledVector(f, -t);
+  const dist = (near.y - TABLE.top) / Math.sin(p), look = near.clone().addScaledVector(f, dist);
+  // (Then dollied back along the view: the same look, OVERVIEW.dolly times as far.)
+  return { pos: look.clone().addScaledVector(f, -dist * OVERVIEW.dolly), look, fov: OVERVIEW.fov };
 }
 
 /** The view of mission `id`: its sign and every road its enemies come in on, framed from the front and above, close
