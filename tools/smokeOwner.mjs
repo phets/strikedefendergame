@@ -9,7 +9,7 @@
  *   4. its "again" must go back to the table, which dives again into the same mission, whose clock must run: TRIPS
  *      times, the page's JS heap and GPU textures no bigger after the last trip than after the first.
  * All on one page (the one-page plan, src/game/stage.ts): any navigation after the first load fails it, as does the
- * loading screen seen after the table has drawn, or a table frame late while a world builds behind it (a frame of
+ * loading screen seen after the game is ready (src/game/startup.ts), or a table frame late while a world builds behind it (a frame of
  * the page's taking more than LATE_MS: the owner's 16.6 ms budget missed by a whole frame at 60 Hz).
  * Any page error, console error or failed request on the way fails it (a file the one-file build left outside, a
  * pictogram missing). The screens are found by their `data-smoke` hooks (src/ui/outer/outerScreens.ts), never by
@@ -71,16 +71,16 @@ const IS_LATE_GATED = false;
 /** How much the page's JS heap and its GPU textures may grow from the first trip to the last (a leak grows each). */
 const GROWTH = 1.15;
 
-/** In `page`, from the sand table's first frame (as a player sees it: its first draws can hold the page a second
- * and more, so the watch starts there): each gap between the page's frames while no battle draws (the
- * table's, the dive's, a world's build behind them), and whether the loading screen was seen after it. Set before the
- * page loads; it keeps nothing until the table is there. */
+/** In `page`, from the game's ready (`__table.ready`: the start's warm-ups done behind the loading screen,
+ * src/game/startup.ts; the frames behind it held by design, so the watch starts there, as a player first sees the
+ * table): each gap between the page's frames while no battle draws (the table's, the dive's, a world's build behind
+ * them), and whether the loading screen was seen after it. Set before the page loads; it keeps nothing until then. */
 const watchPage = page => page.addInitScript(() => {
   const w = window, o = { late: [], gaps: [], sawLoading: false };
   w.__smokeOwner = o;
   let last = performance.now(), isOn = false;
   const tick = now => {
-    if (!isOn) { isOn = !!document.querySelector('[data-smoke="chapter"]'); last = now; requestAnimationFrame(tick); return; }
+    if (!isOn) { isOn = !!w.__table?.ready && !!document.querySelector('[data-smoke="chapter"]'); last = now; requestAnimationFrame(tick); return; }
     const l = document.getElementById('loading');
     if (l && l.getClientRects().length && getComputedStyle(l).visibility !== 'hidden' && Number(getComputedStyle(l).opacity) > 0) o.sawLoading = true;
     if (!w.__strike) { o.gaps.push(now - last); if (now - last > 25) { o.late.push(Math.round(now - last)); o.where = o.where ?? []; o.where.push(`${Math.round(now - last)} ms on ${document.querySelector('[data-smoke]:not([style*="none"])')?.getAttribute('data-smoke') ?? '?'} table ${w.__table?.view ?? '-'} world ${w.__table?.model?.().shown ?? '-'}`); } }
@@ -156,6 +156,10 @@ try {
   page.on('framenavigated', f => { if (f === page.mainFrame()) errors.push(`the page loaded again (${f.url().slice(0, 160)}): every screen after the first is on the same page`); });
   const prof = process.env.SMOKE_PROFILE ? await page.context().newCDPSession(page) : null;
   if (prof) { await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: 2000 }); await prof.send('Profiler.start'); }
+  // The game ready first: everything the chooser and the first mission draw built behind the loading screen, the
+  // table's presses held until then (src/game/startup.ts).
+  await page.waitForFunction(() => window.__table?.ready, null, { timeout: 240000 });
+  steps.push(`ready behind the loading screen in ${((await page.evaluate(() => performance.now())) / 1000).toFixed(1)} s`);
   await seen(page, 'chapter');
   // The first screen is the chooser (the owner's "infinite table"): the first chapter's dossier pressed, its sand map
   // risen out of the table.
@@ -166,9 +170,9 @@ try {
   await page.waitForFunction(() => document.body.dataset.world, null, { timeout: 180000 });
   steps.push(`world ${await page.evaluate(() => document.body.dataset.world)} built behind the table in ${await page.evaluate(() => document.body.dataset.worldMs)} ms`);
   // The world laid into the table (the Start lamp lit only then: the dive flies into it), timed from the table's first
-  // frame.
+  // frame (behind the loading screen: the start waits for it, src/game/startup.ts).
   await page.waitForFunction(() => window.__tableLaidAt !== undefined, null, { timeout: 240000 });
-  steps.push(`world laid into the table ${((await page.evaluate(() => window.__tableLaidAt - window.__tableShownAt)) / 1000).toFixed(1)} s after its first frame`);
+  steps.push(`world laid into the table ${((await page.evaluate(() => window.__tableLaidAt - window.__tableShownAt)) / 1000).toFixed(1)} s after its first frame, behind the loading screen`);
   // The window resized behind the table (as a player maximises it after opening the file), then again in the middle
   // of the dive (as one goes fullscreen there): the battle must take each new size, its stopwatch drawn where its hit
   // areas are, found in the picture's own pixels (src/ui/stopwatch.ts; tools/watchPixels.mjs). Each to another shape:

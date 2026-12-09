@@ -63,8 +63,6 @@ export function createTableTrips(p: TableParts) {
   /** Dives into mission `id`'s model: the hand-over once the camera is at the battle's opening camera, its last frame
    * drawn into a render target. */
   const dive = (id: string) => new Promise<Handover | null>(done => {
-    // (The dive's frames the table's alone: the rest of the warm-up stopped, the battle's rung as it was.)
-    p.world.stopMore();
     const scene = st.scene, f = scene?.flags.get(id);
     if (!scene || !f?.camera || !openMission(st, id) || st.busy) { done(null); return; }
     st.busy = true; st.picked = id; st.kept = null;

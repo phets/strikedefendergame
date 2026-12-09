@@ -58,8 +58,6 @@ export function createWorldLayer(deps: WorldDeps) {
   let woodsAt = -Infinity, woodsStale = true, woodsFinal: 'no' | 'due' | 'done' = 'no';
   const lastSeen = new Float64Array(32).fill(NaN);
   let worldOn: TableWorld | null = null, warmStop: AbortController | null = null;
-  // (The battle's other rungs warmed behind the table once its lamp is lit (lookView.ts warmMore): stopped by the dive.)
-  let moreStop: AbortController | null = null;
   const warmed = new WeakSet<TableWorld>();
   let canvasWarm = false;
   const lateBuilds: Promise<unknown>[] = [];
@@ -189,15 +187,15 @@ export function createWorldLayer(deps: WorldDeps) {
     lastSeen.fill(NaN);
     canvasWarm = true;
     tellLaid();
-    moreStop?.abort();
-    const more = (moreStop = new AbortController());
-    void world.warmMore?.(more.signal).catch(() => {}).finally(() => { if (moreStop === more) moreStop = null; });
+    // (Nothing warmed behind the play: the battle's other rungs were warmed here, behind the table, a slice a frame
+    // (lookView.ts warmMore); the owner's "warm everything at start" (2026-12-09) has the start's rung warmed behind the
+    // splash and the others at each mission's own loading moment.)
+    // TODO(splash): warm the mission's other likely rungs at its loading moment: `world.warmMore(signal)`, whole.
   };
   /** The world handed back (the battle's own again), the relief as it was. */
   const hide = () => {
     // (On the table already while its shaders were built, not yet laid in: handed back all the same.)
     warmStop?.abort();
-    moreStop?.abort();
     worldOn?.setOnTable(false);
     worldOn = null; asking = null; woodsFinal = 'no';
     const worldPass = deps.chain().worldPass;
@@ -284,8 +282,6 @@ export function createWorldLayer(deps: WorldDeps) {
     /** The camera leaving the table: the world laid in faded out first, then handed back (none laid in: at once). */
     leave() { if (model) leaving = true; else hide(); },
     hide,
-    /** The battle's other rungs' warm-up stopped (the dive's frames the table's alone). */
-    stopMore() { moreStop?.abort(); },
     /** Near the dive's end: the woods' last choice due. */
     woodsDue() { if (woodsFinal === 'no') woodsFinal = 'due'; },
     fade, ask, follow, render,
