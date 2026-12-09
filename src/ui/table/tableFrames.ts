@@ -7,15 +7,20 @@
  * @module
  */
 import { gpuIdle } from '../../render/core/rendererInternals';
+import { isStarting, whenGameReady } from '../../game/startup';
 import { createTableGraphics } from './tableGraphics';
 import type { StartLamp } from './tableScene';
 import type { TableParts } from './tableState';
 
 /** The frames over the screen's parts `p`, the page's `canvas`; `timing`: the GPU's own time read too (`?timing`). */
 export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timing: boolean) {
-  const { st, camera, hook } = p, startMs = performance.now();
-  /** The screen's time now, s (held by the checks). */
-  const clock = () => st.heldS ?? (performance.now() - startMs) / 1000;
+  const { st, camera, hook } = p;
+  let startMs = performance.now();
+  // (Held at its start while the page is starting, behind the loading screen (src/game/startup.ts): the camera, the
+  // dossiers and the title wait, and the room's opening plays from its start once the game is ready.)
+  if (isStarting()) void whenGameReady().then(() => { startMs = performance.now(); });
+  /** The screen's time now, s (held by the checks, and at 0 while the page is starting). */
+  const clock = () => st.heldS ?? (isStarting() ? 0 : (performance.now() - startMs) / 1000);
   const lampNow = (): StartLamp => st.kept ? 'blink' : st.picked && st.controls.isReady(st.picked) && p.world.isLaidIn() ? 'lit' : 'dark';
   /** The start lamp and the build's sweep: the world's build shown once Start is pressed, the varnish swept across the
    * table as far as it has got (held through the dive), the kept press's blink quickening, its lamp a step brighter

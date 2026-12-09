@@ -33,7 +33,8 @@ try {
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
     await page.addInitScript(sv => { localStorage.clear(); if (sv) localStorage.setItem('strikedefender.progress.v1', JSON.stringify(sv)); }, c.save);
     await page.goto(pathToFileURL(file).href, { waitUntil: 'commit' });
-    await page.waitForFunction(() => document.querySelector('[data-smoke="chapter"]') && window.__table?.afterResult, null, { timeout: 240000, polling: 100 });
+    // (The game ready: the start's warm-ups done behind the loading screen, src/game/startup.ts.)
+    await page.waitForFunction(() => document.querySelector('[data-smoke="chapter"]') && window.__table?.afterResult && window.__table?.ready, null, { timeout: 240000, polling: 100 });
     // Behind the result: made ready, timed (the player reads the result meanwhile).
     const readyMs = await page.evaluate(async k => { const t = performance.now(); return (await window.__table.afterResult(k)) - t; }, c.seat);
     // Asked for: until its beat starts (the camera out to the room), every frame's wait kept.

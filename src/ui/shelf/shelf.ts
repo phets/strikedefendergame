@@ -34,7 +34,7 @@ import { pipBoard } from './shelfPips';
 import { mergeStill, stillMeshesOf } from './stillMerge';
 import { preloadScorch, scorched, type ShelfPaint } from './scorch';
 import type { RearmView } from '../../rules/rearm';
-import type { StoreItem, StoreView } from './shelfStore';
+import { warmStore, type StoreItem, type StoreView } from './shelfStore';
 import { createStoreUi } from './storeUi';
 import { shelfKeys } from './shelfKeys';
 import { bindKeys } from '../keymap';
@@ -162,6 +162,9 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
   // table's first frames with the world laid in 100-155 ms each on the 3070 at preset 5 (2026-12-09).)
   await warmInSlices(scene, async () => { const made: Promise<unknown>[] = []; collectingPipelines(renderer, made, () => drawShelf(model)); return { wait: Promise.all(made) }; });
   for (const w of warm) { w.removeFromParent(); w.material.dispose(); }
+  // (The store's too, every kind on its stand, behind the splash: built in the battle, its 23 shaders held geisa-1's
+  // first seconds, 262 ms on the 3070 at preset 5, 2026-12-09.)
+  await warmStore(renderer, model.files, kinds);
   for (const r of ready.values()) { r.g.removeFromParent(); r.g.position.set(0, 0, 0); }
   drawShelf(model);
   return model;

@@ -18,6 +18,7 @@ import { tableKeys } from './tableKeys';
 import { dossierPlaces, dossierPress, liftOf, slideOrder, TRIP } from './chooser';
 import { chooserShot, focusOf, frameOf, overview } from './tableShots';
 import { modelAt, nextOf, openMission, type TableParts } from './tableState';
+import { isStarting } from '../../game/startup';
 
 /** What a press does: on a lens or a stand (the tree's), drops the tree up, goes back over the table, a dossier on the
  * chooser, back to the chooser (the chapter card's tab), starts a mission, picks one, or nothing. */
@@ -158,7 +159,7 @@ export function createTableInput(p: TableParts) {
   };
   /** A press on a hit area `hit` (null: beside everything). */
   const press = (hit: HTMLElement | null) => {
-    const r = pressOf(hit?.dataset ?? null, { busy: st.busy || st.trip, hasTree: !!p.tree.at(), view: st.view, focused: st.focused, picked: st.picked });
+    const r = pressOf(hit?.dataset ?? null, { busy: st.busy || st.trip || isStarting(), hasTree: !!p.tree.at(), view: st.view, focused: st.focused, picked: st.picked });
     if (r.kind === 'lens') p.tree.pressLens(hit!);
     else if (r.kind === 'stand') p.tree.pressStand(r.offer);
     else if (r.kind === 'dropTree') p.tree.up(null);
@@ -173,15 +174,15 @@ export function createTableInput(p: TableParts) {
     p.root.addEventListener('click', e => press((e.target as Element).closest<HTMLElement>('[data-start],[data-goal],[data-mission],[data-offer],[data-chapter],[data-back],[data-lens]')));
     // Back out of a mission, or (no sign zoomed, no tree up) back to the chooser: a right-click; out of a mission also the
     // wheel pulled back (toward the player).
-    p.root.addEventListener('contextmenu', e => { e.preventDefault(); if (st.isDrawing && !st.busy && !st.trip && st.view === 'table' && !p.tree.at()) back(); });
-    p.root.addEventListener('wheel', e => { if (e.deltaY > 0 && st.isDrawing && !st.busy && !st.trip && st.focused && st.view === 'table') back(); }, { passive: true });
+    p.root.addEventListener('contextmenu', e => { e.preventDefault(); if (st.isDrawing && !isStarting() && !st.busy && !st.trip && st.view === 'table' && !p.tree.at()) back(); });
+    p.root.addEventListener('wheel', e => { if (e.deltaY > 0 && st.isDrawing && !isStarting() && !st.busy && !st.trip && st.focused && st.view === 'table') back(); }, { passive: true });
     // A goal row under the pointer: its words shown on the panel (the only words on it).
     p.root.addEventListener('pointerover', e => {
       const goal = (e.target as Element).closest<HTMLElement>('[data-goal]');
       st.scene?.hover(goal?.dataset.mission ?? null, goal ? Number(goal.dataset.goal) : -1);
     });
     bindKeys('table', tableKeys({
-      isLive: () => st.isDrawing && !st.busy && !st.trip, view: () => st.view, hasTree: () => !!p.tree.at(), dropTree: () => p.tree.up(null), back,
+      isLive: () => st.isDrawing && !isStarting() && !st.busy && !st.trip, view: () => st.view, hasTree: () => !!p.tree.at(), dropTree: () => p.tree.up(null), back,
       seatCount: () => st.seats.length, choose: k => choose(k, true), missions: () => modelAt(st).missions, pick,
     }));
   };

@@ -46,6 +46,7 @@ import { drawOffScreen, offScreenTarget } from './view/drawOffScreen';
 import { createBattleLayers } from './view/battleLayers';
 import { textFlag } from '../core/flags';
 import { holdOne } from '../core/stillMatrices';
+import { isStarting } from '../../game/startup';
 
 /** The picture's mood: how long the pause takes to settle in or lift, s; how long a hit's red takes to fade to a
  * third, s; how long the hold must have stood still for its next drop to be a new hit, s. */
@@ -146,15 +147,20 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     if (!isBehind) await draw();
     report.firstPicture ??= Math.round(performance.now() - t0);
   };
-  // Behind another screen the scene is built a slice a frame (src/game/worldBuild.ts createFrameSlicer).
-  const slicer = isBehind ? createFrameSlicer(signal ?? new AbortController().signal) : null;
+  // The settings the player chose (graphicsSettings.ts: kept in this browser, the full look on a fresh install), or the
+  // preset ?rung=N holds for the checks; `rungOf(-1)` is them, `rungOf(k)` preset k.
+  const heldRung = textFlag('rung'), startSettings: Rung = heldRung !== null ? RUNGS[Math.max(0, Math.min(RUNGS.length - 1, Number(heldRung) || 0))]! : loadGraphics().rung;
+  const rungOf = (k: number): Rung => (k < 0 ? startSettings : RUNGS[k]!);
+  // Behind another screen the scene is built a slice a frame (src/game/worldBuild.ts createFrameSlicer); whole while the
+  // page is starting, behind the splash (src/game/startup.ts).
+  const slicer = isBehind ? createFrameSlicer(signal ?? new AbortController().signal, isStarting() ? Infinity : undefined) : null;
   const progress = options.onProgress ?? (() => {});
   // (The build's share done: each stage's mark, and between marks a creep a slice of the build, short of the next.)
   let built = 0, nextMark = BUILD_MARKS[0]!.at;
   const creep = () => { const was = built; built = Math.min(nextMark - 0.01, built + BUILD_CREEP); if (built > was) progress(BUILT_SHARE * 0.8 * built); };
   // (Behind: the host's settings back while the build waits for the next frame, the view's own while it works.)
   const step = slicer ? async () => { try { await swap.asHost(() => slicer.step()); } finally { creep(); } } : null;
-  const look = await createLookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}), ...(step ? { step } : {}) });
+  const look = await createLookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, bakeEarly: groundDrawnOf(startSettings) !== 'full', ...(options.place ? { place: options.place } : {}), ...(step ? { step } : {}) });
   // (Built: the view's settings kept for its own work, the host's back on the renderer.)
   swap.built();
   progress(BUILT_SHARE * 0.8);
@@ -234,10 +240,6 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The adapter, reported (the start is the full look on every machine).
   const info = (renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string; isFallbackAdapter?: boolean } } }).device?.adapterInfo;
   report.adapter = info ? `${info.vendor ?? ''} ${info.architecture ?? ''} ${info.description ?? ''}`.trim() : null;
-  // The settings the player chose (graphicsSettings.ts: kept in this browser, the full look on a fresh install), or the
-  // preset ?rung=N holds for the checks; `rungOf(-1)` is them, `rungOf(k)` preset k.
-  const heldRung = textFlag('rung'), startSettings: Rung = heldRung !== null ? RUNGS[Math.max(0, Math.min(RUNGS.length - 1, Number(heldRung) || 0))]! : loadGraphics().rung;
-  const rungOf = (k: number): Rung => (k < 0 ? startSettings : RUNGS[k]!);
   // The picture's settings (quality.ts): the rung held put into the picture; ?rung=N holds rung N.
   let lastConfig = '';
   /** The post chain set for rung `r` (made again only when it changes). */

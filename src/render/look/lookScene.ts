@@ -39,7 +39,7 @@ import normalStrip from '../../../assets/ground/ground-normal.jpg?url';
 import roughStrip from '../../../assets/ground/ground-roughness.jpg?url';
 import { bytesOf, gunzip, jsonOf, patchUrls } from './world/patchData';
 import { backdrop } from './world/backdrop';
-import { plainGround } from './world/groundBake';
+import { plainGround, startGroundBake } from './world/groundBake';
 import type { GroundDrawn } from '../ground/nearFar';
 import { fieldProofPost, lightBySun } from './world/fieldProofLight';
 import { noVillage } from './world/villagePart';
@@ -92,6 +92,9 @@ export interface PatchStep {
   hull?: boolean;
   /** The far ground over the patch as well (the relief bake: the whole area in one paint, the patch's own ground hidden). */
   farWhole?: boolean;
+  /** The ground's bake started with the ground (its shader compiled while the rest is built): where the first settings
+   * draw with it (groundBake.ts startGroundBake). */
+  bakeEarly?: boolean;
   /** Awaited between the build's pieces: the world's slicer (src/game/worldBuild.ts) when the world is built behind
    * the sand table, so its every frame stays within the budget; at once without it. */
   step?: Step;
@@ -190,6 +193,9 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
   const plots = s.houses ? plotTextures(p, await bytesOf(urls.plots)) : undefined;
   await s.step?.();
   const ground = new THREE.Mesh(await paced(patchMeshInPieces(p, heights), s.step), groundMaterial(p, weights, { color, normal, roughness }, fields, edges, !!s.day, plots));
+  // (The ground's bake sent to the GPU's compiler now, where the first settings draw with it: compiled while the rest is
+  // built, not waited for at its end, groundBake.ts startGroundBake.)
+  const early = s.bakeEarly ? startGroundBake(renderer, ground, p) : undefined;
   await s.step?.();
   const area = await jsonOf<AreaFile>(urls.groundJson);
   const scene = new THREE.Scene();
@@ -287,7 +293,7 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
     renderer.shadowMap.enabled = shadows;
   };
   /** The ground drawn plain (the picture settings' low rungs), and the houses' plain twins (world/groundBake.ts). */
-  const plain = plainGround(renderer, ground, p, world.houseMats, s.step);
+  const plain = plainGround(renderer, ground, p, world.houseMats, s.step, early);
   const dispose = () => {
     freeScene([scene, overlay.scene], [...plain.materials(), ...world.houseMats.flatMap(h => [h.full, h.plain])]);
     (drawn as { dispose?(): void }).dispose?.();

@@ -51,6 +51,7 @@ import { NEAR_PLANE, overview } from './tableShots';
 import { createSeats } from './tableSeats';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
+import { beginStartup, gameReady, isStarting } from '../../game/startup';
 import { createCameraRig } from './cameraRig';
 import { createHitLayer } from './hitLayer';
 import { createTableState, modelAt, type TableParts } from './tableState';
@@ -64,6 +65,8 @@ import { createTableTrips } from './tableTrips';
  * and presses call. */
 export async function createTableScreen(host: HTMLElement, chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, balance: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls, gpu: Gpu): Promise<TableScreen> {
   const hook = installTableHook();
+  // (The page's start: every warm-up whole until the start is done, src/game/startup.ts.)
+  beginStartup();
   const startedAtMs = performance.now(), root = mountRoot(host, gpu.canvas);
   const query = new URLSearchParams(location.search);
   // The settings the player chose in the graphics panel (graphicsSettings.ts, kept in this browser), or the checks' ?rung.
@@ -88,7 +91,7 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   await p.frames.draw();
   shown(p, startedAtMs);
   // (Every open chapter's sand table made behind the first frames, so a press on its dossier rises at once.)
-  void p.seats.ensureOpen();
+  startDone(p, p.seats.ensureOpen());
   const screen = screenOf(p);
   Object.assign(hook, hookTrips(p, screen));
   return screen;
@@ -178,17 +181,28 @@ function hookMeasures(p: TableParts) {
   return { paces: p.frames.paces, frames: p.frames.measure, project, camera: cameraNow, model: () => ({ shown: p.world.isShown() }), relief };
 }
 
-/** The screen drawn: the look's loading screen (look/game.html) goes only now, so the page is never a black void while
- * the room is built; the checks' hook set (tools/smokeOwner.mjs looks for a drawn screen) and their clock started. */
+/** The page's start done (src/game/startup.ts) once every open chapter's sand table is made (`opened`) and the picked
+ * mission's world built and laid into the table, its every shader warmed (or at once should it fail): the game ready,
+ * the loading screen (look/game.html) let go and the checks told (their `ready`) only then, the table held meanwhile
+ * (tableFrames.ts, tableInput.ts). (Started again later, a page's table is ready already: this changes nothing.) */
+function startDone(p: TableParts, opened: Promise<unknown>): void {
+  const { st, hook } = p, picked = st.picked;
+  const world = picked ? st.controls.whenReady(picked).then(() => p.world.laidIn()) : Promise.resolve();
+  const done = () => { gameReady(); document.getElementById('loading')?.remove(); hook.ready = true; };
+  void Promise.all([opened, world]).then(done, done);
+}
+
+/** The screen drawn (the look's loading screen over it until the start is done, startDone); the checks' hook set
+ * (tools/smokeOwner.mjs looks for a drawn screen) and their clock started. */
 function shown(p: TableParts, startedAtMs: number): void {
   const { st, hook, tree } = p;
-  document.getElementById('loading')?.remove();
   p.root.dataset.smoke = 'chapter';
   // (The checks' clock: the table's first frame, and the world laid into it (tools/smokeOwner.mjs).)
   window.__tableShownAt ??= performance.now();
   hook.tree = () => { const k = tree.picked(); return { at: tree.at(), grown: st.scene?.tree?.grown() ?? 0, picked: k ? `${k.path}:${k.k}` : null, refusedAt: st.scene?.tree?.refusedAt() ?? NaN }; };
   hook.builtMs = Math.round(performance.now() - startedAtMs);
-  hook.ready = true;
+  // (At the page's start, ready only once the start is done: startDone.)
+  hook.ready = !isStarting();
 }
 
 /** The screen the outer loop holds (src/game/stage.ts TableScreen). */

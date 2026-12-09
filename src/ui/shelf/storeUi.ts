@@ -10,7 +10,7 @@ import * as THREE from 'three/webgpu';
 import { drawPicture, SHELF } from './shelfScene';
 import { storeKeys } from './shelfKeys';
 import { bindKeys } from '../keymap';
-import { riseOf, seatUnit, showBay, STORE, storeCard, storeScene, type StoreItem, type StoreView } from './shelfStore';
+import { riseOf, seatUnit, showBay, STORE, storeAspect, storeCard, storeScene, type StoreItem, type StoreView } from './shelfStore';
 import { addHitButton } from '../hitButton';
 
 /** Where the shelf's card stands now, px, and how to put a card at a box of the screen in the view's overlay. */
@@ -20,9 +20,7 @@ interface ShelfPlace { left: number; top: number; w: number; h: number; drop: nu
  * `host`: `buy(id)` called for a press on an item that can be bought. */
 export function createStoreUi(renderer: THREE.WebGPURenderer, files: { shelf: THREE.Object3D; standsFile: THREE.Group; env: THREE.Texture }, items: readonly StoreItem[], buy: (id: string) => void, host: HTMLElement, signal: AbortSignal, onOpen: (isOpen: boolean) => void = () => {}) {
   const { scene, bays, width } = storeScene(items, files.shelf, files.standsFile, files.env);
-  // (At the shelf's own scale: the shelf's camera's view, as high at its target, over the store's width.)
-  const high = 2 * new THREE.Vector3(0, 1.45, 2.14).distanceTo(new THREE.Vector3(0, 0.075, 0)) * Math.tan((9.6 * Math.PI) / 360);
-  const aspect = (width + 2 * STORE.margin) / high, { camera, picture, card } = storeCard(aspect);
+  const aspect = storeAspect(width), { camera, picture, card } = storeCard(aspect);
   let isOpen = false, rise = 0, last = 0, isStale = true, shown = '';
   bays.forEach(b => { void seatUnit(b, renderer, scene, camera).then(() => { isStale = true; }); });
   const views = new Map<string, StoreView>();
