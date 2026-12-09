@@ -1,0 +1,16 @@
+{
+  "id": "front",
+  "name": "THE FRONT",
+  "area": "pointalpha-1985",
+  "patch": "patch-geisa",
+  "year": 1985,
+  "missions": [
+    "front-1"
+  ],
+  "pay": {
+    "win": 0,
+    "star": 0,
+    "killShare": 0,
+    "unspentShare": 0
+  }
+}
