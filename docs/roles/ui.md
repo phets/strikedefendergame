@@ -41,17 +41,19 @@ The owner's pick of the title mock-ups ("T4 layout and font but larger, lighter,
   cut-out hung level under it, out of the frame (`PLACE`: its shadow's footprint in the wood above the row). Done in
   the lamp's `colorNode`: each lit point's ray to the lamp is met with the cut-out's plane and the picture read there,
   so the wood, a dossier or a rising map all take it. Light (`SHADE.dark` 0.5) and soft-edged.
-- **The cut-out moves** (`titleFocus.ts`, pure and tested; the owner, 2026-12-09: "very big ... and very out of
-  focus", then smaller and into focus, and bigger again until "the object creating it has moved behind the light").
-  It travels on the line from the lamp through its rest; its place `f` is its share of the rest distance, its shadow
-  1/f its rest size. **Arrival** (`TITLE_ARRIVE`, 2.2 s after 0.2 s, eased) each time the chooser is bare, the page's
-  first and back from a table: from `CUT_OUT.fromF` 0.04 (the shadow 25 times its rest, all penumbra) down to rest,
-  the line through `ANCHOR` (in "POINT") so a giant letter, not a gap, lies over the row. **Leaving** over the trip's first half (`room.away(t)`, the trip's progress; `TITLE_LEAVE.share`, before the
-  rising map, lit by its own lights, covers it): straight up from wherever it was to `pastF` -0.1, behind the light, the shadow gone; it stays there while the map sinks back.
-  `?titleFocus=off`: at rest at once (it still leaves). The penumbra is the picture's three blurs in its red, green
-  and blue (`BLUR_PX` 9, 14, 24 px of 2400: the projection adds the rest), read on the moved plane so the blur grows with the projection; one texture
-  read a lit pixel, one vector uniform set a frame. Cast from the lamp's rest point, never its sway: the title never
-  swings (the owner, 2026-12-09); the arrival's ease (smoother step, in the size's logarithm) never overshoots.
+- **The cut-out moves** (`titleFocus.ts`, pure and tested; the owner, 2026-12-09: "very big ... and very out of focus",
+  then smaller and into focus, and bigger again until "the object creating it has moved behind the light"). It travels
+  on the line from the lamp through its rest; its place `f` is its share of the rest distance, its shadow 1/f its rest
+  size. **Arrival** (`TITLE_ARRIVE`, 2.2 s after 0.2 s, eased) each time the chooser is bare, the page's first and back
+  from a table: from `CUT_OUT.fromF` 0.04 (the shadow 25 times its rest, all penumbra) down to rest, the line through
+  `ANCHOR` (in "POINT") so a giant letter, not a gap, lies over the row. **Leaving** over the trip's first half
+  (`room.away(t)`, the trip's progress; `TITLE_LEAVE.share`, before the rising map, lit by its own lights, covers it):
+  straight up from wherever it was to `pastF` -0.1, behind the light, the shadow gone; it stays there while the map
+  sinks back. `?titleFocus=off`: at rest at once (it still leaves). The penumbra is the picture's three blurs in its
+  red, green and blue (`BLUR_PX` 9, 14, 24 px of 2400: the projection adds the rest), read on the moved plane so the
+  blur grows with the projection; one texture read a lit pixel, one vector uniform set a frame. Cast from the lamp's
+  rest point, never its sway: the title never swings (the owner, 2026-12-09); the arrival's ease (smoother step, in the
+  size's logarithm) never overshoots.
 - **The camera stands still** (the owner, 2026-12-09, "constantly bobbing ... stop that"): `cameraRig` has no drift;
   it moves only on a move (a trip, the overview, a sign's zoom, a dive).
 - **The row is lower:** `chooserShot` moves the camera on by `CHOOSER_DROP_M` (0.25 m).
@@ -304,7 +306,7 @@ function into files of their own in `src/ui/table/`, as pure refactors (shots ma
 **What's left:** done in Wave 3 (TS-7 to TS-10, above).
 
 **Traps:**
-- `tools/tableShots.mjs` stills follow the wall clock: the camera's drift and the turning shelf models differ between
+- `tools/tableShots.mjs` stills follow the wall clock: the turning shelf models (and, until 2026-12-09, the camera's drift) differ between
   any two runs (main against main: mean 1–5 of 255 on the table stills). Compare against a second run of main, not
   zero; the room shots hold the clock and match to 0.02.
 - The trips' geometry counts vary by 3–4 between runs of the same build.
