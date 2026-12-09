@@ -120,7 +120,7 @@ export function brassRod(h: number, hasPlate: boolean, brass: THREE.Material): T
 
 /** A bulb: its globe's radius and how far under the ceiling its middle hangs, m; a lit globe's brightness; its halo's
  * size, m. (The fixture: a satin-brass socket 12 mm long, a clear globe with a small coiled filament.) */
-export const BULB = { r: 0.009, drop: 0.0245, glow: 4.5, halo: 0.055 } as const;
+export const BULB = { r: 0.009, drop: 0.0245, glow: 5.4, halo: 0.055 } as const;
 
 /** What every bulb of a case shares: the socket's brass, the lit globe, the filament and the halo. */
 export interface BulbKit { socket: THREE.Material; globe: THREE.Material; filament: THREE.Material; halo: THREE.SpriteNodeMaterial }

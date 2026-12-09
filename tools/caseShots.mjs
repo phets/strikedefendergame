@@ -7,6 +7,7 @@
  *             `lock`: the rules lock no unit yet);
  *   edge:     the cut edge, the case meeting the table at its right end;
  *   tree:     an owned unit's upgrade tree up;
+ *   tables:   the other chapters' tables, each unlocked and risen;
  *   battle:   a battle with a unit picked on its shelf.
  *
  *   node tools/caseShots.mjs <out folder> [WxH]
@@ -81,6 +82,26 @@ try {
   await page.waitForTimeout(2500);
   await shot('chooser');
   await page.close();
+  // The other chapters' tables: each unlocked as a result unlocks it (tools/unlockCheck.mjs), then risen.
+  const won = { won: true, stars: [true, true, true], bestKills: 10 };
+  const others = [
+    { seat: 1, name: 'luebeck', save: { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: {} } },
+    { seat: 2, name: 'harz', save: { version: 1, currency: 2000, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4'].map(id => [id, won])) } },
+  ];
+  for (const c of others) {
+    const other = await browser.newPage({ viewport: { width: W, height: H } });
+    other.on('pageerror', e => errors.push(String(e).slice(0, 300)));
+    await other.addInitScript(sv => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('strikedefender.progress.v1', JSON.stringify(sv)); sessionStorage.setItem('seeded', '1'); } }, c.save);
+    await other.goto(`${origin}look/game.html`, { waitUntil: 'load', timeout: 180000 });
+    await other.waitForFunction(() => window.__table?.afterResult && window.__table?.ready, null, { timeout: 240000 });
+    await other.evaluate(async k => { await window.__table.afterResult(k); window.__table.unlock(k); }, c.seat);
+    await other.waitForTimeout(6000);
+    await other.evaluate(k => window.__table.seat(k), c.seat);
+    await other.waitForTimeout(6000);
+    await other.screenshot({ path: join(out, `table-${c.name}.png`) });
+    console.log(`caseShots: table-${c.name}`);
+    await other.close();
+  }
   // A battle, a unit picked on its shelf.
   const battle = await browser.newPage({ viewport: { width: W, height: H } });
   battle.on('pageerror', e => errors.push(String(e).slice(0, 300)));

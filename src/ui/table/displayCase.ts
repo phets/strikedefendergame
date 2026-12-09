@@ -27,7 +27,7 @@ import { BRASS, BULB, brassRod, bulbKit, halo, litBulb, plank, smokeBox, smokedG
 const WOOD = { out: { color: 0xb08a70, rough: 0.42, seed: 7 }, in: { color: 0x9a7a62, rough: 0.6, seed: 19 }, lining: { color: 0x9a7a62, rough: 0.6, seed: 23, glow: 0.02 } } as const;
 /** A bulb's light: its power, cd; its reach, m; its cone's half angle, rad; its penumbra and decay; its shadow map's
  * side, px, biases and blur. */
-const BULB_LIGHT = { power: 4.5, reach: 0.9, angle: 1.05, penumbra: 0.95, decay: 2, map: 512, bias: -0.0006, normalBias: 0.002, blur: 4 } as const;
+const BULB_LIGHT = { power: 5.6, reach: 0.9, angle: 1.05, penumbra: 0.95, decay: 2, map: 512, bias: -0.0006, normalBias: 0.002, blur: 4 } as const;
 /** A unit on its rod: the rod's height for a gun, m, and for an aircraft as a share of the compartment's height; the
  * model's longest side as a share of the compartment's width (a gun's, an aircraft's); how far it is turned from
  * facing the glass, rad; how far behind the compartment's middle it stands, m. */
