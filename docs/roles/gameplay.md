@@ -142,6 +142,13 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     only open ground of the patch), 420 m long, three stretches of 70 m, two tanks a side on each, our line a
     quarter in; it ends short of the row of houses along the beach road. A trial chapter an area: its file is
     `src/missions/front-luebeck/` (a chapter has one area).
+  - **Pincers** (the build plan 2's A2): a wave `with: true` is sent together with the wave before it, each on its
+    own road (`WavesSpec.together`, `isTogether`; the list repeats past its end). The columns of one move never
+    choose the same stretch while another is open; a column that chooses counts the tanks of the columns still on
+    their roads; of equal stretches a pincer's column takes the nearest (a column alone the lower, as before, so
+    front-1 and front-2 step the same: `tests/frontPincers.test.ts` pins both by a hash).
+  - **Every arriving column's cue** is `columnCuesOf` (`frontArrive.ts`), in the marks' `ColumnCue` shape
+    (`src/ui/columnCues.ts`): `battleMarks.ts` hands it over whole.
   - **A joining tank keeps to its road past a house:** it leaves `join.leave` m short of its line, or, while one
     of the battle's buildings stands in its straight way to its stretch's middle, where none does (`join.leave` m
     past its line at the latest). It still drives straight from there: no way is found round a house.

@@ -21,8 +21,7 @@ import { mountEdgeBand } from '../ui/edgeBand';
 import { mountFrontMarks, mountWhiteCloths } from '../ui/frontMarks';
 import { mountColumnCues } from '../ui/columnCues';
 import { frontViewOf } from '../rules/front';
-import { turnOf } from '../rules/frontArrive';
-import { placeAlong } from '../rules/road';
+import { columnCuesOf } from '../rules/frontArrive';
 import { mountGroupMarks } from '../ui/groupMarks';
 import { tierOf, type createHitVignette } from '../ui/hitVignette';
 import { mountHoverReach } from '../ui/hoverReach';
@@ -127,17 +126,8 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       const front = frontViewOf(battle);
       if (front) {
         mountFrontMarks(view.marks, front, marksNow(), area.extent);
-        // (Each enemy column still on its road that has chosen its stretch, src/rules/front.ts joins: its turn there.)
-        mountColumnCues(view.marks, Object.keys(battle.front?.joins ?? {}).flatMap(key => {
-          if (key[0] !== 'e') return [];
-          const wave = Number(key.slice(1)), to = turnOf(battle, wave);
-          let lead: (typeof battle.vehicles)[number] | undefined;
-          for (const v of battle.vehicles) if (v.wave === wave && v.hp > 0 && !v.at && v.along >= 0 && (!lead || v.along > lead.along)) lead = v;
-          const road = lead && battle.routes[lead.route];
-          if (!lead || !road || !to) return [];
-          const p = placeAlong(road, lead.along);
-          return [{ kind: 'join' as const, from: { x: p.x, y: p.y }, heading: p.heading, to, stretch: battle.front?.joins[key] ?? 0 }];
-        }));
+        // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts.)
+        mountColumnCues(view.marks, columnCuesOf(battle));
         // (The enemy's vehicles that gave up, cut off: a white cloth over each.)
         mountWhiteCloths(view.marks, battle.front?.gaveUp ?? [], area.heightAt, battle.time);
       }
