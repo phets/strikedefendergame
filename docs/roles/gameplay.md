@@ -185,7 +185,7 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     which frames the two heads and the ground between; `closingCuesOf(s, side)` (`frontMeet.ts`) is each closing
     column's cue, a `join` from its head to where its line would stand if the line formed between the heads now
     (the battle's marks draw the enemy's; ours waits for the arrows' green). Once the line forms the tanks fan out
-    at `move.fan.speed` for `move.fan.for` s (`FrontState.formedAt`; front-4: 28 m/s for 30 s), so every stretch
+    at `move.fan.speed` for `move.fan.for` s (`FrontState.formedAt`; front-4: 28 m/s for 30 s; both head starts 600 m, the line forms near 0:39), so every stretch
     has one of each side in its place within 30 s.
   - **Every arriving column's cue** is `columnCuesOf` (`frontArrive.ts`), in the marks' `ColumnCue` shape
     (`src/ui/columnCues.ts`): `battleMarks.ts` hands it over whole.
