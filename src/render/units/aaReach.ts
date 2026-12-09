@@ -142,6 +142,9 @@ export function createAaReach(heightAt: HeightFn) {
       // Down: the earth kicked up (a dark clod at once, then pale dust rising and drifting downwind), a bright spark at
       // the moment of impact; a little off the exact edge along its bearing, never off its radius by more than SCATTER.
       const after = age - SWEEP.flight, off = (hash(g.id, k, 5) - 0.5) * 2 * SPURT.scatter;
+      // (Gone at the end of its life: the loop keeps a round DUST_LOOK.timing past it, and a life share over 1 drew as a
+      // white square, smoke.ts.)
+      if (after >= SPURT.life) continue;
       const gx = end.x + Math.sin(az) * off, gy = end.y + Math.cos(az) * off, ground = heightAt(gx, gy), f = after / SPURT.life;
       const spread = DUST_LOOK.spread[0] + (DUST_LOOK.spread[1] - DUST_LOOK.spread[0]) * hash(g.id, k, 10);
       const size = Math.max(SPURT.from + (SPURT.to - SPURT.from) * Math.sqrt(f), SPURT.px * metresPerPx) * spread;
