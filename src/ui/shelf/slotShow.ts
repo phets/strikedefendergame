@@ -17,8 +17,9 @@ import { fireFor, glowFor, smokeFor, trailFor, V, type Fire } from './shelfFx';
 
 /** What one stand shows: its unit's model (loaded), its stores (shown back one by one), its smoke trails and the model's
  * smoke points they rise from (3D Models' `smoke_N` nodes, #269; none: one trail over the seat), its scorch's damage
- * (src/ui/shelf/scorch.ts; none for a gun). */
-export interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[]; smoke: THREE.Group[]; points: THREE.Object3D[]; paint: ShelfPaint | null; isGun: boolean; ringKey: string; firstIn: number; isBuilt: boolean; parts: Moving; trail: THREE.Group; glow: THREE.Sprite[]; fire: Fire; m: Moment }
+ * (src/ui/shelf/scorch.ts; none for a gun); its look's key (`ringKey`, all a change of which draws the whole shelf again)
+ * and its ring's fill in steps (`fillStep`, drawn by the rings' own pass: shelfDraw.ts). */
+export interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[]; smoke: THREE.Group[]; points: THREE.Object3D[]; paint: ShelfPaint | null; isGun: boolean; ringKey: string; fillStep: number; firstIn: number; isBuilt: boolean; parts: Moving; trail: THREE.Group; glow: THREE.Sprite[]; fire: Fire; m: Moment }
 
 /** A stand's moments, from the panels' model frame by frame: whether its unit was seen and on it, its flight off or
  * back and when it began, the picked hold's and the gun's aim's share, how low it sits, when it last fired and came
@@ -44,15 +45,16 @@ export function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t:
   // (A gun never leaves its stand: firing, its rounds in flight, reloading, it stays there.)
   const isHome = onStand || (s.isGun && !!a && !lost);
   if (s.paint?.damage) s.paint.damage.value = hurt;
-  const ringKey = `${Math.round(ring * 64)}${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}${onStand ? 's' : ''}${a ? '' : 'x'}${Math.round(hurt * 20)}g${gout}${isOpen ? '' : 'c'}${t ? storesShown(t, 24) : ''}`;
+  // (The fill in RING_STEPS steps, apart from the key: a ring filling moves its uniform alone, never the whole shelf.)
+  const fillStep = Math.round(ring * RING_STEPS), ringKey = `${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}${onStand ? 's' : ''}${a ? '' : 'x'}${Math.round(hurt * 20)}g${gout}${isOpen ? '' : 'c'}${t ? storesShown(t, 24) : ''}`;
   if (ringKey !== s.ringKey) {
     setRing(p, ring, kind);
     p.band.visible = lost; if (p.rod) p.rod.visible = !lost;
     p.wood.forEach(w => w.color.copy(w.userData.base as THREE.Color).multiplyScalar(lost ? 0.13 : 1));
     const rounds = a?.weapon.rounds ?? 0, most = Math.max(rounds, a?.weapon.spec.rounds ?? rounds);
     p.pips.forEach((q, j) => { q.visible = !lost && j < Math.min(6, most); const m = q.material as THREE.MeshStandardMaterial; m.emissive.set(j < rounds ? 0xffc870 : 0x000000); m.emissiveIntensity = j < rounds ? 1.6 : 0; });
-    s.ringKey = ringKey;
-  }
+    s.ringKey = ringKey; s.fillStep = fillStep;
+  } else if (fillStep !== s.fillStep) { setRing(p, ring, kind); s.fillStep = fillStep; }
   // (A gun's rack and an aircraft's stores: the rules' own count where they give it (rearm.ts storesShown), one back
   // each n-th of the rearm, each popping in as it seats; none once lost.)
   const shells = t ? storesShown(t, p.shells.length) : Math.ceil(stored * p.shells.length);
@@ -99,6 +101,9 @@ export function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t:
   });
   return isMoving;
 }
+
+/** The steps a ring's fill is drawn in over its turn. */
+const RING_STEPS = 64;
 
 /** The pose written each frame (never one made a frame). */
 const POSE: Pose = pose();

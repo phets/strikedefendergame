@@ -43,11 +43,13 @@ export const SEAT = { air: 0.057, gun: 0.016 };
 const PIP_W = 0.009;
 
 /** One kind of stand's parts: its group, its wood (darkened when its unit is lost), the ring's fill and colour (TSL
- * uniforms), its pips, its band, its rod (an aircraft's), its shells (a gun's). */
+ * uniforms), its pips, its band, its rod (an aircraft's), its shells (a gun's), its ring's inlay (on RING_LAYER too). */
 export interface StandParts {
   group: THREE.Object3D; wood: THREE.MeshStandardMaterial[]; fill: { value: number }; tint: { value: THREE.Color };
-  pips: THREE.Mesh[]; band: THREE.Object3D; rod: THREE.Object3D | null; shells: THREE.Object3D[];
+  pips: THREE.Mesh[]; band: THREE.Object3D; rod: THREE.Object3D | null; shells: THREE.Object3D[]; ring: THREE.Mesh;
 }
+/** The layer the stands' rings and the room's lights are on as well as the default: the rings' own pass draws it alone. */
+const RING_LAYER = 30;
 /** One bay: its aircraft stand and its gun stand (one shown, by its unit), its empty recess, and its tag on the rail's
  * front (shown for a unit: its callsign printed on it, `label`). */
 export interface Stand { air: StandParts; gun: StandParts; socket: THREE.Group; tag: THREE.Object3D; label(callsign: string, key: number): Promise<void> }
@@ -84,13 +86,27 @@ export function drawPicture(r: THREE.WebGPURenderer, picture: THREE.RenderTarget
   r.setRenderTarget(was); r.setClearColor(clear, alpha); r.shadowMap.enabled = shadows; r.toneMapping = tone;
 }
 
+/** The rings of `scene` (RING_LAYER) drawn by `camera` over `picture` as it was last drawn on `r`: not cleared, its
+ * depth kept, so each ring is drawn again where it shows, behind the models as before. The lamp's shadow map is not
+ * drawn (the caller holds it: a ring casts nothing new). */
+export function drawRings(r: THREE.WebGPURenderer, picture: THREE.RenderTarget, scene: THREE.Scene, camera: THREE.Camera): void {
+  const was = r.getRenderTarget(), shadows = r.shadowMap.enabled, autoClear = r.autoClear, mask = camera.layers.mask;
+  r.shadowMap.enabled = true; r.autoClear = false; camera.layers.set(RING_LAYER);
+  try { r.setRenderTarget(picture); r.render(scene, camera); } finally {
+    camera.layers.mask = mask; r.setRenderTarget(was); r.autoClear = autoClear; r.shadowMap.enabled = shadows;
+  }
+}
+
 /** Scene `scene` lit as the room is: environment `env`, a sky, and the room's lamp, warm, from above and the left,
  * soft shadows of the models on the felt. */
 export function lightRoom(scene: THREE.Scene, env: THREE.Texture): void {
   scene.environment = env;
   scene.environmentIntensity = 0.45;
-  scene.add(new THREE.HemisphereLight(0xfff0dc, 0x2a2620, 0.6));
+  const sky = new THREE.HemisphereLight(0xfff0dc, 0x2a2620, 0.6);
+  scene.add(sky);
   const lamp = new THREE.SpotLight(0xffe6c0, 9, 0, 0.8, 0.6, 1.2);
+  // (Seen by the rings' own pass too: the rings lit by the same lights as in the whole shelf's.)
+  sky.layers.enable(RING_LAYER); lamp.layers.enable(RING_LAYER);
   lamp.position.set(-1.4, 2.2, 1.6); lamp.target.position.set(0.2, 0, -0.05);
   lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.radius = 6; lamp.shadow.bias = -0.0003; lamp.shadow.camera.near = 0.5; lamp.shadow.camera.far = 6;
   scene.add(lamp, lamp.target);
@@ -201,9 +217,9 @@ export function standOf(file: THREE.Group, name: string, x: number): StandParts 
   const ring = new THREE.MeshStandardNodeMaterial({ roughness: was.roughness, metalness: was.metalness });
   ring.colorNode = mix(color(was.color), color(0x000000), lit);
   ring.emissiveNode = tint.mul(lit).mul(float(1.5));
-  inlay.material = ring;
+  inlay.material = ring; inlay.layers.enable(RING_LAYER);
   const band = partsNamed(group, /^band$/)[0]!; band.visible = false;
-  return { group, wood, fill, tint, pips, band, rod: partsNamed(group, /^rod$/)[0] ?? null, shells: partsNamed(group, /^shell_\d$/) };
+  return { group, wood, fill, tint, pips, band, rod: partsNamed(group, /^rod$/)[0] ?? null, shells: partsNamed(group, /^shell_\d$/), ring: inlay };
 }
 
 /** An empty bay's recess: a shallow felt-lined dish, darker toward its rim (the lamp falling into it), in a thin
