@@ -28,8 +28,6 @@ export function createTableTrips(p: TableParts) {
   /** The room, its post chain, its tables' hit areas and the focused seat's table built. */
   const build = async () => {
     const renderer = p.rd.renderer, room = st.room = await buildRoom(st.seats, st.all, renderer.shadowMap.enabled, ktx2Loader(renderer), st.isTitlePulled);
-    // (The title comes into focus once a page: a room built again after a battle shows it sharp.)
-    st.isTitlePulled = false;
     p.rd.buildChain({ room, camera, worldHolder: p.world.holder, worldCamera: p.world.worldCamera, isWorldDue: p.world.isDue });
     p.hitLayer.clear();
     await p.seats.buildAll();
@@ -42,7 +40,7 @@ export function createTableTrips(p: TableParts) {
     const room = st.room, scene = st.scene;
     if (!room || !p.rd.pipeline || !scene) return;
     p.rig.jumpTo(overview(camera.aspect, 0, frameOf(scene)));
-    room.lift(st.at, 1); room.slide(room.dossiers.map(() => 0));
+    room.lift(st.at, 1); room.slide(room.dossiers.map(() => 0)); room.away(1);
     scene.show(modelAt(st), st.picked, st.nowS); scene.lamp('dark');
     await p.rd.warmRoom(room);
     standAsView();
@@ -53,7 +51,7 @@ export function createTableTrips(p: TableParts) {
     const room = st.room;
     if (!room) return;
     const onChooser = st.view === 'chooser';
-    room.lift(st.at, onChooser ? 0 : 1); room.slide(room.dossiers.map(() => (onChooser ? 0 : 1)));
+    room.lift(st.at, onChooser ? 0 : 1); room.slide(room.dossiers.map(() => (onChooser ? 0 : 1))); room.away(onChooser ? 0 : 1);
     p.rig.jumpTo(onChooser ? chooserShot(camera.aspect) : p.input.tableView());
   };
   /** Dives into mission `id`'s model: the hand-over once the camera is at the battle's opening camera, its last frame

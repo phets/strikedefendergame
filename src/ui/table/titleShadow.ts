@@ -7,7 +7,8 @@
  * How: the lamp's light (its `colorNode`) is multiplied by the cut-out read where each lit point's ray to the lamp
  * meets the cut-out's plane (a light cookie in world space: the wood, a dossier or the sand map all take it). The
  * cut-out is one picture with three blurs of the title in its red, green and blue (the focused shadow, a half-way one,
- * the out-of-focus one); the focus pull (titleFocus.ts) slides from blue to red, one texture read a lit pixel.
+ * the out-of-focus one), one texture read a lit pixel. The cut-out moves (titleFocus.ts), keeping its size: toward the
+ * lamp its shadow grows and slides from red to blue, the blur growing with it; behind the lamp it casts nothing.
  *
  * @module
  */
@@ -86,15 +87,19 @@ function cutOutOf(lampAt: THREE.Vector3): { O: THREE.Vector3; U: THREE.Vector3; 
   return { O, U: back(PLACE.hwM, PLACE.zFarM).sub(O), V: back(-PLACE.hwM, PLACE.zNearM).sub(O) };
 }
 
-/** The title's shadow in a lamp's light: how sharp it is and how much of it shows, set each frame. */
-export interface TitleShadow { set(sharpness: number, shown: number): void }
+/** The title's shadow in a lamp's light, set each frame: the cut-out's place `f` (titleFocus.ts: 1 at rest, 0 at the
+ * lamp), how sharp the shadow is and how dark (a share of its rest darkness). */
+export interface TitleShadow { set(f: number, sharpness: number, dark: number): void }
 
 /** Puts the title's shadow into `lamp`'s light (the lamp at its rest at `lamp.position`). */
 export function castTitle(lamp: THREE.SpotLight): TitleShadow {
-  const { O: o, U: u, V: v } = cutOutOf(lamp.position), w = SHADE.px, h = Math.round((w * v.length()) / u.length());
+  const rest = cutOutOf(lamp.position), restLamp = lamp.position.clone(), { U: u, V: v } = rest;
+  // (The cut-out's middle from the lamp at rest, and its corner from its middle: it keeps its size as it moves.)
+  const middleOff = rest.O.clone().addScaledVector(u, 0.5).addScaledVector(v, 0.5).sub(restLamp), corner = u.clone().add(v).multiplyScalar(-0.5);
+  const w = SHADE.px, h = Math.round((w * v.length()) / u.length());
   const map = new THREE.CanvasTexture(titlePicture(w, h));
   map.colorSpace = THREE.NoColorSpace;
-  const sharp = uniform(0), shown = uniform(0), O = uniform(o), U = uniform(u), V = uniform(v), at = lightPosition(lamp);
+  const sharp = uniform(0), shown = uniform(0), O = uniform(rest.O.clone()), U = uniform(u), V = uniform(v), at = lightPosition(lamp);
   // (three's spot light multiplies its colour by a colorNode called with the light's own projection; read here by the
   // world place instead. Not in the typings.)
   (lamp as unknown as { colorNode: unknown }).colorNode = Fn(() => {
@@ -105,5 +110,14 @@ export function castTitle(lamp: THREE.SpotLight): TitleShadow {
     const inside = t.greaterThan(0).and(t.lessThan(1)).and(uv.x.greaterThan(0)).and(uv.x.lessThan(1)).and(uv.y.greaterThan(0)).and(uv.y.lessThan(1));
     return vec3(inside.select(float(1).sub(ink.mul(SHADE.dark).mul(shown)), float(1)));
   });
-  return { set(s, k) { sharp.value = s; shown.value = k; } };
+  return {
+    set(f, s, k) {
+      sharp.value = s; shown.value = f > 0 ? k : 0;
+      if (f <= 0) return;
+      // (Its middle on the line from the lamp through its rest, f of the way, its size kept: its shadow 1/f its rest
+      // size. Near the lamp it hangs from it, swaying with it, so its giant shadow keeps still; at rest it hangs where
+      // it always has.)
+      O.value.copy(restLamp).lerp(lamp.position, 1 - f).addScaledVector(middleOff, f).add(corner);
+    },
+  };
 }

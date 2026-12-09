@@ -55,7 +55,8 @@ interface TableState {
   room: Room | null; scene: TableScene | null;
   /** The table in focus's sweep of the world's build (buildSweep.ts). */
   sweep: BuildSweep | null;
-  /** Whether the game's title is still to come into focus on the chooser (titleFocus.ts; once a page). */
+  /** Whether the game's title's cut-out arrives from the lamp each time the chooser is bare (titleFocus.ts; off with
+   * `?titleFocus=off`: at rest at once). */
   isTitlePulled: boolean;
 }
 

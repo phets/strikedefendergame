@@ -7,7 +7,8 @@
  *   chosen: then the dossiers slide off the frame's sides and it rises up through its slots (`slide`, `lift`; the
  *   moves' numbers in chooser.ts). Going back, it sinks and the dossiers slide back in.
  * - **The game's title** (titleShadow.ts): its shadow cast by the lamp through a cut-out out of the frame, in the wood
- *   above the row; it comes into focus the first time the chooser is bare (titleFocus.ts) and fades as a map rises.
+ *   above the row; the cut-out comes down from the lamp each time the chooser is bare, its shadow shrinking into focus,
+ *   and goes back up behind the light as the room leaves for a table (titleFocus.ts).
  * - **Unlocking** (`unlock`), the moment, on the dossier: the seal cracks off, the print's grey lifts, the string is
  *   pulled away, the label is inked (the beat: UNLOCK).
  *
@@ -27,7 +28,7 @@ import { tableWood } from './roomMaterials';
 import { buildDossier, type Dossier } from './dossier';
 import { dossierPlaces, slotsOf, TRIP, type DossierPlace } from './chooser';
 import { castTitle, type TitleShadow } from './titleShadow';
-import { titlePull } from './titleFocus';
+import { titleLook, titleMotion } from './titleFocus';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
 const TOP_M = { w: 160, d: 90 } as const;
@@ -61,9 +62,12 @@ export interface Room {
   show(seats: readonly Seat[], models: Readonly<Record<string, ChapterModel>>): void;
   /** Plays seat `k`'s unlocking on its dossier from time `t`, s. */
   unlock(k: number, t: number): void;
-  /** Moves what moves at time `t`, s (the lamp's sway, the title's focus, a refusal's shake, an unlocking). */
+  /** How far the room has gone from the chooser toward a table, `t` (0 the bare chooser, 1 over a table; the trip's
+   * progress): the title's cut-out leaves by it. */
+  away(t: number): void;
+  /** Moves what moves at time `t`, s (the lamp's sway, the title's cut-out, a refusal's shake, an unlocking). */
   update(t: number): void;
-  /** When the title's focus pull started, s (null: not yet, or none). */
+  /** When the title's last arrival started, s (null: none yet). */
   titleFromS(): number | null;
 }
 
@@ -92,16 +96,16 @@ export async function buildRoom(seats: readonly Seat[], models: Readonly<Record<
     dossiers.push(d);
     await waitNextFrame();
   }
-  return roomOf(scene, { lamp, title, pull: titlePull(isTitlePulled) }, dossiers, places);
+  return roomOf(scene, { lamp, title, motion: titleMotion(isTitlePulled) }, dossiers, places);
 }
 
-/** The lamp, the title's shadow in its light and the title's focus pull. */
-interface Lit { lamp: THREE.SpotLight; title: TitleShadow; pull: ReturnType<typeof titlePull> }
+/** The lamp, the title's shadow in its light and its cut-out's motion. */
+interface Lit { lamp: THREE.SpotLight; title: TitleShadow; motion: ReturnType<typeof titleMotion> }
 
 /** The room's moves over its `scene`, its light `lit`, `dossiers` lying at `places`. */
 function roomOf(scene: THREE.Scene, lit: Lit, dossiers: readonly Dossier[], places: readonly DossierPlace[]): Room {
-  /** How far the sand map in focus has risen (0 sunk: the chooser bare). */
-  let risen = 0;
+  /** How far the room has gone toward a table (0 the bare chooser). */
+  let gone = 0;
   /** Each seat's chapter table and its slots, where one is set (place). */
   const tables = new Map<number, { g: THREE.Group; slots: THREE.Mesh[] }>();
   const slotMaterial = new THREE.MeshBasicMaterial({ color: 0x030202, transparent: true, opacity: 0, depthWrite: false });
@@ -127,7 +131,6 @@ function roomOf(scene: THREE.Scene, lit: Lit, dossiers: readonly Dossier[], plac
         t.g.position.y = -TRIP.sinkM * (1 - u); t.g.visible = u > 0;
         t.slots.forEach(m => { m.visible = u > 0 && u < 1; });
         // (The seams open as the move starts and close as it ends: no hard dark edge at either end.)
-        if (j === k) risen = u;
         if (j === k) slotMaterial.opacity = Math.min(0.9, u * 6, (1 - u) * 6);
       }
     },
@@ -140,11 +143,12 @@ function roomOf(scene: THREE.Scene, lit: Lit, dossiers: readonly Dossier[], plac
     },
     show(seats, models) { seats.forEach((s, k) => dossiers[k]?.show(s, modelOf(s, models))); },
     unlock(k, t) { dossiers[k]?.unlock(t, UNLOCK); },
-    titleFromS: () => lit.pull.fromS(),
+    away(t) { gone = Math.min(1, Math.max(0, t)); },
+    titleFromS: () => lit.motion.fromS(),
     update(t) {
       lit.lamp.position.x = Math.sin(t * 1.1) * SWAY_M;
-      const look = lit.pull.at(t, risen);
-      lit.title.set(look.sharpness, look.shown);
+      const f = lit.motion.at(t, gone), look = titleLook(f);
+      lit.title.set(f, look.sharpness, look.dark);
       for (const d of dossiers) d.update(t);
     },
   };

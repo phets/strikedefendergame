@@ -75,7 +75,7 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, NEAR_PLANE.least, 60);
   // (The first screen is the chooser; the checks and the shot tools may open on the chapter's table: `?table`.)
   const st = createTableState(chapters, missions, balance, models, focus, controls, query.has('table') ? 'table' : 'chooser');
-  // (The title's focus pull, on unless the page asks it off: `?titleFocus=off`.)
+  // (The title's cut-out arriving from the lamp, on unless the page asks it off: `?titleFocus=off`.)
   st.isTitlePulled = titlePullOf(query);
   const p = makeParts({ st, root, camera, hook, rd }, gpu.canvas, query.has('timing'));
   p.input.listen();
