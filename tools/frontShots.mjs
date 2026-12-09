@@ -33,6 +33,8 @@ mkdirSync(out, { recursive: true });
 const { server, origin } = await startVite();
 const browser = await launchBrowser(AWAKE_FLAGS);
 const report = { query, shots: [], errors: [] };
+/** A tank of ours that gave up (the white cloth over one of OUR tanks): a give-up shot centres on it when there is one. */
+const OURS_GAVE_UP = t => t.side === 'ours' && t.gaveUp;
 let code = 0;
 try {
   const [width, height] = (process.env.VIEW ?? '1366x768').split('x').map(Number);
@@ -43,16 +45,17 @@ try {
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30 && !!window.__strike.front(), null, { timeout: 300000 });
   const home = await page.evaluate(() => window.__strike.front());
   /** A shot named `name` once the battle's clock is past `at` s: from the opening camera, or `dist` m over the tank
-   * `pick` finds among the front's tanks (the middle stretch's line when it finds none). */
+   * `pick` finds among the front's tanks (the middle stretch's line when it finds none); `pick` may be a list, tried
+   * in order. Its report row names the tank, its side, and the give-ups so far by side. */
   const shot = async (name, at, pick, dist = 300) => {
     await page.waitForFunction(t => window.__strike.time() >= t, at, { timeout: 240000, polling: 100 });
     const front = await page.evaluate(() => window.__strike.front());
-    const tank = pick ? front.tanks.find(pick) : null, mid = home.stretches[Math.floor(home.stretches.length / 2)];
+    const tank = [pick ?? []].flat().reduce((found, by) => found ?? front.tanks.find(by), undefined) ?? null, mid = home.stretches[Math.floor(home.stretches.length / 2)];
     if (pick) await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), tank ? [tank.x, tank.y, dist] : [(mid.mid.x + (mid.ahead ?? mid.mid).x) / 2, mid.mid.y, dist]);
     else await page.evaluate(([x, y]) => window.__strike.lookAtPoint(x, y, 1500), [(mid.mid.x + (mid.ahead ?? mid.mid).x) / 2, mid.mid.y]);
     await page.waitForTimeout(700);
     await page.screenshot({ path: join(out, `${name}.png`) });
-    const row = { name, time: await page.evaluate(() => window.__strike.time()), on: tank?.id ?? null, ours: front.ours, theirs: front.theirs, gaveUp: front.gaveUp, lines: front.stretches.map(q => Math.round(q.line)), flows: front.stretches.map(q => q.flow) };
+    const row = { name, time: await page.evaluate(() => window.__strike.time()), on: tank?.id ?? null, side: tank?.side ?? null, ours: front.ours, theirs: front.theirs, gaveUp: front.gaveUp, gaveUpBy: front.gaveUpBy, lines: front.stretches.map(q => Math.round(q.line)), flows: front.stretches.map(q => q.flow) };
     report.shots.push(row);
     console.log(`frontShots: ${JSON.stringify(row)}`);
   };
@@ -84,7 +87,7 @@ try {
     await shot('s02-bulge-under-fire', 0, t => t.id === 'o1-2' || t.id === 'o1-1', 330);
     await shot('s03-overview-bulge', 0);
     await playOn(180, 5, openGap, q => q.front.gaveUp > 0);
-    await shot('s04-gave-up', 0, t => t.id.startsWith('f0-'), 300);
+    await shot('s04-gave-up', 0, [OURS_GAVE_UP, t => t.gaveUp, t => t.id.startsWith('f0-')], 300);
     await shot('s06-overview-after', 0);
     throw Object.assign(new Error('played'), { isPlayed: true });
   }
@@ -119,7 +122,7 @@ try {
       if (cue) await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), [(cue.from.x + cue.to.x) / 2, (cue.from.y + cue.to.y) / 2, dist]);
       await page.waitForTimeout(700);
       await page.screenshot({ path: join(out, `${name}.png`) });
-      const row = { name, time: await page.evaluate(() => window.__strike.time()), cue: cue?.kind ?? null, cues: front.cues.map(q => q.kind), act: front.act, ours: front.ours, theirs: front.theirs, gaveUp: front.gaveUp, lines: front.stretches.map(q => Math.round(q.line)) };
+      const row = { name, time: await page.evaluate(() => window.__strike.time()), cue: cue?.kind ?? null, cues: front.cues.map(q => q.kind), act: front.act, ours: front.ours, theirs: front.theirs, gaveUp: front.gaveUp, gaveUpBy: front.gaveUpBy, lines: front.stretches.map(q => Math.round(q.line)) };
       report.shots.push(row);
       console.log(`frontShots: ${JSON.stringify(row)}`);
     };
@@ -146,7 +149,7 @@ try {
     await cueShot('a09-counter-close', 226, 'counter', 600);
     await shot('a10-counter-overview', 0);
     await shot('a11-overview', 262);
-    await shot('a12-gave-up', 268, t => t.side === 'ours' && t.hp <= 0, 260);
+    await shot('a12-gave-up', 268, [OURS_GAVE_UP, t => t.side === 'ours' && t.hp <= 0], 260);
     await shot('a13-overview', 275);
     throw Object.assign(new Error('played'), { isPlayed: true });
   }

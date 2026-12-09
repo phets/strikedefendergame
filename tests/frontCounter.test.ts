@@ -14,6 +14,7 @@ import type { Balance } from '../src/rules/spec';
 import { roadGraph } from '../src/rules/roadGraph';
 import { startMission, type Mission } from '../src/rules/mission';
 import { columnCuesOf } from '../src/rules/frontArrive';
+import { frontReportOf } from '../src/game/frontReport';
 import { pointOf } from '../src/rules/frontFrame';
 import type { ColumnCue } from '../src/ui/columnCues';
 import { makeArea, type AreaFile } from '../src/area/area';
@@ -59,6 +60,21 @@ describe('the front’s counter-attack column', () => {
     expect(s.front!.gaveUp.filter(g => g.ours).map(g => g.id).sort()).toEqual(ours.filter(t => t.stretch === 2).map(t => t.id).sort());
     expect(s.front!.counters).toEqual({});
     expect(columnCuesOf(s)).toEqual([]);
+  });
+
+  it('is reported to the shot tools with the give-ups by side, each given-up tank marked', () => {
+    const { battle: s, balance: b } = start(BULGE);
+    runFor(s, b, 150);
+    const report = frontReportOf(s)!, cut = s.front!.ours.filter(t => t.stretch === 2).map(t => t.id).sort();
+    expect(report.gaveUpBy).toEqual({ ours: cut.length, theirs: 0 });
+    expect(report.gaveUp).toBe(cut.length);
+    expect(report.tanks.filter(t => t.gaveUp).map(t => [t.id, t.side])).toEqual(cut.map(id => [id, 'ours']));
+    // (An enemy vehicle that gave up counts on its own side.)
+    const v = s.vehicles.find(q => q.at && q.hp > 0)!;
+    s.front!.gaveUp.push({ id: v.id, x: v.at!.x, y: v.at!.y, t: s.time });
+    const after = frontReportOf(s)!;
+    expect(after.gaveUpBy).toEqual({ ours: cut.length, theirs: 1 });
+    expect(after.tanks.find(t => t.id === v.id)).toMatchObject({ side: 'theirs', gaveUp: true });
   });
 
   it('cuts nothing when it is knocked out on its way', () => {
