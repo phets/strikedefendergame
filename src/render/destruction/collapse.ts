@@ -149,6 +149,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       if (was) continue;
       const down: Down = { group: new THREE.Group(), pieces: [], burst: null, t: f.t, shown: -1 };
       holdOne(down.group);
+      down.group.name = 'fallen house';
       downs.set(f.index, down);
       places.push(place(f, down));
     }
@@ -168,6 +169,8 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       if (!house) continue;
       const fresh: Down = { group: new THREE.Group(), pieces: [], burst: null, t: Infinity, shown: -1, staged: { ...st, isFallen: false } };
       holdOne(fresh.group);
+      // (Its name for the census: a staged house standing in its stages, then fallen.)
+      fresh.group.name = 'staged house';
       downs.set(index, fresh);
       const bakesNow = bakes!, stagedNow = staged;
       places.push(() => { if (downs.get(index) !== fresh) return; if (!placeStaged(fresh, house, st.hit, bakesNow, stagedNow, look, paintOf(index), { later, soon, prime, hide: () => { fresh.hidden = hide(index, true); } })) { downs.delete(index); return; } group.add(fresh.group); });
