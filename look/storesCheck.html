@@ -30,10 +30,11 @@ const look = await createLookAircraft(scene, { [model]: new URL(`../packed/aircr
 // (Its middle level, as the battle draws it: 60 px a metre's worth, the pose at the origin heading north.)
 const pose = { asset: `${TYPE}-1`, x: 0, y: 0, z: 0, heading: 0, bank: 0, pitch: 0, health: 1 };
 const snap = (rounds) => ({ aircraft: [pose], hud: { assets: [{ spec: { id: `${TYPE}-1` }, weapon: { spec: { id: WEAPON }, rounds } }] }, clock: { time: 0 } });
-// (Framed on the aircraft full, ?full rounds: every state of it, and any way of drawing its stores, framed alike.)
+// (Framed on the aircraft full, ?full rounds, by its vertices: every state of it, and any way of drawing its stores (one
+// merged mesh's box is not its parts'), framed alike.)
 look.update(snap(FULL), () => 1);
 const box = new THREE.Box3();
-scene.traverse(o => { if (o.isMesh && o.visible) { let v = true; for (let p = o; p; p = p.parent) if (!p.visible) v = false; if (v) box.expandByObject(o); } });
+scene.traverse(o => { if (o.isMesh && o.visible) { let v = true; for (let p = o; p; p = p.parent) if (!p.visible) v = false; if (v) box.expandByObject(o, true); } });
 const size = box.getSize(new THREE.Vector3()).length(), mid = box.getCenter(new THREE.Vector3());
 look.update(snap(ROUNDS), () => 1);
 const camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 5000);
