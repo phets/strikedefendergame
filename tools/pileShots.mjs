@@ -93,6 +93,9 @@ try {
   await page.waitForTimeout(8000);
   await shoot('settled', null);
   await shoot('embers', 120);
+  // (The batch's copying: the longest a frame's took, ms, over the battle; BUDGET keeps it short.)
+  report.copying = await page.evaluate(() => window.__strike.pileBatchMs());
+  console.log(`pileShots: copying ${JSON.stringify(report.copying)}`);
   await context.close();
 } finally {
   await browser.close();

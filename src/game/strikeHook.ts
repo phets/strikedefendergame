@@ -24,7 +24,7 @@ import { hoverReachOf } from '../ui/hoverReach';
 import { drawCensus } from '../render/core/drawCensus';
 import { walkCensus } from '../render/core/walkCensus';
 import { setSkipEmpty } from '../render/core/rendererInternals';
-import { setPileBatch } from '../render/destruction/settledBatch';
+import { pileBatchMs, setPileBatch } from '../render/destruction/settledBatch';
 import { setFloodShown } from '../render/flood/floodLayer';
 import { holdShelfDrawing, setCpuCut } from '../render/core/cpuCut';
 import { matrixCensus, setHeld } from '../render/core/stillMatrices';
@@ -144,6 +144,7 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     matrixCensus: () => { const world = (view as { table?: { scene: THREE.Object3D } }).table; return world ? matrixCensus(world.scene) : { objects: 0, autoMatrix: 0 }; },
     setSkipEmpty: on => setSkipEmpty(on),
     setPileBatch: on => setPileBatch(on),
+    pileBatchMs: () => pileBatchMs(),
     setCpuCut: on => setCpuCut(on),
     holdShelfDrawing: on => holdShelfDrawing(on),
     drawCensus: frames => drawCensus(gpu.renderer, frames),

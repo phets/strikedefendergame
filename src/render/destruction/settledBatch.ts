@@ -27,6 +27,15 @@ const TEXELS = 6;
 const HEAT = 2 * 4 + 3, STANDS = 3 * 4 + 3;
 /** The batch's first room, vertices and indices; it doubles as it fills. */
 const FIRST_ROOM = 1 << 15;
+/** The most vertices copied into the batches a frame (their copy and upload a millisecond or two on the tower): what
+ * settles together (a Mk 84 levels a block) or a batch made again goes in over the next frames, each pile drawn on its
+ * own till then (the reverted props merge, #533, built its one mesh in one task of 1.5 s). */
+const BUDGET = { vertices: 20_000 } as const;
+/** The longest a frame's copying took, ms, and the frames that copied (the measures': `__strike.pileBatchMs`). */
+const COPYING = { worst: 0, frames: 0 };
+/** The measures' read of COPYING (never play). */
+export function pileBatchMs(): { worst: number; frames: number } { return { ...COPYING }; }
+
 /** The share of a batch's vertices dead (piles taken away) past which it is made again. */
 const COMPACT_DEAD = 0.5;
 
@@ -70,7 +79,7 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
   /** A face's material: the pile's own shader, a vertex folded away where its pile no longer stands. */
   const standing = <M extends THREE.Material>(m: M) => { (m as unknown as THREE.MeshStandardNodeMaterial).positionNode = stands.greaterThan(0.5).select(positionLocal, vec3(0, 0, 0)); return m; };
   const materials: Record<Face, THREE.Material> = { house: standing(paintedMaterial(t, nodes)), core: standing(charredCore(heat)), inside: standing(charredInside(t.albedo, heat)) };
-  const batches = new Map<Face, Batch>(), entries = new Map<THREE.Mesh, Entry>(), slotOf = new Map<object, number>(), paintOfSlot: (PaintData | null)[] = [];
+  const batches = new Map<Face, Batch>(), entries = new Map<THREE.Mesh, Entry>(), queued = new Map<THREE.Mesh, { face: Face; key: object }>(), slotOf = new Map<object, number>(), paintOfSlot: (PaintData | null)[] = [];
   let isDirty = false;
 
   /** A new batch for `face`, `room` vertices and `rooms` indices. */
@@ -125,12 +134,65 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
 
   return {
     group,
-    /** Settled mesh `m` (on face `face`, its pile's paint in userData.paint, `key` its pile when it has none) copied
-     * into its face's batch and hidden; false (left as it is) when it cannot be (no room for its slot). */
-    add(m: THREE.Mesh, face: Face, key: object): boolean {
-      if (entries.has(m)) return true;
+    /** Settled mesh `m` (on face `face`, its pile's paint in userData.paint, `key` its pile when it has none) put in
+     * line to be copied into its face's batch (update, under BUDGET), drawn on its own till then. */
+    add(m: THREE.Mesh, face: Face, key: object): void {
+      if (entries.has(m) || queued.has(m)) return;
+      queued.set(m, { face, key });
+    },
+    /** The piles of `meshes` taken away (their house stands again, or the battle is new): out of the line, their slots
+     * dead, their meshes shown where they are; a batch mostly dead made again (over the next frames). */
+    remove(meshes: Iterable<THREE.Mesh>): void {
+      for (const m of meshes) {
+        queued.delete(m);
+        const e = entries.get(m);
+        if (!e) continue;
+        entries.delete(m);
+        m.visible = true;
+        const b = batches.get(e.face)!;
+        b.dead += e.vn;
+        b.entries.splice(b.entries.indexOf(e), 1);
+        // (Its slot dead once none of its meshes is left in any batch.)
+        if (![...entries.values()].some(q => q.slot === e.slot)) { data[TEXELS * 4 * e.slot + STANDS] = 0; isDirty = true; }
+      }
+      for (const [face, b] of batches) if (b.dead > COMPACT_DEAD * b.vertices) rebuild(face);
+    },
+    /** Each frame: meshes in line copied in, up to BUDGET's vertices; the slots' heats from their paints (their houses'
+     * embers dying out), sent when one changed. */
+    update(): void {
+      if (queued.size) {
+        const t0 = performance.now();
+        let spent = 0;
+        for (const [m, q] of queued) {
+          if (spent && spent + m.geometry.getAttribute('position').count > BUDGET.vertices) break;
+          queued.delete(m);
+          spent += m.geometry.getAttribute('position').count;
+          put(m, q.face, q.key);
+        }
+        const ms = performance.now() - t0;
+        COPYING.worst = Math.max(COPYING.worst, ms); COPYING.frames++;
+      }
+      paintOfSlot.forEach((p, s) => { const h = p?.heat ?? 0, at = TEXELS * 4 * s + HEAT; if (data[at] !== h) { data[at] = h; isDirty = true; } });
+      if (isDirty) { slots.needsUpdate = true; isDirty = false; }
+    },
+    /** Everything taken away (a new battle): the line and the batches emptied, the slots freed. */
+    reset(): void {
+      for (const m of entries.keys()) m.visible = true;
+      queued.clear(); entries.clear(); slotOf.clear(); paintOfSlot.length = 0; data.fill(0); slots.needsUpdate = true;
+      for (const b of batches.values()) { group.remove(b.mesh); b.mesh.geometry.dispose(); }
+      batches.clear();
+    },
+    /** How many meshes the batches hold, and how many wait in line (for the checks). */
+    count: () => entries.size,
+    waiting: () => queued.size,
+  };
+
+  /** Settled mesh `m` copied into face `face`'s batch and hidden; left as it is when there is no room for its slot. */
+  function put(m: THREE.Mesh, face: Face, key: object): void {
       const paint = (m.userData.paint as PaintData | undefined) ?? null, s = slotFor(paint, key);
-      if (s < 0) return false;
+      if (s < 0) return;
+      // (Standing again, if its slot died while it waited in line: a batch made again.)
+      if (data[TEXELS * 4 * s + STANDS] !== 1) { data[TEXELS * 4 * s + STANDS] = 1; isDirty = true; }
       const g = m.geometry, pos = g.getAttribute('position'), n = pos.count, idx = g.getIndex(), count = idx ? idx.count : n;
       const b = grow(face, batches.get(face) ?? batchOf(face), n, count);
       batches.set(face, b);
@@ -153,47 +215,17 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
       const index = b.mesh.geometry.getIndex()!; index.addUpdateRange(e.i0, count); index.needsUpdate = true;
       b.mesh.geometry.setDrawRange(0, b.indices);
       m.visible = false;
-      return true;
-    },
-    /** The piles of `meshes` taken away (their house stands again, or the battle is new): their slots dead, their
-     * meshes shown where they are; a batch mostly dead made again. */
-    remove(meshes: Iterable<THREE.Mesh>): void {
-      for (const m of meshes) {
-        const e = entries.get(m);
-        if (!e) continue;
-        entries.delete(m);
-        m.visible = true;
-        const b = batches.get(e.face)!;
-        b.dead += e.vn;
-        b.entries.splice(b.entries.indexOf(e), 1);
-        // (Its slot dead once none of its meshes is left in any batch.)
-        if (![...entries.values()].some(q => q.slot === e.slot)) { data[TEXELS * 4 * e.slot + STANDS] = 0; isDirty = true; }
-      }
-      for (const [face, b] of batches) if (b.dead > COMPACT_DEAD * b.vertices) this.rebuild(face);
-    },
-    /** Face `face`'s batch made again from its standing entries only. */
-    rebuild(face: Face): void {
-      const b = batches.get(face);
-      if (!b) return;
-      const keep = b.entries.map(e => e.source);
-      for (const m of keep) entries.delete(m);
-      group.remove(b.mesh); b.mesh.geometry.dispose();
-      batches.delete(face);
-      for (const m of keep) { m.visible = true; this.add(m, face, m); }
-    },
-    /** Each frame: the slots' heats from their paints (their houses' embers dying out), sent when one changed. */
-    update(): void {
-      paintOfSlot.forEach((p, s) => { const h = p?.heat ?? 0, at = TEXELS * 4 * s + HEAT; if (data[at] !== h) { data[at] = h; isDirty = true; } });
-      if (isDirty) { slots.needsUpdate = true; isDirty = false; }
-    },
-    /** Everything taken away (a new battle): the batches emptied and the slots freed. */
-    reset(): void {
-      for (const m of entries.keys()) m.visible = true;
-      entries.clear(); slotOf.clear(); paintOfSlot.length = 0; data.fill(0); slots.needsUpdate = true;
-      for (const b of batches.values()) { group.remove(b.mesh); b.mesh.geometry.dispose(); }
-      batches.clear();
-    },
-    /** How many meshes the batches hold (for the checks). */
-    count: () => entries.size,
-  };
+  }
+  /** Face `face`'s batch made again from its standing piles: each shown on its own and put first in line. */
+  function rebuild(face: Face): void {
+    const b = batches.get(face);
+    if (!b) return;
+    const keep = new Map(b.entries.map(e => [e.source, { face, key: e.source as object }]));
+    for (const m of keep.keys()) { entries.delete(m); m.visible = true; }
+    group.remove(b.mesh); b.mesh.geometry.dispose();
+    batches.delete(face);
+    for (const [m, q] of queued) keep.set(m, q);
+    queued.clear();
+    for (const [m, q] of keep) queued.set(m, q);
+  }
 }

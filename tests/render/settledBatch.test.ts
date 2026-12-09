@@ -25,8 +25,12 @@ const meshOf = (b: ReturnType<typeof createSettledBatch>, face: string) => b.gro
 describe('the settled piles\' batch', () => {
   it('puts two houses\' piles in one mesh, each in its place on its own slot, and hides them where they were', () => {
     const b = createSettledBatch(T), a = pileAt(0, paintOf()), c = pileAt(50, paintOf());
-    expect(b.add(a, 'house', {})).toBe(true);
-    expect(b.add(c, 'house', {})).toBe(true);
+    b.add(a, 'house', {});
+    b.add(c, 'house', {});
+    // (In line, drawn on their own, till the frame's copying.)
+    expect(a.visible).toBe(true);
+    expect(b.waiting()).toBe(2);
+    b.update();
     expect(b.group.children.length).toBe(1);
     const g = meshOf(b, 'house').geometry, pos = g.getAttribute('position'), slot = g.getAttribute('slot');
     expect(g.drawRange.count).toBe(2 * 36);
@@ -43,6 +47,7 @@ describe('the settled piles\' batch', () => {
   it('takes one house\'s pile away: its slot dead, its mesh shown, the other standing', () => {
     const b = createSettledBatch(T), a = pileAt(0, paintOf()), c = pileAt(50, paintOf()), d = pileAt(90, paintOf());
     for (const m of [a, c, d]) b.add(m, 'core', {});
+    b.update();
     b.remove([c]);
     expect(c.visible).toBe(true);
     expect(b.count()).toBe(2);
@@ -53,6 +58,7 @@ describe('the settled piles\' batch', () => {
     const b = createSettledBatch(T), p = paintOf(0.8), a = pileAt(0, p);
     b.add(a, 'core', {});
     b.update();
+    expect(b.count()).toBe(1);
     p.heat = 0.2;
     b.update();
     expect(b.count()).toBe(1);
@@ -61,7 +67,11 @@ describe('the settled piles\' batch', () => {
   it('makes a mostly dead batch again from its standing piles', () => {
     const b = createSettledBatch(T), piles = [0, 1, 2, 3].map(k => pileAt(k * 10, paintOf()));
     for (const m of piles) b.add(m, 'inside', {});
+    b.update();
     b.remove(piles.slice(0, 3));
+    // (Made again over the next frames: the standing pile drawn on its own till then.)
+    expect(piles[3]!.visible).toBe(true);
+    b.update();
     const g = meshOf(b, 'inside').geometry;
     // (Three of four dead: past half, made again of the one standing.)
     expect(g.drawRange.count).toBe(36);
@@ -72,9 +82,24 @@ describe('the settled piles\' batch', () => {
   it('empties on a reset, every pile shown again', () => {
     const b = createSettledBatch(T), a = pileAt(0, paintOf());
     b.add(a, 'house', {});
+    b.update();
     b.reset();
     expect(a.visible).toBe(true);
     expect(b.count()).toBe(0);
     expect(b.group.children.length).toBe(0);
+  });
+
+  it('copies no more than its budget a frame, the rest drawn on their own till later frames', () => {
+    // (Thirty piles of 10,000 vertices: two a frame under the 20,000 budget.)
+    const b = createSettledBatch(T), big = () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 99, 99)); m.userData = { paint: paintOf(), isSettled: true }; return m; };
+    const piles = Array.from({ length: 30 }, big);
+    expect(piles[0]!.geometry.getAttribute('position').count).toBe(10_000);
+    for (const m of piles) b.add(m, 'house', {});
+    b.update();
+    expect(b.count()).toBe(2);
+    expect(piles.filter(m => m.visible)).toHaveLength(28);
+    for (let k = 0; k < 14; k++) b.update();
+    expect(b.count()).toBe(30);
+    expect(b.waiting()).toBe(0);
   });
 });

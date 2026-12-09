@@ -146,6 +146,9 @@ export interface StrikeHook {
   /** The measures' switch for the settled piles drawn together (src/render/destruction/settledBatch.ts): off draws
    * each on its own, as before. Never play. */
   setPileBatch(on: boolean): void;
+  /** The settled piles' copying into their batch (settledBatch.ts): the longest a frame's took, ms, and the frames
+   * that copied. Never play. */
+  pileBatchMs(): { worst: number; frames: number };
   /** The measures' switch for C3's CPU cut (src/render/core/cpuCut.ts; tools/cpuCut.mjs): off does the frame's work as
    * before C3. Never play. */
   setCpuCut(on: boolean): void;
