@@ -37,7 +37,8 @@ function pickOf(s: Battle): Vehicle | undefined {
 }
 
 /** The mission played by the stand-in, a tank knocked out every `every` s (0: nothing done), for 20 minutes at most:
- * how it ended, when (s), our tanks in the line and the enemy's at 60 s, and when our first platoon joined (s). */
+ * how it ended, when (s), our tanks in the line and the enemy's at 60 s, when our first platoon joined (s), and how
+ * many of the enemy's vehicles gave up, cut off. */
 function play(every: number) {
   const { battle: s, balance: b } = startMission(graph, B, m, undefined, [], area);
   let out: ReturnType<typeof outcomeOf>, next = every, at60 = [0, 0], joined = 0;
@@ -50,7 +51,7 @@ function play(every: number) {
     const v = pickOf(s);
     if (v) { v.hp = 0; v.by = 'stand-in'; s.kills++; }
   }
-  return { out, time: s.time, at60, joined };
+  return { out, time: s.time, at60, joined, gaveUp: s.front!.gaveUp.length };
 }
 
 describe('the front mission’s pace', () => {
@@ -65,11 +66,13 @@ describe('the front mission’s pace', () => {
     expect(idle.time).toBeLessThan(7.5 * MINUTE);
   });
 
-  it('is won by good play between 7 and 10 minutes', () => {
+  it('is won by good play between 7 and 10 minutes, some of the enemy cut off and giving up', () => {
     const good = play(12);
     expect(good.out).toBe('won');
     expect(good.time).toBeGreaterThan(6.5 * MINUTE);
     expect(good.time).toBeLessThan(10.5 * MINUTE);
+    // (A rule that never fires in play does not exist for the player: a gap flowed through cuts a group off.)
+    expect(good.gaveUp).toBeGreaterThan(0);
   });
 
   it('is decided for middling play by about a quarter of an hour', () => {
