@@ -17,6 +17,7 @@
 import type * as THREE from 'three/webgpu';
 import { texturesInScene } from '../disposeScene';
 import { sendAttribute } from './rendererInternals';
+import { isStarting } from '../../game/startup';
 
 /** Shows all of `scene` (but its lights), draws it with `draw` twice, and puts it back. */
 export async function warmUp(scene: THREE.Scene, draw: () => Promise<void>): Promise<void> {
@@ -45,6 +46,8 @@ export const nextFrame = () => new Promise<void>(resolve => { requestAnimationFr
 
 /** The longest the bounds are worked out before the page draws a frame, ms (boundInSlices). */
 const BOUND_SLICE_MS = 4;
+/** The bounds' budget now: whole while the page is starting (src/game/startup.ts, behind the splash). */
+const boundSliceMs = (): number => (isStarting() ? Infinity : BOUND_SLICE_MS);
 
 /** Every mesh's bounds in `scenes` worked out now, a few at a time between frames (an instanced mesh's own sphere too):
  * the first draw works out each one it lacks (to cull it), and over the relief's and the sheets' large geometries that
@@ -58,7 +61,7 @@ export async function boundInSlices(scenes: readonly THREE.Object3D[], signal?: 
     if ((o as THREE.InstancedMesh).isInstancedMesh && !(o as THREE.InstancedMesh).boundingSphere) instanced.push(o as THREE.InstancedMesh);
   });
   let from = performance.now();
-  const pace = async () => { if (performance.now() - from > BOUND_SLICE_MS) { await nextFrame(); signal?.throwIfAborted(); from = performance.now(); } };
+  const pace = async () => { if (performance.now() - from > boundSliceMs()) { await nextFrame(); signal?.throwIfAborted(); from = performance.now(); } };
   for (const g of geometries) { await pace(); g.computeBoundingSphere(); }
   for (const m of instanced) { await pace(); m.computeBoundingSphere(); }
 }
@@ -67,7 +70,12 @@ export async function boundInSlices(scenes: readonly THREE.Object3D[], signal?: 
  * shows in its first batch (the batches then grow or shrink to fit the budget). One first: a mesh whose material is
  * new costs some 20 ms of three's node building, and a first batch of 8 held the sand table's frame 200 to 380 ms
  * (the lead's table hitch, 2026-11-30); from one, the batches double while they fit. */
-const SLICE = { budgetMs: 6, first: 1, most: 256, inFlight: 4 } as const;
+const SPREAD = { budgetMs: 6, first: 1, most: 256, inFlight: 4 } as const;
+/** The warm-ups behind the splash (src/game/startup.ts: the page starting): every mesh in one batch, every pipeline
+ * waited for at its end, nothing spread over frames (the owner's "warm everything at start", 2026-12-09). */
+const WHOLE = { budgetMs: Infinity, first: Infinity, most: Infinity, inFlight: Infinity } as const;
+/** How the warm-ups spend their frames now: whole while the page is starting, spread over frames after. */
+const slice = (): { budgetMs: number; first: number; most: number; inFlight: number } => (isStarting() ? WHOLE : SPREAD);
 
 /** Meshes `meshes` from `at` to `end` shown, each with the meshes it hangs under (a mesh child of a mesh, the wave
  * sign's face on its plate: with its parent hidden by the batch's boundary between them, it was never drawn in the
@@ -82,17 +90,17 @@ function showBatch(meshes: readonly THREE.Object3D[], at: number, end: number, i
 export interface Sent { wait: Promise<unknown> }
 
 /** Keeps `wait` among the slices whose pipelines are still being made, waiting for the oldest while more than
- * SLICE.inFlight are (each slice waited for in turn, the warm-ups were the GPU's compiles one after another: some
+ * SPREAD.inFlight are (each slice waited for in turn, the warm-ups were the GPU's compiles one after another: some
  * 10 s of the table's lay-in at a laptop rung, its batches held to a few meshes by the wait counted in their time). */
 async function keepInFlight(pending: Promise<unknown>[], wait: Promise<unknown> | undefined): Promise<void> {
   if (wait) pending.push(wait);
-  while (pending.length > SLICE.inFlight) await pending.shift();
+  while (pending.length > slice().inFlight) await pending.shift();
 }
 
 /** Builds every shader of `scene` behind whatever the page shows (the one-page plan, 2026-11-27: the sand table stays
  * at full frame rate while the battle's world is prepared): the same showing as warmUp, but each frame only a batch of
  * the meshes not yet drawn is shown and drawn with `draw` (off the screen: the caller's render target), so the shader
- * building a draw causes (three's node building, on the main thread) is spread over frames, SLICE.budgetMs at most of
+ * building a draw causes (three's node building, on the main thread) is spread over frames, SPREAD.budgetMs at most of
  * each, the batch sized from the last one's time. The draw is the real chain (the shadow pass, the post chain's
  * targets), so what it builds is what the battle uses. Stopped by `signal` (the scene put back as it was). */
 export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void | Sent>, signal?: AbortSignal, onProgress?: (share: number) => void, options: { overDraw?: boolean } = {}): Promise<{ frames: number; meshes: number }> {
@@ -110,7 +118,7 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void 
   // (Every mesh hidden but the batch drawn: the batch's ancestors stay shown, as the traversal left them.)
   for (const m of meshes) m.visible = false;
   const isMesh = new Set(meshes);
-  let at = 0, batch: number = SLICE.first, frames = 0, base = 0;
+  let at = 0, batch: number = slice().first, frames = 0, base = 0;
   const pending: Promise<unknown>[] = [];
   // (`overDraw`: what `draw` costs with nothing of `scene` shown (the sand table's whole chain round its world pass),
   // measured first and left out of each slice's budget: counted in, it held every slice to a few meshes, 1,034 slices
@@ -131,7 +139,7 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void 
       frames++;
       onProgress?.(at / meshes.length);
       // (The next batch sized to the budget from this one's time a mesh; doubled at most, never under one.)
-      batch = Math.max(1, Math.min(SLICE.most, batch * 2, Math.floor((SLICE.budgetMs / Math.max(0.05, ms)) * batch)));
+      batch = Math.max(1, Math.min(slice().most, batch * 2, Math.floor((slice().budgetMs / Math.max(0.05, ms)) * batch)));
     }
     await Promise.all(pending);
     // (No last draw with all shown: every mesh has been drawn in its batch, and one draw of all of it was one frame of
@@ -152,7 +160,7 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void 
  * out of each slice's budget, as warmInSlices does (counted in, every slice held to one mesh: 269 s to build preset 5's
  * shaders from the full look on the laptop). */
 export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>, signal: AbortSignal, around: { enter(): void; leave(): void }, options: { overDraw?: boolean } = {}): Promise<{ frames: number; meshes: number; longestMs: number }> {
-  let at = 0, batch: number = SLICE.first, frames = 0, total = 0, drawMs = 0, longest = 0, base = options.overDraw ? -1 : 0;
+  let at = 0, batch: number = slice().first, frames = 0, total = 0, drawMs = 0, longest = 0, base = options.overDraw ? -1 : 0;
   const pending: Promise<unknown>[] = [];
   while (total === 0 || at < total) {
     signal.throwIfAborted();
@@ -183,14 +191,14 @@ export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>
     longest = Math.max(longest, performance.now() - t);
     frames++;
     await keepInFlight(pending, wait);
-    if (drawMs >= 0) batch = Math.max(1, Math.min(SLICE.most, batch * 2, Math.floor((SLICE.budgetMs / Math.max(0.05, drawMs)) * batch)));
+    if (drawMs >= 0) batch = Math.max(1, Math.min(slice().most, batch * 2, Math.floor((slice().budgetMs / Math.max(0.05, drawMs)) * batch)));
     if (total === 0) break;
   }
   await Promise.all(pending);
   return { frames, meshes: total, longestMs: Math.round(longest) };
 }
 
-/** Uploads every texture `scene`'s materials hold, one after another, a frame given back once SLICE.budgetMs is spent
+/** Uploads every texture `scene`'s materials hold, one after another, a frame given back once the slice's budget is spent
  * (renderer.initTexture: a texture's first upload done here, not inside the first draw that uses it, where all of a
  * world's came at once: seconds of writeTexture in one frame behind the sand table). Stopped by `signal`. */
 export async function uploadInSlices(renderer: THREE.WebGPURenderer, scene: THREE.Scene, signal?: AbortSignal, extra: readonly THREE.Object3D[] = []): Promise<{ textures: number; frames: number; longestMs: number }> {
@@ -201,7 +209,7 @@ export async function uploadInSlices(renderer: THREE.WebGPURenderer, scene: THRE
     const at = performance.now();
     renderer.initTexture(t);
     longest = Math.max(longest, performance.now() - at);
-    if (performance.now() - sliceAt >= SLICE.budgetMs) { await nextFrame(); frames++; sliceAt = performance.now(); }
+    if (performance.now() - sliceAt >= slice().budgetMs) { await nextFrame(); frames++; sliceAt = performance.now(); }
   }
   return { textures: all.length, frames, longestMs: Math.round(longest) };
 }
@@ -212,7 +220,7 @@ const SENT_AHEAD_BYTES = 1 << 20;
 
 /** The large geometry buffers of the meshes under `roots` (their index and their attributes, SENT_AHEAD_BYTES or more;
  * not an instanced mesh's own instances, which storageInstances.ts may make storage) sent to the GPU a few a frame,
- * each within SLICE's budget (in the strike video game; the world's warm-up batch of 225 to 330 ms on the chooser,
+ * each within the slice's budget (in the strike video game; the world's warm-up batch of 225 to 330 ms on the chooser,
  * 2026-12-09): the warm-up's first draw of each finds it made, as before, but no frame makes many at once. */
 export async function attributesInSlices(renderer: THREE.WebGPURenderer, roots: readonly THREE.Object3D[], signal?: AbortSignal): Promise<{ sent: number; frames: number; longestMs: number }> {
   const seen = new Set<unknown>(), all: [THREE.BufferAttribute | THREE.InterleavedBufferAttribute, boolean][] = [];
@@ -234,7 +242,7 @@ export async function attributesInSlices(renderer: THREE.WebGPURenderer, roots: 
     const at = performance.now();
     sendAttribute(renderer, a, isIndex);
     longest = Math.max(longest, performance.now() - at);
-    if (performance.now() - sliceAt >= SLICE.budgetMs) { await nextFrame(); frames++; sliceAt = performance.now(); }
+    if (performance.now() - sliceAt >= slice().budgetMs) { await nextFrame(); frames++; sliceAt = performance.now(); }
   }
   return { sent: all.length, frames, longestMs: Math.round(longest) };
 }

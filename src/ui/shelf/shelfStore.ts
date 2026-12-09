@@ -18,7 +18,8 @@ import * as THREE from 'three/webgpu';
 import { float, texture, toneMapping } from 'three/tsl';
 import type { AssetSpec } from '../../rules/spec';
 import { deskModel } from '../table/deskModel';
-import { createCardCanvas, isGunOf, kitFace, lightRoom, modelOf, partsNamed, SEAT, SHELF, standOf, type StandParts } from './shelfScene';
+import { createCardCanvas, drawPicture, isGunOf, kitFace, lightRoom, modelOf, partsNamed, SEAT, SHELF, standOf, type StandParts } from './shelfScene';
+import { collectingPipelines } from '../../render/core/rendererInternals';
 
 /** One thing the store offers: the shop item's id, the asset type it gives, its price. */
 export interface StoreItem { id: string; asset: AssetSpec; price: number }
@@ -43,10 +44,22 @@ export const riseOf = (t: number): number => { const x = Math.min(1, Math.max(0,
  * printer, and its last press (time and kind). */
 interface Bay { item: StoreItem; x: number; group: THREE.Object3D; stand: StandParts; model: THREE.Group | null; sunk: number; print: (look: string) => Promise<void>; pressAt: number; isRefused: boolean; look: string }
 
+/** The store's lights (lightRoom's), made once a page and moved into each store's scene: three keys a lit material's
+ * shaders by its lights' ids (its LightsNode), so a store lit by lights of its own built its every material again in
+ * each battle (23 shaders, 262 ms in geisa-1's first seconds on the 3070, 2026-12-09), the warm-up behind the splash
+ * (shelf.ts loadShelf) building none of them. One store stands at a time. */
+let storeLights: THREE.Object3D[] | null = null;
+/** The store's stands' rings, one material for each kind of stand, shared by every store: a ring's material is a node
+ * graph of its own (standOf), and three keys a node graph by its nodes, so each store's were new shaders. The store
+ * never fills nor tints its rings (the unit shelf's own stands, which do, keep their own). */
+const storeRings: Partial<Record<'air' | 'gun', THREE.Material>> = {};
+
 /** The store in its own scene: its bays for `items` (aircraft first, then the guns), from 3D Models' files (`shelf`, the
  * stands' `standsFile`), lit by `env`. */
 export function storeScene(items: readonly StoreItem[], shelf: THREE.Object3D, standsFile: THREE.Group, env: THREE.Texture) {
-  const scene = new THREE.Scene(); lightRoom(scene, env);
+  const scene = new THREE.Scene();
+  if (!storeLights) { const lit = new THREE.Scene(); lightRoom(lit, env); storeLights = [...lit.children]; }
+  scene.environment = env; scene.environmentIntensity = 0.45; scene.add(...storeLights);
   const sorted = [...items].sort((a, b) => Number(!a.asset.pass) - Number(!b.asset.pass));
   const width = sorted.length * SHELF.pitch;
   const bays: Bay[] = sorted.map((item, k) => {
@@ -55,6 +68,8 @@ export function storeScene(items: readonly StoreItem[], shelf: THREE.Object3D, s
     scene.add(group);
     const isGun = isGunOf(item.asset), stand = standOf(standsFile, isGun ? 'stand_gun' : 'stand_air', x);
     stand.group.visible = true; scene.add(stand.group);
+    const kind = isGun ? 'gun' : 'air', own = stand.ring.material as THREE.Material, kept = storeRings[kind];
+    if (kept) { own.dispose(); stand.ring.material = kept; } else storeRings[kind] = own;
     // (The rounds it comes with, lit on the stand's pips.)
     const rounds = item.asset.weapon.rounds;
     stand.pips.forEach((p, j) => { p.visible = j < Math.min(6, rounds); const m = p.material as THREE.MeshStandardMaterial; m.emissive.set(0xffc870); m.emissiveIntensity = 1.6; });
@@ -112,6 +127,30 @@ export function showBay(b: Bay, v: StoreView | undefined, now: number, dt: numbe
   const shake = b.isRefused && age < STORE.shakeS ? Math.sin((age / STORE.shakeS) * Math.PI * 6) * STORE.shake * (1 - age / STORE.shakeS) : 0;
   g.position.y = seatY - b.sunk + hop; g.rotation.y = -0.45 + shake;
   return age < Math.max(STORE.hopS, STORE.shakeS) || b.sunk !== to;
+}
+
+/** The store's card's aspect for a store `width` wide, m: at the shelf's own scale, the shelf's camera's view as high at
+ * its target, over the store's width and its margins. */
+export function storeAspect(width: number): number {
+  const high = 2 * new THREE.Vector3(0, 1.45, 2.14).distanceTo(new THREE.Vector3(0, 0.075, 0)) * Math.tan((9.6 * Math.PI) / 360);
+  return (width + 2 * STORE.margin) / high;
+}
+
+/** The store's every shader built behind the splash (src/game/startup.ts), so the battle's store builds none: a store
+ * for every kind of `assets`, from the shelf's `files`, each unit seated on its stand (seatUnit), then drawn once into
+ * its picture as the battle draws it, its pipelines made by the GPU's compiler and waited for; all let go after (the
+ * kept lights and rings, and the desk models, stay: they are shared). */
+export async function warmStore(renderer: THREE.WebGPURenderer, files: { shelf: THREE.Object3D; standsFile: THREE.Group; env: THREE.Texture }, assets: readonly AssetSpec[]): Promise<void> {
+  const { scene, bays, width } = storeScene(assets.map(a => ({ id: a.id, asset: a, price: 0 })), files.shelf, files.standsFile, files.env);
+  const { camera, picture, card } = storeCard(storeAspect(width));
+  try {
+    await Promise.all(bays.map(b => seatUnit(b, renderer, scene, camera)));
+    const made: Promise<unknown>[] = [];
+    collectingPipelines(renderer, made, () => drawPicture(renderer, picture, scene, camera));
+    await Promise.all(made).catch(() => undefined);
+  } finally {
+    picture.dispose(); card.geometry.dispose(); (card.material as THREE.Material).dispose();
+  }
 }
 
 /** The store's own camera, picture and card: the card a share of the shelf's view's height tall, `aspect` wide over

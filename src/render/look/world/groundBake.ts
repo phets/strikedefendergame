@@ -71,8 +71,24 @@ interface PlainGround {
   materials(): THREE.Material[];
 }
 
-/** The plain ground of `ground` over patch `p`, and the houses' plain twins `houseMats`, drawn by `renderer`. */
-export function plainGround(renderer: THREE.WebGPURenderer, ground: THREE.Mesh, p: PatchFile, houseMats: readonly { mesh: THREE.Mesh; full: THREE.Material; plain: THREE.Material }[], step?: Step): PlainGround {
+/** A bake whose shader the GPU's compiler is building (startGroundBake). */
+interface EarlyBake { bake: GroundBake; compiled: Promise<void> }
+
+/** The bake of `ground` (its material now, the full one) over patch `p` made now and its shader sent to the GPU's
+ * compiler, not waited for: started as the world's build begins, the compile (some 3 s on the 3070 at preset 5,
+ * 2026-12-09, the main thread idle meanwhile) runs while the rest of the world is built. (The bake's target set only
+ * round the call: three reads it at once, and a target left set over the wait would take the page's other draws.) */
+export function startGroundBake(renderer: THREE.WebGPURenderer, ground: THREE.Mesh, p: PatchFile): EarlyBake {
+  const bake = groundBake(ground, ground.material as THREE.MeshStandardNodeMaterial, p), was = renderer.getRenderTarget();
+  renderer.setRenderTarget(bake.target);
+  let compiled: Promise<unknown>;
+  try { compiled = renderer.compileAsync(bake.scene, bake.camera); } finally { renderer.setRenderTarget(was); }
+  return { bake, compiled: compiled.then(() => undefined, () => undefined) };
+}
+
+/** The plain ground of `ground` over patch `p`, and the houses' plain twins `houseMats`, drawn by `renderer`; `early`, its
+ * bake already started (startGroundBake). */
+export function plainGround(renderer: THREE.WebGPURenderer, ground: THREE.Mesh, p: PatchFile, houseMats: readonly { mesh: THREE.Mesh; full: THREE.Material; plain: THREE.Material }[], step?: Step, early?: EarlyBake): PlainGround {
   let full: THREE.Material | null = null, baked: GroundBake | null = null;
   // (The near and far ground reads a 17th texture in its fragment stage, the bake: only where the device was given room
   // for it, src/game/gpu.ts; elsewhere the full ground is drawn.)
@@ -80,7 +96,7 @@ export function plainGround(renderer: THREE.WebGPURenderer, ground: THREE.Mesh, 
   return {
     setGround(drawn, plainHouses) {
       full ??= ground.material as THREE.Material;
-      if (drawn !== 'full' && !baked) { const b = groundBake(ground, full as THREE.MeshStandardNodeMaterial, p); drawBake(renderer, b); baked = b; }
+      if (drawn !== 'full' && !baked) { const b = early?.bake ?? groundBake(ground, full as THREE.MeshStandardNodeMaterial, p); drawBake(renderer, b); baked = b; }
       ground.material = drawn === 'plain' ? baked!.material : drawn === 'nearFar' && hasRoom ? baked!.nearFar : full;
       // (The water's detail by the rung's ground: the plain rungs' fewer waves, waterLook.ts.)
       waterDetail.value = drawn === 'plain' ? 0 : 1;
@@ -89,14 +105,18 @@ export function plainGround(renderer: THREE.WebGPURenderer, ground: THREE.Mesh, 
     async prepareBake() {
       full ??= ground.material as THREE.Material;
       if (baked) return;
-      const b = groundBake(ground, full as THREE.MeshStandardNodeMaterial, p), was = renderer.getRenderTarget();
-      renderer.setRenderTarget(b.target);
-      try { await renderer.compileAsync(b.scene, b.camera); } finally { renderer.setRenderTarget(was); }
+      const b = early?.bake ?? groundBake(ground, full as THREE.MeshStandardNodeMaterial, p);
+      if (early) await early.compiled;
+      else {
+        const was = renderer.getRenderTarget();
+        renderer.setRenderTarget(b.target);
+        try { await renderer.compileAsync(b.scene, b.camera); } finally { renderer.setRenderTarget(was); }
+      }
       await step?.();
       if (baked) return;
       drawBake(renderer, b);
       baked = b;
     },
-    materials: () => [full, baked?.material, baked?.nearFar].filter((m): m is THREE.Material => !!m),
+    materials: () => [full, baked?.material, baked?.nearFar, ...(early && !baked ? [early.bake.material, early.bake.nearFar] : [])].filter((m): m is THREE.Material => !!m),
   };
 }
