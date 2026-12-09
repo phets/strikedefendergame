@@ -27,7 +27,8 @@ import { LAND } from '../area/area';
 import type { Route } from './road';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
-import { isFrontWon, landOf, type FrontPlan, type FrontRules } from './front';
+import { isFrontWon } from './front';
+import { landOf, type FrontPlan, type FrontRules } from './frontFrame';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the

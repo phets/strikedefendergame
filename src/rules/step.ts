@@ -19,7 +19,8 @@ import { type Battle, fullRounds, addToFleet, type Vehicle, waveMix, waveRouteOf
 import { alongAfter, typeOf, vehiclePlace } from './vehicles';
 import { sideShareOn } from './armour';
 import { isLost } from './refusal';
-import { frontInside, hurtOurs, stepFront } from './front';
+import { frontInside, stepFront } from './front';
+import { hurtOurs } from './frontFire';
 
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
  * the enemy inside it, the anti-aircraft's fire on the flights, the flights that are shot down or done taken away, the
