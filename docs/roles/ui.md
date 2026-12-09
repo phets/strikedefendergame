@@ -37,6 +37,25 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-09): the front line runs as far as the eye can see
+
+The owner on the front try-outs ("I have no idea why the green front line starts and ends where it does", then "Make
+the frontline extend as far as the eye can see"): the battle's stretches are one sector of a long front.
+
+- **The run** (`src/ui/frontRuns.ts` `frontRunOf`, kept by `frontRunner`; drawn by `frontMarks.ts` `mountRun`): past
+  the last stretch at each end the line runs on the way it runs there, to the edge of the area (the marks' ground box
+  draws it out to 2 km round the patch), with our side tinted behind it back to our edge's own line. Calmer than the
+  battle: `BEYOND` (2 px at 0.62, tint 0.09, against 2.5 px at 0.9 and 0.15), no flow marks.
+- **One curve:** out there the front stands where it stood at the start; when an end stretch moves, its run swings
+  back onto that standing line over `RUN.blend` m (longer for a long way), flat and unbent at both ends.
+- **Ground sense:** nothing over sea, lake or pond (the area's land classes, 30 m cells, so a run keeps
+  `RUN.shy` m back from their shore): the line stops at the shore
+  and takes up again beyond; water under `RUN.bridge` m is crossed, land under `RUN.islet` m left out. Through woods
+  and villages it runs on as the terrain mark it is (faint and dashed where a roof or a tree hides it).
+- **Cost:** a run is worked out again only when its end moved (about 30,000 land-class reads then, well under a millisecond); drawn, the two runs
+  are 4 to 30 segments and 4 to 60 triangles in the marks' own upload.
+- **Shots:** `tools/frontLookShots.mjs <out>` (each front mission: opening, pulled back, both joins close).
+
 ## Current state (2026-12-09): the steel plate on the bullseye (the moving front's U1)
 
 The side-hit rule's cue (the owner's "steel plate", "1, green and grey"), shown in play with a direct weapon in hand
