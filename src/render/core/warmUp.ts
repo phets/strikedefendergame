@@ -40,7 +40,7 @@ export async function warmUp(scene: THREE.Scene, draw: () => Promise<void>): Pro
 }
 
 /** The next animation frame (or 100 ms, in a hidden tab, where frames stop). */
-const nextFrame = () => new Promise<void>(resolve => { requestAnimationFrame(() => resolve()); setTimeout(resolve, 100); });
+export const nextFrame = () => new Promise<void>(resolve => { requestAnimationFrame(() => resolve()); setTimeout(resolve, 100); });
 
 /** The longest the bounds are worked out before the page draws a frame, ms (boundInSlices). */
 const BOUND_SLICE_MS = 4;

@@ -9,6 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createGltfLoader, ktx2Loader } from '../render/core/ktx2';
+import { nextFrame, warmInSlices } from '../render/core/warmUp';
 import { loadTableKit, paint, type Painted } from './table/tableArt';
 import { drawDial, drawSub } from './stopwatchDial';
 import { watchLook } from './stopwatchLook';
@@ -104,13 +105,20 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   // (In front of the overlay's camera until it is placed: the view's warm-up draws it, so it must not be culled.)
   const group = new THREE.Group();
   group.add(card); card.position.set(0, 0, -WATCH_PLACE.depth); card.scale.setScalar(0.3);
+  // (Its work spread over the page's frames, as the chooser comes up behind it: the dials painted a frame apart, its
+  // materials built a few meshes a frame (warmInSlices) before the whole is drawn. Done at once, built and drawn in one
+  // task, it held one of the chooser's frames 120-220 ms on the 3070 at preset 5 (2026-12-09).)
   const look0 = watchLook(0, 1, false, false, { wave: 0, next: null });
-  dial.redraw(p => drawDial(p, look0)); subArt.redraw(p => drawSub(p, look0));
+  await nextFrame();
+  dial.redraw(p => drawDial(p, look0));
+  await nextFrame();
+  subArt.redraw(p => drawSub(p, look0));
   const model = { group, card, own, camera, picture, aspect: size.x / size.y, renderer, dial, subArt, main, subHand, parts, rest, travel, env };
   // Drawn once here, behind the table, at its size on this screen (placeWatch): its pipelines and its targets are made
   // before the battle (drawn first at the battle's landing, it cost that frame about 34 ms).
   const hPx = Math.round(WATCH_PLACE.share * innerHeight), dpr = devicePixelRatio || 1;
   picture.setSize(Math.max(1, Math.round(hPx * model.aspect * dpr)), Math.max(1, Math.round(hPx * dpr)));
+  await warmInSlices(own, async () => { drawPicture(model); });
   drawPicture(model);
   return model;
 }
