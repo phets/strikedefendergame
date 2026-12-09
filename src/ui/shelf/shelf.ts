@@ -26,7 +26,7 @@ import type { AssetView } from '../../game/hudModel';
 import { deskModel } from '../table/deskModel';
 import { isHudAway } from '../feedback';
 import type { StarView } from '../../game/starView';
-import { drawPicture, drawRings, isGunOf, modelOf, SEAT, SHELF, SHELF_W, shelfScene, standX } from './shelfScene';
+import { CARD_PRINTS, drawPicture, drawRings, isGunOf, modelOf, SEAT, SHELF, SHELF_W, shelfScene, standX } from './shelfScene';
 import { dressMoneyEnd, dressStarsEnd } from './shelfEnds';
 import { createShadowWatch } from '../../render/core/shadowWatch';
 import { followCpuCut, isCpuCut, isShelfDrawnAlways } from '../../render/core/cpuCut';
@@ -317,7 +317,8 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
       const now = performance.now() / 1000;
       // (The rules' stands, the shelf's at most: a bay past them closed, no recess, no store.)
       open = Math.min(stands.length, purse.stands ?? stands.length);
-      let key = '', fills = '', isMoving = model.ends.money.show(purse.money, now);
+      // (A card's print, the money's, a star's or a tag's, lands a moment after its change: the whole shelf drawn then.)
+      let key = `${CARD_PRINTS.count}|`, fills = '', isMoving = model.ends.money.show(purse.money, now);
       isMoving = model.ends.stars.show(purse.stars, now) || isMoving;
       slots.forEach((s, k) => { isMoving = show(s, stands[k]!, k, views[k], purse.turnarounds?.[k], k < open, now) || isMoving; key += `${s.ringKey}|`; fills += `${s.fillStep}|`; });
       // Away while the HUD is away (the dive not landed): the shelf below the screen's edge, rising as it lands.

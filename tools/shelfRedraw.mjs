@@ -3,9 +3,11 @@
  * coming (a call every STRIKE_S of game time, money topped up), so units are away and reloading the whole run; at each
  * preset asked, ROUNDS readings of:
  *   - `pace`: the frames' own interval, uncapped (median and p90 of SAMPLES);
- *   - a sampled CPU profile over PROFILE_MS, ms a frame: the main thread busy, the unit shelf's draw (`drawShelf`,
- *     shelf.ts) and inside it the shelf lamp's shadow map (three's `updateShadow`);
+ *   - a sampled CPU profile over PROFILE_MS, ms a frame: the main thread busy, the unit shelf's draws (`drawShelf`,
+ *     `drawShelfRings`, shelf.ts) and inside them the shelf lamp's shadow map (three's `updateShadow`);
+ *   - `drawn`: the shelf's whole draws and rings' passes over the reading (none on a checkout without the count);
  *   - `away` and `reloading`: the stands away (their aircraft in the world) and reloading as the reading ends.
+ * The calls go to aircraft only (a battery firing its 99 rounds keeps the shelf moving every frame).
  * The shelf is drawn as the battle draws it (never held drawing every frame).
  *
  *   node tools/shelfRedraw.mjs <out .json> [mission, harz-2] [preset ...]   (default presets: 5 0)
@@ -26,9 +28,9 @@ const [out, mission = 'harz-2', ...presetArgs] = process.argv.slice(2);
 if (!out) throw new Error('shelfRedraw: node tools/shelfRedraw.mjs <out .json> [mission] [preset ...]');
 const presets = (presetArgs.length ? presetArgs : ['5', '0']).map(Number);
 const DPR = Number(process.env.DPR ?? 1), [W, H] = (process.env.SIZE ?? '1920x1080').split('x').map(Number);
-const ROUNDS = Number(process.env.ROUNDS ?? 3), SAMPLES = 120, PROFILE_MS = 3000, STRIKE_S = 8;
+const ROUNDS = Number(process.env.ROUNDS ?? 3), SAMPLES = 120, PROFILE_MS = 3000, STRIKE_S = 20;
 const ROOT = process.env.ROOT ?? resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const TYPES = ['hog', 'pig', 'light'];
+const TYPES = ['hog', 'pig'];
 const median = a => { const s = [...a].sort((p, q) => p - q); return +s[Math.floor(s.length / 2)].toFixed(2); };
 
 /** The profile's ms a frame: busy, inside the shelf's draw, and the lamp's shadow inside it (each counted once a sample). */
@@ -44,7 +46,7 @@ function profileOf(profile, frames) {
     for (let at = id; at !== undefined; at = parent.get(at)) {
       const c = node.get(at).callFrame, url = c.url.replace(/\?.*$/, '');
       if (c.functionName === 'updateShadow') isShadow = true;
-      if (c.functionName === 'drawShelf' && /ui\/shelf\/shelf\.ts$/.test(url)) isShelf = true;
+      if (/^drawShelf(Rings)?$/.test(c.functionName) && /ui\/shelf\/shelf\.ts$/.test(url)) isShelf = true;
     }
     if (isShelf) sums.drawShelf += us;
     if (isShelf && isShadow) sums.shelfShadow += us;

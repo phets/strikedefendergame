@@ -23,9 +23,12 @@ if (!prefix) throw new Error('shelfRingShots: node tools/shelfRingShots.mjs <pre
 const ROOT = process.env.ROOT ?? resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const W = 1920, H = 1080, RING_S = 6, SHELF_H = Math.round(H * 0.2), CLIP = { x: 0, y: H - SHELF_H, width: Math.round(SHELF_H * 6.2), height: SHELF_H };
 
-/** The pixels of `a` and `b` that differ, and the largest difference of a channel. */
+/** The shelf's own body in the close-up, px (the world behind it, still drifting while paused, left out). */
+const BODY = { left: 8, top: 128, width: 1190, height: 72 };
+
+/** The pixels of the shelf's body in `a` and `b` that differ, and the largest difference of a channel. */
 async function diffOf(a, b) {
-  const [p, q] = await Promise.all([a, b].map(f => sharp(f).removeAlpha().raw().toBuffer()));
+  const [p, q] = await Promise.all([a, b].map(f => sharp(f).extract(BODY).removeAlpha().raw().toBuffer()));
   let pixels = 0, most = 0;
   for (let k = 0; k < p.length; k += 3) {
     const d = Math.max(Math.abs(p[k] - q[k]), Math.abs(p[k + 1] - q[k + 1]), Math.abs(p[k + 2] - q[k + 2]));

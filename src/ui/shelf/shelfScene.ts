@@ -150,6 +150,10 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
  * the file's, about its middle (the file's 23 mm card is 8 px high on the screen: its print unread), and that middle, m. */
 const TAG = { w: 1024, h: 181, card: '#cbbf9f', ink: '#14120e', name: 150, key: 96, scale: 1.5, middle: [0, -0.003, 0.165] } as const;
 
+/** The cards' prints committed so far (a card's print lands a moment after its change: the whole shelf drawn again
+ * then, shelf.ts). */
+export const CARD_PRINTS = { count: 0 };
+
 /** A card of the file's (`tag`, its `tag_card` material) made to take print: a canvas of `w` × `h` px as its map, lit by
  * the room only (the file's card glows a little, which washed its print out). Returns the canvas's pen, the card's
  * colour and ink, and `commit` to show what was drawn. */
@@ -163,7 +167,7 @@ export function createCardCanvas(tag: THREE.Object3D, w: number, h: number) {
     /** Text `t` printed in ink at (`x`, `y`), no wider than `max` (the kit's digits are a lighter cut than its
      * capitals: stroked as well, to one weight `weight` px). */
     print(t: string, x: number, y: number, max?: number, weight = 7) { g.fillText(t, x, y, max); g.lineWidth = weight; g.strokeText(t, x, y, max); },
-    commit() { map.needsUpdate = true; },
+    commit() { map.needsUpdate = true; CARD_PRINTS.count++; },
   };
 }
 
