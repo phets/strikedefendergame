@@ -225,6 +225,7 @@
       -3747
     ]
   ],
+  "armour": { "about": "The side-hit rule (src/rules/armour.ts; the owner, 2026-12-09): a direct hit (a weapon with direct: the gun, the guided missiles) into a vehicle's side or rear does sideShare times its damage; into its front (within frontDeg either side of its facing), as before. Bombs and shells stay flat.", "frontDeg": 45, "sideShare": 2 },
   "assets": [
     {
       "id": "hog",
@@ -243,7 +244,7 @@
         "hp": 100
       },
       "weapon": {
-        "id": "gau8", "structure": 0.25,
+        "id": "gau8", "direct": true, "structure": 0.25,
         "name": "30 mm",
         "pattern": {
           "shape": "strafe",
@@ -275,7 +276,7 @@
         "hp": 70
       },
       "weapon": {
-        "id": "agm65", "structure": 1,
+        "id": "agm65", "direct": true, "structure": 1,
         "name": "AGM-65",
         "pattern": {
           "shape": "point"
@@ -375,7 +376,7 @@
         "hp": 80
       },
       "weapon": {
-        "id": "agm88", "structure": 0,
+        "id": "agm88", "direct": true, "structure": 0,
         "name": "AGM-88",
         "pattern": {
           "shape": "point"
@@ -415,7 +416,7 @@
         "hover": 0
       },
       "weapon": {
-        "id": "tow", "structure": 0.4,
+        "id": "tow", "direct": true, "structure": 0.4,
         "name": "TOW",
         "pattern": {
           "shape": "point"

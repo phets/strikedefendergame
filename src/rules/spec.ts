@@ -13,6 +13,7 @@ import type { SmokeSpec } from './smoke';
 import type { BridgeSpec, Crossing } from './bridges';
 import type { DamBalance } from './dam';
 import type { BlastRing, BuildingsSpec, Structure } from './buildings';
+import type { ArmourSpec } from './armour';
 import { checkArray, checkBoolean, checkIds, checkNumber, checkObject, checkPoint, checkString, fieldsOf, throwProblems, type Problems } from './check';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
@@ -36,7 +37,10 @@ export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpa
   structure?: number;
   /** A bomb's blast on buildings by distance from their walls (src/rules/buildings.ts BlastRing):
    * when given, each of its hits takes these rings in place of its radius, damage and structure factor. */
-  blast?: BlastRing[] }
+  blast?: BlastRing[];
+  /** A direct hit (a gun's, a guided missile's): into a vehicle's side or rear it does the table's `armour.sideShare`
+   * of its damage (src/rules/armour.ts). Bombs and shells burst flat all round. */
+  direct?: boolean }
 
 /** A drop of paratroopers: the unit row a team becomes, its glide reach under canopy, m, and the money a drop costs. */
 interface DropSpec { row: string; glide: number; cost: number }
@@ -146,6 +150,9 @@ export interface Balance {
   /** The mission's dam and its flood (src/rules/dam.ts), set at its start. */
   dam?: DamBalance;
   waveRoutes?: number;
+  /** The side-hit rule's numbers (src/rules/armour.ts): the front arc, deg, and the side's share of a direct hit's
+   * damage; none: every hit flat. */
+  armour?: ArmourSpec;
   /** The look's own figures, laid over the table where it plays (src/lookMain.ts): for now the vehicles' body. */
   look?: { column?: Partial<Balance['column']> };
 }
@@ -170,6 +177,7 @@ function checkWeapon(out: Problems, path: string, v: unknown): void {
   for (const k of ['toImpact', 'scatter', 'radius', 'damage']) checkNumber(out, `${path}.${k}`, w[k], 0);
   checkNumber(out, `${path}.rounds`, w.rounds, 1);
   for (const k of ['picks', 'structure']) checkNumber(out, `${path}.${k}`, w[k], 0, Infinity, true);
+  checkBoolean(out, `${path}.direct`, w.direct, true);
   const p = checkObject(out, `${path}.pattern`, w.pattern);
   if (p && checkString(out, `${path}.pattern.shape`, p.shape, Object.keys(PATTERN_SIZES))) {
     for (const k of PATTERN_SIZES[p.shape as Pattern['shape']]) checkNumber(out, `${path}.pattern.${k}`, p[k], 0);
@@ -280,6 +288,8 @@ export function loadBalance(json: unknown): Balance {
   const economy = checkObject(out, 'economy', b.economy, true);
   if (economy) checkNumber(out, 'economy.start', economy.start, 0);
   checkFleet(out, b.fleet, assetIds);
+  const armour = checkObject(out, 'armour', b.armour, true);
+  if (armour) { checkNumber(out, 'armour.frontDeg', armour.frontDeg, 0, 180); checkNumber(out, 'armour.sideShare', armour.sideShare, 0); }
   throwProblems('src/balance.json', out);
   return json as Balance;
 }
