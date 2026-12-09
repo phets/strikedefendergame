@@ -84,7 +84,7 @@ describe('the front mission’s two lines at the start', () => {
     view.stretches.forEach((q, k) => {
       expect(Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y)).toBeCloseTo(f.width, 6);
       expect(inStrip(q.mid).depth).toBeCloseTo(f.ours.at, 6);
-      expect(inStrip(q.ahead).depth).toBeCloseTo(f.ours.at + f.theirs.gap, 6);
+      expect(inStrip(q.ahead!).depth).toBeCloseTo(f.ours.at + f.theirs.gap, 6);
       if (k) expect(q.a).toEqual(view.stretches[k - 1]!.b);
     });
     // Each stretch's land, read once from the area: one class every LAND_STEP_M from our edge to the far edge.

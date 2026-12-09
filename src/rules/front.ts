@@ -38,7 +38,7 @@
  *   each side has on it (a side may stand empty), the enemy's vehicles that stand with its line or behind it (its
  *   anti-aircraft guns), and our platoons' own road. A stretch whose ground is sea or lake where a line would stand
  *   is closed there: no tank is placed on it, no arrival joins it, and to the stretches beside it it is the strip's
- *   edge (`FrontView` `closed`).
+ *   edge (`FrontView` `closed`; a stretch no enemy faces has no `ahead`).
  * - **The end:** won when every stretch is at the far edge (`isFrontWon`); the enemy's tanks on a stretch pushed
  *   back onto our edge wear the position's hold as if inside it (`frontInside`).
  *
@@ -78,11 +78,13 @@ export interface FrontTank { id: string; x: number; y: number; heading: number; 
  * game time, s: the white cloth's place). Plain data: a forecast's copy of the battle copies it whole. */
 export interface FrontState { line: number[]; flow: (1 | 0 | -1)[]; ours: FrontTank[]; joins: Record<string, number>; platoons: number; nextPlatoon: number; gaveUp: { id: string; x: number; y: number; t: number }[] }
 
-/** What the picture reads of the front: the outline of the ground we hold (from our edge to our line, stretch by
- * stretch), and for each stretch its line's two ends and middle, the point a gap ahead of the middle (where the enemy
- * stands), which way it flows (1 forward, 0 standing, -1 back), and whether water closes it where its line stands
- * (the strip's edge to its neighbours). */
-interface FrontView { held: XY[]; stretches: { a: XY; b: XY; mid: XY; ahead: XY; flow: 1 | 0 | -1; closed: boolean }[] }
+/** What the picture reads of the front (the marks' shape, src/ui/frontMarks.ts): the outline of the ground we hold
+ * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
+ * a strip, whose edge is `held`'s two ends); and for each stretch, left to right, its line's two ends and middle, the
+ * point a gap ahead of the middle (where the enemy stands; absent when no enemy faces the stretch), which way it
+ * flows (1 forward, 0 standing, -1 back), and `closed` when water closes it where its line stands (the strip's edge
+ * to its neighbours: no line across it). */
+interface FrontView { held: XY[]; edge?: XY[]; stretches: { a: XY; b: XY; mid: XY; ahead?: XY; flow: 1 | 0 | -1; closed?: boolean }[] }
 
 /** How far along its line a tank may be put at the start to stand clear, m, and the step of the search, m. */
 const NUDGE_MAX_M = 60, NUDGE_STEP_M = 6;
@@ -344,7 +346,8 @@ export function frontViewOf(s: Battle): FrontView | null {
   const stretches = state.line.map((depth, k) => {
     const left = leftOf(f, k), a = pointOf(f, depth, left), b = pointOf(f, depth, left + f.width);
     held.push(a, b);
-    return { a, b, mid: pointOf(f, depth, left + f.width / 2), ahead: pointOf(f, depth + f.theirs.gap, left + f.width / 2), flow: state.flow[k] ?? 0, closed: isWaterAt(f, k, depth) };
+    const isFaced = s.vehicles.some(v => v.hp > 0 && v.stretch === k && !!v.at);
+    return { a, b, mid: pointOf(f, depth, left + f.width / 2), ...(isFaced ? { ahead: pointOf(f, depth + f.theirs.gap, left + f.width / 2) } : {}), flow: state.flow[k] ?? 0, ...(isWaterAt(f, k, depth) ? { closed: true } : {}) };
   });
   held.push(pointOf(f, 0, q.width / 2));
   return { held, stretches };

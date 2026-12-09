@@ -83,7 +83,7 @@ export interface StrikeHook {
    * the enemy's middle and its flow, and every tank of the two lines on the map (whose, where, its hit points,
    * its stretch, whether it drives, whether it is still on its road), the enemy's vehicles that gave up so far and
    * those of its columns still on their road; null in a battle without a front. */
-  front(): { ours: number; theirs: number; gaveUp: number; onRoad: number; mid: { x: number; y: number }; stretches: { line: number; mid: { x: number; y: number }; ahead: { x: number; y: number }; flow: number }[];
+  front(): { ours: number; theirs: number; gaveUp: number; onRoad: number; mid: { x: number; y: number }; stretches: { line: number; mid: { x: number; y: number }; ahead?: { x: number; y: number }; flow: number }[];
     tanks: { id: string; side: 'ours' | 'theirs'; x: number; y: number; hp: number; stretch: number; isMoving: boolean; isOnRoad: boolean }[] } | null;
   /** The first running vehicle under forest (src/rules/cover.ts): where it is, or null (the cover's pictures). */
   coveredAt(): { x: number; y: number } | null;

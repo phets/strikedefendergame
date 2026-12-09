@@ -139,8 +139,12 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     placed, no arrival, the strip's edge to its neighbours; the view's `closed`). A line that moves into water is
     not stopped yet (A7).
   - **`front-2`** (`?mission=front-2`): SPIT as an advance, on the dunes and beach north of the Priwall's houses (the
-    only open ground of the patch), three stretches of 70 m, our line a quarter in. A trial chapter an area: its
-    file is `src/missions/front-luebeck/` (a chapter has one area).
+    only open ground of the patch), 420 m long, three stretches of 70 m, two tanks a side on each, our line a
+    quarter in; it ends short of the row of houses along the beach road. A trial chapter an area: its file is
+    `src/missions/front-luebeck/` (a chapter has one area).
+  - **A joining tank keeps to its road past a house:** it leaves `join.leave` m short of its line, or, while one
+    of the battle's buildings stands in its straight way to its stretch's middle, where none does (`join.leave` m
+    past its line at the latest). It still drives straight from there: no way is found round a house.
   - **Its pace** (tuned for the owner's first play, 2026-12-09): a shot does 8 every 5 s and a standing tank takes
     0.2 of it, so nobody is lost in the first minute; our platoons start 1,000 m along their road
     (`ours.arrive.ahead`) and the first is in the line near 107 s; the columns are 3, 3, 4 and 4, then two tanks

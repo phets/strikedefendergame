@@ -58,7 +58,8 @@ describe('the front’s start as the mission’s data', () => {
       for (const t of oursOn(s, k)) expect(inStrip(t).depth).toBeCloseTo(at[k]!, 6);
       for (const v of lineOn(s, k)) expect(inStrip(v.at!).depth).toBeCloseTo(at[k]! + GAP, 6);
     }
-    // (The picture reads the bent line as any other.)
+    // (The picture reads the bent line as any other; the enemy's place only where an enemy stands.)
+    expect(frontViewOf(s)!.stretches.map(q => !!q.ahead)).toEqual(theirs.map(n => n > 0));
     expect(frontViewOf(s)!.stretches.map(q => Math.round(inStrip(q.mid).depth))).toEqual(at);
   });
 
@@ -103,7 +104,9 @@ describe('the front’s start as the mission’s data', () => {
     const { battle: s, balance: b } = wet(m);
     expect([oursOn(s, 0).length, lineOn(s, 0).length]).toEqual([0, 0]);
     expect([oursOn(s, 1).length, lineOn(s, 1).length]).toEqual([plan.ours.each, plan.theirs.each]);
-    expect(frontViewOf(s)!.stretches.map(q => q.closed)).toEqual([true, false, false, false, false]);
+    expect(frontViewOf(s)!.stretches.map(q => !!q.closed)).toEqual([true, false, false, false, false]);
+    // (No enemy faces the closed stretch: the picture is given no place for one.)
+    expect(frontViewOf(s)!.stretches.map(q => !!q.ahead)).toEqual([false, true, true, true, true]);
     expect(frontViewOf(startMission(graph, B, m, undefined, [], area).battle)!.stretches.some(q => q.closed)).toBe(false);
     // Left to itself for five minutes: columns and platoons arrive, none onto the closed stretch.
     runFor(s, b, 300);
@@ -120,6 +123,29 @@ describe('the front’s start as the mission’s data', () => {
     stepBattle(cut, table);
     expect(group.length).toBeGreaterThan(0);
     for (const v of group) expect(v.by).toBe(GAVE_UP);
+  });
+});
+
+describe('a column joining the front past houses', () => {
+  /** Where the first column's lead leaves its road (and the middle of its stretch's enemy line then), with the patch's buildings `rows`. */
+  function leaveOf(rows: [number, number, number, number, number][]) {
+    const { battle: s, balance: b } = startMission(graph, B, m, undefined, [], area, rows);
+    s.front!.nextPlatoon = Infinity;
+    for (let k = 0; k < 5 * 60 * STEPS_PER_SECOND; k++) {
+      stepBattle(s, b);
+      const v = s.vehicles.find(q => q.id === 'c0-0')!;
+      if (v?.at) return { at: { ...v.at }, to: frontViewOf(s)!.stretches[v.stretch!]!.ahead!, along: v.along };
+    }
+    throw new Error('the column never left its road');
+  }
+
+  it('keeps to its road while a house stands in its way to its line, and leaves where none does', () => {
+    const plain = leaveOf([]), mid: [number, number] = [(plain.at.x + plain.to.x) / 2, (plain.at.y + plain.to.y) / 2], REACH = 12;
+    const past = leaveOf([[mid[0], mid[1], REACH, 100, 0]]);
+    // Further along its road than without the house, and from there its way to the line's middle clears the house.
+    expect(past.along).toBeGreaterThan(plain.along + 1);
+    const dx = past.to.x - past.at.x, dy = past.to.y - past.at.y, t = Math.max(0, Math.min(1, ((mid[0] - past.at.x) * dx + (mid[1] - past.at.y) * dy) / (dx * dx + dy * dy)));
+    expect(Math.hypot(past.at.x + dx * t - mid[0], past.at.y + dy * t - mid[1])).toBeGreaterThanOrEqual(REACH);
   });
 });
 

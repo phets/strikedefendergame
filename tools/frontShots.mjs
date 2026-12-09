@@ -47,8 +47,8 @@ try {
     await page.waitForFunction(t => window.__strike.time() >= t, at, { timeout: 240000, polling: 100 });
     const front = await page.evaluate(() => window.__strike.front());
     const tank = pick ? front.tanks.find(pick) : null, mid = home.stretches[Math.floor(home.stretches.length / 2)];
-    if (pick) await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), tank ? [tank.x, tank.y, dist] : [(mid.mid.x + mid.ahead.x) / 2, mid.mid.y, dist]);
-    else await page.evaluate(([x, y]) => window.__strike.lookAtPoint(x, y, 1500), [(mid.mid.x + mid.ahead.x) / 2, mid.mid.y]);
+    if (pick) await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), tank ? [tank.x, tank.y, dist] : [(mid.mid.x + (mid.ahead ?? mid.mid).x) / 2, mid.mid.y, dist]);
+    else await page.evaluate(([x, y]) => window.__strike.lookAtPoint(x, y, 1500), [(mid.mid.x + (mid.ahead ?? mid.mid).x) / 2, mid.mid.y]);
     await page.waitForTimeout(700);
     await page.screenshot({ path: join(out, `${name}.png`) });
     const row = { name, time: await page.evaluate(() => window.__strike.time()), on: tank?.id ?? null, ours: front.ours, theirs: front.theirs, gaveUp: front.gaveUp, lines: front.stretches.map(q => Math.round(q.line)), flows: front.stretches.map(q => q.flow) };
