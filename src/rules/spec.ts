@@ -13,7 +13,7 @@ import type { SmokeSpec } from './smoke';
 import type { BridgeSpec, Crossing } from './bridges';
 import type { DamBalance } from './dam';
 import type { BlastRing, BuildingsSpec, Structure } from './buildings';
-import type { FrontRules, FrontSpec } from './front';
+import type { FrontRules, FrontSpec } from './frontFrame';
 import type { ArmourSpec } from './armour';
 import { checkArray, checkBoolean, checkIds, checkNumber, checkObject, checkPoint, checkString, fieldsOf, throwProblems, type Problems } from './check';
 
