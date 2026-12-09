@@ -142,6 +142,9 @@ export interface StrikeHook {
   /** The measures' switch for the empty instanced meshes passed over (src/render/core/rendererInternals.ts
    * skipEmptyInstances): off draws them, as before C2. Never play. */
   setSkipEmpty(on: boolean): void;
+  /** The measures' switch for the settled piles drawn together (src/render/destruction/settledBatch.ts): off draws
+   * each on its own, as before. Never play. */
+  setPileBatch(on: boolean): void;
   /** The measures' switch for C3's CPU cut (src/render/core/cpuCut.ts; tools/cpuCut.mjs): off does the frame's work as
    * before C3. Never play. */
   setCpuCut(on: boolean): void;

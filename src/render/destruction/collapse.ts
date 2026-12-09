@@ -19,7 +19,7 @@ import type { LoosePuff } from '../units/smokeTypes';
 import type { FallenPose } from '../view';
 import { createHeapPool } from './heapPool';
 import { settle } from './settle';
-import { createSettledBatch, type Face } from './settledBatch';
+import { createSettledBatch, isPileBatching, type Face } from './settledBatch';
 import { holdOne } from '../core/stillMatrices';
 import { pose } from './boneClip';
 import type { StagePose } from '../../contract/snapshot';
@@ -72,7 +72,8 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
   group.name = 'collapses';
   // (The settled piles drawn together, a face's material for every house: settledBatch.ts. `?collapseOff=batch` draws
   // each pile on its own, as before, to compare.)
-  const batch = look.textures && look.paint && !OFF.has('batch') ? createSettledBatch(look.textures) : null, batched = new WeakSet<Piece>();
+  const batch = look.textures && look.paint && !OFF.has('batch') ? createSettledBatch(look.textures, !OFF.has('shadow')) : null;
+  let batched = new WeakSet<Piece>();
   if (batch) group.add(batch.group);
   const faceOf = (m: THREE.Mesh): Face | null => (m.material === look.paint?.material ? 'house' : m.material === look.core ? 'core' : m.material === look.inside ? 'inside' : null);
   /** Down `down`'s settled pieces not yet in the batch put in it (their meshes on the batch's faces). */
@@ -215,7 +216,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       // falling at once, the farthest from the camera skip to their piles.)
       if (!OFF.has('settle')) { settleOne(downs.values()); if (eye) capLive(downs.values(), eye); }
       // (The pieces settled now into the batch; the batch's embers as their houses' are.)
-      if (batch) { for (const down of downs.values()) if (!down.staged || down.staged.isFallen) batchSettled(down); batch.update(); }
+      if (batch && !isPileBatching()) { if (batch.count()) { batch.reset(); batched = new WeakSet(); } } else if (batch) { for (const down of downs.values()) if (!down.staged || down.staged.isFallen) batchSettled(down); batch.update(); }
     },
   };
 }

@@ -24,6 +24,10 @@ const FIRST_ROOM = 1 << 15;
 /** The share of a batch's vertices dead (piles taken away) past which it is made again. */
 const COMPACT_DEAD = 0.5;
 
+/** A pile's paint when it has none (the painter's own: its bands none, its tints white, so its faces as baked). */
+const UNPAINTED: PaintData = { wallA: new THREE.Vector2(-1, -1), wallB: new THREE.Vector2(-1, -1), roof: new THREE.Vector2(-1, -1), toWall: new THREE.Vector2(-1, -1), toRoof: new THREE.Vector2(-1, -1),
+  wallTint: new THREE.Vector3(1, 1, 1), roofTint: new THREE.Vector3(1, 1, 1), middle: new THREE.Vector3(), reach: 1, heat: 0 };
+
 /** The faces a pile's meshes are on. */
 export type Face = 'house' | 'core' | 'inside';
 
@@ -37,8 +41,17 @@ interface Entry { face: Face; slot: number; v0: number; vn: number; i0: number; 
 /** One face's batch: its mesh and its geometry's arrays, how full, its entries. */
 interface Batch { mesh: THREE.Mesh; arrays: Record<AttrName, Float32Array>; index: Uint32Array; vertices: number; indices: number; dead: number; entries: Entry[] }
 
+/** Whether the settled piles are drawn together (the measures' switch, `__strike.setPileBatch`; never play). */
+let isBatching = true;
+/** The measures' switch: `false` draws each settled pile on its own again, as before; `true` together again (the
+ * pictures of both from one paused page, tools/pileShots.mjs). */
+export function setPileBatch(on: boolean): void { isBatching = on; }
+/** Whether the settled piles are drawn together now. */
+export function isPileBatching(): boolean { return isBatching; }
+
 /** The settled piles' batches, over trim sheet `t` (the house faces' look). */
-export function createSettledBatch(t: TrimTextures) {
+/** (`isShadowed`: whether its meshes cast shadows, as the piles' own: collapseBakes.ts.) */
+export function createSettledBatch(t: TrimTextures, isShadowed = true) {
   const group = new THREE.Group();
   group.name = 'settled piles';
   // (Each slot's ember heat (r) and whether its pile stands (g): read per vertex by its slot.)
@@ -64,7 +77,8 @@ export function createSettledBatch(t: TrimTextures) {
     geometry.setDrawRange(0, 0);
     const mesh = new THREE.Mesh(geometry, materials[face]);
     mesh.name = `settled ${face}`;
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.castShadow = isShadowed;
+    mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     group.add(mesh);
     return { mesh, arrays, index, vertices: 0, indices: 0, dead: 0, entries: [] };
@@ -113,16 +127,17 @@ export function createSettledBatch(t: TrimTextures) {
       const g = m.geometry, pos = g.getAttribute('position'), n = pos.count, idx = g.getIndex(), count = idx ? idx.count : n;
       const b = grow(face, batches.get(face) ?? batchOf(face), n, count);
       batches.set(face, b);
-      m.updateWorldMatrix(true, false);
-      const world = m.matrixWorld, turn = new THREE.Matrix3().getNormalMatrix(world), v = new THREE.Vector3(), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
-      const p = paint, at = b.vertices;
+      // (Into the batch's own frame: the pile's place under the collapses' group.)
+      m.updateWorldMatrix(true, false); group.updateWorldMatrix(true, false);
+      const world = new THREE.Matrix4().copy(group.matrixWorld).invert().multiply(m.matrixWorld), turn = new THREE.Matrix3().getNormalMatrix(world), v = new THREE.Vector3(), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
+      const p = paint ?? UNPAINTED, at = b.vertices;
       for (let i = 0; i < n; i++) {
         const o = at + i;
         v.fromBufferAttribute(pos, i).applyMatrix4(world).toArray(b.arrays.position, 3 * o);
         if (nor) v.fromBufferAttribute(nor, i).applyMatrix3(turn).normalize().toArray(b.arrays.normal, 3 * o);
         if (uv) { b.arrays.uv[2 * o] = uv.getX(i); b.arrays.uv[2 * o + 1] = uv.getY(i); }
         b.arrays.slot[o] = s;
-        if (p) {
+        {
           b.arrays.bandsA.set([p.wallA.x, p.wallA.y, p.wallB.x, p.wallB.y], 4 * o);
           b.arrays.bandsB.set([p.roof.x, p.roof.y, p.toWall.x, p.toWall.y], 4 * o);
           b.arrays.bandsC.set([p.toRoof.x, p.toRoof.y, p.reach, 0], 4 * o);

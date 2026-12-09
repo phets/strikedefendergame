@@ -1,0 +1,97 @@
+/**
+ * The settled piles drawn together, checked in a real battle (in the strike video game; src/render/destruction/
+ * settledBatch.ts): the game served by vite, headless on the GPU, the mission played fast with real strikes on the lead
+ * column (the rules bring the houses down), and at each moment of SHOTS the battle paused and pictured from the lead's
+ * camera twice, the piles together (`__strike.setPileBatch(true)`) and each on its own (false, as before), and the two
+ * compared: the pixels that differ by more than DIFF of 255, and the mean difference. The moments: `falling` (a strike
+ * just landed, its houses mid-collapse), `settled` (the strikes done, the piles still), `embers` (as settled, from
+ * nearer: the burning houses' charred faces glowing). The fallen houses and the frame's draws printed with each.
+ *
+ *   node tools/pileShots.mjs <out folder> [query, rung=5] [mission, geisa-4]
+ *
+ * @module
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { createServer } from 'vite';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, WEBGPU_FLAG, launchBrowser } from './lib/lookPage.mjs';
+
+const [out, query = 'rung=5', mission = 'geisa-4'] = process.argv.slice(2);
+if (!out) throw new Error('pileShots: node tools/pileShots.mjs <out folder> [query] [mission]');
+mkdirSync(out, { recursive: true });
+const W = 1920, H = 1080, DIFF = 8, STRIKES = 30, UNTIL_S = 200;
+const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const server = await createServer({ root: ROOT, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
+await server.listen();
+const base = `http://127.0.0.1:${server.httpServer.address().port}`;
+const browser = await launchBrowser([...AWAKE_FLAGS, ...UNCAPPED_FLAGS, COVERED_AWAKE_FLAG, WEBGPU_FLAG]);
+const report = { query, mission, shots: {}, errors: [] };
+
+/** The two pictures `a` and `b` compared: pixels differing by more than DIFF in any channel, and the mean difference. */
+async function compare(a, b) {
+  const [x, y] = await Promise.all([a, b].map(f => sharp(f).raw().toBuffer()));
+  let over = 0, sum = 0;
+  for (let k = 0; k < x.length; k += 3) {
+    const d = Math.max(Math.abs(x[k] - y[k]), Math.abs(x[k + 1] - y[k + 1]), Math.abs(x[k + 2] - y[k + 2]));
+    if (d > DIFF) over++;
+    sum += Math.abs(x[k] - y[k]) + Math.abs(x[k + 1] - y[k + 1]) + Math.abs(x[k + 2] - y[k + 2]);
+  }
+  return { over, mean: +(sum / x.length).toFixed(4) };
+}
+
+try {
+  const context = await browser.newContext({ viewport: { width: W, height: H } });
+  const page = await context.newPage();
+  page.on('pageerror', e => report.errors.push(String(e).slice(0, 300)));
+  page.on('console', m => { if (m.type() === 'error') report.errors.push(m.text().slice(0, 300)); });
+  await page.goto(`${base}/look/game.html?mission=${mission}&testSpeed=8&${query}`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
+  const paused = async on => { if ((await page.evaluate(() => window.__strike.isPaused())) !== on) await page.keyboard.press('KeyP'); };
+  /** The moment `name` pictured both ways (the lead's camera at `dist`, m), compared. */
+  const shoot = async (name, dist) => {
+    await paused(true);
+    await page.evaluate(d => { window.__strike.lookAtLead(); const c = window.__strike.cameraNow(); window.__strike.lookFrom({ ...c, dist: d ?? c.dist }); }, dist);
+    const files = {};
+    for (const [tag, on] of [['together', true], ['apart', false], ['again', true]]) {
+      await page.evaluate(v => window.__strike.setPileBatch(v), on);
+      await page.waitForTimeout(1500);
+      files[tag] = join(out, `${name}-${tag}.png`);
+      await page.screenshot({ path: files[tag] });
+    }
+    const row = { time: await page.evaluate(() => +window.__strike.time().toFixed(1)), fallen: await page.evaluate(() => window.__strike.fallen().length), stats: await page.evaluate(() => window.__strike.frameStats()),
+      apart: await compare(files.together, files.apart), again: await compare(files.together, files.again) };
+    report.shots[name] = row;
+    console.log(`pileShots: ${name} ${JSON.stringify(row)}`);
+  };
+  await page.keyboard.press(']');
+  let done = 0, next = 0, k = 0;
+  while (done < STRIKES && (await page.evaluate(() => window.__strike.time())) < UNTIL_S) {
+    await page.waitForTimeout(100);
+    const t = await page.evaluate(() => window.__strike.time());
+    if (t < next) continue;
+    next = t + 3;
+    const hit = await page.evaluate(type => { window.__strike.setMoney(99999); return window.__strike.strikeLead(type); }, TYPES[k++ % TYPES.length]);
+    if (hit) done++;
+    // (Once some houses are down, a strike's houses caught mid-collapse.)
+    if (hit && done === 12) {
+      const was = await page.evaluate(() => window.__strike.fallen().length);
+      await page.waitForFunction(n => window.__strike.fallen().length > n, was, { timeout: 60000 }).catch(() => {});
+      await page.waitForTimeout(600);
+      await shoot('falling', 250);
+      await paused(false);
+    }
+  }
+  report.struck = done;
+  await page.waitForTimeout(8000);
+  await shoot('settled', null);
+  await shoot('embers', 120);
+  await context.close();
+} finally {
+  await browser.close();
+  await server.close();
+}
+writeFileSync(join(out, 'pileShots.json'), JSON.stringify(report, null, 1));
+console.log(`pileShots: errors ${JSON.stringify(report.errors)}`);
