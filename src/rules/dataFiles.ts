@@ -155,6 +155,13 @@ function checkMissionFront(out: Problems, v: unknown): void {
   }
   const entry = fieldsOf(f.ours)?.entry;
   if (entry !== undefined) checkPoint(out, 'front.ours.entry', entry);
+  // (A meeting, src/rules/frontMeet.ts: both lines start empty, and our platoons must come or no line ever forms.)
+  if (f.meeting !== undefined && f.meeting !== true) out.push('front.meeting: true or absent');
+  if (f.meeting === true) {
+    for (const side of ['ours', 'theirs'] as const) if (fieldsOf(f[side])?.each !== 0) out.push(`front.${side}.each: 0 in a meeting (there is no line at the start)`);
+    if (fieldsOf(f.ours)?.arrive === undefined) out.push('front.ours.arrive: a meeting needs our platoons');
+    if (fieldsOf(f.theirs)?.with !== undefined) out.push('front.theirs.with: none in a meeting (the enemy has no line at the start)');
+  }
   checkArray(out, 'front.theirs.with', fieldsOf(f.theirs)?.with, true).forEach((w, k) => {
     const row = checkObject(out, `front.theirs.with[${k}]`, w);
     if (!row) return;

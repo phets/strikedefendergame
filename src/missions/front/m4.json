@@ -1,0 +1,151 @@
+{
+  "id": "front-4",
+  "name": "FRONT: CROSSROADS",
+  "seed": 24,
+  "look": {
+    "hour": 15,
+    "weather": "clear",
+    "camera": {
+      "at": [
+        1500,
+        -4850
+      ],
+      "dist": 2100
+    }
+  },
+  "position": {
+    "x": 1236,
+    "y": -4196,
+    "hold": 240
+  },
+  "entries": {
+    "south": [
+      1162,
+      -6083
+    ]
+  },
+  "front": {
+    "from": [
+      1520,
+      -4350
+    ],
+    "to": [
+      1520,
+      -5350
+    ],
+    "stretches": 4,
+    "width": 190,
+    "meeting": true,
+    "ours": {
+      "type": "m1",
+      "each": 0,
+      "at": 0,
+      "entry": [
+        1301,
+        -3790
+      ],
+      "arrive": {
+        "first": 3,
+        "every": 240,
+        "tanks": 4,
+        "platoons": 2
+      }
+    },
+    "theirs": {
+      "type": "t72",
+      "each": 0,
+      "gap": 120
+    },
+    "move": {
+      "step": 0.4,
+      "max": 1.1,
+      "free": 2.2,
+      "forest": 0.4,
+      "join": 12
+    }
+  },
+  "waves": {
+    "first": 3,
+    "every": 75,
+    "early": 0,
+    "bonus": 0,
+    "bonusGrowth": 0,
+    "growth": [
+      "t72",
+      "t72"
+    ],
+    "growthEvery": 1,
+    "list": [
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "t72",
+          "t72",
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 150
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      }
+    ]
+  },
+  "economy": {
+    "start": 200
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [],
+  "stars": [
+    {
+      "is": "within",
+      "t": 720
+    },
+    {
+      "is": "cleanHands"
+    }
+  ],
+  "pay": {
+    "win": 0,
+    "star": 0
+  },
+  "voice": "pending",
+  "spoken": {
+    "south": "from the south road"
+  },
+  "spokenAt": {
+    "main": "the post"
+  }
+}

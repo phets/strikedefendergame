@@ -111,7 +111,7 @@ function takenBy(s: Battle, front: FrontState, n: number): number {
 /** A free place in a stretch's line for a tank that joins it: of the line's rows from the front, the first with a
  * place no running tank of `taken` (each one's across and behind, m) stands near, and in it the place furthest from
  * them (the leftmost of equals); the last row's when every row is full. */
-function freePlace(f: FrontPlan, k: number, taken: readonly { across?: number; behind?: number }[]): { across: number; behind: number } {
+export function freePlace(f: FrontPlan, k: number, taken: readonly { across?: number; behind?: number }[]): { across: number; behind: number } {
   let across = 0, behind = 0;
   for (let row = 0; row < PLACES.rows; row++) {
     let room = -1;
@@ -151,7 +151,7 @@ export function ourRoadOf(g: RoadGraph, b: Pick<Balance, 'front' | 'entries'>): 
 /** Where one of our platoons' tanks is, `along` m along our road, and its heading there (rad): on our own road
  * (`f.road`) when the mission gives one, else on the enemy's first route driven the other way, from the position to
  * the front. Written into ON_ROAD. */
-function onOurRoad(f: FrontSpec, first: Route, along: number): typeof ON_ROAD {
+export function onOurRoad(f: FrontSpec, first: Route, along: number): typeof ON_ROAD {
   const p = f.road ? placeAlong(f.road, along) : placeAlong(first, first.length - along);
   ON_ROAD.x = p.x;
   ON_ROAD.y = p.y;
