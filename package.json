@@ -10,7 +10,7 @@
     "test": "vitest run",
     "lint": "eslint . && node tools/unusedExports.mjs",
     "smoke": "node tools/smoke.mjs",
-    "smoke:owner": "node tools/smokeOwner.mjs && node tools/unlockCheck.mjs",
+    "smoke:owner": "node tools/smokeOwner.mjs --unlock",
     "check:offbattle": "node tools/offBattle.mjs",
     "check:light": "npm run lint && npm run build && npm run test && npm run smoke && node tools/checkStamp.mjs write light",
     "check:merge": "npm run check && npm run check:offbattle",
