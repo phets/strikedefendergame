@@ -6,6 +6,7 @@
  *   - a sampled CPU profile over PROFILE_MS, ms a frame: the main thread busy, the unit shelf's draws (`drawShelf`,
  *     `drawShelfRings`, shelf.ts) and inside them the shelf lamp's shadow map (three's `updateShadow`);
  *   - `drawn`: the shelf's whole draws and rings' passes over the reading (none on a checkout without the count);
+ * and then `bench`: one whole draw (its shadow held) and one rings' pass, CPU ms each (shelf.ts timeDraws).
  *   - `away` and `reloading`: the stands away (their aircraft in the world) and reloading as the reading ends.
  * The calls go to aircraft only (a battery firing its 99 rounds keeps the shelf moving every frame), nothing picked.
  * The shelf is drawn as the battle draws it (never held drawing every frame).
@@ -119,8 +120,12 @@ try {
       rows.push(row);
       console.log(`preset ${k}`, JSON.stringify(row));
     }
+    // (Each kind of the shelf's draw timed alone, 200 in a row, three times, where the shelf can: shelf.ts timeDraws.)
+    const bench = [];
+    for (let n = 0; n < 3; n++) bench.push(await page.evaluate(() => window.__shelf.timeDraws?.(200) ?? null));
+    console.log(`preset ${k} draws, CPU ms each`, JSON.stringify(bench));
     const sum = Object.fromEntries(['pace', 'p90', 'busy', 'drawShelf', 'shelfShadow'].map(key => [key, median(rows.map(r => r[key]))]));
-    report.presets[k] = { rows, median: sum };
+    report.presets[k] = { rows, median: sum, bench };
     console.log(`preset ${k} median`, JSON.stringify(sum));
   }
   await context.close();

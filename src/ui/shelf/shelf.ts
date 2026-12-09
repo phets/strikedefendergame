@@ -207,6 +207,14 @@ function drawShelfRings(m: ShelfModel): void {
   SHELF_DRAWS.rings++; SHELF_DRAWS.last = 'rings';
 }
 
+/** The CPU ms of one draw of shelf `m`, each kind `n` times in a row (the measures', tools/shelfRedraw.mjs): the whole
+ * shelf (its lamp's shadow held, as for a ring's step: three draws a shadow map once a frame at most) and the rings
+ * alone. */
+function timeDraws(m: ShelfModel, n: number): { full: number; rings: number } {
+  const time = (draw: () => void) => { const t = performance.now(); for (let k = 0; k < n; k++) draw(); return +((performance.now() - t) / n).toFixed(3); };
+  return { full: time(() => drawShelf(m)), rings: time(() => drawShelfRings(m)) };
+}
+
 /** The shelf `model` in `host`: `pick(k)` called with the asset's index when its stand or key is pressed; an empty
  * stand opens the store of `shop` (src/ui/shelf/storeUi.ts), `buy(id)` called for an item bought. Returns how to place
  * it in a view's overlay, follow the fleet, show each frame's panels, and free it. */
@@ -304,7 +312,7 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
   };
   rebuild(first);
   // (For the checks' pictures, tools/shelfMotionShots.mjs: each stand's moments, read only.)
-  (window as unknown as { __shelf?: unknown }).__shelf = { moments: () => slots.map(s => ({ id: s.id, isGun: s.isGun, flight: s.m.flight, isOn: s.m.wasOn, low: s.m.low, firedAt: s.m.firedAt, readyAt: s.m.readyAt, now: performance.now() / 1000, spins: s.parts.spin.length, stores: s.stores.length, storesShown: s.stores.filter(o => o.visible).length, fillStep: s.fillStep })), draws: () => ({ ...SHELF_DRAWS }) };
+  (window as unknown as { __shelf?: unknown }).__shelf = { moments: () => slots.map(s => ({ id: s.id, isGun: s.isGun, flight: s.m.flight, isOn: s.m.wasOn, low: s.m.low, firedAt: s.m.firedAt, readyAt: s.m.readyAt, now: performance.now() / 1000, spins: s.parts.spin.length, stores: s.stores.length, storesShown: s.stores.filter(o => o.visible).length, fillStep: s.fillStep })), draws: () => ({ ...SHELF_DRAWS }), timeDraws: (n: number) => timeDraws(model, n) };
   let shown = '', shownFills = '';
   // (The measures' switch changes what the shelf is drawn with: drawn again at once, cpuCut.ts.)
   followCpuCut(() => { isStale = true; });
