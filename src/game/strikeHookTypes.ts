@@ -8,6 +8,7 @@ import type { StagePose } from '../contract/snapshot';
 import type { CameraState, FallenPose } from '../contract/snapshot';
 import type { HudCue, StarView } from './hudCues';
 import type { Rung } from '../render/core/quality';
+import type { WalkCensus } from '../render/core/walkCensus';
 
 /** What the smoke check reads and does (window.__strike). */
 export interface StrikeHook {
@@ -150,6 +151,9 @@ export interface StrikeHook {
   /** The draws a frame over the next `frames` frames, by the containers above them, world pass and shadow passes
    * (src/render/core/drawCensus.ts; tools/drawCensus.mjs). Never play. */
   drawCensus(frames?: number): Promise<Record<string, { main: number; shadow: number }>>;
+  /** The world scene's walks a frame over the next `frames` frames: its render calls, the objects three's matrix and cull
+   * walks visit, by container (src/render/core/walkCensus.ts; tools/walkProfile.mjs). Never play. */
+  walkCensus(frames?: number): Promise<WalkCensus | null>;
   /** The measures' switch for still matrices (tools/matrixCpu.mjs): off lets every held matrix move again, as before
    * C2; on holds them again. Never play. */
   setStillMatrices(on: boolean): void;

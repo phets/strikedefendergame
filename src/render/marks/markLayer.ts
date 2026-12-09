@@ -170,7 +170,7 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
   };
   /** The shapes last sent (the presses look at what is on the screen). */
   let sentShapes: Shape[] = [];
-  let lastSent = -1, heightAt: HeightFn = () => 0;
+  let heightAt: HeightFn = () => 0;
   const layer: MarkLayer = {
     gpu,
     begin() { shapes.length = 0; anchors.length = 0; },
@@ -213,11 +213,11 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
     },
     anchorAt(p) { if (anchors.length >= ANCHORS) return -1; anchors.push(p); return anchors.length - 1; },
     end(camera, w, h) {
-      const sent = send(gpu, shapes, anchors, camera, w, h, heightAt);
+      const isChanged = send(gpu, shapes, anchors, camera, w, h, heightAt);
       sentShapes = shapes.slice();
       // (Sent only when something changed: the same frame's textures stay.)
       // (The shapes' and the lists' used rows only: the rest is never read, the heads say how far each list runs.)
-      if (sent !== lastSent) { lastSent = sent; uploadRows(gpu.shapes, shapes.length / SHAPE_ROW); uploadRows(gpu.list, listEntriesUsed() / LIST_ROW); gpu.heads.needsUpdate = gpu.anchors.needsUpdate = true; }
+      if (isChanged) { uploadRows(gpu.shapes, shapes.length / SHAPE_ROW); uploadRows(gpu.list, listEntriesUsed(gpu) / LIST_ROW); gpu.heads.needsUpdate = gpu.anchors.needsUpdate = true; }
     },
     async setGround(at, step) {
       heightAt = at;
