@@ -13,12 +13,12 @@
 import type { ChapterModel } from '../../game/outerModel';
 import { INK, TYPEFACE, type Pen } from './tableArt';
 
-/** The card's painting size, px, and its size on the shelf, m (the same aspect; its lean and its card are the price
- * tags': tableShelf.ts TAG). */
+/** The card's painting size, px, and its size, m (the same aspect; scaled to its section of the display case:
+ * displayCase.ts). */
 export const CHAPTER_CARD = { w: 1024, h: 724, wM: 0.4, hM: 0.283 } as const;
 
-/** The index tab on the card's top edge, m: its width and height (how far it stands up over the edge), its middle's
- * place along the edge from the card's middle; its painting's size, px. */
+/** The index tab on the card's top edge, m at the card's own size: its width and height (how far it stands up over the
+ * edge), its middle's place along the edge from the card's middle; its painting's size, px. */
 export const CARD_TAB = { wM: 0.16, hM: 0.075, xM: -0.08, w: 416, h: 195 } as const;
 /** The tab's manila and its ink. */
 const TAB_INK = { manila: '#93703a', ink: '#2a1f12' } as const;

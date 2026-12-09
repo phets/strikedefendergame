@@ -36,6 +36,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
+import { TABLE } from './tableScene';
 import type { Gpu } from '../../game/gpu';
 import type { ChapterModel } from '../../game/outerModel';
 import type { TableControls, TableScreen } from '../../game/stage';
@@ -161,6 +162,12 @@ function hookCalls(p: TableParts) {
     at: (sec: number | null) => { st.heldS = sec; },
     titleFrom: () => st.room?.titleFromS() ?? null,
     now: () => st.nowS,
+    lock: (ids: readonly string[]) => st.scene?.lock(ids),
+    lookFrom: (pos: readonly [number, number, number], look: readonly [number, number, number], fov: number) => {
+      p.camera.fov = fov; p.camera.updateProjectionMatrix();
+      p.rig.jumpTo({ pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov });
+    },
+    depot: () => { const s = st.scene; return s ? { ...s.hole, top: TABLE.top, stands: [...s.shelf.keys()] } : null; },
   };
 }
 
