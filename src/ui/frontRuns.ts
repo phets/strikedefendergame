@@ -28,7 +28,7 @@ import type { Pt } from '../render/marks/markLayer';
  * onto the standing line, m, and how many metres of it a metre of the end's way takes at the least; the widest water
  * crossed and the narrowest land drawn, m; the step between the swing's points, m; the step along a run and back from
  * it at which the tint reads its ground, m; and a shore found to this, m. */
-export const RUN = { step: 10, blend: 300, slope: 3, bridge: 60, islet: 150, curve: 25, tint: 30, back: 10, shore: 1 } as const;
+export const RUN = { step: 10, blend: 300, slope: 3, bridge: 110, islet: 150, curve: 25, tint: 30, back: 10, shore: 1, shy: 25 } as const;
 
 /** A rectangle of the area's frame, m (Area.extent). */
 interface Box { x0: number; y0: number; x1: number; y1: number }
@@ -113,13 +113,23 @@ export function frontRunOf(from: RunFrom, isWater: (x: number, y: number) => boo
   return { lines: places.map(row => row.map(s => runPoint(from, s))), join: land[0]?.[0] === 0 ? places[0]!.filter(s => s <= swing).length : 0, tint };
 }
 
+/** The eight ways round a point the shore is looked for (nearWater). */
+const ROUND: readonly (readonly [number, number])[] = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]];
+
+/** Whether (x, y) is open water or within `RUN.shy` m of it, by the land classes `classAt` reads: the classes are 30 m
+ * cells, so the drawn shore may lie up to a cell's width inside the classes' own; the runs keep that far back, to end
+ * on the beach rather than on the water. */
+export function nearWater(classAt: (x: number, y: number) => number | null): (x: number, y: number) => boolean {
+  return (x, y) => isOpenWater(classAt(x, y)) || ROUND.some(([dx, dy]) => isOpenWater(classAt(x + dx * RUN.shy, y + dy * RUN.shy)));
+}
+
 /** The battle's line's two ends as the runs read them: its stretches' first `a` and last `b`. */
 interface Ends { stretches: readonly { a: XY; b: XY }[] }
 
 /** The runs' maker for one battle on front `f`: `(view)` gives the two ends' runs (the left's, the right's) over the
  * ground `classAt` reads, to the edge of `extent`; each kept until its end moves. */
 export function frontRunner(f: FrontPlan, classAt: (x: number, y: number) => number | null, extent: Box): (view: Ends) => FrontRun[] {
-  const q = frameOf(f), isWater = (x: number, y: number): boolean => isOpenWater(classAt(x, y)), kept: ({ end: XY; run: FrontRun } | undefined)[] = [];
+  const q = frameOf(f), isWater = nearWater(classAt), kept: ({ end: XY; run: FrontRun } | undefined)[] = [];
   return view => [0, 1].map(side => {
     const k = side ? f.stretches - 1 : 0, end = side ? view.stretches[view.stretches.length - 1]!.b : view.stretches[0]!.a, was = kept[side];
     if (was && was.end.x === end.x && was.end.y === end.y) return was.run;

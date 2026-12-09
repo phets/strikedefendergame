@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { LAND } from '../src/area/area';
-import { frontRunner, frontRunOf, isOpenWater, RUN, type RunFrom } from '../src/ui/frontRuns';
+import { frontRunner, frontRunOf, isOpenWater, nearWater, RUN, type RunFrom } from '../src/ui/frontRuns';
 
 /** An area 10 km a side round the origin. */
 const EXTENT = { x0: -5000, y0: -5000, x1: 5000, y1: 5000 };
@@ -64,6 +64,9 @@ describe('the front line beyond the battle', () => {
 
   it('reads sea, lake and pond as open water, and keeps a run until its end moves', () => {
     expect([LAND.sea, LAND.lake, LAND.pond, LAND.forest, LAND.urban, null].map(isOpenWater)).toEqual([true, true, true, false, false, false]);
+    // (The classes' shore is a cell coarse: a run keeps `shy` m back from it.)
+    const shy = nearWater((x: number) => (x > 500 ? LAND.sea : LAND.bare));
+    expect([shy(500 - RUN.shy - 1, 0), shy(500 - RUN.shy + 1, 0), shy(600, 0)]).toEqual([false, true, true]);
     const plan = { from: [0, 0] as [number, number], to: [0, 600] as [number, number], stretches: 3, width: 200, ours: { type: 'm1', each: 3, at: 100 }, theirs: { type: 't72', each: 3, gap: 120 } };
     const runs = frontRunner(plan, () => LAND.farm, EXTENT), view = (y: number) => ({ stretches: [{ a: { x: -300, y }, b: { x: -100, y } }, { a: { x: -100, y: 100 }, b: { x: 100, y: 100 } }, { a: { x: 100, y: 100 }, b: { x: 300, y: 100 } }] });
     const [left, right] = runs(view(100)), again = runs(view(100)), moved = runs(view(160));
