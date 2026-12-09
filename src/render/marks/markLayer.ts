@@ -64,6 +64,9 @@ export interface MarkLayer {
      * edge where `ink.width` is given. */
     dome(at: Pt, half: number, high: number, ink: Ink, anchor?: number): void;
   };
+  /** How many more shapes this frame has room for (a shape past it is left out: a mark that costs many, a bullseye
+   * laid on the screen, draws itself plainer before the frame is full). */
+  left(): number;
   /** A point in the world (m, z up) the screen's shapes are held to: faint where the scene hides it. -1 when full. */
   anchorAt(p: { x: number; y: number; z: number }): number;
   /** The frame's shapes binned and sent, seen by `camera` on a view `w` × `h` px. */
@@ -211,6 +214,7 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
         return true;
       },
     },
+    left: () => SHAPE_ROW * SHAPE_ROWS - shapes.length,
     anchorAt(p) { if (anchors.length >= ANCHORS) return -1; anchors.push(p); return anchors.length - 1; },
     end(camera, w, h) {
       const isChanged = send(gpu, shapes, anchors, camera, w, h, heightAt);

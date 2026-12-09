@@ -29,7 +29,7 @@ export const KIT_MARKS: MarkStyle = {
   count: { shape: 'text', rgb: '255,210,74', core: '255,210,74', size: 13, tag: 13, format: 'clock' },
   pass: { rgb: '150,205,255', width: 1.5, dash: '10 6', chevrons: false, hot: '240,45,35', hotWidth: 6, link: '240,70,50', loss: '255,106,85', lossEdge: '240,60,45' },
   warn: { shape: 'ring', rgb: '240,45,35', ink: '255,106,85', edge: '240,60,45', width: 3 },
-  enemy: { group: false, march: 0, bandFill: 0, bandWidth: 0, bandAlpha: 0, bandUnder: 0, rgb: '245,85,60', core: '255,106,85', lead: '245,85,60', leadLine: '240,80,60', gun: '255,170,40', missile: '190,110,255', markEdge: '0,0,0', ring: 2.5, ringThreat: 3.5, reach: 0.08, reachThreat: 0.16 },
+  enemy: { group: false, march: 0, bandFill: 0, bandWidth: 0, bandAlpha: 0, bandUnder: 0, rgb: '245,85,60', core: '255,106,85', lead: '245,85,60', leadLine: '240,80,60', gun: '255,170,40', missile: '190,110,255', markEdge: '0,0,0', ring: 2.5, ringThreat: 3.5, reach: 0.08, reachThreat: 0.16, sideHit: '124,236,62', frontHit: '170,174,180' },
   air: { tracer: '255,220,90', trail: '240,240,240', smoke: '60,60,60', ownTrail: '225,225,225', head: '255,251,224', headEdge: '255,176,64', flash: '255,240,190' },
   chip: { ours: '74,138,216', lost: '200,40,30', ink: '223,233,245', arc: '140,200,255', plane: '156,200,240', planeDark: '28,42,56', planeInk: '201,214,230' },
 };

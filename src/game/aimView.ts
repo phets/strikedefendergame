@@ -6,7 +6,8 @@
  * @module
  */
 import { dropPreview } from '../rules/order';
-import { pickableVehicles } from '../rules/refusal';
+import { comingFrom, hitSideOf, plannedSidesOf } from '../rules/armour';
+import { guidedTarget, pickableVehicles } from '../rules/refusal';
 import { typeOf, vehiclePlace } from '../rules/vehicles';
 import type { Balance, WeaponSpec } from '../rules/spec';
 import type { Battle } from '../rules/state';
@@ -14,7 +15,9 @@ import { isFree, rowOf, type Spot } from '../rules/ground';
 import { offset, type XY } from '../rules/pattern';
 import type { DropHouse, DropView, HeldHouse } from '../ui/dropMarks';
 import type { Aim } from '../ui/order';
+import type { HitSide } from '../ui/bullseyePlate';
 import type { ColumnAim } from '../ui/columnMarks';
+import type { Column } from './columns';
 import type { PickUnit } from '../ui/pickMarks';
 import type { SignThreat } from '../ui/threatSign';
 
@@ -22,7 +25,7 @@ import type { SignThreat } from '../ui/threatSign';
  * bullseyes (src/ui/pickMarks.ts); none for a weapon that does not pick a unit. */
 export const pickUnitsOf = (s: Battle, b: Balance, w: WeaponSpec): PickUnit[] => pickableVehicles(s, w).map(v => {
   const p = vehiclePlace(s, v), aa = typeOf(b, v).aa;
-  return { at: { x: p.x, y: p.y }, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null };
+  return { id: v.id, at: { x: p.x, y: p.y }, heading: p.heading, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null };
 });
 
 /** Whether `p` is inside the polygon `poly` (even-odd). */
@@ -48,6 +51,30 @@ export function columnAimOf(aim: Aim): ColumnAim {
   const inside = aim.target ? (p: XY) => Math.hypot(p.x - aim.target!.x, p.y - aim.target!.y) <= aim.radius
     : aim.outline ? (p: XY) => isInside(aim.outline!, p) : (p: XY) => toSegment(p, aim.laid.start, end) <= aim.radius;
   return { inside, centre: aim.target ?? centre, length: aim.laid.length, inS: aim.inS };
+}
+
+/** For a gun's call `aim` (a direct weapon that lays a pattern, the HOG's strafe): where it would hit each vehicle of
+ * `columns` under it at the impact, by the vehicle's id (the rules' hitSideOf, the vehicle facing as its road runs
+ * where it will be then, the hit travelling the way the call is laid: src/rules/step.ts); undefined for a weapon
+ * whose hit has no side (a bomb, a shell) or a table without the rule: the bullseyes carry no plate. */
+export function strafeSidesOf(aim: Aim, columns: readonly Column[], s: Battle, w: WeaponSpec): Map<string, HitSide> | undefined {
+  const armour = s.cfg.armour;
+  if (!w.direct || !armour) return undefined;
+  const inside = columnAimOf(aim).inside, from = comingFrom(aim.laid.heading), sides = new Map<string, HitSide>();
+  for (const column of columns) for (const v of column.vehicles) { const at = column.at(v.thenAlong); if (inside(at)) sides.set(v.id, hitSideOf(at.heading, from, armour.frontDeg)); }
+  return sides;
+}
+
+/** For a guided weapon's call `aim` (null: none aimed): where its missile would hit the vehicle it would take, by the
+ * vehicle's id (the rules' plannedSidesOf, the missile travelling from its launch point to the vehicle; with no pass
+ * to launch from, the way the call is laid); empty with nothing taken; undefined for a weapon whose hit has no side or
+ * a table without the rule. */
+export function guidedSidesOf(aim: Aim | null, s: Battle, w: WeaponSpec): Map<string, HitSide> | undefined {
+  if (!w.direct || !s.cfg.armour) return undefined;
+  const v = aim?.target ? guidedTarget(s, aim.start, w) : null;
+  if (!aim || !v) return new Map();
+  const to = vehiclePlace(s, v), launch = aim.pass?.launch;
+  return plannedSidesOf(s, [v], launch ? Math.atan2(to.x - launch.x, to.y - launch.y) : aim.laid.heading, true);
 }
 
 /** The threat to the call's pass: the loss by kind of shooter (the rules' forecast, `lossBy`; where a forecast has none,

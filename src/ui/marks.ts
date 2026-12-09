@@ -53,8 +53,11 @@ export interface MarkStyle {
   /** The enemy: where each vehicle will be when the hits land (lead, with its line back); the anti-aircraft vehicles
    * and their reach (a gun, a missile); a group as a diamond with its count over a band along its road, chevrons
    * marching along its route `march` spacings a second (`group`), the band's fill, its outline's width and strength
-   * and its dark under-stroke (`band…`); a reach ring's widths and fills, plain and while it threatens the pass drawn. */
-  enemy: { group: boolean; march: number; bandFill: number; bandWidth: number; bandAlpha: number; bandUnder: number; rgb: string; core: string; lead: string; leadLine: string; gun: string; missile: string; markEdge: string; ring: number; ringThreat: number; reach: number; reachThreat: number };
+   * and its dark under-stroke (`band…`); a reach ring's widths and fills, plain and while it threatens the pass drawn.
+   * The bullseye's two lights (src/ui/bullseyePlate.ts): a hit into a vehicle's side (`sideHit`: good for the player, a
+   * grass green, kept a clear hue away from the green of our own units and calls, so a lit enemy never reads as ours)
+   * and into its front (`frontHit`: a flat grey). */
+  enemy: { group: boolean; march: number; bandFill: number; bandWidth: number; bandAlpha: number; bandUnder: number; rgb: string; core: string; lead: string; leadLine: string; gun: string; missile: string; markEdge: string; ring: number; ringThreat: number; reach: number; reachThreat: number; sideHit: string; frontHit: string };
   /** The air drawn on the overlay where the picture does not: tracer, a missile's trail, smoke, our missile's head. */
   air: { tracer: string; trail: string; smoke: string; ownTrail: string; head: string; headEdge: string; flash: string };
   /** The chips at the screen's edge: the position's (held, lost, its ink and arc), an aircraft's. */

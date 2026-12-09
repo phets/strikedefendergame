@@ -20,6 +20,7 @@ import { listenOrders, PATH_STEP_M, type OrderContext, type PassView } from '../
 import type { RefusedWhy } from '../ui/orderMarks';
 import { marksNow } from '../ui/marks';
 import type { View } from '../render/view';
+import { guidedSidesOf } from './aimView';
 import type { BattleMemos } from './battleMemos';
 import { readiness } from './hudModel';
 import { emitStrike } from '../contract/events';
@@ -114,6 +115,8 @@ export function createOrderPanel(page: OrderPage) {
       // (None of its class: the missing class's picture, the SA-9 for a weapon that takes only anti-aircraft.)
       return { at: r.at ?? at, why: r.why as RefusedWhy, ...(r.why === 'noTarget' ? { of: w.guided?.only === 'aa' ? 'sa9' : 't72' } : {}) };
     },
+    // (The vehicle the call aimed would take, lit by where its missile would hit it: src/game/aimView.ts guidedSidesOf.)
+    hitOn: at => { const aim = orders.aim(), t = aim?.target; return t && Math.hypot(t.x - at.x, t.y - at.y) < 1 ? guidedSidesOf(aim, battle, weapon())?.values().next().value ?? null : null; },
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     forecast: (a, z) => {
       // The rules' own forecast for the exact drawing: a few metres can decide whether a bomb silences a gun, so the

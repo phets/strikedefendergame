@@ -34,6 +34,7 @@
 import type { WeaponSpec } from '../rules/spec';
 import { layPattern, outlineOf, type Laid, type XY } from '../rules/pattern';
 import type { MarkLayer } from '../render/marks/markLayer';
+import type { HitSide } from './bullseyePlate';
 import { listenOrderInput } from './orderInput';
 import { createOrderView } from './orderView';
 import type { RefusedWhy } from './refusedMarks';
@@ -64,6 +65,9 @@ export interface OrderContext {
   picks?(): number;
   /** For a guided weapon, the vehicle a press at `at` would take (where it is), else null. */
   target(at: XY): XY | null;
+  /** For a weapon whose hit has a side (a missile), where it would hit the vehicle taken at `at`: its side or its front
+   * (the rules' answer, src/rules/armour.ts); null where the hit has no side. */
+  hitOn?(at: XY): HitSide | null;
   /** A press at `at` refused (src/rules/refusal.ts refusalOf): where to mark it (the covered or smoked vehicle, or the
    * press itself), why, and for none of its class the missing class's picture; else null. */
   hidden?(at: XY): { at: XY; why: RefusedWhy; of?: string } | null;
