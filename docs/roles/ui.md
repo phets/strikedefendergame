@@ -238,6 +238,28 @@ The owner's redesign of the chapter screen (mock-ups and his picks: the lead's n
 - **Traps:** `TABLE.relief` is shared by the far tables (`farTable.ts`, `roomSeat.ts`): they grew too. `tableShots.mjs`
   takes a save through `TABLE_SEED` (used for the money-low shot).
 
+## Current state (2026-12-09): the sunken display case (the owner's pick "v5", look only)
+
+The depot on the chapter table is a dark-walnut case let into the table under the map (`src/ui/table/displayCase.ts`;
+its measures, pure, in `caseLayout.ts`; its materials and small parts in `caseMaterials.ts`). The felt mat, the walnut
+stands and the loose chapter card are gone; the battle's own shelf (`src/ui/shelf`) is untouched.
+
+- **The cut:** `room.ts place(k, g, reliefD, hole)` keeps a cut copy of the table top for each table; `lift` shows it
+  only while that table is fully up, the whole top on the chooser and while a table rises or sinks through the wood.
+- **The light:** each compartment's bulb is a shadow-casting spot light hidden from the room's own lights
+  (`visible = false`: the renderer never lists it), and the case's materials name their lights themselves
+  (`lightsNode`: the room's lamp and fill and the nine bulbs inside; a lining its own bulb only). Every bulb is there
+  from the start at power 0, so a purchase changes no shader. Their shadows draw only when `shade()` asks (a purchase,
+  a held unit, the table moving), not every frame.
+- **The lamp** is the chooser's as before; over a table it is 18 % dimmer and aimed toward the map (`aimLamp`, eased
+  by `away`).
+- **Locked** compartments (dim smoke, a padlock label) are built and warmed, but the rules lock no unit yet: only
+  `window.__table.lock(ids)` shows them (the pictures').
+- **Shots:** `node tools/caseShots.mjs <out>` (through the heavy queue, from the worktree).
+- **Traps:** a model in the case gets copies of its materials lit by the case's lights (`relight`), kept in
+  `userData.dark` for `freeScene`. Nothing in the case turns: a turning model would need its bulb's shadow drawn
+  every frame.
+
 ## Current state (2026-12-06): one key registry, Wave 2 lane B (UI-B7, C20)
 
 Every key the game listens for goes through `src/ui/keymap.ts` (a pure refactor: no key changed). `KEYMAP` is the one

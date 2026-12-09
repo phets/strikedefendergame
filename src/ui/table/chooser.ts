@@ -15,6 +15,7 @@
  */
 import { TABLE } from './tableScene';
 import { matWidth, SHELF } from './tableShelf';
+import { CASE_FRONT_M, caseSize } from './caseLayout';
 
 /** The row: how many dossiers, a dossier's width and depth on the table, the gap between two, the row's middle (z), and
  * an index tab's width. All m. */
@@ -78,9 +79,9 @@ export function slideOrder(places: readonly DossierPlace[]): number[] {
 interface Slot { x: number; z: number; w: number; d: number }
 
 /** The slots a chapter's sand table rises through (its relief `reliefD` m deep): one under the relief's plinth, one
- * under the shelf's felt and the chapter card, each a little larger than what comes up through it. */
+ * under the display case (its footprint, caseLayout.ts), each a little larger than what comes up through it. */
 export function slotsOf(reliefD: number): Slot[] {
-  const m = 0.03, w = matWidth(TABLE.relief) + m;
-  // (The mat flush with the plinth: one width for both slots.)
-  return [{ x: 0, z: TABLE.reliefZ, w, d: reliefD + 0.08 + m }, { x: 0, z: SHELF.z, w, d: 0.52 + m }];
+  const m = 0.03, w = matWidth(TABLE.relief) + m, reach = caseSize(1, w).reach;
+  // (The case flush with the plinth: one width for both slots.)
+  return [{ x: 0, z: TABLE.reliefZ, w, d: reliefD + 0.08 + m }, { x: 0, z: SHELF.z + CASE_FRONT_M - reach / 2, w, d: reach + m }];
 }

@@ -23,7 +23,7 @@ import type { Chapter } from '../../rules/chapter';
 import { TABLE } from './tableScene';
 import { bakedLook, waitNextFrame } from './relief';
 import { steadyShadowPass } from '../../render/core/steadyShadowPass';
-import { lightRoom } from './roomLights';
+import { aimLamp, lightRoom } from './roomLights';
 import { tableWood } from './roomMaterials';
 import { buildDossier, type Dossier } from './dossier';
 import { dossierPlaces, slotsOf, TRIP, type DossierPlace } from './chooser';
@@ -51,8 +51,11 @@ export interface Room {
   scene: THREE.Scene;
   /** The dossiers, by seat. */
   dossiers: readonly Dossier[];
-  /** Sets chapter table `g` (tableScene.ts, its relief `reliefD` m deep) of seat `k` in the table's middle, sunk. */
-  place(k: number, g: THREE.Group, reliefD: number): void;
+  /** The room's own lights (the lamp, the fill): they fall inside a table's display case too (displayCase.ts). */
+  lights: readonly THREE.Light[];
+  /** Sets chapter table `g` (tableScene.ts, its relief `reliefD` m deep) of seat `k` in the table's middle, sunk; the
+   * table top is cut with `hole` (the room's frame, m) while it is up, for its display case let into the top. */
+  place(k: number, g: THREE.Group, reliefD: number, hole?: Hole): void;
   /** Seat `k`'s table risen `up` of the way (0 sunk and hidden, 1 up), every other one sunk; its slots open between. */
   lift(k: number, up: number): void;
   /** Each dossier slid `out[k]` of the way off the frame's side (0 on its place). */
@@ -73,6 +76,17 @@ export interface Room {
   titleFromS(): number | null;
 }
 
+/** A rectangle of the table top (x from, to; z from, to), m. */
+interface Hole { x0: number; x1: number; z0: number; z1: number }
+
+/** The table top `w` by `d` m (lying in x and y, as a plane's shape is made) with `hole` cut out of it. */
+function cutTop(w: number, d: number, hole: Hole): THREE.ShapeGeometry {
+  const corner = (x: number, y: number) => new THREE.Vector2(x, y), shape = new THREE.Shape([corner(-w / 2, -d / 2), corner(w / 2, -d / 2), corner(w / 2, d / 2), corner(-w / 2, d / 2)]);
+  // (The top lies turned flat: its y is the room's -z.)
+  shape.holes.push(new THREE.Path([corner(hole.x0, -hole.z1), corner(hole.x0, -hole.z0), corner(hole.x1, -hole.z0), corner(hole.x1, -hole.z1)]));
+  return new THREE.ShapeGeometry(shape);
+}
+
 /** A seat's model in `models` (none: a chapter to come). */
 const modelOf = (s: Seat, models: Readonly<Record<string, ChapterModel>>) => (s.chapter ? models[s.chapter.id] ?? null : null);
 
@@ -87,7 +101,7 @@ export async function buildRoom(seats: readonly Seat[], models: Readonly<Record<
   const top = new THREE.Mesh(new THREE.PlaneGeometry(TOP_M.w, TOP_M.d), tableWood());
   top.rotation.x = -Math.PI / 2; top.position.y = TABLE.top; top.receiveShadow = true;
   scene.add(top);
-  const lamp = lightRoom(scene, shadows), title = castTitle(lamp);
+  const { lamp, fill } = lightRoom(scene, shadows), title = castTitle(lamp);
   await waitNextFrame();
   const places = dossierPlaces(seats.length), dossiers: Dossier[] = [];
   for (const [k, s] of seats.entries()) {
@@ -98,11 +112,11 @@ export async function buildRoom(seats: readonly Seat[], models: Readonly<Record<
     dossiers.push(d);
     await waitNextFrame();
   }
-  return roomOf(scene, { lamp, title, motion: titleMotion(isTitlePulled) }, dossiers, places);
+  return roomOf(scene, { lamp, fill, top, title, motion: titleMotion(isTitlePulled) }, dossiers, places);
 }
 
-/** The lamp, the title's shadow in its light and its cut-out's motion. */
-interface Lit { lamp: THREE.SpotLight; title: TitleShadow; motion: ReturnType<typeof titleMotion> }
+/** The lamp and the fill, the table top, the title's shadow in the lamp's light and its cut-out's motion. */
+interface Lit { lamp: THREE.SpotLight; fill: THREE.HemisphereLight; top: THREE.Mesh; title: TitleShadow; motion: ReturnType<typeof titleMotion> }
 
 /** The room's moves over its `scene`, its light `lit`, `dossiers` lying at `places`. */
 function roomOf(scene: THREE.Scene, lit: Lit, dossiers: readonly Dossier[], places: readonly DossierPlace[]): Room {
@@ -111,13 +125,17 @@ function roomOf(scene: THREE.Scene, lit: Lit, dossiers: readonly Dossier[], plac
   /** The loading splash's state, while it is shown. */
   let splashed: SplashState | null = null;
   /** Each seat's chapter table and its slots, where one is set (place). */
-  const tables = new Map<number, { g: THREE.Group; slots: THREE.Mesh[] }>();
+  const tables = new Map<number, { g: THREE.Group; slots: THREE.Mesh[]; cut: THREE.BufferGeometry | null }>();
+  /** The table top whole (the chooser's, and while a table rises or sinks through it). */
+  const whole = lit.top.geometry;
   const slotMaterial = new THREE.MeshBasicMaterial({ color: 0x030202, transparent: true, opacity: 0, depthWrite: false });
   return {
-    scene, dossiers,
-    place(k, g, reliefD) {
-      tables.get(k)?.g.removeFromParent();
-      tables.get(k)?.slots.forEach(m => m.removeFromParent());
+    scene, dossiers, lights: [lit.lamp, lit.fill],
+    place(k, g, reliefD, hole) {
+      const old = tables.get(k);
+      old?.g.removeFromParent();
+      old?.slots.forEach(m => m.removeFromParent());
+      if (old?.cut) { if (lit.top.geometry === old.cut) lit.top.geometry = whole; old.cut.dispose(); }
       // (Each slot a dark seam round what rises, not a hole: the map comes up through the wood along it.)
       const slots = slotsOf(reliefD).flatMap(q => [[0, -q.d / 2, q.w, SEAM_M], [0, q.d / 2, q.w, SEAM_M], [-q.w / 2, 0, SEAM_M, q.d], [q.w / 2, 0, SEAM_M, q.d]].map(([dx, dz, w, d]) => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(w!, d!), slotMaterial);
@@ -126,7 +144,7 @@ function roomOf(scene: THREE.Scene, lit: Lit, dossiers: readonly Dossier[], plac
         return m;
       }));
       g.position.set(0, -TRIP.sinkM, 0); g.visible = false;
-      tables.set(k, { g, slots });
+      tables.set(k, { g, slots, cut: hole ? cutTop(TOP_M.w, TOP_M.d, hole) : null });
       scene.add(g);
     },
     lift(k, up) {
@@ -137,6 +155,10 @@ function roomOf(scene: THREE.Scene, lit: Lit, dossiers: readonly Dossier[], plac
         // (The seams open as the move starts and close as it ends: no hard dark edge at either end.)
         if (j === k) slotMaterial.opacity = Math.min(0.9, u * 6, (1 - u) * 6);
       }
+      // (The top cut for the display case of the table that is up; whole while one rises or sinks through it, as the
+      // map does, and on the chooser.)
+      const risen = tables.get(k);
+      lit.top.geometry = risen?.cut && risen.g.position.y === 0 ? risen.cut : whole;
     },
     slide(out) {
       dossiers.forEach((d, k) => {
@@ -147,7 +169,7 @@ function roomOf(scene: THREE.Scene, lit: Lit, dossiers: readonly Dossier[], plac
     },
     show(seats, models) { seats.forEach((s, k) => dossiers[k]?.show(s, modelOf(s, models))); },
     unlock(k, t) { dossiers[k]?.unlock(t, UNLOCK); },
-    away(t) { gone = Math.min(1, Math.max(0, t)); },
+    away(t) { gone = Math.min(1, Math.max(0, t)); aimLamp(lit.lamp, gone); },
     splash(s) {
       splashed = s;
       lit.title.logo(s ? s.logo : 0);
