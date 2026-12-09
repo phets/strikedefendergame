@@ -16,6 +16,7 @@ interface Internals {
     _releasePipeline(p: unknown): void; _releaseProgram(p: unknown): void;
   };
   _nodes: { nodeFrame: { frameId: number } };
+  _attributes: { update(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, type: number): void };
   backend: { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } };
   _projectObject(object: THREE.Object3D, camera: unknown, groupOrder: unknown, renderList: unknown, clippingContext: unknown): void;
 }
@@ -30,6 +31,15 @@ export function collectingPipelines<T>(renderer: THREE.Renderer, made: Promise<u
   const pipes = internalsOf(renderer)._pipelines, own = pipes.updateForRender;
   pipes.updateForRender = r => pipes.getForRender(r, made);
   try { return draw(); } finally { pipes.updateForRender = own; }
+}
+
+/** three's kinds of GPU buffer for an attribute (r186 `AttributeType`): a vertex buffer, an index buffer. */
+const VERTEX = 1, INDEX = 2;
+
+/** `attribute` sent to the GPU now, made as its first draw would make it (a vertex buffer, or with `isIndex` an index
+ * buffer), so that draw only finds it made; once made, nothing (three's own check). */
+export function sendAttribute(renderer: THREE.Renderer, attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, isIndex: boolean): void {
+  internalsOf(renderer)._attributes.update(attribute, isIndex ? INDEX : VERTEX);
 }
 
 /** Moves three's node frame on: a pass draws once a node frame, so a draw of its own (a warm-up's) after the frame's
