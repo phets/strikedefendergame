@@ -39,6 +39,7 @@ import { createStoreUi } from './storeUi';
 import { shelfKeys } from './shelfKeys';
 import { bindKeys } from '../keymap';
 import { warmInSlices } from '../../render/core/warmUp';
+import { collectingPipelines } from '../../render/core/rendererInternals';
 import { addHitButton, addPressBlock } from '../hitButton';
 import { CARD_BOTTOM_LEFT, placeCardOnScreen, type ScreenRect } from '../overlayPlace';
 import { movingOf, noParts, storesOf } from './unitParts';
@@ -155,7 +156,11 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
   // (Drawn as the battle draws it, into its picture: the ready models, the stands' tags and their print, a batch a frame
   // (warmInSlices): drawn all at once, building its every material's nodes held the chooser's frame some 1.05 s on the
   // 3070 at preset 5, as the title came into focus (2026-12-09).)
-  await warmInSlices(scene, async () => { drawShelf(model); });
+  // (Each batch's pipelines made by the GPU's own compiler in the background (collectingPipelines), waited for before
+  // the next: the compileAsync above builds them for the canvas's settings, not the picture's (its shadows, its tone
+  // mapping), so the warm-up's draws made the real ones at once, and the GPU's process, compiling them, held the
+  // table's first frames with the world laid in 100-155 ms each on the 3070 at preset 5 (2026-12-09).)
+  await warmInSlices(scene, async () => { const made: Promise<unknown>[] = []; collectingPipelines(renderer, made, () => drawShelf(model)); return { wait: Promise.all(made) }; });
   for (const w of warm) { w.removeFromParent(); w.material.dispose(); }
   for (const r of ready.values()) { r.g.removeFromParent(); r.g.position.set(0, 0, 0); }
   drawShelf(model);

@@ -22,6 +22,7 @@ import type { HudCue } from './hudCues';
 import { paraOf } from './paraView';
 import { hoverReachOf } from '../ui/hoverReach';
 import { drawCensus } from '../render/core/drawCensus';
+import { walkCensus } from '../render/core/walkCensus';
 import { setSkipEmpty } from '../render/core/rendererInternals';
 import { setPileBatch } from '../render/destruction/settledBatch';
 import { setFloodShown } from '../render/flood/floodLayer';
@@ -146,6 +147,7 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     setCpuCut: on => setCpuCut(on),
     holdShelfDrawing: on => holdShelfDrawing(on),
     drawCensus: frames => drawCensus(gpu.renderer, frames),
+    walkCensus: async frames => { const world = (view as { table?: { scene: THREE.Object3D } }).table; return world ? walkCensus(gpu.renderer, world.scene, frames) : null; },
     setStillMatrices: on => { const world = (view as { table?: { scene: THREE.Object3D } }).table; if (world) setHeld(world.scene, on); },
     setGraphics: async change => { const g = view.graphics; if (g) await g.set({ ...g.get(), ...change }); },
     lookAtSpot(id, dist) { const sp = table.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
