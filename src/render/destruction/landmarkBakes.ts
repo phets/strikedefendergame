@@ -16,6 +16,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { createGltfLoader } from '../core/ktx2';
 import { boneClip, pose, type BoneClip } from './boneClip';
 import { settle } from './settle';
+import { holdStill } from '../core/stillMatrices';
 import { AREA_SPECIALS } from '../areaSpecials';
 
 /** The bakes by patch and landmark name (landmarkFall.ts's names: `church`, `summit:<node>`), under
@@ -53,7 +54,8 @@ export function fallOf(name: string): 'a' | 'b' | 'c' {
 
 /** A baked fall ready: its clone (drawn under the ground until the fall, its pipeline built then), its clip bound to
  * its bones, its length, s, and its bake (to make it again after it settles). */
-export interface BakedFall { root: THREE.Object3D; clip: BoneClip; duration: number; isSettled: boolean; gltf: GLTF; core: THREE.Material }
+export interface BakedFall { root: THREE.Object3D; clip: BoneClip; duration: number; isSettled: boolean;
+  /** Whether it waits held still under the ground (hold, release). */ isHeld: boolean; gltf: GLTF; core: THREE.Material }
 
 /** Each landmark's sooted own material, for standing its fall again (standBaked). */
 export const ownOf = new Map<string, THREE.Material | null>();
@@ -102,7 +104,23 @@ function made(gltf: GLTF, group: THREE.Group, own: THREE.Material | null, core: 
   });
   root.position.y = -UNDER;
   group.add(root);
-  return { root, clip: boneClip(root, clip), duration: clip.duration, isSettled: false, gltf, core };
+  const fall = { root, clip: boneClip(root, clip), duration: clip.duration, isSettled: false, isHeld: false, gltf, core };
+  hold(fall);
+  return fall;
+}
+
+/** `fall` held still where it stands posed (waiting under the ground: its 233 or so objects out of the matrix walk),
+ * until it falls (release). */
+function hold(fall: BakedFall): void {
+  fall.root.updateMatrixWorld(true);
+  holdStill(fall.root);
+  fall.isHeld = true;
+}
+
+/** `fall` moving again (its fall begun): every object under it its matrix made each frame. */
+function release(fall: BakedFall): void {
+  fall.root.traverse(o => { o.matrixAutoUpdate = true; });
+  fall.isHeld = false;
 }
 
 /** The bakes of `names` (each a landmark's name and its standing object) for `patch`, from `dir`, made ready in `group`
@@ -129,6 +147,7 @@ export function landmarkBakes(patch: string, dir: string, names: readonly { name
 /** `fall` stood where `object` stands, `t` s into its fall (held at its end), and settled once done. */
 export function playBaked(fall: BakedFall, object: THREE.Object3D, t: number): void {
   if (fall.isSettled) return;
+  if (fall.isHeld) release(fall);
   object.updateMatrixWorld(true);
   object.getWorldPosition(fall.root.position);
   pose(fall.clip, Math.min(Math.max(0, t), fall.duration));
@@ -137,7 +156,7 @@ export function playBaked(fall: BakedFall, object: THREE.Object3D, t: number): v
 
 /** `fall` back under the ground, unfallen (a new battle): made again from its bake if it had settled. */
 export function standBaked(fall: BakedFall, group: THREE.Group, own: THREE.Material | null): BakedFall {
-  if (!fall.isSettled) { fall.root.position.y = -UNDER; pose(fall.clip, 0); return fall; }
+  if (!fall.isSettled) { if (fall.isHeld) release(fall); fall.root.position.y = -UNDER; pose(fall.clip, 0); hold(fall); return fall; }
   group.remove(fall.root);
   return made(fall.gltf, group, own, fall.core) ?? fall;
 }
