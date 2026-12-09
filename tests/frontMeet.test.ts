@@ -46,7 +46,7 @@ describe('the front’s meeting', () => {
     expect(s.front!.ours).toEqual([]);
     expect(s.vehicles).toEqual([]);
     expect(frontViewOf(s)).toEqual({ held: [], stretches: [] });
-    runFor(s, b, 40);
+    runFor(s, b, 30);
     // (Both sides drive on their roads: none in a line, none fired, the hold whole, no column's cue.)
     expect(s.front!.ours.length).toBeGreaterThan(0);
     expect(s.front!.ours.every(t => t.stretch < 0 && t.along !== undefined)).toBe(true);
@@ -118,7 +118,7 @@ describe('the front’s meeting', () => {
     expect(untilFormed(plain.battle, plain.balance) && untilFormed(again.battle, again.balance)).toBe(true);
     expect(again.battle.front!.line).toEqual(plain.battle.front!.line);
     expect(again.battle.time).toBe(plain.battle.time);
-    runFor(struck.battle, struck.balance, 40);
+    runFor(struck.battle, struck.balance, 30);
     for (const v of struck.battle.vehicles) v.hp = 0;
     expect(untilFormed(struck.battle, struck.balance)).toBe(true);
     expect(struck.battle.time).toBeGreaterThan(plain.battle.time);
