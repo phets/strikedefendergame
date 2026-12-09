@@ -30,6 +30,8 @@ function checkMissionWaves(out: Problems, v: unknown, entries: ReadonlySet<strin
   checkNumber(out, 'waves.every', w.every, Number.MIN_VALUE);
   for (const k of ['bonus', 'bonusGrowth', 'early']) checkNumber(out, `waves.${k}`, w[k], 0, Infinity, true);
   checkNumber(out, 'waves.growthEvery', w.growthEvery, 1, Infinity, true);
+  const pace = checkObject(out, 'waves.pace', w.pace, true);
+  if (pace) { checkNumber(out, 'waves.pace.start', pace.start, Number.MIN_VALUE, 1); checkNumber(out, 'waves.pace.waves', pace.waves, 1); }
   checkArray(out, 'waves.growth', w.growth, true).forEach((t, k) => checkString(out, `waves.growth[${k}]`, t));
   checkWaveRows(out, 'waves.list', w.list, entries, positions);
 }
@@ -155,6 +157,13 @@ function checkMissionFront(out: Problems, v: unknown): void {
   }
   const entry = fieldsOf(f.ours)?.entry;
   if (entry !== undefined) checkPoint(out, 'front.ours.entry', entry);
+  // (A meeting, src/rules/frontMeet.ts: both lines start empty, and our platoons must come or no line ever forms.)
+  if (f.meeting !== undefined && f.meeting !== true) out.push('front.meeting: true or absent');
+  if (f.meeting === true) {
+    for (const side of ['ours', 'theirs'] as const) if (fieldsOf(f[side])?.each !== 0) out.push(`front.${side}.each: 0 in a meeting (there is no line at the start)`);
+    if (fieldsOf(f.ours)?.arrive === undefined) out.push('front.ours.arrive: a meeting needs our platoons');
+    if (fieldsOf(f.theirs)?.with !== undefined) out.push('front.theirs.with: none in a meeting (the enemy has no line at the start)');
+  }
   checkArray(out, 'front.theirs.with', fieldsOf(f.theirs)?.with, true).forEach((w, k) => {
     const row = checkObject(out, `front.theirs.with[${k}]`, w);
     if (!row) return;

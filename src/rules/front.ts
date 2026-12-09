@@ -48,6 +48,10 @@
  *   our reserve arrives); the next then begins at once: its own waves from their first, its platoons on its own
  *   schedule, its own rules' numbers. Only the last act's goal wins the mission; the loss is the same in every act.
  *   The picture reads `FrontView.act`.
+ * - **The meeting** (the build plan 2's A5; a mission's front `meeting`, src/rules/frontMeet.ts): no line and no held
+ *   ground at the start (`FrontState.isForming`); both sides drive in by their roads and the line forms where they
+ *   meet, across every stretch; the two columns fan out, and from then on the front is as any other. Until then no
+ *   stretch moves, nobody fires, nothing is won and the picture reads an empty view (with the two heads, `meeting`).
  * - **The end:** won when every stretch is at the far edge (`isFrontWon`); the enemy's tanks on a stretch pushed
  *   back onto our edge wear the position's hold as if inside it (`frontInside`).
  *
@@ -67,6 +71,7 @@ import type { Battle, Vehicle } from './state';
 import { LAND } from '../area/area';
 import { joinFront, sendPlatoon, theirDepth } from './frontArrive';
 import { aimStretches, fireFront } from './frontFire';
+import { meetingOf, stepMeeting } from './frontMeet';
 import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
 // (The tests read these two from here, as before the rules were split.)
@@ -90,7 +95,10 @@ export interface FrontTank { id: string; x: number; y: number; heading: number; 
  * forecast's copy of the battle copies it whole. */
 export interface FrontState { line: number[]; flow: (1 | 0 | -1)[]; ours: FrontTank[]; joins: Record<string, number>; platoons: number; nextPlatoon: number; gaveUp: { id: string; x: number; y: number; t: number; ours?: true }[]; counters?: Record<string, number>;
   /** A mission in acts: the act played now (from 0; absent in the first, and in a mission without acts). */
-  act?: number }
+  act?: number;
+  /** A meeting whose line has not formed yet (src/rules/frontMeet.ts): `line` is unread until it has. Absent in every
+   * other front, and once the line has formed. */
+  isForming?: true }
 
 /** What the picture reads of the front (the marks' shape, src/ui/frontMarks.ts): the outline of the ground we hold
  * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
@@ -98,8 +106,10 @@ export interface FrontState { line: number[]; flow: (1 | 0 | -1)[]; ours: FrontT
  * point a gap ahead of the middle (where the enemy stands; absent when no enemy faces the stretch), which way it
  * flows (1 forward, 0 standing, -1 back), and `closed` when water closes it where its line stands (the strip's edge
  * to its neighbours: no line across it). In a mission in acts, `act`: the act played now (`n`, from 0) of how many
- * (`of`), its goal, and the game time the next begins, s (`next`; absent in the last act). */
-interface FrontView { held: XY[]; edge?: XY[]; stretches: { a: XY; b: XY; mid: XY; ahead?: XY; flow: 1 | 0 | -1; closed?: boolean }[]; act?: { n: number; of: number; goal: 'hold' | 'advance'; next?: number } }
+ * (`of`), its goal, and the game time the next begins, s (`next`; absent in the last act). A meeting before its line
+ * forms: no held ground and no stretch (both lists empty), and `meeting`, the two heads nearest each other on their
+ * roads (ours, the enemy's; absent while either side has none on the map). */
+interface FrontView { held: XY[]; edge?: XY[]; meeting?: { ours: XY; theirs: XY }; stretches: { a: XY; b: XY; mid: XY; ahead?: XY; flow: 1 | 0 | -1; closed?: boolean }[]; act?: { n: number; of: number; goal: 'hold' | 'advance'; next?: number } }
 
 /** How far along its line a tank may be put at the start to stand clear, m, and the step of the search, m. */
 const NUDGE_MAX_M = 60, NUDGE_STEP_M = 6;
@@ -154,7 +164,7 @@ function firstShot(f: FrontSpec, k: number, j: number, each: number, isOurs: boo
  * `with` vehicles (`g<n>`) stand at their stretch's middle, each as far behind the line as the mission says. */
 export function newFront(b: Balance, routes: readonly Route[]): { front: FrontState; theirs: Vehicle[] } {
   const f = b.front!, q = frameOf(f), room: Room = { routes, structures: b.structures ?? [], clear: f.clear, body: b.column.body };
-  const front: FrontState = { line: Array.from({ length: f.stretches }, (_, k) => onStretch(f.ours.at, k)), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [] };
+  const front: FrontState = { line: Array.from({ length: f.stretches }, (_, k) => onStretch(f.ours.at, k)), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [], ...(f.meeting ? { isForming: true as const } : {}) };
   const theirs: Vehicle[] = [], along = routes[0]?.length ?? 0, back = q.heading + Math.PI;
   for (let k = 0; k < f.stretches; k++) {
     const at = front.line[k]!, depth = Math.min(q.length, at + f.theirs.gap);
@@ -193,6 +203,8 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   const front = s.front, f = b.front && front ? actSpecOf(b.front, front) : undefined;
   if (!f || !front) return;
   const q = frameOf(f);
+  // (A meeting before its line forms: only the arrivals, on their roads.)
+  if (front.isForming) { sendPlatoon(s, b, f, front); stepMeeting(s, b, f, q, front); return; }
   countTanks(s, b, f, q, front);
   moveFront(f, q, front);
   giveUp(s, front, knockOut);
@@ -392,14 +404,14 @@ export function frontInside(s: Battle): number {
  * `won` m of it); in a mission in acts, never before its last act. False in a battle without a front. */
 export function isFrontWon(s: Battle): boolean {
   const f = s.cfg.front, front = s.front;
-  if (!f || !front || (f.acts && (front.act ?? 0) < f.acts.length - 1)) return false;
+  if (!f || !front || front.isForming || (f.acts && (front.act ?? 0) < f.acts.length - 1)) return false;
   return stretchesWon(s) === front.line.length;
 }
 
 /** How many of the front's stretches stand at the far edge (within the front's `won` m of it): 0 without a front. */
 export function stretchesWon(s: Battle): number {
   const f = s.cfg.front, front = s.front;
-  if (!f || !front) return 0;
+  if (!f || !front || front.isForming) return 0;
   const top = frameOf(f).length - f.won - 1e-6;
   let n = 0;
   for (const d of front.line) if (d >= top) n++;
@@ -410,6 +422,7 @@ export function stretchesWon(s: Battle): number {
 export function frontViewOf(s: Battle): FrontView | null {
   const f = s.cfg.front, state = s.front;
   if (!f || !state) return null;
+  if (state.isForming) { const meeting = meetingOf(s); return { held: [], stretches: [], ...(meeting ? { meeting } : {}) }; }
   const q = frameOf(f), held: XY[] = [pointOf(f, 0, -q.width / 2)];
   const stretches = state.line.map((depth, k) => {
     const left = leftOf(f, k), a = pointOf(f, depth, left), b = pointOf(f, depth, left + f.width);
