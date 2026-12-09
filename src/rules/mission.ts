@@ -27,7 +27,7 @@ import { LAND } from '../area/area';
 import type { Route } from './road';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
-import { landOf, type FrontSpec } from './front';
+import { isFrontWon, landOf, type FrontSpec } from './front';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the
@@ -185,10 +185,12 @@ export function battleRoutes(g: RoadGraph, waves: readonly Route[], b: Balance):
   return d ? withBreach(routes, d, n => routesOf(g, { ...b, entries: [d.opensAt], entryTo: [b.entryTo?.[n] ?? 0], landings: [null] })[0] ?? null) : routes;
 }
 
-/** How mission `m` stands: `won` once every one of its waves is beaten with the position held, `lost` once the
- * position falls, undefined while it goes on. */
+/** How mission `m` stands: `won` once every one of its waves is beaten with the position held (a front mission: once
+ * all the ground is ours, every stretch at the far edge, src/rules/front.ts), `lost` once the position falls,
+ * undefined while it goes on. */
 export function outcomeOf(s: Battle, m: Mission): 'won' | 'lost' | undefined {
   if (isLost(s)) return 'lost';
+  if (m.front) return isFrontWon(s) ? 'won' : undefined;
   for (let n = 0; n < m.waves.list.length; n++) if (!s.beaten.includes(n)) return undefined;
   return 'won';
 }

@@ -30,6 +30,10 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
    * north when absent), and the front's stretch it stands on (from 0). */
   facing?: number;
   stretch?: number;
+  /** A line tank's: whether it is driving after its line (a standing tank takes less of a shot), and the bearing of
+   * its last shot at the front (rad, clockwise from north: its turret's, for the picture). */
+  isMoving?: boolean;
+  aim?: number;
   /** The building place it holds (a nest). */
   spot?: string;
   /** Whether its squad has got out (a carrier, src/rules/dismount.ts). */

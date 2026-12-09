@@ -5,7 +5,13 @@
   "look": {
     "hour": 10,
     "weather": "clear",
-    "camera": "frame"
+    "camera": {
+      "at": [
+        1300,
+        -4800
+      ],
+      "dist": 1900
+    }
   },
   "entries": {
     "south": [
@@ -15,26 +21,38 @@
   },
   "front": {
     "from": [
-      705,
-      -4459
+      1300,
+      -4840
     ],
     "to": [
-      603,
-      -5218
+      1880,
+      -4840
     ],
     "stretches": 5,
     "width": 200,
     "ours": {
       "type": "m1",
       "each": 3,
-      "at": 150
+      "at": 100
     },
     "theirs": {
       "type": "t72",
       "each": 3,
       "gap": 120
     },
-    "clear": 6
+    "clear": 6,
+    "fire": {
+      "range": 280,
+      "damage": 12,
+      "reload": 4,
+      "standing": 0.5
+    },
+    "move": {
+      "step": 1.1,
+      "max": 3.3,
+      "forest": 0.4
+    },
+    "won": 60
   },
   "waves": {
     "first": 40,

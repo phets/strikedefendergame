@@ -165,7 +165,7 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     onMap: () => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).length,
     front() {
       const view = frontViewOf(battle), mid = view?.stretches[Math.floor(view.stretches.length / 2)]?.mid;
-      return view && mid ? { ours: battle.front!.ours.filter(q => q.hp > 0).length, theirs: battle.vehicles.filter(v => v.hp > 0 && v.stretch !== undefined).length, mid } : null;
+      return view && mid ? { ours: battle.front!.ours.filter(q => q.hp > 0).length, theirs: battle.vehicles.filter(v => v.hp > 0 && v.stretch !== undefined).length, mid, stretches: view.stretches.map((q, k) => ({ line: battle.front!.line[k]!, mid: q.mid, ahead: q.ahead, flow: q.flow })) } : null;
     },
     coveredAt: () => { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && !isPickable(battle, w)); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     strikeLead(template) {
