@@ -37,6 +37,29 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-09): the steel plate on the bullseye (the moving front's U1)
+
+The side-hit rule's cue (the owner's "steel plate", "1, green and grey"), shown in play with a direct weapon in hand
+(the HOG's gun, the VIPER's, the WEASEL's and the COBRA's missiles: `WeaponSpec.direct`, `src/rules/armour.ts`); a
+bomb's or a shell's call draws today's bullseye.
+
+- **The drawing** (`src/ui/bullseyePlate.ts` `steelPlate`, called by `columnMarks.ts` `bullseye`): a riveted steel
+  plate over the bullseye's front quarter (45 degrees each side of the vehicle's facing: where a hit is a front hit),
+  its point ahead of the white dot; a side hit lights a green ring with a halo, a front hit a flat grey ring, no call
+  over it the plate alone. The inks are `MarkStyle.enemy.sideHit` and `frontHit`; the green is a grass green kept at
+  least 35 degrees of hue from our own green (tests/bullseyePlate.test.ts).
+- **Its input is the rules' map,** vehicle id to `'side' | 'front'`, made in `src/game/aimView.ts`: `strafeSidesOf`
+  (a gun's call: each vehicle under it at the impact, facing as its road runs there, the hit travelling as the call is
+  laid) into `ColumnAim.sides`; `guidedSidesOf` (a missile: the vehicle the call would take, the hit travelling from
+  the pass's launch point to it; the rules' `plannedSidesOf`) into `mountPickMarks(..., sides)` and
+  `OrderContext.hitOn` (the taken target's ring wears the hit's light, not the call's green). Both turn with the pass
+  as it is drawn. No map (a weapon with no side): today's bullseye, unchanged.
+- **The frame's 2048 shapes:** on the marks' ground a plated bullseye costs about 20. Past it (`isOnGround`) it is
+  laid on the screen: about 80; with fewer than `SPARE.below` shapes left (`MarkLayer.left()`) plainer, about 35 (three
+  rings, no rivets); with fewer than `SPARE.least` not at all, so the marks drawn after it keep their room.
+- **Shots:** `tools/plateShots.mjs <out>` (the HOG's call over GATE's first column: `play-*.png`) and `... sample`
+  (`?marksSample=plate`, `src/ui/marksSample.ts`: each kind, in hand, front, side, a pass along a line).
+
 ## Current state (2026-12-08): the game's title on the chooser
 
 The owner's pick of the title mock-ups ("T4 layout and font but larger, lighter, and softer, like T3"), and its motion:

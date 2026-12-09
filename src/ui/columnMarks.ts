@@ -14,7 +14,9 @@
  *   pattern will hit it there, a little quieter when not; ghosts closer than their width merge into one with a
  *   count; the head's ghost carries the column's count; a column that stops before T ends at a bar across its road.
  *   Columns far from the pattern keep their chevrons only, dimmed. A weapon that picks a unit (guided) draws none of
- *   this: its bullseyes lie under the units where they are now (src/ui/pickMarks.ts).
+ *   this: its bullseyes lie under the units where they are now (src/ui/pickMarks.ts). A call that hits from a side (a
+ *   gun's: `ColumnAim.sides`) puts the steel plate on each ghost's front and lights the ghosts it would hit, green
+ *   for a side hit, grey for a front hit (src/ui/bullseyePlate.ts).
  * - After the release the strips stay 0.4 s and fade over 0.3 s; the chevrons slide back.
  *
  * @module
@@ -24,6 +26,7 @@ import type { Column, ColumnVehicle } from '../game/columns';
 import type { XY } from '../rules/pattern';
 import { easeOutCubic } from './easing';
 import { isOnGround } from '../render/marks/markLayout';
+import { steelPlate, type HitSide, type Plate } from './bullseyePlate';
 
 /** What the marks need of the view. */
 interface ColumnContext {
@@ -34,11 +37,14 @@ interface ColumnContext {
 }
 
 /** The call being drawn: whether a point on the ground is under it as the rules would hit it, its middle and length
- * (m), and T, its seconds to impact. */
-export interface ColumnAim { inside(p: XY): boolean; centre: XY; length: number; inS: number }
+ * (m), and T, its seconds to impact; and, for a weapon whose hit has a side (a gun, a missile), `sides`: where it
+ * would hit each vehicle it would hit, by the vehicle's id (the rules' answer, src/rules/armour.ts plannedSidesOf,
+ * never the marks'; empty: a call that hits none yet). */
+export interface ColumnAim { inside(p: XY): boolean; centre: XY; length: number; inS: number; sides?: ReadonlyMap<string, HitSide> }
 
-/** The colours: the enemy's, a gun's, a missile's ("r,g,b"). */
-export interface ColumnInks { enemy: string; gun: string; missile: string }
+/** The colours: the enemy's, a gun's, a missile's, and the bullseye's two lights, a side hit's and a front hit's
+ * ("r,g,b"). */
+export interface ColumnInks { enemy: string; gun: string; missile: string; side: string; front: string }
 
 /** The chevrons: size, gap and start past the head (px), how many; drawing: their spacing (px) and the seconds a
  * spacing flows, the slide out and back (ms); a column shorter than `few` px keeps two, shorter than `none` none. */
@@ -61,18 +67,30 @@ export const BULLSEYE_RINGS: readonly { r: number; ink: 'border' | 'light' | 'da
 
 /** Points round a ring laid on the screen where the layer's ground has no room (past its box). */
 const RING_POINTS = 12;
+/** A bullseye laid on the screen costs many of the frame's shapes (each ring a fan of triangles: about 60, about 80
+ * with its plate; about 20 on the ground). With fewer than `below` shapes left in the frame it is laid `spare`: only
+ * its border, one white ring and its centre (BULLSEYE_RINGS' `rings`), each of `points` sides, its plate without
+ * rivets (about 35 in all), so forty targets past the marks' ground fit a frame; with fewer than `least` left it is
+ * not laid at all: the marks drawn after it (the call's countdown) keep their room. */
+export const SPARE = { below: 900, least: 120, rings: [0, 3, 4], points: 8 } as const;
+/** How far a bullseye with its plate's light reaches, in its radii (the room it needs on the layer's ground). */
+const PLATE_REACH = 1.4;
 
 /** `rgb` (the ghost's threat colour) as a bullseye on the ground: discs centred on `at` (m), `radius` m, outside in,
  * whole (over trees and roofs, as the standing silhouettes were). Past the layer's ground (an entry far from the
- * patch) each ring is the ground's circle as the screen sees it, filled on the screen: still lying flat. */
-export function bullseye(layer: MarkLayer, c: Pick<ColumnContext, 'project' | 'heightAt'>, at: Pt, radius: number, rgb: string, alpha: number): void {
-  const onGround = isOnGround(layer.gpu.box, at, radius);
-  for (const ring of BULLSEYE_RINGS) {
+ * patch) each ring is the ground's circle as the screen sees it, filled on the screen: still lying flat. With `plate`
+ * (a weapon whose hit has a side is in hand), the steel plate on its vehicle's front and the hit's light round it
+ * (src/ui/bullseyePlate.ts). */
+export function bullseye(layer: MarkLayer, c: Pick<ColumnContext, 'project' | 'heightAt'>, at: Pt, radius: number, rgb: string, alpha: number, plate?: Plate): void {
+  const onGround = isOnGround(layer.gpu.box, at, radius * PLATE_REACH), isSpare = !onGround && layer.left() < SPARE.below, points = isSpare ? SPARE.points : RING_POINTS;
+  if (!onGround && layer.left() < SPARE.least) return;
+  for (const ring of isSpare ? SPARE.rings.map(k => BULLSEYE_RINGS[k]!) : BULLSEYE_RINGS) {
     const ink = { rgb: ring.ink === 'border' ? rgb : BULLSEYE[ring.ink], alpha, whole: true, keep: true }, r = radius * ring.r;
     if (onGround) { layer.ground.disc(at, r, ink); continue; }
-    const pts = Array.from({ length: RING_POINTS }, (_, k) => { const a = (2 * Math.PI * k) / RING_POINTS, x = at.x + r * Math.cos(a), y = at.y + r * Math.sin(a); return c.project({ x, y, z: c.heightAt(x, y) }); });
+    const pts = Array.from({ length: points }, (_, k) => { const a = (2 * Math.PI * k) / points, x = at.x + r * Math.cos(a), y = at.y + r * Math.sin(a); return c.project({ x, y, z: c.heightAt(x, y) }); });
     if (pts.every(p => p.isVisible)) layer.screen.polygon(pts, ink);
   }
+  if (plate) steelPlate(layer, at, radius, plate, alpha, onGround ? undefined : { isSpare, at: p => { const q = c.project({ x: p.x, y: p.y, z: c.heightAt(p.x, p.y) }); return q.isVisible ? q : null; } });
 }
 /** A bullseye's width on a screen `h` px high, px (a ghost's, and a picked-target weapon's on each unit it can pick). */
 export const bullseyePx = (h: number): number => Math.max(GHOST.least, (GHOST.px * h) / 1080);
@@ -160,8 +178,10 @@ function drawn(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnAi
   if (m.out >= 1) ghosts(layer, c, column, aim, inks, m);
 }
 
-/** A ghost to draw: its vehicles (one, or several merged), where, on the screen, and whether under the call. */
-interface Ghost { vehicles: ColumnVehicle[]; at: XY & { heading: number }; px: Pt; under: number }
+/** A ghost to draw: its vehicles (one, or several merged), where, on the screen, how many of them under the call, and
+ * its plate where the call's hit has a side (lit by where the call would hit it; a merged ghost by the first of its
+ * vehicles the call would hit). */
+interface Ghost { vehicles: ColumnVehicle[]; at: XY & { heading: number }; px: Pt; under: number; plate?: Plate }
 
 /** The column's ghosts at T: merged where closer than their width, the head's carrying the count; a bar across the
  * road where the column stops before T. */
@@ -171,8 +191,9 @@ function ghosts(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnA
     const at = column.at(v.thenAlong), q = c.project(lift(c, at));
     if (!q.isVisible) continue;
     const g = merged[merged.length - 1];
-    if (g && Math.hypot(q.x - g.px.x, q.y - g.px.y) < GHOST.merge * px) { g.vehicles.push(v); g.under += aim.inside(at) ? 1 : 0; continue; }
-    merged.push({ vehicles: [v], at, px: q, under: aim.inside(at) ? 1 : 0 });
+    const hit = aim.sides?.get(v.id) ?? null;
+    if (g && Math.hypot(q.x - g.px.x, q.y - g.px.y) < GHOST.merge * px) { g.vehicles.push(v); g.under += aim.inside(at) ? 1 : 0; if (g.plate) g.plate.hit ??= hit; continue; }
+    merged.push({ vehicles: [v], at, px: q, under: aim.inside(at) ? 1 : 0, plate: aim.sides ? { facing: at.heading, hit, side: inks.side, front: inks.front } : undefined });
   }
   merged.forEach((g, k) => ghost(layer, c, g, px, inks, m, k === 0 ? column.vehicles.length : 0));
   const end = column.vehicles[0]!;
@@ -195,7 +216,7 @@ function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, inks: C
   // Under the call at full strength (and popping as it comes under), outside a little quieter; a merged ghost partly
   // under, between.
   const strength = (none ? GHOST.outside : all ? 1 : (1 + GHOST.outside) / 2) * alpha;
-  bullseye(layer, c, g.at, radius * pop, rgb, strength);
+  bullseye(layer, c, g.at, radius * pop, rgb, strength, g.plate);
   if (age < GHOST.ringMs) layer.ground.arc(g.at, radius + ((GHOST.ringPx * age) / GHOST.ringMs) * mpp, 0, 1, { rgb, alpha: (1 - age / GHOST.ringMs) * alpha, width: 2, whole: true, keep: true });
   if (g.vehicles.length <= 1 && count <= 0) return;
   // (The counts on the screen over it, held 3 m over the ground: the road is drawn a little above it, and an anchor

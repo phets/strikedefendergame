@@ -45,13 +45,15 @@ const MODELS = VEHICLE_MODEL_OF;
 const RADAR_SPIN = 1.3;
 /** The drawn length on the screen, px, from which a vehicle takes the near level, and under which the far one. */
 export const LEVEL_PX = { near: 110, far: 22 } as const;
-/** The highlight, so the units are easy to spot: the enemy's colour, and the anti-aircraft vehicles' own (told apart at a glance); a rim
+/** The highlight, so the units are easy to spot: the enemy's colour, the anti-aircraft vehicles' own (told apart at a
+ * glance), and ours (blue, the friendly colour: at the front's overview the two lines told apart without reading a mark,
+ * the lead's R2); a rim
  * of it on the vehicle where its sides turn from the eye; its silhouette, dimmed, through whatever stands in front of
  * it (a roof, a house, trees). Strongest where the vehicle is small on the screen (FULL_PX long or less), weakest where
  * it is large (FAINT_PX or more). */
 // (Signal colours found nowhere else in the scene, the roofs owning orange-red; within white, so the day's tone
 // mapping (AgX) leaves them saturated: brighter than white, it pales them to pink.)
-export const HIGHLIGHT = { enemy: new THREE.Color(0.9, 0.0, 0.015), antiAir: new THREE.Color(0.95, 0.6, 0.0), rim: 1.6, through: 0.42, clear: 4, FULL_PX: 14, FAINT_PX: 90, faint: 0.22 } as const;
+export const HIGHLIGHT = { enemy: new THREE.Color(0.9, 0.0, 0.015), antiAir: new THREE.Color(0.95, 0.6, 0.0), ours: new THREE.Color(0.08, 0.42, 1.0), rim: 1.6, through: 0.42, clear: 4, FULL_PX: 14, FAINT_PX: 90, faint: 0.22 } as const;
 
 /** How strongly a vehicle `px` long on the screen is highlighted: 1 small, HIGHLIGHT.faint at FAINT_PX, none from twice
  * that (close in, on the near level, the rim would paint the dark tank red all over). */
@@ -155,7 +157,7 @@ async function modelOrBox(scene: THREE.Scene, file: string, url: string | undefi
 
 /** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. `urlOf` gives a model file's URL
  * (MODELS' names). */
-export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) => string | undefined, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], metresPerPx: MetresPerPx, time?: number, raised?: (u: UnitPose) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
+export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) => string | undefined, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], metresPerPx: MetresPerPx, time?: number, raised?: (u: UnitPose) => boolean, recoil?: (u: UnitPose) => number): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
   const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOrBox(scene, f, urlOf(f), shared)));
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
@@ -180,20 +182,24 @@ export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) 
     level.nodes.forEach((nd, j) => {
       const w = level.world[j]!.multiplyMatrices(nd.parent < 0 ? base : level.world[nd.parent]!, nd.rest);
       if (nd.motion === 'turret') w.multiply(turn.makeRotationY(-u.turret));
-      else if (nd.motion === 'raise') w.multiply(turn.makeRotationX(u.gun));
+      // (The gun raised, and kicked back along its barrel (+Z, forward is -Z) the first moments after a shot: unitFire.ts.)
+      else if (nd.motion === 'raise') { w.multiply(turn.makeRotationX(u.gun)); const kick = recoilOf(u); if (kick) w.multiply(turn.makeTranslation(0, 0, kick)); }
       else if (nd.motion === 'spin') w.multiply(turn.makeRotationY(u.health > 0 ? time * RADAR_SPIN + u.x * 0.01 : 0));
       // (The Bradley's TOW launcher: stowed, or raised about its own +X while it fires: unitFire.ts.)
       else if (nd.motion === 'tow') w.multiply(turn.makeRotationX(isRaised(u) ? TOW_RAISED : 0));
       if (nd.inst) { nd.inst.setMatrixAt(k, w); nd.inst.setColorAt(k, c); }
     });
-    const colour = isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
-    // (Ours carry no enemy highlight: their mark is the recognition panel, recognitionPanels.ts.)
-    level.hi.setXYZW(k, colour.r, colour.g, colour.b, u.side === 'ours' ? 0 : strength * (u.isCovered ? COVERED.highlight : 1));
+    // (Ours in the friendly blue; their recognition panel, recognitionPanels.ts, is for the aircraft, too small to read
+    // from the battle's camera.)
+    const colour = u.side === 'ours' ? HIGHLIGHT.ours : isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
+    level.hi.setXYZW(k, colour.r, colour.g, colour.b, strength * (u.isCovered ? COVERED.highlight : 1));
     level.track.setXY(k, run.left / scale / level.link, run.right / scale / level.link);
   };
   const deck = new THREE.Vector3();
   /** Whether a unit's launcher is raised this frame (`update`'s `raised`). */
   let isRaised: (u: UnitPose) => boolean = () => false;
+  /** How far a unit's gun is kicked back this frame, m (`update`'s `recoil`). */
+  let recoilOf: (u: UnitPose) => number = () => 0;
   return {
     /** Where `u`'s air-recognition panel lies (the rules' frame, z its height), on its model's deck as drawn, or null
      * for a model without one (recognitionPanels.ts then lays it at a deck's height). */
@@ -204,8 +210,9 @@ export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) 
       deck.copy(model.panel).applyMatrix4(drape(u, len, scale));
       return { x: deck.x, y: -deck.z, z: deck.y };
     },
-    update(units, metresPerPx, time = 0, raised = () => false) {
+    update(units, metresPerPx, time = 0, raised = () => false, recoil = () => 0) {
       isRaised = raised;
+      recoilOf = recoil;
       for (const m of models.values()) for (const level of m.levels) level.n = 0;
       for (let k = 0; k < units.length; k++) {
         const u = units[k]!;

@@ -12,21 +12,20 @@ import type { UnitPose } from '../src/contract/snapshot';
 
 describe('hurtStageOf', () => {
   it('smokes once hurt and burns when nearly dead', () => {
-    expect(hurtStageOf(1, 'theirs')).toBe('none');
-    expect(hurtStageOf(0.995, 'theirs')).toBe('none');
-    expect(hurtStageOf(0.8, 'theirs')).toBe('smoking');
-    expect(hurtStageOf(0.6, 'theirs')).toBe('smoking');
-    expect(hurtStageOf(0.2, undefined)).toBe('burning');
+    expect(hurtStageOf(1)).toBe('none');
+    expect(hurtStageOf(0.995)).toBe('none');
+    expect(hurtStageOf(0.8)).toBe('smoking');
+    expect(hurtStageOf(0.6)).toBe('smoking');
+    expect(hurtStageOf(0.2)).toBe('burning');
   });
-  it('leaves wrecks to their own fire and ours alone', () => {
-    expect(hurtStageOf(0, 'theirs')).toBe('none');
-    expect(hurtStageOf(0.2, 'ours')).toBe('none');
+  it('leaves wrecks to their own fire; ours smoke as theirs do', () => {
+    expect(hurtStageOf(0)).toBe('none');
   });
   it('takes its cut points from the balance', () => {
     const cuts = balance.column.hurt;
     expect(cuts.burnBelow).toBeLessThan(cuts.smokeBelow);
-    expect(hurtStageOf(cuts.smokeBelow - 0.01, 'theirs', cuts)).toBe('smoking');
-    expect(hurtStageOf(cuts.burnBelow - 0.01, 'theirs', cuts)).toBe('burning');
+    expect(hurtStageOf(cuts.smokeBelow - 0.01, cuts)).toBe('smoking');
+    expect(hurtStageOf(cuts.burnBelow - 0.01, cuts)).toBe('burning');
     expect(HURT_CUTS).toEqual({ smokeBelow: cuts.smokeBelow, burnBelow: cuts.burnBelow });
   });
 });
@@ -46,7 +45,7 @@ describe('deckAt', () => {
 
 /** smoke.ts's hurt stream as it was inline (before layHurtStream moved here): the puffs it laid, in order. */
 function oldStream(u: UnitPose, time: number, heightAt: (x: number, y: number) => number): number[][] {
-  const out: number[][] = [], deck = [0, 0], stage = hurtStageOf(u.health, u.side, HURT_CUTS);
+  const out: number[][] = [], deck = [0, 0], stage = hurtStageOf(u.health, HURT_CUTS);
   if (stage === 'none') return out;
   const look = HURT[stage], id = sineHash(u.number, 7);
   for (let k = 0; k < look.puffs; k++) {
@@ -65,7 +64,7 @@ describe('layHurtStream', () => {
       const u = { id: 'v1', number: 17, x: 512.5, y: -4830, z: 0, heading: 0.7, speed: 8, body: 7, health, side: 'theirs' } as unknown as UnitPose;
       const now: number[][] = [];
       const stage = layHurtStream(u, time, HURT_CUTS, heightAt, [0, 0], (x, y, z, size, f, c, density, seed, ground) => { now.push([x, y, z, size, f, ...c, density, seed, ground]); });
-      expect(stage).toBe(hurtStageOf(health, 'theirs'));
+      expect(stage).toBe(hurtStageOf(health));
       expect(now).toEqual(oldStream(u, time, heightAt));
     }
   });
