@@ -35,9 +35,10 @@
       "each": 3,
       "at": 100,
       "arrive": {
-        "first": 120,
-        "every": 150,
-        "tanks": 3
+        "first": 10,
+        "every": 240,
+        "tanks": 3,
+        "ahead": 1000
       }
     },
     "theirs": {
@@ -55,6 +56,7 @@
         "entry": "east",
         "mix": [
           "t72",
+          "t72",
           "t72"
         ]
       },
@@ -71,18 +73,10 @@
         "mix": [
           "t72",
           "zsu234",
+          "t72",
           "t72"
         ],
         "before": 110
-      },
-      {
-        "entry": "east",
-        "mix": [
-          "t72",
-          "t72",
-          "t72",
-          "t72"
-        ]
       },
       {
         "entry": "east",
@@ -97,9 +91,10 @@
     "bonus": 0,
     "bonusGrowth": 0,
     "growth": [
+      "t72",
       "t72"
     ],
-    "growthEvery": 2
+    "growthEvery": 1
   },
   "economy": {
     "start": 200
@@ -113,11 +108,11 @@
   "expects": [],
   "stars": [
     {
-      "is": "noLoss",
-      "n": 1
+      "is": "within",
+      "t": 420
     },
     {
-      "is": "spareTown"
+      "is": "cleanHands"
     }
   ],
   "pay": {
@@ -130,5 +125,8 @@
   },
   "spokenAt": {
     "main": "the post"
+  },
+  "position": {
+    "hold": 240
   }
 }

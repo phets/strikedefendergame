@@ -18,7 +18,7 @@ import { strikesOf, type Tally } from '../rules/tally';
 export interface StarView { id: string; picto: string; label: string; target: string; now: string; state: 'open' | 'met' | 'failed' }
 
 /** The name and pictogram of the win and of each condition kind (src/missions/stars.json). */
-const NAMES = names as Record<'win' | Condition['is'], { label: string; picto: string }>;
+const NAMES = names as Record<'win' | 'ground' | Condition['is'], { label: string; picto: string }>;
 
 /** How a mission stands for its stars: going on, won or lost. */
 type Standing = 'on' | 'won' | 'lost';
@@ -36,6 +36,8 @@ export function targetText(c: Condition): string {
     case 'early': return `≥ ${c.n} EARLY`;
     case 'overlap': return `≥ ${c.n} AT ONCE`;
     case 'spareTown': return '0 HOUSES';
+    case 'within': return `≤ ${c.t} s`;
+    case 'cleanHands': return '0 OURS HIT';
   }
 }
 
@@ -53,6 +55,8 @@ export function nowText(c: Condition, t: Tally): string {
     case 'early': return `${f} EARLY`;
     case 'overlap': return `${f} AT ONCE`;
     case 'spareTown': return `${f} HOUSES`;
+    case 'within': return `${f} s`;
+    case 'cleanHands': return `${f} OURS HIT`;
   }
 }
 
@@ -68,15 +72,18 @@ export function stateOf(c: Condition, t: Tally, standing: Standing): StarView['s
   return met ? 'open' : 'failed';
 }
 
-/** The win's star: hold to the end; its figure the waves beaten of the mission's. */
-function winView(m: Mission, beaten: number | null, standing: Standing): StarView {
+/** The win's star: hold to the end; its figure the waves beaten of the mission's. A front mission's: all the ground
+ * ours; its figure the stretches at the far edge of the front's (`ground`), never a count of its columns, which have
+ * no end. */
+function winView(m: Mission, beaten: number | null, standing: Standing, ground: number | null = null): StarView {
   const total = m.waves.list.length, state = standing === 'won' ? 'met' : standing === 'lost' ? 'failed' : 'open';
+  if (m.front) return { id: 'win', ...NAMES.ground, target: 'FAR EDGE', now: ground === null ? '' : `${ground}/${m.front.stretches}`, state };
   return { id: 'win', ...NAMES.win, target: 'TO END', now: beaten === null ? '' : `${Math.min(beaten, total)}/${total}`, state };
 }
 
 /** A mission's stars as shown during and after it, from its tally `t`, the waves beaten and its standing. */
 export function liveStars(m: Mission, t: Tally, beaten: number, standing: Standing): StarView[] {
-  return [winView(m, beaten, standing), ...m.stars.map(c => ({ id: c.is, ...NAMES[c.is], target: targetText(c), now: nowText(c, t), state: stateOf(c, t, standing) }))];
+  return [winView(m, beaten, standing, t.ground), ...m.stars.map(c => ({ id: c.is, ...NAMES[c.is], target: targetText(c), now: nowText(c, t), state: stateOf(c, t, standing) }))];
 }
 
 /** A mission's stars as shown before it (the chapter screen): the targets, each star got so far `got` (the win first)

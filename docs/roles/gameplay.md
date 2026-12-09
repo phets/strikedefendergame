@@ -116,5 +116,24 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     - `strikeHook.ts` imports `three/webgpu` (for `fadeFrom`), so keep it out of pure tests.
     - The frame's allocations are the same as before the split, which still means some per frame: making the
       snapshot and the overlay allocation-free is separate work.
+- **The moving front** (the owner's new core, 2026-12-09; `src/rules/front.ts`, the try-out mission `front-1`,
+  `?mission=front-1`): #545 the two lines, their fight and move; #546 the side hit; #549 the arrivals and the pace;
+  then G6 and G7 of the build plan (the side notes' `gameplay/BUILD-PLAN.md`):
+  - **The line reacts to its shape** (`frontRules.shape`): a line 60 m past its neighbour's is fired into from beside
+    (the nearest tank only); a gap is flowed through at `move.free` as far as beside the neighbours' enemy; an enemy
+    group with ours on two sides falls back, one cut off gives up (`FrontState.gaveUp`, paid as knocked out); a
+    stretch of ours 100 m ahead of all its neighbours waits, one 50 m behind hurries.
+  - **No tank fires into another stretch at a distance:** a stretch lost costs its neighbours only once the enemy
+    has driven through it.
+  - **Its stars** are `within` (speed) and `cleanHands`; its win view counts stretches at the far edge; its HUD
+    model counts no wave (`hudModel` `wave`, `beaten` and `inPlay` are empty on a front).
+  - **For the marks:** `frontViewOf`, `turnOf(s, wave)`, `FrontState.gaveUp`.
+  - **Its pace** (tuned for the owner's first play, 2026-12-09): a shot does 8 every 5 s and a standing tank takes
+    0.2 of it, so nobody is lost in the first minute; our platoons start 1,000 m along their road
+    (`ours.arrive.ahead`) and the first is in the line near 107 s; the columns are 3, 3, 4 and 4, then two tanks
+    more each from 6:15. `tests/frontPace.test.ts` pins the ends loosely with a stand-in player. The outcome is
+    touchy: a small change in what the stand-in knocks out can turn a win into a loss.
+  - **Not done:** a bot for the front (the plan's `fronter`) and its table; the numbers are from a rules-only
+    stand-in, not from play.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.

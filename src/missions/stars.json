@@ -9,5 +9,8 @@
   "multiKill": { "label": "MULTI", "picto": "cond-multi" },
   "early": { "label": "EARLY", "picto": "cond-time" },
   "overlap": { "label": "AT ONCE", "picto": "cond-line" },
-  "spareTown": { "label": "SPARE TOWN", "picto": "cond-town" }
+  "spareTown": { "label": "SPARE TOWN", "picto": "cond-town" },
+  "ground": { "label": "ALL GROUND", "picto": "cond-position" },
+  "within": { "label": "SPEED", "picto": "cond-time" },
+  "cleanHands": { "label": "OURS SAFE", "picto": "cond-line" }
 }

@@ -7,6 +7,12 @@
  * rides in the payload read at the start; every other area in a payload of its own, read only when a page plays it
  * (src/area/areaFiles.ts), so a second chapter costs Geisa's start nothing but the file's size.
  *
+ *   node tools/lookGame.mjs [--mission <id> --out <file>]
+ *
+ * With `--mission`, also a copy that opens straight into that mission (the owner's try-out link: `--mission front-1
+ * --out dist/strikedefendergame-front.html`), its address needing no `?mission=` (tools/lib/bakeMission.mjs); the
+ * plain page is the same either way.
+ *
  * @module
  */
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -15,8 +21,12 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 import { missingHere, unloadedHere } from './packedNames.mjs';
+import { bakeMission } from './lib/bakeMission.mjs';
 
 const OUT = 'dist/look-game-build';
+/** `--mission <id>` and `--out <file>`: the copy that opens into a mission. */
+const arg = name => { const k = process.argv.indexOf(name); return k > 0 ? process.argv[k + 1] : undefined; };
+const MISSION = arg('--mission'), MISSION_OUT = arg('--out') ?? (MISSION && `dist/strikedefendergame-${MISSION}.html`);
 // The packed files the code names that this checkout lacks (packed/ is not in git: a builder's may be older than the
 // game's): the build stops, naming them and the way to get them (tools/packedNames.mjs). A file left out of the page is
 // fetched from disk at run time, which a page opened from disk cannot do: the owner's file would be broken quietly.
@@ -141,4 +151,7 @@ html = html.replace(/<script type="module" crossorigin src="(\.\.\/)?(assets\/[^
 if (/src="[^"]*assets\//.test(html)) throw new Error('look game: a script was left outside the page');
 writeFileSync('dist/strikedefendergame-look.html', html);
 console.log(`look game: dist/strikedefendergame-look.html, ${(html.length / 1e6).toFixed(1)} MB, ${Object.keys(files).length} files inside, ${Object.keys(alias).length} named twice; other areas: ${Object.entries(areaKeys).map(([a, k]) => `${a} ${k.length} files`).join(', ') || 'none'}`);
-
+if (MISSION) {
+  writeFileSync(MISSION_OUT, bakeMission(html, MISSION));
+  console.log(`look game: ${MISSION_OUT}, the same page opening into ${MISSION}`);
+}

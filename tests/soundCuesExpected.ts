@@ -1,6 +1,7 @@
 /**
  * The sound each one-shot cue played before the sound table (a video game's audio), recorded from the 18-case `switch`
- * of src/audio/audio.ts at main bfc6b007 by tests/soundCues.test.ts (RECORD_SOUND_CUES=1): its calls, in order.
+ * of src/audio/audio.ts at main bfc6b007 by tests/soundCues.test.ts (RECORD_SOUND_CUES=1): its calls, in order. Since
+ * then, by intent: a tank's gun the recorded report (S1, src/audio/gunVoices.ts).
  *
  * @module
  */
@@ -128,7 +129,7 @@ export const EXPECTED: Record<string, string[]> = {
     "pan->gain",
     "gain->world",
     "freeAfter(gain, 8)",
-    "sfx.playOurShot(filter(lowpass,12074.763570773068), gun, 222.910016)"
+    "playClip(filter(lowpass,12074.763570773068), fire-arty-, {\"t\":222.910016,\"take\":0,\"rate\":1.3,\"gain\":0.6,\"isTight\":true})"
   ],
   shotDown: [
     "gain=0.401636",

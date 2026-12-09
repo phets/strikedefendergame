@@ -18,8 +18,9 @@ import type { createColumnMarker } from '../ui/columnMarks';
 import { mountDropMarks, heldMarks } from '../ui/dropMarks';
 import { economySvg } from '../ui/economy';
 import { mountEdgeBand } from '../ui/edgeBand';
-import { mountFrontMarks } from '../ui/frontMarks';
-import { frontViewOf } from '../rules/front';
+import { mountFrontMarks, mountJoinTurns, mountWhiteCloths } from '../ui/frontMarks';
+import { frontViewOf, turnOf } from '../rules/front';
+import { placeAlong } from '../rules/road';
 import { mountGroupMarks } from '../ui/groupMarks';
 import { tierOf, type createHitVignette } from '../ui/hitVignette';
 import { mountHoverReach } from '../ui/hoverReach';
@@ -122,7 +123,22 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       if (drop) mountEdgeBand(view.marks, battle, table);
       // (A front mission: the ground we hold and each stretch's flow, under the rest: src/ui/frontMarks.ts.)
       const front = frontViewOf(battle);
-      if (front) mountFrontMarks(view.marks, front, marksNow());
+      if (front) {
+        mountFrontMarks(view.marks, front, marksNow());
+        // (Each enemy column still on its road that has chosen its stretch, src/rules/front.ts joins: its turn there.)
+        mountJoinTurns(view.marks, Object.keys(battle.front?.joins ?? {}).flatMap(key => {
+          if (key[0] !== 'e') return [];
+          const wave = Number(key.slice(1)), to = turnOf(battle, wave);
+          let lead: (typeof battle.vehicles)[number] | undefined;
+          for (const v of battle.vehicles) if (v.wave === wave && v.hp > 0 && !v.at && v.along >= 0 && (!lead || v.along > lead.along)) lead = v;
+          const road = lead && battle.routes[lead.route];
+          if (!lead || !road || !to) return [];
+          const p = placeAlong(road, lead.along);
+          return [{ from: { x: p.x, y: p.y }, heading: p.heading, to }];
+        }));
+        // (The enemy's vehicles that gave up, cut off: a white cloth over each.)
+        mountWhiteCloths(view.marks, battle.front?.gaveUp ?? [], area.heightAt, battle.time);
+      }
       // The enemy's groups' bands under the rest (src/ui/groupMarks.ts), then the calls' patterns: the columns' ghosts
       // added after them lie over them, both whole.
       const picks = picksVehicle(weapon());
