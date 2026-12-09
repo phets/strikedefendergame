@@ -14,6 +14,7 @@
 import * as THREE from 'three/webgpu';
 import balanceTable from '../../balance.json';
 import { loadArea } from '../../game/loadArea';
+import { LAND } from '../../area/area';
 import { roadGraph } from '../../rules/roadGraph';
 import { isDown, isReady } from '../../rules/refusal';
 import { newBattle, routesOf } from '../../rules/state';
@@ -47,6 +48,27 @@ const PREPARED = new URLSearchParams(location.search).has('prepared') ? [
 /** Ours in the filled test positions, as the game places them (on the spot, its heading): an M1 at s1, an M3 at s3. */
 const OURS = PREPARED.length ? [{ type: 'm1', x: 528, y: -4711, heading: 2.042 }, { type: 'm3', x: 500, y: -4178, heading: -1.172 }] : [];
 
+/** Two lines of tanks facing each other on GATE's ground (`?line=1`, the moving front's look, for the pictures): five
+ * M1s of ours on the open ground east of the wood south of the post (LINE_AT) facing south, five T-72s 120 m beyond them facing north,
+ * 40 m apart; each turret
+ * laid on a tank across (crossing, so the traverse shows); one of each side hurt, one knocked out. `?linemove=<m/s>`
+ * walks both lines forward (their tracks run). */
+const LINE = new URLSearchParams(location.search).has('line');
+/** Where our line's middle stands (the meadow and fields east of the wood south of the post, on GATE's ground). */
+const LINE_AT = { x: 1030, y: -4950 };
+/** `?noshots`: the lines stand without firing (the pictures of the models alone). */
+const NO_SHOTS = new URLSearchParams(location.search).has('noshots');
+const LINE_MOVE = Number(new URLSearchParams(location.search).get('linemove') ?? 0);
+const lineOf = (side: 'ours' | 'theirs', time: number): UnitPose[] => {
+  const isOurs = side === 'ours', y0 = LINE_AT.y - (isOurs ? 0 : 120), heading = isOurs ? Math.PI : 0;
+  const walked = LINE_MOVE * time * (isOurs ? -1 : 1), health = isOurs ? [1, 1, 0.45, 1, 0] : [1, 0, 1, 0.5, 1];
+  return [0, 1, 2, 3, 4].map(k => {
+    const x = LINE_AT.x + (k - 2) * 40, y = y0 + walked, tx = LINE_AT.x + (2 - k) * 20, ty = LINE_AT.y - (isOurs ? 120 : 0);
+    const bearing = Math.atan2(tx - x, ty - y);
+    return { id: `line-${side}-${k}`, type: isOurs ? 'm1' : 't72', x, y, z: 0, heading, turret: health[k]! > 0 ? Math.atan2(Math.sin(bearing - heading), Math.cos(bearing - heading)) : 0.6, gun: health[k]! > 0 ? 0.02 : -0.05, speed: LINE_MOVE, number: (isOurs ? 210 : 310) + k, health: health[k]!, body: 5.7, side };
+  });
+};
+
 /** One of each aircraft type parked in the air (`?fleet=1`, for the pictures): a row over the grass east of the square,
  * a row over the forest to its south-west, each by its model id. */
 const FLEET = new URLSearchParams(location.search).has('fleet') ? (['a10', 'f16', 'f111', 'f4g', 'b52', 'ah1'] as const).flatMap((model, k) => [
@@ -60,7 +82,7 @@ const SHOT_EVERY = 6, SHOT_KEEP = 8, SHOT_REACH = 2000;
 const shotLog: UnitShot[] = [];
 const SHOT_AGE = new URLSearchParams(location.search).has('shotage') ? Number(new URLSearchParams(location.search).get('shotage')) : null;
 const testShots = (units: readonly UnitPose[], time: number): readonly UnitShot[] => {
-  if (!OURS.length) return [];
+  if ((!OURS.length && !LINE) || NO_SHOTS) return [];
   // (`?shotage=<s>`: every one of ours caught that long after a shot, for the pictures.)
   if (SHOT_AGE !== null) return units.filter(u => u.side === 'ours').flatMap(u => { const foe = units.filter(v => v.side !== 'ours' && v.health > 0).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0]; return foe ? [{ weapon: u.type === 'm3' ? 'tow' as const : 'gun' as const, from: { x: u.x, y: u.y, z: u.z }, to: { x: foe.x, y: foe.y, z: foe.z }, t: time - SHOT_AGE }] : []; });
   while (shotLog.length && time - shotLog[0]!.t > SHOT_KEEP) shotLog.shift();
@@ -89,6 +111,17 @@ async function start(): Promise<void> {
   balance.column.body = 5.7;
   balance.column.gap = 45;
   const area = await loadArea(), battle = newBattle(routesOf(roadGraph(area.roads), balance), balance, 1985);
+  // (`?line=1`: two M1s more on the steepest open ground within 700 m of the line (grass or fields 20 m round), one
+  // facing up the slope, one across it: their tracks on the ground there.)
+  const isOpen = (x: number, y: number) => [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]].every(([dx, dy]) => { const c = area.classAt(x + dx!, y + dy!); return c === LAND.grass || c === LAND.farm; });
+  const slope = (x: number, y: number) => ({ dx: (area.heightAt(x + 4, y) - area.heightAt(x - 4, y)) / 8, dy: (area.heightAt(x, y + 4) - area.heightAt(x, y - 4)) / 8 });
+  let steep = { x: LINE_AT.x, y: LINE_AT.y, g: 0, up: 0 };
+  if (LINE) for (let x = LINE_AT.x - 700; x <= LINE_AT.x + 700; x += 10) for (let y = LINE_AT.y - 700; y <= LINE_AT.y + 700; y += 10) {
+    const d = slope(x, y), g = Math.hypot(d.dx, d.dy);
+    if (g > steep.g && isOpen(x, y)) steep = { x, y, g, up: Math.atan2(d.dx, d.dy) };
+  }
+  const onSlope: UnitPose[] = LINE ? [0, 1].map(k => ({ id: `slope-${k}`, type: 'm1', x: steep.x + (k ? Math.cos(steep.up) : 0) * 16, y: steep.y - (k ? Math.sin(steep.up) : 0) * 16, z: 0, heading: steep.up + (k ? Math.PI / 2 : 0), turret: 0, gun: 0, speed: 0, number: 290 + k, health: 1, body: 5.7, side: 'ours' as const })) : [];
+  if (LINE) console.info(`line: the steepest ground at ${steep.x}, ${steep.y}, ${(Math.atan(steep.g) * 180 / Math.PI).toFixed(1)} degrees`);
   const canvas = document.body.appendChild(document.createElement('canvas'));
   canvas.style.cssText = 'display:block;width:100vw;height:100vh';
   const view = await createLookView(area, canvas, { timestamps: true, positions: [{ id: 'p0', x: balance.position.x, y: balance.position.y, radius: balance.position.radius, hold: 1, inside: 0 }] });
@@ -109,7 +142,8 @@ async function start(): Promise<void> {
     for (let k = frameSteps(clock, dtS); k > 0; k--) stepBattle(battle, balance);
     const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
     const asset = striker();
-    if (lead && battle.time > nextStrike && isReady(battle, asset)) {
+    // (None while the lines stand, `?line=1`: the pictures are of the tanks.)
+    if (lead && !LINE && battle.time > nextStrike && isReady(battle, asset)) {
       const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 });
       orderStrike(battle, asset, asset.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y });
       nextStrike = battle.time + STRIKE_EVERY;
@@ -117,6 +151,7 @@ async function start(): Promise<void> {
     follow?.();
     const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, balance, v), number: tacticalNumberOf(v), health: v.hp / (balance.types[v.type]?.hp ?? 100), body: balance.column.body, side: 'theirs' as 'ours' | 'theirs' }; });
     // (Ours, for the pictures.)
+    if (LINE) for (const u of [...lineOf('ours', battle.time), ...lineOf('theirs', battle.time), ...onSlope]) units.push({ ...u, z: area.heightAt(u.x, u.y), side: u.side ?? 'theirs' });
     OURS.forEach((o, k) => units.push({ id: `ours${k}`, type: o.type, x: o.x, y: o.y, z: area.heightAt(o.x, o.y), heading: o.heading, turret: 0, gun: 0, speed: 0, number: 900 + k, health: 1, body: balance.column.body, side: 'ours' as const }));
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
@@ -275,6 +310,15 @@ async function start(): Promise<void> {
     lawns: () => Object.assign(camera, { at: { x: 700, y: -4290 }, az: (60 * Math.PI) / 180, el: 0.28, dist: 14 }),
     verge: () => Object.assign(camera, { at: { x: 300, y: -3900 }, az: (60 * Math.PI) / 180, el: 0.25, dist: 14 }),
     // The tank levels: low along the southern column at the battle's 230 s (the near, middle and far levels down it).
+    // The two lines (`?line=1`): close over ours (the near level), along both from the play camera, wide.
+    lineMap: () => Object.assign(camera, { at: { x: LINE_AT.x, y: LINE_AT.y - 60 }, az: 0, el: 1.5, dist: 600 }),
+    lineNear: () => Object.assign(camera, { at: { x: LINE_AT.x + 20, y: LINE_AT.y - 10 }, az: Math.PI + 0.6, el: 0.32, dist: 48 }),
+    lineLow: () => Object.assign(camera, { at: { x: LINE_AT.x + 40, y: LINE_AT.y }, az: Math.PI / 2, el: 0.06, dist: 30 }),
+    lineSlope: () => Object.assign(camera, { at: { x: steep.x, y: steep.y }, az: steep.up + Math.PI / 2, el: 0.5, dist: 70 }),
+    lineFoe: () => Object.assign(camera, { at: { x: LINE_AT.x + 20, y: LINE_AT.y - 110 }, az: 0.6, el: 0.32, dist: 48 }),
+    lineSide: () => Object.assign(camera, { at: { x: LINE_AT.x, y: LINE_AT.y - 60 }, az: Math.PI / 2 + 0.25, el: 0.35, dist: 200 }),
+    line424: () => Object.assign(camera, { at: { x: LINE_AT.x, y: LINE_AT.y - 60 }, az: Math.PI + 0.35, el: Math.PI / 4, dist: 424 }),
+    line1000: () => Object.assign(camera, { at: { x: LINE_AT.x, y: LINE_AT.y - 60 }, az: Math.PI + 0.35, el: 0.6, dist: 1000 }),
     levels: () => { while (battle.time < 230) tick(0.25);
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 0); const p = lead ? vehiclePlace(battle, lead) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: Math.PI, el: 0.22, dist: 120 }); },
   };

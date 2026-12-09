@@ -1,13 +1,14 @@
 {
  "about": "m1's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
  "size": {
+  "length": 7.92,
   "lengthGunForward": 9.83,
   "width": 3.66,
   "height": 2.44
  },
  "triangles": {
-  "near": 4997,
-  "middle": 1186,
+  "near": 5164,
+  "middle": 1336,
   "far": 300
  },
  "kinds": {
@@ -75,6 +76,31 @@
     0.894531,
     1.0,
     1.0
+   ]
+  }
+ },
+ "tracks": {
+  "about": "tracks_L and tracks_R (near, middle; running_gear.py): every face is whole links on one tile, v along the belt as the T-72's, so the game's shader scrolls them (offset = metres driven / metresPerTile on near, one link a face; / (3 * metresPerTile) on middle). The tiles are the T-72's, copied (track_tiles.py).",
+  "metresPerTile": 0.19008,
+  "links": 83,
+  "tiles": {
+   "track_outer": [
+    0.351562,
+    0.894531,
+    0.476562,
+    0.925781
+   ],
+   "track_inner": [
+    0.351562,
+    0.933594,
+    0.476562,
+    0.964844
+   ],
+   "track_edge": [
+    0.351562,
+    0.972656,
+    0.476562,
+    0.992188
    ]
   }
  }

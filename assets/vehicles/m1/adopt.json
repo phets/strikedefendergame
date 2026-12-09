@@ -11,6 +11,7 @@
   "bone25_156"
  ],
  "size": {
+  "length": 7.92,
   "lengthGunForward": 9.83,
   "width": 3.66,
   "height": 2.44
@@ -45,6 +46,16 @@
   "near": 0.0,
   "middle": 0.3,
   "far": 0.9
+ },
+ "runningGear": {
+  "belts": ["Object_47", "Object_6"],
+  "width": 0.635,
+  "thick": 0.1,
+  "link": 0.191,
+  "cut": 0.03,
+  "middle": {"nodes": {"hull": 380, "turret": 320, "gun": 60}, "minPart": 0.3, "wheelSides": 8},
+  "tiles": {"track_outer": [720, 1832, 256, 64], "track_inner": [720, 1912, 256, 64], "track_edge": [720, 1992, 256, 40]},
+  "note": "the tracks made to run (running_gear.py after adopt_ground.py): the source's belts (modelled grousers, Object_47 right, Object_6 left) cut out of the near hull and replaced, near and middle, by the T-72's kind of band round their outline; the M1A1's T156 track, 0.635 m wide, its link 0.191 m; the T-72's link tiles copied into this set at the same v (track_tiles.py), in columns the atlas leaves free; the middle level made again from the near one (the collapse from the source had torn the hull apart), its road wheels eight-sided"
  },
  "camo": {
   "scale": 0.6,
