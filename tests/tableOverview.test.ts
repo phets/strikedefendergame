@@ -1,7 +1,7 @@
 /**
  * The overview's camera (a video game's map room, src/ui/table/tableShots.ts fitOverview): at its look down (60 deg),
  * on a wide and a narrow screen, every framed point (the shelf, the chapter card, the relief, a sign) inside the
- * frame, the shelf's front on the frame's foot or across its whole width.
+ * frame; the nearest fit (the shelf's front on the frame's foot or across its whole width) dollied back along the view.
  *
  * @module
  */
@@ -23,6 +23,7 @@ function onScreen(s: ReturnType<typeof overview>, aspect: number, p: THREE.Vecto
 
 describe('the overview', () => {
   it('looks down 60 deg, as the owner picked', () => expect(OVERVIEW.pitch).toBe(60));
+  it('stands a little back from the nearest fit (the owner, 2026-12-09)', () => expect(OVERVIEW.dolly).toBeCloseTo(1.12, 12));
   for (const aspect of [16 / 9, 1366 / 768, 4 / 3, 1]) {
     it(`frames the shelf and the map on ${aspect.toFixed(2)}`, () => {
       const s = overview(aspect, 0, frame), dir = s.look.clone().sub(s.pos).normalize();
@@ -34,9 +35,17 @@ describe('the overview', () => {
         expect(Math.abs(q.x)).toBeLessThanOrEqual(1 + 1e-9);
         expect(Math.abs(q.y)).toBeLessThanOrEqual(1 + 1e-9);
       }
-      // (The shelf's front on the frame's foot, or its width the frame's.)
+      // (Dollied back from the nearest fit, the shelf's front on the frame's foot or its width the frame's: so the
+      // shelf now clear of the foot and of the sides by a margin of table.)
       const foot = Math.min(...felt.map(q => q.y)), wide = felt[1]!.x - felt[0]!.x;
-      expect(Math.abs(foot + 1 - OVERVIEW.margin) < 1e-6 || wide > 2 * (1 - OVERVIEW.margin) - 1e-6).toBe(true);
+      expect(foot).toBeGreaterThan(-1 + OVERVIEW.margin + 0.02);
+      expect(wide).toBeLessThan(2 * (1 - OVERVIEW.margin) - 0.02);
+      // (A dolly: back along the view, the field of view kept; the nearest fit, from the shelf's front on the foot or
+      // its width across, at 1 / OVERVIEW.dolly of the distance.)
+      const near = s.look.clone().lerp(s.pos, 1 / OVERVIEW.dolly);
+      const nf = [-1.39, 1.39].map(x => onScreen({ ...s, pos: near }, aspect, new THREE.Vector3(x, y, front)));
+      const nFoot = Math.min(...nf.map(q => q.y)), nWide = nf[1]!.x - nf[0]!.x;
+      expect(Math.abs(nFoot + 1 - OVERVIEW.margin) < 1e-6 || nWide > 2 * (1 - OVERVIEW.margin) - 1e-6).toBe(true);
     });
   }
 });
