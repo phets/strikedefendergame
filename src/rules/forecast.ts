@@ -45,16 +45,34 @@ export function forecastPass(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec,
  * with the order and without it, until its hits have landed; each unit that would lose more with it, by how much. Empty
  * when it hurts none of ours or could not be given. */
 export function forecastFriendly(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, start: XY, end: XY, more: readonly XY[] = []): FriendlyHit[] {
-  if (!s.units.some(u => u.hp > 0)) return [];
+  const tanks = s.front?.ours.some(t => t.hp > 0 && nearLine(t, start, end) <= FRIENDLY_REACH_M + w.radius + w.scatter) ?? false;
+  if (!tanks && !s.units.some(u => u.hp > 0)) return [];
   const withIt = cloneBattle(s), without = cloneBattle(s), was = withIt.missiles.length;
   if (!orderStrike(withIt, a, w, start, end, more)) return [];
   const k = withIt.strikes[withIt.strikes.length - 1], ms = w.guided ? withIt.missiles.slice(was) : [];
   const isDone = () => !(k && withIt.strikes.includes(k)) && !ms.some(m => withIt.missiles.includes(m));
   for (let n = 0; n < 120 / STEP && !isDone(); n++) { stepBattle(withIt, b); stepBattle(without, b); }
-  return withIt.units.flatMap((u, n) => {
+  const units = withIt.units.flatMap((u, n) => {
     const loss = (without.units[n]?.hp ?? 0) - u.hp;
     return loss > 1e-9 ? [{ id: u.id, at: unitPlace(b, u), loss, isDown: u.hp <= 0 }] : [];
   });
+  if (!tanks) return units;
+  // Our tanks at the front (src/rules/front.ts), each where it stands now.
+  const ours = withIt.front!.ours.flatMap((t, n) => {
+    const loss = (without.front!.ours[n]?.hp ?? 0) - t.hp, now = s.front!.ours[n]!;
+    return loss > 1e-9 ? [{ id: t.id, at: { x: now.x, y: now.y }, loss, isDown: t.hp <= 0 }] : [];
+  });
+  return [...units, ...ours];
+}
+
+/** How near an order's line one of our tanks must be for the forecast to be run for it, m, beyond its weapon's radius
+ * and scatter (the longest pattern's half and a tank's drive until the impact: a call far from the line costs nothing). */
+const FRIENDLY_REACH_M = 400;
+
+/** How far point `p` is from the line `a` to `b`, m. */
+function nearLine(p: XY, a: XY, b: XY): number {
+  const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y);
 }
 
 /** What every pass in the air now will cost its aircraft (forecastPass's warning for the orders already given: while

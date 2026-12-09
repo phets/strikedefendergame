@@ -115,6 +115,8 @@ export function createBattleMemos(battle: Battle, table: Balance, area: Pick<Are
     /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
     unitShotsOf(): UnitShot[] {
       return battle.unitShots.flatMap(q => {
+        // (A shot at the front, src/rules/front.ts: its ends as they were when it was fired, a tank's gun.)
+        if (q.from && q.to) return [{ unit: q.unit, from: { ...q.from, z: area.heightAt(q.from.x, q.from.y) }, to: { ...q.to, z: area.heightAt(q.to.x, q.to.y) }, t: q.t, weapon: 'gun' as const }];
         const u = battle.units.find(w => w.id === q.unit), v = battle.vehicles.find(w => w.id === q.target);
         if (!u || !v) return [];
         const a = unitPlace(table, u), p = vehiclePlace(battle, v);

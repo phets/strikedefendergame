@@ -19,6 +19,7 @@ import { type Battle, fullRounds, addToFleet, type Vehicle, waveMix, waveRouteOf
 import { alongAfter, typeOf, vehiclePlace } from './vehicles';
 import { sideShareOn } from './armour';
 import { isLost } from './refusal';
+import { frontInside, hurtOurs, stepFront } from './front';
 
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
  * the enemy inside it, the anti-aircraft's fire on the flights, the flights that are shot down or done taken away, the
@@ -46,6 +47,8 @@ export function stepBattle(s: Battle, b: Balance): void {
   for (const v of s.vehicles) v.isHalted = false;
   // (One waiting in floodwater too shallow to sweep it away stays where it is: src/rules/dam.ts.)
   queueMoves(s, b, v => (s.breach && isWading(s, b, v, vehiclePlace(s, v)) ? v.along : Math.min(s.routes[v.route]!.length, alongAfter(s, b, v, STEP))), v => vehiclePlace(s, v));
+  // A front mission's stretches move and its two lines fire (src/rules/front.ts); nothing in any other battle.
+  if (s.front) stepFront(s, b, (v, by) => { v.by = by; s.kills++; payReward(s, v); });
   dismountSquads(s, b, v => vehiclePlace(s, v), id => isFree(s, id));
   wearHolds(s, b);
   fireAa(s, b);
@@ -97,6 +100,8 @@ function wearHolds(s: Battle, b: Balance): void {
       const p = vehiclePlace(s, v);
       if (Math.hypot(p.x - pos.x, p.y - pos.y) <= pos.radius) here++;
     }
+    // (The enemy's line tanks on a stretch pushed back onto our edge wear the main position: src/rules/front.ts.)
+    if (!k && s.front) here += frontInside(s);
     inside += here;
     s.insides[k] = here;
     if (!lost) s.holds[k] = Math.max(0, (s.holds[k] ?? pos.hold) - here * pos.drain * STEP);
@@ -199,6 +204,7 @@ function applyBurst(s: Battle, radius: number, damage: number, p: XY, body: numb
   setOffSmoke(s, p, v => vehiclePlace(s, v), v => typeOf(s.cfg, v));
   // Our own units are hurt alike (the owner: our bombs and shells hurt our own).
   hurtUnits(s, s.cfg, p, radius, damage, body, () => 1);
+  hurtOurs(s, p, radius, damage, body);
   // The buildings it reaches (the owner, 2026-12-01: everything drawn can be destroyed).
   const gone = hurtBuildings(s.cfg.structures, s.wrecks, s.fallen, s.time, p, radius, damage, structure, stageBookOf(s), blast);
   if (gone.length) {
