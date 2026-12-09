@@ -107,3 +107,40 @@ function drawFlow(layer: MarkLayer, s: FrontLook['stretches'][number], u: Pt, r:
     layer.ground.polyline([at(foot, -MARK.span), at(tip, 0), at(foot, MARK.span)], ink);
   }
 }
+
+/** An arriving enemy column's turn as the marks read it: its lead's place and heading on its road (rad, clockwise from
+ * north), and the middle of the enemy's line of the stretch it will join (src/rules/front.ts FrontState.joins). */
+interface JoinTurn { from: XY; heading: number; to: XY }
+
+/** The turn's dashes, m, and its gaps; how far along its road the curve runs on before it bends (a share of the way);
+ * its arrowhead's half-width and length, m; its width, px, and strength. */
+const TURN = { dash: 22, gap: 14, bend: 0.5, headHalf: 14, headLong: 26, px: 2.5, alpha: 0.85, steps: 40 } as const;
+
+/** Each arriving column's turn (the lead's U3: "an arriving column shows its turn toward the stretch it will join"):
+ * a dashed red curve from its lead, on along its road, bending to the enemy's line of that stretch, an arrowhead at
+ * its end. Whole, so a column under trees shows its way too. */
+export function mountJoinTurns(layer: MarkLayer, turns: readonly JoinTurn[]): void {
+  const ink = { rgb: PHOSPHOR.red, width: TURN.px, alpha: TURN.alpha, casing: 1, whole: true, keep: true };
+  for (const t of turns) {
+    const run = Math.hypot(t.to.x - t.from.x, t.to.y - t.from.y);
+    if (run < 1) continue;
+    const via = { x: t.from.x + Math.sin(t.heading) * run * TURN.bend, y: t.from.y + Math.cos(t.heading) * run * TURN.bend };
+    const at = (u: number): Pt => ({ x: (1 - u) ** 2 * t.from.x + 2 * (1 - u) * u * via.x + u * u * t.to.x, y: (1 - u) ** 2 * t.from.y + 2 * (1 - u) * u * via.y + u * u * t.to.y });
+    // The curve as dashes, measured along it.
+    let dash: Pt[] = [at(0)], gone = 0, on = true;
+    for (let k = 1; k <= TURN.steps; k++) {
+      const p = at(k / TURN.steps), q = dash[dash.length - 1] ?? p;
+      gone += Math.hypot(p.x - q.x, p.y - q.y);
+      if (on) dash.push(p);
+      if (gone >= (on ? TURN.dash : TURN.gap)) {
+        if (on && dash.length > 1) layer.ground.polyline(dash, ink);
+        on = !on; gone = 0; dash = [p];
+      }
+    }
+    if (on && dash.length > 1) layer.ground.polyline(dash, ink);
+    // Its arrowhead, along the curve's way at its end.
+    const e = at(1), b = at(1 - 1 / TURN.steps), l = Math.hypot(e.x - b.x, e.y - b.y) || 1, r = { x: (e.x - b.x) / l, y: (e.y - b.y) / l };
+    const back = { x: e.x - r.x * TURN.headLong, y: e.y - r.y * TURN.headLong };
+    layer.ground.polyline([{ x: back.x - r.y * TURN.headHalf, y: back.y + r.x * TURN.headHalf }, e, { x: back.x + r.y * TURN.headHalf, y: back.y - r.x * TURN.headHalf }], ink);
+  }
+}
