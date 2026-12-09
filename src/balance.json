@@ -37,6 +37,15 @@
         "reload": 3
       }
     },
+    "m1": {
+      "about": "Our own tank at the front (src/rules/front.ts; the owner, 2026-12-09: equal to the enemy's, one for one): the T-72's hit points and fire. Never in a column, never paid for.",
+      "hp": 100,
+      "ground": {
+        "range": 280,
+        "damage": 60,
+        "reload": 3
+      }
+    },
     "zsu234": {
       "hp": 60,
       "aa": {
@@ -225,6 +234,15 @@
       -3747
     ]
   ],
+  "frontRules": {
+    "about": "The moving front's rules (src/rules/front.ts; the owner and the lead, 2026-12-09): a tank's fire at the line (its reach, m, damage a shot, seconds between shots, the share a standing tank takes); a stretch's speed (m/s a tank of difference, the most, the share kept under forest) and a joining tank's own off the road; where an arriving column chooses its stretch and leaves its road, m short of its line; how near the far edge every stretch must be to win, m; how far a tank stands from a road or a house at the start, m. A front mission may set its own.",
+    "clear": 6,
+    "fire": { "range": 280, "damage": 10, "reload": 4.5, "standing": 0.5 },
+    "move": { "step": 0.4, "max": 1.1, "forest": 0.4, "join": 8 },
+    "join": { "choose": 300, "leave": 150 },
+    "won": 60
+  },
+  "armour": { "about": "The side-hit rule (src/rules/armour.ts; the owner, 2026-12-09): a direct hit (a weapon with direct: the gun, the guided missiles) into a vehicle's side or rear does sideShare times its damage; into its front (within frontDeg either side of its facing), as before. Bombs and shells stay flat.", "frontDeg": 45, "sideShare": 2 },
   "assets": [
     {
       "id": "hog",
@@ -243,7 +261,7 @@
         "hp": 100
       },
       "weapon": {
-        "id": "gau8", "structure": 0.25,
+        "id": "gau8", "direct": true, "structure": 0.25,
         "name": "30 mm",
         "pattern": {
           "shape": "strafe",
@@ -275,7 +293,7 @@
         "hp": 70
       },
       "weapon": {
-        "id": "agm65", "structure": 1,
+        "id": "agm65", "direct": true, "structure": 1,
         "name": "AGM-65",
         "pattern": {
           "shape": "point"
@@ -375,7 +393,7 @@
         "hp": 80
       },
       "weapon": {
-        "id": "agm88", "structure": 0,
+        "id": "agm88", "direct": true, "structure": 0,
         "name": "AGM-88",
         "pattern": {
           "shape": "point"
@@ -415,7 +433,7 @@
         "hover": 0
       },
       "weapon": {
-        "id": "tow", "structure": 0.4,
+        "id": "tow", "direct": true, "structure": 0.4,
         "name": "TOW",
         "pattern": {
           "shape": "point"

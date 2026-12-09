@@ -27,6 +27,7 @@ import { LAND } from '../area/area';
 import type { Route } from './road';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
+import { isFrontWon, landOf, type FrontPlan, type FrontRules } from './front';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the
@@ -64,7 +65,9 @@ export interface Mission {
   dam?: DamSpec;
   /** When the first wave comes and the time between waves, s; the waves in order; a wave's money when it differs;
    * the early call's share when it differs (0: no call in this mission; src/rules/earlyCall.ts). */
-  waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number; early?: number };
+  waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number; early?: number;
+    /** A front mission's: the vehicles added to the last mix past the list, once more every `growthEvery` waves. */
+    growth?: string[]; growthEvery?: number };
   economy?: { start: number };
   /** The fleet at the start and its limits (the table's when absent; the types sold come from the player's progress). */
   fleet?: { start?: string[]; slots?: number; batteries?: number; stands?: number };
@@ -89,14 +92,19 @@ export interface Mission {
    * for most players without it (tests/thirdStar.test.ts). None: the last star needs no upgrade (as the thrift
    * stars). */
   thirdStarNeeds?: string;
+  /** Its front, when it is a front mission (src/rules/front.ts FrontPlan): the strip, its stretches, the two lines,
+   * our platoons' schedule; and any of the front's rules' numbers it sets for itself (the table's `frontRules`
+   * otherwise). A front mission's waves never end: its list, then the last again with its `growth`. */
+  front?: FrontPlan & Partial<FrontRules>;
 }
 
 /** The waves as the battle reads them: the mission's mixes, and none past its last (a slow player is not fed an
  * endless tail). */
 function wavesOf(b: Balance, m: Mission): WavesSpec {
   const w = m.waves;
-  return { first: w.first, every: w.every, before: w.list.map(q => q.before ?? w.every), mixes: w.list.map(q => q.mix), growth: [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
-    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, last: w.list.length, early: w.early ?? b.waves?.early ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
+  return { first: w.first, every: w.every, before: w.list.map(q => q.before ?? w.every), mixes: w.list.map(q => q.mix), growth: w.growth ?? [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
+    // (A front mission's columns keep coming: the owner, 2026-12-09.)
+    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, ...(m.front ? { growthEvery: w.growthEvery ?? 1 } : { last: w.list.length }), early: w.early ?? b.waves?.early ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
 }
 
 /** The balance table with mission `m` laid over it (a copy): one entry a wave, the mission's waves, position, money,
@@ -121,7 +129,13 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
   });
   const dam = m.dam ? damOf(m, m.dam) : undefined;
   const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, ...(m.bridges ? { bridges: m.bridges } : {}), ...(dam ? { dam } : {}), waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [] };
+  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, ...(m.bridges ? { bridges: m.bridges } : {}), ...(dam ? { dam } : {}), waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [], ...(m.front ? { front: frontOf(b, m) } : {}) };
+}
+
+/** Mission `m`'s front as the battle reads it: its own figures over the table's rules for the front. */
+function frontOf(b: Balance, m: Mission): NonNullable<Balance['front']> {
+  if (!b.frontRules) throw new Error(`mission ${m.id}: the table has no frontRules`);
+  return { ...structuredClone(b.frontRules), ...structuredClone(m.front!) };
 }
 
 /** Mission `m`'s dam `d` as the battle reads it: its flood's table, the waves of the entry it closes, and where they
@@ -148,6 +162,12 @@ export function routesOnGround(routes: Route[], b: Pick<Balance, 'column'>, grou
   });
 }
 
+/** Table `b`'s front, when it has one, given each stretch's land from `ground` (src/rules/front.ts landOf), in place:
+ * read once, before the battle is made (startMission, and the page's src/game/battleSetup.ts layBattle). */
+export function frontOnGround(b: Balance, ground?: Ground): void {
+  if (b.front && ground) b.front.land = landOf(b.front, (x, y) => ground.classAt(x, y));
+}
+
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
  * the position by road (a route lost would shift the waves onto the wrong roads). Of the area's `places` (its
  * houses.json), those near its routes are the battle's building places for paratroopers (src/rules/ground.ts).
@@ -160,6 +180,7 @@ export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: re
   const routes = routesOnGround(battleRoutes(g, waves, balance), balance, ground);
   balance.spots = placesNear(routes.slice(0, waves.length), places, PLACE_REACH);
   if (balance.buildings) balance.structures = structuresOf(structures, balance.buildings);
+  frontOnGround(balance, ground);
   return { balance, battle: newBattle(routes, balance, m.seed) };
 }
 
@@ -175,10 +196,12 @@ export function battleRoutes(g: RoadGraph, waves: readonly Route[], b: Balance):
   return d ? withBreach(routes, d, n => routesOf(g, { ...b, entries: [d.opensAt], entryTo: [b.entryTo?.[n] ?? 0], landings: [null] })[0] ?? null) : routes;
 }
 
-/** How mission `m` stands: `won` once every one of its waves is beaten with the position held, `lost` once the
- * position falls, undefined while it goes on. */
+/** How mission `m` stands: `won` once every one of its waves is beaten with the position held (a front mission: once
+ * all the ground is ours, every stretch at the far edge, src/rules/front.ts), `lost` once the position falls,
+ * undefined while it goes on. */
 export function outcomeOf(s: Battle, m: Mission): 'won' | 'lost' | undefined {
   if (isLost(s)) return 'lost';
+  if (m.front) return isFrontWon(s) ? 'won' : undefined;
   for (let n = 0; n < m.waves.list.length; n++) if (!s.beaten.includes(n)) return undefined;
   return 'won';
 }

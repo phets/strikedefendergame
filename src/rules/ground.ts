@@ -15,8 +15,10 @@ import type { Battle, Vehicle } from './state';
 import type { Route } from './road';
 import { isStanding, wearBuilding, stageBookOf } from './buildings';
 
-/** A shot of one of our units, for the picture: the unit, the vehicle it fired at, when (game time, s). */
-export interface UnitShot { unit: string; target: string; t: number }
+/** A shot of one of our units, for the picture: the unit, the vehicle it fired at, when (game time, s). A shot at
+ * the front (src/rules/front.ts) also keeps whose it was and its two ends as they were when it was fired (m): the
+ * shooter and its target drive on, the shot does not follow them. */
+export interface UnitShot { unit: string; target: string; t: number; side?: 'ours' | 'theirs'; from?: XY; to?: XY }
 
 /** How long a unit's shot is kept for the picture, s (the TOW's flight and its fading trail: src/render/units/unitFire.ts). */
 const SHOT_S = 8;

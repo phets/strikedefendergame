@@ -15,6 +15,7 @@ import type { Flight } from './air';
 import { seaRoute } from './water';
 import type { Fallen, Staged, Wrecks } from './buildings';
 import { positionsOf, type AssetSpec, type Balance, type WavesSpec } from './spec';
+import { newFront, type FrontState } from './front';
 
 /** A vehicle: its id, its type, its route, its place in its column (0 the lead), how far along its route, m, its hit
  * points (out of action at 0), and when its missile is ready again (game time, s). */
@@ -25,6 +26,17 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   isHalted?: boolean;
   /** Where it stands, when it does not drive (a nest in its building, src/rules/dismount.ts): its place, not its road’s. */
   at?: XY;
+  /** The way it faces where it stands `at`, rad clockwise from north (a tank of the enemy's line, src/rules/front.ts;
+   * north when absent), and the front's stretch it stands on (from 0). */
+  facing?: number;
+  stretch?: number;
+  /** A line tank's: whether it is driving after its line (a standing tank takes less of a shot), and the bearing of
+   * its last shot at the front (rad, clockwise from north: its turret's, for the picture). */
+  isMoving?: boolean;
+  aim?: number;
+  /** A line tank's place in its line: m across the front's axis, and m behind its line (src/rules/front.ts). */
+  across?: number;
+  behind?: number;
   /** The building place it holds (a nest). */
   spot?: string;
   /** Whether its squad has got out (a carrier, src/rules/dismount.ts). */
@@ -139,6 +151,9 @@ export interface Battle {
    * picture's flood; src/rules/dam.ts). */
   damDamage?: number;
   breach?: { t: number; x: number; y: number };
+  /** A front mission's front (src/rules/front.ts): our line on each stretch and our tanks. Absent in every other
+   * battle, which steps exactly as it did without it. */
+  front?: FrontState;
 }
 
 /** The routes from each entry to its position along the roads (b.entryTo; the main one when absent), each entry
@@ -161,6 +176,8 @@ export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [], called: [], wrecks: {}, fallen: {}, staged: {}, razed: 0, bridgeDamage: {}, bridgesDown: {}, detoured: {} };
   // The fleet at the start: the templates named (all of them when the table names none).
   for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) addToFleet(s, t); }
+  // A front mission's two lines, standing (src/rules/front.ts): ours in the front's state, the enemy's as vehicles.
+  if (b.front) { const lines = newFront(b, routes); s.front = lines.front; s.vehicles.push(...lines.theirs); }
   return s;
 }
 
@@ -179,11 +196,12 @@ export function addToFleet(s: Battle, t: AssetSpec): AssetSpec {
   return a;
 }
 
-/** The vehicles of wave `n` (from 0): its mix, or past the last the last with the growth added once more a wave. */
+/** The vehicles of wave `n` (from 0): its mix, or past the last the last with the growth added once more a wave (or
+ * every `growthEvery` waves). */
 export function waveMix(w: WavesSpec, n: number): string[] {
   const last = w.mixes.length - 1;
   if (n <= last) return w.mixes[n]!;
-  return [...w.mixes[last]!, ...Array.from({ length: n - last }, () => w.growth).flat()];
+  return [...w.mixes[last]!, ...Array.from({ length: Math.floor((n - last) / (w.growthEvery ?? 1)) }, () => w.growth).flat()];
 }
 
 /** The route wave `n` (the next to come when not given) drives: its entry's, or that route's detour once its bridge is

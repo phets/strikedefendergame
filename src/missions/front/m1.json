@@ -1,0 +1,134 @@
+{
+  "id": "front-1",
+  "name": "FRONT",
+  "seed": 21,
+  "look": {
+    "hour": 10,
+    "weather": "clear",
+    "camera": {
+      "at": [
+        1300,
+        -4800
+      ],
+      "dist": 1900
+    }
+  },
+  "entries": {
+    "east": [
+      1880,
+      -4840
+    ]
+  },
+  "front": {
+    "from": [
+      1300,
+      -4840
+    ],
+    "to": [
+      1880,
+      -4840
+    ],
+    "stretches": 5,
+    "width": 200,
+    "ours": {
+      "type": "m1",
+      "each": 3,
+      "at": 100,
+      "arrive": {
+        "first": 120,
+        "every": 150,
+        "tanks": 3
+      }
+    },
+    "theirs": {
+      "type": "t72",
+      "each": 3,
+      "gap": 120
+    }
+  },
+  "waves": {
+    "first": 40,
+    "every": 75,
+    "early": 0,
+    "list": [
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72"
+        ],
+        "before": 110
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      }
+    ],
+    "bonus": 0,
+    "bonusGrowth": 0,
+    "growth": [
+      "t72"
+    ],
+    "growthEvery": 2
+  },
+  "economy": {
+    "start": 200
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [],
+  "stars": [
+    {
+      "is": "noLoss",
+      "n": 1
+    },
+    {
+      "is": "spareTown"
+    }
+  ],
+  "pay": {
+    "win": 0,
+    "star": 0
+  },
+  "voice": "pending",
+  "spoken": {
+    "east": "from the east road"
+  },
+  "spokenAt": {
+    "main": "the post"
+  }
+}

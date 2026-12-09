@@ -100,7 +100,8 @@ describe('the upgrade nodes’ rules', () => {
     const half = withSet('weasel', { 'weapon.guided.only': 'any', 'weapon.guided.share': 0.5 });
     const lossOf = (type: string) => {
       // Hit points no hit takes whole, so half and full damage differ.
-      const B0 = tableOf([type, type], swap(half)), B = { ...B0, types: { ...B0.types, [type]: { ...B0.types[type]!, hp: 1000 } } };
+      // (The side-hit rule off, src/rules/armour.ts: the share alone measured, whichever side the missile strikes.)
+      const B0 = tableOf([type, type], swap(half)), B = { ...B0, armour: undefined, types: { ...B0.types, [type]: { ...B0.types[type]!, hp: 1000 } } };
       const s = newBattle([route], B, 1);
       runFor(s, B, B.column.firstAt + 40);
       const v = s.vehicles[0]!, hp = v.hp;
