@@ -5,7 +5,8 @@
  * camera twice, the piles together (`__strike.setPileBatch(true)`) and each on its own (false, as before), and the two
  * compared: the pixels that differ by more than DIFF of 255, and the mean difference. The moments: `falling` (from the
  * fourth strike on, the first to bring a house down, its houses mid-collapse), `settled` (the strikes done, the piles still), `embers` (as settled, from
- * nearer: the burning houses' charred faces glowing). The fallen houses and the frame's draws printed with each.
+ * nearer: the burning houses' charred faces glowing). The fallen houses, the frame's draws and the collapses' draws
+ * each way (`__strike.drawCensus`, by kind) printed with each.
  *
  *   node tools/pileShots.mjs <out folder> [query, rung=5] [mission, geisa-4]
  *
@@ -54,15 +55,17 @@ try {
   const shoot = async (name, dist) => {
     await paused(true);
     await page.evaluate(d => { window.__strike.lookAtLead(); const c = window.__strike.cameraNow(); window.__strike.lookFrom({ ...c, dist: d ?? c.dist }); }, dist);
-    const files = {};
+    const files = {}, draws = {};
     for (const [tag, on] of [['together', true], ['apart', false], ['again', true]]) {
       await page.evaluate(v => window.__strike.setPileBatch(v), on);
       await page.waitForTimeout(1500);
       files[tag] = join(out, `${name}-${tag}.png`);
       await page.screenshot({ path: files[tag] });
+      // (The collapses' draws in this frame, by kind: the same houses both ways.)
+      draws[tag] = await page.evaluate(async () => Object.fromEntries(Object.entries(await window.__strike.drawCensus(8)).filter(([k]) => k.includes('collapses')).map(([k, v]) => [k, v.main])));
     }
     const row = { time: await page.evaluate(() => +window.__strike.time().toFixed(1)), fallen: await page.evaluate(() => window.__strike.fallen().length), stats: await page.evaluate(() => window.__strike.frameStats()),
-      apart: await compare(files.together, files.apart), again: await compare(files.together, files.again) };
+      apart: await compare(files.together, files.apart), again: await compare(files.together, files.again), draws };
     report.shots[name] = row;
     console.log(`pileShots: ${name} ${JSON.stringify(row)}`);
   };
