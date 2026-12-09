@@ -8,9 +8,10 @@
  *   moves, the curve bends with it.
  * - **The held ground:** our side of the front, from our edge up to that curve, tinted in the style's colour for ours
  *   (the position's, src/ui/marks.ts), the curve drawn along its edge.
- * - **Each stretch's flow** (the owner: "the flow, not intentions"), off the curve at the stretch's centre, out along
- *   its normal into the gap between the two lines (clear of our line, which wears the style's green too): green
- *   chevrons pointing at the enemy where the line goes forward now, amber bars along it where it stands, red chevrons pointing back
+ * - **Each stretch's flow** (the owner: "the flow, not intentions"), off the curve at the stretch's centre, back along
+ *   its normal onto the held ground (clear of our line, which wears the style's green too, and of the enemy's tanks and
+ *   his columns' red marks in the gap, which a red chevron there was read among): green chevrons pointing at the
+ *   enemy where the line goes forward now, amber bars along it where it stands, red chevrons pointing back
  *   where it is pushed back now. Drawn whole, in a dark outline, so a stretch under forest reads as well as
  *   one in the open.
  *
@@ -37,7 +38,7 @@ export function flowMarkOf(flow: 1 | 0 | -1): FlowMark {
 }
 
 /** The marks' sizes as shares of a stretch's width: a chevron's half-span and depth, the gap between its two, the
- * bars' half-length and the gap between them; how far out into the gap the mark stands (a share of the gap); the
+ * bars' half-length and the gap between them; how far back onto our ground the mark stands (a share of the gap); the
  * strokes' width, m on the ground and px at the least, and their dark outline, px. */
 const MARK = { span: 0.16, depth: 0.1, apart: 0.09, bar: 0.17, barGap: 0.06, out: 0.45, metres: 4, px: 3, casing: 1.5 } as const;
 
@@ -89,11 +90,11 @@ export function mountFrontMarks(layer: MarkLayer, front: FrontLook, style: MarkS
   });
 }
 
-/** Stretch `s`'s flow mark `m`, off the curve at its centre: MARK.out of the way across the gap along `u` (the curve's
- * normal, toward the enemy), laid across `r` (the curve's way there). */
+/** Stretch `s`'s flow mark `m`, off the curve at its centre: MARK.out of the gap back from it against `u` (the curve's
+ * normal, toward the enemy), onto our ground, laid across `r` (the curve's way there). */
 function drawFlow(layer: MarkLayer, s: FrontLook['stretches'][number], u: Pt, r: Pt, m: FlowMark): void {
   const w = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) || 1, gap = Math.hypot(s.ahead.x - s.mid.x, s.ahead.y - s.mid.y) || 1;
-  const o = { x: s.mid.x + u.x * gap * MARK.out, y: s.mid.y + u.y * gap * MARK.out };
+  const o = { x: s.mid.x - u.x * gap * MARK.out, y: s.mid.y - u.y * gap * MARK.out };
   const at = (along: number, across: number): Pt => ({ x: o.x + u.x * along * w + r.x * across * w, y: o.y + u.y * along * w + r.y * across * w });
   const ink = { rgb: m.rgb, metres: MARK.metres, width: MARK.px, casing: MARK.casing, whole: true, keep: true };
   if (m.kind === 'bars') {
