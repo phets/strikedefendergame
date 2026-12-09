@@ -26,7 +26,7 @@ import { deskModel } from './deskModel';
 import type { Balance } from '../../rules/spec';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
-import { roadGraph } from '../../rules/roadGraph';
+import { roadGraphInPieces } from '../../rules/roadGraph';
 import type { Road } from '../../area/area';
 import { box, face, paint } from './tableArt';
 import { EXAGGERATION, makeRelief, waitNextFrame, type Relief } from './relief';
@@ -93,6 +93,9 @@ export interface TableScene {
   dressed(u: number): void;
 }
 
+/** The longest the table's build works before it lets the page draw a frame, ms (as the relief's painting: reliefPaint.ts). */
+const BUILD_SLICE_MS = 4;
+
 /** The sand table of chapter `c` (its missions in `missions`, the table `balance` they are laid over) drawn first with
  * model `m`. */
 export async function buildTable(c: Chapter, missions: Readonly<Record<string, Mission>>, balance: Balance, m: ChapterModel): Promise<TableScene> {
@@ -106,11 +109,21 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   table.add(relief.mesh);
   scene.add(plinth, table);
   // (The area's road graph and each mission's routes made once a page and kept: made in one piece, about 0.4 s, they
-  // hold the page's frames while the table is built again behind the result.)
-  const graph = GRAPHS.get(c.area) ?? GRAPHS.set(c.area, roadGraph(relief.roads as unknown as Road[])).get(c.area)!;
+  // hold the page's frames while the table is built again behind the result. Made in pieces, the page let draw every
+  // BUILD_SLICE_MS: made in one task, 80-110 ms of the chooser's frames on the 3070 (2026-12-09).)
+  let graph = GRAPHS.get(c.area);
+  if (!graph) {
+    const pieces = roadGraphInPieces(relief.roads as unknown as Road[]);
+    let since = performance.now();
+    for (let r = pieces.next(); ; r = pieces.next()) {
+      if (r.done) { graph = r.value; break; }
+      if (performance.now() - since > BUILD_SLICE_MS) { await waitNextFrame(); since = performance.now(); }
+    }
+    GRAPHS.set(c.area, graph);
+  }
 
   // The flags, and each mission's roads and opening camera.
-  const flags = plantFlags(m, balances, relief, graph, table, missions);
+  const flags = await plantFlags(m, balances, relief, graph, table, missions);
   await waitNextFrame();
   // The picked mission's ring, the position held, the yarn and the tanks (moved to the picked mission by `show`).
   const { ring, fort, homeRing, yarn, tanks } = await layYarn(table);
