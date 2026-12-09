@@ -4,6 +4,10 @@
  * real roads and its whole state pinned by a hash taken on main before src/rules/front.ts existed. Every later slice
  * of the front keeps these green, or says why the twelve missions changed.
  *
+ * Changed by the side-hit rule (G4a, src/rules/armour.ts): only through the fleet's copies of the weapons, which now
+ * carry `direct` (the idle runs strike nothing); with `direct` left out, the hashes are main's before it (8d84ef68,
+ * e00b05ae).
+ *
  * @module
  */
 import { readFileSync } from 'node:fs';
@@ -33,11 +37,11 @@ describe('the missions without a front, as before the front’s rules', () => {
     const { balance: b, battle: s } = startMission(graph, B, MISSIONS['geisa-1']!);
     runFor(s, b, 240);
     expect(s.front).toBeUndefined();
-    expect(hashOf(s)).toBe('8d84ef68');
+    expect(hashOf(s)).toBe('2e6fa7f7');
   });
   it('the endless battle steps to the same state', () => {
     const b = structuredClone(B), s = newBattle(routesOf(graph, b), b, 1985);
     runFor(s, b, 240);
-    expect(hashOf(s)).toBe('e00b05ae');
+    expect(hashOf(s)).toBe('a31ff4ad');
   });
 });
