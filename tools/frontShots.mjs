@@ -1,0 +1,67 @@
+/**
+ * The front mission pictured in the game (a video game; src/rules/front.ts, the build plan's G1 to G5): the look's
+ * page served by vite (closed at the end), headless on the GPU, opened on the try-out link `?mission=front-1` and
+ * left to play for about 150 s with no call: the two lines at the start; an enemy column off its road, driving to its
+ * place in the line; the fight as tanks fire, are hurt and are knocked out, one of ours among them, and its wreck;
+ * our first platoon on its road. Each from the opening camera and close up. Each shot's game time and the front's
+ * counts and lines are in report.json. With them, the marks of the held ground and each stretch's flow
+ * (src/ui/frontMarks.ts); BACK=1 also calls a battery on our own line of stretch 3 after the first close shot, so
+ * that stretch has fewer of ours and is pushed back (the red flow mark).
+ *
+ *   node tools/frontShots.mjs <out folder> [query, e.g. rung=4]
+ *
+ * @module
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AWAKE_FLAGS, launchBrowser, startVite } from './lib/lookPage.mjs';
+
+const out = process.argv[2], query = process.argv[3] ?? '';
+if (!out) throw new Error('frontShots: node tools/frontShots.mjs <out folder> [query]');
+mkdirSync(out, { recursive: true });
+const { server, origin } = await startVite();
+const browser = await launchBrowser(AWAKE_FLAGS);
+const report = { query, shots: [], errors: [] };
+let code = 0;
+try {
+  const [width, height] = (process.env.VIEW ?? '1366x768').split('x').map(Number);
+  const page = await browser.newPage({ viewport: { width, height } });
+  page.on('pageerror', e => { report.errors.push(String(e)); console.error(`frontShots: page error: ${e}`); code = 1; });
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) { report.errors.push(m.text().slice(0, 400)); console.error(`frontShots: ${m.text().slice(0, 400)}`); } });
+  await page.goto(`${origin}look/game.html?mission=front-1${query ? `&${query}` : ''}`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30 && !!window.__strike.front(), null, { timeout: 300000 });
+  const home = await page.evaluate(() => window.__strike.front());
+  /** A shot named `name` once the battle's clock is past `at` s: from the opening camera, or `dist` m over the tank
+   * `pick` finds among the front's tanks (the middle stretch's line when it finds none). */
+  const shot = async (name, at, pick, dist = 300) => {
+    await page.waitForFunction(t => window.__strike.time() >= t, at, { timeout: 240000, polling: 100 });
+    const front = await page.evaluate(() => window.__strike.front());
+    const tank = pick ? front.tanks.find(pick) : null, mid = home.stretches[2];
+    if (pick) await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), tank ? [tank.x, tank.y, dist] : [(mid.mid.x + mid.ahead.x) / 2, mid.mid.y, dist]);
+    else await page.evaluate(([x, y]) => window.__strike.lookAtPoint(x, y, 1500), [(mid.mid.x + mid.ahead.x) / 2, mid.mid.y]);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: join(out, `${name}.png`) });
+    const row = { name, time: await page.evaluate(() => window.__strike.time()), on: tank?.id ?? null, ours: front.ours, theirs: front.theirs, lines: front.stretches.map(q => Math.round(q.line)), flows: front.stretches.map(q => q.flow) };
+    report.shots.push(row);
+    console.log(`frontShots: ${JSON.stringify(row)}`);
+  };
+  await shot('00-overview', 2);
+  await shot('01-lines-close', 4, t => t.id === 'o2-1', 420);
+  if (process.env.BACK) {
+    const o = home.stretches[3].mid, back = await page.evaluate(([x, y]) => window.__strike.strikeLine('heavy', { x, y: y + 70 }, { x, y: y - 70 }), [o.x, o.y]);
+    console.log(`frontShots: the call on our line given ${back}`);
+  }
+  await shot('02-firing-close', 20, t => t.id === 'o2-1', 260);
+  await shot('03-column-joining', 72, t => t.side === 'theirs' && t.isMoving && t.hp > 0, 260);
+  await shot('04-overview', 80);
+  await shot('05-ours-knocked-out', 90, t => t.side === 'ours' && t.hp <= 0, 220);
+  await shot('06-overview', 100);
+  await shot('07-our-wreck', 110, t => t.side === 'ours' && t.hp <= 0, 160);
+  await shot('08-platoon-on-road', 132, t => t.side === 'ours' && t.isOnRoad, 260);
+  await shot('09-overview', 150);
+} finally {
+  writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1));
+  await browser.close();
+  await server.close();
+}
+process.exit(code);
