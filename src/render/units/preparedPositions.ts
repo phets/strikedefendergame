@@ -12,6 +12,7 @@
 
 import * as THREE from 'three/webgpu';
 import { createGltfLoader } from '../core/ktx2';
+import { holdStill, walkedWhileShown } from '../core/stillMatrices';
 import type { PreparedPose } from '../view';
 import type { HeightFn, MetresPerPx } from '../types';
 
@@ -33,6 +34,10 @@ export async function createPreparedPositions(scene: THREE.Scene, url: string, s
     root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
     root.visible = false;
     root.scale.setScalar(SCALE);
+    // (Its parts never move, only it: held still under it, and the whole passed over by the matrix walk while no spot
+    // shows it (16 of 7 parts, composed every walk for nothing): core/stillMatrices.ts.)
+    for (const part of root.children) holdStill(part);
+    walkedWhileShown(root);
     scene.add(root);
     return { root, levels: ['near', 'middle', 'far'].map(n => root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o) };
   }) : [];

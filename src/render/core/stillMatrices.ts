@@ -12,7 +12,7 @@
  *
  * @module
  */
-import type * as THREE from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 
 /** `object` and everything under it held still where they stand now (each matrix composed once, then left), except
  * `moving` and what lies under it. */
@@ -44,4 +44,21 @@ export function matrixCensus(root: THREE.Object3D): { objects: number; autoMatri
   let objects = 0, autoMatrix = 0;
   root.traverse(o => { objects++; if (o.matrixAutoUpdate) autoMatrix++; });
   return { objects, autoMatrix };
+}
+
+/** three's own matrix walk, for an object whose walk is its own (walkedWhileShown). */
+const OWN_WALK = THREE.Object3D.prototype.updateMatrixWorld;
+/** The objects walkedWhileShown passed over while hidden: walked whole (forced) at their first walk shown again. */
+const PASSED = new WeakSet<THREE.Object3D>();
+
+/** `root` and everything under it passed over by three's matrix walk while `root` is hidden (in the strike video game;
+ * the walks' cut, 2026-12-09: the aircraft not flying, 1,528 objects, and a hidden position's 112, walked on every
+ * render call for nothing). Its first walk shown again is forced, so every matrix under it is composed again before it
+ * is drawn, whatever moved while it was hidden. Only for what nothing reads the world matrices of while it is hidden. */
+export function walkedWhileShown(root: THREE.Object3D): void {
+  root.updateMatrixWorld = function (this: THREE.Object3D, force?: boolean) {
+    if (!this.visible && !force) { PASSED.add(this); return; }
+    const isBack = PASSED.delete(this);
+    OWN_WALK.call(this, force || isBack);
+  };
 }
