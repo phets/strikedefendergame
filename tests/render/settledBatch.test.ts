@@ -31,7 +31,7 @@ describe('the settled piles\' batch', () => {
     expect(a.visible).toBe(true);
     expect(b.waiting()).toBe(2);
     b.update();
-    expect(b.group.children.length).toBe(1);
+    expect(b.group.children.filter(o => o.visible)).toHaveLength(1);
     const g = meshOf(b, 'house').geometry, pos = g.getAttribute('position'), slot = g.getAttribute('slot');
     expect(g.drawRange.count).toBe(2 * 36);
     expect(a.visible).toBe(false);
@@ -122,6 +122,20 @@ describe('the settled piles\' batch', () => {
     const n = new THREE.Vector3().crossVectors(v[1]!.clone().sub(v[0]!), v[2]!.clone().sub(v[0]!)).normalize();
     const nor = new THREE.Vector3().fromBufferAttribute(g.getAttribute('normal'), idx.getX(0));
     expect(n.dot(nor)).toBeGreaterThan(0.99);
+  });
+
+  it("keeps a piece's faces and its insides in one cell, about one middle, by the piece's own place", () => {
+    // (A piece at 250 m, its house faces reaching past the cell's edge at 256, its insides not: one origin for both.)
+    const b = createSettledBatch(T), p = paintOf(), piece = new THREE.Group();
+    piece.position.set(250, 0, 0);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(10, 0, 0)), inside = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
+    for (const m of [wall, inside]) { m.userData = { paint: p, isSettled: true }; piece.add(m); }
+    piece.updateMatrixWorld(true);
+    b.add(wall, 'house', {}); b.add(inside, 'inside', {});
+    b.update();
+    expect(meshOf(b, 'house').position.x).toBe(meshOf(b, 'inside').position.x);
+    // (Made together in the bakes' order: house first, so drawn first where they lie on each other, as before.)
+    expect(b.group.children.map(o => o.name)).toEqual(['settled house', 'settled core', 'settled inside']);
   });
 });
 
