@@ -176,8 +176,8 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     won, the front wears no hold (a column that drove into the post unopposed would, as in any mission), and
     `frontViewOf` is empty (`held: []`, `stretches: []`) with `meeting: { ours, theirs }`, the two heads.
   - **`front-4`** (`?mission=front-4`, `src/missions/front/m4.json`): CROSSROADS as a meeting, on the fields south-east
-    of Geisa along the main road (the original's post-to-south road is town and forest): four stretches of 190 m; its
-    line's west end rests on the main road and the suburb's last houses, its east end on the wood. The enemy comes
+    of Geisa along the main road (the original's post-to-south road is town and forest): four stretches of 190 m, from the
+    main road east to the wood (stretch 0 is the east one: the advance goes south). The enemy comes
     by the south road only (the crossroads south of the patch is not joined in the road graph, so no second road).
     A mission may set its own `waves.pace` (front-4: the first column at its whole speed).
   - **Every arriving column's cue** is `columnCuesOf` (`frontArrive.ts`), in the marks' `ColumnCue` shape
