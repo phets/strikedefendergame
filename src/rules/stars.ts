@@ -1,5 +1,5 @@
 /**
- * The stars (a video game's rules): a mission shows three conditions chosen from a pool of nine, each with its own
+ * The stars (a video game's rules): a mission shows three conditions chosen from a pool (a front mission two), each with its own
  * threshold (plain data in the mission's file); each one met is a star. The figures come from the tally kept beside
  * the battle (src/rules/tally.ts). Whether the mission was won is not judged here: the caller gives stars only for a
  * won mission. Pure.
@@ -24,7 +24,9 @@ import { strikesOf, type Tally } from './tally';
  *   mission: the two pull opposite ways.
  * - `spareTown`: no empty house destroyed, strictly (the owner, 2026-12-01: "flattening ZERO empty houses keeps it;
  *   one empty house destroyed loses it"). An empty house is one with neither an enemy nest nor our team in it
- *   (src/rules/buildings.ts); levelling a nest's house never costs it. No threshold: it is always zero. */
+ *   (src/rules/buildings.ts); levelling a nest's house never costs it. No threshold: it is always zero.
+ * - `within`: the mission won within `t` s (a front mission's speed; the owner, 2026-12-09: "speed and clean hands");
+ * - `cleanHands`: none of our tanks at the front hurt by our own calls (src/rules/front.ts). No threshold: zero. */
 export type Condition =
   | { is: 'hold'; x: number }
   | { is: 'keepOut'; n: number }
@@ -35,10 +37,12 @@ export type Condition =
   | { is: 'multiKill'; n: number; k: number }
   | { is: 'early'; n: number }
   | { is: 'overlap'; n: number }
-  | { is: 'spareTown' };
+  | { is: 'spareTown' }
+  | { is: 'within'; t: number }
+  | { is: 'cleanHands' };
 
 /** The pool's ids, in the order the design lists them. */
-export const CONDITIONS = ['hold', 'keepOut', 'noLoss', 'aaQuick', 'tempo', 'thrift', 'multiKill', 'early', 'overlap', 'spareTown'] as const;
+export const CONDITIONS = ['hold', 'keepOut', 'noLoss', 'aaQuick', 'tempo', 'thrift', 'multiKill', 'early', 'overlap', 'spareTown', 'within', 'cleanHands'] as const;
 
 /** The tally's figure for condition `c`: the number shown beside its threshold. */
 export function figureOf(t: Tally, c: Condition): number {
@@ -53,6 +57,8 @@ export function figureOf(t: Tally, c: Condition): number {
     case 'early': return t.early;
     case 'overlap': return t.overlap;
     case 'spareTown': return t.razed;
+    case 'within': return t.time;
+    case 'cleanHands': return t.ownHurt;
   }
 }
 
@@ -61,8 +67,8 @@ export function targetOf(c: Condition): number {
   switch (c.is) {
     case 'hold': case 'thrift': return c.x;
     case 'keepOut': case 'noLoss': case 'tempo': case 'multiKill': case 'early': case 'overlap': return c.n;
-    case 'aaQuick': return c.t;
-    case 'spareTown': return 0;
+    case 'aaQuick': case 'within': return c.t;
+    case 'spareTown': case 'cleanHands': return 0;
   }
 }
 
@@ -74,7 +80,7 @@ export const isMoreBetter = (c: Condition): boolean => c.is === 'hold' || c.is =
 export function isMet(t: Tally, c: Condition): boolean {
   const figure = figureOf(t, c), target = targetOf(c);
   if (isMoreBetter(c)) return figure >= target;
-  return figure <= target + (c.is === 'aaQuick' ? 1e-4 : 0);
+  return figure <= target + (c.is === 'aaQuick' || c.is === 'within' ? 1e-4 : 0);
 }
 
 /** The stars earned: for each of a mission's conditions, in their order, whether the tally meets it. */

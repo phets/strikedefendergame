@@ -1,8 +1,10 @@
 /**
- * The video game's tests: the moving front (src/rules/front.ts; the build plan's G1 to G5): the front mission's two
+ * The video game's tests: the moving front (src/rules/front.ts; the build plan's G1 to G7): the front mission's two
  * lines at the start, the view the picture reads, a forecast's copy equal to the battle; the fight shot by shot at
  * its pace, the side hit, a call on our own tanks forecast as it lands; a stretch moved by the count of tanks; the
- * enemy's columns and our platoons joining the line; the mission won with all the ground ours and lost by a player
+ * enemy's columns and our platoons joining the line; the line's reactions to its shape (a bulge exposed, a gap flowed
+ * through, a flanked group falling back, a cut-off one giving up, the line straightening); the front's stars and its
+ * board without a wave count; the mission won with all the ground ours and lost by a player
  * who does nothing.
  *
  * @module
@@ -19,7 +21,12 @@ import { isCallOpen } from '../src/rules/earlyCall';
 import { roadGraph } from '../src/rules/roadGraph';
 import { missionBalance, outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { stepBattle } from '../src/rules/step';
-import { frontViewOf, LAND_STEP_M } from '../src/rules/front';
+import { frontViewOf, GAVE_UP, LAND_STEP_M, turnOf } from '../src/rules/front';
+import { newTally, watch } from '../src/rules/tally';
+import { metStarsOf } from '../src/rules/stars';
+import { hudModel } from '../src/game/hudModel';
+import { liveStars } from '../src/game/starView';
+import { STEP } from '../src/rules/clock';
 import { vehiclePlace } from '../src/rules/vehicles';
 import { makeArea, type AreaFile } from '../src/area/area';
 import { CHAPTERS, CHAPTER_OF, MISSIONS } from '../src/missions';
@@ -39,6 +46,9 @@ function inStrip(p: { x: number; y: number }) {
 
 /** The enemy's line tanks of battle `s` on stretch `k` (all of them when not given). */
 const lineTanks = (s: Battle, k?: number) => s.vehicles.filter(v => v.stretch !== undefined && (k === undefined || v.stretch === k));
+
+/** The mission with its stretches held still (the lines stay where a test lays them). */
+const still: Mission = { ...m, front: { ...m.front!, move: { ...f.move, step: 0, max: 1e-9, free: 1e-9 } } };
 
 /** Battle `s` with no arrivals: no column sent and no platoon of ours. */
 function alone(s: Battle): Battle {
@@ -127,7 +137,7 @@ describe('the two lines’ fight', () => {
     for (const n of lost) expect(n % f.fire.damage).toBe(0);
   });
 
-  it('counts a hit into a tank’s side double, and fires only into its own stretch or the next', () => {
+  it('counts a hit into a tank’s side double, and fires only into its own stretch while the lines are level', () => {
     // One stretch that never moves, three facing three 30 m off: one of ours has their first tank straight ahead, the
     // other two see its side.
     const one: Mission = { ...m, front: { ...m.front!, stretches: 1, theirs: { ...m.front!.theirs, gap: 30 }, move: { ...f.move, step: 0, max: 1e-9 } } };
@@ -135,14 +145,12 @@ describe('the two lines’ fight', () => {
     // (Each of ours fires half a reload after the one that faces it: once in the first 3 s, all three at the first.)
     runFor(ahead, b, 3);
     expect(lineTanks(ahead).map(v => 100 - v.hp)).toEqual([shot + 2 * shot * B.armour!.sideShare, 0, 0]);
-    // Stretch 0's enemy gone: its tanks fire into stretch 1, never into stretch 2 or beyond.
-    const s = alone(start().battle), table = start().balance;
-    lineTanks(s, 0).forEach(v => { v.hp = 0; });
+    // Stretch 1's enemy gone, the lines level: its tanks fire into no other stretch at a distance.
+    const s = alone(start(still).battle), table = start(still).balance;
     lineTanks(s, 1).forEach(v => { v.hp = 0; });
     runFor(s, table, 6);
-    expect(s.unitShots.filter(q => q.unit.startsWith('o0-')).length).toBe(0);
-    expect(s.unitShots.filter(q => q.unit.startsWith('o1-')).every(q => q.target.startsWith('f2-'))).toBe(true);
-    expect(s.unitShots.some(q => q.unit.startsWith('o1-'))).toBe(true);
+    expect(s.unitShots.filter(q => q.unit.startsWith('o1-')).length).toBe(0);
+    expect(s.unitShots.every(q => q.unit[1] === q.target[1])).toBe(true);
   });
 
   it('forecasts a call on our own tanks as it lands, and marks the tank as hurt by our own', () => {
@@ -162,6 +170,31 @@ describe('the two lines’ fight', () => {
   });
 });
 
+describe('the fight left alone', () => {
+  const alive = (s: Battle, but = -1) => [s.front!.ours.filter(t => t.hp > 0 && t.stretch !== but).length, lineTanks(s).filter(v => v.hp > 0).length];
+
+  it('lasts minutes: two thirds of each side stand at one minute, ours still fight at two', () => {
+    const { battle: s, balance: b } = start();
+    runFor(s, b, 60);
+    expect(alive(s)).toEqual([10, 10]);
+    runFor(s, b, 60);
+    expect(alive(s)[0]).toBeGreaterThanOrEqual(4);
+  });
+
+  it('loses a stretch, not the battle, to one bad call: the other stretches fight on as if it had not happened', () => {
+    const { battle: s, balance: b } = start(), idle = start().battle;
+    runFor(s, b, 5);
+    runFor(idle, b, 5);
+    s.front!.ours.filter(t => t.stretch === 3).forEach(t => { t.hp = 0; t.hurtByOwn = true; });
+    runFor(s, b, 40);
+    runFor(idle, b, 40);
+    // (No tank fires into another stretch at a distance: the enemy must first drive through the gap.)
+    expect(alive(s, 3)[0]).toBe(alive(idle, 3)[0]);
+    runFor(s, b, 45);
+    expect(alive(s)[0]).toBeGreaterThanOrEqual(2);
+  });
+});
+
 describe('a stretch moved by the count of tanks', () => {
   it('goes forward with more of ours, back with fewer, stands when equal, and shows its flow', () => {
     const { battle: s, balance: b } = start();
@@ -173,8 +206,8 @@ describe('a stretch moved by the count of tanks', () => {
     expect(line[0]).toBeCloseTo(f.ours.at + f.move.step * 10, 3);
     expect(line[1]).toBeCloseTo(f.ours.at - f.move.step * 10, 3);
     expect(line[2]).toBe(f.ours.at);
-    // (No enemy tank on it: a gap, taken at the most.)
-    expect(line[3]).toBeCloseTo(f.ours.at + f.move.max * 10, 3);
+    // (No enemy tank on it: a gap, flowed through at the speed of a stretch one side has to itself.)
+    expect(line[3]).toBeCloseTo(f.ours.at + f.move.free * 10, 3);
     expect(frontViewOf(s)!.stretches.map(q => q.flow)).toEqual([1, -1, 0, 1, 0]);
     // The tanks follow their line abreast: ours on it, the enemy's a gap beyond.
     for (const t of s.front!.ours) if (t.hp > 0) expect(inStrip(t).depth, t.id).toBeCloseTo(line[t.stretch]!, 0);
@@ -211,7 +244,7 @@ describe('the arrivals', () => {
   it('sends the enemy’s columns without end, growing slowly, with no early call', () => {
     const { battle: s, balance: b } = start(), w = b.waves!, last = m.waves.list.length - 1, tanks = m.waves.list[last]!.mix.length;
     expect(w.last).toBeUndefined();
-    expect([last, last + 1, last + 2, last + 4].map(n => waveMix(w, n).length)).toEqual([tanks, tanks, tanks + 1, tanks + 2]);
+    expect([last, last + 1, last + 2, last + 4].map(n => waveMix(w, n).length)).toEqual([tanks, tanks + 2, tanks + 4, tanks + 8]);
     for (const t of w.growth) expect(B.types, t).toHaveProperty([t]);
     runFor(s, b, 45);
     expect(s.sent).toBe(1);
@@ -219,11 +252,14 @@ describe('the arrivals', () => {
   });
 
   it('joins an enemy column to the stretch where its side is pushed back furthest, each tank in a place of its own', () => {
-    const { battle: s, balance: b } = start();
+    const { battle: s, balance: b } = start(still);
     s.front!.line[3] = 200;
     runFor(s, b, 75);
     const column = s.vehicles.filter(v => v.wave === 0);
     expect(s.front!.joins.e0).toBe(3);
+    // (Where the column turns to, for the marks: the middle of that stretch's enemy line.)
+    expect(turnOf(s, 0)).toEqual(frontViewOf(s)!.stretches[3]!.ahead);
+    expect(turnOf(s, 1)).toBeNull();
     expect(column.length).toBe(m.waves.list[0]!.mix.length);
     for (const v of column) { expect(v.stretch).toBe(3); expect(v.at).toBeDefined(); }
     const places = lineTanks(s, 3).map(v => `${v.across} ${v.behind}`);
@@ -248,6 +284,112 @@ describe('the arrivals', () => {
     // In its line, the platoon counts: the stretch goes forward.
     expect(s.front!.line[0]).toBeGreaterThan(f.ours.at);
     expect(s.front!.platoons).toBe(2);
+  });
+});
+
+describe('the line reacts to its shape', () => {
+  /** Stretch `k` of battle `s` laid `by` m further along the axis, its tanks of both sides with it. */
+  function shift(s: Battle, k: number, by: number): void {
+    const length = Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]), ux = (f.to[0] - f.from[0]) / length, uy = (f.to[1] - f.from[1]) / length;
+    s.front!.line[k]! += by;
+    for (const t of [...s.front!.ours.filter(q => q.stretch === k), ...lineTanks(s, k).map(v => v.at!)]) { t.x += ux * by; t.y += uy * by; }
+  }
+  const hurt = (s: Battle, k: number) => s.front!.ours.filter(t => t.stretch === k).reduce((n, t) => n + 100 - t.hp, 0);
+
+  it('exposes a bulge: a stretch ahead of its neighbours takes fire from the enemy beside it too, into its side', () => {
+    const level = alone(start(still).battle), bulge = alone(start(still).battle), b = start(still).balance;
+    shift(bulge, 2, f.shape.flank + 20);
+    runFor(level, b, 8);
+    runFor(bulge, b, 8);
+    const fromBeside = (s: Battle) => s.unitShots.filter(q => /^f[13]-/.test(q.unit) && q.target.startsWith('o2-')).map(q => q.unit);
+    expect(fromBeside(level)).toEqual([]);
+    // (Only the enemy's tanks beside the bulge turn on it: the nearest of each neighbour stretch.)
+    expect([...new Set(fromBeside(bulge))].sort()).toEqual(['f1-2', 'f3-0']);
+    runFor(level, b, 22);
+    runFor(bulge, b, 22);
+    expect(hurt(bulge, 2)).toBeGreaterThan(1.5 * hurt(level, 2));
+    // (The stretches beside it are spared what is fired at the bulge.)
+    expect(hurt(bulge, 1)).toBeLessThan(hurt(level, 1));
+  });
+
+  it('flows through a gap as far as beside the neighbours’ enemy, who fall back with ours on two sides', () => {
+    const { battle: s, balance: b } = start();
+    alone(s);
+    lineTanks(s, 1).forEach(v => { v.hp = 0; });
+    runFor(s, b, 20);
+    // (At the speed of a stretch one side has to itself, faster than any fought over.)
+    expect(s.front!.line[1]).toBeCloseTo(f.ours.at + f.move.free * 20, 3);
+    expect(f.move.free).toBeGreaterThan(f.move.max);
+    expect(s.front!.line[2]).toBeCloseTo(f.ours.at, 0);
+    runFor(s, b, 20);
+    // Past the flank's measure: stretch 2's enemy, ours in front and beside, falls back; ours follow; stretch 3 stands.
+    expect(s.front!.line[1]! - s.front!.line[2]!).toBeGreaterThan(f.shape.flank);
+    expect(s.front!.flow[2]).toBe(1);
+    expect(s.front!.line[2]).toBeGreaterThan(f.ours.at + 3);
+    expect(s.front!.line[3]).toBeLessThan(f.ours.at + 1);
+    // Our tanks through the gap fire into the neighbours' enemy.
+    expect(s.unitShots.some(q => q.unit.startsWith('o1-') && /^f[02]-/.test(q.target))).toBe(true);
+    // They never pass the neighbours' enemy: at most level with its line.
+    runFor(s, b, 60);
+    expect(s.front!.line[1]! - s.front!.line[2]!).toBeLessThanOrEqual(f.theirs.gap + 1e-6);
+  });
+
+  it('makes a cut-off group give up: paid as knocked out, listed where it stood', () => {
+    const { battle: s, balance: b } = start(still);
+    alone(s);
+    // Stretch 0 (the strip's edge closes its other side) with our line beside it level with its own.
+    lineTanks(s, 1).forEach(v => { v.hp = 0; });
+    shift(s, 1, f.theirs.gap);
+    const money = s.money, group = lineTanks(s, 0);
+    stepBattle(s, b);
+    expect(s.front!.gaveUp.map(q => q.id)).toEqual(group.map(v => v.id));
+    for (const v of group) { expect(v.hp).toBe(0); expect(v.by).toBe(GAVE_UP); }
+    expect(s.front!.gaveUp[0]).toMatchObject({ x: group[0]!.at!.x, y: group[0]!.at!.y, t: s.time });
+    expect(s.kills).toBe(group.length);
+    expect(s.money).toBe(money + group.length * (B.types[f.theirs.type]!.reward ?? 0));
+    // Stretch 2 has ours past it on one side only: it does not give up.
+    expect(lineTanks(s, 2).every(v => v.hp > 0)).toBe(true);
+  });
+
+  it('straightens: a stretch ahead of both neighbours waits, one behind hurries', () => {
+    const { battle: s, balance: b } = start();
+    alone(s);
+    // Stretches 0, 2 and 4 have a tank more than the enemy; 2 stands the waiting distance ahead, 0 is behind its neighbour.
+    for (const k of [0, 2, 4]) lineTanks(s, k)[0]!.hp = 0;
+    shift(s, 2, f.shape.wait);
+    shift(s, 1, f.shape.behind + 5);
+    shift(s, 2, f.shape.behind + 5);
+    stepBattle(s, b);
+    expect(s.front!.flow).toEqual([1, 1, 0, 1, 1]);
+    expect(s.front!.line[0]! - f.ours.at).toBeCloseTo(f.move.step * f.shape.hurry * STEP, 9);
+    expect(s.front!.line[4]! - f.ours.at).toBeCloseTo(f.move.step * STEP, 9);
+    // (Stretches 1 and 3: their enemy, ours in front and past them beside, falls back.)
+    expect(s.front!.line[3]! - f.ours.at).toBeCloseTo(f.move.max * f.shape.back * STEP, 9);
+  });
+});
+
+describe('the front’s stars and its board', () => {
+  it('shows speed and clean hands beside the win, the win as ground, and never a wave count', () => {
+    const { battle: s, balance: b } = start(), t = newTally(s);
+    expect(m.stars.map(c => c.is)).toEqual(['within', 'cleanHands']);
+    runFor(s, b, 45);
+    watch(t, s, b);
+    expect(metStarsOf(t, m.stars)).toEqual([true, true]);
+    // One of our tanks hurt by our own call: the clean hands are gone.
+    s.front!.ours[0]!.hurtByOwn = true;
+    watch(t, s, b);
+    expect(t.ownHurt).toBe(1);
+    expect(metStarsOf(t, m.stars)).toEqual([true, false]);
+    const win = liveStars(m, t, 0, 'on')[0]!;
+    expect(win).toMatchObject({ id: 'win', label: 'ALL GROUND', now: `0/${f.stretches}`, state: 'open' });
+    // The board: a column is on its way and the next is told, but no wave is counted and none is "beaten".
+    const hud = hudModel(s, b, { picked: 0, isDrawing: false, forecastLoss: null }, { speed: 1, isPaused: false });
+    expect(s.sent).toBe(1);
+    expect([hud.wave, hud.beaten, hud.inPlay.length]).toEqual([0, 0, 0]);
+    expect(hud.next?.mix).toEqual(m.waves.list[1]!.mix);
+    // Too slow for the speed star.
+    t.time = (m.stars[0] as { t: number }).t + 1;
+    expect(metStarsOf(t, m.stars)[0]).toBe(false);
   });
 });
 

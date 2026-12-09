@@ -46,7 +46,8 @@ export interface HudModel {
   /** The fleet, then the assets on their way (not to be picked until they arrive). */
   assets: AssetView[];
   money: number;
-  /** The waves sent so far (the current wave's number). */
+  /** The waves sent so far (the current wave's number); 0 in a front mission, whose columns have no end and are
+   * not counted (the owner, 2026-12-09: the board shows the next column, never a count), as `beaten` is. */
   wave: number;
   /** The next wave: where it comes in, its seconds to come, its vehicles, and the early call (src/rules/earlyCall.ts):
    * whether it may be called now (the field clear, more than EARLY_MIN_S to come) and what calling it now would pay (0
@@ -138,7 +139,8 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
     };
   });
   const route = s.routes[waveRouteOf(s)], first = route?.pts[0];
-  const inPlay = Array.from({ length: s.sent }, (_, n) => n).filter(n => !s.beaten.includes(n)).flatMap(n => {
+  // (None in a front mission: its columns join the line and are never "beaten"; they are not counted.)
+  const inPlay = Array.from({ length: b.front ? 0 : s.sent }, (_, n) => n).filter(n => !s.beaten.includes(n)).flatMap(n => {
     const running = s.vehicles.filter(v => v.wave === n && v.hp > 0);
     const lead = running.reduce<typeof running[number] | null>((m, v) => (!m || v.along > m.along ? v : m), null);
     if (!lead) return [];
@@ -149,11 +151,11 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
     stars: [],
     assets: [...fleet, ...arriving],
     money: s.money,
-    wave: s.sent,
+    wave: b.front ? 0 : s.sent,
     inPlay,
     next: b.waves && !isLost(s) && first && Number.isFinite(s.nextColumn) ? { at: { x: first[0], y: first[1] }, inS: s.nextColumn - s.time, mix: waveMix(b.waves, s.sent), canCall: isCallOpen(s, b), callBonus: earlyBonus(s, b) } : null,
     shop: [...shopOf(b).map(i => ({ id: i.id, price: i.price, isAffordable: canBuy(s, i), short: Math.max(0, i.price - s.money) })), ...unitItems(s, b, p.spot ?? null)],
-    hold: Math.max(0, s.hold / Math.max(1e-9, b.position.hold)), beaten: s.beaten.length, isOver: isLost(s) || !!p.isEnded,
+    hold: Math.max(0, s.hold / Math.max(1e-9, b.position.hold)), beaten: b.front ? 0 : s.beaten.length, isOver: isLost(s) || !!p.isEnded,
     time: s.time, speed: clock.speed, isPaused: clock.isPaused, isLost: isLost(s),
   };
 }

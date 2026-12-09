@@ -116,5 +116,19 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     - `strikeHook.ts` imports `three/webgpu` (for `fadeFrom`), so keep it out of pure tests.
     - The frame's allocations are the same as before the split, which still means some per frame: making the
       snapshot and the overlay allocation-free is separate work.
+- **The moving front** (the owner's new core, 2026-12-09; `src/rules/front.ts`, the try-out mission `front-1`,
+  `?mission=front-1`): #545 the two lines, their fight and move; #546 the side hit; #549 the arrivals and the pace;
+  then G6 and G7 of the build plan (the side notes' `gameplay/BUILD-PLAN.md`):
+  - **The line reacts to its shape** (`frontRules.shape`): a line 60 m past its neighbour's is fired into from beside
+    (the nearest tank only); a gap is flowed through at `move.free` as far as beside the neighbours' enemy; an enemy
+    group with ours on two sides falls back, one cut off gives up (`FrontState.gaveUp`, paid as knocked out); a
+    stretch of ours 100 m ahead of all its neighbours waits, one 50 m behind hurries.
+  - **No tank fires into another stretch at a distance:** a stretch lost costs its neighbours only once the enemy
+    has driven through it.
+  - **Its stars** are `within` (speed) and `cleanHands`; its win view counts stretches at the far edge; its HUD
+    model counts no wave (`hudModel` `wave`, `beaten` and `inPlay` are empty on a front).
+  - **For the marks:** `frontViewOf`, `turnOf(s, wave)`, `FrontState.gaveUp`.
+  - **Not done:** a bot for the front (the plan's `fronter`) and its table; the numbers are from a rules-only
+    stand-in, not from play.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.
