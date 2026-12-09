@@ -128,11 +128,11 @@ try {
       report.shots.push(row);
       console.log(`frontShots: ${JSON.stringify(row)}`);
     };
-    await shot('m00-overview', 2);
-    await headShot('m01-our-column', 25, 'ours', 320);
-    await headShot('m02-their-column', 35, 'theirs', 320);
-    await shot('m03-overview', 55);
-    await headShot('m04-heads-closing', 78, 'both', 700);
+    await shot('m00-overview', 5);
+    await headShot('m01-our-column', 12, 'ours', 320);
+    await headShot('m02-their-column', 18, 'theirs', 320);
+    await shot('m03-overview', 30);
+    await headShot('m04-heads-closing', 42, 'both', 700);
     // (The line forms: the marks appear, both columns leave the road.)
     await page.waitForFunction(() => !window.__strike.front().isForming || window.__strike.time() >= 170, null, { timeout: 240000, polling: 50 });
     const formedAt = await page.evaluate(() => window.__strike.time());
@@ -143,10 +143,10 @@ try {
     await shot('m08-overview', formedAt + 22);
     await shot('m09-line-left-end', formedAt + 30, t => t.side === 'ours' && t.stretch === 0, 420);
     await shot('m10-line-right-end', formedAt + 36, t => t.side === 'ours' && t.stretch === home.stretchCount - 1, 420);
-    await shot('m11-fight-close', 140, t => t.side === 'theirs' && t.hp > 0, 280);
+    await shot('m11-fight-close', 100, t => t.side === 'theirs' && t.hp > 0, 280);
     console.log(`frontShots: the HOG called on the column's lead ${await call()}`);
-    await shot('m12-overview', 155);
-    await shot('m13-ours-close', 168, t => t.side === 'ours' && t.hp > 0, 260);
+    await shot('m12-overview', 125);
+    await shot('m13-ours-close', 150, t => t.side === 'ours' && t.hp > 0, 260);
     await shot('m14-overview', 180);
     throw Object.assign(new Error('played'), { isPlayed: true });
   }

@@ -23,6 +23,7 @@ import { frontRunner } from '../ui/frontRuns';
 import { mountColumnCues } from '../ui/columnCues';
 import { frontViewOf } from '../rules/front';
 import { columnCuesOf } from '../rules/frontArrive';
+import { closingCuesOf } from '../rules/frontMeet';
 import { mountGroupMarks } from '../ui/groupMarks';
 import { tierOf, type createHitVignette } from '../ui/hitVignette';
 import { mountHoverReach } from '../ui/hoverReach';
@@ -129,8 +130,10 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       const front = frontViewOf(battle);
       if (front) {
         mountFrontMarks(view.marks, front, marksNow(), area.extent, runsOf?.(front));
-        // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts.)
-        mountColumnCues(view.marks, columnCuesOf(battle));
+        // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts;
+        // in a meeting before its line forms, the enemy's column closing on ours, src/rules/frontMeet.ts. Ours waits for
+        // the arrows' green: `closingCuesOf(battle, 'ours')`.)
+        mountColumnCues(view.marks, [...columnCuesOf(battle), ...closingCuesOf(battle, 'theirs')]);
         // (The enemy's vehicles that gave up, cut off: a white cloth over each.)
         mountWhiteCloths(view.marks, battle.front?.gaveUp ?? [], area.heightAt, battle.time);
       }

@@ -5,7 +5,8 @@
  * the enemy's on its road are within a tank's reach of each other (`fire.range`), the line forms: across every
  * stretch, with the middle between that pair halfway between the two lines. The two columns that met fan out (each of
  * their tanks on the map takes the stretch with the fewest of its side, the nearest of equals, then the lower, and a
- * free place in its line); every later arrival joins as in any front mission. Until the line forms no stretch moves,
+ * free place in its line), for a while at their own fast speed (`move.fan`, src/rules/front.ts driveTanks), so each
+ * stretch has its share soon; every later arrival joins as in any front mission. Until the line forms no stretch moves,
  * nobody fires, nothing is won, and the front wears no hold. Pure; no dice.
  *
  * @module
@@ -17,7 +18,7 @@ import type { Balance } from './spec';
 import type { Battle, Vehicle } from './state';
 import type { FrontState, FrontTank } from './front';
 import { freePlace, onOurRoad } from './frontArrive';
-import { depthOf, isWaterAt, leftOf, type Frame, type FrontSpec } from './frontFrame';
+import { depthOf, frameOf, isWaterAt, leftOf, pointOf, type Frame, type FrontSpec } from './frontFrame';
 
 /** The pair that meets (found by `findPair`): our tank, the enemy's vehicle and where that one is on its road. */
 const PAIR: { ours: FrontTank | null; theirs: Vehicle | null; at: XY } = { ours: null, theirs: null, at: { x: 0, y: 0 } };
@@ -89,6 +90,7 @@ function formLine(s: Battle, f: FrontSpec, q: Frame, front: FrontState): void {
   const mid = (depthOf(f, q, ours.x, ours.y) + depthOf(f, q, PAIR.at.x, PAIR.at.y)) / 2, at = Math.max(0, Math.min(q.length - f.won, mid - gap / 2)), far = Math.min(q.length, at + gap);
   for (let k = 0; k < f.stretches; k++) { front.line[k] = at; ON[k] = 0; }
   delete front.isForming;
+  front.formedAt = s.time;
   for (const t of front.ours) {
     if (t.along === undefined || t.along < 0 || t.hp <= 0) continue;
     const k = fanTo(f, q, at, t.x, t.y);
@@ -117,4 +119,23 @@ export function meetingOf(s: Battle): { ours: XY; theirs: XY } | null {
   const front = s.front;
   if (!front?.isForming || findPair(s, front) === Infinity) return null;
   return { ours: { x: PAIR.ours!.x, y: PAIR.ours!.y }, theirs: { x: PAIR.at.x, y: PAIR.at.y } };
+}
+
+/** A closing column's cue as the marks read it (src/ui/columnCues.ts ColumnCue, the same shape; a `join`). */
+interface ColumnCue { kind: 'join'; from: XY; heading: number; to: XY; stretch: number }
+
+/** The cue of `side`'s column while the two close on each other in a meeting (for the picture: where the meeting is
+ * expected, from the first second both are on the map): from its head on its road, its heading there (rad, clockwise
+ * from north), to where its line would stand if the line formed between the two heads as they are now (formLine's
+ * rule: ours half a gap short of the heads' middle, the enemy's a gap beyond; across the strip where that middle is),
+ * and the stretch there. The heads drive at one speed, so the place hardly moves as they close. None once the line
+ * has formed, while either side has no tank on the map, and in any other battle. */
+export function closingCuesOf(s: Battle, side: 'ours' | 'theirs'): ColumnCue[] {
+  const f = s.cfg.front, front = s.front;
+  if (!f || !front?.isForming || findPair(s, front) === Infinity) return [];
+  const q = frameOf(f), ours = PAIR.ours!, theirs = PAIR.theirs!, gap = f.theirs.gap, mx = (ours.x + PAIR.at.x) / 2, my = (ours.y + PAIR.at.y) / 2;
+  const at = Math.max(0, Math.min(q.length - f.won, depthOf(f, q, mx, my) - gap / 2)), across = Math.max(leftOf(f, 0), Math.min(leftOf(f, f.stretches), (mx - f.from[0]) * q.rx + (my - f.from[1]) * q.ry));
+  const stretch = Math.max(0, Math.min(f.stretches - 1, Math.floor((across - leftOf(f, 0)) / f.width)));
+  if (side === 'ours') return [{ kind: 'join', from: { x: ours.x, y: ours.y }, heading: ours.heading, to: pointOf(f, at, across), stretch }];
+  return [{ kind: 'join', from: { x: PAIR.at.x, y: PAIR.at.y }, heading: placeAlong(s.routes[theirs.route]!, theirs.along).heading, to: pointOf(f, Math.min(q.length, at + gap), across), stretch }];
 }
