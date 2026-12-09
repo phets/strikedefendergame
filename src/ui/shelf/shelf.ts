@@ -38,7 +38,7 @@ import type { StoreItem, StoreView } from './shelfStore';
 import { createStoreUi } from './storeUi';
 import { shelfKeys } from './shelfKeys';
 import { bindKeys } from '../keymap';
-import { warmUp } from '../../render/core/warmUp';
+import { warmInSlices } from '../../render/core/warmUp';
 import { addHitButton, addPressBlock } from '../hitButton';
 import { CARD_BOTTOM_LEFT, placeCardOnScreen, type ScreenRect } from '../overlayPlace';
 import { movingOf, noParts, storesOf } from './unitParts';
@@ -139,8 +139,10 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
   const warm: (THREE.Sprite | THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>)[] = [puffOf(), glowOf(), flashCoreOf(), dustRingOf()];
   for (const w of warm) { w.position.set(standX(0), SEAT.air + 0.05, 0); w.scale.setScalar(0.02); scene.add(w); }
   await renderer.compileAsync(scene, camera).catch(() => undefined);
-  // (Drawn as the battle draws it, into its picture, all shown: the ready models, the stands' tags and their print.)
-  await warmUp(scene, async () => { drawShelf(model); });
+  // (Drawn as the battle draws it, into its picture: the ready models, the stands' tags and their print, a batch a frame
+  // (warmInSlices): drawn all at once, building its every material's nodes held the chooser's frame some 1.05 s on the
+  // 3070 at preset 5, as the title came into focus (2026-12-09).)
+  await warmInSlices(scene, async () => { drawShelf(model); });
   for (const w of warm) { w.removeFromParent(); w.material.dispose(); }
   for (const r of ready.values()) { r.g.removeFromParent(); r.g.position.set(0, 0, 0); }
   drawShelf(model);
