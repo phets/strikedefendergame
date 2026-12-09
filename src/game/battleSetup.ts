@@ -52,7 +52,7 @@ export function layBattle(table: Balance, area: Area, play: Pick<Play, 'place' |
   // The battle's buildings, which its strikes can destroy: every building of the mission's patch (src/rules/buildings.ts).
   table.structures = table.buildings ? structuresOf(area.structures[play.place?.patch ?? Object.keys(area.structures)[0] ?? ''] ?? [], table.buildings) : [];
   // A front mission's stretches, each given its land (src/rules/front.ts).
-  frontOnGround(table, area);
+  frontOnGround(table, area, graph);
   const battle = newBattle(routes, table, play.seed);
   // A try-out's start money, never the game's: `?cash=5000` on the page, or a preview copy that sets
   // window.__startCash (tools/previewCash.mjs), so every type can be bought in the first minutes.

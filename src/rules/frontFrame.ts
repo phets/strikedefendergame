@@ -7,6 +7,8 @@
  * @module
  */
 import type { XY } from './pattern';
+import type { Route } from './road';
+import { LAND } from '../area/area';
 
 /** The front's rules' numbers (src/balance.json `frontRules`; a mission's `front` may set its own): how far a
  * standing tank keeps from a road's middle and a house's wall at the start, m; a tank's fire at the line (its reach,
@@ -28,15 +30,22 @@ export interface FrontRules {
 
 /** A front mission's own figures (its file's `front`): the strip's axis from the middle of our edge to the middle of
  * the far edge (m, the area's frame); how many stretches cut it across and each one's width, m; our line at the start
- * (its tanks' type, how many a stretch, how far along the axis, m) and our platoons' schedule (the first at `first`
+ * (its tanks' type, how many a stretch, how far along the axis, m: each one number for every stretch or one a
+ * stretch, so a side may stand empty and the line start bent, a quarter of the strip ours), where our platoons come
+ * onto the map (`entry`, a point on a road at our edge, m: their own road from there toward the enemy's first entry;
+ * the enemy's first route driven backwards when absent) and their schedule (the first at `first`
  * s, then one every `every` s, of `tanks` tanks, each starting `ahead` m along our road, already on its way, 0 when
- * absent; none when absent); and the enemy's line (its type, how many a
- * stretch, the gap between the two lines, m). */
+ * absent; none when absent); and the enemy's line (its type, how many a stretch, a number or one a stretch, the gap
+ * between the two lines, m, and the vehicles that stand with it, `with`: each one's type, its stretch, and how far
+ * behind the enemy's line it stands, m, 0 in the line: its anti-aircraft guns, "some in the line, some behind it"). */
 export interface FrontPlan {
   from: [number, number]; to: [number, number]; stretches: number; width: number;
-  ours: { type: string; each: number; at: number; arrive?: { first: number; every: number; tanks: number; ahead?: number } };
-  theirs: { type: string; each: number; gap: number };
+  ours: { type: string; each: number | number[]; at: number | number[]; entry?: [number, number]; arrive?: { first: number; every: number; tanks: number; ahead?: number } };
+  theirs: { type: string; each: number | number[]; gap: number; with?: { type: string; stretch: number; behind: number }[] };
 }
+
+/** A line's figure on stretch `k`: `v` itself, or its `k`th when the mission gives one a stretch (0 past its end). */
+export const onStretch = (v: number | readonly number[], k: number): number => (typeof v === 'number' ? v : v[k] ?? 0);
 
 /** A front as a battle's table holds it (`Balance.front`, src/rules/mission.ts): the mission's figures over the
  * rules' numbers. */
@@ -44,6 +53,9 @@ export interface FrontSpec extends FrontPlan, FrontRules {
   /** Each stretch's land class along its middle, from our edge to the far edge, one every LAND_STEP_M (src/area/area.ts
    * LAND; null off the ground): read once from the area at the battle's start (landOf), never from the file. */
   land?: (number | null)[][];
+  /** Our platoons' own road, from the mission's `ours.entry` toward the enemy's first entry: made once from the
+   * area's roads at the battle's start (src/rules/frontArrive.ts ourRoadOf), never from the file. */
+  road?: Route;
 }
 
 /** How far apart along a stretch its land is read, m. */
@@ -86,4 +98,12 @@ export const leftOf = (f: FrontPlan, k: number): number => (k - f.stretches / 2)
 export function landOf(f: FrontPlan, classAt: (x: number, y: number) => number | null): (number | null)[][] {
   const steps = Math.floor(frameOf(f).length / LAND_STEP_M) + 1;
   return Array.from({ length: f.stretches }, (_, k) => Array.from({ length: steps }, (_, n) => { const p = pointOf(f, n * LAND_STEP_M, leftOf(f, k) + f.width / 2); return classAt(p.x, p.y); }));
+}
+
+/** Whether stretch `k` is closed by water `depth` m along it: its land there is sea or lake (`land`, read every
+ * LAND_STEP_M along its middle). There no tank is placed and no arrival joins, and to the stretches beside it it is
+ * the strip's edge. Never without the area's land (a table laid without a ground). */
+export function isWaterAt(f: FrontSpec, k: number, depth: number): boolean {
+  const land = f.land?.[k]?.[Math.floor(depth / LAND_STEP_M)];
+  return land === LAND.sea || land === LAND.lake;
 }

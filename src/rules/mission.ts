@@ -29,6 +29,7 @@ import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
 import { isFrontWon } from './front';
 import { landOf, type FrontPlan, type FrontRules } from './frontFrame';
+import { ourRoadOf } from './frontArrive';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the
@@ -165,8 +166,10 @@ export function routesOnGround(routes: Route[], b: Pick<Balance, 'column'>, grou
 
 /** Table `b`'s front, when it has one, given each stretch's land from `ground` (src/rules/front.ts landOf), in place:
  * read once, before the battle is made (startMission, and the page's src/game/battleSetup.ts layBattle). */
-export function frontOnGround(b: Balance, ground?: Ground): void {
+export function frontOnGround(b: Balance, ground?: Ground, g?: RoadGraph): void {
   if (b.front && ground) b.front.land = landOf(b.front, (x, y) => ground.classAt(x, y));
+  const road = b.front && g ? ourRoadOf(g, b) : undefined;
+  if (b.front && road) b.front.road = road;
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
@@ -181,7 +184,7 @@ export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: re
   const routes = routesOnGround(battleRoutes(g, waves, balance), balance, ground);
   balance.spots = placesNear(routes.slice(0, waves.length), places, PLACE_REACH);
   if (balance.buildings) balance.structures = structuresOf(structures, balance.buildings);
-  frontOnGround(balance, ground);
+  frontOnGround(balance, ground, g);
   return { balance, battle: newBattle(routes, balance, m.seed) };
 }
 

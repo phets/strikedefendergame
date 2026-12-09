@@ -7,11 +7,12 @@
  */
 import { STEP } from './clock';
 import type { XY } from './pattern';
-import { placeAlong } from './road';
+import { placeAlong, routeOf, type Route } from './road';
+import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
 import type { Balance } from './spec';
 import type { Battle } from './state';
 import type { FrontState } from './front';
-import { depthOf, frameOf, leftOf, pointOf, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
+import { depthOf, frameOf, isWaterAt, leftOf, pointOf, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
 /** A line's places for the tanks that join it: how many across a stretch, how far apart its rows stand, m, how many
  * rows, and how near another tank's place a place counts as taken, m. */
@@ -23,14 +24,16 @@ export const theirDepth = (f: FrontSpec, q: Frame, front: FrontState, k: number,
 
 /** The stretch an arriving group joins: where its side is pushed back furthest (`sign` 1: ours, the least line; -1:
  * the enemy's, the greatest), of those within a metre the one with the fewest of its side's tanks on it (`on`), then
- * the lower. */
-function weakest(front: FrontState, n: number, sign: 1 | -1, on: readonly number[]): number {
-  let best = 0;
-  for (let k = 1; k < n; k++) {
+ * the lower. Never one closed by water where its side's line stands (the lowest stretch when all are). */
+function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: readonly number[]): number {
+  let best = -1;
+  for (let k = 0; k < f.stretches; k++) {
+    if (isWaterAt(f, k, sign > 0 ? front.line[k]! : theirDepth(f, q, front, k, 0))) continue;
+    if (best < 0) { best = k; continue; }
     const d = (front.line[k]! - front.line[best]!) * sign;
     if (d < -1 || (d <= 1 && on[k]! < on[best]!)) best = k;
   }
-  return best;
+  return Math.max(0, best);
 }
 
 /** A free place in a stretch's line for a tank that joins it: of the line's rows from the front, the first with a
@@ -52,13 +55,37 @@ function freePlace(f: FrontPlan, k: number, taken: readonly { across?: number; b
   return { across, behind };
 }
 
-/** Our next platoon sent when it is due (the mission's schedule): its tanks on our road, one behind the other, the
- * first at its start. Our road is the enemy's first route driven the other way: from the position to the front. */
+/** Our platoons' own road on the roads `g`, for table `b`'s front: from its `ours.entry` (snapped to the nearest road
+ * joined to it) toward the enemy's first entry; undefined when the mission names no entry of ours or no road joins
+ * the two (our platoons then come by the enemy's first route, backwards). */
+export function ourRoadOf(g: RoadGraph, b: Pick<Balance, 'front' | 'entries'>): Route | undefined {
+  const from = b.front?.ours.entry, to = b.entries[0];
+  if (!from || !to) return undefined;
+  const end = nearestNode(g, to[0], to[1]), way = shortestWay(g, nearestNode(g, from[0], from[1], joinedTo(g, end)), end);
+  return way && way.length >= 2 ? routeOf(way) : undefined;
+}
+
+/** Where one of our platoons' tanks is, `along` m along our road, and its heading there (rad): on our own road
+ * (`f.road`) when the mission gives one, else on the enemy's first route driven the other way, from the position to
+ * the front. Written into ON_ROAD. */
+function onOurRoad(f: FrontSpec, first: Route, along: number): typeof ON_ROAD {
+  const p = f.road ? placeAlong(f.road, along) : placeAlong(first, first.length - along);
+  ON_ROAD.x = p.x;
+  ON_ROAD.y = p.y;
+  ON_ROAD.heading = f.road ? p.heading : p.heading + Math.PI;
+  return ON_ROAD;
+}
+
+/** onOurRoad's answer (one object, written again for each tank). */
+const ON_ROAD = { x: 0, y: 0, heading: 0 };
+
+/** Our next platoon sent when it is due (the mission's schedule): its tanks on our road (onOurRoad), one behind the
+ * other, the first at its start. */
 export function sendPlatoon(s: Battle, b: Balance, f: FrontSpec, front: FrontState): void {
   const a = f.ours.arrive, road = s.routes[0];
   if (!a || !road || s.time < front.nextPlatoon) return;
-  const p = placeAlong(road, road.length), hp = b.types[f.ours.type]?.hp ?? 100;
-  for (let j = 0; j < a.tanks; j++) front.ours.push({ id: `p${front.platoons}-${j}`, x: p.x, y: p.y, heading: p.heading + Math.PI, hp, reloadAt: 0, stretch: -1, across: 0, behind: 0, isMoving: true, hurtByOwn: false, along: (a.ahead ?? 0) - j * b.column.gap });
+  const p = onOurRoad(f, road, 0), hp = b.types[f.ours.type]?.hp ?? 100;
+  for (let j = 0; j < a.tanks; j++) front.ours.push({ id: `p${front.platoons}-${j}`, x: p.x, y: p.y, heading: p.heading, hp, reloadAt: 0, stretch: -1, across: 0, behind: 0, isMoving: true, hurtByOwn: false, along: (a.ahead ?? 0) - j * b.column.gap });
   front.platoons++;
   front.nextPlatoon += a.every;
 }
@@ -67,13 +94,12 @@ export function sendPlatoon(s: Battle, b: Balance, f: FrontSpec, front: FrontSta
  * of our platoons' tanks on ours; `oursOn` and `theirsOn` are the step's counts of each side's running tanks on each
  * stretch (src/rules/front.ts countTanks), raised by each tank that joins. */
 export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState, oursOn: number[], theirsOn: number[]): void {
-  const n = f.stretches;
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0 || v.at || v.wave < 0) continue;
     const p = placeAlong(s.routes[v.route]!, v.along), depth = depthOf(f, q, p.x, p.y), key = `e${v.wave}`;
     let k = front.joins[key];
     if (k === undefined) {
-      const to = weakest(front, n, -1, theirsOn);
+      const to = weakest(f, q, front, -1, theirsOn);
       if (depth > theirDepth(f, q, front, to, 0) + f.join.choose) continue;
       k = front.joins[key] = to;
     }
@@ -87,12 +113,12 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     if (t.along === undefined || t.hp <= 0) continue;
     t.along += b.column.speed * STEP;
     if (t.along < 0) continue;
-    const p = placeAlong(road, road.length - t.along), depth = depthOf(f, q, p.x, p.y), key = `p${t.id.slice(1, t.id.indexOf('-'))}`;
+    const p = onOurRoad(f, road, t.along), depth = depthOf(f, q, p.x, p.y), key = `p${t.id.slice(1, t.id.indexOf('-'))}`;
     t.x = p.x;
     t.y = p.y;
-    t.heading = p.heading + Math.PI;
-    const k = front.joins[key] ?? weakest(front, n, 1, oursOn);
-    if (depth < front.line[k]! - f.join.leave && t.along < road.length) continue;
+    t.heading = p.heading;
+    const k = front.joins[key] ?? weakest(f, q, front, 1, oursOn);
+    if (depth < front.line[k]! - f.join.leave && t.along < (f.road ?? road).length) continue;
     front.joins[key] = k;
     Object.assign(t, freePlace(f, k, front.ours.filter(w => w.hp > 0 && w.stretch === k)), { stretch: k, along: undefined, reloadAt: s.time });
     oursOn[k]!++;
