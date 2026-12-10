@@ -142,7 +142,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       // The enemy's groups' bands under the rest (src/ui/groupMarks.ts), then the calls' patterns: the columns' ghosts
       // added after them lie over them, both whole.
       const picks = picksVehicle(weapon());
-      mountGroupMarks(view.marks, context, memos.groupsOf(parts.frames()), marksNow(), picks, !!aim, now);
+      mountGroupMarks(view.marks, context, memos.groupsOf(parts.frames()), marksNow(), picks, now);
       orders.world(view.marks);
       // (A weapon that picks a unit draws no ghosts where the units will be: while it picks, each unit it can pick has
       // a bullseye under it where it is now, src/ui/pickMarks.ts.)
