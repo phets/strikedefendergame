@@ -1,7 +1,9 @@
 /**
  * The moving front's arrivals (a video game's rules; src/rules/front.ts, "The arrivals"): our platoons sent on the
- * mission's schedule, the stretch an arriving group chooses, the free place a tank takes in its line, and each
- * arriving column's cue for the picture (`columnCuesOf`). Pure.
+ * mission's schedule, the stretch an arriving group chooses, where each tank leaves its road, and each arriving
+ * column's cue for the picture (`columnCuesOf`). A tank off its road takes a place of its own in its line and drives
+ * to it by its own way (src/rules/frontBound.ts joinLine). A column's vehicles peel off one after another, each at a
+ * place of its own along the road (`stagger.peel` m sooner or later than `join.leave`). Pure.
  *
  * - **Pincers** (the build plan 2's A2): waves sent together (a mission's wave `with`, src/rules/state.ts isTogether)
  *   are one move, each column on its own road. A column chooses as any does, but never the stretch another column of
@@ -26,15 +28,15 @@ import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph'
 import type { Balance } from './spec';
 import { isCounter, isTogether, type Battle } from './state';
 import type { FrontState } from './front';
-import { depthOf, frameOf, isWaterAt, leftOf, pointOf, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
+import { depthOf, frameOf, isWaterAt, leftOf, pointOf, theirDepth, type Frame, type FrontSpec } from './frontFrame';
+import { joinLine } from './frontBound';
+import { keyOf, noise } from './frontGround';
 
-/** A line's places for the tanks that join it: how many across a stretch, how far apart its rows stand, m, how many
- * rows, and how near another tank's place a place counts as taken, m. */
-const PLACES = { across: 6, rowM: 40, rows: 3, takenM: 30 } as const;
+export { theirDepth } from './frontFrame';
 
-/** How far along the axis an enemy tank of stretch `k` stands, `behind` m behind its line: a gap beyond ours, the far
- * edge at most. */
-export const theirDepth = (f: FrontSpec, q: Frame, front: FrontState, k: number, behind: number): number => Math.min(q.length, front.line[k]! + f.theirs.gap + behind);
+/** How far short of its line the tank `id` leaves its road, m: `join.leave`, sooner or later by its own share of
+ * `stagger.peel` (a column's vehicles peel off at different places). */
+const leaveOf = (f: FrontSpec, front: FrontState, id: string): number => f.join.leave + f.stagger.peel * (2 * noise(keyOf(front.seed, id), 11, 13) - 1);
 
 /** The stretch an arriving group joins: where its side is pushed back furthest (`sign` 1: ours, the least line; -1:
  * the enemy's, the greatest), of those within a metre the one with the fewest of its side's tanks on it (`on`), then
@@ -106,25 +108,6 @@ function takenBy(s: Battle, front: FrontState, n: number): number {
     if (j !== n && k !== undefined) bits |= 1 << k;
   }
   return bits;
-}
-
-/** A free place in a stretch's line for a tank that joins it: of the line's rows from the front, the first with a
- * place no running tank of `taken` (each one's across and behind, m) stands near, and in it the place furthest from
- * them (the leftmost of equals); the last row's when every row is full. */
-export function freePlace(f: FrontPlan, k: number, taken: readonly { across?: number; behind?: number }[]): { across: number; behind: number } {
-  let across = 0, behind = 0;
-  for (let row = 0; row < PLACES.rows; row++) {
-    let room = -1;
-    behind = row * PLACES.rowM;
-    for (let i = 0; i < PLACES.across; i++) {
-      const at = leftOf(f, k) + ((i + 0.5) * f.width) / PLACES.across;
-      let near = Infinity;
-      for (const t of taken) if ((t.behind ?? 0) === behind) near = Math.min(near, Math.abs((t.across ?? 0) - at));
-      if (near > room) { room = near; across = at; }
-    }
-    if (room >= PLACES.takenM) break;
-  }
-  return { across, behind };
 }
 
 /** The stretches the other platoons of the move `move` (sent together: FrontTank `move`) have joined, a bit a
@@ -205,9 +188,10 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
       k = front.joins[key] = to;
       if (isAimed) (front.counters ??= {})[key] = SHOULDER.bulge;
     }
-    const line = theirDepth(f, q, front, k, 0);
-    if (depth > line + f.join.leave || (depth > line - f.join.leave && isHouseBetween(b, f, q, p.x, p.y, line, k))) continue;
-    Object.assign(v, freePlace(f, k, s.vehicles.filter(w => w.hp > 0 && w.stretch === k)), { at: { x: p.x, y: p.y }, stretch: k, facing: p.heading, isMoving: true, reloadAt: s.time });
+    const line = theirDepth(f, q, front, k, 0), leave = leaveOf(f, front, v.id);
+    if (depth > line + leave || (depth > line - leave && isHouseBetween(b, f, q, p.x, p.y, line, k))) continue;
+    Object.assign(v, { at: { x: p.x, y: p.y }, facing: p.heading, isMoving: true, reloadAt: s.time });
+    joinLine(s, b, f, q, front, v, v.at!, k, false);
     theirsOn[k]!++;
   }
   const road = s.routes[0];
@@ -221,10 +205,11 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     t.y = p.y;
     t.heading = p.heading;
     const k = front.joins[key] ?? weakest(f, q, front, 1, oursOn, undefined, t.move === undefined ? 0 : takenByOurs(front, t.move, key));
-    const line = front.line[k]!, isShort = depth < line - f.join.leave || (depth < line + f.join.leave && isHouseBetween(b, f, q, p.x, p.y, line, k));
+    const line = front.line[k]!, leave = leaveOf(f, front, t.id), isShort = depth < line - leave || (depth < line + leave && isHouseBetween(b, f, q, p.x, p.y, line, k));
     if (isShort && t.along < (f.road ?? road).length) continue;
     front.joins[key] = k;
-    Object.assign(t, freePlace(f, k, front.ours.filter(w => w.hp > 0 && w.stretch === k)), { stretch: k, along: undefined, reloadAt: s.time });
+    Object.assign(t, { along: undefined, reloadAt: s.time });
+    joinLine(s, b, f, q, front, t, t, k, true);
     oursOn[k]!++;
   }
 }

@@ -37,6 +37,15 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   /** A line tank's place in its line: m across the front's axis, and m behind its line (src/rules/front.ts). */
   across?: number;
   behind?: number;
+  /** A line tank's moves (src/rules/frontBound.ts Mover): how far along the front's strip its place is, m; the places
+   * it still passes on its way there; when it sets off (game time, s); whether its move is a bound of its line; the
+   * place across the strip it shifts toward to close a gap; and, knocked out, whether its gap has been seen to. */
+  depth?: number;
+  path?: number[];
+  goAt?: number;
+  isBounding?: boolean;
+  shift?: number;
+  fell?: true;
   /** The building place it holds (a nest). */
   spot?: string;
   /** Whether its squad has got out (a carrier, src/rules/dismount.ts). */
@@ -177,7 +186,7 @@ export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   // The fleet at the start: the templates named (all of them when the table names none).
   for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) addToFleet(s, t); }
   // A front mission's two lines, standing (src/rules/front.ts): ours in the front's state, the enemy's as vehicles.
-  if (b.front) { const lines = newFront(b, routes); s.front = lines.front; s.vehicles.push(...lines.theirs); }
+  if (b.front) { const lines = newFront(b, routes, seed); s.front = lines.front; s.vehicles.push(...lines.theirs); }
   return s;
 }
 

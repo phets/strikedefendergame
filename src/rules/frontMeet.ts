@@ -5,7 +5,7 @@
  * the enemy's on its road are within a tank's reach of each other (`fire.range`), the line forms: across every
  * stretch, with the middle between that pair halfway between the two lines. The two columns that met fan out (each of
  * their tanks on the map takes the stretch with the fewest of its side, the nearest of equals, then the lower, and a
- * free place in its line), for a while at their own fast speed (`move.fan`, src/rules/front.ts driveTanks), so each
+ * free place in its line, setting off one after another, `stagger.fan` s apart), for a while at their own fast speed (`move.fan`, src/rules/front.ts driveTanks), so each
  * stretch has its share soon; every later arrival joins as in any front mission. Until the line forms no stretch moves,
  * nobody fires, nothing is won, and the front wears no hold. Pure; no dice.
  *
@@ -17,7 +17,8 @@ import { placeAlong } from './road';
 import type { Balance } from './spec';
 import type { Battle, Vehicle } from './state';
 import type { FrontState, FrontTank } from './front';
-import { freePlace, onOurRoad } from './frontArrive';
+import { onOurRoad } from './frontArrive';
+import { joinLine } from './frontBound';
 import { depthOf, frameOf, isWaterAt, leftOf, pointOf, type Frame, type FrontSpec } from './frontFrame';
 
 /** The pair that meets (found by `findPair`): our tank, the enemy's vehicle and where that one is on its road. */
@@ -85,23 +86,27 @@ function fanTo(f: FrontSpec, q: Frame, depth: number, x: number, y: number): num
 /** The line formed where PAIR met: our line on every stretch half a gap short of the pair's middle (never off the
  * strip), then both columns fanned out: each of our tanks on its road and on the map, and each vehicle on the map of
  * the enemy's column that met, in the lists' order. */
-function formLine(s: Battle, f: FrontSpec, q: Frame, front: FrontState): void {
+function formLine(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState): void {
   const ours = PAIR.ours!, theirs = PAIR.theirs!, gap = f.theirs.gap;
   const mid = (depthOf(f, q, ours.x, ours.y) + depthOf(f, q, PAIR.at.x, PAIR.at.y)) / 2, at = Math.max(0, Math.min(q.length - f.won, mid - gap / 2)), far = Math.min(q.length, at + gap);
   for (let k = 0; k < f.stretches; k++) { front.line[k] = at; ON[k] = 0; }
   delete front.isForming;
   front.formedAt = s.time;
+  let n = 0;
   for (const t of front.ours) {
     if (t.along === undefined || t.along < 0 || t.hp <= 0) continue;
     const k = fanTo(f, q, at, t.x, t.y);
-    Object.assign(t, freePlace(f, k, front.ours.filter(w => w.hp > 0 && w.stretch === k)), { stretch: k, along: undefined, reloadAt: s.time, isMoving: true });
+    Object.assign(t, { along: undefined, reloadAt: s.time });
+    joinLine(s, b, f, q, front, t, t, k, true, n++ * f.stagger.fan);
     ON[k]!++;
   }
+  n = 0;
   for (let k = 0; k < f.stretches; k++) ON[k] = 0;
   for (const v of s.vehicles) {
     if (v.wave !== theirs.wave || !isOnRoad(v)) continue;
     const p = placeAlong(s.routes[v.route]!, v.along), k = fanTo(f, q, far, p.x, p.y);
-    Object.assign(v, freePlace(f, k, s.vehicles.filter(w => w.hp > 0 && w.stretch === k)), { at: { x: p.x, y: p.y }, stretch: k, facing: p.heading, isMoving: true, reloadAt: s.time });
+    Object.assign(v, { at: { x: p.x, y: p.y }, facing: p.heading, reloadAt: s.time });
+    joinLine(s, b, f, q, front, v, v.at!, k, false, n++ * f.stagger.fan);
     ON[k]!++;
   }
 }
@@ -110,7 +115,7 @@ function formLine(s: Battle, f: FrontSpec, q: Frame, front: FrontState): void {
  * the line formed once a pair is within a tank's reach. */
 export function stepMeeting(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState): void {
   driveOurRoad(s, b, f, front);
-  if (findPair(s, front) <= f.fire.range) formLine(s, f, q, front);
+  if (findPair(s, front) <= f.fire.range) formLine(s, b, f, q, front);
 }
 
 /** The two heads of a meeting before its line forms, for the picture: our tank and the enemy's vehicle nearest each
