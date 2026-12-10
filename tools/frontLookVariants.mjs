@@ -51,7 +51,7 @@ try {
     const ys = all.map(t => t.y), x = all.reduce((sum, t) => sum + t.x, 0) / all.length;
     return window.__strike.strikeLine('heavy', { x, y: Math.min(...ys) - 10 }, { x, y: Math.max(...ys) + 10 });
   }, [k, side]);
-  const home = (await state()).front, opening = [1300, -4800, 1900];
+  const opening = [1300, -4800, 1900];
   // The play: stretch 1's enemy shelled until none stands (our tanks go forward there: the bulge), our own line
   // on stretch 3 shelled once (pushed back there); held as soon as one stretch advances, one is pushed back, one
   // stands, and the bulge is 45 m past its neighbour.
