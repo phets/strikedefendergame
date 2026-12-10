@@ -46,6 +46,22 @@ interface MissionWave { entry: string; mix: string[]; to?: string; before?: numb
  * waves (the first `first` s after it begins; the last act's list repeats, with the mission's `growth`). */
 interface Act { goal: 'hold' | 'advance'; until?: { t: number }; front?: Partial<FrontRules>; arrive?: PlatoonPlan; waves?: { first: number; list: MissionWave[] } }
 
+/** One call of a profiling mission's timetable (src/game/profileDirector.ts): the asset type that makes it, when the
+ * first is made and how long after each the next, s (game time), and what it is laid on: `column`, the lead of an
+ * enemy column on its road (each call the next road in turn); `line`, the enemy's line on a stretch of the front (each
+ * call the next stretch); `houses`, the free houses nearest the position (a drop). */
+export interface ProfileCall { asset: string; first: number; every: number; on: 'column' | 'line' | 'houses' }
+
+/** One point of a profiling mission's camera path: the game time, s, the point looked at (m, the area's frame), the
+ * distance, m, the heading and the tilt, rad. The camera moves straight from each to the next. */
+export interface ProfileKey { t: number; at: [number, number]; dist: number; az: number; el: number }
+
+/** What makes a mission a profiling scene (`profile-1`; the owner, 2026-12-10: "a dedicated mission with lots and lots
+ * of units and action ... for profiling"): the calls made with no player, on a fixed timetable, and the camera's fixed
+ * path. A stress scene for the frame-time measures (tools/profileMission.mjs), never a player's mission: it has no
+ * outcome (outcomeOf), and its chapter is a trial one (off the sand table, never saved). */
+export interface ProfilePlan { calls: ProfileCall[]; camera: ProfileKey[] }
+
 /** A mission's file. */
 export interface Mission {
   id: string;
@@ -115,6 +131,8 @@ export interface Mission {
   front?: FrontPlan & Partial<FrontRules>;
   /** A front mission in acts, in order (the first is the mission's own `front` and `waves`). */
   acts?: Act[];
+  /** A profiling scene's timetable and camera path (ProfilePlan): only `profile-1`. */
+  profiling?: ProfilePlan;
 }
 
 /** The waves as the battle reads them: the mission's mixes, and none past its last (a slow player is not fed an
@@ -236,8 +254,9 @@ export function battleRoutes(g: RoadGraph, waves: readonly Route[], b: Balance):
 
 /** How mission `m` stands: `won` once every one of its waves is beaten with the position held (a front mission: once
  * all the ground is ours, every stretch at the far edge, src/rules/front.ts), `lost` once the position falls,
- * undefined while it goes on. */
+ * undefined while it goes on. A profiling scene has no outcome: it goes on for as long as it is measured. */
 export function outcomeOf(s: Battle, m: Mission): 'won' | 'lost' | undefined {
+  if (m.profiling) return undefined;
   if (isLost(s)) return 'lost';
   if (m.front) return isFrontWon(s) ? 'won' : undefined;
   for (let n = 0; n < m.waves.list.length; n++) if (!s.beaten.includes(n)) return undefined;

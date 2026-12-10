@@ -218,5 +218,16 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - **Traps:** the land classes are 30 m cells (no hedges in the data); a table without the patch's buildings plays a
     different battle (the pace test passes them, as the page does); `Vehicle.across`/`depth` are where a tank
     stands, or where it is bound for while it has a `path`.
+- **The profiling scene** (`profile-1`, `src/missions/profile/`; the owner, 2026-12-10): a tool mission for the
+  frame-time measures, not a player's (how to use it: [rendering.md](rendering.md), "The profiling scene").
+  - A mission file's `profiling` (`src/rules/mission.ts ProfilePlan`, checked in `dataFiles.ts`) makes it one: its
+    calls' timetable and its camera's path. `outcomeOf` gives such a mission no outcome; its position's hold is set
+    out of reach so the clock never stops.
+  - `src/game/profileDirector.ts` is its stand-in player, called by the frame loop before each step of the rules. The
+    rules themselves are untouched: it orders through `orderStrike`, after making its asset ready again (as the hook's
+    `strikeLead` does).
+  - Kept off the player's lists by being a trial chapter (`profile`, not in `outer.json`), as the front try-outs are.
+  - **Trap:** an enemy column leaves its road where its depth along the strip passes its line, wherever it is across
+    it: an entry behind our line would join from there. All four of its entries lie beyond the enemy's line.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.

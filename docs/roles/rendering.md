@@ -40,6 +40,38 @@ This game is WebGPU (HOUSE-RULES 0).
   rung 4, the shot tools' usual default, has no GTAO.
 - **Device loss:** "Instance dropped in popErrorScope" is a known flake of the headless GPU check. Rerun once
   before you dig.
+- **The profiling scene** (`profile-1`; the owner, 2026-12-10: "A dedicated mission with lots and lots of units and
+  action should be set up for profiling"). The playable missions are about to change a lot, so **frame-time work
+  measures this one fixed scene, not them.**
+  - **What it is:** `src/missions/profile/m1.json`, a trial chapter of its own (`profile`, not in `outer.json`: off the
+    sand table, no stars, no pay, never saved, no outcome), opened only by `?mission=profile-1`. Geisa's fields east of
+    the town, the wood beyond: a front of six stretches with 12 enemy tanks and 9 of ours on each and 10 anti-aircraft
+    vehicles with the enemy's line; columns of 12 on four roads at once every 40 s; our platoons every 40 s. About 190
+    vehicles at the start, 250 by 45 s, 300 by 90 s (wrecks stay), against 82 for the busiest mission a player has
+    left alone.
+  - **It plays itself** (`src/game/profileDirector.ts`): the mission's `profiling.calls` are made by the game's time
+    through the rules' own `orderStrike` (the HOG, PIG, VIPER and BUFF on the columns' leads, the HEAVY on the enemy's
+    line, the HERK's drop on the nearest free houses), and `profiling.camera` is the camera's path by the game's time.
+    No dice of its own, no wall clock: every run is the same battle from the same places
+    (`tests/profileMission.test.ts` pins the state's hash over two runs). The frames are not the same frames: how many
+    are drawn in a second of the game depends on the machine.
+  - **The tool:** `node tools/lookGame.mjs` (the build), then through the heavy queue
+    `node tools/profileMission.mjs [--size 1920x1080] [--runs 1] [--seconds 60] [--settle 10] [--preset N] [--out <prefix>] [--no-gpu]`.
+    Headless on the GPU, uncapped. A run: 10 s of the game to settle, then 60 s timed (the view's frame log); it prints
+    the median, p95, p99 and worst frame, the frames over 16.6 ms, the vehicles and the draw calls, then the GPU's mean
+    from one more load with the renderer's timestamps on, and writes `<prefix>-<size>.json` and a picture a run. One
+    run with its GPU load is about 3.5 minutes: one heavy-queue job a run.
+  - **A stress scene, never play.** Its numbers say whether a change made the picture cheaper or dearer. Never quote
+    them as a player's frame time, and never hold them against the 16.6 ms budget (that is for play).
+  - **Its first figures** (the tower's RTX 5080, 1920x1080 at DPR 1, the full look, headless and uncapped, main
+    711b5444, 2026-12-10; a stress scene, never play), two runs: median 6.2 and 6.0 ms, p95 8.9 and 8.8, p99 13.1 and
+    12.1, worst 112 and 114 (the same game time both runs, 36 s; then 67 and 79 ms at 35.5 s, and 37 to 39 ms at 45.1 and 54.6 s in both: something built
+    inside a frame, not yet looked into), 31 and 33 frames over 16.6 ms of about 9,200; 192 to 248 vehicles, about 350
+    draw calls (most 554); the GPU's timestamps 2.3 ms mean. The picture: `docs/shots/profile-mission/`.
+  - **Traps:** the GPU's figure is the timestamps' (they miss most of the world pass's shading, see G5 below: use it
+    to compare, not as the frame's cost); a type's vehicles past 400 are not drawn (`lookUnits.ts MAX_UNITS`; the T-72s
+    reach it after about 4 minutes, so keep a run inside the first 3); compare runs on one machine with nothing else
+    on the card; change the mission's data and every earlier figure is void (say so in the PR that does).
 - **Tools on a local branch** (`sdg-table`, 1f94e1f, never pushed): `?logBuilds` (logs every pipeline built after
   Start) and a smoke start-profile. They're worth a tools-only PR when the next first-frame hunt needs them.
 
