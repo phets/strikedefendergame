@@ -154,6 +154,39 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     with `ours`, so they get the white cloth). Knocked out on its way, or the bulge gone, it cuts nothing; with no
     bulge it joins as any column. `FrontState.counters` holds the bulge of each such column still on its way. Its
     cue is `counter` (`to` the base's corner at the shoulder, `cut` the base) while the bulge stands, else a join.
+  - **Acts** (A3; a mission's `acts`, `mission.ts Act`): the first act is the mission's own `front` and `waves`;
+    each later one has its waves (`first` s after it begins) and may set the front's rules' numbers and our
+    platoons' schedule. An act ends at its `until.t` (game time); `front.ts changeAct` begins the next at once
+    (`FrontState.act`; `FrontSpec.acts[k].spec` is the front as that act reads it). All the waves are one list in
+    the table; the last act's rows repeat (`WavesSpec.loopFrom`, `waveRow`); an earlier act's waves end with it.
+    Only the last act's goal (the advance) wins. The picture reads `FrontView.act`: `{ n, of, goal, next? }`.
+    Platoons sent several at a time (`arrive.platoons`) join different stretches (`FrontTank.move`).
+  - **The counter-attack column, since A3's PR:** the bulge is the stretch of ours furthest past a neighbour (not
+    only our furthest-forward one); with none yet, the column keeps looking until it must leave its road; its cue
+    stays `counter` until it reaches the shoulder.
+  - **`front-3`** (`?mission=front-3`, `src/missions/front/m3.json`): FARM as "hold, then advance" on front-1's
+    strip: even lines, pincers by the east road and the north track; at 2:00 our reserve (two platoons of four)
+    drives in and act 2 begins, with a counter-attack column among its waves. Its own `fire.damage` (4) and
+    `join` (`choose` 800 so a column's arrow shows as it comes in, `leave` 60).
+  - **The meeting (A5, `src/rules/frontMeet.ts`; a mission's front `meeting: true`):** no line at the start
+    (`FrontState.isForming`; both sides' `each` 0). Both sides drive in by road; when one of ours and one of theirs,
+    both on their roads, are within `fire.range`, the line forms across every stretch, the pair's middle halfway
+    between the two lines, and the two columns fan out (each tank to the stretch with the fewest of its side, the
+    nearest of equals). After that the front is as any other. Before it: no stretch moves, nobody fires, nothing is
+    won, the front wears no hold (a column that drove into the post unopposed would, as in any mission), and
+    `frontViewOf` is empty (`held: []`, `stretches: []`) with `meeting: { ours, theirs }`, the two heads.
+  - **`front-4`** (`?mission=front-4`, `src/missions/front/m4.json`): CROSSROADS as a meeting, on the fields south-east
+    of Geisa along the main road (the original's post-to-south road is town and forest): four stretches of 190 m, from the
+    main road east to the wood (stretch 0 is the east one: the advance goes south). The enemy comes
+    by the south road only (the crossroads south of the patch is not joined in the road graph, so no second road).
+    A mission may set its own `waves.pace` (front-4: the first column at its whole speed).
+  - **The meeting reads from its first second** (front-4): both columns start along their roads (`waves.ahead`, the
+    first wave's lead so far along its road when it comes; `ours.arrive.ahead`), so both are on the opening picture,
+    which frames the two heads and the ground between; `closingCuesOf(s, side)` (`frontMeet.ts`) is each closing
+    column's cue, a `join` from its head to where its line would stand if the line formed between the heads now
+    (the battle's marks draw the enemy's; ours waits for the arrows' green). Once the line forms the tanks fan out
+    at `move.fan.speed` for `move.fan.for` s (`FrontState.formedAt`; front-4: 28 m/s for 30 s; both head starts 600 m, the line forms near 0:39), so every stretch
+    has one of each side in its place within 30 s.
   - **Every arriving column's cue** is `columnCuesOf` (`frontArrive.ts`), in the marks' `ColumnCue` shape
     (`src/ui/columnCues.ts`): `battleMarks.ts` hands it over whole.
   - **A joining tank keeps to its road past a house:** it leaves `join.leave` m short of its line, or, while one
@@ -166,5 +199,19 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     touchy: a small change in what the stand-in knocks out can turn a win into a loss.
   - **Not done:** a bot for the front (the plan's `fronter`) and its table; the numbers are from a rules-only
     stand-in, not from play.
+- **The moving front's tanks stand and move like tanks** (the owner, 2026-12-10: "not a parade"; the try-out missions
+  `front-1` to `front-4`):
+  - A stretch's line (`FrontState.line`) is still the rules' own: the count rule moves it, and the win, the loss and
+    the line's reactions read it. The tanks keep near it by themselves.
+  - `src/rules/frontGround.ts`: the strip in cells, each one's worth to stand on and cost to drive over, from the
+    area's land classes and the battle's buildings; `wayOn`, a tank's way over them (never water or a house).
+  - `src/rules/frontSpots.ts`: a crew's own place (ground, own taste, room from its neighbours, its lane).
+  - `src/rules/frontBound.ts`: the bounds (at most `bound.movers` of a stretch at once while the enemy faces it),
+    each tank's own delay, speed and way; backing when it falls back; a knocked-out tank's gap partly closed.
+  - Numbers: `frontRules.spots`, `bound`, `stagger` (src/balance.json). No dice: `noise(key, a, b)` of the tank's id
+    and the battle's seed.
+  - **Traps:** the land classes are 30 m cells (no hedges in the data); a table without the patch's buildings plays a
+    different battle (the pace test passes them, as the page does); `Vehicle.across`/`depth` are where a tank
+    stands, or where it is bound for while it has a `path`.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.

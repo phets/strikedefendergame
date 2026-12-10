@@ -28,22 +28,68 @@ function checkMissionWaves(out: Problems, v: unknown, entries: ReadonlySet<strin
   if (!w) return;
   checkNumber(out, 'waves.first', w.first, 0);
   checkNumber(out, 'waves.every', w.every, Number.MIN_VALUE);
-  for (const k of ['bonus', 'bonusGrowth', 'early']) checkNumber(out, `waves.${k}`, w[k], 0, Infinity, true);
+  for (const k of ['bonus', 'bonusGrowth', 'early', 'ahead']) checkNumber(out, `waves.${k}`, w[k], 0, Infinity, true);
   checkNumber(out, 'waves.growthEvery', w.growthEvery, 1, Infinity, true);
+  const pace = checkObject(out, 'waves.pace', w.pace, true);
+  if (pace) { checkNumber(out, 'waves.pace.start', pace.start, Number.MIN_VALUE, 1); checkNumber(out, 'waves.pace.waves', pace.waves, 1); }
   checkArray(out, 'waves.growth', w.growth, true).forEach((t, k) => checkString(out, `waves.growth[${k}]`, t));
-  const list = checkArray(out, 'waves.list', w.list);
-  if (Array.isArray(w.list) && !list.length) out.push('waves.list: at least one wave');
+  checkWaveRows(out, 'waves.list', w.list, entries, positions);
+}
+
+/** Notes the problems of a list of waves (`v`, at `path`: a mission's, or one of its acts'), each coming in at one of
+ * `entries` and driving to one of `positions` (the main one when it names none). */
+function checkWaveRows(out: Problems, path: string, v: unknown, entries: ReadonlySet<string>, positions: ReadonlySet<string>): void {
+  const list = checkArray(out, path, v);
+  if (Array.isArray(v) && !list.length) out.push(`${path}: at least one wave`);
   list.forEach((q, k) => {
-    const wave = checkObject(out, `waves.list[${k}]`, q);
+    const wave = checkObject(out, `${path}[${k}]`, q);
     if (!wave) return;
-    checkString(out, `waves.list[${k}].entry`, wave.entry, [...entries]);
-    checkString(out, `waves.list[${k}].to`, wave.to, [...positions], true);
-    for (const flag of ['with', 'counter']) if (wave[flag] !== undefined && typeof wave[flag] !== 'boolean') out.push(`waves.list[${k}].${flag}: not true or false`);
-    if (wave.with === true && k === 0) out.push('waves.list[0].with: the first wave has none before it');
-    const mix = checkArray(out, `waves.list[${k}].mix`, wave.mix);
-    mix.forEach((t, n) => checkString(out, `waves.list[${k}].mix[${n}]`, t));
-    if (Array.isArray(wave.mix) && !mix.length) out.push(`waves.list[${k}].mix: at least one vehicle`);
-    checkNumber(out, `waves.list[${k}].before`, wave.before, 0, Infinity, true);
+    checkString(out, `${path}[${k}].entry`, wave.entry, [...entries]);
+    checkString(out, `${path}[${k}].to`, wave.to, [...positions], true);
+    for (const flag of ['with', 'counter']) if (wave[flag] !== undefined && typeof wave[flag] !== 'boolean') out.push(`${path}[${k}].${flag}: not true or false`);
+    if (wave.with === true && k === 0) out.push(`${path}[0].with: the first wave has none before it`);
+    const mix = checkArray(out, `${path}[${k}].mix`, wave.mix);
+    mix.forEach((t, n) => checkString(out, `${path}[${k}].mix[${n}]`, t));
+    if (Array.isArray(wave.mix) && !mix.length) out.push(`${path}[${k}].mix: at least one vehicle`);
+    checkNumber(out, `${path}[${k}].before`, wave.before, 0, Infinity, true);
+  });
+}
+
+/** Notes the problems of our platoons' schedule `v` at `path` (optional; src/rules/frontFrame.ts PlatoonPlan). */
+function checkPlatoons(out: Problems, path: string, v: unknown): void {
+  const arrive = checkObject(out, path, v, true);
+  if (!arrive) return;
+  checkNumber(out, `${path}.first`, arrive.first, 0);
+  checkNumber(out, `${path}.every`, arrive.every, Number.MIN_VALUE);
+  checkNumber(out, `${path}.tanks`, arrive.tanks, 1);
+  checkNumber(out, `${path}.ahead`, arrive.ahead, 0, Infinity, true);
+  checkNumber(out, `${path}.platoons`, arrive.platoons, 1, Infinity, true);
+}
+
+/** Notes the problems of a front mission's acts (`v`, optional; src/rules/mission.ts Act): two or more, only in a
+ * front mission; each one's goal; every act but the last ends at a time, each later than the one before; the last
+ * one's goal is the advance (the only goal that wins); the first is the mission's own front and waves, each later one
+ * has its waves (its rules' numbers are checked with the table's, src/rules/spec.ts). */
+function checkMissionActs(out: Problems, m: Record<string, unknown>, entries: ReadonlySet<string>, positions: ReadonlySet<string>): void {
+  if (m.acts === undefined) return;
+  const acts = checkArray(out, 'acts', m.acts);
+  if (!m.front) out.push('acts: only a front mission has acts');
+  if (acts.length < 2) out.push('acts: two acts or more');
+  let before = 0;
+  acts.forEach((v, k) => {
+    const act = checkObject(out, `acts[${k}]`, v), isLast = k === acts.length - 1;
+    if (!act) return;
+    checkString(out, `acts[${k}].goal`, act.goal, isLast ? ['advance'] : ['hold', 'advance']);
+    const until = checkObject(out, `acts[${k}].until`, act.until, isLast);
+    if (until && isLast) out.push(`acts[${k}].until: the last act has no end`);
+    else if (until && checkNumber(out, `acts[${k}].until.t`, until.t, before + Number.MIN_VALUE)) before = Number(until.t);
+    if (!k) { for (const own of ['front', 'arrive', 'waves']) if (act[own] !== undefined) out.push(`acts[0].${own}: the first act is the mission's own front and waves`); return; }
+    checkObject(out, `acts[${k}].front`, act.front, true);
+    checkPlatoons(out, `acts[${k}].arrive`, act.arrive);
+    const waves = checkObject(out, `acts[${k}].waves`, act.waves);
+    if (!waves) return;
+    checkNumber(out, `acts[${k}].waves.first`, waves.first, 0);
+    checkWaveRows(out, `acts[${k}].waves.list`, waves.list, entries, positions);
   });
 }
 
@@ -99,13 +145,8 @@ function checkMissionFront(out: Problems, v: unknown): void {
   for (const k of ['from', 'to']) checkPoint(out, `front.${k}`, f[k]);
   checkNumber(out, 'front.stretches', f.stretches, 1);
   checkNumber(out, 'front.width', f.width, Number.MIN_VALUE);
-  const arrive = checkObject(out, 'front.ours.arrive', fieldsOf(f.ours)?.arrive, true), n = Number(f.stretches);
-  if (arrive) {
-    checkNumber(out, 'front.ours.arrive.first', arrive.first, 0);
-    checkNumber(out, 'front.ours.arrive.every', arrive.every, Number.MIN_VALUE);
-    checkNumber(out, 'front.ours.arrive.tanks', arrive.tanks, 1);
-    checkNumber(out, 'front.ours.arrive.ahead', arrive.ahead, 0, Infinity, true);
-  }
+  const n = Number(f.stretches);
+  checkPlatoons(out, 'front.ours.arrive', fieldsOf(f.ours)?.arrive);
   for (const side of ['ours', 'theirs'] as const) {
     const line = checkObject(out, `front.${side}`, f[side]);
     if (!line) continue;
@@ -116,6 +157,13 @@ function checkMissionFront(out: Problems, v: unknown): void {
   }
   const entry = fieldsOf(f.ours)?.entry;
   if (entry !== undefined) checkPoint(out, 'front.ours.entry', entry);
+  // (A meeting, src/rules/frontMeet.ts: both lines start empty, and our platoons must come or no line ever forms.)
+  if (f.meeting !== undefined && f.meeting !== true) out.push('front.meeting: true or absent');
+  if (f.meeting === true) {
+    for (const side of ['ours', 'theirs'] as const) if (fieldsOf(f[side])?.each !== 0) out.push(`front.${side}.each: 0 in a meeting (there is no line at the start)`);
+    if (fieldsOf(f.ours)?.arrive === undefined) out.push('front.ours.arrive: a meeting needs our platoons');
+    if (fieldsOf(f.theirs)?.with !== undefined) out.push('front.theirs.with: none in a meeting (the enemy has no line at the start)');
+  }
   checkArray(out, 'front.theirs.with', fieldsOf(f.theirs)?.with, true).forEach((w, k) => {
     const row = checkObject(out, `front.theirs.with[${k}]`, w);
     if (!row) return;
@@ -135,7 +183,9 @@ export function loadMission(json: unknown, path: string): Mission {
   if (m.position !== undefined) checkPosition(out, 'position', m.position, true);
   const positions = checkArray(out, 'positions', m.positions, true);
   positions.forEach((p, k) => { checkPosition(out, `positions[${k}]`, p); checkString(out, `positions[${k}].id`, fieldsOf(p)?.id); });
-  checkMissionWaves(out, m.waves, entries, new Set(positions.map(p => String(fieldsOf(p)?.id))));
+  const positionIds = new Set(positions.map(p => String(fieldsOf(p)?.id)));
+  checkMissionWaves(out, m.waves, entries, positionIds);
+  checkMissionActs(out, m, entries, positionIds);
   checkConditions(out, m.stars);
   checkMissionPurse(out, m);
   checkMissionDam(out, m.dam, entries);

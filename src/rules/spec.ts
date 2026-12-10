@@ -72,12 +72,18 @@ export interface VehicleType { hp: number; reward?: number; aa?: AaSpec; ground?
  * first wave drives at `pace.start` of the column's speed, building to the whole of it over `pace.waves` waves (a
  * newcomer finds his feet before the pace is full). */
 export interface WavesSpec { first: number; every: number; before?: number[]; mixes: string[][];
+  /** How far along its road the first wave's lead starts, m (already on its way when it comes, as our platoons'
+   * `arrive.ahead`: a meeting's enemy column on the picture from the first seconds); 0 when absent. */
+  ahead?: number;
   /** The waves sent together with the one before them, on their own roads at once (a front mission's pincers,
    * src/rules/frontArrive.ts moveOf): one a mix; past the list it repeats where the waves have no end. */
   together?: boolean[];
   /** The waves that are counter-attack columns (a front mission's, src/rules/frontArrive.ts): one a mix, repeating as
    * `together`. */
-  counter?: boolean[]; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number };
+  counter?: boolean[];
+  /** A mission in acts: the first row of its last act's waves; past the list, the rows from there repeat (waveRow).
+   * Absent: past the list the last mix comes again, on the list's roads in turn. */
+  loopFrom?: number; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number };
   /** Past the last mix, the growth is added once every this many waves (1 when absent: every wave). */
   growthEvery?: number;
   /** The most waves sent (a mission's: its list), none after; every wave sent, the next column is never due. Absent:
@@ -299,6 +305,8 @@ function checkFrontRules(out: Problems, v: unknown): void {
     checkNumber(out, 'frontRules.move.step', move.step, 0);
     for (const k of ['max', 'free', 'join']) checkNumber(out, `frontRules.move.${k}`, move[k], Number.MIN_VALUE);
     checkNumber(out, 'frontRules.move.forest', move.forest, 0, 1);
+    const fan = checkObject(out, 'frontRules.move.fan', move.fan, true);
+    if (fan) { checkNumber(out, 'frontRules.move.fan.speed', fan.speed, Number.MIN_VALUE); checkNumber(out, 'frontRules.move.fan.for', fan.for, 0); }
   }
   if (join) for (const k of ['choose', 'leave']) checkNumber(out, `frontRules.join.${k}`, join[k], 0);
   const shape = checkObject(out, 'frontRules.shape', f.shape);
@@ -306,6 +314,30 @@ function checkFrontRules(out: Problems, v: unknown): void {
     for (const k of ['flank', 'wait', 'behind']) checkNumber(out, `frontRules.shape.${k}`, shape[k], 0);
     checkNumber(out, 'frontRules.shape.hurry', shape.hurry, 1);
     checkNumber(out, 'frontRules.shape.back', shape.back, 0, 1);
+  }
+  checkFrontOrganic(out, f);
+}
+
+/** Notes the problems of the front's rules' numbers for where a tank stands, how it moves and what is spread in time
+ * (`f`, the table's `frontRules`: its `spots`, `bound` and `stagger`; src/rules/frontFrame.ts). */
+function checkFrontOrganic(out: Problems, f: Record<string, unknown>): void {
+  const spots = checkObject(out, 'frontRules.spots', f.spots), bound = checkObject(out, 'frontRules.bound', f.bound), stagger = checkObject(out, 'frontRules.stagger', f.stagger);
+  if (spots) {
+    for (const k of ['cell', 'step', 'apart', 'shift', 'seek']) checkNumber(out, `frontRules.spots.${k}`, spots[k], Number.MIN_VALUE);
+    for (const k of ['fwd', 'back', 'taste', 'spread', 'pull', 'far']) checkNumber(out, `frontRules.spots.${k}`, spots[k], 0);
+    const worth = checkObject(out, 'frontRules.spots.worth', spots.worth);
+    if (worth) for (const k of ['edge', 'house', 'wood', 'open']) checkNumber(out, `frontRules.spots.worth.${k}`, worth[k], -Infinity);
+  }
+  if (bound) {
+    for (const k of ['movers', 'wood']) checkNumber(out, `frontRules.bound.${k}`, bound[k], 1);
+    for (const k of ['delay', 'wander', 'reverseDeg']) checkNumber(out, `frontRules.bound.${k}`, bound[k], 0);
+    checkNumber(out, 'frontRules.bound.turn', bound.turn, Number.MIN_VALUE);
+    for (const k of ['reverse', 'close']) checkNumber(out, `frontRules.bound.${k}`, bound[k], 0, 1);
+    for (const k of ['speed', 'closeAfter']) checkArray(out, `frontRules.bound.${k}`, bound[k]).forEach((v, n) => checkNumber(out, `frontRules.bound.${k}[${n}]`, v, 0));
+  }
+  if (stagger) {
+    checkNumber(out, 'frontRules.stagger.reload', stagger.reload, 0, 0.9);
+    for (const k of ['peel', 'fan']) checkNumber(out, `frontRules.stagger.${k}`, stagger[k], 0);
   }
 }
 

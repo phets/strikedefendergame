@@ -1,15 +1,20 @@
 /**
  * The moving front's arrivals (a video game's rules; src/rules/front.ts, "The arrivals"): our platoons sent on the
- * mission's schedule, the stretch an arriving group chooses, the free place a tank takes in its line, and each
- * arriving column's cue for the picture (`columnCuesOf`). Pure.
+ * mission's schedule, the stretch an arriving group chooses, where each tank leaves its road, and each arriving
+ * column's cue for the picture (`columnCuesOf`). A tank off its road takes a place of its own in its line and drives
+ * to it by its own way (src/rules/frontBound.ts joinLine). A column's vehicles peel off one after another, each at a
+ * place of its own along the road (`stagger.peel` m sooner or later than `join.leave`). Pure.
  *
  * - **Pincers** (the build plan 2's A2): waves sent together (a mission's wave `with`, src/rules/state.ts isTogether)
  *   are one move, each column on its own road. A column chooses as any does, but never the stretch another column of
  *   its move has chosen (while another is open), so one move feeds different stretches.
  * - **The counter-attack column** (A4; a mission's wave `counter`, src/rules/state.ts isCounter) chooses the shoulder
- *   of our bulge: the stretch beside our furthest-forward stretch, on the side where our line is furthest behind,
- *   when that is `shape.flank` m or more behind; it joins the enemy's line there, and what it then does to the bulge
- *   is src/rules/front.ts cutBulges. With no such bulge it chooses and joins as any column.
+ *   of our bulge: of our stretches, the one that stands furthest past a neighbour's line, `shape.flank` m or more,
+ *   and that neighbour is the shoulder; it joins the enemy's line there, and what it then does to the bulge
+ *   is src/rules/front.ts cutBulges. With no such bulge it keeps looking while it drives, and where it must leave
+ *   its road it joins as any column.
+ * - **Our platoons sent several at a time** (a schedule's `platoons`) are one move likewise: each joins a stretch
+ *   the others of its move have not joined, while another is open.
  * - **The choice counts the columns on their way:** a stretch already chosen by a column still on its road counts
  *   that column's tanks as on it; of equal stretches a pincer's column takes the one nearest it, any column then
  *   the lower.
@@ -23,15 +28,15 @@ import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph'
 import type { Balance } from './spec';
 import { isCounter, isTogether, type Battle } from './state';
 import type { FrontState } from './front';
-import { depthOf, frameOf, isWaterAt, leftOf, pointOf, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
+import { depthOf, frameOf, isWaterAt, leftOf, pointOf, theirDepth, type Frame, type FrontSpec } from './frontFrame';
+import { joinLine } from './frontBound';
+import { keyOf, noise } from './frontGround';
 
-/** A line's places for the tanks that join it: how many across a stretch, how far apart its rows stand, m, how many
- * rows, and how near another tank's place a place counts as taken, m. */
-const PLACES = { across: 6, rowM: 40, rows: 3, takenM: 30 } as const;
+export { theirDepth } from './frontFrame';
 
-/** How far along the axis an enemy tank of stretch `k` stands, `behind` m behind its line: a gap beyond ours, the far
- * edge at most. */
-export const theirDepth = (f: FrontSpec, q: Frame, front: FrontState, k: number, behind: number): number => Math.min(q.length, front.line[k]! + f.theirs.gap + behind);
+/** How far short of its line the tank `id` leaves its road, m: `join.leave`, sooner or later by its own share of
+ * `stagger.peel` (a column's vehicles peel off at different places). */
+const leaveOf = (f: FrontSpec, front: FrontState, id: string): number => f.join.leave + f.stagger.peel * (2 * noise(keyOf(front.seed, id), 11, 13) - 1);
 
 /** The stretch an arriving group joins: where its side is pushed back furthest (`sign` 1: ours, the least line; -1:
  * the enemy's, the greatest), of those within a metre the one with the fewest of its side's tanks on it (`on`), then
@@ -50,21 +55,20 @@ function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: re
   return best < 0 && skip ? weakest(f, q, front, sign, on, near) : Math.max(0, best);
 }
 
-/** The bulge of ours a counter-attack column drives at, and its shoulder (written into SHOULDER; false with none): our
- * furthest-forward stretch with a running tank of ours on it (`oursOn`; the lower of equals), and the stretch beside
- * it where our line is furthest behind, `shape.flank` m or more (the lower of equals; never one closed by water where
- * the enemy's line stands). */
+/** The bulge of ours a counter-attack column drives at, and its shoulder (written into SHOULDER; false with none): of
+ * our stretches with a running tank of ours on them (`oursOn`), the one whose line stands furthest past a neighbour's,
+ * `shape.flank` m or more, and that neighbour (the lower of equals; never a neighbour closed by water where the
+ * enemy's line stands). */
 function findShoulder(f: FrontSpec, q: Frame, front: FrontState, oursOn: readonly number[]): boolean {
-  let bulge = -1;
-  for (let k = 0; k < f.stretches; k++) if (oursOn[k]! > 0 && (bulge < 0 || front.line[k]! > front.line[bulge]!)) bulge = k;
-  let shoulder = -1;
-  for (let j = bulge - 1; bulge >= 0 && j <= bulge + 1; j += 2) {
-    if (j < 0 || j >= f.stretches || isWaterAt(f, j, theirDepth(f, q, front, j, 0)) || front.line[bulge]! - front.line[j]! < f.shape.flank) continue;
-    if (shoulder < 0 || front.line[j]! < front.line[shoulder]!) shoulder = j;
+  let most = f.shape.flank - 1e-9;
+  SHOULDER.at = -1;
+  for (let k = 0; k < f.stretches; k++) for (let j = k - 1; oursOn[k]! > 0 && j <= k + 1; j += 2) {
+    if (j < 0 || j >= f.stretches || front.line[k]! - front.line[j]! <= most || isWaterAt(f, j, theirDepth(f, q, front, j, 0))) continue;
+    most = front.line[k]! - front.line[j]!;
+    SHOULDER.bulge = k;
+    SHOULDER.at = j;
   }
-  SHOULDER.bulge = bulge;
-  SHOULDER.at = shoulder;
-  return shoulder >= 0;
+  return SHOULDER.at >= 0;
 }
 
 /** findShoulder's answer. */
@@ -106,23 +110,15 @@ function takenBy(s: Battle, front: FrontState, n: number): number {
   return bits;
 }
 
-/** A free place in a stretch's line for a tank that joins it: of the line's rows from the front, the first with a
- * place no running tank of `taken` (each one's across and behind, m) stands near, and in it the place furthest from
- * them (the leftmost of equals); the last row's when every row is full. */
-function freePlace(f: FrontPlan, k: number, taken: readonly { across?: number; behind?: number }[]): { across: number; behind: number } {
-  let across = 0, behind = 0;
-  for (let row = 0; row < PLACES.rows; row++) {
-    let room = -1;
-    behind = row * PLACES.rowM;
-    for (let i = 0; i < PLACES.across; i++) {
-      const at = leftOf(f, k) + ((i + 0.5) * f.width) / PLACES.across;
-      let near = Infinity;
-      for (const t of taken) if ((t.behind ?? 0) === behind) near = Math.min(near, Math.abs((t.across ?? 0) - at));
-      if (near > room) { room = near; across = at; }
-    }
-    if (room >= PLACES.takenM) break;
+/** The stretches the other platoons of the move `move` (sent together: FrontTank `move`) have joined, a bit a
+ * stretch; `key` is the asking platoon's own. */
+function takenByOurs(front: FrontState, move: number, key: string): number {
+  let bits = 0;
+  for (const t of front.ours) {
+    if (t.move !== move || t.stretch < 0) continue;
+    if (`p${t.id.slice(1, t.id.indexOf('-'))}` !== key) bits |= 1 << t.stretch;
   }
-  return { across, behind };
+  return bits;
 }
 
 /** Our platoons' own road on the roads `g`, for table `b`'s front: from its `ours.entry` (snapped to the nearest road
@@ -138,7 +134,7 @@ export function ourRoadOf(g: RoadGraph, b: Pick<Balance, 'front' | 'entries'>): 
 /** Where one of our platoons' tanks is, `along` m along our road, and its heading there (rad): on our own road
  * (`f.road`) when the mission gives one, else on the enemy's first route driven the other way, from the position to
  * the front. Written into ON_ROAD. */
-function onOurRoad(f: FrontSpec, first: Route, along: number): typeof ON_ROAD {
+export function onOurRoad(f: FrontSpec, first: Route, along: number): typeof ON_ROAD {
   const p = f.road ? placeAlong(f.road, along) : placeAlong(first, first.length - along);
   ON_ROAD.x = p.x;
   ON_ROAD.y = p.y;
@@ -149,14 +145,17 @@ function onOurRoad(f: FrontSpec, first: Route, along: number): typeof ON_ROAD {
 /** onOurRoad's answer (one object, written again for each tank). */
 const ON_ROAD = { x: 0, y: 0, heading: 0 };
 
-/** Our next platoon sent when it is due (the mission's schedule): its tanks on our road (onOurRoad), one behind the
- * other, the first at its start. */
+/** Our next platoons sent when they are due (the schedule of the mission, or of its act: `f`): their tanks on our road
+ * (onOurRoad), one behind the other, the first at its start. */
 export function sendPlatoon(s: Battle, b: Balance, f: FrontSpec, front: FrontState): void {
   const a = f.ours.arrive, road = s.routes[0];
   if (!a || !road || s.time < front.nextPlatoon) return;
   const p = onOurRoad(f, road, 0), hp = b.types[f.ours.type]?.hp ?? 100;
-  for (let j = 0; j < a.tanks; j++) front.ours.push({ id: `p${front.platoons}-${j}`, x: p.x, y: p.y, heading: p.heading, hp, reloadAt: 0, stretch: -1, across: 0, behind: 0, isMoving: true, hurtByOwn: false, along: (a.ahead ?? 0) - j * b.column.gap });
-  front.platoons++;
+  const many = a.platoons ?? 1, move = many > 1 ? { move: front.platoons } : {};
+  for (let n = 0; n < many; n++) {
+    for (let j = 0; j < a.tanks; j++) front.ours.push({ id: `p${front.platoons}-${j}`, x: p.x, y: p.y, heading: p.heading, hp, reloadAt: 0, stretch: -1, across: 0, behind: 0, isMoving: true, hurtByOwn: false, along: (a.ahead ?? 0) - (n * a.tanks + j) * b.column.gap, ...move });
+    front.platoons++;
+  }
   front.nextPlatoon += a.every;
 }
 
@@ -182,15 +181,17 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     const p = placeAlong(s.routes[v.route]!, v.along), depth = depthOf(f, q, p.x, p.y), key = `e${v.wave}`;
     let k = front.joins[key];
     if (k === undefined) {
-      const isAimed = !!s.cfg.waves && isCounter(s.cfg.waves, v.wave) && findShoulder(f, q, front, oursOn);
+      const isSeeking = !!s.cfg.waves && isCounter(s.cfg.waves, v.wave), isAimed = isSeeking && findShoulder(f, q, front, oursOn);
       const to = isAimed ? SHOULDER.at : weakest(f, q, front, -1, countChosen(s, front, theirsOn), isPincer(s, v.wave) ? p : undefined, takenBy(s, front, v.wave));
-      if (depth > theirDepth(f, q, front, to, 0) + f.join.choose) continue;
+      // (A counter-attack column with no bulge to drive at yet keeps looking until it must leave its road.)
+      if (depth > theirDepth(f, q, front, to, 0) + (isSeeking && !isAimed ? f.join.leave : f.join.choose)) continue;
       k = front.joins[key] = to;
       if (isAimed) (front.counters ??= {})[key] = SHOULDER.bulge;
     }
-    const line = theirDepth(f, q, front, k, 0);
-    if (depth > line + f.join.leave || (depth > line - f.join.leave && isHouseBetween(b, f, q, p.x, p.y, line, k))) continue;
-    Object.assign(v, freePlace(f, k, s.vehicles.filter(w => w.hp > 0 && w.stretch === k)), { at: { x: p.x, y: p.y }, stretch: k, facing: p.heading, isMoving: true, reloadAt: s.time });
+    const line = theirDepth(f, q, front, k, 0), leave = leaveOf(f, front, v.id);
+    if (depth > line + leave || (depth > line - leave && isHouseBetween(b, f, q, p.x, p.y, line, k))) continue;
+    Object.assign(v, { at: { x: p.x, y: p.y }, facing: p.heading, isMoving: true, reloadAt: s.time });
+    joinLine(s, b, f, q, front, v, v.at!, k, false);
     theirsOn[k]!++;
   }
   const road = s.routes[0];
@@ -203,11 +204,12 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     t.x = p.x;
     t.y = p.y;
     t.heading = p.heading;
-    const k = front.joins[key] ?? weakest(f, q, front, 1, oursOn);
-    const line = front.line[k]!, isShort = depth < line - f.join.leave || (depth < line + f.join.leave && isHouseBetween(b, f, q, p.x, p.y, line, k));
+    const k = front.joins[key] ?? weakest(f, q, front, 1, oursOn, undefined, t.move === undefined ? 0 : takenByOurs(front, t.move, key));
+    const line = front.line[k]!, leave = leaveOf(f, front, t.id), isShort = depth < line - leave || (depth < line + leave && isHouseBetween(b, f, q, p.x, p.y, line, k));
     if (isShort && t.along < (f.road ?? road).length) continue;
     front.joins[key] = k;
-    Object.assign(t, freePlace(f, k, front.ours.filter(w => w.hp > 0 && w.stretch === k)), { stretch: k, along: undefined, reloadAt: s.time });
+    Object.assign(t, { along: undefined, reloadAt: s.time });
+    joinLine(s, b, f, q, front, t, t, k, true);
     oursOn[k]!++;
   }
 }
@@ -223,16 +225,16 @@ export function turnOf(s: Battle, wave: number): XY | null {
  * a column sent alone; `pincer`: one of a move's), its lead vehicle's place and heading on its road (rad, clockwise
  * from north), where it turns to (`to`: the middle of the enemy's line of the stretch it has chosen), that stretch,
  * and a pincer's move (`move`: the same on every column of one move). A counter-attack column's, while the bulge it
- * drives at still stands (`counter`): `to` is its aim, the corner where the bulge's base meets the shoulder it joins,
+ * drives at is its aim (`counter`, until it reaches the shoulder): `to` is its aim, the corner where the bulge's base meets the shoulder it joins,
  * and `cut` the base it would cut, from the bulge's other corner to that one. */
 interface ColumnCue { kind: 'join' | 'pincer' | 'counter'; from: XY; heading: number; to: XY; stretch: number; move?: string; cut?: readonly [XY, XY] }
 
 /** The base of the bulge the counter-attack column `key` drives at, from its far corner to the corner at the column's
  * shoulder (each where the bulge's side meets our line beside it; the far side's at the shoulder's depth where the
- * strip ends); null for any other column, and once the bulge stands less than `shape.flank` m past the shoulder. */
+ * strip ends); null for any other column. */
 function cutOf(s: Battle, key: string): [XY, XY] | null {
   const f = s.cfg.front, front = s.front, bulge = front?.counters?.[key], shoulder = front?.joins[key];
-  if (!f || !front || bulge === undefined || shoulder === undefined || front.line[bulge]! - front.line[shoulder]! < f.shape.flank) return null;
+  if (!f || !front || bulge === undefined || shoulder === undefined) return null;
   const near = front.line[shoulder]!, other = 2 * bulge - shoulder, far = other >= 0 && other < f.stretches ? Math.min(front.line[other]!, front.line[bulge]!) : near;
   const left = leftOf(f, bulge), right = left + f.width;
   return [pointOf(f, far, shoulder < bulge ? right : left), pointOf(f, near, shoulder < bulge ? left : right)];

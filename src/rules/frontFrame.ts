@@ -9,6 +9,8 @@
 import type { XY } from './pattern';
 import type { Route } from './road';
 import { LAND } from '../area/area';
+import type { FrontGround } from './frontGround';
+import type { FrontState } from './front';
 
 /** The front's rules' numbers (src/balance.json `frontRules`; a mission's `front` may set its own): how far a
  * standing tank keeps from a road's middle and a house's wall at the start, m; a tank's fire at the line (its reach,
@@ -18,15 +20,37 @@ import { LAND } from '../area/area';
  * its line; the line's reactions to its shape (the module's note: how far past its neighbour a line is exposed and
  * flanks it, m; how far ahead of all its neighbours a stretch of ours waits, m; how far behind one it hurries, m, and
  * how many times as fast; the share of the most at which a flanked group falls back); and how near the far edge, m,
- * every stretch must be for the mission to be won. */
+ * every stretch must be for the mission to be won. A meeting may set `move.fan`: the speed off the road, m/s, of every
+ * tank on its way to its line for the first `for` s after the line forms (the two columns that met fanning out over
+ * every stretch; src/rules/frontMeet.ts); `join` when absent. Where a tank stands is `spots`, how it moves `bound`,
+ * and what is spread in time `stagger`. */
 export interface FrontRules {
   clear: number;
   fire: { range: number; damage: number; reload: number; standing: number };
-  move: { step: number; max: number; free: number; forest: number; join: number };
+  move: { step: number; max: number; free: number; forest: number; join: number; fan?: { speed: number; for: number } };
   join: { choose: number; leave: number };
   shape: { flank: number; wait: number; behind: number; hurry: number; back: number };
   won: number;
+  spots: SpotRules;
+  bound: BoundRules;
+  stagger: { reload: number; peel: number; fan: number };
 }
+
+/** Where a tank stands (src/rules/frontSpots.ts): the ground's cells' size, m, and the step between the places a
+ * crew weighs, m; how far apart two tanks' places are at the least, m; how far past its line (`fwd`, a quarter of the
+ * gap between the lines at most) and behind it (`back`) a place may be, m; how far across its stretch a tank looks
+ * for its next place, m; how near cover must be for an open field to be the worse place, m; what a place is worth by
+ * its ground (a wood's edge, beside a house, inside a wood, in the open with cover near); and the weights of a crew's
+ * own taste, of room from its neighbours, of keeping its lane, and of a short drive (a hundred metres of it). */
+interface SpotRules { cell: number; step: number; apart: number; fwd: number; back: number; shift: number; seek: number; worth: { edge: number; house: number; wood: number; open: number }; taste: number; spread: number; pull: number; far: number }
+
+/** How a line's tanks move (src/rules/frontBound.ts): how many of a stretch's tanks of one side bound at once at the
+ * most while the other side faces them; the longest a tank waits before it sets off, s; the least and the most of
+ * `move.join` a tank drives at (each its own); the share of that at which it backs, facing the enemy, and how far off
+ * the enemy's bearing its way must be for it to back, degrees; how fast it turns, rad/s; what a metre through a wood
+ * costs on its way against open ground's 1, and how much its own taste bends its way; the share of a knocked-out
+ * tank's gap each neighbour closes, and the least and the most it waits before it does, s. */
+interface BoundRules { movers: number; delay: number; speed: [number, number]; reverse: number; reverseDeg: number; turn: number; wood: number; wander: number; close: number; closeAfter: [number, number] }
 
 /** A front mission's own figures (its file's `front`): the strip's axis from the middle of our edge to the middle of
  * the far edge (m, the area's frame); how many stretches cut it across and each one's width, m; our line at the start
@@ -40,9 +64,23 @@ export interface FrontRules {
  * behind the enemy's line it stands, m, 0 in the line: its anti-aircraft guns, "some in the line, some behind it"). */
 export interface FrontPlan {
   from: [number, number]; to: [number, number]; stretches: number; width: number;
-  ours: { type: string; each: number | number[]; at: number | number[]; entry?: [number, number]; arrive?: { first: number; every: number; tanks: number; ahead?: number } };
+  /** A meeting (src/rules/frontMeet.ts): no line and no held ground until our platoons and the enemy's columns meet
+   * on their roads; the line forms where they do. Both lines then start empty (`each` 0), and `ours.at` is unread. */
+  meeting?: true;
+  ours: { type: string; each: number | number[]; at: number | number[]; entry?: [number, number]; arrive?: PlatoonPlan };
   theirs: { type: string; each: number | number[]; gap: number; with?: { type: string; stretch: number; behind: number }[] };
 }
+
+/** Our platoons' schedule: the first at `first` s (in an act after the first: so long after the act begins), then
+ * every `every` s; `platoons` at a time (1 when absent), each of `tanks` tanks, one behind the other on our road, the
+ * first starting `ahead` m along it (already on its way; 0 when absent). */
+export interface PlatoonPlan { first: number; every: number; tanks: number; ahead?: number; platoons?: number }
+
+/** One act of a front mission in acts, as the battle reads it (src/rules/mission.ts Act): its goal; the game time it
+ * ends at, s (absent in the last); the first row of its waves in the table's list, and how long after it begins its
+ * first wave comes, s; and the front as this act reads it (its own rules' numbers and platoons over the mission's;
+ * absent in the first act, which reads the mission's). */
+export interface FrontAct { goal: 'hold' | 'advance'; until?: number; wave: number; first?: number; spec?: FrontSpec }
 
 /** A line's figure on stretch `k`: `v` itself, or its `k`th when the mission gives one a stretch (0 past its end). */
 export const onStretch = (v: number | readonly number[], k: number): number => (typeof v === 'number' ? v : v[k] ?? 0);
@@ -56,6 +94,11 @@ export interface FrontSpec extends FrontPlan, FrontRules {
   /** Our platoons' own road, from the mission's `ours.entry` toward the enemy's first entry: made once from the
    * area's roads at the battle's start (src/rules/frontArrive.ts ourRoadOf), never from the file. */
   road?: Route;
+  /** The strip's ground in cells, as the crews read it (src/rules/frontGround.ts): made once from the area's land and
+   * the battle's buildings at the battle's start, never from the file. */
+  ground?: FrontGround;
+  /** A mission in acts: its acts in order (src/rules/front.ts changeAct). Never in an act's own `spec`. */
+  acts?: FrontAct[];
 }
 
 /** How far apart along a stretch its land is read, m. */
@@ -89,6 +132,13 @@ export function pointOf(f: FrontPlan, depth: number, across: number): XY {
 
 /** How far along the strip's axis the point (x, y) is, m. */
 export const depthOf = (f: FrontPlan, q: Frame, x: number, y: number): number => (x - f.from[0]) * q.ux + (y - f.from[1]) * q.uy;
+
+/** How far along the axis an enemy tank of stretch `k` stands, `behind` m behind its line: a gap beyond ours, the far
+ * edge at most. */
+export const theirDepth = (f: FrontSpec, q: Frame, front: FrontState, k: number, behind: number): number => Math.min(q.length, front.line[k]! + f.theirs.gap + behind);
+
+/** How far across the strip's axis (to the right of it) the point (x, y) is, m. */
+export const acrossOf = (f: FrontPlan, q: Frame, x: number, y: number): number => (x - f.from[0]) * q.rx + (y - f.from[1]) * q.ry;
 
 /** How far across the axis stretch `k`'s left end is, m (stretch 0 is the left of the advance). */
 export const leftOf = (f: FrontPlan, k: number): number => (k - f.stretches / 2) * f.width;

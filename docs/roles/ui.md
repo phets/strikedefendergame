@@ -37,6 +37,29 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-10): the front is drawn by the units' own zones
+
+The owner, with two sketches ("I want to see the frontline be defined by the actual units. Assume the circles'
+diameter is the firing range of a tank"): the stretch line, the held-ground tint and the line's run beyond the battle
+are gone (`frontRuns.ts` and the line's drawing in `frontMarks.ts`, which keeps the white cloths).
+
+- **A zone a side** (`src/ui/frontZones.ts` `zoneUnitsOf`, `zoneKeeper`; drawn by `src/render/marks/frontZones.ts`
+  `zonesOver`, in the marks' last pass under every mark): the ground within R of any of the side's live units, on its
+  line or still on its road; R is half `frontRules.fire.range` (140 m). Circles that overlap are one zone with one
+  outline; ours green, theirs red, a very light fill.
+- **The shared border:** where both sides reach, the ground is the nearer unit's side's; the two outlines run side by
+  side along the line of equal distance, each just inside its own zone.
+- **Live:** the field is worked out per pixel from the units' row (a texel a unit, 96 at most), so it follows them as
+  they drive; a unit that arrives has its circle grow, one knocked out or giving up has it shrink away, over 1.2 s.
+- **Ground sense:** nothing over sea, lake or pond or off the map (a 512 mask of the land's classes over the marks'
+  box, made once a battle); fainter under trees and roofs.
+- **Cost:** a loop over the units for the pixels inside the box round their circles only; the frame with it and
+  without it measured the same on the RTX 5080 (under 0.05 ms).
+- **Shots:** `tools/frontZoneShots.mjs <out>` (each front mission: opening, fight, pulled back, close on the border;
+  front-4's columns before the line forms and after).
+- **Next:** how the shared border shows which way it is moving (mock-ups for the owner's pick, branch
+  `ui/front-line-look`).
+
 ## Current state (2026-12-09): the steel plate on the bullseye (the moving front's U1)
 
 The side-hit rule's cue (the owner's "steel plate", "1, green and grey"), shown in play with a direct weapon in hand

@@ -18,10 +18,11 @@ import type { createColumnMarker } from '../ui/columnMarks';
 import { mountDropMarks, heldMarks } from '../ui/dropMarks';
 import { economySvg } from '../ui/economy';
 import { mountEdgeBand } from '../ui/edgeBand';
-import { mountFrontMarks, mountWhiteCloths } from '../ui/frontMarks';
+import { mountWhiteCloths } from '../ui/frontMarks';
+import { zoneKeeper, zoneUnitsOf } from '../ui/frontZones';
 import { mountColumnCues } from '../ui/columnCues';
-import { frontViewOf } from '../rules/front';
 import { columnCuesOf } from '../rules/frontArrive';
+import { closingCuesOf } from '../rules/frontMeet';
 import { mountGroupMarks } from '../ui/groupMarks';
 import { tierOf, type createHitVignette } from '../ui/hitVignette';
 import { mountHoverReach } from '../ui/hoverReach';
@@ -78,6 +79,8 @@ interface MarkParts {
 export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | 'view' | 'camera' | 'ui'>, parts: MarkParts) {
   const { battle, table, area, view, camera } = ctx, { ground, overlay, orders, columns, sign, vignette, watch, waveBoard, memos, viewDrawsAir, positionInWorld } = parts;
   const asset = () => pickedAsset(ctx), weapon = () => asset().weapon;
+  /** The front as its units draw it: each side's zones (src/ui/frontZones.ts); none drawn in a battle without a front. */
+  const zones = zoneKeeper(view.marks && table.front ? { classAt: area.classAt, extent: area.extent, box: view.marks.gpu.box } : null);
   /** The drop's ground field: how far it is shown (0 to 1) and when that was last moved, ms. */
   let fieldOn = 0, fieldAt = 0;
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
@@ -122,12 +125,14 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       const drop = weapon().drop;
       // (Calling a drop: the roads' first stretch our teams will not fight on, src/ui/edgeBand.ts.)
       if (drop) mountEdgeBand(view.marks, battle, table);
-      // (A front mission: the ground we hold and each stretch's flow, under the rest: src/ui/frontMarks.ts.)
-      const front = frontViewOf(battle);
-      if (front) {
-        mountFrontMarks(view.marks, front, marksNow(), area.extent);
-        // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts.)
-        mountColumnCues(view.marks, columnCuesOf(battle));
+      // (A front mission: each side's zones round its units, under the rest: src/ui/frontZones.ts. A unit holds the
+      // ground within half its gun's reach.)
+      if (table.front && battle.front) {
+        zones.draw(zoneUnitsOf(battle), battle.time, table.front.fire.range / 2);
+        // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts;
+        // in a meeting before its line forms, the enemy's column closing on ours, src/rules/frontMeet.ts. Ours waits for
+        // the arrows' green: `closingCuesOf(battle, 'ours')`.)
+        mountColumnCues(view.marks, [...columnCuesOf(battle), ...closingCuesOf(battle, 'theirs')]);
         // (The enemy's vehicles that gave up, cut off: a white cloth over each.)
         mountWhiteCloths(view.marks, battle.front?.gaveUp ?? [], area.heightAt, battle.time);
       }
