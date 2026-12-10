@@ -21,7 +21,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { If, Loop, abs, clamp, cos, dot, exp, float, fract, int, ivec2, length, max, mix, pow, select, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
+import { If, Loop, abs, clamp, cos, dot, exp, float, int, ivec2, length, max, mix, pow, select, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
 import { FRONT } from './frontField';
 
 type F = THREE.Node<'float'>;
@@ -78,15 +78,16 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
       colour.assign(mix(colour, ink(rgb), inside.mul(float(0.05).add(exp(z.metres.min(0).div(28)).mul(0.13))).mul(u.fill).mul(washSeen)));
     }
     // The movement's cue, where the two zones meet: `b` m past the shared border toward the enemy's side.
-    const steep = length(wayOurs.sub(wayTheirs).mul(0.5)).max(0.12), b = border.div(steep).toVar(), mppB = vec2(dot(wayOurs, jac.x), dot(wayOurs, jac.y)).length().max(1e-4).toVar(), bpx = b.div(mppB).toVar();
+    // (The border's own field, not straightened by its slope: it has no seam where the nearest unit changes.)
+    const b = border.mul(1.25).toVar(), mppB = vec2(dot(wayOurs, jac.x), dot(wayOurs, jac.y)).length().max(1e-4).toVar(), bpx = b.div(mppB).toVar();
     const meet = float(1).sub(smoothstep(0, 45, max(gOurs, gTheirs))).mul(washSeen).toVar(), flow = flowSum.div(weightSum).clamp(-1, 1).toVar(), fwd = max(flow, 0).toVar(), back = max(flow.negate(), 0).toVar(), t = u.time;
     const isCue = (k: number) => u.cue.greaterThan(k - 0.5).and(u.cue.lessThan(k + 0.5));
     const boldOurs = float(1).toVar(), boldTheirs = float(1).toVar();
     If(isCue(1), () => {
       // (Crests 42 m apart, one every 2.5 s: they gather toward the border and die just past it.)
       const lap = (toward: F) => pow(cos(toward.div(42).sub(t.div(2.5)).mul(TAU)).mul(0.5).add(0.5), 2.2).mul(smoothstep(-135, -20, toward)).mul(float(1).sub(smoothstep(2, 16, toward)));
-      colour.assign(mix(colour, ink(INK.oursLight), lap(b).mul(fwd).mul(0.5).mul(meet)));
-      colour.assign(mix(colour, ink(INK.theirsLight), lap(b.negate()).mul(back).mul(0.5).mul(meet)));
+      colour.assign(mix(colour, ink(INK.oursLight), lap(b).mul(fwd).mul(0.62).mul(meet)));
+      colour.assign(mix(colour, ink(INK.theirsLight), lap(b.negate()).mul(back).mul(0.62).mul(meet)));
     });
     If(isCue(2), () => {
       const breath = cos(t.div(2.5).mul(TAU)).mul(-0.5).add(0.5), reach = float(14).add(breath.mul(16));
@@ -97,20 +98,20 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
       boldTheirs.assign(float(1).add(back.mul(0.7)).sub(fwd.mul(0.35)).mul(meet).add(float(1).sub(meet)));
     });
     If(isCue(3), () => {
-      const bThen = gOursThen.sub(gTheirsThen).mul(0.5).div(steep), mpp = mppB, met = float(1).sub(smoothstep(0, 45, max(gOursThen, gTheirsThen))).mul(meet);
+      const bThen = gOursThen.sub(gTheirsThen).mul(0.5).mul(1.25), mpp = mppB, met = float(1).sub(smoothstep(-40, 60, max(gOursThen, gTheirsThen))).mul(meet);
       const side = smoothstep(-0.5, 0.5, bpx), sideThen = smoothstep(-0.5, 0.5, bThen.div(mpp)), moved = smoothstep(1.5, 4, abs(b.sub(bThen)));
       // (Ours now, theirs then: gained. Theirs now, ours then: lost.)
-      colour.assign(mix(colour, ink(INK.oursLight), float(1).sub(side).mul(sideThen).mul(moved).mul(0.34).mul(met)));
-      colour.assign(mix(colour, ink(INK.theirsLight), side.mul(float(1).sub(sideThen)).mul(moved).mul(0.36).mul(met)));
+      colour.assign(mix(colour, ink(INK.oursLight), float(1).sub(side).mul(sideThen).mul(moved).mul(0.45).mul(met)));
+      colour.assign(mix(colour, ink(INK.theirsLight), side.mul(float(1).sub(sideThen)).mul(moved).mul(0.45).mul(met)));
       colour.assign(mix(colour, select(b.lessThan(bThen), ink(INK.oursLight), ink(INK.theirsLight)), clamp(float(1).sub(abs(bThen.div(mpp))), 0, 1).mul(moved).mul(0.6).mul(met)));
     });
     If(isCue(4), () => {
       const noise = texture(FRONT.noise), broad = noise.sample(q.div(520)).level(float(0)), mid = noise.sample(q.div(150).add(vec2(0.37, 0.11))).level(float(0));
-      // (Each place on its own beat: the seeping never in step along the border.)
-      const k = fract(t.div(2.5).sub(broad.w.mul(0.9))), reachNow = k.mul(smoothstep(0.2, 0.8, mid.w).mul(0.6).add(0.4)), drying = float(1).sub(k).pow(0.9).mul(smoothstep(0, 0.1, k));
-      const seep = (toward: F) => smoothstep(0, 0.05, toward.div(55)).mul(float(1).sub(smoothstep(reachNow.sub(0.16), reachNow, toward.div(55)))).mul(drying).mul(0.6);
-      colour.assign(mix(colour, mix(ink(INK.ours), ink(INK.oursLight), 0.3), seep(b).mul(fwd).mul(meet)));
-      colour.assign(mix(colour, mix(ink(INK.theirs), ink(INK.theirsLight), 0.3), seep(b.negate()).mul(back).mul(meet)));
+      // (Tongues of uneven reach, each place on its own beat: they creep out across the border and draw back a little.)
+      const beat = cos(t.div(2.5).sub(broad.w).mul(TAU)).mul(-0.5).add(0.5), reach = smoothstep(0.2, 0.8, mid.w).mul(0.65).add(0.35).mul(beat.mul(0.55).add(0.45)).mul(60);
+      const seep = (toward: F) => smoothstep(0, 3, toward).mul(float(1).sub(smoothstep(reach.sub(10), reach, toward))).mul(float(0.62).sub(toward.div(reach.max(1)).mul(0.25)));
+      colour.assign(mix(colour, mix(ink(INK.ours), ink(INK.oursLight), 0.25), seep(b).mul(fwd).mul(meet)));
+      colour.assign(mix(colour, mix(ink(INK.theirs), ink(INK.theirsLight), 0.25), seep(b.negate()).mul(back).mul(meet)));
     });
     for (const [z, rgb, bold] of [[ours, INK.ours, boldOurs], [theirs, INK.theirs, boldTheirs]] as const) {
       const w = u.width.mul(bold);
