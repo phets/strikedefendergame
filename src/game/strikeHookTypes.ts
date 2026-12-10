@@ -101,6 +101,8 @@ export interface StrikeHook {
   /** Has asset `id` join the fleet at the next step, unbought (the drop's pictures); false when there is none. */
   buyNow(id: string): boolean;
   /** Ground point (x, y) on the screen, px, or null behind the camera (the marks' pictures). */
+  /** The enemy's vehicles standing in a front's line, on the screen (tools/aimLineShot.mjs). */
+  lineOnScreen(): { x: number; y: number }[];
   screenOf(x: number, y: number): { x: number; y: number } | null;
   /** The last order released: whether the rules took it, whether the asset was ready and the money then, its asset,
    * line and game time (the pictures' checks). */

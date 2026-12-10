@@ -54,14 +54,13 @@ const RADAR_SPIN = 1.3;
 /** The drawn length on the screen, px, from which a vehicle takes the near level, and under which the far one. */
 export const LEVEL_PX = { near: 110, far: 22 } as const;
 /** The highlight, so the units are easy to spot: the enemy's colour, the anti-aircraft vehicles' own (told apart at a
- * glance), and ours (blue, the friendly colour: at the front's overview the two lines told apart without reading a mark,
- * the lead's R2); a rim
+ * glance); none on ours (the owner, 2026-12-10: the front's zones tell the sides apart). A rim
  * of it on the vehicle where its sides turn from the eye; its silhouette, dimmed, through whatever stands in front of
  * it (a roof, a house, trees). Strongest where the vehicle is small on the screen (FULL_PX long or less), weakest where
  * it is large (FAINT_PX or more). */
 // (Signal colours found nowhere else in the scene, the roofs owning orange-red; within white, so the day's tone
 // mapping (AgX) leaves them saturated: brighter than white, it pales them to pink.)
-export const HIGHLIGHT = { enemy: new THREE.Color(0.9, 0.0, 0.015), antiAir: new THREE.Color(0.95, 0.6, 0.0), ours: new THREE.Color(0.08, 0.42, 1.0), rim: 1.6, through: 0.42, clear: 4, FULL_PX: 14, FAINT_PX: 90, faint: 0.22 } as const;
+export const HIGHLIGHT = { enemy: new THREE.Color(0.9, 0.0, 0.015), antiAir: new THREE.Color(0.95, 0.6, 0.0), ours: new THREE.Color(0.08, 0.42, 1.0), rim: 1.6, through: 0.42, clear: 14, FULL_PX: 14, FAINT_PX: 90, faint: 0.22 } as const;
 
 /** How strongly a vehicle `px` long on the screen is highlighted: 1 small, HIGHLIGHT.faint at FAINT_PX, none from twice
  * that (close in, on the near level, the rim would paint the dark tank red all over). */
@@ -235,10 +234,10 @@ export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) 
       else if (nd.motion === 'tow') w.multiply(turn.makeRotationX(isRaised(u) ? TOW_RAISED : 0));
       if (nd.inst) { nd.inst.setMatrixAt(k, w); nd.inst.setColorAt(k, c); }
     });
-    // (Ours in the friendly blue; their recognition panel, recognitionPanels.ts, is for the aircraft, too small to read
-    // from the battle's camera.)
+    // (Ours with no highlight: the owner, 2026-12-10, "the blue tint is disgusting"; the front's zones tell the two sides
+    // apart. Their recognition panel, recognitionPanels.ts, is for the aircraft.)
     const colour = u.side === 'ours' ? HIGHLIGHT.ours : isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
-    level.hi.setXYZW(k, colour.r, colour.g, colour.b, strength * (u.isCovered ? COVERED.highlight : 1));
+    level.hi.setXYZW(k, colour.r, colour.g, colour.b, u.side === 'ours' ? 0 : strength * (u.isCovered ? COVERED.highlight : 1));
     level.state.setXYZ(k, run.left / scale / level.link, run.right / scale / level.link, isWreck ? WRECK.damage : Math.min(WRECK.damage, 1 - Math.max(0, u.health)));
   };
   const deck = new THREE.Vector3();
