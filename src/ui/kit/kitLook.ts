@@ -18,11 +18,11 @@
  */
 
 /** The front's looks. */
-export type FrontLook = 'screen' | 'pencil' | 'string' | 'projector';
+type FrontLook = 'screen' | 'pencil' | 'string' | 'projector';
 /** The call's looks. */
-export type CallLook = 'screen' | 'dividers' | 'band' | 'pencil' | 'sticker';
+type CallLook = 'screen' | 'dividers' | 'band' | 'pencil' | 'sticker';
 /** The post's flag's looks. */
-export type FlagLook = 'screen' | 'pennant';
+type FlagLook = 'screen' | 'pennant';
 
 /** The page's address's flag `name`, or null (none without `location`: the tests). */
 const flagOf = (name: string): string | null => new URLSearchParams(globalThis.location?.search ?? '').get(name);
