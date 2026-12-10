@@ -27,17 +27,17 @@ type V2 = THREE.Node<'vec2'>;
 type V = THREE.Node<'vec3'>;
 
 /** The distance fields' textures (edges.bin: roads and houses; edges2.bin: water and gateways). */
-export interface EdgeTextures { roads: THREE.DataTexture; water: THREE.DataTexture; n: number; step: number }
+export interface EdgeTextures { roads: THREE.DataTexture; water: THREE.DataTexture; nx: number; ny: number; step: number }
 
 /** The edge textures from their bytes (both RGBA8, smooth: a distance interpolates as a straight edge does). */
 export function edgeTextures(p: PatchFile, roads: Uint8Array, water: Uint8Array): EdgeTextures {
-  const n = p.weights.n, make = (b: Uint8Array) => {
-    const t = new THREE.DataTexture(b, n, n, THREE.RGBAFormat);
+  const { nx, ny } = p.weights, make = (b: Uint8Array) => {
+    const t = new THREE.DataTexture(b, nx, ny, THREE.RGBAFormat);
     t.magFilter = t.minFilter = THREE.LinearFilter;
     t.needsUpdate = true;
     return t;
   };
-  return { roads: make(roads), water: make(water), n, step: p.weights.step };
+  return { roads: make(roads), water: make(water), nx, ny, step: p.weights.step };
 }
 
 /** What the ground's textures give the hard features: its soil, gravel, asphalt, grass and yard colours there. */
@@ -94,9 +94,9 @@ const inside = (d: F): F => { const aa = fwidth(d).mul(0.75).add(0.01); return s
 /** The hard features over `base` (the natural ground's colour at (`east`, `north`)), with `farm` (the farm layer's
  * share there, for the gateways): the colour, and the tilt the ruts give. */
 export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base: V, farm: F, s: Surfaces): { color: V; tilt: V2; wet: F; light: V; rough: F } {
-  const uv = vec2(east.sub(p.box.x0).div(p.box.size), north.sub(p.box.y0).div(p.box.size));
+  const uv = vec2(east.sub(p.box.x0).div(p.box.w), north.sub(p.box.y0).div(p.box.h));
   const r = texture(e.roads, uv), w = texture(e.water, uv);
-  const cx = int(clamp(east.sub(p.box.x0).div(e.step).round(), 0, e.n - 1)), cy = int(clamp(north.sub(p.box.y0).div(e.step).round(), 0, e.n - 1));
+  const cx = int(clamp(east.sub(p.box.x0).div(e.step).round(), 0, e.nx - 1)), cy = int(clamp(north.sub(p.box.y0).div(e.step).round(), 0, e.ny - 1));
   const kind = int(textureLoad(e.roads, ivec2(cx, cy)).b.mul(255).round());
   const roadD = r.r.mul(25.5), roadH = r.g.mul(25.5), houseD = r.a.mul(25.5).sub(12.8);
   const waterD = w.r.mul(25.5), waterH = w.g.mul(25.5), bare = w.b, areaD = w.a.mul(25.5).sub(12.8);
@@ -133,8 +133,8 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   // the lead on step 6: a pale kerb round every house).
   color = mix(color, s.yard.mul(0.75), inside(houseD.sub(0.5)));
   // The ruts sink a little: a tilt across them (the distance's gradient direction is across the track).
-  const grad = vec2(texture(e.roads, uv.add(vec2(1 / p.box.size, 0))).r.sub(texture(e.roads, uv.sub(vec2(1 / p.box.size, 0))).r),
-    texture(e.roads, uv.add(vec2(0, 1 / p.box.size))).r.sub(texture(e.roads, uv.sub(vec2(0, 1 / p.box.size))).r));
+  const grad = vec2(texture(e.roads, uv.add(vec2(1 / p.box.w, 0))).r.sub(texture(e.roads, uv.sub(vec2(1 / p.box.w, 0))).r),
+    texture(e.roads, uv.add(vec2(0, 1 / p.box.h))).r.sub(texture(e.roads, uv.sub(vec2(0, 1 / p.box.h))).r));
   const wet = inside(waterEdge);
   const tilt = grad.div(grad.length().max(1e-4)).mul(rut.mul(0.3)).mul(select(kind.equal(int(3)), float(1), float(0))).mul(onRoad)
     .add(water.slope.mul(wet).mul(float(1).sub(onRoad)));

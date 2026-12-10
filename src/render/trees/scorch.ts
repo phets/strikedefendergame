@@ -15,6 +15,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, float, mix, mx_noise_float, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { markShadowsChanged } from '../core/shadowWatch';
+import type { PatchBox } from '../../area/patchBox';
 
 /** The field: its texel, m; a burst's scorched reach over its radius; the burn at its middle (more where bursts
  * overlap, to 1); and how far from the woods a burst still scorches them, m. */
@@ -24,10 +25,10 @@ export const SCORCH = { cell: 4, reach: 1.4, middle: 0.85, nearWoods: 20 } as co
 interface Scorched { x: number; y: number; radius: number }
 
 /** The field over `box` (corner and size, m): its bytes (rows south to north) and side, in texels. */
-interface ScorchField { data: Uint8Array; n: number; box: { x0: number; y0: number; size: number } }
+interface ScorchField { data: Uint8Array; n: number; box: PatchBox }
 
 /** An empty field over `box`. */
-export function createScorchField(box: { x0: number; y0: number; size: number }): ScorchField {
+export function createScorchField(box: PatchBox): ScorchField {
   const n = Math.max(1, Math.ceil(box.size / SCORCH.cell));
   return { data: new Uint8Array(n * n), n, box };
 }
@@ -101,7 +102,7 @@ export function noScorch(): void {
 }
 
 /** The scorch over `box`, its bursts' woods by `isWoods` (x, y in the area's frame). */
-export function useScorch(box: { x0: number; y0: number; size: number }, isWoods: (x: number, y: number) => boolean): Scorch {
+export function useScorch(box: PatchBox, isWoods: (x: number, y: number) => boolean): Scorch {
   const field = createScorchField(box), tex = new THREE.DataTexture(field.data, field.n, field.n, THREE.RedFormat);
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
   tex.needsUpdate = true;

@@ -13,14 +13,14 @@
  * @module
  */
 
-/** The grid: n × n cells of `step` m from (x0, y0). */
-export interface Grid { n: number; step: number; x0: number; y0: number }
+/** The grid: `n` cells a row, `ny` rows (n when not given: a square), of `step` m from (x0, y0). */
+export interface Grid { n: number; ny?: number; step: number; x0: number; y0: number }
 /** A line on the map: its points (x, y, z triples), its full width, m, and a kind (the caller's code, 0–255). */
 export interface EdgeLine { pts: readonly number[]; width: number; kind: number }
 
 /** Each spot's distance to the nearest line's centre (m; `reach` past it), that line's half-width (m) and kind. */
 export function lineDistance(lines: readonly EdgeLine[], g: Grid, reach: number): { dist: Float32Array; half: Float32Array; kind: Uint8Array } {
-  const N = g.n * g.n, dist = new Float32Array(N).fill(reach), half = new Float32Array(N), kind = new Uint8Array(N);
+  const N = g.n * (g.ny ?? g.n), dist = new Float32Array(N).fill(reach), half = new Float32Array(N), kind = new Uint8Array(N);
   for (const l of lines) {
     const h = l.width / 2, r = reach + h;
     for (let k = 3; k < l.pts.length; k += 3) {
@@ -41,7 +41,7 @@ export function lineDistance(lines: readonly EdgeLine[], g: Grid, reach: number)
 /** Each spot's signed distance to the nearest footprint's outline (m; negative inside, ±`reach` past it). Footprints
  * are rings of x, y pairs. */
 export function footprintDistance(rings: readonly (readonly number[])[], g: Grid, reach: number): Float32Array {
-  const out = new Float32Array(g.n * g.n).fill(reach);
+  const out = new Float32Array(g.n * (g.ny ?? g.n)).fill(reach);
   for (const ring of rings) {
     const m = ring.length / 2;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -65,6 +65,6 @@ export function footprintDistance(rings: readonly (readonly number[])[], g: Grid
 
 /** The cells (inclusive) of grid `g` covering the box (x0..x1, y0..y1). */
 function cellBox(g: Grid, x0: number, x1: number, y0: number, y1: number): [number, number, number, number] {
-  const c = (v: number, o: number) => Math.min(g.n - 1, Math.max(0, v - o));
-  return [c(Math.floor((x0 - g.x0) / g.step), 0), c(Math.ceil((x1 - g.x0) / g.step), 0), c(Math.floor((y0 - g.y0) / g.step), 0), c(Math.ceil((y1 - g.y0) / g.step), 0)];
+  const c = (v: number, most: number) => Math.min(most - 1, Math.max(0, v)), ny = g.ny ?? g.n;
+  return [c(Math.floor((x0 - g.x0) / g.step), g.n), c(Math.ceil((x1 - g.x0) / g.step), g.n), c(Math.floor((y0 - g.y0) / g.step), ny), c(Math.ceil((y1 - g.y0) / g.step), ny)];
 }

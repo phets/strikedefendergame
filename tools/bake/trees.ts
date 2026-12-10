@@ -32,7 +32,8 @@ export interface Tree { x: number; y: number; z: number; scale: number; turn: nu
 
 /** What the placing reads: the grid and its forest cells, the ground, the clearances, the ways and banks to line. */
 export interface TreeInputs {
-  n: number; step: number; x0: number; y0: number;
+  /** The grid: `n` cells a row, `ny` rows (n when not given: a square), `step` m, from (x0, y0). */
+  n: number; ny?: number; step: number; x0: number; y0: number;
   isForest: (c: number) => boolean;
   heightAt: (x: number, y: number) => number;
   /** Whether a tree may stand at (x, y): off the roads and water, and at least `fromHouses` m from a house's walls. */
@@ -70,12 +71,12 @@ export function placeTrees(t: TreeInputs, rnd: () => number): Tree[] {
 
 /** The woods filled: a jittered grid over the forest cells, spruce or beech by stand, the edge lower and broadleaved. */
 function fillWoods(t: TreeInputs, rnd: () => number, add: (x: number, y: number, v: number, s: number) => void): void {
-  const size = (t.n - 1) * t.step, edgeCells = Math.ceil(EDGE / t.step);
+  const ny = t.ny ?? t.n, w = (t.n - 1) * t.step, h = (ny - 1) * t.step, edgeCells = Math.ceil(EDGE / t.step);
   const forestAt = (x: number, y: number) => {
     const i = Math.round((x - t.x0) / t.step), j = Math.round((y - t.y0) / t.step);
-    return i >= 0 && j >= 0 && i < t.n && j < t.n && t.isForest(j * t.n + i);
+    return i >= 0 && j >= 0 && i < t.n && j < ny && t.isForest(j * t.n + i);
   };
-  for (let y = t.y0; y < t.y0 + size; y += SPACING) for (let x = t.x0; x < t.x0 + size; x += SPACING) {
+  for (let y = t.y0; y < t.y0 + h; y += SPACING) for (let x = t.x0; x < t.x0 + w; x += SPACING) {
     const px = x + (rnd() - 0.5) * SPACING * 0.8, py = y + (rnd() - 0.5) * SPACING * 0.8;
     if (!forestAt(px, py)) continue;
     let isEdge = false;

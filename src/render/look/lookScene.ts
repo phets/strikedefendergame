@@ -16,7 +16,7 @@ import { freeScene } from './freeScene';
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { decodeGrid, type AreaFile } from '../../area/area';
-import { arrayFromStrip, groundMaterial, patchMeshInPieces, weightTextures, type PatchFile } from '../ground/patchGround';
+import { arrayFromStrip, groundMaterial, patchMeshInPieces, patchOf, weightTextures, type PatchFile, type PatchJson } from '../ground/patchGround';
 import { fieldTextures } from '../ground/fieldShading';
 import { edgeTextures } from '../ground/hardEdges';
 import { lightTheDay } from './daylight';
@@ -177,9 +177,9 @@ const MARK_MARGIN = 2000;
 /** The look's scene for step `s`, drawn by `renderer` (WebGPU, its KTX2 loader made). */
 export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchStep): Promise<LookScene> {
   const at = s.place ?? DEFAULT_PLACE, urls = patchUrls(at);
-  const p = await jsonOf<PatchFile>(urls.patchJson), n = p.heights.n;
+  const p = patchOf(await jsonOf<PatchJson>(urls.patchJson)), { nx: n, ny: rows } = p.heights;
   // The patch's middle: the sun's and the haze's centre, and the full-area measure's play box.
-  const mid = { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2 }, given = s.reach ?? (Number(textFlag('farReach')) || null);
+  const mid = { x: p.box.x0 + p.box.w / 2, y: p.box.y0 + p.box.h / 2 }, given = s.reach ?? (Number(textFlag('farReach')) || null);
   const play = s.reach ? { x0: mid.x - s.reach, y0: mid.y - s.reach, w: 2 * s.reach, h: 2 * s.reach } : playBox(mid);
   const heights = new Float32Array((await bytesOf(urls.heights)).buffer);
   // (One after another behind the sand table, `step` given, so their uploads fall in different frames; at once else.)
@@ -231,7 +231,7 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
   const world: WorldState = { scorch: null, village: noVillage(), houseMats: [] };
   const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 50) };
   // The marks in the world (src/render/marks), over the patch and MARK_MARGIN round it, laid on by the day's chain.
-  const marks = s.day ? { layer: markLayer({ x0: p.box.x0 - MARK_MARGIN, y0: p.box.y0 - MARK_MARGIN, size: p.box.size + 2 * MARK_MARGIN }), u: markUniforms() } : undefined;
+  const marks = s.day ? { layer: markLayer({ x0: p.box.x0 - MARK_MARGIN, y0: p.box.y0 - MARK_MARGIN, w: p.box.w + 2 * MARK_MARGIN, h: p.box.h + 2 * MARK_MARGIN }), u: markUniforms() } : undefined;
   // (?marksWorld=0 to 1: how far the marks are matched to the world; ?marksFaint: a hidden mark's strength.)
   // (The marks' text from the faces' atlas, drawn as the fonts arrive: text waits for it, nothing else does.)
   if (marks) void loadFaces();
@@ -255,7 +255,7 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
   noScorch();
   const groundAt = (x: number, y: number) => {
     const i = Math.round((x - p.box.x0) / p.heights.step), j = Math.round((y - p.box.y0) / p.heights.step);
-    if (i < 0 || j < 0 || i >= n || j >= n) {
+    if (i < 0 || j < 0 || i >= n || j >= rows) {
       // Outside the patch: the area's 30 m grid.
       const gi = Math.min(grid.nx - 1, Math.max(0, Math.round((x - grid.x0) / grid.step))), gj = Math.min(grid.ny - 1, Math.max(0, Math.round((y - grid.y0) / grid.step)));
       return grid.heights[gj * grid.nx + gi]!;
@@ -265,7 +265,7 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
   // The drawn ground, bilinear between the patch's heights (as the ground's mesh lies, to a centimetre): the houses'
   // walls stand on it, the game's vehicles are draped on it.
   const hs = p.heights.step, bilinear = (x: number, y: number) => {
-    const gx = Math.min(n - 1.001, Math.max(0, (x - p.box.x0) / hs)), gy = Math.min(n - 1.001, Math.max(0, (y - p.box.y0) / hs));
+    const gx = Math.min(n - 1.001, Math.max(0, (x - p.box.x0) / hs)), gy = Math.min(rows - 1.001, Math.max(0, (y - p.box.y0) / hs));
     const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * n + i;
     return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + n]! * (1 - u) + heights[k + n + 1]! * u) * v;
   };

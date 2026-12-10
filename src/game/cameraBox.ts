@@ -13,12 +13,13 @@
  */
 import { placeFile, type Place } from '../render/core/patchFiles';
 import type { CameraLimits } from '../ui/camera';
+import type { PatchBox } from '../area/patchBox';
 
 /** How far inside the patch's edge the point looked at is held, m (the engine track's figure). */
 export const PATCH_MARGIN_M = 150;
 
 /** A patch's square, as its patch.json gives it (m, the area's frame). */
-export interface PatchSquare { x0: number; y0: number; size: number }
+export interface PatchSquare PatchBox
 
 /** `base`'s distances, with the point looked at held inside `square` less `margin`. */
 export function limitsOnPatch(base: CameraLimits, square: PatchSquare, margin = PATCH_MARGIN_M): CameraLimits {

@@ -12,10 +12,11 @@ import { expect, test } from 'vitest';
 import { houseShapes } from '../../src/render/houses/houseShapes';
 import type { Shapes, Trim } from '../../src/render/houses/houseTypes';
 import { footprintsIn } from '../../src/render/houses/village';
+import type { PatchBox } from '../../src/area/patchBox';
 
 const A = 'areas/pointalpha-1985/';
 const buffer = (f: string) => { const b = readFileSync(A + f); return new Float32Array(b.buffer, b.byteOffset, b.length / 4); };
-const p = JSON.parse(readFileSync(A + 'patch-geisa/patch.json', 'utf8')) as { box: { x0: number; y0: number; size: number }; heights: { n: number; step: number } };
+const p = JSON.parse(readFileSync(A + 'patch-geisa/patch.json', 'utf8')) as { box: PatchBox; heights: { n: number; step: number } };
 const h = buffer('patch-geisa/heights.bin'), n = p.heights.n;
 /** The patch's drawn ground (bilinear). */
 const ground = (x: number, y: number) => {

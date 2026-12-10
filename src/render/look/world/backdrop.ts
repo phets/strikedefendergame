@@ -23,7 +23,7 @@ const FIELDS = [0xd4c48c, 0xcfbd82, 0x93ad5a, 0x86a052, 0xa08060] as const, FIEL
  * there). */
 export function* backdrop(file: AreaFile, raw: Uint8Array, p: PatchFile, hole: number, halfWidth: number): Pieces<THREE.Mesh> {
   const g = file.grid, { heights, classes } = decodeGrid(g, raw), c = new THREE.Color();
-  const cx = p.box.x0 + p.box.size / 2, cy = p.box.y0 + p.box.size / 2;
+  const cx = p.box.x0 + p.box.w / 2, cy = p.box.y0 + p.box.h / 2;
   const i0 = Math.max(0, Math.floor((cx - halfWidth - g.x0) / g.step)), i1 = Math.min(g.nx - 1, Math.ceil((cx + halfWidth - g.x0) / g.step));
   const j0 = Math.max(0, Math.floor((cy - halfWidth - g.y0) / g.step)), j1 = Math.min(g.ny - 1, Math.ceil((cy + halfWidth - g.y0) / g.step));
   const w = i1 - i0 + 1, h = j1 - j0 + 1, pos = new Float32Array(w * h * 3), colour = new Float32Array(w * h * 3), index: number[] = [];

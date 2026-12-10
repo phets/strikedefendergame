@@ -6,13 +6,14 @@
  */
 import { readFileSync } from 'node:fs';
 import type { Trim } from '../../src/render/houses/houseTypes';
+import type { PatchBox } from '../../src/area/patchBox';
 
 /** The area's folder, relative to the repo. */
 export const AREA = 'areas/pointalpha-1985/';
 /** A binary file of the area as 32-bit floats. */
 export const floatsIn = (file: string) => { const b = readFileSync(AREA + file); return new Float32Array(b.buffer, b.byteOffset, b.length / 4); };
 /** The Geisa patch's description: its box and its height grid. */
-export const patch = JSON.parse(readFileSync(AREA + 'patch-geisa/patch.json', 'utf8')) as { box: { x0: number; y0: number; size: number }; heights: { n: number; step: number } };
+export const patch = JSON.parse(readFileSync(AREA + 'patch-geisa/patch.json', 'utf8')) as { box: PatchBox; heights: { n: number; step: number } };
 const heights = floatsIn('patch-geisa/heights.bin'), n = patch.heights.n;
 /** The patch's drawn ground (bilinear), m. */
 export const ground = (x: number, y: number) => {

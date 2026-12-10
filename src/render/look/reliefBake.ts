@@ -31,7 +31,7 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   const g = { ...file.grid, ...decodeGrid(file.grid, raw) };
   const box = { x0: g.x0, y0: g.y0, x1: g.x0 + (g.nx - 1) * g.step, y1: g.y0 + (g.ny - 1) * g.step };
   // Drawn out to the area's farthest corner from the patch's middle (its far ground, roads, villages and woods).
-  const patch = (await (await fetch(placeFile(place, 'patch.json'))).json()) as { box: { x0: number; y0: number; size: number } }, mx = patch.box.x0 + patch.box.size / 2, my = patch.box.y0 + patch.box.size / 2;
+  const patch = (await (await fetch(placeFile(place, 'patch.json'))).json()) as { box: BoxFile }, box = patchBox(patch.box), mx = box.x0 + box.w / 2, my = box.y0 + box.h / 2;
   const reach = Math.max(...[[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]].map(([x, y]) => Math.hypot(x! - mx, y! - my))) + 100;
   const look = await createLookScene(renderer, { fields: true, edges: true, day: true, houses: true, far: true, hull: true, farWhole: true, place, reach });
   // (Each side a multiple of 4: the picture is packed in 4-by-4 blocks (BC7 and the like), and the Harz's 1,565 rows made

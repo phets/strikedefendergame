@@ -30,6 +30,7 @@ import { USE } from './plots.ts';
 import { COAST, GEISA, gridHeights, HSTEP, INLAND, M, materialIds, MATERIALS, SAND, smoothHeight, softWeights, wetness, WSTEP, type Box, type Cover, type Grid, type Raw } from './patchGrid.ts';
 import { blocked, edgeFields, gateways, levelRiverBanks, REACH, waterAreaDistance, type EdgeFields } from './patchFields.ts';
 import { patchPlots, patchTrees } from './patchTrees.ts';
+import { boxFile, countsFile, patchBox, type CountsFile } from '../../src/area/patchBox.ts';
 
 export { GEISA, HSTEP, MATERIALS, smoothHeight, WSTEP, type Box } from './patchGrid.ts';
 
@@ -46,24 +47,24 @@ interface Setting { box: Box; church: { x: number; y: number }; ofClass: Record<
 /** The patch's setting: Geisa's without a cover, else the cover's. */
 function settingOf(cover?: Cover): Setting {
   return {
-    box: cover?.box ?? GEISA, church: cover ? cover.church ?? NO_TOWN : GEISA_CHURCH, ofClass: cover ? COAST : INLAND,
+    box: cover ? patchBox(cover.box) : GEISA, church: cover ? cover.church ?? NO_TOWN : GEISA_CHURCH, ofClass: cover ? COAST : INLAND,
     materials: cover ? MATERIALS.map(m => (m.id === 'rock' ? SAND : m)) : MATERIALS, roadClear: cover?.treesFromRoads ?? 2.5,
   };
 }
 
 /** The patch's heights every HSTEP m from the area's 30 m grid in `areaDir` (ground.json and ground.bin), and the
  * grid's own height reader. */
-function patchHeights(areaDir: string, box: Box): { hn: number; heights: Float32Array; heightOf: (x: number, y: number) => number } {
+function patchHeights(areaDir: string, box: Box): { hn: number; hny: number; heights: Float32Array; heightOf: (x: number, y: number) => number } {
   const g = (JSON.parse(readFileSync(`${areaDir}/ground.json`, 'utf8')) as { grid: Grid }).grid, h = gridHeights(g, gunzipSync(readFileSync(`${areaDir}/ground.bin`)));
-  const hn = box.size / HSTEP + 1, heights = new Float32Array(hn * hn);
-  for (let j = 0; j < hn; j++) for (let i = 0; i < hn; i++) heights[j * hn + i] = smoothHeight(g, h, box.x0 + i * HSTEP, box.y0 + j * HSTEP);
-  return { hn, heights, heightOf: (x: number, y: number) => smoothHeight(g, h, x, y) };
+  const hn = box.w / HSTEP + 1, hny = box.h / HSTEP + 1, heights = new Float32Array(hn * hny);
+  for (let j = 0; j < hny; j++) for (let i = 0; i < hn; i++) heights[j * hn + i] = smoothHeight(g, h, box.x0 + i * HSTEP, box.y0 + j * HSTEP);
+  return { hn, hny, heights, heightOf: (x: number, y: number) => smoothHeight(g, h, x, y) };
 }
 
 /** The distance fields as bytes: edges.bin (roads, houses) and edges2.bin (water, gateways, water areas), RGBA8. */
-function edgeBytes(edges: EdgeFields, bare: Uint8Array, waterArea: Float32Array, wn: number): [Uint8Array, Uint8Array] {
-  const e1 = new Uint8Array(wn * wn * 4), e2 = new Uint8Array(wn * wn * 4), tenth = (v: number) => Math.min(255, Math.round(v * 10));
-  for (let c = 0; c < wn * wn; c++) {
+function edgeBytes(edges: EdgeFields, bare: Uint8Array, waterArea: Float32Array): [Uint8Array, Uint8Array] {
+  const cells = waterArea.length, e1 = new Uint8Array(cells * 4), e2 = new Uint8Array(cells * 4), tenth = (v: number) => Math.min(255, Math.round(v * 10));
+  for (let c = 0; c < cells; c++) {
     e1.set([tenth(edges.roads.dist[c]!), tenth(edges.roads.half[c]!), edges.roads.kind[c]!, tenth(edges.houses[c]! + 12.8)], 4 * c);
     // (Past a line's reach its distance is stored as 25.5, more than the reach: the shader takes a mapped water area's
     // edge only where no line is within the reach, `waterD > 25`, and 25.0 failed it, so no area showed.)
@@ -83,12 +84,13 @@ function hedgeRuns(runs: number[][], heightOf: (x: number, y: number) => number)
   return hedges;
 }
 
-/** Writes patch.json into `outDir`: the box, the steps, the materials, the files' layouts, the fields' list. */
-function writePatchJson(outDir: string, s: Setting, cover: Cover | undefined, hn: number, wn: number, fields: ReturnType<typeof splitFields>): void {
-  writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-3', edges: { step: WSTEP, n: wn, roads: 'edges.bin RGBA8: road centre distance, half-width (0.1 m), kind (1 asphalt, 2 unpaved, 3 track, 4 concrete), house signed distance (0.1 m, +12.8 m)', water: 'edges2.bin RGBA8: water centre distance, half-width (0.1 m), gateways bare soil (0-255), water area signed distance (0.1 m, +12.8 m)' }, box: s.box, ...(cover ? { oldTown: cover.church } : {}), heights: { step: HSTEP, n: hn }, weights: { step: WSTEP, n: wn, layers: 2 }, materials: s.materials,
+/** Writes patch.json into `outDir`: the box, the steps, the materials, the files' layouts, the fields' list. `h` and
+ * `w`: the heights' and the weights' cell counts as the file gives them (src/area/patchBox.ts). */
+function writePatchJson(outDir: string, s: Setting, cover: Cover | undefined, h: CountsFile, w: CountsFile, fields: ReturnType<typeof splitFields>): void {
+  writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-3', edges: { step: WSTEP, ...w, roads: 'edges.bin RGBA8: road centre distance, half-width (0.1 m), kind (1 asphalt, 2 unpaved, 3 track, 4 concrete), house signed distance (0.1 m, +12.8 m)', water: 'edges2.bin RGBA8: water centre distance, half-width (0.1 m), gateways bare soil (0-255), water area signed distance (0.1 m, +12.8 m)' }, box: boxFile(s.box), ...(cover ? { oldTown: cover.church } : {}), heights: { step: HSTEP, ...h }, weights: { step: WSTEP, ...w, layers: 2 }, materials: s.materials,
     trees: { file: 'trees.bin Float32: x, y, z, scale, turn, variant per tree', variants: VARIANTS },
     plots: { file: 'plots.bin RGBA8: use (0 none, 1 lawn, 2 yard, 3 vegetable beds, 4 orchard grass), plot hash, distance to the plot edge (0.1 m), spare', uses: USE, hedges: 'hedges.bin Float32: runs, each its point count then x, y, z per point' },
-    fields: { step: WSTEP, n: wn, cells: 'RGBA8: field id low, high, edge distance (1/8 m), wetness (0-255)', edgeUnit: 1 / 8, crops: CROPS.map(c => c.id), list: fields.fields.map(f => [f.crop, Math.round(f.angle * 1000) / 1000, Math.round(f.tint * 100) / 100, Math.round(f.stage * 100) / 100]) } }, null, 1));
+    fields: { step: WSTEP, ...w, cells: 'RGBA8: field id low, high, edge distance (1/8 m), wetness (0-255)', edgeUnit: 1 / 8, crops: CROPS.map(c => c.id), list: fields.fields.map(f => [f.crop, Math.round(f.angle * 1000) / 1000, Math.round(f.tint * 100) / 100, Math.round(f.stage * 100) / 100]) } }, null, 1));
 }
 
 /** The patch's files from dump `raw` and the area in `areaDir`, into `outDir`: Geisa's, or with `id`, the dump's
@@ -96,30 +98,30 @@ function writePatchJson(outDir: string, s: Setting, cover: Cover | undefined, hn
 export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string): Record<string, number> {
   const cover = id === undefined ? undefined : raw.cover?.find(c => c.id === id);
   if (id !== undefined && !cover) throw new Error(`the dump has no patch ${id}: ${(raw.cover ?? []).map(c => c.id).join(', ')}`);
-  const s = settingOf(cover), box = s.box, { hn, heights, heightOf } = patchHeights(areaDir, box);
-  const wn = box.size / WSTEP + 1, ids = materialIds(raw, box, s.ofClass, cover);
+  const s = settingOf(cover), box = s.box, { hn, hny, heights, heightOf } = patchHeights(areaDir, box);
+  const wn = box.w / WSTEP + 1, wny = box.h / WSTEP + 1, ids = materialIds(raw, box, s.ofClass, cover);
   // Mapped water areas (the river's own area, ponds) are drawn by their own signed distance, crisp; in the soft weights
   // they are meadow, so no blue smears past their banks.
-  const waterArea = waterAreaDistance(ids, wn), natural = ids.map(v => (v === M.water ? M.meadow : v)), weights = softWeights(natural, wn);
+  const waterArea = waterAreaDistance(ids, wn, wny), natural = ids.map(v => (v === M.water ? M.meadow : v)), weights = softWeights(natural, wn, wny);
   // (The banks levelled along the rivers' lines outside the mapped water areas: inside one, the line would carve a groove.)
-  levelRiverBanks(raw, box, heights, hn, cover ? waterArea : undefined, wn);
+  levelRiverBanks(raw, box, heights, hn, hny, cover ? waterArea : undefined, wn, wny);
   // The fields (fields.ts): by the patch's side of the 1985 line (Geisa's the collective farms'); cut by the roads and
   // water.
-  const fields = splitFields(blocked(raw, box, ids), wn, WSTEP, M.field, cover?.farming === 'strips' ? SMALL_STRIPS : COLLECTIVE), cells = new Uint8Array(wn * wn * 4);
-  const edges = edgeFields(raw, box, wn, cover ? waterArea : undefined), [e1, e2] = edgeBytes(edges, gateways(fields.fieldOf, edges.roads, wn), waterArea, wn);
-  const wet = wetness(heights, hn, wn);
-  for (let c = 0; c < wn * wn; c++) { const f = fields.fieldOf[c]!; cells.set([f & 255, f >> 8, fields.edge[c]!, wet[c]!], 4 * c); }
-  const gardens = patchPlots(raw, box, natural, fields.fieldOf, edges, waterArea, wn, s.church);
+  const fields = splitFields(blocked(raw, box, ids), wn, WSTEP, M.field, cover?.farming === 'strips' ? SMALL_STRIPS : COLLECTIVE, 1985, wny), cells = new Uint8Array(wn * wny * 4);
+  const edges = edgeFields(raw, box, wn, wny, cover ? waterArea : undefined), [e1, e2] = edgeBytes(edges, gateways(fields.fieldOf, edges.roads, wn, wny), waterArea);
+  const wet = wetness(heights, hn, hny, wn, wny);
+  for (let c = 0; c < wn * wny; c++) { const f = fields.fieldOf[c]!; cells.set([f & 255, f >> 8, fields.edge[c]!, wet[c]!], 4 * c); }
+  const gardens = patchPlots(raw, box, natural, fields.fieldOf, edges, waterArea, wn, wny, s.church);
   const fruit = [];
   for (let k = 0; k < gardens.fruit.length; k += 2) fruit.push({ x: gardens.fruit[k]!, y: gardens.fruit[k + 1]! });
   const trees = patchTrees(raw, box, natural, edges, waterArea, heightOf, fruit, s.roadClear), hedges = hedgeRuns(gardens.hedges, heightOf);
   mkdirSync(outDir, { recursive: true });
   const files = { trees, plots: gardens.cells, hedges, heights, weights, fields: cells, edges: e1, edges2: e2 };
   for (const [name, data] of Object.entries(files)) writeFileSync(`${outDir}/${name}.bin`, Buffer.from(data.buffer));
-  writePatchJson(outDir, s, cover, hn, wn, fields);
+  writePatchJson(outDir, s, cover, countsFile(hn, hny), countsFile(wn, wny), fields);
   let lo = Infinity, hi = -Infinity;
   for (const v of heights) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  return { heightsN: hn, weightsN: wn, low: Math.round(lo), high: Math.round(hi), fields: fields.fields.length, trees: trees.length / 6, hedges: gardens.hedges.length, ...gardens.counts };
+  return { heightsN: hn, heightsRows: hny, weightsN: wn, weightsRows: wny, low: Math.round(lo), high: Math.round(hi), fields: fields.fields.length, trees: trees.length / 6, hedges: gardens.hedges.length, ...gardens.counts };
 }
 
 if (import.meta.main) {

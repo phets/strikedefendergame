@@ -18,6 +18,7 @@ import { isInside } from './ruinPlan';
 import { ownOf, playBaked, standBaked, type BakedFall } from './landmarkBakes';
 import { sineHash } from '../hash';
 import type { HeightFn } from '../types';
+import type { PatchBox } from '../../area/patchBox';
 
 /** The fall: how long it sinks, s; how far it shakes, m; the mound's height over the landmark's, at least, at most, m. */
 export const FALL = { s: 3.2, shake: 0.35, mound: 0.22, least: 1.5, most: 7 } as const;
@@ -62,7 +63,7 @@ export function rubbleMound(ring: readonly (readonly [number, number])[], height
  * buildings (`offsets` into `ring`, x, y pairs) whose middle is in `box` and not kept, each the nearest of `spots`
  * within NEAR m. The rules' fallen name buildings by their index: this is how a blow on the church's building reaches
  * the church. */
-export function landmarksOver(offsets: readonly number[], ring: Float32Array, kept: ReadonlySet<number>, spots: readonly { name: string; x: number; y: number }[], box: { x0: number; y0: number; size: number }): Map<number, string> {
+export function landmarksOver(offsets: readonly number[], ring: Float32Array, kept: ReadonlySet<number>, spots: readonly { name: string; x: number; y: number }[], box: PatchBox): Map<number, string> {
   const out = new Map<number, string>();
   for (let k = 0; k + 1 < offsets.length; k++) {
     if (kept.has(k)) continue;

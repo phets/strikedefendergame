@@ -21,10 +21,10 @@ const PAVED = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 
  * only, since the ground's own weights keep the natural cover and the hard features are drawn by their distance
  * fields (edges.ts). */
 export function blocked(raw: Raw, box: Box, natural: Uint8Array): Uint8Array {
-  const n = box.size / WSTEP + 1, ids = natural.slice();
+  const n = box.w / WSTEP + 1, ny = box.h / WSTEP + 1, ids = natural.slice();
   for (const t of raw.tiles) for (const l of t.lines) {
-    if (l.kind === 'river' || l.kind === 'stream') paintLine(ids, n, box, l, Math.max(1.5, waterWidth(l)), M.water);
-    else if (l.kind === 'road' && (PAVED.has(l.cls) || l.cls === 'track')) paintLine(ids, n, box, l, l.width, M.gravel);
+    if (l.kind === 'river' || l.kind === 'stream') paintLine(ids, n, ny, box, l, Math.max(1.5, waterWidth(l)), M.water);
+    else if (l.kind === 'road' && (PAVED.has(l.cls) || l.cls === 'track')) paintLine(ids, n, ny, box, l, l.width, M.gravel);
   }
   return ids;
 }
@@ -37,26 +37,26 @@ export function waterWidth(l: Line): number {
 
 /** Each cell's signed distance to the mapped water areas' edge (m, negative in the water, ±12.7), from the land cover's
  * water cells: a chamfer each way, then smoothed twice so the edge runs straight between the 2 m cells. */
-export function waterAreaDistance(ids: Uint8Array, n: number): Float32Array {
-  const isWater = (c: number) => ids[c] === M.water, out = new Float32Array(n * n);
+export function waterAreaDistance(ids: Uint8Array, n: number, ny: number): Float32Array {
+  const isWater = (c: number) => ids[c] === M.water, out = new Float32Array(n * ny);
   const chamfer = (seed: (c: number) => boolean) => {
-    const d = new Float32Array(n * n);
-    for (let c = 0; c < n * n; c++) d[c] = seed(c) ? 0 : 1e9;
+    const d = new Float32Array(n * ny);
+    for (let c = 0; c < n * ny; c++) d[c] = seed(c) ? 0 : 1e9;
     const pass = (y0: number, y1: number, dy: number, x0: number, x1: number, dx: number) => {
       for (let y = y0; y !== y1; y += dy) for (let x = x0; x !== x1; x += dx) {
         const c = y * n + x;
         if (x - dx >= 0 && x - dx < n) d[c] = Math.min(d[c]!, d[c - dx]! + 1);
-        if (y - dy >= 0 && y - dy < n) d[c] = Math.min(d[c]!, d[c - dy * n]! + 1);
+        if (y - dy >= 0 && y - dy < ny) d[c] = Math.min(d[c]!, d[c - dy * n]! + 1);
       }
     };
-    pass(0, n, 1, 0, n, 1); pass(n - 1, -1, -1, n - 1, -1, -1);
+    pass(0, ny, 1, 0, n, 1); pass(ny - 1, -1, -1, n - 1, -1, -1);
     return d;
   };
   const toWater = chamfer(isWater), toLand = chamfer(c => !isWater(c));
-  for (let c = 0; c < n * n; c++) out[c] = Math.max(-12.7, Math.min(12.7, (isWater(c) ? 0.5 - toLand[c]! : toWater[c]! - 0.5) * WSTEP));
+  for (let c = 0; c < n * ny; c++) out[c] = Math.max(-12.7, Math.min(12.7, (isWater(c) ? 0.5 - toLand[c]! : toWater[c]! - 0.5) * WSTEP));
   for (let k = 0; k < 2; k++) {
     const src = out.slice();
-    for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
+    for (let y = 1; y < ny - 1; y++) for (let x = 1; x < n - 1; x++) {
       let sum = 0;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) sum += src[(y + dy) * n + x + dx]!;
       out[y * n + x] = sum / 9;
@@ -76,11 +76,11 @@ export interface EdgeFields { roads: ReturnType<typeof lineDistance>; houses: Fl
 
 /** The patch's distance fields (edges.ts): roads (edges.bin R, G, B: distance to the centre and half-width in tenths of
  * a metre, kind), houses (A: signed distance in tenths, offset 12.8 m), water (edges2.bin R, G). */
-export function edgeFields(raw: Raw, box: Box, n: number, waterArea?: Float32Array): EdgeFields {
-  const g = { n, step: WSTEP, x0: box.x0, y0: box.y0 }, roadLines: EdgeLine[] = [], waterLines: EdgeLine[] = [], rings: number[][] = [];
+export function edgeFields(raw: Raw, box: Box, n: number, ny: number, waterArea?: Float32Array): EdgeFields {
+  const g = { n, ny, step: WSTEP, x0: box.x0, y0: box.y0 }, roadLines: EdgeLine[] = [], waterLines: EdgeLine[] = [], rings: number[][] = [];
   for (const t of raw.tiles) {
     for (const l of t.lines) {
-      if (l.kind === 'river' || l.kind === 'stream') for (const pts of outsideWater(l.pts, box, n, waterArea)) waterLines.push({ pts, width: Math.max(1.5, waterWidth(l)), kind: 1 });
+      if (l.kind === 'river' || l.kind === 'stream') for (const pts of outsideWater(l.pts, box, n, ny, waterArea)) waterLines.push({ pts, width: Math.max(1.5, waterWidth(l)), kind: 1 });
       else if (l.kind === 'road' && (PAVED.has(l.cls) || l.cls === 'track')) roadLines.push({ pts: l.pts, width: ROAD_WIDTH[l.cls] ?? l.width, kind: roadKind(l) });
     }
     for (const b of t.buildings) rings.push(b.ring);
@@ -91,13 +91,13 @@ export function edgeFields(raw: Raw, box: Box, n: number, waterArea?: Float32Arr
 /** A water line's runs of points (x, y, z triples) outside the mapped water areas (more than 2 m inside one: a river's
  * centre line through its own mapped area, as the Trave's): drawn there, the line's 25 m reach hid the area round it (the
  * shader takes an area's edge only beyond every line's reach). Without the areas, the whole line. */
-function outsideWater(pts: readonly number[], box: Box, n: number, waterArea?: Float32Array): number[][] {
+function outsideWater(pts: readonly number[], box: Box, n: number, ny: number, waterArea?: Float32Array): number[][] {
   if (!waterArea) return [[...pts]];
   const out: number[][] = [];
   let run: number[] = [];
   for (let k = 0; k < pts.length; k += 3) {
     const i = Math.round((pts[k]! - box.x0) / WSTEP), j = Math.round((pts[k + 1]! - box.y0) / WSTEP);
-    const isIn = i >= 0 && j >= 0 && i < n && j < n && waterArea[j * n + i]! < -2;
+    const isIn = i >= 0 && j >= 0 && i < n && j < ny && waterArea[j * n + i]! < -2;
     if (!isIn) { run.push(pts[k]!, pts[k + 1]!, pts[k + 2]!); continue; }
     if (run.length >= 6) out.push(run);
     run = [];
@@ -120,9 +120,9 @@ function roadKind(l: Line): number {
 const GATE = 9;
 /** The gateways' bare soil (edges2.bin B, 0–255): where a field's edge comes within 4 m of a road, up to two gates a
  * field (seeded, at least 60 m apart), each a trampled patch fading out over GATE m inside the field. */
-export function gateways(fieldOf: Uint16Array, roads: ReturnType<typeof lineDistance>, n: number): Uint8Array {
-  const out = new Uint8Array(n * n), candidates = new Map<number, number[]>(), rnd = seeded(85);
-  for (let c = 0; c < n * n; c++) {
+export function gateways(fieldOf: Uint16Array, roads: ReturnType<typeof lineDistance>, n: number, ny: number): Uint8Array {
+  const out = new Uint8Array(n * ny), candidates = new Map<number, number[]>(), rnd = seeded(85);
+  for (let c = 0; c < n * ny; c++) {
     const f = fieldOf[c]!;
     if (f && roads.dist[c]! - roads.half[c]! < 4) (candidates.get(f) ?? candidates.set(f, []).get(f)!).push(c);
   }
@@ -135,7 +135,7 @@ export function gateways(fieldOf: Uint16Array, roads: ReturnType<typeof lineDist
       gates.push(c);
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         const xx = x + dx, yy = y + dy, cc = yy * n + xx, d = Math.hypot(dx, dy) * WSTEP;
-        if (xx < 0 || yy < 0 || xx >= n || yy >= n || fieldOf[cc] !== f || d > GATE) continue;
+        if (xx < 0 || yy < 0 || xx >= n || yy >= ny || fieldOf[cc] !== f || d > GATE) continue;
         out[cc] = Math.max(out[cc]!, Math.round(255 * (1 - d / GATE) ** 1.5));
       }
     }
@@ -144,12 +144,12 @@ export function gateways(fieldOf: Uint16Array, roads: ReturnType<typeof lineDist
 }
 
 /** Paints line `l` (area frame) `width` m wide into the cells of patch `box` with `id`. */
-function paintLine(ids: Uint8Array, n: number, box: Box, l: Line, width: number, id: number): void {
+function paintLine(ids: Uint8Array, n: number, ny: number, box: Box, l: Line, width: number, id: number): void {
   const r = width / 2 / WSTEP;
   for (let k = 3; k < l.pts.length; k += 3) {
     const ax = (l.pts[k - 3]! - box.x0) / WSTEP, ay = (l.pts[k - 2]! - box.y0) / WSTEP, bx = (l.pts[k]! - box.x0) / WSTEP, by = (l.pts[k + 1]! - box.y0) / WSTEP;
     const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - r)), x1 = Math.min(n - 1, Math.ceil(Math.max(ax, bx) + r));
-    const y0 = Math.max(0, Math.floor(Math.min(ay, by) - r)), y1 = Math.min(n - 1, Math.ceil(Math.max(ay, by) + r));
+    const y0 = Math.max(0, Math.floor(Math.min(ay, by) - r)), y1 = Math.min(ny - 1, Math.ceil(Math.max(ay, by) + r));
     const dx = bx - ax, dy = by - ay, d2 = dx * dx + dy * dy || 1;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / d2));
@@ -166,22 +166,22 @@ const BANK_REACH = 26, BANK_FLAT = 9, BANK_DEPTH = 1.1;
  * BANK_REACH m of a river's line the ground is lifted to the meadow's level round it (the heights at BANK_REACH to
  * BANK_REACH + 12 m, averaged nearby), then a gentle bank carved down to the water: level from BANK_FLAT m, the water
  * BANK_DEPTH m below it at the line. */
-export function levelRiverBanks(raw: Raw, box: Box, heights: Float32Array, n: number, waterArea?: Float32Array, wn = 0): void {
-  const rivers = raw.tiles.flatMap(t => t.lines).filter(l => l.kind === 'river').flatMap(l => outsideWater(l.pts, box, wn, waterArea).map(pts => ({ pts, width: waterWidth(l), kind: 1 })));
+export function levelRiverBanks(raw: Raw, box: Box, heights: Float32Array, n: number, ny: number, waterArea?: Float32Array, wn = 0, wny = 0): void {
+  const rivers = raw.tiles.flatMap(t => t.lines).filter(l => l.kind === 'river').flatMap(l => outsideWater(l.pts, box, wn, wny, waterArea).map(pts => ({ pts, width: waterWidth(l), kind: 1 })));
   if (!rivers.length) return;
-  const g = { n, step: HSTEP, x0: box.x0, y0: box.y0 }, d = lineDistance(rivers, g, BANK_REACH + 14).dist;
+  const g = { n, ny, step: HSTEP, x0: box.x0, y0: box.y0 }, d = lineDistance(rivers, g, BANK_REACH + 14).dist;
   // The meadow's level: each cell's mean over the ring of cells BANK_REACH to BANK_REACH + 12 m from the line, within
   // 40 m of it (a box blur of the ring's heights and of its count).
-  const ring = new Float32Array(n * n), count = new Float32Array(n * n), r = Math.ceil(40 / HSTEP);
-  for (let c = 0; c < n * n; c++) if (d[c]! >= BANK_REACH && d[c]! <= BANK_REACH + 12) { ring[c] = heights[c]!; count[c] = 1; }
+  const ring = new Float32Array(n * ny), count = new Float32Array(n * ny), r = Math.ceil(40 / HSTEP);
+  for (let c = 0; c < n * ny; c++) if (d[c]! >= BANK_REACH && d[c]! <= BANK_REACH + 12) { ring[c] = heights[c]!; count[c] = 1; }
   const blur = (a: Float32Array) => {
-    const t = new Float32Array(n * n), o = new Float32Array(n * n);
-    for (let j = 0; j < n; j++) { let acc = 0; for (let i = -r; i < n; i++) { if (i + r < n) acc += a[j * n + i + r]!; if (i - r - 1 >= 0) acc -= a[j * n + i - r - 1]!; if (i >= 0) t[j * n + i] = acc; } }
-    for (let i = 0; i < n; i++) { let acc = 0; for (let j = -r; j < n; j++) { if (j + r < n) acc += t[(j + r) * n + i]!; if (j - r - 1 >= 0) acc -= t[(j - r - 1) * n + i]!; if (j >= 0) o[j * n + i] = acc; } }
+    const t = new Float32Array(n * ny), o = new Float32Array(n * ny);
+    for (let j = 0; j < ny; j++) { let acc = 0; for (let i = -r; i < n; i++) { if (i + r < n) acc += a[j * n + i + r]!; if (i - r - 1 >= 0) acc -= a[j * n + i - r - 1]!; if (i >= 0) t[j * n + i] = acc; } }
+    for (let i = 0; i < n; i++) { let acc = 0; for (let j = -r; j < ny; j++) { if (j + r < ny) acc += t[(j + r) * n + i]!; if (j - r - 1 >= 0) acc -= t[(j - r - 1) * n + i]!; if (j >= 0) o[j * n + i] = acc; } }
     return o;
   };
   const sum = blur(ring), num = blur(count);
-  for (let c = 0; c < n * n; c++) {
+  for (let c = 0; c < n * ny; c++) {
     if (d[c]! >= BANK_REACH || num[c]! < 1) continue;
     const meadow = sum[c]! / num[c]!, fade = Math.min(1, Math.max(0, (BANK_REACH - d[c]!) / 6));
     const bank = meadow - BANK_DEPTH * Math.max(0, Math.min(1, (BANK_FLAT - d[c]!) / (BANK_FLAT - 3)));

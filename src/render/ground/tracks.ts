@@ -11,6 +11,7 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, mx_noise_float, positionWorld, smoothstep, vec3 } from 'three/tsl';
+import type { PatchBox } from '../../area/patchBox';
 
 /** A track's two bands: their middles either side of its centre and their half-widths, m, for ruts and for concrete. */
 const RUT = { at: 0.85, half: 0.2 }, SLAB = { at: 0.8, half: 0.4 };
@@ -23,7 +24,7 @@ const SOIL = [0.3, 0.24, 0.17] as const, CONCRETE = [0.47, 0.46, 0.42] as const;
 interface NetRoad { cls?: string; surface?: string; pts: [number, number][] }
 
 /** The tracks of `roads` inside `box`, on the drawn ground `surfaceAt`. */
-export function createTracks(roads: readonly NetRoad[], box: { x0: number; y0: number; size: number }, surfaceAt: (x: number, y: number) => number): THREE.Mesh {
+export function createTracks(roads: readonly NetRoad[], box: PatchBox, surfaceAt: (x: number, y: number) => number): THREE.Mesh {
   const pos: number[] = [], across: number[] = [], paved: number[] = [], index: number[] = [];
   const inside = (x: number, y: number) => x > box.x0 + 1 && y > box.y0 + 1 && x < box.x0 + box.size - 1 && y < box.y0 + box.size - 1;
   for (const r of roads) {

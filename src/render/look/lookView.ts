@@ -174,7 +174,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const props = new THREE.Group(); props.name = 'page props'; scene.add(props);
   // (And what it will stand there, in it for the warm-up: built in the real chain, not on the battle's first frame.)
   for (const o of options.propParts ?? []) props.add(o);
-  const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
+  const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.w && y <= patch.box.y0 + patch.box.h;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
   // (The drawn ground, and over a pontoon bridge its deck: what crosses rides on it, pontoons.ts.)
   const drawnGroundAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
@@ -379,7 +379,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const fogged = scene as unknown as { fogNode: unknown };
       onTableCut = on ? box : null;
       if (on === isOnTable) {
-        if (on) { const b = box ?? { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.size, y1: patch.box.y0 + patch.box.size }; cutPlanes[0]!.constant = -b.x0; cutPlanes[1]!.constant = b.x1; cutPlanes[2]!.constant = b.y1; cutPlanes[3]!.constant = -b.y0; }
+        if (on) { const b = box ?? { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.w, y1: patch.box.y0 + patch.box.h }; cutPlanes[0]!.constant = -b.x0; cutPlanes[1]!.constant = b.x1; cutPlanes[2]!.constant = b.y1; cutPlanes[3]!.constant = -b.y0; }
         return;
       }
       isOnTable = on;
@@ -388,7 +388,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       if (on && swap.hasTaken()) isSizing = false;
       if (on) {
         tableFog = scene.fog; scene.fog = null; tableFogNode = fogged.fogNode; fogged.fogNode = null; wasStill = still.isOn(); still.setOn(true);
-        const b = box ?? { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.size, y1: patch.box.y0 + patch.box.size };
+        const b = box ?? { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.w, y1: patch.box.y0 + patch.box.h };
         cutPlanes[0]!.constant = -b.x0; cutPlanes[1]!.constant = b.x1; cutPlanes[2]!.constant = b.y1; cutPlanes[3]!.constant = -b.y0;
         // (Anything added to the scene since, under the planes too.)
         gather();
