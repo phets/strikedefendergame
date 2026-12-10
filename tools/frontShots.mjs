@@ -4,9 +4,9 @@
  * left to play for about 150 s with no call: the two lines at the start; an enemy column off its road, driving to its
  * place in the line; the fight as tanks fire, are hurt and are knocked out, one of ours among them, and its wreck;
  * our first platoon on its road. Each from the opening camera and close up. Each shot's game time and the front's
- * counts and lines are in report.json. With them, the marks of the held ground and each stretch's flow
- * (src/ui/frontMarks.ts); BACK=1 also calls a battery on our own line of stretch 3 after the first close shot, so
- * that stretch has fewer of ours and is pushed back (the red flow mark).
+ * counts and lines are in report.json. With them, each side's zones round its units
+ * (src/ui/frontZones.ts); BACK=1 also calls a battery on our own line of stretch 3 after the first close shot, so
+ * that stretch has fewer of ours and is pushed back.
  *
  * With `PLAY=shape` it plays the line's reactions instead (the build plan's G6 and G7), with calls a player could
  * make (the heavy battery on a stretch's enemy line, bombs on a column's lead): stretch 1's enemy knocked out and the

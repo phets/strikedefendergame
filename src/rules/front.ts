@@ -103,7 +103,7 @@ export interface FrontState { line: number[]; flow: (1 | 0 | -1)[]; ours: FrontT
    * Absent in every other front, and before the line has formed. */
   formedAt?: number }
 
-/** What the picture reads of the front (the marks' shape, src/ui/frontMarks.ts): the outline of the ground we hold
+/** What the picture reads of the front (the front's report, src/game/frontReport.ts; the picture itself draws the units' zones, src/ui/frontZones.ts): the outline of the ground we hold
  * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
  * a strip, whose edge is `held`'s two ends); and for each stretch, left to right, its line's two ends and middle, the
  * point a gap ahead of the middle (where the enemy stands; absent when no enemy faces the stretch), which way it
