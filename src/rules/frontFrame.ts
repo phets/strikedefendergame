@@ -11,6 +11,7 @@ import type { Route } from './road';
 import { LAND } from '../area/area';
 import type { FrontGround } from './frontGround';
 import type { FrontState } from './front';
+import type { ReservePlan } from './frontReserve';
 
 /** The front's rules' numbers (src/balance.json `frontRules`; a mission's `front` may set its own): how far a
  * standing tank keeps from a road's middle and a house's wall at the start, m; a tank's fire at the line (its reach,
@@ -23,7 +24,10 @@ import type { FrontState } from './front';
  * every stretch must be for the mission to be won. A meeting may set `move.fan`: the speed off the road, m/s, of every
  * tank on its way to its line for the first `for` s after the line forms (the two columns that met fanning out over
  * every stretch; src/rules/frontMeet.ts); `join` when absent. Where a tank stands is `spots`, how it moves `bound`,
- * and what is spread in time `stagger`. */
+ * and what is spread in time `stagger`. The hold (src/rules/frontReserve.ts; a mission that names the enemy's reserve)
+ * is `hold`: how far behind its start a line still stands, m; how long every stretch must stand once the reserve is
+ * spent, s; how far apart the reserve's vehicles park, m; and how long after the one before a vehicle of a column
+ * sets off from the park, s. */
 export interface FrontRules {
   clear: number;
   fire: { range: number; damage: number; reload: number; standing: number };
@@ -34,6 +38,7 @@ export interface FrontRules {
   spots: SpotRules;
   bound: BoundRules;
   stagger: { reload: number; peel: number; fan: number };
+  hold: { slack: number; stand: number; apart: number; out: number };
 }
 
 /** Where a tank stands (src/rules/frontSpots.ts): the ground's cells' size, m, and the step between the places a
@@ -69,6 +74,9 @@ export interface FrontPlan {
   meeting?: true;
   ours: { type: string; each: number | number[]; at: number | number[]; entry?: [number, number]; arrive?: PlatoonPlan };
   theirs: { type: string; each: number | number[]; gap: number; with?: { type: string; stretch: number; behind: number }[] };
+  /** The enemy's reserve, parked in view behind his line (src/rules/frontReserve.ts): his columns are taken from it,
+   * and the mission is won by holding until it is spent. Never in a meeting nor in a mission in acts. */
+  reserve?: ReservePlan;
 }
 
 /** Our platoons' schedule: the first at `first` s (in an act after the first: so long after the act begins), then

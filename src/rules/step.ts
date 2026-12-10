@@ -21,6 +21,7 @@ import { sideShareOn } from './armour';
 import { isLost } from './refusal';
 import { changeAct, frontInside, isActSpent, stepFront } from './front';
 import { hurtOurs } from './frontFire';
+import { hasParked, sendReserve } from './frontReserve';
 
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
  * the enemy inside it, the anti-aircraft's fire on the flights, the flights that are shot down or done taken away, the
@@ -39,10 +40,12 @@ export function stepBattle(s: Battle, b: Balance): void {
     const road = roadsOf(s.routes);
     for (const v of s.vehicles) if (v.hp > 0 && road[v.route] === road[route]) tail = Math.min(tail, v.along);
     const first = Math.min(0, tail - b.column.gap) + (s.sent ? 0 : b.waves?.ahead ?? 0);
-    types.forEach((type, k) => s.vehicles.push({ id: `c${s.sent}-${k}`, type, route, slot: k, along: first - k * b.column.gap, hp: b.types[type]?.hp ?? 100, reloadAt: 0, wave: s.sent }));
+    // (A front with the enemy's reserve: the column is taken from its park, src/rules/frontReserve.ts.)
+    if (b.front?.reserve) sendReserve(s, b, route, types);
+    else types.forEach((type, k) => s.vehicles.push({ id: `c${s.sent}-${k}`, type, route, slot: k, along: first - k * b.column.gap, hp: b.types[type]?.hp ?? 100, reloadAt: 0, wave: s.sent }));
     s.sent++;
     // (None after a mission's last wave, nor after the last of an act that is not the last: src/rules/front.ts.)
-    const isOver = (b.waves?.last !== undefined && s.sent >= b.waves.last) || isActSpent(s);
+    const isOver = (b.waves?.last !== undefined && s.sent >= b.waves.last) || isActSpent(s) || (!!b.front?.reserve && !hasParked(s));
     s.nextColumn = isOver ? Infinity : s.nextColumn + (b.waves && isTogether(b.waves, s.sent) ? 0 : b.waves?.before?.[b.waves.loopFrom === undefined ? s.sent : waveRow(b.waves, s.sent, b.waves.mixes.length)] ?? b.waves?.every ?? b.column.every);
   }
   // The assets bought join the fleet when they arrive.

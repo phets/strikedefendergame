@@ -316,6 +316,8 @@ function checkFrontRules(out: Problems, v: unknown): void {
     checkNumber(out, 'frontRules.shape.back', shape.back, 0, 1);
   }
   checkFrontOrganic(out, f);
+  const hold = checkObject(out, 'frontRules.hold', f.hold);
+  if (hold) { for (const k of ['slack', 'stand', 'out']) checkNumber(out, `frontRules.hold.${k}`, hold[k], 0); checkNumber(out, 'frontRules.hold.apart', hold.apart, Number.MIN_VALUE); }
 }
 
 /** Notes the problems of the front's rules' numbers for where a tank stands, how it moves and what is spread in time
