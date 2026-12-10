@@ -44,6 +44,8 @@ import { drawnFlight } from './drawnPass';
 import type { HudModel } from './hudModel';
 import type { createOrderPanel } from './orderPanel';
 import { pageFlags } from './pageFlags';
+import { paintSheet } from '../render/marks/projector';
+import { createProjectorDust } from '../ui/projectorDust';
 
 /** How long the drop's ground field takes to fade in or out, ms. */
 const FIELD_FADE_MS = 200;
@@ -82,6 +84,10 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
   const asset = () => pickedAsset(ctx), weapon = () => asset().weapon;
   /** The front as its units draw it: each side's zones (src/ui/frontZones.ts); none drawn in a battle without a front. */
   const zones = zoneKeeper(view.marks && table.front ? { classAt: area.classAt, extent: area.extent, box: view.marks.gpu.box } : null);
+  /** The ground's marks are the projector's light through its acetate sheet (src/render/marks/projector.ts): the sheet's
+   * flaws drawn, and the dust in its beam (src/ui/projectorDust.ts). */
+  if (view.marks) paintSheet();
+  const dust = view.marks && view.props ? createProjectorDust(view.props) : null;
   /** The drop's ground field: how far it is shown (0 to 1) and when that was last moved, ms. */
   let fieldOn = 0, fieldAt = 0;
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
@@ -126,6 +132,9 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       const drop = weapon().drop;
       // (Calling a drop: the roads' first stretch our teams will not fight on, src/ui/edgeBand.ts.)
       if (drop) mountEdgeBand(view.marks, battle, table);
+      // (The projector's dust round the camera's target: the metres a px over the distance, the same everywhere.)
+      const atZ = area.heightAt(camera.at.x, camera.at.y);
+      dust?.draw(view.metresPerPx({ ...camera.at, z: atZ }) / Math.max(1, camera.dist), atZ, camera.at, camera.dist);
       // (A front mission: each side's zones round its units, under the rest: src/ui/frontZones.ts. A unit holds the
       // ground within half its gun's reach.)
       if (table.front && battle.front) {

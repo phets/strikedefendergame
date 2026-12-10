@@ -18,6 +18,7 @@ import { CELL, RADIUS } from './faces';
 import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX } from './markLayout';
 import type { MarkGpu } from './markTypes';
 import { zonesOver } from './frontZones';
+import { darkOf, lensAt, lightOn, sheetAt } from './projector';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -27,6 +28,9 @@ type V3 = THREE.Node<'vec3'>;
 const GROUND_OVER = 3;
 /** How far round the pixel its four depth samples vote, CSS px (besides the depth's own texel). */
 const VOTE_PX = 1.5;
+/** How much of the projector sheet's shadows falls outside the marks' light: the lamp's faint white light on the whole
+ * table (projector.ts). */
+const SHEET_AMBIENT = 0.12;
 /** The glow's strength at the stroke's edge. */
 const GLOW = 0.35;
 /** The world match: the haze's distance to 63 % and its most (the world's depthHaze), the horizon's colour on the
@@ -95,7 +99,12 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       // squashed, so its width is measured across it on the screen, not by one size of a px.)
       const onPlane = (at: V2) => { const w = u.inverse.mul(vec4(at, 0.5, 1)), dir = w.xyz.div(w.w).sub(u.eye).normalize(); const r = u.eye.add(dir.mul(p.y.sub(u.eye.y).div(select(dir.y.abs().lessThan(1e-4), float(-1e-4), dir.y)))); return vec2(r.x, r.z.negate()); };
       const q0 = onPlane(ndc), jac = { x: onPlane(ndc.add(vec2(float(2).div(u.view.x), 0))).sub(q0), y: onPlane(ndc.sub(vec2(0, float(2).div(u.view.y)))).sub(q0) };
-      const q = vec2(p.x, p.z.negate());
+      // (The projector look, projector.ts: the light bent aside by the acetate's flaws over the point, and let through.)
+      const q = vec2(p.x, p.z.negate()).toVar();
+      const slope = vec2(heightAt(q.x.add(6), q.y).sub(heightAt(q.x.sub(6), q.y)), heightAt(q.x, q.y.add(6)).sub(heightAt(q.x, q.y.sub(6)))).length().div(12).toVar();
+      const lens = lensAt(slope), sheet = sheetAt(q, max(length(jac.x), length(jac.y))), pass = sheet.pass.toVar();
+      q.addAssign(sheet.bend); colour.mulAssign(mix(float(1), pass.min(1), SHEET_AMBIENT));
+      const lamp: Lamp = { pass: pass.mul(float(1).sub(lens.blur.mul(0.4))), soft: lens.soft, fringe: lens.fringe };
       // The drop's field under every mark: the ground near a free roof tinted sand, the rest darkened and hatched.
       // (On the ground of the field's box only, near: never the sky, the far haze or the land past the box.)
       const fieldAt = q.sub(box.xy).div(box.z), inBox = fieldAt.x.greaterThan(0).and(fieldAt.y.greaterThan(0)).and(fieldAt.x.lessThan(1)).and(fieldAt.y.lessThan(1));
@@ -104,15 +113,17 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       });
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       // (A front mission's zones round its units, under every mark: frontZones.ts.)
-      If(far.lessThan(0.999999), () => { zonesOver(colour, q, jac, fade); });
+      If(far.lessThan(0.999999), () => { zonesOver(colour, q, jac, fade, slope, pass); });
       const tile = floor(q.sub(box.xy).div(box.z).mul(TILES));
       If(tile.x.greaterThanEqual(0).and(tile.y.greaterThanEqual(0)).and(tile.x.lessThan(TILES)).and(tile.y.lessThan(TILES)), () => {
         // (The pixel's own point, for the marks laid on a building's own faces: inside its outline, over the ground.)
         const w0 = u.inverse.mul(vec4(ndc, depth.sample(screenUV).x, 1)), own = w0.xyz.div(w0.w);
         const roof = { at: vec2(own.x, own.z.negate()), over: own.y.sub(heightAt(own.x, own.z.negate())), mpp: length(own.sub(u.eye)).mul(u.perPx) };
-        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, colour, fade, haze, u, { shapes, list, anchors, depth, atlas, roof });
+        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, colour, fade, haze, u, { shapes, list, anchors, depth, atlas, roof, lamp });
       });
     });
+    // (The projector's light kept within the screen's range: a screen plate laid over it hides it as it hides ink.)
+    colour.assign(clamp(colour, 0, 1));
     // The screen's, over them.
     const px = screenUV.mul(u.view), tile = floor(px.div(TILE_PX));
     drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, colour, float(1), float(0), u, { shapes, list, anchors, depth, atlas });
@@ -138,7 +149,13 @@ function groundField(colour: THREE.Node<'vec3'>, warm: F, on: F): void {
 /** The textures a tile's shapes are read from. */
 interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors: THREE.TextureNode; depth: THREE.TextureNode; atlas: THREE.TextureNode;
   /** The ground's pass: the pixel's own point (m), how far over the ground it is, and the metres a px covers there. */
-  roof?: { at: V2; over: F; mpp: F } }
+  roof?: { at: V2; over: F; mpp: F };
+  /** The ground's pass: the projector look (projector.ts). */
+  lamp?: Lamp }
+
+/** The projector look at a ground pixel: the light the acetate and the lens let through there, the lens's edge softness
+ * and colour parting, px. */
+interface Lamp { pass: F; soft: F; fringe: F }
 
 /** How point `q` moves for a CSS px right (`x`) and down (`y`): m on the ground, px on the screen. */
 interface Jac { x: V2; y: V2 }
@@ -149,17 +166,31 @@ function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac
   const start = int(head.x), count = int(head.y);
   // (A run: the shapes of one polyline, laid as one: each pixel takes the strongest of them, so a translucent strip is
   // not darker where its segments meet.)
-  const run: Run = { glow: float(0).toVar(), glowRgb: vec3(0).toVar(), casing: float(0).toVar(), cover: float(0).toVar(), rgb: vec3(0).toVar() };
+  const run: Run = { glow: float(0).toVar(), glowRgb: vec3(0).toVar(), casing: float(0).toVar(), cover: float(0).toVar(), rgb: vec3(0).toVar(), lampR: float(0).toVar(), lampB: float(0).toVar() };
   Loop({ start: int(0), end: count, type: 'int', condition: '<' }, ({ i }: { i: THREE.Node<'int'> }) => {
     const n = start.add(i), k = int(textureLoad(s.list.value, ivec2(n.mod(LIST_ROW), n.div(LIST_ROW))).x);
     drawShape(k, q, jac, colour, fade, haze, u, s, run);
   });
   // (A run cut by the tile's edge, its last shape in another tile, laid on here.)
-  colour.assign(mix(mix(mix(colour, run.glowRgb, run.glow), vec3(0), run.casing), run.rgb, run.cover));
+  layRun(colour, run, s.lamp);
 }
 
-/** A run's strongest glow (and its colour), casing and cover (and its colour) so far. */
-interface Run { glow: F; glowRgb: V3; casing: F; cover: F; rgb: V3 }
+/** A run's strongest glow (and its colour), casing and cover (and its colour) so far; the projector's red and blue
+ * covers (its lens parts the colours). */
+interface Run { glow: F; glowRgb: V3; casing: F; cover: F; rgb: V3; lampR: F; lampB: F }
+
+/** Lays `run` on `colour`: on the screen inked, on the ground (`lamp`) as the projector's light (projector.ts): its
+ * colour on the ground, its glow a softer light, its casing and a dark ink a shadow. */
+function layRun(colour: THREE.Node<'vec3'>, run: Run, lamp?: Lamp): void {
+  if (!lamp) {
+    colour.assign(mix(colour, run.glowRgb, run.glow));
+    colour.assign(mix(colour, vec3(0), run.casing));
+    colour.assign(mix(colour, run.rgb, run.cover));
+    return;
+  }
+  const light = vec3(run.lampR.mul(run.rgb.x), run.cover.mul(run.rgb.y), run.lampB.mul(run.rgb.z)).add(run.glowRgb.mul(run.glow).mul(0.6)).mul(lamp.pass);
+  lightOn(colour, light, run.casing.mul(0.25).max(run.cover.mul(darkOf(run.rgb))));
+}
 
 /** Lays shape `k` on `colour` at `q`. */
 function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'vec3'>, fade: F, haze: F, u: MarkUniforms, s: Sources, run: Run): void {
@@ -199,9 +230,20 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   If(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0)), () => { cover.assign(clamp(dist.negate().div(t2.y.mul(2)), 0, 1)); });
   if (s.roof) roofCover(t0, t1, t2, s.roof, cover);
   // (A hatched triangle: only its lines, on the screen's grid.)
-  If(kind.greaterThan(KIND.triangle - 0.5).and(kind.lessThan(KIND.triangle + 0.5)).and(t4.x.greaterThan(0)), () => { cover.mulAssign(hatchCover(t4, u)); });
+  const isHatched = kind.greaterThan(KIND.triangle - 0.5).and(kind.lessThan(KIND.triangle + 0.5)).and(t4.x.greaterThan(0)), hatch = select(isHatched, hatchCover(t4, u), float(1)).toVar();
+  cover.mulAssign(hatch);
   // (A dome's edge, its width given: a band that wide inside its outline.)
   If(isDome.and(t2.x.greaterThan(0)), () => { const edge = t2.x.mul(2); cover.assign(clamp(edge.sub(abs(dpx.add(edge))).add(0.5), 0, 1)); });
+  // (The projector's light: a plain stroke's or fill's edge softened where the ground slopes out of the lens's focus, its
+  // red reaching a little out and its blue a little in toward the frame's corners; the other kinds as inked.)
+  const lampR = cover.toVar(), lampB = cover.toVar();
+  if (s.lamp) {
+    const lamp = s.lamp, isPlain = isHollow.or(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0))).or(kind.greaterThan(KIND.roof - 0.5)).not();
+    If(isPlain, () => {
+      const inside = select(isFill, dpx.negate(), half.sub(reach)), lit = (f: F) => clamp(inside.add(f).div(lamp.soft).add(0.5), 0, 1).mul(hatch);
+      cover.assign(lit(float(0))); lampR.assign(lit(lamp.fringe)); lampB.assign(lit(lamp.fringe.negate()));
+    });
+  }
   // (A text's casing is its dark outline, t4.z px out from its edge.)
   const casing = select(isGlyph, clamp(t4.z.sub(dpx).add(0.5), 0, 1).mul(t4.w).mul(select(isHollow, float(0), float(1))), select(isFill, float(0), clamp(half.add(t4.z).sub(reach).add(0.5), 0, 1).mul(t4.w).mul(min(1, t3.w.mul(1.5)))));
   // The glow (the style's, where it has one): a falloff on the distance already worked out, the stroke's width again at
@@ -217,11 +259,10 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   run.glowRgb.assign(select(g.greaterThanEqual(run.glow), rgb, run.glowRgb)); run.glow.assign(max(run.glow, g));
   run.rgb.assign(select(v.greaterThanEqual(run.cover), rgb, run.rgb)); run.cover.assign(max(run.cover, v));
   run.casing.assign(max(run.casing, c));
+  run.lampR.assign(max(run.lampR, lampR.mul(strength))); run.lampB.assign(max(run.lampB, lampB.mul(strength)));
   If(goesOn.not(), () => {
-    colour.assign(mix(colour, run.glowRgb, run.glow));
-    colour.assign(mix(colour, vec3(0), run.casing));
-    colour.assign(mix(colour, run.rgb, run.cover));
-    run.glow.assign(0); run.casing.assign(0); run.cover.assign(0);
+    layRun(colour, run, s.lamp);
+    run.glow.assign(0); run.casing.assign(0); run.cover.assign(0); run.lampR.assign(0); run.lampB.assign(0);
   });
 }
 
