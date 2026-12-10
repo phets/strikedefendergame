@@ -101,15 +101,15 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
       const bThen = gOursThen.sub(gTheirsThen).mul(0.5).mul(1.25), mpp = mppB, met = float(1).sub(smoothstep(-40, 60, max(gOursThen, gTheirsThen))).mul(meet);
       const side = smoothstep(-0.5, 0.5, bpx), sideThen = smoothstep(-0.5, 0.5, bThen.div(mpp)), moved = smoothstep(1.5, 4, abs(b.sub(bThen)));
       // (Ours now, theirs then: gained. Theirs now, ours then: lost.)
-      colour.assign(mix(colour, ink(INK.oursLight), float(1).sub(side).mul(sideThen).mul(moved).mul(0.45).mul(met)));
-      colour.assign(mix(colour, ink(INK.theirsLight), side.mul(float(1).sub(sideThen)).mul(moved).mul(0.45).mul(met)));
-      colour.assign(mix(colour, select(b.lessThan(bThen), ink(INK.oursLight), ink(INK.theirsLight)), clamp(float(1).sub(abs(bThen.div(mpp))), 0, 1).mul(moved).mul(0.6).mul(met)));
+      colour.assign(mix(colour, ink(INK.oursLight), float(1).sub(side).mul(sideThen).mul(moved).mul(0.62).mul(met)));
+      colour.assign(mix(colour, ink(INK.theirsLight), side.mul(float(1).sub(sideThen)).mul(moved).mul(0.62).mul(met)));
+      colour.assign(mix(colour, select(b.lessThan(bThen), ink(INK.oursLight), ink(INK.theirsLight)), clamp(float(1.4).sub(abs(bThen.div(mpp))), 0, 1).mul(moved).mul(0.8).mul(met)));
     });
     If(isCue(4), () => {
       const noise = texture(FRONT.noise), broad = noise.sample(q.div(520)).level(float(0)), mid = noise.sample(q.div(150).add(vec2(0.37, 0.11))).level(float(0));
       // (Tongues of uneven reach, each place on its own beat: they creep out across the border and draw back a little.)
-      const beat = cos(t.div(2.5).sub(broad.w).mul(TAU)).mul(-0.5).add(0.5), reach = smoothstep(0.2, 0.8, mid.w).mul(0.65).add(0.35).mul(beat.mul(0.55).add(0.45)).mul(60);
-      const seep = (toward: F) => smoothstep(0, 3, toward).mul(float(1).sub(smoothstep(reach.sub(10), reach, toward))).mul(float(0.62).sub(toward.div(reach.max(1)).mul(0.25)));
+      const beat = cos(t.div(2.5).sub(broad.w).mul(TAU)).mul(-0.5).add(0.5), reach = smoothstep(0.2, 0.8, mid.w).mul(0.65).add(0.35).mul(beat.mul(0.55).add(0.45)).mul(85);
+      const seep = (toward: F) => smoothstep(0, 3, toward).mul(float(1).sub(smoothstep(reach.sub(10), reach, toward))).mul(float(0.78).sub(toward.div(reach.max(1)).mul(0.25)));
       colour.assign(mix(colour, mix(ink(INK.ours), ink(INK.oursLight), 0.25), seep(b).mul(fwd).mul(meet)));
       colour.assign(mix(colour, mix(ink(INK.theirs), ink(INK.theirsLight), 0.25), seep(b.negate()).mul(back).mul(meet)));
     });
