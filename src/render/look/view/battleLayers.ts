@@ -32,7 +32,6 @@ import { createHouseFlames, type FirePoint } from '../../units/houseFlames';
 import { createLookUnits } from '../../units/lookUnits';
 import { ktx2Loader } from '../../core/ktx2';
 import { createGroundMarks } from '../../units/groundMarks';
-import { createUnitMarkers } from '../../units/unitMarkers';
 import { createSmoke, type LoosePuff, type Signal } from '../../units/smoke';
 import type { HurtCuts } from '../../units/hurtSmoke';
 import { createCommandPost } from '../../units/commandPost';
@@ -163,7 +162,7 @@ export async function createBattleLayers(c: LayerContext) {
   c.mark('units');
   c.checkAborted();
   // (The marks read the water below, isWater, when they draw: a hit there leaves no scorch.)
-  const marks = createGroundMarks(scene, heightAt, isAntiAir, (x, y) => isWater(x, y)), markers = createUnitMarkers(scene, heightAt, isAntiAir), smokes = createSmoke(scene, heightAt, look.sun, (balance as { column: { hurt?: HurtCuts } }).column.hurt);
+  const marks = createGroundMarks(scene, heightAt, isAntiAir, (x, y) => isWater(x, y)), smokes = createSmoke(scene, heightAt, look.sun, (balance as { column: { hurt?: HurtCuts } }).column.hurt);
   // The anti-aircraft's reach drawn by its fire (searching tracer, flak, ranging shots).
   const reach = createAaReach(heightAt);
   // Our ground units' fire (TOW streaks, the tank's flash and tracer), and the effects of both gathered for flightFx.ts
@@ -265,10 +264,10 @@ export async function createBattleLayers(c: LayerContext) {
     { name: 'prepared positions', update: f => preparedSpots.update(f.s.prepared ?? [], f.metresPerPx) },
     { name: 'blob shadows', update: f => blobShadows.update(f.s.units), setQuality: r => blobShadows.setOn(r.staticShadows), dispose: () => blobShadows.dispose() },
     {
-      // The enemy's pins and finding rings on theirs only (ours are marked by their panel).
-      name: 'markers',
-      update: f => { f.bus.theirs = f.s.units.some(u => u.side === 'ours') ? f.s.units.filter(u => u.side !== 'ours') : f.s.units; markers.update(f.bus.theirs, f.camera, f.metresPerPx); },
-      dispose: () => markers.dispose(),
+      // The enemy's units, for their finding rings (ground marks); ours are marked by their panel. No pin over them (the
+      // owner, 2026-12-10: "Remove the icon above the enemy units and the vertical dropline").
+      name: 'theirs',
+      update: f => { f.bus.theirs = f.s.units.some(u => u.side === 'ours') ? f.s.units.filter(u => u.side !== 'ours') : f.s.units; },
     },
     { name: 'posts', update: f => updatePosts(f.s.positions ?? [], f.s.units, f.s.clock.time, f.metresPerPx) },
     { name: 'reach', update: f => reach.update(SHOW_REACH ? f.s.aa ?? [] : [], f.s.clock.time, f.metresPerPx) },
