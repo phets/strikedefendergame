@@ -295,10 +295,25 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
   /** The stands made to follow `list`: each asset on its stand in order, its desk model loaded once. */
   const rebuild = (list: readonly AssetSpec[]) => {
     assets = list;
+    // (A built model leaving its stand goes back to the ready models, whole and lit, for its kind's next stand: an
+    // aircraft lost and joined again, or the stands moved up one, was a new desk model built in the battle, 60 to 150
+    // ms on the 3070, profile-1's hitches at 36.1, 44.1, 45.1 and 54.6 s. All given back before any is taken.)
+    slots.forEach((s, k) => {
+      if (s.id === (list[k]?.id ?? '') || !s.unit) return;
+      const kind = s.unit.userData.shelfModel as string | undefined;
+      model.scene.remove(s.unit);
+      if (kind && s.isBuilt && s.paint && !model.ready.has(kind)) {
+        for (const o of s.stores) if (o.userData.rest) o.scale.copy(o.userData.rest as THREE.Vector3);
+        if (s.paint.damage) s.paint.damage.value = 0;
+        s.paint.light.value = 1;
+        s.unit.visible = true;
+        model.ready.set(kind, { g: s.unit, paint: s.paint });
+      }
+      s.unit = null;
+    });
     slots.forEach((s, k) => {
       const a = list[k];
       if (s.id === (a?.id ?? '')) return;
-      if (s.unit) { model.scene.remove(s.unit); s.unit = null; }
       Object.assign(s, { id: a?.id ?? '', stores: [], storeScales: [], points: [], paint: null, ringKey: '', fillStep: -1, firstIn: 0, isBuilt: false, parts: noParts(), m: moment() });
       const id = a ? modelOf(a) : undefined;
       if (!a) return;
@@ -316,8 +331,8 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
         if (s.id !== a.id || signal.aborted) return;
         mergeModel(g);
         s.paint = paint; s.parts = movingOf(g);
-        s.unit = g; g.rotation.order = 'YXZ';
-        for (const o of storesOf(g)) { s.stores.push(o); o.userData.rest = o.scale.clone(); }
+        s.unit = g; g.rotation.order = 'YXZ'; g.userData.shelfModel = id;
+        for (const o of storesOf(g)) { s.stores.push(o); o.userData.rest ??= o.scale.clone(); }
         s.storeScales = (g.userData.storeScales as number[][] | undefined) ?? [];
         // (Its smoke points, in their order: smoke_1 first.)
         s.points = []; g.traverse(o => { if (/^smoke_\d+$/.test(o.name)) s.points.push(o); });

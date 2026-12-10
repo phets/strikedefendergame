@@ -31,7 +31,8 @@ export const YARD_DEPTH = 8;
 /** What the plots read: the grid, its open cells, the roads' edge distance and the houses' cells (house index + 1, 0
  * none), the church's place. */
 export interface PlotInputs {
-  n: number; step: number; x0: number; y0: number;
+  /** The grid: `n` cells a row, `ny` rows (n when not given: a square), `step` m, from (x0, y0). */
+  n: number; ny?: number; step: number; x0: number; y0: number;
   /** Whether a cell is open ground a plot may take. */
   open: (c: number) => boolean;
   /** Each cell's distance to the nearest road's edge, m. */
@@ -43,7 +44,7 @@ export interface PlotInputs {
 
 /** The plots (the module comment). */
 export function plots(t: PlotInputs, rnd: () => number): { cells: Uint8Array; hedges: number[][]; fruit: number[]; counts: Record<string, number> } {
-  const N = t.n * t.n, owner = new Int32Array(N), dist = new Float32Array(N).fill(Infinity), queue: number[] = [];
+  const ny = t.ny ?? t.n, N = t.n * ny, owner = new Int32Array(N), dist = new Float32Array(N).fill(Infinity), queue: number[] = [];
   for (let c = 0; c < N; c++) if (t.houseOf[c]) { owner[c] = t.houseOf[c]!; dist[c] = 0; queue.push(c); }
   // Breadth-first growth (in rings of a cell; the distance counted in cells is enough to share the ground fairly).
   const reach = PLOT / t.step;
@@ -52,7 +53,7 @@ export function plots(t: PlotInputs, rnd: () => number): { cells: Uint8Array; he
     if (dist[c]! >= reach) continue;
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const ni = i + di, nj = j + dj;
-      if (ni < 0 || nj < 0 || ni >= t.n || nj >= t.n) continue;
+      if (ni < 0 || nj < 0 || ni >= t.n || nj >= ny) continue;
       const d = nj * t.n + ni;
       if (owner[d] || !t.open(d) || t.roadEdge[d]! < 0.5) continue;
       owner[d] = owner[c]!;
@@ -77,7 +78,7 @@ export function plots(t: PlotInputs, rnd: () => number): { cells: Uint8Array; he
     p.use = p.old ? USE.yard : rnd() < 0.55 ? USE.beds : USE.orchard;
     counts[p.old ? 'yards' : p.use === USE.beds ? 'vegetables' : 'orchards'] = (counts[p.old ? 'yards' : p.use === USE.beds ? 'vegetables' : 'orchards'] ?? 0) + 1;
   }
-  const cells = new Uint8Array(N * 4), edge = edgeDistance(owner, t.n, t.step);
+  const cells = new Uint8Array(N * 4), edge = edgeDistance(owner, t.n, ny, t.step);
   for (let c = 0; c < N; c++) {
     const o = owner[c]!;
     if (!o || t.houseOf[c]) continue;
@@ -104,18 +105,18 @@ function inBeds(i: number, j: number, hash: number): boolean {
 }
 
 /** Each plot cell's distance to its plot's edge (another owner, or none), m: a chamfer pass each way. */
-function edgeDistance(owner: Int32Array, n: number, step: number): Float32Array {
-  const d = new Float32Array(n * n).fill(1e9);
-  for (let c = 0; c < n * n; c++) {
+function edgeDistance(owner: Int32Array, n: number, ny: number, step: number): Float32Array {
+  const d = new Float32Array(n * ny).fill(1e9);
+  for (let c = 0; c < n * ny; c++) {
     if (!owner[c]) { d[c] = 0; continue; }
     const i = c % n, j = (c - i) / n;
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const ni = i + di, nj = j + dj;
-      if (ni < 0 || nj < 0 || ni >= n || nj >= n || owner[nj * n + ni] !== owner[c]) { d[c] = step / 2; break; }
+      if (ni < 0 || nj < 0 || ni >= n || nj >= ny || owner[nj * n + ni] !== owner[c]) { d[c] = step / 2; break; }
     }
   }
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const c = j * n + i; if (i) d[c] = Math.min(d[c]!, d[c - 1]! + step); if (j) d[c] = Math.min(d[c]!, d[c - n]! + step); }
-  for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const c = j * n + i; if (i < n - 1) d[c] = Math.min(d[c]!, d[c + 1]! + step); if (j < n - 1) d[c] = Math.min(d[c]!, d[c + n]! + step); }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < n; i++) { const c = j * n + i; if (i) d[c] = Math.min(d[c]!, d[c - 1]! + step); if (j) d[c] = Math.min(d[c]!, d[c - n]! + step); }
+  for (let j = ny - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const c = j * n + i; if (i < n - 1) d[c] = Math.min(d[c]!, d[c + 1]! + step); if (j < ny - 1) d[c] = Math.min(d[c]!, d[c + n]! + step); }
   return d;
 }
 
@@ -130,13 +131,14 @@ export const HEDGE = { stray: 2.2, sharp: 60, apart: 6 } as const;
 function hedgesOf(t: PlotInputs, owner: Int32Array, rnd: () => number, plotsOf: Map<number, { old: boolean }>, near: (c: number) => number): number[][] {
   // The edges, between the cells' corners (corner (I, J) at x0 + (I − ½) step, y0 + (J − ½) step).
   const edges: [number, number, number, number][] = [];
-  for (let c = 0; c < t.n * t.n; c++) {
+  const ny = t.ny ?? t.n;
+  for (let c = 0; c < t.n * ny; c++) {
     const o = owner[c]!;
     if (!o || t.houseOf[c] || (plotsOf.get(o)!.old && near(c) <= YARD_DEPTH + 1)) continue;
     const i = c % t.n, j = (c - i) / t.n;
     for (const [di, dj] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
       const ni = i + di, nj = j + dj;
-      if (ni < 0 || nj < 0 || ni >= t.n || nj >= t.n) continue;
+      if (ni < 0 || nj < 0 || ni >= t.n || nj >= ny) continue;
       const d = nj * t.n + ni, other = owner[d]!, isRoad = t.roadEdge[d]! < 0.5;
       // Between two plots once (from the lower owner), and only where the pair keeps a hedge (two in three: the rest a
       // fence or nothing); towards a road always.
@@ -222,7 +224,7 @@ export function sharpTurns(run: readonly number[][]): { at: number; along: numbe
 /** Fruit trees: one to three in each orchard's and vegetable garden's back, on cells at least 3 m inside the plot. */
 function fruitOf(t: PlotInputs, owner: Int32Array, cells: Uint8Array, plotsOf: Map<number, { old: boolean }>, rnd: () => number): number[] {
   const byPlot = new Map<number, number[]>();
-  for (let c = 0; c < t.n * t.n; c++) {
+  for (let c = 0; c < owner.length; c++) {
     const use = cells[4 * c]!;
     const old = plotsOf.get(owner[c]!)?.old, behind = old && cells[4 * c + 3]! >= (YARD_DEPTH + 3) * 10;
     if ((use === USE.orchard || use === USE.beds || behind) && cells[4 * c + 2]! >= 30) {

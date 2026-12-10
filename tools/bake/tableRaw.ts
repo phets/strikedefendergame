@@ -29,11 +29,15 @@ import { overpass, type El } from './fetchOsm.ts';
 import { frameOf, raster } from './raster.ts';
 import { paintCover } from './features.ts';
 import { heightReader } from './package.ts';
+import { patchBox, type BoxFile, type PatchBox } from '../../src/area/patchBox.ts';
 
 /** The tables' config (tools/bake/areas/<area>.tables.json). */
 interface Config {
   area: string;
-  tables: { id: string; box: { x0: number; y0: number; size: number }; church: { x: number; y: number } | null; farming: 'strips' | 'collective'; west?: [number, number] }[];
+  /** Each table: its box (a square by `size`, a rectangle by `w` and `h`), and `notBuilt`: the area's buildings (their
+   * indices in buildings.json) that did not stand in 1985, left out of its picture (src/render/areaSpecials.ts names
+   * the same). */
+  tables: { id: string; box: BoxFile; church: { x: number; y: number } | null; farming: 'strips' | 'collective'; west?: [number, number]; notBuilt?: number[] }[];
   /** Open ground the map does not show (a compound inside a wood, mapped as wood or not at all): boxes laid as grass. */
   open?: { x0: number; y0: number; x1: number; y1: number }[];
 }
@@ -48,8 +52,8 @@ const COVER_STEP = 2;
 const MARGIN = 80;
 
 /** Whether any point of `pts` (x, y pairs from `stride` numbers a point) lies in `b` grown by MARGIN. */
-function touches(pts: readonly number[], stride: number, b: { x0: number; y0: number; size: number }): boolean {
-  for (let k = 0; k < pts.length; k += stride) if (pts[k]! > b.x0 - MARGIN && pts[k + 1]! > b.y0 - MARGIN && pts[k]! < b.x0 + b.size + MARGIN && pts[k + 1]! < b.y0 + b.size + MARGIN) return true;
+function touches(pts: readonly number[], stride: number, b: PatchBox): boolean {
+  for (let k = 0; k < pts.length; k += stride) if (pts[k]! > b.x0 - MARGIN && pts[k + 1]! > b.y0 - MARGIN && pts[k]! < b.x0 + b.w + MARGIN && pts[k + 1]! < b.y0 + b.h + MARGIN) return true;
   return false;
 }
 
@@ -79,25 +83,25 @@ async function main(cfgPath: string, cache: string, rawOut: string): Promise<voi
   const network = JSON.parse(readFileSync(`${dir}/network.json`, 'utf8')) as { roads: { cls: string; surface: string | null; bridge: boolean; width: number; pts: [number, number][] }[] };
   const water = JSON.parse(readFileSync(`${dir}/water.json`, 'utf8')) as { lines: { kind: string; cls: string; width: number; pts: [number, number][] }[] };
   const offsets = (JSON.parse(readFileSync(`${dir}/buildings.json`, 'utf8')) as { offsets: number[] }).offsets, bb = readFileSync(`${dir}/buildings.bin`), rings = new Float32Array(bb.buffer, bb.byteOffset, bb.byteLength / 4);
-  const boxes = cfg.tables.map(t => t.box), anyBox = (pts: readonly number[], stride: number) => boxes.some(b => touches(pts, stride, b));
+  const boxes = cfg.tables.map(t => patchBox(t.box)), notBuilt = new Set(cfg.tables.flatMap(t => t.notBuilt ?? [])), anyBox = (pts: readonly number[], stride: number) => boxes.some(b => touches(pts, stride, b));
   const xyz = (pts: [number, number][]) => pts.flatMap(([x, y]) => [x, y, heightAt(x, y)]);
   const lines = [
     ...network.roads.map(r => ({ kind: 'road', cls: r.cls, width: r.width, bridge: r.bridge, ...(r.surface ? { surface: r.surface } : {}), pts: xyz(r.pts) })),
     ...water.lines.map(l => ({ kind: l.kind, cls: l.cls, width: l.width, bridge: false, pts: xyz(l.pts) })),
   ].filter(l => anyBox(l.pts, 3));
   const buildings: { ring: number[] }[] = [];
-  for (let k = 0; k + 1 < offsets.length; k++) { const ring = Array.from(rings.subarray(2 * offsets[k]!, 2 * offsets[k + 1]!)); if (anyBox(ring, 2)) buildings.push({ ring }); }
+  for (let k = 0; k + 1 < offsets.length; k++) { const ring = Array.from(rings.subarray(2 * offsets[k]!, 2 * offsets[k + 1]!)); if (anyBox(ring, 2) && !notBuilt.has(k)) buildings.push({ ring }); }
   // The map's areas and trees over every table (one box, MARGIN past them), then each table's cover.
-  const x0 = Math.min(...boxes.map(b => b.x0)) - MARGIN, y0 = Math.min(...boxes.map(b => b.y0)) - MARGIN, x1 = Math.max(...boxes.map(b => b.x0 + b.size)) + MARGIN, y1 = Math.max(...boxes.map(b => b.y0 + b.size)) + MARGIN;
+  const x0 = Math.min(...boxes.map(b => b.x0)) - MARGIN, y0 = Math.min(...boxes.map(b => b.y0)) - MARGIN, x1 = Math.max(...boxes.map(b => b.x0 + b.w)) + MARGIN, y1 = Math.max(...boxes.map(b => b.y0 + b.h)) + MARGIN;
   const sw = f.from(x0, y0), ne = f.from(x1, y1), box: [number, number, number, number] = [sw.lat, sw.lon, ne.lat, ne.lon], head = '[out:json][timeout:180];', key = `${cfg.area}-tables-${Math.round(x0)}_${Math.round(y0)}_${Math.round(x1)}_${Math.round(y1)}`;
   const areas = await overpass(cache, `${key}-areas`, box, `${head}(way[landuse]({bb});rel[landuse]({bb});way[natural]({bb});rel[natural]({bb});way[waterway=riverbank]({bb});rel[waterway=riverbank]({bb});way[leisure~"^(park|golf_course)$"]({bb}););out geom;`, 1);
   const points = await overpass(cache, `${key}-points`, box, `${head}(node[natural=tree]({bb});way[natural=tree_row]({bb}););out geom;`, 1);
   const border = (JSON.parse(readFileSync(`${dir}/border.json`, 'utf8')) as { lines: [number, number][][] }).lines;
   const cover = cfg.tables.map(t => {
-    const n = t.box.size / COVER_STEP + 1, r = raster(t.box.x0, t.box.y0, COVER_STEP, n, n, 0);
+    const b = patchBox(t.box), n = b.w / COVER_STEP + 1, ny = b.h / COVER_STEP + 1, r = raster(b.x0, b.y0, COVER_STEP, n, ny, 0);
     // The package's own classes first (the nearest 30 m cell), the map's areas over them.
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const gi = Math.min(g.nx - 1, Math.max(0, Math.round((t.box.x0 + i * COVER_STEP - g.x0) / g.step))), gj = Math.min(g.ny - 1, Math.max(0, Math.round((t.box.y0 + j * COVER_STEP - g.y0) / g.step))), c = classes[gj * g.nx + gi]!;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < n; i++) {
+      const gi = Math.min(g.nx - 1, Math.max(0, Math.round((b.x0 + i * COVER_STEP - g.x0) / g.step))), gj = Math.min(g.ny - 1, Math.max(0, Math.round((b.y0 + j * COVER_STEP - g.y0) / g.step))), c = classes[gj * g.nx + gi]!;
       r.ids[j * n + i] = c === 255 ? 0 : c;
     }
     const own = r.ids.slice();
@@ -105,12 +109,12 @@ async function main(cfgPath: string, cache: string, rawOut: string): Promise<voi
     // The rules' woods stay woods (the package's forest cells hide a unit, so the picture must stand trees there: the
     // map's own woods are drawn tighter and left 7.6 % of the table wooded for the rules and open to the eye), but
     // where the map has water.
-    for (let c = 0; c < n * n; c++) if (own[c] === FOREST && r.ids[c] !== LAKE) r.ids[c] = FOREST;
-    for (const o of cfg.open ?? []) for (let j = Math.max(0, Math.ceil((o.y0 - t.box.y0) / COVER_STEP)); j <= Math.min(n - 1, Math.floor((o.y1 - t.box.y0) / COVER_STEP)); j++) for (let i = Math.max(0, Math.ceil((o.x0 - t.box.x0) / COVER_STEP)); i <= Math.min(n - 1, Math.floor((o.x1 - t.box.x0) / COVER_STEP)); i++) r.ids[j * n + i] = 0;
+    for (let c = 0; c < n * ny; c++) if (own[c] === FOREST && r.ids[c] !== LAKE) r.ids[c] = FOREST;
+    for (const o of cfg.open ?? []) for (let j = Math.max(0, Math.ceil((o.y0 - b.y0) / COVER_STEP)); j <= Math.min(ny - 1, Math.floor((o.y1 - b.y0) / COVER_STEP)); j++) for (let i = Math.max(0, Math.ceil((o.x0 - b.x0) / COVER_STEP)); i <= Math.min(n - 1, Math.floor((o.x1 - b.x0) / COVER_STEP)); i++) r.ids[j * n + i] = 0;
     let mapped = 0;
-    for (let c = 0; c < n * n; c++) if (r.ids[c] !== own[c]) mapped++;
-    console.log(`${t.id}: ${n} × ${n} cells of ${COVER_STEP} m; the map changed ${((100 * mapped) / (n * n)).toFixed(1)} % of the package's classes`);
-    return { id: t.id, box: t.box, farming: t.farming, church: t.church, step: COVER_STEP, n, ids: Buffer.from(r.ids).toString('base64'), inland: true, ...(t.west ? { sides: { line: border, west: t.west } } : {}) };
+    for (let c = 0; c < n * ny; c++) if (r.ids[c] !== own[c]) mapped++;
+    console.log(`${t.id}: ${n} × ${ny} cells of ${COVER_STEP} m; the map changed ${((100 * mapped) / (n * ny)).toFixed(1)} % of the package's classes`);
+    return { id: t.id, box: t.box, farming: t.farming, church: t.church, step: COVER_STEP, n, ...(ny === n ? {} : { ny }), ids: Buffer.from(r.ids).toString('base64'), inland: true, ...(t.west ? { sides: { line: border, west: t.west } } : {}) };
   });
   const trees = treesOf(points, f.to, heightAt);
   writeFileSync(rawOut, JSON.stringify({ made: new Date().toISOString(), frame: ground.frame, sources: ['the area package (network.json, water.json, buildings.bin, ground.bin)', 'OpenStreetMap through the Overpass API (ODbL 1.0, © OpenStreetMap contributors): land use and natural areas, single trees and tree rows'], cover,

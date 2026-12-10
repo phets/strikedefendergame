@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { SCORCH, createScorchField, stamp, useScorch } from '../src/render/trees/scorch';
 
-const BOX = { x0: 0, y0: 0, size: 400 };
+const BOX = { x0: 0, y0: 0, w: 400, h: 400 };
 const at = (f: ReturnType<typeof createScorchField>, x: number, y: number) => f.data[Math.floor(y / SCORCH.cell) * f.n + Math.floor(x / SCORCH.cell)]!;
 
 describe('scorch', () => {

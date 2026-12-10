@@ -124,13 +124,8 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
   }
   // (Where the view has the world's marks, the groups are drawn there: src/ui/groupMarks.ts.)
   if (e.group && !s.inWorld) { const now = performance.now(); for (const g of s.groups ?? []) svg += groupSvg(m, c, g, now, !!s.picks); }
-  // Each anti-aircraft vehicle marked where it stands, in its ring's colour: which box it is reads close up, where its
-  // ring is bigger than the view.
-  for (const { at, aa } of s.aa) {
-    const q = on(at, c.heightAt(at.x, at.y) + 30);
-    if (!q.isVisible) continue;
-    svg += `<path d="M${q.x},${q.y - 9}L${q.x + 7},${q.y}L${q.x},${q.y + 9}L${q.x - 7},${q.y}Z" fill="${inkRgba(aa.kind === 'gun' ? e.gun : e.missile)}" stroke="${inkRgba(e.markEdge)}" stroke-width="1.5"/>`;
-  }
+  // (No mark over an anti-aircraft vehicle: the owner, 2026-12-10, no pin, icon or count over an enemy unit. Its reach
+  // reads by its fire, src/render/units/aaReach.ts.)
   // Tracer: a dashed bright line that crawls toward the aircraft with the game time.
   for (const t of s.tracers) {
     const a = on(t.from), b = on(t.to, t.toZ);
