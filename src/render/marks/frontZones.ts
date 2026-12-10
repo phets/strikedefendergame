@@ -51,7 +51,7 @@ const GEL = { ours: [0.25, 1, 0.3], theirs: [1, 0.3, 0.14] } as const;
 const WAX = { ours: [0.14, 0.5, 0.2], theirs: [0.78, 0.12, 0.09], width: 8.5, wobbleM: 9, waveM: [210, 61], grainPx: 2.4, sheen: 0.42 } as const;
 /** The projector: the line's core width, px, its glow's reach, px, the colour fringe at the frame's corner, px, and the
  * slope (rise over run) from which the lens loses focus, fully at `blurTo`. */
-const LAMP = { core: 2.4, glowPx: 6, fringePx: 4.2, blurFrom: 0.12, blurTo: 0.45 } as const;
+const LAMP = { core: 2.2, inset: 4.5, glowPx: 3.5, fringePx: 3, blurFrom: 0.12, blurTo: 0.45 } as const;
 const ink = (c: readonly number[]) => vec3(c[0]!, c[1]!, c[2]!);
 
 /** A cheap smooth noise at `p` (value noise, 0 to 1). */
@@ -144,12 +144,12 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
       const radial = screenUV.sub(0.5).mul(2), fringe = radial.length().mul(LAMP.fringePx);
       for (const [z, rgb] of [[ours, GEL.ours], [theirs, GEL.theirs]] as const) {
         const shift = dot(z.screen, radial.normalize()).mul(fringe), line = (px: F) => {
-          const off = abs(px.add(LAMP.core)), core = clamp(float(LAMP.core).add(soft).sub(off).div(soft.mul(2)), 0, 1);
-          return core.add(exp(off.negate().div(float(LAMP.glowPx).add(blur.mul(6)))).mul(0.35)).mul(dim).mul(lineSeen);
+          const off = abs(px.add(LAMP.inset)), core = clamp(float(LAMP.core).add(soft).sub(off).div(soft.mul(2)), 0, 1);
+          return core.add(exp(off.negate().div(float(LAMP.glowPx).add(blur.mul(6)))).mul(0.22)).mul(dim).mul(lineSeen);
         };
         const lit = vec3(line(z.px.sub(shift)).mul(rgb[0]), line(z.px).mul(rgb[1]), line(z.px.add(shift)).mul(rgb[2]));
         // (Light on the ground: it brightens what it falls on, and a little more on its own.)
-        colour.assign(colour.add(colour.mul(lit).mul(1.3)).add(lit.mul(0.32)));
+        colour.assign(colour.add(colour.mul(lit).mul(1.1)).add(lit.mul(0.2)));
       }
     }).ElseIf(isString.not(), () => {
       for (const [z, rgb] of [[ours, INK.ours], [theirs, INK.theirs]] as const) {

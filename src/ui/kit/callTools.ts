@@ -7,8 +7,9 @@
  *   they are the navigator's tool for "this far, from here to there", they touch the map only at the two ends (the
  *   run's impact zone and its bullseyes stay clear under them), and they read at any length the run takes, where a
  *   ruler would lie across the very targets and float over the hills.
- * - **band:** a thumbtack pushed in at A and at B, a red rubber band looped round both and stretched taut, riding over
- *   any rise between them; it twangs when the run's length changes.
+ * - **band:** a red-headed map pin pushed in at A and at B (tall enough to stand clear of the marks there), a red
+ *   rubber band looped round both pins and stretched taut, riding over any rise between them; it twangs when the run's
+ *   length changes. The run's own line, ticks and letters are not drawn under either tool (callMarks.ts).
  *
  * Both keep a least size on the screen (px over the metres a px at the run's middle).
  *
@@ -21,7 +22,7 @@ import { KIT, createRods, tautPoints, toThree, type P3 } from './kitParts';
  * radius at the hinge, m and px, their taper to the needle; the needle's length as a share of the leg; the hinge's
  * radius and the handle's height, leg radii. */
 const DIVIDERS = { rise: 0.34, leastM: 60, legM: 1.8, legPx: 7, taper: 0.45, needle: 0.1, hinge: 2.4, handle: 4.5 } as const;
-/** The thumbtacks: the head's radius, m and px, its height over the ground, head radii; the band's half width, m and
+/** The pins: the head's radius, m and px, the pin's height over the ground, head radii; the band's half width, m and
  * px, its twang's strength (m) and how long it rings (s). */
 const BAND = { headM: 2.4, headPx: 7, rise: 2.6, bandM: 0.45, bandPx: 1.8, twangM: 2.5, ringS: 0.6 } as const;
 
