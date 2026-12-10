@@ -155,11 +155,11 @@ export function frontOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
       // (A tooth's edge, m from the pixel: inside more than 0.)
       const tooth = (lift: F, height: F): F => min(height.mul(tri).sub(d.sub(lift)).div(sqrt(height.mul(2).div(pitch).pow(2).add(1))), d.sub(lift).add(mpp.mul(0.5)));
       const base = clamp(tooth(float(0), high).div(mpp).add(0.5), 0, 1).mul(smoothstep(0.5, 2, high.div(mpp)));
-      colour.assign(mix(colour, ink(INK.dark), clamp(tooth(float(0), high).add(mpp.mul(1.2)).div(mpp).add(0.5), 0, 1).mul(0.3).mul(lineSeen).mul(sector)));
+      colour.assign(mix(colour, ink(INK.dark), clamp(tooth(float(0), high).add(mpp.mul(1.2)).div(mpp).add(0.5), 0, 1).mul(0.14).mul(lineSeen).mul(sector)));
       colour.assign(mix(colour, lineRgb, base.mul(0.9).mul(lineSeen)));
-      const k = fract(t.div(1.25)), gone = k.mul(20).mul(size), fadeOut = float(1).sub(k).pow(1.4).mul(smoothstep(0, 0.12, k));
-      const rowF = clamp(tooth(gone, size.mul(9)).div(mpp).add(0.5), 0, 1).mul(forward).mul(fadeOut).mul(0.75);
-      const rowB = clamp(tooth(gone.negate().sub(size.mul(4)), size.mul(5)).div(mpp).add(0.5), 0, 1).mul(back).mul(fadeOut).mul(0.8);
+      const k = fract(t.div(1.25)), gone = k.mul(30).mul(size).add(size.mul(3)), fadeOut = float(1).sub(k).mul(smoothstep(0, 0.12, k));
+      const rowF = clamp(tooth(gone, size.mul(9)).div(mpp).add(0.5), 0, 1).mul(forward).mul(fadeOut).mul(0.9);
+      const rowB = clamp(tooth(gone.negate().sub(size.mul(6)), size.mul(6)).div(mpp).add(0.5), 0, 1).mul(back).mul(fadeOut).mul(0.9);
       colour.assign(mix(colour, ink(INK.oursLight), rowF.mul(lineSeen)));
       colour.assign(mix(colour, ink(INK.theirsLight), rowB.mul(lineSeen)));
     });
@@ -173,15 +173,15 @@ export function frontOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
       colour.assign(mix(colour, ink(INK.dark), exp(sq(dWash.add(rimWide).div(rimWide.mul(1.9))).negate()).mul(0.3).mul(lineSeen)));
       colour.assign(mix(colour, mix(ink(INK.ours), ink(INK.line), 0.4), rim.mul(0.92).mul(calm.mul(0.4).add(0.6)).mul(lineSeen)));
       // (Each place on its own beat: the seeping never in step along the line.)
-      const k = fract(t.div(5).mul(2).sub(broad.w.mul(0.9))), blotch = smoothstep(0.2, 0.8, mid.w), reachNow = k.mul(blotch.mul(0.7).add(0.3)), drying = float(1).sub(k).pow(0.9).mul(smoothstep(0, 0.1, k));
-      const wF = dWash.div(38), seepF = smoothstep(0, 0.06, wF).mul(float(1).sub(smoothstep(reachNow.sub(0.16), reachNow, wF)));
-      const edgeF = exp(sq(wF.sub(reachNow).mul(38).div(max(across.mul(1.5), float(2.5)))).negate());
-      colour.assign(mix(colour, ink(INK.ours), seepF.mul(drying).mul(forward).mul(0.36).mul(washSeen)));
-      colour.assign(mix(colour, mix(ink(INK.ours), ink(INK.line), 0.3), edgeF.mul(drying).mul(forward).mul(0.5).mul(smoothstep(0.02, 0.1, wF)).mul(washSeen)));
-      const wB = dWash.negate().div(42), seepB = smoothstep(0, 0.06, wB).mul(float(1).sub(smoothstep(reachNow.sub(0.16), reachNow, wB)));
-      const edgeB = exp(sq(wB.sub(reachNow).mul(42).div(max(across.mul(1.5), float(2.5)))).negate());
-      colour.assign(mix(colour, ink(INK.theirs), seepB.mul(drying).mul(back).mul(0.4).mul(washSeen)));
-      colour.assign(mix(colour, ink(INK.theirsLight), edgeB.mul(drying).mul(back).mul(0.45).mul(smoothstep(0.02, 0.1, wB)).mul(washSeen)));
+      const k = fract(t.div(5).mul(2).sub(broad.w.mul(0.9))), blotch = smoothstep(0.2, 0.8, mid.w), reachNow = k.mul(blotch.mul(0.6).add(0.4)), drying = float(1).sub(k).pow(0.9).mul(smoothstep(0, 0.1, k));
+      const wF = dWash.div(58), seepF = smoothstep(0, 0.06, wF).mul(float(1).sub(smoothstep(reachNow.sub(0.16), reachNow, wF)));
+      const edgeF = exp(sq(wF.sub(reachNow).mul(58).div(max(across.mul(1.5), float(2.5)))).negate());
+      colour.assign(mix(colour, mix(ink(INK.ours), ink(INK.oursLight), 0.35), seepF.mul(drying).mul(forward).mul(0.6).mul(washSeen)));
+      colour.assign(mix(colour, mix(ink(INK.ours), ink(INK.line), 0.3), edgeF.mul(drying).mul(forward).mul(0.2).mul(smoothstep(0.02, 0.1, wF)).mul(washSeen)));
+      const wB = dWash.negate().div(58), seepB = smoothstep(0, 0.06, wB).mul(float(1).sub(smoothstep(reachNow.sub(0.16), reachNow, wB)));
+      const edgeB = exp(sq(wB.sub(reachNow).mul(58).div(max(across.mul(1.5), float(2.5)))).negate());
+      colour.assign(mix(colour, ink(INK.theirs), seepB.mul(drying).mul(back).mul(0.5).mul(washSeen)));
+      colour.assign(mix(colour, ink(INK.theirsLight), edgeB.mul(drying).mul(back).mul(0.2).mul(smoothstep(0.02, 0.1, wB)).mul(washSeen)));
     });
     // The line: a brushed stroke (its width a little uneven along it), a dark casing under it.
     const dpx = abs(d).div(across), half = lineHalf.mul(float(0.85).add(mid.z.mul(0.3)));

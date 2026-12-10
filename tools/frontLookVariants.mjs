@@ -34,7 +34,7 @@ try {
   page.on('pageerror', e => { console.error(`frontLookVariants: page error: ${e}`); code = 1; });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`frontLookVariants: ${m.text().slice(0, 600)}`); });
   // (The battle's clock held from its first frame: every step is this tool's, so the play is the same each run.)
-  await page.addInitScript(look => { window.__frontLook = { look, freeze: true, steps: 0 }; }, LOOKS[0][0]);
+  await page.addInitScript(look => { window.__frontLook = { look, freeze: true, steps: 0, noCues: true }; }, LOOKS[0][0]);
   await page.goto(`${origin}look/game.html?mission=front-1&frontlook=${LOOKS[0][0]}${process.env.QUERY ? `&${process.env.QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30 && !!window.__strike.front(), null, { timeout: 300000 });
   const state = () => page.evaluate(() => ({ time: window.__strike.time(), front: window.__strike.front() }));
@@ -80,6 +80,16 @@ try {
   const report = { time: q.time, lines: q.front.stretches.map(s => Math.round(s.line)), flows: q.front.stretches.map(s => s.flow), ours: q.front.ours, theirs: q.front.theirs };
   console.log(`frontLookVariants: held ${JSON.stringify(report)}`);
   writeFileSync(join(out, 'state.json'), JSON.stringify(report, null, 1));
+  if (process.env.PROBE) {
+    // (A probe: the same picture every 2 s, its colours' spread and the frames drawn between.)
+    for (let k = 0; k < 12; k++) {
+      const f0 = await page.evaluate(() => window.__strike.frames());
+      await page.waitForTimeout(2000);
+      const f1 = await page.evaluate(() => window.__strike.frames()), st = await sharp(await page.screenshot()).stats();
+      console.log(`frontLookVariants: probe ${k} frames ${f1 - f0} in 2 s, spread ${st.channels.map(c => c.stdev.toFixed(1))} mean ${st.channels.map(c => c.mean.toFixed(1))}`);
+      if (k === 5) await page.screenshot({ path: join(out, 'probe5.png') });
+    }
+  }
   const setLook = (look, clock) => page.evaluate(([l, c]) => { window.__frontLook.look = l; window.__frontLook.clock = c; }, [look, clock]);
   const lookAt = p => page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), p);
   // The stills: each look on the held state, the looks' clock at the same beat.

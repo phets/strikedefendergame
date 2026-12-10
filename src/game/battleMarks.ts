@@ -20,7 +20,7 @@ import { economySvg } from '../ui/economy';
 import { mountEdgeBand } from '../ui/edgeBand';
 import { mountFrontMarks, mountWhiteCloths } from '../ui/frontMarks';
 import { frontRunner } from '../ui/frontRuns';
-import { frontLooker, wantsFrontLook } from '../ui/frontLook';
+import { frontLooker, frontLookHook, wantsFrontLook } from '../ui/frontLook';
 import { mountColumnCues } from '../ui/columnCues';
 import { frontViewOf } from '../rules/front';
 import { columnCuesOf } from '../rules/frontArrive';
@@ -114,7 +114,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
     // known to be strong (the look's rung, read as it moves).
     syncGfx();
     const scene = { ...ground, az: () => camera.az };
-    waveBoard?.update({ ...scene, metresPerPx: p => view.metresPerPx(p) }, wave, performance.now() / 1000, view.marks, view.undrain ? { sat: view.undrain.sat.value, gain: view.undrain.gain.value } : undefined);
+    waveBoard?.update({ ...scene, metresPerPx: p => view.metresPerPx(p) }, wave, performance.now() / 1000, looker && frontLookHook().noCues ? undefined : view.marks, view.undrain ? { sat: view.undrain.sat.value, gain: view.undrain.gain.value } : undefined);
     const boards = `${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}`;
     // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
     const positionsSvg = positions.map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
@@ -133,7 +133,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       if (front) {
         if (looker) looker.draw(front, battle.time); else mountFrontMarks(view.marks, front, marksNow(), area.extent, runsOf?.(front));
         // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts.)
-        mountColumnCues(view.marks, columnCuesOf(battle));
+        if (!looker || !frontLookHook().noCues) mountColumnCues(view.marks, columnCuesOf(battle));
         // (The enemy's vehicles that gave up, cut off: a white cloth over each.)
         mountWhiteCloths(view.marks, battle.front?.gaveUp ?? [], area.heightAt, battle.time);
       }
