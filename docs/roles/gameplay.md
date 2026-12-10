@@ -199,5 +199,19 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     touchy: a small change in what the stand-in knocks out can turn a win into a loss.
   - **Not done:** a bot for the front (the plan's `fronter`) and its table; the numbers are from a rules-only
     stand-in, not from play.
+- **The moving front's tanks stand and move like tanks** (the owner, 2026-12-10: "not a parade"; the try-out missions
+  `front-1` to `front-4`):
+  - A stretch's line (`FrontState.line`) is still the rules' own: the count rule moves it, and the win, the loss and
+    the line's reactions read it. The tanks keep near it by themselves.
+  - `src/rules/frontGround.ts`: the strip in cells, each one's worth to stand on and cost to drive over, from the
+    area's land classes and the battle's buildings; `wayOn`, a tank's way over them (never water or a house).
+  - `src/rules/frontSpots.ts`: a crew's own place (ground, own taste, room from its neighbours, its lane).
+  - `src/rules/frontBound.ts`: the bounds (at most `bound.movers` of a stretch at once while the enemy faces it),
+    each tank's own delay, speed and way; backing when it falls back; a knocked-out tank's gap partly closed.
+  - Numbers: `frontRules.spots`, `bound`, `stagger` (src/balance.json). No dice: `noise(key, a, b)` of the tank's id
+    and the battle's seed.
+  - **Traps:** the land classes are 30 m cells (no hedges in the data); a table without the patch's buildings plays a
+    different battle (the pace test passes them, as the page does); `Vehicle.across`/`depth` are where a tank
+    stands, or where it is bound for while it has a `path`.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.
