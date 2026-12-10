@@ -51,6 +51,15 @@ describe('the debris', () => {
     stop();
     expect(heard).toHaveLength(0);
   });
+  it("throws a heavy shell's clods near its crater and has them settled away within ten seconds", () => {
+    // (Thrown far and kept long, a battery's salvos strewed the fields with black chips, 2026-12-10.)
+    const scene = new THREE.Scene(), d = createDebris(scene, () => 0), cam = looking();
+    const hit = { x: 0, y: 0, z: 0, t: 10, radius: 40 };
+    let most = 0;
+    for (let t = 10; t <= 20; t += 0.1) { d.update([hit], [], t, cam); most = Math.max(most, pieces(scene)); }
+    expect(most).toBeGreaterThan(0);
+    expect(pieces(scene)).toBe(0);
+  });
 });
 
 /** Wreck parts standing in for the packed file's (no GPU loader in the tests). */
