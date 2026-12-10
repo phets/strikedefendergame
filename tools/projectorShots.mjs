@@ -7,6 +7,7 @@
  *   low over a slope by a wood (the lens's blur, marks under trees);
  * - `call`: front-1, the HOG's strafe drawn across the enemy's line (bullseyes, the call's strip over the zones), close
  *   and closer (the sheet's flaws in the strip's light);
+ * - `rings`: front-1, the HOG picked, from the play camera and close on a live enemy vehicle (its finding ring);
  * - `orders`: front-1, strikes ordered on the lead columns (the passes and orders on their way, the impact's areas);
  * - `drop`: the free battle, the C-130's drop drawn over a free roof (the drop's marks, the field, the edge band);
  * - `position`: the free battle, the position's marks near and from the play camera.
@@ -85,6 +86,12 @@ try {
       await page.evaluate(c => window.__strike.lookAtPoint(c.x, c.y, 480), b); await wait(1500); await strafeAcross('close');
       await page.evaluate(c => window.__strike.lookAtPoint(c.x, c.y, 260), b); await wait(1500); await strafeAcross('closer');
     }
+  } else if (group === 'rings') {
+    // (The HOG picked; close on a live enemy vehicle: its finding ring as the projector's light, as the front's line.)
+    await page.evaluate(() => window.__strike.pickType('hog')); await wait(600);
+    await shot('play');
+    const v = await page.evaluate(() => window.__strike.front()?.tanks.find(t => t.side === 'theirs' && t.hp > 0) ?? null);
+    if (v) for (const d of [320, 160]) { await page.evaluate(([c, k]) => window.__strike.lookAtPoint(c.x, c.y, k), [v, d]); await wait(1500); await shot(`close${d}`); }
   } else if (group === 'orders') {
     for (const t of ['hog', 'viper', 'buff', 'pig']) await page.evaluate(id => window.__strike.strikeLead(id), t);
     await wait(2500); await shot('play');

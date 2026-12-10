@@ -18,7 +18,8 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { If, Loop, abs, clamp, dot, exp, float, int, ivec2, length, max, mix, screenUV, select, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
+import { If, Loop, clamp, dot, exp, float, int, ivec2, length, max, mix, select, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
+import { GEL, LIGHT, lensAt, thrownLine } from './projector';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -40,11 +41,8 @@ export const ZONES = (() => {
 /** The fill's strength: all through a zone, and more just inside its edge (fading over `edgeM` m). */
 const LINE = { fill: 0.05, edge: 0.13, edgeM: 28 } as const;
 
-/** The projector's light: ours, theirs (the lamp's gels). */
-const GEL = { ours: [0.25, 1, 0.3], theirs: [1, 0.3, 0.14] } as const;
-/** The projector: the line's core width, px, how far inside the edge it runs, px, its glow's reach, px, the colour
- * fringe at the frame's corner, px, and the slope (rise over run) from which the lens loses focus, fully at `blurTo`. */
-const LAMP = { core: 2.2, inset: 4.5, glowPx: 3.5, fringePx: 3, blurFrom: 0.12, blurTo: 0.45 } as const;
+/** How far inside its zone's edge the outline runs, px. */
+const INSET_PX = 4.5;
 const ink = (c: readonly number[]) => vec3(c[0]!, c[1]!, c[2]!);
 
 /** Each side's nearest circle's edge (m outside it) at `q`, and the way from its unit to the pixel. */
@@ -90,16 +88,11 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
     }
     // The outline: a thin bright core and its glow, added; its colours fringed apart toward the frame's corners (the
     // lens), and soft and dimmer where the ground slopes steeply out of the lens's focus.
-    const blur = smoothstep(LAMP.blurFrom, LAMP.blurTo, slope), soft = blur.mul(3.2).add(0.6), dim = float(1).sub(blur.mul(0.4));
-    const radial = screenUV.sub(0.5).mul(2), fringe = radial.length().mul(LAMP.fringePx);
+    const blur = lensAt(slope).blur;
     for (const [z, rgb] of [[ours, GEL.ours], [theirs, GEL.theirs]] as const) {
-      const shift = dot(z.screen, radial.normalize()).mul(fringe), line = (px: F) => {
-        const off = abs(px.add(LAMP.inset)), core = clamp(float(LAMP.core).add(soft).sub(off).div(soft.mul(2)), 0, 1);
-        return core.add(exp(off.negate().div(float(LAMP.glowPx).add(blur.mul(6)))).mul(0.22)).mul(dim).mul(lineSeen).mul(pass);
-      };
-      const lit = vec3(line(z.px.sub(shift)).mul(rgb[0]), line(z.px).mul(rgb[1]), line(z.px.add(shift)).mul(rgb[2]));
+      const lit = thrownLine(z.px.add(INSET_PX), z.screen, blur, ink(rgb)).mul(lineSeen).mul(pass);
       // (Light on the ground: it brightens what it falls on, and a little more on its own.)
-      colour.assign(colour.add(colour.mul(lit).mul(1.1)).add(lit.mul(0.2)));
+      colour.assign(colour.add(colour.mul(lit).mul(LIGHT.lift)).add(lit.mul(LIGHT.own)));
     }
   });
 }

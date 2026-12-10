@@ -18,7 +18,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { clamp, float, log2, max, screenUV, smoothstep, texture, vec2 } from 'three/tsl';
+import { abs, clamp, dot, exp, float, log2, max, screenUV, smoothstep, texture, vec2, vec3 } from 'three/tsl';
 import { SHEET, acetateSheet, mipsOf } from './acetate';
 
 type F = THREE.Node<'float'>;
@@ -33,7 +33,12 @@ const LAY = { firstM: 1700, secondM: 2630, turn: 0.64, second: 0.55, bendM: 8 } 
 const LENS = { blurFrom: 0.12, blurTo: 0.45, softPx: 3.5, fringePx: 1.6 } as const;
 /** The light on the ground: how much it brightens what it falls on, how much it adds of its own, and how dark a dark
  * mark's shadow is. */
-const LIGHT = { lift: 1.1, own: 0.2, shadow: 0.55 } as const;
+export const LIGHT = { lift: 1.1, own: 0.2, shadow: 0.55 } as const;
+/** The gels of the lines the projector throws (the front's zones, the rings at the vehicles' feet): ours, theirs (the
+ * owner, 2026-12-10: the slightly orange red is fine, never saturated further). */
+export const GEL = { ours: [0.25, 1, 0.3], theirs: [1, 0.3, 0.14] } as const;
+/** A thrown line: its core's half width, px, its glow's reach, px, and the colour fringe at the frame's corner, px. */
+const LINE = { core: 2.2, glowPx: 3.5, fringePx: 3 } as const;
 
 /** A blank sheet's texel: lets the light through whole (red 0.8, times 1.25) and bends none (green, blue 0.5). */
 const CLEAR = [204, 128, 128, 255] as const;
@@ -86,3 +91,17 @@ export function lightOn(colour: THREE.Node<'vec3'>, light: V3, shadow: F = float
 
 /** How dark an ink of colour `rgb` is on the sheet (0 a bright one, toward 1 black): the light it holds back. */
 export const darkOf = (rgb: V3): F => float(1).sub(max(rgb.x, max(rgb.y, rgb.z))).max(0);
+
+/** A thrown line's light (0 to about 1.2) `off` px from its middle, the lens `blur` there (lensAt): a thin bright core
+ * and its glow, soft and dimmer out of focus. */
+function lineLight(off: F, blur: F): F {
+  const soft = blur.mul(3.2).add(0.6), core = clamp(float(LINE.core).add(soft).sub(off).div(soft.mul(2)), 0, 1);
+  return core.add(exp(off.negate().div(float(LINE.glowPx).add(blur.mul(6)))).mul(0.22)).mul(float(1).sub(blur.mul(0.4)));
+}
+
+/** A thrown line's light in colour `rgb`: `d` px from its middle (signed), `across` the way across it on the screen (a
+ * unit vector), `blur` the lens's there: its red and blue parted along the frame's radius (the lens's fringe). */
+export function thrownLine(d: F, across: V2, blur: F, rgb: V3): V3 {
+  const radial = screenUV.sub(0.5).mul(2), shift = dot(across, radial.normalize()).mul(radial.length().mul(LINE.fringePx));
+  return vec3(lineLight(abs(d.sub(shift)), blur).mul(rgb.x), lineLight(abs(d), blur).mul(rgb.y), lineLight(abs(d.add(shift)), blur).mul(rgb.z));
+}
