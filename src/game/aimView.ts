@@ -28,21 +28,17 @@ export const pickUnitsOf = (s: Battle, b: Balance, w: WeaponSpec): PickUnit[] =>
   return { id: v.id, at: { x: p.x, y: p.y }, heading: p.heading, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null };
 });
 
-/** How near the call an enemy vehicle standing in a front's line gets its bullseye: within `lengths` of the call's
- * length of its middle, and at least `least` m. */
-const LINE_NEAR = { lengths: 2, least: 300 } as const;
-
-/** The enemy's vehicles standing in a front's line near the call `aim` (not those on a road: their columns' ghosts mark
- * them), each where it is now, for its bullseye (the owner, 2026-12-10: "whenever I have a weapon selected and my
- * pointer is in the vicinity of units, I must see the bullseye icons"); with the weapon's hit a side (`w.direct` and the
- * table's armour rule), where the call would hit each one under it. */
-export function lineUnitsNear(aim: Aim, s: Battle, b: Balance, w: WeaponSpec): { units: PickUnit[]; sides?: Map<string, HitSide> } {
-  const ca = columnAimOf(aim), reach = Math.max(LINE_NEAR.least, LINE_NEAR.lengths * ca.length), gaveUp = new Set((s.front?.gaveUp ?? []).map(g => g.id));
+/** The enemy's vehicles standing in a front's line whose bullseye shows for the call `aim` (not those on a road:
+ * their columns' ghosts mark those), each where it is now: inside the impact zone, or its bullseye within one
+ * bullseye's width of its edge (`shows`: src/ui/columnMarks.ts isBullseyeShown); with the weapon's hit a side
+ * (`w.direct` and the table's armour rule), where the call would hit each one under it. */
+export function lineUnitsNear(aim: Aim, s: Battle, b: Balance, w: WeaponSpec, shows: (ca: ColumnAim, p: XY) => boolean): { units: PickUnit[]; sides?: Map<string, HitSide> } {
+  const ca = columnAimOf(aim), gaveUp = new Set((s.front?.gaveUp ?? []).map(g => g.id));
   const armour = w.direct ? s.cfg.armour : undefined, from = comingFrom(aim.laid.heading), sides = armour ? new Map<string, HitSide>() : undefined, units: PickUnit[] = [];
   for (const v of s.vehicles) {
     if (!v.at || v.hp <= 0 || gaveUp.has(v.id)) continue;
     const p = vehiclePlace(s, v);
-    if (Math.hypot(p.x - ca.centre.x, p.y - ca.centre.y) > reach) continue;
+    if (!shows(ca, p)) continue;
     const aa = typeOf(b, v).aa;
     units.push({ id: v.id, at: { x: p.x, y: p.y }, heading: p.heading, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null });
     if (sides && armour && ca.inside(p)) sides.set(v.id, hitSideOf(p.heading, from, armour.frontDeg));
@@ -72,7 +68,10 @@ export function columnAimOf(aim: Aim): ColumnAim {
   const end = offset(aim.laid.start, aim.laid.heading, aim.laid.length, 0), centre = { x: (aim.laid.start.x + end.x) / 2, y: (aim.laid.start.y + end.y) / 2 };
   const inside = aim.target ? (p: XY) => Math.hypot(p.x - aim.target!.x, p.y - aim.target!.y) <= aim.radius
     : aim.outline ? (p: XY) => isInside(aim.outline!, p) : (p: XY) => toSegment(p, aim.laid.start, end) <= aim.radius;
-  return { inside, centre: aim.target ?? centre, length: aim.laid.length, inS: aim.inS };
+  const distance = aim.target ? (p: XY) => Math.max(0, Math.hypot(p.x - aim.target!.x, p.y - aim.target!.y) - aim.radius)
+    : aim.outline ? (p: XY) => (isInside(aim.outline!, p) ? 0 : Math.min(...aim.outline!.map((a, k) => toSegment(p, a, aim.outline![(k + 1) % aim.outline!.length]!))))
+      : (p: XY) => Math.max(0, toSegment(p, aim.laid.start, end) - aim.radius);
+  return { inside, distance, centre: aim.target ?? centre, length: aim.laid.length, inS: aim.inS };
 }
 
 /** For a gun's call `aim` (a direct weapon that lays a pattern, the HOG's strafe): where it would hit each vehicle of

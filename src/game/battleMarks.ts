@@ -15,6 +15,7 @@ import { typeOf, vehiclePlace } from '../rules/vehicles';
 import { waveRouteOf } from '../rules/state';
 import type { PositionPose } from '../contract/snapshot';
 import type { createColumnMarker } from '../ui/columnMarks';
+import { bullseyePx, isBullseyeShown } from '../ui/columnMarks';
 import { mountDropMarks, heldMarks } from '../ui/dropMarks';
 import { economySvg } from '../ui/economy';
 import { mountEdgeBand } from '../ui/edgeBand';
@@ -150,8 +151,9 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       const ahead = columnsOf(battle, table, aim?.inS ?? columns.inS());
       columns.draw(view.marks, context, ahead, aim && !drop && !picks ? { ...columnAimOf(aim), sides: strafeSidesOf(aim, ahead, battle, weapon()) } : null, inks, now);
       // (Any other weapon in hand, the pointer over the map: a bullseye under each enemy vehicle standing in a front's
-      // line near the call, where it is now; its plate lit where the call would hit it.)
-      if (aim && !drop && !picks) { const line = lineUnitsNear(aim, battle, table, weapon()); mountPickMarks(view.marks, context, line.units, inks, line.sides); }
+      // line in or near the call's impact zone (the owner's rule: src/ui/columnMarks.ts isBullseyeShown), where it is now;
+      // its plate lit where the call would hit it.)
+      if (aim && !drop && !picks) { const px = bullseyePx(innerHeight), line = lineUnitsNear(aim, battle, table, weapon(), (ca, p) => isBullseyeShown(ca, p, px, view.metresPerPx({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }))); mountPickMarks(view.marks, context, line.units, inks, line.sides); }
       if (picks && (aim || orders.picked().length)) mountPickMarks(view.marks, context, pickUnitsOf(battle, table, weapon()), inks, guidedSidesOf(aim, battle, weapon()));
       if (aim && drop) mountDropMarks(view.marks, context, dropViewOf(aim, weapon(), battle, table, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       // The drop's ground while the C-130 is picked: warm near a free roof (its teams' glide less the scatter), fading in.

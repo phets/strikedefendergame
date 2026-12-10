@@ -38,7 +38,16 @@ interface ColumnContext {
  * (m), and T, its seconds to impact; and, for a weapon whose hit has a side (a gun, a missile), `sides`: where it
  * would hit each vehicle it would hit, by the vehicle's id (the rules' answer, src/rules/armour.ts plannedSidesOf,
  * never the marks'; empty: a call that hits none yet). */
-export interface ColumnAim { inside(p: XY): boolean; centre: XY; length: number; inS: number; sides?: ReadonlyMap<string, HitSide> }
+export interface ColumnAim { inside(p: XY): boolean; centre: XY; length: number; inS: number; sides?: ReadonlyMap<string, HitSide>;
+  /** How far `p` is outside the call's impact zone, m (0 inside). */
+  distance?(p: XY): number }
+
+/** Whether a bullseye `px` wide on the screen at `at` (`mpp` m a px there) shows for the call `aim` (the owner,
+ * 2026-12-10: "a unit's bullseye icon is displayed only when the unit or its bullseye are within a bullseye icon's
+ * diameter from the edge of the currently drawn impact zone"): the bullseye's nearest point within one diameter of
+ * the zone, so its centre within one and a half. */
+export const isBullseyeShown = (aim: Pick<ColumnAim, 'distance'>, at: XY, px: number, mpp: number): boolean =>
+  !aim.distance || aim.distance(at) <= 1.5 * px * mpp;
 
 /** The colours: the enemy's, a gun's, a missile's, and the bullseye's two lights, a side hit's and a front hit's
  * ("r,g,b"). */
@@ -175,7 +184,7 @@ function ghosts(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnA
   const px = bullseyePx(c.view().h), merged: Ghost[] = [];
   for (const v of column.vehicles) {
     const at = column.at(v.thenAlong), q = c.project(lift(c, at));
-    if (!q.isVisible) continue;
+    if (!q.isVisible || !isBullseyeShown(aim, at, px, c.metresPerPx(lift(c, at)))) continue;
     const g = merged[merged.length - 1];
     const hit = aim.sides?.get(v.id) ?? null;
     if (g && Math.hypot(q.x - g.px.x, q.y - g.px.y) < GHOST.merge * px) { g.vehicles.push(v); g.under += aim.inside(at) ? 1 : 0; if (g.plate) g.plate.hit ??= hit; continue; }
