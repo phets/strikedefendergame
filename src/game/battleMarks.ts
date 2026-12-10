@@ -44,6 +44,7 @@ import { drawnFlight } from './drawnPass';
 import type { HudModel } from './hudModel';
 import type { createOrderPanel } from './orderPanel';
 import { pageFlags } from './pageFlags';
+import { createKit } from '../ui/kit/kitMarks';
 
 /** How long the drop's ground field takes to fade in or out, ms. */
 const FIELD_FADE_MS = 200;
@@ -82,6 +83,8 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
   const asset = () => pickedAsset(ctx), weapon = () => asset().weapon;
   /** The front as its units draw it: each side's zones (src/ui/frontZones.ts); none drawn in a battle without a front. */
   const zones = zoneKeeper(view.marks && table.front ? { classAt: area.classAt, extent: area.extent, box: view.marks.gpu.box } : null);
+  /** The table kit's 3D pieces, where the page asks for a mock-up look (src/ui/kit/kitLook.ts). */
+  const kit = createKit(view, (x, y) => area.heightAt(x, y), camera);
   /** The drop's ground field: how far it is shown (0 to 1) and when that was last moved, ms. */
   let fieldOn = 0, fieldAt = 0;
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
@@ -130,6 +133,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       // ground within half its gun's reach.)
       if (table.front && battle.front) {
         zones.draw(zoneUnitsOf(battle), battle.time, table.front.fire.range / 2);
+        kit?.front(battle.time);
         // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts;
         // in a meeting before its line forms, the enemy's column closing on ours, src/rules/frontMeet.ts. Ours waits for
         // the arrows' green: `closingCuesOf(battle, 'ours')`.)
@@ -144,6 +148,8 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       const picks = picksVehicle(weapon());
       mountGroupMarks(view.marks, context, memos.groupsOf(parts.frames()), marksNow(), picks, !!aim, now);
       orders.world(view.marks);
+      kit?.call(aim && orders.isDrawing() ? aim.laid : null);
+      if (kit?.pennant) { const p = positions[0], pm = marksNow().position; kit.flag(p ? { x: p.x, y: p.y } : null, !p ? pm.calm : p.hold <= 0 ? pm.lost : p.inside > 0 ? pm.pressed : pm.calm, p?.hold ?? 1); }
       // (A weapon that picks a unit draws no ghosts where the units will be: while it picks, each unit it can pick has
       // a bullseye under it where it is now, src/ui/pickMarks.ts.)
       // (A gun's call, a missile's: each bullseye's steel plate, lit by where the rules say the hit would land on its

@@ -17,7 +17,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { If, Loop, abs, clamp, dot, exp, exp2, float, floor, fract, int, ivec2, length, log2, max, mix, screenUV, select, sin, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
+import { If, Loop, mx_noise_float, abs, clamp, dot, exp, exp2, float, floor, fract, int, ivec2, length, log2, max, mix, screenUV, select, sin, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -44,12 +44,14 @@ const LINE = { width: 4, fill: 0.05, edge: 0.13, edgeM: 28 } as const;
 
 /** The zones' colours (the screen's own): ours, theirs, and the dark under each outline. */
 const INK = { ours: [0.2, 0.86, 0.46], theirs: [0.96, 0.27, 0.19], dark: [0.02, 0.05, 0.04] } as const;
+/** The projector's light: ours, theirs (the lamp's gels). */
+const GEL = { ours: [0.25, 1, 0.3], theirs: [1, 0.3, 0.14] } as const;
 /** The grease pencil's wax: ours, theirs (china markers: deeper, less lit than the screen's), its line's width, px,
  * its wobble (m, and its two wavelengths, m), its grain's size, px, and the sheen. */
-const WAX = { ours: [0.1, 0.5, 0.2], theirs: [0.78, 0.12, 0.09], width: 6.5, wobbleM: 7, waveM: [170, 47], grainPx: 1.6, sheen: 0.35 } as const;
+const WAX = { ours: [0.13, 0.46, 0.2], theirs: [0.74, 0.13, 0.1], width: 7.5, wobbleM: 9, waveM: [210, 61], grainPx: 2.2, sheen: 0.32 } as const;
 /** The projector: the line's core width, px, its glow's reach, px, the colour fringe at the frame's corner, px, and the
  * slope (rise over run) from which the lens loses focus, fully at `blurTo`. */
-const LAMP = { core: 2.6, glowPx: 7, fringePx: 3.2, blurFrom: 0.12, blurTo: 0.45 } as const;
+const LAMP = { core: 2.4, glowPx: 6, fringePx: 4.2, blurFrom: 0.12, blurTo: 0.45 } as const;
 const ink = (c: readonly number[]) => vec3(c[0]!, c[1]!, c[2]!);
 
 /** A cheap smooth noise at `p` (value noise, 0 to 1). */
@@ -81,7 +83,7 @@ function nearest(row: THREE.DataTexture, count: F, q: V2) {
 
 /** The two zones' edges at `q` from the circles' fields: px and m from each edge (less than 0 inside), and the way
  * across it on the screen (a unit vector, px per px). */
-function zonesOf(f: ReturnType<typeof nearest>, jac: { x: V2; y: V2 }) {
+function zonesOf(f: ReturnType<typeof nearest>, q: V2, jac: { x: V2; y: V2 }) {
   // Each zone's edge: its circles' union, or the shared border where that is nearer; the field's slope there, so
   // the outline keeps its width (the border's field is flatter than a circle's).
   const border = f.gOurs.sub(f.gTheirs).mul(0.5).toVar();
@@ -89,7 +91,7 @@ function zonesOf(f: ReturnType<typeof nearest>, jac: { x: V2; y: V2 }) {
     const onBorder = shared.greaterThan(g), field = max(g, shared), slope = select(onBorder, way.sub(other).mul(0.5), way), steep = length(slope).max(0.12), normal = slope.div(steep);
     // (px from the zone's edge, less than 0 inside; across the edge, so the line keeps its width at a grazing view.)
     const across = vec2(dot(normal, jac.x), dot(normal, jac.y)), mpp = across.length().max(1e-4);
-    return { px: field.div(steep).div(mpp).toVar(), metres: field.div(steep).toVar(), screen: across.div(mpp).toVar() };
+    return { px: field.div(steep).div(mpp).toVar(), metres: field.div(steep).toVar(), screen: across.div(mpp).toVar(), along: dot(q, vec2(normal.y.negate(), normal.x)).toVar() };
   };
   return { ours: zone(f.gOurs, f.wayOurs, f.wayTheirs, border), theirs: zone(f.gTheirs, f.wayTheirs, f.wayOurs, border.negate()) };
 }
@@ -101,10 +103,10 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
   If(u.on.greaterThan(0.5).and(q.x.greaterThan(u.box.x)).and(q.y.greaterThan(u.box.y)).and(q.x.lessThan(u.box.z)).and(q.y.lessThan(u.box.w)), () => {
     const isPencil = u.look.greaterThan(0.5).and(u.look.lessThan(1.5)), isString = u.look.greaterThan(1.5).and(u.look.lessThan(2.5)), isLamp = u.look.greaterThan(2.5);
     // (The pencil's hand: the field moved a few metres by a slow noise, the same at every frame.)
-    const wobble = select(isPencil, noise(q.div(WAX.waveM[0])).sub(0.5).mul(WAX.wobbleM).add(noise(q.div(WAX.waveM[1]).add(17.3)).sub(0.5).mul(WAX.wobbleM * 0.45)), float(0));
+    const wobble = select(isPencil, mx_noise_float(vec3(q.div(WAX.waveM[0]), 0.5)).mul(WAX.wobbleM).add(mx_noise_float(vec3(q.div(WAX.waveM[1]), 7.5)).mul(WAX.wobbleM * 0.4)), float(0));
     const f = nearest(ZONES.units, u.count, q);
     f.gOurs.addAssign(wobble); f.gTheirs.addAssign(wobble.mul(-0.7));
-    const { ours, theirs } = zonesOf(f, jac);
+    const { ours, theirs } = zonesOf(f, q, jac);
     // (On land of the map only; fainter under trees and roofs.)
     const land = smoothstep(0.35, 0.65, texture(ZONES.mask).sample(q.sub(u.ground.xy).div(u.ground.z)).level(float(0)).x);
     const lineSeen = mix(float(0.45), float(1), seen).mul(land).toVar(), washSeen = mix(float(0.5), float(1), seen).mul(land).toVar(), w = float(LINE.width);
@@ -116,7 +118,7 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
     If(isPencil, () => {
       // The ghosts first: the front as it was drawn before it moved, rubbed out but not quite: a wide soft smudge.
       If(u.ghostOn.greaterThan(0.01), () => {
-        const g = zonesOf(nearest(ZONES.ghost, u.ghostCount, q), jac);
+        const g = zonesOf(nearest(ZONES.ghost, u.ghostCount, q), q, jac);
         for (const [z, rgb] of [[g.ours, WAX.ours], [g.theirs, WAX.theirs]] as const) {
           const off = abs(z.px.add(WAX.width * 0.5)), smear = noise(q.div(9)).mul(0.6).add(0.4);
           const grey = mix(vec3(dot(colour, vec3(0.3, 0.59, 0.11))), ink(rgb), 0.55);
@@ -124,27 +126,28 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
         }
       });
       for (const [z, rgb] of [[ours, WAX.ours], [theirs, WAX.theirs]] as const) {
-        // The wax: a band `width` px wide just inside the edge, its weight wavering along the stroke, its edge ragged
-        // by the paper's tooth (a grain a couple of px across, held to the ground), a little sheen on its upper side.
-        const weight = noise(q.div(31).add(5.1)).mul(0.35).add(0.8), half = float(WAX.width * 0.5).mul(weight);
-        const t = z.px.add(half), off = abs(t), grain = paperTooth(q, jac);
-        const body = clamp(half.add(0.6).sub(off).add(grain.sub(0.5).mul(2.2)), 0, 1).mul(lineSeen);
-        const across = t.div(half.max(0.5)), sheen = clamp(float(1).sub(abs(across.add(0.35)).mul(3)), 0, 1).mul(grain.mul(0.6).add(0.4)).mul(WAX.sheen);
-        colour.assign(mix(colour, ink(rgb).mul(0.55), clamp(half.add(1.6).sub(off), 0, 1).mul(0.25).mul(lineSeen)));
-        colour.assign(mix(colour, ink(rgb).mul(grain.mul(0.22).add(0.85)).add(vec3(sheen)), body.mul(0.95)));
+        // The wax: a band `width` px wide just inside the edge, its weight wavering along the stroke, streaked along
+        // its length by the paper's tooth (held to the ground), darker at its edges, a sheen along its upper side.
+        const weight = mx_noise_float(vec3(q.div(60), 3.1)).mul(0.3).add(1), half = float(WAX.width * 0.5).mul(weight);
+        const t = z.px.add(half), off = abs(t), tooth = paperTooth(vec2(z.along, z.metres.mul(5)), jac), body = clamp(half.add(0.5).sub(off), 0, 1).mul(lineSeen);
+        const across = t.div(half.max(0.5)), sheen = clamp(float(1).sub(abs(across.add(0.4)).mul(3.2)), 0, 1).mul(tooth.mul(0.7).add(0.3)).mul(WAX.sheen);
+        const wax = ink(rgb).mul(float(1).sub(abs(across).mul(abs(across)).mul(0.35))).mul(tooth.mul(0.3).add(0.82)).add(vec3(sheen));
+        colour.assign(mix(colour, ink(rgb).mul(0.4), clamp(half.add(1.8).sub(off), 0, 1).mul(0.3).mul(lineSeen)));
+        colour.assign(mix(colour, wax, body.mul(smoothstep(0.05, 0.35, tooth).mul(0.2).add(0.78))));
       }
     }).ElseIf(isLamp, () => {
       // The projector's light: a thin bright core and its glow, added; its colours fringed apart toward the frame's
       // corners (the lens), and soft and dimmer where the ground slopes steeply out of the lens's focus.
       const blur = smoothstep(LAMP.blurFrom, LAMP.blurTo, slope), soft = blur.mul(3.2).add(0.6), dim = float(1).sub(blur.mul(0.4));
       const radial = screenUV.sub(0.5).mul(2), fringe = radial.length().mul(LAMP.fringePx);
-      for (const [z, rgb] of [[ours, INK.ours], [theirs, INK.theirs]] as const) {
+      for (const [z, rgb] of [[ours, GEL.ours], [theirs, GEL.theirs]] as const) {
         const shift = dot(z.screen, radial.normalize()).mul(fringe), line = (px: F) => {
           const off = abs(px.add(LAMP.core)), core = clamp(float(LAMP.core).add(soft).sub(off).div(soft.mul(2)), 0, 1);
           return core.add(exp(off.negate().div(float(LAMP.glowPx).add(blur.mul(6)))).mul(0.35)).mul(dim).mul(lineSeen);
         };
         const lit = vec3(line(z.px.sub(shift)).mul(rgb[0]), line(z.px).mul(rgb[1]), line(z.px.add(shift)).mul(rgb[2]));
-        colour.addAssign(lit.mul(0.9));
+        // (Light on the ground: it brightens what it falls on, and a little more on its own.)
+        colour.assign(colour.add(colour.mul(lit).mul(1.6)).add(lit.mul(0.55)));
       }
     }).ElseIf(isString.not(), () => {
       for (const [z, rgb] of [[ours, INK.ours], [theirs, INK.theirs]] as const) {

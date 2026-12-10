@@ -25,6 +25,8 @@ import type { XY } from '../rules/pattern';
 import { easeOutCubic } from './easing';
 import { isOnGround } from '../render/marks/markLayout';
 import { steelPlate, type HitSide, type Plate } from './bullseyePlate';
+import { callLook } from './kit/kitLook';
+import { pencilTarget, stickerTarget } from './kit/stampMarks';
 
 /** What the marks need of the view. */
 interface ColumnContext {
@@ -91,6 +93,13 @@ const PLATE_REACH = 1.4;
 export function bullseye(layer: MarkLayer, c: Pick<ColumnContext, 'project' | 'heightAt'>, at: Pt, radius: number, rgb: string, alpha: number, plate?: Plate): void {
   const onGround = isOnGround(layer.gpu.box, at, radius * PLATE_REACH), isSpare = !onGround && layer.left() < SPARE.below, points = isSpare ? SPARE.points : RING_POINTS;
   if (!onGround && layer.left() < SPARE.least) return;
+  // (The table kit's mock-ups: a grease-pencil ring or a red acetate sticker in its place, src/ui/kit/stampMarks.ts.)
+  const look = callLook();
+  if (onGround && (look === 'pencil' || look === 'sticker')) {
+    if (look === 'pencil') pencilTarget(layer, at, radius, rgb, alpha, (plate?.facing ?? 0) / (2 * Math.PI) + 0.37, plate?.hit, plate?.facing);
+    else stickerTarget(layer, at, radius, alpha, plate?.hit, plate?.facing);
+    return;
+  }
   for (const ring of isSpare ? SPARE.rings.map(k => BULLSEYE_RINGS[k]!) : BULLSEYE_RINGS) {
     const ink = { rgb: ring.ink === 'border' ? rgb : BULLSEYE[ring.ink], alpha, whole: true, keep: true }, r = radius * ring.r;
     if (onGround) { layer.ground.disc(at, r, ink); continue; }
