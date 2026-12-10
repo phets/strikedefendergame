@@ -4,8 +4,8 @@
  *
  * - **A vehicle knocked out** (on land: afloat, none) throws DEBRIS.kill pieces: dark metal plates and wheels, on ballistic arcs. They tumble,
  *   bounce, slide, lie a few seconds and sink away. Some trail dark smoke (smoke.ts's loose puffs).
- * - **A big blast** (a bomb, a shell, the carpet: a hit's radius 30 m or more) throws DEBRIS.blast clods of earth; on
- *   water none (the lead, 2026-12-01: "a bomb in the sea throws water, not earth").
+ * - **A big blast** (a bomb, a shell, the carpet: a hit's radius 30 m or more) throws DEBRIS.blast clods of earth (CLOD:
+ *   small, lumpy, earth-brown, falling near the crater and soon settled into the ground); on water none (the lead, 2026-12-01: "a bomb in the sea throws water, not earth").
  * - **The near miss**: now and then (NEAR.every s apart at least), a big kill or blast near the middle of the screen
  *   throws one big wreck part at the camera (wreckParts.ts: a torn plate, a wheel or a hatch, its torn edges glowing and
  *   cooling as it flies; none until the parts are loaded). It flies up from the blast toward a point NEAR.ahead m in front of the camera
@@ -34,7 +34,7 @@ import type { HeightFn } from '../types';
  * bounce kept, the ground's slide (its speed's share lost each second), how long a piece lies, s, how long it sinks
  * away, s, the share that smoke, how long a smoke trail lasts, s, how often it is laid, s, its puffs' size, m, the
  * nearest a puff is drawn to the camera, m, and how much larger than life a piece is drawn. */
-const DEBRIS = { kill: 16, blast: 6, most: 420, g: 9.8, bounce: 0.35, slide: 2.5, lie: 4, sink: 1.5, smoky: 0.3, trailS: 1.6, every: 0.08, puffM: 3, clearM: 40, scale: 4 } as const;
+const DEBRIS = { kill: 16, blast: 4, most: 420, g: 9.8, bounce: 0.35, slide: 2.5, lie: 4, sink: 1.5, smoky: 0.3, trailS: 1.6, every: 0.08, puffM: 3, clearM: 40, scale: 4 } as const;
 /** The near miss: the least time between two, s; the share of the screen's half from its middle a blast must be within;
  * the chunk's size, m; how long it flies to the point ahead, s; that point's distance ahead of the camera, m, and to
  * the side, m; its speed past the camera, m/s; how far beside the camera it passes, m; and the nearest it is drawn to
@@ -48,16 +48,20 @@ export function nearHeat(u: number): number {
 
 /** A hot piece: how long it glows, s, its glow's colour at its hottest, and the share of the pieces thrown hot. */
 const HOT = { s: 1.8, glow: [3.2, 1.1, 0.25], share: 0.6 } as const;
-/** How fast the pieces are thrown, m/s: the least and its spread, a kill's and a big blast's (out past the fireball of
- * a blast the heaviest shell's radius or more, BIG_M). */
-const SPEED = { kill: [30, 40], blast: [28, 34] } as const;
+/** How fast a kill's pieces are thrown, m/s: the least and its spread (a blast's clods: CLOD.speed). */
+const SPEED = { kill: [30, 40] } as const;
 /** A big blast, m: the heaviest shell's radius or more (the 203 mm and the heaviest bombs) throws pieces at the camera
  * (src/rules/spec.ts heaviestShellM: it follows the balance table). */
 const BIG_M = heaviestShellM(balance as unknown as Balance);
 /** The picture settings' levels: the share of the pieces thrown. */
 const SHARE = { full: 1, lite: 0.5, least: 0.25 } as const;
+/** A clod of earth: its size, m (the least and its spread, before DEBRIS.scale), how flat it is at the most and the
+ * least (its height over its size), how fast it is thrown, m/s (the least and its spread), and how long it lies, s,
+ * and sinks, s. (Thrown as the metal was, up to 2 m by 12 m flat, near-black from above and lying 5.5 s, a heavy
+ * battery's salvos left fields strewn with black chips, the lead, 2026-12-10.) */
+const CLOD = { size: [0.25, 0.3], flat: [0.6, 0.25], speed: [14, 9], lie: 1.2, sink: 1 } as const;
 /** The pieces' colours: metal (dark olive steel, burnt), wheel rubber, earth; and their smoke's. */
-const COLOUR = { metal: [0.11, 0.115, 0.09], burnt: [0.05, 0.045, 0.04], rubber: [0.03, 0.03, 0.03], earth: [0.2, 0.15, 0.1], smoke: [0.07, 0.065, 0.06] } as const;
+const COLOUR = { metal: [0.11, 0.115, 0.09], burnt: [0.05, 0.045, 0.04], rubber: [0.03, 0.03, 0.03], earth: [0.3, 0.23, 0.15], smoke: [0.07, 0.065, 0.06] } as const;
 /** The trail points kept a smoking piece, and the most smoke puffs drawn at once. */
 const TRAIL_N = 16, PUFF_MOST = 1500;
 
@@ -65,6 +69,8 @@ const TRAIL_N = 16, PUFF_MOST = 1500;
 interface Piece {
   isOn: boolean; shape: 0 | 1; x: number; y: number; z: number; vx: number; vy: number; vz: number;
   ax: number; ay: number; az: number; spin: number; angle: number; sx: number; sy: number; sz: number;
+  /** How long it lies once at rest, and sinks away, s. */
+  lie: number; sink: number;
   rest: number; isSmoky: boolean; trail: Float32Array; trailN: number; laid: number; born: number; isHot: boolean;
   /** A near miss's chunk: thrown at `t0` from `from` to the side `side` of the camera, drawn as wreck part `part`. */
   near: { t0: number; from: Xyz; side: -1 | 1; part: PartName } | null;
@@ -95,7 +101,7 @@ export function createDebris(scene: THREE.Scene, heightAt: HeightFn, nearMisses 
   // The near miss's wreck parts, loaded beside the rest (in the scene, hidden, before the loading's warm-up).
   let parts: WreckParts | null = null, isDisposed = false;
   const ready = loadParts(scene).then(w => { if (isDisposed) w?.dispose(); else parts = w; });
-  const pool: Piece[] = Array.from({ length: DEBRIS.most }, () => ({ isOn: false, shape: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ax: 0, ay: 1, az: 0, spin: 0, angle: 0, sx: 1, sy: 1, sz: 1, rest: 0, isSmoky: false, trail: new Float32Array(TRAIL_N * 4), trailN: 0, laid: 0, born: 0, isHot: false, near: null }));
+  const pool: Piece[] = Array.from({ length: DEBRIS.most }, () => ({ isOn: false, shape: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ax: 0, ay: 1, az: 0, spin: 0, angle: 0, sx: 1, sy: 1, sz: 1, lie: DEBRIS.lie, sink: DEBRIS.sink, rest: 0, isSmoky: false, trail: new Float32Array(TRAIL_N * 4), trailN: 0, laid: 0, born: 0, isHot: false, near: null }));
   const colours = new Map<Piece, readonly number[]>();
   // (The smoke puffs pooled: filled in place each frame.)
   const pool2 = Array.from({ length: PUFF_MOST }, (_, k): LoosePuff => ({ x: 0, y: 0, z: 0, size: 1, f: 0, colour: COLOUR.smoke, density: 0.7, seed: (k * 0.618) % 1 }));
@@ -116,10 +122,10 @@ export function createDebris(scene: THREE.Scene, heightAt: HeightFn, nearMisses 
     const piece = free();
     if (!piece) return;
     const az = 2 * Math.PI * sineHash(seed, 1.3), out = speed * (0.35 + 0.65 * sineHash(seed, 2.7)), upV = speed * (0.6 + 0.8 * sineHash(seed, 3.1));
-    Object.assign(piece, { isOn: true, shape, x: at.x, y: at.y, z: at.z + 1, vx: Math.cos(az) * out, vy: Math.sin(az) * out, vz: upV, spin: 4 + 10 * sineHash(seed, 4.4), angle: 0, rest: NaN, isSmoky: sineHash(seed, 5.9) < DEBRIS.smoky, trailN: 0, laid: t, born: t, isHot: colour !== COLOUR.earth && sineHash(seed, 6.6) < HOT.share, near: null });
+    Object.assign(piece, { isOn: true, shape, x: at.x, y: at.y, z: at.z + 1, vx: Math.cos(az) * out, vy: Math.sin(az) * out, vz: upV, spin: 4 + 10 * sineHash(seed, 4.4), angle: 0, rest: NaN, isSmoky: colour !== COLOUR.earth && sineHash(seed, 5.9) < DEBRIS.smoky, trailN: 0, laid: t, born: t, isHot: colour !== COLOUR.earth && sineHash(seed, 6.6) < HOT.share, near: null, lie: colour === COLOUR.earth ? CLOD.lie : DEBRIS.lie, sink: colour === COLOUR.earth ? CLOD.sink : DEBRIS.sink });
     piece.ax = sineHash(seed, 6.1) - 0.5; piece.ay = sineHash(seed, 6.2) - 0.5; piece.az = sineHash(seed, 6.3) - 0.5;
     size *= DEBRIS.scale;
-    if (shape === 1) { piece.sx = piece.sz = size; piece.sy = size; } else { piece.sx = size * (1.2 + sineHash(seed, 7.1)); piece.sy = size * (0.3 + 0.4 * sineHash(seed, 7.2)); piece.sz = size * (0.8 + 0.6 * sineHash(seed, 7.3)); }
+    if (shape === 1) { piece.sx = piece.sz = size; piece.sy = size; } else if (colour === COLOUR.earth) { piece.sx = size * (0.9 + 0.4 * sineHash(seed, 7.1)); piece.sy = size * (CLOD.flat[0] + CLOD.flat[1] * sineHash(seed, 7.2)); piece.sz = size * (0.8 + 0.4 * sineHash(seed, 7.3)); } else { piece.sx = size * (1.2 + sineHash(seed, 7.1)); piece.sy = size * (0.3 + 0.4 * sineHash(seed, 7.2)); piece.sz = size * (0.8 + 0.6 * sineHash(seed, 7.3)); }
     colours.set(piece, colour);
   };
 
@@ -128,14 +134,14 @@ export function createDebris(scene: THREE.Scene, heightAt: HeightFn, nearMisses 
     const n = Math.round(DEBRIS.kill * share);
     for (let k = 0; k < n; k++) {
       const seed = at.x * 0.13 + at.y * 0.07 + k * 1.7, isWheel = k % 5 === 0;
-      throwOne(at, t, seed, isWheel ? 1 : 0, isWheel ? COLOUR.rubber : sineHash(seed, 8.1) < 0.5 ? COLOUR.metal : COLOUR.burnt, isWheel ? 0.9 : 0.5 + 1.1 * sineHash(seed, 8.2) ** 2, SPEED.kill[0] + SPEED.kill[1] * sineHash(seed, 8.3));
+      throwOne(at, t, seed, isWheel ? 1 : 0, isWheel ? COLOUR.rubber : sineHash(seed, 8.1) < 0.5 ? COLOUR.metal : COLOUR.burnt, isWheel ? 0.9 : 0.4 + 0.6 * sineHash(seed, 8.2) ** 2, SPEED.kill[0] + SPEED.kill[1] * sineHash(seed, 8.3));
     }
   };
 
   /** A big blast at `at`, at `t`: clods of earth. */
   const blast = (at: Xyz, t: number) => {
     const n = Math.round(DEBRIS.blast * share);
-    for (let k = 0; k < n; k++) { const seed = at.x * 0.11 + at.y * 0.05 + k * 2.3; throwOne(at, t, seed, 0, COLOUR.earth, 0.5 + 0.9 * sineHash(seed, 9.1), SPEED.blast[0] + SPEED.blast[1] * sineHash(seed, 9.2)); }
+    for (let k = 0; k < n; k++) { const seed = at.x * 0.11 + at.y * 0.05 + k * 2.3; throwOne(at, t, seed, 0, COLOUR.earth, CLOD.size[0] + CLOD.size[1] * sineHash(seed, 9.1), CLOD.speed[0] + CLOD.speed[1] * sineHash(seed, 9.2)); }
   };
 
   /** Whether `at` lies near the middle of the screen seen from `camera`. */
@@ -152,7 +158,7 @@ export function createDebris(scene: THREE.Scene, heightAt: HeightFn, nearMisses 
     lastNear = t;
     const side: -1 | 1 = sineHash(at.x, at.y) < 0.5 ? -1 : 1;
     const part = partOf(sineHash(at.y, at.x + t)), k = partScale(parts.sizes[part], NEAR.size * 1.3);
-    Object.assign(piece, { isOn: true, shape: 0, x: at.x, y: at.y, z: at.z + 2, vx: 0, vy: 0, vz: 0, spin: 7, angle: 0, rest: NaN, isSmoky: true, trailN: 0, laid: t, born: t, isHot: false, near: { t0: t, from: { ...at }, side, part } });
+    Object.assign(piece, { isOn: true, shape: 0, x: at.x, y: at.y, z: at.z + 2, vx: 0, vy: 0, vz: 0, spin: 7, angle: 0, rest: NaN, isSmoky: true, trailN: 0, laid: t, born: t, isHot: false, near: { t0: t, from: { ...at }, side, part }, lie: DEBRIS.lie, sink: DEBRIS.sink });
     // (The part at its own shape, scaled evenly so its longest side is the chunk's; glowing only at its torn edges: a
     // glow all over flattened a piece this large on the screen.)
     piece.ax = 0.3; piece.ay = 0.8; piece.az = 0.5; piece.sx = piece.sy = piece.sz = k;
@@ -196,13 +202,13 @@ export function createDebris(scene: THREE.Scene, heightAt: HeightFn, nearMisses 
       // A bounce while it hits hard; else it slides and lies.
       if (piece.vz < -5 && !wet) { piece.vz = -piece.vz * DEBRIS.bounce; piece.vx *= 0.6; piece.vy *= 0.6; piece.spin *= 0.6; return; }
       piece.vz = 0;
-      piece.rest = wet ? time - DEBRIS.lie : time;
+      piece.rest = wet ? time - piece.lie : time;
     }
     const k = Math.max(0, 1 - DEBRIS.slide * dtS);
     piece.vx *= k; piece.vy *= k; piece.spin *= k;
     piece.x += piece.vx * dtS; piece.y += piece.vy * dtS; piece.angle += piece.spin * dtS;
-    piece.z = lowest - Math.max(0, time - piece.rest - DEBRIS.lie) / DEBRIS.sink * piece.sy;
-    if (time - piece.rest > DEBRIS.lie + DEBRIS.sink) piece.isOn = false;
+    piece.z = lowest - Math.max(0, time - piece.rest - piece.lie) / piece.sink * piece.sy;
+    if (time - piece.rest > piece.lie + piece.sink) piece.isOn = false;
   };
 
   /** Lays `piece`'s smoke trail at `time` and adds its puffs (none within DEBRIS.clearM of the camera at `cameraAt`). */
