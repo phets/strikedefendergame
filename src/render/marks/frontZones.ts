@@ -122,14 +122,14 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
         for (const [z, rgb] of [[g.ours, WAX.ours], [g.theirs, WAX.theirs]] as const) {
           const off = abs(z.px.add(WAX.width * 0.5)), smear = noise(q.div(9)).mul(0.6).add(0.4);
           const grey = mix(vec3(dot(colour, vec3(0.3, 0.59, 0.11))), ink(rgb), 0.55);
-          colour.assign(mix(colour, grey, smoothstep(WAX.width * 1.4, WAX.width * 0.2, off).mul(smear).mul(u.ghostOn).mul(lineSeen)));
+          colour.assign(mix(colour, grey, smoothstep(WAX.width * 1.8, WAX.width * 0.3, off).mul(smear).mul(u.ghostOn).mul(lineSeen)));
         }
       });
       for (const [z, rgb] of [[ours, WAX.ours], [theirs, WAX.theirs]] as const) {
         // The wax: a band `width` px wide just inside the edge, its weight wavering along the stroke, its edges ragged and
         // its body streaked along its length where the wax skipped over the paper's tooth (held to the ground), darker at
         // its edges, a waxy sheen along its upper side.
-        const weight = mx_noise_float(vec3(q.div(60), 3.1)).mul(0.3).add(1), tremble = paperTooth(vec2(z.along.mul(0.08), 1.5), jac).sub(0.5).mul(2.2);
+        const weight = mx_noise_float(vec3(q.div(60), 3.1)).mul(0.3).add(1), tremble = paperTooth(vec2(z.along.mul(0.08), 1.5), jac).sub(0.5).mul(1.4);
         const half = float(WAX.width * 0.5).mul(weight), t = z.px.add(half).add(tremble), off = abs(t), body = clamp(half.add(0.5).sub(off), 0, 1).mul(lineSeen);
         const streak = paperTooth(vec2(z.along.mul(0.12), z.metres.mul(0.9)), jac), skip = smoothstep(0.12, 0.42, streak).mul(0.45).add(0.55);
         const across = t.div(half.max(0.5)), sheen = clamp(float(1).sub(abs(across.add(0.45)).mul(3.6)), 0, 1).mul(streak.mul(0.8).add(0.2)).mul(WAX.sheen);

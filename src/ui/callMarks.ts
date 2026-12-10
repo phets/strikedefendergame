@@ -15,6 +15,7 @@ import type { WeaponSpec } from '../rules/spec';
 import { offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { appearedShare, type MarkStyle } from './marks';
 import { isOnGround } from '../render/marks/markLayout';
+import { callLook } from './kit/kitLook';
 
 /** What the call's marks need of the view: a ground point on the screen, the ground's height, the metres a px covers. */
 interface CallContext {
@@ -73,7 +74,9 @@ function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): v
   polygon(layer, c, area, { rgb: k.rgb, alpha: tint, keep: true });
   haloUnder(layer, m, call, [...area, area[0]!]);
   layer.ground.polyline([...area, area[0]!], { rgb: k.rgb, alpha, width: k.edge, ...casedBy(m) });
-  if (isDrawn) {
+  // (The table kit's tools draw the run themselves: no line, ticks or letters under them, src/ui/kit/callTools.ts.)
+  const isTool = callLook() === 'dividers' || callLook() === 'band';
+  if (isDrawn && !isTool) {
     layer.ground.segment(laid.start, end, { rgb: k.core, alpha, width: k.line, ...casedBy(m) });
     // The range ticks: one every `ticks` m (fewer on a long call or from far), every other one long.
     const step = k.ticks * Math.max(1, Math.ceil(laid.length / k.ticks / 14), Math.ceil((14 * mpp) / k.ticks));
@@ -84,7 +87,7 @@ function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): v
   }
   aimMarks(layer, c, m, call.aims, alpha * 0.9);
   const from = c.project(lift(c, laid.start)), to = c.project(lift(c, end));
-  if (isDrawn && from.isVisible && to.isVisible) {
+  if (isDrawn && !isTool && from.isVisible && to.isVisible) {
     // A and B, each on the far side of its end from the other.
     const len = Math.hypot(to.x - from.x, to.y - from.y) || 1, ux = (to.x - from.x) / len, uy = (to.y - from.y) / len;
     layer.screen.disc(from, 5, { rgb: '4,20,10', alpha, keep: true });

@@ -20,10 +20,10 @@ import { KIT, createRods, tautPoints, toThree, type P3 } from './kitParts';
 /** The dividers: the hinge's height over the run's ends as a share of the run's length (least `leastM` m); the legs'
  * radius at the hinge, m and px, their taper to the needle; the needle's length as a share of the leg; the hinge's
  * radius and the handle's height, leg radii. */
-const DIVIDERS = { rise: 0.34, leastM: 60, legM: 1.8, legPx: 4, taper: 0.45, needle: 0.1, hinge: 2.4, handle: 4.5 } as const;
+const DIVIDERS = { rise: 0.34, leastM: 60, legM: 1.8, legPx: 7, taper: 0.45, needle: 0.1, hinge: 2.4, handle: 4.5 } as const;
 /** The thumbtacks: the head's radius, m and px, its height over the ground, head radii; the band's half width, m and
  * px, its twang's strength (m) and how long it rings (s). */
-const BAND = { headM: 2.4, headPx: 4.2, rise: 0.7, bandM: 0.45, bandPx: 0.9, twangM: 2.5, ringS: 0.6 } as const;
+const BAND = { headM: 2.4, headPx: 8, rise: 0.7, bandM: 0.45, bandPx: 1.8, twangM: 2.5, ringS: 0.6 } as const;
 
 /** A run on the ground: its A and B, m. */
 interface Run { a: { x: number; y: number }; b: { x: number; y: number } }

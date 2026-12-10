@@ -19,7 +19,7 @@ import { frontLook } from './kit/kitLook';
 const ZONE = { ease: 1.2 } as const;
 /** The grease pencil's ghosts (the table-kit mock-up, src/ui/kit/kitLook.ts): the front as drawn this many seconds of
  * the battle ago is kept, smudged, until the next; its strength when fresh and when old. */
-const GHOST = { everyS: 9, fresh: 0.55, old: 0.22 } as const;
+const GHOST = { everyS: 9, fresh: 0.85, old: 0.4 } as const;
 /** Each look's number in the zones' shader. */
 const LOOK_NUMBER = { screen: 0, pencil: 1, string: 2, projector: 3 } as const;
 

@@ -31,7 +31,7 @@ function keep(m: THREE.MeshStandardNodeMaterial): THREE.MeshStandardNodeMaterial
 
 /** The kit's materials, each kept through the pause's drain. */
 export const KIT = {
-  brass: () => keep(new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.86, 0.66, 0.3), metalness: 0.75, roughness: 0.32, emissive: new THREE.Color(0.09, 0.06, 0.02) })),
+  brass: () => keep(new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.8, 0.52, 0.14), metalness: 0.85, roughness: 0.3, emissive: new THREE.Color(0.06, 0.035, 0.005) })),
   steel: () => keep(new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.72, 0.74, 0.78), metalness: 0.8, roughness: 0.28, emissive: new THREE.Color(0.06, 0.06, 0.07) })),
   cotton: (rgb: readonly [number, number, number]) => keep(new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(...rgb), metalness: 0, roughness: 0.92, emissive: new THREE.Color(rgb[0] * 0.45, rgb[1] * 0.45, rgb[2] * 0.45) })),
   rubber: () => keep(new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.78, 0.07, 0.05), metalness: 0, roughness: 0.45, emissive: new THREE.Color(0.16, 0.01, 0.01) })),

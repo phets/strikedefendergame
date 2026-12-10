@@ -17,9 +17,9 @@ import { KIT, createRods, tautPoints, toThree, type P3 } from './kitParts';
 const TRACE = { cellM: 14, insideM: 9 } as const;
 /** The pins: how far apart along the outline, m; the head's least radius, m, and on the screen, px; its shaft's
  * height over the ground as a share of the head's radius. */
-const PIN = { apartM: 120, headM: 3, headPx: 4.6, rise: 1.6 } as const;
+const PIN = { apartM: 120, headM: 3, headPx: 7, rise: 1.6 } as const;
 /** The string: its least radius, m, and on the screen, px; the step it is laid over the ground in, m. */
-const STRING = { radiusM: 0.5, radiusPx: 1.25, stepM: 12 } as const;
+const STRING = { radiusM: 0.5, radiusPx: 1.8, stepM: 12 } as const;
 /** Re-pinning: how often the outline is traced again, s of the battle; a pin moved less than `stayM` m stays; the pull,
  * carry and push, s of the page's time, and how high a pin is pulled, head radii. */
 const REPIN = { everyS: 3, stayM: 10, pull: 0.22, carry: 0.38, push: 0.2, lift: 4 } as const;
