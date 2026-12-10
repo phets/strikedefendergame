@@ -5,8 +5,8 @@
  * - **finding rings**: round every running vehicle, a soft ring on the ground in the enemy's colour (darker as it is
  *   hurt), a little wider than the vehicle and never under RING_MIN_PX on the screen, stronger where the vehicle is small
  *   on the screen;
- * - **scorch marks**: where a hit landed, a crater burnt dark at its middle, the scorch falling off round it, its edge
- *   ragged and soft (no stain over the hit's area);
+ * - **scorch marks**: where a hit landed, a small crater of dark earth, its rim ragged, a fifth of the hit's radius
+ *   (MARK); fresh it is dark, then over MARK.settle s it settles to earth half as strong (no stain over the hit's area);
  * - **bursts**: the flash at the hit's true size, glowing at its middle and soft at its rim, growing then sinking.
  * - **the hit's true area**: a thin soft ring on the ground at the hit's true radius, fading over AREA_S s (so a mark
  *   touching a vehicle means it was hurt while the strike lands).
@@ -18,7 +18,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, float, mix, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uv, vec3 } from 'three/tsl';
+import { attribute, float, mix, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uniform, uv, vec3 } from 'three/tsl';
 import type { BurstPose, UnitPose } from '../view';
 import { HIGHLIGHT } from './lookUnits';
 import { uploadUsed } from '../uploadUsed';
@@ -32,8 +32,10 @@ const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;
 /** The finding ring (a ring on the ground keeps each vehicle findable from play height): its radius over the vehicle's drawn length, at least RING_MIN_PX on the screen; its strength where the
  * vehicle is large on the screen and where it is small (RING_SMALL_PX long or less). */
 const RING_OVER_LENGTH = 0.75, RING_MIN_PX = 13, RING_SMALL_PX = 12, RING_ALPHA = { large: 0.8, small: 1 } as const;
-/** A scorch mark's radius over the hit's (the hit's area itself is not drawn). */
-const MARK_SIZE = 0.6;
+/** A scorch mark: its radius over the hit's and its largest, m (the hit's area itself is not drawn); the time it settles
+ * over, s, and how strong it is once settled. (At 0.6 of the hit's radius, near-black and kept at full strength, a
+ * heavy battery's salvos laid clusters of 50 m ink blots over the fighting, the lead, 2026-12-10.) */
+const MARK = { size: 0.2, most: 12, settle: 40, settled: 0.5 } as const;
 /** How long a hit's true area shows as a ring on the ground, s, and how wide its band is over its radius (the hit's
  * area marked while the strike lands, so "a mark touching a vehicle means it was hurt" holds then,
  * and nothing stains the town afterwards). */
@@ -67,13 +69,17 @@ export function createGroundMarks(scene: THREE.Scene, surfaceAt: HeightFn, isAnt
   ringMaterial.opacityNode = band.max(dark.mul(0.6)).mul(attribute<'float'>('aRingAlpha', 'float'));
   const rings = new THREE.InstancedMesh(ringGeometry, ringMaterial, MAX_UNITS);
   const markMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-  // Burnt dark in the middle, browner out to a ragged rim.
-  const rag = mx_noise_float(positionWorld.mul(0.35)).mul(0.18), rm = radial().add(rag);
-  // The crater burnt dark at its middle, the scorch falling off round it to nothing at the disc's rim (MARK_SIZE of the
-  // hit's radius): damage where the bomb fell, no stain over the hit's area; dark enough that the place looks hit.
-  markMaterial.colorNode = mix(vec3(0.012, 0.01, 0.008), vec3(0.07, 0.055, 0.04), smoothstep(0.15, 0.65, rm));
-  markMaterial.opacityNode = float(1).sub(smoothstep(0.25, 1, rm)).pow(1.2).mul(0.96);
-  const marks = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), markMaterial, MAX_MARKS);
+  // Dark earth in the middle, browner out to a ragged rim.
+  const rag = mx_noise_float(positionWorld.mul(0.6)).mul(0.22), rm = radial().add(rag);
+  // The crater: dark turned earth at its middle, browner to its rim, a clear ragged edge (a crater, not a stain); dark
+  // enough fresh that the place looks hit, then settled to half (MARK.settle) so a long fight's ground stays ground.
+  const markBorn = new Float32Array(MAX_MARKS), now = uniform(0);
+  const markGeometry = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+  markGeometry.setAttribute('aBorn', new THREE.InstancedBufferAttribute(markBorn, 1));
+  const age = now.sub(attribute<'float'>('aBorn', 'float')).max(0), fresh = mix(float(1), float(MARK.settled), smoothstep(0, MARK.settle, age));
+  markMaterial.colorNode = mix(vec3(0.03, 0.024, 0.018), vec3(0.11, 0.085, 0.058), smoothstep(0.2, 0.8, rm));
+  markMaterial.opacityNode = float(1).sub(smoothstep(0.72, 1, rm)).mul(mix(float(0.85), float(0.6), smoothstep(0.3, 0.9, rm))).mul(fresh);
+  const marks = new THREE.InstancedMesh(markGeometry, markMaterial, MAX_MARKS);
   // The flash: additive, bright where the sphere faces the eye, nothing at its rim.
   const burstMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   const facing = normalView.dot(positionViewDirection).abs();
@@ -120,13 +126,18 @@ export function createGroundMarks(scene: THREE.Scene, surfaceAt: HeightFn, isAnt
       if (landed.length > laid) {
         const from = laid;
         // (None on the water: a hit there leaves no scorch; its mark laid at no size.)
-        for (; laid < landed.length && laid < MAX_MARKS; laid++) { const h = landed[laid]!; if (isWater(h.x, h.y)) m.makeScale(0, 0, 0); else lay(h.x, h.y, h.radius * MARK_SIZE); marks.setMatrixAt(laid, m); }
+        for (; laid < landed.length && laid < MAX_MARKS; laid++) { const h = landed[laid]!; if (isWater(h.x, h.y)) m.makeScale(0, 0, 0); else lay(h.x, h.y, Math.min(MARK.most, h.radius * MARK.size)); marks.setMatrixAt(laid, m); markBorn[laid] = h.t; }
         marks.instanceMatrix.clearUpdateRanges();
         marks.instanceMatrix.addUpdateRange(from * 16, (laid - from) * 16);
         marks.instanceMatrix.needsUpdate = true;
+        const bornAttr = markGeometry.getAttribute('aBorn') as THREE.InstancedBufferAttribute;
+        bornAttr.clearUpdateRanges();
+        bornAttr.addUpdateRange(from, laid - from);
+        bornAttr.needsUpdate = true;
         laid = landed.length;
       }
       marks.count = Math.min(laid, MAX_MARKS);
+      now.value = time;
       let k2 = 0;
       for (let k = 0; k < Math.min(MAX_UNITS, units.length); k++) {
         const u = units[k]!, mpp = metresPerPx(u.x, u.y, u.z);
