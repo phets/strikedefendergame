@@ -75,6 +75,10 @@ export function drawSign(p: Pen, t: MissionTile): void {
  * star's sizes, the words' tag's height and print size; the strip's band's top (kept clear: its mesh lies over it). */
 const PANEL = { w: 1024, h: 1064, margin: 64, rowY: [130, 330, 530], glyph: 150, star: 48, tagH: 110, tagPx: 62, stripTop: 760 } as const;
 
+/** The middles of the panel's rows for `n` star goals (three at most), px of its painting: fewer than three keep the
+ * rows' pitch, centred where the three would be (a mission with one condition has two rows: no empty third). */
+export const goalRowsY = (n: number): number[] => PANEL.rowY.slice(0, n).map(y => y + ((PANEL.rowY.length - Math.min(n, PANEL.rowY.length)) * (PANEL.rowY[1] - PANEL.rowY[0])) / 2);
+
 /** The star goal `k` of tile `t`'s pictogram (one the kit has). */
 const pictoOf = (t: MissionTile, k: number) => {
   const v = t.starViews[k];
@@ -91,11 +95,13 @@ export const wordsOf = (v: { label: string; target: string }): { label: string; 
 export function drawSignPanel(p: Pen, t: MissionTile, hover: number): void {
   plateGround(p, rimOf(t), t.n + 7, true);
   const m = PANEL.margin, ink = SIGN_INK.paper;
-  t.starViews.slice(0, 3).forEach((v, k) => {
-    const y = PANEL.rowY[k]!;
+  // (A rule only between two rows.)
+  const rows = t.starViews.slice(0, 3), rowsY = goalRowsY(rows.length);
+  rows.forEach((v, k) => {
+    const y = rowsY[k]!;
     p.glyph(pictoOf(t, k), m + PANEL.glyph * 0.6, y, PANEL.glyph, SIGN_INK.next);
     p.star(p.w - m - PANEL.star * 1.4, y, PANEL.star, !!t.stars[k], INK.gold, ink);
-    if (k < 2) p.line(m, y + 100, p.w - m, y + 100, 'rgba(150,146,128,0.45)', 3);
+    if (k < rows.length - 1) p.line(m, y + 100, p.w - m, y + 100, 'rgba(150,146,128,0.45)', 3);
     if (k === hover) {
       const w = wordsOf(v), x = m + PANEL.glyph * 1.3, gap = w.label ? 22 : 0;
       const lw = w.label ? p.measure(w.label, PANEL.tagPx, TYPEFACE.name) : 0, fw = p.measure(w.target, PANEL.tagPx, TYPEFACE.num);
@@ -161,7 +167,7 @@ export async function plantFlags(m: ChapterModel, balances: Map<string, Balance>
     const stripBack = new THREE.Mesh(new THREE.PlaneGeometry(SIGN.stripW, SIGN.stripH), strip), stripMark = face(SIGN.stripH * 0.8, SIGN.stripH * 0.8, goldMark);
     stripBack.position.set(0, -SIGN.panelH + SIGN.stripY, 0.0006); stripMark.position.set(0, -SIGN.panelH + SIGN.stripY, 0.0012);
     const startHit = new THREE.Object3D(); startHit.position.copy(stripBack.position);
-    const goalHits = PANEL.rowY.map(y => { const o = new THREE.Object3D(); o.position.set(-SIGN.w * 0.32, -(y / PANEL.h) * SIGN.panelH, 0); return o; });
+    const goalHits = goalRowsY(t.starViews.length).map(y => { const o = new THREE.Object3D(); o.position.set(-SIGN.w * 0.32, -(y / PANEL.h) * SIGN.panelH, 0); return o; });
     // (Behind the plate's rounded foot, a strip of its paint: open, the plate's lower corners meet the panel square.)
     const seam = new THREE.Mesh(new THREE.PlaneGeometry(SIGN.w, SIGN.h * RIM.corner), new THREE.MeshStandardMaterial({ color: SIGN_INK.plate, roughness: 0.85 }));
     seam.position.set(0, (SIGN.h * RIM.corner) / 2, -0.001);
