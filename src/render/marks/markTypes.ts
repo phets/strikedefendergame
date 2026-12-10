@@ -17,8 +17,10 @@ import type * as THREE from 'three/webgpu';
  * fill may be `hatch`ed: only lines across the screen inside it, `spacing` px apart, `width` px wide, slanted `slant`
  * degrees from upright toward the right, as an SVG pattern's (its lines on the screen's own grid, still as the view
  * moves). A mark drawn `whole` is drawn at its full strength over whatever hides it (a group's band: the forest it
- * drives under is what its hatch says). */
-export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; id?: string }
+ * drives under is what its hatch says). A ground stroke `thrown` is a line of the projector's light as the front's
+ * zones' outlines are (projector.ts thrownLine): a bright core `width` px wide and its glow, its colours parted toward
+ * the frame's corners, soft and dimmer where the ground slopes; it takes no casing and no glow of the style's. */
+export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; thrown?: boolean; id?: string }
 
 /** A fill's hatch: its lines' spacing and width, px, and their slant, degrees (Ink.hatch). */
 interface Hatch { spacing: number; width: number; slant: number }
