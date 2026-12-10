@@ -30,7 +30,7 @@ const SHADE = { dark: 0.5, px: 2400 } as const;
 const BLUR_PX = [9, 12, 16] as const;
 /** The splash logo's blurs (fezLogo.ts), px of the picture: crisper than the title's, so the tassel's fringe keeps its
  * points; and how dark its shadow is. Read in red only: the logo is cast at the cut-out's rest, in focus. */
-const LOGO_SHADE = { blurPx: [3, 5, 7], dark: 0.66 } as const;
+const LOGO_SHADE = { blurPx: [2, 3, 4], dark: 0.66, grow: 1.7 } as const;
 /** The title's lines: the name filling the width at the top, the year small under it with a rule each side; their
  * middles (shares of the height), widths (shares of the width) and letter spacing (shares of the size). */
 const LINES = { name: { text: 'POINT ALPHA', y: 0.36, w: 0.92, track: 0.05 }, year: { text: '1985', y: 0.8, w: 0.22, track: 0.3 }, rule: { w: 0.24, gap: 0.04, px: 8 } } as const;
@@ -126,8 +126,11 @@ export function castTitle(lamp: THREE.SpotLight): TitleShadow {
     const inside = t.greaterThan(0).and(t.lessThan(1)).and(uv.x.greaterThan(0)).and(uv.x.lessThan(1)).and(uv.y.greaterThan(0)).and(uv.y.lessThan(1));
     // (The logo read where the ray meets the cut-out at its rest.)
     const tR = dot(restO.sub(at), N).div(dot(d, N)), rR = at.add(d.mul(tR)).sub(restO), uvR = vec2(dot(rR, U).div(dot(U, U)), dot(rR, V).div(dot(V, V)));
-    const insideR = tR.greaterThan(0).and(tR.lessThan(1)).and(uvR.x.greaterThan(0)).and(uvR.x.lessThan(1)).and(uvR.y.greaterThan(0)).and(uvR.y.lessThan(1));
-    const logo = insideR.select(texture(logoMap, vec2(uvR.x, uvR.y.oneMinus())).r.mul(LOGO_SHADE.dark).mul(logoShown), float(0));
+    // (The logo's picture `grow` times the cut-out's size about its middle: the hat-on-the-word stack is tall, and
+    // would be small held to the cut-out's height.)
+    const uvL = uvR.sub(0.5).div(LOGO_SHADE.grow).add(0.5);
+    const insideR = tR.greaterThan(0).and(tR.lessThan(1)).and(uvL.x.greaterThan(0)).and(uvL.x.lessThan(1)).and(uvL.y.greaterThan(0)).and(uvL.y.lessThan(1));
+    const logo = insideR.select(texture(logoMap, vec2(uvL.x, uvL.y.oneMinus())).r.mul(LOGO_SHADE.dark).mul(logoShown), float(0));
     return vec3(float(1).sub(inside.select(ink.mul(SHADE.dark).mul(shown), float(0)).add(logo).min(0.9)));
   });
   return {

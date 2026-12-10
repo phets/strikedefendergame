@@ -5,8 +5,9 @@
  * One continuous silhouette, no light details inside it (the owner: "the silhouette must be continuous"): a conical
  * fez (its top 74 % of its foot) with gently rounded top corners and a small button on the top's middle, its tassel
  * springing from the top's right corner and flaring out along the side as a wedge to past the body's middle, its wide
- * end fringed. The fez as tall as the lettering beside it (a touch taller), its foot on the GAMES baseline; the
- * lettering in the title's stencil, whose gaps are the face's own.
+ * end fringed. The fez sits on the word FEZ as a hat, GAMES under it, the three on one vertical axis in the picture's
+ * middle (the owner, 2026-12-10: "above the FEZ word, exactly as a hat, everything aligned to the center
+ * horizontally"); the lettering in the title's stencil, whose gaps are the face's own.
  *
  * @module
  */
@@ -19,28 +20,44 @@ export interface Letters {
   fontOf(ch: string, sizePx: number): string;
 }
 
-/** The logo's layout, shares of the picture: the lettering's left and right, its two lines' middles, FEZ's width (a
- * share of the lettering's), the two lines' spacing; the fez's middle, its height over the lettering's block, its
- * foot's width over its height (the table's view squeezes the picture's height a sixth: drawn that much narrower so it
- * stands as fez B does), its top's share of its foot, its corners' rounding and the button's size (shares of its height). */
-const LOGO = { left: 0.38, right: 0.96, fezY: 0.3, gamesY: 0.7, fezW: 0.56, track: [0.06, 0.08], cx: 0.17, tall: 1.12, foot: 0.92, top: 0.74, round: 0.045, button: 0.04 } as const;
+/** The logo's layout: GAMES' width (a share of the picture's, before the stack is fitted), FEZ's width (a share of
+ * GAMES'), the two lines' spacing; the stack's greatest height (a share of the picture's: it is scaled down to fit);
+ * the fez's foot over FEZ's width (a hat a little narrower than the word under it), the gap between its foot and the
+ * letters and between the two lines (shares of FEZ's letters' height); its foot's width over its height (the table's
+ * view squeezes the picture's height a sixth: drawn that much narrower so it stands as fez B does), its top's share
+ * of its foot, its corners' rounding and the button's size (shares of its height). */
+const LOGO = { gamesW: 0.58, fezW: 0.56, track: [0.06, 0.08], fits: 0.9, hat: 0.82, sits: 0.1, lines: 0.3, foot: 0.92, top: 0.74, round: 0.045, button: 0.04 } as const;
 
 /** The tassel: where its wedge ends (a share of the fez's height from its top), how far past the side it flares, its
  * fringe's points and their depth (shares of the height). */
 const TASSEL = { end: 0.62, flare: 0.24, points: 5, depth: 0.055 } as const;
 
-/** The logo drawn white into `g` (`w` x `h`, black round it), its lettering printed by `letters`. */
+/** A line of the lettering `s` filling `widthPx`: how far its letters rise above and fall below their middle line. */
+function lineOf(g: CanvasRenderingContext2D, letters: Letters, s: string, widthPx: number, track: number): { up: number; down: number } {
+  g.textBaseline = 'middle';
+  g.font = letters.fontOf(s.charAt(0), letters.sizeOf(g, s, widthPx, track));
+  const m = g.measureText(s);
+  return { up: m.actualBoundingBoxAscent, down: m.actualBoundingBoxDescent };
+}
+
+/** The logo drawn white into `g` (`w` x `h`, black round it), its lettering printed by `letters`: from the top, the
+ * fez, FEZ under its foot, GAMES, all about the picture's middle, the stack fitted to the picture's height. */
 export function drawFezLogo(g: CanvasRenderingContext2D, w: number, h: number, letters: Letters): void {
   g.fillStyle = '#fff';
-  const left = w * LOGO.left, right = w * LOGO.right, mid = (left + right) / 2, fezW = (right - left) * LOGO.fezW;
-  letters.fill(g, 'FEZ', mid, h * LOGO.fezY, fezW, LOGO.track[0]);
-  letters.fill(g, 'GAMES', mid, h * LOGO.gamesY, right - left, LOGO.track[1]);
-  // (The lettering's block measured: the fez stands as tall, its foot on the GAMES baseline.)
-  g.font = letters.fontOf('F', letters.sizeOf(g, 'FEZ', fezW, LOGO.track[0]));
-  const blockTop = h * LOGO.fezY - g.measureText('F').actualBoundingBoxAscent / 2;
-  g.font = letters.fontOf('G', letters.sizeOf(g, 'GAMES', right - left, LOGO.track[1]));
-  const base = h * LOGO.gamesY + g.measureText('G').actualBoundingBoxDescent;
-  drawFez(g, w * LOGO.cx, base, (base - blockTop) * LOGO.tall);
+  // (The stack's height at GAMES' full width, then every width scaled so it fits.)
+  const tallAt = (gamesW: number): number => {
+    const fezW = gamesW * LOGO.fezW, f = lineOf(g, letters, 'FEZ', fezW, LOGO.track[0]), m = lineOf(g, letters, 'GAMES', gamesW, LOGO.track[1]);
+    const cap = f.up + f.down, H = (fezW * LOGO.hat) / LOGO.foot;
+    return H * (1 + 2 * LOGO.button) + cap * (LOGO.sits + 1 + LOGO.lines) + m.up + m.down;
+  };
+  const full = w * LOGO.gamesW, gamesW = full * Math.min(1, (h * LOGO.fits) / tallAt(full)), fezW = gamesW * LOGO.fezW;
+  const f = lineOf(g, letters, 'FEZ', fezW, LOGO.track[0]), m = lineOf(g, letters, 'GAMES', gamesW, LOGO.track[1]);
+  const cap = f.up + f.down, H = (fezW * LOGO.hat) / LOGO.foot, mid = w / 2;
+  const base = (h - tallAt(gamesW)) / 2 + H * (1 + 2 * LOGO.button), fezY = base + cap * LOGO.sits + f.up;
+  const gamesY = fezY + f.down + cap * LOGO.lines + m.up;
+  drawFez(g, mid, base, H);
+  letters.fill(g, 'FEZ', mid, fezY, fezW, LOGO.track[0]);
+  letters.fill(g, 'GAMES', mid, gamesY, gamesW, LOGO.track[1]);
 }
 
 /** The fez, its foot's middle at (`cx`, `base`), `H` tall: body, button and tassel, one shape. */
