@@ -19,7 +19,8 @@ import type * as THREE from 'three/webgpu';
  * moves). A mark drawn `whole` is drawn at its full strength over whatever hides it (a group's band: the forest it
  * drives under is what its hatch says). A ground stroke `thrown` is a line of the projector's light as the front's
  * zones' outlines are (projector.ts thrownLine): a bright core `width` px wide and its glow, its colours parted toward
- * the frame's corners, soft and dimmer where the ground slopes; it takes no casing and no glow of the style's. */
+ * the frame's corners, soft and dimmer where the ground slopes; it takes no casing and no glow of the style's, and under a tree or a roof it
+ * is dimmer but whole, never dashed. */
 export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; thrown?: boolean; id?: string }
 
 /** A fill's hatch: its lines' spacing and width, px, and their slant, degrees (Ink.hatch). */

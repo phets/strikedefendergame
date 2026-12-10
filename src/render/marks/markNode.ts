@@ -31,6 +31,9 @@ const VOTE_PX = 1.5;
 /** How much of the projector sheet's shadows falls outside the marks' light: the lamp's faint white light on the whole
  * table (projector.ts). */
 const SHEET_AMBIENT = 0.12;
+/** What a thrown stroke (Ink.thrown) keeps of its strength under a tree or a roof: the front's zones' outlines' share
+ * (frontZones.ts). */
+const THROWN_HIDDEN = 0.45;
 /** The glow's strength at the stroke's edge. */
 const GLOW = 0.35;
 /** The world match: the haze's distance to 63 % and its most (the world's depthHaze), the horizon's colour on the
@@ -206,7 +209,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const tangent = vec2(normal.y.negate(), normal.x), across = vec2(dot(normal, jac.x), dot(normal, jac.y)).length().max(1e-4).toVar(), onward = vec2(dot(tangent, jac.x), dot(tangent, jac.y)).length().max(1e-4).toVar();
   const kind = t0.x, isGlyph = kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), isFill = kind.greaterThan(1.5).and(kind.lessThan(4.5)).or(isGlyph).or(kind.greaterThan(KIND.roof - 0.5));
   const isDome = kind.greaterThan(KIND.dome - 0.5);
-  const isVital = t0.y.mod(4).greaterThan(1.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))).toVar(), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).toVar();
+  const isVital = t0.y.mod(4).greaterThan(1.5), isThrown = t0.y.mod(128).greaterThan(63.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))).toVar(), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).toVar();
   // (Held to a point: hidden where the scene's depth there is nearer than the point.)
   const anchor = int(t2.z), shown = fade.toVar();
   // (A building's own faces: never faint, they are what is seen; nor a mark drawn whole.)
@@ -217,8 +220,10 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   });
   // Hidden: a vital mark faint (the ground's `faint`, the screen's `faintGlyph`) and its solid strokes dashed (the
   // convention for hidden); the rest not drawn.
-  const isHidden = shown.lessThan(0.5), hidden = select(isVital, select(t0.y.mod(2).greaterThan(0.5), u.faintGlyph, u.faint), float(0)), seen = mix(hidden, float(1), shown);
-  const dashOn = select(isHidden.and(t4.x.lessThanEqual(0)), float(4), t4.x), dashOff = select(isHidden.and(t4.x.lessThanEqual(0)), float(4), t4.y);
+  // (A thrown stroke under a tree or a roof: as the front's zones' outlines there, dimmer and never dashed, so it stays
+  // one line over a town.)
+  const isHidden = shown.lessThan(0.5), hidden = select(isThrown, float(THROWN_HIDDEN), select(isVital, select(t0.y.mod(2).greaterThan(0.5), u.faintGlyph, u.faint), float(0))), seen = mix(hidden, float(1), shown);
+  const isBroken = isHidden.and(t4.x.lessThanEqual(0)).and(isThrown.not()), dashOn = select(isBroken, float(4), t4.x), dashOff = select(isBroken, float(4), t4.y);
   // Dashed: each dash a capsule with round ends (the SVG's round caps: a short dash a round dot), its distance from the
   // pixel in px along the line and across it, so a dot stays round at a grazing view.
   const phase = along.div(onward).mod(dashOn.add(dashOff)), gap = abs(phase.sub(dashOn.mul(0.5))).sub(dashOn.mul(0.5)).max(0);
@@ -245,7 +250,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
     });
     // (A thrown stroke, Ink.thrown: a line of light as the front's zones' outlines are, its core the stroke's width; the
     // lens's dimming is in `lamp.pass` already.)
-    If(t0.y.mod(128).greaterThan(63.5).and(isFill.not()), () => {
+    If(isThrown.and(isFill.not()), () => {
       const way = vec2(dot(normal, jac.x), dot(normal, jac.y)).div(across);
       const lit = thrownLine(reach, way, lamp.blur, vec3(1), half).div(float(1).sub(lamp.blur.mul(0.4))).toVar();
       lampR.assign(lit.x); cover.assign(lit.y); lampB.assign(lit.z);
