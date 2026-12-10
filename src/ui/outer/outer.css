@@ -158,7 +158,7 @@
 .loop .trio .slot { width: 20em; display: flex; flex-direction: column; align-items: center; gap: .4em; }
 .loop .trio .slot > i { width: 17em; height: 17em; background: var(--loop-star-empty) center / contain no-repeat; }
 .loop .trio .slot.on > i { background-image: var(--loop-star); animation: loop-stamp var(--kit-t-in) cubic-bezier(.3, 0, .2, 1) backwards; animation-delay: calc(.45s + var(--k) * .22s); }
-.loop .trio .slot:nth-child(2) > i { margin-top: -2.4em; }
+.loop .trio .slot:nth-child(2):not(:last-child) > i { margin-top: -2.4em; }
 .loop .cond { position: relative; width: 9.5em; height: 9.5em; display: flex; align-items: center; justify-content: center; border: .3em solid var(--loop-rule-ring); border-radius: 50%; }
 .loop .cond .pic { width: 6em; height: 6em; color: var(--kit-ink); }
 .loop .cond .mark { position: absolute; right: -4em; bottom: -.6em; width: 6.4em; height: 6.4em; overflow: visible; animation: loop-stamp var(--kit-t) ease-out backwards; animation-delay: calc(.55s + var(--k) * .22s); }

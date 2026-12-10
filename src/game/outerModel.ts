@@ -63,9 +63,10 @@ export interface ChapterModel {
   trees: TreeView[];
 }
 
-/** The chapter screen of chapter `k`, with the unit upgrade trees `trees` (none: no tree board). */
+/** The chapter screen of chapter `k`, with the unit upgrade trees `trees` (none: no tree board). A mission has a pip
+ * for its win and one for each condition its file has now (one or two): a save made when it had more shows no more. */
 export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chapter[], missions: Record<string, Mission & Pinned>, k: number, trees: readonly UnitTree[] = []): ChapterModel {
-  const c = chapters[k]!, pips = (id: string) => g.missions[id]?.stars ?? (missions[id] ? [false, ...missions[id].stars.map(() => false)] : []);
+  const c = chapters[k]!, pips = (id: string) => (missions[id] ? [false, ...missions[id].stars.map(() => false)].map((_, j) => !!g.missions[id]?.stars[j]) : g.missions[id]?.stars ?? []);
   const tiles = c.missions.map((id, j) => ({ id, n: j + 1, name: missions[id]?.name ?? String(j + 1), isOpen: isMissionOpen(g, r, c, j), stars: pips(id), starViews: missions[id] ? plannedStars(missions[id], g.missions[id]?.stars) : [], isNext: false, pin: pinOf(missions[id], j), entry: entryOf(missions[id], missions[c.missions[j - 1] ?? '']) }));
   const next = tiles.find(t => t.isOpen && !g.missions[t.id]?.won) ?? tiles.filter(t => t.isOpen).pop();
   if (next) next.isNext = true;
@@ -74,7 +75,7 @@ export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chap
   // once the progress has it.)
   const offers = [...r.roster.start.map(id => ({ id, kind: 'start', price: 0 })), ...r.roster.offers].map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price }));
   const following = chapters[k + 1], after = following ? { stars: chapterStars(g, c), need: r.nextChapterStars, isOpen: isChapterOpen(g, r, chapters, k + 1), name: following.name ?? following.id.toUpperCase() } : null;
-  return { id: c.id, name: c.name ?? c.id.toUpperCase(), year: c.year ?? null, gate: r.nextChapterStars, currency: g.currency, missions: tiles, offers, stars: chapterStars(g, c), slots: tiles.reduce((n, t) => n + t.stars.length, 0), next: after, trees: trees.map(t => treeViewOf(t, treeStateOf(g, t), g.currency)) };
+  return { id: c.id, name: c.name ?? c.id.toUpperCase(), year: c.year ?? null, gate: r.nextChapterStars, currency: g.currency, missions: tiles, offers, stars: tiles.reduce((n, t) => n + t.stars.filter(Boolean).length, 0), slots: tiles.reduce((n, t) => n + t.stars.length, 0), next: after, trees: trees.map(t => treeViewOf(t, treeStateOf(g, t), g.currency)) };
 }
 
 /** A condition on the result screen: its id (the glyph's key), its figure, its target, whether it was met, and

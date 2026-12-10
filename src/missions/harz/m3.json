@@ -183,13 +183,8 @@
     {
       "is": "keepOut",
       "n": 0
-    },
-    {
-      "is": "early",
-      "n": 2
     }
   ],
-  "thirdStarNeeds": "light-rearm",
   "pay": {
     "win": 200,
     "star": 70

@@ -119,7 +119,10 @@ describe('the data', () => {
       }
     }
     for (const m of Object.values(MISSIONS)) {
-      expect(m.stars.length, m.id).toBe(OUTER.stars === 'winIsFirst' ? 2 : 3);
+      // (One or two beside the win; the early-call stars were dropped with the wave sign, the owner, 2026-12-10.)
+      expect(m.stars.length, m.id).toBeGreaterThanOrEqual(1);
+      expect(m.stars.length, m.id).toBeLessThanOrEqual(OUTER.stars === 'winIsFirst' ? 2 : 3);
+      expect(m.stars.some(c => c.is === 'early'), m.id).toBe(false);
       for (const c of m.stars) expect(CONDITIONS as readonly string[]).toContain(c.is);
       for (const w of m.waves.list) for (const t of w.mix) expect(B.types[t], `${m.id} ${t}`).toBeDefined();
       for (const id of m.fleet?.start ?? []) expect(types.has(id), id).toBe(true);
