@@ -69,7 +69,7 @@ const PLACE_VIEWS: Readonly<Record<string, typeof VIEWS>> = {
     borderRoad: { dist: 750, el: 20, from: 265, at: { x: -934, y: -3986 } },
     rasdorfEdge: { dist: 700, el: 26, from: 120, at: { x: -3180, y: -4250 } },
     rasdorf800: { dist: 1131, el: 45, from: 110, at: { x: -3100, y: -4300 } },
-    southBridge: { dist: 380, el: 30, from: 310, at: { x: 620, y: -5400 } },
+    southBridge: { dist: 300, el: 38, from: 340, at: { x: 614, y: -5392 } },
     border800: { dist: 1131, el: 45, from: 200, at: { x: -934, y: -3986 } },
     border1500: { dist: 2121, el: 45, from: 200, at: { x: -934, y: -3986 } },
     geisa800: { dist: 1131, el: 45, from: 110, at: { x: 1100, y: -4750 } },
