@@ -137,6 +137,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       if (front) {
         // (The mock-up looks, ?frontlook=: `u` the zones round every unit, src/ui/frontZones.ts; else the line's, src/ui/frontLook.ts.)
         if (looker && frontLookHook().look === 'u') { looker.off(); zones.draw(zoneUnitsOf(battle), battle.time, table.front!.fire.range / 2); }
+        else if (looker && frontLookHook().look === 'off') { zones.off(); looker.off(); }
         else if (looker) { zones.off(); looker.draw(front, battle.time); }
         else mountFrontMarks(view.marks, front, marksNow(), area.extent, runsOf?.(front));
         // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts;

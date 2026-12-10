@@ -11,14 +11,14 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { AWAKE_FLAGS, launchBrowser, startVite } from './lib/lookPage.mjs';
+import { AWAKE_FLAGS, UNCAPPED_FLAGS, launchBrowser, startVite } from './lib/lookPage.mjs';
 
 const out = process.argv[2];
 if (!out) throw new Error('frontZoneShots: node tools/frontZoneShots.mjs <out folder>');
 mkdirSync(out, { recursive: true });
 const FPS = 15, LOOP_S = 7, FRAMES = FPS * LOOP_S, LEAD = 8, FIGHT = Number(process.env.FIGHT ?? 100), COLUMN = Number(process.env.COLUMN ?? 30);
 const { server, origin } = await startVite();
-const browser = await launchBrowser(AWAKE_FLAGS);
+const browser = await launchBrowser(process.env.PERF ? [...AWAKE_FLAGS, ...UNCAPPED_FLAGS] : AWAKE_FLAGS);
 let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
@@ -41,10 +41,19 @@ try {
   await runTo(5);
   await shot('u-opening');
   // A platoon of ours on its road, its circles joining the line's.
-  await runTo(COLUMN);
+  // (As it comes within JOIN m of the line's nearest tank: both zones in the picture, about to join.)
   let q = await state();
-  const onRoad = q.front.tanks.filter(t => t.isOnRoad && t.hp > 0);
-  if (onRoad.length) { const m = onRoad[Math.floor(onRoad.length / 2)]; await lookAt([m.x, m.y, Number(process.env.COLUMN_DIST ?? 900)]); }
+  for (let t = COLUMN; t < FIGHT - 2; t += 1) {
+    await runTo(t);
+    q = await state();
+    const road = q.front.tanks.filter(k => k.isOnRoad && k.hp > 0), line = q.front.tanks.filter(k => k.side === 'ours' && !k.isOnRoad && k.hp > 0);
+    if (!road.length || !line.length) continue;
+    const head = road.map(k => ({ k, d: Math.min(...line.map(l => Math.hypot(l.x - k.x, l.y - k.y))) })).sort((a, b) => a.d - b.d)[0];
+    if (head.d > Number(process.env.JOIN ?? 360)) continue;
+    const near = line.slice().sort((a, b) => Math.hypot(a.x - head.k.x, a.y - head.k.y) - Math.hypot(b.x - head.k.x, b.y - head.k.y))[0];
+    await lookAt([(head.k.x + near.x) / 2, (head.k.y + near.y) / 2, Number(process.env.COLUMN_DIST ?? 900)]);
+    break;
+  }
   await shot('u-column');
   // The fight: with the light fill and without; close on the shared border, between one of ours and the nearest of theirs.
   await lookAt(opening);
@@ -59,6 +68,19 @@ try {
   for (const a of ours) for (const b of theirs) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (!best || d < best.d) best = { d, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
   if (best) await lookAt([best.x, best.y, Number(process.env.CLOSE ?? 480)]);
   await shot('u-close');
+  if (process.env.PERF) {
+    // (The frames drawn in 4 s with the zones and without, the screen's refresh not waited for: the look's cost.)
+    await lookAt(opening);
+    for (const look of ['u', 'off', 'u', 'off']) {
+      await page.evaluate(l => { window.__frontLook.look = l; }, look);
+      await page.waitForTimeout(500);
+      const f0 = await page.evaluate(() => window.__strike.frames()), t0 = Date.now();
+      await page.waitForTimeout(4000);
+      const f1 = await page.evaluate(() => window.__strike.frames()), ms = (Date.now() - t0) / (f1 - f0);
+      console.log(`frontZoneShots: look ${look}: ${ms.toFixed(3)} ms a frame`);
+    }
+    await page.evaluate(() => { window.__frontLook.look = 'u'; });
+  }
   if (!process.env.STILLS) {
     await lookAt(opening);
     const shots = [];

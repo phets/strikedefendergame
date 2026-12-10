@@ -28,7 +28,7 @@ export const ZONE_UNITS = 96;
 export const ZONES = (() => {
   const units = new THREE.DataTexture(new Float32Array(ZONE_UNITS * 4), ZONE_UNITS, 1, THREE.RGBAFormat, THREE.FloatType);
   units.minFilter = units.magFilter = THREE.NearestFilter; units.needsUpdate = true;
-  return { units, u: { on: uniform(0), count: uniform(0), box: uniform(new THREE.Vector4()), width: uniform(3), fill: uniform(1) } };
+  return { units, u: { on: uniform(0), count: uniform(0), box: uniform(new THREE.Vector4()), width: uniform(4), fill: uniform(1) } };
 })();
 
 /** The zones' colours (the screen's own): ours, theirs, and the dark under each outline. */
