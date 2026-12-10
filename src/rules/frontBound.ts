@@ -31,7 +31,7 @@ import { clearTaken, findSpots, FOUND, spotGroundOf, takePlace, type Ask, type S
  * when it sets off (game time, s; with no `path`: until when it rests), whether its move is a bound of its line (not
  * its arrival), the place across the strip it shifts toward to close a gap, and, knocked out, whether its gap has
  * been seen to. */
-export interface Mover { id: string; hp: number; stretch?: number; across?: number; behind?: number; depth?: number; path?: number[]; goAt?: number; isBounding?: boolean; isMoving?: boolean; shift?: number; fell?: true; heading?: number; facing?: number }
+interface Mover { id: string; hp: number; stretch?: number; across?: number; behind?: number; depth?: number; path?: number[]; goAt?: number; isBounding?: boolean; isMoving?: boolean; shift?: number; fell?: true; heading?: number; facing?: number }
 
 /** How near its stretch's side a tank's place may be, m. */
 const SIDE_M = 6;
@@ -53,7 +53,7 @@ const ASK: Ask = { key: 0, from: { x: 0, y: 0 }, lo: 0, hi: 0, left: 0, right: 0
 
 /** How far past its line (`fwd`) and behind it (`back`) a tank's place may be, m: the rules' numbers, `fwd` a quarter
  * of the gap between the lines at most. */
-export const bandOf = (f: FrontSpec): { fwd: number; back: number } => { BAND.fwd = Math.min(f.spots.fwd, f.theirs.gap / 4); BAND.back = f.spots.back; return BAND; };
+const bandOf = (f: FrontSpec): { fwd: number; back: number } => { BAND.fwd = Math.min(f.spots.fwd, f.theirs.gap / 4); BAND.back = f.spots.back; return BAND; };
 const BAND = { fwd: 0, back: 0 };
 
 /** How far along the strip the line of mover `u`'s side stands on stretch `k`, m (its own row: `behind` it). */
@@ -192,7 +192,14 @@ function startBound(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
   ASK.left = Math.max(leftOf(f, k) + SIDE_M, lane - reach); ASK.right = Math.min(leftOf(f, k) + f.width - SIDE_M, lane + reach);
   ASK.lo = line + (dir > 0 ? from : -to); ASK.hi = line + (dir > 0 ? to : -from);
   delete u.shift;
-  if (!takeSpot(on, u, p, false, line)) { u.goAt = s.time + RETRY_S; return; }
+  let isFound = takeSpot(on, u, p, false, line);
+  if (!isFound && isShift) {
+    // (No free place that near the gap: anywhere in its line's band, as far across as any bound looks.)
+    ASK.left = Math.max(leftOf(f, k) + SIDE_M, lane - f.spots.shift); ASK.right = Math.min(leftOf(f, k) + f.width - SIDE_M, lane + f.spots.shift);
+    ASK.lo = line - (dir > 0 ? band.back : band.fwd); ASK.hi = line + (dir > 0 ? band.fwd : band.back);
+    isFound = takeSpot(on, u, p, false, line);
+  }
+  if (!isFound) { u.goAt = s.time + RETRY_S; return; }
   u.goAt = s.time + f.bound.delay * noise(key, Math.round(s.time / STEP), 1);
   u.isBounding = true;
 }

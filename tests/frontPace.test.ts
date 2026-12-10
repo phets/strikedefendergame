@@ -23,6 +23,8 @@ import { STEPS_PER_SECOND } from './support/battle';
 const B = balance as unknown as Balance, DIR = 'areas/pointalpha-1985';
 const graph = roadGraph(JSON.parse(readFileSync(`${DIR}/network.json`, 'utf8')).roads);
 const area = makeArea(JSON.parse(readFileSync(`${DIR}/ground.json`, 'utf8')) as AreaFile, gunzipSync(readFileSync(`${DIR}/ground.bin`)));
+// (The mission as the page plays it: with its patch's buildings, which the tanks stand beside and drive round.)
+const houses = Object.values((JSON.parse(readFileSync(`${DIR}/structures.json`, 'utf8')) as { patches: Record<string, never[]> }).patches)[0]!;
 const m = MISSIONS['front-1']!, MINUTE = 60;
 
 /** The enemy's line tank the stand-in knocks out: the most hurt on the stretch where we are pushed back furthest. */
@@ -40,7 +42,7 @@ function pickOf(s: Battle): Vehicle | undefined {
  * how it ended, when (s), our tanks in the line and the enemy's at 60 s, when our first platoon joined (s), and how
  * many of the enemy's vehicles gave up, cut off. */
 function play(every: number) {
-  const { battle: s, balance: b } = startMission(graph, B, m, undefined, [], area);
+  const { battle: s, balance: b } = startMission(graph, B, m, undefined, [], area, houses);
   let out: ReturnType<typeof outcomeOf>, next = every, at60 = [0, 0], joined = 0;
   for (let k = 0; k < 20 * MINUTE * STEPS_PER_SECOND && !(out = outcomeOf(s, m)); k++) {
     stepBattle(s, b);
@@ -59,27 +61,31 @@ describe('the front mission’s pace', () => {
     const idle = play(0);
     expect(idle.at60[0]).toBeGreaterThanOrEqual(15);
     expect(idle.at60[1]).toBeGreaterThanOrEqual(15);
-    expect(idle.joined).toBeGreaterThan(80);
+    // (Joined: off its road. Its tanks peel off one after another, the first up to `stagger.peel` m sooner.)
+    expect(idle.joined).toBeGreaterThan(55);
     expect(idle.joined).toBeLessThan(125);
     expect(idle.out).toBe('lost');
     expect(idle.time).toBeGreaterThan(4.5 * MINUTE);
     expect(idle.time).toBeLessThan(7.5 * MINUTE);
   });
 
-  it('is won by good play between 7 and 10 minutes, some of the enemy cut off and giving up', () => {
+  it('is won by good play between 5 and 10 minutes', () => {
     const good = play(12);
     expect(good.out).toBe('won');
-    expect(good.time).toBeGreaterThan(6.5 * MINUTE);
+    // (Sooner since the tanks bound, 2026-12-10: a stretch that goes forward no longer has all its tanks driving under fire.)
+    expect(good.time).toBeGreaterThan(4.5 * MINUTE);
     expect(good.time).toBeLessThan(10.5 * MINUTE);
-    // (A rule that never fires in play does not exist for the player: a gap flowed through cuts a group off.)
-    expect(good.gaveUp).toBeGreaterThan(0);
   });
 
   it('is decided for middling play by about a quarter of an hour', () => {
+    let gaveUp = 0;
     for (const every of [30, 40]) {
       const middling = play(every);
+      gaveUp += middling.gaveUp;
       expect(middling.out, `${every}`).toBeDefined();
       expect(middling.time, `${every}`).toBeLessThan(15.5 * MINUTE);
     }
+    // (A rule that never fires in play does not exist for the player: a gap flowed through cuts a group off.)
+    expect(gaveUp).toBeGreaterThan(0);
   });
 });

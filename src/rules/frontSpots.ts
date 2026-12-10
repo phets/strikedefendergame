@@ -36,7 +36,7 @@ export const FOUND = { n: 0, depth: [0, 0, 0], across: [0, 0, 0], score: [0, 0, 
 const FLAT = new WeakMap<FrontSpec, FrontGround>();
 
 /** The ground of front `f` of table `b`: the one made at the battle's start, or open ground with the table's buildings. */
-export function groundOf(b: { structures?: readonly Structure[] }, f: FrontSpec): FrontGround {
+function groundOf(b: { structures?: readonly Structure[] }, f: FrontSpec): FrontGround {
   if (f.ground) return f.ground;
   let g = FLAT.get(f);
   if (!g) FLAT.set(f, (g = groundMade(f, b.structures ?? [])));

@@ -167,7 +167,8 @@ describe('front-2: SPIT on the moving front', () => {
     const { battle: s, balance: b } = start(), f = b.front!, length = Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]);
     for (const d of s.front!.line) expect(Math.abs(d / length - 0.25)).toBeLessThan(0.02);
     expect(f.road).toBeDefined();
-    const open: number[] = [LAND.grass, LAND.shrub, LAND.bare, LAND.urban];
+    // (Dry ground a crew would choose: the open, a wood's edge, beside a house.)
+    const open: number[] = [LAND.grass, LAND.shrub, LAND.bare, LAND.urban, LAND.forest];
     for (const p of [...s.front!.ours, ...s.vehicles.map(v => v.at!)]) expect(open, `${Math.round(p.x)}, ${Math.round(p.y)}`).toContain(land.classAt(p.x, p.y));
     expect(frontViewOf(s)!.stretches.some(q => q.closed)).toBe(false);
     // (Its anti-aircraft gun stands behind the middle of the enemy's line.)

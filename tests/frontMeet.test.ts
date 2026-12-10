@@ -19,7 +19,7 @@ import { outcomeOf, startMission } from '../src/rules/mission';
 import { loadMission } from '../src/rules/dataFiles';
 import { frontInside, frontViewOf, isFrontWon } from '../src/rules/front';
 import { columnCuesOf } from '../src/rules/frontArrive';
-import { acrossOf, depthOf, frameOf, leftOf, pointOf } from '../src/rules/frontFrame';
+import { acrossOf, depthOf, frameOf, leftOf } from '../src/rules/frontFrame';
 import { closingCuesOf } from '../src/rules/frontMeet';
 import { placeAlong } from '../src/rules/road';
 import { makeArea, type AreaFile } from '../src/area/area';

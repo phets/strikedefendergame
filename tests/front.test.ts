@@ -108,7 +108,7 @@ describe('the front mission’s two lines at the start', () => {
 });
 
 describe('the two lines’ fight', () => {
-  it('trades shot for shot: three against three standing, a tank lost a side in the second minute, together on one enemy', () => {
+  it('trades shot for shot: three against three standing, the first tank lost in the second minute, together on one enemy', () => {
     const s = alone(start().battle), b = start().balance, left = () => [s.front!.ours.filter(t => t.stretch === 2 && t.hp > 0).length, lineTanks(s, 2).filter(v => v.hp > 0).length];
     runFor(s, b, 20);
     // (A stretch's tanks fire together at one enemy: one tank hurt on each side, the others whole.)
@@ -118,7 +118,8 @@ describe('the two lines’ fight', () => {
     runFor(s, b, 40);
     expect(left()).toEqual([3, 3]);
     runFor(s, b, 60);
-    expect(left()).toEqual([2, 2]);
+    // (Each tank's reloads are its own, so which side loses its first tank a shot sooner changes from stretch to stretch.)
+    expect(Math.min(...left())).toBe(2);
     // A tank knocked out stays where it fell, the enemy's paid for, and every shot kept its two ends for the picture.
     expect(s.front!.ours.length).toBe(f.stretches * f.ours.each);
     expect(s.kills).toBeGreaterThan(0);
@@ -311,8 +312,9 @@ describe('the line reacts to its shape', () => {
     runFor(bulge, b, 8);
     const fromBeside = (s: Battle) => s.unitShots.filter(q => /^f[13]-/.test(q.unit) && q.target.startsWith('o2-')).map(q => q.unit);
     expect(fromBeside(level)).toEqual([]);
-    // (Only the enemy's tanks beside the bulge turn on it: the nearest of each neighbour stretch.)
-    expect([...new Set(fromBeside(bulge))].sort()).toEqual(['f1-2', 'f3-0']);
+    // (The enemy's tanks beside the bulge turn on it, from both neighbour stretches: those nearer it than any of ours
+    // facing them.)
+    expect([...new Set(fromBeside(bulge).map(id => id.slice(0, 2)))].sort()).toEqual(['f1', 'f3']);
     runFor(level, b, 22);
     runFor(bulge, b, 22);
     expect(hurt(bulge, 2)).toBeGreaterThan(1.5 * hurt(level, 2));

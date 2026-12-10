@@ -42,7 +42,7 @@ export interface FrontRules {
  * for its next place, m; how near cover must be for an open field to be the worse place, m; what a place is worth by
  * its ground (a wood's edge, beside a house, inside a wood, in the open with cover near); and the weights of a crew's
  * own taste, of room from its neighbours, of keeping its lane, and of a short drive (a hundred metres of it). */
-export interface SpotRules { cell: number; step: number; apart: number; fwd: number; back: number; shift: number; seek: number; worth: { edge: number; house: number; wood: number; open: number }; taste: number; spread: number; pull: number; far: number }
+interface SpotRules { cell: number; step: number; apart: number; fwd: number; back: number; shift: number; seek: number; worth: { edge: number; house: number; wood: number; open: number }; taste: number; spread: number; pull: number; far: number }
 
 /** How a line's tanks move (src/rules/frontBound.ts): how many of a stretch's tanks of one side bound at once at the
  * most while the other side faces them; the longest a tank waits before it sets off, s; the least and the most of
@@ -50,7 +50,7 @@ export interface SpotRules { cell: number; step: number; apart: number; fwd: num
  * the enemy's bearing its way must be for it to back, degrees; how fast it turns, rad/s; what a metre through a wood
  * costs on its way against open ground's 1, and how much its own taste bends its way; the share of a knocked-out
  * tank's gap each neighbour closes, and the least and the most it waits before it does, s. */
-export interface BoundRules { movers: number; delay: number; speed: [number, number]; reverse: number; reverseDeg: number; turn: number; wood: number; wander: number; close: number; closeAfter: [number, number] }
+interface BoundRules { movers: number; delay: number; speed: [number, number]; reverse: number; reverseDeg: number; turn: number; wood: number; wander: number; close: number; closeAfter: [number, number] }
 
 /** A front mission's own figures (its file's `front`): the strip's axis from the middle of our edge to the middle of
  * the far edge (m, the area's frame); how many stretches cut it across and each one's width, m; our line at the start
