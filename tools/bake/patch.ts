@@ -108,7 +108,7 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string
   // water.
   // (A patch the line crosses, its cover's `sides`: each side its own way, patchSides.ts.)
   const farm = blocked(raw, box, ids), cells = new Uint8Array(wn * wn * 4);
-  const fields = cover?.sides ? fieldsBySide(farm, wn, westOf(cover.sides, box, wn)) : splitFields(farm, wn, WSTEP, M.field, cover?.farming === 'strips' ? SMALL_STRIPS : COLLECTIVE);
+  const fields = cover?.sides ? fieldsBySide(farm, wn, westOf(cover.sides, box, wn), M.field, M.meadow, (g, isWest) => splitFields(g, wn, WSTEP, M.field, isWest ? SMALL_STRIPS : COLLECTIVE)) : splitFields(farm, wn, WSTEP, M.field, cover?.farming === 'strips' ? SMALL_STRIPS : COLLECTIVE);
   const edges = edgeFields(raw, box, wn, cover ? waterArea : undefined), [e1, e2] = edgeBytes(edges, gateways(fields.fieldOf, edges.roads, wn), waterArea, wn);
   const wet = wetness(heights, hn, wn);
   for (let c = 0; c < wn * wn; c++) { const f = fields.fieldOf[c]!; cells.set([f & 255, f >> 8, fields.edge[c]!, wet[c]!], 4 * c); }

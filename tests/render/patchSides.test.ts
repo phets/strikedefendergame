@@ -7,7 +7,9 @@
 import { expect, test } from 'vitest';
 
 import { fieldsBySide, westOf } from '../../tools/bake/patchSides';
-import { M } from '../../tools/bake/patchGrid';
+import { COLLECTIVE, SMALL_STRIPS, splitFields } from '../../tools/bake/fields';
+
+const FARM = 1, OTHER = 0;
 
 /** A patch 400 m square (201 cells of 2 m) from (0, 0), the line straight up it at x = 200. */
 const N = 201, BOX = { x0: 0, y0: 0, size: 400 }, LINE: [number, number][][] = [[[200, -50], [200, 450]]];
@@ -25,7 +27,8 @@ test('a western point outside the patch is refused', () => {
 });
 
 test('farmland west of the line is cut into many small strips, east of it into few large fields', () => {
-  const ids = new Uint8Array(N * N).fill(M.field), west = westOf({ line: LINE, west: [50, 200] }, BOX, N), f = fieldsBySide(ids, N, west);
+  const ids = new Uint8Array(N * N).fill(FARM), west = westOf({ line: LINE, west: [50, 200] }, BOX, N);
+  const f = fieldsBySide(ids, N, west, FARM, OTHER, (g, isWest) => splitFields(g, N, 2, FARM, isWest ? SMALL_STRIPS : COLLECTIVE));
   const of = (isWest: boolean) => { const seen = new Set<number>(); for (let c = 0; c < N * N; c++) if (!!west[c] === isWest && f.fieldOf[c]) seen.add(f.fieldOf[c]!); return seen; };
   const w = of(true), e = of(false);
   expect(w.size).toBeGreaterThan(2 * e.size);

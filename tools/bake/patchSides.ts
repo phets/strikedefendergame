@@ -8,8 +8,10 @@
  * @module
  */
 
-import { COLLECTIVE, SMALL_STRIPS, splitFields, type Fields } from './fields.ts';
-import { M, WSTEP, type Box } from './patchGrid.ts';
+/** A patch's box (patchGrid.ts Box). */
+interface Box { x0: number; y0: number; size: number }
+/** The field splitter's result (fields.ts Fields), its fields of any shape. */
+interface Split<F> { fieldOf: Uint16Array; edge: Uint8Array; fields: F[] }
 
 /** The line and a point known to lie west of it, m in the area's frame. */
 export interface Sides { line: [number, number][][]; west: [number, number] }
@@ -17,7 +19,7 @@ export interface Sides { line: [number, number][][]; west: [number, number] }
 /** Each cell of the patch's n × n grid west of the line (1; else 0): the cells reached from `s.west` without crossing
  * the line, painted three cells wide so no flood slips through it. */
 export function westOf(s: Sides, box: Box, n: number): Uint8Array {
-  const wall = new Uint8Array(n * n), out = new Uint8Array(n * n), cell = (v: number, o: number) => (v - o) / WSTEP;
+  const step = box.size / (n - 1), wall = new Uint8Array(n * n), out = new Uint8Array(n * n), cell = (v: number, o: number) => (v - o) / step;
   for (const l of s.line) for (let k = 1; k < l.length; k++) {
     const ax = cell(l[k - 1]![0], box.x0), ay = cell(l[k - 1]![1], box.y0), bx = cell(l[k]![0], box.x0), by = cell(l[k]![1], box.y0), steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 2));
     for (let t = 0; t <= steps; t++) {
@@ -41,12 +43,14 @@ export function westOf(s: Sides, box: Box, n: number): Uint8Array {
   return out;
 }
 
-/** The farmland of `ids` (cells of M.field) split into fields each side's way: `west`'s cells in small strips, the
- * rest in collective fields; one list, the west's fields first. */
-export function fieldsBySide(ids: Uint8Array, n: number, west: Uint8Array): Fields {
+/** The farmland of `ids` (cells of `farm`) split into fields each side's way: `west`'s cells by `split(ids, true)`
+ * (small strips), the rest by `split(ids, false)` (collective fields), each over a grid whose other side's farmland is
+ * laid as `other`; one list, the west's fields first. (The splitter is handed in: this file imports nothing, so the
+ * tests' type check reads it.) */
+export function fieldsBySide<F>(ids: Uint8Array, n: number, west: Uint8Array, farm: number, other: number, split: (ids: Uint8Array, isWest: boolean) => Split<F>): Split<F> {
   const w = ids.slice(), e = ids.slice();
-  for (let c = 0; c < n * n; c++) if (ids[c] === M.field) (west[c] ? e : w)[c] = M.meadow;
-  const a = splitFields(w, n, WSTEP, M.field, SMALL_STRIPS), b = splitFields(e, n, WSTEP, M.field, COLLECTIVE), shift = a.fields.length;
+  for (let c = 0; c < n * n; c++) if (ids[c] === farm) (west[c] ? e : w)[c] = other;
+  const a = split(w, true), b = split(e, false), shift = a.fields.length;
   if (shift + b.fields.length > 8000) throw new Error(`${shift + b.fields.length} fields: more than the fields' table holds (a texture 8192 wide)`);
   const fieldOf = new Uint16Array(n * n), edge = new Uint8Array(n * n);
   for (let c = 0; c < n * n; c++) {
