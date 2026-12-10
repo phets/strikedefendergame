@@ -46,6 +46,10 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   isBounding?: boolean;
   shift?: number;
   fell?: true;
+  /** One of the enemy's reserve (src/rules/frontReserve.ts): `isParked` while it stands in its park, sent with no
+   * column yet; `joinAt` while it drives out of the park, how far along its road it meets it, m. */
+  isParked?: true;
+  joinAt?: number;
   /** The building place it holds (a nest). */
   spot?: string;
   /** Whether its squad has got out (a carrier, src/rules/dismount.ts). */
