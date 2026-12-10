@@ -15,9 +15,8 @@
  * - **enemy inside**: the roadblocks still standing fire tracer at them (flightFx.ts's tracer);
  * - **lost**: the flag comes down the mast, the smoke turns to a black column and the command post burns.
  *
- * Real sizes are a few pixels from the play camera (about 1.4 m a pixel at 424 m, 5 at 1,500 m), so, as the units' pins
- * (unitMarkers.ts), the flag and its mast, and each pennant and its pole, keep a least size on the screen (FLAG_PX,
- * PENNANT_PX): grown from their foot when the camera is far; and the smoke grows with the distance too (SMOKE_M_PX). The
+ * Real sizes are a few pixels from the play camera (about 1.4 m a pixel at 424 m, 5 at 1,500 m), so the flag and its
+ * mast, and each pennant and its pole, keep a least size on the screen (FLAG_PX, PENNANT_PX): grown from their foot when the camera is far; and the smoke grows with the distance too (SMOKE_M_PX). The
  * growing stops at about 1,600 m (FAR_M_PX): farther they shrink with the village.
  *
  * The mast, the pennants and the blue smoke are the held position's own kit (prepared spots for our units, later, have

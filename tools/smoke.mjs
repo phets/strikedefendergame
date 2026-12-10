@@ -221,8 +221,9 @@ try {
   // The early call as a player makes it (the stars early n need it reachable from the HUD, not only from the bots'
   // direct call), on a fresh page of the same build, so the real call (the first wave in at once) changes nothing the
   // checks above timed: paused on the clear field before the first wave, the wave card's time strip, gold while the
-  // call is open, pressed where it is; one call counted (the wave board's strip must be there).
-  const CALL_REQUIRED = true;
+  // call is open, pressed where it is; one call counted where the wave board stands. Not required: the wave's sign is
+  // off (the owner, 2026-12-10, src/game/battleHud.ts SHOW_WAVE_SIGN), so there is no call to press.
+  const CALL_REQUIRED = false;
   let calls = 'none pressable';
   const fresh = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   fresh.on('pageerror', e => errors.push(String(e)));

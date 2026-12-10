@@ -12,7 +12,7 @@ import type { EnemyGroup } from '../src/ui/threat';
 import { markRecorder, numbersOf, settled, type Drawn } from './support/markRecorder';
 
 // A video game's enemy groups drawn in the world (src/ui/groupMarks.ts): the band along a group's road, its stretches
-// under forest hatched with dashed edges while the weapon picks a vehicle, and its diamond; and the marks layer's filled
+// under forest hatched with dashed edges while the weapon picks a vehicle, and nothing over it; and the marks layer's filled
 // triangles and hatch they are drawn with (src/render/marks/markLayer.ts).
 
 const CONSOLE = MARKS.console!;
@@ -26,7 +26,7 @@ const of = (drawn: Drawn[], space: Drawn['space'], kind: string) => drawn.filter
 describe('a group in the world', () => {
   it('draws no band on the ground: no outline, no fill (the owner, 2026-12-10)', () => {
     const { layer, drawn } = markRecorder();
-    settled(() => { layer.begin(); mountGroupMarks(layer, view, [group()], CONSOLE, false, false); });
+    settled(() => { layer.begin(); mountGroupMarks(layer, view, [group()], CONSOLE, false); });
     expect(of(drawn, 'ground', 'fill')).toHaveLength(0);
     expect(of(drawn, 'ground', 'polyline')).toHaveLength(0);
     expect(numbersOf(drawn).every(Number.isFinite)).toBe(true);
@@ -34,8 +34,8 @@ describe('a group in the world', () => {
 
   it('hatches its stretch under forest only while the weapon picks a vehicle, with no edges', () => {
     const picked = markRecorder(), area = markRecorder();
-    settled(() => { picked.layer.begin(); mountGroupMarks(picked.layer, view, [group(FOREST)], CONSOLE, true, false); });
-    settled(() => { area.layer.begin(); mountGroupMarks(area.layer, view, [group(FOREST)], CONSOLE, false, false); });
+    settled(() => { picked.layer.begin(); mountGroupMarks(picked.layer, view, [group(FOREST)], CONSOLE, true); });
+    settled(() => { area.layer.begin(); mountGroupMarks(area.layer, view, [group(FOREST)], CONSOLE, false); });
     const hatched = of(picked.drawn, 'ground', 'fill').filter(d => d.ink.hatch);
     expect(hatched).toHaveLength(1);
     // (Road points 2 to 4 under forest: the two quads between them.)
@@ -46,20 +46,15 @@ describe('a group in the world', () => {
     expect(of(area.drawn, 'ground', 'polyline').filter(d => d.ink.dash)).toHaveLength(0);
   });
 
-  it('puts its diamond and count over the band, and none while a call is drawn', () => {
-    const { layer, drawn } = markRecorder(), drawing = markRecorder();
-    settled(() => { layer.begin(); mountGroupMarks(layer, view, [group()], CONSOLE, false, false); });
-    settled(() => { drawing.layer.begin(); mountGroupMarks(drawing.layer, view, [group()], CONSOLE, false, true); });
-    const [text] = of(drawn, 'screen', 'text'), [diamond] = of(drawn, 'screen', 'polygon');
-    expect(text!.text).toBe('5');
-    // (Its bottom corner the band's half-width and the lift over the group's middle on the screen.)
-    expect((diamond!.args[0] as { x: number; y: number }[])[2]).toEqual({ x: 676, y: 360 - 14 - 14 });
-    expect(drawing.drawn.filter(d => d.space === 'screen')).toHaveLength(0);
+  it('puts no diamond nor count over the group (the owner, 2026-12-10)', () => {
+    const { layer, drawn } = markRecorder();
+    settled(() => { layer.begin(); mountGroupMarks(layer, view, [group()], CONSOLE, false); });
+    expect(drawn.filter(d => d.space === 'screen')).toHaveLength(0);
   });
 
   it('draws nothing in a style without groups', () => {
     const { layer, drawn } = markRecorder();
-    mountGroupMarks(layer, view, [group(FOREST)], MARKS.kit!, true, false);
+    mountGroupMarks(layer, view, [group(FOREST)], MARKS.kit!, true);
     expect(drawn).toHaveLength(0);
   });
 

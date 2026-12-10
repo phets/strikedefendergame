@@ -8,8 +8,8 @@
  *   wider.
  * - **Under forest**, while the weapon in hand picks one vehicle (a call there is refused: src/rules/cover.ts): that
  *   stretch hatched gray and its edges dashed; its ends always solid (the owner's c2 in gray, 2026-12-02).
- * - **The diamond** over the group's middle on a dashed drop line, its count inside; not while a call is drawn (the
- *   columns' ghosts carry the count then: src/ui/columnMarks.ts).
+ * - No diamond over the group nor its count (the owner, 2026-12-10: "I'm not sure what that number is, but I want it
+ *   gone").
  *
  * All of it is drawn whole (Ink.whole: over the trees it drives under) and kept through the pause's drain (Ink.keep), as the
  * page's SVG was.
@@ -28,24 +28,21 @@ interface GroupContext {
   metresPerPx(p: { x: number; y: number; z: number }): number;
 }
 
-/** A group's diamond over it (a fixed size on the screen: its half-width and its height over its band, px), and the
- * band's least half-width on the screen, px, and on the ground, m (groupSvg's GROUP). */
-const GROUP = { half: 20, lift: 14, bandPx: 10, bandM: 14 } as const;
+/** The band's least half-width on the screen, px, and on the ground, m (groupSvg's GROUP). */
+const GROUP = { bandPx: 10, bandM: 14 } as const;
 /** A band's stretch under forest (groupSvg's COVER): its edges' dashes (px on, off), its hatch's ink, strength,
  * spacing, line width (px) and slant (degrees). */
 const COVER = { dash: [8, 6] as const, hatch: '185,185,180', alpha: 0.8, spacing: 8, width: 2.4, slant: 35 } as const;
-/** The diamond's fill (a dark red), its edge's width, the drop line's width and dashes, the count's size (px). */
-const DIAMOND = { fill: '46,0,0', fillAlpha: 0.72, edge: 2.8, drop: 1.6, dropDash: [5, 4] as const, count: 23 } as const;
 
 /** Each group's marks for this frame added to `layer`, in style `m`: `picks` whether the weapon in hand picks one
- * vehicle (its forest stretches drawn as cover), `isDrawing` whether a call is being drawn (no diamond then). */
-export function mountGroupMarks(layer: MarkLayer, c: GroupContext, groups: readonly EnemyGroup[], m: MarkStyle, picks: boolean, isDrawing: boolean, now: number = performance.now()): void {
+ * vehicle (its forest stretches drawn as cover). */
+export function mountGroupMarks(layer: MarkLayer, c: GroupContext, groups: readonly EnemyGroup[], m: MarkStyle, picks: boolean, now: number = performance.now()): void {
   if (!m.enemy.group) return;
-  for (const g of groups) groupMark(layer, c, g, m, picks, isDrawing, now);
+  for (const g of groups) groupMark(layer, c, g, m, picks, now);
 }
 
-/** One group's band and diamond. */
-function groupMark(layer: MarkLayer, c: GroupContext, g: EnemyGroup, m: MarkStyle, picks: boolean, isDrawing: boolean, now: number): void {
+/** One group's band: its stretches under forest. */
+function groupMark(layer: MarkLayer, c: GroupContext, g: EnemyGroup, m: MarkStyle, picks: boolean, now: number): void {
   const mid = { x: g.at.x, y: g.at.y, z: c.heightAt(g.at.x, g.at.y) + 1 }, q = c.project(mid);
   if (!q.isVisible || g.path.length < 2) return;
   const a = appearedShare(m, `group ${g.id}`, now), mpp = c.metresPerPx(mid), half = Math.max(GROUP.bandM, GROUP.bandPx * mpp);
@@ -59,18 +56,6 @@ function groupMark(layer: MarkLayer, c: GroupContext, g: EnemyGroup, m: MarkStyl
     if (isHid(i)) layer.ground.fill(stripOf(left, right, i, j), { rgb: COVER.hatch, alpha: COVER.alpha * a, hatch: { spacing: COVER.spacing, width: COVER.width, slant: COVER.slant }, whole: true, keep: true });
     i = j;
   }
-  if (!isDrawing) diamond(layer, q, half / mpp, String(g.count), m, a);
-}
-
-/** The diamond over the band at `q` (the group's middle on the screen; `over` its band's half-width there, px) with
- * `count` inside, dropping onto its line as it appears (`a`, 0 to 1). */
-function diamond(layer: MarkLayer, q: Pt, over: number, count: string, m: MarkStyle, a: number): void {
-  const e = m.enemy, h = GROUP.half, x = q.x, y = q.y - over - GROUP.lift - 10 * (1 - a), glow = m.glow > 0 ? 1 : 0;
-  const pts = [{ x, y: y - 2 * h }, { x: x + h, y: y - h }, { x, y }, { x: x - h, y: y - h }];
-  layer.screen.polyline([q, { x, y }], { rgb: e.rgb, alpha: a, width: DIAMOND.drop, dash: DIAMOND.dropDash, casing: m.casing, under: m.casingAlpha, glow, keep: true });
-  layer.screen.polygon(pts, { rgb: DIAMOND.fill, alpha: DIAMOND.fillAlpha * a, keep: true });
-  layer.screen.polyline([...pts, pts[0]!], { rgb: e.rgb, alpha: a, width: DIAMOND.edge, casing: m.casing, under: m.casingAlpha, glow, keep: true });
-  layer.screen.text({ x, y: y - h }, count, { face: 'digits', px: DIAMOND.count, align: 'centre', ink: { rgb: e.core, alpha: a, casing: 1.5, under: 0.8 * a, keep: true } });
 }
 
 /** A band `half` m to each side of `path`: its left and right edges (one point each per road point) and its whole
