@@ -13,7 +13,7 @@ import { ZONES } from '../../render/marks/frontZones';
 
 /** The motes: how many, how high over the ground they float (m), their width on the screen (px), their drift (m/s)
  * and their light. */
-const DUST = { count: 420, lowM: 30, highM: 420, px: 2.6, driftM: 2.2, light: 0.55 } as const;
+const DUST = { count: 600, lowM: 30, highM: 420, px: 3.4, driftM: 2.2, light: 0.95 } as const;
 
 /** The dust in `props`; `draw(perMetre, groundZ)` each frame (`perMetre` the metres a px covers for each metre
  * away, `groundZ` the ground's height at the front's middle, m). */

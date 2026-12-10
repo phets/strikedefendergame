@@ -13,6 +13,10 @@ import * as THREE from 'three/webgpu';
 import { float, mix, positionLocal, sin, step, time, uniform, uv, vec3 } from 'three/tsl';
 import type { MarkLayer, Pt } from '../../render/marks/markLayer';
 import { KIT, toThree } from './kitParts';
+import { WIND } from '../../render/units/smokeTuning';
+
+/** The way the wind blows the cloth (the post's own flag's: commandPost.ts). */
+const DOWNWIND = Math.atan2(WIND[1], WIND[0]);
 
 /** The wire: its height, m and px on the screen; its radius as a share of its height; the pennant's length and drop as
  * shares of the height. */
@@ -23,7 +27,7 @@ export const PENNANT_FOOT = [-22, -26] as const;
 /** The pennant in `props`; `draw(at, rgb, hold, mpp)` each frame (`at` the post's middle, m; `rgb` "r,g,b"; `hold` 0
  * to 1; `mpp` the metres a px there; null: none). */
 export function createPennant(props: THREE.Group, heightAt: (x: number, y: number) => number) {
-  const root = new THREE.Group(); root.name = 'kit: pennant'; root.visible = false; props.add(root);
+  const root = new THREE.Group(); root.name = 'kit: pennant'; props.add(root);
   const wire = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8).translate(0, 0.5, 0), KIT.steel()), knob = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), KIT.brass());
   // The cloth: a long triangle from the wire, flying along local x, its waves in the shader.
   const shape = new THREE.BufferGeometry(), cols = 14, rows = 4, pos: number[] = [], uvs: number[] = [], idx: number[] = [];
@@ -43,17 +47,17 @@ export function createPennant(props: THREE.Group, heightAt: (x: number, y: numbe
     /** Where the wire stands for a post at `at`. */
     footOf: (at: Pt): Pt => ({ x: at.x + PENNANT_FOOT[0], y: at.y + PENNANT_FOOT[1] }),
     draw(at: Pt | null, rgb: string, hold: number, mpp: number): void {
-      root.visible = !!at;
+      root.position.y = at ? 0 : -20000;
       if (!at) return;
       const foot = { x: at.x + PENNANT_FOOT[0], y: at.y + PENNANT_FOOT[1] }, g = heightAt(foot.x, foot.y), h = Math.max(WIRE.heightM, WIRE.px * mpp);
       const [r, gr, b] = rgb.split(',').map(c => Number(c) / 255) as [number, number, number];
       tint.value.set(...(new THREE.Color().setRGB(r, gr, b, THREE.SRGBColorSpace).toArray() as [number, number, number]));
       wire.position.copy(toThree({ ...foot, z: g - 1 }, p)); wire.scale.set(h * WIRE.radius, h + 1, h * WIRE.radius);
       knob.position.copy(toThree({ ...foot, z: g + h }, p)); knob.scale.setScalar(h * WIRE.radius * 2.2);
-      // (The pennant at the wire's top when the hold is full, lower as it drains; flying west to east, toward the right.)
+      // (The pennant at the wire's top when the hold is full, lower as it drains; flying downwind, as the post's flag.)
       const top = g + h * (0.97 - (1 - Math.max(0, Math.min(1, hold))) * 0.5) - h * WIRE.drop * 0.5;
       flag.position.copy(toThree({ ...foot, z: top }, p)); flag.scale.set(h * WIRE.cloth, h * WIRE.drop, h * WIRE.cloth);
-      flag.rotation.y = -0.35;
+      flag.rotation.y = DOWNWIND;
     },
     dispose(): void { props.remove(root); },
   };

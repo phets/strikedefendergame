@@ -48,7 +48,7 @@ const INK = { ours: [0.2, 0.86, 0.46], theirs: [0.96, 0.27, 0.19], dark: [0.02, 
 const GEL = { ours: [0.25, 1, 0.3], theirs: [1, 0.3, 0.14] } as const;
 /** The grease pencil's wax: ours, theirs (china markers: deeper, less lit than the screen's), its line's width, px,
  * its wobble (m, and its two wavelengths, m), its grain's size, px, and the sheen. */
-const WAX = { ours: [0.13, 0.46, 0.2], theirs: [0.74, 0.13, 0.1], width: 7.5, wobbleM: 9, waveM: [210, 61], grainPx: 2.2, sheen: 0.32 } as const;
+const WAX = { ours: [0.14, 0.5, 0.2], theirs: [0.78, 0.12, 0.09], width: 8.5, wobbleM: 9, waveM: [210, 61], grainPx: 2.4, sheen: 0.42 } as const;
 /** The projector: the line's core width, px, its glow's reach, px, the colour fringe at the frame's corner, px, and the
  * slope (rise over run) from which the lens loses focus, fully at `blurTo`. */
 const LAMP = { core: 2.4, glowPx: 6, fringePx: 4.2, blurFrom: 0.12, blurTo: 0.45 } as const;
@@ -126,14 +126,16 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
         }
       });
       for (const [z, rgb] of [[ours, WAX.ours], [theirs, WAX.theirs]] as const) {
-        // The wax: a band `width` px wide just inside the edge, its weight wavering along the stroke, streaked along
-        // its length by the paper's tooth (held to the ground), darker at its edges, a sheen along its upper side.
-        const weight = mx_noise_float(vec3(q.div(60), 3.1)).mul(0.3).add(1), half = float(WAX.width * 0.5).mul(weight);
-        const t = z.px.add(half), off = abs(t), tooth = paperTooth(vec2(z.along, z.metres.mul(5)), jac), body = clamp(half.add(0.5).sub(off), 0, 1).mul(lineSeen);
-        const across = t.div(half.max(0.5)), sheen = clamp(float(1).sub(abs(across.add(0.4)).mul(3.2)), 0, 1).mul(tooth.mul(0.7).add(0.3)).mul(WAX.sheen);
-        const wax = ink(rgb).mul(float(1).sub(abs(across).mul(abs(across)).mul(0.35))).mul(tooth.mul(0.3).add(0.82)).add(vec3(sheen));
-        colour.assign(mix(colour, ink(rgb).mul(0.4), clamp(half.add(1.8).sub(off), 0, 1).mul(0.3).mul(lineSeen)));
-        colour.assign(mix(colour, wax, body.mul(smoothstep(0.05, 0.35, tooth).mul(0.2).add(0.78))));
+        // The wax: a band `width` px wide just inside the edge, its weight wavering along the stroke, its edges ragged and
+        // its body streaked along its length where the wax skipped over the paper's tooth (held to the ground), darker at
+        // its edges, a waxy sheen along its upper side.
+        const weight = mx_noise_float(vec3(q.div(60), 3.1)).mul(0.3).add(1), tremble = paperTooth(vec2(z.along.mul(0.08), 1.5), jac).sub(0.5).mul(2.2);
+        const half = float(WAX.width * 0.5).mul(weight), t = z.px.add(half).add(tremble), off = abs(t), body = clamp(half.add(0.5).sub(off), 0, 1).mul(lineSeen);
+        const streak = paperTooth(vec2(z.along.mul(0.12), z.metres.mul(0.9)), jac), skip = smoothstep(0.12, 0.42, streak).mul(0.45).add(0.55);
+        const across = t.div(half.max(0.5)), sheen = clamp(float(1).sub(abs(across.add(0.45)).mul(3.6)), 0, 1).mul(streak.mul(0.8).add(0.2)).mul(WAX.sheen);
+        const wax = ink(rgb).mul(float(1).sub(across.mul(across).mul(0.45))).mul(streak.mul(0.35).add(0.8)).add(vec3(sheen));
+        colour.assign(mix(colour, ink(rgb).mul(0.35), clamp(half.add(1.6).sub(off), 0, 1).mul(0.22).mul(lineSeen)));
+        colour.assign(mix(colour, wax, body.mul(skip)));
       }
     }).ElseIf(isLamp, () => {
       // The projector's light: a thin bright core and its glow, added; its colours fringed apart toward the frame's

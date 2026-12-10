@@ -16,7 +16,7 @@ export interface P3 { x: number; y: number; z: number }
 export const KIT = {
   brass: () => new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.86, 0.66, 0.3), metalness: 0.75, roughness: 0.32, emissive: new THREE.Color(0.09, 0.06, 0.02) }),
   steel: () => new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.72, 0.74, 0.78), metalness: 0.8, roughness: 0.28, emissive: new THREE.Color(0.06, 0.06, 0.07) }),
-  cotton: (rgb: readonly [number, number, number]) => new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(...rgb), metalness: 0, roughness: 0.92, emissive: new THREE.Color(rgb[0] * 0.25, rgb[1] * 0.25, rgb[2] * 0.25) }),
+  cotton: (rgb: readonly [number, number, number]) => new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(...rgb), metalness: 0, roughness: 0.92, emissive: new THREE.Color(rgb[0] * 0.45, rgb[1] * 0.45, rgb[2] * 0.45) }),
   rubber: () => new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.78, 0.07, 0.05), metalness: 0, roughness: 0.45, emissive: new THREE.Color(0.16, 0.01, 0.01) }),
 };
 

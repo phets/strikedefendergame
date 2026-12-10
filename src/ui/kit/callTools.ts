@@ -20,7 +20,7 @@ import { KIT, createRods, tautPoints, toThree, type P3 } from './kitParts';
 /** The dividers: the hinge's height over the run's ends as a share of the run's length (least `leastM` m); the legs'
  * radius at the hinge, m and px, their taper to the needle; the needle's length as a share of the leg; the hinge's
  * radius and the handle's height, leg radii. */
-const DIVIDERS = { rise: 0.34, leastM: 60, legM: 1.6, legPx: 2.2, taper: 0.45, needle: 0.1, hinge: 2.4, handle: 4.5 } as const;
+const DIVIDERS = { rise: 0.34, leastM: 60, legM: 1.8, legPx: 3.2, taper: 0.45, needle: 0.1, hinge: 2.4, handle: 4.5 } as const;
 /** The thumbtacks: the head's radius, m and px, its height over the ground, head radii; the band's half width, m and
  * px, its twang's strength (m) and how long it rings (s). */
 const BAND = { headM: 2.4, headPx: 4.2, rise: 0.7, bandM: 0.45, bandPx: 0.9, twangM: 2.5, ringS: 0.6 } as const;
@@ -31,7 +31,9 @@ interface Run { a: { x: number; y: number }; b: { x: number; y: number } }
 /** The tool `look` in `props` over the ground `heightAt`; `draw(run, mpp, now)` each frame (`run` null: nothing
  * drawn; `mpp` the metres a px at the run's middle; `now` the page's s). */
 export function createCallTool(look: 'dividers' | 'band', props: THREE.Group, heightAt: (x: number, y: number) => number) {
-  const root = new THREE.Group(); root.name = `kit: ${look}`; root.visible = false; props.add(root);
+  // (Always shown, parked far under the ground while no run is drawn: its pipelines are made with the battle's first
+  // frames, not on the first press, when a pipeline not ready yet left the tool undrawn.)
+  const root = new THREE.Group(); root.name = `kit: ${look}`; props.add(root);
   const brass = KIT.brass(), steel = KIT.steel();
   // Dividers: two legs (brass rods tapering), two needles (steel cones), the hinge (a brass drum) and the handle.
   const leg = new THREE.CylinderGeometry(DIVIDERS.taper, 1, 1, 12, 1).translate(0, 0.5, 0), needle = new THREE.ConeGeometry(1, 1, 10).rotateX(Math.PI).translate(0, -0.5, 0);
@@ -55,7 +57,7 @@ export function createCallTool(look: 'dividers' | 'band', props: THREE.Group, he
   };
   return {
     draw(run: Run | null, mpp: number, now: number): void {
-      root.visible = !!run;
+      root.position.y = run ? 0 : -20000;
       if (!run) return;
       const length = Math.hypot(run.b.x - run.a.x, run.b.y - run.a.y), ga = heightAt(run.a.x, run.a.y), gb = heightAt(run.b.x, run.b.y);
       if (look === 'dividers') {

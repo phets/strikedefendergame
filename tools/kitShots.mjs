@@ -32,7 +32,7 @@ async function shoot(look) {
     // (The loop: the battle running at ×4 from the play camera, a frame as often as the page gives one, for 6 s.)
     await page.waitForFunction(t => (window.__strike?.time?.() ?? 0) >= t && !!window.__strike.front(), at - 34, { timeout: 420000, polling: 250 });
     await page.evaluate(() => window.__strike.setSpeed(4));
-    const dir = join(out, `${look}-loop`), stamps = [];
+    const dir = join(out, `${group}-${look}-loop`), stamps = [];
     mkdirSync(dir, { recursive: true });
     const t0 = Date.now();
     for (let k = 0; Date.now() - t0 < 6000; k++) {
@@ -57,7 +57,14 @@ async function shoot(look) {
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 20 });
     await page.waitForTimeout(900);
-    await page.screenshot({ path: join(out, `${look}-${name}.png`) });
+    await page.screenshot({ path: join(out, `${group}-${look}-${name}.png`) });
+    if (name === 'play') {
+      // (The frame's GPU time with the strafe held, paused: the mean of 40 frames' timestamps.)
+      const ms = [];
+      for (let k = 0; k < 40; k++) { ms.push(await page.evaluate(() => window.__strike.gpuMs?.() ?? null)); await page.waitForTimeout(60); }
+      const got = ms.filter(v => typeof v === 'number');
+      console.log(`kitShots: ${look} gpu ms mean ${(got.reduce((x, y) => x + y, 0) / Math.max(1, got.length)).toFixed(3)} max ${Math.max(...got).toFixed(3)} (${got.length})`);
+    }
     await page.keyboard.press('Escape');
     await page.mouse.up();
     await page.waitForTimeout(300);
@@ -68,16 +75,16 @@ async function shoot(look) {
     const ours = q.tanks.filter(t => t.side === 'ours' && t.hp > 0 && !t.isOnRoad), theirs = q.tanks.filter(t => t.side === 'theirs' && t.hp > 0);
     let best = null;
     for (const u of ours) for (const v of theirs) { const d = Math.hypot(u.x - v.x, u.y - v.y); if (!best || d < best.d) best = { d, x: (u.x + v.x) / 2, y: (u.y + v.y) / 2 }; }
-    if (best) { await page.evaluate(c => window.__strike.lookAtPoint(c.x, c.y, 520), best); await page.waitForTimeout(1500); await page.screenshot({ path: join(out, `${look}-close.png`) }); }
+    if (best) { await page.evaluate(c => window.__strike.lookAtPoint(c.x, c.y, 520), best); await page.waitForTimeout(1500); await page.screenshot({ path: join(out, `${group}-${look}-close.png`) }); }
   } else if (group === 'call' && ga && gb) {
     await page.evaluate(c => window.__strike.lookAtPoint(c.x, c.y, 560), { x: (ga.x + gb.x) / 2, y: (ga.y + gb.y) / 2 });
     await page.waitForTimeout(1500);
     const [sa, sb] = await page.evaluate(g => g.map(q => window.__strike.screenOf(q.x, q.y)), [ga, gb]);
     if (sa && sb) await strafe(sa, sb, 'close');
   } else if (group === 'flag') {
-    await page.evaluate(() => window.__strike.lookAtPosition(420));
+    await page.evaluate(() => { window.__strike.lookAtPosition(300); });
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: join(out, `${look}-close.png`) });
+    await page.screenshot({ path: join(out, `${group}-${look}-close.png`) });
   }
   // (The frame's cost: the view's own average, GPU time where the page has timestamps.)
   const stats = await page.evaluate(() => window.__strike.frameStats?.() ?? null).catch(() => null);
