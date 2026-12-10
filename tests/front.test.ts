@@ -59,16 +59,18 @@ function alone(s: Battle): Battle {
 }
 
 describe('the front mission’s two lines at the start', () => {
-  it('stands every tank on its stretch, ours short of theirs, facing each other, off the columns’ road', () => {
+  it('stands every tank on its stretch near its line, ours short of theirs, facing each other, off the columns’ road', () => {
     const { battle: s, balance: b } = start(), ours = s.front!.ours, theirs = s.vehicles, road = s.routes[0]!.pts;
     expect(ours.length).toBe(f.stretches * f.ours.each);
     expect(theirs.length).toBe(f.stretches * f.theirs.each);
     expect(s.front!.line).toEqual(Array.from({ length: f.stretches }, () => f.ours.at));
-    for (const [list, depth] of [[ours, f.ours.at], [theirs.map(v => ({ ...vehiclePlace(s, v), id: v.id, stretch: v.stretch! })), f.ours.at + f.theirs.gap]] as const) for (const t of list) {
-      const at = inStrip(t), left = (t.stretch - f.stretches / 2) * f.width;
-      expect(at.depth, t.id).toBeCloseTo(depth, 6);
-      expect(at.across, t.id).toBeGreaterThan(left - 30);
-      expect(at.across, t.id).toBeLessThan(left + f.width + 30);
+    // (Each in a place of its own in its line's band: `spots.fwd` m toward the enemy to `spots.back` m behind.)
+    for (const [list, depth, dir] of [[ours, f.ours.at, 1], [theirs.map(v => ({ ...vehiclePlace(s, v), id: v.id, stretch: v.stretch! })), f.ours.at + f.theirs.gap, -1]] as const) for (const t of list) {
+      const at = inStrip(t), left = (t.stretch - f.stretches / 2) * f.width, past = (at.depth - depth) * dir;
+      expect(past, t.id).toBeLessThanOrEqual(f.spots.fwd + 1e-6);
+      expect(past, t.id).toBeGreaterThanOrEqual(-f.spots.back - 1e-6);
+      expect(at.across, t.id).toBeGreaterThan(left);
+      expect(at.across, t.id).toBeLessThan(left + f.width);
       expect(Math.min(...road.map(([x, y]) => Math.hypot(x - t.x, y - t.y))), t.id).toBeGreaterThanOrEqual(f.clear);
       expect(list.filter(q => q !== t && Math.hypot(q.x - t.x, q.y - t.y) < 2 * b.column.body).length).toBe(0);
     }
@@ -129,24 +131,28 @@ describe('the two lines’ fight', () => {
     runFor(still, b, 20);
     for (const t of still.front!.ours) { const shots = (100 - t.hp) / (f.fire.damage * f.fire.standing); expect(shots).toBeCloseTo(Math.round(shots), 6); }
     expect(still.front!.ours.some(t => (100 - t.hp) % f.fire.damage > 0)).toBe(true);
-    // Stretch 2's enemy gone but one: our three drive after their line under its fire.
-    const s = alone(start().battle);
-    lineTanks(s, 2).slice(1).forEach(v => { v.hp = 0; });
-    runFor(s, b, 12);
-    const lost = s.front!.ours.filter(t => t.stretch === 2).map(t => 100 - t.hp);
-    expect(s.front!.ours.find(t => t.stretch === 2)!.isMoving).toBe(true);
-    expect(Math.max(...lost)).toBeGreaterThan(0);
-    for (const n of lost) expect(n % f.fire.damage).toBe(0);
+    // A tank of ours hit while it drives takes the whole shot (the enemy's whole stretch fires at the most hurt).
+    const s = alone(start().battle), t = s.front!.ours.find(q => q.stretch === 2)!, far = { x: t.x - 400, y: t.y };
+    t.hp = 90;
+    t.path = [far.x, far.y];
+    runFor(s, b, 5);
+    expect(t.isMoving).toBe(true);
+    const shots = (90 - t.hp) / f.fire.damage;
+    expect(shots).toBeGreaterThan(0);
+    expect(shots).toBeCloseTo(Math.round(shots), 6);
   });
 
   it('counts a hit into a tank’s side double, and fires only into its own stretch while the lines are level', () => {
-    // One stretch that never moves, three facing three 30 m off: one of ours has their first tank straight ahead, the
-    // other two see its side.
+    // One stretch that never moves, three facing three 30 m off: all of ours fire at one tank, and those that do not
+    // stand in front of it see its side.
     const one: Mission = { ...m, front: { ...m.front!, stretches: 1, theirs: { ...m.front!.theirs, gap: 30 }, move: { ...f.move, step: 0, max: 1e-9 } } };
     const ahead = alone(start(one).battle), b = start(one).balance, shot = f.fire.damage * f.fire.standing;
     // (Each of ours fires half a reload after the one that faces it: once in the first 3 s, all three at the first.)
     runFor(ahead, b, 3);
-    expect(lineTanks(ahead).map(v => 100 - v.hp)).toEqual([shot + 2 * shot * B.armour!.sideShare, 0, 0]);
+    const lost = lineTanks(ahead).map(v => 100 - v.hp), sides = (lost[0]! - 3 * shot) / (shot * (B.armour!.sideShare - 1));
+    expect(lost.slice(1)).toEqual([0, 0]);
+    expect(sides).toBeCloseTo(Math.round(sides), 6);
+    expect(Math.round(sides)).toBeGreaterThanOrEqual(1);
     // Stretch 1's enemy gone, the lines level: its tanks fire into no other stretch at a distance.
     const s = alone(start(still).battle), table = start(still).balance;
     lineTanks(s, 1).forEach(v => { v.hp = 0; });
@@ -211,9 +217,9 @@ describe('a stretch moved by the count of tanks', () => {
     // (No enemy tank on it: a gap, flowed through at the speed of a stretch one side has to itself.)
     expect(line[3]).toBeCloseTo(f.ours.at + f.move.free * 10, 3);
     expect(frontViewOf(s)!.stretches.map(q => q.flow)).toEqual([1, -1, 0, 1, 0]);
-    // The tanks follow their line abreast: ours on it, the enemy's a gap beyond.
-    for (const t of s.front!.ours) if (t.hp > 0) expect(inStrip(t).depth, t.id).toBeCloseTo(line[t.stretch]!, 0);
-    for (const v of lineTanks(s)) if (v.hp > 0) expect(inStrip(v.at!).depth, v.id).toBeCloseTo(line[v.stretch!]! + f.theirs.gap, 0);
+    // The tanks keep near their line, each by its own bounds: ours round it, the enemy's round a gap beyond.
+    for (const t of s.front!.ours) if (t.hp > 0) expect(Math.abs(inStrip(t).depth - line[t.stretch]!), t.id).toBeLessThan(f.theirs.gap);
+    for (const v of lineTanks(s)) if (v.hp > 0) expect(Math.abs(inStrip(v.at!).depth - line[v.stretch!]! - f.theirs.gap), v.id).toBeLessThan(f.theirs.gap);
   });
 
   it('is won when all the ground is ours, not before', () => {
