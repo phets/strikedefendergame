@@ -25,6 +25,9 @@ interface AreaSpecials {
   readonly landmarkBakes?: Readonly<Record<string, string>>;
   /** Its dam, drawn over the ground's bank and breached by the rules (src/render/flood/). */
   readonly dam?: DrawnDam;
+  /** The area's buildings that did not stand in 1985 (their indices in buildings.json): not drawn on this patch. Its
+   * bake leaves their plots out too (tools/bake/areas/<area>.tables.json `notBuilt`). */
+  readonly notBuilt?: readonly number[];
 }
 
 /** Geisa's own pieces: its first table's, and the campaign's big table's round it (patch-geisa-wide). */
@@ -41,7 +44,8 @@ const GEISA_OWN: AreaSpecials = {
 /** The patches' own pieces, by patch name. */
 export const AREA_SPECIALS: Readonly<Record<string, AreaSpecials>> = {
   'patch-geisa': GEISA_OWN,
-  'patch-geisa-wide': GEISA_OWN,
+  // (The memorial's house on the road cut, of 2003: in 1985 the fence stood there.)
+  'patch-geisa-wide': { ...GEISA_OWN, notBuilt: [32302] },
   'patch-andreasberg': {
     // The Martini-Kirche of Sankt Andreasberg and its bell tower (51.7094996 N, 10.5192144 E, by the harz-1985 frame
     // round 51.78 N, 10.59 E).
