@@ -104,6 +104,10 @@ export interface StrikeHook {
   /** The enemy's vehicles standing in a front's line, on the screen (tools/aimLineShot.mjs). */
   lineOnScreen(): { x: number; y: number }[];
   screenOf(x: number, y: number): { x: number; y: number } | null;
+  /** The ground under screen point (px, py), the area's m, or null (the table kit's pictures). */
+  groundOf(px: number, py: number): { x: number; y: number } | null;
+  /** The battle's clock's speed set (1 the player's, 4 fast: the table kit's loops). */
+  setSpeed(speed: number): void;
   /** The last order released: whether the rules took it, whether the asset was ready and the money then, its asset,
    * line and game time (the pictures' checks). */
   lastOrder(): unknown;

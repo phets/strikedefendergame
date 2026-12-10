@@ -104,7 +104,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       });
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       // (A front mission's zones round its units, under every mark: frontZones.ts.)
-      If(far.lessThan(0.999999), () => { zonesOver(colour, q, jac, fade); });
+      If(far.lessThan(0.999999), () => { const slope = vec2(heightAt(q.x.add(6), q.y).sub(heightAt(q.x.sub(6), q.y)), heightAt(q.x, q.y.add(6)).sub(heightAt(q.x, q.y.sub(6)))).length().div(12); zonesOver(colour, q, jac, fade, slope); });
       const tile = floor(q.sub(box.xy).div(box.z).mul(TILES));
       If(tile.x.greaterThanEqual(0).and(tile.y.greaterThanEqual(0)).and(tile.x.lessThan(TILES)).and(tile.y.lessThan(TILES)), () => {
         // (The pixel's own point, for the marks laid on a building's own faces: inside its outline, over the ground.)

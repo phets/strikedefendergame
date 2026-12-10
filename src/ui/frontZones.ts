@@ -13,9 +13,15 @@ import type { Battle } from '../rules/state';
 import { vehiclePlace } from '../rules/vehicles';
 import { LAND } from '../area/area';
 import { ZONES, ZONE_MASK, ZONE_UNITS } from '../render/marks/frontZones';
+import { frontLook } from './kit/kitLook';
 
 /** The zones' numbers: the time a circle grows or shrinks over, s. */
 const ZONE = { ease: 1.2 } as const;
+/** The grease pencil's ghosts (the table-kit mock-up, src/ui/kit/kitLook.ts): the front as drawn this many seconds of
+ * the battle ago is kept, smudged, until the next; its strength when fresh and when old. */
+const GHOST = { everyS: 9, fresh: 0.55, old: 0.22 } as const;
+/** Each look's number in the zones' shader. */
+const LOOK_NUMBER = { screen: 0, pencil: 1, string: 2, projector: 3 } as const;
 
 /** A unit as the zones read it: whose it is, where it is, m, and whether it still fights. */
 export interface ZoneUnit { id: string; side: 0 | 1; x: number; y: number; isAlive: boolean }
@@ -59,6 +65,11 @@ export function zoneKeeper(ground: ZoneGround | null) {
   let at = -1;
   const data = ZONES.units.image.data as Float32Array, u = ZONES.u;
   u.on.value = 0;
+  u.look.value = LOOK_NUMBER[frontLook()];
+  u.ghostOn.value = 0;
+  /** The pencil's ghost: the last snapshot's circles and when it was taken (battle s), and the one before it. */
+  const ghostData = ZONES.ghost.image.data as Float32Array, snap = new Float32Array(ZONE_UNITS * 4);
+  let snapAt = -1, snapCount = 0;
   if (ground) {
     (ZONES.mask.image.data as Uint8Array).set(landMask(ground, ZONE_MASK));
     ZONES.mask.needsUpdate = true;
@@ -86,6 +97,15 @@ export function zoneKeeper(ground: ZoneGround | null) {
         n++;
       }
       ZONES.units.needsUpdate = true;
+      if (u.look.value === LOOK_NUMBER.pencil) {
+        // (Every GHOST.everyS s: the last snapshot becomes the ghost, this frame's the next snapshot.)
+        if (snapAt < 0 || time - snapAt >= GHOST.everyS) {
+          if (snapAt >= 0) { ghostData.set(snap); ZONES.ghost.needsUpdate = true; u.ghostCount.value = snapCount; }
+          snap.set(data); snapCount = n; snapAt = time;
+        }
+        const age = Math.min(1, (time - snapAt) / GHOST.everyS);
+        u.ghostOn.value = u.ghostCount.value > 0 ? GHOST.fresh + (GHOST.old - GHOST.fresh) * age : 0;
+      }
       u.on.value = n ? 1 : 0; u.count.value = n; u.box.value.set(x0 - 5, y0 - 5, x1 + 5, y1 + 5);
     },
   };
