@@ -218,5 +218,24 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - **Traps:** the land classes are 30 m cells (no hedges in the data); a table without the patch's buildings plays a
     different battle (the pace test passes them, as the page does); `Vehicle.across`/`depth` are where a tank
     stands, or where it is bound for while it has a `path`.
+- **The hold** (the owner, 2026-12-10; the Geisa campaign plan's G1 and G2; `src/rules/frontReserve.ts`): a front
+  mission that names the enemy's reserve (`front.reserve`: where its first rank parks, the way it faces, its vehicles,
+  how many abreast) is won by holding.
+  - **The park:** the reserve stands from the first second behind the enemy's line, real vehicles of the battle's list
+    (`Vehicle.isParked`, ids `r0-<n>`): the normal renderer draws them, the zones light their ground, every strike
+    hurts them by the rules that exist, their anti-aircraft guns fire from the park. No rule draws a count of them.
+  - **The feed:** every column is taken from the park (the wave's mix by type, any type when that one is gone); its
+    vehicles set off `hold.out` s apart, drive straight to their road (`Vehicle.joinAt`, at `move.join`) and are a
+    column from there. Nobody parked: no column is sent any more (`nextColumn` Infinity).
+  - **Won** (`isHoldWon`, through `isFrontWon`): the reserve is spent (nobody parked, driving out or on a road) and
+    every stretch has stood for `hold.stand` s on end since. **A stretch stands** while its line is no more than
+    `hold.slack` m behind where it started and is not going back (`FrontState.stoodAt`). Taking all the ground does
+    not win a hold. **Lost** as every front mission (the enemy on our edge until the position's hold runs out).
+  - Numbers: `frontRules.hold` (slack 30 m, stand 20 s, apart 14 m, out 2 s). Not with acts nor a meeting yet.
+  - **`front-hold`** (`?mission=front-hold`, `src/missions/front/hold.json`): on the fields east of Geisa, the strip
+    of front-1 cut to 400 m and four stretches, the track through its middle; 18 vehicles parked in three ranks 90 m
+    behind the strip's far edge, six columns of three from 0:40, one every 75 s. Left alone it is lost near 5:30;
+    held, it is won between about 7:30 and 9:30 (a rules-only stand-in, not play). Its win star shows THE LINE and
+    no figure.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.

@@ -7,7 +7,8 @@
   "missions": [
     "front-1",
     "front-3",
-    "front-4"
+    "front-4",
+    "front-hold"
   ],
   "pay": {
     "win": 0,
