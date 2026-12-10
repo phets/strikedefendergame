@@ -23,7 +23,7 @@ import { KIT, createRods, tautPoints, toThree, type P3 } from './kitParts';
 const DIVIDERS = { rise: 0.34, leastM: 60, legM: 1.8, legPx: 7, taper: 0.45, needle: 0.1, hinge: 2.4, handle: 4.5 } as const;
 /** The thumbtacks: the head's radius, m and px, its height over the ground, head radii; the band's half width, m and
  * px, its twang's strength (m) and how long it rings (s). */
-const BAND = { headM: 2.4, headPx: 8, rise: 0.7, bandM: 0.45, bandPx: 1.8, twangM: 2.5, ringS: 0.6 } as const;
+const BAND = { headM: 2.4, headPx: 7, rise: 2.6, bandM: 0.45, bandPx: 1.8, twangM: 2.5, ringS: 0.6 } as const;
 
 /** A run on the ground: its A and B, m. */
 interface Run { a: { x: number; y: number }; b: { x: number; y: number } }
@@ -40,8 +40,8 @@ export function createCallTool(look: 'dividers' | 'band', props: THREE.Group, he
   const legs = [new THREE.Mesh(leg, brass), new THREE.Mesh(leg, brass)], needles = [new THREE.Mesh(needle, steel), new THREE.Mesh(needle, steel)];
   const hinge = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.9, 24), brass), handle = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 1, 16).translate(0, 0.5, 0), brass);
   // Band: two tacks (red plastic heads on steel pins) and the band's rods.
-  const head = new THREE.CylinderGeometry(1, 1, 0.45, 20).translate(0, 0.225, 0), pin = new THREE.CylinderGeometry(0.12, 0.05, 1, 6).translate(0, 0.5, 0);
-  const rubber = KIT.rubber(), tackHead = KIT.keep(new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.9, 0.85, 0.72), metalness: 0.6, roughness: 0.3, emissive: new THREE.Color(0.08, 0.07, 0.05) }));
+  const head = new THREE.SphereGeometry(1, 16, 12), pin = new THREE.CylinderGeometry(0.1, 0.05, 1, 6).translate(0, 0.5, 0);
+  const rubber = KIT.rubber(), tackHead = KIT.keep(new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.85, 0.08, 0.06), metalness: 0, roughness: 0.25, emissive: new THREE.Color(0.2, 0.01, 0.01) }));
   const tacks = [0, 1].map(() => ({ head: new THREE.Mesh(head, tackHead), pin: new THREE.Mesh(pin, steel) }));
   const band = createRods(root, rubber, 600, 6);
   if (look === 'dividers') root.add(...legs, ...needles, hinge, handle);
@@ -87,9 +87,9 @@ export function createCallTool(look: 'dividers' | 'band', props: THREE.Group, he
       lastLength = length;
       for (const [k, end] of [{ ...run.a, z: ga }, { ...run.b, z: gb }].entries()) {
         tacks[k]!.pin.position.copy(toThree({ ...end, z: end.z - 0.5 }, p)); tacks[k]!.pin.scale.set(hr * 1.2, rise + 0.5, hr * 1.2);
-        tacks[k]!.head.position.copy(toThree({ ...end, z: end.z + rise }, p)); tacks[k]!.head.scale.set(hr, hr * 0.9, hr);
+        tacks[k]!.head.position.copy(toThree({ ...end, z: end.z + rise + hr * 0.8 }, p)); tacks[k]!.head.scale.set(hr, hr * 0.9, hr);
       }
-      const ux = (run.b.x - run.a.x) / Math.max(length, 1e-3), uy = (run.b.y - run.a.y) / Math.max(length, 1e-3), nx = uy, ny = -ux, wrap = hr * 0.35, z = rise * 0.55;
+      const ux = (run.b.x - run.a.x) / Math.max(length, 1e-3), uy = (run.b.y - run.a.y) / Math.max(length, 1e-3), nx = uy, ny = -ux, wrap = hr * 0.35, z = rise * 0.3;
       const ring = Math.max(0, 1 - (now - twangAt) / BAND.ringS), twang = ring * ring * BAND.twangM * Math.sin((now - twangAt) * 70);
       band.begin();
       for (const side of [1, -1]) {

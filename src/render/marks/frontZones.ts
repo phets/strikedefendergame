@@ -149,7 +149,7 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
         };
         const lit = vec3(line(z.px.sub(shift)).mul(rgb[0]), line(z.px).mul(rgb[1]), line(z.px.add(shift)).mul(rgb[2]));
         // (Light on the ground: it brightens what it falls on, and a little more on its own.)
-        colour.assign(colour.add(colour.mul(lit).mul(1.6)).add(lit.mul(0.55)));
+        colour.assign(colour.add(colour.mul(lit).mul(1.3)).add(lit.mul(0.32)));
       }
     }).ElseIf(isString.not(), () => {
       for (const [z, rgb] of [[ours, INK.ours], [theirs, INK.theirs]] as const) {

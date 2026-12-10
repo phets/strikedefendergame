@@ -1,7 +1,7 @@
 /**
  * The table kit's mock-ups pictured (in the strike video game; src/ui/kit/kitLook.ts): front-1 served by vite,
  * headless on the GPU, once per look. Each page: (with `--loop`) six seconds of the battle running at ×4 from the play
- * camera, saved as frames for a loop; then paused at `at` s, the HOG picked, the pointer over the enemy's line and a
+ * camera, saved as frames for a loop; then at `at` s (running at ×1; `--paused`: paused), the HOG picked, the pointer over the enemy's line and a
  * strafe drawn across it (as tools/aimLineShot.mjs): `<look>-play.png`; then a close view (`front`: on the shared
  * border; `call`: the strafe drawn again from near; `flag`: the post): `<look>-close.png`.
  *
@@ -44,7 +44,10 @@ async function shoot(look) {
     console.log(`kitShots: ${look} loop ${stamps.length} frames, battle at ${(await time()).toFixed(1)} s`);
   }
   await page.waitForFunction(t => (window.__strike?.time?.() ?? 0) >= t && !!window.__strike.front(), at, { timeout: 420000, polling: 250 });
-  await page.keyboard.press('Space');
+  // (Not paused: the pause drains the world's colours, the kit's 3D pieces with it; the marks keep theirs. Every look is
+  // shot running at ×1, at the same moment, so the pieces are seen in their own colours; `--paused` pauses as
+  // tools/aimLineShot.mjs does.)
+  if (process.argv.includes('--paused')) await page.keyboard.press('Space');
   await page.evaluate(() => { window.__strike.setMoney(9999); window.__strike.pickType('hog'); });
   await page.waitForTimeout(600);
   const line = await page.evaluate(() => { const pts = window.__strike.lineOnScreen(); return pts.length ? { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length } : null; });
