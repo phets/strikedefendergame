@@ -28,6 +28,7 @@ import type { Route } from './road';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
 import { isFrontWon } from './front';
+import { groundMade } from './frontGround';
 import { landOf, type FrontAct, type FrontPlan, type FrontRules, type PlatoonPlan } from './frontFrame';
 import { ourRoadOf } from './frontArrive';
 
@@ -197,10 +198,12 @@ export function routesOnGround(routes: Route[], b: Pick<Balance, 'column'>, grou
  * read once, before the battle is made (startMission, and the page's src/game/battleSetup.ts layBattle). */
 export function frontOnGround(b: Balance, ground?: Ground, g?: RoadGraph): void {
   if (b.front && ground) b.front.land = landOf(b.front, (x, y) => ground.classAt(x, y));
+  // (And the strip's ground as the crews read it, with the battle's buildings: src/rules/frontGround.ts.)
+  if (b.front && ground) b.front.ground = groundMade(b.front, b.structures ?? [], (x, y) => ground.classAt(x, y));
   const road = b.front && g ? ourRoadOf(g, b) : undefined;
   if (b.front && road) b.front.road = road;
   // (Each act reads the same ground and road as the mission.)
-  for (const act of b.front?.acts ?? []) if (act.spec) Object.assign(act.spec, { ...(b.front!.land ? { land: b.front!.land } : {}), ...(b.front!.road ? { road: b.front!.road } : {}) });
+  for (const act of b.front?.acts ?? []) if (act.spec) Object.assign(act.spec, { ...(b.front!.land ? { land: b.front!.land } : {}), ...(b.front!.ground ? { ground: b.front!.ground } : {}), ...(b.front!.road ? { road: b.front!.road } : {}) });
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach

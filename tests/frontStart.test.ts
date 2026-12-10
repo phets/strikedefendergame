@@ -41,6 +41,8 @@ function inStrip(p: { x: number; y: number }) {
 }
 
 /** The stretch the point `across` m across front-1's axis lies on. */
+/** How far from its line a tank's own place may be, m (the table's `frontRules.spots`: `back` is the further). */
+const NEAR = B.frontRules!.spots.back;
 const stretchAt = (across: number) => Math.floor(across / plan.width + N / 2);
 /** The enemy's vehicles standing in battle `s`'s line on stretch `k`. */
 const lineOn = (s: Battle, k: number) => s.vehicles.filter(v => v.stretch === k && v.at);
@@ -55,8 +57,9 @@ describe('the front’s start as the mission’s data', () => {
     for (let k = 0; k < N; k++) {
       expect(oursOn(s, k).length, `ours ${k}`).toBe(ours[k]);
       expect(lineOn(s, k).length, `theirs ${k}`).toBe(theirs[k]);
-      for (const t of oursOn(s, k)) expect(inStrip(t).depth).toBeCloseTo(at[k]!, 6);
-      for (const v of lineOn(s, k)) expect(inStrip(v.at!).depth).toBeCloseTo(at[k]! + GAP, 6);
+      // (Each tank in a place of its own near its line: src/rules/frontSpots.ts.)
+      for (const t of oursOn(s, k)) expect(Math.abs(inStrip(t).depth - at[k]!)).toBeLessThanOrEqual(NEAR);
+      for (const v of lineOn(s, k)) expect(Math.abs(inStrip(v.at!).depth - at[k]! - GAP)).toBeLessThanOrEqual(NEAR);
     }
     // (The picture reads the bent line as any other; the enemy's place only where an enemy stands.)
     expect(frontViewOf(s)!.stretches.map(q => !!q.ahead)).toEqual(theirs.map(n => n > 0));
@@ -68,8 +71,8 @@ describe('the front’s start as the mission’s data', () => {
     const { battle: s, balance: b } = startMission(graph, B, withLines({}, { with: guns }), undefined, [], area);
     const [inLine, behind] = [s.vehicles.find(v => v.id === 'g0')!, s.vehicles.find(v => v.id === 'g1')!];
     expect([inLine.type, inLine.stretch, behind.stretch]).toEqual(['zsu234', 1, 3]);
-    expect(inStrip(inLine.at!).depth).toBeCloseTo(plan.ours.at as number + GAP, 6);
-    expect(inStrip(behind.at!).depth).toBeCloseTo(plan.ours.at as number + GAP + 80, 6);
+    expect(Math.abs(inStrip(inLine.at!).depth - (plan.ours.at as number) - GAP)).toBeLessThanOrEqual(NEAR);
+    expect(Math.abs(inStrip(behind.at!).depth - (plan.ours.at as number) - GAP - 80)).toBeLessThanOrEqual(NEAR);
     expect(stretchAt(inStrip(behind.at!).across)).toBe(3);
     // Not tanks: the stretches' counts, and so their moves, are those of the mission without them.
     const plain = startMission(graph, B, m, undefined, [], area);
@@ -78,7 +81,7 @@ describe('the front’s start as the mission’s data', () => {
     runFor(plain.battle, plain.balance, 30);
     expect(s.front!.line.map(d => Math.round(d))).toEqual(plain.battle.front!.line.map(d => Math.round(d)));
     // The gun behind the line follows it, as far behind as at the start.
-    expect(inStrip(behind.at!).depth).toBeCloseTo(s.front!.line[3]! + GAP + 80, 0);
+    expect(Math.abs(inStrip(behind.at!).depth - s.front!.line[3]! - GAP - 80)).toBeLessThanOrEqual(NEAR + 10);
     expect(() => loadMission({ ...m, front: { ...plan, theirs: { ...plan.theirs, with: [{ type: 'zsu234', stretch: N, behind: 0 }] } } }, 'a test')).toThrow('front.theirs.with[0].stretch');
   });
 
@@ -164,7 +167,8 @@ describe('front-2: SPIT on the moving front', () => {
     const { battle: s, balance: b } = start(), f = b.front!, length = Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]);
     for (const d of s.front!.line) expect(Math.abs(d / length - 0.25)).toBeLessThan(0.02);
     expect(f.road).toBeDefined();
-    const open: number[] = [LAND.grass, LAND.shrub, LAND.bare];
+    // (Dry ground a crew would choose: the open, a wood's edge, beside a house.)
+    const open: number[] = [LAND.grass, LAND.shrub, LAND.bare, LAND.urban, LAND.forest];
     for (const p of [...s.front!.ours, ...s.vehicles.map(v => v.at!)]) expect(open, `${Math.round(p.x)}, ${Math.round(p.y)}`).toContain(land.classAt(p.x, p.y));
     expect(frontViewOf(s)!.stretches.some(q => q.closed)).toBe(false);
     // (Its anti-aircraft gun stands behind the middle of the enemy's line.)

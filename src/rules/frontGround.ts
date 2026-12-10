@@ -1,0 +1,232 @@
+/**
+ * The moving front's ground as a tank crew reads it (a video game's rules; src/rules/front.ts, "Where a tank stands"
+ * and "How a tank drives"): the strip and a margin round it cut into square cells, each with what it is worth to stand
+ * on (a wood's edge, beside a house, a wood's inside, an open field with cover near) and what it costs to drive over
+ * (never water, never a house), read once from the area's land classes and the battle's buildings; and the way a tank
+ * drives from one place to another over it (`wayOn`: the cheapest over the cells, so it bends round a wood, a house
+ * and a pond, and each tank's own taste bends it a little differently). Pure; no dice.
+ *
+ * @module
+ */
+import type { XY } from './pattern';
+import type { Structure } from './buildings';
+import { LAND } from '../area/area';
+import { frameOf, pointOf, type FrontPlan, type FrontRules } from './frontFrame';
+
+/** The front's ground in cells (`cell` m square), from `d0` m along the strip's axis and `a0` m across it, `nd` cells
+ * along and `na` across (cell (i, j) is `worth[i * na + j]`): what each is worth to stand on (NO_STAND where no tank
+ * may stand: water, a marsh, a house, off the area's data), and what a metre over it costs to drive (0: never; water,
+ * a house). */
+export interface FrontGround { d0: number; a0: number; cell: number; nd: number; na: number; worth: Float32Array; pass: Float32Array }
+
+/** A cell no tank may stand on (its `worth`). */
+const NO_STAND = -1e9;
+/** How far round the strip the cells reach, m: along its axis (the tanks that join leave their roads there) and
+ * across it. */
+const MARGIN = { depth: 260, across: 130 } as const;
+/** What a cell is, as the crews read it. */
+const KIND = { open: 0, wood: 1, water: 2, wet: 3, house: 4, built: 5 } as const;
+/** What a metre over a marsh and through a built-up place costs a tank on its way, against open ground's 1; and how
+ * much dearer than any way round it a cell is that no tank may enter (it is entered only to leave such a place). */
+const COST = { wet: 4, built: 1.4, never: 400 } as const;
+/** How far from a house's clear room a tank still stands "beside" it, m. */
+const BESIDE_M = 30;
+
+/** What the land class `c` is to a tank (null: off the area's data, as water). */
+function kindOf(c: number | null): number {
+  if (c === null || c === LAND.lake || c === LAND.sea || c === LAND.pond) return KIND.water;
+  if (c === LAND.forest || c === LAND.shrub) return KIND.wood;
+  if (c === LAND.wetland) return KIND.wet;
+  return c === LAND.urban ? KIND.built : KIND.open;
+}
+
+/** The front's ground for strip `f` with the battle's buildings `structures`: each cell's kind from `classAt` (the
+ * area's land class at a point; all open ground without one), then its worth and its cost by the rules' numbers. */
+export function groundMade(f: FrontPlan & Pick<FrontRules, 'spots' | 'bound' | 'clear'>, structures: readonly Structure[], classAt?: (x: number, y: number) => number | null): FrontGround {
+  const q = frameOf(f), cell = f.spots.cell, d0 = -MARGIN.depth, a0 = -q.width / 2 - MARGIN.across;
+  const nd = Math.ceil((q.length + 2 * MARGIN.depth) / cell), na = Math.ceil((q.width + 2 * MARGIN.across) / cell);
+  const kind = new Uint8Array(nd * na), beside = new Uint8Array(nd * na);
+  for (let i = 0; i < nd; i++) for (let j = 0; j < na; j++) {
+    const p = pointOf(f, d0 + (i + 0.5) * cell, a0 + (j + 0.5) * cell);
+    kind[i * na + j] = classAt ? kindOf(classAt(p.x, p.y)) : KIND.open;
+  }
+  const g: FrontGround = { d0, a0, cell, nd, na, worth: new Float32Array(nd * na), pass: new Float32Array(nd * na) };
+  for (const st of structures) markHouse(f, g, kind, beside, st, st.reach + f.clear + cell / 2);
+  rateCells(f, g, kind, beside);
+  return g;
+}
+
+/** The cells of building `st` marked in `kind` (those whose middle is within `room` m of its middle: no tank enters),
+ * and in `beside` those a little further out, where a tank stands beside it. */
+function markHouse(f: FrontPlan, g: FrontGround, kind: Uint8Array, beside: Uint8Array, st: Structure, room: number): void {
+  const q = frameOf(f), depth = (st.x - f.from[0]) * q.ux + (st.y - f.from[1]) * q.uy, across = (st.x - f.from[0]) * q.rx + (st.y - f.from[1]) * q.ry;
+  const reach = room + BESIDE_M, i0 = Math.max(0, Math.floor((depth - reach - g.d0) / g.cell)), i1 = Math.min(g.nd - 1, Math.floor((depth + reach - g.d0) / g.cell));
+  const j0 = Math.max(0, Math.floor((across - reach - g.a0) / g.cell)), j1 = Math.min(g.na - 1, Math.floor((across + reach - g.a0) / g.cell));
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const d = Math.hypot(g.d0 + (i + 0.5) * g.cell - depth, g.a0 + (j + 0.5) * g.cell - across);
+    if (d < room) kind[i * g.na + j] = KIND.house;
+    else if (d < reach) beside[i * g.na + j] = 1;
+  }
+}
+
+/** Whether any cell within `r` cells of (i, j) is of `want` (a kind; the cell itself is not asked). */
+function isNear(g: FrontGround, kind: Uint8Array, i: number, j: number, r: number, want: number): boolean {
+  for (let a = Math.max(0, i - r); a <= Math.min(g.nd - 1, i + r); a++) for (let b = Math.max(0, j - r); b <= Math.min(g.na - 1, j + r); b++) {
+    if ((a !== i || b !== j) && kind[a * g.na + b] === want) return true;
+  }
+  return false;
+}
+
+/** Every cell's worth and cost, from its kind and its neighbours' (the module's note; the numbers are `spots.worth`
+ * and `bound.wood`). */
+function rateCells(f: Pick<FrontRules, 'spots' | 'bound'>, g: FrontGround, kind: Uint8Array, beside: Uint8Array): void {
+  const w = f.spots.worth, seek = Math.max(1, Math.round(f.spots.seek / g.cell));
+  for (let i = 0; i < g.nd; i++) for (let j = 0; j < g.na; j++) {
+    const n = i * g.na + j, k = kind[n]!;
+    g.pass[n] = k === KIND.water || k === KIND.house ? 0 : k === KIND.wood ? f.bound.wood : k === KIND.wet ? COST.wet : k === KIND.built ? COST.built : 1;
+    if (k === KIND.water || k === KIND.house || k === KIND.wet) { g.worth[n] = NO_STAND; continue; }
+    const isWood = k === KIND.wood, isEdge = isWood ? isNear(g, kind, i, j, 1, KIND.open) || isNear(g, kind, i, j, 1, KIND.built) : isNear(g, kind, i, j, 1, KIND.wood);
+    let worth = isEdge ? w.edge : isWood ? w.wood : 0;
+    if (beside[n] || k === KIND.built) worth = Math.max(worth, w.house);
+    else if (!isEdge && !isWood && (isNear(g, kind, i, j, seek, KIND.wood) || isNear(g, kind, i, j, seek, KIND.house))) worth = w.open;
+    g.worth[n] = worth;
+  }
+}
+
+/** The cell of ground `g` that holds the place `depth` m along the strip and `across` m across it; -1 off the cells. */
+export function cellAt(g: FrontGround, depth: number, across: number): number {
+  const i = Math.floor((depth - g.d0) / g.cell), j = Math.floor((across - g.a0) / g.cell);
+  return i < 0 || j < 0 || i >= g.nd || j >= g.na ? -1 : i * g.na + j;
+}
+
+/** Whether a tank may stand `depth` m along the strip and `across` m across it: on the cells, on no water, marsh or
+ * house. */
+export const canStand = (g: FrontGround, depth: number, across: number): boolean => { const n = cellAt(g, depth, across); return n >= 0 && g.worth[n]! > NO_STAND / 2; };
+
+/** A number from three (0 to 1, the same every time: the front's stand-in for dice; a tank's own taste in ground, its
+ * own delay, its own speed are each one of these, of its key and what is asked). */
+export function noise(a: number, b: number, c: number): number {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15) ^ b, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 13) ^ c, 0x27d4eb2f);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** A tank's key for `noise`: its id and the battle's seed as one whole number. */
+export function keyOf(seed: number, id: string): number {
+  let h = 0x811c9dc5 ^ seed;
+  for (let k = 0; k < id.length; k++) h = Math.imul(h ^ id.charCodeAt(k), 0x01000193);
+  return h | 0;
+}
+
+/** wayOn's working lists for one ground (kept between calls): each cell's cost so far, the cell it was reached from,
+ * the search that last wrote it, and the open cells as a heap by their cost with the straight rest. */
+interface Search { cost: Float64Array; rank: Float64Array; from: Int32Array; mark: Int32Array; heap: number[]; run: number }
+const SEARCHES = new WeakMap<FrontGround, Search>();
+
+/** The heap's least cell taken out. */
+function popLeast(q: Search): number {
+  const heap = q.heap, top = heap[0]!, last = heap.pop()!;
+  if (!heap.length) return top;
+  let n = 0;
+  for (;;) {
+    const l = 2 * n + 1, r = l + 1, small = r < heap.length && q.rank[heap[r]!]! < q.rank[heap[l]!]! ? r : l;
+    if (l >= heap.length || q.rank[heap[small]!]! >= q.rank[last]!) break;
+    heap[n] = heap[small]!;
+    n = small;
+  }
+  heap[n] = last;
+  return top;
+}
+
+/** Cell `c` put into the heap. */
+function pushCell(q: Search, c: number): void {
+  const heap = q.heap;
+  let n = heap.length;
+  heap.push(c);
+  while (n > 0) {
+    const up = (n - 1) >> 1;
+    if (q.rank[heap[up]!]! <= q.rank[c]!) break;
+    heap[n] = heap[up]!;
+    n = up;
+  }
+  heap[n] = c;
+}
+
+/** How far round the two ends' box a way is looked for, cells. */
+const ROUND = 12;
+/** A cell's eight neighbours: the step along, the step across, and the step's length in cells. */
+const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]] as const;
+
+/** The way a tank drives over ground `g` of strip `f` from `from` to `to` (m, the area's frame): the places it passes
+ * in order, x then y, the last `to` itself; the cheapest over the cells by their cost, each a little dearer or cheaper
+ * to this tank (`key`, by `wander`: no two tanks take quite the same way). It never enters water or a house; a tank
+ * that starts in such a cell leaves it by the shortest way. Null when no such way is (the place is cut off). */
+export function wayOn(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wander: number): number[] | null {
+  const q = frameOf(f), cellOf = (p: XY): number => {
+    const i = Math.max(0, Math.min(g.nd - 1, Math.floor(((p.x - f.from[0]) * q.ux + (p.y - f.from[1]) * q.uy - g.d0) / g.cell)));
+    return i * g.na + Math.max(0, Math.min(g.na - 1, Math.floor(((p.x - f.from[0]) * q.rx + (p.y - f.from[1]) * q.ry - g.a0) / g.cell)));
+  };
+  const start = cellOf(from), goal = cellOf(to);
+  if (start === goal) return [to.x, to.y];
+  const found = searchWay(g, start, goal, key, wander);
+  return found ? wayPlaces(g, f, found, to) : null;
+}
+
+/** The search's lists for ground `g`, ready for a new search. */
+function searchOf(g: FrontGround): Search {
+  let s = SEARCHES.get(g);
+  if (!s) SEARCHES.set(g, (s = { cost: new Float64Array(g.nd * g.na), rank: new Float64Array(g.nd * g.na), from: new Int32Array(g.nd * g.na), mark: new Int32Array(g.nd * g.na), heap: [], run: 0 }));
+  s.run++;
+  s.heap.length = 0;
+  return s;
+}
+
+/** The cheapest way over ground `g` from cell `start` to cell `goal` for the tank `key` (wayOn): its cells from the
+ * goal back to the start; null when the goal cannot be reached without entering water or a house once out of one. */
+function searchWay(g: FrontGround, start: number, goal: number, key: number, wander: number): number[] | null {
+  const s = searchOf(g), na = g.na, si = Math.floor(start / na), sj = start % na, gi = Math.floor(goal / na), gj = goal % na;
+  const i0 = Math.max(0, Math.min(si, gi) - ROUND), i1 = Math.min(g.nd - 1, Math.max(si, gi) + ROUND), j0 = Math.max(0, Math.min(sj, gj) - ROUND), j1 = Math.min(na - 1, Math.max(sj, gj) + ROUND);
+  s.cost[start] = 0; s.rank[start] = 0; s.from[start] = -1; s.mark[start] = s.run;
+  pushCell(s, start);
+  while (s.heap.length) {
+    const c = popLeast(s), ci = Math.floor(c / na), cj = c % na;
+    if (c === goal) break;
+    for (const [di, dj, far] of STEPS) {
+      const i = ci + di, j = cj + dj, n = i * na + j;
+      if (i < i0 || i > i1 || j < j0 || j > j1) continue;
+      // (No corner is cut past a cell no tank may enter.)
+      if (di && dj && (!g.pass[ci * na + j] || !g.pass[i * na + cj])) continue;
+      const pass = g.pass[n]!, cost = s.cost[c]! + far * (pass ? pass * (1 + wander * (noise(key, i >> 1, j >> 1) - 0.5)) : COST.never);
+      if (s.mark[n] === s.run && s.cost[n]! <= cost) continue;
+      s.cost[n] = cost; s.from[n] = c; s.mark[n] = s.run;
+      s.rank[n] = cost + Math.hypot(i - gi, j - gj) * (1 - wander / 2);
+      pushCell(s, n);
+    }
+  }
+  if (s.mark[goal] !== s.run) return null;
+  const cells: number[] = [];
+  for (let c = goal; c >= 0; c = s.from[c]!) cells.push(c);
+  // (Out of a cell no tank may enter, never into one: such cells only at the way's start.)
+  let isOut = false;
+  for (let k = cells.length - 1; k >= 0; k--) { const isOpen = g.pass[cells[k]!]! > 0; if (isOut && !isOpen) return null; isOut ||= isOpen; }
+  return cells;
+}
+
+/** The places of a way from its cells (`cells`, from the goal back to the start, searchWay): each corner cell's
+ * middle, the corners rounded once (each cut a quarter of the way to its neighbours), then `to` itself. */
+function wayPlaces(g: FrontGround, f: FrontPlan, cells: readonly number[], to: XY): number[] {
+  const corners: XY[] = [];
+  for (let k = cells.length - 2; k >= 1; k--) {
+    const a = cells[k + 1]!, c = cells[k]!, b = cells[k - 1]!;
+    if (c - a === b - c) continue;
+    corners.push(pointOf(f, g.d0 + (Math.floor(c / g.na) + 0.5) * g.cell, g.a0 + ((c % g.na) + 0.5) * g.cell));
+  }
+  const first = cells[cells.length - 1]!, start = pointOf(f, g.d0 + (Math.floor(first / g.na) + 0.5) * g.cell, g.a0 + ((first % g.na) + 0.5) * g.cell), out: number[] = [];
+  for (let k = 0; k < corners.length; k++) {
+    const p = corners[k]!, a = corners[k - 1] ?? start, b = corners[k + 1] ?? to;
+    out.push(p.x + (a.x - p.x) / 4, p.y + (a.y - p.y) / 4, p.x + (b.x - p.x) / 4, p.y + (b.y - p.y) / 4);
+  }
+  out.push(to.x, to.y);
+  return out;
+}

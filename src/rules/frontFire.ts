@@ -10,6 +10,8 @@ import type { Balance } from './spec';
 import type { Battle, Vehicle } from './state';
 import type { FrontState, FrontTank } from './front';
 import type { FrontSpec } from './frontFrame';
+import { STEP } from './clock';
+import { keyOf, noise } from './frontGround';
 
 /** How long a line's shot is kept for the picture, s (as our units': src/rules/ground.ts). */
 const SHOT_S = 8;
@@ -56,7 +58,9 @@ function shareOf(b: Balance, f: FrontSpec, isMoving: boolean, facing: number, tx
  * with its two ends as they were when it was fired. */
 export function fireFront(s: Battle, b: Balance, f: FrontSpec, front: FrontState, knockOut: (v: Vehicle, by: string) => void): void {
   if (s.unitShots.length && s.time - s.unitShots[0]!.t >= SHOT_S) s.unitShots = s.unitShots.filter(q => s.time - q.t < SHOT_S);
-  const { range, damage, reload } = f.fire;
+  const { range, damage } = f.fire, now = Math.round(s.time / STEP);
+  // (Each shot's reload is its tank's own: sooner or later by a share, `stagger.reload`, so no two fire in step for long.)
+  const reloadOf = (id: string): number => f.fire.reload * (1 + f.stagger.reload * (2 * noise(keyOf(front.seed, id), now, 17) - 1));
   let hits: Hit[] | null = null;
   for (const t of front.ours) {
     if (t.hp <= 0 || t.stretch < 0 || s.time < t.reloadAt) continue;
@@ -75,7 +79,7 @@ export function fireFront(s: Battle, b: Balance, f: FrontSpec, front: FrontState
     if (flank && flankAt < near) target = flank;
     if (!target) { t.reloadAt = s.time + LOOK_S; continue; }
     const at = target.at!;
-    t.reloadAt = s.time + reload;
+    t.reloadAt = s.time + reloadOf(t.id);
     t.aim = Math.atan2(at.x - t.x, at.y - t.y);
     (hits ??= []).push({ theirs: target, damage: damage * shareOf(b, f, !!target.isMoving, target.facing ?? 0, at.x, at.y, t.x, t.y), by: t.id });
     s.unitShots.push({ unit: t.id, target: target.id, t: s.time, side: 'ours', from: { x: t.x, y: t.y }, to: { x: at.x, y: at.y } });
@@ -96,7 +100,7 @@ export function fireFront(s: Battle, b: Balance, f: FrontSpec, front: FrontState
     }
     if (flank && flankAt < near) target = flank;
     if (!target) { v.reloadAt = s.time + LOOK_S; continue; }
-    v.reloadAt = s.time + reload;
+    v.reloadAt = s.time + reloadOf(v.id);
     v.aim = Math.atan2(target.x - at.x, target.y - at.y);
     (hits ??= []).push({ ours: target, damage: damage * shareOf(b, f, target.isMoving, target.heading, target.x, target.y, at.x, at.y), by: v.id });
     s.unitShots.push({ unit: v.id, target: target.id, t: s.time, side: 'theirs', from: { x: at.x, y: at.y }, to: { x: target.x, y: target.y } });

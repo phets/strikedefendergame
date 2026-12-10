@@ -91,7 +91,7 @@ describe('front-3, FARM as hold, then advance', () => {
 
   it('is lost when left alone', () => {
     const { battle: s, balance: b } = start();
-    for (let t = 0; t < 600 && !outcomeOf(s, m); t += 10) runFor(s, b, 10);
+    for (let t = 0; t < 900 && !outcomeOf(s, m); t += 10) runFor(s, b, 10);
     expect(outcomeOf(s, m)).toBe('lost');
   });
 });

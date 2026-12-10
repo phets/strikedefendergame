@@ -315,6 +315,30 @@ function checkFrontRules(out: Problems, v: unknown): void {
     checkNumber(out, 'frontRules.shape.hurry', shape.hurry, 1);
     checkNumber(out, 'frontRules.shape.back', shape.back, 0, 1);
   }
+  checkFrontOrganic(out, f);
+}
+
+/** Notes the problems of the front's rules' numbers for where a tank stands, how it moves and what is spread in time
+ * (`f`, the table's `frontRules`: its `spots`, `bound` and `stagger`; src/rules/frontFrame.ts). */
+function checkFrontOrganic(out: Problems, f: Record<string, unknown>): void {
+  const spots = checkObject(out, 'frontRules.spots', f.spots), bound = checkObject(out, 'frontRules.bound', f.bound), stagger = checkObject(out, 'frontRules.stagger', f.stagger);
+  if (spots) {
+    for (const k of ['cell', 'step', 'apart', 'shift', 'seek']) checkNumber(out, `frontRules.spots.${k}`, spots[k], Number.MIN_VALUE);
+    for (const k of ['fwd', 'back', 'taste', 'spread', 'pull', 'far']) checkNumber(out, `frontRules.spots.${k}`, spots[k], 0);
+    const worth = checkObject(out, 'frontRules.spots.worth', spots.worth);
+    if (worth) for (const k of ['edge', 'house', 'wood', 'open']) checkNumber(out, `frontRules.spots.worth.${k}`, worth[k], -Infinity);
+  }
+  if (bound) {
+    for (const k of ['movers', 'wood']) checkNumber(out, `frontRules.bound.${k}`, bound[k], 1);
+    for (const k of ['delay', 'wander', 'reverseDeg']) checkNumber(out, `frontRules.bound.${k}`, bound[k], 0);
+    checkNumber(out, 'frontRules.bound.turn', bound.turn, Number.MIN_VALUE);
+    for (const k of ['reverse', 'close']) checkNumber(out, `frontRules.bound.${k}`, bound[k], 0, 1);
+    for (const k of ['speed', 'closeAfter']) checkArray(out, `frontRules.bound.${k}`, bound[k]).forEach((v, n) => checkNumber(out, `frontRules.bound.${k}[${n}]`, v, 0));
+  }
+  if (stagger) {
+    checkNumber(out, 'frontRules.stagger.reload', stagger.reload, 0, 0.9);
+    for (const k of ['peel', 'fan']) checkNumber(out, `frontRules.stagger.${k}`, stagger[k], 0);
+  }
 }
 
 /** The balance table read from its JSON (src/balance.json), checked: every field the battle reads is there with a
