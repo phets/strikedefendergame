@@ -46,6 +46,7 @@ try {
   await page.waitForFunction(t => (window.__strike?.time?.() ?? 0) >= t, when, { timeout: 420000, polling: 250 });
   await page.evaluate(() => window.__strike.setSpeed(1));
   await page.evaluate(() => window.__strike.setMoney(99999));
+  await wait(1000);
   const play = await page.evaluate(() => window.__strike.cameraNow());
   /** A press-drag-hold from `a` to `b` (screen px), a shot named `name` while held, then let go with Escape. */
   const drag = async (a, b, name) => {
