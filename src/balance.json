@@ -249,7 +249,7 @@
     "about_stagger": "What is spread in time: the share of a reload each shot comes sooner or later by (each tank its own, every shot); how much sooner or later than join.leave a column's vehicle leaves its road, m (they peel off at different places); how long after the one before it a tank of the columns that met sets off as they fan out, s.",
     "stagger": { "reload": 0.15, "peel": 60, "fan": 0.7 },
     "about_hold": "The hold (src/rules/frontReserve.ts; the owner, 2026-12-10: a mission that names the enemy's reserve is won when the reserve, parked in view, is spent and our line still stands): how far behind its start a stretch's line still stands, m; how long every stretch must stand once the reserve is spent, s; how far apart the reserve's vehicles park, m; how long after the one before a column's vehicle sets off from the park, s.",
-    "hold": { "slack": 30, "stand": 20, "apart": 14, "out": 2 }
+    "hold": { "slack": 30, "stand": 20, "apart": 30, "out": 2 }
   },
   "armour": { "about": "The side-hit rule (src/rules/armour.ts; the owner, 2026-12-09): a direct hit (a weapon with direct: the gun, the guided missiles) into a vehicle's side or rear does sideShare times its damage; into its front (within frontDeg either side of its facing), as before. Bombs and shells stay flat.", "frontDeg": 45, "sideShare": 2 },
   "assets": [
