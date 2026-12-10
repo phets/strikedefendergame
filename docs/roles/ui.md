@@ -37,6 +37,32 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-10): the remaining ground marks are the projector's light
+
+The owner's decision of 2026-12-10 (every mark on the terrain is light thrown through an acetate sheet) carried to the
+marks that were still inked. What they share is `src/ui/thrownKit.ts`: `thrown(rgb, alpha, width)` a stroke's ink as a
+line of light (`Ink.thrown`), `spotOf` a ground point for a mark sized in px (the metres a px covers there, larger
+where the camera's tilt squashes the ground; the ground's ways for the screen's right and down), `put` a px offset
+from it. Past the marks' ground (`isOnGround`) each falls back to its old inked shape on the screen.
+
+- **Strokes on the ground:** the hover's reach ring (`hoverReach.ts`: 72 dashes that are arcs of the ring itself), the
+  pincer's and the counter's arrows (`columnCues.ts`, the enemy's gel `GEL_THEIRS_INK`), the edge band's edges
+  (`edgeBand.ts`: whole lines of shadow), the drop's dotted drift line, a stopped column's end bar.
+- **Marks at a ground point, now on the ground:** a missile's target ring with four ticks out from it, our own unit's
+  warning ring (one bold amber ring, tinted inside, whole), a call's slots (a dot of light taken, a ring open), the
+  refusal's broken reticle and cross (whole and brighter than a line: it must read on the forest that refuses), a
+  lane's rings at A and B (the cross at B and the dark dot at A are gone), a team's aim ring and its larger dashed
+  "no house" ring, a stopped column's square. Letters, numbers, pips and plates stay on the screen.
+- **Traps:** a dash counted in px along a long ground line comes out ragged (its phase is worked out a pixel): dash
+  long lines in metres, as the hover's ring and the arrows do. Light adds: a ring beside a ring, a disc under a ring
+  or a light ring on a lit roof run together into a blob; on a pale field light shows less than ink did, so what must
+  be loud is given a lamp strength over 1.
+- **Gone:** the column's count in a diamond over the head's ghost while a call is drawn (the owner, 2026-12-10).
+- **Left as they are:** the cursor's ring, the lane's edge, line and ticks and the impact marks' dots (not in the
+  audit; the dots lie on the screen over the rings).
+- **Shots:** `tools/projectorShots.mjs <out> sample` (`?marksSample=projector`, `src/ui/projectorSample.ts`: each mark
+  by its own function), `rest`, `refused`, `drop`, `call`.
+
 ## Current state (2026-12-10): the front is drawn by the units' own zones
 
 The owner, with two sketches ("I want to see the frontline be defined by the actual units. Assume the circles'

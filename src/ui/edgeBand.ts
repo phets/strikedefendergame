@@ -14,8 +14,8 @@ import type { Battle } from '../rules/state';
 import type { MarkLayer, Pt } from '../render/marks/markLayer';
 
 /** The band's look: its colour, its width on the ground (m), its strength, how much it shows under the world, its
- * hatch, its edges' dash (px), and how often its line is sampled along the road (m). */
-const BAND = { rgb: '40,42,46', widthM: 18, alpha: 0.8, under: 0.75, hatch: { spacing: 7, width: 2, slant: 45 }, dash: [9, 6] as const, stepM: 10 } as const;
+ * hatch, and how often its line is sampled along the road (m). */
+const BAND = { rgb: '40,42,46', widthM: 18, alpha: 0.8, under: 0.75, hatch: { spacing: 7, width: 2, slant: 45 }, stepM: 10 } as const;
 
 /** Each entry road's stretch not yet in play (m, the area's frame): its first column.edge (else EDGE_M) metres. */
 export function edgeStretches(s: Battle, b: Balance): Pt[][] {
@@ -39,24 +39,32 @@ const shapes = new WeakMap<Battle, BandShape[]>();
 function shapesOf(s: Battle, b: Balance): BandShape[] {
   let out = shapes.get(s);
   if (!out) {
-    out = edgeStretches(s, b).map(pts => ({ strip: stripOf(pts, BAND.widthM / 2), edges: [1, -1].map(side => offsetOf(pts, (side * BAND.widthM) / 2)) }));
+    out = edgeStretches(s, b).map(bandShapeOf);
     shapes.set(s, out);
   }
   return out;
 }
 
+/** The stretch along `pts` as drawn: its strip and its two edges. */
+export const bandShapeOf = (pts: readonly Pt[]): BandShape => ({ strip: stripOf(pts, BAND.widthM / 2), edges: [1, -1].map(side => offsetOf(pts, (side * BAND.widthM) / 2)) });
+
 /** The fill's and the edges' inks. */
 const FILL_INK = { rgb: BAND.rgb, alpha: BAND.alpha, under: BAND.under, hatch: BAND.hatch, whole: true, keep: true } as const;
-const EDGE_INK = { rgb: BAND.rgb, width: 2.5, dash: BAND.dash, casing: 1, alpha: BAND.alpha, under: BAND.under } as const;
+/** (The edges thrown as the projector's line, Ink.thrown: a dark ink, so a soft line of shadow; whole lines, the hatch
+ * between them says what the band is, and dashes counted in px along them came out uneven.) */
+const EDGE_INK = { rgb: BAND.rgb, width: 3, alpha: BAND.alpha, thrown: true } as const;
 
 /** The stretches drawn on `layer`'s ground (edgeStretches): each a hatched strip BAND.widthM wide along its road, in
- * triangles (the layer's fills: only fills take a hatch), and its two edges dashed, which read at the battle camera
+ * triangles (the layer's fills: only fills take a hatch), and its two edges, which read at the battle camera
  * where the hatch is a tone. */
 export function mountEdgeBand(layer: MarkLayer, s: Battle, b: Balance): void {
-  for (const shape of shapesOf(s, b)) {
-    layer.ground.fill(shape.strip, FILL_INK);
-    for (const edge of shape.edges) layer.ground.polyline(edge, EDGE_INK);
-  }
+  for (const shape of shapesOf(s, b)) layBand(layer, shape);
+}
+
+/** One stretch's band laid on `layer`'s ground. */
+export function layBand(layer: MarkLayer, shape: BandShape): void {
+  layer.ground.fill(shape.strip, FILL_INK);
+  for (const edge of shape.edges) layer.ground.polyline(edge, EDGE_INK);
 }
 
 /** `pts` moved `by` m to their left (negative: to the right), each along its local normal. */

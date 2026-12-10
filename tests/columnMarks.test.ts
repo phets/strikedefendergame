@@ -82,7 +82,7 @@ describe('the marks a frame adds', () => {
     expect(kindsOf(layer, 7)).toEqual([KIND.segment, KIND.segment, KIND.segment, KIND.segment, KIND.segment, KIND.segment, 0]);
   });
 
-  it('drawing over the column: its strip, chevrons out to its ghosts, filled ones under the call, the head\'s count', () => {
+  it('drawing over the column: its strip, chevrons out to its ghosts, filled ones under the call, no count on its head', () => {
     const atlas = emptyAtlas();
     fillAtlas(atlas, () => ({ alpha: new Float32Array(CELL * CELL).fill(1), advance: 16 }));
     const s = battle(), layer = markLayer({ x0: 0, y0: -3200, size: 6400 }, atlas), cols = columnsOf(s, B, 10), head = cols[0]!.at(cols[0]!.vehicles[0]!.thenAlong);
@@ -90,9 +90,9 @@ describe('the marks a frame adds', () => {
     layer.begin(); marker.draw(layer, view, cols, aim, inks, 0); layer.end(camera(), 1280, 720);
     layer.begin(); marker.draw(layer, view, cols, aim, inks, 500); layer.end(camera(), 1280, 720);
     const kinds = kindsOf(layer, 200);
-    // (Each ghost a bullseye of discs on the ground; the head's count a diamond with its digit.)
+    // (Each ghost a bullseye of discs on the ground; no count of the column over the head's: no diamond, no digit.)
     expect(kinds.filter(k => k === KIND.disc).length).toBeGreaterThan(0);
-    expect(kinds).toContain(KIND.glyph);
+    expect(kinds).not.toContain(KIND.glyph);
     expect(kinds.filter(k => k === KIND.segment).length).toBeGreaterThan(10);
     expect(marker.inS()).toBe(10);
   });

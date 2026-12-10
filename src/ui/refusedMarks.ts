@@ -1,18 +1,26 @@
 /**
  * A call refused, drawn in the 3D world (a video game; src/render/marks; src/ui/order.ts): the call's reticle broken
- * into four quarters, a red cross, and its reason as a glyph on a dark plate. Never words.
+ * into four quarters and a red cross, on the ground as the projector's light (src/ui/thrownKit.ts), and its reason as
+ * a glyph on a dark plate beside it on the screen. Never words.
  *
  * @module
  */
 import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
 import type { MarkStyle } from './marks';
-import { cased } from './orderMarkKit';
+import { GEL_THEIRS_INK } from '../render/marks/projector';
+import type { XY } from '../rules/pattern';
+import { cased, lift, type OrderView } from './orderMarkKit';
+import { put, spotOf, thrown } from './thrownKit';
 
 /** The refusal's red, the enemy's own (a call that fires nothing). */
 const REFUSED_RGB = '224,72,60';
 /** The refusal mark's reticle radius, its quarters' gap from the middle and the cross's half size, px; and its reason's
  * glyph: its plate's middle off the reticle's, its size, px, and the plate's ink. */
 const REFUSED = { r: 20, gap: 9, cross: 8, glyph: { x: 40, y: -20, px: 26, plate: '18,22,20', plateAlpha: 0.72 } };
+/** The mark on the ground: its quarters' radius and their gap from the middle, the trim of each quarter's ends (turns),
+ * the cross's half size and the lines' widths, px (the cross bold), and the lamp's strength for each (over 1: brighter
+ * than a line, so the refusal reads at once on the dark forest that refuses the call). */
+const THROWN = { r: 24, gap: 12, trim: 0.06, cross: 12, crossPx: 6.4, arcPx: 4.4, arcs: 1.3, crossed: 1.5 } as const;
 /** The reasons' glyphs' inks: the hidden gray (the covered vehicle's tree, #408), the smoke's, a coin's gold, the empty
  * magazine's and the rearm arc's (the cursor ring's wait). */
 const GLYPH_RGB = { tree: '185,185,180', smoke: '214,214,208', coin: '226,186,72', coinDark: '150,112,30', empty: '210,210,200', wait: '238,196,90' } as const;
@@ -21,12 +29,28 @@ const GLYPH_RGB = { tree: '185,185,180', smoke: '214,214,208', coin: '226,186,72
  * result; and the drop's roofless teams, which its own marks show). */
 export type RefusedWhy = 'covered' | 'inSmoke' | 'noTarget' | 'noMoney' | 'noRounds' | 'notReady';
 
-/** A call refused at screen point `q` (src/rules/refusal.ts refusalOf; the owner's c2 of 2026-12-02, and "silent
+/** A call refused at ground point `at` (src/rules/refusal.ts refusalOf; the owner's c2 of 2026-12-02, and "silent
  * refusals are bugs"): over the vehicle under forest or in smoke that refuses it, or at the press when nothing of the
  * weapon's class runs, the drop can't be paid or no round is left. The call's reticle broken into four quarters splayed
- * apart, a red cross in the middle; never words (the owner's rule: no instruction text). Its reason shows beside it
- * where the world can: the forest on the vehicle's tag and the column's band, the smoke cloud, the empty rounds chip. */
-export function refusedMarks(layer: MarkLayer, m: MarkStyle, q: Pt, why?: RefusedWhy, of?: string): void {
+ * apart, a red cross in the middle, thrown on the ground as the projector's light and whole (at its full strength over
+ * the forest that refuses it); never words (the owner's rule: no instruction text). Its reason shows beside it on the
+ * screen, and where the world can: the forest on the vehicle's tag and the column's band, the smoke cloud, the empty
+ * rounds chip. */
+export function refusedMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY, why?: RefusedWhy, of?: string): void {
+  const q = v.project(lift(v, at)), s = spotOf(layer, v, at, THROWN.r + THROWN.gap + 10);
+  if (s) {
+    // (Its quarters between the screen's axes, the cross's arms pointing into them: the same from every side.)
+    for (let j = 0; j < 4; j++) {
+      const from = s.turn + j / 4, mid = (from + 0.125) * 2 * Math.PI, c = { x: at.x + Math.sin(mid) * THROWN.gap * s.mpp, y: at.y + Math.cos(mid) * THROWN.gap * s.mpp };
+      layer.ground.arc(c, THROWN.r * s.mpp, from + THROWN.trim, from + 0.25 - THROWN.trim, { ...thrown(m.call.rgb, THROWN.arcs, THROWN.arcPx), whole: true });
+    }
+    for (const way of [1, -1]) layer.ground.segment(put(s, -THROWN.cross, -way * THROWN.cross), put(s, THROWN.cross, way * THROWN.cross), { ...thrown(GEL_THEIRS_INK, THROWN.crossed, THROWN.crossPx), whole: true });
+  } else if (q.isVisible) refusedOnScreen(layer, m, q);
+  if (why && q.isVisible) reasonGlyph(layer, m, { x: q.x + REFUSED.glyph.x, y: q.y + REFUSED.glyph.y }, why, of);
+}
+
+/** The refusal past the marks' ground, at screen point `q`: the broken reticle and the red cross, inked. */
+function refusedOnScreen(layer: MarkLayer, m: MarkStyle, q: Pt): void {
   const { r, gap, cross } = REFUSED, arc: Ink = { rgb: m.call.rgb, alpha: 0.75, width: 3.5, ...cased(m) };
   for (let j = 0; j < 4; j++) {
     const mid = ((j + 0.5) / 4) * 2 * Math.PI, ox = Math.cos(mid) * gap, oy = Math.sin(mid) * gap;
@@ -35,7 +59,6 @@ export function refusedMarks(layer: MarkLayer, m: MarkStyle, q: Pt, why?: Refuse
   const ink: Ink = { rgb: REFUSED_RGB, alpha: 1, width: 4.5, ...cased(m) };
   layer.screen.segment({ x: q.x - cross, y: q.y - cross }, { x: q.x + cross, y: q.y + cross }, ink);
   layer.screen.segment({ x: q.x - cross, y: q.y + cross }, { x: q.x + cross, y: q.y - cross }, ink);
-  if (why) reasonGlyph(layer, m, { x: q.x + REFUSED.glyph.x, y: q.y + REFUSED.glyph.y }, why, of);
 }
 
 /** The refusal's reason as a glyph on a dark plate centred at `g` (the lead, 2026-12-02: the cross says no, the glyph

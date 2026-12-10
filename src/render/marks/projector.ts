@@ -41,6 +41,9 @@ export const GEL = { ours: [0.25, 1, 0.3], theirs: [1, 0.3, 0.14] } as const;
 const LINE = { core: 2.2, glowPx: 3.5, fringePx: 3 } as const;
 /** A thrown line's width, px: the front's zones' outlines', for a mark's stroke to match them (Ink.thrown). */
 export const THROWN_WIDTH = LINE.core * 2;
+/** Their gel as a mark's ink, "r,g,b" (the enemy's arrows, a refusal's cross): the slightly orange red, never
+ * saturated further. */
+export const GEL_THEIRS_INK = GEL.theirs.map(c => Math.round(c * 255)).join(',');
 /** Our gel as a mark's ink, "r,g,b" (the position's ring). */
 export const GEL_OURS_INK = GEL.ours.map(c => Math.round(c * 255)).join(',');
 
