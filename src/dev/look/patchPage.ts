@@ -60,6 +60,19 @@ const AREA_VIEWS: typeof VIEWS = {
  * play camera at 300, 800 and 1,500 m up over the summit, the summit road's hairpins down to Schierke from 300 m, the
  * Ecker valley up from below its dam, and Torfhaus's view east over the moor to the summit. */
 const PLACE_VIEWS: Readonly<Record<string, typeof VIEWS>> = {
+  // Point Alpha's area (the Geisa campaign's big table, patch-geisa-wide, against the first table, patch-geisa): the camp
+  // at Point Alpha low from the east-south-east, the road cut at the border looking east to Geisa, Rasdorf's east end, the
+  // play camera over the road cut and over Geisa (AREA_VIEWS' frame), and the whole table from the highest camera.
+  'pointalpha-1985': {
+    alphaLow: { dist: 420, el: 22, from: 120, at: { x: -540, y: -3420 } },
+    borderRoad: { dist: 750, el: 20, from: 265, at: { x: -934, y: -3986 } },
+    rasdorfEast: { dist: 650, el: 24, from: 100, at: { x: -2350, y: -4050 } },
+    border800: { dist: 1131, el: 45, from: 200, at: { x: -934, y: -3986 } },
+    border1500: { dist: 2121, el: 45, from: 200, at: { x: -934, y: -3986 } },
+    geisa800: { dist: 1131, el: 45, from: 110, at: { x: 1100, y: -4750 } },
+    geisa1500: { dist: 2121, el: 45, from: 110, at: { x: 1100, y: -4750 } },
+    tableHigh: { dist: 4200, el: 52, from: 200, at: { x: -350, y: -4126 } },
+  },
   'harz-1985': {
     play300: { dist: 424, el: 45, from: 200, at: { x: 1766, y: 2129 } },
     play800: { dist: 1131, el: 45, from: 200, at: { x: 1766, y: 2129 } },

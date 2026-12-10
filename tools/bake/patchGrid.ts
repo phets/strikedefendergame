@@ -49,7 +49,13 @@ export const COAST: Record<number, number> = { ...INLAND, 3: M.meadow, 4: M.mead
 export interface Raw { cover?: Cover[]; tiles: { lines: Line[]; buildings: { ring: number[] }[]; trees?: { pts: number[]; kinds: number[] }; mesh?: { vertices: number[]; triangles: number[]; faces: number[] } }[] }
 /** A patch's land cover as openArea.ts gives it: the box, its farming and its old town's middle (none: no old town), the classes every
  * `step` m (n × n, rows south to north, base64). */
-export interface Cover { id: string; box: Box; farming: 'strips' | 'collective'; church: { x: number; y: number } | null; step: number; n: number; ids: string; treesFromRoads?: number }
+export interface Cover {
+  id: string; box: Box; farming: 'strips' | 'collective'; church: { x: number; y: number } | null; step: number; n: number; ids: string; treesFromRoads?: number;
+  /** An inland patch (tableRaw.ts's: Geisa's big table): its land classes laid as Geisa's first patch's, not a coast's. */
+  inland?: boolean;
+  /** A patch the 1985 line crosses: the line and a point west of it (patchSides.ts). */
+  sides?: { line: [number, number][][]; west: [number, number] };
+}
 /** The grid (ground.json `grid`). */
 export interface Grid { x0: number; y0: number; step: number; nx: number; ny: number; heightScale: number }
 

@@ -27,17 +27,21 @@ interface AreaSpecials {
   readonly dam?: DrawnDam;
 }
 
+/** Geisa's own pieces: its first table's, and the campaign's big table's round it (patch-geisa-wide). */
+const GEISA_OWN: AreaSpecials = {
+  // Geisa's church (assets/landmarks/geisa-church README: its origin, its ground and the area package's ring), the old
+  // town's middle.
+  town: {
+    landmark: { file: 'landmarks/geisa_church.glb', x: 705, y: -4459, ground: 293.8, clear: 20, ring: [[13, -8.2], [-10.8, -7.8], [-10.8, -2.1], [-17.9, -2.1], [-17.6, 5.1], [-10.4, 4.7], [-10.4, 7.7], [13.4, 7.3], [13.4, 3.5], [14.2, 3.5], [17.6, 0.1], [17.6, -5.2]] },
+    oldTown: { x: 705, y: -4459 },
+  },
+  landmarkBakes: { church: 'geisa-church' },
+};
+
 /** The patches' own pieces, by patch name. */
 export const AREA_SPECIALS: Readonly<Record<string, AreaSpecials>> = {
-  'patch-geisa': {
-    // Geisa's church (assets/landmarks/geisa-church README: its origin, its ground and the area package's ring), the old
-    // town's middle.
-    town: {
-      landmark: { file: 'landmarks/geisa_church.glb', x: 705, y: -4459, ground: 293.8, clear: 20, ring: [[13, -8.2], [-10.8, -7.8], [-10.8, -2.1], [-17.9, -2.1], [-17.6, 5.1], [-10.4, 4.7], [-10.4, 7.7], [13.4, 7.3], [13.4, 3.5], [14.2, 3.5], [17.6, 0.1], [17.6, -5.2]] },
-      oldTown: { x: 705, y: -4459 },
-    },
-    landmarkBakes: { church: 'geisa-church' },
-  },
+  'patch-geisa': GEISA_OWN,
+  'patch-geisa-wide': GEISA_OWN,
   'patch-andreasberg': {
     // The Martini-Kirche of Sankt Andreasberg and its bell tower (51.7094996 N, 10.5192144 E, by the harz-1985 frame
     // round 51.78 N, 10.59 E).

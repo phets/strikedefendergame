@@ -1,0 +1,10 @@
+{
+  "about": "The Geisa campaign's one big table (a video game's terrain; the owner's choice of 2026-12-10), read by tools/bake/tableRaw.ts: a detailed table laid over the Point Alpha area package. First bake: a square (the patch's box is square everywhere today) that takes in Rasdorf's east edge, Point Alpha, the border and Geisa with its eastern approaches. west: a point west of the 1985 line (the Rasdorf road), so each side is farmed its own way.",
+  "area": "pointalpha-1985",
+  "open": [
+    { "about": "The camp at Point Alpha (the package's buildings 30721 to 30750): open ground, where the map and the 30 m classes have wood.", "x0": -650, "y0": -3520, "x1": -420, "y1": -3330 }
+  ],
+  "tables": [
+    { "id": "patch-geisa-wide", "box": { "x0": -2600, "y0": -6376, "size": 4500 }, "church": { "x": 705, "y": -4459 }, "farming": "collective", "west": [-2000, -4000] }
+  ]
+}

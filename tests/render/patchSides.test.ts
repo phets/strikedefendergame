@@ -1,0 +1,35 @@
+/**
+ * A patch the 1985 line crosses (tools/bake/patchSides.ts): which cells lie west of the line, and the farmland split
+ * each side's own way.
+ *
+ * @module
+ */
+import { expect, test } from 'vitest';
+
+import { fieldsBySide, westOf } from '../../tools/bake/patchSides';
+import { M } from '../../tools/bake/patchGrid';
+
+/** A patch 400 m square (201 cells of 2 m) from (0, 0), the line straight up it at x = 200. */
+const N = 201, BOX = { x0: 0, y0: 0, size: 400 }, LINE: [number, number][][] = [[[200, -50], [200, 450]]];
+
+test('the cells west of the line are those the western point reaches', () => {
+  const west = westOf({ line: LINE, west: [50, 200] }, BOX, N);
+  expect(west[100 * N + 10]).toBe(1);
+  expect(west[100 * N + 95]).toBe(1);
+  expect(west[100 * N + 105]).toBe(0);
+  expect(west[100 * N + 190]).toBe(0);
+});
+
+test('a western point outside the patch is refused', () => {
+  expect(() => westOf({ line: LINE, west: [-50, 200] }, BOX, N)).toThrow(/west of the line/);
+});
+
+test('farmland west of the line is cut into many small strips, east of it into few large fields', () => {
+  const ids = new Uint8Array(N * N).fill(M.field), west = westOf({ line: LINE, west: [50, 200] }, BOX, N), f = fieldsBySide(ids, N, west);
+  const of = (isWest: boolean) => { const seen = new Set<number>(); for (let c = 0; c < N * N; c++) if (!!west[c] === isWest && f.fieldOf[c]) seen.add(f.fieldOf[c]!); return seen; };
+  const w = of(true), e = of(false);
+  expect(w.size).toBeGreaterThan(2 * e.size);
+  // No field lies on both sides, and every id names a field of the list.
+  for (const id of w) expect(e.has(id)).toBe(false);
+  expect(Math.max(...w, ...e)).toBeLessThanOrEqual(f.fields.length);
+});

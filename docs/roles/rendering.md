@@ -45,6 +45,21 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **Geisa's big table, first bake** (`terrain/geisa-big-table`, the owner's "one big table" of 2026-12-10; a trial, no
+  merge). Geisa's first table came from a dump of the old game's tiles that no longer exists. `tools/bake/tableRaw.ts`
+  makes a dump of the same shape for any box over a baked area package: roads, water lines and buildings from the
+  package itself (so the picture stands where the rules do), the land cover every 2 m from OpenStreetMap (Overpass,
+  cached outside the repository, `strike-bake-cache/pointalpha`) over the package's 30 m classes, the package's woods
+  always kept (the rules hide a unit in them). A table the 1985 line crosses is farmed each side's own way
+  (`patchSides.ts`: strips west, collective fields east). Config: `tools/bake/areas/pointalpha-1985.tables.json`; then
+  `patch.ts <raw> areas/pointalpha-1985 areas/pointalpha-1985/patch-geisa-wide patch-geisa-wide` (seconds). The baked
+  files (129 MB for the 4.5 km trial square) are not committed. A mission names its own table already
+  (`"patch"` in its file, src/game/places.ts); a new table needs its own entry in `areaSpecials.ts` (Geisa's church).
+  Views: `PLACE_VIEWS['pointalpha-1985']`, pictured and timed by `tools/reliefShots.mjs pointalpha-1985/<patch> <out>`.
+  Traps: a patch's box is square everywhere (`box.size`: the bake's grids, the ground's mesh, every shader's uv, the
+  marks' layer, the camera's box); the fields' table is a texture one row wide, so at most 8,191 fields; a table's edge
+  through a village shows (Rasdorf's houses half on the plain far ground): end a table in open country.
+
 - **DAM's dam: its wear, breach and flood** (`gameplay/dam-flood-2`, #506 with the rules; the owner's approval of
   2026-12-02). `src/render/flood/` is one battle layer, `flood`. It runs after the explosions, because its particles
   use the time `setFxFrame` sets. The snapshot carries `Snapshot.dam` (`DamPose`): the rules' crest, `damage` (that is
