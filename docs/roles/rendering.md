@@ -63,6 +63,11 @@ This game is WebGPU (HOUSE-RULES 0).
     run with its GPU load is about 3.5 minutes: one heavy-queue job a run.
   - **A stress scene, never play.** Its numbers say whether a change made the picture cheaper or dearer. Never quote
     them as a player's frame time, and never hold them against the 16.6 ms budget (that is for play).
+  - **Its first figures** (the tower's RTX 5080, 1920x1080 at DPR 1, the full look, headless and uncapped, main
+    711b5444, 2026-12-10; a stress scene, never play), two runs: median 6.2 and 6.0 ms, p95 8.9 and 8.8, p99 13.1 and
+    12.1, worst 112 and 114 (the same game time both runs, 36 s; then 67 and 79 ms at 35.5 s, and 37 to 39 ms at 45.1 and 54.6 s in both: something built
+    inside a frame, not yet looked into), 31 and 33 frames over 16.6 ms of about 9,200; 192 to 248 vehicles, about 350
+    draw calls (most 554); the GPU's timestamps 2.3 ms mean. The picture: `docs/shots/profile-mission/`.
   - **Traps:** the GPU's figure is the timestamps' (they miss most of the world pass's shading, see G5 below: use it
     to compare, not as the frame's cost); a type's vehicles past 400 are not drawn (`lookUnits.ts MAX_UNITS`; the T-72s
     reach it after about 4 minutes, so keep a run inside the first 3); compare runs on one machine with nothing else
