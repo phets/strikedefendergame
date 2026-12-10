@@ -19,6 +19,7 @@ import type { snapshotMaker } from './battleSnapshot';
 import { hudModel, type HudModel } from './hudModel';
 import type { Play } from './outerLoop';
 import { pageFlags } from './pageFlags';
+import type { ProfileDirector } from './profileDirector';
 import type { BattleRun } from './stage';
 import type { StrikeHook } from './strikeHookTypes';
 
@@ -30,7 +31,8 @@ const PREPAINT_FRAMES = 6;
 /** What the loop runs with: the mission's watch over the battle (its outcome and stars), the orders (whether a call is
  * being drawn), the memos, the camera's key pan, the stats overlay, the snapshot maker, the marks, the HUD, the page's
  * sound, the dive's landing, the test hook (removed at the end), the radio's calls heard after the rules' steps (null
- * without a mission), and the page's own clean-up at the end. */
+ * without a mission), the profiling scene's stand-in player (src/game/profileDirector.ts; null in every other
+ * battle), and the page's own clean-up at the end. */
 interface LoopParts {
   ending: ReturnType<NonNullable<Play['watch']>> | undefined;
   orders: { isDrawing(): boolean };
@@ -44,12 +46,13 @@ interface LoopParts {
   landed: Promise<void>;
   hook: StrikeHook;
   radio: (() => void) | null;
+  director: ProfileDirector | null;
   teardown(): void;
 }
 
 /** Starts the frame loop of the battle `ctx` with `parts`: the battle's run, which `end()`s it. */
 export function startLoop(ctx: BattleCtx, parts: LoopParts): BattleRun {
-  const { battle, table, view, clock, camera, ui } = ctx, { ending, orders, memos, stats, snapshotOf, drawMarks, audio, landed, hook } = parts;
+  const { battle, table, view, clock, camera, ui } = ctx, { ending, orders, memos, stats, snapshotOf, drawMarks, audio, landed, hook, director } = parts;
   /** The last frame's time, ms. */
   let last = performance.now();
   /** Whether the mission has ended (its outcome reached: the clock held, the result screen up). */
@@ -76,11 +79,15 @@ export function startLoop(ctx: BattleCtx, parts: LoopParts): BattleRun {
     if (isLost(battle)) clock.isPaused = true;
     const n = isFirst ? 0 : frameSteps(clock, testFast && clock.speed === SPEEDS[1] ? (dt * testFast) / SPEEDS[1] : dt);
     for (let k = 0; k < n; k++) {
+      // (The profiling scene's calls, due by the game's time: made before the step, as a player's are.)
+      director?.order(battle, table);
       stepBattle(battle, table);
       // A mission ends on its outcome: the clock held, the result screen up.
       if (ending?.afterStep(table)) { clock.isPaused = true; isEnded = true; break; }
     }
     parts.keyPan(dt);
+    // (The profiling scene's camera, on its fixed path by the game's time: the same places every run.)
+    director?.aim(camera, battle.time);
     const hud = hudModel(battle, table, { picked: ui.picked, isDrawing: orders.isDrawing() || ui.stagedLoss !== null, forecastLoss: ui.stagedLoss ?? memos.forecast.value?.loss ?? null, isEnded }, clock);
     // The mission's stars, live from its tally (src/game/starView.ts).
     hud.stars = ending?.stars() ?? [];
