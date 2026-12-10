@@ -27,7 +27,7 @@ import { FRONT, FRONT_LOOKS, FRONT_MASK, FRONT_N } from '../render/marks/frontFi
  * calm grow, m; the run's swing back onto the standing line, m, and its least metres a metre; how far a run is
  * pushed off woods and houses at the most, m, the step it is tried at and the length it is smoothed over, m; and the
  * ages of the wake's three ghosts, s. */
-const LOOK = { alone: 45, ease: 1.4, flowEase: 0.9, wander: 11, wanderFine: 4, wanderFar: 60, wanderFarFine: 22, grow: 450, blend: 320, slope: 3, dodge: 140, dodgeStep: 20, dodgeSmooth: 260, ages: [10, 20, 30] } as const;
+const LOOK = { alone: 45, ease: 1.4, flowEase: 0.9, wander: 14, wanderFine: 6, wanderFar: 60, wanderFarFine: 22, grow: 450, blend: 320, slope: 3, dodge: 140, dodgeStep: 20, dodgeSmooth: 260, ages: [10, 20, 30] } as const;
 
 /** The front as this reads it (src/rules/front.ts frontViewOf). */
 interface View { stretches: readonly { mid: XY; ahead?: XY; flow: 1 | 0 | -1 }[] }
@@ -97,7 +97,7 @@ export function frontLooker(f: FrontPlan, classAt: (x: number, y: number) => num
   const seed = Math.round(f.from[0] * 7 + f.from[1] * 13), wander = new Float32Array(FRONT_N), sector = new Float32Array(FRONT_N);
   for (let i = 0; i < FRONT_N; i++) {
     const c = cOf(i), far = eased(outside(c) / LOOK.grow);
-    wander[i] = LOOK.wander * noise1(c / 190, seed) + LOOK.wanderFine * noise1(c / 70, seed + 1) + far * (LOOK.wanderFar * noise1(c / 950, seed + 2) + LOOK.wanderFarFine * noise1(c / 340, seed + 3));
+    wander[i] = LOOK.wander * noise1(c / 150, seed) + LOOK.wanderFine * noise1(c / 58, seed + 1) + far * (LOOK.wanderFar * noise1(c / 950, seed + 2) + LOOK.wanderFarFine * noise1(c / 340, seed + 3));
     sector[i] = 1 - eased(outside(c) / LOOK.grow);
   }
   const isCover = (c: number, depth: number): boolean => { const p = pointAt(c, depth), land = classAt(p.x, p.y); return land === LAND.forest || land === LAND.urban; };

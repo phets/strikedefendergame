@@ -33,6 +33,8 @@ try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { console.error(`frontLookVariants: page error: ${e}`); code = 1; });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`frontLookVariants: ${m.text().slice(0, 600)}`); });
+  // (The battle's clock held from its first frame: every step is this tool's, so the play is the same each run.)
+  await page.addInitScript(look => { window.__frontLook = { look, freeze: true, steps: 0 }; }, LOOKS[0][0]);
   await page.goto(`${origin}look/game.html?mission=front-1&frontlook=${LOOKS[0][0]}${process.env.QUERY ? `&${process.env.QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30 && !!window.__strike.front(), null, { timeout: 300000 });
   const state = () => page.evaluate(() => ({ time: window.__strike.time(), front: window.__strike.front() }));
@@ -53,24 +55,27 @@ try {
   // The play: stretch 1's enemy shelled until none stands (our tanks go forward there: the bulge), our own line
   // on stretch 3 shelled once (pushed back there); held as soon as one stretch advances, one is pushed back, one
   // stands, and the bulge is 45 m past its neighbour.
-  const FORWARD = Number(process.env.FORWARD ?? 1), BACK = Number(process.env.BACK ?? 3), BACK_AT = Number(process.env.BACK_AT ?? 30), LEAST = Number(process.env.LEAST ?? 40), MOST = Number(process.env.MOST ?? 200);
+  const FORWARD = Number(process.env.FORWARD ?? 1), BACK = Number(process.env.BACK ?? 3), BACK_AT = Number(process.env.BACK_AT ?? 8), LEAST = Number(process.env.LEAST ?? 60), BULGE = Number(process.env.BULGE ?? 45), MOST = Number(process.env.MOST ?? 200);
   let q = await state(), isBackCalled = false;
   for (let next = 0; q.time < MOST;) {
     const lines = q.front.stretches.map(s => s.line), flows = q.front.stretches.map(s => s.flow);
     const bulge = lines[FORWARD] - Math.max(lines[FORWARD - 1] ?? -1e9, lines[FORWARD + 1] ?? -1e9);
     if (q.time >= next) {
       next = q.time + 5;
+      // (No call in the last seconds before the bulge is big enough: the shots without bursts and flying earth.)
       const enemy = q.front.tanks.filter(t => t.side === 'theirs' && t.hp > 0 && t.stretch === FORWARD).length;
-      const called = enemy ? await shell(FORWARD, 'theirs') : false;
+      const called = enemy && bulge < BULGE - 30 ? await shell(FORWARD, 'theirs') : false;
       if (!isBackCalled && q.time >= BACK_AT) isBackCalled = await shell(BACK, 'ours');
-      if (q.front.onRoad) await page.evaluate(() => window.__strike.strikeLead('buff'));
       console.log(`frontLookVariants: ${q.time.toFixed(1)} s lines ${lines.map(Math.round)} flows ${flows} bulge ${Math.round(bulge)} enemy on ${FORWARD}: ${enemy} called ${called} back ${isBackCalled}`);
     }
-    if (q.time >= LEAST && flows.includes(1) && flows.includes(-1) && flows.includes(0) && flows[FORWARD] === 1 && bulge >= 45) break;
-    await run(0.5);
+    const dent = Math.min(lines[BACK - 1] ?? 1e9, lines[BACK + 1] ?? 1e9) - lines[BACK];
+    // (The play is the same each run: HOLD, s, holds it at a moment picked from an earlier run's log.)
+    if (process.env.HOLD ? q.time >= Number(process.env.HOLD) : q.time >= LEAST && flows.includes(0) && flows[FORWARD] === 1 && flows[BACK] === -1 && bulge >= BULGE && dent >= 30) break;
+    await run(0.25);
     q = await state();
   }
   await run(0);
+  await page.waitForTimeout(Number(process.env.SETTLE ?? 6000));
   q = await state();
   const report = { time: q.time, lines: q.front.stretches.map(s => Math.round(s.line)), flows: q.front.stretches.map(s => s.flow), ours: q.front.ours, theirs: q.front.theirs };
   console.log(`frontLookVariants: held ${JSON.stringify(report)}`);
@@ -78,8 +83,9 @@ try {
   const setLook = (look, clock) => page.evaluate(([l, c]) => { window.__frontLook.look = l; window.__frontLook.clock = c; }, [look, clock]);
   const lookAt = p => page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), p);
   // The stills: each look on the held state, the looks' clock at the same beat.
-  const bulgeMid = q.front.stretches[FORWARD].mid, STILL_CLOCK = Number(process.env.CLOCK ?? 0.9);
-  for (const [view, at] of [['still', opening], ['close', [bulgeMid.x + 40, bulgeMid.y, Number(process.env.CLOSE ?? 520)]]]) {
+  // (Close on the line's biggest step: between the two stretches CLOSE_ON names.)
+  const [ca, cb] = (process.env.CLOSE_ON ?? '2,3').split(',').map(k => q.front.stretches[Number(k)].mid), bulgeMid = { x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2 }, STILL_CLOCK = Number(process.env.CLOCK ?? 1.7);
+  for (const [view, at] of [['still', opening], ['close', [bulgeMid.x + 20, bulgeMid.y, Number(process.env.CLOSE ?? 600)]]]) {
     await lookAt(at);
     await page.waitForTimeout(1200);
     for (const [look, name] of LOOKS) {

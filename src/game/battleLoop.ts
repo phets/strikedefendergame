@@ -78,7 +78,7 @@ export function startLoop(ctx: BattleCtx, parts: LoopParts): BattleRun {
     // (The mock-up front looks' shot tool holds the battle's clock and steps it itself: src/ui/frontLook.ts.)
     const held = frontLookHook();
     const n = held.freeze ? Math.min(25, Math.max(0, held.steps ?? 0)) : isFirst ? 0 : frameSteps(clock, testFast && clock.speed === SPEEDS[1] ? (dt * testFast) / SPEEDS[1] : dt);
-    if (held.freeze) held.steps = (held.steps ?? 0) - n;
+    if (held.freeze) { held.steps = (held.steps ?? 0) - n; clock.time += n / 50; }
     for (let k = 0; k < n; k++) {
       stepBattle(battle, table);
       // A mission ends on its outcome: the clock held, the result screen up.

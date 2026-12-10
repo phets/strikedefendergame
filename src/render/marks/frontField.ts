@@ -18,7 +18,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { If, abs, clamp, cos, dot, exp, float, floor, fract, int, ivec2, max, min, mix, normalize, pow, select, smoothstep, sqrt, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
+import { If, abs, clamp, cos, dot, exp, exp2, float, floor, fract, int, ivec2, log2, max, min, mix, normalize, pow, select, smoothstep, sqrt, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -69,6 +69,8 @@ export const FRONT = (() => {
 const INK = { ours: [0.16, 0.74, 0.42], oursLight: [0.72, 1, 0.8], line: [0.9, 1, 0.93], theirs: [0.93, 0.25, 0.17], theirsLight: [1, 0.62, 0.5], dark: [0.02, 0.06, 0.04] } as const;
 const ink = (c: readonly number[]): V3 => vec3(c[0]!, c[1]!, c[2]!);
 const TAU = Math.PI * 2;
+/** `x` times itself (a power of a number below 0 is not a number on the GPU). */
+const sq = (x: F): F => x.mul(x);
 
 /** Lays the front on `colour` at the ground point `q` (m): `jac` how the point moves a px right and down, `seen` how
  * much of the ground the pixel sees (0 under a tree or a roof), `box` the marks' box (x0, y0, size). */
@@ -104,8 +106,8 @@ export function frontOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
     const dWash = d.toVar(), soft = across.mul(0.75).toVar();
     If(isLook(FRONT_LOOKS.b), () => { oursGain.assign(float(1).add(forward.mul(0.9)).sub(back.mul(0.45))); theirsGain.assign(float(1).add(back.mul(1.3)).sub(forward.mul(0.55))); lineRgb.assign(mix(mix(ink(INK.line), ink(INK.oursLight), forward), ink(INK.theirsLight), back)); });
     If(isLook(FRONT_LOOKS.e), () => {
-      dWash.assign(d.add(broad.x.sub(0.5).mul(26)).add(mid.y.sub(0.5).mul(12)).mul(sector).add(d.mul(float(1).sub(sector))));
-      soft.assign(max(across.mul(0.75), float(2.2)));
+      dWash.assign(d.add(broad.x.sub(0.5).mul(26)).add(mid.y.sub(0.5).mul(8)).mul(sector).add(d.mul(float(1).sub(sector))));
+      soft.assign(max(across.mul(0.75), float(1.2)));
       lineOn.assign(0);
     });
     // The two washes: each strongest at the line, melting away behind it; ours with a low floor a way back.
@@ -118,8 +120,8 @@ export function frontOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
 
     // a, pulse: crests of light in the wash, travelling the way the line moves (48 m apart, one every 2.5 s).
     If(isLook(FRONT_LOOKS.a), () => {
-      const warp = mid.x.sub(0.5).mul(16), phaseIn = d.add(warp).div(48);
-      const crestF = pow(cos(phaseIn.sub(t.div(2.5)).mul(TAU)).mul(0.5).add(0.5), 3), crestB = pow(cos(phaseIn.add(t.div(2.5)).mul(TAU)).mul(0.5).add(0.5), 3);
+      const warp = mid.x.sub(0.5).mul(9), phaseIn = d.add(warp).div(48);
+      const crestF = pow(cos(phaseIn.sub(t.div(2.5)).mul(TAU)).mul(0.5).add(0.5), 2.2), crestB = pow(cos(phaseIn.add(t.div(2.5)).mul(TAU)).mul(0.5).add(0.5), 2.2);
       // (Forward: they gather toward the line and die just past it. Back: the enemy's, from the line into our ground.)
       const envF = smoothstep(-170, -25, d).mul(float(1).sub(smoothstep(6, 30, d))), envB = smoothstep(-175, -20, d).mul(float(1).sub(smoothstep(-4, 12, d)));
       colour.assign(mix(colour, ink(INK.oursLight), crestF.mul(envF).mul(forward).mul(0.42).mul(washSeen)));
@@ -139,40 +141,45 @@ export function frontOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
       colour.assign(mix(colour, ink(INK.oursLight), between.mul(smoothstep(1.5, 5, gone)).mul(0.2).mul(washSeen)));
       colour.assign(mix(colour, ink(INK.theirs), lost.mul(smoothstep(1.5, 5, gone.negate())).mul(0.28).mul(washSeen)));
       old.forEach((depthThen, k) => {
-        const moved = p0.x.sub(depthThen), dk = dep.sub(depthThen).mul(straight).div(across), shown = smoothstep(1.5, 4.5, abs(moved)).mul([0.62, 0.42, 0.26][k]!);
-        const stroke = clamp(float(1.05).sub(abs(dk)), 0, 1).mul(shown).mul(lineSeen);
+        const moved = p0.x.sub(depthThen), dk = dep.sub(depthThen).mul(straight).div(across), shown = smoothstep(1.5, 4.5, abs(moved)).mul([0.5, 0.34, 0.2][k]!);
+        const stroke = clamp(float(0.9).sub(abs(dk)), 0, 1).mul(shown).mul(lineSeen);
         colour.assign(mix(colour, select(moved.greaterThan(0), ink(INK.oursLight), ink(INK.theirsLight)), stroke));
       });
     });
     // d, teeth: on the line, pointing at the enemy; a row marches off it the way it moves, every 1.25 s, fading.
     If(isLook(FRONT_LOOKS.d), () => {
-      const pitch = float(15), high = mix(float(6.5), float(10), forward).mul(mix(float(1), float(0.38), back)).mul(sector).toVar();
+      // (Sized to the screen: about 17 px apart at every distance, the pitch doubling or halving as the view moves.)
+      const size = exp2(floor(log2(mpp.mul(17).div(15)).add(0.5))).clamp(0.125, 2).toVar(), pitch = size.mul(15).toVar();
+      const high = mix(float(7.5), float(11), forward).mul(mix(float(1), float(0.38), back)).mul(sector).mul(size).toVar();
       const tri = float(1).sub(abs(fract(p1.x.div(pitch)).mul(2).sub(1))).toVar();
       // (A tooth's edge, m from the pixel: inside more than 0.)
       const tooth = (lift: F, height: F): F => min(height.mul(tri).sub(d.sub(lift)).div(sqrt(height.mul(2).div(pitch).pow(2).add(1))), d.sub(lift).add(mpp.mul(0.5)));
       const base = clamp(tooth(float(0), high).div(mpp).add(0.5), 0, 1).mul(smoothstep(0.5, 2, high.div(mpp)));
       colour.assign(mix(colour, ink(INK.dark), clamp(tooth(float(0), high).add(mpp.mul(1.2)).div(mpp).add(0.5), 0, 1).mul(0.3).mul(lineSeen).mul(sector)));
       colour.assign(mix(colour, lineRgb, base.mul(0.9).mul(lineSeen)));
-      const k = fract(t.div(1.25)), gone = k.mul(20), fadeOut = float(1).sub(k).pow(1.4).mul(smoothstep(0, 0.12, k));
-      const rowF = clamp(tooth(gone, float(9)).div(mpp).add(0.5), 0, 1).mul(forward).mul(fadeOut).mul(0.75);
-      const rowB = clamp(tooth(gone.negate().sub(4), float(5)).div(mpp).add(0.5), 0, 1).mul(back).mul(fadeOut).mul(0.8);
+      const k = fract(t.div(1.25)), gone = k.mul(20).mul(size), fadeOut = float(1).sub(k).pow(1.4).mul(smoothstep(0, 0.12, k));
+      const rowF = clamp(tooth(gone, size.mul(9)).div(mpp).add(0.5), 0, 1).mul(forward).mul(fadeOut).mul(0.75);
+      const rowB = clamp(tooth(gone.negate().sub(size.mul(4)), size.mul(5)).div(mpp).add(0.5), 0, 1).mul(back).mul(fadeOut).mul(0.8);
       colour.assign(mix(colour, ink(INK.oursLight), rowF.mul(lineSeen)));
       colour.assign(mix(colour, ink(INK.theirsLight), rowB.mul(lineSeen)));
     });
+    // (e: the pigment pooled toward the wet edge.)
+    If(isLook(FRONT_LOOKS.e), () => { colour.assign(mix(colour, ink(INK.ours), side.mul(exp(dWash.min(0).div(16))).mul(0.2).mul(calm).mul(washSeen))); });
     // e, creep: the wash's own wet edge is the line (darker pigment where the paint stopped); where we gain, tongues
     // of wash seep forward and dry; where we lose, the enemy's seep into ours.
     If(isLook(FRONT_LOOKS.e), () => {
-      const rim = exp(dWash.add(soft.mul(1.2)).div(soft.mul(1.6).add(2.2)).pow(2).negate());
-      colour.assign(mix(colour, ink(INK.dark), rim.mul(0.2).mul(lineSeen)));
-      colour.assign(mix(colour, mix(ink(INK.ours), ink(INK.line), 0.35), rim.mul(0.85).mul(calm).mul(lineSeen)));
+      // (The rim: pigment gathered just inside the edge, a little wider where the paint pooled.)
+      const rimWide = across.mul(float(1.5).add(mid.z.mul(1.2))).add(0.8), rim = exp(sq(dWash.add(rimWide).div(rimWide)).negate());
+      colour.assign(mix(colour, ink(INK.dark), exp(sq(dWash.add(rimWide).div(rimWide.mul(1.9))).negate()).mul(0.3).mul(lineSeen)));
+      colour.assign(mix(colour, mix(ink(INK.ours), ink(INK.line), 0.4), rim.mul(0.92).mul(calm.mul(0.4).add(0.6)).mul(lineSeen)));
       // (Each place on its own beat: the seeping never in step along the line.)
       const k = fract(t.div(5).mul(2).sub(broad.w.mul(0.9))), blotch = smoothstep(0.2, 0.8, mid.w), reachNow = k.mul(blotch.mul(0.7).add(0.3)), drying = float(1).sub(k).pow(0.9).mul(smoothstep(0, 0.1, k));
       const wF = dWash.div(38), seepF = smoothstep(0, 0.06, wF).mul(float(1).sub(smoothstep(reachNow.sub(0.16), reachNow, wF)));
-      const edgeF = exp(wF.sub(reachNow).mul(38).div(max(across.mul(1.5), float(2.5))).pow(2).negate());
+      const edgeF = exp(sq(wF.sub(reachNow).mul(38).div(max(across.mul(1.5), float(2.5)))).negate());
       colour.assign(mix(colour, ink(INK.ours), seepF.mul(drying).mul(forward).mul(0.36).mul(washSeen)));
       colour.assign(mix(colour, mix(ink(INK.ours), ink(INK.line), 0.3), edgeF.mul(drying).mul(forward).mul(0.5).mul(smoothstep(0.02, 0.1, wF)).mul(washSeen)));
       const wB = dWash.negate().div(42), seepB = smoothstep(0, 0.06, wB).mul(float(1).sub(smoothstep(reachNow.sub(0.16), reachNow, wB)));
-      const edgeB = exp(wB.sub(reachNow).mul(42).div(max(across.mul(1.5), float(2.5))).pow(2).negate());
+      const edgeB = exp(sq(wB.sub(reachNow).mul(42).div(max(across.mul(1.5), float(2.5)))).negate());
       colour.assign(mix(colour, ink(INK.theirs), seepB.mul(drying).mul(back).mul(0.4).mul(washSeen)));
       colour.assign(mix(colour, ink(INK.theirsLight), edgeB.mul(drying).mul(back).mul(0.45).mul(smoothstep(0.02, 0.1, wB)).mul(washSeen)));
     });
