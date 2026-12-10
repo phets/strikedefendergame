@@ -426,6 +426,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     gpuMs: () => lastGpu,
     /** The last frame's GPU time per pass, ms (passTimes.ts: shadows, world, ao, reflections, traa, post, screen). */
     gpuPasses: () => lastPasses,
+    /** The ground as drawn (the patch's surface, a pontoon's deck), m: what the page's props stand on. */
+    surfaceAt: (x: number, y: number) => heightAt(x, y),
     graphics: {
       set: r => setWarmed(r),
       get: () => settings.state().settings,

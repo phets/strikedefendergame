@@ -148,7 +148,12 @@ export function createFrontString(props: THREE.Group, heightAt: (x: number, y: n
       const on = ZONES.u.on.value as number > 0.5;
       root.visible = on;
       if (!on) return;
-      if (tracedAt < 0 || time - tracedAt >= REPIN.everyS || time < tracedAt) { retrace(now); tracedAt = time; }
+      if (tracedAt < 0 || time - tracedAt >= REPIN.everyS || time < tracedAt) {
+        const t0 = performance.now();
+        retrace(now); tracedAt = time;
+        // (Its cost, for the mock-up's shot tool: tools/kitShots.mjs.)
+        (globalThis as { __kitRetraceMs?: number }).__kitRetraceMs = performance.now() - t0;
+      }
       const head = Math.max(PIN.headM, PIN.headPx * mpp), thread = Math.max(STRING.radiusM, STRING.radiusPx * mpp), rise = head * PIN.rise;
       heads.count = 0; shafts.count = 0;
       for (const r of sides) r.begin();

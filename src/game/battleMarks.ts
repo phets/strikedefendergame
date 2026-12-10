@@ -84,7 +84,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
   /** The front as its units draw it: each side's zones (src/ui/frontZones.ts); none drawn in a battle without a front. */
   const zones = zoneKeeper(view.marks && table.front ? { classAt: area.classAt, extent: area.extent, box: view.marks.gpu.box } : null);
   /** The table kit's 3D pieces, where the page asks for a mock-up look (src/ui/kit/kitLook.ts). */
-  const kit = createKit(view, (x, y) => area.heightAt(x, y), camera, area.roads);
+  const kit = createKit(view, view.surfaceAt ? (x, y) => view.surfaceAt!(x, y) : (x, y) => area.heightAt(x, y), camera, area.roads);
   /** The drop's ground field: how far it is shown (0 to 1) and when that was last moved, ms. */
   let fieldOn = 0, fieldAt = 0;
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */

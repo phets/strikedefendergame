@@ -20,7 +20,7 @@ const DOWNWIND = Math.atan2(WIND[1], WIND[0]);
 
 /** The wire: its height, m and px on the screen; its radius as a share of its height; the pennant's length and drop as
  * shares of the height. */
-const WIRE = { heightM: 26, px: 74, radius: 0.012, cloth: 0.5, drop: 0.3 } as const;
+const WIRE = { heightM: 26, px: 74, radius: 0.012, cloth: 0.56, drop: 0.36 } as const;
 /** Where the wire stands: on the road nearest the post's middle at least `fromM` and at most `toM` m from it (clear of
  * the mast and the roofs, so the chalk ring is seen), else `fallback` (m east, m north) off it. */
 const FOOT = { fromM: 28, toM: 110, fallback: [-22, -26] } as const;
@@ -52,7 +52,7 @@ export function createPennant(props: THREE.Group, heightAt: (x: number, y: numbe
   const along = positionLocal.x, phase = along.mul(5.5).sub(time.mul(3.1)), wave = sin(phase).add(sin(phase.mul(2.1).add(1.3)).mul(0.35)).mul(along);
   cloth.positionNode = positionLocal.add(vec3(along.mul(along).mul(-0.06), wave.mul(0.03).sub(along.mul(along).mul(0.08)), wave.mul(0.09)));
   // (Felt: the cloth's folds lit and shaded, a white stripe at the hoist, a little of its own light.)
-  cloth.colorNode = kept(mix(vec3(tint), vec3(0.92, 0.9, 0.84), step(uv().x, float(0.07))).mul(sin(phase.add(1.2)).mul(0.18).add(0.86)));
+  cloth.colorNode = kept(mix(vec3(tint).mul(vec3(0.55, 0.7, 0.55)), vec3(0.92, 0.9, 0.84), step(uv().x, float(0.07))).mul(sin(phase.add(1.2)).mul(0.18).add(0.86)));
   cloth.emissiveNode = kept(vec3(tint).mul(0.22));
   const flag = new THREE.Mesh(shape, cloth);
   for (const o of [wire, knob, flag]) { o.castShadow = true; root.add(o); }

@@ -63,6 +63,8 @@ async function shoot(look) {
       const ms = [];
       for (let k = 0; k < 40; k++) { ms.push(await page.evaluate(() => window.__strike.gpuMs?.() ?? null)); await page.waitForTimeout(60); }
       const got = ms.filter(v => typeof v === 'number');
+      console.log(`kitShots: ${look} string retrace ms ${await page.evaluate(() => globalThis.__kitRetraceMs ?? 'none')}`);
+      console.log(`kitShots: ${look} passes ${JSON.stringify(await page.evaluate(() => window.__strike.gpuPasses?.() ?? {}))}`);
       console.log(`kitShots: ${look} gpu ms mean ${(got.reduce((x, y) => x + y, 0) / Math.max(1, got.length)).toFixed(3)} max ${Math.max(...got).toFixed(3)} (${got.length})`);
     }
     await page.keyboard.press('Escape');
