@@ -39,6 +39,10 @@ export const LIGHT = { lift: 1.1, own: 0.2, shadow: 0.55 } as const;
 export const GEL = { ours: [0.25, 1, 0.3], theirs: [1, 0.3, 0.14] } as const;
 /** A thrown line: its core's half width, px, its glow's reach, px, and the colour fringe at the frame's corner, px. */
 const LINE = { core: 2.2, glowPx: 3.5, fringePx: 3 } as const;
+/** A thrown line's width, px: the front's zones' outlines', for a mark's stroke to match them (Ink.thrown). */
+export const THROWN_WIDTH = LINE.core * 2;
+/** Our gel as a mark's ink, "r,g,b" (the position's ring). */
+export const GEL_OURS_INK = GEL.ours.map(c => Math.round(c * 255)).join(',');
 
 /** A blank sheet's texel: lets the light through whole (red 0.8, times 1.25) and bends none (green, blue 0.5). */
 const CLEAR = [204, 128, 128, 255] as const;
@@ -100,8 +104,10 @@ function lineLight(off: F, blur: F): F {
 }
 
 /** A thrown line's light in colour `rgb`: `d` px from its middle (signed), `across` the way across it on the screen (a
- * unit vector), `blur` the lens's there: its red and blue parted along the frame's radius (the lens's fringe). */
-export function thrownLine(d: F, across: V2, blur: F, rgb: V3): V3 {
+ * unit vector), `blur` the lens's there: its red and blue parted along the frame's radius (the lens's fringe). Its core
+ * `half` px each side where given (a mark's thinner stroke: its ticks), else the front's outlines'. */
+export function thrownLine(d: F, across: V2, blur: F, rgb: V3, half?: F): V3 {
   const radial = screenUV.sub(0.5).mul(2), shift = dot(across, radial.normalize()).mul(radial.length().mul(LINE.fringePx));
-  return vec3(lineLight(abs(d.sub(shift)), blur).mul(rgb.x), lineLight(abs(d), blur).mul(rgb.y), lineLight(abs(d.add(shift)), blur).mul(rgb.z));
+  const lit = (off: F) => lineLight(half ? off.add(float(LINE.core).sub(half)).max(0) : off, blur);
+  return vec3(lit(abs(d.sub(shift))).mul(rgb.x), lit(abs(d)).mul(rgb.y), lit(abs(d.add(shift))).mul(rgb.z));
 }

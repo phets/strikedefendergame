@@ -19,6 +19,9 @@ const ROOF_REACH = 40;
 /** The tiles: the ground's, then the screen's. */
 const ALL_TILES = TILES * TILES * 2;
 
+/** How far past its width a thrown stroke's glow and fringe reach, px (Ink.thrown). */
+const THROWN_REACH = 8;
+
 /** A point, worked out in place. */
 const v = new THREE.Vector3();
 
@@ -44,7 +47,7 @@ export function binShapes(bins: Bins, shapes: readonly Shape[], camera: THREE.Pe
     if (s.space === 0) {
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, mpp = Math.max(0.05, v.set(cx, heightAt(cx, cy), -cy).distanceTo(camera.position) * metresPerPx);
       // (A roof's pixels find their tile by the ground behind them, along the ray: as far again as a tall house.)
-      const pad = ((s.ink.width ?? 0) / 2 + (s.ink.casing ?? 0) + 2 + (s.ink.glow ? (s.ink.width ?? 0) * 4 : 0)) * mpp * 3 + (s.ink.metres ?? 0) / 2 + (s.kind === KIND.roof ? ROOF_REACH : 0);
+      const pad = ((s.ink.width ?? 0) / 2 + (s.ink.casing ?? 0) + 2 + (s.ink.glow ? (s.ink.width ?? 0) * 4 : 0) + (s.ink.thrown ? THROWN_REACH : 0)) * mpp * 3 + (s.ink.metres ?? 0) / 2 + (s.kind === KIND.roof ? ROOF_REACH : 0);
       cover(bins, k, 0, (x0 - pad - box.x0) / tile, (y0 - pad - box.y0) / tile, (x1 + pad - box.x0) / tile, (y1 + pad - box.y0) / tile, TILES, TILES);
     } else {
       const pad = (s.ink.width ?? 0) / 2 + (s.ink.casing ?? 0) + 2 + (s.ink.glow ? (s.ink.width ?? 0) * 4 : 0);

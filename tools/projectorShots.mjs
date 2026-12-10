@@ -11,6 +11,7 @@
  * - `orders`: front-1, strikes ordered on the lead columns (the passes and orders on their way, the impact's areas);
  * - `drop`: the free battle, the C-130's drop drawn over a free roof (the drop's marks, the field, the edge band);
  * - `position`: the free battle, the position's marks near and from the play camera.
+ * - `objective`: front-1, the objective's ring from the play camera, close and closer (its ticks, its flag tag beside it).
  * - `loop`: front-1, close on the border with strikes ordered into it (their impact areas laid), frames for a looping GIF (`loop/NNN.png`).
  *
  *   node tools/projectorShots.mjs <out folder> <group> [at, s, default 70]
@@ -110,6 +111,9 @@ try {
   } else if (group === 'position') {
     await page.evaluate(() => window.__strike.lookAtPosition(300)); await wait(1500); await shot('close');
     await page.evaluate(c => window.__strike.lookFrom(c), play); await wait(1500); await shot('play');
+  } else if (group === 'objective') {
+    await shot('play');
+    for (const d of [420, 200]) { await page.evaluate(k => window.__strike.lookAtPosition(k), d); await wait(1500); await shot(`close${d}`); }
   } else if (group === 'loop') {
     // (The orders' group's view: strikes laid on the lead column over the front, their impact areas on the ground.)
     const laid = [];
