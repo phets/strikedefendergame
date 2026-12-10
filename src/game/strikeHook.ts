@@ -164,6 +164,13 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     lastShot: () => { const q = battle.unitShots[battle.unitShots.length - 1], u = q && battle.units.find(w => w.id === q.unit); return q && u ? { weapon: rowOf(table, u).shot, age: battle.time - q.t } : null; },
     halted: () => battle.vehicles.filter(v => v.hp > 0 && v.isHalted).length,
     onMap: () => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).length,
+    census() {
+      const ours = battle.front?.ours ?? [];
+      let wrecks = 0, onRoads = 0;
+      for (const v of battle.vehicles) { if (v.hp <= 0) wrecks++; else if (!v.at && v.along > 0) onRoads++; }
+      for (const t of ours) if (t.hp <= 0) wrecks++;
+      return { vehicles: battle.vehicles.length + ours.length, wrecks, onRoads, aircraft: battle.flights.length, teams: battle.units.length, bursts: battle.bursts.length };
+    },
     front: () => frontReportOf(battle),
     coveredAt: () => { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && !isPickable(battle, w)); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     strikeLead(template) {
