@@ -35,7 +35,7 @@ import type { mountStopwatch } from '../ui/stopwatch';
 import { threatSvg, TRAIL_S } from '../ui/threat';
 import type { createThreatSign } from '../ui/threatSign';
 import type { mountWaveSign } from '../ui/waveSign';
-import { columnAimOf, dropViewOf, guidedSidesOf, heldOf, pickUnitsOf, signThreatOf, strafeSidesOf, watchBox } from './aimView';
+import { columnAimOf, dropViewOf, guidedSidesOf, heldOf, pickUnitsOf, signThreatOf, strafeSidesOf, watchBox, lineUnitsNear } from './aimView';
 import { pickedAsset, type BattleCtx, type Ground } from './battleCtx';
 import type { BattleMemos } from './battleMemos';
 import { columnsOf } from './columns';
@@ -132,7 +132,9 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
         // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts;
         // in a meeting before its line forms, the enemy's column closing on ours, src/rules/frontMeet.ts. Ours waits for
         // the arrows' green: `closingCuesOf(battle, 'ours')`.)
-        mountColumnCues(view.marks, [...columnCuesOf(battle), ...closingCuesOf(battle, 'theirs')]);
+        // (No joining column's dashed arrow: the owner, 2026-12-10, "I don't want to see the red dashed arrow anymore".
+        // A pincer's and a counter-attack's arrows stay.)
+        mountColumnCues(view.marks, [...columnCuesOf(battle), ...closingCuesOf(battle, 'theirs')].filter(cue => cue.kind !== 'join'));
         // (The enemy's vehicles that gave up, cut off: a white cloth over each.)
         mountWhiteCloths(view.marks, battle.front?.gaveUp ?? [], area.heightAt, battle.time);
       }
@@ -147,6 +149,9 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       // vehicle, src/rules/armour.ts; a bomb's or a shell's: none.)
       const ahead = columnsOf(battle, table, aim?.inS ?? columns.inS());
       columns.draw(view.marks, context, ahead, aim && !drop && !picks ? { ...columnAimOf(aim), sides: strafeSidesOf(aim, ahead, battle, weapon()) } : null, inks, now);
+      // (Any other weapon in hand, the pointer over the map: a bullseye under each enemy vehicle standing in a front's
+      // line near the call, where it is now; its plate lit where the call would hit it.)
+      if (aim && !drop && !picks) { const line = lineUnitsNear(aim, battle, table, weapon()); mountPickMarks(view.marks, context, line.units, inks, line.sides); }
       if (picks && (aim || orders.picked().length)) mountPickMarks(view.marks, context, pickUnitsOf(battle, table, weapon()), inks, guidedSidesOf(aim, battle, weapon()));
       if (aim && drop) mountDropMarks(view.marks, context, dropViewOf(aim, weapon(), battle, table, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       // The drop's ground while the C-130 is picked: warm near a free roof (its teams' glide less the scatter), fading in.

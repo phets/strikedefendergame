@@ -28,6 +28,28 @@ export const pickUnitsOf = (s: Battle, b: Balance, w: WeaponSpec): PickUnit[] =>
   return { id: v.id, at: { x: p.x, y: p.y }, heading: p.heading, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null };
 });
 
+/** How near the call an enemy vehicle standing in a front's line gets its bullseye: within `lengths` of the call's
+ * length of its middle, and at least `least` m. */
+const LINE_NEAR = { lengths: 2, least: 300 } as const;
+
+/** The enemy's vehicles standing in a front's line near the call `aim` (not those on a road: their columns' ghosts mark
+ * them), each where it is now, for its bullseye (the owner, 2026-12-10: "whenever I have a weapon selected and my
+ * pointer is in the vicinity of units, I must see the bullseye icons"); with the weapon's hit a side (`w.direct` and the
+ * table's armour rule), where the call would hit each one under it. */
+export function lineUnitsNear(aim: Aim, s: Battle, b: Balance, w: WeaponSpec): { units: PickUnit[]; sides?: Map<string, HitSide> } {
+  const ca = columnAimOf(aim), reach = Math.max(LINE_NEAR.least, LINE_NEAR.lengths * ca.length), gaveUp = new Set((s.front?.gaveUp ?? []).map(g => g.id));
+  const armour = w.direct ? s.cfg.armour : undefined, from = comingFrom(aim.laid.heading), sides = armour ? new Map<string, HitSide>() : undefined, units: PickUnit[] = [];
+  for (const v of s.vehicles) {
+    if (!v.at || v.hp <= 0 || gaveUp.has(v.id)) continue;
+    const p = vehiclePlace(s, v);
+    if (Math.hypot(p.x - ca.centre.x, p.y - ca.centre.y) > reach) continue;
+    const aa = typeOf(b, v).aa;
+    units.push({ id: v.id, at: { x: p.x, y: p.y }, heading: p.heading, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null });
+    if (sides && armour && ca.inside(p)) sides.set(v.id, hitSideOf(p.heading, from, armour.frontDeg));
+  }
+  return { units, sides };
+}
+
 /** Whether `p` is inside the polygon `poly` (even-odd). */
 export function isInside(poly: readonly XY[], p: XY): boolean {
   let isIn = false;
