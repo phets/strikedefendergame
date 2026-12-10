@@ -37,7 +37,7 @@ interface Box { x0: number; y0: number; x1: number; y1: number }
 
 /** What the mock-up's page hook holds (window.__frontLook, the shot tool's): the look's letter, the looks' clock
  * (s; the wall clock when absent), and the battle's clock held (`freeze`) but for `steps` steps of the rules. */
-export interface FrontLookHook { look?: string; clock?: number; freeze?: boolean; steps?: number;
+interface FrontLookHook { look?: string; clock?: number; freeze?: boolean; steps?: number;
   /** The enemy columns' arrow cues left out (the looks' pictures: nothing chevron-shaped in them). */
   noCues?: boolean;
   /** The zones' fill's strength (look u; 1 when absent, 0 none). */

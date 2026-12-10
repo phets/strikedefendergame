@@ -25,7 +25,9 @@ type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 
 /** The profile's places across the strip, and the mask's and the noise's size a side. */
-export const FRONT_N = 2048, FRONT_MASK = 256, FRONT_NOISE = 256;
+export const FRONT_N = 2048, FRONT_MASK = 256;
+/** The noise's size a side. */
+const FRONT_NOISE = 256;
 
 /** The looks by their flag's letter (the shader's `look`). */
 export const FRONT_LOOKS = { a: 1, b: 2, c: 3, d: 4, e: 5, u: 6 } as const;
