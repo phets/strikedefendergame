@@ -41,12 +41,15 @@ interface FrontLookHook { look?: string; clock?: number; freeze?: boolean; steps
   /** The enemy columns' arrow cues left out (the looks' pictures: nothing chevron-shaped in them). */
   noCues?: boolean;
   /** The zones' fill's strength (look u; 1 when absent, 0 none). */
-  fill?: number }
+  fill?: number;
+  /** The movement's cue on the zones (look u): pulse, pressure, wake or creep; none when absent. */
+  cue?: string }
 
 /** The page's hook (made on first use), its look the address's `?frontlook=`. */
 export function frontLookHook(): FrontLookHook {
   const g = globalThis as { __frontLook?: FrontLookHook; location?: { search: string } };
-  g.__frontLook ??= { look: new URLSearchParams(g.location?.search ?? '').get('frontlook') ?? undefined };
+  const ask = new URLSearchParams(g.location?.search ?? '');
+  g.__frontLook ??= { look: ask.get('frontlook') ?? undefined, cue: ask.get('cue') ?? undefined };
   return g.__frontLook;
 }
 

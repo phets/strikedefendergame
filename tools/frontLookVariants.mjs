@@ -18,13 +18,21 @@ const out = process.argv[2];
 if (!out) throw new Error('frontLookVariants: node tools/frontLookVariants.mjs <out folder>');
 mkdirSync(out, { recursive: true });
 /** The looks: the flag's letter, its name, and how it shows movement (the sheet's caption). */
-const LOOKS = [
+const LINE_LOOKS = [
   ['a', 'pulse', 'Soft waves of light in the wash travel the way the line moves; a standing stretch is calm.'],
   ['b', 'pressure', "The pushing side's colour glows and bleeds across the line, breathing; standing is balanced."],
   ['c', 'wake', 'The line leaves fading ghosts where it stood 10, 20 and 30 s ago; gained ground light, lost ground red.'],
   ['d', 'teeth', 'Teeth on the line point at the enemy; rows of them march off it the way it moves, flat where pushed.'],
   ['e', 'creep', "A watercolour edge: wet tongues seep forward where we gain, the enemy's seep into ours where we lose."],
-].filter(l => !process.env.LOOKS || process.env.LOOKS.split(',').includes(l[0]));
+];
+/** The movement's cues on the units' zones (look u; SET=u): the file's name, the caption, the cue. */
+const ZONE_CUES = [
+  ['u', 'pulse', "Crests of light in the advancing side's ground lap at the shared border; calm where it stands.", 'pulse'],
+  ['u', 'pressure', "The advancing side's colour glows at the border and bleeds across it, breathing; its line the bolder.", 'pressure'],
+  ['u', 'wake', "The border's place of 15 s ago stays as a ghost; the ground between takes the gainer's colour.", 'wake'],
+  ['u', 'creep', "Wet tongues of the advancing side's colour seep across the border and dry.", 'creep'],
+];
+const LOOKS = (process.env.SET === 'u' ? ZONE_CUES : LINE_LOOKS).filter(l => !process.env.LOOKS || process.env.LOOKS.split(',').includes(l[process.env.SET === 'u' ? 1 : 0]));
 const FPS = 15, LOOP_S = 5, FRAMES = FPS * LOOP_S, LEAD = 8, W = 1600, H = 900;
 const { server, origin } = await startVite();
 const browser = await launchBrowser(AWAKE_FLAGS);
@@ -90,7 +98,7 @@ try {
       if (k === 5) await page.screenshot({ path: join(out, 'probe5.png') });
     }
   }
-  const setLook = (look, clock) => page.evaluate(([l, c]) => { window.__frontLook.look = l; window.__frontLook.clock = c; }, [look, clock]);
+  const setLook = (look, clock, cue) => page.evaluate(([l, c, k]) => { window.__frontLook.look = l; window.__frontLook.clock = c; window.__frontLook.cue = k; }, [look, clock, cue ?? null]);
   const lookAt = p => page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), p);
   // The stills: each look on the held state, the looks' clock at the same beat.
   // (Close on the line's biggest step: between the two stretches CLOSE_ON names.)
@@ -98,8 +106,8 @@ try {
   for (const [view, at] of [['still', opening], ['close', [bulgeMid.x + 20, bulgeMid.y, Number(process.env.CLOSE ?? 600)]]]) {
     await lookAt(at);
     await page.waitForTimeout(1200);
-    for (const [look, name] of LOOKS) {
-      await setLook(look, STILL_CLOCK);
+    for (const [look, name, , cue] of LOOKS) {
+      await setLook(look, STILL_CLOCK, cue);
       await frames(4);
       await page.screenshot({ path: join(out, `${look}-${name}-${view}.png`) });
     }
@@ -109,22 +117,22 @@ try {
     // between frames, each frame shot in every look.
     await lookAt(opening);
     await page.waitForTimeout(1200);
-    const shots = Object.fromEntries(LOOKS.map(l => [l[0], []]));
+    const shots = Object.fromEntries(LOOKS.map(l => [l[1], []]));
     let stepped = 0;
     for (let i = -LEAD; i < FRAMES; i++) {
       const due = Math.round(((i + LEAD + 1) * 50) / FPS);
       await page.evaluate(n => { window.__frontLook.steps = n; }, due - stepped);
       stepped = due;
       await page.waitForFunction(() => window.__frontLook.steps <= 0, null, { timeout: 60000, polling: 'raf' });
-      for (const [look] of LOOKS) {
-        await setLook(look, (i + FRAMES) / FPS);
+      for (const [look, name, , cue] of LOOKS) {
+        await setLook(look, (i + FRAMES) / FPS, cue);
         await frames(2);
-        shots[look].push(await page.screenshot({ type: 'jpeg', quality: 95 }));
+        shots[name].push(await page.screenshot({ type: 'jpeg', quality: 95 }));
       }
       if (i % 15 === 0) console.log(`frontLookVariants: frame ${i} of ${FRAMES}`);
     }
     for (const [look, name] of LOOKS) {
-      const small = await Promise.all(shots[look].map(b => sharp(b).resize(800).raw().toBuffer({ resolveWithObject: true })));
+      const small = await Promise.all(shots[name].map(b => sharp(b).resize(800).raw().toBuffer({ resolveWithObject: true })));
       const { width, height, channels } = small[0].info, loop = [];
       for (let j = 0; j < FRAMES; j++) {
         const now = small[j + LEAD].data, k = j - (FRAMES - LEAD);
