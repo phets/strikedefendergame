@@ -13,7 +13,8 @@ import { holdStill } from '../../src/render/core/stillMatrices';
 
 describe('landmark bakes', () => {
   it("name 3D Models' eleven bakes, every one in the assets the packer copies: every summit building its own collapse", () => {
-    const all = Object.values(LANDMARK_BAKES).flatMap(m => Object.values(m));
+    // (Each bake once: Geisa's church is its first table's and its big table's.)
+    const all = [...new Set(Object.values(LANDMARK_BAKES).flatMap(m => Object.values(m)))];
     expect(all.sort()).toEqual(['andreasberg-church', 'brocken-gru', 'brocken-hvamast', 'brocken-moschee', 'brocken-newtower', 'brocken-oldtower', 'brocken-post', 'brocken-station', 'brocken-weather', 'brocken-wolkenhaeuschen', 'geisa-church']);
     for (const bake of all) for (const v of ['a', 'b', 'c']) expect(existsSync(`assets/destruction/house-collapse/landmarks/${bake}/collapse_${v}.glb`)).toBe(true);
     // (The summit's model's every building, its gate and wall apart, falls in its own collapse: none left to sink.)
