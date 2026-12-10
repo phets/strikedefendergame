@@ -2,22 +2,20 @@
  * The enemy columns' marks drawn in the 3D world (a video game): what the convoy's chevrons and the lead marks drew
  * over the picture, as the world's marks (src/render/marks).
  *
- * - **Not drawing:** three short chevrons at each column's head, along its road (a direction, never a distance; static);
- *   a small stop square at a stopped column's head; fewer, then none, when the column is a few px long on the screen.
+ * - **Not drawing:** a small stop square at a stopped column's head; no chevrons on the road (the owner, 2026-12-10).
  * - **Drawing** (an asset picked and the pointer over the map, pressed or not): for each column whose head will be near
  *   the pattern, the time strip on its road from its tail now to its head's place at T (the rules' forecast,
- *   src/game/columns.ts), thin and quiet, the path to the ghosts; the chevrons run out along it and flow to the head's
- *   ghost; at each vehicle's place at T its ghost, a bullseye painted flat on the ground (the owner's mock-up of
+ *   src/game/columns.ts), thin and quiet, the path to the ghosts; at each vehicle's place at T its ghost, a bullseye painted flat on the ground (the owner's mock-up of
  *   2026-12-08, in place of a side-on silhouette standing up): a border ring in its threat's colour (armour red, AAA
  *   amber, SAM violet, as on the shelf), white, a dark ring, white, a centre in the border's colour, a white dot; over
  *   the call's pattern (drawn in the world before it: src/ui/callMarks.ts), at full strength and popping when the
  *   pattern will hit it there, a little quieter when not; ghosts closer than their width merge into one with a
  *   count; the head's ghost carries the column's count; a column that stops before T ends at a bar across its road.
- *   Columns far from the pattern keep their chevrons only, dimmed. A weapon that picks a unit (guided) draws none of
+ *   Columns far from the pattern keep only a stopped one's square, dimmed. A weapon that picks a unit (guided) draws none of
  *   this: its bullseyes lie under the units where they are now (src/ui/pickMarks.ts). A call that hits from a side (a
  *   gun's: `ColumnAim.sides`) puts the steel plate on each ghost's front and lights the ghosts it would hit, green
  *   for a side hit, grey for a front hit (src/ui/bullseyePlate.ts).
- * - After the release the strips stay 0.4 s and fade over 0.3 s; the chevrons slide back.
+ * - After the release the strips stay 0.4 s and fade over 0.3 s.
  *
  * @module
  */
@@ -40,7 +38,16 @@ interface ColumnContext {
  * (m), and T, its seconds to impact; and, for a weapon whose hit has a side (a gun, a missile), `sides`: where it
  * would hit each vehicle it would hit, by the vehicle's id (the rules' answer, src/rules/armour.ts plannedSidesOf,
  * never the marks'; empty: a call that hits none yet). */
-export interface ColumnAim { inside(p: XY): boolean; centre: XY; length: number; inS: number; sides?: ReadonlyMap<string, HitSide> }
+export interface ColumnAim { inside(p: XY): boolean; centre: XY; length: number; inS: number; sides?: ReadonlyMap<string, HitSide>;
+  /** How far `p` is outside the call's impact zone, m (0 inside). */
+  distance?(p: XY): number }
+
+/** Whether a bullseye `px` wide on the screen at `at` (`mpp` m a px there) shows for the call `aim` (the owner,
+ * 2026-12-10: "a unit's bullseye icon is displayed only when the unit or its bullseye are within a bullseye icon's
+ * diameter from the edge of the currently drawn impact zone"): the bullseye's nearest point within one diameter of
+ * the zone, so its centre within one and a half. */
+export const isBullseyeShown = (aim: Pick<ColumnAim, 'distance'>, at: XY, px: number, mpp: number): boolean =>
+  !aim.distance || aim.distance(at) <= 1.5 * px * mpp;
 
 /** The colours: the enemy's, a gun's, a missile's, and the bullseye's two lights, a side hit's and a front hit's
  * ("r,g,b"). */
@@ -124,7 +131,7 @@ export function createColumnMarker() {
       for (const column of columns) {
         const ink = inkOf(column.vehicles[0]!, inks), near = shown && strength > 0 && isNear(column, shown);
         if (near) drawn(layer, c, column, shown, ink, inks, { out: easeOutCubic(out), strength, now, inside });
-        else chevrons(layer, c, column, ink, shown && strength > 0 ? NEAR.dim : 1);
+        else stopSquare(layer, c, column, ink, shown && strength > 0 ? NEAR.dim : 1);
       }
     },
   };
@@ -143,27 +150,18 @@ function isNear(column: Column, aim: ColumnAim): boolean {
   return Math.hypot(head.x - aim.centre.x, head.y - aim.centre.y) <= Math.max(NEAR.least, NEAR.lengths * aim.length);
 }
 
-/** The chevrons off the draw: three at the head, along its road, a fixed size on the screen (fewer when the column is
- * short on the screen); a stop square for a stopped column. */
-function chevrons(layer: MarkLayer, c: ColumnContext, column: Column, rgb: string, alpha: number): void {
-  const head = column.vehicles[0]!, tail = column.vehicles[column.vehicles.length - 1]!, p = column.at(head.along), mpp = c.metresPerPx(lift(c, p));
-  if (column.isStopped) { layer.screen.rect({ x: 0, y: 0 }, { x: 4, y: 4 }, 1, { rgb, alpha, casing: 1, under: 0.8 }, layer.anchorAt({ ...lift(c, p), z: c.heightAt(p.x, p.y) + 3 })); return; }
-  const long = Math.max(head.along - tail.along, 8) / mpp, n = long < CHEVRON.none ? 0 : long < CHEVRON.few ? 2 : CHEVRON.count;
-  for (let k = 0; k < n; k++) chevron(layer, column, head.along + (CHEVRON.from + k * (CHEVRON.px + CHEVRON.gap) + CHEVRON.px / 2) * mpp, CHEVRON.px * mpp, { rgb, alpha });
-}
-
-/** A chevron on the road `d` m along it, `size` m long, pointing the way the road runs. */
-function chevron(layer: MarkLayer, column: Column, d: number, size: number, ink: { rgb: string; alpha: number; keep?: boolean }): void {
-  // (Pointing the way the column drives: forward along its route, a narrow V so its way reads at a glance.)
-  const p = column.at(Math.min(column.length, d)), f = ahead(p.heading), n = { x: -f.y, y: f.x }, h = size / 2;
-  const tip = { x: p.x + f.x * h, y: p.y + f.y * h }, arm = (s: number): Pt => ({ x: p.x - f.x * h + n.x * h * 0.75 * s, y: p.y - f.y * h + n.y * h * 0.75 * s });
-  layer.ground.polyline([arm(1), tip, arm(-1)], { ...ink, width: 2.2, casing: 1, under: 0.6 });
+/** Off the draw: a small stop square at a stopped column's head; nothing for a moving one (no chevrons on the road: the
+ * owner, 2026-12-10, "I don't want to see these red chevrons anymore"). */
+function stopSquare(layer: MarkLayer, c: ColumnContext, column: Column, rgb: string, alpha: number): void {
+  if (!column.isStopped) return;
+  const p = column.at(column.vehicles[0]!.along);
+  layer.screen.rect({ x: 0, y: 0 }, { x: 4, y: 4 }, 1, { rgb, alpha, casing: 1, under: 0.8 }, layer.anchorAt({ ...lift(c, p), z: c.heightAt(p.x, p.y) + 3 }));
 }
 
 /** What moves while drawing: the slide (0 to 1), the strength, the page's clock (ms), when each ghost came under. */
 interface Motion { out: number; strength: number; now: number; inside: Map<string, number> }
 
-/** A column near the call while drawing: its strip, its flowing chevrons, its ghosts. */
+/** A column near the call while drawing: its strip and its ghosts. */
 function drawn(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnAim, rgb: string, inks: ColumnInks, m: Motion): void {
   const head = column.vehicles[0]!, tail = column.vehicles[column.vehicles.length - 1]!, p = column.at(head.along), mpp = c.metresPerPx(lift(c, p));
   // The strip: the road from the tail now to the head at T, sampled every few px.
@@ -172,9 +170,6 @@ function drawn(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnAi
     const step = Math.max(4, 6 * mpp), n = Math.min(64, Math.ceil((to - from) / step)), pts = Array.from({ length: n + 1 }, (_, k) => column.at(from + ((to - from) * k) / n));
     layer.ground.polyline(pts, { rgb, keep: true, alpha: STRIP.from * m.strength, fadeTo: STRIP.to * m.strength, metres: STRIP.metres, width: STRIP.px, casing: 1, under: 0.5 * m.strength });
   }
-  // The chevrons: flowing from the head now to its ghost, a spacing every CHEVRON.flowS s, at least two.
-  const span = to - head.along, every = Math.min(CHEVRON.every * mpp, span / 2), phase = (m.now / 1000 / CHEVRON.flowS) % 1;
-  if (span > 1) for (let d = head.along + every * phase; d < to - every * 0.5; d += every) chevron(layer, column, d, CHEVRON.px * mpp, { rgb, alpha: m.strength, keep: true });
   if (m.out >= 1) ghosts(layer, c, column, aim, inks, m);
 }
 
@@ -189,7 +184,7 @@ function ghosts(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnA
   const px = bullseyePx(c.view().h), merged: Ghost[] = [];
   for (const v of column.vehicles) {
     const at = column.at(v.thenAlong), q = c.project(lift(c, at));
-    if (!q.isVisible) continue;
+    if (!q.isVisible || !isBullseyeShown(aim, at, px, c.metresPerPx(lift(c, at)))) continue;
     const g = merged[merged.length - 1];
     const hit = aim.sides?.get(v.id) ?? null;
     if (g && Math.hypot(q.x - g.px.x, q.y - g.px.y) < GHOST.merge * px) { g.vehicles.push(v); g.under += aim.inside(at) ? 1 : 0; if (g.plate) g.plate.hit ??= hit; continue; }

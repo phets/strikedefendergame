@@ -16,7 +16,7 @@
  *
  * @module
  */
-import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
+import type { MarkLayer, Pt } from '../render/marks/markLayer';
 import { appearedShare, type MarkStyle } from './marks';
 import type { EnemyGroup } from './threat';
 import type { XY } from '../rules/pattern';
@@ -46,27 +46,19 @@ export function mountGroupMarks(layer: MarkLayer, c: GroupContext, groups: reado
 
 /** One group's band and diamond. */
 function groupMark(layer: MarkLayer, c: GroupContext, g: EnemyGroup, m: MarkStyle, picks: boolean, isDrawing: boolean, now: number): void {
-  const e = m.enemy, mid = { x: g.at.x, y: g.at.y, z: c.heightAt(g.at.x, g.at.y) + 1 }, q = c.project(mid);
+  const mid = { x: g.at.x, y: g.at.y, z: c.heightAt(g.at.x, g.at.y) + 1 }, q = c.project(mid);
   if (!q.isVisible || g.path.length < 2) return;
   const a = appearedShare(m, `group ${g.id}`, now), mpp = c.metresPerPx(mid), half = Math.max(GROUP.bandM, GROUP.bandPx * mpp);
-  const { left, right, edge } = bandOf(g.path, half), n = left.length;
-  const glow = m.glow > 0 ? 1 : 0, line: Ink = { rgb: e.rgb, alpha: e.bandAlpha * a, width: e.bandWidth, casing: m.casing, under: e.bandUnder, glow, whole: true, keep: true };
+  const { left, right } = bandOf(g.path, half), n = left.length;
+  // No band's outline or fill (the owner, 2026-12-10: "the outline of incoming columns must be removed"); only where
+  // the weapon in hand picks one vehicle, its stretches under forest hatched (a call there is refused: the rule's cue).
   const isHid = (k: number) => picks && !!g.covered?.[k] && !!g.covered[k + 1];
-  // The fill under all of it: the strip between the edges, then the two round ends.
-  layer.ground.fill([...stripOf(left, right, 0, n - 1), ...fanOf(edge.slice(n - 1, n + 4)), ...fanOf([...edge.slice(2 * n + 2), edge[0]!])], { rgb: e.rgb, alpha: e.bandFill * a, whole: true, keep: true });
-  // Its edges by runs of road points all open or all under forest: under forest hatched, its edges dashed.
   for (let i = 0; i < n - 1;) {
     let j = i + 1;
     while (j < n - 1 && isHid(j) === isHid(i)) j++;
-    const hid = isHid(i), pen = hid ? { ...line, dash: COVER.dash } : line;
-    if (hid) layer.ground.fill(stripOf(left, right, i, j), { rgb: COVER.hatch, alpha: COVER.alpha * a, hatch: { spacing: COVER.spacing, width: COVER.width, slant: COVER.slant }, whole: true, keep: true });
-    layer.ground.polyline(left.slice(i, j + 1), pen);
-    layer.ground.polyline(right.slice(i, j + 1), pen);
+    if (isHid(i)) layer.ground.fill(stripOf(left, right, i, j), { rgb: COVER.hatch, alpha: COVER.alpha * a, hatch: { spacing: COVER.spacing, width: COVER.width, slant: COVER.slant }, whole: true, keep: true });
     i = j;
   }
-  // Its two round ends, always solid.
-  layer.ground.polyline(edge.slice(n - 1, n + 4), line);
-  layer.ground.polyline([...edge.slice(2 * n + 2), edge[0]!], line);
   if (!isDrawing) diamond(layer, q, half / mpp, String(g.count), m, a);
 }
 
@@ -99,9 +91,3 @@ function stripOf(left: readonly Pt[], right: readonly Pt[], i: number, j: number
   return t;
 }
 
-/** The triangles of the convex fan through `pts` (a round end: its first and last points the band's corners). */
-function fanOf(pts: readonly Pt[]): Pt[] {
-  const t: Pt[] = [];
-  for (let k = 2; k < pts.length; k++) t.push(pts[0]!, pts[k - 1]!, pts[k]!);
-  return t;
-}

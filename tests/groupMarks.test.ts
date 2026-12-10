@@ -24,20 +24,15 @@ const FOREST = [false, false, true, true, true, false, false];
 const of = (drawn: Drawn[], space: Drawn['space'], kind: string) => drawn.filter(d => d.space === space && d.kind === kind);
 
 describe('a group in the world', () => {
-  it('lays its band whole on the ground: a fill under all of it, its edges and round ends solid', () => {
+  it('draws no band on the ground: no outline, no fill (the owner, 2026-12-10)', () => {
     const { layer, drawn } = markRecorder();
     settled(() => { layer.begin(); mountGroupMarks(layer, view, [group()], CONSOLE, false, false); });
-    const fills = of(drawn, 'ground', 'fill'), lines = of(drawn, 'ground', 'polyline');
-    expect(fills).toHaveLength(1);
-    // (Six quads of two triangles, and two round ends of three.)
-    expect((fills[0]!.args[0] as unknown[]).length).toBe(3 * (6 * 2 + 3 + 3));
-    expect(fills[0]!.ink).toMatchObject({ rgb: CONSOLE.enemy.rgb, alpha: CONSOLE.enemy.bandFill, whole: true });
-    expect(lines).toHaveLength(4);
-    expect(lines.every(d => d.ink.whole && !d.ink.dash && d.ink.width === CONSOLE.enemy.bandWidth)).toBe(true);
+    expect(of(drawn, 'ground', 'fill')).toHaveLength(0);
+    expect(of(drawn, 'ground', 'polyline')).toHaveLength(0);
     expect(numbersOf(drawn).every(Number.isFinite)).toBe(true);
   });
 
-  it('hatches and dashes its stretch under forest only while the weapon picks a vehicle', () => {
+  it('hatches its stretch under forest only while the weapon picks a vehicle, with no edges', () => {
     const picked = markRecorder(), area = markRecorder();
     settled(() => { picked.layer.begin(); mountGroupMarks(picked.layer, view, [group(FOREST)], CONSOLE, true, false); });
     settled(() => { area.layer.begin(); mountGroupMarks(area.layer, view, [group(FOREST)], CONSOLE, false, false); });
@@ -46,9 +41,7 @@ describe('a group in the world', () => {
     // (Road points 2 to 4 under forest: the two quads between them.)
     expect((hatched[0]!.args[0] as unknown[]).length).toBe(3 * 2 * 2);
     expect(hatched[0]!.ink).toMatchObject({ rgb: '185,185,180', hatch: { spacing: 8, width: 2.4, slant: 35 }, whole: true });
-    const dashed = of(picked.drawn, 'ground', 'polyline').filter(d => d.ink.dash);
-    expect(dashed).toHaveLength(2);
-    expect(dashed.every(d => (d.args[0] as unknown[]).length === 3 && d.ink.dash![0] === 8 && d.ink.dash![1] === 6)).toBe(true);
+    expect(of(picked.drawn, 'ground', 'polyline')).toHaveLength(0);
     expect(of(area.drawn, 'ground', 'fill').filter(d => d.ink.hatch)).toHaveLength(0);
     expect(of(area.drawn, 'ground', 'polyline').filter(d => d.ink.dash)).toHaveLength(0);
   });

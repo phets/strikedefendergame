@@ -9,7 +9,6 @@
  *   as a wave is announced and folds down as it comes in.
  * - **the early call:** while the next wave may be called early (the rules' `canCall`), the strip is gold; the pointer
  *   over it shows the bonus the call pays; a press calls the wave (paused too).
- * - **on the road:** red chevrons painted on the ground from the entry inward, flowing the way the column will come.
  * - **off the screen:** the same face on a plate held inside the screen's edge in the overlay, a red arrow beside it
  *   pointing to the entry.
  *
@@ -51,8 +50,6 @@ const SIGN = { px: 150, post: 0.55, lean: 0.45, beside: 0.7, clearM: 30, behind:
 const STEEL = { plate: 0x34362e } as const;
 /** The plate's steel as the print's ground (linear). */
 const PLATE_RGB = (() => { const c = new THREE.Color(STEEL.plate); return vec3(c.r, c.g, c.b); })();
-/** The chevrons' red. */
-const CHEVRON = { rgb: '208,58,42' } as const;
 /** The pause's drain pushed back on the plate (the marks' `keep`, markNode.ts undrainSat and undrainGain): the gold
  * strip holds its gold while paused, when an early call is planned. */
 const UNDRAIN = { sat: uniform(1), gain: uniform(1) };
@@ -125,8 +122,8 @@ export function mountWaveSign(parts: SignParts, props: THREE.Group, overlay: { s
   /** The edge plate's view and its metres a pixel (filled each frame). */
   const edgeView = { w: 0, h: 0 }, edgeK = { kx: 0, ky: 0 };
   return {
-    /** The sign for this frame: `wave` (null: none announced), at the page's clock `now`, s; its chevrons on `marks`. */
-    update(c: WaveSignContext, wave: WaveSignView | null, now: number, marks?: MarkLayer, undrain?: { sat: number; gain: number }): void {
+    /** The sign for this frame: `wave` (null: none announced), at the page's clock `now`, s (`_marks`: no longer drawn on: the road's chevrons are gone). */
+    update(c: WaveSignContext, wave: WaveSignView | null, now: number, _marks?: MarkLayer, undrain?: { sat: number; gain: number }): void {
       const dt = Math.min(0.1, now - (last || now));
       last = now;
       UNDRAIN.sat.value = undrain?.sat ?? 1; UNDRAIN.gain.value = undrain?.gain ?? 1;
@@ -141,7 +138,7 @@ export function mountWaveSign(parts: SignParts, props: THREE.Group, overlay: { s
       printFace(board, rowsOf(countsOf(wave.mix, kinds)), inS, { canCall: wave.canCall, bonus: wave.callBonus, isHover: strip.isHover() }, beat, pulse);
       const { w: vw, h: vh } = c.view(), z = c.heightAt(wave.at.x, wave.at.y), at = c.project({ x: wave.at.x, y: wave.at.y, z }), m = SIGN.margin * 3;
       const isOn = at.isVisible && at.x >= m && at.x <= vw - m && at.y >= m && at.y <= vh - m;
-      if (isOn) poseSign(c, wave, z, vh, now, marks);
+      if (isOn) poseSign(c, wave, z, vh);
       else if (overlay) {
         root.visible = false;
         const e = edgeOf(at, vw, vh);
@@ -162,9 +159,8 @@ export function mountWaveSign(parts: SignParts, props: THREE.Group, overlay: { s
   };
 
   /** The sign stood by the entry, on the ground (`z` its height there; the view `vh` px high): its side held on the
-   * screen, swung up from lying flat as it shows, its chevrons on `marks`, the strip's press over it while the call is
-   * open. */
-  function poseSign(c: WaveSignContext, wave: WaveSignView, z: number, vh: number, now: number, marks?: MarkLayer): void {
+   * screen, swung up from lying flat as it shows, the strip's press over it while the call is open. */
+  function poseSign(c: WaveSignContext, wave: WaveSignView, z: number, vh: number): void {
     // Its side held on the screen: the metres a pixel covers at the entry, times the pixels.
     const side = SIGN.px * (vh / 1080) * c.metresPerPx({ ...wave.at, z }), d = wave.along, across = { x: d.y, y: -d.x };
     const x = wave.at.x + across.x * (side * SIGN.beside + SIGN.clearM) - d.x * side * SIGN.behind, y = wave.at.y + across.y * (side * SIGN.beside + SIGN.clearM) - d.y * side * SIGN.behind;
@@ -173,8 +169,6 @@ export function mountWaveSign(parts: SignParts, props: THREE.Group, overlay: { s
     const e = smoothstep(up);
     swing.rotation.x = -SIGN.lean - (1 - e) * (Math.PI / 2 - SIGN.lean);
     root.updateMatrixWorld(true);
-    // (The chevrons fold out with the plate: the columns' own chevrons take over at the head once it is on the road.)
-    if (marks) chevrons(marks, wave, now, side, e);
     if (wave.canCall && up === 1) place(button, c, plate);
   }
 
@@ -230,14 +224,3 @@ function placeOnEdge(b: HTMLElement, e: { x: number; y: number; side: number }):
   Object.assign(b.style, { display: 'block', left: `${e.x + (s.x0 - 0.5) * e.side}px`, top: `${e.y + (s.y0 - 0.5) * e.side}px`, width: `${(s.x1 - s.x0) * e.side}px`, height: `${(s.y1 - s.y0) * e.side}px` });
 }
 
-/** The road's chevrons on `marks`' ground from the entry inward, `side` m (the plate's) setting their size, flowing;
- * `shown` (0 to 1) their strength as the plate swings up or folds. The columns' chevrons' shape (src/ui/columnMarks.ts):
- * a narrow V pointing the way the road runs. */
-function chevrons(marks: MarkLayer, wave: WaveSignView, now: number, side: number, shown: number): void {
-  const w = side * (SIGN.chevronPx / SIGN.px), gap = w * SIGN.spacing, d = wave.along, across = { x: d.y, y: -d.x }, flow = (now * SIGN.flow) % 1, h = w / 2;
-  for (let k = 0; k < SIGN.chevrons; k++) {
-    const s = (k + flow) * gap, fade = Math.sin(Math.PI * Math.min(1, (k + flow) / SIGN.chevrons));
-    const pt = (a: number, b: number) => ({ x: wave.at.x + d.x * (s + a) + across.x * b, y: wave.at.y + d.y * (s + a) + across.y * b });
-    marks.ground.polyline([pt(-h, h * 0.75), pt(h, 0), pt(-h, -h * 0.75)], { rgb: CHEVRON.rgb, alpha: 0.95 * fade * shown, width: 3.2, casing: 1, under: 0.6 });
-  }
-}
