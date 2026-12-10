@@ -25,7 +25,6 @@ import { ANCHORS, FIELD, HEIGHTS, KIND, LIST_ROW, LIST_ROWS, SHAPE_ROW, SHAPE_RO
 import type { Ink, MarkGpu, Pt, Shape } from './markTypes';
 import { listEntriesUsed, send } from './markUpload';
 import { pickShape } from './markPick';
-import type { PatchBox } from '../../area/patchBox';
 
 export { FIELD, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES } from './markLayout';
 export type { Ink, MarkGpu, Pt } from './markTypes';
@@ -91,7 +90,7 @@ function curve(a: Pt, via: Pt, b: Pt): number[] {
 
 /** The field over `box` (FIELD a side, rows from y0): 255 within `reach` m of a point, 0 past `reach` + `soft`, eased
  * between (each point stamps only the texels it reaches). */
-export function fillField(data: Uint8Array, box: PatchBox, points: readonly Pt[], reach: number, soft: number): void {
+export function fillField(data: Uint8Array, box: { x0: number; y0: number; size: number }, points: readonly Pt[], reach: number, soft: number): void {
   data.fill(0);
   const cell = box.size / FIELD, far = reach + soft;
   for (const p of points) {
@@ -129,7 +128,7 @@ function floatTexture(w: number, h: number, channels: 1 | 4): THREE.DataTexture 
 }
 
 /** The layer over `box` (the area's metres round the patch: its ground tiles and heights), its text from `atlas`. */
-export function markLayer(box: PatchBox, atlas: Atlas = sharedAtlas()): MarkLayer {
+export function markLayer(box: { x0: number; y0: number; size: number }, atlas: Atlas = sharedAtlas()): MarkLayer {
   const gpu: MarkGpu = {
     shapes: floatTexture(SHAPE_ROW * TEXELS, SHAPE_ROWS, 4), heads: floatTexture(TILES * 2, TILES, 4), list: floatTexture(LIST_ROW, LIST_ROWS, 1),
     anchors: floatTexture(ANCHORS, 1, 4), box, atlas: atlas.texture,

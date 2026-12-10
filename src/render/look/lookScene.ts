@@ -48,6 +48,7 @@ import { woodsPart } from './world/woodsPart';
 import { farPart } from './world/farPart';
 import { villagePart } from './world/villagePart';
 import { nearPart, tanksPart, tracksPart } from './world/minorParts';
+import type { PatchBox } from '../../area/patchBox';
 
 /** Geisa's middle in the area's frame, m (50.7155 N, 9.9524 E): its patch's middle (the look pages' views are set
  * round it). */
@@ -174,6 +175,13 @@ interface LookScene {
 /** How far round the patch the marks are drawn, m. */
 const MARK_MARGIN = 2000;
 
+/** The marks' square (src/render/marks: its grids are square): round the patch's middle, the patch's longer side and
+ * MARK_MARGIN beyond it each way. */
+function marksSquare(box: PatchBox): { x0: number; y0: number; size: number } {
+  const size = Math.max(box.w, box.h) + 2 * MARK_MARGIN;
+  return { x0: box.x0 + box.w / 2 - size / 2, y0: box.y0 + box.h / 2 - size / 2, size };
+}
+
 /** The look's scene for step `s`, drawn by `renderer` (WebGPU, its KTX2 loader made). */
 export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchStep): Promise<LookScene> {
   const at = s.place ?? DEFAULT_PLACE, urls = patchUrls(at);
@@ -231,7 +239,7 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
   const world: WorldState = { scorch: null, village: noVillage(), houseMats: [] };
   const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 50) };
   // The marks in the world (src/render/marks), over the patch and MARK_MARGIN round it, laid on by the day's chain.
-  const marks = s.day ? { layer: markLayer({ x0: p.box.x0 - MARK_MARGIN, y0: p.box.y0 - MARK_MARGIN, w: p.box.w + 2 * MARK_MARGIN, h: p.box.h + 2 * MARK_MARGIN }), u: markUniforms() } : undefined;
+  const marks = s.day ? { layer: markLayer(marksSquare(p.box)), u: markUniforms() } : undefined;
   // (?marksWorld=0 to 1: how far the marks are matched to the world; ?marksFaint: a hidden mark's strength.)
   // (The marks' text from the faces' atlas, drawn as the fonts arrive: text waits for it, nothing else does.)
   if (marks) void loadFaces();

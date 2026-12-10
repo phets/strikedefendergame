@@ -70,7 +70,7 @@ export function landmarksOver(offsets: readonly number[], ring: Float32Array, ke
     let x = 0, y = 0;
     const a = 2 * offsets[k]!, b = 2 * offsets[k + 1]!, n = (b - a) / 2;
     for (let i = a; i < b; i += 2) { x += ring[i]! / n; y += ring[i + 1]! / n; }
-    if (x < box.x0 || y < box.y0 || x > box.x0 + box.size || y > box.y0 + box.size) continue;
+    if (x < box.x0 || y < box.y0 || x > box.x0 + box.w || y > box.y0 + box.h) continue;
     let best: { name: string; d: number } | null = null;
     for (const q of spots) { const d = Math.hypot(q.x - x, q.y - y); if (d < NEAR && (!best || d < best.d)) best = { name: q.name, d }; }
     if (best) out.set(k, best.name);

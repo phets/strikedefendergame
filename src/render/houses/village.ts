@@ -50,7 +50,7 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
     for (let j = 0; j < ring.length; j += 2) { cx += ring[j]!; cy += ring[j + 1]!; }
     cx /= ring.length / 2;
     cy /= ring.length / 2;
-    if (cx < box.x0 || cy < box.y0 || cx >= box.x0 + box.size || cy >= box.y0 + box.size) continue;
+    if (cx < box.x0 || cy < box.y0 || cx >= box.x0 + box.w || cy >= box.y0 + box.h) continue;
     if (mark && Math.hypot(cx - mark.x, cy - mark.y) < mark.clear) continue;
     // The drawn ground under the outline (its corners, its edges' middles and its middle), and the old town's reach.
     let min = Infinity, max = -Infinity;
@@ -146,7 +146,7 @@ export function footprintsAround(bin: Float32Array, json: { offsets: number[]; b
     for (let j = 0; j < ring.length; j += 2) { cx += ring[j]!; cy += ring[j + 1]!; const g = groundAt(ring[j]!, ring[j + 1]!); min = Math.min(min, g); max = Math.max(max, g); }
     cx /= ring.length / 2;
     cy /= ring.length / 2;
-    if (Math.hypot(cx - at.x, cy - at.y) > at.reach || (cx >= box.x0 && cy >= box.y0 && cx < box.x0 + box.size && cy < box.y0 + box.size)) continue;
+    if (Math.hypot(cx - at.x, cy - at.y) > at.reach || (cx >= box.x0 && cy >= box.y0 && cx < box.x0 + box.w && cy < box.y0 + box.h)) continue;
     out.push({ ring, base: json.base[k]!, top: json.top[k]!, ground: { min, max } });
   }
   return out;

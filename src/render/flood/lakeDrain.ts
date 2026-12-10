@@ -42,7 +42,7 @@ interface LakeGrid { x0: number; y0: number; cell: number; across: number; up: n
 /** The lake within `box` at `level` (m NN): each `cell`-m cell whose ground is the lake's water (`isLake`, its drawn
  * height within half a metre of the level), with its distance to the nearest cell that is not (a chamfer pass). */
 function lakeGrid(box: PatchBox, level: number, heightAt: HeightFn, isLake: (x: number, y: number) => boolean, cell = CELL): LakeGrid {
-  const across = Math.floor(box.size / cell), up = across, shore = new Float32Array(across * up), big = 1e9;
+  const across = Math.floor(box.w / cell), up = Math.floor(box.h / cell), shore = new Float32Array(across * up), big = 1e9;
   for (let j = 0; j < up; j++) for (let i = 0; i < across; i++) {
     const x = box.x0 + (i + 0.5) * cell, y = box.y0 + (j + 0.5) * cell;
     shore[j * across + i] = isLake(x, y) && Math.abs(heightAt(x, y) - level) < 0.5 ? big : 0;

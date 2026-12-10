@@ -26,7 +26,7 @@ interface NetRoad { cls?: string; surface?: string; pts: [number, number][] }
 /** The tracks of `roads` inside `box`, on the drawn ground `surfaceAt`. */
 export function createTracks(roads: readonly NetRoad[], box: PatchBox, surfaceAt: (x: number, y: number) => number): THREE.Mesh {
   const pos: number[] = [], across: number[] = [], paved: number[] = [], index: number[] = [];
-  const inside = (x: number, y: number) => x > box.x0 + 1 && y > box.y0 + 1 && x < box.x0 + box.size - 1 && y < box.y0 + box.size - 1;
+  const inside = (x: number, y: number) => x > box.x0 + 1 && y > box.y0 + 1 && x < box.x0 + box.w - 1 && y < box.y0 + box.h - 1;
   for (const r of roads) {
     if (r.cls !== 'track') continue;
     const band = r.surface === 'paved' ? SLAB : RUT, isPaved = r.surface === 'paved' ? 1 : 0;

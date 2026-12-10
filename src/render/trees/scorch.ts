@@ -24,20 +24,21 @@ export const SCORCH = { cell: 4, reach: 1.4, middle: 0.85, nearWoods: 20 } as co
 /** A landed burst as the field reads it: where (m, the area's frame) and its radius (m). */
 interface Scorched { x: number; y: number; radius: number }
 
-/** The field over `box` (corner and size, m): its bytes (rows south to north) and side, in texels. */
-interface ScorchField { data: Uint8Array; n: number; box: PatchBox }
+/** The field over `box` (corner, width and height, m): its bytes (rows south to north), its texels a row (`n`) and its
+ * rows (`ny`). */
+interface ScorchField { data: Uint8Array; n: number; ny: number; box: PatchBox }
 
 /** An empty field over `box`. */
 export function createScorchField(box: PatchBox): ScorchField {
-  const n = Math.max(1, Math.ceil(box.size / SCORCH.cell));
-  return { data: new Uint8Array(n * n), n, box };
+  const n = Math.max(1, Math.ceil(box.w / SCORCH.cell)), ny = Math.max(1, Math.ceil(box.h / SCORCH.cell));
+  return { data: new Uint8Array(n * ny), n, ny, box };
 }
 
 /** Burst `b` stamped into `f`: a soft disc (full to half its reach, fading to its edge), added and kept within 1. */
 export function stamp(f: ScorchField, b: Scorched): void {
   const reach = b.radius * SCORCH.reach, c = SCORCH.cell, i0 = Math.floor((b.x - reach - f.box.x0) / c), i1 = Math.ceil((b.x + reach - f.box.x0) / c);
   const j0 = Math.floor((b.y - reach - f.box.y0) / c), j1 = Math.ceil((b.y + reach - f.box.y0) / c);
-  for (let j = Math.max(0, j0); j <= Math.min(f.n - 1, j1); j++) {
+  for (let j = Math.max(0, j0); j <= Math.min(f.ny - 1, j1); j++) {
     for (let i = Math.max(0, i0); i <= Math.min(f.n - 1, i1); i++) {
       const d = Math.hypot(f.box.x0 + (i + 0.5) * c - b.x, f.box.y0 + (j + 0.5) * c - b.y) / reach;
       if (d >= 1) continue;
@@ -103,11 +104,11 @@ export function noScorch(): void {
 
 /** The scorch over `box`, its bursts' woods by `isWoods` (x, y in the area's frame). */
 export function useScorch(box: PatchBox, isWoods: (x: number, y: number) => boolean): Scorch {
-  const field = createScorchField(box), tex = new THREE.DataTexture(field.data, field.n, field.n, THREE.RedFormat);
+  const field = createScorchField(box), tex = new THREE.DataTexture(field.data, field.n, field.ny, THREE.RedFormat);
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   map.value = tex;
-  place.value.set(box.x0, box.y0, field.n * SCORCH.cell, field.n * SCORCH.cell);
+  place.value.set(box.x0, box.y0, field.n * SCORCH.cell, field.ny * SCORCH.cell);
   let seen = 0;
   const nearWoods = (b: Scorched) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isWoods(b.x + dx! * SCORCH.nearWoods, b.y + dy! * SCORCH.nearWoods));
   return {

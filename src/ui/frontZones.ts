@@ -13,7 +13,6 @@ import type { Battle } from '../rules/state';
 import { vehiclePlace } from '../rules/vehicles';
 import { LAND } from '../area/area';
 import { ZONES, ZONE_MASK, ZONE_UNITS } from '../render/marks/frontZones';
-import type { PatchBox } from '../area/patchBox';
 
 /** The zones' numbers: the time a circle grows or shrinks over, s. */
 const ZONE = { ease: 1.2 } as const;
@@ -31,7 +30,7 @@ export function zoneUnitsOf(s: Battle): ZoneUnit[] {
 }
 
 /** The ground the zones are drawn on: its land classes, the map's extent, and the marks' box (x0, y0, size), m. */
-interface ZoneGround { classAt(x: number, y: number): number | null; extent: { x0: number; y0: number; x1: number; y1: number }; box: PatchBox }
+interface ZoneGround { classAt(x: number, y: number): number | null; extent: { x0: number; y0: number; x1: number; y1: number }; box: { x0: number; y0: number; size: number } }
 
 /** The land's mask over the marks' box, as the shader reads it: 255 on land of the map, 0 on open water (sea, lake,
  * pond) and off the map. */

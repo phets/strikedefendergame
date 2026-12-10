@@ -13,17 +13,15 @@
  */
 import { placeFile, type Place } from '../render/core/patchFiles';
 import type { CameraLimits } from '../ui/camera';
-import type { PatchBox } from '../area/patchBox';
+import { patchBox, type BoxFile, type PatchBox } from '../area/patchBox';
 
 /** How far inside the patch's edge the point looked at is held, m (the engine track's figure). */
 export const PATCH_MARGIN_M = 150;
 
-/** A patch's square, as its patch.json gives it (m, the area's frame). */
-export interface PatchSquare PatchBox
 
-/** `base`'s distances, with the point looked at held inside `square` less `margin`. */
-export function limitsOnPatch(base: CameraLimits, square: PatchSquare, margin = PATCH_MARGIN_M): CameraLimits {
-  return { distMin: base.distMin, distMax: base.distMax, box: { x0: square.x0 + margin, y0: square.y0 + margin, x1: square.x0 + square.size - margin, y1: square.y0 + square.size - margin } };
+/** `base`'s distances, with the point looked at held inside `patch` (a patch's box, m, the area's frame) less `margin`. */
+export function limitsOnPatch(base: CameraLimits, patch: PatchBox, margin = PATCH_MARGIN_M): CameraLimits {
+  return { distMin: base.distMin, distMax: base.distMax, box: { x0: patch.x0 + margin, y0: patch.y0 + margin, x1: patch.x0 + patch.w - margin, y1: patch.y0 + patch.h - margin } };
 }
 
 /** How far past an entry the point looked at may go, m, so a column coming in is seen whole, not at the frame's edge. */
@@ -47,6 +45,6 @@ export function comingInAt(mission: { entries: Record<string, [number, number]>;
 
 /** `base`'s limits held over `place`'s patch (read from its patch.json). */
 export async function limitsForPlace(base: CameraLimits, place: Place): Promise<CameraLimits> {
-  const patch = (await (await fetch(placeFile(place, 'patch.json'))).json()) as { box: PatchSquare };
-  return limitsOnPatch(base, patch.box);
+  const patch = (await (await fetch(placeFile(place, 'patch.json'))).json()) as { box: BoxFile };
+  return limitsOnPatch(base, patchBox(patch.box));
 }

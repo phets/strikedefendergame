@@ -5,7 +5,6 @@
  */
 
 import type * as THREE from 'three/webgpu';
-import type { PatchBox } from '../../area/patchBox';
 
 /** How a shape is drawn: its colour "r,g,b" and strength, its width (px on the screen at least; wider where `metres`
  * wide is), its dashes (px, on and off), its dark under-stroke (px wider each side, and how dark), its glow (0 none, 1
@@ -37,5 +36,5 @@ export interface Shape { space: 0 | 1; kind: number; p: number[]; ink: Ink; anch
 export interface MarkGpu {
   shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture; atlas: THREE.DataTexture; field: THREE.DataTexture;
   /** The ground's box (x0, y0, size, m) and its tile's size; the screen's tile (px). */
-  box: PatchBox;
+  box: { x0: number; y0: number; size: number };
 }

@@ -19,11 +19,11 @@ const MAP = 4096, AWAY = 3000, DEPTH = 2000;
 /** The twin of `sun` over the patch (`box`, the area's frame; `heightAt` the drawn ground), added to `scene`, off. */
 export function createStaticSun(scene: THREE.Scene, sun: THREE.DirectionalLight, box: PatchBox, heightAt: (x: number, y: number) => number) {
   const light = new THREE.DirectionalLight();
-  const cx = box.x0 + box.size / 2, cy = box.y0 + box.size / 2, middle = new THREE.Vector3(cx, heightAt(cx, cy), -cy);
+  const cx = box.x0 + box.w / 2, cy = box.y0 + box.h / 2, middle = new THREE.Vector3(cx, heightAt(cx, cy), -cy);
   light.castShadow = true;
   light.shadow.mapSize.set(MAP, MAP);
-  // (The patch's square seen from the sun: its half-diagonal either way covers it however the sun stands.)
-  const half = (box.size * Math.SQRT2) / 2;
+  // (The patch's box seen from the sun: its half-diagonal either way covers it however the sun stands.)
+  const half = Math.hypot(box.w, box.h) / 2;
   Object.assign(light.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: AWAY - DEPTH, far: AWAY + DEPTH });
   light.shadow.bias = -0.0002;
   light.shadow.normalBias = 0.5;
