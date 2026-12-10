@@ -129,6 +129,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       const drop = weapon().drop;
       // (Calling a drop: the roads' first stretch our teams will not fight on, src/ui/edgeBand.ts.)
       if (drop) mountEdgeBand(view.marks, battle, table);
+      kit?.beam();
       // (A front mission: each side's zones round its units, under the rest: src/ui/frontZones.ts. A unit holds the
       // ground within half its gun's reach.)
       if (table.front && battle.front) {

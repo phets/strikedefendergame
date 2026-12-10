@@ -97,8 +97,9 @@ function zonesOf(f: ReturnType<typeof nearest>, q: V2, jac: { x: V2; y: V2 }) {
 }
 
 /** Lays the zones on `colour` at the ground point `q` (m): `jac` how the point moves a px right and down, `seen` how
- * much of the ground the pixel sees (0 under a tree or a roof), `slope` the ground's steepness there (rise over run). */
-export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2 }, seen: F, slope: F = float(0)): void {
+ * much of the ground the pixel sees (0 under a tree or a roof), `slope` the ground's steepness there (rise over run), `pass`
+ * the projector's light let through by its acetate there (src/render/marks/projector.ts; `q` already bent by it). */
+export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2 }, seen: F, slope: F = float(0), pass: F = float(1)): void {
   const u = ZONES.u;
   If(u.on.greaterThan(0.5).and(q.x.greaterThan(u.box.x)).and(q.y.greaterThan(u.box.y)).and(q.x.lessThan(u.box.z)).and(q.y.lessThan(u.box.w)), () => {
     const isPencil = u.look.greaterThan(0.5).and(u.look.lessThan(1.5)), isString = u.look.greaterThan(1.5).and(u.look.lessThan(2.5)), isLamp = u.look.greaterThan(2.5);
@@ -113,7 +114,7 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
     for (const [z, rgb] of [[ours, INK.ours], [theirs, INK.theirs]] as const) {
       // The fill: very light, a little stronger just inside the edge (the projector's: light added, not ink).
       const inside = clamp(float(0.5).sub(z.px), 0, 1), share = inside.mul(float(LINE.fill).add(exp(z.metres.min(0).div(LINE.edgeM)).mul(LINE.edge))).mul(washSeen);
-      If(isLamp, () => { colour.addAssign(ink(rgb).mul(share).mul(0.55)); }).Else(() => { colour.assign(mix(colour, ink(rgb), share.mul(select(isPencil, float(0.8), float(1))))); });
+      If(isLamp, () => { colour.addAssign(ink(rgb).mul(share).mul(0.55).mul(pass)); }).Else(() => { colour.assign(mix(colour, ink(rgb), share.mul(select(isPencil, float(0.8), float(1))))); });
     }
     If(isPencil, () => {
       // The ghosts first: the front as it was drawn before it moved, rubbed out but not quite: a wide soft smudge.
@@ -145,7 +146,7 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
       for (const [z, rgb] of [[ours, GEL.ours], [theirs, GEL.theirs]] as const) {
         const shift = dot(z.screen, radial.normalize()).mul(fringe), line = (px: F) => {
           const off = abs(px.add(LAMP.inset)), core = clamp(float(LAMP.core).add(soft).sub(off).div(soft.mul(2)), 0, 1);
-          return core.add(exp(off.negate().div(float(LAMP.glowPx).add(blur.mul(6)))).mul(0.22)).mul(dim).mul(lineSeen);
+          return core.add(exp(off.negate().div(float(LAMP.glowPx).add(blur.mul(6)))).mul(0.22)).mul(dim).mul(lineSeen).mul(pass);
         };
         const lit = vec3(line(z.px.sub(shift)).mul(rgb[0]), line(z.px).mul(rgb[1]), line(z.px.add(shift)).mul(rgb[2]));
         // (Light on the ground: it brightens what it falls on, and a little more on its own.)

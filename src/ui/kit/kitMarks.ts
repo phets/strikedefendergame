@@ -9,7 +9,8 @@
 import type * as THREE from 'three/webgpu';
 import { offset, type Laid } from '../../rules/pattern';
 import { ZONES } from '../../render/marks/frontZones';
-import { callLook, flagLook, frontLook } from './kitLook';
+import { callLook, flagLook, frontLook, markLook } from './kitLook';
+import { setProjector } from '../../render/marks/projector';
 import { createFrontString } from './frontString';
 import { createProjectorDust } from './projectorDust';
 import { createCallTool } from './callTools';
@@ -21,6 +22,7 @@ interface KitView { props?: THREE.Group; metresPerPx(p: { x: number; y: number; 
 
 /** The kit for a battle on `view` over the ground `heightAt`; null when no look asks for a piece. */
 export function createKit(view: KitView, heightAt: (x: number, y: number) => number, camera: { at: { x: number; y: number }; dist: number }, roads: readonly { pts: readonly (readonly [number, number])[] }[]) {
+  setProjector(markLook() === 'projector');
   const props = view.props;
   if (!props) return null;
   const front = frontLook(), call = callLook(), flag = flagLook();
@@ -36,11 +38,14 @@ export function createKit(view: KitView, heightAt: (x: number, y: number) => num
     undrain(): void { UNDRAIN.sat.value = view.undrain?.sat.value ?? 1; UNDRAIN.gain.value = view.undrain?.gain.value ?? 1; },
     /** The front's pieces this frame (`time` the battle's, s). */
     front(time: number): void {
-      if (!string && !dust) return;
-      const b = ZONES.u.box.value as THREE.Vector4, x = (b.x + b.z) / 2, y = (b.y + b.w) / 2, now = performance.now() / 1000, mpp = mppAt(x, y);
-      string?.draw(time, now, mpp);
+      if (!string) return;
+      const b = ZONES.u.box.value as THREE.Vector4, x = (b.x + b.z) / 2, y = (b.y + b.w) / 2;
+      string.draw(time, performance.now() / 1000, mppAt(x, y));
+    },
+    /** The projector's dust this frame, round the camera's target (every battle). */
+    beam(): void {
       // (The metres a px over the distance, the same everywhere: the camera's target's.)
-      dust?.draw(mppAt(camera.at.x, camera.at.y) / Math.max(1, camera.dist), heightAt(x, y));
+      dust?.draw(mppAt(camera.at.x, camera.at.y) / Math.max(1, camera.dist), heightAt(camera.at.x, camera.at.y), camera.at, camera.dist);
     },
     /** The call being drawn (`laid` null: none). */
     call(laid: Laid | null): void {

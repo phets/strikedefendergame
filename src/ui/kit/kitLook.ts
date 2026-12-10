@@ -7,7 +7,8 @@
  * |---|---|
  * | `?frontlook=pencil` | the zones' outlines in grease pencil on acetate, smudged ghosts where the front was |
  * | `?frontlook=string` | coloured string between brass pins along the outlines, re-pinned as the front moves |
- * | `?frontlook=projector` | the outlines as light from a projector over the table: fringed, defocused on slopes, dust |
+ * | `?marklook=projector` | every mark on the ground as light from an overhead projector through an acetate sheet (the owner's pick, 2026-12-10): the front's zones, the calls, bullseyes, passes, drops, positions, groups' bands; the sheet's specks, smudges and fingerprints dim and bend the light; faint dust in the beam (implies `?frontlook=projector`) |
+ * | `?frontlook=projector` | the front's outlines alone as the projector's light: fringed, defocused on slopes, dust |
  * | `?calllook=dividers` | brass dividers spanning the call's A to B |
  * | `?calllook=band` | a red rubber band looped between two thumbtacks at A and B |
  * | `?calllook=pencil` | grease-pencil circles and crosses in place of the bullseyes |
@@ -27,8 +28,10 @@ type FlagLook = 'screen' | 'pennant';
 /** The page's address's flag `name`, or null (none without `location`: the tests). */
 const flagOf = (name: string): string | null => new URLSearchParams(globalThis.location?.search ?? '').get(name);
 
-/** The front's look the page asks for. */
-export const frontLook = (): FrontLook => { const v = flagOf('frontlook'); return v === 'pencil' || v === 'string' || v === 'projector' ? v : 'screen'; };
+/** The ground's marks' look the page asks for. */
+export const markLook = (): 'screen' | 'projector' => (flagOf('marklook') === 'projector' ? 'projector' : 'screen');
+/** The front's look the page asks for (the projector's whenever every mark is). */
+export const frontLook = (): FrontLook => { const v = flagOf('frontlook'); return markLook() === 'projector' ? 'projector' : v === 'pencil' || v === 'string' || v === 'projector' ? v : 'screen'; };
 /** The call's look the page asks for. */
 export const callLook = (): CallLook => { const v = flagOf('calllook'); return v === 'dividers' || v === 'band' || v === 'pencil' || v === 'sticker' ? v : 'screen'; };
 /** The post's flag's look the page asks for. */
