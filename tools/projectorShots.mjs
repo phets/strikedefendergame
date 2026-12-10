@@ -5,11 +5,12 @@
  *
  * - `front`: front-1 at `at` s, the zones from the play camera, close on the shared border (red against green), and
  *   low over a slope by a wood (the lens's blur, marks under trees);
- * - `call`: front-1, the HOG's strafe drawn across the enemy's line (bullseyes, the call's strip over the zones);
+ * - `call`: front-1, the HOG's strafe drawn across the enemy's line (bullseyes, the call's strip over the zones), close
+ *   and closer (the sheet's flaws in the strip's light);
  * - `orders`: front-1, strikes ordered on the lead columns (the passes and orders on their way, the impact's areas);
  * - `drop`: the free battle, the C-130's drop drawn over a free roof (the drop's marks, the field, the edge band);
  * - `position`: the free battle, the position's marks near and from the play camera.
- * - `loop`: front-1, close on the border with a strafe ordered into it, frames for a looping GIF (`loop/NNN.png`).
+ * - `loop`: front-1, close on the border with strikes ordered into it (their impact areas laid), frames for a looping GIF (`loop/NNN.png`).
  *
  *   node tools/projectorShots.mjs <out folder> <group> [at, s, default 70] [--screen]
  *
@@ -38,8 +39,12 @@ try {
   await page.goto(`${origin}look/game.html?${query}&gputime${isScreen ? '' : '&marklook=projector'}`, { waitUntil: 'load', timeout: 180000 });
   const shot = name => page.screenshot({ path: join(out, `${tag}-${name}.png`) });
   const wait = ms => page.waitForTimeout(ms);
-  const when = isFree ? Math.min(at, 40) : at;
+  const when = group === 'drop' ? Math.min(at, 40) : at;
+  // (Played at ×4 to the moment, then at ×1.)
+  await page.waitForFunction(() => (window.__strike?.time?.() ?? 0) > 1, null, { timeout: 420000, polling: 250 });
+  await page.evaluate(() => window.__strike.setSpeed(4));
   await page.waitForFunction(t => (window.__strike?.time?.() ?? 0) >= t, when, { timeout: 420000, polling: 250 });
+  await page.evaluate(() => window.__strike.setSpeed(1));
   await page.evaluate(() => window.__strike.setMoney(99999));
   const play = await page.evaluate(() => window.__strike.cameraNow());
   /** A press-drag-hold from `a` to `b` (screen px), a shot named `name` while held, then let go with Escape. */
@@ -77,14 +82,18 @@ try {
   } else if (group === 'call') {
     await strafeAcross('play');
     const b = await border();
-    if (b) { await page.evaluate(c => window.__strike.lookAtPoint(c.x, c.y, 480), b); await wait(1500); await strafeAcross('close'); }
+    if (b) {
+      await page.evaluate(c => window.__strike.lookAtPoint(c.x, c.y, 480), b); await wait(1500); await strafeAcross('close');
+      await page.evaluate(c => window.__strike.lookAtPoint(c.x, c.y, 260), b); await wait(1500); await strafeAcross('closer');
+    }
   } else if (group === 'orders') {
     for (const t of ['hog', 'viper', 'buff', 'pig']) await page.evaluate(id => window.__strike.strikeLead(id), t);
     await wait(2500); await shot('play');
     await page.evaluate(() => window.__strike.lookAtLead()); await page.evaluate(() => { const c = window.__strike.cameraNow(); window.__strike.lookAtPoint(c.at.x, c.at.y, 520); });
     await wait(1500); await shot('close');
   } else if (group === 'drop') {
-    const d = await page.evaluate(() => window.__strike.dropLine()); await wait(1200);
+    const d = await page.evaluate(() => window.__strike.dropLine());
+    await page.evaluate(() => { const c = window.__strike.cameraNow(); window.__strike.lookAtPoint(c.at.x, c.at.y, 420); }); await wait(1500);
     await page.evaluate(() => window.__strike.pickType('c130')); await wait(600);
     const s = await page.evaluate(() => window.__strike.dropSpot());
     if (s) await drag(s.a, s.b, 'close');
@@ -96,17 +105,19 @@ try {
     await page.evaluate(() => window.__strike.lookAtPosition(300)); await wait(1500); await shot('close');
     await page.evaluate(c => window.__strike.lookFrom(c), play); await wait(1500); await shot('play');
   } else if (group === 'loop') {
-    const b = await border();
-    if (b) await page.evaluate(c => window.__strike.lookAtPoint(c.x, c.y, 420), b);
+    // (The orders' group's view: strikes laid on the lead column over the front, their impact areas on the ground.)
+    const laid = [];
+    for (const t of ['hog', 'viper', 'buff', 'pig']) laid.push(await page.evaluate(id => window.__strike.strikeLead(id), t));
+    console.log('projectorShots: loop strikes', laid.join(','));
+    await page.evaluate(() => window.__strike.lookAtLead()); await page.evaluate(() => { const c = window.__strike.cameraNow(); window.__strike.lookAtPoint(c.at.x, c.at.y, 520); });
     await wait(1200);
-    await page.evaluate(() => { window.__strike.strikeLead('hog'); window.__strike.strikeLead('buff'); });
     // (Slowly round the border, so the sheet's flaws are seen held to the picture as the view moves.)
     const c0 = await page.evaluate(() => window.__strike.cameraNow()), dir = join(out, 'loop');
     mkdirSync(dir, { recursive: true });
     for (let k = 0; k < 48; k++) {
       await page.evaluate(([c, t]) => window.__strike.lookFrom({ ...c, az: c.az + Math.sin(t * Math.PI * 2) * 0.12, dist: c.dist * (1 - 0.08 * Math.sin(t * Math.PI)) }), [c0, k / 48]);
       await wait(90);
-      await page.screenshot({ path: join(dir, `${String(k).padStart(3, '0')}.png`), clip: { x: 200, y: 112, width: 1200, height: 676 } });
+      await page.screenshot({ path: join(dir, `${String(k).padStart(3, '0')}.png`), clip: { x: 120, y: 110, width: 1138, height: 640 } });
     }
   }
   const stats = await page.evaluate(() => window.__strike.frameStats?.() ?? null).catch(() => null);

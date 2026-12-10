@@ -122,6 +122,8 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
         drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, colour, fade, haze, u, { shapes, list, anchors, depth, atlas, roof, lamp });
       });
     });
+    // (The projector's light kept within the screen's range: a screen plate laid over it hides it as it hides ink.)
+    colour.assign(clamp(colour, 0, 1));
     // The screen's, over them.
     const px = screenUV.mul(u.view), tile = floor(px.div(TILE_PX));
     drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, colour, float(1), float(0), u, { shapes, list, anchors, depth, atlas });

@@ -16,7 +16,7 @@
  */
 
 /** The sheet's texels a side, and how many of each flaw it carries. */
-export const SHEET = { size: 1024, specks: 220, fibres: 10, smudges: 9, prints: 3 } as const;
+export const SHEET = { size: 1024, specks: 420, fibres: 14, smudges: 14, prints: 4 } as const;
 
 /** The thickness's slope that bends the light the most (its byte's full reach). */
 const BEND_GAIN = 9;
