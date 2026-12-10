@@ -74,9 +74,14 @@ export const hudMount = (ctx: Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clo
   battle: ctx.battle, table: ctx.table, view: ctx.view, clock: ctx.clock, gpu: ctx.gpu, ui: ctx.ui, ...parts, shelfHost: document.body.appendChild(document.createElement('div')),
 });
 
+/** Whether the next wave's sign stands in the world: not (the owner, 2026-12-10, "I also want to remove these signs":
+ * a mission is one whole mission, not a series of waves, though the enemy may still come in waves behind it). */
+const SHOW_WAVE_SIGN: boolean = false;
+
 /** The next wave's sign standing in the world where the view takes props (src/ui/waveSign.ts): its gold strip calls the
- * wave early (paused too); none otherwise. */
+ * wave early (paused too); none otherwise, and none while SHOW_WAVE_SIGN is off. */
 async function boardIn({ battle, table, view, shelfHost, signal }: HudMount) {
+  if (!SHOW_WAVE_SIGN) return { value: null, dispose: () => {} };
   // (Each type's kind on the board: its air defence's, or an armoured infantry carrier's, MECH; the rest armour.)
   const kinds = boardKinds(table.types);
   const boardParts = view.props ? await signParts() : null;
