@@ -34,10 +34,11 @@ import { patchBox, type BoxFile, type PatchBox } from '../../src/area/patchBox.t
 /** The tables' config (tools/bake/areas/<area>.tables.json). */
 interface Config {
   area: string;
-  /** Each table: its box (a square by `size`, a rectangle by `w` and `h`), and `notBuilt`: the area's buildings (their
+  /** Each table: its box (a square by `size`, a rectangle by `w` and `h`); `keep`: the area's tables already baked whose
+   * land cover it keeps inside their boxes (keptCover); and `notBuilt`: the area's buildings (their
    * indices in buildings.json) that did not stand in 1985, left out of its picture (src/render/areaSpecials.ts names
    * the same). */
-  tables: { id: string; box: BoxFile; church: { x: number; y: number } | null; farming: 'strips' | 'collective'; west?: [number, number]; notBuilt?: number[] }[];
+  tables: { id: string; box: BoxFile; church: { x: number; y: number } | null; farming: 'strips' | 'collective'; west?: [number, number]; notBuilt?: number[]; keep?: string[] }[];
   /** Open ground the map does not show (a compound inside a wood, mapped as wood or not at all): boxes laid as grass. */
   open?: { x0: number; y0: number; x1: number; y1: number }[];
 }
@@ -55,6 +56,28 @@ const MARGIN = 80;
 function touches(pts: readonly number[], stride: number, b: PatchBox): boolean {
   for (let k = 0; k < pts.length; k += stride) if (pts[k]! > b.x0 - MARGIN && pts[k + 1]! > b.y0 - MARGIN && pts[k]! < b.x0 + b.w + MARGIN && pts[k + 1]! < b.y0 + b.h + MARGIN) return true;
   return false;
+}
+
+/** The land classes a baked table's ground materials stand for (patchGrid.ts MATERIALS' order: meadow, field, forest,
+ * gravel, asphalt, rock, water, yard; INLAND the other way). */
+const CLASS_OF_MATERIAL = [0, 1, FOREST, 0, 8, 3, LAKE, 0];
+
+/** The land cover of table `id` of the area in `dir`, already baked (Geisa's first table, whose own dump is gone), laid
+ * into raster `r` (`n` cells a row from (x0, y0), COVER_STEP m) wherever its box lies: each cell's strongest ground
+ * material (weights.bin) as its land class, its mapped water (edges2.bin's signed distance below 0) as lake. So the
+ * big table round it keeps its woods, meadows and farmland where the first table, the approved one, has them. */
+function keptCover(dir: string, id: string, r: { ids: Uint8Array }, x0: number, y0: number, n: number, ny: number): void {
+  const p = JSON.parse(readFileSync(`${dir}/${id}/patch.json`, 'utf8')) as { box: BoxFile; weights: { step: number; n?: number; nx?: number; ny?: number } };
+  const b = patchBox(p.box), wn = p.weights.nx ?? p.weights.n!, wny = p.weights.ny ?? p.weights.n!;
+  if (p.weights.step !== COVER_STEP || (b.x0 - x0) % COVER_STEP || (b.y0 - y0) % COVER_STEP) throw new Error(`table ${id}'s cells do not lie on the new table's`);
+  const w = readFileSync(`${dir}/${id}/weights.bin`), e2 = readFileSync(`${dir}/${id}/edges2.bin`), layer = wn * wny * 4, di = (b.x0 - x0) / COVER_STEP, dj = (b.y0 - y0) / COVER_STEP;
+  for (let j = 0; j < wny; j++) for (let i = 0; i < wn; i++) {
+    if (i + di < 0 || j + dj < 0 || i + di >= n || j + dj >= ny) continue;
+    const c = j * wn + i;
+    let best = 0;
+    for (let m = 1; m < 8; m++) if (w[(m < 4 ? 0 : layer) + 4 * c + (m % 4)]! > w[(best < 4 ? 0 : layer) + 4 * c + (best % 4)]!) best = m;
+    r.ids[(j + dj) * n + i + di] = e2[4 * c + 3]! < 128 ? LAKE : CLASS_OF_MATERIAL[best]!;
+  }
 }
 
 /** The map's single trees and tree rows (a tree every 9 m along a row) as the dump holds them. */
@@ -111,6 +134,7 @@ async function main(cfgPath: string, cache: string, rawOut: string): Promise<voi
     // where the map has water.
     for (let c = 0; c < n * ny; c++) if (own[c] === FOREST && r.ids[c] !== LAKE) r.ids[c] = FOREST;
     for (const o of cfg.open ?? []) for (let j = Math.max(0, Math.ceil((o.y0 - b.y0) / COVER_STEP)); j <= Math.min(ny - 1, Math.floor((o.y1 - b.y0) / COVER_STEP)); j++) for (let i = Math.max(0, Math.ceil((o.x0 - b.x0) / COVER_STEP)); i <= Math.min(n - 1, Math.floor((o.x1 - b.x0) / COVER_STEP)); i++) r.ids[j * n + i] = 0;
+    for (const id of t.keep ?? []) keptCover(dir, id, r, b.x0, b.y0, n, ny);
     let mapped = 0;
     for (let c = 0; c < n * ny; c++) if (r.ids[c] !== own[c]) mapped++;
     console.log(`${t.id}: ${n} × ${ny} cells of ${COVER_STEP} m; the map changed ${((100 * mapped) / (n * ny)).toFixed(1)} % of the package's classes`);
