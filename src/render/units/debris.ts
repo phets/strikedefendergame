@@ -34,7 +34,7 @@ import type { HeightFn } from '../types';
  * bounce kept, the ground's slide (its speed's share lost each second), how long a piece lies, s, how long it sinks
  * away, s, the share that smoke, how long a smoke trail lasts, s, how often it is laid, s, its puffs' size, m, the
  * nearest a puff is drawn to the camera, m, and how much larger than life a piece is drawn. */
-const DEBRIS = { kill: 16, blast: 4, most: 420, g: 9.8, bounce: 0.35, slide: 2.5, lie: 4, sink: 1.5, smoky: 0.3, trailS: 1.6, every: 0.08, puffM: 3, clearM: 40, scale: 4 } as const;
+const DEBRIS = { kill: 16, blast: 4, most: 420, g: 9.8, bounce: 0.35, slide: 2.5, lie: 2.5, sink: 1.2, smoky: 0.3, trailS: 1.6, every: 0.08, puffM: 3, clearM: 40, scale: 4 } as const;
 /** The near miss: the least time between two, s; the share of the screen's half from its middle a blast must be within;
  * the chunk's size, m; how long it flies to the point ahead, s; that point's distance ahead of the camera, m, and to
  * the side, m; its speed past the camera, m/s; how far beside the camera it passes, m; and the nearest it is drawn to
@@ -49,7 +49,7 @@ export function nearHeat(u: number): number {
 /** A hot piece: how long it glows, s, its glow's colour at its hottest, and the share of the pieces thrown hot. */
 const HOT = { s: 1.8, glow: [3.2, 1.1, 0.25], share: 0.6 } as const;
 /** How fast a kill's pieces are thrown, m/s: the least and its spread (a blast's clods: CLOD.speed). */
-const SPEED = { kill: [30, 40] } as const;
+const SPEED = { kill: [14, 12] } as const;
 /** A big blast, m: the heaviest shell's radius or more (the 203 mm and the heaviest bombs) throws pieces at the camera
  * (src/rules/spec.ts heaviestShellM: it follows the balance table). */
 const BIG_M = heaviestShellM(balance as unknown as Balance);
@@ -61,7 +61,7 @@ const SHARE = { full: 1, lite: 0.5, least: 0.25 } as const;
  * battery's salvos left fields strewn with black chips, the lead, 2026-12-10.) */
 const CLOD = { size: [0.25, 0.3], flat: [0.6, 0.25], speed: [14, 9], lie: 1.2, sink: 1 } as const;
 /** The pieces' colours: metal (dark olive steel, burnt), wheel rubber, earth; and their smoke's. */
-const COLOUR = { metal: [0.11, 0.115, 0.09], burnt: [0.05, 0.045, 0.04], rubber: [0.03, 0.03, 0.03], earth: [0.3, 0.23, 0.15], smoke: [0.07, 0.065, 0.06] } as const;
+const COLOUR = { metal: [0.11, 0.115, 0.09], burnt: [0.05, 0.045, 0.04], rubber: [0.06, 0.06, 0.058], earth: [0.3, 0.23, 0.15], smoke: [0.07, 0.065, 0.06] } as const;
 /** The trail points kept a smoking piece, and the most smoke puffs drawn at once. */
 const TRAIL_N = 16, PUFF_MOST = 1500;
 
@@ -134,7 +134,7 @@ export function createDebris(scene: THREE.Scene, heightAt: HeightFn, nearMisses 
     const n = Math.round(DEBRIS.kill * share);
     for (let k = 0; k < n; k++) {
       const seed = at.x * 0.13 + at.y * 0.07 + k * 1.7, isWheel = k % 5 === 0;
-      throwOne(at, t, seed, isWheel ? 1 : 0, isWheel ? COLOUR.rubber : sineHash(seed, 8.1) < 0.5 ? COLOUR.metal : COLOUR.burnt, isWheel ? 0.9 : 0.4 + 0.6 * sineHash(seed, 8.2) ** 2, SPEED.kill[0] + SPEED.kill[1] * sineHash(seed, 8.3));
+      throwOne(at, t, seed, isWheel ? 1 : 0, isWheel ? COLOUR.rubber : sineHash(seed, 8.1) < 0.5 ? COLOUR.metal : COLOUR.burnt, isWheel ? 0.6 : 0.4 + 0.6 * sineHash(seed, 8.2) ** 2, SPEED.kill[0] + SPEED.kill[1] * sineHash(seed, 8.3));
     }
   };
 
