@@ -16,7 +16,7 @@ import { appearedShare, marksNow, mixRgb, type MarkStyle } from './marks';
 import { catchBox } from './pane';
 import type { PositionContext, PositionState } from './position';
 import { flagLook } from './kit/kitLook';
-import { PENNANT_FOOT, chalkRing } from './kit/pennant';
+import { PENNANT_AT, chalkRing } from './kit/pennant';
 
 /** What the chip at the screen's edge is for (MarkLayer.pick). */
 const POSITION_CHIP = 'pane:position';
@@ -62,7 +62,7 @@ function reticle(layer: MarkLayer, m: MarkStyle, c: PositionContext, s: Position
   }
   // (The table kit's mock-up: the flag tag gone, a pennant on a wire stands in the world, src/ui/kit/pennant.ts, and a
   // chalk ring round its foot.)
-  if (flagLook() === 'pennant') { const foot = { x: s.x + PENNANT_FOOT[0], y: s.y + PENNANT_FOOT[1] }; chalkRing(layer, foot, Math.max(9, 7 * mpp), a); return; }
+  if (flagLook() === 'pennant') { if (PENNANT_AT.foot) chalkRing(layer, PENNANT_AT.foot, Math.max(9, 7 * mpp), a); return; }
   const pen = { rgb, alpha: a, casing: m.casing, under: m.casingAlpha, vital: true, glow: m.glow > 0 ? 1 : 0 }, top = -58;
   layer.screen.segment({ x: -6, y: 0 }, { x: 6, y: 0 }, { ...pen, width: 2 }, anchor);
   layer.screen.segment({ x: 0, y: -4 }, { x: 0, y: 4 }, { ...pen, width: 2 }, anchor);

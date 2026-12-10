@@ -8,16 +8,38 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
+import { dot, materialColor, materialEmissive, mix, uniform, vec3 } from 'three/tsl';
 
 /** A point of the rules' frame, m (z up). */
 export interface P3 { x: number; y: number; z: number }
 
-/** The kit's materials. */
+/** The pause's drain pushed back on the kit's colours (as the marks' `keep`, markNode.ts undrainSat and undrainGain:
+ * the plan is made paused, and its pieces keep their brass and cotton): set each frame from View.undrain. */
+export const UNDRAIN = { sat: uniform(1), gain: uniform(1) };
+
+/** `colour` pushed against the pause's drain (its saturation no further than it stays in gamut). */
+export function kept(colour: THREE.Node<'vec3'>): THREE.Node<'vec3'> {
+  const lum = dot(colour, vec3(0.2126, 0.7152, 0.0722)), least = colour.x.min(colour.y).min(colour.z), k = UNDRAIN.sat.min(lum.div(lum.sub(least).max(1e-4)));
+  return mix(vec3(lum, lum, lum), colour, k).mul(UNDRAIN.gain) as THREE.Node<'vec3'>;
+}
+
+/** `m` with its colour and its own light kept through the pause's drain. */
+function keep(m: THREE.MeshStandardNodeMaterial): THREE.MeshStandardNodeMaterial {
+  m.colorNode = kept(materialColor as unknown as THREE.Node<'vec3'>); m.emissiveNode = kept(materialEmissive as unknown as THREE.Node<'vec3'>);
+  return m;
+}
+
+/** The kit's materials, each kept through the pause's drain. */
 export const KIT = {
-  brass: () => new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.86, 0.66, 0.3), metalness: 0.75, roughness: 0.32, emissive: new THREE.Color(0.09, 0.06, 0.02) }),
-  steel: () => new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.72, 0.74, 0.78), metalness: 0.8, roughness: 0.28, emissive: new THREE.Color(0.06, 0.06, 0.07) }),
-  cotton: (rgb: readonly [number, number, number]) => new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(...rgb), metalness: 0, roughness: 0.92, emissive: new THREE.Color(rgb[0] * 0.45, rgb[1] * 0.45, rgb[2] * 0.45) }),
-  rubber: () => new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.78, 0.07, 0.05), metalness: 0, roughness: 0.45, emissive: new THREE.Color(0.16, 0.01, 0.01) }),
+  brass: () => keep(new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.86, 0.66, 0.3), metalness: 0.75, roughness: 0.32, emissive: new THREE.Color(0.09, 0.06, 0.02) })),
+  steel: () => keep(new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.72, 0.74, 0.78), metalness: 0.8, roughness: 0.28, emissive: new THREE.Color(0.06, 0.06, 0.07) })),
+  cotton: (rgb: readonly [number, number, number]) => keep(new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(...rgb), metalness: 0, roughness: 0.92, emissive: new THREE.Color(rgb[0] * 0.45, rgb[1] * 0.45, rgb[2] * 0.45) })),
+  rubber: () => keep(new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.78, 0.07, 0.05), metalness: 0, roughness: 0.45, emissive: new THREE.Color(0.16, 0.01, 0.01) })),
+  /** A plain material of the kit's (`m`) kept through the drain. */
+  keep,
+  /** Every mesh under `root` drawn whatever the camera sees (the kit's pieces are parked out of view between uses, and
+   * their pipelines must be made with the battle's first frames). */
+  neverCulled: (root: THREE.Object3D) => root.traverse(o => { o.frustumCulled = false; }),
 };
 
 /** Rules' point `p` as three's vector. */

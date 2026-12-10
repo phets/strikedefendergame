@@ -103,10 +103,10 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
   If(u.on.greaterThan(0.5).and(q.x.greaterThan(u.box.x)).and(q.y.greaterThan(u.box.y)).and(q.x.lessThan(u.box.z)).and(q.y.lessThan(u.box.w)), () => {
     const isPencil = u.look.greaterThan(0.5).and(u.look.lessThan(1.5)), isString = u.look.greaterThan(1.5).and(u.look.lessThan(2.5)), isLamp = u.look.greaterThan(2.5);
     // (The pencil's hand: the field moved a few metres by a slow noise, the same at every frame.)
-    const wobble = select(isPencil, mx_noise_float(vec3(q.div(WAX.waveM[0]), 0.5)).mul(WAX.wobbleM).add(mx_noise_float(vec3(q.div(WAX.waveM[1]), 7.5)).mul(WAX.wobbleM * 0.4)), float(0));
-    const f = nearest(ZONES.units, u.count, q);
-    f.gOurs.addAssign(wobble); f.gTheirs.addAssign(wobble.mul(-0.7));
-    const { ours, theirs } = zonesOf(f, q, jac);
+    // (Read at the point moved, so every edge, the circles' and the shared border's, wavers alike: no spur where they meet.)
+    const warp = (seed: number) => mx_noise_float(vec3(q.div(WAX.waveM[0]), seed)).mul(WAX.wobbleM).add(mx_noise_float(vec3(q.div(WAX.waveM[1]), seed + 7)).mul(WAX.wobbleM * 0.4));
+    const drawnAt = select(isPencil, q.add(vec2(warp(0.5), warp(3.5))), q).toVar();
+    const { ours, theirs } = zonesOf(nearest(ZONES.units, u.count, drawnAt), drawnAt, jac);
     // (On land of the map only; fainter under trees and roofs.)
     const land = smoothstep(0.35, 0.65, texture(ZONES.mask).sample(q.sub(u.ground.xy).div(u.ground.z)).level(float(0)).x);
     const lineSeen = mix(float(0.45), float(1), seen).mul(land).toVar(), washSeen = mix(float(0.5), float(1), seen).mul(land).toVar(), w = float(LINE.width);

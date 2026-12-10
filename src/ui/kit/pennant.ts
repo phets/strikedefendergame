@@ -12,7 +12,7 @@
 import * as THREE from 'three/webgpu';
 import { float, mix, positionLocal, sin, step, time, uniform, uv, vec3 } from 'three/tsl';
 import type { MarkLayer, Pt } from '../../render/marks/markLayer';
-import { KIT, toThree } from './kitParts';
+import { KIT, kept, toThree } from './kitParts';
 import { WIND } from '../../render/units/smokeTuning';
 
 /** The way the wind blows the cloth (the post's own flag's: commandPost.ts). */
@@ -21,10 +21,24 @@ const DOWNWIND = Math.atan2(WIND[1], WIND[0]);
 /** The wire: its height, m and px on the screen; its radius as a share of its height; the pennant's length and drop as
  * shares of the height. */
 const WIRE = { heightM: 26, px: 74, radius: 0.012, cloth: 0.5, drop: 0.3 } as const;
-/** Where the wire stands off the post's middle: m east, m north (clear of the mast, toward the play camera). */
-export const PENNANT_FOOT = [-22, -26] as const;
+/** Where the wire stands: on the road nearest the post's middle at least `fromM` and at most `toM` m from it (clear of
+ * the mast and the roofs, so the chalk ring is seen), else `fallback` (m east, m north) off it. */
+const FOOT = { fromM: 28, toM: 110, fallback: [-22, -26] } as const;
 
-/** The pennant in `props`; `draw(at, rgb, hold, mpp)` each frame (`at` the post's middle, m; `rgb` "r,g,b"; `hold` 0
+/** The wire's foot the frame's pennant stands on (the chalk ring's middle: positionMarks.ts), or null. */
+export const PENNANT_AT: { foot: Pt | null } = { foot: null };
+
+/** The wire's foot for a post at `at` among `roads` (each a line of [x, y], m). */
+export function footOf(at: Pt, roads: readonly { pts: readonly (readonly [number, number])[] }[]): Pt {
+  let best: Pt | null = null, bestD = Infinity;
+  for (const r of roads) for (let k = 1; k < r.pts.length; k++) {
+    const [ax, ay] = r.pts[k - 1]!, [bx, by] = r.pts[k]!, n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 6));
+    for (let j = 0; j <= n; j++) { const x = ax + ((bx - ax) * j) / n, y = ay + ((by - ay) * j) / n, d = Math.hypot(x - at.x, y - at.y); if (d >= FOOT.fromM && d <= FOOT.toM && d < bestD) { bestD = d; best = { x, y }; } }
+  }
+  return best ?? { x: at.x + FOOT.fallback[0], y: at.y + FOOT.fallback[1] };
+}
+
+/** The pennant in `props`; `draw(foot, rgb, hold, mpp)` each frame (`foot` where its wire stands, m; `rgb` "r,g,b"; `hold` 0
  * to 1; `mpp` the metres a px there; null: none). */
 export function createPennant(props: THREE.Group, heightAt: (x: number, y: number) => number) {
   const root = new THREE.Group(); root.name = 'kit: pennant'; props.add(root);
@@ -34,22 +48,22 @@ export function createPennant(props: THREE.Group, heightAt: (x: number, y: numbe
   for (let i = 0; i <= cols; i++) for (let j = 0; j <= rows; j++) { const u = i / cols, v = j / rows; pos.push(u, (v - 0.5) * (1 - u * 0.92), 0); uvs.push(u, v); }
   for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { const a = i * (rows + 1) + j, b = a + rows + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   shape.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); shape.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); shape.setIndex(idx); shape.computeVertexNormals();
-  const tint = uniform(new THREE.Vector3(0.2, 0.7, 0.35)), cloth = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.95, metalness: 0 });
+  const tint = uniform(new THREE.Vector3(0.2, 0.7, 0.35)), cloth = KIT.keep(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.95, metalness: 0 }));
   const along = positionLocal.x, phase = along.mul(5.5).sub(time.mul(3.1)), wave = sin(phase).add(sin(phase.mul(2.1).add(1.3)).mul(0.35)).mul(along);
   cloth.positionNode = positionLocal.add(vec3(along.mul(along).mul(-0.06), wave.mul(0.03).sub(along.mul(along).mul(0.08)), wave.mul(0.09)));
   // (Felt: the cloth's folds lit and shaded, a white stripe at the hoist, a little of its own light.)
-  cloth.colorNode = mix(vec3(tint), vec3(0.92, 0.9, 0.84), step(uv().x, float(0.07))).mul(sin(phase.add(1.2)).mul(0.18).add(0.86));
-  cloth.emissiveNode = vec3(tint).mul(0.18);
+  cloth.colorNode = kept(mix(vec3(tint), vec3(0.92, 0.9, 0.84), step(uv().x, float(0.07))).mul(sin(phase.add(1.2)).mul(0.18).add(0.86)));
+  cloth.emissiveNode = kept(vec3(tint).mul(0.22));
   const flag = new THREE.Mesh(shape, cloth);
   for (const o of [wire, knob, flag]) { o.castShadow = true; root.add(o); }
+  KIT.neverCulled(root);
   const p = new THREE.Vector3();
   return {
-    /** Where the wire stands for a post at `at`. */
-    footOf: (at: Pt): Pt => ({ x: at.x + PENNANT_FOOT[0], y: at.y + PENNANT_FOOT[1] }),
-    draw(at: Pt | null, rgb: string, hold: number, mpp: number): void {
-      root.position.y = at ? 0 : -20000;
-      if (!at) return;
-      const foot = { x: at.x + PENNANT_FOOT[0], y: at.y + PENNANT_FOOT[1] }, g = heightAt(foot.x, foot.y), h = Math.max(WIRE.heightM, WIRE.px * mpp);
+    draw(foot: Pt | null, rgb: string, hold: number, mpp: number): void {
+      root.position.y = foot ? 0 : -20000;
+      PENNANT_AT.foot = foot;
+      if (!foot) return;
+      const g = heightAt(foot.x, foot.y), h = Math.max(WIRE.heightM, WIRE.px * mpp);
       const [r, gr, b] = rgb.split(',').map(c => Number(c) / 255) as [number, number, number];
       tint.value.set(...(new THREE.Color().setRGB(r, gr, b, THREE.SRGBColorSpace).toArray() as [number, number, number]));
       wire.position.copy(toThree({ ...foot, z: g - 1 }, p)); wire.scale.set(h * WIRE.radius, h + 1, h * WIRE.radius);

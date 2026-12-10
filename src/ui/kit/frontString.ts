@@ -98,7 +98,8 @@ export function createFrontString(props: THREE.Group, heightAt: (x: number, y: n
   const brass = KIT.brass(), sides = [createRods(root, KIT.cotton(COTTON.ours), 3000), createRods(root, KIT.cotton(COTTON.theirs), 3000)];
   const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), brass, 600);
   const shafts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.08, 1, 6).translate(0, 0.5, 0), KIT.steel(), 600);
-  for (const m of [heads, shafts]) { m.frustumCulled = false; m.count = 0; m.castShadow = true; root.add(m); }
+  for (const m of [heads, shafts]) { m.count = 0; m.castShadow = true; root.add(m); }
+  KIT.neverCulled(root);
   /** Each side's chains of pins, in order. */
   let chains: { side: number; pins: Pin[]; closed: boolean }[] = [];
   let tracedAt = -1;

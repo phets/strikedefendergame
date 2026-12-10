@@ -20,7 +20,7 @@ import { KIT, createRods, tautPoints, toThree, type P3 } from './kitParts';
 /** The dividers: the hinge's height over the run's ends as a share of the run's length (least `leastM` m); the legs'
  * radius at the hinge, m and px, their taper to the needle; the needle's length as a share of the leg; the hinge's
  * radius and the handle's height, leg radii. */
-const DIVIDERS = { rise: 0.34, leastM: 60, legM: 1.8, legPx: 3.2, taper: 0.45, needle: 0.1, hinge: 2.4, handle: 4.5 } as const;
+const DIVIDERS = { rise: 0.34, leastM: 60, legM: 1.8, legPx: 4, taper: 0.45, needle: 0.1, hinge: 2.4, handle: 4.5 } as const;
 /** The thumbtacks: the head's radius, m and px, its height over the ground, head radii; the band's half width, m and
  * px, its twang's strength (m) and how long it rings (s). */
 const BAND = { headM: 2.4, headPx: 4.2, rise: 0.7, bandM: 0.45, bandPx: 0.9, twangM: 2.5, ringS: 0.6 } as const;
@@ -41,12 +41,13 @@ export function createCallTool(look: 'dividers' | 'band', props: THREE.Group, he
   const hinge = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.9, 24), brass), handle = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 1, 16).translate(0, 0.5, 0), brass);
   // Band: two tacks (red plastic heads on steel pins) and the band's rods.
   const head = new THREE.CylinderGeometry(1, 1, 0.45, 20).translate(0, 0.225, 0), pin = new THREE.CylinderGeometry(0.12, 0.05, 1, 6).translate(0, 0.5, 0);
-  const rubber = KIT.rubber(), tackHead = new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.9, 0.85, 0.72), metalness: 0.6, roughness: 0.3, emissive: new THREE.Color(0.08, 0.07, 0.05) });
+  const rubber = KIT.rubber(), tackHead = KIT.keep(new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.9, 0.85, 0.72), metalness: 0.6, roughness: 0.3, emissive: new THREE.Color(0.08, 0.07, 0.05) }));
   const tacks = [0, 1].map(() => ({ head: new THREE.Mesh(head, tackHead), pin: new THREE.Mesh(pin, steel) }));
   const band = createRods(root, rubber, 600, 6);
   if (look === 'dividers') root.add(...legs, ...needles, hinge, handle);
   else for (const t of tacks) root.add(t.head, t.pin);
   for (const o of root.children) o.castShadow = true;
+  KIT.neverCulled(root);
   const UP = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3();
   let lastLength = 0, twangAt = -1e9;
   /** `mesh` (its local y up its length) stood from rules' point `from` to `to`, `radius` m wide. */
