@@ -41,6 +41,7 @@ import { marksDrawer } from './battleMarks';
 import { HUD_PANELS, hudMount } from './battleHud';
 import { mountPanels } from '../ui/panels';
 import { startLoop } from './battleLoop';
+import { createProfileDirector } from './profileDirector';
 import { battleLayers, landedOf, layBattle, loadBattleModels } from './battleSetup';
 
 
@@ -169,6 +170,8 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   return startLoop(ctx, {
     ending, orders, memos, keyPan: dt => input.keyPan(dt), stats, snapshotOf, drawMarks, hud: hud0, audio, landed, hook,
     radio: radioWatch && play.mission ? (mission => () => audio.radio(radioEvents(radioWatch, battle, BALANCE, mission), mission.id))(play.mission) : null,
+    // (The profiling scene's stand-in player and camera path, src/game/profileDirector.ts: only `profile-1`.)
+    director: play.mission?.profiling ? createProfileDirector(play.mission.profiling) : null,
     teardown: () => { scope.abort(); root.remove(); status.remove(); if (isOwnView) view.dispose(); },
   });
 }

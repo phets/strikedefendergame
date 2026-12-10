@@ -103,7 +103,7 @@ function writeShape(sent: Sent, k: number, s: Shape): number {
   const at = ((Math.floor(k / SHAPE_ROW) * SHAPE_ROW * TEXELS) + (k % SHAPE_ROW) * TEXELS) * 4, i = s.ink, rgb = rgbOf(i.rgb), p = s.p, data = ONE;
   const kind = s.kind === KIND.rect && i.width !== undefined ? KIND.outline : s.kind, glyph = s.kind === KIND.glyph;
   // (Worked out in place: an array of twenty a shape, every frame, was a gigabyte of a busy minute's garbage.)
-  data[0] = kind; data[1] = s.space + (i.vital ? 2 : 0) + (i.pulse ? 4 : 0) + (s.goesOn ? 8 : 0) + (i.keep ? 16 : 0) + (i.whole ? 32 : 0);
+  data[0] = kind; data[1] = s.space + (i.vital ? 2 : 0) + (i.pulse ? 4 : 0) + (s.goesOn ? 8 : 0) + (i.keep ? 16 : 0) + (i.whole ? 32 : 0) + (i.thrown ? 64 : 0);
   data[2] = p[0]!; data[3] = p[1]!; data[4] = p[2]!; data[5] = p[3]!; data[6] = p[4]!; data[7] = p[5]!;
   data[8] = glyph ? p[6]! : (i.width ?? 0) / 2; data[9] = glyph ? p[7]! : (i.metres ?? 0) / 2;
   data[10] = s.anchor; data[11] = i.glow ?? 0;

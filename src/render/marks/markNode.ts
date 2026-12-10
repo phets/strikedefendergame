@@ -18,7 +18,7 @@ import { CELL, RADIUS } from './faces';
 import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX } from './markLayout';
 import type { MarkGpu } from './markTypes';
 import { zonesOver } from './frontZones';
-import { darkOf, lensAt, lightOn, sheetAt } from './projector';
+import { darkOf, lensAt, lightOn, sheetAt, thrownLine } from './projector';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -31,6 +31,9 @@ const VOTE_PX = 1.5;
 /** How much of the projector sheet's shadows falls outside the marks' light: the lamp's faint white light on the whole
  * table (projector.ts). */
 const SHEET_AMBIENT = 0.12;
+/** What a thrown stroke (Ink.thrown) keeps of its strength under a tree or a roof: the front's zones' outlines' share
+ * (frontZones.ts). */
+const THROWN_HIDDEN = 0.45;
 /** The glow's strength at the stroke's edge. */
 const GLOW = 0.35;
 /** The world match: the haze's distance to 63 % and its most (the world's depthHaze), the horizon's colour on the
@@ -104,7 +107,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const slope = vec2(heightAt(q.x.add(6), q.y).sub(heightAt(q.x.sub(6), q.y)), heightAt(q.x, q.y.add(6)).sub(heightAt(q.x, q.y.sub(6)))).length().div(12).toVar();
       const lens = lensAt(slope), sheet = sheetAt(q, max(length(jac.x), length(jac.y))), pass = sheet.pass.toVar();
       q.addAssign(sheet.bend); colour.mulAssign(mix(float(1), pass.min(1), SHEET_AMBIENT));
-      const lamp: Lamp = { pass: pass.mul(float(1).sub(lens.blur.mul(0.4))), soft: lens.soft, fringe: lens.fringe };
+      const lamp: Lamp = { pass: pass.mul(float(1).sub(lens.blur.mul(0.4))), soft: lens.soft, fringe: lens.fringe, blur: lens.blur };
       // The drop's field under every mark: the ground near a free roof tinted sand, the rest darkened and hatched.
       // (On the ground of the field's box only, near: never the sky, the far haze or the land past the box.)
       const fieldAt = q.sub(box.xy).div(box.z), inBox = fieldAt.x.greaterThan(0).and(fieldAt.y.greaterThan(0)).and(fieldAt.x.lessThan(1)).and(fieldAt.y.lessThan(1));
@@ -154,8 +157,8 @@ interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors:
   lamp?: Lamp }
 
 /** The projector look at a ground pixel: the light the acetate and the lens let through there, the lens's edge softness
- * and colour parting, px. */
-interface Lamp { pass: F; soft: F; fringe: F }
+ * and colour parting, px, and how blurred it is there (0 to 1). */
+interface Lamp { pass: F; soft: F; fringe: F; blur: F }
 
 /** How point `q` moves for a CSS px right (`x`) and down (`y`): m on the ground, px on the screen. */
 interface Jac { x: V2; y: V2 }
@@ -206,7 +209,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const tangent = vec2(normal.y.negate(), normal.x), across = vec2(dot(normal, jac.x), dot(normal, jac.y)).length().max(1e-4).toVar(), onward = vec2(dot(tangent, jac.x), dot(tangent, jac.y)).length().max(1e-4).toVar();
   const kind = t0.x, isGlyph = kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), isFill = kind.greaterThan(1.5).and(kind.lessThan(4.5)).or(isGlyph).or(kind.greaterThan(KIND.roof - 0.5));
   const isDome = kind.greaterThan(KIND.dome - 0.5);
-  const isVital = t0.y.mod(4).greaterThan(1.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))).toVar(), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).toVar();
+  const isVital = t0.y.mod(4).greaterThan(1.5), isThrown = t0.y.mod(128).greaterThan(63.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))).toVar(), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).toVar();
   // (Held to a point: hidden where the scene's depth there is nearer than the point.)
   const anchor = int(t2.z), shown = fade.toVar();
   // (A building's own faces: never faint, they are what is seen; nor a mark drawn whole.)
@@ -217,8 +220,10 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   });
   // Hidden: a vital mark faint (the ground's `faint`, the screen's `faintGlyph`) and its solid strokes dashed (the
   // convention for hidden); the rest not drawn.
-  const isHidden = shown.lessThan(0.5), hidden = select(isVital, select(t0.y.mod(2).greaterThan(0.5), u.faintGlyph, u.faint), float(0)), seen = mix(hidden, float(1), shown);
-  const dashOn = select(isHidden.and(t4.x.lessThanEqual(0)), float(4), t4.x), dashOff = select(isHidden.and(t4.x.lessThanEqual(0)), float(4), t4.y);
+  // (A thrown stroke under a tree or a roof: as the front's zones' outlines there, dimmer and never dashed, so it stays
+  // one line over a town.)
+  const isHidden = shown.lessThan(0.5), hidden = select(isThrown, float(THROWN_HIDDEN), select(isVital, select(t0.y.mod(2).greaterThan(0.5), u.faintGlyph, u.faint), float(0))), seen = mix(hidden, float(1), shown);
+  const isBroken = isHidden.and(t4.x.lessThanEqual(0)).and(isThrown.not()), dashOn = select(isBroken, float(4), t4.x), dashOff = select(isBroken, float(4), t4.y);
   // Dashed: each dash a capsule with round ends (the SVG's round caps: a short dash a round dot), its distance from the
   // pixel in px along the line and across it, so a dot stays round at a grazing view.
   const phase = along.div(onward).mod(dashOn.add(dashOff)), gap = abs(phase.sub(dashOn.mul(0.5))).sub(dashOn.mul(0.5)).max(0);
@@ -242,6 +247,13 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
     If(isPlain, () => {
       const inside = select(isFill, dpx.negate(), half.sub(reach)), lit = (f: F) => clamp(inside.add(f).div(lamp.soft).add(0.5), 0, 1).mul(hatch);
       cover.assign(lit(float(0))); lampR.assign(lit(lamp.fringe)); lampB.assign(lit(lamp.fringe.negate()));
+    });
+    // (A thrown stroke, Ink.thrown: a line of light as the front's zones' outlines are, its core the stroke's width; the
+    // lens's dimming is in `lamp.pass` already.)
+    If(isThrown.and(isFill.not()), () => {
+      const way = vec2(dot(normal, jac.x), dot(normal, jac.y)).div(across);
+      const lit = thrownLine(reach, way, lamp.blur, vec3(1), half).div(float(1).sub(lamp.blur.mul(0.4))).toVar();
+      lampR.assign(lit.x); cover.assign(lit.y); lampB.assign(lit.z);
     });
   }
   // (A text's casing is its dark outline, t4.z px out from its edge.)
@@ -308,7 +320,8 @@ function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE
   const dist = select(kind.lessThan(0.5), segment, select(kind.lessThan(1.5), arc, select(kind.lessThan(2.5), disc, select(kind.lessThan(3.5), triangleDistance(q, a, b, c), rect)))).toVar();
   // (The way across the line: from the segment's nearest point, else from the centre; the screen's shapes need none.)
   const off = pa.sub(ba.mul(h)), radial = pa.div(length(pa).max(1e-6));
-  const normal = select(kind.lessThan(0.5), off.div(length(off).max(1e-6)), select(kind.lessThan(2.5), radial, vec2(1, 0))).toVar();
+  // (An arc's from its line to the pixel, as a segment's: inward inside its ring. A thrown stroke's fringe reads it.)
+  const normal = select(kind.lessThan(0.5), off.div(length(off).max(1e-6)), select(kind.lessThan(1.5).and(length(pa).lessThan(r)), radial.negate(), select(kind.lessThan(2.5), radial, vec2(1, 0)))).toVar();
   const along = select(kind.lessThan(0.5), segmentAlong, arcAlong).toVar();
   // A glyph: its box a to b (px), its cell from c to t2.xy in the atlas; the distance read there (atlas px turned to
   // the screen's), plus how far outside the box the pixel is.

@@ -190,6 +190,33 @@ function checkReserve(out: Problems, f: Record<string, unknown>): void {
   if (f.meeting === true) out.push('front.reserve: none in a meeting');
 }
 
+/** Notes the problems of a profiling scene's plan (`v`, optional; src/rules/mission.ts ProfilePlan): each call's asset
+ * type, its times and what it is laid on; each point of the camera's path, later than the one before. */
+function checkMissionProfiling(out: Problems, v: unknown): void {
+  const plan = checkObject(out, 'profiling', v, true);
+  if (!plan) return;
+  checkArray(out, 'profiling.calls', plan.calls).forEach((c, k) => {
+    const call = checkObject(out, `profiling.calls[${k}]`, c);
+    if (!call) return;
+    checkString(out, `profiling.calls[${k}].asset`, call.asset);
+    checkNumber(out, `profiling.calls[${k}].first`, call.first, 0);
+    checkNumber(out, `profiling.calls[${k}].every`, call.every, 1);
+    checkString(out, `profiling.calls[${k}].on`, call.on, ['column', 'line', 'houses']);
+  });
+  const keys = checkArray(out, 'profiling.camera', plan.camera);
+  if (Array.isArray(plan.camera) && !keys.length) out.push('profiling.camera: at least one point');
+  let before = -Infinity;
+  keys.forEach((q, k) => {
+    const key = checkObject(out, `profiling.camera[${k}]`, q);
+    if (!key) return;
+    if (checkNumber(out, `profiling.camera[${k}].t`, key.t, 0) && Number(key.t) <= before) out.push(`profiling.camera[${k}].t: later than the point before`);
+    before = Number(key.t);
+    checkPoint(out, `profiling.camera[${k}].at`, key.at);
+    checkNumber(out, `profiling.camera[${k}].dist`, key.dist, Number.MIN_VALUE);
+    for (const f of ['az', 'el']) checkNumber(out, `profiling.camera[${k}].${f}`, key[f]);
+  });
+}
+
 /** Mission file `json` (at `path`, for the problems' message) read and checked. */
 export function loadMission(json: unknown, path: string): Mission {
   const out: Problems = [], m = checkObject(out, 'the mission', json) ?? {};
@@ -207,6 +234,7 @@ export function loadMission(json: unknown, path: string): Mission {
   checkMissionPurse(out, m);
   checkMissionDam(out, m.dam, entries);
   checkMissionFront(out, m.front);
+  checkMissionProfiling(out, m.profiling);
   throwProblems(path, out);
   return json as Mission;
 }
