@@ -1,0 +1,412 @@
+{
+  "id": "profile-1",
+  "name": "PROFILING: STRESS",
+  "seed": 1985,
+  "look": {
+    "hour": 15,
+    "weather": "clear",
+    "camera": {
+      "at": [
+        1500,
+        -4800
+      ],
+      "dist": 2000,
+      "az": 0.5
+    }
+  },
+  "position": {
+    "hold": 1000000000
+  },
+  "entries": {
+    "east": [
+      1837,
+      -4909
+    ],
+    "north": [
+      2154,
+      -3942
+    ],
+    "northEast": [
+      2558,
+      -3459
+    ],
+    "southEast": [
+      2600,
+      -5600
+    ]
+  },
+  "front": {
+    "from": [
+      1300,
+      -4840
+    ],
+    "to": [
+      1880,
+      -4840
+    ],
+    "stretches": 6,
+    "width": 190,
+    "ours": {
+      "type": "m1",
+      "each": 9,
+      "at": 140,
+      "arrive": {
+        "first": 5,
+        "every": 40,
+        "tanks": 4,
+        "platoons": 2,
+        "ahead": 800
+      }
+    },
+    "theirs": {
+      "type": "t72",
+      "each": 12,
+      "gap": 120,
+      "with": [
+        {
+          "type": "zsu234",
+          "stretch": 0,
+          "behind": 0
+        },
+        {
+          "type": "sa9",
+          "stretch": 0,
+          "behind": 90
+        },
+        {
+          "type": "zsu234",
+          "stretch": 1,
+          "behind": 60
+        },
+        {
+          "type": "zsu234",
+          "stretch": 2,
+          "behind": 0
+        },
+        {
+          "type": "sa9",
+          "stretch": 2,
+          "behind": 110
+        },
+        {
+          "type": "zsu234",
+          "stretch": 3,
+          "behind": 60
+        },
+        {
+          "type": "zsu234",
+          "stretch": 4,
+          "behind": 0
+        },
+        {
+          "type": "sa9",
+          "stretch": 4,
+          "behind": 90
+        },
+        {
+          "type": "zsu234",
+          "stretch": 5,
+          "behind": 60
+        },
+        {
+          "type": "sa9",
+          "stretch": 5,
+          "behind": 120
+        }
+      ]
+    },
+    "join": {
+      "choose": 800,
+      "leave": 60
+    }
+  },
+  "waves": {
+    "first": 2,
+    "ahead": 600,
+    "every": 40,
+    "early": 0,
+    "bonus": 0,
+    "bonusGrowth": 0,
+    "growth": [
+      "t72"
+    ],
+    "growthEvery": 8,
+    "pace": {
+      "start": 1,
+      "waves": 1
+    },
+    "list": [
+      {
+        "entry": "northEast",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "bmp2",
+          "t72",
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "southEast",
+        "mix": [
+          "uaz",
+          "t72",
+          "t72",
+          "btr80",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "bmp2",
+          "t72"
+        ],
+        "with": true
+      },
+      {
+        "entry": "north",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "bmp2",
+          "t72",
+          "t72",
+          "zsu234",
+          "t72"
+        ],
+        "with": true
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "uaz",
+          "t72",
+          "t72",
+          "btr80",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "bmp2",
+          "t72"
+        ],
+        "with": true
+      },
+      {
+        "entry": "northEast",
+        "mix": [
+          "uaz",
+          "t72",
+          "t72",
+          "btr80",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "bmp2",
+          "t72"
+        ]
+      },
+      {
+        "entry": "southEast",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "bmp2",
+          "t72",
+          "t72",
+          "zsu234",
+          "t72"
+        ],
+        "with": true
+      },
+      {
+        "entry": "north",
+        "mix": [
+          "uaz",
+          "t72",
+          "t72",
+          "btr80",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "bmp2",
+          "t72"
+        ],
+        "with": true
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "bmp2",
+          "t72",
+          "t72",
+          "zsu234",
+          "t72"
+        ],
+        "with": true
+      }
+    ]
+  },
+  "economy": {
+    "start": 100000
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "pig",
+      "buff",
+      "viper",
+      "heavy",
+      "c130"
+    ]
+  },
+  "expects": [],
+  "stars": [
+    {
+      "is": "within",
+      "t": 720
+    },
+    {
+      "is": "cleanHands"
+    }
+  ],
+  "pay": {
+    "win": 0,
+    "star": 0
+  },
+  "voice": "pending",
+  "spoken": {
+    "east": "from the east road",
+    "north": "down the north track",
+    "northEast": "from the north-east",
+    "southEast": "from the south-east"
+  },
+  "spokenAt": {
+    "main": "the post"
+  },
+  "profiling": {
+    "calls": [
+      {
+        "asset": "hog",
+        "first": 4,
+        "every": 8,
+        "on": "column"
+      },
+      {
+        "asset": "heavy",
+        "first": 6,
+        "every": 14,
+        "on": "line"
+      },
+      {
+        "asset": "pig",
+        "first": 9,
+        "every": 13,
+        "on": "column"
+      },
+      {
+        "asset": "viper",
+        "first": 12,
+        "every": 11,
+        "on": "column"
+      },
+      {
+        "asset": "buff",
+        "first": 3,
+        "every": 25,
+        "on": "column"
+      },
+      {
+        "asset": "c130",
+        "first": 15,
+        "every": 40,
+        "on": "houses"
+      }
+    ],
+    "camera": [
+      {
+        "t": 0,
+        "at": [
+          1500,
+          -4800
+        ],
+        "dist": 2000,
+        "az": 0.5,
+        "el": 0.75
+      },
+      {
+        "t": 30,
+        "at": [
+          1600,
+          -4840
+        ],
+        "dist": 1300,
+        "az": 0.9,
+        "el": 0.65
+      },
+      {
+        "t": 60,
+        "at": [
+          1650,
+          -4700
+        ],
+        "dist": 900,
+        "az": 1.5,
+        "el": 0.55
+      },
+      {
+        "t": 90,
+        "at": [
+          1560,
+          -4950
+        ],
+        "dist": 1100,
+        "az": 2.2,
+        "el": 0.6
+      },
+      {
+        "t": 120,
+        "at": [
+          1500,
+          -4800
+        ],
+        "dist": 1700,
+        "az": 2.9,
+        "el": 0.75
+      }
+    ]
+  }
+}

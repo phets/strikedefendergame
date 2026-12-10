@@ -79,6 +79,10 @@ export interface StrikeHook {
   dropLine(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
   /** The enemy vehicles on the map and running now. */
   onMap(): number;
+  /** For the profiling scene's measures (tools/profileMission.mjs): the battle's counts now: every vehicle the picture
+   * is handed (both sides, wrecks too), those of them knocked out, the enemy's running on their roads, the aircraft
+   * in the air, our teams placed, and the bursts so far. */
+  census(): { vehicles: number; wrecks: number; onRoads: number; aircraft: number; teams: number; bursts: number };
   /** For the front's pictures (tools/frontShots.mjs): the front mission's report now (src/game/frontReport.ts: the
    * two lines' counts, the give-ups by side, each stretch, every tank, the columns' cues, the act); null in a battle
    * without a front. */
