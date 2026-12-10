@@ -156,6 +156,10 @@ export function frontShapeOf(front: FrontLook, patch?: Box): { tint: Pt[]; curve
  * and its tint's (the battle's line's and tint's are HELD's and 0.9). */
 const BEYOND = { line: 2, alpha: 0.62, fill: 0.09 } as const;
 
+/** Whether each stretch's flow symbol (chevrons, bars) is drawn. Off: the owner rejected the symbols (2026-12-10,
+ * "horrible"); the line's movement gets another cue, chosen from rival looks. Their places stay computed and tested. */
+const FLOW_SYMBOLS: boolean = false;
+
 /** The front's marks on `layer`'s ground: the held ground up to our line's curves (clipped to `patch`), the line's
  * runs beyond the battle and their fainter tint (`runs`, when given), the curves, then each open stretch's flow mark
  * off them. */
@@ -164,7 +168,7 @@ export function mountFrontMarks(layer: MarkLayer, front: FrontLook, style: MarkS
   for (const run of runs) mountRun(layer, run, p);
   if (shape.tint.length) layer.ground.fill(shape.tint, { rgb: p.calm, alpha: Math.max(p.fill, HELD.fill), keep: true });
   for (const c of shape.curves) layer.ground.polyline(c, { rgb: p.rim, width: HELD.line, alpha: 0.9, casing: 1, vital: true, keep: true });
-  for (const f of shape.flows) drawFlow(layer, f, flowMarkOf(f.s.flow));
+  if (FLOW_SYMBOLS) for (const f of shape.flows) drawFlow(layer, f, flowMarkOf(f.s.flow));
 }
 
 /** One end's run beyond the battle: its tint, then its line's pieces; the first's join with the battle's line starts

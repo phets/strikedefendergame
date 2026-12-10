@@ -98,7 +98,10 @@ export interface FrontState { line: number[]; flow: (1 | 0 | -1)[]; ours: FrontT
   act?: number;
   /** A meeting whose line has not formed yet (src/rules/frontMeet.ts): `line` is unread until it has. Absent in every
    * other front, and once the line has formed. */
-  isForming?: true }
+  isForming?: true;
+  /** When a meeting's line formed (game time, s): its tanks fan out at `move.fan` for a while from then (driveTanks).
+   * Absent in every other front, and before the line has formed. */
+  formedAt?: number }
 
 /** What the picture reads of the front (the marks' shape, src/ui/frontMarks.ts): the outline of the ground we hold
  * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
@@ -374,9 +377,11 @@ const DROVE: XY = { x: 0, y: 1 };
 
 /** Every running tank in a line driven toward its place: ours onto its line, the enemy's a gap beyond it. A tank
  * near its place keeps up with its line and faces the enemy; one far from it (joining) drives at its own speed,
- * nose first. */
+ * nose first: `move.join`, or `move.fan.speed` for the first `move.fan.for` s after a meeting's line formed (the
+ * columns that met fan out fast, so no stretch of the new line stands empty for long). */
 function driveTanks(s: Battle, f: FrontSpec, q: Frame, front: FrontState): void {
-  const keep = Math.max(f.move.max, f.move.free) * CATCH_UP * STEP, join = f.move.join * STEP;
+  const fan = f.move.fan, isFanning = !!fan && front.formedAt !== undefined && s.time < front.formedAt + fan.for;
+  const keep = Math.max(f.move.max, f.move.free) * CATCH_UP * STEP, join = (isFanning ? fan.speed : f.move.join) * STEP;
   for (const t of front.ours) {
     if (t.hp <= 0 || t.stretch < 0) continue;
     const depth = front.line[t.stretch]! - t.behind, far = gapTo(f, q, t.x, t.y, depth, t.across) > TURN_M, d = driveTo(f, q, t, depth, t.across, far ? join : keep);

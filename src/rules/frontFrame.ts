@@ -18,11 +18,13 @@ import { LAND } from '../area/area';
  * its line; the line's reactions to its shape (the module's note: how far past its neighbour a line is exposed and
  * flanks it, m; how far ahead of all its neighbours a stretch of ours waits, m; how far behind one it hurries, m, and
  * how many times as fast; the share of the most at which a flanked group falls back); and how near the far edge, m,
- * every stretch must be for the mission to be won. */
+ * every stretch must be for the mission to be won. A meeting may set `move.fan`: the speed off the road, m/s, of every
+ * tank on its way to its line for the first `for` s after the line forms (the two columns that met fanning out over
+ * every stretch; src/rules/frontMeet.ts); `join` when absent. */
 export interface FrontRules {
   clear: number;
   fire: { range: number; damage: number; reload: number; standing: number };
-  move: { step: number; max: number; free: number; forest: number; join: number };
+  move: { step: number; max: number; free: number; forest: number; join: number; fan?: { speed: number; for: number } };
   join: { choose: number; leave: number };
   shape: { flank: number; wait: number; behind: number; hurry: number; back: number };
   won: number;

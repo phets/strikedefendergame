@@ -7,6 +7,7 @@
 import type { Battle } from '../rules/state';
 import { frontViewOf } from '../rules/front';
 import { columnCuesOf } from '../rules/frontArrive';
+import { closingCuesOf } from '../rules/frontMeet';
 import { frameOf, pointOf } from '../rules/frontFrame';
 
 /** A point on the ground (m). */
@@ -50,6 +51,6 @@ export function frontReportOf(s: Battle): FrontReport | null {
     theirs: s.vehicles.filter(v => v.hp > 0 && v.stretch !== undefined).length, mid,
     stretchCount: f.stretches,
     stretches: view.stretches.map((q, k) => ({ line: front.line[k]!, mid: q.mid, ...(q.ahead ? { ahead: q.ahead } : {}), flow: q.flow })),
-    cues: columnCuesOf(s).map(q => ({ kind: q.kind, from: q.from, to: q.to })), ...(view.act ? { act: view.act.n } : {}), ...(front.isForming ? { isForming: true as const } : {}), ...(view.meeting ? { meeting: view.meeting } : {}),
+    cues: [...columnCuesOf(s), ...closingCuesOf(s, 'theirs')].map(q => ({ kind: q.kind, from: q.from, to: q.to })), ...(view.act ? { act: view.act.n } : {}), ...(front.isForming ? { isForming: true as const } : {}), ...(view.meeting ? { meeting: view.meeting } : {}),
   };
 }

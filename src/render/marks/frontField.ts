@@ -28,7 +28,7 @@ type V3 = THREE.Node<'vec3'>;
 export const FRONT_N = 2048, FRONT_MASK = 256, FRONT_NOISE = 256;
 
 /** The looks by their flag's letter (the shader's `look`). */
-export const FRONT_LOOKS = { a: 1, b: 2, c: 3, d: 4, e: 5 } as const;
+export const FRONT_LOOKS = { a: 1, b: 2, c: 3, d: 4, e: 5, u: 6 } as const;
 
 /** A smooth noise that tiles, `cells` cells a side, as `size` × `size` values 0 to 1 (seeded). */
 function tileNoise(size: number, cells: number, seed: number): Float32Array {

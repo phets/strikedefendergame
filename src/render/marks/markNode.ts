@@ -18,6 +18,7 @@ import { CELL, RADIUS } from './faces';
 import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX } from './markLayout';
 import type { MarkGpu } from './markTypes';
 import { frontOver } from './frontField';
+import { zonesOver } from './frontZones';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -104,7 +105,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       });
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       // (The mock-up front looks, ?frontlook=a..e, under every mark: frontField.ts.)
-      If(far.lessThan(0.999999), () => { frontOver(colour, q, jac, fade, box); });
+      If(far.lessThan(0.999999), () => { frontOver(colour, q, jac, fade, box); zonesOver(colour, q, jac, fade); });
       const tile = floor(q.sub(box.xy).div(box.z).mul(TILES));
       If(tile.x.greaterThanEqual(0).and(tile.y.greaterThanEqual(0)).and(tile.x.lessThan(TILES)).and(tile.y.lessThan(TILES)), () => {
         // (The pixel's own point, for the marks laid on a building's own faces: inside its outline, over the ground.)

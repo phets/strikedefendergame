@@ -39,7 +39,9 @@ interface Box { x0: number; y0: number; x1: number; y1: number }
  * (s; the wall clock when absent), and the battle's clock held (`freeze`) but for `steps` steps of the rules. */
 export interface FrontLookHook { look?: string; clock?: number; freeze?: boolean; steps?: number;
   /** The enemy columns' arrow cues left out (the looks' pictures: nothing chevron-shaped in them). */
-  noCues?: boolean }
+  noCues?: boolean;
+  /** The zones' fill's strength (look u; 1 when absent, 0 none). */
+  fill?: number }
 
 /** The page's hook (made on first use), its look the address's `?frontlook=`. */
 export function frontLookHook(): FrontLookHook {
