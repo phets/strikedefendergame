@@ -60,15 +60,18 @@
  *   ground at the start (`FrontState.isForming`); both sides drive in by their roads and the line forms where they
  *   meet, across every stretch; the two columns fan out, and from then on the front is as any other. Until then no
  *   stretch moves, nobody fires, nothing is won and the picture reads an empty view (with the two heads, `meeting`).
- * - **The end:** won when every stretch is at the far edge (`isFrontWon`); the enemy's tanks on a stretch pushed
+ * - **The hold** (src/rules/frontReserve.ts; a mission that names the enemy's reserve, `front.reserve`): his reserve
+ *   stands parked in view behind his line, his columns are taken from it, and the mission is won once it is spent and
+ *   every stretch of ours still stands near its start; taking all the ground does not win it.
+ * - **The end:** won when every stretch is at the far edge (`isFrontWon`; a hold: `isHoldWon`); the enemy's tanks on a stretch pushed
  *   back onto our edge wear the position's hold as if inside it (`frontInside`).
  *
  * No dice: the front never draws from the battle's rng; every tie has its order. Pure.
  *
  * Its files: this one (the state, the step, the stretches' moves, the view), the strip (src/rules/frontFrame.ts),
  * the arrivals (src/rules/frontArrive.ts), the fire (src/rules/frontFire.ts), the meeting (src/rules/frontMeet.ts),
- * the ground in cells (src/rules/frontGround.ts), the places (src/rules/frontSpots.ts) and the moves
- * (src/rules/frontBound.ts).
+ * the ground in cells (src/rules/frontGround.ts), the places (src/rules/frontSpots.ts), the moves
+ * (src/rules/frontBound.ts) and the enemy's reserve and the hold (src/rules/frontReserve.ts).
  *
  * @module
  */
@@ -83,6 +86,7 @@ import { boundTanks, standAt } from './frontBound';
 import { clearTaken, spotGroundOf } from './frontSpots';
 import { aimStretches, fireFront } from './frontFire';
 import { meetingOf, stepMeeting } from './frontMeet';
+import { driveOut, isHoldWon, parkReserve, watchHold } from './frontReserve';
 import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
 // (The tests read these two from here, as before the rules were split.)
@@ -117,7 +121,10 @@ export interface FrontState {
   isForming?: true;
   /** When a meeting's line formed (game time, s): its tanks fan out at `move.fan` for a while from then (driveTanks).
    * Absent in every other front, and before the line has formed. */
-  formedAt?: number }
+  formedAt?: number;
+  /** A hold (src/rules/frontReserve.ts): since when the enemy's reserve has been spent with every stretch standing
+   * (game time, s); absent while it is not so, and in a front without a reserve. */
+  stoodAt?: number }
 
 /** What the picture reads of the front (the front's report, src/game/frontReport.ts; the picture itself draws the units' zones, src/ui/frontZones.ts): the outline of the ground we hold
  * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
@@ -147,7 +154,8 @@ function firstShot(f: FrontSpec, k: number, j: number, each: number, isOurs: boo
  * route's end so no column queues behind them). Each stretch's tanks stand each in a place of its own crew's choice
  * round its share of the stretch (src/rules/frontBound.ts standAt), off the roads, the houses and the water; none
  * on a stretch closed by water where its line stands. The enemy's `with` vehicles (`g<n>`) stand near their
- * stretch's middle, each about as far behind the line as the mission says. `seed` is the battle's. */
+ * stretch's middle, each about as far behind the line as the mission says; his reserve, when the mission names one,
+ * in its park (src/rules/frontReserve.ts). `seed` is the battle's. */
 export function newFront(b: Balance, routes: readonly Route[], seed = 0): { front: FrontState; theirs: Vehicle[] } {
   const f = b.front!, q = frameOf(f), on = spotGroundOf(b, f, routes);
   const front: FrontState = { seed, line: Array.from({ length: f.stretches }, (_, k) => onStretch(f.ours.at, k)), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [], ...(f.meeting ? { isForming: true as const } : {}) };
@@ -174,6 +182,7 @@ export function newFront(b: Balance, routes: readonly Route[], seed = 0): { fron
     const id = `g${n}`, { depth, across } = standAt(on, seed, id, k, 0, 1, line, false);
     theirs.push({ id, type: w.type, route: 0, slot: 0, along, hp: b.types[w.type]?.hp ?? 100, reloadAt: 0, wave: -1, at: pointOf(f, depth, across), facing: back, stretch: k, across, depth, behind: w.behind });
   });
+  theirs.push(...parkReserve(b, routes));
   return { front, theirs };
 }
 
@@ -199,12 +208,14 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   moveFront(f, q, front);
   giveUp(s, front, knockOut);
   sendPlatoon(s, b, f, front);
+  driveOut(s, f);
   joinFront(s, b, f, q, front, OURS_ON, THEIRS_ON);
   const fan = f.move.fan;
   boundTanks(s, b, f, q, front, OURS_ON, THEIRS_ON, fan && front.formedAt !== undefined && s.time < front.formedAt + fan.for ? fan.speed : f.move.join);
   cutBulges(s, b, f, q, front);
   aimStretches(f, front, OURS_ON, THEIRS_ON);
   fireFront(s, b, f, front, knockOut);
+  watchHold(s, f, front);
 }
 
 /** The front as the act played now reads it: the act's own (its rules' numbers, its platoons), or the mission's. */
@@ -357,11 +368,12 @@ export function frontInside(s: Battle): number {
 }
 
 /** Whether the front mission is won: all the ground is ours, every stretch at the far edge (within the front's
- * `won` m of it); in a mission in acts, never before its last act. False in a battle without a front. */
+ * `won` m of it); in a mission in acts, never before its last act; a hold (a front with the enemy's reserve), once
+ * the reserve is spent and our line still stands (src/rules/frontReserve.ts). False in a battle without a front. */
 export function isFrontWon(s: Battle): boolean {
   const f = s.cfg.front, front = s.front;
   if (!f || !front || front.isForming || (f.acts && (front.act ?? 0) < f.acts.length - 1)) return false;
-  return stretchesWon(s) === front.line.length;
+  return f.reserve ? isHoldWon(s) : stretchesWon(s) === front.line.length;
 }
 
 /** How many of the front's stretches stand at the far edge (within the front's `won` m of it): 0 without a front. */
