@@ -49,8 +49,10 @@ const DUST_LOOK = { dark: [0.32, 0.28, 0.21], pale: [0.64, 0.58, 0.46], spread: 
 const CLOD = [0.16, 0.13, 0.1] as const;
 /** A tracer round's width on the screen, px (the hot thing in the picture), and its glow's; the muzzle flash's, px. */
 const ROUND_PX = 6, MUZZLE_PX = 18;
-/** A flak puff: its life, s, size (m, birth and end), least size on the screen, px, colour (linear) and density. */
-const FLAK = { life: 11, from: 8, to: 22, px: 34, colour: [0.03, 0.03, 0.035], density: 1 } as const;
+/** A flak puff: its life, s, size (m, birth and end), least size on the screen, px, colour (linear) and density.
+ * (Charcoal and thin, small on the screen and soon gone: near-black, opaque, 34 px at the least and hanging 11 s, the
+ * necklace read from the table as a chain of ink blots on the ground, the lead, 2026-12-09.) */
+const FLAK = { life: 5, from: 6, to: 16, px: 14, colour: [0.14, 0.135, 0.13], density: 0.55 } as const;
 /** A launcher's ranging shots: how many and the period between one shot's launches, s; its flight, s; its trail's
  * life, s, and stretches; its climb (rad); its burst's life, s, puffs, size (m) and least size on the screen, px. */
 const RANGING = { shots: 3, period: 15, flight: 3.2, trail: 10, steps: 24, climb: [0.15, 0.5], burst: 10, puffs: 6, from: 8, to: 24, px: 40 } as const;
