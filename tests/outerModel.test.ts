@@ -15,7 +15,7 @@ describe('the chapter screen', () => {
   it('opens the first mission only, its pips hollow, the offers out of reach', () => {
     const v = chapterModel(newProgress(OUTER.roster.start), OUTER, CHAPTERS, MISSIONS, 0);
     expect(v.missions.map(t => t.isOpen)).toEqual(c.missions.map((_, k) => k === 0));
-    expect(v.missions[0]).toMatchObject({ isNext: true, stars: [false, false, false] });
+    expect(v.missions[0]).toMatchObject({ isNext: true, stars: [false, ...m1.stars.map(() => false)] });
     expect(v.offers.every(o => !o.canBuy)).toBe(true);
   });
 
@@ -23,12 +23,14 @@ describe('the chapter screen', () => {
     let g = recordPlay(newProgress(OUTER.roster.start), OUTER, c, m1.id, { won: true, stars: [true, true, false], kills: 0, unspent: 0 }, m1.pay);
     g = { ...g, currency: g.currency + 1000 };
     const v = chapterModel(g, OUTER, CHAPTERS, MISSIONS, 0);
-    expect(v.missions[0]!.stars).toEqual([true, true, false]);
+    // (A pip for the win and one a condition the mission has now: a record with more, an older save's, shows no more.)
+    expect(v.missions[0]!.stars).toEqual([true, true, false].slice(0, 1 + m1.stars.length));
+    expect(m1.stars).toHaveLength(1);
     expect(v.missions[1]).toMatchObject({ isOpen: true, isNext: true });
     const offer = v.offers.find(o => o.canBuy)!;
     expect(chapterModel(buyOffer(g, OUTER.roster, offer.id), OUTER, CHAPTERS, MISSIONS, 0).offers.find(o => o.id === offer.id)!.isHad).toBe(true);
     // The tally: the stars got of all the chapter has to give.
-    expect([v.stars, v.slots]).toEqual([2, 3 * c.missions.length]);
+    expect([v.stars, v.slots]).toEqual([2, c.missions.reduce((n, id) => n + 1 + MISSIONS[id]!.stars.length, 0)]);
   });
 
   it('pins each mission at its own place on the map: its file’s, else its turn’s, always on the sheet', () => {
@@ -110,7 +112,7 @@ describe('the stars as words and figures on the screens', () => {
   it('the chapter’s tiles carry each mission’s, the result its run’s', () => {
     const v = chapterModel(newProgress(OUTER.roster.start), OUTER, CHAPTERS, MISSIONS, 0);
     expect(v.missions[0]!.starViews.map(s => s.target)[0]).toBe('TO END');
-    expect(v.missions[0]!.starViews).toHaveLength(3);
+    expect(v.missions[0]!.starViews).toHaveLength(1 + m1.stars.length);
     const t = { hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 5, spent: 0, strikes: [], open: 0 } as unknown as Tally;
     const p = { won: true, stars: [true, true, true], kills: 0, unspent: 0, beaten: m1.waves.list.length }, g = newProgress([]);
     const r = resultModel(OUTER, c, m1, t, p, g, recordPlay(g, OUTER, c, m1.id, p, m1.pay));

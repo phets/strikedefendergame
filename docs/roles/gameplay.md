@@ -55,6 +55,11 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   The offer machinery is deleted (#319): an `Offer` is a type and a price. **In review:** one roster of the nine
   types for the whole game (outer.json `roster`: the start types, then those for sale), so every chapter's table
   has all nine stands (the owner, 2026-11-30: "available on all tables"); chapters carry no `start` or `offers`.
+- **The early-call stars are dropped** (the owner, 2026-12-10: "Just drop them", with the wave sign gone from the
+  battle; stars are redesigned later with the whole no-waves change): geisa-1, geisa-2, harz-2, harz-3 and luebeck-2
+  have one condition beside the win, so two stars each; harz-3 and luebeck-2 name no `thirdStarNeeds` any more (their
+  last star is reached without the upgrade). The rule stays (`src/rules/earlyCall.ts`, the `early` condition, the
+  bots). A mission may have one or two conditions; the screens draw as many as it has.
 - **Done (2026-12-06, the code review's Wave 1, Rules lane):**
   - #454 (C4) moved the table's types into `src/rules/spec.ts`, and the battle's state, `newBattle` and
     `cloneBattle` into `src/rules/state.ts`.

@@ -135,17 +135,12 @@
     {
       "is": "thrift",
       "x": 3600
-    },
-    {
-      "is": "early",
-      "n": 7
     }
   ],
   "pay": {
     "win": 140,
     "star": 55
   },
-  "thirdStarNeeds": "light-rearm",
   "spoken": {
     "sea-north": "north of the mole",
     "sea-east": "in from the bay"

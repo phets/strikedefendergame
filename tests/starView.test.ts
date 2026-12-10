@@ -70,7 +70,7 @@ describe('a star’s state', () => {
 describe('the stars before, during and after', () => {
   const m = MISSIONS['geisa-1']!;
 
-  it('three, the win first: HOLD TO END, then the mission’s two', () => {
+  it('the win first: HOLD TO END, then the mission’s own', () => {
     const live = liveStars(m, tally({ spent: 0 }), 2, 'on');
     expect(live.map(v => v.id)).toEqual(['win', ...m.stars.map(c => c.is)]);
     expect(live[0]).toMatchObject({ label: 'HOLD', target: 'TO END', now: `2/${m.waves.list.length}`, state: 'open' });
@@ -82,9 +82,10 @@ describe('the stars before, during and after', () => {
   });
 
   it('before: targets with no figure, the stars got met', () => {
-    const before = plannedStars(m, [true, false, true]);
-    expect(before.map(v => v.now)).toEqual(['', '', '']);
-    expect(before.map(v => v.state)).toEqual(['met', 'open', 'met']);
+    // (As many as the mission has: a star got beyond them, an older save's, adds none.)
+    const got = [true, false, true], before = plannedStars(m, got);
+    expect(before.map(v => v.now)).toEqual(['', ...m.stars.map(() => '')]);
+    expect(before.map(v => v.state)).toEqual(got.slice(0, 1 + m.stars.length).map(g => (g ? 'met' : 'open')));
     expect(before[1]!.target).toBe(targetText(m.stars[0]!));
   });
 });

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { standSign, wordsOf, type Flag } from '../src/ui/table/tableFlags';
+import { goalRowsY, standSign, wordsOf, type Flag } from '../src/ui/table/tableFlags';
 
 /** A sign's parts as standSign moves them. */
 const signOf = (height: number, open: number, sunk = 0) => ({
@@ -19,6 +19,13 @@ describe('the mission signs', () => {
     expect(wordsOf({ label: 'AT ONCE', target: '≥ 2 at once' })).toEqual({ label: '', target: '≥ 2 AT ONCE' });
     expect(wordsOf({ label: 'SPEND', target: '≤ $3300' })).toEqual({ label: 'SPEND', target: '≤ $3300' });
   });
+  it('lays two goals as two rows, centred where three would be (a mission with one condition beside the win)', () => {
+    const three = goalRowsY(3), two = goalRowsY(2);
+    expect(two).toHaveLength(2);
+    expect(two[1]! - two[0]!).toBe(three[1]! - three[0]!);
+    expect((two[0]! + two[1]!) / 2).toBe(three[1]);
+  });
+
   it('ends the post at the plate\'s foot shut, and at the panel\'s foot open', () => {
     const shut = signOf(0.2, 0), open = signOf(0.2, 1);
     standSign(shut); standSign(open);
