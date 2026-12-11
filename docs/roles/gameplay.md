@@ -277,7 +277,8 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   `patch-geisa-wide`): mission 4 in small: our line on the Ulster's west bank through Geisa (three stretches of 200 m,
   the town bridge on the middle one), red's garrison on the east bank; act 1 ends when one stretch stands across, and
   act 2 is the counter-attack by the east road and the south-east track (a `counter` column among it); won with every
-  stretch 1040 m along (x 1560, the east quarter). A stand-in knocking out a line tank every 30 s wins near 15:30;
+  stretch 1040 m along (x 1560, the east quarter). A stand-in knocking out a line tank every 25 s wins near 14:30 (every 30 s, since the streets rule, the
+  counter-attack cuts off a bulge of about ten of ours and the mission is lost);
   left alone the line stalls on the bank until our platoons cross near 10:00 and is not won in 16 minutes
   (rules-only stand-ins; touchy: the counter-attack's cut can swing it).
 - **The open flank** (the Geisa campaign plan's G5; `src/rules/frontFlank.ts`): a front mission may say that one side

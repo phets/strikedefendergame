@@ -34,6 +34,10 @@ const m = MISSIONS['front-crossing']!, MINUTE = 60, BRIDGE = { x: 914, y: -4228 
 
 const start = () => startMission(graph, B, m, undefined, [], area, houses);
 
+/** How often the try-out's stand-in knocks out a line tank, s. At 30 s the counter-attack's column reaches the
+ * shoulder of our bulge and cuts off about ten of ours, and the mission is lost: the try-out's balance is touchy. */
+const STAND_IN_S = 25;
+
 /** Whether (x, y) is in a river's water. */
 function isInWater(x: number, y: number): boolean {
   for (const r of rivers) for (let i = 1; i < r.pts.length; i++) {
@@ -89,11 +93,11 @@ describe('a foothold that widens', () => {
 
 describe('front-crossing, the try-out', () => {
   /** The mission played for 16 minutes at most by a stand-in that knocks out one of the enemy's line tanks every
-   * 30 s: how it ended, when the counter-attack began, whether each stretch without a bridge went over, and how
+   * 25 s (STAND_IN_S): how it ended, when the counter-attack began, whether each stretch without a bridge went over, and how
    * many times a tank was in the water away from the bridge. */
   function play(): { out: ReturnType<typeof outcomeOf>; time: number; counterAt: number; widened: boolean[]; wet: number } {
     const { battle: s, balance: b } = start(), bank = b.front!.banks!;
-    let out: ReturnType<typeof outcomeOf>, next = 30, wet = 0, counterAt = -1;
+    let out: ReturnType<typeof outcomeOf>, next = STAND_IN_S, wet = 0, counterAt = -1;
     const widened = [false, false, false];
     for (let k = 0; k < 16 * MINUTE * STEPS_PER_SECOND && !(out = outcomeOf(s, m)); k++) {
       stepBattle(s, b);
@@ -102,7 +106,7 @@ describe('front-crossing, the try-out', () => {
       for (const v of s.vehicles) if (v.hp > 0 && v.at && isInWater(v.at.x, v.at.y) && Math.hypot(v.at.x - BRIDGE.x, v.at.y - BRIDGE.y) > 30) wet++;
       for (const t of s.front!.ours) if (t.hp > 0 && (t.along === undefined || t.along >= 0) && isInWater(t.x, t.y) && Math.hypot(t.x - BRIDGE.x, t.y - BRIDGE.y) > 30) wet++;
       if (s.time < next) continue;
-      next += 30;
+      next += STAND_IN_S;
       const v = s.vehicles.find(q => q.hp > 0 && q.stretch !== undefined);
       if (v) { v.hp = 0; v.by = 'stand-in'; s.kills++; }
     }
