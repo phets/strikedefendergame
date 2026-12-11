@@ -1,8 +1,9 @@
 /**
  * The video game's tests: the missions without a front step exactly as they did before the front's rules came
- * (the moving front's build plan, G1): GATE (geisa-1) and the endless battle (`?mission=free`), each run idle on the
- * real roads and its whole state pinned by a hash taken on main before src/rules/front.ts existed. Every later slice
- * of the front keeps these green, or says why the twelve missions changed.
+ * (the moving front's build plan, G1): the endless battle (`?mission=free`), run idle on the real roads and its whole
+ * state pinned by a hash taken on main before src/rules/front.ts existed. Every later slice of the front keeps it
+ * green, or says why the wave missions changed. (GATE, geisa-1, pinned beside it until the Geisa chapter became the
+ * front's four missions.)
  *
  * The fleet is hashed by its ids only: its rows are copies of the table's (src/balance.json), and a new figure in a
  * row (the side-hit rule's `direct`, G4a) is not a battle stepping differently.
@@ -15,8 +16,6 @@ import balance from '../src/balance.json';
 import type { Balance } from '../src/rules/spec';
 import { newBattle, routesOf, type Battle } from '../src/rules/state';
 import { roadGraph } from '../src/rules/roadGraph';
-import { startMission } from '../src/rules/mission';
-import { MISSIONS } from '../src/missions';
 import { runFor } from './support/battle';
 
 const B = balance as unknown as Balance;
@@ -32,12 +31,6 @@ function hashOf(s: Battle): string {
 }
 
 describe('the missions without a front, as before the front’s rules', () => {
-  it('GATE steps to the same state', () => {
-    const { balance: b, battle: s } = startMission(graph, B, MISSIONS['geisa-1']!);
-    runFor(s, b, 240);
-    expect(s.front).toBeUndefined();
-    expect(hashOf(s)).toBe('c3bdb9fe');
-  });
   it('the endless battle steps to the same state', () => {
     const b = structuredClone(B), s = newBattle(routesOf(graph, b), b, 1985);
     runFor(s, b, 240);

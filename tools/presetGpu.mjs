@@ -16,7 +16,7 @@
  *   node tools/presetGpu.mjs <out prefix> <mission> <variant> [variant ...]
  *   variant: full | p<k> (preset k) | <name>:<setting>=<0|1|number>,... from the full look, e.g. noShadows:shadows=0
  *
- * Missions: `geisa-1` (the battle camera, the opening's) and `harz-2` (the DAM wave: the lead column's camera). In the
+ * Missions: `geisa-hold` (the battle camera, the opening's) and `harz-2` (the DAM wave: the lead column's camera). In the
  * environment: `SIZE=WxH` (default 1920x1080), `DPR` (default 1), `SDG_EXTRA_FLAGS` Chrome flags of the machine's own
  * (lookPage.mjs), the page pinned at preset 0 (`?rung=0`, so a kept choice never leaks in) and its GPU memory counted
  * (each reading's `gpuMb`, the run's `peakGpuMb`, the adapter's name), `GPUTIME=1` the renderer's timestamps on (the
@@ -39,7 +39,7 @@ const DPR = Number(process.env.DPR ?? 1), [W, H] = (process.env.SIZE ?? '1920x10
 const ROUNDS = Number(process.env.ROUNDS ?? 2), SAMPLES = 90, FULL_EVERY = 4;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** The missions: how many strikes, stopped at `untilS` of the game's time (before its end), and the camera. */
-const MISSIONS = { 'geisa-1': { strikes: 30, untilS: 200, camera: 'start' }, 'harz-2': { strikes: 30, untilS: 300, camera: 'lead' } };
+const MISSIONS = { 'geisa-hold': { strikes: 30, untilS: 200, camera: 'start' }, 'harz-2': { strikes: 30, untilS: 300, camera: 'lead' } };
 const m = MISSIONS[mission];
 if (!m) throw new Error(`presetGpu: no mission ${mission}`);
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];

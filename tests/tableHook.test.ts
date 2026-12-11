@@ -35,21 +35,21 @@ describe('the table\'s hook', () => {
     expect(hook).toMatchObject({ ready: false, lamp: 'dark', view: 'table' });
   });
   it('rehearses a trip: the dive, the hand-over, the way back, and the counts after it', async () => {
-    const f = fakeScreen(), got = await tripsOf(f.screen).trip('geisa-4');
-    expect(f.log).toEqual(['dive geisa-4', 'hand over geisa-4', 'open from 2000']);
+    const f = fakeScreen(), got = await tripsOf(f.screen).trip('geisa-town');
+    expect(f.log).toEqual(['dive geisa-town', 'hand over geisa-town', 'open from 2000']);
     expect(got).toMatchObject({ geometries: 480, textures: 130 });
     expect(got!.backMs).toBeGreaterThanOrEqual(0);
   });
   it('rehearses the rebuild behind the result, its frames timed meanwhile', async () => {
     vi.stubGlobal('requestAnimationFrame', (f: (n: number) => void) => setTimeout(() => f(performance.now()), 1));
-    const f = fakeScreen(), got = await tripsOf(f.screen).prepareTrip('geisa-4');
-    expect(f.log).toEqual(['dive geisa-4', 'hand over geisa-4', 'prepare', 'open from 2000']);
+    const f = fakeScreen(), got = await tripsOf(f.screen).prepareTrip('geisa-town');
+    expect(f.log).toEqual(['dive geisa-town', 'hand over geisa-town', 'prepare', 'open from 2000']);
     expect(got).toMatchObject({ prepareMs: expect.any(Number), openMs: expect.any(Number) });
   });
   it('does nothing more when the dive does not happen', async () => {
     const f = fakeScreen(false), trips = tripsOf(f.screen);
-    expect(await trips.trip('geisa-4')).toBeNull();
-    expect(await trips.prepareTrip('geisa-4')).toBeNull();
-    expect(f.log).toEqual(['dive geisa-4', 'dive geisa-4']);
+    expect(await trips.trip('geisa-town')).toBeNull();
+    expect(await trips.prepareTrip('geisa-town')).toBeNull();
+    expect(f.log).toEqual(['dive geisa-town', 'dive geisa-town']);
   });
 });

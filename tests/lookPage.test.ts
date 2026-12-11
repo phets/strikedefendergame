@@ -14,10 +14,10 @@ describe('the tool scripts\' seeded save', () => {
     expect(SAVE_KEY).toBe(GAME_SAVE_KEY);
   });
   it('has the given missions won with every star, and the currency', () => {
-    const save = wonSave(['geisa-1', 'geisa-2'], { currency: 1650 });
+    const save = wonSave(['geisa-hold', 'geisa-nw'], { currency: 1650 });
     expect(save).toEqual({
       version: 1, currency: 1650, unlocked: [],
-      missions: { 'geisa-1': { won: true, stars: [true, true, true], bestKills: 10 }, 'geisa-2': { won: true, stars: [true, true, true], bestKills: 10 } },
+      missions: { 'geisa-hold': { won: true, stars: [true, true, true], bestKills: 10 }, 'geisa-nw': { won: true, stars: [true, true, true], bestKills: 10 } },
     });
     expect(wonSave([]).currency).toBe(2000);
   });
@@ -28,7 +28,7 @@ describe('the tool scripts\' browser', () => {
     expect(GPU_FLAGS).toEqual(['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio']);
   });
   it('opens the look file from disk with its query', () => {
-    expect(lookFileUrl('dist/look.html', 'rung=0&mission=geisa-1')).toMatch(/^file:\/\/\/.*\/dist\/look\.html\?rung=0&mission=geisa-1$/);
+    expect(lookFileUrl('dist/look.html', 'rung=0&mission=geisa-hold')).toMatch(/^file:\/\/\/.*\/dist\/look\.html\?rung=0&mission=geisa-hold$/);
     expect(lookFileUrl('dist/look.html')).toMatch(/look\.html$/);
   });
 });

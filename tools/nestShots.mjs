@@ -1,6 +1,6 @@
 /**
  * The enemy's nests pictured (a video game; src/render/units/paraDrop.ts: a BMP-2's squad taking a building, the
- * owner's choice of 2026-11-30: the kit, no figures). The look's one file on geisa-1 with ?bmp2 (each wave's first
+ * owner's choice of 2026-11-30: the kit, no figures). The look's one file on geisa-hold with ?bmp2 (each wave's first
  * T-72 a BMP-2), headless on the GPU: once the first nest is taken, the camera over its door, paused, pictures as the
  * squad's dust runs to it and once its kit is up, near and far.
  *
@@ -22,7 +22,7 @@ let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { report.errors.push(String(e)); code = 1; });
-  await page.goto(lookFileUrl(file, `mission=geisa-1&bmp2&testSpeed=4`), { waitUntil: 'load', timeout: 180000 });
+  await page.goto(lookFileUrl(file, `mission=geisa-hold&bmp2&testSpeed=4`), { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
   // (The first nest taken: its door, when.)
   await page.waitForFunction(() => window.__look?.para?.nests > 0, null, { timeout: 400000, polling: 50 });

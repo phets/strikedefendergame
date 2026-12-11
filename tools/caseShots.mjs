@@ -23,7 +23,7 @@ const [W, H] = (process.argv[3] ?? '1600x900').split('x').map(Number);
 if (!out) throw new Error('caseShots: node tools/caseShots.mjs <out folder> [WxH]');
 mkdirSync(out, { recursive: true });
 /** 690 to spend, the viper and the heavy battery bought (tableShots.mjs's save). */
-const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': { won: true, stars: [true, true, true], bestKills: 900 }, 'geisa-2': { won: true, stars: [true, true, false], bestKills: 1200 }, 'geisa-3': { won: true, stars: [true, false, true], bestKills: 1500 } } };
+const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-hold': { won: true, stars: [true, true, true], bestKills: 900 }, 'geisa-nw': { won: true, stars: [true, true, false], bestKills: 1200 }, 'geisa-south': { won: true, stars: [true, false, true], bestKills: 1500 } } };
 /** The stands drawn locked for the pictures. */
 const LOCKED = ['cobra', 'weasel', 'buff', 'c130'];
 /** The case's lean back and the middle of its glass up its face, m (src/ui/table/caseLayout.ts). */
@@ -86,7 +86,7 @@ try {
   const won = { won: true, stars: [true, true, true], bestKills: 10 };
   const others = [
     { seat: 1, name: 'luebeck', save: { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: {} } },
-    { seat: 2, name: 'harz', save: { version: 1, currency: 2000, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4'].map(id => [id, won])) } },
+    { seat: 2, name: 'harz', save: { version: 1, currency: 2000, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: Object.fromEntries(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town'].map(id => [id, won])) } },
   ];
   for (const c of others) {
     const other = await browser.newPage({ viewport: { width: W, height: H } });

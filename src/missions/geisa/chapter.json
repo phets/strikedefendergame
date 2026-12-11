@@ -2,13 +2,20 @@
   "id": "geisa",
   "name": "GEISA",
   "area": "pointalpha-1985",
-  "patch": "patch-geisa",
+  "patch": "patch-geisa-wide",
+  "map": {
+    "at": [
+      400,
+      -4450
+    ],
+    "width": 5200
+  },
   "year": 1985,
   "missions": [
-    "geisa-1",
-    "geisa-2",
-    "geisa-3",
-    "geisa-4"
+    "geisa-hold",
+    "geisa-nw",
+    "geisa-south",
+    "geisa-town"
   ],
   "pay": {
     "win": 100,

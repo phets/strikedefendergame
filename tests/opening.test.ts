@@ -16,17 +16,17 @@ import { openingCamera } from '../src/game/opening';
 import { CHAPTER_OF, MISSIONS } from '../src/missions';
 
 const B = balance as unknown as Balance;
-const g = roadGraph(JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')).roads);
+const g = roadGraph(JSON.parse(readFileSync('areas/harz-1985/network.json', 'utf8')).roads);
 
 describe('the opening camera', () => {
   it('opens on the first entry by default, at the mission’s own point when it gives one', () => {
-    const { balance: b, battle: s } = startMission(g, B, MISSIONS['geisa-1']!), entry = s.routes[0]!.pts[0]!;
+    const { balance: b, battle: s } = startMission(g, B, MISSIONS['harz-1']!), entry = s.routes[0]!.pts[0]!;
     expect(openingCamera(b, s.routes).at).toEqual({ x: entry[0], y: entry[1] });
     expect(openingCamera(b, s.routes, { at: [100, -4000], dist: 1200 })).toMatchObject({ at: { x: 100, y: -4000 }, dist: 1200 });
   });
 
   it('frames every position and the first wave’s way in, further out for two positions than for one', () => {
-    const one = startMission(g, B, MISSIONS['geisa-1']!), two = startMission(g, B, MISSIONS['geisa-4']!);
+    const one = startMission(g, B, MISSIONS['harz-1']!), two = startMission(g, B, MISSIONS['harz-4']!);
     const a = openingCamera(one.balance, one.battle.routes, 'frame'), b = openingCamera(two.balance, two.battle.routes, 'frame');
     for (const [cam, run] of [[a, one], [b, two]] as const) {
       const ps = positionsOf(run.balance), xs = ps.map(p => p.x), ys = ps.map(p => p.y);

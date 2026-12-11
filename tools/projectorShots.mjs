@@ -17,7 +17,7 @@
  *   marks sized in metres (the hover's ring, the pincer's and the counter's arrows, the edge band);
  * - `rest`: front-1 in play, a missile's target ring and its slots, and a strafe drawn across our own unit (its
  *   warning ring, the call's A and B), each from the play camera and close;
- * - `refused`: geisa-1, a missile's call over a vehicle under trees (the refusal's mark), from the play camera and close;
+ * - `refused`: geisa-hold, a missile's call over a vehicle under trees (the refusal's mark), from the play camera and close;
  * - `loop`: front-1, close on the border with strikes ordered into it (their impact areas laid), frames for a looping GIF (`loop/NNN.png`).
  *
  *   node tools/projectorShots.mjs <out folder> <group> [at, s, default 70]
@@ -41,7 +41,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   page.on('pageerror', e => errors.push(String(e).slice(0, 300)));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); });
-  const query = isFree ? 'mission=free&cash=20000' : group === 'refused' ? 'mission=geisa-1' : 'mission=front-1';
+  const query = isFree ? 'mission=free&cash=20000' : group === 'refused' ? 'mission=geisa-hold' : 'mission=front-1';
   await page.goto(`${origin}look/game.html?${query}${group === 'sample' ? '&marksSample=projector' : ''}&gputime`, { waitUntil: 'load', timeout: 180000 });
   const shot = name => page.screenshot({ path: join(out, `${tag}-${name}.png`) });
   const wait = ms => page.waitForTimeout(ms);

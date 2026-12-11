@@ -8,7 +8,7 @@
  *   node tools/presetShots.mjs <out prefix> [shot ...]   (default: every preset)
  *   shot: <k> (preset k) | <name>:<setting>=<0|1|number>,... (the top preset with changes, e.g. old0:bakedFar=0)
  *
- * Missions: geisa-1 from the battle camera (the opening's), harz-2 from the lead column's (the DAM wave). Writes each
+ * Missions: geisa-hold from the battle camera (the opening's), harz-2 from the lead column's (the DAM wave). Writes each
  * shot, `<prefix>-<mission>-p<k>.png`, and two sheets a mission, the presets in a grid two across, each 960x540 with
  * its number: `<prefix>-<mission>-sheet.webp` the whole shots shrunk, `-middle.webp` each shot's middle at its own
  * pixels (at DPR 2, the owner's 4K: the detail he sees). In the environment: `SIZE=WxH` (default 1920x1080), `DPR` (default 1),
@@ -27,7 +27,7 @@ if (!prefix) throw new Error('presetShots: node tools/presetShots.mjs <out prefi
 const DPR = Number(process.env.DPR ?? 1), [W, H] = (process.env.SIZE ?? '1920x1080').split('x').map(Number);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** The missions: how many strikes, stopped at `untilS` of the game's time, and the camera. */
-const MISSIONS = { 'geisa-1': { strikes: 30, untilS: 200, camera: 'start' }, 'harz-2': { strikes: 30, untilS: 300, camera: 'lead' } };
+const MISSIONS = { 'geisa-hold': { strikes: 30, untilS: 200, camera: 'start' }, 'harz-2': { strikes: 30, untilS: 300, camera: 'lead' } };
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];
 
 /** A sheet of the shots: two across, each `tileW` x `tileH` (the whole shot shrunk, or with `crop` the shot's middle at

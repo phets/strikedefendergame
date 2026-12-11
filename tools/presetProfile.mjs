@@ -9,7 +9,7 @@
  *   node tools/presetProfile.mjs <out dir> <mission> [WxH, 1920x1080] [dpr, 1] [settings|presets]
  *   e.g. node tools/presetProfile.mjs ../profile harz-2 1366x768 1 settings
  *
- * Missions: `harz-2` (the DAM wave, the lead column's camera) and `geisa-1` (the battle camera). In the environment:
+ * Missions: `harz-2` (the DAM wave, the lead column's camera) and `geisa-hold` (the battle camera). In the environment:
  * `SDG_EXTRA_FLAGS` the machine's own Chrome flags (a laptop's `--use-adapter-luid=<luid>`), `ROUNDS` (default 2).
  *
  * @module

@@ -11,7 +11,7 @@ import type { Balance } from '../src/rules/spec';
 import { missionBalance } from '../src/rules/mission';
 import { MISSIONS } from '../src/missions';
 
-const B = balance as unknown as Balance, m = MISSIONS['geisa-1']!;
+const B = balance as unknown as Balance, m = MISSIONS['luebeck-1']!;
 const route = { pts: [[0, -200], [0, 0]] as [number, number][], length: 200 } as never;
 
 describe('the shop in a mission', () => {

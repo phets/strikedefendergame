@@ -9,7 +9,7 @@
  * `settled` (the first pile, from further). The fallen houses, the frame's draws and the collapses' draws each way
  * (`__strike.drawCensus`, by kind) printed with each; at the end the batch's worst frame of copying.
  *
- *   node tools/pileShots.mjs <out folder> [query, rung=5] [mission, geisa-4]
+ *   node tools/pileShots.mjs <out folder> [query, rung=5] [mission, geisa-town]
  *
  * @module
  */
@@ -20,7 +20,7 @@ import sharp from 'sharp';
 import { createServer } from 'vite';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, WEBGPU_FLAG, launchBrowser } from './lib/lookPage.mjs';
 
-const [out, query = 'rung=5', mission = 'geisa-4'] = process.argv.slice(2);
+const [out, query = 'rung=5', mission = 'geisa-town'] = process.argv.slice(2);
 if (!out) throw new Error('pileShots: node tools/pileShots.mjs <out folder> [query] [mission]');
 mkdirSync(out, { recursive: true });
 const W = 1920, H = 1080, DIFF = 8, STRIKES = 30, UNTIL_S = 200;

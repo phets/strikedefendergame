@@ -15,7 +15,7 @@ import { AWAKE_FLAGS, WEBGPU_FLAG, launchBrowser, seedSave, startVite } from './
 const out = process.argv[2], rung = process.argv[3] ?? '5';
 if (!out) throw new Error('roundTripShots: node tools/roundTripShots.mjs <out folder> [rung]');
 for (const d of ['lamp', 'seam', 'back']) mkdirSync(join(out, d), { recursive: true });
-const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': { won: true, stars: [true, true, true], bestKills: 900 } } };
+const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-hold': { won: true, stars: [true, true, true], bestKills: 900 } } };
 const { server, origin } = await startVite({ port: 5401 });
 const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG]);
 const log = [];

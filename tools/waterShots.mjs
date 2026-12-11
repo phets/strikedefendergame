@@ -1,7 +1,7 @@
 /**
  * The water's pictures and frame costs (a video game; src/render/ground/waterLook.ts): the look's page served by vite
  * (closed at the end), headless on the GPU, a save with Geisa done; the Lübeck harbour (luebeck-1) and the Ulster at
- * Geisa (geisa-1) at fixed cameras: the battle's own view and close ones. At each, a shot (<out>/<label>-<view>.webp)
+ * Geisa (geisa-hold) at fixed cameras: the battle's own view and close ones. At each, a shot (<out>/<label>-<view>.webp)
  * and the frames' GPU time (`?gputime`: the passes' timestamps summed, the median of 90 frames), into
  * <out>/report.json under <label>.
  *
@@ -27,13 +27,13 @@ const VIEWS = {
     // (Low over the water toward a farm on the bank: what screen-space reflections can show, the bank beyond the water.)
     bank: { at: { x: 820, y: 2560 }, az: 3.74, el: 0.12, dist: 450 },
   },
-  'geisa-1': {
+  'geisa-hold': {
     river: { at: { x: 924, y: -4278 }, az: 0.3, el: 0.5, dist: 200 },
   },
 };
 const { server, origin } = await startVite();
 const browser = await launchBrowser([...AWAKE_FLAGS, ...UNCAPPED_FLAGS]);
-const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']);
+const save = wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town']);
 const reportPath = join(out, 'report.json');
 const report = existsSync(reportPath) ? JSON.parse(readFileSync(reportPath, 'utf8')) : { query, looks: {}, errors: [] };
 let code = 0;

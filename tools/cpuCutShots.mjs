@@ -26,7 +26,7 @@ if (!prefix) throw new Error('cpuCutShots: node tools/cpuCutShots.mjs <out prefi
 const presets = (presetArgs.length ? presetArgs : ['5', '0']).map(Number);
 const DPR = Number(process.env.DPR ?? 1), [W, H] = (process.env.SIZE ?? '1920x1080').split('x').map(Number);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const MISSIONS = { 'harz-2': 'lead', 'geisa-1': 'start' };
+const MISSIONS = { 'harz-2': 'lead', 'geisa-hold': 'start' };
 const MONEY = [99999, 2350];
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];
 

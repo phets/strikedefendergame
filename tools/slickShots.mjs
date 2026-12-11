@@ -6,7 +6,7 @@
  *
  *   node tools/slickShots.mjs <look file> <out folder> [label, shot] [WxH, 1600x900]
  *   SLICK_AT=3,9: the times after the kills, s; SLICK_WATER=45: the game time the column's head is on the water, s
- *   SLICK_MISSION=geisa-1: another mission (Geisa's started at once, by the page's address; the wrecks then on land)
+ *   SLICK_MISSION=geisa-hold: another mission (Geisa's started at once, by the page's address; the wrecks then on land)
  *
  * @module
  */
@@ -29,7 +29,7 @@ try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { report.errors.push(String(e)); code = 1; });
   // (A save with Geisa's chapter and Lübeck's first done, so the table offers luebeck-2.)
-  const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1']);
+  const save = wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town', 'luebeck-1']);
   await seedSave(page, save);
   await page.goto(lookFileUrl(file, `table&slick=always${direct ? `&mission=${MISSION}` : ''}`), { waitUntil: 'load', timeout: 180000 });
   if (!direct) {

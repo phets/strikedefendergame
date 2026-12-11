@@ -4,7 +4,7 @@
  * picked and its world built behind the table, the table's time held while each step is pictured and measured (five
  * frames each, the GPU waited for: the step's cost), then the battle's first frames after the hand-over.
  *
- *   node tools/diveShots.mjs <out folder> [mission, geisa-1] [query, e.g. rung=6] [W x H]
+ *   node tools/diveShots.mjs <out folder> [mission, geisa-hold] [query, e.g. rung=6] [W x H]
  *
  * @module
  */
@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { UNCAPPED_FLAGS, launchBrowser, startVite } from './lib/lookPage.mjs';
 
-const out = process.argv[2], id = process.argv[3] ?? 'geisa-1', query = process.argv[4] ?? '';
+const out = process.argv[2], id = process.argv[3] ?? 'geisa-hold', query = process.argv[4] ?? '';
 const [W, H] = (process.argv[5] ?? '1280x720').split('x').map(Number);
 if (!out) throw new Error('diveShots: node tools/diveShots.mjs <out folder> [mission] [query] [WxH]');
 mkdirSync(out, { recursive: true });
@@ -44,7 +44,7 @@ try {
       return r;
     };
   });
-  // (DIVE_WON=geisa-1,geisa-2,...: a save with those missions won, the next chapters open; else a new game.)
+  // (DIVE_WON=geisa-hold,geisa-nw,...: a save with those missions won, the next chapters open; else a new game.)
   const won = (process.env.DIVE_WON ?? '').split(',').filter(Boolean), save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(won.map(m => [m, { won: true, stars: [true, true, true], bestKills: 10 }])) };
   await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); if (Object.keys(s.missions).length) localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
   if (process.env.DIVE_LAY) { const c = await page.context().newCDPSession(page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 100 }); c.on('Profiler.consoleProfileFinished', e => writeFileSync(process.env.DIVE_LAY, JSON.stringify(e.profile))); }

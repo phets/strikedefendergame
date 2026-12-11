@@ -28,11 +28,11 @@ if (!out) throw new Error('endlessShots: node tools/endlessShots.mjs <out folder
 mkdirSync(out, { recursive: true });
 const won = stars => ({ won: true, stars, bestKills: 900 });
 /** 7 stars of Geisa's 12, 690 to spend, the viper and the heavy battery bought (the lead's worst case). */
-const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': won([true, true, true]), 'geisa-2': won([true, true, false]), 'geisa-3': won([true, false, true]) } };
+const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-hold': won([true, true, true]), 'geisa-nw': won([true, true, false]), 'geisa-south': won([true, false, true]) } };
 /** Every mission of the three chapters won with every star: all three chapters open. */
 const ALL_OPEN = { ...SEEDED, missions: Object.fromEntries(['geisa', 'luebeck', 'harz'].flatMap(c => [1, 2, 3, 4, 5].map(k => [`${c}-${k}`, won([true, true, true])]))) };
 /** Nine of Geisa's stars: Lübeck Bay open, the Harz locked (the owner's round-1 mock-ups). */
-const OPENED = { ...SEEDED, missions: { 'geisa-1': won([true, true, true]), 'geisa-2': won([true, true, true]), 'geisa-3': won([true, true, true]) } };
+const OPENED = { ...SEEDED, missions: { 'geisa-hold': won([true, true, true]), 'geisa-nw': won([true, true, true]), 'geisa-south': won([true, true, true]) } };
 const { server, origin } = await startVite({ port: 5394 });
 const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG]);
 
@@ -59,7 +59,7 @@ try {
     const page = await open(SEEDED);
     await shot(page, 'table-overview');
     await frames(page, 'over the table');
-    await page.click('[data-mission="geisa-4"]', { force: true });
+    await page.click('[data-mission="geisa-town"]', { force: true });
     await page.waitForTimeout(3800);
     await shot(page, 'table-mission');
     await page.close();
@@ -162,7 +162,7 @@ async function wayBack() {
   console.log(`endlessShots: after the tab: ${await page.evaluate(() => window.__table.view)}`);
   await page.click('[data-chapter="0"]', { force: true });
   await page.waitForTimeout(3000);
-  await page.click('[data-mission="geisa-2"]', { force: true });
+  await page.click('[data-mission="geisa-nw"]', { force: true });
   await page.waitForTimeout(2000);
   await page.mouse.click(683, 300, { button: 'right' });
   await page.waitForTimeout(2000);

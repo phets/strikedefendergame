@@ -86,7 +86,7 @@ describe('the front’s start as the mission’s data', () => {
   });
 
   it('brings our platoons by their own road from the mission’s entry of ours', () => {
-    const entry = MISSIONS['geisa-1']!.entries.south!, own = startMission(graph, B, withLines({ entry, arrive: { first: 1, every: 600, tanks: 2 } }), undefined, [], area);
+    const entry: [number, number] = [603, -5218], own = startMission(graph, B, withLines({ entry, arrive: { first: 1, every: 600, tanks: 2 } }), undefined, [], area);
     const s = own.battle, road = own.balance.front!.road!;
     expect(Math.hypot(road.pts[0]![0] - entry[0], road.pts[0]![1] - entry[1])).toBeLessThan(60);
     expect(startMission(graph, B, m, undefined, [], area).balance.front!.road).toBeUndefined();

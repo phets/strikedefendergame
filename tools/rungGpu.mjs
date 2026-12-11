@@ -4,8 +4,8 @@
  * from the play camera and from nearer and lower; each view's GPU time per frame over SAMPLES frames (median, p90),
  * for each query given.
  *
- *   node tools/rungGpu.mjs <out json> [WxH, 1920x1080] [mission, geisa-1] <query> [query ...]
- *   e.g. node tools/rungGpu.mjs dist/fxaa.json 1920x1080 geisa-1 rung=5 rung=6
+ *   node tools/rungGpu.mjs <out json> [WxH, 1920x1080] [mission, geisa-hold] <query> [query ...]
+ *   e.g. node tools/rungGpu.mjs dist/fxaa.json 1920x1080 geisa-hold rung=5 rung=6
  *
  * @module
  */
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, WEBGPU_FLAG, launchBrowser } from './lib/lookPage.mjs';
 
-const [out, size = '1920x1080', mission = 'geisa-1', ...queries] = process.argv.slice(2);
+const [out, size = '1920x1080', mission = 'geisa-hold', ...queries] = process.argv.slice(2);
 if (!out || !queries.length) throw new Error('rungGpu: node tools/rungGpu.mjs <out json> [WxH] [mission] <query> [query ...]');
 const [W, H] = size.split('x').map(Number), SAMPLES = 240;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');

@@ -6,7 +6,7 @@
  *
  *   node tools/groundShots.mjs <out prefix> <dpr> [WxH, 1920x1080]
  *
- * Cameras: geisa-1, `battle` (the opening's), `town300` (300 m from the position), `band` (550 m, the near ground's
+ * Cameras: geisa-hold, `battle` (the opening's), `town300` (300 m from the position), `band` (550 m, the near ground's
  * band across the picture), `bandLow` (520 m and low, the band across the middle over open fields: its worst);
  * harz-2, `dam` (the lead column's, once one is on the map).
  *
@@ -22,7 +22,7 @@ if (!prefix) throw new Error('groundShots: node tools/groundShots.mjs <out prefi
 const DPR = Number(dprArg), [W, H] = size.split('x').map(Number);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MISSIONS = {
-  'geisa-1': { battle: 'start', town300: { dist: 300 }, band: { dist: 550, el: 0.42 }, bandLow: { dist: 520, el: 0.2 } },
+  'geisa-hold': { battle: 'start', town300: { dist: 300 }, band: { dist: 550, el: 0.42 }, bandLow: { dist: 520, el: 0.2 } },
   'harz-2': { dam: 'lead' },
 };
 const VARIANTS = { full: { bakedFar: false }, far: { bakedFar: true } };

@@ -25,7 +25,7 @@ if (!out) throw new Error('tableReturn: node tools/tableReturn.mjs <out folder> 
 mkdirSync(out, { recursive: true });
 const { server, origin } = await startVite();
 const browser = await launchBrowser(AWAKE_FLAGS);
-const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1', 'luebeck-2']);
+const save = wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town', 'luebeck-1', 'luebeck-2']);
 const fails = [];
 /** The mean difference of two pictures, of 255 per channel. */
 async function differenceOf(a, b, region) {

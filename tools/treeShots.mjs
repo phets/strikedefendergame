@@ -3,7 +3,7 @@
  * look's one file (tools/lookGame.mjs) on a mission started at once by the page's address, headless on the GPU, held at
  * `?rung=` (by default 5, the stand-ins only), pictured from the play camera's own place and from nearer and lower.
  *
- *   node tools/treeShots.mjs <look file> <out folder> [label, shot] [query, rung=5] [mission, geisa-1] [WxH, 1600x900]
+ *   node tools/treeShots.mjs <look file> <out folder> [label, shot] [query, rung=5] [mission, geisa-hold] [WxH, 1600x900]
  *
  * @module
  */
@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
-const [file, out, label = 'shot', query = 'rung=5', mission = 'geisa-1', size = '1600x900'] = process.argv.slice(2);
+const [file, out, label = 'shot', query = 'rung=5', mission = 'geisa-hold', size = '1600x900'] = process.argv.slice(2);
 if (!file || !out) throw new Error('treeShots: node tools/treeShots.mjs <look file> <out folder> [label] [query] [mission] [WxH]');
 mkdirSync(out, { recursive: true });
 const [W, H] = size.split('x').map(Number);

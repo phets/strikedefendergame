@@ -4,7 +4,7 @@
  * same span. After the table is ready, for SECONDS s: the worst frames, the frames over 100 and over 50 ms, and each
  * of the longest busy stretches of the main thread with the functions it spent its time in (own time and the
  * outermost of a few named ones: loadShelf, warmInSlices, the node builder's build). Then the battle as the owner
- * starts one (the first dossier, geisa-1's start): its frames over its first BATTLE_S s, from the view's own frame log
+ * starts one (the first dossier, geisa-hold's start): its frames over its first BATTLE_S s, from the view's own frame log
  * (worst, over 100 and over 50 ms). Run it through the heavy queue.
  *
  *   node tools/chooserStalls.mjs <out .json> [preset, 5] [rounds, 2]
@@ -74,7 +74,7 @@ try {
     const readyAt = await page.evaluate(() => performance.now()), builtMs = await page.evaluate(() => window.__table.builtMs ?? null);
     await page.waitForTimeout(SECONDS * 1000);
     const { profile } = await cdp.send('Profiler.stop');
-    // (Then the battle, as the owner starts one: the first chapter's dossier, the world laid in, geisa-1's sign and start;
+    // (Then the battle, as the owner starts one: the first chapter's dossier, the world laid in, geisa-hold's sign and start;
     // its frames in its first BATTLE_S s of battle time, from the view's own log (lookView.ts: with `window.__frameLog` an
     // array, each drawn frame's ms, battle time and end pushed); `STALL_MS` in the environment: one frame held that long
     // at 3 s of battle time, the check's own test.)
@@ -84,10 +84,10 @@ try {
         await page.click('[data-chapter="0"]', { force: true });
         await page.waitForFunction(() => window.__table?.view === 'table', null, { timeout: 30000 });
         await page.waitForFunction(() => window.__tableLaidAt !== undefined, null, { timeout: 240000 });
-        await page.click('[data-mission="geisa-1"]', { force: true });
+        await page.click('[data-mission="geisa-hold"]', { force: true });
         await page.waitForTimeout(1500);
         await page.evaluate(() => { window.__frameLog = []; });
-        await page.click('[data-start="geisa-1"]');
+        await page.click('[data-start="geisa-hold"]');
         if (process.env.STALL_MS) {
           await page.waitForFunction(() => (window.__strike?.time?.() ?? 0) > 3, null, { timeout: 120000 });
           await page.evaluate(ms => new Promise(done => requestAnimationFrame(() => { const t = performance.now(); while (performance.now() - t < ms); done(); })), Number(process.env.STALL_MS));

@@ -234,7 +234,9 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         ring.position.copy(f.group.position).y += 0.006;
         const home = q.position;
         fort.position.copy(relief.at(home.x, home.y, 0.022)); homeRing.position.copy(relief.at(home.x, home.y, 0.01));
-        yarn.add(enemyPreview(q, f.roads));
+        // (A front mission's columns have no schedule to show: they keep coming until its end, and join the line, not
+        // the position; its preview's times and totals would read as waves. Its picture waits for a front's own.)
+        if (!q.front) yarn.add(enemyPreview(q, f.roads));
         startedAt = t;
       }
       once('chapter card', [next.name, next.currency, next.stars, next.slots, next.gate, next.next], () => chapterArt.redraw(p => drawChapterCard(p, next)));

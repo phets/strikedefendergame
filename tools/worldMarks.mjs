@@ -24,7 +24,7 @@ if (!out) throw new Error('worldMarks: node tools/worldMarks.mjs <out folder> [q
 mkdirSync(out, { recursive: true });
 const { server, origin } = await startVite();
 const browser = await launchBrowser([...AWAKE_FLAGS, ...(process.env.UNCAPPED ? UNCAPPED_FLAGS : [])]);
-const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']);
+const save = wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town']);
 const report = { query, shots: {}, errors: [] };
 let code = 0;
 try {

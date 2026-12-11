@@ -26,7 +26,7 @@ if (!prefix) throw new Error('drawCpu: node tools/drawCpu.mjs <out prefix> <dpr>
 const DPR = Number(dprArg), W = 1920, H = 1080, SAMPLES = 90, PROFILE_MS = 3000;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MISSIONS = {
-  'geisa-1': { strikes: 30, untilS: 200, camera: ['battle', 'start'] },
+  'geisa-hold': { strikes: 30, untilS: 200, camera: ['battle', 'start'] },
   'harz-2': { strikes: 30, untilS: 300, camera: ['dam', 'lead'] },
 };
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];

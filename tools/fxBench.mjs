@@ -39,7 +39,7 @@ async function benchPage(name, rung = 0) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { failed = true; console.error(`fxBench: page error: ${e}`); });
   page.on('console', m => { if (m.type() === 'error') console.error(`fxBench: ${m.text()}`); });
-  await page.goto(`${base}/look/game.html?mission=geisa-1&fxbench=${name}&rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${base}/look/game.html?mission=geisa-hold&fxbench=${name}&rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 20 && !!window.__fx, null, { timeout: 180000 });
   const spot = process.env.FX_SPOT;
   if (spot) { const [x, y] = spot.split(',').map(Number); await page.evaluate(([x, y]) => window.__fx.spot(x, y), [x, y]); }

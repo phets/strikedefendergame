@@ -8,7 +8,7 @@
  *     hover point far enough to hold the ring, and close on the ring's edge (hover-battle, hover-close).
  * Each shot's marks' kinds and the frames' pace are in report.json.
  *
- *   node tools/rulesShowShots.mjs <out folder> [mission, geisa-1]
+ *   node tools/rulesShowShots.mjs <out folder> [mission, geisa-hold]
  *
  * @module
  */
@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
 
-const out = process.argv[2], mission = process.argv[3] ?? 'geisa-1';
+const out = process.argv[2], mission = process.argv[3] ?? 'geisa-hold';
 if (!out) throw new Error('rulesShowShots: node tools/rulesShowShots.mjs <out folder> [mission]');
 mkdirSync(out, { recursive: true });
 const [VW, VH] = (process.env.VIEW ?? '1366x768').split('x').map(Number);
@@ -27,7 +27,7 @@ let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: VW, height: VH } });
   page.on('pageerror', e => { report.errors.push(String(e)); console.error(`rulesShowShots: page error: ${e}`); code = 1; });
-  await seedSave(page, wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']));
+  await seedSave(page, wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town']));
   await page.goto(`${origin}look/game.html?rung=4&testSpeed=4&mission=${mission}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 240000 });
   if (await page.evaluate(() => window.__strike.isPaused())) await page.keyboard.press('Space');

@@ -1,6 +1,6 @@
 /**
  * The BTR-80's smoke screen pictured (a video game; src/render/units/smoke.ts SCREEN, the rules' src/rules/smoke.ts):
- * the look's one file on geisa-1 with ?swap=btr80 (each wave's first T-72 a BTR-80), headless on the GPU; strikes on
+ * the look's one file on geisa-hold with ?swap=btr80 (each wave's first T-72 a BTR-80), headless on the GPU; strikes on
  * the column's lead until a screen is fired, then the camera over it, paused, at its build-up and its full bank.
  *
  *   node tools/screenShots.mjs <look file> <out folder> [WxH, 1600x900]
@@ -21,7 +21,7 @@ let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { report.errors.push(String(e)); code = 1; });
-  await page.goto(lookFileUrl(file, `mission=geisa-1&swap=btr80`), { waitUntil: 'load', timeout: 180000 });
+  await page.goto(lookFileUrl(file, `mission=geisa-hold&swap=btr80`), { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
   await page.waitForFunction(() => window.__strike.onMap() > 0 && window.__strike.leadIn(0) !== null, null, { timeout: 300000, polling: 250 });
   // (A gun run on the lead every few seconds until a hit lands near a BTR-80 and it fires its smoke.)
