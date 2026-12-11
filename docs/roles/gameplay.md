@@ -272,9 +272,10 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - **A crossing made for the game** (`front.crossings`, lines bank to bank): the front's ground takes it as a bridge;
     the picture lays the pontoon bridge on it (its bays now also on a river, not only a lake). The northern road (the
     track along Geisa's north edge to (871, -3670), and on the east bank r16190/r16191/r16207 to the B278) has no
-    bridge in the area's data: ULSTER's crossing is at (870, -3736)-(936, -3782), the town's north-east corner.
-  - Rules stand-in (seeds 41-45): two kills every 20 s won at 12:49-13:58 (A ends 3:54-5:37, B 7:23-9:06); one
-    every 20 s 16:11-20:26 or unfinished in 22; left alone lost at 4:25-5:53.
+    bridge in the area's data: ULSTER's crossing is at (834, -3790)-(900, -3834), the town's north-east corner, on
+    open water (elsewhere there the river runs under trees).
+  - Rules stand-in (seeds 41-45): two kills every 20 s won at 11:09-13:17 (A ends 3:54-5:37, B 7:23-9:06); one
+    every 20 s 16:02-20:55 or unfinished in 22; left alone lost at 4:25-5:53.
   - SOUTH BRIDGE starts where it leaves us: its strip from y -3580, our line on the L1026 and Geisa's north edge
     (`at` 150-320), its flag (678, -3669); move max 2.6, free 5 for the extra 500 m (two every 20 s won 9:13-9:52,
     left alone lost 2:52-4:37).
