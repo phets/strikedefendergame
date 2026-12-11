@@ -63,7 +63,8 @@
  *   stretch moves, nobody fires, nothing is won and the picture reads an empty view (with the two heads, `meeting`).
  * - **The hold** (src/rules/frontReserve.ts; a mission that names the enemy's reserve, `front.reserve`): his reserve
  *   stands parked in view behind his line, his columns are taken from it, and the mission is won once it is spent and
- *   every stretch of ours still stands near its start; taking all the ground does not win it.
+ *   every stretch of ours still stands near its start; taking all the ground does not win it. In a mission in acts
+ *   the reserve only feeds the columns (every act's, until it is spent) and the last act's advance wins.
  * - **The river** (src/rules/frontRiver.ts): no tank enters the area's river; a tank whose place lies on the other
  *   bank drives there over a bridge; a stretch's line stops on its bank unless a bridge crosses the river within the
  *   stretch; a mission's far edge may follow the bank (`front.edge`).
@@ -390,12 +391,13 @@ export function frontInside(s: Battle): number {
 }
 
 /** Whether the front mission is won: all the ground is ours, every stretch at the far edge (within the front's
- * `won` m of it); in a mission in acts, never before its last act; a hold (a front with the enemy's reserve), once
- * the reserve is spent and our line still stands (src/rules/frontReserve.ts). False in a battle without a front. */
+ * `won` m of it); in a mission in acts, never before its last act; a hold (a front with the enemy's reserve and no
+ * acts), once the reserve is spent and our line still stands (src/rules/frontReserve.ts). False in a battle without
+ * a front. */
 export function isFrontWon(s: Battle): boolean {
   const f = s.cfg.front, front = s.front;
   if (!f || !front || front.isForming || (f.acts && (front.act ?? 0) < f.acts.length - 1)) return false;
-  return f.reserve ? isHoldWon(s) : stretchesWon(s) === front.line.length;
+  return f.reserve && !f.acts ? isHoldWon(s) : stretchesWon(s) === front.line.length;
 }
 
 /** How many of the front's stretches stand at their far edge (within the front's `won` m of the strip's; on the
