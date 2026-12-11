@@ -97,6 +97,7 @@ export function lookGrade(c: THREE.Node<'vec4'>, tilt?: THREE.Node<'float'>, lif
   // The lamp: its warm tint, its pool darkening toward the corners; the palette's saturation.
   const pool = lampPool();
   // (The shade lifted a little, as the table's plaster is: no deep blacks under the lamp.)
-  const lift = liftShare ? liftShare.mul(L.lift) : float(L.lift), lifted = shifted.mul(float(1).sub(lift)).add(lift);
+  // (The battle's graph as it was without `liftShare`: dayPostPinned.test.ts pins it.)
+  const lift = liftShare?.mul(L.lift), lifted = lift ? shifted.mul(float(1).sub(lift)).add(lift) : shifted.mul(1 - L.lift).add(L.lift);
   return vec4(saturation(lifted.mul(vec3(...L.tint)), float(L.sat)).mul(pool), 1) as unknown as THREE.Node<'vec4'>;
 }
