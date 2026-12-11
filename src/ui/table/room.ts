@@ -36,6 +36,10 @@ const LENS = { up: 6.5, power: 8 } as const;
 /** The bounce off the unseen walls: a soft cool-neutral fill from above, darker from below. */
 const BOUNCE = { sky: 0xb9c3cc, ground: 0x1e2226, power: 0.3 } as const;
 
+/** The title's light: its middle's z and the lens's from the case's middle (shares of the case's depth, + toward the
+ * viewer), and its depth over the lid's (raised to the lid's height). */
+const TITLE_LIGHT = { z: -0.22, lens: 0.6, hz: 1.4 } as const;
+
 /** The light's frames on the table's top (the light's picture on a raised thing is smaller, by the lens's height over
  * the table over its height over the thing): over the shut case (the opening's: the case and a margin of table), and
  * zoomed in over the open case (the chooser's: the map and the row, its corners out of the view's frame). Middles (x,
@@ -43,7 +47,11 @@ const BOUNCE = { sky: 0xb9c3cc, ground: 0x1e2226, power: 0.3 } as const;
 function framesOf(L: ZargesLayout): { title: Frame; chooser: Frame } {
   const atLid = LENS.up / (LENS.up - ZARGES.baseH - ZARGES.lidH), atMap = LENS.up / (LENS.up - L.hingeY);
   return {
-    title: { x: 0, z: L.baseZ, hx: (ZARGES.w / 2) * atLid * 1.3, hz: (ZARGES.d / 2) * atLid * 1.35 },
+    // (The owner, 2026-12-11: "In the intro the light is too far down the screen, it should be further up." Over the
+    // case's middle, the pool's spill fell past the case's foot to the screen's foot, and none showed above the lid:
+    // the frame's middle moved back, the lens forward (over the case's front), so the lid's top still lands in the
+    // light's middle and the pool on the table shows round the case evenly.)
+    title: { x: 0, z: L.baseZ + TITLE_LIGHT.z * ZARGES.d, hx: (ZARGES.w / 2) * atLid * 1.3, hz: (ZARGES.d / 2) * atLid * TITLE_LIGHT.hz, lz: L.baseZ + TITLE_LIGHT.lens * ZARGES.d },
     chooser: { x: 0, z: L.hingeZ - (ZARGES.d - (L.rowFoot - L.hingeZ)) / 2, hx: (ZARGES.w / 2) * atMap * 1.12, hz: ((ZARGES.d + L.rowFoot - L.hingeZ) / 2) * atMap * 1.12 },
   };
 }
@@ -109,7 +117,7 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
 interface Parts { lamp: THREE.SpotLight; fill: THREE.HemisphereLight; projector: Projector; motes: ReturnType<typeof createTableMotes>; zarges: ZargesCase; L: ZargesLayout; frames: { title: Frame; chooser: Frame }; logo: Uint8Array; year: Uint8Array }
 
 /** A frame `u` of the way from `a` to `b`. */
-const frameBetween = (a: Frame, b: Frame, u: number): Frame => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, hx: a.hx + (b.hx - a.hx) * u, hz: a.hz + (b.hz - a.hz) * u });
+const frameBetween = (a: Frame, b: Frame, u: number): Frame => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, hx: a.hx + (b.hx - a.hx) * u, hz: a.hz + (b.hz - a.hz) * u, lz: (a.lz ?? a.z) + ((b.lz ?? b.z) - (a.lz ?? a.z)) * u });
 
 /** The room's moves over `scene` and its parts `p`. */
 function roomOf(scene: THREE.Scene, p: Parts): Room {

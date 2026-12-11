@@ -257,8 +257,8 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       // (Each mission's hit area on its writing: the slide point back down to the map.)
       for (const [, s] of sites) {
         const [lu, lv] = slide.labels[s.k] ?? [0.5, 0.5], ly = TABLE.top + L.hingeY - 0.03, k = (projector.lens.y - TABLE.top) / (projector.lens.y - ly);
-        const sx = f.x + (lu - 0.5) * 2 * f.hx, sz = f.z + (lv - 0.5) * 2 * f.hz;
-        v.set(f.x + (sx - f.x) / k, ly, f.z + (sz - f.z) / k);
+        const sx = f.x + (lu - 0.5) * 2 * f.hx, sz = f.z + (lv - 0.5) * 2 * f.hz, lz = f.lz ?? f.z;
+        v.set(f.x + (sx - f.x) / k, ly, lz + (sz - lz) / k);
         s.hit.position.copy(v.applyMatrix4(table.matrix.clone().invert()));
       }
       return slide;

@@ -119,6 +119,13 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
   the case dropped, the year's slide on and the case open (held clock, `opening.hold`): the case's first frame on the
   screen in its drop cost 117 ms though its pipelines were warmed off the screen (`warmRoom` also stands it open).
 - **Models** in the cut-outs: three quarters of the cut-out's length, inside its width.
+- **The title's light up** (the owner, 2026-12-11: "In the intro the light is too far down the screen, it should be
+  further up"): over the case's middle, the pool's spill on the table fell past the case's foot to the screen's foot
+  and none showed above the lid. The title frame's middle is now back of the case's (`room.ts TITLE_LIGHT`: −0.22 of
+  its depth, 1.4 × the lid's depth) and the lens forward over its front (`Frame.lz`, +0.6): the lid's top still
+  lands in the light's middle, the pool shows evenly round the case, the logo sits higher in the light. A lens off
+  the frame's middle is honoured by the projector (`frame`, `uvOf`), the chooser's hit areas and `frameBetween`; the
+  chooser's frame is unchanged. Before/after of every beat: the notes' art-direction/opening-light-up/.
 - **Measures** (5080 headless, 1366×768, `caseChooserShots.mjs`, the case follow-ups): every moving frame 17 ms
   at worst (the opening's moving parts and the closing, the world in the swinging map; `movingOver17` empty); the
   still title frame's longest freeze 1.1 s (the lead's chunked start); the chooser 17 ms; a frame drawn with the GPU
