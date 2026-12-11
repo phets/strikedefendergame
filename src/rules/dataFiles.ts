@@ -173,6 +173,7 @@ function checkMissionFront(out: Problems, v: unknown): void {
     checkNumber(out, `front.theirs.with[${k}].behind`, row.behind, 0);
   });
   checkReserve(out, f);
+  if (f.edge !== undefined && f.edge !== 'river') out.push('front.edge: "river" or absent');
 }
 
 /** Notes the problems of the enemy's reserve in a mission's front `f` (optional; src/rules/frontReserve.ts

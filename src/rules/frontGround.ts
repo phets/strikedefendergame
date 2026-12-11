@@ -11,13 +11,16 @@
 import type { XY } from './pattern';
 import type { Structure } from './buildings';
 import { LAND } from '../area/area';
-import { frameOf, pointOf, type FrontPlan, type FrontRules } from './frontFrame';
+import type { River, Road } from '../area/area';
+import { acrossOf, depthOf, frameOf, pointOf, type FrontPlan, type FrontRules } from './frontFrame';
+import { riverCells, type Bridge, type Water } from './frontRiver';
 
 /** The front's ground in cells (`cell` m square), from `d0` m along the strip's axis and `a0` m across it, `nd` cells
  * along and `na` across (cell (i, j) is `worth[i * na + j]`): what each is worth to stand on (NO_STAND where no tank
  * may stand: water, a marsh, a house, off the area's data), and what a metre over it costs to drive (0: never; water,
- * a house). */
-export interface FrontGround { d0: number; a0: number; cell: number; nd: number; na: number; worth: Float32Array; pass: Float32Array }
+ * a house, a river); and the area's rivers near it and the bridges over them (src/rules/frontRiver.ts; none without a
+ * river). */
+export interface FrontGround { d0: number; a0: number; cell: number; nd: number; na: number; worth: Float32Array; pass: Float32Array; bridges?: Bridge[]; rivers?: River[] }
 
 /** A cell no tank may stand on (its `worth`). */
 const NO_STAND = -1e9;
@@ -25,7 +28,7 @@ const NO_STAND = -1e9;
  * across it. */
 const MARGIN = { depth: 260, across: 130 } as const;
 /** What a cell is, as the crews read it. */
-const KIND = { open: 0, wood: 1, water: 2, wet: 3, house: 4, built: 5 } as const;
+const KIND = { open: 0, wood: 1, water: 2, wet: 3, house: 4, built: 5, bridge: 6 } as const;
 /** What a metre over a marsh and through a built-up place costs a tank on its way, against open ground's 1; and how
  * much dearer than any way round it a cell is that no tank may enter (it is entered only to leave such a place). */
 const COST = { wet: 4, built: 1.4, never: 400 } as const;
@@ -41,8 +44,10 @@ function kindOf(c: number | null): number {
 }
 
 /** The front's ground for strip `f` with the battle's buildings `structures`: each cell's kind from `classAt` (the
- * area's land class at a point; all open ground without one), then its worth and its cost by the rules' numbers. */
-export function groundMade(f: FrontPlan & Pick<FrontRules, 'spots' | 'bound' | 'clear'>, structures: readonly Structure[], classAt?: (x: number, y: number) => number | null): FrontGround {
+ * area's land class at a point; all open ground without one), then its worth and its cost by the rules' numbers. With
+ * the area's roads and rivers (`water`), a street between houses stays open to a tank (openStreets), its river's cells
+ * are water and its bridges' cells a bridge (src/rules/frontRiver.ts). */
+export function groundMade(f: FrontPlan & Pick<FrontRules, 'spots' | 'bound' | 'clear'>, structures: readonly Structure[], classAt?: (x: number, y: number) => number | null, water?: Water): FrontGround {
   const q = frameOf(f), cell = f.spots.cell, d0 = -MARGIN.depth, a0 = -q.width / 2 - MARGIN.across;
   const nd = Math.ceil((q.length + 2 * MARGIN.depth) / cell), na = Math.ceil((q.width + 2 * MARGIN.across) / cell);
   const kind = new Uint8Array(nd * na), beside = new Uint8Array(nd * na);
@@ -52,6 +57,14 @@ export function groundMade(f: FrontPlan & Pick<FrontRules, 'spots' | 'bound' | '
   }
   const g: FrontGround = { d0, a0, cell, nd, na, worth: new Float32Array(nd * na), pass: new Float32Array(nd * na) };
   for (const st of structures) markHouse(f, g, kind, beside, st, st.reach + f.clear + cell / 2);
+  if (water) openStreets(f, g, kind, water.roads);
+  if (water?.rivers.length) {
+    const river = riverCells(f, g, water);
+    for (const n of river.wet) kind[n] = KIND.water;
+    for (const n of river.span) kind[n] = KIND.bridge;
+    if (river.rivers.length) g.rivers = river.rivers;
+    if (river.bridges.length) g.bridges = river.bridges;
+  }
   rateCells(f, g, kind, beside);
   return g;
 }
@@ -69,6 +82,28 @@ function markHouse(f: FrontPlan, g: FrontGround, kind: Uint8Array, beside: Uint8
   }
 }
 
+/** The cells of a building that lie on one of the area's `roads` given back to the tanks as a built-up place: a
+ * street between houses is driven along and stood in (a town is not one block to a tank). A cell is on a road when
+ * its middle is within STREET of a cell of the road's line. */
+function openStreets(f: FrontPlan, g: FrontGround, kind: Uint8Array, roads: readonly Road[]): void {
+  const q = frameOf(f), d1 = g.d0 + g.nd * g.cell, a1 = g.a0 + g.na * g.cell, reach = STREET * g.cell;
+  for (const road of roads) for (let k = 1; k < road.pts.length; k++) {
+    const a = road.pts[k - 1]!, b = road.pts[k]!, depth = depthOf(f, q, a[0], a[1]), across = acrossOf(f, q, a[0], a[1]);
+    if (depth < g.d0 - g.cell || depth > d1 + g.cell || across < g.a0 - g.cell || across > a1 + g.cell) continue;
+    const far = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.ceil(far / (g.cell / 3)));
+    for (let n = 0; n <= steps; n++) {
+      const x = a[0] + ((b[0] - a[0]) * n) / steps, y = a[1] + ((b[1] - a[1]) * n) / steps, pd = depthOf(f, q, x, y), pa = acrossOf(f, q, x, y);
+      for (let i = Math.floor((pd - reach - g.d0) / g.cell); i <= Math.floor((pd + reach - g.d0) / g.cell); i++) for (let j = Math.floor((pa - reach - g.a0) / g.cell); j <= Math.floor((pa + reach - g.a0) / g.cell); j++) {
+        if (i < 0 || j < 0 || i >= g.nd || j >= g.na || kind[i * g.na + j] !== KIND.house) continue;
+        if (Math.hypot(g.d0 + (i + 0.5) * g.cell - pd, g.a0 + (j + 0.5) * g.cell - pa) <= reach) kind[i * g.na + j] = KIND.built;
+      }
+    }
+  }
+}
+
+/** How near a road's line a cell's middle is for the cell to be on the road, cells (openStreets). */
+const STREET = 0.71;
+
 /** Whether any cell within `r` cells of (i, j) is of `want` (a kind; the cell itself is not asked). */
 function isNear(g: FrontGround, kind: Uint8Array, i: number, j: number, r: number, want: number): boolean {
   for (let a = Math.max(0, i - r); a <= Math.min(g.nd - 1, i + r); a++) for (let b = Math.max(0, j - r); b <= Math.min(g.na - 1, j + r); b++) {
@@ -84,7 +119,7 @@ function rateCells(f: Pick<FrontRules, 'spots' | 'bound'>, g: FrontGround, kind:
   for (let i = 0; i < g.nd; i++) for (let j = 0; j < g.na; j++) {
     const n = i * g.na + j, k = kind[n]!;
     g.pass[n] = k === KIND.water || k === KIND.house ? 0 : k === KIND.wood ? f.bound.wood : k === KIND.wet ? COST.wet : k === KIND.built ? COST.built : 1;
-    if (k === KIND.water || k === KIND.house || k === KIND.wet) { g.worth[n] = NO_STAND; continue; }
+    if (k === KIND.water || k === KIND.house || k === KIND.wet || k === KIND.bridge) { g.worth[n] = NO_STAND; continue; }
     const isWood = k === KIND.wood, isEdge = isWood ? isNear(g, kind, i, j, 1, KIND.open) || isNear(g, kind, i, j, 1, KIND.built) : isNear(g, kind, i, j, 1, KIND.wood);
     let worth = isEdge ? w.edge : isWood ? w.wood : 0;
     if (beside[n] || k === KIND.built) worth = Math.max(worth, w.house);

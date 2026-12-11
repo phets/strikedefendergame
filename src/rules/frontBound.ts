@@ -22,8 +22,9 @@ import type { XY } from './pattern';
 import type { Balance } from './spec';
 import type { Battle } from './state';
 import type { FrontState } from './front';
-import { acrossOf, depthOf, leftOf, pointOf, theirDepth, type Frame, type FrontSpec } from './frontFrame';
-import { keyOf, noise, wayOn } from './frontGround';
+import { acrossOf, depthOf, leftOf, pointOf, theirDepth, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
+import { keyOf, noise, wayOn, type FrontGround } from './frontGround';
+import { bankOf } from './frontRiver';
 import { clearTaken, findSpots, FOUND, spotGroundOf, takePlace, type Ask, type SpotGround } from './frontSpots';
 
 /** A tank of either line as its moves read it: its place (`depth` m along the strip and `across` m across it: where
@@ -51,6 +52,16 @@ const N: number[][] = [[], []], BOUNDING: number[][] = [[], []], LAG: number[][]
 /** The crew's question (one object, written again for each). */
 const ASK: Ask = { key: 0, from: { x: 0, y: 0 }, lo: 0, hi: 0, left: 0, right: 0, lane: 0 };
 
+/** The bank of the area's river a tank's place must be on, its own line `line` m along the strip on stretch `k`
+ * (src/rules/frontRiver.ts bankOf): the bank its line stands on; 0 (either) where no river crosses the stretch or its
+ * line stands over the water. */
+function bankFor(f: FrontSpec, g: FrontGround, k: number, line: number): 1 | 0 | -1 {
+  const bank = f.banks?.[k];
+  if (!bank || !g.rivers || (line > bank.near && line < bank.far)) return 0;
+  const p = pointOf(f, line <= bank.near ? bank.near - 1 : bank.far + 1, leftOf(f, k) + f.width / 2);
+  return bankOf(g.rivers, p.x, p.y);
+}
+
 /** How far past its line (`fwd`) and behind it (`back`) a tank's place may be, m: the rules' numbers, `fwd` a quarter
  * of the gap between the lines at most. */
 const bandOf = (f: FrontSpec): { fwd: number; back: number } => { BAND.fwd = Math.min(f.spots.fwd, f.theirs.gap / 4); BAND.back = f.spots.back; return BAND; };
@@ -67,12 +78,28 @@ function takeAll(s: Battle, f: FrontSpec, q: Frame, front: FrontState, k: number
   else for (const v of s.vehicles) if (v !== self && v.hp > 0 && v.at && v.stretch !== undefined && Math.abs(v.stretch - k) <= 1) takePlace(v.depth ?? depthOf(f, q, v.at.x, v.at.y), v.across ?? 0);
 }
 
+/** The way a tank drives from `from` to `to` on ground `g` (src/rules/frontGround.ts wayOn), or, when the river lies between and no way is
+ * found round, over a bridge of the ground: to the bridge's near end, across, and on from its far end; of several
+ * bridges, the one that makes the shortest way as the crow flies. Null when there is no way at all. */
+function wayOver(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wander: number): number[] | null {
+  const way = wayOn(g, f, from, to, key, wander);
+  if (way || !g.bridges || !g.rivers || bankOf(g.rivers, from.x, from.y) === bankOf(g.rivers, to.x, to.y)) return way;
+  let best: number[] | null = null, least = Infinity;
+  for (const br of g.bridges) for (const [on, off] of [[br.a, br.b], [br.b, br.a]] as const) {
+    const far = Math.hypot(on.x - from.x, on.y - from.y) + Math.hypot(to.x - off.x, to.y - off.y);
+    if (far >= least) continue;
+    const up = wayOn(g, f, from, on, key, wander), down = up && wayOn(g, f, off, to, key, wander);
+    if (up && down) { best = [...up, off.x, off.y, ...down]; least = far; }
+  }
+  return best;
+}
+
 /** Mover `u` at `p` given the best place ASK finds that it can drive to, and its way there (from `first`: the way
  * straight to the best place, or to its lane on its line with none); whether one was found. */
 function takeSpot(on: SpotGround, u: Mover, p: XY, mustFind: boolean, line: number): boolean {
   const f = on.f, n = findSpots(on, ASK);
   for (let k = 0; k < n; k++) {
-    const to = pointOf(f, FOUND.depth[k]!, FOUND.across[k]!), way = wayOn(on.g, f, p, to, ASK.key, f.bound.wander);
+    const to = pointOf(f, FOUND.depth[k]!, FOUND.across[k]!), way = wayOver(on.g, f, p, to, ASK.key, f.bound.wander);
     if (!way) continue;
     u.depth = FOUND.depth[k]!; u.across = FOUND.across[k]!; u.path = way;
     return true;
@@ -94,7 +121,7 @@ export function joinLine(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: F
   u.behind ??= 0;
   const line = lineOf(f, q, front, k, u, isOurs), left = leftOf(f, k) + SIDE_M, right = leftOf(f, k) + f.width - SIDE_M;
   takeAll(s, f, q, front, k, isOurs, u);
-  ASK.key = key; ASK.from.x = p.x; ASK.from.y = p.y; ASK.left = left; ASK.right = right; ASK.lane = left + (right - left) * noise(key, 5, 6);
+  ASK.key = key; ASK.from.x = p.x; ASK.from.y = p.y; ASK.left = left; ASK.right = right; ASK.lane = left + (right - left) * noise(key, 5, 6); ASK.bank = bankFor(f, on.g, k, line);
   for (let row = 0; ; row++) {
     const near = line + dir * (band.fwd - row * (band.fwd + band.back)), far = near - dir * (band.fwd + band.back);
     ASK.lo = Math.min(near, far); ASK.hi = Math.max(near, far);
@@ -111,7 +138,7 @@ export function joinLine(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: F
 export function standAt(on: SpotGround, seed: number, id: string, k: number, j: number, each: number, line: number, isOurs: boolean): { depth: number; across: number } {
   const f = on.f, band = bandOf(f), key = keyOf(seed, id), share = f.width / each, mid = leftOf(f, k) + (j + 0.5) * share, lane = mid + (noise(key, 5, 6) - 0.5) * share * 0.7, reach = Math.max(share / 2, f.spots.apart / 2);
   const from = pointOf(f, line, lane);
-  ASK.key = key; ASK.from.x = from.x; ASK.from.y = from.y; ASK.lane = lane;
+  ASK.key = key; ASK.from.x = from.x; ASK.from.y = from.y; ASK.lane = lane; ASK.bank = bankFor(f, on.g, k, line);
   ASK.left = Math.max(leftOf(f, k) + SIDE_M, lane - reach); ASK.right = Math.min(leftOf(f, k) + f.width - SIDE_M, lane + reach);
   ASK.lo = line - (isOurs ? band.back : band.fwd); ASK.hi = line + (isOurs ? band.fwd : band.back);
   const n = findSpots(on, ASK);
@@ -188,7 +215,7 @@ function startBound(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
   // (Its window along the strip, as offsets past its line: round where it stands, the band's front, or its rear.)
   const from = isShift ? Math.max(-band.back, off - SHIFT_M.depth) : off < 0 ? band.fwd * (1 - INTO.fwd) : -band.back, to = isShift ? Math.min(band.fwd, off + SHIFT_M.depth) : off < 0 ? band.fwd : -band.back * (1 - INTO.back);
   takeAll(s, f, q, front, k, isOurs, u);
-  ASK.key = key; ASK.from.x = p.x; ASK.from.y = p.y; ASK.lane = lane;
+  ASK.key = key; ASK.from.x = p.x; ASK.from.y = p.y; ASK.lane = lane; ASK.bank = bankFor(f, on.g, k, line);
   ASK.left = Math.max(leftOf(f, k) + SIDE_M, lane - reach); ASK.right = Math.min(leftOf(f, k) + f.width - SIDE_M, lane + reach);
   ASK.lo = line + (dir > 0 ? from : -to); ASK.hi = line + (dir > 0 ? to : -from);
   delete u.shift;

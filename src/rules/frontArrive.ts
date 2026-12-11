@@ -31,6 +31,7 @@ import type { FrontState } from './front';
 import { depthOf, frameOf, isWaterAt, leftOf, pointOf, theirDepth, type Frame, type FrontSpec } from './frontFrame';
 import { joinLine } from './frontBound';
 import { keyOf, noise } from './frontGround';
+import { isBridgeAhead, isOnBank } from './frontRiver';
 
 export { theirDepth } from './frontFrame';
 
@@ -42,17 +43,19 @@ const leaveOf = (f: FrontSpec, front: FrontState, id: string): number => f.join.
  * the enemy's, the greatest), of those within a metre the one with the fewest of its side's tanks on it (`on`), then
  * the lower; for a pincer's column (`near`, its place on its road) the one whose line's middle is nearest it before
  * the lower. Never one closed by water where its side's line stands, nor one of `skip` (a bit a stretch: those the
- * other columns of its move have chosen) while another is open (the lowest stretch when all are closed). */
-function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: readonly number[], near?: XY, skip = 0): number {
+ * other columns of its move have chosen) while another is open (the lowest stretch when all are closed); nor, for the
+ * enemy, one where our line already stands on the river's bank with no way on (src/rules/frontRiver.ts isOnBank; `isAny`
+ * false: those too), while another is open. */
+function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: readonly number[], near?: XY, skip = 0, isAny = true): number {
   let best = -1, least = Infinity;
   for (let k = 0; k < f.stretches; k++) {
     const depth = sign > 0 ? front.line[k]! : theirDepth(f, q, front, k, 0);
-    if (isWaterAt(f, k, depth) || (skip & (1 << k)) !== 0) continue;
+    if (isWaterAt(f, k, depth) || (skip & (1 << k)) !== 0 || (sign < 0 && isAny && isOnBank(f, k, front.line[k]!))) continue;
     const across = leftOf(f, k) + f.width / 2, far = near ? Math.hypot(f.from[0] + q.ux * depth + q.rx * across - near.x, f.from[1] + q.uy * depth + q.ry * across - near.y) : 0;
     const d = best < 0 ? -Infinity : (front.line[k]! - front.line[best]!) * sign;
     if (d < -1 || (d <= 1 && (on[k]! < on[best]! || (on[k] === on[best] && far < least - 1e-6)))) { best = k; least = far; }
   }
-  return best < 0 && skip ? weakest(f, q, front, sign, on, near) : Math.max(0, best);
+  return best < 0 && (skip || isAny) ? weakest(f, q, front, sign, on, near, 0, isAny && !!skip) : Math.max(0, best);
 }
 
 /** The bulge of ours a counter-attack column drives at, and its shoulder (written into SHOULDER; false with none): of
@@ -171,9 +174,14 @@ function isHouseBetween(b: Balance, f: FrontSpec, q: Frame, x: number, y: number
   return false;
 }
 
+/** How near a bridge's end a tank on its road is when it must leave the road rather than cross (src/rules/frontRiver.ts
+ * isBridgeAhead), m. */
+const BRIDGE_M = 12;
+
 /** The arrivals that choose and join this step (the module's note): each enemy column vehicle on its road and each
  * of our platoons' tanks on ours. A tank leaves its road `join.leave` m short of its line, or, while a house stands in
- * its way there (isHouseBetween), as soon as none does, `join.leave` m past its line at the latest. `oursOn` and `theirsOn` are the step's counts of each side's running tanks on each
+ * its way there (isHouseBetween), as soon as none does, `join.leave` m past its line at the latest, and never over a
+ * bridge its line has not crossed (it leaves at the bridge's end). `oursOn` and `theirsOn` are the step's counts of each side's running tanks on each
  * stretch (src/rules/front.ts countTanks), raised by each tank that joins. */
 export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState, oursOn: number[], theirsOn: number[]): void {
   for (const v of s.vehicles) {
@@ -189,7 +197,7 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
       if (isAimed) (front.counters ??= {})[key] = SHOULDER.bulge;
     }
     const line = theirDepth(f, q, front, k, 0), leave = leaveOf(f, front, v.id);
-    if (depth > line + leave || (depth > line - leave && isHouseBetween(b, f, q, p.x, p.y, line, k))) continue;
+    if ((depth > line + leave || (depth > line - leave && isHouseBetween(b, f, q, p.x, p.y, line, k))) && !isBridgeAhead(f, f.ground?.bridges, p, line, BRIDGE_M)) continue;
     Object.assign(v, { at: { x: p.x, y: p.y }, facing: p.heading, isMoving: true, reloadAt: s.time });
     joinLine(s, b, f, q, front, v, v.at!, k, false);
     theirsOn[k]!++;
@@ -206,7 +214,7 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     t.heading = p.heading;
     const k = front.joins[key] ?? weakest(f, q, front, 1, oursOn, undefined, t.move === undefined ? 0 : takenByOurs(front, t.move, key));
     const line = front.line[k]!, leave = leaveOf(f, front, t.id), isShort = depth < line - leave || (depth < line + leave && isHouseBetween(b, f, q, p.x, p.y, line, k));
-    if (isShort && t.along < (f.road ?? road).length) continue;
+    if (isShort && t.along < (f.road ?? road).length && !isBridgeAhead(f, f.ground?.bridges, p, line, BRIDGE_M)) continue;
     front.joins[key] = k;
     Object.assign(t, { along: undefined, reloadAt: s.time });
     joinLine(s, b, f, q, front, t, t, k, true);

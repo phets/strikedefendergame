@@ -4,7 +4,8 @@
  * little for each tank so no two weigh the same ones), it takes the best by its ground (src/rules/frontGround.ts: a
  * wood's edge, beside a house, not the open field when cover is near), by its own taste (no two crews agree), by the
  * room it leaves its neighbours, by keeping its lane and by a short drive; never in water, a marsh or a house, never
- * on a road of the battle, never nearer another tank's place than `spots.apart`. Pure; no dice.
+ * on a road of the battle, never nearer another tank's place than `spots.apart`, never across the area's river from
+ * its line. Pure; no dice.
  *
  * @module
  */
@@ -14,11 +15,13 @@ import type { Structure } from './buildings';
 import type { Balance } from './spec';
 import { frameOf, pointOf, type FrontSpec } from './frontFrame';
 import { canStand, cellAt, groundMade, noise, type FrontGround } from './frontGround';
+import { bankOf } from './frontRiver';
 
 /** What a crew asks for: its tank's key (src/rules/frontGround.ts keyOf) and where it is now (m, the area's frame);
  * the window it looks in, m along the strip (`lo` to `hi`) and across it (`left` to `right`); and the lane it would
- * keep, m across the strip. */
-export interface Ask { key: number; from: XY; lo: number; hi: number; left: number; right: number; lane: number }
+ * keep, m across the strip; and the bank of the area's river its place must be on (src/rules/frontRiver.ts bankOf;
+ * 0 or absent: either). */
+export interface Ask { key: number; from: XY; lo: number; hi: number; left: number; right: number; lane: number; bank?: 1 | 0 | -1 }
 
 /** What the places are chosen on: the front, its ground, the battle's roads, and the room a tank keeps from a road's
  * middle, m. */
@@ -104,7 +107,8 @@ function weighSpots(on: SpotGround, ask: Ask, apart: number): void {
     const taste = noise(ask.key, Math.round(depth / step), Math.round(across / step));
     const score = g.worth[cellAt(g, depth, across)]! + r.taste * taste + (r.spread * Math.min(room, 2 * r.apart)) / (2 * r.apart) - (r.pull * Math.abs(across - ask.lane)) / r.shift - (r.far * Math.hypot(depth - fromDepth, across - fromAcross)) / 100;
     if (FOUND.n === 3 && score <= FOUND.score[2]!) continue;
-    if (on.routes.length && roadGap(on.routes, pointOf(f, depth, across)) < on.room) continue;
+    const p = pointOf(f, depth, across);
+    if ((on.routes.length && roadGap(on.routes, p) < on.room) || (ask.bank && g.rivers && bankOf(g.rivers, p.x, p.y) !== ask.bank)) continue;
     keepFound(depth, across, score);
   }
 }
