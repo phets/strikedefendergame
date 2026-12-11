@@ -315,6 +315,14 @@ function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof B
 /** besideOf's answer (one object, written again for each stretch). */
 const BESIDE = { ahead: 0, flanked: 0, closed: 0, sides: 0, beside: 0, open: false };
 
+/** The level neighbour `j` draws an empty stretch to (moveFront): its line, or, where it stands on its river bank with
+ * no way on (src/rules/frontRiver.ts isOnBank), the strip's length (the empty stretch then closes up to its own far
+ * edge, atRiver); the empty stretch's own line `was` past the strip's ends. */
+function levelOf(f: FrontSpec, j: number, was: number): number {
+  if (j < 0 || j >= f.stretches) return was;
+  return isOnBank(f, j, WAS) ? frameOf(f).length : WAS[j]!;
+}
+
 /** The stretches' moves this step by their counts and the line's shape (the module's note); CUT is set for each
  * stretch whose enemy is cut off. */
 function moveFront(f: FrontSpec, front: FrontState): void {
@@ -324,8 +332,9 @@ function moveFront(f: FrontSpec, front: FrontState): void {
     const ours = OURS[k]!, theirs = THEIRS[k]!, was = WAS[k]!, at = besideOf(f, k, shape.flank, f.theirs.gap);
     let speed: number;
     if (!ours && !theirs) {
-      // Nobody's: drawn level with its neighbours.
-      const left = k > 0 ? WAS[k - 1]! : WAS[k + 1] ?? was, right = k < n - 1 ? WAS[k + 1]! : left;
+      // Nobody's: drawn level with its neighbours; a neighbour standing on its river bank holds it back no more (where
+      // the river bends, its bank lies further on: the stretch closes up to its own).
+      const left = levelOf(f, k > 0 ? k - 1 : k + 1, was), right = k < n - 1 ? levelOf(f, k + 1, was) : left;
       speed = Math.max(-most, Math.min(most, ((left + right) / 2 - was) / STEP));
     } else if (!theirs) speed = Math.max(0, Math.min(free, (at.beside - was) / STEP)); // (A gap, flowed through as far as beside the neighbours' enemy.)
     else if (!ours) speed = -free;

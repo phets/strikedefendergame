@@ -27,9 +27,8 @@ import type { Battle } from './state';
 import type { FrontState } from './front';
 import { onStretch, type FrontSpec } from './frontFrame';
 
-/** The enemy's reserve in a mission's front: its vehicles' types in the order they come (`at`, `facing` and `abreast`
- * placed the park it once stood in, and are no longer read). */
-export interface ReservePlan { at: [number, number]; facing: number; mix: string[]; abreast?: number }
+/** The enemy's reserve in a mission's front: its vehicles' types in the order they come. */
+export interface ReservePlan { mix: string[] }
 
 /** Whether battle `s`'s front still has some of its reserve to send. */
 export function hasReserve(s: Battle): boolean {
