@@ -5,7 +5,8 @@
  * ghosts, flat bullseyes on the ground too, are added after it. The call's countdown window stays with order.ts.
  *
  * - **The lane** (the console): its area tinted, its edge, the bright line from A to B with range ticks across it (on
- *   the ground, following the terrain), the impact marks, A and B, the ring-and-cross at the aim point (on the screen).
+ *   the ground, following the terrain), a ring at A and a larger one at the aim point B, the projector's light on
+ *   the ground (src/ui/thrownKit.ts); the impact marks and the letters A and B (on the screen).
  * - **The plain call** (the kit): its outline tinted and stroked, or its line, and the impact marks.
  *
  * @module
@@ -15,6 +16,7 @@ import type { WeaponSpec } from '../rules/spec';
 import { offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { appearedShare, type MarkStyle } from './marks';
 import { isOnGround } from '../render/marks/markLayout';
+import { spotOf, thrown } from './thrownKit';
 
 /** What the call's marks need of the view: a ground point on the screen, the ground's height, the metres a px covers. */
 interface CallContext {
@@ -87,16 +89,25 @@ function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): v
   if (isDrawn && from.isVisible && to.isVisible) {
     // A and B, each on the far side of its end from the other.
     const len = Math.hypot(to.x - from.x, to.y - from.y) || 1, ux = (to.x - from.x) / len, uy = (to.y - from.y) / len;
-    layer.screen.disc(from, 5, { rgb: '4,20,10', alpha, keep: true });
-    layer.screen.arc(from, 5, 0, 1, { rgb: k.core, alpha, width: 2.4, ...casedBy(m) });
+    endRing(layer, c, m, laid.start, END.a, alpha);
     letter(layer, { x: from.x - ux * 18, y: from.y - uy * 18 }, 'A', k.core, alpha);
     letter(layer, { x: to.x + ux * 22, y: to.y + uy * 22 }, 'B', k.core, alpha);
   }
-  if (!to.isVisible) return;
-  // The aim point: a ring-and-cross, closing in as it appears.
-  layer.screen.arc(to, 9 + 12 * (1 - a), 0, 1, { rgb: k.core, alpha, width: 1.8, ...casedBy(m) });
-  layer.screen.segment({ x: to.x - 7, y: to.y }, { x: to.x + 7, y: to.y }, { rgb: k.core, alpha, width: 2.4, ...casedBy(m) });
-  layer.screen.segment({ x: to.x, y: to.y - 7 }, { x: to.x, y: to.y + 7 }, { rgb: k.core, alpha, width: 2.4, ...casedBy(m) });
+  // The aim point: a ring, closing in as it appears (the call's line ends at its middle).
+  endRing(layer, c, m, end, END.b + END.grow * (1 - a), alpha);
+}
+
+/** The rings at a lane's ends: A's radius (clear of the impact mark that may lie on it), B's (the aim point's, the larger) and how much wider it starts, px, and
+ * their line, px. */
+const END = { a: 9, b: 13, grow: 12, px: 3 } as const;
+
+/** A ring `r` px round a lane's end `at`, on the ground as the projector's light; past the marks' ground, on the
+ * screen, inked. */
+function endRing(layer: MarkLayer, c: CallContext, m: MarkStyle, at: XY, r: number, alpha: number): void {
+  const s = spotOf(layer, c, at, r + 8);
+  if (s) { layer.ground.arc(at, r * s.mpp, 0, 1, { ...thrown(m.call.core, alpha, END.px), whole: true }); return; }
+  const q = c.project(lift(c, at));
+  if (q.isVisible) layer.screen.arc(q, r, 0, 1, { rgb: m.call.core, alpha, width: 2.2, ...casedBy(m) });
 }
 
 /** The plain call: its outline tinted and stroked, or its line; its impact marks. */

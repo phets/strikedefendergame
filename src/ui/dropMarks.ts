@@ -3,7 +3,8 @@
  * "A + C"): while a drop is aimed or drawn, each team's target house is lit (a soft spill of light round it, its outline
  * glowing, its own roof faces tinted our blue with a crisp edge, a pennant with the team's pips on its roof) and a
  * ghost canopy hangs over it; every free roof within reach carries a faint rim; each aim is a blue disc with the team's
- * pips and a dotted drift line to its house, or a hollow dashed ring where a team finds no house.
+ * pips and a dotted drift line to its house, or a hollow dashed ring where a team finds no house: the disc, the rings
+ * and the drift line on the ground as the projector's light (src/ui/thrownKit.ts), the pips on the screen over them.
  *
  * - **Sizes** follow the mock's zoom scale L (1 close, 0.35 far), from the metres a px covers at the house.
  * - **Far off,** the canopy is simplified, not shrunk: under DOME.far px wide a clean dome, two lines, no gores, never
@@ -18,6 +19,7 @@
  */
 import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
 import type { XY } from '../rules/pattern';
+import { spotOf as groundSpot, thrown } from './thrownKit';
 
 /** What the marks need of the view. */
 interface DropContext {
@@ -129,18 +131,28 @@ function canopy(layer: MarkLayer, p: Placed, rim: Pt, strength: number): void {
   for (const e of ends) layer.screen.segment({ x: rim.x + e * half, y: rim.y }, { x: 0, y: 0 }, keep({ rgb: DROP_INK.light, alpha: 0.6, width: 1 }), p.anchor);
 }
 
-/** A team's aim: a blue disc with a light ring and its pips, and a dotted drift line to its house; a hollow dashed ring
- * with its pips where it finds none. */
+/** A team's aim on the ground: its ring's radius and the "no house" ring's, px; the rings' lines, px; the hollow
+ * ring's dashes and the drift line's dots, px (their gaps wide enough that the light's glow leaves them open). */
+const AIM = { r: 10, bare: 21, px: 3, barePx: 2.8, dash: [6, 7] as const, driftPx: 2.2, dots: [2, 6] as const } as const;
+
+/** A team's aim: a blue ring of light round its pips (no disc in it: a disc of light under a light ring was one white
+ * blob on a lit roof, the pips lost in it), and a dotted drift line to its house; a larger dashed ring, grey (clear of
+ * the lane's end rings it may lie round), with its pips where it finds none. On the ground, the projector's light; the pips on the screen. */
 function aim(layer: MarkLayer, c: DropContext, a: XY, team: number, house: DropHouse | null, strength: number): void {
   const anchor = layer.anchorAt({ ...a, z: c.heightAt(a.x, a.y) + 2 }), keep = (ink: Ink): Ink => ({ ...ink, alpha: (ink.alpha ?? 1) * strength, keep: true, vital: true });
+  const s = groundSpot(layer, c, a, AIM.bare + 8);
   if (!house) {
-    layer.screen.arc({ x: 0, y: 0 }, 11, 0, 1, keep({ rgb: DROP_INK.refused, width: 1.6, dash: [4, 3] }), anchor);
+    if (s) layer.ground.arc(a, AIM.bare * s.mpp, 0, 1, { ...thrown(DROP_INK.refused, strength, AIM.barePx), dash: AIM.dash, whole: true });
+    else layer.screen.arc({ x: 0, y: 0 }, 11, 0, 1, keep({ rgb: DROP_INK.refused, width: 1.6, dash: [4, 3] }), anchor);
     pips(layer, { x: 0, y: 0 }, team, 1.6, 4.2, keep({ rgb: DROP_INK.refused }), anchor);
     return;
   }
-  layer.ground.segment(a, house.centre, keep({ rgb: DROP_INK.rim, width: 1.4, dash: [2, 4] }));
-  layer.screen.disc({ x: 0, y: 0 }, 8.5, keep({ rgb: DROP_INK.blue }), anchor);
-  layer.screen.arc({ x: 0, y: 0 }, 8.5, 0, 1, keep({ rgb: DROP_INK.light, width: 1.6 }), anchor);
+  layer.ground.segment(a, house.centre, { ...thrown(DROP_INK.rim, strength, AIM.driftPx), dash: AIM.dots });
+  if (s) layer.ground.arc(a, AIM.r * s.mpp, 0, 1, { ...thrown(DROP_INK.rim, strength, AIM.px), whole: true });
+  else {
+    layer.screen.disc({ x: 0, y: 0 }, 8.5, keep({ rgb: DROP_INK.blue }), anchor);
+    layer.screen.arc({ x: 0, y: 0 }, 8.5, 0, 1, keep({ rgb: DROP_INK.light, width: 1.6 }), anchor);
+  }
   pips(layer, { x: 0, y: 0 }, team, 1.4, 3.6, keep({ rgb: '255,255,255' }), anchor);
 }
 
