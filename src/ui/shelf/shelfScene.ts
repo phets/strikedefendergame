@@ -52,8 +52,8 @@ export interface StandParts {
 /** The layer the stands' rings and the room's lights are on as well as the default: the rings' own pass draws it alone. */
 const RING_LAYER = 30;
 /** One bay: its cut-out's dressing for an aircraft and for a gun (one shown, by its unit), its plug (a bay not open),
- * and its label on the rail's front (shown for a unit: its key number and callsign pressed in it, `label`). */
-export interface Stand { air: StandParts; gun: StandParts; plug: THREE.Object3D; tag: THREE.Object3D; label(callsign: string, key: number): void }
+ * and its label on the rail's front (shown for a unit: its key number and callsign pressed in it, `label`; its letters dimmed while its unit is lost, `lost`). */
+export interface Stand { air: StandParts; gun: StandParts; plug: THREE.Object3D; tag: THREE.Object3D; label(callsign: string, key: number): void; lost(isLost: boolean): void }
 
 /** A canvas texture painted by `draw`, `w` × `h` px, repeated `rx` × `ry`. */
 export function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, rx = 1, ry = 1): THREE.CanvasTexture {
@@ -135,8 +135,11 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
     const plug = plugFor(foam); plug.position.set(standX(k), 0, CUT.z); scene.add(plug);
     tag.visible = false; tag.scale.set(...TAG.scale);
     tag.position.set(...(TAG.middle.map((v, j) => v * (1 - TAG.scale[j]!)) as [number, number, number]));
+    // (Stood a hair proud of the rail's front: enlarged, its face met the rail's and the two fought, a bay's label washed out.)
+    tag.position.z += TAG.proud;
     const label = dymoLabel(tag, TAG.canvasH);
-    return { air, gun, plug, tag, label: (callsign: string, key: number) => label.print(`${key} ${callsign}`) };
+    let text = '', isDim = false;
+    return { air, gun, plug, tag, label: (callsign: string, key: number) => { text = `${key} ${callsign}`; label.print(text, undefined, isDim); }, lost: (isLost: boolean) => { isDim = isLost; if (text) label.print(text, undefined, isDim); } };
   });
   // (The bays' rails, still, drawn as one mesh a material: stillMerge.ts.)
   const rails: THREE.Mesh[] = [];
@@ -146,8 +149,9 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
 }
 
 /** The bay label drawn larger than the file's card about its middle, taller than wide for its letters to read at 1366 ×
- * 768 (the file's 23 mm card is 8 px high on the screen), that middle, m, and its canvas's height for that shape, px. */
-const TAG = { scale: [1.5, 1.9, 1.5], middle: [0, -0.003, 0.165], canvasH: 230 } as const;
+ * 768 (the file's 23 mm card is 8 px high on the screen), that middle, m, its canvas's height for that shape, px, and
+ * how far it stands proud of the rail's front, m. */
+const TAG = { scale: [1.5, 1.9, 1.5], middle: [0, -0.003, 0.165], canvasH: 230, proud: 0.003 } as const;
 
 /** A bay's cut-out dressed at `x` along the shelf (its middle at CUT.z): the projector's timer round its edge (on
  * RING_LAYER too: the rings' own pass draws it), its rounds' dots of light in a row in front of it, `shells` (the

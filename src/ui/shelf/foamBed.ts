@@ -231,11 +231,11 @@ export function lightTimer(light: THREE.DataTexture, fill: number): void {
   light.needsUpdate = true;
 }
 
-/** The black cloth tape laid across a lost unit's cut-out, corner to corner. */
+/** The olive cloth tape laid across a lost unit's cut-out, corner to corner, its ends stuck down on the foam. */
 export function tapeOf(): THREE.Mesh {
-  const length = Math.hypot(2 * CUT.halfW, 2 * CUT.halfD) * 0.98;
-  const tape = new THREE.Mesh(new THREE.BoxGeometry(length, 0.0008, 0.03), new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.88 }));
-  tape.position.y = BED.top + 0.0009;
+  const length = Math.hypot(2 * CUT.halfW, 2 * CUT.halfD) * 1.1;
+  const tape = new THREE.Mesh(new THREE.BoxGeometry(length, 0.0012, 0.034), new THREE.MeshStandardMaterial({ color: 0x6a6842, roughness: 0.95, name: 'cloth tape' }));
+  tape.position.y = BED.top + 0.0011;
   tape.rotation.y = -Math.atan2(2 * CUT.halfD, 2 * CUT.halfW);
   tape.name = 'band'; tape.castShadow = tape.receiveShadow = true; tape.visible = false;
   return tape;

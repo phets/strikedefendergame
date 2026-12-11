@@ -43,6 +43,7 @@ import { warmStore, type StoreItem, type StoreView } from './shelfStore';
 import { createStoreUi } from './storeUi';
 import { shelfKeys } from './shelfKeys';
 import { bindKeys } from '../keymap';
+import { setFloor } from '../edgeChip';
 import { warmInSlices } from '../../render/core/warmUp';
 import { collectingPipelines } from '../../render/core/rendererInternals';
 import { addHitButton, addPressBlock } from '../hitButton';
@@ -376,7 +377,9 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
       // Away while the HUD is away (the dive not landed): the shelf below the screen's edge, rising as it lands.
       const was = away;
       away = Math.min(1, Math.max(0, away + (isHudAway() ? 0.05 : -0.05)));
-      if (camera && (innerWidth !== placedW || innerHeight !== placedH || away !== was)) { placedW = innerWidth; placedH = innerHeight; place(); placeCard(away * away * (rect.h + SHELF_PLACE.bottom + 4)); }
+      if (camera && (innerWidth !== placedW || innerHeight !== placedH || away !== was)) { placedW = innerWidth; placedH = innerHeight; place(); const drop = away * away * (rect.h + SHELF_PLACE.bottom + 4); placeCard(drop);
+        // (The edge chips stand on the shelf, never on its labels: edgeChip.ts.)
+        setFloor('shelf', { left: rect.left, top: rect.top + drop, right: rect.left + rect.w, bottom: innerHeight }); }
       const draw = shelfDrawOf({ isStale, isMoving, isHeld: isShelfDrawnAlways(), isFxShown: isFxShownOf(slots), key, shown, fills, shownFills });
       if (draw === 'full') { shown = key; isStale = false; drawShelf(model); }
       if (draw === 'rings') drawShelfRings(model);
@@ -384,6 +387,6 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
       if (camera) store.update(purse.shop, assets.length < open, { ...rect, drop: away * away * (rect.h + SHELF_PLACE.bottom + 4), put });
     },
     /** Takes it out of the overlay and empties the host (the model stays for the page's next battle). */
-    dispose() { store.dispose(); model.group.removeFromParent(); host.replaceChildren(); slots.forEach(s => { if (s.unit) model.scene.remove(s.unit); for (const t of [...s.smoke, s.trail, ...s.glow, s.fire.core, s.fire.glow, ...s.fire.rings]) t.removeFromParent(); }); },
+    dispose() { setFloor('shelf', null); store.dispose(); model.group.removeFromParent(); host.replaceChildren(); slots.forEach(s => { if (s.unit) model.scene.remove(s.unit); for (const t of [...s.smoke, s.trail, ...s.glow, s.fire.core, s.fire.glow, ...s.fire.rings]) t.removeFromParent(); }); },
   };
 }

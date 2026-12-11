@@ -55,7 +55,7 @@ export function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t:
   const fillStep = Math.round(ring * RING_STEPS), ringKey = `${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}${onStand ? 's' : ''}${a ? '' : 'x'}${Math.round(hurt * 20)}g${gout}${isOpen ? '' : 'c'}${t ? storesShown(t, 24) : ''}`;
   if (ringKey !== s.ringKey) {
     setRing(p, ring, kind);
-    p.band.visible = lost; if (p.rod) p.rod.visible = !lost;
+    p.band.visible = lost; if (p.rod) p.rod.visible = !lost; st.lost(lost);
     p.wood.forEach(w => w.color.copy(w.userData.base as THREE.Color).multiplyScalar(lost ? 0.13 : 1));
     const rounds = a?.weapon.rounds ?? 0, most = Math.max(rounds, a?.weapon.spec.rounds ?? rounds);
     p.pips.forEach((q, j) => { q.visible = !lost && j < Math.min(6, most); const m = q.material as THREE.MeshStandardMaterial; m.emissive.set(j < rounds ? 0xffc870 : 0x000000); m.emissiveIntensity = j < rounds ? 1.6 : 0; });

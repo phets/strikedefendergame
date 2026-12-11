@@ -25,12 +25,12 @@ export const LABEL_PRINTS = { count: 0 };
 const jitter = (k: number): number => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) - 0.5; };
 
 /** Label tape `tag` (the file's tag: its `tag_card` and `brass` frame), its canvas TAPE.w × `h` px (the card's shape as
- * the tag is drawn): returns `print(text, tape)`, pressing `text` in the tape's colour `tape` (a CSS colour), the strip
- * cut to its length. Printing the same again does nothing. */
-export function dymoLabel(tag: THREE.Object3D, h = 181): { print(text: string, tape?: string): void } {
+ * the tag is drawn): returns `print(text, tape, isDim)`, pressing `text` in the tape's colour `tape` (a CSS colour),
+ * its letters dimmed if `isDim`, the strip cut to its length. Printing the same again does nothing. */
+export function dymoLabel(tag: THREE.Object3D, h = 181): { print(text: string, tape?: string, isDim?: boolean): void } {
   const canvas = Object.assign(document.createElement('canvas'), { width: TAPE.w, height: h }), map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
-  const material = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.6, roughness: 0.26, metalness: 0, name: 'dymo' });
+  const material = new THREE.MeshPhysicalMaterial({ map, bumpMap: map, bumpScale: 1.6, roughness: 0.3, metalness: 0, specularIntensity: 0.18, name: 'dymo' });
   tag.traverse(o => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -43,12 +43,12 @@ export function dymoLabel(tag: THREE.Object3D, h = 181): { print(text: string, t
   paint(g, '', BLACK, 1);
   map.needsUpdate = true;
   return {
-    print(text, tape = BLACK) {
-      if (printed === `${tape}${text}`) return;
-      printed = `${tape}${text}`;
+    print(text, tape = BLACK, isDim = false) {
+      if (printed === `${tape}${text}${isDim}`) return;
+      printed = `${tape}${text}${isDim}`;
       const share = tapeShare(text.length, h), need = tapeNeed(text.length, h);
       tag.scale.x = wide * share;
-      paint(g, text, tape, 1 / Math.max(share, need));
+      paint(g, text, tape, 1 / Math.max(share, need), isDim);
       map.needsUpdate = true; LABEL_PRINTS.count++;
     },
   };
@@ -62,8 +62,9 @@ const tapeNeed = (n: number, h: number): number => (n * TAPE.size * TAPE.advance
 export const tapeShare = (n: number, h: number): number => Math.min(1, Math.max(TAPE.least, tapeNeed(n, h)));
 
 /** The tape `tape` with `text` pressed in it, its letters drawn `sx` times as wide as the card's own px (the canvas
- * spans the strip, the card shortened: its inverse share; squeezed further when the text is longer than the card). */
-function paint(g: CanvasRenderingContext2D, text: string, tape: string, sx: number): void {
+ * spans the strip, the card shortened: its inverse share; squeezed further when the text is longer than the card); its
+ * letters grey and flat when `isDim` (a lost unit's label). */
+function paint(g: CanvasRenderingContext2D, text: string, tape: string, sx: number, isDim = false): void {
   const w = g.canvas.width, h = g.canvas.height, size = TAPE.size * h;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = tape; g.fillRect(0, 0, w, h);
@@ -81,8 +82,8 @@ function paint(g: CanvasRenderingContext2D, text: string, tape: string, sx: numb
     g.setTransform(sx * TAPE.narrow, 0, 0, 1, x, y);
     // (Raised: its shadow below and right, the stretched plastic whitened, a lit upper edge.)
     g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText(c, 3 * px, 5 * px);
-    const v = Math.round(222 + jitter(k + 9) * 24);
-    g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillText(c, -1 * px, -2 * px);
+    const v = Math.round((isDim ? 92 : 222) + jitter(k + 9) * (isDim ? 10 : 24));
+    if (!isDim) { g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillText(c, -1 * px, -2 * px); }
     g.fillStyle = `rgb(${v},${v + 1},${v - 3})`; g.fillText(c, 0, 0);
   });
   g.setTransform(1, 0, 0, 1, 0, 0);

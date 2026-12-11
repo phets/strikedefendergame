@@ -55,7 +55,8 @@ unchanged; everything new is materials and geometry in code.
 - **A bay** (`shelfScene.ts` `cutOutOf`, replacing the walnut stands): the cut-out (`cutOut.ts` `CUT`: 276 × 224 mm,
   corners 26 mm), the projector's timer round its edge (below), the rounds as dots of light on the foam in front
   (`PIP_SHAPE`, still drawn by `pipBoard` as two instanced meshes), a gun's four shells upright in the foam at the
-  front right, black cloth tape corner to corner when its unit is lost (`tapeOf`, the old `band`), a foam plug for a bay
+  front right, olive cloth tape corner to corner when its unit is lost (`tapeOf`, the old `band`; its label's letters
+  dimmed, `Stand.lost`), a foam plug for a bay
   not open (`plugFor`, `Stand.plug`, was `socket`). An empty open bay is just its empty cut-out.
 - **The units lie in their cut-outs:** `shelfMotion.ts` `REST` is flat with the nose along the shelf to the right
   (yaw −π/2, no pitch or roll; the walnut rest was −0.45, 0.08, 0.12); `foamBed.ts` `layInCutOut` scales each desk
@@ -77,6 +78,9 @@ unchanged; everything new is materials and geometry in code.
   strip cut to its text (`tapeShare`, tested: the tag's x scale). A star's tape is our colour when met, red when
   failed. The labels print at once (system face: no wait for the kit's stencil font); `LABEL_PRINTS` counts them into
   the shelf's key (was `CARD_PRINTS`, gone with `createCardCanvas`, `kitFace`, `standOf`, `SEAT`).
+- **Edge chips stand on the shelf:** an off-screen chip (the position's, an aircraft's, a threat's) that would sit over the
+  shelf is lifted onto its top (`edgeChip.ts` `setFloor`, the shelf's box set in `mountUnitShelf`; the lead: "a label
+  must never be covered").
 - **The store** (`shelfStore.ts`) is dressed the same: olive rail, foam with a cut-out an item, the model lying in it,
   its rounds as dots, its name and price on one DYMO strip, red tape when the money is short; an item it cannot buy
   sinks 9 mm (6 for a gun) into its foam.

@@ -73,7 +73,7 @@ export function storeScene(items: readonly StoreItem[], shelf: THREE.Object3D, s
     const rounds = item.asset.weapon.rounds;
     stand.pips.forEach((p, j) => { p.visible = j < Math.min(6, rounds); const m = p.material as THREE.MeshStandardMaterial; m.emissive.set(0xffc870); m.emissiveIntensity = 1.6; });
     const tag = partsNamed(group, /^tag$/)[0]!;
-    tag.scale.setScalar(TAG.scale); tag.position.set(0, -0.003 * (1 - TAG.scale), 0.165 * (1 - TAG.scale));
+    tag.scale.setScalar(TAG.scale); tag.position.set(0, -0.003 * (1 - TAG.scale), 0.165 * (1 - TAG.scale) + 0.003);
     return { item, x, group, stand, model: null, sunk: 0, print: printer(tag, item), pressAt: -1e9, isRefused: false, look: '' };
   });
   paintModules(scene, plainFloor());

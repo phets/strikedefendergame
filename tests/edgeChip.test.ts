@@ -4,7 +4,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { edgePoint } from '../src/ui/edgeChip';
+import { edgePoint, setFloor } from '../src/ui/edgeChip';
 
 describe('a chip at the screen’s edge', () => {
   const w = 1280, h = 720, watch = { left: 1030, top: 18, right: 1250, bottom: 270 };
@@ -23,6 +23,17 @@ describe('a chip at the screen’s edge', () => {
   });
   it('is not moved when it is clear of the box', () => {
     expect(edgePoint(-1000, 0, w, h, 34, watch)).toEqual({ x: 34, y: 360 });
+  });
+  it('stands on the unit shelf, never over its labels, and back at the edge past it', () => {
+    const shelf = { left: 6, top: 610, right: 700, bottom: 720 };
+    setFloor('shelf', shelf);
+    try {
+      expect(edgePoint(-200, 1000, w, h, 34, null).y).toBe(shelf.top - 34);
+      const past = edgePoint(600, 1000, w, h, 34, null);
+      expect(past.x).toBeGreaterThan(shelf.right + 34);
+      expect(past.y).toBe(h - 34);
+    } finally { setFloor('shelf', null); }
+    expect(edgePoint(-200, 1000, w, h, 34, null).y).toBe(h - 34);
   });
 });
 
