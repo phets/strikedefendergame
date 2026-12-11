@@ -16,8 +16,10 @@ async function node(name: string): Promise<Node> {
   return found;
 }
 /** A node's mesh's bounds in its parent's frame (its translation added), metres. */
-async function bounds(name: string): Promise<{ min: number[]; max: number[] }> {
-  const n = await node(name), t = n.getTranslation(), min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+/** A point, metres. */
+type Vec3 = [number, number, number];
+async function bounds(name: string): Promise<{ min: Vec3; max: Vec3 }> {
+  const n = await node(name), t = n.getTranslation(), min: Vec3 = [Infinity, Infinity, Infinity], max: Vec3 = [-Infinity, -Infinity, -Infinity];
   for (const p of n.getMesh()!.listPrimitives()) {
     const pos = p.getAttribute('POSITION')!, lo = pos.getMin([]), hi = pos.getMax([]);
     for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k]!, lo[k]! + t[k]!); max[k] = Math.max(max[k]!, hi[k]! + t[k]!); }
