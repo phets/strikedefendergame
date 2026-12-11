@@ -1,0 +1,190 @@
+{
+  "id": "front-crossing",
+  "name": "FRONT: CROSSING",
+  "seed": 47,
+  "patch": "patch-geisa-wide",
+  "look": {
+    "hour": 8,
+    "weather": "clear",
+    "camera": {
+      "at": [
+        1080,
+        -4230
+      ],
+      "dist": 1700
+    }
+  },
+  "entries": {
+    "east": [
+      2307,
+      -3711
+    ],
+    "southeast": [
+      1891,
+      -4623
+    ]
+  },
+  "front": {
+    "from": [
+      520,
+      -4230
+    ],
+    "to": [
+      1620,
+      -4230
+    ],
+    "stretches": 3,
+    "width": 200,
+    "ours": {
+      "type": "m1",
+      "each": 3,
+      "at": [
+        330,
+        370,
+        405
+      ],
+      "entry": [
+        86,
+        -3747
+      ],
+      "arrive": {
+        "first": 90,
+        "every": 150,
+        "tanks": 3,
+        "ahead": 300
+      }
+    },
+    "theirs": {
+      "type": "t72",
+      "each": [
+        3,
+        4,
+        3
+      ],
+      "gap": 120,
+      "with": [
+        {
+          "type": "zsu234",
+          "stretch": 1,
+          "behind": 90
+        }
+      ]
+    }
+  },
+  "waves": {
+    "first": 50,
+    "every": 90,
+    "early": 0,
+    "bonus": 0,
+    "bonusGrowth": 0,
+    "growth": [],
+    "growthEvery": 2,
+    "list": [
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      }
+    ]
+  },
+  "acts": [
+    {
+      "goal": "advance",
+      "until": {
+        "across": 1
+      }
+    },
+    {
+      "goal": "advance",
+      "waves": {
+        "first": 15,
+        "list": [
+          {
+            "entry": "east",
+            "mix": [
+              "t72",
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "southeast",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ],
+            "with": true
+          },
+          {
+            "entry": "east",
+            "mix": [
+              "t72",
+              "t72",
+              "t72",
+              "zsu234"
+            ],
+            "counter": true,
+            "before": 70
+          },
+          {
+            "entry": "southeast",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ],
+            "before": 80
+          }
+        ]
+      }
+    }
+  ],
+  "economy": {
+    "start": 200
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [],
+  "stars": [
+    {
+      "is": "within",
+      "t": 720
+    },
+    {
+      "is": "cleanHands"
+    }
+  ],
+  "pay": {
+    "win": 0,
+    "star": 0
+  },
+  "voice": "pending",
+  "spoken": {
+    "east": "down the east road",
+    "southeast": "over the fields from the south-east"
+  },
+  "spokenAt": {
+    "main": "the post"
+  },
+  "position": {
+    "x": 155,
+    "y": -3769,
+    "hold": 240
+  }
+}

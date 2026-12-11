@@ -55,7 +55,7 @@ function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: re
   let best = -1, least = Infinity;
   for (let k = 0; k < f.stretches; k++) {
     const depth = sign > 0 ? front.line[k]! : theirDepth(f, q, front, k, 0);
-    if (isWaterAt(f, k, depth) || (skip & (1 << k)) !== 0 || (sign < 0 && isAny && isOnBank(f, k, front.line[k]!))) continue;
+    if (isWaterAt(f, k, depth) || (skip & (1 << k)) !== 0 || (sign < 0 && isAny && isOnBank(f, k, front.line))) continue;
     const across = leftOf(f, k) + f.width / 2, far = near ? Math.hypot(f.from[0] + q.ux * depth + q.rx * across - near.x, f.from[1] + q.uy * depth + q.ry * across - near.y) : 0;
     const d = best < 0 ? -Infinity : (front.line[k]! - front.line[best]!) * sign;
     if (d < -1 || (d <= 1 && (on[k]! < on[best]! || (on[k] === on[best] && far < least - 1e-6)))) { best = k; least = far; }
