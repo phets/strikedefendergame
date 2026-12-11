@@ -20,7 +20,7 @@ import { createAircraftWindow } from '../../cards/aircraftWindow';
 
 /** The window as a battle layer, its picture drawn after each frame, or null when the build has none. */
 export async function createAircraftWindowHost(renderer: THREE.WebGPURenderer, canvas: HTMLCanvasElement, look: Awaited<ReturnType<typeof createLookScene>>, camera: THREE.PerspectiveCamera, heightAt: HeightFn, picks: () => PickHandlers | null): Promise<{ layer: BattleLayer; renderPicture(): Promise<void> | void } | null> {
-  const box = look.patch.box, centre = { x: box.x0 + box.size / 2, y: box.y0 + box.size / 2 };
+  const box = look.patch.box, centre = { x: box.x0 + box.w / 2, y: box.y0 + box.h / 2 };
   const a10 = import.meta.env.VITE_LOOK_WINDOW !== '1' ? {} : import.meta.glob<string>(['../../../../packed/aircraft/a10.glb', '../../../../packed/aircraft/a10_damage.ktx2'], { query: '?url', import: 'default', eager: true });
   const model = Object.entries(a10).find(([k]) => k.endsWith('.glb'))?.[1], damage = Object.entries(a10).find(([k]) => k.endsWith('.ktx2'))?.[1];
   if (import.meta.env.VITE_LOOK_WINDOW === '1' && !(model && damage)) throw new Error('VITE_LOOK_WINDOW=1: the aircraft window needs packed/aircraft/a10.glb and a10_damage.ktx2');

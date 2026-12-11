@@ -21,6 +21,7 @@ import { roofTops } from './roofTops';
 import { FAR_FORCED } from '../farForced';
 import type { HeightFn } from '../types';
 import { AREA_SPECIALS } from '../areaSpecials';
+import type { PatchBox } from '../../area/patchBox';
 
 /** A patch's town: its landmark (its model in packed/, its origin in the area's frame, its ground, how far round it the
  * map's own outline of it is left out, m, and its outline round its origin) and its old town's middle, either none. */
@@ -40,7 +41,7 @@ const OLD_TOWN = 260;
 
 /** The buildings of the area package (buildings.bin: rings as float pairs; buildings.json: offsets in points, base,
  * top) whose middle lies in `box`, less `town`'s landmark's (Geisa's when absent). */
-export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, box: { x0: number; y0: number; size: number }, groundAt?: HeightFn, town: Town = GEISA_TOWN): Footprint[] {
+export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, box: PatchBox, groundAt?: HeightFn, town: Town = GEISA_TOWN): Footprint[] {
   const mark = town.landmark, old = town.oldTown;
   const out: Footprint[] = [];
   for (let k = 0; k + 1 < json.offsets.length; k++) {
@@ -49,7 +50,7 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
     for (let j = 0; j < ring.length; j += 2) { cx += ring[j]!; cy += ring[j + 1]!; }
     cx /= ring.length / 2;
     cy /= ring.length / 2;
-    if (cx < box.x0 || cy < box.y0 || cx >= box.x0 + box.size || cy >= box.y0 + box.size) continue;
+    if (cx < box.x0 || cy < box.y0 || cx >= box.x0 + box.w || cy >= box.y0 + box.h) continue;
     if (mark && Math.hypot(cx - mark.x, cy - mark.y) < mark.clear) continue;
     // The drawn ground under the outline (its corners, its edges' middles and its middle), and the old town's reach.
     let min = Infinity, max = -Infinity;
@@ -137,7 +138,7 @@ function* houseMesh(s: Shapes, tex: TrimTextures, hidden?: THREE.DataTexture): P
 
 /** The buildings of the area package round (`cx`, `cy`) within `reach` m and outside `box` (the far ground's villages),
  * on `groundAt`. */
-export function footprintsAround(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, at: { x: number; y: number; reach: number }, box: { x0: number; y0: number; size: number }, groundAt: HeightFn): Footprint[] {
+export function footprintsAround(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, at: { x: number; y: number; reach: number }, box: PatchBox, groundAt: HeightFn): Footprint[] {
   const out: Footprint[] = [];
   for (let k = 0; k + 1 < json.offsets.length; k++) {
     const ring = bin.subarray(2 * json.offsets[k]!, 2 * json.offsets[k + 1]!);
@@ -145,7 +146,7 @@ export function footprintsAround(bin: Float32Array, json: { offsets: number[]; b
     for (let j = 0; j < ring.length; j += 2) { cx += ring[j]!; cy += ring[j + 1]!; const g = groundAt(ring[j]!, ring[j + 1]!); min = Math.min(min, g); max = Math.max(max, g); }
     cx /= ring.length / 2;
     cy /= ring.length / 2;
-    if (Math.hypot(cx - at.x, cy - at.y) > at.reach || (cx >= box.x0 && cy >= box.y0 && cx < box.x0 + box.size && cy < box.y0 + box.size)) continue;
+    if (Math.hypot(cx - at.x, cy - at.y) > at.reach || (cx >= box.x0 && cy >= box.y0 && cx < box.x0 + box.w && cy < box.y0 + box.h)) continue;
     out.push({ ring, base: json.base[k]!, top: json.top[k]!, ground: { min, max } });
   }
   return out;

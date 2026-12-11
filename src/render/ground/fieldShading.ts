@@ -58,13 +58,13 @@ const LOOK = [
 export interface FieldTextures { cells: THREE.DataTexture; edge: THREE.DataTexture; table: THREE.DataTexture; edgeUnit: number }
 
 /** The field textures from patch.json and fields.bin. */
-export function fieldTextures(p: PatchFile & { fields: { n: number; list: number[][]; edgeUnit?: number } }, bytes: Uint8Array): FieldTextures {
-  const n = p.fields.n, cells = new THREE.DataTexture(bytes, n, n, THREE.RGBAFormat);
+export function fieldTextures(p: PatchFile & { fields: { nx: number; ny: number; list: number[][]; edgeUnit?: number } }, bytes: Uint8Array): FieldTextures {
+  const { nx, ny } = p.fields, cells = new THREE.DataTexture(bytes, nx, ny, THREE.RGBAFormat);
   cells.magFilter = cells.minFilter = THREE.NearestFilter;
   cells.needsUpdate = true;
-  const rg = new Uint8Array(n * n * 2);
-  for (let c = 0; c < n * n; c++) { rg[2 * c] = bytes[4 * c + 2]!; rg[2 * c + 1] = bytes[4 * c + 3]!; }
-  const edge = new THREE.DataTexture(rg, n, n, THREE.RGFormat);
+  const rg = new Uint8Array(nx * ny * 2);
+  for (let c = 0; c < nx * ny; c++) { rg[2 * c] = bytes[4 * c + 2]!; rg[2 * c + 1] = bytes[4 * c + 3]!; }
+  const edge = new THREE.DataTexture(rg, nx, ny, THREE.RGFormat);
   edge.magFilter = edge.minFilter = THREE.LinearFilter;
   edge.needsUpdate = true;
   // Row 0 is "no field"; field i is row i.
@@ -83,8 +83,8 @@ const perCropColor = (crop: THREE.Node<'int'>, values: readonly (readonly number
 
 /** The field at (`east`, `north`): whether there is one, its crop, direction, tint and stage. */
 export function fieldAt(f: FieldTextures, p: PatchFile, east: F, north: F): { isField: THREE.Node<'bool'>; crop: THREE.Node<'int'>; angle: F; tint: F; stage: F } {
-  const { n, step } = (p as PatchFile & { fields: { n: number; step: number } }).fields;
-  const cx = int(clamp(east.sub(p.box.x0).div(step).round(), 0, n - 1)), cy = int(clamp(north.sub(p.box.y0).div(step).round(), 0, n - 1));
+  const { nx, ny, step } = (p as PatchFile & { fields: { nx: number; ny: number; step: number } }).fields;
+  const cx = int(clamp(east.sub(p.box.x0).div(step).round(), 0, nx - 1)), cy = int(clamp(north.sub(p.box.y0).div(step).round(), 0, ny - 1));
   const cell = textureLoad(f.cells, ivec2(cx, cy)), id = int(cell.r.mul(255).add(cell.g.mul(255 * 256)).round());
   const row = textureLoad(f.table, ivec2(id, int(0)));
   return { isField: id.greaterThan(int(0)), crop: int(row.x), angle: row.y, tint: row.z, stage: row.w };
@@ -104,7 +104,7 @@ export function cropStand(crop: THREE.Node<'int'>, ripe: F, tint: F): { height: 
  * there): its colour, and the tilt of its relief (the ground's slope from rows, tracks and lodging, east and north). */
 export function fieldLook(f: FieldTextures, p: PatchFile, east: F, north: F, soil: V, grass: V): { color: V; tilt: V2 } {
   const { crop, angle, tint, stage } = fieldAt(f, p, east, north);
-  const at = (de: number, dn: number) => texture(f.edge, vec2(east.add(de).sub(p.box.x0).div(p.box.size), north.add(dn).sub(p.box.y0).div(p.box.size)));
+  const at = (de: number, dn: number) => texture(f.edge, vec2(east.add(de).sub(p.box.x0).div(p.box.w), north.add(dn).sub(p.box.y0).div(p.box.h)));
   const here = at(0, 0), edge = here.r.mul(255 * f.edgeUnit), wet = here.g;
   // The edge distance's gradient (its contours run along the edge): the headland's rows run across it.
   const gEdge = vec2(at(1, 0).r.sub(at(-1, 0).r), at(0, 1).r.sub(at(0, -1).r)).mul((255 * f.edgeUnit) / 2);

@@ -153,7 +153,7 @@ export function createWorldLayer(deps: WorldDeps) {
     if (!scene || !deps.chain().pipeline || !deps.chain().worldPass) return;
     const on = scene;
     world.setOnTable(true, scene.relief.cut);
-    REACH.value.set(world.box.x0 + world.box.size / 2, -(world.box.y0 + world.box.size / 2), world.reach);
+    REACH.value.set(world.box.x0 + world.box.w / 2, -(world.box.y0 + world.box.h / 2), world.reach);
     worldOn = world;
     // (The woods' bands chosen for the table's view first: the warm-up builds what the table will draw, not a band
     // made afterwards.)

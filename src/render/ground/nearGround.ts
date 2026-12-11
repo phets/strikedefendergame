@@ -78,8 +78,8 @@ interface NearInputs {
 
 /** The near ground over the patch (the module comment). */
 export function createNearGround(t: NearInputs): NearGround {
-  const { p } = t, hn = p.heights.n, hs = p.heights.step;
-  const heightTex = new THREE.DataTexture(t.heights, hn, hn, THREE.RedFormat, THREE.FloatType);
+  const { p } = t, hn = p.heights.nx, hny = p.heights.ny, hs = p.heights.step;
+  const heightTex = new THREE.DataTexture(t.heights, hn, hny, THREE.RedFormat, THREE.FloatType);
   heightTex.needsUpdate = true;
   // The grid's corner cell (the camera's cell less half the grid), and the camera, in the area's frame.
   const corner = uniform(new THREE.Vector2()), eye = uniform(new THREE.Vector2());
@@ -92,7 +92,7 @@ export function createNearGround(t: NearInputs): NearGround {
   const h1 = rand(12.9898, 78.233), h2 = rand(39.3468, 11.135), h3 = rand(73.156, 52.235);
   let east: F = cellX.add(h1).mul(CELL), north: F = cellY.add(h2).mul(CELL);
   // What grows here: the farm layer's field and crop, else meadow.
-  const wuv = vec2(east.sub(p.box.x0).div(p.box.size), north.sub(p.box.y0).div(p.box.size));
+  const wuv = vec2(east.sub(p.box.x0).div(p.box.w), north.sub(p.box.y0).div(p.box.h));
   const w = texture(t.weights[0], wuv).level(float(0)), meadow = w.r, farm = w.g;
   const f = fieldAt(t.fields, p, east, north);
   const edge = texture(t.fields.edge, wuv).level(float(0)).r.mul(255 * t.fields.edgeUnit);
@@ -122,7 +122,7 @@ export function createNearGround(t: NearInputs): NearGround {
   const fade = smoothstep(float(reach), float(reach * 0.66), d);
   const size = height.mul(clear).mul(fade).mul(select(h2.lessThan(fade.mul(1.2)), float(1), float(0)));
   // The ground under it: bilinear between the heights' cells, sunk 6 cm.
-  const gx = clamp(east.sub(p.box.x0).div(hs), 0, hn - 1.001), gy = clamp(north.sub(p.box.y0).div(hs), 0, hn - 1.001);
+  const gx = clamp(east.sub(p.box.x0).div(hs), 0, hn - 1.001), gy = clamp(north.sub(p.box.y0).div(hs), 0, hny - 1.001);
   const ix = int(gx.floor()), iy = int(gy.floor()), fx = fract(gx), fy = fract(gy);
   const hAt = (dx: number, dy: number) => textureLoad(heightTex, ivec2(ix.add(dx), iy.add(dy))).r;
   const ground = mix(mix(hAt(0, 0), hAt(1, 0), fx), mix(hAt(0, 1), hAt(1, 1), fx), fy).sub(0.06);

@@ -72,6 +72,12 @@ This game is WebGPU (HOUSE-RULES 0).
     to compare, not as the frame's cost); a type's vehicles past 400 are not drawn (`lookUnits.ts MAX_UNITS`; the T-72s
     reach it after about 4 minutes, so keep a run inside the first 3); compare runs on one machine with nothing else
     on the card; change the mission's data and every earlier figure is void (say so in the PR that does).
+- **A table's box is a rectangle** (`src/area/patchBox.ts`; the owner's big Geisa table of 2026-12-10): the code reads
+  every box as `x0, y0, w, h` and every grid as `nx, ny` (`patchOf` in `patchGround.ts` for the page, `patchBox` for
+  the bake and the tests). A square table's `patch.json` still gives `size` and one `n` a grid, so its files do not
+  change; a rectangle's gives `w, h` and `nx, ny`. Never write `box.size` again: a data map's uv is `(east - x0) / w,
+  (north - y0) / h`. The marks' layer (`src/render/marks/`) stays a square round the table (`marksSquare` in
+  `lookScene.ts`: the longer side and 2 km each way). Trap: a bake helper's `n` is its cells a row; its rows are `ny`.
 - **Tools on a local branch** (`sdg-table`, 1f94e1f, never pushed): `?logBuilds` (logs every pipeline built after
   Start) and a smoke start-profile. They're worth a tools-only PR when the next first-frame hunt needs them.
 

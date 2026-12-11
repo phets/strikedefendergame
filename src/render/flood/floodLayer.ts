@@ -29,6 +29,7 @@ import { createFloodDebris } from './floodDebris';
 import { createLakeDrain } from './lakeDrain';
 import { useSwept } from '../trees/swept';
 import type { FloodFile } from '../../rules/dam';
+import type { PatchBox } from '../../area/patchBox';
 
 /** A patch's drawn dam: its crest (the area's frame, m, end to end along its top), its crest's height, m, and the
  * footprint the breach cuts (floodGrid.ts DamCut). */
@@ -40,7 +41,7 @@ export interface DrawnDam extends DamCut { crest: readonly (readonly [number, nu
   model?: GLTF | null; valve?: readonly [number, number] }
 
 /** Where the lake is (the area's land classes) and the patch's square it is drawn in. */
-interface LakePlace { box: { x0: number; y0: number; size: number }; isLake(x: number, y: number): boolean }
+interface LakePlace { box: PatchBox; isLake(x: number, y: number): boolean }
 
 /** The front's spray: the most bursts at once, the share of the cells that throw one, and how long after the water
  * comes a cell still counts as the front, s. */
