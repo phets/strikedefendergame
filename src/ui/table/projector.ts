@@ -64,6 +64,9 @@ export interface Projector {
   hatch(k: number, laid: number, wiped: number, left: number): void;
   /** Star `slot` of area `k` shown filled `u` (0 to 1). */
   star(k: number, slot: number, u: number): void;
+  /** The year's slide's ink at the shaded point, as light let through (1: none): for a surface that multiplies it
+   * over itself (the case's lid: zarges.ts). */
+  yearInk(): THREE.Node<'vec3'>;
   /** Where a room point (x, y, z) lands on the slide (u, v, 0 to 1 across the frame). */
   uvOf(x: number, y: number, z: number, f?: Frame): [number, number];
 }
@@ -106,7 +109,9 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
   const stars = uniformArray(new Array<number>(AREAS * SLOTS).fill(0), 'float');
   const top = float(topY);
   lamp.color.set(0xfff6ea);
-  (lamp as unknown as { colorNode: unknown }).colorNode = Fn(() => {
+  /** The light's picture and the slide's ink at the shaded point (its world place): the frame's own light, whether it
+   * is inside the frame, the light the slide lets through, whether the year's slide is on. */
+  const slideNodes = () => {
     // (The point's place thrown down from the lens to the table's top, then the frame's.)
     const k = lensU.y.sub(top).div(max(lensU.y.sub(positionWorld.y), 0.05));
     const sx = lensU.x.add(positionWorld.x.sub(lensU.x).mul(k)), sz = lensU.z.add(positionWorld.z.sub(lensU.z).mul(k));
@@ -145,7 +150,11 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     // (On the logo's slide the ink is coloured: all three channels.)
     const inked = select(kindU.lessThan(1.5), ink.rgb, vec3(pass)).mul(mix(vec3(1, 1, 1), blue, hatchShare));
     const through = select(onSheet, inked, vec3(1, 1, 1));
-    return select(inFrame, light.mul(through), vec3(0, 0, 0));
+    return { inFrame, light, through, isYear };
+  };
+  (lamp as unknown as { colorNode: unknown }).colorNode = Fn(() => {
+    const n = slideNodes();
+    return select(n.inFrame, n.light.mul(n.through), vec3(0, 0, 0));
   });
   // (The lens stands over its frame's middle: frame().)
   const uvOf = (x: number, y: number, z: number, f: Frame = now): [number, number] => {
@@ -155,6 +164,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
   };
   return {
     now, lens: lamp.position,
+    yearInk: () => { const n = slideNodes(); return select(n.inFrame.and(n.isYear.greaterThan(0.5)), n.through, vec3(1, 1, 1)); },
     // (The bytes copied into the texture's own array: an array swapped in was not always the one uploaded, and the
     // year's slide never showed.)
     slideShown(kind, bytes) { kindU.value = KIND[kind]; if (bytes) { slideData.set(bytes); slideTex.needsUpdate = true; } },

@@ -173,7 +173,7 @@ const FILE = { hingeY: 0.3, hingeZ: -0.304, latchOpen: 1.9, lidOpen: -Math.PI } 
 
 /** The modelled case `root` (the file's scene, a copy) for layout `L` on a table whose top is at `topY`, scaled evenly
  * by ZARGES.scale, POINT ALPHA sprayed on its stencil area. */
-function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number, name: string): ZargesCase {
+function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number, name: string, yearInk?: () => THREE.Node<'vec3'>): ZargesCase {
   const group = new THREE.Group(), rocker = new THREE.Group(), body = new THREE.Group(), s = ZARGES.scale;
   rocker.position.set(0, topY, L.baseZ); body.position.set(0, -topY, -L.baseZ);
   group.add(rocker); rocker.add(body);
@@ -192,6 +192,15 @@ function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number, name:
   // was used in submit after it was destroyed.)
   const decal = new THREE.Mesh(area.geometry.clone(), new THREE.MeshStandardNodeMaterial({ map: spray, transparent: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   decal.receiveShadow = true; area.add(decal);
+  // (The year's slide's ink multiplied over the lid's top as well: thrown by the lamp alone, the modelled lid's top
+  // showed it only some of the time (the year missing all through the opening's loading; the cause not found). Where
+  // the lamp's does show, the ink is the darker for it: it is near black either way.)
+  if (yearInk) {
+    const ink = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false });
+    ink.colorNode = yearInk();
+    const year = new THREE.Mesh(area.geometry.clone(), ink);
+    year.renderOrder = 5; area.add(year);
+  }
   const baseInner = new THREE.Group(); body.add(baseInner);
   const lidInner = innerOfLid(body);
   // (The lid's frame in the body's, open flat: what lies in it is placed there, and follows it from there.)
@@ -217,10 +226,10 @@ function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number, name:
 }
 
 /** The case for layout `L` on a table whose top is at `topY`: the modelled one (packed/props/zarges.glb), else the
- * stand-in built in code. */
-export async function loadZarges(L: ZargesLayout, topY: number, name = 'POINT ALPHA'): Promise<ZargesCase> {
+ * stand-in built in code; `yearInk` the projector's year's ink, multiplied over the modelled lid's top. */
+export async function loadZarges(L: ZargesLayout, topY: number, yearInk?: () => THREE.Node<'vec3'>, name = 'POINT ALPHA'): Promise<ZargesCase> {
   if (!ZARGES_FILE) return buildStandInCase(L, topY, name);
-  try { return modelledCase((await loaded(ZARGES_FILE)).clone(true), L, topY, name); } catch (e) {
+  try { return modelledCase((await loaded(ZARGES_FILE)).clone(true), L, topY, name, yearInk); } catch (e) {
     console.error(e);
     return buildStandInCase(L, topY, name);
   }

@@ -30,7 +30,7 @@ mkdirSync(out, { recursive: true });
 /** 690 to spend, the viper and the heavy battery bought, three missions won with some stars. */
 const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-hold': { won: true, stars: [true, true, true], bestKills: 900 }, 'geisa-nw': { won: true, stars: [true, true, false], bestKills: 1200 }, 'geisa-south': { won: true, stars: [true, false, true], bestKills: 1500 } } };
 /** How often the live page is pictured, ms, and for how long at most. */
-const LIVE_EVERY_MS = 1000, LIVE_FOR_MS = 90000;
+const LIVE_EVERY_MS = 1000, LIVE_FOR_MS = Number(process.env.LIVE_FOR_MS ?? 90000);
 /** The title frame on the opening's clock (src/ui/table/openingTimeline.ts TITLE_AT), and when a held loading's case
  * starts to open after it (its fullHoldS). */
 const TITLE_AT = 6.5, FROM = TITLE_AT + 0.5;

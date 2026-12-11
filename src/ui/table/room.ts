@@ -88,7 +88,7 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   const projector = createProjector(lamp, TABLE.top), motes = createTableMotes(scene, TABLE.top);
   const L = zargesLayout(0, TABLE.reliefZ), frames = framesOf(L);
   projector.frame(frames.title); motes.frame(frames.title);
-  const zarges = await loadZarges(L, TABLE.top);
+  const zarges = await loadZarges(L, TABLE.top, projector.yearInk);
   scene.add(zarges.group);
   await stencilFaceIn(sairaStencil);
   await waitNextFrame();
