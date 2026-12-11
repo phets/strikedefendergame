@@ -52,7 +52,7 @@ def material(name, base, metal, rough):
 
 for k, c, m_, r in (("wood", (1, 1, 1), 0.0, 1.0), ("felt", (0.030, 0.052, 0.036), 0.0, 1.0), ("brass", (0.80, 0.60, 0.30), 1.0, 0.34),
                     ("tag_card", (0.86, 0.82, 0.70), 0.0, 0.85), ("cork", (1, 1, 1), 0.0, 1.0), ("counter", (0.82, 0.63, 0.32), 1.0, 0.30),
-                    ("pennant", (0.92, 0.91, 0.86), 0.0, 0.9), ("pin_head", (0.80, 0.60, 0.30), 1.0, 0.25)):
+                    ("pennant", (0.92, 0.91, 0.86), 0.0, 0.9), ("pin_head", (0.80, 0.60, 0.30), 1.0, 0.25), ("rivet", (0.72, 0.73, 0.72), 1.0, 0.42)):
     material(k, c, m_, r)
 
 
@@ -129,9 +129,112 @@ def planar_uv(bm, mats, scale, u0=0.0):
                 lp[uv].uv = (p.x / scale + u0, (p.z + p.y * 0.3) / scale)
 
 
+# The end-cap (the olive case's language, art direction 2026-12-11: "olive rail, foam, DYMO"; the Zarges case's,
+# assets/props/zarges): a pressed aluminium end-cap closing the rail's extrusion, painted olive with it (its faces are
+# the rail's `wood`, which the game paints as the rail: src/ui/shelf/foamBed.ts paintModules), its corners rounded, a
+# rib pressed round its face and two bare aluminium rivets. Its outline and thickness are the old board's, so the
+# shelf's measures and the modules' joins are unchanged.
+CAP_OUTLINE = [(0.156, -0.024), (-0.180, -0.024), (-0.181, -0.016), (-0.156, 0.022), (-0.140, 0.026), (0.140, 0.020),
+               (0.156, 0.012)]
+CAP = {"t": 0.010, "round": 0.008, "rib_in": 0.011, "rib_w": 0.005, "rib_h": 0.0014, "edge": 0.0022,
+       "rivet_r": 0.0034, "rivet_h": 0.0017, "rivets": ((-0.128, -0.004), (0.118, -0.008))}
+
+
+def rounded(pts, r, steps=6):
+    """The closed outline `pts` (y, z) with each corner filleted by up to `r` (never past a third of its edges)."""
+    out = []
+    n = len(pts)
+    for i in range(n):
+        p0, p1, p2 = mathutils.Vector(pts[i - 1]), mathutils.Vector(pts[i]), mathutils.Vector(pts[(i + 1) % n])
+        a, b = (p0 - p1), (p2 - p1)
+        la, lb = a.length, b.length
+        a.normalize(); b.normalize()
+        ang = math.acos(max(-1.0, min(1.0, a.dot(b))))
+        if ang > math.radians(175):
+            out.append(tuple(p1)); continue
+        d = min(r / math.tan(ang / 2), la / 3, lb / 3)
+        s, e = p1 + a * d, p1 + b * d
+        # a quadratic arc through the corner: s -> p1 (control) -> e
+        for k in range(steps + 1):
+            t = k / steps
+            q = s * (1 - t) ** 2 + p1 * 2 * t * (1 - t) + e * t * t
+            out.append((q.x, q.y))
+    return out
+
+
+def offset(pts, d):
+    """The closed outline moved in by `d` (each point along its two edges' inward normals; counter-clockwise or not)."""
+    n = len(pts)
+    area = sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
+    sgn = 1 if area > 0 else -1
+    out = []
+    for i in range(n):
+        p0, p1, p2 = pts[i - 1], pts[i], pts[(i + 1) % n]
+        ns = []
+        for a, b in ((p0, p1), (p1, p2)):
+            ty, tz = b[0] - a[0], b[1] - a[1]; l = math.hypot(ty, tz) or 1.0
+            ns.append((-tz / l * sgn, ty / l * sgn))
+        ny, nz = ns[0][0] + ns[1][0], ns[0][1] + ns[1][1]; l = math.hypot(ny, nz) or 1.0
+        k = d / max(0.4, (ny / l) * ns[0][0] + (nz / l) * ns[0][1])
+        out.append((p1[0] + ny / l * k, p1[1] + nz / l * k))
+    return out
+
+
+def end_cap(side, w):
+    """The end-cap closing side `side` (-1 left, +1 right) of a module `w` wide: its plate (`wood`, the rail's paint),
+    the rib pressed round its outer face and its rivets (`rivet`)."""
+    bm = bmesh.new()
+    rim = rounded(CAP_OUTLINE, CAP["round"])
+    x_in = side * w / 2                                   # the face against the rail
+    x_out = x_in + side * CAP["t"]                       # the outer face
+    e = CAP["edge"]
+    # the plate: its inner face, a soft edge round its outer face (the extrusion's pressing), its outer face
+    soft = offset(rim, e)
+    inner = [bm.verts.new((x_in, y, z)) for y, z in rim]
+    mid = [bm.verts.new((x_out - side * e, y, z)) for y, z in rim]
+    outer = [bm.verts.new((x_out, y, z)) for y, z in soft]
+    n = len(rim)
+    for A, B in ((inner, mid), (mid, outer)):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new([A[i], A[j], B[j], B[i]])
+    bm.faces.new(inner); bm.faces.new(outer)
+    # the rib: a band pressed out of the outer face, `rib_in` inside the edge, `rib_w` wide, `rib_h` proud
+    a_, c_ = offset(rim, CAP["rib_in"]), offset(rim, CAP["rib_in"] + CAP["rib_w"])
+    b_ = offset(rim, CAP["rib_in"] + CAP["rib_w"] / 2)
+    x_rib = x_out + side * CAP["rib_h"]
+    ra = [bm.verts.new((x_out + side * 0.0002, y, z)) for y, z in a_]
+    rb = [bm.verts.new((x_rib, y, z)) for y, z in b_]
+    rc = [bm.verts.new((x_out + side * 0.0002, y, z)) for y, z in c_]
+    for A, B in ((ra, rb), (rb, rc)):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new([A[i], A[j], B[j], B[i]])
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    # (Every face out of the plate's middle: recalc can't tell for the open rib band, so orient by the outer side.)
+    for f in bm.faces:
+        f.normal_update()
+        c = f.calc_center_median()
+        if abs(f.normal.x) > 0.5 and (f.normal.x > 0) != (side > 0) and abs(c.x - x_in) > 1e-5:
+            f.normal_flip()
+    for f in bm.faces:
+        f.material_index = 0
+    # the rivets: low domes on the outer face, inside the rib
+    for y, z in CAP["rivets"]:
+        rv = bmesh.new()
+        prof = [(CAP["rivet_r"], 0.0), (CAP["rivet_r"] * 0.92, CAP["rivet_h"] * 0.55), (CAP["rivet_r"] * 0.6, CAP["rivet_h"] * 0.92), (0.0, CAP["rivet_h"])]
+        made = revolve(rv, prof, n=14, mats=2)
+        # (Revolved about z; turned to stand out of the plate along ±x, then moved onto it.)
+        bmesh.ops.rotate(rv, verts=rv.verts, cent=(0, 0, 0), matrix=mathutils.Matrix.Rotation(side * math.pi / 2, 3, "Y"))
+        bmesh.ops.translate(rv, verts=rv.verts, vec=(x_out, y, z))
+        bmesh.ops.recalc_face_normals(rv, faces=list(rv.faces))
+        merge(bm, rv)
+    return bm
+
+
 def rail(w, cap=0, u0=0.0):
     """The rail's wood (profile extruded along X over width w) and its felt; `cap` -1/+1 closes the left/right end with
-    a board standing a little proud of the profile."""
+    the olive case's pressed end-cap (end_cap), standing a little proud of the profile."""
     bm = bmesh.new()
     n = len(PROFILE)
     L = [bm.verts.new((-w / 2, y, z)) for y, z in PROFILE]; R = [bm.verts.new((w / 2, y, z)) for y, z in PROFILE]
@@ -151,20 +254,10 @@ def rail(w, cap=0, u0=0.0):
         if (f.normal.x > 0) != (f.calc_center_median().x > 0):
             f.normal_flip()
     if cap:
-        t = 0.010; x0 = cap * w / 2 - (t if cap > 0 else 0); x1 = x0 + t
-        cb = bmesh.new()
-        pts = [(0.156, -0.024), (-0.180, -0.024), (-0.181, -0.016), (-0.156, 0.022), (-0.140, 0.026), (0.140, 0.020), (0.156, 0.012)]
-        lo = [cb.verts.new((x0 if cap > 0 else x0 - 0.0, y, z)) for y, z in pts]; hi = [cb.verts.new((x1, y, z)) for y, z in pts]
-        cb.faces.new(lo); cb.faces.new(hi[::-1])
-        for i in range(len(pts)):
-            j = (i + 1) % len(pts); cb.faces.new([lo[i], lo[j], hi[j], hi[i]])
-        bmesh.ops.recalc_face_normals(cb, faces=list(cb.faces))
-        bmesh.ops.bevel(cb, geom=[e for e in cb.edges if abs(e.verts[0].co.x - e.verts[1].co.x) < 1e-6], offset=0.0025, segments=2, affect="EDGES")
-        if cap < 0:
-            bmesh.ops.translate(cb, verts=cb.verts, vec=(-t, 0, 0))
-        merge(bm, cb)
+        merge(bm, end_cap(cap, w))
     for f in bm.faces:
-        f.material_index = 0
+        if f.material_index != 2:
+            f.material_index = 0
     planar_uv(bm, [0], WOOD_UV, u0)
     # the felt: a slab in the recess, its own material
     fb = bmesh.new(); made = box(fb, -w / 2, w / 2, FELT[0], FELT[1], -0.0030, 0.0)
@@ -227,7 +320,7 @@ tag("tag", 0.130, 0.024, 0.0, bay)
 
 # ---------------------------------------------------------------- shelf_end_money: the tray and its tag
 money = empty("shelf_end_money", (-(W_BAY + W_END) / 2 - 0.02, 0, 0))
-obj("rail", rail(W_END, cap=-1, u0=-0.5 - W_END / 2 / WOOD_UV), ["wood", "felt"], parent=money, angle=40)
+obj("rail", rail(W_END, cap=-1, u0=-0.5 - W_END / 2 / WOOD_UV), ["wood", "felt", "rivet"], parent=money, angle=40)
 bm = bmesh.new()
 pitch = 0.040; xs = [pitch * (i - (STACKS - 1) / 2) for i in range(STACKS)]
 tw, td = pitch * STACKS + 0.012, 0.056
@@ -248,7 +341,7 @@ tag("money_tag", 0.110, 0.024, 0.0, money)
 
 # ---------------------------------------------------------------- shelf_end_stars: the cork strip, pins, their tags
 stars = empty("shelf_end_stars", ((W_BAY + W_END) / 2 + 0.02, 0, 0))
-obj("rail", rail(W_END, cap=1, u0=0.5 + W_END / 2 / WOOD_UV), ["wood", "felt"], parent=stars, angle=40)
+obj("rail", rail(W_END, cap=1, u0=0.5 + W_END / 2 / WOOD_UV), ["wood", "felt", "rivet"], parent=stars, angle=40)
 bm = bmesh.new()
 cw, cd, ch = 0.21, 0.050, 0.012
 box(bm, -cw / 2, cw / 2, -cd / 2, cd / 2, 0.0, ch)
@@ -385,7 +478,8 @@ def plain(c, m, r, extra=None):
 DEF = {"wood": textured(0), "cork": textured(3), "felt": plain((0.030, 0.052, 0.036), 0, 1),
        "brass": plain((0.80, 0.60, 0.30), 1, 0.34), "tag_card": plain((0.86, 0.82, 0.70), 0, 0.85),
        "counter": plain((0.82, 0.63, 0.32), 1, 0.30), "pin_head": plain((0.80, 0.60, 0.30), 1, 0.25),
-       "pennant": plain((0.92, 0.91, 0.86), 0, 0.9, {"doubleSided": True})}
+       "pennant": plain((0.92, 0.91, 0.86), 0, 0.9, {"doubleSided": True}),
+       "rivet": plain((0.72, 0.73, 0.72), 1, 0.42)}
 j["materials"] = [{"name": m["name"], **DEF[m["name"]]} for m in j["materials"]]
 t = json.dumps(j, separators=(",", ":")).encode(); t += b" " * ((4 - len(t) % 4) % 4)
 open(OUT, "wb").write(b[:8] + struct.pack("<I", 20 + len(t) + len(rest)) + struct.pack("<I", len(t)) + b"JSON" + t + rest)
