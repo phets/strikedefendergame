@@ -28,9 +28,9 @@ import type { Route } from './road';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
 import { isFrontWon } from './front';
-import { groundMade } from './frontGround';
+import { groundMade, type FrontGround } from './frontGround';
 import { banksOf } from './frontRiver';
-import { heldCells, holdsOf } from './frontObjective';
+import { heldCells, holdsOf, type ObjectivePlan } from './frontObjective';
 import { landOf, type ActGround, type FrontAct, type FrontPlan, type FrontRules, type PlatoonPlan } from './frontFrame';
 import { ourRoadOf } from './frontArrive';
 
@@ -48,9 +48,11 @@ interface MissionWave { entry: string; mix: string[]; to?: string; before?: numb
  * at a game time, s; or on ground our line reaches, src/rules/frontFrame.ts ActGround: `until.across`, so many
  * stretches standing across the river, or `until.line`, `of` stretches, all when absent, at least so far along the
  * strip, m); and, in every act after the first (which is the mission's own `front` and `waves`): the front's
- * rules' numbers it sets for itself, our platoons' schedule in it (`first` counted from its beginning), and its
- * waves (the first `first` s after it begins; the last act's list repeats, with the mission's `growth`). */
-interface Act { goal: 'hold' | 'advance'; until?: { t?: number; across?: number; line?: number; of?: number }; front?: Partial<FrontRules>; arrive?: PlatoonPlan; waves?: { first: number; list: MissionWave[] } }
+ * rules' numbers it sets for itself, our platoons' schedule in it (`first` counted from its beginning), its own
+ * objective (src/rules/frontObjective.ts: which stretches push and which hold what line in this act; the mission's
+ * `front.objective` when absent), and its waves (the first `first` s after it begins; the last act's list repeats,
+ * with the mission's `growth`). */
+interface Act { goal: 'hold' | 'advance'; until?: { t?: number; across?: number; line?: number; of?: number }; front?: Partial<FrontRules>; objective?: ObjectivePlan; arrive?: PlatoonPlan; waves?: { first: number; list: MissionWave[] } }
 
 /** One call of a profiling mission's timetable (src/game/profileDirector.ts): the asset type that makes it, when the
  * first is made and how long after each the next, s (game time), and what it is laid on: `column`, the lead of an
@@ -188,7 +190,7 @@ function frontOf(b: Balance, m: Mission): NonNullable<Balance['front']> {
   const acts = m.acts.map((a, k): FrontAct => {
     const first = wave;
     wave += k ? a.waves?.list.length ?? 0 : m.waves.list.length;
-    const spec = k ? { ...base, ...structuredClone(a.front ?? {}), ours: { ...base.ours, ...(a.arrive ? { arrive: { ...a.arrive } } : {}) } } : undefined;
+    const spec = k ? { ...base, ...structuredClone(a.front ?? {}), ...(a.objective ? { objective: structuredClone(a.objective) } : {}), ours: { ...base.ours, ...(a.arrive ? { arrive: { ...a.arrive } } : {}) } } : undefined;
     return { goal: a.goal, ...(a.until?.t !== undefined ? { until: a.until.t } : {}), ...(a.until && a.until.t === undefined ? { ground: groundOf(a.until) } : {}), wave: first, ...(k && a.waves ? { first: a.waves.first } : {}), ...(spec ? { spec } : {}) };
   });
   return { ...base, acts };
@@ -227,7 +229,7 @@ export function routesOnGround(routes: Route[], b: Pick<Balance, 'column'>, grou
 export function frontOnGround(b: Balance, ground?: Ground, g?: RoadGraph): void {
   if (b.front && ground) b.front.land = landOf(b.front, (x, y) => ground.classAt(x, y));
   // (And the strip's ground as the crews read it, with the battle's buildings: src/rules/frontGround.ts.)
-  const water = ground?.rivers?.length ? { rivers: ground.rivers, roads: ground.roads ?? [] } : undefined;
+  const water = ground?.rivers?.length ? { rivers: ground.rivers, roads: [...(ground.roads ?? []), ...crossingRoads(b.front?.crossings)] } : undefined;
   if (b.front && ground) b.front.ground = groundMade(b.front, b.structures ?? [], (x, y) => ground.classAt(x, y), water);
   // (And where the area's river crosses each stretch: src/rules/frontRiver.ts.)
   if (b.front && water) b.front.banks = banksOf(b.front, water, b.front.ground?.bridges ?? []);
@@ -238,9 +240,29 @@ export function frontOnGround(b: Balance, ground?: Ground, g?: RoadGraph): void 
   if (b.front && holds) b.front.holds = holds;
   const held = b.front?.ground && holds ? heldCells(b.front, b.front.ground, holds) : undefined;
   if (held) b.front!.ground!.held = held;
-  // (Each act reads the same ground, road and hold lines as the mission.)
-  for (const act of b.front?.acts ?? []) if (act.spec) Object.assign(act.spec, { ...(b.front!.land ? { land: b.front!.land } : {}), ...(b.front!.ground ? { ground: b.front!.ground } : {}), ...(b.front!.banks ? { banks: b.front!.banks } : {}), ...(b.front!.road ? { road: b.front!.road } : {}), ...(holds ? { holds } : {}) });
+  // (Each act reads the same ground, road and hold lines as the mission; an act with its own objective, its own hold
+  // lines and the ground's cells past them.)
+  for (const act of b.front?.acts ?? []) if (act.spec) {
+    const f = b.front!, own = act.spec.objective !== f.objective ? holdsOf(act.spec, ground?.border) : holds;
+    Object.assign(act.spec, { ...(f.land ? { land: f.land } : {}), ...(f.ground ? { ground: own === holds ? f.ground : groundHeld(act.spec, f.ground, own) } : {}), ...(f.banks ? { banks: f.banks } : {}), ...(f.road ? { road: f.road } : {}), ...(own ? { holds: own } : {}) });
+  }
 }
+
+/** Ground `g` of a front `f` with its own hold lines `holds` (an act's objective): the same cells, with those past
+ * its hold lines held (heldCells), none when it holds nothing. */
+function groundHeld(f: FrontPlan, g: FrontGround, holds: readonly (number | null)[] | undefined): FrontGround {
+  const own = holds ? heldCells(f, g, holds) : undefined, out: FrontGround = { ...g };
+  if (own) out.held = own;
+  else delete out.held;
+  return out;
+}
+
+/** A front's crossings made for the game (`front.crossings`, lines bank to bank) as the roads the front's ground reads
+ * as bridges (src/rules/frontRiver.ts riverCells). */
+const crossingRoads = (lines: FrontPlan['crossings']): Road[] => (lines ?? []).map((pts, k) => ({ id: `crossing-${k}`, kind: 'minor', bridge: true, width: CROSSING_WIDTH_M, pts }));
+
+/** How wide a crossing made for the game is, m (a military ribbon bridge's deck: src/render/units/pontoonParts.ts). */
+const CROSSING_WIDTH_M = 8;
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
  * the position by road (a route lost would shift the waves onto the wrong roads). Of the area's `places` (its

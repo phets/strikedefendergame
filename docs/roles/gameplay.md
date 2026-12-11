@@ -257,8 +257,28 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     feed pushing stretches while one is open; the straightening never waits for a holding neighbour; a holding
     stretch is never a counter column's shoulder.
   - Missions: BORDER `{ hold: "border" }` (its strip 100 m further back and 120 m across, so Point Alpha's stretch
-    has room), ULSTER push 0-3 and hold 4, SOUTH BRIDGE push 0-2 and hold 3-4, EAST QUARTER `push`, front-hold
+    has room), ULSTER by its acts (below), SOUTH BRIDGE push 0-2 and hold 3-4, EAST QUARTER `push`, front-hold
     `{ hold: "start" }`. Test: `tests/frontObjective.test.ts`.
+- **ULSTER in three phases** (the owner's map and words, 2026-12-11; `src/missions/geisa/m2.json`): the area north of
+  the L1026 and Geisa's northern edge, from the border to the Ulster. One strip of four stretches of 250 m, its axis 6
+  degrees north of east along the L1026 (stretch 3 the road's and the northern road's), and three acts:
+  - **A** the road stretch pushes to Geisa's entry (`until: { line: 1390, of: 1 }`), the north holds 150 m on;
+  - **B** the north pushes to its banks, the road holds its foothold at 1,400 (`until: { line: 2200, of: 3 }`);
+  - **C** the road stretch pushes along the northern road, over the Ulster and past the B278 (2,700), the rest
+    hold on their banks; won by C's advance. Red's columns: A and B out of Geisa (the entry, the town bridge), C down
+    the east bank and by the east road; C has its own platoons (every 45 s).
+  - **Each act may name its own objective** (`acts[k].objective`; its own hold lines and held cells, read once; the
+    win reads the last act's). `FrontState.begun` records when each later act began: the radio's hook for a phase.
+  - **A crossing made for the game** (`front.crossings`, lines bank to bank): the front's ground takes it as a bridge;
+    the picture lays the pontoon bridge on it (its bays now also on a river, not only a lake). The northern road (the
+    track along Geisa's north edge to (871, -3670), and on the east bank r16190/r16191/r16207 to the B278) has no
+    bridge in the area's data: ULSTER's crossing is at (834, -3790)-(900, -3834), the town's north-east corner, on
+    open water (elsewhere there the river runs under trees).
+  - Rules stand-in (seeds 41-45): two kills every 20 s won at 11:09-13:17 (A ends 3:54-5:37, B 7:23-9:06); one
+    every 20 s 16:02-20:55 or unfinished in 22; left alone lost at 4:25-5:53.
+  - SOUTH BRIDGE starts where it leaves us: its strip from y -3580, our line on the L1026 and Geisa's north edge
+    (`at` 150-320), its flag (678, -3669); move max 2.6, free 5 for the extra 500 m (two every 20 s won 9:13-9:52,
+    left alone lost 2:52-4:37).
 - **The river** (the Geisa campaign plan's G7 and G10; `src/rules/frontRiver.ts`): the area's rivers (`Area.rivers`,
   water.json's lines of kind `river`: the Ulster, not its streams) stop the front's tanks and lines.
   - **The ground:** the river's cells are water (no place, no way); a bridge's cells (a road of the network flagged
