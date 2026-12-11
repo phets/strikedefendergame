@@ -90,6 +90,7 @@ export function createWorldLayer(deps: WorldDeps) {
   const warmLastFrame = () => {
     const t = new THREE.RenderTarget(1, 1), was = renderer.getRenderTarget(), made: Promise<unknown>[] = [];
     t.texture.colorSpace = THREE.SRGBColorSpace;
+    t.texture.name = 'worldLastFrameWarm';
     renderer.setRenderTarget(t);
     try { collectingPipelines(renderer, made, () => deps.chain().pipeline?.render()); } finally { renderer.setRenderTarget(was); }
     void Promise.all(made).then(() => t.dispose());
@@ -112,6 +113,7 @@ export function createWorldLayer(deps: WorldDeps) {
    * battle's passes): built at the lay-in, they would all hold one frame, over a second. */
   const warm = async (world: TableWorld, signal: AbortSignal) => {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
+    target.texture.name = 'worldWarm';
     const draw = warmDraw(world, target);
     try {
       layShare = 0;

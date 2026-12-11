@@ -93,6 +93,7 @@ export function createTableRenderer(gpu: Gpu, query: URLSearchParams) {
       const size = renderer.getDrawingBufferSize(new THREE.Vector2());
       lastFrame?.dispose();
       lastFrame = new THREE.RenderTarget(size.x, size.y);
+      lastFrame.texture.name = 'tableLastFrame';
       // (What the screen shows: graded, tone-mapped and encoded by the post chain, so drawn from as it is.)
       lastFrame.texture.colorSpace = THREE.SRGBColorSpace;
       renderer.setRenderTarget(lastFrame);
@@ -111,6 +112,7 @@ export function createTableRenderer(gpu: Gpu, query: URLSearchParams) {
       // 664 ms of one frame writing them, the Architect measured.)
       await uploadInSlices(renderer, room.scene);
       const size = renderer.getDrawingBufferSize(new THREE.Vector2()), warm = new THREE.RenderTarget(size.x, size.y);
+      warm.texture.name = 'tableWarm';
       try { await warmInSlices(room.scene, () => warmDraw(pipeline, warm)); } finally { warm.dispose(); }
       // (The GPU's own share of it, the pipelines' and uploads' last work, done before the table is shown.)
       await gpuIdle(renderer);
