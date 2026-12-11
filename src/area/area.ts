@@ -12,8 +12,13 @@ export const LAND = { grass: 0, farm: 1, forest: 2, rock: 3, snow: 4, lake: 5, s
 /** A land class's code (LAND). */
 type LandCode = (typeof LAND)[keyof typeof LAND];
 
-/** A road, as a line of points in the area's frame, m. Roads meeting share an end point. */
-export interface Road { id: string; kind: 'major' | 'minor' | 'track'; width: number; pts: [number, number][] }
+/** A road, as a line of points in the area's frame, m. Roads meeting share an end point. `bridge`: it runs over water
+ * (the baked network's flag; absent on a road that does not). */
+export interface Road { id: string; kind: 'major' | 'minor' | 'track'; width: number; pts: [number, number][]; bridge?: boolean }
+
+/** A river, as a line of points along its middle in the area's frame, m, and its width, m (water.json's lines of kind
+ * `river`: what stops a tank; its streams and ditches do not). */
+export interface River { width: number; pts: [number, number][] }
 
 /** The height and class grid (area.json `grid`): its south-west cell's place, the step between cells, m, its cells
  * east and north, metres in one stored height unit, and the height outside it. */
@@ -32,6 +37,8 @@ export interface Area {
   readonly frame: AreaFile['frame'];
   readonly extent: { x0: number; y0: number; x1: number; y1: number };
   readonly roads: readonly Road[];
+  /** Its rivers (water.json; none when absent). */
+  readonly rivers: readonly River[];
   /** The middles of its buildings where paratroopers can land, each with its index in the area's buildings
    * (houses.json, tools/bake/houses.ts; none when absent). */
   readonly places: readonly (readonly [number, number, number?])[];
@@ -63,12 +70,13 @@ export function decodeGrid(grid: Grid, raw: Uint8Array): { heights: Float32Array
   return { heights, classes: raw.slice(2 * n, 3 * n) };
 }
 
-/** The area from its file, its grid's gunzipped bytes, its roads, its building places and its patches' buildings. */
-export function makeArea(file: AreaFile, raw: Uint8Array, roads: Road[] = [], places: readonly (readonly [number, number, number?])[] = [], structures: Area['structures'] = {}): Area {
+/** The area from its file, its grid's gunzipped bytes, its roads, its building places, its patches' buildings and its
+ * rivers. */
+export function makeArea(file: AreaFile, raw: Uint8Array, roads: Road[] = [], places: readonly (readonly [number, number, number?])[] = [], structures: Area['structures'] = {}, rivers: readonly River[] = []): Area {
   const g = file.grid, { heights, classes } = decodeGrid(g, raw);
   const isOn = (fx: number, fy: number) => fx >= 0 && fy >= 0 && fx <= g.nx - 1 && fy <= g.ny - 1;
   return {
-    grid: g, frame: file.frame, roads, places, structures, heights,
+    grid: g, frame: file.frame, roads, rivers, places, structures, heights,
     extent: { x0: g.x0, y0: g.y0, x1: g.x0 + (g.nx - 1) * g.step, y1: g.y0 + (g.ny - 1) * g.step },
     credits: [...new Set((file.tiles ?? []).flatMap(t => t.credits))],
     heightAt(x, y) {

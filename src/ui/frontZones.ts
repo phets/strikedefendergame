@@ -3,7 +3,8 @@
  * sketches of 2026-12-10; src/render/marks/frontZones.ts draws them). Every live unit of the two sides on the map, on its
  * line or still on its road, holds a circle; a unit that arrives has its circle grow, one knocked out has it shrink
  * away where it stood, each over `ZONE.ease` s of the battle's time, so the outlines never jump. A vehicle that gave
- * up holds none. No zone is drawn over open water or off the map.
+ * up holds none. No zone is drawn over open water or off the map, nor past its unit's bank of a river the front
+ * crosses (but over a bridge's deck: src/ui/zoneBanks.ts).
  *
  * It draws the rules' state and decides nothing (docs/HOUSE-RULES.md 1).
  *
@@ -12,7 +13,10 @@
 import type { Battle } from '../rules/state';
 import { vehiclePlace } from '../rules/vehicles';
 import { LAND } from '../area/area';
-import { ZONES, ZONE_MASK, ZONE_UNITS } from '../render/marks/frontZones';
+import { ZONES, ZONE_BANKS, ZONE_MASK, ZONE_UNITS, setBanks } from '../render/marks/frontZones';
+import type { River } from '../area/area';
+import type { Bridge } from '../rules/frontRiver';
+import { bankField, pieceAt, type BankField } from './zoneBanks';
 
 /** The zones' numbers: the time a circle grows or shrinks over, s. */
 const ZONE = { ease: 1.2 } as const;
@@ -29,8 +33,13 @@ export function zoneUnitsOf(s: Battle): ZoneUnit[] {
   return [...ours, ...theirs];
 }
 
-/** The ground the zones are drawn on: its land classes, the map's extent, and the marks' box (x0, y0, size), m. */
-interface ZoneGround { classAt(x: number, y: number): number | null; extent: { x0: number; y0: number; x1: number; y1: number }; box: { x0: number; y0: number; size: number } }
+/** The ground the zones are drawn on: its land classes, the map's extent, and the marks' box (x0, y0, size), m; and
+ * where the front crosses water, the area's rivers, the bridges the rules found over them and the box round the
+ * front's ground the banks are read over (src/ui/zoneBanks.ts). */
+interface ZoneGround {
+  classAt(x: number, y: number): number | null; extent: { x0: number; y0: number; x1: number; y1: number }; box: { x0: number; y0: number; size: number };
+  river?: { rivers: readonly River[]; bridges: readonly Bridge[]; box: { x0: number; y0: number; size: number } };
+}
 
 /** The land's mask over the marks' box, as the shader reads it: 255 on land of the map, 0 on open water (sea, lake,
  * pond) and off the map. */
@@ -41,6 +50,13 @@ export function landMask(g: ZoneGround, side: number): Uint8Array {
     mask[j * side + i] = land === null || land === LAND.sea || land === LAND.lake || land === LAND.pond ? 0 : 255;
   }
   return mask;
+}
+
+/** The banks' grid for `ground` (null: no river near its front). */
+function banksOf(ground: ZoneGround | null): BankField | null {
+  const r = ground?.river, e = ground?.extent;
+  if (!r || !e) return null;
+  return bankField(r.rivers, r.bridges, r.box, (x, y) => x >= e.x0 && x <= e.x1 && y >= e.y0 && y <= e.y1 && ground.classAt(x, y) !== null, ZONE_BANKS);
 }
 
 /** Each circle's share of its radius as time goes: `was` (undefined: a unit not seen before) moved on by `step`
@@ -59,6 +75,8 @@ export function zoneKeeper(ground: ZoneGround | null) {
   let at = -1;
   const data = ZONES.units.image.data as Float32Array, u = ZONES.u;
   u.on.value = 0;
+  const banks = banksOf(ground);
+  setBanks(banks);
   if (ground) {
     (ZONES.mask.image.data as Uint8Array).set(landMask(ground, ZONE_MASK));
     ZONES.mask.needsUpdate = true;
@@ -81,7 +99,7 @@ export function zoneKeeper(ground: ZoneGround | null) {
         if (n >= ZONE_UNITS) break;
         // (Eased: slow at both ends.)
         const r = radius * c.share * c.share * (3 - 2 * c.share);
-        data[n * 4] = c.x; data[n * 4 + 1] = c.y; data[n * 4 + 2] = r; data[n * 4 + 3] = c.side;
+        data[n * 4] = c.x; data[n * 4 + 1] = c.y; data[n * 4 + 2] = r; data[n * 4 + 3] = c.side + 2 * (banks ? pieceAt(banks, c.x, c.y) : 0);
         x0 = Math.min(x0, c.x - r); y0 = Math.min(y0, c.y - r); x1 = Math.max(x1, c.x + r); y1 = Math.max(y1, c.y + r);
         n++;
       }

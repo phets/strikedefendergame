@@ -1,0 +1,133 @@
+{
+  "id": "front-river",
+  "name": "FRONT: RIVER",
+  "seed": 41,
+  "look": {
+    "hour": 9,
+    "weather": "clear",
+    "camera": {
+      "at": [
+        620,
+        -4180
+      ],
+      "dist": 1500
+    }
+  },
+  "entries": {
+    "east": [
+      1301,
+      -3790
+    ]
+  },
+  "front": {
+    "from": [
+      50,
+      -4180
+    ],
+    "to": [
+      1000,
+      -4180
+    ],
+    "stretches": 3,
+    "width": 200,
+    "edge": "river",
+    "ours": {
+      "type": "m1",
+      "each": 3,
+      "at": 380,
+      "entry": [
+        86,
+        -3747
+      ],
+      "arrive": {
+        "first": 10,
+        "every": 150,
+        "tanks": 3,
+        "ahead": 200
+      }
+    },
+    "theirs": {
+      "type": "t72",
+      "each": 3,
+      "gap": 120
+    }
+  },
+  "waves": {
+    "first": 40,
+    "every": 80,
+    "early": 0,
+    "bonus": 0,
+    "bonusGrowth": 0,
+    "growth": [],
+    "growthEvery": 1,
+    "list": [
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      }
+    ]
+  },
+  "economy": {
+    "start": 200
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [],
+  "stars": [
+    {
+      "is": "within",
+      "t": 600
+    },
+    {
+      "is": "cleanHands"
+    }
+  ],
+  "pay": {
+    "win": 0,
+    "star": 0
+  },
+  "voice": "pending",
+  "spoken": {
+    "east": "over the town bridge"
+  },
+  "spokenAt": {
+    "main": "the post"
+  },
+  "position": {
+    "x": 155,
+    "y": -3769,
+    "hold": 240
+  }
+}
