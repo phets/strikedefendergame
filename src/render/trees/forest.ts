@@ -150,6 +150,7 @@ async function picture(renderer: THREE.WebGPURenderer, f: TreeFile): Promise<Sta
   // sparkling as pale wisps in the haze.)
   const target = () => new THREE.RenderTarget(PICTURE, PICTURE, { samples: 4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const rt = target(), rtNormals = target();
+  rt.texture.name = 'forestPicture'; rtNormals.texture.name = 'forestNormals';
   // (The renderer put back as it was found: it is the page's, and another screen may be drawing with it.)
   const tone = renderer.toneMapping, was = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
   renderer.toneMapping = THREE.NoToneMapping;

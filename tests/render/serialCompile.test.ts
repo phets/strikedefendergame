@@ -42,4 +42,36 @@ describe("the renderer's compiles", () => {
     ends[1]!();
     await b;
   });
+
+  it("leave the page's target after a compile started with another (r187: its first object begins inside the call)", async () => {
+    // (three r187's steps, as Renderer.js has them: a step on the frame buffer's way sets its target as it begins and the
+    // compile's starting target as it ends; the compile's own step sets none.)
+    type Step = { useFrameBufferTarget: boolean; renderTarget: unknown; outputRenderTarget: unknown };
+    let ended: () => void = () => undefined;
+    const r = {
+      target: null as unknown, mrt: null as unknown, _precompilationState: null as Step | null,
+      getRenderTarget() { return this.target; }, setRenderTarget(t: unknown) { this.target = t; },
+      getMRT() { return this.mrt; }, setMRT(m: unknown) { this.mrt = m; },
+      _beginPreCompile(st: Step) { if (st.useFrameBufferTarget) this.target = st.renderTarget; this._precompilationState = st; },
+      _finishPreCompile() { const st = this._precompilationState!; if (st.useFrameBufferTarget) this.target = st.outputRenderTarget; this._precompilationState = null; },
+      compileAsync() {
+        const bake = r.target, own: Step = { useFrameBufferTarget: false, renderTarget: bake, outputRenderTarget: bake };
+        r._beginPreCompile(own); r._finishPreCompile();
+        const item: Step = { useFrameBufferTarget: true, renderTarget: bake, outputRenderTarget: bake };
+        r._beginPreCompile(item);
+        return new Promise<void>(res => { ended = () => { r._finishPreCompile(); res(); }; });
+      },
+    };
+    const renderer = r as unknown as THREE.WebGPURenderer;
+    serialCompile(renderer);
+    r.target = 'bake';
+    const done = renderer.compileAsync({} as THREE.Object3D, {} as THREE.Camera);
+    r.target = null;
+    await tick();
+    expect(r.target).toBe(null);
+    ended();
+    await done;
+    expect(r.target).toBe(null);
+  });
 });
+

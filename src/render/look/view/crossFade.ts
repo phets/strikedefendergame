@@ -41,6 +41,7 @@ export function createCrossFade(renderer: THREE.WebGPURenderer, report: Record<s
   let hasLanded = false;
   const land = () => { if (hasLanded || fade.quad) return; hasLanded = true; emitStrike('strike:landed', { at: performance.now() }); };
   const copy = { target: new THREE.RenderTarget(1, 1), opacity: uniform(1), quad: null as THREE.QuadMesh | null };
+  copy.target.texture.name = 'crossFadeCopy';
   {
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
     // (The chain's picture as the screen shows it, put out as it is: see `start`.)
@@ -104,6 +105,7 @@ export function createCrossFade(renderer: THREE.WebGPURenderer, report: Record<s
       // The cross-fade's quad drawn once, unseen (opacity 0, over the canvas as it will be): its pipeline built now, not
       // on the battle's first frame.
       const probe = new THREE.RenderTarget(1, 1);
+      probe.texture.name = 'crossFadeProbe';
       start(probe, 1e-6);
       if (fade.material) { fade.at = performance.now(); fadeLeft.value = 0; fadeOverOnce(); fade.material.dispose(); fade.quad = fade.material = null; }
       probe.dispose();

@@ -101,21 +101,34 @@ interface PrecompileInternals {
   _finishPreCompile(): void;
 }
 
-/** `renderer`'s compileAsync steps made to leave the render target as each found it. r187 compiles each queued object
+/** What a compile's steps put back: the page's target, while a caller holds another set only to start a compile. */
+interface PrecompileTargets {
+  /** `start` run with the page's own target `page` given as the one each step begun meanwhile puts back (a caller that
+   * set a target only so the compile reads it: serialCompile.ts). */
+  starting<T>(page: THREE.RenderTarget | null, start: () => T): T;
+}
+
+/** `renderer`'s compileAsync steps made to leave the render target as the page had it. r187 compiles each queued object
  * with the frame buffer's way on (`useFrameBufferTarget`), its target set as it begins and the target the compile
  * started with set as it ends: a compile asked for with an off-screen target set (the ground's bake, groundBake.ts) put
  * that target back after every object, between the page's frames, and the frames drew into it, the canvas left blank
- * (smoke:owner's chapter screen, 2026-12-11). Here a step that set its own target puts back the one it found. */
-export function precompileKeepsTarget(renderer: THREE.Renderer): void {
+ * (smoke:owner's chapter screen, 2026-12-11). Here a step that set its own target puts back the one it found; one begun
+ * while its compile is being started (its first object begins there, before the compile's first wait), the page's. */
+export function precompileKeepsTarget(renderer: THREE.Renderer): PrecompileTargets {
   const r = renderer as unknown as PrecompileInternals;
+  let page: { target: THREE.RenderTarget | null } | null = null;
+  const targets: PrecompileTargets = {
+    starting(target, start) { const was = page; page = { target }; try { return start(); } finally { page = was; } },
+  };
   // (A renderer without them, a test's stand-in or a later three that moved them: left as it is.)
-  if (typeof r._beginPreCompile !== 'function' || typeof r._finishPreCompile !== 'function') return;
+  if (typeof r._beginPreCompile !== 'function' || typeof r._finishPreCompile !== 'function') return targets;
   const begin = r._beginPreCompile.bind(r), finish = r._finishPreCompile.bind(r);
   const found = new WeakMap<PrecompileStep, THREE.RenderTarget | null>();
-  r._beginPreCompile = state => { found.set(state, renderer.getRenderTarget()); begin(state); };
+  r._beginPreCompile = state => { found.set(state, page ? page.target : renderer.getRenderTarget()); begin(state); };
   r._finishPreCompile = () => {
     const state = r._precompilationState;
     finish();
     if (state?.useFrameBufferTarget === true && found.has(state)) renderer.setRenderTarget(found.get(state)!);
   };
+  return targets;
 }

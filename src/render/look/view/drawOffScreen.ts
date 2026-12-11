@@ -12,7 +12,9 @@ import { collectingPipelines } from '../../core/rendererInternals';
 /** A target of `renderer`'s drawing size, to draw a warm-up into (the caller frees it). */
 export function offScreenTarget(renderer: THREE.WebGPURenderer): THREE.RenderTarget {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  return new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
+  const target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
+  target.texture.name = 'offScreen';
+  return target;
 }
 
 /** `draw` run into `target`, its pipelines' promises pushed into `made`; the renderer's target put back after, even when

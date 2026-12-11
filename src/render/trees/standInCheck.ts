@@ -34,6 +34,7 @@ export async function standInAgreement(renderer: THREE.WebGPURenderer, f: TreeFi
   const camera = new THREE.OrthographicCamera(-size.width / 2, size.width / 2, size.height, 0, -100, 100);
   camera.position.set(0, 0, 50);
   const rt = new THREE.RenderTarget(SIZE, SIZE, { type: THREE.UnsignedByteType });
+  rt.texture.name = 'standInCheck';
   const was = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
   const draw = async (o: THREE.Object3D) => {
     const scene = new THREE.Scene();
