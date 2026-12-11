@@ -25,7 +25,7 @@ import { runFor } from './support/battle';
 const B = balance as unknown as Balance, DIR = 'areas/pointalpha-1985';
 const graph = roadGraph(JSON.parse(readFileSync(`${DIR}/network.json`, 'utf8')).roads);
 const area = makeArea(JSON.parse(readFileSync(`${DIR}/ground.json`, 'utf8')) as AreaFile, gunzipSync(readFileSync(`${DIR}/ground.bin`)));
-const m = MISSIONS['front-3']!, HOLD_S = m.acts![0]!.until!.t, second = m.acts![1]!;
+const m = MISSIONS['front-3']!, HOLD_S = m.acts![0]!.until!.t!, second = m.acts![1]!;
 const start = () => startMission(graph, B, m, undefined, [], area);
 
 describe('a front mission in acts', () => {

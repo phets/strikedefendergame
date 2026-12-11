@@ -30,7 +30,7 @@ import type { Condition } from './stars';
 import { isFrontWon } from './front';
 import { groundMade } from './frontGround';
 import { banksOf } from './frontRiver';
-import { landOf, type FrontAct, type FrontPlan, type FrontRules, type PlatoonPlan } from './frontFrame';
+import { landOf, type ActGround, type FrontAct, type FrontPlan, type FrontRules, type PlatoonPlan } from './frontFrame';
 import { ourRoadOf } from './frontArrive';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
@@ -43,11 +43,13 @@ import { ourRoadOf } from './frontArrive';
 interface MissionWave { entry: string; mix: string[]; to?: string; before?: number; with?: boolean; counter?: boolean; flank?: boolean }
 
 /** One act of a front mission in acts (src/rules/front.ts, "Acts"): its goal (`hold`: stand while pressed; `advance`:
- * take all the ground: the only goal that wins, so the last act's); when it ends (`until.t`, game time, s: every act
- * but the last); and, in every act after the first (which is the mission's own `front` and `waves`): the front's
+ * take all the ground: the only goal that wins, so the last act's); when it ends (every act but the last: `until.t`,
+ * at a game time, s; or on ground our line reaches, src/rules/frontFrame.ts ActGround: `until.across`, so many
+ * stretches standing across the river, or `until.line`, `of` stretches, all when absent, at least so far along the
+ * strip, m); and, in every act after the first (which is the mission's own `front` and `waves`): the front's
  * rules' numbers it sets for itself, our platoons' schedule in it (`first` counted from its beginning), and its
  * waves (the first `first` s after it begins; the last act's list repeats, with the mission's `growth`). */
-interface Act { goal: 'hold' | 'advance'; until?: { t: number }; front?: Partial<FrontRules>; arrive?: PlatoonPlan; waves?: { first: number; list: MissionWave[] } }
+interface Act { goal: 'hold' | 'advance'; until?: { t?: number; across?: number; line?: number; of?: number }; front?: Partial<FrontRules>; arrive?: PlatoonPlan; waves?: { first: number; list: MissionWave[] } }
 
 /** One call of a profiling mission's timetable (src/game/profileDirector.ts): the asset type that makes it, when the
  * first is made and how long after each the next, s (game time), and what it is laid on: `column`, the lead of an
@@ -186,10 +188,14 @@ function frontOf(b: Balance, m: Mission): NonNullable<Balance['front']> {
     const first = wave;
     wave += k ? a.waves?.list.length ?? 0 : m.waves.list.length;
     const spec = k ? { ...base, ...structuredClone(a.front ?? {}), ours: { ...base.ours, ...(a.arrive ? { arrive: { ...a.arrive } } : {}) } } : undefined;
-    return { goal: a.goal, ...(a.until ? { until: a.until.t } : {}), wave: first, ...(k && a.waves ? { first: a.waves.first } : {}), ...(spec ? { spec } : {}) };
+    return { goal: a.goal, ...(a.until?.t !== undefined ? { until: a.until.t } : {}), ...(a.until && a.until.t === undefined ? { ground: groundOf(a.until) } : {}), wave: first, ...(k && a.waves ? { first: a.waves.first } : {}), ...(spec ? { spec } : {}) };
   });
   return { ...base, acts };
 }
+
+/** The ground an act ends on (`until`, with no time): so many stretches across the river, or so many (all when
+ * absent) at least `line` m along the strip. */
+const groundOf = (u: NonNullable<Act['until']>): ActGround => (u.across !== undefined ? { across: u.across } : { line: u.line ?? 0, ...(u.of !== undefined ? { of: u.of } : {}) });
 
 /** Mission `m`'s dam `d` as the battle reads it: its flood's table, the waves of the entry it closes, and where they
  * come in once it is breached. */

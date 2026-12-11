@@ -11,6 +11,10 @@
  *   (`Bank.near`, `ROOM_M` short of the water along the stretch's middle), and the enemy's line no nearer us than the
  *   far bank, unless a bridge crosses the river within that stretch: there the line goes on, its tanks over the
  *   bridge.
+ * - **A foothold widens** (the Geisa campaign's mission 4): once a stretch's line stands across the river (on its far
+ *   bank, over its bridge), a stretch beside it without a bridge may cross too: its line goes on over the water and
+ *   its tanks drive over their neighbour's bridge to their places on the far bank (`isWidened`). So the line widens
+ *   from a bridgehead stretch by stretch, never over the water where no stretch beside stands across.
  * - **A far edge that follows the bank** (a mission's `front.edge: "river"`): every stretch's far edge is the near
  *   bank where the river crosses it (the strip's own far edge where it does not), bridge or no bridge. The mission is
  *   won when our line stands on the bank along its length.
@@ -170,24 +174,36 @@ export function banksOf(f: FrontPlan, water: Water, bridges: readonly Bridge[]):
   });
 }
 
-/** How far along the strip stretch `k`'s line may go, m: the strip's far edge less `won`; the near bank where the
- * river crosses the stretch and either the mission's far edge follows the river or no bridge crosses there. */
-export function topOf(f: FrontSpec, k: number): number {
-  const top = frameOf(f).length - f.won, bank = f.banks?.[k];
-  return bank && (f.edge === 'river' || !bank.isBridged) ? Math.min(top, bank.near) : top;
+/** Whether stretch `k` (no bridge within it) is widened: a stretch beside it already stands across the river (its
+ * line, of `lines`, on its own far bank), so this one's tanks cross by that stretch's bridge and its line may go on
+ * over the water. A foothold beyond a bridge so widens stretch by stretch. False without the lines. */
+function isWidened(f: FrontSpec, k: number, lines?: readonly number[]): boolean {
+  if (!lines) return false;
+  for (let j = k - 1; j <= k + 1; j += 2) { const bank = f.banks?.[j]; if (bank && lines[j]! >= bank.far) return true; }
+  return false;
 }
 
-/** Whether our line on stretch `k` stands on the river's near bank with no way on (its top is the bank, topOf): the
- * fight for that stretch is over, the water between the two lines. The enemy's columns feed the other stretches. */
-export function isOnBank(f: FrontSpec, k: number, line: number): boolean {
-  const top = topOf(f, k);
-  return top < frameOf(f).length - f.won && line >= top - 1;
+/** How far along the strip stretch `k`'s line may go, m: the strip's far edge less `won`; the near bank where the
+ * river crosses the stretch and either the mission's far edge follows the river, or no bridge crosses there and no
+ * stretch beside it stands across (isWidened, of the lines `lines`). */
+export function topOf(f: FrontSpec, k: number, lines?: readonly number[]): number {
+  const top = frameOf(f).length - f.won, bank = f.banks?.[k];
+  return bank && (f.edge === 'river' || (!bank.isBridged && !isWidened(f, k, lines))) ? Math.min(top, bank.near) : top;
+}
+
+/** Whether our line on stretch `k` stands on the river's near bank with no way on (its top is the bank, topOf, of
+ * the lines `lines`): the fight for that stretch is over, the water between the two lines. The enemy's columns feed
+ * the other stretches. */
+export function isOnBank(f: FrontSpec, k: number, lines: readonly number[]): boolean {
+  const top = topOf(f, k, lines);
+  return top < frameOf(f).length - f.won && lines[k]! >= top - 1;
 }
 
 /** Stretch `k`'s line moved from `was` toward `next`, m along the strip, as the river lets it (the module's note):
- * our line never past its top, and where no bridge crosses the river within the stretch the enemy's line (a gap
- * beyond ours) never back over the water from the far bank. */
-export function atRiver(f: FrontSpec, k: number, was: number, next: number): number {
-  const bank = f.banks?.[k], to = Math.min(next, Math.max(was, topOf(f, k)));
-  return bank && !bank.isBridged && was + f.theirs.gap >= bank.far ? Math.max(to, Math.min(was, bank.far - f.theirs.gap)) : to;
+ * our line never past its top (of the lines `lines`, as they stood before the step's moves), and where no bridge
+ * crosses the river within the stretch and it is not widened, the enemy's line (a gap beyond ours) never back over
+ * the water from the far bank. */
+export function atRiver(f: FrontSpec, k: number, was: number, next: number, lines?: readonly number[]): number {
+  const bank = f.banks?.[k], to = Math.min(next, Math.max(was, topOf(f, k, lines)));
+  return bank && !bank.isBridged && !isWidened(f, k, lines) && was + f.theirs.gap >= bank.far ? Math.max(to, Math.min(was, bank.far - f.theirs.gap)) : to;
 }
