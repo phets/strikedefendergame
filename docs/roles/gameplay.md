@@ -165,6 +165,10 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     (`FrontState.act`; `FrontSpec.acts[k].spec` is the front as that act reads it). All the waves are one list in
     the table; the last act's rows repeat (`WavesSpec.loopFrom`, `waveRow`); an earlier act's waves end with it.
     Only the last act's goal (the advance) wins. The picture reads `FrontView.act`: `{ n, of, goal, next? }`.
+    **An act may end on ground** (the Geisa plan's G6): `until: { across: n }`, so many stretches of ours on the
+    river's far bank, or `until: { line: d, of?: n }`, so many stretches (all when absent) at least `d` m along the
+    strip (`FrontAct.ground`, `isGroundReached`); one of `t`, `across` or `line` (`checkActEnd`). No `next` in the
+    view then: the cue is the next act's columns on their roads, nothing else.
     Platoons sent several at a time (`arrive.platoons`) join different stretches (`FrontTank.move`).
   - **The counter-attack column, since A3's PR:** the bulge is the stretch of ours furthest past a neighbour (not
     only our furthest-forward one); with none yet, the column keeps looking until it must leave its road; its cue
@@ -244,6 +248,10 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     `bridge` that crosses the river) are driven over, never stood on; and **a street stays open**: a house's cell that
     lies on one of the area's roads is a built-up place again (`frontGround.ts openStreets`), or a town would be one
     block to a tank (the west quarter was). The ground knows its rivers and bridges (`FrontGround.rivers`, `bridges`).
+    **No place inside a house** (G8): a street's cell inside a house's walls (within 0.71 of its reach of its middle:
+    the road drawn through it) is driven over but never stood on, and a place in a street is its cell's middle
+    (`FrontGround.streets`, `frontSpots.ts`). The ground is read once, so a house a battery brings down closes or
+    opens nothing: no tank is ever walled in by rubble.
     All of it only where the battle's start is given the area's roads and rivers (the page always; a test that makes
     its area without them plays as before).
   - **The tanks:** a place is always on its own line's bank (`Ask.bank`); a way to the other bank goes over a bridge
@@ -255,13 +263,24 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     columns skip a stretch whose line already stands on its bank with no way on (`isOnBank`).
   - **A far edge on the river** (`front.edge: "river"`): every stretch's far edge is its near bank (`topOf`), bridge
     or not; the win counts stretches at their own top (`stretchesWon`).
-  - **Not done:** how a line widens its foothold beyond a bridge to the stretches without one (mission 4); a
-    destructible bridge and the ground (the ground is read once: a fallen bridge re-routes columns, but the line's
+  - **A foothold widens** (mission 4's crossing): a stretch without a bridge may cross once a stretch beside it
+    stands across (its line on its own far bank: `isWidened`, read from the lines before the step's moves; `topOf`,
+    `atRiver` and `isOnBank` take the lines). Its tanks drive over their neighbour's bridge (`wayOver`); widening goes
+    on stretch by stretch. Our own crossing is played in `front-crossing` (only the enemy's was tried before).
+  - **Not done:** a destructible bridge and the ground (the ground is read once: a fallen bridge re-routes columns, but the line's
     tanks would still cross there; no front mission names one). The zones stop at their own bank (src/ui/zoneBanks.ts).
   - **`front-river`** (`?mission=front-river`, `src/missions/front/river.json`): from Geisa's west quarter east to the
     Ulster, three stretches of 200 m, the town bridge on the middle one; the enemy's columns come over the bridge
     by the road. A stand-in that knocks out a line tank every 20 to 45 s wins between 8 and 12.5 minutes; left alone
     it is neither won nor lost in 16 (our platoons keep the enemy off our edge; rules-only stand-ins, not play).
+- **`front-crossing`** (`?mission=front-crossing`, `src/missions/front/crossing.json`, the mission's own patch
+  `patch-geisa-wide`): mission 4 in small: our line on the Ulster's west bank through Geisa (three stretches of 200 m,
+  the town bridge on the middle one), red's garrison on the east bank; act 1 ends when one stretch stands across, and
+  act 2 is the counter-attack by the east road and the south-east track (a `counter` column among it); won with every
+  stretch 1040 m along (x 1560, the east quarter). A stand-in knocking out a line tank every 25 s wins near 14:30 (every 30 s, since the streets rule, the
+  counter-attack cuts off a bulge of about ten of ours and the mission is lost);
+  left alone the line stalls on the bank until our platoons cross near 10:00 and is not won in 16 minutes
+  (rules-only stand-ins; touchy: the counter-attack's cut can swing it).
 - **The open flank** (the Geisa campaign plan's G5; `src/rules/frontFlank.ts`): a front mission may say that one side
   of its strip is open to the enemy's ground (`front.flank`: `side` left or right of the advance, `off` m beyond the
   strip's edge, 105 at the most: the ground's cells reach no further).

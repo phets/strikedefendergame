@@ -92,11 +92,16 @@ export interface FrontPlan {
  * first starting `ahead` m along it (already on its way; 0 when absent). */
 export interface PlatoonPlan { first: number; every: number; tanks: number; ahead?: number; platoons?: number }
 
+/** The ground on which an act of a front mission ends (src/rules/front.ts changeAct): `across`, so many stretches of
+ * ours standing across the river (each one's line on its own far bank, src/rules/frontRiver.ts Bank); or `line`, `of`
+ * stretches (all when absent) at least so far along the strip, m. */
+export type ActGround = { across: number } | { line: number; of?: number };
+
 /** One act of a front mission in acts, as the battle reads it (src/rules/mission.ts Act): its goal; the game time it
- * ends at, s (absent in the last); the first row of its waves in the table's list, and how long after it begins its
+ * ends at, s, or the ground it ends on (`ground`; neither in the last act); the first row of its waves in the table's list, and how long after it begins its
  * first wave comes, s; and the front as this act reads it (its own rules' numbers and platoons over the mission's;
  * absent in the first act, which reads the mission's). */
-export interface FrontAct { goal: 'hold' | 'advance'; until?: number; wave: number; first?: number; spec?: FrontSpec }
+export interface FrontAct { goal: 'hold' | 'advance'; until?: number; ground?: ActGround; wave: number; first?: number; spec?: FrontSpec }
 
 /** A line's figure on stretch `k`: `v` itself, or its `k`th when the mission gives one a stretch (0 past its end). */
 export const onStretch = (v: number | readonly number[], k: number): number => (typeof v === 'number' ? v : v[k] ?? 0);
