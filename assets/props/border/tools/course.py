@@ -8,7 +8,8 @@ src/render/props/borderCourse.ts.
 The layout, west (the line) to east, as the fortifications stood in 1985 (README.md's sources):
 - the GDR's border pillars, 2 m behind the line on the GDR's side, about every 500 m, their emblem facing the West;
 - the expanded-metal fence (`border_fence`, a 3 m panel a post), 12 m from the patrol road's middle toward the line;
-- the control strip (K6), 6 m of bare raked earth from 1 to 7 m behind the fence (drawn by borderCourse.ts);
+- the control strip (K6), 6 m of bare raked earth from 1 to 7 m behind the fence, and the fence's foot (its line, `foot`),
+  a dark trodden band under it (both drawn by borderCourse.ts);
 - the patrol road itself (the area's own track, already drawn);
 - the watchtowers beside the patrol road on its far side: the square BT-9 at Point Alpha where it stands (OSM way
   135260819), round BT-11s about every 1 to 1.4 km;
@@ -139,7 +140,7 @@ for a, b in zip(fence, fence[1:]):
                 blocks.append({"piece": "road_block", "x": round(float(q[0]), 2), "y": round(float(q[1]), 2), "turn": round(math.atan2(across[1], across[0]), 4)})
 
 out = {"about": "The border kit's places on the Geisa campaign's big table (patch-geisa-wide), a video game's scenery: made by assets/props/border/tools/course.py from the area's border line and OpenStreetMap's Kolonnenweg (ODbL). Area frame, m; turn about up (props.ts).",
-       "patch": "patch-geisa-wide", "strip": {"width": STRIP_W, "line": strip}, "places": panels + pillars + towers + blocks}
+       "patch": "patch-geisa-wide", "strip": {"width": STRIP_W, "line": strip}, "foot": [[round(float(p[0]), 2), round(float(p[1]), 2)] for p in fence], "places": panels + pillars + towers + blocks}
 json.dump(out, open(os.path.join(KIT, "geisa_course.json"), "w"), separators=(",", ":"))
 print(len(panels), "panels", len(pillars), "pillars", len(towers), "towers", len(blocks), "blocks", len(strip), "strip points",
       "fence", round(len(panels) * PANEL), "m")
