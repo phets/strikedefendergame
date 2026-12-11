@@ -93,7 +93,15 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
 - **Traps:** a model clone (`deskModel`) is shown whole first (a file's scene cloned while a warm-up had its meshes
   hidden kept them hidden). The foam's body stops under the cut-outs' floors (up to the top, it hid the models). The
   light's picture lands smaller on raised things (the lens's height over the table over its height over the thing):
-  the frames are sized for the lid's and the map's heights (`room.ts framesOf`).
+  the frames are sized for the lid's and the map's heights (`room.ts framesOf`). **Not solved:** on the modelled lid
+  the lamp's own picture (its `colorNode`) dropped the year's ink in some sequences (always during the live loading,
+  sometimes after a drop of the case; the uniforms and the texture's bytes were right, held frames showed it): the
+  year's ink is multiplied over the lid's stencil area by a second decal as well (`projector.yearInk`, zarges.ts). The
+  slide texture has no mip chain, and its bytes are copied into its own array (`slideShown`). Find the cause and drop
+  the decal.
+- **Measures** (5080 headless, 1366×768, `caseChooserShots.mjs`): the opening's moving parts 17 ms a frame but one
+  100 ms frame as the case first drops; the still title frame's longest freeze about 1.0 s (the lead's chunked start);
+  the closing 33 ms; the chooser 17 ms; a frame drawn with the GPU waited about 3 ms (worst 5 ms).
 
 ## Current state (2026-12-10): the remaining ground marks are the projector's light
 
