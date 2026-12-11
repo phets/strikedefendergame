@@ -109,7 +109,11 @@ This game is WebGPU (HOUSE-RULES 0).
     buffers 463 MB against 388; the one-file page 186 MB against 173; the world built behind the sand table in 37.1 s
     against 35.3 (`tools/worldBehind.mjs`).
     The profiling mission on its own table is unchanged (median 6.4 ms, p95 8.9 at 1080p, as main's 6.4 and 8.7; 6.6
-    and 9.3 at 1440p). @TRIAL@ **Not measured:** the laptop.
+    and 9.3 at 1440p). A trial of the same battle laid on the big table (the mission's file given the table's name for
+    the run, not committed): median 6.3 ms, p95 8.6 and 8.7 at 1080p (two runs), 6.6 and 9.4 at 1440p, 5.9 and 8.0 at
+    preset 2 (the once-drawn shadows); one earlier 1080p run had frames of up to 1.2 s, not seen again in three runs
+    after it (the shared machine, or a first load: watch for it when the first mission is on the table). **Not
+    measured:** the laptop.
   - **Still open.** `houses.json` (the paratroopers' places) is the area's one list, its places named by their index
     (`h<k>`): adding the new table's houses renames every old mission's places and gives them places off their table,
     so it is not rebuilt here (Gameplay: places by table, as `structures.json`, then `tools/bake/houses.ts`). The camp at
