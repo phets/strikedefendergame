@@ -255,7 +255,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       for (const [, s] of sites) {
         const [lu, lv] = slide.labels[s.k] ?? [0.5, 0.5], ly = TABLE.top + L.hingeY - 0.03, k = (projector.lens.y - TABLE.top) / (projector.lens.y - ly);
         const sx = f.x + (lu - 0.5) * 2 * f.hx, sz = f.z + (lv - 0.5) * 2 * f.hz;
-        v.set(f.x + (sx - f.x) / k, ly, f.z + (sz - f.z) / k);
+        v.set(projector.lens.x + (sx - projector.lens.x) / k, ly, projector.lens.z + (sz - projector.lens.z) / k);
         s.hit.position.copy(v.applyMatrix4(table.matrix.clone().invert()));
       }
       return slide;

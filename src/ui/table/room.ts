@@ -83,10 +83,11 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   const fill = new THREE.HemisphereLight(BOUNCE.sky, BOUNCE.ground, BOUNCE.power);
   const lamp = new THREE.SpotLight(0xffffff, LENS.power, 0, 0.9, 0, 0);
   lamp.castShadow = shadows; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -0.0006; lamp.shadow.camera.near = 1.2; lamp.shadow.camera.far = LENS.up + 1;
-  lamp.position.set(0, TABLE.top + LENS.up, 0);
   scene.add(fill, lamp, lamp.target);
   const projector = createProjector(lamp, TABLE.top), motes = createTableMotes(scene, TABLE.top);
   const L = zargesLayout(0, TABLE.reliefZ), frames = framesOf(L);
+  // (The lens over the middle between the two frames, where it stays: projector.ts aim.)
+  projector.aim(new THREE.Vector3(0, TABLE.top + LENS.up, (frames.title.z + frames.chooser.z) / 2), [frames.title, frames.chooser], ZARGES.baseH + ZARGES.lidH);
   projector.frame(frames.title); motes.frame(frames.title);
   const zarges = await loadZarges(L, TABLE.top);
   scene.add(zarges.group);
