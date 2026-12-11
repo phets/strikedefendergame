@@ -135,6 +135,14 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     return { face, origin, box, mesh, arrays, index, vertices: 0, indices: 0, dead: 0, entries: [] };
   };
 
+  // A face's batch made now, one triangle folded to nothing and hidden, for the warm-up to draw (its colour and shadow
+  // pipelines on the batches' own attributes): the batches themselves are made by the first pile settled, and their
+  // shaders were built in the battle then, 40 to 60 ms frames on the 3070 (profile-1 at 35.7 s). Never shown after.
+  // (In a group of their own, beside the batches': the batches' group holds only the batches.)
+  const warm = new THREE.Group();
+  warm.name = 'settled warm-up';
+  for (const f of FACES) { const w = batchOf(f, new THREE.Vector3(), 3, 3); w.mesh.name = `settled warm ${f}`; w.mesh.geometry.setDrawRange(0, 3); warm.add(w.mesh); }
+
   /** Cell `cx`, `cz`'s batches, a face's each, made together in the bakes' own order (house, core, inside): where a
    * face and an inside lie on each other the same one is drawn last, as it was. */
   const cellOf = (cx: number, cz: number) => {
@@ -180,6 +188,8 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
 
   return {
     group,
+    /** The faces' warm-up meshes (hidden, folded away), for the world's warm-up: added beside `group`. */
+    warm,
     /** Settled mesh `m` (on face `face`, its pile's paint in userData.paint, `key` its pile when it has none) put in
      * line to be copied into its face's batch (update, under BUDGET), drawn on its own till then. */
     add(m: THREE.Mesh, face: Face, key: object): void {

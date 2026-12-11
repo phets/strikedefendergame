@@ -74,7 +74,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
   // each pile on its own, as before, to compare.)
   const batch = look.textures && look.paint && !OFF.has('batch') ? createSettledBatch(look.textures, !OFF.has('shadow')) : null;
   let batched = new WeakSet<Piece>();
-  if (batch) group.add(batch.group);
+  if (batch) group.add(batch.group, batch.warm);
   const faceOf = (m: THREE.Mesh): Face | null => (m.material === look.paint?.material ? 'house' : m.material === look.core ? 'core' : m.material === look.inside ? 'inside' : null);
   /** Down `down`'s settled pieces not yet in the batch put in it (their meshes on the batch's faces). */
   const batchSettled = (down: Down) => {
