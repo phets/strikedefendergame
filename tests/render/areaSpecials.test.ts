@@ -14,7 +14,11 @@ describe('the area specials', () => {
     expect(AREA_SPECIALS['patch-brocken']!.summit).toEqual({ file: 'landmarks/brocken.glb', stone: { x: 1763.1, y: 2126.2 } });
     expect(AREA_SPECIALS['patch-andreasberg']!.landmarks).toEqual({ file: 'landmarks/andreasberg_church.glb', root: 'martinikirche', origin: { x: -4875.11, y: -7848.07 } });
     expect(Object.keys(AREA_SPECIALS).filter(k => AREA_SPECIALS[k]!.summit)).toEqual(['patch-brocken']);
-    expect(Object.keys(AREA_SPECIALS).filter(k => AREA_SPECIALS[k]!.landmarks)).toEqual(['patch-andreasberg']);
+    expect(Object.keys(AREA_SPECIALS).filter(k => AREA_SPECIALS[k]!.landmarks)).toEqual(['patch-geisa-wide', 'patch-andreasberg']);
+    // (The big Geisa table: Observation Post Alpha's camp and its stretch of the border.)
+    expect(AREA_SPECIALS['patch-geisa-wide']!.landmarks).toEqual({ file: 'landmarks/op_alpha.glb', root: 'op_alpha', origin: { x: -540, y: -3430 } });
+    expect(AREA_SPECIALS['patch-geisa-wide']!.border).toMatch(/geisa_course/);
+    expect(Object.keys(AREA_SPECIALS).filter(k => AREA_SPECIALS[k]!.border)).toEqual(['patch-geisa-wide']);
   });
   it('keeps the landmarks\' bakes and Geisa\'s town', () => {
     const brocken = Object.fromEntries(['station', 'post', 'weather', 'moschee', 'wolkenhaeuschen', 'oldtower', 'newtower', 'hvamast', 'gru'].map(n => [`summit:${n}`, `brocken-${n}`]));

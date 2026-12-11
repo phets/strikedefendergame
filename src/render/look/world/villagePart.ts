@@ -25,6 +25,7 @@ import { createLandmarkFalls, landmarksOver, type Fallable, type LandmarkFalls }
 import { landmarkBakes } from '../../destruction/landmarkBakes';
 import { KIT } from '../../destruction/ruinPlan';
 import { hedgesInPieces } from '../../houses/gardens';
+import { borderGround, borderPlaces, controlStrip, loadBorderCourse } from '../../props/borderCourse';
 import type { LoosePuff } from '../../units/smoke';
 import { bytesOf } from './patchData';
 import type { WorldPart } from './worldPart';
@@ -213,9 +214,15 @@ export const villagePart: WorldPart = {
         roadAt: roadEdge, houseAt: (x, y) => eb[cell(x, y) + 3]! / 10 - 12.8, plotAt: (x, y) => pb[cell(x, y)]!, roads,
         hedges: hedgeRuns(hedgeBin), drives,
       }), s.step);
-      props = propsLayer(plan, PROPS_DIR, bilinear);
+      // (A table's border, areaSpecials.ts `border`: the kit's pieces with the props, the farm's props kept off its
+      // ground, and its control strip; left out with a warning if its course does not load.)
+      const course = own?.border ? await loadBorderCourse(own.border) : null;
+      const onBorder = course ? borderGround(course, course.strip.width / 2 + 6) : null;
+      const all = course ? [...plan.filter(q => !onBorder!(q.x, q.y)), ...borderPlaces(course)] : plan;
+      if (course) scene.add(controlStrip(course, bilinear));
+      props = propsLayer(all, PROPS_DIR, bilinear);
       scene.add(props.group);
-      Object.assign(info, { props: plan.length });
+      Object.assign(info, { props: all.length });
     }
     scene.add(collapses.group);
     // (The bakes loaded and their warm-up stood in the scene before the build ends, so the view's warm-up behind the table

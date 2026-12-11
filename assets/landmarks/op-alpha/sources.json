@@ -1,0 +1,14 @@
+{
+ "about": "What the strike game's Observation Post Alpha of 1985 (a video game asset) is made from. Reference only: no file below is in the repository; the photos are kept in the side-session notes (gameplay/geisa-campaign/op-alpha/refs) with their licences.",
+ "made": "assets/landmarks/op-alpha/tools/paint_camp.py and build_camp.py: drawn and built here, no download",
+ "footprints": {"what": "the camp's buildings, the tower's and the guardhouse's outlines, their names and refs (Barrack A 7700, B 7701, C 7705), the tower's height (15 m) and year (1985)", "from": "OpenStreetMap ways 121544873, 121544874, 121544876, 135260820, 135260823, 135260825, 220875078, 1453735873, 1453735874 (c) OpenStreetMap contributors, ODbL 1.0; the area package's buildings.json carries the same outlines"},
+ "history": [
+  {"what": "the post's towers (wood 1968, steel 1982, concrete 1985), the barracks replaced by solid buildings in the 1970s, the 11th ACR from 1972, about 40 soldiers in normal times", "from": "Wikipedia, 'Observation Post Alpha' (en) and 'Point Alpha' (de)"}
+ ],
+ "photos": [
+  {"file": "PointAlpha-Compound.jpg", "what": "the barracks and the vehicle hall", "by": "Wo st 01", "licence": "CC BY-SA 3.0 de", "url": "https://commons.wikimedia.org/wiki/File:PointAlpha-Compound.jpg"},
+  {"file": "US-Wachturm_PA.JPG", "what": "the 1985 concrete observation tower: columns, cabin, deck, roof, stairs", "by": "Michael Sander", "licence": "CC BY-SA 3.0", "url": "https://commons.wikimedia.org/wiki/File:US-Wachturm_PA.JPG"},
+  {"file": "Point_Alpha_Beobachtungsturm.jpg", "what": "the observation tower", "by": "Marius.auth", "licence": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:Point_Alpha_Beobachtungsturm.jpg"},
+  {"file": "Point-Alpha-Turm-West-und-Ost.jpg", "what": "the US tower, the border strip, the patrol road and the GDR's square tower", "by": "Wo st 01", "licence": "CC BY-SA 3.0 de", "url": "https://commons.wikimedia.org/wiki/File:Point-Alpha-Turm-West-und-Ost.jpg"}
+ ]
+}
