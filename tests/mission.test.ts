@@ -129,9 +129,11 @@ describe('the data', () => {
     }
   });
 
-  it('takes its building places for paratroopers from its area, near its own routes (the owner, 2026-11-28)', () => {
+  it('takes its building places for paratroopers from its table, near its own routes (the owner, 2026-11-28)', () => {
     for (const m of Object.values(MISSIONS)) {
-      const area = CHAPTER_OF[m.id]?.area ?? 'pointalpha-1985', places = (JSON.parse(readFileSync(`areas/${area}/houses.json`, 'utf8')) as { places: [number, number, number][] }).places;
+      // (A table baked on its own has its own places; every other shares its area's list: tools/bake/houses.ts.)
+      const c = CHAPTER_OF[m.id], area = c?.area ?? 'pointalpha-1985', file = JSON.parse(readFileSync(`areas/${area}/houses.json`, 'utf8')) as { places: [number, number, number][]; tables?: Record<string, { places: [number, number, number][] }> };
+      const places = file.tables?.[m.patch ?? c?.patch ?? '']?.places ?? file.places;
       const { balance: b, battle: s } = startMission(graph(area), B, m, undefined, places);
       // Enough houses near its roads to drop on (more than 20, or the mission's own least, with its reason), every one
       // a building of the area within reach of a route.

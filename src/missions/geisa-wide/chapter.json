@@ -1,0 +1,16 @@
+{
+  "id": "geisa-wide",
+  "name": "GEISA",
+  "area": "pointalpha-1985",
+  "patch": "patch-geisa-wide",
+  "year": 1985,
+  "missions": [
+    "geisa-hold"
+  ],
+  "pay": {
+    "win": 0,
+    "star": 0,
+    "killShare": 0,
+    "unspentShare": 0
+  }
+}
