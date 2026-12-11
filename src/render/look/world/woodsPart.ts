@@ -30,10 +30,9 @@ export const woodsPart: WorldPart = {
   stage: s => (s.area || s.trees ? 'trees' : null),
   async build({ renderer, s, p, urls, grid, groundAt, scene, sun, play, hullFrom, parts, info, world }) {
     if (s.area) {
-      const patchBox = { x0: p.box.x0, y0: p.box.y0, w: p.box.size, h: p.box.size };
       // (The roads' cut corridors through the woods: no tree within a road's half width and 4 m of it, roadClear.ts.)
       const lanes = (await jsonOf<{ roads: { pts: [number, number][]; width?: number }[] }>(urls.network)).roads;
-      const t = await paced(areaTreesInPieces(grid, play, new Float32Array((await bytesOf(urls.trees)).buffer), patchBox, 1.5, await paced(roadClearanceInPieces(lanes, 4), s.step)), s.step);
+      const t = await paced(areaTreesInPieces(grid, play, new Float32Array((await bytesOf(urls.trees)).buffer), p.box, 1.5, await paced(roadClearanceInPieces(lanes, 4), s.step)), s.step);
       // (The woods lit by the slopes they stand on, the area's grid: slopeShade.ts.)
       await paced(useSlopeShadeInPieces(grid), s.step);
       // (The woods and their ground scorched by the battle's bursts, the picture only: scorch.ts.)

@@ -17,7 +17,7 @@ export interface PropPlace { kit: 'farm' | 'village' | 'garden'; piece: string; 
  * its roads (points and width, m). */
 export interface PropSite {
   houses: readonly { index: number; ring: ArrayLike<number>; isBarn: boolean }[];
-  fields: { x0: number; y0: number; step: number; n: number; cells: Uint8Array; list: readonly (readonly number[])[]; edgeUnit: number };
+  fields: { x0: number; y0: number; step: number; n: number; ny?: number; cells: Uint8Array; list: readonly (readonly number[])[]; edgeUnit: number };
   roadAt(x: number, y: number): number;
   houseAt(x: number, y: number): number;
   plotAt(x: number, y: number): number;

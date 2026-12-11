@@ -40,22 +40,22 @@ function drawBake(renderer: THREE.WebGPURenderer, bake: GroundBake): void {
 
 /** The plain ground's bake of `ground` (its `full` material's colour before the scorch) over patch `p`, not yet drawn. */
 function groundBake(ground: THREE.Mesh, full: THREE.MeshStandardNodeMaterial, p: PatchFile): GroundBake {
-  const { x0, y0, size } = p.box, target = new THREE.RenderTarget(GROUND_BAKE, GROUND_BAKE, { type: THREE.HalfFloatType });
+  const { x0, y0, w, h } = p.box, target = new THREE.RenderTarget(GROUND_BAKE, GROUND_BAKE, { type: THREE.HalfFloatType });
   target.texture.generateMipmaps = true;
   target.texture.minFilter = THREE.LinearMipmapLinearFilter;
   const flat = new THREE.MeshBasicNodeMaterial();
   const colour = groundColourOf.get(full);
   flat.colorNode = colour?.base ?? full.colorNode;
-  const scene = new THREE.Scene(), mesh = new THREE.Mesh(ground.geometry, flat), camera = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, -10000, 10000);
+  const scene = new THREE.Scene(), mesh = new THREE.Mesh(ground.geometry, flat), camera = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, -10000, 10000);
   scene.add(mesh);
   // Straight down over the patch's middle, north up the picture.
-  camera.position.set(x0 + size / 2, 5000, -(y0 + size / 2));
+  camera.position.set(x0 + w / 2, 5000, -(y0 + h / 2));
   camera.up.set(0, 0, -1);
-  camera.lookAt(x0 + size / 2, 0, -(y0 + size / 2));
+  camera.lookAt(x0 + w / 2, 0, -(y0 + h / 2));
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
   // (A WebGPU render target's rows run from its top, the picture's north edge: north is v = 0. Read the other way the
   // ground came out mirrored north to south, fields and yards where they are not; seen as washed crops, pale blocks.)
-  const baked = texture(target.texture, vec2(positionWorld.x.sub(x0).div(size), float(1).sub(positionWorld.z.negate().sub(y0).div(size)))).rgb;
+  const baked = texture(target.texture, vec2(positionWorld.x.sub(x0).div(w), float(1).sub(positionWorld.z.negate().sub(y0).div(h)))).rgb;
   material.colorNode = colour ? baked.mul(colour.burnt) : baked;
   return { scene, camera, target, material, nearFar: nearFarMaterial(full, material.colorNode) };
 }

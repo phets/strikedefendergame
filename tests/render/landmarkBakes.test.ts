@@ -41,7 +41,7 @@ describe('landmarks over the buildings the village leaves out', () => {
     // (Three buildings: 0 a house the village draws, 1 under the church (left out), 2 far from any landmark.)
     const square = (x: number, y: number) => [x - 5, y - 5, x + 5, y - 5, x + 5, y + 5, x - 5, y + 5];
     const ring = new Float32Array([...square(0, 0), ...square(100, 0), ...square(900, 900)]);
-    const over = landmarksOver([0, 4, 8, 12], ring, new Set([0]), [{ name: 'church', x: 102, y: 3 }], { x0: -50, y0: -50, size: 1000 });
+    const over = landmarksOver([0, 4, 8, 12], ring, new Set([0]), [{ name: 'church', x: 102, y: 3 }], { x0: -50, y0: -50, w: 1000, h: 1000 });
     expect([...over]).toEqual([[1, 'church']]);
     // (The battle's fallen names building 1 at 12 s: the church falls then, its standing model gone once its time comes.)
     const church = new THREE.Group();

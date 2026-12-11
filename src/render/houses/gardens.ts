@@ -26,7 +26,7 @@ const cellHash = (x: F, y: F): F => fract(sin(x.mul(127.1).add(y.mul(311.7))).mu
 
 /** The plots' texture (nearest: a plot's use and hash are a cell's; its distances are filtered by hand: plotAt) and its
  * grid. */
-export interface PlotTextures { cells: THREE.DataTexture; n: number; step: number }
+export interface PlotTextures { cells: THREE.DataTexture; nx: number; ny: number; step: number }
 
 /** How deep an old-town yard reaches from its house, m (tools/bake/plots.ts YARD_DEPTH). */
 const YARD_DEPTH = 8;
@@ -44,17 +44,17 @@ const A = {
 
 /** The plots' texture from plots.bin. */
 export function plotTextures(p: PatchFile, bytes: Uint8Array): PlotTextures {
-  const n = p.weights.n, t = new THREE.DataTexture(bytes, n, n, THREE.RGBAFormat);
+  const { nx, ny } = p.weights, t = new THREE.DataTexture(bytes, nx, ny, THREE.RGBAFormat);
   t.magFilter = t.minFilter = THREE.NearestFilter;
   t.needsUpdate = true;
-  return { cells: t, n, step: p.weights.step };
+  return { cells: t, nx, ny, step: p.weights.step };
 }
 
 /** The plot at (`east`, `north`): its use (0 none, 1 lawn, 2 yard, 3 beds, 4 orchard), hash (0..1) and distance to
  * its edge, m. The lookup is warped by noise (1.7 m over about 3 m) so a plot's 2 m cells do not stair its edges. */
 export function plotAt(t: PlotTextures, p: PatchFile, east: F, north: F): { use: THREE.Node<'int'>; hash: F; edge: F } {
   const n = mx_noise_float(vec3(east.div(3.2), north.div(3.2), 71)), w = vec2(n, mx_noise_float(vec3(east.div(3.2), north.div(3.2), 73))).mul(1.7);
-  const cx = int(clamp(east.add(w.x).sub(p.box.x0).div(t.step).round(), 0, t.n - 1)), cy = int(clamp(north.add(w.y).sub(p.box.y0).div(t.step).round(), 0, t.n - 1));
+  const cx = int(clamp(east.add(w.x).sub(p.box.x0).div(t.step).round(), 0, t.nx - 1)), cy = int(clamp(north.add(w.y).sub(p.box.y0).div(t.step).round(), 0, t.ny - 1));
   const c = textureLoad(t.cells, ivec2(cx, cy));
   return { use: int(c.r.mul(255).round()), hash: c.g, edge: c.b.mul(25.5) };
 }

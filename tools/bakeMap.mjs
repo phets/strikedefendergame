@@ -30,7 +30,7 @@ const areaConfig = existsSync(`tools/bake/areas/${chapterFile.area}.json`) ? JSO
 chapterFile.map ??= areaConfig.map;
 const isGeisa = NAME === 'geisa', WIDTH_M = chapterFile.map?.width ?? 4800;
 const W = 1172, H = 570, M_PER_UNIT = WIDTH_M / W;
-const [cx, cy] = chapterFile.map?.at ?? (isGeisa ? [patch.x0 + patch.size / 2 - 200, patch.y0 + patch.size / 2 + 46] : [patch.x0 + patch.size / 2, patch.y0 + patch.size / 2]);
+const [cx, cy] = chapterFile.map?.at ?? (isGeisa ? [patch.x0 + patch.size / 2 - 200, patch.y0 + patch.size / 2 + 46] : [patch.x0 + (patch.w ?? patch.size) / 2, patch.y0 + (patch.h ?? patch.size) / 2]);
 const x0 = cx - (W * M_PER_UNIT) / 2, y1 = cy + (H * M_PER_UNIT) / 2;
 /** A place of the area (m east, m north) on the drawing. */
 const at = (x, y) => [Math.round((x - x0) / M_PER_UNIT), Math.round((y1 - y) / M_PER_UNIT)];
