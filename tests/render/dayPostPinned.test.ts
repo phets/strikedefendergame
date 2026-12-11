@@ -1,8 +1,10 @@
 /**
  * The day's post chain pinned (a video game; src/render/look/postChain.ts dayPost): each configuration's last pass
  * walked node by node (its kind, and a uniform's or a constant's value) and summed to one number, the numbers as they
- * were on main d3696b39 before the chain was taken out of daylight.ts. A refactor that keeps every node keeps them; a
- * changed node, value or order changes one.
+ * were on main d3696b39 before the chain was taken out of daylight.ts, pinned again for three r187 (its own nodes
+ * changed under the same chain: no VarNode round its TSL functions' values, TSL's operands widened to a common type,
+ * the SSR node's mirrorBias default 0.5 to 0, unread with SSR not stochastic). A refactor that keeps every node keeps
+ * them; a changed node, value or order changes one.
  *
  * @module
  */
@@ -62,6 +64,6 @@ describe('the day post chain, pinned', () => {
       post.setMood(1, 0.5, 1, 0.25);
       sums.push(fnv(walk(post.output.node)));
     }
-    expect(sums.join(' ')).toBe('5e9f12ec f4b5e0c6 c9c0b62f a8e7669d 8acec3eb e8375697 88f3faa0 bacbdb9a e72d2b57 e3308f80 d44dbe56 ff0b5026');
+    expect(sums.join(' ')).toBe('2bb9f17d 53568f3c ab986e1d 5a782c21 69f87d79 e71bc3df c784940e 15013aec 2e3c8115 a7c200a0 35d0896a 4fc49432');
   });
 });

@@ -9,6 +9,7 @@
  */
 import { loadGraphics } from '../render/core/graphicsSettings';
 import * as THREE from 'three/webgpu';
+import { serialCompile } from '../render/core/serialCompile';
 
 /** The page's canvas (on the page, behind every screen's panels) and its renderer, initialised. */
 export interface Gpu { readonly canvas: HTMLCanvasElement; readonly renderer: THREE.WebGPURenderer }
@@ -50,6 +51,8 @@ export function pageGpu(options: { timestamps?: boolean } = {}): Promise<Gpu> {
     renderer.setSize(innerWidth, innerHeight, false);
     await renderer.init();
     if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('WebGPU is required');
+    // (Its compiles one at a time: r187's yield inside compileAsync, serialCompile.ts.)
+    serialCompile(renderer);
     // The device's counts, for the checks' memory over several trips (tools/smokeOwner.mjs).
     (window as { __pageGpu?: { memory(): object } }).__pageGpu = { memory: () => ({ ...renderer.info.memory }) };
     return { canvas, renderer };
