@@ -239,9 +239,26 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - **`front-hold`** (`?mission=front-hold`, `src/missions/front/hold.json`): on the fields east of Geisa, the strip
     of front-1 cut to 400 m and four stretches, the track through its middle; 18 vehicles parked in three ranks of six from 75 m
     behind the strip's far edge (the strip's own `won` 110, so our line stops 110 m short of that edge), six columns of three from 0:40, one every 75 s. Left alone it is lost near 5:30;
-    held, it is won between about 7:30 and 9:30 (a rules-only stand-in, not play). Its win star shows THE LINE and
+    held, it is won between about 7:30 and 9:30 (a rules-only stand-in, not play). Since the objective rule it holds
+    its start (`objective` `{ hold: "start" }`), with red's line 3/4/3/3 and our platoons every 90 s: left alone lost
+    at 3:05 to 5:16, one kill every 20 s won at 8:14 to 8:44. Its win star shows THE LINE and
     no figure. **Trap:** the park is a target worth a call (a heavy battery along a rank takes about four of it at
     30 m apart; at 14 m it took ten and won the mission by 3:50): how far apart it parks is the hold's main number.
+- **The objective** (the owner, 2026-12-11: "friendly units should move according to the objective";
+  `src/rules/frontObjective.ts`): a front's `objective`, one for the whole front or one a stretch, is `push` (the
+  default) or `{ hold: <m> | "start" | "border" }`.
+  - A holding stretch's line never goes past its hold line (`holds`, worked out at the start in `frontOnGround`); it
+    falls back when pushed and comes back up to it. `border` reads the area's `border.json` (the line the fence
+    follows, now `Area.border`): the furthest line with every point half `fire.range` or more from it.
+  - Its tanks dig in: their band ends at the line (`frontBound.ts digOf`), and our ways never enter cells past a hold
+    line (`FrontGround.held`); our platoons keep to their road past a house no further than the hold line.
+  - An advance is won when every pushing stretch stands at its far edge (`pushingOf`); a hold's stand is measured from
+    `startOf` (the start, no further on than the hold line). Platoons treat a hold line as a far edge; red's columns
+    feed pushing stretches while one is open; the straightening never waits for a holding neighbour; a holding
+    stretch is never a counter column's shoulder.
+  - Missions: BORDER `{ hold: "border" }` (its strip 100 m further back and 120 m across, so Point Alpha's stretch
+    has room), ULSTER push 0-3 and hold 4, SOUTH BRIDGE push 0-2 and hold 3-4, EAST QUARTER `push`, front-hold
+    `{ hold: "start" }`. Test: `tests/frontObjective.test.ts`.
 - **The river** (the Geisa campaign plan's G7 and G10; `src/rules/frontRiver.ts`): the area's rivers (`Area.rivers`,
   water.json's lines of kind `river`: the Ulster, not its streams) stop the front's tanks and lines.
   - **The ground:** the river's cells are water (no place, no way); a bridge's cells (a road of the network flagged

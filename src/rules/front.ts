@@ -74,7 +74,11 @@
  *   enemy's ground. His columns marked `flank` come in by it and stand round the end of our line there, counted on
  *   the edge stretch and firing into its side; the edge stretch pushed back exposes the next (the line's shape), so
  *   the line is rolled up from that side. His own group on the edge stretch is never cut off on that side.
- * - **The end:** won when every stretch is at the far edge (`isFrontWon`; a hold: `isHoldWon`); the enemy's tanks on a stretch pushed
+ * - **The objective** (src/rules/frontObjective.ts; a mission's `front.objective`): each stretch pushes, or holds a
+ *   line it never goes past (a number, its start, or the area's border less half our tanks' reach); a holding
+ *   stretch falls back when pushed and comes back up to its hold line, its tanks dug in at it. The straightening
+ *   never waits for a holding neighbour.
+ * - **The end:** won when every pushing stretch is at the far edge (`isFrontWon`; a hold: `isHoldWon`); the enemy's tanks on a stretch pushed
  *   back onto our edge wear the position's hold as if inside it (`frontInside`).
  *
  * No dice: the front never draws from the battle's rng; every tie has its order. Pure.
@@ -94,13 +98,14 @@ import type { Balance } from './spec';
 import type { Battle, Vehicle } from './state';
 import { LAND } from '../area/area';
 import { joinFront, sendPlatoon } from './frontArrive';
-import { boundTanks, standAt } from './frontBound';
+import { boundTanks, digOf, standAt } from './frontBound';
 import { clearTaken, spotGroundOf } from './frontSpots';
 import { aimStretches, fireFront } from './frontFire';
 import { meetingOf, stepMeeting } from './frontMeet';
 import { atRiver, isOnBank, topOf } from './frontRiver';
 import { isOpenSide } from './frontFlank';
 import { isHoldWon, watchHold } from './frontReserve';
+import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
 import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
 // (The tests read these two from here, as before the rules were split.)
@@ -175,13 +180,13 @@ function firstShot(f: FrontSpec, k: number, j: number, each: number, isOurs: boo
  * in its park (src/rules/frontReserve.ts). `seed` is the battle's. */
 export function newFront(b: Balance, routes: readonly Route[], seed = 0): { front: FrontState; theirs: Vehicle[] } {
   const f = b.front!, q = frameOf(f), on = spotGroundOf(b, f, routes);
-  const front: FrontState = { seed, line: Array.from({ length: f.stretches }, (_, k) => onStretch(f.ours.at, k)), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [], ...(f.meeting ? { isForming: true as const } : {}), ...(f.reserve ? { reserve: [...f.reserve.mix] } : {}) };
+  const front: FrontState = { seed, line: Array.from({ length: f.stretches }, (_, k) => startOf(f, k)), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [], ...(f.meeting ? { isForming: true as const } : {}), ...(f.reserve ? { reserve: [...f.reserve.mix] } : {}) };
   const theirs: Vehicle[] = [], along = routes[0]?.length ?? 0, back = q.heading + Math.PI;
   clearTaken();
   for (let k = 0; k < f.stretches; k++) {
     const at = front.line[k]!, ours = isWaterAt(f, k, at) ? 0 : onStretch(f.ours.each, k);
     for (let j = 0; j < ours; j++) {
-      const id = `o${k}-${j}`, { depth, across } = standAt(on, seed, id, k, j, ours, at, true), p = pointOf(f, depth, across);
+      const id = `o${k}-${j}`, { depth, across } = standAt(on, seed, id, k, j, ours, at - digOf(f, k), true), p = pointOf(f, depth, across);
       front.ours.push({ id, x: p.x, y: p.y, heading: q.heading, hp: b.types[f.ours.type]?.hp ?? 100, reloadAt: firstShot(f, k, j, ours, true), stretch: k, across, depth, behind: 0, isMoving: false, hurtByOwn: false });
     }
   }
@@ -290,7 +295,8 @@ function countTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
 /** How stretch `k` of `n` stands beside its neighbours, from the lines before this step's moves: `ahead`, how far its
  * line is past the further forward of them, m (under 0: behind one); `flanked` and `closed`, on how many sides our
  * tanks on the neighbour stretch stand `flank` m, and `gap` m (level with the enemy's own line), past its line;
- * `sides`, how many neighbours it has; `beside`, the furthest forward it may stand without passing a neighbour's
+ * `sides`, how many neighbours it has (`ahead` reads only those that may come up: a pushing stretch never waits
+ * for a holding one, src/rules/frontObjective.ts); `beside`, the furthest forward it may stand without passing a neighbour's
  * enemy tanks (their own line; Infinity with none; never those across the river from a neighbour whose line of ours
  * stands on its bank with no way on, src/rules/frontRiver.ts isOnBank: where the river bends, a stretch whose bank lies
  * further on still reaches it). A neighbour closed by water beside this stretch's line is no
@@ -304,7 +310,7 @@ function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof B
     if (j < 0 || j >= n || isWaterAt(f, j, was)) continue;
     const lead = was - WAS[j]!;
     BESIDE.sides++;
-    BESIDE.ahead = Math.min(BESIDE.ahead, lead);
+    if (!isHolding(f, j) || isHolding(f, k)) BESIDE.ahead = Math.min(BESIDE.ahead, lead);
     if (OURS[j]! > 0 && -lead >= flank) BESIDE.flanked++;
     if (OURS[j]! > 0 && -lead >= gap - LEVEL_M) BESIDE.closed++;
     if (THEIRS_ON[j]! > 0 && !isOnBank(f, j, WAS)) BESIDE.beside = Math.min(BESIDE.beside, WAS[j]! + gap);
@@ -341,13 +347,15 @@ function moveFront(f: FrontSpec, front: FrontState): void {
     else {
       speed = Math.max(-most, Math.min(most, (ours - theirs) * f.move.step));
       // The line straightens: ahead of all its neighbours it waits, behind one it hurries.
-      if (speed > 0 && at.sides && at.ahead >= shape.wait) speed = 0;
+      if (speed > 0 && at.ahead !== Infinity && at.ahead >= shape.wait) speed = 0;
       else if (speed > 0 && at.ahead <= -shape.behind) speed = Math.min(most, speed * shape.hurry);
     }
     // The enemy with ours on two sides falls back; cut off, it gives up (giveUp).
     if (THEIRS_ON[k]! > 0 && at.flanked && at.flanked + (ours ? 1 : 0) >= 2) speed = Math.max(speed, most * shape.back);
     CUT[k] = THEIRS_ON[k]! > 0 && at.sides > 0 && at.closed === at.sides && !at.open;
-    const land = f.land?.[k]?.[Math.floor(was / LAND_STEP_M)], next = atRiver(f, k, was, Math.max(0, was + speed * (land === LAND.forest ? f.move.forest : 1) * STEP), WAS);
+    const land = f.land?.[k]?.[Math.floor(was / LAND_STEP_M)], moved = atRiver(f, k, was, Math.max(0, was + speed * (land === LAND.forest ? f.move.forest : 1) * STEP), WAS);
+    // (A holding stretch never past its hold line: src/rules/frontObjective.ts.)
+    const next = Math.min(moved, Math.max(was, holdOf(f, k)));
     front.flow[k] = next > was + 1e-9 ? 1 : next < was - 1e-9 ? -1 : 0;
     front.line[k] = next;
   }
@@ -404,23 +412,25 @@ export function frontInside(s: Battle): number {
   return n;
 }
 
-/** Whether the front mission is won: all the ground is ours, every stretch at the far edge (within the front's
- * `won` m of it); in a mission in acts, never before its last act; a hold (a front with the enemy's reserve and no
+/** Whether the front mission is won: every pushing stretch at the far edge (within the front's `won` m of it; the
+ * holding ones need not be: src/rules/frontObjective.ts), and at least one pushes; in a mission in acts, never before its last act; a hold (a front with the enemy's reserve and no
  * acts), once the reserve is spent and our line still stands (src/rules/frontReserve.ts). False in a battle without
  * a front. */
 export function isFrontWon(s: Battle): boolean {
   const f = s.cfg.front, front = s.front;
   if (!f || !front || front.isForming || (f.acts && (front.act ?? 0) < f.acts.length - 1)) return false;
-  return f.reserve && !f.acts ? isHoldWon(s) : stretchesWon(s) === front.line.length;
+  if (f.reserve && !f.acts) return isHoldWon(s);
+  const pushing = pushingOf(f);
+  return pushing > 0 && stretchesWon(s) === pushing;
 }
 
-/** How many of the front's stretches stand at their far edge (within the front's `won` m of the strip's; on the
- * river's near bank where that is the stretch's far edge, src/rules/frontRiver.ts topOf): 0 without a front. */
+/** How many of the front's pushing stretches stand at their far edge (within the front's `won` m of the strip's; on
+ * the river's near bank where that is the stretch's far edge, src/rules/frontRiver.ts topOf): 0 without a front. */
 export function stretchesWon(s: Battle): number {
   const f = s.cfg.front, front = s.front;
   if (!f || !front || front.isForming) return 0;
   let n = 0;
-  front.line.forEach((d, k) => { if (d >= topOf(f, k, front.line) - 1e-6) n++; });
+  front.line.forEach((d, k) => { if (!isHolding(f, k) && d >= topOf(f, k, front.line) - 1e-6) n++; });
   return n;
 }
 

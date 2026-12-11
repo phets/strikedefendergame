@@ -92,6 +92,7 @@
         }
       ]
     },
+    "objective": "push",
     "reserve": {
       "mix": [
         "t72",

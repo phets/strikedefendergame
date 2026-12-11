@@ -8,7 +8,8 @@
  *   order, as many as the wave's mix: a column as any other, driving in by its road from the table's edge. With the
  *   list empty no column is sent any more: the reserve is finite.
  * - **Spent:** the list is empty and nobody of the enemy's columns is left on a road.
- * - **A stretch stands** while its line is no more than `hold.slack` m behind where it started and is not going back.
+ * - **A stretch stands** while its line is no more than `hold.slack` m behind where it started (its start no further on
+ *   than its hold line, src/rules/frontObjective.ts) and is not going back.
  * - **Won:** the reserve is spent and every stretch has stood for `hold.stand` s on end since (the attack is broken:
  *   what the enemy has left in his line pushes nobody back). The loss is every front mission's: the enemy on our
  *   edge until the position's hold runs out. Taking all the ground does not win a hold while the reserve remains.
@@ -25,7 +26,8 @@
 import type { Balance } from './spec';
 import type { Battle } from './state';
 import type { FrontState } from './front';
-import { onStretch, type FrontSpec } from './frontFrame';
+import type { FrontSpec } from './frontFrame';
+import { startOf } from './frontObjective';
 
 /** The enemy's reserve in a mission's front: its vehicles' types in the order they come. */
 export interface ReservePlan { mix: string[] }
@@ -60,7 +62,7 @@ export function sendReserve(s: Battle, b: Balance, route: number, count: number,
 export function watchHold(s: Battle, f: FrontSpec, front: FrontState): void {
   if (!f.reserve || s.cfg.front?.acts) return;
   let stands = isReserveSpent(s);
-  for (let k = 0; stands && k < f.stretches; k++) stands = front.flow[k]! >= 0 && front.line[k]! >= onStretch(f.ours.at, k) - f.hold.slack;
+  for (let k = 0; stands && k < f.stretches; k++) stands = front.flow[k]! >= 0 && front.line[k]! >= startOf(f, k) - f.hold.slack;
   if (!stands) delete front.stoodAt;
   else front.stoodAt ??= s.time;
 }

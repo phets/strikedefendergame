@@ -187,12 +187,28 @@ function checkMissionFront(out: Problems, v: unknown): void {
     checkNumber(out, `front.theirs.with[${k}].behind`, row.behind, 0);
   });
   checkReserve(out, f);
+  checkObjective(out, f.objective, n);
   if (f.edge !== undefined && f.edge !== 'river') out.push('front.edge: "river" or absent');
   const flank = checkObject(out, 'front.flank', f.flank, true);
   if (!flank) return;
   checkString(out, 'front.flank.side', flank.side, ['left', 'right']);
   checkNumber(out, 'front.flank.off', flank.off, 0, OFF_MOST_M, true);
   if (f.meeting === true) out.push('front.flank: none in a meeting');
+}
+
+/** Notes the problems of a front's objective (`v`, optional; src/rules/frontObjective.ts ObjectivePlan) on `n`
+ * stretches: `push`, or `{ hold }` with a line (m, 0 or more), `start` or `border`; one for the whole front or one a
+ * stretch. */
+function checkObjective(out: Problems, v: unknown, n: number): void {
+  if (v === undefined) return;
+  const each = Array.isArray(v) ? v : [v], path = (k: number): string => (Array.isArray(v) ? `front.objective[${k}]` : 'front.objective');
+  if (Array.isArray(v) && v.length !== n) out.push(`front.objective: ${v.length} for ${n} stretches`);
+  each.forEach((o, k) => {
+    if (o === 'push') return;
+    const hold = fieldsOf(o)?.hold;
+    if (typeof hold === 'number') checkNumber(out, `${path(k)}.hold`, hold, 0);
+    else if (hold !== 'start' && hold !== 'border') out.push(`${path(k)}: "push" or { "hold": a number, "start" or "border" }`);
+  });
 }
 
 /** Notes a flank column (a wave `flank`, the mission's or an act's) in mission `m` whose front has no open flank

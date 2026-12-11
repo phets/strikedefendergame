@@ -27,6 +27,7 @@ import { keyOf, noise, wayOn, type FrontGround } from './frontGround';
 import { bankOf } from './frontRiver';
 import { flankFacing, flankLanes } from './frontFlank';
 import { clearTaken, findSpots, FOUND, spotGroundOf, takePlace, type Ask, type SpotGround } from './frontSpots';
+import { isHolding } from './frontObjective';
 
 /** A tank of either line as its moves read it: its place (`depth` m along the strip and `across` m across it: where
  * it stands, or where it is bound for while it has a `path`), the places it still passes on its way (x then y, m),
@@ -77,8 +78,13 @@ const LANES = { left: 0, right: 0 };
 const bandOf = (f: FrontSpec): { fwd: number; back: number } => { BAND.fwd = Math.min(f.spots.fwd, f.theirs.gap / 4); BAND.back = f.spots.back; return BAND; };
 const BAND = { fwd: 0, back: 0 };
 
-/** How far along the strip the line of mover `u`'s side stands on stretch `k`, m (its own row: `behind` it). */
-const lineOf = (f: FrontSpec, q: Frame, front: FrontState, k: number, u: Mover, isOurs: boolean): number => (isOurs ? front.line[k]! - (u.behind ?? 0) : theirDepth(f, q, front, k, u.behind ?? 0));
+/** How far our tanks' places on stretch `k` lie behind its line, m: a holding stretch's band ends at its line (the
+ * band's forward part, src/rules/frontObjective.ts: its tanks dig in at the line rather than drift past it); 0 else. */
+export const digOf = (f: FrontSpec, k: number): number => (isHolding(f, k) ? Math.min(f.spots.fwd, f.theirs.gap / 4) : 0);
+
+/** How far along the strip the line of mover `u`'s side stands on stretch `k`, m (its own row: `behind` it; our
+ * holding stretch's band drawn back to end at its line, digOf). */
+const lineOf = (f: FrontSpec, q: Frame, front: FrontState, k: number, u: Mover, isOurs: boolean): number => (isOurs ? front.line[k]! - (u.behind ?? 0) - digOf(f, k) : theirDepth(f, q, front, k, u.behind ?? 0));
 
 /** The places taken round stretch `k` by the running tanks of one side but `self` (src/rules/frontSpots.ts TAKEN):
  * those of the stretch and the two beside it. */
@@ -90,15 +96,16 @@ function takeAll(s: Battle, f: FrontSpec, q: Frame, front: FrontState, k: number
 
 /** The way a tank drives from `from` to `to` on ground `g` (src/rules/frontGround.ts wayOn), or, when the river lies between and no way is
  * found round, over a bridge of the ground: to the bridge's near end, across, and on from its far end; of several
- * bridges, the one that makes the shortest way as the crow flies. Null when there is no way at all. */
-function wayOver(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wander: number): number[] | null {
-  const way = wayOn(g, f, from, to, key, wander);
+ * bridges, the one that makes the shortest way as the crow flies; one of ours (`isOurs`) never past a hold line.
+ * Null when there is no way at all. */
+function wayOver(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wander: number, isOurs: boolean): number[] | null {
+  const way = wayOn(g, f, from, to, key, wander, isOurs);
   if (way || !g.bridges || !g.rivers || bankOf(g.rivers, from.x, from.y) === bankOf(g.rivers, to.x, to.y)) return way;
   let best: number[] | null = null, least = Infinity;
   for (const br of g.bridges) for (const [on, off] of [[br.a, br.b], [br.b, br.a]] as const) {
     const far = Math.hypot(on.x - from.x, on.y - from.y) + Math.hypot(to.x - off.x, to.y - off.y);
     if (far >= least) continue;
-    const up = wayOn(g, f, from, on, key, wander), down = up && wayOn(g, f, off, to, key, wander);
+    const up = wayOn(g, f, from, on, key, wander, isOurs), down = up && wayOn(g, f, off, to, key, wander, isOurs);
     if (up && down) { best = [...up, off.x, off.y, ...down]; least = far; }
   }
   return best;
@@ -106,10 +113,10 @@ function wayOver(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wa
 
 /** Mover `u` at `p` given the best place ASK finds that it can drive to, and its way there (from `first`: the way
  * straight to the best place, or to its lane on its line with none); whether one was found. */
-function takeSpot(on: SpotGround, u: Mover, p: XY, mustFind: boolean, line: number): boolean {
+function takeSpot(on: SpotGround, u: Mover, p: XY, mustFind: boolean, line: number, isOurs: boolean): boolean {
   const f = on.f, n = findSpots(on, ASK);
   for (let k = 0; k < n; k++) {
-    const to = pointOf(f, FOUND.depth[k]!, FOUND.across[k]!), way = wayOver(on.g, f, p, to, ASK.key, f.bound.wander);
+    const to = pointOf(f, FOUND.depth[k]!, FOUND.across[k]!), way = wayOver(on.g, f, p, to, ASK.key, f.bound.wander, isOurs);
     if (!way) continue;
     u.depth = FOUND.depth[k]!; u.across = FOUND.across[k]!; u.path = way;
     return true;
@@ -135,7 +142,7 @@ export function joinLine(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: F
   for (let row = 0; ; row++) {
     const near = line + dir * (band.fwd - row * (band.fwd + band.back)), far = near - dir * (band.fwd + band.back);
     ASK.lo = Math.min(near, far); ASK.hi = Math.max(near, far);
-    if (takeSpot(on, u, p, row === 2, line)) break;
+    if (takeSpot(on, u, p, row === 2, line, isOurs)) break;
   }
   u.goAt = s.time + wait;
   u.isBounding = false;
@@ -230,12 +237,12 @@ function startBound(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
   ASK.left = Math.max(lanes.left, lane - reach); ASK.right = Math.min(lanes.right, lane + reach);
   ASK.lo = line + (dir > 0 ? from : -to); ASK.hi = line + (dir > 0 ? to : -from);
   delete u.shift;
-  let isFound = takeSpot(on, u, p, false, line);
+  let isFound = takeSpot(on, u, p, false, line, isOurs);
   if (!isFound && isShift) {
     // (No free place that near the gap: anywhere in its line's band, as far across as any bound looks.)
     ASK.left = Math.max(lanes.left, lane - f.spots.shift); ASK.right = Math.min(lanes.right, lane + f.spots.shift);
     ASK.lo = line - (dir > 0 ? band.back : band.fwd); ASK.hi = line + (dir > 0 ? band.fwd : band.back);
-    isFound = takeSpot(on, u, p, false, line);
+    isFound = takeSpot(on, u, p, false, line, isOurs);
   }
   if (!isFound) { u.goAt = s.time + RETRY_S; return; }
   u.goAt = s.time + f.bound.delay * noise(key, Math.round(s.time / STEP), 1);

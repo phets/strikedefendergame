@@ -83,6 +83,15 @@
         }
       ]
     },
+    "objective": [
+      "push",
+      "push",
+      "push",
+      "push",
+      {
+        "hold": "start"
+      }
+    ],
     "move": {
       "step": 0.7,
       "max": 4.5,
