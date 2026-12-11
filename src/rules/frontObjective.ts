@@ -136,9 +136,9 @@ export const isHolding = (f: Pick<FrontSpec, 'holds'>, k: number): boolean => ho
 /** Where stretch `k`'s line starts, m: the mission's `ours.at`, no further on than its hold line. */
 export const startOf = (f: FrontSpec, k: number): number => Math.min(onStretch(f.ours.at, k), holdOf(f, k));
 
-/** How many of front `f`'s stretches push. */
-export function pushingOf(f: FrontSpec): number {
+/** How many of front `f`'s stretches push (its mission's objective: the win's figure counts them). */
+export function pushingOf(f: Pick<FrontPlan, 'objective' | 'stretches'>): number {
   let n = 0;
-  for (let k = 0; k < f.stretches; k++) if (!isHolding(f, k)) n++;
+  for (let k = 0; k < f.stretches; k++) if (objectiveOf(f, k) === 'push') n++;
   return n;
 }
