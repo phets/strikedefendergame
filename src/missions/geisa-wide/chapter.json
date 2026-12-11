@@ -6,7 +6,8 @@
   "year": 1985,
   "missions": [
     "geisa-hold",
-    "geisa-nw"
+    "geisa-nw",
+    "geisa-south"
   ],
   "pay": {
     "win": 0,
