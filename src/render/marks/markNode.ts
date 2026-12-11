@@ -107,7 +107,9 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const slope = vec2(heightAt(q.x.add(6), q.y).sub(heightAt(q.x.sub(6), q.y)), heightAt(q.x, q.y.add(6)).sub(heightAt(q.x, q.y.sub(6)))).length().div(12).toVar();
       const lens = lensAt(slope), sheet = sheetAt(q, max(length(jac.x), length(jac.y))), pass = sheet.pass.toVar();
       q.addAssign(sheet.bend); colour.mulAssign(mix(float(1), pass.min(1), SHEET_AMBIENT));
-      const lamp: Lamp = { pass: pass.mul(float(1).sub(lens.blur.mul(0.4))), soft: lens.soft, fringe: lens.fringe, blur: lens.blur };
+      // (Variables, built before the shapes' branches: the lens's blur first built in a thrown stroke's branch left every
+      // other run's light reading it unset.)
+      const lamp: Lamp = { pass: pass.mul(float(1).sub(lens.blur.mul(0.4))).toVar(), soft: lens.soft.toVar(), fringe: lens.fringe.toVar(), blur: lens.blur.toVar() };
       // The drop's field under every mark: the ground near a free roof tinted sand, the rest darkened and hatched.
       // (On the ground of the field's box only, near: never the sky, the far haze or the land past the box.)
       const fieldAt = q.sub(box.xy).div(box.z), inBox = fieldAt.x.greaterThan(0).and(fieldAt.y.greaterThan(0)).and(fieldAt.x.lessThan(1)).and(fieldAt.y.lessThan(1));
@@ -223,11 +225,13 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   // (A thrown stroke under a tree or a roof: as the front's zones' outlines there, dimmer and never dashed, so it stays
   // one line over a town.)
   const isHidden = shown.lessThan(0.5), hidden = select(isThrown, float(THROWN_HIDDEN), select(isVital, select(t0.y.mod(2).greaterThan(0.5), u.faintGlyph, u.faint), float(0))), seen = mix(hidden, float(1), shown);
-  const isBroken = isHidden.and(t4.x.lessThanEqual(0)).and(isThrown.not()), dashOn = select(isBroken, float(4), t4.x), dashOff = select(isBroken, float(4), t4.y);
+  const isBroken = isHidden.and(t4.x.lessThanEqual(0)).and(isThrown.not()), dashOn = select(isBroken, float(4), t4.x).toVar(), dashOff = select(isBroken, float(4), t4.y).toVar();
   // Dashed: each dash a capsule with round ends (the SVG's round caps: a short dash a round dot), its distance from the
   // pixel in px along the line and across it, so a dot stays round at a grazing view.
   const phase = along.div(onward).mod(dashOn.add(dashOff)), gap = abs(phase.sub(dashOn.mul(0.5))).sub(dashOn.mul(0.5)).max(0);
-  const reach = select(dashOn.greaterThan(0), vec2(gap, abs(dpx)).length(), abs(dpx)), dash = select(dashOn.greaterThan(0), clamp(half.sub(reach).add(1), 0, 1), float(1));
+  // (`reach` a variable too: built first in the glow's branch, only where the stroke is dashed, a solid stroke's casing
+  // read the last dashed shape's reach, or 0, and inked its whole tile: the dark squares round the pointer, 2026-12-11.)
+  const reach = select(dashOn.greaterThan(0), vec2(gap, abs(dpx)).length(), abs(dpx)).toVar(), dash = select(dashOn.greaterThan(0), clamp(half.sub(reach).add(1), 0, 1), float(1));
   // (A hollow glyph, its casing given less than 0: only a band that wide inside its edge, in its colour.)
   const hollow = t4.z.negate().max(0), isHollow = isGlyph.and(hollow.greaterThan(0));
   const cover = select(isHollow, clamp(float(0.5).sub(abs(dpx.add(hollow.mul(0.5))).sub(hollow.mul(0.5))), 0, 1), select(isFill, clamp(float(0.5).sub(dpx), 0, 1), clamp(half.sub(reach).add(0.5), 0, 1))).toVar();
