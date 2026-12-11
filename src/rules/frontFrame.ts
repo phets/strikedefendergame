@@ -12,6 +12,7 @@ import { LAND } from '../area/area';
 import type { FrontGround } from './frontGround';
 import type { FrontState } from './front';
 import type { ReservePlan } from './frontReserve';
+import type { Bank } from './frontRiver';
 import type { FlankPlan } from './frontFlank';
 
 /** The front's rules' numbers (src/balance.json `frontRules`; a mission's `front` may set its own): how far a
@@ -78,6 +79,9 @@ export interface FrontPlan {
   /** The enemy's reserve, parked in view behind his line (src/rules/frontReserve.ts): his columns are taken from it,
    * and the mission is won by holding until it is spent. Never in a meeting nor in a mission in acts. */
   reserve?: ReservePlan;
+  /** Its far edge follows the river (src/rules/frontRiver.ts): each stretch's far edge is the river's near bank where
+   * the river crosses it. Absent: the strip's own straight far edge. */
+  edge?: 'river';
   /** The side of the advance that is open to the enemy's ground (src/rules/frontFlank.ts): his columns marked `flank`
    * come in by it and stand round the end of our line there. Never in a meeting. */
   flank?: FlankPlan;
@@ -109,6 +113,9 @@ export interface FrontSpec extends FrontPlan, FrontRules {
   /** The strip's ground in cells, as the crews read it (src/rules/frontGround.ts): made once from the area's land and
    * the battle's buildings at the battle's start, never from the file. */
   ground?: FrontGround;
+  /** Where the area's river crosses each stretch (null: nowhere; src/rules/frontRiver.ts): read once from the area at
+   * the battle's start, never from the file. Absent on a ground without a river. */
+  banks?: (Bank | null)[];
   /** A mission in acts: its acts in order (src/rules/front.ts changeAct). Never in an act's own `spec`. */
   acts?: FrontAct[];
 }

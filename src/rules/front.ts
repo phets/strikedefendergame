@@ -63,6 +63,9 @@
  * - **The hold** (src/rules/frontReserve.ts; a mission that names the enemy's reserve, `front.reserve`): his reserve
  *   stands parked in view behind his line, his columns are taken from it, and the mission is won once it is spent and
  *   every stretch of ours still stands near its start; taking all the ground does not win it.
+ * - **The river** (src/rules/frontRiver.ts): no tank enters the area's river; a tank whose place lies on the other
+ *   bank drives there over a bridge; a stretch's line stops on its bank unless a bridge crosses the river within the
+ *   stretch; a mission's far edge may follow the bank (`front.edge`).
  * - **The open flank** (src/rules/frontFlank.ts; a mission's `front.flank`): one side of the strip is open to the
  *   enemy's ground. His columns marked `flank` come in by it and stand round the end of our line there, counted on
  *   the edge stretch and firing into its side; the edge stretch pushed back exposes the next (the line's shape), so
@@ -91,6 +94,7 @@ import { boundTanks, standAt } from './frontBound';
 import { clearTaken, spotGroundOf } from './frontSpots';
 import { aimStretches, fireFront } from './frontFire';
 import { meetingOf, stepMeeting } from './frontMeet';
+import { atRiver, topOf } from './frontRiver';
 import { isOpenSide } from './frontFlank';
 import { driveOut, isHoldWon, parkReserve, watchHold } from './frontReserve';
 import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
@@ -211,7 +215,7 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   // (A meeting before its line forms: only the arrivals, on their roads.)
   if (front.isForming) { sendPlatoon(s, b, f, front); stepMeeting(s, b, f, q, front); return; }
   countTanks(s, b, f, q, front);
-  moveFront(f, q, front);
+  moveFront(f, front);
   giveUp(s, front, knockOut);
   sendPlatoon(s, b, f, front);
   driveOut(s, f);
@@ -297,8 +301,8 @@ const BESIDE = { ahead: 0, flanked: 0, closed: 0, sides: 0, beside: 0, open: fal
 
 /** The stretches' moves this step by their counts and the line's shape (the module's note); CUT is set for each
  * stretch whose enemy is cut off. */
-function moveFront(f: FrontSpec, q: Frame, front: FrontState): void {
-  const n = f.stretches, top = q.length - f.won, most = f.move.max, free = f.move.free, shape = f.shape;
+function moveFront(f: FrontSpec, front: FrontState): void {
+  const n = f.stretches, most = f.move.max, free = f.move.free, shape = f.shape;
   for (let k = 0; k < n; k++) WAS[k] = front.line[k]!;
   for (let k = 0; k < n; k++) {
     const ours = OURS[k]!, theirs = THEIRS[k]!, was = WAS[k]!, at = besideOf(f, k, shape.flank, f.theirs.gap);
@@ -318,7 +322,7 @@ function moveFront(f: FrontSpec, q: Frame, front: FrontState): void {
     // The enemy with ours on two sides falls back; cut off, it gives up (giveUp).
     if (THEIRS_ON[k]! > 0 && at.flanked && at.flanked + (ours ? 1 : 0) >= 2) speed = Math.max(speed, most * shape.back);
     CUT[k] = THEIRS_ON[k]! > 0 && at.sides > 0 && at.closed === at.sides && !at.open;
-    const land = f.land?.[k]?.[Math.floor(was / LAND_STEP_M)], next = Math.max(0, Math.min(top, was + speed * (land === LAND.forest ? f.move.forest : 1) * STEP));
+    const land = f.land?.[k]?.[Math.floor(was / LAND_STEP_M)], next = atRiver(f, k, was, Math.max(0, was + speed * (land === LAND.forest ? f.move.forest : 1) * STEP));
     front.flow[k] = next > was + 1e-9 ? 1 : next < was - 1e-9 ? -1 : 0;
     front.line[k] = next;
   }
@@ -384,13 +388,13 @@ export function isFrontWon(s: Battle): boolean {
   return f.reserve ? isHoldWon(s) : stretchesWon(s) === front.line.length;
 }
 
-/** How many of the front's stretches stand at the far edge (within the front's `won` m of it): 0 without a front. */
+/** How many of the front's stretches stand at their far edge (within the front's `won` m of the strip's; on the
+ * river's near bank where that is the stretch's far edge, src/rules/frontRiver.ts topOf): 0 without a front. */
 export function stretchesWon(s: Battle): number {
   const f = s.cfg.front, front = s.front;
   if (!f || !front || front.isForming) return 0;
-  const top = frameOf(f).length - f.won - 1e-6;
   let n = 0;
-  for (const d of front.line) if (d >= top) n++;
+  front.line.forEach((d, k) => { if (d >= topOf(f, k) - 1e-6) n++; });
   return n;
 }
 

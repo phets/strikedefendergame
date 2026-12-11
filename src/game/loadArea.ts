@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { makeArea, type Area, type AreaFile, type Road } from '../area/area';
+import { makeArea, type Area, type AreaFile, type River, type Road } from '../area/area';
 import { areaFile, DEFAULT_AREA } from '../area/areaFiles';
 
 /** The network format this reader knows (tools/bake/package.ts writes it; agreed between the tracks). */
@@ -55,6 +55,16 @@ async function structuresOf(id: string): Promise<Area['structures']> {
   return f.patches;
 }
 
+/** Area `id`'s rivers (water.json's lines of kind `river`: the front's tanks cross them at bridges only,
+ * src/rules/frontRiver.ts), or none if it has no file. */
+async function riversOf(id: string): Promise<River[]> {
+  const url = areaFile(id, 'water.json');
+  if (!url) return [];
+  const f = (await (await fetch(url)).json()) as { version: string; lines: { kind: string; width: number; pts: [number, number][] }[] };
+  if (f.version !== 'plain-1') throw new Error(`the area's water is format ${f.version}; this game reads plain-1`);
+  return f.lines.filter(l => l.kind === 'river').map(l => ({ width: l.width, pts: l.pts }));
+}
+
 /** Each area read once on the page (the world behind the table and every battle on it share it; a battle again reads
  * nothing: smoke:owner's profile of the dive, 2026-11-27). A failed read is forgotten, so the next asks again. */
 const areas = new Map<string, Promise<Area>>();
@@ -71,5 +81,5 @@ async function readArea(id: string): Promise<Area> {
   const file = (await (await fetch(fileOf(id, 'ground.json'))).json()) as AreaFile;
   const raw = await gunzip(await (await fetch(fileOf(id, 'ground.bin'))).arrayBuffer());
   const { places, tables } = await placesOf(id);
-  return makeArea(file, raw, await roadsOf(id), places, await structuresOf(id), tables);
+  return makeArea(file, raw, await roadsOf(id), places, await structuresOf(id), await riversOf(id), tables);
 }

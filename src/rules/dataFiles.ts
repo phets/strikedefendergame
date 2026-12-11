@@ -174,6 +174,7 @@ function checkMissionFront(out: Problems, v: unknown): void {
     checkNumber(out, `front.theirs.with[${k}].behind`, row.behind, 0);
   });
   checkReserve(out, f);
+  if (f.edge !== undefined && f.edge !== 'river') out.push('front.edge: "river" or absent');
   const flank = checkObject(out, 'front.flank', f.flank, true);
   if (!flank) return;
   checkString(out, 'front.flank.side', flank.side, ['left', 'right']);

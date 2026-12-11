@@ -46,7 +46,7 @@ describe("Geisa's big table", () => {
 
   it("has its own houses and the camp's clearing open in its rules; every other table keeps the area's", () => {
     const houses = json<{ places: [number, number, number][]; tables: Area['tables'] }>(`${AREA}houses.json`);
-    const area = makeArea(json<AreaFile>(`${AREA}ground.json`), gunzipSync(readFileSync(`${AREA}ground.bin`)), [], houses.places, {}, houses.tables);
+    const area = makeArea(json<AreaFile>(`${AREA}ground.json`), gunzipSync(readFileSync(`${AREA}ground.bin`)), [], houses.places, {}, [], houses.tables);
     const own = tableGround(area, ID), first = tableGround(area, 'patch-geisa');
     expect(own.places.length).toBeGreaterThan(houses.places.length);
     expect(own.places.every(([x, y, k]) => isInBox(box, x, y) && k !== 32302)).toBe(true);

@@ -9,7 +9,7 @@
  * | `?nowatch` | app.ts | the stopwatch left out of the picture (the measures) |
  * | `?testSpeed=N` | app.ts | the checks' fast play at N instead of ×4 |
  * | `?gputime` | app.ts | GPU timestamps (in development only) |
- * | `?mission=<id>` | outerLoop.ts | the mission played (`free`: the endless battle; `front-1` to `front-4`, `front-hold` and `front-flank`: the front missions' try-outs, and `geisa-hold`: the Geisa campaign's first mission on the big table, trial chapters', never saved; `profile-1`: the profiling scene, a stress scene for tools/profileMission.mjs, never play) |
+ * | `?mission=<id>` | outerLoop.ts | the mission played (`free`: the endless battle; `front-1` to `front-4`, `front-hold`, `front-river` and `front-flank`: the front missions' try-outs, and `geisa-hold`: the Geisa campaign's first mission on the big table, trial chapters', never saved; `profile-1`: the profiling scene, a stress scene for tools/profileMission.mjs, never play) |
  * | `?swap=<type>`, `?bmp2` | outerLoop.ts | each wave's first T-72 swapped for that type |
  *
  * @module

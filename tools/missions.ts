@@ -43,7 +43,7 @@ const areaOf = (c: Chapter): Area => {
   let h = areasRead.get(c.area);
   if (!h) {
     const dir = `areas/${c.area}`, houses = JSON.parse(readFileSync(`${dir}/houses.json`, 'utf8')) as { places: [number, number, number][]; tables?: Area['tables'] };
-    areasRead.set(c.area, (h = makeArea(JSON.parse(readFileSync(`${dir}/ground.json`, 'utf8')) as AreaFile, gunzipSync(readFileSync(`${dir}/ground.bin`)), [], houses.places, {}, houses.tables ?? {})));
+    areasRead.set(c.area, (h = makeArea(JSON.parse(readFileSync(`${dir}/ground.json`, 'utf8')) as AreaFile, gunzipSync(readFileSync(`${dir}/ground.bin`)), [], houses.places, {}, [], houses.tables ?? {})));
   }
   return h;
 };
