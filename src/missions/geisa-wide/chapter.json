@@ -5,7 +5,8 @@
   "patch": "patch-geisa-wide",
   "year": 1985,
   "missions": [
-    "geisa-hold"
+    "geisa-hold",
+    "geisa-south"
   ],
   "pay": {
     "win": 0,
