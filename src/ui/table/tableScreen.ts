@@ -52,7 +52,7 @@ import { NEAR_PLANE, overview } from './tableShots';
 import { createSeats } from './tableSeats';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
-import { beginStartup, gameReady, isStarting } from '../../game/startup';
+import { beginStartup, gameReady, isStarting, setStartProgress } from '../../game/startup';
 import { createCameraRig } from './cameraRig';
 import { createHitLayer } from './hitLayer';
 import { createTableState, modelAt, type TableParts } from './tableState';
@@ -188,6 +188,10 @@ function hookMeasures(p: TableParts) {
   return { paces: p.frames.paces, frames: p.frames.measure, project, camera: cameraNow, model: () => ({ shown: p.world.isShown() }), relief };
 }
 
+/** The share of the start's progress left for laying the built world into the table (its last draws, some 3 to 4 s of
+ * some 35 on the 3070). */
+const START_LAID = 0.1;
+
 /** The page's start done (src/game/startup.ts) once every open chapter's sand table is made (`opened`) and the picked
  * mission's world built and laid into the table, its every shader warmed (or at once should it fail): the game ready,
  * the loading screen (look/game.html) let go and the checks told (their `ready`) only then, the table held meanwhile
@@ -195,6 +199,11 @@ function hookMeasures(p: TableParts) {
 function startDone(p: TableParts, opened: Promise<unknown>): void {
   const { st, hook } = p, picked = st.picked;
   const world = picked ? st.controls.whenReady(picked).then(() => p.world.laidIn()) : Promise.resolve();
+  // (The loading screen's fill: the picked world's build and warm-up, START_LAID of it left for laying it into the
+  // table; the tables' own build is done before this, behind the screen's first frames.)
+  let isLaid = false;
+  void world.then(() => { isLaid = true; }, () => { isLaid = true; });
+  setStartProgress(() => (isLaid ? 1 : picked ? (1 - START_LAID) * st.controls.progress(picked) : 0));
   const done = () => { gameReady(); document.getElementById('loading')?.remove(); hook.ready = true; };
   void Promise.all([opened, world]).then(done, done);
 }

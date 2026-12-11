@@ -17,7 +17,7 @@
 import type * as THREE from 'three/webgpu';
 import { texturesInScene } from '../disposeScene';
 import { sendAttribute } from './rendererInternals';
-import { isStarting } from '../../game/startup';
+import { isStarting, START_SLICE_MS } from '../../game/startup';
 
 /** Shows all of `scene` (but its lights), draws it with `draw` twice, and puts it back. */
 export async function warmUp(scene: THREE.Scene, draw: () => Promise<void>): Promise<void> {
@@ -46,8 +46,8 @@ export const nextFrame = () => new Promise<void>(resolve => { requestAnimationFr
 
 /** The longest the bounds are worked out before the page draws a frame, ms (boundInSlices). */
 const BOUND_SLICE_MS = 4;
-/** The bounds' budget now: whole while the page is starting (src/game/startup.ts, behind the splash). */
-const boundSliceMs = (): number => (isStarting() ? Infinity : BOUND_SLICE_MS);
+/** The bounds' budget now: START_SLICE_MS while the page is starting (src/game/startup.ts, behind the loading screen). */
+const boundSliceMs = (): number => (isStarting() ? START_SLICE_MS : BOUND_SLICE_MS);
 
 /** Every mesh's bounds in `scenes` worked out now, a few at a time between frames (an instanced mesh's own sphere too):
  * the first draw works out each one it lacks (to cull it), and over the relief's and the sheets' large geometries that
@@ -71,11 +71,12 @@ export async function boundInSlices(scenes: readonly THREE.Object3D[], signal?: 
  * new costs some 20 ms of three's node building, and a first batch of 8 held the sand table's frame 200 to 380 ms
  * (the lead's table hitch, 2026-11-30); from one, the batches double while they fit. */
 const SPREAD = { budgetMs: 6, first: 1, most: 256, inFlight: 4 } as const;
-/** The warm-ups behind the splash (src/game/startup.ts: the page starting): every mesh in one batch, every pipeline
- * waited for at its end, nothing spread over frames (the owner's "warm everything at start", 2026-12-09). */
-const WHOLE = { budgetMs: Infinity, first: Infinity, most: Infinity, inFlight: Infinity } as const;
-/** How the warm-ups spend their frames now: whole while the page is starting, spread over frames after. */
-const slice = (): { budgetMs: number; first: number; most: number; inFlight: number } => (isStarting() ? WHOLE : SPREAD);
+/** The warm-ups behind the loading screen (src/game/startup.ts: the page starting): batches of START_SLICE_MS, every
+ * pipeline waited for at the end only. Four meshes first (a new material's every pass costs some 140 ms of node
+ * building on the 3070: a first batch of all of them held the start 9 s), the batches then doubling while they fit. */
+const START = { budgetMs: START_SLICE_MS, first: 4, most: Infinity, inFlight: Infinity } as const;
+/** How the warm-ups spend their frames now: in the start's large slices while the page is starting, small after. */
+const slice = (): { budgetMs: number; first: number; most: number; inFlight: number } => (isStarting() ? START : SPREAD);
 
 /** Meshes `meshes` from `at` to `end` shown, each with the meshes it hangs under (a mesh child of a mesh, the wave
  * sign's face on its plate: with its parent hidden by the batch's boundary between them, it was never drawn in the

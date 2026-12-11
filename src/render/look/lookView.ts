@@ -46,7 +46,7 @@ import { drawOffScreen, offScreenTarget } from './view/drawOffScreen';
 import { createBattleLayers } from './view/battleLayers';
 import { textFlag } from '../core/flags';
 import { holdOne } from '../core/stillMatrices';
-import { isStarting } from '../../game/startup';
+import { isStarting, START_SLICE_MS } from '../../game/startup';
 
 /** The picture's mood: how long the pause takes to settle in or lift, s; how long a hit's red takes to fade to a
  * third, s; how long the hold must have stood still for its next drop to be a new hit, s. */
@@ -157,7 +157,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const rungOf = (k: number): Rung => (k < 0 ? startSettings : RUNGS[k]!);
   // Behind another screen the scene is built a slice a frame (src/game/worldBuild.ts createFrameSlicer); whole while the
   // page is starting, behind the splash (src/game/startup.ts).
-  const slicer = isBehind ? createFrameSlicer(signal ?? new AbortController().signal, isStarting() ? Infinity : undefined) : null;
+  const slicer = isBehind ? createFrameSlicer(signal ?? new AbortController().signal, isStarting() ? START_SLICE_MS : undefined) : null;
   const progress = options.onProgress ?? (() => {});
   // (The build's share done: each stage's mark, and between marks a creep a slice of the build, short of the next.)
   let built = 0, nextMark = BUILD_MARKS[0]!.at;
