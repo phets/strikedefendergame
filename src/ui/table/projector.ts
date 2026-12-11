@@ -96,7 +96,9 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
   lightTex.colorSpace = THREE.SRGBColorSpace; lightTex.generateMipmaps = true; lightTex.minFilter = THREE.LinearMipmapLinearFilter;
   const slideData = new Uint8Array(SLIDE_PX * SLIDE_PX * 4).fill(255);
   const slideTex = new THREE.DataTexture(slideData, SLIDE_PX, SLIDE_PX, THREE.RGBAFormat);
-  slideTex.generateMipmaps = true; slideTex.minFilter = THREE.LinearMipmapLinearFilter; slideTex.magFilter = THREE.LinearFilter; slideTex.needsUpdate = true;
+  // (No mip chain: a slide swapped in later kept the first slide's mips, and its ink never showed where the light was
+  // read minified. Projected about a texel a pixel, the base level alone reads well.)
+  slideTex.generateMipmaps = false; slideTex.minFilter = THREE.LinearFilter; slideTex.magFilter = THREE.LinearFilter; slideTex.needsUpdate = true;
   const now: Frame = { x: 0, z: 0, hx: 1.6, hz: 1.6 };
   const frameU = uniform(new THREE.Vector4(now.x, now.z, now.hx, now.hz)), lensU = uniform(new THREE.Vector3());
   const pushU = uniform(0), turnU = uniform(0), kindU = uniform(0), fillU = uniform(0), traceU = uniform(1), hoverU = uniform(-1);

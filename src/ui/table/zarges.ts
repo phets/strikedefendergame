@@ -186,8 +186,8 @@ function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number, name:
   // POINT ALPHA sprayed on the stencil area (its UVs: U along x, V toward the back: it reads from the front, shut).
   const spray = new THREE.CanvasTexture(sprayedPicture(name, 2048, 940, 21));
   spray.colorSpace = THREE.SRGBColorSpace; spray.anisotropy = 8;
-  // (The area's U runs against the lettering as it is seen on the shut lid: read mirrored.)
-  spray.repeat.x = -1; spray.offset.x = 1;
+  // (The area's V runs against the lettering as it is seen on the shut lid: it read upside down and mirrored.)
+  spray.repeat.y = -1; spray.offset.y = 1;
   // (Its own copy of the area's shape: the file's is shared by every case built on the page, and freed with the decal it
   // was used in submit after it was destroyed.)
   const decal = new THREE.Mesh(area.geometry.clone(), new THREE.MeshStandardNodeMaterial({ map: spray, transparent: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
