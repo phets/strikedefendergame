@@ -58,7 +58,7 @@
       ],
       "arrive": {
         "first": 90,
-        "every": 24,
+        "every": 20,
         "tanks": 2,
         "ahead": 600
       }
