@@ -120,6 +120,10 @@ This game is WebGPU (HOUSE-RULES 0).
     preset 2 (the once-drawn shadows); one earlier 1080p run had frames of up to 1.2 s, not seen again in three runs
     after it (the shared machine, or a first load: watch for it when the first mission is on the table). **Not
     measured:** the laptop.
+  - **The page's build needs more memory with it.** `vite build` holds every area's files as data URLs in one chunk:
+    with this table's 81 MB the areas are 317 MB and node's default 4 GB heap ran out, so `npm run build` runs vite
+    with `--max-old-space-size=8192` (package.json). The plain one-file page is 482 MB against 368; the look's page
+    (`tools/lookGame.mjs`, an area a payload) built as before. The next big table will want the areas out of that chunk.
   - **Still open.** `houses.json` (the paratroopers' places) is the area's one list, its places named by their index
     (`h<k>`): adding the new table's houses renames every old mission's places and gives them places off their table,
     so it is not rebuilt here (Gameplay: places by table, as `structures.json`, then `tools/bake/houses.ts`). The camp at
