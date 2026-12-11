@@ -136,6 +136,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => errors.push(`page error: ${e.message || String(e)}`));
   page.on('console', m => { if (m.type() === 'error' && !isBrowserNoise(m.text())) errors.push(`console: ${m.text() || '(no text)'} ${m.location()?.url ?? ''}`.trim()); });
+  // (The table's frame finding a render target left bound, src/ui/table/tableFrames.ts: put back and said, in the steps.)
+  page.on('console', m => { if (m.type() === 'warning' && m.text().startsWith('table: a ')) steps.push(m.text()); });
   page.on('requestfailed', r => errors.push(`failed request: ${r.url().slice(0, 160)} (${r.failure()?.errorText ?? '?'})`));
   await watchPage(page);
   // (SMOKE_QUERY=rung=6: the page asked for one rung, a laptop's.)

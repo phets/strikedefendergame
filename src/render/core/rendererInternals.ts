@@ -91,3 +91,31 @@ export function skipEmptyInstances(renderer: THREE.Renderer): void {
   } as Internals['_projectObject'];
   followCpuCut(on => { own._projectObject = on ? named : gathered; });
 }
+
+/** The state of one step of three's compileAsync (r187): whether the step set its own target, and so sets one back. */
+interface PrecompileStep { useFrameBufferTarget?: boolean }
+/** The renderer's precompile steps (r187 `Renderer._beginPreCompile` / `_finishPreCompile`). */
+interface PrecompileInternals {
+  _precompilationState: PrecompileStep | null;
+  _beginPreCompile(state: PrecompileStep): void;
+  _finishPreCompile(): void;
+}
+
+/** `renderer`'s compileAsync steps made to leave the render target as each found it. r187 compiles each queued object
+ * with the frame buffer's way on (`useFrameBufferTarget`), its target set as it begins and the target the compile
+ * started with set as it ends: a compile asked for with an off-screen target set (the ground's bake, groundBake.ts) put
+ * that target back after every object, between the page's frames, and the frames drew into it, the canvas left blank
+ * (smoke:owner's chapter screen, 2026-12-11). Here a step that set its own target puts back the one it found. */
+export function precompileKeepsTarget(renderer: THREE.Renderer): void {
+  const r = renderer as unknown as PrecompileInternals;
+  // (A renderer without them, a test's stand-in or a later three that moved them: left as it is.)
+  if (typeof r._beginPreCompile !== 'function' || typeof r._finishPreCompile !== 'function') return;
+  const begin = r._beginPreCompile.bind(r), finish = r._finishPreCompile.bind(r);
+  const found = new WeakMap<PrecompileStep, THREE.RenderTarget | null>();
+  r._beginPreCompile = state => { found.set(state, renderer.getRenderTarget()); begin(state); };
+  r._finishPreCompile = () => {
+    const state = r._precompilationState;
+    finish();
+    if (state?.useFrameBufferTarget === true && found.has(state)) renderer.setRenderTarget(found.get(state)!);
+  };
+}

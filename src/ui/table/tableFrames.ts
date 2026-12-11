@@ -42,6 +42,8 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
    * how many are done. */
   const SWING_PRIMES = [0.35, 0.6, 0.8, 1] as const;
   let primedSwing = 0;
+  /** Whether a target left bound before the table's frame was said (once a page). */
+  let warnedLeft = false;
   const frame = async () => {
     const room = st.room, pipeline = p.rd.pipeline;
     if (!room || !pipeline || warming > 0) return;
@@ -73,6 +75,13 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
       camera.position.copy(pos); camera.quaternion.copy(turn); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     }
     p.world.follow();
+    // (The table's frame is the screen's: a target someone left bound between frames (a bake's, a warm-up's, over a wait)
+    // took it, the canvas left blank (the 5080's chapter screen, 2026-12-11). Put back, and said once with its size.)
+    const left = p.rd.renderer.getRenderTarget();
+    if (left) {
+      if (!warnedLeft) { warnedLeft = true; console.warn(`table: a ${left.width}×${left.height} render target ${left.texture.name || '(unnamed)'} was left bound before the table's frame; drawn to the screen`); }
+      p.rd.renderer.setRenderTarget(null);
+    }
     p.world.render(() => p.rd.asTable(() => pipeline.render()));
     p.hitLayer.place(camera, st.busy || st.view !== 'table');
     p.rig.arriveIfDone();

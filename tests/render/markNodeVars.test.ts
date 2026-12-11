@@ -23,7 +23,9 @@ function marksShader(): string {
   const canvas = { style: {}, addEventListener() {}, removeEventListener() {}, getContext: () => null } as unknown as HTMLCanvasElement;
   const renderer = new THREE.WebGPURenderer({ canvas });
   // (Not initialised: the builder only asks which features there are and the renderer's samples.)
-  Object.assign(renderer, { hasFeature: () => true });
+  // (No bindings either: r187 keeps them null until init, and the builder shares a bind group through them only when
+  // they are there; which group a uniform sits in changes no statement this test reads.)
+  Object.assign(renderer, { hasFeature: () => true, _bindings: undefined });
   Object.assign(renderer.backend, { renderer });
   // (three's types leave out the builder's own build() and the code it writes.)
   const builder = new THREE.WGSLNodeBuilder(new THREE.Mesh(new THREE.PlaneGeometry(), material), renderer) as unknown as { build(): void; fragmentShader: string };
