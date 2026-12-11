@@ -90,7 +90,11 @@ const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, 
 /** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
  * `behind`, built behind another screen (the sand table): nothing drawn on the canvas
  * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
-interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[]; propParts?: readonly THREE.Object3D[]; warmDraws?: readonly (() => void)[] }
+interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[]; propParts?: readonly THREE.Object3D[]; warmDraws?: readonly (() => void)[]; later?: Promise<LaterParts> }
+
+/** Overlay parts and warm draws still loading when the view's build starts (the unit shelf, its pipelines compiled
+ * on the GPU's side meanwhile): waited for once the scene is built, before the warm-up, which draws them as the rest. */
+export interface LaterParts { overlayParts: readonly THREE.Object3D[]; warmDraws: readonly (() => void)[] }
 
 /** The share of a world's preparation the building takes (the rest is the warm-up's), for its progress. */
 const BUILT_SHARE = 0.5;
@@ -166,7 +170,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   progress(BUILT_SHARE * 0.8);
   // What the game stands over the world (the stopwatch), in the overlay before the warm-up: drawn by it in the real
   // chain, its pipelines and textures made before play.
-  for (const o of options.overlayParts ?? []) look.overlay.scene.add(o);
+  // (And those still loading when the build started (options.later): their wait was the world's build's, 13 s behind
+  // the table on the 3070, the shelf's compile 25 s with the main thread idle.)
+  const later = options.later ? await options.later : null;
+  for (const o of [...(options.overlayParts ?? []), ...(later?.overlayParts ?? [])]) look.overlay.scene.add(o);
   stages.scene = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
   const { scene, camera: camera, patch } = look;
@@ -630,7 +637,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       }
       // The page's own pictures drawn into their targets with the view's settings on (the unit shelf's: drawn behind the
       // table with the table's, its every material would be built again in the dive).
-      for (const draw of options.warmDraws ?? []) await swap.asOwn(async () => { draw(); });
+      for (const draw of [...(options.warmDraws ?? []), ...(later?.warmDraws ?? [])]) await swap.asOwn(async () => { draw(); });
       // The copy's and the fade's quads drawn once, unseen: their pipelines built now, not on the battle's first frame.
       fader.warm();
     } finally { target.dispose(); }

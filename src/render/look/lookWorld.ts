@@ -36,24 +36,26 @@ export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, po
   const stop = new AbortController();
   const both = AbortSignal.any([signal, stop.signal]);
   const view = (async () => {
+    // The unit shelf (src/ui/shelf/shelf.ts, once per page, every kind of the roster made ready in it): loaded and drawn
+    // for the dive, its card through the warm-up, so the dive builds none of it. Started first and waited for only
+    // before the warm-up (createLookView's later): its compile waits on the GPU's compiler, 25 s on the 3070 with the
+    // page idle, while the world's build works.
+    const shelfP = sharedShelf(gpu.renderer, (balance as unknown as { assets: AssetSpec[] }).assets).catch(() => null);
     const area = await loadArea(place.area);
     both.throwIfAborted();
     // The battle's stopwatch (src/ui/stopwatch.ts, loaded once per page) in the view's overlay for its warm-up, so its
     // shaders are built here, in the real chain, not on the battle's first frame (13 pipelines, Rendering measured); taken
     // out again once built: the battle puts it back (its attach), and a world freed must not free the page's watch.
     const watch = hasFlag('nowatch') ? null : await loadStopwatch(gpu.renderer), vignette = await loadHitVignette(gpu.renderer);
-    // The unit shelf too (src/ui/shelf/shelf.ts, once per page, every kind of the roster made ready in it): loaded and
-    // drawn here, its card through the warm-up, so the dive builds none of it.
-    const shelf = await sharedShelf(gpu.renderer, (balance as unknown as { assets: AssetSpec[] }).assets).catch(() => null);
     // (So too the next wave's sign, src/ui/waveSign.ts: its world plate and its edge plate, shown for the warm-up.)
     const sign = await signParts();
     sign.root.visible = sign.edge.visible = true;
     let v: Awaited<ReturnType<typeof createLookView>>;
     try {
-      v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); }, overlayParts: [...(watch ? [watch.group] : []), ...(shelf ? [shelf.group] : []), sign.edge, vignette.group], propParts: [sign.root], warmDraws: shelf ? [() => warmShelfDraw(shelf)] : [] });
+      v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); }, overlayParts: [...(watch ? [watch.group] : []), sign.edge, vignette.group], propParts: [sign.root], later: shelfP.then(shelf => (shelf ? { overlayParts: [shelf.group], warmDraws: [() => warmShelfDraw(shelf)] } : { overlayParts: [], warmDraws: [] })) });
     } finally {
       watch?.group.removeFromParent();
-      shelf?.group.removeFromParent();
+      (await shelfP)?.group.removeFromParent();
       vignette.group.removeFromParent();
       sign.root.removeFromParent(); sign.edge.removeFromParent(); sign.root.visible = sign.edge.visible = false;
     }
