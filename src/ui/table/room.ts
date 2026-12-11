@@ -94,12 +94,13 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   await stencilFaceIn(sairaStencil);
   await waitNextFrame();
   const logo = slideBytes(paintLogoSlide([0.5, 0.5], 0.44), true);
-  projector.slideShown('logo', logo);
+  // (Both of the opening's slides sent at once, before its first frame: the year's on the texture's right half.)
   await waitNextFrame();
   // (The year's place on the slide: where the shut lid's middle line lands in the opening's light.)
   const lidTop = TABLE.top + ZARGES.baseH + ZARGES.lidH, [yu, yv] = projector.uvOf(0, lidTop, L.baseZ + ZARGES.d * YEAR.z, frames.title);
   const [au] = projector.uvOf(-ZARGES.w * YEAR.w / 2, lidTop, L.baseZ, frames.title), [bu] = projector.uvOf(ZARGES.w * YEAR.w / 2, lidTop, L.baseZ, frames.title);
   const year = slideBytes(paintYearSlide([yu, yv], bu - au), false);
+  projector.slideShown('year', year); projector.slideShown('logo', logo);
   return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, logo, year });
 }
 
@@ -112,6 +113,8 @@ const frameBetween = (a: Frame, b: Frame, u: number): Frame => ({ x: a.x + (b.x 
 /** The room's moves over `scene` and its parts `p`. */
 function roomOf(scene: THREE.Scene, p: Parts): Room {
   let on: SlideKind = 'logo', table: TableScene | null = null, zoom = -1, missionBytes: Uint8Array | null = null;
+  /** What the texture's left half holds (the year's always holds the right). */
+  let left: 'logo' | 'missions' | 'stale' = 'logo';
   /** Whether the logo slide has been on: once it is off again, the year's is put on the stage while the light is bare
    * (its upload a still moment, not the case's drop). */
   let hasLogoShown = false;
@@ -121,7 +124,10 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
     if (kind === 'missions' && !missionBytes && table?.slide) missionBytes = table.slide.bytes;
     const picture = kind === 'logo' ? p.logo : kind === 'year' ? p.year : kind === 'missions' ? missionBytes : null;
     on = picture || kind === 'none' ? kind : 'none';
-    p.projector.slideShown(on, picture ?? undefined);
+    // (Written only where its half holds another slide.)
+    const send = (on === 'logo' || on === 'missions') && left !== on;
+    if (send) left = on as 'logo' | 'missions';
+    p.projector.slideShown(on, send ? picture ?? undefined : undefined);
   };
   return {
     scene, lights: [p.lamp, p.fill], projector: p.projector, zarges: p.zarges, layout: p.L, frames: p.frames,
@@ -134,7 +140,7 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
       const t = table;
       if (!t) return null;
       t.lidPart.removeFromParent(); t.basePart.removeFromParent();
-      table = null; missionBytes = null;
+      table = null; missionBytes = null; if (left === 'missions') left = 'stale';
       if (on === 'missions') put('none');
       return t;
     },

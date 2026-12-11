@@ -44,8 +44,10 @@ export interface Frame { x: number; z: number; hx: number; hz: number }
 
 /** The projector: its pictures and the uniforms it is moved by. */
 export interface Projector {
-  /** Slide `kind` put on the stage, its picture `bytes` (SLIDE_PX square, RGBA; see the module's doc; none: kept):
-   * one upload. */
+  /** Slide `kind` put on the stage, its picture `bytes` written in (SLIDE_PX square, RGBA; see the module's doc; none:
+   * kept): one upload. The texture holds two slides side by side: the year's on the right, the logo's or the mission
+   * slide on the left, so the opening's slides are sent once, before its first frame (a slide sent in its moving part
+   * was not shown). */
   slideShown(kind: SlideKind, bytes?: Uint8Array): void;
   /** The slide's push (0 off to the right, 1 on its place) and turn, rad. */
   push(at: number, turn: number): void;
@@ -99,8 +101,8 @@ function paintLight(): HTMLCanvasElement {
 export function createProjector(lamp: THREE.SpotLight, topY: number): Projector {
   const lightTex = new THREE.CanvasTexture(paintLight());
   lightTex.colorSpace = THREE.SRGBColorSpace; lightTex.generateMipmaps = true; lightTex.minFilter = THREE.LinearMipmapLinearFilter;
-  const slideData = new Uint8Array(SLIDE_PX * SLIDE_PX * 4).fill(255);
-  const slideTex = new THREE.DataTexture(slideData, SLIDE_PX, SLIDE_PX, THREE.RGBAFormat);
+  const slideData = new Uint8Array(2 * SLIDE_PX * SLIDE_PX * 4).fill(255);
+  const slideTex = new THREE.DataTexture(slideData, 2 * SLIDE_PX, SLIDE_PX, THREE.RGBAFormat);
   // (No mip chain: a slide swapped in later kept the first slide's mips, and its ink never showed where the light was
   // read minified. Projected about a texel a pixel, the base level alone reads well.)
   slideTex.generateMipmaps = false; slideTex.minFilter = THREE.LinearFilter; slideTex.magFilter = THREE.LinearFilter; slideTex.needsUpdate = true;
@@ -122,11 +124,12 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const d = uv.sub(vec2(float(1.12).mul(float(1).sub(pushU)).add(0.5), 0.5)), c = cos(turnU), s = sin(turnU);
     const su = vec2(d.x.mul(c).sub(d.y.mul(s)), d.x.mul(s).add(d.y.mul(c))).add(0.5);
     const onSheet = su.x.greaterThan(0).and(su.x.lessThan(1)).and(su.y.greaterThan(0)).and(su.y.lessThan(1)).and(kindU.greaterThan(0.5));
-    const ink = texture(slideTex, su);
-    const texel = ivec2(clamp(su.mul(SLIDE_PX), 0, SLIDE_PX - 1));
+    // (The year's slide the texture's right half, the others its left.)
+    const isYear = step(1.5, kindU).mul(step(kindU, 2.5)), isMissions = step(2.5, kindU);
+    const ink = texture(slideTex, vec2(su.x.mul(0.5).add(isYear.mul(0.5)), su.y));
+    const texel = ivec2(int(clamp(su.x.mul(SLIDE_PX), 0, SLIDE_PX - 1).add(isYear.mul(SLIDE_PX))), int(clamp(su.y.mul(SLIDE_PX), 0, SLIDE_PX - 1)));
     const code = textureLoad(slideTex, texel).a.mul(255).add(0.5).floor();
     // (The year: the fill's ink where its order is under the fill shown.)
-    const isYear = step(1.5, kindU).mul(step(kindU, 2.5)), isMissions = step(2.5, kindU);
     const order = code.sub(1).div(254), filled = isYear.mul(step(0.5, code)).mul(step(order, fillU));
     // (The outline: always on the sheet, but on the year's slide only as far as the pen has traced it.)
     const traced = float(1).sub(isYear.mul(step(0.5, code)).mul(float(1).sub(step(order, traceU))));
@@ -162,7 +165,13 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     now, lens: lamp.position,
     // (The bytes copied into the texture's own array: an array swapped in was not always the one uploaded, and the
     // year's slide never showed.)
-    slideShown(kind, bytes) { kindU.value = KIND[kind]; if (bytes) { slideData.set(bytes); slideTex.needsUpdate = true; } },
+    slideShown(kind, bytes) {
+      kindU.value = KIND[kind];
+      if (!bytes) return;
+      const row = SLIDE_PX * 4, at = kind === 'year' ? row : 0;
+      for (let y = 0; y < SLIDE_PX; y++) slideData.set(bytes.subarray(y * row, (y + 1) * row), y * 2 * row + at);
+      slideTex.needsUpdate = true;
+    },
     push(at, turn) { pushU.value = at; turnU.value = turn; },
     frame(f) {
       Object.assign(now, f);
