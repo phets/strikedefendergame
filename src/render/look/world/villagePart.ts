@@ -117,7 +117,10 @@ export const villagePart: WorldPart = {
     // (A patch's dam: the map's buildings on its crest and at its foot, its intake and valve houses, are the dam model's:
     // src/render/dam/damModel.ts.)
     const damCrest = own?.dam && DAM_MODEL_ON ? own.dam.crest : null, valve = damCrest ? own?.dam?.valve ?? null : null;
+    // (A patch's buildings that did not stand in 1985, areaSpecials.ts `notBuilt`: not drawn.)
+    const notBuilt = new Set(own?.notBuilt ?? []);
     const fpAll = footprintsIn(new Float32Array((await bytesOf(urls.buildingsBin)).buffer), (await (await fetch(urls.buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town).filter(f => {
+      if (f.index !== undefined && notBuilt.has(f.index)) return false;
       if (damCrest) { const c = middleOf(f.ring); if (onDamCrest(damCrest, c.x, c.y) || (valve && atDamFoot(valve, c.x, c.y))) return false; }
       if (!top) return true;
       const c = middleOf(f.ring), over = top.standingOver(c.x, c.y);

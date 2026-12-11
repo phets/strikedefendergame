@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node tools/inline.mjs",
+    "build": "tsc --noEmit && node --max-old-space-size=8192 node_modules/vite/bin/vite.js build && node tools/inline.mjs",
     "test": "vitest run",
     "lint": "eslint . && node tools/unusedExports.mjs",
     "smoke": "node tools/smoke.mjs",
