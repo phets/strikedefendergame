@@ -32,10 +32,10 @@ import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph'
 import type { Balance } from './spec';
 import { isCounter, isFlank, isTogether, type Battle, type Vehicle } from './state';
 import type { FrontState } from './front';
-import { depthOf, frameOf, isWaterAt, leftOf, pointOf, theirDepth, type Frame, type FrontSpec } from './frontFrame';
+import { depthOf, frameOf, isWaterAt, leftOf, onStretch, pointOf, theirDepth, type Frame, type FrontSpec } from './frontFrame';
 import { joinLine } from './frontBound';
 import { keyOf, noise } from './frontGround';
-import { isBridgeAhead, isOnBank } from './frontRiver';
+import { isBridgeAhead, isOnBank, topOf } from './frontRiver';
 import { flankCorner, flankStretch } from './frontFlank';
 
 export { theirDepth } from './frontFrame';
@@ -44,24 +44,45 @@ export { theirDepth } from './frontFrame';
  * `stagger.peel` (a column's vehicles peel off at different places). */
 const leaveOf = (f: FrontSpec, front: FrontState, id: string): number => f.join.leave + f.stagger.peel * (2 * noise(keyOf(front.seed, id), 11, 13) - 1);
 
-/** The stretch an arriving group joins: where its side is pushed back furthest (`sign` 1: ours, the least line; -1:
- * the enemy's, the greatest), of those within a metre the one with the fewest of its side's tanks on it (`on`), then
- * the lower; for a pincer's column (`near`, its place on its road) the one whose line's middle is nearest it before
- * the lower. Never one closed by water where its side's line stands, nor one of `skip` (a bit a stretch: those the
- * other columns of its move have chosen) while another is open (the lowest stretch when all are closed); nor, for the
- * enemy, one where our line already stands on the river's bank with no way on (src/rules/frontRiver.ts isOnBank; `isAny`
- * false: those too), while another is open. */
+/** How far stretch `k`'s line has come along its own run, from where it started (the mission's `ours.at`) to its far
+ * edge (the strip's, or on a front whose edge is the river its near bank: src/rules/frontRiver.ts topOf; a bank the
+ * line only waits at is no far edge): 0 at its start, 1 on its far edge, below 0 pushed back behind its start. Each
+ * stretch is measured on its own, so a line that starts bent (along a diagonal border) or whose far edges differ (a
+ * river) weighs every stretch alike. */
+function runOf(f: FrontSpec, front: FrontState, k: number): number {
+  return (front.line[k]! - onStretch(f.ours.at, k)) * metreOf(f, front, k);
+}
+
+/** One metre of stretch `k`'s run (runOf), as a share of it. */
+function metreOf(f: FrontSpec, front: FrontState, k: number): number {
+  const edge = f.edge === 'river' ? topOf(f, k, front.line) : frameOf(f).length - f.won;
+  return 1 / Math.max(1, edge - onStretch(f.ours.at, k));
+}
+
+/** The stretch an arriving group joins (G11): measured on each stretch's own run (runOf), ours the one furthest
+ * behind (`sign` 1: the least), the enemy's the one our line threatens most (-1: the greatest); of those within a
+ * metre of its run, the one with the fewest of its side's tanks on it (`on`), then the lower; for a pincer's column
+ * (`near`, its place on its road) the one whose line's middle is nearest it before the lower. Never one closed by
+ * water where its side's line stands, nor one of `skip` (a bit a stretch: those the other columns of its move have
+ * chosen) while another is open (the lowest stretch when all are closed); nor, while another is open (`isAny` false:
+ * those too), for the enemy one where our line already stands on the river's bank with no way on
+ * (src/rules/frontRiver.ts isOnBank), and for ours one whose line already stands on its far edge or its bank. */
 function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: readonly number[], near?: XY, skip = 0, isAny = true): number {
-  let best = -1, least = Infinity;
+  let best = -1, least = Infinity, most = 0;
   for (let k = 0; k < f.stretches; k++) {
     const depth = sign > 0 ? front.line[k]! : theirDepth(f, q, front, k, 0);
-    if (isWaterAt(f, k, depth) || (skip & (1 << k)) !== 0 || (sign < 0 && isAny && isOnBank(f, k, front.line))) continue;
+    if (isWaterAt(f, k, depth) || (skip & (1 << k)) !== 0 || (isAny && isDone(f, front, k, sign))) continue;
     const across = leftOf(f, k) + f.width / 2, far = near ? Math.hypot(f.from[0] + q.ux * depth + q.rx * across - near.x, f.from[1] + q.uy * depth + q.ry * across - near.y) : 0;
-    const d = best < 0 ? -Infinity : (front.line[k]! - front.line[best]!) * sign;
-    if (d < -1 || (d <= 1 && (on[k]! < on[best]! || (on[k] === on[best] && far < least - 1e-6)))) { best = k; least = far; }
+    const run = runOf(f, front, k), metre = metreOf(f, front, k);
+    const d = best < 0 ? -Infinity : (run - most) * sign;
+    if (d < -metre || (d <= metre && (on[k]! < on[best]! || (on[k] === on[best] && far < least - 1e-6)))) { best = k; least = far; most = run; }
   }
   return best < 0 && (skip || isAny) ? weakest(f, q, front, sign, on, near, 0, isAny && !!skip) : Math.max(0, best);
 }
+
+/** Whether an arriving group of side `sign` passes stretch `k` by while another is open (weakest): the enemy's, where
+ * our line stands on the river's bank with no way on; ours, where our line stands on its far edge or its bank. */
+const isDone = (f: FrontSpec, front: FrontState, k: number, sign: 1 | -1): boolean => (sign < 0 ? isOnBank(f, k, front.line) : front.line[k]! >= topOf(f, k, front.line) - 1);
 
 /** The bulge of ours a counter-attack column drives at, and its shoulder (written into SHOULDER; false with none): of
  * our stretches with a running tank of ours on them (`oursOn`), the one whose line stands furthest past a neighbour's,

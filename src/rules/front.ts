@@ -25,11 +25,13 @@
  *   place out of the band, then drives to a new place, at most `bound.movers` of a stretch's tanks at once while
  *   the enemy faces them, each with its own delay, speed and way over the ground (src/rules/frontGround.ts); a
  *   knocked-out tank's neighbours shift part of the way into its gap.
- * - **The arrivals:** the enemy's columns come by their road, choose the stretch where their side is pushed back
- *   furthest (`join.choose` m short of their line; of equals, the one with the fewest of their tanks, then the
- *   lower), leave the road `join.leave` m short of it and drive to a free place in its line. Our platoons come the
- *   same road the other way, on the mission's schedule, and join the stretch where we are pushed back furthest. On
- *   the road they do not fire and are not fired at by the line; our calls hurt them as anything.
+ * - **The arrivals:** the enemy's columns come by their road, choose the stretch our line threatens most
+ *   (`join.choose` m short of their line; of equals, the one with the fewest of their tanks, then the lower), leave
+ *   the road `join.leave` m short of it and drive to a free place in its line. Our platoons come the same road the
+ *   other way, on the mission's schedule, and join the stretch furthest behind, never one already on its far edge
+ *   while another is open. Each stretch is measured along its own run, from its start to its far edge (G11,
+ *   src/rules/frontArrive.ts runOf), so a line that starts bent is weighed alike everywhere. On the road they do not
+ *   fire and are not fired at by the line; our calls hurt them as anything.
  * - **The line's shape** (the owner's four reactions, 2026-12-09; the numbers are `shape`):
  *   - a bulge is exposed: where a line stands `flank` m or more past its neighbour's, a tank of the other side on
  *     the neighbour stretch fires into it instead, at its nearest tank, when that one is nearer than any enemy on
