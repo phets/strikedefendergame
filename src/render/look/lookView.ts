@@ -94,7 +94,7 @@ interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionP
 
 /** Overlay parts and warm draws still loading when the view's build starts (the unit shelf, its pipelines compiled
  * on the GPU's side meanwhile): waited for once the scene is built, before the warm-up, which draws them as the rest. */
-export interface LaterParts { overlayParts: readonly THREE.Object3D[]; warmDraws: readonly (() => void)[] }
+interface LaterParts { overlayParts: readonly THREE.Object3D[]; warmDraws: readonly (() => void)[] }
 
 /** The share of a world's preparation the building takes (the rest is the warm-up's), for its progress. */
 const BUILT_SHARE = 0.5;
