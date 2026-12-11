@@ -1,7 +1,8 @@
 /**
  * The video game's tests: our line moves by its mission's objective (src/rules/frontObjective.ts). BORDER holds a line
  * half our tanks' reach on our side of the area's border and never goes past it, even with no enemy left before it;
- * ULSTER pushes on its objective's stretches and holds the rest where they start, and is won without them.
+ * ULSTER plays its three phases by each act's own objective (each act's hold lines), crosses the river by the crossing
+ * made for it, and is won by its last act's pushing stretch alone.
  *
  * @module
  */
@@ -54,11 +55,37 @@ describe('our line moves by its objective', () => {
     for (const t of s.front!.ours) if (t.hp > 0 && t.along === undefined) expect(toBorder(t.x, t.y)).toBeGreaterThanOrEqual(half - 2);
   });
 
-  it('pushes ULSTER’s objective and holds the rest where it starts; won without the holding stretch', () => {
-    const { battle: s, balance: b } = start('geisa-nw'), f = b.front!, was = [...s.front!.line];
-    for (let n = 0; n < 60 * 50; n++) { clear(s); stepBattle(s, b); }
-    s.front!.line.forEach((d, k) => (isHolding(f, k) ? expect(d).toBe(was[k]) : expect(d).toBeGreaterThan(was[k]! + 100)));
-    s.front!.line.forEach((_, k) => { if (!isHolding(f, k)) s.front!.line[k] = topOf(f, k, s.front!.line); });
+  it('plays ULSTER’s three phases by each act’s own objective, crosses by its made crossing, and is won by the last', () => {
+    const { battle: s, balance: b } = start('geisa-nw'), f = b.front!, acts = f.acts!, act = (n: number) => acts[n]!.spec ?? f;
+    // (The crossing made for the game is a bridge on the front's ground, on the road stretch, the north-east one's.)
+    const x = f.crossings![0]!, mid = { x: (x[0]![0] + x[1]![0]) / 2, y: (x[0]![1] + x[1]![1]) / 2 };
+    expect(f.ground!.bridges!.some(br => Math.hypot((br.a.x + br.b.x) / 2 - mid.x, (br.a.y + br.b.y) / 2 - mid.y) < 15)).toBe(true);
+    expect(f.banks![3]!.isBridged).toBe(true);
+    // (A: every stretch holds a line, the road's at Geisa's entry; nobody goes past it with nobody before it.)
+    let past = -Infinity;
+    for (let n = 0; n < 300 * 50 && !s.front!.act; n++) {
+      clear(s);
+      stepBattle(s, b);
+      if (!s.front!.act) s.front!.line.forEach((d, k) => { past = Math.max(past, d - holdOf(act(0), k)); });
+    }
+    expect(s.front!.act).toBe(1);
+    expect(s.front!.begun).toEqual([s.time]);
+    expect(past).toBeLessThanOrEqual(1e-6);
+    // (B: the north pushes to its bank, the road holds its foothold.)
+    past = -Infinity;
+    for (let n = 0; n < 600 * 50 && s.front!.act === 1; n++) {
+      clear(s);
+      stepBattle(s, b);
+      if (s.front!.act === 1) past = Math.max(past, s.front!.line[3]! - holdOf(act(1), 3));
+    }
+    expect(s.front!.act).toBe(2);
+    expect(past).toBeLessThanOrEqual(1e-6);
+    // (C: only the road stretch pushes, over the river; the rest hold on their banks and the mission is won without
+    // them.)
+    expect([0, 1, 2, 3].map(k => isHolding(act(2), k))).toEqual([true, true, true, false]);
+    expect(isFrontWon(s)).toBe(false);
+    s.front!.line[3] = topOf(act(2), 3, s.front!.line);
+    expect(s.front!.line[3]).toBeGreaterThan(f.banks![3]!.far);
     expect(isFrontWon(s)).toBe(true);
   });
 });
