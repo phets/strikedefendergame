@@ -47,7 +47,7 @@ const FIELD = { length: 230, width: 95, block: 700, wander: 14, verge: 2.5 } as 
 const CROPS: readonly (readonly [number, number, number])[] = [[0.42, 0.29, 0.07], [0.5, 0.37, 0.12], [0.34, 0.28, 0.13], [0.04, 0.1, 0.02], [0.05, 0.09, 0.025], [0.16, 0.18, 0.06], [0.42, 0.33, 0.15], [-1, -1, -1], [0.42, 0.29, 0.07], [-1, -1, -1]];
 
 /** How far outside the patch's box a point is, m (negative inside). */
-const outsideOf = (patch: PatchFile) => { const b = patch.box; return (x: number, y: number) => Math.max(b.x0 - x, x - (b.x0 + b.size), b.y0 - y, y - (b.y0 + b.size)); };
+const outsideOf = (patch: PatchFile) => { const b = patch.box; return (x: number, y: number) => Math.max(b.x0 - x, x - (b.x0 + b.w), b.y0 - y, y - (b.y0 + b.h)); };
 
 /** The far ground's height (its roads and villages stand on it): the grid's, bilinear; just outside the patch easing
  * from the patch's edge (`surfaceAt`, clamped to its box) onto it, over EASE m. */
@@ -71,7 +71,7 @@ const ROAD_COLOR = { asphalt: [0.05, 0.05, 0.052], gravel: [0.2, 0.18, 0.15], ea
  * far ground, their edges soft. Built in pieces (src/render/core/paced.ts): a yield every few dozen roads and through
  * its bounds; out to `reach` m round the patch's middle (REACH; the map room's relief bake, the whole area). */
 export function* farRoadsInPieces(roads: readonly NetRoad[], grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, reach = REACH): Pieces<THREE.Mesh> {
-  const height = farHeight(grid, patch, surfaceAt), outside = outsideOf(patch), b = patch.box, cx = b.x0 + b.size / 2, cy = b.y0 + b.size / 2;
+  const height = farHeight(grid, patch, surfaceAt), outside = outsideOf(patch), b = patch.box, cx = b.x0 + b.w / 2, cy = b.y0 + b.h / 2;
   const pos: number[] = [], colour: number[] = [], across: number[] = [], index: number[] = [];
   for (const [nr, r] of roads.entries()) {
     if (nr % 40 === 39) yield;
@@ -116,7 +116,7 @@ interface FarGrid { x0: number; y0: number; step: number; nx: number; ny: number
  * `reach` m round the patch's middle (REACH; the map room's relief bake, the whole area), and over the patch too where
  * `isWhole` (the bake draws the whole area in this one paint). */
 export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture, reach = REACH, isWhole = false): Pieces<THREE.Mesh> {
-  const b = patch.box, cx = b.x0 + b.size / 2, cy = b.y0 + b.size / 2, height = farHeight(grid, patch, surfaceAt);
+  const b = patch.box, cx = b.x0 + b.w / 2, cy = b.y0 + b.h / 2, height = farHeight(grid, patch, surfaceAt);
   const outside = outsideOf(patch);
   const i0 = Math.max(0, Math.floor((cx - reach - grid.x0) / grid.step)), i1 = Math.min(grid.nx - 1, Math.ceil((cx + reach - grid.x0) / grid.step));
   const j0 = Math.max(0, Math.floor((cy - reach - grid.y0) / grid.step)), j1 = Math.min(grid.ny - 1, Math.ceil((cy + reach - grid.y0) / grid.step));
@@ -183,14 +183,14 @@ export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (
   material.normalNode = transformNormalToView(normalize(normalWorldGeometry.add(vec3(water.slope.x.negate(), float(0), water.slope.y).mul(wet))));
   waterMaskOf.set(material, wet);
   // Dissolving into the patch over its outer BLEND m (opaque at its edge and beyond).
-  const dx = float(b.x0).sub(east).max(east.sub(b.x0 + b.size)), dy = float(b.y0).sub(north).max(north.sub(b.y0 + b.size));
+  const dx = float(b.x0).sub(east).max(east.sub(b.x0 + b.w)), dy = float(b.y0).sub(north).max(north.sub(b.y0 + b.h));
   // (Wholly opaque outside the patch: nothing lies under it there.)
   const out = dx.max(dy);
   // Its made-up fields stay out of the band (the lead: pale blotches where they lay over the patch's own fields): where
   // its land is farmland, it lets the patch's ground show, a whole field at a time, by where the field's middle lies
   // (a field reaching further in than about 60 m, give or take, is the patch's), so the made-up fields and the patch's
   // own meet along the fields' edges, not along the patch's straight edge.
-  const outOf = (q: THREE.Node<'vec2'>) => float(b.x0).sub(q.x).max(q.x.sub(b.x0 + b.size)).max(float(b.y0).sub(q.y)).max(q.y.sub(b.y0 + b.size));
+  const outOf = (q: THREE.Node<'vec2'>) => float(b.x0).sub(q.x).max(q.x.sub(b.x0 + b.w)).max(float(b.y0).sub(q.y)).max(q.y.sub(b.y0 + b.h));
   const farmShare = A.y.div(total), inside = step(outOf(crops.middle).add(crops.pick.mul(120)), float(-60)).mul(step(out, float(0)));
   // (A made-up field is drawn whole or not at all; the other land dissolves into the patch as before.)
   const dissolve = smoothstep(float(-BLEND), float(-BLEND * 0.15), out.add(mx_noise_float(vec2(east, north).mul(0.012)).mul(60)));

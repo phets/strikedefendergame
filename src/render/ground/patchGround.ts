@@ -20,16 +20,33 @@ import { plotLook, type PlotTextures } from '../houses/gardens';
 import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry, luminance, fract, vertexStage } from 'three/tsl';
 import { BATTLE_LOOK, PAINT, reliefShade } from '../core/battleLook';
 import { CHAR, scorchAt } from '../trees/scorch';
+import { gridCounts, patchBox, type BoxFile, type CountsFile, type PatchBox } from '../../area/patchBox';
 
 /** The houses' contact band on the ground: how dark at the wall, and how wide, m. */
 const CONTACT = { dark: 0.45, width: 3 } as const;
 
-/** patch.json as the baker writes it. */
+/** patch.json as the code reads it: the baker's file with its box and its grids' counts as a rectangle's (patchOf). */
 export interface PatchFile {
-  box: { x0: number; y0: number; size: number };
-  heights: { step: number; n: number };
-  weights: { step: number; n: number; layers: number };
+  box: PatchBox;
+  heights: { step: number; nx: number; ny: number };
+  weights: { step: number; nx: number; ny: number; layers: number };
   materials: { id: string; source: string }[];
+}
+
+/** patch.json as the baker writes it: a square table by its side and one count a grid, a rectangle by both
+ * (src/area/patchBox.ts). */
+export interface PatchJson {
+  box: BoxFile;
+  heights: { step: number } & CountsFile;
+  weights: { step: number; layers: number } & CountsFile;
+  fields?: { step: number } & CountsFile;
+  materials: { id: string; source: string }[];
+}
+
+/** The baker's file `f` as the code reads it (whatever else the file holds is kept). */
+export function patchOf(f: PatchJson): PatchFile {
+  const counted = <T extends CountsFile>(g: T) => ({ ...g, ...gridCounts(g) });
+  return { ...f, box: patchBox(f.box), heights: counted(f.heights), weights: counted(f.weights), ...(f.fields ? { fields: counted(f.fields) } : {}) };
 }
 
 /** Each material's texture size on the ground, m (the baker's order: meadow, field, forest floor, gravel, asphalt,
@@ -41,11 +58,11 @@ const NORMAL_STRENGTH = 1.0;
 /** The patch's heights as a mesh, three's axes, built in pieces (src/render/core/paced.ts): its heights set and its
  * normals made a stretch at a time. */
 export function* patchMeshInPieces(p: PatchFile, heights: Float32Array): Pieces<THREE.BufferGeometry> {
-  const n = p.heights.n, size = p.box.size, geometry = new THREE.PlaneGeometry(size, size, n - 1, n - 1).rotateX(-Math.PI / 2);
+  const { nx, ny } = p.heights, { w, h } = p.box, geometry = new THREE.PlaneGeometry(w, h, nx - 1, ny - 1).rotateX(-Math.PI / 2);
   const pos = geometry.getAttribute('position') as THREE.BufferAttribute;
   // The plane's rows run from its far (north) edge; the heights' from the south.
-  for (let r = 0; r < n; r++) { for (let c = 0; c < n; c++) pos.setY(r * n + c, heights[(n - 1 - r) * n + c]!); if (r % 128 === 127) yield; }
-  geometry.translate(p.box.x0 + size / 2, 0, -(p.box.y0 + size / 2));
+  for (let r = 0; r < ny; r++) { for (let c = 0; c < nx; c++) pos.setY(r * nx + c, heights[(ny - 1 - r) * nx + c]!); if (r % 128 === 127) yield; }
+  geometry.translate(p.box.x0 + w / 2, 0, -(p.box.y0 + h / 2));
   yield;
   yield* vertexNormalsInPieces(geometry, a => new THREE.BufferAttribute(a, 3));
   return geometry;
@@ -89,9 +106,9 @@ function writeMips(renderer: THREE.WebGPURenderer, tex: THREE.Texture, chain: { 
 
 /** The baked weights (two RGBA8 layers, one after the other) as two textures over the patch. */
 export function weightTextures(p: PatchFile, bytes: Uint8Array): [THREE.DataTexture, THREE.DataTexture] {
-  const n = p.weights.n, layer = n * n * 4;
+  const { nx, ny } = p.weights, layer = nx * ny * 4;
   return [0, 1].map(k => {
-    const t = new THREE.DataTexture(bytes.slice(k * layer, (k + 1) * layer), n, n, THREE.RGBAFormat);
+    const t = new THREE.DataTexture(bytes.slice(k * layer, (k + 1) * layer), nx, ny, THREE.RGBAFormat);
     t.magFilter = THREE.LinearFilter;
     t.minFilter = THREE.LinearFilter;
     t.needsUpdate = true;
@@ -134,7 +151,7 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   // The weights' lookup warped by smooth noise (about 1.5 m, wandering over about 12 m), so material borders run
   // organically without the saw-teeth of a cell-by-cell shift.
   const warp = vec2(mx_noise_float(vec3(east.div(12), north.div(12), 7)), mx_noise_float(vec3(east.div(12), north.div(12), 11))).mul(1.5);
-  const wuv = vec2(east.add(warp.x).sub(p.box.x0).div(p.box.size), north.add(warp.y).sub(p.box.y0).div(p.box.size));
+  const wuv = vec2(east.add(warp.x).sub(p.box.x0).div(p.box.w), north.add(warp.y).sub(p.box.y0).div(p.box.h));
   // Bicubic between the weights' 2 m cells, so a footprint's or a road's edge is a curve, not a stair.
   const wa = textureBicubicLevel(texture(w[0], wuv), float(0)), wb = textureBicubicLevel(texture(w[1], wuv), float(0));
   const weight = [wa.r, wa.g, wa.b, wa.a, wb.r, wb.g, wb.b, wb.a];
@@ -153,7 +170,7 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   const wild = groundLife(color, east, north);
   // From step 6b: the gardens' ground round the houses (lawns, yards, vegetable beds, orchard grass).
   // The distance to the nearest house's walls (the edges' signed distance), for the yards.
-  const houseDist = edges ? texture(edges.roads, vec2(east.sub(p.box.x0).div(p.box.size), north.sub(p.box.y0).div(p.box.size))).a.mul(25.5).sub(12.8) : float(99);
+  const houseDist = edges ? texture(edges.roads, vec2(east.sub(p.box.x0).div(p.box.w), north.sub(p.box.y0).div(p.box.h))).a.mul(25.5).sub(12.8) : float(99);
   const natural = plots ? plotLook(plots, p, east, north, wild, { grass: sample(0), soil: sample(1), gravel: sample(3) }, houseDist) : wild;
   // From step 3: the hard features by their distance fields (water, roads, yards, gateways) over the natural ground.
   const hard = edges ? hardEdges(edges, p, east, north, natural, weight[1]!, { soil: sample(1), gravel: sample(3), asphalt: sample(4), grass: sample(0), yard: sample(7) }) : null;

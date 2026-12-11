@@ -8,15 +8,15 @@ import { FARM, STUBBLE, PLOUGHED, alongX, alongZ, type PropSite, type Put } from
 
 /** The bales in each stubble field and a tractor at work in about one field in five. */
 export function fieldProps(site: PropSite, r: () => number, put: Put): void {
-  const f = site.fields, n = f.n, idAt = (x: number, y: number) => {
+  const f = site.fields, n = f.n, rows = f.ny ?? n, idAt = (x: number, y: number) => {
     const i = Math.round((x - f.x0) / f.step), j = Math.round((y - f.y0) / f.step);
-    if (i < 0 || j < 0 || i >= n || j >= n) return { id: 0, edge: 0 };
+    if (i < 0 || j < 0 || i >= n || j >= rows) return { id: 0, edge: 0 };
     const c = 4 * (j * n + i);
     return { id: f.cells[c]! + 256 * f.cells[c + 1]!, edge: f.cells[c + 2]! * f.edgeUnit };
   };
   // (Each field's cells' box and count.)
   const boxes = new Map<number, { x0: number; y0: number; x1: number; y1: number; cells: number }>();
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
     const c = 4 * (j * n + i), id = f.cells[c]! + 256 * f.cells[c + 1]!;
     if (!id) continue;
     const x = f.x0 + i * f.step, y = f.y0 + j * f.step, b = boxes.get(id);

@@ -8,13 +8,14 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
+import type { PatchBox } from '../../area/patchBox';
 
 /** What the table needs of a built world to draw it as its model. */
 export interface TableWorld {
   /** The world's scene (drawn by the table's chain while the table shows; the battle's own after). */
   scene: THREE.Scene;
   /** The patch's square (m, the area's frame): the part of the table the world stands in for. */
-  box: { x0: number; y0: number; size: number };
+  box: PatchBox;
   /** How far round the patch's middle its ground reaches, m: past it the table's bake (the world fades out before it). */
   reach: number;
   /** On the table, cut to `cut` (the table's box of the area, m: the far ground round the patch drawn inside it; the

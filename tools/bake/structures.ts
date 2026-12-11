@@ -15,6 +15,7 @@
  * @module
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { isInBox, patchBox, type BoxFile } from '../../src/area/patchBox.ts';
 
 /** The structures file's format. */
 export const STRUCTURES_VERSION = 'structures-1';
@@ -47,8 +48,8 @@ for (const area of process.argv.slice(2)) {
   const raw = readFileSync(`areas/${area}/buildings.bin`), bin = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
   const all = structuresOf(bin, json.offsets, json.base, json.top), patches: Record<string, Structure[]> = {};
   for (const d of readdirSync(`areas/${area}`).filter(n => n.startsWith('patch-')).sort()) {
-    const b = (JSON.parse(readFileSync(`areas/${area}/${d}/patch.json`, 'utf8')) as { box: { x0: number; y0: number; size: number } }).box;
-    patches[d] = all.filter(([x, y]) => x >= b.x0 && y >= b.y0 && x < b.x0 + b.size && y < b.y0 + b.size);
+    const b = patchBox((JSON.parse(readFileSync(`areas/${area}/${d}/patch.json`, 'utf8')) as { box: BoxFile }).box);
+    patches[d] = all.filter(([x, y]) => isInBox(b, x, y));
   }
   writeFileSync(`areas/${area}/structures.json`, `${JSON.stringify({ version: STRUCTURES_VERSION, storey: STOREY_M, patches })}\n`);
   console.log(`structures: ${area}, ${Object.entries(patches).map(([p, l]) => `${p} ${l.length}`).join(', ')}`);

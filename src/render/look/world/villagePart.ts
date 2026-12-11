@@ -98,9 +98,9 @@ export const villagePart: WorldPart = {
     /** The farm and village kits' props (props.ts), with the houses. */
     let props: Props | null = null;
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
-    const eb = await bytesOf(urls.edges), en = p.weights.n, es = p.weights.step;
+    const eb = await bytesOf(urls.edges), en = p.weights.nx, eny = p.weights.ny, es = p.weights.step;
     const roadEdge = (x: number, y: number) => {
-      const i = Math.min(en - 1, Math.max(0, Math.round((x - p.box.x0) / es))), j = Math.min(en - 1, Math.max(0, Math.round((y - p.box.y0) / es))), k = 4 * (j * en + i);
+      const i = Math.min(en - 1, Math.max(0, Math.round((x - p.box.x0) / es))), j = Math.min(eny - 1, Math.max(0, Math.round((y - p.box.y0) / es))), k = 4 * (j * en + i);
       return (eb[k]! - eb[k + 1]!) / 10;
     };
     const town = townOf(at.patch, (p as { oldTown?: { x: number; y: number } }).oldTown);
@@ -131,7 +131,7 @@ export const villagePart: WorldPart = {
     const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(urls.buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
     // (The area package's buildings, kept for their outlines: a paratroopers' target house is lit on its own.)
     const buildings = { bin: new Float32Array((await bytesOf(urls.buildingsBin)).buffer), json };
-    const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(urls.buildingsBin)).buffer), json, { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2, reach: Math.min(reach, FAR_REACH) }, p.box, farAt), groundAt: farAt } : undefined;
+    const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(urls.buildingsBin)).buffer), json, { x: p.box.x0 + p.box.w / 2, y: p.box.y0 + p.box.h / 2, reach: Math.min(reach, FAR_REACH) }, p.box, farAt), groundAt: farAt } : undefined;
     await s.step?.();
     const v = await createVillage(renderer, fp, { trim: new URL('../../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town, s.step);
     // The yards' drives to the roads, and the hedges opened where a drive, a road or a farm track crosses them (drives.ts).
@@ -198,15 +198,15 @@ export const villagePart: WorldPart = {
     // The farm and village kits at their real densities (propPlan.ts): from the patch's fields, roads, houses and
     // gardens, the same every battle.
     if (!OFF_PROPS) {
-      const fb = await bytesOf(urls.fields), pb = await bytesOf(urls.plots), cell = (x: number, y: number) => 4 * (Math.min(en - 1, Math.max(0, Math.round((y - p.box.y0) / es))) * en + Math.min(en - 1, Math.max(0, Math.round((x - p.box.x0) / es))));
-      const pf = (p as unknown as { fields: { step: number; n: number; list: number[][]; edgeUnit?: number } }).fields;
+      const fb = await bytesOf(urls.fields), pb = await bytesOf(urls.plots), cell = (x: number, y: number) => 4 * (Math.min(eny - 1, Math.max(0, Math.round((y - p.box.y0) / es))) * en + Math.min(en - 1, Math.max(0, Math.round((x - p.box.x0) / es))));
+      const pf = (p as unknown as { fields: { step: number; nx: number; ny: number; list: number[][]; edgeUnit?: number } }).fields;
       // (The area's roads touching the patch only: the area has some eighteen thousand.)
-      const inBox = ([x, y]: [number, number]) => x >= p.box.x0 && y >= p.box.y0 && x <= p.box.x0 + p.box.size && y <= p.box.y0 + p.box.size;
+      const inBox = ([x, y]: [number, number]) => x >= p.box.x0 && y >= p.box.y0 && x <= p.box.x0 + p.box.w && y <= p.box.y0 + p.box.h;
       const roads = ((await (await fetch(urls.network)).json()) as { roads: { pts: [number, number][]; width?: number }[] }).roads.filter(r => r.pts.some(inBox));
       // (In pieces, a house at a time, within the frame's budget: at once it was one frame of 130 ms behind the chooser.)
       const plan = await paced(propPlanInPieces({
         houses: fp.filter(f => f.index !== undefined).map(f => ({ index: f.index!, ring: f.ring, isBarn: v.paintOf(f.index!)?.wall === 'wall_barn_boards' })),
-        fields: { x0: p.box.x0, y0: p.box.y0, step: pf.step, n: pf.n, cells: fb, list: pf.list, edgeUnit: pf.edgeUnit ?? 1 },
+        fields: { x0: p.box.x0, y0: p.box.y0, step: pf.step, n: pf.nx, ny: pf.ny, cells: fb, list: pf.list, edgeUnit: pf.edgeUnit ?? 1 },
         roadAt: roadEdge, houseAt: (x, y) => eb[cell(x, y) + 3]! / 10 - 12.8, plotAt: (x, y) => pb[cell(x, y)]!, roads,
         hedges: hedgeRuns(hedgeBin), drives,
       }), s.step);

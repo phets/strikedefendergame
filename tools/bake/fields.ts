@@ -51,29 +51,30 @@ export function seeded(seed: number): () => number {
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; };
 }
 
-/** The farmland's fields (the module comment), on an n × n grid of `step` m whose cells with id `farm` are farmland. */
-export function splitFields(ids: Uint8Array, n: number, step: number, farm: number, farming: Farming = COLLECTIVE, seed = 1985): Fields {
-  const rnd = seeded(seed), fieldOf = new Uint16Array(n * n), fields: Field[] = [];
-  for (const block of blocksOf(ids, n, farm)) {
+/** The farmland's fields (the module comment), on a grid of `step` m, `n` cells a row and `ny` rows (n when not given:
+ * a square), whose cells with id `farm` are farmland. */
+export function splitFields(ids: Uint8Array, n: number, step: number, farm: number, farming: Farming = COLLECTIVE, seed = 1985, ny = n): Fields {
+  const rnd = seeded(seed), fieldOf = new Uint16Array(n * ny), fields: Field[] = [];
+  for (const block of blocksOf(ids, n, ny, farm)) {
     if (block.length * step * step < MIN_BLOCK) { fields.push(newField(rnd, 0)); for (const c of block) fieldOf[c] = fields.length; continue; }
     cutBlock(block, n, step, farming, rnd, fieldOf, fields);
   }
   byPlace(fieldOf, n, step, fields, seed);
-  return { fieldOf, edge: edgeDistance(fieldOf, n, step), fields };
+  return { fieldOf, edge: edgeDistance(fieldOf, n, ny, step), fields };
 }
 
 /** The farmland's blocks: its 4-connected runs of `farm` cells, each as its cell indices. */
-function blocksOf(ids: Uint8Array, n: number, farm: number): number[][] {
-  const seen = new Uint8Array(n * n), out: number[][] = [];
-  for (let start = 0; start < n * n; start++) {
+function blocksOf(ids: Uint8Array, n: number, ny: number, farm: number): number[][] {
+  const seen = new Uint8Array(n * ny), out: number[][] = [];
+  for (let start = 0; start < n * ny; start++) {
     if (seen[start] || ids[start] !== farm) continue;
     const block = [start];
     seen[start] = 1;
     for (let k = 0; k < block.length; k++) {
       const c = block[k]!, x = c % n, y = (c - x) / n;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        const nx = x + dx, ny = y + dy, nc = ny * n + nx;
-        if (nx < 0 || ny < 0 || nx >= n || ny >= n || seen[nc] || ids[nc] !== farm) continue;
+        const ax = x + dx, ay = y + dy, nc = ay * n + ax;
+        if (ax < 0 || ay < 0 || ax >= n || ay >= ny || seen[nc] || ids[nc] !== farm) continue;
         seen[nc] = 1;
         block.push(nc);
       }
@@ -115,7 +116,7 @@ function cutBlock(block: readonly number[], n: number, step: number, farming: Fa
  * moved from field to field between steps (the proof's potato ridges became clover). */
 function byPlace(fieldOf: Uint16Array, n: number, step: number, fields: Field[], seed: number): void {
   const sx = new Float64Array(fields.length + 1), sy = new Float64Array(fields.length + 1), k = new Uint32Array(fields.length + 1);
-  for (let c = 0; c < n * n; c++) { const f = fieldOf[c]!; if (f) { sx[f] = sx[f]! + (c % n); sy[f] = sy[f]! + Math.floor(c / n); k[f] = k[f]! + 1; } }
+  for (let c = 0; c < fieldOf.length; c++) { const f = fieldOf[c]!; if (f) { sx[f] = sx[f]! + (c % n); sy[f] = sy[f]! + Math.floor(c / n); k[f] = k[f]! + 1; } }
   fields.forEach((f, i) => {
     const id = i + 1, x = Math.round(((sx[id]! / Math.max(1, k[id]!)) * step) / 50), y = Math.round(((sy[id]! / Math.max(1, k[id]!)) * step) / 50);
     const again = newField(seeded((seed * 73856093) ^ (x * 19349663) ^ (y * 83492791)), f.angle);
@@ -132,33 +133,33 @@ function newField(rnd: () => number, angle: number): Field {
 
 /** Each cell's distance to the nearest cell of another field (or none), m, to EDGE_MAX: a two-pass chamfer, then
  * smoothed. */
-function edgeDistance(fieldOf: Uint16Array, n: number, step: number): Uint8Array {
-  const big = 1e9, d = new Float32Array(n * n).fill(big), diag = Math.SQRT2;
-  for (let c = 0; c < n * n; c++) {
+function edgeDistance(fieldOf: Uint16Array, n: number, ny: number, step: number): Uint8Array {
+  const big = 1e9, d = new Float32Array(n * ny).fill(big), diag = Math.SQRT2;
+  for (let c = 0; c < n * ny; c++) {
     const x = c % n, y = (c - x) / n, f = fieldOf[c];
     if (!f) { d[c] = 0; continue; }
-    const isEdge = x === 0 || y === 0 || x === n - 1 || y === n - 1 || fieldOf[c - 1] !== f || fieldOf[c + 1] !== f || fieldOf[c - n] !== f || fieldOf[c + n] !== f;
+    const isEdge = x === 0 || y === 0 || x === n - 1 || y === ny - 1 || fieldOf[c - 1] !== f || fieldOf[c + 1] !== f || fieldOf[c - n] !== f || fieldOf[c + n] !== f;
     if (isEdge) d[c] = 0;
   }
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+  for (let y = 0; y < ny; y++) for (let x = 0; x < n; x++) {
     const c = y * n + x;
     if (x > 0) d[c] = Math.min(d[c]!, d[c - 1]! + 1);
     if (y > 0) d[c] = Math.min(d[c]!, d[c - n]! + 1);
     if (x > 0 && y > 0) d[c] = Math.min(d[c]!, d[c - n - 1]! + diag);
     if (x < n - 1 && y > 0) d[c] = Math.min(d[c]!, d[c - n + 1]! + diag);
   }
-  for (let y = n - 1; y >= 0; y--) for (let x = n - 1; x >= 0; x--) {
+  for (let y = ny - 1; y >= 0; y--) for (let x = n - 1; x >= 0; x--) {
     const c = y * n + x;
     if (x < n - 1) d[c] = Math.min(d[c]!, d[c + 1]! + 1);
-    if (y < n - 1) d[c] = Math.min(d[c]!, d[c + n]! + 1);
-    if (x < n - 1 && y < n - 1) d[c] = Math.min(d[c]!, d[c + n + 1]! + diag);
-    if (x > 0 && y < n - 1) d[c] = Math.min(d[c]!, d[c + n - 1]! + diag);
+    if (y < ny - 1) d[c] = Math.min(d[c]!, d[c + n]! + 1);
+    if (x < n - 1 && y < ny - 1) d[c] = Math.min(d[c]!, d[c + n + 1]! + diag);
+    if (x > 0 && y < ny - 1) d[c] = Math.min(d[c]!, d[c + n - 1]! + diag);
   }
   // Two 3 × 3 box blurs inside each field: the contours of a staircase edge (a diagonal border on the grid) become
   // straight runs, so the grass margin and the headland's lines are not saw-toothed.
   for (let pass = 0; pass < 2; pass++) {
     const src = d.slice();
-    for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
+    for (let y = 1; y < ny - 1; y++) for (let x = 1; x < n - 1; x++) {
       const c = y * n + x, f = fieldOf[c];
       // A field's own edge cells stay at 0: the blur rounds the contours inside, never the edge itself.
       if (!f || src[c] === 0) continue;
@@ -167,7 +168,7 @@ function edgeDistance(fieldOf: Uint16Array, n: number, step: number): Uint8Array
       d[c] = sum / k;
     }
   }
-  const out = new Uint8Array(n * n);
-  for (let c = 0; c < n * n; c++) out[c] = Math.round(Math.min(EDGE_MAX, d[c]! * step) / EDGE_UNIT);
+  const out = new Uint8Array(n * ny);
+  for (let c = 0; c < n * ny; c++) out[c] = Math.round(Math.min(EDGE_MAX, d[c]! * step) / EDGE_UNIT);
   return out;
 }

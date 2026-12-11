@@ -174,7 +174,7 @@ export async function createBattleLayers(c: LayerContext) {
   const houseDamage = createHouseStages({ damage: (k, soot, heat) => look.damageHouse(k, soot, heat), houseAt: k => opening(k) ?? look.houseAt(k), hasFlames: k => !!look.collapses?.openingOf(k) });
   const sheets = await blastSheets(c.renderer), flames = createHouseFlames(scene, sheets.flame);
   // The patch's dam, its wear, breach and flood (src/render/flood/), where the patch has one (areaSpecials.ts).
-  const box = look.patch.box, drawnDam = Object.values(AREA_SPECIALS).map(a => a.dam).find(d => !!d && d.crest.every(([x, y]) => x > box.x0 && y > box.y0 && x < box.x0 + box.size && y < box.y0 + box.size));
+  const box = look.patch.box, drawnDam = Object.values(AREA_SPECIALS).map(a => a.dam).find(d => !!d && d.crest.every(([x, y]) => x > box.x0 && y > box.y0 && x < box.x0 + box.w && y < box.y0 + box.h));
   // (Its model, 3D Models': the stand-in wall where it does not load, or with ?damModel=0, to compare.)
   const damModel = drawnDam && DAM_MODEL_ON ? await loadDamModel(new URL('../../../../packed/landmarks/ecker_dam.glb', import.meta.url).href).catch((e: unknown) => { console.warn(`the dam's model did not load, the stand-in wall drawn: ${String(e)}`); return null; }) : null;
   const flood = drawnDam ? createFloodLayer(scene, c.groundAt, { ...drawnDam, model: damModel }, sheets.smoke, { box, isLake: (x, y) => area.classAt(x, y) === LAND.lake }) : null;
