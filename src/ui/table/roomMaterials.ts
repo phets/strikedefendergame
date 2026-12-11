@@ -13,13 +13,15 @@ import { float, mx_noise_float, positionWorld, smoothstep, vec3 } from 'three/ts
 const FORMICA = { color: 0x515a61, fleckPerM: 210, light: 0.13, dark: 0.16, mottle: 0.05, rough: 0.5 } as const;
 
 /** The table top's Formica. */
-export function formica(): THREE.MeshStandardNodeMaterial {
+/** The table's top; `shade` (projector.ts inkShade) multiplied over its colour: the slide's black ink darkens it. */
+export function formica(shade?: THREE.Node<'float'>): THREE.MeshStandardNodeMaterial {
   const c = new THREE.Color(FORMICA.color), at = positionWorld.xz;
   const m = new THREE.MeshStandardNodeMaterial({ roughness: FORMICA.rough, metalness: 0 });
   // (Two fine noises, each thresholded into small specks: a pale fleck and a dark one; a slow mottle under them.)
   const a = mx_noise_float(at.mul(FORMICA.fleckPerM)), b = mx_noise_float(at.mul(FORMICA.fleckPerM * 0.83).add(17.1));
   const pale = smoothstep(0.42, 0.55, a).mul(FORMICA.light), dark = smoothstep(0.4, 0.56, b).mul(FORMICA.dark);
   const mottle = mx_noise_float(at.mul(3.1)).mul(FORMICA.mottle);
-  m.colorNode = vec3(c.r, c.g, c.b).mul(float(1).add(pale).sub(dark).add(mottle));
+  const own = vec3(c.r, c.g, c.b).mul(float(1).add(pale).sub(dark).add(mottle));
+  m.colorNode = shade ? own.mul(shade) : own;
   return m;
 }

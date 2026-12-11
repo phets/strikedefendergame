@@ -73,8 +73,10 @@ export function lampPool(): THREE.Node<'float'> {
 
 /** The look's last grade laid over the finished picture `c` (after the mood, before the overlay); `c` itself for today's.
  * `tilt`, the tilt-shift's in px at 720 p (the look's own when none: the table's chain gives its own, larger at the
- * table's scale, closing to the battle's as the dive lands). */
-export function lookGrade(c: THREE.Node<'vec4'>, tilt?: THREE.Node<'float'>): THREE.Node<'vec4'> {
+ * table's scale, closing to the battle's as the dive lands); `liftShare`, how much of the shade's lift is laid (all
+ * when none: the table's chain lays none in its room, the projector's black ink black, and the battle's as the dive
+ * lands). */
+export function lookGrade(c: THREE.Node<'vec4'>, tilt?: THREE.Node<'float'>, liftShare?: THREE.Node<'float'>): THREE.Node<'vec4'> {
   if (BATTLE_LOOK === 'today') return c;
   const L = LOOK[BATTLE_LOOK], tex = convertToTexture(c), px = vec2(1, 1).div(screenSize).mul(screenSize.y.div(720));
   const at = (dx: number, dy: number, r: THREE.Node<'float'> | number = 1) => tex.sample(screenUV.add(px.mul(vec2(dx, dy)).mul(r))).rgb;
@@ -95,6 +97,7 @@ export function lookGrade(c: THREE.Node<'vec4'>, tilt?: THREE.Node<'float'>): TH
   // The lamp: its warm tint, its pool darkening toward the corners; the palette's saturation.
   const pool = lampPool();
   // (The shade lifted a little, as the table's plaster is: no deep blacks under the lamp.)
-  const lifted = shifted.mul(1 - L.lift).add(L.lift);
+  // (The battle's graph as it was without `liftShare`: dayPostPinned.test.ts pins it.)
+  const lift = liftShare?.mul(L.lift), lifted = lift ? shifted.mul(float(1).sub(lift)).add(lift) : shifted.mul(1 - L.lift).add(L.lift);
   return vec4(saturation(lifted.mul(vec3(...L.tint)), float(L.sat)).mul(pool), 1) as unknown as THREE.Node<'vec4'>;
 }

@@ -20,7 +20,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { Fn, abs, clamp, cos, float, floor, fract, hash, int, ivec2, max, min, mix, positionWorld, select, sin, smoothstep, step, texture, textureLoad, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
+import { Fn, abs, clamp, cos, float, floor, fract, hash, int, ivec2, max, min, mix, positionWorld, renderGroup, select, sin, smoothstep, step, texture, textureLoad, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
 import { SHEET, acetateSheet } from '../../render/marks/acetate';
 import { GEL } from '../../render/marks/projector';
 
@@ -36,6 +36,9 @@ const KIND: Record<SlideKind, number> = { none: 0, logo: 1, year: 2, missions: 3
 export const AREAS = 8;
 const SLOTS = 3;
 
+/** The black ink's cut of the bounce (inkShade): what is kept under ink letting through less than `from` of the light,
+ * all of it from `to` on. */
+const INK_SHADE = { floor: 0.12, from: 0.03, to: 0.2 } as const;
 /** The friendly pen's light (the owner, 2026-12-11: friendly is blue): what its ink lets through (the battle's own
  * gel, `GEL.ours`), and how strongly a hatch stroke and the area's tint hold the rest back. */
 const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.82, tint: 0.4 } as const;
@@ -65,9 +68,10 @@ export interface Projector {
   hatch(k: number, laid: number, wiped: number, left: number): void;
   /** Star `slot` of area `k` shown filled `u` (0 to 1). */
   star(k: number, slot: number, u: number): void;
-  /** The year's slide's ink at the shaded point, as light let through (1: none): for a surface that multiplies it
-   * over itself (the case's lid: zarges.ts). */
-  yearInk(): THREE.Node<'vec3'>;
+  /** How much of the room's bounce a point on the table's top keeps under the slide's black ink (1 elsewhere): the
+   * black cuts the lamp's light almost whole, and only the bounce was left, the black dark grey. Coloured ink (any
+   * channel let through) keeps it: its colours stay as they are. */
+  inkShade(): THREE.Node<'float'>;
   /** Where a room point (x, y, z) lands on the slide (u, v, 0 to 1 across the frame). */
   uvOf(x: number, y: number, z: number, f?: Frame): [number, number];
 }
@@ -107,10 +111,14 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
   // read minified. Projected about a texel a pixel, the base level alone reads well.)
   slideTex.generateMipmaps = false; slideTex.minFilter = THREE.LinearFilter; slideTex.magFilter = THREE.LinearFilter; slideTex.needsUpdate = true;
   const now: Frame = { x: 0, z: 0, hx: 1.6, hz: 1.6 };
-  const frameU = uniform(new THREE.Vector4(now.x, now.z, now.hx, now.hz)), lensU = uniform(new THREE.Vector3());
-  const pushU = uniform(0), turnU = uniform(0), kindU = uniform(0), fillU = uniform(0), traceU = uniform(1), hoverU = uniform(-1);
-  const hatchU = uniform(-1), laidU = uniform(0), wipedU = uniform(-1), leftU = uniform(0);
-  const stars = uniformArray(new Array<number>(AREAS * SLOTS).fill(0), 'float');
+  // (Every one of the light's uniforms in the render's group, as three's own light uniforms are: in the object's own
+  // (the default), the modelled case's parts kept the values they had when their lighting was built: the year never
+  // showed on the lid (its fill and outline 0 then), or stood still at the share it had when built.)
+  const u = (v: number) => uniform(v).setGroup(renderGroup);
+  const frameU = uniform(new THREE.Vector4(now.x, now.z, now.hx, now.hz)).setGroup(renderGroup), lensU = uniform(new THREE.Vector3()).setGroup(renderGroup);
+  const pushU = u(0), turnU = u(0), kindU = u(0), fillU = u(0), traceU = u(1), hoverU = u(-1);
+  const hatchU = u(-1), laidU = u(0), wipedU = u(-1), leftU = u(0);
+  const stars = uniformArray(new Array<number>(AREAS * SLOTS).fill(0), 'float').setGroup(renderGroup);
   const top = float(topY);
   lamp.color.set(0xfff6ea);
   /** The light's picture and the slide's ink at the shaded point (its world place): the frame's own light, whether it
@@ -155,7 +163,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     // (On the logo's slide the ink is coloured: all three channels.)
     const inked = select(kindU.lessThan(1.5), ink.rgb, vec3(pass)).mul(mix(vec3(1, 1, 1), blue, hatchShare));
     const through = select(onSheet, inked, vec3(1, 1, 1));
-    return { inFrame, light, through, isYear, code };
+    return { inFrame, light, through };
   };
   (lamp as unknown as { colorNode: unknown }).colorNode = Fn(() => {
     const n = slideNodes();
@@ -169,8 +177,10 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
   };
   return {
     now, lens: lamp.position,
-    // (Only round the digits, where the slide's codes are: the sheet's own faint body not doubled over the lid.)
-    yearInk: () => { const n = slideNodes(); return select(n.inFrame.and(n.isYear.greaterThan(0.5)).and(n.code.greaterThan(0.5)), n.through, vec3(1, 1, 1)); },
+    inkShade: () => {
+      const n = slideNodes(), most = max(max(n.through.r, n.through.g), n.through.b);
+      return select(n.inFrame, mix(float(INK_SHADE.floor), float(1), smoothstep(INK_SHADE.from, INK_SHADE.to, most)), float(1));
+    },
     // (The bytes copied into the texture's own array, into the kind's layer; sent again only when they are new.)
     slideShown(kind, bytes) {
       kindU.value = KIND[kind];

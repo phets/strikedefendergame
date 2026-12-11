@@ -11,7 +11,7 @@
  * @module
  */
 import { startProgress } from '../../game/startup';
-import { OPENED, openingAt, switchAt, type OpeningState } from './openingTimeline';
+import { OPENED, openingAt, switchAt, TITLE_AT, type OpeningState } from './openingTimeline';
 import { caseShot, shotBetween, titleShot } from './tableShots';
 import { TABLE } from './tableScene';
 import type { TableParts } from './tableState';
@@ -51,7 +51,8 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     room.stand(s, missions * missions * (3 - 2 * missions));
     const v = shots();
     p.rig.jumpTo(shotBetween(v.title, v.chooser, s.camera));
-    p.hook.opening = { t, share, fill: s.fill, lid: s.lid, title: s.isTitle, done: s.done && missions >= 1 };
+    const still = t >= TITLE_AT && s.year >= 1 && s.latches <= 0 && s.lid <= 0;
+    p.hook.opening = { t, share, fill: s.fill, lid: s.lid, title: s.isTitle, still, done: s.done && missions >= 1 };
     if (s.done && missions >= 1 && !held) open();
   };
   /** A map's switch now: the mission slide off, the lid shut, the new map loaded while it stands shut, the lid open
@@ -59,7 +60,7 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
   const stepSwitch = (w: NonNullable<typeof switching>) => {
     const s = switchAt(st.nowS - w.from, w.doneAt === null ? null : w.doneAt - w.from);
     st.room!.stand({ ...OPENED, lid: s.lid, latches: 1 }, s.missions * s.missions * (3 - 2 * s.missions));
-    p.hook.opening = { t: st.nowS - w.from, share: 1, fill: 1, lid: s.lid, title: s.isShut, done: s.done };
+    p.hook.opening = { t: st.nowS - w.from, share: 1, fill: 1, lid: s.lid, title: s.isShut, still: s.isShut, done: s.done };
     if (s.isShut && !w.isLoading) { w.isLoading = true; void reload(w.id).finally(() => { w.doneAt = st.nowS; }); }
     if (s.done) { switching = null; open(); }
   };

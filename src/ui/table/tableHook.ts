@@ -17,7 +17,8 @@ interface TableHook {
   frames(n: number): Promise<{ cpuMs: number; worstMs: number; gpuMs: number | null }>; at(s: number | null): void;
   /** The opening now: its clock (s), the battle's loading's share, the year's fill, the lid's opening, whether it
    * stands on its still title frame (the loading's time), whether it is over. */
-  opening?: { t: number; share: number; fill: number; lid: number; title: boolean; done: boolean };
+  /** (`still`: nothing moves (the title frame, and its hold once the battle is loaded, the slide still on).) */
+  opening?: { t: number; share: number; fill: number; lid: number; title: boolean; still: boolean; done: boolean };
   /** The pictures' hold of the opening at its time `t`, s, the loading `share` done or `isDone`; null lets it go. */
   holdOpening?(t: number | null, share?: number, isDone?: boolean): void;
   /** The case switched to chapter `id`'s map: shut, loaded, opened again (the same map: loaded again). */
