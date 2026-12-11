@@ -129,10 +129,13 @@ function floatTexture(w: number, h: number, channels: 1 | 4): THREE.DataTexture 
 
 /** The layer over `box` (the area's metres round the patch: its ground tiles and heights), its text from `atlas`. */
 export function markLayer(box: { x0: number; y0: number; size: number }, atlas: Atlas = sharedAtlas()): MarkLayer {
+  // (The heights' count a side: HEIGHTS over a 2 km table's layer, 6 km a side, a height every 11.7 m; doubled over a
+  // layer more than half as wide again, Geisa's big table's 9.2 km, so a mark sits on its ground as exactly there.)
+  const heightsN = box.size > 9000 ? 2 * HEIGHTS : HEIGHTS;
   const gpu: MarkGpu = {
     shapes: floatTexture(SHAPE_ROW * TEXELS, SHAPE_ROWS, 4), heads: floatTexture(TILES * 2, TILES, 4), list: floatTexture(LIST_ROW, LIST_ROWS, 1),
     anchors: floatTexture(ANCHORS, 1, 4), box, atlas: atlas.texture,
-    heights: new THREE.DataTexture(new Uint16Array(HEIGHTS * HEIGHTS), HEIGHTS, HEIGHTS, THREE.RedFormat, THREE.HalfFloatType),
+    heights: new THREE.DataTexture(new Uint16Array(heightsN * heightsN), heightsN, heightsN, THREE.RedFormat, THREE.HalfFloatType),
     field: new THREE.DataTexture(new Uint8Array(FIELD * FIELD), FIELD, FIELD, THREE.RedFormat, THREE.UnsignedByteType),
   };
   gpu.heights.minFilter = gpu.heights.magFilter = THREE.LinearFilter;
@@ -225,9 +228,9 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
     },
     async setGround(at, step) {
       heightAt = at;
-      const data = gpu.heights.image.data as Uint16Array, apart = box.size / (HEIGHTS - 1);
-      for (let j = 0; j < HEIGHTS; j++) {
-        for (let i = 0; i < HEIGHTS; i++) data[j * HEIGHTS + i] = THREE.DataUtils.toHalfFloat(at(box.x0 + i * apart, box.y0 + j * apart));
+      const data = gpu.heights.image.data as Uint16Array, apart = box.size / (heightsN - 1);
+      for (let j = 0; j < heightsN; j++) {
+        for (let i = 0; i < heightsN; i++) data[j * heightsN + i] = THREE.DataUtils.toHalfFloat(at(box.x0 + i * apart, box.y0 + j * apart));
         if (step && j % 64 === 63) await step();
       }
       gpu.heights.needsUpdate = true;

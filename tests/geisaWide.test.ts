@@ -1,0 +1,43 @@
+/**
+ * The Geisa campaign's big table (a video game's detailed terrain; the owner's choices of 2026-12-10: one big table, a
+ * rectangle, with the eastern part of Rasdorf): its baked files are its config's box, the places its missions need lie
+ * on it, the first table lies inside it, and the house of 2003 on the road cut is in neither its picture nor its rules.
+ *
+ * @module
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { gridCounts, isInBox, patchBox, type BoxFile, type CountsFile } from '../src/area/patchBox';
+import { AREA_SPECIALS } from '../src/render/areaSpecials';
+
+const AREA = 'areas/pointalpha-1985/', ID = 'patch-geisa-wide';
+const json = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T;
+const config = json<{ tables: { id: string; box: BoxFile; notBuilt?: number[] }[] }>('tools/bake/areas/pointalpha-1985.tables.json').tables.find(t => t.id === ID)!;
+const patch = json<{ box: BoxFile; heights: { step: number } & CountsFile; weights: { step: number } & CountsFile }>(`${AREA}${ID}/patch.json`);
+const box = patchBox(patch.box);
+
+describe("Geisa's big table", () => {
+  it("is baked over its config's box, a rectangle, each grid by its own rows", () => {
+    expect(box).toEqual(patchBox(config.box));
+    expect(box.w).toBeGreaterThan(box.h);
+    for (const [g, file, bytes] of [[patch.heights, 'heights.bin', 4], [patch.weights, 'weights.bin', 8], [patch.weights, 'edges.bin', 4]] as const) {
+      const { nx, ny } = gridCounts(g);
+      expect([nx, ny]).toEqual([box.w / g.step + 1, box.h / g.step + 1]);
+      expect(readFileSync(`${AREA}${ID}/${file}`).length).toBe(nx * ny * bytes);
+    }
+  });
+
+  it("takes in Point Alpha's camp, the road cut, the south bridge, Rasdorf's east and all of the first table", () => {
+    for (const [x, y] of [[-540, -3420], [-934, -3986], [614, -5392], [-2950, -4250]] as const) expect(isInBox(box, x, y)).toBe(true);
+    const first = patchBox(json<{ box: BoxFile }>(`${AREA}patch-geisa/patch.json`).box);
+    expect(first.x0 >= box.x0 && first.y0 >= box.y0 && first.x0 + first.w <= box.x0 + box.w && first.y0 + first.h <= box.y0 + box.h).toBe(true);
+  });
+
+  it('has the house of 2003 on the road cut in neither its picture nor its rules', () => {
+    expect(config.notBuilt).toEqual([32302]);
+    expect(AREA_SPECIALS[ID]?.notBuilt).toEqual(config.notBuilt);
+    const structures = json<{ patches: Record<string, number[][]> }>(`${AREA}structures.json`).patches;
+    expect(structures[ID]!.length).toBeGreaterThan(structures['patch-geisa']!.length);
+    expect(structures[ID]!.some(s => s[4] === 32302)).toBe(false);
+  });
+});

@@ -257,11 +257,32 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     or not; the win counts stretches at their own top (`stretchesWon`).
   - **Not done:** how a line widens its foothold beyond a bridge to the stretches without one (mission 4); a
     destructible bridge and the ground (the ground is read once: a fallen bridge re-routes columns, but the line's
-    tanks would still cross there; no front mission names one); the zones' circles lap over the water.
+    tanks would still cross there; no front mission names one). The zones stop at their own bank (src/ui/zoneBanks.ts).
   - **`front-river`** (`?mission=front-river`, `src/missions/front/river.json`): from Geisa's west quarter east to the
     Ulster, three stretches of 200 m, the town bridge on the middle one; the enemy's columns come over the bridge
     by the road. A stand-in that knocks out a line tank every 20 to 45 s wins between 8 and 12.5 minutes; left alone
     it is neither won nor lost in 16 (our platoons keep the enemy off our edge; rules-only stand-ins, not play).
+- **The open flank** (the Geisa campaign plan's G5; `src/rules/frontFlank.ts`): a front mission may say that one side
+  of its strip is open to the enemy's ground (`front.flank`: `side` left or right of the advance, `off` m beyond the
+  strip's edge, 105 at the most: the ground's cells reach no further).
+  - **A flank column** (a wave `flank: true`; refused at load without `front.flank`) makes no choice: from the moment
+    it is on the map it is bound for the end of our line on the open side (its cue a `join` to that corner,
+    `turnOf`), leaves its road where that passes nearest (within `join.choose` m: **its road must pass that near the
+    open side**, or it drives on to the position as a column of a mission without a front) and its tanks stand beyond
+    the strip's side round our line's end (`Vehicle.flank`, a `behind` under 0: half a gap past our line to half a gap
+    behind it), facing into the strip. They are of the edge stretch: counted on it, firing into it (into our tanks'
+    sides, the table's side share), fired at from it, and they keep to our line's end as it moves.
+  - **Turned:** the edge stretch outnumbered goes back; `shape.flank` m behind its neighbour, the neighbour is
+    exposed by the rules that exist, so the line rolls up from that side. The enemy's own group on the edge stretch is
+    never cut off on its open side (`besideOf` `open`). It ends when the flankers are knocked out.
+  - **The cue** is the units: the column's zone coming along its road at that side, then the enemy's zone bending
+    round the end of ours. No new mark (a joining column's arrow is not drawn any more).
+  - **`front-flank`** (`?mission=front-flank`, `src/missions/front/flank.json`): front-hold's fields east of Geisa,
+    an advance east over 540 m, four stretches, even lines, the north side open; flank columns by the north track
+    (the first already on its way, `waves.ahead`: on the table near 1:00, round our corner near 1:50), line columns
+    by the east road. Left alone the flank is turned near 2:30 and the mission lost near 3:40; a stand-in that knocks
+    out a flank vehicle and a line tank in turn wins between 5 and 11 minutes (one every 15 to 30 s); one that helps
+    only the line, or only the flank, loses (rules-only stand-ins, not play).
 - **The profiling scene** (`profile-1`, `src/missions/profile/`; the owner, 2026-12-10): a tool mission for the
   frame-time measures, not a player's (how to use it: [rendering.md](rendering.md), "The profiling scene").
   - A mission file's `profiling` (`src/rules/mission.ts ProfilePlan`, checked in `dataFiles.ts`) makes it one: its

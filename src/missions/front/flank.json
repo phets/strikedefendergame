@@ -1,0 +1,163 @@
+{
+  "id": "front-flank",
+  "name": "FRONT: FLANK",
+  "seed": 31,
+  "look": {
+    "hour": 11,
+    "weather": "clear",
+    "camera": {
+      "at": [
+        1560,
+        -4740
+      ],
+      "dist": 1700
+    }
+  },
+  "entries": {
+    "east": [
+      1880,
+      -4840
+    ],
+    "north": [
+      2154,
+      -3942
+    ]
+  },
+  "front": {
+    "from": [
+      1300,
+      -4840
+    ],
+    "to": [
+      1840,
+      -4840
+    ],
+    "stretches": 4,
+    "width": 200,
+    "flank": {
+      "side": "left",
+      "off": 100
+    },
+    "ours": {
+      "type": "m1",
+      "each": 3,
+      "at": 140,
+      "arrive": {
+        "first": 10,
+        "every": 130,
+        "tanks": 3,
+        "ahead": 1000
+      }
+    },
+    "theirs": {
+      "type": "t72",
+      "each": 3,
+      "gap": 120
+    }
+  },
+  "waves": {
+    "first": 20,
+    "every": 80,
+    "early": 0,
+    "bonus": 0,
+    "bonusGrowth": 0,
+    "growth": [],
+    "growthEvery": 1,
+    "list": [
+      {
+        "entry": "north",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "flank": true
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 60
+      },
+      {
+        "entry": "north",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "flank": true,
+        "before": 80
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ],
+        "before": 60
+      },
+      {
+        "entry": "north",
+        "mix": [
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "flank": true,
+        "before": 80
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 60
+      }
+    ],
+    "ahead": 500
+  },
+  "economy": {
+    "start": 200
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [],
+  "stars": [
+    {
+      "is": "within",
+      "t": 600
+    },
+    {
+      "is": "cleanHands"
+    }
+  ],
+  "pay": {
+    "win": 0,
+    "star": 0
+  },
+  "voice": "pending",
+  "spoken": {
+    "east": "from the east road",
+    "north": "from the north track"
+  },
+  "spokenAt": {
+    "main": "the post"
+  },
+  "position": {
+    "hold": 240
+  }
+}

@@ -25,14 +25,15 @@ import type { FrontState } from './front';
 import { acrossOf, depthOf, leftOf, pointOf, theirDepth, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 import { keyOf, noise, wayOn, type FrontGround } from './frontGround';
 import { bankOf } from './frontRiver';
+import { flankFacing, flankLanes } from './frontFlank';
 import { clearTaken, findSpots, FOUND, spotGroundOf, takePlace, type Ask, type SpotGround } from './frontSpots';
 
 /** A tank of either line as its moves read it: its place (`depth` m along the strip and `across` m across it: where
  * it stands, or where it is bound for while it has a `path`), the places it still passes on its way (x then y, m),
  * when it sets off (game time, s; with no `path`: until when it rests), whether its move is a bound of its line (not
  * its arrival), the place across the strip it shifts toward to close a gap, and, knocked out, whether its gap has
- * been seen to. */
-interface Mover { id: string; hp: number; stretch?: number; across?: number; behind?: number; depth?: number; path?: number[]; goAt?: number; isBounding?: boolean; isMoving?: boolean; shift?: number; fell?: true; heading?: number; facing?: number }
+ * been seen to; `flank`: one of the enemy's that stands round our line's end on the open flank (src/rules/frontFlank.ts). */
+interface Mover { id: string; hp: number; stretch?: number; across?: number; behind?: number; depth?: number; path?: number[]; goAt?: number; isBounding?: boolean; isMoving?: boolean; shift?: number; fell?: true; heading?: number; facing?: number; flank?: true }
 
 /** How near its stretch's side a tank's place may be, m. */
 const SIDE_M = 6;
@@ -61,6 +62,15 @@ function bankFor(f: FrontSpec, g: FrontGround, k: number, line: number): 1 | 0 |
   const p = pointOf(f, line <= bank.near ? bank.near - 1 : bank.far + 1, leftOf(f, k) + f.width / 2);
   return bankOf(g.rivers, p.x, p.y);
 }
+
+/** The window across the strip in which mover `u` of stretch `k` takes its place, m (written into LANES): its
+ * stretch, a little in from its sides; a flanking tank's, its band beyond the strip's side. */
+function lanesOf(f: FrontSpec, k: number, u: Mover): typeof LANES {
+  if (u.flank && f.flank) flankLanes(f, LANES);
+  else { LANES.left = leftOf(f, k) + SIDE_M; LANES.right = leftOf(f, k) + f.width - SIDE_M; }
+  return LANES;
+}
+const LANES = { left: 0, right: 0 };
 
 /** How far past its line (`fwd`) and behind it (`back`) a tank's place may be, m: the rules' numbers, `fwd` a quarter
  * of the gap between the lines at most. */
@@ -119,7 +129,7 @@ export function joinLine(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: F
   const on = spotGroundOf(b, f, s.routes), band = bandOf(f), key = keyOf(front.seed, u.id), dir = isOurs ? 1 : -1;
   u.stretch = k;
   u.behind ??= 0;
-  const line = lineOf(f, q, front, k, u, isOurs), left = leftOf(f, k) + SIDE_M, right = leftOf(f, k) + f.width - SIDE_M;
+  const line = lineOf(f, q, front, k, u, isOurs), { left, right } = lanesOf(f, k, u);
   takeAll(s, f, q, front, k, isOurs, u);
   ASK.key = key; ASK.from.x = p.x; ASK.from.y = p.y; ASK.left = left; ASK.right = right; ASK.lane = left + (right - left) * noise(key, 5, 6); ASK.bank = bankFor(f, on.g, k, line);
   for (let row = 0; ; row++) {
@@ -214,15 +224,16 @@ function startBound(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
   const isShift = off >= -band.back && off <= band.fwd, lane = u.shift ?? u.across!, reach = isShift ? SHIFT_M.across : f.spots.shift;
   // (Its window along the strip, as offsets past its line: round where it stands, the band's front, or its rear.)
   const from = isShift ? Math.max(-band.back, off - SHIFT_M.depth) : off < 0 ? band.fwd * (1 - INTO.fwd) : -band.back, to = isShift ? Math.min(band.fwd, off + SHIFT_M.depth) : off < 0 ? band.fwd : -band.back * (1 - INTO.back);
+  const lanes = lanesOf(f, k, u);
   takeAll(s, f, q, front, k, isOurs, u);
   ASK.key = key; ASK.from.x = p.x; ASK.from.y = p.y; ASK.lane = lane; ASK.bank = bankFor(f, on.g, k, line);
-  ASK.left = Math.max(leftOf(f, k) + SIDE_M, lane - reach); ASK.right = Math.min(leftOf(f, k) + f.width - SIDE_M, lane + reach);
+  ASK.left = Math.max(lanes.left, lane - reach); ASK.right = Math.min(lanes.right, lane + reach);
   ASK.lo = line + (dir > 0 ? from : -to); ASK.hi = line + (dir > 0 ? to : -from);
   delete u.shift;
   let isFound = takeSpot(on, u, p, false, line);
   if (!isFound && isShift) {
     // (No free place that near the gap: anywhere in its line's band, as far across as any bound looks.)
-    ASK.left = Math.max(leftOf(f, k) + SIDE_M, lane - f.spots.shift); ASK.right = Math.min(leftOf(f, k) + f.width - SIDE_M, lane + f.spots.shift);
+    ASK.left = Math.max(lanes.left, lane - f.spots.shift); ASK.right = Math.min(lanes.right, lane + f.spots.shift);
     ASK.lo = line - (dir > 0 ? band.back : band.fwd); ASK.hi = line + (dir > 0 ? band.fwd : band.back);
     isFound = takeSpot(on, u, p, false, line);
   }
@@ -236,9 +247,9 @@ const turnTo = (a: number, b: number): number => { const d = (b - a) % (2 * Math
 
 /** Tank `u` at `p` (moved in place) driven along its way once its moment has come, at its own speed (`base` m/s by
  * its own share of it): nose first, or backing with its front to the enemy when a bound takes it away from them;
- * slowly while its nose is far off its bearing. Standing, it turns to face the enemy. */
+ * slowly while its nose is far off its bearing. Standing, it turns to face the enemy (a flanking tank: into the strip). */
 function drive(s: Battle, f: FrontSpec, q: Frame, front: FrontState, u: Mover, p: XY, isOurs: boolean, base: number): void {
-  const face = isOurs ? q.heading : q.heading + Math.PI, path = u.path, heading = (isOurs ? u.heading : u.facing) ?? face;
+  const face = isOurs ? q.heading : u.flank ? flankFacing(f, q) : q.heading + Math.PI, path = u.path, heading = (isOurs ? u.heading : u.facing) ?? face;
   let want = face, isMoving = false;
   if (path && s.time >= (u.goAt ?? 0)) {
     const r = f.bound, bearing = Math.atan2(path[0]! - p.x, path[1]! - p.y), isBacking = !!u.isBounding && Math.abs(turnTo(face, bearing)) > (r.reverseDeg * Math.PI) / 180;

@@ -25,8 +25,8 @@
  *
  * The cue is the world's own: the water, the bridge, and the units converging on it and crossing in file (the
  * enemy's columns by their road, his line's tanks falling back). No unit crosses the water anywhere else. The zones
- * are circles round the units, so a zone still laps over the water where its tanks stand on the bank (the picture's
- * to clip: src/ui/frontZones.ts). No dice. Pure.
+ * stop at their units' own bank, over a bridge by its width (the picture's view of these rivers and bridges:
+ * src/ui/zoneBanks.ts). No dice. Pure.
  *
  * @module
  */

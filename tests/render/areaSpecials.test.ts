@@ -18,8 +18,10 @@ describe('the area specials', () => {
   });
   it('keeps the landmarks\' bakes and Geisa\'s town', () => {
     const brocken = Object.fromEntries(['station', 'post', 'weather', 'moschee', 'wolkenhaeuschen', 'oldtower', 'newtower', 'hvamast', 'gru'].map(n => [`summit:${n}`, `brocken-${n}`]));
-    expect(LANDMARK_BAKES).toEqual({ 'patch-geisa': { church: 'geisa-church' }, 'patch-andreasberg': { church: 'andreasberg-church' }, 'patch-brocken': brocken });
+    expect(LANDMARK_BAKES).toEqual({ 'patch-geisa': { church: 'geisa-church' }, 'patch-geisa-wide': { church: 'geisa-church' }, 'patch-andreasberg': { church: 'andreasberg-church' }, 'patch-brocken': brocken });
     expect(townOf('patch-geisa')).toBe(GEISA_TOWN);
+    // (The campaign's big table round Geisa has the same church.)
+    expect(townOf('patch-geisa-wide')).toBe(GEISA_TOWN);
     expect(GEISA_TOWN.oldTown).toEqual({ x: 705, y: -4459 });
     expect(GEISA_TOWN.landmark?.file).toBe('landmarks/geisa_church.glb');
     expect(townOf('patch-brocken', { x: 3, y: 4 })).toEqual({ landmark: null, oldTown: { x: 3, y: 4 } });

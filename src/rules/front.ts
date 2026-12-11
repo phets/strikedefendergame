@@ -66,6 +66,10 @@
  * - **The river** (src/rules/frontRiver.ts): no tank enters the area's river; a tank whose place lies on the other
  *   bank drives there over a bridge; a stretch's line stops on its bank unless a bridge crosses the river within the
  *   stretch; a mission's far edge may follow the bank (`front.edge`).
+ * - **The open flank** (src/rules/frontFlank.ts; a mission's `front.flank`): one side of the strip is open to the
+ *   enemy's ground. His columns marked `flank` come in by it and stand round the end of our line there, counted on
+ *   the edge stretch and firing into its side; the edge stretch pushed back exposes the next (the line's shape), so
+ *   the line is rolled up from that side. His own group on the edge stretch is never cut off on that side.
  * - **The end:** won when every stretch is at the far edge (`isFrontWon`; a hold: `isHoldWon`); the enemy's tanks on a stretch pushed
  *   back onto our edge wear the position's hold as if inside it (`frontInside`).
  *
@@ -74,7 +78,8 @@
  * Its files: this one (the state, the step, the stretches' moves, the view), the strip (src/rules/frontFrame.ts),
  * the arrivals (src/rules/frontArrive.ts), the fire (src/rules/frontFire.ts), the meeting (src/rules/frontMeet.ts),
  * the ground in cells (src/rules/frontGround.ts), the places (src/rules/frontSpots.ts), the moves
- * (src/rules/frontBound.ts) and the enemy's reserve and the hold (src/rules/frontReserve.ts).
+ * (src/rules/frontBound.ts), the enemy's reserve and the hold (src/rules/frontReserve.ts) and the open flank
+ * (src/rules/frontFlank.ts).
  *
  * @module
  */
@@ -90,6 +95,7 @@ import { clearTaken, spotGroundOf } from './frontSpots';
 import { aimStretches, fireFront } from './frontFire';
 import { meetingOf, stepMeeting } from './frontMeet';
 import { atRiver, topOf } from './frontRiver';
+import { isOpenSide } from './frontFlank';
 import { driveOut, isHoldWon, parkReserve, watchHold } from './frontReserve';
 import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
@@ -272,11 +278,13 @@ function countTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
  * tanks on the neighbour stretch stand `flank` m, and `gap` m (level with the enemy's own line), past its line;
  * `sides`, how many neighbours it has; `beside`, the furthest forward it may stand without passing a neighbour's
  * enemy tanks (their own line; Infinity with none). A neighbour closed by water beside this stretch's line is no
- * neighbour: the strip's edge. Written into BESIDE. */
+ * neighbour: the strip's edge. `open`: a side of it is the front's open flank (the enemy's ground: his group there is
+ * never cut off). Written into BESIDE. */
 function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof BESIDE {
   const was = WAS[k]!, n = f.stretches;
-  BESIDE.ahead = Infinity; BESIDE.flanked = 0; BESIDE.closed = 0; BESIDE.sides = 0; BESIDE.beside = Infinity;
+  BESIDE.ahead = Infinity; BESIDE.flanked = 0; BESIDE.closed = 0; BESIDE.sides = 0; BESIDE.beside = Infinity; BESIDE.open = false;
   for (let j = k - 1; j <= k + 1; j += 2) {
+    if (isOpenSide(f, j)) BESIDE.open = true;
     if (j < 0 || j >= n || isWaterAt(f, j, was)) continue;
     const lead = was - WAS[j]!;
     BESIDE.sides++;
@@ -289,7 +297,7 @@ function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof B
 }
 
 /** besideOf's answer (one object, written again for each stretch). */
-const BESIDE = { ahead: 0, flanked: 0, closed: 0, sides: 0, beside: 0 };
+const BESIDE = { ahead: 0, flanked: 0, closed: 0, sides: 0, beside: 0, open: false };
 
 /** The stretches' moves this step by their counts and the line's shape (the module's note); CUT is set for each
  * stretch whose enemy is cut off. */
@@ -313,7 +321,7 @@ function moveFront(f: FrontSpec, front: FrontState): void {
     }
     // The enemy with ours on two sides falls back; cut off, it gives up (giveUp).
     if (THEIRS_ON[k]! > 0 && at.flanked && at.flanked + (ours ? 1 : 0) >= 2) speed = Math.max(speed, most * shape.back);
-    CUT[k] = THEIRS_ON[k]! > 0 && at.sides > 0 && at.closed === at.sides;
+    CUT[k] = THEIRS_ON[k]! > 0 && at.sides > 0 && at.closed === at.sides && !at.open;
     const land = f.land?.[k]?.[Math.floor(was / LAND_STEP_M)], next = atRiver(f, k, was, Math.max(0, was + speed * (land === LAND.forest ? f.move.forest : 1) * STEP));
     front.flow[k] = next > was + 1e-9 ? 1 : next < was - 1e-9 ? -1 : 0;
     front.line[k] = next;

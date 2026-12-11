@@ -50,6 +50,9 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
    * column yet; `joinAt` while it drives out of the park, how far along its road it meets it, m. */
   isParked?: true;
   joinAt?: number;
+  /** One of the enemy's tanks that stand round the end of our line on the front's open flank
+   * (src/rules/frontFlank.ts): its place is beyond the strip's side, and it faces into the strip. */
+  flank?: true;
   /** The building place it holds (a nest). */
   spot?: string;
   /** Whether its squad has got out (a carrier, src/rules/dismount.ts). */
@@ -227,6 +230,10 @@ export const isTogether = (w: WavesSpec, n: number): boolean => !!w.together && 
 
 /** Whether wave `n` (from 0) is a counter-attack column (a mission's `counter`), by its row as `isTogether`. */
 export const isCounter = (w: WavesSpec, n: number): boolean => !!w.counter?.[w.last === undefined ? waveRow(w, n, w.counter.length) : n];
+
+/** Whether wave `n` (from 0) is a flank column (a mission's `flank`: it comes in by the front's open flank,
+ * src/rules/frontFlank.ts), by its row as `isTogether`. */
+export const isFlank = (w: WavesSpec, n: number): boolean => !!w.flank?.[w.last === undefined ? waveRow(w, n, w.flank.length) : n];
 
 /** The route wave `n` (the next to come when not given) drives: its entry's, or that route's detour once its bridge is
  * down or its dam breached (Battle.detoured); the index into Battle.routes. The rules send the wave on it

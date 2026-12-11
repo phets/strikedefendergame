@@ -14,7 +14,7 @@
  *
  * @module
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isInBox, patchBox, type BoxFile } from '../../src/area/patchBox.ts';
 
 /** The structures file's format. */
@@ -43,13 +43,23 @@ export function structuresOf(bin: Float32Array, offsets: readonly number[], base
   return out;
 }
 
+/** The buildings of `area` that did not stand in 1985 on table `id` (their indices in the area's buildings): the
+ * `notBuilt` of the area's tables config (tools/bake/areas/<area>.tables.json, tableRaw.ts), none without one. They
+ * are left out of the table's picture, so the rules have none there either. */
+function notBuilt(area: string, id: string): Set<number> {
+  const path = `tools/bake/areas/${area}.tables.json`;
+  if (!existsSync(path)) return new Set();
+  const tables = (JSON.parse(readFileSync(path, 'utf8')) as { tables: { id: string; notBuilt?: number[] }[] }).tables;
+  return new Set(tables.find(t => t.id === id)?.notBuilt ?? []);
+}
+
 for (const area of process.argv.slice(2)) {
   const json = JSON.parse(readFileSync(`areas/${area}/buildings.json`, 'utf8')) as { offsets: number[]; base: number[]; top: number[] };
   const raw = readFileSync(`areas/${area}/buildings.bin`), bin = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
   const all = structuresOf(bin, json.offsets, json.base, json.top), patches: Record<string, Structure[]> = {};
   for (const d of readdirSync(`areas/${area}`).filter(n => n.startsWith('patch-')).sort()) {
     const b = patchBox((JSON.parse(readFileSync(`areas/${area}/${d}/patch.json`, 'utf8')) as { box: BoxFile }).box);
-    patches[d] = all.filter(([x, y]) => isInBox(b, x, y));
+    patches[d] = all.filter(([x, y, , , k]) => isInBox(b, x, y) && !notBuilt(area, d).has(k));
   }
   writeFileSync(`areas/${area}/structures.json`, `${JSON.stringify({ version: STRUCTURES_VERSION, storey: STOREY_M, patches })}\n`);
   console.log(`structures: ${area}, ${Object.entries(patches).map(([p, l]) => `${p} ${l.length}`).join(', ')}`);

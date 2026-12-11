@@ -13,6 +13,10 @@
  *   and that neighbour is the shoulder; it joins the enemy's line there, and what it then does to the bulge
  *   is src/rules/front.ts cutBulges. With no such bulge it keeps looking while it drives, and where it must leave
  *   its road it joins as any column.
+ * - **A flank column** (a mission's wave `flank` on a front with an open flank, src/rules/frontFlank.ts) has no
+ *   choice to make: it is bound for the end of our line on the open side from the moment it is on the map, leaves
+ *   its road where that passes nearest it (within `join.choose` m), and each of its tanks takes a place beyond the
+ *   strip's side, round our line's end.
  * - **Our platoons sent several at a time** (a schedule's `platoons`) are one move likewise: each joins a stretch
  *   the others of its move have not joined, while another is open.
  * - **The choice counts the columns on their way:** a stretch already chosen by a column still on its road counts
@@ -26,12 +30,13 @@ import type { XY } from './pattern';
 import { placeAlong, routeOf, type Route } from './road';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
 import type { Balance } from './spec';
-import { isCounter, isTogether, type Battle } from './state';
+import { isCounter, isFlank, isTogether, type Battle, type Vehicle } from './state';
 import type { FrontState } from './front';
 import { depthOf, frameOf, isWaterAt, leftOf, pointOf, theirDepth, type Frame, type FrontSpec } from './frontFrame';
 import { joinLine } from './frontBound';
 import { keyOf, noise } from './frontGround';
 import { isBridgeAhead, isOnBank } from './frontRiver';
+import { flankCorner, flankStretch } from './frontFlank';
 
 export { theirDepth } from './frontFrame';
 
@@ -178,6 +183,30 @@ function isHouseBetween(b: Balance, f: FrontSpec, q: Frame, x: number, y: number
  * isBridgeAhead), m. */
 const BRIDGE_M = 12;
 
+/** Whether wave `wave` of battle `s` is a flank column on front `f`: marked so, on a front with an open flank whose
+ * edge stretch no water closes where our line stands. */
+function isFlanking(s: Battle, f: FrontSpec, front: FrontState, wave: number): boolean {
+  const k = flankStretch(f);
+  return k >= 0 && !!s.cfg.waves && isFlank(s.cfg.waves, wave) && !isWaterAt(f, k, front.line[k]!);
+}
+
+/** A flank column's vehicle `v` at `p`, `along` m on its road (the module's note): bound for the end of our line on
+ * the open side; off its road once that is within its own leaving distance, or within `join.choose` m and the road
+ * leads no nearer; then it takes its place round our line's end, between half a gap behind it and half a gap past it
+ * (each tank its own part of that). */
+function joinFlank(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState, v: Vehicle, p: XY, theirsOn: number[]): void {
+  const k = (front.joins[`e${v.wave}`] = flankStretch(f)), to = flankCorner(f, front.line[k]!), far = Math.hypot(to.x - p.x, to.y - p.y);
+  if (far > f.join.choose) return;
+  const on = placeAlong(s.routes[v.route]!, v.along + NEXT_M);
+  if (far > leaveOf(f, front, v.id) && Math.hypot(to.x - on.x, to.y - on.y) < far) return;
+  Object.assign(v, { at: { x: p.x, y: p.y }, facing: Math.atan2(to.x - p.x, to.y - p.y), isMoving: true, reloadAt: s.time, flank: true as const, behind: -f.theirs.gap * (0.5 + noise(keyOf(front.seed, v.id), 19, 23)) });
+  joinLine(s, b, f, q, front, v, v.at!, k, false);
+  theirsOn[k]!++;
+}
+
+/** How far on along its road a flank column's vehicle looks to see whether the road still leads nearer, m. */
+const NEXT_M = 5;
+
 /** The arrivals that choose and join this step (the module's note): each enemy column vehicle on its road and each
  * of our platoons' tanks on ours. A tank leaves its road `join.leave` m short of its line, or, while a house stands in
  * its way there (isHouseBetween), as soon as none does, `join.leave` m past its line at the latest, and never over a
@@ -187,6 +216,7 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0 || v.at || v.wave < 0) continue;
     const p = placeAlong(s.routes[v.route]!, v.along), depth = depthOf(f, q, p.x, p.y), key = `e${v.wave}`;
+    if (isFlanking(s, f, front, v.wave)) { joinFlank(s, b, f, q, front, v, p, theirsOn); continue; }
     let k = front.joins[key];
     if (k === undefined) {
       const isSeeking = !!s.cfg.waves && isCounter(s.cfg.waves, v.wave), isAimed = isSeeking && findShoulder(f, q, front, oursOn);
@@ -223,10 +253,12 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
 }
 
 /** Where the enemy's column `wave` turns to once it has chosen its stretch: the middle of that stretch's enemy line,
- * m; null before it chooses, and in a battle without a front. */
+ * m (a flank column: the end of our line on the open side, where it will stand); null before it chooses, and in a
+ * battle without a front. */
 export function turnOf(s: Battle, wave: number): XY | null {
   const f = s.cfg.front, k = s.front?.joins[`e${wave}`];
-  return f && k !== undefined ? pointOf(f, theirDepth(f, frameOf(f), s.front!, k, 0), leftOf(f, k) + f.width / 2) : null;
+  if (!f || k === undefined) return null;
+  return isFlanking(s, f, s.front!, wave) ? flankCorner(f, s.front!.line[k]!) : pointOf(f, theirDepth(f, frameOf(f), s.front!, k, 0), leftOf(f, k) + f.width / 2);
 }
 
 /** An arriving column's cue as the marks read it (src/ui/columnCues.ts ColumnCue, the same shape): its kind (`join`:

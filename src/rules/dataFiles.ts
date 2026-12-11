@@ -9,6 +9,7 @@
  */
 import { checkArray, checkBoolean, checkNumber, checkObject, checkPoint, checkString, fieldsOf, throwProblems, type Problems } from './check';
 import { checkPosition } from './spec';
+import { OFF_MOST_M } from './frontFlank';
 import { CONDITIONS } from './stars';
 import type { Chapter, OuterRules } from './chapter';
 import type { Mission } from './mission';
@@ -46,7 +47,7 @@ function checkWaveRows(out: Problems, path: string, v: unknown, entries: Readonl
     if (!wave) return;
     checkString(out, `${path}[${k}].entry`, wave.entry, [...entries]);
     checkString(out, `${path}[${k}].to`, wave.to, [...positions], true);
-    for (const flag of ['with', 'counter']) if (wave[flag] !== undefined && typeof wave[flag] !== 'boolean') out.push(`${path}[${k}].${flag}: not true or false`);
+    for (const flag of ['with', 'counter', 'flank']) if (wave[flag] !== undefined && typeof wave[flag] !== 'boolean') out.push(`${path}[${k}].${flag}: not true or false`);
     if (wave.with === true && k === 0) out.push(`${path}[0].with: the first wave has none before it`);
     const mix = checkArray(out, `${path}[${k}].mix`, wave.mix);
     mix.forEach((t, n) => checkString(out, `${path}[${k}].mix[${n}]`, t));
@@ -138,7 +139,7 @@ function checkPerStretch(out: Problems, path: string, v: unknown, n: number): vo
 
 /** Notes the problems of a mission's front (`v`, optional; src/rules/frontFrame.ts FrontPlan): its axis, its
  * stretches, the two lines (each one's figures a number or one a stretch), the enemy's vehicles that stand with its
- * line, our platoons' entry and their schedule (the rules' numbers it may set are checked with the table's,
+ * line, its open flank, our platoons' entry and their schedule (the rules' numbers it may set are checked with the table's,
  * src/rules/spec.ts). */
 function checkMissionFront(out: Problems, v: unknown): void {
   const f = checkObject(out, 'front', v, true);
@@ -174,6 +175,19 @@ function checkMissionFront(out: Problems, v: unknown): void {
   });
   checkReserve(out, f);
   if (f.edge !== undefined && f.edge !== 'river') out.push('front.edge: "river" or absent');
+  const flank = checkObject(out, 'front.flank', f.flank, true);
+  if (!flank) return;
+  checkString(out, 'front.flank.side', flank.side, ['left', 'right']);
+  checkNumber(out, 'front.flank.off', flank.off, 0, OFF_MOST_M, true);
+  if (f.meeting === true) out.push('front.flank: none in a meeting');
+}
+
+/** Notes a flank column (a wave `flank`, the mission's or an act's) in mission `m` whose front has no open flank
+ * (src/rules/frontFlank.ts). */
+function checkFlankWaves(out: Problems, m: Record<string, unknown>): void {
+  const lists = [fieldsOf(m.waves)?.list, ...(Array.isArray(m.acts) ? m.acts.map(a => fieldsOf(fieldsOf(a)?.waves)?.list) : [])];
+  const isAsked = lists.some(l => Array.isArray(l) && l.some(w => fieldsOf(w)?.flank === true));
+  if (isAsked && fieldsOf(m.front)?.flank === undefined) out.push('waves: a flank column needs the open flank (front.flank)');
 }
 
 /** Notes the problems of the enemy's reserve in a mission's front `f` (optional; src/rules/frontReserve.ts
@@ -235,6 +249,7 @@ export function loadMission(json: unknown, path: string): Mission {
   checkMissionPurse(out, m);
   checkMissionDam(out, m.dam, entries);
   checkMissionFront(out, m.front);
+  checkFlankWaves(out, m);
   checkMissionProfiling(out, m.profiling);
   throwProblems(path, out);
   return json as Mission;
