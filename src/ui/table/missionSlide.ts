@@ -17,7 +17,7 @@ import { canvasOf, newSlide, seeded, sheetBody, SHEET_RECT, type SlidePaint } fr
 const HAND = '"Ink Free", "Segoe Print", "Comic Sans MS", cursive';
 
 /** The black felt tip's light let through, and the faint ink of a locked mission's writing. */
-const BLACK = 'rgba(24,24,30,0.9)', FAINT = 'rgba(24,24,30,0.34)';
+const BLACK = 'rgba(14,14,18,0.97)', FAINT = 'rgba(24,24,30,0.4)';
 
 /** The grid the areas grow over (cells across the map's slide width), and each line's crossing cost by kind (a cell a
  * line runs through costs 1 + this). */
@@ -102,13 +102,13 @@ export function paintMissionSlide(i: SlideInput): MissionSlide {
     const x = px0 + (c + 1) * cw + (rnd() - 0.5) * 0.8, y = py0 + (j + 1) * ch + (rnd() - 0.5) * 0.8;
     // (The pen's pressure: a slow swell along the line.)
     const p = 0.74 + 0.26 * (0.5 + 0.5 * Math.sin(c * 0.071 + j * 0.053) * Math.sin(c * 0.023 - j * 0.031 + 1.3));
-    g.fillStyle = `rgba(20,20,26,${0.82 * p})`; g.beginPath(); g.arc(x, y, tip * 0.5, 0, Math.PI * 2); g.fill();
-    g2.fillStyle = 'rgba(24,24,30,0.4)'; g2.beginPath(); g2.arc(x, y, tip * 0.95, 0, Math.PI * 2); g2.fill();
+    g.fillStyle = `rgba(14,14,18,${0.92 * p})`; g.beginPath(); g.arc(x, y, tip * 0.62, 0, Math.PI * 2); g.fill();
+    g2.fillStyle = 'rgba(14,14,18,0.62)'; g2.beginPath(); g2.arc(x, y, tip * 1.3, 0, Math.PI * 2); g2.fill();
   }
   g.restore(); g2.restore();
   // The writing: each mission's number circled, its name, its stars' outlines; a locked one faint, crossed through.
   const labels: [number, number][] = [];
-  const size = n * 0.027;
+  const size = n * 0.033;
   i.missions.forEach((t, k) => {
     if (k >= AREAS) return;
     const mid = areaMiddle(ids, gw, k), site = i.sites[k]!;

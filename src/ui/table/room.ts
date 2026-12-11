@@ -111,6 +111,9 @@ const frameBetween = (a: Frame, b: Frame, u: number): Frame => ({ x: a.x + (b.x 
 /** The room's moves over `scene` and its parts `p`. */
 function roomOf(scene: THREE.Scene, p: Parts): Room {
   let on: SlideKind = 'logo', table: TableScene | null = null, zoom = -1, missionBytes: Uint8Array | null = null;
+  /** Whether the logo slide has been on: once it is off again, the year's is put on the stage while the light is bare
+   * (its upload a still moment, not the case's drop). */
+  let hasLogoShown = false;
   /** Slide `kind` put on the stage (its picture written and taken up once). */
   const put = (kind: SlideKind) => {
     if (kind === on) return;
@@ -145,7 +148,8 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
         p.projector.frame(f); p.motes.frame(f);
       }
       p.projector.fill(s.fill, s.trace);
-      if (s.logo > 0 || !Number.isFinite(s.caseUp)) { put('logo'); p.projector.push(s.logo, s.logoTurn); }
+      if (s.logo > 0) hasLogoShown = true;
+      if (s.logo > 0 || (!hasLogoShown && !Number.isFinite(s.caseUp))) { put('logo'); p.projector.push(s.logo, s.logoTurn); }
       else if (s.year > 0 || (s.lid <= 0 && s.latches < 1)) { put('year'); p.projector.push(s.year, s.yearTurn); }
       else if (missions > 0 && table?.slide) { put('missions'); p.projector.push(missions, 0); }
       else { put('none'); p.projector.push(0, 0); }
