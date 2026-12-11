@@ -46,14 +46,14 @@ function disc(layer: MarkLayer, m: MarkStyle, s: PositionState, rgb: string, anc
   layer.screen.triangle({ x: 0, y: -26 }, { x: 14, y: -21 }, { x: 0, y: -16 }, { rgb: isLost ? p.lost : p.flag, vital: true }, anchor);
 }
 
-/** The console's reticle: on the ground, as the projector's light (in our gel's green while it is calm), its tint and
+/** The console's reticle: on the ground, as the projector's light (in our gel's blue while it is calm), its tint and
  * its ring, one line as the front's zones' outlines are (Ink.thrown, their width), lit as far round as the hold left by
  * quarters and dim past it; on the screen, held to its centre, the cross-hair, the drop line and the flag tag with its
  * corner brackets. (No ticks and no inner ring on the ground: thrown as light they blurred into the ring.) */
 function reticle(layer: MarkLayer, m: MarkStyle, s: PositionState, rgb: string, anchor: number): void {
   const p = m.position, isLost = s.hold <= 0, hold = Math.max(0, Math.min(1, s.hold)), a = appearedShare(m, `position ${s.x} ${s.y}`), at = { x: s.x, y: s.y };
   const r = s.radius * (1 + 0.25 * (1 - a));
-  // (On the ground the projector's own green, the front's zones'; pressed and lost as the style's.)
+  // (On the ground the projector's own blue, the front's zones'; pressed and lost as the style's.)
   const gel = isLost ? p.lost : mixRgb(GEL_OURS_INK, p.pressed, pulseOf(s));
   if (p.fill > 0) layer.ground.disc(at, r, { rgb: gel, alpha: p.fill * a, vital: true });
   // (The quarters of the hold left, each whole quarter lit: one arc; the rest dim: one more. Whole when it is all held.)
@@ -64,7 +64,7 @@ function reticle(layer: MarkLayer, m: MarkStyle, s: PositionState, rgb: string, 
   layer.screen.segment({ x: -6, y: 0 }, { x: 6, y: 0 }, { ...pen, width: 2 }, anchor);
   layer.screen.segment({ x: 0, y: -4 }, { x: 0, y: 4 }, { ...pen, width: 2 }, anchor);
   layer.screen.segment({ x: 0, y: -6 }, { x: 0, y: top }, { ...pen, width: 1.6, dash: [5, 4] }, anchor);
-  layer.screen.rect({ x: 0, y: top - 16 }, { x: 22, y: 16 }, 3, { rgb: '0,26,10', alpha: 0.62 * a, vital: true }, anchor);
+  layer.screen.rect({ x: 0, y: top - 16 }, { x: 22, y: 16 }, 3, { rgb: '0,12,30', alpha: 0.62 * a, vital: true }, anchor);
   layer.screen.rect({ x: 0, y: top - 16 }, { x: 22, y: 16 }, 3, { ...pen, width: 2.4 }, anchor);
   // The flag, as the SVG's: its pole and its pennant filled and outlined at the box's width.
   const flag: Pt[] = [{ x: -8, y: top - 27 }, { x: 9, y: top - 21.5 }, { x: -8, y: top - 16 }];

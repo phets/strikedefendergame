@@ -35,8 +35,10 @@ const LENS = { blurFrom: 0.12, blurTo: 0.45, softPx: 3.5, fringePx: 1.6 } as con
  * mark's shadow is. */
 export const LIGHT = { lift: 1.1, own: 0.2, shadow: 0.55 } as const;
 /** The gels of the lines the projector throws (the front's zones, the rings at the vehicles' feet): ours, theirs (the
- * owner, 2026-12-10: the slightly orange red is fine, never saturated further). */
-export const GEL = { ours: [0.25, 1, 0.3], theirs: [1, 0.3, 0.14] } as const;
+ * owner, 2026-12-10: the slightly orange red is fine, never saturated further). Ours is the friendly blue of a 1985
+ * map (the owner, 2026-12-11: "change all friendly coloring to blue"), the one token every mark of ours is drawn in:
+ * the console's marks take it too (src/ui/styles/console.ts OURS). */
+export const GEL = { ours: [0.05, 0.3, 1], theirs: [1, 0.3, 0.14] } as const;
 /** A thrown line: its core's half width, px, its glow's reach, px, and the colour fringe at the frame's corner, px. */
 const LINE = { core: 2.2, glowPx: 3.5, fringePx: 3 } as const;
 /** A thrown line's width, px: the front's zones' outlines', for a mark's stroke to match them (Ink.thrown). */
@@ -44,7 +46,7 @@ export const THROWN_WIDTH = LINE.core * 2;
 /** Their gel as a mark's ink, "r,g,b" (the enemy's arrows, a refusal's cross): the slightly orange red, never
  * saturated further. */
 export const GEL_THEIRS_INK = GEL.theirs.map(c => Math.round(c * 255)).join(',');
-/** Our gel as a mark's ink, "r,g,b" (the position's ring). */
+/** Our gel as a mark's ink, "r,g,b" (the position's ring, and every mark of ours in the console style). */
 export const GEL_OURS_INK = GEL.ours.map(c => Math.round(c * 255)).join(',');
 
 /** A blank sheet's texel: lets the light through whole (red 0.8, times 1.25) and bends none (green, blue 0.5). */
