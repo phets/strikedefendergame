@@ -218,8 +218,10 @@
   },
   "voice": "pending",
   "spoken": {
+    "entry": "out of Geisa",
     "bridge": "over the town bridge",
-    "south": "up from the south"
+    "north": "down the east bank",
+    "east": "by the east road"
   },
   "spokenAt": {
     "main": "the line"
