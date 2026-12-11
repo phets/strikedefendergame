@@ -1,0 +1,9 @@
+{
+ "about": "What the strike game's transport case (a video game prop: the chapter screen's olive aluminium case that opens into the mission chooser) is made from.",
+ "model": {"by": "the strike game's own build: tools/gen_zarges.py (Blender, by script)", "licence": "the project's own"},
+ "reference": [{"what": "a first try from the local SINNON generator, project strike-case, asset atkjsp3a v1 (model3d, realistic): its parts and proportions, the look of the caps, beads and runners", "use": "reference only; none of its geometry or textures are in the file"},
+               {"what": "the owner's three photos of olive Zarges cases (2026-12-11): ribbed sides with two beads, the rolled rim, cast corners, three clamp latches, end handles, the lid's runners, worn paint", "use": "the look, by eye; nothing taken from them"}],
+ "measures": [{"what": "0.80 x 0.60 m footprint, the base 0.30 m and the lid 0.08 m deep", "from": "a common size of the type (public catalogue figures); the owner's brief"}],
+ "textures": [],
+ "note": "every texture is baked from gen_zarges.py's own procedural shaders, the wear seeded by position: no image sources"
+}

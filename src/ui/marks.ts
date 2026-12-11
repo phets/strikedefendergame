@@ -7,9 +7,9 @@
  * F4 changes them at once.
  *
  * - "kit" (and "glass", the same values) is the look the marks had before the styles: gold calls, a blue position.
- * - "console" is a 1985 command post's targeting overlay: phosphor vector marks, ours green, the enemy red, attention
- *   amber. Every stroke lies on a dark under-stroke (`casing` px wider each side), so green reads on a meadow and red
- *   on a roof.
+ * - "console" is a 1985 command post's targeting overlay: phosphor vector marks, ours the projector's friendly blue,
+ *   the enemy red, attention amber. Every stroke lies on a dark under-stroke (`casing` px wider each side), so blue
+ *   reads on a meadow and red on a roof.
  *
  * The glow is one SVG filter (marksDefs) on the marks' own group (marksGroup; the boards standing in the scene are
  * outside it), a single blur. It is left out while the root element has `data-lowgfx`, and that is the rule, not the
@@ -55,7 +55,7 @@ export interface MarkStyle {
    * marching along its route `march` spacings a second (`group`), the band's fill, its outline's width and strength
    * and its dark under-stroke (`band…`); a reach ring's widths and fills, plain and while it threatens the pass drawn.
    * The bullseye's two lights (src/ui/bullseyePlate.ts): a hit into a vehicle's side (`sideHit`: good for the player, a
-   * grass green, kept a clear hue away from the green of our own units and calls, so a lit enemy never reads as ours)
+   * grass green, kept a clear hue away from the blue of our own units and calls, so a lit enemy never reads as ours)
    * and into its front (`frontHit`: a flat grey). */
   enemy: { group: boolean; march: number; bandFill: number; bandWidth: number; bandAlpha: number; bandUnder: number; rgb: string; core: string; lead: string; leadLine: string; gun: string; missile: string; markEdge: string; ring: number; ringThreat: number; reach: number; reachThreat: number; sideHit: string; frontHit: string };
   /** The air drawn on the overlay where the picture does not: tracer, a missile's trail, smoke, our missile's head. */

@@ -19,12 +19,18 @@ const nameTest = pattern => new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g,
 /**
  * What the code in `texts` (each a source file's text, keyed by its path) names under packed/ and the checkout lacks,
  * by `has(path)` and `list(dir)` (the files in a folder, none when it is missing): every literal packed/<path>.glb or
- * .ktx2 missing, and every `import.meta.glob` pattern under packed/ that matches nothing (`packed/room/*.ktx2`).
+ * .ktx2 missing, every name under one of packed/'s folders written as data ('landmarks/op_alpha.glb', which a loader
+ * puts after `packed/` at run time: src/render/areaSpecials.ts) missing, and every `import.meta.glob` pattern under
+ * packed/ that matches nothing (`packed/room/*.ktx2`).
  */
 export function missingPacked(texts, has, list) {
-  const missing = new Set();
+  const missing = new Set(), folders = new Set(list('packed'));
   for (const [file, text] of Object.entries(texts)) {
     for (const m of text.matchAll(/packed\/[\w/.-]+\.(?:glb|ktx2)/g)) if (!has(m[0])) missing.add(m[0]);
+    for (const m of text.matchAll(/'([\w-]+)\/([\w/.-]+\.(?:glb|ktx2))'/g)) {
+      const path = `packed/${m[1]}/${m[2]}`;
+      if (folders.has(m[1]) && !has(path)) missing.add(path);
+    }
     for (const g of text.matchAll(/import\.meta\.glob(?:<[^>]*>)?\(\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/g)) {
       for (const q of g[1].matchAll(/'([^']*)'|"([^"]*)"/g)) {
         const rel = q[1] ?? q[2], path = posix.normalize(posix.join(posix.dirname(file.replaceAll('\\', '/')), rel));

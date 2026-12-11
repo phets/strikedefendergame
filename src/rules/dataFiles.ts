@@ -98,8 +98,9 @@ function checkMissionActs(out: Problems, m: Record<string, unknown>, entries: Re
     const until = checkObject(out, `acts[${k}].until`, act.until, isLast);
     if (until && isLast) out.push(`acts[${k}].until: the last act has no end`);
     else if (until) before = checkActEnd(out, `acts[${k}].until`, until, before);
-    if (!k) { for (const own of ['front', 'arrive', 'waves']) if (act[own] !== undefined) out.push(`acts[0].${own}: the first act is the mission's own front and waves`); return; }
+    if (!k) { for (const own of ['front', 'objective', 'arrive', 'waves']) if (act[own] !== undefined) out.push(`acts[0].${own}: the first act is the mission's own front and waves`); return; }
     checkObject(out, `acts[${k}].front`, act.front, true);
+    checkObjective(out, act.objective, Number(fieldsOf(m.front)?.stretches ?? 0), `acts[${k}].objective`);
     checkPlatoons(out, `acts[${k}].arrive`, act.arrive);
     const waves = checkObject(out, `acts[${k}].waves`, act.waves);
     if (!waves) return;
@@ -188,6 +189,11 @@ function checkMissionFront(out: Problems, v: unknown): void {
   });
   checkReserve(out, f);
   checkObjective(out, f.objective, n);
+  checkArray(out, 'front.crossings', f.crossings, true).forEach((line, k) => {
+    const pts = checkArray(out, `front.crossings[${k}]`, line);
+    if (pts.length < 2) out.push(`front.crossings[${k}]: a line of two points or more, bank to bank`);
+    pts.forEach((p, j) => checkPoint(out, `front.crossings[${k}][${j}]`, p));
+  });
   if (f.edge !== undefined && f.edge !== 'river') out.push('front.edge: "river" or absent');
   const flank = checkObject(out, 'front.flank', f.flank, true);
   if (!flank) return;
@@ -196,13 +202,13 @@ function checkMissionFront(out: Problems, v: unknown): void {
   if (f.meeting === true) out.push('front.flank: none in a meeting');
 }
 
-/** Notes the problems of a front's objective (`v`, optional; src/rules/frontObjective.ts ObjectivePlan) on `n`
- * stretches: `push`, or `{ hold }` with a line (m, 0 or more), `start` or `border`; one for the whole front or one a
+/** Notes the problems of a front's objective (`v`, optional, at `at`: the mission's or an act's; src/rules/frontObjective.ts
+ * ObjectivePlan) on `n` stretches: `push`, or `{ hold }` with a line (m, 0 or more), `start` or `border`; one for the whole front or one a
  * stretch. */
-function checkObjective(out: Problems, v: unknown, n: number): void {
+function checkObjective(out: Problems, v: unknown, n: number, at = 'front.objective'): void {
   if (v === undefined) return;
-  const each = Array.isArray(v) ? v : [v], path = (k: number): string => (Array.isArray(v) ? `front.objective[${k}]` : 'front.objective');
-  if (Array.isArray(v) && v.length !== n) out.push(`front.objective: ${v.length} for ${n} stretches`);
+  const each = Array.isArray(v) ? v : [v], path = (k: number): string => (Array.isArray(v) ? `${at}[${k}]` : at);
+  if (Array.isArray(v) && v.length !== n) out.push(`${at}: ${v.length} for ${n} stretches`);
   each.forEach((o, k) => {
     if (o === 'push') return;
     const hold = fieldsOf(o)?.hold;

@@ -135,6 +135,9 @@ export interface FrontState {
   line: number[]; flow: (1 | 0 | -1)[]; ours: FrontTank[]; joins: Record<string, number>; platoons: number; nextPlatoon: number; gaveUp: { id: string; x: number; y: number; t: number; ours?: true }[]; counters?: Record<string, number>;
   /** A mission in acts: the act played now (from 0; absent in the first, and in a mission without acts). */
   act?: number;
+  /** A mission in acts: the game time each later act began, s, in order (`begun[0]` the second act's; absent until
+   * one has). A phase begins with no text, sign or counter: this is the hook a radio call for it reads. */
+  begun?: number[];
   /** A meeting whose line has not formed yet (src/rules/frontMeet.ts): `line` is unread until it has. Absent in every
    * other front, and once the line has formed. */
   isForming?: true;
@@ -251,6 +254,7 @@ export function changeAct(s: Battle, b: Balance): void {
   const n = front.act ?? 0, next = acts[n + 1], act = acts[n];
   if (!next || !act || front.isForming || !(s.time >= (act.until ?? Infinity) || (act.ground && isGroundReached(b.front!, front.line, act.ground)))) return;
   front.act = n + 1;
+  (front.begun ??= []).push(s.time);
   s.sent = Math.max(s.sent, next.wave);
   s.nextColumn = s.time + (next.first ?? Infinity);
   const arrive = next.spec?.ours.arrive;
@@ -413,24 +417,25 @@ export function frontInside(s: Battle): number {
 }
 
 /** Whether the front mission is won: every pushing stretch at the far edge (within the front's `won` m of it; the
- * holding ones need not be: src/rules/frontObjective.ts), and at least one pushes; in a mission in acts, never before its last act; a hold (a front with the enemy's reserve and no
+ * holding ones need not be: src/rules/frontObjective.ts, by the objective of the act played, the last), and at least one pushes; in a mission in acts, never before its last act; a hold (a front with the enemy's reserve and no
  * acts), once the reserve is spent and our line still stands (src/rules/frontReserve.ts). False in a battle without
  * a front. */
 export function isFrontWon(s: Battle): boolean {
   const f = s.cfg.front, front = s.front;
   if (!f || !front || front.isForming || (f.acts && (front.act ?? 0) < f.acts.length - 1)) return false;
   if (f.reserve && !f.acts) return isHoldWon(s);
-  const pushing = pushingOf(f);
+  const pushing = pushingOf(actSpecOf(f, front));
   return pushing > 0 && stretchesWon(s) === pushing;
 }
 
-/** How many of the front's pushing stretches stand at their far edge (within the front's `won` m of the strip's; on
+/** How many of the front's pushing stretches (by the act played's objective) stand at their far edge (within the front's `won` m of the strip's; on
  * the river's near bank where that is the stretch's far edge, src/rules/frontRiver.ts topOf): 0 without a front. */
 export function stretchesWon(s: Battle): number {
   const f = s.cfg.front, front = s.front;
   if (!f || !front || front.isForming) return 0;
+  const a = actSpecOf(f, front);
   let n = 0;
-  front.line.forEach((d, k) => { if (!isHolding(f, k) && d >= topOf(f, k, front.line) - 1e-6) n++; });
+  front.line.forEach((d, k) => { if (!isHolding(a, k) && d >= topOf(a, k, front.line) - 1e-6) n++; });
   return n;
 }
 

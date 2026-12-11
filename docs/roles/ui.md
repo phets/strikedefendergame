@@ -95,6 +95,27 @@ unchanged; everything new is materials and geometry in code.
   end walls are the file's walnut shape in olive (no Zarges corner pieces, 3D Models' if wanted); labels in a true
   DYMO face (Arial bold, narrowed).
 
+## Current state (2026-12-11): ours is blue
+
+The owner, 2026-12-11: "If it's not too much of a hassle, change all friendly coloring to blue" (a 1985 map's
+convention: friendly blue, hostile red).
+
+- **One token:** `GEL.ours` in `src/render/marks/projector.ts` (`[0.05, 0.3, 1]`, ink `13,77,255`, #0d4dff). The front's
+  zones and their outlines, the position's ring on the ground read it directly; the console style's marks take it
+  lifted 30 % toward white as `OURS` (`86,130,255`; `src/ui/styles/console.ts`: the position's reticle and flag tag, the
+  call's lane, rings and slots, the pass's chevrons, our aircraft's trail and head, the edge chip: the gel itself was
+  lost as phosphor on its dark under-stroke), with `OURS_CORE` (75 % toward white) and dark plates (`OURS_PLATE`,
+  `OURS_CHIP`, the flag tag's `0,12,30`). `--kit-ours-rgb` in console.css holds `OURS` (tests/marks.test.ts checks it).
+- **Trap: a blue gel washes out.** The projector's light multiplies the ground (`colour × lit × LIGHT.lift`), so any red
+  or green in the gel lifts a pale yellow field toward white: `[0.3, 0.62, 1]` and `[0.4, 0.75, 1]` read as white lines
+  with a blue fringe. Only a gel with almost no red and little green (`[0.05, 0.3, 1]`) keeps its hue on the fields;
+  on the palest fields it still reads pale blue. Candidates' shots in the PR (docs/shots/friendly-blue/).
+- **Kept green on purpose:** the HUD's own phosphor (`PHOSPHOR.green`, `--con-g`: the watch's time, the pause sign, the
+  screens between missions), the side hit's bullseye green (`enemy.sideHit`: "good", now a clearer hue from ours), the
+  shelf's star pennants and stamps (met), the money and score figures (+50), the terrain.
+- **Not touched:** `src/ui/table/**`, `opening.ts`, `lookTakes.ts` (another session's), the kit and glass styles
+  (already blue or white for ours).
+
 ## Current state (2026-12-10): the remaining ground marks are the projector's light
 
 The owner's decision of 2026-12-10 (every mark on the terrain is light thrown through an acetate sheet) carried to the

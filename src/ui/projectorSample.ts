@@ -2,7 +2,7 @@
  * The marks that lie on or point at the ground, sampled (in the strike video game; `?marksSample=projector`): each one
  * drawn by its own function round the position, for the shots that judge them as the projector's light
  * (tools/projectorShots.mjs `sample`). In rows as the screen sees them: a guided weapon's target ring (the call's
- * green, a side hit's, a front hit's), our own unit's warning ring, a call's slots under a target, a target with a
+ * blue, a side hit's, a front hit's), our own unit's warning ring, a call's slots under a target, a target with a
  * refusal over it; a call refused (under forest, not ready), a drop's teams with no house, a team's aim with its drift
  * line to its house, a stopped column's square. Past them, in metres: a hover's reach ring, a pincer's two arrows, a
  * counter-attack's broad arrow with the base it cuts, and a road's edge band. Nothing in play draws it.

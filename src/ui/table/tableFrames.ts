@@ -7,7 +7,7 @@
  * @module
  */
 import { gpuIdle } from '../../render/core/rendererInternals';
-import { isStarting, whenGameReady } from '../../game/startup';
+import { isStarting, startProgress, whenGameReady } from '../../game/startup';
 import { createTableGraphics } from './tableGraphics';
 import type { StartLamp } from './tableScene';
 import type { TableParts } from './tableState';
@@ -32,7 +32,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     const ready = p.world.readiness();
     st.sweep?.set(st.kept || st.busy ? ready : 0, st.nowS);
     // (For the checks: how far toward the dive, and how far the sweep shows it (-1: no sweep on this relief).)
-    Object.assign(hook, { toward: ready, swept: st.sweep?.shown() ?? -1 });
+    Object.assign(hook, { toward: ready, swept: st.sweep?.shown() ?? -1, loading: startProgress() });
     st.scene?.lamp(hook.lamp, ready);
   };
   const frame = async () => {

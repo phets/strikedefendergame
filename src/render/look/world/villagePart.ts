@@ -35,8 +35,15 @@ const COLLAPSE_WAIT_MS = 8000;
 /** The houses' baked collapses, seven archetypes in three variants each (assets/destruction/house-collapse, packed by
  * tools/bake/pack.ts). */
 const COLLAPSE_DIR = new URL('../../../../packed/destruction/archetypes', import.meta.url).href;
-/** The props' kits (assets/props/farm and village, packed by tools/bake/pack.ts: farm_kit.glb, village_kit.glb). */
-const PROPS_DIR = new URL('../../../../packed/props', import.meta.url).href;
+/** The props' kits (assets/props, packed by tools/bake/pack.ts), each by its literal name: so the one-file build's
+ * check (tools/packedNames.mjs) refuses a packed/ without one, as it did not the border's (#603), which the owner's
+ * file then fetched from disk and failed. */
+const PROPS_KITS = {
+  farm: new URL('../../../../packed/props/farm_kit.glb', import.meta.url).href,
+  village: new URL('../../../../packed/props/village_kit.glb', import.meta.url).href,
+  garden: new URL('../../../../packed/props/garden_kit.glb', import.meta.url).href,
+  border: new URL('../../../../packed/props/border_kit.glb', import.meta.url).href,
+};
 /** hedges.bin's runs (each its count, then its points' x, y, z) as their points, m. */
 const hedgeRuns = (bin: Float32Array): [number, number][][] => {
   const out: [number, number][][] = [];
@@ -220,7 +227,7 @@ export const villagePart: WorldPart = {
       const onBorder = course ? borderGround(course, course.strip.width / 2 + 6) : null;
       const all = course ? [...plan.filter(q => !onBorder!(q.x, q.y)), ...borderPlaces(course)] : plan;
       if (course) scene.add(controlStrip(course, bilinear));
-      props = propsLayer(all, PROPS_DIR, bilinear);
+      props = propsLayer(all, PROPS_KITS, bilinear);
       scene.add(props.group);
       Object.assign(info, { props: all.length });
     }
