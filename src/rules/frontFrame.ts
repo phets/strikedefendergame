@@ -12,6 +12,7 @@ import { LAND } from '../area/area';
 import type { FrontGround } from './frontGround';
 import type { FrontState } from './front';
 import type { ReservePlan } from './frontReserve';
+import type { FlankPlan } from './frontFlank';
 
 /** The front's rules' numbers (src/balance.json `frontRules`; a mission's `front` may set its own): how far a
  * standing tank keeps from a road's middle and a house's wall at the start, m; a tank's fire at the line (its reach,
@@ -77,6 +78,9 @@ export interface FrontPlan {
   /** The enemy's reserve, parked in view behind his line (src/rules/frontReserve.ts): his columns are taken from it,
    * and the mission is won by holding until it is spent. Never in a meeting nor in a mission in acts. */
   reserve?: ReservePlan;
+  /** The side of the advance that is open to the enemy's ground (src/rules/frontFlank.ts): his columns marked `flank`
+   * come in by it and stand round the end of our line there. Never in a meeting. */
+  flank?: FlankPlan;
 }
 
 /** Our platoons' schedule: the first at `first` s (in an act after the first: so long after the act begins), then
