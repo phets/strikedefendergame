@@ -198,3 +198,26 @@ describe('the battle nudged', () => {
     expect(radioEvents(newRadioWatch(s), s, b, m)).toEqual([]);
   });
 });
+
+describe('a front, the Geisa chapter', () => {
+  it('says each column joining the line by its entry, never a wave number or a time (BORDER undefended)', () => {
+    const { events } = heard('geisa-hold', 'idle', 240);
+    const joins = of(events, 'columnJoins');
+    expect(joins.length).toBeGreaterThanOrEqual(1);
+    expect(joins[0]).toMatchObject({ by: 'control', entry: 'geisa', from: 'from the Geisa road' });
+    expect(joins[0]).not.toHaveProperty('wave');
+    expect(of(events, 'waveIn')).toEqual([]);
+  });
+
+  it("says a hold's attack spent (BORDER), the next act and half the line on its far edge (EAST QUARTER), once each", () => {
+    for (const [id, news] of [['geisa-hold', ['frontHeld']], ['geisa-town', ['actBegins', 'frontEdge']]] as const) {
+      const m = MISSIONS[id]!, { balance: b, battle: s } = startMission(graphOf(id), B, m, OUTER.roster.start), w = newRadioWatch(s), f = s.front!;
+      expect(radioEvents(w, s, b, m).filter(e => ['frontHeld', 'actBegins', 'frontEdge'].includes(e.is))).toEqual([]);
+      // (A hold's reserve spent with its line standing; a mission in acts in its second act, its line on the far edge.)
+      if (m.acts) { f.act = 1; f.line = f.line.map(() => 1e6); } else { f.stoodAt = s.time; f.line = f.line.map(() => 1e6); }
+      const said = radioEvents(w, s, b, m).map(e => e.is);
+      expect(said.filter(is => ['frontHeld', 'actBegins', 'frontEdge'].includes(is))).toEqual(news);
+      expect(radioEvents(w, s, b, m).filter(e => ['frontHeld', 'actBegins', 'frontEdge'].includes(e.is))).toEqual([]);
+    }
+  });
+});

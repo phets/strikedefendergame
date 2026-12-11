@@ -17,11 +17,13 @@ const LIFE_S: Readonly<Record<string, number>> = {
   checkIn: 4, rollingIn: 3, weaponsAway: 2, kills: 5, takingFire: 3, down: 6, returning: 4, ready: 6,
   // How long a line may wait to start; once started it plays whole (BRIDGE's longest wave lines run 9.1 s).
   waveIn: 8, aaSpotted: 6, underAttack: 4, positionLost: 6, starAtRisk: 5, landed: 4,
+  // A front's: its columns joining the enemy's line, its hold's attack spent, its next act, its far edge reached.
+  columnJoins: 8, frontHeld: 8, actBegins: 6, frontEdge: 8,
 };
 
 /** Each event kind's spacing for one speaker, real s (radio-events.md; 0 none). */
 const SPACING_S: Readonly<Record<string, number>> = {
-  kills: 8, takingFire: 6, returning: 20, aaSpotted: 15, underAttack: 20, starAtRisk: 30, landed: 15,
+  kills: 8, takingFire: 6, returning: 20, aaSpotted: 15, underAttack: 20, starAtRisk: 30, landed: 15, columnJoins: 20,
 };
 
 /** The least time between two lines, real s, so the net never chatters. */

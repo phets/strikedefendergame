@@ -11,6 +11,7 @@ import manifest from '../src/audio/voices/manifest.json';
 import { clipsFor, type RadioEventLike } from '../src/audio/radioVoice';
 import { voiceOf } from '../src/game/radioEvents';
 import { MISSIONS } from '../src/missions';
+import { allWaves } from '../src/rules/mission';
 import type { AssetSpec } from '../src/rules/spec';
 
 const FILES = new Set(manifest.clips.map(c => c.file));
@@ -44,8 +45,15 @@ describe('the radio voices cover every event', () => {
       }
       const places = Object.values(m.spokenAt ?? { main: 'the position' });
       for (const at of places) out.push(ev({ is: 'underAttack', at }), ev({ is: 'positionLost', at }), ev({ is: 'starAtRisk', star: 'keepOut', at }));
-      m.waves.list.forEach((w, n) => out.push(ev({ is: 'waveIn', wave: n + 1, from: m.spoken?.[w.entry] ?? w.entry })));
-      const mixes = m.waves.list.flatMap(w => (w as { mix?: string[] }).mix ?? []);
+      const waves = allWaves(m);
+      // A front's columns join by their entry, no wave number; its news: a hold's attack spent, else half the line on
+      // the far edge; each later act begun.
+      if (m.front) {
+        for (const entry of new Set(waves.map(w => w.entry))) out.push(ev({ is: 'columnJoins', entry, from: m.spoken?.[entry] ?? entry }));
+        out.push(ev({ is: m.front.reserve && !m.acts ? 'frontHeld' : 'frontEdge' }));
+        for (let act = 1; act < (m.acts?.length ?? 0); act++) out.push(ev({ is: 'actBegins', act }));
+      } else m.waves.list.forEach((w, n) => out.push(ev({ is: 'waveIn', wave: n + 1, from: m.spoken?.[w.entry] ?? w.entry })));
+      const mixes = waves.flatMap(w => (w as { mix?: string[] }).mix ?? []);
       for (const kind of ['zsu234', 'sa9'].filter(k => mixes.includes(k))) out.push(ev({ is: 'aaSpotted', kind }));
       if (mixes.some(k => k === 'btr60' || k === 'pt76')) out.push(ev({ is: 'landed' }));
       for (const star of ['tempo', 'thrift']) out.push(ev({ is: 'starAtRisk', star }));

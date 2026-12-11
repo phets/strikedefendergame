@@ -150,7 +150,7 @@ function wavesOf(b: Balance, m: Mission): WavesSpec {
 }
 
 /** Mission `m`'s waves in one list: its own, then each later act's in order (a mission in acts). */
-const allWaves = (m: Mission): MissionWave[] => [...m.waves.list, ...(m.acts ?? []).slice(1).flatMap(a => a.waves?.list ?? [])];
+export const allWaves = (m: Mission): MissionWave[] => [...m.waves.list, ...(m.acts ?? []).slice(1).flatMap(a => a.waves?.list ?? [])];
 
 /** The balance table with mission `m` laid over it (a copy): one entry a wave, the mission's waves, position, money,
  * and fleet (its building places come with its routes: startMission); `unlocked`, the types the player has, is what the shop sells (all the table's when absent). The

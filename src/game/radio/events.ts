@@ -20,6 +20,8 @@ export type RadioEvent = { t: number; by: RadioSpeaker; priority: 1 | 2 | 3 | 4 
   | { is: 'takingFire' } | { is: 'returning'; n: number } | { is: 'ready'; n: number }
   | ({ is: 'down' } & RadioAsset)
   | { is: 'waveIn'; wave: number; who: 'column' | 'amphibians'; from: string; mix: Record<string, number>; at: string; inS: number }
+  | { is: 'columnJoins'; entry: string; from: string }
+  | { is: 'frontHeld' } | { is: 'frontEdge' } | { is: 'actBegins'; act: number }
   | { is: 'aaSpotted'; kind: string; from: string }
   | { is: 'landed'; from: string }
   | { is: 'underAttack'; at: string } | { is: 'positionLost'; at: string }
@@ -33,6 +35,8 @@ export interface RadioWatch {
   strikes: Set<string>; pending: Map<string, { asset: string; at: number; n: number }>; kills: number;
   hp: Record<string, number>; falls: number; ready: Record<string, boolean>; waves: Set<number>; landed: Set<number>;
   insides: number[]; isLost: boolean; risks: Set<string>;
+  /** A front's news already said: its hold standing (`held`), half its line on its far edge (`edge`), the act played. */
+  front: { held: boolean; edge: boolean; act: number };
 }
 
 /** Fleet asset `id` as the radio names it, by what watcher `w` saw of it. */

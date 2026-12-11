@@ -1,16 +1,18 @@
 /**
  * The ground controller's radio lines (a video game; src/game/radioEvents.ts): a wave in (who, from where, what, at which
- * position, in how long), its air defence spotted, amphibians ashore, a position under attack or lost, and a star at
+ * position, in how long; on a front, a column joining the enemy's line, from where), a front's news, its air defence spotted, amphibians ashore, a position under attack or lost, and a star at
  * risk.
  *
  * @module
  */
 import { driveSpeed } from '../../rules/vehicles';
+import { stretchesWon } from '../../rules/front';
 import { isLost } from '../../rules/refusal';
 import { shopOf } from '../../rules/shop';
 import type { AssetSpec, Balance } from '../../rules/spec';
 import type { Battle, Vehicle } from '../../rules/state';
-import type { Mission } from '../../rules/mission';
+import { allWaves, type Mission } from '../../rules/mission';
+import { waveRow } from '../../rules/state';
 import { isAfloat, WATER_SHARE } from '../../rules/water';
 import { ev, speaker, type RadioAsset, type RadioEvent, type RadioWatch } from './events';
 
@@ -40,16 +42,39 @@ export function waveEvents(w: RadioWatch, s: Battle, b: Balance, m: Mission): Ra
   const out: RadioEvent[] = [], waves = new Map<number, Vehicle[]>();
   for (const v of s.vehicles) waves.set(v.wave, [...(waves.get(v.wave) ?? []), v]);
   for (const [n, vs] of waves) {
-    const lead = vs.reduce((p, q) => (q.along > p.along ? q : p)), r = s.routes[lead.route]!, entry = m.waves.list[n]?.entry ?? '', from = m.spoken?.[entry] ?? entry;
+    const lead = vs.reduce((p, q) => (q.along > p.along ? q : p)), r = s.routes[lead.route]!, entry = entryOf(b, m, n), from = m.spoken?.[entry] ?? entry;
     if (!w.waves.has(n) && lead.along >= 0) {
       w.waves.add(n);
       const mix: Record<string, number> = {};
       for (const v of vs) mix[v.type] = (mix[v.type] ?? 0) + 1;
-      out.push(ev(s.time, 'control', 2, { is: 'waveIn', wave: n + 1, who: r.water !== undefined ? 'amphibians' : 'column', from, mix, at: atOf(m, r.to ?? 0), inS: Math.round(secondsLeft(s, b, lead)) }));
+      // A front's columns join the enemy's line: no wave number, no time (they never end).
+      if (m.front) out.push(ev(s.time, 'control', 2, { is: 'columnJoins', entry, from }));
+      else out.push(ev(s.time, 'control', 2, { is: 'waveIn', wave: n + 1, who: r.water !== undefined ? 'amphibians' : 'column', from, mix, at: atOf(m, r.to ?? 0), inS: Math.round(secondsLeft(s, b, lead)) }));
       for (const kind of Object.keys(mix).filter(t => b.types[t]?.aa)) out.push(ev(s.time, 'control', 1, { is: 'aaSpotted', kind, from }));
     }
     if (r.water !== undefined && !w.landed.has(n) && lead.along >= r.water) { w.landed.add(n); out.push(ev(s.time, 'control', 2, { is: 'landed', from })); }
   }
+  return out;
+}
+
+/** The entry wave `n` of mission `m` comes by: its row among the mission's waves, acts' included (a front's go on past
+ * the list, src/rules/state.ts waveRow). */
+function entryOf(b: Balance, m: Mission, n: number): string {
+  const list = allWaves(m);
+  return (n < list.length || !b.waves ? list[n] : list[waveRow(b.waves, n, list.length)])?.entry ?? list[list.length - 1]?.entry ?? '';
+}
+
+/** A front's news: a hold's attack spent with every stretch standing, a mission in acts' next act begun, and half our
+ * line (at least) on its far edge (not in a hold), each said once. */
+export function frontEvents(w: RadioWatch, s: Battle): RadioEvent[] {
+  const out: RadioEvent[] = [], front = s.front;
+  if (!front) return out;
+  if (front.stoodAt !== undefined && !w.front.held) { w.front.held = true; out.push(ev(s.time, 'control', 2, { is: 'frontHeld' })); }
+  const act = front.act ?? 0;
+  if (act > w.front.act) { w.front.act = act; out.push(ev(s.time, 'control', 1, { is: 'actBegins', act })); }
+  // (A hold is won standing, not on the far edge: no edge to say.)
+  const isHold = !!s.cfg.front?.reserve && !s.cfg.front.acts;
+  if (!isHold && !w.front.edge && front.line.length && stretchesWon(s) >= Math.ceil(front.line.length / 2)) { w.front.edge = true; out.push(ev(s.time, 'control', 2, { is: 'frontEdge' })); }
   return out;
 }
 

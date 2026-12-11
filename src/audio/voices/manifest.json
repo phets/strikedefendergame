@@ -3964,7 +3964,7 @@
    "speaker": "controller",
    "event": "starKeepOut",
    "id": "starKeepOut-post-2",
-   "text": "Half a minute and they're at the post.",
+   "text": "Watch the post, they're close.",
    "file": "vo-ctl-keepout-post-2.mp3"
   },
   {
@@ -3979,76 +3979,451 @@
    "tier": 1,
    "speaker": "controller",
    "event": "underAttack",
-   "id": "underAttack-farm-1",
-   "text": "They're at the farm!",
+   "id": "underAttack-dunes-1",
+   "text": "They're at the dunes!",
    "urgent": true,
-   "file": "vo-ctl-attack-farm-1.mp3"
+   "file": "vo-ctl-attack-dunes-1.mp3"
   },
   {
    "tier": 1,
    "speaker": "controller",
    "event": "underAttack",
-   "id": "underAttack-farm-2",
-   "text": "Enemy at the farm!",
+   "id": "underAttack-dunes-2",
+   "text": "Enemy at the dunes!",
    "urgent": true,
-   "file": "vo-ctl-attack-farm-2.mp3"
+   "file": "vo-ctl-attack-dunes-2.mp3"
   },
   {
    "tier": 1,
    "speaker": "controller",
    "event": "underAttack",
-   "id": "underAttack-farm-3",
-   "text": "The farm's under attack!",
+   "id": "underAttack-dunes-3",
+   "text": "The dunes's under attack!",
    "urgent": true,
-   "file": "vo-ctl-attack-farm-3.mp3"
+   "file": "vo-ctl-attack-dunes-3.mp3"
   },
   {
    "tier": 1,
    "speaker": "controller",
    "event": "positionLost",
-   "id": "positionLost-farm-1",
-   "text": "We've lost the farm.",
-   "file": "vo-ctl-fallen-farm-1.mp3"
+   "id": "positionLost-dunes-1",
+   "text": "We've lost the dunes.",
+   "file": "vo-ctl-fallen-dunes-1.mp3"
   },
   {
    "tier": 1,
    "speaker": "controller",
    "event": "positionLost",
-   "id": "positionLost-farm-2",
-   "text": "The farm has fallen.",
-   "file": "vo-ctl-fallen-farm-2.mp3"
+   "id": "positionLost-dunes-2",
+   "text": "The dunes has fallen.",
+   "file": "vo-ctl-fallen-dunes-2.mp3"
   },
   {
    "tier": 1,
    "speaker": "controller",
    "event": "positionLost",
-   "id": "positionLost-farm-3",
-   "text": "The farm's gone.",
-   "file": "vo-ctl-fallen-farm-3.mp3"
+   "id": "positionLost-dunes-3",
+   "text": "The dunes's gone.",
+   "file": "vo-ctl-fallen-dunes-3.mp3"
   },
   {
    "tier": 2,
    "speaker": "controller",
    "event": "starKeepOut",
-   "id": "starKeepOut-farm-1",
-   "text": "They're close to the farm.",
-   "file": "vo-ctl-keepout-farm-1.mp3"
+   "id": "starKeepOut-dunes-1",
+   "text": "They're close to the dunes.",
+   "file": "vo-ctl-keepout-dunes-1.mp3"
   },
   {
    "tier": 2,
    "speaker": "controller",
    "event": "starKeepOut",
-   "id": "starKeepOut-farm-2",
-   "text": "Half a minute and they're at the farm.",
-   "file": "vo-ctl-keepout-farm-2.mp3"
+   "id": "starKeepOut-dunes-2",
+   "text": "Watch the dunes, they're close.",
+   "file": "vo-ctl-keepout-dunes-2.mp3"
   },
   {
    "tier": 2,
    "speaker": "controller",
    "event": "starKeepOut",
-   "id": "starKeepOut-farm-3",
-   "text": "One's nearly at the farm.",
-   "file": "vo-ctl-keepout-farm-3.mp3"
+   "id": "starKeepOut-dunes-3",
+   "text": "One's nearly at the dunes.",
+   "file": "vo-ctl-keepout-dunes-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-line-1",
+   "text": "They're at the line!",
+   "urgent": true,
+   "file": "vo-ctl-attack-line-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-line-2",
+   "text": "Enemy at the line!",
+   "urgent": true,
+   "file": "vo-ctl-attack-line-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-line-3",
+   "text": "The line's under attack!",
+   "urgent": true,
+   "file": "vo-ctl-attack-line-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-line-1",
+   "text": "We've lost the line.",
+   "file": "vo-ctl-fallen-line-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-line-2",
+   "text": "The line has fallen.",
+   "file": "vo-ctl-fallen-line-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-line-3",
+   "text": "The line's gone.",
+   "file": "vo-ctl-fallen-line-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-line-1",
+   "text": "They're close to the line.",
+   "file": "vo-ctl-keepout-line-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-line-2",
+   "text": "Watch the line, they're close.",
+   "file": "vo-ctl-keepout-line-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-line-3",
+   "text": "One's nearly at the line.",
+   "file": "vo-ctl-keepout-line-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-foot-of-the-hairpins-1",
+   "text": "They're at the foot of the hairpins!",
+   "urgent": true,
+   "file": "vo-ctl-attack-foot-of-the-hairpins-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-foot-of-the-hairpins-2",
+   "text": "Enemy at the foot of the hairpins!",
+   "urgent": true,
+   "file": "vo-ctl-attack-foot-of-the-hairpins-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-foot-of-the-hairpins-3",
+   "text": "The foot of the hairpins's under attack!",
+   "urgent": true,
+   "file": "vo-ctl-attack-foot-of-the-hairpins-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-foot-of-the-hairpins-1",
+   "text": "We've lost the foot of the hairpins.",
+   "file": "vo-ctl-fallen-foot-of-the-hairpins-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-foot-of-the-hairpins-2",
+   "text": "The foot of the hairpins has fallen.",
+   "file": "vo-ctl-fallen-foot-of-the-hairpins-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-foot-of-the-hairpins-3",
+   "text": "The foot of the hairpins's gone.",
+   "file": "vo-ctl-fallen-foot-of-the-hairpins-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-foot-of-the-hairpins-1",
+   "text": "They're close to the foot of the hairpins.",
+   "file": "vo-ctl-keepout-foot-of-the-hairpins-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-foot-of-the-hairpins-2",
+   "text": "Watch the foot of the hairpins, they're close.",
+   "file": "vo-ctl-keepout-foot-of-the-hairpins-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-foot-of-the-hairpins-3",
+   "text": "One's nearly at the foot of the hairpins.",
+   "file": "vo-ctl-keepout-foot-of-the-hairpins-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-valley-road-1",
+   "text": "They're at the valley road!",
+   "urgent": true,
+   "file": "vo-ctl-attack-valley-road-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-valley-road-2",
+   "text": "Enemy at the valley road!",
+   "urgent": true,
+   "file": "vo-ctl-attack-valley-road-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-valley-road-3",
+   "text": "The valley road's under attack!",
+   "urgent": true,
+   "file": "vo-ctl-attack-valley-road-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-valley-road-1",
+   "text": "We've lost the valley road.",
+   "file": "vo-ctl-fallen-valley-road-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-valley-road-2",
+   "text": "The valley road has fallen.",
+   "file": "vo-ctl-fallen-valley-road-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-valley-road-3",
+   "text": "The valley road's gone.",
+   "file": "vo-ctl-fallen-valley-road-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-valley-road-1",
+   "text": "They're close to the valley road.",
+   "file": "vo-ctl-keepout-valley-road-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-valley-road-2",
+   "text": "Watch the valley road, they're close.",
+   "file": "vo-ctl-keepout-valley-road-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-valley-road-3",
+   "text": "One's nearly at the valley road.",
+   "file": "vo-ctl-keepout-valley-road-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-town-1",
+   "text": "They're at the town!",
+   "urgent": true,
+   "file": "vo-ctl-attack-town-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-town-2",
+   "text": "Enemy at the town!",
+   "urgent": true,
+   "file": "vo-ctl-attack-town-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-town-3",
+   "text": "The town's under attack!",
+   "urgent": true,
+   "file": "vo-ctl-attack-town-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-town-1",
+   "text": "We've lost the town.",
+   "file": "vo-ctl-fallen-town-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-town-2",
+   "text": "The town has fallen.",
+   "file": "vo-ctl-fallen-town-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-town-3",
+   "text": "The town's gone.",
+   "file": "vo-ctl-fallen-town-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-town-1",
+   "text": "They're close to the town.",
+   "file": "vo-ctl-keepout-town-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-town-2",
+   "text": "Watch the town, they're close.",
+   "file": "vo-ctl-keepout-town-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-town-3",
+   "text": "One's nearly at the town.",
+   "file": "vo-ctl-keepout-town-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-wurmberg-road-1",
+   "text": "They're at the Wurmberg road!",
+   "urgent": true,
+   "file": "vo-ctl-attack-wurmberg-road-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-wurmberg-road-2",
+   "text": "Enemy at the Wurmberg road!",
+   "urgent": true,
+   "file": "vo-ctl-attack-wurmberg-road-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-wurmberg-road-3",
+   "text": "The Wurmberg road's under attack!",
+   "urgent": true,
+   "file": "vo-ctl-attack-wurmberg-road-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-wurmberg-road-1",
+   "text": "We've lost the Wurmberg road.",
+   "file": "vo-ctl-fallen-wurmberg-road-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-wurmberg-road-2",
+   "text": "The Wurmberg road has fallen.",
+   "file": "vo-ctl-fallen-wurmberg-road-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-wurmberg-road-3",
+   "text": "The Wurmberg road's gone.",
+   "file": "vo-ctl-fallen-wurmberg-road-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-wurmberg-road-1",
+   "text": "They're close to the Wurmberg road.",
+   "file": "vo-ctl-keepout-wurmberg-road-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-wurmberg-road-2",
+   "text": "Watch the Wurmberg road, they're close.",
+   "file": "vo-ctl-keepout-wurmberg-road-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-wurmberg-road-3",
+   "text": "One's nearly at the Wurmberg road.",
+   "file": "vo-ctl-keepout-wurmberg-road-3.mp3"
   },
   {
    "tier": 1,
@@ -4114,7 +4489,7 @@
    "speaker": "controller",
    "event": "starKeepOut",
    "id": "starKeepOut-ferry-2",
-   "text": "Half a minute and they're at the ferry.",
+   "text": "Watch the ferry, they're close.",
    "file": "vo-ctl-keepout-ferry-2.mp3"
   },
   {
@@ -4189,7 +4564,7 @@
    "speaker": "controller",
    "event": "starKeepOut",
    "id": "starKeepOut-lighthouse-2",
-   "text": "Half a minute and they're at the lighthouse.",
+   "text": "Watch the lighthouse, they're close.",
    "file": "vo-ctl-keepout-lighthouse-2.mp3"
   },
   {
@@ -4264,7 +4639,7 @@
    "speaker": "controller",
    "event": "starKeepOut",
    "id": "starKeepOut-bridge-2",
-   "text": "Half a minute and they're at the bridge.",
+   "text": "Watch the bridge, they're close.",
    "file": "vo-ctl-keepout-bridge-2.mp3"
   },
   {
@@ -4339,7 +4714,7 @@
    "speaker": "controller",
    "event": "starKeepOut",
    "id": "starKeepOut-quay-2",
-   "text": "Half a minute and they're at the quay.",
+   "text": "Watch the quay, they're close.",
    "file": "vo-ctl-keepout-quay-2.mp3"
   },
   {
@@ -4424,443 +4799,6 @@
    "id": "starSpend-3",
    "text": "Easy on the money, we're nearly at the limit.",
    "file": "vo-ctl-spend-3.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-1-1",
-   "text": "Column from the south road, two tanks, at the post in about two and a half minutes.",
-   "file": "vo-ctl-wave-geisa-1-1.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-1-1",
-   "text": "Column from the south road, at the post in about two and a half minutes.",
-   "file": "vo-ctl-waveshort-geisa-1-1.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-1-2",
-   "text": "Column from the south road, three tanks, at the post in about two minutes.",
-   "file": "vo-ctl-wave-geisa-1-2.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-1-2",
-   "text": "Column from the south road, at the post in about two minutes.",
-   "file": "vo-ctl-waveshort-geisa-1-2.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-1-3",
-   "text": "Column from the south road, two tanks and a Shilka, at the post in about a minute and a half.",
-   "file": "vo-ctl-wave-geisa-1-3.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-1-3",
-   "text": "Column from the south road, at the post in about a minute and a half.",
-   "file": "vo-ctl-waveshort-geisa-1-3.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-1-4",
-   "text": "Column from the south road, four tanks, at the post in about a minute.",
-   "file": "vo-ctl-wave-geisa-1-4.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-1-4",
-   "text": "Column from the south road, at the post in about a minute.",
-   "file": "vo-ctl-waveshort-geisa-1-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-1-5",
-   "text": "Column from the south road, four tanks, at the post in about a minute.",
-   "file": "vo-ctl-wave-geisa-1-4.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-1-5",
-   "text": "Column from the south road, at the post in about a minute.",
-   "file": "vo-ctl-waveshort-geisa-1-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-2-1",
-   "text": "Column from the south road, two tanks, at the post in about two and a half minutes.",
-   "file": "vo-ctl-wave-geisa-1-1.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-2-1",
-   "text": "Column from the south road, at the post in about two and a half minutes.",
-   "file": "vo-ctl-waveshort-geisa-1-1.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-2-2",
-   "text": "Column from the north-west, three tanks and a Shilka, at the post in about two and a half minutes.",
-   "file": "vo-ctl-wave-geisa-2-2.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-2-2",
-   "text": "Column from the north-west, at the post in about two and a half minutes.",
-   "file": "vo-ctl-waveshort-geisa-2-2.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-2-3",
-   "text": "Column from the south road, three tanks and an SA-9, at the post in about a minute and a half.",
-   "say": "Column from the south road, three tanks and an S-A nine, at the post in about a minute and a half.",
-   "file": "vo-ctl-wave-geisa-2-3.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-2-3",
-   "text": "Column from the south road, at the post in about a minute and a half.",
-   "file": "vo-ctl-waveshort-geisa-1-3.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-2-4",
-   "text": "Column from the north-west, three tanks, a Shilka and an SA-9, at the post in about two minutes.",
-   "say": "Column from the north-west, three tanks, a Shilka and an S-A nine, at the post in about two minutes.",
-   "file": "vo-ctl-wave-geisa-2-4.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-2-4",
-   "text": "Column from the north-west, at the post in about two minutes.",
-   "file": "vo-ctl-waveshort-geisa-2-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-2-5",
-   "text": "Column from the south road, four tanks, a Shilka and an SA-9, at the post in about a minute.",
-   "say": "Column from the south road, four tanks, a Shilka and an S-A nine, at the post in about a minute.",
-   "file": "vo-ctl-wave-geisa-2-5.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-2-5",
-   "text": "Column from the south road, at the post in about a minute.",
-   "file": "vo-ctl-waveshort-geisa-1-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-2-6",
-   "text": "Column from the north-west, five tanks, a Shilka and two SA-9s, at the post in about two minutes.",
-   "say": "Column from the north-west, five tanks, a Shilka and two S-A nines, at the post in about two minutes.",
-   "file": "vo-ctl-wave-geisa-2-6.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-2-6",
-   "text": "Column from the north-west, at the post in about two minutes.",
-   "file": "vo-ctl-waveshort-geisa-2-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-3-1",
-   "text": "Column from the south road, three tanks, at the post in about two and a half minutes.",
-   "file": "vo-ctl-wave-geisa-3-1.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-3-1",
-   "text": "Column from the south road, at the post in about two and a half minutes.",
-   "file": "vo-ctl-waveshort-geisa-1-1.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-3-2",
-   "text": "Column out of Geisa, from the east, three tanks and a Shilka, at the farm in about two minutes.",
-   "say": "Column out of Guy-za, from the east, three tanks and a Shilka, at the farm in about two minutes.",
-   "file": "vo-ctl-wave-geisa-3-2.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-3-2",
-   "text": "Column out of Geisa, from the east, at the farm in about two minutes.",
-   "say": "Column out of Guy-za, from the east, at the farm in about two minutes.",
-   "file": "vo-ctl-waveshort-geisa-3-2.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-3-3",
-   "text": "Column from the north-west, four tanks and a Shilka, at the post in about two minutes.",
-   "file": "vo-ctl-wave-geisa-3-3.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-3-3",
-   "text": "Column from the north-west, at the post in about two minutes.",
-   "file": "vo-ctl-waveshort-geisa-2-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-3-4",
-   "text": "Column out of Geisa, from the east, three tanks, a Shilka and an SA-9, at the farm in about a minute and a half.",
-   "say": "Column out of Guy-za, from the east, three tanks, a Shilka and an S-A nine, at the farm in about a minute and a half.",
-   "file": "vo-ctl-wave-geisa-3-4.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-3-4",
-   "text": "Column out of Geisa, from the east, at the farm in about a minute and a half.",
-   "say": "Column out of Guy-za, from the east, at the farm in about a minute and a half.",
-   "file": "vo-ctl-waveshort-geisa-3-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-3-5",
-   "text": "Column from the south road, four tanks, a Shilka and an SA-9, at the post in about a minute.",
-   "say": "Column from the south road, four tanks, a Shilka and an S-A nine, at the post in about a minute.",
-   "file": "vo-ctl-wave-geisa-2-5.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-3-5",
-   "text": "Column from the south road, at the post in about a minute.",
-   "file": "vo-ctl-waveshort-geisa-1-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-3-6",
-   "text": "Column out of Geisa, from the east, five tanks, a Shilka and two SA-9s, at the farm in about a minute and a half.",
-   "say": "Column out of Guy-za, from the east, five tanks, a Shilka and two S-A nines, at the farm in about a minute and a half.",
-   "file": "vo-ctl-wave-geisa-3-6.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-3-6",
-   "text": "Column out of Geisa, from the east, at the farm in about a minute and a half.",
-   "say": "Column out of Guy-za, from the east, at the farm in about a minute and a half.",
-   "file": "vo-ctl-waveshort-geisa-3-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-3-7",
-   "text": "Column from the north-west, six tanks, two Shilkas and two SA-9s, at the post in about two minutes.",
-   "say": "Column from the north-west, six tanks, two Shilkas and two S-A nines, at the post in about two minutes.",
-   "file": "vo-ctl-wave-geisa-3-7.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-3-7",
-   "text": "Column from the north-west, at the post in about two minutes.",
-   "file": "vo-ctl-waveshort-geisa-2-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-4-1",
-   "text": "Column from the south road, three tanks and a Shilka, at the post in about two and a half minutes.",
-   "file": "vo-ctl-wave-geisa-4-1.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-4-1",
-   "text": "Column from the south road, at the post in about two and a half minutes.",
-   "file": "vo-ctl-waveshort-geisa-1-1.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-4-2",
-   "text": "Column from the north, three tanks and an SA-9, at the farm in about two and a half minutes.",
-   "say": "Column from the north, three tanks and an S-A nine, at the farm in about two and a half minutes.",
-   "file": "vo-ctl-wave-geisa-4-2.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-4-2",
-   "text": "Column from the north, at the farm in about two and a half minutes.",
-   "file": "vo-ctl-waveshort-geisa-4-2.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-4-3",
-   "text": "Column out of Geisa, from the east, three tanks, a Shilka and an SA-9, at the farm in about a minute and a half.",
-   "say": "Column out of Guy-za, from the east, three tanks, a Shilka and an S-A nine, at the farm in about a minute and a half.",
-   "file": "vo-ctl-wave-geisa-3-4.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-4-3",
-   "text": "Column out of Geisa, from the east, at the farm in about a minute and a half.",
-   "say": "Column out of Guy-za, from the east, at the farm in about a minute and a half.",
-   "file": "vo-ctl-waveshort-geisa-3-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-4-4",
-   "text": "Column from the north-west, four tanks, a Shilka and an SA-9, at the post in about two minutes.",
-   "say": "Column from the north-west, four tanks, a Shilka and an S-A nine, at the post in about two minutes.",
-   "file": "vo-ctl-wave-geisa-4-4.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-4-4",
-   "text": "Column from the north-west, at the post in about two minutes.",
-   "file": "vo-ctl-waveshort-geisa-2-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-4-5",
-   "text": "Column from the south road, four tanks, a Shilka and two SA-9s, at the post in about a minute.",
-   "say": "Column from the south road, four tanks, a Shilka and two S-A nines, at the post in about a minute.",
-   "file": "vo-ctl-wave-geisa-4-5.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-4-5",
-   "text": "Column from the south road, at the post in about a minute.",
-   "file": "vo-ctl-waveshort-geisa-1-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-4-6",
-   "text": "Column from the north, five tanks, a Shilka and two SA-9s, at the farm in about two minutes.",
-   "say": "Column from the north, five tanks, a Shilka and two S-A nines, at the farm in about two minutes.",
-   "file": "vo-ctl-wave-geisa-4-6.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-4-6",
-   "text": "Column from the north, at the farm in about two minutes.",
-   "file": "vo-ctl-waveshort-geisa-4-6.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-4-7",
-   "text": "Column out of Geisa, from the east, five tanks, two Shilkas and two SA-9s, at the farm in about a minute and a half.",
-   "say": "Column out of Guy-za, from the east, five tanks, two Shilkas and two S-A nines, at the farm in about a minute and a half.",
-   "file": "vo-ctl-wave-geisa-4-7.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-4-7",
-   "text": "Column out of Geisa, from the east, at the farm in about a minute and a half.",
-   "say": "Column out of Guy-za, from the east, at the farm in about a minute and a half.",
-   "file": "vo-ctl-waveshort-geisa-3-4.mp3"
-  },
-  {
-   "tier": 1,
-   "speaker": "controller",
-   "event": "wave",
-   "id": "wave-geisa-4-8",
-   "text": "Column from the north-west, six tanks, two Shilkas and three SA-9s, at the post in about two minutes.",
-   "say": "Column from the north-west, six tanks, two Shilkas and three S-A nines, at the post in about two minutes.",
-   "file": "vo-ctl-wave-geisa-4-8.mp3"
-  },
-  {
-   "tier": 3,
-   "speaker": "controller",
-   "event": "waveShort",
-   "id": "waveShort-geisa-4-8",
-   "text": "Column from the north-west, at the post in about two minutes.",
-   "file": "vo-ctl-waveshort-geisa-2-4.mp3"
   },
   {
    "tier": 1,
@@ -5349,6 +5287,327 @@
    "id": "waveShort-luebeck-4-8",
    "text": "Amphibians in from the bay, at the quay in about three minutes.",
    "file": "vo-ctl-waveshort-luebeck-4-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-hold-geisa-1",
+   "text": "Column from the Geisa road, heading for their line.",
+   "say": "Column from the Guy-za road, heading for their line.",
+   "file": "vo-ctl-join-geisa-hold-geisa-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-hold-geisa-2",
+   "text": "More armor from the Geisa road.",
+   "say": "More armor from the Guy-za road.",
+   "file": "vo-ctl-join-geisa-hold-geisa-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-hold-geisa-3",
+   "text": "Fresh column from the Geisa road, joining up.",
+   "say": "Fresh column from the Guy-za road, joining up.",
+   "file": "vo-ctl-join-geisa-hold-geisa-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "held",
+   "id": "held-geisa-hold-1",
+   "text": "Their attack's spent. The line held.",
+   "file": "vo-ctl-held-geisa-hold-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "held",
+   "id": "held-geisa-hold-2",
+   "text": "That's the last of them. Line's holding.",
+   "file": "vo-ctl-held-geisa-hold-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "held",
+   "id": "held-geisa-hold-3",
+   "text": "Attack's broken. We held the line.",
+   "file": "vo-ctl-held-geisa-hold-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-nw-bridge-1",
+   "text": "Column over the town bridge, heading for their line.",
+   "file": "vo-ctl-join-geisa-nw-bridge-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-nw-bridge-2",
+   "text": "More armor over the town bridge.",
+   "file": "vo-ctl-join-geisa-nw-bridge-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-nw-bridge-3",
+   "text": "Fresh column over the town bridge, joining up.",
+   "file": "vo-ctl-join-geisa-nw-bridge-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-nw-south-1",
+   "text": "Column up from the south, heading for their line.",
+   "file": "vo-ctl-join-geisa-nw-south-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-nw-south-2",
+   "text": "More armor up from the south.",
+   "file": "vo-ctl-join-geisa-nw-south-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-nw-south-3",
+   "text": "Fresh column up from the south, joining up.",
+   "file": "vo-ctl-join-geisa-nw-south-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "edge",
+   "id": "edge-geisa-nw-1",
+   "text": "Line's on the Ulster.",
+   "file": "vo-ctl-edge-geisa-nw-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "edge",
+   "id": "edge-geisa-nw-2",
+   "text": "We're on the river.",
+   "file": "vo-ctl-edge-geisa-nw-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "edge",
+   "id": "edge-geisa-nw-3",
+   "text": "First of ours on the Ulster, line's closing up.",
+   "file": "vo-ctl-edge-geisa-nw-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-south-south-1",
+   "text": "Column over the south bridge, heading for their line.",
+   "file": "vo-ctl-join-geisa-south-south-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-south-south-2",
+   "text": "More armor over the south bridge.",
+   "file": "vo-ctl-join-geisa-south-south-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-south-south-3",
+   "text": "Fresh column over the south bridge, joining up.",
+   "file": "vo-ctl-join-geisa-south-south-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-south-town-1",
+   "text": "Enemy armor over the town bridge, coming round our flank!",
+   "urgent": true,
+   "file": "vo-ctl-join-geisa-south-town-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-south-town-2",
+   "text": "Watch the flank! Column over the town bridge!",
+   "urgent": true,
+   "file": "vo-ctl-join-geisa-south-town-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-south-town-3",
+   "text": "They're round our flank, over the town bridge!",
+   "urgent": true,
+   "file": "vo-ctl-join-geisa-south-town-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-south-west-1",
+   "text": "Column up the west road, heading for their line.",
+   "file": "vo-ctl-join-geisa-south-west-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-south-west-2",
+   "text": "More armor up the west road.",
+   "file": "vo-ctl-join-geisa-south-west-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-south-west-3",
+   "text": "Fresh column up the west road, joining up.",
+   "file": "vo-ctl-join-geisa-south-west-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "edge",
+   "id": "edge-geisa-south-1",
+   "text": "Line's on the river at the south bridge.",
+   "file": "vo-ctl-edge-geisa-south-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "edge",
+   "id": "edge-geisa-south-2",
+   "text": "We're on the river.",
+   "file": "vo-ctl-edge-geisa-nw-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "edge",
+   "id": "edge-geisa-south-3",
+   "text": "First of ours on the river, line's closing up.",
+   "file": "vo-ctl-edge-geisa-south-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-town-east-1",
+   "text": "Column down the east road, heading for their line.",
+   "file": "vo-ctl-join-geisa-town-east-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-town-east-2",
+   "text": "More armor down the east road.",
+   "file": "vo-ctl-join-geisa-town-east-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-town-east-3",
+   "text": "Fresh column down the east road, joining up.",
+   "file": "vo-ctl-join-geisa-town-east-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-town-fields-1",
+   "text": "Column over the fields from the east, heading for their line.",
+   "file": "vo-ctl-join-geisa-town-fields-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-town-fields-2",
+   "text": "More armor over the fields from the east.",
+   "file": "vo-ctl-join-geisa-town-fields-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "join",
+   "id": "join-geisa-town-fields-3",
+   "text": "Fresh column over the fields from the east, joining up.",
+   "file": "vo-ctl-join-geisa-town-fields-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "edge",
+   "id": "edge-geisa-town-1",
+   "text": "We're on the east edge.",
+   "file": "vo-ctl-edge-geisa-town-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "edge",
+   "id": "edge-geisa-town-2",
+   "text": "East edge is ours.",
+   "file": "vo-ctl-edge-geisa-town-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "edge",
+   "id": "edge-geisa-town-3",
+   "text": "Lead platoons on the east edge, closing up.",
+   "file": "vo-ctl-edge-geisa-town-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "act",
+   "id": "act-geisa-town-1-1",
+   "text": "First platoon's across! Counter-attack coming in!",
+   "urgent": true,
+   "file": "vo-ctl-act-geisa-town-1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "act",
+   "id": "act-geisa-town-1-2",
+   "text": "We're over the bridge. Here comes the counter-attack!",
+   "urgent": true,
+   "file": "vo-ctl-act-geisa-town-1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "act",
+   "id": "act-geisa-town-1-3",
+   "text": "First of ours across. They're counter-attacking!",
+   "urgent": true,
+   "file": "vo-ctl-act-geisa-town-1-3.mp3"
   },
   {
    "tier": 2,

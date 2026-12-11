@@ -53,3 +53,9 @@ Every sound in the game: effects, engines, radio voices, music.
 - **Done 2026-11-29:** #290, `shelf-seat.ogg` (an 85 ms click, a round seating) and `shelf-ready.ogg` (a 0.55 s brass strike,
   the unit ready). The owner approved both.
 - **Held:** #282 (the paratrooper sounds), waiting for the owner's ear.
+- **The Geisa chapter's radio (2026-12-11):** a front's columns are said as `columnJoins` (by entry, no wave number,
+  no time), with `frontHeld` (a hold's attack spent), `actBegins` and `frontEdge` (half the line on its far edge, not
+  in a hold), from `src/game/radio/controller.ts` `frontEvents`. Their lines are `FRONT` and `JOIN` in
+  `tools/voices/lines.mjs`. The 47 clips (`--only geisa`, `--only line`) are owed: the free plan's 10,000 credits were
+  spent when they were written. Run `node tools/voices/generate.mjs --only geisa` and `--only line` once the credits
+  reset.

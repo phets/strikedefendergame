@@ -14,7 +14,9 @@
  * - **The controller's:** down (an aircraft lost), waveIn (a wave's first vehicle on the map: column or amphibians,
  *   from where, what, at which position, in how long), aaSpotted (an anti-aircraft kind in it), landed (amphibians
  *   ashore), underAttack (an enemy in a position), positionLost, starAtRisk (one of the mission's open stars about to
- *   fail).
+ *   fail). A front mission's columns are not numbered waves: columnJoins (a column on its way to join the enemy's
+ *   line, from which entry), frontHeld (a hold's attack spent with the line standing), actBegins (a mission in acts'
+ *   next act), frontEdge (half our line on its far edge).
  *
  * Not "radio.ts": that was the old babble code's name, deleted in #148.
  *
@@ -24,7 +26,7 @@ import { isLost } from '../rules/refusal';
 import type { AssetSpec, Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import type { Mission } from '../rules/mission';
-import { positionEvents, riskEvents, waveEvents } from './radio/controller';
+import { frontEvents, positionEvents, riskEvents, waveEvents } from './radio/controller';
 import type { RadioEvent, RadioWatch } from './radio/events';
 import { flightEvents, lossEvents, readyEvents, strikeEvents } from './radio/flight';
 import { closedGroups, joinGroup } from './radio/grouping';
@@ -36,7 +38,8 @@ export { ROLL_IN_GAP_S } from './radio/flight';
 /** A watcher of battle `s` from now: what is already there is not news. */
 export function newRadioWatch(s: Battle): RadioWatch {
   const w: RadioWatch = { templates: {}, voices: {}, flights: new Map(s.flights.map(f => [f.id, f.asset])), checkedAt: new Map(), held: new Map(), fired: new Set(), groups: new Map(), rolled: new Set(), released: new Set(), strikes: new Set(s.strikes.map(k => k.id)),
-    pending: new Map(), kills: s.kills, hp: { ...s.airHp }, falls: s.falls.length, ready: {}, waves: new Set(), landed: new Set(), insides: [...s.insides], isLost: isLost(s), risks: new Set() };
+    pending: new Map(), kills: s.kills, hp: { ...s.airHp }, falls: s.falls.length, ready: {}, waves: new Set(), landed: new Set(), insides: [...s.insides], isLost: isLost(s), risks: new Set(),
+    front: { held: s.front?.stoodAt !== undefined, edge: false, act: s.front?.act ?? 0 } };
   seeFleet(w, s);
   for (const a of s.fleet) w.ready[a.id] = s.time >= (s.readyAt[a.id] ?? 0);
   // The waves already on the map, and those already ashore, are not news either.
@@ -51,7 +54,7 @@ export function newRadioWatch(s: Battle): RadioWatch {
 /** The events of battle `s` (on table `b`, mission `m`) since watcher `w` last looked; `w` is brought up to date. */
 export function radioEvents(w: RadioWatch, s: Battle, b: Balance, m: Mission): RadioEvent[] {
   seeFleet(w, s);
-  const now = [...flightEvents(w, s), ...strikeEvents(w, s), ...readyEvents(w, s), ...lossEvents(w, s), ...waveEvents(w, s, b, m), ...positionEvents(w, s, m), ...riskEvents(w, s, b, m)];
+  const now = [...flightEvents(w, s), ...strikeEvents(w, s), ...readyEvents(w, s), ...lossEvents(w, s), ...waveEvents(w, s, b, m), ...positionEvents(w, s, m), ...frontEvents(w, s), ...riskEvents(w, s, b, m)];
   // The groups whose window has closed speak first: they began before this look's events.
   const out = closedGroups(w, s.time);
   for (const e of now) if (!joinGroup(w, e)) out.push(e);
