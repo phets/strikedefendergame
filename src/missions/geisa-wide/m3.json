@@ -8,10 +8,10 @@
     "weather": "clear",
     "camera": {
       "at": [
-        250,
-        -4850
+        380,
+        -4780
       ],
-      "dist": 1900,
+      "dist": 2000,
       "az": 2.9
     }
   },
@@ -83,7 +83,7 @@
       ]
     },
     "join": {
-      "choose": 800,
+      "choose": 1300,
       "leave": 150
     },
     "move": {
@@ -96,7 +96,7 @@
   },
   "waves": {
     "first": 40,
-    "every": 50,
+    "every": 55,
     "early": 0,
     "bonus": 0,
     "bonusGrowth": 0,
