@@ -20,6 +20,8 @@
  * acts (front-3) likewise: the pincer's arrows, the act's change and our reserve, the counter-attack column.
  * With `PLAY=crossing` it plays a crossing (front-crossing) at four times the speed: the bridge stretch shelled
  * until a stretch of ours stands across, our tanks over the bridge, the counter-attack's columns, the foothold widening.
+ * With `PLAY=streets` it plays front-river's town at four times the speed: our tanks in the west quarter's streets
+ * close up, the heavy battery on the houses beside one of them and the street after.
  * With `PLAY=meet` it plays a meeting (front-4) for three minutes: both columns on their roads with no line and no
  * mark, the heads closing, the line as it forms and the marks with it, both columns fanning out, the fight after.
  *
@@ -144,6 +146,24 @@ try {
     await shot('c11-widening-wide', 0);
     await playOn(wide.time + 40, 1, () => false);
     await shot('c12-later-wide', 0);
+    throw Object.assign(new Error('played'), { isPlayed: true });
+  }
+  if (process.env.PLAY === 'streets') {
+    // (Tanks in a town's streets, at four times the speed: our line in Geisa's west quarter close up, then the heavy
+    // battery on the houses round one of our tanks and the street after. Every wait ends when the clock stops.)
+    await page.evaluate(() => window.__strike.setSpeed(4));
+    const wait = async t => { for (let last = -1, still = 0; ;) { const now = await page.evaluate(() => window.__strike.time()); if (now >= t || (now === last && ++still > 60)) return; if (now !== last) { still = 0; last = now; } await page.waitForTimeout(150); } };
+    const inTown = t => t.side === 'ours' && t.hp > 0 && !t.isOnRoad && t.stretch >= 0;
+    await shot('s00-overview', 2);
+    await shot('s01-street-close', 4, [t => inTown(t) && t.stretch === 0, inTown], 220);
+    await wait(40);
+    await shot('s02-street-close', 0, [t => inTown(t) && t.stretch === 1, inTown], 220);
+    const tank = (await page.evaluate(() => window.__strike.front())).tanks.find(t => inTown(t) && t.stretch === 0);
+    if (tank) console.log(`frontShots: the heavy battery on the houses by ${tank.id}: ${await page.evaluate(([x, y]) => window.__strike.strikeLine('heavy', { x: x + 40, y: y - 30 }, { x: x + 40, y: y + 30 }), [tank.x, tank.y])}`);
+    await wait((await page.evaluate(() => window.__strike.time())) + 40);
+    await shot('s03-after-the-battery', 0, [t => t.id === tank?.id && t.hp > 0, inTown], 220);
+    await wait((await page.evaluate(() => window.__strike.time())) + 60);
+    await shot('s04-later-close', 0, [t => inTown(t) && t.stretch === 0, inTown], 240);
     throw Object.assign(new Error('played'), { isPlayed: true });
   }
   if (process.env.PLAY === 'walk') {

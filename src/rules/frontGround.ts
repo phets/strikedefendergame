@@ -18,9 +18,10 @@ import { riverCells, type Bridge, type Water } from './frontRiver';
 /** The front's ground in cells (`cell` m square), from `d0` m along the strip's axis and `a0` m across it, `nd` cells
  * along and `na` across (cell (i, j) is `worth[i * na + j]`): what each is worth to stand on (NO_STAND where no tank
  * may stand: water, a marsh, a house, off the area's data), and what a metre over it costs to drive (0: never; water,
- * a house, a river); and the area's rivers near it and the bridges over them (src/rules/frontRiver.ts; none without a
- * river). */
-export interface FrontGround { d0: number; a0: number; cell: number; nd: number; na: number; worth: Float32Array; pass: Float32Array; bridges?: Bridge[]; rivers?: River[] }
+ * a house, a river); the area's rivers near it and the bridges over them (src/rules/frontRiver.ts; none without a
+ * river); and the cells of the streets between houses (1; openStreets: a place there is the cell's middle,
+ * src/rules/frontSpots.ts; absent with none). */
+export interface FrontGround { d0: number; a0: number; cell: number; nd: number; na: number; worth: Float32Array; pass: Float32Array; bridges?: Bridge[]; rivers?: River[]; streets?: Uint8Array }
 
 /** A cell no tank may stand on (its `worth`). */
 const NO_STAND = -1e9;
@@ -28,7 +29,7 @@ const NO_STAND = -1e9;
  * across it. */
 const MARGIN = { depth: 260, across: 130 } as const;
 /** What a cell is, as the crews read it. */
-const KIND = { open: 0, wood: 1, water: 2, wet: 3, house: 4, built: 5, bridge: 6 } as const;
+const KIND = { open: 0, wood: 1, water: 2, wet: 3, house: 4, built: 5, bridge: 6, wall: 7 } as const; // (wall: a street's cell inside a house's walls)
 /** What a metre over a marsh and through a built-up place costs a tank on its way, against open ground's 1; and how
  * much dearer than any way round it a cell is that no tank may enter (it is entered only to leave such a place). */
 const COST = { wet: 4, built: 1.4, never: 400 } as const;
@@ -50,14 +51,14 @@ function kindOf(c: number | null): number {
 export function groundMade(f: FrontPlan & Pick<FrontRules, 'spots' | 'bound' | 'clear'>, structures: readonly Structure[], classAt?: (x: number, y: number) => number | null, water?: Water): FrontGround {
   const q = frameOf(f), cell = f.spots.cell, d0 = -MARGIN.depth, a0 = -q.width / 2 - MARGIN.across;
   const nd = Math.ceil((q.length + 2 * MARGIN.depth) / cell), na = Math.ceil((q.width + 2 * MARGIN.across) / cell);
-  const kind = new Uint8Array(nd * na), beside = new Uint8Array(nd * na);
+  const kind = new Uint8Array(nd * na), beside = new Uint8Array(nd * na), body = new Uint8Array(nd * na);
   for (let i = 0; i < nd; i++) for (let j = 0; j < na; j++) {
     const p = pointOf(f, d0 + (i + 0.5) * cell, a0 + (j + 0.5) * cell);
     kind[i * na + j] = classAt ? kindOf(classAt(p.x, p.y)) : KIND.open;
   }
   const g: FrontGround = { d0, a0, cell, nd, na, worth: new Float32Array(nd * na), pass: new Float32Array(nd * na) };
-  for (const st of structures) markHouse(f, g, kind, beside, st, st.reach + f.clear + cell / 2);
-  if (water) openStreets(f, g, kind, water.roads);
+  for (const st of structures) markHouse(f, g, kind, beside, body, st, st.reach + f.clear + cell / 2);
+  if (water) openStreets(f, g, kind, body, water.roads);
   if (water?.rivers.length) {
     const river = riverCells(f, g, water);
     for (const n of river.wet) kind[n] = KIND.water;
@@ -70,13 +71,15 @@ export function groundMade(f: FrontPlan & Pick<FrontRules, 'spots' | 'bound' | '
 }
 
 /** The cells of building `st` marked in `kind` (those whose middle is within `room` m of its middle: no tank enters),
- * and in `beside` those a little further out, where a tank stands beside it. */
-function markHouse(f: FrontPlan, g: FrontGround, kind: Uint8Array, beside: Uint8Array, st: Structure, room: number): void {
+ * in `beside` those a little further out, where a tank stands beside it, and in `body` those of the house itself
+ * (within BODY of its reach: never a place, even on a street). */
+function markHouse(f: FrontPlan, g: FrontGround, kind: Uint8Array, beside: Uint8Array, body: Uint8Array, st: Structure, room: number): void {
   const q = frameOf(f), depth = (st.x - f.from[0]) * q.ux + (st.y - f.from[1]) * q.uy, across = (st.x - f.from[0]) * q.rx + (st.y - f.from[1]) * q.ry;
   const reach = room + BESIDE_M, i0 = Math.max(0, Math.floor((depth - reach - g.d0) / g.cell)), i1 = Math.min(g.nd - 1, Math.floor((depth + reach - g.d0) / g.cell));
   const j0 = Math.max(0, Math.floor((across - reach - g.a0) / g.cell)), j1 = Math.min(g.na - 1, Math.floor((across + reach - g.a0) / g.cell));
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const d = Math.hypot(g.d0 + (i + 0.5) * g.cell - depth, g.a0 + (j + 0.5) * g.cell - across);
+    if (d < st.reach * BODY) body[i * g.na + j] = 1;
     if (d < room) kind[i * g.na + j] = KIND.house;
     else if (d < reach) beside[i * g.na + j] = 1;
   }
@@ -84,8 +87,9 @@ function markHouse(f: FrontPlan, g: FrontGround, kind: Uint8Array, beside: Uint8
 
 /** The cells of a building that lie on one of the area's `roads` given back to the tanks as a built-up place: a
  * street between houses is driven along and stood in (a town is not one block to a tank). A cell is on a road when
- * its middle is within STREET of a cell of the road's line. */
-function openStreets(f: FrontPlan, g: FrontGround, kind: Uint8Array, roads: readonly Road[]): void {
+ * its middle is within STREET of a cell of the road's line. Such a cell within a house's `body` (the road drawn
+ * through its walls) is driven over but never stood on: no tank stands inside a house. Each is marked in `streets`. */
+function openStreets(f: FrontPlan, g: FrontGround, kind: Uint8Array, body: Uint8Array, roads: readonly Road[]): void {
   const q = frameOf(f), d1 = g.d0 + g.nd * g.cell, a1 = g.a0 + g.na * g.cell, reach = STREET * g.cell;
   for (const road of roads) for (let k = 1; k < road.pts.length; k++) {
     const a = road.pts[k - 1]!, b = road.pts[k]!, depth = depthOf(f, q, a[0], a[1]), across = acrossOf(f, q, a[0], a[1]);
@@ -95,11 +99,15 @@ function openStreets(f: FrontPlan, g: FrontGround, kind: Uint8Array, roads: read
       const x = a[0] + ((b[0] - a[0]) * n) / steps, y = a[1] + ((b[1] - a[1]) * n) / steps, pd = depthOf(f, q, x, y), pa = acrossOf(f, q, x, y);
       for (let i = Math.floor((pd - reach - g.d0) / g.cell); i <= Math.floor((pd + reach - g.d0) / g.cell); i++) for (let j = Math.floor((pa - reach - g.a0) / g.cell); j <= Math.floor((pa + reach - g.a0) / g.cell); j++) {
         if (i < 0 || j < 0 || i >= g.nd || j >= g.na || kind[i * g.na + j] !== KIND.house) continue;
-        if (Math.hypot(g.d0 + (i + 0.5) * g.cell - pd, g.a0 + (j + 0.5) * g.cell - pa) <= reach) kind[i * g.na + j] = KIND.built;
+        if (Math.hypot(g.d0 + (i + 0.5) * g.cell - pd, g.a0 + (j + 0.5) * g.cell - pa) <= reach) { kind[i * g.na + j] = body[i * g.na + j] ? KIND.wall : KIND.built; (g.streets ??= new Uint8Array(g.nd * g.na))[i * g.na + j] = 1; }
       }
     }
   }
 }
+
+/** How near a house's middle a cell's middle is for the cell to be the house itself, never opened as a street, a
+ * share of the house's reach (its half-diagonal: about the walls of a square house). */
+const BODY = 0.71;
 
 /** How near a road's line a cell's middle is for the cell to be on the road, cells (openStreets). */
 const STREET = 0.71;
@@ -118,8 +126,8 @@ function rateCells(f: Pick<FrontRules, 'spots' | 'bound'>, g: FrontGround, kind:
   const w = f.spots.worth, seek = Math.max(1, Math.round(f.spots.seek / g.cell));
   for (let i = 0; i < g.nd; i++) for (let j = 0; j < g.na; j++) {
     const n = i * g.na + j, k = kind[n]!;
-    g.pass[n] = k === KIND.water || k === KIND.house ? 0 : k === KIND.wood ? f.bound.wood : k === KIND.wet ? COST.wet : k === KIND.built ? COST.built : 1;
-    if (k === KIND.water || k === KIND.house || k === KIND.wet || k === KIND.bridge) { g.worth[n] = NO_STAND; continue; }
+    g.pass[n] = k === KIND.water || k === KIND.house ? 0 : k === KIND.wood ? f.bound.wood : k === KIND.wet ? COST.wet : k === KIND.built || k === KIND.wall ? COST.built : 1;
+    if (k === KIND.water || k === KIND.house || k === KIND.wet || k === KIND.bridge || k === KIND.wall) { g.worth[n] = NO_STAND; continue; }
     const isWood = k === KIND.wood, isEdge = isWood ? isNear(g, kind, i, j, 1, KIND.open) || isNear(g, kind, i, j, 1, KIND.built) : isNear(g, kind, i, j, 1, KIND.wood);
     let worth = isEdge ? w.edge : isWood ? w.wood : 0;
     if (beside[n] || k === KIND.built) worth = Math.max(worth, w.house);

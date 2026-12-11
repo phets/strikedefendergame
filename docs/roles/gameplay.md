@@ -248,6 +248,10 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     `bridge` that crosses the river) are driven over, never stood on; and **a street stays open**: a house's cell that
     lies on one of the area's roads is a built-up place again (`frontGround.ts openStreets`), or a town would be one
     block to a tank (the west quarter was). The ground knows its rivers and bridges (`FrontGround.rivers`, `bridges`).
+    **No place inside a house** (G8): a street's cell inside a house's walls (within 0.71 of its reach of its middle:
+    the road drawn through it) is driven over but never stood on, and a place in a street is its cell's middle
+    (`FrontGround.streets`, `frontSpots.ts`). The ground is read once, so a house a battery brings down closes or
+    opens nothing: no tank is ever walled in by rubble.
     All of it only where the battle's start is given the area's roads and rivers (the page always; a test that makes
     its area without them plays as before).
   - **The tanks:** a place is always on its own line's bank (`Ask.bank`); a way to the other bank goes over a bridge
