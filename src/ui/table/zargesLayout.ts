@@ -9,7 +9,7 @@
 
 /** The case: outer width and each half's depth, the walls, the base's and the lid's heights, the lid's runners, the
  * foam's top under the base's rim. (Zarges-like: the map is the size reference, there is none other in the frame.) */
-export const ZARGES = { w: 2.86, d: 2.08, wall: 0.014, baseH: 0.3, lidH: 0.27, runnerH: 0.03, foamDrop: 0.022 } as const;
+export const ZARGES = { w: 2.86, d: 1.42, wall: 0.014, baseH: 0.3, lidH: 0.27, runnerH: 0.03, foamDrop: 0.022 } as const;
 
 /** The foam's row: its gap from the hinge's wall, the labels' height, the gap under them, the cut-outs' depth (z) and
  * their share of the pitch (x); the strips' column at the left end (its width, its gap to the first cut-out). */

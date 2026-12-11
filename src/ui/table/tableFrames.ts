@@ -19,22 +19,29 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   let startMs = NaN;
   /** The screen's time now, s (held by the checks; 0 until the first frame). */
   const clock = () => st.heldS ?? (Number.isNaN(startMs) ? 0 : (performance.now() - startMs) / 1000);
-  const lampNow = () => (st.kept ? 'blink' : st.picked && st.controls.isReady(st.picked) && p.world.isLaidIn() ? 'lit' : 'dark') as 'blink' | 'lit' | 'dark';
+  // (A mission's world asked about only once it was told to the outer loop: each of the controls' questions builds the
+  // world it asks about, and asked at the opening's first frames the world was built while the logo slid in.)
+  const isTold = () => !!st.picked && st.told === st.picked;
+  const lampNow = () => (st.kept ? 'blink' : isTold() && st.controls.isReady(st.picked!) && p.world.isLaidIn() ? 'lit' : 'dark') as 'blink' | 'lit' | 'dark';
   /** The build's sweep: the world's build shown once a start is kept, the varnish swept across the map as far as it has
    * got (held through the dive); the start's steps told (the opening's year fills by them); the checks told. */
   const showBuild = () => {
     hook.lamp = lampNow(); hook.view = st.view;
-    if (isStarting() && st.picked) { startStep('world', st.controls.progress(st.picked)); startStep('lay', p.world.isLaidIn() ? 1 : Math.max(0, (p.world.readiness() - 0.9) / 0.1)); }
+    const ready = isTold() ? p.world.readiness() : 0;
+    if (isStarting() && isTold()) { startStep('world', st.controls.progress(st.picked!)); startStep('lay', p.world.isLaidIn() ? 1 : Math.max(0, (ready - 0.9) / 0.1)); }
     // (For the checks: whether a world is laid into the table, or the place has none to lay.)
     hook.laid = p.world.laidState();
-    const ready = p.world.readiness();
     st.sweep?.set(st.kept || st.busy ? ready : 0, st.nowS);
     // (For the checks: how far toward the dive, and how far the sweep shows it (-1: no sweep on this relief).)
     Object.assign(hook, { toward: ready, swept: st.sweep?.shown() ?? -1 });
   };
+  /** How many warm-ups of the room run now: while any does, no frame is drawn (the screen keeps its last picture: the
+   * warm-up hides all but a batch of the room's meshes, and a frame drawn between its batches showed the room half
+   * empty). Only on the opening's still title frame, or behind a shut case. */
+  let warming = 0;
   const frame = async () => {
     const room = st.room, pipeline = p.rd.pipeline;
-    if (!room || !pipeline) return;
+    if (!room || !pipeline || warming > 0) return;
     st.nowS = clock();
     // The opening's state shown (its camera too), then the camera placed.
     p.opening.step();
@@ -95,6 +102,11 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   };
   return {
     clock, frame, measure,
+    /** `work` (a warm-up of the room) run with the frames held on their last picture until it settles. */
+    async holdDuring<T>(work: () => Promise<T>): Promise<T> {
+      warming++;
+      try { return await work(); } finally { warming--; }
+    },
     /** The frames' paces since the last call (the list emptied). */
     paces: () => paceMs.splice(0),
     /** The graphics panel put away (the battle's own from the dive on: src/game/app.ts). */

@@ -32,7 +32,7 @@ const TOP_M = { w: 160, d: 90 } as const;
 const DARK = { color: 0x07080a, fogFrom: 9, fogTo: 30 } as const;
 
 /** The projector's lens over the table's top, m (out of every view's frame), and its light's strength. */
-const LENS = { up: 3.3, power: 10.5 } as const;
+const LENS = { up: 3.3, power: 8 } as const;
 /** The bounce off the unseen walls: a soft cool-neutral fill from above, darker from below. */
 const BOUNCE = { sky: 0xb9c3cc, ground: 0x1e2226, power: 0.3 } as const;
 
@@ -40,8 +40,8 @@ const BOUNCE = { sky: 0xb9c3cc, ground: 0x1e2226, power: 0.3 } as const;
  * chooser's: its corners out of the view's frame). Middles (x, z) and half sizes (x, z), m, from the case's layout. */
 function framesOf(L: ZargesLayout): { title: Frame; chooser: Frame } {
   return {
-    title: { x: 0, z: L.baseZ + 0.06, hx: 2.0, hz: 1.6 },
-    chooser: { x: 0, z: L.hingeZ - 0.05, hx: 2.45, hz: 2.25 },
+    title: { x: 0, z: L.baseZ + 0.04, hx: 2.0, hz: 1.3 },
+    chooser: { x: 0, z: L.hingeZ - 0.1, hx: 2.4, hz: 1.75 },
   };
 }
 
@@ -143,7 +143,7 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
       }
       p.projector.fill(s.fill);
       if (s.logo > 0 || !Number.isFinite(s.caseUp)) { put('logo'); p.projector.push(s.logo, s.logoTurn); }
-      else if (s.year > 0 || s.lid <= 0) { put('year'); p.projector.push(s.year, s.yearTurn); }
+      else if (s.year > 0 || (s.lid <= 0 && s.latches < 1)) { put('year'); p.projector.push(s.year, s.yearTurn); }
       else if (missions > 0 && table?.slide) { put('missions'); p.projector.push(missions, 0); }
       else { put('none'); p.projector.push(0, 0); }
     },

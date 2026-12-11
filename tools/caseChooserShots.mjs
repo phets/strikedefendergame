@@ -65,7 +65,7 @@ try {
     const tick = now => {
       const o = window.__table?.opening, view = window.__table?.view;
       const part = !o ? 'olive' : view === 'table' ? 'chooser' : o.title ? 'still' : o.lid > 0 || o.done || (o.share >= 1 && o.t > 6.5) ? 'opening' : 'moving';
-      gaps.push([Math.round(now - last), part]); last = now;
+      gaps.push([Math.round(now - last), part, o ? +o.t.toFixed(2) : -1]); last = now;
       if (gaps.length < 20000) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -86,6 +86,8 @@ try {
   for (const [g, part] of gaps) worst[part] = Math.max(worst[part] ?? 0, g);
   measures.worstGapMs = worst;
   measures.stillOver1s = gaps.filter(([g, part]) => part === 'still' && g > 1000).map(([g]) => g);
+  // (Every frame over 50 ms outside the still part: where it fell on the opening's clock.)
+  measures.movingOver50 = gaps.filter(([g, part]) => part !== 'still' && part !== 'olive' && g > 50).map(([g, part, t]) => `${g} ms ${part} at t ${t}`);
   await page.waitForTimeout(1500);
   const shot = async name => { await page.waitForTimeout(700); await page.screenshot({ path: join(out, `${name}.png`) }); console.log(`caseChooserShots: ${name}`); };
   for (const [name, t, share, isDone] of BEATS) {

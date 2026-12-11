@@ -53,13 +53,22 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
   stars. The slide is a `DataTexture` (premultiplied canvas alpha would wreck the codes), its A channel read with
   `textureLoad` (unfiltered): the year's fill order, or on the mission slide (area + 1) × 16 + star slot. A slide is
   switched by swapping its bytes (`slideShown`), one upload. Motes in the beam: `tableMotes.ts` (one instanced draw).
+- **The loading** (the owner, 2026-12-11: "Avoid the 13s freezes. The world must be built when the scene is static and
+  only the 1985 is being filled in. During this part, freezes up to 3s are acceptable."): the olive screen (`#splash`
+  in index.html and look/game.html, plain HTML/CSS, POINT ALPHA 1985 small in the stencil face; a thin bar past 5 s)
+  covers only the opening's own load. The battle's load (`tableScreen.ts load`: the case's table, the world, its
+  lay-in) starts only once the opening stands still on its title frame. One progress hook, `startup.ts startShare(part)`
+  ('opening' for the bar, 'world' for the fill): steps done over steps known (`START_STEPS`), the world's own build
+  progress inside its step. Trap: every `TableControls` question (`isReady`, `progress`, `whenReady`) BUILDS the world
+  it asks about: never ask before the mission is told (`tableFrames.ts isTold`). The room's warm-ups hold the frames
+  (`frames.holdDuring`): a warm-up hides all but a batch of the room's meshes.
 - **The opening** (`openingTimeline.ts`, pure and tested; `tableOpening.ts` shows it): the logo slide pushed in from
-  the right and out, the case dropped (thud, rock), the year slide on, 1985 outlined, its digits filling at the
-  start's true share (`startup.ts startShare`, the steps weighted by `START_STEPS`; never ahead of it, drawn at a pen's
-  pace), then the slide off, latches, lid, camera (~3 s), the mission slide pushed on. A click skips to the title
-  frame, never the loading. `?opening=off` (or `?table`, `?splash=off`): the case open at once. The olive screen
-  (`#splash` in index.html and look/game.html: flat olive, POINT ALPHA 1985 small in the stencil face) covers the
-  opening's own load and fades on its first frame.
+  the right and out, the case dropped (thud, rock), the year slide on, 1985 outlined; the still title frame, the digits
+  filling at the true share; then the slide off, latches, lid, camera (~3 s), the mission slide pushed on. A click
+  during the first part skips to the title frame. `?opening=off` (or `?table`, `?splash=off`): the case open at once.
+- **A map's switch** (`tableOpening.ts switchMap`, `openingTimeline.ts switchAt`; the owner: "to switch maps the case
+  will close, load, and reopen with the new map"): the slide off, the lid shut, `reload` (the old map freed, the new
+  chapter's built and its world laid in, the same `load`), the lid open, the slide on. Hook: `__table.switchMap(id)`.
 - **The ink** (`slideArt.ts`): stencil-traced outlines straight (a band straddling the mask's edge), the hand in the
   pressure (a noise field on its alpha), rest spots at the stencil's corners, hiccups, hair smears; fills of straight
   overlapping strokes. 1985 and POINT ALPHA in the full Saira Stencil One (`src/ui/fonts/saira-stencil.woff2`, OFL;
@@ -81,8 +90,10 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
 - **Shots:** `node tools/caseChooserShots.mjs <out> [WxH]` (live opening, held beats via `__table.holdOpening`, the
   chooser, a hover, a hatch, a purchase, the return).
 - **Traps:** the start's warm-ups still run whole while `isStarting()` (src/render/core/warmUp.ts, lookView.ts): the
-  opening stalls while the world builds until the lead's yielding warm-up lands; then read its progress getter in
-  `startShare`. The GLB case (3D Models' `models/zarges-case`) is to replace the stand-in behind `ZargesCase`.
+  still title frame freezes for seconds at a time until the lead's chunked warm-up lands; then read its progress
+  getter in `startShare`. A model clone (`deskModel`) is shown whole first: a file's scene cloned while a warm-up had
+  its meshes hidden kept them hidden. The GLB case (3D Models' `models/zarges-case`) is to replace the stand-in behind
+  `ZargesCase`.
 
 ## Current state (2026-12-10): the remaining ground marks are the projector's light
 

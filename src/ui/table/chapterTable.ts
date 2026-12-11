@@ -32,7 +32,7 @@ export function createChapterTable(p: TableParts) {
     t.show(modelAt(st), st.nowS);
     await boundInSlices([t.lidPart, t.basePart]);
     // (Its textures sent and its shaders made now, behind the opening: never in the lid's first frames.)
-    if (p.rd.pipeline) await p.rd.warmRoom(room); else await uploadInSlices(p.rd.renderer, room.scene);
+    if (p.rd.pipeline) await p.frames.holdDuring(() => p.rd.warmRoom(room)); else await uploadInSlices(p.rd.renderer, room.scene);
     fixShadowKeys(room.scene);
     rebuildHits();
   };

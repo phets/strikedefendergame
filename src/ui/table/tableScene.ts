@@ -133,8 +133,9 @@ function buildTray(L: ZargesLayout, topY: number, offers: readonly OfferTile[], 
   const foamTop = new THREE.Mesh(new THREE.PlaneGeometry(W, D), foamM);
   foamTop.rotation.x = -Math.PI / 2; foamTop.position.set(0, foamY, L.baseZ); foamTop.receiveShadow = true;
   group.add(foamTop);
-  // (Under the foam's top: its body, down to the base's floor.)
-  box(W, L.foamY - 0.03, D, pocketM, 0, topY + 0.015 + (L.foamY - 0.03) / 2, L.baseZ);
+  // (Under the cut-outs' floors: the foam's body, down to the base's floor. Up to the top it hid the models.)
+  const bodyH = L.foamY - depth - 0.02;
+  box(W, bodyH, D, pocketM, 0, topY + 0.015 + bodyH / 2, L.baseZ);
   const labelOf = (pw: number, ph: number, w: number, h: number, x: number, z: number, turn: number) => {
     const art = paint(pw, ph, () => undefined), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardNodeMaterial({ map: art.texture, transparent: true, roughness: 0.35, metalness: 0 }));
     m.rotation.set(-Math.PI / 2, 0, turn); m.position.set(x, foamY + 0.0015, z); m.receiveShadow = true;

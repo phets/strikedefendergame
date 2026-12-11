@@ -33,7 +33,7 @@ export interface ZargesCase {
 }
 
 /** The olive paint: its colour, roughness, metalness. */
-const OLIVE = { color: 0x434a2b, rough: 0.6, metal: 0.25 } as const;
+const OLIVE = { color: 0x2f351c, rough: 0.62, metal: 0.2 } as const;
 
 /** The olive paint on aluminium: a slow mottle and a fine grain over the colour (read on each part's own place, so it
  * never swims as the lid moves). */

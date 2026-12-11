@@ -28,6 +28,9 @@ export async function deskModel(id: string, length: number): Promise<THREE.Group
   const url = MODELS[id];
   if (!url) return null;
   const root = (await loaded(url)).clone(true), g = new THREE.Group();
+  // (Every part shown first: the file's scene may be cloned while a warm-up has its meshes hidden (warmInSlices hides
+  // all but a batch), and a clone keeps those flags: most of each model was missing from the case.)
+  root.traverse(o => { o.visible = true; });
   for (const name of ['middle', 'far']) { const l = root.getObjectByName(name); if (l) l.visible = false; }
   root.traverse(o => {
     if ((o.userData as { hiddenByDefault?: boolean }).hiddenByDefault) o.visible = false;

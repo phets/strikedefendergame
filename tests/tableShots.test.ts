@@ -9,15 +9,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import type { TableScene } from '../src/ui/table/tableScene';
-import { BATTLE_FOV, CASE_VIEW, caseShot, ease, onTable, shotBetween, titleShot, type Shot } from '../src/ui/table/tableShots';
+import { BATTLE_FOV, CASE_VIEW, caseShot, ease, onTable, shotBetween, titleShot } from '../src/ui/table/tableShots';
 import { zargesLayout } from '../src/ui/table/zargesLayout';
-
-/** Where `q` lands on the screen's height (-1 foot, 1 top) seen by shot `s` at `aspect`. */
-function screenY(s: Shot, q: THREE.Vector3, aspect = 16 / 9): number {
-  const c = new THREE.PerspectiveCamera(s.fov, aspect, 0.01, 100);
-  c.position.copy(s.pos); c.lookAt(s.look); c.updateMatrixWorld(); c.updateProjectionMatrix();
-  return q.clone().project(c).y;
-}
 
 describe('the camera views', () => {
   it('eases from 0 to 1, held outside, half way at the middle', () => {
@@ -29,21 +22,22 @@ describe('the camera views', () => {
     expect(ease(0.25)).toBeLessThan(0.25);
   });
   const L = zargesLayout(9, -0.42), top = 0.9;
-  it('frames the open case: the map\'s far edge under the top, the row\'s gaps above and below it equal', () => {
-    const s = caseShot(L, top, 16 / 9);
-    const far = screenY(s, new THREE.Vector3(0, top + L.hingeY, L.lidZ - L.innerD / 2)), near = screenY(s, new THREE.Vector3(0, top + L.hingeY, L.hingeZ));
-    const rowTop = screenY(s, new THREE.Vector3(0, top + L.foamY, L.rowTop)), rowFoot = screenY(s, new THREE.Vector3(0, top + L.foamY, L.rowFoot));
-    expect(far).toBeCloseTo(1 - 2 * CASE_VIEW.margin, 4);
-    expect(near - rowTop).toBeCloseTo(rowFoot + 1, 4);
-    expect(near - rowTop).toBeGreaterThan(0);
-    // (Looking down at the case's pitch, along the table.)
-    const d = s.look.clone().sub(s.pos).normalize();
-    expect(Math.asin(-d.y) * 180 / Math.PI).toBeCloseTo(CASE_VIEW.pitch, 6);
-    expect(d.x).toBeCloseTo(0, 9);
-  });
-  it('stands back on a narrow window so the row\'s ends stay in the frame', () => {
-    const wide = caseShot(L, top, 16 / 9), narrow = caseShot(L, top, 1);
-    expect(narrow.pos.distanceTo(narrow.look)).toBeGreaterThan(wide.pos.distanceTo(wide.look));
+  it('frames the open case: the row\'s gaps above and below it equal, the map\'s far edge under the top, the row\'s ends inside the sides', () => {
+    for (const aspect of [16 / 9, 4 / 3, 21 / 9]) {
+      const s = caseShot(L, top, aspect), c = new THREE.PerspectiveCamera(s.fov, aspect, 0.01, 100);
+      c.position.copy(s.pos); c.lookAt(s.look); c.updateMatrixWorld(); c.updateProjectionMatrix();
+      const y = (z: number, h: number) => new THREE.Vector3(0, top + h, z).project(c).y;
+      const near = y(L.hingeZ, L.hingeY), rowTop = y(L.rowTop, L.foamY), rowFoot = y(L.rowFoot, L.foamY), far = y(L.lidZ - L.innerD / 2, L.hingeY);
+      expect(near - rowTop).toBeCloseTo(rowFoot + 1, 4);
+      expect(near - rowTop).toBeGreaterThan(0);
+      expect(far).toBeLessThanOrEqual(1 - 2 * CASE_VIEW.margin + 1e-6);
+      const end = L.pockets[L.pockets.length - 1]!;
+      expect(new THREE.Vector3(end.x + end.w / 2, top + L.foamY, L.rowFoot).project(c).x).toBeLessThanOrEqual(1);
+      // (Looking down at the case's pitch, along the table.)
+      const d = s.look.clone().sub(s.pos).normalize();
+      expect(Math.asin(-d.y) * 180 / Math.PI).toBeCloseTo(CASE_VIEW.pitch, 6);
+      expect(d.x).toBeCloseTo(0, 9);
+    }
   });
   it('looks steeply down onto the shut case for the opening, eased to the chooser\'s view', () => {
     const t = titleShot(L, top, 16 / 9), c = caseShot(L, top, 16 / 9), d = t.look.clone().sub(t.pos).normalize();

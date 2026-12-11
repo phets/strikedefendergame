@@ -47,27 +47,32 @@ function screenY(q: THREE.Vector3, c: THREE.Vector3, pitchRad: number, fovDeg: n
   return d.dot(up) / (d.dot(fwd) * Math.tan(THREE.MathUtils.degToRad(fovDeg / 2)));
 }
 
-/** The chooser's view of case `L` on the table at `topY` (CASE_VIEW): the map's far edge just under the frame's top, and
- * the gap from the map's near edge down to the cut-outs' row equal to the gap from the row's foot to the frame's foot
- * (two conditions on the camera's height and place along the table, met by Newton's steps). */
+/** The chooser's view of case `L` on the table at `topY` (CASE_VIEW): the gap from the map's near edge down to the
+ * cut-outs' row equal to the gap from the row's foot to the frame's foot, and the map's far edge just under the frame's
+ * top, or where the row's ends would then leave the frame's sides at `aspect`, those ends just inside them (two
+ * conditions on the camera's height and place along the table, met by Newton's steps). */
 export function caseShot(L: ZargesLayout, topY: number, aspect = 16 / 9): Shot {
-  const p = THREE.MathUtils.degToRad(CASE_VIEW.pitch), fov = CASE_VIEW.fov;
+  const p = THREE.MathUtils.degToRad(CASE_VIEW.pitch), fov = CASE_VIEW.fov, fwd = new THREE.Vector3(0, -Math.sin(p), -Math.cos(p));
   const far = new THREE.Vector3(0, topY + L.hingeY, L.lidZ - L.innerD / 2), near = new THREE.Vector3(0, topY + L.hingeY, L.hingeZ);
   const rowTop = new THREE.Vector3(0, topY + L.foamY, L.rowTop), rowFoot = new THREE.Vector3(0, topY + L.foamY, L.rowFoot);
-  const fit = (c: THREE.Vector3) => [screenY(far, c, p, fov) - (1 - 2 * CASE_VIEW.margin), (screenY(near, c, p, fov) - screenY(rowTop, c, p, fov)) - (screenY(rowFoot, c, p, fov) + 1)] as const;
-  const c = new THREE.Vector3(0, topY + 3, L.hingeZ + 2);
-  for (let k = 0; k < 40; k++) {
-    const f = fit(c), e = 1e-4, fy = fit(c.clone().setY(c.y + e)), fz = fit(c.clone().setZ(c.z + e));
-    const a = (fy[0] - f[0]) / e, b = (fz[0] - f[0]) / e, cc = (fy[1] - f[1]) / e, d = (fz[1] - f[1]) / e, det = a * d - b * cc;
-    if (Math.abs(det) < 1e-12) break;
-    const dy = (d * f[0] - b * f[1]) / det, dz = (a * f[1] - cc * f[0]) / det;
-    c.y -= dy; c.z -= dz;
-    if (Math.abs(dy) + Math.abs(dz) < 1e-9) break;
-  }
-  // (Narrower than the case's width allows: the camera stepped back along its view until the row's ends fit.)
-  const fwd = new THREE.Vector3(0, -Math.sin(p), -Math.cos(p)), half = L.innerW / 2 + 0.04, tx = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect;
-  const depthOf = (q: THREE.Vector3) => q.clone().sub(c).dot(fwd), need = Math.max(0, half / tx - depthOf(rowFoot));
-  c.addScaledVector(fwd, -need);
+  // (The row's outer ends at its foot, the nearest: where they land across, 1 the frame's side.)
+  const half = L.pockets.length ? Math.max(...L.pockets.map(q => Math.abs(q.x) + q.w / 2)) + 0.03 : L.innerW / 2;
+  const across = (c: THREE.Vector3) => half / (Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect * rowFoot.clone().sub(c).dot(fwd));
+  const gaps = (c: THREE.Vector3) => (screenY(near, c, p, fov) - screenY(rowTop, c, p, fov)) - (screenY(rowFoot, c, p, fov) + 1);
+  const solve = (first: (c: THREE.Vector3) => number) => {
+    const fit = (c: THREE.Vector3) => [first(c), gaps(c)] as const, c = new THREE.Vector3(0, topY + 3, L.hingeZ + 2);
+    for (let k = 0; k < 40; k++) {
+      const f = fit(c), e = 1e-4, fy = fit(c.clone().setY(c.y + e)), fz = fit(c.clone().setZ(c.z + e));
+      const a = (fy[0] - f[0]) / e, b = (fz[0] - f[0]) / e, cc = (fy[1] - f[1]) / e, d = (fz[1] - f[1]) / e, det = a * d - b * cc;
+      if (Math.abs(det) < 1e-12) break;
+      const dy = (d * f[0] - b * f[1]) / det, dz = (a * f[1] - cc * f[0]) / det;
+      c.y -= dy; c.z -= dz;
+      if (Math.abs(dy) + Math.abs(dz) < 1e-9) break;
+    }
+    return c;
+  };
+  let c = solve(q => screenY(far, q, p, fov) - (1 - 2 * CASE_VIEW.margin));
+  if (across(c) > 1 - CASE_VIEW.margin) c = solve(q => across(q) - (1 - CASE_VIEW.margin));
   const dist = (c.y - topY - L.foamY) / Math.sin(p);
   return { pos: c, look: c.clone().addScaledVector(fwd, dist), fov };
 }

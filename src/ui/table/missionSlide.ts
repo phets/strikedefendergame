@@ -94,26 +94,27 @@ export function paintMissionSlide(i: SlideInput): MissionSlide {
   // The borders: the felt tip run along every cell where two areas meet, and round the map's edge (the hover's bolder
   // ink beside it on the second layer).
   g.save(); g.globalCompositeOperation = 'multiply'; g2.save(); g2.globalCompositeOperation = 'multiply';
-  const tip = Math.max(3.2, cw * 0.95);
+  // (A felt tip's line, some 4 px on the slide whatever the grid's cell.)
+  const tip = Math.max(7, cw * 1.6);
   for (let j = 0; j < gh; j++) for (let c = 0; c < gw; c++) {
     const edge = c === 0 || j === 0 || c === gw - 1 || j === gh - 1;
     if (!edge && !isBorder(ids, gw, gh, c, j)) continue;
     const x = px0 + (c + 1) * cw + (rnd() - 0.5) * 0.8, y = py0 + (j + 1) * ch + (rnd() - 0.5) * 0.8;
     // (The pen's pressure: a slow swell along the line.)
     const p = 0.74 + 0.26 * (0.5 + 0.5 * Math.sin(c * 0.071 + j * 0.053) * Math.sin(c * 0.023 - j * 0.031 + 1.3));
-    g.fillStyle = `rgba(24,24,30,${0.5 * p})`; g.beginPath(); g.arc(x, y, tip * 0.6, 0, Math.PI * 2); g.fill();
-    g2.fillStyle = 'rgba(24,24,30,0.42)'; g2.beginPath(); g2.arc(x, y, tip * 1.25, 0, Math.PI * 2); g2.fill();
+    g.fillStyle = `rgba(20,20,26,${0.82 * p})`; g.beginPath(); g.arc(x, y, tip * 0.5, 0, Math.PI * 2); g.fill();
+    g2.fillStyle = 'rgba(24,24,30,0.4)'; g2.beginPath(); g2.arc(x, y, tip * 0.95, 0, Math.PI * 2); g2.fill();
   }
   g.restore(); g2.restore();
   // The writing: each mission's number circled, its name, its stars' outlines; a locked one faint, crossed through.
   const labels: [number, number][] = [];
-  const size = n * 0.032;
+  const size = n * 0.027;
   i.missions.forEach((t, k) => {
     if (k >= AREAS) return;
     const mid = areaMiddle(ids, gw, k), site = i.sites[k]!;
     const mu = u0 + ((mid.i + 0.5) / gw) * (u1 - u0), mv = v0 + ((mid.j + 0.5) / gh) * (v1 - v0);
-    // (Between the mission's place and its area's middle, kept off the map's edge.)
-    const lu = Math.min(u1 - (u1 - u0) * 0.2, Math.max(u0 + (u1 - u0) * 0.08, site[0] * 0.5 + mu * 0.5)), lv = Math.min(v1 - (v1 - v0) * 0.16, Math.max(v0 + (v1 - v0) * 0.1, site[1] * 0.5 + mv * 0.5));
+    // (In its area's middle, a little toward the mission's place, kept off the map's edge.)
+    const lu = Math.min(u1 - (u1 - u0) * 0.2, Math.max(u0 + (u1 - u0) * 0.06, site[0] * 0.2 + mu * 0.8)), lv = Math.min(v1 - (v1 - v0) * 0.14, Math.max(v0 + (v1 - v0) * 0.1, site[1] * 0.2 + mv * 0.8));
     labels.push([lu, lv]);
     const x = lu * n, y = lv * n, ink = t.isOpen ? BLACK : FAINT;
     g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = g.strokeStyle = ink; g.textBaseline = 'middle'; g.lineCap = 'round';
