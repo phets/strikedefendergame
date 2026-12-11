@@ -557,7 +557,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
    * draws it), its own put back at the end or at once on `signal`. Settings pressed before they are warmed build then
    * (setWarmed). */
   async function warmMore(signal: AbortSignal): Promise<void> {
-    const rest = likelyRungs(rungOf(warmFrom), warmFrom, RUNGS).filter(r => !warmed.has(shaderKey(r))), cur = applied, mine = swap.mine();
+    // (First the start's materials with the other sun, SHADOWS ONCE the other way: the scene's lights another set, every
+    // lit material built again for it (keepBuilt.ts), so a press of SHADOWS ONCE, or a preset with it, finds them built.)
+    const otherSun: Rung = { ...rungOf(warmFrom), staticShadows: !rungOf(warmFrom).staticShadows };
+    const rest = [otherSun, ...likelyRungs(rungOf(warmFrom), warmFrom, RUNGS)].filter((r, k, all) => !warmed.has(shaderKey(r)) && all.findIndex(o => shaderKey(o) === shaderKey(r)) === k), cur = applied, mine = swap.mine();
     if (!rest.length || !cur || !mine || onTableCut === null) return;
     const target = offScreenTarget(renderer), tableCut = onTableCut;
     // (Sent at once, with the view's settings on only round the sending; its pipelines' promises returned.)
@@ -626,14 +629,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         stages[`warmRung${k}`] = Math.round(performance.now() - t0);
         report[`warmRung${k}`] = r;
         warmed.add(shaderKey(rungOf(k)));
-        // (Its materials with the other sun too, SHADOWS ONCE the other way: the scene's lights another set, every lit
-        // material built again for it (keepBuilt.ts), so a press of SHADOWS ONCE, or a preset with it, finds them built.)
-        const other = { ...rungOf(k), staticShadows: !rungOf(k).staticShadows };
-        applyRung(other, other.scale, -1, true);
-        report[`warmRung${k} sun`] = await warmInSlices(scene, offScreen, signal, () => {});
-        applyRung(rungOf(k), rungOf(k).scale, k);
-        stages[`warmRung${k} sun`] = Math.round(performance.now() - t0);
-        warmed.add(shaderKey(other));
+        // (Its materials with the other sun, SHADOWS ONCE the other way, are warmMore's first, behind the lit table: 13.6 s
+        // of the dark lamp on the 3070. A press before they are built builds them in the graphics panel's pause.)
       }
       // The page's own pictures drawn into their targets with the view's settings on (the unit shelf's: drawn behind the
       // table with the table's, its every material would be built again in the dive).
