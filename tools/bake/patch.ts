@@ -30,6 +30,7 @@ import { USE } from './plots.ts';
 import { COAST, GEISA, gridHeights, HSTEP, INLAND, M, materialIds, MATERIALS, SAND, smoothHeight, softWeights, wetness, WSTEP, type Box, type Cover, type Grid, type Raw } from './patchGrid.ts';
 import { blocked, edgeFields, gateways, levelRiverBanks, REACH, waterAreaDistance, type EdgeFields } from './patchFields.ts';
 import { patchPlots, patchTrees } from './patchTrees.ts';
+import { fieldsBySide, westOf } from './patchSides.ts';
 import { boxFile, countsFile, patchBox, type CountsFile } from '../../src/area/patchBox.ts';
 
 export { GEISA, HSTEP, MATERIALS, smoothHeight, WSTEP, type Box } from './patchGrid.ts';
@@ -47,8 +48,8 @@ interface Setting { box: Box; church: { x: number; y: number }; ofClass: Record<
 /** The patch's setting: Geisa's without a cover, else the cover's. */
 function settingOf(cover?: Cover): Setting {
   return {
-    box: cover ? patchBox(cover.box) : GEISA, church: cover ? cover.church ?? NO_TOWN : GEISA_CHURCH, ofClass: cover ? COAST : INLAND,
-    materials: cover ? MATERIALS.map(m => (m.id === 'rock' ? SAND : m)) : MATERIALS, roadClear: cover?.treesFromRoads ?? 2.5,
+    box: cover ? patchBox(cover.box) : GEISA, church: cover ? cover.church ?? NO_TOWN : GEISA_CHURCH, ofClass: cover && !cover.inland ? COAST : INLAND,
+    materials: cover && !cover.inland ? MATERIALS.map(m => (m.id === 'rock' ? SAND : m)) : MATERIALS, roadClear: cover?.treesFromRoads ?? 2.5,
   };
 }
 
@@ -107,7 +108,9 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string
   levelRiverBanks(raw, box, heights, hn, hny, cover ? waterArea : undefined, wn, wny);
   // The fields (fields.ts): by the patch's side of the 1985 line (Geisa's the collective farms'); cut by the roads and
   // water.
-  const fields = splitFields(blocked(raw, box, ids), wn, WSTEP, M.field, cover?.farming === 'strips' ? SMALL_STRIPS : COLLECTIVE, 1985, wny), cells = new Uint8Array(wn * wny * 4);
+  // (A patch the line crosses, its cover's `sides`: each side its own way, patchSides.ts.)
+  const farm = blocked(raw, box, ids), cells = new Uint8Array(wn * wny * 4), farming = cover?.farming === 'strips' ? SMALL_STRIPS : COLLECTIVE;
+  const fields = cover?.sides ? fieldsBySide(farm, westOf(cover.sides, { x0: box.x0, y0: box.y0, step: WSTEP, n: wn, ny: wny }), M.field, M.meadow, (g, isWest) => splitFields(g, wn, WSTEP, M.field, isWest ? SMALL_STRIPS : COLLECTIVE, 1985, wny)) : splitFields(farm, wn, WSTEP, M.field, farming, 1985, wny);
   const edges = edgeFields(raw, box, wn, wny, cover ? waterArea : undefined), [e1, e2] = edgeBytes(edges, gateways(fields.fieldOf, edges.roads, wn, wny), waterArea);
   const wet = wetness(heights, hn, hny, wn, wny);
   for (let c = 0; c < wn * wny; c++) { const f = fields.fieldOf[c]!; cells.set([f & 255, f >> 8, fields.edge[c]!, wet[c]!], 4 * c); }

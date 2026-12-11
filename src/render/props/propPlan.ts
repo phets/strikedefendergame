@@ -28,8 +28,9 @@ import { houseProps } from './houseProps';
 import { gardenProps } from './gardenProps';
 import { villageProps, villages } from './villageProps';
 
-/** The most of any one piece (the bales of a big patch). */
-const MOST = 2500;
+/** The most of any one piece (the bales of a big patch) on a 2 km square table, and that table's ground, m²: a bigger
+ * table's cap grows with its ground (Geisa's big table, 13 km²: the same cap thinned its bales to a third). */
+const MOST = 2500, MOST_GROUND = 4e6;
 
 /** The props of `site`, seeded by `seed`. */
 export function propPlan(site: PropSite, seed = 1985): PropPlace[] {
@@ -41,6 +42,7 @@ export function propPlan(site: PropSite, seed = 1985): PropPlace[] {
  * same plan, its numbers drawn in the same order. */
 export function* propPlanInPieces(site: PropSite, seed = 1985): Pieces<PropPlace[]> {
   const out: PropPlace[] = [], numbers = createRng(seed), r = () => numbers.next(), counts = new Map<string, number>(), hedgeAt = hedgeField(site.hedges);
+  const f = site.fields, most = Math.round(MOST * Math.max(1, ((f.n - 1) * ((f.ny ?? f.n) - 1) * f.step * f.step) / MOST_GROUND));
   // (The drives by cells of 16 m: a prop other than a car keeps off them, so every car has its way out.)
   const driveCells = new Map<string, Drive[]>(), DC = 16;
   for (const d of site.drives ?? []) for (let i = Math.floor(Math.min(d.ax, d.bx) / DC) - 1; i <= Math.floor(Math.max(d.ax, d.bx) / DC) + 1; i++) for (let j = Math.floor(Math.min(d.ay, d.by) / DC) - 1; j <= Math.floor(Math.max(d.ay, d.by) / DC) + 1; j++) (driveCells.get(`${i},${j}`) ?? driveCells.set(`${i},${j}`, []).get(`${i},${j}`)!).push(d);
@@ -54,7 +56,7 @@ export function* propPlanInPieces(site: PropSite, seed = 1985): Pieces<PropPlace
   };
   const put: Put = (kit, piece, x, y, turn, how = {}) => {
     const c = counts.get(piece) ?? 0;
-    if (c >= MOST) return false;
+    if (c >= most) return false;
     const circles = circlesOf(piece, x, y, turn), house = how.wall ? CLEAR.wall : CLEAR.house;
     if (!circles.every(q => site.houseAt(q.x, q.y) > q.r + house && hedgeAt(q.x, q.y) > q.r + CLEAR.hedge && site.roadAt(q.x, q.y) > q.r + CLEAR.road && isFree(q) && (how.car || offDrives(q)))) return false;
     // (A car only on a yard plot or a parking strip beside the road.)
