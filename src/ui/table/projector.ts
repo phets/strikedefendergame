@@ -155,7 +155,9 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
   };
   return {
     now, lens: lamp.position,
-    slideShown(kind, bytes) { kindU.value = KIND[kind]; if (bytes) { slideTex.image.data = bytes; slideTex.needsUpdate = true; } },
+    // (The bytes copied into the texture's own array: an array swapped in was not always the one uploaded, and the
+    // year's slide never showed.)
+    slideShown(kind, bytes) { kindU.value = KIND[kind]; if (bytes) { slideData.set(bytes); slideTex.needsUpdate = true; } },
     push(at, turn) { pushU.value = at; turnU.value = turn; },
     frame(f) {
       Object.assign(now, f);
