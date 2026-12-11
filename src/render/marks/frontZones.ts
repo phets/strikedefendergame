@@ -12,8 +12,10 @@
  * (`mask`, the land over the marks' box). Where a river crosses the front (src/ui/zoneBanks.ts), a unit's circle is
  * cut at its own bank: its `g` is at least `clip`, how far the point is outside the land its unit's bank covers (its
  * piece of land less the water, and the bridges' decks), read between the banks' cells, so the cut is one smooth
- * edge and the outline follows the bank. Drawn as the projector's light (projector.ts): a thin bright core and its
- * glow, fringed toward the frame's corners, soft where the ground slopes.
+ * edge and the outline follows the bank. Drawn as the projector's sheet's felt-tip ink (projector.ts, feltTip.ts): a
+ * straight line of streaky, uneven ink holding the light back (never adding any), fringed toward the frame's corners,
+ * soft where the ground slopes; the zone's wash a faint ink too. Where the blue and the red lines touch, both inks lie
+ * on the light, darker.
  *
  * Cost: a loop over the units (30 or so) for the pixels inside the box round their circles only; on an RTX 5080 the
  * frame with it and without it measured the same (under 0.05 ms).
@@ -22,7 +24,8 @@
  */
 import * as THREE from 'three/webgpu';
 import { If, Loop, abs, clamp, dot, exp, float, floor, int, ivec2, length, max, min, mix, select, sign, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
-import { GEL, LIGHT, lensAt, thrownLine } from './projector';
+import { GEL, THROWN_WIDTH, lensAt, thrownInk } from './projector';
+import { feltAt, inkOf, inkOn, strokeDensity } from './feltTip';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -59,11 +62,13 @@ export function setBanks(f: { box: { x0: number; y0: number; size: number }; n: 
   ZONES.u.banksBox.value.set(f.box.x0, f.box.y0, f.box.size); ZONES.u.near.value = f.near;
 }
 
-/** The fill's strength: all through a zone, and more just inside its edge (fading over `edgeM` m). */
+/** The wash's ink: all through a zone, and more just inside its edge (fading over `edgeM` m). */
 const LINE = { fill: 0.05, edge: 0.13, edgeM: 28 } as const;
 
 /** How far inside its zone's edge the outline runs, px. */
 const INSET_PX = 4.5;
+/** The outline's half width, px (projector.ts THROWN_WIDTH's half). */
+const THROWN_HALF = THROWN_WIDTH / 2;
 const ink = (c: readonly number[]) => vec3(c[0]!, c[1]!, c[2]!);
 
 /** The river's cut at `q` (src/ui/zoneBanks.ts): the piece of land `q` is in (0: no river read, or off the banks'
@@ -114,15 +119,15 @@ function zonesOf(f: ReturnType<typeof nearest>, jac: { x: V2; y: V2 }) {
     const onBorder = shared.greaterThan(g), field = max(g, shared), slope = select(onBorder, way.sub(other).mul(0.5), way), steep = length(slope).max(0.12), normal = slope.div(steep);
     // (px from the zone's edge, less than 0 inside; across the edge, so the line keeps its width at a grazing view.)
     const across = vec2(dot(normal, jac.x), dot(normal, jac.y)), mpp = across.length().max(1e-4);
-    return { px: field.div(steep).div(mpp).toVar(), metres: field.div(steep).toVar(), screen: across.div(mpp).toVar() };
+    return { px: field.div(steep).div(mpp).toVar(), metres: field.div(steep).toVar(), screen: across.div(mpp).toVar(), normal: normal.toVar() };
   };
   return { ours: zone(f.gOurs, f.wayOurs, f.wayTheirs, border), theirs: zone(f.gTheirs, f.wayTheirs, f.wayOurs, border.negate()) };
 }
 
 /** Lays the zones on `colour` at the ground point `q` (m): `jac` how the point moves a px right and down, `seen` how
- * much of the ground the pixel sees (0 under a tree or a roof), `slope` the ground's steepness there (rise over run), `pass`
- * the projector's light let through by its acetate there (src/render/marks/projector.ts; `q` already bent by it). */
-export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2 }, seen: F, slope: F, pass: F): void {
+ * much of the ground the pixel sees (0 under a tree or a roof), `slope` the ground's steepness there (rise over run)
+ * (`q` already bent by the acetate, src/render/marks/projector.ts). */
+export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2 }, seen: F, slope: F): void {
   const u = ZONES.u;
   If(u.on.greaterThan(0.5).and(q.x.greaterThan(u.box.x)).and(q.y.greaterThan(u.box.y)).and(q.x.lessThan(u.box.z)).and(q.y.lessThan(u.box.w)), () => {
     const { ours, theirs } = zonesOf(nearest(q), jac);
@@ -130,17 +135,21 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
     const land = smoothstep(0.35, 0.65, texture(ZONES.mask).sample(q.sub(u.ground.xy).div(u.ground.z)).level(float(0)).x);
     const lineSeen = mix(float(0.45), float(1), seen).mul(land).toVar(), washSeen = mix(float(0.5), float(1), seen).mul(land).toVar();
     for (const [z, rgb] of [[ours, GEL.ours], [theirs, GEL.theirs]] as const) {
-      // The fill: very light, a little stronger just inside the edge: light added, not ink.
+      // The wash: a very faint ink, a little deeper just inside the edge.
       const inside = clamp(float(0.5).sub(z.px), 0, 1), share = inside.mul(float(LINE.fill).add(exp(z.metres.min(0).div(LINE.edgeM)).mul(LINE.edge))).mul(washSeen);
-      colour.addAssign(ink(rgb).mul(share).mul(0.55).mul(pass));
+      inkOn(colour, vec3(share), inkOf(ink(rgb)));
     }
-    // The outline: a thin bright core and its glow, added; its colours fringed apart toward the frame's corners (the
-    // lens), and soft and dimmer where the ground slopes steeply out of the lens's focus.
-    const blur = lensAt(slope).blur;
+    // The outline: a straight felt-tip line, its colours fringed apart toward the frame's corners (the lens), soft and
+    // fainter where the ground slopes steeply out of the lens's focus; its ink streaky and uneven (feltTip.ts), read only
+    // near it.
+    const blur = lensAt(slope).blur, mpp = max(length(jac.x), length(jac.y));
     for (const [z, rgb] of [[ours, GEL.ours], [theirs, GEL.theirs]] as const) {
-      const lit = thrownLine(z.px.add(INSET_PX), z.screen, blur, ink(rgb)).mul(lineSeen).mul(pass);
-      // (Light on the ground: it brightens what it falls on, and a little more on its own.)
-      colour.assign(colour.add(colour.mul(lit).mul(LIGHT.lift)).add(lit.mul(LIGHT.own)));
+      const off = z.px.add(INSET_PX), felt = float(1).toVar();
+      If(abs(off).lessThan(THROWN_HALF * 2 + 4), () => {
+        const g = feltAt(dot(q, vec2(z.normal.y.negate(), z.normal.x)), z.metres, mpp);
+        felt.assign(strokeDensity(g, abs(off).div(THROWN_HALF)));
+      });
+      inkOn(colour, thrownInk(off, z.screen, blur).mul(lineSeen).mul(felt), inkOf(ink(rgb)));
     }
   });
 }
