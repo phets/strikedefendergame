@@ -38,8 +38,8 @@ import { acrossOf, depthOf, frameOf, leftOf, pointOf, type FrontPlan, type Front
 export interface Water { rivers: readonly River[]; roads: readonly Road[] }
 
 /** A bridge over a river on the front's ground: its two ends on the road, each on its bank clear of the river's
- * cells, m (`a` the end nearer our edge). */
-export interface Bridge { a: XY; b: XY }
+ * cells, m (`a` the end nearer our edge), and its road's width, m. */
+export interface Bridge { a: XY; b: XY; width: number }
 
 /** Where the river crosses a stretch along its middle: the near bank and the far bank, m along the strip (each
  * `ROOM_M` clear of the water), and whether a bridge crosses the river within the stretch. */
@@ -141,7 +141,7 @@ export function riverCells(f: FrontPlan, g: Cells, water: Water): { wet: number[
     const c = road.bridge ? crossingOf(road, rivers) : null;
     if (!c || bridges.some(b => Math.hypot((b.a.x + b.b.x) / 2 - c.at.x, (b.a.y + b.b.y) / 2 - c.at.y) < g.cell)) continue;
     const half = widest / 2 + (REACH.wet + 1.5) * g.cell, a = { x: c.at.x - c.ux * half, y: c.at.y - c.uy * half }, b = { x: c.at.x + c.ux * half, y: c.at.y + c.uy * half };
-    bridges.push(depthOf(f, q, a.x, a.y) <= depthOf(f, q, b.x, b.y) ? { a, b } : { a: b, b: a });
+    bridges.push(depthOf(f, q, a.x, a.y) <= depthOf(f, q, b.x, b.y) ? { a, b, width: road.width } : { a: b, b: a, width: road.width });
   }
   for (let i = 0; i < g.nd; i++) for (let j = 0; j < g.na; j++) {
     const p = pointOf(f, g.d0 + (i + 0.5) * g.cell, g.a0 + (j + 0.5) * g.cell);
