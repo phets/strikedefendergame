@@ -10,7 +10,7 @@ import { paced } from '../../core/paced';
 import { areaTreesInPieces, woodsLine } from '../../trees/areaForest';
 import { canopyHullInPieces } from '../../trees/canopyHull';
 import { createForest } from '../../trees/forest';
-import { roadClearanceInPieces } from '../../trees/roadClear';
+import { roadClearance, roadClearanceInPieces } from '../../trees/roadClear';
 import { useScorch } from '../../trees/scorch';
 import { useSlopeShadeInPieces } from '../../trees/slopeShade';
 import { treeStands } from '../../trees/treeStands';
@@ -33,10 +33,11 @@ export const woodsPart: WorldPart = {
   async build({ renderer, s, at, p, urls, grid, groundAt, scene, sun, play, hullFrom, parts, info, world }) {
     if (s.area) {
       // (The roads' cut corridors through the woods: no tree within a road's half width and 4 m of it, roadClear.ts;
-      // a table's border cleared as one more, borderCourse.ts.)
+      // a table's border cleared as one more, borderCourse.ts, for the patch's baked trees too.)
       const border = AREA_SPECIALS[at.patch]?.border, course = border ? await loadBorderCourse(border) : null;
       const lanes = [...(await jsonOf<{ roads: { pts: [number, number][]; width?: number }[] }>(urls.network)).roads, ...(course ? [borderClearing(course)] : [])];
-      const t = await paced(areaTreesInPieces(grid, play, new Float32Array((await bytesOf(urls.trees)).buffer), p.box, 1.5, await paced(roadClearanceInPieces(lanes, 4), s.step)), s.step);
+      const cleared = course ? roadClearance([borderClearing(course)], 4) : undefined;
+      const t = await paced(areaTreesInPieces(grid, play, new Float32Array((await bytesOf(urls.trees)).buffer), p.box, 1.5, await paced(roadClearanceInPieces(lanes, 4), s.step), cleared), s.step);
       // (The woods lit by the slopes they stand on, the area's grid: slopeShade.ts.)
       await paced(useSlopeShadeInPieces(grid), s.step);
       // (The woods and their ground scorched by the battle's bursts, the picture only: scorch.ts.)

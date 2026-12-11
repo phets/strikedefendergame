@@ -58,10 +58,25 @@ export function createProps(places: readonly PropPlace[], dir: string, groundAt:
       if (key === shown) return;
       shown = key;
       wreckedCount = 0;
+      // (The landed bursts in cells as wide as the widest reach, so a prop tests only the bursts of its own cell and its
+      // neighbours': every prop against every burst was some 16 ms a landing with 4,000 props and 300 bursts.)
+      let cell = 1;
+      for (const b of bursts) if (b.t <= time) cell = Math.max(cell, b.radius * REACH.share + REACH.more);
+      const cells = new Map<number, BurstPose[]>(), keyOf = (i: number, j: number) => i * 65536 + j;
+      for (const b of bursts) {
+        if (b.t > time) continue;
+        const c = keyOf(Math.floor(b.x / cell), Math.floor(b.y / cell));
+        (cells.get(c) ?? cells.set(c, []).get(c)!).push(b);
+      }
+      const isHit = (x: number, y: number) => {
+        const i0 = Math.floor(x / cell), j0 = Math.floor(y / cell);
+        for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const b of cells.get(keyOf(i, j)) ?? []) if (Math.hypot(b.x - x, b.y - y) < b.radius * REACH.share + REACH.more) return true;
+        return false;
+      };
       for (const piece of pieces.values()) {
         let w = 0, k = 0;
         piece.places.forEach((p, i) => {
-          const hit = bursts.some(b => b.t <= time && Math.hypot(b.x - p.x, b.y - p.y) < b.radius * REACH.share + REACH.more);
+          const hit = isHit(p.x, p.y);
           const m = piece.matrices[i]!;
           if (hit && piece.wrecked.length) { for (const d of piece.wrecked) d.setMatrixAt(w, m); w++; } else { for (const d of piece.whole) d.setMatrixAt(k, m); k++; }
         });
