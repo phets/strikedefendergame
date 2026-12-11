@@ -15,7 +15,7 @@ import type { Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import type { Chapter } from '../rules/chapter';
 import { missionBalance, outcomeOf, type Mission } from '../rules/mission';
-import { chapterAt, recordPlay, type Progress } from '../rules/progress';
+import { recordPlay, type Progress } from '../rules/progress';
 import { withTrees } from '../rules/trees';
 import { newTally, watch } from '../rules/tally';
 import { isMet } from '../rules/stars';
@@ -77,7 +77,9 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
   const at = host();
   // The look's loading screen (look/game.html) waits for the world's first frame; the chapter screen loads no world,
   // so the table takes it away once it has drawn its own (else the loading bar stays at 0 %).
-  const c = CHAPTERS[chapterAt(g, OUTER, CHAPTERS)]!;
+  // (The case chooser holds Point Alpha's chapter, the first: the other chapters are not reachable in this build, the
+  // owner's order of 2026-12-11. Its purchases and results are the first chapter's.)
+  const c = CHAPTERS[0]!;
   // The table's controls (src/game/tableControls.ts): its purchases, the worlds behind it, its battles on this page.
   const t = createTableControls({ store, progress: g, table, ...(page ? { page } : {}), chapter: c, play: (q, id, onward) => playOf(store, q, id, table, onward), go });
   // The battle's stopwatch loaded first, behind the loading screen (kept for every battle: src/ui/stopwatch.ts), so the

@@ -32,7 +32,7 @@ describe('the table\'s hook', () => {
     vi.stubGlobal('window', {});
     const hook = installTableHook();
     expect(window.__table).toBe(hook);
-    expect(hook).toMatchObject({ ready: false, lamp: 'dark', view: 'table' });
+    expect(hook).toMatchObject({ ready: false, lamp: 'dark', view: 'opening' });
   });
   it('rehearses a trip: the dive, the hand-over, the way back, and the counts after it', async () => {
     const f = fakeScreen(), got = await tripsOf(f.screen).trip('geisa-town');

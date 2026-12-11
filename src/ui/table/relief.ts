@@ -21,7 +21,15 @@ export { bakedLook, bakedUv, WORLD_GAIN } from './reliefBake';
 /** Each area's files, by the area's id. */
 const filesOf = (name: string) => Object.fromEntries(Object.entries(import.meta.glob<string>('../../../areas/*/*.{json,bin}', { query: '?url', import: 'default', eager: true }))
   .filter(([path]) => path.endsWith(`/${name}`)).map(([path, url]) => [path.split('/').slice(-2)[0]!, url]));
-const GROUND_JSON = filesOf('ground.json'), GROUND_BIN = filesOf('ground.bin'), NETWORK = filesOf('network.json'), WATER = filesOf('water.json');
+const GROUND_JSON = filesOf('ground.json'), GROUND_BIN = filesOf('ground.bin'), NETWORK = filesOf('network.json'), WATER = filesOf('water.json'), BORDER = filesOf('border.json');
+
+/** Area `id`'s natural lines for the mission slide (missionSlide.ts): its 1985 border's lines and its water's (rivers
+ * and canals, streams), m in the area's frame; none where it has no such file. */
+export async function featuresOf(id: string): Promise<{ border: [number, number][][]; water: Line[] }> {
+  const read = async <T>(url: string | undefined, none: T): Promise<T> => (url ? ((await (await fetch(url)).json()) as T) : none);
+  const [b, w] = await Promise.all([read<{ lines: [number, number][][] }>(BORDER[id], { lines: [] }), read<{ lines: Line[] }>(WATER[id], { lines: [] })]);
+  return { border: b.lines, water: w.lines };
+}
 
 /** How many times the heights are raised on the model. */
 export const EXAGGERATION = 2.2;

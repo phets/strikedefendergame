@@ -1,17 +1,23 @@
 /**
- * The chapter screen's camera views and the chooser's seats (a video game's endless table, src/ui/table/tableShots.ts and
- * tableSeats.ts): the ease's ends, each view where it stands, the battle's camera carried onto the table, and the
- * seats open, locked and to come.
+ * The chapter screen's camera views (a video game's case chooser, src/ui/table/tableShots.ts): the ease's ends, the
+ * opening's view over the shut case, the chooser's view of the open case (the owner, 2026-12-11: the space below the
+ * cut-outs to the screen's foot equal to the space above them to the map's edge), and the battle's camera carried onto
+ * the table.
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import type { ChapterModel } from '../src/game/outerModel';
-import type { Chapter } from '../src/rules/chapter';
-import { TABLE, type TableScene } from '../src/ui/table/tableScene';
-import { seatsOf } from '../src/ui/table/tableSeats';
-import { BATTLE_FOV, CHOOSER_DROP_M, chooserShot, ease, onTable, overview } from '../src/ui/table/tableShots';
+import type { TableScene } from '../src/ui/table/tableScene';
+import { BATTLE_FOV, CASE_VIEW, caseShot, ease, onTable, shotBetween, titleShot, type Shot } from '../src/ui/table/tableShots';
+import { zargesLayout } from '../src/ui/table/zargesLayout';
+
+/** Where `q` lands on the screen's height (-1 foot, 1 top) seen by shot `s` at `aspect`. */
+function screenY(s: Shot, q: THREE.Vector3, aspect = 16 / 9): number {
+  const c = new THREE.PerspectiveCamera(s.fov, aspect, 0.01, 100);
+  c.position.copy(s.pos); c.lookAt(s.look); c.updateMatrixWorld(); c.updateProjectionMatrix();
+  return q.clone().project(c).y;
+}
 
 describe('the camera views', () => {
   it('eases from 0 to 1, held outside, half way at the middle', () => {
@@ -22,21 +28,29 @@ describe('the camera views', () => {
     expect(ease(2)).toBe(1);
     expect(ease(0.25)).toBeLessThan(0.25);
   });
-  it('looks over the whole table, standing back on a narrow screen', () => {
-    const wide = overview(16 / 9, 2), narrow = overview(1, 2), home = overview(16 / 9, 0);
-    expect(wide.look.y).toBeCloseTo(TABLE.top, 12);
-    expect(wide.pos.x - home.pos.x).toBeCloseTo(2, 12);
-    expect(wide.look.x).toBeCloseTo(wide.pos.x, 12);
-    expect(wide.fov).toBe(40);
-    expect(narrow.pos.z).toBeGreaterThan(wide.pos.z);
-    expect(narrow.pos.y).toBeGreaterThan(wide.pos.y);
+  const L = zargesLayout(9, -0.42), top = 0.9;
+  it('frames the open case: the map\'s far edge under the top, the row\'s gaps above and below it equal', () => {
+    const s = caseShot(L, top, 16 / 9);
+    const far = screenY(s, new THREE.Vector3(0, top + L.hingeY, L.lidZ - L.innerD / 2)), near = screenY(s, new THREE.Vector3(0, top + L.hingeY, L.hingeZ));
+    const rowTop = screenY(s, new THREE.Vector3(0, top + L.foamY, L.rowTop)), rowFoot = screenY(s, new THREE.Vector3(0, top + L.foamY, L.rowFoot));
+    expect(far).toBeCloseTo(1 - 2 * CASE_VIEW.margin, 4);
+    expect(near - rowTop).toBeCloseTo(rowFoot + 1, 4);
+    expect(near - rowTop).toBeGreaterThan(0);
+    // (Looking down at the case's pitch, along the table.)
+    const d = s.look.clone().sub(s.pos).normalize();
+    expect(Math.asin(-d.y) * 180 / Math.PI).toBeCloseTo(CASE_VIEW.pitch, 6);
+    expect(d.x).toBeCloseTo(0, 9);
   });
-  it('looks at the chooser from the overview, moved over the table\'s middle', () => {
-    const c = chooserShot(16 / 9);
-    expect(c.pos.y).toBeCloseTo(overview(16 / 9, 0).pos.y, 12);
-    expect(c.look.x).toBeCloseTo(0, 12);
-    // (Moved on toward the far side: the row lower in the frame, the title's shadow above it.)
-    expect(c.look.z).toBeCloseTo(overview(16 / 9, 0).look.z - CHOOSER_DROP_M, 12);
+  it('stands back on a narrow window so the row\'s ends stay in the frame', () => {
+    const wide = caseShot(L, top, 16 / 9), narrow = caseShot(L, top, 1);
+    expect(narrow.pos.distanceTo(narrow.look)).toBeGreaterThan(wide.pos.distanceTo(wide.look));
+  });
+  it('looks steeply down onto the shut case for the opening, eased to the chooser\'s view', () => {
+    const t = titleShot(L, top, 16 / 9), c = caseShot(L, top, 16 / 9), d = t.look.clone().sub(t.pos).normalize();
+    expect(Math.asin(-d.y) * 180 / Math.PI).toBeGreaterThan(65);
+    expect(t.look.z).toBeCloseTo(L.baseZ + 0.08, 9);
+    expect(shotBetween(t, c, 0).pos.toArray()).toEqual(t.pos.toArray());
+    expect(shotBetween(t, c, 1).look.distanceTo(c.look)).toBeCloseTo(0, 12);
   });
   it('carries the battle\'s camera onto the table at its field of view', () => {
     // (A flat relief at 1/1000 scale, its world the same frame.)
@@ -47,19 +61,5 @@ describe('the camera views', () => {
     expect(shot.look.toArray()).toEqual([1, 0, 2]);
     expect(shot.pos.y).toBeCloseTo(0.5, 12);
     expect(shot.pos.z).toBeCloseTo(2 - Math.cos(Math.PI / 6), 12);
-  });
-});
-
-describe('the chooser\'s seats', () => {
-  const chapter = (id: string, name?: string): Chapter => ({ id, ...(name ? { name } : {}), area: 'a', patch: 'p', missions: [], pay: { win: 0, star: 0, killShare: 0, unspentShare: 0 } });
-  const model = (id: string, next: ChapterModel['next']) => ({ id, name: id.toUpperCase(), next }) as ChapterModel;
-  it('opens the first, locks the next until its stars are got, and adds the chapters to come', () => {
-    const chapters = [chapter('one'), chapter('two', 'TWO BAY'), chapter('three')];
-    const seats = seatsOf(chapters, { one: model('one', { stars: 9, need: 9, isOpen: true, name: 'NEXT' }), two: model('two', { stars: 2, need: 9, isOpen: false, name: 'NEXT' }) });
-    expect(seats.map(q => [q.n, q.state])).toEqual([[1, 'open'], [2, 'open'], [3, 'locked'], [4, 'coming'], [5, 'coming'], [6, 'coming']]);
-    expect(seats[1]).toMatchObject({ name: 'TWO', stars: 9, need: 9 });
-    expect(seats[2]).toMatchObject({ name: 'THREE', stars: 2, need: 9 });
-    expect(seats[0]!.stars).toBeUndefined();
-    expect(seats[3]!.name).toBe('');
   });
 });

@@ -8,7 +8,7 @@ import { CUT, cutRound } from '../src/ui/table/cut';
 import chapter from '../src/missions/geisa/chapter.json';
 import { readdirSync, readFileSync } from 'node:fs';
 import { CHAPTERS, MISSIONS } from '../src/missions';
-import { chapterPlaces } from '../src/ui/table/tableScene';
+import { chapterPlaces } from '../src/ui/table/chapterPlaces';
 import { BALANCE } from '../src/game/pageBalance';
 
 const GRID = { x0: -16320, y0: -15000, step: 30, nx: 1044, ny: 667 };

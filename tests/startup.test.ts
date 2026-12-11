@@ -38,3 +38,30 @@ describe('the page\'s start', () => {
     expect(s.isStarting()).toBe(false);
   });
 });
+
+describe('the start\'s true share (the olive screen\'s bar, the opening\'s 1985 fill)', () => {
+  beforeEach(() => { vi.resetModules(); });
+
+  it('weighs each step by its usual time within its part, none done nothing, all done all', async () => {
+    const s = await fresh();
+    expect(s.startShareOf('world', {})).toBe(0);
+    const all = Object.fromEntries(Object.keys(s.START_STEPS.world).map(k => [k, 1]));
+    expect(s.startShareOf('world', all)).toBeCloseTo(1, 12);
+    const total = Object.values(s.START_STEPS.world).reduce((a, b) => a + b, 0);
+    expect(s.startShareOf('world', { world: 0.5 })).toBeCloseTo((s.START_STEPS.world.world * 0.5) / total, 12);
+    // (A share out of range held to 0 to 1; another part's steps not counted.)
+    expect(s.startShareOf('world', { table: 4, lay: -1, kit: 1 })).toBeCloseTo(s.START_STEPS.world.table / total, 12);
+  });
+
+  it('never goes back, and is whole once ready', async () => {
+    const s = await fresh();
+    s.beginStartup();
+    s.startStep('kit'); s.startStep('world', 0.5);
+    const a = s.startShare('world');
+    s.startStep('world', 0.2);
+    expect(s.startShare('world')).toBe(a);
+    expect(s.startShare('opening')).toBeGreaterThan(0);
+    s.gameReady();
+    expect(s.startShare('world')).toBe(1);
+  });
+});

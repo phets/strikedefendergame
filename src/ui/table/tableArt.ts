@@ -7,7 +7,6 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import digitsFont from '../fonts/kit-digits.ttf?url';
 import monoFont from '../fonts/kit-mono.ttf?url';
 import segFont from '../fonts/kit-segments.ttf?url';
@@ -52,8 +51,6 @@ export async function loadTableKit(): Promise<void> {
   }));
 }
 
-/** Whether pictogram `name` exists. */
-export const hasGlyph = (name: string): boolean => name in GLYPHS;
 
 /** A pen on a canvas: names, figures, pictograms, stars, lamps. Lengths in the canvas's px. */
 export class Pen {
@@ -145,9 +142,6 @@ export class Pen {
   }
 }
 
-/** The rounded boxes made on this page (box), by size and rounding: never drawn themselves, only copied. */
-const BOXES = new Map<string, THREE.BufferGeometry>();
-
 /** The grained grounds painted on this page (Pen.ground), by size, colour and grain. */
 const GROUNDS = new Map<string, HTMLCanvasElement>();
 
@@ -163,45 +157,4 @@ export function paint(w: number, h: number, draw: (p: Pen) => void): Painted {
   const redraw = (d: (p: Pen) => void) => { pen.g.clearRect(0, 0, w, h); d(pen); texture.needsUpdate = true; };
   redraw(draw);
   return { texture, redraw };
-}
-
-/** A flat face `w` by `h` (m) carrying `map`: lit like paint, or shining by itself at `glow`. */
-export function face(w: number, h: number, map: THREE.Texture, glow = 0): THREE.Mesh {
-  const material = glow ? new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, color: new THREE.Color(glow, glow, glow) })
-    : new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.85, metalness: 0, alphaTest: 0.02 });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
-  m.receiveShadow = !glow;
-  return m;
-}
-
-/** A box with rounded edges, casting and taking shadows. */
-export function box(w: number, h: number, d: number, color: number, o: { r?: number; rough?: number; metal?: number; map?: THREE.Texture; emissive?: number } = {}): THREE.Mesh {
-  const r = Math.min(o.r ?? Math.min(w, h, d) * 0.12, Math.min(w, h, d) / 2 - 1e-4);
-  const material = new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.75, metalness: o.metal ?? 0, map: o.map ?? null, emissive: o.emissive ?? 0 });
-  // (Each size's rounded box made once per page and copied after (BOXES): made anew, the room's furniture held one
-  // frame for 20 ms when the table was rebuilt behind a result.)
-  const key = `${w} ${h} ${d} ${r}`;
-  let made = BOXES.get(key);
-  if (!made) { made = new RoundedBoxGeometry(w, h, d, 3, r); BOXES.set(key, made); }
-  const m = new THREE.Mesh(made.clone(), material);
-  m.castShadow = m.receiveShadow = true;
-  return m;
-}
-
-/** A square push-button lying flat (its face up, +Y), `size` m: a dark bezel and a moulded cap carrying `legend`.
- * Its cap is the child named `cap` (pressed by lowering it). */
-export function pushButton(size: number, legend: THREE.Texture | null, cap = 0x3b3e44): THREE.Group {
-  const g = new THREE.Group(), bezel = box(size * 1.22, size * 0.16, size * 1.22, 0x0c0d0e, { rough: 0.6, r: size * 0.05 });
-  const top = new THREE.Group(), body = box(size, size * 0.3, size, cap, { rough: 0.55, r: size * 0.07 });
-  bezel.position.y = size * 0.08;
-  top.position.y = size * 0.27; top.name = 'cap';
-  top.add(body);
-  if (legend) { const f = face(size * 0.86, size * 0.86, legend); f.rotation.x = -Math.PI / 2; f.position.y = size * 0.152; top.add(f); }
-  g.add(bezel, top);
-  return g;
-}
-
-/** A legend for a push-button: a pictogram, or a short figure, in `color`. */
-export function legend(what: string, color: string, isGlyph = true): THREE.CanvasTexture {
-  return paint(128, 128, p => { if (isGlyph) p.glyph(what, 64, 64, 92, color, 4); else p.text(what, 64, 68, 84, color, TYPEFACE.num, 'center'); }).texture;
 }

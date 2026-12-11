@@ -37,6 +37,53 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-11): the opening and the case chooser (the chapter screen replaced)
+
+The owner's opening sequence and Zarges case (his brief, his answers and his comments on two rounds of mock-ups: the
+lead's notes, `art-direction/opening-sequence.md`). Point Alpha (Geisa) only: the game opens straight on its case; the
+other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0]`). Upgrades are off.
+
+- **The room** (`room.ts`): a blue-grey Formica top (`roomMaterials.ts formica`, #515a61 with a fine fleck), dark round
+  it, a faint cool bounce (a hemisphere light), and one lamp: the overhead projector out of frame, throwing straight
+  down (`projector.ts`). Its light is a picture in the lamp's `colorNode` (a FUNCTION three calls; calling it breaks
+  every lit material), read where each point's ray from the lens meets the table's top: the static light picture
+  (falloff, cut corners, blue rim, the stage glass's dust) and the current slide. Two textures only (every texture the
+  colorNode reads is added to every lit material: 16 a stage at most). What moves is uniforms: the frame (a zoom
+  scales the dust with it), the slide's push and turn, the year's fill, the hovered, hatched and wiped areas, the
+  stars. The slide is a `DataTexture` (premultiplied canvas alpha would wreck the codes), its A channel read with
+  `textureLoad` (unfiltered): the year's fill order, or on the mission slide (area + 1) × 16 + star slot. A slide is
+  switched by swapping its bytes (`slideShown`), one upload. Motes in the beam: `tableMotes.ts` (one instanced draw).
+- **The opening** (`openingTimeline.ts`, pure and tested; `tableOpening.ts` shows it): the logo slide pushed in from
+  the right and out, the case dropped (thud, rock), the year slide on, 1985 outlined, its digits filling at the
+  start's true share (`startup.ts startShare`, the steps weighted by `START_STEPS`; never ahead of it, drawn at a pen's
+  pace), then the slide off, latches, lid, camera (~3 s), the mission slide pushed on. A click skips to the title
+  frame, never the loading. `?opening=off` (or `?table`, `?splash=off`): the case open at once. The olive screen
+  (`#splash` in index.html and look/game.html: flat olive, POINT ALPHA 1985 small in the stencil face) covers the
+  opening's own load and fades on its first frame.
+- **The ink** (`slideArt.ts`): stencil-traced outlines straight (a band straddling the mask's edge), the hand in the
+  pressure (a noise field on its alpha), rest spots at the stencil's corners, hiccups, hair smears; fills of straight
+  overlapping strokes. 1985 and POINT ALPHA in the full Saira Stencil One (`src/ui/fonts/saira-stencil.woff2`, OFL;
+  load it before painting, `stencilFaceIn`, or the fallback face is drawn).
+- **The case** (`zarges.ts`, the stand-in built in code behind the `ZargesCase` interface; `zargesLayout.ts`, pure):
+  the lid's contents (the map) stand in the room's frame at the open place whether shut or open, hidden while shut,
+  following the lid only while it swings: the world laid into the map reads its frame and must never see it upside
+  down. The world is faded out until the lid lies open.
+- **The chooser** (`tableScene.ts`, `missionSlide.ts`, `missionAreas.ts`): the areas grown from each mission's position
+  by a Dijkstra over a cost grid (border 160, river 120, main road 90...; float64 distances), cached a page. Hover: the
+  pointer's ray met with the map's plane, thrown to the slide, `areaAt`. A press hatches (friendly blue, a local
+  constant `FRIENDLY_BLUE` until ui/friendly-blue's token lands), a second press on the hatched area starts the dive.
+  `st.picked` (the world built) is the chapter's next from the start; `st.hatched` only what the player hatched.
+  Hit areas: each mission's writing carries `data-mission` (and `data-start` once hatched), each label `data-offer`.
+- **Buying:** a press on a unit's DYMO label (`dymo.ts`); too dear, nothing. A won star fills in live once the camera
+  is back (`starsFrom`, `STARS_SHOWN` a page; the pictures' `__table.forgetStar`).
+- **Gone:** the walnut case, the dossiers and the chooser, the title's shadow, the signs, the chapter card, the brass
+  tree, the yarn and enemy preview, the splash and its baked pictures, and their tests and tools.
+- **Shots:** `node tools/caseChooserShots.mjs <out> [WxH]` (live opening, held beats via `__table.holdOpening`, the
+  chooser, a hover, a hatch, a purchase, the return).
+- **Traps:** the start's warm-ups still run whole while `isStarting()` (src/render/core/warmUp.ts, lookView.ts): the
+  opening stalls while the world builds until the lead's yielding warm-up lands; then read its progress getter in
+  `startShare`. The GLB case (3D Models' `models/zarges-case`) is to replace the stand-in behind `ZargesCase`.
+
 ## Current state (2026-12-10): the remaining ground marks are the projector's light
 
 The owner's decision of 2026-12-10 (every mark on the terrain is light thrown through an acetate sheet) carried to the

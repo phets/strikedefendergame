@@ -4,12 +4,11 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { UNLOCK } from '../src/ui/table/room';
 import { beatOf, unlockCuesOf, UNLOCK_BEAT } from '../src/audio/unlock';
 
 describe('the unlock sound', () => {
-  it('keeps to the room\'s beat by default', () => {
-    expect(UNLOCK_BEAT).toMatchObject({ lock: UNLOCK.lock, lamp: UNLOCK.lamp, sheet: UNLOCK.sheet, board: UNLOCK.board });
+  it('keeps to its own beat by default', () => {
+    expect(UNLOCK_BEAT).toMatchObject({ lock: [0.15, 0.8], lamp: [0.35, 1.45], sheet: [0.9, 1.9], board: 3.2 });
   });
   it('follows the beat the event carries', () => {
     const b = beatOf({ chapter: 'c', beat: { lock: [0.2, 1], lamp: [0.4, 1.5], sheet: [1, 2], board: 3.4 } });

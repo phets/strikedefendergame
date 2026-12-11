@@ -1,6 +1,6 @@
 /**
- * The chapter screen's test hook (a video game's map room of sand tables, tableScreen.ts): what the pictures and the
- * measures (tools/tableShots.mjs, smokeOwner.mjs, treePressCheck.mjs and the rest) read and do through
+ * The chapter screen's test hook (a video game's case chooser, tableScreen.ts): what the pictures and the
+ * measures (tools/caseChooserShots.mjs, smokeOwner.mjs and the rest) read and do through
  * `window.__table`, and the two rehearsed trips to the battle and back without the battle (the memory check's and the
  * rebuild's). Read-only for the game: nothing in play depends on it.
  *
@@ -8,37 +8,31 @@
  */
 import type { Handover } from '../../game/stage';
 import type { CameraState } from '../../contract/snapshot';
-import type { StartLamp } from './tableScene';
 
 /** The screen's hook for the pictures and the measures. */
 interface TableHook {
-  ready: boolean; builtMs?: number; rung: number; lamp: StartLamp; view: 'table' | 'chooser';
-  pick(id: string | null): void; start(id: string): void; dive(id: string): Promise<Handover | null>;
-  /** Back to the chooser (the map sinking); dossier `k` pressed; seat `k`'s unlocking played (on the chooser). */
-  room(): void; seat(k: number): void; unlock(k: number): void;
-  /** A result opening seat `k` rehearsed up to its unlocking (made ready and warmed as behind the result); when done. */
-  afterResult?(k: number): Promise<number>;
+  ready: boolean; builtMs?: number; rung: number; lamp: 'blink' | 'lit' | 'dark'; view: 'opening' | 'table';
+  /** Hatches mission `id`'s area (its pick); starts it (as a second press on its hatched area); dives into it. */
+  pick(id: string): void; start(id: string): void; dive(id: string): Promise<Handover | null>;
   frames(n: number): Promise<{ cpuMs: number; worstMs: number; gpuMs: number | null }>; at(s: number | null): void;
-  /** When the game's title's focus pull started on the screen's clock, s (null: not yet, or none). */
-  titleFrom?(): number | null;
+  /** The opening now: its clock (s), the battle's loading's share, the year's fill, the lid's opening, whether it
+   * stands on its still title frame (the loading's time), whether it is over. */
+  opening?: { t: number; share: number; fill: number; lid: number; title: boolean; done: boolean };
+  /** The pictures' hold of the opening at its time `t`, s, the loading `share` done or `isDone`; null lets it go. */
+  holdOpening?(t: number | null, share?: number, isDone?: boolean): void;
+  /** The case switched to chapter `id`'s map: shut, loaded, opened again (the same map: loaded again). */
+  switchMap?(id: string): void;
+  /** Star `k` of mission `id` taken as not yet shown: the next table built fills it in live (the pictures'). */
+  forgetStar?(id: string, k: number): void;
   /** The screen's time now, s (to hold the clock where it stands). */
   now?(): number;
-  /** The stands `ids` of the table in focus drawn locked (their compartments full of smoke: the rules lock none yet). */
+  /** The units `ids` drawn taped shut (the rules lock none yet: the pictures'). */
   lock?(ids: readonly string[]): void;
-  /** The camera set at `pos` looking at `look` (the room's frame, m) with field of view `fov`, deg: the pictures'
-   * close-ups (tools/caseShots.mjs). */
+  /** The camera set at `pos` looking at `look` (the room's frame, m) with field of view `fov`, deg. */
   lookFrom?(pos: readonly [number, number, number], look: readonly [number, number, number], fov: number): void;
-  /** The display case of the table in focus: its footprint on the table (x and z from, to), the table top's height,
-   * m, and its stands' ids from left to right (null: no table built). */
-  depot?(): { x0: number; x1: number; z0: number; z1: number; top: number; stands: string[] } | null;
-  /** The sand table in focus's relief: its size on the table and its cut of the ground, m (null: none built). */
+  /** The case's map: its relief's size on the table and its cut of the ground, m (null: none built). */
   relief?(): { w: number; d: number; cutW: number; cutD: number } | null;
   project(x: number, y: number): { x: number; y: number }; camera(): { dist: number; el: number; fov: number; aspect: number; ex: number };
-  /** The upgrade tree now: the stand whose tree is up, how far it has grown (0 to 1), the lens picked, and when the
-   * last press on it was refused (NaN: none), for the checks (tools/treePressCheck.mjs). */
-  tree?(): { at: string | null; grown: number; picked: string | null; refusedAt: number };
-  /** The tree's focus: its crown's and its unit's frames on the screen (x0, y0, x1, y1 each) and their depths, m. */
-  focus?: number[];
   /** Whether a world is laid into the table, the place has none to lay, one is awaited, or the page lays none. */
   laid?: 'world' | 'none' | 'waiting' | 'off';
   /** How far the picked mission's world is toward the dive (0 to 1), and how far the sweep shows it (-1: no sweep). */
@@ -84,7 +78,7 @@ interface TripScreen {
 
 /** The hook's stand-in until the screen has built, set as `window.__table` (the checks wait for its `ready`). */
 export function installTableHook(): TableHook {
-  const hook: TableHook = { ready: false, rung: 0, lamp: 'dark', view: 'table', pick: () => {}, start: () => {}, dive: async () => null, room: () => {}, seat: () => {}, unlock: () => {}, frames: async () => ({ cpuMs: 0, worstMs: 0, gpuMs: null }), at: () => {}, project: () => ({ x: 0, y: 0 }), camera: () => ({ dist: 0, el: 0, fov: 0, aspect: 1, ex: 1 }) };
+  const hook: TableHook = { ready: false, rung: 0, lamp: 'dark', view: 'opening', pick: () => {}, start: () => {}, dive: async () => null, frames: async () => ({ cpuMs: 0, worstMs: 0, gpuMs: null }), at: () => {}, project: () => ({ x: 0, y: 0 }), camera: () => ({ dist: 0, el: 0, fov: 0, aspect: 1, ex: 1 }) };
   window.__table = hook;
   return hook;
 }

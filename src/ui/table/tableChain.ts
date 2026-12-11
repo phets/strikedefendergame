@@ -1,7 +1,7 @@
 /**
  * The chapter screen's post chain (a video game's endless table of sand tables, tableScreen.ts): the table's pass, the
  * world laid into the table's relief and lit by the lamp, ambient occlusion where the rung has it, the
- * upgrade tree's focus blur, the look's grade and tilt-shift, then FXAA. Graph building only: what it draws each frame
+ * look's grade and tilt-shift, then FXAA. Graph building only: what it draws each frame
  * moves through the shared uniforms (tableUniforms.ts).
  *
  * @module
@@ -14,7 +14,6 @@ import { lookGrade } from '../../render/core/battleLook';
 import { graded } from '../../render/core/grade';
 import { RELIEF_MARK, WORLD_GAIN } from './relief';
 import type { Room } from './room';
-import { focusBlur } from './treeFocus';
 import { LAMP_SHARE, REACH, TABLE_BLUR, WORLD_FADE } from './tableUniforms';
 
 /** How far before the laid world's edge it fades into the bake, m. */
@@ -105,11 +104,7 @@ export function buildChain(p: ChainParts): TableChain {
   const seen = mix(roomLit, worldLit, near.mul(WORLD_FADE));
   // (The battle's own last grade over the table too (battleLook.ts: the lamp's tint and pool, the tilt-shift), its blur
   // the table's, closing to the battle's as the dive lands: one look from the table into the battle.)
-  // (An upgrade tree up: everything else blurred (treeFocus.ts), the tree and its unit sharp.)
-  const planes = scenePass as unknown as { _cameraNear: THREE.Node<'float'>; _cameraFar: THREE.Node<'float'> };
-  const focused = focusBlur(seen, scenePass.getTextureNode('depth'), planes._cameraNear, planes._cameraFar);
-  passes.push(focused.texture);
-  const aa = fxaa(convertToTexture(lookGrade(vec4(graded(focused.node), 1), TABLE_BLUR), null, null, { depthBuffer: false }));
+  const aa = fxaa(convertToTexture(lookGrade(vec4(graded(seen), 1), TABLE_BLUR), null, null, { depthBuffer: false }));
   // (FXAA reads its input from a render target of its own: freed with the rest, as it kept two textures a trip.)
   passes.push({ dispose: () => (aa as unknown as { textureNode: { dispose(): void } }).textureNode.dispose() });
   pipeline.outputNode = aa as unknown as THREE.Node;

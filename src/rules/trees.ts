@@ -34,7 +34,7 @@ export interface TreeState { standard: boolean; path: 'a' | 'b' | null; depth: n
 type NodeState = 'owned' | 'next' | 'locked' | 'closed';
 
 /** A node as the screen reads it: the node, its state, and for the next node whether the currency pays for it. */
-export interface NodeView { node: TreeNode; state: NodeState; canPay: boolean }
+interface NodeView { node: TreeNode; state: NodeState; canPay: boolean }
 
 /** A tree as the screen reads it: the unit's fielding price added by its nodes, the standard and both paths' nodes,
  * the path chosen, and the refit to the other path (its price, whether it can be paid), once one is chosen. */
