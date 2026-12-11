@@ -15,13 +15,15 @@
  * Their weight in that order, at a glance: a join thin and dashed, a pincer solid with a doubled head, a counter
  * broad and filled (the lead's choice of 2026-12-09).
  *
- * The paths are `cuePathsOf`'s, pure. Ground marks only, whole (a column under trees shows its way too).
+ * The paths are `cuePathsOf`'s, pure. Ground marks only, whole (a column under trees shows its way too), their lines
+ * the projector's light in the enemy's gel (src/ui/thrownKit.ts).
  *
  * @module
  */
 import type { XY } from '../rules/pattern';
 import type { MarkLayer, Pt } from '../render/marks/markLayer';
-import { PHOSPHOR } from './styles/console';
+import { GEL_THEIRS_INK } from '../render/marks/projector';
+import { thrown } from './thrownKit';
 
 /** A column's cue as the marks read it: its kind, its lead's place and heading on its road (rad, clockwise from
  * north), where its arrow ends (`to`: a join's or a pincer's the middle of the enemy's line of the stretch it feeds; a
@@ -122,7 +124,7 @@ function runsOf(pts: readonly Pt[], breaks: readonly Pt[], dash?: number, gap = 
 
 /** A join's dashed arrow, or a pincer's solid one, broken round its crossings. */
 function drawArrow(layer: MarkLayer, { pts, breaks }: CuePath, isPincer: boolean): void {
-  const ink = { rgb: PHOSPHOR.red, width: isPincer ? CUE.pincerPx : CUE.px, alpha: CUE.alpha, casing: 1, whole: true, keep: true };
+  const ink = { ...thrown(GEL_THEIRS_INK, CUE.alpha, isPincer ? CUE.pincerPx : CUE.px), whole: true };
   for (const run of runsOf(pts, breaks, isPincer ? undefined : CUE.dash, CUE.gap)) layer.ground.polyline(run, ink);
   // (Its head; a pincer's doubled, the same on each of its move's arrows: one move.)
   const { e, r } = endOf(pts);
@@ -137,17 +139,17 @@ function drawArrow(layer: MarkLayer, { pts, breaks }: CuePath, isPincer: boolean
  * the head a filled triangle at its aim; the bulge's base struck through, dashed (not mistaken for our line). */
 function drawCounter(layer: MarkLayer, { pts, cue }: CuePath): void {
   const { e, r } = endOf(pts), side = (p: Pt, k: number, w: number): Pt => ({ x: p.x - k * r.y * w, y: p.y + k * r.x * w });
-  const ink = { rgb: PHOSPHOR.red, width: HOT.px, alpha: 1, casing: 1.5, whole: true, keep: true };
+  const ink = { ...thrown(GEL_THEIRS_INK, 1, HOT.px), whole: true };
   const shaft = pts.slice(0, -Math.ceil(CUE.steps * 0.08));
   const wayAt = (k: number): Pt => { const a = shaft[Math.max(0, k - 1)]!, b = shaft[Math.min(shaft.length - 1, k + 1)]!, l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: (b.x - a.x) / l, y: (b.y - a.y) / l }; };
   const edge = (s: number) => shaft.map((p, k) => { const w = wayAt(k); return { x: p.x - (s * w.y * HOT.broad) / 2, y: p.y + (s * w.x * HOT.broad) / 2 }; });
   const left = edge(1), right = edge(-1), tris: Pt[] = [];
   for (let k = 0; k + 1 < shaft.length; k++) tris.push(left[k]!, right[k]!, right[k + 1]!, left[k]!, right[k + 1]!, left[k + 1]!);
-  layer.ground.fill(tris, { rgb: PHOSPHOR.red, alpha: HOT.fill, whole: true, keep: true });
+  layer.ground.fill(tris, { rgb: GEL_THEIRS_INK, alpha: HOT.fill, whole: true, keep: true });
   layer.ground.polyline(left, ink);
   layer.ground.polyline(right, ink);
   const back = { x: e.x - r.x * HOT.broadLong, y: e.y - r.y * HOT.broadLong }, head = [side(back, 1, HOT.broadHead), e, side(back, -1, HOT.broadHead)];
-  layer.ground.fill(head, { rgb: PHOSPHOR.red, alpha: HOT.head, whole: true, keep: true });
+  layer.ground.fill(head, { rgb: GEL_THEIRS_INK, alpha: HOT.head, whole: true, keep: true });
   layer.ground.polyline([...head, head[0]!], ink);
-  if (cue.cut) for (const run of runsOf([cue.cut[0], ...Array.from({ length: 40 }, (_, k) => ({ x: cue.cut![0].x + ((cue.cut![1].x - cue.cut![0].x) * (k + 1)) / 40, y: cue.cut![0].y + ((cue.cut![1].y - cue.cut![0].y) * (k + 1)) / 40 }))], [], HOT.cutDash, HOT.cutGap)) layer.ground.polyline(run, { ...ink, width: HOT.px });
+  if (cue.cut) for (const run of runsOf([cue.cut[0], ...Array.from({ length: 40 }, (_, k) => ({ x: cue.cut![0].x + ((cue.cut![1].x - cue.cut![0].x) * (k + 1)) / 40, y: cue.cut![0].y + ((cue.cut![1].y - cue.cut![0].y) * (k + 1)) / 40 }))], [], HOT.cutDash, HOT.cutGap)) layer.ground.polyline(run, ink);
 }

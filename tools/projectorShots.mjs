@@ -12,6 +12,12 @@
  * - `drop`: the free battle, the C-130's drop drawn over a free roof (the drop's marks, the field, the edge band);
  * - `position`: the free battle, the position's marks near and from the play camera.
  * - `objective`: front-1, the objective's ring from the play camera, close and closer (its ticks, its flag tag beside it).
+ * - `sample`: the free battle, each mark that lies on or points at the ground laid round the position by its own
+ *   function (`?marksSample=projector`, src/ui/projectorSample.ts): from the play camera, close, and close on the
+ *   marks sized in metres (the hover's ring, the pincer's and the counter's arrows, the edge band);
+ * - `rest`: front-1 in play, a missile's target ring and its slots, and a strafe drawn across our own unit (its
+ *   warning ring, the call's A and B), each from the play camera and close;
+ * - `refused`: geisa-1, a missile's call over a vehicle under trees (the refusal's mark), from the play camera and close;
  * - `loop`: front-1, close on the border with strikes ordered into it (their impact areas laid), frames for a looping GIF (`loop/NNN.png`).
  *
  *   node tools/projectorShots.mjs <out folder> <group> [at, s, default 70]
@@ -27,7 +33,7 @@ const at = Number(process.argv.slice(4).find(a => /^\d+$/.test(a)) ?? 70);
 if (!out || !group) throw new Error('projectorShots: node tools/projectorShots.mjs <out> <group> [at]');
 mkdirSync(out, { recursive: true });
 const tag = `${group}-projector`;
-const isFree = group === 'drop' || group === 'position';
+const isFree = group === 'drop' || group === 'position' || group === 'sample';
 const { server, origin } = await startVite();
 const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 const errors = [];
@@ -35,8 +41,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   page.on('pageerror', e => errors.push(String(e).slice(0, 300)));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); });
-  const query = isFree ? 'mission=free&cash=20000' : 'mission=front-1';
-  await page.goto(`${origin}look/game.html?${query}&gputime`, { waitUntil: 'load', timeout: 180000 });
+  const query = isFree ? 'mission=free&cash=20000' : group === 'refused' ? 'mission=geisa-1' : 'mission=front-1';
+  await page.goto(`${origin}look/game.html?${query}${group === 'sample' ? '&marksSample=projector' : ''}&gputime`, { waitUntil: 'load', timeout: 180000 });
   const shot = name => page.screenshot({ path: join(out, `${tag}-${name}.png`) });
   const wait = ms => page.waitForTimeout(ms);
   const when = group === 'drop' ? Math.min(at, 40) : at;
@@ -70,6 +76,25 @@ try {
     const line = await page.evaluate(() => { const pts = window.__strike.lineOnScreen().filter(p => p.x > 250 && p.x < 1250 && p.y > 200 && p.y < 760); pts.sort((p, q) => Math.hypot(p.x - 750, p.y - 450) - Math.hypot(q.x - 750, q.y - 450)); return pts[0] ?? null; });
     const p = line ?? { x: 800, y: 450 };
     await drag({ x: p.x - 90, y: p.y + 20 }, { x: p.x + 90, y: p.y - 20 }, name);
+  };
+  /** Escape, and once more if it opened the pause's panel (nothing was held to let go of). */
+  const letGo = async () => { await page.keyboard.press('Escape'); await wait(300); if (await page.evaluate(() => window.__strike.isPaused())) { await page.keyboard.press('Escape'); await wait(300); } };
+  /** The rest's shots at this camera, named `tag`: a missile's target, our own unit under a strafe, a missile's slots. */
+  const restShots = async tag => {
+    const theirs = () => page.evaluate(() => { const pts = window.__strike.lineOnScreen().filter(p => p.x > 300 && p.x < 1300 && p.y > 200 && p.y < 700); pts.sort((p, q) => Math.hypot(p.x - 800, p.y - 450) - Math.hypot(q.x - 800, q.y - 450)); return pts[0] ?? null; });
+    const picked = await page.evaluate(() => { window.__strike.giveHover('cobra', 600); window.__strike.givePicks('cobra', 3); return window.__strike.pickType('cobra'); }); await wait(600);
+    const t = await theirs();
+    console.log('projectorShots: rest target', tag, picked, JSON.stringify(t));
+    if (t) { await page.mouse.move(t.x + 30, t.y + 14, { steps: 4 }); await wait(900); await shot(`${tag}-target`); }
+    const own = await page.evaluate(() => { const q = window.__strike.front(); const pts = (q?.tanks ?? []).filter(u => u.side === 'ours' && u.hp > 0 && !u.isOnRoad).map(u => window.__strike.screenOf(u.x, u.y)).filter(p => p && p.x > 300 && p.x < 1300 && p.y > 200 && p.y < 700); pts.sort((p, r) => Math.hypot(p.x - 800, p.y - 450) - Math.hypot(r.x - 800, r.y - 450)); return pts[0] ?? null; });
+    await page.evaluate(() => window.__strike.pickType('hog')); await wait(600);
+    if (own) await drag({ x: own.x - 80, y: own.y + 16 }, { x: own.x + 50, y: own.y - 10 }, `${tag}-warn`);
+    await page.evaluate(() => window.__strike.pickType('cobra')); await wait(600);
+    if (t) {
+      await page.mouse.move(t.x + 4, t.y + 2, { steps: 4 }); await wait(400);
+      await page.mouse.down(); await page.mouse.up(); await wait(300); await page.mouse.move(t.x + 170, t.y + 120, { steps: 4 }); await wait(900); await shot(`${tag}-slots`);
+      await letGo();
+    }
   };
   if (group === 'front') {
     await shot('play');
@@ -107,6 +132,8 @@ try {
     await page.evaluate(c => window.__strike.lookFrom(c), play); await wait(1500);
     const s2 = await page.evaluate(() => window.__strike.dropSpot());
     if (s2) await drag(s2.a, s2.b, 'play'); else await shot('play');
+    // (Dragged off the houses: the teams that find no roof, their hollow rings.)
+    for (const [k, x, y] of [[1, 230, 640], [2, 1380, 760]]) await drag({ x, y }, { x: x + 90, y: y - 40 }, `nohouse${k}`);
     console.log('projectorShots: drop', !!d, !!s, !!s2);
   } else if (group === 'position') {
     await page.evaluate(() => window.__strike.lookAtPosition(300)); await wait(1500); await shot('close');
@@ -114,6 +141,29 @@ try {
   } else if (group === 'objective') {
     await shot('play');
     for (const d of [420, 200]) { await page.evaluate(k => window.__strike.lookAtPosition(k), d); await wait(1500); await shot(`close${d}`); }
+  } else if (group === 'sample') {
+    // (The play camera's own distance and tilt, over the position.)
+    await page.evaluate(d => window.__strike.lookAtPosition(d), play.dist); await wait(1500); await shot('play');
+    for (const d of [520, 260]) { await page.evaluate(k => window.__strike.lookAtPosition(k), d); await wait(1500); await shot(`close${d}`); }
+    const c = await page.evaluate(() => window.__strike.cameraNow().at);
+    for (const [name, x, y, d] of [['hover', -420, -330, 560], ['hoveredge', -420, -130, 220], ['cues', 190, -380, 620], ['cuesclose', 500, -260, 260], ['band', -600, 200, 300]]) {
+      await page.evaluate(q => window.__strike.lookAtPoint(q[0], q[1], q[2]), [c.x + x, c.y + y, d]); await wait(1500); await shot(name);
+    }
+  } else if (group === 'rest') {
+    await restShots('play');
+    const b = await border();
+    if (b) { await page.evaluate(c => window.__strike.lookAtPoint(c.x, c.y, 420), b); await wait(1500); await restShots('close'); }
+  } else if (group === 'refused') {
+    // (A COBRA in hand, the pointer on a vehicle its road has taken under trees: the call refused.)
+    await page.evaluate(() => { window.__strike.giveHover('cobra', 600); return window.__strike.pickType('cobra'); });
+    await page.waitForFunction(() => !!window.__strike.coveredAt(), null, { timeout: 200000, polling: 500 });
+    for (const [name, d] of [['play', play.dist], ['close', 420], ['closer', 200]]) {
+      const hid = await page.evaluate(k => { const p = window.__strike.coveredAt(); if (!p) return null; window.__strike.lookAtPoint(p.x, p.y, k); return p; }, d);
+      await wait(1500);
+      const q = hid && await page.evaluate(() => { const p = window.__strike.coveredAt(); return p ? window.__strike.screenOf(p.x, p.y) : null; });
+      console.log('projectorShots: refused', name, JSON.stringify(q));
+      if (q) { await page.mouse.move(q.x + 2, q.y + 2, { steps: 4 }); await wait(900); await shot(name); }
+    }
   } else if (group === 'loop') {
     // (The orders' group's view: strikes laid on the lead column over the front, their impact areas on the ground.)
     const laid = [];

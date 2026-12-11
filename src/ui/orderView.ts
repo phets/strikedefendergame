@@ -73,7 +73,7 @@ export function createOrderView(c: OrderContext, weapon: () => WeaponSpec, input
     // (Where the rules say how the weapon would hit it, the ring wears the hit's light, as its bullseye does: green for
     // a side hit, grey for a front hit, src/ui/bullseyePlate.ts; the call's own green there would read as a side hit.)
     const hit = c.hitOn?.(p) ?? null;
-    targetMarks(layer, m, q, alpha, hit === 'side' ? m.enemy.sideHit : hit === 'front' ? m.enemy.frontHit : undefined);
+    targetMarks(layer, v, m, p, alpha, hit === 'side' ? m.enemy.sideHit : hit === 'front' ? m.enemy.frontHit : undefined);
     if (inS !== null) count(layer, q, inS, alpha, name, 'target', { x: 0, y: 1 }, 24);
   };
 
@@ -82,14 +82,13 @@ export function createOrderView(c: OrderContext, weapon: () => WeaponSpec, input
     let last: XY | null = null;
     for (const p of input.picked) { const t = c.target(p); if (t) { targetRing(layer, t, 1, null, ''); last = t; } }
     // (Under the latest: the call's slots, taken and still open.)
-    const q = last ? on(last) : null;
-    if (q?.isVisible) slotMarks(layer, m, q, input.picked.length, c.picks?.() ?? 1);
+    if (last) slotMarks(layer, v, m, last, input.picked.length, c.picks?.() ?? 1);
   };
 
   /** The vehicle under forest that refuses a call pressed at `at`: the refusal mark on it. */
   const hiddenRing = (layer: MarkLayer, at: XY) => {
-    const h = c.hidden?.(at), q = h ? on(h.at) : null;
-    if (q?.isVisible) refusedMarks(layer, m, q, h!.why, h!.of);
+    const h = c.hidden?.(at);
+    if (h) refusedMarks(layer, v, m, h.at, h.why, h.of);
   };
 
   /** A laid call's countdown: by its start (the kit), or in its window by the lane's middle on the side with room (the
@@ -107,7 +106,7 @@ export function createOrderView(c: OrderContext, weapon: () => WeaponSpec, input
     pickedRings(layer);
     const w = weapon(), end = input.endNow() ?? from, laid = layPattern(w.pattern, from, end, c.approach()), pass = c.forecast(from, end);
     // Our own units under it: a warning ring round each, and what it would lose on a plate (an X: destroyed).
-    for (const f of c.friendly(from, end)) { const q = on(f.at); if (q.isVisible) warningMarks(layer, m, q, lossText(f.loss, f.isDown), appearedShare(m, `warn ${f.at.x} ${f.at.y}`)); }
+    for (const f of c.friendly(from, end)) warningMarks(layer, v, m, f.at, lossText(f.loss, f.isDown), appearedShare(m, `warn ${f.at.x} ${f.at.y}`));
     const taken = w.guided ? c.target(from) : null, inS = pass?.impactIn ?? w.toImpact, name = c.callsign?.() ?? '';
     // A guided weapon's launch: a mark where it is let go, a line from there to its target (the aircraft's break away
     // is its pass's own path).
@@ -128,8 +127,8 @@ export function createOrderView(c: OrderContext, weapon: () => WeaponSpec, input
     if (q.isVisible) chipMarks(layer, m, q, weapon(), c.rounds(), ready >= 1);
     if (ready < 1) {
       cursorRing(layer, v, m, p, ready, 0, time(c.readyIn()));
-      const f = input.refusedFlash, q2 = f && performance.now() - f.t < REFUSED_FLASH_MS ? on(f.at) : null;
-      if (q2?.isVisible) refusedMarks(layer, m, q2, 'notReady');
+      const f = input.refusedFlash;
+      if (f && performance.now() - f.t < REFUSED_FLASH_MS) refusedMarks(layer, v, m, f.at, 'notReady');
       return;
     }
     const taken = weapon().guided ? c.target(p) : null, t = taken ? on(taken) : null;

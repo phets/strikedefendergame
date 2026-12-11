@@ -2,7 +2,7 @@
  * The enemy columns' marks drawn in the 3D world (a video game): what the convoy's chevrons and the lead marks drew
  * over the picture, as the world's marks (src/render/marks).
  *
- * - **Not drawing:** a small stop square at a stopped column's head; no chevrons on the road (the owner, 2026-12-10).
+ * - **Not drawing:** a small stop square at a stopped column's head, the projector's light on the ground; no chevrons on the road (the owner, 2026-12-10).
  * - **Drawing** (an asset picked and the pointer over the map, pressed or not): for each column whose head will be near
  *   the pattern, the time strip on its road from its tail now to its head's place at T (the rules' forecast,
  *   src/game/columns.ts), thin and quiet, the path to the ghosts; at each vehicle's place at T its ghost, a bullseye painted flat on the ground (the owner's mock-up of
@@ -10,7 +10,7 @@
  *   amber, SAM violet, as on the shelf), white, a dark ring, white, a centre in the border's colour, a white dot; over
  *   the call's pattern (drawn in the world before it: src/ui/callMarks.ts), at full strength and popping when the
  *   pattern will hit it there, a little quieter when not; ghosts closer than their width merge into one with a
- *   count; the head's ghost carries the column's count; a column that stops before T ends at a bar across its road.
+ *   count (no count of the column on its head's ghost: the owner, 2026-12-10); a column that stops before T ends at a bar across its road.
  *   Columns far from the pattern keep only a stopped one's square, dimmed. A weapon that picks a unit (guided) draws none of
  *   this: its bullseyes lie under the units where they are now (src/ui/pickMarks.ts). A call that hits from a side (a
  *   gun's: `ColumnAim.sides`) puts the steel plate on each ghost's front and lights the ghosts it would hit, green
@@ -25,6 +25,7 @@ import type { XY } from '../rules/pattern';
 import { easeOutCubic } from './easing';
 import { isOnGround } from '../render/marks/markLayout';
 import { steelPlate, type HitSide, type Plate } from './bullseyePlate';
+import { put, spotOf, thrown } from './thrownKit';
 
 /** What the marks need of the view. */
 interface ColumnContext {
@@ -150,11 +151,21 @@ function isNear(column: Column, aim: ColumnAim): boolean {
   return Math.hypot(head.x - aim.centre.x, head.y - aim.centre.y) <= Math.max(NEAR.least, NEAR.lengths * aim.length);
 }
 
+/** The stop square's half size on the ground, px. */
+const STOP_PX = 5.5;
+
 /** Off the draw: a small stop square at a stopped column's head; nothing for a moving one (no chevrons on the road: the
  * owner, 2026-12-10, "I don't want to see these red chevrons anymore"). */
 function stopSquare(layer: MarkLayer, c: ColumnContext, column: Column, rgb: string, alpha: number): void {
   if (!column.isStopped) return;
-  const p = column.at(column.vehicles[0]!.along);
+  const p = column.at(column.vehicles[0]!.along), s = spotOf(layer, c, p, STOP_PX * 2);
+  // (On the ground a square of light with its line round it, its size on the screen held; past the marks' ground, on the screen, inked.)
+  if (s) {
+    const k = STOP_PX, a = put(s, -k, -k), b = put(s, k, -k), d = put(s, k, k), e = put(s, -k, k);
+    layer.ground.fill([a, b, d, a, d, e], { rgb, alpha, whole: true, keep: true });
+    layer.ground.polyline([a, b, d, e, a], { ...thrown(rgb, alpha, 2.4), whole: true });
+    return;
+  }
   layer.screen.rect({ x: 0, y: 0 }, { x: 4, y: 4 }, 1, { rgb, alpha, casing: 1, under: 0.8 }, layer.anchorAt({ ...lift(c, p), z: c.heightAt(p.x, p.y) + 3 }));
 }
 
@@ -178,7 +189,7 @@ function drawn(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnAi
  * vehicles the call would hit). */
 interface Ghost { vehicles: ColumnVehicle[]; at: XY & { heading: number }; px: Pt; under: number; plate?: Plate }
 
-/** The column's ghosts at T: merged where closer than their width, the head's carrying the count; a bar across the
+/** The column's ghosts at T: merged where closer than their width; a bar across the
  * road where the column stops before T. */
 function ghosts(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnAim, inks: ColumnInks, m: Motion): void {
   const px = bullseyePx(c.view().h), merged: Ghost[] = [];
@@ -190,17 +201,17 @@ function ghosts(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnA
     if (g && Math.hypot(q.x - g.px.x, q.y - g.px.y) < GHOST.merge * px) { g.vehicles.push(v); g.under += aim.inside(at) ? 1 : 0; if (g.plate) g.plate.hit ??= hit; continue; }
     merged.push({ vehicles: [v], at, px: q, under: aim.inside(at) ? 1 : 0, plate: aim.sides ? { facing: at.heading, hit, side: inks.side, front: inks.front } : undefined });
   }
-  merged.forEach((g, k) => ghost(layer, c, g, px, inks, m, k === 0 ? column.vehicles.length : 0));
+  for (const g of merged) ghost(layer, c, g, px, inks, m);
   const end = column.vehicles[0]!;
   if (end.isAtEnd) {
     const p = column.at(column.length), f = ahead(p.heading), mpp = c.metresPerPx(lift(c, p)), r = 8 * mpp;
-    layer.ground.segment({ x: p.x - f.y * r, y: p.y + f.x * r }, { x: p.x + f.y * r, y: p.y - f.x * r }, { rgb: inkOf(end, inks), width: 3, casing: 1, under: 0.7, alpha: m.strength });
+    layer.ground.segment({ x: p.x - f.y * r, y: p.y + f.x * r }, { x: p.x + f.y * r, y: p.y - f.x * r }, { ...thrown(inkOf(end, inks), m.strength, 3.4), whole: true });
   }
 }
 
 /** One ghost: a bullseye in its threat's colour painted flat on the ground where it will be, at full strength under
- * the call; its pop and ring as it comes under; its count when merged; the column's count over the head's. */
-function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, inks: ColumnInks, m: Motion, count: number): void {
+ * the call; its pop and ring as it comes under; its count when merged. */
+function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, inks: ColumnInks, m: Motion): void {
   // (Armour's ghost in a deeper red than the enemy's line colour: painted into the world, a light red greys under the
   // tone map, and the ghost must stay the loudest thing while drawing.)
   const v = g.vehicles[0]!, rgb = bullseyeRgb(v.kind, inks), key = v.id, all = g.under === g.vehicles.length, none = g.under === 0;
@@ -213,19 +224,9 @@ function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, inks: C
   const strength = (none ? GHOST.outside : all ? 1 : (1 + GHOST.outside) / 2) * alpha;
   bullseye(layer, c, g.at, radius * pop, rgb, strength, g.plate);
   if (age < GHOST.ringMs) layer.ground.arc(g.at, radius + ((GHOST.ringPx * age) / GHOST.ringMs) * mpp, 0, 1, { rgb, alpha: (1 - age / GHOST.ringMs) * alpha, width: 2, whole: true, keep: true });
-  if (g.vehicles.length <= 1 && count <= 0) return;
+  if (g.vehicles.length <= 1) return;
   // (The counts on the screen over it, held 3 m over the ground: the road is drawn a little above it, and an anchor
   // under its surface would be hidden.)
   const anchor = layer.anchorAt({ ...lift(c, g.at), z: c.heightAt(g.at.x, g.at.y) + 3 });
   if (g.vehicles.length > 1) layer.screen.text({ x: px * 0.62, y: -px * 0.3 }, String(g.vehicles.length), { face: 'digits', px: 14, ink: { rgb, alpha, casing: 1.5, under: 1, keep: true } }, anchor);
-  if (count > 0) countDiamond(layer, { x: 0, y: -px * 0.5 - 20 }, count, inks.enemy, alpha, anchor);
-}
-
-/** The column's count in a diamond (the group's mark, carried by the head's ghost while drawing). */
-function countDiamond(layer: MarkLayer, at: Pt, count: number, rgb: string, alpha: number, anchor: number): void {
-  const r = 14, top = { x: at.x, y: at.y - r }, right = { x: at.x + r, y: at.y }, bottom = { x: at.x, y: at.y + r }, left = { x: at.x - r, y: at.y };
-  layer.screen.triangle(top, right, bottom, { rgb: '46,0,0', alpha: 0.72 * alpha, keep: true }, anchor);
-  layer.screen.triangle(top, bottom, left, { rgb: '46,0,0', alpha: 0.72 * alpha, keep: true }, anchor);
-  layer.screen.polyline([top, right, bottom, left, top], { rgb, alpha, width: 2.4, casing: 1, under: 0.7, keep: true }, anchor);
-  layer.screen.text(at, String(count), { face: 'digits', px: 18, align: 'centre', ink: { rgb, alpha, casing: 1.5, under: 1, keep: true } }, anchor);
 }
