@@ -1,6 +1,6 @@
 /**
- * The chapter screen's camera views (a video game's endless table, tableScreen.ts): over the whole table, a mission's
- * sign, the battle's camera on the table, the chooser; and the ease the camera moves with.
+ * The chapter screen's camera views (a video game's case chooser, tableScreen.ts): the opening's over the shut case,
+ * the chooser's over the open case, the battle's camera on the table; and the ease the camera moves with.
  * Pure: each takes what it looks at as its arguments.
  *
  * @module
@@ -8,10 +8,8 @@
 import * as THREE from 'three/webgpu';
 import type { CameraState } from '../../contract/snapshot';
 import { EXAGGERATION } from './relief';
-import { TABLE, type TableScene } from './tableScene';
-import { matWidth, SHELF } from './tableShelf';
-import { CASE_FRONT_M, caseSize, caseToTable } from './caseLayout';
-import { FAN } from './flagFan';
+import type { TableScene } from './tableScene';
+import { ZARGES, type ZargesLayout } from './zargesLayout';
 
 /** A view of the camera: where it stands, what it looks at, its field of view (deg). */
 export interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
@@ -37,106 +35,61 @@ export function onTable(scene: TableScene, c: CameraState, exaggeration: number)
   return { pos: scene.world(from), look: scene.world(at), fov: BATTLE_FOV };
 }
 
-/** The overview (the owner, 2026-12-08, of the tries at 30, 45 and 60 deg: 60, closer and looking down more, the shelf
- * along the frame's foot, the map filling the rest): its look down below the horizontal, deg, its field of view, deg,
- * the margin kept inside the frame's edges, a share of each half, and the dolly: the camera moved back along its own
- * view, its distance to the table that many times the nearest fit's (the owner, 2026-12-09: the map and the units
- * "dollied back a little bit (rather than zoomed out)", a margin of table around them). */
-export const OVERVIEW = { pitch: 60, fov: 40, margin: 0.03, dolly: 1.12 } as const;
+/** The chooser's view of the open case (the owner, 2026-12-11: forward, zoomed in, tilted down; the space below the
+ * cut-outs to the screen's foot equal to the space above them to the map's edge; the case's lower part out of view):
+ * its look down, deg, its field of view, deg, and the map's far edge's margin under the frame's top (a share of the
+ * frame's half height). */
+export const CASE_VIEW = { pitch: 54, fov: 40, margin: 0.035 } as const;
 
-/** What the overview frames of a table: the relief's depth and its highest ground along its back edge over its foot,
- * m, and its signs' tops (the table's own frame). */
-interface OverviewFrame { d: number; top: number; signs: THREE.Vector3[] }
-/** A table's frame before one is built (the deepest table's, about). */
-const FRAME_GUESS: OverviewFrame = { d: 1.9, top: 0.08, signs: [] };
-
-/** Table `scene`'s frame for the overview: its relief's size and its standing signs' tops. */
-export function frameOf(scene: TableScene): OverviewFrame {
-  scene.group.updateMatrixWorld(true);
-  const at = new THREE.Vector3().setFromMatrixPosition(scene.group.matrixWorld), signs: THREE.Vector3[] = [];
-  // (Each sign as it stands, shut and not sunk, whatever it shows now: its plate's top, to either side of its post.)
-  for (const f of scene.flags.values()) {
-    const foot = f.group.getWorldPosition(new THREE.Vector3()).sub(at);
-    signs.push(foot.clone().add(new THREE.Vector3(-FAN.cloth, f.height, 0)), foot.clone().add(new THREE.Vector3(FAN.cloth, f.height, 0)));
-  }
-  return { d: scene.relief.d, top: backTop(scene.relief.mesh, scene.relief.d), signs };
+/** Where `q` lands on the screen's height (-1 foot, 1 top) from a camera at `c` looking down `pitchRad`, field `fovDeg`. */
+function screenY(q: THREE.Vector3, c: THREE.Vector3, pitchRad: number, fovDeg: number): number {
+  const fwd = new THREE.Vector3(0, -Math.sin(pitchRad), -Math.cos(pitchRad)), up = new THREE.Vector3(0, Math.cos(pitchRad), -Math.sin(pitchRad)), d = q.clone().sub(c);
+  return d.dot(up) / (d.dot(fwd) * Math.tan(THREE.MathUtils.degToRad(fovDeg / 2)));
 }
 
-/** The highest ground along a relief's back edge (its far `BACK` share), over its foot, m: what rises over the far
- * edge on the screen (a ridge further in stays under it). Kept a relief. */
-const BACK = 0.15, backTops = new WeakMap<THREE.Mesh, number>();
-function backTop(mesh: THREE.Mesh, d: number): number {
-  const kept = backTops.get(mesh);
-  if (kept !== undefined) return kept;
-  const pos = mesh.geometry.getAttribute('position'), edge = -d / 2 + BACK * d;
-  let top = 0;
-  for (let i = 0; i < pos.count; i++) if (pos.getZ(i) < edge) top = Math.max(top, pos.getY(i));
-  backTops.set(mesh, top);
-  return top;
+/** The chooser's view of case `L` on the table at `topY` (CASE_VIEW): the gap from the map's near edge down to the
+ * cut-outs' row equal to the gap from the row's foot to the frame's foot, and the map's far edge just under the frame's
+ * top, or where the row's ends would then leave the frame's sides at `aspect`, those ends just inside them (two
+ * conditions on the camera's height and place along the table, met by Newton's steps). */
+export function caseShot(L: ZargesLayout, topY: number, aspect = 16 / 9): Shot {
+  const p = THREE.MathUtils.degToRad(CASE_VIEW.pitch), fov = CASE_VIEW.fov, fwd = new THREE.Vector3(0, -Math.sin(p), -Math.cos(p));
+  const far = new THREE.Vector3(0, topY + L.hingeY, L.lidZ - L.innerD / 2), near = new THREE.Vector3(0, topY + L.hingeY, L.hingeZ);
+  const rowTop = new THREE.Vector3(0, topY + L.foamY, L.rowTop), rowFoot = new THREE.Vector3(0, topY + L.foamY, L.rowFoot);
+  // (The row's outer ends at its foot, the nearest: where they land across, 1 the frame's side.)
+  const half = L.pockets.length ? Math.max(...L.pockets.map(q => Math.abs(q.x) + q.w / 2)) + 0.03 : L.innerW / 2;
+  const across = (c: THREE.Vector3) => half / (Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect * rowFoot.clone().sub(c).dot(fwd));
+  const gaps = (c: THREE.Vector3) => (screenY(near, c, p, fov) - screenY(rowTop, c, p, fov)) - (screenY(rowFoot, c, p, fov) + 1);
+  const solve = (first: (c: THREE.Vector3) => number) => {
+    const fit = (c: THREE.Vector3) => [first(c), gaps(c)] as const, c = new THREE.Vector3(0, topY + 3, L.hingeZ + 2);
+    for (let k = 0; k < 40; k++) {
+      const f = fit(c), e = 1e-4, fy = fit(c.clone().setY(c.y + e)), fz = fit(c.clone().setZ(c.z + e));
+      const a = (fy[0] - f[0]) / e, b = (fz[0] - f[0]) / e, cc = (fy[1] - f[1]) / e, d = (fz[1] - f[1]) / e, det = a * d - b * cc;
+      if (Math.abs(det) < 1e-12) break;
+      const dy = (d * f[0] - b * f[1]) / det, dz = (a * f[1] - cc * f[0]) / det;
+      c.y -= dy; c.z -= dz;
+      if (Math.abs(dy) + Math.abs(dz) < 1e-9) break;
+    }
+    return c;
+  };
+  let c = solve(q => screenY(far, q, p, fov) - (1 - 2 * CASE_VIEW.margin));
+  if (across(c) > 1 - CASE_VIEW.margin) c = solve(q => across(q) - (1 - CASE_VIEW.margin));
+  const dist = (c.y - topY - L.foamY) / Math.sin(p);
+  return { pos: c, look: c.clone().addScaledVector(fwd, dist), fov };
 }
 
-/** The view over the whole table at `x` along the room, framing a relief of `size` at the overview's look down
- * (OVERVIEW.pitch): the shelf along the frame's foot, the map filling the rest. */
-export function overview(aspect: number, x: number, size: OverviewFrame = FRAME_GUESS): Shot {
-  return fitOverview(aspect, x, size, OVERVIEW.pitch);
+/** The opening's view: steeply down onto the shut case in the projector's light (CASE_VIEW's field), the case about
+ * TITLE_VIEW.share of the frame's width (or of its height, on a narrow window). */
+const TITLE_VIEW = { pitch: 72, share: 0.7 } as const;
+
+/** The opening's view of case `L` on the table at `topY` at window `aspect`. */
+export function titleShot(L: ZargesLayout, topY: number, aspect = 16 / 9): Shot {
+  const p = THREE.MathUtils.degToRad(TITLE_VIEW.pitch), t = Math.tan(THREE.MathUtils.degToRad(CASE_VIEW.fov / 2));
+  const look = new THREE.Vector3(0, topY + ZARGES.baseH + ZARGES.lidH, L.baseZ + 0.08);
+  const dist = Math.max(ZARGES.w / TITLE_VIEW.share / (2 * t * aspect), (ZARGES.d * Math.sin(p)) / TITLE_VIEW.share / (2 * t));
+  return { pos: look.clone().add(new THREE.Vector3(0, Math.sin(p), Math.cos(p)).multiplyScalar(dist)), look, fov: CASE_VIEW.fov };
 }
 
-/** What the overview keeps in its frame, m (the table's own frame, tableScene.ts): the display case's nearest corners
- * on the table top and its far edge's standing over it, the relief's plinth with its highest ground, and the signs' tops. */
-function framePoints(size: OverviewFrame): THREE.Vector3[] {
-  const depot = caseSize(9, matWidth(TABLE.relief)), front = SHELF.z + CASE_FRONT_M, edge = caseToTable(depot, depot.h, 0), cx = depot.w / 2;
-  const near = TABLE.reliefZ + size.d / 2 + 0.04, far = TABLE.reliefZ - size.d / 2 - 0.04, hx = TABLE.relief / 2 + 0.04, ground = TABLE.top + 0.03 + size.top;
-  const v = (a: number, b: number, c: number) => new THREE.Vector3(a, b, c);
-  return [
-    v(-cx, TABLE.top, front), v(cx, TABLE.top, front), v(-cx, TABLE.top + edge.up, front + edge.out), v(cx, TABLE.top + edge.up, front + edge.out),
-    v(-hx, TABLE.top + 0.03, near), v(hx, TABLE.top + 0.03, near), v(-hx, TABLE.top + 0.03, far), v(hx, TABLE.top + 0.03, far),
-    v(-hx, ground, far), v(hx, ground, far), ...size.signs,
-  ];
-}
-
-/** The overview at `pitchDeg` below the horizontal: the camera as near as every frame point allows at `aspect`, the
- * shelf's front on the frame's foot, the rest centred across, then dollied back OVERVIEW.dolly times as far (a fixed look: each edge of the frame is a plane linear
- * in the camera's place, so the nearest place is found in closed form). */
-function fitOverview(aspect: number, x: number, size: OverviewFrame, pitchDeg: number): Shot {
-  const p = THREE.MathUtils.degToRad(pitchDeg), f = new THREE.Vector3(0, -Math.sin(p), -Math.cos(p)), u = new THREE.Vector3(0, Math.cos(p), -Math.sin(p));
-  const ty = Math.tan(THREE.MathUtils.degToRad(OVERVIEW.fov / 2)) * (1 - OVERVIEW.margin), tx = ty * aspect;
-  const pts = framePoints(size).map(q => ({ x: q.x, y: q.dot(u), z: q.dot(f) }));
-  // (The camera at s along x, w along u and t back along the view: a point's x - s within tx (z + t), its y - w within
-  // ty (z + t). The least t for which some s and w fit, then s and w.)
-  let t = -Infinity;
-  for (const a of pts) for (const b of pts) t = Math.max(t, ((a.x - b.x) / tx - a.z - b.z) / 2, ((a.y - b.y) / ty - a.z - b.z) / 2);
-  let sLo = -Infinity, sHi = Infinity, wHi = Infinity;
-  for (const q of pts) { sLo = Math.max(sLo, q.x - tx * (q.z + t)); sHi = Math.min(sHi, q.x + tx * (q.z + t)); wHi = Math.min(wHi, q.y + ty * (q.z + t)); }
-  const near = new THREE.Vector3((sLo + sHi) / 2 + x, 0, 0).addScaledVector(u, wHi).addScaledVector(f, -t);
-  const dist = (near.y - TABLE.top) / Math.sin(p), look = near.clone().addScaledVector(f, dist);
-  // (Then dollied back along the view: the same look, OVERVIEW.dolly times as far.)
-  return { pos: look.clone().addScaledVector(f, -dist * OVERVIEW.dolly), look, fov: OVERVIEW.fov };
-}
-
-/** The view of mission `id`: its sign and every road its enemies come in on, framed from the front and above, close
- * enough that the shelf leaves the frame (the owner, 2026-12-07: the camera frames the mission's area). */
-export function focusOf(scene: TableScene, id: string, aspect = 16 / 9): Shot {
-  const f = scene.flags.get(id), sign = new THREE.Vector3();
-  if (!f) return overview(aspect, 0);
-  f.group.getWorldPosition(sign);
-  const area = new THREE.Box3().expandByPoint(sign);
-  for (const road of f.roads) area.expandByPoint(scene.world(road.getPoint(0))).expandByPoint(scene.world(road.getPoint(1)));
-  const look = area.getCenter(new THREE.Vector3()), size = area.getSize(new THREE.Vector3());
-  // (The sign stands up from the sand, open in focus: the look raised toward its panel; the distance from the area's
-  // spread, wider screens a little nearer.)
-  look.y = TABLE.top + 0.34;
-  const spread = Math.max(0.55, size.x / Math.min(1.6, aspect / 1.1), size.z * 1.4), dist = 0.7 + spread * 1.15;
-  return { pos: look.clone().add(new THREE.Vector3(-0.08, 0.62, 0.78).normalize().multiplyScalar(dist)), look, fov: 40 };
-}
-
-/** How far the chooser's view is moved on toward the far side of the table, m: the row of dossiers a little lower in
- * the frame, the game's title's shadow in the wood above it (the owner, 2026-12-08). */
-export const CHOOSER_DROP_M = 0.25;
-
-/** The chooser's view: the overview's look, moved along to the table's middle (the overview leans toward the chapter
- * card) and on by CHOOSER_DROP_M, the row of dossiers across its lower half. */
-export function chooserShot(aspect: number): Shot {
-  const s = overview(aspect, -overview(aspect, 0).look.x);
-  s.pos.z -= CHOOSER_DROP_M; s.look.z -= CHOOSER_DROP_M;
-  return s;
+/** A shot `u` of the way from `a` to `b` (eased by the caller). */
+export function shotBetween(a: Shot, b: Shot, u: number): Shot {
+  return { pos: a.pos.clone().lerp(b.pos, u), look: a.look.clone().lerp(b.look, u), fov: a.fov + (b.fov - a.fov) * u };
 }

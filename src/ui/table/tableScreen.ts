@@ -1,42 +1,26 @@
 /**
- * The chapter screen as an endless table (a video game; the owner's "infinite table"): the table (room.ts) with its
- * chooser's dossiers and each chapter's sand table (tableScene.ts) sunk in its middle, drawn on the page's one renderer
- * (src/game/gpu.ts) under the look's own grade (src/render/core/grade.ts), with its camera and its controls. One page
- * from the table to the battle and back, and between chapters (the one-page plan, src/game/stage.ts): nothing here
- * loads a page.
+ * The chapter screen (a video game; the owner's opening and case chooser, 2026-12-11): a blue-grey Formica table in
+ * the dark under an overhead projector (room.ts), drawn on the page's one renderer (src/game/gpu.ts) under the look's
+ * own grade, with its camera and its controls. One page from the table to the battle and back (the one-page plan,
+ * src/game/stage.ts): nothing here loads a page.
  *
- * - **The chooser** (the first screen): six dossiers in a row. A press on an open chapter's (or its number key) slides
- *   them off the frame and rises its sand map out of the table (about 1.5 s, chooser.ts); a locked one's shakes and
- *   the refusal sounds. Escape over the whole table sinks the map back and the dossiers return.
- * - **At a table.** The camera opens over the whole table and drifts; a press on a flag picks its mission and eases the
- *   camera to it (the mission plate shows its stars); Escape, or a press beside everything, goes back over the table.
- *   Each pick, and the suggested mission once at a table's opening, is told to the outer loop (`controls.pick`), which
- *   builds its world.
- * - **The start.** The start key's lamp says whether the picked mission's world is ready: dark while it is built, lit
- *   once it is. The start key, a second press on the picked flag, Enter or Space, or a mission's number key starts it:
- *   at once when its world is ready; else the press is kept (the lamp blinks) and the start follows the moment it is,
- *   never a wait half-way. The camera dives into the model and ends at the battle's opening camera
- *   (src/game/opening.ts), the heights easing from the model's raise to the real ground's over the last part; its last
- *   frame drawn into a render target, the hand-over goes to the battle in memory.
- * - **After the battle** (`open`): the camera starts where the battle's ended and pulls out to the mission's sign; a
- *   chapter the result opened is unlocked on the chooser (the map sinks back to it, then its dossier's seal, string and
- *   grey come off); with `next` given (Retry, Next) that starts at once and the unlocking waits for the chooser.
- * - A press on a desk model buys its offer (when the funds allow).
- * - The upgrade tree (treeStand.ts): a press on a unit's stand grows its tree out of its model (again: drops it; an
- *   unowned unit's tree all locked with its price at the foot, and a second press buys it),
- *   the rest of the table blurred (treeFocus.ts); a press on a lens (or the refit cap) picks it, a second press on it
- *   buys it (when the funds allow); any other press, or Escape, drops the tree.
+ * - **The opening** (tableOpening.ts), at every start, while the game loads: the FEZ GAMES slide on the projector, the
+ *   Zarges dropped into the light, POINT ALPHA on its lid and the year's slide, 1985 filling as the start's true share
+ *   is done; then the latches, the lid opening flat, the camera easing in. A click skips the show, not the loading.
+ * - **The chooser** (the open case, Point Alpha's): the map in the lid with the mission slide over it, the foam tray in
+ *   the base (tableScene.ts). Hover inks an area's border bolder, a press hatches it (its mission picked: its world
+ *   built behind), a second press on the hatched area starts it: the camera dives into the map to the battle's opening
+ *   camera, its last frame handed over in memory. A press on a unit's DYMO label buys it.
+ * - **After the battle** (`open`): the camera starts where the battle's ended and rises back to the open case; a star
+ *   won is filled in live on the slide. Retry and Next start at once.
  *
- * The presses land on plain buttons laid over the picture at each thing's place, moved every frame (the sound's
- * `data-sound`, the checks' `data-smoke` hooks on them). No sentence, nothing scrolls.
- *
- * Quality follows the battle's ladder (src/render/core/quality.ts): the rung an integrated chip starts at, or `?rung=`;
- * its resolution scale and its shadows. `window.__table` is the pictures' and the measures' hook (tableHook.ts).
+ * The presses land on plain buttons laid over the picture (a mission's writing, a unit's label: `data-mission`,
+ * `data-start` on the picked one, `data-offer`) and on the pointer's place over the map. No sentence, nothing scrolls.
+ * `window.__table` is the pictures' and the measures' hook (tableHook.ts).
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { TABLE } from './tableScene';
 import type { Gpu } from '../../game/gpu';
 import type { ChapterModel } from '../../game/outerModel';
 import type { TableControls, TableScreen } from '../../game/stage';
@@ -46,53 +30,60 @@ import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { EXAGGERATION } from './relief';
 import { loadTableKit } from './tableArt';
-import { titlePullOf } from './titleFocus';
-import { createTableTree } from './tableTree';
-import { NEAR_PLANE, overview } from './tableShots';
-import { createSeats } from './tableSeats';
+import { NEAR_PLANE, titleShot } from './tableShots';
+import { createChapterTable } from './chapterTable';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
-import { beginStartup, gameReady, isStarting, setStartProgress, startShare } from '../../game/startup';
+import { beginStartup, gameReady, isStarting, openingShare, openingStep, setStartProgress, startShare } from '../../game/startup';
 import { createCameraRig } from './cameraRig';
 import { createHitLayer } from './hitLayer';
-import { createTableState, modelAt, type TableParts } from './tableState';
+import { createTableState, nextOf, type TableParts } from './tableState';
+import { freeScene } from './sceneMemory';
 import { createTableRenderer } from './tableRenderer';
 import { createTableInput } from './tableInput';
 import { createTableFrames } from './tableFrames';
 import { createTableTrips } from './tableTrips';
+import { createOpening, isOpeningOff } from './tableOpening';
+import { zargesLayout } from './zargesLayout';
+import { forgetStar, TABLE } from './tableScene';
 
-/** The endless table in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table `balance`
- * they are laid over), each one's model in `models`, chapter `focus` the one at its table; `controls` what its picks
- * and presses call. */
+/** How long the olive screen takes to fade over the opening, s; how long the loading takes before its bar fades in
+ * on the olive screen, s (the owner, 2026-12-11: "If it takes more than 5s add a small simple loading bar"). */
+const PICTURE_FADE_S = 0.6, BAR_AFTER_S = 5;
+
+/** The chapter screen in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table
+ * `balance` they are laid over), each one's model in `models`, chapter `focus` the one in the case; `controls` what its
+ * picks and presses call. */
 export async function createTableScreen(host: HTMLElement, chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, balance: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls, gpu: Gpu): Promise<TableScreen> {
   const hook = installTableHook();
   // (The page's start: every warm-up whole until the start is done, src/game/startup.ts.)
   beginStartup();
+  runLoadingBar();
   const startedAtMs = performance.now(), root = mountRoot(host, gpu.canvas);
-  const query = new URLSearchParams(location.search);
-  // The settings the player chose in the graphics panel (graphicsSettings.ts, kept in this browser), or the checks' ?rung.
+  const query = new URLSearchParams(location.search), openingOff = isOpeningOff(query);
   const rd = createTableRenderer(gpu, query);
   hook.rung = rd.heldAt ?? 0;
   rd.take();
   ktx2Loader(gpu.renderer);
   await loadTableKit();
+  openingStep('kit');
   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, NEAR_PLANE.least, 60);
-  // (The first screen is the chooser; the checks and the shot tools may open on the chapter's table: `?table`.)
-  const st = createTableState(chapters, missions, balance, models, focus, controls, query.has('table') ? 'table' : 'chooser');
-  // (The title's cut-out arriving from the lamp, on unless the page asks it off: `?titleFocus=off`.)
-  st.isTitlePulled = titlePullOf(query);
+  const st = createTableState(chapters, missions, balance, models, focus, controls, openingOff ? 'table' : 'opening');
   const p = makeParts({ st, root, camera, hook, rd }, gpu.canvas, query.has('timing'));
   p.input.listen();
   await p.trips.build();
-  // Behind the loading screen, the room warmed as prepare() warms it (its first frames hold the page over a second
-  // writing its textures): a break is allowed at the page's load, none once it shows.
+  openingStep('room');
+  // Behind the olive screen: the room warmed (its shaders made: the opening's first frames never wait), and the
+  // chapter's case built and warmed (the battle's own load waits for the opening's still title frame).
   await p.trips.warmRoom();
-  p.input.reportPick();
+  openingStep('warm');
+  await p.table.ensure();
+  openingStep('table');
+  if (openingOff) { p.opening.opened(); void load(p); }
   Object.assign(hook, hookCalls(p), hookMeasures(p));
-  await p.frames.draw();
+  // (The case dropped with the year's slide on, then open, each drawn once under the olive screen.)
+  await p.frames.draw(openingOff ? [] : [[4.7, 0, false], [6, 0, false], [12, 1, true]]);
   shown(p, startedAtMs);
-  // (Every open chapter's sand table made behind the first frames, so a press on its dossier rises at once.)
-  startDone(p, p.seats.ensureOpen());
   const screen = screenOf(p);
   Object.assign(hook, hookTrips(p, screen));
   return screen;
@@ -110,9 +101,7 @@ function hookTrips(p: TableParts, screen: TableScreen) {
   });
 }
 
-/** The screen's layer in `host`, over the page's `canvas`. (See-through: the picture is the canvas's; only the hit areas
- * are this screen's. Its own layer, so the page's canvas, added to the page whenever it is made, never covers the
- * presses.) */
+/** The screen's layer in `host`, over the page's `canvas` (see-through: only the hit areas are this screen's). */
 function mountRoot(host: HTMLElement, canvas: HTMLCanvasElement): HTMLElement {
   const root = host.appendChild(Object.assign(document.createElement('div'), { className: 'table-screen' }));
   root.style.cssText = 'position:fixed;inset:0;overflow:hidden;z-index:1';
@@ -122,56 +111,35 @@ function mountRoot(host: HTMLElement, canvas: HTMLCanvasElement): HTMLElement {
 
 /** The screen's parts made round what is made first (`base`), each reading the others through the parts when it acts. */
 function makeParts(base: Pick<TableParts, 'st' | 'root' | 'camera' | 'hook' | 'rd'>, canvas: HTMLCanvasElement, timing: boolean): TableParts {
-  const { st, root, camera, hook, rd } = base, p = { ...base } as TableParts;
-  // The hit areas over the picture: the full table's (made again with each table built), the room's tables'.
+  const { st, root, camera, rd } = base, p = { ...base } as TableParts;
   p.hitLayer = createHitLayer(root);
-  // The world built behind the table and laid into it (worldLayer.ts).
   p.world = createWorldLayer({ renderer: rd.renderer, camera, controls: st.controls, chapters: st.chapters, missions: st.missions, scene: () => st.scene, picked: () => st.picked, chain: () => ({ pipeline: rd.pipeline, worldPass: rd.worldPass }) });
-  // The camera: from one view to the next, eased; a slow drift once there (cameraRig.ts).
-  p.rig = createCameraRig(camera, overview(camera.aspect, 0), () => st.nowS);
-  // The seats' tables, each built when its chapter is turned to, and their unlocking (tableSeats.ts).
-  p.seats = createSeats(p);
-  // The upgrade tree's presses and focus (tableTree.ts); its state is the table's own (tableScene.ts treeState).
-  p.tree = createTableTree({
-    scene: () => st.scene, hitLayer: p.hitLayer, camera, controls: st.controls, chapterId: () => st.chapters[st.at]!.id, show: next => p.seats.show(next), isBusy: () => st.busy, hook,
-  });
+  p.rig = createCameraRig(camera, titleShot(zargesLayout(0, TABLE.reliefZ), TABLE.top, camera.aspect), () => st.nowS);
+  p.table = createChapterTable(p);
+  p.opening = createOpening(p, () => { void load(p); }, id => reload(p, id));
   p.input = createTableInput(p);
   p.frames = createTableFrames(p, canvas, timing);
   p.trips = createTableTrips(p);
   return p;
 }
 
-/** The checks' calls on the screen (tableHook.ts): pick, start, dive, the room, a seat, an unlocking, a result's
- * unlocking rehearsed, the clock held. */
+/** The checks' calls on the screen (tableHook.ts): pick, start, dive, the opening held, the clock held. */
 function hookCalls(p: TableParts) {
   const { st, input } = p;
   return {
     pick: input.pick, start: input.start, dive: p.trips.dive,
-    room: () => { st.focused = null; input.toChooser(); },
-    seat: (k: number) => input.choose(k),
-    unlock: (k: number) => input.unlockAt(k),
-    // (A result opening seat `k` rehearsed, its battle left out: the seat locked as takeOn locks it, made ready and the
-    // room warmed as prepare() does behind the result, then its unlocking played as open() plays it.)
-    afterResult: async (k: number) => {
-      st.seats = st.seats.map((q, j) => (j === k ? { ...q, state: 'locked' } : q));
-      p.seats.show(modelAt(st));
-      await p.seats.readyToOpen(k);
-      await p.trips.warmRoom();
-      return performance.now();
-    },
     at: (sec: number | null) => { st.heldS = sec; },
-    titleFrom: () => st.room?.titleFromS() ?? null,
+    holdOpening: p.opening.hold, forgetStar, switchMap: p.opening.switchMap,
     now: () => st.nowS,
     lock: (ids: readonly string[]) => st.scene?.lock(ids),
     lookFrom: (pos: readonly [number, number, number], look: readonly [number, number, number], fov: number) => {
       p.camera.fov = fov; p.camera.updateProjectionMatrix();
       p.rig.jumpTo({ pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov });
     },
-    depot: () => { const s = st.scene; return s ? { ...s.hole, top: TABLE.top, stands: [...s.shelf.keys()] } : null; },
   };
 }
 
-/** The checks' measures of the screen (tableHook.ts): the frames' paces and times, a place of the relief on the screen,
+/** The checks' measures of the screen (tableHook.ts): the frames' paces and times, a place of the map on the screen,
  * the camera, whether a world is laid in. */
 function hookMeasures(p: TableParts) {
   const { st, camera, rig } = p;
@@ -180,10 +148,9 @@ function hookMeasures(p: TableParts) {
     return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
   };
   const cameraNow = () => {
-    const d = camera.position.distanceTo(rig.look);
-    return { dist: d / st.scene!.relief.scale, el: Math.asin((camera.position.y - rig.look.y) / d), fov: camera.fov, aspect: camera.aspect, ex: st.scene!.relief.mesh.scale.y };
+    const d = camera.position.distanceTo(rig.look), r = st.scene?.relief;
+    return { dist: r ? d / (r.scale * st.scene!.table.scale.x) : d, el: Math.asin((camera.position.y - rig.look.y) / d), fov: camera.fov, aspect: camera.aspect, ex: r?.mesh.scale.y ?? 1 };
   };
-  // (The checks' read-out of the world on the table (tools/diveShots.mjs): whether it is laid in.)
   const relief = () => { const r = st.scene?.relief; return r ? { w: r.w, d: r.d, cutW: r.cut.x1 - r.cut.x0, cutD: r.cut.y1 - r.cut.y0 } : null; };
   return { paces: p.frames.paces, frames: p.frames.measure, project, camera: cameraNow, model: () => ({ shown: p.world.isShown() }), relief };
 }
@@ -192,43 +159,82 @@ function hookMeasures(p: TableParts) {
  * 3070), shown moving by time. */
 const START_LAID = 0.2;
 
-/** The page's start done (src/game/startup.ts) once every open chapter's sand table is made (`opened`) and the picked
- * mission's world built and laid into the table, its every shader warmed (or at once should it fail): the game ready,
- * the loading screen (look/game.html) let go and the checks told (their `ready`) only then, the table held meanwhile
- * (tableFrames.ts, tableInput.ts). (Started again later, a page's table is ready already: this changes nothing.) */
-function startDone(p: TableParts, opened: Promise<unknown>): void {
-  const { st, hook } = p, picked = st.picked;
-  const world = picked ? st.controls.whenReady(picked).then(() => p.world.laidIn()) : Promise.resolve();
-  // (The loading screen's fill: the picked world's build and warm-up, START_LAID of it left for laying it into the
-  // table; the tables' own build is done before this, behind the screen's first frames.)
+/** The battle's loading, on the opening's still title frame (the owner, 2026-12-11: "The world must be built when
+ * the scene is static and only the 1985 is being filled in"): the chapter's case (built behind the olive screen
+ * already, or now after a map's switch), then the picked mission's world built and laid into the map, its every shader
+ * warmed (or at once should one fail), its progress the start's (src/game/startup.ts startProgress: the 1985 fill);
+ * then the start done: the game ready, the opening told (it opens the case), the checks told (their `ready`). */
+function load(p: TableParts): Promise<void> {
+  const { st, hook } = p;
+  const built = p.table.ensure().then(() => { p.input.reportPick(); });
   let isLaid = false, builtAt = 0;
-  void world.then(() => { isLaid = true; }, () => { isLaid = true; });
+  // (The world's build and warm-up, START_LAID of it left for laying it into the table, moving by time.)
   setStartProgress(() => {
-    if (isLaid || !picked) return isLaid ? 1 : 0;
+    const picked = st.picked;
+    if (isLaid || !picked || st.told !== picked) return isLaid ? 1 : 0;
     const w = st.controls.progress(picked);
     if (w < 1) return (1 - START_LAID) * startShare(w);
     builtAt ||= performance.now();
     return 1 - START_LAID + START_LAID * 0.95 * (1 - Math.exp(-(performance.now() - builtAt) / 4000));
   });
-  const done = () => { gameReady(); document.getElementById('loading')?.remove(); hook.ready = true; };
-  void Promise.all([opened, world]).then(done, done);
+  const world = built.then(() => (st.picked ? st.controls.whenReady(st.picked).then(() => p.world.laidIn()) : undefined));
+  void world.then(() => { isLaid = true; }, () => { isLaid = true; });
+  const done = () => { gameReady(); p.opening.ready(); hook.ready = true; };
+  return world.then(done, done);
 }
 
-/** The screen drawn (the look's loading screen over it until the start is done, startDone); the checks' hook set
- * (tools/smokeOwner.mjs looks for a drawn screen) and their clock started. */
+/** A map's load with the case shut (tableOpening.ts switchMap): the old map taken out and freed, chapter `id` put in
+ * the case, its map built and its world laid in, as the opening's load. */
+async function reload(p: TableParts, id: string): Promise<void> {
+  const { st } = p, k = st.chapters.findIndex(c => c.id === id);
+  if (k < 0 || !st.room) return;
+  p.world.hide();
+  const old = st.room.unplace();
+  if (old) { freeScene(old.lidPart); freeScene(old.basePart); }
+  st.scene = null; st.at = k; st.picked = nextOf(st); st.hatched = null; st.told = null; st.kept = null;
+  p.hitLayer.clear();
+  p.table.drop();
+  await load(p);
+}
+
+/** The screen drawn: the olive screen (the owner, 2026-12-11, "a flat military olive green screen with POINT ALPHA 1985
+ * written in military font, small, in the middle of the screen", index.html and look/game.html `#splash`) faded over
+ * the opening's first frame, the checks' hook set and their clock started. */
 function shown(p: TableParts, startedAtMs: number): void {
-  const { st, hook, tree } = p;
+  const { hook } = p;
   p.root.dataset.smoke = 'chapter';
-  // (The checks' clock: the table's first frame, and the world laid into it (tools/smokeOwner.mjs).)
   window.__tableShownAt ??= performance.now();
-  hook.tree = () => { const k = tree.picked(); return { at: tree.at(), grown: st.scene?.tree?.grown() ?? 0, picked: k ? `${k.path}:${k.k}` : null, refusedAt: st.scene?.tree?.refusedAt() ?? NaN }; };
   hook.builtMs = Math.round(performance.now() - startedAtMs);
-  // (At the page's start, ready only once the start is done: startDone.)
   hook.ready = !isStarting();
+  // (The look's old loading meter (look/game.html) is not this screen's.)
+  document.getElementById('loading')?.remove();
+  fadeOlive();
+}
+
+/** The olive screen's loading bar (`#splash i`), shown once the opening's own load has taken BAR_AFTER_S, its width
+ * that load's share done (src/game/startup.ts `openingShare`), until the olive screen goes. */
+function runLoadingBar(): void {
+  const olive = document.getElementById('splash'), bar = olive?.querySelector<HTMLElement>('i');
+  if (!olive || !bar) return;
+  const tick = () => {
+    if (!olive.isConnected) return;
+    if (performance.now() / 1000 > BAR_AFTER_S) bar.style.opacity = '1';
+    bar.style.setProperty('--done', `${openingShare()}`);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+/** The olive screen faded off the opening, then taken away. */
+function fadeOlive(): void {
+  const olive = document.getElementById('splash');
+  if (!olive) return;
+  olive.style.transition = `opacity ${PICTURE_FADE_S}s linear`;
+  requestAnimationFrame(() => { olive.style.opacity = '0'; });
+  setTimeout(() => olive.remove(), PICTURE_FADE_S * 1000 + 50);
 }
 
 /** The screen the outer loop holds (src/game/stage.ts TableScreen). */
 function screenOf(p: TableParts): TableScreen {
-  return { show: p.seats.show, prepare: p.trips.prepare, open: p.trips.open, dispose: p.trips.dispose };
+  return { show: p.table.show, prepare: p.trips.prepare, open: p.trips.open, dispose: p.trips.dispose };
 }
-

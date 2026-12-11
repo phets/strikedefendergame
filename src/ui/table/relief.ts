@@ -10,7 +10,7 @@
 import * as THREE from 'three/webgpu';
 import { diffuseColor, mrt, vec4 } from 'three/tsl';
 import { decodeGrid, type AreaFile } from '../../area/area';
-import { cutRound, type Cut } from './cut';
+import { CUT, cutRound, type Cut } from './cut';
 import { FULL, heightOn, waitNextFrame, paintedMap, type AreaRead, type Detail } from './reliefPaint';
 
 /** The names the table's other files take from here: the frame's wait (reliefPaint.ts) and the baked look
@@ -21,7 +21,15 @@ export { bakedLook, bakedUv, WORLD_GAIN } from './reliefBake';
 /** Each area's files, by the area's id. */
 const filesOf = (name: string) => Object.fromEntries(Object.entries(import.meta.glob<string>('../../../areas/*/*.{json,bin}', { query: '?url', import: 'default', eager: true }))
   .filter(([path]) => path.endsWith(`/${name}`)).map(([path, url]) => [path.split('/').slice(-2)[0]!, url]));
-const GROUND_JSON = filesOf('ground.json'), GROUND_BIN = filesOf('ground.bin'), NETWORK = filesOf('network.json'), WATER = filesOf('water.json');
+const GROUND_JSON = filesOf('ground.json'), GROUND_BIN = filesOf('ground.bin'), NETWORK = filesOf('network.json'), WATER = filesOf('water.json'), BORDER = filesOf('border.json');
+
+/** Area `id`'s natural lines for the mission slide (missionSlide.ts): its 1985 border's lines and its water's (rivers
+ * and canals, streams), m in the area's frame; none where it has no such file. */
+export async function featuresOf(id: string): Promise<{ border: [number, number][][]; water: Line[] }> {
+  const read = async <T>(url: string | undefined, none: T): Promise<T> => (url ? ((await (await fetch(url)).json()) as T) : none);
+  const [b, w] = await Promise.all([read<{ lines: [number, number][][] }>(BORDER[id], { lines: [] }), read<{ lines: Line[] }>(WATER[id], { lines: [] })]);
+  return { border: b.lines, water: w.lines };
+}
 
 /** How many times the heights are raised on the model. */
 export const EXAGGERATION = 2.2;
@@ -73,12 +81,13 @@ interface Made { cut: Cut; low: number; high: number; pos: Float32Array; uv: Flo
  * again; only their GPU side is made anew (and freed with the table). */
 const MADE = new Map<string, Promise<Made>>();
 
-/** Relief `id` round `places`, `w` m wide, at detail `q`, worked out once per page (MADE). */
-function madeOf(id: string, places: readonly [number, number][], w: number, q: Detail): Promise<Made> {
-  const key = `${id} ${w} ${q.nx}x${q.nz} ${places.map(p => p.join(',')).join(' ')}`;
+/** Relief `id` round `places`, `w` m wide, at detail `q`, its cut `aspect` wide over deep, worked out once per page
+ * (MADE). */
+function madeOf(id: string, places: readonly [number, number][], w: number, q: Detail, aspect: number): Promise<Made> {
+  const key = `${id} ${w} ${aspect} ${q.nx}x${q.nz} ${places.map(p => p.join(',')).join(' ')}`;
   let made = MADE.get(key);
   if (!made) {
-    made = work(id, places, w, q);
+    made = work(id, places, w, q, aspect);
     MADE.set(key, made);
     made.catch(() => MADE.delete(key));
   }
@@ -86,8 +95,8 @@ function madeOf(id: string, places: readonly [number, number][], w: number, q: D
 }
 
 /** Relief `id`'s arrays and painting (madeOf). */
-async function work(id: string, places: readonly [number, number][], w: number, q: Detail): Promise<Made> {
-  const a = await areaOf(id), cut = cutRound(places, a.grid), mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
+async function work(id: string, places: readonly [number, number][], w: number, q: Detail, aspect: number): Promise<Made> {
+  const a = await areaOf(id), cut = cutRound(places, a.grid, aspect), mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
   const hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
   let low = Infinity, high = -Infinity;
   for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) { const h = hAt(cut.x0 + (i / (q.nx - 1)) * mw, cut.y1 - (j / (q.nz - 1)) * mh); low = Math.min(low, h); high = Math.max(high, h); }
@@ -110,9 +119,9 @@ async function work(id: string, places: readonly [number, number][], w: number, 
 }
 
 /** The relief of area `id` round `places` (m, the area's frame), `w` m wide on the table, with its cut sides in `skirt`,
- * made as finely as `q` says. */
-export async function makeRelief(id: string, places: readonly [number, number][], w: number, skirt: number, q: Detail = FULL): Promise<Relief> {
-  const a = await areaOf(id), { cut, low, high, pos, uv, index, normal, map: canvas } = await madeOf(id, places, w, q);
+ * made as finely as `q` says, its cut `aspect` wide over deep. */
+export async function makeRelief(id: string, places: readonly [number, number][], w: number, skirt: number, q: Detail = FULL, aspect: number = CUT.aspect): Promise<Relief> {
+  const a = await areaOf(id), { cut, low, high, pos, uv, index, normal, map: canvas } = await madeOf(id, places, w, q, aspect);
   const mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
   const hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
   // (The kept arrays shared, never written: only the GPU's copies are made again.)

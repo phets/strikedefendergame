@@ -37,6 +37,86 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-11): the opening and the case chooser (the chapter screen replaced)
+
+The owner's opening sequence and Zarges case (his brief, his answers and his comments on two rounds of mock-ups: the
+lead's notes, `art-direction/opening-sequence.md`). Point Alpha (Geisa) only: the game opens straight on its case; the
+other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0]`). Upgrades are off.
+
+- **The room** (`room.ts`): a blue-grey Formica top (`roomMaterials.ts formica`, #515a61 with a fine fleck), dark round
+  it, a faint cool bounce (a hemisphere light), and one lamp: the overhead projector out of frame, throwing straight
+  down (`projector.ts`). Its light is a picture in the lamp's `colorNode` (a FUNCTION three calls; calling it breaks
+  every lit material), read where each point's ray from the lens meets the table's top: the static light picture
+  (falloff, cut corners, blue rim, the stage glass's dust) and the current slide. Two textures only (every texture the
+  colorNode reads is added to every lit material: 16 a stage at most). What moves is uniforms: the frame (a zoom
+  scales the dust with it), the slide's push and turn, the year's fill, the hovered, hatched and wiped areas, the
+  stars. The slides are one `DataArrayTexture`, a layer each (logo, year, missions; premultiplied canvas alpha would
+  wreck the codes), its A channel read with `textureLoad` (unfiltered): the year's fill order, or on the mission slide
+  (area + 1) × 16 + star slot. Every layer is sent behind the olive screen or while the case stands shut
+  (`slideShown` sends a kind's bytes only when they are new): a switch is only the layer read. A 16 MB upload as the
+  logo went off cost the case's drop a 100-167 ms frame. Motes in the beam: `tableMotes.ts` (one instanced draw).
+- **The loading** (the owner, 2026-12-11: "Avoid the 13s freezes. The world must be built when the scene is static and
+  only the 1985 is being filled in. During this part, freezes up to 3s are acceptable."): the olive screen (`#splash`
+  in index.html and look/game.html, plain HTML/CSS, POINT ALPHA 1985 small in the stencil face; a thin bar past 5 s)
+  covers the opening's own load and the chapter's case (`openingShare`, steps done over steps known, for its bar). The
+  battle's load (`tableScreen.ts load`: the world, its lay-in) starts only once the opening stands still on its title
+  frame; the 1985 fill reads `startup.ts startProgress` (the lead's chunked start, #610). Trap: every `TableControls` question (`isReady`, `progress`, `whenReady`) BUILDS the world
+  it asks about: never ask before the mission is told (`tableFrames.ts isTold`). The room's warm-ups hold the frames
+  (`frames.holdDuring`): a warm-up hides all but a batch of the room's meshes.
+- **The opening** (`openingTimeline.ts`, pure and tested; `tableOpening.ts` shows it): the logo slide pushed in from
+  the right and out, the case dropped (thud, rock), the year slide on, 1985 outlined; the still title frame, the digits
+  filling at the true share; then the slide off, latches, lid, camera (~3 s), the mission slide pushed on. A click
+  during the first part skips to the title frame. `?opening=off` (or `?table`, `?splash=off`): the case open at once.
+- **A map's switch** (`tableOpening.ts switchMap`, `openingTimeline.ts switchAt`; the owner: "to switch maps the case
+  will close, load, and reopen with the new map"): the slide off, the lid shut, `reload` (the old map freed, the new
+  chapter's built and its world laid in, the same `load`), the lid open, the slide on. Hook: `__table.switchMap(id)`.
+- **The ink** (`slideArt.ts`): stencil-traced outlines straight (a band straddling the mask's edge), the hand in the
+  pressure (a noise field on its alpha), rest spots at the stencil's corners, hiccups, hair smears; fills of straight
+  overlapping strokes; a full fill is a dense coat with faint strokes over it (felt tip on acetate is nearly opaque).
+  The inks are linear light let through (black 3, red 124): an sRGB-looking value is far too pale once lit. The
+  mission writing is bold at 0.06 of the slide, the number circled, a two-word name on two lines where one would
+  leave the map; the borders a 2.4-cell tip, the hover's ink 1.6 tips wide, read 18 texels round the hovered area. 1985 and POINT ALPHA in the full Saira Stencil One (`src/ui/fonts/saira-stencil.woff2`, OFL;
+  load it before painting, `stencilFaceIn`, or the fallback face is drawn).
+- **The case** (`zarges.ts`: 3D Models' `packed/props/zarges.glb`, scaled evenly ×3.575 to the map (`ZARGES.scale`),
+  its lid open flat at rotation.x −PI, its latches +1.9; the stand-in built in code where the file is missing, behind
+  the same `ZargesCase` interface; `zargesLayout.ts`, pure; the map's cut made the lid's shape, `cutRound`'s
+  `aspect`): the lid's contents (the map) stand in the room's frame at the open place whether shut or open, hidden while shut,
+  following the lid only while it swings: the world laid into the map reads its frame and must never see it upside
+  down. The world is faded out until the lid lies open.
+- **The chooser** (`tableScene.ts`, `missionSlide.ts`, `missionAreas.ts`): the areas grown from each mission's position
+  by a Dijkstra over a cost grid (border 160, river 120, main road 90...; float64 distances), cached a page. Hover: the
+  pointer's ray met with the map's plane, thrown to the slide, `areaAt`. A press hatches (friendly blue: the
+  battle's `GEL.ours`, src/render/marks/projector.ts), a second press on the hatched area starts the dive.
+  `st.picked` (the world built) is the chapter's next from the start; `st.hatched` only what the player hatched.
+  Hit areas: each mission's writing carries `data-mission` (and `data-start` once hatched), each label `data-offer`.
+  `data-smoke="start"` (the lead's walk, `walk.mjs`, waits for it) only once the case is open: on the hatched
+  mission's hit, before any hatch on the first mission's (`chapterTable.ts marks`, called as the case opens).
+- **Buying:** a press on a unit's DYMO label (`dymo.ts`); too dear, nothing. A won star fills in live once the camera
+  is back (`starsFrom`, `STARS_SHOWN` a page; the pictures' `__table.forgetStar`).
+- **Gone:** the walnut case, the dossiers and the chooser, the title's shadow, the signs, the chapter card, the brass
+  tree, the yarn and enemy preview, the splash and its baked pictures, and their tests and tools.
+- **Shots:** `node tools/caseChooserShots.mjs <out> [WxH]` (live opening, held beats via `__table.holdOpening` timed
+  to openingTimeline's beats (the closing starts after the tracing, TITLE_AT + TRACE_S + 0.5), the chooser, a hover,
+  a hatch and a hover over it, a purchase, the return with a burst over the star's fill; the gap recorder counts
+  frames as olive until the table is shown).
+- **Traps:** a model clone (`deskModel`) is shown whole first (a file's scene cloned while a warm-up had its meshes
+  hidden kept them hidden). The foam's body stops under the cut-outs' floors (up to the top, it hid the models). The
+  light's picture lands smaller on raised things (the lens's height over the table over its height over the thing):
+  the frames are sized for the lid's and the map's heights (`room.ts framesOf`). **Not solved:** on the modelled lid
+  the lamp's own picture (its `colorNode`) dropped the year's ink in some sequences (always during the live loading,
+  sometimes after a drop of the case; the uniforms and the texture's bytes were right, held frames showed it): the
+  year's ink is multiplied over the lid's stencil area by a second decal as well (`projector.yearInk`, zarges.ts). The
+  slide texture has no mip chain, and its bytes are copied into its own array (`slideShown`). Find the cause and drop
+  the decal.
+- **Primer frames** (`tableFrames.draw(primes)`): before the olive screen fades, the opening is drawn once each at
+  the case dropped, the year's slide on and the case open (held clock, `opening.hold`): the case's first frame on the
+  screen in its drop cost 117 ms though its pipelines were warmed off the screen (`warmRoom` also stands it open).
+- **Models** in the cut-outs: three quarters of the cut-out's length, inside its width.
+- **Measures** (5080 headless, 1366×768, `caseChooserShots.mjs`, after the art director's review of #614): the
+  opening's moving parts 17 ms worst; the still title frame's longest freeze 1.0 s (the lead's chunked start); the
+  closing 34 ms; the chooser 17 ms; a frame drawn with the GPU waited about 3 ms (worst 5 ms); the case open 36 s
+  after the page starts.
+
 ## Current state (2026-12-11): the battle's shelf in olive, foam and DYMO
 
 The owner's decision of 2026-12-11 ("olive rail, foam, DYMO"; notes: art-direction/opening-sequence.md, its last two

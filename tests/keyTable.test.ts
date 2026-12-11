@@ -25,7 +25,7 @@ import { fakePage, type FakeKey } from './support/keyPage';
 /** A screen's state for a row: what is open or under way. */
 interface State {
   drag?: boolean; store?: boolean; emptyStand?: boolean; graphics?: boolean; pause?: boolean; focus?: number;
-  view?: 'table' | 'chooser'; tree?: boolean; picked?: string | null; busy?: boolean; hidden?: boolean;
+  picked?: string | null; busy?: boolean; hidden?: boolean;
 }
 
 /** The listeners of `screen` in their old set-up order, each noting what it does in `log`. */
@@ -42,8 +42,7 @@ function listenersOf(screen: 'battle' | 'table' | 'chapter', st: State, log: str
   if (screen === 'chapter') return [...page, ['chapter', chapterKeys({ isShown: () => !st.hidden, missions: () => missions, play: id => log.push(`chapter:play ${id}`) })]];
   if (screen === 'table') {
     return [...page, graphics, ['table', tableKeys({
-      isLive: () => !st.busy, view: () => st.view ?? 'table', hasTree: () => !!st.tree, dropTree: () => log.push('table:dropTree'), back: () => log.push('table:back'),
-      seatCount: () => 3, choose: k => log.push(`table:choose ${k}`), missions: () => missions, pick: id => log.push(`table:pick ${id}`),
+      isLive: () => !st.busy, missions: () => missions, pick: id => log.push(`table:pick ${id}`),
     })]];
   }
   const held = new Set<string>(), hold = held.add.bind(held), drop = held.delete.bind(held);
@@ -131,17 +130,14 @@ const ROWS: Row[] = [
   ['battle', {}, 'KeyP', [], false, { inTable: true }],
   ['battle', {}, 'KeyM', ['audio:muted 0.5'], false, { inTable: true }],
   // The chapter table.
-  ['table', {}, 'Escape', ['table:back']],
-  ['table', { tree: true }, 'Escape', ['table:dropTree']],
+  ['table', {}, 'Escape', []],
   ['table', { graphics: true }, 'Escape', ['graphics:close'], true],
   ['table', { busy: true }, 'Escape', []],
   ['table', {}, 'Escape', [], false, { altKey: true }],
   ['table', {}, 'Digit2', ['audio:latch card', 'table:pick b']],
   ['table', {}, 'Digit3', ['audio:latch card', 'table:pick c']],
   ['table', {}, 'Digit2', ['audio:latch card'], false, { repeat: true }],
-  ['table', { view: 'chooser' }, 'Digit2', ['audio:latch card', 'table:choose 1']],
-  ['table', { view: 'chooser' }, 'Digit4', ['audio:latch card']],
-  ['table', { view: 'chooser' }, 'Escape', ['table:back']],
+  ['table', {}, 'Digit4', ['audio:latch card']],
   ['table', { picked: 'a' }, 'Enter', []],
   ['table', { picked: 'a' }, 'Space', []],
   ['table', {}, 'Enter', []],

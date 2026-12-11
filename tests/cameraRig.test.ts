@@ -67,31 +67,25 @@ function element(): Record<string, unknown> {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('the hit layer', () => {
-  it('places each hit area over its thing in its own view, and drops the table\'s while keeping the room\'s', () => {
+  it('places each hit area over its thing, hidden inside a hidden part or while busy', () => {
     vi.stubGlobal('document', { createElement: element });
     vi.stubGlobal('innerWidth', 1000); vi.stubGlobal('innerHeight', 500);
     const camera = new THREE.PerspectiveCamera(90, 2, 0.1, 100);
     camera.position.set(0, 0, 10); camera.lookAt(0, 0, 0); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
-    const world = new THREE.Group(), flag = new THREE.Object3D(), hidden = new THREE.Group(), lens = new THREE.Object3D(), table = new THREE.Object3D();
-    hidden.visible = false; hidden.add(lens); world.add(flag, hidden, table);
+    const world = new THREE.Group(), flag = new THREE.Object3D(), hidden = new THREE.Group(), lens = new THREE.Object3D();
+    hidden.visible = false; hidden.add(lens); world.add(flag, hidden);
     world.updateMatrixWorld();
     const layer = createHitLayer(element() as unknown as HTMLElement);
-    const f = layer.add(flag, 2, { mission: 'm1' }), l = layer.add(lens, 1, {}), t = layer.add(table, 1, { chapter: '0' }, true);
-    layer.place(camera, false, 'table');
+    const f = layer.add(flag, 2, { mission: 'm1' }), l = layer.add(lens, 1, {});
+    layer.place(camera, false);
     // (90° over 500 px: 10 m away a pixel is 0.04 m, the 2 m flag 50 px, centred.)
     const px = (v: string) => parseFloat(v);
     expect(f.style.display).toBe('');
     expect([f.style.width, f.style.height, f.style.left, f.style.top].map(px).map(v => Math.round(v * 1e6) / 1e6)).toEqual([50, 50, 475, 225]);
     expect(f.dataset.mission).toBe('m1');
     expect(l.style.display).toBe('none');
-    expect(t.style.display).toBe('none');
-    layer.place(camera, false, 'chooser');
-    expect([f.style.display, t.style.display]).toEqual(['none', '']);
-    layer.place(camera, true, 'chooser');
-    expect(t.style.display).toBe('none');
-    layer.dropTable();
-    expect(layer.hits.map(h => h.el)).toEqual([t]);
-    expect((f as unknown as { removed: boolean }).removed).toBe(true);
+    layer.place(camera, true);
+    expect(f.style.display).toBe('none');
     layer.clear();
     expect(layer.hits).toHaveLength(0);
   });

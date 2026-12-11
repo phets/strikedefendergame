@@ -1,187 +1,162 @@
 /**
- * The endless table (a video game's chapter screen; the owner's "infinite table", 2026-12-08): no room round it, one
- * wooden top running past every edge of the picture under one warm lamp, its pool falling off into the dark. On it:
+ * The room (a video game's chapter screen; the owner's opening and case, 2026-12-11): a blue-grey Formica table in the
+ * dark, lit only by an overhead projector out of the frame, throwing straight down (projector.ts), a faint light
+ * bounced off unseen walls, a little dust in the beam (tableMotes.ts); the olive Zarges case on it (zarges.ts).
  *
- * - **The chooser:** a row of six manila dossiers, one per chapter (dossier.ts), the chapters to come sealed.
- * - **A chapter's sand table** (tableScene.ts), each set in the table's middle, sunk under the top until its chapter is
- *   chosen: then the dossiers slide off the frame's sides and it rises up through its slots (`slide`, `lift`; the
- *   moves' numbers in chooser.ts). Going back, it sinks and the dossiers slide back in.
- * - **The game's title** (titleShadow.ts): its shadow cast by the lamp through a cut-out out of the frame, in the wood
- *   above the row; the cut-out comes down from the lamp each time the chooser is bare, its shadow shrinking into focus,
- *   and goes back up behind the light as the room leaves for a table (titleFocus.ts).
- * - **Unlocking** (`unlock`), the moment, on the dossier: the seal cracks off, the print's grey lifts, the string is
- *   pulled away, the label is inked (the beat: UNLOCK).
+ * - **The opening** (openingTimeline.ts gives its state; `stand` shows it): the FEZ GAMES slide pushed onto the
+ *   projector's stage and off, the case dropped into the light, the year's slide on (1985 filling as the game loads),
+ *   then off; the latches, the lid swung open flat behind the hinge, the projector zoomed in on the open case.
+ * - **The chooser:** the chapter's map in the open lid, the mission slide over it, the foam tray in the base
+ *   (tableScene.ts, laid in with `place`).
  *
  * Pure picture: the screen (tableScreen.ts) owns the camera, the presses and the time.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
-import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import type { ChapterModel } from '../../game/outerModel';
-import type { Chapter } from '../../rules/chapter';
-import { TABLE } from './tableScene';
-import { bakedLook, waitNextFrame } from './relief';
 import { steadyShadowPass } from '../../render/core/steadyShadowPass';
-import { aimLamp, lightRoom } from './roomLights';
-import { tableWood } from './roomMaterials';
-import { buildDossier, type Dossier } from './dossier';
-import { dossierPlaces, slotsOf, TRIP, type DossierPlace } from './chooser';
-import { castTitle, type TitleShadow } from './titleShadow';
-import { CUT_OUT, titleLook, titleMotion } from './titleFocus';
-import type { SplashState } from './splash';
+import { TABLE, type TableScene } from './tableScene';
+import { formica } from './roomMaterials';
+import { createProjector, type Frame, type Projector, type SlideKind } from './projector';
+import { createTableMotes } from './tableMotes';
+import { loadZarges, type ZargesCase } from './zarges';
+import { ZARGES, zargesLayout, type ZargesLayout } from './zargesLayout';
+import { paintLogoSlide, paintYearSlide, slideBytes, stencilFaceIn } from './slideArt';
+import { waitNextFrame } from './relief';
+import type { OpeningState } from './openingTimeline';
+import sairaStencil from '../fonts/saira-stencil.woff2?url';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
 const TOP_M = { w: 160, d: 90 } as const;
-/** The dark round the lamp's pool: the background's colour, and the fog's start and end, m from the camera. */
+/** The dark round the light: the background's colour, and the fog's start and end, m from the camera. */
 const DARK = { color: 0x07080a, fogFrom: 9, fogTo: 30 } as const;
-/** The width of the seam a sand map rises through, m. */
-const SEAM_M = 0.012;
 
-/** The unlock's beat, s from its start: the seal cracks off and lands, the print's grey lifts, the string is pulled
- * away, the label is inked, the end. (Its names are the sound's cues: src/audio/unlock.ts.) */
-export const UNLOCK = { lock: [0.15, 0.8], lamp: [0.35, 1.45], sheet: [0.9, 1.9], board: 3.2, end: 3.6 } as const;
+/** The projector's lens over the table's top, m (out of every view's frame), and its light's strength. */
+const LENS = { up: 6.5, power: 8 } as const;
+/** The bounce off the unseen walls: a soft cool-neutral fill from above, darker from below. */
+const BOUNCE = { sky: 0xb9c3cc, ground: 0x1e2226, power: 0.3 } as const;
 
-/** A chapter's place on the chooser: its chapter (none: to come), its number, its name, its state, and toward a locked
- * one the stars got of those needed. */
-export interface Seat { chapter?: Chapter; n: number; name: string; state: 'open' | 'locked' | 'coming'; stars?: number; need?: number }
+/** The light's frames on the table's top (the light's picture on a raised thing is smaller, by the lens's height over
+ * the table over its height over the thing): over the shut case (the opening's: the case and a margin of table), and
+ * zoomed in over the open case (the chooser's: the map and the row, its corners out of the view's frame). Middles (x,
+ * z) and half sizes (x, z), m, from the case's layout. */
+function framesOf(L: ZargesLayout): { title: Frame; chooser: Frame } {
+  const atLid = LENS.up / (LENS.up - ZARGES.baseH - ZARGES.lidH), atMap = LENS.up / (LENS.up - L.hingeY);
+  return {
+    title: { x: 0, z: L.baseZ, hx: (ZARGES.w / 2) * atLid * 1.3, hz: (ZARGES.d / 2) * atLid * 1.35 },
+    chooser: { x: 0, z: L.hingeZ - (ZARGES.d - (L.rowFoot - L.hingeZ)) / 2, hx: (ZARGES.w / 2) * atMap * 1.12, hz: ((ZARGES.d + L.rowFoot - L.hingeZ) / 2) * atMap * 1.12 },
+  };
+}
 
-/** The endless table, built: its scene, and what the screen moves and reads. */
+/** The year on the shut case's lid: its middle's z (a share of the case's depth from its middle, toward the viewer),
+ * its width (a share of the case's). */
+const YEAR = { z: 0.17, w: 0.3 } as const;
+
+/** The room, built: its scene, and what the screen moves and reads. */
 export interface Room {
   scene: THREE.Scene;
-  /** The dossiers, by seat. */
-  dossiers: readonly Dossier[];
-  /** The room's own lights (the lamp, the fill): they fall inside a table's display case too (displayCase.ts). */
+  /** The room's own lights (the projector's lamp, the bounce). */
   lights: readonly THREE.Light[];
-  /** Sets chapter table `g` (tableScene.ts, its relief `reliefD` m deep) of seat `k` in the table's middle, sunk; the
-   * table top is cut with `hole` (the room's frame, m) while it is up, for its display case let into the top. */
-  place(k: number, g: THREE.Group, reliefD: number, hole?: Hole): void;
-  /** Seat `k`'s table risen `up` of the way (0 sunk and hidden, 1 up), every other one sunk; its slots open between. */
-  lift(k: number, up: number): void;
-  /** Each dossier slid `out[k]` of the way off the frame's side (0 on its place). */
-  slide(out: readonly number[]): void;
-  /** Every dossier drawn again for `seats` (their models in `models`). */
-  show(seats: readonly Seat[], models: Readonly<Record<string, ChapterModel>>): void;
-  /** Plays seat `k`'s unlocking on its dossier from time `t`, s. */
-  unlock(k: number, t: number): void;
-  /** How far the room has gone from the chooser toward a table, `t` (0 the bare chooser, 1 over a table; the trip's
-   * progress): the title's cut-out leaves by it. */
-  away(t: number): void;
-  /** The loading splash's state (splash.ts: the logo's strength, the dossiers slid off, the title held behind the
-   * light); null: none, the chooser as it is. */
-  splash(s: SplashState | null): void;
-  /** Moves what moves at time `t`, s (the title's cut-out, a refusal's shake, an unlocking). */
-  update(t: number): void;
-  /** When the title's last arrival started, s (null: none yet). */
-  titleFromS(): number | null;
+  projector: Projector;
+  zarges: ZargesCase;
+  layout: ZargesLayout;
+  frames: { title: Frame; chooser: Frame };
+  /** Lays chapter table `t` into the case: its map in the lid, its foam tray in the base. */
+  place(t: TableScene): void;
+  /** Takes the chapter table laid in out of the case again (a map's switch), returned (null: none). */
+  unplace(): TableScene | null;
+  /** Shows the opening's state `s` (OPENED: the chooser), the mission slide pushed `missions` of the way on (0 to 1). */
+  stand(s: OpeningState, missions: number): void;
 }
 
-/** A rectangle of the table top (x from, to; z from, to), m. */
-interface Hole { x0: number; x1: number; z0: number; z1: number }
-
-/** The table top `w` by `d` m (lying in x and y, as a plane's shape is made) with `hole` cut out of it. */
-function cutTop(w: number, d: number, hole: Hole): THREE.ShapeGeometry {
-  const corner = (x: number, y: number) => new THREE.Vector2(x, y), shape = new THREE.Shape([corner(-w / 2, -d / 2), corner(w / 2, -d / 2), corner(w / 2, d / 2), corner(-w / 2, d / 2)]);
-  // (The top lies turned flat: its y is the room's -z.)
-  shape.holes.push(new THREE.Path([corner(hole.x0, -hole.z1), corner(hole.x0, -hole.z0), corner(hole.x1, -hole.z0), corner(hole.x1, -hole.z1)]));
-  return new THREE.ShapeGeometry(shape);
-}
-
-/** A seat's model in `models` (none: a chapter to come). */
-const modelOf = (s: Seat, models: Readonly<Record<string, ChapterModel>>) => (s.chapter ? models[s.chapter.id] ?? null : null);
-
-/** The endless table for `seats` (their models in `models`), the lamp casting shadows where `shadows`, the prints' bakes
- * read with `ktx2`. */
-export async function buildRoom(seats: readonly Seat[], models: Readonly<Record<string, ChapterModel>>, shadows: boolean, ktx2: KTX2Loader, isTitlePulled = true): Promise<Room> {
+/** The room built: the table, the light and the case; the opening's slides painted (the year's behind the first
+ * frames: `whenYear`). */
+export async function buildRoom(shadows: boolean): Promise<Room> {
   const scene = new THREE.Scene();
   // (Its shadow pass's material keeps its version: src/render/core/steadyShadowPass.ts.)
   steadyShadowPass(scene);
   scene.background = new THREE.Color(DARK.color);
   scene.fog = new THREE.Fog(DARK.color, DARK.fogFrom, DARK.fogTo);
-  const top = new THREE.Mesh(new THREE.PlaneGeometry(TOP_M.w, TOP_M.d), tableWood());
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(TOP_M.w, TOP_M.d), formica());
   top.rotation.x = -Math.PI / 2; top.position.y = TABLE.top; top.receiveShadow = true;
   scene.add(top);
-  const { lamp, fill } = lightRoom(scene, shadows), title = castTitle(lamp);
+  const fill = new THREE.HemisphereLight(BOUNCE.sky, BOUNCE.ground, BOUNCE.power);
+  const lamp = new THREE.SpotLight(0xffffff, LENS.power, 0, 0.9, 0, 0);
+  lamp.castShadow = shadows; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -0.0006; lamp.shadow.camera.near = 1.2; lamp.shadow.camera.far = LENS.up + 1;
+  lamp.position.set(0, TABLE.top + LENS.up, 0);
+  scene.add(fill, lamp, lamp.target);
+  const projector = createProjector(lamp, TABLE.top), motes = createTableMotes(scene, TABLE.top);
+  const L = zargesLayout(0, TABLE.reliefZ), frames = framesOf(L);
+  projector.frame(frames.title); motes.frame(frames.title);
+  const zarges = await loadZarges(L, TABLE.top, projector.yearInk);
+  scene.add(zarges.group);
+  await stencilFaceIn(sairaStencil);
   await waitNextFrame();
-  const places = dossierPlaces(seats.length), dossiers: Dossier[] = [];
-  for (const [k, s] of seats.entries()) {
-    const baked = s.chapter ? await bakedLook(s.chapter.area, ktx2) : null, place = places[k]!;
-    const d = buildDossier(s, modelOf(s, models), place.tabX, baked ? { map: baked.map, aspect: (baked.box.x1 - baked.box.x0) / (baked.box.y1 - baked.box.y0) } : null);
-    d.group.position.set(place.x, TABLE.top, place.z);
-    scene.add(d.group);
-    dossiers.push(d);
-    await waitNextFrame();
-  }
-  return roomOf(scene, { lamp, fill, top, title, motion: titleMotion(isTitlePulled) }, dossiers, places);
+  // (The logo about 40 % of the light's width, as the approved mock-up.)
+  const logo = slideBytes(paintLogoSlide([0.5, 0.5], 0.78), true);
+  projector.slideShown('logo', logo);
+  await waitNextFrame();
+  // (The year's place on the slide: where the shut lid's middle line lands in the opening's light.)
+  const lidTop = TABLE.top + ZARGES.baseH + ZARGES.lidH, [yu, yv] = projector.uvOf(0, lidTop, L.baseZ + ZARGES.d * YEAR.z, frames.title);
+  const [au] = projector.uvOf(-ZARGES.w * YEAR.w / 2, lidTop, L.baseZ, frames.title), [bu] = projector.uvOf(ZARGES.w * YEAR.w / 2, lidTop, L.baseZ, frames.title);
+  const year = slideBytes(paintYearSlide([yu, yv], bu - au), false);
+  // (The year's layer written now, sent with the room's textures behind the olive screen; the logo's back on.)
+  projector.slideShown('year', year); projector.slideShown('logo', logo);
+  return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, logo, year });
 }
 
-/** The lamp and the fill, the table top, the title's shadow in the lamp's light and its cut-out's motion. */
-interface Lit { lamp: THREE.SpotLight; fill: THREE.HemisphereLight; top: THREE.Mesh; title: TitleShadow; motion: ReturnType<typeof titleMotion> }
+/** What the room's moves work on. */
+interface Parts { lamp: THREE.SpotLight; fill: THREE.HemisphereLight; projector: Projector; motes: ReturnType<typeof createTableMotes>; zarges: ZargesCase; L: ZargesLayout; frames: { title: Frame; chooser: Frame }; logo: Uint8Array; year: Uint8Array }
 
-/** The room's moves over its `scene`, its light `lit`, `dossiers` lying at `places`. */
-function roomOf(scene: THREE.Scene, lit: Lit, dossiers: readonly Dossier[], places: readonly DossierPlace[]): Room {
-  /** How far the room has gone toward a table (0 the bare chooser). */
-  let gone = 0;
-  /** The loading splash's state, while it is shown. */
-  let splashed: SplashState | null = null;
-  /** Each seat's chapter table and its slots, where one is set (place). */
-  const tables = new Map<number, { g: THREE.Group; slots: THREE.Mesh[]; cut: THREE.BufferGeometry | null }>();
-  /** The table top whole (the chooser's, and while a table rises or sinks through it). */
-  const whole = lit.top.geometry;
-  const slotMaterial = new THREE.MeshBasicMaterial({ color: 0x030202, transparent: true, opacity: 0, depthWrite: false });
+/** A frame `u` of the way from `a` to `b`. */
+const frameBetween = (a: Frame, b: Frame, u: number): Frame => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, hx: a.hx + (b.hx - a.hx) * u, hz: a.hz + (b.hz - a.hz) * u });
+
+/** The room's moves over `scene` and its parts `p`. */
+function roomOf(scene: THREE.Scene, p: Parts): Room {
+  let on: SlideKind = 'logo', table: TableScene | null = null, zoom = -1, missionBytes: Uint8Array | null = null;
+  /** Whether the logo slide has been on: once it is off again, the year's is put on the stage. */
+  let hasLogoShown = false;
+  /** Slide `kind` put on the stage (its picture written and taken up once). */
+  const put = (kind: SlideKind) => {
+    if (kind === on) return;
+    if (kind === 'missions' && !missionBytes && table?.slide) missionBytes = table.slide.bytes;
+    const picture = kind === 'logo' ? p.logo : kind === 'year' ? p.year : kind === 'missions' ? missionBytes : null;
+    on = picture || kind === 'none' ? kind : 'none';
+    p.projector.slideShown(on, picture ?? undefined);
+  };
   return {
-    scene, dossiers, lights: [lit.lamp, lit.fill],
-    place(k, g, reliefD, hole) {
-      const old = tables.get(k);
-      old?.g.removeFromParent();
-      old?.slots.forEach(m => m.removeFromParent());
-      if (old?.cut) { if (lit.top.geometry === old.cut) lit.top.geometry = whole; old.cut.dispose(); }
-      // (Each slot a dark seam round what rises, not a hole: the map comes up through the wood along it.)
-      const slots = slotsOf(reliefD).flatMap(q => [[0, -q.d / 2, q.w, SEAM_M], [0, q.d / 2, q.w, SEAM_M], [-q.w / 2, 0, SEAM_M, q.d], [q.w / 2, 0, SEAM_M, q.d]].map(([dx, dz, w, d]) => {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(w!, d!), slotMaterial);
-        m.rotation.x = -Math.PI / 2; m.position.set(q.x + dx!, TABLE.top + 0.0008, q.z + dz!); m.visible = false;
-        scene.add(m);
-        return m;
-      }));
-      g.position.set(0, -TRIP.sinkM, 0); g.visible = false;
-      tables.set(k, { g, slots, cut: hole ? cutTop(TOP_M.w, TOP_M.d, hole) : null });
-      scene.add(g);
+    scene, lights: [p.lamp, p.fill], projector: p.projector, zarges: p.zarges, layout: p.L, frames: p.frames,
+    place(t) {
+      table = t; missionBytes = t.slide?.bytes ?? null;
+      p.zarges.lidInner.add(t.lidPart); p.zarges.baseInner.add(t.basePart);
+      // (Its layer sent now, while the case is shut or the olive screen up: not as the slide goes on.)
+      if (missionBytes) { p.projector.slideShown('missions', missionBytes); p.projector.slideShown(on); }
+      if (on === 'missions') { on = 'none'; put('missions'); }
     },
-    lift(k, up) {
-      for (const [j, t] of tables) {
-        const u = j === k ? Math.min(1, Math.max(0, up)) : 0;
-        t.g.position.y = -TRIP.sinkM * (1 - u); t.g.visible = u > 0;
-        t.slots.forEach(m => { m.visible = u > 0 && u < 1; });
-        // (The seams open as the move starts and close as it ends: no hard dark edge at either end.)
-        if (j === k) slotMaterial.opacity = Math.min(0.9, u * 6, (1 - u) * 6);
+    unplace() {
+      const t = table;
+      if (!t) return null;
+      t.lidPart.removeFromParent(); t.basePart.removeFromParent();
+      table = null; missionBytes = null;
+      if (on === 'missions') put('none');
+      return t;
+    },
+    stand(s, missions) {
+      p.zarges.drop(s.caseUp, s.caseRock);
+      p.zarges.latches(s.latches);
+      p.zarges.lid(s.lid);
+      // (The light zoomed in over the open case as the camera eases in.)
+      if (s.camera !== zoom) {
+        zoom = s.camera;
+        const f = frameBetween(p.frames.title, p.frames.chooser, s.camera);
+        p.projector.frame(f); p.motes.frame(f);
       }
-      // (The top cut for the display case of the table that is up; whole while one rises or sinks through it, as the
-      // map does, and on the chooser.)
-      const risen = tables.get(k);
-      lit.top.geometry = risen?.cut && risen.g.position.y === 0 ? risen.cut : whole;
-    },
-    slide(out) {
-      dossiers.forEach((d, k) => {
-        const place = places[k]!, u = Math.min(1, Math.max(0, out[k] ?? 0));
-        d.group.position.x = place.x + place.side * TRIP.slideM * u;
-        d.group.visible = u < 1;
-      });
-    },
-    show(seats, models) { seats.forEach((s, k) => dossiers[k]?.show(s, modelOf(s, models))); },
-    unlock(k, t) { dossiers[k]?.unlock(t, UNLOCK); },
-    away(t) { gone = Math.min(1, Math.max(0, t)); aimLamp(lit.lamp, gone); },
-    splash(s) {
-      splashed = s;
-      lit.title.logo(s ? s.logo : 0);
-      if (s) dossiers.forEach((d, k) => { const place = places[k]!; d.group.position.x = place.x + place.side * TRIP.slideM * s.slide; d.group.visible = s.slide < 1; });
-    },
-    titleFromS: () => lit.motion.fromS(),
-    update(t) {
-      // (The lamp hangs still: its sway moved every shadow and read as the camera bobbing. The owner, 2026-12-09.)
-      // (Held behind the light through the splash: its arrival starts once the splash lets it go.)
-      if (splashed?.holdsTitle) lit.title.set(CUT_OUT.pastF, 1, 0);
-      else { const f = lit.motion.at(t, gone), look = titleLook(f); lit.title.set(f, look.sharpness, look.dark); }
-      for (const d of dossiers) d.update(t);
+      p.projector.fill(s.fill, s.trace);
+      if (s.logo > 0) hasLogoShown = true;
+      if (s.logo > 0 || (!hasLogoShown && !Number.isFinite(s.caseUp))) { put('logo'); p.projector.push(s.logo, s.logoTurn); }
+      else if (s.year > 0 || (s.lid <= 0 && s.latches < 1)) { put('year'); p.projector.push(s.year, s.yearTurn); }
+      else if (missions > 0 && table?.slide) { put('missions'); p.projector.push(missions, 0); }
+      else { put('none'); p.projector.push(0, 0); }
     },
   };
 }

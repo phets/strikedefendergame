@@ -1,56 +1,60 @@
 /**
- * The chapter screen's frames (a video game's map room of sand tables, tableScreen.ts): each frame's work in its
- * order (the camera, the start lamp and the build's sweep, every chapter's table, the world laid in, the room, the
- * tree's focus, the draw, the hit areas), the loop that runs them while the screen draws, the graphics panel and stats
+ * The chapter screen's frames (a video game's case chooser, tableScreen.ts): each frame's work in its order (the
+ * opening, the camera, the build's sweep, the picks on the slide, the case's table, the world laid in, the draw,
+ * the hit areas), the loop that runs them while the screen draws, the graphics panel and stats
  * overlay at the table (tableGraphics.ts), and the checks' measures of them.
  *
  * @module
  */
 import { gpuIdle } from '../../render/core/rendererInternals';
-import { isStarting, startProgress, whenGameReady } from '../../game/startup';
+import { startProgress } from '../../game/startup';
 import { createTableGraphics } from './tableGraphics';
-import type { StartLamp } from './tableScene';
+import { WORLD_FADE } from './tableUniforms';
 import type { TableParts } from './tableState';
 
 /** The frames over the screen's parts `p`, the page's `canvas`; `timing`: the GPU's own time read too (`?timing`). */
 export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timing: boolean) {
   const { st, camera, hook } = p;
-  let startMs = performance.now();
-  // (Held at its start while the page is starting, behind the loading screen (src/game/startup.ts): the camera, the
-  // dossiers and the title wait, and the room's opening plays from its start once the game is ready.)
-  if (isStarting()) void whenGameReady().then(() => { startMs = performance.now(); });
-  /** The screen's time now, s (held by the checks, and at 0 while the page is starting). */
-  const clock = () => st.heldS ?? (isStarting() ? 0 : (performance.now() - startMs) / 1000);
-  const lampNow = (): StartLamp => st.kept ? 'blink' : st.picked && st.controls.isReady(st.picked) && p.world.isLaidIn() ? 'lit' : 'dark';
-  /** The start lamp and the build's sweep: the world's build shown once Start is pressed, the varnish swept across the
-   * table as far as it has got (held through the dive), the kept press's blink quickening, its lamp a step brighter
-   * near the end; the checks told. */
+  /** When the screen's clock started: its first frame drawn (the opening's start). */
+  let startMs = NaN;
+  /** The screen's time now, s (held by the checks; 0 until the first frame). */
+  const clock = () => st.heldS ?? (Number.isNaN(startMs) ? 0 : (performance.now() - startMs) / 1000);
+  // (A mission's world asked about only once it was told to the outer loop: each of the controls' questions builds the
+  // world it asks about, and asked at the opening's first frames the world was built while the logo slid in.)
+  const isTold = () => !!st.picked && st.told === st.picked;
+  const lampNow = () => (st.kept ? 'blink' : isTold() && st.controls.isReady(st.picked!) && p.world.isLaidIn() ? 'lit' : 'dark') as 'blink' | 'lit' | 'dark';
+  /** The build's sweep: the world's build shown once a start is kept, the varnish swept across the map as far as it has
+   * got (held through the dive); the checks told (the start's progress among them). */
   const showBuild = () => {
     hook.lamp = lampNow(); hook.view = st.view;
+    const ready = isTold() ? p.world.readiness() : 0;
     // (For the checks: whether a world is laid into the table, or the place has none to lay.)
     hook.laid = p.world.laidState();
-    const ready = p.world.readiness();
     st.sweep?.set(st.kept || st.busy ? ready : 0, st.nowS);
     // (For the checks: how far toward the dive, and how far the sweep shows it (-1: no sweep on this relief).)
     Object.assign(hook, { toward: ready, swept: st.sweep?.shown() ?? -1, loading: startProgress() });
-    st.scene?.lamp(hook.lamp, ready);
   };
+  /** How many warm-ups of the room run now: while any does, no frame is drawn (the screen keeps its last picture: the
+   * warm-up hides all but a batch of the room's meshes, and a frame drawn between its batches showed the room half
+   * empty). Only on the opening's still title frame, or behind a shut case. */
+  let warming = 0;
   const frame = async () => {
     const room = st.room, pipeline = p.rd.pipeline;
-    if (!room || !pipeline) return;
+    if (!room || !pipeline || warming > 0) return;
     st.nowS = clock();
+    // The opening's state shown (its camera too), then the camera placed.
+    p.opening.step();
     p.rig.place();
     showBuild();
-    // (Every chapter's table moves as the one in focus does: its tanks, its turning models.)
-    p.seats.update();
-    // The world laid in faded in over the bake, or out as the camera leaves its table (then handed back).
+    p.input.showPicks();
+    p.table.update();
+    // The world laid in faded in over the bake (not before the lid lies open), or out as the camera leaves.
     p.world.fade();
-    room.update(st.nowS);
-    p.tree.focus();
-    p.world.ask();
+    if (st.view === 'opening' && (hook.opening?.lid ?? 0) < 1) WORLD_FADE.value = 0;
+    if (isTold()) p.world.ask();
     p.world.follow();
     p.world.render(() => p.rd.asTable(() => pipeline.render()));
-    p.hitLayer.place(camera, st.busy || st.trip, st.view);
+    p.hitLayer.place(camera, st.busy || st.view !== 'table');
     p.rig.arriveIfDone();
   };
   /** Each frame's time from the last drawn one, ms (the pictures' measure: the page's own pace, nothing waited for). */
@@ -97,16 +101,27 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   };
   return {
     clock, frame, measure,
+    /** `work` (a warm-up of the room) run with the frames held on their last picture until it settles. */
+    async holdDuring<T>(work: () => Promise<T>): Promise<T> {
+      warming++;
+      try { return await work(); } finally { warming--; }
+    },
     /** The frames' paces since the last call (the list emptied). */
     paces: () => paceMs.splice(0),
     /** The graphics panel put away (the battle's own from the dive on: src/game/app.ts). */
     panelOff: () => gfx.off(),
     /** Draws again from its first frame: the renderer set for the table, the screen shown, the frames running; the far
      * tables built behind it. */
-    async draw() {
+    async draw(primes: readonly (readonly [number, number, boolean])[] = []) {
       p.rd.choose(gfx.on());
       p.rd.take(); fit();
       p.root.style.display = '';
+      // (The opening's later beats drawn once each first, behind the olive screen, on the opening's held clock: the
+      // case's first frame on the screen, dropped and open, cost 117 ms in its drop when it came there first; its
+      // pipelines warmed off the screen were not enough.)
+      for (const [t, share, isDone] of primes) { p.opening.hold(t, share, isDone); await frame(); }
+      if (primes.length) { p.opening.hold(null); await gpuIdle(p.rd.renderer); }
+      if (Number.isNaN(startMs)) startMs = performance.now();
       st.isDrawing = true;
       await frame();
       requestAnimationFrame(loop);

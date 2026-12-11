@@ -66,3 +66,38 @@ export function gameReady(): void {
 export function whenGameReady(): Promise<void> {
   return ready;
 }
+
+/** The opening's own load behind the olive screen (the olive screen's bar: steps done over steps known, each weighted
+ * by its usual time): the kit's faces and pictograms, the room with the projector and the case, its shaders warmed,
+ * the chapter's case (its map, mission slide and foam tray) built and warmed. The battle's own load, on the opening's
+ * still title frame, is `startProgress` (the 1985 fill). */
+export const OPENING_STEPS = { kit: 2, room: 4, warm: 6, table: 14 } as const;
+
+/** A step of the opening's own load. */
+export type OpeningStep = keyof typeof OPENING_STEPS;
+
+/** The opening's own load's share done (0 to 1) from each step's own share done (`done`, 0 to 1 each, a step missing:
+ * none of it), weighted by its usual time (OPENING_STEPS). */
+export function openingShareOf(done: Partial<Record<OpeningStep, number>>): number {
+  let sum = 0, all = 0;
+  for (const [k, w] of Object.entries(OPENING_STEPS) as [OpeningStep, number][]) {
+    all += w;
+    sum += w * Math.min(1, Math.max(0, done[k] ?? 0));
+  }
+  return sum / all;
+}
+
+/** Each step's share done on this page (openingStep), and the share shown so far (it never goes back). */
+const stepsDone: Partial<Record<OpeningStep, number>> = {};
+let openingShown = 0;
+
+/** Step `step` of the opening's own load `share` done (0 to 1; a step only goes forward). */
+export function openingStep(step: OpeningStep, share = 1): void {
+  stepsDone[step] = Math.max(stepsDone[step] ?? 0, Math.min(1, Math.max(0, share)));
+}
+
+/** The opening's own load's share done now (0 to 1), never less than before. */
+export function openingShare(): number {
+  openingShown = Math.max(openingShown, openingShareOf(stepsDone));
+  return openingShown;
+}

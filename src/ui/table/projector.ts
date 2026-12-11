@@ -1,0 +1,197 @@
+/**
+ * The overhead projector (a video game's chapter screen; the owner's opening and case, 2026-12-11): the room's one
+ * lamp, out of the frame, throwing straight down. Its light is a picture: the lamp-and-lens falloff, the Fresnel's cut
+ * corners, a faint blue rim and the stage glass's dust (`light`, painted once), and the acetate slide lying on the
+ * stage (`slide`): the FEZ GAMES logo, the year, or the mission slide over the map. Both share the light's
+ * perspective: a point is read where its ray from the lens meets the table's top, so the picture lands larger on what
+ * is lower and smaller on the case's lid.
+ *
+ * Done in the lamp's `colorNode` (a function three calls, never a node: calling it broke every lit material). Every
+ * texture it reads is added to every lit material's shader (16 a stage at most), so it reads two: the light and the
+ * slide. What moves is uniforms: the frame's place and size (a zoom scales the dust with it), the slide's push and
+ * turn and presence, the year's fill, the hovered, hatched and wiped areas, the stars shown. The slide's alpha (read
+ * unfiltered, `textureLoad`) carries the year's fill order, and on the mission slide each pixel's area and star slot,
+ * so the fill, the hover, the hatching and the stars are drawn in the shader, with no upload a frame.
+ *
+ * The slide's channels: RGB the light let through by the ink always on it (multiplied over the light). On the year's:
+ * G the fill's ink (shown where filled), A the fill order (0 none, else 1 + order × 254). On the mission slide: G the
+ * hover's bolder border ink, B a won star's fill, A (area + 1) × 16 + star slot (1-3; 0 none).
+ *
+ * @module
+ */
+import * as THREE from 'three/webgpu';
+import { Fn, abs, clamp, cos, float, floor, fract, hash, int, ivec2, max, min, mix, positionWorld, select, sin, smoothstep, step, texture, textureLoad, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
+import { SHEET, acetateSheet } from '../../render/marks/acetate';
+import { GEL } from '../../render/marks/projector';
+
+/** The slide picture's texels a side, and the light picture's. */
+export const SLIDE_PX = 2048;
+const LIGHT_PX = 1024;
+
+/** What is on the stage: nothing, the logo (colour ink), the year (outline and fill), the mission slide. */
+export type SlideKind = 'none' | 'logo' | 'year' | 'missions';
+const KIND: Record<SlideKind, number> = { none: 0, logo: 1, year: 2, missions: 3 };
+
+/** The most mission areas on a slide, and star slots each. */
+export const AREAS = 8;
+const SLOTS = 3;
+
+/** The friendly pen's light (the owner, 2026-12-11: friendly is blue): what its ink lets through (the battle's own
+ * gel, `GEL.ours`), and how strongly a hatch stroke and the area's tint hold the rest back. */
+const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.82, tint: 0.4 } as const;
+
+/** The light's frame on the table's top: its middle (x, z) and half sizes (x, z), m. */
+export interface Frame { x: number; z: number; hx: number; hz: number }
+
+/** The projector: its pictures and the uniforms it is moved by. */
+export interface Projector {
+  /** Slide `kind` put on the stage, its picture `bytes` (SLIDE_PX square, RGBA; see the module's doc; none: kept):
+   * one upload. */
+  slideShown(kind: SlideKind, bytes?: Uint8Array): void;
+  /** The slide's push (0 off to the right, 1 on its place) and turn, rad. */
+  push(at: number, turn: number): void;
+  /** The light's frame now, and the lens's height over the table's top (m). */
+  frame(f: Frame): void;
+  /** The frame now. */
+  readonly now: Frame;
+  /** The lens's place, m (the room's frame). */
+  readonly lens: THREE.Vector3;
+  /** How far the year's outline is traced and its fill shown (0 to 1 each). */
+  fill(u: number, trace: number): void;
+  /** The mission area under the pointer (-1 none). */
+  hover(k: number): void;
+  /** The hatched area (-1 none) and how far its hatching is laid (0 to 1); the wiped one (-1 none) and how much of it
+   * is left (1 to 0). */
+  hatch(k: number, laid: number, wiped: number, left: number): void;
+  /** Star `slot` of area `k` shown filled `u` (0 to 1). */
+  star(k: number, slot: number, u: number): void;
+  /** The year's slide's ink at the shaded point, as light let through (1: none): for a surface that multiplies it
+   * over itself (the case's lid: zarges.ts). */
+  yearInk(): THREE.Node<'vec3'>;
+  /** Where a room point (x, y, z) lands on the slide (u, v, 0 to 1 across the frame). */
+  uvOf(x: number, y: number, z: number, f?: Frame): [number, number];
+}
+
+/** The light's picture: black round a frame with its corners cut, the lamp-and-lens falloff (bright a little above
+ * the middle, greyer and cooler to the edge), a faint blue fringe inside the rim, and the stage glass's dust. */
+function paintLight(): HTMLCanvasElement {
+  const c = Object.assign(document.createElement('canvas'), { width: LIGHT_PX, height: LIGHT_PX }), g = c.getContext('2d')!, n = LIGHT_PX;
+  // (The frame inset a little in the picture so its soft edge is inside it.)
+  const m = n * 0.02, x = m, y = m, w = n - 2 * m, h = n - 2 * m, cut = w * 0.11;
+  const shape = () => { g.beginPath(); g.moveTo(x + cut, y); g.lineTo(x + w - cut, y); g.lineTo(x + w, y + cut); g.lineTo(x + w, y + h - cut); g.lineTo(x + w - cut, y + h); g.lineTo(x + cut, y + h); g.lineTo(x, y + h - cut); g.lineTo(x, y + cut); g.closePath(); };
+  g.fillStyle = '#000'; g.fillRect(0, 0, n, n);
+  g.save(); g.filter = `blur(${Math.round(n * 0.0025)}px)`;
+  const fall = g.createRadialGradient(x + w * 0.5, y + h * 0.46, 0, x + w / 2, y + h / 2, Math.hypot(w, h) * 0.55);
+  fall.addColorStop(0, 'rgb(255,251,240)'); fall.addColorStop(0.5, 'rgb(240,236,226)'); fall.addColorStop(0.82, 'rgb(196,196,198)'); fall.addColorStop(1, 'rgb(146,148,158)');
+  g.fillStyle = fall; shape(); g.fill();
+  g.lineWidth = n * 0.004; g.strokeStyle = 'rgba(120,150,255,0.28)'; shape(); g.stroke();
+  g.restore();
+  // (The stage glass's dust and fibres: the acetate's own picture, laid over by multiply.)
+  const data = acetateSheet(1991), s = SHEET.size, dc = Object.assign(document.createElement('canvas'), { width: s, height: s }), dg = dc.getContext('2d')!, img = dg.createImageData(s, s);
+  for (let i = 0; i < s * s; i++) { const v = 255 - (255 - Math.min(255, data[i * 4]! * 1.25)) * 0.34; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
+  dg.putImageData(img, 0, 0);
+  g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(dc, 0, 0, n, n); g.restore();
+  return c;
+}
+
+/** The projector made of `lamp` (a spot light; its colour, angle and place are set here), the table's top at `topY`. */
+export function createProjector(lamp: THREE.SpotLight, topY: number): Projector {
+  const lightTex = new THREE.CanvasTexture(paintLight());
+  lightTex.colorSpace = THREE.SRGBColorSpace; lightTex.generateMipmaps = true; lightTex.minFilter = THREE.LinearMipmapLinearFilter;
+  // (The three slides one array, a layer each (logo, year, missions), all sent behind the olive screen: the year's
+  // 16 MB written as the logo went off took the case's drop a 167 ms frame. A switch is only the layer read.)
+  const LAYER = SLIDE_PX * SLIDE_PX * 4, slideData = new Uint8Array(LAYER * 3).fill(255), sent: (Uint8Array | null)[] = [null, null, null];
+  const slideTex = new THREE.DataArrayTexture(slideData, SLIDE_PX, SLIDE_PX, 3);
+  slideTex.format = THREE.RGBAFormat;
+  // (No mip chain: a slide swapped in later kept the first slide's mips, and its ink never showed where the light was
+  // read minified. Projected about a texel a pixel, the base level alone reads well.)
+  slideTex.generateMipmaps = false; slideTex.minFilter = THREE.LinearFilter; slideTex.magFilter = THREE.LinearFilter; slideTex.needsUpdate = true;
+  const now: Frame = { x: 0, z: 0, hx: 1.6, hz: 1.6 };
+  const frameU = uniform(new THREE.Vector4(now.x, now.z, now.hx, now.hz)), lensU = uniform(new THREE.Vector3());
+  const pushU = uniform(0), turnU = uniform(0), kindU = uniform(0), fillU = uniform(0), traceU = uniform(1), hoverU = uniform(-1);
+  const hatchU = uniform(-1), laidU = uniform(0), wipedU = uniform(-1), leftU = uniform(0);
+  const stars = uniformArray(new Array<number>(AREAS * SLOTS).fill(0), 'float');
+  const top = float(topY);
+  lamp.color.set(0xfff6ea);
+  /** The light's picture and the slide's ink at the shaded point (its world place): the frame's own light, whether it
+   * is inside the frame, the light the slide lets through, whether the year's slide is on. */
+  const slideNodes = () => {
+    // (The point's place thrown down from the lens to the table's top, then the frame's.)
+    const k = lensU.y.sub(top).div(max(lensU.y.sub(positionWorld.y), 0.05));
+    const sx = lensU.x.add(positionWorld.x.sub(lensU.x).mul(k)), sz = lensU.z.add(positionWorld.z.sub(lensU.z).mul(k));
+    const uv = vec2(sx.sub(frameU.x).div(frameU.z).mul(0.5).add(0.5), sz.sub(frameU.y).div(frameU.w).mul(0.5).add(0.5));
+    const inFrame = uv.x.greaterThan(0).and(uv.x.lessThan(1)).and(uv.y.greaterThan(0)).and(uv.y.lessThan(1));
+    const light = texture(lightTex, uv).rgb;
+    // (The slide: pushed in from the right, turned a little about its middle while it moves.)
+    const d = uv.sub(vec2(float(1.12).mul(float(1).sub(pushU)).add(0.5), 0.5)), c = cos(turnU), s = sin(turnU);
+    const su = vec2(d.x.mul(c).sub(d.y.mul(s)), d.x.mul(s).add(d.y.mul(c))).add(0.5);
+    const onSheet = su.x.greaterThan(0).and(su.x.lessThan(1)).and(su.y.greaterThan(0)).and(su.y.lessThan(1)).and(kindU.greaterThan(0.5));
+    const layer = int(clamp(kindU.sub(1), 0, 2));
+    const ink = texture(slideTex, su).depth(layer);
+    const texel = ivec2(clamp(su.mul(SLIDE_PX), 0, SLIDE_PX - 1));
+    const code = textureLoad(slideTex, texel).depth(layer).a.mul(255).add(0.5).floor();
+    // (The year: the fill's ink where its order is under the fill shown.)
+    const isYear = step(1.5, kindU).mul(step(kindU, 2.5)), isMissions = step(2.5, kindU);
+    const order = code.sub(1).div(254), filled = isYear.mul(step(0.5, code)).mul(step(order, fillU));
+    // (The outline: always on the sheet, but on the year's slide only as far as the pen has traced it.)
+    const traced = float(1).sub(isYear.mul(step(0.5, code)).mul(float(1).sub(step(order, traceU))));
+    // (The missions: the pixel's area and star slot.)
+    const area = floor(code.div(16)).sub(1), slot = code.sub(floor(code.div(16)).mul(16));
+    const near = (dx: number, dy: number) => floor(textureLoad(slideTex, ivec2(clamp(su.mul(SLIDE_PX).add(vec2(dx, dy)), 0, SLIDE_PX - 1))).depth(layer).a.mul(255).add(0.5).div(16)).sub(1);
+    const isHovered = (a: ReturnType<typeof near>) => step(abs(a.sub(hoverU)), 0.5);
+    const byHover = max(max(isHovered(area), isHovered(near(18, 0))), max(max(isHovered(near(-18, 0)), isHovered(near(0, 18))), isHovered(near(0, -18)))).mul(step(-0.5, hoverU)).mul(isMissions);
+    const starAt = int(clamp(area.mul(SLOTS).add(slot).sub(1), 0, AREAS * SLOTS - 1));
+    const starOn = isMissions.mul(step(0.5, slot)).mul(step(-0.5, area)).mul(stars.element(starAt) as unknown as THREE.Node<'float'>);
+    // (The hatching: quick diagonal felt-tip strokes, each its own width and pressure, laid left to right.)
+    const across = su.x.mul(0.866).add(su.y.mul(0.5)).mul(150), n = floor(across), r = hash(n.add(17.3));
+    const stroke = smoothstep(0.02, 0.12, fract(across)).mul(smoothstep(0.98, float(0.86).sub(r.mul(0.2)), fract(across)));
+    const pressure = float(0.72).add(r.mul(0.28)).mul(float(0.85).add(sin(su.y.mul(37).add(r.mul(40))).mul(0.15)));
+    const strokes = stroke.mul(pressure).mul(step(n.div(150 * 1.366), laidU)).min(1);
+    const inHatched = isMissions.mul(step(abs(area.sub(hatchU)), 0.5)).mul(step(-0.5, hatchU));
+    const inWiped = isMissions.mul(step(abs(area.sub(wipedU)), 0.5)).mul(step(-0.5, wipedU)).mul(leftU);
+    const blue = vec3(...FRIENDLY_BLUE.pass);
+    const hatchShare = max(inHatched.mul(strokes.mul(FRIENDLY_BLUE.stroke).add(min(laidU.mul(3), 1).mul(FRIENDLY_BLUE.tint))), inWiped.mul(strokes.mul(FRIENDLY_BLUE.stroke).add(FRIENDLY_BLUE.tint)));
+    const pass = mix(float(1), ink.r, traced).mul(mix(float(1), ink.g, max(filled, byHover))).mul(mix(float(1), ink.b, starOn));
+    // (On the logo's slide the ink is coloured: all three channels.)
+    const inked = select(kindU.lessThan(1.5), ink.rgb, vec3(pass)).mul(mix(vec3(1, 1, 1), blue, hatchShare));
+    const through = select(onSheet, inked, vec3(1, 1, 1));
+    return { inFrame, light, through, isYear, code };
+  };
+  (lamp as unknown as { colorNode: unknown }).colorNode = Fn(() => {
+    const n = slideNodes();
+    return select(n.inFrame, n.light.mul(n.through), vec3(0, 0, 0));
+  });
+  // (The lens stands over its frame's middle: frame().)
+  const uvOf = (x: number, y: number, z: number, f: Frame = now): [number, number] => {
+    const ly = lamp.position.y, k = (ly - topY) / Math.max(ly - y, 0.05);
+    const sx = f.x + (x - f.x) * k, sz = f.z + (z - f.z) * k;
+    return [((sx - f.x) / f.hx) * 0.5 + 0.5, ((sz - f.z) / f.hz) * 0.5 + 0.5];
+  };
+  return {
+    now, lens: lamp.position,
+    // (Only round the digits, where the slide's codes are: the sheet's own faint body not doubled over the lid.)
+    yearInk: () => { const n = slideNodes(); return select(n.inFrame.and(n.isYear.greaterThan(0.5)).and(n.code.greaterThan(0.5)), n.through, vec3(1, 1, 1)); },
+    // (The bytes copied into the texture's own array, into the kind's layer; sent again only when they are new.)
+    slideShown(kind, bytes) {
+      kindU.value = KIND[kind];
+      const at = KIND[kind] - 1;
+      if (!bytes || at < 0 || sent[at] === bytes) return;
+      sent[at] = bytes; slideData.set(bytes, at * LAYER);
+      slideTex.addLayerUpdate(at); slideTex.needsUpdate = true;
+    },
+    push(at, turn) { pushU.value = at; turnU.value = turn; },
+    frame(f) {
+      Object.assign(now, f);
+      frameU.value.set(f.x, f.z, f.hx, f.hz);
+      // (The lens straight over the frame's middle, high enough that the frame's corners are inside its cone.)
+      lamp.position.set(f.x, lamp.position.y, f.z); lamp.target.position.set(f.x, topY, f.z);
+      lamp.angle = Math.atan(Math.hypot(f.hx, f.hz) / (lamp.position.y - topY - 0.7)) + 0.03;
+      lensU.value.copy(lamp.position);
+    },
+    fill(u, trace) { fillU.value = u; traceU.value = trace; },
+    hover(k) { hoverU.value = k; },
+    hatch(k, laid, wiped, left) { hatchU.value = k; laidU.value = laid; wipedU.value = wiped; leftU.value = left; },
+    star(k, slot, u) { if (k >= 0 && k < AREAS && slot >= 0 && slot < SLOTS) stars.array[k * SLOTS + slot] = u; },
+    uvOf,
+  };
+}

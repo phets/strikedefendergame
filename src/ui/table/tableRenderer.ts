@@ -17,6 +17,7 @@ import { loadGraphics } from '../../render/core/graphicsSettings';
 import { collectingPipelines, gpuIdle, nextNodeFrame } from '../../render/core/rendererInternals';
 import { buildChain } from './tableChain';
 import type { Room } from './room';
+import { OPENED } from './openingTimeline';
 
 /** The renderer's settings a table's draw is keyed to by three. */
 interface Settings { tone: THREE.ToneMapping; exposure: number; shadows: boolean; space: string }
@@ -102,6 +103,10 @@ export function createTableRenderer(gpu: Gpu, query: URLSearchParams) {
     /** The room's textures sent and its shaders made through the chain, a slice a frame, off the screen. */
     async warmRoom(room: Room) {
       const pipeline = chain!.pipeline;
+      // (The case stood open, dropped and with its table in it while warmed: hidden as it is before the drop, none of it
+      // was warmed, and its first frame in the drop took 100 ms (the art director's review). The opening's next frame
+      // stands it as the opening has it; the frames are held meanwhile.)
+      room.stand(OPENED, 1);
       // (Each texture's first upload one after another, not all inside the first draw: the page's first table spent
       // 664 ms of one frame writing them, the Architect measured.)
       await uploadInSlices(renderer, room.scene);

@@ -16,9 +16,7 @@
  * their look. Needs packed/ (npm run pack:assets); where it is missing it says so and passes, since a clone without
  * the packed assets cannot build the look. The pictures of the three screens go to dist/smoke-owner-*.png.
  *
- * Its waits cut (2026-12-09, 278 s to 100 s with the unlock check; the gates unchanged, a WebGPU gate added): `--unlock` (npm run smoke:owner) runs
- * tools/unlockCheck.mjs in a second browser while this page's world builds behind the table, and the mission is picked
- * only once it has ended, so the battle's frame-timed start never shares the GPU with it; the page draws with no wait
+ * Its waits cut (2026-12-09; the gates unchanged, a WebGPU gate added): the page draws with no wait
  * for the screen's refresh (UNCAPPED_FLAGS), so the world built a slice a frame behind the table is built in fewer
  * seconds (each frame's slice the same 4 ms: a freeze still shows as one long frame); and the battles left to be lost
  * run at ?testSpeed=TEST_SPEED instead of 8. A run for tools/offBattle.mjs (SMOKE_OWNER_FIGURES), which measures the
@@ -32,7 +30,6 @@ import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { isBrowserNoise } from './browserNoise.mjs';
 import { watchDrawnBox } from './watchPixels.mjs';
-import { spawn } from 'node:child_process';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, launchBrowser } from './lib/lookPage.mjs';
 
 if (!existsSync('packed')) {
@@ -46,14 +43,6 @@ const file = resolve('dist/strikedefendergame-look.html');
 /** Whether this run measures the table's frames for tools/offBattle.mjs: at the screen's refresh, as the owner sees them. */
 const isFrameMeasure = !!process.env.SMOKE_OWNER_FIGURES;
 const browser = await launchBrowser([...AWAKE_FLAGS, '--js-flags=--expose-gc', COVERED_AWAKE_FLAG, ...(isFrameMeasure ? [] : UNCAPPED_FLAGS)]);
-/** tools/unlockCheck.mjs beside this run (`--unlock`): its exit code once it ends, its output passed through. */
-const unlockEnded = process.argv.includes('--unlock') ? new Promise(done => {
-  const child = spawn(process.execPath, ['tools/unlockCheck.mjs'], { stdio: ['ignore', 'inherit', 'inherit'] });
-  child.on('exit', code => done(code ?? 1));
-  child.on('error', () => done(1));
-}) : Promise.resolve(0);
-/** The unlock check's failure noted once (it is awaited before the start, and again on the way out). */
-const noteUnlock = code => { if (code !== 0 && !errors.some(e => e.startsWith('tools/unlockCheck.mjs'))) errors.push(`tools/unlockCheck.mjs failed (exit ${code})`); };
 const errors = [], steps = [];
 /** The frames off the battle, for tools/offBattle.mjs (written to SMOKE_OWNER_FIGURES when it is set). */
 let offBattle = null;
@@ -161,17 +150,11 @@ try {
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 240000 });
   steps.push(`ready behind the loading screen in ${((await page.evaluate(() => performance.now())) / 1000).toFixed(1)} s`);
   await seen(page, 'chapter');
-  // The first screen is the chooser (the owner's "infinite table"): the first chapter's dossier pressed, its sand map
-  // risen out of the table.
-  // (The splash first, src/ui/table/splash.ts: its picture gone and its hand-off ended, the dossiers back on the
-  // table; a press during the hand-off is held, so the press is made again until the table answers.)
+  // The first screen is the opening (src/ui/table/tableOpening.ts): the year full and the game ready, the case opens
+  // by itself onto the chooser (the open case, Point Alpha's).
   await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 60000 });
-  await page.waitForSelector('[data-chapter="0"]', { state: 'visible', timeout: 60000 });
-  for (let tries = 0; ; tries++) {
-    await page.click('[data-chapter="0"]', { force: true });
-    if (await page.waitForFunction(() => window.__table?.view === 'table', null, { timeout: 5000 }).then(() => true, () => false)) break;
-    if (tries >= 6) throw new Error('the chooser never opened the first chapter (7 presses over 35 s)');
-  }
+  await page.waitForFunction(() => window.__table?.view === 'table', null, { timeout: 60000 });
+  steps.push(`the case open ${((await page.evaluate(() => performance.now())) / 1000).toFixed(1)} s from the page's start`);
   // The first mission's world, built behind the table (src/game/worldBuild.ts): the start waits for it, never a loading
   // screen; its time reported.
   await page.waitForFunction(() => document.body.dataset.world, null, { timeout: 180000 });
@@ -184,11 +167,9 @@ try {
   // of the dive (as one goes fullscreen there): the battle must take each new size, its stopwatch drawn where its hit
   // areas are, found in the picture's own pixels (src/ui/stopwatch.ts; tools/watchPixels.mjs). Each to another shape:
   // a stale camera aspect shows only then (Rendering's timings, tools/resizeCheck.mjs).
-  // (The unlock check, beside this run since its start, ended first: the battle's start is frame-timed.)
-  noteUnlock(await unlockEnded);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(500);
-  // (A mission starts only from its sign's start strip, the sign zoomed to first: the owner, 2026-12-07.)
+  // (A press on a mission's area hatches it; a second press on the hatched area starts it: the owner, 2026-12-11.)
   await page.click('[data-mission="geisa-hold"]', { force: true });
   await page.waitForTimeout(1500);
   await page.click('[data-start="geisa-hold"]');
@@ -260,8 +241,6 @@ try {
   errors.push(`stopped: ${(e && (e.message || String(e))).split('\n')[0] || '(no message)'}`);
 } finally {
   await browser.close();
-  // (Stopped before the start: the unlock check still waited for.)
-  noteUnlock(await unlockEnded);
 }
 const took = `${Math.round((Date.now() - started) / 1000)} s with the look's build`;
 if (process.env.SMOKE_OWNER_FIGURES) writeFileSync(process.env.SMOKE_OWNER_FIGURES, JSON.stringify({ ok: !errors.length, errors, offBattle }));

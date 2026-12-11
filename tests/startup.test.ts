@@ -62,3 +62,27 @@ describe('the page\'s start', () => {
     expect(s.isStarting()).toBe(false);
   });
 });
+
+describe('the opening\'s own load (the olive screen\'s bar)', () => {
+  beforeEach(() => { vi.resetModules(); });
+
+  it('weighs each step by its usual time, none done nothing, all done all', async () => {
+    const s = await fresh();
+    expect(s.openingShareOf({})).toBe(0);
+    const all = Object.fromEntries(Object.keys(s.OPENING_STEPS).map(k => [k, 1]));
+    expect(s.openingShareOf(all)).toBeCloseTo(1, 12);
+    const total = Object.values(s.OPENING_STEPS).reduce((a, b) => a + b, 0);
+    expect(s.openingShareOf({ table: 0.5 })).toBeCloseTo((s.OPENING_STEPS.table * 0.5) / total, 12);
+    // (A share out of range held to 0 to 1.)
+    expect(s.openingShareOf({ kit: 4, room: -1 })).toBeCloseTo(s.OPENING_STEPS.kit / total, 12);
+  });
+
+  it('never goes back', async () => {
+    const s = await fresh();
+    s.openingStep('kit'); s.openingStep('table', 0.5);
+    const a = s.openingShare();
+    s.openingStep('table', 0.2);
+    expect(s.openingShare()).toBe(a);
+    expect(a).toBeGreaterThan(0);
+  });
+});
