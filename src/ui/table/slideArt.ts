@@ -6,7 +6,8 @@
  * The ink, as the owner asked of round 2: stencil-traced lines are straight (no wobble); the hand shows in the
  * pressure (a line a little darker and lighter along its length), round darker rest spots where the pen paused (at
  * the stencil's corners), an occasional hiccup along a line, small smears from little hairs on the felt tip; the
- * fill is quick parallel strokes, darker where they overlap. Fez red, letters black.
+ * fill is quick parallel strokes, darker where they overlap. Fez red, letters black. Every stroke's ink is a felt
+ * tip's (feltStroke.ts, the battle's marks' grain): streaky along it, slightly broken, heavier at its rims.
  *
  * Every picture is written into the projector's slide (projector.ts: its channels there); the sheet's own body
  * darkens the light a touch, its edge a thin dark line with the bent light's bright one beside it.
@@ -16,6 +17,7 @@
 import { fillOrderOf } from './openingTimeline';
 import { SLIDE_PX } from './projector';
 import { drawFezLogo, type Letters } from './fezLogo';
+import { feltOn } from './feltStroke';
 
 /** The stencil's face (the whole Saira Stencil One, figures too: POINT ALPHA and 1985 in one face). */
 const STENCIL_FACE = 'saira-stencil';
@@ -180,6 +182,7 @@ function tracedOutline(g: CanvasRenderingContext2D, m: HTMLCanvasElement, ink: I
       dots.beginPath(); dots.moveTo(ox, oy); dots.lineTo(ox + ux * len, oy + uy * len); dots.stroke();
     }
   }
+  feltOn(band, 'alpha', tip);
   g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(band, 0, 0); g.restore();
 }
 
@@ -201,6 +204,8 @@ function filledByHand(g: CanvasRenderingContext2D, m: HTMLCanvasElement, ink: In
   // (Only inside the stencil's opening: what passed the mask.)
   const cut = canvasOf(w, h), kg = ctxOf(cut);
   kg.drawImage(c, 0, 0); kg.globalCompositeOperation = 'destination-in'; kg.drawImage(m, 0, 0);
+  // (The felt along the strokes' slant.)
+  feltOn(cut, 'white', tip, Math.atan2(-(h + 2 * tip), slant));
   g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(cut, 0, 0); g.restore();
 }
 

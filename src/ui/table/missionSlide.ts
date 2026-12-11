@@ -12,6 +12,7 @@ import type { MissionTile } from '../../game/outerModel';
 import { areaMiddle, areasOf, isBorder } from './missionAreas';
 import { AREAS, SLIDE_PX } from './projector';
 import { canvasOf, newSlide, seeded, sheetBody, SHEET_RECT, type SlidePaint } from './slideArt';
+import { feltOn } from './feltStroke';
 
 /** The handwriting's face (the mock-up's, approved: Windows' own felt-tip hand), and its fallbacks. */
 const HAND = '"Ink Free", "Segoe Print", "Comic Sans MS", cursive';
@@ -93,19 +94,26 @@ export function paintMissionSlide(i: SlideInput): MissionSlide {
   }
   // The borders: the felt tip run along every cell where two areas meet, and round the map's edge (the hover's bolder
   // ink beside it on the second layer).
-  g.save(); g.globalCompositeOperation = 'multiply'; g2.save(); g2.globalCompositeOperation = 'multiply';
+  // (Drawn on a layer of their own over the map, its ink then laid as a felt tip's (feltStroke.ts) and multiplied on.)
+  // (The map's corners either way round: its v runs up the slide where the light is thrown so.)
+  const tip = Math.max(11, cw * 2.4), xs = [px0, px0 + (gw + 1) * cw], ys = [py0, py0 + (gh + 1) * ch];
+  const bx = Math.max(0, Math.floor(Math.min(...xs) - tip * 2)), by = Math.max(0, Math.floor(Math.min(...ys) - tip * 2));
+  const lines = canvasOf(Math.max(1, Math.min(n, Math.ceil(Math.max(...xs) + tip * 2)) - bx), Math.max(1, Math.min(n, Math.ceil(Math.max(...ys) + tip * 2)) - by)), lg = lines.getContext('2d')!;
+  lg.fillStyle = '#fff'; lg.fillRect(0, 0, lines.width, lines.height); lg.globalCompositeOperation = 'multiply';
+  g2.save(); g2.globalCompositeOperation = 'multiply';
   // (A felt tip's line, some 4 px on the slide whatever the grid's cell.)
-  const tip = Math.max(11, cw * 2.4);
   for (let j = 0; j < gh; j++) for (let c = 0; c < gw; c++) {
     const edge = c === 0 || j === 0 || c === gw - 1 || j === gh - 1;
     if (!edge && !isBorder(ids, gw, gh, c, j)) continue;
     const x = px0 + (c + 1) * cw + (rnd() - 0.5) * 0.8, y = py0 + (j + 1) * ch + (rnd() - 0.5) * 0.8;
     // (The pen's pressure: a slow swell along the line.)
     const p = 0.74 + 0.26 * (0.5 + 0.5 * Math.sin(c * 0.071 + j * 0.053) * Math.sin(c * 0.023 - j * 0.031 + 1.3));
-    g.fillStyle = `rgba(3,3,4,${0.96 * p})`; g.beginPath(); g.arc(x, y, tip * 0.6, 0, Math.PI * 2); g.fill();
+    lg.fillStyle = `rgba(3,3,4,${0.96 * p})`; lg.beginPath(); lg.arc(x - bx, y - by, tip * 0.6, 0, Math.PI * 2); lg.fill();
     g2.fillStyle = 'rgba(2,2,3,1)'; g2.beginPath(); g2.arc(x, y, tip * 1.6, 0, Math.PI * 2); g2.fill();
   }
-  g.restore(); g2.restore();
+  g2.restore();
+  feltOn(lines, 'white', tip * 1.2);
+  g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(lines, bx, by); g.restore();
   // The writing: each mission's number circled, its name, its stars' outlines; a locked one faint, crossed through.
   const labels: [number, number][] = [];
   const size = n * 0.06;

@@ -78,6 +78,22 @@ export interface Projector {
   uvOf(x: number, y: number, z: number, f?: Frame): [number, number];
 }
 
+/** A hatch stroke's felt-tip ink (0 to 1) at slide point `su`, stroke `n`, `f` across it (0 to 1): as the battle's
+ * marks' (src/render/marks/feltGrain.ts), in sums (every texture this light reads is added to every lit material): its
+ * fibres' lanes streaking along it, heavier at its rims than in its core, with fine breaks. */
+function hatchFelt(su: THREE.Node<'vec2'>, n: THREE.Node<'float'>, f: THREE.Node<'float'>): THREE.Node<'float'> {
+  const along = su.x.mul(-0.5).add(su.y.mul(0.866)), lane = floor(f.mul(HATCH_FELT.lanes)), seed = n.mul(7.31).add(lane.mul(3.17));
+  const streak = mix(float(HATCH_FELT.streak), float(1), hash(seed).mul(0.6).add(sin(along.mul(HATCH_FELT.swell).add(hash(seed.add(5.1)).mul(40))).mul(0.2).add(0.2)));
+  const rim = mix(float(HATCH_FELT.core), float(1), smoothstep(0.18, 0.42, abs(f.sub(0.5))));
+  const gap = step(HATCH_FELT.breaks, hash(floor(along.mul(HATCH_FELT.breakCells)).add(seed.mul(13.7))));
+  return streak.mul(rim).mul(float(1).sub(gap.mul(0.6))).mul(HATCH_FELT.gain).min(1);
+}
+
+/** The hatch's felt: its lanes across a stroke, the lightest lane, its swell's frequency along (a slide's width a
+ * radian), the core's share of the rims' ink, how rare a break is (a cell's chance over this), its cells along a
+ * slide's width, and the gain that keeps the stroke as dense on the whole as it was. */
+const HATCH_FELT = { lanes: 5, streak: 0.62, swell: 55, core: 0.74, breaks: 0.93, breakCells: 420, gain: 1.25 } as const;
+
 /** The light's picture: black round a frame with its corners cut, the lamp-and-lens falloff (bright a little above
  * the middle, greyer and cooler to the edge), a faint blue fringe inside the rim, and the stage glass's dust. */
 function paintLight(): HTMLCanvasElement {
@@ -155,7 +171,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     // (The hatching: quick diagonal felt-tip strokes, each its own width and pressure, laid left to right.)
     const across = su.x.mul(0.866).add(su.y.mul(0.5)).mul(150), n = floor(across), r = hash(n.add(17.3));
     const stroke = smoothstep(0.02, 0.12, fract(across)).mul(smoothstep(0.98, float(0.86).sub(r.mul(0.2)), fract(across)));
-    const pressure = float(0.72).add(r.mul(0.28)).mul(float(0.85).add(sin(su.y.mul(37).add(r.mul(40))).mul(0.15)));
+    const pressure = float(0.72).add(r.mul(0.28)).mul(float(0.85).add(sin(su.y.mul(37).add(r.mul(40))).mul(0.15))).mul(hatchFelt(su, n, fract(across)));
     const strokes = stroke.mul(pressure).mul(step(n.div(150 * 1.366), laidU)).min(1);
     const inHatched = isMissions.mul(step(abs(area.sub(hatchU)), 0.5)).mul(step(-0.5, hatchU));
     const inWiped = isMissions.mul(step(abs(area.sub(wipedU)), 0.5)).mul(step(-0.5, wipedU)).mul(leftU);

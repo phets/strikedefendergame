@@ -148,11 +148,11 @@ function pops(m: Moment, list: readonly THREE.Object3D[], n: number, lost: boole
   return isPopping;
 }
 
-/** Stand parts `p`'s ring flashing brass `since` s after its unit came ready (the ring set again from its key once
- * done); whether it flashes. */
+/** Stand parts `p`'s ring flashing brass `since` s after its unit came ready (its ink deepest at the flash's start:
+ * ink only darkens; the ring set again from its key once done); whether it flashes. */
 function flash(s: Slot, p: ReturnType<typeof shownPartsOf>, since: number): boolean {
   const f = decay(since, RELOAD.readyS);
-  if (f > 0) { if (!s.m.isFlashing && p.light) lightTimer(p.light, 1); p.fill.value = 1; p.tint.value.copy(BEAM.ready).multiplyScalar(1 + RELOAD.flash * f); s.m.isFlashing = true; return true; }
+  if (f > 0) { if (!s.m.isFlashing && p.light) lightTimer(p.light, 1); p.fill.value = 1; p.tint.value.copy(BEAM.ready).multiplyScalar(1 / (1 + RELOAD.flash * f)); s.m.isFlashing = true; return true; }
   if (s.m.isFlashing) { s.m.isFlashing = false; s.ringKey = ''; }
   return false;
 }

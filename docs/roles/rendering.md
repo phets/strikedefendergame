@@ -83,6 +83,18 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **Felt-tip ink** (the owner, 2026-12-11: the zone lines looked like neon; "drawn with a felt tip pen on an acetate
+  slide and projected ... they filter light and can only make it darker"). Every projected mark is ink now, never light:
+  the ground's marks and the front's zones (`src/render/marks/markNode.ts`, `frontZones.ts`) multiply the picture by
+  the ink's colour (`feltTip.ts inkOn`; a colour paler than luminance 0.42 is darkened to it, `inkOf`/`inkRgb`); the
+  finding rings blend `dst × (1 − src)` (`projectedRing.ts`: their instance colour is the ink's hold, `inkHold`; a zero
+  leaves the normals and the glare's light alone); the shelf's timer inks the foam (`foamBed.ts`); the drop's field
+  only darkens. The stroke: one 128² tiling grain (`feltGrain.ts`: R streaks along, G breaks, B swell), read on the GPU
+  in the ground's metres in two octaves faded by the pixel's footprint (no crawl, no sparkle; two reads where a stroke
+  covers), and on the CPU for the slides (`src/ui/table/feltStroke.ts`: the way a stroke runs from its coverage's
+  tensor, density scaled in optical density, hue kept); the lid's hatch has its own sums (the lamp reads two textures
+  at most). profile-1 (5080, main 4f2b44b5 and this, one run each): median 6.2 and 6.2 ms, p95 8.7 and 8.4, p99 11.5
+  and 11.1, GPU mean 2.53 and 2.50 ms. Painting the slides costs about 1.5 s more behind the olive screen.
 - **Geisa's big table** (`patch-geisa-wide`, the owner's choices of 2026-12-10: one big table, a rectangle, with the
   eastern part of Rasdorf). **x -3260 to 1900, y -5456 to -2876**: 5.16 by 2.58 km, 13.3 km², 2,114 buildings, 1,065
   fields, 75,000 trees of its own; 81 MB of files (8.9 MB gzipped), committed as every table's are. Its edges: west
