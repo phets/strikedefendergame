@@ -3,7 +3,8 @@
  * picks its own place near its line. Of the places it weighs (a lattice over a window of its stretch, shifted a
  * little for each tank so no two weigh the same ones), it takes the best by its ground (src/rules/frontGround.ts: a
  * wood's edge, beside a house, not the open field when cover is near), by its own taste (no two crews agree), by the
- * room it leaves its neighbours, by keeping its lane and by a short drive; never in water, a marsh or a house, never
+ * room it leaves its neighbours, by keeping its lane and by a short drive; never in water, a marsh or a house (in a
+ * street between houses: the middle of the street's cell, clear of the walls on either side), never
  * on a road of the battle, never nearer another tank's place than `spots.apart`, never across the area's river from
  * its line. Pure; no dice.
  *
@@ -100,8 +101,10 @@ function weighSpots(on: SpotGround, ask: Ask, apart: number): void {
   const fromDepth = (ask.from.x - f.from[0]) * q.ux + (ask.from.y - f.from[1]) * q.uy, fromAcross = (ask.from.x - f.from[0]) * q.rx + (ask.from.y - f.from[1]) * q.ry;
   FOUND.n = 0;
   // (Each tank's lattice is shifted by its own part of a step.)
-  for (let depth = ask.lo + noise(ask.key, 1, 2) * step; depth <= ask.hi; depth += step) for (let across = ask.left + noise(ask.key, 3, 4) * step; across <= ask.right; across += step) {
-    if (!canStand(g, depth, across)) continue;
+  for (let d = ask.lo + noise(ask.key, 1, 2) * step; d <= ask.hi; d += step) for (let a = ask.left + noise(ask.key, 3, 4) * step; a <= ask.right; a += step) {
+    if (!canStand(g, d, a)) continue;
+    // (In a street between houses the place is the street's own cell's middle, clear of the walls on either side.)
+    const cell = cellAt(g, d, a), isStreet = !!g.streets?.[cell], depth = isStreet ? g.d0 + (Math.floor(cell / g.na) + 0.5) * g.cell : d, across = isStreet ? g.a0 + ((cell % g.na) + 0.5) * g.cell : a;
     const room = roomAt(depth, across);
     if (room < apart) continue;
     const taste = noise(ask.key, Math.round(depth / step), Math.round(across / step));
