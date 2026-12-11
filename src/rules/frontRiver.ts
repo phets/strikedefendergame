@@ -15,8 +15,18 @@
  *   bank where the river crosses it (the strip's own far edge where it does not), bridge or no bridge. The mission is
  *   won when our line stands on the bank along its length.
  *
- * The cue is the world's own: the water, the bridge, and the units of both sides converging on it and crossing in
- * file; no unit and no zone's edge crosses the water anywhere else. No dice. Pure.
+ * - **The arrivals:** a tank on its road never drives over a bridge its line has not crossed (it leaves the road at
+ *   the bridge's end, `isBridgeAhead`); every tank's place is on its own line's bank (`bankOf`); the enemy's columns
+ *   no longer feed a stretch where our line already stands on the bank with no way on (`isOnBank`).
+ * - **A bridge a call has brought down** (a mission's destructible `bridges`, src/rules/bridges.ts) re-routes the
+ *   columns on their roads as before. The front's ground is read once at the battle's start, so the line's tanks
+ *   would still cross where it stood: no front mission names a destructible bridge yet, and the two rules are to be
+ *   joined when one does.
+ *
+ * The cue is the world's own: the water, the bridge, and the units converging on it and crossing in file (the
+ * enemy's columns by their road, his line's tanks falling back). No unit crosses the water anywhere else. The zones
+ * are circles round the units, so a zone still laps over the water where its tanks stand on the bank (the picture's
+ * to clip: src/ui/frontZones.ts). No dice. Pure.
  *
  * @module
  */

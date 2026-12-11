@@ -238,6 +238,30 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     held, it is won between about 7:30 and 9:30 (a rules-only stand-in, not play). Its win star shows THE LINE and
     no figure. **Trap:** the park is a target worth a call (a heavy battery along a rank takes about four of it at
     30 m apart; at 14 m it took ten and won the mission by 3:50): how far apart it parks is the hold's main number.
+- **The river** (the Geisa campaign plan's G7 and G10; `src/rules/frontRiver.ts`): the area's rivers (`Area.rivers`,
+  water.json's lines of kind `river`: the Ulster, not its streams) stop the front's tanks and lines.
+  - **The ground:** the river's cells are water (no place, no way); a bridge's cells (a road of the network flagged
+    `bridge` that crosses the river) are driven over, never stood on; and **a street stays open**: a house's cell that
+    lies on one of the area's roads is a built-up place again (`frontGround.ts openStreets`), or a town would be one
+    block to a tank (the west quarter was). The ground knows its rivers and bridges (`FrontGround.rivers`, `bridges`).
+    All of it only where the battle's start is given the area's roads and rivers (the page always; a test that makes
+    its area without them plays as before).
+  - **The tanks:** a place is always on its own line's bank (`Ask.bank`); a way to the other bank goes over a bridge
+    (`frontBound.ts wayOver`: the cheapest way, or by the nearest bridge when the search finds none); a tank on its
+    road leaves it at a bridge's end rather than cross ahead of its line (`isBridgeAhead`).
+  - **The lines:** where the river crosses a stretch along its middle is its `Bank` (`FrontSpec.banks`, read at the
+    start: `near`, `far`, each 15 m clear of the water, `isBridged`). Our line goes no further than `near`, and the
+    enemy's, once on the far bank, never back, unless a bridge crosses within the stretch (`atRiver`). The enemy's
+    columns skip a stretch whose line already stands on its bank with no way on (`isOnBank`).
+  - **A far edge on the river** (`front.edge: "river"`): every stretch's far edge is its near bank (`topOf`), bridge
+    or not; the win counts stretches at their own top (`stretchesWon`).
+  - **Not done:** how a line widens its foothold beyond a bridge to the stretches without one (mission 4); a
+    destructible bridge and the ground (the ground is read once: a fallen bridge re-routes columns, but the line's
+    tanks would still cross there; no front mission names one); the zones' circles lap over the water.
+  - **`front-river`** (`?mission=front-river`, `src/missions/front/river.json`): from Geisa's west quarter east to the
+    Ulster, three stretches of 200 m, the town bridge on the middle one; the enemy's columns come over the bridge
+    by the road. A stand-in that knocks out a line tank every 20 to 45 s wins between 8 and 12.5 minutes; left alone
+    it is neither won nor lost in 16 (our platoons keep the enemy off our edge; rules-only stand-ins, not play).
 - **The profiling scene** (`profile-1`, `src/missions/profile/`; the owner, 2026-12-10): a tool mission for the
   frame-time measures, not a player's (how to use it: [rendering.md](rendering.md), "The profiling scene").
   - A mission file's `profiling` (`src/rules/mission.ts ProfilePlan`, checked in `dataFiles.ts`) makes it one: its
