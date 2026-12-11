@@ -77,20 +77,45 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
-- **Geisa's big table, first bake** (`terrain/geisa-big-table`, the owner's "one big table" of 2026-12-10; a trial, no
-  merge). Geisa's first table came from a dump of the old game's tiles that no longer exists. `tools/bake/tableRaw.ts`
-  makes a dump of the same shape for any box over a baked area package: roads, water lines and buildings from the
-  package itself (so the picture stands where the rules do), the land cover every 2 m from OpenStreetMap (Overpass,
-  cached outside the repository, `strike-bake-cache/pointalpha`) over the package's 30 m classes, the package's woods
-  always kept (the rules hide a unit in them). A table the 1985 line crosses is farmed each side's own way
-  (`patchSides.ts`: strips west, collective fields east). Config: `tools/bake/areas/pointalpha-1985.tables.json`; then
-  `patch.ts <raw> areas/pointalpha-1985 areas/pointalpha-1985/patch-geisa-wide patch-geisa-wide` (seconds). The baked
-  files (129 MB for the 4.5 km trial square) are not committed. A mission names its own table already
-  (`"patch"` in its file, src/game/places.ts); a new table needs its own entry in `areaSpecials.ts` (Geisa's church).
-  Views: `PLACE_VIEWS['pointalpha-1985']`, pictured and timed by `tools/reliefShots.mjs pointalpha-1985/<patch> <out>`.
-  Traps: a patch's box is square everywhere (`box.size`: the bake's grids, the ground's mesh, every shader's uv, the
-  marks' layer, the camera's box); the fields' table is a texture one row wide, so at most 8,191 fields; a table's edge
-  through a village shows (Rasdorf's houses half on the plain far ground): end a table in open country.
+- **Geisa's big table** (`patch-geisa-wide`, the owner's choices of 2026-12-10: one big table, a rectangle, with the
+  eastern part of Rasdorf). **x -3260 to 1900, y -5456 to -2876**: 5.16 by 2.58 km, 13.3 km², 2,114 buildings, 1,065
+  fields, 75,000 trees of its own; 81 MB of files (8.9 MB gzipped), committed as every table's are. Its edges: west
+  just behind the stream on Rasdorf's west side (the village's own edge; no line through Rasdorf is free of houses, so
+  the stream is the break: the 70-odd houses west of it are the far ground's), north 500 m past the camp at Point Alpha,
+  east the first table's, south 64 m past the Ulster bridge (614, -5392) and no further (the village south-west of it
+  starts at y -5472 and would be cut). The first table, `patch-geisa`, stays for the old missions; a mission names its
+  table (`"patch"` in its file, src/game/places.ts).
+  - **How it is baked.** Geisa's first table came from a dump of the old game's tiles that no longer exists.
+    `tools/bake/tableRaw.ts` makes a dump of the same shape for any box over a baked area package: roads, water lines
+    and buildings from the package itself (so the picture stands where the rules do), the land cover every 2 m from
+    OpenStreetMap (Overpass, cached outside the repository, `strike-bake-cache/pointalpha`) over the package's 30 m
+    classes, the package's woods always kept (the rules hide a unit in them). Config:
+    `tools/bake/areas/pointalpha-1985.tables.json`: `west` (a table the 1985 line crosses is farmed each side's own way,
+    `patchSides.ts`: strips west, collective fields east), `open` (the camp's clearing), `keep` (inside the first
+    table's box the land cover is that table's own, read back from its `weights.bin` and `edges2.bin`: Geisa's woods,
+    meadows and farmland as approved), `notBuilt` (buildings that did not stand in 1985: the memorial's house of 2003
+    on the road cut, the area's building 32302; left out of the dump, of the picture, `areaSpecials.ts`, and of the
+    table's `structures.json`). Then `node tools/bake/tableRaw.ts <config> <cache> <raw.json>`,
+    `node tools/bake/patch.ts <raw.json> areas/pointalpha-1985 areas/pointalpha-1985/patch-geisa-wide patch-geisa-wide`
+    (seconds) and `npx vite-node tools/bake/structures.ts pointalpha-1985`.
+  - **What a bigger table needed.** The marks' heights (a square layer 9.2 km a side: 1,024 a side there, a height
+    every 9 m; `markLayer.ts`), the props' cap by the table's ground (`propPlan.ts`), the once-drawn sun shadow of the
+    laptop's rungs fitted to a rectangle as the sun sees it, at a square table's 0.7 m a texel, up to 8,192 texels a
+    side (`staticSun.ts`; a square's map is as it was).
+  - **Measured** (`tools/reliefShots.mjs pointalpha-1985/patch-geisa-wide <out> [WxH]`, the look's full-area page, no
+    battle; headless on the tower's RTX 5080, uncapped, two runs; views `PLACE_VIEWS['pointalpha-1985']`):
+    2.0 to 4.8 ms of GPU a frame at 1920 x 1080 and 3.3 to 9.7 ms at 2560 x 1440 over its ten views (the page's thread 1.7
+    to 4.1 ms); the first table over Geisa, the same cameras, 2.2 to 2.7 ms at 1080p. Page memory 1,110 MB against 950,
+    buffers 463 MB against 388; the one-file page 186 MB against 173; the world built behind the sand table in 37.1 s
+    against 35.3 (`tools/worldBehind.mjs`).
+    The profiling mission on its own table is unchanged (median 6.4 ms, p95 8.9 at 1080p, as main's 6.4 and 8.7; 6.6
+    and 9.3 at 1440p). @TRIAL@ **Not measured:** the laptop.
+  - **Still open.** `houses.json` (the paratroopers' places) is the area's one list, its places named by their index
+    (`h<k>`): adding the new table's houses renames every old mission's places and gives them places off their table,
+    so it is not rebuilt here (Gameplay: places by table, as `structures.json`, then `tools/bake/houses.ts`). The camp at
+    Point Alpha is drawn as the map's farm buildings in a clearing (a 1985 camp is a Models item); the rules' grid has
+    wood there. The fence along `border.json` is not drawn. The far ground's roads beyond any table's edge are darker
+    than the table's own. The fields' table is a texture one row wide: at most 8,191 fields.
 
 - **DAM's dam: its wear, breach and flood** (`gameplay/dam-flood-2`, #506 with the rules; the owner's approval of
   2026-12-02). `src/render/flood/` is one battle layer, `flood`. It runs after the explosions, because its particles
