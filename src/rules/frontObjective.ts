@@ -22,6 +22,11 @@
  *   hold (src/rules/frontReserve.ts) when the reserve is spent and every stretch stands near its hold line (or its
  *   start, where that lies further back).
  *
+ * - **In a mission in acts** each act may name its own objective (src/rules/mission.ts Act `objective`): its own hold
+ *   lines and held cells, read once at the start; the act played decides who pushes, and the last act's pushing
+ *   stretches win. So a phase changes with no sign: some of our tanks move off, others dig in, and red's columns go
+ *   where we now push.
+ *
  * The cue is the units and the world: a holding stretch's tanks stop and stand facing the enemy, their zone's edge
  * still; in BORDER the border fence stands where the zones end. No mark of its own. Pure; no dice.
  *

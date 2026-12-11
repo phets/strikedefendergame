@@ -90,6 +90,10 @@ export interface FrontPlan {
   /** What our line is to do, for the whole front or one a stretch (src/rules/frontObjective.ts): push (when absent),
    * or hold a line it never goes past. */
   objective?: ObjectivePlan;
+  /** Crossings made for the game where the area's data has no bridge (each a line from bank to bank, m): the front's
+   * ground takes each as a bridge over the river (src/rules/frontRiver.ts), and the picture lays a pontoon bridge on
+   * it (src/game/battleMemos.ts crossingsOf). */
+  crossings?: [number, number][][];
 }
 
 /** Our platoons' schedule: the first at `first` s (in an act after the first: so long after the act begins), then

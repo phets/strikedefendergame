@@ -146,10 +146,10 @@ export function createBattleMemos(battle: Battle, table: Balance, area: Pick<Are
     bridgeHurtOf(): Readonly<Record<string, number>> {
       return bridgeHurt(table.bridges, battle.bridgeDamage, hurt);
     },
-    /** The battle's crossings made for the game (crossingsFrom). */
+    /** The battle's crossings made for the game (crossingsFrom), and its front's (`front.crossings`). */
     crossingsOf(): readonly CrossingView[] {
       const rows = bridgeRows();
-      return crossings.holds(rows) ? crossings.value : crossings.keep(rows, crossingsFrom(rows));
+      return crossings.holds(rows) ? crossings.value : crossings.keep(rows, [...crossingsFrom(rows), ...(table.front?.crossings ?? []).map(line => ({ line }))]);
     },
     /** The buildings damaged or burning and not down, as the picture draws them (houseStages.ts, collapse.ts): each
      * stage reached, damaged before burning, from the rules' record of when and where (Battle.staged; an older black
