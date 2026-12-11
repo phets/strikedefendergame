@@ -32,11 +32,12 @@ import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph'
 import type { Balance } from './spec';
 import { isCounter, isFlank, isTogether, type Battle, type Vehicle } from './state';
 import type { FrontState } from './front';
-import { depthOf, frameOf, isWaterAt, leftOf, onStretch, pointOf, theirDepth, type Frame, type FrontSpec } from './frontFrame';
+import { depthOf, frameOf, isWaterAt, leftOf, pointOf, theirDepth, type Frame, type FrontSpec } from './frontFrame';
 import { joinLine } from './frontBound';
 import { keyOf, noise } from './frontGround';
 import { isBridgeAhead, isOnBank, topOf } from './frontRiver';
 import { flankCorner, flankStretch } from './frontFlank';
+import { holdOf, isHolding, startOf } from './frontObjective';
 
 export { theirDepth } from './frontFrame';
 
@@ -50,13 +51,18 @@ const leaveOf = (f: FrontSpec, front: FrontState, id: string): number => f.join.
  * stretch is measured on its own, so a line that starts bent (along a diagonal border) or whose far edges differ (a
  * river) weighs every stretch alike. */
 function runOf(f: FrontSpec, front: FrontState, k: number): number {
-  return (front.line[k]! - onStretch(f.ours.at, k)) * metreOf(f, front, k);
+  return (front.line[k]! - startOf(f, k)) * metreOf(f, front, k);
 }
 
 /** One metre of stretch `k`'s run (runOf), as a share of it. */
 function metreOf(f: FrontSpec, front: FrontState, k: number): number {
-  const edge = f.edge === 'river' ? topOf(f, k, front.line) : frameOf(f).length - f.won;
-  return 1 / Math.max(1, edge - onStretch(f.ours.at, k));
+  return 1 / Math.max(1, edgeOf(f, front, k) - startOf(f, k));
+}
+
+/** Stretch `k`'s far edge as its run reads it (runOf), m: the strip's, or the river's near bank where that is the
+ * front's edge; a holding stretch's hold line (src/rules/frontObjective.ts) where that comes first. */
+function edgeOf(f: FrontSpec, front: FrontState, k: number): number {
+  return Math.min(holdOf(f, k), f.edge === 'river' ? topOf(f, k, front.line) : frameOf(f).length - f.won);
 }
 
 /** The stretch an arriving group joins (G11): measured on each stretch's own run (runOf), ours the one furthest
@@ -81,18 +87,19 @@ export function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1,
 }
 
 /** Whether an arriving group of side `sign` passes stretch `k` by while another is open (weakest): the enemy's, where
- * our line stands on the river's bank with no way on; ours, where our line stands on its far edge or its bank. */
-const isDone = (f: FrontSpec, front: FrontState, k: number, sign: 1 | -1): boolean => (sign < 0 ? isOnBank(f, k, front.line) : front.line[k]! >= topOf(f, k, front.line) - 1);
+ * our line stands on the river's bank with no way on, or holds its hold line (src/rules/frontObjective.ts: his
+ * columns feed the push); ours, where our line stands on its far edge, its bank or its hold line. */
+const isDone = (f: FrontSpec, front: FrontState, k: number, sign: 1 | -1): boolean => (sign < 0 ? isOnBank(f, k, front.line) || front.line[k]! >= holdOf(f, k) - 1 : front.line[k]! >= Math.min(holdOf(f, k), topOf(f, k, front.line)) - 1);
 
 /** The bulge of ours a counter-attack column drives at, and its shoulder (written into SHOULDER; false with none): of
  * our stretches with a running tank of ours on them (`oursOn`), the one whose line stands furthest past a neighbour's,
  * `shape.flank` m or more, and that neighbour (the lower of equals; never a neighbour closed by water where the
- * enemy's line stands). */
+ * enemy's line stands, nor one that holds a line, src/rules/frontObjective.ts: the push's flank guard). */
 function findShoulder(f: FrontSpec, q: Frame, front: FrontState, oursOn: readonly number[]): boolean {
   let most = f.shape.flank - 1e-9;
   SHOULDER.at = -1;
   for (let k = 0; k < f.stretches; k++) for (let j = k - 1; oursOn[k]! > 0 && j <= k + 1; j += 2) {
-    if (j < 0 || j >= f.stretches || front.line[k]! - front.line[j]! <= most || isWaterAt(f, j, theirDepth(f, q, front, j, 0))) continue;
+    if (j < 0 || j >= f.stretches || isHolding(f, j) || front.line[k]! - front.line[j]! <= most || isWaterAt(f, j, theirDepth(f, q, front, j, 0))) continue;
     most = front.line[k]! - front.line[j]!;
     SHOULDER.bulge = k;
     SHOULDER.at = j;
@@ -230,7 +237,8 @@ const NEXT_M = 5;
 
 /** The arrivals that choose and join this step (the module's note): each enemy column vehicle on its road and each
  * of our platoons' tanks on ours. A tank leaves its road `join.leave` m short of its line, or, while a house stands in
- * its way there (isHouseBetween), as soon as none does, `join.leave` m past its line at the latest, and never over a
+ * its way there (isHouseBetween), as soon as none does, `join.leave` m past its line at the latest (one of ours, no
+ * further than its stretch's hold line), and never over a
  * bridge its line has not crossed (it leaves at the bridge's end). `oursOn` and `theirsOn` are the step's counts of each side's running tanks on each
  * stretch (src/rules/front.ts countTanks), raised by each tank that joins. */
 export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState, oursOn: number[], theirsOn: number[]): void {
@@ -264,7 +272,8 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     t.y = p.y;
     t.heading = p.heading;
     const k = front.joins[key] ?? weakest(f, q, front, 1, oursOn, undefined, t.move === undefined ? 0 : takenByOurs(front, t.move, key));
-    const line = front.line[k]!, leave = leaveOf(f, front, t.id), isShort = depth < line - leave || (depth < line + leave && isHouseBetween(b, f, q, p.x, p.y, line, k));
+    // (Kept to its road past a house no further than its stretch's hold line: src/rules/frontObjective.ts.)
+    const line = front.line[k]!, leave = leaveOf(f, front, t.id), isShort = depth < line - leave || (depth < Math.min(line + leave, holdOf(f, k)) && isHouseBetween(b, f, q, p.x, p.y, line, k));
     if (isShort && t.along < (f.road ?? road).length && !isBridgeAhead(f, f.ground?.bridges, p, line, BRIDGE_M)) continue;
     front.joins[key] = k;
     Object.assign(t, { along: undefined, reloadAt: s.time });

@@ -14,6 +14,7 @@ import type { FrontState } from './front';
 import type { ReservePlan } from './frontReserve';
 import type { Bank } from './frontRiver';
 import type { FlankPlan } from './frontFlank';
+import type { ObjectivePlan } from './frontObjective';
 
 /** The front's rules' numbers (src/balance.json `frontRules`; a mission's `front` may set its own): how far a
  * standing tank keeps from a road's middle and a house's wall at the start, m; a tank's fire at the line (its reach,
@@ -86,6 +87,9 @@ export interface FrontPlan {
   /** The side of the advance that is open to the enemy's ground (src/rules/frontFlank.ts): his columns marked `flank`
    * come in by it and stand round the end of our line there. Never in a meeting. */
   flank?: FlankPlan;
+  /** What our line is to do, for the whole front or one a stretch (src/rules/frontObjective.ts): push (when absent),
+   * or hold a line it never goes past. */
+  objective?: ObjectivePlan;
 }
 
 /** Our platoons' schedule: the first at `first` s (in an act after the first: so long after the act begins), then
@@ -122,6 +126,10 @@ export interface FrontSpec extends FrontPlan, FrontRules {
   /** Where the area's river crosses each stretch (null: nowhere; src/rules/frontRiver.ts): read once from the area at
    * the battle's start, never from the file. Absent on a ground without a river. */
   banks?: (Bank | null)[];
+  /** Each stretch's hold line, m along the strip (null: it pushes; src/rules/frontObjective.ts holdsOf): read once at
+   * the battle's start from the mission's `objective` and the area's border, never from the file. Absent on a front
+   * whose mission names no objective. */
+  holds?: (number | null)[];
   /** A mission in acts: its acts in order (src/rules/front.ts changeAct). Never in an act's own `spec`. */
   acts?: FrontAct[];
 }

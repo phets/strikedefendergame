@@ -30,6 +30,7 @@ import type { Condition } from './stars';
 import { isFrontWon } from './front';
 import { groundMade } from './frontGround';
 import { banksOf } from './frontRiver';
+import { heldCells, holdsOf } from './frontObjective';
 import { landOf, type ActGround, type FrontAct, type FrontPlan, type FrontRules, type PlatoonPlan } from './frontFrame';
 import { ourRoadOf } from './frontArrive';
 
@@ -208,7 +209,7 @@ function damOf(m: Mission, d: DamSpec): DamBalance {
 
 /** The area's ground as a battle reads it once at its start: its height and its land class at a point (src/area/area.ts
  * Area). */
-interface Ground { heightAt(x: number, y: number): number; classAt(x: number, y: number): number | null; rivers?: readonly River[]; roads?: readonly Road[] }
+interface Ground { heightAt(x: number, y: number): number; classAt(x: number, y: number): number | null; rivers?: readonly River[]; roads?: readonly Road[]; border?: readonly (readonly [number, number])[][] }
 
 /** `routes` as table `b` reads them on `ground`: with `column.climb`, each with its ground's heights (src/rules/climb.ts);
  * with `column.cover`, each with its stretches under forest (src/rules/cover.ts); as they are without a ground. */
@@ -232,8 +233,13 @@ export function frontOnGround(b: Balance, ground?: Ground, g?: RoadGraph): void 
   if (b.front && water) b.front.banks = banksOf(b.front, water, b.front.ground?.bridges ?? []);
   const road = b.front && g ? ourRoadOf(g, b) : undefined;
   if (b.front && road) b.front.road = road;
-  // (Each act reads the same ground and road as the mission.)
-  for (const act of b.front?.acts ?? []) if (act.spec) Object.assign(act.spec, { ...(b.front!.land ? { land: b.front!.land } : {}), ...(b.front!.ground ? { ground: b.front!.ground } : {}), ...(b.front!.banks ? { banks: b.front!.banks } : {}), ...(b.front!.road ? { road: b.front!.road } : {}) });
+  // (And each stretch's hold line by the mission's objective, on the area's border: src/rules/frontObjective.ts.)
+  const holds = b.front ? holdsOf(b.front, ground?.border) : undefined;
+  if (b.front && holds) b.front.holds = holds;
+  const held = b.front?.ground && holds ? heldCells(b.front, b.front.ground, holds) : undefined;
+  if (held) b.front!.ground!.held = held;
+  // (Each act reads the same ground, road and hold lines as the mission.)
+  for (const act of b.front?.acts ?? []) if (act.spec) Object.assign(act.spec, { ...(b.front!.land ? { land: b.front!.land } : {}), ...(b.front!.ground ? { ground: b.front!.ground } : {}), ...(b.front!.banks ? { banks: b.front!.banks } : {}), ...(b.front!.road ? { road: b.front!.road } : {}), ...(holds ? { holds } : {}) });
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach

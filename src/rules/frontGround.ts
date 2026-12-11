@@ -21,7 +21,10 @@ import { riverCells, type Bridge, type Water } from './frontRiver';
  * a house, a river); the area's rivers near it and the bridges over them (src/rules/frontRiver.ts; none without a
  * river); and the cells of the streets between houses (1; openStreets: a place there is the cell's middle,
  * src/rules/frontSpots.ts; absent with none). */
-export interface FrontGround { d0: number; a0: number; cell: number; nd: number; na: number; worth: Float32Array; pass: Float32Array; bridges?: Bridge[]; rivers?: River[]; streets?: Uint8Array }
+export interface FrontGround { d0: number; a0: number; cell: number; nd: number; na: number; worth: Float32Array; pass: Float32Array; bridges?: Bridge[]; rivers?: River[]; streets?: Uint8Array;
+  /** The cells past a holding stretch's hold line (1; src/rules/frontObjective.ts heldCells): our tanks' ways never
+   * enter them, as a house. Absent on a front whose mission names no hold. */
+  held?: Uint8Array }
 
 /** A cell no tank may stand on (its `worth`). */
 const NO_STAND = -1e9;
@@ -203,16 +206,16 @@ const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2],
 
 /** The way a tank drives over ground `g` of strip `f` from `from` to `to` (m, the area's frame): the places it passes
  * in order, x then y, the last `to` itself; the cheapest over the cells by their cost, each a little dearer or cheaper
- * to this tank (`key`, by `wander`: no two tanks take quite the same way). It never enters water or a house; a tank
- * that starts in such a cell leaves it by the shortest way. Null when no such way is (the place is cut off). */
-export function wayOn(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wander: number): number[] | null {
+ * to this tank (`key`, by `wander`: no two tanks take quite the same way). It never enters water or a house (nor, one
+ * of ours, `isOurs`, a cell past a hold line: `held`); a tank that starts in such a cell leaves it by the shortest way. Null when no such way is (the place is cut off). */
+export function wayOn(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wander: number, isOurs = false): number[] | null {
   const q = frameOf(f), cellOf = (p: XY): number => {
     const i = Math.max(0, Math.min(g.nd - 1, Math.floor(((p.x - f.from[0]) * q.ux + (p.y - f.from[1]) * q.uy - g.d0) / g.cell)));
     return i * g.na + Math.max(0, Math.min(g.na - 1, Math.floor(((p.x - f.from[0]) * q.rx + (p.y - f.from[1]) * q.ry - g.a0) / g.cell)));
   };
   const start = cellOf(from), goal = cellOf(to);
   if (start === goal) return [to.x, to.y];
-  const found = searchWay(g, start, goal, key, wander);
+  const found = searchWay(g, start, goal, key, wander, isOurs ? g.held : undefined);
   return found ? wayPlaces(g, f, found, to) : null;
 }
 
@@ -226,8 +229,9 @@ function searchOf(g: FrontGround): Search {
 }
 
 /** The cheapest way over ground `g` from cell `start` to cell `goal` for the tank `key` (wayOn): its cells from the
- * goal back to the start; null when the goal cannot be reached without entering water or a house once out of one. */
-function searchWay(g: FrontGround, start: number, goal: number, key: number, wander: number): number[] | null {
+ * goal back to the start; null when the goal cannot be reached without entering water or a house once out of one.
+ * The cells of `held` (our tanks' ways: past a hold line) are as a house. */
+function searchWay(g: FrontGround, start: number, goal: number, key: number, wander: number, held?: Uint8Array): number[] | null {
   const s = searchOf(g), na = g.na, si = Math.floor(start / na), sj = start % na, gi = Math.floor(goal / na), gj = goal % na;
   const i0 = Math.max(0, Math.min(si, gi) - ROUND), i1 = Math.min(g.nd - 1, Math.max(si, gi) + ROUND), j0 = Math.max(0, Math.min(sj, gj) - ROUND), j1 = Math.min(na - 1, Math.max(sj, gj) + ROUND);
   s.cost[start] = 0; s.rank[start] = 0; s.from[start] = -1; s.mark[start] = s.run;
@@ -240,7 +244,7 @@ function searchWay(g: FrontGround, start: number, goal: number, key: number, wan
       if (i < i0 || i > i1 || j < j0 || j > j1) continue;
       // (No corner is cut past a cell no tank may enter.)
       if (di && dj && (!g.pass[ci * na + j] || !g.pass[i * na + cj])) continue;
-      const pass = g.pass[n]!, cost = s.cost[c]! + far * (pass ? pass * (1 + wander * (noise(key, i >> 1, j >> 1) - 0.5)) : COST.never);
+      const pass = held?.[n] ? 0 : g.pass[n]!, cost = s.cost[c]! + far * (pass ? pass * (1 + wander * (noise(key, i >> 1, j >> 1) - 0.5)) : COST.never);
       if (s.mark[n] === s.run && s.cost[n]! <= cost) continue;
       s.cost[n] = cost; s.from[n] = c; s.mark[n] = s.run;
       s.rank[n] = cost + Math.hypot(i - gi, j - gj) * (1 - wander / 2);

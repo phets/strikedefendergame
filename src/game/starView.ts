@@ -11,6 +11,7 @@ import names from '../missions/stars.json';
 import type { Mission } from '../rules/mission';
 import { figureOf, isMet, type Condition } from '../rules/stars';
 import { strikesOf, type Tally } from '../rules/tally';
+import { pushingOf } from '../rules/frontObjective';
 
 /** A star as the screens show it: its id (`win`, or the condition's kind), its pictogram's id, its name, its target,
  * its figure now (the best so far on the chapter screen, or empty), and whether it can still be got (`open`), is got
@@ -73,13 +74,13 @@ export function stateOf(c: Condition, t: Tally, standing: Standing): StarView['s
 }
 
 /** The win's star: hold to the end; its figure the waves beaten of the mission's. A front mission's: all the ground
- * ours; its figure the stretches at the far edge of the front's (`ground`), never a count of its columns, which have
+ * ours; its figure the stretches at the far edge of the front's pushing ones (`ground`, src/rules/frontObjective.ts), never a count of its columns, which have
  * no end. A hold's (a front with the enemy's reserve and no acts, src/rules/frontReserve.ts): the line held, with no figure
  * (the reserve is counted in the world, never on a card). */
 function winView(m: Mission, beaten: number | null, standing: Standing, ground: number | null = null): StarView {
   const total = m.waves.list.length, state = standing === 'won' ? 'met' : standing === 'lost' ? 'failed' : 'open';
   if (m.front?.reserve && !m.acts) return { id: 'win', ...NAMES.win, target: 'THE LINE', now: '', state };
-  if (m.front) return { id: 'win', ...NAMES.ground, target: 'FAR EDGE', now: ground === null ? '' : `${ground}/${m.front.stretches}`, state };
+  if (m.front) return { id: 'win', ...NAMES.ground, target: 'FAR EDGE', now: ground === null ? '' : `${ground}/${pushingOf(m.front)}`, state };
   return { id: 'win', ...NAMES.win, target: 'TO END', now: beaten === null ? '' : `${Math.min(beaten, total)}/${total}`, state };
 }
 

@@ -65,6 +65,14 @@ async function riversOf(id: string): Promise<River[]> {
   return f.lines.filter(l => l.kind === 'river').map(l => ({ width: l.width, pts: l.pts }));
 }
 
+/** Area `id`'s border's lines (border.json, tools/bake/border.ts: the line the border fence follows; a front may hold a
+ * line on our side of it, src/rules/frontObjective.ts), or none if it has no file. */
+async function borderOf(id: string): Promise<Area['border']> {
+  const url = areaFile(id, 'border.json');
+  if (!url) return [];
+  return ((await (await fetch(url)).json()) as { lines: [number, number][][] }).lines;
+}
+
 /** Each area read once on the page (the world behind the table and every battle on it share it; a battle again reads
  * nothing: smoke:owner's profile of the dive, 2026-11-27). A failed read is forgotten, so the next asks again. */
 const areas = new Map<string, Promise<Area>>();
@@ -81,5 +89,5 @@ async function readArea(id: string): Promise<Area> {
   const file = (await (await fetch(fileOf(id, 'ground.json'))).json()) as AreaFile;
   const raw = await gunzip(await (await fetch(fileOf(id, 'ground.bin'))).arrayBuffer());
   const { places, tables } = await placesOf(id);
-  return makeArea(file, raw, await roadsOf(id), places, await structuresOf(id), await riversOf(id), tables);
+  return makeArea(file, raw, await roadsOf(id), places, await structuresOf(id), await riversOf(id), tables, await borderOf(id));
 }

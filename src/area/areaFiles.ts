@@ -12,9 +12,9 @@
 export const DEFAULT_AREA = 'pointalpha-1985';
 
 /** Every area's rule files, by path (a glob, so a package without one of them is no build error). */
-const FILES = import.meta.glob<string>(['../../areas/*/ground.json', '../../areas/*/ground.bin', '../../areas/*/network.json', '../../areas/*/roads.json', '../../areas/*/houses.json', '../../areas/*/structures.json', '../../areas/*/water.json'], { query: '?url', import: 'default', eager: true });
+const FILES = import.meta.glob<string>(['../../areas/*/ground.json', '../../areas/*/ground.bin', '../../areas/*/network.json', '../../areas/*/roads.json', '../../areas/*/houses.json', '../../areas/*/structures.json', '../../areas/*/water.json', '../../areas/*/border.json'], { query: '?url', import: 'default', eager: true });
 
-/** The URL of area `id`'s file `name` (ground.json, ground.bin, network.json, roads.json, houses.json, structures.json, water.json), or none if it has none. */
+/** The URL of area `id`'s file `name` (ground.json, ground.bin, network.json, roads.json, houses.json, structures.json, water.json, border.json), or none if it has none. */
 export function areaFile(id: string, name: string): string | undefined {
   return FILES[`../../areas/${id}/${name}`];
 }

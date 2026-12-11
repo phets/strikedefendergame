@@ -36,7 +36,7 @@
       "at": 150,
       "arrive": {
         "first": 10,
-        "every": 200,
+        "every": 90,
         "tanks": 3,
         "ahead": 1000
       }
@@ -47,9 +47,12 @@
         3,
         4,
         3,
-        4
+        3
       ],
       "gap": 120
+    },
+    "objective": {
+      "hold": "start"
     },
     "reserve": {
       "mix": [

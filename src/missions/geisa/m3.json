@@ -70,7 +70,13 @@
     },
     "theirs": {
       "type": "t72",
-      "each": 4,
+      "each": [
+        4,
+        4,
+        4,
+        3,
+        3
+      ],
       "gap": 110,
       "with": [
         {
@@ -85,6 +91,17 @@
         }
       ]
     },
+    "objective": [
+      "push",
+      "push",
+      "push",
+      {
+        "hold": "start"
+      },
+      {
+        "hold": "start"
+      }
+    ],
     "join": {
       "choose": 1300,
       "leave": 150
