@@ -1,6 +1,6 @@
 /**
  * Where a frame's draws go (in the strike video game; C2 of the graphics plan, 2026-12-07): the same battles as
- * tools/matrixCpu.mjs (geisa-1's battle camera, harz-2's DAM late wave, strikes on the lead column, paused), then the
+ * tools/matrixCpu.mjs (geisa-hold's battle camera, harz-2's DAM late wave, strikes on the lead column, paused), then the
  * renderer's draws counted, paused and in play at x1 (and in play with the empty instanced meshes drawn, as before C2's
  * second step), by the scene's containers above each (`__strike.drawCensus`), world pass and shadow passes.
  *
@@ -22,10 +22,10 @@ if (!prefix) throw new Error('drawCensus: node tools/drawCensus.mjs <out prefix>
 const DPR = Number(dprArg), W = 1920, H = 1080;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MISSIONS = {
-  'geisa-1': { strikes: 30, untilS: 200, camera: ['battle', 'start'] },
+  'geisa-hold': { strikes: 30, untilS: 200, camera: ['battle', 'start'] },
   'harz-2': { strikes: 30, untilS: 300, camera: ['dam', 'lead'] },
   // (GEISA NIGHTFALL: the laptop's profile of the 3070 was taken there, at preset 5: QUERY=rung=5.)
-  'geisa-4': { strikes: 30, untilS: 200, camera: ['battle', 'start'] },
+  'geisa-town': { strikes: 30, untilS: 200, camera: ['battle', 'start'] },
 };
 /** More of the page's address for every mission (QUERY=rung=5: the preset held). */
 const QUERY = process.env.QUERY ? `&${process.env.QUERY}` : '';

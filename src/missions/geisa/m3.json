@@ -1,43 +1,110 @@
 {
-  "id": "geisa-3",
-  "name": "FARM",
+  "id": "geisa-south",
+  "name": "SOUTH BRIDGE",
+  "seed": 43,
   "pin": [
-    0.72,
-    0.55
+    0.46,
+    0.65
   ],
-  "seed": 31,
   "look": {
-    "hour": 7,
-    "weather": "mist",
-    "camera": "frame"
-  },
-  "positions": [
-    {
-      "id": "east",
-      "x": 1287,
-      "y": -4564,
-      "radius": 150,
-      "hold": 300,
-      "drain": 1
+    "hour": 10,
+    "weather": "clear",
+    "camera": {
+      "at": [
+        380,
+        -4780
+      ],
+      "dist": 2000,
+      "az": 2.9
     }
-  ],
+  },
   "entries": {
     "south": [
-      603,
-      -5218
+      1056,
+      -5496
     ],
-    "northWest": [
-      86,
-      -3747
+    "west": [
+      -745,
+      -5675
     ],
-    "east": [
-      1837,
-      -4909
+    "town": [
+      1089,
+      -4207
     ]
+  },
+  "position": {
+    "x": 302,
+    "y": -4310,
+    "hold": 240
+  },
+  "front": {
+    "from": [
+      170,
+      -4200
+    ],
+    "to": [
+      170,
+      -5440
+    ],
+    "stretches": 5,
+    "width": 240,
+    "edge": "river",
+    "flank": {
+      "side": "left",
+      "off": 40
+    },
+    "ours": {
+      "type": "m1",
+      "each": 3,
+      "at": 160,
+      "entry": [
+        302,
+        -4310
+      ],
+      "arrive": {
+        "first": 60,
+        "every": 120,
+        "tanks": 2,
+        "ahead": 300
+      }
+    },
+    "theirs": {
+      "type": "t72",
+      "each": 4,
+      "gap": 110,
+      "with": [
+        {
+          "type": "zsu234",
+          "stretch": 0,
+          "behind": 90
+        },
+        {
+          "type": "zsu234",
+          "stretch": 3,
+          "behind": 90
+        }
+      ]
+    },
+    "join": {
+      "choose": 1300,
+      "leave": 150
+    },
+    "move": {
+      "step": 0.7,
+      "max": 1.8,
+      "free": 3.5,
+      "forest": 0.5,
+      "join": 12
+    }
   },
   "waves": {
     "first": 40,
-    "every": 90,
+    "every": 60,
+    "early": 0,
+    "bonus": 0,
+    "bonusGrowth": 0,
+    "growth": [],
+    "growthEvery": 1,
     "list": [
       {
         "entry": "south",
@@ -48,33 +115,19 @@
         ]
       },
       {
-        "entry": "east",
-        "to": "east",
+        "entry": "town",
         "mix": [
           "t72",
-          "t72",
-          "zsu234",
-          "t72"
-        ]
-      },
-      {
-        "entry": "northWest",
-        "mix": [
-          "t72",
-          "t72",
-          "zsu234",
           "t72",
           "t72"
-        ]
+        ],
+        "flank": true
       },
       {
-        "entry": "east",
-        "to": "east",
+        "entry": "west",
         "mix": [
           "t72",
-          "sa9",
           "t72",
-          "zsu234",
           "t72"
         ]
       },
@@ -82,46 +135,48 @@
         "entry": "south",
         "mix": [
           "t72",
-          "sa9",
-          "t72",
           "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "town",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "flank": true
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "counter": true
+      },
+      {
+        "entry": "west",
+        "mix": [
+          "t72",
           "t72",
           "t72"
         ]
       },
       {
-        "entry": "east",
-        "to": "east",
+        "entry": "south",
         "mix": [
           "t72",
-          "sa9",
           "t72",
-          "zsu234",
-          "t72",
-          "t72",
-          "sa9",
-          "t72"
-        ]
-      },
-      {
-        "entry": "northWest",
-        "mix": [
-          "t72",
-          "sa9",
-          "t72",
-          "zsu234",
-          "t72",
-          "t72",
-          "sa9",
-          "t72",
-          "zsu234",
           "t72"
         ]
       }
     ]
   },
   "economy": {
-    "start": 300
+    "start": 200
   },
   "fleet": {
     "start": [
@@ -129,31 +184,28 @@
       "light"
     ]
   },
-  "expects": [
-    "heavy",
-    "viper"
-  ],
+  "expects": [],
   "stars": [
     {
-      "is": "thrift",
-      "x": 3300
+      "is": "within",
+      "t": 720
     },
     {
-      "is": "hold",
-      "x": 95
+      "is": "noLoss",
+      "n": 1
     }
   ],
   "pay": {
     "win": 140,
     "star": 50
   },
+  "voice": "pending",
   "spoken": {
-    "south": "from the south road",
-    "northWest": "from the north-west",
-    "east": "out of Geisa, from the east"
+    "south": "over the south bridge",
+    "west": "up the west road",
+    "town": "over the town bridge"
   },
   "spokenAt": {
-    "main": "the post",
-    "east": "the farm"
+    "main": "the line"
   }
 }

@@ -50,8 +50,9 @@ describe('the enemy’s reserve in a mission in acts', () => {
     expect(isFrontWon(s)).toBe(true);
   });
 
-  it('is the Geisa chapter’s trial mission 4 on the big table', () => {
-    expect(CHAPTER_OF['geisa-town']!.id).toBe('geisa-wide');
-    expect(m.patch).toBe('patch-geisa-wide');
+  it('is the Geisa chapter’s mission 4 on the big table', () => {
+    expect(CHAPTER_OF['geisa-town']!.id).toBe('geisa');
+    expect(CHAPTER_OF['geisa-town']!.missions.indexOf('geisa-town')).toBe(3);
+    expect(CHAPTER_OF['geisa-town']!.patch).toBe('patch-geisa-wide');
   });
 });

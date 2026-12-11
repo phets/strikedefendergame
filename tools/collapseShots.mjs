@@ -5,7 +5,7 @@
  * Shots from close and from the battle's height at each time in AT (s after the blows), and the frames' times standing
  * and while they fall.
  *
- *   node tools/collapseShots.mjs <look file> <out folder> [query, rung=0] [mission, geisa-1]
+ *   node tools/collapseShots.mjs <look file> <out folder> [query, rung=0] [mission, geisa-hold]
  *   TABLE=1: in by the chapter's table (picked, the world built behind it, started), not the mission's address.
  *   MEASURE=1: no sequence, but the frames' times over MEASURE_MS (12 s) standing, then as long from the blows.
  *
@@ -15,7 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, UNCAPPED_FLAGS, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
-const [file, out, query = 'rung=0', mission = 'geisa-1'] = process.argv.slice(2);
+const [file, out, query = 'rung=0', mission = 'geisa-hold'] = process.argv.slice(2);
 if (!file || !out) throw new Error('collapseShots: node tools/collapseShots.mjs <look file> <out folder> [query] [mission]');
 mkdirSync(out, { recursive: true });
 const AT = (process.env.AT ?? '0,1,2,4,8,15').split(',').map(Number);

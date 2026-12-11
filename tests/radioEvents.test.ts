@@ -1,9 +1,10 @@
 /**
  * The radio's events (a video game; src/game/radioEvents.ts, the shared notes' radio-events.md): read from the battle
- * state, played on the real missions: GATE left undefended (the controller's waves, anti-aircraft, a position under
- * attack and lost, stars at risk), GATE played by a bot (a flight's check-in, rolling in, release, kills, return and
- * readiness; a battery's salvo), SURF (amphibians from the sea, ashore), and the battle nudged for the rest (taking
- * fire, an aircraft down, a watcher started late).
+ * state, played on the real missions: SPIT left undefended (the controller's waves, anti-aircraft, a position under
+ * attack and lost), SILVER left undefended (a star at risk), SPIT played by a bot (a flight's check-in, rolling in,
+ * release, kills, return and readiness; a battery's salvo), BRIDGE (flights as groups), SURF (amphibians from the sea,
+ * ashore), and the battle nudged for the rest (taking fire, an aircraft down, a watcher started late). (GATE and
+ * CROSSROADS, geisa-1 and 2, played these until the Geisa chapter became the front's four missions.)
  *
  * @module
  */
@@ -37,34 +38,28 @@ function heard(id: string, how: Strategy, seconds = 900): { events: RadioEvent[]
 }
 const of = (es: RadioEvent[], is: RadioEvent['is']) => es.filter(e => e.is === is);
 
-describe("the controller, GATE undefended", () => {
-  const { events } = heard('geisa-1', 'idle');
+describe("the controller, SPIT undefended", () => {
+  const { events } = heard('luebeck-1', 'idle');
 
-  it('says each wave once as it enters: a column from the south road, its mix, at the post, in how long', () => {
+  it('says each wave once as it enters: a column down the Priwall, its mix, at the ferry, in how long', () => {
     const waves = of(events, 'waveIn') as Extract<RadioEvent, { is: 'waveIn' }>[];
     expect(waves.length).toBeGreaterThanOrEqual(3);
-    expect(waves[0]).toMatchObject({ by: 'control', priority: 2, wave: 1, who: 'column', from: 'from the south road', at: 'the post', mix: { t72: 2 } });
+    expect(waves[0]).toMatchObject({ by: 'control', priority: 2, wave: 1, who: 'column', from: 'down the Priwall from the border', at: 'the ferry', mix: { t72: 2 } });
     expect(waves[0]!.inS).toBeGreaterThan(30);
-    expect(waves[2]!.mix).toEqual({ t72: 2, zsu234: 1 });
+    expect(waves[2]!.mix).toEqual({ t72: 3, zsu234: 1 });
     expect(waves.map(e => e.wave)).toEqual(waves.map((_, k) => k + 1));
   });
 
   it('says the anti-aircraft in a wave, at the first priority', () => {
-    expect(of(events, 'aaSpotted')[0]).toMatchObject({ by: 'control', priority: 1, kind: 'zsu234', from: 'from the south road' });
+    expect(of(events, 'aaSpotted')[0]).toMatchObject({ by: 'control', priority: 1, kind: 'zsu234', from: 'down the Priwall from the border' });
   });
 
   it('says the position under attack, then lost, once each', () => {
-    expect(of(events, 'underAttack')[0]).toMatchObject({ at: 'the post', priority: 1 });
+    expect(of(events, 'underAttack')[0]).toMatchObject({ at: 'the ferry', priority: 1 });
     expect(of(events, 'positionLost')).toHaveLength(1);
-    expect(of(events, 'positionLost')[0]).toMatchObject({ at: 'the post' });
+    expect(of(events, 'positionLost')[0]).toMatchObject({ at: 'the ferry' });
     const t = (is: RadioEvent['is']) => of(events, is)[0]!.t;
     expect(t('underAttack')).toBeLessThan(t('positionLost'));
-  });
-
-  it("warns of KEEP OUT at risk before the first enemy is in", () => {
-    const risk = of(events, 'starAtRisk').find(e => (e as { star: string }).star === 'keepOut')!;
-    expect(risk.t).toBeLessThan(of(events, 'underAttack')[0]!.t);
-    expect(risk).toMatchObject({ at: 'the post' });
   });
 
   it('never has a flight speak when none flew', () => {
@@ -72,8 +67,18 @@ describe("the controller, GATE undefended", () => {
   });
 });
 
-describe('the flights, GATE played', () => {
-  const { events } = heard('geisa-1', 'aaFirst');
+describe('KEEP OUT, SILVER undefended', () => {
+  const { events } = heard('harz-3', 'idle', 330);
+
+  it('warns of KEEP OUT at risk before the first enemy is in', () => {
+    const risk = of(events, 'starAtRisk').find(e => (e as { star: string }).star === 'keepOut')!;
+    expect(risk.t).toBeLessThan(of(events, 'underAttack')[0]!.t);
+    expect(risk).toMatchObject({ at: 'the town' });
+  });
+});
+
+describe('the flights, SPIT played', () => {
+  const { events } = heard('luebeck-1', 'aaFirst');
   const hog = events.filter(e => e.by !== 'control' && e.by.template === 'hog');
 
   it("says a pass in order: check-in, then its release (weapons away, or its kill line); home to rearm once its rounds are spent", () => {
@@ -114,8 +119,8 @@ describe('the flights, GATE played', () => {
   });
 });
 
-describe('the flights as groups, CROSSROADS played', () => {
-  const { events } = heard('geisa-2', 'aaFirst');
+describe('the flights as groups, BRIDGE played', () => {
+  const { events } = heard('luebeck-3', 'aaFirst');
 
   it('says flights of one type checked in together as one line, by the first, with the count', () => {
     const ins = events.filter(e => e.is === 'checkIn') as Extract<RadioEvent, { is: 'checkIn' }>[];
@@ -140,8 +145,8 @@ describe('the amphibians, SURF', () => {
 });
 
 describe('the battle nudged', () => {
-  const m = MISSIONS['geisa-1']!;
-  const fresh = () => startMission(graphOf('geisa-1'), B, m, OUTER.roster.start);
+  const m = MISSIONS['luebeck-1']!;
+  const fresh = () => startMission(graphOf('luebeck-1'), B, m, OUTER.roster.start);
 
   it('says an aircraft taking fire by its own voice, once a pass, and one down by the controller', () => {
     const { balance: b, battle: s } = fresh(), w = newRadioWatch(s);

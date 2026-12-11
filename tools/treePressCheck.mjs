@@ -21,7 +21,7 @@ const out = process.argv[2], [W, H] = (process.argv[3] ?? '1280x720').split('x')
 if (!out) throw new Error('treePressCheck: node tools/treePressCheck.mjs <out folder> [WxH]');
 mkdirSync(out, { recursive: true });
 /** A save with the LIGHT owned and none of its tree: the owner's case. */
-const SAVE = { version: 1, currency: 2000, unlocked: ['hog', 'light'], missions: { 'geisa-1': { won: true, stars: [true, true, false], bestKills: 900 } } };
+const SAVE = { version: 1, currency: 2000, unlocked: ['hog', 'light'], missions: { 'geisa-hold': { won: true, stars: [true, true, false], bestKills: 900 } } };
 const { server, origin } = await startVite({ port: 5394 });
 const base = `${origin}look/game.html`;
 const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG]);

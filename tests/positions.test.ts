@@ -17,13 +17,13 @@ import { newTally, watch } from '../src/rules/tally';
 import { MISSIONS } from '../src/missions';
 import { STEPS_PER_SECOND } from './support/battle';
 
-const B = balance as unknown as Balance, m = MISSIONS['geisa-3']!;
-const g = () => roadGraph(JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')).roads);
+const B = balance as unknown as Balance, m = MISSIONS['harz-4']!;
+const g = () => roadGraph(JSON.parse(readFileSync('areas/harz-1985/network.json', 'utf8')).roads);
 
 describe('two positions', () => {
   it('sends each wave to its own position’s road', () => {
     const { balance: b, battle: s } = startMission(g(), B, m), ps = positionsOf(b);
-    expect(ps.map(p => p.id ?? 'main')).toEqual(['main', 'east']);
+    expect(ps.map(p => p.id ?? 'main')).toEqual(['main', 'wurmberg']);
     m.waves.list.forEach((w, n) => {
       const r = s.routes[n]!, end = r.pts[r.pts.length - 1]!, p = ps[w.to ? 1 : 0]!;
       expect(Math.hypot(end[0] - p.x, end[1] - p.y), `wave ${n}`).toBeLessThan(p.radius);
@@ -38,7 +38,7 @@ describe('two positions', () => {
       stepBattle(s, b); watch(t, s, b);
       if (eastFirst < 0 && s.holds[1]! < b.positions![0]!.hold) eastFirst = s.time;
     }
-    // The second wave (the first to the east) comes in at first + every; the east is untouched before.
+    // The second wave (the first to the Wurmberg) comes in at first + every; the Wurmberg is untouched before.
     expect(eastFirst).toBeGreaterThan(m.waves.first + m.waves.every);
     expect(outcomeOf(s, m)).toBe('lost');
     expect(s.holds.some(h => h <= 0)).toBe(true);

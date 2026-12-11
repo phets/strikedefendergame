@@ -1,7 +1,7 @@
 /**
  * The smoke after strikes, pictured the same way on two builds (a video game; the owner's smoke, 2026-11-30: "too big,
  * dense and lasts too long", and seen turning the wrong way as the camera goes round it). The look's one file (built by
- * tools/lookGame.mjs) on geisa-1, headless on the GPU: once a wave is on the map, a carpet, a bomb stick and a gun run
+ * tools/lookGame.mjs) on geisa-hold, headless on the GPU: once a wave is on the map, a carpet, a bomb stick and a gun run
  * struck on the column's lead (window.__strike.strikeLead, as tools/busyMinute.mjs); the game paused AT seconds after
  * the first, and pictured from fixed cameras round where the lead was: a wide view, a near one over the woods, and an
  * orbit of ORBIT steps round the same point (the swirls must turn with the ground, not stand still on the screen).
@@ -41,10 +41,10 @@ try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { report.errors.push(String(e)); code = 1; });
   page.on('console', m => { if (m.type() === 'error') report.errors.push(m.text().slice(0, 300)); });
-  const mission = process.env.SMOKE_MISSION ?? 'geisa-1', direct = mission.startsWith('geisa');
+  const mission = process.env.SMOKE_MISSION ?? 'geisa-hold', direct = mission.startsWith('geisa');
   if (!direct) {
     // (A save with Geisa's chapter done, so the table offers the next one.)
-    const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1']);
+    const save = wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town', 'luebeck-1']);
     await seedSave(page, save);
   }
   await page.goto(lookFileUrl(file, `table&${direct ? `mission=${mission}` : ''}${process.env.SMOKE_QUERY ? `&${process.env.SMOKE_QUERY}` : ""}`), { waitUntil: 'load', timeout: 180000 });

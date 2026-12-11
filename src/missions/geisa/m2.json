@@ -1,63 +1,255 @@
 {
-  "id": "geisa-2",
-  "name": "CROSSROADS",
-  "seed": 21,
+  "id": "geisa-nw",
+  "name": "ULSTER",
+  "seed": 42,
   "pin": [
-    0.5,
-    0.3
+    0.41,
+    0.25
   ],
   "look": {
-    "hour": 15,
+    "hour": 10,
     "weather": "clear",
-    "camera": "frame"
+    "camera": {
+      "at": [
+        -650,
+        -3850
+      ],
+      "dist": 2300,
+      "az": 2
+    }
   },
   "entries": {
-    "south": [
-      603,
-      -5218
+    "bridge": [
+      1110,
+      -4204
     ],
-    "northWest": [
-      86,
-      -3747
+    "south": [
+      517,
+      -4678
     ]
+  },
+  "position": {
+    "x": -1461,
+    "y": -3934,
+    "hold": 240
+  },
+  "front": {
+    "from": [
+      -1400,
+      -3810
+    ],
+    "to": [
+      1250,
+      -3810
+    ],
+    "stretches": 5,
+    "width": 220,
+    "edge": "river",
+    "ours": {
+      "type": "m1",
+      "each": 3,
+      "at": [
+        1015,
+        782,
+        567,
+        372,
+        272
+      ],
+      "entry": [
+        -1461,
+        -3934
+      ],
+      "arrive": {
+        "first": 90,
+        "every": 20,
+        "tanks": 2,
+        "ahead": 600
+      }
+    },
+    "theirs": {
+      "type": "t72",
+      "each": 5,
+      "gap": 110,
+      "with": [
+        {
+          "type": "zsu234",
+          "stretch": 1,
+          "behind": 90
+        },
+        {
+          "type": "zsu234",
+          "stretch": 3,
+          "behind": 90
+        }
+      ]
+    },
+    "move": {
+      "step": 0.7,
+      "max": 4.5,
+      "free": 8,
+      "forest": 0.5,
+      "join": 12
+    }
   },
   "waves": {
     "first": 40,
-    "every": 90,
+    "every": 30,
+    "early": 0,
+    "bonus": 0,
+    "bonusGrowth": 0,
+    "growth": [],
+    "growthEvery": 1,
     "list": [
       {
-        "entry": "south",
+        "entry": "bridge",
         "mix": [
+          "t72",
           "t72",
           "t72"
         ]
       },
       {
-        "entry": "northWest",
+        "entry": "south",
         "mix": [
           "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
           "t72",
           "zsu234",
           "t72"
         ]
       },
       {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
         "entry": "south",
         "mix": [
           "t72",
-          "sa9",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
           "t72",
           "t72"
         ],
-        "before": 110
+        "counter": true
       },
       {
-        "entry": "northWest",
+        "entry": "south",
         "mix": [
           "t72",
-          "sa9",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
           "t72",
           "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72",
           "t72"
         ]
       },
@@ -65,23 +257,146 @@
         "entry": "south",
         "mix": [
           "t72",
-          "sa9",
-          "t72",
-          "zsu234",
           "t72",
           "t72"
         ]
       },
       {
-        "entry": "northWest",
+        "entry": "bridge",
         "mix": [
           "t72",
-          "sa9",
           "t72",
-          "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
           "t72",
           "t72",
-          "sa9",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "bridge",
+        "mix": [
+          "t72",
           "t72"
         ]
       }
@@ -96,24 +411,26 @@
       "light"
     ]
   },
-  "expects": [
-    "heavy"
-  ],
+  "expects": [],
   "stars": [
     {
-      "is": "thrift",
-      "x": 1700
+      "is": "within",
+      "t": 840
+    },
+    {
+      "is": "cleanHands"
     }
   ],
   "pay": {
-    "win": 100,
-    "star": 40
+    "win": 140,
+    "star": 50
   },
+  "voice": "pending",
   "spoken": {
-    "south": "from the south road",
-    "northWest": "from the north-west"
+    "bridge": "over the town bridge",
+    "south": "up from the south"
   },
   "spokenAt": {
-    "main": "the post"
+    "main": "the line"
   }
 }

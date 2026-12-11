@@ -1,35 +1,128 @@
 {
-  "id": "geisa-1",
-  "name": "GATE",
-  "seed": 11,
+  "id": "geisa-hold",
+  "name": "BORDER",
+  "seed": 41,
   "pin": [
-    0.13,
-    0.58
+    0.28,
+    0.28
   ],
   "look": {
     "hour": 10,
     "weather": "clear",
-    "camera": "frame"
+    "camera": {
+      "at": [
+        -640,
+        -3800
+      ],
+      "dist": 1900,
+      "az": 2.0
+    }
   },
   "entries": {
-    "south": [
-      603,
-      -5218
+    "geisa": [
+      155,
+      -3769
     ]
+  },
+  "position": {
+    "x": -1370,
+    "y": -3931,
+    "hold": 240
+  },
+  "front": {
+    "from": [
+      -945,
+      -3674
+    ],
+    "to": [
+      -515,
+      -4121
+    ],
+    "stretches": 6,
+    "width": 240,
+    "ours": {
+      "type": "m1",
+      "each": 3,
+      "at": [
+        197,
+        152,
+        151,
+        170,
+        191,
+        202
+      ],
+      "entry": [
+        -1370,
+        -3931
+      ],
+      "arrive": {
+        "first": 60,
+        "every": 150,
+        "tanks": 2,
+        "ahead": 600
+      }
+    },
+    "theirs": {
+      "type": "t72",
+      "each": [
+        3,
+        3,
+        3,
+        4,
+        3,
+        3
+      ],
+      "gap": 110,
+      "with": [
+        {
+          "type": "zsu234",
+          "stretch": 1,
+          "behind": 90
+        },
+        {
+          "type": "zsu234",
+          "stretch": 4,
+          "behind": 90
+        }
+      ]
+    },
+    "reserve": {
+      "mix": [
+        "t72",
+        "t72",
+        "t72",
+        "zsu234",
+        "t72",
+        "t72",
+        "t72",
+        "t72",
+        "t72",
+        "t72",
+        "t72",
+        "zsu234",
+        "t72",
+        "t72",
+        "t72",
+        "t72",
+        "t72",
+        "t72",
+        "t72",
+        "t72",
+        "t72"
+      ]
+    }
   },
   "waves": {
     "first": 40,
-    "every": 75,
+    "every": 60,
+    "early": 0,
+    "bonus": 0,
+    "bonusGrowth": 0,
+    "growth": [],
+    "growthEvery": 1,
     "list": [
       {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
+        "entry": "geisa",
         "mix": [
           "t72",
           "t72",
@@ -37,27 +130,48 @@
         ]
       },
       {
-        "entry": "south",
+        "entry": "geisa",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "geisa",
         "mix": [
           "t72",
           "zsu234",
           "t72"
-        ],
-        "before": 110
+        ]
       },
       {
-        "entry": "south",
+        "entry": "geisa",
         "mix": [
-          "t72",
           "t72",
           "t72",
           "t72"
         ]
       },
       {
-        "entry": "south",
+        "entry": "geisa",
         "mix": [
           "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "geisa",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234"
+        ]
+      },
+      {
+        "entry": "geisa",
+        "mix": [
           "t72",
           "t72",
           "t72"
@@ -77,18 +191,23 @@
   "expects": [],
   "stars": [
     {
-      "is": "keepOut",
-      "n": 1
+      "is": "within",
+      "t": 600
+    },
+    {
+      "is": "noLoss",
+      "n": 0
     }
   ],
   "pay": {
-    "win": 100,
+    "win": 120,
     "star": 40
   },
+  "voice": "pending",
   "spoken": {
-    "south": "from the south road"
+    "geisa": "from the Geisa road"
   },
   "spokenAt": {
-    "main": "the post"
+    "main": "the line"
   }
 }

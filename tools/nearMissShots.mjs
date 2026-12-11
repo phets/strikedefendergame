@@ -17,7 +17,7 @@ if (!out) throw new Error('nearMissShots: node tools/nearMissShots.mjs <out fold
 mkdirSync(out, { recursive: true });
 const { server, origin } = await startVite();
 const browser = await launchBrowser(AWAKE_FLAGS);
-const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']);
+const save = wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town']);
 const report = { query, shots: {}, errors: [] };
 const AT = (process.env.AT ?? '700,900,1050').split(',').map(Number);
 let code = 0, watch;

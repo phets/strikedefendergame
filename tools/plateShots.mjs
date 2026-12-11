@@ -14,7 +14,7 @@
  *
  * The sibling of tools/pickShots.mjs, which pictures the bullseyes of the weapons that pick a unit.
  *
- *   node tools/plateShots.mjs <out folder> [query, rung=4] [mission, geisa-1] [play | sample]
+ *   node tools/plateShots.mjs <out folder> [query, rung=4] [mission, geisa-hold] [play | sample]
  *
  * @module
  */
@@ -22,7 +22,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
 
-const out = process.argv[2], query = process.argv[3] ?? 'rung=4', mission = process.argv[4] ?? 'geisa-1', isSample = process.argv[5] === 'sample';
+const out = process.argv[2], query = process.argv[3] ?? 'rung=4', mission = process.argv[4] ?? 'geisa-hold', isSample = process.argv[5] === 'sample';
 if (!out) throw new Error('plateShots: node tools/plateShots.mjs <out folder> [query] [mission]');
 mkdirSync(out, { recursive: true });
 const [VW, VH] = [1366, 768];
@@ -32,7 +32,7 @@ let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: VW, height: VH } });
   page.on('pageerror', e => { console.error(`plateShots: page error: ${e}`); code = 1; });
-  await seedSave(page, wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']));
+  await seedSave(page, wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town']));
   await page.goto(`${origin}look/game.html?${isSample ? 'marksSample=plate&' : ''}mission=${mission}&${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 240000 });
   const pause = async on => { if ((await page.evaluate(() => window.__strike.isPaused())) !== on) await page.keyboard.press('Space'); };

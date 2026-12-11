@@ -20,7 +20,7 @@ const PAGE = resolve('dist/strikedefendergame-look.html');
 if (!existsSync(PAGE)) throw new Error('hudArrivalShots: no dist/strikedefendergame-look.html (npm run check builds it)');
 /** The frames kept: every STEP_MS, from BEFORE_MS before each moment to its span after. */
 const STEP_MS = 50, BEFORE_MS = 100, SPANS = { arrive: 750, leave: 1300 };
-const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': { won: true, stars: [true, true, true], bestKills: 900 } } };
+const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-hold': { won: true, stars: [true, true, true], bestKills: 900 } } };
 const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG, '--allow-file-access-from-files']);
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });

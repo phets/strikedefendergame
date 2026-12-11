@@ -13,7 +13,7 @@
  *
  *   node tools/matrixCpu.mjs <out prefix> <dpr>
  *
- * Cameras: geisa-1 after the strikes, `battle` (the opening's); harz-2 after the strikes, `dam` (the lead column's,
+ * Cameras: geisa-hold after the strikes, `battle` (the opening's); harz-2 after the strikes, `dam` (the lead column's,
  * the DAM late wave). 1920x1080 at the given device pixel ratio. `MISSION=<id>` in the environment: that mission only.
  * Writes `<prefix>-1920x1080@<dpr>.json`.
  *
@@ -30,7 +30,7 @@ if (!prefix) throw new Error('matrixCpu: node tools/matrixCpu.mjs <out prefix> <
 const DPR = Number(dprArg), W = 1920, H = 1080, SAMPLES = 90, PROFILE_MS = 3000;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MISSIONS = {
-  'geisa-1': { strikes: 30, untilS: 200, camera: ['battle', 'start'] },
+  'geisa-hold': { strikes: 30, untilS: 200, camera: ['battle', 'start'] },
   'harz-2': { strikes: 30, untilS: 300, camera: ['dam', 'lead'] },
 };
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];

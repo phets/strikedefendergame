@@ -17,7 +17,7 @@ const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   page.on('pageerror', e => console.error(`waveSignShots: page error: ${e}`));
-  await page.goto(`${file}?mission=${process.env.SIGN_MISSION ?? 'geisa-2'}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${file}?mission=${process.env.SIGN_MISSION ?? 'geisa-nw'}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
   await page.addStyleTag({ content: 'body > div[style*="11px monospace"] { display: none !important; }' });
   const shoot = async (name, w = 1920, h = 1080) => {

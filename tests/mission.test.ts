@@ -24,7 +24,7 @@ const graph = (area = 'pointalpha-1985') => roadGraph(JSON.parse(readFileSync(`a
 
 /** Mission `m` played by strategy `how` to its end (or 30 minutes): its outcome. */
 function playOut(m: Mission, how: Strategy) {
-  const { balance: b, battle: s } = startMission(graph(), B, m);
+  const { balance: b, battle: s } = startMission(graph(CHAPTER_OF[m.id]!.area), B, m);
   for (let k = 0; k < 30 * 60 * STEPS_PER_SECOND && !outcomeOf(s, m); k++) {
     stepBattle(s, b);
     if (k % STEPS_PER_SECOND === 0) play(s, b, how);
@@ -33,7 +33,8 @@ function playOut(m: Mission, how: Strategy) {
 }
 
 describe('a mission laid over the table', () => {
-  const m = MISSIONS['geisa-2']!;
+  // (DAM: three entries, one wave with its own before.)
+  const m = MISSIONS['harz-2']!, area = CHAPTER_OF['harz-2']!.area;
 
   it('lists one entry a wave, each wave’s own, and leaves the table untouched', () => {
     const before = JSON.stringify(B), b = missionBalance(B, m);
@@ -47,12 +48,12 @@ describe('a mission laid over the table', () => {
   });
 
   it('refuses an entry it does not name', () => {
-    const bad = { ...m, waves: { ...m.waves, list: [{ entry: 'east', mix: ['t72'] }] } };
-    expect(() => missionBalance(B, bad)).toThrow(/east/);
+    const bad = { ...m, waves: { ...m.waves, list: [{ entry: 'nowhere', mix: ['t72'] }] } };
+    expect(() => missionBalance(B, bad)).toThrow(/nowhere/);
   });
 
   it('sends each wave in at its own entry, on the real roads', () => {
-    const { battle: s } = startMission(graph(), B, m);
+    const { battle: s } = startMission(graph(area), B, m);
     m.waves.list.forEach((w, n) => {
       const [x, y] = m.entries[w.entry]!, start = s.routes[n]!.pts[0]!;
       expect(Math.hypot(start[0] - x, start[1] - y)).toBeLessThan(250);
@@ -63,7 +64,7 @@ describe('a mission laid over the table', () => {
 describe('a wave’s own time', () => {
   it('comes after the wave before by its own before, else every', () => {
     // A position that never falls, so every wave comes.
-    const m = { ...MISSIONS['geisa-1']!, position: { hold: 1e9 } }, { balance: b, battle: s } = startMission(graph(), B, m), at: number[] = [];
+    const m = { ...MISSIONS['harz-3']!, position: { hold: 1e9 } }, { balance: b, battle: s } = startMission(graph('harz-1985'), B, m), at: number[] = [];
     for (let k = 0; k < 10 * 60 * STEPS_PER_SECOND && at.length < m.waves.list.length; k++) { stepBattle(s, b); if (s.sent > at.length) at.push(s.time); }
     let due = m.waves.first;
     m.waves.list.forEach((w, n) => {
@@ -82,7 +83,7 @@ describe('a wave’s own time', () => {
 
 describe('the win', () => {
   it('is lost when nobody fights, won by a player who strikes the anti-aircraft first', () => {
-    const m = MISSIONS['geisa-1']!;
+    const m = MISSIONS['luebeck-1']!;
     expect(playOut(m, 'idle').outcome).toBe('lost');
     const won = playOut(m, 'aaFirst');
     expect(won.outcome).toBe('won');
@@ -90,7 +91,7 @@ describe('the win', () => {
   });
 
   it('is not given before the last wave is beaten', () => {
-    const m = MISSIONS['geisa-1']!, { balance: b, battle: s } = startMission(graph(), B, m);
+    const m = MISSIONS['luebeck-1']!, { balance: b, battle: s } = startMission(graph('luebeck-1985'), B, m);
     let first: number | undefined;
     for (let k = 0; k < 30 * 60 * STEPS_PER_SECOND && !outcomeOf(s, m); k++) {
       stepBattle(s, b);

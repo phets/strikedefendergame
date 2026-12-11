@@ -25,7 +25,7 @@ if (!out) throw new Error('roomCheck: node tools/roomCheck.mjs <out folder> [que
 mkdirSync(out, { recursive: true });
 const { server, origin } = await startVite();
 const browser = await launchBrowser(AWAKE_FLAGS);
-const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']);
+const save = wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town']);
 const fails = [];
 /** The mean difference of two pictures in `region`, of 255 per channel. */
 async function differenceOf(a, b, region) {

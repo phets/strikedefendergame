@@ -23,7 +23,7 @@ const won = { won: true, stars: [true, true, true], bestKills: 10 };
 /** The chapters unlocked: its seat, its name and the save it starts from (null: a fresh one). */
 const CASES = [
   { seat: 1, name: 'luebeck', save: null },
-  { seat: 2, name: 'harz', save: { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4'].map(id => [id, won])) } },
+  { seat: 2, name: 'harz', save: { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town'].map(id => [id, won])) } },
 ];
 const failures = [], lines = [];
 try {

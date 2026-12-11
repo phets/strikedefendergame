@@ -19,7 +19,7 @@ let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => { console.error('[page]', String(e)); code = 1; });
-  await page.goto(`${origin}look/game.html?mission=geisa-1`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?mission=geisa-hold`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 180000 });
   if (!(await page.evaluate(() => { window.__fadeAt = performance.now(); window.__look.fadeLog = []; return window.__strike.fadeFrom(0xff2020, 0.4); }))) throw new Error('the view has no cross-fade');
   for (const at of [0, 0.15, 0.3, 0.45]) {

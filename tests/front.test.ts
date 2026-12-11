@@ -407,6 +407,8 @@ describe('the front mission’s place in the game', () => {
   it('is a trial chapter’s: off the game’s chapters, its tank types rows of the table', () => {
     expect(CHAPTERS.includes(CHAPTER_OF['front-1']!)).toBe(false);
     for (const type of [f.ours.type, f.theirs.type]) expect(B.types, type).toHaveProperty([type]);
-    expect(frontViewOf(startMission(graph, B, MISSIONS['geisa-1']!).battle)).toBeNull();
+    // (A wave mission has none: SPIT, on its own area's roads.)
+    const spit = roadGraph(JSON.parse(readFileSync('areas/luebeck-1985/network.json', 'utf8')).roads);
+    expect(frontViewOf(startMission(spit, B, MISSIONS['luebeck-1']!).battle)).toBeNull();
   });
 });

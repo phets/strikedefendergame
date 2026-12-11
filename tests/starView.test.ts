@@ -68,7 +68,7 @@ describe('a star’s state', () => {
 });
 
 describe('the stars before, during and after', () => {
-  const m = MISSIONS['geisa-1']!;
+  const m = MISSIONS['harz-3']!;
 
   it('the win first: HOLD TO END, then the mission’s own', () => {
     const live = liveStars(m, tally({ spent: 0 }), 2, 'on');

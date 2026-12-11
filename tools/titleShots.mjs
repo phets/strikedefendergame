@@ -24,7 +24,7 @@ mkdirSync(out, { recursive: true });
 const TRIP_S = 1.5;
 const won = stars => ({ won: true, stars, bestKills: 900 });
 /** Nine of Geisa's stars: Lübeck Bay open, the Harz locked. */
-const OPENED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': won([true, true, true]), 'geisa-2': won([true, true, true]), 'geisa-3': won([true, true, true]) } };
+const OPENED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-hold': won([true, true, true]), 'geisa-nw': won([true, true, true]), 'geisa-south': won([true, true, true]) } };
 const { server, origin } = await startVite({ port: 5396 });
 const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG]);
 

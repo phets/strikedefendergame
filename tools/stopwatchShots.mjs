@@ -1,6 +1,6 @@
 /**
  * The battle's stopwatch pictured and measured (a video game's HUD): the look's page served by vite (closed at the
- * end), geisa-1 played headless on the GPU, then
+ * end), geisa-hold played headless on the GPU, then
  *   stills:  the whole view at 1280x720, 1920x1080 and 2560x1080 (the watch inside its corner at each), and its corner;
  *   presses: the crown, the pushers and their keys, each checked on the watch's readout (data-paused, data-speed);
  *   pace:    the battle's own frame times for 20 s, vsync off, nothing waited for (Rendering's way);
@@ -18,7 +18,7 @@ const out = process.argv[2], what = (process.argv[3] ?? 'stills,presses,pace').s
 if (!out) throw new Error('stopwatchShots: node tools/stopwatchShots.mjs <out folder> [stills,presses,pace]');
 mkdirSync(out, { recursive: true });
 const { server, origin } = await startVite({ port: 5398 });
-const base = `${origin}look/game.html?mission=geisa-1`;
+const base = `${origin}look/game.html?mission=geisa-hold`;
 const launch = extra => launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG, ...extra]);
 let failed = false;
 /** The battle at `w` × `h`, played until the watch is drawn. */

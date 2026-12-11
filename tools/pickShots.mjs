@@ -27,7 +27,7 @@ try {
   const page = await browser.newPage({ viewport: { width: VW, height: VH } });
   page.on('pageerror', e => { report.errors.push(String(e)); console.error(`pickShots: page error: ${e}`); code = 1; });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) report.errors.push(m.text().slice(0, 400)); });
-  await seedSave(page, wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']));
+  await seedSave(page, wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town']));
   await page.goto(`${origin}look/game.html?table&${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   await page.evaluate(m => window.__table.pick(m), mission);

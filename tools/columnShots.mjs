@@ -19,7 +19,7 @@ if (!out) throw new Error('columnShots: node tools/columnShots.mjs <out folder> 
 mkdirSync(out, { recursive: true });
 const { server, origin } = await startVite();
 const browser = await launchBrowser(AWAKE_FLAGS);
-const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']);
+const save = wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town']);
 const report = { query, shots: {}, errors: [] };
 let code = 0;
 try {

@@ -65,26 +65,26 @@ describe('the radio clips', () => {
   const ev = (o: Record<string, unknown>): RadioEventLike => ({ t: 0, priority: 2, by: hog, is: 'checkIn', ...o });
   const all = () => true;
   it('finds a speaker\'s own lines for an event', () => {
-    const c = clipsFor(ev({ is: 'kills', n: 3 }), 'geisa-1', all);
+    const c = clipsFor(ev({ is: 'kills', n: 3 }), 'luebeck-1', all);
     expect(c.length).toBeGreaterThan(0);
     expect(c.every(x => x.speaker === 'hog' && x.id.startsWith('kills-3-'))).toBe(true);
   });
   it('finds the controller\'s line for a place and a wave', () => {
     expect(placeKeyOf('the post')).toBe('post');
-    expect(clipsFor(ev({ by: 'control', is: 'underAttack', at: 'the post' }), 'geisa-1', all)[0]?.id).toMatch(/^underAttack-post-\d$/);
-    expect(clipsFor(ev({ by: 'control', is: 'waveIn', wave: 2 }), 'geisa-1', all).map(c => c.id)).toEqual(['wave-geisa-1-2']);
+    expect(clipsFor(ev({ by: 'control', is: 'underAttack', at: 'the post' }), 'luebeck-1', all)[0]?.id).toMatch(/^underAttack-post-\d$/);
+    expect(clipsFor(ev({ by: 'control', is: 'waveIn', wave: 2 }), 'luebeck-1', all).map(c => c.id)).toEqual(['wave-luebeck-1-2']);
   });
   it('keeps each callsign voice', () => {
-    expect(clipsFor(ev({ by: { ...hog, voice: 'hog11' } }), 'geisa-1', all).length).toBeGreaterThan(0);
-    expect(clipsFor(ev({ by: { ...hog, voice: 'hog13' } }), 'geisa-1', all)).toEqual([]);
-    expect(clipsFor(ev({ by: 'control', is: 'down', voice: 'hog11', template: 'hog' }), 'geisa-1', all)[0]?.file).toMatch(/lost-hog11/);
+    expect(clipsFor(ev({ by: { ...hog, voice: 'hog11' } }), 'luebeck-1', all).length).toBeGreaterThan(0);
+    expect(clipsFor(ev({ by: { ...hog, voice: 'hog13' } }), 'luebeck-1', all)).toEqual([]);
+    expect(clipsFor(ev({ by: 'control', is: 'down', voice: 'hog11', template: 'hog' }), 'luebeck-1', all)[0]?.file).toMatch(/lost-hog11/);
   });
   it('says nothing for an event with no line', () => {
-    expect(clipsFor(ev({ is: 'kills', n: 3 }), 'geisa-1', () => false)).toEqual([]);
-    expect(clipsFor(ev({ is: 'nothing' }), 'geisa-1', all)).toEqual([]);
+    expect(clipsFor(ev({ is: 'kills', n: 3 }), 'luebeck-1', () => false)).toEqual([]);
+    expect(clipsFor(ev({ is: 'nothing' }), 'luebeck-1', all)).toEqual([]);
   });
   it('never says the same clip twice running when another exists', () => {
-    const c = clipsFor(ev({ is: 'checkIn' }), 'geisa-1', all);
+    const c = clipsFor(ev({ is: 'checkIn' }), 'luebeck-1', all);
     for (let k = 0; k < 20; k++) expect(pickOf(c, c[0]!.file)?.file).not.toBe(c[0]!.file);
   });
 });

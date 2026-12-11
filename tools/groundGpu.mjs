@@ -13,7 +13,7 @@
  * Then, for the look gate, a shot of each variant running (the pause's grey off; `<prefix>-...-run-<variant>.png`): the
  * world moves a second between them, the ground does not.
  *
- * Cameras: geisa-1 after the strikes, `battle` (the opening's), `town300` (300 m from the position), `band` (550 m
+ * Cameras: geisa-hold after the strikes, `battle` (the opening's), `town300` (300 m from the position), `band` (550 m
  * from the position, lower, so the near ground's band crosses the picture), `bandLow` (520 m, low, the band across the
  * middle over open fields: its worst); harz-2 after the strikes, `dam` (the lead
  * column's). 1920x1080 at the given device pixel ratio. In the environment: `MISSION=<id>` that mission only, `SIZE=WxH`
@@ -34,7 +34,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** The missions: how many strikes, stopped at `untilS` of the game's time (before its end), and their cameras
  * ('start': the opening's; 'lead': the lead column's; a number: that distance from the position, m, and its tilt). */
 const MISSIONS = {
-  'geisa-1': { strikes: 30, untilS: 200, cameras: { battle: 'start', town300: { dist: 300 }, band: { dist: 550, el: 0.42 }, bandLow: { dist: 520, el: 0.2 } } },
+  'geisa-hold': { strikes: 30, untilS: 200, cameras: { battle: 'start', town300: { dist: 300 }, band: { dist: 550, el: 0.42 }, bandLow: { dist: 520, el: 0.2 } } },
   'harz-2': { strikes: 30, untilS: 300, cameras: { dam: 'lead' } },
 };
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];

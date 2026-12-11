@@ -12,7 +12,7 @@
 import { statSync } from 'node:fs';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from '../lib/lookPage.mjs';
 
-const [file = 'dist/strikedefendergame-look.html', runs = '2', mission = 'geisa-1'] = process.argv.slice(2);
+const [file = 'dist/strikedefendergame-look.html', runs = '2', mission = 'geisa-hold'] = process.argv.slice(2);
 const url = lookFileUrl(file, `mission=${encodeURIComponent(mission)}`);
 const times = [];
 for (let k = 0; k < Number(runs); k++) {

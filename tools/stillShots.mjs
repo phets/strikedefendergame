@@ -3,7 +3,7 @@
  * on screen. The game served by vite, one page a mission, played fast with strikes on the lead column; then, each
  * paused at one tick, a shot with still matrices held (the change) and one with them let move (`__strike.
  * setStillMatrices(false)`, as before), and the share of pixels that differ by more than 8 of 255 in any channel:
- *   - `view`: the mission's camera (geisa-1: the opening's battle camera; harz-2: the lead column's, the DAM wave);
+ *   - `view`: the mission's camera (geisa-hold: the opening's battle camera; harz-2: the lead column's, the DAM wave);
  *   - `falling`: a house brought down (the rules' own hurtBuildings) 1.2 s into its fall, from 80 m;
  *   - `settled`: the same house's pile 14 s on, its pieces settled (held still from then on);
  *   - `flying`: an aircraft on its pass, from PLANE_M, tilted PLANE_EL; `wreck`: the same aircraft a second after it is shot down.
@@ -29,7 +29,7 @@ const [prefix, dprArg = '1'] = process.argv.slice(2);
 if (!prefix) throw new Error('stillShots: node tools/stillShots.mjs <out prefix> [dpr]');
 const DPR = Number(dprArg), W = 1920, H = 1080;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const MISSIONS = { 'geisa-1': { strikes: 12, untilS: 150, camera: 'start' }, 'harz-2': { strikes: 12, untilS: 250, camera: 'lead' } };
+const MISSIONS = { 'geisa-hold': { strikes: 12, untilS: 150, camera: 'start' }, 'harz-2': { strikes: 12, untilS: 250, camera: 'lead' } };
 /** The change's switch on the hook: still matrices (the default) or the empty instanced meshes passed over. */
 const SWITCH = process.env.SWITCH === 'skipEmpty' ? 'setSkipEmpty' : 'setStillMatrices';
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];

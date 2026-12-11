@@ -80,10 +80,9 @@ describe('a front mission in acts', () => {
 });
 
 describe('front-3, FARM as hold, then advance', () => {
-  it('is a trial mission beside the original, with a pincer and a counter-attack column', () => {
+  it('is a trial mission, with a pincer and a counter-attack column', () => {
     expect(CHAPTER_OF['front-3']!.id).toBe('front');
     expect(CHAPTERS.some(c => c.missions.includes('front-3'))).toBe(false);
-    expect(MISSIONS['geisa-3']!.front).toBeUndefined();
     const waves = [...m.waves.list, ...second.waves!.list];
     expect(waves.some(q => q.with)).toBe(true);
     expect(waves.some(q => q.counter)).toBe(true);

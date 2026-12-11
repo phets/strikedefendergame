@@ -10,7 +10,7 @@
  *   - a battle frame, paused (`<prefix>-<round>.png`).
  * Run it through the heavy queue.
  *
- *   node tools/walkProfile.mjs <out prefix> [preset, 5] [mission, geisa-4] [rounds, 2]
+ *   node tools/walkProfile.mjs <out prefix> [preset, 5] [mission, geisa-town] [rounds, 2]
  *
  * In the environment: `SIZE=WxH` (default 1366x768), `DPR` (default 1), `SDG_EXTRA_FLAGS` the machine's own Chrome
  * flags (lookPage.mjs). Writes `<prefix>.json` and prints each round and the rounds' medians.
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, WEBGPU_FLAG, launchBrowser } from './lib/lookPage.mjs';
 
-const [prefix, preset = '5', mission = 'geisa-4', roundsArg = '2'] = process.argv.slice(2);
+const [prefix, preset = '5', mission = 'geisa-town', roundsArg = '2'] = process.argv.slice(2);
 if (!prefix) throw new Error('walkProfile: node tools/walkProfile.mjs <out prefix> [preset] [mission] [rounds]');
 const DPR = Number(process.env.DPR ?? 1), [W, H] = (process.env.SIZE ?? '1366x768').split('x').map(Number), PACE_S = 20, PROFILE_S = 5;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');

@@ -313,5 +313,23 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - Kept off the player's lists by being a trial chapter (`profile`, not in `outer.json`), as the front try-outs are.
   - **Trap:** an enemy column leaves its road where its depth along the strip passes its line, wherever it is across
     it: an entry behind our line would join from there. All four of its entries lie beyond the enemy's line.
+- **The Geisa chapter is the front's four missions** (the Geisa campaign plan's step 11, 2026-12-11): `src/missions/geisa/`
+  plays BORDER (`geisa-hold`), ULSTER (`geisa-nw`), SOUTH BRIDGE (`geisa-south`) and EAST QUARTER (`geisa-town`) on
+  the big table (`patch-geisa-wide`); the trial chapter `geisa-wide` and the old GATE, CROSSROADS, FARM and NIGHTFALL
+  (geisa-1 to 4, the 2 x 2 km table's wave missions) are gone. `patch-geisa` stays (the front's try-outs and the
+  profiling scene play on it).
+  - **Stars** (two conditions beside the win, none on waves or early calls): BORDER speed 10:00 and no aircraft lost;
+    ULSTER speed 14:00 and ours safe; SOUTH BRIDGE speed 12:00 and at most one aircraft lost; EAST QUARTER spare the
+    town and ours safe. **Pay** (win / star): 120/40, 140/50, 140/50, 180/60. The gate of 8 stars is the four wins and
+    four of the eight conditions. The speed star's time is a target, not a limit (the card shows it; nothing happens
+    at it). The thrift star needs a bot that plays a front to be priced; none does yet (`tests/support/bot.ts`).
+  - **The chapter map** (the fallback chapter screen, `node tools/bakeMap.mjs geisa`): cut round the big table by
+    the chapter's `map` (5.2 km round (400, -4450)); each mission's `pin` at its front's middle.
+  - **An old save** keeps its currency, units and trees; its geisa-1 to 4 records are ignored (no screen reads a
+    mission the chapter does not list), so Geisa opens at BORDER with no stars, and Lübeck Bay and the Harz close
+    again until Geisa's eight stars (their own records kept).
+  - **The tests that used GATE, CROSSROADS, FARM and NIGHTFALL as a wave mission** now use SPIT, SILVER, DAM, BRIDGE
+    and the Harz's FRONT; GATE's golden hash is gone (the endless battle's stays). The voices' `waves.json` no longer
+    lists them; their 22 recorded clips and manifest rows stay until the next `node tools/voices/lines.mjs`.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.

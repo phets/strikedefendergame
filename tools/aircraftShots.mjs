@@ -4,7 +4,7 @@
  * strikeLead), the camera over it, a frame every FRAME_MS, and the shelf with the type picked. Served by vite, headless
  * on the GPU, closed at the end.
  *
- *   node tools/aircraftShots.mjs <out folder> [model id, f16] [card template, viper] [mission, geisa-1]
+ *   node tools/aircraftShots.mjs <out folder> [model id, f16] [card template, viper] [mission, geisa-hold]
  *   (FILE=f16_2048: the close views of another packing of it; CLOSE_ONLY=1: the close views alone; BG: a backdrop's URL;
  *   VIEW_<name>: that view's query instead, as for a cockpit further forward)
  *
@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { assertPackedFresh } from './packedFresh.mjs';
 import { WEBGPU_FLAG, launchBrowser, startVite } from './lib/lookPage.mjs';
 
-const [out, id = 'f16', template = 'viper', mission = 'geisa-1'] = process.argv.slice(2);
+const [out, id = 'f16', template = 'viper', mission = 'geisa-hold'] = process.argv.slice(2);
 if (!out) throw new Error('aircraftShots: node tools/aircraftShots.mjs <out folder> [model id] [card template] [mission]');
 mkdirSync(out, { recursive: true });
 assertPackedFresh([`packed/aircraft/${id}.glb`]);

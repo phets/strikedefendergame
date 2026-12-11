@@ -18,7 +18,7 @@ if (!out) throw new Error('hurtSmokeShots: node tools/hurtSmokeShots.mjs <out fo
 mkdirSync(out, { recursive: true });
 const { server, origin } = await startVite();
 const browser = await launchBrowser(AWAKE_FLAGS);
-const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']);
+const save = wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town']);
 const report = { query, shots: {}, errors: [] };
 const SHARES = (process.env.SHARES ?? '0.6,0.2,0.6,0.2').split(',').map(Number);
 let code = 0;

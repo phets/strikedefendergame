@@ -134,10 +134,9 @@ describe('the front’s meeting', () => {
     expect([lead.x, lead.y, lead.isMoving]).toEqual([end.x, end.y, false]);
   });
 
-  it('is a trial mission beside the original CROSSROADS, lost when left alone', () => {
+  it('is a trial mission, lost when left alone', () => {
     expect(CHAPTER_OF['front-4']!.id).toBe('front');
     expect(CHAPTERS.some(c => c.missions.includes('front-4'))).toBe(false);
-    expect(MISSIONS['geisa-2']!.front).toBeUndefined();
     const { battle: s, balance: b } = start();
     for (let k = 0; k < 900 && !outcomeOf(s, m); k++) runFor(s, b, 1);
     expect(outcomeOf(s, m)).toBe('lost');

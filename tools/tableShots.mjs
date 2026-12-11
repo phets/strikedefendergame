@@ -25,7 +25,7 @@ const [W, H] = (process.argv[5] ?? '1280x720').split('x').map(Number);
 if (!out) throw new Error('tableShots: node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs] [WxH]');
 mkdirSync(out, { recursive: true });
 // The lead's worst case: 7 of 12 stars, 690 to spend, the viper and the heavy battery bought, NIGHTFALL next.
-const SEEDED = process.env.TABLE_SEED ? JSON.parse(process.env.TABLE_SEED) : { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': { won: true, stars: [true, true, true], bestKills: 900 }, 'geisa-2': { won: true, stars: [true, true, false], bestKills: 1200 }, 'geisa-3': { won: true, stars: [true, false, true], bestKills: 1500 } } };
+const SEEDED = process.env.TABLE_SEED ? JSON.parse(process.env.TABLE_SEED) : { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-hold': { won: true, stars: [true, true, true], bestKills: 900 }, 'geisa-nw': { won: true, stars: [true, true, false], bestKills: 1200 }, 'geisa-south': { won: true, stars: [true, false, true], bestKills: 1500 } } };
 const { server, origin } = await startVite({ port: 5392 });
 const base = `${origin}look/game.html`;
 const browser = await launchBrowser([...AWAKE_FLAGS, '--enable-precise-memory-info', '--js-flags=--expose-gc', WEBGPU_FLAG, ...(what.includes('pace') ? UNCAPPED_FLAGS : [])]);
@@ -49,7 +49,7 @@ try {
     const page = await open(SEEDED);
     await page.waitForTimeout(2500);
     await shot(page, `table-overview-${W}.png`);
-    await page.click('[data-mission="geisa-4"]', { force: true });
+    await page.click('[data-mission="geisa-town"]', { force: true });
     await settle(page);
     await shot(page, `table-mission-${W}.png`);
     await page.keyboard.press('Escape');
@@ -57,7 +57,7 @@ try {
     await page.click('[data-offer="pig"]', { force: true });
     await page.waitForTimeout(250);
     await shot(page, `table-bought-${W}.png`);
-    const h = await page.evaluate(async () => { const q = await window.__table.dive('geisa-4'); return q && { camera: q.camera, fov: q.fov, frame: q.lastFrame ? [q.lastFrame.width, q.lastFrame.height] : null }; });
+    const h = await page.evaluate(async () => { const q = await window.__table.dive('geisa-town'); return q && { camera: q.camera, fov: q.fov, frame: q.lastFrame ? [q.lastFrame.width, q.lastFrame.height] : null }; });
     await page.waitForTimeout(200);
     await shot(page, `table-dive-end-${W}.png`);
     console.log(`tableShots: hand-over camera ${JSON.stringify(h?.camera)} fov ${h?.fov} last frame ${JSON.stringify(h?.frame)}`);
@@ -73,9 +73,9 @@ try {
     let k = 0;
     const grab = async n => { for (let i = 0; i < n; i++) { await page.screenshot({ path: join(out, `table-motion-${String(++k).padStart(2, '0')}.png`) }); await page.waitForTimeout(90); } };
     await grab(8);
-    await page.click('[data-mission="geisa-4"]', { force: true });
+    await page.click('[data-mission="geisa-town"]', { force: true });
     await grab(12);
-    const dive = page.evaluate(() => window.__table.dive('geisa-4'));
+    const dive = page.evaluate(() => window.__table.dive('geisa-town'));
     await grab(16);
     await dive;
     console.log(`tableShots: ${k} motion frames`);
@@ -85,20 +85,20 @@ try {
     // The start lamp: dark while the picked mission's world is built (3 s here), blinking with a press kept, lit; the
     // dive starting by itself once the world is ready.
     const page = await open(SEEDED, 'slowworld=3');
-    await page.click('[data-mission="geisa-4"]', { force: true });
+    await page.click('[data-mission="geisa-town"]', { force: true });
     await settle(page);
     const lampOf = () => page.evaluate(() => window.__table.lamp);
     console.log(`tableShots: lamp after the pick: ${await lampOf()}`);
     await shot(page, `table-lamp-dark-${W}.png`);
-    await page.evaluate(() => window.__table.start('geisa-4'));
+    await page.evaluate(() => window.__table.start('geisa-town'));
     await page.waitForTimeout(150);
     console.log(`tableShots: lamp with the press kept: ${await lampOf()}`);
     await shot(page, `table-lamp-kept-${W}.png`);
-    await page.waitForURL(/mission=geisa-4/, { timeout: 15000 });
-    console.log('tableShots: the kept press dived and started geisa-4 once its world was ready');
+    await page.waitForURL(/mission=geisa-town/, { timeout: 15000 });
+    console.log('tableShots: the kept press dived and started geisa-town once its world was ready');
     await page.close();
     const lit = await open(SEEDED, 'slowworld=1');
-    await lit.click('[data-mission="geisa-4"]', { force: true });
+    await lit.click('[data-mission="geisa-town"]', { force: true });
     await lit.waitForTimeout(2500);
     console.log(`tableShots: lamp once ready: ${await lit.evaluate(() => window.__table.lamp)}`);
     await shot(lit, `table-lamp-lit-${W}.png`);
@@ -109,7 +109,7 @@ try {
     // frame every BUILD_EVERY s (5) into build/ until the dive, with how far the build is, the sweep and the lamp.
     mkdirSync(join(out, 'build'), { recursive: true });
     const every = Number(process.env.BUILD_EVERY ?? 5) * 1000, page = await open(SEEDED, `rung=${rungs[0]}`), t0 = Date.now();
-    await page.evaluate(() => window.__table.start('geisa-1'));
+    await page.evaluate(() => window.__table.start('geisa-hold'));
     // (The one-page game keeps its address through the dive: stopped a few frames after the world is laid in.)
     for (let k = 0, after = 0; ; k++) {
       const s = await page.evaluate(() => ({ toward: window.__table?.toward, swept: window.__table?.swept, lamp: window.__table?.lamp, laid: window.__table?.laid })).catch(() => null);
@@ -125,7 +125,7 @@ try {
   if (what.includes('roomrungs')) {
     // The room's view at each rung given, every chapter's table in it (Lübeck open), its frame time: the GPU waited for.
     const won = { won: true, stars: [true, true, true], bestKills: 1500 };
-    const save = { version: 1, currency: 900, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': won, 'geisa-2': won, 'geisa-3': won, 'geisa-4': won } };
+    const save = { version: 1, currency: 900, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-hold': won, 'geisa-nw': won, 'geisa-south': won, 'geisa-town': won } };
     for (const r of rungs) {
       const page = await open(save, `rung=${r}&timing=1&noWorld`);
       await page.evaluate(() => window.__table.room());
@@ -141,7 +141,7 @@ try {
     // frame every 200 ms into tour/ (Lübeck open: every Geisa mission won with its three stars).
     mkdirSync(join(out, 'tour'), { recursive: true });
     const won = { won: true, stars: [true, true, true], bestKills: 1500 };
-    const save = { version: 1, currency: 900, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': won, 'geisa-2': won, 'geisa-3': won, 'geisa-4': won } };
+    const save = { version: 1, currency: 900, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-hold': won, 'geisa-nw': won, 'geisa-south': won, 'geisa-town': won } };
     const page = await open(save, `rung=${rungs[0]}`);
     // (Begun at Geisa's table, so Lübeck is a table switched to.)
     await page.evaluate(() => window.__table.seat(0));
@@ -240,7 +240,7 @@ try {
     const page = await open(SEEDED, `rung=${rungs[0]}`);
     await page.waitForTimeout(1500);
     for (let k = 1; k <= 3; k++) {
-      const r = await page.evaluate(() => window.__table.prepareTrip('geisa-4'));
+      const r = await page.evaluate(() => window.__table.prepareTrip('geisa-town'));
       console.log(`tableShots: prepare ${k}: ${r.prepareMs} ms in ${r.frames} frames, longest gap ${r.worstGap} ms (${r.over25} over 25 ms); open ${r.openMs} ms`);
       await page.waitForTimeout(2500);
     }
@@ -258,7 +258,7 @@ try {
     const trips = Number(process.env.PROFILE_N ?? 1), least = Number(process.env.PROFILE_MS ?? 8);
     for (let n = 0; n < trips; n++) {
     await cdp.send('Profiler.start');
-    const r = await page.evaluate(() => window.__table.prepareTrip('geisa-4'));
+    const r = await page.evaluate(() => window.__table.prepareTrip('geisa-town'));
     const { profile } = await cdp.send('Profiler.stop');
     console.log(`tableShots: profiled prepare ${r.prepareMs} ms, longest gap ${r.worstGap} ms (${r.over25} over 25 ms); open ${r.openMs} ms`);
     const byId = new Map(profile.nodes.map(n => [n.id, n]));
@@ -293,7 +293,7 @@ try {
     const page = await open(SEEDED, `rung=${rungs[0]}`);
     await page.waitForTimeout(1500);
     for (let k = 1; k <= 3; k++) {
-      const r = await page.evaluate(async () => { const q = await window.__table.trip('geisa-4'); await new Promise(f => setTimeout(f, 2500)); window.gc?.(); return { ...q, heapMb: Math.round(performance.memory.usedJSHeapSize / 1e6) }; });
+      const r = await page.evaluate(async () => { const q = await window.__table.trip('geisa-town'); await new Promise(f => setTimeout(f, 2500)); window.gc?.(); return { ...q, heapMb: Math.round(performance.memory.usedJSHeapSize / 1e6) }; });
       console.log(`tableShots: trip ${k}: back in ${r.backMs} ms; ${r.geometries} geometries, ${r.textures} textures, heap ${r.heapMb} MB`);
       if (k === 1) { await page.waitForTimeout(700); await shot(page, `table-way-back-${W}.png`); }
       await page.waitForTimeout(2500);
