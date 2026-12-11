@@ -89,6 +89,8 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
   battle's `GEL.ours`, src/render/marks/projector.ts), a second press on the hatched area starts the dive.
   `st.picked` (the world built) is the chapter's next from the start; `st.hatched` only what the player hatched.
   Hit areas: each mission's writing carries `data-mission` (and `data-start` once hatched), each label `data-offer`.
+  `data-smoke="start"` (the lead's walk, `walk.mjs`, waits for it) only once the case is open: on the hatched
+  mission's hit, before any hatch on the first mission's (`chapterTable.ts marks`, called as the case opens).
 - **Buying:** a press on a unit's DYMO label (`dymo.ts`); too dear, nothing. A won star fills in live once the camera
   is back (`starsFrom`, `STARS_SHOWN` a page; the pictures' `__table.forgetStar`).
 - **Gone:** the walnut case, the dossiers and the chooser, the title's shadow, the signs, the chapter card, the brass

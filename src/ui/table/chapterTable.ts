@@ -46,12 +46,22 @@ export function createChapterTable(p: TableParts) {
     for (const [id, t] of scene.shelf) add(t.hit, HIT_M.offer, { offer: id, sound: 'buy' });
     marks();
   };
-  /** The hit areas' data set for the hatched mission: its area's hit carries the start. */
+  /** The hit areas' data set for the hatched mission: its area's hit carries the start. The checks' hook
+   * (`data-smoke="start"`, the lead's walk waits for it) only once the case is open and takes a press: on the hatched
+   * mission's hit, or before any hatch on the first mission's. */
   const marks = () => {
+    const isOpen = st.view === 'table';
+    let smoke: string | null = null;
     for (const h of p.hitLayer.hits) {
       const id = h.el.dataset.mission;
       if (!id) continue;
-      if (id === st.hatched) { h.el.dataset.start = id; h.el.dataset.smoke = 'start'; } else { delete h.el.dataset.start; delete h.el.dataset.smoke; }
+      if (isOpen && (id === st.hatched || (!st.hatched && smoke === null))) smoke = id;
+    }
+    for (const h of p.hitLayer.hits) {
+      const id = h.el.dataset.mission;
+      if (!id) continue;
+      if (id === st.hatched) h.el.dataset.start = id; else delete h.el.dataset.start;
+      if (id === smoke) h.el.dataset.smoke = 'start'; else delete h.el.dataset.smoke;
     }
   };
   return {

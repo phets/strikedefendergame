@@ -68,6 +68,7 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     st.view = 'table'; p.hook.view = 'table';
     p.rig.jumpTo(shots().chooser);
     p.input.reportPick();
+    p.table.marks();
   };
   return {
     step,
@@ -78,7 +79,7 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     switchMap(id: string) {
       if (st.view !== 'table' || st.busy || switching) return;
       switching = { from: st.nowS, id, isLoading: false, doneAt: null };
-      st.view = 'opening'; st.hovered = null;
+      st.view = 'opening'; st.hovered = null; p.table.marks();
     },
     /** A click during the first part: it skips to the title frame (once). */
     skip() { if (st.view === 'opening' && skippedAt === null) skippedAt = st.nowS; },
