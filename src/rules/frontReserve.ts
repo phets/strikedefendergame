@@ -16,6 +16,9 @@
  * - **Won:** the reserve is spent and every stretch has stood for `hold.stand` s on end since (the attack is broken:
  *   what the enemy has left in his line pushes nobody back). The loss is every front mission's: the enemy on our
  *   edge until the position's hold runs out. Taking all the ground does not win a hold while the reserve remains.
+ * - **In a mission in acts** (the Geisa campaign's mission 4): the reserve feeds every act's columns, so the last
+ *   act's endless list ends when the park is empty, and the mission is won as its last act says (the advance), never
+ *   by holding.
  *
  * The cue is the park itself, shrinking as the columns leave and as the player strikes it: no number, no sign.
  * No dice. Pure.
@@ -109,9 +112,10 @@ export function driveOut(s: Battle, f: FrontSpec): void {
 }
 
 /** The hold watched this step (the module's note): `stoodAt`, since when the reserve has been spent with every
- * stretch standing; none while it is not, or a stretch does not stand. Nothing in a front without a reserve. */
+ * stretch standing; none while it is not, or a stretch does not stand. Nothing in a front without a reserve, nor in
+ * a mission in acts (its advance wins). */
 export function watchHold(s: Battle, f: FrontSpec, front: FrontState): void {
-  if (!f.reserve) return;
+  if (!f.reserve || s.cfg.front?.acts) return;
   let stands = isReserveSpent(s);
   for (let k = 0; stands && k < f.stretches; k++) stands = front.flow[k]! >= 0 && front.line[k]! >= onStretch(f.ours.at, k) - f.hold.slack;
   if (!stands) delete front.stoodAt;
