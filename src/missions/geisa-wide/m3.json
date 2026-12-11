@@ -96,7 +96,7 @@
   },
   "waves": {
     "first": 40,
-    "every": 55,
+    "every": 60,
     "early": 0,
     "bonus": 0,
     "bonusGrowth": 0,
