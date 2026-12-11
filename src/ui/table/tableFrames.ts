@@ -51,7 +51,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     // The world laid in faded in over the bake (not before the lid lies open), or out as the camera leaves.
     p.world.fade();
     if (st.view === 'opening' && (hook.opening?.lid ?? 0) < 1) WORLD_FADE.value = 0;
-    p.world.ask();
+    if (isTold()) p.world.ask();
     p.world.follow();
     p.world.render(() => p.rd.asTable(() => pipeline.render()));
     p.hitLayer.place(camera, st.busy || st.view !== 'table');
