@@ -37,6 +37,68 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-11): the battle's shelf in olive, foam and DYMO
+
+The owner's decision of 2026-12-11 ("olive rail, foam, DYMO"; notes: art-direction/opening-sequence.md, its last two
+sections) carried to the battle's shelf and its store (`src/ui/shelf/`). 3D Models' shelf and stands files are
+unchanged; everything new is materials and geometry in code.
+
+- **The rail** (`foamBed.ts` `railMaterial`): the file's `wood` swapped for olive paint (`BED.olive`, #3c4326) on
+  ribbed aluminium (a bump of ribs along the upright faces, one each 9 mm of height), chipped bare in sparse specks of
+  the grain. Swapped before `mergeStill`, so the rails stay one draw a material.
+- **The foam:** the file's `felt` is the cut-outs' floor (`bayFloor`: darker grey, darker still toward each bay's
+  walls, a signed distance to the rounded box in the shader); a slab of foam (`foamSlab`, an `ExtrudeGeometry` with a
+  hole a bay and one for the money's counters, the cut edges a 1.2 mm bevel) lies on it, its top at `BED.top` (15 mm).
+  The foam's grain is one canvas read in the world's frame (`positionWorld.xz`), so the slab, the plugs and the
+  timer's strip share it. Materials are made once a page and shared with the store (`MADE`: a node material made
+  again is a new shader).
+- **A bay** (`shelfScene.ts` `cutOutOf`, replacing the walnut stands): the cut-out (`cutOut.ts` `CUT`: 276 × 224 mm,
+  corners 26 mm), the projector's timer round its edge (below), the rounds as dots of light on the foam in front
+  (`PIP_SHAPE`, still drawn by `pipBoard` as two instanced meshes), a gun's four shells upright in the foam at the
+  front right, olive cloth tape corner to corner when its unit is lost (`tapeOf`, the old `band`; its label's letters
+  dimmed, `Stand.lost`), a foam plug for a bay
+  not open (`plugFor`, `Stand.plug`, was `socket`). An empty open bay is just its empty cut-out.
+- **The units lie in their cut-outs:** `shelfMotion.ts` `REST` is flat with the nose along the shelf to the right
+  (yaw −π/2, no pitch or roll; the walnut rest was −0.45, 0.08, 0.12); `foamBed.ts` `layInCutOut` scales each desk
+  model to fit its cut-out by its shown meshes (`cutOut.ts` `fitScale`). The lift when picked, the flights and the
+  gun's aim are as they were. A unit reloading sinks 3 mm (`slotShow.ts` `SINK`, not `RELOAD.low`: 20 mm went through
+  the floor).
+- **The timer** (the owner: "start experimenting by coloring the perimeter of the cut-out as a timer"): a strip of foam
+  round the cut-out's edge (`timerOf`, on `RING_LAYER`, so the rings' own pass still draws it alone), its light from a
+  512 × 1 texture written on the CPU by `cutOut.ts` `writeTimer` (pure, tested) from the back edge's middle clockwise.
+  The strip is opaque foam plus emissive light (light added to an opaque base, so a rings' pass drawing it again over
+  the kept picture gives the same pixels; a blended strip would add up). Our colour while away (`projector.ts`
+  `GEL.ours`, washed a quarter to white: it follows the token when it turns blue), amber while reloading, a warm white
+  flash at ready. Three looks are kept in `TIMER_LOOKS` (line, band, dial); `VITE_SHELF_TIMER` picks one for a
+  try-out's pictures (shelfRingShots.mjs). The one in play: **band** (the lit part bright, the rest of the edge a faint
+  track, so the whole time and the part gone both read; docs/shots/foam-shelf/timer-variants.webp: before, line, band,
+  dial). Its light is GEL.ours times 3.4 × 0.16 emissive on the foam, the track 7 %.
+- **DYMO labels** (`dymo.ts`): the file's card under each bay, the money's and the stars' takes black embossing tape
+  (white raised letters drawn letter by letter at the embosser's even step, a bump from the same canvas, a sheen), the
+  strip cut to its text (`tapeShare`, tested: the tag's x scale). A star's tape is our colour when met, red when
+  failed. The labels print at once (system face: no wait for the kit's stencil font); `LABEL_PRINTS` counts them into
+  the shelf's key (was `CARD_PRINTS`, gone with `createCardCanvas`, `kitFace`, `standOf`, `SEAT`).
+- **Edge chips stand on the shelf:** an off-screen chip (the position's, an aircraft's, a threat's) that would sit over the
+  shelf is lifted onto its top (`edgeChip.ts` `setFloor`, the shelf's box set in `mountUnitShelf`; the lead: "a label
+  must never be covered").
+- **The store** (`shelfStore.ts`) is dressed the same: olive rail, foam with a cut-out an item, the model lying in it,
+  its rounds as dots, its name and price on one DYMO strip, red tape when the money is short; an item it cannot buy
+  sinks 9 mm (6 for a gun) into its foam.
+- **Shots:** the shelf tools now play geisa-south by default (`SHELF_MISSION`; never geisa-hold, geisa-town or
+  front-hold). Its shop sells the HOG and the LIGHT only: `shelfShots.mjs` buys those (`SHELF_BUY`) and stages away,
+  picked, hurt and lost by env; `shelfMotionShots.mjs` uses the HOG and the LIGHT (`SHELF_AIR`, `SHELF_GUN`);
+  `shelfNamesShots.mjs` has no rotary aircraft to buy there (`SHELF_BUY=cobra,c130` on another mission).
+- **Cost** (tools/shelfRedraw.mjs, geisa-south, preset 5, 1920 × 1080, RTX 5080): a whole shelf draw 0.27 ms CPU (walnut:
+  0.38), the rings' pass 0.10 ms (0.115), the shelf's share of a frame 0.23 ms (0.29), the frame's pace 2.0 ms either way.
+  The rings' pass against a whole draw differs only off the shelf (457 px, at most 6 of 255; main: 475, 13).
+- **Traps:** a TSL `smoothstep` with its edges reversed draws nothing on WebGPU (`1 - smoothstep(a, b, x)` instead); a
+  strip built by hand must be wound to face up (the timer's first strip was culled, its light never seen);
+  the grain canvas is made at its first use (the tests run without a page); a desk model's box must skip hidden levels
+  and parts, or it lies far too small.
+- **Not done:** cut-outs shaped to each model (rounded boxes, as the mock-ups had); the money and the stars' modules'
+  end walls are the file's walnut shape in olive (no Zarges corner pieces, 3D Models' if wanted); labels in a true
+  DYMO face (Arial bold, narrowed).
+
 ## Current state (2026-12-11): ours is blue
 
 The owner, 2026-12-11: "If it's not too much of a hassle, change all friendly coloring to blue" (a 1985 map's

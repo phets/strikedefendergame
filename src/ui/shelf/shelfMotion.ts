@@ -17,8 +17,9 @@ export interface Pose { x: number; y: number; z: number; yaw: number; pitch: num
 /** A new pose, zeroed. */
 export const pose = (): Pose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 });
 
-/** The rest on a stand: its yaw (the nose off to the right and away), pitch and roll, rad. */
-export const REST = { yaw: -0.45, pitch: 0.08, roll: 0.12 } as const;
+/** The rest in its cut-out: its yaw (the nose along the shelf to the right, as it lies in the foam), pitch and roll, rad
+ * (flat: 2026-12-11, the foam shelf; on the walnut stands it was -0.45, 0.08 and 0.12, the nose off to the right and away). */
+export const REST = { yaw: -Math.PI / 2, pitch: 0, roll: 0 } as const;
 
 /** The picked aircraft: its lift-off, s; how high it holds over the stand, m; its sway's roll, pitch and yaw, rad, and
  * their rates, Hz (none a multiple of another: never the same figure twice); its bob, m and Hz; its bank. */

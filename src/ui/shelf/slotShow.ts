@@ -7,7 +7,9 @@
  */
 import * as THREE from 'three/webgpu';
 import type { AssetView } from '../../game/hudModel';
-import { shownPartsOf, SEAT, setRing, standX, type Stand } from './shelfScene';
+import { shownPartsOf, setRing, standX, type Stand } from './shelfScene';
+import { BEAM, BED, lightTimer } from './foamBed';
+import { CUT } from './cutOut';
 import { damageOf, type ShelfPaint } from './scorch';
 import { AIM, decay, ease, FLY, flightPose, holdPose, kickOf, pose, RELOAD, type Pose } from './shelfMotion';
 import { storesShown, type RearmView } from '../../rules/rearm';
@@ -37,7 +39,7 @@ export const moment = (): Moment => ({ isSeen: false, wasOn: false, flight: null
 export function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t: RearmView | undefined, isOpen: boolean, now: number): boolean {
   const unit = s.unit, state = a?.state.kind ?? 'idle', p = shownPartsOf(st, s.isGun);
   // An empty bay: its recess only (room to buy); a stand, the aircraft's or the gun's, for a unit that exists.
-  st.air.group.visible = !!a && !s.isGun; st.gun.group.visible = !!a && s.isGun; st.socket.visible = !a && isOpen; st.tag.visible = !!a;
+  st.air.group.visible = !!a && !s.isGun; st.gun.group.visible = !!a && s.isGun; st.plug.visible = !isOpen; st.tag.visible = !!a;
   let ring = 0, kind: 'away' | 'reload' = 'away', onStand = !!a && state !== 'down' && !(a.state.kind === 'ready' && a.state.isAway), stored = 1;
   if (a?.state.kind === 'inbound') { s.firstIn = Math.max(s.firstIn, a.state.inS); ring = 1 - a.state.inS / Math.max(1e-6, s.firstIn); onStand = false; } else s.firstIn = 0;
   // (Away exactly while its aircraft is in the world; on its stand only for the real rearm: the rules' own phases.)
@@ -53,7 +55,7 @@ export function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t:
   const fillStep = Math.round(ring * RING_STEPS), ringKey = `${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}${onStand ? 's' : ''}${a ? '' : 'x'}${Math.round(hurt * 20)}g${gout}${isOpen ? '' : 'c'}${t ? storesShown(t, 24) : ''}`;
   if (ringKey !== s.ringKey) {
     setRing(p, ring, kind);
-    p.band.visible = lost; if (p.rod) p.rod.visible = !lost;
+    p.band.visible = lost; if (p.rod) p.rod.visible = !lost; st.lost(lost);
     p.wood.forEach(w => w.color.copy(w.userData.base as THREE.Color).multiplyScalar(lost ? 0.13 : 1));
     const rounds = a?.weapon.rounds ?? 0, most = Math.max(rounds, a?.weapon.spec.rounds ?? rounds);
     p.pips.forEach((q, j) => { q.visible = !lost && j < Math.min(6, most); const m = q.material as THREE.MeshStandardMaterial; m.emissive.set(j < rounds ? 0xffc870 : 0x000000); m.emissiveIntensity = j < rounds ? 1.6 : 0; });
@@ -80,14 +82,14 @@ export function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t:
   const since = now - m.readyAt, lift = since >= 0 && since < RELOAD.readyS ? Math.sin((Math.PI * since) / RELOAD.readyS) * RELOAD.lift : 0;
   isMoving = flash(s, p, since) || isMoving || (m.low > 0 && m.low < 1);
   // Its pose: a flight's, the picked hold's, or at rest.
-  const P = POSE, seat = s.isGun ? SEAT.gun : SEAT.air;
+  const P = POSE, seat = BED.floor;
   if (m.flight && !flightPose(m.flight, now - m.flightAt, P)) m.flight = null;
   if (!m.flight) {
     m.hold = s.isGun ? 0 : Math.min(1, Math.max(0, m.hold + ((picked ? dt : -dt) / FLY.liftS)));
     holdPose(m.hold, now, P);
   } else if (m.flight === 'launch') P.y += ease(m.hold) * FLY.up * (1 - ease((now - m.flightAt) / 0.3)); // (From the hold it was in.)
   unit.visible = s.isBuilt && (isHome || m.flight === 'launch');
-  unit.position.set(standX(k) + P.x, seat + P.y - RELOAD.low * ease(m.low) + lift, -0.02 + P.z);
+  unit.position.set(standX(k) + P.x, seat + P.y - SINK * ease(m.low) + lift, CUT.z + P.z);
   unit.rotation.set(P.pitch, P.yaw, P.roll);
   isMoving = !!m.flight || (!s.isGun && m.hold > 0) || isMoving;
   if (s.isGun) isMoving = aimGun(s, picked, a?.weapon.rounds ?? 0, now, dt) || isMoving;
@@ -113,8 +115,8 @@ const RING_STEPS = 64;
 
 /** The pose written each frame (never one made a frame). */
 const POSE: Pose = pose();
-/** The ready flash's brass. */
-const BRASS = new THREE.Color(0xd9a441);
+/** How far a unit reloading sinks into its cut-out's floor, m (pressed into the foam: shelfMotion.ts RELOAD.low was its sink on a stand). */
+const SINK = 0.003;
 
 /** Slot `s`'s flight noticed as its aircraft leaves its stand or comes back to it (`onStand`, at `now`): never for its
  * first sight (it was there, or on its way), a gun, or one lost (its flight cut short). */
@@ -150,7 +152,7 @@ function pops(m: Moment, list: readonly THREE.Object3D[], n: number, lost: boole
  * done); whether it flashes. */
 function flash(s: Slot, p: ReturnType<typeof shownPartsOf>, since: number): boolean {
   const f = decay(since, RELOAD.readyS);
-  if (f > 0) { p.fill.value = 1; p.tint.value.copy(BRASS).multiplyScalar(1 + RELOAD.flash * f); s.m.isFlashing = true; return true; }
+  if (f > 0) { if (!s.m.isFlashing && p.light) lightTimer(p.light, 1); p.fill.value = 1; p.tint.value.copy(BEAM.ready).multiplyScalar(1 + RELOAD.flash * f); s.m.isFlashing = true; return true; }
   if (s.m.isFlashing) { s.m.isFlashing = false; s.ringKey = ''; }
   return false;
 }
