@@ -98,7 +98,7 @@ import { boundTanks, standAt } from './frontBound';
 import { clearTaken, spotGroundOf } from './frontSpots';
 import { aimStretches, fireFront } from './frontFire';
 import { meetingOf, stepMeeting } from './frontMeet';
-import { atRiver, topOf } from './frontRiver';
+import { atRiver, isOnBank, topOf } from './frontRiver';
 import { isOpenSide } from './frontFlank';
 import { driveOut, isHoldWon, parkReserve, watchHold } from './frontReserve';
 import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
@@ -290,7 +290,9 @@ function countTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
  * line is past the further forward of them, m (under 0: behind one); `flanked` and `closed`, on how many sides our
  * tanks on the neighbour stretch stand `flank` m, and `gap` m (level with the enemy's own line), past its line;
  * `sides`, how many neighbours it has; `beside`, the furthest forward it may stand without passing a neighbour's
- * enemy tanks (their own line; Infinity with none). A neighbour closed by water beside this stretch's line is no
+ * enemy tanks (their own line; Infinity with none; never those across the river from a neighbour whose line of ours
+ * stands on its bank with no way on, src/rules/frontRiver.ts isOnBank: where the river bends, a stretch whose bank lies
+ * further on still reaches it). A neighbour closed by water beside this stretch's line is no
  * neighbour: the strip's edge. `open`: a side of it is the front's open flank (the enemy's ground: his group there is
  * never cut off). Written into BESIDE. */
 function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof BESIDE {
@@ -304,7 +306,7 @@ function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof B
     BESIDE.ahead = Math.min(BESIDE.ahead, lead);
     if (OURS[j]! > 0 && -lead >= flank) BESIDE.flanked++;
     if (OURS[j]! > 0 && -lead >= gap - LEVEL_M) BESIDE.closed++;
-    if (THEIRS_ON[j]! > 0) BESIDE.beside = Math.min(BESIDE.beside, WAS[j]! + gap);
+    if (THEIRS_ON[j]! > 0 && !isOnBank(f, j, WAS)) BESIDE.beside = Math.min(BESIDE.beside, WAS[j]! + gap);
   }
   return BESIDE;
 }
