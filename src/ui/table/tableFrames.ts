@@ -53,7 +53,6 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     if (st.view === 'opening' && (hook.opening?.lid ?? 0) < 1) WORLD_FADE.value = 0;
     if (isTold()) p.world.ask();
     p.world.follow();
-    room.keepLight();
     p.world.render(() => p.rd.asTable(() => pipeline.render()));
     p.hitLayer.place(camera, st.busy || st.view !== 'table');
     p.rig.arriveIfDone();

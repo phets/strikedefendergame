@@ -65,10 +65,6 @@ export interface Room {
   place(t: TableScene): void;
   /** Takes the chapter table laid in out of the case again (a map's switch), returned (null: none). */
   unplace(): TableScene | null;
-  /** The lamp's shadow matrices brought up to date (each frame, before the draw): three reads the light's picture
-   * through them, and only a drawn shadow map updates them; stale, the picture fell outside them and the slide never
-   * reached the case's lid. */
-  keepLight(): void;
   /** Shows the opening's state `s` (OPENED: the chooser), the mission slide pushed `missions` of the way on (0 to 1). */
   stand(s: OpeningState, missions: number): void;
 }
@@ -148,7 +144,6 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
       if (on === 'missions') put('none');
       return t;
     },
-    keepLight() { p.lamp.updateMatrixWorld(); p.lamp.target.updateMatrixWorld(); p.lamp.shadow.updateMatrices(p.lamp); },
     stand(s, missions) {
       p.zarges.drop(s.caseUp, s.caseRock);
       p.zarges.latches(s.latches);
