@@ -595,7 +595,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     // table build its every material again each frame: 190 s to lay a world in at ?rung=5.)
     const offScreen = async (): Promise<Sent> => {
       const promises: Promise<unknown>[] = [];
-      await swap.asOwn(async () => { await drawOffScreen(renderer, target, promises, () => look.render()); });
+      // (Drawn as it stands, nothing chosen for the camera first: look.render() chose the woods' bands for the loading
+      // camera, so the near trees were set back to none and never drawn, their textures and pipelines made in the battle
+      // the first time the camera came near a wood, 50 to 125 ms frames on the 3070, profile-1 at 35 to 38 s.)
+      await swap.asOwn(async () => { await drawOffScreen(renderer, target, promises, () => look.renderAsIs()); });
       return { wait: Promise.all(promises) };
     };
     rig.place({ at: { x: LOADING.x, y: LOADING.y }, az: LOADING.az, el: LOADING.el, dist: LOADING.dist });
@@ -646,8 +649,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   if (isBehind) await warmBehind(); else for (const k of [warmFrom]) {
     // (The start's materials with the other sun too, as warmBehind does: SHADOWS ONCE's press finds them built.)
     const other = { ...rungOf(k), staticShadows: !rungOf(k).staticShadows };
-    applyRung(other, other.scale, -1, true); await warmUp(scene, () => look.render()); warmed.add(shaderKey(other));
-    applyRung(rungOf(k), rungOf(k).scale, k); await warmUp(scene, () => look.render()); warmed.add(shaderKey(rungOf(k)));
+    applyRung(other, other.scale, -1, true); await warmUp(scene, () => look.renderAsIs()); warmed.add(shaderKey(other));
+    applyRung(rungOf(k), rungOf(k).scale, k); await warmUp(scene, () => look.renderAsIs()); warmed.add(shaderKey(rungOf(k)));
   }
   settings.reapply();
   if (isBehind) { stages.warm = Math.round(performance.now() - t0); return view; }
