@@ -75,8 +75,9 @@ export function areaTrees(g: LandGrid, box: Box, patch: Float32Array, patchBox: 
 }
 
 /** `areaTrees` in pieces (src/render/core/paced.ts): a yield after each row of the lattice and each stretch of the
- * sort, so the sand table's frames go on while a world builds behind them. The same trees. */
-export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, patchBox: Box, sink: number, isClear: (x: number, y: number) => boolean = () => true): Pieces<AreaTrees> {
+ * sort, so the sand table's frames go on while a world builds behind them. The same trees. `isClear` keeps the land
+ * cover's woods off the roads; `isPatchClear` keeps the patch's baked trees off ground cleared since the bake. */
+export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, patchBox: Box, sink: number, isClear: (x: number, y: number) => boolean = () => true, isPatchClear: (x: number, y: number) => boolean = () => true): Pieces<AreaTrees> {
   const numbers = createRng(1985), random = () => numbers.next(), list = new FloatList();
   const cls = (x: number, y: number) => {
     const i = Math.round((x - g.x0) / g.step), j = Math.round((y - g.y0) / g.step);
@@ -107,9 +108,11 @@ export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, p
   }
   // (The patch's trees with their stands' borders blended too: an inner tree of a wood, as the bake makes them, at least
   // 0.9 of a grown tree; the edges and the lines along the ways as baked.)
+  // (A baked tree on ground the patch has cleared since its bake, `isPatchClear`, left out: a table's border strip.)
   for (let k = 0; k < patch.length; k += 6) {
-    for (let j = 0; j < 5; j++) list.push(patch[k + j]!);
     const x = patch[k]!, y = patch[k + 1]!, variant = patch[k + 5]!;
+    if (!isPatchClear(x, y)) continue;
+    for (let j = 0; j < 5; j++) list.push(patch[k + j]!);
     list.push(patch[k + 3]! >= 0.9 && isWood(x, y) ? blendStands(x, y, variant) : variant);
     if (k % (6 * POINT_PIECE) === 6 * POINT_PIECE - 6) yield;
   }

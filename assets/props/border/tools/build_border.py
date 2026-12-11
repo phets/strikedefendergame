@@ -146,6 +146,45 @@ add("watchtower", tower(False), footprint=[3.0, 3.0], height=10.1, what="the GDR
 add("watchtower_wrecked", tower(True), footprint=[3.0, 3.0], height=3.1, what="snapped at 3 m, the shaft and the burnt cabin lying along +X")
 
 
+# ---- the square watchtower: the GDR's BT-9 (the one beside Point Alpha), a shaft of stacked square concrete
+# sections about 2.2 m a side, its cabin a band of windows on every face, the flat roof with its railing, searchlight
+# and aerials
+def square_tower(wrecked):
+    p = Piece()
+    if not wrecked:
+        p.box(-1.1, 1.1, -0.2, 7.6, -1.1, 1.1, "concrete", ("front", "back", "left", "right"))
+        for y in (2.6, 5.1):                                              # the sections' joints, a lip each
+            p.box(-1.13, 1.13, y - 0.06, y + 0.06, -1.13, 1.13, "concrete", ("front", "back", "left", "right"))
+        p.box(-1.2, 1.2, 7.6, 8.9, -1.2, 1.2, "cabin", ("front", "back", "left", "right"))
+        p.box(-1.3, 1.3, 8.9, 9.1, -1.3, 1.3, "concrete", ("front", "back", "left", "right", "top"))
+        for x in (-1.22, 1.22):                                           # the roof's railing: posts and a rail
+            for z in (-1.22, 1.22):
+                p.beam((x, 9.1, z), (x, 10.1, z), 0.05, "steel")
+        for a, b in (((-1.22, -1.22), (1.22, -1.22)), ((1.22, -1.22), (1.22, 1.22)), ((1.22, 1.22), (-1.22, 1.22)), ((-1.22, 1.22), (-1.22, -1.22))):
+            p.beam((a[0], 10.05, a[1]), (b[0], 10.05, b[1]), 0.05, "steel")
+            p.beam((a[0], 9.6, a[1]), (b[0], 9.6, b[1]), 0.04, "steel")
+        p.box(-0.22, 0.22, 9.1, 9.5, 0.6, 1.0, "steel", ("front", "back", "left", "right", "top"))   # the searchlight
+        p.quad([(-0.16, 9.16, 1.01), (0.16, 9.16, 1.01), (0.16, 9.44, 1.01), (-0.16, 9.44, 1.01)], "lamp")
+        p.beam((-0.6, 9.1, -0.6), (-0.6, 12.2, -0.6), 0.06, "steel")      # the aerials' mast and two whips
+        p.beam((0.7, 9.1, -0.7), (0.7, 11.4, -0.7), 0.04, "steel")
+        return p
+    scorch(p, 9, 7, (4.0, 0))
+    p.box(-1.1, 1.1, -0.2, 2.9, -1.1, 1.1, "concrete_broken", ("front", "back", "left", "right", "top"))   # the stump
+    s = len(p.pos); p.box(-1.1, 1.1, 0.0, 4.7, -1.1, 1.1, "concrete_broken", ("front", "back", "left", "right", "top"))
+    p.turned(math.radians(-90), "z", (0, 0, 0), s)                         # the shaft fallen along +X
+    for i in range(s, len(p.pos)):
+        x, y, z = p.pos[i]; p.pos[i] = (x + 1.6, y + 1.1, z + 0.2)
+    s = len(p.pos); p.box(-1.2, 1.2, 0.0, 1.3, -1.2, 1.2, "concrete_char", ("front", "back", "left", "right", "top"))
+    p.turned(math.radians(-62), "z", (0, 0, 0), s)                         # the burnt cabin, tipped beyond it
+    for i in range(s, len(p.pos)):
+        x, y, z = p.pos[i]; p.pos[i] = (x + 7.6, y + 1.2, z - 0.4)
+    return p
+
+
+add("watchtower_square", square_tower(False), footprint=[2.6, 2.6], height=12.2, what="the GDR's square BT-9 watchtower (the one beside Point Alpha): its cabin's windows, roof railing, searchlight and aerials")
+add("watchtower_square_wrecked", square_tower(True), footprint=[2.6, 2.6], height=2.9, what="snapped at 3 m, the shaft and the burnt cabin lying along +X")
+
+
 def pillar(wrecked):
     """The GDR's border pillar: a concrete post in black-red-gold bands, its emblem near the top; wrecked: snapped."""
     p = Piece()

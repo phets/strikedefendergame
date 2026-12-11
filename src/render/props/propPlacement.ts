@@ -9,7 +9,7 @@ import { toDrive, type Drive } from '../houses/drives';
 
 /** A prop placed: its kit, its piece (the kit's node), where (the area's frame, m) and its turn about the vertical
  * (three's rotation.y, rad). */
-export interface PropPlace { kit: 'farm' | 'village' | 'garden'; piece: string; x: number; y: number; turn: number }
+export interface PropPlace { kit: 'farm' | 'village' | 'garden' | 'border'; piece: string; x: number; y: number; turn: number }
 
 /** What the plan reads of a patch: its houses (each its outline, x and y pairs, m, and whether it is a barn), its
  * fields (the cells' grid and its list: crop, rows' angle, ...), the distance to a road's edge and to the nearest house

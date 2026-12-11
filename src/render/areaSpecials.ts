@@ -28,6 +28,9 @@ interface AreaSpecials {
   /** The area's buildings that did not stand in 1985 (their indices in buildings.json): not drawn on this patch. Its
    * bake leaves their plots out too (tools/bake/areas/<area>.tables.json `notBuilt`). */
   readonly notBuilt?: readonly number[];
+  /** Its stretch of the inner-German border: the address of the border kit's course (assets/props/border, written by
+   * its tools/course.py), drawn by borderCourse.ts. */
+  readonly border?: string;
 }
 
 /** Geisa's own pieces: its first table's, and the campaign's big table's round it (patch-geisa-wide). */
@@ -44,8 +47,15 @@ const GEISA_OWN: AreaSpecials = {
 /** The patches' own pieces, by patch name. */
 export const AREA_SPECIALS: Readonly<Record<string, AreaSpecials>> = {
   'patch-geisa': GEISA_OWN,
-  // (The memorial's house on the road cut, of 2003: in 1985 the fence stood there.)
-  'patch-geisa-wide': { ...GEISA_OWN, notBuilt: [32302] },
+  // (The memorial's house on the road cut, of 2003: in 1985 the fence stood there.) Observation Post Alpha's camp of
+  // 1985 (assets/landmarks/op-alpha) in place of the map's buildings 30721 to 30750, and the border's fence, control
+  // strip, pillars and towers (assets/props/border/geisa_course.json).
+  'patch-geisa-wide': {
+    ...GEISA_OWN,
+    notBuilt: [32302],
+    landmarks: { file: 'landmarks/op_alpha.glb', root: 'op_alpha', origin: { x: -540, y: -3430 } },
+    border: new URL('../../assets/props/border/geisa_course.json', import.meta.url).href,
+  },
   'patch-andreasberg': {
     // The Martini-Kirche of Sankt Andreasberg and its bell tower (51.7094996 N, 10.5192144 E, by the harz-1985 frame
     // round 51.78 N, 10.59 E).

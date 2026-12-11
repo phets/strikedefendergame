@@ -25,6 +25,7 @@ state, its cheap damaged look, which is swapped in where a strike lands. The kit
 | Node | Footprint | Height | Triangles, whole / wrecked | What |
 |---|---|---|---|---|
 | `watchtower` | 3.0 × 3.0 m | 10.1 m | 82 / 84 | the GDR's round BT-11: a shaft of concrete rings, the windowed cabin, the searchlight; wrecked: snapped at 3 m, the shaft and the burnt cabin lying along +X |
+| `watchtower_square` | 2.6 × 2.6 m | 12.2 m | 166 / 32 | the GDR's square BT-9, the one beside Point Alpha (OSM way 135260819, about 2.4 m a side): a shaft of square concrete sections, the cabin's window band, the flat roof with its railing, searchlight and aerials; wrecked: snapped at 3 m, the shaft and the burnt cabin lying along +X |
 | `border_pillar` | 0.2 m | 1.8 m | 10 / 18 | the GDR's border pillar in black-red-gold bands, its emblem near the top; wrecked: snapped off, the top lying |
 | `sandbag_wall` | 2.0 × 0.6 m | 0.75 m | 1,512 / 952 | five courses of real bags: each a rounded, slumped sack laid header-wise, its tied ends to front and back, every course a half bag along, the top ragged; wrecked: torn down to two courses, bags thrown |
 | `concertina` | 5.0 m run | 0.9 m | 6 / 6 | a coil of concertina wire, three crossed cut-out cards; wrecked: crushed flat |
@@ -44,6 +45,29 @@ state, its cheap damaged look, which is swapped in where a strike lands. The kit
 - **Sandbag walls:** at positions and checkpoints, a few segments each.
 - **Boom barriers:** one per road where it crosses a checkpoint or the restricted zone.
 - **Tank traps and road blocks:** in groups at roads into the strip, a few metres apart.
+
+## On the Geisa campaign's big table
+
+`tools/course.py` places the kit along the border between Rasdorf and Geisa (`patch-geisa-wide`) and writes
+`geisa_course.json`. `src/render/props/borderCourse.ts` draws it through the props' layer, plus the control strip's
+ribbon. From the line eastward, as the fortifications stood in 1985:
+
+- the border pillars, 2 m behind the line, every 500 m (6);
+- the expanded-metal fence, 12 m on the line's side of the patrol road's middle, a panel every 3 m (1,106 panels, 3.3 km
+  across the table);
+- the control strip (K6), 6 m of raked bare earth from 1 to 7 m behind the fence;
+- the patrol road (Kolonnenweg: `geisa_kolonnenweg.json`, OpenStreetMap relation 15752337, ODbL; the area's own track
+  draws it);
+- the towers 11 m beyond the patrol road: the square BT-9 where it stands at Point Alpha, and three round BT-11s about
+  every 1 to 1.4 km;
+- three concrete blocks across the cut Rasdorf - Geisa road, on the line's side of the fence.
+
+```
+python assets/props/border/tools/course.py
+```
+
+The rules ignore it: nothing in it is a target. A strike wrecks the pieces it reaches (each piece's `_wrecked`), as it
+does every prop. The tanks of a mission drive through it.
 
 ## The textures
 

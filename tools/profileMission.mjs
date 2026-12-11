@@ -12,6 +12,7 @@
  *
  *   node tools/profileMission.mjs [--size 1920x1080] [--runs 1] [--seconds 60] [--settle 10] [--preset N]
  *                                 [--out dist/profile/profile-1] [--no-gpu] [--file dist/strikedefendergame-look.html]
+ *                                 [--mission <id>]
  *
  * Each run is one page load: the scene settles for `--settle` s of the game's time, then every drawn frame is timed
  * for `--seconds` s of it (the view's own timing, from one drawn frame to the next: lookView.ts's frame log), and a
@@ -31,11 +32,12 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, launchBrowser, lookFileUrl, watchErrors } from './lib/lookPage.mjs';
 
-const MISSION = 'profile-1';
 /** The graphics settings' key in localStorage: `GRAPHICS_KEY` in src/render/core/graphicsSettings.ts. */
 const GRAPHICS_KEY = 'strike.graphics.v1';
 const arg = (name, otherwise) => { const k = process.argv.indexOf(`--${name}`); return k > 0 ? process.argv[k + 1] : otherwise; };
 const has = name => process.argv.includes(`--${name}`);
+/** `--mission <id>`: another mission's view timed the same way (its own start, nothing pressed); profile-1 otherwise. */
+const MISSION = arg('mission', 'profile-1');
 const SIZE = arg('size', '1920x1080'), [W, H] = SIZE.split('x').map(Number);
 const RUNS = Number(arg('runs', 1)), SECONDS = Number(arg('seconds', 60)), SETTLE = Number(arg('settle', 10));
 const PRESET = arg('preset'), OUT = arg('out', 'dist/profile/profile-1'), FILE = arg('file', 'dist/strikedefendergame-look.html');
