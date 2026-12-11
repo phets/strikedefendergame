@@ -25,6 +25,14 @@ describe('the look build\'s packed files', () => {
     expect(missing("import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m102.glb'], { eager: true })")).toEqual(['packed/vehicles/m102.glb']);
   });
 
+  it('names a file under one of packed/\'s folders written as data (the camp of #603, put after packed/ at run time)', () => {
+    const withFolders = (text: string): string[] => missingPacked({ 'src/render/areaSpecials.ts': text }, has, (dir: string) => (dir === 'packed' ? ['vehicles', 'aircraft', 'landmarks'] : files[dir] ?? []));
+    expect(withFolders("landmarks: { file: 'landmarks/op_alpha.glb', root: 'op_alpha' }")).toEqual(['packed/landmarks/op_alpha.glb']);
+    expect(withFolders("{ file: 'vehicles/t72.glb' }")).toEqual([]);
+    // (A name under no folder of packed/'s, or a path of the code's own, is not packed's.)
+    expect(withFolders("{ file: 'maps/geisa.json', clip: 'clips/boom.glb' }")).toEqual([]);
+  });
+
   it('leaves globs outside packed/ alone', () => {
     expect(missing("import.meta.glob('../../missions/*/chapter.json', { eager: true })")).toEqual([]);
   });
