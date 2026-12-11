@@ -89,7 +89,6 @@ function checkMissionActs(out: Problems, m: Record<string, unknown>, entries: Re
   if (m.acts === undefined) return;
   const acts = checkArray(out, 'acts', m.acts);
   if (!m.front) out.push('acts: only a front mission has acts');
-  if (fieldsOf(m.front)?.reserve !== undefined) out.push('acts: none in a mission with the enemy\'s reserve (a hold is one whole mission)');
   if (acts.length < 2) out.push('acts: two acts or more');
   let before = 0;
   acts.forEach((v, k) => {
@@ -206,7 +205,7 @@ function checkFlankWaves(out: Problems, m: Record<string, unknown>): void {
 
 /** Notes the problems of the enemy's reserve in a mission's front `f` (optional; src/rules/frontReserve.ts
  * ReservePlan): where it parks, the way it faces, its vehicles (one at the least), how many abreast; never in a
- * meeting (the mission's acts are checked with them). */
+ * meeting. In a mission in acts it feeds every act's columns, and the last act's advance wins. */
 function checkReserve(out: Problems, f: Record<string, unknown>): void {
   const r = checkObject(out, 'front.reserve', f.reserve, true);
   if (!r) return;
