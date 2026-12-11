@@ -22,6 +22,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, abs, clamp, cos, float, floor, fract, hash, int, ivec2, max, min, mix, positionWorld, select, sin, smoothstep, step, texture, textureLoad, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
 import { SHEET, acetateSheet } from '../../render/marks/acetate';
+import { GEL } from '../../render/marks/projector';
 
 /** The slide picture's texels a side, and the light picture's. */
 export const SLIDE_PX = 2048;
@@ -35,9 +36,9 @@ const KIND: Record<SlideKind, number> = { none: 0, logo: 1, year: 2, missions: 3
 export const AREAS = 8;
 const SLOTS = 3;
 
-/** The friendly pen's light (the owner, 2026-12-11: friendly is blue): what its ink lets through, and how strongly a
- * hatch stroke and the area's tint hold the rest back. (A local constant until the battle's friendly token lands.) */
-const FRIENDLY_BLUE = { pass: [0.34, 0.56, 1.0], stroke: 0.62, tint: 0.16 } as const;
+/** The friendly pen's light (the owner, 2026-12-11: friendly is blue): what its ink lets through (the battle's own
+ * gel, `GEL.ours`), and how strongly a hatch stroke and the area's tint hold the rest back. */
+const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.62, tint: 0.16 } as const;
 
 /** The light's frame on the table's top: its middle (x, z) and half sizes (x, z), m. */
 export interface Frame { x: number; z: number; hx: number; hz: number }

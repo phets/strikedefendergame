@@ -20,7 +20,7 @@ const W = 1366, H = 768, SH = Math.round(H * 0.22);
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => console.error(`shelfMotionShots: page error: ${e}`));
-  await page.goto(`${file}?mission=free&cash=20000`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${file}?mission=${process.env.SHELF_MISSION ?? 'geisa-south'}&cash=20000`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10 && window.__shelf, null, { timeout: 180000 });
   await page.addStyleTag({ content: 'body > div[style*="11px monospace"] { display: none !important; }' });
   const moments = () => page.evaluate(() => window.__shelf.moments());
@@ -34,17 +34,18 @@ try {
     console.log(`shelfMotionShots: ${prefix}-${name}-*.png`);
   };
   // (The PIG: one bomb, so it comes back empty and reloads on its stand.)
-  for (const id of ['pig', 'heavy']) {
+  for (const id of (process.env.SHELF_BUY ?? '').split(',').filter(Boolean)) {
     if (!(await page.locator('[data-store]:visible').count())) { await page.locator('[data-stand="5"]').dispatchEvent('pointerdown'); await page.waitForTimeout(500); }
     await page.locator(`[data-store="buy-${id}"]`).dispatchEvent('pointerdown');
     await page.waitForTimeout(300);
   }
-  await page.keyboard.press('Escape');
+  // (The store closed if it is open: Escape with nothing open pauses the game.)
+  if (await page.locator('[data-store]:visible').count()) await page.keyboard.press('Escape');
   await page.keyboard.press('BracketRight');
   await page.waitForFunction(() => window.__strike.time() > 45, null, { timeout: 180000 });
   await page.keyboard.press('BracketLeft');
   await page.waitForFunction(() => window.__shelf.moments().every(m => !m.id || m.isOn || m.isGun), null, { timeout: 120000 }).catch(() => undefined);
-  const list = await moments(), air = list.findIndex(m => /^pig/.test(m.id)), gun = list.findIndex(m => /^heavy/.test(m.id));
+  const list = await moments(), air = list.findIndex(m => new RegExp(`^${process.env.SHELF_AIR ?? 'hog'}`).test(m.id)), gun = list.findIndex(m => new RegExp(`^${process.env.SHELF_GUN ?? 'light'}`).test(m.id));
   /** An order ahead of the column's lead: a drag along it, as a player gives one. */
   const order = async () => {
     const line = await page.evaluate(() => { window.__strike.lookAtLead(); return window.__strike.aheadOfLead(); });

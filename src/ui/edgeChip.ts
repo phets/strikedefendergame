@@ -20,9 +20,28 @@ export function setKeepOut(box: Box | null): void { keepOut = box; }
  * (src/ui/waveSign.ts). */
 export function keptOut(): Box | null { return keepOut; }
 
+/** The HUD pieces standing on the screen's bottom edge (the unit shelf), by name: a chip over one stands on its top
+ * instead, never on its labels (the lead, 2026-12-11: "a label must never be covered"). */
+const floors = new Map<string, Box>();
+
+/** Sets the box of HUD piece `name` standing on the screen's bottom edge (null: gone). */
+export function setFloor(name: string, box: Box | null): void { if (box) floors.set(name, box); else floors.delete(name); }
+
+/** Chip place `p` (`inset` px inside the edge) lifted onto the top of any of `list` it would stand over. */
+function overFloors(p: { x: number; y: number }, inset: number, list: Iterable<Box> = floors.values()): { x: number; y: number } {
+  for (const f of list) if (p.x > f.left - inset && p.x < f.right + inset && p.y > f.top - inset) p.y = f.top - inset;
+  return p;
+}
+
 /** The chip's place for a thing at (dx, dy) from the screen's middle (a `w` × `h` screen), `inset` px inside the edge,
- * out of `box` (by default the one set): slid along its edge to the nearer side of the box that stays on the screen. */
+ * out of `box` (by default the one set): slid along its edge to the nearer side of the box that stays on the screen;
+ * lifted onto the top of a HUD piece on the bottom edge (setFloor). */
 export function edgePoint(dx: number, dy: number, w: number, h: number, inset: number, box: Box | null = keepOut): { x: number; y: number } {
+  return overFloors(edgeOf(dx, dy, w, h, inset, box), inset);
+}
+
+/** edgePoint's place before the floors. */
+function edgeOf(dx: number, dy: number, w: number, h: number, inset: number, box: Box | null): { x: number; y: number } {
   const k = Math.min((w / 2 - inset) / Math.max(1e-6, Math.abs(dx)), (h / 2 - inset) / Math.max(1e-6, Math.abs(dy)));
   let x = w / 2 + dx * k, y = h / 2 + dy * k;
   if (box) {

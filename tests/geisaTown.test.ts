@@ -34,7 +34,10 @@ describe('the enemy’s reserve in a mission in acts', () => {
   it('feeds the counter-attack’s columns from the reserve, and the advance wins with the reserve not yet spent', () => {
     const { battle: s, balance: b } = start(), f = b.front!, all = m.front!.reserve!.mix.length;
     expect(left(s)).toBe(all);
-    // (The counter-attack's act begun at once: our line across at the town bridge.)
+    // (The counter-attack's act begun at once: our line across at the made crossing and the town bridge, beside the
+    // bridgehead mission 2 left us east of the B278.)
+    expect(s.front!.line[0]).toBeGreaterThan(f.banks![0]!.far);
+    s.front!.line[1] = f.banks![1]!.far + 1;
     s.front!.line[2] = f.banks![2]!.far + 1;
     stepBattle(s, b);
     expect(s.front!.act).toBe(1);

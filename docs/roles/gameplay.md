@@ -279,6 +279,18 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - SOUTH BRIDGE starts where it leaves us: its strip from y -3580, our line on the L1026 and Geisa's north edge
     (`at` 150-320), its flag (678, -3669); move max 2.6, free 5 for the extra 500 m (two every 20 s won 9:13-9:52,
     left alone lost 2:52-4:37).
+- **The chapter's missions chain on the ground** (2026-12-11): each starts where the one before leaves our line.
+  - SOUTH BRIDGE's win leaves an L: stretches 0-2 (x 50-770) on the Ulster at the south bridge and Geisa's southern
+    end (y about -5300 to -5380), 3-4 still on the L1026 west of the town. With ULSTER's win, all the west bank is ours.
+  - EAST QUARTER starts there: stretches 1-6 on the west bank as before, stretch 0 on ULSTER's bridgehead east of the
+    B278 (`at` 1090, x 1490; mission 2's stretch 3 at 2,700 is the same place). Its `front.crossings` lays ULSTER's
+    made crossing again, so stretch 1 is bridged by it (three ways over: the crossing, the town bridge, the south
+    bridge). The counter-attack's act begins at `across: 3` (the bridgehead counts from the start, so 1 or 2 began it
+    within the first minute or two). The counter column's first shoulder is the bridgehead's: left unanswered it cuts
+    the bridgehead off (the rule that exists).
+  - Its numbers: move max 2.6, free 3.5; reserve 36; the act's later columns 50 and 55 s apart. Rules stand-in, seeds
+    41-45, answering the counter column first: one kill every 20 s won 9:45-15:22, every 25 s 13:20-19:08 (one not won
+    in 22); left alone lost 5:26-9:49. Touchy: one more red tank on a stretch turns several seeds into losses.
 - **The river** (the Geisa campaign plan's G7 and G10; `src/rules/frontRiver.ts`): the area's rivers (`Area.rivers`,
   water.json's lines of kind `river`: the Ulster, not its streams) stop the front's tanks and lines.
   - **The ground:** the river's cells are water (no place, no way); a bridge's cells (a road of the network flagged

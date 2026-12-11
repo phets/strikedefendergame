@@ -6,7 +6,9 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { painted, SEAT, SHELF, standX } from './shelfScene';
+import { painted, SHELF, standX } from './shelfScene';
+import { BED } from './foamBed';
+import { CUT } from './cutOut';
 import { AIM, dustOf, ease, FIRE, flashOf, FLIGHT, flightPose, pose, type Pose } from './shelfMotion';
 import type { Moving } from './unitParts';
 import type { Slot } from './slotShow';
@@ -109,7 +111,7 @@ export function trailFor(s: Slot, k: number, seat: number, now: number): void {
       q.visible = at > 0;
       if (!q.visible) return;
       flightPose(m.flight!, at, TRAIL_POSE);
-      q.position.set(standX(k) + TRAIL_POSE.x, seat + TRAIL_POSE.y, -0.02 + TRAIL_POSE.z);
+      q.position.set(standX(k) + TRAIL_POSE.x, seat + TRAIL_POSE.y, CUT.z + TRAIL_POSE.z);
       q.material.color.set(TRAIL_SMOKE); q.material.opacity = 0.75 * (1 - j / (TRAIL + 2)) * fade; q.scale.setScalar(0.016 + 0.006 * j);
     });
     return;
@@ -151,7 +153,7 @@ export function fireFor(s: Slot, k: number, now: number): void {
     r.visible = dust.thick > 0.01;
     if (!r.visible) return;
     const [from, to] = j === 0 ? FIRE.base : FIRE.shelf, rad = SHELF.base * (from + (to - from) * dust.out);
-    r.position.set(standX(k), (j === 0 ? SEAT.gun : 0) + FIRE.dustY, -0.02);
+    r.position.set(standX(k), (j === 0 ? BED.floor : BED.top) + FIRE.dustY, CUT.z);
     r.scale.setScalar(rad); r.material.opacity = (j === 0 ? 0.85 : 0.6) * dust.thick;
   });
 }

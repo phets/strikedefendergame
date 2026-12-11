@@ -1,7 +1,8 @@
 /* The style "console" (a video game's battle HUD): a 1985 command post. Period electronics: every picture on phosphor
    CRT glass, every number in an LED window, set in dark moulded consoles of brushed metal that are objects: a sloped
-   desk seen from the player's seat, three units hung from the top edge. Green phosphor is ours and ready, amber is
-   attention (picked, waiting, the wave), red is theirs, lost and too dear.
+   desk seen from the player's seat, three units hung from the top edge. Green phosphor is ready, blue is ours
+   (--kit-ours, the projector's friendly blue: src/render/marks/projector.ts GEL.ours), amber is attention (picked,
+   waiting, the wave), red is theirs, lost and too dear.
    This sheet is the battle HUD (flights, stores, funds, wave, clock, pause panel); the screens between missions are
    src/ui/styles/console.outer.css. It sets the tokens it changes (src/ui/styles/kit.css has them all) and its own
    shapes. Cheap on purpose: no backdrop-filter, no filter at all; a glow is one text-shadow; the housings, screens,
@@ -14,7 +15,7 @@
   --con-housing: var(--console-plate-housing) 40 fill / 1.5em stretch; --con-screen: var(--console-plate-screen) 44 fill / 1.9em stretch; --con-screen-off: var(--console-plate-screen-off) 44 fill / 1.9em stretch; --con-window: var(--console-plate-window) 28 fill / 1em stretch;
   --kit-face: "Kit Mono", "Consolas", "Lucida Console", monospace; --kit-weight: 400; --kit-stretch: 100%;
   --kit-pencil: var(--con-silk); --kit-chalk: var(--con-g-core); --kit-chalk-rgb: 53, 245, 138; --kit-soft: var(--con-g-core); --kit-soft-rgb: 53, 245, 138; --kit-cap-ink: var(--con-a-core);
-  --kit-cerise: var(--con-a); --kit-cerise-rgb: 255, 171, 46; --kit-cash: var(--con-g-core); --kit-cash-rgb: 53, 245, 138; --kit-ours: var(--con-g); --kit-ours-rgb: 53, 245, 138; --kit-theirs: var(--con-r);
+  --kit-cerise: var(--con-a); --kit-cerise-rgb: 255, 171, 46; --kit-cash: var(--con-g-core); --kit-cash-rgb: 53, 245, 138; --kit-ours: rgb(var(--kit-ours-rgb)); --kit-ours-rgb: 86, 130, 255; --kit-theirs: var(--con-r);
   --kit-radius: .4em; --kit-radius-s: .3em; --kit-radius-xs: .1em; --kit-pit: #070a08;
   /* No plate of the kit's; the keys are this style's, lit when held down. */
   --kit-plate-frame: none; --kit-plate-solid: none; --kit-plate-glass: none; --kit-plate-struck: none; --kit-plate-tag: none; --kit-plate-acetate: none; --kit-plate-lever: none;

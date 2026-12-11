@@ -74,7 +74,7 @@ function reasonGlyph(layer: MarkLayer, m: MarkStyle, g: Pt, why: RefusedWhy, of?
   } else if (why === 'inSmoke') {
     for (const [dx, dy, r] of [[-0.42, 0.25, 0.42], [0.38, 0.22, 0.45], [0, -0.2, 0.55]] as const) layer.screen.disc({ x: g.x + dx * s, y: g.y + dy * s }, r * s, { rgb: k.smoke, alpha: 0.95, keep: true });
   } else if (why === 'noTarget') {
-    // (In the enemy's class colour, never our green: SAM violet, AAA amber, the owner's of 2026-11-28; as the ghosts draw
+    // (In the enemy's class colour, never our blue: SAM violet, AAA amber, the owner's of 2026-11-28; as the ghosts draw
     // a type: a dark drop, a light rim, then the class's ink.)
     const rgb = !of ? m.enemy.rgb : of.startsWith('sa') ? m.enemy.missile : of.startsWith('zsu') ? m.enemy.gun : m.enemy.rgb, px = REFUSED.glyph.px * 1.15;
     const drawn = !!of && layer.screen.picture({ x: g.x, y: g.y + 1.5 }, of, { px, bold: 2.5, ink: { rgb: '0,0,0', alpha: 0.7, vital: true, keep: true } });

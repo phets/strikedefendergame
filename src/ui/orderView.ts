@@ -71,7 +71,7 @@ export function createOrderView(c: OrderContext, weapon: () => WeaponSpec, input
     const q = on(p);
     if (!q.isVisible) return;
     // (Where the rules say how the weapon would hit it, the ring wears the hit's light, as its bullseye does: green for
-    // a side hit, grey for a front hit, src/ui/bullseyePlate.ts; the call's own green there would read as a side hit.)
+    // a side hit, grey for a front hit, src/ui/bullseyePlate.ts; the call's own blue there would read as a side hit.)
     const hit = c.hitOn?.(p) ?? null;
     targetMarks(layer, v, m, p, alpha, hit === 'side' ? m.enemy.sideHit : hit === 'front' ? m.enemy.frontHit : undefined);
     if (inS !== null) count(layer, q, inS, alpha, name, 'target', { x: 0, y: 1 }, 24);

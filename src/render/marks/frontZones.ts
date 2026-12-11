@@ -8,7 +8,7 @@
  * point (markNode.ts) finds each side's nearest circle's edge, `g` (m outside it; less than 0 inside). Our zone is
  * where `max(gOurs, (gOurs - gTheirs) / 2)` is below 0, theirs likewise: the first term the circles' union, the
  * second the shared border. Each outline is a band just inside its zone's edge, so along the shared border the
- * green and the red line run side by side, as in the sketch. Nothing is drawn over open water or off the map
+ * blue and the red line run side by side, as in the sketch. Nothing is drawn over open water or off the map
  * (`mask`, the land over the marks' box). Where a river crosses the front (src/ui/zoneBanks.ts), a unit's circle is
  * cut at its own bank: its `g` is at least `clip`, how far the point is outside the land its unit's bank covers (its
  * piece of land less the water, and the bridges' decks), read between the banks' cells, so the cut is one smooth
