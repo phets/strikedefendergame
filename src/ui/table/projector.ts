@@ -49,13 +49,8 @@ export interface Projector {
   slideShown(kind: SlideKind, bytes?: Uint8Array): void;
   /** The slide's push (0 off to the right, 1 on its place) and turn, rad. */
   push(at: number, turn: number): void;
-  /** The light's frame now (only a uniform: the lamp stays where `aim` put it). */
+  /** The light's frame now, and the lens's height over the table's top (m). */
   frame(f: Frame): void;
-  /** The lamp stood once, at `lens` (m, the room's frame), straight down, its cone over every frame in `frames` up to
-   * things `upM` over the table's top. (Never moved after: where the lamp casts shadows, three reads the light's picture
-   * through the shadow's own matrices, kept from the last shadow drawn: a lamp moved, they went stale and the slide was
-   * missing from the case's lid.) */
-  aim(lens: THREE.Vector3, frames: readonly Frame[], upM: number): void;
   /** The frame now. */
   readonly now: Frame;
   /** The lens's place, m (the room's frame). */
@@ -152,10 +147,10 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const through = select(onSheet, inked, vec3(1, 1, 1));
     return select(inFrame, light.mul(through), vec3(0, 0, 0));
   });
-  // (Read from the lens where it stands: the lamp never moves, `aim`.)
+  // (The lens stands over its frame's middle: frame().)
   const uvOf = (x: number, y: number, z: number, f: Frame = now): [number, number] => {
-    const l = lamp.position, k = (l.y - topY) / Math.max(l.y - y, 0.05);
-    const sx = l.x + (x - l.x) * k, sz = l.z + (z - l.z) * k;
+    const ly = lamp.position.y, k = (ly - topY) / Math.max(ly - y, 0.05);
+    const sx = f.x + (x - f.x) * k, sz = f.z + (z - f.z) * k;
     return [((sx - f.x) / f.hx) * 0.5 + 0.5, ((sz - f.z) / f.hz) * 0.5 + 0.5];
   };
   return {
@@ -167,12 +162,10 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     frame(f) {
       Object.assign(now, f);
       frameU.value.set(f.x, f.z, f.hx, f.hz);
-    },
-    aim(lens, frames, upM) {
-      lamp.position.copy(lens); lamp.target.position.set(lens.x, topY, lens.z); lamp.target.updateMatrixWorld();
-      const reach = Math.max(...frames.flatMap(f => [[f.x - f.hx, f.z - f.hz], [f.x + f.hx, f.z + f.hz], [f.x - f.hx, f.z + f.hz], [f.x + f.hx, f.z - f.hz]].map(([x, z]) => Math.hypot(x! - lens.x, z! - lens.z))));
-      lamp.angle = Math.atan(reach / Math.max(0.5, lens.y - topY - upM)) + 0.04;
-      lensU.value.copy(lens);
+      // (The lens straight over the frame's middle, high enough that the frame's corners are inside its cone.)
+      lamp.position.set(f.x, lamp.position.y, f.z); lamp.target.position.set(f.x, topY, f.z);
+      lamp.angle = Math.atan(Math.hypot(f.hx, f.hz) / (lamp.position.y - topY - 0.7)) + 0.03;
+      lensU.value.copy(lamp.position);
     },
     fill(u, trace) { fillU.value = u; traceU.value = trace; },
     hover(k) { hoverU.value = k; },
