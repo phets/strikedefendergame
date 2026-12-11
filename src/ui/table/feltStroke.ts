@@ -59,7 +59,7 @@ const DENSEST = 0.012;
 const thinned = (through: number, dens: number): number => Math.max(through, DENSEST) ** dens;
 
 /** How a layer holds its ink: as alpha over clear (`alpha`), or multiplied into white (`white`). */
-export type Held = 'alpha' | 'white';
+type Held = 'alpha' | 'white';
 
 /** The felt laid on canvas `c`'s ink (held as `held`) drawn with a tip `tip` px wide: its density varied as a felt tip
  * lays it; `angle` the way its strokes run (rad) where they are a fill's parallel strokes, else found from the ink. */
