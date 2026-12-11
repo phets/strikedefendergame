@@ -17,7 +17,7 @@ import { canvasOf, newSlide, seeded, sheetBody, SHEET_RECT, type SlidePaint } fr
 const HAND = '"Ink Free", "Segoe Print", "Comic Sans MS", cursive';
 
 /** The black felt tip's light let through, and the faint ink of a locked mission's writing. */
-const BLACK = 'rgba(14,14,18,0.97)', FAINT = 'rgba(24,24,30,0.4)';
+const BLACK = 'rgba(2,2,3,1)', FAINT = 'rgba(24,24,30,0.42)';
 
 /** The grid the areas grow over (cells across the map's slide width), and each line's crossing cost by kind (a cell a
  * line runs through costs 1 + this). */
@@ -95,44 +95,55 @@ export function paintMissionSlide(i: SlideInput): MissionSlide {
   // ink beside it on the second layer).
   g.save(); g.globalCompositeOperation = 'multiply'; g2.save(); g2.globalCompositeOperation = 'multiply';
   // (A felt tip's line, some 4 px on the slide whatever the grid's cell.)
-  const tip = Math.max(7, cw * 1.6);
+  const tip = Math.max(11, cw * 2.4);
   for (let j = 0; j < gh; j++) for (let c = 0; c < gw; c++) {
     const edge = c === 0 || j === 0 || c === gw - 1 || j === gh - 1;
     if (!edge && !isBorder(ids, gw, gh, c, j)) continue;
     const x = px0 + (c + 1) * cw + (rnd() - 0.5) * 0.8, y = py0 + (j + 1) * ch + (rnd() - 0.5) * 0.8;
     // (The pen's pressure: a slow swell along the line.)
     const p = 0.74 + 0.26 * (0.5 + 0.5 * Math.sin(c * 0.071 + j * 0.053) * Math.sin(c * 0.023 - j * 0.031 + 1.3));
-    g.fillStyle = `rgba(14,14,18,${0.92 * p})`; g.beginPath(); g.arc(x, y, tip * 0.62, 0, Math.PI * 2); g.fill();
-    g2.fillStyle = 'rgba(14,14,18,0.62)'; g2.beginPath(); g2.arc(x, y, tip * 1.3, 0, Math.PI * 2); g2.fill();
+    g.fillStyle = `rgba(3,3,4,${0.96 * p})`; g.beginPath(); g.arc(x, y, tip * 0.6, 0, Math.PI * 2); g.fill();
+    g2.fillStyle = 'rgba(2,2,3,1)'; g2.beginPath(); g2.arc(x, y, tip * 1.6, 0, Math.PI * 2); g2.fill();
   }
   g.restore(); g2.restore();
   // The writing: each mission's number circled, its name, its stars' outlines; a locked one faint, crossed through.
   const labels: [number, number][] = [];
-  const size = n * 0.033;
+  const size = n * 0.06;
   i.missions.forEach((t, k) => {
     if (k >= AREAS) return;
     const mid = areaMiddle(ids, gw, k), site = i.sites[k]!;
     const mu = u0 + ((mid.i + 0.5) / gw) * (u1 - u0), mv = v0 + ((mid.j + 0.5) / gh) * (v1 - v0);
-    // (In its area's middle, a little toward the mission's place, kept off the map's edge.)
-    const lu = Math.min(u1 - (u1 - u0) * 0.2, Math.max(u0 + (u1 - u0) * 0.06, site[0] * 0.2 + mu * 0.8)), lv = Math.min(v1 - (v1 - v0) * 0.14, Math.max(v0 + (v1 - v0) * 0.1, site[1] * 0.2 + mv * 0.8));
+    // (In its area's middle, a little toward the mission's place, kept off the map's edge; the whole writing, the
+    // circled number to the name's end, kept on the map, a two-word name on two lines when one is too long, and the
+    // pen smaller only when even that is.)
+    const name = t.name.toUpperCase(), words = name.split(' ');
+    const want = site[0] * 0.2 + mu * 0.8, room = (u1 - (u1 - u0) * 0.02 - Math.max(u0 + (u1 - u0) * 0.06, want - (u1 - u0) * 0.05)) * n;
+    g.font = `bold ${Math.round(size)}px ${HAND}`;
+    const widthOf = (ls: readonly string[]) => Math.max(...ls.map(l => g.measureText(l).width)) * 1.04 + size * 0.82;
+    let lines = [name];
+    if (widthOf(lines) > room && words.length > 1) { const h = Math.ceil(words.length / 2); lines = [words.slice(0, h).join(' '), words.slice(h).join(' ')]; }
+    const pen = size * Math.min(1, room / widthOf(lines)), wide = (widthOf(lines) * pen) / size / n;
+    const lu = Math.max(u0 + (pen * 0.75) / n, Math.min(u1 - wide - (u1 - u0) * 0.02, want));
+    const lv = Math.min(v1 - (v1 - v0) * 0.14 - (lines.length - 1) * pen / n, Math.max(v0 + (v1 - v0) * 0.1, site[1] * 0.2 + mv * 0.8));
     labels.push([lu, lv]);
     const x = lu * n, y = lv * n, ink = t.isOpen ? BLACK : FAINT;
     g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = g.strokeStyle = ink; g.textBaseline = 'middle'; g.lineCap = 'round';
-    g.font = `${Math.round(size * 1.1)}px ${HAND}`; g.textAlign = 'center';
+    g.font = `bold ${Math.round(pen * 1.1)}px ${HAND}`; g.textAlign = 'center';
     g.fillText(`${t.n}`, x, y);
-    g.lineWidth = size * 0.075; g.beginPath(); g.ellipse(x + size * 0.03, y + size * 0.04, size * 0.62, size * 0.66, 0.2, 0.35, Math.PI * 2 + 0.15); g.stroke();
-    g.font = `${Math.round(size)}px ${HAND}`; g.textAlign = 'left';
-    const name = t.name.toUpperCase();
-    g.fillText(name, x + size * 0.82, y - size * 0.06);
-    const sy = y + size * 0.98;
+    g.lineWidth = pen * 0.11; g.beginPath(); g.ellipse(x + pen * 0.03, y + pen * 0.04, pen * 0.62, pen * 0.66, 0.2, 0.35, Math.PI * 2 + 0.15); g.stroke();
+    g.font = `bold ${Math.round(pen)}px ${HAND}`; g.textAlign = 'left';
+    // (Bold felt tip: the letters gone over once more.)
+    g.lineWidth = pen * 0.05; g.lineJoin = 'round';
+    lines.forEach((l, q) => { const ly = y - pen * 0.06 + q * pen * 0.95; g.fillText(l, x + pen * 0.82, ly); g.strokeText(l, x + pen * 0.82, ly); });
+    const sy = y + pen * 0.98 + (lines.length - 1) * pen * 0.95;
     t.stars.forEach((_, q) => {
-      const sx = x + size * 0.95 + q * size * 0.82;
-      g.lineWidth = size * 0.055; starPath(g, sx, sy, size * 0.33); g.stroke();
-      markStar(s, sx, sy, size * 0.33, k, q + 1);
+      const sx = x + pen * 0.95 + q * pen * 0.82;
+      g.lineWidth = pen * 0.08; starPath(g, sx, sy, pen * 0.33); g.stroke();
+      markStar(s, sx, sy, pen * 0.33, k, q + 1);
     });
     if (!t.isOpen) {
-      const len = g.measureText(name).width + size * 1.4;
-      g.lineWidth = size * 0.07; g.beginPath(); g.moveTo(x - size * 0.6, y + size * 0.45); g.lineTo(x - size * 0.6 + len, y - size * 0.35); g.stroke();
+      const len = g.measureText(lines[0]!).width + pen * 1.4;
+      g.lineWidth = pen * 0.07; g.beginPath(); g.moveTo(x - pen * 0.6, y + pen * 0.45); g.lineTo(x - pen * 0.6 + len, y - pen * 0.35); g.stroke();
     }
     g.restore();
   });
@@ -155,5 +166,5 @@ function markStar(s: SlidePaint, x: number, y: number, r: number, k: number, slo
     if (d[(j * w + i) * 4 + 3]! > 100 && sx >= 0 && sy >= 0 && sx < n && sy < n) s.code[sy * n + sx] = code;
   }
   const b = s.third.getContext('2d')!;
-  b.save(); b.globalCompositeOperation = 'multiply'; b.fillStyle = 'rgba(24,24,30,0.86)'; starPath(b, x, y, r); b.fill(); b.restore();
+  b.save(); b.globalCompositeOperation = 'multiply'; b.fillStyle = 'rgba(2,2,3,1)'; starPath(b, x, y, r); b.fill(); b.restore();
 }

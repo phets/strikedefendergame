@@ -112,11 +112,16 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     panelOff: () => gfx.off(),
     /** Draws again from its first frame: the renderer set for the table, the screen shown, the frames running; the far
      * tables built behind it. */
-    async draw() {
-      if (Number.isNaN(startMs)) startMs = performance.now();
+    async draw(primes: readonly (readonly [number, number, boolean])[] = []) {
       p.rd.choose(gfx.on());
       p.rd.take(); fit();
       p.root.style.display = '';
+      // (The opening's later beats drawn once each first, behind the olive screen, on the opening's held clock: the
+      // case's first frame on the screen, dropped and open, cost 117 ms in its drop when it came there first; its
+      // pipelines warmed off the screen were not enough.)
+      for (const [t, share, isDone] of primes) { p.opening.hold(t, share, isDone); await frame(); }
+      if (primes.length) { p.opening.hold(null); await gpuIdle(p.rd.renderer); }
+      if (Number.isNaN(startMs)) startMs = performance.now();
       st.isDrawing = true;
       await frame();
       requestAnimationFrame(loop);

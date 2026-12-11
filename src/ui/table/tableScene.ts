@@ -213,8 +213,11 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const shelf = new Map<string, Tray>();
   for (const [k, o] of offers.entries()) {
     await waitNextFrame();
-    const q = L.pockets[k]!, id = STAND_MODEL_OF[o.id], model = id ? await deskModel(id, Math.min(q.w, q.d) * 0.84).catch(() => null) : null;
+    const q = L.pockets[k]!, id = STAND_MODEL_OF[o.id], model = id ? await deskModel(id, 1).catch(() => null) : null;
     if (model) {
+      // (About three quarters of its cut-out's length, nose to tail, kept inside the cut-out's width.)
+      const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+      model.scale.setScalar(Math.min((q.d * 0.75) / Math.max(size.z, 1e-3), (q.w * 0.92) / Math.max(size.x, 1e-3)));
       // (Lying in its cut-out, nose up the table; shown once owned.)
       model.position.set(q.x, TABLE.top + L.foamY - 0.05, q.z); model.rotation.y = Math.PI;
       model.traverse(o3 => { if ((o3 as THREE.Mesh).isMesh) o3.castShadow = o3.receiveShadow = true; });

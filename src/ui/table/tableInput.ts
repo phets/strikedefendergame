@@ -51,13 +51,16 @@ export function createTableInput(p: TableParts) {
     st.controls.pick(picked);
   };
   /** The mission whose area lies under the screen point (x, y) px (null: none, or no slide yet). */
+  const worldAt = new THREE.Vector3(), worldScale = new THREE.Vector3();
   const areaAt = (x: number, y: number): string | null => {
     const scene = st.scene, room = st.room, slide = scene?.slide;
     if (!scene || !room || !slide) return null;
     ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     // (The map's plane at its mean height: the relief stands low, the slide's areas are broad.)
-    const mapY = scene.table.position.y + scene.relief.top * scene.table.scale.y * 0.4;
+    // (In the room's frame: the map stands in the case's base, its own place the base's.)
+    scene.table.updateWorldMatrix(true, false);
+    const at = scene.table.getWorldPosition(worldAt), mapY = at.y + scene.relief.top * scene.table.getWorldScale(worldScale).y * 0.4;
     plane.set(new THREE.Vector3(0, 1, 0), -mapY);
     if (!ray.ray.intersectPlane(plane, hit)) return null;
     const [u, v] = room.projector.uvOf(hit.x, hit.y, hit.z, room.frames.chooser), k = slide.areaAt(u, v);

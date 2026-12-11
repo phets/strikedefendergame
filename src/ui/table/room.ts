@@ -92,13 +92,16 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   scene.add(zarges.group);
   await stencilFaceIn(sairaStencil);
   await waitNextFrame();
-  const logo = slideBytes(paintLogoSlide([0.5, 0.5], 0.44), true);
+  // (The logo about 40 % of the light's width, as the approved mock-up.)
+  const logo = slideBytes(paintLogoSlide([0.5, 0.5], 0.78), true);
   projector.slideShown('logo', logo);
   await waitNextFrame();
   // (The year's place on the slide: where the shut lid's middle line lands in the opening's light.)
   const lidTop = TABLE.top + ZARGES.baseH + ZARGES.lidH, [yu, yv] = projector.uvOf(0, lidTop, L.baseZ + ZARGES.d * YEAR.z, frames.title);
   const [au] = projector.uvOf(-ZARGES.w * YEAR.w / 2, lidTop, L.baseZ, frames.title), [bu] = projector.uvOf(ZARGES.w * YEAR.w / 2, lidTop, L.baseZ, frames.title);
   const year = slideBytes(paintYearSlide([yu, yv], bu - au), false);
+  // (The year's layer written now, sent with the room's textures behind the olive screen; the logo's back on.)
+  projector.slideShown('year', year); projector.slideShown('logo', logo);
   return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, logo, year });
 }
 
@@ -111,8 +114,7 @@ const frameBetween = (a: Frame, b: Frame, u: number): Frame => ({ x: a.x + (b.x 
 /** The room's moves over `scene` and its parts `p`. */
 function roomOf(scene: THREE.Scene, p: Parts): Room {
   let on: SlideKind = 'logo', table: TableScene | null = null, zoom = -1, missionBytes: Uint8Array | null = null;
-  /** Whether the logo slide has been on: once it is off again, the year's is put on the stage while the light is bare
-   * (its upload a still moment, not the case's drop). */
+  /** Whether the logo slide has been on: once it is off again, the year's is put on the stage. */
   let hasLogoShown = false;
   /** Slide `kind` put on the stage (its picture written and taken up once). */
   const put = (kind: SlideKind) => {
@@ -127,6 +129,8 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
     place(t) {
       table = t; missionBytes = t.slide?.bytes ?? null;
       p.zarges.lidInner.add(t.lidPart); p.zarges.baseInner.add(t.basePart);
+      // (Its layer sent now, while the case is shut or the olive screen up: not as the slide goes on.)
+      if (missionBytes) { p.projector.slideShown('missions', missionBytes); p.projector.slideShown(on); }
       if (on === 'missions') { on = 'none'; put('missions'); }
     },
     unplace() {

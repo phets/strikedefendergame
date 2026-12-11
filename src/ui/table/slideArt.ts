@@ -26,7 +26,7 @@ const STENCIL_FACE = 'saira-stencil';
 const PASS = { clear: 222, body: 209, bright: 246, dark: 128 } as const;
 
 /** The felt tips' light let through (RGB 0-255, over the clear's 222): STABILO OHPen red, black. */
-const PEN = { red: [214, 46, 40], black: [26, 26, 30] } as const;
+const PEN = { red: [124, 2, 2], black: [3, 3, 4] } as const;
 
 /** A seeded random draw (the same slide every page). */
 export function seeded(seed: number): () => number {
@@ -188,11 +188,13 @@ function tracedOutline(g: CanvasRenderingContext2D, m: HTMLCanvasElement, ink: I
 function filledByHand(g: CanvasRenderingContext2D, m: HTMLCanvasElement, ink: Ink, tip: number, seed: number, share = 1): void {
   const w = m.width, h = m.height, rnd = seeded(seed), c = canvasOf(w, h), cg = ctxOf(c);
   cg.fillStyle = '#fff'; cg.fillRect(0, 0, w, h);
+  // (Felt tip on acetate is nearly opaque: a dense coat, the strokes over it only its small unevenness.)
+  if (share >= 1) { cg.fillStyle = `rgba(${ink.rgb.join(',')},${ink.alpha})`; cg.fillRect(0, 0, w, h); }
   cg.globalCompositeOperation = 'multiply'; cg.lineCap = 'round';
   // (The strokes at about 62 degrees, a felt tip's width apart give or take, straight.)
   const slant = h * 0.53, end = -slant + (w + slant) * share;
-  for (let x = -slant; x < end; x += tip * (0.62 + rnd() * 0.42)) {
-    const a = ink.alpha * (0.5 + rnd() * 0.42), jitter = (rnd() - 0.5) * tip * 0.6;
+  for (let x = -slant; x < end; x += tip * (0.45 + rnd() * 0.3)) {
+    const a = share >= 1 ? 0.05 + rnd() * 0.1 : ink.alpha * (0.28 + rnd() * 0.3), jitter = (rnd() - 0.5) * tip * 0.6;
     cg.strokeStyle = `rgba(${ink.rgb.join(',')},${a})`; cg.lineWidth = tip * (0.92 + rnd() * 0.2);
     cg.beginPath(); cg.moveTo(x + jitter, h + tip); cg.lineTo(x + slant + jitter, -tip); cg.stroke();
   }
@@ -225,10 +227,10 @@ export function paintLogoSlide(at: readonly [number, number] = [0.5, 0.5], size 
   const g = ctxOf(s.ink), x = Math.round(at[0] * SLIDE_PX - lw / 2), y = Math.round(at[1] * SLIDE_PX - lh / 2);
   const layer = canvasOf(lw, lh), lg = ctxOf(layer);
   lg.fillStyle = '#fff'; lg.fillRect(0, 0, lw, lh);
-  filledByHand(lg, masks.fez, { rgb: PEN.red, alpha: 0.6 }, tip * 1.15, 3);
-  tracedOutline(lg, masks.fez, { rgb: PEN.red, alpha: 0.8 }, tip * 0.75, 5);
-  filledByHand(lg, masks.words, { rgb: PEN.black, alpha: 0.72 }, tip * 1.15, 9);
-  tracedOutline(lg, masks.words, { rgb: PEN.black, alpha: 0.9 }, tip * 0.75, 11);
+  filledByHand(lg, masks.fez, { rgb: PEN.red, alpha: 0.95 }, tip * 1.15, 3);
+  tracedOutline(lg, masks.fez, { rgb: PEN.red, alpha: 1 }, tip * 0.75, 5);
+  filledByHand(lg, masks.words, { rgb: PEN.black, alpha: 0.97 }, tip * 1.15, 9);
+  tracedOutline(lg, masks.words, { rgb: PEN.black, alpha: 1 }, tip * 0.75, 11);
   g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(layer, x, y); g.restore();
   return s;
 }
@@ -253,7 +255,7 @@ export function paintYearSlide(at: readonly [number, number], width: number): Sl
   // (The fill, on the second ink: shown where the fill has reached.)
   const fill = canvasOf(yw, yh), fg = ctxOf(fill);
   fg.fillStyle = '#fff'; fg.fillRect(0, 0, yw, yh);
-  filledByHand(fg, m, { rgb: PEN.black, alpha: 0.78 }, tip * 1.2, 23);
+  filledByHand(fg, m, { rgb: PEN.black, alpha: 0.97 }, tip * 1.2, 23);
   const g2 = ctxOf(s.second);
   g2.save(); g2.globalCompositeOperation = 'multiply'; g2.drawImage(fill, x0, y0); g2.restore();
   // (Each point of the digits' openings and a felt tip round them: its order. Digit k by its own span across; down its

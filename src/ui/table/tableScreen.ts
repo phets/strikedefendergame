@@ -81,7 +81,8 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   openingStep('table');
   if (openingOff) { p.opening.opened(); void load(p); }
   Object.assign(hook, hookCalls(p), hookMeasures(p));
-  await p.frames.draw();
+  // (The case dropped with the year's slide on, then open, each drawn once under the olive screen.)
+  await p.frames.draw(openingOff ? [] : [[4.7, 0, false], [6, 0, false], [12, 1, true]]);
   shown(p, startedAtMs);
   const screen = screenOf(p);
   Object.assign(hook, hookTrips(p, screen));

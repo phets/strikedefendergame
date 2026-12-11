@@ -38,7 +38,7 @@ const SLOTS = 3;
 
 /** The friendly pen's light (the owner, 2026-12-11: friendly is blue): what its ink lets through (the battle's own
  * gel, `GEL.ours`), and how strongly a hatch stroke and the area's tint hold the rest back. */
-const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.62, tint: 0.16 } as const;
+const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.82, tint: 0.4 } as const;
 
 /** The light's frame on the table's top: its middle (x, z) and half sizes (x, z), m. */
 export interface Frame { x: number; z: number; hx: number; hz: number }
@@ -98,8 +98,11 @@ function paintLight(): HTMLCanvasElement {
 export function createProjector(lamp: THREE.SpotLight, topY: number): Projector {
   const lightTex = new THREE.CanvasTexture(paintLight());
   lightTex.colorSpace = THREE.SRGBColorSpace; lightTex.generateMipmaps = true; lightTex.minFilter = THREE.LinearMipmapLinearFilter;
-  const slideData = new Uint8Array(SLIDE_PX * SLIDE_PX * 4).fill(255);
-  const slideTex = new THREE.DataTexture(slideData, SLIDE_PX, SLIDE_PX, THREE.RGBAFormat);
+  // (The three slides one array, a layer each (logo, year, missions), all sent behind the olive screen: the year's
+  // 16 MB written as the logo went off took the case's drop a 167 ms frame. A switch is only the layer read.)
+  const LAYER = SLIDE_PX * SLIDE_PX * 4, slideData = new Uint8Array(LAYER * 3).fill(255), sent: (Uint8Array | null)[] = [null, null, null];
+  const slideTex = new THREE.DataArrayTexture(slideData, SLIDE_PX, SLIDE_PX, 3);
+  slideTex.format = THREE.RGBAFormat;
   // (No mip chain: a slide swapped in later kept the first slide's mips, and its ink never showed where the light was
   // read minified. Projected about a texel a pixel, the base level alone reads well.)
   slideTex.generateMipmaps = false; slideTex.minFilter = THREE.LinearFilter; slideTex.magFilter = THREE.LinearFilter; slideTex.needsUpdate = true;
@@ -123,9 +126,10 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const d = uv.sub(vec2(float(1.12).mul(float(1).sub(pushU)).add(0.5), 0.5)), c = cos(turnU), s = sin(turnU);
     const su = vec2(d.x.mul(c).sub(d.y.mul(s)), d.x.mul(s).add(d.y.mul(c))).add(0.5);
     const onSheet = su.x.greaterThan(0).and(su.x.lessThan(1)).and(su.y.greaterThan(0)).and(su.y.lessThan(1)).and(kindU.greaterThan(0.5));
-    const ink = texture(slideTex, su);
+    const layer = int(clamp(kindU.sub(1), 0, 2));
+    const ink = texture(slideTex, su).depth(layer);
     const texel = ivec2(clamp(su.mul(SLIDE_PX), 0, SLIDE_PX - 1));
-    const code = textureLoad(slideTex, texel).a.mul(255).add(0.5).floor();
+    const code = textureLoad(slideTex, texel).depth(layer).a.mul(255).add(0.5).floor();
     // (The year: the fill's ink where its order is under the fill shown.)
     const isYear = step(1.5, kindU).mul(step(kindU, 2.5)), isMissions = step(2.5, kindU);
     const order = code.sub(1).div(254), filled = isYear.mul(step(0.5, code)).mul(step(order, fillU));
@@ -133,16 +137,16 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const traced = float(1).sub(isYear.mul(step(0.5, code)).mul(float(1).sub(step(order, traceU))));
     // (The missions: the pixel's area and star slot.)
     const area = floor(code.div(16)).sub(1), slot = code.sub(floor(code.div(16)).mul(16));
-    const near = (dx: number, dy: number) => floor(textureLoad(slideTex, ivec2(clamp(su.mul(SLIDE_PX).add(vec2(dx, dy)), 0, SLIDE_PX - 1))).a.mul(255).add(0.5).div(16)).sub(1);
+    const near = (dx: number, dy: number) => floor(textureLoad(slideTex, ivec2(clamp(su.mul(SLIDE_PX).add(vec2(dx, dy)), 0, SLIDE_PX - 1))).depth(layer).a.mul(255).add(0.5).div(16)).sub(1);
     const isHovered = (a: ReturnType<typeof near>) => step(abs(a.sub(hoverU)), 0.5);
-    const byHover = max(max(isHovered(area), isHovered(near(5, 0))), max(max(isHovered(near(-5, 0)), isHovered(near(0, 5))), isHovered(near(0, -5)))).mul(step(-0.5, hoverU)).mul(isMissions);
+    const byHover = max(max(isHovered(area), isHovered(near(18, 0))), max(max(isHovered(near(-18, 0)), isHovered(near(0, 18))), isHovered(near(0, -18)))).mul(step(-0.5, hoverU)).mul(isMissions);
     const starAt = int(clamp(area.mul(SLOTS).add(slot).sub(1), 0, AREAS * SLOTS - 1));
     const starOn = isMissions.mul(step(0.5, slot)).mul(step(-0.5, area)).mul(stars.element(starAt) as unknown as THREE.Node<'float'>);
     // (The hatching: quick diagonal felt-tip strokes, each its own width and pressure, laid left to right.)
     const across = su.x.mul(0.866).add(su.y.mul(0.5)).mul(150), n = floor(across), r = hash(n.add(17.3));
-    const stroke = smoothstep(0.08, 0.2, fract(across)).mul(smoothstep(0.92, float(0.72).sub(r.mul(0.25)), fract(across)));
+    const stroke = smoothstep(0.02, 0.12, fract(across)).mul(smoothstep(0.98, float(0.86).sub(r.mul(0.2)), fract(across)));
     const pressure = float(0.72).add(r.mul(0.28)).mul(float(0.85).add(sin(su.y.mul(37).add(r.mul(40))).mul(0.15)));
-    const strokes = stroke.mul(pressure).mul(step(n.div(150 * 1.366), laidU));
+    const strokes = stroke.mul(pressure).mul(step(n.div(150 * 1.366), laidU)).min(1);
     const inHatched = isMissions.mul(step(abs(area.sub(hatchU)), 0.5)).mul(step(-0.5, hatchU));
     const inWiped = isMissions.mul(step(abs(area.sub(wipedU)), 0.5)).mul(step(-0.5, wipedU)).mul(leftU);
     const blue = vec3(...FRIENDLY_BLUE.pass);
@@ -167,9 +171,14 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     now, lens: lamp.position,
     // (Only round the digits, where the slide's codes are: the sheet's own faint body not doubled over the lid.)
     yearInk: () => { const n = slideNodes(); return select(n.inFrame.and(n.isYear.greaterThan(0.5)).and(n.code.greaterThan(0.5)), n.through, vec3(1, 1, 1)); },
-    // (The bytes copied into the texture's own array: an array swapped in was not always the one uploaded, and the
-    // year's slide never showed.)
-    slideShown(kind, bytes) { kindU.value = KIND[kind]; if (bytes) { slideData.set(bytes); slideTex.needsUpdate = true; } },
+    // (The bytes copied into the texture's own array, into the kind's layer; sent again only when they are new.)
+    slideShown(kind, bytes) {
+      kindU.value = KIND[kind];
+      const at = KIND[kind] - 1;
+      if (!bytes || at < 0 || sent[at] === bytes) return;
+      sent[at] = bytes; slideData.set(bytes, at * LAYER);
+      slideTex.addLayerUpdate(at); slideTex.needsUpdate = true;
+    },
     push(at, turn) { pushU.value = at; turnU.value = turn; },
     frame(f) {
       Object.assign(now, f);
