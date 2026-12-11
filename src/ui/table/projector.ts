@@ -150,7 +150,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     // (On the logo's slide the ink is coloured: all three channels.)
     const inked = select(kindU.lessThan(1.5), ink.rgb, vec3(pass)).mul(mix(vec3(1, 1, 1), blue, hatchShare));
     const through = select(onSheet, inked, vec3(1, 1, 1));
-    return { inFrame, light, through, isYear };
+    return { inFrame, light, through, isYear, code };
   };
   (lamp as unknown as { colorNode: unknown }).colorNode = Fn(() => {
     const n = slideNodes();
@@ -164,7 +164,8 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
   };
   return {
     now, lens: lamp.position,
-    yearInk: () => { const n = slideNodes(); return select(n.inFrame.and(n.isYear.greaterThan(0.5)), n.through, vec3(1, 1, 1)); },
+    // (Only round the digits, where the slide's codes are: the sheet's own faint body not doubled over the lid.)
+    yearInk: () => { const n = slideNodes(); return select(n.inFrame.and(n.isYear.greaterThan(0.5)).and(n.code.greaterThan(0.5)), n.through, vec3(1, 1, 1)); },
     // (The bytes copied into the texture's own array: an array swapped in was not always the one uploaded, and the
     // year's slide never showed.)
     slideShown(kind, bytes) { kindU.value = KIND[kind]; if (bytes) { slideData.set(bytes); slideTex.needsUpdate = true; } },
