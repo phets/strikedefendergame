@@ -220,5 +220,5 @@ Image.fromarray(((nrm * 0.5 + 0.5) * 255).astype(np.uint8)).save(os.path.join(OU
 Image.fromarray((np.stack([np.clip(occ * cav, 0, 1), rough, metal], -1) * 255).astype(np.uint8)).save(os.path.join(OUT, "camp_orm.png"))
 json.dump({"about": "Observation Post Alpha's atlas (a video game asset): rect [x, y, width, height] in texels from the top-left; uv [u0, v0, u1, v1] as glTF reads it; metres: what the region covers.",
            "size": N, "regions": {k: {"rect": r, "uv": [r[0] / N, r[1] / N, (r[0] + r[2]) / N, (r[1] + r[3]) / N], "metres": m} for k, (r, m) in R.items()}},
-          open(os.path.join(OUT, "camp_atlas.json"), "w", encoding="utf-8"), indent=1)
+          open(os.path.join(OUT, "camp_atlas.json"), "w", encoding="utf-8", newline="\n"), indent=1)
 print("painted", len(R), "regions")

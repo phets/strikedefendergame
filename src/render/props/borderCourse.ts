@@ -27,8 +27,8 @@ const STRIP = { earth: [0.5, 0.45, 0.36], furrow: [0.37, 0.32, 0.25], spacing: 0
 
 /** The border's cleared ground through the woods (in 1985 the strip was cut clear of trees): a lane along the control
  * strip's middle as wide as this, m, which the woods' road clearing (roadClear.ts) keeps free of trees with its margin:
- * from the line's side of the fence to past the patrol road. */
-const CLEARED = 24;
+ * from about 20 m on the line's side of the fence to past the patrol road. */
+const CLEARED = 40;
 
 /** The course's cleared lane as the woods' road clearing takes a road: its points and width, m. */
 export function borderClearing(course: BorderCourse): { pts: readonly (readonly [number, number])[]; width: number } {
