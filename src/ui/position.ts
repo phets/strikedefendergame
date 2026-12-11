@@ -92,7 +92,7 @@ function reticleSvg(m: MarkStyle, c: PositionContext, s: PositionState, centre: 
   const x = centre.x, y = centre.y, top = y - 58;
   svg += strokeShape(m, `path d="M${x - 6},${y}h12M${x},${y - 4}v8"`, { rgb, width: 2 })
     + strokeLine(m, { x, y: y - 6 }, { x, y: top }, { rgb, width: 1.6, dash: '5 4' })
-    + strokeShape(m, `rect x="${x - 22}" y="${top - 32}" width="44" height="32" rx="3"`, { rgb, width: 2.4, fill: inkRgba('0,26,10', 0.62) })
+    + strokeShape(m, `rect x="${x - 22}" y="${top - 32}" width="44" height="32" rx="3"`, { rgb, width: 2.4, fill: inkRgba('0,12,30', 0.62) })
     + strokeShape(m, `path d="M${x - 8},${top - 6}v-21l17,5.5l-17,5.5"`, { rgb, width: 2.4, fill: inkRgba(rgb, 0.7), join: true })
     + strokeShape(m, `path d="M${x - 28},${top - 31}v-6h7M${x + 28},${top - 31}v-6h-7M${x - 28},${top - 1}v6h7M${x + 28},${top - 1}v6h-7"`, { rgb, width: 1.4 });
   return `<g opacity="${a.toFixed(2)}">${svg}</g>`;

@@ -12,8 +12,12 @@ import { listenOrders, type OrderContext } from '../src/ui/order';
 import { positionSvg } from '../src/ui/position';
 import { STYLES } from '../src/ui/style';
 import { PHOSPHOR } from '../src/ui/styles/console';
+import { GEL_OURS_INK } from '../src/render/marks/projector';
 import { threatSvg } from '../src/ui/threat';
 import { markRecorder, middleOf, numbersOf, settled, type Drawn } from './support/markRecorder';
+
+/** Ours in the console's marks (src/ui/styles/console.ts OURS: the projector's gel, lifted). */
+const oursInk = (): string => MARKS.console!.position.calm;
 
 // A video game's interface: the marks drawn over the 3D scene take their whole look from one table a style
 // (src/ui/marks.ts). The page is stood in for by a root element with the style's name.
@@ -74,7 +78,19 @@ describe('the marks over the scene', () => {
     const token = (name: string) => { const hex = sheet.match(new RegExp(`--con-${name}:\\s*#([0-9a-f]{6})`))![1]!; return [0, 2, 4].map(k => parseInt(hex.slice(k, k + 2), 16)).join(','); };
     expect(PHOSPHOR).toEqual({ green: token('g'), greenCore: token('g-core'), amber: token('a'), amberCore: token('a-core'), red: token('r'), redCore: token('r-core') });
     const c = MARKS.console!;
-    expect([c.call.rgb, c.position.calm, c.pass.rgb, c.count.rgb, c.warn.rgb, c.enemy.rgb]).toEqual([PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.amber, PHOSPHOR.amber, PHOSPHOR.red]);
+    expect([c.call.rgb, c.position.calm, c.pass.rgb, c.count.rgb, c.warn.rgb, c.enemy.rgb]).toEqual([oursInk(), oursInk(), oursInk(), PHOSPHOR.amber, PHOSPHOR.amber, PHOSPHOR.red]);
+  });
+  it('wear our friendly blue, the projector’s, on every mark of ours and in the sheet (the owner, 2026-12-11)', () => {
+    const c = MARKS.console!, [r, g, b] = GEL_OURS_INK.split(',').map(Number) as [number, number, number];
+    // (Blue: its blue the most, its red the least, so it reads as a 1985 map's friendly blue and never as the green of "good".)
+    expect(b).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(r);
+    // (The console's marks: the gel lifted a little toward white, each channel between the gel's and white.)
+    oursInk().split(',').map(Number).forEach((v, k) => { expect(v).toBeGreaterThanOrEqual([r, g, b][k]!); expect(v).toBeLessThanOrEqual(255); });
+    expect(oursInk()).not.toBe(GEL_OURS_INK);
+    for (const ours of [c.call.rgb, c.position.calm, c.position.rim, c.position.flag, c.pass.rgb, c.air.headEdge, c.chip.arc, c.chip.plane]) expect(ours).toBe(oursInk());
+    const sheet = readFileSync('src/ui/styles/console.css', 'utf8');
+    expect(sheet.match(/--kit-ours-rgb:\s*([\d, ]+);/)![1]!.replace(/\s/g, '')).toBe(oursInk());
   });
   it('draw the console position’s ring at every distance, subtly: a faint tint, a thin rim, its quarters lit by the hold left', () => {
     wear('console');
@@ -85,21 +101,21 @@ describe('the marks over the scene', () => {
     // The tint: the ring's colour at the table's strength, 6 % at most; nothing dark is laid over the ground.
     expect(p.fill).toBeGreaterThan(0);
     expect(p.fill).toBeLessThanOrEqual(0.06);
-    expect(far).toContain(`fill="${tintRgba(MARKS.console!, PHOSPHOR.green, p.fill)}"`);
+    expect(far).toContain(`fill="${tintRgba(MARKS.console!, oursInk(), p.fill)}"`);
     // (Under the glow a flat fill is laid three times, so it is drawn fainter and seen as the table says; with no glow, as it is.)
     expect(1 - (1 - faintAlpha(MARKS.console!, 0.06)) ** 3).toBeCloseTo(0.06, 6);
     wear('console', true);
-    expect(tintRgba(MARKS.console!, PHOSPHOR.green, 0.06)).toBe(`rgba(${PHOSPHOR.green},0.060)`);
+    expect(tintRgba(MARKS.console!, oursInk(), 0.06)).toBe(`rgba(${oursInk()},0.060)`);
     wear('console');
     // The rim: thin, at three quarters' strength, on a lighter under-stroke; with 60 % of the hold left three quarters
     // of it are lit and the fourth is dim; the dashed ring fainter still.
     expect([p.rimWidth, p.rimAlpha, p.under, p.innerAlpha]).toEqual([1.5, 0.75, 0.4, 0.45]);
-    const rims = (alpha: number) => (far.match(new RegExp(`stroke="rgba\\(${PHOSPHOR.green},${alpha.toFixed(2)}\\)" stroke-width="${p.rimWidth}"`, 'g')) ?? []).length;
+    const rims = (alpha: number) => (far.match(new RegExp(`stroke="rgba\\(${oursInk()},${alpha.toFixed(2)}\\)" stroke-width="${p.rimWidth}"`, 'g')) ?? []).length;
     expect([rims(p.rimAlpha), rims(p.rimDim)]).toEqual([3, 1]);
     expect(far).toContain(`stroke="rgba(0,0,0,${p.under.toFixed(2)})" stroke-width="${p.rimWidth + 3}"`);
-    expect(far).toContain(`stroke="rgba(${PHOSPHOR.green},${p.innerAlpha.toFixed(2)})" stroke-width="1.2" stroke-dasharray="2 7"`);
+    expect(far).toContain(`stroke="rgba(${oursInk()},${p.innerAlpha.toFixed(2)})" stroke-width="1.2" stroke-dasharray="2 7"`);
     // From close inside, its lines are cut to the screen and its margin.
-    const numbers = (near.match(/<path d="[^"]*" fill="none" stroke="rgba\(53,245,138,0\.75\)" stroke-width="1\.5"/g) ?? []).join(' ').match(/-?\d+(\.\d+)?/g)!.map(Number);
+    const numbers = (near.match(new RegExp(`<path d="[^"]*" fill="none" stroke="rgba\\(${oursInk()},0\\.75\\)" stroke-width="1\\.5"`, 'g')) ?? []).join(' ').match(/-?\d+(\.\d+)?/g)!.map(Number);
     expect(Math.max(...numbers)).toBeLessThanOrEqual(1280 * 1.25 + 1);
   });
   it('keep the enemy’s band and the call’s area faint, each by a value of the table', () => {
