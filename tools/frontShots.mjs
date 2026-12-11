@@ -18,6 +18,8 @@
  * try-outs): the lines at the start, our platoon and the enemy's column on their roads and leaving them, the fight
  * close up and from above, the HOG called on a column's lead now and then. With `PLAY=acts` it plays a mission in
  * acts (front-3) likewise: the pincer's arrows, the act's change and our reserve, the counter-attack column.
+ * With `PLAY=crossing` it plays a crossing (front-crossing) at four times the speed: the bridge stretch shelled
+ * until a stretch of ours stands across, our tanks over the bridge, the counter-attack's columns, the foothold widening.
  * With `PLAY=streets` it plays front-river's town at four times the speed: our tanks in the west quarter's streets
  * close up, the heavy battery on the houses beside one of them and the street after.
  * With `PLAY=meet` it plays a meeting (front-4) for three minutes: both columns on their roads with no line and no
@@ -93,6 +95,57 @@ try {
     await playOn(180, 5, openGap, q => q.front.gaveUp > 0);
     await shot('s04-gave-up', 0, [OURS_GAVE_UP, t => t.gaveUp, t => t.id.startsWith('f0-')], 300);
     await shot('s06-overview-after', 0);
+    throw Object.assign(new Error('played'), { isPlayed: true });
+  }
+  if (process.env.PLAY === 'crossing') {
+    // (A crossing, front-crossing, at four times the speed: the heavy battery called on the bridge stretch's enemy
+    // until a stretch of ours stands across; our tanks over the bridge; the foothold widening to a stretch without
+    // one; the counter-attack's columns on the east roads. Every wait also ends when the clock stops: a won or lost
+    // battle never hangs it.)
+    await page.evaluate(() => window.__strike.setSpeed(4));
+    const state = () => page.evaluate(() => ({ time: window.__strike.time(), front: window.__strike.front() }));
+    const shell = k => page.evaluate(n => {
+      const all = window.__strike.front().tanks.filter(t => t.side === 'theirs' && t.hp > 0 && t.stretch === n && !t.isOnRoad);
+      if (!all.length) return false;
+      const xs = all.map(t => t.x), y = all.reduce((sum, t) => sum + t.y, 0) / all.length;
+      return window.__strike.strikeLine('heavy', { x: Math.min(...xs) - 10, y }, { x: Math.max(...xs) + 10, y });
+    }, k);
+    /** Plays on until `done(state)`, game time `until` or a stopped clock, calling the battery on stretch `k`'s
+     * enemy every 30 s of game time (none when `k` is null). */
+    const playOn = async (until, k, done) => {
+      for (let next = 0, last = -1, still = 0; ;) {
+        const q = await state();
+        if (!q.front || done(q) || q.time >= until) return q;
+        if (q.time === last) { if (++still > 60) return q; } else { still = 0; last = q.time; }
+        if (k !== null && q.time >= next) { next = q.time + 30; console.log(`frontShots: the heavy battery on stretch ${k} at ${q.time.toFixed(0)} s: ${await shell(k)}`); }
+        await page.waitForTimeout(150);
+      }
+    };
+    const east = x => t => t.side === 'ours' && t.hp > 0 && t.x > x;
+    await shot('c00-start', 2);
+    await shot('c01-bank-close', 4, t => t.side === 'ours' && t.stretch === 1, 420);
+    const across = await playOn(480, 1, q => (q.front.act ?? 0) >= 1);
+    console.log(`frontShots: the act changed by ${across.time.toFixed(1)} s (act ${across.front?.act ?? 0})`);
+    await shot('c02-across-close', 0, [t => east(920)(t) && t.stretch === 1, east(920)], 380);
+    await shot('c03-across-wide', 0);
+    // (The counter-attack: its columns off the east roads, the head of the first that has chosen its stretch.)
+    const come = await playOn(across.time + 150, null, q => q.front.cues.some(c => c.from.x > 1100));
+    const cue = come.front?.cues.find(c => c.from.x > 1100);
+    if (cue) await page.evaluate(([x, y]) => window.__strike.lookAtPoint(x, y, 650), [(cue.from.x * 2 + cue.to.x) / 3, (cue.from.y * 2 + cue.to.y) / 3]);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: join(out, 'c07-counter-attack-arriving.png') });
+    report.shots.push({ name: 'c07-counter-attack-arriving', time: await page.evaluate(() => window.__strike.time()), cues: (await state()).front?.cues ?? [] });
+    await shot('c08-counter-attack-wide', 0);
+    // (The foothold widens: a stretch without a bridge whose line has passed its far bank, front-crossing's 375 m and
+    // 450 m; its tank furthest east.)
+    const isWide = q => q.front.stretches[0].line > 380 || q.front.stretches[2].line > 455;
+    const wide = await playOn(come.time + 200, 1, isWide);
+    const side = wide.front && wide.front.stretches[0].line > 380 ? 0 : 2;
+    console.log(`frontShots: widened by ${wide.time.toFixed(1)} s (stretch ${side})`);
+    await shot('c10-widening-close', 0, [t => t.side === 'ours' && t.hp > 0 && t.stretch === side && !t.isOnRoad && t.x > 905, t => t.side === 'ours' && t.stretch === side], 420);
+    await shot('c11-widening-wide', 0);
+    await playOn(wide.time + 40, 1, () => false);
+    await shot('c12-later-wide', 0);
     throw Object.assign(new Error('played'), { isPlayed: true });
   }
   if (process.env.PLAY === 'streets') {

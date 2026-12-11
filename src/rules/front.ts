@@ -52,7 +52,8 @@
  *   is closed there: no tank is placed on it, no arrival joins it, and to the stretches beside it it is the strip's
  *   edge (`FrontView` `closed`; a stretch no enemy faces has no `ahead`).
  * - **Acts** (the build plan 2's A3; a mission's `acts`, src/rules/mission.ts): a mission may be played in acts on the
- *   same table in one battle ("hold, then advance"). An act ends at its set game time (`until`: the hold ends when
+ *   same table in one battle ("hold, then advance"). An act ends at its set game time, or once our line reaches the
+ *   ground it names (`until`: so many stretches across the river, or so far along the strip; the hold ends when
  *   our reserve arrives); the next then begins at once: its own waves from their first, its platoons on its own
  *   schedule, its own rules' numbers. Only the last act's goal wins the mission; the loss is the same in every act.
  *   The picture reads `FrontView.act`.
@@ -97,7 +98,7 @@ import { meetingOf, stepMeeting } from './frontMeet';
 import { atRiver, topOf } from './frontRiver';
 import { isOpenSide } from './frontFlank';
 import { driveOut, isHoldWon, parkReserve, watchHold } from './frontReserve';
-import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
+import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
 // (The tests read these two from here, as before the rules were split.)
 export { turnOf } from './frontArrive';
@@ -231,19 +232,28 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
 /** The front as the act played now reads it: the act's own (its rules' numbers, its platoons), or the mission's. */
 const actSpecOf = (f: FrontSpec, front: FrontState): FrontSpec => f.acts?.[front.act ?? 0]?.spec ?? f;
 
-/** A mission in acts: the next act begun once the one played is over (its `until`, game time, s): the columns go on
+/** A mission in acts: the next act begun once the one played is over (its `until`, game time, s, or the ground it
+ * ends on reached, isGroundReached): the columns go on
  * from the new act's first wave, so long after as it says (the waves of the act before not yet sent never come), and
  * our platoons take the new act's schedule when it has its own. Nothing in a mission without acts. */
 export function changeAct(s: Battle, b: Balance): void {
   const acts = b.front?.acts, front = s.front;
   if (!acts || !front) return;
-  const n = front.act ?? 0, next = acts[n + 1], until = acts[n]?.until;
-  if (!next || until === undefined || s.time < until) return;
+  const n = front.act ?? 0, next = acts[n + 1], act = acts[n];
+  if (!next || !act || front.isForming || !(s.time >= (act.until ?? Infinity) || (act.ground && isGroundReached(b.front!, front.line, act.ground)))) return;
   front.act = n + 1;
   s.sent = Math.max(s.sent, next.wave);
   s.nextColumn = s.time + (next.first ?? Infinity);
   const arrive = next.spec?.ours.arrive;
   if (arrive && arrive !== b.front!.ours.arrive) front.nextPlatoon = s.time + arrive.first;
+}
+
+/** Whether our line `lines` stands on ground `g` (an act's end, src/rules/frontFrame.ts ActGround): so many
+ * stretches across the river (each one's line on its own far bank), or so many at least `line` m along the strip. */
+export function isGroundReached(f: FrontSpec, lines: readonly number[], g: ActGround): boolean {
+  let n = 0;
+  lines.forEach((d, k) => { const bank = f.banks?.[k]; if ('across' in g ? !!bank && d >= bank.far : d >= g.line) n++; });
+  return n >= ('across' in g ? g.across : g.of ?? lines.length);
 }
 
 /** Whether the act played has sent its last wave and is not the last act: no column comes until the next begins. */
@@ -322,7 +332,7 @@ function moveFront(f: FrontSpec, front: FrontState): void {
     // The enemy with ours on two sides falls back; cut off, it gives up (giveUp).
     if (THEIRS_ON[k]! > 0 && at.flanked && at.flanked + (ours ? 1 : 0) >= 2) speed = Math.max(speed, most * shape.back);
     CUT[k] = THEIRS_ON[k]! > 0 && at.sides > 0 && at.closed === at.sides && !at.open;
-    const land = f.land?.[k]?.[Math.floor(was / LAND_STEP_M)], next = atRiver(f, k, was, Math.max(0, was + speed * (land === LAND.forest ? f.move.forest : 1) * STEP));
+    const land = f.land?.[k]?.[Math.floor(was / LAND_STEP_M)], next = atRiver(f, k, was, Math.max(0, was + speed * (land === LAND.forest ? f.move.forest : 1) * STEP), WAS);
     front.flow[k] = next > was + 1e-9 ? 1 : next < was - 1e-9 ? -1 : 0;
     front.line[k] = next;
   }
@@ -394,7 +404,7 @@ export function stretchesWon(s: Battle): number {
   const f = s.cfg.front, front = s.front;
   if (!f || !front || front.isForming) return 0;
   let n = 0;
-  front.line.forEach((d, k) => { if (d >= topOf(f, k) - 1e-6) n++; });
+  front.line.forEach((d, k) => { if (d >= topOf(f, k, front.line) - 1e-6) n++; });
   return n;
 }
 

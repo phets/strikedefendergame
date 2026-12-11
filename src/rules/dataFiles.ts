@@ -67,8 +67,22 @@ function checkPlatoons(out: Problems, path: string, v: unknown): void {
   checkNumber(out, `${path}.platoons`, arrive.platoons, 1, Infinity, true);
 }
 
+/** Notes the problems of an act's end `u` at `path` (src/rules/mission.ts Act `until`): one of a game time (later
+ * than `before`, the last act's that ended at a time), so many stretches across the river, or a line so far along the
+ * strip on so many stretches. Returns the time the next act's must pass. */
+function checkActEnd(out: Problems, path: string, u: Record<string, unknown>, before: number): number {
+  const kinds = ['t', 'across', 'line'].filter(f => u[f] !== undefined);
+  if (kinds.length !== 1) { out.push(`${path}: one of t, across or line`); return before; }
+  if (u.of !== undefined && u.line === undefined) out.push(`${path}.of: only with line`);
+  checkNumber(out, `${path}.across`, u.across, 1, Infinity, true);
+  checkNumber(out, `${path}.line`, u.line, 0, Infinity, true);
+  checkNumber(out, `${path}.of`, u.of, 1, Infinity, true);
+  return u.t !== undefined && checkNumber(out, `${path}.t`, u.t, before + Number.MIN_VALUE) ? Number(u.t) : before;
+}
+
 /** Notes the problems of a front mission's acts (`v`, optional; src/rules/mission.ts Act): two or more, only in a
- * front mission; each one's goal; every act but the last ends at a time, each later than the one before; the last
+ * front mission; each one's goal; every act but the last ends at a time (each later than the one before) or on ground
+ * our line reaches (checkActEnd); the last
  * one's goal is the advance (the only goal that wins); the first is the mission's own front and waves, each later one
  * has its waves (its rules' numbers are checked with the table's, src/rules/spec.ts). */
 function checkMissionActs(out: Problems, m: Record<string, unknown>, entries: ReadonlySet<string>, positions: ReadonlySet<string>): void {
@@ -84,7 +98,7 @@ function checkMissionActs(out: Problems, m: Record<string, unknown>, entries: Re
     checkString(out, `acts[${k}].goal`, act.goal, isLast ? ['advance'] : ['hold', 'advance']);
     const until = checkObject(out, `acts[${k}].until`, act.until, isLast);
     if (until && isLast) out.push(`acts[${k}].until: the last act has no end`);
-    else if (until && checkNumber(out, `acts[${k}].until.t`, until.t, before + Number.MIN_VALUE)) before = Number(until.t);
+    else if (until) before = checkActEnd(out, `acts[${k}].until`, until, before);
     if (!k) { for (const own of ['front', 'arrive', 'waves']) if (act[own] !== undefined) out.push(`acts[0].${own}: the first act is the mission's own front and waves`); return; }
     checkObject(out, `acts[${k}].front`, act.front, true);
     checkPlatoons(out, `acts[${k}].arrive`, act.arrive);

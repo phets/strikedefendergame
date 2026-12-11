@@ -10,7 +10,8 @@
     "front-4",
     "front-hold",
     "front-river",
-    "front-flank"
+    "front-flank",
+    "front-crossing"
   ],
   "pay": {
     "win": 0,
