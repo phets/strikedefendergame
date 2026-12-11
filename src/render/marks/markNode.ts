@@ -7,7 +7,8 @@
  * - The ground's: the pixel's point rebuilt from the scene's depth (on the drawn slope); one more than GROUND_OVER m over
  *   the ground's height is a tree's, a roof's or a hill's in front: the ray carried down to the ground under it and a
  *   vital mark drawn there faint and dashed (the rest hidden). Matched to the world by `world` (0 pure, 1 matched): the distance haze laid on it (far
- *   marks recede, never below MATCH.floor of their strength) and a touch of the grade's colour.
+ *   marks recede, never below MATCH.floor of their strength) and a touch of the grade's colour. Each is felt-tip ink
+ *   on the projector's sheet (feltTip.ts): it only darkens and tints the ground, its stroke streaky and uneven.
  * - The screen's, over them: in px, faint where the point they are held to is hidden.
  *
  * @module
@@ -16,9 +17,11 @@ import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, acos, atan, smoothstep, clamp, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, pow, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
 import { CELL, RADIUS } from './faces';
 import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX } from './markLayout';
+import { FELT } from './feltGrain';
 import type { MarkGpu } from './markTypes';
 import { zonesOver } from './frontZones';
-import { darkOf, lensAt, lightOn, sheetAt, thrownLine } from './projector';
+import { lensAt, sheetAt, thrownInk } from './projector';
+import { feltAt, inkOf, inkOn, strokeDensity } from './feltTip';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -34,8 +37,12 @@ const SHEET_AMBIENT = 0.12;
 /** What a thrown stroke (Ink.thrown) keeps of its strength under a tree or a roof: the front's zones' outlines' share
  * (frontZones.ts). */
 const THROWN_HIDDEN = 0.45;
-/** The glow's strength at the stroke's edge. */
+/** The glow's strength at the stroke's edge (the screen's marks only: on the ground a mark is ink, and ink never glows). */
 const GLOW = 0.35;
+/** How dark a ground mark's dark under-stroke (its casing) is, as a neutral ink's density. */
+const CASING_INK = 0.25;
+/** A fill's rim on the ground, px inside its edge: there its felt tip's ink is heavier (the tip drags it to its rims). */
+const FILL_RIM_PX = 4;
 /** The world match: the haze's distance to 63 % and its most (the world's depthHaze), the horizon's colour on the
  * screen, how much of the haze a mark takes, the least strength it keeps, and the grade's touch. */
 const MATCH = { halfAt: 7000, most: 0.96, horizon: [0.84, 0.88, 0.92] as const, haze: 0.85, floor: 0.6, grade: 0.35 };
@@ -109,7 +116,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       q.addAssign(sheet.bend); colour.mulAssign(mix(float(1), pass.min(1), SHEET_AMBIENT));
       // (Variables, built before the shapes' branches: the lens's blur first built in a thrown stroke's branch left every
       // other run's light reading it unset.)
-      const lamp: Lamp = { pass: pass.mul(float(1).sub(lens.blur.mul(0.4))).toVar(), soft: lens.soft.toVar(), fringe: lens.fringe.toVar(), blur: lens.blur.toVar() };
+      const lamp: Lamp = { soft: lens.soft.toVar(), fringe: lens.fringe.toVar(), blur: lens.blur.toVar(), mpp: max(length(jac.x), length(jac.y)).toVar() };
       // The drop's field under every mark: the ground near a free roof tinted sand, the rest darkened and hatched.
       // (On the ground of the field's box only, near: never the sky, the far haze or the land past the box.)
       const fieldAt = q.sub(box.xy).div(box.z), inBox = fieldAt.x.greaterThan(0).and(fieldAt.y.greaterThan(0)).and(fieldAt.x.lessThan(1)).and(fieldAt.y.lessThan(1));
@@ -118,7 +125,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       });
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       // (A front mission's zones round its units, under every mark: frontZones.ts.)
-      If(far.lessThan(0.999999), () => { zonesOver(colour, q, jac, fade, slope, pass); });
+      If(far.lessThan(0.999999), () => { zonesOver(colour, q, jac, fade, slope); });
       const tile = floor(q.sub(box.xy).div(box.z).mul(TILES));
       If(tile.x.greaterThanEqual(0).and(tile.y.greaterThanEqual(0)).and(tile.x.lessThan(TILES)).and(tile.y.lessThan(TILES)), () => {
         // (The pixel's own point, for the marks laid on a building's own faces: inside its outline, over the ground.)
@@ -147,8 +154,9 @@ const FIELD_NEAR = 6000;
 function groundField(colour: THREE.Node<'vec3'>, warm: F, on: F): void {
   const toColour = (rgb: readonly number[]) => vec3(rgb[0]! / 255, rgb[1]! / 255, rgb[2]! / 255);
   const cold = float(1).sub(warm).mul(on), grey = vec3(dot(colour, vec3(0.299, 0.587, 0.114)));
-  colour.assign(mix(colour, toColour(FIELD_LOOK.sand), warm.mul(on).mul(FIELD_LOOK.warm)));
-  colour.assign(mix(colour, mix(grey, toColour(FIELD_LOOK.cool), FIELD_LOOK.coolMix).mul(1 - FIELD_LOOK.dark), cold.mul(FIELD_LOOK.drain)));
+  // (Each only ever darker, channel by channel: a projected field is the sheet's ink too.)
+  colour.assign(min(colour, mix(colour, toColour(FIELD_LOOK.sand), warm.mul(on).mul(FIELD_LOOK.warm))));
+  colour.assign(min(colour, mix(colour, mix(grey, toColour(FIELD_LOOK.cool), FIELD_LOOK.coolMix).mul(1 - FIELD_LOOK.dark), cold.mul(FIELD_LOOK.drain))));
 }
 
 /** The textures a tile's shapes are read from. */
@@ -158,9 +166,9 @@ interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors:
   /** The ground's pass: the projector look (projector.ts). */
   lamp?: Lamp }
 
-/** The projector look at a ground pixel: the light the acetate and the lens let through there, the lens's edge softness
- * and colour parting, px, and how blurred it is there (0 to 1). */
-interface Lamp { pass: F; soft: F; fringe: F; blur: F }
+/** The projector look at a ground pixel: the lens's edge softness and colour parting, px, how blurred it is there (0 to
+ * 1), and the metres a px covers there (the felt's grain is read by it). */
+interface Lamp { soft: F; fringe: F; blur: F; mpp: F }
 
 /** How point `q` moves for a CSS px right (`x`) and down (`y`): m on the ground, px on the screen. */
 interface Jac { x: V2; y: V2 }
@@ -184,8 +192,9 @@ function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac
  * covers (its lens parts the colours). */
 interface Run { glow: F; glowRgb: V3; casing: F; cover: F; rgb: V3; lampR: F; lampB: F }
 
-/** Lays `run` on `colour`: on the screen inked, on the ground (`lamp`) as the projector's light (projector.ts): its
- * colour on the ground, its glow a softer light, its casing and a dark ink a shadow. */
+/** Lays `run` on `colour`: on the screen inked, on the ground (`lamp`) as the projector's sheet's felt-tip ink
+ * (feltTip.ts): its colour's ink holding back the light, each channel as far as the lens has parted it, its casing a
+ * neutral ink; no glow (ink never adds light). */
 function layRun(colour: THREE.Node<'vec3'>, run: Run, lamp?: Lamp): void {
   if (!lamp) {
     colour.assign(mix(colour, run.glowRgb, run.glow));
@@ -193,8 +202,8 @@ function layRun(colour: THREE.Node<'vec3'>, run: Run, lamp?: Lamp): void {
     colour.assign(mix(colour, run.rgb, run.cover));
     return;
   }
-  const light = vec3(run.lampR.mul(run.rgb.x), run.cover.mul(run.rgb.y), run.lampB.mul(run.rgb.z)).add(run.glowRgb.mul(run.glow).mul(0.6)).mul(lamp.pass);
-  lightOn(colour, light, run.casing.mul(0.25).max(run.cover.mul(darkOf(run.rgb))));
+  inkOn(colour, vec3(run.lampR, run.cover, run.lampB), inkOf(run.rgb));
+  colour.mulAssign(float(1).sub(run.casing.mul(CASING_INK)));
 }
 
 /** Lays shape `k` on `colour` at `q`. */
@@ -245,20 +254,20 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   If(isDome.and(t2.x.greaterThan(0)), () => { const edge = t2.x.mul(2); cover.assign(clamp(edge.sub(abs(dpx.add(edge))).add(0.5), 0, 1)); });
   // (The projector's light: a plain stroke's or fill's edge softened where the ground slopes out of the lens's focus, its
   // red reaching a little out and its blue a little in toward the frame's corners; the other kinds as inked.)
-  const lampR = cover.toVar(), lampB = cover.toVar();
+  const lampR = cover.toVar(), lampB = cover.toVar(), felt = float(1).toVar();
   if (s.lamp) {
     const lamp = s.lamp, isPlain = isHollow.or(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0))).or(kind.greaterThan(KIND.roof - 0.5)).not();
     If(isPlain, () => {
       const inside = select(isFill, dpx.negate(), half.sub(reach)), lit = (f: F) => clamp(inside.add(f).div(lamp.soft).add(0.5), 0, 1).mul(hatch);
       cover.assign(lit(float(0))); lampR.assign(lit(lamp.fringe)); lampB.assign(lit(lamp.fringe.negate()));
     });
-    // (A thrown stroke, Ink.thrown: a line of light as the front's zones' outlines are, its core the stroke's width; the
-    // lens's dimming is in `lamp.pass` already.)
+    // (A thrown stroke, Ink.thrown: a felt-tip line as the front's zones' outlines are, the stroke's width.)
     If(isThrown.and(isFill.not()), () => {
       const way = vec2(dot(normal, jac.x), dot(normal, jac.y)).div(across);
-      const lit = thrownLine(reach, way, lamp.blur, vec3(1), half).div(float(1).sub(lamp.blur.mul(0.4))).toVar();
+      const lit = thrownInk(reach, way, lamp.blur, half).toVar();
       lampR.assign(lit.x); cover.assign(lit.y); lampB.assign(lit.z);
     });
+    felt.assign(feltOf(t0, t1, q, { dist, along, dpx, reach, half, across, isFill, goesOn }, max(cover, max(lampR, lampB)), lamp.mpp));
   }
   // (A text's casing is its dark outline, t4.z px out from its edge.)
   const casing = select(isGlyph, clamp(t4.z.sub(dpx).add(0.5), 0, 1).mul(t4.w).mul(select(isHollow, float(0), float(1))), select(isFill, float(0), clamp(half.add(t4.z).sub(reach).add(0.5), 0, 1).mul(t4.w).mul(min(1, t3.w.mul(1.5)))));
@@ -271,15 +280,38 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const rgb = mix(mix(mix(pure, graded, u.world.mul(MATCH.grade)), vec3(...MATCH.horizon), haze.mul(MATCH.haze)), vec3(1), select(isPulse, u.flash, float(0)));
   const strength = t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1)));
   // Into the run; laid on at its last shape (a lone shape is a run of one).
-  const g = glow.mul(strength), c = casing.mul(seen), v = cover.mul(strength);
+  const g = glow.mul(strength), c = casing.mul(seen), v = cover.mul(strength).mul(felt);
   run.glowRgb.assign(select(g.greaterThanEqual(run.glow), rgb, run.glowRgb)); run.glow.assign(max(run.glow, g));
   run.rgb.assign(select(v.greaterThanEqual(run.cover), rgb, run.rgb)); run.cover.assign(max(run.cover, v));
   run.casing.assign(max(run.casing, c));
-  run.lampR.assign(max(run.lampR, lampR.mul(strength))); run.lampB.assign(max(run.lampB, lampB.mul(strength)));
+  run.lampR.assign(max(run.lampR, lampR.mul(strength).mul(felt))); run.lampB.assign(max(run.lampB, lampB.mul(strength).mul(felt)));
   If(goesOn.not(), () => {
     layRun(colour, run, s.lamp);
     run.glow.assign(0); run.casing.assign(0); run.cover.assign(0); run.lampR.assign(0); run.lampB.assign(0);
   });
+}
+
+/** A shape's measures at the pixel, as drawShape works them out (m, px, and the metres a px covers across its line). */
+interface Measures { dist: F; along: F; dpx: F; reach: F; half: F; across: F; isFill: THREE.Node<'bool'>; goesOn: THREE.Node<'bool'> }
+
+/** How dense a ground shape's felt-tip ink is at `q` (0 to 1; feltTip.ts), read only where it covers (`covered`): a
+ * stroke's grain along it (`along`, m) and across it, heavier at its rims; a fill's grain on a slant, heavier within
+ * FILL_RIM_PX of its edge; a polyline's first and last ends pooled (the pen set down and lifted). */
+function feltOf(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, q: V2, m: Measures, covered: F, mpp: F): F {
+  const felt = float(1).toVar();
+  If(covered.greaterThan(0.002), () => {
+    const slant = vec2(q.x.mul(0.8).add(q.y.mul(0.6)), q.y.mul(0.8).sub(q.x.mul(0.6)));
+    const g = feltAt(select(m.isFill, slant.x, m.along), select(m.isFill, slant.y, m.dist), mpp);
+    const edge = select(m.isFill, clamp(m.dpx.add(FILL_RIM_PX).div(FILL_RIM_PX), 0, 1), m.reach.div(m.half.max(0.5)));
+    felt.assign(strokeDensity(g, edge));
+    // (A segment's ends: its start where it starts its polyline (nothing along before it), its end where nothing goes on.)
+    If(t0.x.lessThan(0.5).and(m.isFill.not()), () => {
+      const near = (at: V2) => float(1).sub(smoothstep(m.half.mul(0.5), m.half.mul(1.6), length(q.sub(at)).div(m.across)));
+      const pool = max(near(t0.zw).mul(select(t1.z.lessThan(1e-3), float(1), float(0))), near(t1.xy).mul(select(m.goesOn, float(0), float(1))));
+      felt.assign(max(felt, pool.mul(FELT.pool)));
+    });
+  });
+  return felt;
 }
 
 /** A hatch's lines at this pixel (0 between, 1 on one): `t4` its spacing and width, px, and its slant, rad, as an SVG

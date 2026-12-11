@@ -20,7 +20,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uniform, uv, vec3 } from 'three/tsl';
 import { GEL } from '../marks/projector';
-import { projectedRings } from './projectedRing';
+import { inkHold, projectedRings } from './projectedRing';
 import type { BurstPose, UnitPose } from '../view';
 import { HIGHLIGHT } from './lookUnits';
 import { uploadUsed } from '../uploadUsed';
@@ -52,6 +52,10 @@ const LENGTH_PER_BODY = 1.75;
 /** The enemy's colour (a muted red, not a signal red), darker as it is hurt. */
 
 /** A flat disc's soft opacity: 1 inside `inner` of its radius, fading to 0 at its rim (uv's centre at 0.5). */
+/** The finding rings' inks as each ring's instance colour (projectedRing.ts inkHold): theirs, an anti-aircraft
+ * vehicle's amber. */
+const RING_HOLD = { theirs: inkHold(GEL.theirs), antiAir: inkHold([HIGHLIGHT.antiAir.r, HIGHLIGHT.antiAir.g, HIGHLIGHT.antiAir.b]) } as const;
+
 const radial = () => uv().sub(0.5).length().mul(2);
 
 /** The overlays' layer: added to `scene`, updated each frame; `isWater(x, y)`: whether the land there is water (no scorch
@@ -134,7 +138,7 @@ export function createGroundMarks(scene: THREE.Scene, surfaceAt: HeightFn, isAnt
         if (u.health <= 0) continue;
         const px = (LENGTH_PER_BODY * u.body) / mpp, small = 1 - Math.min(1, Math.max(0, (px - RING_SMALL_PX) / (RING_SMALL_PX * 3)));
         // (Full colour whatever its health: a hurt vehicle is no harder to find.)
-        if (isAntiAir(u.type)) c.copy(HIGHLIGHT.antiAir); else c.setRGB(...GEL.theirs);
+        c.setRGB(...(isAntiAir(u.type) ? RING_HOLD.antiAir : RING_HOLD.theirs));
         const rad = Math.max(RING_OVER_LENGTH * LENGTH_PER_BODY * u.body, RING_MIN_PX * mpp);
         lay(u.x, u.y, rad);
         rings.setMatrixAt(k2, m);
