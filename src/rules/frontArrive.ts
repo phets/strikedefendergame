@@ -67,7 +67,7 @@ function metreOf(f: FrontSpec, front: FrontState, k: number): number {
  * chosen) while another is open (the lowest stretch when all are closed); nor, while another is open (`isAny` false:
  * those too), for the enemy one where our line already stands on the river's bank with no way on
  * (src/rules/frontRiver.ts isOnBank), and for ours one whose line already stands on its far edge or its bank. */
-function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: readonly number[], near?: XY, skip = 0, isAny = true): number {
+export function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: readonly number[], near?: XY, skip = 0, isAny = true): number {
   let best = -1, least = Infinity, most = 0;
   for (let k = 0; k < f.stretches; k++) {
     const depth = sign > 0 ? front.line[k]! : theirDepth(f, q, front, k, 0);
