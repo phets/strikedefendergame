@@ -44,7 +44,9 @@ const INK_SHADE = { floor: 0.12, from: 0.03, to: 0.2 } as const;
 const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.82, tint: 0.4 } as const;
 
 /** The light's frame on the table's top: its middle (x, z) and half sizes (x, z), m. */
-export interface Frame { x: number; z: number; hx: number; hz: number }
+/** (`lz`: the lens's z over the table, when it is not over the frame's middle: a projector set nearer the viewer than
+ * the light it throws, its light on raised things (the case's lid) falling back toward the frame's middle.) */
+export interface Frame { x: number; z: number; hx: number; hz: number; lz?: number }
 
 /** The projector: its pictures and the uniforms it is moved by. */
 export interface Projector {
@@ -172,7 +174,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
   // (The lens stands over its frame's middle: frame().)
   const uvOf = (x: number, y: number, z: number, f: Frame = now): [number, number] => {
     const ly = lamp.position.y, k = (ly - topY) / Math.max(ly - y, 0.05);
-    const sx = f.x + (x - f.x) * k, sz = f.z + (z - f.z) * k;
+    const lz = f.lz ?? f.z, sx = f.x + (x - f.x) * k, sz = lz + (z - lz) * k;
     return [((sx - f.x) / f.hx) * 0.5 + 0.5, ((sz - f.z) / f.hz) * 0.5 + 0.5];
   };
   return {
@@ -193,9 +195,11 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     frame(f) {
       Object.assign(now, f);
       frameU.value.set(f.x, f.z, f.hx, f.hz);
-      // (The lens straight over the frame's middle, high enough that the frame's corners are inside its cone.)
-      lamp.position.set(f.x, lamp.position.y, f.z); lamp.target.position.set(f.x, topY, f.z);
-      lamp.angle = Math.atan(Math.hypot(f.hx, f.hz) / (lamp.position.y - topY - 0.7)) + 0.03;
+      // (The lens over the frame's middle (or at `lz`), looking straight down, high enough that the frame's corners are
+      // inside its cone.)
+      const lz = f.lz ?? f.z, reach = Math.max(Math.abs(f.z - f.hz - lz), Math.abs(f.z + f.hz - lz));
+      lamp.position.set(f.x, lamp.position.y, lz); lamp.target.position.set(f.x, topY, lz);
+      lamp.angle = Math.atan(Math.hypot(f.hx, reach) / (lamp.position.y - topY - 0.7)) + 0.03;
       lensU.value.copy(lamp.position);
     },
     fill(u, trace) { fillU.value = u; traceU.value = trace; },
