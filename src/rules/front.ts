@@ -100,7 +100,7 @@ import { aimStretches, fireFront } from './frontFire';
 import { meetingOf, stepMeeting } from './frontMeet';
 import { atRiver, isOnBank, topOf } from './frontRiver';
 import { isOpenSide } from './frontFlank';
-import { driveOut, isHoldWon, parkReserve, watchHold } from './frontReserve';
+import { isHoldWon, watchHold } from './frontReserve';
 import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
 // (The tests read these two from here, as before the rules were split.)
@@ -138,7 +138,10 @@ export interface FrontState {
   formedAt?: number;
   /** A hold (src/rules/frontReserve.ts): since when the enemy's reserve has been spent with every stretch standing
    * (game time, s); absent while it is not so, and in a front without a reserve. */
-  stoodAt?: number }
+  stoodAt?: number;
+  /** A front with the enemy's reserve (src/rules/frontReserve.ts): the types of his reserve's vehicles not yet sent,
+   * in the order they come. Absent in a front without one. */
+  reserve?: string[] }
 
 /** What the picture reads of the front (the front's report, src/game/frontReport.ts; the picture itself draws the units' zones, src/ui/frontZones.ts): the outline of the ground we hold
  * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
@@ -172,7 +175,7 @@ function firstShot(f: FrontSpec, k: number, j: number, each: number, isOurs: boo
  * in its park (src/rules/frontReserve.ts). `seed` is the battle's. */
 export function newFront(b: Balance, routes: readonly Route[], seed = 0): { front: FrontState; theirs: Vehicle[] } {
   const f = b.front!, q = frameOf(f), on = spotGroundOf(b, f, routes);
-  const front: FrontState = { seed, line: Array.from({ length: f.stretches }, (_, k) => onStretch(f.ours.at, k)), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [], ...(f.meeting ? { isForming: true as const } : {}) };
+  const front: FrontState = { seed, line: Array.from({ length: f.stretches }, (_, k) => onStretch(f.ours.at, k)), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [], ...(f.meeting ? { isForming: true as const } : {}), ...(f.reserve ? { reserve: [...f.reserve.mix] } : {}) };
   const theirs: Vehicle[] = [], along = routes[0]?.length ?? 0, back = q.heading + Math.PI;
   clearTaken();
   for (let k = 0; k < f.stretches; k++) {
@@ -196,7 +199,6 @@ export function newFront(b: Balance, routes: readonly Route[], seed = 0): { fron
     const id = `g${n}`, { depth, across } = standAt(on, seed, id, k, 0, 1, line, false);
     theirs.push({ id, type: w.type, route: 0, slot: 0, along, hp: b.types[w.type]?.hp ?? 100, reloadAt: 0, wave: -1, at: pointOf(f, depth, across), facing: back, stretch: k, across, depth, behind: w.behind });
   });
-  theirs.push(...parkReserve(b, routes));
   return { front, theirs };
 }
 
@@ -222,7 +224,6 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   moveFront(f, front);
   giveUp(s, front, knockOut);
   sendPlatoon(s, b, f, front);
-  driveOut(s, f);
   joinFront(s, b, f, q, front, OURS_ON, THEIRS_ON);
   const fan = f.move.fan;
   boundTanks(s, b, f, q, front, OURS_ON, THEIRS_ON, fan && front.formedAt !== undefined && s.time < front.formedAt + fan.for ? fan.speed : f.move.join);
