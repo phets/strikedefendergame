@@ -6,7 +6,8 @@
  *
  *   node tools/shelfRingShots.mjs <prefix>    writes <prefix>-ring.png (and <prefix>-ring-full.png, <prefix>.json)
  *
- * In the environment: `ROOT` the checkout served (default this one: a main checkout for the picture before). Run it
+ * In the environment: `ROOT` the checkout served (default this one: a main checkout for the picture before),
+ * `SHELF_MISSION` (default geisa-south), `VITE_SHELF_TIMER` the foam shelf's timer look (line, band, dial). Run it
  * through the heavy queue.
  *
  * @module
@@ -46,7 +47,7 @@ const report = { root: ROOT, errors: [] };
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => report.errors.push(String(e).slice(0, 300)));
-  await page.goto(`${base}/look/game.html?mission=harz-2&testSpeed=8&rung=0`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${base}/look/game.html?mission=${process.env.SHELF_MISSION ?? 'geisa-south'}&testSpeed=8&rung=0`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
   await page.addStyleTag({ content: 'body > div[style*="11px monospace"] { display: none !important; }' });
   // (Fast to just before the column's lead comes in, then at x1, the call made on the first frame it may be.)

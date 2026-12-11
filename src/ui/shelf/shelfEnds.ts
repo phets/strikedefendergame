@@ -2,13 +2,14 @@
  * The unit shelf's two ends (a video game; the owner's design of 2026-11-28, unit-shelf-brief.md: "the shelf is the
  * whole HUD apart from the watch"): the money and the mission's stars, as 3D Models' shelf file gives them.
  *
- * - **Money, at the left:** brass counters stacked in the tray's five wells, one a hundred, ten to a well, filled from
- *   the left (so $3,500 is three full stacks and a half one); the sum printed on the tray's brass-framed card. A sum
- *   earned drops its counters in one by one; a purchase lifts them off. Above $5,000 the stacks stay full and the card
- *   says the rest.
- * - **Stars, at the right:** a pennant on each brass pin in the cork strip, the win first. Open: at half mast, paper.
- *   Met: run up to the top, green, flying. Failed: slid down to the cork, grey and limp. Its pictogram on the cloth; its
- *   live figure printed on the card in front of its pin.
+ * - **Money, at the left:** brass counters stacked in their cut-out in the foam (the tray's five wells), one a
+ *   hundred, ten to a well, filled from the left (so $3,500 is three full stacks and a half one); the sum on a DYMO label
+ *   on the rail's front (dymo.ts). A sum earned drops its counters in one by one; a purchase lifts them off. Above
+ *   $5,000 the stacks stay full and the label says the rest.
+ * - **Stars, at the right:** a pennant on each brass pin standing in the foam, the win first. Open: at half mast,
+ *   paper. Met: run up to the top, green, flying. Failed: slid down to the foam, grey and limp. Its pictogram on the
+ *   cloth; its live figure on a DYMO label in front of its pin: black tape while open, our colour's when met, red when
+ *   failed.
  *
  * No sentence anywhere (docs/HOUSE-RULES.md 0b). Drawing only: the money and the stars are the panels' model's
  * (src/game/hudModel.ts).
@@ -17,7 +18,9 @@
  */
 import * as THREE from 'three/webgpu';
 import type { StarView } from '../../game/starView';
-import { createCardCanvas, kitFace, partsNamed } from './shelfScene';
+import { partsNamed } from './shelfScene';
+import { dymoLabel } from './dymo';
+import { GEL } from '../../render/marks/projector';
 import { followCpuCut } from '../../render/core/cpuCut';
 
 /** The money's counters: dollars each, how many to a well, the wells, a counter's drop when it lands, m, and how long
@@ -26,19 +29,21 @@ export const COUNTERS = { each: 100, perWell: 10, wells: 5, drop: 0.03, landS: 0
 /** The stars' pennants: how many pins, the heights on a pin of a pennant open, met and failed, m (to its hoist's top),
  * and how fast one runs up or slides down, m/s. */
 export const PENNANTS = { pins: 4, open: 0.1, met: 0.148, failed: 0.034, speed: 0.16, xs: [-0.94, -0.64, -0.34, -0.04], fly: 0.06, scale: 2.2, yaw: -0.55 } as const;
-/** (The pins spread 0.3 m apart over the stars' room, each in its own cork, its card under its pennant; the pennants
+/** (The pins spread 0.3 m apart over the stars' room, standing in the foam, its label under its pennant; the pennants
  * drawn larger than the file's, flying a little toward the view: the file's 5 cm pennants were 20 px on the screen,
  * their pictograms unread. `fly`: a pin stands that far left of its card, so its pennant flies over it.) */
 /** The pennants' cloth by state: paper, the stamp's green, a dead grey; and their droop. */
 const CLOTH = { open: { color: '#efe7d2', ink: '#1c1a16', droop: 0.3 }, met: { color: '#2f6a36', ink: '#fbf6e6', droop: 0 }, failed: { color: '#77736a', ink: '#1c1a16', droop: 1 } } as const;
-/** The cards' print: the money card's and a star card's canvas, px, and their print's size, px. */
-const PRINT = { money: { w: 1024, h: 181, size: 160 }, star: { w: 1024, h: 250, size: 196, width: 0.28, high: 2.95 }, scale: 1.5, weight: 20 } as const;
+/** The labels: a star label's canvas height, px (its card's shape as drawn), and how much larger than the file's the
+ * money's and a star's cards are drawn: the money's about its middle, a star's to a width, m, and a height. */
+const PRINT = { starH: 200, scale: 1.5, star: { width: 0.28, high: 2.95 } } as const;
 /** The counters' brass (the room's light washed the file's pale: its colour, metalness and roughness), and the
  * pictogram's stroke on a pennant (bolder than the HUD's: it is 15 px across). */
 const BRASS = { color: 0x9c7838, metalness: 0.9, roughness: 0.34 } as const;
 const GLYPH_STROKE = 3.8;
-/** A star card's ink by state: the cards' own while open, the stamp's green when met, its red when failed. */
-const INK = { open: '#14120e', met: '#2f6a36', failed: '#a8281f' } as const;
+/** A star label's tape by state: black while open, our colour when met (the projector's gel, dark as a tape is), red
+ * when failed. */
+const TAPE = { open: '#0e0f11', met: `rgb(${GEL.ours.map(c => Math.round(c * 255 * 0.34)).join(',')})`, failed: '#7a1712' } as const;
 /** The pictogram on a pennant's cloth: its box by the hoist, px of the cloth's 256 x 128 (about 70 % of its height). */
 const GLYPH_BOX = { x: 8, y: 17, size: 94 } as const;
 
@@ -75,8 +80,8 @@ export function dressMoneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
   // (In the end's own frame: the tray's wells along x, its middle in z.)
   const local = (w: number, level: number) => end.worldToLocal(new THREE.Vector3(box.min.x + pitch * (w + 0.5), floor + level * tall, (box.min.z + box.max.z) / 2));
   const brass = new THREE.MeshStandardMaterial(BRASS);
-  // (The tray in the same brass, a shade darker and duller, so the counters stand off it.)
-  tray.traverse(q => { if ((q as THREE.Mesh).isMesh) (q as THREE.Mesh).material = new THREE.MeshStandardMaterial({ ...BRASS, color: new THREE.Color(BRASS.color).multiplyScalar(0.62), roughness: 0.5 }); });
+  // (The tray only measured: the counters stand in its cut-out in the foam, shelfScene.ts.)
+  tray.visible = false;
   // The counters drawn as one instanced mesh of the file's counter (C3, 2026-12-07: fifty clones were a quarter of the
   // shelf's objects, each walked and drawn twice, its picture and its lamp's shadow, on most frames of a busy wave);
   // each counter a place of its own (not in the scene), the shown ones written as the mesh's instances.
@@ -107,13 +112,13 @@ export function dressMoneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
     stack.visible = false;
   });
   tag.visible = true; enlarge(tag, PRINT.scale);
-  const pen = createCardCanvas(tag, PRINT.money.w, PRINT.money.h);
-  let shown = -1, last = 0, printed = '';
+  const label = dymoLabel(tag);
+  let shown = -1, last = 0;
   return {
-    /** The counters and the card for `money` at time `now`, s: one counter landing or lifting a step at a time. */
+    /** The counters and the label for `money` at time `now`, s: one counter landing or lifting a step at a time. */
     show(money: number, now: number): boolean {
-      const want = counterCount(money), text = `$${Math.max(0, Math.floor(money))}`;
-      if (text !== printed) { printed = text; void print(text); }
+      const want = counterCount(money);
+      label.print(`$${Math.max(0, Math.floor(money))}`);
       if (shown < 0) { shown = want; counters.forEach((c, n) => { c.visible = n < want; }); write(); return false; }
       if (shown === want) return settle(now);
       if (now - last < COUNTERS.landS) return true;
@@ -134,15 +139,6 @@ export function dressMoneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
     if (isMoving) write();
     void now;
     return isMoving;
-  }
-  /** The sum printed on the card, in the kit's digits. */
-  async function print(text: string): Promise<void> {
-    await kitFace();
-    const g = pen.g, { w, h, size } = PRINT.money;
-    g.fillStyle = pen.card; g.fillRect(0, 0, w, h);
-    g.fillStyle = g.strokeStyle = pen.ink; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.textAlign = 'center';
-    g.font = `${size}px Kit`; pen.print(text, w / 2, h / 2 + 6, w - 80, PRINT.weight);
-    pen.commit();
   }
 }
 
@@ -175,24 +171,19 @@ function cardAt(frame: THREE.Object3D, x: number, width: number, high: number): 
   return card;
 }
 
-/** One pin's pennant: its cloth (its own canvas, its pictogram printed on it), its card's pen, its height now. */
-interface Pennant { flag: THREE.Object3D; pin: THREE.Object3D; cork: THREE.Object3D | null; tag: THREE.Object3D; cloth: THREE.CanvasTexture; morphs: THREE.Mesh[]; card: ReturnType<typeof createCardCanvas>; at: number; drawn: string }
+/** One pin's pennant: its cloth (its own canvas, its pictogram printed on it), its label, its height now. */
+interface Pennant { flag: THREE.Object3D; pin: THREE.Object3D; tag: THREE.Object3D; cloth: THREE.CanvasTexture; morphs: THREE.Mesh[]; label: ReturnType<typeof dymoLabel>; at: number; drawn: string }
 
 /** The stars end `end` (its pins, its cards) dressed with pennants cloned from the file's `pennant`. Returns its
  * `show(stars, dt)`: whether a pennant is still moving. */
 export function dressStarsEnd(end: THREE.Object3D, file: THREE.Object3D) {
   const proto = file.getObjectByName('pennant')!, frame = file.getObjectByName('money_tag')!;
-  // (The cork's own little cards lie flat, unread from the shelf's view: each star's figure on a brass-framed card on
-  // the rail's front instead, as the bays' and the money's are.)
-  for (const o of partsNamed(end, /^star_tag_\d$/)) o.removeFromParent();
-  const corkProto = partsNamed(end, /^cork$/)[0];
-  corkProto?.removeFromParent();
+  // (The cork's own little cards lie flat, unread from the shelf's view: each star's figure on a DYMO label on the
+  // rail's front instead, as the bays' and the money's are. No cork: the pins stand in the foam.)
+  for (const o of partsNamed(end, /^(star_tag_\d|cork)$/)) o.removeFromParent();
   const pennants: Pennant[] = Array.from({ length: PENNANTS.pins }, (_, k) => {
     const pin = partsNamed(end, new RegExp(`^pin_${k + 1}$`))[0]!, x = PENNANTS.xs[k]!, tag = cardAt(frame, x, PRINT.star.width, PRINT.star.high);
     pin.position.x = x - PENNANTS.fly; end.add(tag);
-    // (Its own cork under its pin.)
-    const cork = corkProto?.clone(true) ?? null;
-    if (cork) { cork.position.x = pin.position.x; cork.scale.x = 0.5; end.add(cork); }
     const flag = proto.clone(true), canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 128 });
     const cloth = new THREE.CanvasTexture(canvas); cloth.colorSpace = THREE.SRGBColorSpace; cloth.flipY = false; cloth.anisotropy = 8;
     const morphs: THREE.Mesh[] = [];
@@ -205,7 +196,7 @@ export function dressStarsEnd(end: THREE.Object3D, file: THREE.Object3D) {
     });
     flag.position.set(pin.position.x, PENNANTS.open, pin.position.z); flag.scale.setScalar(PENNANTS.scale); flag.rotation.y = PENNANTS.yaw; flag.visible = false;
     end.add(flag);
-    return { flag, pin, cork, tag, cloth, morphs, card: createCardCanvas(tag, PRINT.star.w, PRINT.star.h), at: PENNANTS.open, drawn: '' };
+    return { flag, pin, tag, cloth, morphs, label: dymoLabel(tag, PRINT.starH), at: PENNANTS.open, drawn: '' };
   });
   let last = -1;
   return {
@@ -217,7 +208,6 @@ export function dressStarsEnd(end: THREE.Object3D, file: THREE.Object3D) {
       pennants.forEach((p, k) => {
         const s = stars[k];
         p.flag.visible = p.pin.visible = p.tag.visible = !!s;
-        if (p.cork) p.cork.visible = !!s;
         if (!s) return;
         const key = `${s.picto} ${s.state} ${s.now}`;
         if (key !== p.drawn) { p.drawn = key; void dress(p, s); }
@@ -245,10 +235,5 @@ async function dress(p: Pennant, s: StarView): Promise<void> {
     g.drawImage(img, GLYPH_BOX.x, GLYPH_BOX.y, GLYPH_BOX.size, GLYPH_BOX.size);
   }
   p.cloth.needsUpdate = true;
-  await kitFace();
-  const pen = p.card, { w, h, size } = PRINT.star, t = pen.g;
-  t.fillStyle = pen.card; t.fillRect(0, 0, w, h);
-  t.fillStyle = t.strokeStyle = INK[s.state]; t.textBaseline = 'middle'; t.lineJoin = 'round'; t.textAlign = 'center';
-  t.font = `${size}px Kit`; pen.print(cardText(s), w / 2, h / 2 + 6, w - 50, PRINT.weight);
-  pen.commit();
+  p.label.print(cardText(s), TAPE[s.state]);
 }

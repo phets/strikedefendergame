@@ -16,7 +16,7 @@ import { noParts } from '../src/ui/shelf/unitParts';
 
 /** One kind of stand's parts, bare: a group, its ring's uniforms, a band. */
 const partsOf = (): StandParts => ({ group: new THREE.Group(), wood: [], fill: { value: 0 }, tint: { value: new THREE.Color() }, pips: [], band: new THREE.Group(), rod: null, shells: [], ring: new THREE.Mesh() });
-const standOf = (): Stand => ({ air: partsOf(), gun: partsOf(), socket: new THREE.Group(), tag: new THREE.Group(), label: async () => undefined });
+const standOf = (): Stand => ({ air: partsOf(), gun: partsOf(), plug: new THREE.Group(), tag: new THREE.Group(), label: () => undefined });
 /** A slot with no model loaded (its ring, band and pips only). */
 const slotOf = (): Slot => ({ id: 'hog', unit: null, stores: [], storeScales: [], smoke: [], points: [], paint: null, isGun: false, ringKey: '', fillStep: -1, firstIn: 0, isBuilt: false, parts: noParts(), trail: new THREE.Group(), glow: [], fire: { core: new THREE.Mesh(), glow: new THREE.Sprite(), rings: [] } as unknown as Slot['fire'], m: moment() });
 /** A HOG reloading, `done` of its rearm through, with `rounds` left. */
