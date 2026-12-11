@@ -6,7 +6,8 @@
  * - **The cursor:** its ring on the ground (solid when ready; hollow with a filling arc and the seconds left when not),
  *   and the chip by it: the picked weapon's glyph and its rounds in a dark box.
  * - **Our own units under a call** (a warning ring and their loss), a guided weapon's target ring and its launch mark,
- *   and the slots of a call that picks several.
+ *   and the slots of a call that picks several. The rings lie on the ground as the projector's light
+ *   (src/ui/thrownKit.ts), each its size on the screen where it is; past the marks' ground, on the screen as before.
  *
  * The countdown windows are windowMarks.ts, the pass in the air passMarks.ts, the refusal refusedMarks.ts, and what they
  * share orderMarkKit.ts.
@@ -18,6 +19,7 @@ import type { WeaponSpec } from '../rules/spec';
 import type { XY } from '../rules/pattern';
 import type { MarkStyle } from './marks';
 import { cased, lift, midOf, plateMark, type OrderView } from './orderMarkKit';
+import { dotInk, put, spotOf, thrown } from './thrownKit';
 
 export type { RefusedWhy } from './refusedMarks';
 
@@ -85,22 +87,43 @@ function weaponGlyph(layer: MarkLayer, o: Pt, w: WeaponSpec, rgb: string): void 
   }
 }
 
-/** Our own unit at screen point `q` under the call: a ring round it, closing in as it appears (`appearing`; the console:
- * with a hazard edge of stripes), and what it would lose on a plate. */
-export function warningMarks(layer: MarkLayer, m: MarkStyle, q: Pt, text: string, appearing: number): void {
-  const k = m.warn, r = 16 + 14 * (1 - appearing), isHazard = k.shape === 'hazard';
-  layer.screen.arc(q, r, 0, 1, { rgb: k.rgb, alpha: 0.95, width: k.width, ...cased(m) });
-  if (isHazard) {
-    layer.screen.arc(q, r + 6.5, 0, 1, { rgb: '0,0,0', alpha: 0.75, width: 6, keep: true });
-    layer.screen.arc(q, r + 6.5, 0, 1, { rgb: k.rgb, width: 4.5, dash: [5, 5], keep: true });
+/** The warning ring: its radius and how much wider it starts, px; its line, px (bold: the hazard's), its lamp's
+ * strength (a little over a line's: it must warn on a pale field, and stay amber) and its tint's inside it. One whole
+ * ring: the hazard edge's stripes beside it ran together with it as light, and a ring of dashes warned less. */
+const WARN = { r: 24, grow: 14, px: 6.4, bright: 1.25, fill: 0.4 } as const;
+
+/** Our own unit at ground point `at` under the call: a ring round it on the ground, the projector's light, whole over
+ * trees and roofs (it must warn), tinted inside, closing in as it appears (`appearing`; the console's hazard: a bold
+ * ring), and what it would lose on a plate beside it on the screen. */
+export function warningMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY, text: string, appearing: number): void {
+  const k = m.warn, r = WARN.r + WARN.grow * (1 - appearing), isHazard = k.shape === 'hazard', q = v.project(lift(v, at)), s = spotOf(layer, v, at, r + 12);
+  if (s) {
+    layer.ground.disc(at, r * s.mpp, { rgb: k.rgb, alpha: WARN.fill, whole: true, keep: true });
+    layer.ground.arc(at, r * s.mpp, 0, 1, { ...thrown(k.rgb, WARN.bright, isHazard ? WARN.px : undefined), whole: true });
+  } else if (q.isVisible) {
+    layer.screen.arc(q, r, 0, 1, { rgb: k.rgb, alpha: 0.95, width: k.width, ...cased(m) });
+    if (isHazard) layer.screen.arc(q, r + 6.5, 0, 1, { rgb: k.rgb, width: 4.5, dash: [5, 5], casing: 0.75, under: 0.75, keep: true });
   }
-  plateMark(layer, m, { x: q.x + (isHazard ? 28 : 18), y: q.y }, text, k.edge, k.ink);
+  if (q.isVisible) plateMark(layer, m, { x: q.x + (isHazard ? 34 : 18), y: q.y }, text, k.edge, k.ink);
 }
 
-/** A guided weapon's target at screen point `q`: a ring round the vehicle with four ticks across it, in the call's
- * colour, or in `rgb` (the light of the hit it would be: src/ui/bullseyePlate.ts). */
-export function targetMarks(layer: MarkLayer, m: MarkStyle, q: Pt, alpha: number, rgb: string = m.call.rgb): void {
-  const r = 16, tick: Ink = { rgb, alpha, width: 2, ...cased(m) };
+/** The target ring: its radius, px; its four ticks, from and to (px from its middle: outside the ring, clear of its
+ * glow at their far end) and their width, px. */
+const TARGET = { r: 16, from: 20, to: 29, tickPx: 3 } as const;
+
+/** A guided weapon's target at ground point `at`: a ring round the vehicle on the ground with four ticks out from it
+ * (up, down, left and right as the screen sees them), the projector's light in the call's colour, or in `rgb` (the
+ * light of the hit it would be: src/ui/bullseyePlate.ts). */
+export function targetMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY, alpha: number, rgb: string = m.call.rgb): void {
+  const s = spotOf(layer, v, at, TARGET.to + 8);
+  if (!s) { const q = v.project(lift(v, at)); if (q.isVisible) targetOnScreen(layer, m, q, alpha, rgb); return; }
+  layer.ground.arc(at, TARGET.r * s.mpp, 0, 1, thrown(rgb, alpha));
+  for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) layer.ground.segment(put(s, x * TARGET.from, y * TARGET.from), put(s, x * TARGET.to, y * TARGET.to), thrown(rgb, alpha, TARGET.tickPx));
+}
+
+/** The target past the marks' ground, at screen point `q`: the ring with four ticks across it, inked. */
+function targetOnScreen(layer: MarkLayer, m: MarkStyle, q: Pt, alpha: number, rgb: string): void {
+  const r = TARGET.r, tick: Ink = { rgb, alpha, width: 2, ...cased(m) };
   layer.screen.arc(q, r, 0, 1, { rgb, alpha, width: 2.5, ...cased(m) });
   for (let j = 0; j < 4; j++) {
     const ca = Math.cos((j * Math.PI) / 2), sa = Math.sin((j * Math.PI) / 2);
@@ -108,17 +131,23 @@ export function targetMarks(layer: MarkLayer, m: MarkStyle, q: Pt, alpha: number
   }
 }
 
-/** The slots of a call that picks several vehicles, under the ring at screen point `q`: `taken` filled, the rest hollow,
- * so a player who pressed once and waits sees the call still open (the owner's "no silent rules"). */
-const SLOTS = { below: 36, r: 7.5, gap: 20 } as const;
+/** The slots of a call that picks several vehicles, under the target's ring: `taken` filled, the rest hollow, so a
+ * player who pressed once and waits sees the call still open (the owner's "no silent rules"): how far below the ring's
+ * middle (px: on the ground toward the camera, clear of the ring's lower tick), each one's radius and their spacing,
+ * px, and an open one's line, px. */
+const SLOTS = { below: 52, r: 8, gap: 24, px: 2.6 } as const;
 
-/** A call's picks taken (`taken` of `of`), as slots under the ring at `q`: a filled disc each taken, a ring each open. */
-export function slotMarks(layer: MarkLayer, m: MarkStyle, q: Pt, taken: number, of: number): void {
-  const k = m.call, x0 = q.x - ((of - 1) * SLOTS.gap) / 2, y = q.y + SLOTS.below;
+/** A call's picks taken (`taken` of `of`), as slots on the ground under the ring at ground point `at`, the projector's
+ * light: a solid dot of light each taken, a ring each open. */
+export function slotMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY, taken: number, of: number): void {
+  const k = m.call, x0 = -((of - 1) * SLOTS.gap) / 2, s = spotOf(layer, v, at, SLOTS.below + SLOTS.r + (of * SLOTS.gap) / 2), q = s ? null : v.project(lift(v, at));
+  if (!s && !q?.isVisible) return;
   for (let j = 0; j < of; j++) {
-    const at = { x: x0 + j * SLOTS.gap, y };
-    if (j < taken) layer.screen.disc(at, SLOTS.r, { rgb: k.rgb, alpha: 1, ...cased(m) });
-    else layer.screen.arc(at, SLOTS.r, 0, 1, { rgb: k.rgb, alpha: 0.9, width: 2, ...cased(m) });
+    const x = x0 + j * SLOTS.gap;
+    if (s && j < taken) layer.ground.arc(put(s, x, SLOTS.below), (SLOTS.r / 2) * s.mpp, 0, 1, dotInk(k.rgb, 1, SLOTS.r));
+    else if (s) layer.ground.arc(put(s, x, SLOTS.below), SLOTS.r * s.mpp, 0, 1, thrown(k.rgb, 0.9, SLOTS.px));
+    else if (j < taken) layer.screen.disc({ x: q!.x + x, y: q!.y + 36 }, 7.5, { rgb: k.rgb, alpha: 1, ...cased(m) });
+    else layer.screen.arc({ x: q!.x + x, y: q!.y + 36 }, 7.5, 0, 1, { rgb: k.rgb, alpha: 0.9, width: 2, ...cased(m) });
   }
 }
 

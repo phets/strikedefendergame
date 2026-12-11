@@ -41,6 +41,8 @@ describe('the hover reach', () => {
     expect(reach).not.toBeNull();
     expect(reach!.r).toBeCloseTo(HOVER_REACH * a.weapon.guided!.standOff, 6);
     mountHoverReach(layer, s, a, a.weapon, '1,2,3');
-    expect(rings).toEqual([reach!.r]);
+    // (Its ring in dashes, each an arc of the reach's radius.)
+    expect(rings.length).toBeGreaterThan(1);
+    expect(new Set(rings)).toEqual(new Set([reach!.r]));
   });
 });
