@@ -238,6 +238,26 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     held, it is won between about 7:30 and 9:30 (a rules-only stand-in, not play). Its win star shows THE LINE and
     no figure. **Trap:** the park is a target worth a call (a heavy battery along a rank takes about four of it at
     30 m apart; at 14 m it took ten and won the mission by 3:50): how far apart it parks is the hold's main number.
+- **The open flank** (the Geisa campaign plan's G5; `src/rules/frontFlank.ts`): a front mission may say that one side
+  of its strip is open to the enemy's ground (`front.flank`: `side` left or right of the advance, `off` m beyond the
+  strip's edge, 105 at the most: the ground's cells reach no further).
+  - **A flank column** (a wave `flank: true`; refused at load without `front.flank`) makes no choice: from the moment
+    it is on the map it is bound for the end of our line on the open side (its cue a `join` to that corner,
+    `turnOf`), leaves its road where that passes nearest (within `join.choose` m: **its road must pass that near the
+    open side**, or it drives on to the position as a column of a mission without a front) and its tanks stand beyond
+    the strip's side round our line's end (`Vehicle.flank`, a `behind` under 0: half a gap past our line to half a gap
+    behind it), facing into the strip. They are of the edge stretch: counted on it, firing into it (into our tanks'
+    sides, the table's side share), fired at from it, and they keep to our line's end as it moves.
+  - **Turned:** the edge stretch outnumbered goes back; `shape.flank` m behind its neighbour, the neighbour is
+    exposed by the rules that exist, so the line rolls up from that side. The enemy's own group on the edge stretch is
+    never cut off on its open side (`besideOf` `open`). It ends when the flankers are knocked out.
+  - **The cue** is the units: the column on its road at that side, its arrow to our line's end, then the enemy's zone
+    bending round ours. No new mark.
+  - **`front-flank`** (`?mission=front-flank`, `src/missions/front/flank.json`): front-hold's fields east of Geisa,
+    an advance east over 540 m, four stretches, the north side open; flank columns by the north track (the first on
+    the table near 2:30, round our corner near 3:20), line columns by the east road. Left alone the flank is turned
+    near 3:30 and the mission lost near 5:50; a stand-in that knocks out one flank vehicle every 30 s wins near 10
+    minutes, one that also helps the line near 5 to 9 (rules-only stand-ins, not play).
 - **The profiling scene** (`profile-1`, `src/missions/profile/`; the owner, 2026-12-10): a tool mission for the
   frame-time measures, not a player's (how to use it: [rendering.md](rendering.md), "The profiling scene").
   - A mission file's `profiling` (`src/rules/mission.ts ProfilePlan`, checked in `dataFiles.ts`) makes it one: its
