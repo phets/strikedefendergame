@@ -53,7 +53,7 @@
     "ours": {
       "type": "m1",
       "each": 3,
-      "at": 220,
+      "at": 160,
       "entry": [
         302,
         -4310
@@ -67,7 +67,7 @@
     },
     "theirs": {
       "type": "t72",
-      "each": 3,
+      "each": 4,
       "gap": 110,
       "with": [
         {
@@ -88,8 +88,8 @@
     },
     "move": {
       "step": 0.7,
-      "max": 2.6,
-      "free": 5,
+      "max": 1.8,
+      "free": 3.5,
       "forest": 0.5,
       "join": 12
     }
@@ -185,7 +185,7 @@
   "stars": [
     {
       "is": "within",
-      "t": 600
+      "t": 720
     },
     {
       "is": "cleanHands"

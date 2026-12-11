@@ -46,10 +46,6 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   isBounding?: boolean;
   shift?: number;
   fell?: true;
-  /** One of the enemy's reserve (src/rules/frontReserve.ts): `isParked` while it stands in its park, sent with no
-   * column yet; `joinAt` while it drives out of the park, how far along its road it meets it, m. */
-  isParked?: true;
-  joinAt?: number;
   /** One of the enemy's tanks that stand round the end of our line on the front's open flank
    * (src/rules/frontFlank.ts): its place is beyond the strip's side, and it faces into the strip. */
   flank?: true;

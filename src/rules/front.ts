@@ -25,11 +25,13 @@
  *   place out of the band, then drives to a new place, at most `bound.movers` of a stretch's tanks at once while
  *   the enemy faces them, each with its own delay, speed and way over the ground (src/rules/frontGround.ts); a
  *   knocked-out tank's neighbours shift part of the way into its gap.
- * - **The arrivals:** the enemy's columns come by their road, choose the stretch where their side is pushed back
- *   furthest (`join.choose` m short of their line; of equals, the one with the fewest of their tanks, then the
- *   lower), leave the road `join.leave` m short of it and drive to a free place in its line. Our platoons come the
- *   same road the other way, on the mission's schedule, and join the stretch where we are pushed back furthest. On
- *   the road they do not fire and are not fired at by the line; our calls hurt them as anything.
+ * - **The arrivals:** the enemy's columns come by their road, choose the stretch our line threatens most
+ *   (`join.choose` m short of their line; of equals, the one with the fewest of their tanks, then the lower), leave
+ *   the road `join.leave` m short of it and drive to a free place in its line. Our platoons come the same road the
+ *   other way, on the mission's schedule, and join the stretch furthest behind, never one already on its far edge
+ *   while another is open. Each stretch is measured along its own run, from its start to its far edge (G11,
+ *   src/rules/frontArrive.ts runOf), so a line that starts bent is weighed alike everywhere. On the road they do not
+ *   fire and are not fired at by the line; our calls hurt them as anything.
  * - **The line's shape** (the owner's four reactions, 2026-12-09; the numbers are `shape`):
  *   - a bulge is exposed: where a line stands `flank` m or more past its neighbour's, a tank of the other side on
  *     the neighbour stretch fires into it instead, at its nearest tank, when that one is nearer than any enemy on
@@ -96,9 +98,9 @@ import { boundTanks, standAt } from './frontBound';
 import { clearTaken, spotGroundOf } from './frontSpots';
 import { aimStretches, fireFront } from './frontFire';
 import { meetingOf, stepMeeting } from './frontMeet';
-import { atRiver, topOf } from './frontRiver';
+import { atRiver, isOnBank, topOf } from './frontRiver';
 import { isOpenSide } from './frontFlank';
-import { driveOut, isHoldWon, parkReserve, watchHold } from './frontReserve';
+import { isHoldWon, watchHold } from './frontReserve';
 import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
 // (The tests read these two from here, as before the rules were split.)
@@ -136,7 +138,10 @@ export interface FrontState {
   formedAt?: number;
   /** A hold (src/rules/frontReserve.ts): since when the enemy's reserve has been spent with every stretch standing
    * (game time, s); absent while it is not so, and in a front without a reserve. */
-  stoodAt?: number }
+  stoodAt?: number;
+  /** A front with the enemy's reserve (src/rules/frontReserve.ts): the types of his reserve's vehicles not yet sent,
+   * in the order they come. Absent in a front without one. */
+  reserve?: string[] }
 
 /** What the picture reads of the front (the front's report, src/game/frontReport.ts; the picture itself draws the units' zones, src/ui/frontZones.ts): the outline of the ground we hold
  * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
@@ -170,7 +175,7 @@ function firstShot(f: FrontSpec, k: number, j: number, each: number, isOurs: boo
  * in its park (src/rules/frontReserve.ts). `seed` is the battle's. */
 export function newFront(b: Balance, routes: readonly Route[], seed = 0): { front: FrontState; theirs: Vehicle[] } {
   const f = b.front!, q = frameOf(f), on = spotGroundOf(b, f, routes);
-  const front: FrontState = { seed, line: Array.from({ length: f.stretches }, (_, k) => onStretch(f.ours.at, k)), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [], ...(f.meeting ? { isForming: true as const } : {}) };
+  const front: FrontState = { seed, line: Array.from({ length: f.stretches }, (_, k) => onStretch(f.ours.at, k)), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [], ...(f.meeting ? { isForming: true as const } : {}), ...(f.reserve ? { reserve: [...f.reserve.mix] } : {}) };
   const theirs: Vehicle[] = [], along = routes[0]?.length ?? 0, back = q.heading + Math.PI;
   clearTaken();
   for (let k = 0; k < f.stretches; k++) {
@@ -194,7 +199,6 @@ export function newFront(b: Balance, routes: readonly Route[], seed = 0): { fron
     const id = `g${n}`, { depth, across } = standAt(on, seed, id, k, 0, 1, line, false);
     theirs.push({ id, type: w.type, route: 0, slot: 0, along, hp: b.types[w.type]?.hp ?? 100, reloadAt: 0, wave: -1, at: pointOf(f, depth, across), facing: back, stretch: k, across, depth, behind: w.behind });
   });
-  theirs.push(...parkReserve(b, routes));
   return { front, theirs };
 }
 
@@ -220,7 +224,6 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   moveFront(f, front);
   giveUp(s, front, knockOut);
   sendPlatoon(s, b, f, front);
-  driveOut(s, f);
   joinFront(s, b, f, q, front, OURS_ON, THEIRS_ON);
   const fan = f.move.fan;
   boundTanks(s, b, f, q, front, OURS_ON, THEIRS_ON, fan && front.formedAt !== undefined && s.time < front.formedAt + fan.for ? fan.speed : f.move.join);
@@ -288,7 +291,9 @@ function countTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
  * line is past the further forward of them, m (under 0: behind one); `flanked` and `closed`, on how many sides our
  * tanks on the neighbour stretch stand `flank` m, and `gap` m (level with the enemy's own line), past its line;
  * `sides`, how many neighbours it has; `beside`, the furthest forward it may stand without passing a neighbour's
- * enemy tanks (their own line; Infinity with none). A neighbour closed by water beside this stretch's line is no
+ * enemy tanks (their own line; Infinity with none; never those across the river from a neighbour whose line of ours
+ * stands on its bank with no way on, src/rules/frontRiver.ts isOnBank: where the river bends, a stretch whose bank lies
+ * further on still reaches it). A neighbour closed by water beside this stretch's line is no
  * neighbour: the strip's edge. `open`: a side of it is the front's open flank (the enemy's ground: his group there is
  * never cut off). Written into BESIDE. */
 function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof BESIDE {
@@ -302,13 +307,21 @@ function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof B
     BESIDE.ahead = Math.min(BESIDE.ahead, lead);
     if (OURS[j]! > 0 && -lead >= flank) BESIDE.flanked++;
     if (OURS[j]! > 0 && -lead >= gap - LEVEL_M) BESIDE.closed++;
-    if (THEIRS_ON[j]! > 0) BESIDE.beside = Math.min(BESIDE.beside, WAS[j]! + gap);
+    if (THEIRS_ON[j]! > 0 && !isOnBank(f, j, WAS)) BESIDE.beside = Math.min(BESIDE.beside, WAS[j]! + gap);
   }
   return BESIDE;
 }
 
 /** besideOf's answer (one object, written again for each stretch). */
 const BESIDE = { ahead: 0, flanked: 0, closed: 0, sides: 0, beside: 0, open: false };
+
+/** The level neighbour `j` draws an empty stretch to (moveFront): its line, or, where it stands on its river bank with
+ * no way on (src/rules/frontRiver.ts isOnBank), the strip's length (the empty stretch then closes up to its own far
+ * edge, atRiver); the empty stretch's own line `was` past the strip's ends. */
+function levelOf(f: FrontSpec, j: number, was: number): number {
+  if (j < 0 || j >= f.stretches) return was;
+  return isOnBank(f, j, WAS) ? frameOf(f).length : WAS[j]!;
+}
 
 /** The stretches' moves this step by their counts and the line's shape (the module's note); CUT is set for each
  * stretch whose enemy is cut off. */
@@ -319,8 +332,9 @@ function moveFront(f: FrontSpec, front: FrontState): void {
     const ours = OURS[k]!, theirs = THEIRS[k]!, was = WAS[k]!, at = besideOf(f, k, shape.flank, f.theirs.gap);
     let speed: number;
     if (!ours && !theirs) {
-      // Nobody's: drawn level with its neighbours.
-      const left = k > 0 ? WAS[k - 1]! : WAS[k + 1] ?? was, right = k < n - 1 ? WAS[k + 1]! : left;
+      // Nobody's: drawn level with its neighbours; a neighbour standing on its river bank holds it back no more (where
+      // the river bends, its bank lies further on: the stretch closes up to its own).
+      const left = levelOf(f, k > 0 ? k - 1 : k + 1, was), right = k < n - 1 ? levelOf(f, k + 1, was) : left;
       speed = Math.max(-most, Math.min(most, ((left + right) / 2 - was) / STEP));
     } else if (!theirs) speed = Math.max(0, Math.min(free, (at.beside - was) / STEP)); // (A gap, flowed through as far as beside the neighbours' enemy.)
     else if (!ours) speed = -free;

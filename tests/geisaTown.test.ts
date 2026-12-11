@@ -28,25 +28,25 @@ const houses = (JSON.parse(readFileSync(`${DIR}/structures.json`, 'utf8')) as { 
 const m = MISSIONS['geisa-town']!;
 
 const start = () => startMission(roadGraph(roads), B, m, undefined, [], area, houses);
-const parked = (s: Battle) => s.vehicles.filter(v => v.isParked && v.hp > 0).length;
+const left = (s: Battle) => s.front!.reserve!.length;
 
 describe('the enemy’s reserve in a mission in acts', () => {
-  it('feeds the counter-attack’s columns from the park, and the advance wins with the park not yet spent', () => {
+  it('feeds the counter-attack’s columns from the reserve, and the advance wins with the reserve not yet spent', () => {
     const { battle: s, balance: b } = start(), f = b.front!, all = m.front!.reserve!.mix.length;
-    expect(parked(s)).toBe(all);
+    expect(left(s)).toBe(all);
     // (The counter-attack's act begun at once: our line across at the town bridge.)
     s.front!.line[2] = f.banks![2]!.far + 1;
     stepBattle(s, b);
     expect(s.front!.act).toBe(1);
-    // (Its first two columns, sent together: their vehicles leave the park, and no new vehicle comes on the map.)
+    // (Its first two columns, sent together, taken from the reserve; no column of new vehicles beside it.)
     const sent = s.sent, list = m.acts![1]!.waves!.list;
     while (s.sent < sent + 2) stepBattle(s, b);
-    expect(parked(s)).toBe(all - list[0]!.mix.length - list[1]!.mix.length);
+    expect(left(s)).toBe(all - list[0]!.mix.length - list[1]!.mix.length);
     expect(s.vehicles.some(v => v.id.startsWith('c'))).toBe(false);
-    // (Every stretch at its far edge: won, as the last act's advance, while the park still holds vehicles.)
+    // (Every stretch at its far edge: won, as the last act's advance, while the reserve still holds vehicles.)
     s.front!.line.fill(frameOf(f).length - f.won);
     expect(s.front!.line.every((d, k) => d >= topOf(f, k, s.front!.line))).toBe(true);
-    expect(parked(s)).toBeGreaterThan(0);
+    expect(left(s)).toBeGreaterThan(0);
     expect(isFrontWon(s)).toBe(true);
   });
 
