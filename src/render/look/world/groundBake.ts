@@ -108,9 +108,14 @@ export function plainGround(renderer: THREE.WebGPURenderer, ground: THREE.Mesh, 
       const b = early?.bake ?? groundBake(ground, full as THREE.MeshStandardNodeMaterial, p);
       if (early) await early.compiled;
       else {
+        // (The bake's target set only round the call, as startGroundBake's: three r187's compileAsync waits its turn
+        // (serialCompile.ts) and its own steps, and a target left set over the wait took the table's frames, a blank
+        // chapter screen on the 5080.)
         const was = renderer.getRenderTarget();
         renderer.setRenderTarget(b.target);
-        try { await renderer.compileAsync(b.scene, b.camera); } finally { renderer.setRenderTarget(was); }
+        let compiled: Promise<unknown>;
+        try { compiled = renderer.compileAsync(b.scene, b.camera); } finally { renderer.setRenderTarget(was); }
+        await compiled;
       }
       await step?.();
       if (baked) return;
