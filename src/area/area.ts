@@ -38,6 +38,9 @@ export interface Area {
   /** Every building of each of its patches that a battle can destroy, by patch id (structures.json,
    * tools/bake/structures.ts: middle, reach, floor area, index; none when absent). */
   readonly structures: Readonly<Record<string, readonly (readonly [number, number, number, number, number])[]>>;
+  /** The tables with rules' data of their own, by patch id (houses.json `tables`, tools/bake/houses.ts): a table
+   * missing here shares the area's `places` and its grid as they are. */
+  readonly tables: Readonly<Record<string, TableRules>>;
   readonly credits: readonly string[];
   /** The decoded heights, m, row by row from the south (the picture's ground mesh reads them). */
   readonly heights: Float32Array;
@@ -45,6 +48,33 @@ export interface Area {
   heightAt(x: number, y: number): number;
   /** The land class at (x, y): the nearest cell's; null outside the grid or where the data has none. */
   classAt(x: number, y: number): LandCode | null;
+}
+
+/** A table's own rules' data (houses.json `tables[<id>]`): its building places, each with its index in the area's
+ * buildings, and its open ground, boxes `[x0, y0, x1, y1]` (m) whose cells the rules read as grass where the area's
+ * 30 m classes say otherwise (the picture's clearings: the camp at Point Alpha). */
+interface TableRules { places: readonly (readonly [number, number, number?])[]; open: readonly (readonly [number, number, number, number])[] }
+
+/** The ground a battle on one table reads (src/game/battleSetup.ts, the tools' and tests' battles): its building
+ * places, its heights, and its land classes with its open ground laid as grass. */
+export interface TableGround { places: Area['places']; heightAt(x: number, y: number): number; classAt(x: number, y: number): LandCode | null }
+
+/** Area `a` as the rules read it on table `patch`: the table's own places and open ground when it has them (a big
+ * table baked on its own), else the area's shared places and its grid as it is (every table before them: their
+ * missions keep their places, `h<k>` by their index, and their ground). */
+export function tableGround(a: Area, patch: string | undefined): TableGround {
+  const own = patch ? a.tables[patch] : undefined;
+  if (!own) return { places: a.places, heightAt: a.heightAt, classAt: a.classAt };
+  const g = a.grid, open = own.open;
+  return {
+    places: own.places, heightAt: a.heightAt,
+    classAt(x, y) {
+      // (The middle of the cell the area reads at (x, y): a cell is open when its middle lies in a box.)
+      const cx = g.x0 + Math.round((x - g.x0) / g.step) * g.step, cy = g.y0 + Math.round((y - g.y0) / g.step) * g.step;
+      for (const [x0, y0, x1, y1] of open) if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) return LAND.grass;
+      return a.classAt(x, y);
+    },
+  };
 }
 
 /** No land class in the data. */
@@ -63,12 +93,13 @@ export function decodeGrid(grid: Grid, raw: Uint8Array): { heights: Float32Array
   return { heights, classes: raw.slice(2 * n, 3 * n) };
 }
 
-/** The area from its file, its grid's gunzipped bytes, its roads, its building places and its patches' buildings. */
-export function makeArea(file: AreaFile, raw: Uint8Array, roads: Road[] = [], places: readonly (readonly [number, number, number?])[] = [], structures: Area['structures'] = {}): Area {
+/** The area from its file, its grid's gunzipped bytes, its roads, its building places, its patches' buildings and its
+ * tables' own rules' data. */
+export function makeArea(file: AreaFile, raw: Uint8Array, roads: Road[] = [], places: readonly (readonly [number, number, number?])[] = [], structures: Area['structures'] = {}, tables: Area['tables'] = {}): Area {
   const g = file.grid, { heights, classes } = decodeGrid(g, raw);
   const isOn = (fx: number, fy: number) => fx >= 0 && fy >= 0 && fx <= g.nx - 1 && fy <= g.ny - 1;
   return {
-    grid: g, frame: file.frame, roads, places, structures, heights,
+    grid: g, frame: file.frame, roads, places, structures, tables, heights,
     extent: { x0: g.x0, y0: g.y0, x1: g.x0 + (g.nx - 1) * g.step, y1: g.y0 + (g.ny - 1) * g.step },
     credits: [...new Set((file.tiles ?? []).flatMap(t => t.credits))],
     heightAt(x, y) {

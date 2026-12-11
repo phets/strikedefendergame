@@ -2,13 +2,16 @@
  * The Geisa campaign's big table (a video game's detailed terrain; the owner's choices of 2026-12-10: one big table, a
  * rectangle, with the eastern part of Rasdorf): its baked files are its config's box, the places its missions need lie
  * on it, the first table lies inside it, and the house of 2003 on the road cut is in neither its picture nor its rules.
+ * Its rules read its own houses and its own ground (the camp's clearing open); every other table keeps the area's.
  *
  * @module
  */
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { gridCounts, isInBox, patchBox, type BoxFile, type CountsFile } from '../src/area/patchBox';
 import { AREA_SPECIALS } from '../src/render/areaSpecials';
+import { LAND, makeArea, tableGround, type Area, type AreaFile } from '../src/area/area';
 
 const AREA = 'areas/pointalpha-1985/', ID = 'patch-geisa-wide';
 const json = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T;
@@ -39,5 +42,18 @@ describe("Geisa's big table", () => {
     const structures = json<{ patches: Record<string, number[][]> }>(`${AREA}structures.json`).patches;
     expect(structures[ID]!.length).toBeGreaterThan(structures['patch-geisa']!.length);
     expect(structures[ID]!.some(s => s[4] === 32302)).toBe(false);
+  });
+
+  it("has its own houses and the camp's clearing open in its rules; every other table keeps the area's", () => {
+    const houses = json<{ places: [number, number, number][]; tables: Area['tables'] }>(`${AREA}houses.json`);
+    const area = makeArea(json<AreaFile>(`${AREA}ground.json`), gunzipSync(readFileSync(`${AREA}ground.bin`)), [], houses.places, {}, houses.tables);
+    const own = tableGround(area, ID), first = tableGround(area, 'patch-geisa');
+    expect(own.places.length).toBeGreaterThan(houses.places.length);
+    expect(own.places.every(([x, y, k]) => isInBox(box, x, y) && k !== 32302)).toBe(true);
+    // (The camp at Point Alpha: wood in the area's 30 m classes, open ground on this table, as its picture has it.)
+    expect(area.classAt(-540, -3420)).toBe(LAND.forest);
+    expect(own.classAt(-540, -3420)).toBe(LAND.grass);
+    expect(first.places).toBe(houses.places);
+    expect(first.classAt(-540, -3420)).toBe(LAND.forest);
   });
 });

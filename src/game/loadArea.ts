@@ -35,13 +35,14 @@ async function roadsOf(id: string): Promise<Road[]> {
   return net.roads;
 }
 
-/** Area `id`'s building places for paratroopers (houses.json, tools/bake/houses.ts), or none if it has no file. */
-async function placesOf(id: string): Promise<[number, number, number][]> {
+/** Area `id`'s building places for paratroopers, shared by its tables, and the rules' own data of the tables that
+ * have it (houses.json, tools/bake/houses.ts), or none if it has no file. */
+async function placesOf(id: string): Promise<{ places: [number, number, number][]; tables: Area['tables'] }> {
   const url = areaFile(id, 'houses.json');
-  if (!url) return [];
-  const f = (await (await fetch(url)).json()) as { version: string; places: [number, number, number][] };
-  if (f.version !== 'houses-2') throw new Error(`the area's places are format ${f.version}; this game reads houses-2`);
-  return f.places;
+  if (!url) return { places: [], tables: {} };
+  const f = (await (await fetch(url)).json()) as { version: string; places: [number, number, number][]; tables?: Area['tables'] };
+  if (f.version !== 'houses-3') throw new Error(`the area's places are format ${f.version}; this game reads houses-3`);
+  return { places: f.places, tables: f.tables ?? {} };
 }
 
 /** Area `id`'s patches' buildings a battle can destroy (structures.json, tools/bake/structures.ts), or none if it has
@@ -69,5 +70,6 @@ export function loadArea(id: string = DEFAULT_AREA): Promise<Area> {
 async function readArea(id: string): Promise<Area> {
   const file = (await (await fetch(fileOf(id, 'ground.json'))).json()) as AreaFile;
   const raw = await gunzip(await (await fetch(fileOf(id, 'ground.bin'))).arrayBuffer());
-  return makeArea(file, raw, await roadsOf(id), await placesOf(id), await structuresOf(id));
+  const { places, tables } = await placesOf(id);
+  return makeArea(file, raw, await roadsOf(id), places, await structuresOf(id), tables);
 }

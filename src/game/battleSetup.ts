@@ -5,7 +5,7 @@
  *
  * @module
  */
-import type { Area } from '../area/area';
+import { tableGround, type Area } from '../area/area';
 import { structuresOf } from '../rules/buildings';
 import { placesNear, PLACE_REACH } from '../rules/ground';
 import { battleRoutes, frontOnGround, routesOnGround } from '../rules/mission';
@@ -44,15 +44,17 @@ export function battleLayers(): { root: HTMLElement; overlay: HTMLElement } {
 
 /** The battle of `play` laid over `table` on `area` (the table given the battle's spots and buildings, in place). */
 export function layBattle(table: Balance, area: Area, play: Pick<Play, 'place' | 'seed'>): Battle {
-  // The battle's building places for paratroopers: the area's houses near its own routes (src/rules/ground.ts).
+  // The ground as the rules read it on the mission's table: its places and its open ground (src/area/area.ts).
+  const patch = play.place?.patch ?? Object.keys(area.structures)[0] ?? '', ground = tableGround(area, patch);
+  // The battle's building places for paratroopers: the table's houses near its own routes (src/rules/ground.ts).
   // (Each route with its climbs and its stretches under trees: src/rules/mission.ts routesOnGround.)
   // (Its waves' routes, then the detours round its destructible bridges: src/rules/bridges.ts.)
-  const graph = graphOf(area.roads), routes = routesOnGround(battleRoutes(graph, routesOf(graph, table), table), table, area);
-  table.spots = placesNear(routes.slice(0, table.waveRoutes), area.places, PLACE_REACH);
+  const graph = graphOf(area.roads), routes = routesOnGround(battleRoutes(graph, routesOf(graph, table), table), table, ground);
+  table.spots = placesNear(routes.slice(0, table.waveRoutes), ground.places, PLACE_REACH);
   // The battle's buildings, which its strikes can destroy: every building of the mission's patch (src/rules/buildings.ts).
-  table.structures = table.buildings ? structuresOf(area.structures[play.place?.patch ?? Object.keys(area.structures)[0] ?? ''] ?? [], table.buildings) : [];
+  table.structures = table.buildings ? structuresOf(area.structures[patch] ?? [], table.buildings) : [];
   // A front mission's stretches, each given its land (src/rules/front.ts).
-  frontOnGround(table, area, graph);
+  frontOnGround(table, ground, graph);
   const battle = newBattle(routes, table, play.seed);
   // A try-out's start money, never the game's: `?cash=5000` on the page, or a preview copy that sets
   // window.__startCash (tools/previewCash.mjs), so every type can be bought in the first minutes.
