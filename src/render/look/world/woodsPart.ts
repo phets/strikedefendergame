@@ -16,6 +16,8 @@ import { useSlopeShadeInPieces } from '../../trees/slopeShade';
 import { treeStands } from '../../trees/treeStands';
 import { cascadeShadows } from '../daylight';
 import { bytesOf, jsonOf } from './patchData';
+import { AREA_SPECIALS } from '../../areaSpecials';
+import { borderClearing, loadBorderCourse } from '../../props/borderCourse';
 import type { WorldPart } from './worldPart';
 
 /** The tree files (packed by tools/bake/pack.ts: a species' shapes as its file's scenes), in trees.bin's variant order
@@ -28,10 +30,12 @@ export const woodsPart: WorldPart = {
   isIn: s => !!(s.area || s.hull || s.trees),
   // (After the ground's heights: the trees' lists read them.)
   stage: s => (s.area || s.trees ? 'trees' : null),
-  async build({ renderer, s, p, urls, grid, groundAt, scene, sun, play, hullFrom, parts, info, world }) {
+  async build({ renderer, s, at, p, urls, grid, groundAt, scene, sun, play, hullFrom, parts, info, world }) {
     if (s.area) {
-      // (The roads' cut corridors through the woods: no tree within a road's half width and 4 m of it, roadClear.ts.)
-      const lanes = (await jsonOf<{ roads: { pts: [number, number][]; width?: number }[] }>(urls.network)).roads;
+      // (The roads' cut corridors through the woods: no tree within a road's half width and 4 m of it, roadClear.ts;
+      // a table's border cleared as one more, borderCourse.ts.)
+      const border = AREA_SPECIALS[at.patch]?.border, course = border ? await loadBorderCourse(border) : null;
+      const lanes = [...(await jsonOf<{ roads: { pts: [number, number][]; width?: number }[] }>(urls.network)).roads, ...(course ? [borderClearing(course)] : [])];
       const t = await paced(areaTreesInPieces(grid, play, new Float32Array((await bytesOf(urls.trees)).buffer), p.box, 1.5, await paced(roadClearanceInPieces(lanes, 4), s.step)), s.step);
       // (The woods lit by the slopes they stand on, the area's grid: slopeShade.ts.)
       await paced(useSlopeShadeInPieces(grid), s.step);

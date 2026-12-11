@@ -147,7 +147,9 @@ n[:] = height_normal(hgt, 3.0); o[..., 1] = 0.95
 for nm, x, torn in (("mesh", 0, False), ("mesh_torn", 256, True)):
     a, n, o = region(nm, x, 640, 256, 256, (3.0, 3.2))
     ys_, xs_ = np.mgrid[0:256, 0:256]
-    d1 = ((xs_ + ys_ * 0.5) % 8) < 1.4; d2 = ((xs_ - ys_ * 0.5) % 8) < 1.4
+    # (The strands 3 of every 8 texels: expanded metal's narrow openings, about 60 % metal, so the panel's coverage stays
+    # over the 0.5 cut-off down its mip levels and the fence reads as the grey veil it was from afar, not as bare posts.)
+    d1 = ((xs_ + ys_ * 0.5) % 8) < 3.0; d2 = ((xs_ - ys_ * 0.5) % 8) < 3.0
     a[..., 3] = (d1 | d2).astype(np.float32); a[..., :3] = rgb((110, 116, 110)); o[..., 1] = 0.5; o[..., 2] = 0.7
     if torn:                                                             # a hole blown through, the edges rusting
         hole = np.hypot(xs_ - 130, (ys_ - 170) * 0.8) < 70 + noise(256, 256, 4, 20)

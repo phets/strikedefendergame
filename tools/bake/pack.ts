@@ -156,6 +156,8 @@ async function packScenery(model: PackModel): Promise<void> {
   }
   // The border props (assets/props/border): the watchtower, pillars, sandbags, wire, the fence, road blocks, whole and wrecked.
   await model('packed/props/border_kit.glb', ['assets/props/border/border_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'cards'].map(m => `assets/props/border/border_${m}.png`));
+  // Observation Post Alpha's camp of 1985 (assets/landmarks/op-alpha), the Geisa campaign's big table's landmark set.
+  await model('packed/landmarks/op_alpha.glb', ['assets/landmarks/op-alpha/op_alpha.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/op-alpha/camp_${m}.png`));
   await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
 }
 

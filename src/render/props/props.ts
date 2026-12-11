@@ -1,8 +1,8 @@
 /**
- * The farm, village and garden kits drawn where propPlan.ts places them (in the strike video game): each piece's whole and
- * wrecked meshes one instanced draw each over the patch, set on the drawn ground. A prop within a burst's reach shows
- * its wreck from the burst's time (the READMEs' cheap damaged look, on the same footprint); before it, its whole self,
- * so a replay and a scrub draw the same. A kit that does not load leaves its props out, with a warning.
+ * The farm, village, garden and border kits drawn where propPlan.ts and borderCourse.ts place them (in the strike video
+ * game): each piece's whole and wrecked meshes one instanced draw each over the patch, set on the drawn ground. A prop
+ * within a burst's reach shows its wreck from the burst's time (the READMEs' cheap damaged look, on the same
+ * footprint); before it, its whole self, so a replay and a scrub draw the same. A kit that does not load leaves its props out, with a warning.
  *
  * @module
  */
@@ -29,7 +29,7 @@ export function createProps(places: readonly PropPlace[], dir: string, groundAt:
   group.name = 'props';
   // (Which props show their wreck now, as last drawn; changed only when a burst lands or the time goes back.)
   let shown = '', wreckedCount = 0;
-  const ready = Promise.all((['farm', 'village', 'garden'] as const).map(async kit => {
+  const ready = Promise.all((['farm', 'village', 'garden', 'border'] as const).map(async kit => {
     const mine = places.filter(p => p.kit === kit);
     if (!mine.length) return;
     try {
