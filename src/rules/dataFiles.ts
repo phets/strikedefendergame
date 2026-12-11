@@ -89,7 +89,6 @@ function checkMissionActs(out: Problems, m: Record<string, unknown>, entries: Re
   if (m.acts === undefined) return;
   const acts = checkArray(out, 'acts', m.acts);
   if (!m.front) out.push('acts: only a front mission has acts');
-  if (fieldsOf(m.front)?.reserve !== undefined) out.push('acts: none in a mission with the enemy\'s reserve (a hold is one whole mission)');
   if (acts.length < 2) out.push('acts: two acts or more');
   let before = 0;
   acts.forEach((v, k) => {
@@ -205,17 +204,14 @@ function checkFlankWaves(out: Problems, m: Record<string, unknown>): void {
 }
 
 /** Notes the problems of the enemy's reserve in a mission's front `f` (optional; src/rules/frontReserve.ts
- * ReservePlan): where it parks, the way it faces, its vehicles (one at the least), how many abreast; never in a
- * meeting (the mission's acts are checked with them). */
+ * ReservePlan): its vehicles (one at the least), in the order they come; never in a
+ * meeting. In a mission in acts it feeds every act's columns, and the last act's advance wins. */
 function checkReserve(out: Problems, f: Record<string, unknown>): void {
   const r = checkObject(out, 'front.reserve', f.reserve, true);
   if (!r) return;
-  checkPoint(out, 'front.reserve.at', r.at);
-  checkNumber(out, 'front.reserve.facing', r.facing, 0, 360);
   const mix = checkArray(out, 'front.reserve.mix', r.mix);
   if (!mix.length) out.push('front.reserve.mix: a reserve has a vehicle at the least');
   mix.forEach((t, k) => checkString(out, `front.reserve.mix[${k}]`, t));
-  if (checkNumber(out, 'front.reserve.abreast', r.abreast, 1, Infinity, true) && r.abreast !== undefined && !Number.isInteger(r.abreast)) out.push('front.reserve.abreast: not a whole number');
   if (f.meeting === true) out.push('front.reserve: none in a meeting');
 }
 

@@ -77,7 +77,8 @@ export interface FrontPlan {
   ours: { type: string; each: number | number[]; at: number | number[]; entry?: [number, number]; arrive?: PlatoonPlan };
   theirs: { type: string; each: number | number[]; gap: number; with?: { type: string; stretch: number; behind: number }[] };
   /** The enemy's reserve, parked in view behind his line (src/rules/frontReserve.ts): his columns are taken from it,
-   * and the mission is won by holding until it is spent. Never in a meeting nor in a mission in acts. */
+   * and the mission is won by holding until it is spent. Never in a meeting. In a mission in acts it feeds every
+   * act's columns until it is spent, and the last act's advance wins, not the hold. */
   reserve?: ReservePlan;
   /** Its far edge follows the river (src/rules/frontRiver.ts): each stretch's far edge is the river's near bank where
    * the river crosses it. Absent: the strip's own straight far edge. */
