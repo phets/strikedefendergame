@@ -144,7 +144,7 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
         const f = frameBetween(p.frames.title, p.frames.chooser, s.camera);
         p.projector.frame(f); p.motes.frame(f);
       }
-      p.projector.fill(s.fill);
+      p.projector.fill(s.fill, s.trace);
       if (s.logo > 0 || !Number.isFinite(s.caseUp)) { put('logo'); p.projector.push(s.logo, s.logoTurn); }
       else if (s.year > 0 || (s.lid <= 0 && s.latches < 1)) { put('year'); p.projector.push(s.year, s.yearTurn); }
       else if (missions > 0 && table?.slide) { put('missions'); p.projector.push(missions, 0); }

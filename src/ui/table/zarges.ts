@@ -188,7 +188,9 @@ function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number, name:
   spray.colorSpace = THREE.SRGBColorSpace; spray.anisotropy = 8;
   // (The area's U runs against the lettering as it is seen on the shut lid: read mirrored.)
   spray.repeat.x = -1; spray.offset.x = 1;
-  const decal = new THREE.Mesh(area.geometry, new THREE.MeshStandardNodeMaterial({ map: spray, transparent: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  // (Its own copy of the area's shape: the file's is shared by every case built on the page, and freed with the decal it
+  // was used in submit after it was destroyed.)
+  const decal = new THREE.Mesh(area.geometry.clone(), new THREE.MeshStandardNodeMaterial({ map: spray, transparent: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   decal.receiveShadow = true; area.add(decal);
   const baseInner = new THREE.Group(); body.add(baseInner);
   const lidInner = innerOfLid(body);

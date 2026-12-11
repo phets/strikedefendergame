@@ -56,10 +56,9 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
 - **The loading** (the owner, 2026-12-11: "Avoid the 13s freezes. The world must be built when the scene is static and
   only the 1985 is being filled in. During this part, freezes up to 3s are acceptable."): the olive screen (`#splash`
   in index.html and look/game.html, plain HTML/CSS, POINT ALPHA 1985 small in the stencil face; a thin bar past 5 s)
-  covers only the opening's own load. The battle's load (`tableScreen.ts load`: the case's table, the world, its
-  lay-in) starts only once the opening stands still on its title frame. One progress hook, `startup.ts startShare(part)`
-  ('opening' for the bar, 'world' for the fill): steps done over steps known (`START_STEPS`), the world's own build
-  progress inside its step. Trap: every `TableControls` question (`isReady`, `progress`, `whenReady`) BUILDS the world
+  covers the opening's own load and the chapter's case (`openingShare`, steps done over steps known, for its bar). The
+  battle's load (`tableScreen.ts load`: the world, its lay-in) starts only once the opening stands still on its title
+  frame; the 1985 fill reads `startup.ts startProgress` (the lead's chunked start, #610). Trap: every `TableControls` question (`isReady`, `progress`, `whenReady`) BUILDS the world
   it asks about: never ask before the mission is told (`tableFrames.ts isTold`). The room's warm-ups hold the frames
   (`frames.holdDuring`): a warm-up hides all but a batch of the room's meshes.
 - **The opening** (`openingTimeline.ts`, pure and tested; `tableOpening.ts` shows it): the logo slide pushed in from
@@ -73,8 +72,10 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
   pressure (a noise field on its alpha), rest spots at the stencil's corners, hiccups, hair smears; fills of straight
   overlapping strokes. 1985 and POINT ALPHA in the full Saira Stencil One (`src/ui/fonts/saira-stencil.woff2`, OFL;
   load it before painting, `stencilFaceIn`, or the fallback face is drawn).
-- **The case** (`zarges.ts`, the stand-in built in code behind the `ZargesCase` interface; `zargesLayout.ts`, pure):
-  the lid's contents (the map) stand in the room's frame at the open place whether shut or open, hidden while shut,
+- **The case** (`zarges.ts`: 3D Models' `packed/props/zarges.glb`, scaled evenly ×3.575 to the map (`ZARGES.scale`),
+  its lid open flat at rotation.x −PI, its latches +1.9; the stand-in built in code where the file is missing, behind
+  the same `ZargesCase` interface; `zargesLayout.ts`, pure; the map's cut made the lid's shape, `cutRound`'s
+  `aspect`): the lid's contents (the map) stand in the room's frame at the open place whether shut or open, hidden while shut,
   following the lid only while it swings: the world laid into the map reads its frame and must never see it upside
   down. The world is faded out until the lid lies open.
 - **The chooser** (`tableScene.ts`, `missionSlide.ts`, `missionAreas.ts`): the areas grown from each mission's position
@@ -89,11 +90,10 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
   tree, the yarn and enemy preview, the splash and its baked pictures, and their tests and tools.
 - **Shots:** `node tools/caseChooserShots.mjs <out> [WxH]` (live opening, held beats via `__table.holdOpening`, the
   chooser, a hover, a hatch, a purchase, the return).
-- **Traps:** the start's warm-ups still run whole while `isStarting()` (src/render/core/warmUp.ts, lookView.ts): the
-  still title frame freezes for seconds at a time until the lead's chunked warm-up lands; then read its progress
-  getter in `startShare`. A model clone (`deskModel`) is shown whole first: a file's scene cloned while a warm-up had
-  its meshes hidden kept them hidden. The GLB case (3D Models' `models/zarges-case`) is to replace the stand-in behind
-  `ZargesCase`.
+- **Traps:** a model clone (`deskModel`) is shown whole first (a file's scene cloned while a warm-up had its meshes
+  hidden kept them hidden). The foam's body stops under the cut-outs' floors (up to the top, it hid the models). The
+  light's picture lands smaller on raised things (the lens's height over the table over its height over the thing):
+  the frames are sized for the lid's and the map's heights (`room.ts framesOf`).
 
 ## Current state (2026-12-10): the remaining ground marks are the projector's light
 

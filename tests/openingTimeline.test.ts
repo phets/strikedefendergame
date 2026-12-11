@@ -8,7 +8,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { BEATS, CLOSING_S, fillOrderOf, OPENED, openingAt, SWITCH, switchAt, TITLE_AT, type OpeningInput } from '../src/ui/table/openingTimeline';
+import { BEATS, CLOSING_S, fillOrderOf, OPENED, openingAt, SWITCH, switchAt, TITLE_AT, TRACE_S, type OpeningInput } from '../src/ui/table/openingTimeline';
 
 const at = (o: Partial<OpeningInput> & { t: number }) => openingAt({ share: 0, doneAt: null, skippedAt: null, ...o });
 
@@ -41,11 +41,17 @@ describe('the opening', () => {
     expect(at({ t: TITLE_AT - 0.01, share: 0.5 }).fill).toBe(0);
     const a = at({ t: TITLE_AT + 1, share: 0.3 }), b = at({ t: TITLE_AT + 9, share: 0.3 });
     expect(a.isTitle).toBe(true);
-    expect({ ...a, fill: 0 }).toEqual({ ...b, fill: 0 });
+    expect({ ...a, fill: 0, trace: 0 }).toEqual({ ...b, fill: 0, trace: 0 });
     expect(a.year).toBeCloseTo(1, 1);
   });
+  it('traces 1985\'s outline first, digit after digit, the fill never ahead of the tracing', () => {
+    expect(at({ t: TITLE_AT - 0.1 }).trace).toBe(0);
+    expect(at({ t: TITLE_AT + TRACE_S / 2, share: 0.9 }).trace).toBeCloseTo(0.5, 9);
+    expect(at({ t: TITLE_AT + TRACE_S / 2, share: 0.9 }).fill).toBeCloseTo(0.5, 9);
+    expect(at({ t: TITLE_AT + TRACE_S, share: 0 }).trace).toBeCloseTo(1, 9);
+  });
   it('fills 1985 at the loading\'s true share, never more', () => {
-    expect(at({ t: TITLE_AT + 1, share: 0.3 }).fill).toBeCloseTo(0.3, 12);
+    expect(at({ t: TITLE_AT + 2, share: 0.3 }).fill).toBeCloseTo(0.3, 12);
     expect(at({ t: TITLE_AT + 2, share: 0.7 }).fill).toBeCloseTo(0.7, 12);
     expect(at({ t: TITLE_AT + 2, share: 0.7, doneAt: TITLE_AT + 2 }).fill).toBe(1);
   });
@@ -60,7 +66,7 @@ describe('the opening', () => {
     expect([s.latches, s.lid, s.camera, s.done]).toEqual([0, 0, 0, false]);
   });
   it('once done: the slide off, the latches, the lid, the camera, about 3 s in all', () => {
-    const doneAt = 20, from = doneAt + BEATS.fullHoldS, go = (dt: number) => at({ t: from + dt, share: 1, doneAt });
+    const doneAt = 20, from = Math.max(doneAt, TITLE_AT + TRACE_S) + BEATS.fullHoldS, go = (dt: number) => at({ t: from + dt, share: 1, doneAt });
     expect(go(-0.01).year).toBeCloseTo(1, 1);
     expect(go(BEATS.slideOffS).year).toBeCloseTo(0, 9);
     expect(go(BEATS.slideOffS + BEATS.latchesS).latches).toBeCloseTo(1, 9);
@@ -72,7 +78,7 @@ describe('the opening', () => {
     expect(go(CLOSING_S).done).toBe(true);
   });
   it('skips the first part on a click: the title frame at once', () => {
-    const s = at({ t: 1.2, share: 0.2, skippedAt: 1 });
+    const s = at({ t: 1 + TRACE_S, share: 0.2, skippedAt: 1 });
     expect(s.logo).toBe(0);
     expect([s.caseUp, s.caseRock]).toEqual([0, 0]);
     expect(s.isTitle).toBe(true);

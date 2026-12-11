@@ -55,8 +55,8 @@ export interface Projector {
   readonly now: Frame;
   /** The lens's place, m (the room's frame). */
   readonly lens: THREE.Vector3;
-  /** The year's fill shown (0 to 1). */
-  fill(u: number): void;
+  /** How far the year's outline is traced and its fill shown (0 to 1 each). */
+  fill(u: number, trace: number): void;
   /** The mission area under the pointer (-1 none). */
   hover(k: number): void;
   /** The hatched area (-1 none) and how far its hatching is laid (0 to 1); the wiped one (-1 none) and how much of it
@@ -99,7 +99,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
   slideTex.generateMipmaps = true; slideTex.minFilter = THREE.LinearMipmapLinearFilter; slideTex.magFilter = THREE.LinearFilter; slideTex.needsUpdate = true;
   const now: Frame = { x: 0, z: 0, hx: 1.6, hz: 1.6 };
   const frameU = uniform(new THREE.Vector4(now.x, now.z, now.hx, now.hz)), lensU = uniform(new THREE.Vector3());
-  const pushU = uniform(0), turnU = uniform(0), kindU = uniform(0), fillU = uniform(0), hoverU = uniform(-1);
+  const pushU = uniform(0), turnU = uniform(0), kindU = uniform(0), fillU = uniform(0), traceU = uniform(1), hoverU = uniform(-1);
   const hatchU = uniform(-1), laidU = uniform(0), wipedU = uniform(-1), leftU = uniform(0);
   const stars = uniformArray(new Array<number>(AREAS * SLOTS).fill(0), 'float');
   const top = float(topY);
@@ -120,7 +120,9 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const code = textureLoad(slideTex, texel).a.mul(255).add(0.5).floor();
     // (The year: the fill's ink where its order is under the fill shown.)
     const isYear = step(1.5, kindU).mul(step(kindU, 2.5)), isMissions = step(2.5, kindU);
-    const filled = isYear.mul(step(0.5, code)).mul(step(code.sub(1).div(254), fillU));
+    const order = code.sub(1).div(254), filled = isYear.mul(step(0.5, code)).mul(step(order, fillU));
+    // (The outline: always on the sheet, but on the year's slide only as far as the pen has traced it.)
+    const traced = float(1).sub(isYear.mul(step(0.5, code)).mul(float(1).sub(step(order, traceU))));
     // (The missions: the pixel's area and star slot.)
     const area = floor(code.div(16)).sub(1), slot = code.sub(floor(code.div(16)).mul(16));
     const near = (dx: number, dy: number) => floor(textureLoad(slideTex, ivec2(clamp(su.mul(SLIDE_PX).add(vec2(dx, dy)), 0, SLIDE_PX - 1))).a.mul(255).add(0.5).div(16)).sub(1);
@@ -137,7 +139,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const inWiped = isMissions.mul(step(abs(area.sub(wipedU)), 0.5)).mul(step(-0.5, wipedU)).mul(leftU);
     const blue = vec3(...FRIENDLY_BLUE.pass);
     const hatchShare = max(inHatched.mul(strokes.mul(FRIENDLY_BLUE.stroke).add(min(laidU.mul(3), 1).mul(FRIENDLY_BLUE.tint))), inWiped.mul(strokes.mul(FRIENDLY_BLUE.stroke).add(FRIENDLY_BLUE.tint)));
-    const pass = ink.r.mul(mix(float(1), ink.g, max(filled, byHover))).mul(mix(float(1), ink.b, starOn));
+    const pass = mix(float(1), ink.r, traced).mul(mix(float(1), ink.g, max(filled, byHover))).mul(mix(float(1), ink.b, starOn));
     // (On the logo's slide the ink is coloured: all three channels.)
     const inked = select(kindU.lessThan(1.5), ink.rgb, vec3(pass)).mul(mix(vec3(1, 1, 1), blue, hatchShare));
     const through = select(onSheet, inked, vec3(1, 1, 1));
@@ -161,7 +163,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
       lamp.angle = Math.atan(Math.hypot(f.hx, f.hz) / (lamp.position.y - topY - 0.7)) + 0.03;
       lensU.value.copy(lamp.position);
     },
-    fill(u) { fillU.value = u; },
+    fill(u, trace) { fillU.value = u; traceU.value = trace; },
     hover(k) { hoverU.value = k; },
     hatch(k, laid, wiped, left) { hatchU.value = k; laidU.value = laid; wipedU.value = wiped; leftU.value = left; },
     star(k, slot, u) { if (k >= 0 && k < AREAS && slot >= 0 && slot < SLOTS) stars.array[k * SLOTS + slot] = u; },

@@ -32,14 +32,18 @@ export const BEATS = {
 /** The title frame: the case settled, the year's slide on, static from here until the loading is done. */
 export const TITLE_AT = BEATS.yearIn[1];
 
+/** How long the pen takes to trace 1985's outline through the stencil once its slide lies on, s (the digits one after
+ * another): life on the still frame while the loading's first share is still to come. */
+export const TRACE_S = 1.6;
+
 /** The opening's state at a time: the logo slide's and the year slide's push (0 off to the right, 1 on its place),
  * each one's small turn while it moves (rad); the case's height over its rest (m, Infinity: not dropped yet) and its
- * rock (rad); the year's fill (0 to 1); the latches' and the lid's opening (0 to 1); the camera's way from the title's
+ * rock (rad); how far 1985's outline is traced and its fill (0 to 1 each); the latches' and the lid's opening (0 to 1); the camera's way from the title's
  * view to the chooser's (0 to 1, eased); whether it stands on the title frame (the loading's time) and whether it is
  * over. */
 export interface OpeningState {
   logo: number; logoTurn: number; year: number; yearTurn: number;
-  caseUp: number; caseRock: number; fill: number;
+  caseUp: number; caseRock: number; trace: number; fill: number;
   latches: number; lid: number; camera: number; isTitle: boolean; done: boolean;
 }
 
@@ -94,8 +98,10 @@ export function openingAt(i: OpeningInput): OpeningState {
   const isTitle = i.t >= titleAt;
   const logo = pushOf(t, BEATS.logoIn, BEATS.logoNudge, BEATS.logoOut), drop = dropOf(t);
   let year = pushOf(t, BEATS.yearIn, null, null), yearMoving = movingOf(t, BEATS.yearIn);
-  const fill = isTitle ? (i.doneAt !== null ? 1 : clamp01(i.share)) : 0;
-  const from = i.doneAt === null ? null : Math.max(titleAt, i.doneAt) + BEATS.fullHoldS;
+  // (The outline traced from the title frame on; the fill never ahead of the tracing, nor of the loading.)
+  const trace = isTitle ? clamp01((i.t - titleAt) / TRACE_S) : 0;
+  const fill = Math.min(trace, isTitle ? (i.doneAt !== null ? 1 : clamp01(i.share)) : 0);
+  const from = i.doneAt === null ? null : Math.max(titleAt + TRACE_S, i.doneAt) + BEATS.fullHoldS;
   let latches = 0, lid = 0, camera = 0, done = false;
   if (from !== null && i.t >= from) {
     const a = i.t - from, off = share(a, 0, BEATS.slideOffS), lidFrom = BEATS.slideOffS + BEATS.latchesS;
@@ -107,7 +113,7 @@ export function openingAt(i: OpeningInput): OpeningState {
   }
   return {
     logo, logoTurn: turnOf(movingOf(t, BEATS.logoIn, BEATS.logoOut), -1), year, yearTurn: turnOf(yearMoving, 1),
-    caseUp: drop.up, caseRock: drop.rock, fill, latches, lid, camera, isTitle: isTitle && from === null, done,
+    caseUp: drop.up, caseRock: drop.rock, trace, fill, latches, lid, camera, isTitle: isTitle && from === null, done,
   };
 }
 
