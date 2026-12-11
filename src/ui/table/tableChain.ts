@@ -7,7 +7,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { convertToTexture, diffuseColor, dot, mix, mrt, normalView, output, pass, positionWorld, smoothstep, step, vec3, vec4 } from 'three/tsl';
+import { convertToTexture, diffuseColor, dot, float, mix, mrt, normalView, output, pass, positionWorld, smoothstep, step, vec3, vec4 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { lookGrade } from '../../render/core/battleLook';
@@ -104,7 +104,7 @@ export function buildChain(p: ChainParts): TableChain {
   const seen = mix(roomLit, worldLit, near.mul(WORLD_FADE));
   // (The battle's own last grade over the table too (battleLook.ts: the lamp's tint and pool, the tilt-shift), its blur
   // the table's, closing to the battle's as the dive lands: one look from the table into the battle.)
-  const aa = fxaa(convertToTexture(lookGrade(vec4(graded(seen), 1), TABLE_BLUR), null, null, { depthBuffer: false }));
+  const aa = fxaa(convertToTexture(lookGrade(vec4(graded(seen), 1), TABLE_BLUR, float(1).sub(LAMP_SHARE)), null, null, { depthBuffer: false }));
   // (FXAA reads its input from a render target of its own: freed with the rest, as it kept two textures a trip.)
   passes.push({ dispose: () => (aa as unknown as { textureNode: { dispose(): void } }).textureNode.dispose() });
   pipeline.outputNode = aa as unknown as THREE.Node;

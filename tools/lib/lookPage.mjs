@@ -80,11 +80,11 @@ export async function trackGpuBytes(page) {
  * By default without the repo's vite config (plain files, any path on the disk allowed, so `/@fs/` works), on `port`
  * (0: any free one; a taken one moves to the next). `config: true` uses vite.config.ts as `npm run dev` does.
  */
-export async function startVite({ port = 0, config = false, root = '.' } = {}) {
+export async function startVite({ port = 0, config = false, root = '.', hmr = true } = {}) {
   const { createServer } = await import('vite');
   const server = await createServer(config
     ? { root, logLevel: 'error', server: { port, strictPort: false } }
-    : { configFile: false, root, base: './', publicDir: false, logLevel: 'warn', server: { port, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
+    : { configFile: false, root, base: './', publicDir: false, logLevel: 'warn', server: { port, strictPort: false, host: '127.0.0.1', fs: { strict: false }, hmr } });
   await server.listen();
   const origin = config ? server.resolvedUrls.local[0] : `http://127.0.0.1:${server.httpServer.address().port}/`;
   return { server, origin };

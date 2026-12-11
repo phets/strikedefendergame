@@ -82,7 +82,8 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
   the same `ZargesCase` interface; `zargesLayout.ts`, pure; the map's cut made the lid's shape, `cutRound`'s
   `aspect`): the lid's contents (the map) stand in the room's frame at the open place whether shut or open, hidden while shut,
   following the lid only while it swings: the world laid into the map reads its frame and must never see it upside
-  down. The world is faded out until the lid lies open.
+  down. The world fades in from the lid's first move (it was held back until the lid lay open, and the map swung up
+  as the bake's coarse picture); shut, its fade is 0.
 - **The chooser** (`tableScene.ts`, `missionSlide.ts`, `missionAreas.ts`): the areas grown from each mission's position
   by a Dijkstra over a cost grid (border 160, river 120, main road 90...; float64 distances), cached a page. Hover: the
   pointer's ray met with the map's plane, thrown to the slide, `areaAt`. A press hatches (friendly blue: the
@@ -102,20 +103,30 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
 - **Traps:** a model clone (`deskModel`) is shown whole first (a file's scene cloned while a warm-up had its meshes
   hidden kept them hidden). The foam's body stops under the cut-outs' floors (up to the top, it hid the models). The
   light's picture lands smaller on raised things (the lens's height over the table over its height over the thing):
-  the frames are sized for the lid's and the map's heights (`room.ts framesOf`). **Not solved:** on the modelled lid
-  the lamp's own picture (its `colorNode`) dropped the year's ink in some sequences (always during the live loading,
-  sometimes after a drop of the case; the uniforms and the texture's bytes were right, held frames showed it): the
-  year's ink is multiplied over the lid's stencil area by a second decal as well (`projector.yearInk`, zarges.ts). The
-  slide texture has no mip chain, and its bytes are copied into its own array (`slideShown`). Find the cause and drop
-  the decal.
+  the frames are sized for the lid's and the map's heights (`room.ts framesOf`). **The lamp's uniforms are in
+  `renderGroup`** (projector.ts): in the object's own group (TSL's default), the modelled case's parts (the GLB's
+  converted materials) kept the values the uniforms had when their lighting was built: the year never showed on the
+  lid (fill and outline 0 then) or stood at the share it had at a rebuild. That was the year's missing ink; the
+  second decal that carried it is gone, 1985 is only the projected light.
+- **Black ink black** (the case follow-ups): the table's chain lays none of the look's shade lift in its
+  room (`lookGrade`'s `liftShare`, 1 − LAMP_SHARE: the battle's lift comes back as the dive lands), and the Formica
+  keeps only a little of the bounce under the slide's black ink (`projector.inkShade`: coloured ink keeps it all).
+  The room round the light is near black now.
+- **The swing primed:** while the opening stands still with the world laid in (`hook.opening.still`), the table is
+  drawn off the screen through its own chain once each at four places of the lid's swing, from the chooser's camera
+  (`tableFrames.ts SWING_PRIMES`): the first frames of the swing with the world in the map took 33-44 ms.
 - **Primer frames** (`tableFrames.draw(primes)`): before the olive screen fades, the opening is drawn once each at
   the case dropped, the year's slide on and the case open (held clock, `opening.hold`): the case's first frame on the
   screen in its drop cost 117 ms though its pipelines were warmed off the screen (`warmRoom` also stands it open).
 - **Models** in the cut-outs: three quarters of the cut-out's length, inside its width.
-- **Measures** (5080 headless, 1366×768, `caseChooserShots.mjs`, after the art director's review of #614): the
-  opening's moving parts 17 ms worst; the still title frame's longest freeze 1.0 s (the lead's chunked start); the
-  closing 34 ms; the chooser 17 ms; a frame drawn with the GPU waited about 3 ms (worst 5 ms); the case open 36 s
-  after the page starts.
+- **Measures** (5080 headless, 1366×768, `caseChooserShots.mjs`, the case follow-ups): every moving frame 17 ms
+  at worst (the opening's moving parts and the closing, the world in the swinging map; `movingOver17` empty); the
+  still title frame's longest freeze 1.1 s (the lead's chunked start); the chooser 17 ms; a frame drawn with the GPU
+  waited about 3 ms (worst 5 ms); the case open 35 s after the page starts. The shot tool's vite has no hot reload
+  (a source saved during a run reloaded the page).
+- **Not done:** the battle shelf's end modules (`shelf_end_money`, `shelf_end_stars` in packed/props/shelf.glb)
+  keep their walnut-era slanted ends: a GLB change for 3D Models (square ends in the rail's ribbed olive profile,
+  the stars' end topped with the foam slab).
 
 ## Current state (2026-12-11): the battle's shelf in olive, foam and DYMO
 

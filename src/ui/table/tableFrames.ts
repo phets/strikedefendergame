@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { gpuIdle } from '../../render/core/rendererInternals';
+import { gpuIdle, nextNodeFrame } from '../../render/core/rendererInternals';
 import { startProgress } from '../../game/startup';
 import { createTableGraphics } from './tableGraphics';
 import { WORLD_FADE } from './tableUniforms';
@@ -38,6 +38,10 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
    * warm-up hides all but a batch of the room's meshes, and a frame drawn between its batches showed the room half
    * empty). Only on the opening's still title frame, or behind a shut case. */
   let warming = 0;
+  /** The lid's swing's places the table is first drawn at, off the screen, while the opening stands still (frame), and
+   * how many are done. */
+  const SWING_PRIMES = [0.35, 0.6, 0.8, 1] as const;
+  let primedSwing = 0;
   const frame = async () => {
     const room = st.room, pipeline = p.rd.pipeline;
     if (!room || !pipeline || warming > 0) return;
@@ -48,10 +52,26 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     showBuild();
     p.input.showPicks();
     p.table.update();
-    // The world laid in faded in over the bake (not before the lid lies open), or out as the camera leaves.
+    // The world laid in faded in over the bake from the lid's first move (the map faces away from the camera then;
+    // held back until the lid lay open, the map swung up as the bake's coarse picture), or out as the camera leaves.
     p.world.fade();
-    if (st.view === 'opening' && (hook.opening?.lid ?? 0) < 1) WORLD_FADE.value = 0;
+    if (st.view === 'opening' && (hook.opening?.lid ?? 0) <= 0) WORLD_FADE.value = 0;
     if (isTold()) p.world.ask();
+    // (While the opening stands still with the world laid in (the loaded hold before the slide goes off): the table
+    // drawn once each, off the screen, as the lid's swing will show it (the map, the foam and the world in it): their
+    // first draw after the world was laid in took a 33-44 ms frame as the lid began to open. Through the table's own
+    // chain (three keys what it builds for an object to the passes drawn before it), a node frame of its own.)
+    if (st.view === 'table') primedSwing = 0;
+    const swing = st.view === 'opening' && hook.opening?.still === true && primedSwing < SWING_PRIMES.length && p.world.isLaidIn() ? SWING_PRIMES[primedSwing++]! : 0;
+    if (swing) {
+      // (From the chooser's camera: what the swing shows is in view.)
+      const pos = camera.position.clone(), turn = camera.quaternion.clone(), fov = camera.fov, shot = p.opening.chooserShot();
+      camera.position.copy(shot.pos); camera.lookAt(shot.look); camera.fov = shot.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      room.zarges.lid(swing); p.world.follow();
+      p.world.render(() => p.rd.asTable(() => p.rd.drawLastFrame()));
+      room.zarges.lid(0); nextNodeFrame(p.rd.renderer);
+      camera.position.copy(pos); camera.quaternion.copy(turn); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    }
     p.world.follow();
     p.world.render(() => p.rd.asTable(() => pipeline.render()));
     p.hitLayer.place(camera, st.busy || st.view !== 'table');

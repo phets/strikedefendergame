@@ -51,7 +51,8 @@ const BEATS = [
   ['open-12-opened', FROM + 3.2, 1, true],
 ];
 
-const { server, origin } = await startVite({ port: 5419 });
+const { server, origin } = await startVite({ port: 5419, hmr: false });
+// (No hot reload: a source saved during a run reloaded the page under the pictures.)
 const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG]);
 const errors = [], measures = {};
 try {
@@ -65,7 +66,7 @@ try {
     const gaps = window.__gaps = []; let last = performance.now();
     const tick = now => {
       const o = window.__table?.opening, view = window.__table?.view;
-      const part = !o || window.__tableShownAt === undefined ? 'olive' : view === 'table' ? 'chooser' : o.title ? 'still' : o.lid > 0 || o.done || (o.share >= 1 && o.t > 6.5) ? 'opening' : 'moving';
+      const part = !o || window.__tableShownAt === undefined ? 'olive' : view === 'table' ? 'chooser' : o.title || o.still ? 'still' : o.lid > 0 || o.done || (o.share >= 1 && o.t > 6.5) ? 'opening' : 'moving';
       gaps.push([Math.round(now - last), part, o ? +o.t.toFixed(2) : -1]); last = now;
       if (gaps.length < 20000) requestAnimationFrame(tick);
     };
@@ -89,6 +90,8 @@ try {
   measures.stillOver1s = gaps.filter(([g, part]) => part === 'still' && g > 1000).map(([g]) => g);
   // (Every frame over 50 ms outside the still part: where it fell on the opening's clock.)
   measures.movingOver50 = gaps.filter(([g, part]) => part !== 'still' && part !== 'olive' && g > 50).map(([g, part, t]) => `${g} ms ${part} at t ${t}`);
+  // (Every moving frame over a frame at 60 Hz (17 ms with the timer's rounding): where the budget is broken.)
+  measures.movingOver17 = gaps.filter(([g, part]) => (part === 'moving' || part === 'opening') && g > 17).map(([g, part, t]) => `${g} ms ${part} at t ${t}`);
   await page.waitForTimeout(1500);
   const shot = async name => { await page.waitForTimeout(700); await page.screenshot({ path: join(out, `${name}.png`) }); console.log(`caseChooserShots: ${name}`); };
   for (const [name, t, share, isDone] of BEATS) {
