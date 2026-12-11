@@ -219,8 +219,9 @@ export async function createBattleLayers(c: LayerContext) {
   // The battle's destructible bridges as structures, standing or fallen (bridgeSpans.ts), the road paint under their decks
   // left out (hardEdges.ts).
   const spans = createBridgeSpans(scene, new URL('../../../../packed/landmarks', import.meta.url).href, paintRoad);
-  // The battle's crossings made for the game, as pontoon bridges on the water (pontoons.ts).
-  const pontoons = createPontoonBridges(scene, c.groundAt, isWater);
+  // The battle's crossings made for the game, as pontoon bridges on the water (pontoons.ts): a lake's or the sea's, or a
+  // river's (the area's rivers, narrower than the land grid's cells: a front's crossing over the Ulster).
+  const pontoons = createPontoonBridges(scene, c.groundAt, (x, y) => isWater(x, y) || isInRiver(area.rivers, x, y));
   c.setDeckAt(pontoons.deckAt);
   // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
   setFxSun(look.sun);
@@ -352,4 +353,13 @@ export async function createBattleLayers(c: LayerContext) {
     /** The aircraft's window (a trial), drawn after each frame, or null. */
     win: aircraftWindow,
   };
+}
+
+/** Whether (x, y) lies within one of the rivers `rivers` (their lines and widths, m: the area's water.json). */
+function isInRiver(rivers: Area['rivers'], x: number, y: number): boolean {
+  for (const r of rivers) for (let i = 1; i < r.pts.length; i++) {
+    const [x0, y0] = r.pts[i - 1]!, [x1, y1] = r.pts[i]!, dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
+    if (Math.hypot(x0 + dx * t - x, y0 + dy * t - y) <= r.width / 2) return true;
+  }
+  return false;
 }

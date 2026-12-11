@@ -10,6 +10,12 @@
  * @module
  */
 
+/** The longest the start's work runs before the page draws a frame, ms (the world's build and its warm-up, behind the
+ * loading screen): the owner's "freezes up to 3 s are acceptable" (2026-12-11) on a GTX 970 class CPU, about half
+ * the 3070 laptop's speed, with room for a step that runs past it (a step's work is not cut, only the next one put
+ * off). Whole, the start held its frames 9 s (the warm-up's first batch), 4 s and 3 s on the 3070. */
+export const START_SLICE_MS = 1000;
+
 /** Where the page's start stands: not begun (a page opened straight on a battle, the tests), starting, or ready. */
 type Phase = 'idle' | 'starting' | 'ready';
 
@@ -27,6 +33,28 @@ export function isStarting(): boolean {
   return phase === 'starting';
 }
 
+/** How far the start has got, 0 to 1 (the loading screen's fill): what `setStartProgress` was given, 1 once ready. */
+let progressOf: () => number = () => 0;
+
+/** How far the start has got, 0 to 1, by the usual time of its parts (the screen's tables, the world's build and its
+ * warm-up, the world laid into the table): 1 once the game is ready, 0 before the start has begun. */
+export function startProgress(): number {
+  return phase === 'ready' ? 1 : phase === 'idle' ? 0 : Math.max(0, Math.min(1, progressOf()));
+}
+
+/** The start's progress read from `f` (its world's, set by the table screen once it knows the world it waits for). */
+export function setStartProgress(f: () => number): void {
+  progressOf = f;
+}
+
+/** A world's progress (lookView.ts: its build to 0.4, its wait for the shelf and its uploads to 0.5, its warm-up to 1)
+ * as a share of the time it takes behind the loading screen (on the 3070: 9, 11 and 11 s), so the fill moves evenly. */
+export function startShare(w: number): number {
+  const at = [[0, 0], [0.4, 0.29], [0.5, 0.64], [1, 1]] as const;
+  for (let k = 1; k < at.length; k++) if (w <= at[k]![0]) return at[k - 1]![1] + ((w - at[k - 1]![0]) / (at[k]![0] - at[k - 1]![0])) * (at[k]![1] - at[k - 1]![1]);
+  return 1;
+}
+
 /** Everything the start warms is done: the game is ready (once a page). */
 export function gameReady(): void {
   if (phase === 'ready') return;
@@ -39,42 +67,37 @@ export function whenGameReady(): Promise<void> {
   return ready;
 }
 
-/** The start's steps and their usual share of its time (weights: steps done over steps known, until the warm-up's own
- * progress lands; the picked mission's world is most of it). Two parts, each shown on its own: the opening's own load
- * behind the olive screen (`opening`: the kit's faces and pictograms, the room with the projector and the case, its
- * shaders warmed: its loading bar), and the battle's load on the opening's still title frame (`world`: the chapter's
- * case built and warmed, the mission's world built, its lay-in warmed into the map: the 1985 fill). */
-export const START_STEPS = { opening: { kit: 2, room: 4, warm: 6 }, world: { table: 12, world: 60, lay: 28 } } as const;
+/** The opening's own load behind the olive screen (the olive screen's bar: steps done over steps known, each weighted
+ * by its usual time): the kit's faces and pictograms, the room with the projector and the case, its shaders warmed,
+ * the chapter's case (its map, mission slide and foam tray) built and warmed. The battle's own load, on the opening's
+ * still title frame, is `startProgress` (the 1985 fill). */
+export const OPENING_STEPS = { kit: 2, room: 4, warm: 6, table: 14 } as const;
 
-/** A part of the start. */
-type StartPart = keyof typeof START_STEPS;
-/** A step of the start. */
-export type StartStep = keyof typeof START_STEPS.opening | keyof typeof START_STEPS.world;
+/** A step of the opening's own load. */
+export type OpeningStep = keyof typeof OPENING_STEPS;
 
-/** Part `part`'s true share done (0 to 1) from each step's own share done (`done`, 0 to 1 each, a step missing: none
- * of it), weighted by its usual time (START_STEPS). */
-export function startShareOf(part: StartPart, done: Partial<Record<StartStep, number>>): number {
+/** The opening's own load's share done (0 to 1) from each step's own share done (`done`, 0 to 1 each, a step missing:
+ * none of it), weighted by its usual time (OPENING_STEPS). */
+export function openingShareOf(done: Partial<Record<OpeningStep, number>>): number {
   let sum = 0, all = 0;
-  for (const [k, w] of Object.entries(START_STEPS[part]) as [StartStep, number][]) {
+  for (const [k, w] of Object.entries(OPENING_STEPS) as [OpeningStep, number][]) {
     all += w;
     sum += w * Math.min(1, Math.max(0, done[k] ?? 0));
   }
   return sum / all;
 }
 
-/** Each step's share done on this page (startStep). */
-const stepsDone: Partial<Record<StartStep, number>> = {};
-/** Each part's share shown so far: it never goes back. */
-const shown: Record<StartPart, number> = { opening: 0, world: 0 };
+/** Each step's share done on this page (openingStep), and the share shown so far (it never goes back). */
+const stepsDone: Partial<Record<OpeningStep, number>> = {};
+let openingShown = 0;
 
-/** Step `step` of the page's start `share` done (0 to 1; a step only goes forward). */
-export function startStep(step: StartStep, share = 1): void {
+/** Step `step` of the opening's own load `share` done (0 to 1; a step only goes forward). */
+export function openingStep(step: OpeningStep, share = 1): void {
   stepsDone[step] = Math.max(stepsDone[step] ?? 0, Math.min(1, Math.max(0, share)));
 }
 
-/** The progress hook: part `part` of the page's start, its true share done now (0 to 1; 1 once ready), never less
- * than before. */
-export function startShare(part: StartPart): number {
-  shown[part] = phase === 'ready' ? 1 : Math.max(shown[part], startShareOf(part, stepsDone));
-  return shown[part];
+/** The opening's own load's share done now (0 to 1), never less than before. */
+export function openingShare(): number {
+  openingShown = Math.max(openingShown, openingShareOf(stepsDone));
+  return openingShown;
 }

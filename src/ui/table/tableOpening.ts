@@ -3,14 +3,14 @@
  * each frame the timeline's state (openingTimeline.ts) shown on the room (the slides, the case, its latches and lid,
  * the projector's zoom) and the camera eased from the title's view to the chooser's; the loading of the battle
  * (`load`: the chapter's case, the mission's world, the warm-ups) started only once the opening stands still on its
- * title frame, the 1985 fill showing its true share (src/game/startup.ts `startShare('world')`, the progress hook);
+ * title frame, the 1985 fill showing its true share (src/game/startup.ts `startProgress`, the progress hook);
  * once done, the case opened and the mission slide pushed on over the map, and the case handed to the chooser. A click
  * during the first part skips to the title frame. It plays at every start; `?opening=off` (the checks' and the shot
  * tools'), or a page opened on the table (`?table`, `?splash=off`), opens on the open case at once.
  *
  * @module
  */
-import { startShare } from '../../game/startup';
+import { startProgress } from '../../game/startup';
 import { OPENED, openingAt, switchAt, type OpeningState } from './openingTimeline';
 import { caseShot, shotBetween, titleShot } from './tableShots';
 import { TABLE } from './tableScene';
@@ -42,7 +42,7 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     const room = st.room;
     if (!room || st.view !== 'opening') return;
     if (switching) { stepSwitch(switching); return; }
-    const t = held?.t ?? st.nowS, share = held?.share ?? startShare('world'), done = held ? (held.done ? 0 : null) : doneAt;
+    const t = held?.t ?? st.nowS, share = held?.share ?? startProgress(), done = held ? (held.done ? 0 : null) : doneAt;
     const s: OpeningState = openingAt({ t, share, doneAt: done, skippedAt: held ? null : skippedAt });
     if (s.isTitle && !isLoading && !held) { isLoading = true; load(); }
     if (s.lid >= 1 && lidOpenAt === null) lidOpenAt = t;

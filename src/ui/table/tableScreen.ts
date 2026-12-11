@@ -34,7 +34,7 @@ import { NEAR_PLANE, titleShot } from './tableShots';
 import { createChapterTable } from './chapterTable';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
-import { beginStartup, gameReady, isStarting, startShare, startStep } from '../../game/startup';
+import { beginStartup, gameReady, isStarting, openingShare, openingStep, setStartProgress, startShare } from '../../game/startup';
 import { createCameraRig } from './cameraRig';
 import { createHitLayer } from './hitLayer';
 import { createTableState, nextOf, type TableParts } from './tableState';
@@ -66,17 +66,20 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   rd.take();
   ktx2Loader(gpu.renderer);
   await loadTableKit();
-  startStep('kit');
+  openingStep('kit');
   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, NEAR_PLANE.least, 60);
   const st = createTableState(chapters, missions, balance, models, focus, controls, openingOff ? 'table' : 'opening');
   const p = makeParts({ st, root, camera, hook, rd }, gpu.canvas, query.has('timing'));
   p.input.listen();
   await p.trips.build();
-  startStep('room');
-  // Behind the first paint's picture, the room warmed (its shaders made: the opening's first frames never wait).
+  openingStep('room');
+  // Behind the olive screen: the room warmed (its shaders made: the opening's first frames never wait), and the
+  // chapter's case built and warmed (the battle's own load waits for the opening's still title frame).
   await p.trips.warmRoom();
-  startStep('warm');
-  if (openingOff) { await p.table.ensure(); p.opening.opened(); load(p); }
+  openingStep('warm');
+  await p.table.ensure();
+  openingStep('table');
+  if (openingOff) { p.opening.opened(); void load(p); }
   Object.assign(hook, hookCalls(p), hookMeasures(p));
   await p.frames.draw();
   shown(p, startedAtMs);
@@ -151,14 +154,30 @@ function hookMeasures(p: TableParts) {
   return { paces: p.frames.paces, frames: p.frames.measure, project, camera: cameraNow, model: () => ({ shown: p.world.isShown() }), relief };
 }
 
+/** The share of the start's progress left for laying the built world into the table (some 10 s of some 42 on the
+ * 3070), shown moving by time. */
+const START_LAID = 0.2;
+
 /** The battle's loading, on the opening's still title frame (the owner, 2026-12-11: "The world must be built when
- * the scene is static and only the 1985 is being filled in"): the chapter's case built and warmed, then the picked
- * mission's world built and laid into the map, its every shader warmed (or at once should one fail); then the start
- * done (src/game/startup.ts): the game ready, the opening told (it opens the case), the checks told (their `ready`). */
+ * the scene is static and only the 1985 is being filled in"): the chapter's case (built behind the olive screen
+ * already, or now after a map's switch), then the picked mission's world built and laid into the map, its every shader
+ * warmed (or at once should one fail), its progress the start's (src/game/startup.ts startProgress: the 1985 fill);
+ * then the start done: the game ready, the opening told (it opens the case), the checks told (their `ready`). */
 function load(p: TableParts): Promise<void> {
   const { st, hook } = p;
-  const built = p.table.ensure().then(() => { startStep('table'); p.input.reportPick(); });
+  const built = p.table.ensure().then(() => { p.input.reportPick(); });
+  let isLaid = false, builtAt = 0;
+  // (The world's build and warm-up, START_LAID of it left for laying it into the table, moving by time.)
+  setStartProgress(() => {
+    const picked = st.picked;
+    if (isLaid || !picked || st.told !== picked) return isLaid ? 1 : 0;
+    const w = st.controls.progress(picked);
+    if (w < 1) return (1 - START_LAID) * startShare(w);
+    builtAt ||= performance.now();
+    return 1 - START_LAID + START_LAID * 0.95 * (1 - Math.exp(-(performance.now() - builtAt) / 4000));
+  });
   const world = built.then(() => (st.picked ? st.controls.whenReady(st.picked).then(() => p.world.laidIn()) : undefined));
+  void world.then(() => { isLaid = true; }, () => { isLaid = true; });
   const done = () => { gameReady(); p.opening.ready(); hook.ready = true; };
   return world.then(done, done);
 }
@@ -192,14 +211,14 @@ function shown(p: TableParts, startedAtMs: number): void {
 }
 
 /** The olive screen's loading bar (`#splash i`), shown once the opening's own load has taken BAR_AFTER_S, its width
- * that load's share done (src/game/startup.ts `startShare('opening')`), until the olive screen goes. */
+ * that load's share done (src/game/startup.ts `openingShare`), until the olive screen goes. */
 function runLoadingBar(): void {
   const olive = document.getElementById('splash'), bar = olive?.querySelector<HTMLElement>('i');
   if (!olive || !bar) return;
   const tick = () => {
     if (!olive.isConnected) return;
     if (performance.now() / 1000 > BAR_AFTER_S) bar.style.opacity = '1';
-    bar.style.setProperty('--done', `${startShare('opening')}`);
+    bar.style.setProperty('--done', `${openingShare()}`);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

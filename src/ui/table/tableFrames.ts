@@ -7,7 +7,7 @@
  * @module
  */
 import { gpuIdle } from '../../render/core/rendererInternals';
-import { isStarting, startStep } from '../../game/startup';
+import { startProgress } from '../../game/startup';
 import { createTableGraphics } from './tableGraphics';
 import { WORLD_FADE } from './tableUniforms';
 import type { TableParts } from './tableState';
@@ -24,16 +24,15 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   const isTold = () => !!st.picked && st.told === st.picked;
   const lampNow = () => (st.kept ? 'blink' : isTold() && st.controls.isReady(st.picked!) && p.world.isLaidIn() ? 'lit' : 'dark') as 'blink' | 'lit' | 'dark';
   /** The build's sweep: the world's build shown once a start is kept, the varnish swept across the map as far as it has
-   * got (held through the dive); the start's steps told (the opening's year fills by them); the checks told. */
+   * got (held through the dive); the checks told (the start's progress among them). */
   const showBuild = () => {
     hook.lamp = lampNow(); hook.view = st.view;
     const ready = isTold() ? p.world.readiness() : 0;
-    if (isStarting() && isTold()) { startStep('world', st.controls.progress(st.picked!)); startStep('lay', p.world.isLaidIn() ? 1 : Math.max(0, (ready - 0.9) / 0.1)); }
     // (For the checks: whether a world is laid into the table, or the place has none to lay.)
     hook.laid = p.world.laidState();
     st.sweep?.set(st.kept || st.busy ? ready : 0, st.nowS);
     // (For the checks: how far toward the dive, and how far the sweep shows it (-1: no sweep on this relief).)
-    Object.assign(hook, { toward: ready, swept: st.sweep?.shown() ?? -1 });
+    Object.assign(hook, { toward: ready, swept: st.sweep?.shown() ?? -1, loading: startProgress() });
   };
   /** How many warm-ups of the room run now: while any does, no frame is drawn (the screen keeps its last picture: the
    * warm-up hides all but a batch of the room's meshes, and a frame drawn between its batches showed the room half

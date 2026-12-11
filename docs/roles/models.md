@@ -33,7 +33,25 @@ Every change to a binary is declared in its commit: `Binary-change: <path>`.
   show the packed result.
 - **Disk:** C: is nearly full. Remove your merged worktrees.
 
-## Current state (2026-11-30)
+## Current state (2026-12-11)
+
+- **Done here: the chapter screen's transport case** (`assets/props/zarges/README.md`; the owner's opening sequence,
+  2026-12-11, notes `art-direction/opening-sequence.md`): the olive Zarges-style case the game drops on the table and
+  opens flat into the mission chooser. Blender by script (`tools/gen_zarges.py`), 9.7k triangles; nodes `base`, `lid`
+  (pivot on the hinge, open flat at −PI), `latch_1..3` (+1.9 open), `handle_l/_r`, `runner_1/_2`, `base_inner_floor`,
+  `lid_inner_floor`, `lid_stencil_area`. Pictures: `tools/render_zarges.py` (Cycles, headless).
+  - **SINNON first** (project `strike-case`, asset `atkjsp3a`): its `model3d` does give named parts with pivots when the
+    prompt lists them, but one 512 atlas for a whole hero prop and loose sizes; used as reference only.
+  - **Next:** the UI role names `packed/props/zarges.glb` in the chapter screen's code; until then the full pack drops it
+    (tools/packedNames.mjs). The lid open flat sits at the hinge's height (0.22 m up): the game props or lowers it.
+- **Traps (Blender by script):**
+  - bmesh vertices made with `bm.verts.new` have index −1 until `bm.verts.index_update()`: copy faces by index only after it.
+  - A tube swept with `to_track_quat` per point twists at a bend toward its up axis: carry the ring along by the turn
+    between tangents (`rotation_difference`).
+  - A wear weight on a filled n-gon's rim spreads over the whole face: add an inner ring with weight 0 before the fill.
+  - `bpy.data.images.new(..., float_buffer=True)` saves 16-bit PNGs (4 MB an ORM): leave it 8-bit.
+
+## Earlier state (2026-11-30)
 
 - **In progress: the hi-fi pilot, the F-16** (the owner: the models at least as good as Wargame AirLand Battle's;
   editing or generating our own, never buying). The VIPER card's F-16 is now our own airframe

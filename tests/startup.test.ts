@@ -31,6 +31,30 @@ describe('the page\'s start', () => {
     expect(s.isStarting()).toBe(false);
   });
 
+  it('reads its progress from what it was given while starting: 0 before, 1 once ready, held to 0..1', async () => {
+    const s = await fresh();
+    s.setStartProgress(() => 0.3);
+    expect(s.startProgress()).toBe(0);
+    s.beginStartup();
+    expect(s.startProgress()).toBe(0.3);
+    s.setStartProgress(() => 1.4);
+    expect(s.startProgress()).toBe(1);
+    s.gameReady();
+    s.setStartProgress(() => 0.2);
+    expect(s.startProgress()).toBe(1);
+  });
+
+  it('spreads a world\'s progress over the time its parts take, rising and ending at 1', async () => {
+    const s = await fresh();
+    expect(s.startShare(0)).toBe(0);
+    expect(s.startShare(0.4)).toBeCloseTo(0.29);
+    expect(s.startShare(0.45)).toBeCloseTo(0.465);
+    expect(s.startShare(0.5)).toBeCloseTo(0.64);
+    expect(s.startShare(1)).toBe(1);
+    const steps = Array.from({ length: 101 }, (_, k) => s.startShare(k / 100));
+    expect(steps.every((v, k) => k === 0 || v >= steps[k - 1]!)).toBe(true);
+  });
+
   it('never starts again once ready (a later table screen begins nothing)', async () => {
     const s = await fresh();
     s.beginStartup(); s.gameReady();
@@ -39,29 +63,26 @@ describe('the page\'s start', () => {
   });
 });
 
-describe('the start\'s true share (the olive screen\'s bar, the opening\'s 1985 fill)', () => {
+describe('the opening\'s own load (the olive screen\'s bar)', () => {
   beforeEach(() => { vi.resetModules(); });
 
-  it('weighs each step by its usual time within its part, none done nothing, all done all', async () => {
+  it('weighs each step by its usual time, none done nothing, all done all', async () => {
     const s = await fresh();
-    expect(s.startShareOf('world', {})).toBe(0);
-    const all = Object.fromEntries(Object.keys(s.START_STEPS.world).map(k => [k, 1]));
-    expect(s.startShareOf('world', all)).toBeCloseTo(1, 12);
-    const total = Object.values(s.START_STEPS.world).reduce((a, b) => a + b, 0);
-    expect(s.startShareOf('world', { world: 0.5 })).toBeCloseTo((s.START_STEPS.world.world * 0.5) / total, 12);
-    // (A share out of range held to 0 to 1; another part's steps not counted.)
-    expect(s.startShareOf('world', { table: 4, lay: -1, kit: 1 })).toBeCloseTo(s.START_STEPS.world.table / total, 12);
+    expect(s.openingShareOf({})).toBe(0);
+    const all = Object.fromEntries(Object.keys(s.OPENING_STEPS).map(k => [k, 1]));
+    expect(s.openingShareOf(all)).toBeCloseTo(1, 12);
+    const total = Object.values(s.OPENING_STEPS).reduce((a, b) => a + b, 0);
+    expect(s.openingShareOf({ table: 0.5 })).toBeCloseTo((s.OPENING_STEPS.table * 0.5) / total, 12);
+    // (A share out of range held to 0 to 1.)
+    expect(s.openingShareOf({ kit: 4, room: -1 })).toBeCloseTo(s.OPENING_STEPS.kit / total, 12);
   });
 
-  it('never goes back, and is whole once ready', async () => {
+  it('never goes back', async () => {
     const s = await fresh();
-    s.beginStartup();
-    s.startStep('kit'); s.startStep('world', 0.5);
-    const a = s.startShare('world');
-    s.startStep('world', 0.2);
-    expect(s.startShare('world')).toBe(a);
-    expect(s.startShare('opening')).toBeGreaterThan(0);
-    s.gameReady();
-    expect(s.startShare('world')).toBe(1);
+    s.openingStep('kit'); s.openingStep('table', 0.5);
+    const a = s.openingShare();
+    s.openingStep('table', 0.2);
+    expect(s.openingShare()).toBe(a);
+    expect(a).toBeGreaterThan(0);
   });
 });

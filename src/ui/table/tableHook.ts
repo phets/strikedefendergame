@@ -37,6 +37,8 @@ interface TableHook {
   laid?: 'world' | 'none' | 'waiting' | 'off';
   /** How far the picked mission's world is toward the dive (0 to 1), and how far the sweep shows it (-1: no sweep). */
   toward?: number; swept?: number;
+  /** How far the page's start has got, 0 to 1 (src/game/startup.ts startProgress: the loading screen's fill). */
+  loading?: number;
   /** The world on the table (tools/diveShots.mjs): whether it is laid in. */
   model?(): { shown: boolean };
   /** Each frame's time from the last drawn one since the last call, ms (the list emptied). */
