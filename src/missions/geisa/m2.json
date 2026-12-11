@@ -11,21 +11,29 @@
     "weather": "clear",
     "camera": {
       "at": [
-        -650,
-        -3850
+        -150,
+        -3650
       ],
-      "dist": 2300,
+      "dist": 2500,
       "az": 2
     }
   },
   "entries": {
+    "entry": [
+      243,
+      -3856
+    ],
     "bridge": [
       1110,
       -4204
     ],
-    "south": [
-      517,
-      -4678
+    "north": [
+      1571,
+      -3202
+    ],
+    "east": [
+      1900,
+      -3716
     ]
   },
   "position": {
@@ -35,40 +43,43 @@
   },
   "front": {
     "from": [
-      -1400,
-      -3810
+      -1235,
+      -3559
     ],
     "to": [
-      1250,
-      -3810
+      1510,
+      -3270
     ],
-    "stretches": 5,
-    "width": 220,
-    "edge": "river",
+    "stretches": 4,
+    "width": 250,
     "ours": {
       "type": "m1",
       "each": 3,
       "at": [
-        1015,
-        782,
-        567,
-        372,
-        272
+        880,
+        830,
+        500,
+        420
       ],
       "entry": [
         -1461,
         -3934
       ],
       "arrive": {
-        "first": 90,
-        "every": 20,
+        "first": 60,
+        "every": 90,
         "tanks": 2,
         "ahead": 600
       }
     },
     "theirs": {
       "type": "t72",
-      "each": 5,
+      "each": [
+        4,
+        4,
+        4,
+        4
+      ],
       "gap": 110,
       "with": [
         {
@@ -84,13 +95,16 @@
       ]
     },
     "objective": [
-      "push",
-      "push",
-      "push",
-      "push",
       {
-        "hold": "start"
-      }
+        "hold": 1030
+      },
+      {
+        "hold": 980
+      },
+      {
+        "hold": 750
+      },
+      "push"
     ],
     "move": {
       "step": 0.7,
@@ -98,11 +112,23 @@
       "free": 8,
       "forest": 0.5,
       "join": 12
-    }
+    },
+    "crossings": [
+      [
+        [
+          870,
+          -3736
+        ],
+        [
+          936,
+          -3782
+        ]
+      ]
+    ]
   },
   "waves": {
-    "first": 40,
-    "every": 30,
+    "first": 20,
+    "every": 60,
     "early": 0,
     "bonus": 0,
     "bonusGrowth": 0,
@@ -110,15 +136,7 @@
     "growthEvery": 1,
     "list": [
       {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
+        "entry": "entry",
         "mix": [
           "t72",
           "t72",
@@ -135,111 +153,6 @@
       },
       {
         "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "zsu234",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ],
-        "counter": true
-      },
-      {
-        "entry": "south",
         "mix": [
           "t72",
           "t72",
@@ -263,30 +176,6 @@
         ]
       },
       {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
         "entry": "bridge",
         "mix": [
           "t72",
@@ -298,113 +187,6 @@
         "entry": "bridge",
         "mix": [
           "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "bridge",
-        "mix": [
           "t72",
           "t72"
         ]
@@ -441,5 +223,189 @@
   },
   "spokenAt": {
     "main": "the line"
-  }
+  },
+  "acts": [
+    {
+      "goal": "advance",
+      "until": {
+        "line": 1390,
+        "of": 1
+      }
+    },
+    {
+      "goal": "advance",
+      "until": {
+        "line": 2200,
+        "of": 3
+      },
+      "objective": [
+        "push",
+        "push",
+        "push",
+        {
+          "hold": 1400
+        }
+      ],
+      "waves": {
+        "first": 15,
+        "list": [
+          {
+            "entry": "bridge",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "bridge",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "bridge",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "bridge",
+            "mix": [
+              "t72",
+              "zsu234",
+              "t72"
+            ],
+            "counter": true
+          },
+          {
+            "entry": "bridge",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "bridge",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "bridge",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "bridge",
+            "mix": [
+              "t72",
+              "zsu234",
+              "t72"
+            ]
+          },
+          {
+            "entry": "bridge",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "bridge",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "goal": "advance",
+      "objective": [
+        {
+          "hold": 2600
+        },
+        {
+          "hold": 2400
+        },
+        {
+          "hold": 2250
+        },
+        "push"
+      ],
+      "waves": {
+        "first": 15,
+        "list": [
+          {
+            "entry": "north",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "east",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "north",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "east",
+            "mix": [
+              "t72",
+              "zsu234",
+              "t72"
+            ]
+          },
+          {
+            "entry": "north",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          },
+          {
+            "entry": "east",
+            "mix": [
+              "t72",
+              "t72",
+              "t72"
+            ]
+          }
+        ]
+      },
+      "arrive": {
+        "first": 10,
+        "every": 45,
+        "tanks": 2,
+        "ahead": 600
+      }
+    }
+  ]
 }
