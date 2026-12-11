@@ -46,7 +46,7 @@ import { drawOffScreen, offScreenTarget } from './view/drawOffScreen';
 import { createBattleLayers } from './view/battleLayers';
 import { textFlag } from '../core/flags';
 import { holdOne } from '../core/stillMatrices';
-import { isStarting } from '../../game/startup';
+import { isStarting, START_SLICE_MS } from '../../game/startup';
 
 /** The picture's mood: how long the pause takes to settle in or lift, s; how long a hit's red takes to fade to a
  * third, s; how long the hold must have stood still for its next drop to be a new hit, s. */
@@ -157,7 +157,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const rungOf = (k: number): Rung => (k < 0 ? startSettings : RUNGS[k]!);
   // Behind another screen the scene is built a slice a frame (src/game/worldBuild.ts createFrameSlicer); whole while the
   // page is starting, behind the splash (src/game/startup.ts).
-  const slicer = isBehind ? createFrameSlicer(signal ?? new AbortController().signal, isStarting() ? Infinity : undefined) : null;
+  const slicer = isBehind ? createFrameSlicer(signal ?? new AbortController().signal, isStarting() ? START_SLICE_MS : undefined) : null;
   const progress = options.onProgress ?? (() => {});
   // (The build's share done: each stage's mark, and between marks a creep a slice of the build, short of the next.)
   let built = 0, nextMark = BUILD_MARKS[0]!.at;
@@ -172,7 +172,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // chain, its pipelines and textures made before play.
   // (And those still loading when the build started (options.later): their wait was the world's build's, 13 s behind
   // the table on the 3070, the shelf's compile 25 s with the main thread idle.)
-  const later = options.later ? await options.later : null;
+  // (Its wait shown moving, for the loading screen's fill: towards BUILT_SHARE by time, some 10 s of it on the 3070.)
+  const waitFrom = performance.now(), waitTick = setInterval(() => progress(BUILT_SHARE * (0.8 + 0.15 * (1 - Math.exp(-(performance.now() - waitFrom) / 6000)))), 250);
+  const later = options.later ? await options.later.finally(() => clearInterval(waitTick)) : (clearInterval(waitTick), null);
   for (const o of [...(options.overlayParts ?? []), ...(later?.overlayParts ?? [])]) look.overlay.scene.add(o);
   stages.scene = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
