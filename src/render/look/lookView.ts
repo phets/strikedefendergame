@@ -172,7 +172,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // chain, its pipelines and textures made before play.
   // (And those still loading when the build started (options.later): their wait was the world's build's, 13 s behind
   // the table on the 3070, the shelf's compile 25 s with the main thread idle.)
-  const later = options.later ? await options.later : null;
+  // (Its wait shown moving, for the loading screen's fill: towards BUILT_SHARE by time, some 10 s of it on the 3070.)
+  const waitFrom = performance.now(), waitTick = setInterval(() => progress(BUILT_SHARE * (0.8 + 0.15 * (1 - Math.exp(-(performance.now() - waitFrom) / 6000)))), 250);
+  const later = options.later ? await options.later.finally(() => clearInterval(waitTick)) : (clearInterval(waitTick), null);
   for (const o of [...(options.overlayParts ?? []), ...(later?.overlayParts ?? [])]) look.overlay.scene.add(o);
   stages.scene = Math.round(performance.now() - t0);
   signal?.throwIfAborted();

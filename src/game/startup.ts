@@ -47,6 +47,14 @@ export function setStartProgress(f: () => number): void {
   progressOf = f;
 }
 
+/** A world's progress (lookView.ts: its build to 0.4, its wait for the shelf and its uploads to 0.5, its warm-up to 1)
+ * as a share of the time it takes behind the loading screen (on the 3070: 9, 11 and 11 s), so the fill moves evenly. */
+export function startShare(w: number): number {
+  const at = [[0, 0], [0.4, 0.29], [0.5, 0.64], [1, 1]] as const;
+  for (let k = 1; k < at.length; k++) if (w <= at[k]![0]) return at[k - 1]![1] + ((w - at[k - 1]![0]) / (at[k]![0] - at[k - 1]![0])) * (at[k]![1] - at[k - 1]![1]);
+  return 1;
+}
+
 /** Everything the start warms is done: the game is ready (once a page). */
 export function gameReady(): void {
   if (phase === 'ready') return;
