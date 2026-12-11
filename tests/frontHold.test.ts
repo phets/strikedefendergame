@@ -1,6 +1,6 @@
 /**
  * The video game's tests: the hold (src/rules/frontReserve.ts), on the try-out mission front-hold's real ground: the
- * enemy's reserve stands parked from the start and his columns are taken from it; the mission is not won while any of
+ * enemy's reserve is a finite list off the table and his columns are taken from it; the mission is not won while any of
  * it remains, is won once it is spent and every stretch still stands, is lost as every front mission when left alone,
  * and is the same battle every run.
  *
@@ -27,7 +27,7 @@ const houses = Object.values((JSON.parse(readFileSync(`${DIR}/structures.json`, 
 const m = MISSIONS['front-hold']!, RESERVE = m.front!.reserve!.mix.length, HOLD = B.frontRules!.hold, MINUTE = 60;
 
 const start = () => startMission(graph, B, m, undefined, [], area, houses);
-const parked = (s: Battle) => s.vehicles.filter(v => v.isParked && v.hp > 0);
+const left = (s: Battle) => s.front!.reserve!.length;
 
 /** The mission played for 15 minutes at most by a stand-in that knocks out one of the enemy's line tanks every
  * `every` s (0: nothing done): how it ended and when, s. */
@@ -46,29 +46,24 @@ function play(every: number): { out: ReturnType<typeof outcomeOf>; time: number;
 }
 
 describe('the hold: the enemy’s reserve in view', () => {
-  it('parks the whole reserve as vehicles of the battle, behind the enemy’s line, from the first second', () => {
-    const { battle: s } = start(), f = m.front!;
-    expect(parked(s)).toHaveLength(RESERVE);
-    // (Past the strip's far edge, so behind his line wherever it stands; each a place of its own.)
-    for (const v of parked(s)) expect(v.at!.x).toBeGreaterThan(f.to[0] + 50);
-    expect(new Set(parked(s).map(v => `${Math.round(v.at!.x)},${Math.round(v.at!.y)}`)).size).toBe(RESERVE);
+  it('puts none of the reserve on the table at the start: no park (the owner, 2026-12-11)', () => {
+    const { battle: s } = start();
+    expect(left(s)).toBe(RESERVE);
+    expect(s.vehicles.some(v => v.id.startsWith('r'))).toBe(false);
   });
 
-  it('takes every column from the park, never more than it holds, and a vehicle knocked out there never comes', () => {
+  it('takes every column from the reserve, driving in by its road from the table’s edge, never more than it holds', () => {
     const { battle: s, balance: b } = start();
-    const struck = parked(s)[RESERVE - 1]!;
-    struck.hp = 0;
     runFor(s, b, m.waves.first + 5);
     const first = s.vehicles.filter(v => v.wave === 0);
-    expect(first.map(v => v.type)).toEqual(m.waves.list[0]!.mix);
-    expect(first.every(v => v.id.startsWith('r0-'))).toBe(true);
-    expect(parked(s)).toHaveLength(RESERVE - 1 - first.length);
+    expect(first).toHaveLength(m.waves.list[0]!.mix.length);
+    expect(first.every(v => v.id.startsWith('r0-') && v.at === undefined && v.along <= 0)).toBe(true);
+    expect(left(s)).toBe(RESERVE - first.length);
     // (Four columns of three by 4:20; no vehicle is ever made for a column: the enemy is his line and his reserve.)
     runFor(s, b, 4 * MINUTE);
     expect(s.sent).toBe(4);
     expect(s.vehicles.filter(v => /^c\d/.test(v.id))).toHaveLength(0);
-    expect(struck.wave).toBe(-1);
-    expect(parked(s)).toHaveLength(RESERVE - 1 - 4 * 3);
+    expect(left(s)).toBe(RESERVE - 4 * 3);
   });
 });
 
@@ -77,7 +72,7 @@ describe('the hold: how it ends', () => {
     const { battle: s, balance: b } = start();
     for (const v of s.vehicles) if (v.stretch !== undefined) v.hp = 0;
     runFor(s, b, m.waves.first - 5);
-    expect(parked(s)).toHaveLength(RESERVE);
+    expect(left(s)).toBe(RESERVE);
     expect(s.front!.stoodAt).toBeUndefined();
     expect(outcomeOf(s, m)).toBeUndefined();
   });
