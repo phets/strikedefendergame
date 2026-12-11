@@ -41,27 +41,22 @@
     "ours": {
       "type": "m1",
       "each": 3,
-      "at": 150,
+      "at": 140,
       "arrive": {
         "first": 10,
-        "every": 150,
+        "every": 130,
         "tanks": 3,
         "ahead": 1000
       }
     },
     "theirs": {
       "type": "t72",
-      "each": [
-        2,
-        3,
-        3,
-        3
-      ],
+      "each": 3,
       "gap": 120
     }
   },
   "waves": {
-    "first": 50,
+    "first": 20,
     "every": 80,
     "early": 0,
     "bonus": 0,
@@ -84,7 +79,8 @@
           "t72",
           "t72",
           "t72"
-        ]
+        ],
+        "before": 60
       },
       {
         "entry": "north",
@@ -94,15 +90,17 @@
           "t72"
         ],
         "flank": true,
-        "before": 70
+        "before": 80
       },
       {
         "entry": "east",
         "mix": [
           "t72",
           "zsu234",
+          "t72",
           "t72"
-        ]
+        ],
+        "before": 60
       },
       {
         "entry": "north",
@@ -113,17 +111,20 @@
           "t72"
         ],
         "flank": true,
-        "before": 90
+        "before": 80
       },
       {
         "entry": "east",
         "mix": [
           "t72",
           "t72",
+          "t72",
           "t72"
-        ]
+        ],
+        "before": 60
       }
-    ]
+    ],
+    "ahead": 500
   },
   "economy": {
     "start": 200

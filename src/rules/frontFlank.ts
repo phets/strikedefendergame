@@ -17,8 +17,8 @@
  * - **How it ends:** when the tanks round our corner are knocked out, by our tanks on the edge stretch or by the
  *   player's calls on the column as it comes or where it stands.
  *
- * The cue is the units themselves: a column on the road at that side, its arrow to the end of our line, then the
- * enemy's zone bending round our zone's end. No dice. Pure.
+ * The cue is the units themselves: a column's zone coming along its road at that side, then the enemy's zone
+ * bending round our zone's end (a joining column's arrow is not drawn: the owner, 2026-12-10). No dice. Pure.
  *
  * @module
  */

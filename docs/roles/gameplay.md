@@ -251,13 +251,14 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - **Turned:** the edge stretch outnumbered goes back; `shape.flank` m behind its neighbour, the neighbour is
     exposed by the rules that exist, so the line rolls up from that side. The enemy's own group on the edge stretch is
     never cut off on its open side (`besideOf` `open`). It ends when the flankers are knocked out.
-  - **The cue** is the units: the column on its road at that side, its arrow to our line's end, then the enemy's zone
-    bending round ours. No new mark.
+  - **The cue** is the units: the column's zone coming along its road at that side, then the enemy's zone bending
+    round the end of ours. No new mark (a joining column's arrow is not drawn any more).
   - **`front-flank`** (`?mission=front-flank`, `src/missions/front/flank.json`): front-hold's fields east of Geisa,
-    an advance east over 540 m, four stretches, the north side open; flank columns by the north track (the first on
-    the table near 2:30, round our corner near 3:20), line columns by the east road. Left alone the flank is turned
-    near 3:30 and the mission lost near 5:50; a stand-in that knocks out one flank vehicle every 30 s wins near 10
-    minutes, one that also helps the line near 5 to 9 (rules-only stand-ins, not play).
+    an advance east over 540 m, four stretches, even lines, the north side open; flank columns by the north track
+    (the first already on its way, `waves.ahead`: on the table near 1:00, round our corner near 1:50), line columns
+    by the east road. Left alone the flank is turned near 2:30 and the mission lost near 3:40; a stand-in that knocks
+    out a flank vehicle and a line tank in turn wins between 5 and 11 minutes (one every 15 to 30 s); one that helps
+    only the line, or only the flank, loses (rules-only stand-ins, not play).
 - **The profiling scene** (`profile-1`, `src/missions/profile/`; the owner, 2026-12-10): a tool mission for the
   frame-time measures, not a player's (how to use it: [rendering.md](rendering.md), "The profiling scene").
   - A mission file's `profiling` (`src/rules/mission.ts ProfilePlan`, checked in `dataFiles.ts`) makes it one: its
