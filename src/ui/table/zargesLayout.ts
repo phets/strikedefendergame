@@ -7,9 +7,16 @@
  * @module
  */
 
-/** The case: outer width and each half's depth, the walls, the base's and the lid's heights, the lid's runners, the
- * foam's top under the base's rim. (Zarges-like: the map is the size reference, there is none other in the frame.) */
-export const ZARGES = { w: 2.86, d: 1.42, wall: 0.014, baseH: 0.3, lidH: 0.27, runnerH: 0.03, foamDrop: 0.022 } as const;
+/** The modelled case's file (3D Models': assets/props/zarges, packed; none: the stand-in built in code). */
+export const ZARGES_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/props/zarges.glb', { query: '?url', import: 'default', eager: true }))[0];
+
+/** The case's even scale over its real size (0.80 × 0.60 m, base 0.30, lid 0.08: assets/props/zarges/README.md): the
+ * sand map is the size reference, there is none other in the frame. */
+const SCALE = 3.575;
+
+/** The case: its scale, outer width and each half's depth, the walls, the base's and the lid's heights, the lid's
+ * runners, the foam's top under the base's rim, m (the real case's times SCALE). */
+export const ZARGES = { scale: SCALE, w: 0.8 * SCALE, d: 0.6 * SCALE, wall: 0.01 * SCALE, baseH: 0.3 * SCALE, lidH: 0.08 * SCALE, runnerH: 0.02 * SCALE, foamDrop: 0.03 } as const;
 
 /** The foam's row: its gap from the hinge's wall, the labels' height, the gap under them, the cut-outs' depth (z) and
  * their share of the pitch (x); the strips' column at the left end (its width, its gap to the first cut-out). */

@@ -4,17 +4,19 @@
  * wooden runners on the lid. Shut for the opening; its lid swung open flat behind the hinge for the chooser, the sand
  * map in it, the foam tray in the base.
  *
- * Built against a small interface (`ZargesCase`): the stand-in here is built in code; the modelled case (3D Models'
- * GLB, nodes base, lid on the hinge, latch_1..3, handle_l/r, runner_1/2, base_inner_floor, lid_inner_floor,
- * lid_stencil_area) is to take its place behind the same interface.
+ * Built against a small interface (`ZargesCase`): the modelled case (3D Models' `packed/props/zarges.glb`, its nodes
+ * base, lid on the hinge, latch_1..3, handle_l/r, runner_1/2, base_inner_floor, lid_inner_floor, lid_stencil_area:
+ * assets/props/zarges/README.md), scaled evenly to its map (ZARGES); the stand-in built in code where the file is
+ * missing.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
 import { float, mx_noise_float, positionLocal, vec3 } from 'three/tsl';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ZARGES, type ZargesLayout } from './zargesLayout';
+import { ZARGES, ZARGES_FILE, type ZargesLayout } from './zargesLayout';
 import { sprayedPicture } from './slideArt';
+import { loaded } from './deskModel';
 
 /** The case on the table, as the screen moves it. Every part is in the room's frame as the case stands at rest, open. */
 export interface ZargesCase {
@@ -91,7 +93,7 @@ function latch(parts: ReturnType<typeof kit>, s: number): { keeper: THREE.Group;
 }
 
 /** The stand-in case for layout `L` on a table whose top is at `topY`, POINT ALPHA its lid's name. */
-export function buildStandInCase(L: ZargesLayout, topY: number, name = 'POINT ALPHA'): ZargesCase {
+function buildStandInCase(L: ZargesLayout, topY: number, name = 'POINT ALPHA'): ZargesCase {
   const { w, d, baseH, lidH, runnerH } = ZARGES, paint = olive(), parts = kit();
   const group = new THREE.Group(), rocker = new THREE.Group(), body = new THREE.Group();
   // (Rocked about the base's foot: the rocker stands there, the body in the room's frame under it.)
@@ -103,35 +105,34 @@ export function buildStandInCase(L: ZargesLayout, topY: number, name = 'POINT AL
   for (const sx of [-1, 1]) body.add(rbox(0.026, 0.034, 0.24, 0.012, parts.dark, sx * (w / 2 + 0.04), topY + baseH * 0.72, L.baseZ), rbox(0.03, 0.06, 0.03, 0.01, parts.alu, sx * (w / 2 + 0.018), topY + baseH * 0.72, L.baseZ - 0.12), rbox(0.03, 0.06, 0.03, 0.01, parts.alu, sx * (w / 2 + 0.018), topY + baseH * 0.72, L.baseZ + 0.12));
   // The hinge's knuckles along the back.
   for (let k = 0; k < 5; k++) body.add(rbox(0.16, 0.03, 0.03, 0.012, parts.alu, (k - 2) * (w * 0.21), topY + L.hingeY, L.hingeZ + 0.004));
-  // The lid on its hinge: built open (lying flat behind the hinge on its runners), swung shut about the hinge.
-  const pivot = new THREE.Group(), lidContent = new THREE.Group();
+  // The lid on its hinge: built open (lying flat behind the hinge at the hinge's height, as the modelled case's), swung
+  // shut about the hinge.
+  const pivot = new THREE.Group(), lidContent = new THREE.Group(), lidY = topY + L.hingeY - lidH;
   pivot.position.set(0, topY + L.hingeY, L.hingeZ); lidContent.position.set(0, -(topY + L.hingeY), -L.hingeZ);
   body.add(pivot); pivot.add(lidContent);
-  lidContent.add(shell(paint, parts.alu, 0, topY + runnerH, L.lidZ, w, d, lidH, [lidH * 0.5]));
-  for (const s of [-1, 1]) lidContent.add(rbox(w * 0.88, runnerH, 0.075, 0.008, parts.wood, 0, topY + runnerH / 2, L.lidZ + s * d * 0.34));
+  lidContent.add(shell(paint, parts.alu, 0, lidY, L.lidZ, w, d, lidH, [lidH * 0.5]));
+  for (const s of [-1, 1]) lidContent.add(rbox(w * 0.88, runnerH, 0.075, 0.008, parts.wood, 0, lidY - runnerH / 2, L.lidZ + s * d * 0.34));
   // (The map's board in the lid: dark foam the map lies on.)
-  lidContent.add(rbox(L.innerW, 0.01, L.innerD, 0, parts.board, 0, topY + runnerH + ZARGES.wall + 0.005, L.lidZ));
-  // (What lies in the lid stands in the room's frame at the open lid's place, shut or open (the world laid into the map
-  // reads its frame: never upside down), hidden while shut; it follows the lid only while it swings.)
-  const lidInner = new THREE.Group(); lidInner.matrixAutoUpdate = false; body.add(lidInner);
+  lidContent.add(rbox(L.innerW, 0.01, L.innerD, 0, parts.board, 0, lidY + ZARGES.wall + 0.005, L.lidZ));
+  const lidInner = innerOfLid(body);
   // POINT ALPHA on the lid's outside (its underside while open: up once shut), sprayed through the stencil.
   const spray = new THREE.CanvasTexture(sprayedPicture(name, 2048, 560, 21));
   spray.colorSpace = THREE.SRGBColorSpace; spray.anisotropy = 8;
   const stencil = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.8, w * 0.8 * (560 / 2048)), new THREE.MeshStandardNodeMaterial({ map: spray, transparent: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 }));
-  stencil.rotation.x = Math.PI / 2; stencil.position.set(0, topY + runnerH - 0.0012, L.lidZ + d * 0.11); stencil.receiveShadow = true;
+  stencil.rotation.x = Math.PI / 2; stencil.position.set(0, lidY - 0.0012, L.lidZ + d * 0.11); stencil.receiveShadow = true;
   lidContent.add(stencil);
   // The latches on the front.
   const levers: THREE.Group[] = [];
   for (const fx of [-0.32, 0, 0.32]) {
     const s = 0.085, l = latch(parts, s);
     // (The keeper on the lid's front rim (its hinge-far side: the lid's -z edge, shut over the base's front).)
-    l.keeper.position.set(fx * w, topY + runnerH + lidH - s * 0.25, L.lidZ - d / 2 - 0.012); l.keeper.rotation.y = Math.PI;
+    l.keeper.position.set(fx * w, lidY + lidH - s * 0.25, L.lidZ - d / 2 - 0.012); l.keeper.rotation.y = Math.PI;
     lidContent.add(l.keeper);
     l.lever.position.set(fx * w, topY + baseH - s * 0.35, L.baseZ + d / 2 + 0.012);
     body.add(l.lever); levers.push(l.lever);
   }
   const self: ZargesCase = {
-    group, lidInner, baseInner,
+    group, lidInner: lidInner.group, baseInner,
     drop(up, rock) {
       group.visible = Number.isFinite(up);
       rocker.position.y = topY + (Number.isFinite(up) ? up : 0); rocker.rotation.x = rock;
@@ -141,12 +142,82 @@ export function buildStandInCase(L: ZargesLayout, topY: number, name = 'POINT AL
       const v = Math.min(1, Math.max(0, u));
       pivot.rotation.x = Math.PI * (1 - v);
       pivot.updateMatrix(); lidContent.updateMatrix();
-      if (v > 0 && v < 1) lidInner.matrix.multiplyMatrices(pivot.matrix, lidContent.matrix); else lidInner.matrix.identity();
-      lidInner.matrixWorldNeedsUpdate = true;
+      lidInner.follow(v, m => m.multiplyMatrices(pivot.matrix, lidContent.matrix));
       // (Shut, what lies inside is hidden: never drawn.)
-      lidInner.visible = baseInner.visible = v > 0;
+      baseInner.visible = v > 0;
     },
   };
   self.lid(0);
   return self;
+}
+
+/** What lies in the lid, in `body`'s frame (the room's at rest): at the open lid's place whether shut or open (the world
+ * laid into the map reads its frame: never upside down), hidden while shut; it follows the lid only while it swings. */
+function innerOfLid(body: THREE.Group) {
+  const group = new THREE.Group();
+  group.matrixAutoUpdate = false; body.add(group);
+  return {
+    group,
+    /** The lid `v` open (0 shut, 1 open flat), its swing from open written by `swing` into the matrix it is given. */
+    follow(v: number, swing: (m: THREE.Matrix4) => void) {
+      if (v > 0 && v < 1) swing(group.matrix); else group.matrix.identity();
+      group.matrixWorldNeedsUpdate = true;
+      group.visible = v > 0;
+    },
+  };
+}
+
+/** The modelled case's measures (assets/props/zarges/README.md), its own m: the lid's hinge (y, z) over the floor's
+ * middle, the latches' and the lid's open turns, rad. */
+const FILE = { hingeY: 0.3, hingeZ: -0.304, latchOpen: 1.9, lidOpen: -Math.PI } as const;
+
+/** The modelled case `root` (the file's scene, a copy) for layout `L` on a table whose top is at `topY`, scaled evenly
+ * by ZARGES.scale, POINT ALPHA sprayed on its stencil area. */
+function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number, name: string): ZargesCase {
+  const group = new THREE.Group(), rocker = new THREE.Group(), body = new THREE.Group(), s = ZARGES.scale;
+  rocker.position.set(0, topY, L.baseZ); body.position.set(0, -topY, -L.baseZ);
+  group.add(rocker); rocker.add(body);
+  // (The file's floor middle under the hinge's line at the layout's.)
+  root.scale.setScalar(s); root.position.set(0, topY, L.hingeZ - FILE.hingeZ * s);
+  root.traverse(o => { o.visible = true; const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = m.receiveShadow = true; });
+  body.add(root);
+  const part = (n: string) => { const o = root.getObjectByName(n); if (!o) throw new Error(`the case has no ${n}`); return o; };
+  const lid = part('lid'), latches = ['latch_1', 'latch_2', 'latch_3'].map(part), area = part('lid_stencil_area') as THREE.Mesh;
+  // POINT ALPHA sprayed on the stencil area (its UVs: U along x, V toward the back: it reads from the front, shut).
+  const spray = new THREE.CanvasTexture(sprayedPicture(name, 2048, 940, 21));
+  spray.colorSpace = THREE.SRGBColorSpace; spray.anisotropy = 8;
+  const decal = new THREE.Mesh(area.geometry, new THREE.MeshStandardNodeMaterial({ map: spray, transparent: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  decal.receiveShadow = true; area.add(decal);
+  const baseInner = new THREE.Group(); body.add(baseInner);
+  const lidInner = innerOfLid(body);
+  // (The lid's frame in the body's, open flat: what lies in it is placed there, and follows it from there.)
+  const inBody = (m: THREE.Matrix4) => { body.updateWorldMatrix(true, false); lid.updateWorldMatrix(true, false); return m.copy(body.matrixWorld).invert().multiply(lid.matrixWorld); };
+  lid.rotation.x = FILE.lidOpen;
+  const openInverse = inBody(new THREE.Matrix4()).invert(), now = new THREE.Matrix4();
+  const self: ZargesCase = {
+    group, lidInner: lidInner.group, baseInner,
+    drop(up, rock) {
+      group.visible = Number.isFinite(up);
+      rocker.position.y = topY + (Number.isFinite(up) ? up : 0); rocker.rotation.x = rock;
+    },
+    latches(u) { for (const l of latches) l.rotation.x = Math.min(1, Math.max(0, u)) * FILE.latchOpen; },
+    lid(u) {
+      const v = Math.min(1, Math.max(0, u));
+      lid.rotation.x = FILE.lidOpen * v;
+      lidInner.follow(v, m => m.multiplyMatrices(inBody(now), openInverse));
+      baseInner.visible = v > 0;
+    },
+  };
+  self.lid(0);
+  return self;
+}
+
+/** The case for layout `L` on a table whose top is at `topY`: the modelled one (packed/props/zarges.glb), else the
+ * stand-in built in code. */
+export async function loadZarges(L: ZargesLayout, topY: number, name = 'POINT ALPHA'): Promise<ZargesCase> {
+  if (!ZARGES_FILE) return buildStandInCase(L, topY, name);
+  try { return modelledCase((await loaded(ZARGES_FILE)).clone(true), L, topY, name); } catch (e) {
+    console.error(e);
+    return buildStandInCase(L, topY, name);
+  }
 }

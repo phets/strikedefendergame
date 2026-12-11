@@ -79,12 +79,12 @@ export function caseShot(L: ZargesLayout, topY: number, aspect = 16 / 9): Shot {
 
 /** The opening's view: steeply down onto the shut case in the projector's light (CASE_VIEW's field), the case about
  * TITLE_VIEW.share of the frame's width (or of its height, on a narrow window). */
-const TITLE_VIEW = { pitch: 72, share: 0.7, lidUp: 0.6 } as const;
+const TITLE_VIEW = { pitch: 72, share: 0.7 } as const;
 
 /** The opening's view of case `L` on the table at `topY` at window `aspect`. */
 export function titleShot(L: ZargesLayout, topY: number, aspect = 16 / 9): Shot {
   const p = THREE.MathUtils.degToRad(TITLE_VIEW.pitch), t = Math.tan(THREE.MathUtils.degToRad(CASE_VIEW.fov / 2));
-  const look = new THREE.Vector3(0, topY + TITLE_VIEW.lidUp, L.baseZ + 0.08);
+  const look = new THREE.Vector3(0, topY + ZARGES.baseH + ZARGES.lidH, L.baseZ + 0.08);
   const dist = Math.max(ZARGES.w / TITLE_VIEW.share / (2 * t * aspect), (ZARGES.d * Math.sin(p)) / TITLE_VIEW.share / (2 * t));
   return { pos: look.clone().add(new THREE.Vector3(0, Math.sin(p), Math.cos(p)).multiplyScalar(dist)), look, fov: CASE_VIEW.fov };
 }

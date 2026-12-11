@@ -14,7 +14,7 @@ import type { Frame } from './projector';
 
 /** The motes: how many, how high over the table they float (m), their size (m), their drift (m/s), their light at a
  * glint's top and the share of the time a mote is lit. */
-const MOTES = { count: 22, lowM: 0.25, highM: 1.7, sizeM: 0.0045, driftM: 0.018, light: 0.55, lit: 0.3 } as const;
+const MOTES = { count: 22, lowM: 1.6, highM: 3.6, sizeM: 0.0045, driftM: 0.018, light: 0.55, lit: 0.3 } as const;
 
 /** The motes in `scene` over the table's top at `topY`; `frame(f)` keeps them inside the light's frame. */
 export function createTableMotes(scene: THREE.Scene, topY: number): { frame(f: Frame): void } {

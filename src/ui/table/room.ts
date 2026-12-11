@@ -19,7 +19,7 @@ import { TABLE, type TableScene } from './tableScene';
 import { formica } from './roomMaterials';
 import { createProjector, type Frame, type Projector, type SlideKind } from './projector';
 import { createTableMotes } from './tableMotes';
-import { buildStandInCase, type ZargesCase } from './zarges';
+import { loadZarges, type ZargesCase } from './zarges';
 import { ZARGES, zargesLayout, type ZargesLayout } from './zargesLayout';
 import { paintLogoSlide, paintYearSlide, slideBytes, stencilFaceIn } from './slideArt';
 import { waitNextFrame } from './relief';
@@ -32,16 +32,19 @@ const TOP_M = { w: 160, d: 90 } as const;
 const DARK = { color: 0x07080a, fogFrom: 9, fogTo: 30 } as const;
 
 /** The projector's lens over the table's top, m (out of every view's frame), and its light's strength. */
-const LENS = { up: 3.3, power: 8 } as const;
+const LENS = { up: 6.5, power: 8 } as const;
 /** The bounce off the unseen walls: a soft cool-neutral fill from above, darker from below. */
 const BOUNCE = { sky: 0xb9c3cc, ground: 0x1e2226, power: 0.3 } as const;
 
-/** The light's frames on the table's top: over the shut case (the opening's), and zoomed in over the open case (the
- * chooser's: its corners out of the view's frame). Middles (x, z) and half sizes (x, z), m, from the case's layout. */
+/** The light's frames on the table's top (the light's picture on a raised thing is smaller, by the lens's height over
+ * the table over its height over the thing): over the shut case (the opening's: the case and a margin of table), and
+ * zoomed in over the open case (the chooser's: the map and the row, its corners out of the view's frame). Middles (x,
+ * z) and half sizes (x, z), m, from the case's layout. */
 function framesOf(L: ZargesLayout): { title: Frame; chooser: Frame } {
+  const atLid = LENS.up / (LENS.up - ZARGES.baseH - ZARGES.lidH), atMap = LENS.up / (LENS.up - L.hingeY);
   return {
-    title: { x: 0, z: L.baseZ + 0.04, hx: 2.0, hz: 1.3 },
-    chooser: { x: 0, z: L.hingeZ - 0.1, hx: 2.4, hz: 1.75 },
+    title: { x: 0, z: L.baseZ, hx: (ZARGES.w / 2) * atLid * 1.3, hz: (ZARGES.d / 2) * atLid * 1.35 },
+    chooser: { x: 0, z: L.hingeZ - (ZARGES.d - (L.rowFoot - L.hingeZ)) / 2, hx: (ZARGES.w / 2) * atMap * 1.12, hz: ((ZARGES.d + L.rowFoot - L.hingeZ) / 2) * atMap * 1.12 },
   };
 }
 
@@ -85,7 +88,7 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   const projector = createProjector(lamp, TABLE.top), motes = createTableMotes(scene, TABLE.top);
   const L = zargesLayout(0, TABLE.reliefZ), frames = framesOf(L);
   projector.frame(frames.title); motes.frame(frames.title);
-  const zarges = buildStandInCase(L, TABLE.top);
+  const zarges = await loadZarges(L, TABLE.top);
   scene.add(zarges.group);
   await stencilFaceIn(sairaStencil);
   await waitNextFrame();
@@ -93,7 +96,7 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   projector.slideShown('logo', logo);
   await waitNextFrame();
   // (The year's place on the slide: where the shut lid's middle line lands in the opening's light.)
-  const lidTop = TABLE.top + ZARGES.baseH + ZARGES.lidH + ZARGES.runnerH, [yu, yv] = projector.uvOf(0, lidTop, L.baseZ + ZARGES.d * YEAR.z, frames.title);
+  const lidTop = TABLE.top + ZARGES.baseH + ZARGES.lidH, [yu, yv] = projector.uvOf(0, lidTop, L.baseZ + ZARGES.d * YEAR.z, frames.title);
   const [au] = projector.uvOf(-ZARGES.w * YEAR.w / 2, lidTop, L.baseZ, frames.title), [bu] = projector.uvOf(ZARGES.w * YEAR.w / 2, lidTop, L.baseZ, frames.title);
   const year = slideBytes(paintYearSlide([yu, yv], bu - au), false);
   return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, logo, year });

@@ -33,7 +33,7 @@ import { balancesOf, GRAPHS, placesOf, ROUTES } from './chapterPlaces';
 import { STAND_MODEL_OF } from '../../render/units/modelIds';
 import { drawMoneyLabel, drawStarsLabel, drawUnitLabel } from './dymo';
 import { paintMissionSlide, type GroundLine, type MissionSlide } from './missionSlide';
-import { zargesLayout, type Pocket, type ZargesLayout } from './zargesLayout';
+import { ZARGES, zargesLayout, type Pocket, type ZargesLayout } from './zargesLayout';
 import { seeded, slideBytes } from './slideArt';
 import type { Frame, Projector } from './projector';
 
@@ -170,8 +170,9 @@ async function groundLines(area: string, roads: readonly Line[]): Promise<Ground
 /** The open case's chapter `c` (its missions in `missions`, laid over the table `balance`), drawn first with model `m`. */
 export async function buildTable(c: Chapter, missions: Readonly<Record<string, Mission>>, balance: Balance, m: ChapterModel): Promise<TableScene> {
   const balances = balancesOf(c, missions, balance), places = placesOf(balances);
-  const relief = await makeRelief(c.area, places, TABLE.relief, 0x3a3b36);
   const offers = m.offers, L = zargesLayout(offers.length, TABLE.reliefZ);
+  // (The map cut to the lid's own shape, a little inside it.)
+  const relief = await makeRelief(c.area, places, TABLE.relief, 0x3a3b36, undefined, (L.innerW - 0.06) / (L.innerD - 0.06));
   // The map in the lid: the relief scaled to fit inside it, its highest ground just under the lid's rim.
   const fit = Math.min(1, (L.innerW - 0.06) / relief.w, (L.innerD - 0.06) / relief.d);
   const table = new THREE.Group(), lidPart = new THREE.Group(), basePart = new THREE.Group();
@@ -179,6 +180,13 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   table.position.set(0, TABLE.top + L.hingeY - 0.018 - relief.top * fit, L.lidZ);
   table.add(relief.mesh);
   lidPart.add(table);
+  // (Under the map, down to the lid's floor: a block of the dark foam it is set in.)
+  const lidFloor = TABLE.top + L.hingeY - ZARGES.lidH * 0.94, mapFoot = table.position.y;
+  if (mapFoot > lidFloor + 0.005) {
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(relief.w * fit + 0.02, mapFoot - lidFloor, relief.d * fit + 0.02), new THREE.MeshStandardNodeMaterial({ color: 0x1f2021, roughness: 1 }));
+    bed.position.set(0, (lidFloor + mapFoot) / 2 - 0.001, L.lidZ); bed.receiveShadow = true;
+    lidPart.add(bed);
+  }
   // (The area's road graph and each mission's routes made once a page and kept, in pieces between frames.)
   let graph = GRAPHS.get(c.area);
   if (!graph) {

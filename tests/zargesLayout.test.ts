@@ -14,8 +14,9 @@ describe('the case\'s layout', () => {
     expect(L.lidZ).toBe(-0.42);
     expect(L.hingeZ).toBeCloseTo(-0.42 + ZARGES.d / 2, 12);
     expect(L.baseZ).toBeCloseTo(L.hingeZ + ZARGES.d / 2, 12);
-    // (Open flat on its runners, the lid's rim meets the hinge.)
-    expect(ZARGES.runnerH + ZARGES.lidH).toBeCloseTo(L.hingeY, 12);
+    // (The hinge on the base's rim; the map's lid wider than deep, as the real case.)
+    expect(L.hingeY).toBeCloseTo(ZARGES.baseH, 12);
+    expect(L.innerW / L.innerD).toBeCloseTo(0.78 / 0.58, 1);
   });
   it('lays a cut-out per unit near the hinge, each under its label, in order, inside the base', () => {
     expect(L.pockets).toHaveLength(9);

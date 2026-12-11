@@ -13,12 +13,12 @@ export const CUT = { margin: 900, least: [3600, 1800], aspect: 2.05 } as const;
 /** The ground's box the model shows (m, the area's frame). */
 export interface Cut { x0: number; y0: number; x1: number; y1: number }
 
-/** The cut round `places` (m, the area's frame), kept inside `g`. */
-export function cutRound(places: readonly [number, number][], g: Pick<Grid, 'x0' | 'y0' | 'step' | 'nx' | 'ny'>): Cut {
+/** The cut round `places` (m, the area's frame), kept inside `g`, `aspect` its width over its depth. */
+export function cutRound(places: readonly [number, number][], g: Pick<Grid, 'x0' | 'y0' | 'step' | 'nx' | 'ny'>, aspect: number = CUT.aspect): Cut {
   const xs = places.map(p => p[0]), ys = places.map(p => p[1]);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   let w = Math.max(CUT.least[0], Math.max(...xs) - Math.min(...xs) + 2 * CUT.margin), h = Math.max(CUT.least[1], Math.max(...ys) - Math.min(...ys) + 2 * CUT.margin);
-  if (w / h < CUT.aspect) w = h * CUT.aspect; else h = w / CUT.aspect;
+  if (w / h < aspect) w = h * aspect; else h = w / aspect;
   const gx1 = g.x0 + (g.nx - 1) * g.step, gy1 = g.y0 + (g.ny - 1) * g.step;
   // (No wider or deeper than the grid, its shape kept: the Harz's places, deep north to south, made it 35.4 km wide on a
   // 34 km grid, and the table's west edge read the grid's last column smeared across 1.4 km, the owner's shot of
