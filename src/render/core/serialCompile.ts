@@ -16,8 +16,8 @@ import { precompileKeepsTarget } from './rendererInternals';
 /** `renderer`'s compileAsync queued: each call started after the one before it has settled, with the render target and
  * MRT set as they were at the call. Returns `renderer`. */
 export function serialCompile(renderer: THREE.WebGPURenderer): THREE.WebGPURenderer {
-  // (And each compile's steps leaving the target as they found it: rendererInternals.ts.)
-  precompileKeepsTarget(renderer);
+  // (And each compile's steps leaving the target as the page had it: rendererInternals.ts.)
+  const steps = precompileKeepsTarget(renderer);
   const own = renderer.compileAsync.bind(renderer);
   let last: Promise<unknown> = Promise.resolve();
   renderer.compileAsync = ((...args: Parameters<typeof own>) => {
@@ -28,7 +28,8 @@ export function serialCompile(renderer: THREE.WebGPURenderer): THREE.WebGPURende
       renderer.setMRT(mrt);
       // (three reads the target and MRT before its first wait: set only round the call, so the page's own frames meanwhile
       // draw where they mean to.)
-      try { return own(...args); } finally { renderer.setRenderTarget(wasTarget); renderer.setMRT(wasMrt); }
+      // (Its first object's step begins inside the call, the target set here: that step puts back the page's.)
+      try { return steps.starting(wasTarget, () => own(...args)); } finally { renderer.setRenderTarget(wasTarget); renderer.setMRT(wasMrt); }
     });
     last = run.catch(() => undefined);
     return run;

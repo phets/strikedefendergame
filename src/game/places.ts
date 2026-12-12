@@ -33,11 +33,12 @@ export function placeOf(id: string): Place {
 }
 
 /** Every position the missions on `place` hold (their posts built with its world, src/render/look/lookWorld.ts), each
- * once by its place, as the battle names them (the main one p0). */
+ * once by its place, as the battle names them (the main one p0); none of a front mission's, which is drawn nowhere
+ * (src/contract/snapshot.ts PositionPose). */
 export function positionsOn(place: Place, table: Balance, g: Progress): PositionPose[] {
   const seen = new Set<string>(), out: PositionPose[] = [];
   for (const c of CHAPTERS) for (const id of c.missions) {
-    if (!isSamePlace(placeOf(id), place)) continue;
+    if (!isSamePlace(placeOf(id), place) || MISSIONS[id]!.front) continue;
     positionsOf(missionBalance(withTrees(table, TREES, g), MISSIONS[id]!, g.unlocked)).forEach((q, k) => {
       const key = `${q.x},${q.y}`;
       if (!seen.has(key)) { seen.add(key); out.push({ id: k ? q.id ?? `p${k}` : 'p0', x: q.x, y: q.y, radius: q.radius, hold: 1, inside: 0 }); }

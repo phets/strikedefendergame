@@ -20,6 +20,7 @@ import { mountDropMarks, heldMarks } from '../ui/dropMarks';
 import { economySvg } from '../ui/economy';
 import { mountEdgeBand } from '../ui/edgeBand';
 import { mountWhiteCloths } from '../ui/frontMarks';
+import { mountRearEdge } from '../ui/rearEdge';
 import { zoneKeeper, zoneUnitsOf } from '../ui/frontZones';
 import { banksBoxOf } from '../ui/zoneBanks';
 import { mountColumnCues } from '../ui/columnCues';
@@ -123,8 +124,8 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
     waveBoard?.update({ ...scene, metresPerPx: p => view.metresPerPx(p) }, wave, performance.now() / 1000, view.marks, view.undrain ? { sat: view.undrain.sat.value, gain: view.undrain.gain.value } : undefined);
     const boards = `${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}`;
     // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
-    const positionsSvg = positions.map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
-    if (view.marks && positions[0] && wantsMarksSample()) mountMarksSample(view.marks, ground, positions[0]);
+    const positionsSvg = positions.filter(position => !position.isUnmarked).map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
+    if (view.marks && positions[0] && !positions[0].isUnmarked && wantsMarksSample()) mountMarksSample(view.marks, ground, positions[0]);
     // (The call aimed, worked out every frame on every view: its forecast is the HUD's loss to come.)
     const aim = orders.aim();
     if (view.marks) {
@@ -141,6 +142,9 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       // ground within half its gun's reach.)
       if (table.front && battle.front) {
         zones.draw(zoneUnitsOf(battle), battle.time, table.front.fire.range / 2);
+        // (Our rear edge, where the hold is lost: the mission's line in our ink, red-orange where broken through,
+        // src/ui/rearEdge.ts.)
+        mountRearEdge(view.marks, battle);
         // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts;
         // in a meeting before its line forms, the enemy's column closing on ours, src/rules/frontMeet.ts. Ours waits for
         // the arrows' green: `closingCuesOf(battle, 'ours')`.)

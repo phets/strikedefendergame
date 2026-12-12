@@ -96,7 +96,7 @@ export function createOrderPanel(page: OrderPage) {
     readyIn: () => Math.max(0, (battle.readyAt[asset().id] ?? 0) - battle.time),
     rounds: () => battle.rounds[asset().id]?.[weapon().id] ?? 0,
     callsign: () => callsignOf(asset()),
-    others: () => [...positionsOf(table).map(p => ({ x: p.x, y: p.y })), ...(table.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ x: sp.x, y: sp.y })), ...(marksNow().enemy.group ? memos.groupsOf(page.frame()).map(g => g.at) : [])],
+    others: () => [...(table.front ? [] : positionsOf(table)).map(p => ({ x: p.x, y: p.y })), ...(table.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ x: sp.x, y: sp.y })), ...(marksNow().enemy.group ? memos.groupsOf(page.frame()).map(g => g.at) : [])],
     approach: () => approachOf(asset()), order: (a, z, more) => {
       const ready = isReady(battle, asset(), weapon()), money = battle.money;
       const ok = orderStrike(battle, asset(), weapon(), a, z, more ?? []);

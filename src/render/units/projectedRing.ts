@@ -2,8 +2,8 @@
  * A ring on the ground thrown by the projector (in the strike video game; the owner, 2026-12-10: "The ring at the
  * vehicle's foot should be drawn the same way as the frontline"): the finding rings and the hits' areas of
  * groundMarks.ts drawn as the front's zones are (src/render/marks/frontZones.ts, projector.ts): a straight line of
- * felt-tip ink on the projector's sheet, its stroke streaky and uneven (feltTip.ts), its colours parted toward the
- * frame's corners, soft where the ground slopes out of the lens's focus, bent by the acetate's flaws, held to the
+ * felt-tip ink on the projector's sheet, its stroke streaky and uneven (feltTip.ts), its colours' shadows parted by
+ * the lens (projector.ts lensShift), soft where the ground slopes out of the lens's focus, bent by the acetate's flaws, held to the
  * ground.
  *
  * Ink only holds light back (the owner, 2026-12-11), so the ring multiplies the picture under it: what it writes is the
@@ -14,8 +14,8 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, atan, attribute, dFdx, dFdy, float, fwidth, length, normalWorld, positionWorld, uv, vec2, vec3 } from 'three/tsl';
-import { lensAt, sheetAt, thrownInk } from '../marks/projector';
+import { abs, atan, attribute, dot, float, fwidth, length, normalWorld, positionWorld, uv, vec2, vec3 } from 'three/tsl';
+import { lensAt, lensShift, sheetAt, thrownInk } from '../marks/projector';
 import { feltAt, strokeDensity } from '../marks/feltTip';
 import { inkRgb } from '../marks/feltGrain';
 
@@ -36,7 +36,6 @@ export function projectedRings(geometry: THREE.BufferGeometry, max: number, look
   // (The sheet read at the ground point, its bend moving the ring's line as it moves the marks'.)
   const q = vec2(positionWorld.x, positionWorld.z.negate()), mpp = length(fwidth(q)), sheet = sheetAt(q, mpp);
   const bent = local.mul(radius).add(sheet.bend), share = length(bent).div(radius.max(0.01)), perPx = fwidth(share).max(1e-5);
-  const across = vec2(dFdx(share), dFdy(share).negate()).normalize();
   // (The ground's slope from the ring's tilt: rise over run.)
   const up = abs(normalWorld.y).max(0.2), slope = float(1).sub(up.mul(up)).sqrt().div(up);
   // (The felt along the ring, m round it, and across it.)
@@ -46,7 +45,9 @@ export function projectedRings(geometry: THREE.BufferGeometry, max: number, look
   const ink = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending });
   ink.blendSrc = THREE.ZeroFactor; ink.blendDst = THREE.OneMinusSrcColorFactor; ink.blendEquation = THREE.AddEquation;
   ink.blendSrcAlpha = THREE.ZeroFactor; ink.blendDstAlpha = THREE.OneFactor;
-  ink.colorNode = thrownInk(off, across, lensAt(slope).blur).mul(felt).mul(look.strength).clamp(0, 1).mul(hold);
+  // (The lens's parting across the ring: its shift along the way out from the ring's middle, in px.)
+  const parting = dot(bent.div(length(bent).max(1e-4)), lensShift(q, mpp)).div(perPx.mul(radius).max(1e-5));
+  ink.colorNode = thrownInk(off, parting, lensAt(slope).blur).mul(felt).mul(look.strength).clamp(0, 1).mul(hold);
   const rings = new THREE.InstancedMesh(geometry, ink, max), second = new THREE.InstancedMesh(geometry, ink, max);
   second.instanceMatrix = rings.instanceMatrix; second.visible = false;
   if (!look.rgb) rings.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
