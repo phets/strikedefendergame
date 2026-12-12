@@ -47,7 +47,7 @@ describe('the outer loop’s files as they are read', () => {
   });
   it('fails a mission whose wave comes in at an entry it does not have', () => {
     const m = copy(geisa1);
-    m.waves.list[0]!.entry = 'north';
+    m.waves.list[0]!.entry = 'nowhere';
     expect(problemsOf(() => loadMission(m, 'm1.json'))).toContain('waves.list[0].entry');
   });
   it('fails a chapter without its pay, outer choices it does not know, and a tree with a third path', () => {

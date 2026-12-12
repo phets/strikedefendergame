@@ -105,7 +105,8 @@ import { clearTaken, spotGroundOf } from './frontSpots';
 import { aimStretches, fireFront } from './frontFire';
 import { meetingOf, stepMeeting } from './frontMeet';
 import { atRiver, isOnBank, topOf } from './frontRiver';
-import { isHoldWon, watchHold } from './frontReserve';
+import { isHeldFront, isHoldWon, watchHold } from './frontReserve';
+import { refillLine } from './frontRefill';
 import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
 import { frameOf, gapToPoint, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
@@ -149,7 +150,10 @@ export interface FrontState {
   stoodAt?: number;
   /** A front with the enemy's reserve (src/rules/frontReserve.ts): the types of his reserve's vehicles not yet sent,
    * in the order they come. Absent in a front without one. */
-  reserve?: string[] }
+  reserve?: string[];
+  /** A front whose enemy line is kept full (src/rules/frontRefill.ts): how many tanks have been sent to fill it;
+   * absent before its first step, and in a front without a refill. */
+  refilled?: number }
 
 /** What the picture reads of the front (the front's report, src/game/frontReport.ts; the picture itself draws the units' zones, src/ui/frontZones.ts): the outline of the ground we hold
  * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
@@ -232,6 +236,7 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   boundTanks(s, b, f, q, front, OURS_ON, THEIRS_ON, fan && front.formedAt !== undefined && s.time < front.formedAt + fan.for ? fan.speed : f.move.join);
   aimStretches(f, front, OURS_ON, THEIRS_ON);
   fireFront(s, b, f, front, knockOut);
+  refillLine(s, b, f, front);
   watchHold(s, f, front);
 }
 
@@ -383,7 +388,7 @@ export function isBrokenThrough(s: Battle, k: number): boolean {
 export function isFrontWon(s: Battle): boolean {
   const f = s.cfg.front, front = s.front;
   if (!f || !front || front.isForming || (f.acts && (front.act ?? 0) < f.acts.length - 1)) return false;
-  if (f.reserve && !f.acts) return isHoldWon(s);
+  if (isHeldFront(s) && !f.acts) return isHoldWon(s);
   const pushing = pushingOf(actSpecOf(f, front));
   return pushing > 0 && stretchesWon(s) === pushing;
 }

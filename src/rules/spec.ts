@@ -102,6 +102,14 @@ export interface WavesSpec { first: number; every: number; before?: number[]; mi
   /** The stretches each wave may join on a front (a mission's `stretches`: the first and the last; null, any;
    * src/rules/frontArrive.ts): one a mix, repeating as `together`. */
   sectors?: ([number, number] | null)[];
+  /** The source each wave rolls out of (a mission's `from`: one of its front's `sources` by id; null, none;
+   * src/rules/frontSources.ts): one a mix, repeating as `together`. A flattened source's waves are not sent. */
+  sources?: (string | null)[];
+  /** The waves of the enemy's push (a mission's `push`, src/rules/frontSources.ts): one a mix, repeating as `together`. */
+  push?: boolean[];
+  /** How far along its road each wave's lead starts, m (a mission's wave `ahead`: already on its way at the start;
+   * null, as `ahead` says): one a mix, by its own row. */
+  aheads?: (number | null)[];
   /** A mission in acts: the first row of its last act's waves; past the list, the rows from there repeat (waveRow).
    * Absent: past the list the last mix comes again, on the list's roads in turn. */
   loopFrom?: number; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number };

@@ -9,17 +9,17 @@ import type { Tally } from '../src/rules/tally';
 
 // A video game's rules: which of a mission's three conditions a tally meets.
 /** A tally with the figures given (the rest as at a battle's start). */
-const tallyOf = (over: Partial<Tally>): Tally => ({ hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, early: 0, overlap: 0, razed: 0, time: 0, ownHurt: 0, ground: 0, strikes: [], open: 0, openAt: 0, seen: { window: 2, start: 0, income: 0, earned: 0, beaten: 0, kills: 0, lost: 0, onAt: [], flags: [] }, ...over });
+const tallyOf = (over: Partial<Tally>): Tally => ({ hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, early: 0, overlap: 0, razed: 0, time: 0, ownHurt: 0, ground: 0, flattened: 0, strikes: [], open: 0, openAt: 0, seen: { window: 2, start: 0, income: 0, earned: 0, beaten: 0, kills: 0, lost: 0, onAt: [], flags: [] }, ...over });
 
 describe('the stars: a mission’s conditions against the tally', () => {
   it('each condition reads its own figure and threshold', () => {
-    const t = tallyOf({ hold: 62.5, entered: 3, downed: 1, aaLongest: 41.5, tempo: 4, spent: 1800, early: 2, overlap: 3, razed: 1, time: 400, ownHurt: 2, strikes: [0, 5, 2, 1], open: 3 });
-    const all: Condition[] = [{ is: 'hold', x: 50 }, { is: 'keepOut', n: 2 }, { is: 'noLoss', n: 0 }, { is: 'aaQuick', t: 45 }, { is: 'tempo', n: 5 }, { is: 'thrift', x: 2500 }, { is: 'multiKill', n: 2, k: 3 }, { is: 'early', n: 2 }, { is: 'overlap', n: 4 }, { is: 'spareTown' }, { is: 'within', t: 420 }, { is: 'cleanHands' }];
+    const t = tallyOf({ hold: 62.5, entered: 3, downed: 1, aaLongest: 41.5, tempo: 4, spent: 1800, early: 2, overlap: 3, razed: 1, time: 400, ownHurt: 2, flattened: 1, strikes: [0, 5, 2, 1], open: 3 });
+    const all: Condition[] = [{ is: 'hold', x: 50 }, { is: 'keepOut', n: 2 }, { is: 'noLoss', n: 0 }, { is: 'aaQuick', t: 45 }, { is: 'tempo', n: 5 }, { is: 'thrift', x: 2500 }, { is: 'multiKill', n: 2, k: 3 }, { is: 'early', n: 2 }, { is: 'overlap', n: 4 }, { is: 'spareTown' }, { is: 'within', t: 420 }, { is: 'cleanHands' }, { is: 'flatten', n: 2 }];
     expect(all.map(c => c.is)).toEqual([...CONDITIONS]);
-    expect(all.map(c => figureOf(t, c))).toEqual([62.5, 3, 1, 41.5, 4, 1800, 2, 2, 3, 1, 400, 2]);
-    expect(all.map(targetOf)).toEqual([50, 2, 0, 45, 5, 2500, 2, 2, 4, 0, 420, 0]);
-    expect(all.map(isMoreBetter)).toEqual([true, false, false, false, true, false, true, true, true, false, false, false]);
-    expect(metStarsOf(t, all)).toEqual([true, false, false, true, false, true, true, true, false, false, true, false]);
+    expect(all.map(c => figureOf(t, c))).toEqual([62.5, 3, 1, 41.5, 4, 1800, 2, 2, 3, 1, 400, 2, 1]);
+    expect(all.map(targetOf)).toEqual([50, 2, 0, 45, 5, 2500, 2, 2, 4, 0, 420, 0, 2]);
+    expect(all.map(isMoreBetter)).toEqual([true, false, false, false, true, false, true, true, true, false, false, false, true]);
+    expect(metStarsOf(t, all)).toEqual([true, false, false, true, false, true, true, true, false, false, true, false, false]);
   });
 
   it('spare the town is strict: no empty house destroyed keeps it, one loses it (the owner, 2026-12-01)', () => {

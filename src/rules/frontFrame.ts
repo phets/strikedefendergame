@@ -15,6 +15,8 @@ import type { ReservePlan } from './frontReserve';
 import type { Bank } from './frontRiver';
 import type { FlankPlan } from './frontFlank';
 import type { ObjectivePlan } from './frontObjective';
+import type { SourcePlan } from './frontSources';
+import type { RefillPlan } from './frontRefill';
 
 /** The front's rules' numbers (src/balance.json `frontRules`; a mission's `front` may set its own): how far a
  * standing tank keeps from a road's middle and a house's wall at the start, m; a tank's fire at the line (its reach,
@@ -78,7 +80,9 @@ export interface FrontPlan {
    * on their roads; the line forms where they do. Both lines then start empty (`each` 0), and `ours.at` is unread. */
   meeting?: true;
   ours: { type: string; each: number | number[]; at: number | number[]; entry?: [number, number]; arrive?: PlatoonPlan };
-  theirs: { type: string; each: number | number[]; gap: number; with?: { type: string; stretch: number; behind: number }[] };
+  theirs: { type: string; each: number | number[]; gap: number; with?: { type: string; stretch: number; behind: number }[];
+    /** The line kept full: each tank lost replaced by one driving up a road (src/rules/frontRefill.ts). */
+    refill?: RefillPlan };
   /** The enemy's reserve, parked in view behind his line (src/rules/frontReserve.ts): his columns are taken from it,
    * and the mission is won by holding until it is spent. Never in a meeting. In a mission in acts it feeds every
    * act's columns until it is spent, and the last act's advance wins, not the hold. */
@@ -104,12 +108,21 @@ export interface FrontPlan {
    * then counted from that bent edge (`pointOf`, `depthOf`), so one figure a stretch still says where its line is.
    * Absent: a straight strip (every figure 0). */
   bend?: number[];
+  /** The zones of big buildings the enemy's columns roll out of (src/rules/frontSources.ts): a wave `from` one is
+   * not sent once all its big buildings are destroyed. */
+  sources?: SourcePlan[];
+  /** `border`: the mission is lost once the enemy's line stands across the area's border on a stretch that holds it
+   * (src/rules/frontObjective.ts isBorderCrossed), as well as when the hold runs out. */
+  lose?: 'border';
 }
 
 /** Our platoons' schedule: the first at `first` s (in an act after the first: so long after the act begins), then
  * every `every` s; `platoons` at a time (1 when absent), each of `tanks` tanks, one behind the other on our road, the
  * first starting `ahead` m along it (already on its way; 0 when absent). */
-export interface PlatoonPlan { first: number; every: number; tanks: number; ahead?: number; platoons?: number }
+export interface PlatoonPlan { first: number; every: number; tanks: number; ahead?: number; platoons?: number;
+  /** `thinnest`: each platoon joins the stretch where ours are fewest against the enemy's (src/rules/frontArrive.ts
+   * thinnest); absent, the one whose line stands furthest behind (weakest). */
+  to?: 'thinnest' }
 
 /** The ground on which an act of a front mission ends (src/rules/front.ts changeAct): `across`, so many stretches of
  * ours standing across the river (each one's line on its own far bank, src/rules/frontRiver.ts Bank); or `line`, `of`

@@ -17,6 +17,9 @@
  *   act's endless list ends when the reserve is spent, and the mission is won as its last act says (the advance), never
  *   by holding.
  *
+ * - **A push** (src/rules/frontSources.ts; the Geisa campaign's mission 1): with no reserve, the waves marked `push`
+ *   are the attack to break: the hold is watched from when every one of them is sent and none is left on a road.
+ *
  * The cue is the columns themselves: they come in by the roads while the reserve lasts and stop when it is spent,
  * and the enemy's line, fed no more, gives. No number, no sign.
  * No dice. Pure.
@@ -28,6 +31,7 @@ import type { Battle } from './state';
 import type { FrontState } from './front';
 import type { FrontSpec } from './frontFrame';
 import { startOf } from './frontObjective';
+import { isPushSpent, lastPushOf } from './frontSources';
 
 /** The enemy's reserve in a mission's front: its vehicles' types in the order they come. */
 export interface ReservePlan { mix: string[] }
@@ -60,8 +64,9 @@ export function sendReserve(s: Battle, b: Balance, route: number, count: number,
  * stretch standing; none while it is not, or a stretch does not stand. Nothing in a front without a reserve, nor in
  * a mission in acts (its advance wins). */
 export function watchHold(s: Battle, f: FrontSpec, front: FrontState): void {
-  if (!f.reserve || s.cfg.front?.acts) return;
-  let stands = isReserveSpent(s);
+  if (!isHeldFront(s) || s.cfg.front?.acts) return;
+  // (A front with the enemy's push, src/rules/frontSources.ts: the push spent, as the reserve.)
+  let stands = f.reserve ? isReserveSpent(s) : isPushSpent(s);
   for (let k = 0; stands && k < f.stretches; k++) stands = front.flow[k]! >= 0 && front.line[k]! >= startOf(f, k) - f.hold.slack;
   if (!stands) delete front.stoodAt;
   else front.stoodAt ??= s.time;
@@ -71,5 +76,9 @@ export function watchHold(s: Battle, f: FrontSpec, front: FrontState): void {
  * spent. False in a front without a reserve. */
 export function isHoldWon(s: Battle): boolean {
   const f = s.cfg.front, at = s.front?.stoodAt;
-  return !!f?.reserve && at !== undefined && s.time - at >= f.hold.stand;
+  return !!f && isHeldFront(s) && at !== undefined && s.time - at >= f.hold.stand;
 }
+
+/** Whether battle `s`'s front is won by holding: it names the enemy's reserve, or his waves a push
+ * (src/rules/frontSources.ts). */
+export const isHeldFront = (s: Battle): boolean => !!s.cfg.front && (!!s.cfg.front.reserve || lastPushOf(s.cfg.waves) >= 0);

@@ -26,7 +26,9 @@ import { strikesOf, type Tally } from './tally';
  *   one empty house destroyed loses it"). An empty house is one with neither an enemy nest nor our team in it
  *   (src/rules/buildings.ts); levelling a nest's house never costs it. No threshold: it is always zero.
  * - `within`: the mission won within `t` s (a front mission's speed; the owner, 2026-12-09: "speed and clean hands");
- * - `cleanHands`: none of our tanks at the front hurt by our own calls (src/rules/front.ts). No threshold: zero. */
+ * - `cleanHands`: none of our tanks at the front hurt by our own calls (src/rules/front.ts). No threshold: zero.
+ * - `flatten`: at least `n` of the front's sources flattened, every big building of each destroyed
+ *   (src/rules/frontSources.ts; BORDER's zones A and B). */
 export type Condition =
   | { is: 'hold'; x: number }
   | { is: 'keepOut'; n: number }
@@ -39,10 +41,11 @@ export type Condition =
   | { is: 'overlap'; n: number }
   | { is: 'spareTown' }
   | { is: 'within'; t: number }
-  | { is: 'cleanHands' };
+  | { is: 'cleanHands' }
+  | { is: 'flatten'; n: number };
 
 /** The pool's ids, in the order the design lists them. */
-export const CONDITIONS = ['hold', 'keepOut', 'noLoss', 'aaQuick', 'tempo', 'thrift', 'multiKill', 'early', 'overlap', 'spareTown', 'within', 'cleanHands'] as const;
+export const CONDITIONS = ['hold', 'keepOut', 'noLoss', 'aaQuick', 'tempo', 'thrift', 'multiKill', 'early', 'overlap', 'spareTown', 'within', 'cleanHands', 'flatten'] as const;
 
 /** The tally's figure for condition `c`: the number shown beside its threshold. */
 export function figureOf(t: Tally, c: Condition): number {
@@ -59,6 +62,7 @@ export function figureOf(t: Tally, c: Condition): number {
     case 'spareTown': return t.razed;
     case 'within': return t.time;
     case 'cleanHands': return t.ownHurt;
+    case 'flatten': return t.flattened;
   }
 }
 
@@ -66,14 +70,14 @@ export function figureOf(t: Tally, c: Condition): number {
 export function targetOf(c: Condition): number {
   switch (c.is) {
     case 'hold': case 'thrift': return c.x;
-    case 'keepOut': case 'noLoss': case 'tempo': case 'multiKill': case 'early': case 'overlap': return c.n;
+    case 'keepOut': case 'noLoss': case 'tempo': case 'multiKill': case 'early': case 'overlap': case 'flatten': return c.n;
     case 'aaQuick': case 'within': return c.t;
     case 'spareTown': case 'cleanHands': return 0;
   }
 }
 
 /** Whether more is better for condition `c` (its figure must reach the threshold), or less (it must not pass it). */
-export const isMoreBetter = (c: Condition): boolean => c.is === 'hold' || c.is === 'tempo' || c.is === 'multiKill' || c.is === 'early' || c.is === 'overlap';
+export const isMoreBetter = (c: Condition): boolean => c.is === 'hold' || c.is === 'tempo' || c.is === 'multiKill' || c.is === 'early' || c.is === 'overlap' || c.is === 'flatten';
 
 /** Whether the tally meets condition `c`. A time is met within a hundredth of a step of its threshold (the clock's
  * sums are not exact). */
