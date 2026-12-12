@@ -200,7 +200,7 @@ export async function createBattleLayers(c: LayerContext) {
     bus.postFire.length = bus.postSignals.length = 0;
     for (const p of positions) postOf(p.id);
     for (const [id, post] of posts) {
-      post.update(SHOW_POST ? positions.find(p => p.id === id) : undefined, units, t, metresPerPx);
+      post.update(SHOW_POST ? positions.find(p => p.id === id && !p.isUnmarked) : undefined, units, t, metresPerPx);
       bus.postFire.push(...post.fire);
       bus.postSignals.push(...post.signals);
     }

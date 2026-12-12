@@ -182,7 +182,7 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     both on their roads, are within `fire.range`, the line forms across every stretch, the pair's middle halfway
     between the two lines, and the two columns fan out (each tank to the stretch with the fewest of its side, the
     nearest of equals). After that the front is as any other. Before it: no stretch moves, nobody fires, nothing is
-    won, the front wears no hold (a column that drove into the post unopposed would, as in any mission), and
+    won, the front wears no hold, and
     `frontViewOf` is empty (`held: []`, `stretches: []`) with `meeting: { ours, theirs }`, the two heads.
   - **`front-4`** (`?mission=front-4`, `src/missions/front/m4.json`): CROSSROADS as a meeting, on the fields south-east
     of Geisa along the main road (the original's post-to-south road is town and forest): four stretches of 190 m, from the
@@ -196,6 +196,11 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     (the battle's marks draw the enemy's; ours waits for the arrows' green). Once the line forms the tanks fan out
     at `move.fan.speed` for `move.fan.for` s (`FrontState.formedAt`; front-4: 28 m/s for 30 s; both head starts 600 m, the line forms near 0:39), so every stretch
     has one of each side in its place within 30 s.
+  - **No position on a front** (the owner, 2026-12-11: the ring and flag "should no longer make any sense"): only the
+    enemy's line tanks on a stretch pushed back onto our edge wear the hold (`step.ts wearHolds`, `frontInside`); a
+    vehicle at the position counts for nothing (before, a column kept to its road by houses could drive through our
+    line to its road's end, our entry, and wear it there: geisa-hold). The hold is only the loss counter: its post,
+    ring, flag and edge chip are not drawn (`PositionPose.isUnmarked`); the sound still hears it.
   - **Every arriving column's cue** is `columnCuesOf` (`frontArrive.ts`), in the marks' `ColumnCue` shape
     (`src/ui/columnCues.ts`): `battleMarks.ts` hands it over whole.
   - **A joining tank keeps to its road past a house:** it leaves `join.leave` m short of its line, or, while one

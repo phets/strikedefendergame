@@ -7,7 +7,8 @@
  * their tanks on the map takes the stretch with the fewest of its side, the nearest of equals, then the lower, and a
  * free place in its line, setting off one after another, `stagger.fan` s apart), for a while at their own fast speed (`move.fan`, src/rules/front.ts driveTanks), so each
  * stretch has its share soon; every later arrival joins as in any front mission. Until the line forms no stretch moves,
- * nobody fires, nothing is won, and the front wears no hold. Pure; no dice.
+ * nobody fires, nothing is won, and the front wears no hold (nor does a column at the post: on a front only the line
+ * wears it, src/rules/step.ts wearHolds). Pure; no dice.
  *
  * @module
  */

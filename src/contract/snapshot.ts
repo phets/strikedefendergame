@@ -87,8 +87,10 @@ export interface Xyz { x: number; y: number; z: number }
 export interface MissilePose { id: string; x: number; y: number; z: number; heading: number; climb: number }
 
 /** A position the player holds (src/balance.json position, battle.hold): its id, its middle and radius, m, the share of
- * its hold left (0 to 1; lost at 0) and the enemy vehicles inside it now. */
-export interface PositionPose { id: string; x: number; y: number; radius: number; hold: number; inside: number }
+ * its hold left (0 to 1; lost at 0) and the enemy vehicles inside it now. `isUnmarked` on a front mission's: there the
+ * hold is only the loss counter, worn by the line pushed back onto our edge (src/rules/step.ts wearHolds), so the
+ * place is drawn nowhere (no post, no ring and flag, no edge chip); the sound still hears its hold. */
+export interface PositionPose { id: string; x: number; y: number; radius: number; hold: number; inside: number; isUnmarked?: boolean }
 
 /** An anti-aircraft vehicle (battle.vehicles with a type's `aa`): its id, where it stands (z its ground), its kind, its
  * reach on the ground and its ceiling, m (src/rules/air.ts AaSpec), and the aircraft it fires at now (battle.gunsOn; none
