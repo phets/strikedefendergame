@@ -114,7 +114,8 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
       battle.fleet = templates.flatMap(template => {
         const had = battle.fleet.find(q => (q.template ?? q.id) === template), t = table.assets.find(q => q.id === template);
         if (had || !t) return had ? [had] : [];
-        const a = { ...structuredClone(t), id: `${t.id}-staged`, template: t.id };
+        // (Its id as a second of its type is written, `<type>-<n>`: the shelf finds its model by it.)
+        const a = { ...structuredClone(t), id: `${t.id}-9`, template: t.id };
         if (a.pass) battle.airHp[a.id] = a.pass.hp;
         battle.rounds[a.id] = { [a.weapon.id]: chargesOf(a) };
         return [a];

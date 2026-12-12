@@ -48,7 +48,7 @@ cut-out. It replaces the projector's timer round the cut-out's edge and the roun
   `flapOf` (ready: a filled pip a charge left, rings for those spent; `gap`: the last charge left filling by
   `gapDone`; `cooldown`: all rings, hatched share `1 - cooldownDone`, seconds `ceil(leftS)`, never 0; `down` or none:
   no flap, the lost look as it was), `flapSteps`/`flapKey` (pips in 8 steps, the wipe in 64, whole seconds: the flap is
-  painted again and the shelf drawn only when one moves on), `FLAP_END`/`endStep` (the end's moment, 0.9 s in 9 steps).
+  painted again and the shelf drawn only when one moves on), `FLAP_END`/`endStep` (the end's moment, 1 s in 10 steps).
   A unit arriving shows its time to come as a cooldown (`arrivalOf`), its pips filling together as it lands.
 - **The flap** (`flap.ts`): one canvas for all six bays (a column a bay with an 8 px gutter, so their mips never
   bleed), one `MeshStandardNodeMaterial`, one mesh (sheet plus tab) a bay: one draw a bay, as the timer's strip was; the

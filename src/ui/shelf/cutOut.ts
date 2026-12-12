@@ -56,7 +56,7 @@ export const flapKey = (f: FlapLook | null): string => (f ? `${flapSteps(f).pips
 
 /** The moment a cooldown ends, every charge back at once (the flap's last hatching wiped off, the pips filling
  * together): its length, s, and the steps it is drawn in. */
-export const FLAP_END = { s: 0.9, steps: 9 } as const;
+export const FLAP_END = { s: 1, steps: 10 } as const;
 
 /** The step of the end's moment `since` s after it began: 1 to FLAP_END.steps while it runs, 0 before or after. */
 export const endStep = (since: number): number => (since >= 0 && since < FLAP_END.s ? Math.min(FLAP_END.steps, 1 + Math.floor((since / FLAP_END.s) * FLAP_END.steps)) : 0);

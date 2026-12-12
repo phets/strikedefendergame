@@ -70,10 +70,13 @@ try {
   // 4: from state 3, every charge back at once: the moment and after it.
   await stage(STATES[3]); await wait(1500);
   await stage([[null, 'ready', 1], [null, 'ready', 1], [null, 'ready', 1]]);
+  // (Each frame of the moment as soon as the last is in: a screenshot takes a while; the ms each was taken at, kept.)
   const strip = [], t0 = Date.now();
-  for (const at of [60, 160, 260, 400, 600, 1000]) {
+  report.endFramesMs = [];
+  for (const at of [0, 120, 240, 400, 650, 1100]) {
     const d = at - (Date.now() - t0);
     if (d > 0) await wait(d);
+    report.endFramesMs.push(Date.now() - t0);
     strip.push(await page.screenshot({ clip: { x: SHELF.left, y: SHELF.top, width: SHELF.width, height: SHELF.height } }));
   }
   await shoot('state4');

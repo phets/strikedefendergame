@@ -211,7 +211,12 @@ function paintFlap(g: CanvasRenderingContext2D, hatch: HTMLCanvasElement, f: Fla
     smear(g, x0, 0.03 * FLAP.ppm, 0.14, rand);
   }
   // Just ended: the last hatching wiped off, its smear fading.
-  if (end > 0) smear(g, W * (1 - Math.max(0.2, wiped)), W * Math.max(0.2, wiped), 0.5 * (1 - end), rand, true);
+  // (The rag's wipe across the hatching's last part and the seconds' wax: black and white streaks left, fading.)
+  if (end > 0) {
+    const from = W * (1 - Math.max(0.35, wiped)), fade = 1 - end;
+    smear(g, from, W - from, 0.55 * fade, rand, true);
+    smear(g, from, W - from, 0.42 * fade * fade, rand, true, WAX);
+  }
   // The seconds left, in white wax over the hatching's right end (where it is wiped last).
   if (f.secs > 0) writeSeconds(g, String(f.secs), W - 0.016 * FLAP.ppm, HF * 0.5, 0.072 * FLAP.ppm, rand);
   g.restore();
@@ -227,7 +232,7 @@ function paintFlap(g: CanvasRenderingContext2D, hatch: HTMLCanvasElement, f: Fla
   g.restore();
   // A pip a charge: filled white wax for one ready, a ring for one spent, the next filling from the left; at the end's
   // moment every pip filling at once, from its middle out.
-  const py = cy(PIP.z), ry = PIP.rz * FLAP.ppm, tip = 0.0075 * FLAP.ppm, fillAll = end > 0 ? Math.min(1, end / 0.5) : -1;
+  const py = cy(PIP.z), ry = PIP.rz * FLAP.ppm, tip = 0.0075 * FLAP.ppm, fillAll = end > 0 ? Math.min(1, end / 0.4) : -1;
   places.forEach(({ x, rx }, j) => {
     const full = fillAll >= 0 ? 1 : f.pips[j]!;
     g.save(); g.translate(x, py); g.scale(1, SEEN);
@@ -263,14 +268,14 @@ function grain(g: CanvasRenderingContext2D, rx: number, ry: number, rand: () => 
   g.restore();
 }
 
-/** Grease smeared on the film by the wipe: streaks of thinned black from `x0` over `w` px, `alpha` deep (`isWide`: the
- * last wipe's smear, more and longer streaks across the part it covered). */
-function smear(g: CanvasRenderingContext2D, x0: number, w: number, alpha: number, rand: () => number, isWide = false): void {
+/** Grease smeared on the film by the wipe: streaks of thinned `ink` (black, or the seconds' white wax) from `x0` over
+ * `w` px, `alpha` deep (`isWide`: the last wipe's smear, more and longer streaks across the part it covered). */
+function smear(g: CanvasRenderingContext2D, x0: number, w: number, alpha: number, rand: () => number, isWide = false, ink = INK): void {
   if (alpha <= 0.01) return;
   g.save(); g.lineCap = 'round';
   for (let k = 0; k < (isWide ? 16 : 6); k++) {
     const y = rand() * HF, len = (isWide ? 0.3 + rand() * 0.7 : 0.3 + rand() * 0.9) * w, x = isWide ? x0 + rand() * w * 0.4 : x0;
-    g.strokeStyle = INK(alpha * (0.45 + rand() * 0.55)); g.lineWidth = (0.004 + rand() * 0.008) * FLAP.ppm;
+    g.strokeStyle = ink(alpha * (0.45 + rand() * 0.55)); g.lineWidth = (0.004 + rand() * 0.008) * FLAP.ppm;
     g.beginPath(); g.moveTo(x, y); g.lineTo(isWide ? x + len : x - len, y + (rand() - 0.5) * 0.01 * FLAP.ppm); g.stroke();
   }
   g.restore();
