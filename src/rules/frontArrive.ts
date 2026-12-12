@@ -261,12 +261,13 @@ const NEXT_M = 5;
  * stretch (src/rules/front.ts countTanks), raised by each tank that joins. */
 export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState, oursOn: number[], theirsOn: number[]): void {
   for (const v of s.vehicles) {
-    if (v.hp <= 0 || v.along < 0 || v.at || v.wave < 0) continue;
+    // (A tank sent to fill the enemy's line is of no wave, and joins the stretch it fills: src/rules/frontRefill.ts.)
+    if (v.hp <= 0 || v.along < 0 || v.at || (v.wave < 0 && v.refill === undefined)) continue;
     // (At its road's end it chooses and leaves however far it still is: a road that stops short of the line, at a cut
     // border.)
     const p = placeAlong(s.routes[v.route]!, v.along), depth = depthOf(f, q, p.x, p.y), key = `e${v.wave}`, isEnd = v.along >= s.routes[v.route]!.length - 1;
     if (isFlanking(s, f, front, v.wave)) { joinFlank(s, b, f, q, front, v, p, theirsOn); continue; }
-    let k = front.joins[key];
+    let k = v.refill ?? front.joins[key];
     if (k === undefined) {
       const isSeeking = !!s.cfg.waves && isCounter(s.cfg.waves, v.wave), isAimed = isSeeking && findShoulder(f, q, front, oursOn);
       const to = isAimed ? SHOULDER.at : weakest(f, q, front, -1, countChosen(s, front, theirsOn), isPincer(s, v.wave) ? p : undefined, takenBy(s, front, v.wave), true, s.cfg.waves ? sectorOf(s.cfg.waves, v.wave) : ~0);

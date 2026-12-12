@@ -193,6 +193,8 @@ function checkMissionFront(out: Problems, v: unknown): void {
     if (fieldsOf(f.ours)?.arrive === undefined) out.push('front.ours.arrive: a meeting needs our platoons');
     if (fieldsOf(f.theirs)?.with !== undefined) out.push('front.theirs.with: none in a meeting (the enemy has no line at the start)');
   }
+  const refill = checkObject(out, 'front.theirs.refill', fieldsOf(f.theirs)?.refill, true);
+  if (refill) checkNumber(out, 'front.theirs.refill.queued', refill.queued, 0);
   checkArray(out, 'front.theirs.with', fieldsOf(f.theirs)?.with, true).forEach((w, k) => {
     const row = checkObject(out, `front.theirs.with[${k}]`, w);
     if (!row) return;
@@ -262,10 +264,12 @@ function checkSources(out: Problems, f: Record<string, unknown>): void {
     if (!row) return;
     if (checkString(out, `front.sources[${k}].id`, row.id) && ids.has(String(row.id))) out.push(`front.sources[${k}].id: two sources ${String(row.id)}`);
     ids.add(String(row.id));
-    const box = checkArray(out, `front.sources[${k}].box`, row.box);
-    if (box.length !== 4) out.push(`front.sources[${k}].box: four numbers, x0 y0 x1 y1`);
+    const box = checkArray(out, `front.sources[${k}].box`, row.box, true);
+    if (row.box !== undefined && box.length !== 4) out.push(`front.sources[${k}].box: four numbers, x0 y0 x1 y1`);
     box.forEach((x, j) => checkNumber(out, `front.sources[${k}].box[${j}]`, x, -Infinity));
-    checkNumber(out, `front.sources[${k}].reach`, row.reach, 0);
+    checkNumber(out, `front.sources[${k}].reach`, row.reach, 0, Infinity, row.box === undefined);
+    if (row.at !== undefined) checkPoint(out, `front.sources[${k}].at`, row.at);
+    if (row.box === undefined && row.at === undefined) out.push(`front.sources[${k}]: a box (on the table) or where its letter stands (at)`);
   });
   if (f.lose !== undefined && f.lose !== 'border') out.push('front.lose: "border" or absent');
 }

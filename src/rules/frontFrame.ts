@@ -16,6 +16,7 @@ import type { Bank } from './frontRiver';
 import type { FlankPlan } from './frontFlank';
 import type { ObjectivePlan } from './frontObjective';
 import type { SourcePlan } from './frontSources';
+import type { RefillPlan } from './frontRefill';
 
 /** The front's rules' numbers (src/balance.json `frontRules`; a mission's `front` may set its own): how far a
  * standing tank keeps from a road's middle and a house's wall at the start, m; a tank's fire at the line (its reach,
@@ -79,7 +80,9 @@ export interface FrontPlan {
    * on their roads; the line forms where they do. Both lines then start empty (`each` 0), and `ours.at` is unread. */
   meeting?: true;
   ours: { type: string; each: number | number[]; at: number | number[]; entry?: [number, number]; arrive?: PlatoonPlan };
-  theirs: { type: string; each: number | number[]; gap: number; with?: { type: string; stretch: number; behind: number }[] };
+  theirs: { type: string; each: number | number[]; gap: number; with?: { type: string; stretch: number; behind: number }[];
+    /** The line kept full: each tank lost replaced by one driving up a road (src/rules/frontRefill.ts). */
+    refill?: RefillPlan };
   /** The enemy's reserve, parked in view behind his line (src/rules/frontReserve.ts): his columns are taken from it,
    * and the mission is won by holding until it is spent. Never in a meeting. In a mission in acts it feeds every
    * act's columns until it is spent, and the last act's advance wins, not the hold. */

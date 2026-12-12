@@ -5,6 +5,8 @@
  *
  * - **A source** is a box of the area (m) and the least reach of a building that counts in it, m (its big buildings:
  *   the works' halls, not the sheds). A wave marked `from` a source comes in by the road beside its buildings.
+ * - **Off the table** (no box, only where its letter stands): its columns come in over the table's edge all mission;
+ *   it is never flattened.
  * - **Flattened:** once every big building of a source is destroyed (src/rules/buildings.ts), its waves are not sent
  *   any more: each one's turn passes with no column, so the other sources' timings stand. A source with no building
  *   in its box is a mistake in the data (`zoneOf` throws).
@@ -25,8 +27,9 @@ import { isStanding, type Structure } from './buildings';
 import { waveRow } from './state';
 
 /** A zone the enemy's columns roll out of (a mission's `front.sources`): its id (its letter on the table), its box
- * (x0, y0, x1, y1, m, the area's frame) and the least reach of a building that counts, m. */
-export interface SourcePlan { id: string; box: [number, number, number, number]; reach: number }
+ * (x0, y0, x1, y1, m, the area's frame) and the least reach of a building that counts, m; or, for one off the table
+ * that can never be flattened (no box), only where its letter is written, by the road its columns come in on (`at`). */
+export interface SourcePlan { id: string; box?: [number, number, number, number]; reach?: number; at?: [number, number] }
 
 /** Each table's zones' big buildings, by source (made once a table's buildings: they never change in a battle). */
 const ZONES = new WeakMap<readonly Structure[], Map<string, Structure[]>>();
@@ -39,8 +42,9 @@ export function zoneOf(b: Pick<Balance, 'structures'>, z: SourcePlan): Structure
   if (!byId) ZONES.set(list, (byId = new Map()));
   let out = byId.get(z.id);
   if (!out) {
-    const [x0, y0, x1, y1] = z.box;
-    out = list.filter(st => st.reach >= z.reach && st.x >= Math.min(x0, x1) && st.x <= Math.max(x0, x1) && st.y >= Math.min(y0, y1) && st.y <= Math.max(y0, y1));
+    if (!z.box) { byId.set(z.id, (out = [])); return out; }
+    const [x0, y0, x1, y1] = z.box, least = z.reach ?? 0;
+    out = list.filter(st => st.reach >= least && st.x >= Math.min(x0, x1) && st.x <= Math.max(x0, x1) && st.y >= Math.min(y0, y1) && st.y <= Math.max(y0, y1));
     if (!out.length && list.length) throw new Error(`source ${z.id}: no building of reach ${z.reach} m in its box`);
     byId.set(z.id, out);
   }

@@ -44,16 +44,18 @@ function flatten(s: Battle, id: string): void {
 const wavesFrom = (s: Battle, id: string, n: number): number[] => Array.from({ length: n }, (_, k) => k).filter(k => sourceOfWave(s.cfg.waves!, k) === id);
 
 describe('BORDER’s sources', () => {
-  it('finds each zone’s big buildings, the sheds left out', () => {
-    const { balance: b } = start();
-    for (const z of b.front!.sources!) {
-      const zone = zoneOf(b, z);
-      expect(zone.length).toBeGreaterThanOrEqual(4);
-      for (const st of zone) expect(st.reach).toBeGreaterThanOrEqual(z.reach);
-    }
+  it('finds A’s big halls, the sheds left out; B, off the table, has none and is never flattened', () => {
+    const { battle: s, balance: b } = start();
+    const [a, off] = b.front!.sources!;
+    const zone = zoneOf(b, a!);
+    expect(zone.length).toBeGreaterThanOrEqual(6);
+    for (const st of zone) expect(st.reach).toBeGreaterThanOrEqual(a!.reach!);
+    expect(off!.box).toBeUndefined();
+    expect(zoneOf(b, off!)).toEqual([]);
+    expect(isFlattened(s, off!)).toBe(false);
   });
 
-  it('sends a zone’s columns until its big buildings are all destroyed, then none; the other zone goes on', () => {
+  it('sends a zone’s columns until its big buildings are all destroyed, then none; the farm off the table goes on', () => {
     const { battle: s, balance: b } = start();
     flatten(s, 'A');
     expect(isFlattened(s, b.front!.sources![0]!)).toBe(true);
@@ -75,7 +77,7 @@ describe('BORDER’s sources', () => {
     while (s.sent <= last) { stepBattle(s, b); clear(); expect(isFrontWon(s)).toBe(false); }
     expect(isPushSpent(s)).toBe(true);
     const spentAt = s.time;
-    while (!isFrontWon(s) && s.time < spentAt + 60) { stepBattle(s, b); clear(); }
+    while (!isFrontWon(s) && s.time < spentAt + b.front!.hold.stand + 20) { stepBattle(s, b); clear(); }
     expect(isFrontWon(s)).toBe(true);
     expect(s.time - spentAt).toBeGreaterThanOrEqual(b.front!.hold.stand - 0.1);
     expect(isPush(w, last)).toBe(true);
@@ -90,6 +92,28 @@ describe('BORDER’s sources', () => {
     expect(isBorderCrossed(s)).toBe(true);
     stepBattle(s, b);
     expect(isLost(s)).toBe(true);
+  });
+
+  it('keeps red’s line full: each line tank lost is replaced by one driving up a road to the same stretch', () => {
+    const { battle: s, balance: b } = start();
+    const f = b.front!, kept = (k: number) => s.vehicles.filter(v => v.hp > 0 && v.wave < 0 && v.type === f.theirs.type && (v.refill ?? v.stretch) === k).length;
+    stepBattle(s, b);
+    const k = 2, want = (f.theirs.each as number[])[k]! + f.theirs.refill!.queued;
+    expect(kept(k)).toBe(want);
+    // (The queued ones are already on the road at the start.)
+    expect(s.vehicles.filter(v => v.refill === k && !v.at && v.along > 0).length).toBe(f.theirs.refill!.queued);
+    const line = s.vehicles.find(v => v.hp > 0 && v.wave < 0 && v.stretch === k && v.at && v.type === f.theirs.type)!;
+    line.hp = 0;
+    const before = s.vehicles.length;
+    stepBattle(s, b);
+    const sent = s.vehicles.slice(before);
+    expect(sent.length).toBe(1);
+    expect(sent[0]!.refill).toBe(k);
+    expect(sent[0]!.along).toBeLessThanOrEqual(0);
+    expect(kept(k)).toBe(want);
+    // (It drives up and joins the line of its own stretch.)
+    while (!sent[0]!.at && s.time < 600) { stepBattle(s, b); for (const v of s.vehicles) if (v.wave >= 0) v.hp = 0; }
+    expect(sent[0]!.stretch).toBe(k);
   });
 
   it('sends our platoons to the stretch where ours are fewest against theirs', () => {

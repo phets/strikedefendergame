@@ -19,16 +19,16 @@ import { thrown } from './thrownKit';
 const BLACK_INK = '22,20,18';
 
 /** The border's dashes and gaps, m, its line, px; the zones' outline: how far it stands off the buildings' walls, m,
- * its line, px; a letter's height, m, its line, px, and how far it stands off the outline's corner, m. */
-const INK = { dash: 34, gap: 22, borderPx: 3.6, off: 6, outlinePx: 5, letterM: 110, letterPx: 5.5, letterOff: 30 } as const;
+ * its line, px; a letter's height, m (an off-table source's, by its road, smaller), its line, px, and how far it stands off the outline's corner, m. */
+const INK = { dash: 34, gap: 22, borderPx: 3.6, off: 6, outlinePx: 5, letterM: 110, edgeLetterM: 70, letterPx: 5.5, letterOff: 30 } as const;
 
-/** How many times each stroke is laid over itself: one pass of felt tip lets about half the light through (its
- * streaks, src/render/marks/feltGrain.ts), so a single black line reads grey and its fringes tint it blue from afar;
- * two passes read black, as a pen gone over twice. */
-const PASSES = 2;
+/** How deep each stroke is laid: one pass of felt tip lets about half the light through (its streaks,
+ * src/render/marks/feltGrain.ts), so a black line read grey and its fringes tinted it blue from afar; laid this much
+ * deeper (the ink's density is held at its whole) it reads black, and a polyline's joins, one run, take no more. */
+const DEEP = 2.2;
 
 /** The inks (made once). */
-const BORDER: Ink = thrown(BLACK_INK, 1, INK.borderPx), OUTLINE: Ink = thrown(BLACK_INK, 1, INK.outlinePx), LETTER: Ink = { ...thrown(BLACK_INK, 1, INK.letterPx), whole: true };
+const BORDER: Ink = thrown(BLACK_INK, DEEP, INK.borderPx), OUTLINE: Ink = thrown(BLACK_INK, DEEP, INK.outlinePx), LETTER: Ink = { ...thrown(BLACK_INK, DEEP, INK.letterPx), whole: true };
 
 /** The strokes of the zones' letters in a box one unit tall and 0.6 wide (y down), as src/ui/inkWriting.ts writes. */
 const LETTERS: Record<string, [number, number][][]> = {
@@ -111,11 +111,11 @@ function hullOf(pts: Pt[]): Pt[] {
 
 /** Letter `ch` written on the ground with its top-left corner at `at`, INK.letterM tall, upright to a camera turned
  * `az` (rad: written once for the opening view, src/ui/camera.ts); struck through when `isStruck`. */
-function letterAt(layer: MarkLayer, ch: string, at: Pt, az: number, isStruck: boolean): void {
-  const h = INK.letterM, rx = Math.cos(az), ry = -Math.sin(az), dx = -Math.sin(az), dy = -Math.cos(az);
+function letterAt(layer: MarkLayer, ch: string, at: Pt, az: number, isStruck: boolean, h: number = INK.letterM): void {
+  const rx = Math.cos(az), ry = -Math.sin(az), dx = -Math.sin(az), dy = -Math.cos(az);
   const put = ([u, v]: [number, number]): Pt => ({ x: at.x + (u * rx + v * dx) * h, y: at.y + (u * ry + v * dy) * h });
-  for (let k = 0; k < PASSES; k++) for (const stroke of LETTERS[ch] ?? []) layer.ground.polyline(stroke.map(put), LETTER);
-  for (let k = 0; isStruck && k < PASSES; k++) { layer.ground.segment(put([-0.15, 1.1]), put([0.75, -0.1]), LETTER); layer.ground.segment(put([-0.15, -0.1]), put([0.75, 1.1]), LETTER); }
+  for (const stroke of LETTERS[ch] ?? []) layer.ground.polyline(stroke.map(put), LETTER);
+  if (isStruck) { layer.ground.segment(put([-0.15, 1.1]), put([0.75, -0.1]), LETTER); layer.ground.segment(put([-0.15, -0.1]), put([0.75, 1.1]), LETTER); }
 }
 
 /** Battle `s`'s border and sources added to `layer` (the module's note), the border's lines `border`, the letters
@@ -123,11 +123,13 @@ function letterAt(layer: MarkLayer, ch: string, at: Pt, az: number, isStruck: bo
 export function mountSourceInk(layer: MarkLayer, s: Battle, border: readonly (readonly (readonly [number, number])[])[], az: number): void {
   const f = s.cfg.front;
   if (!f || !s.front) return;
-  if (f.lose === 'border') { const near = dashesNear(f, dashesOf(border)); for (let k = 0; k < PASSES; k++) for (const [a, b] of near) layer.ground.segment(a, b, BORDER); }
+  if (f.lose === 'border') { const near = dashesNear(f, dashesOf(border)); for (const [a, b] of near) layer.ground.segment(a, b, BORDER); }
   for (const z of f.sources ?? []) {
+    // (A source off the table: only its letter, by the road its columns come in on, upright; it is never flattened.)
+    if (!z.box) { if (z.at) letterAt(layer, z.id.slice(0, 1), { x: z.at[0], y: z.at[1] }, az, false, INK.edgeLetterM); continue; }
     const hull = outlineOf(s, z);
     if (!hull.length) continue;
-    for (let k = 0; k < PASSES; k++) layer.ground.polyline(hull, OUTLINE);
+    layer.ground.polyline(hull, OUTLINE);
     // (Its letter beyond the outline's left side as the camera looks, level with its middle: out of the buildings and
     // clear of the other zone, which lies ahead of or behind it in the opening view.)
     const lx = -Math.cos(az), ly = Math.sin(az), h = INK.letterM;
