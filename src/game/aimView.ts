@@ -33,10 +33,10 @@ export const pickUnitsOf = (s: Battle, b: Balance, w: WeaponSpec): PickUnit[] =>
  * bullseye's width of its edge (`shows`: src/ui/columnMarks.ts isBullseyeShown); with the weapon's hit a side
  * (`w.direct` and the table's armour rule), where the call would hit each one under it. */
 export function lineUnitsNear(aim: Aim, s: Battle, b: Balance, w: WeaponSpec, shows: (ca: ColumnAim, p: XY) => boolean): { units: PickUnit[]; sides?: Map<string, HitSide> } {
-  const ca = columnAimOf(aim), gaveUp = new Set((s.front?.gaveUp ?? []).map(g => g.id));
+  const ca = columnAimOf(aim);
   const armour = w.direct ? s.cfg.armour : undefined, from = comingFrom(aim.laid.heading), sides = armour ? new Map<string, HitSide>() : undefined, units: PickUnit[] = [];
   for (const v of s.vehicles) {
-    if (!v.at || v.hp <= 0 || gaveUp.has(v.id)) continue;
+    if (!v.at || v.hp <= 0) continue;
     const p = vehiclePlace(s, v);
     if (!shows(ca, p)) continue;
     const aa = typeOf(b, v).aa;

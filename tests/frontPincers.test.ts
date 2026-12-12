@@ -78,8 +78,8 @@ describe('the front’s pincers', () => {
   });
 });
 
-describe('the front missions without a pincer, re-pinned after the organic places and bounds', () => {
-  it.each([['front-1', 'pointalpha-1985', 'ca821b66'], ['front-2', 'luebeck-1985', '50687334']])('%s steps to the same state', (id, dir, hash) => {
+describe('the front missions without a pincer, re-pinned after giving up was removed', () => {
+  it.each([['front-1', 'pointalpha-1985', '156589a7'], ['front-2', 'luebeck-1985', 'fbae4ff2']])('%s steps to the same state', (id, dir, hash) => {
     const { graph, area } = dir === 'pointalpha-1985' ? GEISA : groundOf(dir);
     const { balance: b, battle: s } = startMission(graph, B, MISSIONS[id]!, undefined, [], area);
     runFor(s, b, 400);

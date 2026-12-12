@@ -19,7 +19,6 @@ import { mountDropMarks, heldMarks } from '../ui/dropMarks';
 import { edgeArrow } from '../ui/edgeInk';
 import { GEL_OURS_INK, GEL_THEIRS_INK, paintSheet } from '../render/marks/projector';
 import { mountEdgeBand } from '../ui/edgeBand';
-import { mountWhiteCloths } from '../ui/frontMarks';
 import { mountRearEdge } from '../ui/rearEdge';
 import { zoneKeeper, zoneUnitsOf } from '../ui/frontZones';
 import { banksBoxOf } from '../ui/zoneBanks';
@@ -152,8 +151,6 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
         // (No joining column's dashed arrow: the owner, 2026-12-10, "I don't want to see the red dashed arrow anymore".
         // A pincer's and a counter-attack's arrows stay.)
         mountColumnCues(view.marks, [...columnCuesOf(battle), ...closingCuesOf(battle, 'theirs')].filter(cue => cue.kind !== 'join'));
-        // (The enemy's vehicles that gave up, cut off: a white cloth over each.)
-        mountWhiteCloths(view.marks, battle.front?.gaveUp ?? [], area.heightAt, battle.time);
       }
       // The enemy's groups' bands under the rest (src/ui/groupMarks.ts), then the calls' patterns: the columns' ghosts
       // added after them lie over them, both whole.

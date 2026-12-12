@@ -108,7 +108,7 @@
     ],
     "move": {
       "step": 0.7,
-      "max": 4.5,
+      "max": 5.2,
       "free": 8,
       "forest": 0.5,
       "join": 12

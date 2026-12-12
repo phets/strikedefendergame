@@ -16,7 +16,7 @@ import type { Battle } from '../src/rules/state';
 import { roadGraph } from '../src/rules/roadGraph';
 import { outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { stepBattle } from '../src/rules/step';
-import { frontViewOf, GAVE_UP } from '../src/rules/front';
+import { frontViewOf } from '../src/rules/front';
 import { loadMission } from '../src/rules/dataFiles';
 import { LAND, makeArea, type AreaFile } from '../src/area/area';
 import { CHAPTERS, CHAPTER_OF, MISSIONS } from '../src/missions';
@@ -100,7 +100,7 @@ describe('the front’s start as the mission’s data', () => {
     expect(lead.stretch).toBeGreaterThanOrEqual(0);
   });
 
-  it('closes a stretch where its ground is water: no tank on it, no arrival, and the strip’s edge to its neighbours', () => {
+  it('closes a stretch where its ground is water: no tank on it, and no arrival', () => {
     // Stretch 0 under the sea for its whole length.
     const ground = { heightAt: (x: number, y: number) => area.heightAt(x, y), classAt: (x: number, y: number) => (stretchAt(inStrip({ x, y }).across) === 0 ? LAND.sea : area.classAt(x, y)) };
     const wet = (mission: Mission) => startMission(graph, B, mission, undefined, [], ground);
@@ -116,16 +116,6 @@ describe('the front’s start as the mission’s data', () => {
     expect(s.sent).toBeGreaterThan(1);
     expect(s.front!.platoons).toBeGreaterThan(0);
     expect([oursOn(s, 0).length, lineOn(s, 0).length]).toEqual([0, 0]);
-    // The edge: stretch 1's enemy, our line level with its own on stretch 2, is cut off (its other side is the sea).
-    const cut = wet(withLines({}, {}, true)).battle, table = wet(withLines({}, {}, true)).balance, group = lineOn(cut, 1);
-    cut.nextColumn = Infinity;
-    cut.front!.nextPlatoon = Infinity;
-    lineOn(cut, 2).forEach(v => { v.hp = 0; });
-    cut.front!.line[2]! += GAP;
-    for (const t of oursOn(cut, 2)) { const q = lineOn(cut, 2)[0]!.at!; t.x = q.x; t.y = q.y; }
-    stepBattle(cut, table);
-    expect(group.length).toBeGreaterThan(0);
-    for (const v of group) expect(v.by).toBe(GAVE_UP);
   });
 });
 

@@ -21,7 +21,7 @@ import { isCallOpen } from '../src/rules/earlyCall';
 import { roadGraph } from '../src/rules/roadGraph';
 import { missionBalance, outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { stepBattle } from '../src/rules/step';
-import { frontViewOf, GAVE_UP, LAND_STEP_M, turnOf } from '../src/rules/front';
+import { frontViewOf, LAND_STEP_M, turnOf } from '../src/rules/front';
 import { newTally, watch } from '../src/rules/tally';
 import { metStarsOf } from '../src/rules/stars';
 import { hudModel } from '../src/game/hudModel';
@@ -344,21 +344,16 @@ describe('the line reacts to its shape', () => {
     expect(s.front!.line[1]! - s.front!.line[2]!).toBeLessThanOrEqual(f.theirs.gap + 1e-6);
   });
 
-  it('makes a cut-off group give up: paid as knocked out, listed where it stood', () => {
+  it('never makes a cut-off group give up: it keeps its place and fights on (the owner, 2026-12-12)', () => {
     const { battle: s, balance: b } = start(still);
     alone(s);
     // Stretch 0 (the strip's edge closes its other side) with our line beside it level with its own.
     lineTanks(s, 1).forEach(v => { v.hp = 0; });
     shift(s, 1, f.theirs.gap);
-    const money = s.money, group = lineTanks(s, 0);
+    const kills = s.kills, group = lineTanks(s, 0);
     stepBattle(s, b);
-    expect(s.front!.gaveUp.map(q => q.id)).toEqual(group.map(v => v.id));
-    for (const v of group) { expect(v.hp).toBe(0); expect(v.by).toBe(GAVE_UP); }
-    expect(s.front!.gaveUp[0]).toMatchObject({ x: group[0]!.at!.x, y: group[0]!.at!.y, t: s.time });
-    expect(s.kills).toBe(group.length);
-    expect(s.money).toBe(money + group.length * (B.types[f.theirs.type]!.reward ?? 0));
-    // Stretch 2 has ours past it on one side only: it does not give up.
-    expect(lineTanks(s, 2).every(v => v.hp > 0)).toBe(true);
+    expect(group.every(v => v.hp > 0)).toBe(true);
+    expect(s.kills).toBe(kills);
   });
 
   it('straightens: a stretch ahead of both neighbours waits, one behind hurries', () => {

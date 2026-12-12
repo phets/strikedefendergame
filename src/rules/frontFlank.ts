@@ -12,8 +12,6 @@
  * - **Pressed, then turned:** with them counted, the edge stretch is outnumbered and goes back. Once it stands
  *   `shape.flank` m behind the stretch beside it, that one is exposed in its turn (the line's shape: the enemy on
  *   the edge stretch fires into its side), and so the line is rolled up from the open side, stretch by stretch.
- * - **The enemy's own flank there is open too:** his group on the edge stretch is never cut off on that side (the
- *   ground beside it is his), so it does not give up while only our tanks inside the strip stand level with it.
  * - **How it ends:** when the tanks round our corner are knocked out, by our tanks on the edge stretch or by the
  *   player's calls on the column as it comes or where it stands.
  *
@@ -39,9 +37,6 @@ const BAND_M = 22;
 
 /** The stretch at the open flank of front `f`: the leftmost or the rightmost; -1 on a front without one. */
 export const flankStretch = (f: FrontPlan): number => (!f.flank ? -1 : f.flank.side === 'left' ? 0 : f.stretches - 1);
-
-/** Whether the place beside stretch `k` on its side `j` (`k - 1` or `k + 1`) is off the strip on its open flank. */
-export const isOpenSide = (f: FrontPlan, j: number): boolean => !!f.flank && (f.flank.side === 'left' ? j < 0 : j >= f.stretches);
 
 /** How far across the strip's axis the middle of the flanking tanks' band is, m. */
 function flankAcross(f: FrontPlan): number {

@@ -75,18 +75,6 @@ describe('the open flank', () => {
     expect(again).toEqual(held);
   });
 
-  it('never cuts off the enemy’s group on the edge stretch from its open side', () => {
-    const { battle: s, balance: b } = start(), front = s.front!;
-    // (Our line beside it stands a gap past it: on a closed strip its group would give up at once.)
-    front.line[1] = front.line[0]! + b.front!.theirs.gap + 5;
-    stepBattle(s, b);
-    expect(front.gaveUp).toHaveLength(0);
-    const closed = startMission(graph, B, { ...m, front: { ...m.front!, flank: undefined } } as typeof m, undefined, [], area, houses);
-    closed.battle.front!.line[1] = closed.battle.front!.line[0]! + closed.balance.front!.theirs.gap + 5;
-    stepBattle(closed.battle, closed.balance);
-    expect(closed.battle.front!.gaveUp.length).toBeGreaterThan(0);
-  });
-
   it('refuses a flank column in a mission whose front has no open flank', () => {
     expect(() => loadMission({ ...file, front: { ...file.front, flank: undefined } }, 'flank.json')).toThrow(/flank column needs the open flank/);
     expect(() => loadMission({ ...file, front: { ...file.front, flank: { side: 'up' } } }, 'flank.json')).toThrow(/front\.flank\.side/);

@@ -39,13 +39,12 @@
  *     stretch fire at the nearest of it);
  *   - a gap is flowed through: with no enemy tank on a stretch ours go forward at the most until they stand beside
  *     the neighbours' enemy (a line's gap past them), and fire into them; an enemy group with ours on two sides (in
- *     front and `flank` m past on a flank, or past on both flanks) falls back at `back` of the most; one cut off
- *     (our line level with it or past, on every stretch beside it; the strip's edge closes a side) gives up: each of
- *     its vehicles is paid as knocked out and listed in `gaveUp`;
- *   - a bulge of ours may be cut off: the enemy's counter-attack column (a mission's wave `counter`) drives at the
- *     shoulder of the stretch of ours that stands furthest past its neighbour; once one of its tanks stands in the shoulder's line while the bulge
- *     still stands `flank` m or more past the shoulder, our tanks on the bulge give up as the enemy's do (lost, listed
- *     in `gaveUp`); knocked out on its way, or the bulge gone by then, it cuts nothing (src/rules/frontArrive.ts);
+ *     front and `flank` m past on a flank, or past on both flanks) falls back at `back` of the most. A group cut off
+ *     (our line level with it or past on every side) never gives up (the owner, 2026-12-12: "Remove; encircled fight
+ *     on"): it keeps its place and fights until it is knocked out, and so does a bulge of ours;
+ *   - the enemy's counter-attack column (a mission's wave `counter`) drives at the shoulder of the stretch of ours
+ *     that stands furthest past its neighbour and joins his line there (src/rules/frontArrive.ts): the shoulder
+ *     pushed back leaves the bulge further out, and so more exposed to fire from the side;
  *   - the line straightens: a stretch of ours `wait` m ahead of all its neighbours waits; one `behind` m behind a
  *     neighbour goes forward `hurry` times as fast.
  * - **The start is the mission's** (the build plan 2's A1): where our line stands on each stretch and how many tanks
@@ -103,7 +102,6 @@ import { clearTaken, spotGroundOf } from './frontSpots';
 import { aimStretches, fireFront } from './frontFire';
 import { meetingOf, stepMeeting } from './frontMeet';
 import { atRiver, isOnBank, topOf } from './frontRiver';
-import { isOpenSide } from './frontFlank';
 import { isHoldWon, watchHold } from './frontReserve';
 import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
 import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
@@ -124,15 +122,14 @@ export interface FrontTank { id: string; x: number; y: number; heading: number; 
 /** The front's state in a battle: how far along the axis our line stands on each stretch, m (the enemy's a gap
  * further), which way each stretch went this step (1 forward, 0 standing, -1 back), our tanks, the stretch each
  * arriving group has chosen (an enemy wave `e<n>`, a platoon of ours `p<n>`), our platoons sent and when the next
- * comes (game time, s), the vehicles that gave up, cut off (each one's id, where it stood, m, and when, game time, s:
- * the white cloth's place; `ours` on one of our tanks), and the bulge of ours each counter-attack column still on its
- * way drives at (`counters`: its stretch, by the column's key in `joins`; absent until one has chosen). Plain data: a
+ * comes (game time, s), and the bulge of ours each counter-attack column drives at (`counters`: its stretch, by the
+ * column's key in `joins`; absent until one has chosen: its cue's aim, src/rules/frontArrive.ts). Plain data: a
  * forecast's copy of the battle copies it whole. */
 export interface FrontState {
   /** The battle's seed: with a tank's id, what its own taste, delays and speed are made of (src/rules/frontGround.ts
    * keyOf; the front draws nothing from the battle's rng). */
   seed: number;
-  line: number[]; flow: (1 | 0 | -1)[]; ours: FrontTank[]; joins: Record<string, number>; platoons: number; nextPlatoon: number; gaveUp: { id: string; x: number; y: number; t: number; ours?: true }[]; counters?: Record<string, number>;
+  line: number[]; flow: (1 | 0 | -1)[]; ours: FrontTank[]; joins: Record<string, number>; platoons: number; nextPlatoon: number; counters?: Record<string, number>;
   /** A mission in acts: the act played now (from 0; absent in the first, and in a mission without acts). */
   act?: number;
   /** A mission in acts: the game time each later act began, s, in order (`begun[0]` the second act's; absent until
@@ -164,8 +161,6 @@ interface FrontView { held: XY[]; edge?: XY[]; meeting?: { ours: XY; theirs: XY 
 
 /** How near our edge, m, a stretch counts as pushed back onto it. */
 const EDGE_M = 0.5;
-/** How near level with the enemy's line beside it our line counts as level with it, m. */
-const LEVEL_M = 1;
 /** When the tank of slot `j` (of `each`) on stretch `k` first fires, s: the slots of a stretch one after the other
  * over a reload; of the two tanks that face each other, one half a reload before the other, ours first where `k + j`
  * is odd, the enemy's where it is even (so an even duel is won by a shot, here by us, there by them). */
@@ -183,7 +178,7 @@ function firstShot(f: FrontSpec, k: number, j: number, each: number, isOurs: boo
  * in its park (src/rules/frontReserve.ts). `seed` is the battle's. */
 export function newFront(b: Balance, routes: readonly Route[], seed = 0): { front: FrontState; theirs: Vehicle[] } {
   const f = b.front!, q = frameOf(f), on = spotGroundOf(b, f, routes);
-  const front: FrontState = { seed, line: Array.from({ length: f.stretches }, (_, k) => startOf(f, k)), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, gaveUp: [], ...(f.meeting ? { isForming: true as const } : {}), ...(f.reserve ? { reserve: [...f.reserve.mix] } : {}) };
+  const front: FrontState = { seed, line: Array.from({ length: f.stretches }, (_, k) => startOf(f, k)), flow: Array.from({ length: f.stretches }, () => 0 as const), ours: [], joins: {}, platoons: 0, nextPlatoon: f.ours.arrive?.first ?? Infinity, ...(f.meeting ? { isForming: true as const } : {}), ...(f.reserve ? { reserve: [...f.reserve.mix] } : {}) };
   const theirs: Vehicle[] = [], along = routes[0]?.length ?? 0, back = q.heading + Math.PI;
   clearTaken();
   for (let k = 0; k < f.stretches; k++) {
@@ -213,11 +208,8 @@ export function newFront(b: Balance, routes: readonly Route[], seed = 0): { fron
 /** The step's counts on each stretch (kept between steps: no list is made in a step): the tanks that count for its
  * move, ours and the enemy's (running, near their places), and all those running on it, ours and the enemy's. */
 const OURS: number[] = [], THEIRS: number[] = [], OURS_ON: number[] = [], THEIRS_ON: number[] = [];
-/** The step's lines as they stood before any stretch moved, m, and the stretches whose enemy is cut off this step
- * (kept between steps likewise). */
-const WAS: number[] = [], CUT: boolean[] = [];
-/** What knocks out a vehicle that gave up (its `by`). */
-export const GAVE_UP = 'gave-up';
+/** The step's lines as they stood before any stretch moved, m (kept between steps likewise). */
+const WAS: number[] = [];
 
 /** One step of the front in battle `s` (nothing in a battle without one): the tanks on each stretch counted, the
  * stretches moved, the arrivals sent and joined, every tank's own moves (src/rules/frontBound.ts), then both lines' fire;
@@ -230,12 +222,10 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   if (front.isForming) { sendPlatoon(s, b, f, front); stepMeeting(s, b, f, q, front); return; }
   countTanks(s, b, f, q, front);
   moveFront(f, front);
-  giveUp(s, front, knockOut);
   sendPlatoon(s, b, f, front);
   joinFront(s, b, f, q, front, OURS_ON, THEIRS_ON);
   const fan = f.move.fan;
   boundTanks(s, b, f, q, front, OURS_ON, THEIRS_ON, fan && front.formedAt !== undefined && s.time < front.formedAt + fan.for ? fan.speed : f.move.join);
-  cutBulges(s, b, f, q, front);
   aimStretches(f, front, OURS_ON, THEIRS_ON);
   fireFront(s, b, f, front, knockOut);
   watchHold(s, f, front);
@@ -297,33 +287,28 @@ function countTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
 }
 
 /** How stretch `k` of `n` stands beside its neighbours, from the lines before this step's moves: `ahead`, how far its
- * line is past the further forward of them, m (under 0: behind one); `flanked` and `closed`, on how many sides our
- * tanks on the neighbour stretch stand `flank` m, and `gap` m (level with the enemy's own line), past its line;
- * `sides`, how many neighbours it has (`ahead` reads only those that may come up: a pushing stretch never waits
+ * line is past the further forward of them, m (under 0: behind one); `flanked`, on how many sides our
+ * tanks on the neighbour stretch stand `flank` m past its line (`ahead` reads only those that may come up: a pushing stretch never waits
  * for a holding one, src/rules/frontObjective.ts); `beside`, the furthest forward it may stand without passing a neighbour's
  * enemy tanks (their own line; Infinity with none; never those across the river from a neighbour whose line of ours
  * stands on its bank with no way on, src/rules/frontRiver.ts isOnBank: where the river bends, a stretch whose bank lies
  * further on still reaches it). A neighbour closed by water beside this stretch's line is no
- * neighbour: the strip's edge. `open`: a side of it is the front's open flank (the enemy's ground: his group there is
- * never cut off). Written into BESIDE. */
+ * neighbour: the strip's edge. Written into BESIDE. */
 function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof BESIDE {
   const was = WAS[k]!, n = f.stretches;
-  BESIDE.ahead = Infinity; BESIDE.flanked = 0; BESIDE.closed = 0; BESIDE.sides = 0; BESIDE.beside = Infinity; BESIDE.open = false;
+  BESIDE.ahead = Infinity; BESIDE.flanked = 0; BESIDE.beside = Infinity;
   for (let j = k - 1; j <= k + 1; j += 2) {
-    if (isOpenSide(f, j)) BESIDE.open = true;
     if (j < 0 || j >= n || isWaterAt(f, j, was)) continue;
     const lead = was - WAS[j]!;
-    BESIDE.sides++;
     if (!isHolding(f, j) || isHolding(f, k)) BESIDE.ahead = Math.min(BESIDE.ahead, lead);
     if (OURS[j]! > 0 && -lead >= flank) BESIDE.flanked++;
-    if (OURS[j]! > 0 && -lead >= gap - LEVEL_M) BESIDE.closed++;
     if (THEIRS_ON[j]! > 0 && !isOnBank(f, j, WAS)) BESIDE.beside = Math.min(BESIDE.beside, WAS[j]! + gap);
   }
   return BESIDE;
 }
 
 /** besideOf's answer (one object, written again for each stretch). */
-const BESIDE = { ahead: 0, flanked: 0, closed: 0, sides: 0, beside: 0, open: false };
+const BESIDE = { ahead: 0, flanked: 0, beside: 0 };
 
 /** The level neighbour `j` draws an empty stretch to (moveFront): its line, or, where it stands on its river bank with
  * no way on (src/rules/frontRiver.ts isOnBank), the strip's length (the empty stretch then closes up to its own far
@@ -333,8 +318,7 @@ function levelOf(f: FrontSpec, j: number, was: number): number {
   return isOnBank(f, j, WAS) ? frameOf(f).length : WAS[j]!;
 }
 
-/** The stretches' moves this step by their counts and the line's shape (the module's note); CUT is set for each
- * stretch whose enemy is cut off. */
+/** The stretches' moves this step by their counts and the line's shape (the module's note). */
 function moveFront(f: FrontSpec, front: FrontState): void {
   const n = f.stretches, most = f.move.max, free = f.move.free, shape = f.shape;
   for (let k = 0; k < n; k++) WAS[k] = front.line[k]!;
@@ -354,56 +338,13 @@ function moveFront(f: FrontSpec, front: FrontState): void {
       if (speed > 0 && at.ahead !== Infinity && at.ahead >= shape.wait) speed = 0;
       else if (speed > 0 && at.ahead <= -shape.behind) speed = Math.min(most, speed * shape.hurry);
     }
-    // The enemy with ours on two sides falls back; cut off, it gives up (giveUp).
+    // The enemy with ours on two sides falls back; cut off, he fights on where he stands.
     if (THEIRS_ON[k]! > 0 && at.flanked && at.flanked + (ours ? 1 : 0) >= 2) speed = Math.max(speed, most * shape.back);
-    CUT[k] = THEIRS_ON[k]! > 0 && at.sides > 0 && at.closed === at.sides && !at.open;
     const land = f.land?.[k]?.[Math.floor(was / LAND_STEP_M)], moved = atRiver(f, k, was, Math.max(0, was + speed * (land === LAND.forest ? f.move.forest : 1) * STEP), WAS);
     // (A holding stretch never past its hold line: src/rules/frontObjective.ts.)
     const next = Math.min(moved, Math.max(was, holdOf(f, k)));
     front.flow[k] = next > was + 1e-9 ? 1 : next < was - 1e-9 ? -1 : 0;
     front.line[k] = next;
-  }
-}
-
-/** The enemy's groups cut off this step give up (CUT, from moveFront): every running vehicle in the line of such a
- * stretch is listed in `gaveUp` where it stands and knocked out by GAVE_UP (`knockOut` counts and pays it). */
-function giveUp(s: Battle, front: FrontState, knockOut: (v: Vehicle, by: string) => void): void {
-  if (!CUT.includes(true)) return;
-  for (const v of s.vehicles) {
-    if (v.hp <= 0 || v.stretch === undefined || !v.at || !CUT[v.stretch]) continue;
-    front.gaveUp.push({ id: v.id, x: v.at.x, y: v.at.y, t: s.time });
-    v.hp = 0;
-    v.isMoving = false;
-    THEIRS_ON[v.stretch]!--;
-    knockOut(v, GAVE_UP);
-  }
-}
-
-/** The counter-attack columns that reach their shoulder this step (the module's note; `counters`): once a tank of
- * the column stands in the shoulder's line, near its place, our running tanks on the bulge it drove at give up, if
- * the bulge still stands `shape.flank` m or more past the shoulder; either way the column has done (and so has one
- * with no vehicle left). */
-function cutBulges(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState): void {
-  const live = front.counters;
-  if (!live) return;
-  for (const key in live) {
-    const bulge = live[key]!, shoulder = front.joins[key]!, wave = Number(key.slice(1));
-    let alive = 0, isThere = false;
-    for (const v of s.vehicles) {
-      if (v.wave !== wave || v.hp <= 0) continue;
-      alive++;
-      if (v.at && b.types[v.type]?.ground && gapTo(f, q, v.at.x, v.at.y, theirDepth(f, q, front, shoulder, v.behind ?? 0), v.across ?? 0) <= f.theirs.gap) isThere = true;
-    }
-    if (alive && !isThere) continue;
-    delete live[key];
-    if (!isThere || front.line[bulge]! - front.line[shoulder]! < f.shape.flank) continue;
-    for (const t of front.ours) {
-      if (t.hp <= 0 || t.stretch !== bulge) continue;
-      front.gaveUp.push({ id: t.id, x: t.x, y: t.y, t: s.time, ours: true });
-      t.hp = 0;
-      t.isMoving = false;
-      OURS_ON[bulge]!--;
-    }
   }
 }
 

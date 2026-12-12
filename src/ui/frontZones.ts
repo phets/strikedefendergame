@@ -27,9 +27,8 @@ export interface ZoneUnit { id: string; side: 0 | 1; x: number; y: number; isAli
 /** The battle's units on the map: our tanks (on the line or on their road), the enemy's vehicles (in their line or
  * on their road). */
 export function zoneUnitsOf(s: Battle): ZoneUnit[] {
-  const gaveUp = new Set((s.front?.gaveUp ?? []).map(g => g.id));
-  const ours = (s.front?.ours ?? []).filter(q => q.along === undefined || q.along >= 0).map(q => ({ id: q.id, side: 0 as const, x: q.x, y: q.y, isAlive: q.hp > 0 && !gaveUp.has(q.id) }));
-  const theirs = s.vehicles.filter(v => v.at || v.along > 0).map(v => { const p = v.at ?? vehiclePlace(s, v); return { id: v.id, side: 1 as const, x: p.x, y: p.y, isAlive: v.hp > 0 && !gaveUp.has(v.id) }; });
+  const ours = (s.front?.ours ?? []).filter(q => q.along === undefined || q.along >= 0).map(q => ({ id: q.id, side: 0 as const, x: q.x, y: q.y, isAlive: q.hp > 0 }));
+  const theirs = s.vehicles.filter(v => v.at || v.along > 0).map(v => { const p = v.at ?? vehiclePlace(s, v); return { id: v.id, side: 1 as const, x: p.x, y: p.y, isAlive: v.hp > 0 }; });
   return [...ours, ...theirs];
 }
 

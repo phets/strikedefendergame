@@ -126,13 +126,14 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   then G6 and G7 of the build plan (the side notes' `gameplay/BUILD-PLAN.md`):
   - **The line reacts to its shape** (`frontRules.shape`): a line 60 m past its neighbour's is fired into from beside
     (the nearest tank only); a gap is flowed through at `move.free` as far as beside the neighbours' enemy; an enemy
-    group with ours on two sides falls back, one cut off gives up (`FrontState.gaveUp`, paid as knocked out); a
-    stretch of ours 100 m ahead of all its neighbours waits, one 50 m behind hurries.
+    group with ours on two sides falls back; a stretch of ours 100 m ahead of all its neighbours waits, one 50 m
+    behind hurries. **Nobody gives up** (the owner, 2026-12-12: "Remove; encircled fight on"): a group cut off, ours
+    or the enemy's, keeps its place and fights until it is knocked out (`tests/front.test.ts` pins it).
   - **No tank fires into another stretch at a distance:** a stretch lost costs its neighbours only once the enemy
     has driven through it.
   - **Its stars** are `within` (speed) and `cleanHands`; its win view counts stretches at the far edge; its HUD
     model counts no wave (`hudModel` `wave`, `beaten` and `inPlay` are empty on a front).
-  - **For the marks:** `frontViewOf`, `turnOf(s, wave)`, `FrontState.gaveUp`.
+  - **For the marks:** `frontViewOf`, `turnOf(s, wave)`.
   - **Four files** (#562): `front.ts` (the state, the step, the stretches' moves, the view), `frontFrame.ts` (the
     mission's figures, the strip's frame: the rules reach the ground only through it), `frontArrive.ts` (platoons,
     the stretch a column chooses, its place), `frontFire.ts` (the aim, the shots, our own calls' hurt).
@@ -154,11 +155,10 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     front-1 and front-2 step the same: `tests/frontPincers.test.ts` pins both by a hash).
   - **The counter-attack column** (A4; a wave `counter: true`, `isCounter`): it chooses the shoulder of our bulge
     (the stretch beside our furthest-forward stretch where our line is furthest behind, `shape.flank` m or more;
-    `findShoulder`) and joins the enemy's line there. Once one of its tanks stands in that line while the bulge
-    still stands a flank past the shoulder, our tanks on the bulge give up (`front.ts cutBulges`; lost, in `gaveUp`
-    with `ours`, so they get the white cloth). Knocked out on its way, or the bulge gone, it cuts nothing; with no
-    bulge it joins as any column. `FrontState.counters` holds the bulge of each such column still on its way. Its
-    cue is `counter` (`to` the base's corner at the shoulder, `cut` the base) while the bulge stands, else a join.
+    `findShoulder`) and joins the enemy's line there, then fights as any column: the shoulder pushed back leaves the
+    bulge further out and so more exposed to fire from the side (since 2026-12-12 it cuts nothing off). With no
+    bulge it joins as any column. `FrontState.counters` holds the bulge each such column drives at. Its cue is
+    `counter` (`to` the bulge's corner at the shoulder) while it is on its road, else a join.
   - **Acts** (A3; a mission's `acts`, `mission.ts Act`): the first act is the mission's own `front` and `waves`;
     each later one has its waves (`first` s after it begins) and may set the front's rules' numbers and our
     platoons' schedule. An act ends at its `until.t` (game time); `front.ts changeAct` begins the next at once
@@ -338,10 +338,9 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   `patch-geisa-wide`): mission 4 in small: our line on the Ulster's west bank through Geisa (three stretches of 200 m,
   the town bridge on the middle one), red's garrison on the east bank; act 1 ends when one stretch stands across, and
   act 2 is the counter-attack by the east road and the south-east track (a `counter` column among it); won with every
-  stretch 1040 m along (x 1560, the east quarter). A stand-in knocking out a line tank every 25 s wins near 14:30 (every 30 s, since the streets rule, the
-  counter-attack cuts off a bulge of about ten of ours and the mission is lost);
-  left alone the line stalls on the bank until our platoons cross near 10:00 and is not won in 16 minutes
-  (rules-only stand-ins; touchy: the counter-attack's cut can swing it).
+  stretch 1040 m along (x 1560, the east quarter). A stand-in knocking out a line tank every 25 s wins near 14:30 (every 30 s, 13:38 to
+  16:21 since giving up was removed); left alone the line stalls on the bank and is not won in 16 minutes
+  (rules-only stand-ins).
 - **The open flank** (the Geisa campaign plan's G5; `src/rules/frontFlank.ts`): a front mission may say that one side
   of its strip is open to the enemy's ground (`front.flank`: `side` left or right of the advance, `off` m beyond the
   strip's edge, 105 at the most: the ground's cells reach no further).
@@ -353,8 +352,7 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     behind it), facing into the strip. They are of the edge stretch: counted on it, firing into it (into our tanks'
     sides, the table's side share), fired at from it, and they keep to our line's end as it moves.
   - **Turned:** the edge stretch outnumbered goes back; `shape.flank` m behind its neighbour, the neighbour is
-    exposed by the rules that exist, so the line rolls up from that side. The enemy's own group on the edge stretch is
-    never cut off on its open side (`besideOf` `open`). It ends when the flankers are knocked out.
+    exposed by the rules that exist, so the line rolls up from that side. It ends when the flankers are knocked out.
   - **The cue** is the units: the column's zone coming along its road at that side, then the enemy's zone bending
     round the end of ours. No new mark (a joining column's arrow is not drawn any more).
   - **`front-flank`** (`?mission=front-flank`, `src/missions/front/flank.json`): front-hold's fields east of Geisa,

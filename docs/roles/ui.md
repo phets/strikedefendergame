@@ -257,7 +257,7 @@ from it. Past the marks' ground (`isOnGround`) each falls back to its old inked 
 
 The owner, with two sketches ("I want to see the frontline be defined by the actual units. Assume the circles'
 diameter is the firing range of a tank"): the stretch line, the held-ground tint and the line's run beyond the battle
-are gone (`frontRuns.ts` and the line's drawing in `frontMarks.ts`, which keeps the white cloths).
+are gone (`frontRuns.ts` and the line's drawing in `frontMarks.ts`; the file's white cloths went with giving up, 2026-12-12).
 
 - **A zone a side** (`src/ui/frontZones.ts` `zoneUnitsOf`, `zoneKeeper`; drawn by `src/render/marks/frontZones.ts`
   `zonesOver`, in the marks' last pass under every mark): the ground within R of any of the side's live units, on its
