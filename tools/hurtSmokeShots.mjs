@@ -4,7 +4,7 @@
  * on its road, then its first vehicles left 100 %, 60 % (smoking) and 20 % (burning) of their hit points, the camera
  * brought over them close and far, a shot of each with a 2× crop round them, and the frames' times while it runs.
  *
- *   node tools/hurtSmokeShots.mjs <out folder> [query, rung=4] [mission, luebeck-1]
+ *   node tools/hurtSmokeShots.mjs <out folder> [query, rung=4] [mission, geisa-hold: one on the case chooser]
  *
  * @module
  */
@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
 
-const out = process.argv[2], query = process.argv[3] ?? 'rung=4', mission = process.argv[4] ?? 'luebeck-1';
+const out = process.argv[2], query = process.argv[3] ?? 'rung=4', mission = process.argv[4] ?? 'geisa-hold';
 if (!out) throw new Error('hurtSmokeShots: node tools/hurtSmokeShots.mjs <out folder> [query] [mission]');
 mkdirSync(out, { recursive: true });
 const { server, origin } = await startVite();
@@ -30,9 +30,13 @@ try {
   await seedSave(page, save);
   await page.goto(`${origin}look/game.html?table&${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
-  await page.evaluate(m => window.__table.pick(m), mission);
-  await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 });
-  await page.evaluate(m => window.__table.start(m), mission);
+  // (The case chooser, #614: the case opened and the mission's world laid into the table, then a press on the mission's
+  // area hatches it and a second on its start starts it, as a player does: tools/smokeOwner.mjs.)
+  await page.waitForFunction(() => window.__table.view === 'table', null, { timeout: 180000 });
+  await page.waitForFunction(() => window.__tableLaidAt !== undefined, null, { timeout: 300000, polling: 250 });
+  await page.click(`[data-mission="${mission}"]`, { force: true });
+  await page.waitForTimeout(1500);
+  await page.click(`[data-start="${mission}"]`);
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
   await page.waitForFunction(() => !!window.__strike.leadIn(0), null, { timeout: 420000, polling: 500 });
   await page.waitForTimeout(Number(process.env.RUN_MS ?? 40000));
