@@ -123,7 +123,7 @@ function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): v
  * stroke, m wide on the ground (held to the table as its film's margin is, so the margin is even round it at any
  * tilt), and never under `leastPx` px (both times the preview's lighter hand); its fill's strength (`&burst=fill`, the owner's comparison) and the preview's
  * share of it. */
-const BURST = { spikes: 22, jitter: 0.35, valley: 0.95, wobble: 0.03, tip: [1.15, 1.35], strokeM: 1.2, leastPx: 2.4, fill: 0.45, previewFill: 0.6 } as const;
+const BURST = { spikes: 22, jitter: 0.35, valley: 0.95, wobble: 0.03, tip: [1.15, 1.35], strokeM: 0.9, leastPx: 2.4, fill: 0.45, previewFill: 0.6 } as const;
 /** The burst filled grey, not outlined (`&burst=fill`: the owner's comparison, 2026-12-12). */
 const BURST_FILL = typeof location !== 'undefined' && new URLSearchParams(location.search).get('burst') === 'fill';
 
@@ -143,6 +143,23 @@ function burstOutline(at: XY, r: number, seed: string): XY[] {
   return pts;
 }
 
+/** The burst's outline `pts` round `at` filled as one run of triangles: fanned from its middle and again from a point
+ * BURST_FAN_OFF of the zone's radius `r` aside (where every triangle of that fan keeps its turn): a fan's triangles
+ * meet on its rays at half their cover each, a seam; the second fan's rays lie elsewhere, so it covers the first's. */
+function burstFans(at: XY, pts: readonly XY[], r: number): XY[] {
+  const fanFrom = (o: XY) => pts.flatMap((p, j) => [o, p, pts[(j + 1) % pts.length]!]);
+  const turn = (a: XY, b: XY, c: XY) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  const first = fanFrom(at), way = turn(at, pts[0]!, pts[1]!);
+  for (let k = 0; k < 8; k++) {
+    const o = { x: at.x + Math.sin(k * 0.785) * BURST_FAN_OFF * r, y: at.y + Math.cos(k * 0.785) * BURST_FAN_OFF * r };
+    if (pts.every((p, j) => turn(o, p, pts[(j + 1) % pts.length]!) === way)) return [...first, ...fanFrom(o)];
+  }
+  return first;
+}
+
+/** How far aside the burst's second fan is centred, of the zone's radius. */
+const BURST_FAN_OFF = 0.12;
+
 /** A gun's burst (the black aim's salvo; the owner, 2026-12-12, his picture 5): the spiky outline round the zone, a
  * felt-tip stroke, or (`&burst=fill`) filled grey from its middle with no stroke; laid on one disc of film centred on
  * the aim, cut FILM.marginM round the outline's ink (the disc is the carrier: drawn with no ink, the burst's shapes
@@ -160,9 +177,7 @@ function burst(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): 
   const flat = c.metresPerPx(lift(c, at)), deep = (s.mpp * s.mpp) / flat, inkHalf = BURST_FILL ? 0 : (Math.max(BURST.strokeM, BURST.leastPx * deep) * weight * FILM.inkWidth) / 2;
   layer.ground.disc(at, reach + inkHalf, { rgb: k.rgb, alpha: 0, whole: true, keep: true });
   if (BURST_FILL) {
-    const fan: XY[] = [];
-    for (let j = 0; j < pts.length; j++) fan.push(at, pts[j]!, pts[(j + 1) % pts.length]!);
-    layer.ground.fill(fan, { rgb: k.rgb, alpha: BURST.fill * alpha * (call.isMuted ? BURST.previewFill : 1), whole: true, keep: true, filmUncut: true });
+    layer.ground.fill(burstFans(at, pts, laid.length), { rgb: k.rgb, alpha: BURST.fill * alpha * (call.isMuted ? BURST.previewFill : 1), whole: true, keep: true, filmUncut: true });
     return;
   }
   layer.ground.polyline([...pts, pts[0]!], { ...thrown(k.rgb, alpha, BURST.leastPx * weight), metres: BURST.strokeM * weight, filmUncut: true });
