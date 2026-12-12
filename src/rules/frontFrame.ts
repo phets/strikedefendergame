@@ -84,8 +84,10 @@ export interface FrontPlan {
    * act's columns until it is spent, and the last act's advance wins, not the hold. */
   reserve?: ReservePlan;
   /** Its far edge follows the river (src/rules/frontRiver.ts): each stretch's far edge is the river's near bank where
-   * the river crosses it. Absent: the strip's own straight far edge. */
-  edge?: 'river';
+   * the river crosses it. Absent: the strip's own straight far edge. One a stretch (`river` or `strip`): each
+   * stretch's own, so a bridgehead stretch may push over its bridge while its neighbours stop on their banks
+   * (ULSTER). */
+  edge?: 'river' | ('river' | 'strip')[];
   /** The side of the advance that is open to the enemy's ground (src/rules/frontFlank.ts): his columns marked `flank`
    * come in by it and stand round the end of our line there. Never in a meeting. */
   flank?: FlankPlan;

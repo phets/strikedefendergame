@@ -35,7 +35,7 @@ import type { FrontState } from './front';
 import { bendAt, depthOf, frameOf, gapToPoint, isWaterAt, leftOf, pointOf, theirDepth, type Frame, type FrontSpec } from './frontFrame';
 import { joinLine } from './frontBound';
 import { keyOf, noise } from './frontGround';
-import { isBridgeAhead, isOnBank, topOf } from './frontRiver';
+import { isBridgeAhead, isOnBank, isRiverEdge, topOf } from './frontRiver';
 import { flankCorner, flankStretch } from './frontFlank';
 import { holdOf, isHolding, startOf } from './frontObjective';
 
@@ -62,7 +62,7 @@ function metreOf(f: FrontSpec, front: FrontState, k: number): number {
 /** Stretch `k`'s far edge as its run reads it (runOf), m: the strip's, or the river's near bank where that is the
  * front's edge; a holding stretch's hold line (src/rules/frontObjective.ts) where that comes first. */
 function edgeOf(f: FrontSpec, front: FrontState, k: number): number {
-  return Math.min(holdOf(f, k), f.edge === 'river' ? topOf(f, k, front.line) : frameOf(f).length - f.won);
+  return Math.min(holdOf(f, k), isRiverEdge(f, k) ? topOf(f, k, front.line) : frameOf(f).length - f.won);
 }
 
 /** The stretch an arriving group joins (G11): measured on each stretch's own run (runOf), ours the one furthest

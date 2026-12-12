@@ -19,21 +19,13 @@
     }
   },
   "entries": {
-    "entry": [
-      243,
-      -3856
-    ],
-    "bridge": [
-      1110,
-      -4204
-    ],
-    "north": [
-      1571,
-      -3202
-    ],
     "east": [
       1900,
       -3716
+    ],
+    "ne": [
+      1096,
+      -2666
     ]
   },
   "position": {
@@ -41,25 +33,65 @@
     "y": -3934,
     "hold": 240
   },
+  "positions": [
+    {
+      "id": "ne-fields",
+      "x": 103,
+      "y": -3328,
+      "radius": 60,
+      "hold": 240,
+      "drain": 1
+    },
+    {
+      "id": "ne-town",
+      "x": 661,
+      "y": -3708,
+      "radius": 60,
+      "hold": 240,
+      "drain": 1
+    },
+    {
+      "id": "sw",
+      "x": -294,
+      "y": -4186,
+      "radius": 60,
+      "hold": 240,
+      "drain": 1
+    }
+  ],
   "front": {
     "from": [
-      -1235,
-      -3559
+      -1487,
+      -3711
     ],
     "to": [
-      1510,
-      -3270
+      1225,
+      -3425
     ],
-    "stretches": 4,
+    "stretches": 5,
     "width": 250,
+    "edge": [
+      "river",
+      "river",
+      "river",
+      "strip",
+      "river"
+    ],
     "ours": {
       "type": "m1",
-      "each": 3,
+      "each": [
+        3,
+        3,
+        3,
+        4,
+        2
+      ],
       "at": [
-        880,
-        830,
-        500,
-        420
+        246,
+        210,
+        193,
+        250,
+        245
       ],
       "entry": [
         -1461,
@@ -67,7 +99,7 @@
       ],
       "arrive": {
         "first": 60,
-        "every": 90,
+        "every": 45,
         "tanks": 2,
         "ahead": 600
       }
@@ -75,10 +107,11 @@
     "theirs": {
       "type": "t72",
       "each": [
+        3,
+        3,
+        3,
         4,
-        4,
-        4,
-        4
+        2
       ],
       "gap": 110,
       "with": [
@@ -95,16 +128,13 @@
       ]
     },
     "objective": [
+      "push",
+      "push",
+      "push",
+      "push",
       {
-        "hold": 1030
-      },
-      {
-        "hold": 980
-      },
-      {
-        "hold": 750
-      },
-      "push"
+        "hold": "border"
+      }
     ],
     "move": {
       "step": 0.7,
@@ -124,11 +154,19 @@
           -3834
         ]
       ]
+    ],
+    "bend": [
+      963,
+      841,
+      807,
+      437,
+      163,
+      -126
     ]
   },
   "waves": {
     "first": 20,
-    "every": 60,
+    "every": 30,
     "early": 0,
     "bonus": 0,
     "bonusGrowth": 0,
@@ -136,59 +174,411 @@
     "growthEvery": 1,
     "list": [
       {
-        "entry": "entry",
+        "entry": "east",
         "mix": [
           "t72",
           "t72",
           "t72"
+        ],
+        "stretches": [
+          2,
+          3
         ]
       },
       {
-        "entry": "bridge",
+        "entry": "ne",
         "mix": [
           "t72",
           "t72",
           "t72"
+        ],
+        "to": "ne-fields",
+        "stretches": [
+          0,
+          1
         ]
       },
       {
-        "entry": "bridge",
+        "entry": "east",
         "mix": [
           "t72",
           "t72",
           "t72"
+        ],
+        "to": "sw",
+        "stretches": [
+          4,
+          4
         ]
       },
       {
-        "entry": "bridge",
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-town",
+        "stretches": [
+          1,
+          2
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "stretches": [
+          2,
+          3
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-fields",
+        "stretches": [
+          0,
+          1
+        ]
+      },
+      {
+        "entry": "east",
         "mix": [
           "t72",
           "zsu234",
           "t72"
+        ],
+        "to": "sw",
+        "stretches": [
+          4,
+          4
         ]
       },
       {
-        "entry": "bridge",
+        "entry": "ne",
         "mix": [
           "t72",
           "t72",
           "t72"
+        ],
+        "to": "ne-town",
+        "stretches": [
+          1,
+          2
         ]
       },
       {
-        "entry": "bridge",
+        "entry": "east",
         "mix": [
           "t72",
           "t72",
           "t72"
+        ],
+        "stretches": [
+          2,
+          3
         ]
       },
       {
-        "entry": "bridge",
+        "entry": "ne",
         "mix": [
           "t72",
           "t72",
           "t72"
+        ],
+        "to": "ne-fields",
+        "stretches": [
+          0,
+          1
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "sw",
+        "stretches": [
+          4,
+          4
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-town",
+        "stretches": [
+          1,
+          2
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "stretches": [
+          2,
+          3
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-fields",
+        "stretches": [
+          0,
+          1
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "sw",
+        "stretches": [
+          4,
+          4
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-town",
+        "stretches": [
+          1,
+          2
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "stretches": [
+          2,
+          3
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-fields",
+        "stretches": [
+          0,
+          1
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "sw",
+        "stretches": [
+          4,
+          4
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72"
+        ],
+        "to": "ne-town",
+        "stretches": [
+          1,
+          2
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "stretches": [
+          2,
+          3
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-fields",
+        "stretches": [
+          0,
+          1
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "sw",
+        "stretches": [
+          4,
+          4
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-town",
+        "stretches": [
+          1,
+          2
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "stretches": [
+          2,
+          3
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-fields",
+        "stretches": [
+          0,
+          1
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "sw",
+        "stretches": [
+          4,
+          4
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-town",
+        "stretches": [
+          1,
+          2
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "stretches": [
+          2,
+          3
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-fields",
+        "stretches": [
+          0,
+          1
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "sw",
+        "stretches": [
+          4,
+          4
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-town",
+        "stretches": [
+          1,
+          2
         ]
       }
     ]
@@ -218,200 +608,13 @@
   },
   "voice": "pending",
   "spoken": {
-    "entry": "out of Geisa",
-    "bridge": "over the town bridge",
-    "north": "down the east bank",
-    "east": "by the east road"
+    "east": "out of Geisa",
+    "ne": "across the Ulster in the north"
   },
   "spokenAt": {
-    "main": "the line"
-  },
-  "acts": [
-    {
-      "goal": "advance",
-      "until": {
-        "line": 1390,
-        "of": 1
-      }
-    },
-    {
-      "goal": "advance",
-      "until": {
-        "line": 2200,
-        "of": 3
-      },
-      "objective": [
-        "push",
-        "push",
-        "push",
-        {
-          "hold": 1400
-        }
-      ],
-      "waves": {
-        "first": 15,
-        "list": [
-          {
-            "entry": "bridge",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          },
-          {
-            "entry": "bridge",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          },
-          {
-            "entry": "bridge",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          },
-          {
-            "entry": "bridge",
-            "mix": [
-              "t72",
-              "t72",
-              "t72",
-              "zsu234",
-              "t72",
-              "t72",
-              "t72"
-            ],
-            "counter": true
-          },
-          {
-            "entry": "bridge",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          },
-          {
-            "entry": "bridge",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          },
-          {
-            "entry": "bridge",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          },
-          {
-            "entry": "bridge",
-            "mix": [
-              "t72",
-              "zsu234",
-              "t72"
-            ]
-          },
-          {
-            "entry": "bridge",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          },
-          {
-            "entry": "bridge",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "goal": "advance",
-      "objective": [
-        {
-          "hold": 2600
-        },
-        {
-          "hold": 2400
-        },
-        {
-          "hold": 2250
-        },
-        "push"
-      ],
-      "waves": {
-        "first": 15,
-        "list": [
-          {
-            "entry": "north",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          },
-          {
-            "entry": "east",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          },
-          {
-            "entry": "north",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          },
-          {
-            "entry": "east",
-            "mix": [
-              "t72",
-              "zsu234",
-              "t72"
-            ]
-          },
-          {
-            "entry": "north",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          },
-          {
-            "entry": "east",
-            "mix": [
-              "t72",
-              "t72",
-              "t72"
-            ]
-          }
-        ]
-      },
-      "arrive": {
-        "first": 10,
-        "every": 45,
-        "tanks": 2,
-        "ahead": 600
-      }
-    }
-  ]
+    "main": "the line",
+    "ne-fields": "the north fields",
+    "ne-town": "Geisa's north edge",
+    "sw": "the border south of the road"
+  }
 }

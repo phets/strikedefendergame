@@ -199,7 +199,9 @@ function checkMissionFront(out: Problems, v: unknown): void {
     if (pts.length < 2) out.push(`front.crossings[${k}]: a line of two points or more, bank to bank`);
     pts.forEach((p, j) => checkPoint(out, `front.crossings[${k}][${j}]`, p));
   });
-  if (f.edge !== undefined && f.edge !== 'river') out.push('front.edge: "river" or absent');
+  if (Array.isArray(f.edge)) f.edge.forEach((e, k) => { if (e !== 'river' && e !== 'strip') out.push(`front.edge[${k}]: "river" or "strip"`); });
+  else if (f.edge !== undefined && f.edge !== 'river') out.push('front.edge: "river", one a stretch, or absent');
+  if (Array.isArray(f.edge) && f.edge.length !== n) out.push(`front.edge: one a stretch (${n})`);
   const flank = checkObject(out, 'front.flank', f.flank, true);
   if (!flank) return;
   checkString(out, 'front.flank.side', flank.side, ['left', 'right']);
