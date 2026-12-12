@@ -297,7 +297,7 @@ function checkFleet(out: Problems, v: unknown, assets: ReadonlySet<string>): voi
 function checkFrontRules(out: Problems, v: unknown): void {
   const f = checkObject(out, 'frontRules', v, true);
   if (!f) return;
-  for (const k of ['clear', 'won']) checkNumber(out, `frontRules.${k}`, f[k], 0);
+  for (const k of ['clear', 'won', 'border']) checkNumber(out, `frontRules.${k}`, f[k], 0);
   const fire = checkObject(out, 'frontRules.fire', f.fire), move = checkObject(out, 'frontRules.move', f.move), join = checkObject(out, 'frontRules.join', f.join);
   if (fire) {
     for (const k of ['range', 'reload']) checkNumber(out, `frontRules.fire.${k}`, fire[k], Number.MIN_VALUE);

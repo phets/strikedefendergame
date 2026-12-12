@@ -1,6 +1,7 @@
 /**
  * The video game's tests: our line moves by its mission's objective (src/rules/frontObjective.ts). BORDER holds a line
- * half our tanks' reach on our side of the area's border and never goes past it, even with no enemy left before it;
+ * the front's `border` m on our side of the area's border (so our zones meet red's on it) and never goes past it, even
+ * with no enemy left before it;
  * ULSTER plays its three phases by each act's own objective (each act's hold lines), crosses the river by the crossing
  * made for it, and is won by its last act's pushing stretch alone.
  *
@@ -43,15 +44,15 @@ function toBorder(x: number, y: number): number {
 }
 
 describe('our line moves by its objective', () => {
-  it('holds BORDER’s line half our reach from the border, and goes no further with nobody before it', () => {
-    const { battle: s, balance: b } = start('geisa-hold'), f = b.front!, half = f.fire.range / 2;
+  it('holds BORDER’s line the front’s border room from the border, and goes no further with nobody before it', () => {
+    const { battle: s, balance: b } = start('geisa-hold'), f = b.front!, half = f.border;
     for (let k = 0; k < f.stretches; k++) {
       expect(isHolding(f, k)).toBe(true);
       for (let a = leftOf(f, k); a <= leftOf(f, k) + f.width; a += 20) { const p = pointOf(f, holdOf(f, k), a); expect(toBorder(p.x, p.y)).toBeGreaterThanOrEqual(half - 1); }
     }
     for (let n = 0; n < 90 * 50; n++) { clear(s); stepBattle(s, b); }
     s.front!.line.forEach((d, k) => expect(d).toBeLessThanOrEqual(holdOf(f, k) + 1e-6));
-    // (Its tanks dug in at the line: none past it, none whose zone reaches over the border.)
+    // (Its tanks dug in at the line: none past it, none over the border.)
     for (const t of s.front!.ours) if (t.hp > 0 && t.along === undefined) expect(toBorder(t.x, t.y)).toBeGreaterThanOrEqual(half - 2);
   });
 

@@ -416,6 +416,15 @@ export function frontInside(s: Battle): number {
   return n;
 }
 
+/** Whether stretch `k` is broken through: pushed back onto our edge with one of the enemy's line tanks running on it,
+ * so it wears the hold now (frontInside). The picture marks it on our edge (src/ui/rearEdge.ts). */
+export function isBrokenThrough(s: Battle, k: number): boolean {
+  const front = s.front;
+  if (!front || front.line[k]! > EDGE_M) return false;
+  for (const v of s.vehicles) if (v.hp > 0 && v.stretch === k) return true;
+  return false;
+}
+
 /** Whether the front mission is won: every pushing stretch at the far edge (within the front's `won` m of it; the
  * holding ones need not be: src/rules/frontObjective.ts, by the objective of the act played, the last), and at least one pushes; in a mission in acts, never before its last act; a hold (a front with the enemy's reserve and no
  * acts), once the reserve is spent and our line still stands (src/rules/frontReserve.ts). False in a battle without

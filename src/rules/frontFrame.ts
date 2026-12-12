@@ -23,8 +23,9 @@ import type { ObjectivePlan } from './frontObjective';
  * on its way to its line, m/s; where an arriving column chooses its stretch and where it leaves its road, m short of
  * its line; the line's reactions to its shape (the module's note: how far past its neighbour a line is exposed and
  * flanks it, m; how far ahead of all its neighbours a stretch of ours waits, m; how far behind one it hurries, m, and
- * how many times as fast; the share of the most at which a flanked group falls back); and how near the far edge, m,
- * every stretch must be for the mission to be won. A meeting may set `move.fan`: the speed off the road, m/s, of every
+ * how many times as fast; the share of the most at which a flanked group falls back); how near the far edge, m,
+ * every stretch must be for the mission to be won; and how far on our side of the area's border a line that holds the
+ * border stands, m (`border`: its tanks' zones then meet red's on it, src/rules/frontObjective.ts). A meeting may set `move.fan`: the speed off the road, m/s, of every
  * tank on its way to its line for the first `for` s after the line forms (the two columns that met fanning out over
  * every stretch; src/rules/frontMeet.ts); `join` when absent. Where a tank stands is `spots`, how it moves `bound`,
  * and what is spread in time `stagger`. The hold (src/rules/frontReserve.ts; a mission that names the enemy's reserve)
@@ -38,6 +39,7 @@ export interface FrontRules {
   join: { choose: number; leave: number };
   shape: { flank: number; wait: number; behind: number; hurry: number; back: number };
   won: number;
+  border: number;
   spots: SpotRules;
   bound: BoundRules;
   stagger: { reload: number; peel: number; fan: number };

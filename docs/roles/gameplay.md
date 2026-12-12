@@ -201,6 +201,13 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     vehicle at the position counts for nothing (before, a column kept to its road by houses could drive through our
     line to its road's end, our entry, and wear it there: geisa-hold). The hold is only the loss counter: its post,
     ring, flag and edge chip are not drawn (`PositionPose.isUnmarked`); the sound still hears it.
+  - **Our rear edge is drawn** (the owner, 2026-12-12: "If the 'rear edge' is what determines the loss condition, then
+    that needs to be drawn on the map using the projector"): `src/ui/rearEdge.ts`, a dashed line of our blue
+    felt-tip ink along every front's back edge; under a stretch broken through (`front.ts isBrokenThrough`: on our
+    edge with the enemy on it, the hold draining) its dashes are the enemy's red-orange.
+  - **BORDER holds closer** (the owner, 2026-12-12: "the blue/red frontline lies more or less on the border"):
+    `frontRules.border` (40 m) is how far on our side of the border a line holding it stands, so where our zones
+    meet red's lies on the fence (within about 10 m at the start); geisa-hold's `ours.at` is that hold line.
   - **Every arriving column's cue** is `columnCuesOf` (`frontArrive.ts`), in the marks' `ColumnCue` shape
     (`src/ui/columnCues.ts`): `battleMarks.ts` hands it over whole.
   - **A joining tank keeps to its road past a house:** it leaves `join.leave` m short of its line, or, while one
