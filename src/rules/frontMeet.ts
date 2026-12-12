@@ -20,7 +20,7 @@ import type { Battle, Vehicle } from './state';
 import type { FrontState, FrontTank } from './front';
 import { onOurRoad } from './frontArrive';
 import { joinLine } from './frontBound';
-import { depthOf, frameOf, isWaterAt, leftOf, pointOf, type Frame, type FrontSpec } from './frontFrame';
+import { depthOf, frameOf, gapToPoint, isWaterAt, leftOf, pointOf, type Frame, type FrontSpec } from './frontFrame';
 
 /** The pair that meets (found by `findPair`): our tank, the enemy's vehicle and where that one is on its road. */
 const PAIR: { ours: FrontTank | null; theirs: Vehicle | null; at: XY } = { ours: null, theirs: null, at: { x: 0, y: 0 } };
@@ -78,7 +78,7 @@ function fanTo(f: FrontSpec, q: Frame, depth: number, x: number, y: number): num
   let best = -1, near = Infinity;
   for (let k = 0; k < f.stretches; k++) {
     if (isWaterAt(f, k, depth)) continue;
-    const across = leftOf(f, k) + f.width / 2, d = Math.hypot(f.from[0] + q.ux * depth + q.rx * across - x, f.from[1] + q.uy * depth + q.ry * across - y);
+    const across = leftOf(f, k) + f.width / 2, d = gapToPoint(f, q, x, y, depth, across);
     if (best < 0 || ON[k]! < ON[best]! || (ON[k] === ON[best] && d < near - 1e-6)) { best = k; near = d; }
   }
   return Math.max(0, best);

@@ -211,6 +211,12 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - **BORDER holds closer** (the owner, 2026-12-12: "the blue/red frontline lies more or less on the border"):
     `frontRules.border` (40 m) is how far on our side of the border a line holding it stands, so where our zones
     meet red's lies on the fence (within about 10 m at the start); geisa-hold's `ours.at` is that hold line.
+  - **BORDER along the whole border** (the owner's drawing, 2026-12-12): twelve stretches of 253 m from the table's
+    north edge to its south edge. A strip can bend (`front.bend`, `frontFrame.ts bendAt`): one figure a stretch bound,
+    how far along the axis our edge and every line across stand there; depths count from that bent edge, so
+    `pointOf`/`depthOf` (and `gapToPoint` where the step may not make an object) are the only ways onto the ground.
+    A wave may name its sector (`stretches: [first, last]`, `state.ts sectorOf`): the stretches its column may join.
+    An enemy vehicle at its road's end chooses and leaves there (a road cut at the border stops short of the line).
   - **Every arriving column's cue** is `columnCuesOf` (`frontArrive.ts`), in the marks' `ColumnCue` shape
     (`src/ui/columnCues.ts`): `battleMarks.ts` hands it over whole.
   - **A joining tank keeps to its road past a house:** it leaves `join.leave` m short of its line, or, while one

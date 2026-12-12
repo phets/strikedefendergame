@@ -96,6 +96,12 @@ export interface FrontPlan {
    * ground takes each as a bridge over the river (src/rules/frontRiver.ts), and the picture lays a pontoon bridge on
    * it (src/game/battleMemos.ts crossingsOf). */
   crossings?: [number, number][][];
+  /** A strip bent to follow a line on the ground (a border): how far along the axis, m, our edge and every line across
+   * the strip stand at each bound between two stretches, from stretch 0's left side to the last one's right side
+   * (`stretches` + 1 figures, straight between; beyond the strip's sides, the end figure). A depth along the strip is
+   * then counted from that bent edge (`pointOf`, `depthOf`), so one figure a stretch still says where its line is.
+   * Absent: a straight strip (every figure 0). */
+  bend?: number[];
 }
 
 /** Our platoons' schedule: the first at `first` s (in an act after the first: so long after the act begins), then
@@ -163,14 +169,30 @@ function frameMade(f: FrontPlan): Frame {
   return { length, ux, uy, rx: uy, ry: -ux, heading: Math.atan2(ux, uy), width: f.stretches * f.width };
 }
 
-/** The point `depth` m along the strip's axis and `across` m to the right of it. */
-export function pointOf(f: FrontPlan, depth: number, across: number): XY {
-  const q = frameOf(f);
-  return { x: f.from[0] + q.ux * depth + q.rx * across, y: f.from[1] + q.uy * depth + q.ry * across };
+/** How far along the axis the strip's bend sets its edge `across` m across it, m (FrontPlan `bend`; 0 on a straight
+ * strip). */
+export function bendAt(f: FrontPlan, across: number): number {
+  const b = f.bend;
+  if (!b) return 0;
+  const t = Math.max(0, Math.min(f.stretches, (across - leftOf(f, 0)) / f.width)), k = Math.min(f.stretches - 1, Math.floor(t));
+  return b[k]! + (b[k + 1]! - b[k]!) * (t - k);
 }
 
-/** How far along the strip's axis the point (x, y) is, m. */
-export const depthOf = (f: FrontPlan, q: Frame, x: number, y: number): number => (x - f.from[0]) * q.ux + (y - f.from[1]) * q.uy;
+/** The point `depth` m along the strip (from its edge, bent or straight) and `across` m to the right of its axis. */
+export function pointOf(f: FrontPlan, depth: number, across: number): XY {
+  const q = frameOf(f), d = depth + bendAt(f, across);
+  return { x: f.from[0] + q.ux * d + q.rx * across, y: f.from[1] + q.uy * d + q.ry * across };
+}
+
+/** How far along the strip the point (x, y) is, m: along its axis, from its edge (bent or straight) there. */
+export const depthOf = (f: FrontPlan, q: Frame, x: number, y: number): number => (x - f.from[0]) * q.ux + (y - f.from[1]) * q.uy - bendAt(f, acrossOf(f, q, x, y));
+
+/** How far the point (x, y) is from the point of the strip `depth` m along it and `across` m across it, m (pointOf,
+ * with no object made: the step asks it for every tank). */
+export function gapToPoint(f: FrontPlan, q: Frame, x: number, y: number, depth: number, across: number): number {
+  const d = depth + bendAt(f, across);
+  return Math.hypot(f.from[0] + q.ux * d + q.rx * across - x, f.from[1] + q.uy * d + q.ry * across - y);
+}
 
 /** How far along the axis an enemy tank of stretch `k` stands, `behind` m behind its line: a gap beyond ours, the far
  * edge at most. */

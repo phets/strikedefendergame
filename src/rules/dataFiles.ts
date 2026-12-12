@@ -53,6 +53,8 @@ function checkWaveRows(out: Problems, path: string, v: unknown, entries: Readonl
     mix.forEach((t, n) => checkString(out, `${path}[${k}].mix[${n}]`, t));
     if (Array.isArray(wave.mix) && !mix.length) out.push(`${path}[${k}].mix: at least one vehicle`);
     checkNumber(out, `${path}[${k}].before`, wave.before, 0, Infinity, true);
+    const sector = checkArray(out, `${path}[${k}].stretches`, wave.stretches, true);
+    if (sector.length && (sector.length !== 2 || sector.some(x => !Number.isInteger(x) || Number(x) < 0 || Number(x) > 30) || Number(sector[0]) > Number(sector[1]))) out.push(`${path}[${k}].stretches: the first and the last stretch, whole numbers, the first no greater`);
   });
 }
 
@@ -162,6 +164,9 @@ function checkMissionFront(out: Problems, v: unknown): void {
   checkNumber(out, 'front.stretches', f.stretches, 1);
   checkNumber(out, 'front.width', f.width, Number.MIN_VALUE);
   const n = Number(f.stretches);
+  const bend = checkArray(out, 'front.bend', f.bend, true);
+  if (f.bend !== undefined && bend.length !== n + 1) out.push(`front.bend: ${bend.length} figures for ${n} stretches (one a bound, ${n + 1})`);
+  bend.forEach((x, k) => checkNumber(out, `front.bend[${k}]`, x, -Infinity));
   checkPlatoons(out, 'front.ours.arrive', fieldsOf(f.ours)?.arrive);
   for (const side of ['ours', 'theirs'] as const) {
     const line = checkObject(out, `front.${side}`, f[side]);
