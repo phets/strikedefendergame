@@ -66,8 +66,14 @@ chevrons indicating direction instead of a pill. The proportions issue are also 
   dashed border (sourceInk.ts `BORDER`) and the rear edge (rearEdge.ts) are drawn `pen` (Ink.pen, flag 512 in the
   shape's texel: the shader's `isPen`), the zones' blue and red outlines (frontZones.ts) PEN_M wide in their own shader,
   their inset held to the map (`INSET_M`), a px wide and fainter under a px, their fringe capped the same. Far off they
-  are thin, as a pen line on the table is. Not yet in the pen: the sources' outlines and letters, the vehicles' rings,
-  the enemy's arrows and the other thrown marks (their px widths as before).
+  are thin, as a pen line on the table is.
+- **Every thrown stroke in the pen, every ground mark held to the map** (the owner, via the coordinator: the sources'
+  outlines and letters, the vehicles' rings and the enemy's arrows too): thrownKit.ts `thrown` carries `pen` (its
+  `width` only the reach past the ground; `dotInk`'s solid dots are not pen), and `spotOf` lays every px-sized mark at
+  MAP_MPP (no squash any more: a ring is the ground's circle at any tilt). The ghosts' and the picks' bullseyes, their
+  ring as they pop in (pen), a column's end bar and a pass's chevrons are held to the map too. Off-screen arrows at the
+  view's edge (edgeInk.ts) and the writing (inkWriting.ts) scale with the map with them. Not pen: fills (bullseye
+  discs, a column's strip band, the zones' wash) and the marks laid on the screen past the ground.
 - **Film ink unbent:** a mark on film is measured with the sheet's fine bend taken back (markNode.ts `seenAt`), its ink
   and its cut alike: the pen line bent by a strong flaw looped round a crown (the woods' close HOG shot).
 - **Shots:** `node tools/aimShots.mjs <out> [query]` adds `-cool` (the LIGHT battery's cursor 40 % through its

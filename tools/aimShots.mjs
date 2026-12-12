@@ -112,15 +112,21 @@ try {
   // (The pen on the front's lines, `LINES=1`: the zones' outlines at the front's middle, the rear edge's middle and
   // the border nearest the front, at every camera: `lines-<kind>-<cam>`.)
   if (process.env.LINES) {
-    const lines = await page.evaluate(() => ({ ...window.__strike.penLines(), front: window.__strike.front()?.mid ?? null }));
+    const lines = await page.evaluate(() => { const q = window.__strike.front(), cue = q?.cues[0]; return { ...window.__strike.penLines(), front: q?.mid ?? null, cue: cue ? { x: (cue.from.x + cue.to.x) / 2, y: (cue.from.y + cue.to.y) / 2 } : null }; });
     report.lines = lines;
+    if (lines.vehicle) await page.evaluate(() => { window.__strike.stageFleet(['light', 'heavy', 'hog']); window.__strike.pickType('light'); });
     for (const [kind, g] of Object.entries(lines).filter(([, g]) => g)) {
       for (const cam of CAMS) {
+        await away();
         await page.evaluate(([x, y, dist, el, c]) => window.__strike.lookFrom({ at: { x, y }, az: c.az, el: el ?? c.el, dist }), [g.x, g.y, cam.dist, cam.el ?? null, playCam]);
         await wait(1500);
-        await shot(`lines-${kind}-${cam.name}`, (await page.evaluate(([x, y]) => window.__strike.screenOf(x, y), [g.x, g.y])) ?? { x: VW / 2, y: VH / 2 });
+        const at = (await page.evaluate(([x, y]) => window.__strike.screenOf(x, y), [g.x, g.y])) ?? { x: VW / 2, y: VH / 2 };
+        // (A vehicle's bullseye: the LIGHT picked, the pointer by it.)
+        if (kind === 'vehicle') { await page.mouse.move(at.x + 30, at.y + 20, { steps: 4 }); await wait(900); }
+        await shot(`lines-${kind}-${cam.name}`, at);
       }
     }
+    await away();
   }
   await page.evaluate(() => window.__strike.stageFleet(['light', 'heavy', 'hog']));
   /** A gun's aim (`type` light or heavy) over `at`: before a press (hover) and pressed and held, then dropped. */

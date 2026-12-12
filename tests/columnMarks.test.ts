@@ -18,6 +18,7 @@ import { isOnGround } from '../src/render/marks/markLayout';
 import { CELL, emptyAtlas, fillAtlas } from '../src/render/marks/faces';
 import { runFor } from './support/battle';
 import { markRecorder } from './support/markRecorder';
+import { MAP_MPP } from '../src/render/marks/projector';
 
 // A video game's enemy columns drawn in the world (src/ui/columnMarks.ts): the rules' forecast of where each vehicle
 // will be at the impact (src/game/columns.ts), the call read as the rules would hit (src/game/aimView.ts), the marks a
@@ -114,7 +115,8 @@ describe('the marks a frame adds', () => {
       const one = discs.slice(k, k + BULLSEYE_RINGS.length);
       // (One place, outside in, the outermost as wide as a ghost: 40 px at 1080 high, 26.7 at this view's 720, 1 m a px.)
       expect(new Set(one.map(d => `${d.at.x},${d.at.y}`)).size).toBe(1);
-      expect(one[0]!.r).toBeCloseTo((40 * 720) / 1080 / 2, 6);
+      // (Held to the map: its px at play distance, MAP_MPP a px, whatever the view's metres a px.)
+      expect(one[0]!.r).toBeCloseTo(((40 * 720) / 1080 / 2) * MAP_MPP, 6);
       for (let j = 1; j < one.length; j++) expect(one[j]!.r).toBeLessThan(one[j - 1]!.r);
       // (Border, white, dark, white, centre, white dot: the border and the centre in one colour, the threat's.)
       const [border, w1, dark, w2, centre, dot] = one.map(d => d.rgb);

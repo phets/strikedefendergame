@@ -11,6 +11,7 @@ import type { MarkStyle } from './marks';
 import { cased, dashOf, lift, lossText, plateMark, type OrderView } from './orderMarkKit';
 import { writeOn, writtenWidth } from './inkWriting';
 import { spotOf } from './thrownKit';
+import { MAP_MPP } from '../render/marks/projector';
 
 /** A pass as the marks draw it: its path (a point every `step` m), its stretches under fire (m along it) with the
  * vehicles that reach them, the hit points it would lose and whether it would be shot down. */
@@ -32,7 +33,7 @@ export function passMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, pass: Pa
     for (let j = every; j < n; j += every) {
       const p = path[j]!, q = path[j - 1]!, s = v.project(lift(v, p));
       if (!s.isVisible || s.x < -40 || s.y < -40 || s.x > view.w + 40 || s.y > view.h + 40) continue;
-      const len = Math.hypot(p.x - q.x, p.y - q.y) || 1, ux = (p.x - q.x) / len, uy = (p.y - q.y) / len, r = 6 * v.metresPerPx(lift(v, p));
+      const len = Math.hypot(p.x - q.x, p.y - q.y) || 1, ux = (p.x - q.x) / len, uy = (p.y - q.y) / len, r = 6 * MAP_MPP;
       const ink = { rgb: k.rgb, alpha: 0.9, width: 1.8, ...cased(m) };
       layer.ground.segment({ x: p.x - ux * r + uy * r, y: p.y - uy * r - ux * r }, p, ink);
       layer.ground.segment(p, { x: p.x - ux * r - uy * r, y: p.y - uy * r + ux * r }, ink);
