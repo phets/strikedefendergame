@@ -85,11 +85,13 @@ describe('still matrices', () => {
     const still = root.children.find(o => (o as THREE.Mesh).isMesh) as THREE.Mesh;
     expect((still as THREE.SkinnedMesh).isSkinnedMesh).toBeFalsy();
     expect(Array.from(still.geometry.getAttribute('position').array)).toEqual([0, 2, 0, 1, 2, 0, 0, 3, 0]);
-    expect(matrixCensus(root)).toEqual({ objects: 3, autoMatrix: 0 });
+    // (Its bone taken out of the scene graph: root and settled mesh, both held.)
+    expect(matrixCensus(root)).toEqual({ objects: 2, autoMatrix: 0 });
   });
 
-  it("leaves a settled pile's bone trees out of the walks (hidden, its world matrix left), its mesh drawn", () => {
-    // (A bone tree of two, the mesh beside it: the tree hidden and out of the matrix walk; a tree holding the mesh kept.)
+  it("takes a settled pile's bone trees out of the scene graph (out of every walk), its mesh drawn", () => {
+    // (A bone tree of two, the mesh beside it: the tree taken out, hidden it was still entered by every walk; a tree
+    // holding the mesh kept.)
     const root = new THREE.Group(), bone = new THREE.Bone(), tip = new THREE.Bone(), geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
     geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(12).fill(0), 4));
@@ -100,13 +102,14 @@ describe('still matrices', () => {
     skinned.bind(new THREE.Skeleton([bone, tip]));
     settle(root);
     const still = root.children.find(o => (o as THREE.Mesh).isMesh)!;
-    expect(bone.visible).toBe(false);
-    expect(bone.matrixWorldAutoUpdate).toBe(false);
+    expect(bone.parent).toBeNull();
+    expect(root.children).toEqual([still]);
     expect(still.visible).toBe(true);
     // (A mesh under its own bone (a glTF's way): that tree kept, drawn.)
     const r2 = new THREE.Group(), b2 = new THREE.Bone(), s2 = new THREE.SkinnedMesh(geometry.clone(), new THREE.MeshBasicNodeMaterial());
     r2.add(b2); b2.add(s2); s2.bind(new THREE.Skeleton([b2]));
     settle(r2);
+    expect(b2.parent).toBe(r2);
     expect(b2.visible).toBe(true);
   });
 
