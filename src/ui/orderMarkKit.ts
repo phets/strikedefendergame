@@ -1,8 +1,8 @@
 /**
  * What the order's marks share (a video game; the marks drawn in the 3D world, src/render/marks): the view they need,
- * the style's under-stroke and dashes as the marks' ink takes them, a number on a dark plate, and a loss as the plates
- * write it. The marks themselves: the countdown windows (windowMarks.ts), the pass (passMarks.ts), the refusal
- * (refusedMarks.ts), the rings, chip and target (orderMarks.ts).
+ * the style's under-stroke and dashes as the marks' ink takes them, a number on a dark plate (past the marks' ground
+ * only), and a loss as it is written. The marks themselves: the pass (passMarks.ts), the refusal (refusedMarks.ts),
+ * the rings and target (orderMarks.ts).
  *
  * @module
  */
@@ -23,8 +23,6 @@ export interface OrderView {
 export const cased = (m: MarkStyle) => ({ casing: m.casing, under: m.casingAlpha, keep: true });
 /** An SVG dash ("3 7") as the marks' ink takes it. */
 export const dashOf = (d: string): readonly [number, number] | undefined => { const [on, off] = d.split(/[ ,]+/).map(Number); return on && off ? [on, off] : undefined; };
-/** The middle of a capital's height for type `px` set on baseline `y` (the SVG's text stands on its baseline). */
-export const midOf = (y: number, px: number) => y - 0.35 * px;
 /** A ground point with its height. */
 export const lift = (v: OrderView, p: XY) => ({ x: p.x, y: p.y, z: v.heightAt(p.x, p.y) });
 

@@ -17,7 +17,8 @@ import type { PositionPose } from '../contract/snapshot';
 import type { createColumnMarker } from '../ui/columnMarks';
 import { bullseyePx, isBullseyeShown } from '../ui/columnMarks';
 import { mountDropMarks, heldMarks } from '../ui/dropMarks';
-import { economySvg } from '../ui/economy';
+import { edgeArrow } from '../ui/edgeInk';
+import { GEL_OURS_INK, GEL_THEIRS_INK, paintSheet } from '../render/marks/projector';
 import { mountEdgeBand } from '../ui/edgeBand';
 import { mountWhiteCloths } from '../ui/frontMarks';
 import { mountRearEdge } from '../ui/rearEdge';
@@ -46,7 +47,6 @@ import { drawnFlight } from './drawnPass';
 import type { HudModel } from './hudModel';
 import type { createOrderPanel } from './orderPanel';
 import { pageFlags } from './pageFlags';
-import { paintSheet } from '../render/marks/projector';
 import { createProjectorDust } from '../ui/projectorDust';
 
 /** How long the drop's ground field takes to fade in or out, ms. */
@@ -122,9 +122,12 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
     syncGfx();
     const scene = { ...ground, az: () => camera.az };
     waveBoard?.update({ ...scene, metresPerPx: p => view.metresPerPx(p) }, wave, performance.now() / 1000, view.marks, view.undrain ? { sat: view.undrain.sat.value, gain: view.undrain.gain.value } : undefined);
-    const boards = `${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}`;
-    // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
-    const positionsSvg = positions.filter(position => !position.isUnmarked).map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
+    // (No sum earned rising over the wreck: the money's counters drop into the shelf's tray and its DYMO strip is printed
+    // again, with the coin's sound, src/ui/shelf/shelfEnds.ts. The owner, 2026-12-12: no symbol over the table that is not
+    // in the world.)
+    const metresPerPx = (q: { x: number; y: number; z: number }) => view.metresPerPx(q);
+    // (The position drawn in the world where the view has marks (src/render/marks); off the screen, an arrow at its edge.)
+    const positionsSvg = positions.filter(position => !position.isUnmarked).map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, { ...ground, metresPerPx }, s) : positionSvg(ground, s); }).join('');
     if (view.marks && positions[0] && !positions[0].isUnmarked && wantsMarksSample()) mountMarksSample(view.marks, ground, positions[0]);
     // (The call aimed, worked out every frame on every view: its forecast is the HUD's loss to come.)
     const aim = orders.aim();
@@ -186,9 +189,15 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       vignette.update(threat && aim?.pass ? modelOf(battle, asset().id) ?? null : null, threat && aim?.pass ? tierOf(aim.pass.loss, left) : null, sign.at(), now);
       const v = vignette.box;
       if (v) view.marks.screen.disc({ x: v.x + v.w / 2, y: v.y + v.h / 2 }, v.w * 0.62, { rgb: '240,236,226', alpha: 0.7, metres: v.w * 1.24, keep: true });
-      // The call's countdowns, the cursor's ring and chip last, over the rest.
+      // The calls' time rings, the cursor's ring last, over the rest.
       orders.over(view.marks);
+      // What is off the screen: an arrow on the ground at its edge (the position and our aircraft in our blue, an enemy
+      // column in play in theirs with how many still run), src/ui/edgeInk.ts.
+      const edge = { ...ground, metresPerPx }, mid = camera.at;
+      for (const position of positions) if (!position.isUnmarked) edgeArrow(view.marks, edge, mid, position, GEL_OURS_INK);
+      for (const f of battle.flights) { const p = drawnFlight(battle, f, battle.time, area.heightAt); edgeArrow(view.marks, edge, mid, p, GEL_OURS_INK); }
+      for (const w of hud.inPlay) edgeArrow(view.marks, edge, mid, w.at, GEL_THEIRS_INK, w.left);
     }
-    overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}`)}</svg>`;
+    overlay.innerHTML = `<svg>${marksDefs()}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}`)}</svg>`;
   };
 }

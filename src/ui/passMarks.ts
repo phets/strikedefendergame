@@ -1,7 +1,7 @@
 /**
  * A pass in the air drawn on the ground while paused (a video game; src/render/marks; src/ui/order.ts): its path with a
  * chevron every CHEVRON_EVERY m, red where it is under fire, a line from each vehicle that reaches it, and what it would
- * lose on a dark plate.
+ * lose written in red beside it.
  *
  * @module
  */
@@ -9,6 +9,8 @@ import type { MarkLayer } from '../render/marks/markLayer';
 import type { XY } from '../rules/pattern';
 import type { MarkStyle } from './marks';
 import { cased, dashOf, lift, lossText, plateMark, type OrderView } from './orderMarkKit';
+import { writeOn, writtenWidth } from './inkWriting';
+import { spotOf } from './thrownKit';
 
 /** A pass as the marks draw it: its path (a point every `step` m), its stretches under fire (m along it) with the
  * vehicles that reach them, the hit points it would lose and whether it would be shot down. */
@@ -18,7 +20,7 @@ const CHEVRON_EVERY = 120;
 
 /** A pass on the ground: dashed and cool where safe, a chevron every CHEVRON_EVERY m of its path (the way it flies),
  * thick and red under fire, a dashed line from each vehicle that reaches it to its stretch, and the hit points it would
- * lose on a plate by its first red stretch. Its path's points are `step` m apart. */
+ * lose written in red by its first red stretch. Its path's points are `step` m apart. */
 export function passMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, pass: PassMark, step: number): void {
   const k = m.pass, path = pass.path, n = path.length;
   if (n < 2) return;
@@ -44,6 +46,13 @@ export function passMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, pass: Pa
   }
   const h = pass.hot[0];
   if (!h || pass.loss <= 0) return;
-  const q = v.project(lift(v, along((h.from + h.to) / 2)));
-  if (q.isVisible) plateMark(layer, m, { x: q.x + 14, y: q.y + 19 }, lossText(pass.loss, pass.isDown), k.lossEdge, k.loss);
+  // What it would lose, written in the red of its stretch on the sheet beside it (on a plate on the screen only past the
+  // marks' ground).
+  const at = along((h.from + h.to) / 2), text = lossText(pass.loss, pass.isDown), s = spotOf(layer, v, at, 24 + writtenWidth(text, LOSS_HAND.px));
+  if (s) { writeOn(layer, s, 14, 19, text, k.hot, LOSS_HAND); return; }
+  const q = v.project(lift(v, at));
+  if (q.isVisible) plateMark(layer, m, { x: q.x + 14, y: q.y + 19 }, text, k.lossEdge, k.loss);
 }
+
+/** A pass's loss written beside it: its height and its line, px. */
+const LOSS_HAND = { px: 15, line: 2.2 } as const;

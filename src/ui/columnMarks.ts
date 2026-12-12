@@ -26,6 +26,7 @@ import { easeOutCubic } from './easing';
 import { isOnGround } from '../render/marks/markLayout';
 import { steelPlate, type HitSide, type Plate } from './bullseyePlate';
 import { put, spotOf, thrown } from './thrownKit';
+import { writeOn } from './inkWriting';
 
 /** What the marks need of the view. */
 interface ColumnContext {
@@ -225,8 +226,8 @@ function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, inks: C
   bullseye(layer, c, g.at, radius * pop, rgb, strength, g.plate);
   if (age < GHOST.ringMs) layer.ground.arc(g.at, radius + ((GHOST.ringPx * age) / GHOST.ringMs) * mpp, 0, 1, { rgb, alpha: (1 - age / GHOST.ringMs) * alpha, width: 2, whole: true, keep: true });
   if (g.vehicles.length <= 1) return;
-  // (The counts on the screen over it, held 3 m over the ground: the road is drawn a little above it, and an anchor
-  // under its surface would be hidden.)
-  const anchor = layer.anchorAt({ ...lift(c, g.at), z: c.heightAt(g.at.x, g.at.y) + 3 });
-  if (g.vehicles.length > 1) layer.screen.text({ x: px * 0.62, y: -px * 0.3 }, String(g.vehicles.length), { face: 'digits', px: 14, ink: { rgb, alpha, casing: 1.5, under: 1, keep: true } }, anchor);
+  // (How many it holds, written in its ink on the sheet by it: the projector's felt tip, as the ghost; the owner,
+  // 2026-12-12: no symbol over the table that is not in the world.)
+  const s = spotOf(layer, c, g.at, px * 1.4);
+  if (s) writeOn(layer, s, px * 0.62, -px * 0.3, String(g.vehicles.length), rgb, { px: 13, line: 2, alpha });
 }

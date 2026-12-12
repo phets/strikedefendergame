@@ -12,11 +12,12 @@ import { routeOf } from '../src/rules/road';
 import { columnsOf } from '../src/game/columns';
 import { columnAimOf, isInside, signThreatOf, watchBox } from '../src/game/aimView';
 import { BULLSEYE_RINGS, createColumnMarker } from '../src/ui/columnMarks';
-import { createThreatSign } from '../src/ui/threatSign';
+import { createThreatSign, deepInk } from '../src/ui/threatSign';
 import { KIND, TEXELS, markLayer } from '../src/render/marks/markLayer';
 import { isOnGround } from '../src/render/marks/markLayout';
 import { CELL, emptyAtlas, fillAtlas } from '../src/render/marks/faces';
 import { runFor } from './support/battle';
+import { markRecorder } from './support/markRecorder';
 
 // A video game's enemy columns drawn in the world (src/ui/columnMarks.ts): the rules' forecast of where each vehicle
 // will be at the impact (src/game/columns.ts), the call read as the rules would hit (src/game/aimView.ts), the marks a
@@ -146,16 +147,17 @@ describe('the marks a frame adds', () => {
     expect(polygons % BULLSEYE_RINGS.length).toBe(0);
   });
 
-  it('the "!" over a pass under fire: a dark disc, a rim split by the shares, the sign; gone when the loss is', () => {
-    const atlas = emptyAtlas();
-    fillAtlas(atlas, () => ({ alpha: new Float32Array(CELL * CELL).fill(1), advance: 16 }));
-    const layer = markLayer({ x0: 0, y0: -3200, size: 6400 }, atlas), sign = createThreatSign();
-    layer.begin(); sign.draw(layer, view, { centre: { x: 2400, y: 100 }, guns: 1, missiles: 1, isLost: false }, inks, 0); layer.end(camera(), 1280, 720);
-    expect(kindsOf(layer, 5)).toEqual([KIND.disc, KIND.arc, KIND.arc, KIND.glyph, 0]);
+  it('the "!" over a pass under fire: written on the ground in felt tip, its dot in the other threat’s ink; gone when the loss is', () => {
+    const r = markRecorder(), sign = createThreatSign();
+    sign.draw(r.layer, view, { centre: { x: 2400, y: 100 }, guns: 1, missiles: 1, isLost: false }, inks, 0);
+    // (Nothing on the screen: the "!"'s stroke in the guns' amber, its dot in the missiles' violet.)
+    expect(r.drawn.filter(d => d.space === 'screen')).toEqual([]);
+    expect(r.drawn.map(d => `${d.kind} ${d.ink.rgb}`)).toEqual([`segment ${deepInk(inks.gun)}`, `segment ${deepInk(inks.missile)}`]);
+    expect(r.drawn.every(d => d.ink.thrown)).toBe(true);
     // (It shrinks away over 150 ms, then is gone.)
-    layer.begin(); sign.draw(layer, view, null, inks, 1000); layer.end(camera(), 1280, 720);
-    expect(kindsOf(layer, 1)).toEqual([KIND.disc]);
-    layer.begin(); sign.draw(layer, view, null, inks, 1200); layer.end(camera(), 1280, 720);
-    expect(kindsOf(layer, 1)).toEqual([0]);
+    r.layer.begin(); sign.draw(r.layer, view, null, inks, 1000);
+    expect(r.drawn.length).toBeGreaterThan(0);
+    r.layer.begin(); sign.draw(r.layer, view, null, inks, 1200);
+    expect(r.drawn).toEqual([]);
   });
 });

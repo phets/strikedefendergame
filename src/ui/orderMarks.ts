@@ -1,90 +1,53 @@
 /**
- * The order's rings, chip and target drawn in the 3D world (a video game; src/render/marks): what src/ui/order.ts drew over the picture
+ * The order's rings and target drawn in the 3D world (a video game; src/render/marks): what src/ui/order.ts drew over the picture
  * as SVG, in the same style's look (src/ui/marks.ts), as the world's marks (the owner's rule of 2026-11-28: all
  * symbology in the three.js world). The call's lane is src/ui/callMarks.ts; these are the rest:
  *
- * - **The cursor:** its ring on the ground (solid when ready; hollow with a filling arc and the seconds left when not),
- *   and the chip by it: the picked weapon's glyph and its rounds in a dark box.
- * - **Our own units under a call** (a warning ring and their loss), a guided weapon's target ring and its launch mark,
- *   and the slots of a call that picks several. The rings lie on the ground as the projector's light
+ * - **The cursor:** its ring on the ground (solid when ready; hollow with a filling arc when not). No chip by it: the
+ *   picked unit lifts from its cut-out on the shelf, its rounds lie as dots of light in the foam, its timer band runs.
+ * - **Our own units under a call** (a warning ring and their loss written beside it), a guided weapon's target ring
+ *   and its launch mark, and the slots of a call that picks several. The rings lie on the ground as the projector's light
  *   (src/ui/thrownKit.ts), each its size on the screen where it is; past the marks' ground, on the screen as before.
  *
- * The countdown windows are windowMarks.ts, the pass in the air passMarks.ts, the refusal refusedMarks.ts, and what they
+ * No countdown window: a call's time to impact is its unit's timer band on the shelf, and its own ring filling round its
+ * aim point (src/ui/orderView.ts). The pass in the air is passMarks.ts, the refusal refusedMarks.ts, and what they
  * share orderMarkKit.ts.
  *
  * @module
  */
 import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
-import type { WeaponSpec } from '../rules/spec';
 import type { XY } from '../rules/pattern';
 import type { MarkStyle } from './marks';
-import { cased, lift, midOf, plateMark, type OrderView } from './orderMarkKit';
+import { cased, lift, plateMark, type OrderView } from './orderMarkKit';
 import { dotInk, put, spotOf, thrown } from './thrownKit';
+import { writeOn } from './inkWriting';
 
 export type { RefusedWhy } from './refusedMarks';
 
 /** The cursor ring's radius on screen, px. */
 export const RING_PX = 13;
 
-/** The cursor's ring on the ground at `at`: solid and lightly filled when the asset is ready (easing in from
- * `grow` px wider), else hollow and dim with an arc filling to `ready` (0 to 1) and the seconds left `readyIn` by it. */
-export function cursorRing(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY, ready: number, grow: number, readyIn: string): void {
+/** The cursor's ring on the ground at `at`, the projector's felt-tip ink in the aiming green: solid and lightly tinted
+ * when the asset is ready (easing in from `grow` px wider), else hollow and pale with an arc filling to `ready` (0 to
+ * 1) as it rearms (the seconds are the shelf's timer band's: no number by the cursor). */
+export function cursorRing(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY, ready: number, grow: number): void {
   const k = m.call, mpp = v.metresPerPx(lift(v, at));
   if (ready >= 1) {
     const r = (RING_PX + grow) * mpp;
     layer.ground.disc(at, r, { rgb: k.rgb, alpha: 0.15, keep: true });
-    layer.ground.arc(at, r, 0, 1, { rgb: k.rgb, width: k.ring, ...cased(m) });
+    layer.ground.arc(at, r, 0, 1, thrown(k.rgb, 1, CURSOR_PX));
     return;
   }
-  layer.ground.arc(at, RING_PX * mpp, 0, 1, { rgb: k.idle, alpha: 0.4, width: 1.5, ...cased(m) });
-  if (ready > 0) layer.ground.arc(at, (RING_PX + 4) * mpp, 0, ready, { rgb: k.wait, alpha: 0.85, width: 2, ...cased(m) });
-  const s = v.project(lift(v, at));
-  if (s.isVisible) layer.screen.text({ x: s.x + 20, y: midOf(s.y + 5, 13) }, readyIn, { face: 'mono', px: 13, ink: { rgb: k.wait, alpha: 0.85, casing: 1.5, under: 0.6, keep: true } });
+  layer.ground.arc(at, RING_PX * mpp, 0, 1, thrown(k.idle, 0.85, CURSOR_PX * 0.7));
+  if (ready > 0) layer.ground.arc(at, (RING_PX + 4) * mpp, 0, ready, thrown(k.rgb, 1, CURSOR_PX));
 }
+
+/** The cursor ring's felt-tip line, px. */
+const CURSOR_PX = 3;
 
 /** The press locked as the pattern's start (the styles without a lane): a ring on the ground. */
 export function pressRing(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY): void {
   layer.ground.arc(at, RING_PX * v.metresPerPx(lift(v, at)), 0, 1, { rgb: m.call.rgb, width: m.call.ring, ...cased(m) });
-}
-
-/** The cursor's chip at screen point `at` (the cursor's): the picked weapon `w`'s glyph and its `rounds` in a dark box,
- * lit when it is ready. */
-export function chipMarks(layer: MarkLayer, m: MarkStyle, at: Pt, w: WeaponSpec, rounds: number, isReady: boolean): void {
-  const o = { x: at.x + 18, y: at.y + 10 }, rgb = isReady ? m.call.rgb : m.call.chipIdle;
-  layer.screen.rect({ x: o.x + 25, y: o.y + 9 }, { x: 28, y: 11 }, 3, { rgb: m.plate, alpha: 0.7, keep: true });
-  weaponGlyph(layer, o, w, rgb);
-  layer.screen.text({ x: o.x + 34, y: midOf(o.y + 14, 13) }, String(rounds), { face: 'mono', px: 13, ink: { rgb, keep: true } });
-}
-
-/** A weapon's glyph (24 × 14 units shown 30 × 18 px) from its top left `o`. */
-function weaponGlyph(layer: MarkLayer, o: Pt, w: WeaponSpec, rgb: string): void {
-  const u = 1.25, at = (x: number, y: number) => ({ x: o.x + x * u, y: o.y + y * u }), line = { rgb, width: u, keep: true }, fill = { rgb, keep: true };
-  const ring = (x: number, y: number, r: number) => layer.screen.arc(at(x, y), r * u, 0, 1, line);
-  const dot = (x: number, y: number, r: number) => layer.screen.disc(at(x, y), r * u, fill);
-  const s = w.pattern.shape;
-  if (w.guided?.wire) {
-    ring(17, 7, 4.5); dot(17, 7, 1.2);
-    layer.screen.quad(at(0, 9), at(5, 5), at(8, 8), { rgb, width: 0.8 * u, keep: true });
-    layer.screen.quad(at(8, 8), at(11, 11), at(12.5, 7), { rgb, width: 0.8 * u, keep: true });
-  } else if (w.guided?.only === 'aa') {
-    ring(12, 7, 5); dot(12, 7, 1.4);
-    layer.screen.quad(at(3, 2), at(0, 7), at(3, 12), line);
-    layer.screen.quad(at(21, 2), at(24, 7), at(21, 12), line);
-  } else if (s === 'stick') for (const x of [2, 6, 10, 14, 18, 22]) dot(x, 7, 1.6);
-  else if (s === 'cluster') {
-    layer.screen.polyline(Array.from({ length: 25 }, (_, j) => at(12 + 10 * Math.cos((j * Math.PI) / 12), 7 + 4.5 * Math.sin((j * Math.PI) / 12))), line);
-    [5, 9, 13, 17, 8, 15].forEach((x, j) => dot(x, j < 4 ? 6 : 9, 1));
-  } else if (s === 'salvo') {
-    ring(12, 7, 6);
-    for (const [x, y] of [[9, 5], [14, 6], [11, 9], [15, 9]] as const) dot(x, y, 1.1);
-  } else if (s === 'barrage') {
-    layer.screen.polyline([...Array.from({ length: 13 }, (_, j) => at(18 + 4 * Math.sin((j * Math.PI) / 12), 7 - 4 * Math.cos((j * Math.PI) / 12))), ...Array.from({ length: 13 }, (_, j) => at(6 - 4 * Math.sin((j * Math.PI) / 12), 7 + 4 * Math.cos((j * Math.PI) / 12))), at(18, 3)], line);
-    for (const [x, y] of [[6, 6], [10, 8], [14, 6], [18, 8]] as const) dot(x, y, 1.1);
-  } else if (s === 'strafe') layer.screen.segment(at(1, 7), at(23, 7), { rgb, width: 2 * u, dash: [2 * u, 2 * u], keep: true });
-  else {
-    ring(12, 7, 5);
-    for (const [a, b] of [[[12, 0], [12, 4]], [[12, 10], [12, 14]], [[5, 7], [9, 7]], [[15, 7], [19, 7]]] as const) layer.screen.segment(at(a[0], a[1]), at(b[0], b[1]), line);
-  }
 }
 
 /** The warning ring: its radius and how much wider it starts, px; its line, px (bold: the hazard's), its lamp's
@@ -94,7 +57,7 @@ const WARN = { r: 24, grow: 14, px: 6.4, bright: 1.25, fill: 0.4 } as const;
 
 /** Our own unit at ground point `at` under the call: a ring round it on the ground, the projector's light, whole over
  * trees and roofs (it must warn), tinted inside, closing in as it appears (`appearing`; the console's hazard: a bold
- * ring), and what it would lose on a plate beside it on the screen. */
+ * ring), and what it would lose written in its ink beside it. */
 export function warningMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY, text: string, appearing: number): void {
   const k = m.warn, r = WARN.r + WARN.grow * (1 - appearing), isHazard = k.shape === 'hazard', q = v.project(lift(v, at)), s = spotOf(layer, v, at, r + 12);
   if (s) {
@@ -104,8 +67,14 @@ export function warningMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, at: X
     layer.screen.arc(q, r, 0, 1, { rgb: k.rgb, alpha: 0.95, width: k.width, ...cased(m) });
     if (isHazard) layer.screen.arc(q, r + 6.5, 0, 1, { rgb: k.rgb, width: 4.5, dash: [5, 5], casing: 0.75, under: 0.75, keep: true });
   }
-  if (q.isVisible) plateMark(layer, m, { x: q.x + (isHazard ? 34 : 18), y: q.y }, text, k.edge, k.ink);
+  // What it would lose, written in the warning's ink on the sheet beside its ring (on the screen, on a plate, only past
+  // the marks' ground).
+  if (s) writeOn(layer, s, r + 12, 0, text, k.rgb, LOSS_HAND);
+  else if (q.isVisible) plateMark(layer, m, { x: q.x + (isHazard ? 34 : 18), y: q.y }, text, k.edge, k.ink);
 }
+
+/** A loss written beside its ring: its height and its line, px. */
+const LOSS_HAND = { px: 15, line: 2.2 } as const;
 
 /** The target ring: its radius, px; its four ticks, from and to (px from its middle: outside the ring, clear of its
  * glow at their far end) and their width, px. */
@@ -151,15 +120,18 @@ export function slotMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY, 
   }
 }
 
-/** A guided weapon's launch at screen point `l`: a diamond where it is let go, a dashed line from there to its target `t`. */
-export function launchMarks(layer: MarkLayer, m: MarkStyle, l: Pt, t: Pt): void {
-  const k = m.call, d = 6 * Math.SQRT2, diamond = [{ x: l.x, y: l.y - d }, { x: l.x + d, y: l.y }, { x: l.x, y: l.y + d }, { x: l.x - d, y: l.y }];
-  layer.screen.segment(l, t, { rgb: k.rgb, alpha: 0.85, width: 1.5, dash: [6, 4], ...cased(m) });
-  layer.screen.polygon(diamond, { rgb: k.launch, keep: true });
-  layer.screen.polyline([...diamond, diamond[0]!], { rgb: '0,0,0', width: 1, keep: true });
+/** A guided weapon's launch at ground point `l`, its target at `t`: on the ground as the aiming ink, a diamond where it
+ * is let go and a dashed line from there to its target. */
+export function launchMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, l: XY, t: XY): void {
+  const k = m.call, s = spotOf(layer, v, l, 12);
+  if (!s) return;
+  layer.ground.segment(l, t, { ...thrown(k.rgb, 0.85, 2), dash: [6, 4] });
+  const d = 7, diamond = [put(s, 0, -d), put(s, d, 0), put(s, 0, d), put(s, -d, 0)];
+  layer.ground.polyline([...diamond, diamond[0]!], thrown(k.launch, 1, 2.4));
 }
 
-/** A dashed line on the screen from the pointer `a` to the vehicle a guided press would take `b`. */
-export function snapLine(layer: MarkLayer, m: MarkStyle, a: Pt, b: Pt): void {
-  layer.screen.segment(a, b, { rgb: m.call.rgb, alpha: 0.6, width: 1, dash: [3, 3], keep: true });
+/** A dashed line of the aiming ink on the ground from the pointer's ground point `a` to the vehicle a guided press
+ * would take `b`. */
+export function snapLine(layer: MarkLayer, m: MarkStyle, a: XY, b: XY): void {
+  layer.ground.segment(a, b, { ...thrown(m.call.rgb, 0.7, 1.6), dash: [3, 3] });
 }
