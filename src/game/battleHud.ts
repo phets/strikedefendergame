@@ -11,6 +11,7 @@ import { callEarly } from '../rules/earlyCall';
 import { buy, shopOf } from '../rules/shop';
 import { isLost } from '../rules/refusal';
 import { rearmOf } from '../rules/rearm';
+import { cooldownOf } from '../rules/cooldown';
 import type { AssetSpec, Balance } from '../rules/spec';
 import { loadGraphics, saveGraphics } from '../render/core/graphicsSettings';
 import type { createAudio } from '../audio/audio';
@@ -105,7 +106,9 @@ function shelfIn({ battle, table, view, clock, ui, shelfHost, shelfModel, cardsO
       const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
       if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (ui.picked >= battle.fleet.length) ui.picked = 0; }
       if (ui.stagedStars) Object.assign(hud, { stars: ui.stagedStars });
-      list.update(hud.assets, { money: hud.money, stars: hud.stars, shop: hud.shop, turnarounds: cardsOf().map(a => (battle.fleet.includes(a) ? rearmOf(battle, a) : undefined)), stands: table.fleet?.stands });
+      list.update(hud.assets, { money: hud.money, stars: hud.stars, shop: hud.shop, turnarounds: cardsOf().map(a => (battle.fleet.includes(a) ? rearmOf(battle, a) : undefined)),
+        // (Each unit's charges and cooldown, as the Snapshot's `cooldowns` are made: the rules' cooldownOf, #648.)
+        cooldowns: cardsOf().map(a => (battle.fleet.includes(a) ? cooldownOf(battle, a) : undefined)), stands: table.fleet?.stands });
     },
     attach: () => { if (view.overlay) list.attach(view.overlay); },
     dispose: () => { list.dispose(); shelfHost.remove(); },

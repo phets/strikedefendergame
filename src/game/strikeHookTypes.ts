@@ -120,6 +120,13 @@ export interface StrikeHook {
   stageChute(px: number, py: number): boolean;
   /** Gives the fleet's assets of type `template` `n` picks a call, as the VIPER's and WEASEL's nodes do (the multi-pick's pictures); false when there is none. */
   givePicks(template: string, n: number): boolean;
+  /** For the cooldowns' pictures (tools/cooldownFlapShots.mjs): a unit of each of `templates` (their rows' ids) added
+   * to the fleet where it has none, its charges full; the fleet's templates in order. */
+  stageFleet(templates: readonly string[]): string[];
+  /** For the cooldowns' pictures: the fleet's `k`-th unit left `charges` charges, its charge gap (`gap`) or its
+   * cooldown (`cooldown`) `done` (0 to 1) run, or ready now (`ready`), in the rules' own state (src/rules/cooldown.ts
+   * reads it); false when there is no such unit. */
+  stageCooldown(k: number, charges: number, phase: 'ready' | 'gap' | 'cooldown', done: number): boolean;
   /** Gives the fleet's asset of type `template` (joined if missing) a hover of `seconds` after its call, as the COBRA's
    * tree node will (the hover reach's pictures, src/ui/hoverReach.ts); false when the type flies no pass. */
   giveHover(template: string, seconds: number): boolean;

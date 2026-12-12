@@ -1,12 +1,12 @@
 /**
- * The unit shelf's cost while its rings fill (in the strike video game): one battle with calls on the lead column kept
+ * The unit shelf's cost while its units' cooldowns run (in the strike video game): one battle with calls on the lead column kept
  * coming (a call every STRIKE_S of game time, money topped up), so units are away and reloading the whole run; at each
  * preset asked, ROUNDS readings of:
  *   - `pace`: the frames' own interval, uncapped (median and p90 of SAMPLES);
  *   - a sampled CPU profile over PROFILE_MS, ms a frame: the main thread busy, the unit shelf's draws (`drawShelf`,
- *     `drawShelfRings`, shelf.ts) and inside them the shelf lamp's shadow map (three's `updateShadow`);
- *   - `drawn`: the shelf's whole draws and rings' passes over the reading (none on a checkout without the count);
- * and then `bench`: one whole draw (its shadow held) and one rings' pass, CPU ms each (shelf.ts timeDraws).
+ *     shelf.ts) and inside them the shelf lamp's shadow map (three's `updateShadow`);
+ *   - `drawn`: the shelf's whole draws over the reading (none on a checkout without the count);
+ * and then `bench`: one whole draw (its shadow held), CPU ms (shelf.ts timeDraws).
  *   - `away` and `reloading`: the stands away (their aircraft in the world) and reloading as the reading ends.
  * The calls go to aircraft only (a battery firing its 99 rounds keeps the shelf moving every frame), nothing picked.
  * The shelf is drawn as the battle draws it (never held drawing every frame).
@@ -108,7 +108,7 @@ try {
       await page.waitForTimeout(PROFILE_MS);
       const { profile } = await cdp.send('Profiler.stop');
       const [f1, d1] = await page.evaluate(() => [window.__strike.frames(), window.__shelf?.draws?.() ?? null]);
-      const frames = f1 - f0, drawn = d0 && d1 ? { full: d1.full - d0.full, rings: d1.rings - d0.rings } : null;
+      const frames = f1 - f0, drawn = d0 && d1 ? { full: d1.full - d0.full } : null;
       await cdp.detach();
       const stands = await page.evaluate(() => window.__shelf?.moments() ?? []);
       const sorted = [...pace].sort((p, q) => p - q);
