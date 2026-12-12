@@ -20,7 +20,10 @@ import type { FallenPose } from '../view';
 import { createHeapPool } from './heapPool';
 import { settle } from './settle';
 import { createSettledBatch, isPileBatching, type Face } from './settledBatch';
-import { holdOne } from '../core/stillMatrices';
+import { createStillBatch } from './stillBatch';
+import { coverMaterial } from './rubbleGround';
+import { HEAP_ATTRS, heapValues, moundCellMaterial } from './collapseHeap';
+import { holdOne, walkedWhileShown } from '../core/stillMatrices';
 import { pose } from './boneClip';
 import type { StagePose } from '../../contract/snapshot';
 import type { FirePoint } from '../units/houseFlames';
@@ -88,9 +91,44 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
   /** Staged down `down`'s parked pieces' still meshes in the batch too (standing, they stay till their stage changes). */
   const batchParked = (down: Down) => { if (!batch || OFF.has('parkBatch')) return; for (const m of parkedMeshes(down)) { const face = faceOf(m); if (face) batch.add(m, face, down); } };
   /** A parked piece's still meshes out of the batch before they are freed. */
-  const freed: Freed = meshes => batch?.remove(meshes);
-  /** Down `down`'s meshes taken out of the batch (it is taken away). */
-  const unbatch = (down: Down) => { if (!batch) return; const meshes: THREE.Mesh[] = []; down.group.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); }); batch.remove(meshes); };
+  const freed: Freed = meshes => { unfoldAll(); batch?.remove(meshes); };
+  // (The ground covers and the heaps drawn together too, a cell's each, once laid and risen: stillBatch.ts. Each was a
+  // draw of its own, some 280 of EAST QUARTER's five minutes in, the heaps as many again in the shadow pass.
+  // `?collapseOff=stillBatch` draws them apart.)
+  const covers = OFF.has('stillBatch') ? null : createStillBatch('cover cells', coverMaterial(), { position: 3, normal: 3, aIn: 1 });
+  const heaps = OFF.has('stillBatch') || !look.albedo ? null : createStillBatch('heap cells', moundCellMaterial(look.albedo), HEAP_ATTRS, heapValues, !OFF.has('shadow'));
+  for (const b of [covers, heaps]) if (b) group.add(b.group);
+  /** Down `down`'s cover and risen heap put in line for their cells; a heap moved again (a scrub) taken out. */
+  const batchStill = (down: Down) => {
+    for (const o of down.group.children) { const m = o as THREE.Mesh; if (m.isMesh && m.name === 'rubble ground' && covers && !covers.holds(m)) covers.add(m); }
+    const mound = down.heap?.mound;
+    if (!mound || !heaps) return;
+    if (mound.position.y === 0) { if (!heaps.holds(mound)) heaps.add(mound); } else if (heaps.holds(mound)) { unfoldAll(); heaps.remove([mound]); }
+  };
+  // (A fallen house drawn wholly by the batches folded: its group hidden, so the cull's walks pass over it in one step,
+  // and passed over by the matrix walk (walkedWhileShown) till shown again. Unfolded whenever a batch takes meshes out
+  // (a cell made again shows its meshes till they are copied back) and when its group gains a child (a cover or heap
+  // laid by a later job). EAST QUARTER's fallen houses held some 3,000 objects five minutes in, each entered by the
+  // matrix walk and both passes' culls. `?collapseOff=fold` leaves them shown.)
+  const folded = new Map<Down, number>();
+  const unfoldAll = () => { for (const d of folded.keys()) d.group.visible = true; folded.clear(); };
+  /** Whether anything under `g` (shown) draws on its own. */
+  const drawsApart = (g: THREE.Object3D): boolean => {
+    const walk = (o: THREE.Object3D): boolean => { if (!o.visible) return false; const r = o as THREE.Mesh & { isSprite?: boolean; isPoints?: boolean; isLine?: boolean }; if (r.isMesh || r.isSprite || r.isPoints || r.isLine) return true; return o.children.some(walk); };
+    return g.children.some(walk);
+  };
+  /** Each frame: fallen downs folded once settled and drawn by the batches; a folded one given a child unfolded. */
+  const fold = () => {
+    if (OFF.has('fold') || !batch || !isPileBatching()) { unfoldAll(); return; }
+    for (const [d, n] of folded) if (d.group.children.length !== n) { d.group.visible = true; folded.delete(d); }
+    for (const down of downs.values()) {
+      if (folded.has(down) || (down.staged && !down.staged.isFallen) || !down.pieces.length || !down.pieces.every(p => p.isSettled) || drawsApart(down.group)) continue;
+      down.group.visible = false;
+      folded.set(down, down.group.children.length);
+    }
+  };
+  /** Down `down`'s meshes taken out of the batches (it is taken away). */
+  const unbatch = (down: Down) => { const meshes: THREE.Mesh[] = []; down.group.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); }); unfoldAll(); batch?.remove(meshes); covers?.remove(meshes); heaps?.remove(meshes); };
   // (The collapses' group and each building's never move: held still, so a settled pile under them is only passed over
   // by three's matrix walk: stillMatrices.ts.)
   holdOne(group);
@@ -152,6 +190,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       if (was?.staged && !was.staged.isFallen) { unparkStaged(was, freed); was.staged.isFallen = true; was.t = f.t; const house = houseOf(f.index); if (house) groundJobs(was, house, f, look, groundAt, paintOf(f.index), rubble, later); continue; }
       if (was) continue;
       const down: Down = { group: new THREE.Group(), pieces: [], burst: null, t: f.t, shown: -1 };
+      walkedWhileShown(down.group);
       holdOne(down.group);
       down.group.name = 'fallen house';
       downs.set(f.index, down);
@@ -159,7 +198,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
     }
     for (const [index, down] of downs) if (!now.has(index) && !(down.staged && !down.staged.isFallen)) { unbatch(down); hide(index, false); group.remove(down.group); freeGround(down); downs.delete(index); }
     // (None fallen (a new battle): the pool's rooms free again, the batch emptied.)
-    if (!downs.size) { rubble?.reset(); batch?.reset(); }
+    if (!downs.size) { rubble?.reset(); batch?.reset(); covers?.reset(); heaps?.reset(); }
   };
   // (Each frame: the buildings staged and not fallen stood in their staged bakes from their first stage; one no longer
   // staged nor fallen (a scrub back, a new battle) stands whole again.)
@@ -172,6 +211,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       const house = houseOf(index);
       if (!house) continue;
       const fresh: Down = { group: new THREE.Group(), pieces: [], burst: null, t: Infinity, shown: -1, staged: { ...st, isFallen: false } };
+      walkedWhileShown(fresh.group);
       holdOne(fresh.group);
       // (Its name for the census: a staged house standing in its stages, then fallen.)
       fresh.group.name = 'staged house';
@@ -179,7 +219,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       const bakesNow = bakes!, stagedNow = staged;
       places.push(() => { if (downs.get(index) !== fresh) return; if (!placeStaged(fresh, house, st.hit, bakesNow, stagedNow, look, paintOf(index), { later, soon, prime, hide: () => { fresh.hidden = hide(index, true); } })) { downs.delete(index); return; } group.add(fresh.group); });
     }
-    for (const [index, down] of downs) if (down.staged && !down.staged.isFallen && !stageMap.has(index)) { unparkStaged(down, freed); hide(index, false); group.remove(down.group); downs.delete(index); }
+    for (const [index, down] of downs) if (down.staged && !down.staged.isFallen && !stageMap.has(index)) { unparkStaged(down, freed); unbatch(down); hide(index, false); group.remove(down.group); downs.delete(index); }
   };
   const fires: FirePoint[] = [], spot = new THREE.Vector3();
   return {
@@ -223,7 +263,10 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       // falling at once, the farthest from the camera skip to their piles.)
       if (!OFF.has('settle')) { settleOne(downs.values()); if (eye) capLive(downs.values(), eye); }
       // (The pieces settled now into the batch; the batch's embers as their houses' are.)
+      // (The covers and heaps with the piles: apart while the measures' switch draws the piles apart.)
+      if (isPileBatching()) { for (const down of downs.values()) batchStill(down); covers?.update(); heaps?.update(); } else { if (covers?.count()) { unfoldAll(); covers.reset(); } if (heaps?.count()) { unfoldAll(); heaps.reset(); } }
       if (batch && !isPileBatching()) { if (batch.count()) { batch.reset(); batched = new WeakSet(); } } else if (batch) { for (const down of downs.values()) if (!down.staged || down.staged.isFallen) batchSettled(down); else batchParked(down); batch.update(); }
+      fold();
     },
   };
 }
