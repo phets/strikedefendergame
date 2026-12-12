@@ -13,13 +13,29 @@
  * - **A value on a scale is a tick you drag** (his answer 2: "Drag a mark on a scale"): a ruled line, the tick on it,
  *   the figure beside it; the volume, the resolution, the fire lights and the trees.
  * - **The inks are the manual's:** black for text and rules, red for a loss, blue for ours.
+ * - **One face for all the text:** `SLIDE_FACE`, a typewriter's, monospaced.
  *
  * @module
  */
 import { SETTINGS, type Setting } from '../../render/core/graphicsSettings';
 import type { Rung } from '../../render/core/quality';
 
-/** The slide's width for each unit of its height (the board's melamine: 4 by 3). */
+/** The slides' one face (the owner, 2026-12-12: every slide's text in a worn typewriter face, capitals, a slashed zero,
+ * ↑ and → arrows; his sample in the lead's notes, whiteboard/owner-menu-font.png). One setting, so his file drops in
+ * without a layout change: its CSS family (the stand-in until then is the system's own Courier New, named, never
+ * bundled: no font is shipped without a licence), its weight, and its advance (a character's width, a share of its
+ * size: a monospaced face's, which the layout is sized for), and whether the painter slashes its zeros (the sample's
+ * slashed zero, for a face whose own zero is plain). */
+export const SLIDE_FACE = { family: '"Courier New", Courier, monospace', weight: 'bold', advance: 0.6, slashedZero: true } as const;
+
+/** A text's width on the slide (u) at `size` (a share of the slide's height) in the slides' face: its characters by
+ * their advance. */
+export const widthOf = (text: string, size: number): number => ([...text].length * SLIDE_FACE.advance * size) / ASPECT;
+
+/** A scale's figure: its size and its gap after the line's end (u). */
+export const FIGURE = { size: 0.042, gap: 0.03 } as const;
+
+/** The slide's width for each unit of its height (the board's face: 4 by 3). */
 export const ASPECT = 4 / 3;
 
 /** The felt tips' inks (the manual's): black for text and rules, red for a loss, blue for ours. */
@@ -112,12 +128,12 @@ export function resultSlide(m: ResultSlideModel): Slide {
   m.stars.slice(0, 3).forEach((s, k) => {
     const v = 0.46 + k * 0.1, isMet = s.state === 'met';
     items.push({ kind: 'star', u: 0.1, v, size: 0.07, isFilled: s.earned, ink: 'black' });
-    if (s.label) items.push({ kind: 'text', text: s.label, u: 0.16, v, size: 0.055, ink: 'black', align: 'left' });
+    if (s.label) items.push({ kind: 'text', text: s.label, u: 0.16, v, size: 0.05, ink: 'black', align: 'left' });
     const fig = s.now ? `${s.now} / ${s.target}` : s.target;
-    if (fig) items.push({ kind: 'text', text: fig, u: 0.8, v, size: 0.05, ink: 'black', align: 'right' });
+    if (fig) items.push({ kind: 'text', text: fig, u: 0.83, v, size: 0.045, ink: 'black', align: 'right' });
     // (As the old result: a win ticks or crosses each; a loss crosses the win only, the others left unmarked.)
-    if (m.won && isMet) items.push({ kind: 'tick', u: 0.88, v, size: 0.06, ink: 'blue' });
-    else if ((m.won && s.state === 'failed') || (!m.won && k === 0)) items.push({ kind: 'cross', u: 0.88, v, size: 0.055, ink: 'red' });
+    if (m.won && isMet) items.push({ kind: 'tick', u: 0.9, v, size: 0.06, ink: 'blue' });
+    else if ((m.won && s.state === 'failed') || (!m.won && k === 0)) items.push({ kind: 'cross', u: 0.9, v, size: 0.055, ink: 'red' });
   });
   items.push({ kind: 'rule', u0: 0.06, v0: 0.76, u1: 0.94, v1: 0.76, ink: 'black' });
   items.push({ kind: 'text', text: `PAY  +${m.pay}`, u: 0.07, v: 0.82, size: 0.05, ink: 'black', align: 'left' });
@@ -165,14 +181,14 @@ const COLUMNS = [['picture', 0.06], ['light', 0.375], ['world', 0.69]] as const;
 export function graphicsSlide(g: GraphicsSlideModel): Slide {
   const items: Item[] = [], controls: string[] = [];
   PRESETS.forEach((p, j) => {
-    items.push({ kind: 'word', id: `preset${p.k}`, text: p.label, u: j < 6 ? 0.065 + j * 0.046 : j === 6 ? 0.36 : 0.455, v: 0.1, size: 0.058, ink: 'black', align: 'center', ring: p.k === g.preset });
+    items.push({ kind: 'word', id: `preset${p.k}`, text: p.label, u: j < 6 ? 0.06 + j * 0.04 : j === 6 ? 0.325 : 0.425, v: 0.1, size: 0.052, ink: 'black', align: 'center', ring: p.k === g.preset });
     controls.push(`preset${p.k}`);
   });
-  items.push({ kind: 'word', id: 'stats', text: 'STATS', u: 0.585, v: 0.1, size: 0.058, ink: 'black', align: 'center', ring: g.stats });
+  items.push({ kind: 'word', id: 'stats', text: 'STATS', u: 0.555, v: 0.1, size: 0.052, ink: 'black', align: 'center', ring: g.stats });
   controls.push('stats');
   // (The live numbers on two lines at the right: the times, then the picture's size.)
-  items.push({ kind: 'text', text: [...(g.live.gpuMs === null ? [] : [`GPU ${g.live.gpuMs.toFixed(1)}`]), `MS ${g.live.cpuMs.toFixed(1)}`].join('   '), u: 0.945, v: 0.072, size: 0.045, ink: 'black', align: 'right', isFigure: true });
-  items.push({ kind: 'text', text: `${g.live.w}×${g.live.h}`, u: 0.945, v: 0.128, size: 0.045, ink: 'black', align: 'right' });
+  items.push({ kind: 'text', text: [...(g.live.gpuMs === null ? [] : [`GPU ${g.live.gpuMs.toFixed(1)}`]), `MS ${g.live.cpuMs.toFixed(1)}`].join('  '), u: 0.905, v: 0.09, size: 0.034, ink: 'black', align: 'right', isFigure: true });
+  items.push({ kind: 'text', text: `${g.live.w}×${g.live.h}`, u: 0.905, v: 0.135, size: 0.034, ink: 'black', align: 'right' });
   items.push({ kind: 'rule', u0: 0.05, v0: 0.165, u1: 0.95, v1: 0.165, ink: 'black' });
   for (const [group, u] of COLUMNS) {
     let v = 0.225;
@@ -180,7 +196,7 @@ export function graphicsSlide(g: GraphicsSlideModel): Slide {
       if (s.group !== group || s.kind !== 'lever') continue;
       const value = g.rung[s.key], n = Math.round((s.max - s.min) / s.step), marks = n <= 10 ? Array.from({ length: n + 1 }, (_, k) => s.min + k * s.step) : [s.min, (s.min + s.max) / 2, s.max];
       items.push({ kind: 'text', text: s.label, u: u + 0.005, v, size: 0.045, ink: 'black', align: 'left' });
-      items.push({ kind: 'scale', id: s.key, u0: u + 0.01, u1: u + 0.19, v: v + 0.075, min: s.min, max: s.max, step: s.step, value, figure: figureOf(s, value), marks });
+      items.push({ kind: 'scale', id: s.key, u0: u + 0.01, u1: u + 0.15, v: v + 0.075, min: s.min, max: s.max, step: s.step, value, figure: figureOf(s, value), marks });
       controls.push(s.key);
       v += 0.16;
     }

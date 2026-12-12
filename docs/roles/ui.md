@@ -130,18 +130,27 @@ map/case and the data to be displayed by being drawn on an acetate slide that is
 answers: click the drawn words, drag a mark on a scale, an in-game draft). **A draft for him to steer: without the flag
 every panel is as before, and the old panels stay in main until he approves.** `src/ui/board/`:
 
-- **The board** (`whiteboard.ts`): white melamine, a bare aluminium frame, a tray with three felt markers (black, red,
-  blue caps) and a felt eraser, built in three's geometry (five draws). It lies in the view's overlay, leaning back as
-  the map does under the battle's camera (`boardPose.ts`: the camera's tilt held between 1.08 and 1.3 rad, else the
-  far rows were too squashed to read), fitted left of the stopwatch. Draw order 9.5: over the shelf's card (9), under
-  the watch's (10). It slides in from the right (0.42 s), into the light, then the slide is pushed on (0.3 s).
-- **Its light:** the battle has no room lamp, so the board's own materials carry the projector: the lamp straight
-  above, its falloff, cut corners and cool rim, the slide's ink with the lens's aberration, all held to the projector
-  (the board slides in under a still picture). The overlay goes through the picture's tone map: `EXPOSURE` 1.6.
-- **The slide** (`boardLayout.ts`, pure and tested; `boardArt.ts`): one canvas (2048 x 1536), the mission slide's
-  felt-tip hand (Ink Free bold) with feltStroke.ts's felt; each mark painted once and kept, a redraw only lays kept
-  marks; figures laid from kept characters (a dragged tick's figure and the live numbers cost no felt pass); writing
-  over 84 px painted at 84 and scaled up (WON's felt took 40 ms). The inks: black, red (44,2,1) for a loss, ours a
+- **The board** (`whiteboard.ts`): a plain flat white board with a clean edge and nothing else (the owner, on the
+  first draft's frame, tray, pens and eraser: "I wanted a white board onto which we can project information using the
+  acetate slides system"; three draws). It lies in the view's overlay, leaning back as the map does under the battle's
+  camera (`boardPose.ts`: the camera's tilt held between 1.08 and 1.3 rad, else the far rows were too squashed to
+  read), fitted left of the stopwatch. Draw order 9.5: over the shelf's card (9), under the watch's (10). It slides in
+  from the right (0.42 s) into the light, then the slide is pushed on (0.3 s).
+- **Its light, everything seen on it** (the case's lid as the model, audit/current/02, 03): the battle has no room lamp,
+  so the board's materials carry the projector: a pool a little inside the board (`LIGHT`, its cut corners, falloff,
+  faint blue rim), the room's dim light round it, the stage glass's dust (the case's acetate recipe, painted in idle
+  time), the slide's ink with the case's colour fringe (`SLIDE_ABERRATION`, now exported, ×1.7 reckoned from 0.42 of
+  the axis: the board's slide is seen at under half a pixel a texel and the case's own fringe was lost at 1:1), the
+  sheet's cut edge inside the pool. All held to the projector: the board slides in under a still picture. The overlay
+  goes through the picture's tone map: `EXPOSURE` 1.6.
+- **The face** (the owner, 2026-12-12: a worn typewriter face, capitals, a slashed zero, ↑ and →; his pick: Special
+  Elite, Astigmatic, Apache 2.0): one setting, `boardLayout.ts SLIDE_FACE` (family, weight, advance, slashed zero),
+  the layout sized for its monospaced advance (`widthOf`; a test fails where two writings on a line meet). Until its
+  file is in `src/ui/fonts/` (subset, licence beside it; not yet fetched: a download needs the owner's yes) the
+  stand-in is the system's Courier New, named, never bundled. The painter slashes zeros (`slashedZero`).
+- **The slide** (`boardLayout.ts`, pure and tested; `boardArt.ts`): one canvas (2048 x 1536); the text typed in the
+  face, the rules, ticks, rings and stars felted as the mission slide's borders; each mark painted once and kept, a redraw only lays kept
+  marks; figures laid from kept characters. The inks: black, red (44,2,1) for a loss, ours a
   dense GEL.ours (the gel's own let-through read sky blue once tone mapped). A setting that is on is ringed.
 - **Choices and values:** a word hovered is hatched in the friendly blue (the case's strokes, `projector.ts
   hatchFelt`, now exported); a press acts at once (no hold, unlike the old caps); a scale's tick is dragged. Presses:
@@ -161,7 +170,7 @@ every panel is as before, and the old panels stay in main until he approves.** `
   pause, a word hovered, a tick mid-drag, the graphics, the result won and lost staged by `__board.result`).
 - **Not done:** the board over the case (the table's G panel: its slide would be a fifth layer of the slides' array,
   the board lit by the room's real lamp); no keys on the result's board (the old screen's focus); the result's figures
-  are not counted up nor its stars drawn one by one; the eraser is a plain block.
+  are not counted up nor its stars drawn one by one.
 
 ## Current state (2026-12-12): the hit on the shelf
 

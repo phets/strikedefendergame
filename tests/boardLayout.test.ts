@@ -5,7 +5,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { graphicsSlide, hitAt, pauseSlide, resultSlide, scaleBox, scaleOf, scaleU, scaleValue, VOLUME_STEPS, type Box, type Slide } from '../src/ui/board/boardLayout';
+import { FIGURE, graphicsSlide, hitAt, widthOf, pauseSlide, resultSlide, scaleBox, scaleOf, scaleU, scaleValue, VOLUME_STEPS, type Box, type Slide } from '../src/ui/board/boardLayout';
 import { boardBounds, boardPose } from '../src/ui/board/boardPose';
 import { presetOf, SETTINGS } from '../src/render/core/graphicsSettings';
 
@@ -116,6 +116,23 @@ describe('the slides\' layout', () => {
     const rows = new Map<number, number[]>();
     for (const it of g.items) if ((it.kind === 'word' || it.kind === 'text') && it.v > 0.2) rows.set(it.u, [...(rows.get(it.u) ?? []), it.v]);
     for (const vs of rows.values()) { const s = [...vs].sort((a, b) => a - b); for (let k = 1; k < s.length; k++) expect(s[k]! - s[k - 1]!).toBeGreaterThan(0.05); }
+  });
+  it('sized for the monospaced typewriter face: no two writings on a line run into each other, none past the sheet', () => {
+    const slides = [result(true, true), pauseSlide({ volumeStep: 10, isMuted: true }), graphicsSlide({ rung: presetOf(0), preset: 0, stats: true, live: { gpuMs: 12.3, cpuMs: 16.7, w: 2560, h: 1440 } }),
+      resultSlide({ won: true, chapter: 'geisa', n: 4, name: 'Town Square', time: '12:59', pay: 1200, currency: 99999, hasNext: true, stars: [{ label: 'SPARE TOWN', now: '0 LOST', target: '≤ 1 LOST', state: 'met', earned: true }, { label: 'ALL GROUND', now: '0/3', target: 'FAR EDGE', state: 'met', earned: true }, { label: 'OURS SAFE', now: '247 s', target: '≤ 720 s', state: 'met', earned: true }] })];
+    for (const s of slides) {
+      const spans = s.items.flatMap(it => {
+        if (it.kind === 'scale') return [{ text: `${it.id} line`, v: it.v, u0: it.u0, u1: it.u1, size: FIGURE.size }, { text: `${it.id} ${it.figure}`, v: it.v, u0: it.u1 + FIGURE.gap, u1: it.u1 + FIGURE.gap + widthOf(it.figure, FIGURE.size), size: FIGURE.size }];
+        if (it.kind !== 'text' && it.kind !== 'word') return [];
+        const w = widthOf(it.text, it.size), u0 = it.align === 'left' ? it.u : it.align === 'right' ? it.u - w : it.u - w / 2;
+        return [{ text: it.text, v: it.v, u0, u1: u0 + w, size: it.size }];
+      });
+      for (const a of spans) {
+        expect(a.u0, a.text).toBeGreaterThanOrEqual(0.035); expect(a.u1, a.text).toBeLessThanOrEqual(0.955);
+        // (Half a character apart at least: typed words that touch read as one.)
+        for (const b of spans) if (a !== b && Math.abs(a.v - b.v) < 0.03) { const gap = (0.3 * Math.max(a.size, b.size)) / 1.333; expect(a.u1 + gap <= b.u0 || b.u1 + gap <= a.u0, `${a.text} | ${b.text}`).toBe(true); }
+      }
+    }
   });
   it('a scale takes presses round its line', () => {
     const b = scaleBox({ u0: 0.2, u1: 0.6, v: 0.4 });

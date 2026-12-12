@@ -1,9 +1,10 @@
 /**
- * The whiteboard's acetate painted (in the strike video game; a draft behind `?panels=whiteboard`): a laid-out slide
- * (boardLayout.ts) drawn in the slides' own hand, felt tip on clear film: the mission names' bold felt-tip writing
- * (src/ui/table/missionSlide.ts), every stroke's ink thinned and thickened as a felt tip lays it
- * (src/ui/table/feltStroke.ts), the sheet's body and its cut edge. The picture is the light the sheet lets through
- * (white clear, the inks' colours where they hold the rest back), multiplied over the board's light by whiteboard.ts.
+ * The projection board's acetate painted (in the strike video game; a draft behind `?panels=whiteboard`): a laid-out
+ * slide (boardLayout.ts) on clear film: its text typed in the slides' one face (boardLayout.ts SLIDE_FACE, the owner's
+ * worn typewriter face), the rules, ticks, rings and stars in felt tip as the mission slide's borders are
+ * (src/ui/table/missionSlide.ts, feltStroke.ts); the sheet's body and its cut edge. The picture is the light the sheet
+ * lets through (white clear, the inks' colours where they hold the rest back), multiplied over the board's light by
+ * whiteboard.ts.
  *
  * Each mark (a word, a rule, a tick, a figure) is painted once into a small canvas of its own, its felt laid there, and
  * kept by what it is: a slide redrawn (a tick dragged, a figure changed, a setting rung) only lays the kept marks
@@ -14,22 +15,21 @@
 import { feltOn } from '../table/feltStroke';
 import { canvasOf, seeded } from '../table/slideArt';
 import { GEL } from '../../render/marks/projector';
-import { ASPECT, scaleU, type Box, type Ink, type Item, type Slide } from './boardLayout';
+import { ASPECT, FIGURE, SLIDE_FACE, scaleU, type Box, type Ink, type Item, type Slide } from './boardLayout';
 
 /** The slide's texels high (and ASPECT times as many across). */
 const SLIDE_H = 1536;
 const SLIDE_W = Math.round(SLIDE_H * ASPECT);
 
-/** The handwriting's face (the mission slide's: Windows' own felt-tip hand), and its fallbacks. */
-const HAND = '"Ink Free", "Segoe Print", "Comic Sans MS", cursive';
 
 /** The felt tips' light let through (RGB 0-255): STABILO OHPen black; the red and ours the battle's friendly blue
  * (src/render/marks/projector.ts GEL.ours's hue) laid dense: the projector's own let-through read salmon and sky blue on
  * the white board once the picture's tone map had it. */
 const PEN: Readonly<Record<Ink, readonly [number, number, number]>> = { black: [3, 3, 4], red: [44, 2, 1], blue: [Math.round(GEL.ours[0] * 60), Math.round(GEL.ours[1] * 60), Math.round(GEL.ours[2] * 105)] };
 
-/** The sheet's body's light let through, its cut edge's dark line and the bent light's bright one beside it (of 255). */
-const SHEET = { body: 243, dark: 150, bright: 255, inset: 0.022 } as const;
+/** The sheet's body's light let through, its cut edge's dark line and the bent light's bright one beside it (of 255),
+ * and its edge's inset from the board's (u, v): inside the projector's pool, its corners lost in the pool's cut ones. */
+const SHEET = { body: 238, dark: 120, bright: 255, insetU: 0.03, insetV: 0.045 } as const;
 
 /** A mark painted: its picture (the felt laid, held in white: multiplied on) and where its origin lies in it, px. */
 interface Painted { c: HTMLCanvasElement; ox: number; oy: number }
@@ -48,31 +48,32 @@ function onGpu(src: HTMLCanvasElement): HTMLCanvasElement {
   return c;
 }
 
-/** The writing's font at `px`. */
-const fontAt = (px: number) => `bold ${Math.round(px)}px ${HAND}`;
+/** The slides' face at `px` (boardLayout.ts SLIDE_FACE: the one setting). */
+const fontAt = (px: number) => `${SLIDE_FACE.weight} ${Math.round(px)}px ${SLIDE_FACE.family}`;
 
-/** The largest writing the felt is laid on at its own size, px: larger writing (WON, GO ON) is painted at this size
- * and its picture scaled up, so no word's felt takes more than a few ms (WON's own took some 40 ms, a frame dropped
- * when it was painted ahead in play). */
-const FELT_MOST_PX = 84;
-
-/** Text `text` at `px` in `ink` painted (its origin the middle line's left end), as the mission slide writes: filled,
- * then gone over once more (bold felt tip), the felt laid. */
+/** Text `text` at `px` in `ink` painted (its origin the middle line's left end): typed in the slides' face, its wear
+ * the face's own; no felt pass (type on a slide is the face's, not a pen's). */
 function paintText(text: string, px: number, ink: Ink): Painted & { w: number } {
   const key = `t ${text} ${px} ${ink}`, had = kept.get(key) as (Painted & { w: number }) | undefined;
   if (had) return had;
-  const k = Math.min(1, FELT_MOST_PX / px), at = px * k, probe = ctxOf(canvasOf(4, 4));
-  probe.font = fontAt(at);
-  const w = Math.ceil(probe.measureText(text).width), pad = Math.ceil(at * 0.3), c = canvasOf(w + pad * 2, Math.ceil(at * 1.7)), g = ctxOf(c);
+  const probe = ctxOf(canvasOf(4, 4));
+  probe.font = fontAt(px);
+  const w = Math.ceil(probe.measureText(text).width), pad = Math.ceil(px * 0.3), c = canvasOf(w + pad * 2, Math.ceil(px * 1.7)), g = c.getContext('2d')!;
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-  g.font = fontAt(at); g.textBaseline = 'middle'; g.textAlign = 'left'; g.lineJoin = 'round';
-  g.fillStyle = g.strokeStyle = `rgb(${PEN[ink].join(',')})`; g.lineWidth = at * 0.05;
-  g.fillText(text, pad, c.height / 2); g.strokeText(text, pad, c.height / 2);
-  feltOn(c, 'white', Math.max(4, at * 0.11));
-  // (Scaled up to the writing's size where it was painted smaller.)
-  const big = k < 1 ? canvasOf(Math.round(c.width / k), Math.round(c.height / k)) : null;
-  if (big) { const bg = big.getContext('2d')!; bg.imageSmoothingQuality = 'high'; bg.drawImage(c, 0, 0, big.width, big.height); }
-  const made = { c: big ?? onGpu(c), ox: pad / k, oy: (big ?? c).height / 2, w: w / k };
+  g.font = fontAt(px); g.textBaseline = 'middle'; g.textAlign = 'left'; g.lineJoin = 'round';
+  g.fillStyle = g.strokeStyle = `rgb(${PEN[ink].join(',')})`;
+  g.fillText(text, pad, c.height / 2);
+  // (The sample's slashed zero, where the face's own is plain: a stroke across each zero's oval, foot left to head
+  // right, inside it, the face's stem weight; a zero stays a zero, never an O.)
+  if (SLIDE_FACE.slashedZero) {
+    g.lineWidth = px * 0.075; g.lineCap = 'butt';
+    [...text].forEach((ch, k) => {
+      if (ch !== '0') return;
+      const x0 = pad + g.measureText([...text].slice(0, k).join('')).width, cw = g.measureText('0').width, y = c.height / 2;
+      g.beginPath(); g.moveTo(x0 + cw * 0.28, y + px * 0.27); g.lineTo(x0 + cw * 0.72, y - px * 0.27); g.stroke();
+    });
+  }
+  const made = { c, ox: pad, oy: c.height / 2, w };
   kept.set(key, made);
   return made;
 }
@@ -154,7 +155,7 @@ export function newBoardSlide(): HTMLCanvasElement {
 
 /** The sheet's body and cut edge on `g` (`seed`: its fingerprint's place). */
 function sheetOn(g: CanvasRenderingContext2D, seed: number): void {
-  const x = SLIDE_W * SHEET.inset / ASPECT, y = SLIDE_H * SHEET.inset, w = SLIDE_W - 2 * x, h = SLIDE_H - 2 * y, rnd = seeded(seed);
+  const x = SLIDE_W * SHEET.insetU, y = SLIDE_H * SHEET.insetV, w = SLIDE_W - 2 * x, h = SLIDE_H - 2 * y, rnd = seeded(seed);
   g.fillStyle = `rgb(${SHEET.body},${SHEET.body},${SHEET.body})`; g.fillRect(x, y, w, h);
   g.lineWidth = 2.5; g.strokeStyle = `rgb(${SHEET.bright},${SHEET.bright},${SHEET.bright})`; g.strokeRect(x - 2.5, y - 2.5, w + 5, h + 5);
   g.lineWidth = 3; g.strokeStyle = `rgb(${SHEET.dark},${SHEET.dark},${SHEET.dark})`; g.strokeRect(x, y, w, h);
@@ -200,8 +201,8 @@ function drawItem(g: CanvasRenderingContext2D | null, it: Item, k: number, boxes
       q.beginPath(); q.moveTo(w / 2, h * 0.08); q.lineTo(w / 2, h); q.stroke();
       q.beginPath(); q.moveTo(w * 0.05, h * 0.02); q.lineTo(w / 2, h * 0.3); q.lineTo(w * 0.95, h * 0.02); q.stroke();
     }), scaleU(it, it.value) * W, y - th * 0.3);
-    const fig = paintFigures(it.figure, H * 0.05, 'black');
-    lay(fig, x1 + H * 0.045, y);
+    const fig = paintFigures(it.figure, H * FIGURE.size, 'black');
+    lay(fig, x1 + FIGURE.gap * W, y);
   } else if (it.kind === 'star') {
     const r = (it.size * H) / 2;
     lay(paintShape(`star ${Math.round(r)} ${it.isFilled}`, r * 2, r * 2, tip * 0.8, it.ink, (q, w, h) => {
