@@ -83,22 +83,37 @@ export function createAudio(): GameAudio {
   const kept = loadKept();
   let music: Music | null = null;
   const applyScreen = () => { if (!music || !started) return; if (shown.is === 'result') resultMoment(started.ctx, started.buses.panel, music, shown.won, shown.stars); else music.menu(shown.is === 'chapter'); };
-  let started: { ctx: AudioContext; buses: Buses; master: GainNode; duck: GainNode; dull: BiquadFilterNode } | null = null;
+  type Made = { ctx: AudioContext; buses: Buses; master: GainNode; duck: GainNode; dull: BiquadFilterNode };
+  let started: Made | null = null;
   const setMaster = () => { if (started) started.master.gain.setTargetAtTime(kept.isMuted ? 0 : kept.volume, started.ctx.currentTime, 0.05); };
   const keep = () => { try { localStorage.setItem(KEPT, JSON.stringify(kept)); } catch { /* not kept in this browser */ } };
-  const start = () => {
-    if (!started) {
+  /** The context and its buses made, the clips loading: nothing played until the audio is started (`started`). */
+  let made: Made | null = null;
+  const make = (): Made => {
+    if (!made) {
       const ctx = new AudioContext({ latencyHint: 'interactive' });
-      started = { ctx, ...makeBuses(ctx) }; setMaster();
+      made = { ctx, ...makeBuses(ctx) };
       void loadClips(ctx, CLIPS);
       void loadClips(ctx, VOICE_URLS);
-      radioSet = new RadioSet(ctx, started.buses.radio);
+    }
+    return made;
+  };
+  /** The audio started (a press or a key: browsers allow sound only then). */
+  const start = () => {
+    const now = started ?? make(), ctx = now.ctx;
+    if (!started) {
+      started = now; setMaster();
+      radioSet = new RadioSet(ctx, now.buses.radio);
       // The music keeps time on its own clock, also on screens with no frames (the chapter's).
-      music = new Music(ctx, started.buses.music); applyScreen();
+      music = new Music(ctx, now.buses.music); applyScreen();
       setInterval(() => { if (ctx.state === 'running') music?.tick(); }, 100);
     }
-    if (started.ctx.state === 'suspended') void started.ctx.resume();
+    if (ctx.state === 'suspended') void ctx.resume();
   };
+  // (The context made at once, behind the loading screen: the page's first AudioContext takes 50-340 ms of the main
+  // thread to make (headless Chrome on the 3070), and made at the first press, it held that frame 220-260 ms
+  // (smoke:owner, 2026-12-12). Nothing plays on it before the press starts it.)
+  make();
   // For the headless checks only: what was played, and the context and buses once started (the mix recordings).
   (window as { __audio?: unknown }).__audio = { heard: heardLog, get started() { return started; } };
   // A press starts the audio, and the panels' presses click (src/audio/clicks.ts).
