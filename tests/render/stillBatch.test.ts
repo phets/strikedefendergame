@@ -71,3 +71,18 @@ test('a mesh in a far cell goes to a cell of its own; one gone from the scene be
   expect(batch.holds(gone)).toBe(false);
   expect(batch.cells()).toBe(2);
 });
+
+test('fills a cell in chunks: a full one kept as it is, the next meshes in a new one', () => {
+  // (A cell doubled without end was copied whole into new buffers in one frame: settledBatch.ts's 100 to 280 ms frames.)
+  const material = new THREE.MeshBasicNodeMaterial(), root = new THREE.Group(), batch = createStillBatch('test', material, { position: 3, normal: 3, aIn: 1 });
+  const big = Array.from({ length: 14 }, () => new THREE.Mesh(new THREE.SphereGeometry(1, 99, 99), material));
+  root.add(batch.group, ...big);
+  for (const m of big) batch.add(m);
+  for (let k = 0; k < 7; k++) batch.update();
+  expect(big.every(m => !m.visible)).toBe(true);
+  // (A chunk's indices, 3 × 131,072, hold six of these spheres (58,212 indices each): fourteen in three chunks.)
+  const per = big[0]!.geometry.getIndex()!.count, fit = Math.floor((3 * 131_072) / per), cells = cellsOf(batch.group);
+  expect(cells).toHaveLength(Math.ceil(14 / fit));
+  expect(cells.map(c => c.geometry.drawRange.count)).toEqual(cells.map((_, k) => Math.min(fit, 14 - k * fit) * per));
+  expect(batch.cells()).toBe(cells.length);
+});

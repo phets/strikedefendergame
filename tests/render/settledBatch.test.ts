@@ -116,6 +116,27 @@ describe('the settled piles\' batch', () => {
     expect(b.waiting()).toBe(0);
   });
 
+  it('fills a cell in chunks: a full one kept as it is, the next piles in a new one, the faces together', () => {
+    // (Doubling a cell without end copied its whole contents into new buffers: frames of 100 to 280 ms in EAST QUARTER.)
+    const b = createSettledBatch(T), big = () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 99, 99)); m.userData = { paint: paintOf(), isSettled: true }; return m; };
+    const piles = Array.from({ length: 30 }, big);
+    for (const m of piles) b.add(m, 'house', {});
+    for (let k = 0; k < 15; k++) b.update();
+    expect(b.count()).toBe(30);
+    // (A chunk's indices, 3 × 524,288, hold twenty-seven of these piles (58,212 indices each): thirty piles in two chunks,
+    // each chunk's three faces made together after the last's.)
+    const per = piles[0]!.geometry.getIndex()!.count, fit = Math.floor((3 * 524_288) / per), houses = b.group.children.filter(o => o.name === 'settled house') as THREE.Mesh[];
+    expect(houses).toHaveLength(Math.ceil(30 / fit));
+    expect(houses.map(h => h.geometry.drawRange.count)).toEqual(houses.map((_, k) => Math.min(fit, 30 - k * fit) * per));
+    expect(b.group.children.map(o => o.name)).toEqual(houses.flatMap(() => ['settled house', 'settled core', 'settled inside']));
+    // (A full chunk is no longer copied: piles added after it filled leave it as it was.)
+    const kept = houses[0]!.geometry.getAttribute('position');
+    const more = Array.from({ length: 2 }, big);
+    for (const m of more) b.add(m, 'house', {});
+    b.update();
+    expect((b.group.children.filter(o => o.name === 'settled house')[0] as THREE.Mesh).geometry.getAttribute('position')).toBe(kept);
+  });
+
   it("turns a mirrored pile's triangles back, so its faces face as they did", () => {
     // (One box mirrored in x: its first triangle's winding reversed in the batch, its corners where the mirror put them.)
     const b = createSettledBatch(T), a = pileAt(10, paintOf());
