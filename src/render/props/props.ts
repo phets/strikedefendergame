@@ -1,6 +1,9 @@
 /**
  * The farm, village, garden and border kits drawn where propPlan.ts and borderCourse.ts place them (in the strike video
- * game): each piece's whole and wrecked meshes one instanced draw each over the patch, set on the drawn ground. A prop
+ * game): each kit material's meshes, whole and wrecked, of every piece one batch (three's BatchedMesh: one draw's set-up,
+ * each piece's run of places a draw call in it) over the patch, set on the drawn ground. (One instanced draw a piece's
+ * mesh was some 55 draws, and as many again in the shadows, EAST QUARTER on the 3070, 2026-12-12: three's set-up of a
+ * draw some 18 µs of the frame's script each.) A prop
  * within a burst's reach shows its wreck from the burst's time (the READMEs' cheap damaged look, on the same
  * footprint); before it, its whole self, so a replay and a scrub draw the same. A kit that does not load leaves its props out, with a warning.
  *
@@ -16,8 +19,14 @@ import type { HeightFn } from '../types';
 /** A burst's reach for a prop: its radius times this, and this much more for the prop's own size, m. */
 const REACH = { share: 1.1, more: 1.5 } as const;
 
-/** One piece's draws: its whole and wrecked instanced meshes, and its props (their places and matrices). */
-interface Piece { whole: THREE.InstancedMesh[]; wrecked: THREE.InstancedMesh[]; places: PropPlace[]; matrices: THREE.Matrix4[] }
+/** A piece's mesh in its batch: the batch, and its instance there a place of the piece's. */
+interface Draw { batch: THREE.BatchedMesh; ids: number[] }
+
+/** One piece's draws: its whole and wrecked meshes' instances, and its props (their places and matrices). */
+interface Piece { whole: Draw[]; wrecked: Draw[]; places: PropPlace[]; matrices: THREE.Matrix4[] }
+
+/** A mesh of a piece to batch: its geometry (its place in the piece baked in), its material, and its places. */
+interface Part { geometry: THREE.BufferGeometry; material: THREE.Material; matrices: readonly THREE.Matrix4[]; isShown: boolean; into: Draw[] }
 
 /** The props' layer: its group, `update` (each frame: the battle's landed bursts and its time) and how many stand
  * wrecked. */
@@ -33,7 +42,7 @@ export function createProps(places: readonly PropPlace[], kits: Readonly<Record<
     const mine = places.filter(p => p.kit === kit);
     if (!mine.length) return;
     try {
-      const g = await createGltfLoader().loadAsync(kits[kit]);
+      const g = await createGltfLoader().loadAsync(kits[kit]), parts: Part[] = [];
       for (const name of new Set(mine.map(p => p.piece))) {
         // (A piece's `_lod1` where its kit has one, the garden kit's: from the closest zoom, 150 m, it is all that reads.)
         // (Its card, the far level, when the page asks for the far levels: farForced.ts.)
@@ -41,11 +50,12 @@ export function createProps(places: readonly PropPlace[], kits: Readonly<Record<
         const whole = card ?? g.scene.getObjectByName(`${name}_lod1`) ?? g.scene.getObjectByName(name), wreck = (FAR_FORCED.has('props') ? g.scene.getObjectByName(`${name}_wrecked_card`) : undefined) ?? g.scene.getObjectByName(`${name}_wrecked`);
         if (!whole) { console.warn(`props: ${kit}_kit has no ${name}`); continue; }
         const at = mine.filter(p => p.piece === name), matrices = at.map(p => placeOf(p, groundAt));
-        const piece: Piece = { whole: drawsOf(whole, matrices), wrecked: wreck ? drawsOf(wreck, matrices) : [], places: at, matrices };
-        for (const m of [...piece.whole, ...piece.wrecked]) group.add(m);
-        for (const m of piece.wrecked) m.count = 0;
+        const piece: Piece = { whole: [], wrecked: [], places: at, matrices };
+        partsOf(whole, matrices, true, piece.whole, parts);
+        if (wreck) partsOf(wreck, matrices, false, piece.wrecked, parts);
         pieces.set(name, piece);
       }
+      for (const b of batchesOf(parts)) group.add(b);
     } catch (e) { console.warn(`props: the ${kit} kit did not load, its props left out: ${String(e)}`); }
   })).then(() => { shown = ''; });
   return {
@@ -74,14 +84,13 @@ export function createProps(places: readonly PropPlace[], kits: Readonly<Record<
         return false;
       };
       for (const piece of pieces.values()) {
-        let w = 0, k = 0;
+        let w = 0;
         piece.places.forEach((p, i) => {
-          const hit = isHit(p.x, p.y);
-          const m = piece.matrices[i]!;
-          if (hit && piece.wrecked.length) { for (const d of piece.wrecked) d.setMatrixAt(w, m); w++; } else { for (const d of piece.whole) d.setMatrixAt(k, m); k++; }
+          const isWreck = piece.wrecked.length > 0 && isHit(p.x, p.y);
+          for (const d of piece.whole) d.batch.setVisibleAt(d.ids[i]!, !isWreck);
+          for (const d of piece.wrecked) d.batch.setVisibleAt(d.ids[i]!, isWreck);
+          if (isWreck) w++;
         });
-        for (const d of piece.whole) { d.count = k; d.instanceMatrix.needsUpdate = true; }
-        for (const d of piece.wrecked) { d.count = w; d.instanceMatrix.needsUpdate = true; }
         wreckedCount += w;
       }
     },
@@ -93,20 +102,38 @@ function placeOf(p: PropPlace, groundAt: HeightFn): THREE.Matrix4 {
   return new THREE.Matrix4().compose(new THREE.Vector3(p.x, groundAt(p.x, p.y), -p.y), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.turn), new THREE.Vector3(1, 1, 1));
 }
 
-/** Node `node`'s meshes as instanced draws of `matrices.length` (their own place in the node baked in). */
-function drawsOf(node: THREE.Object3D, matrices: readonly THREE.Matrix4[]): THREE.InstancedMesh[] {
-  const out: THREE.InstancedMesh[] = [];
+/** Node `node`'s meshes put in `parts` at `matrices` (their own place in the node baked in), each one's draw in `into`. */
+function partsOf(node: THREE.Object3D, matrices: readonly THREE.Matrix4[], isShown: boolean, into: Draw[], parts: Part[]): void {
   node.updateMatrixWorld(true);
   const inverse = new THREE.Matrix4().copy(node.matrixWorld).invert();
   node.traverse(o => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    const geometry = m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld));
-    const d = new THREE.InstancedMesh(geometry, m.material, matrices.length);
-    matrices.forEach((mx, i) => d.setMatrixAt(i, mx));
-    d.castShadow = d.receiveShadow = true;
-    d.computeBoundingSphere();
-    out.push(d);
+    parts.push({ geometry: m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld)), material: m.material as THREE.Material, matrices, isShown, into });
   });
-  return out;
+}
+
+/** `parts` in batches, one a material and attribute set (a batch's geometries share them): each part's geometry added
+ * once and its places in a run of instances, so a run standing whole is one draw call. Culled and sorted as a whole,
+ * as the instanced draws were: so a batch's draws are worked out again only when a prop is wrecked or stands again. */
+function batchesOf(parts: readonly Part[]): THREE.BatchedMesh[] {
+  const kinds = new Map<string, Part[]>();
+  for (const part of parts) {
+    const g = part.geometry, attrs = Object.entries(g.attributes).map(([n, a]) => `${n}:${a.itemSize}:${a.array.constructor.name}:${a.normalized}`).sort().join(',');
+    const key = `${part.material.uuid}|${g.index ? 'i' : '-'}|${attrs}`;
+    (kinds.get(key) ?? kinds.set(key, []).get(key)!).push(part);
+  }
+  return [...kinds.values()].map(same => {
+    const vertices = same.reduce((n, p) => n + p.geometry.getAttribute('position').count, 0), indices = same.reduce((n, p) => n + (p.geometry.index?.count ?? 0), 0);
+    const batch = new THREE.BatchedMesh(same.reduce((n, p) => n + p.matrices.length, 0), vertices, indices, same[0]!.material);
+    batch.perObjectFrustumCulled = false;
+    batch.sortObjects = false;
+    batch.castShadow = batch.receiveShadow = true;
+    for (const part of same) {
+      const geometry = batch.addGeometry(part.geometry), ids = part.matrices.map(mx => { const id = batch.addInstance(geometry); batch.setMatrixAt(id, mx); batch.setVisibleAt(id, part.isShown); return id; });
+      part.into.push({ batch, ids });
+    }
+    batch.computeBoundingSphere();
+    return batch;
+  });
 }
