@@ -84,7 +84,7 @@ export interface StrikeHook {
    * in the air, our teams placed, and the bursts so far. */
   census(): { vehicles: number; wrecks: number; onRoads: number; aircraft: number; teams: number; bursts: number };
   /** For the front's pictures (tools/frontShots.mjs): the front mission's report now (src/game/frontReport.ts: the
-   * two lines' counts, the give-ups by side, each stretch, every tank, the columns' cues, the act); null in a battle
+   * two lines' counts, each stretch, every tank, the columns' cues, the act); null in a battle
    * without a front. */
   front(): FrontReport | null;
   /** The first running vehicle under forest (src/rules/cover.ts): where it is, or null (the cover's pictures). */

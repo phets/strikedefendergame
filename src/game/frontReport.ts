@@ -14,15 +14,14 @@ import { frameOf, pointOf } from '../rules/frontFrame';
 interface XY { x: number; y: number }
 
 /** One tank of the two lines in the report: whose, where, its hit points, its stretch, whether it drives, whether it
- * is still on its road, and whether it gave up (the white cloth) rather than being knocked out. */
-interface ReportTank { id: string; side: 'ours' | 'theirs'; x: number; y: number; hp: number; stretch: number; isMoving: boolean; isOnRoad: boolean; gaveUp: boolean }
+ * is still on its road. */
+interface ReportTank { id: string; side: 'ours' | 'theirs'; x: number; y: number; hp: number; stretch: number; isMoving: boolean; isOnRoad: boolean }
 
-/** The front's report: our tanks and the enemy's line tanks still running, the vehicles that gave up so far (all,
- * and by side), the enemy's vehicles still on their road, the middle of our line, each stretch (its line in m along
+/** The front's report: our tanks and the enemy's line tanks still running, the enemy's vehicles still on their road, the middle of our line, each stretch (its line in m along
  * the front, its middle, the enemy's middle, its flow), every tank of the two lines, each arriving column's cue and
  * the act played (from 0, a mission in acts). `onRoad` counts the enemy's only; our tanks on their road are in `tanks`. */
 export interface FrontReport {
-  ours: number; theirs: number; gaveUp: number; gaveUpBy: { ours: number; theirs: number }; onRoad: number; mid: XY;
+  ours: number; theirs: number; onRoad: number; mid: XY;
   /** How many stretches the front has (also while a meeting's line has not formed and `stretches` is empty). */
   stretchCount: number;
   stretches: { line: number; mid: XY; ahead?: XY; flow: number }[];
@@ -40,14 +39,12 @@ export function frontReportOf(s: Battle): FrontReport | null {
   if (!front || !view || !f) return null;
   // (A meeting before its line forms has no stretch: the strip's middle then.)
   const mid = view.stretches[Math.floor(view.stretches.length / 2)]?.mid ?? pointOf(f, frameOf(f).length / 2, 0);
-  const given = new Set(front.gaveUp.map(g => g.id)), oursGiven = front.gaveUp.filter(g => g.ours).length;
   const tanks: ReportTank[] = [
-    ...front.ours.filter(q => q.along === undefined || q.along >= 0).map(q => ({ id: q.id, side: 'ours' as const, x: q.x, y: q.y, hp: q.hp, stretch: q.stretch, isMoving: q.isMoving, isOnRoad: q.along !== undefined, gaveUp: given.has(q.id) })),
-    ...s.vehicles.filter(v => v.stretch !== undefined && v.at).map(v => ({ id: v.id, side: 'theirs' as const, x: v.at!.x, y: v.at!.y, hp: v.hp, stretch: v.stretch!, isMoving: !!v.isMoving, isOnRoad: false, gaveUp: given.has(v.id) })),
+    ...front.ours.filter(q => q.along === undefined || q.along >= 0).map(q => ({ id: q.id, side: 'ours' as const, x: q.x, y: q.y, hp: q.hp, stretch: q.stretch, isMoving: q.isMoving, isOnRoad: q.along !== undefined })),
+    ...s.vehicles.filter(v => v.stretch !== undefined && v.at).map(v => ({ id: v.id, side: 'theirs' as const, x: v.at!.x, y: v.at!.y, hp: v.hp, stretch: v.stretch!, isMoving: !!v.isMoving, isOnRoad: false })),
   ];
   return {
-    tanks, gaveUp: front.gaveUp.length, gaveUpBy: { ours: oursGiven, theirs: front.gaveUp.length - oursGiven },
-    onRoad: s.vehicles.filter(v => v.hp > 0 && v.along > 0 && !v.at).length, ours: front.ours.filter(q => q.hp > 0).length,
+    tanks, onRoad: s.vehicles.filter(v => v.hp > 0 && v.along > 0 && !v.at).length, ours: front.ours.filter(q => q.hp > 0).length,
     theirs: s.vehicles.filter(v => v.hp > 0 && v.stretch !== undefined).length, mid,
     stretchCount: f.stretches,
     stretches: view.stretches.map((q, k) => ({ line: front.line[k]!, mid: q.mid, ...(q.ahead ? { ahead: q.ahead } : {}), flow: q.flow })),

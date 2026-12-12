@@ -58,7 +58,7 @@ function groundSample(layer: MarkLayer, at: XY, ours: string): void {
   mountColumnCues(layer, [
     { kind: 'pincer', from: to(-120, -520), heading: 0, to: to(60, -230), stretch: 0, move: 'a' },
     { kind: 'pincer', from: to(130, -540), heading: 0, to: to(250, -250), stretch: 1, move: 'a' },
-    { kind: 'counter', from: to(430, -540), heading: -0.2, to: to(520, -230), stretch: 2, cut: [to(430, -200), to(610, -200)] },
+    { kind: 'counter', from: to(430, -540), heading: -0.2, to: to(520, -230), stretch: 2 },
   ]);
   layBand(layer, bandShapeOf(Array.from({ length: 16 }, (_, k) => to(-700 + k * 14, 180 + 40 * Math.sin(k / 5)))));
 }

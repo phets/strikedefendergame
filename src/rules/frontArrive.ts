@@ -10,9 +10,9 @@
  *   its move has chosen (while another is open), so one move feeds different stretches.
  * - **The counter-attack column** (A4; a mission's wave `counter`, src/rules/state.ts isCounter) chooses the shoulder
  *   of our bulge: of our stretches, the one that stands furthest past a neighbour's line, `shape.flank` m or more,
- *   and that neighbour is the shoulder; it joins the enemy's line there, and what it then does to the bulge
- *   is src/rules/front.ts cutBulges. With no such bulge it keeps looking while it drives, and where it must leave
- *   its road it joins as any column.
+ *   and that neighbour is the shoulder; it joins the enemy's line there and fights as any column (the shoulder
+ *   pushed back leaves the bulge exposed to fire from the side, src/rules/front.ts). With no such bulge it keeps
+ *   looking while it drives, and where it must leave its road it joins as any column.
  * - **A flank column** (a mission's wave `flank` on a front with an open flank, src/rules/frontFlank.ts) has no
  *   choice to make: it is bound for the end of our line on the open side from the moment it is on the map, leaves
  *   its road where that passes nearest it (within `join.choose` m), and each of its tanks takes a place beyond the
@@ -295,19 +295,17 @@ export function turnOf(s: Battle, wave: number): XY | null {
  * a column sent alone; `pincer`: one of a move's), its lead vehicle's place and heading on its road (rad, clockwise
  * from north), where it turns to (`to`: the middle of the enemy's line of the stretch it has chosen), that stretch,
  * and a pincer's move (`move`: the same on every column of one move). A counter-attack column's, while the bulge it
- * drives at is its aim (`counter`, until it reaches the shoulder): `to` is its aim, the corner where the bulge's base meets the shoulder it joins,
- * and `cut` the base it would cut, from the bulge's other corner to that one. */
-interface ColumnCue { kind: 'join' | 'pincer' | 'counter'; from: XY; heading: number; to: XY; stretch: number; move?: string; cut?: readonly [XY, XY] }
+ * drives at is its aim (`counter`, while it is on its road): `to` is its aim, the corner where the bulge's side meets
+ * the shoulder it joins. */
+interface ColumnCue { kind: 'join' | 'pincer' | 'counter'; from: XY; heading: number; to: XY; stretch: number; move?: string }
 
-/** The base of the bulge the counter-attack column `key` drives at, from its far corner to the corner at the column's
- * shoulder (each where the bulge's side meets our line beside it; the far side's at the shoulder's depth where the
- * strip ends); null for any other column. */
-function cutOf(s: Battle, key: string): [XY, XY] | null {
+/** Where the counter-attack column `key` aims: the corner where the side of the bulge it drives at meets our line on
+ * its shoulder; null for any other column. */
+function aimOf(s: Battle, key: string): XY | null {
   const f = s.cfg.front, front = s.front, bulge = front?.counters?.[key], shoulder = front?.joins[key];
   if (!f || !front || bulge === undefined || shoulder === undefined) return null;
-  const near = front.line[shoulder]!, other = 2 * bulge - shoulder, far = other >= 0 && other < f.stretches ? Math.min(front.line[other]!, front.line[bulge]!) : near;
-  const left = leftOf(f, bulge), right = left + f.width;
-  return [pointOf(f, far, shoulder < bulge ? right : left), pointOf(f, near, shoulder < bulge ? left : right)];
+  const left = leftOf(f, bulge);
+  return pointOf(f, front.line[shoulder]!, shoulder < bulge ? left : left + f.width);
 }
 
 /** The cue of each enemy column still on its road that has chosen its stretch, in the waves' order (for the picture:
@@ -323,8 +321,8 @@ export function columnCuesOf(s: Battle): ColumnCue[] {
     const road = lead && s.routes[lead.route];
     if (!lead || !road || !to) continue;
     const p = placeAlong(road, lead.along), from = { x: p.x, y: p.y }, stretch = front.joins[key]!;
-    const cut = cutOf(s, key);
-    if (cut) out.push({ kind: 'counter', from, heading: p.heading, to: cut[1], stretch, cut });
+    const aim = aimOf(s, key);
+    if (aim) out.push({ kind: 'counter', from, heading: p.heading, to: aim, stretch });
     else out.push(isPincer(s, wave) ? { kind: 'pincer', from, heading: p.heading, to, stretch, move: `m${moveOf(s, wave)}` } : { kind: 'join', from, heading: p.heading, to, stretch });
   }
   return out;

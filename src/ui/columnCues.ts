@@ -27,9 +27,9 @@ import { thrown } from './thrownKit';
 
 /** A column's cue as the marks read it: its kind, its lead's place and heading on its road (rad, clockwise from
  * north), where its arrow ends (`to`: a join's or a pincer's the middle of the enemy's line of the stretch it feeds; a
- * counter's its aim, at the base of our bulge), that stretch, a pincer's move (`move`: the same for the columns of
- * one move), and a counter's bulge base, its two shoulders (`cut`). */
-export interface ColumnCue { kind: 'join' | 'pincer' | 'counter'; from: XY; heading: number; to: XY; stretch: number; move?: string; cut?: readonly [XY, XY] }
+ * counter's its aim, the corner where our bulge meets the shoulder it drives at), that stretch, and a pincer's move
+ * (`move`: the same for the columns of one move). */
+export interface ColumnCue { kind: 'join' | 'pincer' | 'counter'; from: XY; heading: number; to: XY; stretch: number; move?: string }
 
 /** The arrows' sizes: dashes and gaps, m; how far along its road a curve runs on before it bends (a share of the
  * way); the arrowhead's half-width and length, m; points a curve; pincers' least distance apart, m, and the gap
@@ -84,9 +84,8 @@ export function cuePathsOf(cues: readonly ColumnCue[]): CuePath[] {
 }
 
 /** The counter's broad arrow: its width, its head's half-width and length, m; its edges' width, px, and its fill's
- * strength (light: the tanks, bullseyes and our line under it stay readable) and its head's; the cut's dashes and
- * gaps, m. */
-const HOT = { broad: 34, broadHead: 46, broadLong: 70, px: 4.5, fill: 0.16, head: 0.7, cutDash: 18, cutGap: 12 } as const;
+ * strength (light: the tanks, bullseyes and our line under it stay readable) and its head's. */
+const HOT = { broad: 34, broadHead: 46, broadLong: 70, px: 4.5, fill: 0.16, head: 0.7 } as const;
 
 /** Each column's cue on `layer`'s ground. */
 export function mountColumnCues(layer: MarkLayer, cues: readonly ColumnCue[]): void {
@@ -136,8 +135,8 @@ function drawArrow(layer: MarkLayer, { pts, breaks }: CuePath, isPincer: boolean
 }
 
 /** A counter-attack's broad arrow: two edges a broad arrow's width apart, the shaft's tail open, a light fill between;
- * the head a filled triangle at its aim; the bulge's base struck through, dashed (not mistaken for our line). */
-function drawCounter(layer: MarkLayer, { pts, cue }: CuePath): void {
+ * the head a filled triangle at its aim. */
+function drawCounter(layer: MarkLayer, { pts }: CuePath): void {
   const { e, r } = endOf(pts), side = (p: Pt, k: number, w: number): Pt => ({ x: p.x - k * r.y * w, y: p.y + k * r.x * w });
   const ink = { ...thrown(GEL_THEIRS_INK, 1, HOT.px), whole: true };
   const shaft = pts.slice(0, -Math.ceil(CUE.steps * 0.08));
@@ -151,5 +150,4 @@ function drawCounter(layer: MarkLayer, { pts, cue }: CuePath): void {
   const back = { x: e.x - r.x * HOT.broadLong, y: e.y - r.y * HOT.broadLong }, head = [side(back, 1, HOT.broadHead), e, side(back, -1, HOT.broadHead)];
   layer.ground.fill(head, { rgb: GEL_THEIRS_INK, alpha: HOT.head, whole: true, keep: true });
   layer.ground.polyline([...head, head[0]!], ink);
-  if (cue.cut) for (const run of runsOf([cue.cut[0], ...Array.from({ length: 40 }, (_, k) => ({ x: cue.cut![0].x + ((cue.cut![1].x - cue.cut![0].x) * (k + 1)) / 40, y: cue.cut![0].y + ((cue.cut![1].y - cue.cut![0].y) * (k + 1)) / 40 }))], [], HOT.cutDash, HOT.cutGap)) layer.ground.polyline(run, ink);
 }

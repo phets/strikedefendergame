@@ -21,9 +21,9 @@ describe('a column’s cue by its kind', () => {
     for (const path of cuePathsOf(cues)) expect(path.pts[path.pts.length - 1]).toEqual(ahead(path.cue.stretch));
   });
 
-  it('a counter-attack’s arrow ends at its aim, the base of our bulge', () => {
-    const aim = { x: 150, y: -120 }, cut = [{ x: -150, y: -120 }, aim] as const;
-    const [path] = cuePathsOf([{ kind: 'counter', from: { x: 900, y: 1200 }, heading: SOUTH, to: aim, stretch: 2, cut }]);
+  it('a counter-attack’s arrow ends at its aim, the corner of our bulge', () => {
+    const aim = { x: 150, y: -120 };
+    const [path] = cuePathsOf([{ kind: 'counter', from: { x: 900, y: 1200 }, heading: SOUTH, to: aim, stretch: 2 }]);
     expect(path!.pts[path!.pts.length - 1]).toEqual(aim);
   });
 });
