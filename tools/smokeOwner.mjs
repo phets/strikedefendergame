@@ -72,7 +72,16 @@ const watchPage = page => page.addInitScript(() => {
     if (!isOn) { isOn = !!w.__table?.ready && !!document.querySelector('[data-smoke="chapter"]'); last = now; requestAnimationFrame(tick); return; }
     const l = document.getElementById('loading');
     if (l && l.getClientRects().length && getComputedStyle(l).visibility !== 'hidden' && Number(getComputedStyle(l).opacity) > 0) o.sawLoading = true;
-    if (!w.__strike) { o.gaps.push(now - last); if (now - last > 25) { o.late.push(Math.round(now - last)); o.where = o.where ?? []; o.where.push(`${Math.round(now - last)} ms on ${document.querySelector('[data-smoke]:not([style*="none"])')?.getAttribute('data-smoke') ?? '?'} table ${w.__table?.view ?? '-'} world ${w.__table?.model?.().shown ?? '-'}`); } }
+    if (!w.__strike) {
+      const gap = now - last, on = `${document.querySelector('[data-smoke]:not([style*="none"])')?.getAttribute('data-smoke') ?? '?'} table ${w.__table?.view ?? '-'} world ${w.__table?.model?.().shown ?? '-'}`;
+      o.gaps.push(gap);
+      if (gap > 25) { o.late.push(Math.round(gap)); o.where = o.where ?? []; o.where.push(`${Math.round(gap)} ms on ${on}`); }
+      // (Every frame by where it was drawn, and those over the 16.6 ms budget by how far over (SMOKE_WHERE): the p99 is
+      // set by the many frames a little over it, which the late list above does not show.)
+      const b = (o.buckets ??= {})[on] ??= { frames: 0, over: 0, '16.6-25': 0, '25-50': 0, '50-100': 0, '100+': 0, worst: 0 };
+      b.frames++;
+      if (gap > 16.6) { b.over++; b[gap <= 25 ? '16.6-25' : gap <= 50 ? '25-50' : gap <= 100 ? '50-100' : '100+']++; b.worst = Math.max(b.worst, Math.round(gap)); }
+    }
     last = now;
     requestAnimationFrame(tick);
   };
@@ -237,6 +246,12 @@ try {
   // machine the other sessions share).
   const gaps = [...watched.gaps].sort((a, b) => a - b), p99 = gaps.length ? gaps[Math.floor(0.99 * (gaps.length - 1))] : 0;
   if (process.env.SMOKE_WHERE) console.log('smoke:owner late frames', JSON.stringify((await page.evaluate(() => window.__smokeOwner.where ?? [])).sort((x, y) => parseInt(y) - parseInt(x)).slice(0, 12)));
+  if (process.env.SMOKE_WHERE) {
+    // (The frames over 16.6 ms by where they were drawn, most first: how many, and how far over.)
+    const buckets = Object.entries(await page.evaluate(() => window.__smokeOwner.buckets ?? {})).sort(([, x], [, y]) => y.over - x.over);
+    console.log('smoke:owner frames over 16.6 ms by where:');
+    for (const [on, b] of buckets) console.log(`  ${on}: ${b.over} of ${b.frames} over (16.6-25 ${b['16.6-25']}, 25-50 ${b['25-50']}, 50-100 ${b['50-100']}, 100+ ${b['100+']}), worst ${b.worst} ms`);
+  }
   steps.push(`off the battle: ${gaps.length} frames, p99 ${p99.toFixed(1)} ms (target 16.6), latest ${late} ms`);
   offBattle = { frames: gaps.length, p99: +p99.toFixed(1), latest: late, over25: watched.late.length };
 } catch (e) {

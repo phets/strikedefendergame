@@ -78,6 +78,20 @@ function starPath(g: CanvasRenderingContext2D, x: number, y: number, r: number):
 }
 
 /** The mission slide for `i` (see the module's notes). */
+/** The map's borders last laid as a felt tip lays them (feltOn: about 0.5 s of the main thread on the 3070), kept for
+ * the page with what they were drawn from: the slide is painted anew on each trip back to the table (its writing,
+ * its stars, behind the result), its borders only when the map is another (smoke:owner's off-battle frames,
+ * 2026-12-12: a 750 ms frame each trip back). One kept, the size of the map's part of the slide. */
+let feltKept: { key: string; lines: HTMLCanvasElement } | null = null;
+
+/** What the borders are drawn from, as a key: the areas' grid `ids` (hashed, FNV-1a) and the map's place, cell and
+ * tip on the slide (`nums`). */
+function feltKeyOf(ids: Int16Array, nums: readonly number[]): string {
+  let h = 0x811c9dc5;
+  for (let k = 0; k < ids.length; k++) { h ^= ids[k]! & 0xffff; h = Math.imul(h, 0x01000193); }
+  return `${ids.length}:${h >>> 0}:${nums.join(',')}`;
+}
+
 export function paintMissionSlide(i: SlideInput): MissionSlide {
   const s = newSlide(), R = SHEET_RECT, rnd = seeded(31), n = SLIDE_PX;
   sheetBody(s, R.x, R.y, R.w, R.h, 29);
@@ -98,8 +112,10 @@ export function paintMissionSlide(i: SlideInput): MissionSlide {
   // (The map's corners either way round: its v runs up the slide where the light is thrown so.)
   const tip = Math.max(11, cw * 2.4), xs = [px0, px0 + (gw + 1) * cw], ys = [py0, py0 + (gh + 1) * ch];
   const bx = Math.max(0, Math.floor(Math.min(...xs) - tip * 2)), by = Math.max(0, Math.floor(Math.min(...ys) - tip * 2));
-  const lines = canvasOf(Math.max(1, Math.min(n, Math.ceil(Math.max(...xs) + tip * 2)) - bx), Math.max(1, Math.min(n, Math.ceil(Math.max(...ys) + tip * 2)) - by)), lg = lines.getContext('2d')!;
-  lg.fillStyle = '#fff'; lg.fillRect(0, 0, lines.width, lines.height); lg.globalCompositeOperation = 'multiply';
+  // (The felted borders made before for this same map used again: feltKept.)
+  const key = feltKeyOf(ids, [gw, gh, px0, py0, cw, ch, tip]), kept = feltKept?.key === key ? feltKept.lines : null;
+  const lines = kept ?? canvasOf(Math.max(1, Math.min(n, Math.ceil(Math.max(...xs) + tip * 2)) - bx), Math.max(1, Math.min(n, Math.ceil(Math.max(...ys) + tip * 2)) - by)), lg = lines.getContext('2d')!;
+  if (!kept) { lg.fillStyle = '#fff'; lg.fillRect(0, 0, lines.width, lines.height); lg.globalCompositeOperation = 'multiply'; }
   g2.save(); g2.globalCompositeOperation = 'multiply';
   // (A felt tip's line, some 4 px on the slide whatever the grid's cell.)
   for (let j = 0; j < gh; j++) for (let c = 0; c < gw; c++) {
@@ -108,11 +124,11 @@ export function paintMissionSlide(i: SlideInput): MissionSlide {
     const x = px0 + (c + 1) * cw + (rnd() - 0.5) * 0.8, y = py0 + (j + 1) * ch + (rnd() - 0.5) * 0.8;
     // (The pen's pressure: a slow swell along the line.)
     const p = 0.74 + 0.26 * (0.5 + 0.5 * Math.sin(c * 0.071 + j * 0.053) * Math.sin(c * 0.023 - j * 0.031 + 1.3));
-    lg.fillStyle = `rgba(3,3,4,${0.96 * p})`; lg.beginPath(); lg.arc(x - bx, y - by, tip * 0.6, 0, Math.PI * 2); lg.fill();
+    if (!kept) { lg.fillStyle = `rgba(3,3,4,${0.96 * p})`; lg.beginPath(); lg.arc(x - bx, y - by, tip * 0.6, 0, Math.PI * 2); lg.fill(); }
     g2.fillStyle = 'rgba(2,2,3,1)'; g2.beginPath(); g2.arc(x, y, tip * 1.6, 0, Math.PI * 2); g2.fill();
   }
   g2.restore();
-  feltOn(lines, 'white', tip * 1.2);
+  if (!kept) { feltOn(lines, 'white', tip * 1.2); feltKept = { key, lines }; }
   g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(lines, bx, by); g.restore();
   // The writing: each mission's number circled, its name, its stars' outlines; a locked one faint, crossed through.
   const labels: [number, number][] = [];
