@@ -37,6 +37,26 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-12): the aim in black on its cutout of film (`?aim=black`)
+
+The owner, 2026-12-12: "I want to try the aiming symbology to be black, it isn't visible enough as it stands. I would
+also like the symbology to be drawn on a little acetate cutout, so that it filters out a little more projector light and
+has a visible edge like the slides in the intro." Behind a switch to compare: `?aim=black`; green stays the default.
+
+- **Black ink** (src/render/marks/projector.ts `AIM_BLACK`, `AIM_BLACK_INK`, `AIM_BLACK_IDLE`; the console style's
+  `AIM`): every aiming mark (the call's lane, its rings and dots, the cursor's ring, a guided weapon's target and launch,
+  a hovering aircraft's reach) in a black felt tip, subtractive as all ground ink is. The HUD chip's arc stays green
+  (on dark glass). The hovering reach reads `call.rgb` now (it read the chip's arc: the same colour in green).
+- **The cutout** (markNode.ts in drawShape and drawTile, projector.ts `FILM`, `filmOver`): a ground shape in a film ink
+  (`FILM_INKS`, flag 128 in its texel) lies on a piece of film cut by hand `FILM.marginPx` round its ink, the cut running
+  a little in and out along a stroke (by its length along its polyline: one piece with its mark, moving with it); the
+  cutouts of a mark's shapes joined by a smooth minimum (a lane's edge of dots and dashes cut a beaded edge otherwise).
+  Under it the light is dimmed to `FILM.pass`; its cut is a thin dark line with the lens's colour fringes (red out, blue
+  in, as the intro's slides) and a thin bright line just outside. No texture: the samplers are unchanged. The binning
+  reaches `FILM.reachPx` further for a film shape.
+- **Shots:** `node tools/aimShots.mjs <out> [query]` (geisa-south from the case, the LIGHT battery's aim and the HOG's
+  strafe held over the lead column, 2x crops; the frame gaps with the strafe held).
+
 ## Current state (2026-12-12): the hit on the shelf
 
 The owner, on the hit vignette: "Move to the shelf". The small picture of the aircraft being hit beside the "!" is gone

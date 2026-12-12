@@ -176,7 +176,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       if (drop && fieldOn > 0) view.marks.setField((table.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)), Math.max(0, drop.glide - weapon().scatter));
       heldMarks(view.marks, context, heldOf(battle, table, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       // A hovering aircraft's reach for its next call without a new pass (src/ui/hoverReach.ts).
-      mountHoverReach(view.marks, battle, asset(), weapon(), marksNow().chip.arc);
+      mountHoverReach(view.marks, battle, asset(), weapon(), marksNow().call.rgb);
       const threat = aim ? signThreatOf(aim, battle, table) : null;
       sign.draw(view.marks, context, threat, inks, now);
       // The aircraft being hit: the picked one shakes in its cut-out on the shelf, harder for a worse forecast (its tier

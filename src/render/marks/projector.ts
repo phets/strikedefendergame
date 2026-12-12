@@ -24,7 +24,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, clamp, float, length, log2, max, min, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, clamp, float, length, log2, max, min, mix, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { SHEET, acetateSheet, mipsOf } from './acetate';
 import { paintGrain } from './feltTip';
 
@@ -64,6 +64,34 @@ export const GEL_OURS_INK = GEL.ours.map(c => Math.round(c * 255)).join(',');
  * it darkens a pale field to a clear green, and stays a clear hue from the side hit's grass green (src/ui/bullseyePlate.ts)
  * and from our blue. */
 export const GEL_AIM_INK = GEL.aim.map(c => Math.round(c * 255)).join(',');
+/** The aiming symbology in black on its own cutouts of film (the owner, 2026-12-12: "I want to try the aiming symbology
+ * to be black, it isn't visible enough as it stands. I would also like the symbology to be drawn on a little acetate
+ * cutout, so that it filters out a little more projector light and has a visible edge like the slides in the intro"):
+ * `?aim=black` to compare; the green (GEL_AIM_INK) until he decides. */
+export const AIM_BLACK = typeof location !== 'undefined' && new URLSearchParams(location.search).get('aim') === 'black';
+/** The black aim's inks, "r,g,b": a black felt tip, and its idle grey (the cursor's ring while the unit is not ready). */
+export const AIM_BLACK_INK = '16,16,18', AIM_BLACK_IDLE = '64,64,66';
+/** The inks whose ground marks lie on a cutout of film (markNode.ts filmOver): the black aim's, where it is chosen. */
+export const FILM_INKS: ReadonlySet<string> = new Set(AIM_BLACK ? [AIM_BLACK_INK, AIM_BLACK_IDLE] : []);
+/** A cutout of film under a mark: its margin round the ink, px, and how far its hand cut wanders from it (a share of
+ * the margin); the light it lets through, its cut edge's width, px, and darkness (the intro's slides' dark edge,
+ * PASS.dark of their clear), and the thin brighter line just outside (the light the edge bends out); how far past a
+ * shape's width the binning reaches for it, px; a scissors' cut's length along a stroke, px; how far apart two
+ * shapes' cutouts are still joined smoothly, px. */
+export const FILM = { marginPx: 8, wander: 0.2, cutPx: 46, joinPx: 9, pass: 0.8, edgePx: 1.7, edge: 0.55, rim: 0.05, reachPx: 12 } as const;
+
+/** `colour` under the film cut round a group of marks (FILM_INKS'): `d` px from the cut (less than 0 inside, the nearest
+ * cutout's), `parting` how far its red lands from its green across the cut, px (blue the other way: the intro's slides'
+ * colour fringes). The film dims the light under it a little; its cut edge is a thin dark line, coloured at its rims,
+ * with a thin bright one just outside. */
+export function filmOver(colour: THREE.Node<'vec3'>, d: F, parting: F): void {
+  const under = clamp(float(0.5).sub(d), 0, 1);
+  const edge = (at: F) => clamp(float(1).sub(abs(at).div(FILM.edgePx)), 0, 1);
+  const rim = (at: F) => clamp(float(1).sub(abs(at.sub(FILM.edgePx * 1.6)).div(FILM.edgePx)), 0, 1);
+  const dark = vec3(edge(d.sub(parting)), edge(d), edge(d.add(parting))).mul(FILM.edge);
+  const bright = vec3(rim(d.sub(parting)), rim(d), rim(d.add(parting))).mul(FILM.rim);
+  colour.mulAssign(vec3(1).sub(dark).mul(mix(float(1), float(FILM.pass), under)).mul(vec3(1).add(bright)));
+}
 
 /** A blank sheet's texel: lets the light through whole (red 0.8, times 1.25) and bends none (green, blue 0.5). */
 const CLEAR = [204, 128, 128, 255] as const;

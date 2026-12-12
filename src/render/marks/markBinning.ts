@@ -13,6 +13,7 @@ import * as THREE from 'three/webgpu';
 import type { HeightFn } from '../types';
 import { KIND, LIST_ROW, LIST_ROWS, SHAPE_ROW, SHAPE_ROWS, TILES, TILE_PX } from './markLayout';
 import type { MarkGpu, Shape } from './markTypes';
+import { FILM, FILM_INKS } from './projector';
 
 /** How far behind a roof the ground its pixels are binned by may lie, m. */
 const ROOF_REACH = 40;
@@ -47,7 +48,7 @@ export function binShapes(bins: Bins, shapes: readonly Shape[], camera: THREE.Pe
     if (s.space === 0) {
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, mpp = Math.max(0.05, v.set(cx, heightAt(cx, cy), -cy).distanceTo(camera.position) * metresPerPx);
       // (A roof's pixels find their tile by the ground behind them, along the ray: as far again as a tall house.)
-      const pad = ((s.ink.width ?? 0) / 2 + (s.ink.casing ?? 0) + 2 + (s.ink.glow ? (s.ink.width ?? 0) * 4 : 0) + (s.ink.thrown ? THROWN_REACH : 0)) * mpp * 3 + (s.ink.metres ?? 0) / 2 + (s.kind === KIND.roof ? ROOF_REACH : 0);
+      const pad = ((s.ink.width ?? 0) / 2 + (s.ink.casing ?? 0) + 2 + (s.ink.glow ? (s.ink.width ?? 0) * 4 : 0) + (s.ink.thrown ? THROWN_REACH : 0)) * mpp * 3 + (FILM_INKS.has(s.ink.rgb) ? FILM.reachPx * mpp * 1.3 : 0) + (s.ink.metres ?? 0) / 2 + (s.kind === KIND.roof ? ROOF_REACH : 0);
       cover(bins, k, 0, (x0 - pad - box.x0) / tile, (y0 - pad - box.y0) / tile, (x1 + pad - box.x0) / tile, (y1 + pad - box.y0) / tile, TILES, TILES);
     } else {
       const pad = (s.ink.width ?? 0) / 2 + (s.ink.casing ?? 0) + 2 + (s.ink.glow ? (s.ink.width ?? 0) * 4 : 0);
