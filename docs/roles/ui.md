@@ -37,6 +37,44 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-12): the black aim, round 4 (the owner's six notes, `?aim=black`)
+
+The owner's notes on the black aim (his pictures, 2026-12-12) and what answers each; green stays the default.
+
+- **Subtler film:** `FILM.pass` 0.88 (was 0.68) of the light under it (projector.ts).
+- **No ring on a gun's zone's edge:** it was B, the drag's end drawn as a ring, and implied a way the salvo has not.
+- **A gun's aim is one spiky black outline** (his picture 5; callMarks.ts `burst`): 20 spikes by hand (the art
+  director's review of #656): uneven gaps, lengths from a stub to twice the average (short ones the most), the long
+  ones leaning; seeded by the weapon's name (the preview, the held call and the ordered one match). Its stroke
+  `BURST.strokeM` m wide on the ground, at least `leastPx` px seen square on and fewer at a slant (to `leastSquash`:
+  at a low angle a spike's sides lie a few px apart and a full-width stroke ran them into streaks). No tint, dots or
+  rings; the cursor's ring is not drawn over a preview on film; an ordered gun call's time ring sits at its middle,
+  inside the spikes. `&burst=fill` fills it grey (0.45) with no stroke, to compare: one fan, a fill on film drawn whole to
+  its edges with its soft edge laid outside them (markNode.ts: the fan's triangles met at half cover on their rays, a
+  seam on each and a speckle at the middle), and no felt grain in it (each triangle's heavier rim streaked it): one
+  flat grey. At a low angle over the woods' spot the zone's far half cannot be seen: the ground beyond the aim falls
+  away at about 22 %, steeper than the 20 % sight line, so its far side is cut at the brow as a straight line (as
+  every ground mark there, green or black, before this round too). The LIGHT and HEAVY batteries share it (only their radius differs).
+- **No line round the film, one flat tint:** `filmOver` dims the light under the cut by `FILM.pass`, only its red's
+  step a little out and its blue's in (`fringePx`); no dark edge. A lane on film has no tint of its own (the film is its
+  tint).
+- **The film's margin is held to the ground:** `FILM.marginM` (5 m: about 9 px at play distance), the same piece of
+  film at every zoom and tilt. Each film mark is cut by one inkless carrier (a gun's: a disc reaching its spikes' ink,
+  centred; a lane's: a band round its line reaching its edge, rings, ticks and dots, `filmCarrier`); its inked shapes
+  are `filmUncut` (Ink flag 256, the shader's `t0.y mod 512`) and cut none.
+- **The low angle's lobes (his picture 4), found in renders** (`?dbg` switches on a throw-away copy: no end ring, no
+  dots, plain joins, no sheet bend; the sheet in the notes, `aim-black/r4/shots/sheets/lowclose.png`): the margin was
+  9 px measured along the shape's way across in the world. At a grazing view that way is sheared on the screen, so the
+  margin was a full 9 px at each corner of the zone's 24-gon and less between: a scallop at every corner, worst at the
+  ellipse's ends. The smooth join and the dots were not it (the scallops stayed without them); the end ring, laid larger
+  than the zone's edge at a tilt, added the one pointed lobe at the zone's end. A margin in metres is the shape's own
+  offset on the ground, round at any tilt.
+- **Shots:** `node tools/aimShots.mjs <out> [query]`: the time stopped; the open field (a meadow ringed by woods south
+  west of the lead's town) and the woods' spot A; cameras far 1400 m, mid 650, close 220, low (el 0.2 at 420 m; `CAMS`
+  adds `lowclose`, el 0.25 at 260 m); the LIGHT's and HEAVY's preview and held aim, the HOG's strafe held, an ordered
+  LIGHT call's time ring; 1:1 and 3x crops; the film's margin measured from the aimed and bare shots along four screen
+  ways; the frame gaps (`UNCAPPED=1` past the vsync). `SPOTS`, `UNITS` and `NOPENDING` narrow it.
+
 ## Current state (2026-12-12): cooldowns on an acetate flap
 
 The owner's pick of 2026-12-12 (take C of three mock-ups, art-direction/cooldowns): a unit's charges and its one
