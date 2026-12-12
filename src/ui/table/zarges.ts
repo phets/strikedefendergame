@@ -32,8 +32,8 @@ export interface ZargesCase {
   /** The lid `u` open (0 shut, 1 open flat behind the hinge). */
   lid(u: number): void;
   /** Where the case's name goes on its shut lid (the stencil's area: the projector's slide writes it there): its
-   * middle (x, z) and its width and depth, m, the room's frame, the case at rest. */
-  readonly nameArea: { x: number; z: number; w: number; d: number };
+   * middle (x, z), its top's height (y) and its width and depth, m, the room's frame, the case at rest. */
+  readonly nameArea: { x: number; y: number; z: number; w: number; d: number };
 }
 
 /** The olive paint: its colour, roughness, metalness. */
@@ -118,7 +118,7 @@ function buildStandInCase(L: ZargesLayout, topY: number): ZargesCase {
   lidContent.add(rbox(L.innerW, 0.01, L.innerD, 0, parts.board, 0, lidY + ZARGES.wall + 0.005, L.lidZ));
   const lidInner = innerOfLid(body);
   // (The name's place on the lid: the projector's slide writes it there, shut (the lid's z mirrored over the hinge).)
-  const nameArea = { x: 0, z: 2 * L.hingeZ - (L.lidZ + d * 0.11), w: w * 0.8, d: w * 0.8 * (560 / 2048) };
+  const nameArea = { x: 0, y: topY + baseH + lidH, z: 2 * L.hingeZ - (L.lidZ + d * 0.11), w: w * 0.8, d: w * 0.8 * (560 / 2048) };
   // The latches on the front.
   const levers: THREE.Group[] = [];
   for (const fx of [-0.32, 0, 0.32]) {
@@ -186,7 +186,7 @@ function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number): Zarg
   // projector's light. The area's box, shut and at rest: where the slide writes the name.)
   lid.rotation.x = 0; group.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(area), mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-  const nameArea = { x: mid.x, z: mid.z, w: size.x, d: size.z };
+  const nameArea = { x: mid.x, y: box.max.y, z: mid.z, w: size.x, d: size.z };
   const baseInner = new THREE.Group(); body.add(baseInner);
   const lidInner = innerOfLid(body);
   // (The lid's frame in the body's, open flat: what lies in it is placed there, and follows it from there.)

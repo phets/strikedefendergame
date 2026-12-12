@@ -40,6 +40,11 @@ const SLOTS = 3;
 /** The black ink's cut of the bounce (inkShade): what is kept under ink letting through less than `from` of the light,
  * all of it from `to` on. */
 const INK_SHADE = { floor: 0.12, from: 0.03, to: 0.2 } as const;
+/** How far under the lid's top a surface still takes the case's slides' letters, m (the lid's top is not quite flat). */
+const LETTER_BAND = 0.04;
+/** The sheet's body's light let through (slideArt.ts PASS.body, of 255): where the year's outline is not traced yet
+ * (or is off the lid), the sheet goes on there, not a paler ghost of the digits. */
+const SHEET_BODY = 209 / 255;
 /** The friendly pen's light (the owner, 2026-12-11: friendly is blue): what its ink lets through (the battle's own
  * gel, `GEL.ours`), and how strongly a hatch stroke and the area's tint hold the rest back. */
 const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.82, tint: 0.4 } as const;
@@ -76,6 +81,9 @@ export interface Projector {
   hatch(k: number, laid: number, wiped: number, left: number): void;
   /** Star `slot` of area `k` shown filled `u` (0 to 1). */
   star(k: number, slot: number, u: number): void;
+  /** The case's slides' letters (the year's, a chapter's name) laid only on surfaces at least `y` m high (the shut
+   * lid's top, room's frame). */
+  lettersAbove(y: number): void;
   /** How much of the room's bounce a point on the table's top keeps under the slide's black ink (1 elsewhere): the
    * black cuts the lamp's light almost whole, and only the bounce was left, the black dark grey. Coloured ink (any
    * channel let through) keeps it: its colours stay as they are. */
@@ -142,7 +150,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
   const u = (v: number) => uniform(v).setGroup(renderGroup);
   const frameU = uniform(new THREE.Vector4(now.x, now.z, now.hx, now.hz)).setGroup(renderGroup), lensU = uniform(new THREE.Vector3()).setGroup(renderGroup);
   const pushU = u(0), turnU = u(0), kindU = u(0), fillU = u(0), traceU = u(1), hoverU = u(-1);
-  const hatchU = u(-1), laidU = u(0), wipedU = u(-1), leftU = u(0);
+  const hatchU = u(-1), laidU = u(0), wipedU = u(-1), leftU = u(0), letterU = u(-1e6);
   const stars = uniformArray(new Array<number>(AREAS * SLOTS).fill(0), 'float').setGroup(renderGroup);
   const top = float(topY);
   lamp.color.set(0xfff6ea);
@@ -168,10 +176,14 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const texel = ivec2(clamp(su.mul(SLIDE_PX), 0, SLIDE_PX - 1));
     const code = textureLoad(slideTex, texel).depth(layer).a.mul(255).add(0.5).floor();
     // (The year: the fill's ink where its order is under the fill shown.)
-    const isYear = step(1.5, kindU).mul(step(kindU, 2.5)), isMissions = step(2.5, kindU).mul(step(kindU, 3.5));
-    const order = code.sub(1).div(254), filled = isYear.mul(step(0.5, code)).mul(step(order, fillU));
+    const isYear = step(1.5, kindU).mul(step(kindU, 2.5)), isMissions = step(2.5, kindU).mul(step(kindU, 3.5)), isName = step(3.5, kindU);
+    // (The case's slides' letters (the year's 1985, a name) only on the shut lid's top: a slide crossing the lid's edge
+    // threw the rest of a word on down to the table, 1.4 m lower, out and down from the lid's part (the switch's
+    // LÜBE|CK): cut at the lid's edge, the sheet's body going on.)
+    const onLid = isYear.add(isName).mul(step(letterU.sub(LETTER_BAND), positionWorld.y)), offLid = isYear.add(isName).sub(onLid);
+    const order = code.sub(1).div(254), filled = isYear.mul(step(0.5, code)).mul(step(order, fillU)).mul(float(1).sub(offLid));
     // (The outline: always on the sheet, but on the year's slide only as far as the pen has traced it.)
-    const traced = float(1).sub(isYear.mul(step(0.5, code)).mul(float(1).sub(step(order, traceU))));
+    const traced = float(1).sub(isYear.mul(step(0.5, code)).mul(float(1).sub(step(order, traceU).mul(float(1).sub(offLid)))));
     // (The missions: the pixel's area and star slot.)
     const area = floor(code.div(16)).sub(1), slot = code.sub(floor(code.div(16)).mul(16));
     const near = (dx: number, dy: number) => floor(textureLoad(slideTex, ivec2(clamp(su.mul(SLIDE_PX).add(vec2(dx, dy)), 0, SLIDE_PX - 1))).depth(layer).a.mul(255).add(0.5).div(16)).sub(1);
@@ -188,7 +200,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const inWiped = isMissions.mul(step(abs(area.sub(wipedU)), 0.5)).mul(step(-0.5, wipedU)).mul(leftU);
     const blue = vec3(...FRIENDLY_BLUE.pass);
     const hatchShare = max(inHatched.mul(strokes.mul(FRIENDLY_BLUE.stroke).add(min(laidU.mul(3), 1).mul(FRIENDLY_BLUE.tint))), inWiped.mul(strokes.mul(FRIENDLY_BLUE.stroke).add(FRIENDLY_BLUE.tint)));
-    const passOf = (t: typeof ink) => mix(float(1), t.r, traced).mul(mix(float(1), t.g, max(filled, byHover))).mul(mix(float(1), t.b, starOn));
+    const passOf = (t: typeof ink) => mix(float(SHEET_BODY), t.r, traced).mul(mix(float(1), t.g, max(filled, byHover))).mul(mix(float(1), t.b, max(starOn, onLid)));
     // (On the logo's slide the ink is coloured: all three channels, each where the lens lands it; on the others each
     // channel the grey ink's where it lands.)
     const inked = select(kindU.lessThan(1.5), vec3(inkR.r, ink.g, inkB.b), vec3(passOf(inkR), passOf(ink), passOf(inkB))).mul(mix(vec3(1, 1, 1), blue, hatchShare));
@@ -233,6 +245,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     fill(u, trace) { fillU.value = u; traceU.value = trace; },
     hover(k) { hoverU.value = k; },
     hatch(k, laid, wiped, left) { hatchU.value = k; laidU.value = laid; wipedU.value = wiped; leftU.value = left; },
+    lettersAbove(y) { letterU.value = y; },
     star(k, slot, u) { if (k >= 0 && k < AREAS && slot >= 0 && slot < SLOTS) stars.array[k * SLOTS + slot] = u; },
     uvOf,
   };

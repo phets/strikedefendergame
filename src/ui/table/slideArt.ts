@@ -310,8 +310,10 @@ function paintName(s: SlidePaint, n: SlideName): void {
   ig.fillStyle = '#fff'; ig.fillRect(0, 0, nw, nh);
   filledByHand(ig, m, { rgb: PEN.black, alpha: 0.97 }, tip * 1.2, 27);
   tracedOutline(ig, m, { rgb: PEN.black, alpha: 0.9 }, tip * 0.8, 29);
-  const g = ctxOf(s.ink);
-  g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(ink, x0, y0); g.restore();
+  // (On the third ink, alone there (the sheet's body is the first's): the projector lays it only on the lid's top, so a
+  // name crossing the lid's edge as its slide moves is cut there, not thrown on down to the table beside it.)
+  const g = ctxOf(s.third);
+  g.save(); g.fillStyle = '#fff'; g.fillRect(0, 0, SLIDE_PX, SLIDE_PX); g.globalCompositeOperation = 'multiply'; g.drawImage(ink, x0, y0); g.restore();
 }
 /** The name's letter spacing (a share of its size: the spray's). */
 const NAME_TRACK = 0.07;

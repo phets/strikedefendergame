@@ -42,6 +42,11 @@ const BEATS = [
   ['open-02-logo-on', 2.6, 0, false],
   ['open-03-case-drop', 4.45, 0, false],
   ['open-04-case-down', 5.6, 0, false],
+  // (The year's slide crossing the light's edge onto the lid, POINT ALPHA first.)
+  ['open-04a-year-in', 5.75, 0, false],
+  ['open-04b-year-in', 5.85, 0, false],
+  ['open-04c-year-in', 5.95, 0, false],
+  ['open-04d-year-in', 6.1, 0, false],
   ['open-05-year-30', 8, 0.3, false],
   ['open-06-year-70', 8, 0.7, false],
   ['open-07-year-full', FROM - 0.2, 1, true],
@@ -125,9 +130,9 @@ try {
   await page.click('[data-offer="buff"]', { force: true });
   await shot('chooser-7-too-dear');
   // The map switched (the same map: shut, loaded again, reopened), the shut case's name slide changed from the
-  // chapter's (GEISA) to a staged next one's (LÜBECK: the checks' name, no chapter): a picture about every 250 ms.
+  // chapter's (GEISA) to a staged next one's (LÜBECK: the checks' name, no chapter): a picture about every 130 ms.
   await page.evaluate(() => window.__table.switchMap('geisa', 'LÜBECK'));
-  for (let k = 0; k < 16; k++) { await page.waitForTimeout(150); await page.screenshot({ path: join(out, `switch-1-${String(k).padStart(2, '0')}.png`) }); }
+  for (let k = 0; k < 36; k++) { await page.waitForTimeout(30); await page.screenshot({ path: join(out, `switch-1-${String(k).padStart(2, '0')}.png`) }); }
   await page.waitForFunction(() => window.__table.view === 'table', null, { timeout: 120000 });
   await shot('switch-3-reopened');
   // The way back from a battle: a star taken as not yet shown, the dive and the return rehearsed.

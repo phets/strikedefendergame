@@ -117,7 +117,9 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   // where the lid's stencil area lands, POINT ALPHA's size as the spray had it, across 0.88 of the area.)
   const lidTop = TABLE.top + ZARGES.baseH + ZARGES.lidH, [yu, yv] = projector.uvOf(0, lidTop, L.baseZ + ZARGES.d * YEAR.z, frames.title);
   const [au] = projector.uvOf(-ZARGES.w * YEAR.w / 2, lidTop, L.baseZ, frames.title), [bu] = projector.uvOf(ZARGES.w * YEAR.w / 2, lidTop, L.baseZ, frames.title);
-  const A = zarges.nameArea, [nu, nv] = projector.uvOf(A.x, lidTop, A.z, frames.title);
+  const A = zarges.nameArea;
+  projector.lettersAbove(Math.min(lidTop, A.y));
+  const [nu, nv] = projector.uvOf(A.x, lidTop, A.z, frames.title);
   const [n0] = projector.uvOf(A.x - A.w * 0.44, lidTop, A.z, frames.title), [n1] = projector.uvOf(A.x + A.w * 0.44, lidTop, A.z, frames.title);
   const name = { at: [nu, nv] as const, width: n1 - n0 };
   const year = slideBytes(paintYearSlide([yu, yv], bu - au, { text: GAME_TITLE, ...name }), false);

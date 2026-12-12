@@ -147,6 +147,10 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
   shut, it is pulled off, the next chapter's painted (a still moment) and pushed on, the map loaded under it, the slide
   off, the lid opened as the camera comes back, the mission slide on. `__table.switchMap(id, name)`: the checks' staged
   next name (the pictures stage LÜBECK). Saira Stencil One has the umlauts (Ü drawn in the strip).
+  **The case's slides' letters land only on the lid's top** (`projector.lettersAbove`, the stencil area's height):
+  a slide crossing the lid's edge threw the rest of a word on down to the table, 1.4 m lower, out and down from the
+  lid's part (LÜBE|CK). The name is on the slide's third ink alone (the sheet's body on the first), the year's outline
+  and fill held off the lid; where the outline is not traced yet the sheet's body goes on (no pale ghost of 1985).
 - **Measures** (5080 headless, 1366×768, `caseChooserShots.mjs`, the case follow-ups): every moving frame 17 ms
   at worst (the opening's moving parts and the closing, the world in the swinging map; `movingOver17` empty); the
   still title frame's longest freeze 1.1 s (the lead's chunked start); the chooser 17 ms; a frame drawn with the GPU
