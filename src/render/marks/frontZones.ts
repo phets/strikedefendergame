@@ -25,7 +25,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { If, Loop, abs, clamp, dot, exp, float, floor, int, ivec2, length, max, min, mix, select, sign, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
-import { GEL, THROWN_WIDTH, lensAt, lensShift, thrownInk } from './projector';
+import { GEL, MAP_MPP, PEN_M, lensAt, lensShift, thrownInk } from './projector';
 import { feltAt, inkOf, inkOn, strokeDensity } from './feltTip';
 
 type F = THREE.Node<'float'>;
@@ -66,10 +66,12 @@ export function setBanks(f: { box: { x0: number; y0: number; size: number }; n: 
 /** The wash's ink: all through a zone, and more just inside its edge (fading over `edgeM` m). */
 const LINE = { fill: 0.05, edge: 0.13, edgeM: 28 } as const;
 
-/** How far inside its zone's edge the outline runs, px. */
-const INSET_PX = 4.5;
-/** The outline's half width, px (projector.ts THROWN_WIDTH's half). */
-const THROWN_HALF = THROWN_WIDTH / 2;
+/** How far inside its zone's edge the outline runs, m (4.5 px at play distance: held to the map). Its line is the one
+ * pen (projector.ts PEN_M; the owner, 2026-12-12: "All strokes on the map have the same width"), drawn a px wide and as
+ * much fainter where it is thinner than one; its colours parted at most PEN_PARTING of its half width. */
+const INSET_M = 4.5 * MAP_MPP;
+/** The most the outline's colours are parted, of its half width (markNode.ts's PEN_PARTING). */
+const PEN_PARTING = 0.5;
 const ink = (c: readonly number[]) => vec3(c[0]!, c[1]!, c[2]!);
 
 /** The river's cut at `q` (src/ui/zoneBanks.ts): the piece of land `q` is in (0: no river read, or off the banks'
@@ -145,12 +147,14 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
     // near it.
     const blur = lensAt(slope).blur, mpp = max(length(jac.x), length(jac.y)), shift = lensShift(q, mpp).toVar();
     for (const [z, rgb] of [[ours, GEL.ours], [theirs, GEL.theirs]] as const) {
-      const off = z.px.add(INSET_PX), felt = float(1).toVar();
-      If(abs(off).lessThan(THROWN_HALF * 2 + 4), () => {
+      const penHalf = float(PEN_M / 2).div(z.mpp), half = max(penHalf, 0.5), share = min(penHalf.mul(2), 1);
+      const off = z.px.add(float(INSET_M).div(z.mpp)), felt = float(1).toVar();
+      If(abs(off).lessThan(half.mul(2).add(4)), () => {
         const g = feltAt(dot(q, vec2(z.normal.y.negate(), z.normal.x)), z.metres, mpp);
-        felt.assign(strokeDensity(g, abs(off).div(THROWN_HALF)));
+        felt.assign(strokeDensity(g, abs(off).div(half)));
       });
-      inkOn(colour, thrownInk(off, dot(z.normal, shift).div(z.mpp), blur).mul(lineSeen).mul(felt), inkOf(ink(rgb)));
+      const parting = clamp(dot(z.normal, shift).div(z.mpp), half.mul(-PEN_PARTING), half.mul(PEN_PARTING));
+      inkOn(colour, thrownInk(off, parting, blur, half).mul(lineSeen).mul(felt).mul(share), inkOf(ink(rgb)));
     }
   });
 }

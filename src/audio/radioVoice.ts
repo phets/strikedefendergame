@@ -2,12 +2,14 @@
  * The radio's voices (a video game's audio): the recorded lines (src/audio/voices, the Writer's
  * manifest), picked for each radio event (src/game/radioEvents.ts) and played through a radio's sound: band-limited,
  * a little saturated, a squelch click at each end and a hiss while keyed. The world's blasts duck under a line. An
- * event with no recorded clip says nothing.
+ * event with no recorded clip says nothing. `?radio=1985` swaps the set for a 1985 VHF tactical set's sound
+ * (src/audio/radio1985.ts).
  *
  * @module
  */
 import manifest from './voices/manifest.json';
 import { makeFilter, makeNoise, noiseOf } from './sfx';
+import { Radio1985Set } from './radio1985';
 
 /** One recorded line in the manifest. */
 interface VoiceClip { speaker: string; event: string; id: string; text: string; file: string }
@@ -69,8 +71,24 @@ export function pickOf(clips: readonly VoiceClip[], lastFile: string | null, ran
   return fresh.length ? fresh[Math.floor(random() * fresh.length)]! : null;
 }
 
+/** A radio set: one line at a time through its sound (today's, RadioSet, or the 1985 one, Radio1985Set). */
+export interface RadioOut {
+  /** Whether a line is still heard. */
+  readonly isSpeaking: boolean;
+  /** Plays `buf` now, cutting any line; `onEnd` once it ends. Its length, s. */
+  say(buf: AudioBuffer, onEnd: () => void): number;
+  /** Cuts the line speaking. */
+  cut(): void;
+}
+
+/** The set the page asks for (`style`: the `?radio=` switch, src/game/pageFlags.ts), its sound into `out`: today's
+ * unless it asks for 1985's. Only the set asked for is built. */
+export function makeRadioSet(ctx: BaseAudioContext, out: AudioNode, style: string | null): RadioOut {
+  return style === '1985' ? new Radio1985Set(ctx, out) : new RadioSet(ctx, out);
+}
+
 /** The radio's output: a line played through its sound into `out`. */
-export class RadioSet {
+export class RadioSet implements RadioOut {
   private readonly input: GainNode;
   private playing: { src: AudioBufferSourceNode; hiss: AudioBufferSourceNode; key: GainNode } | null = null;
 

@@ -52,7 +52,7 @@ const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.82, tint: 0.4 } as const;
 /** The lens's chromatic aberration on the slides: how far red's shadow lands from green's (blue's the other way) for
  * each unit of the frame from its middle, the least distance it is reckoned at (it shows near the middle too, on the
  * logo), and the most, in the frame's units. */
-const SLIDE_ABERRATION = { perUv: 0.005, from: 0.25, most: 0.002 } as const;
+export const SLIDE_ABERRATION = { perUv: 0.005, from: 0.25, most: 0.002 } as const;
 
 /** The light's frame on the table's top: its middle (x, z) and half sizes (x, z), m. */
 /** (`lz`: the lens's z over the table, when it is not over the frame's middle: a projector set nearer the viewer than
@@ -95,7 +95,7 @@ export interface Projector {
 /** A hatch stroke's felt-tip ink (0 to 1) at slide point `su`, stroke `n`, `f` across it (0 to 1): as the battle's
  * marks' (src/render/marks/feltGrain.ts), in sums (every texture this light reads is added to every lit material): its
  * fibres' lanes streaking along it, heavier at its rims than in its core, with fine breaks. */
-function hatchFelt(su: THREE.Node<'vec2'>, n: THREE.Node<'float'>, f: THREE.Node<'float'>): THREE.Node<'float'> {
+export function hatchFelt(su: THREE.Node<'vec2'>, n: THREE.Node<'float'>, f: THREE.Node<'float'>): THREE.Node<'float'> {
   const along = su.x.mul(-0.5).add(su.y.mul(0.866)), lane = floor(f.mul(HATCH_FELT.lanes)), seed = n.mul(7.31).add(lane.mul(3.17));
   const streak = mix(float(HATCH_FELT.streak), float(1), hash(seed).mul(0.6).add(sin(along.mul(HATCH_FELT.swell).add(hash(seed.add(5.1)).mul(40))).mul(0.2).add(0.2)));
   const rim = mix(float(HATCH_FELT.core), float(1), smoothstep(0.18, 0.42, abs(f.sub(0.5))));

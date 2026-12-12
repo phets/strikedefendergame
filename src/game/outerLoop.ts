@@ -20,7 +20,7 @@ import { withTrees } from '../rules/trees';
 import { newTally, watch } from '../rules/tally';
 import { isMet } from '../rules/stars';
 import { starsEarned } from '../rules/chapter';
-import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
+import { chapterScreen } from '../ui/outer/outerScreens';
 import { resultModel, showScreen, type ChapterModel } from './outerModel';
 import { createTableScreen } from '../ui/table/tableScreen';
 import { loadStopwatch } from '../ui/stopwatch';
@@ -33,6 +33,7 @@ import { liveStars, type StarView } from './starView';
 import { pageFlags } from './pageFlags';
 import { chapterOf, isTrial, placeOf } from './places';
 import { createTableControls } from './tableControls';
+import { showResultBoard } from '../ui/board/boardPanels';
 
 /** The page's play: its seed, for a mission what watches its end, and its opening camera when it sets one. */
 export interface Play {
@@ -159,8 +160,9 @@ function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Batt
       // The result once the HUD has left (src/ui/feedback.ts): it came over the plates still leaving, two layers at once.
       setTimeout(() => {
         showScreen({ is: 'result', id: m.id, won, stars: r.stars });
-        const shown = host();
-        resultScreen(shown, r, () => onward.again(shown), r.next ? () => onward.next(shown, r.next!) : undefined, () => onward.chapter(shown));
+        const shown = host(), next = r.next ? () => onward.next(shown, r.next!) : undefined;
+        // (The result a slide on the screen on the wall behind the table, the camera rising to it: src/ui/board.)
+        if (!showResultBoard(r, () => onward.again(shown), next, () => onward.chapter(shown))) console.error('the result has no screen to be shown on');
         onward.shown?.();
       }, HUD_LEAVE_MS);
       return true;

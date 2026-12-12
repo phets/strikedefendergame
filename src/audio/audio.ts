@@ -22,7 +22,8 @@ import { beatOf, unlockSound } from './unlock';
 import { dangerOf, Music } from './music';
 import { onNearMiss } from '../render/nearMiss';
 import { RadioQueue } from './radioQueue';
-import { clipsFor, pickOf, RadioSet, VOICE_URLS, type RadioEventLike } from './radioVoice';
+import { clipsFor, makeRadioSet, pickOf, VOICE_URLS, type RadioEventLike, type RadioOut } from './radioVoice';
+import { pageFlags } from '../game/pageFlags';
 import { WatchSound } from './watch';
 import { canopyAt } from './para';
 import { audioKeys } from './audioKeys';
@@ -103,7 +104,7 @@ export function createAudio(): GameAudio {
     const now = started ?? make(), ctx = now.ctx;
     if (!started) {
       started = now; setMaster();
-      radioSet = new RadioSet(ctx, now.buses.radio);
+      radioSet = makeRadioSet(ctx, now.buses.radio, pageFlags().radio);
       // The music keeps time on its own clock, also on screens with no frames (the chapter's).
       music = new Music(ctx, now.buses.music); applyScreen();
       setInterval(() => { if (ctx.state === 'running') music?.tick(); }, 100);
@@ -142,7 +143,7 @@ export function createAudio(): GameAudio {
 
   // The radio: its queue (told battle time and speed, it waits in real time), the set it plays through, the clip said last by each speaker.
   const radioQ = new RadioQueue<{ e: RadioEventLike; missionId: string }>(), lastClip = new Map<string, string>();
-  let radioSet: RadioSet | null = null;
+  let radioSet: RadioOut | null = null;
   // The stopwatch: its presses heard as the page's strike:watch events, its escapement ticked each frame (src/audio/watch.ts).
   const watch = new WatchSound(() => started && { ctx: started.ctx, bus: started.buses.panel }, window, noteHeard);
   const cues = new SoundCues(), planes = new Map<string, { voice: EngineVoice; dist: number }>();

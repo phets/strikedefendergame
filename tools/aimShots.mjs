@@ -1,9 +1,12 @@
 /**
- * DRAFT for tools/aimShots.mjs (in the strike video game; black aim round 4). Copy over tools/aimShots.mjs in the
- * ui/aim-black-r4 worktree. Cameras far/mid/close/low over an open-field spot and the woods' spot A; bare, hover, gun
- * and HOG shots with 1:1 and 3x crops; the film's margin measured from aimed/bare luminance along four screen ways.
+ * The aim's shots (in the strike video game; the black aim, the default since round 5, `&aim=green` the green):
+ * cameras far/mid/close/low over an open-field spot and the woods' spot A; bare, hover, gun and HOG shots, the cursor
+ * while the LIGHT battery cools down (`-cool`), with 1:1 and 3x crops; the film's margin measured from aimed/bare
+ * luminance along four screen ways; then an ordered LIGHT call's time ring over the field at every camera (`-pending`).
+ * `LINES=1` adds the front's lines (the zones' outlines, the rear edge, the border) at every camera; `SPOTS` and
+ * `UNITS` narrow the rest (`SPOTS=none UNITS=none LINES=1` for the lines only; `MISSION` the mission).
  *
- *   node tools/aimShots.mjs <out folder> [query, as `&aim=black`] [WxH, 1366x768]
+ *   node tools/aimShots.mjs <out folder> [query, as `&aim=green`] [WxH, 1366x768]
  *
  * @module
  */
@@ -106,6 +109,25 @@ try {
     }
     return got;
   };
+  // (The pen on the front's lines, `LINES=1`: the zones' outlines at the front's middle, the rear edge's middle and
+  // the border nearest the front, at every camera: `lines-<kind>-<cam>`.)
+  if (process.env.LINES) {
+    const lines = await page.evaluate(() => { const q = window.__strike.front(), cue = q?.cues[0]; return { ...window.__strike.penLines(), front: q?.mid ?? null, cue: cue ? { x: (cue.from.x + cue.to.x) / 2, y: (cue.from.y + cue.to.y) / 2 } : null }; });
+    report.lines = lines;
+    if (lines.vehicle) await page.evaluate(() => { window.__strike.stageFleet(['light', 'heavy', 'hog']); window.__strike.pickType('light'); });
+    for (const [kind, g] of Object.entries(lines).filter(([, g]) => g)) {
+      for (const cam of CAMS) {
+        await away();
+        await page.evaluate(([x, y, dist, el, c]) => window.__strike.lookFrom({ at: { x, y }, az: c.az, el: el ?? c.el, dist }), [g.x, g.y, cam.dist, cam.el ?? null, playCam]);
+        await wait(1500);
+        const at = (await page.evaluate(([x, y]) => window.__strike.screenOf(x, y), [g.x, g.y])) ?? { x: VW / 2, y: VH / 2 };
+        // (A vehicle's bullseye: the LIGHT picked, the pointer by it.)
+        if (kind === 'vehicle') { await page.mouse.move(at.x + 30, at.y + 20, { steps: 4 }); await wait(900); }
+        await shot(`lines-${kind}-${cam.name}`, at);
+      }
+    }
+    await away();
+  }
   await page.evaluate(() => window.__strike.stageFleet(['light', 'heavy', 'hog']));
   /** A gun's aim (`type` light or heavy) over `at`: before a press (hover) and pressed and held, then dropped. */
   const gunShots = async (type, base, bare, at) => {
@@ -129,6 +151,14 @@ try {
       report.pxPerM[base] = await page.evaluate(([x, y]) => { const a = window.__strike.screenOf(x, y), b = window.__strike.screenOf(x + 10, y), c = window.__strike.screenOf(x, y + 10); return { east: Math.hypot(b.x - a.x, b.y - a.y) / 10, north: Math.hypot(c.x - a.x, c.y - a.y) / 10 }; }, [g.x, g.y]);
       const bare = await shot(`${base}-bare`, at);
       for (const type of ['light', 'heavy'].filter(t => UNITS.includes(t))) await gunShots(type, base, bare, at);
+      // (The cursor while the LIGHT battery cools down: its pale ring and the arc it has rearmed, 40 %.)
+      if (UNITS.includes('light')) {
+        await away();
+        await page.evaluate(() => { window.__strike.pickType('light'); window.__strike.stageCooldown(0, 0, 'cooldown', 0.4); }); await wait(300);
+        await page.mouse.move(at.x, at.y, { steps: 6 }); await wait(900);
+        await shot(`${base}-cool`, at);
+        await page.evaluate(() => window.__strike.stageCooldown(0, 9, 'ready', 1)); await away(); await wait(300);
+      }
       if (!UNITS.includes('hog')) continue;
       await page.evaluate(() => window.__strike.pickType('hog'));
       await wait(400);
@@ -151,7 +181,11 @@ try {
     await page.mouse.move(at.x, at.y, { steps: 6 }); await wait(500);
     await page.mouse.down(); await wait(150); await page.mouse.up(); await wait(400);
     await away(); await wait(1200);
-    await shot('field-mid-pending', at);
+    for (const cam of CAMS) {
+      await page.evaluate(([x, y, dist, el, c]) => window.__strike.lookFrom({ at: { x, y }, az: c.az, el: el ?? c.el, dist }), [field.x, field.y, cam.dist, cam.el ?? null, playCam]);
+      await wait(1200);
+      await shot(`field-${cam.name}-pending`, await page.evaluate(([x, y]) => window.__strike.screenOf(x, y), [field.x, field.y]));
+    }
   }
 } catch (e) { console.error(`aimShots: ${e?.stack ?? e}`); code = 1; }
 finally {

@@ -37,6 +37,55 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-12): the black aim, round 5 (the default; one pen, the HOG's chevrons)
+
+The owner, 2026-12-12 (his pictures 1 to 3, the HOG's strafe far, mid and close; 4, the chevrons): "make black aim the
+default ... All strokes on the map have the same width (the stabilo felt tip pens). Make the aiming pattern a series of
+chevrons indicating direction instead of a pill. The proportions issue are also present with the cooldown cursor".
+
+- **Black is the default** (projector.ts `AIM_BLACK`): `?aim=green` switches back to the green. With no `location`
+  (the tests) it is black too.
+- **One pen** (projector.ts `PEN_M`, 1.6 m on the table: about 3 px at play distance, 1.4 far, 9 close): markNode.ts
+  draws every stroke on film that wide whatever width it asked for (`isPen`). Thinner than a px far off, it is drawn a
+  px wide and as much fainter (`pen`: the same ink across it), never widened; its lens fringe is held to half its
+  width (`PEN_PARTING`: a thin line far off was all fringe, a rainbow hatch at a low angle). Held to the ground, a
+  spike's two sides at a grazing view lie as far apart on the screen as the pen is wide: no streaks (#656's
+  `leastPx`/`leastSquash` are gone). A film stroke's strength is its alpha from `FILM.fullAt` (0.85) up full black: the
+  preview's lighter hand is a grey (`FILM_PREVIEW.ink`), no thinner stroke. `FILM.inkWidth` is gone.
+- **Held to the map** (`MAP_MPP` 0.55, the metres a px covers at the mid camera; thrownKit.ts `mppFor`, `spotFor`):
+  every px size of a mark on film (rings, dots, ticks, the band, the cursor's rings, the time ring, the target's ring and
+  ticks, the slots, the launch diamond) is laid at that many metres a px, so it looks as before at play distance and
+  scales with the map at every zoom. Green keeps its screen sizes.
+- **The HOG's chevrons** (callMarks.ts `chevrons`, `CHEVRON`, `isChevrons`): a strafe on film is a row of hollow
+  chevrons (each a six-point outline: a band bent to a point) pointing the attack's way, nested as in the owner's
+  picture 4 (each one's point just inside the notch of the one ahead, an even gap between bands: point 0.8, band 0.55,
+  pitch about 0.95 of the half width, stretched to fit), the first's wings on the lane's start, the last's point on
+  its end; the lane's half width `max(radius, BAND_PX × MAP_MPP)`. (Over a wood's edge the ground seen under the
+  crowns pulls them a little together on the screen; on the ground they are even.)
+  No pill, dots, rings or ticks. One inkless band of film round the lane (5 m margin), the chevrons `filmUncut`.
+- **The cooldown cursor** (orderMarks.ts `cursorRing`): its rearmed share inked black over the pale ring on the ring's
+  own circle, from its top as the screen sees it, clockwise (the art director: an arc outside the ring read as a second
+  ring); both on one inkless disc of film, `filmUncut` (their own cutouts left a hole in the middle at close range).
+- **The front's lines in the same pen** (the owner, restated 2026-12-12: the border and the front lines too): the
+  dashed border (sourceInk.ts `BORDER`) and the rear edge (rearEdge.ts) are drawn `pen` (Ink.pen, flag 512 in the
+  shape's texel: the shader's `isPen`), the zones' blue and red outlines (frontZones.ts) PEN_M wide in their own shader,
+  their inset held to the map (`INSET_M`), a px wide and fainter under a px, their fringe capped the same. Far off they
+  are thin, as a pen line on the table is.
+- **Every thrown stroke in the pen, every ground mark held to the map** (the owner, via the coordinator: the sources'
+  outlines and letters, the vehicles' rings and the enemy's arrows too): thrownKit.ts `thrown` carries `pen` (its
+  `width` only the reach past the ground; `dotInk`'s solid dots are not pen), and `spotOf` lays every px-sized mark at
+  MAP_MPP (no squash any more: a ring is the ground's circle at any tilt). The ghosts' and the picks' bullseyes, their
+  ring as they pop in (pen), a column's end bar and a pass's chevrons are held to the map too. Off-screen arrows at the
+  view's edge (edgeInk.ts) and the writing (inkWriting.ts) scale with the map with them. Not pen: fills (bullseye
+  discs, a column's strip band, the zones' wash) and the marks laid on the screen past the ground.
+- **Film ink unbent:** a mark on film is measured with the sheet's fine bend taken back (markNode.ts `seenAt`), its ink
+  and its cut alike: the pen line bent by a strong flaw looped round a crown (the woods' close HOG shot).
+- **Shots:** `node tools/aimShots.mjs <out> [query]` adds `-cool` (the LIGHT battery's cursor 40 % through its
+  cooldown, `stageCooldown`) at every camera and `field-<cam>-pending` at every camera; `LINES=1` the front's lines
+  (`__strike.penLines()`: the rear edge's middle, the border's nearest point; the front's middle) at every camera,
+  `SPOTS=none UNITS=none` for those alone, `MISSION=geisa-hold` for the border. The r5 sheets in the notes,
+  `aim-black/r5/shots/sheets/`.
+
 ## Current state (2026-12-12): the black aim, round 4 (the owner's six notes, `?aim=black`)
 
 The owner's notes on the black aim (his pictures, 2026-12-12) and what answers each; green stays the default.
@@ -160,6 +209,61 @@ has a visible edge like the slides in the intro." Behind a switch to compare: `?
   and the HOG's strafe held over the lead column, 2x crops; the frame gaps with the strafe held; then the art director's
   three spots over the dark woods, A deep in them, B a block, C their edge: the preview, the gun held and the HOG held,
   each whole with 1:1 and 3x crops).
+
+## Current state (2026-12-12): the panels on the screen on the wall behind the table (landed as the default)
+
+The owner's design (the lead's notes, `art-direction/panels-whiteboard.md`), landed as the default ("Land as default"):
+the result, the Escape pause panel and the G graphics panel are acetate slides thrown by a second overhead projector
+onto a pull-down screen on the wall behind the table, the camera rising to it ("We can have two projectors. One shines
+onto the table, painting symbology on the map. The other shines onto the wall that would be behind the table"). The old
+glowing console panels are gone (`pausePanel.ts`, `graphicsPanel.ts`, their sheets and glyphs, the result screen of
+`outerScreens.ts` and its rules in `outer.css`, `console.outer.css`, `glass.css`); the plain chapter screen stays the
+fallback where the table cannot be drawn. `src/ui/board/`:
+
+- **The room and the screen** (`whiteboard.ts`): a near-black wall (the opening's room), the faintest plaster tone where
+  the projector's spill reaches round the screen; a matte white pull-down screen square on to the viewer, a thin dark
+  grey roller housing and batten; under the wall's foot the darkness the table's far edge falls into (the map dims toward
+  its far edge, no seam; the shelf and the near map stay seen under it). One rig, drawn over the picture with no depth:
+  in the battle in the view's overlay (draw order 9.4-9.6: over the shelf's card, under the stopwatch's), in the case
+  room fixed to the table's camera (`attach`). Not a wall built into the battle's world or the room: a real one would be
+  Rendering's.
+- **The camera's rise** (0.8 s, eased in and out; `lift`): the rig comes down from above as the page's camera tilts up
+  toward the horizon (the battle's world camera by `CAMERA_RISE` 0.45 rad, given its own tilt back exactly as it comes
+  down: battleHud.ts; the table's camera by `TABLE_RISE` 0.5 rad after its rig's placement: tableFrames.ts), reading as
+  the camera lifting off the table to the wall. The slide is pushed on once it has arrived (0.3 s). The battle is held as
+  before; the stopwatch stays in front (its card draws after the rig; its presses stay its own: the screen's press layer
+  sits under its host, `before`).
+- **The second projector's light, on the screen** (the case's lid as the model, audit/current/02, 03): in the rig's own
+  materials (no lamp in the battle; the table's lamp is the table's): its picture a touch wider at the top
+  (`boardPose.ts KEYSTONE` 0.035; presses mapped through it, `slideOfBoard`), a pool the screen's size (`LIGHT`: brightest
+  in the middle, falling off to its edges, the cut corners on the screen's corners, the faint blue rim), the stage glass's
+  dust (the battle's marks' own sheet, `projector.ts sheetPicture`: painting one in idle time took a 17 ms frame), the
+  slide's ink with the case's own colour fringe (`SLIDE_ABERRATION`, exported; 1.7× doubled every word), its cut edge.
+  The overlay goes through the picture's tone map: `EXPOSURE` 1.6.
+- **The face** (the owner: a worn typewriter face, capitals, a slashed zero, ↑ and →; his pick: Special Elite,
+  Astigmatic, Apache 2.0, `src/ui/fonts/special-elite.woff`, 51 KB: subset with fontTools' pyftsubset to Basic Latin, the
+  Latin-1 capitals and × – — ’ (WOFF, zlib: no brotli for WOFF2 on the tower; the whole TTF was 166 KB); its licence beside it, credited in NOTICES.md): one setting, `boardLayout.ts SLIDE_FACE`, the layout sized for
+  its monospaced advance (`widthOf`; a test fails where two writings on a line come within half a character). Loaded
+  before any slide or mark is painted (`boardArt.ts slideFaceIn`). Its zero is plain and it has no ↑ → ≤ ≥: the painter
+  slashes zeros and draws those four (`drawSign`). Everything typed in capitals.
+- **The slide** (`boardLayout.ts`, pure and tested; `boardArt.ts`): one canvas (2048 x 1536); every felt stroke (rings,
+  rules, scales, graduations, ticks, stars, crosses) one pen's width, `PEN_TIP` (the owner: "All strokes on the map have
+  the same width (the stabilo felt tip pens)"); each mark painted once and kept, figures laid from kept characters. The
+  inks: black, red (44,2,1) for a loss, ours a dense GEL.ours. A setting that is on is ringed.
+- **Choices and values:** a word hovered is hatched in the friendly blue (`projector.ts hatchFelt`); a press acts at once
+  (no hold); a scale's tick is dragged.
+- **The panels** (`boardPanels.ts`, `boardKeys.ts`): the pause and graphics keep their keys (moved from the old panels:
+  `pauseKeys`, `graphicsKeys`; the keys' focus is the hatched word), their actions and HUD_PANELS' order; G modal, in the
+  case room too (tableGraphics.ts). The result (outerLoop.ts `showResultBoard`): its stars' rows drawn in one by one and
+  its pay counted up (`revealAt`, 1.5 s), its keys Enter again, M map, N next (`resultKeys`, KEYMAP's `result` row, ahead
+  of the audio's M); a loss crosses the win only.
+- **The checks' hooks** (the old DOM's, kept): the screen's press layer is `.pause.open` while the pause is on and
+  `[data-smoke="result"]` while the result is, with a hit area over each word (`[data-do="again"]`, its id a class too:
+  `.pause .again`); `window.__board` for the pictures (a result staged, slow motion).
+- **Shots:** `node tools/whiteboardShots.mjs <out>` (geisa-south: the rise as a strip, the pause, a word hovered, a tick
+  mid-drag, the graphics, the result won and lost; the case room before and after G, its rise); `... <out> measure`.
+- **Not done:** the opening on the wall (the lead's next, a second PR); the wall built into the battle's world and the
+  room (Rendering's).
 
 ## Current state (2026-12-12): the hit on the shelf
 

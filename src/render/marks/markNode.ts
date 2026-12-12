@@ -20,7 +20,7 @@ import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX } from './ma
 import { FELT } from './feltGrain';
 import type { MarkGpu } from './markTypes';
 import { zonesOver } from './frontZones';
-import { FILM, FILM_INKS, LENS_AXIS, filmOver, lensAt, lensShift, sheetAt, thrownInk } from './projector';
+import { FILM, FILM_INKS, LENS_AXIS, PEN_M, filmOver, lensAt, lensShift, sheetAt, thrownInk } from './projector';
 import { feltAt, inkOf, inkOn, strokeDensity } from './feltTip';
 
 type F = THREE.Node<'float'>;
@@ -31,6 +31,8 @@ type V3 = THREE.Node<'vec3'>;
 const GROUND_OVER = 3;
 /** The secant steps the ground's point under a pixel takes after its first step down its ray (marksOver). */
 const GROUND_STEPS = 3;
+/** The most a pen stroke's (projector.ts PEN_M) colours are parted by the lens, of its half width. */
+const PEN_PARTING = 0.5;
 /** How far round the pixel its four depth samples vote, CSS px (besides the depth's own texel). */
 const VOTE_PX = 1.5;
 /** How much of the projector sheet's shadows falls outside the marks' light: the lamp's faint white light on the whole
@@ -252,7 +254,10 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const x0 = k.mod(SHAPE_ROW).mul(TEXELS), y = k.div(SHAPE_ROW), at = (j: number) => textureLoad(s.shapes.value, ivec2(x0.add(j), y));
   // (Each read once, before any branch: a node first built inside a branch is declared there.)
   const t0 = at(0).toVar(), t1 = at(1).toVar(), t2 = at(2).toVar(), t3 = at(3).toVar(), t4 = at(4).toVar();
-  const [dist, along, normal, cutNormal] = shapeDistance(t0, t1, t2, q, s.atlas);
+  // (A mark on film measured where the sheet's fine bend is taken back (`lamp.bend`), its ink and its cut alike: held
+  // to the map, its pen line bent by a strong flaw looped round a crown, 2026-12-12; it moves with the broad bend still.)
+  const isOnFilm = t0.y.mod(256).greaterThan(127.5), seenAt = s.lamp ? select(isOnFilm, q.sub(s.lamp.bend), q) : q;
+  const [dist, along, normal, cutNormal] = shapeDistance(t0, t1, t2, seenAt, s.atlas);
   // (A px across the shape's line, and along it, in the shape's units.)
   // (Each measure several branches read made a variable here, before any branch: a node first built inside a branch is
   // declared there, and another branch reads the last shape's value. The pixel's distance in px, `dpx`, first built in
@@ -262,8 +267,13 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const kind = t0.x, isGlyph = kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), isFill = kind.greaterThan(1.5).and(kind.lessThan(4.5)).or(isGlyph).or(kind.greaterThan(KIND.roof - 0.5));
   const isDome = kind.greaterThan(KIND.dome - 0.5);
   const isVital = t0.y.mod(4).greaterThan(1.5), isThrown = t0.y.mod(128).greaterThan(63.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))).toVar();
-  // (A mark on film (FILM_INKS'): a broad felt tip, FILM.inkWidth times its stroke.)
-  const isFilm = t0.y.mod(256).greaterThan(127.5), isUncut = t0.y.mod(512).greaterThan(255.5), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).mul(select(isFilm, float(FILM.inkWidth), float(1))).toVar();
+  // (A stroke on film (FILM_INKS') or drawn `pen` (flag 512: the border, the rear edge): the one pen, PEN_M on the table whatever the stroke asked for, so as many px as the
+  // metres a px covers across it allow; under a px, drawn a px wide and `pen` as strong (its ink across it the same: a
+  // fixed width far off thins and fades, never shimmers or widens). Its ink held to the ground: at a grazing view a
+  // spike's two sides are as far apart on the screen as the pen is wide, so they never run together into streaks.)
+  const isFilm = t0.y.mod(256).greaterThan(127.5), isUncut = t0.y.mod(512).greaterThan(255.5), isPen = isFilm.or(t0.y.mod(1024).greaterThan(511.5)).and(isFill.not()).and(isDome.not());
+  const penHalf = float(PEN_M / 2).div(across), pen = select(isPen, min(penHalf.mul(2), 1), float(1)).toVar();
+  const half = select(isPen, max(penHalf, 0.5), max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1)))).toVar();
   // (Held to a point: hidden where the scene's depth there is nearer than the point.)
   const anchor = int(t2.z), shown = fade.toVar();
   // (A building's own faces: never faint, they are what is seen; nor a mark drawn whole, nor one on film: the film lies
@@ -303,7 +313,11 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const lampR = cover.toVar(), lampB = cover.toVar(), felt = float(1).toVar();
   if (s.lamp) {
     const lamp = s.lamp, hasWay = kind.lessThan(2.5).or(kind.greaterThan(KIND.quad - 0.5).and(kind.lessThan(KIND.quad + 0.5)));
-    const parting = select(hasWay, dot(normal, lamp.shift).div(across), float(0)).toVar(), isPlain = isHollow.or(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0))).or(kind.greaterThan(KIND.roof - 0.5)).not();
+    // (A pen stroke's colours parted at most `PEN_PARTING` of its width: a thin line far off was all fringe, a rainbow
+    // hatch at a low angle.)
+    const parting = select(hasWay, dot(normal, lamp.shift).div(across), float(0)).toVar();
+    If(isPen, () => { parting.assign(clamp(parting, half.mul(-PEN_PARTING), half.mul(PEN_PARTING))); });
+    const isPlain = isHollow.or(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0))).or(kind.greaterThan(KIND.roof - 0.5)).not();
     // (A fill on film (a gun's burst filled) whole to its edges, its soft edge laid outside them: the fan's triangles
     // meet at half cover each on their shared edges otherwise, a seam on every ray and a speckle where they meet.)
     If(isPlain, () => {
@@ -320,15 +334,14 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
     // the pixel read beaded), measured in px across the shape's own edge (a fill's too); a run's shapes' cuts one piece,
     // the pieces joined smoothly at the run's end (joinFilm: a lane's edge of dots and dashes otherwise cut a scalloped
     // edge).)
-    // (Its cut taken back by the sheet's fine bend (`lamp.bend`, to first order along the shape's way across): bent with
-    // it, it waved in and out by a px or two and looped round a strong flaw, the nicks along the HOG band's edge at the
-    // wood's edge, 2026-12-12.)
+    // (Its cut, as its ink, measured with the sheet's fine bend taken back (`seenAt`): bent with it, it waved in and out
+    // by a px or two and looped round a strong flaw, the nicks along the HOG band's edge at the wood's edge, 2026-12-12.)
     // (Its margin in metres, FILM.marginM, turned to px across the shape's edge where the pixel is: the same piece of film
     // round the ink at every zoom and every tilt (the owner, 2026-12-12). A shape drawn `filmUncut` cuts none: it lies on
     // the film its mark's carrier cuts (a gun's burst on its disc: its spikes' cuts joined bulged the cut at each tip).)
     If(isFilm.and(isUncut.not()).and(shown.greaterThan(0.5)), () => {
-      const way = select(isFill, cutNormal, normal), cutAcross = select(isFill, vec2(dot(cutNormal, jac.x), dot(cutNormal, jac.y)).length().max(1e-4), across);
-      const cut = select(isFill, dist.div(cutAcross), abs(dpx).sub(half)).sub(dot(way, lamp.bend).add(FILM.marginM).div(cutAcross));
+      const cutAcross = select(isFill, vec2(dot(cutNormal, jac.x), dot(cutNormal, jac.y)).length().max(1e-4), across);
+      const cut = select(isFill, dist.div(cutAcross), abs(dpx).sub(half)).sub(float(FILM.marginM).div(cutAcross));
       run.piece.assign(min(run.piece, cut));
     });
   }
@@ -341,9 +354,10 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const pure = t3.xyz, graded = mix(vec3(dot(pure, vec3(0.299, 0.587, 0.114))), pure, 1.08).sub(0.5).mul(1.12).add(0.5).clamp(0, 1);
   // (Laid after the pause's drain: a mark inked `keep` comes out of it in its own colours with nothing pushed against it.)
   const rgb = mix(mix(mix(pure, graded, u.world.mul(MATCH.grade)), vec3(...MATCH.horizon), haze.mul(MATCH.haze)), vec3(1), select(isPulse, u.flash, float(0)));
-  // (A mark on film: its strokes dense black wherever they lie (as the case's slides' black), their alpha and the haze
-  // not thinning them (a fill keeps its own: the lane's faint tint), the felt tip's grain a light texture in it.)
-  const strength = select(isFilm, seen.mul(select(isFill, t3.w, float(1))), t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1))));
+  // (A mark on film: its strokes dense black wherever they lie (as the case's slides' black) from FILM.fullAt of
+  // strength up, the haze not thinning them (a preview's lighter hand greyer; a fill keeps its own alpha), the pen's
+  // share of a px where it is thinner than one, the felt tip's grain a light texture in it.)
+  const strength = select(isFilm, seen.mul(select(isFill, t3.w, clamp(t3.w.div(FILM.fullAt), 0, 1).mul(pen))), t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1))).mul(pen));
   // (A fill on film none at all: one flat, even grey; a fan's triangles each heavier at their own rims streaked it.)
   felt.assign(select(isFilm, select(isFill, float(1), mix(float(1), felt, FILM.grain)), felt));
   // Into the run; laid on at its last shape (a lone shape is a run of one).

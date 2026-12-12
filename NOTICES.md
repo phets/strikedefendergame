@@ -16,3 +16,7 @@ built with, beyond its runtime dependencies in package.json, and their licences.
 
 - **Basis Universal transcoder**, shipped inside three.js (three/examples/jsm/libs/basis), Apache License 2.0. Reads
   the packed textures in the browser.
+- **Special Elite** (the typeface), Astigmatic (Brian J. Bonislawsky), Apache License 2.0,
+  https://github.com/google/fonts/tree/main/apache/specialelite (src/ui/fonts/special-elite.woff, subset to the slides' Latin glyphs with fontTools, its licence beside it
+  in special-elite-LICENSE.txt). The text of the projection board's slides (src/ui/board); the owner's choice of
+  2026-12-12.

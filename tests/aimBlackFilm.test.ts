@@ -47,6 +47,21 @@ describe('the black aim on film', () => {
     expect(rest.every(s => s.kind === KIND.segment && isFilm(s.flags) && isUncut(s.flags))).toBe(true);
   });
 
+  it('is the default: no address draws a call on film', async () => {
+    const { out } = await shapesOf('light', { start: { x: 100, y: 50 }, heading: 1, length: 30 }, '');
+    expect(out.every(s => isFilm(s.flags))).toBe(true);
+  });
+
+  it("draws a strafe as a row of open chevrons pointing its way, evenly spaced from its start to its end, on one band of film", async () => {
+    const laid = { start: { x: 100, y: 50 }, heading: 0, length: 150 }, { out, KIND } = await shapesOf('hog', laid);
+    const cutting = out.filter(s => !isUncut(s.flags)), inked = out.filter(s => isUncut(s.flags));
+    expect(cutting.every(s => s.kind === KIND.triangle && s.alpha === 0)).toBe(true);
+    // (Each chevron a closed outline of six segments; nothing else inked: no pill, dots, rings or ticks.)
+    expect(inked.every(s => s.kind === KIND.segment)).toBe(true);
+    expect(inked.length % 6).toBe(0);
+    expect(inked.length / 6).toBeGreaterThanOrEqual(8);
+  });
+
   it('fills the burst grey behind &burst=fill, with no stroke', async () => {
     const { out, KIND } = await shapesOf('heavy', { start: { x: 100, y: 50 }, heading: 0, length: 50 }, '?aim=black&burst=fill');
     expect(out[0]).toMatchObject({ kind: KIND.disc, alpha: 0 });
@@ -65,8 +80,8 @@ describe('the black aim on film', () => {
     expect(out.filter(s => isUncut(s.flags)).every(s => s.alpha > 0)).toBe(true);
   });
 
-  it('leaves the green aim as it was: no film, its tint first', async () => {
-    const { out, KIND } = await shapesOf('light', { start: { x: 100, y: 50 }, heading: 1, length: 30 }, '');
+  it('leaves the green aim (`?aim=green`) as it was: no film, its tint first', async () => {
+    const { out, KIND } = await shapesOf('light', { start: { x: 100, y: 50 }, heading: 1, length: 30 }, '?aim=green');
     expect(out.every(s => !isFilm(s.flags) && !isUncut(s.flags))).toBe(true);
     expect(out[0]).toMatchObject({ kind: KIND.triangle });
     expect(out[0]!.alpha).toBeGreaterThan(0);

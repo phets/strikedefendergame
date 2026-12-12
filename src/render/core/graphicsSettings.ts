@@ -18,7 +18,7 @@ type CapKey = Exclude<keyof Rung, LeverKey | 'name'>;
 export type Setting = { key: CapKey; kind: 'cap'; group: Group; label: string } | { key: LeverKey; kind: 'lever'; group: Group; label: string; min: number; max: number; step: number };
 
 /** The panel's groups, in its order. */
-export type Group = 'picture' | 'light' | 'world';
+type Group = 'picture' | 'light' | 'world';
 
 /** Every setting, in the panel's order: one per field of Rung. */
 export const SETTINGS: readonly Setting[] = [

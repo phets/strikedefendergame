@@ -1,0 +1,406 @@
+/**
+ * The projection board (in the strike video game; the owner's design of 2026-12-12, a draft behind
+ * `?panels=whiteboard`): a plain flat white board with a clean edge, no props (the owner: "I wanted a white board onto
+ * which we can project information using the acetate slides system"), that slides in over the battle's map; the
+ * overhead projector throws an acetate slide onto it, and the slide carries the panel (boardLayout.ts, painted by
+ * boardArt.ts). Everything seen on it is the projector's: the light's pool, its cut corners and blue rim, the slide's
+ * edge, its ink with the lens's colour fringe, the stage glass's dust, as on the case's lid.
+ *
+ * - **Where it stands:** in the view's overlay (src/render/view.ts), upright and square on to the viewer, a screen on
+ *   the briefing room's wall (the owner, 2026-12-12: text is read as projected "onto the wall"; boardPose.ts), to the
+ *   left of the stopwatch, which stays in front (its card's draw order is after the board's), over the unit shelf
+ *   (the board's draw order after the shelf's card). It is pulled down from the top over the map, as a screen is.
+ * - **Its light:** the battle has no room lamp (the case's projector, src/ui/table/projector.ts, is the table room's
+ *   spot light), so the board carries the projector's light in its own materials: the projector in front and below,
+ *   out of frame, its picture a touch wider at the top (boardPose.ts KEYSTONE); its falloff, cut corners and cool rim,
+ *   the stage glass's dust, and the slide's ink let through (its three colours a hair apart: the case's own
+ *   SLIDE_ABERRATION). The picture is fixed to the projector, not the board: the board comes down into the light, then
+ *   the slide is pushed onto the stage, as the case's are.
+ * - **Choices:** a word on the slide, hovered, is hatched in the friendly blue as the case's missions are; a scale's
+ *   tick is dragged. The presses are found by the pointer's ray met with the board's plane (`at`).
+ *
+ * Cost: two draws (the board's face, its shadow on the map), two textures (the slide, uploaded only when
+ * it is redrawn; the dust, once), drawn only while the board is out.
+ *
+ * @module
+ */
+import * as THREE from 'three/webgpu';
+import { abs, cameraPosition, cos, dot, float, floor, fract, hash, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { GEL, sheetPicture } from '../../render/marks/projector';
+import { hatchFelt, SLIDE_ABERRATION } from '../table/projector';
+import { ASPECT, FIGURE, hitAt, scaleBox, widthOf, type Box, type Slide } from './boardLayout';
+import { isFaceReady, newBoardSlide, paintBoardSlide, warmSteps } from './boardArt';
+import { boardOfSlide, boardPose, KEYSTONE, PICTURE, slideOfBoard, type BoardPose, type NdcBox } from './boardPose';
+
+/** The board, m: its face's width and height (4 by 3, the slide's), and how far under it its shadow lies. */
+const BOARD = { w: 1.24, h: 0.93, d: 0.012 } as const;
+/** The whole board's size (what is fitted to the screen). */
+const OUTER = { w: BOARD.w, h: BOARD.h } as const;
+
+/** The projector's light on the screen, in the screen's metres (the case's pool, src/ui/table/projector.ts paintLight;
+ * the owner's reference, whiteboard/ref-OHP-sch.jpg: a warm cream octagon, tungsten, smaller than the screen): its
+ * frame's half sizes (the slide's frame, PICTURE of the screen), the cut corners' share, the falloff to its edge, its
+ * soft edge, the faint blue rim's width, its tint (warm cream in the middle, a touch deeper at the edge), and the
+ * unlit screen round it in the room's dim light. */
+const LIGHT = { hx: (1.24 / 2) * PICTURE, hy: (0.93 / 2) * PICTURE, cut: 0.14, fall: 0.34, soft: 0.012, rim: 0.012, mid: [1, 0.93, 0.78], edge: [0.93, 0.85, 0.7], room: 0.1 } as const;
+/** The draw's brightness before the picture's tone map (the overlay goes through it with the world). */
+const EXPOSURE = 1.6;
+/** How far the screen's top is tilted forward toward the projector, rad (turned about its foot). */
+const SCREEN_TILT = 0.07;
+
+/** The board's draw order: after the shelf's card (9), before the stopwatch's (10). */
+const ORDER = 9.5;
+
+/** How long the board takes to slide in and out, and a slide to be pushed on or pulled off, s; the share of the board's
+ * slide after which the slide is pushed. */
+const MOTION = { boardS: 0.8, pushS: 0.3, pushAfter: 1, hatchS: 0.14 } as const;
+
+/** The dark room behind the table and the wall the screen hangs on (board metres): how far below the screen's foot the
+ * wall is wholly dark, how far further down the table's far edge falls into that darkness (the map dimming toward its
+ * far edge, no seam), the plaster's paint, the room's light on it (near black, as the opening's room), the projector's
+ * spill round the screen (its strength, and how far out it fades), and the pull-down screen's roller housing and
+ * batten (dark grey, in the room's light). */
+const WALL = { foot: 0.14, dark: 0.45, rgb: [0.55, 0.54, 0.5], room: 0.012, spill: 0.025, spillM: 0.22, housing: [0.05, 0.05, 0.053] } as const;
+
+/** What the panel on the board hears from the pointer: a press on a word or scale (`id`, at slide point `u`), a scale
+ * dragged to `u`, the press let go. */
+interface BoardInput { press(id: string, u: number): void; drag(id: string, u: number): void; release(): void; hover?(id: string | null): void }
+
+/** The board: shows a slide (`kind` names the panel; another kind's slide is pulled off first), redraws the one on, is
+ * taken away; its hover; its motion; and whether it is up and whose slide it carries. */
+export interface Whiteboard {
+  show(kind: string, slide: Slide, input: BoardInput): void;
+  redraw(slide: Slide): void;
+  hide(kind?: string): void;
+  hover(id: string | null): void;
+  readonly hovered: string | null;
+  /** The panel whose slide is on (or coming on), or null. */
+  readonly kind: string | null;
+  /** Each frame: the board's motion and its place. */
+  tick(): void;
+  /** How far the camera has risen from the table to the wall's screen (0 to 1, eased): the page tilts its own camera
+   * up as far (the world's, or the table room's). */
+  readonly lift: number;
+  /** Where slide point (u, v) is on the page (CSS px), for the pictures' tools; and whether the board lies still with
+   * its slide on (presses taken). */
+  pageOf(u: number, v: number): { x: number; y: number };
+  /** The hatched box of word or scale `id` on the slide (u, v), or null. */
+  boxOf(id: string): Box | null;
+  readonly isLive: boolean;
+  /** The marks of `slides` painted ahead in the page's idle moments (a panel's first showing then lays kept marks). */
+  warm(slides: readonly Slide[]): void;
+  /** The pictures' slow motion: the board's and the slide's motion at `pace` of their speed (1: as played). */
+  slow(pace: number): void;
+  dispose(): void;
+}
+
+/** How the board is laid: fixed to the camera (`attach`: the table room's, whose camera moves; else laid in an overlay
+ * scene whose camera stands at its origin), and the page layer its presses' layer is put before (`before`: the
+ * stopwatch's, whose presses stay its own). */
+export interface BoardMount { attach?: boolean; before?: Element | null }
+
+/** The board on `overlay` (the view's overlay, or the table room's scene and camera), its presses taken in `host`. */
+export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }, host: HTMLElement, mount: BoardMount = {}): Whiteboard {
+  const { w: W, h: H, d: D } = BOARD;
+  // The slide: one canvas, its texture sent only when redrawn.
+  const canvas = newBoardSlide(), tex = new THREE.CanvasTexture(canvas);
+  tex.flipY = false; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 8;
+  // The uniforms: the board's slide across (m, the light stays put), the slide's push and turn, the hovered box and how
+  // far its hatching is laid, the lamp's way (the board's face, in the overlay's frame).
+  const shiftU = uniform(0), pushU = uniform(0), turnU = uniform(0), hoverBox = uniform(new THREE.Vector4(-1, -1, -1, -1)), laidU = uniform(0);
+  const lampU = uniform(new THREE.Vector3(0, 0, 1));
+  // The stage glass's dust in the light: the acetate's own picture the battle's marks are thrown through
+  // (src/render/marks/projector.ts sheetPicture, painted at the battle's set-up), its specks half as deep as there.
+  // (Painting a picture of its own in idle time took a 17 ms frame.)
+  const dustTex = sheetPicture();
+  /** The projector's light at a board point (x, y m from the board's middle, where it stands still: the board's slide
+   * added; x the keystone undone): its pool's cut corners and soft edge, its falloff, warm in the middle and cooler to
+   * the edge, the faint blue rim just inside its edge, the stage glass's dust; the room's dim light round it. */
+  const lightAt = (x: THREE.Node<'float'>, y: THREE.Node<'float'>) => {
+    const lu = x.div(LIGHT.hx), lv = y.div(LIGHT.hy), ax = abs(lu), ay = abs(lv);
+    const edge = max(max(ax, ay), ax.add(ay).div(2 - LIGHT.cut));
+    const inside = float(1).sub(smoothstep(1 - LIGHT.soft, 1.0, edge));
+    const r = length(vec2(lu, lv.mul(0.92)));
+    const fall = mix(float(1), float(1 - LIGHT.fall), smoothstep(0, 1.15, r).pow(1.3));
+    const tint = mix(vec3(...LIGHT.mid), vec3(...LIGHT.edge), smoothstep(0.3, 1, r));
+    const rim = smoothstep(1 - LIGHT.soft - LIGHT.rim * 2, 1 - LIGHT.soft - LIGHT.rim, edge).mul(float(1).sub(smoothstep(1 - LIGHT.soft, 1, edge)));
+    const dust = float(1).sub(float(1).sub(texture(dustTex, vec2(lu, lv.negate()).mul(0.5).add(0.5)).r.mul(1.25).min(1)).mul(0.5));
+    const pool = tint.mul(fall).mul(dust).mul(mix(vec3(1, 1, 1), vec3(0.62, 0.74, 1.25), rim.mul(0.55)));
+    return pool.mul(inside).add(vec3(LIGHT.room, LIGHT.room * 0.99, LIGHT.room * 0.96).mul(float(1).sub(inside)));
+  };
+  /** A part's colour `albedo` lit: the projector in front of the board (`lampU`) and its picture at the point, a little
+   * of the room's bounce, a highlight `spec` sharp as `shine`. */
+  const lit = (albedo: THREE.Node<'vec3'>, spec: number, shine: number, x: THREE.Node<'float'>, y: THREE.Node<'float'>) => {
+    const n = normalize(normalWorld), key = max(dot(n, lampU), 0), view = normalize(cameraPosition.sub(positionWorld));
+    const hi = pow(max(dot(reflect(lampU.negate(), n), view), 0), shine).mul(spec);
+    const light = lightAt(x, y);
+    return albedo.mul(key.mul(0.86).add(0.14)).mul(light).add(light.mul(hi)).mul(EXPOSURE);
+  };
+  // (A board point where it stands still under the projector (the board's slide down undone), and across as the
+  // projector throws it: the keystone undone, the picture a touch wider at the top.)
+  const py = positionLocal.y.add(shiftU), px = positionLocal.x.div(float(1).add(py.div(H).mul(2 * KEYSTONE)));
+  // The face: plain white, the slide's ink over it, the hovered word hatched.
+  const faceMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false });
+  {
+    const suv = vec2(px.div(W * PICTURE).add(0.5), float(0.5).sub(py.div(H * PICTURE)));
+    // (The slide pushed in from the right, turned a little while it moves.)
+    const d = suv.sub(vec2(float(1.15).mul(float(1).sub(pushU)).add(0.5), 0.5)).mul(vec2(ASPECT, 1)), c = cos(turnU), s = sin(turnU);
+    const su = vec2(d.x.mul(c).sub(d.y.mul(s)).div(ASPECT), d.x.mul(s).add(d.y.mul(c))).add(0.5);
+    const onSheet = step(0, su.x).mul(step(su.x, 1)).mul(step(0, su.y)).mul(step(su.y, 1)).mul(step(0.001, pushU));
+    const fromAxis = su.sub(0.5), axisR = length(fromAxis), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most));
+    const ink = vec3(texture(tex, su.sub(part)).r, texture(tex, su).g, texture(tex, su.add(part)).b);
+    // (The hover: quick diagonal felt-tip strokes in the friendly blue over the word's box, laid left to right.)
+    const inBox = step(hoverBox.x, su.x).mul(step(su.x, hoverBox.z)).mul(step(hoverBox.y, su.y)).mul(step(su.y, hoverBox.w));
+    const across = su.x.mul(ASPECT * 0.866).add(su.y.mul(0.5)).mul(150), n = floor(across), r = hash(n.add(17.3));
+    const stroke = smoothstep(0.02, 0.12, fract(across)).mul(smoothstep(0.98, float(0.86).sub(r.mul(0.2)), fract(across)));
+    const pressure = float(0.72).add(r.mul(0.28)).mul(float(0.85).add(sin(su.y.mul(37).add(r.mul(40))).mul(0.15))).mul(hatchFelt(su, n, fract(across)));
+    const laidTo = su.x.sub(hoverBox.x).div(max(hoverBox.z.sub(hoverBox.x), 1e-4));
+    const strokes = stroke.mul(pressure).mul(step(laidTo, laidU)).min(1);
+    const share = inBox.mul(onSheet).mul(strokes.mul(0.82).add(min(laidU.mul(3), 1).mul(0.32)));
+    const through = mix(vec3(1, 1, 1), ink, onSheet).mul(mix(vec3(1, 1, 1), vec3(...GEL.ours), share));
+    const white = vec3(0.9, 0.905, 0.91);
+    faceMat.colorNode = lit(white.mul(through), 0.06, 30, px, py);
+  }
+  // The room: the wall near black, the faintest plaster tone where the projector's spill reaches round the screen; under
+  // its foot the darkness the table's far edge falls into (the map dimmed toward its far edge, no seam).
+  const wallMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false });
+  {
+    const wx = positionLocal.x, wy = positionLocal.y, out = length(vec2(max(abs(wx).sub(W / 2), 0), max(abs(wy).sub(H / 2), 0)));
+    const spill = float(1).sub(smoothstep(0, WALL.spillM, out)).pow(2).mul(WALL.spill);
+    wallMat.colorNode = vec3(...WALL.rgb).mul(spill.add(WALL.room)).mul(EXPOSURE);
+    wallMat.opacityNode = smoothstep(-H / 2 - WALL.foot - WALL.dark, -H / 2 - WALL.foot, wy).pow(1.6);
+  }
+  const darkMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false });
+  darkMat.colorNode = vec3(...WALL.housing).mul(EXPOSURE);
+  // The screen's shadow on the wall, soft round its edges (the projector in front: even all round).
+  const shadow = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false });
+  {
+    const dx = max(abs(px).sub(OUTER.w / 2 - 0.01), 0), dy = max(abs(py).sub(OUTER.h / 2 - 0.01), 0);
+    shadow.colorNode = vec3(0, 0, 0);
+    shadow.opacityNode = float(0.42).mul(float(1).sub(smoothstep(0, 0.035, length(vec2(dx, dy)))));
+  }
+  // The geometry, in the screen's own frame: the wall (far wider than any view, its foot under the screen), the screen's
+  // shadow on it, the face (its edge clean), the roller housing over it and the batten at its foot. Drawn in this order
+  // over what is behind (no depth: in the table room the rig stands nearer the camera than the room's things).
+  const wall = new THREE.PlaneGeometry(16, 10 + WALL.dark).translate(0, 5 - H / 2 - WALL.foot - WALL.dark / 2, -0.03);
+  const under = new THREE.PlaneGeometry(OUTER.w + 0.08, OUTER.h + 0.08).translate(0, 0, -D);
+  // (The screen as the owner's reference, whiteboard/ref-OHP-sch.jpg: hung from a slim roller case, its top tilted
+  // forward toward the projector, a slim bottom bar with a pull ring and its cord hanging below. Its parts in a frame of
+  // their own, turned about the screen's foot; the face's own frame centred on it, for the presses.)
+  const face = new THREE.PlaneGeometry(W, H).translate(0, 0, 0.0005);
+  const housing = new THREE.BoxGeometry(W * 1.03, 0.022, 0.026).translate(0, H + 0.011, 0.008);
+  const batten = new THREE.BoxGeometry(W * 0.97, 0.009, 0.01).translate(0, -0.0045, 0.004);
+  const ring = new THREE.TorusGeometry(0.013, 0.0022, 6, 20).translate(0, -0.03, 0.004);
+  // (Short enough to end above the unit shelf, which stands nearer the camera: drawn over the picture, it would hang
+  // in front of the shelf.)
+  const cord = new THREE.BoxGeometry(0.0028, 0.075, 0.0028).translate(0, -0.08, 0.004);
+  const group = new THREE.Group(), screen = new THREE.Group(), faceMesh = new THREE.Mesh(face, faceMat);
+  screen.position.set(0, -H / 2, 0); screen.rotation.x = SCREEN_TILT; faceMesh.position.y = H / 2;
+  const meshes = [new THREE.Mesh(wall, wallMat), new THREE.Mesh(under, shadow), faceMesh, new THREE.Mesh(housing, darkMat), new THREE.Mesh(batten, darkMat), new THREE.Mesh(ring, darkMat), new THREE.Mesh(cord, darkMat)];
+  meshes.forEach((m, k) => { m.renderOrder = ORDER - 0.1 + k * 0.02; m.frustumCulled = false; (k < 2 ? group : screen).add(m); });
+  group.add(screen);
+  group.visible = false;
+  // (Fixed to the table room's camera, which moves; else in the overlay, whose camera stands at its origin.)
+  if (mount.attach) { overlay.camera.add(group); if (!overlay.camera.parent) overlay.scene.add(overlay.camera); } else overlay.scene.add(group);
+
+  // The presses: a layer over the whole view while the wall is up (no press reaches the map behind it), under the
+  // stopwatch's (its presses stay its own: put before it).
+  const catcher = host.insertBefore(Object.assign(document.createElement('div'), { className: 'board-presses' }), mount.before && mount.before.parentElement === host ? mount.before : null);
+  catcher.style.cssText = 'position:fixed;inset:0;z-index:2;display:none;touch-action:none';
+  /** The checks' and the tools' hooks on the presses' layer (as the old panels' DOM carried them): its classes name the
+   * panel on (`pause open`, the smoke's), `data-smoke="result"` while the result is on, and a hit area over each word
+   * and scale (`data-do` its id, its id a class too): a press there is the layer's own. */
+  const hits = new Map<string, HTMLElement>();
+  const placeHits = () => {
+    const kind = st.kind ?? '', cls = `board-presses${kind ? ` ${kind} open` : ''}`;
+    if (catcher.className !== cls) catcher.className = cls;
+    // (The result's hook only once it takes presses: its slide lying on the screen. A check that found it at once
+    // pressed AGAIN while the slide was still being pushed on, and the press did nothing.)
+    if (kind === 'result' && isLive()) catcher.dataset.smoke = 'result'; else delete catcher.dataset.smoke;
+    const ids = st.slide ? st.slide.items.flatMap(it => (it.kind === 'word' || it.kind === 'scale' ? [it.id] : [])) : [];
+    for (const [id, el] of hits) if (!ids.includes(id)) { el.remove(); hits.delete(id); }
+    for (const id of ids) {
+      const b = boxOf(id);
+      if (!b) continue;
+      const a = api.pageOf(b.u0, b.v0), z = api.pageOf(b.u1, b.v1);
+      const css = `position:absolute;left:${Math.min(a.x, z.x).toFixed(1)}px;top:${Math.min(a.y, z.y).toFixed(1)}px;width:${Math.abs(z.x - a.x).toFixed(1)}px;height:${Math.abs(z.y - a.y).toFixed(1)}px`;
+      let el = hits.get(id);
+      if (!el) { el = catcher.appendChild(Object.assign(document.createElement('div'), { className: id })); el.dataset.do = id; hits.set(id, el); }
+      if (el.style.cssText !== css) el.style.cssText = css;
+    }
+  };
+  /** The state: the panel on, its slide and its words' boxes, the panel coming (pushed once the old is off), the
+   * board's share in (0 to 1) and where it is going, the slide's push and where it is going, the hovered word, its
+   * hatching, the drag, the last frame's time. */
+  const st = {
+    kind: null as string | null, slide: null as Slide | null, boxes: new Map<string, Box>(), input: null as BoardInput | null,
+    next: null as { kind: string; slide: Slide; input: BoardInput } | null,
+    shown: 0, toShown: 0, push: 0, toPush: 0, hovered: null as string | null, laid: 0, drag: null as string | null, last: performance.now(), pace: 1, warmFrames: 3, pose: null as BoardPose | null,
+  };
+  let disposed = false;
+  const ray = new THREE.Raycaster(), plane = new THREE.Plane(), ndc = new THREE.Vector2(), hit = new THREE.Vector3(), normal = new THREE.Vector3(), point = new THREE.Vector3();
+  /** The slide point (u, v) under the page point (x, y) CSS px, on the board's plane (beyond its edge too: a drag). */
+  const at = (x: number, y: number): [number, number] | null => {
+    ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+    ray.setFromCamera(ndc, overlay.camera);
+    group.updateMatrixWorld();
+    normal.set(0, 0, 1).transformDirection(faceMesh.matrixWorld);
+    point.set(0, 0, 0).applyMatrix4(faceMesh.matrixWorld);
+    plane.setFromNormalAndCoplanarPoint(normal, point);
+    if (!ray.ray.intersectPlane(plane, hit)) return null;
+    faceMesh.worldToLocal(hit);
+    return slideOfBoard(hit.x / W + 0.5, 0.5 - hit.y / H);
+  };
+  const isLive = () => st.shown >= 1 && st.push >= 1 && !st.next && st.slide !== null;
+  const hover = (id: string | null) => {
+    if (id === st.hovered) return;
+    st.hovered = id; st.laid = 0;
+    const b = id ? boxOf(id) : null;
+    hoverBox.value.set(b ? b.u0 : -1, b ? b.v0 : -1, b ? b.u1 : -1, b ? b.v1 : -1);
+    st.input?.hover?.(id);
+  };
+  /** The hatched box of `id`: a word's written box, a scale's line and figure, a little round each. */
+  const boxOf = (id: string): Box | null => {
+    const s = st.slide?.items.find(it => (it.kind === 'word' || it.kind === 'scale') && it.id === id);
+    if (!s) return null;
+    const b = s.kind === 'scale' ? { ...scaleBox(s), u1: s.u1 + FIGURE.gap + widthOf(s.figure, FIGURE.size) + 0.01 } : st.boxes.get(id);
+    if (!b) return null;
+    const pv = 0.012, pu = pv / ASPECT;
+    return { u0: b.u0 - pu, v0: b.v0 - pv, u1: b.u1 + pu, v1: b.v1 + pv };
+  };
+  catcher.addEventListener('pointermove', e => {
+    if (!isLive()) return;
+    const q = at(e.clientX, e.clientY);
+    if (st.drag) { if (q) st.input?.drag(st.drag, q[0]); return; }
+    const id = q ? hitAt(st.slide!, st.boxes, q[0], q[1]) : null;
+    hover(id);
+    catcher.style.cursor = id ? 'pointer' : '';
+  });
+  catcher.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    if (!isLive() || e.button !== 0) return;
+    const q = at(e.clientX, e.clientY), id = q ? hitAt(st.slide!, st.boxes, q[0], q[1]) : null;
+    if (!id || !q) return;
+    hover(id);
+    if (st.slide!.items.some(it => it.kind === 'scale' && it.id === id)) { st.drag = id; catcher.setPointerCapture(e.pointerId); }
+    st.input?.press(id, q[0]);
+  });
+  const release = () => { if (st.drag) { st.drag = null; } st.input?.release(); };
+  catcher.addEventListener('pointerup', release);
+  catcher.addEventListener('pointercancel', release);
+  catcher.addEventListener('contextmenu', e => e.preventDefault());
+
+  /** Paints `slide` onto the sheet and sends it. */
+  const paint = (slide: Slide) => {
+    const p = paintBoardSlide(canvas, slide);
+    st.slide = slide; st.boxes = p.boxes; tex.needsUpdate = true;
+    // (The hatched box follows a word that moved or was ringed, its hatching kept as laid: the graphics' live numbers
+    // redraw the slide four times a second, and a hatching laid afresh each time flickered.)
+    const b = st.hovered ? boxOf(st.hovered) : null;
+    if (st.hovered && !b) hover(null);
+    else if (b) hoverBox.value.set(b.u0, b.v0, b.u1, b.v1);
+  };
+  const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+  const lens = { fov: 70, aspect: 1 }, fitBox: NdcBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
+  const api: Whiteboard = {
+    get kind() { return st.next?.kind ?? (st.toShown > 0 ? st.kind : null); },
+    get hovered() { return st.hovered; },
+    get isLive() { return isLive(); },
+    get lift() { return inOut(st.shown); },
+    boxOf,
+    slow(pace) { st.pace = pace; },
+    warm(slides) {
+      const steps = warmSteps(slides);
+      type Idle = (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number;
+      const idle: Idle = (window as { requestIdleCallback?: Idle }).requestIdleCallback ?? (cb => window.setTimeout(() => cb({ timeRemaining: () => 8 }), 50));
+      // (A few marks each idle moment while it has time left, one at least: each is a few ms of felt, and a page drawing
+      // flat out has no idle moments, only the timeout's.)
+      const run = (d: { timeRemaining(): number }) => {
+        if (disposed) return;
+        if (!isFaceReady()) { idle(run, { timeout: 300 }); return; }
+        do steps.shift()?.(); while (steps.length && d.timeRemaining() > 6);
+        if (steps.length) idle(run, { timeout: 300 });
+      };
+      idle(run, { timeout: 1000 });
+    },
+    pageOf(u, v) {
+      group.updateMatrixWorld();
+      const [bu, bv] = boardOfSlide(u, v);
+      hit.set((bu - 0.5) * W, (0.5 - bv) * H, 0).applyMatrix4(faceMesh.matrixWorld).project(overlay.camera);
+      return { x: ((hit.x + 1) / 2) * innerWidth, y: ((1 - hit.y) / 2) * innerHeight };
+    },
+    show(kind, slide, input) {
+      if (st.kind === kind && st.toShown > 0 && !st.next) { st.input = input; this.redraw(slide); return; }
+      st.next = { kind, slide, input }; st.toShown = 1; st.toPush = 0;
+      st.drag = null; hover(null);
+    },
+    redraw(slide) { if (st.next) st.next.slide = slide; else paint(slide); },
+    hide(kind) {
+      if (kind && this.kind !== kind) return;
+      st.next = null; st.toPush = 0; st.toShown = 0; st.drag = null; hover(null);
+    },
+    hover,
+    tick() {
+      const now = performance.now(), dt = Math.min(0.1, (now - st.last) / 1000) * st.pace;
+      st.last = now;
+      // The board's motion: in, then the slide pushed; the slide pulled off, then out (or the next one painted, pushed).
+      if (st.next && st.push <= 0 && isFaceReady()) {
+        st.kind = st.next.kind; st.input = st.next.input; paint(st.next.slide); st.next = null; st.toPush = 1;
+      }
+      const boardStep = dt / MOTION.boardS, pushStep = dt / MOTION.pushS;
+      if (st.toShown > st.shown) st.shown = Math.min(1, st.shown + boardStep);
+      else if (st.toShown < st.shown && st.push <= 0.35) st.shown = Math.max(0, st.shown - boardStep * 1.3);
+      const wantPush = st.next ? 0 : st.toPush && st.shown >= MOTION.pushAfter ? 1 : 0;
+      if (wantPush > st.push) st.push = Math.min(1, st.push + pushStep);
+      else if (wantPush < st.push) st.push = Math.max(0, st.push - pushStep * 1.4);
+      if (st.hovered && st.laid < 1) st.laid = Math.min(1, st.laid + dt / MOTION.hatchS);
+      // (Its first frames, the battle's first (the HUD's prepaint, the clock held): the board drawn once off the screen's
+      // right edge and the blank slide sent, so its pipelines and the slide's mips are built then, not at the first
+      // Escape: that took a 110 ms frame.)
+      if (st.warmFrames > 0 && st.shown <= 0) {
+        if (st.warmFrames === 3) tex.needsUpdate = true;
+        st.warmFrames--;
+        group.visible = st.warmFrames > 0;
+        group.position.set(40, 0, -3); group.rotation.set(0, 0, 0); group.scale.setScalar(1);
+        return;
+      }
+      const isOut = st.shown > 0;
+      group.visible = isOut;
+      if (!isOut) {
+        if (st.kind && st.toShown === 0) { st.kind = null; st.input = null; }
+        catcher.style.display = 'none'; catcher.className = 'board-presses'; delete catcher.dataset.smoke;
+        return;
+      }
+      // Its place: the screen on the wall square on to the viewer, left of the stopwatch (its box, the watch's share of
+      // the screen's height and a margin), the wall's foot above the shelf.
+      const cam = overlay.camera;
+      lens.fov = cam.fov; lens.aspect = cam.aspect;
+      const watchW = (0.3 * innerHeight) / Math.max(1, innerWidth) * 2;
+      fitBox.x0 = -0.9; fitBox.x1 = 0.95 - watchW; fitBox.y0 = -0.56; fitBox.y1 = 0.86;
+      const pose = boardPose(lens, OUTER.w, OUTER.h, fitBox);
+      st.pose = pose;
+      // (The camera rising from the table to the wall behind it: the wall and its screen come down into the view from
+      // above as the page's camera tilts up (lift), eased in and out; the projector's light and the slide hang with the
+      // screen.)
+      const viewH = 2 * -pose.z * Math.tan((cam.fov * Math.PI) / 360), off = (1 - inOut(st.shown)) * (viewH / 2 - pose.y + (H / 2 + WALL.foot) * pose.scale + 0.05);
+      group.position.set(pose.x, pose.y + off, pose.z);
+      group.rotation.set(0, 0, 0);
+      group.scale.setScalar(pose.scale);
+      shiftU.value = 0;
+      pushU.value = inOut(st.push); turnU.value = (1 - st.push) * 0.05;
+      laidU.value = st.laid;
+      // The presses taken over the whole view while the wall is up (none reaches the map behind it), its hooks placed.
+      catcher.style.display = st.shown >= 1 ? '' : 'none';
+      placeHits();
+    },
+    dispose() {
+      disposed = true;
+      group.removeFromParent();
+      for (const m of meshes) m.geometry.dispose();
+      for (const m of [faceMat, shadow, wallMat, darkMat]) m.dispose();
+      tex.dispose();
+      catcher.remove();
+    },
+  };
+  return api;
+}

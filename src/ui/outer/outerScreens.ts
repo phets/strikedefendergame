@@ -12,9 +12,8 @@
  *   a paper card), each with its price on a hanging tag (red on a dimmed card when too dear; gone, with a green tick
  *   stamped, once bought); and a rubber cap that plays the mission picked. A press on a tag picks it, a second press
  *   or the cap plays it, and so does its number key (the tag on the cap shows it).
- * - The result: a clipboard sheet with a green or red stamp, the stars stamped one after another, a pictogram under
- *   each (the first star is the win; the others the mission's conditions, ticked or crossed; dimmed on a loss), the pay counted up on glass, and rubber caps: again, next (when there is a next
- *   mission), the chapter.
+ * - The result is no longer here: it is a slide on the screen on the wall behind the table (src/ui/board, the owner's
+ *   design of 2026-12-12).
  *
  * Drawn from src/game/outerModel.ts only. No sentence, nothing scrolls, every length scales with the screen's height
  * (docs/HOUSE-RULES.md 0b, 10); a change of state moves in 120 to 250 ms. Drawn again with a new model (after a
@@ -22,11 +21,10 @@
  *
  * @module
  */
-import type { ChapterModel, MissionTile, OfferTile, ResultModel } from '../../game/outerModel';
+import type { ChapterModel, MissionTile, OfferTile } from '../../game/outerModel';
 import { PORTRAITS, portraitOf } from '../../render/cards/portraits';
 import { loadPictures, installKit } from '../kit';
 import { STYLE_DEFS } from '../style';
-import { mmssRound } from '../timeText';
 import { glyphBody } from '../glyphs';
 import sheet from './outer.css?inline';
 import { installOuterPlates } from './outerPlates';
@@ -122,8 +120,8 @@ const OFFER_TILT = [-2, 1.5, -1, 2.2, -1.6, 1.2, -2.4, 1.8], PRICE_TILT = [-3.3,
 /** The most offers the row holds (more would need a second page, never a scroll bar), and how many it holds at their
  * full size: more are drawn smaller, to the row's width. */
 const MOST_OFFERS = 10, FULL_OFFERS = 8;
-/** How long the currency takes to reach a new figure, and the pay to count up (after the stars are stamped), ms. */
-const FUNDS_MS = 250, PAY_MS = 700, PAY_AFTER_MS = 1500;
+/** How long the currency takes to reach a new figure, ms. */
+const FUNDS_MS = 250;
 
 /** Pictogram `name` as an SVG: class `cls`, its strokes `width` thick, drawn through filter `filter` if given. */
 function glyph(name: keyof typeof GLYPHS, cls = '', width = 2.3, filter = ''): string {
@@ -295,37 +293,8 @@ export function chapterScreen(host: HTMLElement, m: ChapterModel, play: (id: str
   if (isFirst) s.root.querySelector<HTMLElement>('.cap.go')?.focus({ preventScroll: true });
 }
 
-/** One star of the result with what is under it: the star stamped if earned; its pictogram with a tick or a cross (on
- * a loss only the win is crossed); its label and the figure reached against what it needed (the figure alone marked
- * met or failed); and, for a style of lamps, a lamp lit when it was met. */
-function resultSlot(l: StarLine, j: number, won: boolean): string {
-  const isMet = l.state === 'met', mark = !won && j > 0 ? '' : glyph(isMet ? 'tick' : 'cross', `mark ${isMet ? 'yes' : 'no'}`, 3.4, 'loop-rough');
-  return `<div class="slot ${isMet ? 'on' : ''} ${l.state}" style="--k:${j}"><i></i><div class="cond">${glyph(pictoOf(l), 'pic')}${mark}</div>`
-    + `<div class="said"><b>${l.label}</b><p>${l.now ? `${figure(l.now, 'now')}<u>/</u>` : ''}${figure(l.target, 'tgt')}</p></div><b class="led cx${isMet ? ' on' : ''}"></b></div>`;
-}
-
-/** The result screen of `r` in `host`: `again`, `next` (no cap without a next mission) and `chapter`. */
-export function resultScreen(host: HTMLElement, r: ResultModel, again: () => void, next: (() => void) | undefined, chapter: () => void): void {
-  const root = screenIn(host, `result ${r.won ? 'won' : 'lost'}`), ink = r.won ? '#2f8a3c' : '#c8302a';
-  root.innerHTML = `${DEFS}<div class="scene">${TABLE_HTML}<div class="abs map"></div>`
-    + `<div class="abs board"><div class="sheet paper"><div class="head"><span>${r.chapter.toUpperCase()}</span><b>${r.n}</b><span>${r.name === `${r.n}` ? '' : r.name.toUpperCase()}</span><em>${mmssRound(r.time)}</em></div><div class="status cx"><b>${r.won ? 'WON' : 'LOST'}</b></div>`
-    + `<svg class="verdict" viewBox="0 0 540 150"><g filter="url(#loop-ink)"><rect x="8" y="8" width="524" height="134" rx="10" fill="none" stroke="${ink}" stroke-width="9"/><text x="277" y="112" text-anchor="middle" fill="${ink}">${r.won ? 'WON' : 'LOST'}</text></g></svg>`
-    + `<div class="trio">${linesOf(r, (r as { conditions?: OldLine[] }).conditions, !r.won).map((l, j) => resultSlot(l, j, r.won)).join('')}</div></div><div class="clip"></div></div>`
-    + `<div class="abs pay frame">${label('PAY')}<div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span>0</span></div><div class="bar"><b></b></div>${label('FUNDS', 'total-lbl')}<div class="total cx"><b>${r.currency}</b></div></div>`
-    + `<div class="abs desk cx"></div><div class="abs ctl plate"><button class="cap" data-sound="tile" data-do="again">${glyph('again')}</button>${next ? `<button class="cap" data-sound="tile" data-do="next">${glyph('next')}</button>` : ''}<button class="cap" data-sound="tile" data-do="chapter">${glyph('chapter')}</button></div></div>`;
-  const acts: Record<string, (() => void) | undefined> = { again, next, chapter };
-  root.addEventListener('click', e => acts[(e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do ?? '']?.());
-  const glass = root.querySelector<HTMLElement>('.pay .phos span')!, bar = root.querySelector<HTMLElement>('.pay .bar b')!;
-  setTimeout(() => count(glass, 0, r.pay, PAY_MS, n => `${n}`, done => bar.style.setProperty('--done', (r.pay > 0 ? done : 0).toFixed(3))), PAY_AFTER_MS);
-  // The control a player most likely wants: the next mission, the chapter after the last one, again after a loss.
-  const main = root.querySelector<HTMLElement>(`[data-do="${next ? 'next' : r.won ? 'chapter' : 'again'}"]`);
-  main?.classList.add('main');
-  main?.focus({ preventScroll: true });
-}
-
-/** What the pictures' tools do (window.__outer, as window.__strike is the battle's): `chapter(m)` and `result(r)`
- * lay the chapter screen of `m` or the result screen of `r` over the page, their controls doing nothing. */
-if (typeof window !== 'undefined') (window as { __outer?: { chapter(m: ChapterModel): void; result(r: ResultModel): void } }).__outer = {
+/** What the pictures' tools do (window.__outer, as window.__strike is the battle's): `chapter(m)` lays the chapter
+ * screen of `m` over the page, its controls doing nothing. (The result is on the wall's screen now: window.__board.) */
+if (typeof window !== 'undefined') (window as { __outer?: { chapter(m: ChapterModel): void } }).__outer = {
   chapter: m => chapterScreen(document.body.appendChild(document.createElement('div')), m, () => {}, () => {}),
-  result: r => resultScreen(document.body.appendChild(document.createElement('div')), r, () => {}, r.next ? () => {} : undefined, () => {}),
 };
