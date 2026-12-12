@@ -28,6 +28,9 @@ import type { HudModel } from './hudModel';
 import { pauseActionsOf } from './pauseMenu';
 import type { Play } from './outerLoop';
 import type { PanelList } from '../ui/panels';
+import { mountBoard, mountBoardGraphics, mountBoardPause } from '../ui/board/boardPanels';
+import type { Whiteboard } from '../ui/board/whiteboard';
+import { pageFlags } from './pageFlags';
 
 /** The armoured infantry carriers among the vehicle types (drawn on the wave's board with the infantry's cross). */
 const MECH: readonly string[] = ['btr60', 'btr70', 'btr80', 'bmp1', 'bmp2'];
@@ -40,7 +43,7 @@ export const boardKinds = (types: Balance['types']): Record<string, Kind> => Obj
  * stopwatch's models (the watch left out of the picture with `?nowatch`), the page's sound, the play's way to leave, the cards (the fleet, then the assets on their way), how a card is picked,
  * the battle's signal, and the shelf's host (outside the battle's layers, as the watch's: they are masked by the
  * watch's outline, and its presses must not be). */
-interface HudMount extends Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock' | 'gpu' | 'ui'> {
+interface HudMount extends Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock' | 'gpu' | 'ui' | 'camera'> {
   root: HTMLElement;
   status: HTMLElement;
   shelfHost: HTMLElement;
@@ -66,8 +69,8 @@ interface HudPanels {
 }
 
 /** The battle `ctx` and the HUD's `parts` as the panels are mounted with them, the shelf's host made. */
-export const hudMount = (ctx: Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock' | 'gpu' | 'ui'>, parts: Omit<HudMount, keyof BattleCtx | 'shelfHost'>): HudMount => ({
-  battle: ctx.battle, table: ctx.table, view: ctx.view, clock: ctx.clock, gpu: ctx.gpu, ui: ctx.ui, ...parts, shelfHost: document.body.appendChild(document.createElement('div')),
+export const hudMount = (ctx: Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock' | 'gpu' | 'ui' | 'camera'>, parts: Omit<HudMount, keyof BattleCtx | 'shelfHost'>): HudMount => ({
+  battle: ctx.battle, table: ctx.table, view: ctx.view, clock: ctx.clock, gpu: ctx.gpu, ui: ctx.ui, camera: ctx.camera, ...parts, shelfHost: document.body.appendChild(document.createElement('div')),
 });
 
 /** Whether the next wave's sign stands in the world: not (the owner, 2026-12-10, "I also want to remove these signs":
@@ -114,11 +117,12 @@ function shelfIn({ battle, table, view, clock, ui, shelfHost, shelfModel, cardsO
 
 /** The graphics panel (G, src/ui/graphicsPanel.ts) over the stats overlay `stats` it turns on: the player's settings put
  * into the picture at once and kept in this browser. */
-function graphicsIn({ view, clock, gpu, root, signal }: HudMount, stats: ReturnType<typeof mountStatsOverlay>) {
+function graphicsIn(m: HudMount, stats: ReturnType<typeof mountStatsOverlay>) {
+  const { view, clock, gpu, root, signal } = m;
   const kept = loadGraphics(), canvas = gpu.canvas;
   let pausedBefore = false;
   const keep = () => saveGraphics({ rung: view.graphics?.get() ?? kept.rung, stats: stats.isShown });
-  mountGraphicsPanel({
+  const actions: Parameters<typeof mountGraphicsPanel>[0] = {
     get: () => view.graphics?.get() ?? kept.rung,
     // (What is asked for kept at once: the view holds its old settings until the new ones' pipelines are built.)
     set: r => { const done = view.graphics?.set(r); saveGraphics({ rung: r, stats: stats.isShown }); return done; },
@@ -127,8 +131,23 @@ function graphicsIn({ view, clock, gpu, root, signal }: HudMount, stats: ReturnT
     live: () => { const f = view.graphics?.frameStats(); return { gpuMs: f?.gpuMs ?? null, cpuMs: f?.cpuMs ?? 0, w: canvas.width, h: canvas.height }; },
     hold: () => { pausedBefore = clock.isPaused; clock.isPaused = true; },
     release: () => { clock.isPaused = pausedBefore; },
-  }, root, signal);
+  };
+  // (The owner's draft, ?panels=whiteboard: the panel a slide on the whiteboard, src/ui/board.)
+  const board = boardOf(m);
+  if (board) mountBoardGraphics(actions, board, () => board.kind === 'pause', signal);
+  else mountGraphicsPanel(actions, root, signal);
   return { value: undefined };
+}
+
+/** The whiteboard of the battle mounted with `m` (the owner's draft, ?panels=whiteboard: the result, pause and
+ * graphics panels as slides projected on it, src/ui/board), made at its first asking; null without the flag or
+ * where the view has no overlay. */
+const boards = new WeakMap<AbortSignal, Whiteboard>();
+function boardOf({ view, signal }: Pick<HudMount, 'view' | 'signal'>): Whiteboard | null {
+  if (pageFlags().panels !== 'whiteboard' || !view.overlay) return null;
+  let b = boards.get(signal);
+  if (!b) { b = mountBoard(view.overlay, document.body, signal); boards.set(signal, b); }
+  return b;
 }
 
 /** The feedback's motions: the moments the HUD answers with a motion (src/game/hudCues.ts), played once each; the last
@@ -150,7 +169,15 @@ export const HUD_PANELS: PanelList<HudMount, HudPanels, HudModel> = [
   { id: 'stats', mount: ({ root }) => { const stats = mountStatsOverlay(root); stats.show(loadGraphics().stats); return { value: stats }; } },
   { id: 'graphics', mount: (m, { stats }) => graphicsIn(m, stats!) },
   // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
-  { id: 'pause', mount: ({ audio, clock, leave, root, signal }) => { const panel = mountPausePanel(pauseActionsOf(audio, clock, leave), root, signal); return { value: panel, update: () => panel.update(clock.isPaused) }; } },
+  // (The owner's draft, ?panels=whiteboard: a slide on the whiteboard, src/ui/board; the board moved each frame here.)
+  {
+    id: 'pause', mount: m => {
+      const { audio, clock, leave, root, signal, camera } = m, board = boardOf(m), actions = pauseActionsOf(audio, clock, leave);
+      if (board) { const panel = mountBoardPause(actions, board, signal); return { value: panel, update: () => { panel.update(clock.isPaused); board.tick(camera.el); } }; }
+      const panel = mountPausePanel(actions, root, signal);
+      return { value: panel, update: () => panel.update(clock.isPaused) };
+    },
+  },
   // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
   // wave's strip; in the view's overlay where it has one.
   {

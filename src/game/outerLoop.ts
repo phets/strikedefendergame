@@ -33,6 +33,7 @@ import { liveStars, type StarView } from './starView';
 import { pageFlags } from './pageFlags';
 import { chapterOf, isTrial, placeOf } from './places';
 import { createTableControls } from './tableControls';
+import { showResultBoard } from '../ui/board/boardPanels';
 
 /** The page's play: its seed, for a mission what watches its end, and its opening camera when it sets one. */
 export interface Play {
@@ -159,8 +160,9 @@ function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Batt
       // The result once the HUD has left (src/ui/feedback.ts): it came over the plates still leaving, two layers at once.
       setTimeout(() => {
         showScreen({ is: 'result', id: m.id, won, stars: r.stars });
-        const shown = host();
-        resultScreen(shown, r, () => onward.again(shown), r.next ? () => onward.next(shown, r.next!) : undefined, () => onward.chapter(shown));
+        const shown = host(), next = r.next ? () => onward.next(shown, r.next!) : undefined;
+        // (The owner's draft, ?panels=whiteboard: the result a slide on the battle's whiteboard, src/ui/board.)
+        if (pageFlags().panels !== 'whiteboard' || !showResultBoard(r, () => onward.again(shown), next, () => onward.chapter(shown))) resultScreen(shown, r, () => onward.again(shown), next, () => onward.chapter(shown));
         onward.shown?.();
       }, HUD_LEAVE_MS);
       return true;

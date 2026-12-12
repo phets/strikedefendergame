@@ -81,6 +81,46 @@ has a visible edge like the slides in the intro." Behind a switch to compare: `?
   three spots over the dark woods, A deep in them, B a block, C their edge: the preview, the gun held and the HOG held,
   each whole with 1:1 and 3x crops).
 
+## Current state (2026-12-12): the panels as a whiteboard (a DRAFT behind `?panels=whiteboard`)
+
+The owner's design (the lead's notes, `art-direction/panels-whiteboard.md`: "I want a whiteboard to slide in over the
+map/case and the data to be displayed by being drawn on an acetate slide that is projected onto the whiteboard"; his
+answers: click the drawn words, drag a mark on a scale, an in-game draft). **A draft for him to steer: without the flag
+every panel is as before, and the old panels stay in main until he approves.** `src/ui/board/`:
+
+- **The board** (`whiteboard.ts`): white melamine, a bare aluminium frame, a tray with three felt markers (black, red,
+  blue caps) and a felt eraser, built in three's geometry (five draws). It lies in the view's overlay, leaning back as
+  the map does under the battle's camera (`boardPose.ts`: the camera's tilt held between 1.08 and 1.3 rad, else the
+  far rows were too squashed to read), fitted left of the stopwatch. Draw order 9.5: over the shelf's card (9), under
+  the watch's (10). It slides in from the right (0.42 s), into the light, then the slide is pushed on (0.3 s).
+- **Its light:** the battle has no room lamp, so the board's own materials carry the projector: the lamp straight
+  above, its falloff, cut corners and cool rim, the slide's ink with the lens's aberration, all held to the projector
+  (the board slides in under a still picture). The overlay goes through the picture's tone map: `EXPOSURE` 1.6.
+- **The slide** (`boardLayout.ts`, pure and tested; `boardArt.ts`): one canvas (2048 x 1536), the mission slide's
+  felt-tip hand (Ink Free bold) with feltStroke.ts's felt; each mark painted once and kept, a redraw only lays kept
+  marks; figures laid from kept characters (a dragged tick's figure and the live numbers cost no felt pass); writing
+  over 84 px painted at 84 and scaled up (WON's felt took 40 ms). The inks: black, red (44,2,1) for a loss, ours a
+  dense GEL.ours (the gel's own let-through read sky blue once tone mapped). A setting that is on is ringed.
+- **Choices and values:** a word hovered is hatched in the friendly blue (the case's strokes, `projector.ts
+  hatchFelt`, now exported); a press acts at once (no hold, unlike the old caps); a scale's tick is dragged. Presses:
+  a layer over the board's outline only (`.board-presses`, z-index 2, after the shelf's host), the pointer's ray met
+  with the board's plane.
+- **The panels** (`boardPanels.ts`): the pause and graphics keep their keys (the old `pauseKeys`, `graphicsKeys`; the
+  keys' focus is the hatched word), their actions and HUD_PANELS' order (battleHud.ts picks the board in the same two
+  entries; the pause entry moves the board each frame). The result: outerLoop.ts asks `showResultBoard` (the battle's
+  board, kept in `live` until the battle ends); a loss crosses the win only, as the old screen did.
+- **Hitches handled:** the board drawn off-screen in its first frames (the HUD's prepaint) and its marks painted ahead
+  in idle slices (`warm`, one at least each callback: a page drawing flat out has no idle time). The first Escape took
+  110 ms and the first G 230 ms before.
+- **Measures** (5080 headless, 1366x768, `node tools/whiteboardShots.mjs <out> measure`, one run, uncapped): pause up
+  mean 5.7 ms (today's panel 6.3), graphics 6.7 (5.5), first opening worst 28 ms pause, 13 ms graphics (today's 67 and
+  109).
+- **Shots:** `node tools/whiteboardShots.mjs <out>` (geisa-south: the slide-in strip in slow motion `__board.slow`, the
+  pause, a word hovered, a tick mid-drag, the graphics, the result won and lost staged by `__board.result`).
+- **Not done:** the board over the case (the table's G panel: its slide would be a fifth layer of the slides' array,
+  the board lit by the room's real lamp); no keys on the result's board (the old screen's focus); the result's figures
+  are not counted up nor its stars drawn one by one; the eraser is a plain block.
+
 ## Current state (2026-12-12): the hit on the shelf
 
 The owner, on the hit vignette: "Move to the shelf". The small picture of the aircraft being hit beside the "!" is gone

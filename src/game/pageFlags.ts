@@ -11,6 +11,7 @@
  * | `?gputime` | app.ts | GPU timestamps (in development only) |
  * | `?mission=<id>` | outerLoop.ts | the mission played (`free`: the endless battle; `front-1` to `front-4`, `front-hold`, `front-river` and `front-flank`: the front missions' try-outs, `geisa-hold`, `geisa-nw`, `geisa-south` and `geisa-town`: the Geisa campaign's four missions on the big table, trial chapters', never saved; `profile-1`: the profiling scene, a stress scene for tools/profileMission.mjs, never play) |
  * | `?swap=<type>`, `?bmp2` | outerLoop.ts | each wave's first T-72 swapped for that type |
+ * | `?panels=whiteboard` | battleHud.ts, outerLoop.ts | the owner's draft: the result, pause and graphics panels as a whiteboard with a projected slide (src/ui/board) |
  *
  * @module
  */
@@ -31,6 +32,8 @@ interface PageFlags {
   readonly mission: string | null;
   /** The vehicle type each wave's first T-72 is swapped for, or null. */
   readonly swap: string | null;
+  /** The panels asked for: 'whiteboard' (the draft, src/ui/board), or null (the old panels). */
+  readonly panels: 'whiteboard' | null;
 }
 
 /** The switches the address `search` asks for (`startCash`: a preview copy's window.__startCash). */
@@ -44,6 +47,7 @@ export function flagsOf(search: string, startCash?: number): PageFlags {
     gpuTime: ask.has('gputime'),
     mission: ask.get('mission'),
     swap: ask.get('swap') ?? (ask.has('bmp2') ? 'bmp2' : null),
+    panels: ask.get('panels') === 'whiteboard' ? 'whiteboard' : null,
   };
 }
 

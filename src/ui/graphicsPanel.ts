@@ -29,7 +29,7 @@ const pictureGlyph = glyphFile('picture');
 
 /** What the panel's controls act on: the settings held and setting them, the stats overlay, the live numbers, and
  * holding the game while the panel is open. */
-interface GraphicsActions {
+export interface GraphicsActions {
   get(): Rung;
   /** Puts `r` in; resolves once it is (its pipelines built: the pressed control's lamp blinks till then). */
   set(r: Rung): Promise<void> | void;
