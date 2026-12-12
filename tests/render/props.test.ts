@@ -29,7 +29,9 @@ test('a prop within a burst\'s reach shows its wreck from the burst\'s time; a s
   const places: PropPlace[] = [{ kit: 'farm', piece: 'bale_round', x: 0, y: 0, turn: 0 }, { kit: 'farm', piece: 'bale_round', x: 100, y: 0, turn: 0 }];
   const p = createProps(places, { farm: 'farm_kit.glb', village: 'village_kit.glb', garden: 'garden_kit.glb', border: 'border_kit.glb' }, () => 300);
   await p.ready;
-  const draws = (name: 'whole' | 'wrecked') => p.group.children.filter((_, k) => (name === 'whole' ? k % 2 === 0 : k % 2 === 1)) as THREE.InstancedMesh[];
+  // (One batch a material: the bale's, then its wreck's; a batch's count its instances shown.)
+  const batches = p.group.children as THREE.BatchedMesh[], shownIn = (b: THREE.BatchedMesh) => Array.from({ length: b.instanceCount }, (_, id) => b.getVisibleAt(id)).filter(Boolean).length;
+  const draws = (name: 'whole' | 'wrecked') => [{ count: shownIn(batches[name === 'whole' ? 0 : 1]!) }];
   // (A burst of 20 m at (10, 0) at t 5: the first bale within its reach, the second far beyond.)
   const bursts = [{ x: 10, y: 0, z: 300, t: 5, radius: 20 }];
   p.update(bursts, 4);
@@ -41,8 +43,9 @@ test('a prop within a burst\'s reach shows its wreck from the burst\'s time; a s
   expect(p.wrecked()).toBe(1);
   // (The wreck stands where the bale stood: its matrix the first bale's, on the ground.)
   const m = new THREE.Matrix4(), at = new THREE.Vector3();
-  draws('wrecked')[0]!.getMatrixAt(0, m);
+  batches[1]!.getMatrixAt(0, m);
   expect(at.setFromMatrixPosition(m).toArray()).toEqual([0, 300, -0]);
+  expect(batches).toHaveLength(2);
   p.update(bursts, 2);
   expect(draws('whole')[0]!.count).toBe(2);
   expect(p.wrecked()).toBe(0);
