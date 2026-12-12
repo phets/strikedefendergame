@@ -105,6 +105,10 @@ const PROJECTOR = (() => {
   return { sheet, isPainted: false };
 })();
 
+/** The sheet's picture (its flaws, painted by paintSheet at a battle's set-up), for the projection board's dust
+ * (src/ui/board/whiteboard.ts): the same stage glass. */
+export const sheetPicture = (): THREE.DataTexture => PROJECTOR.sheet;
+
 /** Draws the sheet's flaws into its picture, and the felt's grain into its own, the first time only (about 0.2 s: a
  * battle's set-up). */
 export function paintSheet(): void {

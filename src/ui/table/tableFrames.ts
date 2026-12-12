@@ -12,6 +12,9 @@ import { createTableGraphics } from './tableGraphics';
 import { WORLD_FADE } from './tableUniforms';
 import type { TableParts } from './tableState';
 
+/** How far the table's camera tilts up as it rises to the screen on the wall behind the table, rad. */
+const TABLE_RISE = 0.5;
+
 /** The table loop's pacing: how many frames it may have sent that the GPU has not yet finished. */
 const PACE = { ahead: 2 } as const;
 
@@ -54,6 +57,10 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     // The opening's state shown (its camera too), then the camera placed.
     p.opening.step();
     p.rig.place();
+    // (The draft's screen on the wall behind the table, ?panels=whiteboard: the camera tilted up toward it as far as it
+    // has risen, tableGraphics.ts.)
+    const rise = gfx.lift();
+    if (rise > 0) { camera.rotateX(rise * TABLE_RISE); camera.updateMatrixWorld(); }
     showBuild();
     p.input.showPicks();
     p.table.update();
@@ -105,6 +112,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     world: r => st.controls.graphics?.(r),
     paceMs: () => { const last = paceMs.slice(-30); return last.length ? last.reduce((a, b) => a + b, 0) / last.length : 0; },
     counts: () => ({ draws: p.rd.renderer.info.render.drawCalls, triangles: p.rd.renderer.info.render.triangles }),
+    view: () => (st.room ? { scene: st.room.scene, camera } : null),
   });
   /** The GPU's finish of each frame still running on it, oldest first (the loop's pacing, PACE). */
   const onGpu: Promise<void>[] = [];

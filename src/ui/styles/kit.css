@@ -29,7 +29,7 @@
   /* Corners. */
   --kit-radius: .5em; --kit-radius-s: .3em; --kit-radius-xs: .2em;
   /* Timings and their eases: a press, a quick change, a change, a thing coming in, a flare; the blinks, the rising sum,
-     the hold of a cap that throws the mission away (src/ui/pausePanel.ts HOLD_MS is the same 600 ms). */
+     the hold of a cap that throws the mission away. */
   --kit-t-snap: .12s; --kit-t-quick: .15s; --kit-t: .2s; --kit-t-in: .22s; --kit-t-flare: .25s; --kit-t-blink: .8s; --kit-t-blink-fast: .5s; --kit-t-pulse: 1s; --kit-t-rise: .9s; --kit-t-hold: .6s;
   /* The feedback's motions (src/ui/feedback.css): a hop, a first light, the stores' slow lamp, a cut price falling, a
      jolt, a countdown's pulse, a chit's flight, a beaten wave's slip (in, stamped, held, out), the HUD leaving after a

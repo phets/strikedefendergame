@@ -161,6 +161,61 @@ has a visible edge like the slides in the intro." Behind a switch to compare: `?
   three spots over the dark woods, A deep in them, B a block, C their edge: the preview, the gun held and the HOG held,
   each whole with 1:1 and 3x crops).
 
+## Current state (2026-12-12): the panels on the screen on the wall behind the table (landed as the default)
+
+The owner's design (the lead's notes, `art-direction/panels-whiteboard.md`), landed as the default ("Land as default"):
+the result, the Escape pause panel and the G graphics panel are acetate slides thrown by a second overhead projector
+onto a pull-down screen on the wall behind the table, the camera rising to it ("We can have two projectors. One shines
+onto the table, painting symbology on the map. The other shines onto the wall that would be behind the table"). The old
+glowing console panels are gone (`pausePanel.ts`, `graphicsPanel.ts`, their sheets and glyphs, the result screen of
+`outerScreens.ts` and its rules in `outer.css`, `console.outer.css`, `glass.css`); the plain chapter screen stays the
+fallback where the table cannot be drawn. `src/ui/board/`:
+
+- **The room and the screen** (`whiteboard.ts`): a near-black wall (the opening's room), the faintest plaster tone where
+  the projector's spill reaches round the screen; a matte white pull-down screen square on to the viewer, a thin dark
+  grey roller housing and batten; under the wall's foot the darkness the table's far edge falls into (the map dims toward
+  its far edge, no seam; the shelf and the near map stay seen under it). One rig, drawn over the picture with no depth:
+  in the battle in the view's overlay (draw order 9.4-9.6: over the shelf's card, under the stopwatch's), in the case
+  room fixed to the table's camera (`attach`). Not a wall built into the battle's world or the room: a real one would be
+  Rendering's.
+- **The camera's rise** (0.8 s, eased in and out; `lift`): the rig comes down from above as the page's camera tilts up
+  toward the horizon (the battle's world camera by `CAMERA_RISE` 0.45 rad, given its own tilt back exactly as it comes
+  down: battleHud.ts; the table's camera by `TABLE_RISE` 0.5 rad after its rig's placement: tableFrames.ts), reading as
+  the camera lifting off the table to the wall. The slide is pushed on once it has arrived (0.3 s). The battle is held as
+  before; the stopwatch stays in front (its card draws after the rig; its presses stay its own: the screen's press layer
+  sits under its host, `before`).
+- **The second projector's light, on the screen** (the case's lid as the model, audit/current/02, 03): in the rig's own
+  materials (no lamp in the battle; the table's lamp is the table's): its picture a touch wider at the top
+  (`boardPose.ts KEYSTONE` 0.035; presses mapped through it, `slideOfBoard`), a pool the screen's size (`LIGHT`: brightest
+  in the middle, falling off to its edges, the cut corners on the screen's corners, the faint blue rim), the stage glass's
+  dust (the battle's marks' own sheet, `projector.ts sheetPicture`: painting one in idle time took a 17 ms frame), the
+  slide's ink with the case's own colour fringe (`SLIDE_ABERRATION`, exported; 1.7× doubled every word), its cut edge.
+  The overlay goes through the picture's tone map: `EXPOSURE` 1.6.
+- **The face** (the owner: a worn typewriter face, capitals, a slashed zero, ↑ and →; his pick: Special Elite,
+  Astigmatic, Apache 2.0, `src/ui/fonts/special-elite.woff`, 51 KB: subset with fontTools' pyftsubset to Basic Latin, the
+  Latin-1 capitals and × – — ’ (WOFF, zlib: no brotli for WOFF2 on the tower; the whole TTF was 166 KB); its licence beside it, credited in NOTICES.md): one setting, `boardLayout.ts SLIDE_FACE`, the layout sized for
+  its monospaced advance (`widthOf`; a test fails where two writings on a line come within half a character). Loaded
+  before any slide or mark is painted (`boardArt.ts slideFaceIn`). Its zero is plain and it has no ↑ → ≤ ≥: the painter
+  slashes zeros and draws those four (`drawSign`). Everything typed in capitals.
+- **The slide** (`boardLayout.ts`, pure and tested; `boardArt.ts`): one canvas (2048 x 1536); every felt stroke (rings,
+  rules, scales, graduations, ticks, stars, crosses) one pen's width, `PEN_TIP` (the owner: "All strokes on the map have
+  the same width (the stabilo felt tip pens)"); each mark painted once and kept, figures laid from kept characters. The
+  inks: black, red (44,2,1) for a loss, ours a dense GEL.ours. A setting that is on is ringed.
+- **Choices and values:** a word hovered is hatched in the friendly blue (`projector.ts hatchFelt`); a press acts at once
+  (no hold); a scale's tick is dragged.
+- **The panels** (`boardPanels.ts`, `boardKeys.ts`): the pause and graphics keep their keys (moved from the old panels:
+  `pauseKeys`, `graphicsKeys`; the keys' focus is the hatched word), their actions and HUD_PANELS' order; G modal, in the
+  case room too (tableGraphics.ts). The result (outerLoop.ts `showResultBoard`): its stars' rows drawn in one by one and
+  its pay counted up (`revealAt`, 1.5 s), its keys Enter again, M map, N next (`resultKeys`, KEYMAP's `result` row, ahead
+  of the audio's M); a loss crosses the win only.
+- **The checks' hooks** (the old DOM's, kept): the screen's press layer is `.pause.open` while the pause is on and
+  `[data-smoke="result"]` while the result is, with a hit area over each word (`[data-do="again"]`, its id a class too:
+  `.pause .again`); `window.__board` for the pictures (a result staged, slow motion).
+- **Shots:** `node tools/whiteboardShots.mjs <out>` (geisa-south: the rise as a strip, the pause, a word hovered, a tick
+  mid-drag, the graphics, the result won and lost; the case room before and after G, its rise); `... <out> measure`.
+- **Not done:** the opening on the wall (the lead's next, a second PR); the wall built into the battle's world and the
+  room (Rendering's).
+
 ## Current state (2026-12-12): the hit on the shelf
 
 The owner, on the hit vignette: "Move to the shelf". The small picture of the aircraft being hit beside the "!" is gone
