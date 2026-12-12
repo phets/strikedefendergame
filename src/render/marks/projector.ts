@@ -12,7 +12,11 @@
  *   put on the projected picture as the camera moves, and show only where light falls. Two layers of the sheet's
  *   picture at different sizes and turns, so its tiling is not seen; read at the mip level of the pixel's footprint, so
  *   nothing sparkles or crawls far off.
- * - **The lens:** soft where the ground slopes out of its focus, colours a little apart toward the frame's corners.
+ * - **The lens:** soft where the ground slopes out of its focus; its lateral chromatic aberration (the owner,
+ *   2026-12-12: "I would like to see it in the new blue and red too"): each colour of the light through the sheet lands
+ *   a little apart, red out from the lens's axis and blue in, more toward the throw's edge (`lensShift`). The ink's
+ *   shadow is laid for each channel where that channel lands, so a line's one rim holds back only red (a cyan-green
+ *   fringe on light ground) and its other only blue (a warm one): still only ever darker.
  *
  * Cost: two texture reads a ground pixel, two more where a stroke covers it (its grain), and a few sums a shape; no
  * pass of its own.
@@ -20,7 +24,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, clamp, dot, float, log2, screenUV, smoothstep, texture, vec2, vec3 } from 'three/tsl';
+import { abs, clamp, float, length, log2, max, min, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { SHEET, acetateSheet, mipsOf } from './acetate';
 import { paintGrain } from './feltTip';
 
@@ -31,18 +35,22 @@ type V3 = THREE.Node<'vec3'>;
 /** The sheet's picture laid over the ground: its two layers' sizes, m (one repeat), the second's turn (rad) and share,
  * and the most the light is bent aside, m. */
 const LAY = { firstM: 1700, secondM: 2630, turn: 0.64, second: 0.55, bendM: 8 } as const;
-/** The lens: the slope (rise over run) from which it loses focus, fully at `blurTo`; how soft a mark's edge is then, px;
- * how far its colours part at the frame's corner, px. */
-const LENS = { blurFrom: 0.12, blurTo: 0.45, softPx: 3.5, fringePx: 1.6 } as const;
+/** The lens: the slope (rise over run) from which it loses focus, fully at `blurTo`; how soft a mark's edge is then, px. */
+const LENS = { blurFrom: 0.12, blurTo: 0.45, softPx: 3.5 } as const;
+/** The lens's chromatic aberration: how far red lands from green (and blue the other way) for each metre from its axis
+ * on the ground, the least radius it is reckoned at (m: it shows near the axis too), and the most it parts on the
+ * screen, px (close up, the metres' parting would be a wide band). */
+const ABERRATION = { perM: 0.0025, fromM: 1200, mostPx: 1.3 } as const;
+/** The lens's axis on the ground (m): the marks' square's middle (markNode.ts sets it). */
+export const LENS_AXIS = uniform(new THREE.Vector2());
 /** The inks of the lines the projector throws (the front's zones, the rings at the vehicles' feet), as what each lets
  * through (feltTip.ts inkOf): ours a deep translucent blue, theirs a red-orange felt tip (the owner, 2026-12-10: the
  * slightly orange red is fine, never saturated further). Ours is the friendly blue of a 1985
  * map (the owner, 2026-12-11: "change all friendly coloring to blue"), the one token every mark of ours is drawn in:
  * the console's marks take it too (src/ui/styles/console.ts OURS). */
 export const GEL = { ours: [0.05, 0.3, 1], theirs: [1, 0.3, 0.14] } as const;
-/** A thrown line: its half width, px (a felt tip's stroke: wide enough to read as ink on a dark wood), and the colour
- * fringe at the frame's corner, px. */
-const LINE = { core: 2.9, fringePx: 1 } as const;
+/** A thrown line's half width, px (a felt tip's stroke: wide enough to read as ink on a dark wood). */
+const LINE = { core: 2.9 } as const;
 /** A thrown line's width, px: the front's zones' outlines', for a mark's stroke to match them (Ink.thrown). */
 export const THROWN_WIDTH = LINE.core * 2;
 /** Their gel as a mark's ink, "r,g,b" (the enemy's arrows, a refusal's cross): the slightly orange red, never
@@ -88,11 +96,18 @@ export function sheetAt(q: V2, mpp: F): { pass: F; bend: V2 } {
   return { pass, bend: a.yz.sub(0.5).mul(2).add(back.mul(LAY.second)).mul(LAY.bendM) };
 }
 
-/** The lens at a ground pixel whose ground slopes `slope` (rise over run): how blurred (0 to 1), the edge's softness, px,
- * and the colours' parting, px. */
-export function lensAt(slope: F): { blur: F; soft: F; fringe: F } {
+/** The lens at a ground pixel whose ground slopes `slope` (rise over run): how blurred (0 to 1) and the edge's softness,
+ * px. */
+export function lensAt(slope: F): { blur: F; soft: F } {
   const blur = smoothstep(LENS.blurFrom, LENS.blurTo, slope);
-  return { blur, soft: blur.mul(LENS.softPx).add(1), fringe: screenUV.sub(0.5).mul(2).length().mul(LENS.fringePx) };
+  return { blur, soft: blur.mul(LENS.softPx).add(1) };
+}
+
+/** Where the lens lands red at ground point `q` (m) against green, `mpp` the metres a px covers there: a shift (m) out
+ * from the lens's axis (blue lands as far the other way). Held to the ground, so it never moves as the camera does. */
+export function lensShift(q: V2, mpp: F): V2 {
+  const off = q.sub(LENS_AXIS), r = length(off);
+  return off.div(r.max(1)).mul(min(max(r, ABERRATION.fromM).mul(ABERRATION.perM), mpp.mul(ABERRATION.mostPx)));
 }
 
 /** A thrown line's ink (0 to 1: how much of the line covers) `off` px from its middle, the lens `blur` there (lensAt),
@@ -102,12 +117,11 @@ function lineCover(off: F, blur: F, half: F): F {
   return clamp(half.add(soft.mul(0.5)).sub(off).div(soft), 0, 1).mul(float(1).sub(blur.mul(0.4)));
 }
 
-/** A thrown line's ink, each channel how much of it covers there: `d` px from its middle (signed), `across` the way
- * across it on the screen (a unit vector), `blur` the lens's there: its red and blue parted along the frame's radius
- * (the lens's fringe). `half` px each side where given (a mark's thinner stroke: its ticks), else the front's
- * outlines'. */
-export function thrownInk(d: F, across: V2, blur: F, half?: F): V3 {
-  const radial = screenUV.sub(0.5).mul(2), shift = dot(across, radial.normalize()).mul(radial.length().mul(LINE.fringePx));
+/** A thrown line's ink, each channel how much of it covers there: `d` px from its middle (signed, along the way across
+ * it that `parting` is measured on), `blur` the lens's there, `parting` how far red's shadow lands from green's across
+ * it, px (lensShift's, across the line; blue's as far the other way). `half` px each side where given (a mark's thinner
+ * stroke: its ticks), else the front's outlines'. */
+export function thrownInk(d: F, parting: F, blur: F, half?: F): V3 {
   const w = half ?? float(LINE.core), lit = (off: F) => lineCover(off, blur, w);
-  return vec3(lit(abs(d.sub(shift))), lit(abs(d)), lit(abs(d.add(shift))));
+  return vec3(lit(abs(d.sub(parting))), lit(abs(d)), lit(abs(d.add(parting))));
 }

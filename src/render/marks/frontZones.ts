@@ -13,7 +13,8 @@
  * cut at its own bank: its `g` is at least `clip`, how far the point is outside the land its unit's bank covers (its
  * piece of land less the water, and the bridges' decks), read between the banks' cells, so the cut is one smooth
  * edge and the outline follows the bank. Drawn as the projector's sheet's felt-tip ink (projector.ts, feltTip.ts): a
- * straight line of streaky, uneven ink holding the light back (never adding any), fringed toward the frame's corners,
+ * straight line of streaky, uneven ink holding the light back (never adding any), its colours' shadows parted by the
+ * lens (projector.ts lensShift),
  * soft where the ground slopes; the zone's wash a faint ink too. Where the blue and the red lines touch, both inks lie
  * on the light, darker.
  *
@@ -24,7 +25,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { If, Loop, abs, clamp, dot, exp, float, floor, int, ivec2, length, max, min, mix, select, sign, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
-import { GEL, THROWN_WIDTH, lensAt, thrownInk } from './projector';
+import { GEL, THROWN_WIDTH, lensAt, lensShift, thrownInk } from './projector';
 import { feltAt, inkOf, inkOn, strokeDensity } from './feltTip';
 
 type F = THREE.Node<'float'>;
@@ -119,7 +120,7 @@ function zonesOf(f: ReturnType<typeof nearest>, jac: { x: V2; y: V2 }) {
     const onBorder = shared.greaterThan(g), field = max(g, shared), slope = select(onBorder, way.sub(other).mul(0.5), way), steep = length(slope).max(0.12), normal = slope.div(steep);
     // (px from the zone's edge, less than 0 inside; across the edge, so the line keeps its width at a grazing view.)
     const across = vec2(dot(normal, jac.x), dot(normal, jac.y)), mpp = across.length().max(1e-4);
-    return { px: field.div(steep).div(mpp).toVar(), metres: field.div(steep).toVar(), screen: across.div(mpp).toVar(), normal: normal.toVar() };
+    return { px: field.div(steep).div(mpp).toVar(), metres: field.div(steep).toVar(), mpp: mpp.toVar(), normal: normal.toVar() };
   };
   return { ours: zone(f.gOurs, f.wayOurs, f.wayTheirs, border), theirs: zone(f.gTheirs, f.wayTheirs, f.wayOurs, border.negate()) };
 }
@@ -139,17 +140,17 @@ export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2
       const inside = clamp(float(0.5).sub(z.px), 0, 1), share = inside.mul(float(LINE.fill).add(exp(z.metres.min(0).div(LINE.edgeM)).mul(LINE.edge))).mul(washSeen);
       inkOn(colour, vec3(share), inkOf(ink(rgb)));
     }
-    // The outline: a straight felt-tip line, its colours fringed apart toward the frame's corners (the lens), soft and
+    // The outline: a straight felt-tip line, its colours' shadows parted by the lens (lensShift), soft and
     // fainter where the ground slopes steeply out of the lens's focus; its ink streaky and uneven (feltTip.ts), read only
     // near it.
-    const blur = lensAt(slope).blur, mpp = max(length(jac.x), length(jac.y));
+    const blur = lensAt(slope).blur, mpp = max(length(jac.x), length(jac.y)), shift = lensShift(q, mpp).toVar();
     for (const [z, rgb] of [[ours, GEL.ours], [theirs, GEL.theirs]] as const) {
       const off = z.px.add(INSET_PX), felt = float(1).toVar();
       If(abs(off).lessThan(THROWN_HALF * 2 + 4), () => {
         const g = feltAt(dot(q, vec2(z.normal.y.negate(), z.normal.x)), z.metres, mpp);
         felt.assign(strokeDensity(g, abs(off).div(THROWN_HALF)));
       });
-      inkOn(colour, thrownInk(off, z.screen, blur).mul(lineSeen).mul(felt), inkOf(ink(rgb)));
+      inkOn(colour, thrownInk(off, dot(z.normal, shift).div(z.mpp), blur).mul(lineSeen).mul(felt), inkOf(ink(rgb)));
     }
   });
 }
