@@ -612,6 +612,9 @@
     "ne": "across the Ulster in the north"
   },
   "spokenAt": {
-    "main": "the line"
+    "main": "the line",
+    "ne-fields": "the north fields",
+    "ne-town": "Geisa's north edge",
+    "sw": "the border south of the road"
   }
 }
