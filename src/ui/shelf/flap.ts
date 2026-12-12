@@ -29,10 +29,9 @@ import { canvasOf, seeded } from '../table/slideArt';
  * drawn (a C-130's fin stands 61 mm, a COBRA's rotor 65 mm over the cut-out's floor; a picked unit holds 80 mm up), and
  * the canvas's pixels a metre. */
 const FLAP = { y: BED.top + 0.0012, tabY: 0.0178, tabD: 0.053, lift: 0.07, ppm: 1000 } as const;
-/** The pips on the tab, m in the cut-out's frame: their row's middle (on the rail's top lip), their half depth and the
- * least half width (a ring round as it is seen), the gap between two, the row's start from the cut-out's left end, and
- * the least the row spans (a third of the cut-out's width: one charge is one long pip). */
-const PIP = { z: CUT.halfD + 0.0265, rz: 0.0225, rx: 0.026, gap: 0.011, x0: -CUT.halfW + 0.014, least: (2 * CUT.halfW) / 3 } as const;
+/** The pips on the tab, m in the cut-out's frame: their row's middle (on the rail's top lip), their half depth and half
+ * width (round as it is seen; every pip alike), the gap between two, and the row's start from the cut-out's left end. */
+const PIP = { z: CUT.halfD + 0.0265, rz: 0.0225, rx: 0.026, gap: 0.011, x0: -CUT.halfW + 0.014 } as const;
 /** How much taller than wide a mark must be drawn on the film to look as drawn seen from the player's seat (the shelf's
  * camera sees the foam at about 34 degrees: a circle on it looks 0.57 as deep as wide). */
 const SEEN = 1.75;
@@ -115,23 +114,46 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
 
-/** The black grease pencil's hatching over the whole flap, painted once a bay (seed `seed`): dense strokes at about 50
- * degrees over a dark wash, the model just guessed through it. */
-function hatchOf(seed: number): HTMLCanvasElement {
-  const c = canvasOf(W, HF), g = c.getContext('2d')!, rand = seeded(seed), gap = 0.0055 * FLAP.ppm, w = 0.0085 * FLAP.ppm;
-  g.fillStyle = INK(0.88); g.fillRect(0, 0, W, HF);
-  for (let x = -HF; x < W + gap; x += gap * (0.8 + rand() * 0.4)) {
-    const j = (rand() - 0.5) * gap * 0.6;
-    pencil(g, [[x + j, HF + 2], [x + HF * 0.84 + j + (rand() - 0.5) * gap, -2]], w, INK, rand, 0.55);
+/** One stroke of the hatching: where it meets the flap's front edge, px, its width, its ink, how far it bows, and how
+ * far from the wipe's line its wiped end lies (each its own: a ragged end, never a ruled edge). */
+interface Stroke { x: number; w: number; alpha: number; bow: number; rag: number; seed: number }
+
+/** The black grease pencil's hatching over the whole flap for bay `seed`, the same at each painting: parallel strokes
+ * slanting to the back, clear gaps between them (the foam and the model show through), each a little uneven
+ * as wax is. */
+function hatchOf(seed: number): Stroke[] {
+  const rand = seeded(seed), gap = HATCH.gap * FLAP.ppm, out: Stroke[] = [];
+  for (let x = -HF * HATCH.run; x < W + gap; x += gap * (0.85 + rand() * 0.3)) {
+    out.push({ x: x + (rand() - 0.5) * gap * 0.25, w: HATCH.w * FLAP.ppm * (0.8 + rand() * 0.4), alpha: 0.88 + rand() * 0.1, bow: (rand() - 0.5) * gap * 0.35, rag: (rand() - 0.5) * HATCH.rag * FLAP.ppm, seed: Math.floor(rand() * 1e6) });
   }
-  return c;
+  return out;
+}
+/** The hatching's measures, m on the film: the strokes' spacing (7 px apart at 1366 x 768 across the shelf) and
+ * width (about half the gap), how far a stroke runs along for its rise (on the film; about 48 degrees as seen), and the
+ * spread of the wiped ends. */
+const HATCH = { gap: 0.026, w: 0.0125, run: 0.5, rag: 0.03 } as const;
+
+/** The hatching's strokes `strokes` drawn on `g` where they are not yet wiped (from `x0` px on, each stroke's end ragged
+ * about it). */
+function drawHatch(g: CanvasRenderingContext2D, strokes: readonly Stroke[], x0: number): void {
+  for (const s of strokes) {
+    // (The stroke runs from the front edge, x, up to the back edge, x + HF·run; kept from where it passes x0 + rag.)
+    const from = x0 + s.rag, run = HF * HATCH.run;
+    if (s.x + run < from) continue;
+    const t0 = Math.min(1, Math.max(0, (from - s.x) / run)), rand = seeded(s.seed);
+    const pts: P[] = [];
+    for (let k = 0; k <= 4; k++) {
+      const t = t0 + ((1 - t0) * k) / 4;
+      pts.push([s.x + run * t + Math.sin(Math.PI * t) * s.bow, HF + 2 - (HF + 4) * t]);
+    }
+    pencil(g, pts, s.w, INK, rand, s.alpha);
+  }
 }
 
-/** The pips' places on the tab for `n` charges: each one's middle and half width, px (one charge's pip drawn long:
- * the row spans PIP.least at the least). */
+/** The pips' places on the tab for `n` charges, from its left: each one's middle and half width, px (every pip the
+ * same size, whatever the count). */
 function pipPlaces(n: number): { x: number; rx: number }[] {
-  const rx = Math.max(PIP.rx, (PIP.least - (n - 1) * PIP.gap) / n / 2);
-  return Array.from({ length: n }, (_, j) => ({ x: cx(PIP.x0 + rx + j * (2 * rx + PIP.gap)), rx: rx * FLAP.ppm }));
+  return Array.from({ length: n }, (_, j) => ({ x: cx(PIP.x0 + PIP.rx + j * (2 * PIP.rx + PIP.gap)), rx: PIP.rx * FLAP.ppm }));
 }
 
 /** One bay's flap: its mesh (hidden until a unit is on the bay) and how to paint it. */
@@ -154,7 +176,7 @@ export function bayFlaps(n: number): Flap[] {
   return Array.from({ length: n }, (_, k) => {
     const mesh = new THREE.Mesh(flapGeometry((k * S + GUTTER) / (S * n), (k * S + GUTTER + W) / (S * n)), material);
     mesh.name = 'flap'; mesh.renderOrder = 3; mesh.visible = false;
-    let hatch: HTMLCanvasElement | null = null;
+    let hatch: Stroke[] | null = null;
     return {
       mesh,
       paint(look, end, wiped) {
@@ -192,7 +214,7 @@ function flapGeometry(u0: number, u1: number): THREE.BufferGeometry {
 
 /** Flap `f` painted on `g` (its hatching `hatch`), `end` (0 to 1, 0 none) through the moment its cooldown ended, the
  * hatching last seen over `wiped` of it; `rand` the bay's own grain. */
-function paintFlap(g: CanvasRenderingContext2D, hatch: HTMLCanvasElement, f: FlapLook, end: number, wiped: number, rand: () => number): void {
+function paintFlap(g: CanvasRenderingContext2D, hatch: readonly Stroke[], f: FlapLook, end: number, wiped: number, rand: () => number): void {
   g.clearRect(0, 0, W, H);
   const r = CUT.r * FLAP.ppm;
   // The sheet: clear film, its cut edge catching the room's light, the hinge's tape along its front edge.
@@ -203,12 +225,8 @@ function paintFlap(g: CanvasRenderingContext2D, hatch: HTMLCanvasElement, f: Fla
   // the cleared film just behind it.
   if (f.hatch > 0) {
     const x0 = W * (1 - f.hatch);
-    g.save(); g.beginPath(); g.moveTo(W, 0); g.lineTo(x0, 0);
-    for (let k = 1; k <= 12; k++) g.lineTo(x0 + (rand() - 0.5) * 0.014 * FLAP.ppm, (HF * k) / 12);
-    g.lineTo(W, HF); g.closePath(); g.clip();
-    g.drawImage(hatch, 0, 0);
-    g.restore();
-    smear(g, x0, 0.03 * FLAP.ppm, 0.14, rand);
+    drawHatch(g, hatch, x0);
+    smear(g, x0, 0.03 * FLAP.ppm, 0.12, rand);
   }
   // Just ended: the last hatching wiped off, its smear fading.
   // (The rag's wipe across the hatching's last part and the seconds' wax: black and white streaks left, fading.)
@@ -274,9 +292,11 @@ function smear(g: CanvasRenderingContext2D, x0: number, w: number, alpha: number
   if (alpha <= 0.01) return;
   g.save(); g.lineCap = 'round';
   for (let k = 0; k < (isWide ? 16 : 6); k++) {
-    const y = rand() * HF, len = (isWide ? 0.3 + rand() * 0.7 : 0.3 + rand() * 0.9) * w, x = isWide ? x0 + rand() * w * 0.4 : x0;
-    g.strokeStyle = ink(alpha * (0.45 + rand() * 0.55)); g.lineWidth = (0.004 + rand() * 0.008) * FLAP.ppm;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(isWide ? x + len : x - len, y + (rand() - 0.5) * 0.01 * FLAP.ppm); g.stroke();
+    // (Each streak its own length and slant, as a rag drags: never a ruled set.)
+    const y = rand() * HF, len = (isWide ? 0.15 + rand() * 0.85 : 0.3 + rand() * 0.9) * w, x = isWide ? x0 + rand() * w * 0.5 : x0;
+    const slant = (rand() - 0.5) * 0.3 * (isWide ? 1 : 0.5), dx = (isWide ? 1 : -1) * len * Math.cos(slant), dy = len * Math.sin(slant) * SEEN;
+    g.strokeStyle = ink(alpha * (0.35 + rand() * 0.65)); g.lineWidth = (0.003 + rand() * 0.009) * FLAP.ppm;
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + dx * 0.5, y + dy * 0.5 + (rand() - 0.5) * 0.008 * FLAP.ppm, x + dx, y + dy); g.stroke();
   }
   g.restore();
 }

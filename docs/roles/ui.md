@@ -61,10 +61,12 @@ cut-out. It replaces the projector's timer round the cut-out's edge and the roun
   lip to just short of the DYMO label (world z 0.104 to 0.157; the label's top edge projects at about 0.1575). No
   model ever projects there: whatever of a model shows above the foam projects behind the cut-out's front edge (its
   base is hidden by the foam's front wall). White wax, round as seen (drawn 1.75 times as deep as wide), about 14 x
-  7 px at 1366 x 768; one charge is one long pip (the row spans at least a third of the cut-out); COBRA's four span
-  0.24 m. The gap's filling pip fills from the left; a gun's shells stand at the front right, clear of the row.
-- **The hatching:** a black grease-pencil hatching painted once a bay (seeded), drawn clipped from the wipe's ragged
-  edge to the right, a little smear left behind the edge; the seconds in white wax at the flap's right end (where the
+  7 px at 1366 x 768, every pip the same whatever the count, laid from the tab's left; COBRA's four span 0.24 m. The gap's filling pip fills from the left; a gun's shells stand at the front right, clear of the row.
+- **The hatching:** black grease-pencil strokes (`HATCH`: 7 px apart at 1366 x 768, about half as wide, about 48
+  degrees as seen), with clear gaps so the foam and the model's silhouette show through (the coordinator's note on the
+  first #652 sheets: a solid black block covered the model). The strokes are laid out once a bay (seeded) and drawn at
+  each painting from the wipe on, each one ending at its own ragged point about the wipe's line (never a ruled edge),
+  a little smear left behind it; the seconds in white wax at the flap's right end (where the
   wipe ends), about 19 px tall at 1366 x 768. **The end:** the last hatching's area smeared and fading, every pip
   filling from its middle out at once, then at rest (the model's own ready lift still plays for a rearm).
 - **Gone:** the timer (`timerOf`, `lightTimer`, `TIMER_LOOKS`, `BEAM`, `edgePath`, `timerLight`, `writeTimer`), the
