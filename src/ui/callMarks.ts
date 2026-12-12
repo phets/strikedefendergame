@@ -144,21 +144,22 @@ function burstOutline(at: XY, r: number, seed: string): XY[] {
 }
 
 /** The burst's outline `pts` round `at` filled as one run of triangles: fanned from its middle and again from a point
- * BURST_FAN_OFF of the zone's radius `r` aside (where every triangle of that fan keeps its turn): a fan's triangles
- * meet on its rays at half their cover each, a seam; the second fan's rays lie elsewhere, so it covers the first's. */
+ * BURST_FAN_OFF of the zone's radius `r` aside, twice (where every triangle of that fan keeps its turn): a fan's
+ * triangles meet on its rays at half their cover each, a seam; the other fans' rays lie elsewhere and cover it. */
 function burstFans(at: XY, pts: readonly XY[], r: number): XY[] {
   const fanFrom = (o: XY) => pts.flatMap((p, j) => [o, p, pts[(j + 1) % pts.length]!]);
   const turn = (a: XY, b: XY, c: XY) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
-  const first = fanFrom(at), way = turn(at, pts[0]!, pts[1]!);
-  for (let k = 0; k < 8; k++) {
+  const fans = fanFrom(at), way = turn(at, pts[0]!, pts[1]!);
+  for (let k = 0, more = 0; k < 8 && more < BURST_FANS - 1; k += 3) {
     const o = { x: at.x + Math.sin(k * 0.785) * BURST_FAN_OFF * r, y: at.y + Math.cos(k * 0.785) * BURST_FAN_OFF * r };
-    if (pts.every((p, j) => turn(o, p, pts[(j + 1) % pts.length]!) === way)) return [...first, ...fanFrom(o)];
+    if (pts.every((p, j) => turn(o, p, pts[(j + 1) % pts.length]!) === way)) { fans.push(...fanFrom(o)); more++; }
   }
-  return first;
+  return fans;
 }
 
-/** How far aside the burst's second fan is centred, of the zone's radius. */
-const BURST_FAN_OFF = 0.12;
+/** How far aside the burst's other fans are centred, of the zone's radius, and how many fans (two left a faint seam
+ * where their rays crossed). */
+const BURST_FAN_OFF = 0.12, BURST_FANS = 3;
 
 /** A gun's burst (the black aim's salvo; the owner, 2026-12-12, his picture 5): the spiky outline round the zone, a
  * felt-tip stroke, or (`&burst=fill`) filled grey from its middle with no stroke; laid on one disc of film centred on

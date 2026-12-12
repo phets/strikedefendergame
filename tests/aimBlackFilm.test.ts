@@ -51,8 +51,8 @@ describe('the black aim on film', () => {
     const { out, KIND } = await shapesOf('heavy', { start: { x: 100, y: 50 }, heading: 0, length: 50 }, '?aim=black&burst=fill');
     expect(out[0]).toMatchObject({ kind: KIND.disc, alpha: 0 });
     const rest = out.slice(1);
-    // (Two fans of 22 triangles: the second covers the first's seams.)
-    expect(rest.length).toBe(88);
+    // (Three fans of 22 triangles: each covers the others' seams.)
+    expect(rest.length).toBe(66 * 2);
     expect(rest.every(s => s.kind === KIND.triangle && isUncut(s.flags) && Math.abs(s.alpha - 0.45) < 1e-6)).toBe(true);
   });
 
