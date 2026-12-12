@@ -14,7 +14,7 @@ import type { WeaponSpec } from '../rules/spec';
 import { aimsOf, layPattern, offset, type Laid, type XY } from '../rules/pattern';
 import { createRng } from '../rules/rng';
 import type { MarkLayer } from '../render/marks/markLayer';
-import { mountCallMarks } from './callMarks';
+import { isBurst, mountCallMarks } from './callMarks';
 import { appearedShare, marksNow, type MarkStyle } from './marks';
 import { PATH_STEP_M, type OrderContext } from './order';
 import type { OrderInput } from './orderInput';
@@ -23,11 +23,13 @@ import { lossText } from './orderMarkKit';
 import { passMarks } from './passMarks';
 import { refusedMarks } from './refusedMarks';
 import { spotOf, thrown } from './thrownKit';
+import { FILM_INKS } from '../render/marks/projector';
 
 /** How long a press refused while not ready shows its refusal, ms. */
 const REFUSED_FLASH_MS = 1200;
-/** An ordered call's time ring round its aim point: its radius and line, px, and its strength. */
-const TIME_RING = { r: 24, px: 3.4, alpha: 1, track: 0.7 } as const;
+/** An ordered call's time ring round its aim point: its radius and line, px, and its strength; on a gun's burst, the
+ * most of the zone's radius it takes (it lies on the burst's film, inside its spikes). */
+const TIME_RING = { r: 24, px: 3.4, alpha: 1, track: 0.7, inBurst: 0.6 } as const;
 
 /** The share of an ordered call's time to impact gone (0 to 1): `inS` left of the most it was seen at, `first`. */
 export const timeGone = (inS: number, first: number): number => (first > 0 ? Math.min(1, Math.max(0, 1 - inS / first)) : 0);
@@ -67,16 +69,19 @@ export function createOrderView(c: OrderContext, weapon: () => WeaponSpec, input
     if (h) refusedMarks(layer, v, m, h.at, h.why, h.of);
   };
 
-  /** An ordered call's time gone, `key` its own: a ring of the aiming ink round its aim point filling clockwise from the
-   * top as its impact nears, as its unit's timer band on the shelf fills (no number). */
-  const timeRing = (layer: MarkLayer, laid: Laid, inS: number, key: string) => {
+  /** An ordered call's time gone, `key` its own, `w` its weapon: a ring of the aiming ink round its aim point filling
+   * clockwise from the top as its impact nears, as its unit's timer band on the shelf fills (no number). A gun's burst's
+   * (the black aim) at its middle, inside its spikes, on its film (the owner, 2026-12-12: the drag's end, on the zone's
+   * edge, implied a way the salvo has not). */
+  const timeRing = (layer: MarkLayer, laid: Laid, w: WeaponSpec, inS: number, key: string) => {
     const first = Math.max(firstIn.get(key) ?? 0, inS);
     firstIn.set(key, first);
     if (firstIn.size > 64) firstIn.delete(firstIn.keys().next().value!);
-    const at = offset(laid.start, laid.heading, laid.length, 0), s = spotOf(layer, v, at, TIME_RING.r + 6), gone = timeGone(inS, first);
+    const onBurst = isBurst(m, w), at = onBurst ? laid.start : offset(laid.start, laid.heading, laid.length, 0), s = spotOf(layer, v, at, TIME_RING.r + 6), gone = timeGone(inS, first);
     if (!s) return;
-    layer.ground.arc(at, TIME_RING.r * s.mpp, 0, 1, thrown(m.call.idle, TIME_RING.track, TIME_RING.px * 0.6));
-    if (gone > 0) layer.ground.arc(at, TIME_RING.r * s.mpp, s.turn - 0.25, s.turn - 0.25 + gone, thrown(m.call.rgb, TIME_RING.alpha, TIME_RING.px));
+    const r = onBurst ? Math.min(TIME_RING.r * s.mpp, TIME_RING.inBurst * laid.length) : TIME_RING.r * s.mpp, uncut = { filmUncut: onBurst };
+    layer.ground.arc(at, r, 0, 1, { ...thrown(m.call.idle, TIME_RING.track, TIME_RING.px * 0.6), ...uncut });
+    if (gone > 0) layer.ground.arc(at, r, s.turn - 0.25, s.turn - 0.25 + gone, { ...thrown(m.call.rgb, TIME_RING.alpha, TIME_RING.px), ...uncut });
   };
 
   /** The call being drawn from `from`: our own units under it, a guided weapon's launch and target, its countdown and
@@ -111,8 +116,10 @@ export function createOrderView(c: OrderContext, weapon: () => WeaponSpec, input
     const taken = weapon().guided ? c.target(p) : null;
     hiddenRing(layer, p);
     if (taken) { snapLine(layer, m, p, taken); targetRing(layer, taken, 0.85); }
-    // (The ring eases in as the asset comes ready.)
-    cursorRing(layer, v, m, p, 1, 8 * (1 - appearedShare(m, 'cursor ready')));
+    // (The ring eases in as the asset comes ready. None over a preview on film, the black aim's: the preview is the aim,
+    // and the ring's own cutout bulged its film.)
+    const w = weapon(), isPreviewOnFilm = FILM_INKS.has(m.call.rgb) && !w.guided && w.pattern.shape !== 'point';
+    if (!isPreviewOnFilm) cursorRing(layer, v, m, p, 1, 8 * (1 - appearedShare(m, 'cursor ready')));
   };
 
   return {
@@ -131,7 +138,7 @@ export function createOrderView(c: OrderContext, weapon: () => WeaponSpec, input
     over(layer) {
       m = marksNow();
       // The ordered calls: each its time gone as a ring filling round its aim point.
-      for (const q of c.pending()) timeRing(layer, q.laid, q.inS, `${q.laid.start.x} ${q.laid.start.y}`);
+      for (const q of c.pending()) timeRing(layer, q.laid, q.weapon ?? weapon(), q.inS, `${q.laid.start.x} ${q.laid.start.y}`);
       if (input.start) drawnMarks(layer, input.start);
       else if (input.cursor) cursorMarks(layer, input.cursor);
       // (The vehicles a call that picks several has taken, while the pointer is away too.)
