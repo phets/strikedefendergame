@@ -8,7 +8,7 @@
  */
 import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
 import { isOnGround } from '../render/marks/markLayout';
-import { THROWN_WIDTH } from '../render/marks/projector';
+import { FILM_INKS, MAP_MPP, THROWN_WIDTH } from '../render/marks/projector';
 
 /** What a mark laid on the ground needs of the view: a ground point on the screen, the ground's height, the metres a
  * px covers. */
@@ -53,3 +53,11 @@ export function spotOf(layer: MarkLayer, v: GroundView, at: Pt, reachPx: number)
 
 /** The ground point `x` px to the screen's right of spot `s` and `y` px down from it (at the spot's own scale). */
 export const put = (s: Spot, x: number, y: number): Pt => ({ x: s.at.x + (s.right.x * x + s.down.x * y) * s.mpp, y: s.at.y + (s.right.y * x + s.down.y * y) * s.mpp });
+
+/** The metres a px of a mark in ink `rgb` covers where the view's own is `mpp`: a mark on film (the black aim) is held
+ * to the map, laid at MAP_MPP (its size as at play distance, so it scales with the map at every zoom, a real mark on
+ * the acetate: the owner, 2026-12-12); any other at the view's, held to the screen. */
+export const mppFor = (rgb: string, mpp: number): number => (FILM_INKS.has(rgb) ? MAP_MPP : mpp);
+
+/** Spot `s` for a mark in ink `rgb`: on film, laid at the map's scale (mppFor); any other as it is. */
+export const spotFor = (s: Spot, rgb: string): Spot => (FILM_INKS.has(rgb) ? { ...s, mpp: MAP_MPP } : s);

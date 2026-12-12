@@ -87,6 +87,9 @@ export interface StrikeHook {
    * two lines' counts, each stretch, every tank, the columns' cues, the act); null in a battle
    * without a front. */
   front(): FrontReport | null;
+  /** For the pen's pictures (tools/aimShots.mjs `LINES`): the rear edge's middle (null without a front) and the point
+   * of the border nearest the front's middle (null without either), m. */
+  penLines(): { rear: { x: number; y: number } | null; border: { x: number; y: number } | null };
   /** The first running vehicle under forest (src/rules/cover.ts): where it is, or null (the cover's pictures). */
   coveredAt(): { x: number; y: number } | null;
   /** The early calls made so far (Battle.called). */

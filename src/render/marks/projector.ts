@@ -66,10 +66,9 @@ export const GEL_OURS_INK = GEL.ours.map(c => Math.round(c * 255)).join(',');
 export const GEL_AIM_INK = GEL.aim.map(c => Math.round(c * 255)).join(',');
 /** The aiming symbology in black on its own cutouts of film (the owner, 2026-12-12: "I want to try the aiming symbology
  * to be black, it isn't visible enough as it stands. I would also like the symbology to be drawn on a little acetate
- * cutout, so that it filters out a little more projector light and has a visible edge like the slides in the intro"):
- * `?aim=black` to compare; the green (GEL_AIM_INK) until he decides. */
-export const AIM_BLACK = typeof location !== 'undefined' && new URLSearchParams(location.search).get('aim') === 'black';
-/** The black aim's inks, "r,g,b": a black felt tip, and its idle grey (the cursor's ring while the unit is not ready). */
+ * cutout, so that it filters out a little more projector light and has a visible edge like the slides in the intro";
+ * then "make black aim the default"): the default; `?aim=green` switches back to the green (GEL_AIM_INK). */
+export const AIM_BLACK = typeof location === 'undefined' || new URLSearchParams(location.search).get('aim') !== 'green';
 export const AIM_BLACK_INK = '16,16,18', AIM_BLACK_IDLE = '64,64,66';
 /** The inks whose ground marks lie on a cutout of film (markNode.ts filmOver): the black aim's, where it is chosen. */
 export const FILM_INKS: ReadonlySet<string> = new Set(AIM_BLACK ? [AIM_BLACK_INK, AIM_BLACK_IDLE] : []);
@@ -77,11 +76,20 @@ export const FILM_INKS: ReadonlySet<string> = new Set(AIM_BLACK ? [AIM_BLACK_INK
  * same at every zoom", so held to the ground, not the screen: about 9 px at play distance), and how far apart two
  * shapes' cutouts are still joined smoothly, px; the light it lets through (0.88: the owner, 2026-12-12, "subtler" than
  * 0.68), one flat tint with no line at its cut (the owner: no thin dark line, no shading), only its red a little out and
- * its blue a little in, px (the intro's slides' fringes); the ink's width on it (a broad felt tip: times the mark's
- * stroke) and how much of the felt's grain shows in it; how far past its cut a pixel still reads the film, px; how much
- * coarser the sheet's broad bend is read than the ground's px (its cut takes back the rest of the bend: markNode.ts). */
-export const FILM = { marginM: 5, joinPx: 16, pass: 0.88, fringePx: 0.7, inkWidth: 1.75, grain: 0.25, reachPx: 14, bendBlur: 32 } as const;
-
+ * its blue a little in, px (the intro's slides' fringes); how much of the felt's grain shows in its ink, and the
+ * strength from which a stroke on it is full black (a call ordered, 0.85; a preview's lighter hand is greyer); how far
+ * past its cut a pixel still reads the film, px; how much coarser the sheet's broad bend is read than the ground's px
+ * (its cut takes back the rest of the bend: markNode.ts). */
+export const FILM = { marginM: 5, joinPx: 16, pass: 0.88, fringePx: 0.7, grain: 0.25, fullAt: 0.85, reachPx: 14, bendBlur: 32 } as const;
+/** The one pen every stroke on film is drawn with, m wide on the table (the owner, 2026-12-12: "All strokes on the map
+ * have the same width (the stabilo felt tip pens)"): held to the ground as a real line on the acetate is, so it is
+ * thinner from far and broader close up, the marks' proportions kept at every zoom (about 3 px at play distance, 650 m).
+ * Thinner than a px far off, it is drawn a px wide and as much fainter (markNode.ts: the same ink across it, no
+ * shimmer), never widened. */
+export const PEN_M = 1.6;
+/** The metres a px covers at play distance (the mid camera, 650 m, at 1366 x 768): a film mark's sizes, given in px as
+ * they look there, are laid on the map at this many metres a px, so they scale with the map, not the screen. */
+export const MAP_MPP = 0.55;
 /** `colour` under the film cut round a group of marks (FILM_INKS'): `d` px from the cut (less than 0 inside). The film
  * dims the light under it, one flat tint, its cut only the tint's step: its red's a little out and its blue's a little
  * in (the intro's slides' fringes), no line. */

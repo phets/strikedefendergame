@@ -18,9 +18,9 @@ import { thrown } from './thrownKit';
 /** The black felt tip, "r,g,b": what it lets through (nearly nothing: a dark grey-brown on any ground). */
 const BLACK_INK = '22,20,18';
 
-/** The border's dashes and gaps, m, its line, px; the zones' outline: how far it stands off the buildings' walls, m,
+/** The border's dashes and gaps, m (its line the one pen, projector.ts PEN_M: the owner, 2026-12-12); the zones' outline: how far it stands off the buildings' walls, m,
  * its line, px; a letter's height, m (an off-table source's, by its road, smaller), an arrow's head, m, its line, px, and how far it stands off the outline's corner, m. */
-const INK = { dash: 34, gap: 22, borderPx: 3.6, off: 6, outlinePx: 5, letterM: 110, edgeLetterM: 70, headM: 28, letterPx: 5.5, letterOff: 30 } as const;
+const INK = { dash: 34, gap: 22, off: 6, outlinePx: 5, letterM: 110, edgeLetterM: 70, headM: 28, letterPx: 5.5, letterOff: 30 } as const;
 
 /** How deep each stroke is laid: one pass of felt tip lets about half the light through (its streaks,
  * src/render/marks/feltGrain.ts), so a black line read grey and its fringes tinted it blue from afar; laid this much
@@ -28,7 +28,7 @@ const INK = { dash: 34, gap: 22, borderPx: 3.6, off: 6, outlinePx: 5, letterM: 1
 const DEEP = 2.2;
 
 /** The inks (made once). */
-const BORDER: Ink = thrown(BLACK_INK, DEEP, INK.borderPx), OUTLINE: Ink = thrown(BLACK_INK, DEEP, INK.outlinePx), LETTER: Ink = { ...thrown(BLACK_INK, DEEP, INK.letterPx), whole: true };
+const BORDER: Ink = { ...thrown(BLACK_INK, DEEP), pen: true }, OUTLINE: Ink = thrown(BLACK_INK, DEEP, INK.outlinePx), LETTER: Ink = { ...thrown(BLACK_INK, DEEP, INK.letterPx), whole: true };
 
 /** The strokes of the zones' letters in a box one unit tall and 0.6 wide (y down), as src/ui/inkWriting.ts writes. */
 const LETTERS: Record<string, [number, number][][]> = {
