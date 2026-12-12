@@ -47,7 +47,7 @@ export function placeStaged(down: Down, house: Footprint, hit: { x: number; y: n
       const clipOf = (name: string) => bake.animations.find(c => c.name === name);
       const d = clipOf('damaged'), b = clipOf('burning');
       const piece = down.pieces[down.pieces.length - 1]!;
-      if (d && b) piece.stages = { damaged: boneClip(ready.root, d), burning: boneClip(ready.root, b), posed: '' };
+      if (d && b) piece.stages = { damaged: boneClip(ready.root, d), burning: boneClip(ready.root, b), posed: '', posedMs: -1 };
       piece.fires = FIRES.map(f => ready.root.getObjectByName(f.name)).filter((o): o is THREE.Object3D => !!o);
     };
     if (k === 0) jobs.soon(job); else jobs.later(job);
@@ -68,13 +68,15 @@ export function poseStaged(down: Down, time: number, can: { park: number } = { p
   down.paints?.forEach(p => { p.heat = heat; });
   for (const p of down.pieces) {
     if (!p.stages) continue;
-    const clip = p.stages[at.clip], t = Math.min(at.t, clip.duration), key = `${at.clip}${t.toFixed(3)}`;
-    if (key === p.stages.posed) {
+    // (Its clip and its time to the millisecond, as numbers: a string of them made for every piece of every staged house
+    // each frame was a fallen town's steady garbage.)
+    const clip = p.stages[at.clip], t = Math.min(at.t, clip.duration), ms = Math.round(t * 1000);
+    if (at.clip === p.stages.posed && ms === p.stages.posedMs) {
       if (can.park > 0 && t >= clip.duration && !PARKED.has(p) && !OFF.has('park')) { park(p); can.park--; }
       continue;
     }
     unpark(p, freed);
-    p.stages.posed = key;
+    p.stages.posed = at.clip; p.stages.posedMs = ms;
     pose(clip, OFF.has('anim') ? 0 : t);
   }
 }
@@ -133,10 +135,22 @@ export function firesOf(down: Down, time: number, out: FirePoint[]): void {
     const f = FIRES.find(q => q.name === o.name);
     const heat = Math.max(burn, f?.smoulders ? SMOULDER.heat : 0);
     if (!f || heat <= 0) continue;
-    o.getWorldPosition(FIRE_AT);
-    out.push({ x: FIRE_AT.x, y: FIRE_AT.y, z: FIRE_AT.z, size: burn > 0 ? f.size * (0.6 + 0.4 * burn) : SMOULDER.size, heat });
+    const at = fireAt(p, o);
+    out.push({ x: at.x, y: at.y, z: at.z, size: burn > 0 ? f.size * (0.6 + 0.4 * burn) : SMOULDER.size, heat });
   }
 }
 
+/** Each fire point's place, and the pose it was worked out at (its piece's clip, time and parking). */
+const FIRE_AT = new WeakMap<THREE.Object3D, { x: number; y: number; z: number; clip: string; ms: number; isParked: boolean }>();
+/** Fire point `o` of piece `p`, where it is: worked out again only when its piece's pose has changed (its world place
+ * for every fire of every staged house each frame was a matrix walk up its bones, the house standing still). */
+function fireAt(p: Piece, o: THREE.Object3D): { x: number; y: number; z: number } {
+  const clip = p.stages?.posed ?? '', ms = p.stages?.posedMs ?? -1, isParked = PARKED.has(p), was = FIRE_AT.get(o);
+  if (was && was.clip === clip && was.ms === ms && was.isParked === isParked && clip !== '') return was;
+  o.getWorldPosition(SPOT);
+  const now = { x: SPOT.x, y: SPOT.y, z: SPOT.z, clip, ms, isParked };
+  FIRE_AT.set(o, now);
+  return now;
+}
 /** A fire point's place, worked out in place. */
-const FIRE_AT = new THREE.Vector3();
+const SPOT = new THREE.Vector3();
