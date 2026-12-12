@@ -18,6 +18,7 @@ import type { BattleMemos } from './battleMemos';
 import { pickedAsset, type BattleCtx } from './battleCtx';
 import { drawnFlight } from './drawnPass';
 import { frontReportOf } from './frontReport';
+import { pointOf } from '../rules/frontFrame';
 import { FALL_S } from './egress';
 import type { HudCue } from './hudCues';
 import { paraOf } from './paraView';
@@ -195,6 +196,14 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
       return { vehicles: battle.vehicles.length + ours.length, wrecks, onRoads, aircraft: battle.flights.length, teams: battle.units.length, bursts: battle.bursts.length };
     },
     front: () => frontReportOf(battle),
+    penLines() {
+      const f = battle.cfg.front, mid = frontReportOf(battle)?.mid;
+      let border: { x: number; y: number } | null = null, best = Infinity;
+      for (const line of mid ? area.border : []) for (const [x, y] of line) { const d = Math.hypot(x - mid!.x, y - mid!.y); if (d < best) { best = d; border = { x, y }; } }
+      const z = f?.sources?.[0], source = z?.box ? { x: (z.box[0] + z.box[2]) / 2, y: (z.box[1] + z.box[3]) / 2 } : z?.at ? { x: z.at[0], y: z.at[1] } : null;
+      const v = battle.vehicles.find(q => q.at && q.hp > 0), vehicle = v?.at ? { x: v.at.x, y: v.at.y } : null;
+      return { rear: f ? pointOf(f, 0, 0) : null, border, source, vehicle };
+    },
     coveredAt: () => { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && !isPickable(battle, w)); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     strikeLead(template) {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 60), t = table.assets.find(q => q.id === template);

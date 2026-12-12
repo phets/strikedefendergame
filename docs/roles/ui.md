@@ -37,6 +37,55 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-12): the black aim, round 5 (the default; one pen, the HOG's chevrons)
+
+The owner, 2026-12-12 (his pictures 1 to 3, the HOG's strafe far, mid and close; 4, the chevrons): "make black aim the
+default ... All strokes on the map have the same width (the stabilo felt tip pens). Make the aiming pattern a series of
+chevrons indicating direction instead of a pill. The proportions issue are also present with the cooldown cursor".
+
+- **Black is the default** (projector.ts `AIM_BLACK`): `?aim=green` switches back to the green. With no `location`
+  (the tests) it is black too.
+- **One pen** (projector.ts `PEN_M`, 1.6 m on the table: about 3 px at play distance, 1.4 far, 9 close): markNode.ts
+  draws every stroke on film that wide whatever width it asked for (`isPen`). Thinner than a px far off, it is drawn a
+  px wide and as much fainter (`pen`: the same ink across it), never widened; its lens fringe is held to half its
+  width (`PEN_PARTING`: a thin line far off was all fringe, a rainbow hatch at a low angle). Held to the ground, a
+  spike's two sides at a grazing view lie as far apart on the screen as the pen is wide: no streaks (#656's
+  `leastPx`/`leastSquash` are gone). A film stroke's strength is its alpha from `FILM.fullAt` (0.85) up full black: the
+  preview's lighter hand is a grey (`FILM_PREVIEW.ink`), no thinner stroke. `FILM.inkWidth` is gone.
+- **Held to the map** (`MAP_MPP` 0.55, the metres a px covers at the mid camera; thrownKit.ts `mppFor`, `spotFor`):
+  every px size of a mark on film (rings, dots, ticks, the band, the cursor's rings, the time ring, the target's ring and
+  ticks, the slots, the launch diamond) is laid at that many metres a px, so it looks as before at play distance and
+  scales with the map at every zoom. Green keeps its screen sizes.
+- **The HOG's chevrons** (callMarks.ts `chevrons`, `CHEVRON`, `isChevrons`): a strafe on film is a row of hollow
+  chevrons (each a six-point outline: a band bent to a point) pointing the attack's way, nested as in the owner's
+  picture 4 (each one's point just inside the notch of the one ahead, an even gap between bands: point 0.8, band 0.55,
+  pitch about 0.95 of the half width, stretched to fit), the first's wings on the lane's start, the last's point on
+  its end; the lane's half width `max(radius, BAND_PX × MAP_MPP)`. (Over a wood's edge the ground seen under the
+  crowns pulls them a little together on the screen; on the ground they are even.)
+  No pill, dots, rings or ticks. One inkless band of film round the lane (5 m margin), the chevrons `filmUncut`.
+- **The cooldown cursor** (orderMarks.ts `cursorRing`): its rearmed share inked black over the pale ring on the ring's
+  own circle, from its top as the screen sees it, clockwise (the art director: an arc outside the ring read as a second
+  ring); both on one inkless disc of film, `filmUncut` (their own cutouts left a hole in the middle at close range).
+- **The front's lines in the same pen** (the owner, restated 2026-12-12: the border and the front lines too): the
+  dashed border (sourceInk.ts `BORDER`) and the rear edge (rearEdge.ts) are drawn `pen` (Ink.pen, flag 512 in the
+  shape's texel: the shader's `isPen`), the zones' blue and red outlines (frontZones.ts) PEN_M wide in their own shader,
+  their inset held to the map (`INSET_M`), a px wide and fainter under a px, their fringe capped the same. Far off they
+  are thin, as a pen line on the table is.
+- **Every thrown stroke in the pen, every ground mark held to the map** (the owner, via the coordinator: the sources'
+  outlines and letters, the vehicles' rings and the enemy's arrows too): thrownKit.ts `thrown` carries `pen` (its
+  `width` only the reach past the ground; `dotInk`'s solid dots are not pen), and `spotOf` lays every px-sized mark at
+  MAP_MPP (no squash any more: a ring is the ground's circle at any tilt). The ghosts' and the picks' bullseyes, their
+  ring as they pop in (pen), a column's end bar and a pass's chevrons are held to the map too. Off-screen arrows at the
+  view's edge (edgeInk.ts) and the writing (inkWriting.ts) scale with the map with them. Not pen: fills (bullseye
+  discs, a column's strip band, the zones' wash) and the marks laid on the screen past the ground.
+- **Film ink unbent:** a mark on film is measured with the sheet's fine bend taken back (markNode.ts `seenAt`), its ink
+  and its cut alike: the pen line bent by a strong flaw looped round a crown (the woods' close HOG shot).
+- **Shots:** `node tools/aimShots.mjs <out> [query]` adds `-cool` (the LIGHT battery's cursor 40 % through its
+  cooldown, `stageCooldown`) at every camera and `field-<cam>-pending` at every camera; `LINES=1` the front's lines
+  (`__strike.penLines()`: the rear edge's middle, the border's nearest point; the front's middle) at every camera,
+  `SPOTS=none UNITS=none` for those alone, `MISSION=geisa-hold` for the border. The r5 sheets in the notes,
+  `aim-black/r5/shots/sheets/`.
+
 ## Current state (2026-12-12): the black aim, round 4 (the owner's six notes, `?aim=black`)
 
 The owner's notes on the black aim (his pictures, 2026-12-12) and what answers each; green stays the default.

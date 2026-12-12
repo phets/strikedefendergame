@@ -15,12 +15,13 @@ import { isBrokenThrough } from '../rules/front';
 import type { Battle } from '../rules/state';
 import { thrown } from './thrownKit';
 
-/** The line's dashes and gaps, m (held on the ground, as a column's dashed arrow's), its width, px, and its inks'
- * strengths: ours calm, and the enemy's where a stretch is broken through. */
-const EDGE = { dash: 26, gap: 16, px: 3.4, ours: 0.9, broken: 1 } as const;
+/** The line's dashes and gaps, m (held on the ground, as a column's dashed arrow's), and its inks' strengths: ours
+ * calm, and the enemy's where a stretch is broken through. Its width the one pen (projector.ts PEN_M; the owner,
+ * 2026-12-12: "All strokes on the map have the same width"). */
+const EDGE = { dash: 26, gap: 16, ours: 0.9, broken: 1 } as const;
 
 /** The blue ink and the red-orange (made once). */
-const OURS = thrown(GEL_OURS_INK, EDGE.ours, EDGE.px), BROKEN = thrown(GEL_THEIRS_INK, EDGE.broken, EDGE.px);
+const OURS = { ...thrown(GEL_OURS_INK, EDGE.ours), pen: true }, BROKEN = { ...thrown(GEL_THEIRS_INK, EDGE.broken), pen: true };
 
 /** Battle `s`'s rear edge added to `layer` (nothing in a battle without a front): its dashes left to right, each
  * dash cut where two stretches meet, so each part is in its own stretch's ink. */

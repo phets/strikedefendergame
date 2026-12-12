@@ -27,6 +27,7 @@ import { isOnGround } from '../render/marks/markLayout';
 import { steelPlate, type HitSide, type Plate } from './bullseyePlate';
 import { put, spotOf, thrown } from './thrownKit';
 import { writeOn } from './inkWriting';
+import { MAP_MPP } from '../render/marks/projector';
 
 /** What the marks need of the view. */
 interface ColumnContext {
@@ -205,7 +206,7 @@ function ghosts(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnA
   for (const g of merged) ghost(layer, c, g, px, inks, m);
   const end = column.vehicles[0]!;
   if (end.isAtEnd) {
-    const p = column.at(column.length), f = ahead(p.heading), mpp = c.metresPerPx(lift(c, p)), r = 8 * mpp;
+    const p = column.at(column.length), f = ahead(p.heading), r = 8 * MAP_MPP;
     layer.ground.segment({ x: p.x - f.y * r, y: p.y + f.x * r }, { x: p.x + f.y * r, y: p.y - f.x * r }, { ...thrown(inkOf(end, inks), m.strength, 3.4), whole: true });
   }
 }
@@ -218,13 +219,13 @@ function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, inks: C
   const v = g.vehicles[0]!, rgb = bullseyeRgb(v.kind, inks), key = v.id, all = g.under === g.vehicles.length, none = g.under === 0;
   if (none) m.inside.delete(key); else if (!m.inside.has(key)) m.inside.set(key, m.now);
   const age = m.inside.has(key) ? m.now - m.inside.get(key)! : Infinity, pop = age < GHOST.popMs ? 1 + (GHOST.popScale - 1) * (1 - easeOutCubic(age / GHOST.popMs)) : 1;
-  // (Its size held on the screen: `px` wide at its place, whatever the camera's distance.)
-  const mpp = c.metresPerPx(lift(c, g.at)), radius = (px / 2) * mpp, alpha = m.strength;
+  // (Its size held to the map: `px` wide at play distance, scaling with the map at every zoom (the owner, 2026-12-12).)
+  const mpp = MAP_MPP, radius = (px / 2) * mpp, alpha = m.strength;
   // Under the call at full strength (and popping as it comes under), outside a little quieter; a merged ghost partly
   // under, between.
   const strength = (none ? GHOST.outside : all ? 1 : (1 + GHOST.outside) / 2) * alpha;
   bullseye(layer, c, g.at, radius * pop, rgb, strength, g.plate);
-  if (age < GHOST.ringMs) layer.ground.arc(g.at, radius + ((GHOST.ringPx * age) / GHOST.ringMs) * mpp, 0, 1, { rgb, alpha: (1 - age / GHOST.ringMs) * alpha, width: 2, whole: true, keep: true });
+  if (age < GHOST.ringMs) layer.ground.arc(g.at, radius + ((GHOST.ringPx * age) / GHOST.ringMs) * mpp, 0, 1, { rgb, alpha: (1 - age / GHOST.ringMs) * alpha, width: 2, whole: true, keep: true, pen: true });
   if (g.vehicles.length <= 1) return;
   // (How many it holds, written in its ink on the sheet by it: the projector's felt tip, as the ghost; the owner,
   // 2026-12-12: no symbol over the table that is not in the world.)

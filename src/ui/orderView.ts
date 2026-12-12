@@ -22,7 +22,7 @@ import { cursorRing, launchMarks, pressRing, slotMarks, snapLine, targetMarks, w
 import { lossText } from './orderMarkKit';
 import { passMarks } from './passMarks';
 import { refusedMarks } from './refusedMarks';
-import { spotOf, thrown } from './thrownKit';
+import { mppFor, spotOf, thrown } from './thrownKit';
 import { FILM_INKS } from '../render/marks/projector';
 
 /** How long a press refused while not ready shows its refusal, ms. */
@@ -79,7 +79,8 @@ export function createOrderView(c: OrderContext, weapon: () => WeaponSpec, input
     if (firstIn.size > 64) firstIn.delete(firstIn.keys().next().value!);
     const onBurst = isBurst(m, w), at = onBurst ? laid.start : offset(laid.start, laid.heading, laid.length, 0), s = spotOf(layer, v, at, TIME_RING.r + 6), gone = timeGone(inS, first);
     if (!s) return;
-    const r = onBurst ? Math.min(TIME_RING.r * s.mpp, TIME_RING.inBurst * laid.length) : TIME_RING.r * s.mpp, uncut = { filmUncut: onBurst };
+    // (On film at the map's scale, in the one pen: the same proportions at every zoom.)
+    const ringM = TIME_RING.r * mppFor(m.call.rgb, s.mpp), r = onBurst ? Math.min(ringM, TIME_RING.inBurst * laid.length) : ringM, uncut = { filmUncut: onBurst };
     layer.ground.arc(at, r, 0, 1, { ...thrown(m.call.idle, TIME_RING.track, TIME_RING.px * 0.6), ...uncut });
     if (gone > 0) layer.ground.arc(at, r, s.turn - 0.25, s.turn - 0.25 + gone, { ...thrown(m.call.rgb, TIME_RING.alpha, TIME_RING.px), ...uncut });
   };

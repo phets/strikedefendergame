@@ -19,6 +19,7 @@ import { BULLSEYE_RINGS, bullseyePx } from '../src/ui/columnMarks';
 import { mountPickMarks } from '../src/ui/pickMarks';
 import { markLayer } from '../src/render/marks/markLayer';
 import { runFor } from './support/battle';
+import { MAP_MPP } from '../src/render/marks/projector';
 
 const B: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 1e9, drain: 1 }, entries: [[3000, 0]] };
 const route = routeOf([[3000, 0], [1500, 300], [0, 0]]);
@@ -84,7 +85,8 @@ describe('the bullseyes', () => {
     // (The third off the screen: none.)
     expect(discs).toHaveLength(2 * BULLSEYE_RINGS.length);
     expect(discs[0]!.at).toEqual(units[0]!.at);
-    expect(discs[0]!.r).toBeCloseTo(bullseyePx(720) / 2, 6);
+    // (Held to the map: its px at play distance, MAP_MPP a px.)
+    expect(discs[0]!.r).toBeCloseTo((bullseyePx(720) / 2) * MAP_MPP, 6);
     expect(discs[BULLSEYE_RINGS.length]!.at).toEqual(units[1]!.at);
     expect(discs[BULLSEYE_RINGS.length]!.rgb).toBe(inks.gun);
     expect(discs[0]!.rgb).not.toBe(inks.gun);
