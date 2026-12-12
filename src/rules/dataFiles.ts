@@ -269,6 +269,9 @@ function checkSources(out: Problems, f: Record<string, unknown>): void {
     box.forEach((x, j) => checkNumber(out, `front.sources[${k}].box[${j}]`, x, -Infinity));
     checkNumber(out, `front.sources[${k}].reach`, row.reach, 0, Infinity, row.box === undefined);
     if (row.at !== undefined) checkPoint(out, `front.sources[${k}].at`, row.at);
+    const arrow = checkArray(out, `front.sources[${k}].arrow`, row.arrow, true);
+    if (row.arrow !== undefined && arrow.length !== 2) out.push(`front.sources[${k}].arrow: its tail and its head`);
+    arrow.forEach((p, j) => checkPoint(out, `front.sources[${k}].arrow[${j}]`, p));
     if (row.box === undefined && row.at === undefined) out.push(`front.sources[${k}]: a box (on the table) or where its letter stands (at)`);
   });
   if (f.lose !== undefined && f.lose !== 'border') out.push('front.lose: "border" or absent');

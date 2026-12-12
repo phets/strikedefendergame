@@ -27,9 +27,10 @@ import { isStanding, type Structure } from './buildings';
 import { waveRow } from './state';
 
 /** A zone the enemy's columns roll out of (a mission's `front.sources`): its id (its letter on the table), its box
- * (x0, y0, x1, y1, m, the area's frame) and the least reach of a building that counts, m; or, for one off the table
- * that can never be flattened (no box), only where its letter is written, by the road its columns come in on (`at`). */
-export interface SourcePlan { id: string; box?: [number, number, number, number]; reach?: number; at?: [number, number] }
+ * (x0, y0, x1, y1, m, the area's frame) and the least reach of a building that counts, m; where its letter is written
+ * (`at`, the letter's middle, m); and, for one off the table that can never be flattened (no box), an arrow drawn in
+ * along the road its columns come in on (`arrow`, from its tail to its head, m). */
+export interface SourcePlan { id: string; box?: [number, number, number, number]; reach?: number; at?: [number, number]; arrow?: [[number, number], [number, number]] }
 
 /** Each table's zones' big buildings, by source (made once a table's buildings: they never change in a battle). */
 const ZONES = new WeakMap<readonly Structure[], Map<string, Structure[]>>();
