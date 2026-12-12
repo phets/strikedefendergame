@@ -13,7 +13,7 @@
 
 import * as THREE from 'three/webgpu';
 import type { LoosePuff } from '../units/smokeTypes';
-import { landmarkLook, landmarkRuin, moundMaterial } from './landmarkRuin';
+import { landmarkLook, landmarkRuin, moundMaterial, moundPlaces } from './landmarkRuin';
 import { isInside } from './ruinPlan';
 import { ownOf, playBaked, standBaked, type BakedFall } from './landmarkBakes';
 import { sineHash } from '../hash';
@@ -97,7 +97,28 @@ export function createLandmarkFalls(list: readonly Fallable[], groundAt: HeightF
   const group = new THREE.Group(), bakedFalls = baked?.make(group) ?? new Map<string, BakedFall>(), rubble = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.36, 0.33, 0.3), roughness: 0.95, metalness: 0 });
   group.name = 'landmark falls';
   const box = new THREE.Box3(), falling = new Map<string, { f: Fallable; began: number; x0: number; y0: number; tall: number; rise: number; mound: THREE.Object3D; at: { x: number; y: number; z: number; r: number } }>(), dust: LoosePuff[] = [];
-  let held: number | null = null;
+  let held: number | null = null, shown = true;
+  // Each landmark's mound and ruin made now, not in its fall: the view's warm-up behind the table (lookView.ts
+  // warmBehind) draws them once, under the ground, and builds their materials' pipelines with the world's; the battle's
+  // first update hides them until their falls. (Made in the fall, geisa-hold's seven landmarks falling together built
+  // some 120 materials and shadow variants in play: frames of 480 to 510 ms on the 3070, 2026-12-12.)
+  const ruins = new Map<string, { mound: THREE.Object3D; tall: number; rise: number; at: { x: number; y: number; z: number; r: number } }>();
+  for (const f of list) {
+    if (bakedFalls.has(f.name) || ruins.has(f.name)) continue;
+    f.object.updateWorldMatrix(true, true);
+    box.setFromObject(f.object);
+    const ring = f.ring ?? [[box.min.x, -box.max.z], [box.max.x, -box.max.z], [box.max.x, -box.min.z], [box.min.x, -box.min.z]];
+    const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cy = ring.reduce((s, p) => s + p[1], 0) / ring.length, r = Math.max(...ring.map(p => Math.hypot(p[0] - cx, p[1] - cy)));
+    const height = Math.min(FALL.most, Math.max(FALL.least, (box.max.y - box.min.y) * FALL.mound));
+    // (With the kit: the heap under the pieces in the landmark's own colours, and the ruin on it, read while it stands.)
+    const look = kit ? landmarkLook(f.object, ring) : null, geometry = rubbleMound(ring, height, groundAt, f.name.length), heap = new THREE.Mesh(look ? moundPlaces(geometry, look, f.name.length) : geometry, look ? moundMaterial(look) : rubble), mound = new THREE.Group();
+    heap.castShadow = heap.receiveShadow = true;
+    mound.add(heap);
+    if (kit && look) mound.add(landmarkRuin(kit, look, ring, height, groundAt, f.name.length));
+    mound.position.y = -(height + 1);
+    group.add(mound);
+    ruins.set(f.name, { mound, tall: Math.max(1, box.max.y - box.min.y), rise: height + 1, at: { x: cx, y: cy, z: groundAt(cx, cy), r } });
+  }
   return {
     group, names: list.map(f => f.name),
     fall(name, now) {
@@ -106,23 +127,17 @@ export function createLandmarkFalls(list: readonly Fallable[], groundAt: HeightF
       f.object.updateMatrixWorld(true);
       // (With a bake of its own: no mound, the bake plays in its place, under the dust.)
       if (bakedFalls.has(name)) { box.setFromObject(f.object); const c = box.getCenter(new THREE.Vector3()), r = Math.max(4, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2); falling.set(name, { f, began: now, x0: f.object.position.x, y0: f.object.position.y, tall: 1, rise: 0, mound: new THREE.Group(), at: { x: c.x, y: -c.z, z: groundAt(c.x, -c.z), r } }); return true; }
-      box.setFromObject(f.object);
-      const ring = f.ring ?? [[box.min.x, -box.max.z], [box.max.x, -box.max.z], [box.max.x, -box.min.z], [box.min.x, -box.min.z]];
-      const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cy = ring.reduce((s, p) => s + p[1], 0) / ring.length, r = Math.max(...ring.map(p => Math.hypot(p[0] - cx, p[1] - cy)));
-      const height = Math.min(FALL.most, Math.max(FALL.least, (box.max.y - box.min.y) * FALL.mound));
-      // (With the kit: the heap under the pieces in the landmark's own colours, and the ruin on it, read before it sinks.)
-      const look = kit ? landmarkLook(f.object, ring) : null, heap = new THREE.Mesh(rubbleMound(ring, height, groundAt, name.length), look ? moundMaterial(look, name.length) : rubble), mound = new THREE.Group();
-      heap.castShadow = heap.receiveShadow = true;
-      mound.add(heap);
-      if (kit && look) mound.add(landmarkRuin(kit, look, ring, height, groundAt, name.length));
-      mound.position.y = -(height + 1);
-      group.add(mound);
-      falling.set(name, { f, began: now, x0: f.object.position.x, y0: f.object.position.y, tall: Math.max(1, box.max.y - box.min.y), rise: height + 1, mound, at: { x: cx, y: cy, z: groundAt(cx, cy), r } });
+      const ruin = ruins.get(name)!;
+      ruin.mound.position.y = -ruin.rise;
+      ruin.mound.visible = true;
+      falling.set(name, { f, began: now, x0: f.object.position.x, y0: f.object.position.y, tall: ruin.tall, rise: ruin.rise, mound: ruin.mound, at: ruin.at });
       return true;
     },
     at(t) { held = t; },
     update(now) {
       dust.length = 0;
+      // (The warm-up over: the mounds not fallen hidden, passed over by the walks and the draws.)
+      if (shown) { shown = false; for (const [name, ruin] of ruins) if (!falling.has(name)) ruin.mound.visible = false; }
       for (const [name, q] of falling) {
         const t = held ?? now - q.began, u = Math.min(1, Math.max(0, t / FALL.s)), drop = u * u * (3 - 2 * u), own = bakedFalls.get(name);
         if (own) {
@@ -150,7 +165,9 @@ export function createLandmarkFalls(list: readonly Fallable[], groundAt: HeightF
         q.f.object.position.x = q.x0;
         q.f.object.position.y = q.y0;
         q.f.object.visible = true;
-        group.remove(q.mound);
+        // (Its mound kept, hidden, for its next fall.)
+        q.mound.visible = false;
+        q.mound.position.y = -q.rise;
         const own = bakedFalls.get(name);
         if (own && baked) bakedFalls.set(name, standBaked(own, group, ownOf.get(name) ?? null));
       }

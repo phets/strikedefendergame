@@ -8,7 +8,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, float, instancedBufferAttribute, mx_noise_float, positionWorld, texture, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, float, mx_noise_float, positionWorld, texture, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KIT, cornerStubs, ruinPieces, towerBase, type Ring, type Stub } from './ruinPlan';
 import type { HeightFn } from '../types';
@@ -70,9 +70,23 @@ function placeOn(look: LandmarkLook, from: number[], u: number): [number, number
   return list.length ? [list[2 * k]!, list[2 * k + 1]!] : [0.5, 0.5];
 }
 
+/** The ruins' materials made, by their landmark's texture (or colour, with none): one for every piece and stub of every
+ * ruin drawn from it, so a ruin's first draw builds one material's pipelines and not one for each of its kit's pieces
+ * (2026-12-12: seven landmarks falling together built some 120 materials and shadow variants in one frame). */
+const ruinMaterials = new Map<THREE.Texture | string, THREE.MeshStandardNodeMaterial>();
+
+/** The material drawing ruins in `look`'s colours, each piece by its `aPick` attribute (per instance for the kit's
+ * pieces, per vertex for the stubs: its place on the texture, its soot). */
+function ruinMaterial(look: LandmarkLook): THREE.MeshStandardNodeMaterial {
+  const key = look.map ?? `#${look.colour.getHexString()}`;
+  let material = ruinMaterials.get(key);
+  if (!material) { material = pickedMaterial(look, attribute('aPick', 'vec4')); ruinMaterials.set(key, material); }
+  return material;
+}
+
 /** A material drawing the ruin in `look`'s colours from `pick` (its place on the texture, its soot): the texture at the
  * place, a little of the piece's own uvs for its grain, darkened by its soot and by soot's patches in the world. */
-function ruinMaterial(look: LandmarkLook, pick: THREE.Node): THREE.MeshStandardNodeMaterial {
+function pickedMaterial(look: LandmarkLook, pick: THREE.Node): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 }), p = pick as unknown as THREE.Node<'vec4'> & { xy: THREE.Node<'vec2'>; z: THREE.Node<'float'> };
   const base = look.map ? texture(look.map, p.xy.add(uv().sub(0.5).mul(0.02))).rgb : vec3(look.colour.r, look.colour.g, look.colour.b);
   const patches = mx_noise_float(positionWorld.div(3.5)).mul(0.25).add(0.85).clamp(0.55, 1);
@@ -88,19 +102,24 @@ export function landmarkRuin(kit: readonly THREE.BufferGeometry[], look: Landmar
   KIT.forEach((_, kind) => {
     const mine = pieces.filter(p => p.kind === kind), geometry = kit[kind];
     if (!mine.length || !geometry) return;
-    const picks = new Float32Array(4 * mine.length), inst = new THREE.InstancedMesh(geometry, undefined, mine.length);
+    // (The kit's geometry shared, its picks its own: per instance, under the name the shared material reads.)
+    const picks = new Float32Array(4 * mine.length), own = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(geometry.attributes)) own.setAttribute(name, attr);
+    own.setIndex(geometry.index);
+    own.setAttribute('aPick', new THREE.InstancedBufferAttribute(picks, 4));
+    const inst = new THREE.InstancedMesh(own, undefined, mine.length);
     mine.forEach((p, k) => {
       inst.setMatrixAt(k, m.compose(at.set(p.x, groundAt(p.x, p.y) + p.z, -p.y), q.setFromEuler(e.set(p.rx, p.ry, p.rz)), s.setScalar(p.scale)));
       picks.set([...placeOn(look, kind === 3 ? look.roof : look.wall, p.pick), p.soot, 0], 4 * k);
     });
-    inst.material = ruinMaterial(look, instancedBufferAttribute(new THREE.InstancedBufferAttribute(picks, 4)));
+    inst.material = ruinMaterial(look);
     inst.castShadow = inst.receiveShadow = true;
     inst.computeBoundingSphere();
     group.add(inst);
   });
   const t = look.tower, longest = longestTurn(ring), stubs = [...cornerStubs(ring, seed), ...(t ? towerBase(t.x, t.y, t.side, longest, seed) : [])];
   if (stubs.length) {
-    const walls = new THREE.Mesh(stubsGeometry(stubs, look, groundAt), ruinMaterial(look, attribute('aPick', 'vec4')));
+    const walls = new THREE.Mesh(stubsGeometry(stubs, look, groundAt), ruinMaterial(look));
     walls.castShadow = walls.receiveShadow = true;
     group.add(walls);
   }
@@ -134,12 +153,32 @@ function stubsGeometry(stubs: readonly Stub[], look: LandmarkLook, groundAt: Hei
   return mergeGeometries(parts)!;
 }
 
-/** The heap under the pieces in `look`'s colours: three places on its walls, chosen by patches a few metres across,
- * dark with soot and dust. */
-export function moundMaterial(look: LandmarkLook, seed: number): THREE.MeshStandardNodeMaterial {
-  const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 }), places = [0.17, 0.5, 0.83].map(u => placeOn(look, look.wall, (u + seed * 0.37) % 1));
-  const n = mx_noise_float(positionWorld.div(4.5)), pick = (k: number) => vec3(...(look.map ? [0, 0, 0] : [look.colour.r, look.colour.g, look.colour.b]) as [number, number, number]).add(look.map ? texture(look.map, vec2(places[k]![0], places[k]![1])).rgb : vec3(0, 0, 0));
+/** The mounds' materials made, by their landmark's texture (or colour): one for every mound drawn from it, each mound's
+ * places its own attributes (moundPlaces). */
+const moundMaterials = new Map<THREE.Texture | string, THREE.MeshStandardNodeMaterial>();
+
+/** Mound `geometry`'s three places on `look`'s walls, chosen by `seed`, given every vertex (`aPlaces`: the first two,
+ * `aPlace3`: the third), as the mounds' shared material reads them. */
+export function moundPlaces(geometry: THREE.BufferGeometry, look: LandmarkLook, seed: number): THREE.BufferGeometry {
+  const places = [0.17, 0.5, 0.83].map(u => placeOn(look, look.wall, (u + seed * 0.37) % 1)), n = geometry.getAttribute('position').count;
+  const a = new Float32Array(4 * n), b = new Float32Array(2 * n);
+  for (let k = 0; k < n; k++) { a.set([...places[0]!, ...places[1]!], 4 * k); b.set(places[2]!, 2 * k); }
+  geometry.setAttribute('aPlaces', new THREE.BufferAttribute(a, 4));
+  geometry.setAttribute('aPlace3', new THREE.BufferAttribute(b, 2));
+  return geometry;
+}
+
+/** The heap under the pieces in `look`'s colours: three places on its walls (its geometry's, moundPlaces), chosen by
+ * patches a few metres across, dark with soot and dust. */
+export function moundMaterial(look: LandmarkLook): THREE.MeshStandardNodeMaterial {
+  const key = look.map ?? `#${look.colour.getHexString()}`;
+  let material = moundMaterials.get(key);
+  if (material) return material;
+  material = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
+  const map = look.map, ab = attribute('aPlaces', 'vec4') as unknown as { xy: THREE.Node<'vec2'>; zw: THREE.Node<'vec2'> }, places = [ab.xy, ab.zw, attribute('aPlace3', 'vec2') as unknown as THREE.Node<'vec2'>];
+  const n = mx_noise_float(positionWorld.div(4.5)), pick = (k: number) => (map ? texture(map, places[k]!).rgb : vec3(look.colour.r, look.colour.g, look.colour.b));
   const base = n.greaterThan(0.2).select(pick(0), n.lessThan(-0.2).select(pick(1), pick(2)));
   material.colorNode = base.mul(mx_noise_float(positionWorld.div(1.3)).mul(0.15).add(0.5));
+  moundMaterials.set(key, material);
   return material;
 }
