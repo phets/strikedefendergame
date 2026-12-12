@@ -12,7 +12,7 @@ import { listenOrders, type OrderContext } from '../src/ui/order';
 import { positionSvg } from '../src/ui/position';
 import { STYLES } from '../src/ui/style';
 import { PHOSPHOR } from '../src/ui/styles/console';
-import { GEL_AIM_INK, GEL_OURS_INK } from '../src/render/marks/projector';
+import { AIM_BLACK_INK, GEL_AIM_INK, GEL_OURS_INK } from '../src/render/marks/projector';
 import { threatSvg } from '../src/ui/threat';
 import { markRecorder, numbersOf, settled, type Drawn } from './support/markRecorder';
 
@@ -78,7 +78,7 @@ describe('the marks over the scene', () => {
     const token = (name: string) => { const hex = sheet.match(new RegExp(`--con-${name}:\\s*#([0-9a-f]{6})`))![1]!; return [0, 2, 4].map(k => parseInt(hex.slice(k, k + 2), 16)).join(','); };
     expect(PHOSPHOR).toEqual({ green: token('g'), greenCore: token('g-core'), amber: token('a'), amberCore: token('a-core'), red: token('r'), redCore: token('r-core') });
     const c = MARKS.console!;
-    expect([c.call.rgb, c.position.calm, c.pass.rgb, c.count.rgb, c.warn.rgb, c.enemy.rgb]).toEqual([GEL_AIM_INK, oursInk(), oursInk(), PHOSPHOR.amber, PHOSPHOR.amber, PHOSPHOR.red]);
+    expect([c.call.rgb, c.position.calm, c.pass.rgb, c.count.rgb, c.warn.rgb, c.enemy.rgb]).toEqual([AIM_BLACK_INK, oursInk(), oursInk(), PHOSPHOR.amber, PHOSPHOR.amber, PHOSPHOR.red]);
   });
   it('wear our friendly blue, the projector’s, on every mark of ours and in the sheet (the owner, 2026-12-11)', () => {
     const c = MARKS.console!, [r, g, b] = GEL_OURS_INK.split(',').map(Number) as [number, number, number];
@@ -89,8 +89,10 @@ describe('the marks over the scene', () => {
     oursInk().split(',').map(Number).forEach((v, k) => { expect(v).toBeGreaterThanOrEqual([r, g, b][k]!); expect(v).toBeLessThanOrEqual(255); });
     expect(oursInk()).not.toBe(GEL_OURS_INK);
     for (const ours of [c.position.calm, c.position.rim, c.position.flag, c.pass.rgb, c.air.headEdge, c.chip.plane]) expect(ours).toBe(oursInk());
-    // (Our aim is the aiming green, not ours: the owner, 2026-12-12.)
-    for (const aim of [c.call.rgb, c.call.core, c.call.launch, c.chip.arc]) expect(aim).toBe(GEL_AIM_INK);
+    // (Our aim is the black aim, not ours (the owner, 2026-12-12: the default; `?aim=green` the aiming green); the HUD
+    // chip's arc stays the green on its dark glass.)
+    for (const aim of [c.call.rgb, c.call.core, c.call.launch]) expect(aim).toBe(AIM_BLACK_INK);
+    expect(c.chip.arc).toBe(GEL_AIM_INK);
     const sheet = readFileSync('src/ui/styles/console.css', 'utf8');
     expect(sheet.match(/--kit-ours-rgb:\s*([\d, ]+);/)![1]!.replace(/\s/g, '')).toBe(oursInk());
   });

@@ -19,27 +19,36 @@ import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
 import type { XY } from '../rules/pattern';
 import type { MarkStyle } from './marks';
 import { cased, lift, plateMark, type OrderView } from './orderMarkKit';
-import { dotInk, put, spotOf, thrown } from './thrownKit';
+import { dotInk, mppFor, put, spotFor, spotOf, thrown } from './thrownKit';
 import { writeOn } from './inkWriting';
+import { FILM_INKS, PEN_M } from '../render/marks/projector';
 
 export type { RefusedWhy } from './refusedMarks';
 
 /** The cursor ring's radius on screen, px. */
 export const RING_PX = 13;
 
-/** The cursor's ring on the ground at `at`, the projector's felt-tip ink in the aiming green: solid and lightly tinted
+/** The cursor's ring on the ground at `at`, the projector's felt-tip ink in the aiming ink: solid and lightly tinted
  * when the asset is ready (easing in from `grow` px wider), else hollow and pale with an arc filling to `ready` (0 to
- * 1) as it rearms (the seconds are the shelf's timer band's: no number by the cursor). */
+ * 1) as it rearms (the seconds are the shelf's timer band's: no number by the cursor). On film (the black aim) at the
+ * map's scale and in the one pen, as every aim mark: its proportions the same at every zoom. */
 export function cursorRing(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY, ready: number, grow: number): void {
-  const k = m.call, mpp = v.metresPerPx(lift(v, at));
+  const k = m.call, mpp = mppFor(k.rgb, v.metresPerPx(lift(v, at)));
   if (ready >= 1) {
     const r = (RING_PX + grow) * mpp;
     layer.ground.disc(at, r, { rgb: k.rgb, alpha: 0.15, keep: true });
     layer.ground.arc(at, r, 0, 1, thrown(k.rgb, 1, CURSOR_PX));
     return;
   }
-  layer.ground.arc(at, RING_PX * mpp, 0, 1, thrown(k.idle, 0.85, CURSOR_PX * 0.7));
-  if (ready > 0) layer.ground.arc(at, (RING_PX + 4) * mpp, 0, ready, thrown(k.rgb, 1, CURSOR_PX));
+  // (On film: one disc of film under both, reaching the pen's half width past the arc (the rings cut none: their
+  // cutouts joined left a hole in the middle and a wavy cut, held to the map).)
+  const onFilm = FILM_INKS.has(k.rgb), uncut = { filmUncut: onFilm };
+  if (onFilm) layer.ground.disc(at, RING_PX * mpp + PEN_M / 2, { rgb: k.rgb, alpha: 0, keep: true });
+  layer.ground.arc(at, RING_PX * mpp, 0, 1, { ...thrown(k.idle, 0.85, CURSOR_PX * 0.7), ...uncut });
+  // (The rearmed share inked over the pale ring on its own circle, from the ring's top as the screen sees it, clockwise:
+  // one ring filling, not a second one beside it (the art director's review of #658).)
+  const top = (spotOf(layer, v, at, RING_PX)?.turn ?? 0.25) - 0.25;
+  if (ready > 0) layer.ground.arc(at, RING_PX * mpp, top, top + ready, { ...thrown(k.rgb, 1, CURSOR_PX), ...uncut });
 }
 
 /** The cursor ring's felt-tip line, px. */
@@ -84,7 +93,7 @@ const TARGET = { r: 16, from: 20, to: 29, tickPx: 3 } as const;
  * (up, down, left and right as the screen sees them), the projector's light in the call's colour, or in `rgb` (the
  * light of the hit it would be: src/ui/bullseyePlate.ts). */
 export function targetMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY, alpha: number, rgb: string = m.call.rgb): void {
-  const s = spotOf(layer, v, at, TARGET.to + 8);
+  const s0 = spotOf(layer, v, at, TARGET.to + 8), s = s0 && spotFor(s0, rgb);
   if (!s) { const q = v.project(lift(v, at)); if (q.isVisible) targetOnScreen(layer, m, q, alpha, rgb); return; }
   layer.ground.arc(at, TARGET.r * s.mpp, 0, 1, thrown(rgb, alpha));
   for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) layer.ground.segment(put(s, x * TARGET.from, y * TARGET.from), put(s, x * TARGET.to, y * TARGET.to), thrown(rgb, alpha, TARGET.tickPx));
@@ -109,7 +118,7 @@ const SLOTS = { below: 52, r: 8, gap: 24, px: 2.6 } as const;
 /** A call's picks taken (`taken` of `of`), as slots on the ground under the ring at ground point `at`, the projector's
  * light: a solid dot of light each taken, a ring each open. */
 export function slotMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY, taken: number, of: number): void {
-  const k = m.call, x0 = -((of - 1) * SLOTS.gap) / 2, s = spotOf(layer, v, at, SLOTS.below + SLOTS.r + (of * SLOTS.gap) / 2), q = s ? null : v.project(lift(v, at));
+  const k = m.call, x0 = -((of - 1) * SLOTS.gap) / 2, s0 = spotOf(layer, v, at, SLOTS.below + SLOTS.r + (of * SLOTS.gap) / 2), s = s0 && spotFor(s0, k.rgb), q = s ? null : v.project(lift(v, at));
   if (!s && !q?.isVisible) return;
   for (let j = 0; j < of; j++) {
     const x = x0 + j * SLOTS.gap;
@@ -123,7 +132,7 @@ export function slotMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY, 
 /** A guided weapon's launch at ground point `l`, its target at `t`: on the ground as the aiming ink, a diamond where it
  * is let go and a dashed line from there to its target. */
 export function launchMarks(layer: MarkLayer, v: OrderView, m: MarkStyle, l: XY, t: XY): void {
-  const k = m.call, s = spotOf(layer, v, l, 12);
+  const k = m.call, s0 = spotOf(layer, v, l, 12), s = s0 && spotFor(s0, k.launch);
   if (!s) return;
   layer.ground.segment(l, t, { ...thrown(k.rgb, 0.85, 2), dash: [6, 4] });
   const d = 7, diamond = [put(s, 0, -d), put(s, d, 0), put(s, 0, d), put(s, -d, 0)];

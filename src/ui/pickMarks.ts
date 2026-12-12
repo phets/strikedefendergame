@@ -15,6 +15,7 @@ import type { MarkLayer } from '../render/marks/markLayer';
 import type { XY } from '../rules/pattern';
 import type { HitSide } from './bullseyePlate';
 import { bullseye, bullseyePx, bullseyeRgb, type ColumnInks } from './columnMarks';
+import { MAP_MPP } from '../render/marks/projector';
 
 /** A unit the weapon can pick: its vehicle's id, where it is now (m), the way it faces (from north, clockwise, rad:
  * the steel plate's place) and its kind of threat to the aircraft (none for armour). */
@@ -37,6 +38,6 @@ export function mountPickMarks(layer: MarkLayer, c: PickContext, units: readonly
     const at = { x: u.at.x, y: u.at.y, z: c.heightAt(u.at.x, u.at.y) };
     if (!c.project(at).isVisible) continue;
     const plate = sides ? { facing: u.heading, hit: sides.get(u.id) ?? null, side: inks.side, front: inks.front } : undefined;
-    bullseye(layer, c, u.at, (px / 2) * c.metresPerPx(at), bullseyeRgb(u.kind, inks), 1, plate);
+    bullseye(layer, c, u.at, (px / 2) * MAP_MPP, bullseyeRgb(u.kind, inks), 1, plate);
   }
 }

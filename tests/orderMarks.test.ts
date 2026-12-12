@@ -1,12 +1,12 @@
 /**
  * The call's marks drawn in the 3D world (a video game; src/ui/orderMarks.ts): the cursor's ring and a pass's path,
  * chevrons and loss as the marks layer's shapes, in the style's colours, and the owner's rule of 2026-12-12: none of
- * them on the screen (every mark lies on the ground as the projector's ink), our aim in the aiming green.
+ * them on the screen (every mark lies on the ground as the projector's ink), our aim in the black aim (the default).
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { GEL_AIM_INK } from '../src/render/marks/projector';
+import { AIM_BLACK_INK, MAP_MPP } from '../src/render/marks/projector';
 import { MARKS } from '../src/ui/marks';
 import { cursorRing, launchMarks, RING_PX, snapLine, warningMarks } from '../src/ui/orderMarks';
 import { lossText } from '../src/ui/orderMarkKit';
@@ -19,8 +19,8 @@ const m = MARKS.console!, view = { w: 1366, h: 768 };
 const ground = { project: (p: { x: number; y: number }) => ({ x: 683 + 2 * p.x, y: 400 - 2 * p.y, isVisible: true }), heightAt: () => 0, metresPerPx: () => 0.5, view: () => view };
 
 describe('our aim', () => {
-  it('is drawn in the aiming green, on the ground only: the cursor, a launch, the snap line, a warning and its loss', () => {
-    expect(m.call.rgb).toBe(GEL_AIM_INK);
+  it('is drawn in the black aim, on the ground only: the cursor, a launch, the snap line, a warning and its loss', () => {
+    expect(m.call.rgb).toBe(AIM_BLACK_INK);
     const r = markRecorder();
     cursorRing(r.layer, ground, m, { x: 0, y: 0 }, 1, 0);
     cursorRing(r.layer, ground, m, { x: 0, y: 0 }, 0.4, 0);
@@ -40,11 +40,15 @@ describe('the cursor', () => {
     const ready = markRecorder();
     cursorRing(ready.layer, ground, m, { x: 0, y: 0 }, 1, 0);
     expect(ready.drawn.map(d => `${d.space} ${d.kind}`)).toEqual(['ground disc', 'ground arc']);
-    expect(ready.drawn[1]!.args.slice(1, 4)).toEqual([RING_PX * 0.5, 0, 1]);
+    // (On film, held to the map: its radius the map's metres, whatever the view's metres a px.)
+    expect(ready.drawn[1]!.args.slice(1, 4)).toEqual([RING_PX * MAP_MPP, 0, 1]);
     const waiting = markRecorder();
     cursorRing(waiting.layer, ground, m, { x: 0, y: 0 }, 0.4, 0);
-    expect(waiting.drawn.map(d => `${d.space} ${d.kind}`)).toEqual(['ground arc', 'ground arc']);
-    expect(waiting.drawn[1]!.args.slice(2, 4)).toEqual([0, 0.4]);
+    // (On film: an inkless disc of film under the pale ring and the arc, which cut none.)
+    expect(waiting.drawn.map(d => `${d.space} ${d.kind}`)).toEqual(['ground disc', 'ground arc', 'ground arc']);
+    expect(waiting.drawn[0]!.ink).toMatchObject({ alpha: 0 });
+    expect(waiting.drawn.slice(1).every(d => d.ink.filmUncut)).toBe(true);
+    expect(waiting.drawn[2]!.args.slice(2, 4)).toEqual([0, 0.4]);
   });
 });
 
