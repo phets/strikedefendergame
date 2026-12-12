@@ -17,7 +17,7 @@ import { prepareFrom, type Bakes } from './collapseBakes';
 import { paintDown, stand, type Jobs } from './collapsePieces';
 import { OFF, type CollapseLook, type Down, type Piece } from './collapseShared';
 import { boneTreesOf, settledMesh } from './settle';
-import { holdOne } from '../core/stillMatrices';
+import { holdOne, walkedWhileShown } from '../core/stillMatrices';
 
 /** The staged bakes' fire points: each its size, m, and whether it smoulders from damaged on (else it burns only once
  * its house burns). */
@@ -96,7 +96,8 @@ function park(p: Piece): void {
     return [s];
   });
   const bones = boneTreesOf(skinned);
-  for (const b of bones) { b.visible = false; b.matrixWorldAutoUpdate = false; }
+  // (Passed over by three's matrix walk while hidden, walked whole again when shown: settle.ts.)
+  for (const b of bones) { b.visible = false; b.matrixWorldAutoUpdate = false; walkedWhileShown(b); }
   PARKED.set(p, { still, skinned, bones });
 }
 

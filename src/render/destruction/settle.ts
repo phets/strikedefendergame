@@ -9,7 +9,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { holdStill } from '../core/stillMatrices';
+import { holdStill, walkedWhileShown } from '../core/stillMatrices';
 import { OFF } from './collapseShared';
 import { touchSkeleton } from './boneClip';
 
@@ -79,7 +79,10 @@ export function settle(root: THREE.Object3D): void {
   }
   holdStill(root);
   // (`?collapseOff=walks`: the bone trees left in the walks, as before, to measure.)
-  if (!OFF.has('walks')) for (const b of bones) { b.visible = false; b.matrixWorldAutoUpdate = false; }
+  // (Hidden, and passed over by three's matrix walk while hidden (stillMatrices.ts walkedWhileShown): three walks every
+  // child whatever its matrixWorldAutoUpdate, so with the flag alone the bone trees were walked on every render call,
+  // 170,000 objects five minutes into EAST QUARTER, frames of 40-50 ms on the 3070, 2026-12-12.)
+  if (!OFF.has('walks')) for (const b of bones) { b.visible = false; b.matrixWorldAutoUpdate = false; walkedWhileShown(b); }
 }
 
 /** The bone trees of `skinned`'s skeletons (each its topmost bone) that hold none of them. */
