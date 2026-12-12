@@ -15,7 +15,6 @@ import { mountBalancePanel } from '../ui/balancePanel';
 import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
 import { createColumnMarker } from '../ui/columnMarks';
 import { createThreatSign } from '../ui/threatSign';
-import { createHitVignette } from '../ui/hitVignette';
 import { loadFaces, loadPictures, sharedAtlas } from '../render/marks/faces';
 import { portraitOf, portraitsReady } from '../render/cards/portraits';
 import { loadArea } from './loadArea';
@@ -122,12 +121,12 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   const pickAsset = (k: number) => { pickIn(ctx, k); };
   audio.setGround((x, y) => area.heightAt(x, y));
   const canvas = gpu.canvas;
-  // The stopwatch's, the hit vignette's and the unit shelf's models (src/game/battleSetup.ts); the watch handed to the
+  // The stopwatch's and the unit shelf's models (src/game/battleSetup.ts); the watch handed to the
   // view for its overlay (?nowatch: a test switch for the measures, the watch left out of the picture).
-  const { watchModel, vignetteFile, shelfModel } = await loadBattleModels(gpu.renderer, BALANCE), hasWatch = !pageFlags().noWatch;
+  const { watchModel, shelfModel } = await loadBattleModels(gpu.renderer, BALANCE), hasWatch = !pageFlags().noWatch;
   // The view its place's world built behind the table (kept by the world: never freed here), else its own.
   const isOwnView = !built;
-  const view = built ? await built : await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0, isUnmarked: !!BALANCE.front })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, overlayParts: [...(hasWatch ? [watchModel.group] : []), vignetteFile.group] });
+  const view = built ? await built : await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0, isUnmarked: !!BALANCE.front })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, overlayParts: [...(hasWatch ? [watchModel.group] : [])] });
   // The opening camera: where the table's dive ended, else the mission's (src/game/opening.ts), else on the first
   // wave's entry toward the position.
   const camera: CameraState = from ? { ...from.camera, at: { ...from.camera.at } } : openingCamera(BALANCE, battle.routes, play.camera);
@@ -145,21 +144,21 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   const ground = groundOf(view, area);
   // The columns' marks and the pass's "!" drawn in the world (src/ui/columnMarks.ts, threatSign.ts), the enemy's
   // silhouettes for the ghosts put in the marks' atlas once the faces are in.
-  const columns = createColumnMarker(), sign = createThreatSign(), vignette = createHitVignette(vignetteFile);
+  const columns = createColumnMarker(), sign = createThreatSign();
   void loadFaces().then(() => portraitsReady).then(() => loadPictures(sharedAtlas(), Object.fromEntries(Object.keys(BALANCE.types).flatMap(t => { const u = portraitOf(t); return u ? [[t, u]] : []; }))));
   // The orders: the player's press and drag on the map, wired to the battle (src/game/orderPanel.ts).
   const { orders, lastOrder } = createOrderPanel({ canvas, ground, view, battle, table: BALANCE, memos, clock, asset, frame: () => ui.frames, columns, signAt: () => sign.at(), signal });
   // The HUD, one list of panels (src/game/battleHud.ts HUD_PANELS): the wave's board, the unit shelf and its store, the
-  // graphics and pause panels, the stopwatch, the vignette and the feedback's motions. (A drag's Escape cancels the drag
+  // graphics and pause panels, the stopwatch and the feedback's motions. (A drag's Escape cancels the drag
   // before any panel hears it: the keys' order is src/ui/keymap.ts's, not the set-up order.)
-  const hud0 = await mountPanels(HUD_PANELS, hudMount(ctx, { root, status, shelfModel, watchModel, hasWatch, vignette, audio, leave: play.leave, cardsOf, pickAsset, signal }), signal);
+  const hud0 = await mountPanels(HUD_PANELS, hudMount(ctx, { root, status, shelfModel, watchModel, hasWatch, audio, leave: play.leave, cardsOf, pickAsset, signal }), signal);
   const { board: waveBoard, watch, stats, motions } = hud0.panels;
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight), { signal });
   // (The window as it is now: the view may have been built behind the sand table at another size, the window resized
   // since, and its cameras' aspects stale: the world stretched and the watch's card off its hit areas.)
   view.resize(innerWidth, innerHeight);
   /** This frame's marks (src/game/battleMarks.ts). */
-  const drawMarks = marksDrawer(ctx, { ground, overlay, orders, columns, sign, vignette, watch, waveBoard, memos, frames: () => ui.frames, viewDrawsAir, positionInWorld });
+  const drawMarks = marksDrawer(ctx, { ground, overlay, orders, columns, sign, watch, waveBoard, memos, frames: () => ui.frames, viewDrawsAir, positionInWorld });
   /** This frame's snapshot for the picture and the audio (src/game/battleSnapshot.ts). */
   const snapshotOf = snapshotMaker(ctx, memos);
   // The test hook (window.__strike, src/game/strikeHook.ts): the checks' and the shot tools' reads and stagings.

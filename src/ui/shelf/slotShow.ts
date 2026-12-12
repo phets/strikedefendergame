@@ -17,6 +17,7 @@ import { emitStrike } from '../../contract/events';
 import { aimParts, spinParts, type Moving } from './unitParts';
 import { fireFor, glowFor, smokeFor, trailFor, V, type Fire } from './shelfFx';
 import { scalesOf } from '../../render/units/mergedStores';
+import { hitForecast, shakeEased, shakeOf, type Tier } from './hitShake';
 
 /** What one stand shows: its unit's model (loaded), its stores (shown back one by one), its smoke trails and the model's
  * smoke points they rise from (3D Models' `smoke_N` nodes, #269; none: one trail over the seat), its scorch's damage
@@ -30,9 +31,11 @@ export interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Obje
 /** A stand's moments, from the panels' model frame by frame: whether its unit was seen and on it, its flight off or
  * back and when it began, the picked hold's and the gun's aim's share, how low it sits, when it last fired and came
  * ready, its rounds and stores shown and when each popped back, its propellers' turn, whether its ring flashes. */
-interface Moment { isSeen: boolean; wasOn: boolean; flight: 'launch' | 'back' | null; flightAt: number; hold: number; aim: number; low: number; lastAt: number; firedAt: number; readyAt: number; wasReload: boolean; rounds: number; shown: number; popAt: number[]; spun: number; isFlashing: boolean }
+interface Moment { isSeen: boolean; wasOn: boolean; flight: 'launch' | 'back' | null; flightAt: number; hold: number; aim: number; low: number; lastAt: number; firedAt: number; readyAt: number; wasReload: boolean; rounds: number; shown: number; popAt: number[]; spun: number; isFlashing: boolean;
+  /** The hit's shake: how strong (0 to 1, eased) and its tier (hitShake.ts). */
+  shake: number; shakeTier: Tier }
 /** A stand's moments before its unit is first seen. */
-export const moment = (): Moment => ({ isSeen: false, wasOn: false, flight: null, flightAt: 0, hold: 0, aim: 0, low: 0, lastAt: 0, firedAt: -9, readyAt: -9, wasReload: false, rounds: -1, shown: -1, popAt: [], spun: 0, isFlashing: false });
+export const moment = (): Moment => ({ isSeen: false, wasOn: false, flight: null, flightAt: 0, hold: 0, aim: 0, low: 0, lastAt: 0, firedAt: -9, readyAt: -9, wasReload: false, rounds: -1, shown: -1, popAt: [], spun: 0, isFlashing: false, shake: 0, shakeTier: 'light' });
 
 /** Stand `st` (slot `s`, index `k`) for asset view `a` and the rules' turnaround `t` at time `now`, its bay open or
  * closed (`isOpen`); whether it moves (a flight, the picked hold, a gun's aim or shot, a reload's pop or flash). */
@@ -89,8 +92,14 @@ export function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t:
     holdPose(m.hold, now, P);
   } else if (m.flight === 'launch') P.y += ease(m.hold) * FLY.up * (1 - ease((now - m.flightAt) / 0.3)); // (From the hold it was in.)
   unit.visible = s.isBuilt && (isHome || m.flight === 'launch');
-  unit.position.set(standX(k) + P.x, seat + P.y - SINK * ease(m.low) + lift, CUT.z + P.z);
-  unit.rotation.set(P.pitch, P.yaw, P.roll);
+  // (The pass being drawn under fire: the picked aircraft shakes in its cut-out, harder for a worse forecast.)
+  const tier = picked && !s.isGun ? hitForecast() : null;
+  if (tier) m.shakeTier = tier;
+  m.shake = shakeEased(m.shake, !!tier, dt);
+  const q = m.shake > 0 ? shakeOf(m.shakeTier, m.shake, now) : NO_SHAKE;
+  unit.position.set(standX(k) + P.x + q.x, seat + P.y - SINK * ease(m.low) + lift + q.y, CUT.z + P.z + q.z);
+  unit.rotation.set(P.pitch + q.pitch, P.yaw, P.roll + q.roll);
+  isMoving = m.shake > 0 || isMoving;
   isMoving = !!m.flight || (!s.isGun && m.hold > 0) || isMoving;
   if (s.isGun) isMoving = aimGun(s, picked, a?.weapon.rounds ?? 0, now, dt) || isMoving;
   else spin(s, dt);
@@ -112,6 +121,9 @@ export function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t:
 
 /** The steps a ring's fill is drawn in over its turn. */
 const RING_STEPS = 64;
+
+/** No shake (the pose as it is). */
+const NO_SHAKE = { x: 0, y: 0, z: 0, roll: 0, pitch: 0 } as const;
 
 /** The pose written each frame (never one made a frame). */
 const POSE: Pose = pose();

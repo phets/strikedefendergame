@@ -16,7 +16,6 @@ import type { Gpu } from '../../game/gpu';
 import { loadArea } from '../../game/loadArea';
 import type { Place, World } from '../../game/stage';
 import type { PositionPose } from '../view';
-import { loadHitVignette } from '../../ui/hitVignette';
 import { loadStopwatch } from '../../ui/stopwatch';
 import { sharedShelf, warmShelfDraw } from '../../ui/shelf/shelf';
 import balance from '../../balance.json';
@@ -47,7 +46,7 @@ export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, po
     // The battle's stopwatch (src/ui/stopwatch.ts, loaded once per page) in the view's overlay for its warm-up, so its
     // shaders are built here, in the real chain, not on the battle's first frame (13 pipelines, Rendering measured); taken
     // out again once built: the battle puts it back (its attach), and a world freed must not free the page's watch.
-    const watch = hasFlag('nowatch') ? null : await loadStopwatch(gpu.renderer), vignette = await loadHitVignette(gpu.renderer);
+    const watch = hasFlag('nowatch') ? null : await loadStopwatch(gpu.renderer);
     // (So too the next wave's sign, src/ui/waveSign.ts: its world plate and its edge plate, shown for the warm-up.)
     const sign = await signParts();
     sign.root.visible = sign.edge.visible = true;
@@ -57,11 +56,10 @@ export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, po
     paintSheet();
     let v: Awaited<ReturnType<typeof createLookView>>;
     try {
-      v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); }, overlayParts: [...(watch ? [watch.group] : []), sign.edge, vignette.group], propParts: [sign.root], later: shelfP.then(shelf => (shelf ? { overlayParts: [shelf.group], warmDraws: [() => warmShelfDraw(shelf)] } : { overlayParts: [], warmDraws: [] })) });
+      v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); }, overlayParts: [...(watch ? [watch.group] : []), sign.edge], propParts: [sign.root], later: shelfP.then(shelf => (shelf ? { overlayParts: [shelf.group], warmDraws: [() => warmShelfDraw(shelf)] } : { overlayParts: [], warmDraws: [] })) });
     } finally {
       watch?.group.removeFromParent();
       (await shelfP)?.group.removeFromParent();
-      vignette.group.removeFromParent();
       sign.root.removeFromParent(); sign.edge.removeFromParent(); sign.root.visible = sign.edge.visible = false;
     }
     // (Freed while its last step ran: let it go now.)

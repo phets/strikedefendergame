@@ -14,7 +14,6 @@ import type { Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import type { View } from '../render/view';
 import { setHudAway } from '../ui/feedback';
-import { loadHitVignette } from '../ui/hitVignette';
 import { sharedShelf } from '../ui/shelf/shelf';
 import { loadStopwatch } from '../ui/stopwatch';
 import type { Play } from './outerLoop';
@@ -64,14 +63,12 @@ export function layBattle(table: Balance, area: Area, play: Pick<Play, 'place' |
 }
 
 /** The models the battle draws with on `renderer`, one after the other: the stopwatch's (handed to the view for its
- * overlay: the view's warm-up draws it before play, src/ui/stopwatch.ts), the hit vignette's (beside the "!",
- * src/ui/hitVignette.ts), and the unit shelf's (src/ui/shelf/shelf.ts sharedShelf: its scene and picture made once a
+ * overlay: the view's warm-up draws it before play, src/ui/stopwatch.ts) and the unit shelf's (src/ui/shelf/shelf.ts sharedShelf: its scene and picture made once a
  * page, its kinds the table's assets; the world's warm-up behind the table loads it first). */
 export async function loadBattleModels(renderer: Parameters<typeof loadStopwatch>[0], table: Pick<Balance, 'assets'>) {
   const watchModel = await loadStopwatch(renderer);
-  const vignetteFile = await loadHitVignette(renderer);
   const shelfModel = await sharedShelf(renderer, table.assets);
-  return { watchModel, vignetteFile, shelfModel };
+  return { watchModel, shelfModel };
 }
 
 /** The dive landed: the view's `strike:landed` (Rendering's: the cross-fade over, or a battle without a dive drawn
