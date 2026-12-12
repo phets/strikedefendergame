@@ -1,6 +1,6 @@
 # Radio lines sheet
 
-Built by `node tools/voices/lines.mjs`: 768 clips, 738 files to generate, 20801 characters sent (each file once, as spoken). Voices: ElevenLabs premade (hog Roger, viper Liam, pig Eric, buff Brian, weasel Chris, cobra Callum, light Will, heavy Adam, controller Matilda, para George), eleven_multilingual_v2. Second callsigns: hog12 and viper22 (the shipped upgrades), each in its own proposed voice (hog12 Bill, viper22 Charlie, tools/voices/voices.json), **for the owner to hear before generating**; a second battery (light2) has no lines yet, since no upgrade adds one. The paratroopers (`para`): the C-130, Herk seven-one (herk71, George), and the team it drops, Chalk one (chalk1, Daniel), who says the team's kills and "in the house" (event inHouse); both voices proposed, **for the owner to hear before generating**.
+Built by `node tools/voices/lines.mjs`: 800 clips, 789 files to generate, 20828 characters sent (each file once, as spoken). Voices: ElevenLabs premade (hog Roger, viper Liam, pig Eric, buff Brian, weasel Chris, cobra Callum, light Will, heavy Adam, controller Matilda, para George), eleven_multilingual_v2. Second callsigns: hog12 and viper22 (the shipped upgrades), each in its own proposed voice (hog12 Bill, viper22 Charlie, tools/voices/voices.json), **for the owner to hear before generating**; a second battery (light2) has no lines yet, since no upgrade adds one. The paratroopers (`para`): the C-130, Herk seven-one (herk71, George), and the team it drops, Chalk one (chalk1, Daniel), who says the team's kills and "in the house" (event inHouse); both voices proposed, **for the owner to hear before generating**.
 
 ## hog11
 
@@ -507,7 +507,7 @@ Built by `node tools/voices/lines.mjs`: 768 clips, 738 files to generate, 20801 
 
 ## ctl
 
-203 files, 10579 characters.
+254 files, 10606 characters.
 
 | File | Text |
 |---|---|
@@ -568,17 +568,62 @@ Built by `node tools/voices/lines.mjs`: 768 clips, 738 files to generate, 20801 
 | `vo-ctl-fallen-post-2.mp3` | The post has fallen. |
 | `vo-ctl-fallen-post-3.mp3` | The post's gone. |
 | `vo-ctl-keepout-post-1.mp3` | They're close to the post. |
-| `vo-ctl-keepout-post-2.mp3` | Half a minute and they're at the post. |
+| `vo-ctl-keepout-post-2.mp3` | Watch the post, they're close. |
 | `vo-ctl-keepout-post-3.mp3` | One's nearly at the post. |
-| `vo-ctl-attack-farm-1.mp3` | They're at the farm! |
-| `vo-ctl-attack-farm-2.mp3` | Enemy at the farm! |
-| `vo-ctl-attack-farm-3.mp3` | The farm's under attack! |
-| `vo-ctl-fallen-farm-1.mp3` | We've lost the farm. |
-| `vo-ctl-fallen-farm-2.mp3` | The farm has fallen. |
-| `vo-ctl-fallen-farm-3.mp3` | The farm's gone. |
-| `vo-ctl-keepout-farm-1.mp3` | They're close to the farm. |
-| `vo-ctl-keepout-farm-2.mp3` | Half a minute and they're at the farm. |
-| `vo-ctl-keepout-farm-3.mp3` | One's nearly at the farm. |
+| `vo-ctl-attack-dunes-1.mp3` | They're at the dunes! |
+| `vo-ctl-attack-dunes-2.mp3` | Enemy at the dunes! |
+| `vo-ctl-attack-dunes-3.mp3` | The dunes's under attack! |
+| `vo-ctl-fallen-dunes-1.mp3` | We've lost the dunes. |
+| `vo-ctl-fallen-dunes-2.mp3` | The dunes has fallen. |
+| `vo-ctl-fallen-dunes-3.mp3` | The dunes's gone. |
+| `vo-ctl-keepout-dunes-1.mp3` | They're close to the dunes. |
+| `vo-ctl-keepout-dunes-2.mp3` | Watch the dunes, they're close. |
+| `vo-ctl-keepout-dunes-3.mp3` | One's nearly at the dunes. |
+| `vo-ctl-attack-line-1.mp3` | They're at the line! |
+| `vo-ctl-attack-line-2.mp3` | Enemy at the line! |
+| `vo-ctl-attack-line-3.mp3` | The line's under attack! |
+| `vo-ctl-fallen-line-1.mp3` | We've lost the line. |
+| `vo-ctl-fallen-line-2.mp3` | The line has fallen. |
+| `vo-ctl-fallen-line-3.mp3` | The line's gone. |
+| `vo-ctl-keepout-line-1.mp3` | They're close to the line. |
+| `vo-ctl-keepout-line-2.mp3` | Watch the line, they're close. |
+| `vo-ctl-keepout-line-3.mp3` | One's nearly at the line. |
+| `vo-ctl-attack-foot-of-the-hairpins-1.mp3` | They're at the foot of the hairpins! |
+| `vo-ctl-attack-foot-of-the-hairpins-2.mp3` | Enemy at the foot of the hairpins! |
+| `vo-ctl-attack-foot-of-the-hairpins-3.mp3` | The foot of the hairpins's under attack! |
+| `vo-ctl-fallen-foot-of-the-hairpins-1.mp3` | We've lost the foot of the hairpins. |
+| `vo-ctl-fallen-foot-of-the-hairpins-2.mp3` | The foot of the hairpins has fallen. |
+| `vo-ctl-fallen-foot-of-the-hairpins-3.mp3` | The foot of the hairpins's gone. |
+| `vo-ctl-keepout-foot-of-the-hairpins-1.mp3` | They're close to the foot of the hairpins. |
+| `vo-ctl-keepout-foot-of-the-hairpins-2.mp3` | Watch the foot of the hairpins, they're close. |
+| `vo-ctl-keepout-foot-of-the-hairpins-3.mp3` | One's nearly at the foot of the hairpins. |
+| `vo-ctl-attack-valley-road-1.mp3` | They're at the valley road! |
+| `vo-ctl-attack-valley-road-2.mp3` | Enemy at the valley road! |
+| `vo-ctl-attack-valley-road-3.mp3` | The valley road's under attack! |
+| `vo-ctl-fallen-valley-road-1.mp3` | We've lost the valley road. |
+| `vo-ctl-fallen-valley-road-2.mp3` | The valley road has fallen. |
+| `vo-ctl-fallen-valley-road-3.mp3` | The valley road's gone. |
+| `vo-ctl-keepout-valley-road-1.mp3` | They're close to the valley road. |
+| `vo-ctl-keepout-valley-road-2.mp3` | Watch the valley road, they're close. |
+| `vo-ctl-keepout-valley-road-3.mp3` | One's nearly at the valley road. |
+| `vo-ctl-attack-town-1.mp3` | They're at the town! |
+| `vo-ctl-attack-town-2.mp3` | Enemy at the town! |
+| `vo-ctl-attack-town-3.mp3` | The town's under attack! |
+| `vo-ctl-fallen-town-1.mp3` | We've lost the town. |
+| `vo-ctl-fallen-town-2.mp3` | The town has fallen. |
+| `vo-ctl-fallen-town-3.mp3` | The town's gone. |
+| `vo-ctl-keepout-town-1.mp3` | They're close to the town. |
+| `vo-ctl-keepout-town-2.mp3` | Watch the town, they're close. |
+| `vo-ctl-keepout-town-3.mp3` | One's nearly at the town. |
+| `vo-ctl-attack-wurmberg-road-1.mp3` | They're at the Wurmberg road! |
+| `vo-ctl-attack-wurmberg-road-2.mp3` | Enemy at the Wurmberg road! |
+| `vo-ctl-attack-wurmberg-road-3.mp3` | The Wurmberg road's under attack! |
+| `vo-ctl-fallen-wurmberg-road-1.mp3` | We've lost the Wurmberg road. |
+| `vo-ctl-fallen-wurmberg-road-2.mp3` | The Wurmberg road has fallen. |
+| `vo-ctl-fallen-wurmberg-road-3.mp3` | The Wurmberg road's gone. |
+| `vo-ctl-keepout-wurmberg-road-1.mp3` | They're close to the Wurmberg road. |
+| `vo-ctl-keepout-wurmberg-road-2.mp3` | Watch the Wurmberg road, they're close. |
+| `vo-ctl-keepout-wurmberg-road-3.mp3` | One's nearly at the Wurmberg road. |
 | `vo-ctl-attack-ferry-1.mp3` | They're at the ferry! |
 | `vo-ctl-attack-ferry-2.mp3` | Enemy at the ferry! |
 | `vo-ctl-attack-ferry-3.mp3` | The ferry's under attack! |
@@ -586,7 +631,7 @@ Built by `node tools/voices/lines.mjs`: 768 clips, 738 files to generate, 20801 
 | `vo-ctl-fallen-ferry-2.mp3` | The ferry has fallen. |
 | `vo-ctl-fallen-ferry-3.mp3` | The ferry's gone. |
 | `vo-ctl-keepout-ferry-1.mp3` | They're close to the ferry. |
-| `vo-ctl-keepout-ferry-2.mp3` | Half a minute and they're at the ferry. |
+| `vo-ctl-keepout-ferry-2.mp3` | Watch the ferry, they're close. |
 | `vo-ctl-keepout-ferry-3.mp3` | One's nearly at the ferry. |
 | `vo-ctl-attack-lighthouse-1.mp3` | They're at the lighthouse! |
 | `vo-ctl-attack-lighthouse-2.mp3` | Enemy at the lighthouse! |
@@ -595,7 +640,7 @@ Built by `node tools/voices/lines.mjs`: 768 clips, 738 files to generate, 20801 
 | `vo-ctl-fallen-lighthouse-2.mp3` | The lighthouse has fallen. |
 | `vo-ctl-fallen-lighthouse-3.mp3` | The lighthouse's gone. |
 | `vo-ctl-keepout-lighthouse-1.mp3` | They're close to the lighthouse. |
-| `vo-ctl-keepout-lighthouse-2.mp3` | Half a minute and they're at the lighthouse. |
+| `vo-ctl-keepout-lighthouse-2.mp3` | Watch the lighthouse, they're close. |
 | `vo-ctl-keepout-lighthouse-3.mp3` | One's nearly at the lighthouse. |
 | `vo-ctl-attack-bridge-1.mp3` | They're at the bridge! |
 | `vo-ctl-attack-bridge-2.mp3` | Enemy at the bridge! |
@@ -604,7 +649,7 @@ Built by `node tools/voices/lines.mjs`: 768 clips, 738 files to generate, 20801 
 | `vo-ctl-fallen-bridge-2.mp3` | The bridge has fallen. |
 | `vo-ctl-fallen-bridge-3.mp3` | The bridge's gone. |
 | `vo-ctl-keepout-bridge-1.mp3` | They're close to the bridge. |
-| `vo-ctl-keepout-bridge-2.mp3` | Half a minute and they're at the bridge. |
+| `vo-ctl-keepout-bridge-2.mp3` | Watch the bridge, they're close. |
 | `vo-ctl-keepout-bridge-3.mp3` | One's nearly at the bridge. |
 | `vo-ctl-attack-quay-1.mp3` | They're at the quay! |
 | `vo-ctl-attack-quay-2.mp3` | Enemy at the quay! |
@@ -613,7 +658,7 @@ Built by `node tools/voices/lines.mjs`: 768 clips, 738 files to generate, 20801 
 | `vo-ctl-fallen-quay-2.mp3` | The quay has fallen. |
 | `vo-ctl-fallen-quay-3.mp3` | The quay's gone. |
 | `vo-ctl-keepout-quay-1.mp3` | They're close to the quay. |
-| `vo-ctl-keepout-quay-2.mp3` | Half a minute and they're at the quay. |
+| `vo-ctl-keepout-quay-2.mp3` | Watch the quay, they're close. |
 | `vo-ctl-keepout-quay-3.mp3` | One's nearly at the quay. |
 | `vo-ctl-landing-1.mp3` | They're on the beach! |
 | `vo-ctl-landing-2.mp3` | They're ashore! |
@@ -624,38 +669,6 @@ Built by `node tools/voices/lines.mjs`: 768 clips, 738 files to generate, 20801 
 | `vo-ctl-spend-1.mp3` | Watch the spending. |
 | `vo-ctl-spend-2.mp3` | We're near the budget. |
 | `vo-ctl-spend-3.mp3` | Easy on the money, we're nearly at the limit. |
-| `vo-ctl-wave-geisa-1-1.mp3` | Column from the south road, two tanks, at the post in about two and a half minutes. |
-| `vo-ctl-waveshort-geisa-1-1.mp3` | Column from the south road, at the post in about two and a half minutes. |
-| `vo-ctl-wave-geisa-1-2.mp3` | Column from the south road, three tanks, at the post in about two minutes. |
-| `vo-ctl-waveshort-geisa-1-2.mp3` | Column from the south road, at the post in about two minutes. |
-| `vo-ctl-wave-geisa-1-3.mp3` | Column from the south road, two tanks and a Shilka, at the post in about a minute and a half. |
-| `vo-ctl-waveshort-geisa-1-3.mp3` | Column from the south road, at the post in about a minute and a half. |
-| `vo-ctl-wave-geisa-1-4.mp3` | Column from the south road, four tanks, at the post in about a minute. |
-| `vo-ctl-waveshort-geisa-1-4.mp3` | Column from the south road, at the post in about a minute. |
-| `vo-ctl-wave-geisa-2-2.mp3` | Column from the north-west, three tanks and a Shilka, at the post in about two and a half minutes. |
-| `vo-ctl-waveshort-geisa-2-2.mp3` | Column from the north-west, at the post in about two and a half minutes. |
-| `vo-ctl-wave-geisa-2-3.mp3` | Column from the south road, three tanks and an SA-9, at the post in about a minute and a half. |
-| `vo-ctl-wave-geisa-2-4.mp3` | Column from the north-west, three tanks, a Shilka and an SA-9, at the post in about two minutes. |
-| `vo-ctl-waveshort-geisa-2-4.mp3` | Column from the north-west, at the post in about two minutes. |
-| `vo-ctl-wave-geisa-2-5.mp3` | Column from the south road, four tanks, a Shilka and an SA-9, at the post in about a minute. |
-| `vo-ctl-wave-geisa-2-6.mp3` | Column from the north-west, five tanks, a Shilka and two SA-9s, at the post in about two minutes. |
-| `vo-ctl-wave-geisa-3-1.mp3` | Column from the south road, three tanks, at the post in about two and a half minutes. |
-| `vo-ctl-wave-geisa-3-2.mp3` | Column out of Geisa, from the east, three tanks and a Shilka, at the farm in about two minutes. |
-| `vo-ctl-waveshort-geisa-3-2.mp3` | Column out of Geisa, from the east, at the farm in about two minutes. |
-| `vo-ctl-wave-geisa-3-3.mp3` | Column from the north-west, four tanks and a Shilka, at the post in about two minutes. |
-| `vo-ctl-wave-geisa-3-4.mp3` | Column out of Geisa, from the east, three tanks, a Shilka and an SA-9, at the farm in about a minute and a half. |
-| `vo-ctl-waveshort-geisa-3-4.mp3` | Column out of Geisa, from the east, at the farm in about a minute and a half. |
-| `vo-ctl-wave-geisa-3-6.mp3` | Column out of Geisa, from the east, five tanks, a Shilka and two SA-9s, at the farm in about a minute and a half. |
-| `vo-ctl-wave-geisa-3-7.mp3` | Column from the north-west, six tanks, two Shilkas and two SA-9s, at the post in about two minutes. |
-| `vo-ctl-wave-geisa-4-1.mp3` | Column from the south road, three tanks and a Shilka, at the post in about two and a half minutes. |
-| `vo-ctl-wave-geisa-4-2.mp3` | Column from the north, three tanks and an SA-9, at the farm in about two and a half minutes. |
-| `vo-ctl-waveshort-geisa-4-2.mp3` | Column from the north, at the farm in about two and a half minutes. |
-| `vo-ctl-wave-geisa-4-4.mp3` | Column from the north-west, four tanks, a Shilka and an SA-9, at the post in about two minutes. |
-| `vo-ctl-wave-geisa-4-5.mp3` | Column from the south road, four tanks, a Shilka and two SA-9s, at the post in about a minute. |
-| `vo-ctl-wave-geisa-4-6.mp3` | Column from the north, five tanks, a Shilka and two SA-9s, at the farm in about two minutes. |
-| `vo-ctl-waveshort-geisa-4-6.mp3` | Column from the north, at the farm in about two minutes. |
-| `vo-ctl-wave-geisa-4-7.mp3` | Column out of Geisa, from the east, five tanks, two Shilkas and two SA-9s, at the farm in about a minute and a half. |
-| `vo-ctl-wave-geisa-4-8.mp3` | Column from the north-west, six tanks, two Shilkas and three SA-9s, at the post in about two minutes. |
 | `vo-ctl-wave-luebeck-1-1.mp3` | Column down the Priwall from the border, two tanks, at the ferry in about five minutes. |
 | `vo-ctl-waveshort-luebeck-1-1.mp3` | Column down the Priwall from the border, at the ferry in about five minutes. |
 | `vo-ctl-wave-luebeck-1-2.mp3` | Column down the Priwall from the border, three tanks, at the ferry in about four minutes. |
@@ -702,6 +715,44 @@ Built by `node tools/voices/lines.mjs`: 768 clips, 738 files to generate, 20801 
 | `vo-ctl-wave-luebeck-4-7.mp3` | Column down the Brodten road, six tanks, two Shilkas and an SA-9, at the lighthouse in about a minute and a half. |
 | `vo-ctl-waveshort-luebeck-4-7.mp3` | Column down the Brodten road, at the lighthouse in about a minute and a half. |
 | `vo-ctl-wave-luebeck-4-8.mp3` | Amphibians in from the bay, five light tanks and three BTRs, at the quay in about three minutes. |
+| `vo-ctl-join-geisa-hold-geisa-1.mp3` | Column from the Geisa road, heading for their line. |
+| `vo-ctl-join-geisa-hold-geisa-2.mp3` | More armor from the Geisa road. |
+| `vo-ctl-join-geisa-hold-geisa-3.mp3` | Fresh column from the Geisa road, joining up. |
+| `vo-ctl-held-geisa-hold-1.mp3` | Their attack's spent. The line held. |
+| `vo-ctl-held-geisa-hold-2.mp3` | That's the last of them. Line's holding. |
+| `vo-ctl-held-geisa-hold-3.mp3` | Attack's broken. We held the line. |
+| `vo-ctl-join-geisa-nw-bridge-1.mp3` | Column over the town bridge, heading for their line. |
+| `vo-ctl-join-geisa-nw-bridge-2.mp3` | More armor over the town bridge. |
+| `vo-ctl-join-geisa-nw-bridge-3.mp3` | Fresh column over the town bridge, joining up. |
+| `vo-ctl-join-geisa-nw-south-1.mp3` | Column up from the south, heading for their line. |
+| `vo-ctl-join-geisa-nw-south-2.mp3` | More armor up from the south. |
+| `vo-ctl-join-geisa-nw-south-3.mp3` | Fresh column up from the south, joining up. |
+| `vo-ctl-edge-geisa-nw-1.mp3` | Line's on the Ulster. |
+| `vo-ctl-edge-geisa-nw-2.mp3` | We're on the river. |
+| `vo-ctl-edge-geisa-nw-3.mp3` | First of ours on the Ulster, line's closing up. |
+| `vo-ctl-join-geisa-south-south-1.mp3` | Column over the south bridge, heading for their line. |
+| `vo-ctl-join-geisa-south-south-2.mp3` | More armor over the south bridge. |
+| `vo-ctl-join-geisa-south-south-3.mp3` | Fresh column over the south bridge, joining up. |
+| `vo-ctl-join-geisa-south-town-1.mp3` | Enemy armor over the town bridge, coming round our flank! |
+| `vo-ctl-join-geisa-south-town-2.mp3` | Watch the flank! Column over the town bridge! |
+| `vo-ctl-join-geisa-south-town-3.mp3` | They're round our flank, over the town bridge! |
+| `vo-ctl-join-geisa-south-west-1.mp3` | Column up the west road, heading for their line. |
+| `vo-ctl-join-geisa-south-west-2.mp3` | More armor up the west road. |
+| `vo-ctl-join-geisa-south-west-3.mp3` | Fresh column up the west road, joining up. |
+| `vo-ctl-edge-geisa-south-1.mp3` | Line's on the river at the south bridge. |
+| `vo-ctl-edge-geisa-south-3.mp3` | First of ours on the river, line's closing up. |
+| `vo-ctl-join-geisa-town-east-1.mp3` | Column down the east road, heading for their line. |
+| `vo-ctl-join-geisa-town-east-2.mp3` | More armor down the east road. |
+| `vo-ctl-join-geisa-town-east-3.mp3` | Fresh column down the east road, joining up. |
+| `vo-ctl-join-geisa-town-fields-1.mp3` | Column over the fields from the east, heading for their line. |
+| `vo-ctl-join-geisa-town-fields-2.mp3` | More armor over the fields from the east. |
+| `vo-ctl-join-geisa-town-fields-3.mp3` | Fresh column over the fields from the east, joining up. |
+| `vo-ctl-edge-geisa-town-1.mp3` | We're on the east edge. |
+| `vo-ctl-edge-geisa-town-2.mp3` | East edge is ours. |
+| `vo-ctl-edge-geisa-town-3.mp3` | Lead platoons on the east edge, closing up. |
+| `vo-ctl-act-geisa-town-1-1.mp3` | First platoon's across! Counter-attack coming in! |
+| `vo-ctl-act-geisa-town-1-2.mp3` | We're over the bridge. Here comes the counter-attack! |
+| `vo-ctl-act-geisa-town-1-3.mp3` | First of ours across. They're counter-attacking! |
 | `vo-ctl-lost-hog12-1.mp3` | Hog one-two is down. |
 | `vo-ctl-lost-hog12-2.mp3` | We've lost Hog one-two. |
 | `vo-ctl-lost-hog12-3.mp3` | Hog one-two went down. |

@@ -83,7 +83,7 @@ each(1, C, 'aaBoth', ['Shilka and an SA-9 with that column.', 'That column has a
 for (const a of AT) {
   [`They're at ${a}!`, `Enemy at ${a}!`, `${cap(a)}'s under attack!`].forEach((t, i) => add(1, C, 'underAttack', `underAttack-${slug(a)}-${i + 1}`, t, true));
   [`We've lost ${a}.`, `${cap(a)} has fallen.`, `${cap(a)}'s gone.`].forEach((t, i) => add(1, C, 'positionLost', `positionLost-${slug(a)}-${i + 1}`, t));
-  [`They're close to ${a}.`, `Half a minute and they're at ${a}.`, `One's nearly at ${a}.`].forEach((t, i) => add(2, C, 'starKeepOut', `starKeepOut-${slug(a)}-${i + 1}`, t));
+  [`They're close to ${a}.`, `Watch ${a}, they're close.`, `One's nearly at ${a}.`].forEach((t, i) => add(2, C, 'starKeepOut', `starKeepOut-${slug(a)}-${i + 1}`, t));
 }
 each(1, C, 'landing', ['They\'re on the beach!', 'They\'re ashore!', 'Landing, they\'re out of the water!'], true);
 each(2, C, 'starTempo', ['Next column\'s due, and the last one\'s still moving.', 'Fifteen seconds to the next column, the last one\'s still alive.', 'There\'s some left from the last one, and the next is due.']);
@@ -112,6 +112,33 @@ for (const w of WAVES) {
   add(3, C, 'waveShort', `waveShort-${w.mission}-${w.n + 1}`, `${who} ${from}, at ${at} ${when}.`);
 }
 
+// A front mission's own (src/game/radio/controller.ts frontEvents): its columns joining the enemy's line, one set an
+// entry with no wave number and no time (they never end), a mission's own for an entry where it says more (SOUTH
+// BRIDGE's flank); a hold's attack spent (held), half our line on its far edge (edge), a mission in acts' next act.
+const JOIN = [f => `Column ${f}, heading for their line.`, f => `More armor ${f}.`, f => `Fresh column ${f}, joining up.`];
+const FRONT = {
+  'geisa-hold': { held: ["Their attack's spent. The line held.", "That's the last of them. Line's holding.", "Attack's broken. We held the line."] },
+  'geisa-nw': { edge: ["Line's on the Ulster.", "We're on the river.", "First of ours on the Ulster, line's closing up."] },
+  'geisa-south': {
+    edge: ["Line's on the river at the south bridge.", "We're on the river.", "First of ours on the river, line's closing up."],
+    join: { town: ['Enemy armor over the town bridge, coming round our flank!', 'Watch the flank! Column over the town bridge!', "They're round our flank, over the town bridge!"] },
+  },
+  'geisa-town': {
+    act: { 1: ["First platoon's across! Counter-attack coming in!", "We're over the bridge. Here comes the counter-attack!", "First of ours across. They're counter-attacking!"] },
+    edge: ["We're on the east edge.", 'East edge is ours.', 'Lead platoons on the east edge, closing up.'],
+  },
+};
+for (const m of Object.values(MISSION).filter(q => q.front && FRONT[q.id])) {
+  const own = FRONT[m.id], entries = [...new Set([...m.waves.list, ...(m.acts ?? []).slice(1).flatMap(a => a.waves?.list ?? [])].map(w => w.entry))];
+  for (const e of entries) {
+    const lines = own.join?.[e];
+    (lines ?? JOIN.map(f => f(m.spoken?.[e] ?? e))).forEach((t, i) => add(1, C, 'join', `join-${m.id}-${e}-${i + 1}`, t, !!lines));
+  }
+  own.held?.forEach((t, i) => add(1, C, 'held', `held-${m.id}-${i + 1}`, t));
+  own.edge?.forEach((t, i) => add(1, C, 'edge', `edge-${m.id}-${i + 1}`, t));
+  for (const [n, lines] of Object.entries(own.act ?? {})) lines.forEach((t, i) => add(1, C, 'act', `act-${m.id}-${n}-${i + 1}`, t, true));
+}
+
 // The paratroopers' team on the ground (Chalk one, the stick dropped by Herk seven-one), in its own voice: a team that
 // has landed and holds a house.
 each(2, 'para', 'inHouse', ['Chalk one, in the house.', "We're in the house.", 'Chalk one, house is ours.']);
@@ -119,7 +146,7 @@ for (const c of clips) if (c.speaker === 'para' && (c.event === 'inHouse' || c.e
 
 // Names: the sound expert's list, vo-<callsign>-<event>-<variant>.mp3, flat.
 const SPK = { hog: 'hog11', viper: 'viper21', pig: 'pig41', buff: 'buff31', weasel: 'weasel51', cobra: 'cobra61', light: 'light', heavy: 'heavy', controller: 'ctl', para: 'herk71' };
-const EV = { checkIn: 'checkin', rollingIn: 'rollin', weaponsAway: 'away', takingFire: 'hit', returning: 'rtb', ready: 'ready', lost: 'lost', starNoLoss: 'nolossrisk', underAttack: 'attack', positionLost: 'fallen', starKeepOut: 'keepout', aaShilka: 'aa-shilka', aaSa9: 'aa-sa9', aaBoth: 'aa-both', landing: 'landing', starTempo: 'tempo', starSpend: 'spend', wave: 'wave', waveShort: 'waveshort', inHouse: 'inhouse' };
+const EV = { checkIn: 'checkin', rollingIn: 'rollin', weaponsAway: 'away', takingFire: 'hit', returning: 'rtb', ready: 'ready', lost: 'lost', starNoLoss: 'nolossrisk', underAttack: 'attack', positionLost: 'fallen', starKeepOut: 'keepout', aaShilka: 'aa-shilka', aaSa9: 'aa-sa9', aaBoth: 'aa-both', landing: 'landing', starTempo: 'tempo', starSpend: 'spend', wave: 'wave', waveShort: 'waveshort', inHouse: 'inhouse', join: 'join', held: 'held', edge: 'edge', act: 'act' };
 /** A clip's file name, without the extension. */
 function nameOf(c) {
   const who = c.voice ?? SPK[c.speaker];

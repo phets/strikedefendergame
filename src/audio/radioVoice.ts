@@ -38,6 +38,12 @@ function stemOf(e: RadioEventLike, missionId: string): { speaker: string; event:
     case 'kills': { const n = Number(e.n); return n >= 1 ? { speaker: sp, event: 'kills', stem: `kills-${n > 10 ? 'lots' : n}` } : null; }
     case 'down': return { speaker: 'controller', event: 'lost', stem: `lost-${str('template')}` };
     case 'waveIn': return { speaker: 'controller', event: 'wave', stem: `wave-${missionId}` };
+    // A front's own: a column joining the enemy's line by its entry, the hold's attack spent, half our line on its
+    // far edge, a mission in acts' next act.
+    case 'columnJoins': return { speaker: 'controller', event: 'join', stem: `join-${missionId}-${str('entry')}` };
+    case 'frontHeld': return { speaker: 'controller', event: 'held', stem: `held-${missionId}` };
+    case 'frontEdge': return { speaker: 'controller', event: 'edge', stem: `edge-${missionId}` };
+    case 'actBegins': return { speaker: 'controller', event: 'act', stem: `act-${missionId}-${str('act')}` };
     case 'aaSpotted': { const ev = e.kind === 'sa9' ? 'aaSa9' : 'aaShilka'; return { speaker: 'controller', event: ev, stem: ev }; }
     case 'landed': return { speaker: 'controller', event: 'landing', stem: 'landing' };
     case 'underAttack': case 'positionLost': return { speaker: 'controller', event: e.is, stem: `${e.is}-${placeKeyOf(str('at'))}` };
