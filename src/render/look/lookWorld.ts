@@ -22,6 +22,7 @@ import { sharedShelf, warmShelfDraw } from '../../ui/shelf/shelf';
 import balance from '../../balance.json';
 import type { AssetSpec } from '../../rules/spec';
 import { createLookView } from './lookView';
+import { paintSheet } from '../marks/projector';
 
 /** A world with its view: the view taken by the battle drawn on it (src/game/app.ts runBattle). */
 export interface LookWorld extends World {
@@ -50,6 +51,10 @@ export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, po
     // (So too the next wave's sign, src/ui/waveSign.ts: its world plate and its edge plate, shown for the warm-up.)
     const sign = await signParts();
     sign.root.visible = sign.edge.visible = true;
+    // (And the projector's acetate sheet and felt grain painted, once per page (src/render/marks/projector.ts): before
+    // the warm-up, so the marks' first draw sends them as painted; painted at the battle's set-up, they took about
+    // 170 ms of the main thread in the battle's first frames on the 3070, a 100-180 ms first frame.)
+    paintSheet();
     let v: Awaited<ReturnType<typeof createLookView>>;
     try {
       v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); }, overlayParts: [...(watch ? [watch.group] : []), sign.edge, vignette.group], propParts: [sign.root], later: shelfP.then(shelf => (shelf ? { overlayParts: [shelf.group], warmDraws: [() => warmShelfDraw(shelf)] } : { overlayParts: [], warmDraws: [] })) });

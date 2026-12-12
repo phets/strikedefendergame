@@ -12,6 +12,9 @@ import { createTableGraphics } from './tableGraphics';
 import { WORLD_FADE } from './tableUniforms';
 import type { TableParts } from './tableState';
 
+/** The table loop's pacing: how many frames it may have sent that the GPU has not yet finished. */
+const PACE = { ahead: 2 } as const;
+
 /** The frames over the screen's parts `p`, the page's `canvas`; `timing`: the GPU's own time read too (`?timing`). */
 export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timing: boolean) {
   const { st, camera, hook } = p;
@@ -99,13 +102,23 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     paceMs: () => { const last = paceMs.slice(-30); return last.length ? last.reduce((a, b) => a + b, 0) / last.length : 0; },
     counts: () => ({ draws: p.rd.renderer.info.render.drawCalls, triangles: p.rd.renderer.info.render.triangles }),
   });
+  /** The GPU's finish of each frame still running on it, oldest first (the loop's pacing, PACE). */
+  const onGpu: Promise<void>[] = [];
   const loop = () => {
     if (!st.isDrawing) return;
     const n = performance.now();
     if (lastFrameMs) { paceMs.push(n - lastFrameMs); if (paceMs.length > 4000) paceMs.shift(); }
     lastFrameMs = n;
     gfx.begin();
-    void frame().then(() => { gfx.end(); requestAnimationFrame(loop); });
+    void frame().then(async () => {
+      gfx.end();
+      // (Never more than PACE.ahead frames sent ahead of the GPU: the dive's frames cost the 3070 more than a frame's time,
+      // and unpaced it ran up to 0.8 s behind at the display's rate (1.5 s uncapped), which the battle's first frames
+      // then waited out: notes/first-frame, 2026-12-12.)
+      onGpu.push(gpuIdle(p.rd.renderer));
+      while (onGpu.length > PACE.ahead) await onGpu.shift();
+      requestAnimationFrame(loop);
+    });
   };
   /** The canvas and the camera fitted to the window, while the screen draws. */
   const fit = () => { if (st.isDrawing) p.rd.fit(camera); };
