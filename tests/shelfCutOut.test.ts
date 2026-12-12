@@ -1,62 +1,55 @@
 /**
  * The unit shelf's cut-outs in the foam (in the strike video game; src/ui/shelf/cutOut.ts, the owner's "olive rail,
- * foam, DYMO" of 2026-12-11): the path round a cut-out's edge, the projector's timer along it, a model laid to fit, and
- * a DYMO strip cut to its text (src/ui/shelf/dymo.ts).
+ * foam, DYMO" of 2026-12-11): the acetate flap over a cut-out for a unit's charges and cooldown (his take C of
+ * 2026-12-12, from #648's CooldownView), a model laid to fit, and a DYMO strip cut to its text (src/ui/shelf/dymo.ts).
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { CUT, edgePath, fitScale, timerLight, writeTimer } from '../src/ui/shelf/cutOut';
+import { CUT, endStep, FLAP_END, FLAP_STEPS, fitScale, flapKey, flapOf, flapSteps } from '../src/ui/shelf/cutOut';
+import type { CooldownView } from '../src/rules/cooldown';
 import { tapeShare } from '../src/ui/shelf/dymo';
 
-const LINE = { ticks: 0, track: 0, soft: 0.01 };
+/** A HOG's cooldown view (2 charges, as #648's balance gives it): `phase`, `charges` left, the gap's and the
+ * cooldown's shares run, the seconds left. */
+const hog = (phase: CooldownView['phase'], charges: number, gapDone = 1, cooldownDone = 1, leftS = 0): CooldownView => ({ asset: 'hog', phase, charges, full: 2, gapDone, cooldownDone, leftS });
 
-describe("a cut-out's edge", () => {
-  const path = edgePath(CUT.halfW, CUT.halfD, CUT.r, 8);
-  it('starts and ends at the back edge’s middle, its share running 0 to 1 and never back', () => {
-    expect(path[0]).toMatchObject({ x: 0, z: -CUT.halfD, s: 0 });
-    expect(path.at(-1)).toMatchObject({ x: 0, z: -CUT.halfD, s: 1 });
-    for (let k = 1; k < path.length; k++) expect(path[k]!.s).toBeGreaterThanOrEqual(path[k - 1]!.s);
+describe("the acetate flap over a cut-out (the owner's take C)", () => {
+  it('shows a filled pip for each charge ready, nothing hatched, no seconds', () => {
+    expect(flapOf(hog('ready', 2))).toEqual({ pips: [1, 1], hatch: 0, secs: 0 });
+    expect(flapOf({ ...hog('ready', 4), full: 4 })!.pips).toEqual([1, 1, 1, 1]);
   });
-  it('runs clockwise seen from above: right first, then the front, then left', () => {
-    const at = (s: number) => path.find(p => p.s >= s)!;
-    expect(at(0.1).x).toBeGreaterThan(0);
-    expect(at(0.5).z).toBeGreaterThan(0);
-    expect(at(0.8).x).toBeLessThan(0);
+  it('fills the charge it waits for through the 1 s gap, the spent ones rings', () => {
+    expect(flapOf(hog('gap', 1, 0.5, 1, 0.5))!.pips).toEqual([0.5, 0]);
+    const view: CooldownView = { asset: 'cobra', phase: 'gap', charges: 2, full: 4, gapDone: 0.25, cooldownDone: 1, leftS: 0.75 }, cobra = flapOf(view)!;
+    expect(cobra).toEqual({ pips: [1, 0.25, 0, 0], hatch: 0, secs: 0 });
   });
-  it('is as long as a rounded box’s outline', () => {
-    const run = path.slice(1).reduce((sum, p, k) => sum + Math.hypot(p.x - path[k]!.x, p.z - path[k]!.z), 0);
-    const exact = 4 * (CUT.halfW + CUT.halfD) - 8 * CUT.r + 2 * Math.PI * CUT.r;
-    expect(run).toBeCloseTo(exact, 3);
+  it('hatches the share of the cooldown not yet run, every pip a ring, the seconds left rounded up', () => {
+    expect(flapOf(hog('cooldown', 0, 1, 0.6, 31.6))).toEqual({ pips: [0, 0], hatch: expect.closeTo(0.4, 6), secs: 32 });
+    expect(flapOf(hog('cooldown', 0, 1, 0.15, 15.725))!.secs).toBe(16);
+    // (Whole seconds stay whole; the last moments still say 1, never 0.)
+    expect(flapOf(hog('cooldown', 0, 1, 0.5, 12))!.secs).toBe(12);
+    expect(flapOf(hog('cooldown', 0, 1, 0.999, 0.02))!.secs).toBe(1);
   });
-  it('has outward normals of unit length', () => {
-    for (const p of path) expect(Math.hypot(p.nx, p.nz)).toBeCloseTo(1, 6);
-    expect(path[0]!.nz).toBe(-1);
+  it('shows nothing for a unit shot down or with no cooldown (its cut-out keeps its own look)', () => {
+    expect(flapOf(hog('down', 0))).toBeNull();
+    expect(flapOf(undefined)).toBeNull();
   });
-});
-
-describe("the projector's timer round the cut-out", () => {
-  it('lights nothing with no timer running', () => {
-    for (const s of [0, 0.3, 0.99]) expect(timerLight(s, 0, LINE)).toBe(0);
+  it('is drawn in steps: a pip short of full stays short, a sliver of hatching stays until the end', () => {
+    expect(flapSteps({ pips: [0.99, 0.5, 1], hatch: 0.001, secs: 1 })).toEqual({ pips: [(FLAP_STEPS.pip - 1) / FLAP_STEPS.pip, 0.5, 1], hatch: 1 / FLAP_STEPS.hatch, secs: 1 });
   });
-  it('lights the edge up to its fill from the back edge’s middle, the rest dark', () => {
-    expect(timerLight(0.1, 0.4, LINE)).toBe(1);
-    expect(timerLight(0.39, 0.4, LINE)).toBe(1);
-    expect(timerLight(0.6, 0.4, LINE)).toBe(0);
+  it('is painted again only when a step, the wipe or the second moves on', () => {
+    const at = (done: number, left: number) => flapKey(flapOf(hog('cooldown', 0, 1, done, left)));
+    expect(at(0.6, 31.6)).toBe(at(0.6001, 31.59));
+    expect(at(0.6, 31.6)).not.toBe(at(0.6, 30.9));
+    expect(at(0.6, 31.6)).not.toBe(at(0.7, 31.6));
+    expect(flapKey(null)).not.toBe(flapKey(flapOf(hog('ready', 2))));
   });
-  it('fills more of the edge as the time runs (never less)', () => {
-    const lit = (fill: number) => { const out = new Uint8Array(256); writeTimer(out, fill, LINE); return out.reduce((a, b) => a + b, 0); };
-    let was = -1;
-    for (const fill of [0.05, 0.2, 0.5, 0.8, 1]) { const now = lit(fill); expect(now).toBeGreaterThan(was); was = now; }
-    expect(lit(1)).toBe(256 * 255);
-  });
-  it('shows the part still to come faint when its look has a track', () => {
-    expect(timerLight(0.9, 0.3, { ticks: 0, track: 0.15, soft: 0.01 })).toBeCloseTo(0.15);
-  });
-  it('breaks into dashes when its look has ticks', () => {
-    const look = { ticks: 24, track: 0, soft: 0.01 }, step = 1 / 24;
-    expect(timerLight(step * 0.3, 1, look)).toBe(1);
-    expect(timerLight(step * 0.85, 1, look)).toBe(0);
+  it('plays the end of a cooldown in its steps, then rests', () => {
+    expect(endStep(-1)).toBe(0);
+    expect(endStep(0)).toBe(1);
+    expect(endStep(FLAP_END.s * 0.99)).toBe(FLAP_END.steps);
+    expect(endStep(FLAP_END.s)).toBe(0);
   });
 });
 

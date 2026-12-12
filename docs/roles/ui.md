@@ -29,13 +29,54 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   first one, which may be a hidden LOD: pick the shown LOD's node. On the battery models (m102, m110) the bore
   points −z, so a positive `rotation.x` raises the barrel. Recoil: `barrel.position = recoilBack × recoilM × t`
   (the barrel's glTF extras).
-- **The shelf's draws** (`src/ui/shelf/shelfDraw.ts`): a ring filling moves its uniform alone (`fillStep`, out of
-  the slot's `ringKey`); the rings' own pass (`drawRings`, `RING_LAYER` on the rings and the room's lights) draws
-  them over the kept picture and depth, the lamp's shadow map held. Anything else that changes a stand's look goes in
-  `ringKey` (a whole draw). An effect shown (smoke) draws the whole shelf, since smoke only drifts when it is drawn.
-  Measures: `tools/shelfRedraw.mjs`; look: `tools/shelfRingShots.mjs` (rings' pass against a whole draw, pixel diff).
+- **The shelf's draws** (`src/ui/shelf/shelfDraw.ts`): the whole shelf is drawn only when a stand's `ringKey` changes,
+  something moves, or the picture is stale (the lamp's shadow map only when a caster moved). The rings' own pass
+  (`drawRings`, `RING_LAYER`) went with the cut-out timer on 2026-12-12: a cooldown's flap is painted again (and the
+  shelf drawn) only when a pip, the wipe's step or the second moves on (`flapKey`, in `ringKey`).
+  Measures: `tools/shelfRedraw.mjs`.
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
+
+## Current state (2026-12-12): cooldowns on an acetate flap
+
+The owner's pick of 2026-12-12 (take C of three mock-ups, art-direction/cooldowns): a unit's charges and its one
+cooldown (#648, `src/rules/cooldown.ts` `CooldownView`) drawn in grease pencil on a clear acetate flap over its
+cut-out. It replaces the projector's timer round the cut-out's edge and the rounds' dots of light: one cooldown look.
+
+- **Data:** `battleHud.ts` passes `cooldowns` (the rules' `cooldownOf` for each card, as the Snapshot's `cooldowns` are
+  made; none for a unit still arriving) to `shelf.update`; `slotShow.ts` `show` reads them. Pure mapping in `cutOut.ts`:
+  `flapOf` (ready: a filled pip a charge left, rings for those spent; `gap`: the last charge left filling by
+  `gapDone`; `cooldown`: all rings, hatched share `1 - cooldownDone`, seconds `ceil(leftS)`, never 0; `down` or none:
+  no flap, the lost look as it was), `flapSteps`/`flapKey` (pips in 8 steps, the wipe in 64, whole seconds: the flap is
+  painted again and the shelf drawn only when one moves on), `FLAP_END`/`endStep` (the end's moment, 0.9 s in 9 steps).
+  A unit arriving shows its time to come as a cooldown (`arrivalOf`), its pips filling together as it lands.
+- **The flap** (`flap.ts`): one canvas for all six bays (a column a bay with an 8 px gutter, so their mips never
+  bleed), one `MeshStandardNodeMaterial`, one mesh (sheet plus tab) a bay: one draw a bay, as the timer's strip was; the
+  pip board's two instanced draws are gone with the dots (`shelfPips.ts` deleted). The sheet lies within the rim
+  (no wash at all: 3.5 % of white film under the shelf's strong lamp hazed the whole cut-out, 56 to 90 of 255), a
+  faint cut edge and the hinge tape's edge along the front. Its depth is drawn as if it lay 70 mm higher
+  (`vertexNode`: the clip position's own xy, the lifted point's depth): a model lying in the cut-out (a C-130's fin 61
+  mm, a COBRA's rotor 65 mm) is under the film, one picked (held 80 mm up) or flying in is in front.
+- **The pips** sit on the flap's **tab**, which runs on from the cut-out's front edge over the foam and the rail's top
+  lip to just short of the DYMO label (world z 0.104 to 0.157; the label's top edge projects at about 0.1575). No
+  model ever projects there: whatever of a model shows above the foam projects behind the cut-out's front edge (its
+  base is hidden by the foam's front wall). White wax, round as seen (drawn 1.75 times as deep as wide), about 14 x
+  7 px at 1366 x 768; one charge is one long pip (the row spans at least a third of the cut-out); COBRA's four span
+  0.24 m. The gap's filling pip fills from the left; a gun's shells stand at the front right, clear of the row.
+- **The hatching:** a black grease-pencil hatching painted once a bay (seeded), drawn clipped from the wipe's ragged
+  edge to the right, a little smear left behind the edge; the seconds in white wax at the flap's right end (where the
+  wipe ends), about 19 px tall at 1366 x 768. **The end:** the last hatching's area smeared and fading, every pip
+  filling from its middle out at once, then at rest (the model's own ready lift still plays for a rearm).
+- **Gone:** the timer (`timerOf`, `lightTimer`, `TIMER_LOOKS`, `BEAM`, `edgePath`, `timerLight`, `writeTimer`), the
+  ready flash, the rings' pass (`drawRings`, `RING_LAYER`, `fillStep`; `shelfDrawOf` is now whole or none),
+  `tools/shelfRingShots.mjs`. The store keeps its items' rounds as dots (`cutOutOf(x, shells, true)`).
+- **Shots:** `node tools/cooldownFlapShots.mjs <out>` (geisa-south, 1366 x 768, the four states through
+  `__strike.stageFleet`/`stageCooldown`, the end as a strip, every unit type, the frame time).
+- **Traps:** the hook's `stageFleet` makes the cards again and `battleHud` resets the pick to 0: pick again after it
+  (`pick(9)`: none). A unit in its charge gap with no flight shows away (hudModel's `returning`): its cut-out empty.
+  Python writing files on Windows turns LF to CRLF unless `newline=''`.
+- **Not done:** the store's dots of light are still emissive (not grease pencil); HEAVY's model did not show when
+  staged in the shots (on main too).
 
 ## Current state (2026-12-12): the hit on the shelf
 

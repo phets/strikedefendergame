@@ -88,7 +88,8 @@ try {
       await wait(1500);
       // (The cards made again: the pick back on nothing.)
       await page.evaluate(() => window.__strike.pick(9));
-      await wait(4000);
+      // (A gun's desk model not yet made ready loads in the battle: its time.)
+      await wait(10000);
       const rows = set.map(() => [0, 'cooldown', 0.6]);
       await stage(rows, k0); await wait(1500); await shoot(`${name}-cool`);
       await stage(set.map(() => [null, 'ready', 1]), k0); await wait(1500); await shoot(`${name}-full`);

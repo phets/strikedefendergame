@@ -2,11 +2,10 @@
  * The unit shelf's 1985 dress (in the strike video game; the owner's decision of 2026-12-11, "olive rail, foam,
  * DYMO"): 3D Models' shelf modules kept for their shape, their walnut rail painted as an olive Zarges case's ribbed
  * aluminium rim (worn bare at its edges), their felt bed the dark floor of the cut-outs, and a slab of dark grey cut foam
- * laid in the rail with a cut-out for each unit and one for the money's counters. Each bay's dressing: the projector's
- * timer drawn round its cut-out's edge (cutOut.ts) in the projector's felt-tip ink (it only darkens the foam), its
- * rounds as dots on the foam in front, a gun's shells
- * standing in the foam beside them, a strip of black cloth tape across the cut-out when its unit is lost, and a plug of
- * foam in the cut-out of a bay not open.
+ * laid in the rail with a cut-out for each unit and one for the money's counters. Each bay's dressing: the acetate
+ * flap over its cut-out (flap.ts: the unit's charges and cooldown in grease pencil), a gun's shells standing in the
+ * foam at its front right (the store's items' rounds as dots in front), a strip of black cloth tape across the cut-out
+ * when its unit is lost, and a plug of foam in the cut-out of a bay not open.
  *
  * Still pieces only: the slab and the plugs' shape are made once, the rail's and the bed's materials swapped before the
  * rails are merged (stillMerge.ts), so the shelf's draws stay as they were or fewer.
@@ -14,43 +13,15 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, bumpMap, clamp, color, exp, float, fwidth, length, max, min, mix, normalWorld, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
-import { CUT, edgePath, fitScale, writeTimer, type TimerLook } from './cutOut';
-import { GEL } from '../../render/marks/projector';
-import { inkRgb } from '../../render/marks/feltGrain';
-import { feltAt, strokeDensity } from '../../render/marks/feltTip';
+import { abs, bumpMap, clamp, color, float, length, max, min, mix, normalWorld, positionWorld, smoothstep, texture, vec2 } from 'three/tsl';
+import { CUT, fitScale } from './cutOut';
 
 /** The foam: its top over the rail's bed (the cut-outs' floor at 0), m; its grey and the cut-outs' darker floor; the
  * rail's olive paint and the bare aluminium where it is worn. */
 export const BED = { top: 0.015, floor: 0, foam: 0x323332, pocket: 0x222322, olive: 0x3c4326, bare: 0x9a9c98 } as const;
 
-/** The timer's looks tried (the owner, 2026-12-11: "start experimenting by coloring the perimeter of the cut-out as a
- * timer"): a thin line of light hugging the edge, a broad soft band with the rest of the edge faint, a dial of dashes.
- * Each: how it fills (cutOut.ts TimerLook), the strip's width on the foam, m, where across it the ink is densest (0
- * at the edge) and how far it spreads, and its ink's density. */
-const TIMER_LOOKS = {
-  line: { look: { ticks: 0, track: 0, soft: 0.015 }, width: 0.012, middle: 0.3, spread: 0.26, ink: 0.95 },
-  band: { look: { ticks: 0, track: 0.07, soft: 0.02 }, width: 0.018, middle: 0, spread: 0.55, ink: 0.92 },
-  dial: { look: { ticks: 24, track: 0.08, soft: 0.01 }, width: 0.013, middle: 0.3, spread: 0.3, ink: 0.95 },
-} as const satisfies Record<string, { look: TimerLook; width: number; middle: number; spread: number; ink: number }>;
-/** The timer's look in play (`VITE_SHELF_TIMER` picks another for a try-out's pictures: tools/shelfRingShots.mjs). */
-const TIMER = TIMER_LOOKS[(import.meta.env.VITE_SHELF_TIMER ?? 'band') as keyof typeof TIMER_LOOKS] ?? TIMER_LOOKS.band;
-/** The timer's steps round the edge (a texel each). */
-const TIMER_TEXELS = 512;
-/** The cut-out's edge's length, m (the timer's strip's u runs round it once). */
-const TIMER_EDGE_M = 2 * (2 * CUT.halfW + 2 * CUT.halfD) - (8 - 2 * Math.PI) * CUT.r;
-
-/** The projector's felt-tip inks on the shelf, as what each lets through (feltGrain.ts inkRgb: ink only holds light
- * back): away (ours, the battle's blue), reloading (amber), the ready flash (brass; slotShow.ts deepens it as it
- * flashes). */
-export const BEAM = {
-  away: new THREE.Color().setRGB(...inkRgb(GEL.ours)),
-  reload: new THREE.Color().setRGB(...inkRgb([1, 0.66, 0.25])),
-  ready: new THREE.Color().setRGB(...inkRgb([1, 0.8, 0.36])),
-} as const;
-
 /** The foam's grain: a grey picture of fine pores and a soft mottle, read in the world's frame (so the slab, its
- * plugs and the timer's strip lie on one grain). */
+ * plugs lie on one grain). */
 let grainMade: THREE.CanvasTexture | null = null;
 /** The grain's picture, made at its first use (none in the tests' bare runs). */
 const grainOf = (): THREE.CanvasTexture => (grainMade ??= makeGrain());
@@ -68,8 +39,7 @@ function makeGrain(): THREE.CanvasTexture {
 /** The grain's repeats a metre. */
 const GRAIN_PER_M = 9;
 
-/** The foam's grey `shade` on its grain: the slab's, a plug's and the timer strip's base, alike so the strip lies
- * unseen on the slab until it is lit. */
+/** The foam's grey `shade` on its grain: the slab's and a plug's. */
 function foamColor(shade: number) {
   const grain = texture(grainOf(), positionWorld.xz.mul(GRAIN_PER_M)).r;
   return color(shade).mul(grain.mul(0.35).add(0.7));
@@ -186,54 +156,6 @@ function plugOf(material: THREE.Material): THREE.Mesh {
   return plug;
 }
 
-/** The strip of foam round a cut-out's edge (its middle at the origin) the projector's timer lights: u round the edge
- * (cutOut.ts edgePath's share), v across it (0 at the edge, 1 out on the foam), lying just over the slab's top. */
-function stripGeometry(width: number): THREE.BufferGeometry {
-  const path = edgePath(CUT.halfW, CUT.halfD, CUT.r, 10), pos: number[] = [], uvs: number[] = [], index: number[] = [];
-  path.forEach((p, k) => {
-    for (const v of [0, 1]) { pos.push(p.x + p.nx * width * v, BED.top + 0.0004, p.z + p.nz * width * v); uvs.push(p.s, v); }
-    // (Wound to face up: the edge runs clockwise seen from above.)
-    if (k > 0) { const a = 2 * (k - 1); index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  g.setIndex(index);
-  return g;
-}
-/** One strip's shape for every cut-out. */
-const STRIP = { geometry: null as THREE.BufferGeometry | null };
-
-/** A cut-out's timer: its strip (the foam as the slab, under the projector's felt-tip ink where the timer has reached),
- * its ink round the edge (a texel a step, written by `writeTimer`) and its ink's colour (BEAM: what it lets through). */
-export function timerOf(): { strip: THREE.Mesh; light: THREE.DataTexture; tint: { value: THREE.Color } } {
-  const light = new THREE.DataTexture(new Uint8Array(TIMER_TEXELS * 4), TIMER_TEXELS, 1, THREE.RGBAFormat);
-  light.magFilter = light.minFilter = THREE.LinearFilter; light.wrapS = THREE.ClampToEdgeWrapping; light.needsUpdate = true;
-  const tint = uniform(new THREE.Color(BEAM.away)), m = new THREE.MeshStandardNodeMaterial({ roughness: 0.97, metalness: 0 });
-  // (Ink across the strip: a soft profile, nothing at either side, so the strip's edges never show.)
-  const v = uv().y, across = exp(v.sub(TIMER.middle).div(TIMER.spread).pow(2).negate()).mul(float(1).sub(smoothstep(0.7, 1, v)));
-  const on = texture(light, vec2(uv().x, 0.5)).r;
-  // (The felt-tip's grain along the edge, m round it, and across the strip.)
-  const felt = strokeDensity(feltAt(uv().x.mul(TIMER_EDGE_M), v.mul(TIMER.width), length(fwidth(positionWorld))), abs(v.sub(TIMER.middle)).div(TIMER.spread));
-  // (Ink on the foam: it holds back the light that falls on it, in its colour; it never lights the foam.)
-  const amount = on.mul(across).mul(felt).mul(TIMER.ink).min(1);
-  m.colorNode = foamColor(BED.foam).mul(vec3(1).sub(vec3(1).sub(clamp(tint, 0, 1)).mul(amount)));
-  m.name = 'cut-out timer';
-  STRIP.geometry ??= stripGeometry(TIMER.width);
-  const strip = new THREE.Mesh(STRIP.geometry, m);
-  strip.name = 'timer'; strip.receiveShadow = true;
-  return { strip, light, tint };
-}
-
-/** Timer `light` lit for `fill` of the cut-out's edge. */
-export function lightTimer(light: THREE.DataTexture, fill: number): void {
-  const data = light.image.data as Uint8Array, one = new Uint8Array(TIMER_TEXELS);
-  writeTimer(one, fill, TIMER.look);
-  for (let k = 0; k < TIMER_TEXELS; k++) { data[4 * k] = data[4 * k + 1] = data[4 * k + 2] = one[k]!; data[4 * k + 3] = 255; }
-  light.needsUpdate = true;
-}
-
 /** The olive cloth tape laid across a lost unit's cut-out, corner to corner, its ends stuck down on the foam. */
 export function tapeOf(): THREE.Mesh {
   const length = Math.hypot(2 * CUT.halfW, 2 * CUT.halfD) * 1.1;
@@ -250,7 +172,7 @@ export function plugFor(material: THREE.Material): THREE.Group {
   return g;
 }
 
-/** The dots of light for a unit's rounds (one shape for every bay: their board draws them as instances). */
+/** The dots of light for a store item's rounds (one shape for every bay). */
 export const PIP_SHAPE = new THREE.CylinderGeometry(0.0065, 0.0065, 0.0006, 20);
 /** The rounds' dots: their row's start along the cut-out's front, m, their pitch, m, and their place in front of it. */
 export const PIP_ROW = { x: -CUT.halfW + 0.012, pitch: 0.017, z: CUT.halfD + 0.0105 } as const;

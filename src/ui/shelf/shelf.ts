@@ -10,12 +10,14 @@
  *   and kicks back with a puff each time it fires (src/ui/shelf/shelfMotion.ts).
  * - **Sent and back:** an aircraft sent off climbs, banks and dives off the screen's bottom edge trailing; coming back
  *   it flies in from below, flares and settles into its cut-out.
- * - **Away** (its strike on the way, its aircraft still in the world, or bought and on its way): the cut-out empty, the
- *   projector's light running round its edge in our colour. **Reloading** (back, the rules' rearm): the model in its
- *   cut-out, the light running round in amber, the model pressed a little into the foam and dim, its stores popping
- *   back one by one; at full the whole edge flashes warm white and the model lifts a hair. **Rounds:** dots of light on
- *   the foam in front, lit for each left. **Damaged:** smoke from the model. **Lost:** the cut-out empty, black cloth
- *   tape across it.
+ * - **Away** (its strike on the way, its aircraft still in the world, or bought and on its way): the cut-out empty.
+ *   **Reloading** (back, the rules' rearm): the model in its cut-out, pressed a little into the foam and dim, its stores
+ *   popping back one by one; ready again, it lifts a hair. **Charges and cooldown** (the rules' one cooldown, #648; the
+ *   owner's take C of 2026-12-12): grease pencil on a clear acetate flap over the cut-out (flap.ts): a white pip a
+ *   charge on its tab over the rail's lip, filled while ready, a ring once spent, the next filling through the charge
+ *   gap; the cut-out hatched over in black while the cooldown runs, wiped away from the left, the seconds left written
+ *   in white; at its end the last hatching wiped off and every pip filled at once. **Damaged:** smoke from the model.
+ *   **Lost:** the cut-out empty, black cloth tape across it.
  *
  * No sentence anywhere (docs/HOUSE-RULES.md 0b). Drawing only: the rules decide.
  *
@@ -28,17 +30,17 @@ import type { AssetView } from '../../game/hudModel';
 import { deskModel } from '../table/deskModel';
 import { isHudAway } from '../feedback';
 import type { StarView } from '../../game/starView';
-import { drawPicture, drawRings, isGunOf, modelOf, SHELF, SHELF_W, shelfScene, standX } from './shelfScene';
+import { drawPicture, isGunOf, modelOf, SHELF, SHELF_W, shelfScene, standX } from './shelfScene';
 import { BED, layInCutOut } from './foamBed';
 import { CUT } from './cutOut';
 import { LABEL_PRINTS } from './dymo';
 import { dressMoneyEnd, dressStarsEnd } from './shelfEnds';
 import { createShadowWatch } from '../../render/core/shadowWatch';
 import { followCpuCut, isCpuCut, isShelfDrawnAlways } from '../../render/core/cpuCut';
-import { pipBoard } from './shelfPips';
 import { mergeStill, stillMeshesOf } from './stillMerge';
 import { preloadScorch, scorched, type ShelfPaint } from './scorch';
 import type { RearmView } from '../../rules/rearm';
+import type { CooldownView } from '../../rules/cooldown';
 import { warmStore, type StoreItem, type StoreView } from './shelfStore';
 import { createStoreUi } from './storeUi';
 import { shelfKeys } from './shelfKeys';
@@ -52,7 +54,7 @@ import { movingOf, noParts, storesOf } from './unitParts';
 import { mergeLevel, scaledMaterial } from '../../render/units/mergedStores';
 import { dustRingOf, fireOf, flashCoreOf, glowOf, puffOf, smokeOf, SMOKES, trailOf } from './shelfFx';
 import { moment, show, type Slot } from './slotShow';
-import { isFxShownOf, SHELF_DRAWS, shelfDrawOf } from './shelfDraw';
+import { SHELF_DRAWS, shelfDrawOf } from './shelfDraw';
 
 /** The unit's parts as the shelf's checks find them (tests/shelfParts.test.ts). */
 export { partOf, spinOf, storesOf } from './unitParts';
@@ -210,8 +212,6 @@ export function warmShelfDraw(m: ShelfModel): void {
 
 /** Each shelf's lamp and the watch on its shadow's casters (shadowWatch.ts, as the battle's sun has). */
 const LAMPS = new WeakMap<ShelfModel, { lamp: THREE.SpotLight; watch: ReturnType<typeof createShadowWatch> } | null>();
-/** Each shelf's pips drawn as instances (shelfPips.ts). */
-const PIPS = new WeakMap<ShelfModel, ReturnType<typeof pipBoard>>();
 /** The lamp's settings never change (the watch lists its casters again only when they do). */
 const LAMP_SETTINGS = {};
 
@@ -219,8 +219,6 @@ const LAMP_SETTINGS = {};
  * or shown or hidden (C3, 2026-12-07: the shelf is drawn most frames of a busy wave, its rings filling, and its 2048
  * shadow map with it was about a third of its 1.8 ms; a ring's fill or a tag's print casts nothing new). */
 function drawShelf(m: ShelfModel): void {
-  if (!PIPS.has(m)) PIPS.set(m, pipBoard(m.scene, m.stands.flatMap(st => [...st.air.pips, ...st.gun.pips])));
-  PIPS.get(m)!.write();
   if (!LAMPS.has(m)) { let lamp: THREE.SpotLight | null = null; m.scene.traverse(o => { if ((o as THREE.SpotLight).isSpotLight && o.castShadow) lamp = o as THREE.SpotLight; }); LAMPS.set(m, lamp ? { lamp, watch: createShadowWatch(m.scene, m.camera, lamp) } : null); }
   const held = LAMPS.get(m);
   if (held) { const isStill = held.watch.isStill(LAMP_SETTINGS) && isCpuCut(); held.lamp.shadow.autoUpdate = !isStill; }
@@ -228,20 +226,12 @@ function drawShelf(m: ShelfModel): void {
   SHELF_DRAWS.full++; SHELF_DRAWS.last = 'full';
 }
 
-/** The shelf's rings alone drawn over its picture (a ring filling: shelfDraw.ts); the lamp's shadow map held as it is. */
-function drawShelfRings(m: ShelfModel): void {
-  const held = LAMPS.get(m);
-  if (held) { held.lamp.shadow.autoUpdate = false; held.lamp.shadow.needsUpdate = false; }
-  drawRings(m.renderer, m.picture, m.scene, m.camera);
-  SHELF_DRAWS.rings++; SHELF_DRAWS.last = 'rings';
-}
-
-/** The CPU ms of one draw of shelf `m`, each kind `n` times in a row (the measures', tools/shelfRedraw.mjs): the whole
- * shelf (its lamp's shadow held, as for a ring's step: three draws a shadow map once a frame at most) and the rings
- * alone. */
-function timeDraws(m: ShelfModel, n: number): { full: number; rings: number } {
-  const time = (draw: () => void) => { const t = performance.now(); for (let k = 0; k < n; k++) draw(); return +((performance.now() - t) / n).toFixed(3); };
-  return { full: time(() => drawShelf(m)), rings: time(() => drawShelfRings(m)) };
+/** The CPU ms of one whole draw of shelf `m`, `n` times in a row (the measures', tools/shelfRedraw.mjs; its lamp's
+ * shadow held: three draws a shadow map once a frame at most). */
+function timeDraws(m: ShelfModel, n: number): { full: number } {
+  const t = performance.now();
+  for (let k = 0; k < n; k++) drawShelf(m);
+  return { full: +((performance.now() - t) / n).toFixed(3) };
 }
 
 /** The shelf `model` in `host`: `pick(k)` called with the asset's index when its stand or key is pressed; an empty
@@ -255,7 +245,7 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
   let open = stands.length;
   let camera: THREE.PerspectiveCamera | null = null, assets = first, isStale = true, placedW = 0, placedH = 0, away = isHudAway() ? 1 : 0;
   const rect = { left: 0, top: 0, w: 0, h: 0 };
-  const slots: Slot[] = stands.map(() => ({ id: '', unit: null, stores: [], storeScales: [], smoke: Array.from({ length: SMOKES }, smokeOf), points: [], paint: null, isGun: false, ringKey: '', fillStep: -1, firstIn: 0, isBuilt: false, parts: noParts(), trail: trailOf(), glow: Array.from({ length: SMOKES }, glowOf), fire: fireOf(), m: moment() }));
+  const slots: Slot[] = stands.map(() => ({ id: '', unit: null, stores: [], storeScales: [], smoke: Array.from({ length: SMOKES }, smokeOf), points: [], paint: null, isGun: false, ringKey: '', flapKey: '', isBuilt: false, parts: noParts(), trail: trailOf(), glow: Array.from({ length: SMOKES }, glowOf), fire: fireOf(), m: moment() }));
   slots.forEach((s, k) => {
     for (const t of s.smoke) { t.position.set(standX(k) - 0.02, BED.top + 0.06, -0.12); model.scene.add(t); }
     model.scene.add(s.trail);
@@ -321,7 +311,7 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
     slots.forEach((s, k) => {
       const a = list[k];
       if (s.id === (a?.id ?? '')) return;
-      Object.assign(s, { id: a?.id ?? '', stores: [], storeScales: [], points: [], paint: null, ringKey: '', fillStep: -1, firstIn: 0, isBuilt: false, parts: noParts(), m: moment() });
+      Object.assign(s, { id: a?.id ?? '', stores: [], storeScales: [], points: [], paint: null, ringKey: '', flapKey: '', isBuilt: false, parts: noParts(), m: moment() });
       const id = a ? modelOf(a) : undefined;
       if (!a) return;
       // (Its tag: the callsign the marks write, an aircraft's whole name, a battery's first word; its key number.)
@@ -357,8 +347,8 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
   };
   rebuild(first);
   // (For the checks' pictures, tools/shelfMotionShots.mjs: each stand's moments, read only.)
-  (window as unknown as { __shelf?: unknown }).__shelf = { moments: () => slots.map(s => ({ id: s.id, isGun: s.isGun, flight: s.m.flight, isOn: s.m.wasOn, low: s.m.low, firedAt: s.m.firedAt, readyAt: s.m.readyAt, now: performance.now() / 1000, spins: s.parts.spin.length, stores: s.stores.length, storesShown: s.stores.filter(o => o.visible).length, fillStep: s.fillStep })), draws: () => ({ ...SHELF_DRAWS }), timeDraws: (n: number) => timeDraws(model, n) };
-  let shown = '', shownFills = '';
+  (window as unknown as { __shelf?: unknown }).__shelf = { moments: () => slots.map(s => ({ id: s.id, isGun: s.isGun, flight: s.m.flight, isOn: s.m.wasOn, low: s.m.low, firedAt: s.m.firedAt, readyAt: s.m.readyAt, now: performance.now() / 1000, spins: s.parts.spin.length, stores: s.stores.length, storesShown: s.stores.filter(o => o.visible).length, flapKey: s.flapKey })), draws: () => ({ ...SHELF_DRAWS }), timeDraws: (n: number) => timeDraws(model, n) };
+  let shown = '';
   // (The measures' switch changes what the shelf is drawn with: drawn again at once, cpuCut.ts.)
   followCpuCut(() => { isStale = true; });
   return {
@@ -366,24 +356,21 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
     attach(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }) { camera = overlay.camera; if (!model.group.parent) overlay.scene.add(model.group); placedW = 0; },
     rebuild,
     /** Each stand's look for this frame, and the money's and the stars' ends, from the panels' model: no words. */
-    update(views: readonly AssetView[], purse: { money: number; stars: readonly StarView[]; shop: readonly StoreView[]; turnarounds?: readonly (RearmView | undefined)[]; stands?: number }) {
+    update(views: readonly AssetView[], purse: { money: number; stars: readonly StarView[]; shop: readonly StoreView[]; turnarounds?: readonly (RearmView | undefined)[]; cooldowns?: readonly (CooldownView | undefined)[]; stands?: number }) {
       const now = performance.now() / 1000;
       // (The rules' stands, the shelf's at most: a bay past them closed, no recess, no store.)
       open = Math.min(stands.length, purse.stands ?? stands.length);
       // (A card's print, the money's, a star's or a tag's, lands a moment after its change: the whole shelf drawn then.)
-      let key = `${LABEL_PRINTS.count}|`, fills = '', isMoving = model.ends.money.show(purse.money, now);
+      let key = `${LABEL_PRINTS.count}|`, isMoving = model.ends.money.show(purse.money, now);
       isMoving = model.ends.stars.show(purse.stars, now) || isMoving;
-      slots.forEach((s, k) => { isMoving = show(s, stands[k]!, k, views[k], purse.turnarounds?.[k], k < open, now) || isMoving; key += `${s.ringKey}|`; fills += `${s.fillStep}|`; });
+      slots.forEach((s, k) => { isMoving = show(s, stands[k]!, k, views[k], purse.turnarounds?.[k], purse.cooldowns?.[k], k < open, now) || isMoving; key += `${s.ringKey}|`; });
       // Away while the HUD is away (the dive not landed): the shelf below the screen's edge, rising as it lands.
       const was = away;
       away = Math.min(1, Math.max(0, away + (isHudAway() ? 0.05 : -0.05)));
       if (camera && (innerWidth !== placedW || innerHeight !== placedH || away !== was)) { placedW = innerWidth; placedH = innerHeight; place(); const drop = away * away * (rect.h + SHELF_PLACE.bottom + 4); placeCard(drop);
         // (The edge chips stand on the shelf, never on its labels: edgeChip.ts.)
         setFloor('shelf', { left: rect.left, top: rect.top + drop, right: rect.left + rect.w, bottom: innerHeight }); }
-      const draw = shelfDrawOf({ isStale, isMoving, isHeld: isShelfDrawnAlways(), isFxShown: isFxShownOf(slots), key, shown, fills, shownFills });
-      if (draw === 'full') { shown = key; isStale = false; drawShelf(model); }
-      if (draw === 'rings') drawShelfRings(model);
-      shownFills = fills;
+      if (shelfDrawOf({ isStale, isMoving, isHeld: isShelfDrawnAlways(), key, shown }) === 'full') { shown = key; isStale = false; drawShelf(model); }
       if (camera) store.update(purse.shop, assets.length < open, { ...rect, drop: away * away * (rect.h + SHELF_PLACE.bottom + 4), put });
     },
     /** Takes it out of the overlay and empties the host (the model stays for the page's next battle). */
