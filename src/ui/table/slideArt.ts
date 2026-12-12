@@ -284,7 +284,7 @@ export function paintYearSlide(at: readonly [number, number], width: number, nam
 
 /** A name on the shut case's lid from a slide (the game's title on the year's, a chapter's on its own): its text, its middle (u v on the slide) and the width it may take (a share of
  * the slide). */
-export interface SlideName { text: string; at: readonly [number, number]; width: number }
+interface SlideName { text: string; at: readonly [number, number]; width: number }
 
 /** A chapter's name slide (a map's switch, on the shut case): the sheet and the name as the year's slide writes the
  * game's title (paintName), nothing else. */
