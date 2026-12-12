@@ -5,7 +5,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { FIGURE, graphicsSlide, hitAt, RESULT_REVEAL, revealAt, widthOf, pauseSlide, resultSlide, scaleBox, scaleOf, scaleU, scaleValue, VOLUME_STEPS, type Box, type Slide } from '../src/ui/board/boardLayout';
+import { FIGURE, graphicsSlide, hitAt, mapsSlide, mapWordOf, RESULT_REVEAL, revealAt, widthOf, pauseSlide, resultSlide, scaleBox, scaleOf, scaleU, scaleValue, VOLUME_STEPS, type Box, type Slide } from '../src/ui/board/boardLayout';
 import { boardBounds, boardOfSlide, boardPose, KEYSTONE, PICTURE, slideOfBoard } from '../src/ui/board/boardPose';
 import { presetOf, SETTINGS } from '../src/render/core/graphicsSettings';
 import { resultKeys } from '../src/ui/board/boardKeys';
@@ -215,5 +215,25 @@ describe('the result\'s keys', () => {
     const keys = resultKeys({ isShown: () => true, has: id => id !== 'next', press: id => pressed.push(id) });
     expect(keys.down!(key('KeyN'))).toBe(false);
     expect(pressed).toEqual([]);
+  });
+});
+
+describe('the map\'s menu on the wall', () => {
+  const lines = [{ id: 'geisa', name: 'Geisa', year: 1985, isOpen: true, isHere: true }, { id: 'luebeck', name: 'Lübeck Bay', year: 1985, isOpen: true, isHere: false }, { id: 'harz', name: 'The Harz', year: null, isOpen: false, isHere: false }];
+  it('a typed word for each open chapter, the one in the case ringed and last in the keys\' order', () => {
+    const s = mapsSlide(lines), words = s.items.flatMap(it => (it.kind === 'word' ? [it] : []));
+    expect(words.map(w => [w.id, w.text, !!w.ring])).toEqual([[mapWordOf('geisa'), 'GEISA', true], [mapWordOf('luebeck'), 'LÜBECK BAY', false]]);
+    expect(s.controls).toEqual([mapWordOf('luebeck'), mapWordOf('geisa')]);
+  });
+  it('a chapter not yet open typed and struck through, taking no press; a year only where given', () => {
+    const s = mapsSlide(lines);
+    expect(s.items.some(it => it.kind === 'text' && it.text === 'THE HARZ')).toBe(true);
+    expect(s.items.filter(it => it.kind === 'rule')).toHaveLength(1);
+    expect(s.items.filter(it => it.kind === 'text' && it.text === '1985')).toHaveLength(2);
+  });
+  it('rings the chosen chapter while its map loads', () => {
+    const words = mapsSlide(lines, 'luebeck').items.flatMap(it => (it.kind === 'word' ? [it] : []));
+    expect(words.find(w => w.id === mapWordOf('luebeck'))!.ring).toBe(true);
+    expect(words.find(w => w.id === mapWordOf('geisa'))!.ring).toBe(false);
   });
 });

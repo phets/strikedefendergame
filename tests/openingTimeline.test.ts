@@ -8,11 +8,14 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { BEATS, CLOSING_S, fillOrderOf, OPENED, openingAt, SWITCH, SWITCH_LOAD_AT, switchAt, TITLE_AT, TRACE_S, type OpeningInput } from '../src/ui/table/openingTimeline';
+import { BEATS, CLOSING_S, fillOrderOf, OPENED, openingAt, SWITCH, switchAt, TITLE_AT, TRACE_S, type OpeningInput } from '../src/ui/table/openingTimeline';
 
 const at = (o: Partial<OpeningInput> & { t: number }) => openingAt({ share: 0, doneAt: null, skippedAt: null, ...o });
 
 describe('the opening', () => {
+  it('opens on the wall\'s screen, and stays up there until the title is full and the loading done', () => {
+    for (const t of [0, 2, 5, 7, 30]) expect(at({ t, share: 0.5 }).wall).toBe(1);
+  });
   it('starts on the bare light: no slide, no case', () => {
     const s = at({ t: 0 });
     expect([s.logo, s.year, s.isTitle]).toEqual([0, 0, false]);
@@ -65,13 +68,19 @@ describe('the opening', () => {
     const s = at({ t: 90, share: 0.99 });
     expect([s.latches, s.lid, s.camera, s.done]).toEqual([0, 0, 0, false]);
   });
-  it('once done: the slide off, the latches, the lid, the camera, about 3 s in all', () => {
+  it('once done: the slide off, the camera down from the wall, the latches, the lid, the camera\'s ease, about 3 s in all', () => {
     const doneAt = 20, from = Math.max(doneAt, TITLE_AT + TRACE_S) + BEATS.fullHoldS, go = (dt: number) => at({ t: from + dt, share: 1, doneAt });
+    const down = BEATS.slideOffS + BEATS.wallS;
     expect(go(-0.01).year).toBeCloseTo(1, 1);
+    expect(go(-0.01).wall).toBe(1);
     expect(go(BEATS.slideOffS).year).toBeCloseTo(0, 9);
-    expect(go(BEATS.slideOffS + BEATS.latchesS).latches).toBeCloseTo(1, 9);
-    expect(go(BEATS.slideOffS + BEATS.latchesS).lid).toBeCloseTo(0, 9);
-    expect(go(BEATS.slideOffS + BEATS.latchesS + BEATS.lidS).lid).toBeCloseTo(1, 9);
+    expect(go(BEATS.slideOffS).wall).toBeCloseTo(1, 9);
+    expect(go(BEATS.slideOffS + BEATS.wallS / 2).wall).toBeCloseTo(0.5, 9);
+    expect(go(down).wall).toBeCloseTo(0, 9);
+    expect(go(down).latches).toBeCloseTo(0, 9);
+    expect(go(down + BEATS.latchesS).latches).toBeCloseTo(1, 9);
+    expect(go(down + BEATS.latchesS).lid).toBeCloseTo(0, 9);
+    expect(go(down + BEATS.latchesS + BEATS.lidS).lid).toBeCloseTo(1, 9);
     expect(CLOSING_S).toBeGreaterThan(2.5);
     expect(CLOSING_S).toBeLessThan(3.5);
     expect(go(CLOSING_S - 0.05).done).toBe(false);
@@ -89,28 +98,20 @@ describe('the opening', () => {
   });
 });
 
-describe('a map\'s switch', () => {
-  const shutAt = SWITCH.slideS + SWITCH.lidS, swapAt = shutAt + SWITCH.holdS + SWITCH.nameS;
-  it('pulls the mission slide off, then shuts the lid as the camera goes back to the title\'s, the old name pushed on', () => {
-    expect(switchAt(0, null)).toMatchObject({ missions: 1, lid: 1, camera: 1, name: 0, isShut: false });
+describe('a map\'s switch from the wall\'s menu', () => {
+  it('pulls the mission slide off the map, then loads, the camera still up at the wall', () => {
+    expect(switchAt(0, null)).toMatchObject({ missions: 1, isLoading: false, isDown: false, done: false });
+    expect(switchAt(SWITCH.slideS, null)).toMatchObject({ isLoading: true, isDown: false });
     expect(switchAt(SWITCH.slideS, null).missions).toBeCloseTo(0, 12);
-    expect(switchAt(SWITCH.slideS + SWITCH.lidS / 2, null).lid).toBeCloseTo(0.5, 9);
-    expect(switchAt(SWITCH.slideS + SWITCH.lidS / 2, null).camera).toBeCloseTo(0.5, 9);
-    expect(switchAt(shutAt, null)).toMatchObject({ lid: 0, camera: 0, name: 1, isNew: false, isShut: false });
+    expect(switchAt(60, null)).toMatchObject({ missions: 0, isLoading: true, isDown: false, done: false });
   });
-  it('shut: the old name pulled off, the new one written while none is on, pushed on, then the load', () => {
-    expect(switchAt(swapAt - 1e-6, null).name).toBeCloseTo(0, 5);
-    expect(switchAt(swapAt, null)).toMatchObject({ name: 0, isNew: true, swap: true, isShut: false });
-    expect(switchAt(SWITCH_LOAD_AT, null)).toMatchObject({ name: 1, isNew: true, swap: false, isShut: true });
-    expect(switchAt(60, null)).toMatchObject({ lid: 0, name: 1, isShut: true, done: false });
-  });
-  it('once loaded: the name pulled off, the lid opened as the camera comes back, the mission slide pushed on', () => {
-    const doneAt = 9, from = doneAt + SWITCH.holdS;
-    expect(switchAt(from + SWITCH.nameS, doneAt)).toMatchObject({ name: 0, lid: 0 });
-    expect(switchAt(from + SWITCH.nameS + SWITCH.lidS / 2, doneAt).lid).toBeCloseTo(0.5, 9);
-    expect(switchAt(from + SWITCH.nameS + SWITCH.lidS, doneAt)).toMatchObject({ lid: 1, camera: 1, missions: 0 });
-    expect(switchAt(from + SWITCH.nameS + SWITCH.lidS + SWITCH.slideS, doneAt)).toMatchObject({ lid: 1, missions: 1, done: true });
-    // (Loaded before the new name was even on: the case stays shut until it is.)
-    expect(switchAt(SWITCH_LOAD_AT, 0.1)).toMatchObject({ lid: 0, name: 1 });
+  it('once loaded: the camera down from the wall, then the new map\'s mission slide on', () => {
+    const doneAt = 3, from = doneAt + SWITCH.holdS;
+    expect(switchAt(from - 1e-6, doneAt)).toMatchObject({ isDown: false });
+    expect(switchAt(from, doneAt)).toMatchObject({ isDown: true, missions: 0, done: false });
+    expect(switchAt(from + SWITCH.wallS + SWITCH.missionsS / 2, doneAt).missions).toBeCloseTo(0.5, 9);
+    expect(switchAt(from + SWITCH.wallS + SWITCH.missionsS, doneAt)).toMatchObject({ missions: 1, done: true });
+    // (Loaded before the old slide was even off: the camera stays up until it is.)
+    expect(switchAt(SWITCH.slideS, 0.1)).toMatchObject({ isDown: false });
   });
 });

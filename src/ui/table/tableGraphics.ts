@@ -11,10 +11,9 @@
  *
  * @module
  */
-import { mountBoard, mountBoardGraphics } from '../board/boardPanels';
+import { mountBoardGraphics } from '../board/boardPanels';
 import type { Whiteboard } from '../board/whiteboard';
 import type { GraphicsActions } from '../board/boardKeys';
-import type * as THREE from 'three/webgpu';
 import { mountStatsOverlay } from '../statsOverlay';
 import { loadGraphics, saveGraphics, type Graphics } from '../../render/core/graphicsSettings';
 import type { Rung } from '../../render/core/quality';
@@ -31,19 +30,19 @@ interface TableGraphicsHost {
   paceMs(): number;
   /** The last frame's draw calls and triangles. */
   counts(): { draws: number; triangles: number };
-  /** The room's scene and camera (the screen on the wall behind the table the panel is projected on), once the room is
+  /** The screen on the wall behind the table the panel is projected on (the room's, tableFrames.ts), once the room is
    * built. */
-  view?(): { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null;
+  board?(): Whiteboard | null;
 }
 
 /** The table's panel and overlay: `on` when the table starts drawing (returns the settings kept, which it draws with),
  * `off` when it stops; `begin` and `end` round each table frame. */
-interface TableGraphics { on(): Rung; off(): void; begin(): void; end(): void; lift(): number }
+interface TableGraphics { on(): Rung; off(): void; begin(): void; end(): void }
 
 /** The panel and overlay for the table described by `host`, off until `on`. */
 export function createTableGraphics(host: TableGraphicsHost): TableGraphics {
   const stats = mountStatsOverlay(document.body);
-  let chosen: Graphics = loadGraphics(), scope: AbortController | null = null, board: Whiteboard | null = null;
+  let chosen: Graphics = loadGraphics(), scope: AbortController | null = null;
   const keep = (next: Graphics) => { chosen = next; saveGraphics(chosen); };
   return {
     on() {
@@ -63,14 +62,13 @@ export function createTableGraphics(host: TableGraphicsHost): TableGraphics {
         release: () => {},
       };
       // (The panel a slide on the screen on the wall behind the table, the camera rising to it.)
-      const view = host.view?.() ?? null;
-      if (view) { board = mountBoard(view, document.body, scope.signal, { attach: true }); mountBoardGraphics(actions, board, () => false, scope.signal); }
+      const board = host.board?.() ?? null;
+      if (board) mountBoardGraphics(actions, board, () => board.kind === 'maps', scope.signal);
       else console.error('the table has no room yet to hang the graphics panel\'s screen in');
       return chosen.rung;
     },
-    off() { scope?.abort(); scope = null; board = null; stats.show(false); },
-    begin: () => { stats.begin(); board?.tick(); },
-    lift: () => board?.lift ?? 0,
+    off() { scope?.abort(); scope = null; stats.show(false); },
+    begin: () => stats.begin(),
     end() { stats.sample({ ...host.counts(), gpuMs: null }); stats.end(); },
   };
 }

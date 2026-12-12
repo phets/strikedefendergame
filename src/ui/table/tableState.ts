@@ -6,6 +6,7 @@
  *
  * @module
  */
+import type { Whiteboard } from '../board/whiteboard';
 import type { ChapterModel } from '../../game/outerModel';
 import type { TableControls } from '../../game/stage';
 import type { Balance } from '../../rules/spec';
@@ -98,4 +99,7 @@ export interface TableParts {
   input: ReturnType<typeof createTableInput>;
   frames: ReturnType<typeof createTableFrames>;
   trips: ReturnType<typeof createTableTrips>;
+  /** The screen on the wall behind the table (src/ui/board): the opening's slides, the map's menu, the graphics panel;
+   * made with the room's first frame, taken away with the table (null: none now). */
+  wall: Whiteboard | null;
 }

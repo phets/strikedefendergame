@@ -26,10 +26,10 @@ let live: Whiteboard | null = null, resultPress: ((id: string) => void) | null =
 /** The board on `overlay` (the battle view's overlay, or the table room's scene and camera, `mount`), its presses over
  * `host`, taken away when `signal` aborts. */
 export function mountBoard(overlay: Parameters<typeof createWhiteboard>[0], host: HTMLElement, signal: AbortSignal, mount: BoardMount = {}): Whiteboard {
-  const board = createWhiteboard(overlay, host, mount);
-  live = board;
+  const board = createWhiteboard(overlay, host, mount), isResults = mount.forResult !== false;
+  if (isResults) live = board;
   // (The result's keys, the battle's only: Enter again, M the map, N the next mission, while its slide is on.)
-  if (!mount.attach) bindKeys('result', resultKeys({ isShown: () => board.kind === 'result' && board.isLive, has: id => !!board.boxOf(id), press: id => resultPress?.(id) }), signal);
+  if (isResults && !mount.attach) bindKeys('result', resultKeys({ isShown: () => board.kind === 'result' && board.isLive, has: id => !!board.boxOf(id), press: id => resultPress?.(id) }), signal);
   // (The slides' face loaded first: no slide is painted, nor any mark painted ahead, before it is in.)
   void slideFaceIn(specialElite).catch(e => console.error(e));
   // (A result's words and marks painted ahead too: its figures and labels are the mission's, painted at its end.)

@@ -24,7 +24,7 @@ import { fakePage, type FakeKey } from './support/keyPage';
 /** A screen's state for a row: what is open or under way. */
 interface State {
   drag?: boolean; store?: boolean; emptyStand?: boolean; graphics?: boolean; pause?: boolean; focus?: number;
-  picked?: string | null; busy?: boolean; hidden?: boolean;
+  picked?: string | null; busy?: boolean; hidden?: boolean; menu?: boolean;
 }
 
 /** The listeners of `screen` in their old set-up order, each noting what it does in `log`. */
@@ -41,7 +41,7 @@ function listenersOf(screen: 'battle' | 'table' | 'chapter', st: State, log: str
   if (screen === 'chapter') return [...page, ['chapter', chapterKeys({ isShown: () => !st.hidden, missions: () => missions, play: id => log.push(`chapter:play ${id}`) })]];
   if (screen === 'table') {
     return [...page, graphics, ['table', tableKeys({
-      isLive: () => !st.busy, missions: () => missions, pick: id => log.push(`table:pick ${id}`),
+      isLive: () => !st.busy, missions: () => missions, pick: id => log.push(`table:pick ${id}`), menu: () => log.push('table:menu'), isMenuUp: () => !!st.menu,
     })]];
   }
   const held = new Set<string>(), hold = held.add.bind(held), drop = held.delete.bind(held);
@@ -129,7 +129,9 @@ const ROWS: Row[] = [
   ['battle', {}, 'KeyP', [], false, { inTable: true }],
   ['battle', {}, 'KeyM', ['audio:muted 0.5'], false, { inTable: true }],
   // The chapter table.
-  ['table', {}, 'Escape', []],
+  ['table', {}, 'Escape', ['table:menu'], true],
+  ['table', { menu: true }, 'Escape', ['table:menu'], true],
+  ['table', { menu: true }, 'Digit2', ['audio:latch card']],
   ['table', { graphics: true }, 'Escape', ['graphics:close'], true],
   ['table', { busy: true }, 'Escape', []],
   ['table', {}, 'Escape', [], false, { altKey: true }],

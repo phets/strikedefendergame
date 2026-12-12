@@ -161,6 +161,32 @@ has a visible edge like the slides in the intro." Behind a switch to compare: `?
   three spots over the dark woods, A deep in them, B a block, C their edge: the preview, the gun held and the HOG held,
   each whole with 1:1 and 3x crops).
 
+## Current state (2026-12-12): the opening and the map's choice on the wall
+
+The owner (end of the lead's `art-direction/panels-whiteboard.md`): "Open on the wall" and "Map choice will be
+controlled from a menu on the wall"; the case's lid carries no projected name any more.
+
+- **One screen for the case room** (`tableFrames.ts wallOf`, `TableParts.wall`): the wall and its screen (src/ui/board,
+  as the panels') fixed to the table's camera, filling the view (`fill`), made with the room's first frame and taken
+  away with the table (`panelOff`); the opening, the map's menu and the G panel share it, one at a time. The camera
+  tilts up to it as far as it has risen (`TABLE_RISE`).
+- **The opening on the wall** (`tableOpening.ts showWall`, `openingTimeline.ts` `wall`): its clock drives the screen
+  (`Whiteboard.drive`: up from the first frame, the slide's push and turn from the timeline's): FEZ GAMES, then POINT
+  ALPHA over 1985 (`wallSlides.ts`: the case's slide art laid onto the screen's 4 by 3 slide; 1985's outline and fill a
+  layer of their own, `Whiteboard.year`, traced and filled by the shader as the loading goes, no repaint). The case drops
+  onto the table under it, out of view. Once full: the slide off, the camera down from the wall to the case (0.8 s), the
+  latches, the lid, the camera's ease to the chooser (the closing about 3.3 s).
+- **No name on the lid:** the room's projector carries only the mission slide (room.ts `stand`); the lid's year, title
+  and chapter-name slides are gone (`paintNameSlide`, `nameSlide`, `showName`).
+- **The map's menu** (`tableOpening.ts menu`, `boardLayout.ts mapsSlide`): Escape in the case room puts it up (again,
+  or a press on the chapter in the case, takes it away). Each chapter a typed word, its year beside it; the one in the
+  case ringed; one not yet open typed and struck through, taking no press. A chapter chosen (`switchAt`): the mission
+  slide off the map, the new map loaded into the open case with the camera up at the wall (`reload`), then the camera
+  down and the new map's slide on. The checks' `__table.switchMap(id)` makes the same choice.
+- **Shots:** `node tools/wallIntroShots.mjs <out>` (the opening held at its beats as a strip, the menu, a hover, a switch
+  as a strip; the live opening's worst frame gaps).
+- **Not done:** the opening's sounds are as they were (the case's drop is heard while the camera is up at the wall).
+
 ## Current state (2026-12-12): the panels on the screen on the wall behind the table (landed as the default)
 
 The owner's design (the lead's notes, `art-direction/panels-whiteboard.md`), landed as the default ("Land as default"):

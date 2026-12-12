@@ -20,6 +20,8 @@ import { ASPECT, FIGURE, SLIDE_FACE, scaleU, type Box, type Ink, type Item, type
 /** The slide's texels high (and ASPECT times as many across). */
 const SLIDE_H = 1536;
 const SLIDE_W = Math.round(SLIDE_H * ASPECT);
+/** The slide's size, texels (a picture painted for the screen is this size). */
+export const SLIDE_SIZE = { w: SLIDE_W, h: SLIDE_H } as const;
 
 
 /** The felt tips' light let through (RGB 0-255): STABILO OHPen black; the red and ours the battle's friendly blue
