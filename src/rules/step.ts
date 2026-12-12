@@ -96,21 +96,23 @@ function runFlood(s: Battle, b: Balance): void {
 }
 
 /** The enemy inside the positions: each vehicle counted in the one its road leads to, each position's hold worn down
- * by those inside it; `inside` the count over all of them, `hold` the main one's. */
+ * by those inside it; `inside` the count over all of them, `hold` the main one's. On a front only the line wears it:
+ * the enemy's line tanks on a stretch pushed back onto our edge (src/rules/front.ts frontInside); no vehicle counts by
+ * where it stands, so the position is no place on the table there, only the loss counter (the owner, 2026-12-11). */
 function wearHolds(s: Battle, b: Balance): void {
   const ps = positionsOf(b);
   let inside = 0;
   const lost = isLost(s);
   for (let k = 0; k < ps.length; k++) {
     const pos = ps[k]!;
-    let here = 0;
-    for (const v of s.vehicles) {
+    // (On a front, the enemy's line tanks on a stretch pushed back onto our edge wear the main position, and nothing
+    // else does: src/rules/front.ts.)
+    let here = !k && s.front ? frontInside(s) : 0;
+    if (!s.front) for (const v of s.vehicles) {
       if (v.hp <= 0 || v.along < 0 || v.at || (s.routes[v.route]!.to ?? 0) !== k) continue;
       const p = vehiclePlace(s, v);
       if (Math.hypot(p.x - pos.x, p.y - pos.y) <= pos.radius) here++;
     }
-    // (The enemy's line tanks on a stretch pushed back onto our edge wear the main position: src/rules/front.ts.)
-    if (!k && s.front) here += frontInside(s);
     inside += here;
     s.insides[k] = here;
     if (!lost) s.holds[k] = Math.max(0, (s.holds[k] ?? pos.hold) - here * pos.drain * STEP);

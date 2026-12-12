@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { CHAPTERS, OUTER } from '../src/missions';
+import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
 import type { Balance } from '../src/rules/spec';
 import { chapterOf, isSamePlace, placeOf, positionsOn } from '../src/game/places';
 
@@ -32,10 +32,15 @@ describe('isSamePlace', () => {
 });
 
 describe('positionsOn', () => {
-  it('lists the positions on the first mission\'s place, each place once, the main one p0', () => {
-    const place = placeOf(CHAPTERS[0]!.missions[0]!), positions = positionsOn(place, table, progress);
+  it('lists the positions on the first wave mission’s place, each place once, the main one p0', () => {
+    const id = CHAPTERS.flatMap(c => c.missions).find(q => !MISSIONS[q]!.front)!, positions = positionsOn(placeOf(id), table, progress);
     expect(positions.length).toBeGreaterThan(0);
     expect(new Set(positions.map(q => `${q.x},${q.y}`)).size).toBe(positions.length);
     expect(positions[0]!.id).toBe('p0');
+  });
+
+  it('lists none of a front mission’s: its position is drawn nowhere (the owner, 2026-12-11)', () => {
+    const geisa = CHAPTERS.find(c => c.missions.every(q => MISSIONS[q]!.front))!;
+    expect(positionsOn(placeOf(geisa.missions[0]!), table, progress)).toEqual([]);
   });
 });
