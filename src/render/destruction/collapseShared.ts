@@ -24,7 +24,7 @@ export const OFF = new Set((new URLSearchParams(globalThis.location?.search ?? '
  * its half reach, m). */
 export interface Piece { clip: BoneClip; duration: number; x: number; y: number; z: number; r: number; /** Its fall's start after the building's, s, and the time last posed (-1: never). */ delay: number; shown: number;
   /** Its bake's root (its skinned meshes), and whether it has settled into still meshes (settle.ts). */ root?: THREE.Object3D; isSettled?: boolean;
-  /** A staged bake's stages before the collapse (stagedFalls.ts), and the clip and time last posed. */ stages?: { damaged: BoneClip; burning: BoneClip; posed: string };
+  /** A staged bake's stages before the collapse (stagedFalls.ts), and the clip and time (ms) last posed. */ stages?: { damaged: BoneClip; burning: BoneClip; posed: string; posedMs: number };
   /** A staged bake's fire points (fire_0 the blown wall, fire_1 the crumbling gable, fire_2 the roof's hole). */ fires?: THREE.Object3D[] }
 /** A building down: its pieces' group, its pieces (or its burst, blown apart), when it fell (game time, s) and the time
  * last drawn. */
