@@ -278,33 +278,41 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     feed pushing stretches while one is open; the straightening never waits for a holding neighbour; a holding
     stretch is never a counter column's shoulder.
   - Missions: BORDER `{ hold: "border" }` (its strip 100 m further back and 120 m across, so Point Alpha's stretch
-    has room), ULSTER by its acts (below), SOUTH BRIDGE push 0-2 and hold 3-4, EAST QUARTER `push`, front-hold
+    has room), ULSTER push 0-3 and hold the border on 4 (below), SOUTH BRIDGE push 0-2 and hold 3-4, EAST QUARTER `push`, front-hold
     `{ hold: "start" }`. Test: `tests/frontObjective.test.ts`.
-- **ULSTER in three phases** (the owner's map and words, 2026-12-11; `src/missions/geisa/m2.json`): the area north of
-  the L1026 and Geisa's northern edge, from the border to the Ulster. One strip of four stretches of 250 m, its axis 6
-  degrees north of east along the L1026 (stretch 3 the road's and the northern road's), and three acts:
-  - **A** the road stretch pushes to Geisa's entry (`until: { line: 1390, of: 1 }`), the north holds 150 m on;
-  - **B** the north pushes to its banks, the road holds its foothold at 1,400 (`until: { line: 2200, of: 3 }`);
-  - **C** the road stretch pushes along the northern road, over the Ulster and past the B278 (2,700), the rest
-    hold on their banks; won by C's advance. Red's columns: A and B out of Geisa (the entry, the town bridge), C down
-    the east bank and by the east road; C has its own platoons (every 45 s).
-  - **Each act may name its own objective** (`acts[k].objective`; its own hold lines and held cells, read once; the
-    win reads the last act's). `FrontState.begun` records when each later act began: the radio's hook for a phase.
+- **ULSTER, one whole push** (the owner's drawing and answers, 2026-12-12; `src/missions/geisa/m2.json`; it replaces
+  the three acts of 2026-12-11): take everything north of the L1026 from the border to the Ulster, Geisa's west edge
+  (the first streets of the west quarter) and a bridgehead over the Ulster on the northern road; south of the L1026
+  our line holds the border all mission. No acts and no `counter`: everything at once, the crossing whenever the line
+  reaches it.
+  - **The strip:** five stretches of 250 m, its axis 6 degrees north of east, bent (`front.bend`) so our edge follows
+    the border about 300 m behind it; every line starts on the border hold (`at` 246, 210, 193, 250, 245: 40 m back,
+    where mission 1 leaves it). Stretches 0-2 the north (Point Alpha's push) to the Ulster's bank; stretch 3 the L1026,
+    Geisa's north edge, the made crossing and the northern road past the B278 (its far edge about x 1490); stretch 4
+    south of the road holds the border.
+  - **A far edge one a stretch** (`front.edge: ["river", "river", "river", "strip", "river"]`,
+    `frontRiver.ts isRiverEdge`): the river stretches stop on their banks and are never widened by the bridgehead
+    beside them; the `strip` stretch crosses by its bridge. Won with all four pushing stretches at their edges.
+  - **A push flows past its flank guard's enemy:** a pushing stretch with no enemy on it is no longer held level with
+    the enemy of a holding neighbour (`front.ts besideOf`, as `ahead` already ignored a holding neighbour), or the
+    L1026's push stalled beside the border's red line. Test: `tests/frontObjective.test.ts`.
+  - **Red, one column every 30 s** (no reserve), each named to its sector (`stretches`): out of Geisa toward the L1026
+    (east road, town bridge, Geisa's entry: stretches 2-3); across the Ulster in the north (entry (1096, -2666) on
+    the west bank just past the B278's north bridge, 165 m off the table, down the tracks r15413 and r15406 to the
+    positions `ne-fields` and `ne-town`: stretches 0-1 and 1-2); west along the track south of the L1026 (position
+    `sw`, (-294, -4186): stretch 4, the border). Two ZSUs among the first 20 columns. Our platoons two every 45 s.
   - **A crossing made for the game** (`front.crossings`, lines bank to bank): the front's ground takes it as a bridge;
-    the picture lays the pontoon bridge on it (its bays now also on a river, not only a lake). The northern road (the
-    track along Geisa's north edge to (871, -3670), and on the east bank r16190/r16191/r16207 to the B278) has no
-    bridge in the area's data: ULSTER's crossing is at (834, -3790)-(900, -3834), the town's north-east corner, on
-    open water (elsewhere there the river runs under trees).
-  - Rules stand-in (seeds 41-45): two kills every 20 s won at 11:09-13:17 (A ends 3:54-5:37, B 7:23-9:06); one
-    every 20 s 16:02-20:55 or unfinished in 22; left alone lost at 4:25-5:53.
-  - SOUTH BRIDGE starts where it leaves us: its strip from y -3580, our line on the L1026 and Geisa's north edge
-    (`at` 150-320), its flag (678, -3669); move max 2.6, free 5 for the extra 500 m (two every 20 s won 9:13-9:52,
-    left alone lost 2:52-4:37).
+    the picture lays the pontoon bridge on it. ULSTER's crossing is at (834, -3790)-(900, -3834), the town's
+    north-east corner, on open water.
+  - Rules stand-in (seeds 41-45): two kills every 20 s won 8:48-12:17; one every 20 s won 11:18-15:02 on four seeds,
+    lost once at 10:26; left alone lost 3:51-13:24.
+  - SOUTH BRIDGE starts where it leaves us: its strip from y -3580, our line on stretch 3's south edge, the L1026 and
+    the first streets of the west quarter (`at` 283-384), its flag (678, -3669).
 - **The chapter's missions chain on the ground** (2026-12-11): each starts where the one before leaves our line.
   - SOUTH BRIDGE's win leaves an L: stretches 0-2 (x 50-770) on the Ulster at the south bridge and Geisa's southern
     end (y about -5300 to -5380), 3-4 still on the L1026 west of the town. With ULSTER's win, all the west bank is ours.
   - EAST QUARTER starts there: stretches 1-6 on the west bank as before, stretch 0 on ULSTER's bridgehead east of the
-    B278 (`at` 1090, x 1490; mission 2's stretch 3 at 2,700 is the same place). Its `front.crossings` lays ULSTER's
+    B278 (`at` 1090, x 1490; mission 2's stretch 3 ends there, its line slanted along the B278 within 140 m). Its `front.crossings` lays ULSTER's
     made crossing again, so stretch 1 is bridged by it (three ways over: the crossing, the town bridge, the south
     bridge). The counter-attack's act begins at `across: 3` (the bridgehead counts from the start, so 1 or 2 began it
     within the first minute or two). The counter column's first shoulder is the bridgehead's: left unanswered it cuts
