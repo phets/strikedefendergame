@@ -37,7 +37,7 @@ const CONSOLE_MARKS: MarkStyle = {
   casing: 1.5, casingAlpha: 0.6, glow: 2.6, appearMs: 180,
   face: 'Kit Mono, Share Tech Mono, Consolas, Lucida Console, ui-monospace, monospace', digits: 'Kit Segments, Kit Mono, Consolas, monospace', weight: 'bold', cap: 'round', plate: '4,14,8',
   position: { shape: 'reticle', overWorld: true, calm: OURS, pressed: AMBER, lost: RED, rim: OURS, arc: OURS_CORE, post: OURS, flag: OURS, rimWidth: 1.5, arcWidth: 3, ticks: 36, fill: 0.06, rimAlpha: 0.75, rimDim: 0.35, innerAlpha: 0.45, under: 0.4 },
-  call: { shape: 'lane', rgb: AIM, core: AIM, idle: AIM_IDLE, chipIdle: AIM_IDLE, wait: AMBER, aim: 1.8, aimDense: 1.2, edge: 2.4, line: 3, ring: 2.2, fill: 0.22, fillDense: 0.12, area: 0.06, hatch: 6, ticks: 50, pending: 0.85, preview: 0.85, previewRgb: '58,62,58', launch: AIM },
+  call: { shape: 'lane', rgb: AIM, core: AIM, idle: AIM_IDLE, chipIdle: AIM_IDLE, wait: AMBER, aim: 1.8, aimDense: 1.2, edge: 2.4, line: 3, ring: 2.2, fill: 0.22, fillDense: 0.12, area: 0.06, hatch: 6, ticks: 50, pending: 0.85, preview: 0.85, previewRgb: AIM_BLACK ? AIM_BLACK_INK : '58,62,58', launch: AIM },
   count: { shape: 'window', rgb: AMBER, core: AMBER_CORE, size: 30, tag: 14, format: 'seconds' },
   pass: { rgb: OURS, width: 1.6, dash: '3 7', chevrons: true, hot: RED, hotWidth: 5, link: RED, loss: RED_CORE, lossEdge: RED },
   warn: { shape: 'hazard', rgb: AMBER, ink: AMBER_CORE, edge: AMBER, width: 2.6 },

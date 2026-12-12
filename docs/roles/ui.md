@@ -57,8 +57,29 @@ has a visible edge like the slides in the intro." Behind a switch to compare: `?
   show at play distance); its cut is a thin dark line, its red a little out and its blue a little in (the intro's
   slides' fringes). No texture: the samplers are unchanged. The binning reaches `FILM.reachPx` further for a film
   shape. A large film shape (the hovering reach's disc) is a large piece of film.
-- **Shots:** `node tools/aimShots.mjs <out> [query]` (geisa-south from the case, the LIGHT battery's aim and the HOG's
-  strafe held over the lead column, 2x crops; the frame gaps with the strafe held).
+- **The cut over the woods (the art director's check, 2026-12-12: it stepped and notched at the crowns' outlines):**
+  four causes, all fixed in markNode.ts. (1) A film shape faint under a crown (a thrown stroke, the lane's edge) gave
+  no cutout there, so the cut fell back to the fill's: film shapes are drawn whole now (`shown` 1: the film and its ink
+  lie over the table, trees or none). (2) The ground's point under a pixel took two plain steps down its ray from the
+  depth's point: from a crown over a slope it stayed metres off, differently at each crown's outline; it now takes a
+  step then GROUND_STEPS secant steps, centimetres wherever it set out from. (3) A fill's cut was measured in px across
+  the screen's x only (a triangle's `normal` is east), so its margin was a third as wide up and down the screen at a
+  grazing view (the ring 3 to 4 px inside the cut): `shapeDistance` returns the triangle's true way across
+  (`cutNormal`). The cuts of one run (a polyline's segments, a fill's triangles) take their plain minimum (`run.piece`),
+  the runs joined smoothly (`joinFilm`): a smooth minimum between segments bulged the cut at every corner. (4) The
+  projector sheet's flaws bend the light up to `LAY.bendM` (8 m): the cut bent with them waved and looped round a strong
+  flaw (the HOG band's nick at the wood's edge). The cut takes back the sheet's fine bend (its bend less the bend read
+  `FILM.bendBlur` times coarser), to first order along the shape's way across: it moves with its marks, unwaved. (A
+  debug grid of the ground point, drawn before and after the bend, found this: the trap is that the bend, not the
+  canopy, made most of the nicks.)
+- **The preview before a press, on film** (src/ui/callMarks.ts `FILM_PREVIEW`; the console's `previewRgb` the black ink
+  under `?aim=black`): the graphite sketch could not be found over dark woods. Under the black aim it is the aim's own
+  black on its own cutout, a lighter hand (strokes 0.55, dots 0.7, tint half of the drawn call's), no pale under-stroke;
+  the press inks it in at full weight. Green's preview is unchanged.
+- **Shots:** `node tools/aimShots.mjs <out> [query]` at 1366x768 (geisa-south from the case, the LIGHT battery's preview
+  and the HOG's strafe held over the lead column, 2x crops; the frame gaps with the strafe held; then the art director's
+  three spots over the dark woods, A deep in them, B a block, C their edge: the preview, the gun held and the HOG held,
+  each whole with 1:1 and 3x crops).
 
 ## Current state (2026-12-12): the hit on the shelf
 

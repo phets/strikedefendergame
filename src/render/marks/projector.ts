@@ -77,8 +77,9 @@ export const FILM_INKS: ReadonlySet<string> = new Set(AIM_BLACK ? [AIM_BLACK_INK
  * cutouts are still joined smoothly, px; the light it lets through; its cut edge's width, px, and darkness (the intro's
  * slides' dark edge), and how far its red lands out and its blue in, px (their colour fringes); the ink's width on it
  * (a broad felt tip: times the mark's stroke) and how much of the felt's grain shows in it; how far past a shape's
- * width the binning reaches for its cutout, px. */
-export const FILM = { marginPx: 9, joinPx: 10, pass: 0.68, edgePx: 1.4, edge: 0.6, fringePx: 0.7, inkWidth: 1.75, grain: 0.25, reachPx: 14 } as const;
+ * width the binning reaches for its cutout, px; how much coarser the sheet's broad bend is read than the ground's px
+ * (its cut takes back the rest of the bend: markNode.ts). */
+export const FILM = { marginPx: 9, joinPx: 16, pass: 0.68, edgePx: 1.4, edge: 0.6, fringePx: 0.7, inkWidth: 1.75, grain: 0.25, reachPx: 14, bendBlur: 32 } as const;
 
 /** `colour` under the film cut round a group of marks (FILM_INKS'): `d` px from the cut (less than 0 inside). The film
  * dims the light under it; its cut is one clean thin dark line, its red's shadow a little out and its blue's a little

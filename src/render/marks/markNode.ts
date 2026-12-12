@@ -20,7 +20,7 @@ import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX } from './ma
 import { FELT } from './feltGrain';
 import type { MarkGpu } from './markTypes';
 import { zonesOver } from './frontZones';
-import { FILM, LENS_AXIS, filmOver, lensAt, lensShift, sheetAt, thrownInk } from './projector';
+import { FILM, FILM_INKS, LENS_AXIS, filmOver, lensAt, lensShift, sheetAt, thrownInk } from './projector';
 import { feltAt, inkOf, inkOn, strokeDensity } from './feltTip';
 
 type F = THREE.Node<'float'>;
@@ -29,6 +29,8 @@ type V3 = THREE.Node<'vec3'>;
 
 /** A point seen this much over the ground's height is something in front (a tree, a roof, a hill), m. */
 const GROUND_OVER = 3;
+/** The secant steps the ground's point under a pixel takes after its first step down its ray (marksOver). */
+const GROUND_STEPS = 3;
 /** How far round the pixel its four depth samples vote, CSS px (besides the depth's own texel). */
 const VOTE_PX = 1.5;
 /** How much of the projector sheet's shadows falls outside the marks' light: the lamp's faint white light on the whole
@@ -100,12 +102,21 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
     }
     // The ground's marks, where any of the four sees the world.
     If(near.lessThan(0.999999), () => {
-      // The ground under the pixel: its own ray, from its farthest sample (the ground's, where any is), carried to the
-      // ground's height twice (the second step corrects the first's slope).
+      // The ground under the pixel: where its own ray meets the ground's height, from its farthest sample (the ground's,
+      // where any is): a step down the ray to the ground's height there, then secant steps (each from the last two
+      // points' misses). (Two plain steps left the point metres off where it set out from a tree's crown over a slope, and
+      // where it set out changes at each crown's outline: a film's cut notched along the wood's edge, 2026-12-12. The
+      // secant settles it to centimetres wherever it set out from, so the cut is one line over any canopy.)
       const w4 = u.inverse.mul(vec4(ndc, far, 1)), seen = w4.xyz.div(w4.w);
       const ray = normalize(seen.sub(u.eye)), down = max(ray.y.negate(), 0.02);
-      const p = seen.add(ray.mul(seen.y.sub(heightAt(seen.x, seen.z.negate())).div(down))).toVar();
-      p.addAssign(ray.mul(p.y.sub(heightAt(p.x, p.z.negate())).div(down)));
+      const missAt = (t: F) => { const at = u.eye.add(ray.mul(t)); return at.y.sub(heightAt(at.x, at.z.negate())); };
+      const t0 = length(seen.sub(u.eye)).toVar(), m0 = missAt(t0).toVar(), t1 = t0.add(m0.div(down)).toVar(), m1 = missAt(t1).toVar();
+      for (let step = 0; step < GROUND_STEPS; step++) {
+        const dt = t1.sub(t0), dm = m1.sub(m0), isSecant = abs(dt).greaterThan(1e-3).and(dm.div(select(abs(dt).greaterThan(1e-3), dt, float(1))).lessThan(-0.01));
+        const next = select(isSecant, t1.sub(m1.mul(dt).div(select(isSecant, dm, float(-1)))), t1.add(m1.div(down)));
+        t0.assign(t1); m0.assign(m1); t1.assign(next); m1.assign(missAt(t1));
+      }
+      const p = u.eye.add(ray.mul(t1)).toVar();
       const fade = float(1).sub(smoothstep(0.3, 0.7, hiddenShare));
       // (The ground a CSS px to the right and a px down moves the point by: at a grazing view a stroke across the view is
       // squashed, so its width is measured across it on the screen, not by one size of a px.)
@@ -115,11 +126,14 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const q = vec2(p.x, p.z.negate()).toVar();
       const slope = vec2(heightAt(q.x.add(6), q.y).sub(heightAt(q.x.sub(6), q.y)), heightAt(q.x, q.y.add(6)).sub(heightAt(q.x, q.y.sub(6)))).length().div(12).toVar();
       const lens = lensAt(slope), sheet = sheetAt(q, max(length(jac.x), length(jac.y))), pass = sheet.pass.toVar();
+      // (The film's cut takes back the sheet's fine bend, its bend less its broad bend (FILM.bendBlur times coarser): it
+      // moves with the marks it is cut round but is not waved by the flaws under them. None without a film ink.)
+      const fineBend = (FILM_INKS.size ? sheet.bend.sub(sheetAt(q, max(length(jac.x), length(jac.y)).mul(FILM.bendBlur)).bend) : vec2(0)).toVar();
       q.addAssign(sheet.bend); colour.mulAssign(mix(float(1), pass.min(1), SHEET_AMBIENT));
       // (Variables, built before the shapes' branches: the lens's blur first built in a thrown stroke's branch left every
       // other run's light reading it unset.)
       const mpp = max(length(jac.x), length(jac.y)).toVar();
-      const lamp: Lamp = { soft: lens.soft.toVar(), shift: lensShift(q, mpp).toVar(), blur: lens.blur.toVar(), mpp };
+      const lamp: Lamp = { soft: lens.soft.toVar(), shift: lensShift(q, mpp).toVar(), blur: lens.blur.toVar(), mpp, bend: fineBend };
       // The drop's field under every mark: the ground near a free roof tinted sand, the rest darkened and hatched.
       // (On the ground of the field's box only, near: never the sky, the far haze or the land past the box.)
       const fieldAt = q.sub(box.xy).div(box.z), inBox = fieldAt.x.greaterThan(0).and(fieldAt.y.greaterThan(0)).and(fieldAt.x.lessThan(1)).and(fieldAt.y.lessThan(1));
@@ -172,7 +186,10 @@ interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors:
 /** The projector look at a ground pixel: the lens's edge softness, px, where it lands red against green (m: blue as far
  * the other way; projector.ts lensShift), how blurred it is there (0 to 1), and the metres a px covers there (the
  * felt's grain is read by it). */
-interface Lamp { soft: F; shift: V2; blur: F; mpp: F }
+interface Lamp { soft: F; shift: V2; blur: F; mpp: F;
+  /** How far the sheet's fine flaws bent the light there (m: sheetAt's `bend` less its broad bend): a film's cut is
+   * taken back by it (a clean knife cut on its own film, not waved by the sheet's flaws). */
+  bend: V2 }
 
 /** How point `q` moves for a CSS px right (`x`) and down (`y`): m on the ground, px on the screen. */
 interface Jac { x: V2; y: V2 }
@@ -183,7 +200,7 @@ function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac
   const start = int(head.x), count = int(head.y);
   // (A run: the shapes of one polyline, laid as one: each pixel takes the strongest of them, so a translucent strip is
   // not darker where its segments meet.)
-  const run: Run = { glow: float(0).toVar(), glowRgb: vec3(0).toVar(), casing: float(0).toVar(), cover: float(0).toVar(), rgb: vec3(0).toVar(), lampR: float(0).toVar(), lampB: float(0).toVar(), film: float(1e4).toVar() };
+  const run: Run = { glow: float(0).toVar(), glowRgb: vec3(0).toVar(), casing: float(0).toVar(), cover: float(0).toVar(), rgb: vec3(0).toVar(), lampR: float(0).toVar(), lampB: float(0).toVar(), film: float(1e4).toVar(), piece: float(1e4).toVar() };
   Loop({ start: int(0), end: count, type: 'int', condition: '<' }, ({ i }: { i: THREE.Node<'int'> }) => {
     const n = start.add(i), k = int(textureLoad(s.list.value, ivec2(n.mod(LIST_ROW), n.div(LIST_ROW))).x);
     drawShape(k, q, jac, colour, fade, haze, u, s, run);
@@ -191,7 +208,10 @@ function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac
   // (A run cut by the tile's edge, its last shape in another tile, laid on here.)
   layRun(colour, run, s.lamp);
   // (The film cut round the tile's marks drawn on one (FILM_INKS'), under their ink: the nearest cutout's.)
-  if (s.lamp) If(run.film.lessThan(FILM.reachPx), () => { filmOver(colour, run.film); });
+  if (s.lamp) {
+    joinFilm(run);
+    If(run.film.lessThan(FILM.reachPx), () => { filmOver(colour, run.film); });
+  }
 }
 
 /** A run's strongest glow (and its colour), casing and cover (and its colour) so far; the projector's red and blue
@@ -199,7 +219,19 @@ function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac
 interface Run { glow: F; glowRgb: V3; casing: F; cover: F; rgb: V3; lampR: F; lampB: F;
   /** The tile's film (projector.ts filmOver): the pixel's distance from its cutouts' cut, px (less than 0 inside).
    * Not a run's: never laid on, nor cleared with one. */
-  film: F }
+  film: F;
+  /** The run's own piece of film so far (its shapes' cuts' plain minimum: the cut round one polyline or one fill, exact
+   * all round), joined into `film` at the run's end (joinFilm). */
+  piece: F }
+
+/** Joins the run's piece of film into the tile's film, smoothly (a smooth minimum, FILM.joinPx: two marks' cutouts
+ * meet in a rounded cut, not a notch), and starts the next piece. (Within a run the plain minimum: a smooth one between
+ * a polyline's segments or a fill's triangles bulged the cut out at each of their corners.) */
+function joinFilm(run: Run): void {
+  const joinK = float(FILM.joinPx), h = max(joinK.sub(abs(run.piece.sub(run.film))), 0).div(joinK);
+  run.film.assign(min(run.piece, run.film).sub(h.mul(h).mul(joinK).mul(0.25)));
+  run.piece.assign(1e4);
+}
 
 /** Lays `run` on `colour`: on the screen inked, on the ground (`lamp`) as the projector's sheet's felt-tip ink
  * (feltTip.ts): its colour's ink holding back the light, each channel as far as the lens has parted it, its casing a
@@ -220,7 +252,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const x0 = k.mod(SHAPE_ROW).mul(TEXELS), y = k.div(SHAPE_ROW), at = (j: number) => textureLoad(s.shapes.value, ivec2(x0.add(j), y));
   // (Each read once, before any branch: a node first built inside a branch is declared there.)
   const t0 = at(0).toVar(), t1 = at(1).toVar(), t2 = at(2).toVar(), t3 = at(3).toVar(), t4 = at(4).toVar();
-  const [dist, along, normal] = shapeDistance(t0, t1, t2, q, s.atlas);
+  const [dist, along, normal, cutNormal] = shapeDistance(t0, t1, t2, q, s.atlas);
   // (A px across the shape's line, and along it, in the shape's units.)
   // (Each measure several branches read made a variable here, before any branch: a node first built inside a branch is
   // declared there, and another branch reads the last shape's value. The pixel's distance in px, `dpx`, first built in
@@ -234,8 +266,10 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const isFilm = t0.y.mod(256).greaterThan(127.5), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).mul(select(isFilm, float(FILM.inkWidth), float(1))).toVar();
   // (Held to a point: hidden where the scene's depth there is nearer than the point.)
   const anchor = int(t2.z), shown = fade.toVar();
-  // (A building's own faces: never faint, they are what is seen; nor a mark drawn whole.)
-  If(kind.greaterThan(KIND.roof - 0.5).and(kind.lessThan(KIND.roof + 0.5)).or(t0.y.mod(64).greaterThan(31.5)), () => { shown.assign(1); });
+  // (A building's own faces: never faint, they are what is seen; nor a mark drawn whole, nor one on film: the film lies
+  // over the table whole, trees or none under it, its ink on it. A film mark faint under a crown left its cutout to
+  // the shapes not faint there: the cut stepped in and out at every crown's outline, 2026-12-12.)
+  If(kind.greaterThan(KIND.roof - 0.5).and(kind.lessThan(KIND.roof + 0.5)).or(t0.y.mod(64).greaterThan(31.5)).or(isFilm), () => { shown.assign(1); });
   If(anchor.greaterThanEqual(0).and(anchor.lessThan(ANCHORS)), () => {
     const a = textureLoad(s.anchors.value, ivec2(anchor, int(0)));
     If(s.depth.sample(a.xy).x.lessThan(a.z.sub(0.00002)), () => { shown.assign(0); });
@@ -281,12 +315,16 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
     });
     felt.assign(feltOf(t0, t1, q, { dist, along, dpx, reach, half, across, isFill, goesOn }, max(cover, max(lampR, lampB)), lamp.mpp));
     // (On a cutout of film (FILM_INKS'): cut a margin round the ink, one clean line (no wander: a cut that wandered by
-    // the pixel read beaded); the cutouts round a mark's shapes joined smoothly into one (a smooth minimum: a lane's
-    // edge of dots and dashes otherwise cut a scalloped edge).)
+    // the pixel read beaded), measured in px across the shape's own edge (a fill's too); a run's shapes' cuts one piece,
+    // the pieces joined smoothly at the run's end (joinFilm: a lane's edge of dots and dashes otherwise cut a scalloped
+    // edge).)
+    // (Its cut taken back by the sheet's fine bend (`lamp.bend`, to first order along the shape's way across): bent with
+    // it, it waved in and out by a px or two and looped round a strong flaw, the nicks along the HOG band's edge at the
+    // wood's edge, 2026-12-12.)
     If(isFilm.and(shown.greaterThan(0.5)), () => {
-      const cut = select(isFill, dpx, abs(dpx).sub(half)).sub(FILM.marginPx);
-      const joinK = float(FILM.joinPx), h = max(joinK.sub(abs(cut.sub(run.film))), 0).div(joinK);
-      run.film.assign(min(cut, run.film).sub(h.mul(h).mul(joinK).mul(0.25)));
+      const way = select(isFill, cutNormal, normal), cutAcross = select(isFill, vec2(dot(cutNormal, jac.x), dot(cutNormal, jac.y)).length().max(1e-4), across);
+      const cut = select(isFill, dist.div(cutAcross), abs(dpx).sub(half)).sub(dot(way, lamp.bend).div(cutAcross));
+      run.piece.assign(min(run.piece, cut.sub(FILM.marginPx)));
     });
   }
   // (A text's casing is its dark outline, t4.z px out from its edge.)
@@ -309,6 +347,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   run.casing.assign(max(run.casing, c));
   run.lampR.assign(max(run.lampR, lampR.mul(strength).mul(felt))); run.lampB.assign(max(run.lampB, lampB.mul(strength).mul(felt)));
   If(goesOn.not(), () => {
+    if (s.lamp) joinFilm(run);
     layRun(colour, run, s.lamp);
     run.glow.assign(0); run.casing.assign(0); run.cover.assign(0); run.lampR.assign(0); run.lampB.assign(0);
   });
@@ -362,7 +401,7 @@ function roofCover(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE.Nod
 /** Shape (t0, t1, t2)'s distance from `q` (inside a filled one, less than 0), how far along its line `q` is, and the
  * way across its line there: the cheap kinds' worked out and the shape's chosen (a branch on the kind drew only the first
  * kind right), then a glyph's (its cell read from `atlas`) and a curve's in their own branches, over the chosen. */
-function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE.Node<'vec4'>, q: V2, atlas: THREE.TextureNode): [F, F, V2] {
+function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE.Node<'vec4'>, q: V2, atlas: THREE.TextureNode): [F, F, V2, V2] {
   // (The points made variables before any branch: built first in the dome's, the curve's read the last shape's.)
   const kind = t0.x, isScreen = t0.y.mod(2).greaterThan(0.5), a = vec2(t0.z, t0.w).toVar(), b = vec2(t1.x, t1.y).toVar(), c = vec2(t1.z, t1.w).toVar(), TAU = Math.PI * 2;
   // A segment from a to b.
@@ -376,7 +415,8 @@ function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE
   const arc = select(turn.lessThanEqual(span), abs(length(pa).sub(r)), ends), arcAlong = turn.mul(TAU).mul(r);
   // A disc: centre a, radius b.x. A rectangle: centre a, half size b, corners rounded c.x.
   const disc = length(pa).sub(r), e = abs(pa).sub(b).add(c.x), rect = length(max(e, 0)).add(min(max(e.x, e.y), 0)).sub(c.x);
-  const dist = select(kind.lessThan(0.5), segment, select(kind.lessThan(1.5), arc, select(kind.lessThan(2.5), disc, select(kind.lessThan(3.5), triangleDistance(q, a, b, c), rect)))).toVar();
+  const [triangle, triangleOff] = triangleDistance(q, a, b, c);
+  const dist = select(kind.lessThan(0.5), segment, select(kind.lessThan(1.5), arc, select(kind.lessThan(2.5), disc, select(kind.lessThan(3.5), triangle, rect)))).toVar();
   // (The way across the line: from the segment's nearest point, else from the centre; the screen's shapes need none.)
   const off = pa.sub(ba.mul(h)), radial = pa.div(length(pa).max(1e-6));
   // (An arc's from its line to the pixel, as a segment's: inward inside its ring. A thrown stroke's fringe reads it.)
@@ -401,7 +441,10 @@ function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE
     along.assign(t.mul(length(b.sub(a)).add(length(c.sub(b)))).mul(0.5).add(t.mul(length(c.sub(a))).mul(0.5)));
     normal.assign(d.negate().div(length(d).max(1e-6)));
   });
-  return [dist, along, normal];
+  // (The way across a triangle's nearest edge too, for a film's cut round a fill (its margin even all round: `normal`'s
+  // east for a fill made it a third as wide up and down the screen as across it at a grazing view).)
+  const cutNormal = select(kind.greaterThan(2.5).and(kind.lessThan(3.5)), triangleOff.div(length(triangleOff).max(1e-6)), normal).toVar();
+  return [dist, along, normal, cutNormal];
 }
 
 /** The quadratic curve (a, via b, to c)'s nearest point to `q`: from `q` to it, and its parameter (Inigo Quilez's
@@ -422,14 +465,15 @@ function quadNearest(a: V2, b: V2, c: V2, q: V2): [V2, F] {
   return [offAt(t), t];
 }
 
-/** The signed distance from `p` to the triangle (a, b, c): less than 0 inside (Inigo Quilez's). */
-function triangleDistance(p: V2, a: V2, b: V2, c: V2): F {
+/** The signed distance from `p` to the triangle (a, b, c): less than 0 inside (Inigo Quilez's); and from its nearest
+ * edge's nearest point to `p` (the way across that edge). */
+function triangleDistance(p: V2, a: V2, b: V2, c: V2): [F, V2] {
   const e0 = b.sub(a), e1 = c.sub(b), e2 = a.sub(c), v0 = p.sub(a), v1 = p.sub(b), v2 = p.sub(c);
   const near = (e: V2, w: V2) => w.sub(e.mul(clamp(dot(w, e).div(dot(e, e).max(1e-9)), 0, 1)));
   const pq0 = near(e0, v0), pq1 = near(e1, v1), pq2 = near(e2, v2), s = sign(e0.x.mul(e2.y).sub(e0.y.mul(e2.x)));
   const d0 = vec2(dot(pq0, pq0), s.mul(v0.x.mul(e0.y).sub(v0.y.mul(e0.x))));
   const d1 = vec2(dot(pq1, pq1), s.mul(v1.x.mul(e1.y).sub(v1.y.mul(e1.x))));
   const d2 = vec2(dot(pq2, pq2), s.mul(v2.x.mul(e2.y).sub(v2.y.mul(e2.x))));
-  const d = min(min(d0, d1), d2);
-  return sqrt(d.x).negate().mul(sign(d.y));
+  const d = min(min(d0, d1), d2), off = select(d0.x.lessThanEqual(min(d1.x, d2.x)), pq0, select(d1.x.lessThanEqual(d2.x), pq1, pq2));
+  return [sqrt(d.x).negate().mul(sign(d.y)), off];
 }
