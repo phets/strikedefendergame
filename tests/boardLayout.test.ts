@@ -1,5 +1,9 @@
-// In the strike video game: the whiteboard's panels (a draft behind ?panels=whiteboard, src/ui/board): the slides'
-// layout, a tick dragged to its value, the word a press lands on, and the board fitted under the overlay's camera.
+/**
+ * In the strike video game: the whiteboard's panels (a draft behind ?panels=whiteboard, src/ui/board): the slides'
+ * layout, a tick dragged to its value, the word a press lands on, and the board fitted under the overlay's camera.
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { graphicsSlide, hitAt, pauseSlide, resultSlide, scaleBox, scaleOf, scaleU, scaleValue, VOLUME_STEPS, type Box, type Slide } from '../src/ui/board/boardLayout';
 import { boardBounds, boardPose } from '../src/ui/board/boardPose';
@@ -103,8 +107,8 @@ describe('the slides\' layout', () => {
     for (const s of slides) for (const it of s.items) {
       const us = it.kind === 'scale' ? [it.u0, it.u1] : it.kind === 'rule' ? [it.u0, it.u1] : [it.u];
       const vs = it.kind === 'rule' ? [it.v0, it.v1] : [it.v];
-      for (const u of us) expect(u).toBeGreaterThanOrEqual(0.04), expect(u).toBeLessThanOrEqual(0.96);
-      for (const v of vs) expect(v).toBeGreaterThanOrEqual(0.05), expect(v).toBeLessThanOrEqual(0.95);
+      for (const u of us) { expect(u).toBeGreaterThanOrEqual(0.04); expect(u).toBeLessThanOrEqual(0.96); }
+      for (const v of vs) { expect(v).toBeGreaterThanOrEqual(0.05); expect(v).toBeLessThanOrEqual(0.95); }
     }
   });
   it('the graphics columns\' rows never touch', () => {
