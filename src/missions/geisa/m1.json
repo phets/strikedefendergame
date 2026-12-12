@@ -19,9 +19,29 @@
     }
   },
   "entries": {
-    "east": [
-      1900,
-      -3716
+    "A1": [
+      1453,
+      -3766
+    ],
+    "A2": [
+      1382,
+      -3697
+    ],
+    "B1": [
+      1618,
+      -3746
+    ],
+    "B2": [
+      1504,
+      -3622
+    ],
+    "north": [
+      1650,
+      -2050
+    ],
+    "south": [
+      866.9,
+      -5515.4
     ]
   },
   "position": {
@@ -32,24 +52,48 @@
   "positions": [
     {
       "id": "alpha",
-      "x": -150,
-      "y": -3150,
+      "x": -149.4,
+      "y": -3141.7,
       "radius": 150,
       "hold": 240,
       "drain": 1
     },
     {
       "id": "track",
-      "x": -250,
-      "y": -3700,
+      "x": -405.9,
+      "y": -3550,
       "radius": 150,
       "hold": 240,
       "drain": 1
     },
     {
-      "id": "south",
-      "x": -535,
-      "y": -4053,
+      "id": "n0",
+      "x": 75.8,
+      "y": -2852.9,
+      "radius": 150,
+      "hold": 240,
+      "drain": 1
+    },
+    {
+      "id": "s1",
+      "x": -535.5,
+      "y": -4052.8,
+      "radius": 150,
+      "hold": 240,
+      "drain": 1
+    },
+    {
+      "id": "s2",
+      "x": -371.1,
+      "y": -5047.2,
+      "radius": 150,
+      "hold": 240,
+      "drain": 1
+    },
+    {
+      "id": "s3",
+      "x": -441.1,
+      "y": -5465,
       "radius": 150,
       "hold": 240,
       "drain": 1
@@ -69,15 +113,15 @@
     "ours": {
       "type": "m1",
       "each": [
+        4,
+        5,
+        5,
+        4,
         3,
         3,
         3,
         3,
-        2,
-        2,
-        2,
-        2,
-        2,
+        3,
         2,
         2,
         2
@@ -101,21 +145,22 @@
         -4024
       ],
       "arrive": {
-        "first": 30,
-        "every": 120,
+        "first": 20,
+        "every": 40.0,
         "tanks": 2,
-        "ahead": 500
+        "ahead": 2500.0,
+        "to": "thinnest"
       }
     },
     "theirs": {
       "type": "t72",
       "each": [
-        4,
         3,
+        4,
         4,
         3,
         2,
-        3,
+        2,
         2,
         2,
         2,
@@ -127,43 +172,18 @@
       "with": [
         {
           "type": "zsu234",
-          "stretch": 1,
+          "stretch": 2,
           "behind": 90
         },
         {
           "type": "zsu234",
-          "stretch": 5,
+          "stretch": 7,
           "behind": 90
         }
       ]
     },
     "objective": {
       "hold": "border"
-    },
-    "reserve": {
-      "mix": [
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "zsu234",
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "t72",
-        "t72"
-      ]
     },
     "bend": [
       115,
@@ -179,97 +199,131 @@
       -211,
       -248,
       -223
-    ]
+    ],
+    "sources": [
+      {
+        "id": "A",
+        "box": [
+          1300,
+          -3800,
+          1460,
+          -3540
+        ],
+        "reach": 25
+      },
+      {
+        "id": "B",
+        "box": [
+          1460,
+          -3850,
+          1760,
+          -3540
+        ],
+        "reach": 40
+      }
+    ],
+    "lose": "border",
+    "move": {
+      "step": 0.25,
+      "max": 1.1,
+      "free": 2.2,
+      "forest": 0.4,
+      "join": 8
+    }
   },
   "waves": {
-    "first": 5,
-    "every": 30,
+    "first": 2,
+    "every": 35.0,
     "early": 0,
     "bonus": 0,
     "bonusGrowth": 0,
     "growth": [],
     "growthEvery": 1,
+    "pace": {
+      "start": 1,
+      "waves": 1
+    },
+    "loopFrom": 15,
     "list": [
       {
-        "entry": "east",
-        "to": "alpha",
-        "stretches": [
-          0,
-          2
-        ],
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "east",
+        "entry": "A1",
         "to": "track",
         "stretches": [
           2,
-          3
+          4
         ],
         "mix": [
           "t72",
           "t72",
           "t72"
-        ]
+        ],
+        "from": "A",
+        "ahead": 600
       },
       {
-        "entry": "east",
-        "to": "south",
+        "entry": "north",
+        "to": "n0",
+        "stretches": [
+          0,
+          1
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 0,
+        "ahead": 1300
+      },
+      {
+        "entry": "south",
+        "to": "s1",
         "stretches": [
           5,
-          6
+          7
         ],
         "mix": [
           "t72",
           "t72",
           "t72"
-        ]
+        ],
+        "before": 0,
+        "ahead": 1200
       },
       {
-        "entry": "east",
+        "entry": "south",
+        "to": "s3",
+        "stretches": [
+          9,
+          11
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 68
+      },
+      {
+        "entry": "B2",
         "to": "alpha",
         "stretches": [
           0,
           2
         ],
         "mix": [
+          "t72",
           "t72",
           "zsu234",
+          "t72",
           "t72"
-        ]
-      },
-      {
-        "entry": "east",
-        "to": "track",
-        "stretches": [
-          2,
-          3
         ],
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
+        "before": 60,
+        "from": "B",
+        "push": true
       },
       {
-        "entry": "east",
-        "to": "south",
-        "stretches": [
-          5,
-          6
-        ],
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "east",
+        "entry": "B1",
         "to": "alpha",
         "stretches": [
           0,
@@ -279,10 +333,307 @@
           "t72",
           "t72",
           "t72"
-        ]
+        ],
+        "before": 10,
+        "from": "B"
+      },
+      {
+        "entry": "A2",
+        "to": "alpha",
+        "stretches": [
+          0,
+          2
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ],
+        "before": 22,
+        "from": "A",
+        "push": true
+      },
+      {
+        "entry": "B1",
+        "to": "track",
+        "stretches": [
+          2,
+          4
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ],
+        "before": 2,
+        "from": "B",
+        "push": true
+      },
+      {
+        "entry": "north",
+        "to": "alpha",
+        "stretches": [
+          0,
+          2
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ],
+        "before": 6,
+        "push": true
+      },
+      {
+        "entry": "north",
+        "to": "alpha",
+        "stretches": [
+          0,
+          2
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ],
+        "before": 0,
+        "push": true
+      },
+      {
+        "entry": "A1",
+        "to": "track",
+        "stretches": [
+          2,
+          4
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ],
+        "before": 22,
+        "from": "A",
+        "push": true
+      },
+      {
+        "entry": "A1",
+        "to": "track",
+        "stretches": [
+          2,
+          4
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ],
+        "before": 0,
+        "from": "A",
+        "push": true
+      },
+      {
+        "entry": "south",
+        "to": "s2",
+        "stretches": [
+          7,
+          9
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 18
+      },
+      {
+        "entry": "north",
+        "to": "n0",
+        "stretches": [
+          0,
+          1
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ],
+        "before": 5,
+        "push": true
+      },
+      {
+        "entry": "A2",
+        "to": "track",
+        "stretches": [
+          2,
+          4
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 65,
+        "from": "A"
+      },
+      {
+        "entry": "A1",
+        "to": "track",
+        "stretches": [
+          2,
+          4
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 35.0,
+        "from": "A"
+      },
+      {
+        "entry": "south",
+        "to": "s1",
+        "stretches": [
+          5,
+          7
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 35.0
+      },
+      {
+        "entry": "B1",
+        "to": "alpha",
+        "stretches": [
+          0,
+          2
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 35.0,
+        "from": "B"
+      },
+      {
+        "entry": "south",
+        "to": "s2",
+        "stretches": [
+          7,
+          9
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 35.0
+      },
+      {
+        "entry": "north",
+        "to": "n0",
+        "stretches": [
+          0,
+          1
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 35.0
+      },
+      {
+        "entry": "south",
+        "to": "s3",
+        "stretches": [
+          9,
+          11
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 35.0
+      },
+      {
+        "entry": "A2",
+        "to": "alpha",
+        "stretches": [
+          0,
+          2
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 35.0,
+        "from": "A"
+      },
+      {
+        "entry": "south",
+        "to": "s1",
+        "stretches": [
+          5,
+          7
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 35.0
+      },
+      {
+        "entry": "B2",
+        "to": "track",
+        "stretches": [
+          2,
+          4
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 35.0,
+        "from": "B"
+      },
+      {
+        "entry": "south",
+        "to": "s3",
+        "stretches": [
+          9,
+          11
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 35.0
       }
-    ],
-    "ahead": 2300
+    ]
   },
   "economy": {
     "start": 200
@@ -296,12 +647,12 @@
   "expects": [],
   "stars": [
     {
-      "is": "within",
-      "t": 600
+      "is": "thrift",
+      "x": 0
     },
     {
-      "is": "noLoss",
-      "n": 0
+      "is": "flatten",
+      "n": 2
     }
   ],
   "pay": {
@@ -310,12 +661,20 @@
   },
   "voice": "pending",
   "spoken": {
-    "east": "from Geisa"
+    "A1": "from the works",
+    "A2": "from the works",
+    "B1": "from the halls",
+    "B2": "from the halls",
+    "north": "from the north",
+    "south": "from the south"
   },
   "spokenAt": {
     "main": "the line",
     "alpha": "Point Alpha",
     "track": "the border track",
-    "south": "south of the road"
+    "n0": "north of Point Alpha",
+    "s1": "south of the road",
+    "s2": "the south fields",
+    "s3": "the south border"
   }
 }

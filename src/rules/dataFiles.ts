@@ -35,6 +35,11 @@ function checkMissionWaves(out: Problems, v: unknown, entries: ReadonlySet<strin
   if (pace) { checkNumber(out, 'waves.pace.start', pace.start, Number.MIN_VALUE, 1); checkNumber(out, 'waves.pace.waves', pace.waves, 1); }
   checkArray(out, 'waves.growth', w.growth, true).forEach((t, k) => checkString(out, `waves.growth[${k}]`, t));
   checkWaveRows(out, 'waves.list', w.list, entries, positions);
+  checkNumber(out, 'waves.loopFrom', w.loopFrom, 0, Infinity, true);
+  // (The push comes once: the rows repeated past the list come after its last, src/rules/frontSources.ts.)
+  const list = Array.isArray(w.list) ? w.list : [], lastPush = list.map(q => fieldsOf(q)?.push === true).lastIndexOf(true);
+  if (w.loopFrom !== undefined && (Number(w.loopFrom) >= list.length || Number(w.loopFrom) <= lastPush)) out.push("waves.loopFrom: a row of the list after the push's last");
+  if (lastPush >= 0 && w.loopFrom === undefined) out.push('waves.loopFrom: a list with a push repeats only the rows after it');
 }
 
 /** Notes the problems of a list of waves (`v`, at `path`: a mission's, or one of its acts'), each coming in at one of
@@ -47,12 +52,14 @@ function checkWaveRows(out: Problems, path: string, v: unknown, entries: Readonl
     if (!wave) return;
     checkString(out, `${path}[${k}].entry`, wave.entry, [...entries]);
     checkString(out, `${path}[${k}].to`, wave.to, [...positions], true);
-    for (const flag of ['with', 'counter', 'flank']) if (wave[flag] !== undefined && typeof wave[flag] !== 'boolean') out.push(`${path}[${k}].${flag}: not true or false`);
+    for (const flag of ['with', 'counter', 'flank', 'push']) if (wave[flag] !== undefined && typeof wave[flag] !== 'boolean') out.push(`${path}[${k}].${flag}: not true or false`);
     if (wave.with === true && k === 0) out.push(`${path}[0].with: the first wave has none before it`);
     const mix = checkArray(out, `${path}[${k}].mix`, wave.mix);
     mix.forEach((t, n) => checkString(out, `${path}[${k}].mix[${n}]`, t));
     if (Array.isArray(wave.mix) && !mix.length) out.push(`${path}[${k}].mix: at least one vehicle`);
     checkNumber(out, `${path}[${k}].before`, wave.before, 0, Infinity, true);
+    checkNumber(out, `${path}[${k}].ahead`, wave.ahead, 0, Infinity, true);
+    checkString(out, `${path}[${k}].from`, wave.from, undefined, true);
     const sector = checkArray(out, `${path}[${k}].stretches`, wave.stretches, true);
     if (sector.length && (sector.length !== 2 || sector.some(x => !Number.isInteger(x) || Number(x) < 0 || Number(x) > 30) || Number(sector[0]) > Number(sector[1]))) out.push(`${path}[${k}].stretches: the first and the last stretch, whole numbers, the first no greater`);
   });
@@ -67,6 +74,7 @@ function checkPlatoons(out: Problems, path: string, v: unknown): void {
   checkNumber(out, `${path}.tanks`, arrive.tanks, 1);
   checkNumber(out, `${path}.ahead`, arrive.ahead, 0, Infinity, true);
   checkNumber(out, `${path}.platoons`, arrive.platoons, 1, Infinity, true);
+  checkString(out, `${path}.to`, arrive.to, ['thinnest'], true);
 }
 
 /** Notes the problems of an act's end `u` at `path` (src/rules/mission.ts Act `until`): one of a game time (later
@@ -193,6 +201,7 @@ function checkMissionFront(out: Problems, v: unknown): void {
     checkNumber(out, `front.theirs.with[${k}].behind`, row.behind, 0);
   });
   checkReserve(out, f);
+  checkSources(out, f);
   checkObjective(out, f.objective, n);
   checkArray(out, 'front.crossings', f.crossings, true).forEach((line, k) => {
     const pts = checkArray(out, `front.crossings[${k}]`, line);
@@ -244,6 +253,30 @@ function checkReserve(out: Problems, f: Record<string, unknown>): void {
   if (f.meeting === true) out.push('front.reserve: none in a meeting');
 }
 
+/** Notes the problems of a front's sources (`f.sources`, optional; src/rules/frontSources.ts SourcePlan): each one's
+ * id (one a source), its box (four numbers) and least reach; and its loss (`f.lose`, `border` or absent). */
+function checkSources(out: Problems, f: Record<string, unknown>): void {
+  const ids = new Set<string>();
+  checkArray(out, 'front.sources', f.sources, true).forEach((z, k) => {
+    const row = checkObject(out, `front.sources[${k}]`, z);
+    if (!row) return;
+    if (checkString(out, `front.sources[${k}].id`, row.id) && ids.has(String(row.id))) out.push(`front.sources[${k}].id: two sources ${String(row.id)}`);
+    ids.add(String(row.id));
+    const box = checkArray(out, `front.sources[${k}].box`, row.box);
+    if (box.length !== 4) out.push(`front.sources[${k}].box: four numbers, x0 y0 x1 y1`);
+    box.forEach((x, j) => checkNumber(out, `front.sources[${k}].box[${j}]`, x, -Infinity));
+    checkNumber(out, `front.sources[${k}].reach`, row.reach, 0);
+  });
+  if (f.lose !== undefined && f.lose !== 'border') out.push('front.lose: "border" or absent');
+}
+
+/** Notes a wave `from` a source its front does not name (`m`, the mission). */
+function checkWaveSources(out: Problems, m: Record<string, unknown>): void {
+  const ids = new Set(checkArray(out, 'front.sources', fieldsOf(m.front)?.sources, true).map(z => String(fieldsOf(z)?.id)));
+  const list = fieldsOf(m.waves)?.list;
+  if (Array.isArray(list)) list.forEach((w, k) => { const from = fieldsOf(w)?.from; if (from !== undefined && !ids.has(String(from))) out.push(`waves.list[${k}].from: no source ${String(from)}`); });
+}
+
 /** Notes the problems of a profiling scene's plan (`v`, optional; src/rules/mission.ts ProfilePlan): each call's asset
  * type, its times and what it is laid on; each point of the camera's path, later than the one before. */
 function checkMissionProfiling(out: Problems, v: unknown): void {
@@ -289,6 +322,7 @@ export function loadMission(json: unknown, path: string): Mission {
   checkMissionDam(out, m.dam, entries);
   checkMissionFront(out, m.front);
   checkFlankWaves(out, m);
+  checkWaveSources(out, m);
   checkMissionProfiling(out, m.profiling);
   throwProblems(path, out);
   return json as Mission;

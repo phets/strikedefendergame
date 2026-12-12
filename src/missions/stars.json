@@ -12,5 +12,6 @@
   "spareTown": { "label": "SPARE TOWN", "picto": "cond-town" },
   "ground": { "label": "ALL GROUND", "picto": "cond-position" },
   "within": { "label": "SPEED", "picto": "cond-time" },
-  "cleanHands": { "label": "OURS SAFE", "picto": "cond-line" }
+  "cleanHands": { "label": "OURS SAFE", "picto": "cond-line" },
+  "flatten": { "label": "FLATTEN", "picto": "cond-town" }
 }

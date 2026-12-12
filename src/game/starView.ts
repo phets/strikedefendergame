@@ -39,6 +39,7 @@ export function targetText(c: Condition): string {
     case 'spareTown': return '0 HOUSES';
     case 'within': return `≤ ${c.t} s`;
     case 'cleanHands': return '0 OURS HIT';
+    case 'flatten': return `${c.n} ZONES`;
   }
 }
 
@@ -58,6 +59,7 @@ export function nowText(c: Condition, t: Tally): string {
     case 'spareTown': return `${f} HOUSES`;
     case 'within': return `${f} s`;
     case 'cleanHands': return `${f} OURS HIT`;
+    case 'flatten': return `${f} ZONES`;
   }
 }
 
@@ -69,17 +71,17 @@ export function nowText(c: Condition, t: Tally): string {
 export function stateOf(c: Condition, t: Tally, standing: Standing): StarView['state'] {
   const met = isMet(t, c);
   if (standing !== 'on') return met ? 'met' : 'failed';
-  if (c.is === 'tempo' || c.is === 'multiKill' || c.is === 'early' || c.is === 'overlap') return met ? 'met' : 'open';
+  if (c.is === 'tempo' || c.is === 'multiKill' || c.is === 'early' || c.is === 'overlap' || c.is === 'flatten') return met ? 'met' : 'open';
   return met ? 'open' : 'failed';
 }
 
 /** The win's star: hold to the end; its figure the waves beaten of the mission's. A front mission's: all the ground
  * ours; its figure the stretches at the far edge of the front's pushing ones (`ground`, src/rules/frontObjective.ts), never a count of its columns, which have
- * no end. A hold's (a front with the enemy's reserve and no acts, src/rules/frontReserve.ts): the line held, with no figure
+ * no end. A hold's (a front with the enemy's reserve or push and no acts, src/rules/frontReserve.ts): the line held, with no figure
  * (the reserve is counted in the world, never on a card). */
 function winView(m: Mission, beaten: number | null, standing: Standing, ground: number | null = null): StarView {
   const total = m.waves.list.length, state = standing === 'won' ? 'met' : standing === 'lost' ? 'failed' : 'open';
-  if (m.front?.reserve && !m.acts) return { id: 'win', ...NAMES.win, target: 'THE LINE', now: '', state };
+  if ((m.front?.reserve || m.waves.list.some(w => w.push)) && !m.acts) return { id: 'win', ...NAMES.win, target: 'THE LINE', now: '', state };
   if (m.front) return { id: 'win', ...NAMES.ground, target: 'FAR EDGE', now: ground === null ? '' : `${ground}/${pushingOf(m.front)}`, state };
   return { id: 'win', ...NAMES.win, target: 'TO END', now: beaten === null ? '' : `${Math.min(beaten, total)}/${total}`, state };
 }

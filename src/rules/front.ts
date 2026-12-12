@@ -105,7 +105,7 @@ import { clearTaken, spotGroundOf } from './frontSpots';
 import { aimStretches, fireFront } from './frontFire';
 import { meetingOf, stepMeeting } from './frontMeet';
 import { atRiver, isOnBank, topOf } from './frontRiver';
-import { isHoldWon, watchHold } from './frontReserve';
+import { isHeldFront, isHoldWon, watchHold } from './frontReserve';
 import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
 import { frameOf, gapToPoint, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
@@ -383,7 +383,7 @@ export function isBrokenThrough(s: Battle, k: number): boolean {
 export function isFrontWon(s: Battle): boolean {
   const f = s.cfg.front, front = s.front;
   if (!f || !front || front.isForming || (f.acts && (front.act ?? 0) < f.acts.length - 1)) return false;
-  if (f.reserve && !f.acts) return isHoldWon(s);
+  if (isHeldFront(s) && !f.acts) return isHoldWon(s);
   const pushing = pushingOf(actSpecOf(f, front));
   return pushing > 0 && stretchesWon(s) === pushing;
 }
