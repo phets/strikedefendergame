@@ -56,12 +56,16 @@ chevrons indicating direction instead of a pill. The proportions issue are also 
   every px size of a mark on film (rings, dots, ticks, the band, the cursor's rings, the time ring, the target's ring and
   ticks, the slots, the launch diamond) is laid at that many metres a px, so it looks as before at play distance and
   scales with the map at every zoom. Green keeps its screen sizes.
-- **The HOG's chevrons** (callMarks.ts `chevrons`, `CHEVRON`, `isChevrons`): a strafe on film is a row of open
-  chevrons (each a six-point outline: a band bent to a point) pointing the attack's way, the first's wings on the
-  lane's start, the last's point on its end, evenly spaced; the lane's half width `max(radius, BAND_PX × MAP_MPP)`.
+- **The HOG's chevrons** (callMarks.ts `chevrons`, `CHEVRON`, `isChevrons`): a strafe on film is a row of hollow
+  chevrons (each a six-point outline: a band bent to a point) pointing the attack's way, nested as in the owner's
+  picture 4 (each one's point just inside the notch of the one ahead, an even gap between bands: point 0.8, band 0.55,
+  pitch about 0.95 of the half width, stretched to fit), the first's wings on the lane's start, the last's point on
+  its end; the lane's half width `max(radius, BAND_PX × MAP_MPP)`. (Over a wood's edge the ground seen under the
+  crowns pulls them a little together on the screen; on the ground they are even.)
   No pill, dots, rings or ticks. One inkless band of film round the lane (5 m margin), the chevrons `filmUncut`.
-- **The cooldown cursor** (orderMarks.ts `cursorRing`): its pale ring and its arc on one inkless disc of film, both
-  `filmUncut` (their own cutouts left a hole in the middle at close range).
+- **The cooldown cursor** (orderMarks.ts `cursorRing`): its rearmed share inked black over the pale ring on the ring's
+  own circle, from its top as the screen sees it, clockwise (the art director: an arc outside the ring read as a second
+  ring); both on one inkless disc of film, `filmUncut` (their own cutouts left a hole in the middle at close range).
 - **The front's lines in the same pen** (the owner, restated 2026-12-12: the border and the front lines too): the
   dashed border (sourceInk.ts `BORDER`) and the rear edge (rearEdge.ts) are drawn `pen` (Ink.pen, flag 512 in the
   shape's texel: the shader's `isPen`), the zones' blue and red outlines (frontZones.ts) PEN_M wide in their own shader,
