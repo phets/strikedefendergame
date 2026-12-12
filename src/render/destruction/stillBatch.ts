@@ -16,6 +16,9 @@ const CELL = 256;
 const BUDGET = { vertices: 20_000 } as const;
 /** A cell's first room, vertices and indices; it doubles as it fills. */
 const FIRST_ROOM = 1 << 14;
+/** A cell's most vertices (and three times as many indices): that full, its next meshes go to a new chunk, so a grown
+ * cell is never copied whole in one frame (as settledBatch.ts: a cell doubled without end made frames of 100 to 280 ms). */
+const CHUNK = 1 << 17;
 
 /** A still batch's attributes: each name's size, position and normal first (moved into the batch's frame); the others
  * copied from the mesh's own geometry, or given by `extra` for the whole mesh. */
@@ -55,14 +58,17 @@ export function createStillBatch(name: string, material: THREE.Material, attrs: 
   warm.mesh.geometry.setDrawRange(0, 3);
   group.add(warm.mesh);
 
+  /** Each cell's chunk now filling. */
+  const chunkOf = new Map<string, number>();
   /** Mesh `m` copied into its cell (made or grown as needed) and hidden. */
   const put = (m: THREE.Mesh): void => {
     const g = m.geometry, pos = g.getAttribute('position'), n = pos.count, idx = g.getIndex(), count = idx ? idx.count : n;
     m.updateWorldMatrix(true, false); group.updateWorldMatrix(true, false);
     const inGroup = new THREE.Matrix4().copy(group.matrixWorld).invert().multiply(m.matrixWorld);
     if (!g.boundingSphere) g.computeBoundingSphere();
-    const middle = g.boundingSphere!.center.clone().applyMatrix4(inGroup), cx = Math.floor(middle.x / CELL), cz = Math.floor(middle.z / CELL), key = `${cx}:${cz}`;
-    let cell = cells.get(key);
+    const middle = g.boundingSphere!.center.clone().applyMatrix4(inGroup), cx = Math.floor(middle.x / CELL), cz = Math.floor(middle.z / CELL), at0 = `${cx}:${cz}`;
+    let k = chunkOf.get(at0) ?? 0, key = `${at0}:${k}`, cell = cells.get(key);
+    if (cell && cell.vertices && (cell.vertices + n > CHUNK || cell.indices + count > CHUNK * 3)) { chunkOf.set(at0, ++k); key = `${at0}:${k}`; cell = undefined; }
     if (!cell) { cell = make(new THREE.Vector3((cx + 0.5) * CELL, 0, (cz + 0.5) * CELL)); cells.set(key, cell); group.add(cell.mesh); }
     cell = grow(key, cell, n, count);
     const toCell = new THREE.Matrix4().makeTranslation(-cell.origin.x, -cell.origin.y, -cell.origin.z).multiply(inGroup), turn = new THREE.Matrix3().getNormalMatrix(toCell), v = new THREE.Vector3();
@@ -156,7 +162,7 @@ export function createStillBatch(name: string, material: THREE.Material, attrs: 
       for (const m of cellOf.keys()) m.visible = true;
       cellOf.clear(); queued.clear();
       for (const c of cells.values()) { group.remove(c.mesh); c.mesh.geometry.dispose(); }
-      cells.clear();
+      cells.clear(); chunkOf.clear();
     },
     /** How many meshes the cells hold, and how many cells there are (for the checks). */
     count: () => cellOf.size,
