@@ -42,6 +42,7 @@ function drawBake(renderer: THREE.WebGPURenderer, bake: GroundBake): void {
 function groundBake(ground: THREE.Mesh, full: THREE.MeshStandardNodeMaterial, p: PatchFile): GroundBake {
   const { x0, y0, w, h } = p.box, target = new THREE.RenderTarget(GROUND_BAKE, GROUND_BAKE, { type: THREE.HalfFloatType });
   target.texture.generateMipmaps = true;
+  target.texture.name = 'groundBake';
   target.texture.minFilter = THREE.LinearMipmapLinearFilter;
   const flat = new THREE.MeshBasicNodeMaterial();
   const colour = groundColourOf.get(full);

@@ -74,6 +74,7 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.NoToneMapping;
   const target = new THREE.RenderTarget(width, height, { samples: 4 });
+  target.texture.name = 'reliefBake';
   target.texture.colorSpace = THREE.SRGBColorSpace;
   renderer.setRenderTarget(target);
   renderer.setClearColor(0x000000, 0);
