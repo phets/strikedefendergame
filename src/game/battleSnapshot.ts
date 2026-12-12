@@ -10,6 +10,7 @@ import { isFree, rowOf } from '../rules/ground';
 import { isPickable, tacticalNumberOf, speedOf, typeOf, vehiclePlace } from '../rules/vehicles';
 import { modelOf } from '../rules/shop';
 import { positionsOf } from '../rules/spec';
+import { cooldownOf } from '../rules/cooldown';
 import type { BattleCtx } from './battleCtx';
 import type { BattleMemos } from './battleMemos';
 import { createAirSnapshot } from './airSnapshot';
@@ -64,7 +65,7 @@ export function snapshotMaker(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' |
     // unmarked: its hold is the line's, src/contract/snapshot.ts PositionPose.)
     const positions = positionsOf(table).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0, isUnmarked: !!table.front }));
     const para = paraOf(battle, table, k => view.footprint?.(k) ?? null, area.heightAt);
-    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: memos.unitShotsOf(), fallen: memos.fallenOf(), staged: memos.stagedOf(), bridges: memos.bridgesOf(), bridgesDown: battle.bridgesDown, bridgeHurt: memos.bridgeHurtOf(), crossings: memos.crossingsOf(), hud, para, ...damOf(battle, table) };
+    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: memos.unitShotsOf(), fallen: memos.fallenOf(), staged: memos.stagedOf(), bridges: memos.bridgesOf(), bridgesDown: battle.bridgesDown, bridgeHurt: memos.bridgeHurtOf(), crossings: memos.crossingsOf(), hud, cooldowns: battle.fleet.map(a => cooldownOf(battle, a)), para, ...damOf(battle, table) };
     return snapshot;
   };
 }

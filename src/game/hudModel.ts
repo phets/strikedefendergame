@@ -14,7 +14,7 @@ import { canBuy, shopOf } from '../rules/shop';
 import { isDown, isLost, isReady } from '../rules/refusal';
 import { vehiclePlace } from '../rules/vehicles';
 import { waveMix, waveRouteOf } from '../rules/state';
-import type { AssetSpec, Balance, WeaponSpec } from '../rules/spec';
+import { chargeGapOf, chargesOf, type AssetSpec, type Balance, type WeaponSpec } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import { earlyBonus, isCallOpen } from '../rules/earlyCall';
 import type { StarView } from './starView';
@@ -32,7 +32,7 @@ export interface AssetView {
   state: AssetState;
   /** Whether it is the one picked (the cursor's). */
   isPicked: boolean;
-  /** Its one weapon: its rounds left, and whether a pass being drawn would spend a round of it. */
+  /** Its one weapon: its charges left, and whether a pass being drawn would spend one. */
   weapon: { spec: WeaponSpec; rounds: number; isSpending: boolean };
   /** An aircraft's hit points: left, in all, and what a pass being drawn would leave (none for the artillery). */
   hp: { now: number; max: number; after?: number } | null;
@@ -91,9 +91,9 @@ function unitItems(s: Battle, b: Balance, spot: string | null): { id: string; pr
 export function readiness(s: Battle, a: AssetSpec): number {
   if (isReady(s, a)) return 1;
   if (s.strikes.some(k => k.asset === a.id) || s.missiles.some(m => m.asset === a.id)) return 0;
-  // Turning between passes while it has rounds left; else rearming.
+  // In its charge gap while it has charges left; else in its cooldown (src/rules/cooldown.ts).
   const isTurning = Object.values(s.rounds[a.id] ?? {}).some(n => n > 0);
-  return Math.max(0, 1 - ((s.readyAt[a.id] ?? 0) - s.time) / Math.max(1, isTurning ? a.turn : a.rearm));
+  return Math.max(0, 1 - ((s.readyAt[a.id] ?? 0) - s.time) / Math.max(1e-9, isTurning ? chargeGapOf(a) : a.cooldown));
 }
 
 /** Asset `a`'s state (in the fleet). */
@@ -135,7 +135,7 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
     const left = r.at - s.time;
     return {
       spec: r.asset, state: { kind: 'arriving', inS: left, done: Math.max(0, 1 - left / Math.max(1, r.asset.delay ?? 1)) }, isPicked: false,
-      weapon: { spec: r.asset.weapon, rounds: r.asset.weapon.rounds, isSpending: false }, hp: null,
+      weapon: { spec: r.asset.weapon, rounds: chargesOf(r.asset), isSpending: false }, hp: null,
     };
   });
   const route = s.routes[waveRouteOf(s)], first = route?.pts[0];

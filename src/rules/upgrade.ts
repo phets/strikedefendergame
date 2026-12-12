@@ -1,6 +1,6 @@
 /**
  * Setting one figure of an asset's row (a video game's rules): what a tree node does (src/rules/trees.ts), by the
- * figure's path in the row (`weapon.rounds`, `weapon.radius`, `rearm`...), on a copy: the table itself is never
+ * figure's path in the row (`charges`, `weapon.radius`, `cooldown`...), on a copy: the table itself is never
  * edited. Pure.
  *
  * @module

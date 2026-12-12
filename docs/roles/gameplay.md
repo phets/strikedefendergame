@@ -19,7 +19,8 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
 - **Balance before realism:** every number a player would feel lives in `src/balance.json`. Fake sizes and speeds
   where it plays better.
 - **Picture rules:** the UI and Rendering read the rules' views (`dropPreview`, `catchOf`, `treeViewOf`,
-  the `PassForecast.lossBy {gun, missile}`, `rearmOf`, `storesShown`). Changing a view's shape means telling them.
+  the `PassForecast.lossBy {gun, missile}`, `rearmOf`, `storesShown`, `cooldownOf` as the snapshot's `cooldowns`).
+  Changing a view's shape means telling them.
 - **Fixed footprints** (the owner, 2026-11-29): every card lays one footprint, its least length
   (`src/rules/pattern.ts layPattern`); the drag sets only its direction. A hit takes its whole damage anywhere inside
   its area. The C-130's teams go to the free houses nearest the press.
@@ -411,5 +412,13 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - **The tests that used GATE, CROSSROADS, FARM and NIGHTFALL as a wave mission** now use SPIT, SILVER, DAM, BRIDGE
     and the Harz's FRONT; GATE's golden hash is gone (the endless battle's stays). The voices' `waves.json` no longer
     lists them; their 22 recorded clips and manifest rows stay until the next `node tools/voices/lines.mjs`.
+- **One cooldown, with charges** (the owner, 2026-12-12; `src/rules/cooldown.ts`): an asset has `cooldown`, `charges`
+  (1 when absent) and `chargeGap` (1 s when absent); the old `turn`, `rearm` and `weapon.rounds` are gone. A charge
+  spent with others left: the next is ready after the gap. The last spent: the cooldown runs from that order (not the
+  impact or the landing) and refills them all. A set partly spent never refills. Every asset and tree node was ported
+  so a full load's cycle (all charges at once, then the cooldown) is what it was to the second; a node that changes
+  charges or the time to impact sets the cooldown too. The radio's "ready" is said only at a cooldown's end, its
+  "returning" after an asset's last pass in the air. The bots (`tests/support/bot.ts`) wait for a call's hits before
+  the next charge. `tests/cooldown.test.ts` pins the rule.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.

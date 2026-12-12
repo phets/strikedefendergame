@@ -52,7 +52,7 @@ describe('the upgrade nodes’ rules', () => {
   });
 
   it('R1: one round left picks one; a weapon that picks one, or is not guided, refuses further presses', () => {
-    const viper = withSet('viper', { 'weapon.picks': 2, 'weapon.rounds': 1 }), B = tableOf(['t72', 't72'], swap(viper));
+    const viper = withSet('viper', { 'weapon.picks': 2, charges: 1 }), B = tableOf(['t72', 't72'], swap(viper));
     const s = newBattle([route], B, 1);
     runFor(s, B, B.column.firstAt + 40);
     const p = vehiclePlace(s, s.vehicles[0]!);
@@ -116,7 +116,7 @@ describe('the upgrade nodes’ rules', () => {
   it('a node may set a word where the row has one, never a number for a word or a figure the row lacks', () => {
     expect(withSet('weasel', { 'weapon.guided.only': 'any' }).weapon.guided!.only).toBe('any');
     expect(() => withSet('weasel', { 'weapon.guided.only': 1 })).toThrow();
-    expect(() => withSet('hog', { 'weapon.rounds': 'many' })).toThrow();
+    expect(() => withSet('hog', { charges: 'many' })).toThrow();
     expect(() => withSet('hog', { 'pass.gunShare': 0.5 })).toThrow();
   });
 });

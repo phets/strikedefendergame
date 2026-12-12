@@ -22,6 +22,8 @@ import { isLost } from './refusal';
 import { changeAct, frontInside, isActSpent, stepFront } from './front';
 import { hurtOurs } from './frontFire';
 import { hasReserve, sendReserve } from './frontReserve';
+import { isWaveCut } from './frontSources';
+import { isBorderCrossed } from './frontObjective';
 
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
  * the enemy inside it, the anti-aircraft's fire on the flights, the flights that are shot down or done taken away, the
@@ -39,9 +41,10 @@ export function stepBattle(s: Battle, b: Balance): void {
     let tail = b.column.gap;
     const road = roadsOf(s.routes);
     for (const v of s.vehicles) if (v.hp > 0 && road[v.route] === road[route]) tail = Math.min(tail, v.along);
-    const first = Math.min(0, tail - b.column.gap) + (s.sent ? 0 : b.waves?.ahead ?? 0);
-    // (A front with the enemy's reserve: the column is taken from its park, src/rules/frontReserve.ts.)
-    if (b.front?.reserve) sendReserve(s, b, route, types.length, first);
+    const first = Math.min(0, tail - b.column.gap) + aheadOf(b, s.sent);
+    // (A wave from a source flattened passes with no column, src/rules/frontSources.ts; a front with the enemy's
+    // reserve takes the column from it, src/rules/frontReserve.ts.)
+    if (isWaveCut(s, s.sent)) { /* (Its turn passes.) */ } else if (b.front?.reserve) sendReserve(s, b, route, types.length, first);
     else types.forEach((type, k) => s.vehicles.push({ id: `c${s.sent}-${k}`, type, route, slot: k, along: first - k * b.column.gap, hp: b.types[type]?.hp ?? 100, reloadAt: 0, wave: s.sent }));
     s.sent++;
     // (None after a mission's last wave, nor after the last of an act that is not the last: src/rules/front.ts.)
@@ -80,9 +83,16 @@ export function stepBattle(s: Battle, b: Balance): void {
   }
   s.strikes = s.strikes.filter(q => q.at > s.time);
   flyMissiles(s, b, downed);
-  // An asset emptied and past its rearm has all its rounds again.
+  // An asset emptied and past its cooldown has all its charges again (src/rules/cooldown.ts).
   for (const a of s.fleet) if (s.time >= (s.readyAt[a.id] ?? 0) && !Object.values(s.rounds[a.id] ?? {}).some(n => n > 0)) s.rounds[a.id] = fullRounds(a);
   payWaves(s, b);
+}
+
+/** How far along its road wave `n`'s lead starts, m: its own `ahead` (by its row in the list), else the first
+ * wave's `waves.ahead`, else 0 (src/rules/spec.ts WavesSpec). */
+function aheadOf(b: Balance, n: number): number {
+  const w = b.waves, own = w?.aheads?.[n];
+  return own ?? (n ? 0 : w?.ahead ?? 0);
 }
 
 /** The flood once the dam is breached: what it sweeps away, drowns and brings down (src/rules/dam.ts); the buildings
@@ -108,6 +118,8 @@ function wearHolds(s: Battle, b: Balance): void {
     // (On a front, the enemy's line tanks on a stretch pushed back onto our edge wear the main position, and nothing
     // else does: src/rules/front.ts.)
     let here = !k && s.front ? frontInside(s) : 0;
+    // (A front lost at the border: the enemy's line across it ends the hold at once, src/rules/frontObjective.ts.)
+    if (!k && s.front && b.front?.lose === 'border' && isBorderCrossed(s)) s.holds[0] = 0;
     if (!s.front) for (const v of s.vehicles) {
       if (v.hp <= 0 || v.along < 0 || v.at || (s.routes[v.route]!.to ?? 0) !== k) continue;
       const p = vehiclePlace(s, v);

@@ -13,6 +13,7 @@ import { CUT } from './cutOut';
 import { damageOf, type ShelfPaint } from './scorch';
 import { AIM, decay, ease, FLY, flightPose, holdPose, kickOf, pose, RELOAD, type Pose } from './shelfMotion';
 import { storesShown, type RearmView } from '../../rules/rearm';
+import { chargesOf } from '../../rules/spec';
 import { emitStrike } from '../../contract/events';
 import { aimParts, spinParts, type Moving } from './unitParts';
 import { fireFor, glowFor, smokeFor, trailFor, V, type Fire } from './shelfFx';
@@ -60,7 +61,7 @@ export function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t:
     setRing(p, ring, kind);
     p.band.visible = lost; if (p.rod) p.rod.visible = !lost; st.lost(lost);
     p.wood.forEach(w => w.color.copy(w.userData.base as THREE.Color).multiplyScalar(lost ? 0.13 : 1));
-    const rounds = a?.weapon.rounds ?? 0, most = Math.max(rounds, a?.weapon.spec.rounds ?? rounds);
+    const rounds = a?.weapon.rounds ?? 0, most = Math.max(rounds, a ? chargesOf(a.spec) : rounds);
     p.pips.forEach((q, j) => { q.visible = !lost && j < Math.min(6, most); const m = q.material as THREE.MeshStandardMaterial; m.emissive.set(j < rounds ? 0xffc870 : 0x000000); m.emissiveIntensity = j < rounds ? 1.6 : 0; });
     s.ringKey = ringKey; s.fillStep = fillStep;
   } else if (fillStep !== s.fillStep) { setRing(p, ring, kind); s.fillStep = fillStep; }
