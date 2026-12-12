@@ -5,10 +5,11 @@
  *
  * - **Push** (the default): the stretch's line goes forward as the count and the line's shape let it, to its far edge.
  * - **Hold:** the stretch's line never goes past its hold line, m along the strip: a number; `start`, where it starts
- *   (`ours.at`); or `border`, as far on as the line may stand with every point of it, across the whole stretch, half
- *   our tanks' reach (`fire.range`) or more from the area's border (border.json, the line the border fence follows):
- *   our tanks stand half their reach on our side of it, and their zones (a circle of half the reach round each) end
- *   on it. A holding stretch still falls back when pushed and
+ *   (`ours.at`); or `border`, as far on as the line may stand with every point of it, across the whole stretch,
+ *   `border` m (frontRules) or more from the area's border (border.json, the line the border fence follows): close
+ *   enough that where our zones meet red's (src/render/marks/frontZones.ts) lies more or less on the border (the
+ *   owner, 2026-12-12: "the blue/red frontline lies more or less on the border"), while our tanks stay on our side
+ *   of it. A holding stretch still falls back when pushed and
  *   comes back up to its hold line, no further. It starts no further on than its hold line.
  * - **Its tanks dig in:** a holding stretch's places lie in a band whose front is the line itself (the band shifted
  *   back by its forward part, src/rules/frontBound.ts), so once the line stands at its hold line they stand still,
@@ -28,7 +29,7 @@
  *   where we now push.
  *
  * The cue is the units and the world: a holding stretch's tanks stop and stand facing the enemy, their zone's edge
- * still; in BORDER the border fence stands where the zones end. No mark of its own. Pure; no dice.
+ * still; in BORDER the border fence stands where our zones meet red's. No mark of its own. Pure; no dice.
  *
  * @module
  */
@@ -36,7 +37,7 @@ import { acrossOf, depthOf, frameOf, leftOf, onStretch, pointOf, type FrontPlan,
 import type { FrontGround } from './frontGround';
 
 /** What a stretch of a front is to do: push, or hold a line (m along the strip; `start`, its start; `border`, the
- * area's border less half our tanks' reach). */
+ * area's border less the front's `border` room). */
 type Objective = 'push' | { hold: number | 'start' | 'border' };
 
 /** A front's objective in its mission's file: one for every stretch, or one a stretch. */
@@ -57,14 +58,14 @@ function objectiveOf(f: Pick<FrontPlan, 'objective'>, k: number): Objective {
 /** Each stretch's hold line in front `f`, m along the strip (null: it pushes), read from the area's border's lines
  * `border` where a stretch holds the border (at its start when the ground has no border: a test's table without
  * one); undefined when the mission names no objective. A stretch the border does not cross is a mistake in the data. */
-export function holdsOf(f: FrontPlan & Pick<FrontSpec, 'fire'>, border: readonly Line[] = []): (number | null)[] | undefined {
+export function holdsOf(f: FrontPlan & Pick<FrontSpec, 'border'>, border: readonly Line[] = []): (number | null)[] | undefined {
   if (f.objective === undefined) return undefined;
   return Array.from({ length: f.stretches }, (_, k) => {
     const o = objectiveOf(f, k);
     if (o === 'push') return null;
     if (typeof o.hold === 'number') return o.hold;
     if (o.hold === 'start' || !border.length) return onStretch(f.ours.at, k);
-    const at = borderHold(f, k, border, f.fire.range / 2);
+    const at = borderHold(f, k, border, f.border);
     if (at === null) throw new Error(`the front's stretch ${k} holds the border, which does not cross it`);
     return at;
   });

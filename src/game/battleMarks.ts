@@ -20,6 +20,7 @@ import { mountDropMarks, heldMarks } from '../ui/dropMarks';
 import { economySvg } from '../ui/economy';
 import { mountEdgeBand } from '../ui/edgeBand';
 import { mountWhiteCloths } from '../ui/frontMarks';
+import { mountRearEdge } from '../ui/rearEdge';
 import { zoneKeeper, zoneUnitsOf } from '../ui/frontZones';
 import { banksBoxOf } from '../ui/zoneBanks';
 import { mountColumnCues } from '../ui/columnCues';
@@ -141,6 +142,9 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       // ground within half its gun's reach.)
       if (table.front && battle.front) {
         zones.draw(zoneUnitsOf(battle), battle.time, table.front.fire.range / 2);
+        // (Our rear edge, where the hold is lost: the mission's line in our ink, red-orange where broken through,
+        // src/ui/rearEdge.ts.)
+        mountRearEdge(view.marks, battle);
         // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts;
         // in a meeting before its line forms, the enemy's column closing on ours, src/rules/frontMeet.ts. Ours waits for
         // the arrows' green: `closingCuesOf(battle, 'ours')`.)
