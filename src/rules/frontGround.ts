@@ -12,7 +12,7 @@ import type { XY } from './pattern';
 import type { Structure } from './buildings';
 import { LAND } from '../area/area';
 import type { River, Road } from '../area/area';
-import { acrossOf, depthOf, frameOf, pointOf, type FrontPlan, type FrontRules } from './frontFrame';
+import { acrossOf, depthOf, frameOf, gapToPoint, pointOf, type FrontPlan, type FrontRules } from './frontFrame';
 import { riverCells, type Bridge, type Water } from './frontRiver';
 
 /** The front's ground in cells (`cell` m square), from `d0` m along the strip's axis and `a0` m across it, `nd` cells
@@ -38,6 +38,10 @@ const KIND = { open: 0, wood: 1, water: 2, wet: 3, house: 4, built: 5, bridge: 6
 const COST = { wet: 4, built: 1.4, never: 400 } as const;
 /** How far from a house's clear room a tank still stands "beside" it, m. */
 const BESIDE_M = 30;
+
+/** How much further along the strip than across it a house's or a street's reach is looked for, as a share of it (a bent
+ * strip's cells lean with the bend: src/rules/frontFrame.ts bendAt). */
+const SLANT = 1.5;
 
 /** What the land class `c` is to a tank (null: off the area's data, as water). */
 function kindOf(c: number | null): number {
@@ -77,11 +81,13 @@ export function groundMade(f: FrontPlan & Pick<FrontRules, 'spots' | 'bound' | '
  * in `beside` those a little further out, where a tank stands beside it, and in `body` those of the house itself
  * (within BODY of its reach: never a place, even on a street). */
 function markHouse(f: FrontPlan, g: FrontGround, kind: Uint8Array, beside: Uint8Array, body: Uint8Array, st: Structure, room: number): void {
-  const q = frameOf(f), depth = (st.x - f.from[0]) * q.ux + (st.y - f.from[1]) * q.uy, across = (st.x - f.from[0]) * q.rx + (st.y - f.from[1]) * q.ry;
-  const reach = room + BESIDE_M, i0 = Math.max(0, Math.floor((depth - reach - g.d0) / g.cell)), i1 = Math.min(g.nd - 1, Math.floor((depth + reach - g.d0) / g.cell));
+  const q = frameOf(f), depth = depthOf(f, q, st.x, st.y), across = acrossOf(f, q, st.x, st.y);
+  // (Along a bent strip a cell's depth leans with the bend: SLANT of the reach more each way, and the gap measured on
+  // the ground.)
+  const reach = room + BESIDE_M, i0 = Math.max(0, Math.floor((depth - reach * SLANT - g.d0) / g.cell)), i1 = Math.min(g.nd - 1, Math.floor((depth + reach * SLANT - g.d0) / g.cell));
   const j0 = Math.max(0, Math.floor((across - reach - g.a0) / g.cell)), j1 = Math.min(g.na - 1, Math.floor((across + reach - g.a0) / g.cell));
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-    const d = Math.hypot(g.d0 + (i + 0.5) * g.cell - depth, g.a0 + (j + 0.5) * g.cell - across);
+    const d = gapToPoint(f, q, st.x, st.y, g.d0 + (i + 0.5) * g.cell, g.a0 + (j + 0.5) * g.cell);
     if (d < st.reach * BODY) body[i * g.na + j] = 1;
     if (d < room) kind[i * g.na + j] = KIND.house;
     else if (d < reach) beside[i * g.na + j] = 1;
@@ -100,9 +106,9 @@ function openStreets(f: FrontPlan, g: FrontGround, kind: Uint8Array, body: Uint8
     const far = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.ceil(far / (g.cell / 3)));
     for (let n = 0; n <= steps; n++) {
       const x = a[0] + ((b[0] - a[0]) * n) / steps, y = a[1] + ((b[1] - a[1]) * n) / steps, pd = depthOf(f, q, x, y), pa = acrossOf(f, q, x, y);
-      for (let i = Math.floor((pd - reach - g.d0) / g.cell); i <= Math.floor((pd + reach - g.d0) / g.cell); i++) for (let j = Math.floor((pa - reach - g.a0) / g.cell); j <= Math.floor((pa + reach - g.a0) / g.cell); j++) {
+      for (let i = Math.floor((pd - reach * SLANT - g.d0) / g.cell); i <= Math.floor((pd + reach * SLANT - g.d0) / g.cell); i++) for (let j = Math.floor((pa - reach - g.a0) / g.cell); j <= Math.floor((pa + reach - g.a0) / g.cell); j++) {
         if (i < 0 || j < 0 || i >= g.nd || j >= g.na || kind[i * g.na + j] !== KIND.house) continue;
-        if (Math.hypot(g.d0 + (i + 0.5) * g.cell - pd, g.a0 + (j + 0.5) * g.cell - pa) <= reach) { kind[i * g.na + j] = body[i * g.na + j] ? KIND.wall : KIND.built; (g.streets ??= new Uint8Array(g.nd * g.na))[i * g.na + j] = 1; }
+        if (gapToPoint(f, q, x, y, g.d0 + (i + 0.5) * g.cell, g.a0 + (j + 0.5) * g.cell) <= reach) { kind[i * g.na + j] = body[i * g.na + j] ? KIND.wall : KIND.built; (g.streets ??= new Uint8Array(g.nd * g.na))[i * g.na + j] = 1; }
       }
     }
   }
@@ -210,8 +216,8 @@ const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2],
  * of ours, `isOurs`, a cell past a hold line: `held`); a tank that starts in such a cell leaves it by the shortest way. Null when no such way is (the place is cut off). */
 export function wayOn(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wander: number, isOurs = false): number[] | null {
   const q = frameOf(f), cellOf = (p: XY): number => {
-    const i = Math.max(0, Math.min(g.nd - 1, Math.floor(((p.x - f.from[0]) * q.ux + (p.y - f.from[1]) * q.uy - g.d0) / g.cell)));
-    return i * g.na + Math.max(0, Math.min(g.na - 1, Math.floor(((p.x - f.from[0]) * q.rx + (p.y - f.from[1]) * q.ry - g.a0) / g.cell)));
+    const i = Math.max(0, Math.min(g.nd - 1, Math.floor((depthOf(f, q, p.x, p.y) - g.d0) / g.cell)));
+    return i * g.na + Math.max(0, Math.min(g.na - 1, Math.floor((acrossOf(f, q, p.x, p.y) - g.a0) / g.cell)));
   };
   const start = cellOf(from), goal = cellOf(to);
   if (start === goal) return [to.x, to.y];

@@ -14,7 +14,7 @@ import type { XY } from './pattern';
 import type { Route } from './road';
 import type { Structure } from './buildings';
 import type { Balance } from './spec';
-import { frameOf, pointOf, type FrontSpec } from './frontFrame';
+import { acrossOf, depthOf, frameOf, pointOf, type FrontSpec } from './frontFrame';
 import { canStand, cellAt, groundMade, noise, type FrontGround } from './frontGround';
 import { bankOf } from './frontRiver';
 
@@ -98,7 +98,7 @@ export function findSpots(on: SpotGround, ask: Ask): number {
 /** findSpots with the least room `apart` m from a taken place. */
 function weighSpots(on: SpotGround, ask: Ask, apart: number): void {
   const { f, g } = on, r = f.spots, q = frameOf(f), step = r.step;
-  const fromDepth = (ask.from.x - f.from[0]) * q.ux + (ask.from.y - f.from[1]) * q.uy, fromAcross = (ask.from.x - f.from[0]) * q.rx + (ask.from.y - f.from[1]) * q.ry;
+  const fromDepth = depthOf(f, q, ask.from.x, ask.from.y), fromAcross = acrossOf(f, q, ask.from.x, ask.from.y);
   FOUND.n = 0;
   // (Each tank's lattice is shifted by its own part of a step.)
   for (let d = ask.lo + noise(ask.key, 1, 2) * step; d <= ask.hi; d += step) for (let a = ask.left + noise(ask.key, 3, 4) * step; a <= ask.right; a += step) {

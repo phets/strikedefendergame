@@ -3,25 +3,25 @@
   "name": "BORDER",
   "seed": 41,
   "pin": [
-    0.28,
-    0.28
+    0.2,
+    0.38
   ],
   "look": {
     "hour": 10,
     "weather": "clear",
     "camera": {
       "at": [
-        -640,
-        -3800
+        -1150,
+        -4100
       ],
-      "dist": 1900,
+      "dist": 3300,
       "az": 2.0
     }
   },
   "entries": {
-    "geisa": [
-      155,
-      -3769
+    "east": [
+      1900,
+      -3716
     ]
   },
   "position": {
@@ -29,48 +29,99 @@
     "y": -3931,
     "hold": 240
   },
+  "positions": [
+    {
+      "id": "alpha",
+      "x": -150,
+      "y": -3150,
+      "radius": 150,
+      "hold": 240,
+      "drain": 1
+    },
+    {
+      "id": "track",
+      "x": -250,
+      "y": -3700,
+      "radius": 150,
+      "hold": 240,
+      "drain": 1
+    },
+    {
+      "id": "south",
+      "x": -535,
+      "y": -4053,
+      "radius": 150,
+      "hold": 240,
+      "drain": 1
+    }
+  ],
   "front": {
     "from": [
-      -1101,
-      -3685
+      -1415,
+      -4017
     ],
     "to": [
-      -601,
-      -4204
+      -808,
+      -4367
     ],
-    "stretches": 6,
-    "width": 240,
+    "stretches": 12,
+    "width": 253.0,
     "ours": {
       "type": "m1",
-      "each": 3,
+      "each": [
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
       "at": [
-        263,
-        251,
-        262,
-        280,
-        301,
-        311
+        271,
+        244,
+        267,
+        269,
+        275,
+        275,
+        275,
+        275,
+        266,
+        275,
+        266,
+        275
       ],
       "entry": [
-        -1370,
-        -3931
+        -2525,
+        -4024
       ],
       "arrive": {
-        "first": 60,
-        "every": 150,
+        "first": 30,
+        "every": 120,
         "tanks": 2,
-        "ahead": 250
+        "ahead": 500
       }
     },
     "theirs": {
       "type": "t72",
       "each": [
-        3,
-        3,
+        4,
         3,
         4,
         3,
-        3
+        2,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
       ],
       "gap": 110,
       "with": [
@@ -81,7 +132,7 @@
         },
         {
           "type": "zsu234",
-          "stretch": 4,
+          "stretch": 5,
           "behind": 90
         }
       ]
@@ -94,7 +145,6 @@
         "t72",
         "t72",
         "t72",
-        "zsu234",
         "t72",
         "t72",
         "t72",
@@ -103,6 +153,7 @@
         "t72",
         "t72",
         "zsu234",
+        "t72",
         "t72",
         "t72",
         "t72",
@@ -113,11 +164,26 @@
         "t72",
         "t72"
       ]
-    }
+    },
+    "bend": [
+      115,
+      159,
+      309,
+      189,
+      130,
+      78,
+      27,
+      -42,
+      -112,
+      -169,
+      -211,
+      -248,
+      -223
+    ]
   },
   "waves": {
-    "first": 10,
-    "every": 60,
+    "first": 5,
+    "every": 30,
     "early": 0,
     "bonus": 0,
     "bonusGrowth": 0,
@@ -125,7 +191,12 @@
     "growthEvery": 1,
     "list": [
       {
-        "entry": "geisa",
+        "entry": "east",
+        "to": "alpha",
+        "stretches": [
+          0,
+          2
+        ],
         "mix": [
           "t72",
           "t72",
@@ -133,7 +204,12 @@
         ]
       },
       {
-        "entry": "geisa",
+        "entry": "east",
+        "to": "track",
+        "stretches": [
+          2,
+          3
+        ],
         "mix": [
           "t72",
           "t72",
@@ -141,7 +217,25 @@
         ]
       },
       {
-        "entry": "geisa",
+        "entry": "east",
+        "to": "south",
+        "stretches": [
+          5,
+          6
+        ],
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "to": "alpha",
+        "stretches": [
+          0,
+          2
+        ],
         "mix": [
           "t72",
           "zsu234",
@@ -149,7 +243,12 @@
         ]
       },
       {
-        "entry": "geisa",
+        "entry": "east",
+        "to": "track",
+        "stretches": [
+          2,
+          3
+        ],
         "mix": [
           "t72",
           "t72",
@@ -157,7 +256,12 @@
         ]
       },
       {
-        "entry": "geisa",
+        "entry": "east",
+        "to": "south",
+        "stretches": [
+          5,
+          6
+        ],
         "mix": [
           "t72",
           "t72",
@@ -165,22 +269,20 @@
         ]
       },
       {
-        "entry": "geisa",
-        "mix": [
-          "t72",
-          "t72",
-          "zsu234"
-        ]
-      },
-      {
-        "entry": "geisa",
+        "entry": "east",
+        "to": "alpha",
+        "stretches": [
+          0,
+          2
+        ],
         "mix": [
           "t72",
           "t72",
           "t72"
         ]
       }
-    ]
+    ],
+    "ahead": 2300
   },
   "economy": {
     "start": 200
@@ -208,9 +310,12 @@
   },
   "voice": "pending",
   "spoken": {
-    "geisa": "from the Geisa road"
+    "east": "from Geisa"
   },
   "spokenAt": {
-    "main": "the line"
+    "main": "the line",
+    "alpha": "Point Alpha",
+    "track": "the border track",
+    "south": "south of the road"
   }
 }

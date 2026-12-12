@@ -84,6 +84,9 @@ export interface WavesSpec { first: number; every: number; before?: number[]; mi
   /** The waves that are flank columns (a front mission's with an open flank, src/rules/frontFlank.ts): one a mix,
    * repeating as `together`. */
   flank?: boolean[];
+  /** The stretches each wave may join on a front (a mission's `stretches`: the first and the last; null, any;
+   * src/rules/frontArrive.ts): one a mix, repeating as `together`. */
+  sectors?: ([number, number] | null)[];
   /** A mission in acts: the first row of its last act's waves; past the list, the rows from there repeat (waveRow).
    * Absent: past the list the last mix comes again, on the list's roads in turn. */
   loopFrom?: number; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number };

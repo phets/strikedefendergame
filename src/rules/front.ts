@@ -106,7 +106,7 @@ import { meetingOf, stepMeeting } from './frontMeet';
 import { atRiver, isOnBank, topOf } from './frontRiver';
 import { isHoldWon, watchHold } from './frontReserve';
 import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
-import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
+import { frameOf, gapToPoint, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
 // (The tests read these two from here, as before the rules were split.)
 export { turnOf } from './frontArrive';
@@ -270,7 +270,7 @@ export function isActSpent(s: Battle): boolean {
 
 /** How far the tank at (x, y) is from the point of its line `depth` m along the axis and `across` m across it. */
 function gapTo(f: FrontPlan, q: Frame, x: number, y: number, depth: number, across: number): number {
-  return Math.hypot(f.from[0] + q.ux * depth + q.rx * across - x, f.from[1] + q.uy * depth + q.ry * across - y);
+  return gapToPoint(f, q, x, y, depth, across);
 }
 
 /** The counts of this step (OURS, THEIRS: the tanks that move a stretch, running and within a gap of their line;
@@ -408,7 +408,8 @@ export function frontViewOf(s: Battle): FrontView | null {
     const isFaced = s.vehicles.some(v => v.hp > 0 && v.stretch === k && !!v.at);
     return { a, b, mid: pointOf(f, depth, left + f.width / 2), ...(isFaced ? { ahead: pointOf(f, depth + f.theirs.gap, left + f.width / 2) } : {}), flow: state.flow[k] ?? 0, ...(isWaterAt(f, k, depth) ? { closed: true } : {}) };
   });
-  held.push(pointOf(f, 0, q.width / 2));
+  // (Back along our edge, through each bound between two stretches where the strip bends.)
+  for (let k = f.stretches; k >= 1; k--) if (f.bend || k === f.stretches) held.push(pointOf(f, 0, leftOf(f, k)));
   const n = state.act ?? 0, act = f.acts?.[n];
   return { held, stretches, ...(f.acts && act ? { act: { n, of: f.acts.length, goal: act.goal, ...(act.until !== undefined && n < f.acts.length - 1 ? { next: act.until } : {}) } } : {}) };
 }
