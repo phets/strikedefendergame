@@ -73,9 +73,16 @@ export function bakeSizeOf(scene: THREE.Object3D): BakeSize {
 function padSkeleton(m: THREE.SkinnedMesh, count: number): void {
   const bones = m.skeleton.bones, inverses = m.skeleton.boneInverses;
   if (bones.length >= count) return;
-  const idle = Array.from({ length: count - bones.length }, () => new THREE.Bone());
-  m.skeleton = new THREE.Skeleton([...bones, ...idle], [...inverses, ...idle.map(() => new THREE.Matrix4())]);
+  // (One idle bone and its inverse for every pad: never posed, in no scene (no parent: the bone trees and parking pass
+  // it by), its matrices the identity. A bone of its own each made some 0.8 GB of garbage in EAST QUARTER's 300 s, each
+  // an Object3D, a house's dozens to hundreds as it was placed; 2026-12-12, the 3070's 100 to 150 ms frames were GC.)
+  const n = count - bones.length;
+  m.skeleton = new THREE.Skeleton([...bones, ...Array<THREE.Bone>(n).fill(IDLE_BONE)], [...inverses, ...Array<THREE.Matrix4>(n).fill(IDLE_INVERSE)]);
 }
+
+/** The idle bone every skeleton is padded with (padSkeleton), and its inverse. */
+const IDLE_BONE = new THREE.Bone(), IDLE_INVERSE = new THREE.Matrix4();
+IDLE_BONE.matrixAutoUpdate = false;
 
 /** A bake made ready to stand: its skinned mesh cloned (geometry shared, its own bones) in `look`'s materials, its
  * fall's clip bound to its bones (boneClip.ts). */

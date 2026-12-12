@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { bakeSizeOf, SKELETON } from '../../src/render/destruction/collapseBakes';
+import { bakeSizeOf, prepareFrom, SKELETON } from '../../src/render/destruction/collapseBakes';
 
 /** Each archetype's footprint as its README gives it, m (length × depth over all). */
 const TABLE = { house1: [10, 8], house2: [12, 10], house3: [14, 10], houseL: [12, 13], barn: [24, 14], garage: [7, 5], shed: [4, 3] } as const;
@@ -70,4 +70,25 @@ test('every bake and staged bake fits the bone count they are all padded to (one
       for (const skin of json.skins ?? []) expect(skin.joints.length, `${name}/${file}`).toBeLessThanOrEqual(SKELETON.bones);
     }
   }
+});
+
+test('pads every skeleton with one shared idle bone, in no scene, its slots the identity', () => {
+  // (A bone of its own each was some 0.8 GB of garbage in EAST QUARTER's 300 s: the 3070's 100 to 150 ms GC frames.)
+  const bone = new THREE.Bone(), geometry = new THREE.BoxGeometry();
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(4 * geometry.getAttribute('position').count), 4));
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Float32Array(4 * geometry.getAttribute('position').count).fill(0.25), 4));
+  const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshStandardMaterial()), scene = new THREE.Group();
+  mesh.add(bone); mesh.bind(new THREE.Skeleton([bone])); scene.add(mesh);
+  bone.name = 'b0';
+  const bake = { scene, animations: [new THREE.AnimationClip('collapse', 1, [new THREE.VectorKeyframeTrack('b0.position', [0, 1], [0, 0, 0, 0, 1, 0])])] } as never;
+  const mat = new THREE.MeshStandardNodeMaterial(), look = { core: mat, inside: mat, house: mat } as never;
+  const skinnedOf = (root: THREE.Object3D) => { let m: THREE.SkinnedMesh | undefined; root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) m = o as THREE.SkinnedMesh; }); return m!; };
+  const a = skinnedOf(prepareFrom(bake, 8, look).root), b = skinnedOf(prepareFrom(bake, 8, look).root);
+  expect(a.skeleton.bones).toHaveLength(8);
+  expect(a.skeleton.bones[0]).not.toBe(b.skeleton.bones[0]);
+  expect(new Set([...a.skeleton.bones.slice(1), ...b.skeleton.bones.slice(1)]).size).toBe(1);
+  expect(a.skeleton.bones[1]!.parent).toBeNull();
+  a.skeleton.bones[0]!.position.set(3, 0, 0); a.updateMatrixWorld(true); a.skeleton.update();
+  expect(Array.from(a.skeleton.boneMatrices!.slice(16, 32))).toEqual(new THREE.Matrix4().toArray());
+  expect(a.skeleton.boneMatrices![12]).toBeCloseTo(3);
 });
