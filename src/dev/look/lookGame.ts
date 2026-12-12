@@ -113,8 +113,8 @@ async function start(): Promise<void> {
   const balance = structuredClone(balanceTable) as unknown as Balance;
   Object.assign(balance.position, POSITION, { radius: 150 });
   balance.entries = ENTRIES;
-  // The trial's bomber rearms quickly, so the pictures have hits to show.
-  for (const a of balance.assets) a.rearm = Math.min(a.rearm, 20);
+  // The trial's bombers cool down quickly, so the pictures have hits to show.
+  for (const a of balance.assets) a.cooldown = Math.min(a.cooldown, 20);
   // The patch's size: about 1.5 × life (a T-72 some 10.4 m long).
   balance.column.body = 5.7;
   balance.column.gap = 45;

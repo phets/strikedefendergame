@@ -9,7 +9,7 @@ import { DIVE, HIGH, drawnFlight, gunOpensOf } from '../src/game/drawnPass';
 import { flightPose } from '../src/rules/air';
 import { newBattle } from '../src/rules/state';
 import { orderStrike } from '../src/rules/order';
-import type { Balance } from '../src/rules/spec';
+import { chargesOf, type Balance } from '../src/rules/spec';
 import { straightRoute } from './support/battle';
 
 // A video game: how the picture flies a pass (the owner, 2026-11-27: the A-10 dives and fires its gun; the B-52 is seen).
@@ -21,7 +21,7 @@ const ordered = (asset: string) => {
   // (An asset not in the starting fleet joins it, as if bought.)
   if (!s.fleet.some(q => q.id === asset)) {
     const t = structuredClone(quiet.assets.find(q => q.id === asset)!);
-    s.fleet.push(t); s.airHp[t.id] = t.pass!.hp; s.rounds[t.id] = { [t.weapon.id]: t.weapon.rounds };
+    s.fleet.push(t); s.airHp[t.id] = t.pass!.hp; s.rounds[t.id] = { [t.weapon.id]: chargesOf(t) };
   }
   const a = s.fleet.find(q => q.id === asset)!;
   orderStrike(s, a, a.weapon, { x: 1500, y: 500 }, { x: 1500, y: 800 });

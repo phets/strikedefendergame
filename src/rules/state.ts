@@ -14,7 +14,7 @@ import type { Unit, UnitShot } from './ground';
 import type { Flight } from './air';
 import { seaRoute } from './water';
 import type { Fallen, Staged, Wrecks } from './buildings';
-import { positionsOf, type AssetSpec, type Balance, type WavesSpec } from './spec';
+import { chargesOf, positionsOf, type AssetSpec, type Balance, type WavesSpec } from './spec';
 import { newFront, type FrontState } from './front';
 
 /** A vehicle: its id, its type, its route, its place in its column (0 the lead), how far along its route, m, its hit
@@ -98,7 +98,7 @@ export interface Battle {
   falls: Fall[];
   /** The guided missiles due or in the air. */
   missiles: Missile[];
-  /** Each asset's rounds left, by weapon id. */
+  /** Each asset's charges left, by weapon id (src/rules/cooldown.ts). */
   rounds: Record<string, Record<string, number>>;
   /** The bursts so far (the picture draws the recent ones by time, and a mark for each). */
   bursts: Burst[];
@@ -193,8 +193,8 @@ export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   return s;
 }
 
-/** An asset's rounds when it is rearmed. */
-export const fullRounds = (a: AssetSpec): Record<string, number> => ({ [a.weapon.id]: a.weapon.rounds });
+/** An asset's charges when its cooldown has refilled them. */
+export const fullRounds = (a: AssetSpec): Record<string, number> => ({ [a.weapon.id]: chargesOf(a) });
 
 /** A copy of template `t` joins the fleet under its own id (the template's for the first, then numbered), its hit points
  * and its rounds full. */

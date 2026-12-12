@@ -16,10 +16,10 @@ const SHIPPED = balance as unknown as Balance;
 const node = (id: string, price: number, set?: Record<string, number>, fielding?: number) => ({ id, price, sign: 'rounds', ...(set ? { set } : {}), ...(fielding ? { fielding } : {}) });
 /** A made-up HOG tree: standard 100, path a 200 then 300, path b 250 then 350. */
 const T: UnitTree = {
-  asset: 'hog', standard: node('std', 100, { 'weapon.rounds': 3 }),
+  asset: 'hog', standard: node('std', 100, { charges: 3 }),
   paths: [
     { id: 'a', mark: 'ma', nodes: [node('a1', 200, { 'weapon.damage': 40 }), node('a2', 300, { 'weapon.damage': 50 })] },
-    { id: 'b', mark: 'mb', nodes: [node('b1', 250, { 'weapon.rounds': 4 }, 100), node('b2', 350, { rearm: 40 })] },
+    { id: 'b', mark: 'mb', nodes: [node('b1', 250, { charges: 4 }, 100), node('b2', 350, { cooldown: 40 })] },
   ],
 };
 const rich = (n = 5000): Progress => ({ ...newProgress(['hog']), currency: n });
@@ -87,10 +87,10 @@ describe('the unit upgrade trees', () => {
   it('the nodes owned are laid over the table: their figures and the fielding price; the table itself untouched', () => {
     const g = buyNode(buyNode(rich(), T, 'b'), T, 'b'), b = withTrees(SHIPPED, [T], g), hog = b.assets.find(a => a.id === 'hog')!;
     const was = SHIPPED.assets.find(a => a.id === 'hog')!;
-    expect(hog.weapon.rounds).toBe(4);
+    expect(hog.charges).toBe(4);
     expect(hog.price).toBe(was.price! + 100);
     expect(states(g).fielding).toBe(100);
-    expect(was.weapon.rounds).toBe((balance as unknown as Balance).assets.find(a => a.id === 'hog')!.weapon.rounds);
+    expect(was.charges).toBe((balance as unknown as Balance).assets.find(a => a.id === 'hog')!.charges);
     expect(withTrees(SHIPPED, [T], rich()).assets.find(a => a.id === 'hog')).toEqual(was);
   });
 
@@ -115,7 +115,7 @@ describe('the unit upgrade trees', () => {
     expect(owning([T], 'b2')).toEqual({ hog: { standard: true, path: 'b', depth: 2 } });
     expect(owning([T], 'nope')).toBeNull();
     const hog = withNode(SHIPPED, [T], 'a2').assets.find(a => a.id === 'hog')!;
-    expect([hog.weapon.rounds, hog.weapon.damage]).toEqual([3, 50]);
+    expect([hog.charges, hog.weapon.damage]).toEqual([3, 50]);
     expect(() => withNode(SHIPPED, [T], 'nope')).toThrow(/nope/);
   });
 

@@ -6,6 +6,7 @@
  * @module
  */
 import type { HudModel } from '../game/hudModel';
+import type { CooldownView } from '../rules/cooldown';
 import type { FloodFile } from '../rules/dam';
 
 /** A vehicle as the picture is handed it (the snapshot agreed with the engine track); `health`: its hit points left as
@@ -139,6 +140,10 @@ export interface Snapshot {
   positions?: readonly PositionPose[];
   /** What the player's panels show (src/game/hudModel.ts): the look view's aircraft window reads it. */
   hud?: HudModel;
+  /** Each of the fleet's units' charges and cooldown, in the fleet's order (src/rules/cooldown.ts cooldownOf): its phase,
+   * charges left and when full, the charge gap's and the cooldown's share done, and the seconds until a charge is ready.
+   * For the shelf and the panels; nothing draws it yet (the art director's design). */
+  cooldowns?: readonly CooldownView[];
   /** The paratroopers (src/render/units/paraDrop.ts): the teams under their canopies, the chutes of the teams lost, the
    * houses held, and the enemy's nests (the BMP-2's squads in their buildings). */
   para?: { drops: readonly DropPose[]; cloths: readonly ClothPose[]; held: readonly HeldPose[]; nests?: readonly NestPose[] };

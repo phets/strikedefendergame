@@ -9,7 +9,7 @@ import { hudModel } from '../src/game/hudModel';
 import { buy } from '../src/rules/shop';
 import { newBattle } from '../src/rules/state';
 import { stepBattle } from '../src/rules/step';
-import type { Balance } from '../src/rules/spec';
+import { chargesOf, type Balance } from '../src/rules/spec';
 import { earlyBonus, isCallOpen } from '../src/rules/earlyCall';
 import { routeOf } from '../src/rules/road';
 import { runFor, straightRoute } from './support/battle';
@@ -26,7 +26,7 @@ describe('the panels’ model', () => {
     expect(m.assets.map(a => a.spec.id)).toEqual(['hog', 'light']);
     expect(m.assets[0]!.isPicked).toBe(true);
     expect(m.assets[0]!.state.kind).toBe('ready');
-    expect(m.assets[0]!.weapon.rounds).toBe(B.assets.find(a => a.id === 'hog')!.weapon.rounds);
+    expect(m.assets[0]!.weapon.rounds).toBe(chargesOf(B.assets.find(a => a.id === 'hog')!));
     expect(m.shop.every(i => i.isAffordable === s.money >= i.price)).toBe(true);
     expect(m.next?.mix).toEqual(B.waves!.mixes[0]);
   });

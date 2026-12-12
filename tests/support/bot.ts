@@ -42,7 +42,7 @@ import { buy, canBuy, shopOf } from '../../src/rules/shop';
 import { forecastPass } from '../../src/rules/forecast';
 import { isReady } from '../../src/rules/refusal';
 import { seenPlaceAfter, typeOf } from '../../src/rules/vehicles';
-import type { AssetSpec, Balance, WeaponSpec } from '../../src/rules/spec';
+import { chargeGapOf, chargesOf, type AssetSpec, type Balance, type WeaponSpec } from '../../src/rules/spec';
 import { waveRouteOf, type Battle, type Vehicle } from '../../src/rules/state';
 import { callEarly } from '../../src/rules/earlyCall';
 import type { Condition } from '../../src/rules/stars';
@@ -124,6 +124,9 @@ function strikeReading(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Ve
   return best ? order(a, w, best.from, best.to) : false;
 }
 
+/** Whether asset `a`'s last call is still on its way (its hits not landed, its missiles not struck). */
+const isInbound = (s: Battle, a: AssetSpec): boolean => s.strikes.some(k => k.asset === a.id) || s.missiles.some(m => m.asset === a.id);
+
 /** One decision, made once a second: strikes with every asset ready, then the shopping. With `spare`, it spares the
  * town: no strike that could reach an empty house standing (reachesEmptyHouse). */
 export function play(s: Battle, b: Balance, given: Strategy, spare = false): void {
@@ -141,6 +144,8 @@ export function play(s: Battle, b: Balance, given: Strategy, spare = false): voi
   if (isBreaching) breachDam(s, b, order);
   for (const a of s.fleet) {
     if (!isReady(s, a) || (isBreaching && breaks(b, a))) continue;
+    // (A charge left waits for the last call's hits, as a player watches a pass land before the next: src/rules/cooldown.ts.)
+    if (isInbound(s, a)) continue;
     const has = (w: WeaponSpec) => (s.rounds[a.id]?.[w.id] ?? 0) > 0;
     if ((how === 'careful' || how === 'aaFirst' || isLiner) && aa.length) {
       // The anti-aircraft first: artillery (nothing can shoot it) or a missile (from stand-off).
@@ -196,13 +201,14 @@ function breachDam(s: Battle, b: Balance, order: (a: AssetSpec, w: WeaponSpec, s
 
 /** What an asset is worth to a bot that strikes the column's lead: the damage it can deliver a minute, its weapon's
  * damage times its hits a release (the pattern's count, and the vehicles at the column's gap one hit's radius reaches)
- * times its rounds, over a sortie (a pass a round, `turn` s apart, then the rearm). 0 for a missile that takes only
+ * times its charges, over a full load's cycle (the charges a gap apart, then the cooldown: src/rules/cooldown.ts). 0 for a missile that takes only
  * anti-aircraft (it never strikes those) and for an asset the table does not have. */
 export function valueOf(b: Balance, asset: string): number {
   const a = b.assets.find(q => q.id === asset);
   if (!a || a.weapon.guided?.only === 'aa') return 0;
   const w = a.weapon, hits = ('count' in w.pattern ? w.pattern.count : 1) * Math.max(1, (2 * w.radius) / b.column.gap);
-  return (60 * w.damage * hits * w.rounds) / Math.max(1, w.rounds * a.turn + a.rearm);
+  const n = chargesOf(a);
+  return (60 * w.damage * hits * n) / Math.max(1, (n - 1) * chargeGapOf(a) + a.cooldown);
 }
 
 /** The most houses a bot holds before it stops dropping. */

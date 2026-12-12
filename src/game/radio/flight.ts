@@ -41,8 +41,9 @@ export function flightEvents(w: RadioWatch, s: Battle): RadioEvent[] {
   for (const [id, asset] of [...w.flights]) {
     if (now.has(id)) continue;
     w.flights.delete(id); w.checkedAt.delete(id);
-    // Home to rearm: its pass over, alive, its rounds spent (a sortie of several passes says it once, after its last).
-    const left = Object.values(s.rounds[asset] ?? {}).some(n => n > 0);
+    // Home to rearm: its pass over, alive, its charges spent (a sortie of several passes says it once, after its last:
+    // with charges a second apart, the last pass may still be in the air as the first leaves).
+    const left = Object.values(s.rounds[asset] ?? {}).some(n => n > 0) || s.flights.some(f => f.asset === asset);
     if (!left && (s.airHp[asset] ?? 1) > 0) out.push(ev(s.time, speaker(w, asset), 4, { is: 'returning', n: 1 }));
   }
   return out;
@@ -81,14 +82,15 @@ function release(w: RadioWatch, out: RadioEvent[], e: RadioEvent, strike: string
   else out.push(e);
 }
 
-/** An asset newly rearmed and ready. */
+/** An asset newly rearmed and ready: at the end of its cooldown, never of a charge gap (an asset with charges left
+ * counts as ready to the radio; src/rules/cooldown.ts). */
 export function readyEvents(w: RadioWatch, s: Battle): RadioEvent[] {
   const out: RadioEvent[] = [];
   // Said only while nothing else the player has is ready to use (the HUD shows it): an asset ready before this look and
   // still free, aircraft or battery (the lead's ruling, 2026-11-28).
   const free = s.fleet.some(q => w.ready[q.id] === true && isReady(s, q, q.weapon));
   for (const a of s.fleet) {
-    const is = s.time >= (s.readyAt[a.id] ?? 0);
+    const is = s.time >= (s.readyAt[a.id] ?? 0) || Object.values(s.rounds[a.id] ?? {}).some(n => n > 0);
     if (is && w.ready[a.id] === false && !free) out.push(ev(s.time, speaker(w, a.id), 3, { is: 'ready', n: 1 }));
     w.ready[a.id] = is;
   }

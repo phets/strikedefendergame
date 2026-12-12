@@ -13,7 +13,7 @@ import { HOVER_REACH, hoverOf, orderStrike } from '../src/rules/order';
 import { newBattle } from '../src/rules/state';
 import { stepBattle } from '../src/rules/step';
 import { vehiclePlace } from '../src/rules/vehicles';
-import type { AssetSpec, Balance } from '../src/rules/spec';
+import { chargeGapOf, type AssetSpec, type Balance } from '../src/rules/spec';
 import type { Battle } from '../src/rules/state';
 import { withNode } from '../src/rules/trees';
 import { TREES } from '../src/missions';
@@ -56,11 +56,11 @@ describe('the COBRA’s hover', () => {
     expect(hoverOf(s, a)).toBeNull();
   });
 
-  it('a call while it hovers launches from there at once: no new pass, one more round spent, ready after its turn', () => {
+  it('a call while it hovers launches from there at once: no new pass, one more charge spent, ready after its charge gap', () => {
     const b = tableOf('cobra-hover'), { s, a } = battleOf(b), v = s.vehicles.find(q => q.hp > 0)!;
     expect(orderStrike(s, a, a.weapon, vehiclePlace(s, v), vehiclePlace(s, v))).toBe(true);
     const f = s.flights[0]!, over = flightPose(f, f.releaseAt);
-    run(s, b, f.releaseAt - s.time + a.turn + 1);
+    run(s, b, f.releaseAt - s.time + chargeGapOf(a) + 1);
     expect(hoverOf(s, a)).toBe(f);
     const w = near(s, over.x - 300), before = s.rounds[a.id]![a.weapon.id]!;
     expect(orderStrike(s, a, a.weapon, vehiclePlace(s, w), vehiclePlace(s, w))).toBe(true);
@@ -68,14 +68,14 @@ describe('the COBRA’s hover', () => {
     expect(s.rounds[a.id]![a.weapon.id]).toBe(before - 1);
     const m = s.missiles.at(-1)!;
     expect([m.flight, m.target, m.launchAt]).toEqual([f.id, w.id, s.time + a.weapon.guided!.lead]);
-    expect(s.readyAt[a.id]).toBeCloseTo(s.time + a.turn);
+    expect(s.readyAt[a.id]).toBeCloseTo(s.time + chargeGapOf(a));
     // A step past its launch: one step's flight from where it hovers.
     run(s, b, a.weapon.guided!.lead + 0.02);
     const at = s.missiles.find(q => q.id === m.id)!.at!;
     expect(Math.hypot(at.x - over.x, at.y - over.y)).toBeLessThanOrEqual(a.weapon.guided!.speed * 0.04 + 1e-6);
   });
 
-  it('leaves when its last missile strikes, and rearms from then', () => {
+  it('leaves when its last missile strikes; its cooldown runs from its last call', () => {
     const b = tableOf('cobra-hover'), { s, a } = battleOf(b);
     for (let k = 0; s.rounds[a.id]![a.weapon.id]! > 0; k++) {
       expect(k).toBeLessThan(10);
@@ -85,7 +85,7 @@ describe('the COBRA’s hover', () => {
     }
     expect(s.flights).toHaveLength(1);
     const f = s.flights[0]!, struck = f.holdUntil!;
-    expect(s.readyAt[a.id]).toBeCloseTo(struck + a.rearm);
+    expect(s.readyAt[a.id]).toBeCloseTo(s.time + a.cooldown);
     run(s, b, struck - s.time + 1);
     expect(hoverOf(s, a)).toBeNull();
   });
@@ -95,7 +95,7 @@ describe('the COBRA’s hover', () => {
     const v = near(s, 3000);
     expect(orderStrike(s, a, a.weapon, vehiclePlace(s, v), vehiclePlace(s, v))).toBe(true);
     const f = s.flights[0]!, over = flightPose(f, f.releaseAt);
-    run(s, b, f.releaseAt - s.time + a.turn + 1);
+    run(s, b, f.releaseAt - s.time + chargeGapOf(a) + 1);
     const far = s.vehicles.filter(q => q.hp > 0).find(q => Math.hypot(vehiclePlace(s, q).x - over.x, vehiclePlace(s, q).y - over.y) > HOVER_REACH * g.standOff);
     expect(far).toBeDefined();
     expect(orderStrike(s, a, a.weapon, vehiclePlace(s, far!), vehiclePlace(s, far!))).toBe(true);

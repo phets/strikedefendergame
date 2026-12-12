@@ -87,13 +87,13 @@ describe('a unit’s turnaround, for the shelf’s reload', () => {
     expect(storesShown(rearmOf(s, a), 4)).toBe(4);
   });
 
-  it('artillery: never away; its rearm runs from its shell’s impact', () => {
+  it('artillery: never away; its cooldown runs from its order', () => {
     const b = table(['light']), s = newBattle([route], b, 1), a = s.fleet[0]!;
     expect(orderStrike(s, a, a.weapon, { x: 1000, y: 0 }, { x: 1000, y: 0 })).toBe(true);
     expect(rearmOf(s, a)).toMatchObject({ state: 'rearming', refill: 0 });
-    runFor(s, b, a.weapon.toImpact + a.rearm / 2);
+    runFor(s, b, a.cooldown / 2);
     expect(rearmOf(s, a).refill).toBeCloseTo(0.5, 1);
-    runFor(s, b, a.rearm / 2 + 1);
+    runFor(s, b, a.cooldown / 2 + 1);
     expect(rearmOf(s, a).state).toBe('ready');
   });
 

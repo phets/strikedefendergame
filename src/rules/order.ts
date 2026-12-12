@@ -5,6 +5,7 @@
  * @module
  */
 import { STEP } from './clock';
+import { spendCharges } from './cooldown';
 import { aimsOf, layPattern, type XY } from './pattern';
 import type { Spot } from './ground';
 import { type Flight, flightAt, flightOf, flightTo } from './air';
@@ -62,8 +63,8 @@ function holdFlightUntil(f: Flight, until: number): void {
  * at once, and each missile follows its own. An aircraft that hovers (its pass's `hover`, R4) stays over its launch
  * point until `hover` s after its missiles strike while it has rounds left, and a call in that time launches from there
  * at once, at vehicles within HOVER_REACH stand-offs (a call further off ends the hover and flies a new pass); it leaves
- * when its last missile strikes. One round of the weapon is spent a vehicle (one for an unguided order);
- * the asset then turns, or rearms once it is empty. False (and nothing done) while it is not ready, has too few rounds
+ * when its last missile strikes. One charge is spent a vehicle (one for an unguided order); the asset is then ready
+ * again after its charge gap, or after its cooldown once it is empty (src/rules/cooldown.ts). False (and nothing done) while it is not ready, has too few rounds
  * of `w`, is given more presses than it picks (any for an unguided weapon), or a press has nothing to take. */
 export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY, more: readonly XY[] = []): boolean {
   if (!isReady(s, a, w) || (w.drop && s.money < w.drop.cost)) return false;
@@ -117,8 +118,6 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
     if (flight) { flight.side = breakSide(s, flight); s.flights.push(flight); }
     s.strikes.push({ id: `k${s.ordered++}`, asset: a.id, weapon: w.id, laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: impactAt, ...(flight ? { flight: flight.id } : {}), ...(plan ? { houses: plan.map(h => h.id) } : {}) });
   }
-  const left = s.rounds[a.id]!;
-  left[w.id] = (left[w.id] ?? 0) - spent;
-  s.readyAt[a.id] = Object.values(left).some(n => n > 0) ? s.time + a.turn : impactAt + a.rearm;
+  spendCharges(s, a, spent);
   return true;
 }
