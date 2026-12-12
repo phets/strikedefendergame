@@ -43,6 +43,11 @@ const INK_SHADE = { floor: 0.12, from: 0.03, to: 0.2 } as const;
  * gel, `GEL.ours`), and how strongly a hatch stroke and the area's tint hold the rest back. */
 const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.82, tint: 0.4 } as const;
 
+/** The lens's chromatic aberration on the slides: how far red's shadow lands from green's (blue's the other way) for
+ * each unit of the frame from its middle, the least distance it is reckoned at (it shows near the middle too, on the
+ * logo), and the most, in the frame's units. */
+const SLIDE_ABERRATION = { perUv: 0.012, from: 0.25, most: 0.0045 } as const;
+
 /** The light's frame on the table's top: its middle (x, z) and half sizes (x, z), m. */
 /** (`lz`: the lens's z over the table, when it is not over the frame's middle: a projector set nearer the viewer than
  * the light it throws, its light on raised things (the case's lid) falling back toward the frame's middle.) */
@@ -154,6 +159,10 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const onSheet = su.x.greaterThan(0).and(su.x.lessThan(1)).and(su.y.greaterThan(0)).and(su.y.lessThan(1)).and(kindU.greaterThan(0.5));
     const layer = int(clamp(kindU.sub(1), 0, 2));
     const ink = texture(slideTex, su).depth(layer);
+    // (The lens's chromatic aberration, as on the battle's marks (src/render/marks/projector.ts lensShift): red's shadow
+    // lands a little out from the lens's axis, blue's a little in; read where each comes from.)
+    const fromAxis = uv.sub(0.5), axisR = fromAxis.length(), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most));
+    const inkR = texture(slideTex, su.sub(part)).depth(layer), inkB = texture(slideTex, su.add(part)).depth(layer);
     const texel = ivec2(clamp(su.mul(SLIDE_PX), 0, SLIDE_PX - 1));
     const code = textureLoad(slideTex, texel).depth(layer).a.mul(255).add(0.5).floor();
     // (The year: the fill's ink where its order is under the fill shown.)
@@ -177,9 +186,10 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const inWiped = isMissions.mul(step(abs(area.sub(wipedU)), 0.5)).mul(step(-0.5, wipedU)).mul(leftU);
     const blue = vec3(...FRIENDLY_BLUE.pass);
     const hatchShare = max(inHatched.mul(strokes.mul(FRIENDLY_BLUE.stroke).add(min(laidU.mul(3), 1).mul(FRIENDLY_BLUE.tint))), inWiped.mul(strokes.mul(FRIENDLY_BLUE.stroke).add(FRIENDLY_BLUE.tint)));
-    const pass = mix(float(1), ink.r, traced).mul(mix(float(1), ink.g, max(filled, byHover))).mul(mix(float(1), ink.b, starOn));
-    // (On the logo's slide the ink is coloured: all three channels.)
-    const inked = select(kindU.lessThan(1.5), ink.rgb, vec3(pass)).mul(mix(vec3(1, 1, 1), blue, hatchShare));
+    const passOf = (t: typeof ink) => mix(float(1), t.r, traced).mul(mix(float(1), t.g, max(filled, byHover))).mul(mix(float(1), t.b, starOn));
+    // (On the logo's slide the ink is coloured: all three channels, each where the lens lands it; on the others each
+    // channel the grey ink's where it lands.)
+    const inked = select(kindU.lessThan(1.5), vec3(inkR.r, ink.g, inkB.b), vec3(passOf(inkR), passOf(ink), passOf(inkB))).mul(mix(vec3(1, 1, 1), blue, hatchShare));
     const through = select(onSheet, inked, vec3(1, 1, 1));
     return { inFrame, light, through };
   };

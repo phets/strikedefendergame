@@ -20,7 +20,7 @@ import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX } from './ma
 import { FELT } from './feltGrain';
 import type { MarkGpu } from './markTypes';
 import { zonesOver } from './frontZones';
-import { lensAt, sheetAt, thrownInk } from './projector';
+import { LENS_AXIS, lensAt, lensShift, sheetAt, thrownInk } from './projector';
 import { feltAt, inkOf, inkOn, strokeDensity } from './feltTip';
 
 type F = THREE.Node<'float'>;
@@ -79,6 +79,8 @@ export type MarkUniforms = ReturnType<typeof markUniforms>;
 export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE.TextureNode, depthScale: F): V3 {
   const shapes = texture(gpu.shapes), heads = texture(gpu.heads), list = texture(gpu.list), anchors = texture(gpu.anchors), heights = texture(gpu.heights), atlas = texture(gpu.atlas);
   const box = vec3(gpu.box.x0, gpu.box.y0, gpu.box.size);
+  // (The lens over the marks' square's middle.)
+  LENS_AXIS.value.set(gpu.box.x0 + gpu.box.size / 2, gpu.box.y0 + gpu.box.size / 2);
   const heightAt = (x: F, y: F) => heights.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
   return Fn(() => {
     const colour = vec3(color).toVar();
@@ -116,7 +118,8 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       q.addAssign(sheet.bend); colour.mulAssign(mix(float(1), pass.min(1), SHEET_AMBIENT));
       // (Variables, built before the shapes' branches: the lens's blur first built in a thrown stroke's branch left every
       // other run's light reading it unset.)
-      const lamp: Lamp = { soft: lens.soft.toVar(), fringe: lens.fringe.toVar(), blur: lens.blur.toVar(), mpp: max(length(jac.x), length(jac.y)).toVar() };
+      const mpp = max(length(jac.x), length(jac.y)).toVar();
+      const lamp: Lamp = { soft: lens.soft.toVar(), shift: lensShift(q, mpp).toVar(), blur: lens.blur.toVar(), mpp };
       // The drop's field under every mark: the ground near a free roof tinted sand, the rest darkened and hatched.
       // (On the ground of the field's box only, near: never the sky, the far haze or the land past the box.)
       const fieldAt = q.sub(box.xy).div(box.z), inBox = fieldAt.x.greaterThan(0).and(fieldAt.y.greaterThan(0)).and(fieldAt.x.lessThan(1)).and(fieldAt.y.lessThan(1));
@@ -166,9 +169,10 @@ interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors:
   /** The ground's pass: the projector look (projector.ts). */
   lamp?: Lamp }
 
-/** The projector look at a ground pixel: the lens's edge softness and colour parting, px, how blurred it is there (0 to
- * 1), and the metres a px covers there (the felt's grain is read by it). */
-interface Lamp { soft: F; fringe: F; blur: F; mpp: F }
+/** The projector look at a ground pixel: the lens's edge softness, px, where it lands red against green (m: blue as far
+ * the other way; projector.ts lensShift), how blurred it is there (0 to 1), and the metres a px covers there (the
+ * felt's grain is read by it). */
+interface Lamp { soft: F; shift: V2; blur: F; mpp: F }
 
 /** How point `q` moves for a CSS px right (`x`) and down (`y`): m on the ground, px on the screen. */
 interface Jac { x: V2; y: V2 }
@@ -253,18 +257,19 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   // (A dome's edge, its width given: a band that wide inside its outline.)
   If(isDome.and(t2.x.greaterThan(0)), () => { const edge = t2.x.mul(2); cover.assign(clamp(edge.sub(abs(dpx.add(edge))).add(0.5), 0, 1)); });
   // (The projector's light: a plain stroke's or fill's edge softened where the ground slopes out of the lens's focus, its
-  // red reaching a little out and its blue a little in toward the frame's corners; the other kinds as inked.)
+  // red's shadow landing a little out from the lens's axis and its blue's a little in (lensShift: px across the shape,
+  // where it has a way across: a stroke, an arc, a disc); the other kinds as inked.)
   const lampR = cover.toVar(), lampB = cover.toVar(), felt = float(1).toVar();
   if (s.lamp) {
-    const lamp = s.lamp, isPlain = isHollow.or(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0))).or(kind.greaterThan(KIND.roof - 0.5)).not();
+    const lamp = s.lamp, hasWay = kind.lessThan(2.5).or(kind.greaterThan(KIND.quad - 0.5).and(kind.lessThan(KIND.quad + 0.5)));
+    const parting = select(hasWay, dot(normal, lamp.shift).div(across), float(0)).toVar(), isPlain = isHollow.or(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0))).or(kind.greaterThan(KIND.roof - 0.5)).not();
     If(isPlain, () => {
       const inside = select(isFill, dpx.negate(), half.sub(reach)), lit = (f: F) => clamp(inside.add(f).div(lamp.soft).add(0.5), 0, 1).mul(hatch);
-      cover.assign(lit(float(0))); lampR.assign(lit(lamp.fringe)); lampB.assign(lit(lamp.fringe.negate()));
+      cover.assign(lit(float(0))); lampR.assign(lit(parting)); lampB.assign(lit(parting.negate()));
     });
     // (A thrown stroke, Ink.thrown: a felt-tip line as the front's zones' outlines are, the stroke's width.)
     If(isThrown.and(isFill.not()), () => {
-      const way = vec2(dot(normal, jac.x), dot(normal, jac.y)).div(across);
-      const lit = thrownInk(reach, way, lamp.blur, half).toVar();
+      const lit = thrownInk(reach, parting, lamp.blur, half).toVar();
       lampR.assign(lit.x); cover.assign(lit.y); lampB.assign(lit.z);
     });
     felt.assign(feltOf(t0, t1, q, { dist, along, dpx, reach, half, across, isFill, goesOn }, max(cover, max(lampR, lampB)), lamp.mpp));
