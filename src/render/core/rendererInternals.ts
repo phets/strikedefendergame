@@ -9,7 +9,7 @@
 import type * as THREE from 'three/webgpu';
 import { followCpuCut } from './cpuCut';
 
-/** The renderer's private parts read here (three r186's `Renderer`, its WebGPU backend). */
+/** The renderer's private parts read here (three r187's `Renderer`, its WebGPU backend). */
 interface Internals {
   _pipelines: {
     updateForRender(r: unknown): void; getForRender(r: unknown, made: Promise<unknown>[] | null): void;
@@ -18,7 +18,8 @@ interface Internals {
   _nodes: { nodeFrame: { frameId: number } };
   _attributes: { update(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, type: number): void };
   backend: { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } };
-  _projectObject(object: THREE.Object3D, camera: unknown, groupOrder: unknown, renderList: unknown, clippingContext: unknown): void;
+  /** The scene walk (r187: the drawing pipeline's `project`, recursing through `this.project`; r186's `_projectObject`). */
+  drawingPipeline: { project(object: THREE.Object3D, camera: unknown, groupOrder: unknown, renderList: unknown, clippingContext: unknown): void };
 }
 
 /** `renderer`'s private parts. */
@@ -78,18 +79,20 @@ export function setSkipEmpty(on: boolean): void {
  * the most (the vehicles' parts at each level and their outlines through cover, the trees' stands, the debris, smoke,
  * blasts and marks) were half the DAM wave's draws, empty. One with children is walked as three does. */
 export function skipEmptyInstances(renderer: THREE.Renderer): void {
-  const own = internalsOf(renderer), project = own._projectObject;
+  // (r187 walks the scene in its drawing pipeline's `project`: the walk r186 did in `_projectObject`, which this wrapped
+  // until the upgrade, when it was left wrapping a method nothing called and every empty pool was drawn again.)
+  const own = internalsOf(renderer).drawingPipeline, project = own.project;
   const isEmpty = (object: THREE.Object3D) => { const inst = object as THREE.InstancedMesh; return isSkippingEmpty && inst.isInstancedMesh && inst.count === 0 && inst.children.length === 0; };
   // (Its arguments named, not gathered and spread: a rest list is an array made for every object in every pass, the
   // wrapper's own 0.44 ms a frame at the full look in the DAM wave, 1.6 to 1.8 on the owner's laptop; C3. The gathered
   // one only for the measures' switch, cpuCut.ts.)
-  const named: Internals['_projectObject'] = function (this: unknown, object, camera, groupOrder, renderList, clippingContext) {
+  const named: Internals['drawingPipeline']['project'] = function (this: unknown, object, camera, groupOrder, renderList, clippingContext) {
     if (!isEmpty(object)) project.call(this, object, camera, groupOrder, renderList, clippingContext);
   };
   const gathered = function (this: unknown, object: THREE.Object3D, ...rest: unknown[]) {
     if (!isEmpty(object)) (project as (...a: unknown[]) => void).call(this, object, ...rest);
-  } as Internals['_projectObject'];
-  followCpuCut(on => { own._projectObject = on ? named : gathered; });
+  } as Internals['drawingPipeline']['project'];
+  followCpuCut(on => { own.project = on ? named : gathered; });
 }
 
 /** The state of one step of three's compileAsync (r187): whether the step set its own target, and so sets one back. */

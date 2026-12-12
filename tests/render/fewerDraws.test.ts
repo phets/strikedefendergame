@@ -11,17 +11,18 @@ import * as THREE from 'three/webgpu';
 import { setSkipEmpty, skipEmptyInstances } from '../../src/render/core/rendererInternals';
 import { kindOf } from '../../src/render/core/drawCensus';
 
-/** A stand-in renderer whose own scene walk notes what it is given (three's `_projectObject`, walking children too). */
+/** A stand-in renderer whose own scene walk notes what it is given (three r187's drawing pipeline's `project`, walking
+ * children through `this.project` too). */
 function walker() {
   const seen: THREE.Object3D[] = [];
-  const renderer = {
-    _projectObject(this: { _projectObject(o: THREE.Object3D): void }, object: THREE.Object3D) {
+  const drawingPipeline = {
+    project(this: { project(o: THREE.Object3D): void }, object: THREE.Object3D) {
       seen.push(object);
-      for (const child of object.children) this._projectObject(child);
+      for (const child of object.children) this.project(child);
     },
   };
-  skipEmptyInstances(renderer as unknown as THREE.Renderer);
-  return { seen, walk: (o: THREE.Object3D) => (renderer as unknown as { _projectObject(o: THREE.Object3D): void })._projectObject(o) };
+  skipEmptyInstances({ drawingPipeline } as unknown as THREE.Renderer);
+  return { seen, walk: (o: THREE.Object3D) => (drawingPipeline as { project(o: THREE.Object3D): void }).project(o) };
 }
 
 /** An instanced mesh with room for 4, `n` of them used. */
@@ -33,6 +34,13 @@ function pool(n: number): THREE.InstancedMesh {
 
 describe('fewer draws', () => {
   afterEach(() => setSkipEmpty(true));
+
+  it("wraps the walk three runs: its drawing pipeline's own `project`, recursing through `this.project`", () => {
+    // (The r187 upgrade moved the walk out of the renderer's `_projectObject`, and the skip wrapped a method nothing
+    // called: every empty pool drawn again in every pass. Moved again, this fails before the skip goes quiet.)
+    const walk = THREE.StandardDrawingPipeline.prototype.project.toString();
+    expect(walk).toMatch(/this\.project\(\s*children\[\s*i\s*\]/);
+  });
 
   it('passes over an empty instanced mesh and walks it again once it has instances', () => {
     const { seen, walk } = walker(), scene = new THREE.Scene(), empty = pool(0), plain = new THREE.Mesh();

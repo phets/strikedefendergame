@@ -35,7 +35,7 @@ const MISSIONS = {
 };
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];
 /** The functions whose time is counted with everything they call (by name, the first on the stack). */
-const INCLUSIVE = ['updateMatrixWorld', 'render', '_renderScene', '_projectObject', 'update'];
+const INCLUSIVE = ['updateMatrixWorld', 'render', '_renderScene', 'project', 'update'];
 /** Still matrices on (the change) and off (as before), alternating: the scene settles after the strikes. */
 const ORDER = [true, false, true, false];
 const median = a => { const s = [...a].sort((p, q) => p - q); return s.length ? +s[Math.floor(s.length / 2)].toFixed(2) : null; };

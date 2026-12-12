@@ -29,7 +29,7 @@ const DPR = Number(process.env.DPR ?? 1), [W, H] = (process.env.SIZE ?? '1366x76
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];
 /** The functions whose time is counted with everything they call (by name, the outermost call). */
-const INCLUSIVE = ['updateMatrixWorld', '_projectObject', 'markUpload', 'uploadMarks', 'binShapes', 'render'];
+const INCLUSIVE = ['updateMatrixWorld', 'project', 'markUpload', 'uploadMarks', 'binShapes', 'render'];
 const median = a => { const s = [...a].sort((p, q) => p - q); return s.length ? +s[Math.floor(s.length / 2)].toFixed(2) : null; };
 
 /** A sampled profile's ms a frame: inside each of INCLUSIVE and the top functions' own time. */

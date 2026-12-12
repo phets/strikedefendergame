@@ -1,7 +1,7 @@
 /**
  * The scene walks counted (in the strike video game; the walks' cut, 2026-12-09): over the next frames, how many times
  * the renderer renders the world scene a frame, how many objects three's matrix walk (`updateMatrixWorld`) and its cull
- * walk (`_projectObject`) visit a frame, and both by the world's containers (the scene's children and the clipping
+ * walk (the drawing pipeline's `project`) visit a frame, and both by the world's containers (the scene's children and the clipping
  * group's), with the objects each holds and those whose matrix three still composes on every walk. The measures'
  * census (tools/walkProfile.mjs); never play.
  *
@@ -15,8 +15,8 @@ interface WalkShare { objects: number; autoMatrix: number; matrixVisits: number;
 /** The walks a frame: render calls of the world scene, visits of each walk, and by container. */
 export interface WalkCensus { renders: number; matrixVisits: number; cullVisits: number; objects: number; autoMatrix: number; by: Record<string, WalkShare> }
 
-/** The renderer's private cull walk (three r186). */
-interface Culling { _projectObject(object: THREE.Object3D, ...rest: unknown[]): void }
+/** The renderer's private cull walk (three r187: its drawing pipeline's `project`). */
+interface Culling { project(object: THREE.Object3D, ...rest: unknown[]): void }
 
 /** The world's container `object` lies under (the scene's child, or the clipping group's), and its child under that,
  * named (an unnamed one by its type and place among its siblings). */
@@ -41,7 +41,7 @@ export async function walkCensus(renderer: THREE.WebGPURenderer, scene: THREE.Ob
   let objects = 0, autoMatrix = 0;
   scene.traverse(o => { objects++; const s = shareOf(o); s.objects++; if (o.matrixAutoUpdate) { autoMatrix++; s.autoMatrix++; } });
   let renders = 0, matrixVisits = 0, cullVisits = 0;
-  const proto = THREE.Object3D.prototype, ownMatrix = proto.updateMatrixWorld, culling = renderer as unknown as Culling, ownCull = culling._projectObject, ownRender = renderer.render;
+  const proto = THREE.Object3D.prototype, ownMatrix = proto.updateMatrixWorld, culling = (renderer as unknown as { drawingPipeline: Culling }).drawingPipeline, ownCull = culling.project, ownRender = renderer.render;
   // (Only the world scene's walks counted: the overlay's and the shelf's scenes are their own.)
   let inWorld = false;
   renderer.render = function (this: THREE.WebGPURenderer, s: THREE.Object3D, c: THREE.Camera) {
@@ -52,7 +52,7 @@ export async function walkCensus(renderer: THREE.WebGPURenderer, scene: THREE.Ob
     if (inWorld) { matrixVisits++; shareOf(this).matrixVisits++; }
     ownMatrix.call(this, force);
   };
-  culling._projectObject = function (this: unknown, object: THREE.Object3D, ...rest: unknown[]) {
+  culling.project = function (this: unknown, object: THREE.Object3D, ...rest: unknown[]) {
     if (inWorld) { cullVisits++; shareOf(object).cullVisits++; }
     ownCull.call(this, object, ...rest);
   };
@@ -61,7 +61,7 @@ export async function walkCensus(renderer: THREE.WebGPURenderer, scene: THREE.Ob
   } finally {
     renderer.render = ownRender;
     proto.updateMatrixWorld = ownMatrix;
-    culling._projectObject = ownCull;
+    culling.project = ownCull;
   }
   const per = (n: number) => +(n / frames).toFixed(1);
   const rows = [...by].sort((p, q) => q[1].cullVisits + q[1].matrixVisits - p[1].cullVisits - p[1].matrixVisits);
