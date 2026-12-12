@@ -304,8 +304,10 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   if (s.lamp) {
     const lamp = s.lamp, hasWay = kind.lessThan(2.5).or(kind.greaterThan(KIND.quad - 0.5).and(kind.lessThan(KIND.quad + 0.5)));
     const parting = select(hasWay, dot(normal, lamp.shift).div(across), float(0)).toVar(), isPlain = isHollow.or(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0))).or(kind.greaterThan(KIND.roof - 0.5)).not();
+    // (A fill on film (a gun's burst filled) whole to its edges, its soft edge laid outside them: the fan's triangles
+    // meet at half cover each on their shared edges otherwise, a seam on every ray and a speckle where they meet.)
     If(isPlain, () => {
-      const inside = select(isFill, dpx.negate(), half.sub(reach)), lit = (f: F) => clamp(inside.add(f).div(lamp.soft).add(0.5), 0, 1).mul(hatch);
+      const inside = select(isFill, dpx.negate().add(select(isFilm, lamp.soft.mul(0.5), float(0))), half.sub(reach)), lit = (f: F) => clamp(inside.add(f).div(lamp.soft).add(0.5), 0, 1).mul(hatch);
       cover.assign(lit(float(0))); lampR.assign(lit(parting)); lampB.assign(lit(parting.negate()));
     });
     // (A thrown stroke, Ink.thrown: a felt-tip line as the front's zones' outlines are, the stroke's width.)

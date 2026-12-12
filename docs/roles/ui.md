@@ -49,9 +49,12 @@ The owner's notes on the black aim (his pictures, 2026-12-12) and what answers e
   `BURST.strokeM` m wide on the ground, at least `leastPx` px seen square on and fewer at a slant (to `leastSquash`:
   at a low angle a spike's sides lie a few px apart and a full-width stroke ran them into streaks). No tint, dots or
   rings; the cursor's ring is not drawn over a preview on film; an ordered gun call's time ring sits at its middle,
-  inside the spikes. `&burst=fill` fills it grey (0.45) with no stroke, to compare: three fans in one run (a fan's
-  triangles meet at half cover on its rays), and no felt grain in a fill on film (each triangle's heavier rim
-  streaked it): one flat grey. The LIGHT and HEAVY batteries share it (only their radius differs).
+  inside the spikes. `&burst=fill` fills it grey (0.45) with no stroke, to compare: one fan, a fill on film drawn whole to
+  its edges with its soft edge laid outside them (markNode.ts: the fan's triangles met at half cover on their rays, a
+  seam on each and a speckle at the middle), and no felt grain in it (each triangle's heavier rim streaked it): one
+  flat grey. At a low angle over the woods' spot the zone's far half cannot be seen: the ground beyond the aim falls
+  away at about 22 %, steeper than the 20 % sight line, so its far side is cut at the brow as a straight line (as
+  every ground mark there, green or black, before this round too). The LIGHT and HEAVY batteries share it (only their radius differs).
 - **No line round the film, one flat tint:** `filmOver` dims the light under the cut by `FILM.pass`, only its red's
   step a little out and its blue's in (`fringePx`); no dark edge. A lane on film has no tint of its own (the film is its
   tint).
