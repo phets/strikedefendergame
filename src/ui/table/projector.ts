@@ -46,7 +46,7 @@ const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.82, tint: 0.4 } as const;
 /** The lens's chromatic aberration on the slides: how far red's shadow lands from green's (blue's the other way) for
  * each unit of the frame from its middle, the least distance it is reckoned at (it shows near the middle too, on the
  * logo), and the most, in the frame's units. */
-const SLIDE_ABERRATION = { perUv: 0.012, from: 0.25, most: 0.0045 } as const;
+const SLIDE_ABERRATION = { perUv: 0.005, from: 0.25, most: 0.002 } as const;
 
 /** The light's frame on the table's top: its middle (x, z) and half sizes (x, z), m. */
 /** (`lz`: the lens's z over the table, when it is not over the frame's middle: a projector set nearer the viewer than
