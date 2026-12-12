@@ -48,13 +48,28 @@ function onGpu(src: HTMLCanvasElement): HTMLCanvasElement {
   return c;
 }
 
+/** Whether the slides' face is in (a mark painted before it would be kept in the fallback face). */
+let faceReady = false;
+
+/** The slides' face (Special Elite, Apache 2.0) made ready from `url`, before any slide is painted. */
+export async function slideFaceIn(url: string): Promise<void> {
+  const name = SLIDE_FACE.family.split(',')[0]!.replace(/"/g, '').trim();
+  if (![...document.fonts].some(f => f.family.replace(/["']/g, '') === name && f.status === 'loaded')) document.fonts.add(await new FontFace(name, `url(${url})`).load());
+  await document.fonts.load(`100px "${name}"`, 'ABC 0123');
+  faceReady = true;
+}
+
+/** Whether the slides' face is ready to paint with. */
+export const isFaceReady = (): boolean => faceReady;
+
 /** The slides' face at `px` (boardLayout.ts SLIDE_FACE: the one setting). */
 const fontAt = (px: number) => `${SLIDE_FACE.weight} ${Math.round(px)}px ${SLIDE_FACE.family}`;
 
 /** Text `text` at `px` in `ink` painted (its origin the middle line's left end): typed in the slides' face, its wear
  * the face's own; no felt pass (type on a slide is the face's, not a pen's). */
-function paintText(text: string, px: number, ink: Ink): Painted & { w: number } {
-  const key = `t ${text} ${px} ${ink}`, had = kept.get(key) as (Painted & { w: number }) | undefined;
+function paintText(typed: string, px: number, ink: Ink): Painted & { w: number } {
+  // (Capitals only, as the owner's sample: a figure's unit too, "124 S".)
+  const text = typed.toUpperCase(), key = `t ${text} ${px} ${ink}`, had = kept.get(key) as (Painted & { w: number }) | undefined;
   if (had) return had;
   const probe = ctxOf(canvasOf(4, 4));
   probe.font = fontAt(px);
@@ -62,14 +77,21 @@ function paintText(text: string, px: number, ink: Ink): Painted & { w: number } 
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
   g.font = fontAt(px); g.textBaseline = 'middle'; g.textAlign = 'left'; g.lineJoin = 'round';
   g.fillStyle = g.strokeStyle = `rgb(${PEN[ink].join(',')})`;
-  g.fillText(text, pad, c.height / 2);
+  // (The signs the face has no glyph for (the sample's ↑ and →, ≤ and ≥) drawn by hand in its stem's weight, each in
+  // a character's cell; the rest typed.)
+  const chars = [...text], cell = g.measureText('0').width, y0 = c.height / 2;
+  chars.forEach((ch, k) => {
+    const x0 = pad + g.measureText(chars.slice(0, k).join('')).width;
+    if (!DRAWN.has(ch)) { g.fillText(ch, x0, y0); return; }
+    drawSign(g, ch, x0, y0, cell, px);
+  });
   // (The sample's slashed zero, where the face's own is plain: a stroke across each zero's oval, foot left to head
   // right, inside it, the face's stem weight; a zero stays a zero, never an O.)
   if (SLIDE_FACE.slashedZero) {
     g.lineWidth = px * 0.075; g.lineCap = 'butt';
-    [...text].forEach((ch, k) => {
+    chars.forEach((ch, k) => {
       if (ch !== '0') return;
-      const x0 = pad + g.measureText([...text].slice(0, k).join('')).width, cw = g.measureText('0').width, y = c.height / 2;
+      const x0 = pad + g.measureText(chars.slice(0, k).join('')).width, cw = cell, y = y0;
       g.beginPath(); g.moveTo(x0 + cw * 0.28, y + px * 0.27); g.lineTo(x0 + cw * 0.72, y - px * 0.27); g.stroke();
     });
   }
@@ -78,11 +100,30 @@ function paintText(text: string, px: number, ink: Ink): Painted & { w: number } 
   return made;
 }
 
+/** The signs the face lacks, drawn by hand (drawSign). */
+const DRAWN = new Set(['↑', '→', '≤', '≥']);
+
+/** Sign `ch` drawn by hand in a character's cell from (x0, middle line y), `cell` wide, at `px`: strokes of the face's
+ * stem weight, slightly rough-ended as its type is. */
+function drawSign(g: CanvasRenderingContext2D, ch: string, x0: number, y: number, cell: number, px: number): void {
+  const w = px * 0.085, m = x0 + cell / 2, h = px * 0.32;
+  g.save(); g.lineWidth = w; g.lineCap = 'square'; g.lineJoin = 'miter'; g.beginPath();
+  if (ch === '↑') { g.moveTo(m, y + h); g.lineTo(m, y - h); g.moveTo(m - cell * 0.32, y - h + cell * 0.32); g.lineTo(m, y - h); g.lineTo(m + cell * 0.32, y - h + cell * 0.32); }
+  else if (ch === '→') { g.moveTo(x0 + cell * 0.08, y); g.lineTo(x0 + cell * 0.92, y); g.moveTo(x0 + cell * 0.6, y - cell * 0.3); g.lineTo(x0 + cell * 0.92, y); g.lineTo(x0 + cell * 0.6, y + cell * 0.3); }
+  else {
+    // (≤ and ≥: the face's < or > and a bar under it.)
+    const l = x0 + cell * 0.15, r = x0 + cell * 0.85, t = y - h * 0.85, b = y + h * 0.35, mid = (t + b) / 2;
+    if (ch === '≤') { g.moveTo(r, t); g.lineTo(l, mid); g.lineTo(r, b); } else { g.moveTo(l, t); g.lineTo(r, mid); g.lineTo(l, b); }
+    g.moveTo(l, y + h * 0.75); g.lineTo(r, y + h * 0.75);
+  }
+  g.stroke(); g.restore();
+}
+
 /** Figures `text` at `px` in `ink` (a scale's figure, the live numbers: they change as a tick is dragged and four times
  * a second): laid from each character's own kept felt picture, so a new figure costs no felt pass, only image draws.
  * Kept by the text too (the slide's redraws lay the same figure again). */
-function paintFigures(text: string, px: number, ink: Ink): Painted & { w: number } {
-  const key = `f ${text} ${px} ${ink}`, had = kept.get(key) as (Painted & { w: number }) | undefined;
+function paintFigures(typed: string, px: number, ink: Ink): Painted & { w: number } {
+  const text = typed.toUpperCase(), key = `f ${text} ${px} ${ink}`, had = kept.get(key) as (Painted & { w: number }) | undefined;
   if (had) return had;
   const probe = ctxOf(canvasOf(4, 4));
   probe.font = fontAt(px);

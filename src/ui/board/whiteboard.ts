@@ -17,7 +17,7 @@
  * - **Choices:** a word on the slide, hovered, is hatched in the friendly blue as the case's missions are; a scale's
  *   tick is dragged. The presses are found by the pointer's ray met with the board's plane (`at`).
  *
- * Cost: three draws (the board's face, its edge, its shadow on the map), two textures (the slide, uploaded only when
+ * Cost: two draws (the board's face, its shadow on the map), two textures (the slide, uploaded only when
  * it is redrawn; the dust, once), drawn only while the board is out.
  *
  * @module
@@ -28,23 +28,19 @@ import { GEL } from '../../render/marks/projector';
 import { hatchFelt, SLIDE_ABERRATION } from '../table/projector';
 import { SHEET, acetateSheet } from '../../render/marks/acetate';
 import { ASPECT, FIGURE, hitAt, scaleBox, widthOf, type Box, type Slide } from './boardLayout';
-import { newBoardSlide, paintBoardSlide, warmSteps } from './boardArt';
+import { isFaceReady, newBoardSlide, paintBoardSlide, warmSteps } from './boardArt';
 import { boardBounds, boardPose, type BoardPose, type NdcBox } from './boardPose';
 
-/** The board, m: its face's width and height (4 by 3, the slide's) and its thickness (its clean edge). */
+/** The board, m: its face's width and height (4 by 3, the slide's), and how far under it its shadow lies. */
 const BOARD = { w: 1.24, h: 0.93, d: 0.012 } as const;
 /** The whole board's size (what is fitted to the screen). */
 const OUTER = { w: BOARD.w, h: BOARD.h } as const;
 
 /** The projector's light on the board, in the board's metres (the case's pool, src/ui/table/projector.ts paintLight):
- * its frame's half sizes, a little inside the board so the pool's cut corners and edge show on it, the cut corners'
- * share, the falloff to its edge, its soft edge, the faint blue rim's width, and the room's dim light round it (the
- * board's rim outside the pool, and its edge). */
-const LIGHT = { hx: 0.596, hy: 0.447, cut: 0.13, fall: 0.3, soft: 0.012, rim: 0.014, room: 0.055 } as const;
-/** The slides' colour fringe on the board: the case's (SLIDE_ABERRATION) by this, and reckoned from this least distance
- * from the lens's axis: the board's slide is seen at under half a pixel a texel, the case's near one, and its fringe
- * was lost at 1:1 (it must show on every stroke, as on the case). */
-const FRINGE = { gain: 1.7, from: 0.42 } as const;
+ * its frame's half sizes, the board's own (its edge lit, no dim band round it to read as a frame), the cut corners'
+ * share (they fall on the board's corners), the falloff to its edge, its soft edge, the faint blue rim's width, and
+ * the room's dim light outside it (the board's corners past the cut). */
+const LIGHT = { hx: 0.628, hy: 0.472, cut: 0.11, fall: 0.3, soft: 0.02, rim: 0.012, room: 0.055 } as const;
 /** The draw's brightness before the picture's tone map (the overlay goes through it with the world). */
 const EXPOSURE = 1.6;
 /** The board's draw order: after the shelf's card (9), before the stopwatch's (10). */
@@ -129,7 +125,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     const d = suv.sub(vec2(float(1.15).mul(float(1).sub(pushU)).add(0.5), 0.5)).mul(vec2(ASPECT, 1)), c = cos(turnU), s = sin(turnU);
     const su = vec2(d.x.mul(c).sub(d.y.mul(s)).div(ASPECT), d.x.mul(s).add(d.y.mul(c))).add(0.5);
     const onSheet = step(0, su.x).mul(step(su.x, 1)).mul(step(0, su.y)).mul(step(su.y, 1)).mul(step(0.001, pushU));
-    const fromAxis = su.sub(0.5), axisR = length(fromAxis), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, FRINGE.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most).mul(FRINGE.gain));
+    const fromAxis = su.sub(0.5), axisR = length(fromAxis), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most));
     const ink = vec3(texture(tex, su.sub(part)).r, texture(tex, su).g, texture(tex, su.add(part)).b);
     // (The hover: quick diagonal felt-tip strokes in the friendly blue over the word's box, laid left to right.)
     const inBox = step(hoverBox.x, su.x).mul(step(su.x, hoverBox.z)).mul(step(hoverBox.y, su.y)).mul(step(su.y, hoverBox.w));
@@ -143,23 +139,20 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     const white = vec3(0.9, 0.905, 0.91);
     faceMat.colorNode = lit(white.mul(through), 0.06, 30, px, py);
   }
-  // The board's clean edge, lit by the same lamp (its face's white).
-  const edgeMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, depthTest: true });
-  edgeMat.colorNode = lit(vec3(0.78, 0.78, 0.79), 0.1, 20, px, py);
   // The board's shadow on the map, soft round its edges (the lamp straight above: even all round).
   const shadow = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false });
   {
     const dx = max(abs(px).sub(OUTER.w / 2 - 0.01), 0), dy = max(abs(py).sub(OUTER.h / 2 - 0.01), 0);
     shadow.colorNode = vec3(0, 0, 0);
-    shadow.opacityNode = float(0.62).mul(float(1).sub(smoothstep(0, 0.09, length(vec2(dx, dy)))));
+    shadow.opacityNode = float(0.42).mul(float(1).sub(smoothstep(0, 0.035, length(vec2(dx, dy)))));
   }
-  // The geometry, in the board's own frame: the face, the slab under it (its edge), the shadow on the map.
-  const slab = new THREE.BoxGeometry(W, H, D).translate(0, 0, -D / 2).deleteAttribute('uv');
+  // The geometry, in the board's own frame: the face (its edge clean, no slab under it: seen edge-on it read as a frame),
+  // the soft small shadow on the map.
   const face = new THREE.PlaneGeometry(W, H).translate(0, 0, 0.0005);
-  const under = new THREE.PlaneGeometry(OUTER.w + 0.22, OUTER.h + 0.22).translate(0, 0, -D - 0.008);
+  const under = new THREE.PlaneGeometry(OUTER.w + 0.1, OUTER.h + 0.1).translate(0, 0, -D);
   const group = new THREE.Group(), faceMesh = new THREE.Mesh(face, faceMat);
-  const meshes = [faceMesh, new THREE.Mesh(slab, edgeMat), new THREE.Mesh(under, shadow)];
-  meshes.forEach((m, k) => { m.renderOrder = k === 2 ? ORDER - 0.05 : ORDER; m.frustumCulled = false; group.add(m); });
+  const meshes = [faceMesh, new THREE.Mesh(under, shadow)];
+  meshes.forEach((m, k) => { m.renderOrder = k === 1 ? ORDER - 0.05 : ORDER; m.frustumCulled = false; group.add(m); });
   group.visible = false;
   overlay.scene.add(group);
 
@@ -262,6 +255,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       // flat out has no idle moments, only the timeout's.)
       const run = (d: { timeRemaining(): number }) => {
         if (disposed) return;
+        if (!isFaceReady()) { idle(run, { timeout: 300 }); return; }
         do steps.shift()?.(); while (steps.length && d.timeRemaining() > 6);
         if (steps.length) idle(run, { timeout: 300 });
       };
@@ -287,7 +281,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       const now = performance.now(), dt = Math.min(0.1, (now - st.last) / 1000) * st.pace;
       st.last = now;
       // The board's motion: in, then the slide pushed; the slide pulled off, then out (or the next one painted, pushed).
-      if (st.next && st.push <= 0) {
+      if (st.next && st.push <= 0 && isFaceReady()) {
         st.kind = st.next.kind; st.input = st.next.input; paint(st.next.slide); st.next = null; st.toPush = 1;
       }
       const boardStep = dt / MOTION.boardS, pushStep = dt / MOTION.pushS;
@@ -340,7 +334,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       disposed = true;
       overlay.scene.remove(group);
       for (const m of meshes) m.geometry.dispose();
-      for (const m of [faceMat, edgeMat, shadow]) m.dispose();
+      for (const m of [faceMat, shadow]) m.dispose();
       tex.dispose(); dustTex.dispose();
       catcher.remove();
     },

@@ -21,12 +21,11 @@ import { SETTINGS, type Setting } from '../../render/core/graphicsSettings';
 import type { Rung } from '../../render/core/quality';
 
 /** The slides' one face (the owner, 2026-12-12: every slide's text in a worn typewriter face, capitals, a slashed zero,
- * ↑ and → arrows; his sample in the lead's notes, whiteboard/owner-menu-font.png). One setting, so his file drops in
- * without a layout change: its CSS family (the stand-in until then is the system's own Courier New, named, never
- * bundled: no font is shipped without a licence), its weight, and its advance (a character's width, a share of its
- * size: a monospaced face's, which the layout is sized for), and whether the painter slashes its zeros (the sample's
- * slashed zero, for a face whose own zero is plain). */
-export const SLIDE_FACE = { family: '"Courier New", Courier, monospace', weight: 'bold', advance: 0.6, slashedZero: true } as const;
+ * ↑ and → arrows; his sample in the lead's notes, whiteboard/owner-menu-font.png; his pick: Special Elite,
+ * Astigmatic, Apache 2.0, src/ui/fonts/special-elite.ttf, loaded by boardArt.ts slideFaceIn). One setting: its CSS
+ * family, its weight, its advance (a character's width, a share of its size: monospaced, which the layout is sized
+ * for), and whether the painter slashes its zeros (the sample's; Special Elite's own zero is plain). */
+export const SLIDE_FACE = { family: '"Special Elite", "Courier New", monospace', weight: 'normal', advance: 0.6, slashedZero: true } as const;
 
 /** A text's width on the slide (u) at `size` (a share of the slide's height) in the slides' face: its characters by
  * their advance. */

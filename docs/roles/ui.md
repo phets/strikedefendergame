@@ -130,24 +130,27 @@ map/case and the data to be displayed by being drawn on an acetate slide that is
 answers: click the drawn words, drag a mark on a scale, an in-game draft). **A draft for him to steer: without the flag
 every panel is as before, and the old panels stay in main until he approves.** `src/ui/board/`:
 
-- **The board** (`whiteboard.ts`): a plain flat white board with a clean edge and nothing else (the owner, on the
-  first draft's frame, tray, pens and eraser: "I wanted a white board onto which we can project information using the
-  acetate slides system"; three draws). It lies in the view's overlay, leaning back as the map does under the battle's
-  camera (`boardPose.ts`: the camera's tilt held between 1.08 and 1.3 rad, else the far rows were too squashed to
-  read), fitted left of the stopwatch. Draw order 9.5: over the shelf's card (9), under the watch's (10). It slides in
-  from the right (0.42 s) into the light, then the slide is pushed on (0.3 s).
+- **The board** (`whiteboard.ts`): a plain flat white face and nothing else (the owner, on the first draft's frame,
+  tray, pens and eraser: "I wanted a white board onto which we can project information using the acetate slides
+  system"; no slab under it either: seen edge-on it read as a frame), a soft small shadow on the map; two draws. It
+  lies in the view's overlay, leaning back as the map does under the battle's camera (`boardPose.ts`: the camera's tilt
+  held between 1.08 and 1.3 rad, else the far rows were too squashed to read), fitted left of the stopwatch. Draw order
+  9.5: over the shelf's card (9), under the watch's (10). It slides in from the right (0.42 s) into the light, then
+  the slide is pushed on (0.3 s).
 - **Its light, everything seen on it** (the case's lid as the model, audit/current/02, 03): the battle has no room lamp,
-  so the board's materials carry the projector: a pool a little inside the board (`LIGHT`, its cut corners, falloff,
-  faint blue rim), the room's dim light round it, the stage glass's dust (the case's acetate recipe, painted in idle
-  time), the slide's ink with the case's colour fringe (`SLIDE_ABERRATION`, now exported, ×1.7 reckoned from 0.42 of
-  the axis: the board's slide is seen at under half a pixel a texel and the case's own fringe was lost at 1:1), the
-  sheet's cut edge inside the pool. All held to the projector: the board slides in under a still picture. The overlay
+  so the board's materials carry the projector: a pool the board's size (`LIGHT`, its falloff, faint blue rim, its cut
+  corners on the board's corners, in the room's dim light; a pool inside the board left a dim band that read as a
+  frame), the stage glass's dust (the case's acetate recipe, painted in idle time), the slide's ink with the case's own
+  colour fringe (`SLIDE_ABERRATION`, now exported; 1.7× read as every word doubled), the sheet's cut edge. All held to the projector: the board slides in under a still picture. The overlay
   goes through the picture's tone map: `EXPOSURE` 1.6.
 - **The face** (the owner, 2026-12-12: a worn typewriter face, capitals, a slashed zero, ↑ and →; his pick: Special
-  Elite, Astigmatic, Apache 2.0): one setting, `boardLayout.ts SLIDE_FACE` (family, weight, advance, slashed zero),
-  the layout sized for its monospaced advance (`widthOf`; a test fails where two writings on a line meet). Until its
-  file is in `src/ui/fonts/` (subset, licence beside it; not yet fetched: a download needs the owner's yes) the
-  stand-in is the system's Courier New, named, never bundled. The painter slashes zeros (`slashedZero`).
+  Elite, Astigmatic, Apache 2.0, `src/ui/fonts/special-elite.ttf`, its licence beside it, credited in NOTICES.md):
+  one setting, `boardLayout.ts SLIDE_FACE` (family, weight, advance, slashed zero), the layout sized for its monospaced
+  advance (`widthOf`; a test fails where two writings on a line come within half a character). Loaded before any slide
+  or mark is painted (`boardArt.ts slideFaceIn`, `isFaceReady`: a mark kept in the fallback face would stay so). It has
+  Ø but a plain zero, and no ↑ → ≤ ≥: the painter slashes zeros and draws those four in the stem's weight
+  (`drawSign`). Everything typed in capitals. **Not subset yet** (166 KB whole): fontTools is not installed here, and
+  installing it is a download that needs the owner's yes.
 - **The slide** (`boardLayout.ts`, pure and tested; `boardArt.ts`): one canvas (2048 x 1536); the text typed in the
   face, the rules, ticks, rings and stars felted as the mission slide's borders; each mark painted once and kept, a redraw only lays kept
   marks; figures laid from kept characters. The inks: black, red (44,2,1) for a loss, ours a

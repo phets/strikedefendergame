@@ -17,6 +17,8 @@ import { pauseKeys, type PauseActions } from '../pausePanel';
 import { mmssRound } from '../timeText';
 import { graphicsSlide, pauseSlide, resultSlide, scaleOf, scaleValue, VOLUME_STEPS, type Slide } from './boardLayout';
 import { createWhiteboard, type Whiteboard } from './whiteboard';
+import { slideFaceIn } from './boardArt';
+import specialElite from '../fonts/special-elite.ttf?url';
 
 /** The battle's board now (one a battle, freed with it), for the result that comes after the battle's own panels. */
 let live: Whiteboard | null = null;
@@ -25,6 +27,8 @@ let live: Whiteboard | null = null;
 export function mountBoard(overlay: Parameters<typeof createWhiteboard>[0], host: HTMLElement, signal: AbortSignal): Whiteboard {
   const board = createWhiteboard(overlay, host);
   live = board;
+  // (The slides' face loaded first: no slide is painted, nor any mark painted ahead, before it is in.)
+  void slideFaceIn(specialElite).catch(e => console.error(e));
   // (A result's words and marks painted ahead too: its figures and labels are the mission's, painted at its end.)
   board.warm(['won', 'lost'].map(o => resultSlide({ won: o === 'won', chapter: '', n: 1, name: '', time: '0:00', pay: 0, currency: 0, hasNext: true, stars: ['met', 'failed', 'met'].map((state, j) => ({ label: '', now: '', target: '', state: state as 'met' | 'failed', earned: j !== 1 })) })));
   // The pictures' hook (window.__board, read-only but for staging a result, as window.__outer stages the old one): the
