@@ -2,10 +2,10 @@
  * The unit shelf's own scene (a video game; the owner's design of 2026-11-28, unit-shelf-brief.md, dressed for 1985 on
  * 2026-12-11, "olive rail, foam, DYMO"): 3D Models' shelf modules (their shelf file in props: six bays between the money
  * end at the left and the stars end at the right), the rail an olive case's ribbed rim, dark grey foam laid in it
- * (foamBed.ts), lit by the room's lamp from above and the left. Each bay: a cut-out in the foam its unit lies in, the
- * projector's timer thrown round its edge (the time a unit is away or reloading), its rounds as dots of light in front,
- * a gun's shells standing in the foam beside them, black cloth tape across it when its unit is lost; its callsign on a
- * DYMO label on the rail's front (dymo.ts). An empty bay: its cut-out, empty, room to buy; a bay not open: plugged.
+ * (foamBed.ts), lit by the room's lamp from above and the left. Each bay: a cut-out in the foam its unit lies in, a
+ * clear acetate flap over it with the unit's charges and cooldown in grease pencil (flap.ts, the owner's take C of
+ * 2026-12-12), a gun's shells standing in the foam at its front right, black cloth tape across it when its unit is
+ * lost; its callsign on a DYMO label on the rail's front (dymo.ts). An empty bay: its cut-out, empty, room to buy; a bay not open: plugged.
  * (The store's rail, shelfStore.ts, is dressed the same way.) The stands file gives a gun's shells only.
  *
  * @module
@@ -16,9 +16,10 @@ import { loaded } from '../table/deskModel';
 import type { AssetSpec } from '../../rules/spec';
 import { PIECE_OF, STAND_MODEL_OF } from '../../render/units/modelIds';
 import { mergeStill } from './stillMerge';
-import { bayFloor, BEAM, BED, foamSlab, lightTimer, paintModules, sharedFoam, PIP_ROW, PIP_SHAPE, plugFor, tapeOf, timerOf, type Hole } from './foamBed';
+import { bayFloor, BED, foamSlab, paintModules, sharedFoam, PIP_ROW, PIP_SHAPE, plugFor, tapeOf, type Hole } from './foamBed';
 import { CUT } from './cutOut';
 import { dymoLabel } from './dymo';
+import { bayFlaps, type Flap } from './flap';
 
 /** 3D Models' files: the shelf's modules and the stands. */
 const FILES = {
@@ -41,19 +42,15 @@ export const SHELF_W = SHELF.money + SHELF.stands * SHELF.pitch + SHELF.stars;
 /** Stand `k`'s middle along the shelf, m. */
 export const standX = (k: number): number => -SHELF_W / 2 + SHELF.money + SHELF.pitch / 2 + k * SHELF.pitch;
 
-/** One kind of stand's parts: its group, its wood (darkened when its unit is lost), the ring's fill and colour (TSL
- * uniforms), its pips, its band, its rod (an aircraft's), its shells (a gun's), its ring's inlay (on RING_LAYER too). */
+/** One kind of stand's parts: its group, its wood (darkened when its unit is lost), its rounds' dots (the store's
+ * items'), its band, its rod (an aircraft's), its shells (a gun's). */
 export interface StandParts {
-  group: THREE.Object3D; wood: THREE.MeshStandardMaterial[]; fill: { value: number }; tint: { value: THREE.Color };
-  pips: THREE.Mesh[]; band: THREE.Object3D; rod: THREE.Object3D | null; shells: THREE.Object3D[]; ring: THREE.Mesh;
-  /** A cut-out's timer's light round its edge (foamBed.ts), written as its fill changes; none on the store's stands. */
-  light?: THREE.DataTexture;
+  group: THREE.Object3D; wood: THREE.MeshStandardMaterial[]; pips: THREE.Mesh[]; band: THREE.Object3D; rod: THREE.Object3D | null; shells: THREE.Object3D[];
 }
-/** The layer the stands' rings and the room's lights are on as well as the default: the rings' own pass draws it alone. */
-const RING_LAYER = 30;
-/** One bay: its cut-out's dressing for an aircraft and for a gun (one shown, by its unit), its plug (a bay not open),
- * and its label on the rail's front (shown for a unit: its key number and callsign pressed in it, `label`; its letters dimmed while its unit is lost, `lost`). */
-export interface Stand { air: StandParts; gun: StandParts; plug: THREE.Object3D; tag: THREE.Object3D; label(callsign: string, key: number): void; lost(isLost: boolean): void }
+/** One bay: its cut-out's dressing for an aircraft and for a gun (one shown, by its unit), the acetate flap over its
+ * cut-out (flap.ts), its plug (a bay not open), and its label on the rail's front (shown for a unit: its key number and
+ * callsign pressed in it, `label`; its letters dimmed while its unit is lost, `lost`). */
+export interface Stand { air: StandParts; gun: StandParts; flap: Flap; plug: THREE.Object3D; tag: THREE.Object3D; label(callsign: string, key: number): void; lost(isLost: boolean): void }
 
 /** A canvas texture painted by `draw`, `w` × `h` px, repeated `rx` × `ry`. */
 export function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, rx = 1, ry = 1): THREE.CanvasTexture {
@@ -74,17 +71,6 @@ export function drawPicture(r: THREE.WebGPURenderer, picture: THREE.RenderTarget
   r.setRenderTarget(was); r.setClearColor(clear, alpha); r.shadowMap.enabled = shadows; r.toneMapping = tone;
 }
 
-/** The rings of `scene` (RING_LAYER) drawn by `camera` over `picture` as it was last drawn on `r`: not cleared, its
- * depth kept, so each ring is drawn again where it shows, behind the models as before. The lamp's shadow map is not
- * drawn (the caller holds it: a ring casts nothing new). */
-export function drawRings(r: THREE.WebGPURenderer, picture: THREE.RenderTarget, scene: THREE.Scene, camera: THREE.Camera): void {
-  const was = r.getRenderTarget(), shadows = r.shadowMap.enabled, autoClear = r.autoClear, mask = camera.layers.mask;
-  r.shadowMap.enabled = true; r.autoClear = false; camera.layers.set(RING_LAYER);
-  try { r.setRenderTarget(picture); r.render(scene, camera); } finally {
-    camera.layers.mask = mask; r.setRenderTarget(was); r.autoClear = autoClear; r.shadowMap.enabled = shadows;
-  }
-}
-
 /** Scene `scene` lit as the room is: environment `env`, a sky, and the room's lamp, warm, from above and the left,
  * soft shadows of the models on the felt. */
 export function lightRoom(scene: THREE.Scene, env: THREE.Texture): void {
@@ -93,8 +79,6 @@ export function lightRoom(scene: THREE.Scene, env: THREE.Texture): void {
   const sky = new THREE.HemisphereLight(0xfff0dc, 0x2a2620, 0.6);
   scene.add(sky);
   const lamp = new THREE.SpotLight(0xffe6c0, 9, 0, 0.8, 0.6, 1.2);
-  // (Seen by the rings' own pass too: the rings lit by the same lights as in the whole shelf's.)
-  sky.layers.enable(RING_LAYER); lamp.layers.enable(RING_LAYER);
   lamp.position.set(-1.4, 2.2, 1.6); lamp.target.position.set(0.2, 0, -0.05);
   lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.radius = 6; lamp.shadow.bias = -0.0003; lamp.shadow.camera.near = 0.5; lamp.shadow.camera.far = 6;
   scene.add(lamp, lamp.target);
@@ -128,10 +112,12 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
   }
   const foam = sharedFoam();
   scene.add(foamSlab(bed, holes, foam));
-  const shells = partsNamed(standsFile.getObjectByName('stand_gun')!, /^shell_\d$/);
+  const shells = partsNamed(standsFile.getObjectByName('stand_gun')!, /^shell_\d$/), flaps = bayFlaps(bays.length);
   const stands = bays.map((bay, k) => {
     const tag = partsNamed(bay, /^tag$/)[0]!, air = cutOutOf(standX(k), []), gun = cutOutOf(standX(k), shells);
-    scene.add(air.group, gun.group);
+    const flap = flaps[k]!;
+    flap.mesh.position.set(standX(k), 0, CUT.z);
+    scene.add(air.group, gun.group, flap.mesh);
     const plug = plugFor(foam); plug.position.set(standX(k), 0, CUT.z); scene.add(plug);
     tag.visible = false; tag.scale.set(...TAG.scale);
     tag.position.set(...(TAG.middle.map((v, j) => v * (1 - TAG.scale[j]!)) as [number, number, number]));
@@ -139,7 +125,7 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
     tag.position.z += TAG.proud;
     const label = dymoLabel(tag, TAG.canvasH);
     let text = '', isDim = false;
-    return { air, gun, plug, tag, label: (callsign: string, key: number) => { text = `${key} ${callsign}`; label.print(text, undefined, isDim); }, lost: (isLost: boolean) => { isDim = isLost; if (text) label.print(text, undefined, isDim); } };
+    return { air, gun, flap, plug, tag, label: (callsign: string, key: number) => { text = `${key} ${callsign}`; label.print(text, undefined, isDim); }, lost: (isLost: boolean) => { isDim = isLost; if (text) label.print(text, undefined, isDim); } };
   });
   // (The bays' rails, still, drawn as one mesh a material: stillMerge.ts.)
   const rails: THREE.Mesh[] = [];
@@ -153,19 +139,18 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
  * how far it stands proud of the rail's front, m. */
 const TAG = { scale: [1.5, 1.9, 1.5], middle: [0, -0.003, 0.165], canvasH: 230, proud: 0.003 } as const;
 
-/** A bay's cut-out dressed at `x` along the shelf (its middle at CUT.z): the projector's timer round its edge (on
- * RING_LAYER too: the rings' own pass draws it), its rounds' dots of light in a row in front of it, `shells` (the
- * file's gun's, cloned) standing in the foam beside them, the cloth tape for a lost unit (hidden). */
-export function cutOutOf(x: number, shells: readonly THREE.Object3D[]): StandParts {
-  const group = new THREE.Group(), { strip, light, tint } = timerOf();
+/** A bay's cut-out dressed at `x` along the shelf (its middle at CUT.z): `shells` (the file's gun's, cloned) standing
+ * in the foam at its front right, the cloth tape for a lost unit (hidden); a store's item's rounds' dots in a row in
+ * front of it (`hasDots`). */
+export function cutOutOf(x: number, shells: readonly THREE.Object3D[], hasDots = false): StandParts {
+  const group = new THREE.Group();
   group.position.set(x, 0, CUT.z); group.visible = false;
-  strip.layers.enable(RING_LAYER);
   const dot = new THREE.MeshStandardMaterial({ color: 0x1c1d1c, roughness: 0.95, name: 'pip' });
-  const pips = Array.from({ length: 6 }, (_, j) => {
+  const pips = hasDots ? Array.from({ length: 6 }, (_, j) => {
     const p = new THREE.Mesh(PIP_SHAPE, dot.clone());
     p.position.set(PIP_ROW.x + j * PIP_ROW.pitch, BED.top + 0.0003, PIP_ROW.z); p.name = `pip_${j + 1}`; p.receiveShadow = true;
     return p;
-  });
+  }) : [];
   // (A gun's shells upright in the foam at the cut-out's front right, a little sunk in.)
   const rack = shells.map((s, j) => {
     const c = s.clone(true);
@@ -174,18 +159,9 @@ export function cutOutOf(x: number, shells: readonly THREE.Object3D[]): StandPar
     return c;
   });
   const band = tapeOf();
-  group.add(strip, ...pips, ...rack, band);
-  return { group, wood: [], fill: { value: 0 }, tint, pips, band, rod: null, shells: rack, ring: strip, light };
+  group.add(...pips, ...rack, band);
+  return { group, wood: [], pips, band, rod: null, shells: rack };
 }
 
 /** The parts of stand `s` shown for its unit: the gun's stand for a gun, the aircraft's otherwise. */
 export const shownPartsOf = (s: Stand, isGun: boolean): StandParts => (isGun ? s.gun : s.air);
-
-/** Sets stand parts `p`'s timer to `share` of the cut-out's edge (0: none), in our colour while away, amber while
- * reloading. */
-export function setRing(p: StandParts, share: number, kind: 'away' | 'reload'): void {
-  p.fill.value = share;
-  p.tint.value.copy(kind === 'away' ? BEAM.away : BEAM.reload);
-  if (p.light) lightTimer(p.light, share);
-}
-

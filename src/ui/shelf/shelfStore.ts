@@ -67,8 +67,8 @@ export function storeScene(items: readonly StoreItem[], shelf: THREE.Object3D, s
     const x = -width / 2 + SHELF.pitch / 2 + k * SHELF.pitch, group = shelf.getObjectByName('shelf_bay')!.clone(true);
     group.position.set(x, 0, 0); group.traverse(q => { q.castShadow = q.receiveShadow = (q as THREE.Mesh).isMesh === true; });
     scene.add(group);
-    const isGun = isGunOf(item.asset), stand = cutOutOf(x, isGun ? shells : []);
-    stand.group.visible = true; stand.ring.visible = false; scene.add(stand.group);
+    const isGun = isGunOf(item.asset), stand = cutOutOf(x, isGun ? shells : [], true);
+    stand.group.visible = true; scene.add(stand.group);
     // (The charges it comes with, lit as dots in front of its cut-out.)
     const rounds = chargesOf(item.asset);
     stand.pips.forEach((p, j) => { p.visible = j < Math.min(6, rounds); const m = p.material as THREE.MeshStandardMaterial; m.emissive.set(0xffc870); m.emissiveIntensity = 1.6; });
