@@ -28,9 +28,10 @@ import { GEL } from '../../render/marks/projector';
 export const SLIDE_PX = 2048;
 const LIGHT_PX = 1024;
 
-/** What is on the stage: nothing, the logo (colour ink), the year (outline and fill), the mission slide. */
-export type SlideKind = 'none' | 'logo' | 'year' | 'missions';
-const KIND: Record<SlideKind, number> = { none: 0, logo: 1, year: 2, missions: 3 };
+/** What is on the stage: nothing, the logo (colour ink), the year (the game's title and 1985: outline and fill), the
+ * mission slide, a chapter's name (a map's switch, on the shut case). */
+export type SlideKind = 'none' | 'logo' | 'year' | 'missions' | 'name';
+const KIND: Record<SlideKind, number> = { none: 0, logo: 1, year: 2, missions: 3, name: 4 };
 
 /** The most mission areas on a slide, and star slots each. */
 export const AREAS = 8;
@@ -125,10 +126,11 @@ function paintLight(): HTMLCanvasElement {
 export function createProjector(lamp: THREE.SpotLight, topY: number): Projector {
   const lightTex = new THREE.CanvasTexture(paintLight());
   lightTex.colorSpace = THREE.SRGBColorSpace; lightTex.generateMipmaps = true; lightTex.minFilter = THREE.LinearMipmapLinearFilter;
-  // (The three slides one array, a layer each (logo, year, missions), all sent behind the olive screen: the year's
-  // 16 MB written as the logo went off took the case's drop a 167 ms frame. A switch is only the layer read.)
-  const LAYER = SLIDE_PX * SLIDE_PX * 4, slideData = new Uint8Array(LAYER * 3).fill(255), sent: (Uint8Array | null)[] = [null, null, null];
-  const slideTex = new THREE.DataArrayTexture(slideData, SLIDE_PX, SLIDE_PX, 3);
+  // (The slides one array, a layer each (logo, year, missions, a chapter's name), sent behind the olive screen or a
+  // still moment: the year's 16 MB written as the logo went off took the case's drop a 167 ms frame. A switch is only
+  // the layer read. One sampler: the light's colorNode is added to every lit material, 16 samplers a stage at most.)
+  const LAYERS = 4, LAYER = SLIDE_PX * SLIDE_PX * 4, slideData = new Uint8Array(LAYER * LAYERS).fill(255), sent: (Uint8Array | null)[] = new Array<Uint8Array | null>(LAYERS).fill(null);
+  const slideTex = new THREE.DataArrayTexture(slideData, SLIDE_PX, SLIDE_PX, LAYERS);
   slideTex.format = THREE.RGBAFormat;
   // (No mip chain: a slide swapped in later kept the first slide's mips, and its ink never showed where the light was
   // read minified. Projected about a texel a pixel, the base level alone reads well.)
@@ -157,7 +159,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const d = uv.sub(vec2(float(1.12).mul(float(1).sub(pushU)).add(0.5), 0.5)), c = cos(turnU), s = sin(turnU);
     const su = vec2(d.x.mul(c).sub(d.y.mul(s)), d.x.mul(s).add(d.y.mul(c))).add(0.5);
     const onSheet = su.x.greaterThan(0).and(su.x.lessThan(1)).and(su.y.greaterThan(0)).and(su.y.lessThan(1)).and(kindU.greaterThan(0.5));
-    const layer = int(clamp(kindU.sub(1), 0, 2));
+    const layer = int(clamp(kindU.sub(1), 0, LAYERS - 1));
     const ink = texture(slideTex, su).depth(layer);
     // (The lens's chromatic aberration, as on the battle's marks (src/render/marks/projector.ts lensShift): red's shadow
     // lands a little out from the lens's axis, blue's a little in; read where each comes from.)
@@ -166,7 +168,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const texel = ivec2(clamp(su.mul(SLIDE_PX), 0, SLIDE_PX - 1));
     const code = textureLoad(slideTex, texel).depth(layer).a.mul(255).add(0.5).floor();
     // (The year: the fill's ink where its order is under the fill shown.)
-    const isYear = step(1.5, kindU).mul(step(kindU, 2.5)), isMissions = step(2.5, kindU);
+    const isYear = step(1.5, kindU).mul(step(kindU, 2.5)), isMissions = step(2.5, kindU).mul(step(kindU, 3.5));
     const order = code.sub(1).div(254), filled = isYear.mul(step(0.5, code)).mul(step(order, fillU));
     // (The outline: always on the sheet, but on the year's slide only as far as the pen has traced it.)
     const traced = float(1).sub(isYear.mul(step(0.5, code)).mul(float(1).sub(step(order, traceU))));

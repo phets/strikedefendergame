@@ -14,7 +14,7 @@ import { startProgress } from '../../game/startup';
 import { OPENED, openingAt, switchAt, TITLE_AT, type OpeningState } from './openingTimeline';
 import { caseShot, shotBetween, titleShot } from './tableShots';
 import { TABLE } from './tableScene';
-import type { TableParts } from './tableState';
+import { chapterNameOf, type TableParts } from './tableState';
 
 /** The mission slide's push on, once the lid lies open: from, s after, and how long. */
 const MISSIONS_IN = { afterS: 0.1, s: 0.8 } as const;
@@ -30,7 +30,9 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
   let skippedAt: number | null = null, doneAt: number | null = null, lidOpenAt: number | null = null, isLoading = false;
   /** A map's switch under way: its start on the screen's clock, the chapter it goes to, its load begun and when it
    * was done (null: none). */
-  let switching: { from: number; id: string; isLoading: boolean; doneAt: number | null } | null = null;
+  let switching: { from: number; id: string; name: string; isLoading: boolean; isSwapped: boolean; doneAt: number | null } | null = null;
+  /** The chapter in the case's name (its slide's, in a map's switch). */
+  const nameNow = () => chapterNameOf(st.chapters[st.at]!);
   /** The pictures' hold: the opening's time, the loading's share and whether it was done (null: none). */
   let held: { t: number; share: number; done: boolean } | null = null;
   const shots = () => {
@@ -44,7 +46,8 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     if (switching) { stepSwitch(switching); return; }
     const t = held?.t ?? st.nowS, share = held?.share ?? startProgress(), done = held ? (held.done ? 0 : null) : doneAt;
     const s: OpeningState = openingAt({ t, share, doneAt: done, skippedAt: held ? null : skippedAt });
-    if (s.isTitle && !isLoading && !held) { isLoading = true; load(); }
+    // (On the still title frame: the battle's load begun, and the chapter's name slide painted for a switch to come.)
+    if (s.isTitle && !isLoading && !held) { isLoading = true; room.nameSlide(nameNow()); load(); }
     if (s.lid >= 1 && lidOpenAt === null) lidOpenAt = t;
     if (s.lid < 1) lidOpenAt = null;
     const missions = lidOpenAt === null ? 0 : Math.min(1, Math.max(0, (t - lidOpenAt - MISSIONS_IN.afterS) / MISSIONS_IN.s));
@@ -58,9 +61,14 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
   /** A map's switch now: the mission slide off, the lid shut, the new map loaded while it stands shut, the lid open
    * again on it, its slide on (openingTimeline.ts switchAt). */
   const stepSwitch = (w: NonNullable<typeof switching>) => {
-    const s = switchAt(st.nowS - w.from, w.doneAt === null ? null : w.doneAt - w.from);
-    st.room!.stand({ ...OPENED, lid: s.lid, latches: 1 }, s.missions * s.missions * (3 - 2 * s.missions));
-    p.hook.opening = { t: st.nowS - w.from, share: 1, fill: 1, lid: s.lid, title: s.isShut, still: s.isShut, done: s.done };
+    const s = switchAt(st.nowS - w.from, w.doneAt === null ? null : w.doneAt - w.from), room = st.room!;
+    // (Shut, the new name's slide painted while no slide is on: a still moment.)
+    if (s.swap && !w.isSwapped) { w.isSwapped = true; room.nameSlide(w.name); }
+    room.stand({ ...OPENED, lid: s.lid, latches: 1, camera: s.camera }, s.missions * s.missions * (3 - 2 * s.missions));
+    room.showName(s.name, s.nameTurn);
+    const v = shots();
+    p.rig.jumpTo(shotBetween(v.title, v.chooser, s.camera));
+    p.hook.opening = { t: st.nowS - w.from, share: 1, fill: 1, lid: s.lid, title: s.isShut, still: s.isShut || s.swap, done: s.done };
     if (s.isShut && !w.isLoading) { w.isLoading = true; void reload(w.id).finally(() => { w.doneAt = st.nowS; }); }
     if (s.done) { switching = null; open(); }
   };
@@ -76,10 +84,15 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     /** The battle's loading done (the game ready): the year shown full, then the case opens. */
     ready() { doneAt ??= st.nowS; },
     /** Switches the case to chapter `id`'s map (the owner, 2026-12-11: "to switch maps the case will close, load, and
-     * reopen with the new map"); the same map again closes, loads it again and reopens. */
-    switchMap(id: string) {
+     * reopen with the new map"); the same map again closes, loads it again and reopens. The shut case reads the
+     * chapter's name, then the next's (2026-12-12); `name`: the checks' staged name for the next (a test's). */
+    switchMap(id: string, name?: string) {
       if (st.view !== 'table' || st.busy || switching) return;
-      switching = { from: st.nowS, id, isLoading: false, doneAt: null };
+      const next = st.chapters.find(c => c.id === id);
+      if (!next) return;
+      // (The chapter's own name slide painted already (the opening's title frame); else now, before anything moves.)
+      st.room?.nameSlide(nameNow());
+      switching = { from: st.nowS, id, name: name ?? chapterNameOf(next), isLoading: false, isSwapped: false, doneAt: null };
       st.view = 'opening'; st.hovered = null; p.table.marks();
     },
     /** A click during the first part: it skips to the title frame (once). */

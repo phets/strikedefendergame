@@ -9,7 +9,8 @@
  *              the camera easing in;
  *   chooser-*: the open case, a mission's area under the pointer, a press hatching it, a unit bought (its drop and
  *              after), a press on a unit too dear;
- *   switch-*:  the map switched (the same map: shut, loaded again, reopened: __table.switchMap);
+ *   switch-*:  the map switched (the same map: shut, its name's slide changed to a staged LÜBECK, loaded again,
+ *              reopened: __table.switchMap), a strip;
  *   return-*:  the way back from a battle (its dive and return rehearsed, __table.trip), a star filled in live;
  * and the measures (measures.json): every frame's gap from the first paint, by the opening's part (moving before the
  * title frame, still on it while the battle loads, moving again as the case opens), the longest of each; the frame
@@ -123,12 +124,10 @@ try {
   // A press on a unit too dear (the bomber at 500 with 440 left): nothing happens.
   await page.click('[data-offer="buff"]', { force: true });
   await shot('chooser-7-too-dear');
-  // The map switched (the same map: shut, loaded again, reopened).
-  await page.evaluate(() => window.__table.switchMap('geisa'));
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: join(out, 'switch-1-closing.png') });
-  await page.waitForTimeout(1200);
-  await page.screenshot({ path: join(out, 'switch-2-shut.png') });
+  // The map switched (the same map: shut, loaded again, reopened), the shut case's name slide changed from the
+  // chapter's (GEISA) to a staged next one's (LÜBECK: the checks' name, no chapter): a picture about every 250 ms.
+  await page.evaluate(() => window.__table.switchMap('geisa', 'LÜBECK'));
+  for (let k = 0; k < 16; k++) { await page.waitForTimeout(150); await page.screenshot({ path: join(out, `switch-1-${String(k).padStart(2, '0')}.png`) }); }
   await page.waitForFunction(() => window.__table.view === 'table', null, { timeout: 120000 });
   await shot('switch-3-reopened');
   // The way back from a battle: a star taken as not yet shown, the dive and the return rehearsed.

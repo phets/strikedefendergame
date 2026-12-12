@@ -1,7 +1,7 @@
 /**
  * The Zarges case (a video game's chapter screen; the owner's case, 2026-12-11): an olive ribbed aluminium case on the
- * table, POINT ALPHA sprayed black through a stencil on its lid, three latches on its front, a handle each end, two
- * wooden runners on the lid. Shut for the opening; its lid swung open flat behind the hinge for the chooser, the sand
+ * table, its name (POINT ALPHA) projected on its lid's stencil area by the slide that carries 1985, three latches on
+ * its front, a handle each end, two wooden runners on the lid. Shut for the opening; its lid swung open flat behind the hinge for the chooser, the sand
  * map in it, the foam tray in the base.
  *
  * Built against a small interface (`ZargesCase`): the modelled case (3D Models' `packed/props/zarges.glb`, its nodes
@@ -15,7 +15,6 @@ import * as THREE from 'three/webgpu';
 import { float, mx_noise_float, positionLocal, vec3 } from 'three/tsl';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ZARGES, ZARGES_FILE, type ZargesLayout } from './zargesLayout';
-import { sprayedPicture } from './slideArt';
 import { loaded } from './deskModel';
 
 /** The case on the table, as the screen moves it. Every part is in the room's frame as the case stands at rest, open. */
@@ -32,6 +31,9 @@ export interface ZargesCase {
   latches(u: number): void;
   /** The lid `u` open (0 shut, 1 open flat behind the hinge). */
   lid(u: number): void;
+  /** Where the case's name goes on its shut lid (the stencil's area: the projector's slide writes it there): its
+   * middle (x, z) and its width and depth, m, the room's frame, the case at rest. */
+  readonly nameArea: { x: number; z: number; w: number; d: number };
 }
 
 /** The olive paint: its colour, roughness, metalness. */
@@ -92,8 +94,8 @@ function latch(parts: ReturnType<typeof kit>, s: number): { keeper: THREE.Group;
   return { keeper, lever };
 }
 
-/** The stand-in case for layout `L` on a table whose top is at `topY`, POINT ALPHA its lid's name. */
-function buildStandInCase(L: ZargesLayout, topY: number, name = 'POINT ALPHA'): ZargesCase {
+/** The stand-in case for layout `L` on a table whose top is at `topY` (its name the projector's, as the modelled one's). */
+function buildStandInCase(L: ZargesLayout, topY: number): ZargesCase {
   const { w, d, baseH, lidH, runnerH } = ZARGES, paint = olive(), parts = kit();
   const group = new THREE.Group(), rocker = new THREE.Group(), body = new THREE.Group();
   // (Rocked about the base's foot: the rocker stands there, the body in the room's frame under it.)
@@ -115,12 +117,8 @@ function buildStandInCase(L: ZargesLayout, topY: number, name = 'POINT ALPHA'): 
   // (The map's board in the lid: dark foam the map lies on.)
   lidContent.add(rbox(L.innerW, 0.01, L.innerD, 0, parts.board, 0, lidY + ZARGES.wall + 0.005, L.lidZ));
   const lidInner = innerOfLid(body);
-  // POINT ALPHA on the lid's outside (its underside while open: up once shut), sprayed through the stencil.
-  const spray = new THREE.CanvasTexture(sprayedPicture(name, 2048, 560, 21));
-  spray.colorSpace = THREE.SRGBColorSpace; spray.anisotropy = 8;
-  const stencil = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.8, w * 0.8 * (560 / 2048)), new THREE.MeshStandardNodeMaterial({ map: spray, transparent: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 }));
-  stencil.rotation.x = Math.PI / 2; stencil.position.set(0, lidY - 0.0012, L.lidZ + d * 0.11); stencil.receiveShadow = true;
-  lidContent.add(stencil);
+  // (The name's place on the lid: the projector's slide writes it there, shut (the lid's z mirrored over the hinge).)
+  const nameArea = { x: 0, z: 2 * L.hingeZ - (L.lidZ + d * 0.11), w: w * 0.8, d: w * 0.8 * (560 / 2048) };
   // The latches on the front.
   const levers: THREE.Group[] = [];
   for (const fx of [-0.32, 0, 0.32]) {
@@ -132,7 +130,7 @@ function buildStandInCase(L: ZargesLayout, topY: number, name = 'POINT ALPHA'): 
     body.add(l.lever); levers.push(l.lever);
   }
   const self: ZargesCase = {
-    group, lidInner: lidInner.group, baseInner,
+    group, lidInner: lidInner.group, baseInner, nameArea,
     drop(up, rock) {
       group.visible = Number.isFinite(up);
       rocker.position.y = topY + (Number.isFinite(up) ? up : 0); rocker.rotation.x = rock;
@@ -172,8 +170,8 @@ function innerOfLid(body: THREE.Group) {
 const FILE = { hingeY: 0.3, hingeZ: -0.304, latchOpen: 1.9, lidOpen: -Math.PI } as const;
 
 /** The modelled case `root` (the file's scene, a copy) for layout `L` on a table whose top is at `topY`, scaled evenly
- * by ZARGES.scale, POINT ALPHA sprayed on its stencil area. */
-function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number, name: string): ZargesCase {
+ * by ZARGES.scale. Its name is the projector's light on the stencil's area (nameArea), nothing on the lid itself. */
+function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number): ZargesCase {
   const group = new THREE.Group(), rocker = new THREE.Group(), body = new THREE.Group(), s = ZARGES.scale;
   rocker.position.set(0, topY, L.baseZ); body.position.set(0, -topY, -L.baseZ);
   group.add(rocker); rocker.add(body);
@@ -183,16 +181,12 @@ function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number, name:
   body.add(root);
   const part = (n: string) => { const o = root.getObjectByName(n); if (!o) throw new Error(`the case has no ${n}`); return o; };
   const lid = part('lid'), latches = ['latch_1', 'latch_2', 'latch_3'].map(part), area = part('lid_stencil_area') as THREE.Mesh;
-  // POINT ALPHA sprayed on the stencil area (its UVs: U along x, V toward the back: it reads from the front, shut).
-  const spray = new THREE.CanvasTexture(sprayedPicture(name, 2048, 940, 21));
-  spray.colorSpace = THREE.SRGBColorSpace; spray.anisotropy = 8;
-  // (The area's V runs against the lettering as it is seen on the shut lid: it read upside down and mirrored.)
-  spray.repeat.y = -1; spray.offset.y = 1;
-  // (Its own copy of the area's shape: the file's is shared by every case built on the page, and freed with the decal it
-  // was used in submit after it was destroyed.)
-  const decal = new THREE.Mesh(area.geometry.clone(), new THREE.MeshStandardNodeMaterial({ map: spray, transparent: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  // (The year is only the projector's light on the lid (projector.ts: its uniforms in the render's group): no decal.)
-  decal.receiveShadow = true; area.add(decal);
+  // (The owner, 2026-12-12: "I want the black POINT ALPHA text on the case to be projected like the 1985, rather than
+  // printed on the case": no spray on the stencil's area (the file's is plain olive); the name and the year are the
+  // projector's light. The area's box, shut and at rest: where the slide writes the name.)
+  lid.rotation.x = 0; group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(area), mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  const nameArea = { x: mid.x, z: mid.z, w: size.x, d: size.z };
   const baseInner = new THREE.Group(); body.add(baseInner);
   const lidInner = innerOfLid(body);
   // (The lid's frame in the body's, open flat: what lies in it is placed there, and follows it from there.)
@@ -200,7 +194,7 @@ function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number, name:
   lid.rotation.x = FILE.lidOpen;
   const openInverse = inBody(new THREE.Matrix4()).invert(), now = new THREE.Matrix4();
   const self: ZargesCase = {
-    group, lidInner: lidInner.group, baseInner,
+    group, lidInner: lidInner.group, baseInner, nameArea,
     drop(up, rock) {
       group.visible = Number.isFinite(up);
       rocker.position.y = topY + (Number.isFinite(up) ? up : 0); rocker.rotation.x = rock;
@@ -218,11 +212,11 @@ function modelledCase(root: THREE.Object3D, L: ZargesLayout, topY: number, name:
 }
 
 /** The case for layout `L` on a table whose top is at `topY`: the modelled one (packed/props/zarges.glb), else the
- * stand-in built in code. 1985 is only the projector's light on it. */
-export async function loadZarges(L: ZargesLayout, topY: number, name = 'POINT ALPHA'): Promise<ZargesCase> {
-  if (!ZARGES_FILE) return buildStandInCase(L, topY, name);
-  try { return modelledCase((await loaded(ZARGES_FILE)).clone(true), L, topY, name); } catch (e) {
+ * stand-in built in code. Its name and 1985 are only the projector's light on it. */
+export async function loadZarges(L: ZargesLayout, topY: number): Promise<ZargesCase> {
+  if (!ZARGES_FILE) return buildStandInCase(L, topY);
+  try { return modelledCase((await loaded(ZARGES_FILE)).clone(true), L, topY); } catch (e) {
     console.error(e);
-    return buildStandInCase(L, topY, name);
+    return buildStandInCase(L, topY);
   }
 }
