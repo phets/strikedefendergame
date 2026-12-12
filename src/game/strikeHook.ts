@@ -110,14 +110,15 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     paraNow: () => { const p = paraOf(battle, table, k => view.footprint?.(k) ?? null, area.heightAt); return { time: battle.time, drops: p.drops.map(d => ({ t0: +d.t0.toFixed(1), t1: +d.t1.toFixed(1), fromZ: Math.round(d.from.z), toZ: Math.round(d.to.z), dist: Math.round(Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y)) })), cloths: p.cloths.length, held: p.held.length, strikes: battle.strikes.map(k => ({ at: +k.at.toFixed(1), flight: k.flight ?? null, houses: k.houses ?? null })), flights: battle.flights.map(f => ({ id: f.id, releaseAt: +f.releaseAt.toFixed(1), t0: +f.t0.toFixed(1) })) }; },
     givePicks(template, n) { const fleet = battle.fleet.filter(q => (q.template ?? q.id) === template); for (const q of fleet) q.weapon = { ...q.weapon, picks: n }; return fleet.length > 0; },
     stageFleet(templates) {
-      for (const template of templates) {
-        const t = table.assets.find(q => q.id === template);
-        if (!t || battle.fleet.some(q => (q.template ?? q.id) === template)) continue;
+      // (The fleet made `templates` in order: a unit kept where the fleet has one of the type, else one staged.)
+      battle.fleet = templates.flatMap(template => {
+        const had = battle.fleet.find(q => (q.template ?? q.id) === template), t = table.assets.find(q => q.id === template);
+        if (had || !t) return had ? [had] : [];
         const a = { ...structuredClone(t), id: `${t.id}-staged`, template: t.id };
-        battle.fleet.push(a);
         if (a.pass) battle.airHp[a.id] = a.pass.hp;
         battle.rounds[a.id] = { [a.weapon.id]: chargesOf(a) };
-      }
+        return [a];
+      });
       return battle.fleet.map(a => a.template ?? a.id);
     },
     stageCooldown(k, charges, phase, done) {
