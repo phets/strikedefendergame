@@ -191,7 +191,9 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   const housing = new THREE.BoxGeometry(W * 1.03, 0.022, 0.026).translate(0, H + 0.011, 0.008);
   const batten = new THREE.BoxGeometry(W * 0.97, 0.009, 0.01).translate(0, -0.0045, 0.004);
   const ring = new THREE.TorusGeometry(0.013, 0.0022, 6, 20).translate(0, -0.03, 0.004);
-  const cord = new THREE.BoxGeometry(0.0028, 0.2, 0.0028).translate(0, -0.143, 0.004);
+  // (Short enough to end above the unit shelf, which stands nearer the camera: drawn over the picture, it would hang
+  // in front of the shelf.)
+  const cord = new THREE.BoxGeometry(0.0028, 0.075, 0.0028).translate(0, -0.08, 0.004);
   const group = new THREE.Group(), screen = new THREE.Group(), faceMesh = new THREE.Mesh(face, faceMat);
   screen.position.set(0, -H / 2, 0); screen.rotation.x = SCREEN_TILT; faceMesh.position.y = H / 2;
   const meshes = [new THREE.Mesh(wall, wallMat), new THREE.Mesh(under, shadow), faceMesh, new THREE.Mesh(housing, darkMat), new THREE.Mesh(batten, darkMat), new THREE.Mesh(ring, darkMat), new THREE.Mesh(cord, darkMat)];
