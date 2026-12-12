@@ -54,8 +54,8 @@ test('a staged piece is parked at its held pose once its clip is done, one a fra
   still!.geometry.computeBoundingBox();
   expect(still!.geometry.boundingBox!.max.y).toBeCloseTo(5.5);
   expect(mesh.visible).toBe(false);
-  expect(bone.visible).toBe(false);
-  expect(bone.matrixWorldAutoUpdate).toBe(false);
+  // (Its bones taken out of the scene graph, out of every walk.)
+  expect(bone.parent).toBeNull();
   // Held on: parked once only.
   poseStaged(down, 5, { park: 1 });
   expect(stillOf(root)).toHaveLength(1);
@@ -71,8 +71,8 @@ test('a parked piece is skinned again when its stage changes or its house falls'
   poseStaged(down, 2.5, { park: 1 });
   expect(stillOf(root)).toHaveLength(0);
   expect(mesh.visible).toBe(true);
-  expect(bone.visible).toBe(true);
-  expect(bone.matrixWorldAutoUpdate).toBe(true);
+  // (Its bones back where they were.)
+  expect(bone.parent).toBe(root);
   expect(bone.position.y).toBeCloseTo(6.5);
   // Parked again once burning is done, then its fall: skinned again.
   poseStaged(down, 3.2, { park: 1 });

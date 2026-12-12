@@ -4,7 +4,9 @@
  * their stage (damaged, burning), and their fire points burning. A piece whose stage's clip is done is parked: drawn
  * as still meshes at its held pose (settle.ts settledMesh), its skinned meshes hidden and its bones out of three's
  * walks, until its stage changes or it falls (the lead, 2026-12-08: two staged houses cost the 3070 about 3 ms a frame,
- * their bone matrices uploaded and their ~6,000 bones walked every frame while they stand still).
+ * their bone matrices uploaded and their ~6,000 bones walked every frame while they stand still). Its still meshes go
+ * into the settled piles' batch as a fallen house's do (collapse.ts, parkedMeshes): drawn apart, EAST QUARTER's
+ * standing staged houses grew to some 385 draws and 277 shadow draws five minutes in (the 3070, 2026-12-12).
  */
 
 import * as THREE from 'three/webgpu';
@@ -17,7 +19,7 @@ import { prepareFrom, type Bakes } from './collapseBakes';
 import { paintDown, stand, type Jobs } from './collapsePieces';
 import { OFF, type CollapseLook, type Down, type Piece } from './collapseShared';
 import { boneTreesOf, settledMesh } from './settle';
-import { holdOne, walkedWhileShown } from '../core/stillMatrices';
+import { holdOne } from '../core/stillMatrices';
 
 /** The staged bakes' fire points: each its size, m, and whether it smoulders from damaged on (else it burns only once
  * its house burns). */
@@ -53,9 +55,13 @@ export function placeStaged(down: Down, house: Footprint, hit: { x: number; y: n
   return true;
 }
 
+/** Still meshes about to be freed (their piece skinned again): taken out of the batch holding them first. */
+export type Freed = (meshes: readonly THREE.Mesh[]) => void;
+
 /** A staged building before its fall posed at `time`: its pieces at their stage's clip (only when that changes), and
- * those whose clip is done parked while `can.park` lasts (one a frame: each a few ms of skinning on the CPU). */
-export function poseStaged(down: Down, time: number, can: { park: number } = { park: 0 }): void {
+ * those whose clip is done parked while `can.park` lasts (one a frame: each a few ms of skinning on the CPU); `freed`
+ * told of a parked piece's still meshes before they go. */
+export function poseStaged(down: Down, time: number, can: { park: number } = { park: 0 }, freed?: Freed): void {
   const first = down.pieces.find(p => p.stages), at = stagedClipAt(down.staged!, time, first?.stages?.damaged.duration ?? 0);
   // (Its broken insides glowing as it burns: collapsePaint.ts.)
   const heat = at.clip === 'burning' ? Math.min(1, at.t / EMBERS.kindle) : 0;
@@ -67,22 +73,28 @@ export function poseStaged(down: Down, time: number, can: { park: number } = { p
       if (can.park > 0 && t >= clip.duration && !PARKED.has(p) && !OFF.has('park')) { park(p); can.park--; }
       continue;
     }
-    unpark(p);
+    unpark(p, freed);
     p.stages.posed = key;
     pose(clip, OFF.has('anim') ? 0 : t);
   }
 }
 
-/** A staged building's pieces all skinned again, as they were before parking (its fall plays from their pose). */
-export function unparkStaged(down: Down): void {
-  for (const p of down.pieces) unpark(p);
+/** A staged building's pieces all skinned again, as they were before parking (its fall plays from their pose); `freed`
+ * told of their still meshes before they go. */
+export function unparkStaged(down: Down, freed?: Freed): void {
+  for (const p of down.pieces) unpark(p, freed);
+}
+
+/** A staged building's parked pieces' still meshes (for the settled piles' batch). */
+export function parkedMeshes(down: Down): THREE.Mesh[] {
+  return down.pieces.flatMap(p => PARKED.get(p)?.still ?? []);
 }
 
 /** A parked piece's still meshes, and its skinned meshes and bone trees set aside. */
-const PARKED = new WeakMap<Piece, { still: THREE.Mesh[]; skinned: THREE.SkinnedMesh[]; bones: THREE.Object3D[] }>();
+const PARKED = new WeakMap<Piece, { still: THREE.Mesh[]; skinned: THREE.SkinnedMesh[]; bones: { bone: THREE.Object3D; parent: THREE.Object3D }[] }>();
 
 /** Piece `p` drawn as still meshes at its pose: each skinned mesh hidden beside its settled mesh, and each of its
- * bone trees (those holding no mesh) left out of the cull's walk (hidden) and the matrix walk. */
+ * bone trees (those holding no mesh) taken out of the scene graph, out of every walk (settle.ts). */
 function park(p: Piece): void {
   if (!p.root) return;
   const skinned: THREE.SkinnedMesh[] = [];
@@ -95,19 +107,20 @@ function park(p: Piece): void {
     m.visible = false;
     return [s];
   });
-  const bones = boneTreesOf(skinned);
-  // (Passed over by three's matrix walk while hidden, walked whole again when shown: settle.ts.)
-  for (const b of bones) { b.visible = false; b.matrixWorldAutoUpdate = false; walkedWhileShown(b); }
+  const bones = boneTreesOf(skinned).flatMap(bone => (bone.parent ? [{ bone, parent: bone.parent }] : []));
+  for (const { bone } of bones) bone.removeFromParent();
   PARKED.set(p, { still, skinned, bones });
 }
 
-/** Piece `p` skinned again (if parked): its settled meshes gone, its skinned meshes and bones back. */
-function unpark(p: Piece): void {
+/** Piece `p` skinned again (if parked): its settled meshes gone (`freed` told first), its skinned meshes and bones back. */
+function unpark(p: Piece, freed?: Freed): void {
   const was = PARKED.get(p);
   if (!was) return;
+  freed?.(was.still);
   for (const s of was.still) { s.removeFromParent(); s.geometry.dispose(); }
   for (const m of was.skinned) m.visible = true;
-  for (const b of was.bones) { b.visible = true; b.matrixWorldAutoUpdate = true; }
+  // (Back where they were, their world matrices made again on the next walk.)
+  for (const { bone, parent } of was.bones) { parent.add(bone); bone.matrixWorldNeedsUpdate = true; }
   PARKED.delete(p);
 }
 
