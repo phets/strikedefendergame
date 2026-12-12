@@ -26,6 +26,9 @@ interface Settings { tone: THREE.ToneMapping; exposure: number; shadows: boolean
  * camera, and whether the world's pass draws this frame (worldLayer.ts). */
 interface ChainFrom { room: Room; camera: THREE.PerspectiveCamera; worldHolder: THREE.Scene; worldCamera: THREE.PerspectiveCamera; isWorldDue(): boolean }
 
+/** What the kept chain's room pass draws between a dive and the way back: nothing (the room freed). */
+const EMPTY = new THREE.Scene();
+
 /** The table's renderer on the page's `gpu`, its rung held at `?rung=` in `query` where given. */
 export function createTableRenderer(gpu: Gpu, query: URLSearchParams) {
   const { renderer } = gpu;
@@ -44,6 +47,14 @@ export function createTableRenderer(gpu: Gpu, query: URLSearchParams) {
     renderer.setSize(innerWidth, innerHeight, false);
   };
   let chain: { pipeline: THREE.RenderPipeline; scenePass: ReturnType<typeof pass>; worldPass: ReturnType<typeof pass>; passes: { dispose(): void }[] } | null = null;
+  /** Whether the chain stands built with ambient occlusion (the rung it was built for). */
+  let chainAo = false;
+  /** The post chain freed (built anew for another rung). */
+  const freeChain = () => {
+    chain?.pipeline.dispose(); chain?.scenePass.dispose();
+    for (const q of chain?.passes ?? []) q.dispose();
+    chain = null;
+  };
   let lastFrame: THREE.RenderTarget | null = null;
   return {
     renderer,
@@ -76,16 +87,23 @@ export function createTableRenderer(gpu: Gpu, query: URLSearchParams) {
     /** The canvas sized to the window and `camera` to its aspect. */
     fit(camera: THREE.PerspectiveCamera) { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); },
     /** The post chain built round the room (tableChain.ts). */
-    buildChain(p: ChainFrom) { chain = buildChain({ renderer, ...p, hasAo: rung.ao }); },
+    // (Kept from the trip before where it was built for the same rung, its room's pass given the new room: three keys
+    // what it builds for each object (pipelines, render objects, bindings) to the chain's passes and their targets, so a
+    // chain made anew had the laid world's 55 or so shaders built again at each dive's end, a 270 ms frame from the
+    // second trip on (the 3070, smoke:owner, 2026-12-12).)
+    buildChain(p: ChainFrom) {
+      if (chain && chainAo === rung.ao) { chain.scenePass.scene = p.room.scene; return; }
+      freeChain();
+      chain = buildChain({ renderer, ...p, hasAo: rung.ao }); chainAo = rung.ao;
+    },
     /** The post chain (null: not built, or freed). */
     get pipeline(): THREE.RenderPipeline | null { return chain?.pipeline ?? null; },
     /** The chain's pass the world is laid in by (null: not built). */
     get worldPass(): ReturnType<typeof pass> | null { return chain?.worldPass ?? null; },
-    /** The post chain and the last frame freed. */
+    /** The last frame freed after a dive; the post chain kept for the way back (buildChain), its room's pass let go of the
+     * room freed. */
     dispose() {
-      chain?.pipeline.dispose(); chain?.scenePass.dispose();
-      for (const q of chain?.passes ?? []) q.dispose();
-      chain = null;
+      if (chain) chain.scenePass.scene = EMPTY;
       lastFrame?.dispose(); lastFrame = null;
     },
     /** The table's frame as it stands drawn into a render target of its own (the dive's end, the battle's hand-over). */
