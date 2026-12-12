@@ -37,6 +37,15 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-12): the hit on the shelf
+
+The owner, on the hit vignette: "Move to the shelf". The small picture of the aircraft being hit beside the "!" is gone
+(`hitVignette.ts`, its look page and `tools/hitShots.mjs`; 3D Models' `packed/props/hitvignette.glb` is left unused).
+While a pass is drawn under fire, the picked aircraft shakes in its foam cut-out (`src/ui/shelf/hitShake.ts`: `tierOf`,
+the forecast set by battleMarks.ts `setHitForecast`, read by slotShow.ts; `SHAKE` a tier's throw and rock, eased in and
+out over 0.12 s), harder for each worse tier, beside the ink "!". Shots: `node tools/hitShelfShots.mjs <out>` (strips of
+frames 50 ms apart round the HOG's bay, under fire and lost).
+
 ## Current state (2026-12-11): the opening and the case chooser (the chapter screen replaced)
 
 The owner's opening sequence and Zarges case (his brief, his answers and his comments on two rounds of mock-ups: the

@@ -10,7 +10,6 @@
 import { flightAt, flightHeight } from '../rules/air';
 import { isFree } from '../rules/ground';
 import { picksVehicle } from '../rules/refusal';
-import { modelOf } from '../rules/shop';
 import { typeOf, vehiclePlace } from '../rules/vehicles';
 import { waveRouteOf } from '../rules/state';
 import type { PositionPose } from '../contract/snapshot';
@@ -28,7 +27,7 @@ import { mountColumnCues } from '../ui/columnCues';
 import { columnCuesOf } from '../rules/frontArrive';
 import { closingCuesOf } from '../rules/frontMeet';
 import { mountGroupMarks } from '../ui/groupMarks';
-import { tierOf, type createHitVignette } from '../ui/hitVignette';
+import { setHitForecast, tierOf } from '../ui/shelf/hitShake';
 import { mountHoverReach } from '../ui/hoverReach';
 import { marksDefs, marksGroup, marksNow, syncGfx } from '../ui/marks';
 import { mountMarksSample, wantsMarksSample } from '../ui/marksSample';
@@ -62,7 +61,7 @@ export function wayIn(road: readonly (readonly [number, number])[] | undefined):
 export const fieldFaded = (shown: number, isOn: boolean, elapsedMs: number): number => Math.max(0, Math.min(1, shown + (isOn ? 1 : -1) * elapsedMs / FIELD_FADE_MS));
 
 /** The battle's parts the marks draw with: the ground's projection, the page's overlay, the orders, the columns'
- * marks, the pass's "!" and its vignette, the stopwatch (kept clear), the wave's board, the memos, the frame's number,
+ * marks, the pass's "!" (and the picked aircraft's shake on the shelf), the stopwatch (kept clear), the wave's board, the memos, the frame's number,
  * whether the view draws the air itself and the position in the world. */
 interface MarkParts {
   ground: Ground;
@@ -70,7 +69,6 @@ interface MarkParts {
   orders: ReturnType<typeof createOrderPanel>['orders'];
   columns: ReturnType<typeof createColumnMarker>;
   sign: ReturnType<typeof createThreatSign>;
-  vignette: ReturnType<typeof createHitVignette>;
   watch: ReturnType<typeof mountStopwatch>;
   waveBoard: ReturnType<typeof mountWaveSign> | null;
   memos: BattleMemos;
@@ -82,7 +80,7 @@ interface MarkParts {
 /** The marks of the battle `ctx`, drawn with `parts`: each call draws one frame's, from its HUD's model `hud` and the
  * positions handed to the picture. */
 export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | 'view' | 'camera' | 'ui'>, parts: MarkParts) {
-  const { battle, table, area, view, camera } = ctx, { ground, overlay, orders, columns, sign, vignette, watch, waveBoard, memos, viewDrawsAir, positionInWorld } = parts;
+  const { battle, table, area, view, camera } = ctx, { ground, overlay, orders, columns, sign, watch, waveBoard, memos, viewDrawsAir, positionInWorld } = parts;
   const asset = () => pickedAsset(ctx), weapon = () => asset().weapon;
   /** The front as its units draw it: each side's zones (src/ui/frontZones.ts); none drawn in a battle without a front. */
   const fg = table.front?.ground, river = table.front && fg && area.rivers.length ? { rivers: area.rivers, bridges: fg.bridges ?? [], box: banksBoxOf(table.front, fg) } : undefined;
@@ -184,11 +182,10 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       mountHoverReach(view.marks, battle, asset(), weapon(), marksNow().chip.arc);
       const threat = aim ? signThreatOf(aim, battle, table) : null;
       sign.draw(view.marks, context, threat, inks, now);
-      // The aircraft being hit beside the "!" (its tier from the loss over what it has left), a pale halo under it.
+      // The aircraft being hit: the picked one shakes in its cut-out on the shelf, harder for a worse forecast (its tier
+      // from the loss over what it has left; src/ui/shelf/hitShake.ts). No picture on the screen (the owner, 2026-12-12).
       const left = battle.airHp[asset().id] ?? asset().pass?.hp ?? 1;
-      vignette.update(threat && aim?.pass ? modelOf(battle, asset().id) ?? null : null, threat && aim?.pass ? tierOf(aim.pass.loss, left) : null, sign.at(), now);
-      const v = vignette.box;
-      if (v) view.marks.screen.disc({ x: v.x + v.w / 2, y: v.y + v.h / 2 }, v.w * 0.62, { rgb: '240,236,226', alpha: 0.7, metres: v.w * 1.24, keep: true });
+      setHitForecast(threat && aim?.pass ? tierOf(aim.pass.loss, left) : null);
       // The calls' time rings, the cursor's ring last, over the rest.
       orders.over(view.marks);
       // What is off the screen: an arrow on the ground at its edge (the position and our aircraft in our blue, an enemy

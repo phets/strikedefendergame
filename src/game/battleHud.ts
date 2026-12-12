@@ -1,7 +1,7 @@
 /**
  * The battle's HUD (a video game): the unit shelf with its cards and store (src/ui/shelf/shelf.ts), the next wave's
  * board standing in the world (src/ui/waveSign.ts), the graphics panel and its stats overlay, the pause panel, the
- * stopwatch (src/ui/stopwatch.ts), the hit vignette and the feedback's motions (src/ui/feedback.ts): one list of
+ * stopwatch (src/ui/stopwatch.ts) and the feedback's motions (src/ui/feedback.ts): one list of
  * panels (HUD_PANELS, src/ui/panels.ts), mounted once a battle in its order, their every listener on the battle's
  * signal, and brought up to date each frame from the HUD's model. A new panel is one entry.
  *
@@ -16,7 +16,6 @@ import { loadGraphics, saveGraphics } from '../render/core/graphicsSettings';
 import type { createAudio } from '../audio/audio';
 import { mountFeedback } from '../ui/feedback';
 import { mountGraphicsPanel } from '../ui/graphicsPanel';
-import type { createHitVignette } from '../ui/hitVignette';
 import { mountPausePanel } from '../ui/pausePanel';
 import { mountUnitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { mountStatsOverlay } from '../ui/statsOverlay';
@@ -38,8 +37,7 @@ const MECH: readonly string[] = ['btr60', 'btr70', 'btr80', 'bmp1', 'bmp2'];
 export const boardKinds = (types: Balance['types']): Record<string, Kind> => Object.fromEntries(Object.entries(types).flatMap(([id, t]): [string, Kind][] => (t.aa ? [[id, t.aa.kind]] : MECH.includes(id) ? [[id, 'mech']] : []))) as Record<string, Kind>;
 
 /** What the HUD is mounted with: the battle's parts, its layer and the stopwatch's host, the shelf's and the
- * stopwatch's models (the watch left out of the picture with `?nowatch`), the hit vignette (laid in the view's overlay),
- * the page's sound, the play's way to leave, the cards (the fleet, then the assets on their way), how a card is picked,
+ * stopwatch's models (the watch left out of the picture with `?nowatch`), the page's sound, the play's way to leave, the cards (the fleet, then the assets on their way), how a card is picked,
  * the battle's signal, and the shelf's host (outside the battle's layers, as the watch's: they are masked by the
  * watch's outline, and its presses must not be). */
 interface HudMount extends Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock' | 'gpu' | 'ui'> {
@@ -49,7 +47,6 @@ interface HudMount extends Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock'
   shelfModel: ShelfModel;
   watchModel: Awaited<ReturnType<typeof loadStopwatch>>;
   hasWatch: boolean;
-  vignette: ReturnType<typeof createHitVignette>;
   audio: ReturnType<typeof createAudio>;
   leave: Play['leave'];
   cardsOf(): AssetSpec[];
@@ -65,7 +62,6 @@ interface HudPanels {
   graphics: void;
   pause: ReturnType<typeof mountPausePanel>;
   watch: ReturnType<typeof mountStopwatch>;
-  vignette: ReturnType<typeof createHitVignette>;
   motions: ReturnType<typeof mountFeedback>;
 }
 
@@ -145,12 +141,12 @@ function motionsIn({ root }: HudMount) {
 }
 
 /** The battle's HUD, panel by panel, in the order they are mounted (and take their keys) and brought up to date; the
- * view's overlay holds the watch, then the vignette, then the shelf. The graphics panel is set up before the pause
+ * view's overlay holds the watch, then the shelf. The graphics panel is set up before the pause
  * panel, so its Escape closes the graphics panel only; both after the orders (src/game/app.ts), as both take Escape in
  * the capture phase and a drag's Escape must cancel the drag first. */
 export const HUD_PANELS: PanelList<HudMount, HudPanels, HudModel> = [
   { id: 'board', mount: boardIn },
-  { id: 'shelf', overlay: 2, mount: shelfIn },
+  { id: 'shelf', overlay: 1, mount: shelfIn },
   { id: 'stats', mount: ({ root }) => { const stats = mountStatsOverlay(root); stats.show(loadGraphics().stats); return { value: stats }; } },
   { id: 'graphics', mount: (m, { stats }) => graphicsIn(m, stats!) },
   // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
@@ -164,6 +160,5 @@ export const HUD_PANELS: PanelList<HudMount, HudPanels, HudModel> = [
       return { value: watch, update: (hud: HudModel) => watch.update(battle.time, isLost(battle), hud), attach: () => { if (view.overlay && hasWatch) watch.attach(view.overlay); }, dispose: () => watch.dispose() };
     },
   },
-  { id: 'vignette', overlay: 1, mount: ({ view, vignette }) => ({ value: vignette, attach: () => { if (view.overlay) vignette.attach(view.overlay); } }) },
   { id: 'motions', mount: motionsIn },
 ];

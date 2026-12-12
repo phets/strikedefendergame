@@ -32,8 +32,8 @@ describe('the panel list', () => {
     expect(log.slice(2)).toEqual(['free a', 'free b', 'free c']);
   });
   it('mounts the battle’s HUD in the order its keys need: the graphics before the pause panel, the pause panel before the watch that opens it', () => {
-    expect(HUD_PANELS.map(p => p.id)).toEqual(['board', 'shelf', 'stats', 'graphics', 'pause', 'watch', 'vignette', 'motions']);
+    expect(HUD_PANELS.map(p => p.id)).toEqual(['board', 'shelf', 'stats', 'graphics', 'pause', 'watch', 'motions']);
     const laid = HUD_PANELS.filter(p => p.overlay !== undefined).sort((p, q) => p.overlay! - q.overlay!).map(p => p.id);
-    expect(laid).toEqual(['watch', 'vignette', 'shelf']);
+    expect(laid).toEqual(['watch', 'shelf']);
   });
 });

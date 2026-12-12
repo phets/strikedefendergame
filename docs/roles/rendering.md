@@ -334,8 +334,8 @@ This game is WebGPU (HOUSE-RULES 0).
   - **TSL shares a node by building it once, where it is first used**: a node first built inside an `If` is unset
     outside it. The first try lit the far ground dark (the geometry's normal first built in the near branch). Each output
     works its far value and share out at its own top, from varyings only.
-  - `look/aircraft.html` and `look/hitvignette.html` still import `gltfLoader` from `core/ktx2.ts` (renamed in Wave 4):
-    vite's dependency scan fails on them (harmless to the game).
+  - `look/aircraft.html` still imports `gltfLoader` from `core/ktx2.ts` (renamed in Wave 4):
+    vite's dependency scan fails on it (harmless to the game).
 
 - **Wave 4 of the code review, the render names lane** (`look/w4-render-names`, 2026-12-06; names and comments only,
   the game the same). `docs/GLOSSARY.md` lists the few short names allowed (`dpr`, `gfx`, `ctx`, `uv`, `id`, `x y z`,
