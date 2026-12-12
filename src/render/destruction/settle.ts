@@ -63,8 +63,7 @@ export function settledMesh(m: THREE.SkinnedMesh): THREE.Mesh {
 
 /** Every skinned mesh under `root` swapped for its settled mesh (settledMesh), in place, and `root` held still from
  * then on (stillMatrices.ts: its settled meshes and its bones, a fall's pile never moves again). Its bone trees that
- * hold no mesh are then left out of the walks: hidden (the cull's walk passes over them) and out of the matrix walk
- * (stagedDamage.ts park's way). A settled pile is never skinned again: a scrub back or a new battle makes its fall
+ * hold no mesh are then taken out of the scene graph, out of every walk. A settled pile is never skinned again: a scrub back or a new battle makes its fall
  * anew from the bake (collapse.ts, bridgeSpans.ts, landmarkBakes.ts), so nothing puts them back. In GEISA NIGHTFALL
  * the collapses held about 4,500 such objects across 8 fallen buildings, every walk visiting each. */
 export function settle(root: THREE.Object3D): void {
@@ -79,7 +78,11 @@ export function settle(root: THREE.Object3D): void {
   }
   holdStill(root);
   // (`?collapseOff=walks`: the bone trees left in the walks, as before, to measure.)
-  if (!OFF.has('walks')) for (const b of bones) { b.visible = false; b.matrixWorldAutoUpdate = false; }
+  // (Taken out, not hidden: a bake's bones are a flat list of tops under its root, a hundred and more a piece, and three
+  // enters each child in both walks, hidden or not (its cull returns from a hidden one, after the call). Hidden, EAST
+  // QUARTER's collapses held some 90,000 bones five minutes in, each entered by the matrix walk and by every pass's
+  // cull: 10 to 12 ms a frame of each walk, the frame's median grown from 14 to 48 ms on the 3070, 2026-12-12.)
+  if (!OFF.has('walks')) for (const b of bones) b.removeFromParent();
 }
 
 /** The bone trees of `skinned`'s skeletons (each its topmost bone) that hold none of them. */

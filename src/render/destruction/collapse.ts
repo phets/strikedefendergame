@@ -29,7 +29,7 @@ import type { HeightFn } from '../types';
 import { OFF, TIMING, type CollapseLook, type Down, type Piece } from './collapseShared';
 import { fillPool, loadBakes, type Bakes, type Prepared } from './collapseBakes';
 import { groundJobs, placeDown } from './collapsePieces';
-import { EMBERS, firesOf, placeStaged, poseStaged, unparkStaged } from './stagedDamage';
+import { EMBERS, firesOf, parkedMeshes, placeStaged, poseStaged, unparkStaged, type Freed } from './stagedDamage';
 import { WARM, warmRest, warmStaged, warmUp } from './collapseWarm';
 import { DUST, playDown } from './collapsePlay';
 
@@ -85,6 +85,10 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       p.root.traverse(o => { const m = o as THREE.Mesh, face = m.isMesh && m.userData.isSettled ? faceOf(m) : null; if (face) batch.add(m, face, down); });
     }
   };
+  /** Staged down `down`'s parked pieces' still meshes in the batch too (standing, they stay till their stage changes). */
+  const batchParked = (down: Down) => { if (!batch || OFF.has('parkBatch')) return; for (const m of parkedMeshes(down)) { const face = faceOf(m); if (face) batch.add(m, face, down); } };
+  /** A parked piece's still meshes out of the batch before they are freed. */
+  const freed: Freed = meshes => batch?.remove(meshes);
   /** Down `down`'s meshes taken out of the batch (it is taken away). */
   const unbatch = (down: Down) => { if (!batch) return; const meshes: THREE.Mesh[] = []; down.group.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); }); batch.remove(meshes); };
   // (The collapses' group and each building's never move: held still, so a settled pile under them is only passed over
@@ -145,7 +149,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       now.add(f.index);
       const was = downs.get(f.index);
       // (A staged building falling: its collapse played on from its burning pose, its ground and heap from now.)
-      if (was?.staged && !was.staged.isFallen) { unparkStaged(was); was.staged.isFallen = true; was.t = f.t; const house = houseOf(f.index); if (house) groundJobs(was, house, f, look, groundAt, paintOf(f.index), rubble, later); continue; }
+      if (was?.staged && !was.staged.isFallen) { unparkStaged(was, freed); was.staged.isFallen = true; was.t = f.t; const house = houseOf(f.index); if (house) groundJobs(was, house, f, look, groundAt, paintOf(f.index), rubble, later); continue; }
       if (was) continue;
       const down: Down = { group: new THREE.Group(), pieces: [], burst: null, t: f.t, shown: -1 };
       holdOne(down.group);
@@ -175,7 +179,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       const bakesNow = bakes!, stagedNow = staged;
       places.push(() => { if (downs.get(index) !== fresh) return; if (!placeStaged(fresh, house, st.hit, bakesNow, stagedNow, look, paintOf(index), { later, soon, prime, hide: () => { fresh.hidden = hide(index, true); } })) { downs.delete(index); return; } group.add(fresh.group); });
     }
-    for (const [index, down] of downs) if (down.staged && !down.staged.isFallen && !stageMap.has(index)) { unparkStaged(down); hide(index, false); group.remove(down.group); downs.delete(index); }
+    for (const [index, down] of downs) if (down.staged && !down.staged.isFallen && !stageMap.has(index)) { unparkStaged(down, freed); hide(index, false); group.remove(down.group); downs.delete(index); }
   };
   const fires: FirePoint[] = [], spot = new THREE.Vector3();
   return {
@@ -210,7 +214,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       // (One staged piece standing still parked a frame: stagedDamage.ts.)
       const can = { park: 1 };
       for (const down of downs.values()) {
-        if (down.staged && !down.staged.isFallen) { poseStaged(down, time, can); firesOf(down, time, fires); continue; }
+        if (down.staged && !down.staged.isFallen) { poseStaged(down, time, can, freed); firesOf(down, time, fires); continue; }
         playDown(down, time - down.t, dust, share);
         // (A burnt house's pile glowing on, dying out.)
         if (down.staged?.tB != null) { const heat = Math.max(0, 1 - (time - down.t) / EMBERS.die); down.paints?.forEach(p => { p.heat = heat; }); }
@@ -219,7 +223,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
       // falling at once, the farthest from the camera skip to their piles.)
       if (!OFF.has('settle')) { settleOne(downs.values()); if (eye) capLive(downs.values(), eye); }
       // (The pieces settled now into the batch; the batch's embers as their houses' are.)
-      if (batch && !isPileBatching()) { if (batch.count()) { batch.reset(); batched = new WeakSet(); } } else if (batch) { for (const down of downs.values()) if (!down.staged || down.staged.isFallen) batchSettled(down); batch.update(); }
+      if (batch && !isPileBatching()) { if (batch.count()) { batch.reset(); batched = new WeakSet(); } } else if (batch) { for (const down of downs.values()) if (!down.staged || down.staged.isFallen) batchSettled(down); else batchParked(down); batch.update(); }
     },
   };
 }
