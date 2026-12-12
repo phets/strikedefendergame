@@ -34,7 +34,7 @@ const QUEUED_M = 900;
 
 /** The battle's route a refill for stretch `k` drives (its index), or -1 where no column road reaches it: the first
  * wave row whose sector holds `k` and that rolls out of no source that can be flattened. */
-export function refillRouteOf(b: Balance, k: number): number {
+function refillRouteOf(b: Balance, k: number): number {
   const w = b.waves, rows = b.waveRoutes ?? 0;
   if (!w) return -1;
   for (let r = 0; r < rows; r++) {
