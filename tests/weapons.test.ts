@@ -11,7 +11,7 @@ import { isReady } from '../src/rules/refusal';
 import { newBattle } from '../src/rules/state';
 import { orderStrike } from '../src/rules/order';
 import { vehiclePlace } from '../src/rules/vehicles';
-import type { Balance } from '../src/rules/spec';
+import { chargeGapOf, chargesOf, type Balance } from '../src/rules/spec';
 import { runFor, straightRoute } from './support/battle';
 
 // A video game's rules: an aircraft's weapons, rounds and guided missiles.
@@ -22,20 +22,20 @@ const viper = (b: Balance) => b.assets.find(a => a.id === 'viper')!;
 const agm65 = (b: Balance) => viper(b).weapon;
 
 describe('weapons per aircraft', () => {
-  it('spends one round a pass, turns between passes, and rearms once its weapon is empty', () => {
+  it('spends one charge a pass, waits its charge gap between, and cools down once its charges are spent', () => {
     const { b, route } = withColumn(['t72', 't72', 't72']), s = newBattle([route], b, 1), a = viper(b), missile = agm65(b);
     runFor(s, b, 40);
     expect(orderStrike(s, a, missile, { x: 0, y: 0 }, { x: 0, y: 0 })).toBe(true);
-    expect(s.rounds.viper!.agm65).toBe(missile.rounds - 1);
-    // Turning: not ready again until its turn is over.
+    expect(s.rounds.viper!.agm65).toBe(chargesOf(a) - 1);
+    // In its charge gap: not ready again until the gap is over.
     expect(isReady(s, a)).toBe(false);
-    runFor(s, b, a.turn + 0.1);
+    runFor(s, b, chargeGapOf(a) + 0.1);
     expect(orderStrike(s, a, missile, { x: 0, y: 0 }, { x: 0, y: 0 })).toBe(true);
-    runFor(s, b, a.turn + 0.1);
+    runFor(s, b, chargeGapOf(a) + 0.1);
     expect(s.rounds.viper!.agm65).toBe(0);
     expect(isReady(s, a, missile)).toBe(false);
-    runFor(s, b, a.rearm + 30);
-    expect(s.rounds.viper).toEqual({ agm65: missile.rounds });
+    runFor(s, b, a.cooldown);
+    expect(s.rounds.viper).toEqual({ agm65: chargesOf(a) });
   });
   it('a guided missile follows a moving vehicle and knocks it out, a press on empty ground taking the nearest', () => {
     const { b } = withColumn(['t72']), route = straightRoute(2500), s = newBattle([route], b, 1);

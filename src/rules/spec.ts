@@ -25,11 +25,11 @@ import { checkArray, checkBoolean, checkIds, checkNumber, checkObject, checkPoin
 export interface GuidedSpec { lead: number; standOff: number; speed: number; only?: 'aa' | 'any'; share?: number; wire?: boolean }
 
 /** A weapon (src/balance.json `assets[].weapon`): its name, its pattern, its time to impact, s (a guided one's is
- * worked out from its flight), its scatter, m, the radius of each hit's area, m, its damage, the rounds an asset
- * carries per sortie, and, for a guided missile, its flight. */
-export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpact: number; scatter: number; radius: number; damage: number; rounds: number; guided?: GuidedSpec;
+ * worked out from its flight), its scatter, m, the radius of each hit's area, m, its damage, and, for a guided
+ * missile, its flight (the charges an asset carries are the asset's: AssetSpec `charges`). */
+export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpact: number; scatter: number; radius: number; damage: number; guided?: GuidedSpec;
   /** A guided weapon's vehicles a call: the player presses once a vehicle while the card is picked, up to this many
-   * (and the rounds left), then the pass flies, one round on each. 1 or absent: one press flies it. */
+   * (and the charges left), then the pass flies, one charge on each. 1 or absent: one press flies it. */
   picks?: number;
   /** Paratroopers (the C-130's, src/rules/ground.ts landTeam): each impact is a team landing, which takes the nearest
    * free building place within `glide` m as a unit of row `row`, or is lost; each drop costs `cost` (refused without it). */
@@ -46,11 +46,26 @@ export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpa
 /** A drop of paratroopers: the unit row a team becomes, its glide reach under canopy, m, and the money a drop costs. */
 interface DropSpec { row: string; glide: number; cost: number }
 
-/** An asset's numbers (src/balance.json `assets`, one row per type): its one weapon, its approach for a click, deg, the
- * time it needs between passes while it has rounds left, s, its rearm once its weapon is empty, s (which refills it),
- * for an aircraft its pass and its 3D model's id (`model`, for the picture only), and its price and delay in the shop
- * (not sold when it has no price). */
-export interface AssetSpec { id: string; name: string; model?: string; weapon: WeaponSpec; approach: number; turn: number; rearm: number; pass?: PassSpec; template?: string; price?: number; delay?: number }
+/** An asset's numbers (src/balance.json `assets`, one row per type): its one weapon, its approach for a click, deg, its
+ * one cooldown and its charges (src/rules/cooldown.ts: the owner's rule of 2026-12-12), for an aircraft its pass and its
+ * 3D model's id (`model`, for the picture only), and its price and delay in the shop (not sold when it has no price). */
+export interface AssetSpec { id: string; name: string; model?: string; weapon: WeaponSpec; approach: number;
+  /** The cooldown, s: it starts when the last charge is spent and refills every charge when it ends. */
+  cooldown: number;
+  /** The charges a full load holds (1 when absent). */
+  charges?: number;
+  /** The wait after a charge spent while others are left, s (CHARGE_GAP_S when absent). */
+  chargeGap?: number;
+  pass?: PassSpec; template?: string; price?: number; delay?: number }
+
+/** The wait between charges when an asset names none, s. */
+const CHARGE_GAP_S = 1;
+
+/** The charges asset `a` holds when full. */
+export const chargesOf = (a: AssetSpec): number => a.charges ?? 1;
+
+/** Asset `a`'s wait after a charge spent while others are left, s. */
+export const chargeGapOf = (a: AssetSpec): number => a.chargeGap ?? CHARGE_GAP_S;
 
 /** A vehicle type (src/balance.json `types`): its hit points, the money it pays when knocked out, its anti-aircraft
  * weapon if it has one, and its fire on our ground units if it has any (src/rules/ground.ts). */
@@ -210,7 +225,6 @@ function checkWeapon(out: Problems, path: string, v: unknown): void {
   checkString(out, `${path}.id`, w.id);
   checkString(out, `${path}.name`, w.name);
   for (const k of ['toImpact', 'scatter', 'radius', 'damage']) checkNumber(out, `${path}.${k}`, w[k], 0);
-  checkNumber(out, `${path}.rounds`, w.rounds, 1);
   for (const k of ['picks', 'structure']) checkNumber(out, `${path}.${k}`, w[k], 0, Infinity, true);
   checkBoolean(out, `${path}.direct`, w.direct, true);
   const p = checkObject(out, `${path}.pattern`, w.pattern);
@@ -238,7 +252,9 @@ function checkAsset(out: Problems, path: string, v: unknown): void {
   checkString(out, `${path}.id`, a.id);
   checkString(out, `${path}.name`, a.name);
   checkNumber(out, `${path}.approach`, a.approach);
-  for (const k of ['turn', 'rearm']) checkNumber(out, `${path}.${k}`, a[k], 0);
+  checkNumber(out, `${path}.cooldown`, a.cooldown, 0);
+  checkNumber(out, `${path}.charges`, a.charges, 1, Infinity, true);
+  checkNumber(out, `${path}.chargeGap`, a.chargeGap, 0, Infinity, true);
   for (const k of ['price', 'delay']) checkNumber(out, `${path}.${k}`, a[k], 0, Infinity, true);
   checkWeapon(out, `${path}.weapon`, a.weapon);
   const p = checkObject(out, `${path}.pass`, a.pass, true);

@@ -17,7 +17,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { float, texture, toneMapping } from 'three/tsl';
-import type { AssetSpec } from '../../rules/spec';
+import { chargesOf, type AssetSpec } from '../../rules/spec';
 import { deskModel } from '../table/deskModel';
 import { cutOutOf, drawPicture, isGunOf, lightRoom, modelOf, partsNamed, SHELF, type StandParts } from './shelfScene';
 import { BED, foamSlab, layInCutOut, paintModules, plainFloor, sharedFoam } from './foamBed';
@@ -69,8 +69,8 @@ export function storeScene(items: readonly StoreItem[], shelf: THREE.Object3D, s
     scene.add(group);
     const isGun = isGunOf(item.asset), stand = cutOutOf(x, isGun ? shells : []);
     stand.group.visible = true; stand.ring.visible = false; scene.add(stand.group);
-    // (The rounds it comes with, lit as dots in front of its cut-out.)
-    const rounds = item.asset.weapon.rounds;
+    // (The charges it comes with, lit as dots in front of its cut-out.)
+    const rounds = chargesOf(item.asset);
     stand.pips.forEach((p, j) => { p.visible = j < Math.min(6, rounds); const m = p.material as THREE.MeshStandardMaterial; m.emissive.set(0xffc870); m.emissiveIntensity = 1.6; });
     const tag = partsNamed(group, /^tag$/)[0]!;
     tag.scale.setScalar(TAG.scale); tag.position.set(0, -0.003 * (1 - TAG.scale), 0.165 * (1 - TAG.scale) + 0.003);

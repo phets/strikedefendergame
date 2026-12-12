@@ -83,7 +83,7 @@ export function stepBattle(s: Battle, b: Balance): void {
   }
   s.strikes = s.strikes.filter(q => q.at > s.time);
   flyMissiles(s, b, downed);
-  // An asset emptied and past its rearm has all its rounds again.
+  // An asset emptied and past its cooldown has all its charges again (src/rules/cooldown.ts).
   for (const a of s.fleet) if (s.time >= (s.readyAt[a.id] ?? 0) && !Object.values(s.rounds[a.id] ?? {}).some(n => n > 0)) s.rounds[a.id] = fullRounds(a);
   payWaves(s, b);
 }

@@ -113,7 +113,8 @@ describe('the flights, SPIT played', () => {
 
   it('says a battery fired with no check-in, and an asset ready again', () => {
     const light = events.filter(e => e.by !== 'control' && e.by.template === 'light');
-    expect(light.some(e => e.is === 'weaponsAway')).toBe(true);
+    // (Its salvo said as weapons away, or held for its kill line when it hits at once and kills.)
+    expect(light.some(e => e.is === 'weaponsAway' || e.is === 'kills')).toBe(true);
     expect(light.some(e => e.is === 'checkIn')).toBe(false);
     expect(of(events, 'ready').length).toBeGreaterThan(0);
   });
@@ -177,6 +178,8 @@ describe('the battle nudged', () => {
   it('says an asset ready only while nothing else is ready to use', () => {
     const { balance: b, battle: s } = fresh(), w = newRadioWatch(s), [hog, light] = ['hog', 'light'].map(id => s.fleet.find(a => a.id === id)!);
     expect(hog && light).toBeTruthy();
+    // (The Hog in its cooldown, its charges spent: a charge gap is never said, src/rules/cooldown.ts.)
+    s.rounds[hog!.id] = { [hog!.weapon.id]: 0 };
     s.readyAt[hog!.id] = s.time + 100;
     radioEvents(w, s, b, m);
     s.readyAt[hog!.id] = s.time;

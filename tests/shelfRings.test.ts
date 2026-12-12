@@ -19,10 +19,10 @@ const partsOf = (): StandParts => ({ group: new THREE.Group(), wood: [], fill: {
 const standOf = (): Stand => ({ air: partsOf(), gun: partsOf(), plug: new THREE.Group(), tag: new THREE.Group(), label: () => undefined, lost: () => undefined });
 /** A slot with no model loaded (its ring, band and pips only). */
 const slotOf = (): Slot => ({ id: 'hog', unit: null, stores: [], storeScales: [], smoke: [], points: [], paint: null, isGun: false, ringKey: '', fillStep: -1, firstIn: 0, isBuilt: false, parts: noParts(), trail: new THREE.Group(), glow: [], fire: { core: new THREE.Mesh(), glow: new THREE.Sprite(), rings: [] } as unknown as Slot['fire'], m: moment() });
-/** A HOG reloading, `done` of its rearm through, with `rounds` left. */
+/** A HOG reloading, `done` of its cooldown through, with `rounds` charges left (of 4). */
 const reloading = (done: number, rounds = 2): AssetView => ({
-  spec: { id: 'hog' } as AssetSpec, state: { kind: 'rearming', inS: 10, done, phase: 'reloading' }, isPicked: false,
-  weapon: { spec: { rounds: 4 } as WeaponSpec, rounds, isSpending: false }, hp: null,
+  spec: { id: 'hog', charges: 4 } as AssetSpec, state: { kind: 'rearming', inS: 10, done, phase: 'reloading' }, isPicked: false,
+  weapon: { spec: {} as WeaponSpec, rounds, isSpending: false }, hp: null,
 });
 
 describe('a ring filling on the shelf', () => {

@@ -32,9 +32,9 @@ const T: Balance = {
   entries: [[1000, 0]],
   assets: [
     // BIG knocks out everything within 300 m of the vehicle pressed; PIN only that vehicle; JET flies a pass.
-    { id: 'big', name: 'BIG', price: 9000, delay: 5, approach: 0, turn: 0, rearm: 0, weapon: { id: 'blast', name: 'blast', pattern: point, toImpact: 0.1, scatter: 0, radius: 300, damage: 1000, rounds: 99 } },
-    { id: 'pin', name: 'PIN', price: 300, delay: 5, approach: 0, turn: 0, rearm: 0, weapon: { id: 'dart', name: 'dart', pattern: point, toImpact: 0.1, scatter: 0, radius: 10, damage: 1000, rounds: 99 } },
-    { id: 'jet', name: 'JET', price: 150, delay: 0, approach: 270, turn: 0, rearm: 0, pass: { height: 100, speed: 100, fall: 1, runOut: 500, hp: 50 }, weapon: { id: 'bomb', name: 'bomb', pattern: point, toImpact: 20, scatter: 0, radius: 10, damage: 10, rounds: 99 } },
+    { id: 'big', name: 'BIG', price: 9000, delay: 5, approach: 0, cooldown: 0, charges: 99, chargeGap: 0, weapon: { id: 'blast', name: 'blast', pattern: point, toImpact: 0.1, scatter: 0, radius: 300, damage: 1000 } },
+    { id: 'pin', name: 'PIN', price: 300, delay: 5, approach: 0, cooldown: 0, charges: 99, chargeGap: 0, weapon: { id: 'dart', name: 'dart', pattern: point, toImpact: 0.1, scatter: 0, radius: 10, damage: 1000 } },
+    { id: 'jet', name: 'JET', price: 150, delay: 0, approach: 270, cooldown: 0, charges: 99, chargeGap: 0, pass: { height: 100, speed: 100, fall: 1, runOut: 500, hp: 50 }, weapon: { id: 'bomb', name: 'bomb', pattern: point, toImpact: 20, scatter: 0, radius: 10, damage: 10 } },
   ],
   waves: { first: 1, every: 30, mixes: [['tank', 'tank', 'tank'], ['tank', 'flak', 'tank'], ['tank']], growth: [], bonus: 100, bonusGrowth: 0 },
   economy: { start: 500 },
