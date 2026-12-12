@@ -135,6 +135,22 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
   lands in the light's middle, the pool shows evenly round the case, the logo sits higher in the light. A lens off
   the frame's middle is honoured by the projector (`frame`, `uvOf`), the chooser's hit areas and `frameBetween`; the
   chooser's frame is unchanged. Before/after of every beat: the notes' art-direction/opening-light-up/.
+- **The case's name is projected** (the owner, 2026-12-12: "I want the black POINT ALPHA text on the case to be
+  projected like the 1985, rather than printed on the case"; "the lid reads point alpha when the game starts. then it
+  opens on geisa. when it closes for a transition it reads geisa and then changes to lubeck, harz or whatever"): no
+  spray on the lid (the GLB's stencil area is plain olive, unchanged). The year's slide writes the game's title, POINT
+  ALPHA (`room.ts GAME_TITLE`), over the lid's stencil area (`ZargesCase.nameArea`) in 1985's stencil face and black
+  felt tip, fully inked from the start (no codes: `slideArt.ts paintName`). A chapter's name (`chapterNameOf`: its
+  `name`) is a slide of its own, a fourth layer of the slides' array (`'name'`; one sampler still), painted on the
+  opening's still title frame for the chapter in the case. **A map's switch** (`openingTimeline.ts switchAt`): the
+  mission slide off, the lid shut as the camera and the light go back to the title's, the chapter's name pushed on;
+  shut, it is pulled off, the next chapter's painted (a still moment) and pushed on, the map loaded under it, the slide
+  off, the lid opened as the camera comes back, the mission slide on. `__table.switchMap(id, name)`: the checks' staged
+  next name (the pictures stage LÜBECK). Saira Stencil One has the umlauts (Ü drawn in the strip).
+  **The case's slides' letters land only on the lid's top** (`projector.lettersAbove`, the stencil area's height):
+  a slide crossing the lid's edge threw the rest of a word on down to the table, 1.4 m lower, out and down from the
+  lid's part (LÜBE|CK). The name is on the slide's third ink alone (the sheet's body on the first), the year's outline
+  and fill held off the lid; where the outline is not traced yet the sheet's body goes on (no pale ghost of 1985).
 - **Measures** (5080 headless, 1366×768, `caseChooserShots.mjs`, the case follow-ups): every moving frame 17 ms
   at worst (the opening's moving parts and the closing, the world in the swinging map; `movingOver17` empty); the
   still title frame's longest freeze 1.1 s (the lead's chunked start); the chooser 17 ms; a frame drawn with the GPU

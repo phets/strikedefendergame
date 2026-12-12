@@ -22,7 +22,7 @@ interface TableHook {
   /** The pictures' hold of the opening at its time `t`, s, the loading `share` done or `isDone`; null lets it go. */
   holdOpening?(t: number | null, share?: number, isDone?: boolean): void;
   /** The case switched to chapter `id`'s map: shut, loaded, opened again (the same map: loaded again). */
-  switchMap?(id: string): void;
+  switchMap?(id: string, name?: string): void;
   /** Star `k` of mission `id` taken as not yet shown: the next table built fills it in live (the pictures'). */
   forgetStar?(id: string, k: number): void;
   /** The screen's time now, s (to hold the clock where it stands). */

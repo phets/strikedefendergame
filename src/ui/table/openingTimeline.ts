@@ -124,18 +124,41 @@ export const OPENED: OpeningState = { ...openingAt({ t: 100, share: 1, doneAt: 0
  * it when the fill is past this. */
 export const fillOrderOf = (k: number, y: number): number => (k + clamp01(y)) / 4;
 
-/** A map's switch (the owner, 2026-12-11: "to switch maps the case will close, load, and reopen with the new map"):
- * the mission slide pulled off, the lid shut, held shut while the new map loads (a still frame), the lid opened again
- * on it and its mission slide pushed on. Each beat's length, s. */
-export const SWITCH = { slideS: 0.45, lidS: 1.0, holdS: 0.25 } as const;
+/** A map's switch (the owner, 2026-12-11: "to switch maps the case will close, load, and reopen with the new map";
+ * 2026-12-12: "the transition between maps [can] close the case and change its name by changing the acetate slide"):
+ * the mission slide pulled off, the lid shut as the camera and the light go back to the title's, the old name's slide
+ * pushed on as it shuts; shut, that slide pulled off and the new name's pushed on (its picture written between:
+ * `swap`); the new map loaded under it (a still frame), its slide pulled off, the lid opened with the camera back over
+ * it, the mission slide pushed on. Each beat's length, s. */
+export const SWITCH = { slideS: 0.45, lidS: 1.0, nameS: 0.5, holdS: 0.25, swapS: 0.15 } as const;
+
+/** A switch's beats' starts, s from its start (the load's part from `from`, the load done and held). */
+const SW = (() => {
+  const lidAt = SWITCH.slideS, shutAt = lidAt + SWITCH.lidS, oldIn = shutAt - SWITCH.nameS, oldOff = shutAt + SWITCH.holdS;
+  const swapAt = oldOff + SWITCH.nameS, newIn = swapAt + SWITCH.swapS, loadAt = newIn + SWITCH.nameS;
+  return { lidAt, shutAt, oldIn, oldOff, swapAt, newIn, loadAt };
+})();
 
 /** A switch's state at `t`, s from its start, the load done at `doneAt` on that clock (null: not yet): the mission
- * slide's push, the lid's opening (1 open), whether the case stands shut (the load's time), whether it is over. */
-export function switchAt(t: number, doneAt: number | null): { missions: number; lid: number; isShut: boolean; done: boolean } {
-  const shutAt = SWITCH.slideS + SWITCH.lidS;
-  if (doneAt === null || t < Math.max(shutAt, doneAt) + SWITCH.holdS) {
-    return { missions: 1 - smooth(t / SWITCH.slideS), lid: 1 - smooth((t - SWITCH.slideS) / SWITCH.lidS), isShut: t >= shutAt, done: false };
+ * slide's push, the lid's opening (1 open), the camera's and light's way from the title's to the chooser's (0 to 1),
+ * the name slide's push and turn, whether it is the new name's (`isNew`; `swap`: its picture is to be written now),
+ * whether the load may run (the new name on, still), whether it is over. */
+export function switchAt(t: number, doneAt: number | null): { missions: number; lid: number; camera: number; name: number; nameTurn: number; isNew: boolean; swap: boolean; isShut: boolean; done: boolean } {
+  const moving = (a: number) => turnOf(a > 0 && a < 1 ? 1 - a : 0, 1);
+  if (doneAt === null || t < Math.max(SW.loadAt, doneAt) + SWITCH.holdS) {
+    const close = smooth(share(t, SW.lidAt, SW.shutAt));
+    const oldIn = share(t, SW.oldIn, SW.shutAt), oldOff = share(t, SW.oldOff, SW.swapAt), newIn = share(t, SW.newIn, SW.loadAt);
+    const isNew = t >= SW.swapAt, name = isNew ? smooth(newIn) : smooth(oldIn) * (1 - smooth(oldOff));
+    return {
+      missions: 1 - smooth(t / SWITCH.slideS), lid: 1 - close, camera: 1 - close, name, nameTurn: moving(isNew ? newIn : t < SW.oldOff ? oldIn : 1 - oldOff),
+      isNew, swap: isNew && t < SW.newIn, isShut: t >= SW.loadAt, done: false,
+    };
   }
-  const from = Math.max(shutAt, doneAt) + SWITCH.holdS, a = t - from;
-  return { missions: smooth((a - SWITCH.lidS) / SWITCH.slideS), lid: smooth(a / SWITCH.lidS), isShut: false, done: a >= SWITCH.lidS + SWITCH.slideS - 1e-9 };
+  const from = Math.max(SW.loadAt, doneAt) + SWITCH.holdS, a = t - from, off = share(a, 0, SWITCH.nameS), open = smooth(share(a, SWITCH.nameS, SWITCH.nameS + SWITCH.lidS));
+  return {
+    missions: smooth((a - SWITCH.nameS - SWITCH.lidS) / SWITCH.slideS), lid: open, camera: open, name: 1 - smooth(off), nameTurn: moving(off),
+    isNew: true, swap: false, isShut: false, done: a >= SWITCH.nameS + SWITCH.lidS + SWITCH.slideS - 1e-9,
+  };
 }
+/** When a switch's load may begin, s from its start (the new name's slide on). */
+export const SWITCH_LOAD_AT = SW.loadAt;

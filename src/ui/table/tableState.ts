@@ -69,6 +69,10 @@ export function createTableState(chapters: readonly Chapter[], missions: Readonl
   return st;
 }
 
+/** The name chapter `c`'s slide writes on the shut case in a map's switch (the owner, 2026-12-12: "when it closes
+ * for a transition it reads geisa and then changes to lubeck, harz or whatever"). */
+export const chapterNameOf = (c: Chapter): string => c.name ?? c.id.toUpperCase();
+
 /** The model of the chapter in the case. */
 export const modelAt = (st: TableState): ChapterModel => st.all[st.chapters[st.at]!.id]!;
 
