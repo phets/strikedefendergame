@@ -6,7 +6,7 @@
  *   - `pace`: the frames' own interval, uncapped (median of SAMPLES);
  *   - `draws`: the renderer's draw calls in a frame (all passes);
  *   - a sampled CPU profile over PROFILE_MS: ms a frame inside the renderer's `render`, inside `_renderScene`
- *     (a pass's submission) and inside `_projectObject` (the scene's walk into the pass's list);
+ *     (a pass's submission) and inside `project` (r187: the drawing pipeline's; the scene's walk into the pass's list);
  * paused at one tick, then with the clock running at x1 (`play`), where the shadows draw again every frame.
  *
  *   node tools/drawCpu.mjs <out prefix> <dpr>
@@ -31,7 +31,7 @@ const MISSIONS = {
 };
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];
 /** The functions whose time is counted with everything they call (by name, the first on the stack). */
-const INCLUSIVE = ['render', '_renderScene', '_projectObject', 'renderObject', 'update'];
+const INCLUSIVE = ['render', '_renderScene', 'project', 'renderObject', 'update'];
 /** Empty instanced meshes passed over (the change) and drawn (as before), alternating: the scene settles after the strikes. */
 const ORDER = [true, false, true, false];
 const median = a => { const s = [...a].sort((p, q) => p - q); return s.length ? +s[Math.floor(s.length / 2)].toFixed(2) : null; };
@@ -115,7 +115,7 @@ try {
       await page.evaluate(v => window.__strike.setSkipEmpty(v), on);
       await page.waitForTimeout(1500);
       const pace = median(await paceOf()), draws = await page.evaluate(() => window.__strike.frameStats()?.draws ?? null), profile = await profiled();
-      return { on, pace, draws, render: profile.inclusive.render, scene: profile.inclusive._renderScene, project: profile.inclusive._projectObject, profile };
+      return { on, pace, draws, render: profile.inclusive.render, scene: profile.inclusive._renderScene, project: profile.inclusive.project, profile };
     };
     row.paused = [];
     for (const on of ORDER) row.paused.push(await read(on));
