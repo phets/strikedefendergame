@@ -1,14 +1,14 @@
 /**
  * The threat to the aircraft while a pass is drawn (a video game; Gameplay's spec 5 of 2026-11-28, the owner's own
- * design): no flight path, a floating "!" over the call, in the colour of the threat with the larger share of the
- * forecast loss (amber guns, violet missiles), on a dark disc with a rim of that colour, split into both colours by
- * their shares when both shoot. It drops in and settles, bobs, flashes when the forecast says the aircraft is lost, and
- * shrinks away when the forecast is back to 0. Drawn in the 3D world (src/render/marks), held 24 px inside the screen
- * and moved out from under the watch.
+ * design): no flight path, a bold "!" over the call, in the colour of the threat with the larger share of the forecast
+ * loss (amber guns, violet missiles), its dot in the other's when both shoot. Written in felt tip on the projector's sheet, so it lies on the ground as ink (the owner, 2026-12-12: no symbol
+ * over the table that is not in the world): it grows in, flashes when the forecast says the aircraft is lost, and
+ * shrinks away when the forecast is back to 0.
  *
  * @module
  */
 import type { MarkLayer } from '../render/marks/markLayer';
+import { put, spotOf, thrown } from './thrownKit';
 import type { XY } from '../rules/pattern';
 
 /** What the sign needs of the view: a ground point on the screen, the ground's height, the screen's size, and the
@@ -16,6 +16,7 @@ import type { XY } from '../rules/pattern';
 interface SignContext {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   heightAt(x: number, y: number): number;
+  metresPerPx(p: { x: number; y: number; z: number }): number;
   view(): { w: number; h: number };
   watch?(): { x0: number; y0: number; x1: number; y1: number } | null;
 }
@@ -24,15 +25,15 @@ interface SignContext {
  * whether the aircraft would be lost. */
 export interface SignThreat { centre: XY; guns: number; missiles: number; isLost: boolean }
 
-/** The sign: its height at 1080 px of screen height, its lift over the call and the bob (px, Hz), the drop in and the
- * shrink (px, ms), the flash when lost (Hz), the margin it keeps inside the screen (px). */
-const SIGN = { px: 34, lift: 46, bob: 3, bobHz: 1.2, drop: 12, dropMs: 180, goneMs: 150, flashHz: 3, margin: 24 } as const;
+/** The sign: its lift over the call at 1080 px of screen height (px), its growing in and its shrinking away (ms), the
+ * flash when lost (Hz). */
+const SIGN = { lift: 84, dropMs: 180, goneMs: 150, flashHz: 3 } as const;
 
 /** The "!" sign, keeping its appearing and going from frame to frame. */
 export function createThreatSign() {
   let since = -1, goneAt = -Infinity, last: SignThreat | null = null, shownAt: { x: number; y: number } | null = null;
   return {
-    /** Where the sign was last drawn on the screen (px), or null: the call's countdown window keeps clear of it. */
+    /** Where the sign was last drawn on the screen (px), or null: the hit vignette stands beside it. */
     at: () => shownAt,
     /** The sign for `threat` (null: no loss forecast) added to `layer`, `inks` the guns' and missiles' colours. */
     draw(layer: MarkLayer, c: SignContext, threat: SignThreat | null, inks: { gun: string; missile: string }, now: number): void {
@@ -49,28 +50,24 @@ export function createThreatSign() {
   };
 }
 
-/** Back-ease: overshoots a little, then settles (0 to 1). */
-const settleOf = (t: number) => { const s = 1.7; return 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1) ** 2; };
+/** The sign written on the sheet: its height and line, px, and how strong it is at a flash's low. */
+const INKED = { px: 48, line: 6, low: 0.35 } as const;
 
-/** The sign drawn: over the call's middle, held inside the screen and out from under the watch; where (px). */
+/** A threat's colour as a felt tip on the sheet: the same hue, its light half held back (an amber ink lets a pale
+ * field's yellow through and is lost on it; ink only darkens, so it must take light away to read). */
+export const deepInk = (rgb: string): string => rgb.split(',').map(c => Math.round(Number(c) * 0.62)).join(',');
+
+/** The sign drawn on the ground as the projector's felt-tip ink: a bold "!" over the call's middle, its stroke in the
+ * colour of the threat with the larger share, its dot in the other's when both shoot; flashing when the aircraft would
+ * be lost. Where it stands on the screen (px), or null. */
 function sign(layer: MarkLayer, c: SignContext, t: SignThreat, inks: { gun: string; missile: string }, m: { now: number; scale: number; settle: number }): { x: number; y: number } | null {
-  const base = c.project({ ...t.centre, z: c.heightAt(t.centre.x, t.centre.y) });
-  if (!base.isVisible) return null;
-  const { w, h } = c.view(), s = m.scale, r = SIGN.px * 0.68 * s;
-  const bob = Math.sin((m.now / 1000) * Math.PI * 2 * SIGN.bobHz) * SIGN.bob * s, drop = (1 - settleOf(m.settle)) * SIGN.drop * s;
-  let x = base.x, y = base.y - SIGN.lift * s + bob - drop;
-  x = Math.min(w - SIGN.margin - r, Math.max(SIGN.margin + r, x));
-  y = Math.min(h - SIGN.margin - r, Math.max(SIGN.margin + r, y));
-  const watch = c.watch?.();
-  if (watch && x + r > watch.x0 && x - r < watch.x1 && y + r > watch.y0 && y - r < watch.y1) x = watch.x0 - r - 4;
-  const total = t.guns + t.missiles, gunShare = t.guns / total, main = gunShare >= 0.5 ? inks.gun : inks.missile;
-  const flash = t.isLost && Math.sin((m.now / 1000) * Math.PI * 2 * SIGN.flashHz) > 0 ? 1 : 0, at = { x, y };
-  layer.screen.disc(at, r, { rgb: '14,8,6', alpha: 0.82, keep: true });
-  // The rim: one colour, or the guns' share in amber and the rest in violet, from the top clockwise.
-  if (gunShare > 0 && gunShare < 1) {
-    layer.screen.arc(at, r, -0.25, -0.25 + gunShare, { rgb: inks.gun, width: 2, keep: true });
-    layer.screen.arc(at, r, -0.25 + gunShare, 0.75, { rgb: inks.missile, width: 2, keep: true });
-  } else layer.screen.arc(at, r, 0, 1, { rgb: main, width: 2, keep: true });
-  layer.screen.text({ x, y: y + s }, '!', { face: 'stencil', px: (SIGN.px / 0.7) * s * 0.8, align: 'centre', ink: { rgb: flash ? '255,255,255' : main, casing: 1.5, under: 1, keep: true } });
-  return at;
+  const k = INKED, h = k.px * m.scale * (0.6 + 0.4 * m.settle), lift = SIGN.lift * m.scale, s = spotOf(layer, c, t.centre, lift + h);
+  if (!s || h < 2) return null;
+  const total = t.guns + t.missiles, gunShare = t.guns / total, main = gunShare >= 0.5 ? inks.gun : inks.missile, other = gunShare > 0 && gunShare < 1 ? (main === inks.gun ? inks.missile : inks.gun) : main;
+  const alpha = t.isLost && Math.sin((m.now / 1000) * Math.PI * 2 * SIGN.flashHz) <= 0 ? k.low : 1, ink = (rgb: string) => ({ ...thrown(deepInk(rgb), alpha * 1.3, k.line), whole: true });
+  // (Its stroke from the top down to two thirds, its dot under it: the sheet's own "!", inkWriting.ts, drawn in two inks.)
+  layer.ground.segment(put(s, 0, -lift - h / 2), put(s, 0, -lift + h * 0.16), ink(main));
+  layer.ground.segment(put(s, 0, -lift + h * 0.38), put(s, 0, -lift + h * 0.42), ink(other));
+  const q = c.project({ ...put(s, 0, -lift), z: c.heightAt(t.centre.x, t.centre.y) });
+  return q.isVisible ? { x: q.x, y: q.y } : null;
 }

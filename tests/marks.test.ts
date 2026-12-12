@@ -12,9 +12,9 @@ import { listenOrders, type OrderContext } from '../src/ui/order';
 import { positionSvg } from '../src/ui/position';
 import { STYLES } from '../src/ui/style';
 import { PHOSPHOR } from '../src/ui/styles/console';
-import { GEL_OURS_INK } from '../src/render/marks/projector';
+import { GEL_AIM_INK, GEL_OURS_INK } from '../src/render/marks/projector';
 import { threatSvg } from '../src/ui/threat';
-import { markRecorder, middleOf, numbersOf, settled, type Drawn } from './support/markRecorder';
+import { markRecorder, numbersOf, settled, type Drawn } from './support/markRecorder';
 
 /** Ours in the console's marks (src/ui/styles/console.ts OURS: the projector's gel, lifted). */
 const oursInk = (): string => MARKS.console!.position.calm;
@@ -78,7 +78,7 @@ describe('the marks over the scene', () => {
     const token = (name: string) => { const hex = sheet.match(new RegExp(`--con-${name}:\\s*#([0-9a-f]{6})`))![1]!; return [0, 2, 4].map(k => parseInt(hex.slice(k, k + 2), 16)).join(','); };
     expect(PHOSPHOR).toEqual({ green: token('g'), greenCore: token('g-core'), amber: token('a'), amberCore: token('a-core'), red: token('r'), redCore: token('r-core') });
     const c = MARKS.console!;
-    expect([c.call.rgb, c.position.calm, c.pass.rgb, c.count.rgb, c.warn.rgb, c.enemy.rgb]).toEqual([oursInk(), oursInk(), oursInk(), PHOSPHOR.amber, PHOSPHOR.amber, PHOSPHOR.red]);
+    expect([c.call.rgb, c.position.calm, c.pass.rgb, c.count.rgb, c.warn.rgb, c.enemy.rgb]).toEqual([GEL_AIM_INK, oursInk(), oursInk(), PHOSPHOR.amber, PHOSPHOR.amber, PHOSPHOR.red]);
   });
   it('wear our friendly blue, the projector’s, on every mark of ours and in the sheet (the owner, 2026-12-11)', () => {
     const c = MARKS.console!, [r, g, b] = GEL_OURS_INK.split(',').map(Number) as [number, number, number];
@@ -88,7 +88,9 @@ describe('the marks over the scene', () => {
     // (The console's marks: the gel lifted a little toward white, each channel between the gel's and white.)
     oursInk().split(',').map(Number).forEach((v, k) => { expect(v).toBeGreaterThanOrEqual([r, g, b][k]!); expect(v).toBeLessThanOrEqual(255); });
     expect(oursInk()).not.toBe(GEL_OURS_INK);
-    for (const ours of [c.call.rgb, c.position.calm, c.position.rim, c.position.flag, c.pass.rgb, c.air.headEdge, c.chip.arc, c.chip.plane]) expect(ours).toBe(oursInk());
+    for (const ours of [c.position.calm, c.position.rim, c.position.flag, c.pass.rgb, c.air.headEdge, c.chip.plane]) expect(ours).toBe(oursInk());
+    // (Our aim is the aiming green, not ours: the owner, 2026-12-12.)
+    for (const aim of [c.call.rgb, c.call.core, c.call.launch, c.chip.arc]) expect(aim).toBe(GEL_AIM_INK);
     const sheet = readFileSync('src/ui/styles/console.css', 'utf8');
     expect(sheet.match(/--kit-ours-rgb:\s*([\d, ]+);/)![1]!.replace(/\s/g, '')).toBe(oursInk());
   });
@@ -130,35 +132,16 @@ describe('the marks over the scene', () => {
     // The diamond and its count stay crisp.
     expect(svg).toContain(`fill="rgba(46,0,0,0.72)" stroke="rgba(${PHOSPHOR.red},1.00)" stroke-width="2.8"`);
   });
-  it('show one countdown window among several ordered calls, the newest’s or the one’s under the pointer, the others a tag', () => {
+  it('draw the ordered calls and the one being drawn on the ground only: no countdown window, tag or callsign (the owner, 2026-12-12)', () => {
     wear('console');
     const rig = orderRig(3), frame = () => settled(() => { const r = markRecorder(); rig.orders.over(r.layer); return r.drawn; });
-    const windows = (d: Drawn[]) => d.filter(s => s.kind === 'rect' && s.ink.rgb === '20,10,0').length, tags = (d: Drawn[]) => d.flatMap(s => s.text?.match(/^(\d+) s$/)?.[1] ?? []).sort();
-    const big = (d: Drawn[], px: number) => d.find(s => s.kind === 'text' && s.px === px)?.text;
-    // No pointer: the newest (3 s, 6 s, 9 s to go: the last ordered is the 9 s one).
     const newest = frame();
-    expect(windows(newest)).toBe(1);
-    expect(tags(newest)).toEqual(['3', '6', '9']);
-    expect(big(newest, 18)).toBe('9 s');
-    // The pointer on the first call: its window.
-    rig.listeners.pointermove!({ clientX: 640 + 2 * -150, clientY: 360 - 2 * -100 });
-    const pointed = frame();
-    expect(windows(pointed)).toBe(1);
-    expect(big(pointed, 18)).toBe('3 s');
-    // While another call is drawn: the drawn one's window alone.
+    expect(newest.filter(d => d.space === 'screen')).toEqual([]);
+    // (Each ordered call's time ring: a pale whole ring and its filling arc, in the aiming green.)
+    expect(newest.filter(d => d.kind === 'arc' && d.ink.rgb === MARKS.console!.call.idle)).toHaveLength(3);
     rig.listeners.pointerdown!({ button: 0, clientX: 500, clientY: 300, pointerId: 1 });
     rig.listeners.pointermove!({ clientX: 900, clientY: 300 });
-    const drawing = frame();
-    expect(windows(drawing)).toBe(1);
-    expect(big(drawing, 30)).toBe('5 s');
-  });
-  it('keep the countdown window on the side of the call away from another mark', () => {
-    wear('console');
-    const boxX = (rig: ReturnType<typeof orderRig>) => { const r = markRecorder(); settled(() => { r.layer.begin(); rig.orders.over(r.layer); }); return middleOf(r.drawn.find(s => s.kind === 'rect' && s.ink.rgb === '20,10,0')!).x; };
-    // A call running up the screen at x = 640: a mark to its right sends the window left, one to its left, right.
-    const laid = { start: { x: 0, y: -50 }, heading: 0, length: 100 };
-    expect(boxX(orderRig(0, [{ x: 60, y: 0 }], laid))).toBeLessThan(620);
-    expect(boxX(orderRig(0, [{ x: -60, y: 0 }], laid))).toBeGreaterThan(660);
+    expect(frame().filter(d => d.space === 'screen')).toEqual([]);
   });
   it('draw a group’s band along its road, its chevrons standing still on low graphics', () => {
     const group = { id: '0 0', at: { x: -100, y: -50 }, along: { x: 0, y: 1 }, path: [{ x: -130, y: -90 }, { x: -110, y: -70 }, { x: -100, y: -50 }, { x: -100, y: -20 }], count: 4, ahead: Array.from({ length: 14 }, (_, k) => ({ x: -100, y: 20 + 12 * k })) };
@@ -202,11 +185,9 @@ describe('the marks over the scene', () => {
     }
     expect(drawn.glass).toBe(drawn.kit);
     expect(drawn.console).not.toBe(drawn.kit);
-    // The console's own: the group's count, the call's letters and its countdown in seconds; no sentence anywhere.
+    // The console's own: the group's count; the call drawn writes nothing on the screen (no letters, no countdown).
     expect(drawn.console).toContain('>4</text>');
-    expect(texts.console).toContain('A');
-    expect(texts.console).toContain('HOG 11');
-    expect(texts.kit).toContain('0:05');
+    expect(texts.console).toEqual([]);
     for (const text of texts.console!) expect(text.trim().split(/\s+/).length, text).toBeLessThanOrEqual(2);
   });
 });

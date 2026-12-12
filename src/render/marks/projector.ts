@@ -48,7 +48,7 @@ export const LENS_AXIS = uniform(new THREE.Vector2());
  * slightly orange red is fine, never saturated further). Ours is the friendly blue of a 1985
  * map (the owner, 2026-12-11: "change all friendly coloring to blue"), the one token every mark of ours is drawn in:
  * the console's marks take it too (src/ui/styles/console.ts OURS). */
-export const GEL = { ours: [0.05, 0.3, 1], theirs: [1, 0.3, 0.14] } as const;
+export const GEL = { ours: [0.05, 0.3, 1], theirs: [1, 0.3, 0.14], aim: [0.02, 0.55, 0.28] } as const;
 /** A thrown line's half width, px (a felt tip's stroke: wide enough to read as ink on a dark wood). */
 const LINE = { core: 2.9 } as const;
 /** A thrown line's width, px: the front's zones' outlines', for a mark's stroke to match them (Ink.thrown). */
@@ -58,6 +58,12 @@ export const THROWN_WIDTH = LINE.core * 2;
 export const GEL_THEIRS_INK = GEL.theirs.map(c => Math.round(c * 255)).join(',');
 /** Our gel as a mark's ink, "r,g,b" (the position's ring, and every mark of ours in the console style). */
 export const GEL_OURS_INK = GEL.ours.map(c => Math.round(c * 255)).join(',');
+/** The aiming ink, "r,g,b" (the owner, 2026-12-12: "Draw our aiming symbols in green"): a deep felt-tip green for
+ * everything we draw to aim (the call's lane, its dots and rings, the cursor's ring, a guided weapon's target and
+ * launch): green means where we aim, blue stays ours (zones, the rear edge), red theirs. An emerald, little red in it:
+ * it darkens a pale field to a clear green, and stays a clear hue from the side hit's grass green (src/ui/bullseyePlate.ts)
+ * and from our blue. */
+export const GEL_AIM_INK = GEL.aim.map(c => Math.round(c * 255)).join(',');
 
 /** A blank sheet's texel: lets the light through whole (red 0.8, times 1.25) and bends none (green, blue 0.5). */
 const CLEAR = [204, 128, 128, 255] as const;

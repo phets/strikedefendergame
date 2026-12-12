@@ -47,7 +47,7 @@ function rig() {
 const ev = (o: object) => ({ preventDefault() {}, stopImmediatePropagation() {}, pointerId: 1, ...o });
 
 describe('the call drawn over a column lying along it', () => {
-  it('lays the whole lane first and every ghost over it, the countdown’s window over them', () => {
+  it('lays the whole lane first and every ghost over it, nothing over them on the screen', () => {
     const s = newBattle([route], B, 1);
     runFor(s, B, B.column.firstAt + 30);
     const cols = columnsOf(s, B, weapon.toImpact), col = cols[0]!, head = col.at(col.vehicles[0]!.thenAlong), tail = col.at(col.vehicles[col.vehicles.length - 1]!.thenAlong);
@@ -78,11 +78,10 @@ describe('the call drawn over a column lying along it', () => {
     // one of each kept.
     expect(both.slice(0, lane.length)).toEqual(lane);
     expect(both.slice(lane.length).filter(k => k === KIND.disc).length).toBeGreaterThanOrEqual(2);
-    // The countdown's window and its callsign over the rest, in the world too.
+    // Over the rest, nothing on the screen: no countdown window or callsign (the owner, 2026-12-12).
     const over = markRecorder();
     settled(() => { over.layer.begin(); orders.over(over.layer); });
-    expect(over.drawn.map(d => d.text)).toContain('HOG 11');
-    expect(over.drawn.filter(d => d.kind === 'rect')).toHaveLength(2);
+    expect(over.drawn.filter(d => d.space === 'screen')).toEqual([]);
   });
 });
 

@@ -156,8 +156,9 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
       if (f.isVisible) svg += `<circle cx="${f.x.toFixed(1)}" cy="${f.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${inkRgba(air.flash, 0.9 * (1 - t.flash.age / 0.7))}"/>`;
     }
   }
-  // An aircraft out of view: a chip at the screen's edge pointing to it (as the position's), in its own colour.
-  for (const pl of s.planes) {
+  // An aircraft out of view: a chip at the screen's edge pointing to it (as the position's), in its own colour; where
+  // the view has the world's marks, an arrow on the ground at the edge instead (src/ui/edgeInk.ts).
+  for (const pl of s.inWorld ? [] : s.planes) {
     const q = c.project(pl), { w, h } = s.view;
     if (q.isVisible && q.x >= 0 && q.x <= w && q.y >= 0 && q.y <= h) continue;
     let dx = q.x - w / 2, dy = q.y - h / 2;

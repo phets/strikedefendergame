@@ -55,3 +55,12 @@ function edgeOf(dx: number, dy: number, w: number, h: number, inset: number, box
   }
   return { x, y };
 }
+
+/** Whether screen point `p` lies under a HUD piece or within `inset` px of one (the stopwatch's box, the shelf): a mark
+ * at the screen's edge on the ground keeps out from under them (src/ui/edgeInk.ts). */
+export function isUnderHud(p: { x: number; y: number }, inset: number): boolean {
+  const k = keepOut;
+  if (k && p.x > k.left - inset && p.x < k.right + inset && p.y > k.top - inset && p.y < k.bottom + inset) return true;
+  for (const f of floors.values()) if (p.x > f.left - inset && p.x < f.right + inset && p.y > f.top - inset) return true;
+  return false;
+}

@@ -4,14 +4,14 @@
  * lie over it by draw order: its tinted area is laid on the ground (whole: over trees and roofs, as before), and the
  * ghosts, flat bullseyes on the ground too, are added after it. The call's countdown window stays with order.ts.
  *
- * - **The lane** (the console): its area tinted, its edge, the bright line from A to B with range ticks across it (on
- *   the ground, following the terrain), a ring at A and a larger one at the aim point B, the projector's light on
- *   the ground (src/ui/thrownKit.ts); the impact marks and the letters A and B (on the screen).
+ * - **The lane** (the console): its area tinted, its edge, the line from A to B with range ticks across it, a ring at A
+ *   and a larger one at the aim point B, a dot at each impact: all on the ground, following the terrain, as the
+ *   projector's felt-tip ink in the aiming green (src/ui/thrownKit.ts; src/render/marks/projector.ts GEL_AIM_INK).
  * - **The plain call** (the kit): its outline tinted and stroked, or its line, and the impact marks.
  *
  * @module
  */
-import type { MarkLayer, Pt } from '../render/marks/markLayer';
+import type { MarkLayer } from '../render/marks/markLayer';
 import type { WeaponSpec } from '../rules/spec';
 import { offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { appearedShare, type MarkStyle } from './marks';
@@ -65,7 +65,9 @@ function haloUnder(layer: MarkLayer, m: MarkStyle, call: CallMark, pts: XY[]): v
   if (call.isMuted) layer.ground.polyline(pts, { rgb: HALO.rgb, alpha: HALO.alpha, width: m.call.edge + 2 * HALO.px, keep: true });
 }
 
-/** A lane: area, edge, line and ticks on the ground; the impact marks, A and B, and the aim point on the screen. */
+/** A lane: area, edge, line, ticks, its end rings and its impact dots, all on the ground as the projector's felt-tip
+ * ink in the aiming green (the owner, 2026-12-12: no symbol over the table that is not in the world; the letters A and
+ * B that stood on the screen are gone: the small ring is where the pass comes in, the large one its aim point). */
 function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
   const { laid, weapon: w, alpha } = call, k = m.call, p = w.pattern, a = appearedShare(m, `lane ${call.key}`), mpp = c.metresPerPx(lift(c, laid.start));
   const end = offset(laid.start, laid.heading, laid.length, 0), isDrawn = laid.length > 0 && p.shape !== 'salvo';
@@ -74,28 +76,24 @@ function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): v
   const tint = k.area * alpha + (k.fill + k.fillDense) * alpha * a * HATCH_SHARE;
   polygon(layer, c, area, { rgb: k.rgb, alpha: tint, keep: true });
   haloUnder(layer, m, call, [...area, area[0]!]);
-  layer.ground.polyline([...area, area[0]!], { rgb: k.rgb, alpha, width: k.edge, ...casedBy(m) });
+  layer.ground.polyline([...area, area[0]!], thrown(k.rgb, alpha, k.edge));
   if (isDrawn) {
-    layer.ground.segment(laid.start, end, { rgb: k.core, alpha, width: k.line, ...casedBy(m) });
+    layer.ground.segment(laid.start, end, thrown(k.core, alpha, k.line));
     // The range ticks: one every `ticks` m (fewer on a long call or from far), every other one long.
     const step = k.ticks * Math.max(1, Math.ceil(laid.length / k.ticks / 14), Math.ceil((14 * mpp) / k.ticks));
     for (let j = 0; j < Math.max(0, Math.ceil(laid.length / step) - 1); j++) {
       const d = (j + 1) * step, px = j % 2 ? 8 : 4;
-      layer.ground.segment(offset(laid.start, laid.heading, d, -px * mpp), offset(laid.start, laid.heading, d, px * mpp), { rgb: k.rgb, alpha, width: 1.6, ...casedBy(m) });
+      layer.ground.segment(offset(laid.start, laid.heading, d, -px * mpp), offset(laid.start, laid.heading, d, px * mpp), thrown(k.rgb, alpha, TICK_PX));
     }
+    endRing(layer, c, m, laid.start, END.a, alpha);
   }
   aimMarks(layer, c, m, call.aims, alpha * 0.9);
-  const from = c.project(lift(c, laid.start)), to = c.project(lift(c, end));
-  if (isDrawn && from.isVisible && to.isVisible) {
-    // A and B, each on the far side of its end from the other.
-    const len = Math.hypot(to.x - from.x, to.y - from.y) || 1, ux = (to.x - from.x) / len, uy = (to.y - from.y) / len;
-    endRing(layer, c, m, laid.start, END.a, alpha);
-    letter(layer, { x: from.x - ux * 18, y: from.y - uy * 18 }, 'A', k.core, alpha);
-    letter(layer, { x: to.x + ux * 22, y: to.y + uy * 22 }, 'B', k.core, alpha);
-  }
   // The aim point: a ring, closing in as it appears (the call's line ends at its middle).
   endRing(layer, c, m, end, END.b + END.grow * (1 - a), alpha);
 }
+
+/** A range tick's line, px. */
+const TICK_PX = 1.8;
 
 /** The rings at a lane's ends: A's radius (clear of the impact mark that may lie on it), B's (the aim point's, the larger) and how much wider it starts, px, and
  * their line, px. */
@@ -121,21 +119,20 @@ function plain(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): 
   aimMarks(layer, c, m, call.aims, alpha);
 }
 
-/** The impact marks, each on a dark edge (every footprint is fixed, so all at the dense size). */
+/** The impact marks: a solid dab of the projector's ink at each hit's aim, its size held on the screen (every footprint
+ * is fixed, so all at the dense size); past the marks' ground, on the screen, inked. */
 function aimMarks(layer: MarkLayer, c: CallContext, m: MarkStyle, aims: readonly XY[], alpha: number): void {
   const k = m.call, r = k.aim + k.aimDense;
   for (const q of aims) {
-    const s = c.project(lift(c, q));
-    if (!s.isVisible) continue;
-    layer.screen.disc(s, r + 1, { rgb: '0,0,0', alpha: alpha * 0.8, keep: true });
-    layer.screen.disc(s, r, { rgb: k.core, alpha, keep: true });
+    const s = spotOf(layer, c, q, DOT_PX + 4);
+    if (s) { layer.ground.disc(q, DOT_PX * 0.5 * s.mpp, { rgb: k.core, alpha, whole: true, keep: true }); continue; }
+    const p = c.project(lift(c, q));
+    if (p.isVisible) layer.screen.disc(p, r, { rgb: k.core, alpha, ...casedBy(m) });
   }
 }
 
-/** A letter of the lane's ends (A, B), 16 px type, centred on `at`, on a dark edge. */
-function letter(layer: MarkLayer, at: Pt, text: string, rgb: string, alpha: number): void {
-  layer.screen.text(at, text, { face: 'stencil', px: 16, align: 'centre', ink: { rgb, alpha, casing: 1.5, under: 0.8 * alpha, keep: true } });
-}
+/** An impact dab's width on the ground, px (a felt tip touched down). */
+const DOT_PX = 5;
 
 /** An area on the ground (its edge's points, convex) filled on the ground itself, a fan from its first point, whole:
  * under the marks laid after it, so the enemy's ghosts (flat bullseyes on the ground: src/ui/columnMarks.ts) read over

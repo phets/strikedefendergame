@@ -33,7 +33,7 @@ export const dotInk = (rgb: string, alpha: number, r: number): Ink => thrown(rgb
 /** A place on the ground for a mark sized in px: the point, the metres a px of the mark covers there (a px across the
  * screen, made larger where the camera's tilt squashes the ground), the ground's ways (unit) for the screen's right
  * and down, and the turn (from north, clockwise) of the screen's right. */
-interface Spot { at: Pt; mpp: number; right: Pt; down: Pt; turn: number }
+export interface Spot { at: Pt; mpp: number; right: Pt; down: Pt; turn: number }
 
 /** The spot at ground point `at` for a mark reaching `reachPx` px round it; null where any of it lies past the layer's
  * ground (the caller lays the mark on the screen there instead). */
