@@ -212,7 +212,9 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   const placeHits = () => {
     const kind = st.kind ?? '', cls = `board-presses${kind ? ` ${kind} open` : ''}`;
     if (catcher.className !== cls) catcher.className = cls;
-    if (kind === 'result') catcher.dataset.smoke = 'result'; else delete catcher.dataset.smoke;
+    // (The result's hook only once it takes presses: its slide lying on the screen. A check that found it at once
+    // pressed AGAIN while the slide was still being pushed on, and the press did nothing.)
+    if (kind === 'result' && isLive()) catcher.dataset.smoke = 'result'; else delete catcher.dataset.smoke;
     const ids = st.slide ? st.slide.items.flatMap(it => (it.kind === 'word' || it.kind === 'scale' ? [it.id] : [])) : [];
     for (const [id, el] of hits) if (!ids.includes(id)) { el.remove(); hits.delete(id); }
     for (const id of ids) {
