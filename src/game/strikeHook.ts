@@ -13,7 +13,7 @@ import { cloneBattle, waveRouteOf } from '../rules/state';
 import { dropPreview, orderStrike } from '../rules/order';
 import { isDown, isReady } from '../rules/refusal';
 import { isPickable, placeAfter, typeOf, vehiclePlace } from '../rules/vehicles';
-import { positionsOf } from '../rules/spec';
+import { chargeGapOf, chargesOf, positionsOf } from '../rules/spec';
 import type { BattleMemos } from './battleMemos';
 import { pickedAsset, type BattleCtx } from './battleCtx';
 import { drawnFlight } from './drawnPass';
@@ -109,6 +109,26 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     lastOrder: parts.lastOrder,
     paraNow: () => { const p = paraOf(battle, table, k => view.footprint?.(k) ?? null, area.heightAt); return { time: battle.time, drops: p.drops.map(d => ({ t0: +d.t0.toFixed(1), t1: +d.t1.toFixed(1), fromZ: Math.round(d.from.z), toZ: Math.round(d.to.z), dist: Math.round(Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y)) })), cloths: p.cloths.length, held: p.held.length, strikes: battle.strikes.map(k => ({ at: +k.at.toFixed(1), flight: k.flight ?? null, houses: k.houses ?? null })), flights: battle.flights.map(f => ({ id: f.id, releaseAt: +f.releaseAt.toFixed(1), t0: +f.t0.toFixed(1) })) }; },
     givePicks(template, n) { const fleet = battle.fleet.filter(q => (q.template ?? q.id) === template); for (const q of fleet) q.weapon = { ...q.weapon, picks: n }; return fleet.length > 0; },
+    stageFleet(templates) {
+      for (const template of templates) {
+        const t = table.assets.find(q => q.id === template);
+        if (!t || battle.fleet.some(q => (q.template ?? q.id) === template)) continue;
+        const a = { ...structuredClone(t), id: `${t.id}-staged`, template: t.id };
+        battle.fleet.push(a);
+        if (a.pass) battle.airHp[a.id] = a.pass.hp;
+        battle.rounds[a.id] = { [a.weapon.id]: chargesOf(a) };
+      }
+      return battle.fleet.map(a => a.template ?? a.id);
+    },
+    stageCooldown(k, charges, phase, done) {
+      const a = battle.fleet[k];
+      if (!a) return false;
+      battle.rounds[a.id] = { [a.weapon.id]: Math.min(chargesOf(a), Math.max(0, charges)) };
+      // (The charge gap or the cooldown `done` run: its end that far ahead of the battle's time; ready: now.)
+      const whole = phase === 'gap' ? chargeGapOf(a) : phase === 'cooldown' ? a.cooldown : 0;
+      battle.readyAt[a.id] = battle.time + whole * (1 - Math.min(1, Math.max(0, done)));
+      return true;
+    },
     giveHover(template, seconds) {
       const t = table.assets.find(q => q.id === template);
       if (!t?.pass) return false;
