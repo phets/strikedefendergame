@@ -29,6 +29,11 @@ const HEAT = 2 * 4 + 3, STANDS = 3 * 4 + 3;
 const HEAT_STEPS = 64;
 /** The batch's first room, vertices and indices; it doubles as it fills. */
 const FIRST_ROOM = 1 << 15;
+/** A batch's most vertices (and three times as many indices), 24 MB: a cell's chunk that full, its next piles go to a
+ * new chunk (EAST QUARTER, 2026-12-12: a cell doubled without end, to 2M vertices, its whole contents copied into new
+ * arrays and sent again as new buffers in one frame, frames of 100 to 280 ms on the 3070 two hundred seconds in; made
+ * that size from the start, a cell would hold some 100 MB for what might never fall). */
+const CHUNK = 1 << 19;
 /** The most vertices copied into the batches a frame (their copy and upload a millisecond or two on the tower): what
  * settles together (a Mk 84 levels a block) or a batch made again goes in over the next frames, each pile drawn on its
  * own till then (the reverted props merge, #533, built its one mesh in one task of 1.5 s). */
@@ -145,10 +150,13 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
 
   /** Cell `cx`, `cz`'s batches, a face's each, made together in the bakes' own order (house, core, inside): where a
    * face and an inside lie on each other the same one is drawn last, as it was. */
-  const cellOf = (cx: number, cz: number) => {
+  const cellOf = (cx: number, cz: number, k: number) => {
     const origin = new THREE.Vector3((cx + 0.5) * CELL, 0, (cz + 0.5) * CELL);
-    for (const f of FACES) { const key = `${f}:${cx}:${cz}`; if (!batches.has(key)) batches.set(key, batchOf(f, origin)); }
+    for (const f of FACES) { const key = `${f}:${cx}:${cz}:${k}`; if (!batches.has(key)) batches.set(key, batchOf(f, origin)); }
   };
+  /** Each cell's chunk now filling (its next piles go there; a full one's next, the faces' together, so a pile's face
+   * and its inside never go to chunks drawn the other way round). */
+  const chunkOf = new Map<string, number>();
 
   /** Batch `b` made with room for `vertices` and `indices` more (doubled; its contents kept). */
   const grow = (key: string, b: Batch, vertices: number, indices: number): Batch => {
@@ -161,7 +169,11 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     bigger.index.set(b.index.subarray(0, b.indices));
     bigger.box.copy(b.box); bigger.box.getBoundingSphere(bigger.mesh.geometry.boundingSphere!);
     Object.assign(bigger, { vertices: b.vertices, indices: b.indices, dead: b.dead, entries: b.entries });
-    group.remove(b.mesh); b.mesh.geometry.dispose();
+    // (Its own mesh kept, the bigger geometry in it: where a face and an inside lie on each other at one depth, the
+    // renderer draws them in their meshes' ids' order, the order the cell's faces were made; a new mesh's later id
+    // drew a grown house over its core and inside.)
+    group.remove(bigger.mesh);
+    const was = b.mesh.geometry; b.mesh.geometry = bigger.mesh.geometry; was.dispose(); bigger.mesh = b.mesh;
     for (const name of Object.keys(ATTRS) as AttrName[]) (bigger.mesh.geometry.getAttribute(name) as THREE.BufferAttribute).needsUpdate = true;
     bigger.mesh.geometry.getIndex()!.needsUpdate = true;
     bigger.mesh.geometry.setDrawRange(0, bigger.indices);
@@ -236,7 +248,7 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     /** Everything taken away (a new battle): the line and the batches emptied, the slots freed. */
     reset(): void {
       for (const m of entries.keys()) m.visible = true;
-      queued.clear(); entries.clear(); slotOf.clear(); spotOf.clear(); paintOfSlot.length = 0; data.fill(0); slots.needsUpdate = true;
+      queued.clear(); entries.clear(); slotOf.clear(); spotOf.clear(); chunkOf.clear(); paintOfSlot.length = 0; data.fill(0); slots.needsUpdate = true;
       for (const b of batches.values()) { group.remove(b.mesh); b.mesh.geometry.dispose(); }
       batches.clear();
     },
@@ -259,9 +271,17 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
       m.updateWorldMatrix(true, false); group.updateWorldMatrix(true, false);
       if (!g.boundingSphere) g.computeBoundingSphere();
       const inGroup = new THREE.Matrix4().copy(group.matrixWorld).invert().multiply(m.matrixWorld), place = new THREE.Vector3().setFromMatrixPosition(inGroup);
-      const cx = Math.floor(place.x / CELL), cz = Math.floor(place.z / CELL), cell = `${face}:${cx}:${cz}`;
-      if (!batches.has(cell)) cellOf(cx, cz);
-      const b = grow(cell, batches.get(cell)!, n, count);
+      const cx = Math.floor(place.x / CELL), cz = Math.floor(place.z / CELL), at0 = `${cx}:${cz}`;
+      let k = chunkOf.get(at0) ?? 0, cell = `${face}:${at0}:${k}`;
+      if (!batches.has(cell)) cellOf(cx, cz, k);
+      let b = batches.get(cell)!;
+      if (b.vertices && (b.vertices + n > CHUNK || b.indices + count > CHUNK * 3)) {
+        // (Full: the cell's next chunk, its faces' together.)
+        chunkOf.set(at0, ++k); cell = `${face}:${at0}:${k}`;
+        cellOf(cx, cz, k);
+        b = batches.get(cell)!;
+      }
+      b = grow(cell, b, n, count);
       batches.set(cell, b);
       // (Into the batch's own frame: the pile's place under the collapses' group, about its cell's middle.)
       const world = new THREE.Matrix4().makeTranslation(-b.origin.x, -b.origin.y, -b.origin.z).multiply(inGroup), turn = new THREE.Matrix3().getNormalMatrix(world), v = new THREE.Vector3(), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
