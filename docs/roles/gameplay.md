@@ -155,8 +155,11 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     front-1 and front-2 step the same: `tests/frontPincers.test.ts` pins both by a hash).
   - **The counter-attack column** (A4; a wave `counter: true`, `isCounter`): it chooses the shoulder of our bulge
     (the stretch beside our furthest-forward stretch where our line is furthest behind, `shape.flank` m or more;
-    `findShoulder`) and joins the enemy's line there, then fights as any column: the shoulder pushed back leaves the
-    bulge further out and so more exposed to fire from the side (since 2026-12-12 it cuts nothing off). With no
+    `findShoulder`) and joins the enemy's line there: the shoulder pushed back leaves the bulge further out and so
+    more exposed to fire from the side (since 2026-12-12 it cuts nothing off). **Heavier** (the owner, 2026-12-12:
+    "Make it heavier"): where one of its tanks stands in the line, the group never falls back for ours on two sides
+    (`front.ts COUNTERED`), so the counts decide; the columns are 7 to 9 vehicles (EAST QUARTER 8 T-72s and a ZSU,
+    reserve 32). Unanswered it pushes the shoulder back; two or three knocked out on its road and it fails. With no
     bulge it joins as any column. `FrontState.counters` holds the bulge each such column drives at. Its cue is
     `counter` (`to` the bulge's corner at the shoulder) while it is on its road, else a join.
   - **Acts** (A3; a mission's `acts`, `mission.ts Act`): the first act is the mission's own `front` and `waves`;

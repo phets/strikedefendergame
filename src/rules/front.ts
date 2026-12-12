@@ -43,8 +43,10 @@
  *     (our line level with it or past on every side) never gives up (the owner, 2026-12-12: "Remove; encircled fight
  *     on"): it keeps its place and fights until it is knocked out, and so does a bulge of ours;
  *   - the enemy's counter-attack column (a mission's wave `counter`) drives at the shoulder of the stretch of ours
- *     that stands furthest past its neighbour and joins his line there (src/rules/frontArrive.ts): the shoulder
- *     pushed back leaves the bulge further out, and so more exposed to fire from the side;
+ *     that stands furthest past its neighbour and joins his line there (src/rules/frontArrive.ts). Where one of its
+ *     tanks stands in the line the group never falls back for ours on two sides (the owner, 2026-12-12: "Make it
+ *     heavier"): the counts decide, so a heavy column unanswered pushes the shoulder back, and the bulge, further out,
+ *     is more exposed to fire from the side;
  *   - the line straightens: a stretch of ours `wait` m ahead of all its neighbours waits; one `behind` m behind a
  *     neighbour goes forward `hurry` times as fast.
  * - **The start is the mission's** (the build plan 2's A1): where our line stands on each stretch and how many tanks
@@ -94,7 +96,7 @@ import { STEP } from './clock';
 import type { XY } from './pattern';
 import type { Route } from './road';
 import type { Balance } from './spec';
-import type { Battle, Vehicle } from './state';
+import { isCounter, type Battle, type Vehicle } from './state';
 import { LAND } from '../area/area';
 import { joinFront, sendPlatoon } from './frontArrive';
 import { boundTanks, digOf, standAt } from './frontBound';
@@ -208,8 +210,9 @@ export function newFront(b: Balance, routes: readonly Route[], seed = 0): { fron
 /** The step's counts on each stretch (kept between steps: no list is made in a step): the tanks that count for its
  * move, ours and the enemy's (running, near their places), and all those running on it, ours and the enemy's. */
 const OURS: number[] = [], THEIRS: number[] = [], OURS_ON: number[] = [], THEIRS_ON: number[] = [];
-/** The step's lines as they stood before any stretch moved, m (kept between steps likewise). */
-const WAS: number[] = [];
+/** The step's lines as they stood before any stretch moved, m, and the stretches where a counter-attack column's tank
+ * stands in the enemy's line (kept between steps likewise). */
+const WAS: number[] = [], COUNTERED: boolean[] = [];
 
 /** One step of the front in battle `s` (nothing in a battle without one): the tanks on each stretch counted, the
  * stretches moved, the arrivals sent and joined, every tank's own moves (src/rules/frontBound.ts), then both lines' fire;
@@ -271,9 +274,10 @@ function gapTo(f: FrontPlan, q: Frame, x: number, y: number, depth: number, acro
 }
 
 /** The counts of this step (OURS, THEIRS: the tanks that move a stretch, running and within a gap of their line;
- * OURS_ON, THEIRS_ON: every one running on it). Only a vehicle that fires on the ground counts as a tank. */
+ * OURS_ON, THEIRS_ON: every one running on it; COUNTERED: a counter-attack column's tank among THEIRS). Only a vehicle
+ * that fires on the ground counts as a tank. */
 function countTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState): void {
-  for (let k = 0; k < f.stretches; k++) { OURS[k] = 0; THEIRS[k] = 0; OURS_ON[k] = 0; THEIRS_ON[k] = 0; }
+  for (let k = 0; k < f.stretches; k++) { OURS[k] = 0; THEIRS[k] = 0; OURS_ON[k] = 0; THEIRS_ON[k] = 0; COUNTERED[k] = false; }
   for (const t of front.ours) {
     if (t.hp <= 0 || t.stretch < 0) continue;
     OURS_ON[t.stretch]!++;
@@ -282,7 +286,9 @@ function countTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.stretch === undefined || !v.at) continue;
     THEIRS_ON[v.stretch]!++;
-    if (b.types[v.type]?.ground && gapTo(f, q, v.at.x, v.at.y, theirDepth(f, q, front, v.stretch, v.behind ?? 0), v.across ?? 0) <= f.theirs.gap) THEIRS[v.stretch]!++;
+    if (!b.types[v.type]?.ground || gapTo(f, q, v.at.x, v.at.y, theirDepth(f, q, front, v.stretch, v.behind ?? 0), v.across ?? 0) > f.theirs.gap) continue;
+    THEIRS[v.stretch]!++;
+    if (v.wave >= 0 && s.cfg.waves && isCounter(s.cfg.waves, v.wave)) COUNTERED[v.stretch] = true;
   }
 }
 
@@ -338,8 +344,9 @@ function moveFront(f: FrontSpec, front: FrontState): void {
       if (speed > 0 && at.ahead !== Infinity && at.ahead >= shape.wait) speed = 0;
       else if (speed > 0 && at.ahead <= -shape.behind) speed = Math.min(most, speed * shape.hurry);
     }
-    // The enemy with ours on two sides falls back; cut off, he fights on where he stands.
-    if (THEIRS_ON[k]! > 0 && at.flanked && at.flanked + (ours ? 1 : 0) >= 2) speed = Math.max(speed, most * shape.back);
+    // The enemy with ours on two sides falls back, unless a counter-attack column stands in his line there (it came to
+    // break the shoulder: the counts decide); cut off, he fights on where he stands.
+    if (THEIRS_ON[k]! > 0 && !COUNTERED[k] && at.flanked && at.flanked + (ours ? 1 : 0) >= 2) speed = Math.max(speed, most * shape.back);
     const land = f.land?.[k]?.[Math.floor(was / LAND_STEP_M)], moved = atRiver(f, k, was, Math.max(0, was + speed * (land === LAND.forest ? f.move.forest : 1) * STEP), WAS);
     // (A holding stretch never past its hold line: src/rules/frontObjective.ts.)
     const next = Math.min(moved, Math.max(was, holdOf(f, k)));
