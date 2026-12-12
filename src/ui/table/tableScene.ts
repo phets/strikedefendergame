@@ -61,7 +61,7 @@ export interface TableScene {
   /** The mission slide and its bytes for the projector (null: not painted yet, painted by `paintSlide`). */
   slide: SlideOn | null;
   /** The mission slide painted for the projector's chooser frame `f` (once). */
-  paintSlide(projector: Projector, f: Frame): Promise<MissionSlide>;
+  paintSlide(projector: Projector, f: Frame): Promise<SlideOn>;
   /** Draws model `m` at time `t`, s. */
   show(m: ChapterModel, t: number): void;
   /** The stars won since the slide last showed them are filled in live from time `t`, s (the camera back over the case). */
@@ -76,8 +76,14 @@ export interface TableScene {
   world(v: THREE.Vector3): THREE.Vector3;
 }
 
-/** A mission slide with its bytes for the projector. */
-type SlideOn = MissionSlide & { bytes: Uint8Array };
+/** A mission slide with its bytes for the projector (its painted layers not kept: only the bytes are read). */
+type SlideOn = Omit<MissionSlide, 'paint'> & { bytes: Uint8Array };
+
+/** The mission slide last painted, with what it was painted from (`key`): the table is built again behind the result
+ * on each trip back, and its slide comes out the same while no mission has opened (the stars won are the projector's,
+ * not the slide's). Painted and read back, it held a frame 200-220 ms on each trip back (the 3070, smoke:owner,
+ * 2026-12-12). One kept, its bytes (16 MB). */
+let slideKept: { key: string; slide: SlideOn } | null = null;
 
 /** The longest the table's build works before it lets the page draw a frame, ms. */
 const BUILD_SLICE_MS = 4;
@@ -250,10 +256,18 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       };
       const [u0, v0] = uvAt(cut.x0, cut.y1), [u1, v1] = uvAt(cut.x1, cut.y0);
       const sitesUv = m.missions.map(t => { const q = balances.get(t.id), p = q?.position ?? { x: (cut.x0 + cut.x1) / 2, y: (cut.y0 + cut.y1) / 2 }; return uvAt(p.x, p.y); });
-      await waitNextFrame();
-      const painted = paintMissionSlide({ missions: lastModel.missions, sites: sitesUv, map: { u0, v0, u1, v1 }, lines: lines.map(l => ({ kind: l.kind, uv: l.pts.map(([x, y]) => uvAt(x, y)) })) });
-      await waitNextFrame();
-      slide = { ...painted, bytes: slideBytes(painted.paint, false) };
+      const input = { missions: lastModel.missions, sites: sitesUv, map: { u0, v0, u1, v1 }, lines: lines.map(l => ({ kind: l.kind, uv: l.pts.map(([x, y]) => uvAt(x, y)) })) };
+      // (What the slide's paint reads: each mission's place in the order, number, name, whether it is open and how many
+      // stars it has (missionSlide.ts), the sites, the map and the lines.)
+      const key = JSON.stringify([input.missions.map(t => [t.id, t.n, t.name, t.isOpen, t.stars.length]), input.sites, input.map, input.lines]);
+      if (slideKept?.key === key) slide = slideKept.slide;
+      else {
+        await waitNextFrame();
+        const { paint, ...painted } = paintMissionSlide(input);
+        await waitNextFrame();
+        slide = { ...painted, bytes: slideBytes(paint, false) };
+        slideKept = { key, slide };
+      }
       // (Each mission's hit area on its writing: the slide point back down to the map.)
       for (const [, s] of sites) {
         const [lu, lv] = slide.labels[s.k] ?? [0.5, 0.5], ly = TABLE.top + L.hingeY - 0.03, k = (projector.lens.y - TABLE.top) / (projector.lens.y - ly);
