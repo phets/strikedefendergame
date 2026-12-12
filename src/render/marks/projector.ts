@@ -73,24 +73,20 @@ export const AIM_BLACK = typeof location !== 'undefined' && new URLSearchParams(
 export const AIM_BLACK_INK = '16,16,18', AIM_BLACK_IDLE = '64,64,66';
 /** The inks whose ground marks lie on a cutout of film (markNode.ts filmOver): the black aim's, where it is chosen. */
 export const FILM_INKS: ReadonlySet<string> = new Set(AIM_BLACK ? [AIM_BLACK_INK, AIM_BLACK_IDLE] : []);
-/** A cutout of film under a mark: its margin round the ink, px, and how far its hand cut wanders from it (a share of
- * the margin); the light it lets through, its cut edge's width, px, and darkness (the intro's slides' dark edge,
- * PASS.dark of their clear), and the thin brighter line just outside (the light the edge bends out); how far past a
- * shape's width the binning reaches for it, px; a scissors' cut's length along a stroke, px; how far apart two
- * shapes' cutouts are still joined smoothly, px. */
-export const FILM = { marginPx: 8, wander: 0.2, cutPx: 46, joinPx: 9, pass: 0.8, edgePx: 1.7, edge: 0.55, rim: 0.05, reachPx: 12 } as const;
+/** A cutout of film under a mark (the owner's black aim): its margin round the ink, px, and how far apart two shapes'
+ * cutouts are still joined smoothly, px; the light it lets through; its cut edge's width, px, and darkness (the intro's
+ * slides' dark edge), and how far its red lands out and its blue in, px (their colour fringes); the ink's width on it
+ * (a broad felt tip: times the mark's stroke) and how much of the felt's grain shows in it; how far past a shape's
+ * width the binning reaches for its cutout, px. */
+export const FILM = { marginPx: 9, joinPx: 10, pass: 0.68, edgePx: 1.4, edge: 0.6, fringePx: 0.7, inkWidth: 1.75, grain: 0.25, reachPx: 14 } as const;
 
-/** `colour` under the film cut round a group of marks (FILM_INKS'): `d` px from the cut (less than 0 inside, the nearest
- * cutout's), `parting` how far its red lands from its green across the cut, px (blue the other way: the intro's slides'
- * colour fringes). The film dims the light under it a little; its cut edge is a thin dark line, coloured at its rims,
- * with a thin bright one just outside. */
-export function filmOver(colour: THREE.Node<'vec3'>, d: F, parting: F): void {
-  const under = clamp(float(0.5).sub(d), 0, 1);
-  const edge = (at: F) => clamp(float(1).sub(abs(at).div(FILM.edgePx)), 0, 1);
-  const rim = (at: F) => clamp(float(1).sub(abs(at.sub(FILM.edgePx * 1.6)).div(FILM.edgePx)), 0, 1);
-  const dark = vec3(edge(d.sub(parting)), edge(d), edge(d.add(parting))).mul(FILM.edge);
-  const bright = vec3(rim(d.sub(parting)), rim(d), rim(d.add(parting))).mul(FILM.rim);
-  colour.mulAssign(vec3(1).sub(dark).mul(mix(float(1), float(FILM.pass), under)).mul(vec3(1).add(bright)));
+/** `colour` under the film cut round a group of marks (FILM_INKS'): `d` px from the cut (less than 0 inside). The film
+ * dims the light under it; its cut is one clean thin dark line, its red's shadow a little out and its blue's a little
+ * in (the intro's slides' fringes). */
+export function filmOver(colour: THREE.Node<'vec3'>, d: F): void {
+  const under = clamp(float(0.5).sub(d), 0, 1), edge = (at: F) => clamp(float(1).sub(abs(at).div(FILM.edgePx)), 0, 1);
+  const dark = vec3(edge(d.sub(FILM.fringePx)), edge(d), edge(d.add(FILM.fringePx))).mul(FILM.edge);
+  colour.mulAssign(vec3(1).sub(dark).mul(mix(float(1), float(FILM.pass), under)));
 }
 
 /** A blank sheet's texel: lets the light through whole (red 0.8, times 1.25) and bends none (green, blue 0.5). */

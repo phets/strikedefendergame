@@ -47,13 +47,16 @@ has a visible edge like the slides in the intro." Behind a switch to compare: `?
   `AIM`): every aiming mark (the call's lane, its rings and dots, the cursor's ring, a guided weapon's target and launch,
   a hovering aircraft's reach) in a black felt tip, subtractive as all ground ink is. The HUD chip's arc stays green
   (on dark glass). The hovering reach reads `call.rgb` now (it read the chip's arc: the same colour in green).
+- **Dense and broad:** a film shape's stroke is drawn `FILM.inkWidth` (1.75) times its width, at full strength
+  wherever it lies (its alpha and the haze not thinning it; a fill keeps its own alpha: the lane's tint), the felt's
+  grain only `FILM.grain` of it: near-black as the case's slides' black.
 - **The cutout** (markNode.ts in drawShape and drawTile, projector.ts `FILM`, `filmOver`): a ground shape in a film ink
-  (`FILM_INKS`, flag 128 in its texel) lies on a piece of film cut by hand `FILM.marginPx` round its ink, the cut running
-  a little in and out along a stroke (by its length along its polyline: one piece with its mark, moving with it); the
-  cutouts of a mark's shapes joined by a smooth minimum (a lane's edge of dots and dashes cut a beaded edge otherwise).
-  Under it the light is dimmed to `FILM.pass`; its cut is a thin dark line with the lens's colour fringes (red out, blue
-  in, as the intro's slides) and a thin bright line just outside. No texture: the samplers are unchanged. The binning
-  reaches `FILM.reachPx` further for a film shape.
+  (`FILM_INKS`, flag 128 in its texel) lies on a piece of film cut `FILM.marginPx` round its ink, one clean line (a cut
+  that wandered along the stroke read beaded); the cutouts of a mark's shapes joined by a smooth minimum (a lane's edge
+  of dots and dashes cut a scalloped edge otherwise). Under it the light is dimmed to `FILM.pass` (0.68: 0.8 did not
+  show at play distance); its cut is a thin dark line, its red a little out and its blue a little in (the intro's
+  slides' fringes). No texture: the samplers are unchanged. The binning reaches `FILM.reachPx` further for a film
+  shape. A large film shape (the hovering reach's disc) is a large piece of film.
 - **Shots:** `node tools/aimShots.mjs <out> [query]` (geisa-south from the case, the LIGHT battery's aim and the HOG's
   strafe held over the lead column, 2x crops; the frame gaps with the strafe held).
 
