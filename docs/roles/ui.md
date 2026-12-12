@@ -43,11 +43,15 @@ The owner's notes on the black aim (his pictures, 2026-12-12) and what answers e
 
 - **Subtler film:** `FILM.pass` 0.88 (was 0.68) of the light under it (projector.ts).
 - **No ring on a gun's zone's edge:** it was B, the drag's end drawn as a ring, and implied a way the salvo has not.
-- **A gun's aim is one spiky black outline** (his picture 5; callMarks.ts `burst`): 22 spikes, unevenly spaced and
-  long, seeded by the weapon's name (the preview, the held call and the ordered one match), its stroke `BURST.strokeM`
-  m wide on the ground (at least `leastPx` px). No tint, dots or rings; the cursor's ring is not drawn over a preview on
-  film; an ordered gun call's time ring sits at its middle, inside the spikes. `&burst=fill` fills it grey (0.45) with
-  no stroke, to compare. The LIGHT and HEAVY batteries share it (only their radius differs).
+- **A gun's aim is one spiky black outline** (his picture 5; callMarks.ts `burst`): 20 spikes by hand (the art
+  director's review of #656): uneven gaps, lengths from a stub to twice the average (short ones the most), the long
+  ones leaning; seeded by the weapon's name (the preview, the held call and the ordered one match). Its stroke
+  `BURST.strokeM` m wide on the ground, at least `leastPx` px seen square on and fewer at a slant (to `leastSquash`:
+  at a low angle a spike's sides lie a few px apart and a full-width stroke ran them into streaks). No tint, dots or
+  rings; the cursor's ring is not drawn over a preview on film; an ordered gun call's time ring sits at its middle,
+  inside the spikes. `&burst=fill` fills it grey (0.45) with no stroke, to compare: three fans in one run (a fan's
+  triangles meet at half cover on its rays), and no felt grain in a fill on film (each triangle's heavier rim
+  streaked it): one flat grey. The LIGHT and HEAVY batteries share it (only their radius differs).
 - **No line round the film, one flat tint:** `filmOver` dims the light under the cut by `FILM.pass`, only its red's
   step a little out and its blue's in (`fringePx`); no dark edge. A lane on film has no tint of its own (the film is its
   tint).

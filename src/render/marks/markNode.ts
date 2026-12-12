@@ -342,7 +342,8 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   // (A mark on film: its strokes dense black wherever they lie (as the case's slides' black), their alpha and the haze
   // not thinning them (a fill keeps its own: the lane's faint tint), the felt tip's grain a light texture in it.)
   const strength = select(isFilm, seen.mul(select(isFill, t3.w, float(1))), t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1))));
-  felt.assign(select(isFilm, mix(float(1), felt, FILM.grain), felt));
+  // (A fill on film none at all: one flat, even grey; a fan's triangles each heavier at their own rims streaked it.)
+  felt.assign(select(isFilm, select(isFill, float(1), mix(float(1), felt, FILM.grain)), felt));
   // Into the run; laid on at its last shape (a lone shape is a run of one).
   const g = glow.mul(strength), c = casing.mul(seen), v = cover.mul(strength).mul(felt);
   run.glowRgb.assign(select(g.greaterThanEqual(run.glow), rgb, run.glowRgb)); run.glow.assign(max(run.glow, g));

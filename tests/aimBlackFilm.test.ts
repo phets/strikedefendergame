@@ -41,9 +41,9 @@ describe('the black aim on film', () => {
     // The carrier: an inkless disc on film that cuts it.
     expect(out[0]).toMatchObject({ kind: KIND.disc, alpha: 0 });
     expect(isFilm(out[0]!.flags) && !isUncut(out[0]!.flags)).toBe(true);
-    // Then the outline's segments only, on the film, cutting none: 22 spikes, two segments each.
+    // Then the outline's segments only, on the film, cutting none: 20 spikes, two segments each.
     const rest = out.slice(1);
-    expect(rest.length).toBe(44);
+    expect(rest.length).toBe(40);
     expect(rest.every(s => s.kind === KIND.segment && isFilm(s.flags) && isUncut(s.flags))).toBe(true);
   });
 
@@ -51,8 +51,8 @@ describe('the black aim on film', () => {
     const { out, KIND } = await shapesOf('heavy', { start: { x: 100, y: 50 }, heading: 0, length: 50 }, '?aim=black&burst=fill');
     expect(out[0]).toMatchObject({ kind: KIND.disc, alpha: 0 });
     const rest = out.slice(1);
-    // (Three fans of 22 triangles: each covers the others' seams.)
-    expect(rest.length).toBe(66 * 2);
+    // (Three fans of 20 triangles: each covers the others' seams.)
+    expect(rest.length).toBe(60 * 2);
     expect(rest.every(s => s.kind === KIND.triangle && isUncut(s.flags) && Math.abs(s.alpha - 0.45) < 1e-6)).toBe(true);
   });
 

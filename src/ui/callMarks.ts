@@ -117,13 +117,19 @@ function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): v
   endRing(layer, c, m, end, END.b + END.grow * (1 - a), alpha, weight.stroke, onFilm);
 }
 
-/** A gun's burst, the zone's radius R: `spikes` spikes, unevenly spaced (each step `jitter` of its even share either
- * way), their valleys `valley` R out (give or take `wobble` R), their tips `tip` R (from, to): a hand's spiky outline,
- * the same for every call of a weapon (seeded by its name: the preview, the held call and the ordered one match). Its
- * stroke, m wide on the ground (held to the table as its film's margin is, so the margin is even round it at any
- * tilt), and never under `leastPx` px (both times the preview's lighter hand); its fill's strength (`&burst=fill`, the owner's comparison) and the preview's
- * share of it. */
-const BURST = { spikes: 22, jitter: 0.35, valley: 0.95, wobble: 0.03, tip: [1.15, 1.35], strokeM: 0.9, leastPx: 2.4, fill: 0.45, previewFill: 0.6 } as const;
+/** A gun's burst, the zone's radius R, drawn by hand (the art director's review of #656: properly irregular): `spikes`
+ * spikes, their gaps uneven (each `gap` of its even share, from, to), their valleys `valley` R out (give or take
+ * `wobble` R), their lengths `length` R on average, from a stub (`shortest` of it) to `longest` times it, short ones
+ * the most; each tip set `lean` of its gap from its middle either way at most (a long one leaning further than a
+ * stub). The same for every call of a weapon (seeded by its name: the preview, the held call and the ordered one
+ * match, never flicker). Its stroke, m wide on the ground (held to the table as its film's margin is), and never under
+ * `leastPx` px where the ground is seen square on, fewer where it is seen at a slant (to `leastSquash` of it: at a low
+ * angle a spike's two sides lie a few px apart, and a full-width stroke ran them into streaks); both times the
+ * preview's lighter hand. Its fill's strength (`&burst=fill`, the owner's comparison) and the preview's share of it. */
+const BURST = { spikes: 20, gap: [0.45, 1.6], valley: 0.94, wobble: 0.04, length: 0.24, shortest: 0.2, longest: 2, lean: 0.38, strokeM: 0.9, leastPx: 2.4, leastSquash: 0.6, fill: 0.45, previewFill: 0.6 } as const;
+/** How square on a play view sees the ground (the root of its squash, spotOf's: the screen's px a metre toward the
+ * camera over a metre across), from which the burst's least stroke narrows. */
+const SQUARE_ON = 0.8;
 /** The burst filled grey, not outlined (`&burst=fill`: the owner's comparison, 2026-12-12). */
 const BURST_FILL = typeof location !== 'undefined' && new URLSearchParams(location.search).get('burst') === 'fill';
 
@@ -131,13 +137,16 @@ const BURST_FILL = typeof location !== 'undefined' && new URLSearchParams(locati
 function burstOutline(at: XY, r: number, seed: string): XY[] {
   let h = 2166136261;
   for (let j = 0; j < seed.length; j++) h = Math.imul(h ^ seed.charCodeAt(j), 16777619);
-  const rng = createRng(h), n = BURST.spikes, steps = Array.from({ length: n }, () => 1 + (rng.next() * 2 - 1) * BURST.jitter), whole = steps.reduce((x, y) => x + y, 0);
+  const rng = createRng(h), n = BURST.spikes, [gap0, gap1] = BURST.gap;
+  const steps = Array.from({ length: n }, () => gap0 + rng.next() * (gap1 - gap0)), whole = steps.reduce((x, y) => x + y, 0);
   const pts: XY[] = [], put = (turn: number, k: number) => pts.push({ x: at.x + Math.sin(turn * 2 * Math.PI) * r * k, y: at.y + Math.cos(turn * 2 * Math.PI) * r * k });
   let turn = rng.next();
   for (const s of steps) {
-    const share = s / whole;
-    put(turn, BURST.valley + (rng.next() * 2 - 1) * BURST.wobble);
-    put(turn + share * (0.35 + rng.next() * 0.3), BURST.tip[0] + rng.next() * (BURST.tip[1] - BURST.tip[0]));
+    const share = s / whole, valley = BURST.valley + (rng.next() * 2 - 1) * BURST.wobble;
+    // (Short spikes the most: a stub to twice the average, its lean the more the longer it is.)
+    const long = rng.next() ** 1.7, length = BURST.length * (BURST.shortest + (BURST.longest - BURST.shortest) * long);
+    put(turn, valley);
+    put(turn + share * (0.5 + (rng.next() * 2 - 1) * BURST.lean * (0.35 + 0.65 * long)), valley + length);
     turn += share;
   }
   return pts;
@@ -175,13 +184,14 @@ function burst(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): 
   }
   // (The carrier: a disc reaching the outline's ink, the stroke's half width past its farthest tip; its least px width
   // as many metres as a px covers toward the camera, the most it can.)
-  const flat = c.metresPerPx(lift(c, at)), deep = (s.mpp * s.mpp) / flat, inkHalf = BURST_FILL ? 0 : (Math.max(BURST.strokeM, BURST.leastPx * deep) * weight * FILM.inkWidth) / 2;
+  const flat = c.metresPerPx(lift(c, at)), deep = (s.mpp * s.mpp) / flat, leastPx = BURST.leastPx * Math.max(BURST.leastSquash, Math.min(1, (flat / s.mpp) / SQUARE_ON));
+  const inkHalf = BURST_FILL ? 0 : (Math.max(BURST.strokeM, leastPx * deep) * weight * FILM.inkWidth) / 2;
   layer.ground.disc(at, reach + inkHalf, { rgb: k.rgb, alpha: 0, whole: true, keep: true });
   if (BURST_FILL) {
     layer.ground.fill(burstFans(at, pts, laid.length), { rgb: k.rgb, alpha: BURST.fill * alpha * (call.isMuted ? BURST.previewFill : 1), whole: true, keep: true, filmUncut: true });
     return;
   }
-  layer.ground.polyline([...pts, pts[0]!], { ...thrown(k.rgb, alpha, BURST.leastPx * weight), metres: BURST.strokeM * weight, filmUncut: true });
+  layer.ground.polyline([...pts, pts[0]!], { ...thrown(k.rgb, alpha, leastPx * weight), metres: BURST.strokeM * weight, filmUncut: true });
 }
 
 /** A range tick's line, px. */
