@@ -312,11 +312,15 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - SOUTH BRIDGE's win leaves an L: stretches 0-2 (x 50-770) on the Ulster at the south bridge and Geisa's southern
     end (y about -5300 to -5380), 3-4 still on the L1026 west of the town. With ULSTER's win, all the west bank is ours.
   - EAST QUARTER starts there: stretches 1-6 on the west bank as before, stretch 0 on ULSTER's bridgehead east of the
-    B278 (`at` 1090, x 1490; mission 2's stretch 3 ends there, its line slanted along the B278 within 140 m). Its `front.crossings` lays ULSTER's
+    B278 on mission 2's stretch 3 at its win, slanted along the B278 from x 1367 in the south to 1613 in the north
+    (`front.bend` [246, 0, ...], `at` 967; `tests/geisaTown.test.ts` pins both ends within 10 m). The bend slants
+    stretch 0's far edge too (x 1760 to 2006; the ink draws past the patch, to the area's extent). Its `front.crossings` lays ULSTER's
     made crossing again, so stretch 1 is bridged by it (three ways over: the crossing, the town bridge, the south
-    bridge). The counter-attack's act begins at `across: 3` (the bridgehead counts from the start, so 1 or 2 began it
-    within the first minute or two). The counter column's first shoulder is the bridgehead's: left unanswered it cuts
-    the bridgehead off (the rule that exists).
+    bridge). The counter-attack's act begins at `across: 2` (with the slanted start the bridgehead stands 123 m less
+    past stretch 1, and at `across: 3` the first counter column found a bigger bulge elsewhere on 3 seeds of 5; at 2 it
+    hits the bridgehead on 5 of 5). The counter column's first shoulder is the bridgehead's: left unanswered it cuts
+    the bridgehead off (the rule that exists). Stand-in (seeds 41-45, two kills every 20 s): won 7:34-9:56 (9:05-11:15
+    with the straight start); left alone lost 5:18-6:55.
   - Its numbers: move max 2.6, free 3.5; reserve 36; the act's later columns 50 and 55 s apart. Rules stand-in, seeds
     41-45, answering the counter column first: one kill every 20 s won 9:45-15:22, every 25 s 13:20-19:08 (one not won
     in 22); left alone lost 5:26-9:49. Touchy: one more red tank on a stretch turns several seeds into losses.

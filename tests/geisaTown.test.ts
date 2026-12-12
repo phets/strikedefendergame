@@ -16,7 +16,7 @@ import { startMission } from '../src/rules/mission';
 import { stepBattle } from '../src/rules/step';
 import { isFrontWon } from '../src/rules/front';
 import { topOf } from '../src/rules/frontRiver';
-import { frameOf } from '../src/rules/frontFrame';
+import { depthOf, frameOf, leftOf, onStretch, pointOf } from '../src/rules/frontFrame';
 import { makeArea, type AreaFile, type River, type Road } from '../src/area/area';
 import { CHAPTER_OF, MISSIONS } from '../src/missions';
 
@@ -51,6 +51,17 @@ describe('the enemy’s reserve in a mission in acts', () => {
     expect(s.front!.line.every((d, k) => d >= topOf(f, k, s.front!.line))).toBe(true);
     expect(left(s)).toBeGreaterThan(0);
     expect(isFrontWon(s)).toBe(true);
+  });
+
+  it('starts the bridgehead where mission 2’s win leaves it, slanted along the B278', () => {
+    // (Mission 2's stretch 3 at its far edge, less `won`: its line at the win. Each end of mission 4's stretch 0 lies
+    // on it, within 10 m.)
+    const m2 = MISSIONS['geisa-nw']!.front!, f = m.front!, q2 = frameOf(m2), line2 = q2.length - B.frontRules.won;
+    const at0 = onStretch(f.ours.at, 0);
+    for (const across of [leftOf(f, 0), leftOf(f, 1)]) {
+      const p = pointOf(f, at0, across);
+      expect(Math.abs(depthOf(m2, q2, p.x, p.y) - line2)).toBeLessThan(10);
+    }
   });
 
   it('is the Geisa chapter’s mission 4 on the big table', () => {
