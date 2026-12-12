@@ -279,7 +279,11 @@
             "entry": "bridge",
             "mix": [
               "t72",
+              "t72",
+              "t72",
               "zsu234",
+              "t72",
+              "t72",
               "t72"
             ],
             "counter": true
