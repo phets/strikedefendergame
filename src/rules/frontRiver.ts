@@ -17,7 +17,9 @@
  *   from a bridgehead stretch by stretch, never over the water where no stretch beside stands across.
  * - **A far edge that follows the bank** (a mission's `front.edge: "river"`): every stretch's far edge is the near
  *   bank where the river crosses it (the strip's own far edge where it does not), bridge or no bridge. The mission is
- *   won when our line stands on the bank along its length.
+ *   won when our line stands on the bank along its length. Named one a stretch (`isRiverEdge`), a `strip` stretch
+ *   keeps the strip's far edge and crosses by its bridge, while its `river` neighbours stop on their banks and are
+ *   never widened (ULSTER's bridgehead on the northern road).
  *
  * - **The arrivals:** a tank on its road never drives over a bridge its line has not crossed (it leaves the road at
  *   the bridge's end, `isBridgeAhead`); every tank's place is on its own line's bank (`bankOf`); the enemy's columns
@@ -178,7 +180,7 @@ export function banksOf(f: FrontPlan, water: Water, bridges: readonly Bridge[]):
  * line, of `lines`, on its own far bank), so this one's tanks cross by that stretch's bridge and its line may go on
  * over the water. A foothold beyond a bridge so widens stretch by stretch. False without the lines. */
 function isWidened(f: FrontSpec, k: number, lines?: readonly number[]): boolean {
-  if (!lines) return false;
+  if (!lines || (Array.isArray(f.edge) && isRiverEdge(f, k))) return false;
   for (let j = k - 1; j <= k + 1; j += 2) { const bank = f.banks?.[j]; if (bank && lines[j]! >= bank.far) return true; }
   return false;
 }
@@ -188,7 +190,13 @@ function isWidened(f: FrontSpec, k: number, lines?: readonly number[]): boolean 
  * stretch beside it stands across (isWidened, of the lines `lines`). */
 export function topOf(f: FrontSpec, k: number, lines?: readonly number[]): number {
   const top = frameOf(f).length - f.won, bank = f.banks?.[k];
-  return bank && (f.edge === 'river' || (!bank.isBridged && !isWidened(f, k, lines))) ? Math.min(top, bank.near) : top;
+  return bank && (isRiverEdge(f, k) || (!bank.isBridged && !isWidened(f, k, lines))) ? Math.min(top, bank.near) : top;
+}
+
+/** Whether stretch `k`'s far edge follows the river (the mission's `front.edge`: for the whole front, or one a
+ * stretch). */
+export function isRiverEdge(f: Pick<FrontPlan, 'edge'>, k: number): boolean {
+  return Array.isArray(f.edge) ? f.edge[k] === 'river' : f.edge === 'river';
 }
 
 /** Whether our line on stretch `k` stands on the river's near bank with no way on (its top is the bank, topOf, of

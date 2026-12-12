@@ -67,14 +67,18 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     // first draw after the world was laid in took a 33-44 ms frame as the lid began to open. Through the table's own
     // chain (three keys what it builds for an object to the passes drawn before it), a node frame of its own.)
     if (st.view === 'table') primedSwing = 0;
-    const swing = st.view === 'opening' && hook.opening?.still === true && primedSwing < SWING_PRIMES.length && p.world.isLaidIn() ? SWING_PRIMES[primedSwing++]! : 0;
-    if (swing) {
+    // (All in the one still frame: spread over frames, the last ones ran into the slide's going off when the world was
+    // laid in just before it.)
+    if (st.view === 'opening' && hook.opening?.still === true && primedSwing < SWING_PRIMES.length && p.world.isLaidIn()) {
       // (From the chooser's camera: what the swing shows is in view.)
       const pos = camera.position.clone(), turn = camera.quaternion.clone(), fov = camera.fov, shot = p.opening.chooserShot();
       camera.position.copy(shot.pos); camera.lookAt(shot.look); camera.fov = shot.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-      room.zarges.lid(swing); p.world.follow();
-      p.world.render(() => p.rd.asTable(() => p.rd.drawLastFrame()));
-      room.zarges.lid(0); nextNodeFrame(p.rd.renderer);
+      for (const swing of SWING_PRIMES.slice(primedSwing)) {
+        room.zarges.lid(swing); p.world.follow();
+        p.world.render(() => p.rd.asTable(() => p.rd.drawLastFrame()));
+        nextNodeFrame(p.rd.renderer);
+      }
+      primedSwing = SWING_PRIMES.length; room.zarges.lid(0);
       camera.position.copy(pos); camera.quaternion.copy(turn); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     }
     p.world.follow();

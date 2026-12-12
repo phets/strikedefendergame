@@ -98,6 +98,15 @@ describe('a line at the river', () => {
     expect(atRiver(open, 0, held + 2, held - 3)).toBe(held);
     expect(atRiver(open, 1, held + 2, held - 3)).toBe(held - 3);
   });
+
+  it('a far edge one a stretch: the bridged stretch crosses, its river neighbours stop on their banks unwidened', () => {
+    const f = start().balance.front!, bank = f.banks!, mixed = { ...f, edge: ['river', 'strip', 'river'] as ('river' | 'strip')[] };
+    const across = [bank[0]!.near, bank[1]!.far + 50, bank[2]!.near];
+    expect(topOf(mixed, 1, across)).toBe(frameOf(f).length - f.won);
+    // (With the bridged stretch across, a whole-strip front widens its neighbours; a river stretch keeps its bank.)
+    expect(topOf({ ...f, edge: undefined }, 0, across)).toBe(frameOf(f).length - f.won);
+    expect([0, 2].map(k => topOf(mixed, k, across))).toEqual([bank[0]!.near, bank[2]!.near]);
+  });
 });
 
 describe('front-river, the try-out', () => {

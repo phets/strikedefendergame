@@ -78,7 +78,8 @@
  * - **The objective** (src/rules/frontObjective.ts; a mission's `front.objective`): each stretch pushes, or holds a
  *   line it never goes past (a number, its start, or the area's border less half our tanks' reach); a holding
  *   stretch falls back when pushed and comes back up to its hold line, its tanks dug in at it. The straightening
- *   never waits for a holding neighbour.
+ *   never waits for a holding neighbour, and a pushing stretch with no enemy on it flows on past a holding
+ *   neighbour's enemy (ULSTER: the L1026's push beside the border held south of it).
  * - **The end:** won when every pushing stretch is at the far edge (`isFrontWon`; a hold: `isHoldWon`); the enemy's tanks on a stretch pushed
  *   back onto our edge wear the position's hold as if inside it (`frontInside`).
  *
@@ -106,7 +107,7 @@ import { meetingOf, stepMeeting } from './frontMeet';
 import { atRiver, isOnBank, topOf } from './frontRiver';
 import { isHoldWon, watchHold } from './frontReserve';
 import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
-import { frameOf, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
+import { frameOf, gapToPoint, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
 // (The tests read these two from here, as before the rules were split.)
 export { turnOf } from './frontArrive';
@@ -270,7 +271,7 @@ export function isActSpent(s: Battle): boolean {
 
 /** How far the tank at (x, y) is from the point of its line `depth` m along the axis and `across` m across it. */
 function gapTo(f: FrontPlan, q: Frame, x: number, y: number, depth: number, across: number): number {
-  return Math.hypot(f.from[0] + q.ux * depth + q.rx * across - x, f.from[1] + q.uy * depth + q.ry * across - y);
+  return gapToPoint(f, q, x, y, depth, across);
 }
 
 /** The counts of this step (OURS, THEIRS: the tanks that move a stretch, running and within a gap of their line;
@@ -296,7 +297,8 @@ function countTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
  * line is past the further forward of them, m (under 0: behind one); `flanked`, on how many sides our
  * tanks on the neighbour stretch stand `flank` m past its line (`ahead` reads only those that may come up: a pushing stretch never waits
  * for a holding one, src/rules/frontObjective.ts); `beside`, the furthest forward it may stand without passing a neighbour's
- * enemy tanks (their own line; Infinity with none; never those across the river from a neighbour whose line of ours
+ * enemy tanks (their own line; Infinity with none; never those facing a holding neighbour of a pushing stretch, the
+ * push's flank guard, whose enemy the push has left behind; never those across the river from a neighbour whose line of ours
  * stands on its bank with no way on, src/rules/frontRiver.ts isOnBank: where the river bends, a stretch whose bank lies
  * further on still reaches it). A neighbour closed by water beside this stretch's line is no
  * neighbour: the strip's edge. Written into BESIDE. */
@@ -306,9 +308,10 @@ function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof B
   for (let j = k - 1; j <= k + 1; j += 2) {
     if (j < 0 || j >= n || isWaterAt(f, j, was)) continue;
     const lead = was - WAS[j]!;
-    if (!isHolding(f, j) || isHolding(f, k)) BESIDE.ahead = Math.min(BESIDE.ahead, lead);
+    const isGuard = isHolding(f, j) && !isHolding(f, k);
+    if (!isGuard) BESIDE.ahead = Math.min(BESIDE.ahead, lead);
     if (OURS[j]! > 0 && -lead >= flank) BESIDE.flanked++;
-    if (THEIRS_ON[j]! > 0 && !isOnBank(f, j, WAS)) BESIDE.beside = Math.min(BESIDE.beside, WAS[j]! + gap);
+    if (THEIRS_ON[j]! > 0 && !isOnBank(f, j, WAS) && !isGuard) BESIDE.beside = Math.min(BESIDE.beside, WAS[j]! + gap);
   }
   return BESIDE;
 }
@@ -408,7 +411,8 @@ export function frontViewOf(s: Battle): FrontView | null {
     const isFaced = s.vehicles.some(v => v.hp > 0 && v.stretch === k && !!v.at);
     return { a, b, mid: pointOf(f, depth, left + f.width / 2), ...(isFaced ? { ahead: pointOf(f, depth + f.theirs.gap, left + f.width / 2) } : {}), flow: state.flow[k] ?? 0, ...(isWaterAt(f, k, depth) ? { closed: true } : {}) };
   });
-  held.push(pointOf(f, 0, q.width / 2));
+  // (Back along our edge, through each bound between two stretches where the strip bends.)
+  for (let k = f.stretches; k >= 1; k--) if (f.bend || k === f.stretches) held.push(pointOf(f, 0, leftOf(f, k)));
   const n = state.act ?? 0, act = f.acts?.[n];
   return { held, stretches, ...(f.acts && act ? { act: { n, of: f.acts.length, goal: act.goal, ...(act.until !== undefined && n < f.acts.length - 1 ? { next: act.until } : {}) } } : {}) };
 }

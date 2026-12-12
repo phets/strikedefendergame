@@ -231,6 +231,13 @@ export const isCounter = (w: WavesSpec, n: number): boolean => !!w.counter?.[w.l
  * src/rules/frontFlank.ts), by its row as `isTogether`. */
 export const isFlank = (w: WavesSpec, n: number): boolean => !!w.flank?.[w.last === undefined ? waveRow(w, n, w.flank.length) : n];
 
+/** The stretches wave `n` (from 0) may join on a front, a bit a stretch (a mission's `stretches`, by its row as
+ * `isTogether`): every one when it names none. */
+export function sectorOf(w: WavesSpec, n: number): number {
+  const s = w.sectors?.[w.last === undefined ? waveRow(w, n, w.sectors.length) : n];
+  return s ? ((1 << (s[1] + 1)) - 1) & ~((1 << s[0]) - 1) : ~0;
+}
+
 /** The route wave `n` (the next to come when not given) drives: its entry's, or that route's detour once its bridge is
  * down or its dam breached (Battle.detoured); the index into Battle.routes. The rules send the wave on it
  * (src/rules/step.ts), and the wave sign and the entry's marks stand on it (the rules-must-show audit's row 18). */

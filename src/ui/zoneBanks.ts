@@ -19,15 +19,16 @@
  */
 import type { River } from '../area/area';
 import type { Bridge } from '../rules/frontRiver';
-import { pointOf, type FrontPlan } from '../rules/frontFrame';
+import { leftOf, pointOf, type FrontPlan } from '../rules/frontFrame';
 
 /** How far round the front's ground the banks are read, m (past any zone of a unit on it). */
 const MARGIN_M = 400;
 
 /** The square box the banks are read over for strip `f`'s ground `g` (its cells' frame, src/rules/frontGround.ts),
- * MARGIN_M round it. */
+ * MARGIN_M round it (a bent strip's corners and every bound between its stretches, where it bends). */
 export function banksBoxOf(f: FrontPlan, g: { d0: number; a0: number; cell: number; nd: number; na: number }): BankField['box'] {
   const d1 = g.d0 + g.nd * g.cell, a1 = g.a0 + g.na * g.cell, corners = [pointOf(f, g.d0, g.a0), pointOf(f, g.d0, a1), pointOf(f, d1, g.a0), pointOf(f, d1, a1)];
+  for (let k = 0; f.bend && k <= f.stretches; k++) corners.push(pointOf(f, g.d0, leftOf(f, k)), pointOf(f, d1, leftOf(f, k)));
   const x0 = Math.min(...corners.map(p => p.x)), x1 = Math.max(...corners.map(p => p.x)), y0 = Math.min(...corners.map(p => p.y)), y1 = Math.max(...corners.map(p => p.y));
   const size = Math.max(x1 - x0, y1 - y0) + 2 * MARGIN_M;
   return { x0: (x0 + x1) / 2 - size / 2, y0: (y0 + y1) / 2 - size / 2, size };

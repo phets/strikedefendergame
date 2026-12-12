@@ -30,12 +30,12 @@ import type { XY } from './pattern';
 import { placeAlong, routeOf, type Route } from './road';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
 import type { Balance } from './spec';
-import { isCounter, isFlank, isTogether, type Battle, type Vehicle } from './state';
+import { isCounter, isFlank, isTogether, sectorOf, type Battle, type Vehicle } from './state';
 import type { FrontState } from './front';
-import { depthOf, frameOf, isWaterAt, leftOf, pointOf, theirDepth, type Frame, type FrontSpec } from './frontFrame';
+import { bendAt, depthOf, frameOf, gapToPoint, isWaterAt, leftOf, pointOf, theirDepth, type Frame, type FrontSpec } from './frontFrame';
 import { joinLine } from './frontBound';
 import { keyOf, noise } from './frontGround';
-import { isBridgeAhead, isOnBank, topOf } from './frontRiver';
+import { isBridgeAhead, isOnBank, isRiverEdge, topOf } from './frontRiver';
 import { flankCorner, flankStretch } from './frontFlank';
 import { holdOf, isHolding, startOf } from './frontObjective';
 
@@ -62,7 +62,7 @@ function metreOf(f: FrontSpec, front: FrontState, k: number): number {
 /** Stretch `k`'s far edge as its run reads it (runOf), m: the strip's, or the river's near bank where that is the
  * front's edge; a holding stretch's hold line (src/rules/frontObjective.ts) where that comes first. */
 function edgeOf(f: FrontSpec, front: FrontState, k: number): number {
-  return Math.min(holdOf(f, k), f.edge === 'river' ? topOf(f, k, front.line) : frameOf(f).length - f.won);
+  return Math.min(holdOf(f, k), isRiverEdge(f, k) ? topOf(f, k, front.line) : frameOf(f).length - f.won);
 }
 
 /** The stretch an arriving group joins (G11): measured on each stretch's own run (runOf), ours the one furthest
@@ -72,18 +72,20 @@ function edgeOf(f: FrontSpec, front: FrontState, k: number): number {
  * water where its side's line stands, nor one of `skip` (a bit a stretch: those the other columns of its move have
  * chosen) while another is open (the lowest stretch when all are closed); nor, while another is open (`isAny` false:
  * those too), for the enemy one where our line already stands on the river's bank with no way on
- * (src/rules/frontRiver.ts isOnBank), and for ours one whose line already stands on its far edge or its bank. */
-export function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: readonly number[], near?: XY, skip = 0, isAny = true): number {
+ * (src/rules/frontRiver.ts isOnBank), and for ours one whose line already stands on its far edge or its bank. Never
+ * one outside `only` (a bit a stretch: an enemy column's sector, src/rules/state.ts sectorOf; its lowest when water
+ * closes them all). */
+export function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1, on: readonly number[], near?: XY, skip = 0, isAny = true, only = ~0): number {
   let best = -1, least = Infinity, most = 0;
   for (let k = 0; k < f.stretches; k++) {
     const depth = sign > 0 ? front.line[k]! : theirDepth(f, q, front, k, 0);
-    if (isWaterAt(f, k, depth) || (skip & (1 << k)) !== 0 || (isAny && isDone(f, front, k, sign))) continue;
-    const across = leftOf(f, k) + f.width / 2, far = near ? Math.hypot(f.from[0] + q.ux * depth + q.rx * across - near.x, f.from[1] + q.uy * depth + q.ry * across - near.y) : 0;
+    if ((only & (1 << k)) === 0 || isWaterAt(f, k, depth) || (skip & (1 << k)) !== 0 || (isAny && isDone(f, front, k, sign))) continue;
+    const across = leftOf(f, k) + f.width / 2, far = near ? gapToPoint(f, q, near.x, near.y, depth, across) : 0;
     const run = runOf(f, front, k), metre = metreOf(f, front, k);
     const d = best < 0 ? -Infinity : (run - most) * sign;
     if (d < -metre || (d <= metre && (on[k]! < on[best]! || (on[k] === on[best] && far < least - 1e-6)))) { best = k; least = far; most = run; }
   }
-  return best < 0 && (skip || isAny) ? weakest(f, q, front, sign, on, near, 0, isAny && !!skip) : Math.max(0, best);
+  return best < 0 && (skip || isAny) ? weakest(f, q, front, sign, on, near, 0, isAny && !!skip, only) : best >= 0 ? best : Math.max(0, 31 - Math.clz32(only & -only));
 }
 
 /** Whether an arriving group of side `sign` passes stretch `k` by while another is open (weakest): the enemy's, where
@@ -199,7 +201,7 @@ export function sendPlatoon(s: Battle, b: Balance, f: FrontSpec, front: FrontSta
  * `k`'s line `depth` m along the strip: within its reach of that way. A tank keeps to its road past such a place
  * (joinFront), so it leaves where a gap between the houses lets it through. */
 function isHouseBetween(b: Balance, f: FrontSpec, q: Frame, x: number, y: number, depth: number, k: number): boolean {
-  const across = leftOf(f, k) + f.width / 2, dx = f.from[0] + q.ux * depth + q.rx * across - x, dy = f.from[1] + q.uy * depth + q.ry * across - y, d2 = dx * dx + dy * dy || 1;
+  const across = leftOf(f, k) + f.width / 2, d = depth + bendAt(f, across), dx = f.from[0] + q.ux * d + q.rx * across - x, dy = f.from[1] + q.uy * d + q.ry * across - y, d2 = dx * dx + dy * dy || 1;
   for (const st of b.structures ?? []) {
     const t = Math.max(0, Math.min(1, ((st.x - x) * dx + (st.y - y) * dy) / d2));
     if (Math.hypot(x + dx * t - st.x, y + dy * t - st.y) < st.reach) return true;
@@ -239,24 +241,26 @@ const NEXT_M = 5;
  * of our platoons' tanks on ours. A tank leaves its road `join.leave` m short of its line, or, while a house stands in
  * its way there (isHouseBetween), as soon as none does, `join.leave` m past its line at the latest (one of ours, no
  * further than its stretch's hold line), and never over a
- * bridge its line has not crossed (it leaves at the bridge's end). `oursOn` and `theirsOn` are the step's counts of each side's running tanks on each
+ * bridge its line has not crossed (it leaves at the bridge's end); an enemy vehicle at its road's end leaves there. `oursOn` and `theirsOn` are the step's counts of each side's running tanks on each
  * stretch (src/rules/front.ts countTanks), raised by each tank that joins. */
 export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState, oursOn: number[], theirsOn: number[]): void {
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0 || v.at || v.wave < 0) continue;
-    const p = placeAlong(s.routes[v.route]!, v.along), depth = depthOf(f, q, p.x, p.y), key = `e${v.wave}`;
+    // (At its road's end it chooses and leaves however far it still is: a road that stops short of the line, at a cut
+    // border.)
+    const p = placeAlong(s.routes[v.route]!, v.along), depth = depthOf(f, q, p.x, p.y), key = `e${v.wave}`, isEnd = v.along >= s.routes[v.route]!.length - 1;
     if (isFlanking(s, f, front, v.wave)) { joinFlank(s, b, f, q, front, v, p, theirsOn); continue; }
     let k = front.joins[key];
     if (k === undefined) {
       const isSeeking = !!s.cfg.waves && isCounter(s.cfg.waves, v.wave), isAimed = isSeeking && findShoulder(f, q, front, oursOn);
-      const to = isAimed ? SHOULDER.at : weakest(f, q, front, -1, countChosen(s, front, theirsOn), isPincer(s, v.wave) ? p : undefined, takenBy(s, front, v.wave));
+      const to = isAimed ? SHOULDER.at : weakest(f, q, front, -1, countChosen(s, front, theirsOn), isPincer(s, v.wave) ? p : undefined, takenBy(s, front, v.wave), true, s.cfg.waves ? sectorOf(s.cfg.waves, v.wave) : ~0);
       // (A counter-attack column with no bulge to drive at yet keeps looking until it must leave its road.)
-      if (depth > theirDepth(f, q, front, to, 0) + (isSeeking && !isAimed ? f.join.leave : f.join.choose)) continue;
+      if (!isEnd && depth > theirDepth(f, q, front, to, 0) + (isSeeking && !isAimed ? f.join.leave : f.join.choose)) continue;
       k = front.joins[key] = to;
       if (isAimed) (front.counters ??= {})[key] = SHOULDER.bulge;
     }
     const line = theirDepth(f, q, front, k, 0), leave = leaveOf(f, front, v.id);
-    if ((depth > line + leave || (depth > line - leave && isHouseBetween(b, f, q, p.x, p.y, line, k))) && !isBridgeAhead(f, f.ground?.bridges, p, line, BRIDGE_M)) continue;
+    if (!isEnd && (depth > line + leave || (depth > line - leave && isHouseBetween(b, f, q, p.x, p.y, line, k))) && !isBridgeAhead(f, f.ground?.bridges, p, line, BRIDGE_M)) continue;
     Object.assign(v, { at: { x: p.x, y: p.y }, facing: p.heading, isMoving: true, reloadAt: s.time });
     joinLine(s, b, f, q, front, v, v.at!, k, false);
     theirsOn[k]!++;

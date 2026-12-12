@@ -1,8 +1,8 @@
 /**
  * The video game's tests: on a front mission the position is no place on the table (the owner, 2026-12-11), only the
  * loss counter: an enemy vehicle standing at it wears no hold (only the enemy's line tanks on a stretch pushed back
- * onto our edge do: src/rules/step.ts wearHolds, src/rules/front.ts frontInside). On geisa-hold's ground, where a
- * column kept to its road by houses could drive through our line to its road's end, the position.
+ * onto our edge do: src/rules/step.ts wearHolds, src/rules/front.ts frontInside). On geisa-hold's ground, a column
+ * kept on its road to its road's end, its position.
  *
  * @module
  */
@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import type { Balance } from '../src/rules/spec';
+import { positionsOf, type Balance } from '../src/rules/spec';
 import { roadGraph } from '../src/rules/roadGraph';
 import { startMission } from '../src/rules/mission';
 import { vehiclePlace } from '../src/rules/vehicles';
@@ -36,14 +36,14 @@ function started() {
 describe('a front mission’s position', () => {
   it('wears no hold for an enemy vehicle standing at it', () => {
     const { s, b, v } = started();
-    // (Driven to its road's end, the position, and kept on its road: it never joins the line.)
-    const route = s.routes[v.route]!;
+    // (Driven to its road's end, its position, and kept on its road: it never joins the line.)
+    const route = s.routes[v.route]!, pos = positionsOf(b)[route.to ?? 0]!;
     Object.assign(v, { along: route.length - 1, wave: -1 });
     const p = vehiclePlace(s, v);
-    expect(Math.hypot(p.x - b.position.x, p.y - b.position.y)).toBeLessThan(b.position.radius);
+    expect(Math.hypot(p.x - pos.x, p.y - pos.y)).toBeLessThan(pos.radius);
     runFor(s, b, 10);
     expect(v.hp).toBeGreaterThan(0);
-    expect(s.holds[0]).toBe(b.position.hold);
+    expect(s.holds).toEqual(positionsOf(b).map(q => q.hold));
     expect(s.inside).toBe(0);
   });
 

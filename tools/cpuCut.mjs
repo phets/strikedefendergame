@@ -45,7 +45,7 @@ function profileOf(profile, frames) {
     const call = node.get(id).callFrame;
     if (call.functionName === '(idle)') continue;
     sums.busy += us;
-    if (/rendererInternals\.ts/.test(call.url) && /_projectObject|named|gathered/.test(call.functionName)) sums.walk += us;
+    if (/rendererInternals\.ts/.test(call.url) && /project|named|gathered/.test(call.functionName)) sums.walk += us;
     const seen = new Set();
     for (let at = id; at !== undefined; at = parent.get(at)) {
       const c = node.get(at).callFrame;
