@@ -62,6 +62,7 @@ try {
     console.log(`cooldownFlapShots: ${name}`);
   };
   report.fleet = await fleet(FLEET);
+  await wait(1500);
   // (Nothing picked: every unit at rest in its cut-out.)
   await page.evaluate(() => window.__strike.pick(9));
   await wait(4000);
@@ -81,10 +82,13 @@ try {
     .composite(strip.map((b, k) => ({ input: b, left: 0, top: k * (H + 4) }))).png().toFile(join(out, 'state4-strip.png'));
   // Every unit type in the bays (each model with its pips: cooldown 60 % run, its charges spent), then all full.
   if (process.env.MODELS !== '0') {
-    for (const [name, set] of [['modelsA', ['viper', 'pig', 'buff']], ['modelsB', ['weasel', 'heavy', 'c130']]]) {
-      const all = await fleet(set), k0 = all.indexOf(set[0]);
-      report.fleet = all;
-      await wait(5000);
+    for (const [name, set] of [['modelsA', ['hog', 'light', 'cobra', 'viper', 'pig', 'buff']], ['modelsB', ['weasel', 'heavy', 'c130']]]) {
+      report.fleet = await fleet(set);
+      const k0 = 0;
+      await wait(1500);
+      // (The cards made again: the pick back on nothing.)
+      await page.evaluate(() => window.__strike.pick(9));
+      await wait(4000);
       const rows = set.map(() => [0, 'cooldown', 0.6]);
       await stage(rows, k0); await wait(1500); await shoot(`${name}-cool`);
       await stage(set.map(() => [null, 'ready', 1]), k0); await wait(1500); await shoot(`${name}-full`);
