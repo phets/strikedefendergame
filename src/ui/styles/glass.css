@@ -35,11 +35,7 @@
 :root[data-style="glass"] .hud .time, :root[data-style="glass"] .wave-strip :is(b, .to) { text-shadow: none; }
 :root[data-style="glass"] .wave-strip .acetate { box-shadow: none; }
 :root[data-style="glass"] .wave-strip svg { color: var(--glass-accent); }
-:root[data-style="glass"] .hud button:active, :root[data-style="glass"] .hud.paused .play, :root[data-style="glass"] .pause .cap:is(.on, :active, .holding) { transform: none; color: #0b0e12; }
-/* The pause panel: a thin white lever, hairline caps. */
-:root[data-style="glass"] .pause .knob { width: .9em; height: 5.4em; top: 2.4em; margin-left: -.45em; filter: none; }
-:root[data-style="glass"] .pause .slot { box-shadow: none; height: .3em; top: 5em; }
-:root[data-style="glass"] .pause .line + .line { box-shadow: inset 0 1px 0 var(--glass-line); }
+:root[data-style="glass"] .hud button:active, :root[data-style="glass"] .hud.paused .play { transform: none; color: #0b0e12; }
 
 /* ---- The screens between missions: no table, no paper, no metal: panes on a dark ground, flat on the screen. The
    screens' own plates are set on the element (src/ui/outer/outerScreens.ts), so they are put out with !important. ---- */
@@ -54,7 +50,6 @@
 }
 :root[data-style="glass"] .loop :is(.paper, .plate, .frame, .map, .cap, .tag, .board) { border: 1px solid var(--glass-line); border-radius: .15em; }
 :root[data-style="glass"] .loop :is(.map, .title, .funds, .tally, .next, .console, .board, .pay) { transform: none; filter: none; }
-:root[data-style="glass"] .loop .ctl { transform: translateX(-50%); }
 :root[data-style="glass"] .loop :is(.mission, .offer) { --tilt: 0deg !important; --tt: 0deg !important; }
 :root[data-style="glass"] .loop .title { border-width: 0 0 0 .3em; border-color: var(--glass-accent); background: none; padding-left: 1em; }
 :root[data-style="glass"] .loop .clip, :root[data-style="glass"] .loop .next .fold, :root[data-style="glass"] .loop .ring { display: none; }

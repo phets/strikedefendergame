@@ -1,21 +1,22 @@
 /**
- * The video game's tests: the pause panel (src/game/pauseMenu.ts, src/ui/pausePanel.ts).
+ * The video game's tests: the pause panel (src/game/pauseMenu.ts; its volume's scale: src/ui/board/boardLayout.ts).
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import { addressWith, pauseActionsOf } from '../src/game/pauseMenu';
 import { newClock } from '../src/rules/clock';
-import { stepAt, VOLUME_STEPS } from '../src/ui/pausePanel';
+import { pauseSlide, scaleOf, scaleValue, VOLUME_STEPS } from '../src/ui/board/boardLayout';
 
 // A video game's menu in play: what the pause panel's controls read and do, apart from the page.
 describe('the pause panel', () => {
-  it('snaps the sound’s lever to its eleven ticks, held to the slot’s ends', () => {
-    expect(stepAt(0, 320)).toBe(0);
-    expect(stepAt(170, 320)).toBe(5);
-    expect(stepAt(320, 320)).toBe(VOLUME_STEPS);
-    expect(stepAt(-40, 320)).toBe(0);
-    expect(stepAt(900, 320)).toBe(VOLUME_STEPS);
+  it('snaps the sound’s tick to its eleven steps, held to the line’s ends', () => {
+    const s = scaleOf(pauseSlide({ volumeStep: 5, isMuted: false }), 'volume')!, at = (share: number) => s.u0 + share * (s.u1 - s.u0);
+    expect(scaleValue(s, at(0))).toBe(0);
+    expect(scaleValue(s, at(170 / 320))).toBe(5);
+    expect(scaleValue(s, at(1))).toBe(VOLUME_STEPS);
+    expect(scaleValue(s, at(-0.2))).toBe(0);
+    expect(scaleValue(s, at(2))).toBe(VOLUME_STEPS);
   });
   it('changes one parameter of the address and keeps the others', () => {
     expect(addressWith('file:///game.html?mission=free&cash=5000', 'rung', '3')).toBe('file:///game.html?mission=free&cash=5000&rung=3');

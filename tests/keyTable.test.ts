@@ -9,13 +9,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import { audioKeys } from '../src/audio/audioKeys';
+import { graphicsKeys, pauseKeys } from '../src/ui/board/boardKeys';
 import { balanceKeys } from '../src/ui/balancePanel';
 import { panKeys } from '../src/ui/camera';
-import { graphicsKeys } from '../src/ui/graphicsPanel';
 import { createKeyRegistry, KEYMAP, type KeyListener, type KeyOwner } from '../src/ui/keymap';
 import { dragKeys } from '../src/ui/orderInput';
 import { chapterKeys } from '../src/ui/outer/chapterKeys';
-import { pauseKeys } from '../src/ui/pausePanel';
 import { shelfKeys, storeKeys } from '../src/ui/shelf/shelfKeys';
 import { watchKeys } from '../src/ui/stopwatchInput';
 import { styleKeys } from '../src/ui/style';

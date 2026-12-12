@@ -43,6 +43,8 @@ const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Dig
 
 /** Every listener of the page's keys, in the order a key is offered to them. */
 export const KEYMAP = [
+  { id: 'result', scopes: ['battle'], phase: 'first', codes: ['Enter', 'NumpadEnter', 'KeyM', 'KeyN'], shares: ['audio', 'pause'],
+    does: 'src/ui/board/boardKeys.ts: while the result is on the wall\'s screen, Enter plays the mission again, M goes back to the map, N plays the next mission (before M mutes)' },
   { id: 'audio', scopes: ['page'], phase: 'first', codes: [...DIGITS, 'KeyR', 'KeyM', 'Minus', 'Equal'], shares: ['shelf', 'table', 'chapter', 'pause'],
     does: 'src/audio/audio.ts: any key starts the sound; a digit latches as a card, R as a tile; M mutes, - and = step the volume' },
   { id: 'orderDrag', scopes: ['battle'], phase: 'first', codes: ['Escape'], shares: ['store', 'graphics', 'pause', 'watch'],
@@ -50,9 +52,9 @@ export const KEYMAP = [
   { id: 'store', scopes: ['battle'], phase: 'first', codes: ['Escape'], shares: ['graphics', 'pause', 'watch'],
     does: 'src/ui/shelf/storeUi.ts: Escape while the store is open closes it, and only that' },
   { id: 'graphics', scopes: ['table', 'battle'], phase: 'first', codes: ['KeyG', 'Escape', '*'], shares: ['pause', 'watch', 'table'],
-    does: 'src/ui/graphicsPanel.ts: G opens and closes the panel (not over the pause panel); while open every key is its own, Escape closes it' },
+    does: 'src/ui/board/boardKeys.ts: G opens and closes the graphics panel on the wall\'s screen (not over the pause panel); while open every key is its own, Escape closes it' },
   { id: 'pause', scopes: ['battle'], phase: 'first', codes: ['Escape', 'Space', 'KeyP', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Minus', 'Equal', '*'], shares: ['watch'],
-    does: 'src/ui/pausePanel.ts: Escape opens it; while open every key is its own: Escape, Space, P close it, the arrows move the focus, - and = the volume lever, Enter presses' },
+    does: 'src/ui/board/boardKeys.ts: Escape opens the pause panel on the wall\'s screen; while open every key is its own: Escape, Space, P close it, the arrows move the focus, - and = the volume, Enter presses' },
   { id: 'balance', scopes: ['page'], phase: 'last', codes: ['F2'],
     does: 'src/ui/balancePanel.ts: F2 shows and hides the balance table' },
   { id: 'style', scopes: ['page'], phase: 'last', codes: ['F4'],
@@ -66,7 +68,7 @@ export const KEYMAP = [
   { id: 'watch', scopes: ['battle'], phase: 'last', codes: ['KeyP', 'Space', 'BracketLeft', 'BracketRight', 'Escape'],
     does: 'src/ui/stopwatchInput.ts: P and Space press the crown, [ normal speed, ] fast; Escape sinks the menu pusher' },
   { id: 'chapter', scopes: ['chapter'], phase: 'last', codes: [...DIGITS],
-    does: 'src/ui/outer/outerScreens.ts: a digit plays that mission' },
+    does: 'src/ui/outer/outerScreens.ts: a digit plays that mission on the plain chapter screen' },
   { id: 'trialPause', scopes: ['trial'], phase: 'last', codes: ['KeyP'],
     does: 'src/dev/look/lookGame.ts: P pauses and resumes the trial' },
 ] as const satisfies readonly KeyRow[];
