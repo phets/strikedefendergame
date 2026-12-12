@@ -43,9 +43,12 @@ export function cursorRing(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY,
   // (On film: one disc of film under both, reaching the pen's half width past the arc (the rings cut none: their
   // cutouts joined left a hole in the middle and a wavy cut, held to the map).)
   const onFilm = FILM_INKS.has(k.rgb), uncut = { filmUncut: onFilm };
-  if (onFilm) layer.ground.disc(at, (RING_PX + 4) * mpp + PEN_M / 2, { rgb: k.rgb, alpha: 0, keep: true });
+  if (onFilm) layer.ground.disc(at, RING_PX * mpp + PEN_M / 2, { rgb: k.rgb, alpha: 0, keep: true });
   layer.ground.arc(at, RING_PX * mpp, 0, 1, { ...thrown(k.idle, 0.85, CURSOR_PX * 0.7), ...uncut });
-  if (ready > 0) layer.ground.arc(at, (RING_PX + 4) * mpp, 0, ready, { ...thrown(k.rgb, 1, CURSOR_PX), ...uncut });
+  // (The rearmed share inked over the pale ring on its own circle, from the ring's top as the screen sees it, clockwise:
+  // one ring filling, not a second one beside it (the art director's review of #658).)
+  const top = (spotOf(layer, v, at, RING_PX)?.turn ?? 0.25) - 0.25;
+  if (ready > 0) layer.ground.arc(at, RING_PX * mpp, top, top + ready, { ...thrown(k.rgb, 1, CURSOR_PX), ...uncut });
 }
 
 /** The cursor ring's felt-tip line, px. */

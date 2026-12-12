@@ -180,10 +180,11 @@ function burst(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): 
 }
 
 /** A strafe's chevrons (the black aim; the owner's picture 4, 2026-12-12), in metres on the map as everything on film:
- * each an open chevron (a band bent to a point, outlined), `half` its half width over the lane's half width, its point
- * `point` of its half width ahead of its wings, its band `band` of it deep; spaced evenly about `pitch` of its half
- * width apart, the first's wings on the lane's start and the last's point on its end. */
-const CHEVRON = { point: 0.8, band: 0.42, pitch: 1.6 } as const;
+ * each a hollow chevron (a band bent to a point, outlined with the one pen) as wide as the lane, its point `point` of
+ * its half width ahead of its wings, its band `band` of it deep; nested as in his picture, each one's point just inside
+ * the notch of the one ahead, an even gap between their bands (`pitch` of the half width apart, about: the row is
+ * stretched to fit), the first's wings on the lane's start and the last's point on its end, whole. */
+const CHEVRON = { point: 0.8, band: 0.55, pitch: 0.95 } as const;
 
 /** A strafe's lane as a row of open chevrons pointing the attack's way (`laid.heading`), spaced evenly from its start to
  * its end, the one pen; on one band of film round the lane (filmCarrier's own band: its cut the margin past the
