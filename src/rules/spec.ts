@@ -59,7 +59,7 @@ export interface AssetSpec { id: string; name: string; model?: string; weapon: W
   pass?: PassSpec; template?: string; price?: number; delay?: number }
 
 /** The wait between charges when an asset names none, s. */
-export const CHARGE_GAP_S = 1;
+const CHARGE_GAP_S = 1;
 
 /** The charges asset `a` holds when full. */
 export const chargesOf = (a: AssetSpec): number => a.charges ?? 1;

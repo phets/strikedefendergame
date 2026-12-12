@@ -15,7 +15,7 @@ import { chargeGapOf, chargesOf, type AssetSpec } from './spec';
 import type { Battle } from './state';
 
 /** The charges asset `a` has left now. */
-export const chargesLeft = (s: Battle, a: AssetSpec): number => s.rounds[a.id]?.[a.weapon.id] ?? 0;
+const chargesLeft = (s: Battle, a: AssetSpec): number => s.rounds[a.id]?.[a.weapon.id] ?? 0;
 
 /** Spends `n` of asset `a`'s charges now and sets when it is next ready: after its charge gap while charges are left,
  * else after its whole cooldown (which refills them). */
@@ -27,7 +27,7 @@ export function spendCharges(s: Battle, a: AssetSpec, n: number): void {
 
 /** Where a unit's charges are: `ready` (a charge can go now), `gap` (charges left, the gap after the last running),
  * `cooldown` (none left, the cooldown running), `down` (shot down). */
-export type CooldownPhase = 'ready' | 'gap' | 'cooldown' | 'down';
+type CooldownPhase = 'ready' | 'gap' | 'cooldown' | 'down';
 
 /** A unit's charges and cooldown as the shelf and the panels read them (Snapshot `cooldowns`): its asset id, its phase,
  * its charges left and when full, the share of the charge gap done (1 outside a gap), the share of the cooldown done
