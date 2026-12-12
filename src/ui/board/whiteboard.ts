@@ -25,11 +25,11 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, cameraPosition, cos, dot, float, floor, fract, hash, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, cameraPosition, clamp, cos, dot, float, floor, fract, hash, ivec2, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
 import { GEL, sheetPicture } from '../../render/marks/projector';
 import { hatchFelt, SLIDE_ABERRATION } from '../table/projector';
 import { ASPECT, FIGURE, hitAt, scaleBox, widthOf, type Box, type Slide } from './boardLayout';
-import { isFaceReady, newBoardSlide, paintBoardSlide, warmSteps } from './boardArt';
+import { isFaceReady, newBoardSlide, paintBoardSlide, SLIDE_SIZE, warmSteps } from './boardArt';
 import { boardOfSlide, boardPose, KEYSTONE, PICTURE, slideOfBoard, type BoardPose, type NdcBox } from './boardPose';
 
 /** The board, m: its face's width and height (4 by 3, the slide's), and how far under it its shadow lies. */
@@ -69,8 +69,17 @@ interface BoardInput { press(id: string, u: number): void; drag(id: string, u: n
 /** The board: shows a slide (`kind` names the panel; another kind's slide is pulled off first), redraws the one on, is
  * taken away; its hover; its motion; and whether it is up and whose slide it carries. */
 export interface Whiteboard {
-  show(kind: string, slide: Slide, input: BoardInput): void;
-  redraw(slide: Slide): void;
+  /** Slide `slide` on the screen for panel `kind`, its presses to `input`; or a picture painted already (`picture`: a
+   * slide's canvas, the opening's logo and title), taking no presses. */
+  show(kind: string, slide: Slide | BoardPicture, input?: BoardInput): void;
+  redraw(slide: Slide | BoardPicture): void;
+  /** The motion driven from outside (the opening's clock): how far the screen is up (0 to 1, before its ease), the
+   * slide's push (0 off, 1 on) and its turn, rad; null: the board's own motion again. */
+  drive(d: { shown: number; push: number; turn: number } | null): void;
+  /** The title's 1985 on the slide on (the opening): its outline's ink (R), its fill's ink (G) and each point's order (A:
+   * 0 none, else 1 + order x 254), SLIDE_SIZE; null: none. How far the outline is traced and the fill shown (0 to 1). */
+  year(codes: Uint8Array | null): void;
+  fill(fill: number, trace: number): void;
   hide(kind?: string): void;
   hover(id: string | null): void;
   readonly hovered: string | null;
@@ -95,9 +104,14 @@ export interface Whiteboard {
 }
 
 /** How the board is laid: fixed to the camera (`attach`: the table room's, whose camera moves; else laid in an overlay
- * scene whose camera stands at its origin), and the page layer its presses' layer is put before (`before`: the
- * stopwatch's, whose presses stay its own). */
-export interface BoardMount { attach?: boolean; before?: Element | null }
+ * scene whose camera stands at its origin), the page layer its presses' layer is put before (`before`: the
+ * stopwatch's, whose presses stay its own), whether the screen fills the view (`fill`: no stopwatch beside it, the
+ * table room's), whether it carries the title's 1985 (`withYear`: the opening's, a texture of its own), and whether it
+ * is the battle's, the result's screen (`forResult`, by default; the table room's is not). */
+export interface BoardMount { attach?: boolean; before?: Element | null; fill?: boolean; withYear?: boolean; forResult?: boolean }
+
+/** A slide painted already: its picture (SLIDE_SIZE, the light let through), drawn as it is. */
+interface BoardPicture { picture: HTMLCanvasElement }
 
 /** The board on `overlay` (the view's overlay, or the table room's scene and camera), its presses taken in `host`. */
 export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }, host: HTMLElement, mount: BoardMount = {}): Whiteboard {
@@ -109,6 +123,13 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   // far its hatching is laid, the lamp's way (the board's face, in the overlay's frame).
   const shiftU = uniform(0), pushU = uniform(0), turnU = uniform(0), hoverBox = uniform(new THREE.Vector4(-1, -1, -1, -1)), laidU = uniform(0);
   const lampU = uniform(new THREE.Vector3(0, 0, 1));
+  // The title's 1985 (the opening's): its outline's and fill's ink and their order, a texture of its own (the table
+  // room's board only; elsewhere a texel), its trace and fill moved by uniforms: no slide is painted as it fills.
+  const yearSize = mount.withYear ? SLIDE_SIZE : { w: 1, h: 1 }, yearData = new Uint8Array(yearSize.w * yearSize.h * 4).fill(255);
+  for (let k = 3; k < yearData.length; k += 4) yearData[k] = 0;
+  const yearTex = new THREE.DataTexture(yearData, yearSize.w, yearSize.h, THREE.RGBAFormat);
+  yearTex.magFilter = THREE.LinearFilter; yearTex.minFilter = THREE.LinearFilter; yearTex.generateMipmaps = false; yearTex.needsUpdate = true;
+  const yearOnU = uniform(0), fillU = uniform(0), traceU = uniform(0);
   // The stage glass's dust in the light: the acetate's own picture the battle's marks are thrown through
   // (src/render/marks/projector.ts sheetPicture, painted at the battle's set-up), its specks half as deep as there.
   // (Painting a picture of its own in idle time took a 17 ms frame.)
@@ -157,7 +178,11 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     const laidTo = su.x.sub(hoverBox.x).div(max(hoverBox.z.sub(hoverBox.x), 1e-4));
     const strokes = stroke.mul(pressure).mul(step(laidTo, laidU)).min(1);
     const share = inBox.mul(onSheet).mul(strokes.mul(0.82).add(min(laidU.mul(3), 1).mul(0.32)));
-    const through = mix(vec3(1, 1, 1), ink, onSheet).mul(mix(vec3(1, 1, 1), vec3(...GEL.ours), share));
+    // (The title's 1985: its outline as far as traced, its fill as far as shown, each point by its order.)
+    const yr = texture(yearTex, su), code = textureLoad(yearTex, ivec2(clamp(su.mul(vec2(yearSize.w, yearSize.h)), vec2(0, 0), vec2(yearSize.w - 1, yearSize.h - 1)))).a.mul(255).add(0.5).floor();
+    const order = code.sub(1).div(254), isCoded = step(0.5, code).mul(yearOnU).mul(onSheet);
+    const year = mix(float(1), yr.r, isCoded.mul(step(order, traceU))).mul(mix(float(1), yr.g, isCoded.mul(step(order, fillU))));
+    const through = mix(vec3(1, 1, 1), ink, onSheet).mul(year).mul(mix(vec3(1, 1, 1), vec3(...GEL.ours), share));
     const white = vec3(0.9, 0.905, 0.91);
     faceMat.colorNode = lit(white.mul(through), 0.06, 30, px, py);
   }
@@ -234,7 +259,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
    * hatching, the drag, the last frame's time. */
   const st = {
     kind: null as string | null, slide: null as Slide | null, boxes: new Map<string, Box>(), input: null as BoardInput | null,
-    next: null as { kind: string; slide: Slide; input: BoardInput } | null,
+    next: null as { kind: string; slide: Slide | BoardPicture; input: BoardInput | null } | null, drive: null as { shown: number; push: number; turn: number } | null,
     shown: 0, toShown: 0, push: 0, toPush: 0, hovered: null as string | null, laid: 0, drag: null as string | null, last: performance.now(), pace: 1, warmFrames: 3, pose: null as BoardPose | null,
   };
   let disposed = false;
@@ -290,8 +315,14 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   catcher.addEventListener('pointercancel', release);
   catcher.addEventListener('contextmenu', e => e.preventDefault());
 
-  /** Paints `slide` onto the sheet and sends it. */
-  const paint = (slide: Slide) => {
+  /** Paints `slide` onto the sheet (or lays a picture painted already) and sends it. */
+  const paint = (slide: Slide | BoardPicture) => {
+    if ('picture' in slide) {
+      const g = canvas.getContext('2d')!;
+      g.globalCompositeOperation = 'copy'; g.drawImage(slide.picture, 0, 0, canvas.width, canvas.height); g.globalCompositeOperation = 'source-over';
+      st.slide = { items: [], controls: [] }; st.boxes = new Map(); tex.needsUpdate = true; hover(null);
+      return;
+    }
     const p = paintBoardSlide(canvas, slide);
     st.slide = slide; st.boxes = p.boxes; tex.needsUpdate = true;
     // (The hatched box follows a word that moved or was ringed, its hatching kept as laid: the graphics' live numbers
@@ -330,8 +361,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       return { x: ((hit.x + 1) / 2) * innerWidth, y: ((1 - hit.y) / 2) * innerHeight };
     },
     show(kind, slide, input) {
-      if (st.kind === kind && st.toShown > 0 && !st.next) { st.input = input; this.redraw(slide); return; }
-      st.next = { kind, slide, input }; st.toShown = 1; st.toPush = 0;
+      if (st.kind === kind && st.toShown > 0 && !st.next) { st.input = input ?? null; this.redraw(slide); return; }
+      st.next = { kind, slide, input: input ?? null }; st.toShown = 1; st.toPush = 0;
       st.drag = null; hover(null);
     },
     redraw(slide) { if (st.next) st.next.slide = slide; else paint(slide); },
@@ -340,6 +371,12 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       st.next = null; st.toPush = 0; st.toShown = 0; st.drag = null; hover(null);
     },
     hover,
+    drive(d) { st.drive = d; },
+    year(codes) {
+      yearOnU.value = codes ? 1 : 0;
+      if (codes && mount.withYear && codes.length === yearData.length) { yearData.set(codes); yearTex.needsUpdate = true; }
+    },
+    fill(fill, trace) { fillU.value = fill; traceU.value = trace; },
     tick() {
       const now = performance.now(), dt = Math.min(0.1, (now - st.last) / 1000) * st.pace;
       st.last = now;
@@ -348,16 +385,18 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
         st.kind = st.next.kind; st.input = st.next.input; paint(st.next.slide); st.next = null; st.toPush = 1;
       }
       const boardStep = dt / MOTION.boardS, pushStep = dt / MOTION.pushS;
-      if (st.toShown > st.shown) st.shown = Math.min(1, st.shown + boardStep);
+      // (Driven from outside: the opening's clock sets the screen's rise and the slide's push and turn.)
+      if (st.drive) { st.shown = st.drive.shown; st.push = st.drive.push; }
+      else if (st.toShown > st.shown) st.shown = Math.min(1, st.shown + boardStep);
       else if (st.toShown < st.shown && st.push <= 0.35) st.shown = Math.max(0, st.shown - boardStep * 1.3);
       const wantPush = st.next ? 0 : st.toPush && st.shown >= MOTION.pushAfter ? 1 : 0;
-      if (wantPush > st.push) st.push = Math.min(1, st.push + pushStep);
+      if (st.drive) { /* (driven) */ } else if (wantPush > st.push) st.push = Math.min(1, st.push + pushStep);
       else if (wantPush < st.push) st.push = Math.max(0, st.push - pushStep * 1.4);
       if (st.hovered && st.laid < 1) st.laid = Math.min(1, st.laid + dt / MOTION.hatchS);
       // (Its first frames, the battle's first (the HUD's prepaint, the clock held): the board drawn once off the screen's
       // right edge and the blank slide sent, so its pipelines and the slide's mips are built then, not at the first
       // Escape: that took a 110 ms frame.)
-      if (st.warmFrames > 0 && st.shown <= 0) {
+      if (st.warmFrames > 0 && st.shown <= 0 && !st.drive) {
         if (st.warmFrames === 3) tex.needsUpdate = true;
         st.warmFrames--;
         group.visible = st.warmFrames > 0;
@@ -376,7 +415,9 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       const cam = overlay.camera;
       lens.fov = cam.fov; lens.aspect = cam.aspect;
       const watchW = (0.3 * innerHeight) / Math.max(1, innerWidth) * 2;
-      fitBox.x0 = -0.9; fitBox.x1 = 0.95 - watchW; fitBox.y0 = -0.56; fitBox.y1 = 0.86;
+      // (Filling the view where there is no watch beside it: the table room's.)
+      if (mount.fill) { fitBox.x0 = -0.95; fitBox.x1 = 0.95; fitBox.y0 = -0.86; fitBox.y1 = 0.94; }
+      else { fitBox.x0 = -0.9; fitBox.x1 = 0.95 - watchW; fitBox.y0 = -0.56; fitBox.y1 = 0.86; }
       const pose = boardPose(lens, OUTER.w, OUTER.h, fitBox);
       st.pose = pose;
       // (The camera rising from the table to the wall behind it: the wall and its screen come down into the view from
@@ -387,7 +428,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       group.rotation.set(0, 0, 0);
       group.scale.setScalar(pose.scale);
       shiftU.value = 0;
-      pushU.value = inOut(st.push); turnU.value = (1 - st.push) * 0.05;
+      pushU.value = st.drive ? st.push : inOut(st.push); turnU.value = st.drive ? st.drive.turn : (1 - st.push) * 0.05;
       laidU.value = st.laid;
       // The presses taken over the whole view while the wall is up (none reaches the map behind it), its hooks placed.
       catcher.style.display = st.shown >= 1 ? '' : 'none';
@@ -398,7 +439,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       group.removeFromParent();
       for (const m of meshes) m.geometry.dispose();
       for (const m of [faceMat, shadow, wallMat, darkMat]) m.dispose();
-      tex.dispose();
+      tex.dispose(); yearTex.dispose();
       catcher.remove();
     },
   };

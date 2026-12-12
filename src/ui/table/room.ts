@@ -21,7 +21,8 @@ import { createProjector, type Frame, type Projector, type SlideKind } from './p
 import { createTableMotes } from './tableMotes';
 import { loadZarges, type ZargesCase } from './zarges';
 import { ZARGES, zargesLayout, type ZargesLayout } from './zargesLayout';
-import { paintLogoSlide, paintNameSlide, paintYearSlide, slideBytes, stencilFaceIn } from './slideArt';
+import { stencilFaceIn } from './slideArt';
+import { paintWallTitle, type WallTitle } from './wallSlides';
 import { waitNextFrame } from './relief';
 import type { OpeningState } from './openingTimeline';
 import sairaStencil from '../fonts/saira-stencil.woff2?url';
@@ -56,11 +57,8 @@ function framesOf(L: ZargesLayout): { title: Frame; chooser: Frame } {
   };
 }
 
-/** The year on the shut case's lid: its middle's z (a share of the case's depth from its middle, toward the viewer),
- * its width (a share of the case's). */
-const YEAR = { z: 0.17, w: 0.3 } as const;
-/** The game's title, on the shut case in the opening (the owner, 2026-12-12: "the lid reads point alpha when the game
- * starts"), above 1985: the year's slide's. */
+/** The game's title, over 1985 on the opening's slide on the wall's screen (the owner, 2026-12-12: "Open on the wall";
+ * the case's lid reads nothing projected any more). */
 const GAME_TITLE = 'POINT ALPHA';
 
 /** The room, built: its scene, and what the screen moves and reads. */
@@ -78,12 +76,9 @@ export interface Room {
   unplace(): TableScene | null;
   /** Shows the opening's state `s` (OPENED: the chooser), the mission slide pushed `missions` of the way on (0 to 1). */
   stand(s: OpeningState, missions: number): void;
-  /** Chapter name `name`'s slide painted and sent (its layer: a still moment), unless it is the one painted. */
-  nameSlide(name: string): void;
-  /** The name's slide painted last (null: none). */
-  readonly nameOn: string | null;
-  /** The name's slide on the stage `push` of the way (0 off), turned `turn` rad (a map's switch: after `stand`). */
-  showName(push: number, turn: number): void;
+  /** The opening's pictures for the screen on the wall behind the table (wallSlides.ts: FEZ GAMES, the game's title
+   * over 1985): the case's lid carries no projected name or year any more (the owner, 2026-12-12). */
+  readonly wall: WallTitle;
 }
 
 /** The room built: the table, the light and the case; the opening's slides painted (the year's behind the first
@@ -109,48 +104,31 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   scene.add(zarges.group);
   await stencilFaceIn(sairaStencil);
   await waitNextFrame();
-  // (The logo about 40 % of the light's width, as the approved mock-up.)
-  const logo = slideBytes(paintLogoSlide([0.5, 0.5], 0.78), true);
-  projector.slideShown('logo', logo);
+  // (The opening's slides for the wall's screen, painted behind the olive screen.)
+  const wall = paintWallTitle(GAME_TITLE);
   await waitNextFrame();
-  // (The year's place on the slide: where the shut lid's middle line lands in the opening's light; the case's name's:
-  // where the lid's stencil area lands, POINT ALPHA's size as the spray had it, across 0.88 of the area.)
-  const lidTop = TABLE.top + ZARGES.baseH + ZARGES.lidH, [yu, yv] = projector.uvOf(0, lidTop, L.baseZ + ZARGES.d * YEAR.z, frames.title);
-  const [au] = projector.uvOf(-ZARGES.w * YEAR.w / 2, lidTop, L.baseZ, frames.title), [bu] = projector.uvOf(ZARGES.w * YEAR.w / 2, lidTop, L.baseZ, frames.title);
-  const A = zarges.nameArea;
-  projector.lettersAbove(Math.min(lidTop, A.y));
-  const [nu, nv] = projector.uvOf(A.x, lidTop, A.z, frames.title);
-  const [n0] = projector.uvOf(A.x - A.w * 0.44, lidTop, A.z, frames.title), [n1] = projector.uvOf(A.x + A.w * 0.44, lidTop, A.z, frames.title);
-  const name = { at: [nu, nv] as const, width: n1 - n0 };
-  const year = slideBytes(paintYearSlide([yu, yv], bu - au, { text: GAME_TITLE, ...name }), false);
-  // (The year's layer written now, sent with the room's textures behind the olive screen; the logo's back on.)
-  projector.slideShown('year', year); projector.slideShown('logo', logo);
-  return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, logo, year, nameOf: text => slideBytes(paintNameSlide({ text, ...name }), false) });
+  return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, wall });
 }
 
 /** What the room's moves work on. */
-interface Parts { lamp: THREE.SpotLight; fill: THREE.HemisphereLight; projector: Projector; motes: ReturnType<typeof createTableMotes>; zarges: ZargesCase; L: ZargesLayout; frames: { title: Frame; chooser: Frame }; logo: Uint8Array; year: Uint8Array; nameOf: (name: string) => Uint8Array }
+interface Parts { lamp: THREE.SpotLight; fill: THREE.HemisphereLight; projector: Projector; motes: ReturnType<typeof createTableMotes>; zarges: ZargesCase; L: ZargesLayout; frames: { title: Frame; chooser: Frame }; wall: WallTitle }
 
 /** A frame `u` of the way from `a` to `b`. */
 const frameBetween = (a: Frame, b: Frame, u: number): Frame => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, hx: a.hx + (b.hx - a.hx) * u, hz: a.hz + (b.hz - a.hz) * u, lz: (a.lz ?? a.z) + ((b.lz ?? b.z) - (a.lz ?? a.z)) * u });
 
 /** The room's moves over `scene` and its parts `p`. */
 function roomOf(scene: THREE.Scene, p: Parts): Room {
-  let on: SlideKind = 'logo', table: TableScene | null = null, zoom = -1, missionBytes: Uint8Array | null = null;
-  /** The chapter name's slide (a map's switch) and its name (null: none painted). */
-  let nameBytes: Uint8Array | null = null, nameOn: string | null = null;
-  /** Whether the logo slide has been on: once it is off again, the year's is put on the stage. */
-  let hasLogoShown = false;
+  let on: SlideKind = 'none', table: TableScene | null = null, zoom = -1, missionBytes: Uint8Array | null = null;
   /** Slide `kind` put on the stage (its picture written and taken up once). */
   const put = (kind: SlideKind) => {
     if (kind === on) return;
     if (kind === 'missions' && !missionBytes && table?.slide) missionBytes = table.slide.bytes;
-    const picture = kind === 'logo' ? p.logo : kind === 'year' ? p.year : kind === 'missions' ? missionBytes : kind === 'name' ? nameBytes : null;
+    const picture = kind === 'missions' ? missionBytes : null;
     on = picture || kind === 'none' ? kind : 'none';
     p.projector.slideShown(on, picture ?? undefined);
   };
   return {
-    scene, lights: [p.lamp, p.fill], projector: p.projector, zarges: p.zarges, layout: p.L, frames: p.frames,
+    scene, lights: [p.lamp, p.fill], projector: p.projector, zarges: p.zarges, layout: p.L, frames: p.frames, wall: p.wall,
     place(t) {
       table = t; missionBytes = t.slide?.bytes ?? null;
       p.zarges.lidInner.add(t.lidPart); p.zarges.baseInner.add(t.basePart);
@@ -166,17 +144,6 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
       if (on === 'missions') put('none');
       return t;
     },
-    nameSlide(name) {
-      if (name === nameOn) return;
-      // (Painted and its layer sent at once (the slide off the stage: a still moment); the stage's kind kept.)
-      nameBytes = p.nameOf(name); nameOn = name;
-      p.projector.slideShown('name', nameBytes); p.projector.slideShown(on);
-    },
-    get nameOn() { return nameOn; },
-    showName(push, turn) {
-      if (push <= 0 || !nameBytes) return;
-      put('name'); p.projector.push(push, turn);
-    },
     stand(s, missions) {
       p.zarges.drop(s.caseUp, s.caseRock);
       p.zarges.latches(s.latches);
@@ -187,11 +154,8 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
         const f = frameBetween(p.frames.title, p.frames.chooser, s.camera);
         p.projector.frame(f); p.motes.frame(f);
       }
-      p.projector.fill(s.fill, s.trace);
-      if (s.logo > 0) hasLogoShown = true;
-      if (s.logo > 0 || (!hasLogoShown && !Number.isFinite(s.caseUp))) { put('logo'); p.projector.push(s.logo, s.logoTurn); }
-      else if (s.year > 0 || (s.lid <= 0 && s.latches < 1)) { put('year'); p.projector.push(s.year, s.yearTurn); }
-      else if (missions > 0 && table?.slide) { put('missions'); p.projector.push(missions, 0); }
+      // (The opening's logo and title are on the wall's screen now: the case's light carries only the mission slide.)
+      if (missions > 0 && table?.slide) { put('missions'); p.projector.push(missions, 0); }
       else { put('none'); p.projector.push(0, 0); }
     },
   };

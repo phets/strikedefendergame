@@ -225,3 +225,29 @@ export function graphicsSlide(g: GraphicsSlideModel): Slide {
   items.push({ kind: 'rule', u0: 0.675, v0: 0.21, u1: 0.675, v1: 0.93, ink: 'black' });
   return { items, controls };
 }
+
+/** A chapter as the map menu lists it: its id, its name, its year (none: none given), whether it is open to play, and
+ * whether its map is the one in the case now. */
+interface MapLine { id: string; name: string; year: number | null; isOpen: boolean; isHere: boolean }
+
+/** A chapter's word's id on the map menu. */
+export const mapWordOf = (id: string): string => `map:${id}`;
+
+/** The map menu's slide (the owner, 2026-12-12: "Map choice will be controlled from a menu on the wall"): each chapter
+ * in order of play a typed word to click, its year beside it; the map in the case (or the one `chosen`, loading)
+ * ringed; a chapter not yet open typed but struck through, taking no press. The one in the case last in the keys'
+ * order (its word closes the menu). */
+export function mapsSlide(lines: readonly MapLine[], chosen: string | null = null): Slide {
+  const items: Item[] = [], controls: string[] = [], step = Math.min(0.14, 0.7 / Math.max(1, lines.length)), first = 0.5 - ((lines.length - 1) * step) / 2;
+  lines.forEach((l, k) => {
+    const v = first + k * step, size = 0.085, ring = chosen ? l.id === chosen : l.isHere;
+    if (l.isOpen) { items.push({ kind: 'word', id: mapWordOf(l.id), text: l.name.toUpperCase(), u: 0.22, v, size, ink: 'black', align: 'left', ring }); controls.push(mapWordOf(l.id)); }
+    else {
+      items.push({ kind: 'text', text: l.name.toUpperCase(), u: 0.22, v, size, ink: 'black', align: 'left' });
+      items.push({ kind: 'rule', u0: 0.2, v0: v + 0.012, u1: 0.24 + widthOf(l.name, size), v1: v - 0.008, ink: 'black' });
+    }
+    if (l.year !== null) items.push({ kind: 'text', text: `${l.year}`, u: 0.8, v, size: 0.07, ink: 'black', align: 'right' });
+  });
+  const here = lines.find(l => l.isHere && l.isOpen);
+  return { items, controls: here ? [...controls.filter(c => c !== mapWordOf(here.id)), mapWordOf(here.id)] : controls };
+}

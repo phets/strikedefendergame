@@ -11,19 +11,21 @@
  * tracks' links running as it drives (trackScroll.ts).
  *
  * Each model's level is walked as a tree of nodes (the models share the tank's format: hull > turret > gun or launcher,
- * the tracks and wheels the hull's); one instanced mesh per mesh node and level, so a wave of any size is a few draw
- * calls per type (and as many again for the silhouettes through cover).
+ * the tracks and wheels the hull's); a level's mesh nodes merged into one instanced mesh, each vertex knowing its node,
+ * whose matrix this vehicle the vertex shader reads from one buffer of every level's node matrices (NODE_MATRICES): so
+ * a wave of any size is one draw per type and level (and one more for its silhouettes through cover). A draw a mesh
+ * node and level was some 50 draws on EAST QUARTER's plateau, each its 18 µs of the renderer's work on the 3070.
  *
  * @module
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, cameraFar, cameraNear, float, normalMap, normalView, positionView, positionViewDirection, step, texture, uv, viewZToPerspectiveDepth } from 'three/tsl';
+import { attribute, cameraFar, cameraNear, float, Fn, instanceIndex, int, normalLocal, normalMap, normalView, positionLocal, positionView, positionViewDirection, select, step, storage, texture, uniform, uv, vec2, viewZToPerspectiveDepth } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createGltfLoader } from '../core/ktx2';
 import type { UnitPose } from '../view';
 import { linkLength, scrolledUv, createTrackRuns } from './trackScroll';
 import { uploadUsed } from '../uploadUsed';
-import { sharedGeometry } from '../disposeScene';
 import type { HeightFn, MetresPerPx } from '../types';
 import { NOT_VEHICLES, VEHICLE_MODEL_OF } from './modelIds';
 
@@ -109,87 +111,85 @@ export function wreckMotion(w: THREE.Matrix4, motion: 'turret' | 'raise', id: st
 }
 
 /** A node of a level's tree: its parent (an index into the list, −1 the level), its rest matrix, how it moves; and, a
- * mesh node, its meshes (the vehicle and its silhouette through cover). */
-type TreeNode = { parent: number; rest: THREE.Matrix4; motion: ReturnType<typeof motionOf>; inst?: THREE.InstancedMesh; ghost?: THREE.InstancedMesh };
-/** A level of a model: its nodes (parents first) and their matrices this vehicle, its vehicles' highlights and states
- * (aState: the left and right tracks' runs, in links, and the damage, 0 whole to 1 knocked out), the length of track one link covers, and how many vehicles it draws this frame. */
-type Level = { nodes: TreeNode[]; world: THREE.Matrix4[]; hi: THREE.InstancedBufferAttribute; state: THREE.InstancedBufferAttribute; link: number; n: number };
-/** A model: its levels, its real length (m), its tracks' distance from its middle (m, for a turn's runs). */
-type Model = { levels: Level[]; real: number; gauge: number; panel?: THREE.Vector3 };
+ * mesh node, its place among the level's mesh nodes (its matrix's in the level's run of NODE_MATRICES). */
+type TreeNode = { parent: number; rest: THREE.Matrix4; motion: ReturnType<typeof motionOf>; mesh: number };
+/** A level of a model: its nodes (parents first) and their matrices this vehicle, its mesh nodes merged (`geometry`,
+ * each vertex's node and track side in aNode), its vehicles' highlights and states (aState: the left and right tracks'
+ * runs, in links, and the damage, 0 whole to 1 knocked out), the length of track one link covers, how many vehicles it
+ * draws this frame, its run's start in NODE_MATRICES, and its meshes (the vehicles and their silhouettes through cover). */
+type Level = { nodes: TreeNode[]; world: THREE.Matrix4[]; geometry: THREE.BufferGeometry; meshes: number; source: THREE.Material; hi: THREE.InstancedBufferAttribute; state: THREE.InstancedBufferAttribute; link: number; n: number; base: number; inst?: THREE.InstancedMesh; ghost?: THREE.InstancedMesh };
+/** A model: its levels, its real length (m), its tracks' distance from its middle (m, for a turn's runs), its damage mask. */
+type Model = { levels: Level[]; real: number; gauge: number; panel?: THREE.Vector3; mask: THREE.Texture | null };
 
-/** A level's tree of nodes, its mesh nodes added to `scene`; `shared` the materials made so far (one per source material
- * and track side, and one silhouette for all: each material is a pipeline to compile before the first frame). */
-function levelOf(scene: THREE.Scene, level: THREE.Object3D, shared: Map<string, THREE.Material>, mask: THREE.Texture | null = null): Level {
+/** A level's tree of nodes, its mesh nodes merged into one geometry: each vertex in its own node's frame, its node's
+ * place (aNode.x) and its track's side (aNode.y: 1 left, 2 right, 0 none). */
+function levelOf(level: THREE.Object3D): Level {
   const dynamic = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(MAX_UNITS * size), size).setUsage(THREE.DynamicDrawUsage);
-  const hi = dynamic(4), state = dynamic(3), nodes: TreeNode[] = [], index = new Map<THREE.Object3D, number>();
-  let link = 1;
+  const nodes: TreeNode[] = [], index = new Map<THREE.Object3D, number>(), parts: THREE.BufferGeometry[] = [];
+  let link = 1, source: THREE.Material | null = null;
   level.traverse(o => {
     if (o === level) return;
-    const node: TreeNode = { parent: index.get(o.parent!) ?? -1, rest: o.matrix.clone(), motion: motionOf(o.name) };
+    const m = o as THREE.Mesh, node: TreeNode = { parent: index.get(o.parent!) ?? -1, rest: o.matrix.clone(), motion: motionOf(o.name), mesh: m.isMesh ? parts.length : -1 };
     index.set(o, nodes.length);
     nodes.push(node);
-    const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    const base = o.name.replace(/_[0-9]+$/, ''), side = base === 'tracks_L' ? 'x' : base === 'tracks_R' ? 'y' : undefined;
-    const geometry = m.geometry.clone();
-    geometry.setAttribute('aHighlight', hi);
-    geometry.setAttribute('aState', state);
-    if (side) link = linkLength(geometry);
-    const src = m.material as THREE.MeshStandardMaterial, key = `${src.uuid}:${side ?? ''}`;
-    if (!shared.has(key)) shared.set(key, rimmed(src, side, mask));
-    if (!shared.has('through')) shared.set('through', throughCover());
-    // (Each on a geometry of its own: freed with it, its instances go too, ../disposeScene.ts sharedGeometry.)
-    const inst = new THREE.InstancedMesh(sharedGeometry(geometry), shared.get(key)!, MAX_UNITS);
-    inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_UNITS * 3).fill(1), 3);
-    inst.castShadow = inst.receiveShadow = true;
-    // Its silhouette through what covers it: the same instances, drawn only where something nearer hides them.
-    const ghost = new THREE.InstancedMesh(sharedGeometry(geometry), shared.get('through')!, MAX_UNITS);
-    ghost.instanceMatrix = inst.instanceMatrix;
-    ghost.renderOrder = 10;
-    for (const x of [inst, ghost]) { x.frustumCulled = false; x.count = 0; }
-    scene.add(inst, ghost);
-    node.inst = inst;
-    node.ghost = ghost;
+    const base = o.name.replace(/_[0-9]+$/, ''), side = base === 'tracks_L' ? 1 : base === 'tracks_R' ? 2 : 0;
+    // (Only what the merge keeps alike: the models' meshes have their position, normal and uv; a box has them too.)
+    const g = new THREE.BufferGeometry(), src = m.geometry;
+    g.setIndex(src.getIndex() ? src.getIndex()!.clone() : null);
+    for (const name of ['position', 'normal', 'uv'] as const) {
+      const a = src.getAttribute(name);
+      g.setAttribute(name, a ? (a as THREE.BufferAttribute).clone() : new THREE.BufferAttribute(new Float32Array(src.getAttribute('position').count * (name === 'uv' ? 2 : 3)), name === 'uv' ? 2 : 3));
+    }
+    const at = new Float32Array(g.getAttribute('position').count * 2);
+    for (let k = 0; k < at.length; k += 2) { at[k] = node.mesh; at[k + 1] = side; }
+    g.setAttribute('aNode', new THREE.BufferAttribute(at, 2));
+    if (side) link = linkLength(g);
+    parts.push(g);
+    source ??= m.material as THREE.Material;
   });
-  return { nodes, world: nodes.map(() => new THREE.Matrix4()), hi, state, link, n: 0 };
+  // (All indexed or none: the merge takes one kind.)
+  const isIndexed = parts.every(g => g.getIndex()), geometry = mergeGeometries(isIndexed ? parts : parts.map(g => (g.getIndex() ? g.toNonIndexed() : g)))!;
+  for (const g of parts) g.dispose();
+  return { nodes, world: nodes.map(() => new THREE.Matrix4()), geometry, meshes: parts.length, source: source!, hi: dynamic(4), state: dynamic(3), link, n: 0, base: 0 };
 }
 
 /** A model loaded from `url`: its three levels, added to `scene`, its paint read through its damage mask `mask` (none: no
  * mask, its wrecks only darkened). */
-async function modelOf(scene: THREE.Scene, url: string, shared: Map<string, THREE.Material>, mask: THREE.Texture | null = null): Promise<Model> {
+async function modelOf(url: string, mask: THREE.Texture | null = null): Promise<Model> {
   const gltf = await createGltfLoader().loadAsync(url), root = gltf.scene.children[0] ?? gltf.scene;
   gltf.scene.updateMatrixWorld(true);
   const real = (root.userData as { size?: { length: number } }).size?.length ?? 6.95;
-  const levels = ['near', 'middle', 'far'].map(name => levelOf(scene, gltf.scene.getObjectByName(name)!, shared, mask));
+  const levels = ['near', 'middle', 'far'].map(name => levelOf(gltf.scene.getObjectByName(name)!));
   let gauge = 1.4;
   gltf.scene.getObjectByName('middle')!.traverse(o => { if (/^(tracks|wheels)_L(_[0-9]+)?$/.test(o.name)) gauge = Math.abs(o.position.x) || gauge; });
   // (Where its air-recognition panel lies, in its own frame: our vehicles' models carry it, extras.recognitionPanel.)
   const centre = (root.userData as { recognitionPanel?: { centre?: number[] } }).recognitionPanel?.centre;
-  return { levels, real, gauge, panel: centre ? new THREE.Vector3(centre[0], centre[1], centre[2]) : undefined };
+  return { levels, real, gauge, panel: centre ? new THREE.Vector3(centre[0], centre[1], centre[2]) : undefined, mask };
 }
 
 /** A model to draw a vehicle by when its file is missing or broken (a builder's packed/ older than the game's): a
  * plain box the size of a tank, its three levels the same, so the game
  * plays on with that type drawn plainly and a warning in the console, instead of not starting. */
-export function boxModel(scene: THREE.Scene, shared: Map<string, THREE.Material>): Model {
+export function boxModel(): Model {
   const level = new THREE.Group(), hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 6.95), new THREE.MeshStandardMaterial({ color: 0x4a4a3a, roughness: 0.9 }));
   hull.name = 'hull';
   hull.position.y = 1.1;
   level.add(hull);
   level.updateMatrixWorld(true);
   hull.updateMatrix();
-  return { levels: [0, 1, 2].map(() => levelOf(scene, level, shared)), real: 6.95, gauge: 1.4 };
+  return { levels: [0, 1, 2].map(() => levelOf(level)), real: 6.95, gauge: 1.4, mask: null };
 }
 
 /** Model file `file` at `url`, or the box (boxModel) with a console warning when it does not load; `mask` its damage
  * mask, if it has one. */
-async function modelOrBox(scene: THREE.Scene, file: string, url: string | undefined, shared: Map<string, THREE.Material>, mask: Promise<THREE.Texture | null>): Promise<Model> {
+async function modelOrBox(file: string, url: string | undefined, mask: Promise<THREE.Texture | null>): Promise<Model> {
   try {
     if (!url) throw new Error('not in packed/ (npm run pack:assets, or npm run pack:copy -- <a checkout that has it>)');
-    return await modelOf(scene, url, shared, await mask.catch(() => null));
+    return await modelOf(url, await mask.catch(() => null));
   } catch (e) {
     console.warn(`the ${file} model did not load, drawn as a box: ${String(e)}`);
-    return boxModel(scene, shared);
+    return boxModel();
   }
 }
 
@@ -197,8 +197,9 @@ async function modelOrBox(scene: THREE.Scene, file: string, url: string | undefi
  * (MODELS' names), `maskOf` its damage mask (3D Models' assets/vehicles/<file>/<file>_damage.png: soot, scorch and holes
  * showing as a vehicle is hurt, all of them on its wreck), null for a model without one. */
 export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) => string | undefined, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false, maskOf: (file: string) => Promise<THREE.Texture | null> = async () => null): Promise<{ update(units: readonly UnitPose[], metresPerPx: MetresPerPx, time?: number, raised?: (u: UnitPose) => boolean, recoil?: (u: UnitPose) => number): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
-  const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOrBox(scene, f, urlOf(f), shared, maskOf(f))));
+  const files = [...new Set(Object.values(MODELS))], loaded = await Promise.all(files.map(f => modelOrBox(f, urlOf(f), maskOf(f))));
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
+  const shared = meshesOf([...models.values()], scene), matrices = shared.matrices;
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
   const runs = createTrackRuns(), base = new THREE.Matrix4(), turn = new THREE.Matrix4();
   const q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ'), c = new THREE.Color();
@@ -232,8 +233,9 @@ export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) 
       else if (nd.motion === 'spin') w.multiply(turn.makeRotationY(u.health > 0 ? time * RADAR_SPIN + u.x * 0.01 : 0));
       // (The Bradley's TOW launcher: stowed, or raised about its own +X while it fires: unitFire.ts.)
       else if (nd.motion === 'tow') w.multiply(turn.makeRotationX(isRaised(u) ? TOW_RAISED : 0));
-      if (nd.inst) { nd.inst.setMatrixAt(k, w); nd.inst.setColorAt(k, c); }
+      if (nd.mesh >= 0) w.toArray(matrices.array, (level.base + k * level.meshes * 4 + nd.mesh * 4) * 4);
     });
+    level.inst!.setColorAt(k, c);
     // (Ours with no highlight: the owner, 2026-12-10, "the blue tint is disgusting"; the front's zones tell the two sides
     // apart. Their recognition panel, recognitionPanels.ts, is for the aircraft.)
     const colour = u.side === 'ours' ? HIGHLIGHT.ours : isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
@@ -267,44 +269,94 @@ export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) 
         // The highlight: none on a wreck; else its kind's colour, as strong as it is small on the screen.
         lay(model, level, level.n++, u, len, len / model.real, u.health <= 0 ? 0 : highlightAt(px), time);
       }
+      matrices.clearUpdateRanges();
       for (const m of models.values()) for (const level of m.levels) {
         uploadUsed(level.hi, level.n);
         uploadUsed(level.state, level.n);
-        for (const nd of level.nodes) {
-          if (!nd.inst || !nd.ghost) continue;
-          nd.inst.count = nd.ghost.count = level.n;
-          uploadUsed(nd.inst.instanceMatrix, level.n);
-          uploadUsed(nd.inst.instanceColor, level.n);
-        }
+        level.inst!.count = level.ghost!.count = level.n;
+        uploadUsed(level.inst!.instanceColor, level.n);
+        // (Its run's used part of the node matrices sent: its vehicles' rows only.)
+        if (level.n) { matrices.addUpdateRange(level.base * 4, level.n * level.meshes * 16); matrices.needsUpdate = true; }
       }
     },
     /** Casting into the sun's shadows or not (not while the shadows are drawn once: staticSun.ts). */
-    setCastShadow(on: boolean) { for (const m of models.values()) for (const level of m.levels) for (const nd of level.nodes) if (nd.inst) nd.inst.castShadow = on; },
-    dispose() { for (const m of models.values()) for (const level of m.levels) for (const nd of level.nodes) for (const o of [nd.inst, nd.ghost]) if (o) { scene.remove(o); o.dispose(); } for (const mt of shared.values()) mt.dispose(); },
+    setCastShadow(on: boolean) { for (const m of models.values()) for (const level of m.levels) level.inst!.castShadow = on; },
+    dispose() { for (const m of models.values()) for (const level of m.levels) { for (const o of [level.inst!, level.ghost!]) { scene.remove(o); o.dispose(); } level.geometry.dispose(); } for (const mt of shared.materials) mt.dispose(); },
   };
 }
 
+/** Every level's meshes, added to `scene`: the vehicles (one material a model's) and their silhouettes through cover (one
+ * material for all), and the buffer of their node matrices (NODE_MATRICES: each level's run MAX_UNITS vehicles of its
+ * mesh nodes' four columns, `base` its start; written by the frame, its used rows sent). */
+export function meshesOf(models: Model[], scene: THREE.Scene) {
+  let total = 0;
+  for (const m of models) for (const l of m.levels) { l.base = total; total += MAX_UNITS * l.meshes * 4; }
+  const matrices = new THREE.StorageBufferAttribute(new Float32Array(Math.max(4, total) * 4), 4), columns = storage(matrices, 'vec4', Math.max(4, total)).toReadOnly();
+  /** A vertex placed by its node's matrix this vehicle (the mesh's instance matrices are the identity: its whole place
+   * is the node's), its normal turned with it; its run's start and length per mesh (`userData.nodes`). */
+  const placed = () => {
+    const base = uniform(0).onObjectUpdate(({ object }) => (object?.userData.nodes as { base: number } | undefined)?.base ?? 0);
+    const stride = uniform(0).onObjectUpdate(({ object }) => (object?.userData.nodes as { stride: number } | undefined)?.stride ?? 0);
+    return Fn(() => {
+      const k = int(base).add(int(instanceIndex).mul(int(stride))).add(int(attribute<'vec2'>('aNode', 'vec2').x).mul(4)).toVar();
+      const c0 = columns.element(k).xyz.toVar(), c1 = columns.element(k.add(1)).xyz.toVar(), c2 = columns.element(k.add(2)).xyz.toVar(), c3 = columns.element(k.add(3)).xyz.toVar();
+      const n = normalLocal.toVar(), p = positionLocal.toVar();
+      normalLocal.assign(c0.mul(n.x).add(c1.mul(n.y)).add(c2.mul(n.z)));
+      return c0.mul(p.x).add(c1.mul(p.y)).add(c2.mul(p.z)).add(c3);
+    })();
+  };
+  const made = new Map<THREE.Material, THREE.Material>(), through = throughCover();
+  through.positionNode = placed();
+  for (const m of models) for (const l of m.levels) {
+    let material = made.get(l.source);
+    if (!material) { const r = rimmed(l.source as THREE.MeshStandardMaterial, m.mask); r.positionNode = placed(); made.set(l.source, r); material = r; }
+    const inst = new THREE.InstancedMesh(l.geometry, material, MAX_UNITS);
+    inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_UNITS * 3).fill(1), 3);
+    inst.castShadow = inst.receiveShadow = true;
+    l.geometry.setAttribute('aHighlight', l.hi);
+    l.geometry.setAttribute('aState', l.state);
+    // Its silhouette through what covers it: the same instances, drawn only where something nearer hides them.
+    const ghost = new THREE.InstancedMesh(l.geometry, through, MAX_UNITS);
+    ghost.instanceMatrix = inst.instanceMatrix;
+    ghost.renderOrder = 10;
+    for (const x of [inst, ghost]) { x.frustumCulled = false; x.count = 0; x.userData.nodes = { base: l.base, stride: l.meshes * 4 }; }
+    scene.add(inst, ghost);
+    l.inst = inst;
+    l.ghost = ghost;
+  }
+  return { matrices, materials: [...made.values(), through] };
+}
+
 /** The model's material, with the highlight's rim: its colour where the vehicle's surface turns from the eye (a fresnel
- * edge), as strong as the vehicle's highlight; on a track (`side` its run's component of aState), its links running;
- * elsewhere, given its damage mask, its soot, scorch and holes showing where the mask's value is under the vehicle's
- * damage (aState.z), as the shelf's scorched aircraft (src/ui/shelf/scorch.ts). */
-function rimmed(src: THREE.MeshStandardMaterial, side?: 'x' | 'y', mask: THREE.Texture | null = null): THREE.MeshStandardNodeMaterial {
+ * edge), as strong as the vehicle's highlight; on a track (its vertices' aNode.y, its run aState's x or y), its links
+ * running; elsewhere, given its damage mask, its soot, scorch and holes showing where the mask's value is under the
+ * vehicle's damage (aState.z), as the shelf's scorched aircraft (src/ui/shelf/scorch.ts). One for a model's tracks and
+ * the rest (a level's meshes one draw): every map read at the coordinates its vertex's part takes, the unshifted ones
+ * off the tracks. */
+function rimmed(src: THREE.MeshStandardMaterial, mask: THREE.Texture | null = null): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap, roughness: src.roughness, metalness: src.metalness });
   const h = attribute<'vec4'>('aHighlight', 'vec4'), edge = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2.5);
   material.emissiveNode = h.xyz.mul(edge.mul(HIGHLIGHT.rim).mul(h.w));
-  if (side && src.map && src.normalMap && src.roughnessMap) {
-    // Every map read at the shifted coordinates (glTF's ORM: occlusion R, roughness G, metalness B).
-    const st = scrolledUv(side === 'x' ? attribute<'vec3'>('aState', 'vec3').x : attribute<'vec3'>('aState', 'vec3').y), at = (t: THREE.Texture) => texture(t, st.uv).grad(st.dx, st.dy);
-    const orm = at(src.roughnessMap);
-    material.colorNode = at(src.map);
-    material.normalNode = normalMap(at(src.normalMap));
-    material.roughnessNode = orm.g.mul(src.roughness);
-    material.metalnessNode = orm.b.mul(src.metalness);
-    material.aoNode = orm.r;
-  } else if (mask && src.map) {
-    const m = texture(mask, uv()), damage = attribute<'vec3'>('aState', 'vec3').z;
+  const state = attribute<'vec3'>('aState', 'vec3'), side = attribute<'vec2'>('aNode', 'vec2').y, isTrack = side.greaterThan(0.5);
+  const scorched = (colour: THREE.Node<'vec4'>) => {
+    if (!mask) return colour;
+    const m = texture(mask, uv()), damage = state.z;
     const soot = step(m.g, damage).mul(DARK.soot), scorch = step(m.b, damage).mul(DARK.scorch), hole = step(m.r, damage).mul(DARK.hole);
-    material.colorNode = texture(src.map, uv()).mul(float(1).sub(soot).mul(float(1).sub(scorch)).mul(float(1).sub(hole)));
+    // (Not on a track: its links stay as they are.)
+    return colour.mul(select(isTrack, float(1), float(1).sub(soot).mul(float(1).sub(scorch)).mul(float(1).sub(hole))));
+  };
+  if (src.map && src.normalMap && src.roughnessMap) {
+    // Every map read at the shifted coordinates on a track, the vertex's own elsewhere (glTF's ORM: occlusion R,
+    // roughness G, metalness B); their slopes the unshifted coordinates', the texture's own level of detail.
+    const st = scrolledUv(select(side.greaterThan(1.5), state.y, state.x)), at = (t: THREE.Texture) => texture(t, select(isTrack, st.uv, uv())).grad(st.dx, st.dy);
+    const orm = at(src.roughnessMap);
+    material.colorNode = scorched(at(src.map));
+    material.normalNode = normalMap(at(src.normalMap), vec2(src.normalScale.x, src.normalScale.y));
+    material.roughnessNode = orm.g.mul(src.roughness);
+    if (src.metalnessMap) material.metalnessNode = at(src.metalnessMap).b.mul(src.metalness);
+    if (src.aoMap) material.aoNode = at(src.aoMap).r;
+  } else if (mask && src.map) {
+    material.colorNode = scorched(texture(src.map, uv()));
   }
   return material;
 }

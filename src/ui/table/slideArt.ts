@@ -286,15 +286,6 @@ export function paintYearSlide(at: readonly [number, number], width: number, nam
  * the slide). */
 interface SlideName { text: string; at: readonly [number, number]; width: number }
 
-/** A chapter's name slide (a map's switch, on the shut case): the sheet and the name as the year's slide writes the
- * game's title (paintName), nothing else. */
-export function paintNameSlide(n: SlideName): SlidePaint {
-  const s = newSlide(), R = SHEET_RECT;
-  sheetBody(s, R.x, R.y, R.w, R.h, 17);
-  paintName(s, n);
-  return s;
-}
-
 /** The case's name `n` on slide `s` (the owner, 2026-12-12: projected like the 1985): the stencil's face, POINT ALPHA's
  * size on its width (a longer name narrowed to the width), traced and filled by hand in the year's black felt tip, all
  * on the first ink from the start (no codes: never traced or filled as the loading goes). */
