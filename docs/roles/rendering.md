@@ -83,6 +83,14 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **The lens's chromatic aberration on the ink** (the owner, 2026-12-12: he missed the old neon lines' colour fringes).
+  Each channel's ink shadow lands a little apart: red out from the lens's axis (the marks' square's middle,
+  `LENS_AXIS`), blue in, `projector.ts lensShift`: 0.0025 m a metre from the axis, reckoned from at least 1.2 km, at most
+  1.3 px. It is held to the ground and taken across each shape's line as a px parting (`thrownInk(d, parting, ...)`,
+  markNode's plain strokes and fills, frontZones, projectedRing). The marks still only darken: one rim of a line holds
+  back only red, the other only blue. The slides do the same in the lamp's light (`src/ui/table/projector.ts
+  SLIDE_ABERRATION`): two more reads of the slide. profile-1 (main f7a35bc1 and this, one run each): median 7.2 and
+  7.1 ms, p95 10.5 and 9.2, GPU mean 2.52 and 2.54 ms.
 - **Felt-tip ink** (the owner, 2026-12-11: the zone lines looked like neon; "drawn with a felt tip pen on an acetate
   slide and projected ... they filter light and can only make it darker"). Every projected mark is ink now, never light:
   the ground's marks and the front's zones (`src/render/marks/markNode.ts`, `frontZones.ts`) multiply the picture by
