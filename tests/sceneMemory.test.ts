@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { texture } from 'three/tsl';
+import { add, texture } from 'three/tsl';
 import { freeScene, fixShadowKeys } from '../src/ui/table/sceneMemory';
 
 /** Counts each thing's dispose events. */
@@ -46,6 +46,18 @@ describe('the scene memory', () => {
     // (Freed by freeScene and again by the lamp's own dispose: harmless, as on main.)
     expect(shadowFreed.n).toBeGreaterThan(0);
     expect(scene.children).toHaveLength(0);
+  });
+
+  it('finds a texture deep in node graphs shared between materials, walking each node once', () => {
+    // (A diamond 40 deep: every level reached by two paths, 2^40 paths to its texture, as three's Node.traverse walks
+    // them; each node once here: sceneMemory.ts texturesInNodes.)
+    const deep = watched(new THREE.Texture());
+    let n: THREE.Node<'vec4'> = texture(deep);
+    for (let k = 0; k < 40; k++) n = add(n, n) as THREE.Node<'vec4'>;
+    const a = watched(new THREE.MeshStandardNodeMaterial()), b = watched(new THREE.MeshStandardNodeMaterial());
+    a.colorNode = n; b.colorNode = n;
+    freeScene(new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), a), new THREE.Mesh(new THREE.BoxGeometry(), b)));
+    expect([deep.freed, a.freed, b.freed]).toEqual([1, 1, 1]);
   });
 
   it('keeps a model file\'s shared parts and frees only the darkened copy the table made', () => {
