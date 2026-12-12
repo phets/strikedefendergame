@@ -1,5 +1,5 @@
 /* The screens between missions (a video game): a briefing table in a field tent, 1985, under a lamp. Paper is what the
-   outfit writes (the map, the mission tags, the tally, the result sheet, the upgrade cards); metal is what the player
+   outfit writes (the map, the mission tags, the tally, the upgrade cards); metal is what the player
    operates (the controls, the counters, the aircraft cards). Every length is in em of the kit's root (src/ui/kit.css:
    1em is a hundredth of the screen's height), so 1280 x 720 and 1920 x 1080 are the same picture. An element that sets
    its own font-size holds text only. The plates are variables set by src/ui/outer/outerScreens.ts; the paints, poses
@@ -140,39 +140,6 @@
 .loop .offer.own .stamp { opacity: 1; transform: rotate(-12deg); }
 @keyframes loop-stamp { from { opacity: 0; transform: scale(1.8); } }
 
-/* The result: a clipboard sheet over the table, the map pushed aside. */
-.loop.result .lamp { background: var(--loop-lamp-result); }
-.loop.result .map { left: -52em; top: 10em; transform: rotate(-6deg); filter: blur(.35em) brightness(.6) drop-shadow(.5em .8em 1em rgba(var(--kit-shadow-rgb), .6)); }
-.loop .board { left: 50%; top: 5em; width: 78em; height: 90em; margin-left: -39em; transform: rotate(-1.2deg); background: var(--loop-board-bg); border-radius: 1.2em;
-  box-shadow: var(--loop-board-edge); animation: loop-board var(--kit-t-flare) cubic-bezier(.2, .9, .3, 1.1) backwards; }
-@keyframes loop-board { from { opacity: 0; transform: rotate(-4deg) translateY(8em); } }
-.loop .sheet { position: absolute; left: 3em; right: 3em; top: 4.4em; bottom: 3em; padding: 5.4em 3em 2em; }
-.loop .sheet .head { display: flex; align-items: center; gap: 1.4em; border-bottom: .3em solid var(--loop-rule); padding-bottom: .8em; }
-.loop .sheet .head span { font: var(--kit-name-weight) 3.2em/1 var(--kit-name); letter-spacing: .08em; }
-.loop .sheet .head b { font: var(--kit-num-weight) 5.6em/1 var(--kit-num); }
-.loop .sheet .head em { margin-left: auto; font: normal var(--kit-num-weight) 3.2em/1 var(--kit-num); opacity: .7; }
-.loop .verdict { position: absolute; left: 50%; top: 13.6em; width: 54em; height: 15em; margin-left: -27em; transform: rotate(-5deg); overflow: visible; animation: loop-slam var(--kit-t) cubic-bezier(.3, 0, .2, 1) var(--kit-t) backwards; }
-@keyframes loop-slam { from { opacity: 0; transform: rotate(-5deg) scale(1.7); } }
-.loop .verdict text { font-family: var(--kit-name); font-weight: var(--kit-name-weight); font-size: 98px; letter-spacing: 12px; }
-.loop .trio { position: absolute; left: 3em; right: 3em; top: 29em; display: flex; justify-content: space-around; }
-.loop .trio .slot { width: 20em; display: flex; flex-direction: column; align-items: center; gap: .4em; }
-.loop .trio .slot > i { width: 17em; height: 17em; background: var(--loop-star-empty) center / contain no-repeat; }
-.loop .trio .slot.on > i { background-image: var(--loop-star); animation: loop-stamp var(--kit-t-in) cubic-bezier(.3, 0, .2, 1) backwards; animation-delay: calc(.45s + var(--k) * .22s); }
-.loop .trio .slot:nth-child(2):not(:last-child) > i { margin-top: -2.4em; }
-.loop .cond { position: relative; width: 9.5em; height: 9.5em; display: flex; align-items: center; justify-content: center; border: .3em solid var(--loop-rule-ring); border-radius: 50%; }
-.loop .cond .pic { width: 6em; height: 6em; color: var(--kit-ink); }
-.loop .cond .mark { position: absolute; right: -4em; bottom: -.6em; width: 6.4em; height: 6.4em; overflow: visible; animation: loop-stamp var(--kit-t) ease-out backwards; animation-delay: calc(.55s + var(--k) * .22s); }
-.loop .cond .mark.yes { color: var(--kit-green); }
-.loop .cond .mark.no { color: var(--kit-red); }
-.loop.lost .trio .cond { opacity: .42; }
-.loop .pay { left: 50%; bottom: 18.6em; width: 44em; height: 12.5em; margin-left: -22em; transform: rotate(.8deg); animation: loop-rise var(--kit-t-in) ease-out .1s backwards; }
-.loop .pay .phos span { font-size: 8em; }
-.loop .pay .phos span::before { content: "+"; }
-.loop .pay .bar { position: absolute; left: 1.6em; right: 1.6em; bottom: .5em; height: .5em; background: rgba(var(--kit-cash-rgb), .18); }
-.loop .pay .bar b { display: block; height: 100%; width: 100%; transform-origin: 0 50%; transform: scaleX(var(--done, 0)); background: var(--kit-cash); box-shadow: 0 0 .6em rgba(var(--kit-cash-rgb), .8); }
-.loop .ctl { left: 50%; bottom: 2.6em; height: 16em; transform: translateX(-50%) rotate(-.6deg); display: flex; align-items: center; gap: 4.2em; padding: 0 2.8em; animation: loop-ctl var(--kit-t-in) ease-out .15s backwards; }
-@keyframes loop-ctl { from { opacity: 0; transform: translateX(-50%) rotate(-.6deg) translateY(4em); } }
-
 /* What the mission picked asks for its three stars: a slip of paper by the controls, a row a star (its star, stamped
    once earned; its pictogram; its label; what it needs; the best figure so far, small). */
 .loop .aims { right: 5.5em; top: 44.6em; width: 40em; padding: 1.2em 1.6em; display: flex; flex-direction: column; gap: .7em; transform: rotate(1.1deg); }
@@ -185,18 +152,3 @@
 .loop .aim .tgt { font: var(--kit-num-weight) 2.5em/1 var(--kit-num); white-space: nowrap; }
 .loop .aim .best { font: var(--kit-num-weight) 1.9em/1 var(--kit-num); opacity: .6; white-space: nowrap; }
 .loop.last .console { right: 49em; }
-/* On the result: under each pictogram its label and the figure reached against what was needed. */
-.loop .trio .said { text-align: center; }
-.loop .trio .said b { display: block; font: var(--kit-name-weight) 2.2em/1.2 var(--kit-name); letter-spacing: .04em; }
-.loop .trio .said p { margin: 0; white-space: nowrap; font: var(--kit-num-weight) 2.4em/1.2 var(--kit-num); }
-.loop .trio .said u { text-decoration: none; opacity: .5; margin: 0 .25em; }
-.loop .trio .met .said .now { color: var(--kit-green); }
-.loop .trio .failed .said .now { color: var(--kit-red); }
-.loop.lost .trio .said { opacity: .55; }
-/* (Room for them on the sheet: the stars and the pictograms' rings a little smaller.) */
-.loop .trio .slot > i { width: 14em; height: 14em; }
-.loop .cond { width: 8em; height: 8em; }
-.loop .cond .pic { width: 5em; height: 5em; }
-.loop .cond .mark { right: -3.6em; bottom: -.8em; width: 5.6em; height: 5.6em; }
-.loop .trio .said b { font-size: 2em; }
-.loop .trio .said p { font-size: 2.2em; }

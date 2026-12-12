@@ -5,9 +5,10 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { FIGURE, graphicsSlide, hitAt, widthOf, pauseSlide, resultSlide, scaleBox, scaleOf, scaleU, scaleValue, VOLUME_STEPS, type Box, type Slide } from '../src/ui/board/boardLayout';
-import { boardBounds, boardPose } from '../src/ui/board/boardPose';
+import { FIGURE, graphicsSlide, hitAt, RESULT_REVEAL, revealAt, widthOf, pauseSlide, resultSlide, scaleBox, scaleOf, scaleU, scaleValue, VOLUME_STEPS, type Box, type Slide } from '../src/ui/board/boardLayout';
+import { boardBounds, boardOfSlide, boardPose, KEYSTONE, PICTURE, slideOfBoard } from '../src/ui/board/boardPose';
 import { presetOf, SETTINGS } from '../src/render/core/graphicsSettings';
+import { resultKeys } from '../src/ui/board/boardKeys';
 
 const result = (won: boolean, hasNext: boolean) => resultSlide({
   won, chapter: 'geisa', n: 3, name: 'South', time: '6:52', pay: 350, currency: 1450, hasNext,
@@ -140,23 +141,79 @@ describe('the slides\' layout', () => {
   });
 });
 
-describe('the board fitted under the overlay\'s camera', () => {
-  const lens = { fov: 70, aspect: 1366 / 768 }, box = { x0: -0.9, x1: 0.5, y0: -0.9, y1: 0.85 };
+describe('the board upright under the overlay\'s camera, and the projector\'s keystone', () => {
+  const lens = { fov: 70, aspect: 1366 / 768 };
   it('fills the box at its tighter side, inside it, in its middle', () => {
-    for (const el of [0.3, 0.9, 1.2, 1.45]) {
-      const pose = boardPose(lens, el, 1.25, 1.03, box), b = boardBounds(lens, 1.25, 1.03, pose);
-      expect(b.x0).toBeGreaterThanOrEqual(box.x0 - 1e-3); expect(b.x1).toBeLessThanOrEqual(box.x1 + 1e-3);
-      expect(b.y0).toBeGreaterThanOrEqual(box.y0 - 1e-3); expect(b.y1).toBeLessThanOrEqual(box.y1 + 1e-3);
-      expect(Math.min(Math.abs(b.x1 - b.x0 - (box.x1 - box.x0)), Math.abs(b.y1 - b.y0 - (box.y1 - box.y0)))).toBeLessThan(0.01);
-      expect((b.x0 + b.x1) / 2).toBeCloseTo((box.x0 + box.x1) / 2, 2);
+    for (const box of [{ x0: -0.9, x1: 0.5, y0: -0.9, y1: 0.85 }, { x0: -0.95, x1: 0.95, y0: -0.3, y1: 0.3 }]) {
+      const pose = boardPose(lens, 1.24, 0.93, box), b = boardBounds(lens, 1.24, 0.93, pose);
+      expect(b.x0).toBeGreaterThanOrEqual(box.x0 - 1e-6); expect(b.x1).toBeLessThanOrEqual(box.x1 + 1e-6);
+      expect(b.y0).toBeGreaterThanOrEqual(box.y0 - 1e-6); expect(b.y1).toBeLessThanOrEqual(box.y1 + 1e-6);
+      expect(Math.min(Math.abs(b.x1 - b.x0 - (box.x1 - box.x0)), Math.abs(b.y1 - b.y0 - (box.y1 - box.y0)))).toBeLessThan(1e-6);
+      expect((b.x0 + b.x1) / 2).toBeCloseTo((box.x0 + box.x1) / 2, 6);
+      expect((b.y0 + b.y1) / 2).toBeCloseTo((box.y0 + box.y1) / 2, 6);
     }
   });
-  it('leans back as the map does, held to a readable lean', () => {
-    const low = boardPose(lens, 0.2, 1.25, 1.03, box), high = boardPose(lens, 1.45, 1.25, 1.03, box), mid = boardPose(lens, 1.15, 1.25, 1.03, box);
-    expect(low.turn).toBeLessThan(0);
-    expect(low.turn).toBeLessThan(mid.turn);
-    expect(mid.turn).toBeLessThan(high.turn);
-    expect(boardPose(lens, 0.05, 1.25, 1.03, box).turn).toBeCloseTo(low.turn, 6);
-    expect(high.turn).toBeLessThan(0);
+  it('stands square on: its width on the screen is its height\'s by its own proportion (no lean)', () => {
+    const pose = boardPose(lens, 1.24, 0.93, { x0: -1, x1: 1, y0: -1, y1: 1 }), b = boardBounds(lens, 1.24, 0.93, pose);
+    expect(((b.x1 - b.x0) * lens.aspect) / (b.y1 - b.y0)).toBeCloseTo(1.24 / 0.93, 6);
+  });
+  it('throws the slide smaller than the screen, a touch wider at its top than at its foot', () => {
+    const [topU, topV] = boardOfSlide(1, 0), [footU, footV] = boardOfSlide(1, 1), [midU] = boardOfSlide(1, 0.5);
+    expect(midU - 0.5).toBeCloseTo(0.5 * PICTURE, 9);
+    expect(topU).toBeGreaterThan(midU); expect(footU).toBeLessThan(midU);
+    expect((topU - 0.5) / (footU - 0.5)).toBeCloseTo((1 + KEYSTONE * PICTURE) / (1 - KEYSTONE * PICTURE), 9);
+    expect(topV).toBeCloseTo(0.5 - 0.5 * PICTURE, 9); expect(footV).toBeCloseTo(0.5 + 0.5 * PICTURE, 9);
+    expect(KEYSTONE).toBeLessThan(0.05); expect(PICTURE).toBeLessThan(1);
+    // (Round it, the screen unlit: its edge is off the slide.)
+    const [edgeU] = slideOfBoard(0.995, 0.5);
+    expect(edgeU).toBeGreaterThan(1);
+  });
+  it('a press on the board finds the slide point the projector threw there', () => {
+    for (const [u, v] of [[0.1, 0.1], [0.92, 0.92], [0.5, 0.3], [0.77, 0.05]] as const) {
+      const [bu, bv] = boardOfSlide(u, v), [su, sv] = slideOfBoard(bu, bv);
+      expect(su).toBeCloseTo(u, 9); expect(sv).toBeCloseTo(v, 9);
+    }
+  });
+});
+
+describe('the result drawn in: its stars one by one, its pay counted up, about 1.5 s', () => {
+  it('shows no row at first, a row a beat, then counts the pay to the whole', () => {
+    expect(revealAt(0, 3, 350)).toEqual({ rows: 0, pay: 0 });
+    expect(revealAt(RESULT_REVEAL.firstS + 0.01, 3, 350).rows).toBe(1);
+    expect(revealAt(RESULT_REVEAL.firstS + RESULT_REVEAL.rowS + 0.01, 3, 350).rows).toBe(2);
+    const counting = revealAt(RESULT_REVEAL.firstS + 3 * RESULT_REVEAL.rowS + RESULT_REVEAL.payS / 2, 3, 350);
+    expect(counting.rows).toBe(3); expect(counting.pay).toBe(175);
+    expect(revealAt(RESULT_REVEAL.totalS, 3, 350)).toEqual({ rows: 3, pay: 350 });
+    expect(revealAt(9, 3, 350)).toEqual({ rows: 3, pay: 350 });
+    expect(RESULT_REVEAL.firstS + 3 * RESULT_REVEAL.rowS + RESULT_REVEAL.payS).toBeCloseTo(RESULT_REVEAL.totalS, 9);
+  });
+  it('lays out only the rows shown, the pay and the funds as counted so far', () => {
+    const s = resultSlide({ won: true, chapter: 'geisa', n: 3, name: 'South', time: '6:52', pay: 350, currency: 1450, hasNext: true, stars: [{ label: 'HOLD', now: '', target: 'TO END', state: 'met', earned: true }, { label: 'NO LOSS', now: '0', target: '0 LOST', state: 'met', earned: true }, { label: 'AA DOWN', now: '1', target: '0', state: 'failed', earned: false }] }, { rows: 1, pay: 100 });
+    expect(s.items.filter(it => it.kind === 'star')).toHaveLength(1);
+    expect(textsOf(s)).toEqual(expect.arrayContaining(['PAY  +100', 'FUNDS  1200', 'AGAIN', 'NEXT', 'MAP']));
+  });
+});
+
+describe('the result\'s keys', () => {
+  const key = (code: string, o: Partial<KeyboardEvent> = {}) => ({ code, repeat: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault() {}, ...o }) as unknown as KeyboardEvent;
+  it('Enter again, M the map, N the next mission, while the result is on; nothing otherwise', () => {
+    const pressed: string[] = [];
+    let shown = true;
+    const keys = resultKeys({ isShown: () => shown, has: id => id !== 'next' || pressed.length < 99, press: id => pressed.push(id) });
+    expect(keys.down!(key('Enter'))).toBe(true);
+    expect(keys.down!(key('KeyM'))).toBe(true);
+    expect(keys.down!(key('KeyN'))).toBe(true);
+    expect(keys.down!(key('KeyM', { repeat: true }))).toBe(false);
+    expect(keys.down!(key('KeyM', { ctrlKey: true }))).toBe(false);
+    expect(keys.down!(key('KeyX'))).toBe(false);
+    shown = false;
+    expect(keys.down!(key('Enter'))).toBe(false);
+    expect(pressed).toEqual(['again', 'map', 'next']);
+  });
+  it('N does nothing after the last mission (no NEXT on the slide)', () => {
+    const pressed: string[] = [];
+    const keys = resultKeys({ isShown: () => true, has: id => id !== 'next', press: id => pressed.push(id) });
+    expect(keys.down!(key('KeyN'))).toBe(false);
+    expect(pressed).toEqual([]);
   });
 });

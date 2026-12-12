@@ -20,7 +20,7 @@ import { withTrees } from '../rules/trees';
 import { newTally, watch } from '../rules/tally';
 import { isMet } from '../rules/stars';
 import { starsEarned } from '../rules/chapter';
-import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
+import { chapterScreen } from '../ui/outer/outerScreens';
 import { resultModel, showScreen, type ChapterModel } from './outerModel';
 import { createTableScreen } from '../ui/table/tableScreen';
 import { loadStopwatch } from '../ui/stopwatch';
@@ -161,8 +161,8 @@ function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Batt
       setTimeout(() => {
         showScreen({ is: 'result', id: m.id, won, stars: r.stars });
         const shown = host(), next = r.next ? () => onward.next(shown, r.next!) : undefined;
-        // (The owner's draft, ?panels=whiteboard: the result a slide on the battle's whiteboard, src/ui/board.)
-        if (pageFlags().panels !== 'whiteboard' || !showResultBoard(r, () => onward.again(shown), next, () => onward.chapter(shown))) resultScreen(shown, r, () => onward.again(shown), next, () => onward.chapter(shown));
+        // (The result a slide on the screen on the wall behind the table, the camera rising to it: src/ui/board.)
+        if (!showResultBoard(r, () => onward.again(shown), next, () => onward.chapter(shown))) console.error('the result has no screen to be shown on');
         onward.shown?.();
       }, HUD_LEAVE_MS);
       return true;

@@ -139,6 +139,11 @@ function paintFigures(typed: string, px: number, ink: Ink): Painted & { w: numbe
   return made;
 }
 
+/** The one felt tip's stroke, px on the slide (the owner, 2026-12-12: "All strokes on the map have the same width (the
+ * stabilo felt tip pens)"): every ring, rule, scale, graduation, tick, star and cross is drawn with it. The typed text
+ * is the typewriter's face, not a pen. */
+const PEN_TIP = Math.round(SLIDE_H * 0.0062);
+
 /** A ruled line `len` px long, `tip` px wide, in `ink`, along x (origin its left end's middle): a ruler's straight line,
  * its pressure swelling slowly along it (`seed`). */
 function paintRuled(len: number, tip: number, ink: Ink, seed: number): Painted {
@@ -151,7 +156,7 @@ function paintRuled(len: number, tip: number, ink: Ink, seed: number): Painted {
   const n = Math.max(2, Math.round(len / (tip * 6))), y = c.height / 2;
   for (let k = 0; k < n; k++) {
     const a = 0.82 + 0.18 * Math.sin(k * 0.7 + rnd() * 2) * rnd();
-    g.strokeStyle = `rgba(${PEN[ink].join(',')},${a.toFixed(3)})`; g.lineWidth = tip * (0.94 + rnd() * 0.1);
+    g.strokeStyle = `rgba(${PEN[ink].join(',')},${a.toFixed(3)})`; g.lineWidth = tip;
     g.beginPath(); g.moveTo(pad + (k / n) * len, y); g.lineTo(pad + ((k + 1) / n) * len, y); g.stroke();
   }
   feltOn(c, 'white', tip);
@@ -210,7 +215,7 @@ function sheetOn(g: CanvasRenderingContext2D, seed: number): void {
 /** Item `it` (the `k`th of its slide) laid onto `g` (multiplied; none: its marks only painted and kept, the warming),
  * each word's written box put in `boxes`. */
 function drawItem(g: CanvasRenderingContext2D | null, it: Item, k: number, boxes: Map<string, Box>): void {
-  const H = SLIDE_H, W = SLIDE_W, tip = H * 0.0062;
+  const H = SLIDE_H, W = SLIDE_W;
   const lay = (p: Painted, x: number, y: number) => g?.drawImage(p.c, Math.round(x - p.ox), Math.round(y - p.oy));
   if (it.kind === 'text' || it.kind === 'word') {
     const px = it.size * H, t = it.kind === 'text' && it.isFigure ? paintFigures(it.text, px, it.ink) : paintText(it.text, px, it.ink), x = it.u * W - (it.align === 'center' ? t.w / 2 : it.align === 'right' ? t.w : 0), y = it.v * H;
@@ -220,25 +225,25 @@ function drawItem(g: CanvasRenderingContext2D | null, it: Item, k: number, boxes
       // (On: the word ringed, a loose felt-tip loop round it, its start running past its end.)
       if (it.ring) {
         const rw = t.w + px * 0.9, rh = px * 1.35;
-        lay(paintShape(`ring ${Math.round(rw)} ${Math.round(rh)}`, rw, rh, tip * 0.9, 'black', (q, w, h) => {
+        lay(paintShape(`ring ${Math.round(rw)} ${Math.round(rh)}`, rw, rh, PEN_TIP, 'black', (q, w, h) => {
           q.beginPath(); q.ellipse(w / 2, h / 2, w / 2, h / 2, -0.03, 0.4, Math.PI * 2 + 0.75); q.stroke();
         }), x + t.w / 2, y + px * 0.03);
       }
     }
   } else if (it.kind === 'rule') {
-    const x0 = it.u0 * W, y0 = it.v0 * H, x1 = it.u1 * W, y1 = it.v1 * H, len = Math.hypot(x1 - x0, y1 - y0), p = paintRuled(len, tip * 0.75, it.ink, k + 3);
+    const x0 = it.u0 * W, y0 = it.v0 * H, x1 = it.u1 * W, y1 = it.v1 * H, len = Math.hypot(x1 - x0, y1 - y0), p = paintRuled(len, PEN_TIP, it.ink, k + 3);
     if (g) { g.save(); g.translate(x0, y0); g.rotate(Math.atan2(y1 - y0, x1 - x0)); g.drawImage(p.c, -p.ox, -p.oy); g.restore(); }
   } else if (it.kind === 'scale') {
-    const x0 = it.u0 * W, x1 = it.u1 * W, y = it.v * H, line = paintRuled(x1 - x0, tip, 'black', 11);
+    const x0 = it.u0 * W, x1 = it.u1 * W, y = it.v * H, line = paintRuled(x1 - x0, PEN_TIP, 'black', 11);
     lay(line, x0, y);
     // (Its graduations: a short mark under the line at each value marked, the ends longer.)
     for (const m of it.marks) {
       const isEnd = m === it.min || m === it.max, mh = H * (isEnd ? 0.034 : 0.02);
-      lay(paintShape(`grad ${Math.round(mh)}`, 2, mh, tip * 0.6, 'black', (q, w, h) => { q.beginPath(); q.moveTo(w / 2, 0); q.lineTo(w / 2, h); q.stroke(); }), scaleU(it, m) * W, y + mh / 2);
+      lay(paintShape(`grad ${Math.round(mh)}`, 2, mh, PEN_TIP, 'black', (q, w, h) => { q.beginPath(); q.moveTo(w / 2, 0); q.lineTo(w / 2, h); q.stroke(); }), scaleU(it, m) * W, y + mh / 2);
     }
     // (The tick: ours, in blue, a bold stroke across the line with a little head, as a hand marks a value.)
     const th = H * 0.07;
-    lay(paintShape(`tick ${Math.round(th)}`, th * 0.36, th, tip * 1.35, 'blue', (q, w, h) => {
+    lay(paintShape(`tick ${Math.round(th)}`, th * 0.36, th, PEN_TIP, 'blue', (q, w, h) => {
       q.beginPath(); q.moveTo(w / 2, h * 0.08); q.lineTo(w / 2, h); q.stroke();
       q.beginPath(); q.moveTo(w * 0.05, h * 0.02); q.lineTo(w / 2, h * 0.3); q.lineTo(w * 0.95, h * 0.02); q.stroke();
     }), scaleU(it, it.value) * W, y - th * 0.3);
@@ -246,13 +251,13 @@ function drawItem(g: CanvasRenderingContext2D | null, it: Item, k: number, boxes
     lay(fig, x1 + FIGURE.gap * W, y);
   } else if (it.kind === 'star') {
     const r = (it.size * H) / 2;
-    lay(paintShape(`star ${Math.round(r)} ${it.isFilled}`, r * 2, r * 2, tip * 0.8, it.ink, (q, w, h) => {
+    lay(paintShape(`star ${Math.round(r)} ${it.isFilled}`, r * 2, r * 2, PEN_TIP, it.ink, (q, w, h) => {
       starPath(q, w / 2, h / 2 + r * 0.08, r); q.stroke();
       if (it.isFilled) { starPath(q, w / 2, h / 2 + r * 0.08, r * 0.92); q.fill(); }
     }), it.u * W, it.v * H);
   } else {
     const s = it.size * H;
-    lay(paintShape(`${it.kind} ${Math.round(s)}`, s, s, tip * 1.3, it.ink, (q, w, h) => {
+    lay(paintShape(`${it.kind} ${Math.round(s)}`, s, s, PEN_TIP, it.ink, (q, w, h) => {
       q.beginPath();
       if (it.kind === 'tick') { q.moveTo(w * 0.05, h * 0.55); q.lineTo(w * 0.38, h * 0.92); q.lineTo(w * 0.98, h * 0.05); }
       else { q.moveTo(w * 0.08, h * 0.08); q.lineTo(w * 0.92, h * 0.92); q.moveTo(w * 0.9, h * 0.1); q.lineTo(w * 0.1, h * 0.94); }

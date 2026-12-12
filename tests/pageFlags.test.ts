@@ -9,10 +9,10 @@ import { flagsOf } from '../src/game/pageFlags';
 
 describe('flagsOf', () => {
   it('asks for nothing on a plain address', () => {
-    expect(flagsOf('')).toEqual({ cash: 0, ring: false, noWatch: false, testSpeed: 0, gpuTime: false, mission: null, swap: null, panels: null });
+    expect(flagsOf('')).toEqual({ cash: 0, ring: false, noWatch: false, testSpeed: 0, gpuTime: false, mission: null, swap: null });
   });
   it('reads every switch', () => {
-    expect(flagsOf('?cash=5000&ring=1&nowatch&testSpeed=12&gputime&mission=m3&swap=btr80&panels=whiteboard')).toEqual({ cash: 5000, ring: true, noWatch: true, testSpeed: 12, gpuTime: true, mission: 'm3', swap: 'btr80', panels: 'whiteboard' });
+    expect(flagsOf('?cash=5000&ring=1&nowatch&testSpeed=12&gputime&mission=m3&swap=btr80')).toEqual({ cash: 5000, ring: true, noWatch: true, testSpeed: 12, gpuTime: true, mission: 'm3', swap: 'btr80' });
   });
   it('takes the start money from the address before a preview copy\'s', () => {
     expect(flagsOf('?cash=300', 9000).cash).toBe(300);

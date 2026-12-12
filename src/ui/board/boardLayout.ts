@@ -22,7 +22,7 @@ import type { Rung } from '../../render/core/quality';
 
 /** The slides' one face (the owner, 2026-12-12: every slide's text in a worn typewriter face, capitals, a slashed zero,
  * ↑ and → arrows; his sample in the lead's notes, whiteboard/owner-menu-font.png; his pick: Special Elite,
- * Astigmatic, Apache 2.0, src/ui/fonts/special-elite.ttf, loaded by boardArt.ts slideFaceIn). One setting: its CSS
+ * Astigmatic, Apache 2.0, src/ui/fonts/special-elite.woff, loaded by boardArt.ts slideFaceIn). One setting: its CSS
  * family, its weight, its advance (a character's width, a share of its size: monospaced, which the layout is sized
  * for), and whether the painter slashes its zeros (the sample's; Special Elite's own zero is plain). */
 export const SLIDE_FACE = { family: '"Special Elite", "Courier New", monospace', weight: 'normal', advance: 0.6, slashedZero: true } as const;
@@ -114,17 +114,32 @@ interface ResultStar { label: string; now: string; target: string; state: 'open'
 /** What the result's slide is laid out from. */
 interface ResultSlideModel { won: boolean; chapter: string; n: number; name: string; time: string; stars: readonly ResultStar[]; pay: number; currency: number; hasNext: boolean }
 
+/** How much of the result is drawn in yet (the lead's default, 2026-12-12: the stars drawn in one by one and the pay
+ * counted up, about 1.5 s): the stars' rows shown, and the pay counted so far. */
+interface Reveal { rows: number; pay: number }
+
+/** The result's reveal at `t` s after its slide is on: a star's row every RESULT_REVEAL.rowS from RESULT_REVEAL.firstS,
+ * then the pay counted up over RESULT_REVEAL.payS; the whole by RESULT_REVEAL.totalS. */
+export function revealAt(t: number, rows: number, pay: number): Reveal {
+  const R = RESULT_REVEAL, shown = Math.max(0, Math.min(rows, Math.floor((t - R.firstS) / R.rowS) + 1)), payFrom = R.firstS + rows * R.rowS;
+  const share = Math.max(0, Math.min(1, (t - payFrom) / R.payS));
+  return { rows: shown, pay: Math.round(pay * share) };
+}
+
+/** The reveal's beats, s: the first row after the slide is on, a row each, the pay's count; the whole. */
+export const RESULT_REVEAL = { firstS: 0.15, rowS: 0.3, payS: 0.45, totalS: 1.5 } as const;
+
 /** The result's slide: the mission's line and its time, WON in blue or LOST in red, each star with its label, its
- * figure against its need and a tick or a cross (filled once earned), the pay and the funds; again, next (when there is a next mission) and
- * map, the words to click. */
-export function resultSlide(m: ResultSlideModel): Slide {
+ * figure against its need and a tick or a cross (filled once earned), the pay and the funds; again, next (when there is
+ * a next mission) and map, the words to click. `reveal`: how much is drawn in yet (all, when not given). */
+export function resultSlide(m: ResultSlideModel, reveal: Reveal = { rows: 3, pay: m.pay }): Slide {
   const items: Item[] = [];
   const head = [m.chapter.toUpperCase(), `${m.n}`, m.name === `${m.n}` ? '' : m.name.toUpperCase()].filter(Boolean).join('  ');
   items.push({ kind: 'text', text: head, u: 0.07, v: 0.1, size: 0.058, ink: 'black', align: 'left' });
   items.push({ kind: 'text', text: m.time, u: 0.93, v: 0.1, size: 0.058, ink: 'black', align: 'right' });
   items.push({ kind: 'rule', u0: 0.06, v0: 0.165, u1: 0.94, v1: 0.165, ink: 'black' });
   items.push({ kind: 'text', text: m.won ? 'WON' : 'LOST', u: 0.5, v: 0.29, size: 0.15, ink: m.won ? 'blue' : 'red', align: 'center' });
-  m.stars.slice(0, 3).forEach((s, k) => {
+  m.stars.slice(0, Math.min(3, reveal.rows)).forEach((s, k) => {
     const v = 0.46 + k * 0.1, isMet = s.state === 'met';
     items.push({ kind: 'star', u: 0.1, v, size: 0.07, isFilled: s.earned, ink: 'black' });
     if (s.label) items.push({ kind: 'text', text: s.label, u: 0.16, v, size: 0.05, ink: 'black', align: 'left' });
@@ -135,8 +150,8 @@ export function resultSlide(m: ResultSlideModel): Slide {
     else if ((m.won && s.state === 'failed') || (!m.won && k === 0)) items.push({ kind: 'cross', u: 0.9, v, size: 0.055, ink: 'red' });
   });
   items.push({ kind: 'rule', u0: 0.06, v0: 0.76, u1: 0.94, v1: 0.76, ink: 'black' });
-  items.push({ kind: 'text', text: `PAY  +${m.pay}`, u: 0.07, v: 0.82, size: 0.05, ink: 'black', align: 'left' });
-  items.push({ kind: 'text', text: `FUNDS  ${m.currency}`, u: 0.93, v: 0.82, size: 0.05, ink: 'black', align: 'right' });
+  items.push({ kind: 'text', text: `PAY  +${reveal.pay}`, u: 0.07, v: 0.82, size: 0.05, ink: 'black', align: 'left', isFigure: true });
+  items.push({ kind: 'text', text: `FUNDS  ${m.currency - m.pay + reveal.pay}`, u: 0.93, v: 0.82, size: 0.05, ink: 'black', align: 'right', isFigure: true });
   const words: [string, string][] = [['again', 'AGAIN'], ...(m.hasNext ? [['next', 'NEXT'] as [string, string]] : []), ['map', 'MAP']];
   words.forEach(([id, text], k) => items.push({ kind: 'word', id, text, u: words.length === 3 ? 0.2 + k * 0.3 : 0.3 + k * 0.4, v: 0.92, size: 0.075, ink: 'black', align: 'center' }));
   // (The control a player most likely wants last, the keys' default: the next mission, the map after the last one,

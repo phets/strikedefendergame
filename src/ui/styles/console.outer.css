@@ -50,7 +50,6 @@
 :root[data-style="console"] .loop .wall .led { position: absolute; top: 1.2em; right: 4.6em; }
 :root[data-style="console"] .loop .wall .led.amber { right: 7em; }
 :root[data-style="console"] .loop .map { left: 4.3em; top: 5.6em; width: 117.2em; height: 57em; overflow: hidden; border-radius: 2.6em / 3em; box-shadow: inset 0 0 4em 1em #000, 0 0 0 .5em #08090a, 0 .14em 0 .66em rgba(255, 255, 255, .13), 0 0 5em rgba(53, 245, 138, .14); }
-:root[data-style="console"] .loop.result .map { display: none; }
 :root[data-style="console"] .loop :is(.terrain, .front) { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 :root[data-style="console"] .loop .terrain path { vector-effect: non-scaling-stroke; }
 :root[data-style="console"] .loop .terrain .contour { stroke: #1c7a4c; stroke-width: 1px; opacity: .75; }
@@ -170,33 +169,7 @@
 
 /* The result: one console. Its head, a status window (green or red), three star lamps each over its condition's
    small screen, the pay in an amber window, and the keys in a well. */
-:root[data-style="console"] .loop .board { top: 3em; width: 108em; height: 94em; margin-left: -54em; }
-:root[data-style="console"] .loop .sheet { left: 3em; right: 3em; top: 2em; bottom: 3em; padding: 2em 1.6em; box-shadow: none; }
-:root[data-style="console"] .loop .sheet .head { border-bottom: 0; padding: 0 1em; height: 5em; border-radius: .6em; background: #08090a; box-shadow: inset 0 .25em .6em #000, 0 .12em 0 rgba(255, 255, 255, .12); color: var(--cx-gg); }
 :root[data-style="console"] .loop .sheet .head :is(span, b, em) { font-size: 3em; text-shadow: var(--cx-glow-g); opacity: 1; }
-:root[data-style="console"] .loop .status { display: grid; place-items: center; position: relative; margin-top: 2.4em; height: 21em; overflow: hidden; border-radius: 1.6em / 2em; background: var(--cx-glass), #010202; box-shadow: var(--cx-glass-edge), 0 0 4em rgba(53, 245, 138, .18); animation: cx-lit var(--kit-t-flare) ease-out; }
-:root[data-style="console"] .loop .status::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--cx-sheen), var(--cx-scan) 0 0 / .42em .42em; }
-:root[data-style="console"] .loop .status b { font: 400 15em/1 var(--cx-face); letter-spacing: .2em; padding-left: .2em; color: var(--cx-gg); text-shadow: var(--cx-glow-g); }
-:root[data-style="console"] .loop.lost .status { background: var(--cx-glass-red), #020101; box-shadow: var(--cx-glass-edge), 0 0 4em rgba(255, 68, 51, .2); }
-:root[data-style="console"] .loop.lost .status b { color: var(--cx-rr); text-shadow: var(--cx-glow-r); }
-:root[data-style="console"] .loop .trio { top: 34em; left: 6em; right: 6em; }
-:root[data-style="console"] .loop .trio .slot { gap: 1em; }
-:root[data-style="console"] .loop .trio .slot > i, :root[data-style="console"] .loop .trio .slot:nth-child(2) > i { font-size: 12em; margin-top: 0; }
-:root[data-style="console"] .loop .cond { width: 12em; height: 9em; border: 0; border-radius: .8em / 1em; background: var(--cx-glass), #010202; box-shadow: var(--cx-glass-edge); }
-:root[data-style="console"] .loop .cond .pic { color: var(--cx-gg); filter: drop-shadow(0 0 .5em var(--cx-g)); }
-:root[data-style="console"] .loop .cond .mark { right: -3.4em; bottom: 1em; }
-:root[data-style="console"] .loop .cond .mark g { filter: none; }
-:root[data-style="console"] .loop .cond .mark.yes { color: var(--cx-g); }
-:root[data-style="console"] .loop .cond .mark.no { color: var(--cx-r); }
-:root[data-style="console"] .loop .pay { bottom: 19.6em; width: 46em; height: 11em; margin-left: -23em; background: none; }
-:root[data-style="console"] .loop .pay .lbl { left: -9em; top: 4.6em; }
-:root[data-style="console"] .loop .pay .phos { border-radius: 1em / 1.25em; background: var(--cx-glass-amber), #020101; box-shadow: var(--cx-glass-edge); color: var(--cx-aa); padding: 0 2em; justify-content: center; }
-:root[data-style="console"] .loop .pay .phos span { font-size: 7.4em; color: var(--cx-aa); text-shadow: var(--cx-glow-a); }
-:root[data-style="console"] .loop .pay .bar { left: 2em; right: 2em; bottom: .9em; background: rgba(255, 171, 46, .2); }
-:root[data-style="console"] .loop .pay .bar b { background: var(--cx-aa); box-shadow: 0 0 .6em var(--cx-a); }
-:root[data-style="console"] .loop .ctl { bottom: 5em; height: 12em; gap: 1.6em; padding: 0 1.2em; transform: translateX(-50%); border-radius: .9em; background: #08090a; box-shadow: inset 0 .25em .6em #000, 0 .12em 0 rgba(255, 255, 255, .12); }
-:root[data-style="console"] .loop .ctl .cap { width: 9.6em; height: 9em; }
-:root[data-style="console"] .loop .ctl .cap:focus-visible { box-shadow: var(--cx-key-edge), 0 0 1.6em rgba(53, 245, 138, .55); }
 
 /* ---- One family with the battle half (src/ui/styles/console.css): its baked plates (the housing, the screen in its
    bezel, the lamp window, the keys: tools/consoleBake.mjs), its phosphor portraits, its faces. ---- */
@@ -207,7 +180,6 @@
 :root[data-style="console"] .loop .offer .screen::after, :root[data-style="console"] .loop .status::after { inset: .5em; border-radius: .5em; background: var(--cx-scan) 0 0 / .42em .42em; }
 :root[data-style="console"] .loop .cap { background: var(--console-plate-key-up) center / 100% 100% no-repeat; box-shadow: none; border-radius: 0; }
 :root[data-style="console"] .loop .cap:not(:disabled):active { background: var(--console-plate-key-down) center / 100% 100% no-repeat; box-shadow: none; transform: none; }
-:root[data-style="console"] .loop .ctl .cap:focus-visible { box-shadow: 0 0 1.6em rgba(53, 245, 138, .45); }
 /* The start key: the brightest thing on the page. */
 :root[data-style="console"] .loop .cap.go, :root[data-style="console"] .loop .cap.go:not(:disabled):active { background: radial-gradient(90% 120% at 50% 50%, rgba(196, 255, 220, .95), rgba(53, 245, 138, .8) 45%, rgba(53, 245, 138, .25) 100%), var(--console-plate-key-up) center / 100% 100% no-repeat; border-radius: .8em; box-shadow: 0 0 2.4em rgba(53, 245, 138, .75), 0 0 6em rgba(53, 245, 138, .3); }
 :root[data-style="console"] .loop .cap.go:not(:disabled):active { transform: translateY(.3em); box-shadow: 0 0 3.4em rgba(53, 245, 138, .95); }
@@ -261,16 +233,10 @@
 @keyframes cx-on { 0% { opacity: 0; } 30% { opacity: .7; } 55% { opacity: .15; } 100% { opacity: 1; } }
 
 /* ---- The result: the stars light one after another, 350 ms apart, each with its lamp and its mark. ---- */
-:root[data-style="console"] .loop .trio .slot.on > i { animation: none; }
-:root[data-style="console"] .loop .trio .slot.on > i::before { animation: cx-lit var(--kit-t) ease-out backwards; animation-delay: calc(.5s + var(--k) * .35s); }
-:root[data-style="console"] .loop .cond .mark { animation-delay: calc(.6s + var(--k) * .35s); }
-:root[data-style="console"] .loop .status b { font-family: var(--cx-face); }
-:root[data-style="console"] .loop .sheet .head { padding: 0 1.6em; }
 
 /* The small numerals beside names (a mission's number, the year, the result's head) stay in the names' face: the
    seven-segment figures are for the number windows. The pay's sign too. */
 :root[data-style="console"] .loop :is(.mission .no, .title span, .sheet .head b, .sheet .head em, .keytag b) { font-family: var(--cx-face); }
-:root[data-style="console"] .loop .pay .phos span::before { font-family: var(--cx-face); }
 /* The large housings: the plate's middle laid as tiles, not stretched over the whole console. */
 :root[data-style="console"] .loop :is(.wall, .depot, .board) { border-image-repeat: round; }
 
@@ -286,7 +252,6 @@
 :root[data-style="console"] .loop .offer.dear .tag { color: var(--cx-aa); }
 :root[data-style="console"] .loop .offer.dear .tag b { text-shadow: var(--cx-glow-a); opacity: .9; }
 :root[data-style="console"] .loop .offer.dear .tag .led { background: radial-gradient(circle at 36% 30%, #4c4f55, #17181a 70%); box-shadow: 0 0 0 .13em #060607; }
-:root[data-style="console"] .loop .cond .mark.no { color: var(--cx-a); }
 
 /* ---- The gate as two windows, what opens the next place OF all the stars: no slash beside a figure. ---- */
 :root[data-style="console"] .loop .gatewin { border-image: none; gap: .8em; justify-content: flex-end; left: 22.6em; }
@@ -306,42 +271,11 @@
    wide status screen (the mission and its time in its header) and three lamp windows, a star, its condition's small
    screen and a lamp each, lit in turn; a desk sloping toward the player with the pay, the funds after it, and the
    keys, the one most likely wanted lit. Little bare housing anywhere. ---- */
-:root[data-style="console"] .loop.result { --loop-ground: rgba(1, 3, 2, .72); }
-:root[data-style="console"] .loop.result .wood { display: none; }
-:root[data-style="console"] .loop .board { left: 26.9em; top: 3em; width: 124em; height: 63.4em; margin: 0; transform-origin: 50% 0; transform: perspective(170em) rotateX(-5deg); animation: none; }
-:root[data-style="console"] .loop .sheet { inset: 0; padding: 0; }
-:root[data-style="console"] .loop .status { position: absolute; left: 2em; right: 2em; top: 2em; height: 29em; margin: 0; padding-top: 5em; }
-:root[data-style="console"] .loop .status b { font-size: 14em; }
-:root[data-style="console"] .loop .sheet .head { position: absolute; left: 5em; right: 5em; top: 4.2em; height: 4.4em; z-index: 2; padding: 0 .6em; border-image: none; border-bottom: .16em solid rgba(53, 245, 138, .5); background: none; }
-:root[data-style="console"] .loop.lost .sheet .head { border-bottom-color: rgba(255, 68, 51, .5); color: var(--cx-rr); }
 :root[data-style="console"] .loop.lost .sheet .head :is(span, b, em) { text-shadow: var(--cx-glow-r); }
 :root[data-style="console"] .loop .sheet .head :is(span, b, em) { font-size: 2.8em; }
-:root[data-style="console"] .loop .trio { left: 2em; right: 2em; top: 33em; height: 26.4em; gap: 2em; justify-content: space-between; }
-:root[data-style="console"] .loop .trio .slot { position: relative; flex: 1 1 0; width: auto; flex-direction: row; align-items: center; justify-content: center; gap: 3em; border: 0 solid transparent; border-image: var(--con-window); animation: cx-on .15s linear backwards; animation-delay: calc(var(--k) * 60ms); }
-:root[data-style="console"] .loop .trio .slot > i, :root[data-style="console"] .loop .trio .slot:nth-child(2) > i { font-size: 13em; }
-:root[data-style="console"] .loop .cond { width: 13em; height: 11em; }
-:root[data-style="console"] .loop .cond .pic { width: 6.4em; height: 6.4em; }
-:root[data-style="console"] .loop .cond .mark { display: none; }
-:root[data-style="console"] .loop.lost .trio .cond { opacity: .5; }
-:root[data-style="console"] .loop .trio .slot > .led { position: absolute; right: 2em; top: 2em; width: 1.8em; height: 1.8em; }
-:root[data-style="console"] .loop .trio .slot > .led.on { animation: cx-lit var(--kit-t) ease-out backwards; animation-delay: calc(.6s + var(--k) * .35s); }
-:root[data-style="console"] .loop .desk { display: block; left: 26.9em; top: 69.4em; width: 124em; height: 28.8em; transform-origin: 62em 28.8em; transform: perspective(170em) rotateX(24deg); }
-:root[data-style="console"] .loop .desk::after { content: ""; position: absolute; left: .4em; right: .4em; top: 100%; height: 2.2em; border-radius: 0 0 .8em .8em; background: linear-gradient(180deg, #1b1d21, #0b0c0e 70%, #050506); box-shadow: inset 0 .16em 0 rgba(255, 255, 255, .2), 0 1em 2em rgba(0, 0, 0, .7); }
-:root[data-style="console"] .loop .pay { z-index: 1; left: 31em; top: 76.4em; bottom: auto; width: 72em; height: 15em; margin: 0; transform-origin: 57.9em 21.8em; transform: perspective(170em) rotateX(24deg); animation: none; }
-:root[data-style="console"] .loop .pay .lbl { left: .4em; top: -2.6em; }
-:root[data-style="console"] .loop .pay .lbl.total-lbl { left: 39.4em; }
-:root[data-style="console"] .loop .pay .phos { inset: 0 auto 0 0; width: 35em; padding: 0 2em; }
-:root[data-style="console"] .loop .pay .phos span { font-size: 8.4em; }
-:root[data-style="console"] .loop .pay .bar { left: 2em; right: auto; width: 31em; bottom: 1.6em; }
 :root[data-style="console"] .loop .total { display: grid; place-items: center; position: absolute; left: 39em; top: 0; bottom: 0; width: 33em; border: 0 solid transparent; border-image: var(--con-window); animation: cx-on .15s linear backwards; }
 :root[data-style="console"] .loop .total b { font: 400 8.4em/1 var(--cx-seg); letter-spacing: .04em; color: var(--cx-gg); text-shadow: var(--cx-glow-g); }
-:root[data-style="console"] .loop .ctl { z-index: 1; left: 108em; top: 74.4em; bottom: auto; width: 39em; height: 19em; padding: 0 1.4em; gap: 1.4em; justify-content: center; border-image: var(--con-window); transform-origin: -19.1em 23.8em; transform: perspective(170em) rotateX(24deg); animation: none; }
-:root[data-style="console"] .loop .ctl .cap { width: 11em; height: 13em; }
-:root[data-style="console"] .loop .ctl .cap svg { width: 6em; height: 6em; }
 /* The keys are the brightest row; the one most likely wanted is lit green, as the start key is. */
-:root[data-style="console"] .loop .ctl .cap.main, :root[data-style="console"] .loop .ctl .cap.main:not(:disabled):active { background: radial-gradient(90% 120% at 50% 50%, rgba(196, 255, 220, .95), rgba(53, 245, 138, .8) 45%, rgba(53, 245, 138, .25) 100%), var(--console-plate-key-up) center / 100% 100% no-repeat; border-radius: .8em; box-shadow: 0 0 2.4em rgba(53, 245, 138, .75), 0 0 6em rgba(53, 245, 138, .3); }
-:root[data-style="console"] .loop .ctl .cap.main svg { color: #03140b; filter: none; }
-:root[data-style="console"] .loop .ctl .cap.main:not(:disabled):active { transform: translateY(.3em); }
 
 /* ---- The large housings (the wall, the depot, the result's unit and desk): the plate's edges as a frame, its middle
    painted (the plate's own tones, top to bottom, under fine brushed lines), so nothing is stretched or tiled into
@@ -349,8 +283,6 @@
 :root[data-style="console"] .loop :is(.wall, .depot, .board, .desk) { border: 0 solid transparent; border-image: var(--console-plate-housing) 40 / 1.5em stretch; border-radius: .7em;
   background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .028) 0 .07em, transparent .07em .3em), linear-gradient(180deg, #3d4045 0%, #2c2e33 55%, #1f2025 100%); }
 /* A loss: the status screen's glass is dark red under its red word (the bezel is the same). */
-:root[data-style="console"] .loop.lost .status::before { content: ""; position: absolute; inset: .8em; border-radius: .6em; background: radial-gradient(120% 130% at 50% 46%, #3a0d09 0%, #1a0504 55%, #060101 100%); }
-:root[data-style="console"] .loop .status b { position: relative; }
 
 /* ---- What the stars need. Before the mission: the MISSION unit grows downward (the funds shrink to a strip) and
    holds, under the mission's name and START, a row for each of its three stars: its lamp, its pictogram, its label,
@@ -378,16 +310,3 @@
 
 /* ---- After the mission: each lamp window says its star: the label, and the figure reached against what was needed.
    Met is green; a figure that missed is amber and the largest thing in its window. ---- */
-:root[data-style="console"] .loop .trio .slot { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 13em auto; align-content: center; justify-items: center; align-items: center; gap: .4em 0; padding: 1.4em 2em 1.8em; }
-:root[data-style="console"] .loop .trio .slot > i, :root[data-style="console"] .loop .trio .slot:nth-child(2) > i { font-size: 10.5em; }
-:root[data-style="console"] .loop .cond { width: 12em; height: 10em; }
-:root[data-style="console"] .loop .trio .said { grid-column: 1 / span 2; text-align: center; color: var(--cx-gg); }
-:root[data-style="console"] .loop .trio .said b { font: 400 2.5em/1.2 var(--cx-face); letter-spacing: .08em; opacity: .85; }
-:root[data-style="console"] .loop .trio .said p { font: 400 3.4em/1.2 var(--cx-face); }
-:root[data-style="console"] .loop .trio .said .num { font-family: var(--cx-seg); }
-:root[data-style="console"] .loop .trio .said u { opacity: .5; }
-:root[data-style="console"] .loop .trio .said .tgt { font-size: .78em; opacity: .75; }
-:root[data-style="console"] .loop .trio .met .said .now { color: var(--cx-gg); text-shadow: var(--cx-glow-g); }
-:root[data-style="console"] .loop .trio .failed .said .now { font-size: 1.25em; color: var(--cx-aa); text-shadow: var(--cx-glow-a); }
-:root[data-style="console"] .loop .trio .met .said .tgt:first-child { font-size: 1em; opacity: 1; text-shadow: var(--cx-glow-g); }
-:root[data-style="console"] .loop.lost .trio .said { opacity: .6; }

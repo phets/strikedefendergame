@@ -1,10 +1,10 @@
 /**
- * The three panels on the whiteboard (in the strike video game; the owner's design of 2026-12-12, a draft behind
- * `?panels=whiteboard`): the result after a mission, the Escape pause panel and the G graphics panel, each a slide
- * projected onto the board (whiteboard.ts). They keep their jobs and their keys: the pause's and the graphics'
- * listeners are the old panels' own (src/ui/pausePanel.ts `pauseKeys`, src/ui/graphicsPanel.ts `graphicsKeys`), the
- * graphics panel modal on G (the owner, 2026-12-04), the pause opened by Escape or the stopwatch's menu pusher; the
- * keys' focus is the hatched word. Drawing and input only: what each choice does is the caller's, as before.
+ * The three panels on the wall's screen (in the strike video game; the owner's design of 2026-12-12, landed as the
+ * default: "Land as default"): the result after a mission, the Escape pause panel and the G graphics panel, each a
+ * slide projected onto the screen hanging on the wall behind the table (whiteboard.ts), the camera rising to it. They
+ * replace the old glowing console panels and keep their jobs and keys (boardKeys.ts): the graphics panel modal on G (the
+ * owner, 2026-12-04), the pause opened by Escape or the stopwatch's menu pusher, the result's Enter (again), M (map), N
+ * (next); the keys' focus is the hatched word. Drawing and input only: what each choice does is the caller's.
  *
  * @module
  */
@@ -12,21 +12,24 @@ import type { ResultModel } from '../../game/outerModel';
 import { presetMatching, presetOf, SETTINGS, withSetting, type Setting } from '../../render/core/graphicsSettings';
 import type { Rung } from '../../render/core/quality';
 import { bindKeys } from '../keymap';
-import { graphicsKeys, type GraphicsActions } from '../graphicsPanel';
-import { pauseKeys, type PauseActions } from '../pausePanel';
+import { graphicsKeys, pauseKeys, resultKeys, type GraphicsActions, type PauseActions } from './boardKeys';
 import { mmssRound } from '../timeText';
-import { graphicsSlide, pauseSlide, resultSlide, scaleOf, scaleValue, VOLUME_STEPS, type Slide } from './boardLayout';
-import { createWhiteboard, type Whiteboard } from './whiteboard';
+import { graphicsSlide, pauseSlide, RESULT_REVEAL, resultSlide, revealAt, scaleOf, scaleValue, VOLUME_STEPS, type Slide } from './boardLayout';
+import { createWhiteboard, type BoardMount, type Whiteboard } from './whiteboard';
 import { slideFaceIn } from './boardArt';
-import specialElite from '../fonts/special-elite.ttf?url';
+import specialElite from '../fonts/special-elite.woff?url';
 
-/** The battle's board now (one a battle, freed with it), for the result that comes after the battle's own panels. */
-let live: Whiteboard | null = null;
+/** The battle's board now (one a battle, freed with it), for the result that comes after the battle's own panels; what
+ * a press of the result's words does (its keys too), and the timer of its reveal. */
+let live: Whiteboard | null = null, resultPress: ((id: string) => void) | null = null, revealTimer = 0;
 
-/** The battle's board on its view's `overlay`, its presses over `host`, taken away when `signal` aborts. */
-export function mountBoard(overlay: Parameters<typeof createWhiteboard>[0], host: HTMLElement, signal: AbortSignal): Whiteboard {
-  const board = createWhiteboard(overlay, host);
+/** The board on `overlay` (the battle view's overlay, or the table room's scene and camera, `mount`), its presses over
+ * `host`, taken away when `signal` aborts. */
+export function mountBoard(overlay: Parameters<typeof createWhiteboard>[0], host: HTMLElement, signal: AbortSignal, mount: BoardMount = {}): Whiteboard {
+  const board = createWhiteboard(overlay, host, mount);
   live = board;
+  // (The result's keys, the battle's only: Enter again, M the map, N the next mission, while its slide is on.)
+  if (!mount.attach) bindKeys('result', resultKeys({ isShown: () => board.kind === 'result' && board.isLive, has: id => !!board.boxOf(id), press: id => resultPress?.(id) }), signal);
   // (The slides' face loaded first: no slide is painted, nor any mark painted ahead, before it is in.)
   void slideFaceIn(specialElite).catch(e => console.error(e));
   // (A result's words and marks painted ahead too: its figures and labels are the mission's, painted at its end.)
@@ -41,7 +44,7 @@ export function mountBoard(overlay: Parameters<typeof createWhiteboard>[0], host
     result: (r: ResultModel) => showResultBoard(r, () => {}, r.next ? () => {} : undefined, () => {}),
   };
   (window as { __board?: typeof hook }).__board = hook;
-  signal.addEventListener('abort', () => { board.dispose(); if (live === board) live = null; if ((window as { __board?: typeof hook }).__board === hook) delete (window as { __board?: typeof hook }).__board; });
+  signal.addEventListener('abort', () => { board.dispose(); clearInterval(revealTimer); if (live === board) { live = null; resultPress = null; } if ((window as { __board?: typeof hook }).__board === hook) delete (window as { __board?: typeof hook }).__board; });
   return board;
 }
 
@@ -132,13 +135,28 @@ export function mountBoardGraphics(actions: GraphicsActions, board: Whiteboard, 
 }
 
 /** The result `r` on the battle's board, its words doing `again`, `next` (no word without a next mission) and `chapter`
- * (the map); false when there is no board (the old screen is shown then). */
+ * (the map), its keys too: its stars' rows drawn in one by one and its pay counted up once the slide is on (about
+ * 1.5 s); false when there is no board. */
 export function showResultBoard(r: ResultModel, again: () => void, next: (() => void) | undefined, chapter: () => void): boolean {
-  if (!live) return false;
-  const slide = resultSlide({
+  const board = live;
+  if (!board) return false;
+  const model = {
     won: r.won, chapter: r.chapter, n: r.n, name: r.name, time: mmssRound(r.time), pay: r.pay, currency: r.currency, hasNext: !!next,
     stars: r.starViews.map((s, j) => ({ label: s.label, now: s.now, target: s.target, state: s.state, earned: !!r.stars[j] })),
-  });
-  live.show('result', slide, { press: id => { if (id === 'again') again(); else if (id === 'next') next?.(); else if (id === 'map') chapter(); }, drag: () => {}, release: () => {} });
+  };
+  const rows = Math.min(3, model.stars.length);
+  resultPress = id => { if (id === 'again') again(); else if (id === 'next') next?.(); else if (id === 'map') chapter(); };
+  board.show('result', resultSlide(model, { rows: 0, pay: 0 }), { press: id => resultPress?.(id), drag: () => {}, release: () => {} });
+  // (The reveal: redrawn a step at a time from when the slide lies on the screen; a row's or a figure's change only.)
+  clearInterval(revealTimer);
+  let from = 0, shown = '';
+  revealTimer = window.setInterval(() => {
+    if (live !== board || board.kind !== 'result') { clearInterval(revealTimer); return; }
+    if (!board.isLive) return;
+    from ||= performance.now();
+    const t = (performance.now() - from) / 1000, at = revealAt(t, rows, model.pay), key = `${at.rows} ${at.pay}`;
+    if (key !== shown) { shown = key; board.redraw(resultSlide(model, at)); }
+    if (t >= RESULT_REVEAL.totalS) clearInterval(revealTimer);
+  }, 50);
   return true;
 }

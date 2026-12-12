@@ -8,7 +8,7 @@
  * @module
  */
 import type { Clock } from '../rules/clock';
-import type { PauseActions } from '../ui/pausePanel';
+import type { PauseActions } from '../ui/board/boardKeys';
 
 /** The page's address with parameter `name` set to `value` (taken out when null). */
 export function addressWith(href: string, name: string, value: string | null): string {
