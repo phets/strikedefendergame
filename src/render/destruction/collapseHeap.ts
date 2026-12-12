@@ -13,7 +13,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { float, hash, mix, mx_noise_float, positionWorld, smoothstep, texture, uniform, vec2 } from 'three/tsl';
+import { attribute, float, hash, mix, mx_noise_float, positionWorld, smoothstep, texture, uniform, vec2 } from 'three/tsl';
 import type { HousePaint, Trim } from '../houses/houseTypes';
 import { rubbleMound } from './landmarkFall';
 import { KIT, cornerStubs, ruinPieces, type Ring } from './ruinPlan';
@@ -73,21 +73,47 @@ export function collapseHeap(albedo: THREE.Texture, trim: Trim, paint: HousePain
 
 /** The mounds' one material, made once for the trim sheet. */
 let made: { albedo: THREE.Texture; material: THREE.Material } | null = null;
+/** The mounds' cells' material (stillBatch.ts), made once for the trim sheet. */
+let madeCells: { albedo: THREE.Texture; material: THREE.Material } | null = null;
 
-/** The mounds' material on the trim sheet's colour `albedo`: three places on the mound's band, chosen by patches,
- * tinted, sooted toward the middle (its values from the mesh as it draws). */
+/** A mound's values as nodes: its band on the trim sheet, tint, middle, reach and seed. */
+interface MoundNodes { band: THREE.Node<'vec2'> & { x: THREE.Node<'float'>; y: THREE.Node<'float'> }; tint: THREE.Node<'vec3'>; middle: THREE.Node<'vec3'> & { xz: THREE.Node<'vec2'> }; reach: THREE.Node<'float'>; seed: THREE.Node<'float'> }
+
+/** The mounds' shader on the trim sheet's colour `albedo` from mound values `v`: three places on the mound's band,
+ * chosen by patches, tinted, sooted toward the middle. */
+function moundShader(albedo: THREE.Texture, v: MoundNodes): THREE.Material {
+  const soot = mix(float(HEAP.soot), float(1), smoothstep(0.1, 1, positionWorld.xz.sub(v.middle.xz).length().div(v.reach).add(mx_noise_float(positionWorld.div(3.1)).mul(0.15))));
+  const n = mx_noise_float(positionWorld.div(4.5)), spot = (k: number) => texture(albedo, vec2(hash(v.seed.add(k * 7.3)).mul(0.94).add(0.03), v.band.x.add(v.band.y.sub(v.band.x).mul(0.5)))).rgb;
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
+  material.colorNode = n.greaterThan(0.2).select(spot(0), n.lessThan(-0.2).select(spot(1), spot(2))).mul(v.tint).mul(soot).mul(mx_noise_float(positionWorld.div(1.3)).mul(0.15).add(0.6));
+  return material;
+}
+
+/** The mounds' material on the trim sheet's colour `albedo`, its values from the mesh as it draws (its userData.heap). */
 function moundMaterial(albedo: THREE.Texture): THREE.Material {
   if (made?.albedo === albedo) return made.material;
   const none: MoundData = { band: new THREE.Vector2(0, 0.05), tint: new THREE.Vector3(1, 1, 1), middle: new THREE.Vector3(), reach: 10, seed: 0 };
   const of = <K extends keyof MoundData>(key: K) => uniform(none[key] as never).onObjectUpdate(({ object }) => ((object?.userData.heap as MoundData | undefined) ?? none)[key] as never);
-  const band = of('band') as unknown as THREE.Node<'vec2'> & { x: THREE.Node<'float'>; y: THREE.Node<'float'> }, tint = of('tint') as unknown as THREE.Node<'vec3'>;
-  const middle = of('middle') as unknown as THREE.Node<'vec3'> & { xz: THREE.Node<'vec2'> }, reach = of('reach') as unknown as THREE.Node<'float'>, seed = of('seed') as unknown as THREE.Node<'float'>;
-  const soot = mix(float(HEAP.soot), float(1), smoothstep(0.1, 1, positionWorld.xz.sub(middle.xz).length().div(reach).add(mx_noise_float(positionWorld.div(3.1)).mul(0.15))));
-  const n = mx_noise_float(positionWorld.div(4.5)), spot = (k: number) => texture(albedo, vec2(hash(seed.add(k * 7.3)).mul(0.94).add(0.03), band.x.add(band.y.sub(band.x).mul(0.5)))).rgb;
-  const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
-  material.colorNode = n.greaterThan(0.2).select(spot(0), n.lessThan(-0.2).select(spot(1), spot(2))).mul(tint).mul(soot).mul(mx_noise_float(positionWorld.div(1.3)).mul(0.15).add(0.6));
-  made = { albedo, material };
-  return material;
+  made = { albedo, material: moundShader(albedo, { band: of('band'), tint: of('tint'), middle: of('middle'), reach: of('reach'), seed: of('seed') } as unknown as MoundNodes) };
+  return made.material;
+}
+
+/** The mounds' cells' attributes (stillBatch.ts): each mound's values on every vertex (heapValues). */
+export const HEAP_ATTRS = { position: 3, normal: 3, aBand: 2, aTint: 3, aMiddle: 3, aRS: 2 } as const;
+
+/** The mounds' cells' material on `albedo` (stillBatch.ts): the mounds' shader, each vertex's mound values its own
+ * attributes (HEAP_ATTRS). */
+export function moundCellMaterial(albedo: THREE.Texture): THREE.Material {
+  if (madeCells?.albedo === albedo) return madeCells.material;
+  const rs = attribute<'vec2'>('aRS', 'vec2') as unknown as { x: THREE.Node<'float'>; y: THREE.Node<'float'> };
+  madeCells = { albedo, material: moundShader(albedo, { band: attribute('aBand', 'vec2'), tint: attribute('aTint', 'vec3'), middle: attribute('aMiddle', 'vec3'), reach: rs.x, seed: rs.y } as unknown as MoundNodes) };
+  return madeCells.material;
+}
+
+/** Mound `m`'s values for its cell's vertices (HEAP_ATTRS). */
+export function heapValues(m: THREE.Mesh): Record<string, number[]> {
+  const h = m.userData.heap as MoundData;
+  return { aBand: [h.band.x, h.band.y], aTint: [h.tint.x, h.tint.y, h.tint.z], aMiddle: [h.middle.x, h.middle.y, h.middle.z], aRS: [h.reach, h.seed] };
 }
 
 /** `mound` (its heap `height` m) risen `t` s into its fall: out of the ground, eased, over HEAP.rise s. */

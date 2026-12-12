@@ -35,7 +35,7 @@ let shared: THREE.MeshStandardNodeMaterial | null = null;
 
 /** The cover's material: dirt and dust in patches, scorched toward the middle (`aIn`, m into the outline), its edge past
  * the outline cut ragged. */
-function coverMaterial(): THREE.MeshStandardNodeMaterial {
+export function coverMaterial(): THREE.MeshStandardNodeMaterial {
   if (shared) return shared;
   const inward = attribute<'float'>('aIn', 'float'), n = mx_noise_float(positionWorld.div(2.3)), fine = mx_noise_float(positionWorld.div(0.6));
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
