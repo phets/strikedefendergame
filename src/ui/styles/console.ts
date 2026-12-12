@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { GEL_AIM_INK, GEL_OURS_INK } from '../../render/marks/projector';
+import { AIM_BLACK, AIM_BLACK_IDLE, AIM_BLACK_INK, GEL_AIM_INK, GEL_OURS_INK } from '../../render/marks/projector';
 import type { MarkStyle } from '../marks';
 import type { StyleDef } from '../style';
 import sheet from './console.css?inline';
@@ -30,7 +30,7 @@ const OURS_PLATE = '4,12,30', OURS_CHIP = '14,40,84';
 /** Our aim: the projector's felt-tip green (GEL_AIM_INK; the owner, 2026-12-12: "Draw our aiming symbols in green"),
  * the call's lane, rings and dots, the cursor's ring, a guided weapon's target and launch, the hover's reach; dimmed for
  * the cursor's ring while the unit is not ready. Laid as ink on the acetate, unlifted: the ink darkens, it never glows. */
-const AIM = GEL_AIM_INK, AIM_IDLE = '96,150,108';
+const AIM = AIM_BLACK ? AIM_BLACK_INK : GEL_AIM_INK, AIM_IDLE = AIM_BLACK ? AIM_BLACK_IDLE : '96,150,108';
 
 /** A 1985 command post's targeting overlay. */
 const CONSOLE_MARKS: MarkStyle = {
@@ -43,7 +43,8 @@ const CONSOLE_MARKS: MarkStyle = {
   warn: { shape: 'hazard', rgb: AMBER, ink: AMBER_CORE, edge: AMBER, width: 2.6 },
   enemy: { group: true, march: 0.9, bandFill: 0.1, bandWidth: 1.5, bandAlpha: 0.7, bandUnder: 0.4, rgb: RED, core: RED_CORE, lead: RED, leadLine: RED, gun: '255,170,40', missile: '190,110,255', markEdge: '40,0,0', ring: 2, ringThreat: 2.6, reach: 0.03, reachThreat: 0.07, sideHit: '124,236,62', frontHit: '170,174,180' },
   air: { tracer: AMBER_CORE, trail: '240,240,240', smoke: '60,60,60', ownTrail: OURS_CORE, head: OURS_CORE, headEdge: OURS, flash: '255,240,190' },
-  chip: { ours: OURS_CHIP, lost: '90,16,10', ink: OURS_CORE, arc: AIM, plane: OURS, planeDark: OURS_PLATE, planeInk: OURS_CORE },
+  // (The chip's arc is on the HUD's dark glass, not the table: green whichever ink the aim takes.)
+  chip: { ours: OURS_CHIP, lost: '90,16,10', ink: OURS_CORE, arc: GEL_AIM_INK, plane: OURS, planeDark: OURS_PLATE, planeInk: OURS_CORE },
 };
 
 /** The style "console": its plates by file name (console/plates/<name>.png). */

@@ -20,7 +20,7 @@ import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX } from './ma
 import { FELT } from './feltGrain';
 import type { MarkGpu } from './markTypes';
 import { zonesOver } from './frontZones';
-import { LENS_AXIS, lensAt, lensShift, sheetAt, thrownInk } from './projector';
+import { FILM, LENS_AXIS, filmOver, lensAt, lensShift, sheetAt, thrownInk } from './projector';
 import { feltAt, inkOf, inkOn, strokeDensity } from './feltTip';
 
 type F = THREE.Node<'float'>;
@@ -183,18 +183,23 @@ function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac
   const start = int(head.x), count = int(head.y);
   // (A run: the shapes of one polyline, laid as one: each pixel takes the strongest of them, so a translucent strip is
   // not darker where its segments meet.)
-  const run: Run = { glow: float(0).toVar(), glowRgb: vec3(0).toVar(), casing: float(0).toVar(), cover: float(0).toVar(), rgb: vec3(0).toVar(), lampR: float(0).toVar(), lampB: float(0).toVar() };
+  const run: Run = { glow: float(0).toVar(), glowRgb: vec3(0).toVar(), casing: float(0).toVar(), cover: float(0).toVar(), rgb: vec3(0).toVar(), lampR: float(0).toVar(), lampB: float(0).toVar(), film: float(1e4).toVar() };
   Loop({ start: int(0), end: count, type: 'int', condition: '<' }, ({ i }: { i: THREE.Node<'int'> }) => {
     const n = start.add(i), k = int(textureLoad(s.list.value, ivec2(n.mod(LIST_ROW), n.div(LIST_ROW))).x);
     drawShape(k, q, jac, colour, fade, haze, u, s, run);
   });
   // (A run cut by the tile's edge, its last shape in another tile, laid on here.)
   layRun(colour, run, s.lamp);
+  // (The film cut round the tile's marks drawn on one (FILM_INKS'), under their ink: the nearest cutout's.)
+  if (s.lamp) If(run.film.lessThan(FILM.reachPx), () => { filmOver(colour, run.film); });
 }
 
 /** A run's strongest glow (and its colour), casing and cover (and its colour) so far; the projector's red and blue
  * covers (its lens parts the colours). */
-interface Run { glow: F; glowRgb: V3; casing: F; cover: F; rgb: V3; lampR: F; lampB: F }
+interface Run { glow: F; glowRgb: V3; casing: F; cover: F; rgb: V3; lampR: F; lampB: F;
+  /** The tile's film (projector.ts filmOver): the pixel's distance from its cutouts' cut, px (less than 0 inside).
+   * Not a run's: never laid on, nor cleared with one. */
+  film: F }
 
 /** Lays `run` on `colour`: on the screen inked, on the ground (`lamp`) as the projector's sheet's felt-tip ink
  * (feltTip.ts): its colour's ink holding back the light, each channel as far as the lens has parted it, its casing a
@@ -224,7 +229,9 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const tangent = vec2(normal.y.negate(), normal.x), across = vec2(dot(normal, jac.x), dot(normal, jac.y)).length().max(1e-4).toVar(), onward = vec2(dot(tangent, jac.x), dot(tangent, jac.y)).length().max(1e-4).toVar();
   const kind = t0.x, isGlyph = kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), isFill = kind.greaterThan(1.5).and(kind.lessThan(4.5)).or(isGlyph).or(kind.greaterThan(KIND.roof - 0.5));
   const isDome = kind.greaterThan(KIND.dome - 0.5);
-  const isVital = t0.y.mod(4).greaterThan(1.5), isThrown = t0.y.mod(128).greaterThan(63.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))).toVar(), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).toVar();
+  const isVital = t0.y.mod(4).greaterThan(1.5), isThrown = t0.y.mod(128).greaterThan(63.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))).toVar();
+  // (A mark on film (FILM_INKS'): a broad felt tip, FILM.inkWidth times its stroke.)
+  const isFilm = t0.y.mod(256).greaterThan(127.5), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).mul(select(isFilm, float(FILM.inkWidth), float(1))).toVar();
   // (Held to a point: hidden where the scene's depth there is nearer than the point.)
   const anchor = int(t2.z), shown = fade.toVar();
   // (A building's own faces: never faint, they are what is seen; nor a mark drawn whole.)
@@ -273,6 +280,14 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
       lampR.assign(lit.x); cover.assign(lit.y); lampB.assign(lit.z);
     });
     felt.assign(feltOf(t0, t1, q, { dist, along, dpx, reach, half, across, isFill, goesOn }, max(cover, max(lampR, lampB)), lamp.mpp));
+    // (On a cutout of film (FILM_INKS'): cut a margin round the ink, one clean line (no wander: a cut that wandered by
+    // the pixel read beaded); the cutouts round a mark's shapes joined smoothly into one (a smooth minimum: a lane's
+    // edge of dots and dashes otherwise cut a scalloped edge).)
+    If(isFilm.and(shown.greaterThan(0.5)), () => {
+      const cut = select(isFill, dpx, abs(dpx).sub(half)).sub(FILM.marginPx);
+      const joinK = float(FILM.joinPx), h = max(joinK.sub(abs(cut.sub(run.film))), 0).div(joinK);
+      run.film.assign(min(cut, run.film).sub(h.mul(h).mul(joinK).mul(0.25)));
+    });
   }
   // (A text's casing is its dark outline, t4.z px out from its edge.)
   const casing = select(isGlyph, clamp(t4.z.sub(dpx).add(0.5), 0, 1).mul(t4.w).mul(select(isHollow, float(0), float(1))), select(isFill, float(0), clamp(half.add(t4.z).sub(reach).add(0.5), 0, 1).mul(t4.w).mul(min(1, t3.w.mul(1.5)))));
@@ -283,7 +298,10 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const pure = t3.xyz, graded = mix(vec3(dot(pure, vec3(0.299, 0.587, 0.114))), pure, 1.08).sub(0.5).mul(1.12).add(0.5).clamp(0, 1);
   // (Laid after the pause's drain: a mark inked `keep` comes out of it in its own colours with nothing pushed against it.)
   const rgb = mix(mix(mix(pure, graded, u.world.mul(MATCH.grade)), vec3(...MATCH.horizon), haze.mul(MATCH.haze)), vec3(1), select(isPulse, u.flash, float(0)));
-  const strength = t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1)));
+  // (A mark on film: its strokes dense black wherever they lie (as the case's slides' black), their alpha and the haze
+  // not thinning them (a fill keeps its own: the lane's faint tint), the felt tip's grain a light texture in it.)
+  const strength = select(isFilm, seen.mul(select(isFill, t3.w, float(1))), t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1))));
+  felt.assign(select(isFilm, mix(float(1), felt, FILM.grain), felt));
   // Into the run; laid on at its last shape (a lone shape is a run of one).
   const g = glow.mul(strength), c = casing.mul(seen), v = cover.mul(strength).mul(felt);
   run.glowRgb.assign(select(g.greaterThanEqual(run.glow), rgb, run.glowRgb)); run.glow.assign(max(run.glow, g));
