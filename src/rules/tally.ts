@@ -22,6 +22,7 @@ import type { Balance } from './spec';
 import type { Battle } from './state';
 import { STEP } from './clock';
 import { stretchesWon } from './front';
+import { flattenedOf } from './frontSources';
 
 /** How long after a strike's first knock-out its others still count as the same strike, s. */
 const STRIKE_WINDOW = 2;
@@ -56,6 +57,8 @@ export interface Tally {
   time: number;
   /** Our tanks at the front that our own calls have hurt (0 in a battle without a front). */
   ownHurt: number;
+  /** A front's sources flattened (src/rules/frontSources.ts; 0 in a battle without them). */
+  flattened: number;
   /** A front's stretches at the far edge, ours for good or for now (0 in a battle without a front). */
   ground: number;
   /** The strikes closed so far by the vehicles each knocked out: `strikes[k]` strikes knocked out exactly `k`. */
@@ -85,7 +88,7 @@ export interface Tally {
 /** A tally for battle `s`, taken at its start (before the first step and the first purchase). A strike's window is
  * `window` s. */
 export function newTally(s: Battle, window = STRIKE_WINDOW): Tally {
-  const t: Tally = { hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, early: 0, overlap: 0, razed: 0, time: s.time, ownHurt: 0, ground: 0, strikes: [], open: 0, openAt: 0, seen: { window, start: s.money, income: 0, earned: s.earned.length, beaten: s.beaten.length, kills: s.kills, lost: s.lost, onAt: [], flags: [] } };
+  const t: Tally = { hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, early: 0, overlap: 0, razed: 0, time: s.time, ownHurt: 0, ground: 0, flattened: 0, strikes: [], open: 0, openAt: 0, seen: { window, start: s.money, income: 0, earned: s.earned.length, beaten: s.beaten.length, kills: s.kills, lost: s.lost, onAt: [], flags: [] } };
   readHold(t, s, s.cfg);
   return t;
 }
@@ -111,6 +114,7 @@ function readFront(t: Tally, s: Battle): void {
   for (const q of s.front!.ours) if (q.hurtByOwn) hurt++;
   t.ownHurt = hurt;
   t.ground = stretchesWon(s);
+  t.flattened = flattenedOf(s);
 }
 
 /** How many strikes knocked out `k` or more vehicles, the one still open among them. */

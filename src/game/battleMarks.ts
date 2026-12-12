@@ -20,6 +20,7 @@ import { edgeArrow } from '../ui/edgeInk';
 import { GEL_OURS_INK, GEL_THEIRS_INK, paintSheet } from '../render/marks/projector';
 import { mountEdgeBand } from '../ui/edgeBand';
 import { mountRearEdge } from '../ui/rearEdge';
+import { mountSourceInk } from '../ui/sourceInk';
 import { zoneKeeper, zoneUnitsOf } from '../ui/frontZones';
 import { banksBoxOf } from '../ui/zoneBanks';
 import { mountColumnCues } from '../ui/columnCues';
@@ -90,6 +91,8 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
   const dust = view.marks && view.props ? createProjectorDust(view.props) : null;
   /** The drop's ground field: how far it is shown (0 to 1) and when that was last moved, ms. */
   let fieldOn = 0, fieldAt = 0;
+  /** The camera's turn at the first frame (the opening view): the sources' letters are written upright to it, once. */
+  let inkAz: number | undefined;
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
   const threatOf = () => {
     const flightOf = (id: string) => battle.flights.find(f => f.id === id);
@@ -144,7 +147,10 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
         zones.draw(zoneUnitsOf(battle), battle.time, table.front.fire.range / 2);
         // (Our rear edge, where the hold is lost: the mission's line in our ink, red-orange where broken through,
         // src/ui/rearEdge.ts.)
-        mountRearEdge(view.marks, battle);
+        // (Where the front is lost at the border, the border instead, in black; the enemy's sources outlined and lettered,
+        // src/ui/sourceInk.ts.)
+        if (table.front.lose !== 'border') mountRearEdge(view.marks, battle);
+        mountSourceInk(view.marks, battle, area.border, (inkAz ??= camera.az));
         // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts;
         // in a meeting before its line forms, the enemy's column closing on ours, src/rules/frontMeet.ts. Ours waits for
         // the arrows' green: `closingCuesOf(battle, 'ours')`.)

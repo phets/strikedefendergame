@@ -88,6 +88,22 @@ export function weakest(f: FrontSpec, q: Frame, front: FrontState, sign: 1 | -1,
   return best < 0 && (skip || isAny) ? weakest(f, q, front, sign, on, near, 0, isAny && !!skip, only) : best >= 0 ? best : Math.max(0, 31 - Math.clz32(only & -only));
 }
 
+/** The stretch one of our platoons joins where its schedule says `thinnest` (the owner, 2026-12-12: "the new tanks
+ * going to the thinnest stretch"): the one where our running tanks (`oursOn`) are fewest against the enemy's
+ * (`theirsOn`), then the one with the fewest of ours, then the one whose line stands furthest behind its run, then
+ * the lower; never one closed by water where our line stands, nor one of `skip` (the other platoons of its move)
+ * while another is open. The cue is the platoon itself: it drives to where our zone is thinnest. */
+export function thinnest(f: FrontSpec, front: FrontState, oursOn: readonly number[], theirsOn: readonly number[], skip = 0): number {
+  let best = -1;
+  for (let k = 0; k < f.stretches; k++) {
+    if (isWaterAt(f, k, front.line[k]!) || (skip & (1 << k)) !== 0) continue;
+    if (best < 0) { best = k; continue; }
+    const net = oursOn[k]! - theirsOn[k]!, was = oursOn[best]! - theirsOn[best]!;
+    if (net < was || (net === was && (oursOn[k]! < oursOn[best]! || (oursOn[k] === oursOn[best] && runOf(f, front, k) < runOf(f, front, best) - 1e-6)))) best = k;
+  }
+  return best < 0 ? (skip ? thinnest(f, front, oursOn, theirsOn) : 0) : best;
+}
+
 /** Whether an arriving group of side `sign` passes stretch `k` by while another is open (weakest): the enemy's, where
  * our line stands on the river's bank with no way on, or holds its hold line (src/rules/frontObjective.ts: his
  * columns feed the push); ours, where our line stands on its far edge, its bank or its hold line. */
@@ -245,12 +261,13 @@ const NEXT_M = 5;
  * stretch (src/rules/front.ts countTanks), raised by each tank that joins. */
 export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState, oursOn: number[], theirsOn: number[]): void {
   for (const v of s.vehicles) {
-    if (v.hp <= 0 || v.along < 0 || v.at || v.wave < 0) continue;
+    // (A tank sent to fill the enemy's line is of no wave, and joins the stretch it fills: src/rules/frontRefill.ts.)
+    if (v.hp <= 0 || v.along < 0 || v.at || (v.wave < 0 && v.refill === undefined)) continue;
     // (At its road's end it chooses and leaves however far it still is: a road that stops short of the line, at a cut
     // border.)
     const p = placeAlong(s.routes[v.route]!, v.along), depth = depthOf(f, q, p.x, p.y), key = `e${v.wave}`, isEnd = v.along >= s.routes[v.route]!.length - 1;
     if (isFlanking(s, f, front, v.wave)) { joinFlank(s, b, f, q, front, v, p, theirsOn); continue; }
-    let k = front.joins[key];
+    let k = v.refill ?? front.joins[key];
     if (k === undefined) {
       const isSeeking = !!s.cfg.waves && isCounter(s.cfg.waves, v.wave), isAimed = isSeeking && findShoulder(f, q, front, oursOn);
       const to = isAimed ? SHOULDER.at : weakest(f, q, front, -1, countChosen(s, front, theirsOn), isPincer(s, v.wave) ? p : undefined, takenBy(s, front, v.wave), true, s.cfg.waves ? sectorOf(s.cfg.waves, v.wave) : ~0);
@@ -265,7 +282,7 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     joinLine(s, b, f, q, front, v, v.at!, k, false);
     theirsOn[k]!++;
   }
-  const road = s.routes[0];
+  const road = s.routes[0], a = f.ours.arrive;
   if (!road) return;
   for (const t of front.ours) {
     if (t.along === undefined || t.hp <= 0) continue;
@@ -275,7 +292,7 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     t.x = p.x;
     t.y = p.y;
     t.heading = p.heading;
-    const k = front.joins[key] ?? weakest(f, q, front, 1, oursOn, undefined, t.move === undefined ? 0 : takenByOurs(front, t.move, key));
+    const skip = t.move === undefined ? 0 : takenByOurs(front, t.move, key), k = front.joins[key] ?? (a?.to === 'thinnest' ? thinnest(f, front, oursOn, theirsOn, skip) : weakest(f, q, front, 1, oursOn, undefined, skip));
     // (Kept to its road past a house no further than its stretch's hold line: src/rules/frontObjective.ts.)
     const line = front.line[k]!, leave = leaveOf(f, front, t.id), isShort = depth < line - leave || (depth < Math.min(line + leave, holdOf(f, k)) && isHouseBetween(b, f, q, p.x, p.y, line, k));
     if (isShort && t.along < (f.road ?? road).length && !isBridgeAhead(f, f.ground?.bridges, p, line, BRIDGE_M)) continue;

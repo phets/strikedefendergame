@@ -49,6 +49,9 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   /** One of the enemy's tanks that stand round the end of our line on the front's open flank
    * (src/rules/frontFlank.ts): its place is beyond the strip's side, and it faces into the strip. */
   flank?: true;
+  /** One of the tanks sent to fill the enemy's line (src/rules/frontRefill.ts): the stretch it fills (it chooses
+   * nothing on its way). */
+  refill?: number;
   /** The building place it holds (a nest). */
   spot?: string;
   /** Whether its squad has got out (a carrier, src/rules/dismount.ts). */
