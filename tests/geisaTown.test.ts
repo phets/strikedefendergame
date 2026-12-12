@@ -56,7 +56,7 @@ describe('the enemy’s reserve in a mission in acts', () => {
   it('starts the bridgehead where mission 2’s win leaves it, slanted along the B278', () => {
     // (Mission 2's stretch 3 at its far edge, less `won`: its line at the win. Each end of mission 4's stretch 0 lies
     // on it, within 10 m.)
-    const m2 = MISSIONS['geisa-nw']!.front!, f = m.front!, q2 = frameOf(m2), line2 = q2.length - B.frontRules.won;
+    const m2 = MISSIONS['geisa-nw']!.front!, f = m.front!, q2 = frameOf(m2), line2 = q2.length - B.frontRules!.won;
     const at0 = onStretch(f.ours.at, 0);
     for (const across of [leftOf(f, 0), leftOf(f, 1)]) {
       const p = pointOf(f, at0, across);
