@@ -4,14 +4,18 @@
  * the projector's zoom) and the camera eased from the title's view to the chooser's; the loading of the battle
  * (`load`: the chapter's case, the mission's world, the warm-ups) started only once the opening stands still on its
  * title frame, the 1985 fill showing its true share (src/game/startup.ts `startProgress`, the progress hook);
- * once done, the case opened and the mission slide pushed on over the map, and the case handed to the chooser. A click
+ * once done, the case opened and the mission slide pushed on over the map, and the case handed to the chooser. The
+ * opening's slides (FEZ GAMES, then the game's title over 1985) are on the screen on the wall behind the table, the
+ * camera up at it (the owner, 2026-12-12: "Open on the wall"), the camera brought down to the case once the title is
+ * full (p.wall, src/ui/board). The map's choice is a menu on that screen (`menu`, Escape in the case room). A click
  * during the first part skips to the title frame. It plays at every start; `?opening=off` (the checks' and the shot
  * tools'), or a page opened on the table (`?table`, `?splash=off`), opens on the open case at once.
  *
  * @module
  */
 import { startProgress } from '../../game/startup';
-import { OPENED, openingAt, switchAt, TITLE_AT, type OpeningState } from './openingTimeline';
+import { BEATS, OPENED, openingAt, switchAt, TITLE_AT, type OpeningState } from './openingTimeline';
+import { mapsSlide, mapWordOf } from '../board/boardLayout';
 import { caseShot, shotBetween, titleShot } from './tableShots';
 import { TABLE } from './tableScene';
 import { chapterNameOf, type TableParts } from './tableState';
@@ -28,11 +32,13 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
   const { st } = p;
   /** When a click skipped the first part, and when the loading was done (the opening's clock, s; null: not yet). */
   let skippedAt: number | null = null, doneAt: number | null = null, lidOpenAt: number | null = null, isLoading = false;
-  /** A map's switch under way: its start on the screen's clock, the chapter it goes to, its load begun and when it
-   * was done (null: none). */
-  let switching: { from: number; id: string; name: string; isLoading: boolean; isSwapped: boolean; doneAt: number | null } | null = null;
-  /** The chapter in the case's name (its slide's, in a map's switch). */
-  const nameNow = () => chapterNameOf(st.chapters[st.at]!);
+  /** A map's switch under way (from the wall's menu): its start on the screen's clock, the chapter it goes to, its load
+   * begun and when it was done (null: none). */
+  let switching: { from: number; id: string; isLoading: boolean; doneAt: number | null } | null = null;
+  /** The opening's slide on the wall's screen now (null: none put there yet, or the opening over). */
+  let wallKind: 'logo' | 'title' | null = null;
+  /** The chapters as the wall's map menu lists them: open once the one before opens the next (the first always). */
+  const linesNow = () => st.chapters.map((c, k) => ({ id: c.id, name: chapterNameOf(c), year: st.all[c.id]?.year ?? null, isOpen: k === 0 || !!st.all[st.chapters[k - 1]!.id]?.next?.isOpen, isHere: k === st.at }));
   /** The pictures' hold: the opening's time, the loading's share and whether it was done (null: none). */
   let held: { t: number; share: number; done: boolean } | null = null;
   const shots = () => {
@@ -46,8 +52,9 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     if (switching) { stepSwitch(switching); return; }
     const t = held?.t ?? st.nowS, share = held?.share ?? startProgress(), done = held ? (held.done ? 0 : null) : doneAt;
     const s: OpeningState = openingAt({ t, share, doneAt: done, skippedAt: held ? null : skippedAt });
-    // (On the still title frame: the battle's load begun, and the chapter's name slide painted for a switch to come.)
-    if (s.isTitle && !isLoading && !held) { isLoading = true; room.nameSlide(nameNow()); load(); }
+    // (On the still title frame: the battle's load begun.)
+    if (s.isTitle && !isLoading && !held) { isLoading = true; load(); }
+    showWall(s, t);
     if (s.lid >= 1 && lidOpenAt === null) lidOpenAt = t;
     if (s.lid < 1) lidOpenAt = null;
     const missions = lidOpenAt === null ? 0 : Math.min(1, Math.max(0, (t - lidOpenAt - MISSIONS_IN.afterS) / MISSIONS_IN.s));
@@ -58,22 +65,55 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     p.hook.opening = { t, share, fill: s.fill, lid: s.lid, title: s.isTitle, still, done: s.done && missions >= 1 };
     if (s.done && missions >= 1 && !held) open();
   };
-  /** A map's switch now: the mission slide off, the lid shut, the new map loaded while it stands shut, the lid open
-   * again on it, its slide on (openingTimeline.ts switchAt). */
+  /** The opening's slides on the wall's screen at state `s` (time `t`): the logo's, then the title's over 1985 (traced
+   * and filled as the loading goes), the camera up at the screen until the title is full, then brought down. */
+  const showWall = (s: OpeningState, t: number) => {
+    const wall = p.wall, pictures = st.room?.wall;
+    if (!wall || !pictures) return;
+    if (wallKind === null) { wall.year(null); wall.show('logo', { picture: pictures.logo }); wallKind = 'logo'; }
+    if (wallKind === 'logo' && t >= BEATS.logoOut[1]) { wall.show('title', { picture: pictures.title }); wall.year(pictures.year); wallKind = 'title'; }
+    wall.drive(wallKind === 'logo' ? { shown: s.wall, push: s.logo, turn: s.logoTurn } : { shown: s.wall, push: s.year, turn: s.yearTurn });
+    wall.fill(s.fill, s.trace);
+  };
+  /** The opening's slides taken off the wall's screen, its motion its own again. */
+  const wallDone = () => {
+    if (wallKind === null) return;
+    wallKind = null;
+    p.wall?.hide(); p.wall?.drive(null); p.wall?.year(null);
+  };
+  /** A map's switch now (from the wall's menu): the mission slide off the map, the new map loaded into the open case
+   * (the camera up at the wall), then the camera down and the new map's mission slide on (openingTimeline.ts switchAt). */
   const stepSwitch = (w: NonNullable<typeof switching>) => {
     const s = switchAt(st.nowS - w.from, w.doneAt === null ? null : w.doneAt - w.from), room = st.room!;
-    // (Shut, the new name's slide painted while no slide is on: a still moment.)
-    if (s.swap && !w.isSwapped) { w.isSwapped = true; room.nameSlide(w.name); }
-    room.stand({ ...OPENED, lid: s.lid, latches: 1, camera: s.camera }, s.missions * s.missions * (3 - 2 * s.missions));
-    room.showName(s.name, s.nameTurn);
-    const v = shots();
-    p.rig.jumpTo(shotBetween(v.title, v.chooser, s.camera));
-    p.hook.opening = { t: st.nowS - w.from, share: 1, fill: 1, lid: s.lid, title: s.isShut, still: s.isShut || s.swap, done: s.done };
-    if (s.isShut && !w.isLoading) { w.isLoading = true; void reload(w.id).finally(() => { w.doneAt = st.nowS; }); }
+    room.stand(OPENED, s.missions * s.missions * (3 - 2 * s.missions));
+    p.rig.jumpTo(shots().chooser);
+    p.hook.opening = { t: st.nowS - w.from, share: 1, fill: 1, lid: 1, title: false, still: s.isLoading, done: s.done };
+    if (s.isLoading && !w.isLoading) { w.isLoading = true; void reload(w.id).finally(() => { w.doneAt = st.nowS; }); }
+    if (s.isDown && p.wall?.kind === 'maps') p.wall.hide('maps');
     if (s.done) { switching = null; open(); }
+  };
+  /** Chapter `id` chosen on the wall's menu: the one in the case closes the menu; another open one is switched to. */
+  const choose = (id: string) => {
+    const lines = linesNow(), line = lines.find(l => l.id === id);
+    if (!line || switching) return;
+    if (line.isHere) { p.wall?.hide('maps'); return; }
+    if (!line.isOpen) return;
+    switching = { from: st.nowS, id, isLoading: false, doneAt: null };
+    st.view = 'opening'; st.hovered = null; p.table.marks();
+    p.wall?.redraw(mapsSlide(lines, id));
+  };
+  /** The map's menu on the wall's screen (Escape in the case room; the owner, 2026-12-12: "Map choice will be
+   * controlled from a menu on the wall"), or taken away again when it is up. Not over another panel there (G). */
+  const menu = () => {
+    const wall = p.wall;
+    if (!wall || st.view !== 'table' || st.busy || switching) return;
+    if (wall.kind === 'maps') { wall.hide('maps'); return; }
+    if (wall.kind !== null) return;
+    wall.show('maps', mapsSlide(linesNow()), { press: (word: string) => choose(word.slice(mapWordOf('').length)), drag: () => {}, release: () => {} });
   };
   /** The case handed to the chooser. */
   const open = () => {
+    wallDone();
     st.view = 'table'; p.hook.view = 'table';
     p.rig.jumpTo(shots().chooser);
     p.input.reportPick();
@@ -83,22 +123,20 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     step,
     /** The battle's loading done (the game ready): the year shown full, then the case opens. */
     ready() { doneAt ??= st.nowS; },
-    /** Switches the case to chapter `id`'s map (the owner, 2026-12-11: "to switch maps the case will close, load, and
-     * reopen with the new map"); the same map again closes, loads it again and reopens. The shut case reads the
-     * chapter's name, then the next's (2026-12-12); `name`: the checks' staged name for the next (a test's). */
-    switchMap(id: string, name?: string) {
+    menu,
+    /** Whether the map's menu is up on the wall (the case room's keys and presses wait meanwhile). */
+    isMenuUp: () => p.wall?.kind === 'maps',
+    /** Switches the case to chapter `id`'s map as a choice on the wall's menu would (the checks' and the pictures'). */
+    switchMap(id: string) {
       if (st.view !== 'table' || st.busy || switching) return;
-      const next = st.chapters.find(c => c.id === id);
-      if (!next) return;
-      // (The chapter's own name slide painted already (the opening's title frame); else now, before anything moves.)
-      st.room?.nameSlide(nameNow());
-      switching = { from: st.nowS, id, name: name ?? chapterNameOf(next), isLoading: false, isSwapped: false, doneAt: null };
-      st.view = 'opening'; st.hovered = null; p.table.marks();
+      if (p.wall?.kind !== 'maps') menu();
+      choose(id);
     },
     /** A click during the first part: it skips to the title frame (once). */
     skip() { if (st.view === 'opening' && skippedAt === null) skippedAt = st.nowS; },
     /** The case open at once (no opening: `?opening=off`, a page coming back from a battle). */
     opened() {
+      wallDone();
       st.view = 'table';
       st.room?.stand(OPENED, 1);
       if (st.room) p.rig.jumpTo(shots().chooser);

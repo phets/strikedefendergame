@@ -6,13 +6,15 @@
  *
  * @module
  */
+import { mountBoard } from '../board/boardPanels';
 import { gpuIdle, nextNodeFrame } from '../../render/core/rendererInternals';
 import { startProgress } from '../../game/startup';
 import { createTableGraphics } from './tableGraphics';
 import { WORLD_FADE } from './tableUniforms';
 import type { TableParts } from './tableState';
 
-/** How far the table's camera tilts up as it rises to the screen on the wall behind the table, rad. */
+/** How far the table's camera tilts up as it rises to the screen on the wall behind the table (the opening's, the map's
+ * menu's, the graphics panel's), rad. */
 const TABLE_RISE = 0.5;
 
 /** The table loop's pacing: how many frames it may have sent that the GPU has not yet finished. */
@@ -55,11 +57,12 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     if (!room || !pipeline || warming > 0) return;
     st.nowS = clock();
     // The opening's state shown (its camera too), then the camera placed.
+    const wall = wallOf();
     p.opening.step();
+    wall?.tick();
     p.rig.place();
-    // (The draft's screen on the wall behind the table, ?panels=whiteboard: the camera tilted up toward it as far as it
-    // has risen, tableGraphics.ts.)
-    const rise = gfx.lift();
+    // (The screen on the wall behind the table: the camera tilted up toward it as far as it has risen.)
+    const rise = wall?.lift ?? 0;
     if (rise > 0) { camera.rotateX(rise * TABLE_RISE); camera.updateMatrixWorld(); }
     showBuild();
     p.input.showPicks();
@@ -112,8 +115,19 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     world: r => st.controls.graphics?.(r),
     paceMs: () => { const last = paceMs.slice(-30); return last.length ? last.reduce((a, b) => a + b, 0) / last.length : 0; },
     counts: () => ({ draws: p.rd.renderer.info.render.drawCalls, triangles: p.rd.renderer.info.render.triangles }),
-    view: () => (st.room ? { scene: st.room.scene, camera } : null),
+    board: () => wallOf(),
   });
+  /** The screen on the wall behind the table (src/ui/board), made with the room's first frame, kept till the table goes
+   * (taken away with its panel: `panelOff`); its presses' layer over the screen's own while it is up. */
+  let wallScope: AbortController | null = null;
+  const wallOf = () => {
+    if (!p.wall && st.room) {
+      wallScope = new AbortController();
+      p.wall = mountBoard({ scene: st.room.scene, camera }, document.body, wallScope.signal, { attach: true, fill: true, withYear: true, forResult: false });
+    }
+    return p.wall;
+  };
+  const wallOff = () => { wallScope?.abort(); wallScope = null; p.wall = null; };
   /** The GPU's finish of each frame still running on it, oldest first (the loop's pacing, PACE). */
   const onGpu: Promise<void>[] = [];
   const loop = () => {
@@ -163,7 +177,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     /** The frames' paces since the last call (the list emptied). */
     paces: () => paceMs.splice(0),
     /** The graphics panel put away (the battle's own from the dive on: src/game/app.ts). */
-    panelOff: () => gfx.off(),
+    panelOff: () => { gfx.off(); wallOff(); },
     /** Draws again from its first frame: the renderer set for the table, the screen shown, the frames running; the far
      * tables built behind it. */
     async draw(primes: readonly (readonly [number, number, boolean])[] = []) {

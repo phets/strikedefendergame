@@ -60,7 +60,7 @@ export const KEYMAP = [
   { id: 'style', scopes: ['page'], phase: 'last', codes: ['F4'],
     does: 'src/ui/style.ts: F4 steps to the next style' },
   { id: 'table', scopes: ['table'], phase: 'last', codes: ['Escape', 'Enter', 'Space', ...DIGITS],
-    does: 'src/ui/table/tableScreen.ts: a digit hatches that mission on the mission slide of the case chooser (Escape, Enter and Space do nothing there)' },
+    does: 'src/ui/table/tableKeys.ts: a digit hatches that mission on the mission slide of the case chooser; Escape puts the map\'s menu up on the wall\'s screen or takes it away (Enter and Space do nothing there)' },
   { id: 'camera', scopes: ['battle', 'trial'], phase: 'last', codes: ['KeyW', 'KeyA', 'KeyS', 'KeyD'],
     does: 'src/ui/camera.ts: W, A, S, D pan while held' },
   { id: 'shelf', scopes: ['battle'], phase: 'last', codes: ['KeyR', ...DIGITS],

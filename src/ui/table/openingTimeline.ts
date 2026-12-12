@@ -10,8 +10,12 @@
  *    fall, a thud, a small rock, settled); the year's slide pushed in, 1985 outlined in full.
  * 2. **The title frame, static** (from TITLE_AT): the battle's world and the warm-ups are built now; the digits fill one
  *    after another, each from its top down, as far as that loading has truly gone (it may step: a pen pausing).
- * 3. **Moving, nothing loading:** once full and ready, the slide off (~0.5 s), the three latches open (~0.6 s), the lid
- *    swings open flat (~1.0 s), the camera easing into the chooser (~3 s in all).
+ * 3. **Moving, nothing loading:** once full and ready, the slide off (~0.5 s), the camera down from the wall to the case
+ *    (~0.8 s), the three latches open (~0.6 s), the lid swings open flat (~1.0 s), the camera easing into the chooser.
+ *
+ * The owner, 2026-12-12: "Open on the wall". The logo's and the title's slides are thrown onto the screen on the wall
+ * behind the table, the camera up at it (`wall` 1); the case drops onto the table under it, out of view; once the title
+ * is full the camera comes down to the case (`wall` to 0) and the case opens.
  *
  * A click during the first part skips it: the title frame at once (and the loading starts then).
  *
@@ -26,7 +30,7 @@ export const BEATS = {
   logoIn: [0.4, 1.5], logoNudge: [1.65, 1.95], logoOut: [3.3, 4.0],
   drop: 4.2, fallS: 0.42, rockS: 0.75,
   yearIn: [5.5, 6.5],
-  fullHoldS: 0.5, slideOffS: 0.5, latchesS: 0.6, lidS: 1.0, cameraFromS: 0.75, cameraS: 2.25,
+  fullHoldS: 0.5, slideOffS: 0.5, wallS: 0.8, latchesS: 0.6, lidS: 1.0, cameraFromS: 0.9, cameraS: 2.4,
 } as const;
 
 /** The title frame: the case settled, the year's slide on, static from here until the loading is done. */
@@ -43,6 +47,9 @@ export const TRACE_S = 1.6;
  * over. */
 export interface OpeningState {
   logo: number; logoTurn: number; year: number; yearTurn: number;
+  /** How far the camera is up at the wall's screen (1, the opening's slides there; 0 down at the case), before its
+   * ease. */
+  wall: number;
   caseUp: number; caseRock: number; trace: number; fill: number;
   latches: number; lid: number; camera: number; isTitle: boolean; done: boolean;
 }
@@ -88,7 +95,7 @@ function dropOf(t: number): { up: number; rock: number } {
 }
 
 /** The last part's length (the slide off to the camera at the chooser), s. */
-export const CLOSING_S = Math.max(BEATS.slideOffS + BEATS.latchesS + BEATS.lidS, BEATS.cameraFromS + BEATS.cameraS);
+export const CLOSING_S = Math.max(BEATS.slideOffS + BEATS.wallS + BEATS.latchesS + BEATS.lidS, BEATS.cameraFromS + BEATS.cameraS);
 
 /** The opening's state for `i` (see the module's notes). */
 export function openingAt(i: OpeningInput): OpeningState {
@@ -102,17 +109,18 @@ export function openingAt(i: OpeningInput): OpeningState {
   const trace = isTitle ? clamp01((i.t - titleAt) / TRACE_S) : 0;
   const fill = Math.min(trace, isTitle ? (i.doneAt !== null ? 1 : clamp01(i.share)) : 0);
   const from = i.doneAt === null ? null : Math.max(titleAt + TRACE_S, i.doneAt) + BEATS.fullHoldS;
-  let latches = 0, lid = 0, camera = 0, done = false;
+  let latches = 0, lid = 0, camera = 0, done = false, wall = 1;
   if (from !== null && i.t >= from) {
-    const a = i.t - from, off = share(a, 0, BEATS.slideOffS), lidFrom = BEATS.slideOffS + BEATS.latchesS;
+    const a = i.t - from, off = share(a, 0, BEATS.slideOffS), downAt = BEATS.slideOffS + BEATS.wallS, lidFrom = downAt + BEATS.latchesS;
     year = 1 - smooth(off); yearMoving = off < 1 ? off : 0;
-    latches = share(a, BEATS.slideOffS, lidFrom);
+    wall = 1 - share(a, BEATS.slideOffS, downAt);
+    latches = share(a, downAt, lidFrom);
     lid = smooth(share(a, lidFrom, lidFrom + BEATS.lidS));
     camera = smooth(share(a, BEATS.cameraFromS, BEATS.cameraFromS + BEATS.cameraS));
     done = a >= CLOSING_S;
   }
   return {
-    logo, logoTurn: turnOf(movingOf(t, BEATS.logoIn, BEATS.logoOut), -1), year, yearTurn: turnOf(yearMoving, 1),
+    logo, logoTurn: turnOf(movingOf(t, BEATS.logoIn, BEATS.logoOut), -1), year, yearTurn: turnOf(yearMoving, 1), wall,
     caseUp: drop.up, caseRock: drop.rock, trace, fill, latches, lid, camera, isTitle: isTitle && from === null, done,
   };
 }
@@ -124,41 +132,18 @@ export const OPENED: OpeningState = { ...openingAt({ t: 100, share: 1, doneAt: 0
  * it when the fill is past this. */
 export const fillOrderOf = (k: number, y: number): number => (k + clamp01(y)) / 4;
 
-/** A map's switch (the owner, 2026-12-11: "to switch maps the case will close, load, and reopen with the new map";
- * 2026-12-12: "the transition between maps [can] close the case and change its name by changing the acetate slide"):
- * the mission slide pulled off, the lid shut as the camera and the light go back to the title's, the old name's slide
- * pushed on as it shuts; shut, that slide pulled off and the new name's pushed on (its picture written between:
- * `swap`); the new map loaded under it (a still frame), its slide pulled off, the lid opened with the camera back over
- * it, the mission slide pushed on. Each beat's length, s. */
-export const SWITCH = { slideS: 0.45, lidS: 1.0, nameS: 0.5, holdS: 0.25, swapS: 0.15 } as const;
+/** A map's switch from the wall's menu (the owner, 2026-12-12: "Map choice will be controlled from a menu on the wall";
+ * it replaces the case closing to switch): the menu up on the wall's screen, a chapter chosen; the mission slide
+ * pulled off the case's map (out of view, the camera up at the wall); the new map loaded into the open case; once
+ * loaded, the camera down from the wall (the menu taken away) and the new map's mission slide pushed on. Each beat, s. */
+export const SWITCH = { slideS: 0.45, holdS: 0.25, wallS: 0.8, missionsS: 0.8 } as const;
 
-/** A switch's beats' starts, s from its start (the load's part from `from`, the load done and held). */
-const SW = (() => {
-  const lidAt = SWITCH.slideS, shutAt = lidAt + SWITCH.lidS, oldIn = shutAt - SWITCH.nameS, oldOff = shutAt + SWITCH.holdS;
-  const swapAt = oldOff + SWITCH.nameS, newIn = swapAt + SWITCH.swapS, loadAt = newIn + SWITCH.nameS;
-  return { lidAt, shutAt, oldIn, oldOff, swapAt, newIn, loadAt };
-})();
-
-/** A switch's state at `t`, s from its start, the load done at `doneAt` on that clock (null: not yet): the mission
- * slide's push, the lid's opening (1 open), the camera's and light's way from the title's to the chooser's (0 to 1),
- * the name slide's push and turn, whether it is the new name's (`isNew`; `swap`: its picture is to be written now),
- * whether the load may run (the new name on, still), whether it is over. */
-export function switchAt(t: number, doneAt: number | null): { missions: number; lid: number; camera: number; name: number; nameTurn: number; isNew: boolean; swap: boolean; isShut: boolean; done: boolean } {
-  const moving = (a: number) => turnOf(a > 0 && a < 1 ? 1 - a : 0, 1);
-  if (doneAt === null || t < Math.max(SW.loadAt, doneAt) + SWITCH.holdS) {
-    const close = smooth(share(t, SW.lidAt, SW.shutAt));
-    const oldIn = share(t, SW.oldIn, SW.shutAt), oldOff = share(t, SW.oldOff, SW.swapAt), newIn = share(t, SW.newIn, SW.loadAt);
-    const isNew = t >= SW.swapAt, name = isNew ? smooth(newIn) : smooth(oldIn) * (1 - smooth(oldOff));
-    return {
-      missions: 1 - smooth(t / SWITCH.slideS), lid: 1 - close, camera: 1 - close, name, nameTurn: moving(isNew ? newIn : t < SW.oldOff ? oldIn : 1 - oldOff),
-      isNew, swap: isNew && t < SW.newIn, isShut: t >= SW.loadAt, done: false,
-    };
-  }
-  const from = Math.max(SW.loadAt, doneAt) + SWITCH.holdS, a = t - from, off = share(a, 0, SWITCH.nameS), open = smooth(share(a, SWITCH.nameS, SWITCH.nameS + SWITCH.lidS));
-  return {
-    missions: smooth((a - SWITCH.nameS - SWITCH.lidS) / SWITCH.slideS), lid: open, camera: open, name: 1 - smooth(off), nameTurn: moving(off),
-    isNew: true, swap: false, isShut: false, done: a >= SWITCH.nameS + SWITCH.lidS + SWITCH.slideS - 1e-9,
-  };
+/** A switch's state at `t`, s from the choice, the load done at `doneAt` on that clock (null: not yet): the mission
+ * slide's push, whether the load may run (the old slide off), whether the camera is to come down from the wall now,
+ * whether it is over. */
+export function switchAt(t: number, doneAt: number | null): { missions: number; isLoading: boolean; isDown: boolean; done: boolean } {
+  const loadAt = SWITCH.slideS;
+  if (doneAt === null || t < Math.max(loadAt, doneAt) + SWITCH.holdS) return { missions: 1 - smooth(t / SWITCH.slideS), isLoading: t >= loadAt, isDown: false, done: false };
+  const a = t - (Math.max(loadAt, doneAt) + SWITCH.holdS), on = share(a, SWITCH.wallS, SWITCH.wallS + SWITCH.missionsS);
+  return { missions: smooth(on), isLoading: false, isDown: true, done: a >= SWITCH.wallS + SWITCH.missionsS - 1e-9 };
 }
-/** When a switch's load may begin, s from its start (the new name's slide on). */
-export const SWITCH_LOAD_AT = SW.loadAt;
