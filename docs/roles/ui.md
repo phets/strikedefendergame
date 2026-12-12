@@ -37,6 +37,50 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-12): the aim in black on its cutout of film (`?aim=black`)
+
+The owner, 2026-12-12: "I want to try the aiming symbology to be black, it isn't visible enough as it stands. I would
+also like the symbology to be drawn on a little acetate cutout, so that it filters out a little more projector light and
+has a visible edge like the slides in the intro." Behind a switch to compare: `?aim=black`; green stays the default.
+
+- **Black ink** (src/render/marks/projector.ts `AIM_BLACK`, `AIM_BLACK_INK`, `AIM_BLACK_IDLE`; the console style's
+  `AIM`): every aiming mark (the call's lane, its rings and dots, the cursor's ring, a guided weapon's target and launch,
+  a hovering aircraft's reach) in a black felt tip, subtractive as all ground ink is. The HUD chip's arc stays green
+  (on dark glass). The hovering reach reads `call.rgb` now (it read the chip's arc: the same colour in green).
+- **Dense and broad:** a film shape's stroke is drawn `FILM.inkWidth` (1.75) times its width, at full strength
+  wherever it lies (its alpha and the haze not thinning it; a fill keeps its own alpha: the lane's tint), the felt's
+  grain only `FILM.grain` of it: near-black as the case's slides' black.
+- **The cutout** (markNode.ts in drawShape and drawTile, projector.ts `FILM`, `filmOver`): a ground shape in a film ink
+  (`FILM_INKS`, flag 128 in its texel) lies on a piece of film cut `FILM.marginPx` round its ink, one clean line (a cut
+  that wandered along the stroke read beaded); the cutouts of a mark's shapes joined by a smooth minimum (a lane's edge
+  of dots and dashes cut a scalloped edge otherwise). Under it the light is dimmed to `FILM.pass` (0.68: 0.8 did not
+  show at play distance); its cut is a thin dark line, its red a little out and its blue a little in (the intro's
+  slides' fringes). No texture: the samplers are unchanged. The binning reaches `FILM.reachPx` further for a film
+  shape. A large film shape (the hovering reach's disc) is a large piece of film.
+- **The cut over the woods (the art director's check, 2026-12-12: it stepped and notched at the crowns' outlines):**
+  four causes, all fixed in markNode.ts. (1) A film shape faint under a crown (a thrown stroke, the lane's edge) gave
+  no cutout there, so the cut fell back to the fill's: film shapes are drawn whole now (`shown` 1: the film and its ink
+  lie over the table, trees or none). (2) The ground's point under a pixel took two plain steps down its ray from the
+  depth's point: from a crown over a slope it stayed metres off, differently at each crown's outline; it now takes a
+  step then GROUND_STEPS secant steps, centimetres wherever it set out from. (3) A fill's cut was measured in px across
+  the screen's x only (a triangle's `normal` is east), so its margin was a third as wide up and down the screen at a
+  grazing view (the ring 3 to 4 px inside the cut): `shapeDistance` returns the triangle's true way across
+  (`cutNormal`). The cuts of one run (a polyline's segments, a fill's triangles) take their plain minimum (`run.piece`),
+  the runs joined smoothly (`joinFilm`): a smooth minimum between segments bulged the cut at every corner. (4) The
+  projector sheet's flaws bend the light up to `LAY.bendM` (8 m): the cut bent with them waved and looped round a strong
+  flaw (the HOG band's nick at the wood's edge). The cut takes back the sheet's fine bend (its bend less the bend read
+  `FILM.bendBlur` times coarser), to first order along the shape's way across: it moves with its marks, unwaved. (A
+  debug grid of the ground point, drawn before and after the bend, found this: the trap is that the bend, not the
+  canopy, made most of the nicks.)
+- **The preview before a press, on film** (src/ui/callMarks.ts `FILM_PREVIEW`; the console's `previewRgb` the black ink
+  under `?aim=black`): the graphite sketch could not be found over dark woods. Under the black aim it is the aim's own
+  black on its own cutout, a lighter hand (strokes 0.55, dots 0.7, tint half of the drawn call's), no pale under-stroke;
+  the press inks it in at full weight. Green's preview is unchanged.
+- **Shots:** `node tools/aimShots.mjs <out> [query]` at 1366x768 (geisa-south from the case, the LIGHT battery's preview
+  and the HOG's strafe held over the lead column, 2x crops; the frame gaps with the strafe held; then the art director's
+  three spots over the dark woods, A deep in them, B a block, C their edge: the preview, the gun held and the HOG held,
+  each whole with 1:1 and 3x crops).
+
 ## Current state (2026-12-12): the hit on the shelf
 
 The owner, on the hit vignette: "Move to the shelf". The small picture of the aircraft being hit beside the "!" is gone
