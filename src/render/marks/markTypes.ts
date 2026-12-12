@@ -20,8 +20,10 @@ import type * as THREE from 'three/webgpu';
  * drives under is what its hatch says). A ground stroke `thrown` is a felt-tip line on the projector's sheet as the
  * front's zones' outlines are (projector.ts thrownInk): `width` px of streaky ink that only darkens the ground, its
  * colours parted toward the frame's corners, soft and fainter where the ground slopes; it takes no casing and no glow of
- * the style's, and under a tree or a roof it is fainter but whole, never dashed. */
-export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; thrown?: boolean; id?: string }
+ * the style's, and under a tree or a roof it is fainter but whole, never dashed. A shape in a film ink (projector.ts
+ * FILM_INKS) drawn `filmUncut` cuts no film of its own: it lies on the film another shape of its mark cuts (its carrier,
+ * drawn with no ink: a gun's burst on its disc). */
+export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; thrown?: boolean; filmUncut?: boolean; id?: string }
 
 /** A fill's hatch: its lines' spacing and width, px, and their slant, degrees (Ink.hatch). */
 interface Hatch { spacing: number; width: number; slant: number }

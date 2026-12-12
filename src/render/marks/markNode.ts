@@ -263,7 +263,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const isDome = kind.greaterThan(KIND.dome - 0.5);
   const isVital = t0.y.mod(4).greaterThan(1.5), isThrown = t0.y.mod(128).greaterThan(63.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))).toVar();
   // (A mark on film (FILM_INKS'): a broad felt tip, FILM.inkWidth times its stroke.)
-  const isFilm = t0.y.mod(256).greaterThan(127.5), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).mul(select(isFilm, float(FILM.inkWidth), float(1))).toVar();
+  const isFilm = t0.y.mod(256).greaterThan(127.5), isUncut = t0.y.mod(512).greaterThan(255.5), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).mul(select(isFilm, float(FILM.inkWidth), float(1))).toVar();
   // (Held to a point: hidden where the scene's depth there is nearer than the point.)
   const anchor = int(t2.z), shown = fade.toVar();
   // (A building's own faces: never faint, they are what is seen; nor a mark drawn whole, nor one on film: the film lies
@@ -321,10 +321,13 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
     // (Its cut taken back by the sheet's fine bend (`lamp.bend`, to first order along the shape's way across): bent with
     // it, it waved in and out by a px or two and looped round a strong flaw, the nicks along the HOG band's edge at the
     // wood's edge, 2026-12-12.)
-    If(isFilm.and(shown.greaterThan(0.5)), () => {
+    // (Its margin in metres, FILM.marginM, turned to px across the shape's edge where the pixel is: the same piece of film
+    // round the ink at every zoom and every tilt (the owner, 2026-12-12). A shape drawn `filmUncut` cuts none: it lies on
+    // the film its mark's carrier cuts (a gun's burst on its disc: its spikes' cuts joined bulged the cut at each tip).)
+    If(isFilm.and(isUncut.not()).and(shown.greaterThan(0.5)), () => {
       const way = select(isFill, cutNormal, normal), cutAcross = select(isFill, vec2(dot(cutNormal, jac.x), dot(cutNormal, jac.y)).length().max(1e-4), across);
-      const cut = select(isFill, dist.div(cutAcross), abs(dpx).sub(half)).sub(dot(way, lamp.bend).div(cutAcross));
-      run.piece.assign(min(run.piece, cut.sub(FILM.marginPx)));
+      const cut = select(isFill, dist.div(cutAcross), abs(dpx).sub(half)).sub(dot(way, lamp.bend).add(FILM.marginM).div(cutAcross));
+      run.piece.assign(min(run.piece, cut));
     });
   }
   // (A text's casing is its dark outline, t4.z px out from its edge.)

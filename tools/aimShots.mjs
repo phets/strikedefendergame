@@ -1,39 +1,38 @@
 /**
- * The aiming symbology pictured at play distance (in the strike video game; the owner, 2026-12-12: "I want to try the
- * aiming symbology to be black ... drawn on a little acetate cutout"): the look's page served by vite (closed at the
- * end), headless on the GPU, Geisa won, geisa-south started from the case chooser as a player does, the camera over its
- * lead column. Shots, each with a 2x crop round the aim (`*-crop.png`):
+ * DRAFT for tools/aimShots.mjs (in the strike video game; black aim round 4). Copy over tools/aimShots.mjs in the
+ * ui/aim-black-r4 worktree. Cameras far/mid/close/low over an open-field spot and the woods' spot A; bare, hover, gun
+ * and HOG shots with 1:1 and 3x crops; the film's margin measured from aimed/bare luminance along four screen ways.
  *
- * - `hog-aim`: the HOG's strafe drawn across the lead column, held (the lane, its rings and dots, the cursor);
- * - `gun-aim`: the LIGHT battery's (the M102's) aim on the lead column, the pointer over it (its preview and cursor's
- *   ring, before a press);
- * - over the dark woods south of the lead (the art director's spots of 2026-12-12: A deep in them, B a block of them,
- *   C their edge against the field), `<spot>-hover` (the LIGHT battery's aim before a press), `<spot>-gun` (pressed and
- *   held) and `<spot>-hog` (the HOG's strafe held), each whole, with a 1:1 crop round the aim (`-crop1x`) and a 3x one
- *   (`-crop3x`, nearest: the film's cut px by px).
- *
- *   node tools/aimShots.mjs <out folder> [query, as `&aim=black`] [WxH, 1366x768: the woods' spots are placed for it]
+ *   node tools/aimShots.mjs <out folder> [query, as `&aim=black`] [WxH, 1366x768]
  *
  * @module
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
+import { AWAKE_FLAGS, UNCAPPED_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
 
 const out = process.argv[2], query = process.argv[3] ?? '', [VW, VH] = (process.argv[4] ?? '1366x768').split('x').map(Number), mission = process.env.MISSION ?? 'geisa-south';
 if (!out) throw new Error('aimShots: node tools/aimShots.mjs <out folder> [query] [WxH]');
 mkdirSync(out, { recursive: true });
 const { server, origin } = await startVite({ hmr: false });
-const browser = await launchBrowser(AWAKE_FLAGS);
-const report = { shots: [], errors: [], frames: null };
-/** The woods' spots: the camera's ground point (m, looked at from 650 m), the LIGHT battery's aim and the HOG's strafe
- * (screen px at 1366x768). */
-const WOODS = [
-  { name: 'A-deep-woods', cam: { x: 96.97, y: -3448.53 }, gun: { x: 960, y: 540 }, hog: { a: { x: 770, y: 590 }, b: { x: 1150, y: 500 } } },
-  { name: 'B-woods-block', cam: { x: 596.97, y: -4448.53 }, gun: { x: 760, y: 440 }, hog: { a: { x: 610, y: 475 }, b: { x: 900, y: 410 } } },
-  { name: 'C-wood-edge', cam: { x: 96.97, y: -3448.53 }, gun: { x: 880, y: 395 }, hog: { a: { x: 860, y: 325 }, b: { x: 1000, y: 520 } } },
-];
+const browser = await launchBrowser(process.env.UNCAPPED ? [...AWAKE_FLAGS, ...UNCAPPED_FLAGS] : AWAKE_FLAGS);
+const report = { shots: [], errors: [], frames: null, hogFrames: null, margins: {}, pxPerM: {} };
+/** The cameras: the owner's three zooms and a low angle (el, rad), and a closer low one (his picture 4) on request. */
+const CAMS = [{ name: 'far', dist: 1400 }, { name: 'mid', dist: 650 }, { name: 'close', dist: 220 }, { name: 'low', dist: 420, el: 0.2 }, { name: 'lowclose', dist: 260, el: 0.25 }]
+  .filter(c => (process.env.CAMS ?? 'far,mid,close,low').split(',').includes(c.name));
+const SPOTS = (process.env.SPOTS ?? 'field,woods').split(','), UNITS = (process.env.UNITS ?? 'light,heavy,hog').split(',');
+const WOODS = { cam: { x: 96.97, y: -3448.53 }, at: { x: 960, y: 540 } };
+const HOG_HALF_M = 70;
+/** The open field's spot: a screen point (px at 1366x768) in the far view over the lead column's town. */
+const FIELD_PX = { x: 250, y: 600 };
+/** The meadow's middle, a screen point in the far view over FIELD_PX's ground (clear of its woods at every zoom). */
+const FIELD_MIDDLE_PX = { x: 612, y: 372 };
+const frameGaps = () => new Promise(done => {
+  const gaps = []; let last = performance.now();
+  const tick = now => { gaps.push(now - last); last = now; if (gaps.length < 120) requestAnimationFrame(tick); else { gaps.shift(); done({ meanMs: gaps.reduce((x, y) => x + y, 0) / gaps.length, worstMs: Math.max(...gaps), stats: window.__strike.frameStats() }); } };
+  requestAnimationFrame(tick);
+});
 let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: VW, height: VH } });
@@ -51,75 +50,108 @@ try {
   await page.evaluate(() => window.__strike.setSpeed(4));
   await page.waitForFunction(() => !!window.__strike.leadIn(0), null, { timeout: 420000, polling: 500 });
   await page.waitForFunction(() => window.__strike.leadIn(0) && window.__strike.time() > 50, null, { timeout: 420000, polling: 500 });
-  await page.evaluate(() => { window.__strike.setSpeed(1); window.__strike.setMoney(1250); });
+  await page.evaluate(() => { window.__strike.setSpeed(0); window.__strike.setMoney(1250); });
   const wait = ms => page.waitForTimeout(ms);
-  /** A shot `name`, with a 2x crop round screen point `at` (the screen's middle when not given). */
-  const shot = async (name, at = { x: VW / 2, y: VH / 2 }) => {
-    const file = join(out, `${name}.png`), w = Math.round(VW / 3), h = Math.round(VH / 3);
-    await page.screenshot({ path: file });
-    const left = Math.round(Math.min(VW - w, Math.max(0, at.x - w / 2))), top = Math.round(Math.min(VH - h, Math.max(0, at.y - h / 2)));
-    await sharp(file).extract({ left, top, width: w, height: h }).resize(w * 2, h * 2, { kernel: 'lanczos3' }).toFile(join(out, `${name}-crop.png`));
-    report.shots.push(name);
-    console.log(`aimShots: ${name}`);
-  };
-  await wait(1500);
-  // (Over the lead column, a little back, at play distance.)
+  const away = async () => { await page.mouse.move(VW - 4, 4, { steps: 4 }); };
+  const groundUnder = at => page.evaluate(([sx, sy]) => {
+    const c = window.__strike.cameraNow();
+    let x = c.at.x, y = c.at.y;
+    for (let k = 0; k < 30; k++) {
+      const s = window.__strike.screenOf(x, y), sx1 = window.__strike.screenOf(x + 1, y), sy1 = window.__strike.screenOf(x, y + 1);
+      if (!s || !sx1 || !sy1) break;
+      const a = sx1.x - s.x, b = sy1.x - s.x, c2 = sx1.y - s.y, d = sy1.y - s.y, det = a * d - b * c2, ex = sx - s.x, ey = sy - s.y;
+      if (Math.hypot(ex, ey) < 0.05 || Math.abs(det) < 1e-9) break;
+      x += (d * ex - b * ey) / det; y += (a * ey - c2 * ex) / det;
+    }
+    return { x, y };
+  }, [at.x, at.y]);
   await page.evaluate(() => { window.__strike.lookAtLead(); const c = window.__strike.cameraNow(); window.__strike.lookAtPoint(c.at.x, c.at.y, 650); });
   await wait(1500);
   const lane = await page.evaluate(() => window.__strike.aheadOfLead());
-  const a = lane?.a ?? { x: VW * 0.42, y: VH * 0.55 }, b = lane?.b ?? { x: VW * 0.58, y: VH * 0.45 }, mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  // (The LIGHT battery's aim first: picked, the pointer over the lead column, held.)
-  await page.evaluate(() => window.__strike.pickType('light'));
-  await wait(600);
-  await page.mouse.move(mid.x, mid.y, { steps: 6 }); await wait(900);
-  await shot('gun-aim', mid);
-  await page.mouse.move(VW - 4, 4, { steps: 4 }); await wait(300);
-  // (The HOG's strafe drawn across the lead column, held.)
-  await page.evaluate(() => window.__strike.pickType('hog'));
-  await wait(600);
-  await page.mouse.move(a.x, a.y, { steps: 4 }); await wait(400);
-  await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 20 }); await wait(900);
-  // (The frame times with the aim held: the marks' pass with its cutouts.)
-  report.frames = await page.evaluate(() => new Promise(done => {
-    const gaps = []; let last = performance.now();
-    const tick = now => { gaps.push(now - last); last = now; if (gaps.length < 120) requestAnimationFrame(tick); else { gaps.shift(); done({ meanMs: gaps.reduce((x, y) => x + y, 0) / gaps.length, worstMs: Math.max(...gaps), stats: window.__strike.frameStats() }); } };
-    requestAnimationFrame(tick);
-  }));
-  console.log(`aimShots: frames ${JSON.stringify(report.frames)}`);
-  await shot('hog-aim', mid);
-  // (Let go off the map, Escape first: the drag dropped, no call made, so none lies over the woods' shots.)
-  await page.keyboard.press('Escape'); await wait(200);
-  await page.mouse.move(VW - 4, 4, { steps: 4 }); await page.mouse.up(); await wait(800);
-  /** A woods shot `name`: whole, a 1:1 crop (520x300) and a 3x one (232x134, nearest) round `at`. */
-  const woodsShot = async (name, at) => {
-    const file = join(out, `${name}.png`);
-    await page.screenshot({ path: file });
+  const town = await groundUnder(lane ? { x: (lane.a.x + lane.b.x) / 2, y: (lane.a.y + lane.b.y) / 2 } : { x: VW / 2, y: VH / 2 });
+  const playCam = await page.evaluate(() => window.__strike.cameraNow());
+  // (The open field: the meadow ringed by woods south-west of the town, as the far camera over the town sees it.)
+  await page.evaluate(([x, y, c]) => window.__strike.lookFrom({ at: { x, y }, az: c.az, el: c.el, dist: 1400 }), [town.x, town.y, playCam]);
+  await wait(1500);
+  const meadow = await groundUnder(FIELD_PX);
+  await page.evaluate(([x, y, c]) => window.__strike.lookFrom({ at: { x, y }, az: c.az, el: c.el, dist: 1400 }), [meadow.x, meadow.y, playCam]);
+  await wait(1200);
+  const field = await groundUnder(FIELD_MIDDLE_PX);
+  await page.evaluate(([x, y]) => window.__strike.lookAtPoint(x, y, 650), [WOODS.cam.x, WOODS.cam.y]);
+  await wait(1200);
+  const woods = await groundUnder(WOODS.at);
+  report.spots = { town, field, woods, playCam };
+  const shot = async (name, at) => {
+    const png = await page.screenshot({ path: join(out, `${name}.png`) });
     const crop = (w, h) => ({ left: Math.round(Math.min(VW - w, Math.max(0, at.x - w / 2))), top: Math.round(Math.min(VH - h, Math.max(0, at.y - h / 2))), width: w, height: h });
-    await sharp(file).extract(crop(520, 300)).toFile(join(out, `${name}-crop1x.png`));
-    await sharp(file).extract(crop(232, 134)).resize(696, 402, { kernel: 'nearest' }).toFile(join(out, `${name}-crop3x.png`));
-    report.shots.push(name);
-    console.log(`aimShots: ${name}`);
+    await sharp(png).extract(crop(520, 300)).toFile(join(out, `${name}-crop1x.png`));
+    await sharp(png).extract(crop(232, 134)).resize(696, 402, { kernel: 'nearest' }).toFile(join(out, `${name}-crop3x.png`));
+    report.shots.push(name); console.log(`aimShots: ${name}`);
+    return sharp(png).removeAlpha().raw().toBuffer();
   };
-  for (const sp of WOODS) {
-    await page.mouse.move(VW - 4, 4);
-    await page.evaluate(([x, y]) => window.__strike.lookAtPoint(x, y, 650), [sp.cam.x, sp.cam.y]);
-    await wait(1800);
-    await page.evaluate(() => window.__strike.pickType('light'));
-    await wait(500);
-    await page.mouse.move(sp.gun.x, sp.gun.y, { steps: 6 }); await wait(1000);
-    await woodsShot(`${sp.name}-hover`, sp.gun);
-    await page.mouse.down(); await page.mouse.move(sp.gun.x + 2, sp.gun.y + 1, { steps: 2 }); await wait(1000);
-    await woodsShot(`${sp.name}-gun`, sp.gun);
-    // (Let go off the map, Escape first: no call made.)
+  const measure = (bare, aimed, at) => {
+    const lum = (buf, x, y) => { const k = (Math.round(y) * VW + Math.round(x)) * 3; return 0.2126 * buf[k] + 0.7152 * buf[k + 1] + 0.0722 * buf[k + 2]; };
+    const ratio = (x, y) => lum(aimed, x, y) / Math.max(4, lum(bare, x, y));
+    const got = {};
+    for (const [way, [dx, dy]] of Object.entries({ right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] })) {
+      let cut = null, ink = null;
+      for (let r = 300; r >= 2; r--) {
+        const x = at.x + dx * r, y = at.y + dy * r;
+        if (x < 2 || y < 2 || x >= VW - 2 || y >= VH - 2) continue;
+        const v = [0, 1, 2].map(j => ratio(x - dx * j, y - dy * j));
+        if (cut === null && v.every(t => t < 0.965)) cut = r;
+        if (cut !== null && ink === null && v.every(t => t < 0.45)) { ink = r; break; }
+      }
+      got[way] = { cutPx: cut, inkPx: ink, marginPx: cut !== null && ink !== null ? cut - ink : null };
+    }
+    return got;
+  };
+  await page.evaluate(() => window.__strike.stageFleet(['light', 'heavy', 'hog']));
+  /** A gun's aim (`type` light or heavy) over `at`: before a press (hover) and pressed and held, then dropped. */
+  const gunShots = async (type, base, bare, at) => {
+    await away();
+    await page.evaluate(t => window.__strike.pickType(t), type); await wait(400);
+    await page.mouse.move(at.x, at.y, { steps: 6 }); await wait(1100);
+    report.margins[`${base}-${type}-hover`] = measure(bare, await shot(`${base}-${type}-hover`, at), at);
+    await page.mouse.down(); await page.mouse.move(at.x + 2, at.y + 1, { steps: 2 }); await wait(1100);
+    report.margins[`${base}-${type}`] = measure(bare, await shot(`${base}-${type}`, at), at);
+    if (base === 'field-mid' && type === 'light') report.frames = await page.evaluate(frameGaps);
     await page.keyboard.press('Escape'); await wait(200);
-    await page.mouse.move(VW - 4, 4, { steps: 4 }); await page.mouse.up(); await wait(800);
-    await page.evaluate(() => window.__strike.pickType('hog'));
-    await wait(500);
-    await page.mouse.move(sp.hog.a.x, sp.hog.a.y, { steps: 4 }); await wait(400);
-    await page.mouse.down(); await page.mouse.move(sp.hog.b.x, sp.hog.b.y, { steps: 20 }); await wait(1000);
-    await woodsShot(`${sp.name}-hog`, { x: (sp.hog.a.x + sp.hog.b.x) / 2, y: (sp.hog.a.y + sp.hog.b.y) / 2 });
-    await page.keyboard.press('Escape'); await wait(200);
-    await page.mouse.move(VW - 4, 4, { steps: 4 }); await page.mouse.up(); await wait(800);
+    await away(); await page.mouse.up(); await wait(600);
+  };
+  for (const [spotName, g] of [['field', field], ['woods', woods]].filter(([n]) => SPOTS.includes(n))) {
+    for (const cam of CAMS) {
+      await away();
+      await page.evaluate(([x, y, dist, el, c]) => window.__strike.lookFrom({ at: { x, y }, az: c.az, el: el ?? c.el, dist }), [g.x, g.y, cam.dist, cam.el ?? null, playCam]);
+      await wait(1500);
+      const at = await page.evaluate(([x, y]) => window.__strike.screenOf(x, y), [g.x, g.y]);
+      const base = `${spotName}-${cam.name}`;
+      report.pxPerM[base] = await page.evaluate(([x, y]) => { const a = window.__strike.screenOf(x, y), b = window.__strike.screenOf(x + 10, y), c = window.__strike.screenOf(x, y + 10); return { east: Math.hypot(b.x - a.x, b.y - a.y) / 10, north: Math.hypot(c.x - a.x, c.y - a.y) / 10 }; }, [g.x, g.y]);
+      const bare = await shot(`${base}-bare`, at);
+      for (const type of ['light', 'heavy'].filter(t => UNITS.includes(t))) await gunShots(type, base, bare, at);
+      if (!UNITS.includes('hog')) continue;
+      await page.evaluate(() => window.__strike.pickType('hog'));
+      await wait(400);
+      const ends = await page.evaluate(([x, y, h]) => ({ a: window.__strike.screenOf(x - h, y), b: window.__strike.screenOf(x + h, y) }), [g.x, g.y, HOG_HALF_M]);
+      await page.mouse.move(ends.a.x, ends.a.y, { steps: 4 }); await wait(400);
+      await page.mouse.down(); await page.mouse.move(ends.b.x, ends.b.y, { steps: 20 }); await wait(1100);
+      if (base === 'field-mid') report.hogFrames = await page.evaluate(frameGaps);
+      report.margins[`${base}-hog`] = measure(bare, await shot(`${base}-hog`, at), at);
+      await page.keyboard.press('Escape'); await wait(200);
+      await away(); await page.mouse.up(); await wait(600);
+    }
+  }
+  // (A LIGHT call ordered over the field at mid zoom, the time stopped: its time ring round the aim, pending.)
+  if (SPOTS.includes('field') && UNITS.includes('light') && !process.env.NOPENDING) {
+    await away();
+    await page.evaluate(([x, y, c]) => window.__strike.lookFrom({ at: { x, y }, az: c.az, el: c.el, dist: 650 }), [field.x, field.y, playCam]);
+    await wait(1500);
+    const at = await page.evaluate(([x, y]) => window.__strike.screenOf(x, y), [field.x, field.y]);
+    await page.evaluate(() => window.__strike.pickType('light')); await wait(400);
+    await page.mouse.move(at.x, at.y, { steps: 6 }); await wait(500);
+    await page.mouse.down(); await wait(150); await page.mouse.up(); await wait(400);
+    await away(); await wait(1200);
+    await shot('field-mid-pending', at);
   }
 } catch (e) { console.error(`aimShots: ${e?.stack ?? e}`); code = 1; }
 finally {
