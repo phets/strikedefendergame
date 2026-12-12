@@ -11,6 +11,7 @@
 import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
 import { isFlattened, zoneOf, type SourcePlan } from '../rules/frontSources';
 import { WALL_SHARE } from '../rules/buildings';
+import { acrossOf, depthOf, frameOf, type FrontSpec } from '../rules/frontFrame';
 import type { Battle } from '../rules/state';
 import { thrown } from './thrownKit';
 
@@ -19,10 +20,15 @@ const BLACK_INK = '22,20,18';
 
 /** The border's dashes and gaps, m, its line, px; the zones' outline: how far it stands off the buildings' walls, m,
  * its line, px; a letter's height, m, its line, px, and how far it stands off the outline's corner, m. */
-const INK = { dash: 34, gap: 22, borderPx: 3.2, off: 6, outlinePx: 3.6, letterM: 110, letterPx: 4.2, letterOff: 30 } as const;
+const INK = { dash: 34, gap: 22, borderPx: 3.6, off: 6, outlinePx: 5, letterM: 110, letterPx: 5.5, letterOff: 30 } as const;
+
+/** How many times each stroke is laid over itself: one pass of felt tip lets about half the light through (its
+ * streaks, src/render/marks/feltGrain.ts), so a single black line reads grey and its fringes tint it blue from afar;
+ * two passes read black, as a pen gone over twice. */
+const PASSES = 2;
 
 /** The inks (made once). */
-const BORDER: Ink = thrown(BLACK_INK, 0.85, INK.borderPx), OUTLINE: Ink = thrown(BLACK_INK, 0.9, INK.outlinePx), LETTER: Ink = { ...thrown(BLACK_INK, 1, INK.letterPx), whole: true };
+const BORDER: Ink = thrown(BLACK_INK, 1, INK.borderPx), OUTLINE: Ink = thrown(BLACK_INK, 1, INK.outlinePx), LETTER: Ink = { ...thrown(BLACK_INK, 1, INK.letterPx), whole: true };
 
 /** The strokes of the zones' letters in a box one unit tall and 0.6 wide (y down), as src/ui/inkWriting.ts writes. */
 const LETTERS: Record<string, [number, number][][]> = {
@@ -56,6 +62,23 @@ function dashesOf(lines: readonly (readonly (readonly [number, number])[])[]): [
   DASHES.set(lines, out);
   return out;
 }
+
+/** Of `dashes`, those whose middle lies within NEAR_M of front `f`'s strip (the border runs 65 km over the area: the
+ * layer holds a few thousand shapes a frame), made once a front. */
+function dashesNear(f: FrontSpec, dashes: readonly [Pt, Pt][]): [Pt, Pt][] {
+  let out = NEAR.get(f);
+  if (out) return out;
+  const q = frameOf(f);
+  out = dashes.filter(([a, b]) => { const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, d = depthOf(f, q, x, y); return d > -NEAR_M && d < q.length + NEAR_M && Math.abs(acrossOf(f, q, x, y)) < q.width / 2 + NEAR_M; });
+  NEAR.set(f, out);
+  return out;
+}
+
+/** How far past the strip the border is drawn, m. */
+const NEAR_M = 600;
+
+/** The border's dashes near each front. */
+const NEAR = new WeakMap<object, [Pt, Pt][]>();
 
 /** The outline round source `z`'s big buildings in battle `s`: the convex hull of their walls, INK.off m off them, closed
  * (empty without buildings); made once a zone. */
@@ -91,8 +114,8 @@ function hullOf(pts: Pt[]): Pt[] {
 function letterAt(layer: MarkLayer, ch: string, at: Pt, az: number, isStruck: boolean): void {
   const h = INK.letterM, rx = Math.cos(az), ry = -Math.sin(az), dx = -Math.sin(az), dy = -Math.cos(az);
   const put = ([u, v]: [number, number]): Pt => ({ x: at.x + (u * rx + v * dx) * h, y: at.y + (u * ry + v * dy) * h });
-  for (const stroke of LETTERS[ch] ?? []) layer.ground.polyline(stroke.map(put), LETTER);
-  if (isStruck) { layer.ground.segment(put([-0.15, 1.1]), put([0.75, -0.1]), LETTER); layer.ground.segment(put([-0.15, -0.1]), put([0.75, 1.1]), LETTER); }
+  for (let k = 0; k < PASSES; k++) for (const stroke of LETTERS[ch] ?? []) layer.ground.polyline(stroke.map(put), LETTER);
+  for (let k = 0; isStruck && k < PASSES; k++) { layer.ground.segment(put([-0.15, 1.1]), put([0.75, -0.1]), LETTER); layer.ground.segment(put([-0.15, -0.1]), put([0.75, 1.1]), LETTER); }
 }
 
 /** Battle `s`'s border and sources added to `layer` (the module's note), the border's lines `border`, the letters
@@ -100,11 +123,11 @@ function letterAt(layer: MarkLayer, ch: string, at: Pt, az: number, isStruck: bo
 export function mountSourceInk(layer: MarkLayer, s: Battle, border: readonly (readonly (readonly [number, number])[])[], az: number): void {
   const f = s.cfg.front;
   if (!f || !s.front) return;
-  if (f.lose === 'border') for (const [a, b] of dashesOf(border)) layer.ground.segment(a, b, BORDER);
+  if (f.lose === 'border') { const near = dashesNear(f, dashesOf(border)); for (let k = 0; k < PASSES; k++) for (const [a, b] of near) layer.ground.segment(a, b, BORDER); }
   for (const z of f.sources ?? []) {
     const hull = outlineOf(s, z);
     if (!hull.length) continue;
-    layer.ground.polyline(hull, OUTLINE);
+    for (let k = 0; k < PASSES; k++) layer.ground.polyline(hull, OUTLINE);
     // (Its letter beyond the outline's left side as the camera looks, level with its middle: out of the buildings and
     // clear of the other zone, which lies ahead of or behind it in the opening view.)
     const lx = -Math.cos(az), ly = Math.sin(az), h = INK.letterM;
