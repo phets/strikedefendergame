@@ -19,7 +19,7 @@ const FIRST_ROOM = 1 << 14;
 
 /** A still batch's attributes: each name's size, position and normal first (moved into the batch's frame); the others
  * copied from the mesh's own geometry, or given by `extra` for the whole mesh. */
-export type StillAttrs = Record<string, number>;
+type StillAttrs = Record<string, number>;
 
 /** One cell's mesh and what it holds. */
 interface Cell { mesh: THREE.Mesh; arrays: Record<string, Float32Array>; index: Uint32Array; vertices: number; indices: number; box: THREE.Box3; held: Set<THREE.Mesh>; origin: THREE.Vector3 }
@@ -163,6 +163,3 @@ export function createStillBatch(name: string, material: THREE.Material, attrs: 
     cells: () => cells.size,
   };
 }
-
-/** A still batch (createStillBatch). */
-export type StillBatch = ReturnType<typeof createStillBatch>;
