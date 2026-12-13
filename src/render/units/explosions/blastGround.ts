@@ -13,9 +13,12 @@ import { attribute, float, mx_noise_float, uv, vec3, vec4 } from 'three/tsl';
 import { glowOf, premultiplied } from './gpuFx';
 import type { HeightFn } from '../../types';
 
-/** The flash: its life, s, and size over the fireball's width; the splat's reach over the width and life, s; the
- * scorch's size over the width and its glow's life, s. */
-const FLASH = { s: 0.1, size: 1 } as const, SPLAT = { reach: 1.4, s: 0.4 } as const, SCORCH = { size: 1.25, glowS: 3 } as const;
+/** The flash: its life, s, and size over the fireball's width; the splat's reach over the width (the fireball's own
+ * footprint) and life, s; the scorch's size over the width and its glow's life, s. (The pink glow round a bomb's foot,
+ * the art director, 2026-12-13, was this ground light, not the bloom: it showed as much on a rung without the glare.
+ * Red-orange light on the green ground went pink through AgX, and reached two fireball widths out; now amber, and no
+ * wider than the fireball.) */
+const FLASH = { s: 0.1, size: 0.6 } as const, SPLAT = { reach: 0.6, s: 0.4 } as const, SCORCH = { size: 1.25, glowS: 3 } as const;
 
 /** A blast as the ground takes it: where (the area's frame, m), when (game time, s), its seed, its fireball's width, m. */
 export interface GroundSpot { x: number; y: number; t: number; seed: number; width: number; wet?: boolean }
@@ -46,7 +49,8 @@ function materials() {
   const rays = float(1).sub(r.smoothstep(0.35, 1)).mul(streaks.smoothstep(0.45, 0.8)).mul(0.75);
   const soot = middle.max(rays).mul(t.w).mul(0.88);
   const ember = middle.mul(float(1).sub(r.smoothstep(0, 0.4))).mul(mx_noise_float(vec3(d.mul(9), t.z)).mul(0.5).add(0.5)).mul(t.y);
-  const emberLight = vec3(0.62, 0.095, 0.0).mul(ember).mul(1.2);
+  // (Amber, not red: red light on the ground went pink through AgX.)
+  const emberLight = vec3(0.5, 0.22, 0.04).mul(ember).mul(0.8);
   scorch.colorNode = vec3(0.016, 0.012, 0.01).mul(soot).add(emberLight);
   scorch.opacityNode = soot;
   glowOf.set(scorch, vec4(emberLight, soot));
@@ -94,7 +98,7 @@ export function createBlastGround(scene: THREE.Scene, heightAt: HeightFn) {
       if (!b.wet) lay(scorch, b.x, b.y, D * SCORCH.size * (0.85 + 0.3 * b.seed), 0, Math.max(0, 1 - age / SCORCH.glowS) ** 1.5, b.seed, Math.min(1, age / 0.25) * keep);
       // The splat: the flash's yellow-orange at once, then the fireball's orange as long as it burns.
       const flashK = Math.max(0, 1 - age / SPLAT.s) ** 2;
-      if (flashK + fireK > 0.003) lay(splat, b.x, b.y, D * SPLAT.reach, 0.6 * flashK + 1.1 * fireK, 0.3 * flashK + 0.4 * fireK, 0.06 * flashK + 0.06 * fireK, 1.2);
+      if (flashK + fireK > 0.003) lay(splat, b.x, b.y, D * SPLAT.reach, 0.7 * flashK + 0.9 * fireK, 0.45 * flashK + 0.5 * fireK, 0.1 * flashK + 0.1 * fireK, 1);
       if (withFlash && age < FLASH.s && flash.n < flash.max) {
         const f = age / FLASH.s, g = heightAt(b.x, b.y);
         toCamera.set(camera.position.x - b.x, camera.position.y - g, camera.position.z + b.y).normalize();
@@ -102,7 +106,7 @@ export function createBlastGround(scene: THREE.Scene, heightAt: HeightFn) {
         flash.mesh.setMatrixAt(flash.n, m);
         const k = flash.n * 4, w = (1 - f) ** 1.5;
         // (Deep yellow-orange, never white: a white flash washed a bomb's close frames out, the art director, 2026-12-13.)
-        flash.tint[k] = 1.5; flash.tint[k + 1] = 0.6; flash.tint[k + 2] = 0.1; flash.tint[k + 3] = w;
+        flash.tint[k] = 1.4; flash.tint[k + 1] = 0.75; flash.tint[k + 2] = 0.15; flash.tint[k + 3] = w;
         flash.n++;
       }
     },

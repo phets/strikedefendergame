@@ -11,7 +11,7 @@
  *
  * <name> labels the files (the bench plays the game's own effect). 1366 × 768, the owner's laptop size; FX_DIST (m)
  * and FX_OFF (x,y m from the camera's spot) set the camera and the spot; FX_KIND the strike (bench.ts STRIKES: heavy,
- * bomb, light, gun). A picture written to a .jpg is a JPEG (the strips committed under docs/shots).
+ * bomb, light, gun); FX_RUNG the picture's rung for a sheet (0, the full look, by default). A picture written to a .jpg is a JPEG (the strips committed under docs/shots).
  *
  * @module
  */
@@ -81,7 +81,7 @@ try {
     for (const [k, v] of Object.entries(sheets)) { writeFileSync(join(out, `${k}.png`), Buffer.from(v.split(',')[1], 'base64')); console.log(`fxBench: ${join(out, `${k}.png`)}`); }
   } else if (cmd === 'sheet') {
     const name = a1, out = a2, ref = a3; mkdirSync(out, { recursive: true });
-    const page = await benchPage(name);
+    const page = await benchPage(name, Number(process.env.FX_RUNG ?? 0));
     const centre = await page.evaluate(() => { const s = window.__fx.state(); return window.__strike.screenOf(s.spot.x, s.spot.y); });
     const cx = Math.round(Math.min(W - CROP.w / 2, Math.max(CROP.w / 2, centre?.x ?? W / 2))), cy = Math.round(Math.min(H - CROP.h / 2, Math.max(CROP.h / 2, (centre?.y ?? H / 2) - 90)));
     const clip = { x: cx - CROP.w / 2, y: cy - CROP.h / 2, width: CROP.w, height: CROP.h };

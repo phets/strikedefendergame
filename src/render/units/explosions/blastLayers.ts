@@ -12,13 +12,17 @@
  * - **billows**: dense, dark cards of the baked smoke sheet (assets/fx/smoke.png) rolling up through the fireball (drawn
  *   over it, the fire showing between them), lit orange from below while it burns, swelling, drifting downwind;
  * - **skirt**: the dust kicked out low along the ground round the foot, tan, spreading and hanging;
- * - **chunks**: a few big dark pieces on low arcs, and a pale dust puff where each lands;
+ * - **chunks**: a few big dark-brown pieces on low arcs, shown once clear of the fireball, and a pale dust puff where
+ *   each lands;
  * - **column**: the smoke sheet puffed up a thinner column leaning downwind afterwards.
  *
  * No ground fires: at the play camera their flames read as glowing points, embers (the art director, 2026-12-13).
- * Fire gives the glare its light (`glow`); smoke and dust cover it. Its colour stops at a deep yellow-orange
- * (FIRE_HOT) and its light at FIRE_MOST: white-hot, a bomb's fireball washed the close frames out white (the art
- * director, 2026-12-13).
+ * Fire gives the glare its light (`glow`); smoke and dust cover it. Its colour runs from a deep orange-red in its
+ * crevices and at its edges through saturated orange to yellow in small hot cores, never white (FIRE_HOT), its light
+ * soft-capped (FIRE_SOFT), its lobes broken by darker crevices (`lobes`): white-hot, a bomb's fireball washed the close
+ * frames out; capped flat, it was a smooth peach blob (the art director, 2026-12-13). Its glare light is held at
+ * GLOW_LUM: enough for postChain.ts to give the fire its saturation back after AgX (look/glare.ts, full at 0.45),
+ * under the bloom's threshold (0.5), so it does not bloom a halo.
  *
  * @module
  */
@@ -29,9 +33,9 @@ import { fireColour, flight, fxSunTurn, upDir, WIND, type ParticleSpec } from '.
 
 type N<T extends string = 'float'> = THREE.Node<T>;
 
-/** Smoke's colours (linear): the dark smoke's albedo, the kicked-up dust's, the landing puffs', the spray's,
+/** Smoke's colours (linear): the dark smoke's albedo, the chunks', the kicked-up dust's, the landing puffs', the spray's,
  * the sun's light and the sky's. */
-const SMOKE = vec3(0.035, 0.032, 0.03), DUST = vec3(0.22, 0.17, 0.11), PALE = vec3(0.5, 0.46, 0.4), SPRAY = vec3(0.62, 0.66, 0.68), SUN = vec3(2.2, 2.0, 1.75), SKY = vec3(0.5, 0.56, 0.66);
+const SMOKE = vec3(0.035, 0.032, 0.03), CHUNK = vec3(0.07, 0.05, 0.035), DUST = vec3(0.22, 0.17, 0.11), PALE = vec3(0.5, 0.46, 0.4), SPRAY = vec3(0.62, 0.66, 0.68), SUN = vec3(2.2, 2.0, 1.75), SKY = vec3(0.5, 0.56, 0.66);
 /** The wind as a vector of three's frame. */
 const wind = vec3(WIND[0], 0, -WIND[1]);
 /** The column: how long it is fed, s, a puff every this many s, each puff's life, s, its rise over the scale, /s. */
@@ -57,11 +61,18 @@ const FLASH_WET = [0.12, 0.3] as const;
 
 /** The hottest the blasts' fire is drawn (fireColour's temperature: deep yellow-orange, short of its white), the most
  * light a texel of the baked fireball gives (its E), and the share of its light sent to the glare. */
-const FIRE_HOT = 0.6, FIRE_MOST = 1.6, GLARE = 0.55;
-/** The baked fireball's light and lit smoke (as `baked`), its temperature and light capped (FIRE_HOT, FIRE_MOST). */
-const bakedFire = (s: N<'vec4'>, albedo: N<'vec3'>, gain: number) => {
-  const E = min(s.x.div(max(0.004, float(1).sub(s.x))), FIRE_MOST);
-  return { emit: fireColour(min(s.z.mul(1.08), FIRE_HOT)).mul(E).mul(gain), lit: albedo.mul(SKY.mul(0.45).mul(s.w).add(SUN.mul(s.y))) };
+const FIRE_HOT = 0.74, FIRE_SOFT = 0.4, GLOW_LUM = 0.48;
+/** A fire's light as the glare gets it: its colour, its luminance held at GLOW_LUM at most. */
+const toGlare = (emit: N<'vec3'>): N<'vec3'> => emit.mul(min(1, float(GLOW_LUM).div(max(0.001, emit.dot(vec3(0.2126, 0.7152, 0.0722)))))) as N<'vec3'>;
+/** The fire's lobes at the quad's point `q`: 1 on a lobe, 0 down a crevice between them (noise, rolling with `life`). */
+const lobes = (q: N<'vec2'>, seed: N, life: N): N => mx_noise_float(vec3(q.mul(2.4), seed.mul(11).add(life.mul(0.8)))).add(mx_noise_float(vec3(q.mul(5.2), seed.mul(5).add(life))).mul(0.4)).smoothstep(-0.35, 0.35);
+/** The baked fireball's light and lit smoke (as `baked`) at the quad's point `q`: its temperature scaled to stop short
+ * of white (yellow only where the sheet is hottest), cooler and darker down its crevices; its light soft-capped. */
+const bakedFire = (s: N<'vec4'>, albedo: N<'vec3'>, q: N<'vec2'>, seed: N, life: N) => {
+  const E = s.x.div(max(0.004, float(1).sub(s.x))), k = lobes(q, seed, life);
+  const T = min(s.z.mul(0.8).sub(float(1).sub(k).mul(0.22)), FIRE_HOT).max(0.12);
+  const light = E.div(E.mul(FIRE_SOFT).add(1)).mul(mix(float(0.35), float(1), k));
+  return { emit: fireColour(T).mul(light), lit: albedo.mul(SKY.mul(0.45).mul(s.w).add(SUN.mul(s.y))).mul(mix(float(0.6), float(1), k)) };
 };
 
 /** A soft round with a ragged edge: 1 inside, 0 outside. */
@@ -84,8 +95,8 @@ export const core = (): ParticleSpec => ({
   },
   fragment: ({ q, life }) => {
     const r = q.length(), fall = float(1).sub(r.smoothstep(0, 1)).pow(1.6), heart = float(1).sub(r.smoothstep(0, 0.45));
-    const T = float(FIRE_HOT).sub(life.mul(0.3)), light = fireColour(T).mul(fall.mul(0.6).add(heart.mul(0.6))).mul(float(1).sub(life.smoothstep(0.5, 1)));
-    return { rgb: light, a: float(0), glow: light.mul(GLARE) };
+    const T = float(FIRE_HOT).sub(life.mul(0.3)).sub(r.mul(0.25)), light = fireColour(T).mul(fall.mul(0.5).add(heart.mul(0.5))).mul(float(1).sub(life.smoothstep(0.5, 1)));
+    return { rgb: light, a: float(0), glow: toGlare(light) };
   },
 });
 
@@ -104,10 +115,12 @@ export const hotPuffs = (count = 14): ParticleSpec => ({
   },
   fragment: ({ q, life, data, wet }) => {
     const shape = softRound(q, data.y, life).mul(flashOnly(life, wet));
-    const T = data.x, emit = fireColour(min(T, FIRE_HOT)).mul(T.smoothstep(0.05, 0.3)).mul(shape).mul(0.9);
+    // (Cooler and darker at its edge and down the noise's crevices: a lobe of the fireball, not a smooth ball.)
+    const k = lobes(q, data.y, life), T = min(data.x.mul(0.85).sub(q.length().mul(0.2)).sub(float(1).sub(k).mul(0.2)), FIRE_HOT).max(0);
+    const emit = fireColour(T).mul(data.x.smoothstep(0.05, 0.3)).mul(shape).mul(mix(float(0.35), float(0.9), k));
     const cover = shape.mul(float(0.45).add(float(0.5).mul(float(1).sub(T)))).mul(float(1).sub(life.smoothstep(0.5, 1)));
     const lit = SMOKE.mul(SKY.mul(0.6).add(SUN.mul(q.y.mul(0.35).add(0.45).clamp(0, 1))));
-    return { rgb: emit.add(lit.mul(cover)), a: cover, glow: emit.mul(GLARE) };
+    return { rgb: emit.add(lit.mul(cover)), a: cover, glow: toGlare(emit) };
   },
 });
 
@@ -132,19 +145,19 @@ export const baked = (s: N<'vec4'>, albedo: N<'vec3'>, gain: N | number = 1) => 
 
 /** The fireball: a few cards playing the baked fireball, compact and low, each its own pace and turn, gone within two
  * seconds into the billows. */
-export const fireball = (tex: THREE.Texture, count = 3): ParticleSpec => ({
+export const fireball = (tex: THREE.Texture, count = 5): ParticleSpec => ({
   count, lifeS: 2.4, lift: 0.5, order: 9,
   vertex: ({ origin, age, scale, random, pid }) => {
     const t = age.sub(pid.mul(0.04)).max(0), life = t.div(float(1.3).add(random(1).mul(0.6)));
     const main = pid.lessThan(1);
-    const off = vec3(random(2).sub(0.5), random(3).mul(0.35), random(4).sub(0.5)).mul(scale.mul(0.45));
+    const off = vec3(random(2).sub(0.5), random(3).mul(0.45), random(4).sub(0.5)).mul(scale.mul(0.6));
     const at = origin.add(select(main, vec3(0, 0, 0), off)).add(vec3(0, scale.mul(0.25).add(scale.mul(0.3).mul(life)), 0)).add(wind.mul(t.mul(0.4)));
-    const size = scale.mul(select(main, float(1.15), float(0.7).add(random(5).mul(0.3)))).mul(float(0.45).add(t.mul(-9).exp().oneMinus().mul(0.55)));
+    const size = scale.mul(select(main, float(0.95), float(0.5).add(random(5).mul(0.3)))).mul(float(0.45).add(t.mul(-9).exp().oneMinus().mul(0.55)));
     return { at, size, life, turn: sunTurned(random(6)), data: vec4(random(7), 0, 0, 0) };
   },
-  fragment: ({ q, life, wet }) => {
-    const s = frame(tex, q, life.mul(0.8)), fade = float(1).sub(life.smoothstep(0.55, 1)).mul(flashOnly(life, wet)), c = bakedFire(s, SMOKE, 1);
-    return { rgb: c.emit.add(c.lit).mul(fade), a: s.w.mul(fade), glow: c.emit.mul(fade).mul(GLARE) };
+  fragment: ({ q, life, data, wet }) => {
+    const s = frame(tex, q, life.mul(0.8)), fade = float(1).sub(life.smoothstep(0.55, 1)).mul(flashOnly(life, wet)), c = bakedFire(s, SMOKE, q, data.x, life);
+    return { rgb: c.emit.add(c.lit).mul(fade), a: s.w.mul(fade), glow: toGlare(c.emit.mul(fade)) };
   },
 });
 
@@ -210,17 +223,27 @@ const chunkLaunch = (origin: N<'vec3'>, scale: N, random: (k: number) => N) => {
 /** When a chunk thrown at `v` from 2 m up comes down to its blast's ground, s. */
 const landingS = (v: N<'vec3'>, g: N) => v.y.add(v.y.mul(v.y).add(g.mul(4)).sqrt()).div(g);
 
-/** The chunks: a few big dark pieces tumbling on low arcs; gone when they land. */
+/** The fireball's reach round its blast, over the scale: a chunk inside it is not drawn while the fire burns (FIRE_OUT_S). */
+const FIRE_REACH = 0.62, FIRE_OUT_S = 1.8;
+/** The chunks: a few big dark-brown pieces tumbling on low arcs, lit warm by the fire near it; drawn only once outside
+ * the fireball while it burns (black dots and squares in front of the bright fire were what the owner hates, the art
+ * director, 2026-12-13); gone when they land. */
 export const chunks = (count = CHUNKS): ParticleSpec => ({
   count, lifeS: 6, minPx: 3, order: 12,
   vertex: ({ origin, age, scale, random, wet, pid, busy }) => {
     const t = age.max(0), { o, v, g } = chunkLaunch(origin, scale, random), at = o.add(v.mul(t)).sub(vec3(0, g.mul(0.5).mul(t).mul(t), 0));
-    return { at, size: float(3.5).add(random(4).mul(3)).mul(scale.div(46).sqrt()), life: dry(select(isThrown(pid, busy), t.div(landingS(v, g)), float(2)), wet), turn: random(5).mul(6.28).add(t.mul(random(6).sub(0.5).mul(14))), data: vec4(random(7), 0, 0, 0), aspect: float(0.6).add(random(8).mul(0.7)) };
+    // (How far out of the fireball, 0 inside to 1 well clear, or 1 once it has burnt out; its warm light by its age.)
+    const from = at.sub(origin.add(vec3(0, scale.mul(0.3), 0))).length().div(scale), out = from.smoothstep(FIRE_REACH, FIRE_REACH + 0.15).max(t.smoothstep(FIRE_OUT_S - 0.3, FIRE_OUT_S));
+    const warm = float(1).sub(t.smoothstep(0.6, FIRE_OUT_S)).mul(float(1).sub(from.smoothstep(FIRE_REACH, 1.6)));
+    const life = dry(select(isThrown(pid, busy).and(out.greaterThan(0.01)), t.div(landingS(v, g)), float(2)), wet);
+    return { at, size: float(3.5).add(random(4).mul(3)).mul(scale.div(46).sqrt()), life, turn: random(5).mul(6.28).add(t.mul(random(6).sub(0.5).mul(14))), data: vec4(random(7), out, warm, 0), aspect: float(0.6).add(random(8).mul(0.7)) };
   },
   fragment: ({ q, data }) => {
     const n = mx_noise_float(vec3(q.mul(2.5), data.x.mul(13)));
-    const shape = float(1).sub(q.length().add(n.mul(0.45)).smoothstep(0.55, 0.85));
-    return { rgb: vec3(0.02, 0.017, 0.015).mul(shape), a: shape };
+    const shape = float(1).sub(q.length().add(n.mul(0.45)).smoothstep(0.55, 0.85)).mul(data.y);
+    // (Dark brown earth and metal lit by the sky and sun, and warm orange-brown by the fire near it: never black.)
+    const lit = CHUNK.mul(SKY.mul(0.5).add(SUN.mul(q.y.mul(0.3).add(0.3)))).add(vec3(0.3, 0.1, 0.02).mul(data.z));
+    return { rgb: lit.mul(shape), a: shape };
   },
 });
 /** The landing puffs: a small pale dust puff where each chunk comes down, swelling and fading. */
