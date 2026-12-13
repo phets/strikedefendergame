@@ -22,7 +22,7 @@ const FROM_ROW = Math.round((SLIDE_PX - SLIDE_SIZE.h) / 2);
 /** The case slides' sheet body's light let through (slideArt.ts PASS.body, of 255): its ink over it read as ink alone. */
 const BODY = 216;
 
-/** A blank screen slide: the sheet and its cut edge, nothing on it. */
+/** A blank screen slide: clear, nothing on it (its sheet is the board shader's, boardArt.ts SHEET). */
 function blankSheet(): HTMLCanvasElement {
   const c = newBoardSlide();
   paintBoardSlide(c, { items: [], controls: [] });
@@ -30,8 +30,8 @@ function blankSheet(): HTMLCanvasElement {
 }
 
 /** The case slide's own sheet edge (slideArt.ts sheetBody: its dark and bright lines round SHEET_RECT) taken off `c`,
- * painted over in the sheet's body: on the screen the board's sheet is the slide (its edge inside the light's cut
- * corners); the case's square sheet's sides ran from the screen slide's top to its foot, past the light's corners. */
+ * painted over in the sheet's body: on the screen the board's A4 sheet is the slide (inside the light); the case's
+ * square sheet's sides ran from the screen slide's top to its foot, past the light's corners. */
 function edgeOff(c: HTMLCanvasElement): HTMLCanvasElement {
   const g = c.getContext('2d', { willReadFrequently: true })!, R = SHEET_RECT;
   g.lineWidth = 14; g.strokeStyle = `rgb(${BODY},${BODY},${BODY})`; g.strokeRect(R.x - 1, R.y - 1, R.w + 2, R.h + 2);

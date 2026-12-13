@@ -53,12 +53,17 @@ edge and a VERY VERY VERY SLIGHT darkening".
   #659's strip missed it: it held the beats after the opening was over. `wallIntroShots.mjs` now shoots the live
   opening of the cold page first (`live-*`, the strip's first row).
 - **One even light** (whiteboard.ts `LIGHT`): the table lamp's colour (0xfff6ea) everywhere, a gentle falloff (0.12),
-  no blue rim, no warm middle.
-- **Clear film:** the board's sheet (boardArt.ts `SHEET.body` 251, about 0.985 of the light, neutral), its corners cut
-  inside the light's (`SHEET.corner`, |2u-1| + |2v-1| = 1.76; the pool's is 1.86). The case's slides' body
-  (slideArt.ts `PASS.body`) 216 of the clear 222 (was 209); projector.ts `SHEET_BODY` and wallSlides.ts `BODY`
-  follow it by hand. The logo's case sheet edge is taken off on the wall (wallSlides.ts `edgeOff`: its sides ran past
-  the light's corners).
+  no blue rim, no warm middle, no stage-glass dust (the battle sheet's picture is no longer read there; its
+  `sheetPicture` export went with it).
+- **The A4 sheet** (the owner, 2026-12-13: "acetate sheets are A4 rectangles"): drawn by the board's shader, not painted
+  (boardArt.ts `SHEET`): square corners, 1.414 to 1, as large as keeps the corners inside the light's cut ones
+  (|2u-1| + |2v-1| = 1.76 at its corners; the pool's soft edge starts at 1.84); its body 0.985 of the light, neutral;
+  its cut edge about 3 texels, at least a screen pixel and as much fainter (fwidth). The slide's picture (every
+  panel's marks, the wall's title pictures) is drawn at `SHEET.content` (0.92) about the middle inside it: the
+  boxes, scales and `at`/`pageOf` all stay in the picture's own u v (whiteboard.ts maps the pointer and the page).
+  No fingerprint on the board's sheet any more. The case's slides' body (slideArt.ts `PASS.body`) is 216 of the clear
+  222 (was 209); projector.ts `SHEET_BODY` and wallSlides.ts `BODY` follow it by hand. The logo's case sheet edge is
+  taken off on the wall (wallSlides.ts `edgeOff`).
 - **No blots:** slideArt.ts `tracedOutline` lays no rest spots or hiccups (the logo, the year, the names). The year's
   outline is its darkest ink, laid mostly inside the digits' edge (`YEAR_INK`: inside 0.85), its fill lighter (0.85).
 - **Shots:** `node tools/wallIntroShots.mjs <out>` (live row first), `node tools/whiteboardShots.mjs <out>` (pause).

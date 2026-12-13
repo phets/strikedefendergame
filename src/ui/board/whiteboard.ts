@@ -4,7 +4,7 @@
  * which we can project information using the acetate slides system"), that slides in over the battle's map; the
  * overhead projector throws an acetate slide onto it, and the slide carries the panel (boardLayout.ts, painted by
  * boardArt.ts). Everything seen on it is the projector's: the light's pool and its cut corners, the slide's
- * edge, its ink with the lens's colour fringe, the stage glass's dust, as on the case's lid.
+ * edge, its ink with the lens's colour fringe, as on the case's lid.
  *
  * - **Where it stands:** in the view's overlay (src/render/view.ts), upright and square on to the viewer, a screen on
  *   the briefing room's wall (the owner, 2026-12-12: text is read as projected "onto the wall"; boardPose.ts), to the
@@ -13,23 +13,23 @@
  * - **Its light:** the battle has no room lamp (the case's projector, src/ui/table/projector.ts, is the table room's
  *   spot light), so the board carries the projector's light in its own materials: the projector in front and below,
  *   out of frame, its picture a touch wider at the top (boardPose.ts KEYSTONE); its gentle falloff and cut corners,
- *   the stage glass's dust, and the slide's ink let through (its three colours a hair apart: the case's own
+ *   and the slide's ink let through (its three colours a hair apart: the case's own
  *   SLIDE_ABERRATION). The picture is fixed to the projector, not the board: the board comes down into the light, then
  *   the slide is pushed onto the stage, as the case's are.
  * - **Choices:** a word on the slide, hovered, is hatched in the friendly blue as the case's missions are; a scale's
  *   tick is dragged. The presses are found by the pointer's ray met with the board's plane (`at`).
  *
  * Cost: two draws (the board's face, its shadow on the map), two textures (the slide, uploaded only when
- * it is redrawn; the dust, once), drawn only while the board is out.
+ * it is redrawn; the year's layer), drawn only while the board is out.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, cameraPosition, clamp, cos, dot, float, floor, fract, hash, ivec2, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
-import { GEL, sheetPicture } from '../../render/marks/projector';
+import { abs, cameraPosition, clamp, cos, dot, float, floor, fract, fwidth, hash, ivec2, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
+import { GEL } from '../../render/marks/projector';
 import { hatchFelt, SLIDE_ABERRATION } from '../table/projector';
 import { ASPECT, FIGURE, hitAt, scaleBox, widthOf, type Box, type Slide } from './boardLayout';
-import { isFaceReady, newBoardSlide, paintBoardSlide, SLIDE_SIZE, warmSteps } from './boardArt';
+import { isFaceReady, newBoardSlide, paintBoardSlide, SHEET, SLIDE_SIZE, warmSteps } from './boardArt';
 import { boardOfSlide, boardPose, KEYSTONE, PICTURE, slideOfBoard, type BoardPose, type NdcBox } from './boardPose';
 
 /** The board, m: its face's width and height (4 by 3, the slide's), and how far under it its shadow lies. */
@@ -129,21 +129,16 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   const yearTex = new THREE.DataTexture(yearData, yearSize.w, yearSize.h, THREE.RGBAFormat);
   yearTex.magFilter = THREE.LinearFilter; yearTex.minFilter = THREE.LinearFilter; yearTex.generateMipmaps = false; yearTex.needsUpdate = true;
   const yearOnU = uniform(0), fillU = uniform(0), traceU = uniform(0);
-  // The stage glass's dust in the light: the acetate's own picture the battle's marks are thrown through
-  // (src/render/marks/projector.ts sheetPicture, painted at the battle's set-up), its specks half as deep as there.
-  // (Painting a picture of its own in idle time took a 17 ms frame.)
-  const dustTex = sheetPicture();
   /** The projector's light at a board point (x, y m from the board's middle, where it stands still: the board's slide
-   * added; x the keystone undone): its pool's cut corners and soft edge, one even colour with a gentle falloff, the
-   * stage glass's dust; the room's dim light round it. */
+   * added; x the keystone undone): its pool's cut corners and soft edge, one even colour with a gentle falloff (no dust:
+   * the owner, 2026-12-13, one even light, no dots); the room's dim light round it. */
   const lightAt = (x: THREE.Node<'float'>, y: THREE.Node<'float'>) => {
     const lu = x.div(LIGHT.hx), lv = y.div(LIGHT.hy), ax = abs(lu), ay = abs(lv);
     const edge = max(max(ax, ay), ax.add(ay).div(2 - LIGHT.cut));
     const inside = float(1).sub(smoothstep(1 - LIGHT.soft, 1.0, edge));
     const r = length(vec2(lu, lv.mul(0.92)));
     const fall = mix(float(1), float(1 - LIGHT.fall), smoothstep(0, 1.15, r).pow(1.3));
-    const dust = float(1).sub(float(1).sub(texture(dustTex, vec2(lu, lv.negate()).mul(0.5).add(0.5)).r.mul(1.25).min(1)).mul(0.5));
-    const pool = vec3(...LIGHT.tint).mul(fall).mul(dust);
+    const pool = vec3(...LIGHT.tint).mul(fall);
     return pool.mul(inside).add(vec3(LIGHT.room, LIGHT.room * 0.99, LIGHT.room * 0.96).mul(float(1).sub(inside)));
   };
   /** A part's colour `albedo` lit: the projector in front of the board (`lampU`) and its picture at the point, a little
@@ -164,22 +159,30 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     // (The slide pushed in from the right, turned a little while it moves.)
     const d = suv.sub(vec2(float(1.15).mul(float(1).sub(pushU)).add(0.5), 0.5)).mul(vec2(ASPECT, 1)), c = cos(turnU), s = sin(turnU);
     const su = vec2(d.x.mul(c).sub(d.y.mul(s)).div(ASPECT), d.x.mul(s).add(d.y.mul(c))).add(0.5);
-    const onSheet = step(0, su.x).mul(step(su.x, 1)).mul(step(0, su.y)).mul(step(su.y, 1)).mul(step(0.001, pushU));
-    const fromAxis = su.sub(0.5), axisR = length(fromAxis), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most));
-    const ink = vec3(texture(tex, su.sub(part)).r, texture(tex, su).g, texture(tex, su.add(part)).b);
+    // (The A4 sheet, boardArt.ts SHEET: how far inside its edge, slide texels (below 0 off it), a texel's share of the
+    // screen pixel's for its edge's width; its body the faintest darkening, its cut edge a thin line about edgePx
+    // texels wide, at least a screen pixel and as much fainter.)
+    const toEdge = min(float(SHEET.halfU).sub(abs(su.x.mul(2).sub(1))).mul(SLIDE_SIZE.w / 2), float(SHEET.halfV).sub(abs(su.y.mul(2).sub(1))).mul(SLIDE_SIZE.h / 2));
+    const isOut = step(0.001, pushU), texel = fwidth(toEdge).max(1e-3), onSheet = step(0, toEdge).mul(isOut);
+    const edgeLine = float(1).sub(smoothstep(max(texel, SHEET.edgePx).mul(0.5), max(texel, SHEET.edgePx).mul(0.5).add(texel), abs(toEdge))).mul(min(float(1), float(SHEET.edgePx).div(texel))).mul(isOut);
+    const film = mix(float(1), float(SHEET.body), smoothstep(texel.mul(-0.5), texel.mul(0.5), toEdge).mul(isOut)).mul(mix(float(1), float(SHEET.edge), edgeLine));
+    // (The slide's picture drawn smaller about its middle, inside the sheet: its own u v, `tu`.)
+    const tu = su.sub(0.5).div(SHEET.content).add(0.5);
+    const fromAxis = tu.sub(0.5), axisR = length(fromAxis), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most));
+    const ink = vec3(texture(tex, tu.sub(part)).r, texture(tex, tu).g, texture(tex, tu.add(part)).b);
     // (The hover: quick diagonal felt-tip strokes in the friendly blue over the word's box, laid left to right.)
-    const inBox = step(hoverBox.x, su.x).mul(step(su.x, hoverBox.z)).mul(step(hoverBox.y, su.y)).mul(step(su.y, hoverBox.w));
+    const inBox = step(hoverBox.x, tu.x).mul(step(tu.x, hoverBox.z)).mul(step(hoverBox.y, tu.y)).mul(step(tu.y, hoverBox.w));
     const across = su.x.mul(ASPECT * 0.866).add(su.y.mul(0.5)).mul(150), n = floor(across), r = hash(n.add(17.3));
     const stroke = smoothstep(0.02, 0.12, fract(across)).mul(smoothstep(0.98, float(0.86).sub(r.mul(0.2)), fract(across)));
     const pressure = float(0.72).add(r.mul(0.28)).mul(float(0.85).add(sin(su.y.mul(37).add(r.mul(40))).mul(0.15))).mul(hatchFelt(su, n, fract(across)));
-    const laidTo = su.x.sub(hoverBox.x).div(max(hoverBox.z.sub(hoverBox.x), 1e-4));
+    const laidTo = tu.x.sub(hoverBox.x).div(max(hoverBox.z.sub(hoverBox.x), 1e-4));
     const strokes = stroke.mul(pressure).mul(step(laidTo, laidU)).min(1);
     const share = inBox.mul(onSheet).mul(strokes.mul(0.82).add(min(laidU.mul(3), 1).mul(0.32)));
     // (The title's 1985: its outline as far as traced, its fill as far as shown, each point by its order.)
-    const yr = texture(yearTex, su), code = textureLoad(yearTex, ivec2(clamp(su.mul(vec2(yearSize.w, yearSize.h)), vec2(0, 0), vec2(yearSize.w - 1, yearSize.h - 1)))).a.mul(255).add(0.5).floor();
+    const yr = texture(yearTex, tu), code = textureLoad(yearTex, ivec2(clamp(tu.mul(vec2(yearSize.w, yearSize.h)), vec2(0, 0), vec2(yearSize.w - 1, yearSize.h - 1)))).a.mul(255).add(0.5).floor();
     const order = code.sub(1).div(254), isCoded = step(0.5, code).mul(yearOnU).mul(onSheet);
     const year = mix(float(1), yr.r, isCoded.mul(step(order, traceU))).mul(mix(float(1), yr.g, isCoded.mul(step(order, fillU))));
-    const through = mix(vec3(1, 1, 1), ink, onSheet).mul(year).mul(mix(vec3(1, 1, 1), vec3(...GEL.ours), share));
+    const through = mix(vec3(1, 1, 1), ink, onSheet).mul(film).mul(year).mul(mix(vec3(1, 1, 1), vec3(...GEL.ours), share));
     const white = vec3(0.9, 0.905, 0.91);
     faceMat.colorNode = lit(white.mul(through), 0.06, 30, px, py);
   }
@@ -271,7 +274,9 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     plane.setFromNormalAndCoplanarPoint(normal, point);
     if (!ray.ray.intersectPlane(plane, hit)) return null;
     faceMesh.worldToLocal(hit);
-    return slideOfBoard(hit.x / W + 0.5, 0.5 - hit.y / H);
+    const [su, sv] = slideOfBoard(hit.x / W + 0.5, 0.5 - hit.y / H);
+    // (In the slide's own u v: its picture is drawn smaller inside the sheet, boardArt.ts SHEET.content.)
+    return [0.5 + (su - 0.5) / SHEET.content, 0.5 + (sv - 0.5) / SHEET.content];
   };
   const isLive = () => st.shown >= 1 && st.push >= 1 && !st.next && st.slide !== null;
   const hover = (id: string | null) => {
@@ -353,7 +358,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     },
     pageOf(u, v) {
       group.updateMatrixWorld();
-      const [bu, bv] = boardOfSlide(u, v);
+      const [bu, bv] = boardOfSlide(0.5 + (u - 0.5) * SHEET.content, 0.5 + (v - 0.5) * SHEET.content);
       hit.set((bu - 0.5) * W, (0.5 - bv) * H, 0).applyMatrix4(faceMesh.matrixWorld).project(overlay.camera);
       return { x: ((hit.x + 1) / 2) * innerWidth, y: ((1 - hit.y) / 2) * innerHeight };
     },

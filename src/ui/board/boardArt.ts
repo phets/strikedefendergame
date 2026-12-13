@@ -2,7 +2,7 @@
  * The projection board's acetate painted (in the strike video game; a draft behind `?panels=whiteboard`): a laid-out
  * slide (boardLayout.ts) on clear film: its text typed in the slides' one face (boardLayout.ts SLIDE_FACE, the owner's
  * worn typewriter face), the rules, ticks, rings and stars in felt tip as the mission slide's borders are
- * (src/ui/table/missionSlide.ts, feltStroke.ts); the sheet's body and its cut edge. The picture is the light the sheet
+ * (src/ui/table/missionSlide.ts, feltStroke.ts); the sheet itself is the board shader's (SHEET). The picture is the light the sheet
  * lets through (white clear, the inks' colours where they hold the rest back), multiplied over the board's light by
  * whiteboard.ts.
  *
@@ -29,12 +29,15 @@ export const SLIDE_SIZE = { w: SLIDE_W, h: SLIDE_H } as const;
  * the white board once the picture's tone map had it. */
 const PEN: Readonly<Record<Ink, readonly [number, number, number]>> = { black: [3, 3, 4], red: [44, 2, 1], blue: [Math.round(GEL.ours[0] * 60), Math.round(GEL.ours[1] * 60), Math.round(GEL.ours[2] * 105)] };
 
-/** The sheet's body's light let through (clear film, the owner, 2026-12-13: "visible by a thin edge and a VERY VERY
- * VERY SLIGHT darkening": neutral, about 0.985 of the light), its cut edge's dark line and the bent light's bright one beside it (of 255), its edge's inset from the board's
- * (u, v), and its corners cut inside the projector pool's (whiteboard.ts LIGHT.cut: the pool is inside |2u-1| + |2v-1|
- * < 2 - 0.14 and a hair less for its soft edge; the sheet's corners within `corner` of that sum, so no part of the
- * sheet lies outside the light). */
-const SHEET = { body: 251, dark: 120, bright: 255, insetU: 0.03, insetV: 0.045, corner: 1.76 } as const;
+/** The acetate sheet on the screen (the owner, 2026-12-13: "acetate sheets are A4 rectangles", square corners, and
+ * "visible by a thin edge and a VERY VERY VERY SLIGHT darkening"), drawn by the board's shader (whiteboard.ts), not
+ * painted: its half extents across and down as shares of the slide's half (|2u-1|, |2v-1|), A4 landscape (1.414 to 1
+ * on the 4 by 3 slide) and as large as keeps its square corners inside the light's cut ones (whiteboard.ts LIGHT.cut:
+ * the pool is inside |2u-1| + |2v-1| < 1.86, its soft edge from 1.84; the corners at 1.76); its body's and its cut
+ * edge's light let through (of 1), its edge's width (slide texels); and how much the slide's picture (its marks, laid
+ * in the slide's own u v as before) is drawn smaller about the middle, so it lies inside the sheet with a margin. */
+const A4_HALF_U = 1.76 / (1 + 4 / (3 * Math.SQRT2));
+export const SHEET = { halfU: A4_HALF_U, halfV: (A4_HALF_U * 4) / (3 * Math.SQRT2), body: 0.985, edge: 0.47, edgePx: 3, content: 0.92 } as const;
 
 /** A mark painted: its picture (the felt laid, held in white: multiplied on) and where its origin lies in it, px. */
 interface Painted { c: HTMLCanvasElement; ox: number; oy: number }
@@ -197,28 +200,11 @@ function starPath(g: CanvasRenderingContext2D, x: number, y: number, r: number):
 /** The slide painted: its picture, and each word's written box (u, v) by its id (where a press lands). */
 interface PaintedSlide { canvas: HTMLCanvasElement; boxes: Map<string, Box> }
 
-/** A fresh slide's canvas: clear, the sheet's body over it a little inside the board, its cut edge drawn. */
+/** A fresh slide's canvas: clear (the sheet is drawn by the board's shader). */
 export function newBoardSlide(): HTMLCanvasElement {
   const c = canvasOf(SLIDE_W, SLIDE_H), g = c.getContext('2d')!;
   g.fillStyle = '#fff'; g.fillRect(0, 0, SLIDE_W, SLIDE_H);
   return c;
-}
-
-/** The sheet's body and cut edge on `g` (`seed`: its fingerprint's place). */
-function sheetOn(g: CanvasRenderingContext2D, seed: number): void {
-  const x = SLIDE_W * SHEET.insetU, y = SLIDE_H * SHEET.insetV, w = SLIDE_W - 2 * x, h = SLIDE_H - 2 * y, rnd = seeded(seed);
-  // (Its outline: the rectangle, each corner cut where |2u-1| + |2v-1| = SHEET.corner.)
-  const a = 1 - 2 * SHEET.insetU, b = 1 - 2 * SHEET.insetV, cu = (SHEET.corner - b) / 2, cv = (SHEET.corner - a) / 2;
-  const pts: [number, number][] = [[0.5 - cu, SHEET.insetV], [0.5 + cu, SHEET.insetV], [1 - SHEET.insetU, 0.5 - cv], [1 - SHEET.insetU, 0.5 + cv], [0.5 + cu, 1 - SHEET.insetV], [0.5 - cu, 1 - SHEET.insetV], [SHEET.insetU, 0.5 + cv], [SHEET.insetU, 0.5 - cv]];
-  const outline = () => { g.beginPath(); pts.forEach(([u, v], k) => (k ? g.lineTo(u * SLIDE_W, v * SLIDE_H) : g.moveTo(u * SLIDE_W, v * SLIDE_H))); g.closePath(); };
-  outline(); g.lineWidth = 8; g.strokeStyle = `rgb(${SHEET.bright},${SHEET.bright},${SHEET.bright})`; g.stroke();
-  g.fillStyle = `rgb(${SHEET.body},${SHEET.body},${SHEET.body})`; g.fill();
-  g.lineWidth = 3; g.strokeStyle = `rgb(${SHEET.dark},${SHEET.dark},${SHEET.dark})`; g.stroke();
-  // (A faint fingerprint near a corner, as the case's slides carry.)
-  const fx = x + w * (0.8 + rnd() * 0.1), fy = y + h * (0.78 + rnd() * 0.12);
-  g.save(); g.globalCompositeOperation = 'multiply'; g.lineWidth = 2; g.strokeStyle = 'rgba(150,150,150,0.16)';
-  for (let k = 0; k < 9; k++) { g.beginPath(); g.ellipse(fx, fy, 14 + k * 6, 20 + k * 8, 0.6, 0, Math.PI * 2); g.stroke(); }
-  g.restore();
 }
 
 /** Item `it` (the `k`th of its slide) laid onto `g` (multiplied; none: its marks only painted and kept, the warming),
@@ -275,12 +261,12 @@ function drawItem(g: CanvasRenderingContext2D | null, it: Item, k: number, boxes
   }
 }
 
-/** `slide` painted onto `canvas` (laid afresh: the sheet, then every mark multiplied on); the words' boxes returned. */
-export function paintBoardSlide(canvas: HTMLCanvasElement, slide: Slide, seed = 41): PaintedSlide {
+/** `slide` painted onto `canvas` (laid afresh: clear, then every mark multiplied on; the sheet is the shader's); the
+ * words' boxes returned. */
+export function paintBoardSlide(canvas: HTMLCanvasElement, slide: Slide): PaintedSlide {
   const g = canvas.getContext('2d')!, boxes = new Map<string, Box>();
   g.save();
   g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, SLIDE_W, SLIDE_H);
-  sheetOn(g, seed);
   g.globalCompositeOperation = 'multiply';
   slide.items.forEach((it, k) => drawItem(g, it, k, boxes));
   g.restore();
