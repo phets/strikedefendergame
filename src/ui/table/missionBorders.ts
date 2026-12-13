@@ -11,7 +11,7 @@
 
 /** A chapter's drawn borders: the lines (m, the area's frame; they meet exactly at their junctions and run on past
  * the map's edges) and a point inside each mission's area, by the mission's id. */
-export interface DrawnBorders {
+interface DrawnBorders {
   lines: readonly (readonly (readonly [number, number])[])[];
   inside: Readonly<Record<string, readonly [number, number]>>;
 }
