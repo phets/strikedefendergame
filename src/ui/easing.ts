@@ -11,6 +11,3 @@
 
 /** Ease out, cubic: fast at first, settling at the end. */
 export const easeOutCubic = (t: number): number => 1 - (1 - t) ** 3;
-
-/** Smoothstep (the cubic `3t² − 2t³`): slow at both ends. */
-export const smoothstep = (t: number): number => t * t * (3 - 2 * t);

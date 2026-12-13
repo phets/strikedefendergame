@@ -10,7 +10,6 @@
  *
  * @module
  */
-import { signParts } from '../../ui/waveSign';
 import { hasFlag } from '../core/flags';
 import type { Gpu } from '../../game/gpu';
 import { loadArea } from '../../game/loadArea';
@@ -47,20 +46,16 @@ export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, po
     // shaders are built here, in the real chain, not on the battle's first frame (13 pipelines, Rendering measured); taken
     // out again once built: the battle puts it back (its attach), and a world freed must not free the page's watch.
     const watch = hasFlag('nowatch') ? null : await loadStopwatch(gpu.renderer);
-    // (So too the next wave's sign, src/ui/waveSign.ts: its world plate and its edge plate, shown for the warm-up.)
-    const sign = await signParts();
-    sign.root.visible = sign.edge.visible = true;
     // (And the projector's acetate sheet and felt grain painted, once per page (src/render/marks/projector.ts): before
     // the warm-up, so the marks' first draw sends them as painted; painted at the battle's set-up, they took about
     // 170 ms of the main thread in the battle's first frames on the 3070, a 100-180 ms first frame.)
     paintSheet();
     let v: Awaited<ReturnType<typeof createLookView>>;
     try {
-      v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); }, overlayParts: [...(watch ? [watch.group] : []), sign.edge], propParts: [sign.root], later: shelfP.then(shelf => (shelf ? { overlayParts: [shelf.group], warmDraws: [() => warmShelfDraw(shelf)] } : { overlayParts: [], warmDraws: [] })) });
+      v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); }, overlayParts: watch ? [watch.group] : [], later: shelfP.then(shelf => (shelf ? { overlayParts: [shelf.group], warmDraws: [() => warmShelfDraw(shelf)] } : { overlayParts: [], warmDraws: [] })) });
     } finally {
       watch?.group.removeFromParent();
       (await shelfP)?.group.removeFromParent();
-      sign.root.removeFromParent(); sign.edge.removeFromParent(); sign.root.visible = sign.edge.visible = false;
     }
     // (Freed while its last step ran: let it go now.)
     if (isFreed) { v.dispose(); throw new DOMException('the world was freed', 'AbortError'); }

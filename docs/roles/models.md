@@ -1,6 +1,6 @@
 # 3D Models
 
-The game's models: aircraft, ground units, the shelf and its stands, the wave sign, and props.
+The game's models: aircraft, ground units, the shelf and its stands, and props.
 
 ## Owns
 

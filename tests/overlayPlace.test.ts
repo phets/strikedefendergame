@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CARD_BOTTOM_LEFT, CARD_MIDDLE, CARD_MIDDLE_TOP, cardPoseOf, metresPerPxOf, placeCardOnScreen } from '../src/ui/overlayPlace';
 import { cardPose, WATCH_PLACE } from '../src/ui/stopwatchPlace';
 
-// A video game's HUD: the stopwatch, the shelf, the hit vignette and the wave sign each had their own copy of the
+// A video game's HUD: the stopwatch, the shelf and the hit vignette each had their own copy of the
 // "card over a screen box" sum. The shared one must give every one of them the very same numbers (to the last bit), so
 // no card moves a pixel. Each old expression is copied here as it was and checked against the shared code.
 
@@ -65,7 +65,7 @@ describe('placeCardOnScreen against the old copies', () => {
   });
 });
 
-describe('the watch and the wave sign against the old copies', () => {
+describe('the watch against the old copies', () => {
   it('poses the watch (middle-top anchor, lifted) as stopwatchPlace.ts cardPose did', () => {
     for (const c of cases) {
       const camera = { fov: c.fov, aspect: c.aspect }, view = { w: c.W, h: c.H }, lift = c.lift;
@@ -76,15 +76,6 @@ describe('the watch and the wave sign against the old copies', () => {
       const was = { x: (box.left + w / 2 - view.w / 2) * kx, y: (view.h / 2 - box.top + lift) * ky, w: w * kx, h: h * ky };
       expect(cardPose(box, lift, camera, view)).toEqual(was);
       expect(cardPoseOf({ left: box.left, top: box.top, w, h }, CARD_MIDDLE_TOP, camera, WATCH_PLACE.depth, view, lift)).toEqual(was);
-    }
-  });
-
-  it('gives the wave sign’s edge plate the scale waveSign.ts did', () => {
-    for (const c of cases) {
-      const cam = { fov: c.fov, aspect: c.aspect }, vh = c.H, depth = 1;
-      // (waveSign.ts edgeOf before.)
-      const viewH = 2 * depth * Math.tan((cam.fov * Math.PI) / 360), k = viewH / Math.max(1, vh);
-      expect(metresPerPxOf(cam, depth, { w: c.W, h: vh }).ky).toBe(k);
     }
   });
 

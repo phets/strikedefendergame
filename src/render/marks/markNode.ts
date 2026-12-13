@@ -55,14 +55,13 @@ const MATCH = { halfAt: 7000, most: 0.96, horizon: [0.84, 0.88, 0.92] as const, 
  * covers at one metre, the view's size (CSS px); `world` (0 pure, 1 matched to the world) and a hidden vital mark's
  * strength, `faint` on the ground and `faintGlyph` on the screen (the UI expert's 40 and 50 %); what the marks inked
  * `pulse` take of their strength (`pulseInk`) and width (`pulseWidth`), and how white they flash (`flash`: the last
- * five seconds' beat, a row's flash); `undrainSat` (saturation) and `undrainGain` (brightness) undo the pause's drain
- * (the wave board's, app.ts: the marks themselves are laid after the drain). `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
+ * five seconds' beat, a row's flash). `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
 export function markUniforms() {
   const inverse = uniform(new THREE.Matrix4()), eye = uniform(new THREE.Vector3()), metresPerPx = uniform(1), view = uniform(new THREE.Vector2(1, 1));
   const world = uniform(0), faint = uniform(0.4), faintGlyph = uniform(0.5), cssToBuffer = uniform(1), vp = new THREE.Matrix4();
-  const pulseInk = uniform(1), pulseWidth = uniform(1), flash = uniform(0), undrainSat = uniform(1), undrainGain = uniform(1);
+  const pulseInk = uniform(1), pulseWidth = uniform(1), flash = uniform(0);
   return {
-    inverse, eye, perPx: metresPerPx, view, world, faint, faintGlyph, cssToBuffer, pulseInk, pulseWidth, flash, undrainSat, undrainGain,
+    inverse, eye, perPx: metresPerPx, view, world, faint, faintGlyph, cssToBuffer, pulseInk, pulseWidth, flash,
     update(camera: THREE.PerspectiveCamera, w: number, h: number, pixelRatio = 1): void {
       cssToBuffer.value = pixelRatio;
       camera.updateMatrixWorld();

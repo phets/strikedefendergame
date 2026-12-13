@@ -583,7 +583,7 @@ This game is WebGPU (HOUSE-RULES 0).
   marks' change weighed by `1 − overlay alpha`. Occlusion still reads the scene's depth (full chain: the TRAA-jittered
   depth; plain rungs: `plainDepth` at `lowScale`). No new material or pass: the same quad's shader, warmed by the
   warm-up's draws through the chain. Traps: the marks' old `paint` path (sat 1.4, display-like space) and the `keep`
-  undrain in the shader are gone; `undrainSat/Gain` stay in markUniforms for the 3D wave board (app.ts). The marks are
+  undrain in the shader are gone (and `undrainSat/Gain`, with the 3D wave board, 2026-12-13). The marks are
   no longer blurred by the tilt-shift or darkened by the lamp's pool and the paused vignette: on purpose.
 - **Landed:** #292, the shelf gun's firing (a muzzle flash, a stronger grey puff, a dust ring). Trap found there: three's
   GLTFLoader renames repeated node names (`turret`, `turret_1`, `turret_2`), and the near level, the one shown, gets

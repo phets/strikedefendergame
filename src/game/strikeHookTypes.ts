@@ -94,11 +94,6 @@ export interface StrikeHook {
   lookAtPosition(dist: number): void;
   /** Puts the camera over the point (x, y) of the area, from `dist` m (for the marks' pictures). */
   lookAtPoint(x: number, y: number, dist: number): void;
-  /** Puts the camera over the next wave's entry, from `dist` m (the wave sign's pictures); false when there is none. */
-  lookAtEntry(dist: number): boolean;
-  /** The screen point of the wave board's call (its time strip, gold and pressable while the early call is open), or
-   * null while it is closed or not pressable (Gameplay's smoke step presses it, phets/strikedefendergame#270). */
-  waveCallAt(): { x: number; y: number } | null;
   /** Where the first column's lead (`aa`: the first anti-aircraft vehicle) will be in `seconds` (the area's m), or
    * null (for the columns' pictures). */
   leadIn(seconds: number, aa?: boolean): { x: number; y: number } | null;

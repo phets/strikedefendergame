@@ -1,5 +1,5 @@
 /**
- * The battle's marks each frame (a video game): the next wave's board where it comes in, the economy's and the
+ * The battle's marks each frame (a video game): the economy's and the
  * positions' marks, the enemy's groups' bands, the calls being drawn and in the air, the columns' ghosts, the pass's "!" with the aircraft being hit, and the threat to the aircraft (src/ui/threat.ts): in the
  * world where the view has marks (src/render/marks), else on the page's overlay. They draw the rules' state and the
  * orders' aim; they decide nothing (docs/HOUSE-RULES.md 1).
@@ -9,7 +9,6 @@
 import { flightAt, flightHeight } from '../rules/air';
 import { picksVehicle } from '../rules/refusal';
 import { typeOf, vehiclePlace } from '../rules/vehicles';
-import { waveRouteOf } from '../rules/state';
 import type { PositionPose } from '../contract/snapshot';
 import type { createColumnMarker } from '../ui/columnMarks';
 import { bullseyePx, isBullseyeShown } from '../ui/columnMarks';
@@ -34,7 +33,6 @@ import { positionMarks } from '../ui/positionMarks';
 import type { mountStopwatch } from '../ui/stopwatch';
 import { threatSvg, TRAIL_S } from '../ui/threat';
 import type { createThreatSign } from '../ui/threatSign';
-import type { mountWaveSign } from '../ui/waveSign';
 import { columnAimOf, guidedSidesOf, pickUnitsOf, signThreatOf, strafeSidesOf, watchBox, lineUnitsNear } from './aimView';
 import { pickedAsset, type BattleCtx, type Ground } from './battleCtx';
 import type { BattleMemos } from './battleMemos';
@@ -46,14 +44,8 @@ import { pageFlags } from './pageFlags';
 import { createProjectorDust } from '../ui/projectorDust';
 import { isAimPredicted } from '../ui/aimPrediction';
 
-/** The way a road comes in, a unit vector from its first point to its second (north for a road of one point or none). */
-export function wayIn(road: readonly (readonly [number, number])[] | undefined): { x: number; y: number } {
-  const inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
-  return { x: inward.x / (Math.hypot(inward.x, inward.y) || 1), y: inward.y / (Math.hypot(inward.x, inward.y) || 1) };
-}
-
 /** The battle's parts the marks draw with: the ground's projection, the page's overlay, the orders, the columns'
- * marks, the pass's "!" (and the picked aircraft's shake on the shelf), the stopwatch (kept clear), the wave's board, the memos, the frame's number,
+ * marks, the pass's "!" (and the picked aircraft's shake on the shelf), the stopwatch (kept clear), the memos, the frame's number,
  * whether the view draws the air itself and the position in the world. */
 interface MarkParts {
   ground: Ground;
@@ -62,7 +54,6 @@ interface MarkParts {
   columns: ReturnType<typeof createColumnMarker>;
   sign: ReturnType<typeof createThreatSign>;
   watch: ReturnType<typeof mountStopwatch>;
-  waveBoard: ReturnType<typeof mountWaveSign> | null;
   memos: BattleMemos;
   frames(): number;
   viewDrawsAir: boolean;
@@ -72,7 +63,7 @@ interface MarkParts {
 /** The marks of the battle `ctx`, drawn with `parts`: each call draws one frame's, from its HUD's model `hud` and the
  * positions handed to the picture. */
 export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | 'view' | 'camera' | 'ui'>, parts: MarkParts) {
-  const { battle, table, area, view, camera } = ctx, { ground, overlay, orders, columns, sign, watch, waveBoard, memos, viewDrawsAir, positionInWorld } = parts;
+  const { battle, table, area, view, camera } = ctx, { ground, overlay, orders, columns, sign, watch, memos, viewDrawsAir, positionInWorld } = parts;
   const asset = () => pickedAsset(ctx), weapon = () => asset().weapon;
   /** The front as its units draw it: each side's zones (src/ui/frontZones.ts); none drawn in a battle without a front. */
   const fg = table.front?.ground, river = table.front && fg && area.rivers.length ? { rivers: area.rivers, bridges: fg.bridges ?? [], box: banksBoxOf(table.front, fg) } : undefined;
@@ -105,14 +96,10 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
     };
   };
   return (hud: HudModel, positions: readonly PositionPose[]): void => {
-    // The next wave marked where it comes in (src/ui/waveSign.ts), not by the economy's chip: its road's way in.
-    const wave = hud.next ? { ...hud.next, along: wayIn(battle.routes[waveRouteOf(battle)]?.pts) } : null;
     // The overlay: the economy's marks, then the marks
     // over the scene in the look of the style in use (src/ui/marks.ts), in one group: one glow, where the machine is
     // known to be strong (the look's rung, read as it moves).
     syncGfx();
-    const scene = { ...ground, az: () => camera.az };
-    waveBoard?.update({ ...scene, metresPerPx: p => view.metresPerPx(p) }, wave, performance.now() / 1000, view.marks, view.undrain ? { sat: view.undrain.sat.value, gain: view.undrain.gain.value } : undefined);
     // (No sum earned rising over the wreck: the money's counters drop into the shelf's tray and its DYMO strip is printed
     // again, with the coin's sound, src/ui/shelf/shelfEnds.ts. The owner, 2026-12-12: no symbol over the table that is not
     // in the world.)

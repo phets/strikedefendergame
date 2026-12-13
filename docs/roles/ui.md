@@ -1,12 +1,12 @@
 # UI
 
-Everything the player reads and touches, drawn in the three.js world: the map marks, the unit shelf, the wave board, the
+Everything the player reads and touches, drawn in the three.js world: the map marks, the unit shelf, the
 stopwatch, the chapter table and the outer loop's screens.
 
 ## Owns
 
 `src/ui/` (the shelf in `src/ui/shelf/`, the marks' logic in `order.ts`, `marks.ts`, `threatSign.ts` and
-`columnMarks.ts`, the wave board in `waveSign.ts` and `waveFace.ts`, the stopwatch, `src/ui/table/` and `src/ui/outer/`),
+`columnMarks.ts`, the stopwatch, `src/ui/table/` and `src/ui/outer/`),
 the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). It shares `src/render/marks/`
 (the marks layer) with Rendering: say who is editing it before you start.
 
@@ -17,7 +17,7 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 
 ## How it works, and the traps
 
-- **The marks layer** (`src/render/marks`): text through the MSDF atlas (`faces.ts`, `printOn`), terrain-shader
+- **The marks layer** (`src/render/marks`): text through the MSDF atlas (`faces.ts`), terrain-shader
   marks and clamped geometry. An empty or wrong atlas region draws as solid black.
 - **The overlay scene:** the stopwatch and the shelf draw in their own overlay scene, in front of the world.
   Nothing but near-miss debris goes in front of the watch's whole silhouette.
@@ -86,8 +86,7 @@ art-direction/briefing-upgrades/fonts/ (before/after shots).
   A black (film) figure cuts its film as one rounded strip round its cells (the glyph's distance field reaches only 8
   atlas px, so the cut follows the cells, not the letters): a typed strip of acetate.
 - **The loss's plate** past the marks' ground (`plateMark`, on the screen): typed (the atlas's `typed`).
-- **Left, and why:** the wave board's figures (waveFace.ts `digits` on the sign's plate: a printed 3D object, not
-  projection); the stencil face in the atlas (the dev sample's "HOG 2" and "!" only, `?marksSample`); threat.ts
+- **Left, and why:** the stencil face in the atlas (the dev sample's "HOG 2" and "!" only, `?marksSample`); threat.ts
   `labelMark` (the SVG overlay's group count, drawn only where the view has no world marks: not in play); the attack
   aircraft's window's round counter (aircraftWindow.ts, a picture-in-picture pane, a trial); the shelf's DYMO, the
   money and stars strips, the stopwatch's dial (physical lettering); the DOM look pages (outerScreens.ts).
@@ -971,8 +970,8 @@ went from 911 lines to 189 lines of wiring, with no function over 30 lines. Wher
 
 The owner's pick "T1 wave plate" (the spec: the lead's notes, `table-redesign/mockups/round4/T1-signpost-spec.md`):
 
-- **The flags are signs** (`tableFlags.ts`, still `Flag`/`plantFlags` by name): a plate in the next-wave sign's paint
-  (`SIGN_INK`, from `waveSign.ts`/`waveFace.ts`) on a post under its middle, fanned as the flags were (`flagFan.ts`).
+- **The flags are signs** (`tableFlags.ts`, still `Flag`/`plantFlags` by name): a plate in the old next-wave sign's paint
+  on a post under its middle, fanned as the flags were (`flagFan.ts`).
   Rim: red for the next mission, grey once played, dull while locked.
 - **A click zooms at once** (`tableInput.ts` `pick`, locked missions too): `scene.focus(id)` opens that sign's panel
   (`standSign`: the body rises, the panel grows down, the whole sign grows by `SIGN.grow`, the post ends under the
@@ -1131,7 +1130,7 @@ Pure refactors, nothing on screen changed (the owner's "Go with wave 1", 2026-12
   `endNow()`) to `orderView.ts` (the marks each frame). The shapes: `orderMarks.ts` (rings, target, slots,
   launch; re-exports `RefusedWhy`), `passMarks.ts`,
   `refusedMarks.ts`, and what they share in `orderMarkKit.ts`.
-- **Panels:** `waveSign` (`addStripButton`, `poseSign`, `placeOnEdge`), `pausePanel` (`panelHtml`, `createHoldCaps`,
+- **Panels:** `pausePanel` (`panelHtml`, `createHoldCaps`,
   `focusAfter`), `graphicsPanel` (`showControls`, `showLive`, `leverValue`) split into named parts.
 - **Tests:** `easing`, `timeText`, `glyphs`, `stopwatchParts`, `orderInput`, `panelParts`.
 - **Traps:** `tools/marksShots.mjs` waits for the request tray (`.request`), deleted in Wave 0: it times out until it

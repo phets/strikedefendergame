@@ -90,7 +90,7 @@ const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, 
 /** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
  * `behind`, built behind another screen (the sand table): nothing drawn on the canvas
  * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
-interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[]; propParts?: readonly THREE.Object3D[]; warmDraws?: readonly (() => void)[]; later?: Promise<LaterParts> }
+interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[]; warmDraws?: readonly (() => void)[]; later?: Promise<LaterParts> }
 
 /** Overlay parts and warm draws still loading when the view's build starts (the unit shelf, its pipelines compiled
  * on the GPU's side meanwhile): waited for once the scene is built, before the warm-up, which draws them as the rest. */
@@ -179,10 +179,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   stages.scene = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
   const { scene, camera: camera, patch } = look;
-  // What the page stands in the world (View.props): the next wave's board.
+  // What the page stands in the world (View.props): the projector's dust.
   const props = new THREE.Group(); props.name = 'page props'; scene.add(props);
-  // (And what it will stand there, in it for the warm-up: built in the real chain, not on the battle's first frame.)
-  for (const o of options.propParts ?? []) props.add(o);
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.w && y <= patch.box.y0 + patch.box.h;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
   // (The drawn ground, and over a pontoon bridge its deck: what crosses rides on it, pontoons.ts.)
@@ -444,7 +442,6 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     backend: 'webgpu',
     overlay: look.overlay,
     props,
-    ...(look.marks ? { undrain: { sat: look.marks.u.undrainSat, gain: look.marks.u.undrainGain } } : {}),
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; settings.restart(); restartLayers(); },
     draw(s0: Snapshot) {

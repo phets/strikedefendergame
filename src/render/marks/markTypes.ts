@@ -13,7 +13,7 @@ import type * as THREE from 'three/webgpu';
  * (markUniforms). A filled shape has no width; a text's `casing` is its dark outline, px, and a glyph `hollow` is only
  * a band that wide inside its edge (a ghost outside the pattern). A polyline's strength runs from `alpha` at its start
  * to `fadeTo` at its end where that is given (the time strip, faint at the vehicle, strong at its ghost). A mark to
- * `keep` keeps its colours through the pause's drain (the plan is made paused: markUniforms's `undrain…`). A ground
+ * `keep` keeps its colours through the pause's drain (the plan is made paused: it is laid after the drain, markNode.ts). A ground
  * fill may be `hatch`ed: only lines across the screen inside it, `spacing` px apart, `width` px wide, slanted `slant`
  * degrees from upright toward the right, as an SVG pattern's (its lines on the screen's own grid, still as the view
  * moves). A mark drawn `whole` is drawn at its full strength over whatever hides it (a group's band: the forest it
