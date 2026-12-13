@@ -61,9 +61,11 @@ the lead's notes, art-direction/esc-menu/PLAN.md (mock-ups in mockups/, the dust
   out left, in right; back reverses. The new picture is painted when the light is bare. The shader's `acrossU` moves
   only the sheet and its ink; the light stays put.
 - **Hover:** `HOVER_PEN.density` 0.84 (was 0.6): about twice the ink, clearly lighter than the chosen line at 1:1.
-- **Projector dust:** on the glass, `boardArt.ts glassDust()` (9 specks and a hair, 0.955–0.985) multiplied into the
-  pool in `lightAt`, deepened by `DUST_GAIN` 3 because the multiply is before AgX, whose shoulder flattened 4 % to
-  nothing. In the beam, `beamMotes.ts`: 26 instanced quads in the cone from a lens below the view to the pool, CPU-placed
+- **Projector dust:** on the glass, `boardArt.ts glassDust()` (9 specks and a hair, 0.955–0.985) on a pane of its own
+  over the face (`dustMesh`, multiply-blended, alpha kept), deepened by `DUST_GAIN` 3 because the multiply is before
+  AgX, whose shoulder flattened 4 % to nothing. **Trap:** sampled in the face's own shader, it made the face's
+  pipeline (built in the battle's start-up frames by the board's warm-up) slower to compile, and the start-up's worst
+  frame about 25 ms later; keep the face's shader lean. In the beam, `beamMotes.ts`: 26 instanced quads in the cone from a lens below the view to the pool, CPU-placed
   each frame the screen is out, ×0.15 over the lit pool, none seen below the wall's foot (they read as dots on the
   shelf's DYMO). **Trap:** the battle's overlay pass is laid over the world by its alpha; AdditiveBlending's alpha over 1
   cut the world out under each quad (dark squares). The motes use CustomBlending: colour One+One, alpha Zero+One.
@@ -78,6 +80,17 @@ the lead's notes, art-direction/esc-menu/PLAN.md (mock-ups in mockups/, the dust
   (called) or `window.__strikeDesktop = true` (then `window.close()`). No wrapper exists yet; the browser build has
   none, so no QUIT GAME.
 - **The table room's sound:** the page's audio now reaches the table (`InPage.sound` → `TableControls.sound`).
+- **Nothing of the menu's is built or painted during play** (a battle's frame came 27-34 ms while its sheets were
+  painted ahead in idle moments): at the first ESC the list's marks are painted in slices of the frames
+  (`whiteboard.ts warmSoon`, `AHEAD_MS` 2.5, one mark at least; the slide waits for them), then the other sheets', OPTIONS
+  first (a slide change holds on its bare light until its sheet's marks are in). The dust pane, its texture and the
+  motes are hidden in the board's start-up warm-up and built at the first ESC too (its opening: 15-16 ms at worst). The
+  result's marks are painted ahead from 6 s after the board is made (`RESULT_WARM_AFTER_MS`), not in the start-up
+  frames. A level rule's felt is told its way (`feltOn(..., 0)`: no direction finding, the rim's blur down the columns
+  only). Every mark painted ahead is a `board-warm` performance measure, every slide painted a `board-paint`;
+  escMenuShots' measure lists them per window. **Measuring start-up:** main's own start runs a 250-380 ms main-thread
+  task (layBattle → frontOnGround → openStreets) that may land in the first 2 s of frames: judge start-up on the
+  median and p95 frame, not its worst.
 - **Shots:** `node tools/escMenuShots.mjs <out> battle|room|traces|measure` (`__board.changeS()` and `slow(0)` freeze
   a slide change for the strips). whiteboardShots, wallIntroShots and againCheck reach GRAPHICS and CHAPTERS through
   the menu now.
