@@ -102,6 +102,10 @@ export interface FrontPlan {
    * ground takes each as a bridge over the river (src/rules/frontRiver.ts), and the picture lays a pontoon bridge on
    * it (src/game/battleMemos.ts crossingsOf). */
   crossings?: [number, number][][];
+  /** The crossing the mission is won by taking and holding (its index in `crossings`; src/rules/frontTake.ts): our
+   * line on its stretch on the river's far bank, with every pushing stretch at its far edge, for `hold.stand` s on
+   * end. Absent: the advance alone wins. */
+  take?: number;
   /** A strip bent to follow a line on the ground (a border): how far along the axis, m, our edge and every line across
    * the strip stand at each bound between two stretches, from stretch 0's left side to the last one's right side
    * (`stretches` + 1 figures, straight between; beyond the strip's sides, the end figure). A depth along the strip is
