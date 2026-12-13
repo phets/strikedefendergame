@@ -66,8 +66,8 @@ interface Act { goal: 'hold' | 'advance'; until?: { t?: number; across?: number;
 /** One call of a profiling mission's timetable (src/game/profileDirector.ts): the asset type that makes it, when the
  * first is made and how long after each the next, s (game time), and what it is laid on: `column`, the lead of an
  * enemy column on its road (each call the next road in turn); `line`, the enemy's line on a stretch of the front (each
- * call the next stretch); `houses`, the free houses nearest the position (a drop). */
-export interface ProfileCall { asset: string; first: number; every: number; on: 'column' | 'line' | 'houses' }
+ * call the next stretch). */
+export interface ProfileCall { asset: string; first: number; every: number; on: 'column' | 'line' }
 
 /** One point of a profiling mission's camera path: the game time, s, the point looked at (m, the area's frame), the
  * distance, m, the heading and the tilt, rad. The camera moves straight from each to the next. */
@@ -136,7 +136,7 @@ export interface Mission {
   /** `pending`: its radio lines wait to be recorded; its calls are silent until then, and the voices test lists them
    * as owed. The lines' words come from its `spoken` and `spokenAt`. */
   voice?: 'pending';
-  /** The fewest building places for paratroopers its routes must pass, when fewer than the usual (tests/mission.test.ts),
+  /** The fewest building places its routes must pass, when fewer than the usual (tests/mission.test.ts),
    * and why. */
   roofs?: { least: number; why: string };
   /** What a win pays, every run, and each star (the chapter's when absent; src/rules/progress.ts `payOf`). */
@@ -278,7 +278,7 @@ const CROSSING_WIDTH_M = 8;
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
  * the position by road (a route lost would shift the waves onto the wrong roads). Of the area's `places` (its
- * houses.json), those near its routes are the battle's building places for paratroopers (src/rules/ground.ts).
+ * houses.json), those near its routes are the battle's building places (src/rules/ground.ts).
  * The area's `ground` gives each route its climbs and its stretches under trees (routesOnGround). `structures` are the
  * mission's patch's buildings (the area's structures.json): the battle's buildings, which its strikes can destroy
  * (src/rules/buildings.ts). */

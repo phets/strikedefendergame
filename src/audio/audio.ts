@@ -25,7 +25,6 @@ import { RadioQueue } from './radioQueue';
 import { clipsFor, makeRadioSet, pickOf, VOICE_URLS, type RadioEventLike, type RadioOut } from './radioVoice';
 import { pageFlags } from '../game/pageFlags';
 import { WatchSound } from './watch';
-import { canopyAt } from './para';
 import { audioKeys } from './audioKeys';
 import { bindKeys } from '../ui/keymap';
 import { onStrike } from '../contract/events';
@@ -147,7 +146,7 @@ export function createAudio(): GameAudio {
   // The stopwatch: its presses heard as the page's strike:watch events, its escapement ticked each frame (src/audio/watch.ts).
   const watch = new WatchSound(() => started && { ctx: started.ctx, bus: started.buses.panel }, window, noteHeard);
   const cues = new SoundCues(), planes = new Map<string, { voice: EngineVoice; dist: number }>();
-  let column: EngineVoice | null = null, guns: EngineVoice | null = null, canopy: EngineVoice | null = null, lastT = 0, wasPaused = false, lastSpeed = 1;
+  let column: EngineVoice | null = null, guns: EngineVoice | null = null, lastT = 0, wasPaused = false, lastSpeed = 1;
   // A chunk of debris thrown at the camera (the picture's, src/render/nearMiss.ts): its whoosh, loudest as it passes
   // (its game time on the sound's clock, early by the device's latency), panned to its side; none while paused.
   onNearMiss(e => {
@@ -203,8 +202,6 @@ export function createAudio(): GameAudio {
       guns ??= new EngineVoice(ctx, ENGINE_SOUNDS.aaGun!, buses.world);
       hearColumns(ear, s, column);
       hearGuns(ear, s, guns);
-      canopy ??= new EngineVoice(ctx, ENGINE_SOUNDS.canopy!, buses.world);
-      hearCanopies(ear, s, canopy);
     },
   };
 }
@@ -270,16 +267,6 @@ function hearColumns(ear: Ear, s: Snapshot, voice: EngineVoice): void {
   }
   // The columns are a bed under everything, not its top: held low (the full mix's measure, 2026-11-26).
   voice.set(Math.min(0.3, 0.4 * Math.sqrt(power)), power > 0 ? pan / power : 0, power > 0 ? low / power : 2000, 1, 0.3);
-}
-
-/** The canopies in the air as one flutter: the nearest one's level and pan (silent while none glides, or paused). */
-function hearCanopies(ear: Ear, s: Snapshot, voice: EngineVoice): void {
-  let best: ReturnType<typeof heardAt> | null = null;
-  if (!s.clock.isPaused) for (const d of s.para?.drops ?? []) {
-    const at = canopyAt(d, s.clock.time), h = at ? heardAt(ear, at, ENGINE_SOUNDS.canopy!.refM) : null;
-    if (h && (!best || h.gain > best.gain)) best = h;
-  }
-  voice.set(best?.gain ?? 0, best?.pan ?? 0, best?.lowHz ?? 18000, 1, 0.3);
 }
 
 /** The anti-aircraft guns firing, heard from the nearest of them. */

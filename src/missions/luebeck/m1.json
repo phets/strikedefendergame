@@ -98,13 +98,12 @@
   },
   "expects": [
     "heavy",
-    "viper",
-    "c130"
+    "viper"
   ],
   "stars": [
     {
       "is": "thrift",
-      "x": 1900
+      "x": 2500
     },
     {
       "is": "aaQuick",

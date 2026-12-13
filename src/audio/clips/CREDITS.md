@@ -42,7 +42,7 @@ For a video game's audio (the strike game). Each clip is cut, faded, loudness-no
 | table-rise.ogg | https://freesound.org/people/stitch123242/sounds/877463/ | stitch123242 | CC0 | 15.35-17.00 s (a car lift's motor rising, ending on its latch's clunk), from Freesound's 128 kb/s preview; the map rising out of the table |
 | table-sink.ogg | https://freesound.org/people/waxsocks/sounds/500547/ | waxsocks | CC0 | 15.85-17.50 s (heavy bay doors' mechanism, ending on a softer seat), downmixed to mono, from Freesound's 128 kb/s preview; the map sinking back |
 
-The paratroopers' landing thump and the flag's halyard reuse unlock-drop.ogg and unlock-shackle.ogg, pitched (src/audio/para.ts).
+loop-c130.ogg, para-flutter.ogg and para-snap.ogg are no longer played: the HERK and its paratroopers left the game (the owner, 2026-12-13); the files stay.
 
 ## Radio voices
 

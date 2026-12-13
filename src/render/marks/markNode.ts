@@ -56,14 +56,13 @@ const MATCH = { halfAt: 7000, most: 0.96, horizon: [0.84, 0.88, 0.92] as const, 
  * strength, `faint` on the ground and `faintGlyph` on the screen (the UI expert's 40 and 50 %); what the marks inked
  * `pulse` take of their strength (`pulseInk`) and width (`pulseWidth`), and how white they flash (`flash`: the last
  * five seconds' beat, a row's flash); `undrainSat` (saturation) and `undrainGain` (brightness) undo the pause's drain
- * (the wave board's, app.ts: the marks themselves are laid after the drain); `field` (0 to 1) how far
- * the ground's warm and cold field (the drop's: markLayer's setField) is shown. `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
+ * (the wave board's, app.ts: the marks themselves are laid after the drain). `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
 export function markUniforms() {
   const inverse = uniform(new THREE.Matrix4()), eye = uniform(new THREE.Vector3()), metresPerPx = uniform(1), view = uniform(new THREE.Vector2(1, 1));
   const world = uniform(0), faint = uniform(0.4), faintGlyph = uniform(0.5), cssToBuffer = uniform(1), vp = new THREE.Matrix4();
-  const pulseInk = uniform(1), pulseWidth = uniform(1), flash = uniform(0), undrainSat = uniform(1), undrainGain = uniform(1), field = uniform(0);
+  const pulseInk = uniform(1), pulseWidth = uniform(1), flash = uniform(0), undrainSat = uniform(1), undrainGain = uniform(1);
   return {
-    inverse, eye, perPx: metresPerPx, view, world, faint, faintGlyph, cssToBuffer, pulseInk, pulseWidth, flash, undrainSat, undrainGain, field,
+    inverse, eye, perPx: metresPerPx, view, world, faint, faintGlyph, cssToBuffer, pulseInk, pulseWidth, flash, undrainSat, undrainGain,
     update(camera: THREE.PerspectiveCamera, w: number, h: number, pixelRatio = 1): void {
       cssToBuffer.value = pixelRatio;
       camera.updateMatrixWorld();
@@ -136,12 +135,6 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       // other run's light reading it unset.)
       const mpp = max(length(jac.x), length(jac.y)).toVar();
       const lamp: Lamp = { soft: lens.soft.toVar(), shift: lensShift(q, mpp).toVar(), blur: lens.blur.toVar(), mpp, bend: fineBend };
-      // The drop's field under every mark: the ground near a free roof tinted sand, the rest darkened and hatched.
-      // (On the ground of the field's box only, near: never the sky, the far haze or the land past the box.)
-      const fieldAt = q.sub(box.xy).div(box.z), inBox = fieldAt.x.greaterThan(0).and(fieldAt.y.greaterThan(0)).and(fieldAt.x.lessThan(1)).and(fieldAt.y.lessThan(1));
-      If(u.field.greaterThan(0).and(inBox).and(hiddenShare.lessThan(0.99)).and(far.lessThan(0.999999)), () => {
-        groundField(colour, texture(gpu.field).sample(fieldAt).level(float(0)).x, u.field.mul(float(1).sub(smoothstep(FIELD_NEAR * 0.6, FIELD_NEAR, length(p.sub(u.eye))))));
-      });
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       // (A front mission's zones round its units, under every mark: frontZones.ts.)
       If(far.lessThan(0.999999), () => { zonesOver(colour, q, jac, fade, slope); });
@@ -160,22 +153,6 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
     drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, colour, float(1), float(0), u, { shapes, list, anchors, depth, atlas });
     return colour;
   })() as V3;
-}
-
-/** The drop's ground (the UI expert's spec, item 4): warm, within reach of a free roof, sand at 10 %; cold, the rest,
- * `#181e28` at 38 % with a hatch at 40°, a line every 8 px; `warm` the field there (0 cold, 1 warm), `on` how far it is
- * shown. In the screen's colours. */
-const FIELD_LOOK = { sand: [240, 214, 160], warm: 0.08, cool: [150, 165, 185], coolMix: 0.18, drain: 0.45, dark: 0.12 } as const;
-/** How far from the eye the field is laid, m (past it, the haze: faded out from 60 % of it). */
-const FIELD_NEAR = 6000;
-/** The lead's review of #277: a quiet cue, no stripes. Warm: the near reach a touch of sand. Cold: the ground drained
- * toward its grey, cooled and a little darker. The edge between is the field's own soft one. */
-function groundField(colour: THREE.Node<'vec3'>, warm: F, on: F): void {
-  const toColour = (rgb: readonly number[]) => vec3(rgb[0]! / 255, rgb[1]! / 255, rgb[2]! / 255);
-  const cold = float(1).sub(warm).mul(on), grey = vec3(dot(colour, vec3(0.299, 0.587, 0.114)));
-  // (Each only ever darker, channel by channel: a projected field is the sheet's ink too.)
-  colour.assign(min(colour, mix(colour, toColour(FIELD_LOOK.sand), warm.mul(on).mul(FIELD_LOOK.warm))));
-  colour.assign(min(colour, mix(colour, mix(grey, toColour(FIELD_LOOK.cool), FIELD_LOOK.coolMix).mul(1 - FIELD_LOOK.dark), cold.mul(FIELD_LOOK.drain))));
 }
 
 /** The textures a tile's shapes are read from. */

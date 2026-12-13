@@ -140,7 +140,7 @@ export const villagePart: WorldPart = {
     const fp = fpAll.filter(f => !set || !isReplaced(f.ring, set.marks));
     // With the far ground, the villages round the patch too (on its heights).
     const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(urls.buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
-    // (The area package's buildings, kept for their outlines: a paratroopers' target house is lit on its own.)
+    // (The area package's buildings, kept for their outlines: a nest's house wears its kit.)
     const buildings = { bin: new Float32Array((await bytesOf(urls.buildingsBin)).buffer), json };
     const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(urls.buildingsBin)).buffer), json, { x: p.box.x0 + p.box.w / 2, y: p.box.y0 + p.box.h / 2, reach: Math.min(reach, FAR_REACH) }, p.box, farAt), groundAt: farAt } : undefined;
     await s.step?.();

@@ -35,7 +35,7 @@ async function roadsOf(id: string): Promise<Road[]> {
   return net.roads;
 }
 
-/** Area `id`'s building places for paratroopers, shared by its tables, and the rules' own data of the tables that
+/** Area `id`'s building places (the enemy's nests), shared by its tables, and the rules' own data of the tables that
  * have it (houses.json, tools/bake/houses.ts), or none if it has no file. */
 async function placesOf(id: string): Promise<{ places: [number, number, number][]; tables: Area['tables'] }> {
   const url = areaFile(id, 'houses.json');

@@ -96,11 +96,11 @@ describe('what the dressed screens read', () => {
 });
 
 describe('every chapter’s table', () => {
-  it('shows the nine unit types’ stands, the game’s roster, owned by the progress alike on every table (the owner, 2026-11-30: "available on all tables")', () => {
+  it('shows the eight unit types’ stands, the game’s roster, owned by the progress alike on every table (the owner, 2026-11-30: "available on all tables")', () => {
     const g = { ...newProgress(OUTER.roster.start), currency: 1e6, unlocked: [...OUTER.roster.start, 'viper'] };
     const tables = OUTER.chapters.map((_, k) => chapterModel(g, OUTER, CHAPTERS, MISSIONS, k, TREES));
     for (const [k, v] of tables.entries()) {
-      expect(v.offers, OUTER.chapters[k]).toHaveLength(9);
+      expect(v.offers, OUTER.chapters[k]).toHaveLength(8);
       expect(v.offers.map(o => [o.id, o.isHad, o.canBuy]), OUTER.chapters[k]).toEqual(tables[0]!.offers.map(o => [o.id, o.isHad, o.canBuy]));
       expect(v.trees.map(t => t.asset).sort(), OUTER.chapters[k]).toEqual(v.offers.map(o => o.id).sort());
     }

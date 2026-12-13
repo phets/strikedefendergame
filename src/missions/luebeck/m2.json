@@ -128,8 +128,7 @@
   },
   "expects": [
     "heavy",
-    "viper",
-    "c130"
+    "viper"
   ],
   "stars": [
     {

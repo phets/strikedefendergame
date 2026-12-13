@@ -50,7 +50,7 @@ function model(parts: readonly string[]): THREE.Group {
 
 describe("the shelf's propellers and stores", () => {
   it("turns the near detail's propellers and rotors under their unique names", () => {
-    const c130 = model(['prop_1', 'prop_2', 'prop_1_disc']), near = c130.getObjectByName('near')!;
+    const prop = model(['prop_1', 'prop_2', 'prop_1_disc']), near = prop.getObjectByName('near')!;
     expect(spinOf(near).map(s => `${s.o.name}:${s.axis}`)).toEqual(['prop_1_2:x', 'prop_2_2:x']);
     const ah1 = model(['rotor', 'tail_rotor', 'rotor_disc']);
     expect(spinOf(ah1.getObjectByName('near')!).map(s => `${s.o.name}:${s.axis}`)).toEqual(['rotor_2:y', 'tail_rotor_2:x']);

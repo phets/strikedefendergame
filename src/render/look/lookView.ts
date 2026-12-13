@@ -428,7 +428,6 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     table,
     ...(look.marks ? { marks: look.marks.layer } : {}),
     footprint: k => look.footprint?.(k) ?? null,
-    showField: on => { if (look.marks) look.marks.u.field.value = on; },
     /** Resolves once the GPU has done all the work sent so far (frame times measured with the GPU waited for). */
     waitGpu: () => gpuIdle(renderer),
     /** The last frame's GPU time, ms (its passes' timestamps summed). */

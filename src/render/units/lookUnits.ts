@@ -49,7 +49,7 @@ const COVERED = { tone: 0.45, highlight: 0.3 } as const;
 const TOW_RAISED = Math.PI / 2;
 /** The rules' vehicle types and their models' files (packed/vehicles/<file>.glb: modelIds.ts, the units' one table);
  * any other type drawn as the tank. Types drawn by another layer (NOT_VEHICLES: a nest, the enemy's squad in a
- * building, paraDrop.ts: his kit on its roof, the crewless SAM set) are skipped. */
+ * building, nestKits.ts: his kit on its roof, the crewless SAM set) are skipped. */
 const MODELS = VEHICLE_MODEL_OF;
 /** How fast the ZSU's radar dish turns, rad/s. */
 const RADAR_SPIN = 1.3;

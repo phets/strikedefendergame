@@ -31,9 +31,6 @@ export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpa
   /** A guided weapon's vehicles a call: the player presses once a vehicle while the card is picked, up to this many
    * (and the charges left), then the pass flies, one charge on each. 1 or absent: one press flies it. */
   picks?: number;
-  /** Paratroopers (the C-130's, src/rules/ground.ts landTeam): each impact is a team landing, which takes the nearest
-   * free building place within `glide` m as a unit of row `row`, or is lost; each drop costs `cost` (refused without it). */
-  drop?: DropSpec;
   /** Its share of its damage that a building takes (src/rules/buildings.ts): big bombs above 1, the cannon and the TOW well under, the anti-radar missile 0. 1 when absent. */
   structure?: number;
   /** A bomb's blast on buildings by distance from their walls (src/rules/buildings.ts BlastRing):
@@ -42,9 +39,6 @@ export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpa
   /** A direct hit (a gun's, a guided missile's): into a vehicle's side or rear it does the table's `armour.sideShare`
    * of its damage (src/rules/armour.ts). Bombs and shells burst flat all round. */
   direct?: boolean }
-
-/** A drop of paratroopers: the unit row a team becomes, its glide reach under canopy, m, and the money a drop costs. */
-interface DropSpec { row: string; glide: number; cost: number }
 
 /** An asset's numbers (src/balance.json `assets`, one row per type): its one weapon, its approach for a click, deg, its
  * one cooldown and its charges (src/rules/cooldown.ts: the owner's rule of 2026-12-12), for an aircraft its pass and its
@@ -237,11 +231,6 @@ function checkWeapon(out: Problems, path: string, v: unknown): void {
     checkNumber(out, `${path}.guided.speed`, g.speed, Number.MIN_VALUE);
     checkString(out, `${path}.guided.only`, g.only, ['aa', 'any'], true);
     checkNumber(out, `${path}.guided.share`, g.share, 0, 1, true);
-  }
-  const d = checkObject(out, `${path}.drop`, w.drop, true);
-  if (d) {
-    checkString(out, `${path}.drop.row`, d.row);
-    for (const k of ['glide', 'cost']) checkNumber(out, `${path}.drop.${k}`, d[k], 0);
   }
 }
 
