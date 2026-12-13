@@ -36,8 +36,8 @@ export const BEATS = {
 /** The title frame: the case settled, the year's slide on, static from here until the loading is done. */
 export const TITLE_AT = BEATS.yearIn[1];
 
-/** How long the pen takes to trace 1985's outline through the stencil once its slide lies on, s (the digits one after
- * another): life on the still frame while the loading's first share is still to come. */
+/** How long the title's typed line takes at least to be typed out once its slide lies on, s (the loading's share is
+ * held to it: `trace`): life on the still frame while the loading's first share is still to come. */
 export const TRACE_S = 1.6;
 
 /** The opening's state at a time: the logo slide's and the year slide's push (0 off to the right, 1 on its place),

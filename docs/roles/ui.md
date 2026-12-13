@@ -65,8 +65,9 @@ director's research and mock-ups: the lead's notes, art-direction/two-sizes/ (fi
   GAMES under it, lettered); POINT ALPHA 1985 "A, briefing head" (`titleSlide`: EXERCISE ONLY / DTG 140430Z JUN 85
   typed, the title and 1985 lettered, OBSERVATION POST ALPHA - RASDORF - GEISA typed under them). The loading "Yes,
   typed out": that line is the board's year layer, coded character by character (openingTimeline.ts `typedOrderOf`,
-  wallSlides.ts); 1985 is whole from the start. The red stencil logo, the stencil year, fezLogo.ts and the Saira Stencil
-  face are gone.
+  wallSlides.ts); 1985 is whole from the start. The red stencil logo, the stencil year, fezLogo.ts and the stencil face
+  (its file and licence) are gone; the olive splash (index.html, look/game.html) letters POINT ALPHA 1985 in Leroy
+  Lettering too. Grep index.html and look/*.html when a font goes: smoke:owner loads them.
 - **The result's blur in the shots** was the shot tool's: whiteboardShots dragged the resolution lever down and left it
   there, so the result (shot later) drew at a lower resolution. It now drags it back to 1.00 first. The board is drawn
   in the picture, so a player's lowered resolution softens it too.
@@ -455,8 +456,8 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
   overlapping strokes; a full fill is a dense coat with faint strokes over it (felt tip on acetate is nearly opaque).
   The inks are linear light let through (black 3, red 124): an sRGB-looking value is far too pale once lit. The
   mission writing is bold at 0.06 of the slide, the number circled, a two-word name on two lines where one would
-  leave the map; the borders a 2.4-cell tip, the hover's ink 1.6 tips wide, read 18 texels round the hovered area. 1985 and POINT ALPHA in the full Saira Stencil One (`src/ui/fonts/saira-stencil.woff2`, OFL;
-  load it before painting, `stencilFaceIn`, or the fallback face is drawn).
+  leave the map; the borders a 2.4-cell tip, the hover's ink 1.6 tips wide, read 18 texels round the hovered area. (1985 and POINT ALPHA are the wall's title sheet now, lettered in Leroy
+  Lettering, 2026-12-13; load the sheets' faces before painting, boardArt.ts `slideFaceIn`, or a fallback face is drawn.)
 - **The case** (`zarges.ts`: 3D Models' `packed/props/zarges.glb`, scaled evenly ×3.575 to the map (`ZARGES.scale`),
   its lid open flat at rotation.x −PI, its latches +1.9; the stand-in built in code where the file is missing, behind
   the same `ZargesCase` interface; `zargesLayout.ts`, pure; the map's cut made the lid's shape, `cutRound`'s
@@ -517,7 +518,7 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
   mission slide off, the lid shut as the camera and the light go back to the title's, the chapter's name pushed on;
   shut, it is pulled off, the next chapter's painted (a still moment) and pushed on, the map loaded under it, the slide
   off, the lid opened as the camera comes back, the mission slide on. `__table.switchMap(id, name)`: the checks' staged
-  next name (the pictures stage LÜBECK). Saira Stencil One has the umlauts (Ü drawn in the strip).
+  next name (the pictures stage LÜBECK). Leroy Lettering's subset has the umlauts (ÄÖÜ).
   **The case's slides' letters land only on the lid's top** (`projector.lettersAbove`, the stencil area's height):
   a slide crossing the lid's edge threw the rest of a word on down to the table, 1.4 m lower, out and down from the
   lid's part (LÜBE|CK). The name is on the slide's third ink alone (the sheet's body on the first), the year's outline
