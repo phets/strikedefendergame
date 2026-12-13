@@ -130,7 +130,7 @@ describe('the data', () => {
     }
   });
 
-  it('takes its building places for paratroopers from its table, near its own routes (the owner, 2026-11-28)', () => {
+  it('takes its building places from its table, near its own routes (the owner, 2026-11-28)', () => {
     for (const m of Object.values(MISSIONS)) {
       // (A table baked on its own has its own places; every other shares its area's list: tools/bake/houses.ts.)
       const c = CHAPTER_OF[m.id], area = c?.area ?? 'pointalpha-1985', file = JSON.parse(readFileSync(`areas/${area}/houses.json`, 'utf8')) as { places: [number, number, number][]; tables?: Record<string, { places: [number, number, number][] }> };

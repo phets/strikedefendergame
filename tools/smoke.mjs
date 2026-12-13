@@ -166,18 +166,6 @@ try {
   // No freeze on the look (a long freeze can come before the explosions): every frame after the first,
   // through the hits, the wrecks' fires, the low pass under fire and its flares, under FREEZE_MS.
   const slow = await page.evaluate(() => window.__look?.slow ?? null), worst = slow?.reduce((a, b) => (b.ms > a.ms ? b : a), { ms: 0, at: 0 }) ?? null;
-  // Paratroopers dropped as a player does: a C-130 ready
-  // (the hook joins one, with a drop's money: the smoke tests the drop, not the economy), its card picked, and a drop
-  // line dragged over houses every team can glide to; the clock run until the teams hold them.
-  await page.evaluate(() => window.__strike.dropLine());
-  await page.waitForTimeout(400);
-  const dropAt = await page.evaluate(() => window.__strike.dropLine());
-  if (dropAt && (await page.evaluate(() => window.__strike.pickType('c130')))) {
-    await page.mouse.move(dropAt.a.x, dropAt.a.y); await page.mouse.down(); await page.mouse.move(dropAt.b.x, dropAt.b.y, { steps: 6 }); await page.mouse.up();
-  }
-  if (await isPausedNow()) await page.keyboard.press('KeyP');
-  await page.waitForFunction(() => window.__strike.unitsPlaced() > 0, null, { timeout: 60000, polling: 250 }).catch(() => {});
-  const placed = await page.evaluate(() => window.__strike.unitsPlaced());
   // Nothing the page draws shows over the stopwatch, in the worst case, paused: the camera moved until the
   // position's ring and flag stand under the watch's lower left, and the watch read
   // in the picture's own pixels each time (tools/watchPixels.mjs).
@@ -202,7 +190,6 @@ try {
   const overWatch = await domOverWatch(page, 'dist/smoke-over-watch');
   const fails = [];
   if (!overWatch.isClear) fails.push(`the page draws over the stopwatch: ${overWatch.over} of its ${overWatch.silhouette} pixels changed by the page's layers (mask ${JSON.stringify(overWatch.mask)})`);
-  if (placed < 1) fails.push(`no paratroop team landed in a house (drop line ${JSON.stringify(dropAt)}, teams ${placed})`);
   if (!(t2 - t1 > 0.8)) fails.push(`the clock did not run: ${t1} -> ${t2}`);
   // (About 28 % with the woods drawn, 0.2 % with them missing.)
   if (woods !== null && woods < 0.08) fails.push(`the woods are not drawn: ${(woods * 100).toFixed(1)} % of the opening view's lower half is their green`);
@@ -240,7 +227,7 @@ try {
     if (calls < 1) fails.push(`the wave card's call was pressed but no early call was made (${calls})`);
   }
   await fresh.close();
-  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, early calls ${calls}, ordered ${isOrdered}, knocked out ${kills}, teams landed ${placed}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ''}`);
+  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, early calls ${calls}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ''}`);
   if (fails.length) { console.error(`smoke FAILED:\n  ${fails.join('\n  ')}`); process.exitCode = 1; }
   else console.log('smoke: ok');
 } finally {

@@ -4,7 +4,7 @@
  * footprint (a circle of `r` m round `at`, drawn as SIDES points), its base the ground under its middle and its top
  * `height` m over it, appended after the map's buildings, so no building's index moves (structures.json and
  * houses.json point at them by index: tests/structuresIndex.test.ts). Run after package.ts and before structures.ts
- * and houses.ts, which then take them as any building. One that is not a place for paratroopers (a radome) is listed
+ * and houses.ts, which then take them as any building. One that is not a building place (a radome) is listed
  * in buildings.json's `notPlaces` (houses.ts leaves it out). Running it again changes nothing (each added building
  * keeps its `name` in buildings.json's `added`).
  *
@@ -17,7 +17,7 @@ import { gunzipSync } from 'node:zlib';
 import { makeArea, type AreaFile } from '../../src/area/area';
 
 /** One added building in the area's config (`extraBuildings`): its name, its middle (m, the area's frame), its radius
- * and height, m, and whether paratroopers may hold it. */
+ * and height, m, and whether a squad may hold it. */
 export interface ExtraBuilding { name: string; at: [number, number]; r: number; height: number; isPlace: boolean }
 /** The buildings file's JSON (what this step reads and writes). */
 export interface BuildingsJson { version: string; count: number; offsets: number[]; base: number[]; top: number[]; added?: string[]; notPlaces?: number[] }

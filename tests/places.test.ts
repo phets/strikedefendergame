@@ -1,46 +1,29 @@
 /**
- * Where the missions are played (src/game/places.ts) in the strike video game: every mission's chapter and place, a
- * place shared by its chapter's missions, and the positions on a place each listed once.
+ * The video game's tests: a battle's building places (src/rules/ground.ts placesNear, the enemy's nests' houses) and a
+ * building outline's smallest box (src/render/marks/markLayer.ts boxOf, the nests' kit on its roof).
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import balance from '../src/balance.json';
-import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
-import type { Balance } from '../src/rules/spec';
-import { chapterOf, isSamePlace, placeOf, positionsOn } from '../src/game/places';
+import { boxOf } from '../src/render/marks/markLayer';
+import { placesNear, PLACE_REACH } from '../src/rules/ground';
+import { straightRoute } from './support/battle';
 
-const table = balance as unknown as Balance;
-const progress = { version: 1, missions: {}, unlocked: [...OUTER.roster.start], money: 0, trees: {} } as never;
-
-describe('chapterOf and placeOf', () => {
-  it('finds every mission\'s chapter, and plays it on that chapter\'s area', () => {
-    for (const c of CHAPTERS) for (const id of c.missions) {
-      expect(chapterOf(id)).toBe(c);
-      expect(placeOf(id).area).toBe(c.area);
-    }
-    expect(chapterOf('no-such-mission')).toBeUndefined();
+describe('a battle’s building places', () => {
+  it('are the area’s houses within reach of its routes', () => {
+    const spots = placesNear([straightRoute(3000)], [[1000, 100, 7], [1000, PLACE_REACH + 50, 8], [5000, 0, 9]], PLACE_REACH);
+    expect(spots).toEqual([{ id: 'h0', x: 1000, y: 100, heading: 0, kind: 'building', building: 7 }]);
   });
 });
 
-describe('isSamePlace', () => {
-  it('is the same terrain for the same area and patch only', () => {
-    expect(isSamePlace({ area: 'a', patch: 'p' }, { area: 'a', patch: 'p' })).toBe(true);
-    expect(isSamePlace({ area: 'a', patch: 'p' }, { area: 'a', patch: 'q' })).toBe(false);
-    expect(isSamePlace({ area: 'a', patch: 'p' }, { area: 'b', patch: 'p' })).toBe(false);
-  });
-});
-
-describe('positionsOn', () => {
-  it('lists the positions on the first wave mission’s place, each place once, the main one p0', () => {
-    const id = CHAPTERS.flatMap(c => c.missions).find(q => !MISSIONS[q]!.front)!, positions = positionsOn(placeOf(id), table, progress);
-    expect(positions.length).toBeGreaterThan(0);
-    expect(new Set(positions.map(q => `${q.x},${q.y}`)).size).toBe(positions.length);
-    expect(positions[0]!.id).toBe('p0');
-  });
-
-  it('lists none of a front mission’s: its position is drawn nowhere (the owner, 2026-12-11)', () => {
-    const geisa = CHAPTERS.find(c => c.missions.every(q => MISSIONS[q]!.front))!;
-    expect(positionsOn(placeOf(geisa.missions[0]!), table, progress)).toEqual([]);
+describe('a building outline\'s smallest box', () => {
+  it('finds a turned rectangle\'s middle, half sizes and turn', () => {
+    const c = Math.cos(0.5), s = Math.sin(0.5), corner = (u: number, v: number) => [100 + u * c - v * s, 50 + u * s + v * c];
+    const [x, y, hx, hy, cos, sin] = boxOf([...corner(-6, -2), ...corner(6, -2), ...corner(6, 2), ...corner(-6, 2)]);
+    expect(x).toBeCloseTo(100, 6); expect(y).toBeCloseTo(50, 6);
+    expect(Math.max(hx!, hy!)).toBeCloseTo(6, 6); expect(Math.min(hx!, hy!)).toBeCloseTo(2, 6);
+    // (Its long side runs the rectangle's way: along the box's own x where that is its longer half, else its y.)
+    const longX = hx! > hy! ? { x: cos!, y: sin! } : { x: -sin!, y: cos! };
+    expect(Math.abs(longX.x * c + longX.y * s)).toBeCloseTo(1, 6);
   });
 });

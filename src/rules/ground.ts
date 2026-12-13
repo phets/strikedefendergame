@@ -50,7 +50,7 @@ export const rowOf = (b: Balance, u: Unit): UnitRow => b.units!.find(r => r.id =
  * ground is 280 m: a house farther off holds no column). */
 export const PLACE_REACH = 300;
 
-/** The building places of a battle (for the paratroopers): of the area's places (the middles of the
+/** The building places of a battle (the enemy's nests, src/rules/dismount.ts): of the area's places (the middles of the
  * buildings near its roads: the area's houses.json, tools/bake/houses.ts), those within `reach` m of one of the battle's
  * routes, as building spots each named by its place's index (`h<k>`), so a battle and its picture name them alike. */
 export function placesNear(routes: readonly Route[], places: readonly (readonly [number, number, number?])[], reach: number): Spot[] {
@@ -59,46 +59,6 @@ export function placesNear(routes: readonly Route[], places: readonly (readonly 
   const out: Spot[] = [];
   places.forEach(([x, y, building], k) => { if (pts.some(([px, py]) => Math.abs(px - x) <= reach && Math.abs(py - y) <= reach && Math.hypot(px - x, py - y) <= reach)) out.push({ id: `h${k}`, x, y, heading: 0, kind: 'building', ...(building !== undefined ? { building } : {}) }); });
   return out;
-}
-
-/** Where each team of a drop released over `aims` would land (no drop outside a building's gliding distance): for each
- * aim in turn, the nearest free building place within its glide reach,
- * less the drop's scatter so the team surely reaches it, not taken by a team before it; null when any team would find
- * none (the drop may not be released there). The page draws the same answer while a drop line is drawn. */
-export function dropPlan(s: Battle, b: Balance, aims: readonly XY[], drop: { glide: number }, scatter = 0): Spot[] | null {
-  const each = dropTargets(s, b, aims, drop, scatter);
-  return each.every(sp => sp) ? (each as Spot[]) : null;
-}
-
-/** Each team's house for a drop over `aims`, as dropPlan chooses it, or null for a team that would find none: the
- * page marks that team on a refused line. */
-export function dropTargets(s: Battle, b: Balance, aims: readonly XY[], drop: { glide: number }, scatter = 0): (Spot | null)[] {
-  const taken = new Set<string>(), reach = Math.max(0, drop.glide - scatter);
-  return aims.map(p => {
-    let best: Spot | null = null, bestD = reach;
-    for (const sp of b.spots ?? []) {
-      if (sp.kind !== 'building' || taken.has(sp.id) || !isFree(s, sp.id)) continue;
-      const d = Math.hypot(sp.x - p.x, sp.y - p.y);
-      if (d <= bestD) { best = sp; bestD = d; }
-    }
-    if (best) taken.add(best.id);
-    return best;
-  });
-}
-
-/** A paratroop team landing at `p` (nothing moves on the ground: all its movement is under canopy): it glides to its planned house (`planned`, the drop's plan) if that is still free and within reach,
- * else to the nearest free building place within the drop's glide reach, and holds it from now as a unit of the drop's
- * row; or it comes down short of one and is lost (a white cloth where it fell, `chutes`). */
-export function landTeam(s: Battle, b: Balance, p: XY, drop: { row: string; glide: number }, planned?: string): void {
-  const r = b.units?.find(q => q.id === drop.row), plan = planned ? b.spots?.find(q => q.id === planned) : undefined;
-  let best: Spot | null = plan && isFree(s, plan.id) && Math.hypot(plan.x - p.x, plan.y - p.y) <= drop.glide ? plan : null, bestD = best ? -1 : drop.glide;
-  for (const sp of b.spots ?? []) {
-    if (sp.kind !== 'building' || !isFree(s, sp.id)) continue;
-    const d = Math.hypot(sp.x - p.x, sp.y - p.y);
-    if (d <= bestD) { best = sp; bestD = d; }
-  }
-  if (r && best) s.units.push({ id: `u${s.units.length}`, row: r.id, spot: best.id, hp: r.hp, readyAt: s.time, reloadAt: s.time });
-  else (s.chutes ??= []).push({ x: p.x, y: p.y, t: s.time });
 }
 
 /** Each spots list's spots by id, made once a list (the rules look a spot up many times a step). */
@@ -165,7 +125,7 @@ function nearest<T>(among: readonly T[], placeOf: (t: T) => XY, at: XY, reach: n
 
 /** How far onto the map, m along its road, a vehicle must be before it fights our units or they fire at it (the
  * map's edge: nothing fights where the column only appears; src/balance.json column.edge, this when absent). */
-export const EDGE_M = 150;
+const EDGE_M = 150;
 
 /** Whether vehicle `v` is far enough onto the map to fight or be fought (EDGE_M, or the table's column.edge). */
 const isInPlay = (b: Balance, v: Vehicle): boolean => v.hp > 0 && v.along >= (b.column.edge ?? EDGE_M);

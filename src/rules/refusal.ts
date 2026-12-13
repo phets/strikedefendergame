@@ -6,7 +6,6 @@
  * @module
  */
 import type { XY } from './pattern';
-import { dropTargets, type Spot } from './ground';
 import type { AssetSpec, WeaponSpec } from './spec';
 import type { Battle, Vehicle } from './state';
 import { isInSmoke } from './smoke';
@@ -50,9 +49,8 @@ export const refusingVehicle = (s: Battle, at: XY, w: WeaponSpec): Vehicle | nul
 
 /** Why an order is refused (every limiting rule has its cue in the world; no refusal is silent): the mission is lost; the asset is not ready (turning, rearming, inbound) or has no rounds of the weapon; its
  * pick is a vehicle under forest (src/rules/cover.ts); its guided weapon has no running vehicle of its class (the
- * WEASEL takes only anti-aircraft); every one it could take is in smoke (src/rules/smoke.ts); a drop costs more than
- * the money in hand, or a team would find no free roof in its glide. */
-export type Refusal = 'lost' | 'notReady' | 'noRounds' | 'covered' | 'noTarget' | 'inSmoke' | 'noMoney' | 'noRoof';
+ * WEASEL takes only anti-aircraft); every one it could take is in smoke (src/rules/smoke.ts). */
+export type Refusal = 'lost' | 'notReady' | 'noRounds' | 'covered' | 'noTarget' | 'inSmoke';
 
 /** Why asset `a`'s weapon `w` pressed at `start` (dragged to `end`) would be refused, with the vehicle it concerns
  * (`at`: the covered or smoked one), or null when orderStrike would take it (one press; orderStrike's own reasons, in
@@ -61,11 +59,9 @@ export function refusalOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY): { 
   if (isLost(s)) return { why: 'lost' };
   if (!isReady(s, a)) return { why: 'notReady' };
   if ((s.rounds[a.id]?.[w.id] ?? 0) <= 0) return { why: 'noRounds' };
-  if (w.drop && s.money < w.drop.cost) return { why: 'noMoney' };
   const place = (v: Vehicle) => { const p = vehiclePlace(s, v); return { x: p.x, y: p.y }; };
   const covered = refusingVehicle(s, start, w);
   if (covered) return { why: 'covered', at: place(covered) };
-  if (w.drop && dropHouses(s, { ...w, drop: w.drop }, start).some(h => !h)) return { why: 'noRoof' };
   if (w.guided && a.pass && !guidedTarget(s, start, w)) {
     // (None of its class runs, or every one it could take is in smoke: the nearest of those, then.)
     const can = (v: Vehicle) => v.hp > 0 && v.along >= 0 && (w.guided?.only !== 'aa' || !!typeOf(s.cfg, v).aa) && isPickable(s, v);
@@ -73,13 +69,6 @@ export function refusalOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY): { 
     return smoked ? { why: 'inSmoke', at: smoked.p } : { why: 'noTarget' };
   }
   return null;
-}
-
-/** The houses a drop by weapon `w` pressed at `at` plans its teams into: the free ones nearest the press, one a team
- * (src/rules/ground.ts dropTargets, every team aimed at the press), or null for a team with none in its reach. */
-export function dropHouses(s: Battle, w: WeaponSpec & { drop: NonNullable<WeaponSpec['drop']> }, at: XY): (Spot | null)[] {
-  const teams = w.pattern.shape === 'point' ? 1 : w.pattern.count;
-  return dropTargets(s, s.cfg, Array.from({ length: teams }, () => at), w.drop, w.scatter);
 }
 
 /** The presses a call of asset `a`'s weapon `w` takes now (R1): its picks, at most the rounds left; 1 for a weapon

@@ -22,17 +22,17 @@ const REFUSED = { r: 20, gap: 9, cross: 8, glyph: { x: 44, y: -22, px: 26 } } as
  * the cross's half size and the lines' widths, px (the cross bold), and the lamp's strength for each (over 1: brighter
  * than a line, so the refusal reads at once on the dark forest that refuses the call). */
 const THROWN = { r: 24, gap: 12, trim: 0.06, cross: 12, crossPx: 6.4, arcPx: 4.4, arcs: 1.3, crossed: 1.5 } as const;
-/** The reasons' pictograms' inks: the hidden gray (the covered vehicle's tree, #408), the smoke's, a coin's gold, the
+/** The reasons' pictograms' inks: the hidden gray (the covered vehicle's tree, #408), the smoke's, the
  * empty magazine's. Felt tips on the sheet: each only darkens, a pale one to a grey. */
-const GLYPH_RGB = { tree: '60,70,60', smoke: '110,110,104', coin: '206,150,30', coinDark: '120,84,10', empty: '80,80,76' } as const;
+const GLYPH_RGB = { tree: '60,70,60', smoke: '110,110,104', empty: '80,80,76' } as const;
 
 /** Why a call is refused, as the mark shows it (src/rules/refusal.ts Refusal, less the lost mission, whose cue is the
- * result; and the drop's roofless teams, which its own marks show). */
-export type RefusedWhy = 'covered' | 'inSmoke' | 'noTarget' | 'noMoney' | 'noRounds' | 'notReady';
+ * result). */
+export type RefusedWhy = 'covered' | 'inSmoke' | 'noTarget' | 'noRounds' | 'notReady';
 
 /** A call refused at ground point `at` (src/rules/refusal.ts refusalOf; the owner's c2 of 2026-12-02, and "silent
  * refusals are bugs"): over the vehicle under forest or in smoke that refuses it, or at the press when nothing of the
- * weapon's class runs, the drop can't be paid or no round is left. The call's reticle broken into four quarters splayed
+ * weapon's class runs or no round is left. The call's reticle broken into four quarters splayed
  * apart, a red cross in the middle, thrown on the ground as the projector's light and whole (at its full strength over
  * the forest that refuses it); never words (the owner's rule: no instruction text). Its reason shows beside it on the
  * screen, and where the world can: the forest on the vehicle's tag and the column's band, the smoke cloud, the empty
@@ -64,7 +64,7 @@ function refusedOnScreen(layer: MarkLayer, m: MarkStyle, q: Pt): void {
 
 /** The refusal's reason as a pictogram in felt tip on the sheet beside the mark at spot `sp` (the lead, 2026-12-02: the
  * cross says no, the glyph says why; no text): a conifer (under forest), puffs (in smoke), a dot in the missing class's
- * ink (none of the weapon's class runs; `of` its type), a coin (the drop can't be paid), an empty magazine (no round
+ * ink (none of the weapon's class runs; `of` its type), an empty magazine (no round
  * left), the rearm arc (not ready). */
 function reasonGlyph(layer: MarkLayer, sp: Spot, why: RefusedWhy, m: MarkStyle, of?: string): void {
   const s = REFUSED.glyph.px / 2, k = GLYPH_RGB, gx = REFUSED.glyph.x, gy = REFUSED.glyph.y, mpp = sp.mpp;
@@ -81,9 +81,6 @@ function reasonGlyph(layer: MarkLayer, sp: Spot, why: RefusedWhy, m: MarkStyle, 
     const rgb = !of ? m.enemy.rgb : of.startsWith('sa') ? m.enemy.missile : of.startsWith('zsu') ? m.enemy.gun : m.enemy.rgb;
     layer.ground.arc(at(0, 0), 0.3 * s * mpp, 0, 1, { ...dotInk(rgb, 1.2, 0.6 * s), whole: true });
     ring(0, 0, 0.75, rgb);
-  } else if (why === 'noMoney') {
-    ring(0, 0, 0.8, k.coin, 0, 1, 2.8);
-    layer.ground.segment(at(0, -0.4), at(0, 0.4), line(k.coinDark, 2.4));
   } else if (why === 'noRounds') {
     // A magazine's outline, its round slots empty.
     layer.ground.polyline([at(-0.42, -0.9), at(0.42, -0.9), at(0.42, 0.9), at(-0.42, 0.9), at(-0.42, -0.9)], line(k.empty));

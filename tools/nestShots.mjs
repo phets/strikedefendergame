@@ -1,5 +1,5 @@
 /**
- * The enemy's nests pictured (a video game; src/render/units/paraDrop.ts: a BMP-2's squad taking a building, the
+ * The enemy's nests pictured (a video game; src/render/units/nestKits.ts: a BMP-2's squad taking a building, the
  * owner's choice of 2026-11-30: the kit, no figures). The look's one file on geisa-hold with ?bmp2 (each wave's first
  * T-72 a BMP-2), headless on the GPU: once the first nest is taken, the camera over its door, paused, pictures as the
  * squad's dust runs to it and once its kit is up, near and far.
@@ -25,12 +25,12 @@ try {
   await page.goto(lookFileUrl(file, `mission=geisa-hold&bmp2&testSpeed=4`), { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
   // (The first nest taken: its door, when.)
-  await page.waitForFunction(() => window.__look?.para?.nests > 0, null, { timeout: 400000, polling: 50 });
+  await page.waitForFunction(() => window.__look?.nestKits?.nests > 0, null, { timeout: 400000, polling: 50 });
   // (A second on, the squad's dust half way to the door.)
-  const taken = await page.evaluate(() => window.__look.para.taken);
+  const taken = await page.evaluate(() => window.__look.nestKits.taken);
   await page.waitForFunction(t => window.__strike.time() >= t, taken + 1.1, { timeout: 60000, polling: 16 });
   await page.keyboard.press('KeyP');
-  const first = await page.evaluate(() => window.__look.para);
+  const first = await page.evaluate(() => window.__look.nestKits);
   report.first = first;
   const shoot = async name => { await page.mouse.move(W - 4, 4); await page.waitForTimeout(600); await page.screenshot({ path: join(out, `${label}-${name}.png`) }); report.shots.push(name); };
   const at = async dist => { await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), [first.door[0], first.door[1], dist]); };
@@ -42,7 +42,7 @@ try {
   await page.keyboard.press('KeyP');
   await at(90); await shoot('kit-near');
   await at(300); await shoot('kit-far');
-  report.after = await page.evaluate(() => window.__look.para);
+  report.after = await page.evaluate(() => window.__look.nestKits);
 } catch (e) { report.errors.push(String(e)); code = 1; } finally {
   writeFileSync(join(out, `${label}-report.json`), JSON.stringify(report, null, 1));
   console.log(JSON.stringify(report).slice(0, 600));

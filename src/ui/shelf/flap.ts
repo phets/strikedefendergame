@@ -26,7 +26,7 @@ import { canvasOf, seeded } from '../table/slideArt';
 /** The flap's measures, in the cut-out's frame (x along the shelf, z toward the viewer, from the cut-out's middle), m:
  * the flap's height over the foam, the tab's (just over the rail's top lip, 16.5 mm), how far the tab runs forward
  * from the cut-out's front edge (to just short of the label's top edge, 53 mm on), how much higher the flap's depth is
- * drawn (a C-130's fin stands 61 mm, a COBRA's rotor 65 mm over the cut-out's floor; a picked unit holds 80 mm up), and
+ * drawn (a COBRA's rotor stands 65 mm over the cut-out's floor; a picked unit holds 80 mm up), and
  * the canvas's pixels a metre. */
 const FLAP = { y: BED.top + 0.0012, tabY: 0.0178, tabD: 0.053, lift: 0.07, ppm: 1000 } as const;
 /** The pips on the tab, m in the cut-out's frame: their row's middle (on the rail's top lip), their half depth and half

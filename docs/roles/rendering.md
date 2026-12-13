@@ -58,7 +58,7 @@ This game is WebGPU (HOUSE-RULES 0).
     left alone.
   - **It plays itself** (`src/game/profileDirector.ts`): the mission's `profiling.calls` are made by the game's time
     through the rules' own `orderStrike` (the HOG, PIG, VIPER and BUFF on the columns' leads, the HEAVY on the enemy's
-    line, the HERK's drop on the nearest free houses), and `profiling.camera` is the camera's path by the game's time.
+    line), and `profiling.camera` is the camera's path by the game's time.
     No dice of its own, no wall clock: every run is the same battle from the same places
     (`tests/profileMission.test.ts` pins the state's hash over two runs). The frames are not the same frames: how many
     are drawn in a second of the game depends on the machine.
@@ -151,7 +151,7 @@ This game is WebGPU (HOUSE-RULES 0).
     with this table's 81 MB the areas are 317 MB and node's default 4 GB heap ran out, so `npm run build` runs vite
     with `--max-old-space-size=8192` (package.json). The plain one-file page is 482 MB against 368; the look's page
     (`tools/lookGame.mjs`, an area a payload) built as before. The next big table will want the areas out of that chunk.
-  - **Still open.** `houses.json` (the paratroopers' places) is the area's one list, its places named by their index
+  - **Still open.** `houses.json` (the building places: the enemy's nests) is the area's one list, its places named by their index
     (`h<k>`): adding the new table's houses renames every old mission's places and gives them places off their table,
     so it is not rebuilt here (Gameplay: places by table, as `structures.json`, then `tools/bake/houses.ts`). The camp at
     Point Alpha is drawn as the map's farm buildings in a clearing (a 1985 camp is a Models item); the rules' grid has
@@ -495,7 +495,7 @@ This game is WebGPU (HOUSE-RULES 0).
   resolve at the bake).
 
 - **The BMP-2's nests** (`look/nests`, the owner's choice of 2026-11-30: the kit, no figures). A nest (src/rules/
-  dismount.ts: a vehicle with a fixed place, its building's spot) is drawn by paraDrop.ts as our held houses are, in
+  dismount.ts: a vehicle with a fixed place, its building's spot) is drawn by nestKits.ts in
   the enemy's colour: the occupied kit with a red flag, no recognition panel; the moment it is first seen, a trail of
   dust runs from its carrier to its door (puffs handed to the smoke). lookUnits.ts and the blob shadows skip it
   (`NOT_VEHICLES`); the SAM set (3D Models' nest.glb) stands on its roof. Trap: the rules' roof is the map's top (the

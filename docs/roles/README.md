@@ -26,7 +26,7 @@ The cards: [lead](lead.md) · [ui](ui.md) · [rendering](rendering.md) · [model
 
 ## How things are done here (don't reverse-engineer these)
 
-- **Branches:** `<role>/<topic>`, for example `ui/shelf-motion`, `look/c130-pass` (Rendering), `models/gun-barrel`,
+- **Branches:** `<role>/<topic>`, for example `ui/shelf-motion`, `look/cobra-pass` (Rendering), `models/gun-barrel`,
   `gameplay/early-overlap-stars`, `audio/<topic>`. Off `origin/main`, one topic per branch.
 - **Shots:**
   - **Taken with the repo's headless tools:** `tools/*Shots.mjs`. Each takes an output prefix, for example

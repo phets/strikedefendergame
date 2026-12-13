@@ -60,10 +60,7 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   hasSmoked?: boolean }
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
  * flight that carries it (an aircraft asset's). */
-interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string;
-  /** A drop's planned house for each team, in the impacts' order (dropHouses, at the order): each
-   * canopy glides from its release over the line to this roof (the picture), and lands there if it is still free. */
-  houses?: string[] }
+interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string }
 /** A burst: where, when (game time, s), and the radius of its area, m (what it hurts, and the mark drawn for it). */
 interface Burst { x: number; y: number; t: number; radius: number }
 /** A guided missile due to be launched (when its flight reaches its launch point, if it is still flying), or in the air:
@@ -135,9 +132,6 @@ export interface Battle {
    * SHOT_S s (for the picture). */
   units: Unit[];
   unitShots: UnitShot[];
-  /** The paratroopers lost: where each team's canopy came down short of a building (game time, s; the picture leaves a
-   * white cloth there). */
-  chutes?: { x: number; y: number; t: number }[];
   /** The money now, and each sum earned (where, how much, when: the picture shows it rising from the wreck). */
   money: number;
   earned: { x: number; y: number; amount: number; t: number }[];

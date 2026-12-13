@@ -7,12 +7,11 @@
 import { STEP } from './clock';
 import { spendCharges } from './cooldown';
 import { aimsOf, layPattern, type XY } from './pattern';
-import type { Spot } from './ground';
 import { type Flight, flightAt, flightOf, flightTo } from './air';
 import type { AssetSpec, WeaponSpec } from './spec';
 import type { Battle, Vehicle } from './state';
 import { nearestVehicle, placeAfter, typeOf, vehiclePlace } from './vehicles';
-import { dropHouses, isReady, pickedTargets, picksOf, refusingVehicle } from './refusal';
+import { isReady, pickedTargets, picksOf, refusingVehicle } from './refusal';
 
 /** An asset's approach for a click, rad (`approach`, degrees clockwise from north). */
 export const approachOf = (a: AssetSpec): number => (a.approach * Math.PI) / 180;
@@ -34,13 +33,6 @@ function breakSide(s: Battle, f: Flight): 1 | -1 {
     side = cross < 0 ? -1 : 1;
   }
   return side;
-}
-
-/** A drop's preview while it is pressed at `start` (the drag sets only the C-130's heading): the house each
- * team will be planned into, exactly as orderStrike will plan it (dropHouses), or null for a team that would find none
- * (then the order is refused); empty for a weapon that drops nothing. */
-export function dropPreview(s: Battle, w: WeaponSpec, start: XY): (Spot | null)[] {
-  return w.drop ? dropHouses(s, { ...w, drop: w.drop }, start) : [];
 }
 
 /** How far from where it hovers a hovering aircraft takes a vehicle without a new pass: twice its launch stand-off. */
@@ -67,19 +59,12 @@ function holdFlightUntil(f: Flight, until: number): void {
  * again after its charge gap, or after its cooldown once it is empty (src/rules/cooldown.ts). False (and nothing done) while it is not ready, has too few rounds
  * of `w`, is given more presses than it picks (any for an unguided weapon), or a press has nothing to take. */
 export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY, more: readonly XY[] = []): boolean {
-  if (!isReady(s, a, w) || (w.drop && s.money < w.drop.cost)) return false;
+  if (!isReady(s, a, w)) return false;
   if (more.length && (!w.guided || 1 + more.length > picksOf(s, a, w))) return false;
   const laid = layPattern(w.pattern, start, end, approachOf(a));
   // (A point weapon pressed nearest a vehicle under forest is refused, nothing fired: the owner, 2026-12-02. A guided one
   // finds no target there, below.)
   if (w.pattern.shape === 'point' && !w.guided && refusingVehicle(s, start, w)) return false;
-  // A drop only where every team has a free roof near the press (dropHouses, what the preview showed); then it is paid
-  // for, and each team is aimed at its house.
-  const houses = w.drop ? dropHouses(s, { ...w, drop: w.drop }, start) : null;
-  const plan = houses && houses.every(h => h) ? (houses as Spot[]) : null;
-  if (w.drop && !plan) return false;
-  const dropAims = plan ? plan.map(h => ({ x: h.x, y: h.y })) : null;
-  if (w.drop) s.money -= w.drop.cost;
   let impactAt = s.time + w.toImpact, spent = 1;
   if (w.guided && a.pass) {
     const targets = pickedTargets(s, w, [start, ...more]);
@@ -109,14 +94,14 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
   } else {
     // A point weapon unguided takes the vehicle nearest the press (the owner's "one chosen vehicle").
     const target = w.pattern.shape === 'point' ? nearestVehicle(s, start) : null;
-    const aims = target ? [vehiclePlace(s, target)] : dropAims ?? aimsOf(w.pattern, laid, s.rng);
+    const aims = target ? [vehiclePlace(s, target)] : aimsOf(w.pattern, laid, s.rng);
     const impacts = aims.map(p => {
       const r = w.scatter * Math.sqrt(s.rng.next()), t = s.rng.next() * 2 * Math.PI;
       return { x: p.x + Math.sin(t) * r, y: p.y + Math.cos(t) * r };
     });
     const flight = a.pass ? flightOf(`f${s.flown++}`, a.id, a.pass, laid, s.time, impactAt) : null;
     if (flight) { flight.side = breakSide(s, flight); s.flights.push(flight); }
-    s.strikes.push({ id: `k${s.ordered++}`, asset: a.id, weapon: w.id, laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: impactAt, ...(flight ? { flight: flight.id } : {}), ...(plan ? { houses: plan.map(h => h.id) } : {}) });
+    s.strikes.push({ id: `k${s.ordered++}`, asset: a.id, weapon: w.id, laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: impactAt, ...(flight ? { flight: flight.id } : {}) });
   }
   spendCharges(s, a, spent);
   return true;

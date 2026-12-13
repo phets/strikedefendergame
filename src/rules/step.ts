@@ -9,7 +9,7 @@ import { STEP } from './clock';
 import type { XY } from './pattern';
 import { dismountSquads } from './dismount';
 import { setOffSmoke } from './smoke';
-import { collapseHouses, groundFire, hurtUnits, isFree, isHeld, landTeam, queueMoves, roadsOf } from './ground';
+import { collapseHouses, groundFire, hurtUnits, isFree, isHeld, queueMoves, roadsOf } from './ground';
 import { type Flight, flightAt, flightHeight, flightPose, reaches } from './air';
 import { afterFall, hurtBridges } from './bridges';
 import { floodStep, hurtDam, isWading } from './dam';
@@ -78,8 +78,7 @@ export function stepBattle(s: Battle, b: Balance): void {
   if (downed.size) s.fleet = s.fleet.filter(a => !a.pass || (s.airHp[a.id] ?? 0) > 0);
   for (const k of s.strikes.filter(q => q.at <= s.time)) {
     const w = weaponOfAsset(s, k.asset);
-    // Paratroopers land (each glides to a building, or is lost); anything else bursts.
-    k.impacts.forEach((p, i) => { if (w.drop) landTeam(s, b, p, w.drop, k.houses?.[i]); else applyBurst(s, w.radius, w.damage, p, b.column.body, k.id, w.structure ?? 1, w.blast, w.direct ? k.laid.heading : undefined); });
+    k.impacts.forEach(p => { applyBurst(s, w.radius, w.damage, p, b.column.body, k.id, w.structure ?? 1, w.blast, w.direct ? k.laid.heading : undefined); });
   }
   s.strikes = s.strikes.filter(q => q.at > s.time);
   flyMissiles(s, b, downed);

@@ -52,4 +52,4 @@ Every sound in the game: effects, engines, radio voices, music.
   the page's kept overrides.
 - **Done 2026-11-29:** #290, `shelf-seat.ogg` (an 85 ms click, a round seating) and `shelf-ready.ogg` (a 0.55 s brass strike,
   the unit ready). The owner approved both.
-- **Held:** #282 (the paratrooper sounds), waiting for the owner's ear.
+- **#282 (the paratrooper sounds)** is moot: the HERK and its paratroopers left the game (the owner, 2026-12-13).
