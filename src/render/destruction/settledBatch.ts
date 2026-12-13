@@ -284,16 +284,28 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
       b = grow(cell, b, n, count);
       batches.set(cell, b);
       // (Into the batch's own frame: the pile's place under the collapses' group, about its cell's middle.)
-      const world = new THREE.Matrix4().makeTranslation(-b.origin.x, -b.origin.y, -b.origin.z).multiply(inGroup), turn = new THREE.Matrix3().getNormalMatrix(world), v = new THREE.Vector3(), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
+      const world = new THREE.Matrix4().makeTranslation(-b.origin.x, -b.origin.y, -b.origin.z).multiply(inGroup), turn = new THREE.Matrix3().getNormalMatrix(world), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
       const at = b.vertices;
+      // (Three's own sums, on the arrays: a Vector3's read, turn and write for each vertex was most of the frames' copying,
+      // up to BUDGET's 20,000 vertices a frame as a town's piles settle. The matrix is a placing (no projection), so its
+      // w is 1, as applyMatrix4 works it out.)
+      const E = world.elements, q = turn.elements, P = b.arrays.position, N = b.arrays.normal, U = b.arrays.uv, S = b.arrays.slot;
+      let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
       for (let i = 0; i < n; i++) {
-        const o = at + i;
-        v.fromBufferAttribute(pos, i).applyMatrix4(world).toArray(b.arrays.position, 3 * o);
-        b.box.expandByPoint(v);
-        if (nor) v.fromBufferAttribute(nor, i).applyMatrix3(turn).normalize().toArray(b.arrays.normal, 3 * o);
-        if (uv) { b.arrays.uv[2 * o] = uv.getX(i); b.arrays.uv[2 * o + 1] = uv.getY(i); }
-        b.arrays.slot[o] = s;
+        const o = at + i, x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const px = E[0]! * x + E[4]! * y + E[8]! * z + E[12]!, py = E[1]! * x + E[5]! * y + E[9]! * z + E[13]!, pz = E[2]! * x + E[6]! * y + E[10]! * z + E[14]!;
+        P[3 * o] = px; P[3 * o + 1] = py; P[3 * o + 2] = pz;
+        if (px < x0) x0 = px; if (py < y0) y0 = py; if (pz < z0) z0 = pz;
+        if (px > x1) x1 = px; if (py > y1) y1 = py; if (pz > z1) z1 = pz;
+        if (nor) {
+          const a = nor.getX(i), c = nor.getY(i), d = nor.getZ(i);
+          const nx = q[0]! * a + q[3]! * c + q[6]! * d, ny = q[1]! * a + q[4]! * c + q[7]! * d, nz = q[2]! * a + q[5]! * c + q[8]! * d, k = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+          N[3 * o] = nx * k; N[3 * o + 1] = ny * k; N[3 * o + 2] = nz * k;
+        }
+        if (uv) { U[2 * o] = uv.getX(i); U[2 * o + 1] = uv.getY(i); }
+        S[o] = s;
       }
+      if (n) { b.box.expandByPoint(new THREE.Vector3(x0, y0, z0)); b.box.expandByPoint(new THREE.Vector3(x1, y1, z1)); }
       // (A mirrored piece (collapsePlan.ts mirrors half of them) baked in turns its triangles over: three draws a mirrored
       // mesh with its front faces swapped; baked into the batch, each triangle's winding is turned back instead, or its
       // double-sided faces are lit from behind, dark.)

@@ -8,7 +8,8 @@
 import { expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { boneClip } from '../../src/render/destruction/boneClip';
-import { poseStaged, unparkStaged } from '../../src/render/destruction/stagedDamage';
+import { firesOf, poseStaged, unparkStaged } from '../../src/render/destruction/stagedDamage';
+import type { FirePoint } from '../../src/render/units/houseFlames';
 import type { Down } from '../../src/render/destruction/collapseShared';
 
 /** A staged building of one one-bone piece: damaged lifts its bone 5 m over 1 s, burning on to 8 m over 1 s. */
@@ -27,7 +28,7 @@ function building() {
   const damaged = boneClip(root, new THREE.AnimationClip('damaged', 1, [track(0, 5)]));
   const burning = boneClip(root, new THREE.AnimationClip('burning', 1, [track(5, 8)]));
   const down: Down = { group: new THREE.Group(), burst: null, t: Infinity, shown: -1, staged: { tD: 0, tB: null, hit: null, isFallen: false },
-    pieces: [{ clip: damaged, duration: 1, x: 0, y: 0, z: 0, r: 1, delay: 0, shown: -1, root, stages: { damaged, burning, posed: '' } }] };
+    pieces: [{ clip: damaged, duration: 1, x: 0, y: 0, z: 0, r: 1, delay: 0, shown: -1, root, stages: { damaged, burning, posed: '', posedMs: -1 } }] };
   down.group.add(root);
   return { down, root, mesh, bone };
 }
@@ -81,4 +82,22 @@ test('a parked piece is skinned again when its stage changes or its house falls'
   unparkStaged(down);
   expect(stillOf(root)).toHaveLength(0);
   expect(mesh.visible).toBe(true);
+});
+
+test("a staged house's fire points follow its pose, worked out again only when it changes", () => {
+  // (Its smouldering opening on the piece's bone: lifted with it as the damaged clip plays, held once it is done.)
+  const { down, bone } = building(), fire = new THREE.Object3D();
+  fire.name = 'fire_2';
+  bone.add(fire);
+  down.pieces[0]!.fires = [fire];
+  const firesAt = (time: number) => { poseStaged(down, time, { park: 0 }); const out: FirePoint[] = []; firesOf(down, time, out); return out.map(f => +f.y.toFixed(3)); };
+  expect(firesAt(0.5)).toEqual([2.5]);
+  expect(firesAt(0.7)).toEqual([3.5]);
+  expect(firesAt(1.2)).toEqual([5]);
+  // (Held: the same place, from the last working out.)
+  bone.position.y = 99; bone.updateMatrixWorld(true);
+  expect(firesAt(1.6)).toEqual([5]);
+  // Burning: posed in its new clip, the place worked out again.
+  down.staged!.tB = 2;
+  expect(firesAt(2.5)).toEqual([6.5]);
 });
