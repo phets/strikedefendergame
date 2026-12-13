@@ -34,6 +34,7 @@ import { createShadowWatch } from '../core/shadowWatch';
 import { setSunShadows } from './daylight';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { storageInstances } from './storageInstances';
+import { steadyShadowKeys } from '../core/steadyCasters';
 import { attributesInSlices, boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
 import { disposeScene } from '../disposeScene';
 import { createFrameSlicer } from '../../game/worldBuild';
@@ -59,25 +60,6 @@ const SLOW_FRAME_MS = 50;
  * drawn frame's time since the last one, ms, the game time it showed, s, and when it was done (performance.now), in
  * threes. */
 const frameLog = () => (globalThis as { __frameLog?: number[] }).__frameLog;
-
-/** The least alpha test given every opaque shadow caster (steadyShadowKeys). */
-const CASTER_ALPHA_TEST = 1e-4;
-
-/** Gives every opaque shadow caster in `scene` a tiny alpha test, once a material. three's shadow pass copies each
- * caster's alpha test onto its one shadow material, and its setter bumps that material's version whenever the test
- * goes from none to some (the leaves) and back (the houses, the vehicles): every caster after a flip then had its whole
- * cache key computed again, about 180 times a frame, a tenth of a busy minute's main thread (tools/busyMinute.mjs).
- * With every caster tested, the version stays put. (A test at 1e-4 discards nothing of an opaque surface.) */
-function steadyShadowKeys(scene: THREE.Scene, done: WeakSet<THREE.Material>): void {
-  scene.traverse(o => {
-    const m = (o as THREE.Mesh).isMesh && o.castShadow ? (o as THREE.Mesh).material : null;
-    for (const material of Array.isArray(m) ? m : m ? [m] : []) {
-      if (done.has(material)) continue;
-      done.add(material);
-      if (material.alphaTest === 0) material.alphaTest = CASTER_ALPHA_TEST;
-    }
-  });
-}
 
 /** A small extra view (a picture-in-picture: a second camera on a subject, drawn into a texture the page frames):
  * draws the scene from `camera` into `target` and returns its GPU time, ms (null where timestamps are missing). */
