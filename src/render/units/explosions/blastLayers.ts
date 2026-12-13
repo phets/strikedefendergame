@@ -134,6 +134,7 @@ export const fireball = (tex: THREE.Texture, count = 6): ParticleSpec => ({
 
 /** The sparks: long hot streaks flung out radially and up, falling, cooling white to red. Light only. */
 export const sparks = (count = 150): ParticleSpec => ({
+  streaks: true,
   count, lifeS: 3.2, minPx: 2.6, order: 12, thins: true,
   vertex: ({ origin, age, scale, random, busy, wet }) => {
     const t = age.sub(random(0).mul(0.06)).max(0), v = upDir(random(1), random(2), 0.05).mul(float(60).add(random(3).mul(110)).mul(scale.div(46).sqrt()));
@@ -173,6 +174,7 @@ export const chunks = (count = 30): ParticleSpec => ({
 });
 /** The chunks' trails: a smoke streak behind each chunk, hot at first. */
 export const chunkTrails = (count = 30): ParticleSpec => ({
+  streaks: true,
   count, lifeS: 6, minPx: 3, order: 10,
   vertex: ({ origin, age, scale, random, wet }) => {
     const t = age.max(0), at = chunkAt(origin, scale, random, t), tail = chunkAt(origin, scale, random, t.sub(0.7).max(0));
@@ -190,6 +192,7 @@ export const chunkTrails = (count = 30): ParticleSpec => ({
 /** The crown: dark earth jets thrown up and outward round the blast, slowing, hanging, falling apart; on water, white
  * spray. */
 export const dirtCrown = (count = 26): ParticleSpec => ({
+  streaks: true,
   count, lifeS: 4, minPx: 3, order: 10, thins: true,
   vertex: ({ origin, age, scale, random, pid }) => {
     const t = age.sub(random(0).mul(0.04)).max(0), az = pid.add(random(1).mul(0.7)).div(count).mul(Math.PI * 2), el = float(0.6).add(random(2).mul(0.45));
