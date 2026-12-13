@@ -20,8 +20,12 @@ import type { CollapseLook, Down } from './collapseShared';
  * under the ground it stands (m), and the battle's time the staged bakes' warm-up starts from (s): past the battle's
  * opening, whose first 2 s smoke:owner holds under 100 ms a frame (the strike video game, 2026-12-08: its steps ran
  * through the opening, and one of them, building the insides' pipelines again, made frames of 150 ms there). The
- * quickest blow lands 3 s after its call, and a staged house standing before its warm-up is done builds its own. */
-export const WARM = { frames: 4, at: 1.2, under: 5000, stagedFrom: 2.5 } as const;
+ * quickest blow lands 3 s after its call, and a staged house standing before its warm-up is done builds its own.
+ * `stagedShown`: the frames each staged bake stays shown, then hidden (its pipelines built, its geometry uploaded): past
+ * the shadow watch's relisting (15 frames, shadowWatch.ts), so the sun's shadows draw it too. All kept shown to the end,
+ * their 512 bones' matrices were written again each frame and pass, 32 KB each: 840 writes and 28 MB a frame by its
+ * end, frames of 60 to 140 ms (the RTX 3070 laptop, 2026-12-13). */
+export const WARM = { frames: 4, at: 1.2, under: 5000, stagedFrom: 2.5, stagedShown: 17 } as const;
 
 /** A warm-up piece: bake `name` of variant `v` stood in `down` (far under the ground, never culled), the `k`-th
  * archetype's `j`-th. */
@@ -85,10 +89,14 @@ export function warmRest(down: Down, bakes: Bakes, look: CollapseLook, n: number
  * down): step `n` stands one piece in `into` (far under the ground, never culled), each archetype's sides in turn, each
  * side four ways (plain, mirrored, settled, settled and mirrored: a broken-up house's pieces are mirrored at random, and
  * each way draws its own pipelines, as warmUp's). One a frame in the battle's opening, as the collapses' own: four at
- * once held smoke:owner's start 134 ms. False once every one has stood. */
+ * once held smoke:owner's start 134 ms. Each hidden after WARM.stagedShown frames; false once every one has stood and
+ * been hidden. */
 export function warmStaged(into: THREE.Group, staged: StagedBakes, bakes: Bakes, look: CollapseLook, n: number): boolean {
+  // (The bakes shown long enough hidden: drawn no more, their bones written no more.)
+  for (const h of into.children) if (h.visible && (h.userData.shownFor = ((h.userData.shownFor as number | undefined) ?? 0) + 1) > WARM.stagedShown) h.visible = false;
   const piece = Math.floor(n / 4), way = n % 4, name = ARCHETYPES[Math.floor(piece / 4)];
-  if (!name) return false;
+  // (Done once the last is hidden too: each given its frames.)
+  if (!name) return into.children.some(h => h.visible);
   const ready = prepareFrom(Object.values(staged[name])[piece % 4]!, bakes.bones, look), holder = new THREE.Group();
   // (In the painted look a staged house takes, so its pipeline is the one built.)
   const own = look.paint?.dataFor(bakes[name].bands, null, new THREE.Vector3(0, -WARM.under, 0), 40), shared = look.paint?.material;
