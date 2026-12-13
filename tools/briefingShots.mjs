@@ -11,7 +11,7 @@
  * (each a `board-warm` measure: their count per mission, the worst, the total), the table's frames while they are
  * painted ahead (FRAME_RUNS samples of 300: CPU mean and worst), and a slide change's hold on its bare light.
  *
- *   node tools/briefingShots.mjs <out folder> [mock-up png]
+ *   node tools/briefingShots.mjs <out folder> [mock-up png]       (FRAMES_ONLY=1: the frames alone)
  *
  * @module
  */
@@ -59,8 +59,10 @@ const steps = page => page.evaluate(() => {
   return by;
 });
 try {
-  // A new game: the table's frames while the briefings are painted ahead, then each sheet.
-  let page = await caseWith(null);
+  // A new game: the table's frames while the briefings are painted ahead, then each sheet (FRAMES_ONLY=1: the frames
+  // alone, to tune the wall's look).
+  let page = process.env.FRAMES_ONLY ? null : await caseWith(null);
+  if (page) {
   measures.paintingAhead = [];
   for (let k = 0; k < Number(process.env.FRAME_RUNS ?? 3); k++) measures.paintingAhead.push(await page.evaluate(() => window.__table.frames(300)));
   await page.waitForFunction(() => !window.__brief.warming(), null, { timeout: 120000 });
@@ -82,6 +84,7 @@ try {
     console.log('briefingShots: border-vs-mockup');
   }
   await page.close();
+  }
   // Every mission open: each briefing pulled down by a press on its area; the frame shot once START is in focus.
   page = await caseWith(OPEN);
   await page.waitForFunction(() => !window.__brief.warming(), null, { timeout: 120000 });

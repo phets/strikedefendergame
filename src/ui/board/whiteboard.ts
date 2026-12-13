@@ -425,7 +425,13 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     get lift() { return inOut(st.shown); },
     boxOf,
     slow(pace) { st.pace = pace; },
-    warmSoon(slides, isOnRise = false, isBackground = false) { const s = warmSteps(slides); ahead.push(...s); if (!isBackground) for (const x of s) urgent.add(x); isAheadOnRise ||= isOnRise; },
+    warmSoon(slides, isOnRise = false, isBackground = false) {
+      // (Waited-for marks go ahead of the background's, after those waited for already.)
+      const s = warmSteps(slides);
+      if (isBackground) ahead.push(...s);
+      else { const at = ahead.findIndex(x => !urgent.has(x)); ahead.splice(at < 0 ? ahead.length : at, 0, ...s); for (const x of s) urgent.add(x); }
+      isAheadOnRise ||= isOnRise;
+    },
     get isWarming() { return ahead.length > 0; },
     pageOf(u, v) {
       group.updateMatrixWorld();

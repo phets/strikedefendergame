@@ -255,8 +255,9 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   // (Our arrival road up to our line: past it, it is the enemy's ground.)
   const ourRoad = def.ourRoad === false ? null : gd.ourRoad && lineMm.length > 1 ? (() => { const r = resample(gd.ourRoad, 10), stop = r.findIndex(p => project(lineMm, mm(p)).off < 2); return stop > 1 ? r.slice(0, stop + 1) : gd.ourRoad; })() : gd.ourRoad;
   const roadsM: P[][] = [...gd.roads, ...(ourRoad ? [ourRoad] : []), ...courseDefs.flatMap((c, i) => { const r = routeOf(c, i); return r ? [r] : []; }), ...(pushRoute && !def.push?.path ? [pushRoute] : [])];
-  const roadsMm = roadsM.map(r => chaikin(mmOf(r, SIZE.roads.simplifyM), SIZE.roads.smooth));
-  const riverMm = gd.river.map(r => chaikin(mmOf(r, SIZE.river.simplifyM), SIZE.river.smooth));
+  const roadsMm: P[][] = [], riverMm: P[][] = [];
+  for (const r of roadsM) { roadsMm.push(chaikin(mmOf(r, SIZE.roads.simplifyM), SIZE.roads.smooth)); yield; }
+  for (const r of gd.river) { riverMm.push(chaikin(mmOf(r, SIZE.river.simplifyM), SIZE.river.smooth)); yield; }
   yield;
 
   stage = 'bridges';
@@ -309,25 +310,27 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   const bridgeOff = new Mask(box, RES);
   for (const b of bridges) bridgeOff.disc(b.at, SIZE.course.bridgeBreak);
   const ends: P[] = [];
-  courseDefs.forEach((c, i) => {
+  for (const [i, c] of courseDefs.entries()) {
     let line: P[] = [];
     if (c.path) line = chaikin([...(c.from !== undefined && ends[c.from] ? [ends[c.from]!] : []), ...c.path.map(mm)], 3);
     else {
       let r = routeOf(c, i);
-      if (!r) return;
+      if (!r) continue;
       if (c.away) { const [ax, ay, ar] = c.away; r = r.filter(p => Math.hypot(p[0] - ax, p[1] - ay) > ar); }
       line = offsetLine(chaikin(mmOf(r, 25), 3), SIZE.course.off * (c.side ?? 1));
+      yield;
       if (!c.trim) line = untilLine(line);
     }
     const [t0, t1] = c.trim ?? [SIZE.course.trim0, 0], L = lengthOf(line);
-    if (L - t0 - t1 < 3) return;
+    if (L - t0 - t1 < 3) continue;
     line = substring(line, t0, L - t1);
     if (c.then) line = chaikin([...line, ...c.then.map(mm)], 3);
     ends[i] = line[line.length - 1]!;
     for (const q of cutBy(line, [bridgeOff], 6)) { add('red', 'course', q); stroke(q, 'course'); }
     if (c.head ?? true) { const h = headOf(line, SIZE.course.head); add('red', 'course', h); stroke(h, 'course'); }
-    for (const mk of [groundOff, roadOff]) mk.line(line, SIZE.clear);
-  });
+    yield;
+    for (const mk of [groundOff, roadOff]) { mk.line(line, SIZE.clear); yield; }
+  }
   yield;
 
   stage = 'depots';
