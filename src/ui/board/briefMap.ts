@@ -197,6 +197,11 @@ function cutBy(pts: Line, masks: readonly Mask[], least: number, step = 0.2): P[
  * spec's 3). */
 const pushHourOf = (m: Mission): string => `${String((((m.look?.hour ?? 10) - 2) % 24 + 24) % 24).padStart(2, '0')}:00`;
 
+/** The section of the map's marks the last slice worked on (briefArt.ts names its steps' measures with it). */
+let stage = '';
+/** The section of the map's marks the last slice worked on. */
+export const briefStage = (): string => stage;
+
 /** The map's marks for mission `input.mission`, made in slices (a yield every few ms of work: briefArt.ts paces them
  * into the frames; `marksOf` runs them whole). */
 export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> {
@@ -218,6 +223,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   strokes.line([[F.x0, F.y0], [F.x1, F.y0], [F.x1, F.y1], [F.x0, F.y1], [F.x0, F.y0]], half);
   yield;
 
+  stage = 'setup';
   // Our line (blue) and which way the enemy is from it.
   const f = m.front, enemy: P = (() => {
     if (def.line) return [1, 0];
@@ -241,6 +247,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
     return chaikin(simplify(pts, 0.15), 2);
   })();
 
+  stage = 'roads';
   // The roads drawn: the briefing's, our arrival road, and the courses' routes (each where an earlier one is not).
   const courseDefs: CourseDef[] = def.courses ?? autoCourses(m, def);
   const routeOf = (c: CourseDef, i: number): P[] | null => (c.along ?? null) ?? (c.via ? gd.routes[`via:${i}`] ?? null : c.route ? gd.routes[routeKey(c.route[0], c.route[1])] ?? null : null);
@@ -252,6 +259,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   const riverMm = gd.river.map(r => chaikin(mmOf(r, SIZE.river.simplifyM), SIZE.river.smooth));
   yield;
 
+  stage = 'bridges';
   // The bridges: where a drawn road crosses the drawn river (confirmed by a bridge of the network within 60 m), and the
   // mission's own crossings always.
   const bridges: { at: P; road: P; river: P }[] = [], netMm = gd.bridges.map(mm), confirm = SIZE.bridge.confirmM * k;
@@ -277,6 +285,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   }
   yield;
 
+  stage = 'arrows';
   // The main push (red, hollow), cut where it meets our line; our own push (blue) where the briefing draws one.
   const untilLine = (pts: P[]): P[] => {
     if (lineMm.length < 2) return pts;
@@ -295,6 +304,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   }
   yield;
 
+  stage = 'courses';
   // The courses (red): beside their roads, trimmed, broken round the bridges, an open head at the end.
   const bridgeOff = new Mask(box, RES);
   for (const b of bridges) bridgeOff.disc(b.at, SIZE.course.bridgeBreak);
@@ -320,6 +330,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   });
   yield;
 
+  stage = 'depots';
   // The depots (red boxes, lettered), the strike X on the one to flatten (blue).
   const flatten = (m.stars ?? []).some(s => s.is === 'flatten');
   for (const s of f?.sources ?? []) {
@@ -338,6 +349,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   }
   yield;
 
+  stage = 'ours';
   // Our line (blue) and its ticks on the enemy's side; our units; the OP.
   // (The OP's triangle kept clear of our line, its ticks and the border's dashes.)
   const op = mm(OP_ALPHA), opOff = new Mask(box, RES), hasOp = inFrame(op, SIZE.op);
@@ -368,6 +380,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   }
   yield;
 
+  stage = 'symbols';
   // The bridges (black): two lines along the road either side, their ends flared out; woods and towns clear round them.
   for (const b of bridges) {
     const [dx, dy] = b.road, n: P = [-dy, dx], sin = Math.abs(dx * b.river[1] - dy * b.river[0]), cos = Math.abs(dx * b.river[0] + dy * b.river[1]);
@@ -396,6 +409,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   for (const r of riverMm) { stroke(r, 'river'); yield; }
   yield;
 
+  stage = 'labels';
   // The labels: the hour tag at the push's tip, then the briefing's, each in the first place round its anchor whose box
   // lies inside the frame and crosses no stroke; each a hole in all the ground.
   const fits = (b: Rect) => b.x0 > F.x0 + 0.5 && b.x1 < F.x1 - 0.5 && b.y0 > F.y0 + 0.5 && b.y1 < F.y1 - 0.5 && !strokes.hasIn(b);
@@ -443,6 +457,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   }
   yield;
 
+  stage = 'ground';
   // The ground under it all: the woods (green, cross-hatched), the towns (brown, hatched), the river (cyan), the roads.
   const keep = (rings: P[][], at: P[] | undefined) => (at ? rings.filter(r => at.some(p => isInside(p, r))) : rings);
   // (The towns the briefing names: briefs.json's, else those holding one of its labels' places; drawn first, and the

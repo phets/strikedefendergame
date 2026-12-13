@@ -16,7 +16,7 @@
 import { feltOn } from '../table/feltStroke';
 import { canvasOf } from '../table/slideArt';
 import type { Ink } from './boardLayout';
-import { briefMarks, MAP_FRAME, type BriefMarks, type BriefDef, type BriefGround, type Mark } from './briefMap';
+import { briefMarks, briefStage, MAP_FRAME, type BriefMarks, type BriefDef, type BriefGround, type Mark } from './briefMap';
 import { MAP_PAD_MM } from './briefLayout';
 import type { Mission } from '../../rules/mission';
 
@@ -109,7 +109,7 @@ export function briefMapJob(id: string, kit: MapKit): (() => boolean) | null {
     if (!marks) {
       // (Another slice only when the last one says it fits in the step's share.)
       do { const at = performance.now(), r = gen.next(); lastSlice = performance.now() - at; if (r.done) { marks = r.value; break; } } while (performance.now() - from + lastSlice < SLICE_MS);
-      phase = 'marks';
+      phase = `marks:${briefStage()}`;
       return true;
     }
     if (!canvas) {

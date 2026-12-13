@@ -81,6 +81,16 @@ notes art-direction/briefing-upgrades/SPEC.md) and narrowed it to Geisa ("concen
   dozen fresh fields a call; hundreds of tiles made collections of 40-280 ms inside the steps: its fields are pooled now
   (`scratch`). Painting while the world was still being laid in put its work on the steps too. Measures (5080
   headless): a map 600-720 steps, median 1.2-1.3 ms, p99 2.3-2.6, worst 3-4 ms; about 0.8 s of steps a map.
+- **The slide is sRGB** (whiteboard.ts `tex.colorSpace`): its canvas texture had none, so the painted inks were read as
+  linear and their mid-tones lifted on the wall (the briefing's red read pink, its green and blue pastel). Black type and
+  rules look the same; felt-thinned fills (the result's earned stars) now read black, as painted (the notes'
+  build-shots/srgb-result-before-after.png).
+- **A slide waits for its own marks only** (whiteboard.ts `urgent`: show and change put the slide's own steps first;
+  warmSoon's `isBackground`, the briefings' painting ahead, is never waited for): with the four briefings queued, the
+  ESC menu took up to 30 s to come on. Each step runs only when the last one's time says it fits the frame's 2.5 ms.
+- **Our line off the border** (briefMap.ts `offBorder`): two pens, and its ticks' tips a pen clear of the dashes; the
+  OP's triangle clear of both. ULSTER's win line comes from its front's `take` (TAKE THE BRIDGE: the data names no
+  bridge).
 - **Hooks:** the START word's hit carries `data-smoke="start"` and `data-start=<mission>` once live (whiteboard.ts
   placeHits); `window.__brief` (`picture(id)`: the sheet on the board's light, 1600×1130; `shown`, `isLive`, `warming`).
   The tools that pressed `[data-smoke="start"]` once now press the area first (walk, collapse, hudArrival, roundTrip).

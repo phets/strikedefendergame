@@ -71,9 +71,6 @@ export function createTableBrief(p: TableParts) {
     const wall = p.wall, slide = wall && !st.busy && st.view === 'table' && openMission(st, id) ? slideOf(id) : null;
     if (!wall || !slide || id === shown || starting) return;
     focus = 'start';
-    // (Its marks painted in the frames' slices if they are not yet (a press before the painting ahead got to it): the
-    // screen waits for them on its bare light, never one long frame.)
-    wall.warmSoon([slide]);
     if (wall.kind === KIND && shown) wall.change(slide, input, 1, focus); else wall.show(KIND, slide, input, focus);
     shown = id;
   };
@@ -112,7 +109,8 @@ export function createTableBrief(p: TableParts) {
         const open = modelAt(st).missions.filter(t => t.isOpen && hasBrief(t.id)).map(t => t.id);
         const order = st.hatched && open.includes(st.hatched) ? [st.hatched, ...open.filter(id => id !== st.hatched)] : open;
         const slides = order.flatMap(id => { const s = slideOf(id); return s ? [s] : []; });
-        if (slides.length) wall.warmSoon(slides);
+        // (In the background: a slide coming on waits for its own marks only, whiteboard.ts.)
+        if (slides.length) wall.warmSoon(slides, false, true);
       }
     },
     /** The briefings let go (the dive): their maps freed, painted again when the case is next opened. */

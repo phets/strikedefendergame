@@ -117,7 +117,7 @@ export interface Whiteboard {
    * to be painted, and a slide change on its bare light, until they are in (the ESC menu's first opening, the result's
    * while the board rises). Never during play: a mark painted in play's idle moments made a frame of 20-30 ms.
    * `isOnRise` (the result's): from AHEAD_FROM_SHOWN of the board's rise, one mark a frame while it rises. */
-  warmSoon(slides: readonly Slide[], isOnRise?: boolean): void;
+  warmSoon(slides: readonly Slide[], isOnRise?: boolean, isBackground?: boolean): void;
   /** Whether marks are still waiting to be painted ahead (warmSoon). */
   readonly isWarming: boolean;
   /** The pictures' slow motion: the board's and the slide's motion at `pace` of their speed (1: as played). */
@@ -320,6 +320,12 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     shown: 0, toShown: 0, push: 0, toPush: 0, hovered: null as string | null, laid: 0, drag: null as string | null, last: performance.now(), pace: 1, warmFrames: 3, pose: null as BoardPose | null,
     swap: null as { t: number; dir: 1 | -1; slide: Slide; input: BoardInput; isPainted: boolean } | null, focus: null as string | null, wasLive: false, clockS: 0,
   };
+  /** The marks a slide coming on waits for (warmSoon's but `isBackground`'s, and its own: put first): a slide waits for
+   * its own marks only, never the briefings' painted ahead in the background (with them queued, the ESC menu waited up
+   * to 30 s). */
+  const urgent = new Set<() => void | boolean>();
+  /** Slide `slide`'s own marks put first in the queue, and waited for. */
+  const urgentFor = (slide: Slide | BoardPicture) => { if ('picture' in slide) return; const s = warmSteps([slide]); ahead.unshift(...s); for (const x of s) urgent.add(x); };
   /** The marks waiting to be painted ahead in the frames' slices (warmSoon). */
   const ahead: (() => void | boolean)[] = [];
   /** Whether the marks waiting are paced to the board's rise (warmSoon's `isOnRise`), until they are all in. */
@@ -419,7 +425,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     get lift() { return inOut(st.shown); },
     boxOf,
     slow(pace) { st.pace = pace; },
-    warmSoon(slides, isOnRise = false) { ahead.push(...warmSteps(slides)); isAheadOnRise ||= isOnRise; },
+    warmSoon(slides, isOnRise = false, isBackground = false) { const s = warmSteps(slides); ahead.push(...s); if (!isBackground) for (const x of s) urgent.add(x); isAheadOnRise ||= isOnRise; },
     get isWarming() { return ahead.length > 0; },
     pageOf(u, v) {
       group.updateMatrixWorld();
@@ -431,10 +437,12 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       st.focus = focus; st.wasLive = false;
       if (st.kind === kind && st.toShown > 0 && !st.next) { st.swap = null; st.input = input ?? null; this.redraw(slide); return; }
       st.next = { kind, slide, input: input ?? null }; st.toShown = 1; st.toPush = 0; st.swap = null;
+      urgentFor(slide);
       st.drag = null; hover(null);
     },
     change(slide, input, dir, focus = null) {
       // (Not yet on the screen, or another panel's coming: no change to show, the new sheet simply the one coming.)
+      urgentFor(slide);
       if (st.next) { st.next.slide = slide; st.next.input = input; st.focus = focus; return; }
       st.swap = { t: 0, dir, slide, input, isPainted: false }; st.focus = focus; st.wasLive = false;
       st.drag = null; hover(null);
@@ -465,13 +473,13 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
         // (Another mark only when the last one's time says it fits in the frame's share.)
         const from = performance.now();
         let last = 0;
-        do { const at = performance.now(); if (ahead[0]!() !== true) ahead.shift(); last = performance.now() - at; } while (!isRising && ahead.length && performance.now() - from + last < AHEAD_MS);
+        do { const at = performance.now(), step = ahead[0]!; if (step() !== true) { ahead.shift(); urgent.delete(step); } last = performance.now() - at; } while (!isRising && ahead.length && performance.now() - from + last < AHEAD_MS);
       }
       if (!ahead.length) isAheadOnRise = false;
       // The board's motion: in, then the slide pushed; the slide pulled off, then out (or the next one painted, pushed).
       // (A picture painted already waits for no face: the opening's FEZ GAMES is one, up before the face is in. A slide
       // waits for its marks painted ahead: laid cold, a sheet's marks took one frame 20-30 ms.)
-      if (st.next && st.push <= 0 && ('picture' in st.next.slide || (isFaceReady() && !ahead.length))) {
+      if (st.next && st.push <= 0 && ('picture' in st.next.slide || (isFaceReady() && !urgent.size))) {
         st.kind = st.next.kind; st.input = st.next.input; paint(st.next.slide); st.next = null; st.toPush = 1;
       }
       const boardStep = dt / MOTION.boardS, pushStep = dt / MOTION.pushS;
@@ -487,8 +495,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       let across = 0, skew = 0;
       if (st.swap && st.shown >= 1 && st.push >= 1) {
         // (Held on the bare light while the new sheet's marks are still being painted ahead: its first showing.)
-        const w = st.swap, c = slideChangeAt((w.t = ahead.length && w.t + dt >= SLIDE_CHANGE.outS ? Math.max(w.t, SLIDE_CHANGE.outS) : w.t + dt), w.dir);
-        if (c.sheet !== 'old' && !w.isPainted && !ahead.length) { w.isPainted = true; st.input = w.input; paint(w.slide); }
+        const w = st.swap, c = slideChangeAt((w.t = urgent.size && w.t + dt >= SLIDE_CHANGE.outS ? Math.max(w.t, SLIDE_CHANGE.outS) : w.t + dt), w.dir);
+        if (c.sheet !== 'old' && !w.isPainted && !urgent.size) { w.isPainted = true; st.input = w.input; paint(w.slide); }
         across = c.sheet === 'none' ? 9 : c.x; skew = c.skew;
         if (c.isDone) { st.swap = null; across = 0; skew = 0; }
       }
@@ -553,7 +561,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       placeHits();
     },
     dispose() {
-      ahead.length = 0;
+      ahead.length = 0; urgent.clear();
       group.removeFromParent();
       for (const m of meshes) m.geometry.dispose();
       for (const m of [faceMat, shadow, wallMat, darkMat]) m.dispose();
