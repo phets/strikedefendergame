@@ -66,15 +66,16 @@ export function shareNext(was: number | undefined, isAlive: boolean, step: numbe
   return Math.min(1, (was ?? (step === 0 ? 1 : 0)) + step);
 }
 
-/** The zones' keeper for one battle on `ground` (null: a battle without a front, nothing drawn):
+/** The zones' keeper for one battle on `ground` (null: a battle without a front, nothing drawn), its banks' grid
+ * `banks` where it was made ahead (src/game/layAhead.ts; undefined: made here):
  * `draw(units, time, radius)` writes the frame's circles (`time` the battle's, s; `radius` a unit's, m). */
-export function zoneKeeper(ground: ZoneGround | null) {
+export function zoneKeeper(ground: ZoneGround | null, banksAhead?: BankField | null) {
   /** Each unit's circle as shown: where it is (a knocked-out one's stays), its share of the radius, 0 to 1. */
   const shown = new Map<string, { side: 0 | 1; x: number; y: number; share: number }>();
   let at = -1;
   const data = ZONES.units.image.data as Float32Array, u = ZONES.u;
   u.on.value = 0;
-  const banks = banksOf(ground);
+  const banks = ground && banksAhead !== undefined ? banksAhead : banksOf(ground);
   setBanks(banks);
   if (ground) {
     (ZONES.mask.image.data as Uint8Array).set(landMask(ground, ZONE_MASK));

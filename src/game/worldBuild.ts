@@ -20,7 +20,7 @@ export interface Slicer {
 }
 
 /** Waits for the page's next frame to be drawn: the frame callback, then a task after it (its draw is done). */
-const afterNextFrame = (): Promise<void> => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+export const afterNextFrame = (): Promise<void> => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
 
 /** A slicer giving the work `budgetMs` of each frame (by `now`, ms), waiting with `wait` once it is spent. */
 export function createFrameSlicer(signal: AbortSignal, budgetMs = 4, now: () => number = () => performance.now(), wait: () => Promise<void> = afterNextFrame): Slicer {

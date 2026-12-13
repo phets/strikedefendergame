@@ -14,6 +14,7 @@ import type { AssetSpec } from '../rules/spec';
 import { mountBalancePanel } from '../ui/balancePanel';
 import { BALANCE, freshBalance, freshTable, SHIPPED } from './pageBalance';
 import { laidAhead } from './layAhead';
+import { afterNextFrame } from './worldBuild';
 import { createColumnMarker } from '../ui/columnMarks';
 import { createThreatSign } from '../ui/threatSign';
 import { loadFaces, loadPictures, sharedAtlas } from '../render/marks/faces';
@@ -114,6 +115,9 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).
   const radioWatch = play.mission ? newRadioWatch(battle) : null;
   const ending = play.watch?.(battle);
+  // (A frame let through between the battle made and its view's parts made, so the start is two short tasks, not one
+  // long one: the frame it held on the RTX 3070 laptop, 2026-12-13.)
+  await afterNextFrame();
   /** The look draws the position in the world (src/render/units/commandPost.ts): the overlay keeps only the chip at the
    * screen's edge for it out of view; `?ring=1` brings the old disc and ring back (to compare). */
   const positionInWorld = viewDrawsAir && !pageFlags().ring;
