@@ -34,6 +34,9 @@ import { STAND_MODEL_OF } from '../../render/units/modelIds';
 import { drawMoneyLabel, drawStarsLabel, drawUnitLabel } from './dymo';
 import { DRAWN_BORDERS } from './missionBorders';
 import { paintMissionSlide, type GroundLine, type MissionSlide } from './missionSlide';
+import { slideFaceIn } from '../board/boardArt';
+import specialElite from '../fonts/special-elite.woff?url';
+import leroyLettering from '../fonts/leroy-lettering.woff?url';
 import { ZARGES, zargesLayout, type Pocket, type ZargesLayout } from './zargesLayout';
 import { seeded, slideBytes } from './slideArt';
 import type { Frame, Projector } from './projector';
@@ -269,6 +272,8 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       const key = JSON.stringify([input.missions.map(t => [t.id, t.n, t.name, t.isOpen, t.stars.length]), input.sites, input.map, input.lines, input.drawn ?? null]);
       if (slideKept?.key === key) slide = slideKept.slide;
       else {
+        // (Its writing lettered in the wall sheets' face: in before it is painted, else a fallback face is kept.)
+        await slideFaceIn({ typed: specialElite, lettered: leroyLettering });
         await waitNextFrame();
         // (Its paint measured for the shot tools: tools/missionBordersShots.mjs.)
         const paintFrom = performance.now(), { paint, ...painted } = paintMissionSlide(input);

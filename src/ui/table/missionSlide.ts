@@ -14,9 +14,17 @@ import { areaMiddle, areasOf, boxIn, isBorder } from './missionAreas';
 import { AREAS, SLIDE_ABERRATION, SLIDE_PX } from './projector';
 import { canvasOf, newSlide, seeded, sheetBody, SHEET_RECT, type SlidePaint } from './slideArt';
 import { feltOn } from './feltStroke';
+import { HANDS } from '../board/boardLayout';
 
-/** The handwriting's face (the mock-up's, approved: Windows' own felt-tip hand), and its fallbacks. */
-const HAND = '"Ink Free", "Segoe Print", "Comic Sans MS", cursive';
+/** The writing's face (the owner, 2026-12-13: "Keep all text on proctor slides in one of the two accepted fonts"):
+ * the wall sheets' lettered hand (src/ui/board/boardLayout.ts HANDS: Leroy Lettering, made ready by slideFaceIn before
+ * the slide is painted), its size a share of the writing's pen (`pen`: the unit the circle, the lines and the stars are
+ * laid in), its stems' share of its size (the face's own, 96 of 1024), and the template's spacing between letters and
+ * between words (of a capital's height, as on the A4 sheet). */
+const LETTERED = { family: HANDS.lettered.family, ofPen: 0.86, digitOfPen: 0.8, stem: 96 / 1024, cap: HANDS.lettered.capOfSize, track: HANDS.lettered.trackMm / HANDS.lettered.capMm, word: HANDS.lettered.wordMm / HANDS.lettered.capMm } as const;
+
+/** Where the name starts, of the pen right of its number's middle (the circle's radius 0.62 and a clear gap). */
+const NAME_AT = 1.0;
 
 /** The black felt tip's light let through, and the faint ink of a locked mission's writing. */
 const BLACK = 'rgba(2,2,3,1)', FAINT = 'rgba(24,24,30,0.42)';
@@ -84,20 +92,42 @@ function grow(i: SlideInput): { ids: Int16Array; gw: number; gh: number } {
   return made;
 }
 
-/** Where mission `k`'s writing goes inside its area of `ids` (`gw` x `gh` cells, each `cw` x `ch` slide px): the
- * largest pen (from the full `size` down to half) at which one of its `forms` (its name on one line or two; `widthOf`
- * a form's width at the full pen, its number's circle in) fits wholly in the area `clear` px and a little more from its
- * edge, nearest where it is wanted (`want`: the writing's middle, cells); its pen, lines and number's cell. Null: none
- * fits. (The box: the circled number's left to the name's or the stars' right, its top to the stars' foot.) */
-function fitted(ids: Int16Array, gw: number, gh: number, k: number, o: { want: readonly [number, number]; cw: number; ch: number; size: number; clear: number; forms: readonly string[][]; widthOf(ls: readonly string[]): number }): { pen: number; lines: string[]; i: number; j: number } | null {
-  for (let pen = o.size; pen >= o.size * 0.5; pen -= o.size * 0.04) for (const lines of o.forms) {
-    const m = o.clear + pen * 0.12, right = Math.max((o.widthOf(lines) * pen) / o.size, pen * 2.92) + m;
+/** Where mission `k`'s writing goes inside its area of `ids` (`gw` x `gh` cells, each `cw` x `ch` slide px) at pen
+ * `pen`: the first of its `forms` (its name on one line, then on two; `widthOf` a form's width at `pen`, its number's
+ * circle in) that fits wholly in the area `clear` px and a little more from its edge, nearest where it is wanted
+ * (`want`: the writing's middle, cells); its lines and number's cell. Null: no form fits at that pen. (The box: the
+ * circled number's left to the name's or the stars' right, its top to the stars' foot.) */
+function fittedAt(ids: Int16Array, gw: number, gh: number, k: number, pen: number, o: { want: readonly [number, number]; cw: number; ch: number; clear: number; forms: readonly string[][]; widthOf(ls: readonly string[], pen: number): number }): { lines: string[]; i: number; j: number } | null {
+  for (const lines of o.forms) {
+    const m = o.clear + pen * 0.12, right = Math.max(o.widthOf(lines, pen), pen * 2.92) + m;
     const left = -pen * 0.7 - m, top = -pen * 0.7 - m, foot = pen * (0.98 + (lines.length - 1) * 0.95 + 0.4) + m;
     const [ra, rb] = [top / o.ch, foot / o.ch].sort((a, b) => a - b) as [number, number], [ca, cb] = [left / o.cw, right / o.cw].sort((a, b) => a - b) as [number, number];
     const at = boxIn(ids, gw, gh, k, [Math.floor(ca), Math.ceil(cb), Math.floor(ra), Math.ceil(rb)], [o.want[0] - (ca + cb) / 2, o.want[1] - (ra + rb) / 2]);
-    if (at) return { pen, lines: [...lines], i: at[0], j: at[1] };
+    if (at) return { lines: [...lines], i: at[0], j: at[1] };
   }
   return null;
+}
+
+/** The one pen every mission's writing is laid at (the owner, 2026-12-13: all the names one size): the largest from
+ * `most` down to half of it, in steps of 4 % of it, at which `fits(pen)` holds for every one; half of `most` when none. */
+export function onePen(most: number, fits: (pen: number) => boolean): number {
+  for (let k = 0; k <= 12; k++) { const pen = most * (1 - k * 0.04); if (fits(pen)) return pen; }
+  return most * 0.5;
+}
+
+/** `text` lettered on `g` in the lettered face at `px` (its left end at `x`, its capitals' middle at `y`), each
+ * character at the template's spacing (LETTERED) and gone round so its stems are `line` px wide, the felt tip's one
+ * width; or, `draw` false, only measured. Its width, px. */
+function lettered(g: CanvasRenderingContext2D, text: string, x: number, y: number, px: number, line: number, draw = true): number {
+  const cap = px * LETTERED.cap, base = y + cap / 2;
+  g.font = `${px.toFixed(1)}px ${LETTERED.family}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.lineWidth = Math.max(0, line - px * LETTERED.stem); g.lineJoin = 'round';
+  let at = x;
+  [...text].forEach((ch, k) => {
+    if (draw && ch !== ' ') { g.fillText(ch, at, base); if (g.lineWidth > 0) g.strokeText(ch, at, base); }
+    at += g.measureText(ch).width + (k === text.length - 1 ? 0 : cap * (ch === ' ' ? LETTERED.word : LETTERED.track));
+  });
+  return at - x;
 }
 
 /** The areas a band code can name (its four bits), and how far past the hover's bolder ink a band reaches, px: a
@@ -281,54 +311,59 @@ export function paintMissionSlide(i: SlideInput): MissionSlide {
   if (!kept) { feltOn(lines, 'white', tip * 1.2); feltKept = { key, lines }; }
   g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(lines, bx, by); g.restore();
   // The writing: each mission's number circled, its name, its stars' outlines; a locked one faint, crossed through.
+  // (Lettered in the wall sheets' face, every stroke the borders' one pen: the circle, the stars, the cross and the
+  // letters' stems; the owner, 2026-12-13.)
   const labels: [number, number][] = [];
-  const size = n * 0.06;
-  i.missions.forEach((t, k) => {
-    if (k >= AREAS) return;
+  const size = n * 0.06, line = tip * 1.2;
+  // (Each mission's name, its two lines where it has two words, where its writing is wanted and the room it has on one
+  // line, first: the one pen is chosen for them all.)
+  const plans = i.missions.slice(0, AREAS).map((t, k) => {
     const mid = areaMiddle(ids, gw, k), site = i.sites[k]!;
     const mu = u0 + ((mid.i + 0.5) / gw) * (u1 - u0), mv = v0 + ((mid.j + 0.5) / gh) * (v1 - v0);
     // (In its area's middle, a little toward the mission's place, kept off the map's edge; the whole writing, the
-    // circled number to the name's end, kept on the map, a two-word name on two lines when one is too long, and the
-    // pen smaller only when even that is.)
+    // circled number to the name's end, kept on the map, a two-word name on two lines when one is too long.)
     const name = t.name.toUpperCase(), words = name.split(' ');
     const want = site[0] * 0.2 + mu * 0.8, room = (u1 - (u1 - u0) * 0.02 - Math.max(u0 + (u1 - u0) * 0.06, want - (u1 - u0) * 0.05)) * n;
-    g.font = `bold ${Math.round(size)}px ${HAND}`;
-    const widthOf = (ls: readonly string[]) => Math.max(...ls.map(l => g.measureText(l).width)) * 1.04 + size * 0.82;
     const two = words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : null;
-    let lines = [name];
-    if (widthOf(lines) > room && two) lines = two;
-    let pen = size * Math.min(1, room / widthOf(lines));
-    const wide = (widthOf(lines) * pen) / size / n;
-    let lu = Math.max(u0 + (pen * 0.75) / n, Math.min(u1 - wide - (u1 - u0) * 0.02, want));
-    let lv = Math.min(v1 - (v1 - v0) * 0.14 - (lines.length - 1) * pen / n, Math.max(v0 + (v1 - v0) * 0.1, site[1] * 0.2 + mv * 0.8));
-    // (Drawn borders: the whole writing, number to name's end and its stars, laid wholly inside its own area and a pen
-    // and a little clear of its lines, as near its middle as it goes, as large as it fits, on one line or two.)
-    if (i.drawn) {
-      const fit = fitted(ids, gw, gh, k, { want: [((want - u0) / (u1 - u0)) * gw, ((site[1] * 0.2 + mv * 0.8 - v0) / (v1 - v0)) * gh], cw, ch, size, clear: tip * 0.6, forms: two ? [[name], two] : [[name]], widthOf });
-      if (fit) { ({ pen, lines } = fit); lu = (px0 + (fit.i + 0.5) * cw) / n; lv = (py0 + (fit.j + 0.5) * ch) / n; }
-    }
+    return { t, k, name, two, want, room, wantV: site[1] * 0.2 + mv * 0.8 };
+  });
+  type Plan = (typeof plans)[number];
+  const widthOf = (ls: readonly string[], pen: number) => Math.max(...ls.map(l => lettered(g, l, 0, 0, pen * LETTERED.ofPen, line, false))) + pen * NAME_AT;
+  const formsOf = (p: Plan) => (p.two ? [[p.name], p.two] : [[p.name]]);
+  const linesAt = (p: Plan, pen: number) => (widthOf([p.name], pen) > p.room && p.two ? p.two : [p.name]);
+  // (Drawn borders: the whole writing, number to name's end and its stars, laid wholly inside its own area and a pen
+  // and a little clear of its lines, as near its middle as it goes, on one line or two.)
+  const fitOf = (p: Plan, pen: number) => fittedAt(ids, gw, gh, p.k, pen, { want: [((p.want - u0) / (u1 - u0)) * gw, ((p.wantV - v0) / (v1 - v0)) * gh], cw, ch, clear: tip * 0.6, forms: formsOf(p), widthOf });
+  // (One pen for every name, the largest at which each one fits, on two lines before any is made smaller.)
+  const pen = i.drawn ? onePen(size, q => plans.every(p => fitOf(p, q))) : Math.min(size, ...plans.map(p => size * Math.min(1, p.room / widthOf(linesAt(p, size), size))));
+  for (const p of plans) {
+    const { t, k } = p;
+    let lines = linesAt(p, pen);
+    const wide = widthOf(lines, pen) / n;
+    let lu = Math.max(u0 + (pen * 0.75) / n, Math.min(u1 - wide - (u1 - u0) * 0.02, p.want));
+    let lv = Math.min(v1 - (v1 - v0) * 0.14 - ((lines.length - 1) * pen) / n, Math.max(v0 + (v1 - v0) * 0.1, p.wantV));
+    const fit = i.drawn ? fitOf(p, pen) : null;
+    if (fit) { lines = fit.lines; lu = (px0 + (fit.i + 0.5) * cw) / n; lv = (py0 + (fit.j + 0.5) * ch) / n; }
     labels.push([lu, lv]);
     const x = lu * n, y = lv * n, ink = t.isOpen ? BLACK : FAINT;
-    g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = g.strokeStyle = ink; g.textBaseline = 'middle'; g.lineCap = 'round';
-    g.font = `bold ${Math.round(pen * 1.1)}px ${HAND}`; g.textAlign = 'center';
-    g.fillText(`${t.n}`, x, y);
-    g.lineWidth = pen * 0.11; g.beginPath(); g.ellipse(x + pen * 0.03, y + pen * 0.04, pen * 0.62, pen * 0.66, 0.2, 0.35, Math.PI * 2 + 0.15); g.stroke();
-    g.font = `bold ${Math.round(pen)}px ${HAND}`; g.textAlign = 'left';
-    // (Bold felt tip: the letters gone over once more.)
-    g.lineWidth = pen * 0.05; g.lineJoin = 'round';
-    lines.forEach((l, q) => { const ly = y - pen * 0.06 + q * pen * 0.95; g.fillText(l, x + pen * 0.82, ly); g.strokeText(l, x + pen * 0.82, ly); });
+    g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = g.strokeStyle = ink; g.lineCap = 'round';
+    // (The number lettered in the middle of its circle; the circle the felt tip's.)
+    const digits = `${t.n}`, dpx = pen * LETTERED.digitOfPen;
+    lettered(g, digits, x - lettered(g, digits, 0, 0, dpx, line, false) / 2, y, dpx, line);
+    g.lineWidth = line; g.beginPath(); g.ellipse(x + pen * 0.03, y + pen * 0.04, pen * 0.62, pen * 0.66, 0.2, 0.35, Math.PI * 2 + 0.15); g.stroke();
+    lines.forEach((l, q) => lettered(g, l, x + pen * NAME_AT, y + q * pen * 0.95, pen * LETTERED.ofPen, line));
     const sy = y + pen * 0.98 + (lines.length - 1) * pen * 0.95;
     t.stars.forEach((_, q) => {
-      const sx = x + pen * 0.95 + q * pen * 0.82;
-      g.lineWidth = pen * 0.08; starPath(g, sx, sy, pen * 0.33); g.stroke();
+      const sx = x + pen * (NAME_AT + 0.13) + q * pen * 0.82;
+      g.lineWidth = line; g.lineJoin = 'round'; starPath(g, sx, sy, pen * 0.33); g.stroke();
       markStar(s, sx, sy, pen * 0.33, k, q + 1);
     });
     if (!t.isOpen) {
-      const len = g.measureText(lines[0]!).width + pen * 1.4;
-      g.lineWidth = pen * 0.07; g.beginPath(); g.moveTo(x - pen * 0.6, y + pen * 0.45); g.lineTo(x - pen * 0.6 + len, y - pen * 0.35); g.stroke();
+      const len = widthOf([lines[0]!], pen) + pen * 0.58;
+      g.lineWidth = line; g.beginPath(); g.moveTo(x - pen * 0.6, y + pen * 0.45); g.lineTo(x - pen * 0.6 + len, y - pen * 0.35); g.stroke();
     }
     g.restore();
-  });
+  }
   const areaAt = (u: number, v: number) => {
     if (u < u0 || v < v0 || u >= u1 || v >= v1) return -1;
     const a = ids[Math.min(gh - 1, Math.floor(((v - v0) / (v1 - v0)) * gh)) * gw + Math.min(gw - 1, Math.floor(((u - u0) / (u1 - u0)) * gw))]!;
