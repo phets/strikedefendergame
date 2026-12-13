@@ -14,18 +14,20 @@
  *    colour lit warm);
  * 2. **a fireball** of baked flipbook cards (assets/fx, packed KTX2) with hot puffs inside it, white, then yellow,
  *    orange and dark red (given its colour back after AgX), rolling up into black-brown smoke;
- * 3. **sparks**, long radial streaks through it, **chunks** on high arcs with short trails, a **crown** of dark earth
- *    jets, clods and an earth cloud;
- * 4. **afterwards**: a tall column (the baked smoke sheet) leaning downwind with embers in it for some 20 s, fires
- *    flickering on the ground, the scorch glowing at first (and groundMarks.ts's mark after), a dust ring;
+ * 3. **dark billows** of smoke rolling up out of it within a second, a tan **dust skirt** along the ground, a few
+ *    dark **chunks** and the pale puffs where they land, clods (no sparks, streaks or embers: the owner, 2026-12-13,
+ *    "too much like fireworks", against his photos of real bomb impacts);
+ * 4. **afterwards**: a column (the baked smoke sheet) leaning downwind for some 14 s, a fire or two flickering on the
+ *    ground, the scorch glowing at first (and groundMarks.ts's mark after), a dust ring;
  * 5. **a wreck**: a vehicle knocked out pops again (a blast) and burns under a tall thin black column (smoke.ts's
  *    loose puffs) with fires at its foot;
  * 6. **the camera**: a shake by size and distance (`shake`) and a zoom punch (`punch`), none while paused.
  *
- * A gun's hits keep their own sprites here (a fountain, a spark burst, a small fireball, ricochets, a low dust plume).
+ * A gun's hits keep their own sprites here (a dirt fountain, a flash and a small fireball, a low dust plume; sparks only
+ * off a vehicle struck).
  * Levels (the picture's settings, lookView.ts): `full` everything; `lite` (the laptop's rungs: no glare, the plain chain)
  * the blasts' thinning layers at half their particles, no debris streaks, no embers or ground fires of a gun's or a
- * wreck's, half the smoke; `least` (the lowest rung) the blasts' core, fireball, sparks, crown and column only, a
+ * wreck's, half the smoke; `least` (the lowest rung) the blasts' core, fireball, billows, skirt and column only, a
  * gun's flash, core, halo and few layers, the dip and the camera. Everything pooled; the blasts' particles worked out
  * on the GPU (explosions/gpuFx.ts).
  *
@@ -181,8 +183,8 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
       upright(dirt, p.set(b.x, g, -b.y), GUN.wide, H * up * (1 - 0.3 * fall), r0, g0, b0, alpha * 0.95, camera);
       upright(dirt, p.set(b.x, g + H * up * 0.55 * (1 - 0.5 * fall), -b.y), GUN.wide * (1.6 + 0.8 * fall), H * 0.5, r1, g1, b1, alpha * 0.75, camera);
     }
-    // The spark burst: bright sparks thrown out of the hit for a quarter of a second (more off a vehicle).
-    const spk = b.isStruck ? GUN.sparks * 2 : GUN.sparks;
+    // The spark burst: a few bright sparks off a vehicle struck for a quarter of a second (none off the ground).
+    const spk = b.isStruck ? GUN.sparks : 0;
     if (age < 0.25) for (let k = 0; k < spk; k++) {
       const h1 = sineHash(b.seed * 3 + k, 9.1), h2 = sineHash(k, b.seed * 5), rr = (2 + 6 * h2) * (age / 0.25), az = h1 * 2 * Math.PI;
       sprite(glows, p.set(b.x + Math.cos(az) * rr, g + 1 + (3 + 5 * h1) * (age / 0.25), -(b.y + Math.sin(az) * rr)), 1.6, 2.6, 1.8, 0.7, 1 - age / 0.25, camera);
@@ -214,7 +216,8 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
     if (!b.isWreck && b.kind !== 'gun') {
       // The GPU explosion (explosions/blasts.ts): flash, white-hot core, fireball, sparks, chunks, the crown of earth, the
       // tall column with its embers, the ground fires, the scorch and the light on the ground.
-      // (A carpet's two dozen blasts a quarter of the sparks each, a bomb stick's half: all of them read as fireworks.)
+      // (A carpet's two dozen blasts a quarter of the busy layers' share each (billows, column, ground fires), a bomb
+      // stick's half: two dozen full ones stood as one black wall.)
       Object.assign(spot, { x: b.x, y: b.y, z: g, t: b.t, seed: b.seed, width: D * BLAST_SCALE, sparks: b.kind === 'carpet' ? 0.25 : b.kind === 'bomb' ? 0.5 : 1, wet: !!b.isWet, keepsColumn: !!b.keepsColumn, noFires: !!b.isPop });
       fx.add(spot, camera);
       // The dust ring the blast leaves on the ground, hanging.
@@ -223,8 +226,10 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
     }
     if (!b.isWreck) {
       // 1. The flash over everything, and its light on the ground and the walls round it.
-      if (age < S.flash) sprite(top, p.set(b.x, g + D * 0.35, -b.y).addScaledVector(toCamera, D), D * 3, 1.8, 1.6, 1.25, 1 - age / S.flash, camera);
-      if (age < LIGHT.s) flat(discs, b.x, b.y, D * LIGHT.reach, 1.7, 0.6, 0.12, 0.9 * (1 - age / LIGHT.s) ** 1.5);
+      // (A gun's smaller and fainter: thirty white-hot glows down a strafe.)
+      const isGun = b.kind === 'gun';
+      if (age < S.flash) sprite(top, p.set(b.x, g + D * 0.35, -b.y).addScaledVector(toCamera, D), D * (isGun ? 1.8 : 3), 1.8, 1.6, 1.25, (isGun ? 0.6 : 1) * (1 - age / S.flash), camera);
+      if (age < LIGHT.s) flat(discs, b.x, b.y, D * LIGHT.reach * (isGun ? 0.6 : 1), 1.7, 0.6, 0.12, (isGun ? 0.45 : 0.9) * (1 - age / LIGHT.s) ** 1.5);
       // 2. The fireball: its layers grow fast, roll up and darken; its hot core and its halo are light.
       const count = isLeast ? Math.min(3, S.layers) : S.layers;
       for (let j = 0; j < count; j++) {
@@ -240,7 +245,8 @@ export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: Blas
       }
       // The halo, two and a half times the ball, orange, fading as it cools.
       const fh = age / (S.life * HALO.life);
-      if (fh < 1) sprite(glows, p.set(b.x, g + D * S.climb * 0.45, -b.y).addScaledVector(toCamera, D * 0.8), D * HALO.size, 1.6, 0.55, 0.12, 0.55 * (1 - fh) ** 1.4, camera);
+      // (A gun's faint: thirty orange haloes down a strafe drew a glowing line.)
+      if (fh < 1) sprite(glows, p.set(b.x, g + D * S.climb * 0.45, -b.y).addScaledVector(toCamera, D * 0.8), D * HALO.size, 1.6, 0.55, 0.12, (b.kind === 'gun' ? 0.2 : 0.55) * (1 - fh) ** 1.4, camera);
       if (isLeast) return;
       // 3. The shockwave racing out, then its dust ring hanging.
       // (A carpet's rings fainter: two dozen overlapping drew a tangle.)

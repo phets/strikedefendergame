@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { BLAST_S, createBlasts, fireLight, type BlastSheets } from '../src/render/units/explosions/blasts';
-import { COLUMN, FIRES_S } from '../src/render/units/explosions/blastLayers';
+import { COLUMN } from '../src/render/units/explosions/blastLayers';
 import { glowOf, MAX_FX, createParticleLayer, type ParticleSpec } from '../src/render/units/explosions/gpuFx';
 import { vec3, vec4, float } from 'three/tsl';
 
@@ -18,14 +18,12 @@ const camera = () => { const c = new THREE.PerspectiveCamera(30, 16 / 9, 1, 5000
 describe('the blasts (the video game\'s explosion VFX)', () => {
   it('keeps a blast as long as its column lives', () => {
     expect(BLAST_S).toBeGreaterThanOrEqual(COLUMN.s + COLUMN.life);
-    expect(BLAST_S).toBeGreaterThan(FIRES_S);
   });
 
-  it('lights the ground brightest at once, then by the ground fires, then not at all', () => {
-    expect(fireLight(0, 0)).toBeGreaterThan(0.8);
-    expect(fireLight(5, 1)).toBeGreaterThan(0);
-    expect(fireLight(5, 1)).toBeLessThan(0.3);
-    expect(fireLight(FIRES_S + 1, 1)).toBe(0);
+  it('lights the ground brightest at once, then for under two seconds, then not at all', () => {
+    expect(fireLight(0)).toBeGreaterThan(0.8);
+    expect(fireLight(1)).toBeGreaterThan(0);
+    expect(fireLight(1.5)).toBe(0);
   });
 
   it('gives each layer only the blasts still in its life, and one unseen effect when none', () => {
@@ -47,10 +45,10 @@ describe('the blasts (the video game\'s explosion VFX)', () => {
   it('draws every blast added in a frame on every layer, and thins or hides layers by level', () => {
     const scene = new THREE.Scene(), fx = createBlasts(scene, () => 0, sheets()), cam = camera();
     fx.begin(1, cam, 768);
-    for (let k = 0; k < 3; k++) fx.add({ x: k * 100, y: 0, z: 0, t: 0.5, seed: 0.3, width: 70 }, cam);
+    for (let k = 0; k < 3; k++) fx.add({ x: k * 100, y: 0, z: 0, t: 0.8, seed: 0.3, width: 70 }, cam);
     fx.end();
     const particles = fx.meshes.filter(m => (m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry);
-    expect(particles.length).toBeGreaterThan(8);
+    expect(particles.length).toBeGreaterThan(6);
     for (const m of particles) expect((m.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(3);
     fx.setLevel('least');
     expect(particles.filter(m => m.visible).length).toBeLessThan(particles.length);

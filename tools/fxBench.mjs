@@ -6,10 +6,12 @@
  *   node tools/fxBench.mjs sheet <name> <out folder> [ref.png]  frames at FX_FRAMES s, a contact sheet, a side-by-side
  *   node tools/fxBench.mjs perf <name> <out folder> [n] [every] [seconds] [rung]   frame times with n effects at once
  *   node tools/fxBench.mjs compare <out.png> <refs folder> <label>=<sheet folder> ...   the references over rows of
- *                                                                 sheet frames (each folder's <name>-<age>s.png crops)
+ *                                                                 sheet frames (each folder's <name>-<age>s.png crops;
+ *                                                                 no references row when the folder holds none)
  *
  * <name> labels the files (the bench plays the game's own effect). 1366 × 768, the owner's laptop size; FX_DIST (m)
- * and FX_OFF (x,y m from the camera's spot) set the camera and the spot.
+ * and FX_OFF (x,y m from the camera's spot) set the camera and the spot; FX_KIND the strike (bench.ts STRIKES: heavy,
+ * bomb, light, gun); FX_RUNG the picture's rung for a sheet (0, the full look, by default). A picture written to a .jpg is a JPEG (the strips committed under docs/shots).
  *
  * @module
  */
@@ -39,7 +41,7 @@ async function benchPage(name, rung = 0) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { failed = true; console.error(`fxBench: page error: ${e}`); });
   page.on('console', m => { if (m.type() === 'error') console.error(`fxBench: ${m.text()}`); });
-  await page.goto(`${base}/look/game.html?mission=geisa-hold&fxbench=${name}&rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${base}/look/game.html?mission=geisa-hold&fxbench=${name}&fxkind=${process.env.FX_KIND ?? 'heavy'}&rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 20 && !!window.__fx, null, { timeout: 180000 });
   const spot = process.env.FX_SPOT;
   if (spot) { const [x, y] = spot.split(',').map(Number); await page.evaluate(([x, y]) => window.__fx.spot(x, y), [x, y]); }
@@ -65,7 +67,7 @@ async function compose(cells, cols, cellW, cellH, file, title) {
     ${cells.map(c => `<div><img src="data:image/png;base64,${readFileSync(c.file).toString('base64')}" style="width:${cellW}px;height:${cellH}px;object-fit:cover;display:block"><div style="padding:3px 0">${c.label}</div></div>`).join('')}
     </div></body>`;
   await page.setContent(html, { waitUntil: 'load' });
-  await page.screenshot({ path: file, fullPage: true });
+  await page.screenshot({ path: file, fullPage: true, ...(file.endsWith('.jpg') ? { type: 'jpeg', quality: 85 } : {}) });
   await page.close();
 }
 
@@ -79,7 +81,7 @@ try {
     for (const [k, v] of Object.entries(sheets)) { writeFileSync(join(out, `${k}.png`), Buffer.from(v.split(',')[1], 'base64')); console.log(`fxBench: ${join(out, `${k}.png`)}`); }
   } else if (cmd === 'sheet') {
     const name = a1, out = a2, ref = a3; mkdirSync(out, { recursive: true });
-    const page = await benchPage(name);
+    const page = await benchPage(name, Number(process.env.FX_RUNG ?? 0));
     const centre = await page.evaluate(() => { const s = window.__fx.state(); return window.__strike.screenOf(s.spot.x, s.spot.y); });
     const cx = Math.round(Math.min(W - CROP.w / 2, Math.max(CROP.w / 2, centre?.x ?? W / 2))), cy = Math.round(Math.min(H - CROP.h / 2, Math.max(CROP.h / 2, (centre?.y ?? H / 2) - 90)));
     const clip = { x: cx - CROP.w / 2, y: cy - CROP.h / 2, width: CROP.w, height: CROP.h };
@@ -140,11 +142,11 @@ try {
     };
     const html = `<body style="margin:0;background:#1b1a17;color:#eee;font:14px system-ui;padding:8px">
       <style>.row{display:flex;gap:6px;margin-bottom:6px;align-items:flex-start}.lab{width:150px;padding-top:80px;font-weight:600}.t{padding:2px 0 0;color:#bbb}</style>
-      <div class="row"><div class="lab">references</div>${refFiles.map(f => `<img src="${img(f)}" style="height:230px">`).join('')}</div>
+      ${refFiles.length ? `<div class="row"><div class="lab">references</div>${refFiles.map(f => `<img src="${img(f)}" style="height:230px">`).join('')}</div>` : ''}
       ${rows.map(rowHtml).join('')}</body>`;
     const page = await browser.newPage({ viewport: { width: 150 + 7 * (cellW + 6) + 24, height: 100 } });
     await page.setContent(html, { waitUntil: 'load' });
-    await page.screenshot({ path: out, fullPage: true });
+    await page.screenshot({ path: out, fullPage: true, ...(out.endsWith('.jpg') ? { type: 'jpeg', quality: 85 } : {}) });
     console.log(`fxBench: ${out}`);
   } else throw new Error('fxBench: bake | sheet | perf | compare');
 } finally { await browser.close(); await server.close(); }

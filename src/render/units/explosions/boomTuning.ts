@@ -18,7 +18,7 @@ export type BoomLevel = 'full' | 'lite' | 'least';
  * depth (0 to 1); the gap between two blasts of one strike, s; the column's puff size over the width and its rise, m/s
  * (0: none); the ground fires. */
 export const SIZE: Readonly<Record<Kind, { d: number; life: number; layers: number; climb: number; flash: number; debris: number; speed: number; shake: number; punch: number; dip: number; gap: number; column: number; rise: number; fires: number }>> = {
-  gun: { d: 7, life: 0.45, layers: 2, climb: 0.6, flash: 0.06, debris: 2, speed: 45, shake: 2.5, punch: 0, dip: 0.15, gap: 0.03, column: 0, rise: 0, fires: 0 },
+  gun: { d: 7, life: 0.45, layers: 1, climb: 0.6, flash: 0.06, debris: 0, speed: 45, shake: 2.5, punch: 0, dip: 0.15, gap: 0.03, column: 0, rise: 0, fires: 0 },
   missile: { d: 26, life: 1.1, layers: 5, climb: 1.8, flash: 0.1, debris: 10, speed: 32, shake: 4, punch: 0.4, dip: 0.7, gap: 0.1, column: 0.45, rise: 7, fires: 1 },
   light: { d: 32, life: 1.4, layers: 5, climb: 0.9, flash: 0.09, debris: 10, speed: 28, shake: 4, punch: 0.4, dip: 0.6, gap: 0.22, column: 0.8, rise: 5, fires: 2 },
   bomb: { d: 60, life: 2.3, layers: 8, climb: 1, flash: 0.1, debris: 16, speed: 36, shake: 8, punch: 0.8, dip: 1, gap: 0.12, column: 1, rise: 7.5, fires: 4 },
@@ -30,8 +30,10 @@ export const CARPET = { blasts: 24, m: 500, across: 80 } as const;
 /** The A-10's gun run (the lead, 2026-11-27: "the first thing every new player fires ... a signature moment"): the
  * fewest hits drawn and the least length of their line, m, their spread across it, m; a dirt fountain's height (m,
  * least and its spread), width, m, and life, s; its spark burst's sparks; the dust plume's puffs a hit and their life,
- * s; how near a vehicle stands to a hit to be struck by it, m; the camera's reach for the shake, m. */
-export const GUN = { hits: 30, m: 170, across: 4, high: 13, spread: 6, wide: 5, life: 1.6, sparks: 6, plume: 2, plumeS: 10, struck: 7, nearM: 500 } as const;
+ * s; how near a vehicle stands to a hit to be struck by it, m; the camera's reach for the shake, m. (Sparks only off a
+ * vehicle struck, and no ricochets: the owner, 2026-12-13, explosions "look too much like fireworks"; a 30 mm burst is
+ * dust and a flash.) */
+export const GUN = { hits: 30, m: 170, across: 4, high: 13, spread: 6, wide: 5, life: 1.6, sparks: 3, plume: 2, plumeS: 10, struck: 7, nearM: 500 } as const;
 /** The ground light's reach over the fireball's width and its life, s; the halo's size over the ball's and its life
  * over the ball's; the shockwave's reach over the width, its race out, s, and the dust ring's life, s. */
 export const LIGHT = { reach: 3, s: 0.5 } as const, HALO = { size: 2.5, life: 0.55 } as const, SHOCK = { reach: 2, s: 0.4, dust: 2.5 } as const;

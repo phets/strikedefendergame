@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { attribute, float, uniform, vec3 } from 'three/tsl';
+import { attribute, float, uniform, vec3, vec4 } from 'three/tsl';
 import * as layers from '../../src/render/units/explosions/blastLayers';
 import { isSinglePass, type ParticleSpec } from '../../src/render/units/explosions/gpuFx';
 
@@ -28,7 +28,7 @@ function givesTail(spec: ParticleSpec): boolean {
 
 describe('the effects drawn in one pass where it draws the same pixels', () => {
   it('finds the blasts\' layers', () => {
-    expect(specs.length).toBeGreaterThan(8);
+    expect(specs.length).toBeGreaterThan(6);
   });
 
   it('draws a layer of quads turned to the camera in one pass, and a layer of streaks in three\'s two', () => {
@@ -38,6 +38,9 @@ describe('the effects drawn in one pass where it draws the same pixels', () => {
       if (tail) streaks++;
       expect({ name, single: isSinglePass(spec) }).toEqual({ name, single: !tail });
     }
-    expect(streaks).toBeGreaterThan(0);
+    // (The blasts have no streaks since the owner's review of 2026-12-13; a stand-in streak keeps the rule pinned.)
+    const streak: ParticleSpec = { streaks: true, count: 1, lifeS: 1, vertex: ({ origin }) => ({ at: origin, tail: origin, size: float(1), life: float(0), data: vec4(0) }), fragment: () => ({ rgb: vec3(0), a: float(0) }) };
+    expect({ tail: givesTail(streak), single: isSinglePass(streak) }).toEqual({ tail: true, single: false });
+    expect(streaks).toBe(0);
   });
 });
