@@ -25,6 +25,7 @@ import type { HeightFn } from '../../types';
 import type { PatchStep } from '../lookScene';
 import type { PatchUrls } from './patchData';
 import type { Village } from './villagePart';
+import type { Deck } from '../../bridges/bridgeKit';
 
 /** The area's 30 m grid, decoded. */
 type Grid = AreaFile['grid'] & { heights: Float32Array; classes: Uint8Array };
@@ -75,6 +76,8 @@ export interface WorldState {
   village: Village;
   /** The near ground (grass and stalks round the camera). */
   near?: NearGround;
+  /** The road bridges' driving surfaces over the rivers (riverPart.ts), for the vehicles to ride. */
+  decks?: Deck[];
   /** Each house mesh's material and its plain twin (houseMaterial.ts), for the picture settings. */
   readonly houseMats: { mesh: THREE.Mesh; full: THREE.Material; plain: THREE.Material }[];
 }

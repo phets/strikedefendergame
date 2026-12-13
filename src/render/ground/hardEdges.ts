@@ -55,11 +55,26 @@ const segs = uniformArray(Array.from({ length: 2 * SEGS }, (_, k) => (k % 2 ? ne
 /** The box round every stretch, (x0, y0, x1, y1): outside it, nothing is looked at. */
 const paintBox = uniform(new THREE.Vector4(1e7, 1e7, -1e7, -1e7));
 
+/** The world's own changes to the road paint by layer (the river's road bridges, the crossings' bridges:
+ * src/render/bridges), kept under the battle's. */
+const worldPaint = new Map<string, { cut: readonly RoadSeg[]; add: readonly RoadSeg[] }>();
+/** The battle's last changes (its bridges' and crossings'), laid again over a change of the world's. */
+let battlePaint: { cut: readonly RoadSeg[]; add: readonly RoadSeg[] } = { cut: [], add: [] };
+
+/** Layer `layer` of the world's own changes to the road paint (`cut` under a bridge's deck, `add` a crossing's
+ * approaches), kept whatever the battle's are. */
+export function paintWorldRoad(layer: string, cut: readonly RoadSeg[] = [], add: readonly RoadSeg[] = []): void {
+  worldPaint.set(layer, { cut, add });
+  paintRoad(battlePaint.cut, battlePaint.add);
+}
+
 /** The road paint changed: `cut`, the stretches whose baked paint is left out (a bridge's deck drawn over it, or a road
  * the bake drew on another line); `add`, stretches painted as a road (that road on its right line). None: the baked
  * paint as it is. */
 export function paintRoad(cut: readonly RoadSeg[] = [], add: readonly RoadSeg[] = []): void {
-  const box = paintBox.value.set(1e7, 1e7, -1e7, -1e7), all = [...cut.map(q => [q, 0] as const), ...add.map(q => [q, 1] as const)];
+  battlePaint = { cut, add };
+  const box = paintBox.value.set(1e7, 1e7, -1e7, -1e7), world = [...worldPaint.values()];
+  const all = [...[...world.flatMap(w => w.cut), ...cut].map(q => [q, 0] as const), ...[...world.flatMap(w => w.add), ...add].map(q => [q, 1] as const)];
   if (all.length > SEGS) console.warn(`roads: ${all.length} stretches changed, past ${SEGS}`);
   for (let k = 0; k < SEGS; k++) {
     const e = (segs.array as THREE.Vector4[])[2 * k]!, w = (segs.array as THREE.Vector4[])[2 * k + 1]!, it = all[k];

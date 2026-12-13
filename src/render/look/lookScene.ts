@@ -48,6 +48,8 @@ import { woodsPart } from './world/woodsPart';
 import { farPart } from './world/farPart';
 import { villagePart } from './world/villagePart';
 import { nearPart, tanksPart, tracksPart } from './world/minorParts';
+import { riverPart } from './world/riverPart';
+import { deckHeight } from '../bridges/bridgeKit';
 import type { PatchBox } from '../../area/patchBox';
 
 /** Geisa's middle in the area's frame, m (50.7155 N, 9.9524 E): its patch's middle (the look pages' views are set
@@ -63,7 +65,7 @@ const playBox = (mid: { x: number; y: number }): Box => ({ x0: mid.x - 8000, y0:
 
 /** The world's parts, in the order they are built (each where the step asks for it): a new kind of world part is its
  * own file and one entry here. */
-const WORLD_PARTS: readonly WorldPart[] = [woodsPart, farPart, villagePart, tanksPart, tracksPart, nearPart];
+const WORLD_PARTS: readonly WorldPart[] = [woodsPart, farPart, villagePart, riverPart, tanksPart, tracksPart, nearPart];
 
 /** What a scene draws over the patch's ground (the look pages' steps ask for a few, the game's view for most). */
 export interface PatchStep {
@@ -111,6 +113,8 @@ interface LookScene {
    * pairs, m) and its height over its base, m; null when the patch's buildings are not loaded or it has none. */
   footprint?(k: number): { ring: Float32Array; height: number } | null;
   surfaceAt(x: number, y: number): number;
+  /** The driving surface of the world's own bridges at (x, y) (riverPart.ts), or null off them. */
+  deckAt(x: number, y: number): number | null;
   /** The drawn roof's highest point (three's y, m) of the house at (x, y), or null off the houses (or with none drawn). */
   roofTopAt(x: number, y: number): number | null;
   /** Draws a frame (the trees' bands and the near ground follow the camera first). */
@@ -327,6 +331,7 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
     setGround: (drawn, plainHouses) => plain.setGround(drawn, plainHouses),
     prepareBake: () => plain.prepareBake(),
     prepareFor, groundAt, surfaceAt: bilinear,
+    deckAt: (x, y) => (world.decks?.length ? deckHeight(world.decks, x, y) : null),
     roofTopAt: (x, y) => village.roofTopAt(x, y),
     render: draw.render,
     renderAsIs: () => drawn.render(),
