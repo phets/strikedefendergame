@@ -37,6 +37,32 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-13): the upgrade sheets' drawings, the HOG first (tools/art/upgradeArt)
+
+The owner, 2026-12-13, on the art director's HOG round 9: "Build if it's good", "Yes, all units". The lead's notes:
+art-direction/briefing-upgrades/round9/ (the approved look, notes.md) and build-shots-upgrades/ (this build's shots).
+
+- **The tool** (`tools/art/upgradeArt/`, README there): offline Python (numpy, Pillow) and headless Blender 5.2, never at
+  run time. `python tools/art/upgradeArt/build.py hog` renders a unit's passes from its own glb (`blend.py`: tone and
+  Freestyle edges), draws each node by hand (`draw.py`, `pen.py`), copies it onto film (`film_copy.py`, the 1985
+  transfer, its grain held at the mock-up's size) and writes `assets/ui/upgrades/<node>.webp` (base: `<unit>-base.webp`),
+  1200 x 700, lossless, one toner colour with the darkness in alpha (multiply it on the film), plus `upgrades.json`
+  (each typed label's place: the sheet types 150 M / 250 M itself, never in the picture). Set `HEAVY_LOCK` to MERGE's
+  heavyLock.mjs so Blender queues. A unit is a recipe, `units/<unit>.py` (GLB, PASSES, NODES, compose).
+- **The HOG** (six drawings, 272 KB together): the base; +1 RUN (a ghost second HOG); path B's +1 RUN (the second in
+  plain pen, a ghost third); QUICK REARM (the three HOGs, a ghosted loading cart at the lower edge); LONG RUN (the lane
+  dark to 150 m, then three hollow pointed chevrons in a heavy long-dashed pen, ticks with 150 M and 250 M under the
+  lane's near side, clear of every stroke); ROCKETS (its real effect, trees.json `weapon.pattern.width` 12 > 24: the
+  250 m lane dark, each chevron's arms carried on outward as far again, hollow and dashed).
+- **Traps:** a far chevron's outline reads as a ladder (its arms stand nearly upright on the picture): the LONG RUN
+  ghosts take the near chevrons' slanted shape at the last dark one's height. Erase label boxes before drawing ghosts,
+  or the erase cuts them. The Write tool's hook keeps a session in its own worktree: this branch was checked out in the
+  session's worktree, not a new one.
+- **Not done:** main has **no upgrade sheet on the wall** (the tree went with the chapter table; "Upgrades are off",
+  2026-12-11), so the drawings are built and committed but nothing in the game shows them yet; the shots lay them on
+  the art director's mock-up sheet. The other units (LIGHT, HEAVY, VIPER, PIG, BUFF, WEASEL, COBRA) wait for the art
+  director's check of the HOG.
+
 ## Current state (2026-12-13): the result sheet painted at the battle's end; smoke:owner's early gate measures
 
 The lead's follow-up to the ESC menu: after it, most battles dropped one frame of 20-30 ms about 6.5-10 s into play.
