@@ -25,7 +25,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, cameraPosition, clamp, cos, dot, float, fwidth, ivec2, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, cameraPosition, clamp, cos, dot, float, fwidth, ivec2, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, texture, textureLoad, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { SLIDE_ABERRATION } from '../table/projector';
 import { ASPECT, capOf, FIGURE, hitAt, mmV, scaleBox, SLIDE_CHANGE, slideChangeAt, UNDER_MM, widthOf, type Box, type Slide } from './boardLayout';
 import { glassDust, HOVER_PEN, isFaceReady, newBoardSlide, paintBoardSlide, SHEET, SLIDE_SIZE, warmSteps } from './boardArt';
@@ -160,8 +160,9 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   const yearOnU = uniform(0), fillU = uniform(0), traceU = uniform(0);
   /** The projector's light at a board point (x, y m from the board's middle, where it stands still: the board's slide
    * added; x the keystone undone): its pool's cut corners and soft edge, one even colour with a gentle falloff (the
-   * owner, 2026-12-13, one even light, no dots), the glass's dust found in it rather than seen; the room's dim light
-   * round it. */
+   * owner, 2026-12-13, one even light, no dots); the room's dim light round it. (The glass's dust is a pane of its own
+   * over the face, `dustMesh`: sampled in this shader, it made the face's pipeline, built in the battle's start-up
+   * frames, slower to compile; their worst frame came about 25 ms later than main's.) */
   const dustNode = texture(clearGlass);
   const lightAt = (x: THREE.Node<'float'>, y: THREE.Node<'float'>) => {
     const lu = x.div(LIGHT.hx), lv = y.div(LIGHT.hy), ax = abs(lu), ay = abs(lv);
@@ -169,8 +170,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     const inside = float(1).sub(smoothstep(1 - LIGHT.soft, 1.0, edge));
     const r = length(vec2(lu, lv.mul(0.92)));
     const fall = mix(float(1), float(1 - LIGHT.fall), smoothstep(0, 1.15, r).pow(1.3));
-    const dust = float(1).sub(float(1).sub(dustNode.sample(vec2(lu.mul(0.5).add(0.5), float(0.5).sub(lv.mul(0.5)))).r).mul(DUST_GAIN));
-    const pool = vec3(...LIGHT.tint).mul(fall).mul(dust);
+    const pool = vec3(...LIGHT.tint).mul(fall);
     return pool.mul(inside).add(vec3(LIGHT.room, LIGHT.room * 0.99, LIGHT.room * 0.96).mul(float(1).sub(inside)));
   };
   /** A part's colour `albedo` lit: the projector in front of the board (`lampU`) and its picture at the point, a little
@@ -253,6 +253,17 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   const meshes = [new THREE.Mesh(wall, wallMat), new THREE.Mesh(under, shadow), faceMesh, new THREE.Mesh(housing, darkMat), new THREE.Mesh(batten, darkMat), new THREE.Mesh(ring, darkMat), new THREE.Mesh(cord, darkMat)];
   meshes.forEach((m, k) => { m.renderOrder = ORDER - 0.1 + k * 0.02; m.frustumCulled = false; (k < 2 ? group : screen).add(m); });
   group.add(screen);
+  // The glass's dust: a pane the light pool's size laid over the face, multiplying it (the overlay's colour only, its
+  // alpha kept), the dust found in the light rather than seen; drawn from the screen's first coming down (its pipeline
+  // built then, not in the battle's start-up frames).
+  const dustMat = new THREE.MeshBasicNodeMaterial({
+    transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  });
+  dustMat.colorNode = vec3(float(1).sub(float(1).sub(dustNode.sample(vec2(uv().x, float(1).sub(uv().y))).r).mul(DUST_GAIN)));
+  const dustMesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * LIGHT.hx, 2 * LIGHT.hy).translate(0, H / 2, 0.001), dustMat);
+  dustMesh.renderOrder = ORDER - 0.1 + 2 * 0.02 + 0.01; dustMesh.frustumCulled = false; dustMesh.visible = false;
+  screen.add(dustMesh);
   // The dust in the projector's beam: a few motes in its cone between the lens and the screen, over the face.
   const motes = createBeamMotes({ hx: LIGHT.hx, hy: LIGHT.hy, floorY: -H / 2 - WALL.foot });
   motes.mesh.renderOrder = ORDER + 0.2;
@@ -488,7 +499,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
         st.warmFrames--;
         group.visible = st.warmFrames > 0;
         // (Not the beam's motes: their pipeline is built at the first ESC, not in the battle's start-up frames.)
-        motes.mesh.visible = false;
+        motes.mesh.visible = false; dustMesh.visible = false;
         group.position.set(40, 0, -3); group.rotation.set(0, 0, 0); group.scale.setScalar(1);
         return;
       }
@@ -528,7 +539,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
         dustTex.flipY = false; dustTex.generateMipmaps = false; dustTex.minFilter = THREE.LinearFilter; dustTex.magFilter = THREE.LinearFilter;
         dustNode.value = dustTex;
       }
-      motes.mesh.visible = true;
+      motes.mesh.visible = true; dustMesh.visible = true;
       motes.place(group, cam, innerHeight, st.clockS);
       // The presses taken over the whole view while the wall is up (none reaches the map behind it), its hooks placed.
       catcher.style.display = st.shown >= 1 ? '' : 'none';
@@ -539,7 +550,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       group.removeFromParent();
       for (const m of meshes) m.geometry.dispose();
       for (const m of [faceMat, shadow, wallMat, darkMat]) m.dispose();
-      tex.dispose(); yearTex.dispose(); clearGlass.dispose(); dustTex?.dispose(); motes.dispose();
+      tex.dispose(); yearTex.dispose(); clearGlass.dispose(); dustTex?.dispose(); motes.dispose(); dustMesh.geometry.dispose(); dustMat.dispose();
       catcher.remove();
     },
   };
