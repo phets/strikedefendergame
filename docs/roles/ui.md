@@ -50,10 +50,11 @@ art-direction/briefing-upgrades/round9/ (the approved look, notes.md) and build-
   (each typed label's place: the sheet types 150 M / 250 M itself, never in the picture). Set `HEAVY_LOCK` to MERGE's
   heavyLock.mjs so Blender queues. A unit is a recipe, `units/<unit>.py` (GLB, PASSES, NODES, compose).
 - **The HOG** (six drawings, 272 KB together): the base; +1 RUN (a ghost second HOG); path B's +1 RUN (the second in
-  plain pen, a ghost third); QUICK REARM (the three HOGs, a ghosted loading cart at the lower edge); LONG RUN (the lane
+  plain pen, a ghost third); QUICK REARM (path B's state, three HOGs, nothing ghosted: the readouts carry it; a ghosted cart was unreadable); LONG RUN (the lane
   dark to 150 m, then three hollow pointed chevrons in a heavy long-dashed pen, ticks with 150 M and 250 M under the
   lane's near side, clear of every stroke); ROCKETS (its real effect, trees.json `weapon.pattern.width` 12 > 24: the
-  250 m lane dark, each chevron's arms carried on outward as far again, hollow and dashed).
+  250 m lane dark, the wider lane's two outer edges as long dashed lines, two ghosted rocket streaks from the wing
+  pylons toward them; arms carried outward and enclosing twice-wide chevrons both crowded into a fishbone).
 - **Traps:** a far chevron's outline reads as a ladder (its arms stand nearly upright on the picture): the LONG RUN
   ghosts take the near chevrons' slanted shape at the last dark one's height. Erase label boxes before drawing ghosts,
   or the erase cuts them. The Write tool's hook keeps a session in its own worktree: this branch was checked out in the

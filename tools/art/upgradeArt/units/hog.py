@@ -4,10 +4,11 @@ Dark = what the player has, ghost (hollow, dashed) = what the node adds. The tre
   hog                 the base: 1 run, the 150 m lane (balance.json: pattern length 150, width 12)
   hog-second-run      +1 RUN (standard): a ghost second HOG following
   hog-third-run       path B's +1 RUN: the second HOG in plain pen, a ghost third
-  hog-quick-rearm     path B's QUICK REARM (80 s > 69 s): the three HOGs; a ground crew's loading cart ghosted at the edge
+  hog-quick-rearm     path B's QUICK REARM (80 s > 69 s): the three HOGs, nothing ghosted (the readouts carry it)
   hog-long-run        path A's LONG RUN (150 m > 250 m): the lane carried on to 250 m as hollow chevrons, ticked
-  hog-rockets         path A's ROCKETS (pattern width 12 m > 24 m): the 250 m lane dark, each chevron's arms carried
-                      on outward as far again, hollow
+  hog-rockets         path A's ROCKETS (pattern width 12 m > 24 m): the 250 m lane dark; the wider lane's two outer edges
+                      as long dashed lines (twice the width; footprint chevrons crowded); two ghosted rocket streaks
+                      from the wing pylons toward those flanks
 """
 import math
 import numpy as np
@@ -126,13 +127,22 @@ def finish(A):
     A.plane_tone_light(); A.plane()
 
 
+def rockets(A, dark):
+    """two ghosted rocket streaks from the near and far wing pylons down to the lane's outer flanks"""
+    P = A.P; R = HP.plane_rot(P); t = P['at']
+    near, far = A.wide_edges(dark)
+    k = len(dark) // 2
+    for side, flank in ((1, near[k]), (-1, far[k])):
+        py = [t[i] + R[i][0] * 4.6 * side + R[i][1] * 0.8 - R[i][2] * 0.6 for i in range(3)]
+        p0 = np.array(HP.project(P['cam'], P['lens'], [py])[0][:2])
+        A.streak(p0 + (flank - p0) * 0.12, p0 + (flank - p0) * 0.55)
+
+
 def compose(node, passes, seed=9):
     """the drawing of one node: (draw.Art, typed labels {text: [x, y] drawing px, the label's top centre})"""
     A = D.Art(PASSES['hog'], passes['hog'], seed); A.cleared = []
     long_lane = node in ('hog-long-run', 'hog-rockets')
     T, dark, on, labels = scene(A, long_lane)
-    ext = A.widen_ext(dark + on) if node == 'hog-rockets' else []
-    if ext: A._hollow(ext)                                  # the added arms' ground cleared first: hollow
     A.solid(dark)
     if node == 'hog-long-run':
         j150 = (dark[-1][0] + on[0][0]) / 2                 # the join, on the near edge
@@ -141,17 +151,17 @@ def compose(node, passes, seed=9):
         A.ghost_chevrons(on, w=3.8)
     elif node == 'hog-rockets':
         A.solid(on, seed=3100)
-        A.widen_ghost(ext)
+        A.edge_ghosts(A.wide_edges(dark + on))
     target(A, T, long_lane)
     clear_labels(A)
     if node == 'hog-second-run':
         A.follower(passes['hog@2'], dashed=True)
     elif node == 'hog-third-run':
         A.follower(passes['hog@2'], dashed=False); A.follower(passes['hog@3'], dashed=True)
-    elif node == 'hog-quick-rearm':
+    elif node == 'hog-quick-rearm':           # the change is in the readouts: path B's state, nothing ghosted
         A.follower(passes['hog@2'], dashed=False); A.follower(passes['hog@3'], dashed=False)
-        A.cart((50.0, -24.0, float(A.terrain(50.0, -24.0))), yaw=20, s=9.0)
     finish(A)
+    if node == 'hog-rockets': rockets(A, dark)
     return A, labels
 
 

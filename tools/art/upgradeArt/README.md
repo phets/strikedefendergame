@@ -26,7 +26,7 @@ python tools/art/upgradeArt/build.py hog [--render] [--only hog-long-run] [--cac
    paint's luminance, coverage) and `strokes.jsonl` (Freestyle's visible edges as polylines).
 2. **The drawing** (`draw.py`, with `pen.py`): the edges redrawn by a hand's pen, light and paint as pencil hatching,
    ground strokes in ink weight, the lane's chevrons, the target, smoke and debris. Ghosts: `ghost_chevrons`,
-   `widen_ghost`, `follower(dashed=True)`, `cart`.
+   `wide_edges` with `edge_ghosts`, `streak`, `follower(dashed=True)`.
 3. **The copy** (`film_copy.py`): a 1985 thermal or plain-paper transfer. Pencil greys drop out, dense hatching fills,
    thin lines break a little and the density wanders. Its grain is held at the mock-up's size.
 4. **The asset:** 1200 × 700, lossless WebP. RGB is one toner colour and alpha is the darkness, so the sheet multiplies

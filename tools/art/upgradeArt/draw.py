@@ -384,20 +384,22 @@ class Art:
         self._hollow(qs)
         for q in qs: self.pointed_dashes(q[0::8], closed=True, w=w)
 
-    def widen_ext(self, qs):
-        """the lane widened: each chevron's two arms carried on outward as far again (screen quads, from the dark
-        chevron's end side outward)"""
-        ext = []
+    def wide_edges(self, qs, wide=2.0):
+        """the lane widened: its two outer edges at `wide` times the dark lane's width, through the chevrons' back
+        corners carried outward about the lane's middle line (screen px): (near edge, far edge)"""
+        near, far = [], []
         for q in qs:
-            V = q[0::8]
-            ext.append([V[0], V[0] + (V[0] - V[1]), V[5] + (V[5] - V[4]), V[5]])
-            ext.append([V[2], V[2] + (V[2] - V[1]), V[3] + (V[3] - V[4]), V[3]])
-        return [np.array(e) for e in ext]
+            V = q[0::8]; m = (V[0] + V[2]) / 2
+            near.append(m + (V[0] - m) * wide); far.append(m + (V[2] - m) * wide)
+        return np.array(near), np.array(far)
 
-    def widen_ghost(self, ext, w=3.0):
-        """the added arms' outlines in the dashed pen (call after the dark chevrons; clear their ground first with
-        _hollow(ext)); the side each shares with its dark chevron is the dark one's own end"""
-        for e in ext: self.pointed_dashes(e, closed=False, w=w)
+    def edge_ghosts(self, edges, w=4.2):
+        """the wider lane's outer edges in the heavy pen, long dashes"""
+        for e in edges: self.dashed(PN.smooth(PN.resample(e, 3.0), 3), on=22, off=10, w=w, val=250)
+
+    def streak(self, p0, p1, w=3.0):
+        """a ghosted rocket's streak: a short run of dashes from the pylon toward where it lands"""
+        self.dashed(np.array([p0, p1]), on=10, off=7, w=w, val=240)
 
     def follower(self, passes, dashed=True):
         """a following aircraft from its own passes: its outline only, knocked out of the ground behind it; dashed
@@ -412,33 +414,6 @@ class Art:
                 if dashed: self.dashed(q, on=8, off=5, w=2.6 if tag == 'sil' else 1.8, val=245)
                 else: self.ink.stroke(q, w=2.4 if tag == 'sil' else 1.3, val=245 if tag == 'sil' else 215, jit=0.8, wl=100,
                                       over=min(6, 0.2 * PN.length(q)), taper=0.4, press=0.3)
-
-    def cart(self, at, yaw=0.0, s=3.0, w=2.4):
-        """a ground crew's loading cart, ghosted: a low bed on four wheels with a drum of rounds lying on it, dashed"""
-        x, y, z = at
-        ca, sa = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-        def P(dx, dy, dz): return (x + (dx * ca - dy * sa) * s, y + (dx * sa + dy * ca) * s, z + dz * s)
-        lx, ly, h0, h1 = 1.0, 1.9, 0.35, 0.6           # the bed, half sizes and its height (m before s)
-        bed = [P(sx_ * lx, sy_ * ly, hz) for hz in (h0, h1) for sx_, sy_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-        q = self.gproj(bed)[:, :2]
-        hull = [q[i] for i in (0, 1, 2, 6, 7, 4)]
-        polys = [np.array(hull)]
-        # the drum lying along the bed: two end rings and its two sides
-        r = 0.55; rings = []
-        for dy in (-1.5, 1.5):
-            rings.append(self.gproj([P(r * math.cos(t), dy, h1 + r + r * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 25)])[:, :2])
-        polys += rings
-        self._hollow(polys)
-        for e in ((0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)):
-            self.dashed(np.array([q[e[0]], q[e[1]]]), on=7, off=4, w=w, val=240)
-        for rg in rings: self.dashed(rg, on=7, off=4, w=w, val=240)
-        tops = [self.gproj([P(0, dy, h1 + 2 * r)])[0][:2] for dy in (-1.5, 1.5)]
-        bots = [self.gproj([P(0, dy, h1)])[0][:2] for dy in (-1.5, 1.5)]
-        self.dashed(np.array(tops), on=7, off=4, w=w, val=240); self.dashed(np.array(bots), on=7, off=4, w=w, val=240)
-        for wx, wy in ((-1, -1.3), (1, -1.3), (1, 1.3), (-1, 1.3)):
-            c = self.gproj([P(wx * (lx + 0.05), wy, 0.25)])[0]
-            rr = 0.25 * s * (self.P['gcam']['lens'] / 36.0 * W) / c[2]
-            self.dashed(np.array([(c[0] + rr * math.cos(t), c[1] + rr * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 13)]), on=5, off=3, w=w * 0.8, val=240)
 
     def plane_tone_light(self, a_paint=62, a_sh=28, a_deep=-38):
         """round 7's pencil, lighter: the top lit, only the dark paint and the real shadow hatched (so a copy keeps air)"""
