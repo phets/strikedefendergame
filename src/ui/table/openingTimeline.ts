@@ -36,8 +36,8 @@ export const BEATS = {
 /** The title frame: the case settled, the year's slide on, static from here until the loading is done. */
 export const TITLE_AT = BEATS.yearIn[1];
 
-/** How long the pen takes to trace 1985's outline through the stencil once its slide lies on, s (the digits one after
- * another): life on the still frame while the loading's first share is still to come. */
+/** How long the title's typed line takes at least to be typed out once its slide lies on, s (the loading's share is
+ * held to it: `trace`): life on the still frame while the loading's first share is still to come. */
 export const TRACE_S = 1.6;
 
 /** The opening's state at a time: the logo slide's and the year slide's push (0 off to the right, 1 on its place),
@@ -133,9 +133,9 @@ export const wallSlideOf = (t: number, s: OpeningState): 'logo' | 'title' => (t 
 /** The opening's end state: everything as the chooser has it. */
 export const OPENED: OpeningState = { ...openingAt({ t: 100, share: 1, doneAt: 0, skippedAt: null }), isTitle: false };
 
-/** The year's fill order of a point of digit `k` (of 4) at `y` down its height (0 top, 1 foot): the fill shown covers
- * it when the fill is past this. */
-export const fillOrderOf = (k: number, y: number): number => (k + clamp01(y)) / 4;
+/** The fill order of character `k` of the title's typed line of `n` (the owner, 2026-12-13: "Yes, typed out"): shown
+ * once the fill is past it; none at the loading's start, the last at its whole. */
+export const typedOrderOf = (k: number, n: number): number => (k + 1) / Math.max(1, n);
 
 /** A map's switch from the wall's menu (the owner, 2026-12-12: "Map choice will be controlled from a menu on the wall";
  * it replaces the case closing to switch): the menu up on the wall's screen, a chapter chosen; the mission slide

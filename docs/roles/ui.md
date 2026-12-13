@@ -37,6 +37,44 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-13): two sizes on every wall sheet, lettered and typed; underlines, not rings
+
+The owner, 2026-12-13: "Throughout all the menus, briefing, debriefings, upgrade screens that happen on the projection
+on the wall, I want Only two font sizes"; his picks "Leroy plus typed" (Routed Gothic for the lettering) and "The
+handdrawn circles as selections clash with the neatness of the slide. Try underlining the selection instead." The art
+director's research and mock-ups: the lead's notes, art-direction/two-sizes/ (findings.md, mockups/).
+
+- **Two hands, no third** (boardLayout.ts `HANDS`; an item has a `hand`, no `size` any more): **lettered**, Leroy
+  Lettering (Routed Gothic subset and renamed, OFL: src/ui/fonts/leroy-lettering.woff, its licence beside it, NOTICES.md),
+  capitals 8.9 mm on the A4 sheet, letters 1.22 mm apart and 4 mm more between words; **typed**, Special Elite at 4.2 mm
+  capitals on a 4.4 mm pitch, each character in the middle of its cell, the slashed zero. Lettered: one title a sheet
+  (PAUSE, GRAPHICS, the mission's name), the result's WON/LOST, the choices pressed (MAP, AGAIN, GO ON, NEXT, the
+  map menu's chapters). Typed: everything else. Nothing shrinks to fit: lay it out again.
+- **Laid out in the sheet's millimetres** like the mock-ups (`uOfMm`, `vOfMm`, `mmV`; the A4 constants moved to
+  boardLayout.ts `A4`, boardArt.ts `SHEET` reads them): margins 24 and 273 mm, the head line typed at 22 mm ("POINT
+  ALPHA", "SHEET P/G/M" or the time), the title lettered at 44 mm, typed lines 9 mm apart. The lettered widths come from
+  the face's own advances (`LETTERED_ADVANCE`, `lettersAt`), so the layout's widths, the painter's and the hit boxes agree.
+- **One black pen** (the lead, 2026-12-13): every mark on the sheets is the black felt tip at one width (`Ink` is
+  `'black'` only): WON and LOST are told by the word, the ticks, the cross and the scale's tick are black.
+- **Selection:** a chosen word is underlined (one ruled felt-tip line, square-ended, `paintRuled`); the hovered one gets
+  the same black line as a light pass (`HOVER_PEN.density` 0.6: it reads about 45 % as dark as the chosen line once lit) from the board's shader (`hoverLine`, laid left to
+  right in 0.14 s), a scale's under its figure. The blue hatching and the rings are gone. Rules and graduations are ruled straight, square-ended. The pause's
+  mute is now OFF and ON (`mute-off`, `mute-on`), the set one underlined.
+- **The opening's sheets** (the owner's picks of 2026-12-13, the lead's notes art-direction/intro-redraw/):
+  FEZ GAMES "A, outlined fez" (`logoSlide`: the fez B outlined in felt tip, boardArt.ts `fezOutline`, a hat over FEZ,
+  GAMES under it, lettered); POINT ALPHA 1985 "A, briefing head" (`titleSlide`: EXERCISE ONLY / DTG 140430Z JUN 85
+  typed, the title and 1985 lettered, OBSERVATION POST ALPHA - RASDORF - GEISA typed under them). The loading "Yes,
+  typed out": that line is the board's year layer, coded character by character (openingTimeline.ts `typedOrderOf`,
+  wallSlides.ts); 1985 is whole from the start. The red stencil logo, the stencil year, fezLogo.ts and the stencil face
+  (its file and licence) are gone; the olive splash (index.html, look/game.html) letters POINT ALPHA 1985 in Leroy
+  Lettering too. Grep index.html and look/*.html when a font goes: smoke:owner loads them.
+- **The result's blur in the shots** was the shot tool's: whiteboardShots dragged the resolution lever down and left it
+  there, so the result (shot later) drew at a lower resolution. It now drags it back to 1.00 first. The board is drawn
+  in the picture, so a player's lowered resolution softens it too.
+- **Faces:** `slideFaceIn({ typed, lettered })` waits for both; the room awaits them before painting the title.
+- **Traps:** the typed size is small on the laptop's screen (about 8 px capitals at 1366x768 on the battle's board): the
+  ink must stay crisp (no felt pass on type). Shot tools' drag points are in sheet mm now (whiteboardShots.mjs `uOf`).
+
 ## Current state (2026-12-13): FEZ GAMES on the wall again; clear slides, one even light
 
 The owner, 2026-12-13: "The FEZ logo never shows during the intro"; on the title slide "The bottom right corner border
@@ -418,8 +456,8 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
   overlapping strokes; a full fill is a dense coat with faint strokes over it (felt tip on acetate is nearly opaque).
   The inks are linear light let through (black 3, red 124): an sRGB-looking value is far too pale once lit. The
   mission writing is bold at 0.06 of the slide, the number circled, a two-word name on two lines where one would
-  leave the map; the borders a 2.4-cell tip, the hover's ink 1.6 tips wide, read 18 texels round the hovered area. 1985 and POINT ALPHA in the full Saira Stencil One (`src/ui/fonts/saira-stencil.woff2`, OFL;
-  load it before painting, `stencilFaceIn`, or the fallback face is drawn).
+  leave the map; the borders a 2.4-cell tip, the hover's ink 1.6 tips wide, read 18 texels round the hovered area. (1985 and POINT ALPHA are the wall's title sheet now, lettered in Leroy
+  Lettering, 2026-12-13; load the sheets' faces before painting, boardArt.ts `slideFaceIn`, or a fallback face is drawn.)
 - **The case** (`zarges.ts`: 3D Models' `packed/props/zarges.glb`, scaled evenly ×3.575 to the map (`ZARGES.scale`),
   its lid open flat at rotation.x −PI, its latches +1.9; the stand-in built in code where the file is missing, behind
   the same `ZargesCase` interface; `zargesLayout.ts`, pure; the map's cut made the lid's shape, `cutRound`'s
@@ -480,7 +518,7 @@ other chapters are not reachable in this build (`outerLoop.ts` shows `CHAPTERS[0
   mission slide off, the lid shut as the camera and the light go back to the title's, the chapter's name pushed on;
   shut, it is pulled off, the next chapter's painted (a still moment) and pushed on, the map loaded under it, the slide
   off, the lid opened as the camera comes back, the mission slide on. `__table.switchMap(id, name)`: the checks' staged
-  next name (the pictures stage LÜBECK). Saira Stencil One has the umlauts (Ü drawn in the strip).
+  next name (the pictures stage LÜBECK). Leroy Lettering's subset has the umlauts (ÄÖÜ).
   **The case's slides' letters land only on the lid's top** (`projector.lettersAbove`, the stencil area's height):
   a slide crossing the lid's edge threw the rest of a word on down to the table, 1.4 m lower, out and down from the
   lid's part (LÜBE|CK). The name is on the slide's third ink alone (the sheet's body on the first), the year's outline

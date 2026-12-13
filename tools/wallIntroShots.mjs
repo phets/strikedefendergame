@@ -5,7 +5,7 @@
  *
  * - `opening-strip.png` (and each beat in `opening/`): its first row the live opening of the cold page as it plays
  *   (`live-*`: FEZ GAMES in, on and going out, the title in, with the faces and the loading as a first visit has them);
- *   then the opening held at its beats on its own clock (`__table.holdOpening`): FEZ GAMES on the wall's screen, POINT ALPHA over 1985 filling as the loading goes, the
+ *   then the opening held at its beats on its own clock (`__table.holdOpening`): FEZ GAMES on the wall's screen, POINT ALPHA 1985 with its line typed out as the loading goes, the
  *   slide off, the camera down from the wall to the case, the latches, the lid, the chooser;
  * - `maps.png`, `maps-hover.png`: the map's menu on the wall (Escape in the case room), a chapter hovered;
  * - `switch-strip.png`, `switched.png`: another open chapter chosen, its map loaded with the camera up at the wall, the
@@ -34,8 +34,8 @@ const TITLE_AT = 6.5, TRACE_S = 1.6, FROM = TITLE_AT + TRACE_S + 0.5;
 /** The opening's held beats: name, clock (s), the loading's share, whether it is done. */
 const BEATS = [
   ['00-wall', 0.2, 0, false], ['01-logo-in', 1.05, 0, false], ['02-logo-on', 2.6, 0, false], ['03-logo-out', 3.7, 0, false],
-  ['04-case-drops', 4.45, 0, false], ['05-title-in', 5.9, 0, false], ['06-traced', TITLE_AT + TRACE_S, 0.05, false], ['07-filled-30', 9, 0.3, false],
-  ['08-filled-70', 9, 0.7, false], ['09-full', FROM - 0.2, 1, true], ['10-slide-off', FROM + 0.3, 1, true], ['11-down-half', FROM + 0.9, 1, true],
+  ['04-case-drops', 4.45, 0, false], ['05-title-in', 5.9, 0, false], ['06-typed-0', TITLE_AT + TRACE_S, 0, false], ['07-typed-50', 9, 0.5, false],
+  ['08-typed-70', 9, 0.7, false], ['09-full', FROM - 0.2, 1, true], ['10-slide-off', FROM + 0.3, 1, true], ['11-down-half', FROM + 0.9, 1, true],
   ['12-down', FROM + 1.35, 1, true], ['13-latches', FROM + 1.7, 1, true], ['14-lid', FROM + 2.4, 1, true], ['15-chooser', FROM + 3.4, 1, true],
 ];
 /** The live opening's shots from the cold page (name, clock s): the logo pushed in, on, going out; the title in. */

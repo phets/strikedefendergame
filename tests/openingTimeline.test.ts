@@ -8,7 +8,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { BEATS, CLOSING_S, fillOrderOf, OPENED, openingAt, SWITCH, switchAt, TITLE_AT, TRACE_S, wallSlideOf, type OpeningInput } from '../src/ui/table/openingTimeline';
+import { BEATS, CLOSING_S, OPENED, typedOrderOf, openingAt, SWITCH, switchAt, TITLE_AT, TRACE_S, wallSlideOf, type OpeningInput } from '../src/ui/table/openingTimeline';
 
 const at = (o: Partial<OpeningInput> & { t: number }) => openingAt({ share: 0, doneAt: null, skippedAt: null, ...o });
 
@@ -68,11 +68,11 @@ describe('the opening', () => {
     expect(at({ t: TITLE_AT + 2, share: 0.7 }).fill).toBeCloseTo(0.7, 12);
     expect(at({ t: TITLE_AT + 2, share: 0.7, doneAt: TITLE_AT + 2 }).fill).toBe(1);
   });
-  it('fills the digits one after another, each from its top down', () => {
-    expect(fillOrderOf(0, 0)).toBe(0);
-    expect(fillOrderOf(0, 1)).toBeCloseTo(fillOrderOf(1, 0), 12);
-    expect(fillOrderOf(2, 0.5)).toBeCloseTo(0.625, 12);
-    expect(fillOrderOf(3, 1)).toBe(1);
+  it('types the title\'s line out one character after another: none at the start, the whole at the end', () => {
+    expect(typedOrderOf(0, 40)).toBeGreaterThan(0);
+    expect(typedOrderOf(19, 40)).toBeCloseTo(0.5, 12);
+    expect(typedOrderOf(39, 40)).toBe(1);
+    for (let k = 1; k < 40; k++) expect(typedOrderOf(k, 40)).toBeGreaterThan(typedOrderOf(k - 1, 40));
   });
   it('never opens the case before the loading is done', () => {
     const s = at({ t: 90, share: 0.99 });
