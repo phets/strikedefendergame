@@ -28,7 +28,7 @@ function givesTail(spec: ParticleSpec): boolean {
 
 describe('the effects drawn in one pass where it draws the same pixels', () => {
   it('finds the blasts\' layers', () => {
-    expect(specs.length).toBeGreaterThan(8);
+    expect(specs.length).toBeGreaterThan(6);
   });
 
   it('draws a layer of quads turned to the camera in one pass, and a layer of streaks in three\'s two', () => {

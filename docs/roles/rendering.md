@@ -32,8 +32,10 @@ This game is WebGPU (HOUSE-RULES 0).
 - **The explosions' look** (the owner, 2026-12-13, with six photos of real bomb impacts: "too many particles ... too
   much like fireworks"): a short, compact fireball low on the ground that dies within two seconds, dense dark smoke
   rolling up out of it that soon dominates, a tan dust skirt along the ground, a few dark chunks and a pale puff where
-  each lands. No sparks, glittering streaks, embers or radial bursts; a gun burst is dust and a flash. About 70
-  particles a blast (408 before). The strips: `docs/shots/real-explosions/`.
+  each lands. No sparks, glittering streaks, embers, ground fires or radial bursts; a gun burst is dust and a flash.
+  The fire's colour stops at a deep yellow-orange, never white (`FIRE_HOT`, `FIRE_MOST` in `blastLayers.ts`: the art
+  director, 2026-12-13, after a bomb's fireball washed the close frames out), dark billows drawn over it. 56 particles a
+  blast (408 before). The strips: `docs/shots/real-explosions/`.
 - **Glare** (`src/render/look/glare.ts`): the scene pass writes a third attachment, `glow` (only the effects' light;
   every other material writes 0 that covers by its alpha), bloomed by three's BloomNode and added before the grade.
   AgX greys bright orange to peach whatever the input (no linear colour comes out saturated orange through it), so

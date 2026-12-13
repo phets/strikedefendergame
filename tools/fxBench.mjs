@@ -6,7 +6,8 @@
  *   node tools/fxBench.mjs sheet <name> <out folder> [ref.png]  frames at FX_FRAMES s, a contact sheet, a side-by-side
  *   node tools/fxBench.mjs perf <name> <out folder> [n] [every] [seconds] [rung]   frame times with n effects at once
  *   node tools/fxBench.mjs compare <out.png> <refs folder> <label>=<sheet folder> ...   the references over rows of
- *                                                                 sheet frames (each folder's <name>-<age>s.png crops)
+ *                                                                 sheet frames (each folder's <name>-<age>s.png crops;
+ *                                                                 no references row when the folder holds none)
  *
  * <name> labels the files (the bench plays the game's own effect). 1366 × 768, the owner's laptop size; FX_DIST (m)
  * and FX_OFF (x,y m from the camera's spot) set the camera and the spot; FX_KIND the strike (bench.ts STRIKES: heavy,
@@ -141,7 +142,7 @@ try {
     };
     const html = `<body style="margin:0;background:#1b1a17;color:#eee;font:14px system-ui;padding:8px">
       <style>.row{display:flex;gap:6px;margin-bottom:6px;align-items:flex-start}.lab{width:150px;padding-top:80px;font-weight:600}.t{padding:2px 0 0;color:#bbb}</style>
-      <div class="row"><div class="lab">references</div>${refFiles.map(f => `<img src="${img(f)}" style="height:230px">`).join('')}</div>
+      ${refFiles.length ? `<div class="row"><div class="lab">references</div>${refFiles.map(f => `<img src="${img(f)}" style="height:230px">`).join('')}</div>` : ''}
       ${rows.map(rowHtml).join('')}</body>`;
     const page = await browser.newPage({ viewport: { width: 150 + 7 * (cellW + 6) + 24, height: 100 } });
     await page.setContent(html, { waitUntil: 'load' });

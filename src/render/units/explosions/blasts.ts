@@ -1,7 +1,8 @@
 /**
  * The video game's explosion VFX put together (drawn by booms.ts for every blast of a battle): the GPU particle layers
  * (blastLayers.ts: the white-hot core, the baked fireball and its hot puffs, the dark billows, the dust skirt, the
- * chunks and their landing puffs, the clods, the column, the ground fires; no sparks or embers, the owner, 2026-12-13)
+ * chunks and their landing puffs, the column; no sparks, embers or ground fires: the owner and the art director,
+ * 2026-12-13)
  * and the ground's marks and flash (blastGround.ts: scorch, light splat, flash). The fire's light goes to the glare
  * (postChain.ts's `glow` attachment).
  *
@@ -16,7 +17,7 @@
 import * as THREE from 'three/webgpu';
 import { ktx2Loader } from '../../core/ktx2';
 import { createBlastGround, type GroundSpot } from './blastGround';
-import { BLAST_S, billows, chunks, column, core, dirtClods, FIRES_S, fireball, groundFires, hotPuffs, landingPuffs, skirt } from './blastLayers';
+import { BLAST_S, billows, chunks, column, core, fireball, hotPuffs, landingPuffs, skirt } from './blastLayers';
 import { fxShare, createParticleLayer, setFxFrame, type FxSpot } from './gpuFx';
 import type { HeightFn } from '../../types';
 
@@ -48,11 +49,10 @@ export async function blastSheets(renderer: THREE.WebGPURenderer): Promise<Blast
   return { fire: fire!, smoke: smoke!, flame: flame! };
 }
 
-/** The light the fire throws on the ground after the flash (0 to 1) at `age` s, game time `time`: the fireball's,
- * then the ground fires' flicker. */
-// (Short, and the fires' share small: ten bombs' fires lit a red-brown disc round a stick for twelve seconds.)
-export const fireLight = (age: number, time: number) => (1 - Math.min(1, Math.max(0, (age - 0.1) / 1.4))) ** 1.5 * 0.9
-  + (age > 0.35 && age < FIRES_S ? 0.07 * (0.8 + 0.2 * Math.sin(time * 11) * Math.sin(time * 6.3)) * Math.min(1, (FIRES_S - age) / 3) : 0);
+/** The light the fire throws on the ground after the flash (0 to 1) at `age` s: the fireball's, short. (No ground
+ * fires since the art director's review of 2026-12-13, so no flicker after it: ten bombs' fires lit a red-brown disc
+ * round a stick for twelve seconds.) */
+export const fireLight = (age: number) => (1 - Math.min(1, Math.max(0, (age - 0.1) / 1.4))) ** 1.5 * 0.9;
 
 /** A blast as blasts.ts takes it: where (the area's frame, m; z its ground), when (game time, s), its seed, its
  * fireball's width, m; on water (`wet`), whether it still feeds its smoke column (`keepsColumn`: a wreck's pop afloat,
@@ -62,7 +62,7 @@ interface BlastSpot extends GroundSpot { z: number; sparks?: number; keepsColumn
 /** The explosions' VFX, added to `scene`; `heightAt` the drawn ground; `sheets` the baked sheets (blastSheets). */
 export function createBlasts(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheets) {
   const ground = createBlastGround(scene, heightAt);
-  const specs = { core: core(), hot: hotPuffs(), fire: fireball(sheets.fire), billows: billows(sheets.smoke), skirt: skirt(sheets.smoke), chunks: chunks(), landing: landingPuffs(), clods: dirtClods(), column: column(sheets.smoke), fires: groundFires(sheets.flame) };
+  const specs = { core: core(), hot: hotPuffs(), fire: fireball(sheets.fire), billows: billows(sheets.smoke), skirt: skirt(sheets.smoke), chunks: chunks(), landing: landingPuffs(), column: column(sheets.smoke) };
   const layers = Object.fromEntries(Object.entries(specs).map(([k, s]) => [k, createParticleLayer(scene, s)])) as Record<keyof typeof specs, ReturnType<typeof createParticleLayer>>;
   /** The layers drawn at the least level. */
   const layerList = Object.values(layers);
@@ -88,7 +88,7 @@ export function createBlasts(scene: THREE.Scene, heightAt: HeightFn, sheets: Bla
     add(b: BlastSpot, camera: THREE.Camera, withFlash = true) {
       const age = time - b.t;
       if (age < 0 || age > BLAST_S) return;
-      ground.add(b, age, fireLight(age, time), Math.min(1, (BLAST_S - age) / 4), camera, withFlash);
+      ground.add(b, age, fireLight(age), Math.min(1, (BLAST_S - age) / 4), camera, withFlash);
       // (The spots reused frame to frame: no allocation.)
       const s = spots[used] ?? (spots[used] = { x: 0, y: 0, z: 0, t: 0, seed: 0, scale: 0, sparks: 1, wet: 0 });
       s.x = b.x; s.y = b.z; s.z = -b.y; s.t = b.t; s.seed = b.seed; s.scale = b.width; s.sparks = b.sparks ?? 1; s.wet = b.wet ? (b.keepsColumn ? 2 : 1) : b.noFires ? -1 : 0;

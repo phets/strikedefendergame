@@ -2,7 +2,7 @@
  * The explosion's marks on the ground and its flash (the video game's blast VFX, drawn by blasts.ts): the **scorch**
  * (a ragged soot mark with radial streaks, its middle glowing ember-red for its first seconds), the **light splat**
  * (the blast's light on the terrain: it multiplies the ground's own colour, so grass lights up warm instead of being
- * painted over, as a point light would) and the **flash** (a white-hot card for a few frames, the glare's brightest
+ * painted over, as a point light would) and the **flash** (a yellow-orange card for a few frames, the glare's brightest
  * source).
  *
  * @module
@@ -15,7 +15,7 @@ import type { HeightFn } from '../../types';
 
 /** The flash: its life, s, and size over the fireball's width; the splat's reach over the width and life, s; the
  * scorch's size over the width and its glow's life, s. */
-const FLASH = { s: 0.12, size: 1.6 } as const, SPLAT = { reach: 1.6, s: 0.6 } as const, SCORCH = { size: 1.25, glowS: 3 } as const;
+const FLASH = { s: 0.1, size: 1 } as const, SPLAT = { reach: 1.4, s: 0.4 } as const, SCORCH = { size: 1.25, glowS: 3 } as const;
 
 /** A blast as the ground takes it: where (the area's frame, m), when (game time, s), its seed, its fireball's width, m. */
 export interface GroundSpot { x: number; y: number; t: number; seed: number; width: number; wet?: boolean }
@@ -57,7 +57,7 @@ function materials() {
   splat.blendSrcAlpha = THREE.ZeroFactor; splat.blendDstAlpha = THREE.OneFactor;
   splat.colorNode = vec3(t.x, t.y, t.z).mul(float(1).sub(r.smoothstep(0, 1)).pow(2.2)).mul(t.w);
   splat.opacityNode = float(1);
-  // The flash: a white-hot card, light only, over everything near it.
+  // The flash: a hot card, light only, over everything near it.
   const flash = premultiplied(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false }));
   const flashLight = vec3(t.x, t.y, t.z).mul(float(1).sub(r.smoothstep(0, 1)).pow(3).add(float(1).sub(r.smoothstep(0, 0.22)).mul(3))).mul(t.w);
   flash.colorNode = flashLight;
@@ -92,16 +92,17 @@ export function createBlastGround(scene: THREE.Scene, heightAt: HeightFn) {
       const D = b.width;
       // (No scorch on water: the blast's light on it only.)
       if (!b.wet) lay(scorch, b.x, b.y, D * SCORCH.size * (0.85 + 0.3 * b.seed), 0, Math.max(0, 1 - age / SCORCH.glowS) ** 1.5, b.seed, Math.min(1, age / 0.25) * keep);
-      // The splat: the flash's white-yellow at once, then the fireball's orange as long as it burns.
+      // The splat: the flash's yellow-orange at once, then the fireball's orange as long as it burns.
       const flashK = Math.max(0, 1 - age / SPLAT.s) ** 2;
-      if (flashK + fireK > 0.003) lay(splat, b.x, b.y, D * SPLAT.reach, 1.2 * flashK + 1.5 * fireK, 0.85 * flashK + 0.45 * fireK, 0.4 * flashK + 0.06 * fireK, 1.2);
+      if (flashK + fireK > 0.003) lay(splat, b.x, b.y, D * SPLAT.reach, 0.6 * flashK + 1.1 * fireK, 0.3 * flashK + 0.4 * fireK, 0.06 * flashK + 0.06 * fireK, 1.2);
       if (withFlash && age < FLASH.s && flash.n < flash.max) {
         const f = age / FLASH.s, g = heightAt(b.x, b.y);
         toCamera.set(camera.position.x - b.x, camera.position.y - g, camera.position.z + b.y).normalize();
         m.compose(p.set(b.x, g + D * 0.3, -b.y).addScaledVector(toCamera, D), camera.quaternion, s.set(D * FLASH.size, D * FLASH.size, 1));
         flash.mesh.setMatrixAt(flash.n, m);
         const k = flash.n * 4, w = (1 - f) ** 1.5;
-        flash.tint[k] = 4; flash.tint[k + 1] = 3.2; flash.tint[k + 2] = 2; flash.tint[k + 3] = w;
+        // (Deep yellow-orange, never white: a white flash washed a bomb's close frames out, the art director, 2026-12-13.)
+        flash.tint[k] = 1.5; flash.tint[k + 1] = 0.6; flash.tint[k + 2] = 0.1; flash.tint[k + 3] = w;
         flash.n++;
       }
     },
