@@ -37,6 +37,53 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-13): the mission briefings on the wall (Geisa's four)
+
+The owner approved the briefing slide (round6/brief-final6.png, "Approve, build it"; the art director's spec, the lead's
+notes art-direction/briefing-upgrades/SPEC.md) and narrowed it to Geisa ("concentrate on polishing geisa").
+
+- **The way in:** a press on a mission's area (or its digit) hatches it and pulls the wall's screen down with its
+  briefing (`src/ui/table/tableBrief.ts`); with one up already, the slide changes (whiteboard.ts `change`). START (Enter,
+  the keys' default) rolls the screen up and, once it is up (`step`: `wall.lift` 0), runs tableInput.ts `start` (the
+  dive). BACK (Escape, Backspace) rolls it up; the area stays hatched. A second press on the hatched area no longer
+  starts a briefed mission. The result's NEXT brings the next mission's briefing down (tableTrips.ts `riseOut`); AGAIN
+  replays at once. The keys: KEYMAP's `brief` row (before `pause`, so Escape is BACK, not the ESC menu).
+- **The fallback (one place):** tableBrief.ts `startsOnSecondPress`: a mission with no briefs.json entry (every one but
+  Geisa's four; DAM on purpose) keeps the second press as its start and its area's `data-start`. Remove it, and its two
+  callers (tableInput.ts `pressOf`, tableTrips.ts), once every mission has a briefing.
+- **The slide** (`src/ui/board/briefLayout.ts`, pure): the framed map left; the column at x 189 mm (the mock-up's
+  baselines): the DTG (`dtgOf`: look.hour − 4, Zulu; the day in briefs.json), MISSION n, the name lettered, the three
+  paragraphs typed as briefs.json writes them (≤ 20 characters a line: the test), a rule, the stars (`starWordsOf`),
+  the record line (`recordOf`: NOT YET FOUGHT / LOST / WON, n STARS, BEST mm:ss), START and BACK lettered.
+- **The best time:** src/rules/progress.ts keeps each mission's fastest win (`bestS`, the battle clock the stopwatch
+  shows; absent in an old save: no BEST) — gameplay's file, a minimal change; outerModel.ts's tile carries `played`.
+- **The map** (`briefMap.ts`, pure: every stroke in sheet mm, `briefMarks` a generator that yields every few ms): from
+  the mission's data, its baked ground (`briefMaps.json`, made by `npx vite-node tools/bake/briefMaps.ts [ids]` from the
+  area: woods and towns traced from the land classes (a distance transform's buffers, marching squares), the river's
+  lines unjoined, the border, the roads briefs.json names, each wave's route and our arrival road via src/rules), and
+  briefs.json's choices (extent, push path, courses, units, depots, labels). The one pen everywhere (boardLayout.ts
+  `PEN_MM` 1.47 mm; the mock-up's symbol sizes × `S` = 1.47: the art director's decision); bridges where a drawn road
+  crosses the drawn river, confirmed by a network bridge on that road within 300 m (60 m missed: the river thinned to
+  140 m moves the crossing), plus the mission's own `front.crossings`. Labels: the first place round their anchor whose
+  ink box crosses no stroke's line (`labelBox(…, true)`); their ground hole is the larger box. **Never `front.reserve`**
+  (the test proves the map is the same with any reserve or none).
+- **BORDER is the mock-up's:** its extent, push path, roads (the mock-up's own network routes, as `pts`/`along`), courses
+  and units are in briefs.json; its three bridges land within 0.1 mm of brief6_final.py's (the test). The river's lines
+  are kept unjoined because the mock-up's were (joined, the 140 m thinning moved the south bridge 2 mm).
+- **ULSTER** (the owner, 2026-12-13): no red arrow, hour or courses; our push a blue arrow to the north bridge, the bridge
+  labelled BRIDGEHEAD in blue; his text. SOUTH BRIDGE and EAST QUARTER: hand-shaped push paths along their routes.
+- **Painting** (`briefArt.ts`): one job a map (`briefMapJob`), a slice a call (whiteboard.ts's ahead queue now calls a
+  step again while it returns true): the marks worked out, then the felt laid a 160 px tile and an ink at a time
+  (`feltOn` got `grainY` so tiles join), then the typed labels; kept by mission id, laid with one drawImage (boardArt.ts
+  drawItem's `map`); freed at the dive (`freeBriefMaps`). Pushed with `warmSoon` once the case is open and idle (the
+  hatched first); never in a battle.
+- **Hooks:** the START word's hit carries `data-smoke="start"` and `data-start=<mission>` once live (whiteboard.ts
+  placeHits); `window.__brief` (`picture(id)`: the sheet on the board's light, 1600×1130; `shown`, `isLive`, `warming`).
+  The tools that pressed `[data-smoke="start"]` once now press the area first (walk, collapse, hudArrival, roundTrip).
+- **Shots:** `node tools/briefingShots.mjs <out> [mock-up png]` (sheets, frames, border-vs-mockup.png, measures.json).
+- **Left:** the DOM chapter screen's START (`.cap.start`, renamed from `go`) is unchanged otherwise. Lübeck, Harz and
+  the dev chapters have no briefings.
+
 ## Current state (2026-12-13): the result sheet painted at the battle's end; smoke:owner's early gate measures
 
 The lead's follow-up to the ESC menu: after it, most battles dropped one frame of 20-30 ms about 6.5-10 s into play.

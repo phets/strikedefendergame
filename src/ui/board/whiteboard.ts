@@ -290,6 +290,9 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     // (The result's hook only once it takes presses: its slide lying on the screen. A check that found it at once
     // pressed AGAIN while the slide was still being pushed on, and the press did nothing.)
     if (kind === 'result' && isLive()) catcher.dataset.smoke = 'result'; else delete catcher.dataset.smoke;
+    // (The briefing's START carries the checks' start hook (`data-smoke="start"`, `data-start`: the mission), once it
+    // takes presses: the table's areas no longer start a briefed mission, src/ui/table/tableBrief.ts.)
+    const startsHere = kind === 'brief' && isLive(), briefed = st.slide?.items.find(it => it.kind === 'map'), mission = briefed?.kind === 'map' ? briefed.key : '';
     const ids = st.slide ? st.slide.items.flatMap(it => (it.kind === 'word' || it.kind === 'scale' ? [it.id] : [])) : [];
     for (const [id, el] of hits) if (!ids.includes(id)) { el.remove(); hits.delete(id); }
     for (const id of ids) {
@@ -300,6 +303,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       let el = hits.get(id);
       if (!el) { el = catcher.appendChild(Object.assign(document.createElement('div'), { className: id })); el.dataset.do = id; hits.set(id, el); }
       if (el.style.cssText !== css) el.style.cssText = css;
+      if (id === 'start' && startsHere) { el.dataset.smoke = 'start'; el.dataset.start = mission; }
+      else { delete el.dataset.smoke; delete el.dataset.start; }
     }
   };
   /** The state: the panel on, its slide and its words' boxes, the panel coming (pushed once the old is off), the
@@ -313,7 +318,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     swap: null as { t: number; dir: 1 | -1; slide: Slide; input: BoardInput; isPainted: boolean } | null, focus: null as string | null, wasLive: false, clockS: 0,
   };
   /** The marks waiting to be painted ahead in the frames' slices (warmSoon). */
-  const ahead: (() => void)[] = [];
+  const ahead: (() => void | boolean)[] = [];
   /** Whether the marks waiting are paced to the board's rise (warmSoon's `isOnRise`), until they are all in. */
   let isAheadOnRise = false;
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(), ndc = new THREE.Vector2(), hit = new THREE.Vector3(), normal = new THREE.Vector3(), point = new THREE.Vector3();
@@ -453,7 +458,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       // (The marks painted ahead in this frame's slice: one whole mark at least, none past AHEAD_MS; while the board
       // rises with the result's, one mark a frame from AHEAD_FROM_SHOWN.)
       const isRising = isAheadOnRise && !st.drive && st.toShown > 0 && st.shown < 1;
-      if (ahead.length && isFaceReady() && !(isRising && st.shown < AHEAD_FROM_SHOWN)) { const from = performance.now(); do ahead.shift()!(); while (!isRising && ahead.length && performance.now() - from < AHEAD_MS); }
+      if (ahead.length && isFaceReady() && !(isRising && st.shown < AHEAD_FROM_SHOWN)) { const from = performance.now(); do { if (ahead[0]!() !== true) ahead.shift(); } while (!isRising && ahead.length && performance.now() - from < AHEAD_MS); }
       if (!ahead.length) isAheadOnRise = false;
       // The board's motion: in, then the slide pushed; the slide pulled off, then out (or the next one painted, pushed).
       // (A picture painted already waits for no face: the opening's FEZ GAMES is one, up before the face is in. A slide

@@ -18,8 +18,9 @@ import { liveStars, plannedStars, type StarView } from './starView';
 /** A mission's tile on the chapter screen: its number in the chapter (from 1), whether it can be played, its star
  * pips (the win first), whether it is the next one to play, its short name (its file's, else its number), its pin's place on the chapter's map (`pinOf`), and its own place on
  * the ground (`entryOf`; none when its file has no entry); and its stars as words and figures (`starViews`,
- * src/game/starView.ts: each one's name and target, those got met). */
-export interface MissionTile { id: string; n: number; name: string; isOpen: boolean; stars: boolean[]; starViews: StarView[]; isNext: boolean; pin: [number, number]; entry: [number, number] | null }
+ * src/game/starView.ts: each one's name and target, those got met); once played, whether it was ever won and its fastest
+ * win, s (`played`: the briefing's record line).  */
+export interface MissionTile { id: string; n: number; name: string; isOpen: boolean; stars: boolean[]; starViews: StarView[]; isNext: boolean; pin: [number, number]; entry: [number, number] | null; played?: { won: boolean; bestS: number | null } }
 
 /** A mission's own place on the ground (m, the area's frame): the entry it adds to those of the mission before it in
  * the chapter (its first new one), else its last. A map of the real place puts the mission there. */
@@ -67,7 +68,7 @@ export interface ChapterModel {
  * for its win and one for each condition its file has now (one or two): a save made when it had more shows no more. */
 export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chapter[], missions: Record<string, Mission & Pinned>, k: number, trees: readonly UnitTree[] = []): ChapterModel {
   const c = chapters[k]!, pips = (id: string) => (missions[id] ? [false, ...missions[id].stars.map(() => false)].map((_, j) => !!g.missions[id]?.stars[j]) : g.missions[id]?.stars ?? []);
-  const tiles = c.missions.map((id, j) => ({ id, n: j + 1, name: missions[id]?.name ?? String(j + 1), isOpen: isMissionOpen(g, r, c, j), stars: pips(id), starViews: missions[id] ? plannedStars(missions[id], g.missions[id]?.stars) : [], isNext: false, pin: pinOf(missions[id], j), entry: entryOf(missions[id], missions[c.missions[j - 1] ?? '']) }));
+  const tiles = c.missions.map((id, j) => ({ id, n: j + 1, name: missions[id]?.name ?? String(j + 1), isOpen: isMissionOpen(g, r, c, j), stars: pips(id), starViews: missions[id] ? plannedStars(missions[id], g.missions[id]?.stars) : [], isNext: false, pin: pinOf(missions[id], j), entry: entryOf(missions[id], missions[c.missions[j - 1] ?? '']), ...(g.missions[id] ? { played: { won: g.missions[id]!.won, bestS: g.missions[id]!.bestS ?? null } } : {}) }));
   const next = tiles.find(t => t.isOpen && !g.missions[t.id]?.won) ?? tiles.filter(t => t.isOpen).pop();
   if (next) next.isNext = true;
   // (The table's stands, the same on every chapter's: the game's roster, the types a new game starts with, then those

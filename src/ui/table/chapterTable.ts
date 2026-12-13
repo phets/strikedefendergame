@@ -13,6 +13,7 @@ import { fixShadowKeys } from './sceneMemory';
 import { buildTable } from './tableScene';
 import { modelAt, type TableParts } from './tableState';
 import { HIT_M } from './hitLayer';
+import { startsOnSecondPress } from './tableBrief';
 
 /** The chapter's table over the screen's parts `p`. */
 export function createChapterTable(p: TableParts) {
@@ -36,8 +37,9 @@ export function createChapterTable(p: TableParts) {
     fixShadowKeys(room.scene);
     rebuildHits();
   };
-  /** The table's hit areas laid again: each mission's (on its writing: `data-mission`;
-   * the hatched one's carries `data-start` too: a second press there starts it), each unit's label (`data-offer`). */
+  /** The table's hit areas laid again: each mission's (on its writing: `data-mission`; a mission with no briefing's,
+   * hatched, carries `data-start` too: a second press there starts it, tableBrief.ts startsOnSecondPress), each unit's
+   * label (`data-offer`). */
   const rebuildHits = () => {
     const scene = st.scene, add = p.hitLayer.add;
     p.hitLayer.clear();
@@ -46,21 +48,15 @@ export function createChapterTable(p: TableParts) {
     for (const [id, t] of scene.shelf) add(t.hit, HIT_M.offer, { offer: id, sound: 'buy' });
     marks();
   };
-  /** The hit areas' data set for the hatched mission: its area's hit carries the start. The checks' hook
-   * (`data-smoke="start"`, the lead's walk waits for it) only once the case is open and takes a press: on the hatched
-   * mission's hit, or before any hatch on the first mission's. */
+  /** The hit areas' data set for the hatched mission, when it has no briefing (tableBrief.ts startsOnSecondPress): its
+   * area's hit carries the start, and the checks' hook (`data-smoke="start"`) once the case is open. A briefed mission's
+   * start is its briefing's START on the wall (whiteboard.ts carries the hook there). */
   const marks = () => {
-    const isOpen = st.view === 'table';
-    let smoke: string | null = null;
+    const isOpen = st.view === 'table', smoke = isOpen && st.hatched && startsOnSecondPress(st.hatched) ? st.hatched : null;
     for (const h of p.hitLayer.hits) {
       const id = h.el.dataset.mission;
       if (!id) continue;
-      if (isOpen && (id === st.hatched || (!st.hatched && smoke === null))) smoke = id;
-    }
-    for (const h of p.hitLayer.hits) {
-      const id = h.el.dataset.mission;
-      if (!id) continue;
-      if (id === st.hatched) h.el.dataset.start = id; else delete h.el.dataset.start;
+      if (id === st.hatched && startsOnSecondPress(id)) h.el.dataset.start = id; else delete h.el.dataset.start;
       if (id === smoke) h.el.dataset.smoke = 'start'; else delete h.el.dataset.smoke;
     }
   };

@@ -2,7 +2,8 @@
  * The chapter screen's trips to the battle and back (a video game's case chooser, tableScreen.ts): the room built and
  * warmed off the screen; the dive into a mission's map to the battle's opening camera, its last frame handed over; the
  * room and the case built again behind the result (`prepare`), then opened from where the battle's camera ended, the
- * camera rising back to the open case (a newly won star filled in live on the slide); and everything freed after a dive.
+ * camera rising back to the open case (a newly won star filled in live on the slide), the next mission's briefing
+ * brought down after the result's NEXT; and everything freed after a dive (the briefings' maps among it).
  *
  * @module
  */
@@ -13,6 +14,7 @@ import { freeScene } from './sceneMemory';
 import { DIVE_S, diveStep, diveStepOf, riseStep, WOODS_FINAL } from './tableDive';
 import { BATTLE_FOV, onTable } from './tableShots';
 import { modelAt, openMission, type TableParts } from './tableState';
+import { startsOnSecondPress } from './tableBrief';
 import { LAMP_SHARE, TABLE_BLUR } from './tableUniforms';
 
 /** The trips over the screen's parts `p`. */
@@ -84,7 +86,8 @@ export function createTableTrips(p: TableParts) {
     if (st.heldS === null) p.rig.restartAt(p.frames.clock());
   };
   /** From where the battle's camera ended (`o.from`), up to the open case: the dive backwards; a won star filled in
-   * then; `o.next` started where given. */
+   * then; `o.next` (the result's NEXT) hatched with its briefing down, START there starting it (a mission with no
+   * briefing started at once, as before: tableBrief.ts startsOnSecondPress). */
   const riseOut = (o: TableOpening) => {
     const scene = st.scene!, room = st.room!;
     p.rig.jumpTo(onTable(scene, o.from, 1));
@@ -98,7 +101,7 @@ export function createTableTrips(p: TableParts) {
       TABLE_BLUR.value = diving.blurPx;
     }, () => {
       scene.starsFrom(st.nowS);
-      if (o.next) p.input.start(o.next);
+      if (o.next) { if (startsOnSecondPress(o.next)) p.input.start(o.next); else p.input.pickAndBrief(o.next); }
     });
   };
   return {
@@ -118,6 +121,7 @@ export function createTableTrips(p: TableParts) {
     },
     /** Everything the table holds on the GPU freed after a dive (built again for `open`). */
     dispose() {
+      p.brief.reset();
       p.frames.panelOff();
       st.isDrawing = false;
       p.root.style.display = 'none';

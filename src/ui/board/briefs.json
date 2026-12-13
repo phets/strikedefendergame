@@ -1,0 +1,104 @@
+{
+  "about": "The mission briefings on the wall (the strike video game; the owner's approved slide of 2026-12-13, the art director's spec art-direction/briefing-upgrades/SPEC.md). Per mission: the day of June 1985, its win's line, its three paragraphs as typed (each line at most 20 characters, the heading first), and the map's choices over its defaults (src/ui/board/briefMap.ts BriefDef; tools/bake/briefMaps.ts bakes its ground). Places in the area's metres. Only Geisa's four for now (the owner, 2026-12-13: \"concentrate on polishing geisa\"); a mission with no entry here keeps the second press on its hatched area as its start (src/ui/table/tableBrief.ts).",
+  "missions": {
+    "geisa-hold": {
+      "day": 14,
+      "win": "HOLD THE BORDER",
+      "paragraphs": [
+        ["ENEMY:", "ARMOUR EXPECTED OUT", "OF DEPOTS A AND B", "AND FROM THE NORTH.", "MAIN PUSH EXPECTED", "AT POINT ALPHA", "ABOUT 08:00. SMALLER", "ATTACKS FROM SOUTH."],
+        ["OUR FORCES:", "OUR TANKS HOLD THE", "BORDER WEST OF", "GEISA."],
+        ["STRIKE SUPPORT:", "SUPPORT OUR TANKS", "AGAINST HIS ATTACKS.", "FLATTEN DEPOT A TO", "STOP ITS COLUMNS."]
+      ],
+      "map": { "x0": -2300, "y1": -1650, "k": 0.038 },
+      "roads": [
+        { "traced": "a1", "xMax": 600 },
+        { "pts": [[-291, -3153], [-473, -3208], [-760, -3476], [-739, -3572], [-925, -3706], [-1183, -3827], [-1370, -3931], [-1452, -3934]] },
+        { "pts": [[-2523, -4030], [-2110, -4054], [-1927, -4014], [-1795, -4014], [-1624, -3940], [-1298, -3929], [-879, -3994], [-507, -3912], [-276, -3916], [86, -3747], [179, -3779], [295, -3919], [578, -4123], [690, -4170], [716, -4198], [733, -4245], [797, -4228], [896, -4230], [1236, -4196]] },
+        { "pts": [[1687, -3752], [1464, -3960], [1272, -4012]] }
+      ],
+      "woods": [[-460, -2558], [-391, -4030], [-1131, -4578]],
+      "towns": [[954, -4246], [-2757, -4034], [1906, -2265]],
+      "push": { "path": [[1335, -3905], [1200, -3965], [950, -4010], [700, -3995], [450, -3900], [260, -3760], [100, -3560], [-90, -3410], [-230, -3345]] },
+      "courses": [
+        { "along": [[1621, -2148], [1634, -2208], [1630, -2284], [1653, -2300], [1653, -2388], [1640, -2397], [1594, -2376], [1565, -2384], [1372, -2468], [1376, -2512], [1355, -2562], [1134, -2631], [540, -3176], [7, -3362], [-149, -3398], [-198, -3220], [-193, -3192]], "away": [-149, -3141, 300], "trim": [2, 22] },
+        { "along": [[867, -5515], [687, -5533], [481, -5092], [144, -5080], [100, -5062], [-161, -4844], [-370, -5034], [-371, -5047]], "side": -1, "trim": [7, 0], "head": false },
+        { "path": [[-560, -4800], [-1080, -4420]], "from": 1 },
+        { "path": [[-900, -5050], [-1640, -4930]], "from": 1 },
+        { "path": [[2030, -3885], [1760, -3955], [1520, -4015], [1390, -4010]], "head": false }
+      ],
+      "line": { "border": 95, "north": -2400, "south": -5250 },
+      "units": [[-860, -2990], [-1420, -3820], [-2060, -4620]],
+      "depots": { "A": [1485, -3690], "B": [2165, -3870] },
+      "labels": [
+        { "text": "POINT ALPHA", "at": [-540, -3430], "dx": -52.9, "dy": 1.5 },
+        { "text": "GEISA", "at": [954, -4246], "dx": 8, "dy": 24 },
+        { "text": "BORDER", "at": [-1850, -5650], "dx": 4, "dy": 0 },
+        { "text": "RASDORF", "at": [-2757, -4034], "exit": true, "dx": 2.5, "dy": 8.3 },
+        { "text": "WE HOLD", "at": [-860, -2990], "dx": -50.7, "dy": 2.1 }
+      ]
+    },
+    "geisa-nw": {
+      "day": 15,
+      "win": "PUSH TO THE ULSTER",
+      "paragraphs": [
+        ["ENEMY:", "STRENGTH AND MOVES", "NOT KNOWN. EXPECT", "STRONG RESISTANCE", "IN GEISA."],
+        ["OUR FORCES:", "OUR TANKS PUSH INTO", "WESTERN GEISA AND", "TAKE THE NORTH", "BRIDGE OVER THE", "ULSTER. WE HOLD THE", "BORDER IN THE SOUTH."],
+        ["STRIKE SUPPORT:", "SUPPORT OUR PUSH.", "KEEP CLEAR OF OUR", "TANKS."]
+      ],
+      "map": { "x0": -1350, "y1": -2700, "k": 0.055 },
+      "push": null,
+      "courses": [],
+      "units": [[-830, -3250], [-1180, -4000]],
+      "ourPush": { "path": [[-760, -3700], [-400, -3715], [-50, -3740], [400, -3770], [760, -3798]], "label": "BRIDGEHEAD" },
+      "labels": [
+        { "text": "GEISA", "at": [600, -4500] },
+        { "text": "BORDER", "at": [-1150, -4400] },
+        { "text": "ULSTER", "at": [1180, -3000] }
+      ]
+    },
+    "geisa-south": {
+      "day": 16,
+      "win": "WIN THE LINE",
+      "paragraphs": [
+        ["ENEMY:", "ARMOUR EXPECTED OVER", "THE SOUTH AND TOWN", "BRIDGES AND UP THE", "WEST ROAD. MAIN PUSH", "EXPECTED OVER THE", "SOUTH BRIDGE ABOUT", "08:00."],
+        ["OUR FORCES:", "OUR TANKS ATTACK", "ALONG THE ULSTER", "SOUTH OF GEISA AND", "HOLD IN THE SOUTH."],
+        ["STRIKE SUPPORT:", "SUPPORT OUR TANKS.", "STOP HIS COLUMNS AT", "THE SOUTH BRIDGE."]
+      ],
+      "push": { "path": [[1000, -5520], [700, -5525], [530, -5270], [470, -4900], [480, -4500], [470, -4170]] },
+      "roads": [
+        { "pts": [[1057, -5496], [687, -5533], [481, -5092], [324, -5079], [395, -5000], [641, -4302], [457, -4316], [391, -4203], [474, -4048]] }
+      ],
+      "courses": [
+        { "route": ["town"] },
+        { "along": [[-745, -5675], [-389, -5056], [26, -5163], [324, -5079]], "trim": [2, 9] }
+      ],
+      "labels": [
+        { "text": "GEISA", "at": [1150, -4000] },
+        { "text": "BORDER", "at": [-700, -3700] }
+      ]
+    },
+    "geisa-town": {
+      "day": 17,
+      "win": "TAKE THE EAST QUARTER",
+      "paragraphs": [
+        ["ENEMY:", "ARMOUR EXPECTED DOWN", "THE EAST ROAD AND", "OVER THE FIELDS.", "COUNTER-ATTACK", "EXPECTED DOWN THE", "EAST ROAD ABOUT", "07:00."],
+        ["OUR FORCES:", "OUR TANKS ATTACK", "INTO GEISA'S EAST", "QUARTER."],
+        ["STRIKE SUPPORT:", "SUPPORT OUR ATTACK.", "BREAK HIS", "COUNTER-ATTACK.", "SPARE THE HOUSES."]
+      ],
+      "map": { "x0": 250, "y1": -3250, "k": 0.0838 },
+      "ourRoad": false,
+      "units": [[650, -3900], [600, -4650], [640, -5150]],
+      "push": { "path": [[2290, -3712], [1687, -3752], [1464, -3955], [1260, -4020]] },
+      "roads": [
+        { "pts": [[2307, -3711], [1687, -3752], [1464, -3960], [1249, -4016], [1199, -4193], [733, -4245]] }
+      ],
+      "courses": [
+        { "along": [[1928, -4450], [1500, -4380], [1052, -4299]], "trim": [2, 4] }
+      ],
+      "labels": [
+        { "text": "GEISA", "at": [600, -4400] },
+        { "text": "EAST QUARTER", "at": [1300, -4250] }
+      ]
+    }
+  }
+}
