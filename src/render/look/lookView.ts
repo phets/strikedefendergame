@@ -574,11 +574,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     }
   }
   /** What the battle builds later than the view (the staged collapses' bakes, loaded after it) built behind the table,
-   * with the battle's settings, off the screen, in one slice: their pipelines made by the GPU's compiler in the
-   * background while the table stands, not 2.5 s into the battle (collapse.ts warmParts). */
+   * with the battle's settings, off the screen, a slice a frame: their pipelines made by the GPU's compiler in the
+   * background, and their buffers, while the table stands, not 2.5 s into the battle (collapse.ts warmParts). */
   async function warmLater(signal: AbortSignal): Promise<void> {
-    const parts = await look.collapses?.warmParts();
-    if (!parts) return;
+    const later = await look.collapses?.warmParts();
+    if (!later) return;
+    const { parts } = later;
     const cur = applied, mine = swap.mine();
     try {
       signal.throwIfAborted();
@@ -596,6 +597,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
           leave: () => { applyRung(cur.r, cur.scale, cur.index, true); table.setOnTable(true, tableCut); },
         }, { only: parts });
         stages.warmLater = Math.round(performance.now() - t);
+        later.done();
       } finally { target.dispose(); }
     } finally { parts.removeFromParent(); }
   }
