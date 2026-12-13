@@ -69,8 +69,8 @@ export function storeScene(items: readonly StoreItem[], shelf: THREE.Object3D, s
     scene.add(group);
     const isGun = isGunOf(item.asset), stand = cutOutOf(x, isGun ? shells : [], true);
     stand.group.visible = true; scene.add(stand.group);
-    // (The charges it comes with, lit as dots in front of its cut-out.)
-    const rounds = chargesOf(item.asset);
+    // (The charges it comes with, lit as dots in front of its cut-out; none for a unit with one charge.)
+    const rounds = chargesOf(item.asset) > 1 ? chargesOf(item.asset) : 0;
     stand.pips.forEach((p, j) => { p.visible = j < Math.min(6, rounds); const m = p.material as THREE.MeshStandardMaterial; m.emissive.set(0xffc870); m.emissiveIntensity = 1.6; });
     const tag = partsNamed(group, /^tag$/)[0]!;
     tag.scale.setScalar(TAG.scale); tag.position.set(0, -0.003 * (1 - TAG.scale), 0.165 * (1 - TAG.scale) + 0.003);

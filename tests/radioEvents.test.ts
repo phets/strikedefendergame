@@ -84,10 +84,10 @@ describe('the flights, SPIT played', () => {
   it("says a pass in order: check-in, then its release (weapons away, or its kill line); home to rearm once its rounds are spent", () => {
     const order = hog.map(e => e.is).filter(is => ['checkIn', 'rollingIn', 'weaponsAway', 'kills', 'returning'].includes(is));
     expect(order[0]).toBe('checkIn');
-    // Hog 11 flies two passes a sortie (its rounds): its first return comes after its second release.
+    // Hog 11 flies one pass a sortie (one charge since 2026-12-13): its first return comes after its release.
     const back = order.indexOf('returning');
-    expect(back).toBeGreaterThan(2);
-    expect(order.slice(0, back).filter(is => is === 'weaponsAway' || is === 'kills').length).toBeGreaterThanOrEqual(2);
+    expect(back).toBeGreaterThan(1);
+    expect(order.slice(0, back).filter(is => is === 'weaponsAway' || is === 'kills').length).toBeGreaterThanOrEqual(1);
   });
 
   it('says rolling in only when it comes long enough after its check-in', () => {
