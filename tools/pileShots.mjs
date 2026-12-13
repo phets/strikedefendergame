@@ -9,6 +9,11 @@
  * `settled` (the first pile, from further). The fallen houses, the frame's draws and the collapses' draws each way
  * (`__strike.drawCensus`, by kind) printed with each; at the end the batch's worst frame of copying.
  *
+ * `SWITCH=lod` in the environment: the same battle, each moment pictured with the piles' far detail on
+ * (`__strike.setPileLod(true)`, the prototype) and off (every cell in full, as before), from play zoom, mid, close and
+ * low; then a zoom over one pile across the switch distance, frame by frame each way (`zoom-<k>-on|off.png`), the
+ * cells drawn far in each.
+ *
  *   node tools/pileShots.mjs <out folder> [query, rung=5] [mission, geisa-town]
  *
  * @module
@@ -23,7 +28,8 @@ import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, WEBGPU_FLAG, launchBro
 const [out, query = 'rung=5', mission = 'geisa-town'] = process.argv.slice(2);
 if (!out) throw new Error('pileShots: node tools/pileShots.mjs <out folder> [query] [mission]');
 mkdirSync(out, { recursive: true });
-const W = 1920, H = 1080, DIFF = 8, STRIKES = 30, UNTIL_S = 200;
+const W = 1920, H = 1080, DIFF = 8, STRIKES = 30, UNTIL_S = 200, SWITCH = process.env.SWITCH ?? 'batch';
+if (!['batch', 'lod'].includes(SWITCH)) throw new Error(`pileShots: SWITCH ${SWITCH}: batch or lod`);
 const TYPES = ['pig', 'buff', 'hog', 'viper', 'heavy', 'light'];
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const server = await createServer({ root: ROOT, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
@@ -54,21 +60,22 @@ try {
   const paused = async on => { if ((await page.evaluate(() => window.__strike.isPaused())) !== on) await page.keyboard.press('KeyP'); };
   /** The moment `name` pictured both ways, compared: from `dist` m, at settled pile `pile` (`__strike.pileSpots`'s
    * index; -1 the latest; none: the column's lead). */
-  const shoot = async (name, dist, pile, turn = 0) => {
+  const shoot = async (name, dist, pile, turn = 0, el = null) => {
     await paused(true);
-    const at = await page.evaluate(([d, k, t]) => {
+    const at = await page.evaluate(([d, k, t, e]) => {
       window.__strike.lookAtLead();
       const spots = window.__strike.pileSpots(), p = k == null ? null : spots.at(k), c = window.__strike.cameraNow();
-      window.__strike.lookFrom({ ...c, ...(p ? { at: { x: p.x, y: -p.z } } : {}), az: c.az + t, dist: d ?? c.dist });
+      window.__strike.lookFrom({ ...c, ...(p ? { at: { x: p.x, y: -p.z } } : {}), az: c.az + t, dist: d ?? c.dist, ...(e == null ? {} : { el: e }) });
       return p ? { x: Math.round(p.x), y: Math.round(-p.z), piles: spots.length } : null;
-    }, [dist, pile, turn]);
+    }, [dist, pile, turn, el]);
     const files = {}, draws = {};
     for (const [tag, on] of [['together', true], ['apart', false], ['again', true]]) {
-      await page.evaluate(v => window.__strike.setPileBatch(v), on);
+      await page.evaluate(([v, w]) => (w === 'lod' ? window.__strike.setPileLod(v) : window.__strike.setPileBatch(v)), [on, SWITCH]);
       await page.waitForTimeout(1500);
       files[tag] = join(out, `${name}-${tag}.png`);
       await page.screenshot({ path: files[tag] });
       // (The collapses' draws in this frame, by kind: the same houses both ways.)
+      if (SWITCH === 'lod') draws[`${tag}Lod`] = await page.evaluate(() => window.__strike.pileLodStats());
       draws[tag] = await page.evaluate(async () => Object.fromEntries(Object.entries(await window.__strike.drawCensus(8)).filter(([k]) => k.includes('collapses')).map(([k, v]) => [k, v.main])));
     }
     const row = { at, time: await page.evaluate(() => +window.__strike.time().toFixed(1)), fallen: await page.evaluate(() => window.__strike.fallen().length), stats: await page.evaluate(() => window.__strike.frameStats()),
@@ -103,6 +110,31 @@ try {
   // (The same, the camera turned a little: whether the piles apart change which of two slabs in one plane shows.)
   await shoot('embersTurned', 70, -1, 0.06);
   await shoot('settled', 120, 0);
+  if (SWITCH === 'lod') {
+    // (More places: play zoom, mid, close, the switch line in view, low over the ground.)
+    await shoot('play', 320, -1);
+    await shoot('mid', 190, -1, 1.2);
+    await shoot('close', 40, -1, 0.5);
+    await shoot('closeEdge', 90, -1, 2.4, 0.35);
+    await shoot('low', 60, 0, 3, 0.12);
+    // (A zoom over the first pile across the switch distance, each frame both ways.)
+    report.zoom = [];
+    for (let k = 0; k < 8; k++) {
+      const dist = 110 + k * 14;
+      await page.evaluate(d => { const p = window.__strike.pileSpots()[0], c = window.__strike.cameraNow(); window.__strike.lookFrom({ ...c, at: { x: p.x, y: -p.z }, dist: d }); }, dist);
+      const row = { dist };
+      for (const [tag, on] of [['on', true], ['off', false]]) {
+        await page.evaluate(v => window.__strike.setPileLod(v), on);
+        await page.waitForTimeout(800);
+        await page.screenshot({ path: join(out, `zoom-${k}-${tag}.png`) });
+        row[tag] = await page.evaluate(() => window.__strike.pileLodStats());
+      }
+      row.diff = await compare(join(out, `zoom-${k}-on.png`), join(out, `zoom-${k}-off.png`));
+      report.zoom.push(row);
+      console.log(`pileShots: zoom ${JSON.stringify(row)}`);
+    }
+    await page.evaluate(() => window.__strike.setPileLod(true));
+  }
   // (The batch's copying: the longest a frame's took, ms, over the battle; BUDGET keeps it short.)
   report.copying = await page.evaluate(() => window.__strike.pileBatchMs());
   // (Each batched pile's slot against its own paint: none should differ.)
