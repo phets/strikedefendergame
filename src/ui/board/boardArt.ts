@@ -268,12 +268,10 @@ function ruledSteps(len: number, tip: number, ink: Ink, seed: number): (() => vo
   const rnd = seeded(seed), n = Math.max(2, Math.round(len / (tip * 6))), stops = Array.from({ length: n + 1 }, () => (0.86 + 0.14 * rnd()).toFixed(3));
   const line = (q: CanvasRenderingContext2D) => { q.beginPath(); q.moveTo(pad, y); q.lineTo(pad + len, y); q.stroke(); };
   const pieces = Math.max(1, Math.ceil(W / RULED_PIECE));
-  // (The whole line put together in a canvas the CPU holds, as its pieces are, and sent to the GPU once, with the last
-  // (onGpu): made a GPU canvas, its first piece held a frame of the result's rise 29-31 ms.)
   let whole: HTMLCanvasElement | null = null;
   return Array.from({ length: pieces }, (_, k) => () => {
     if (kept.has(key)) return;
-    if (!whole) { whole = canvasOf(W, H); const w = ctxOf(whole); w.fillStyle = '#fff'; w.fillRect(0, 0, W, H); }
+    if (!whole) { whole = canvasOf(W, H); const w = whole.getContext('2d')!; w.fillStyle = '#fff'; w.fillRect(0, 0, W, H); }
     const x0 = k * RULED_PIECE, x1 = Math.min(W, x0 + RULED_PIECE), from = Math.max(0, x0 - over), to = Math.min(W, x1 + over);
     const c = canvasOf(to - from, H), g = ctxOf(c);
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, H);
@@ -288,7 +286,7 @@ function ruledSteps(len: number, tip: number, ink: Ink, seed: number): (() => vo
     g.translate(-from, 0);
     feltEdgesOn(g, tip, line);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    ctxOf(whole).drawImage(c, x0 - from, 0, x1 - x0, H, x0, 0, x1 - x0, H);
+    whole.getContext('2d')!.drawImage(c, x0 - from, 0, x1 - x0, H, x0, 0, x1 - x0, H);
     if (k === pieces - 1) kept.set(key, { c: onGpu(whole), ox: pad, oy: y });
   });
 }
