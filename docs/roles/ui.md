@@ -86,8 +86,10 @@ the lead's notes, art-direction/esc-menu/PLAN.md (mock-ups in mockups/, the dust
   first (a slide change holds on its bare light until its sheet's marks are in). The dust pane, its texture and the
   motes are hidden in the board's start-up warm-up and built at the first ESC too (its opening: 15-16 ms at worst). The
   result's marks are painted ahead from 6 s after the board is made (`RESULT_WARM_AFTER_MS`), not in the start-up
-  frames. A level rule's felt is told its way (`feltOn(..., 0)`: no direction finding, the rim's blur down the columns
-  only). Every mark painted ahead is a `board-warm` performance measure, every slide painted a `board-paint`;
+  frames, and the idle-time paint-ahead spends AHEAD_MS at most a callback. A level rule's felt is told its way
+  (`feltOn(..., 0)`: no direction finding, the rim's blur down the columns only), and a long rule is painted in 320 px
+  pieces (`ruledSteps`, grain carried on with `grainX`), each its own step. **Still open:** a 20-30 ms frame about
+  6.5-10 s into a battle in some runs on this branch (main's play stayed 9-13 ms in the same rounds); not traced yet. Every mark painted ahead is a `board-warm` performance measure, every slide painted a `board-paint`;
   escMenuShots' measure lists them per window. **Measuring start-up:** main's own start runs a 250-380 ms main-thread
   task (layBattle → frontOnGround → openStreets) that may land in the first 2 s of frames: judge start-up on the
   median and p95 frame, not its worst.
