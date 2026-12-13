@@ -44,6 +44,11 @@ export interface MarkLayer {
     /** A building's roof faces tinted (its outline, x and y pairs, m, and its height, m: what is seen inside its
      * smallest box and over half its height), or only their edge, `ink.width` px wide, inside it. */
     roof(ring: ArrayLike<number>, high: number, ink: Ink): void;
+    /** A text lying on the ground (written on the projector's sheet): set as the screen's (`set`, px; its point `at`
+     * the middle of its capitals' height, `set.align`'s end there), each px `mpp` metres, its line running `turn` rad
+     * (from east toward north) and its capitals standing up from it, its strokes `set.bold` px bolder. Text the atlas
+     * has not got yet is left out. */
+    text(at: Pt, text: string, set: TextSet & { ink: Ink; bold?: number }, mpp: number, turn: number): void;
   };
   /** The screen's shapes, px (from `anchor`'s point on the screen where one is given: anchorAt's; else from the screen's
    * top left): a segment, an arc (turns from +x toward +y),
@@ -145,6 +150,18 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       last = shapes.length > before ? shapes.length - 1 : -1;
     }
   };
+  // (A glyph on the ground: its box held square to its own line, laid round the box's middle and turned `turn` there:
+  // the shader turns the pixel back (markNode.ts shapeDistance). A cell's v runs down the letter, the ground's y up it.)
+  const groundText = (at: Pt, str: string, set: TextSet & { ink: Ink; bold?: number }, mpp: number, turn: number) => {
+    const c = Math.cos(turn), sn = Math.sin(turn);
+    for (const g of layoutText(atlas, str, set)) {
+      const lx = ((g.x0 + g.x1) / 2) * mpp, ly = -((g.y0 + g.y1) / 2) * mpp, hw = ((g.x1 - g.x0) / 2) * mpp, hh = ((g.y1 - g.y0) / 2) * mpp;
+      const mx = at.x + lx * c - ly * sn, my = at.y + lx * sn + ly * c;
+      const before = shapes.length;
+      add(0, KIND.glyph, [mx - hw, my - hh, mx + hw, my + hh, g.cell.u0, g.cell.v1, g.cell.u1, g.cell.v0, turn], set.ink);
+      if (shapes.length > before && (g.bold || set.bold)) shapes[before]!.bold = g.bold + (set.bold ?? 0);
+    }
+  };
   const text = (at: Pt, str: string, set: TextSet & { ink: Ink }, anchor?: number) => {
     for (const g of layoutText(atlas, str, set)) {
       add(1, KIND.glyph, [at.x + g.x0, at.y + g.y0, at.x + g.x1, at.y + g.y1, g.cell.u0, g.cell.v0, g.cell.u1, g.cell.v1], set.ink, anchor);
@@ -164,6 +181,7 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       quad: (a, via, b, ink) => add(0, KIND.quad, curve(a, via, b), ink),
       polyline: (points, ink) => polyline(0, points, ink),
       fill: (triangles, ink) => fill(0, triangles, ink),
+      text: groundText,
       // (Its height carried as the ink's metres: half of it is the shader's eaves.)
       roof: (ring, high, ink) => add(0, KIND.roof, boxOf(ring), { ...ink, metres: high }),
     },

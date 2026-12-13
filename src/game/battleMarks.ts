@@ -117,7 +117,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
     const metresPerPx = (q: { x: number; y: number; z: number }) => view.metresPerPx(q);
     // (The position drawn in the world where the view has marks (src/render/marks); off the screen, an arrow at its edge.)
     const positionsSvg = positions.filter(position => !position.isUnmarked).map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, { ...ground, metresPerPx }, s) : positionSvg(ground, s); }).join('');
-    if (view.marks && positions[0] && !positions[0].isUnmarked && wantsMarksSample()) mountMarksSample(view.marks, ground, positions[0]);
+    if (view.marks && positions[0] && wantsMarksSample()) mountMarksSample(view.marks, ground, positions[0]);
     // (The call aimed, worked out every frame on every view: its forecast is the HUD's loss to come.)
     const aim = orders.aim();
     if (view.marks) {

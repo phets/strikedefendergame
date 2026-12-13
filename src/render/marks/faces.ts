@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three/webgpu';
 import digitsFont from '../../ui/fonts/kit-digits.ttf?url';
-import monoFont from '../../ui/fonts/kit-mono.ttf?url';
+import typedFont from '../../ui/fonts/special-elite.woff?url';
 import stencilFont from '../../ui/fonts/kit-stencil.ttf?url';
 
 /** The atlas's size, px, a cell's, the size a character is drawn at, its pen's left and baseline in its cell, and the
@@ -20,13 +20,15 @@ import stencilFont from '../../ui/fonts/kit-stencil.ttf?url';
 export const ATLAS_W = 1024, CELL = 48, PAD = 8, BASE = 36, RADIUS = 8;
 const ATLAS_H = 512, FONT_PX = 32;
 /** The height of a capital, of the size (the text's middle is held half of it over the baseline). */
-const CAP = 0.7;
+export const CAP = 0.7;
 
-/** The faces: bold numerals (counts, the clock's "m:ss"), stencil capitals (tags), a plain mono (everything else). */
+/** The faces: bold numerals (counts, the clock's "m:ss"), stencil capitals (tags), and the typed face (everything
+ * else: Special Elite, the wall sheets' typed hand, src/ui/board/boardLayout.ts HANDS; the owner, 2026-12-13: every
+ * projected text in the sheets' two faces). */
 export const FACES = {
   digits: { family: 'Marks Digits', url: digitsFont, chars: '0123456789:.%+-x$' },
   stencil: { family: 'Marks Stencil', url: stencilFont, chars: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ -!' },
-  mono: { family: 'Marks Mono', url: monoFont, chars: Array.from({ length: 95 }, (_, k) => String.fromCharCode(32 + k)).join('') },
+  typed: { family: 'Marks Typed', url: typedFont, chars: Array.from({ length: 95 }, (_, k) => String.fromCharCode(32 + k)).join('') },
 } as const;
 /** A face's name. */
 type Face = keyof typeof FACES;
@@ -41,7 +43,7 @@ interface PlacedGlyph { x0: number; y0: number; x1: number; y1: number; cell: Gl
  * character: H, or 0 for the numerals). */
 interface FaceMeasure { cap: number; stroke: number }
 /** Each face's reference character. */
-const REFERENCE: Readonly<Record<string, string>> = { digits: '0', stencil: 'H', mono: 'H' };
+const REFERENCE: Readonly<Record<string, string>> = { digits: '0', stencil: 'H', typed: 'H' };
 /** How a text is set: its face, its size (px: a capital's height is CAP of it), and which end is at its point. */
 export interface TextSet { face: Face; px: number; align?: 'left' | 'centre' | 'right' }
 
@@ -139,14 +141,14 @@ function measureOf(alpha: Float32Array): FaceMeasure {
 }
 
 /** `text`'s characters placed by `set`, px from its point (the middle of a capital's height at the point, y down); a
- * character its face lacks is taken from the numerals, then the mono (the stencil has no digits: "HOG 2"), drawn at the
+ * character its face lacks is taken from the numerals, then the typed face (the stencil has no digits: "HOG 2"), drawn at the
  * host's capital height and stroke weight (scaled, and made bolder by the difference), so a mixed tag reads as one word;
  * one none has is left out (its space kept). */
 export function layoutText(atlas: Atlas, text: string, set: TextSet): PlacedGlyph[] {
   const k = set.px / FONT_PX, placed: PlacedGlyph[] = [], host = atlas.measures[set.face];
   let pen = 0;
   for (const char of text) {
-    const from = ([set.face, 'digits', 'mono'] as Face[]).find(f => atlas.cells.has(f + char)), cell = from ? atlas.cells.get(from + char) : undefined;
+    const from = ([set.face, 'digits', 'typed'] as Face[]).find(f => atlas.cells.has(f + char)), cell = from ? atlas.cells.get(from + char) : undefined;
     const own = from ? atlas.measures[from] : undefined, s = from !== set.face && host && own ? host.cap / own.cap : 1;
     const bold = from !== set.face && host && own ? Math.max(0, (host.stroke - own.stroke * s) / 2) * k : 0;
     if (cell && char !== ' ') placed.push({ x0: pen - PAD * k * s, y0: -BASE * k * s, x1: pen + (CELL - PAD) * k * s, y1: (CELL - BASE) * k * s, cell, bold });
@@ -155,6 +157,13 @@ export function layoutText(atlas: Atlas, text: string, set: TextSet): PlacedGlyp
   const dx = set.align === 'right' ? -pen : set.align === 'centre' ? -pen / 2 : 0, dy = (CAP * set.px) / 2;
   for (const g of placed) { g.x0 += dx; g.x1 += dx; g.y0 += dy; g.y1 += dy; }
   return placed;
+}
+
+/** How wide `text` is set by `set`, px (its advances; a character no face has is 0.6 of the size, as layoutText). */
+export function textWidth(atlas: Atlas, text: string, set: TextSet): number {
+  let w = 0;
+  for (const char of text) { const from = ([set.face, 'digits', 'typed'] as Face[]).find(f => atlas.cells.has(f + char)); w += (from ? atlas.cells.get(from + char)!.advance : 0.6) * set.px; }
+  return w;
 }
 
 /** Signed distances (8 bits: 0.5 on the edge, 0.5 + d / 2r inside, clamped) of a `w` × `h` coverage, `r` px reach. */

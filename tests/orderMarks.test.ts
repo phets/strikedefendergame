@@ -28,7 +28,8 @@ describe('our aim', () => {
     snapLine(r.layer, m, { x: 0, y: 0 }, { x: 30, y: 10 });
     warningMarks(r.layer, ground, m, { x: 20, y: 0 }, lossText(40, true), 1);
     expect(r.drawn.filter(d => d.space === 'screen')).toEqual([]);
-    expect(r.drawn.some(d => d.ink.rgb === m.warn.rgb && d.kind === 'segment')).toBe(true);
+    // (Its loss typed on the ground in the sheets' typed face, in the warning's light.)
+    expect(r.drawn.filter(d => d.kind === 'text').map(d => [d.space, d.text, (d.args[2] as { face: string }).face, d.ink.rgb])).toEqual([['ground', 'X -40', 'typed', m.warn.rgb]]);
   });
   it("fills an ordered call's time ring as its impact nears, from its first time seen", () => {
     expect([timeGone(10, 10), timeGone(5, 10), timeGone(0, 10), timeGone(3, 0)]).toEqual([0, 0.5, 1, 0]);
@@ -63,9 +64,9 @@ describe('a pass in the air', () => {
     expect(ground_.filter(d => d.kind === 'segment' && d.ink.rgb === m.pass.rgb)).toHaveLength(m.pass.chevrons ? 10 : 0);
     expect(ground_.some(d => d.kind === 'polyline' && d.ink.rgb === m.pass.hot)).toBe(true);
     expect(numbersOf(r.drawn).some(Number.isNaN)).toBe(false);
-    // (Its loss, X -30, written in the red: an X's two strokes, two minus strokes' worth, the figures; nothing on the screen.)
+    // (Its loss, X -30, typed on the ground in the red in the sheets' typed face; nothing on the screen.)
     expect(r.drawn.filter(d => d.space === 'screen')).toEqual([]);
-    expect(r.drawn.filter(d => d.ink.rgb === m.pass.hot && d.kind === 'segment').length).toBeGreaterThanOrEqual(3);
+    expect(r.drawn.filter(d => d.kind === 'text').map(d => [d.space, d.text, (d.args[2] as { face: string }).face, d.ink.rgb])).toEqual([['ground', 'X -30', 'typed', m.pass.hot]]);
   });
   it('writes a loss in the marks\' faces: a minus, an X when shot down', () => {
     expect([lossText(29.6, false), lossText(12, true)]).toEqual(['-30', 'X -12']);
