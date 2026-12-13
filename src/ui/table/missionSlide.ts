@@ -1,7 +1,8 @@
 /**
  * The mission slide (a video game's mission chooser; the owner, 2026-12-11): one acetate on the projector over the
- * map in the open case. Each mission's area bounded by a hand-drawn felt-tip border that follows the ground's own lines
- * (the 1985 border, the rivers, the main roads: missionAreas.ts grows the areas), its number circled, its name and its
+ * map in the open case. Each mission's area bounded by a hand-drawn felt-tip border: the owner's own lines where he drew
+ * them (missionBorders.ts, the line's felt stroke itself drawn), else one that follows the ground's own lines (the 1985
+ * border, the rivers, the main roads: missionAreas.ts grows the areas), its number circled, its name and its
  * stars written inside; a locked mission's faint and crossed through. The hover's bolder border, the friendly blue
  * hatching of the picked area and the won stars' fill are the projector's (projector.ts), read from this slide's
  * codes.
@@ -9,7 +10,7 @@
  * @module
  */
 import type { MissionTile } from '../../game/outerModel';
-import { areaMiddle, areasOf, isBorder } from './missionAreas';
+import { areaMiddle, areasOf, boxIn, isBorder } from './missionAreas';
 import { AREAS, SLIDE_PX } from './projector';
 import { canvasOf, newSlide, seeded, sheetBody, SHEET_RECT, type SlidePaint } from './slideArt';
 import { feltOn } from './feltStroke';
@@ -25,16 +26,25 @@ const BLACK = 'rgba(2,2,3,1)', FAINT = 'rgba(24,24,30,0.42)';
 const GRID_W = 380;
 const COST = { border: 160, river: 120, main: 90, minor: 36, stream: 30 } as const;
 
+/** A drawn border's crossing cost (a cell under its line): a wall, never crossed while a way round is open. */
+const WALL = 1e6;
+
 /** A line of the ground (the area's frame, m) with its kind. */
 export interface GroundLine { kind: keyof typeof COST; pts: readonly (readonly [number, number])[] }
 
-/** What the slide is painted from: the missions (in order), each one's place on the slide (u, v), the map's corners on
- * the slide (u, v; from, to), the ground's lines on the slide (u v points). */
+/** A line on the slide: its u v points. */
+type UvLine = readonly (readonly [number, number])[];
+
+/** What the slide is painted from: the missions (in order), each one's place on the slide (u, v; a point inside its
+ * drawn area where the borders are drawn), the map's corners on the slide (u, v; from, to), the ground's lines on the
+ * slide, and the owner's drawn borders on the slide where the chapter has them (missionBorders.ts: the areas are cut
+ * by them, not grown over the ground's lines). */
 interface SlideInput {
   missions: readonly MissionTile[];
   sites: readonly (readonly [number, number])[];
   map: { u0: number; v0: number; u1: number; v1: number };
-  lines: readonly { kind: GroundLine['kind']; uv: readonly (readonly [number, number])[] }[];
+  lines: readonly { kind: GroundLine['kind']; uv: UvLine }[];
+  drawn?: readonly UvLine[];
 }
 
 /** The slide painted: its picture, each mission's area at a slide point (`areaAt(u, v)`, -1 none) and where its writing
@@ -44,9 +54,10 @@ export interface MissionSlide { paint: SlidePaint; areaAt(u: number, v: number):
 /** The areas' grids by the map and sites they were grown for (the table is built again after every battle). */
 const GROWN = new Map<string, { ids: Int16Array; gw: number; gh: number }>();
 
-/** The areas grown over the map's grid from the sites, the lines dear to cross (GROWN keeps them). */
+/** The areas grown over the map's grid from the sites, the lines dear to cross, or walled in by the drawn borders where
+ * there are some (GROWN keeps them). */
 function grow(i: SlideInput): { ids: Int16Array; gw: number; gh: number } {
-  const key = JSON.stringify([i.map, i.sites]);
+  const key = JSON.stringify([i.map, i.sites, i.drawn ?? null]);
   const kept = GROWN.get(key);
   if (kept) return kept;
   const { u0, v0, u1, v1 } = i.map, gw = GRID_W, gh = Math.max(8, Math.round((gw * (v1 - v0)) / (u1 - u0)));
@@ -56,18 +67,67 @@ function grow(i: SlideInput): { ids: Int16Array; gw: number; gh: number } {
   const toGrid = ([u, v]: readonly [number, number]) => [((u - u0) / (u1 - u0)) * gw, ((v - v0) / (v1 - v0)) * gh] as const;
   // (Each kind its own byte: the dearest line through a cell sets its cost.)
   const byteOf = (k: GroundLine['kind']) => Math.round((COST[k] / COST.border) * 255);
-  for (const l of [...i.lines].sort((a, b) => COST[a.kind] - COST[b.kind])) {
-    g.strokeStyle = `rgb(${byteOf(l.kind)},0,0)`; g.lineWidth = l.kind === 'border' ? 2.4 : l.kind === 'river' || l.kind === 'main' ? 1.8 : 1.2;
+  // (Drawn borders: their lines walls two cells wide, no gap a diagonal step could slip through; each area grown from
+  // its site up to them, the walls' own cells shared out between the two sides.)
+  const walls = i.drawn?.map(uv => ({ kind: 'border' as const, uv })), top = walls ? WALL : COST.border;
+  for (const l of walls ?? [...i.lines].sort((a, b) => COST[a.kind] - COST[b.kind])) {
+    g.strokeStyle = walls ? '#f00' : `rgb(${byteOf(l.kind)},0,0)`; g.lineWidth = walls ? 2 : l.kind === 'border' ? 2.4 : l.kind === 'river' || l.kind === 'main' ? 1.8 : 1.2;
     g.beginPath();
     l.uv.forEach((p, k) => { const [x, y] = toGrid(p); if (k) g.lineTo(x, y); else g.moveTo(x, y); });
     g.stroke();
   }
   const d = g.getImageData(0, 0, gw, gh).data, cost = new Float32Array(gw * gh);
-  for (let c = 0; c < gw * gh; c++) cost[c] = 1 + (d[c * 4]! / 255) * COST.border;
+  for (let c = 0; c < gw * gh; c++) cost[c] = 1 + (d[c * 4]! / 255) * top;
   const ids = areasOf({ w: gw, h: gh, cost }, i.sites.map(s => toGrid(s)));
   const made = { ids, gw, gh };
   GROWN.set(key, made);
   return made;
+}
+
+/** Where mission `k`'s writing goes inside its area of `ids` (`gw` x `gh` cells, each `cw` x `ch` slide px): the
+ * largest pen (from the full `size` down to half) at which one of its `forms` (its name on one line or two; `widthOf`
+ * a form's width at the full pen, its number's circle in) fits wholly in the area `clear` px and a little more from its
+ * edge, nearest where it is wanted (`want`: the writing's middle, cells); its pen, lines and number's cell. Null: none
+ * fits. (The box: the circled number's left to the name's or the stars' right, its top to the stars' foot.) */
+function fitted(ids: Int16Array, gw: number, gh: number, k: number, o: { want: readonly [number, number]; cw: number; ch: number; size: number; clear: number; forms: readonly string[][]; widthOf(ls: readonly string[]): number }): { pen: number; lines: string[]; i: number; j: number } | null {
+  for (let pen = o.size; pen >= o.size * 0.5; pen -= o.size * 0.04) for (const lines of o.forms) {
+    const m = o.clear + pen * 0.12, right = Math.max((o.widthOf(lines) * pen) / o.size, pen * 2.92) + m;
+    const left = -pen * 0.7 - m, top = -pen * 0.7 - m, foot = pen * (0.98 + (lines.length - 1) * 0.95 + 0.4) + m;
+    const [ra, rb] = [top / o.ch, foot / o.ch].sort((a, b) => a - b) as [number, number], [ca, cb] = [left / o.cw, right / o.cw].sort((a, b) => a - b) as [number, number];
+    const at = boxIn(ids, gw, gh, k, [Math.floor(ca), Math.ceil(cb), Math.floor(ra), Math.ceil(rb)], [o.want[0] - (ca + cb) / 2, o.want[1] - (ra + rb) / 2]);
+    if (at) return { pen, lines: [...lines], i: at[0], j: at[1] };
+  }
+  return null;
+}
+
+/** The drawn borders `lines` (u v) as felt strokes: on `lg` (the felt's own layer, `bx`, `by` its place on the slide;
+ * null when the felt made before is used again) one stroke as wide as the grown borders' line (`tip` × 1.2) through
+ * every line and round the map's `edge` (x0, y0, x1, y1 on the slide), the lines held inside it; on `g2` (the hover's
+ * ink) the same `tip` × 3.2 wide. Full ink: where the lines meet the edge the two strokes overlap, and the felt holds
+ * the densest ink at its darkest (feltStroke.ts DENSEST), so no darker spot. Each line drawn through its points'
+ * midpoints (quadratic curves: no corners). */
+function drawnBorders(lines: readonly UvLine[], lg: CanvasRenderingContext2D | null, g2: CanvasRenderingContext2D, at: { bx: number; by: number; tip: number; edge: readonly [number, number, number, number] }): void {
+  const n = SLIDE_PX, [x0, y0, x1, y1] = at.edge;
+  const trace = (g: CanvasRenderingContext2D, dx: number, dy: number) => {
+    g.beginPath();
+    for (const l of lines) {
+      const p = l.map(([u, v]) => [u * n - dx, v * n - dy] as const);
+      g.moveTo(p[0]![0], p[0]![1]);
+      for (let k = 1; k < p.length - 1; k++) g.quadraticCurveTo(p[k]![0], p[k]![1], (p[k]![0] + p[k + 1]![0]) / 2, (p[k]![1] + p[k + 1]![1]) / 2);
+      g.lineTo(p[p.length - 1]![0], p[p.length - 1]![1]);
+    }
+  };
+  for (const [g, dx, dy, width, ink] of [[lg, at.bx, at.by, at.tip * 1.2, 'rgba(3,3,4,1)'], [g2, 0, 0, at.tip * 3.2, 'rgba(2,2,3,1)']] as const) {
+    if (!g) continue;
+    g.save(); g.lineCap = g.lineJoin = 'round'; g.lineWidth = width; g.strokeStyle = ink;
+    // (The lines held to the map's edge stroke's outer side, then that edge: one path's stroke clipped, then the
+    // edge's.)
+    const r = width / 2;
+    g.save(); g.beginPath(); g.rect(Math.min(x0, x1) - dx - r, Math.min(y0, y1) - dy - r, Math.abs(x1 - x0) + 2 * r, Math.abs(y1 - y0) + 2 * r); g.clip();
+    trace(g, dx, dy); g.stroke(); g.restore();
+    g.beginPath(); g.rect(Math.min(x0, x1) - dx, Math.min(y0, y1) - dy, Math.abs(x1 - x0), Math.abs(y1 - y0)); g.stroke();
+    g.restore();
+  }
 }
 
 /** A star's outline path, its middle (x, y), its outer radius `r`. */
@@ -113,12 +173,15 @@ export function paintMissionSlide(i: SlideInput): MissionSlide {
   const tip = Math.max(11, cw * 2.4), xs = [px0, px0 + (gw + 1) * cw], ys = [py0, py0 + (gh + 1) * ch];
   const bx = Math.max(0, Math.floor(Math.min(...xs) - tip * 2)), by = Math.max(0, Math.floor(Math.min(...ys) - tip * 2));
   // (The felted borders made before for this same map used again: feltKept.)
-  const key = feltKeyOf(ids, [gw, gh, px0, py0, cw, ch, tip]), kept = feltKept?.key === key ? feltKept.lines : null;
+  const key = feltKeyOf(ids, [gw, gh, px0, py0, cw, ch, tip, ...(i.drawn?.flat(2) ?? [])]), kept = feltKept?.key === key ? feltKept.lines : null;
   const lines = kept ?? canvasOf(Math.max(1, Math.min(n, Math.ceil(Math.max(...xs) + tip * 2)) - bx), Math.max(1, Math.min(n, Math.ceil(Math.max(...ys) + tip * 2)) - by)), lg = lines.getContext('2d')!;
   if (!kept) { lg.fillStyle = '#fff'; lg.fillRect(0, 0, lines.width, lines.height); lg.globalCompositeOperation = 'multiply'; }
   g2.save(); g2.globalCompositeOperation = 'multiply';
+  // (Drawn borders: each line itself run as one stroke of the felt tip, the map's edge with it, all in one path so
+  // where they meet is inked once.)
+  if (i.drawn) drawnBorders(i.drawn, kept ? null : lg, g2, { bx, by, tip, edge: [px0 + cw, py0 + ch, px0 + gw * cw, py0 + gh * ch] });
   // (A felt tip's line, some 4 px on the slide whatever the grid's cell.)
-  for (let j = 0; j < gh; j++) for (let c = 0; c < gw; c++) {
+  else for (let j = 0; j < gh; j++) for (let c = 0; c < gw; c++) {
     const edge = c === 0 || j === 0 || c === gw - 1 || j === gh - 1;
     if (!edge && !isBorder(ids, gw, gh, c, j)) continue;
     const x = px0 + (c + 1) * cw + (rnd() - 0.5) * 0.8, y = py0 + (j + 1) * ch + (rnd() - 0.5) * 0.8;
@@ -144,11 +207,19 @@ export function paintMissionSlide(i: SlideInput): MissionSlide {
     const want = site[0] * 0.2 + mu * 0.8, room = (u1 - (u1 - u0) * 0.02 - Math.max(u0 + (u1 - u0) * 0.06, want - (u1 - u0) * 0.05)) * n;
     g.font = `bold ${Math.round(size)}px ${HAND}`;
     const widthOf = (ls: readonly string[]) => Math.max(...ls.map(l => g.measureText(l).width)) * 1.04 + size * 0.82;
+    const two = words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : null;
     let lines = [name];
-    if (widthOf(lines) > room && words.length > 1) { const h = Math.ceil(words.length / 2); lines = [words.slice(0, h).join(' '), words.slice(h).join(' ')]; }
-    const pen = size * Math.min(1, room / widthOf(lines)), wide = (widthOf(lines) * pen) / size / n;
-    const lu = Math.max(u0 + (pen * 0.75) / n, Math.min(u1 - wide - (u1 - u0) * 0.02, want));
-    const lv = Math.min(v1 - (v1 - v0) * 0.14 - (lines.length - 1) * pen / n, Math.max(v0 + (v1 - v0) * 0.1, site[1] * 0.2 + mv * 0.8));
+    if (widthOf(lines) > room && two) lines = two;
+    let pen = size * Math.min(1, room / widthOf(lines));
+    const wide = (widthOf(lines) * pen) / size / n;
+    let lu = Math.max(u0 + (pen * 0.75) / n, Math.min(u1 - wide - (u1 - u0) * 0.02, want));
+    let lv = Math.min(v1 - (v1 - v0) * 0.14 - (lines.length - 1) * pen / n, Math.max(v0 + (v1 - v0) * 0.1, site[1] * 0.2 + mv * 0.8));
+    // (Drawn borders: the whole writing, number to name's end and its stars, laid wholly inside its own area and a pen
+    // and a little clear of its lines, as near its middle as it goes, as large as it fits, on one line or two.)
+    if (i.drawn) {
+      const fit = fitted(ids, gw, gh, k, { want: [((want - u0) / (u1 - u0)) * gw, ((site[1] * 0.2 + mv * 0.8 - v0) / (v1 - v0)) * gh], cw, ch, size, clear: tip * 0.6, forms: two ? [[name], two] : [[name]], widthOf });
+      if (fit) { ({ pen, lines } = fit); lu = (px0 + (fit.i + 0.5) * cw) / n; lv = (py0 + (fit.j + 0.5) * ch) / n; }
+    }
     labels.push([lu, lv]);
     const x = lu * n, y = lv * n, ink = t.isOpen ? BLACK : FAINT;
     g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = g.strokeStyle = ink; g.textBaseline = 'middle'; g.lineCap = 'round';

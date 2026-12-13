@@ -37,6 +37,38 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-13): the owner's mission borders on the chooser
+
+The owner, 2026-12-13: "correct the mission selection projection with these borders" (his drawing on the whole-table
+map, the notes' gameplay/geisa-campaign/owner-mission-select-borders.webp: 2000 px over 7000 m, x = -3300 + 3.5 px,
+y = -1750 - 3.5 py, its edge numbers agree; the relief's cut is about that same box).
+
+- **His lines** (`missionBorders.ts DRAWN_BORDERS`, by chapter id; Geisa only): the border, the L1026 on up the Ulster,
+  and Geisa south, in the area's metres, meeting exactly at J1 (on the border at the L1026) and J2 (Geisa), run 400 m
+  on past the map's edges; and a point inside each mission's area (his circled numbers), by mission id. Traced by
+  `tools/traceBorders.py` (not shipped; Python, numpy and PIL): near-black pixels (the woods are dark green), closed by
+  a 7 px disc (the map's white glyphs cut his strokes), the biggest piece (the circled numbers stand apart),
+  Zhang-Suen thinned, the three strokes as shortest ways over the skeleton between their ends (the thinning's spurs
+  and staircase triangles ignored), the through stroke laid straight over a junction's width (a skeleton bends toward
+  a branch), a Gaussian of 5 px (17 m: the tremor gone, the wiggles kept), Douglas-Peucker at 2 m.
+- **The areas** (`missionSlide.ts grow`): with drawn borders the lines are walls (2 cells wide, cost 1e6) in the same
+  grid and `areasOf` grows each area from its point up to them; the sites are his points, not the missions' places.
+  **The missions' places do not lie in his areas**: BORDER's and ULSTER's places are both west of the border (his area
+  1), SOUTH BRIDGE's north of Geisa (his 2), EAST QUARTER's south-west of Geisa (his 3). Left for the owner to
+  decide (the places are gameplay's, not moved here).
+- **The strokes** (`drawnBorders`): each line itself, through its points' midpoints (quadratic curves), one path with
+  the map's edge, as wide as the grown borders' line (tip × 1.2, the same pen) at full ink (where two overlap, the felt
+  holds the densest ink: no darker spot), the lines clipped to the edge stroke's outer side, then `feltOn` as before;
+  the hover's ink on the second layer the same path tip × 3.2 wide. `feltKept`'s key takes the lines too.
+- **The writing** (`fitted`, missionAreas.ts `boxIn`): with drawn borders the whole writing (circled number to the
+  name's end, the stars) is laid wholly inside its area, clear of its lines by a pen and a little, as near the area's
+  middle as it goes, the largest pen that fits (one line or two). The grown chapters keep the old placement.
+- **Shots:** `node tools/missionBordersShots.mjs <out> [WxH]` (opening off, twice the pixels: the overview, each
+  area hovered; measures.json: the slide's paint, `mission-slide-paint`, a performance measure in tableScene.ts).
+  Before/after, the junctions and the hovers: the notes' art-direction/mission-borders/.
+- **Paint:** the slide's first paint 566 ms before, about 320 ms after (5080 headless): the cells' thousands of discs
+  gone; the chooser's frames unchanged (3.2-3.3 ms CPU).
+
 ## Current state (2026-12-12): the black aim, round 5 (the default; one pen, the HOG's chevrons)
 
 The owner, 2026-12-12 (his pictures 1 to 3, the HOG's strafe far, mid and close; 4, the chevrons): "make black aim the
