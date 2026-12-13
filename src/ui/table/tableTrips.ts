@@ -86,8 +86,8 @@ export function createTableTrips(p: TableParts) {
     if (st.heldS === null) p.rig.restartAt(p.frames.clock());
   };
   /** From where the battle's camera ended (`o.from`), up to the open case: the dive backwards; a won star filled in
-   * then; `o.next` (the result's NEXT) hatched with its briefing down, START there starting it (a mission with no
-   * briefing started at once, as before: tableBrief.ts startsOnSecondPress). */
+   * then; `o.next` started at once (AGAIN), or for the result's NEXT (`o.isNext`) hatched with its briefing down, START
+   * there starting it (a mission with no briefing started at once, as before: tableBrief.ts startsOnSecondPress). */
   const riseOut = (o: TableOpening) => {
     const scene = st.scene!, room = st.room!;
     p.rig.jumpTo(onTable(scene, o.from, 1));
@@ -101,7 +101,8 @@ export function createTableTrips(p: TableParts) {
       TABLE_BLUR.value = diving.blurPx;
     }, () => {
       scene.starsFrom(st.nowS);
-      if (o.next) { if (startsOnSecondPress(o.next)) p.input.start(o.next); else p.input.pickAndBrief(o.next); }
+      // (AGAIN replays at once; NEXT brings its mission's briefing down, START there starting it.)
+      if (o.next) { if (o.isNext && !startsOnSecondPress(o.next)) p.input.pickAndBrief(o.next); else p.input.start(o.next); }
     });
   };
   return {
