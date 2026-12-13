@@ -63,8 +63,9 @@ const thinned = (through: number, dens: number): number => Math.max(through, DEN
 type Held = 'alpha' | 'white';
 
 /** The felt laid on canvas `c`'s ink (held as `held`) drawn with a tip `tip` px wide: its density varied as a felt tip
- * lays it; `angle` the way its strokes run (rad) where they are a fill's parallel strokes, else found from the ink. */
-export function feltOn(c: HTMLCanvasElement, held: Held, tip: number, angle?: number): void {
+ * lays it; `angle` the way its strokes run (rad) where they are a fill's parallel strokes, else found from the ink;
+ * `grainX`: where the canvas's left edge lies in a longer stroke painted in pieces (its grain carried on, no seam). */
+export function feltOn(c: HTMLCanvasElement, held: Held, tip: number, angle?: number, grainX = 0): void {
   const w = c.width, h = c.height, g = c.getContext('2d', { willReadFrequently: true })!, img = g.getImageData(0, 0, w, h), d = img.data;
   const cover = new Float32Array(w * h);
   // (Held in white: the ink's coverage where the layer is drawn at all, nothing where it is clear.)
@@ -78,7 +79,7 @@ export function feltOn(c: HTMLCanvasElement, held: Held, tip: number, angle?: nu
     const k = y * w + x;
     if (cover[k]! < 0.01) continue;
     const c0 = ways ? Math.cos(ways[k]!) : ca, s0 = ways ? Math.sin(ways[k]!) : sa;
-    const dens = 1 - SLIDE_FELT + SLIDE_FELT * densityOf(grainAt((x * c0 + y * s0) / texel, (y * c0 - x * s0) / texel), Math.min(1, Math.max(0, (cover[k]! - soft[k]!) * 4 - 0.6)));
+    const dens = 1 - SLIDE_FELT + SLIDE_FELT * densityOf(grainAt(((x + grainX) * c0 + y * s0) / texel, (y * c0 - (x + grainX) * s0) / texel), Math.min(1, Math.max(0, (cover[k]! - soft[k]!) * 4 - 0.6)));
     // (In the ink's density, not its share: a dense felt tip stays dark, only less so where it ran thin.)
     // (Held in white: every channel by its brightest one's thinning, so a red stays as red where it runs thin.)
     if (held === 'white') {

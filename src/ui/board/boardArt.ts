@@ -246,23 +246,49 @@ const TRACES = { on: typeof location === 'undefined' || new URLSearchParams(loca
  * along a ruler, square-ended (no pen-down blot at either end: the owner, 2026-12-13), its pressure swelling slowly
  * along it (`seed`). */
 function paintRuled(len: number, tip: number, ink: Ink, seed: number): Painted {
-  const key = `r ${Math.round(len)} ${tip} ${ink} ${seed}`, had = kept.get(key);
-  if (had) return had;
-  const pad = Math.ceil(tip * 1.5), c = canvasOf(Math.ceil(len) + pad * 2, Math.ceil(tip) + pad * 2), g = ctxOf(c), rnd = seeded(seed), y = c.height / 2;
-  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  for (const step of ruledSteps(len, tip, ink, seed)) step();
+  return kept.get(ruledKey(len, tip, ink, seed))!;
+}
+
+/** A ruled line's key among the kept marks. */
+const ruledKey = (len: number, tip: number, ink: Ink, seed: number) => `r ${Math.round(len)} ${tip} ${ink} ${seed}`;
+
+/** How long a piece of a ruled line is painted at a time, px: its felt about 2 ms (a whole 1700 px rule's was 12-14 ms,
+ * one step of the marks painted ahead during a battle, a 15-20 ms frame). */
+const RULED_PIECE = 320;
+
+/** The steps that paint the ruled line `paintRuled` returns, a piece each (RULED_PIECE), the last keeping it (none if
+ * kept already). Each piece is painted with the line running on past its ends (its felt finds no end there) and its
+ * grain carried on from where it lies (`feltOn` grainX), so the pieces join with no seam. */
+function ruledSteps(len: number, tip: number, ink: Ink, seed: number): (() => void)[] {
+  const key = ruledKey(len, tip, ink, seed);
+  if (kept.has(key)) return [];
+  const pad = Math.ceil(tip * 1.5), W = Math.ceil(len) + pad * 2, H = Math.ceil(tip) + pad * 2, y = H / 2, over = Math.ceil(tip * 2);
   // (The pen's swell along the ruler: its ink's strength eased from point to point, every few tips.)
-  const n = Math.max(2, Math.round(len / (tip * 6))), swell = g.createLinearGradient(pad, 0, pad + len, 0);
-  for (let k = 0; k <= n; k++) swell.addColorStop(k / n, `rgba(${PEN[ink].join(',')},${(0.86 + 0.14 * rnd()).toFixed(3)})`);
-  g.strokeStyle = swell; g.lineWidth = tip; g.lineCap = 'butt';
+  const rnd = seeded(seed), n = Math.max(2, Math.round(len / (tip * 6))), stops = Array.from({ length: n + 1 }, () => (0.86 + 0.14 * rnd()).toFixed(3));
   const line = (q: CanvasRenderingContext2D) => { q.beginPath(); q.moveTo(pad, y); q.lineTo(pad + len, y); q.stroke(); };
-  line(g);
-  // (Its way given, along x (a rule is painted level and turned when laid): the felt need not find it, the four blurs
-  // of the whole canvas that made a margin-to-margin rule 22 ms.)
-  feltOn(c, 'white', tip, 0);
-  feltEdgesOn(g, tip, line);
-  const made = { c: onGpu(c), ox: pad, oy: y };
-  kept.set(key, made);
-  return made;
+  const pieces = Math.max(1, Math.ceil(W / RULED_PIECE));
+  let whole: HTMLCanvasElement | null = null;
+  return Array.from({ length: pieces }, (_, k) => () => {
+    if (kept.has(key)) return;
+    if (!whole) { whole = canvasOf(W, H); const w = whole.getContext('2d')!; w.fillStyle = '#fff'; w.fillRect(0, 0, W, H); }
+    const x0 = k * RULED_PIECE, x1 = Math.min(W, x0 + RULED_PIECE), from = Math.max(0, x0 - over), to = Math.min(W, x1 + over);
+    const c = canvasOf(to - from, H), g = ctxOf(c);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, H);
+    g.translate(-from, 0);
+    const swell = g.createLinearGradient(pad, 0, pad + len, 0);
+    stops.forEach((a, j) => swell.addColorStop(j / n, `rgba(${PEN[ink].join(',')},${a})`));
+    g.strokeStyle = swell; g.lineWidth = tip; g.lineCap = 'butt';
+    line(g);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    // (Its way given, along x (a rule is painted level and turned when laid): the felt need not find it.)
+    feltOn(c, 'white', tip, 0, from);
+    g.translate(-from, 0);
+    feltEdgesOn(g, tip, line);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    whole.getContext('2d')!.drawImage(c, x0 - from, 0, x1 - x0, H, x0, 0, x1 - x0, H);
+    if (k === pieces - 1) kept.set(key, { c: onGpu(whole), ox: pad, oy: y });
+  });
 }
 
 /** A free stroke shape painted by `draw` into a box `w` x `h` px (origin its middle), in `ink`, a `tip` px felt tip,
@@ -398,9 +424,11 @@ export function paintBoardSlide(canvas: HTMLCanvasElement, slide: Slide): Painte
 export function warmSteps(slides: readonly Slide[]): (() => void)[] {
   const scratch = new Map<string, Box>();
   // (Each step timed as a `board-warm` performance measure, what it paints its detail: the checks' and the measures'.)
-  return slides.flatMap(s => s.items.map(it => () => {
-    const at = performance.now();
-    drawItem(null, it, scratch);
-    performance.measure('board-warm', { start: at, detail: `${it.kind} ${'text' in it ? it.text : 'id' in it ? it.id : ''}` });
+  // (A rule's or a scale's line painted ahead in pieces first, each a step: a whole one was 12-14 ms.)
+  const timed = (what: string, run: () => void) => () => { const at = performance.now(); run(); performance.measure('board-warm', { start: at, detail: what }); };
+  return slides.flatMap(s => s.items.flatMap(it => {
+    const len = it.kind === 'rule' ? Math.hypot((it.u1 - it.u0) * SLIDE_W, (it.v1 - it.v0) * SLIDE_H) : it.kind === 'scale' ? (it.u1 - it.u0) * SLIDE_W : 0;
+    const pieces = len ? ruledSteps(len, PEN_TIP, 'black', it.kind === 'rule' ? 3 : 11).map((p, k) => timed(`${it.kind} piece ${k}`, p)) : [];
+    return [...pieces, timed(`${it.kind} ${'text' in it ? it.text : 'id' in it ? it.id : ''}`, () => drawItem(null, it, scratch))];
   }));
 }
