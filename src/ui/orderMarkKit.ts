@@ -31,7 +31,7 @@ export function plateMark(layer: MarkLayer, m: MarkStyle, at: Pt, text: string, 
   const w = 10 + 9.5 * text.length, mid = { x: at.x + w / 2, y: at.y };
   layer.screen.rect(mid, { x: w / 2, y: 11 }, 3, { rgb: m.plate, alpha: 0.85, keep: true });
   layer.screen.rect(mid, { x: w / 2, y: 11 }, 3, { rgb: edge, alpha: 0.9, width: 1, keep: true });
-  layer.screen.text({ x: at.x + 5, y: at.y }, text, { face: 'mono', px: 15, ink: { rgb, keep: true } });
+  layer.screen.text({ x: at.x + 5, y: at.y }, text, { face: 'typed', px: 15, ink: { rgb, keep: true } });
 }
 
 /** A loss as the plates write it (in the marks' faces: a plain minus and an X for shot down or destroyed). */
