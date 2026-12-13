@@ -1,0 +1,212 @@
+/**
+ * The ESC menu on the wall's screen (in the strike video game; the owner, 2026-12-13: "We need an options menu always
+ * reachable via ESC which pulls down the wall projector screen", "the menu is a list with, depending on the situation,
+ * the classic entries of a game"; the plan settled with him, the lead's notes art-direction/esc-menu/PLAN.md).
+ *
+ * - **ESC** pulls the screen down with the list and holds the battle. On a sheet under the list it goes back one sheet;
+ *   on the list it rolls the screen up, as RESUME does.
+ * - **The lists:** in a battle RESUME, RESTART MISSION, EXIT MISSION, OPTIONS, CONTROLS, QUIT GAME; on the map RESUME,
+ *   CHAPTERS (the map menu), OPTIONS, CONTROLS, QUIT GAME. QUIT GAME only in the desktop build (src/game/desktop.ts).
+ * - **OPTIONS:** the volume, mute and aim prediction typed, GRAPHICS (today's graphics panel, reached only here: no G
+ *   key), RESET PROGRESS and BACK lettered.
+ * - **Confirmations:** RESET / KEEP, RESTART / STAY, EXIT / STAY, and QUIT / STAY in a battle; the safe one the keys'.
+ * - **Moving between sheets** is a slide change on the projector's glass (whiteboard.ts `change`): deeper, the old
+ *   sheet out to the left and the new one in from the right; back, the other way.
+ *
+ * Drawing and input only: what each choice does is the caller's (`EscMenuParts`).
+ *
+ * @module
+ */
+import { presetMatching, presetOf, SETTINGS, withSetting, type Setting } from '../../render/core/graphicsSettings';
+import type { Rung } from '../../render/core/quality';
+import { isAimPredicted, setAimPredicted } from '../aimPrediction';
+import { bindKeys } from '../keymap';
+import { pauseKeys, type GraphicsActions, type PauseActions } from './boardKeys';
+import { confirmSlide, controlsSlide, escListSlide, graphicsSlide, optionsSlide, scaleOf, scaleValue, VOLUME_STEPS, type Head, type Slide } from './boardLayout';
+import type { BoardInput, Whiteboard } from './whiteboard';
+
+/** What the ESC menu is mounted with: where it is (in a battle, or on the map), the list's head line, the sound, holding
+ * and letting go of the game, whether it may open now and whether a choice is under way (a chapter loading), the
+ * battle's RESTART MISSION and EXIT MISSION, the map's CHAPTERS sheet and its choice, the graphics, RESET PROGRESS, and
+ * the desktop build's QUIT GAME (null: the browser's, no such entry). */
+interface EscMenuParts {
+  where: 'battle' | 'map';
+  head(): Head;
+  sound: Pick<PauseActions, 'volume' | 'setVolume' | 'isMuted' | 'setMuted'>;
+  hold(): void;
+  resume(): void;
+  canOpen(): boolean;
+  isBusy?(): boolean;
+  restart?(): void;
+  exit?(): void;
+  chapters?: { slide(): Slide; choose(id: string): void };
+  graphics: GraphicsActions;
+  reset(): void;
+  quit: (() => void) | null;
+}
+
+/** The sheets: the list, the options, the graphics, the controls, the chapters, and the four confirmations. */
+type SheetId = 'top' | 'options' | 'graphics' | 'controls' | 'chapters' | 'restart' | 'exit' | 'quit' | 'reset';
+
+/** The board's panel the menu is (the checks' hook: the presses' layer is `.pause.open` while it is up). */
+const KIND = 'pause';
+
+/** The confirmations: their title, what they do (typed), and their two choices, the safe one second. */
+const CONFIRM: Readonly<Record<'restart' | 'exit' | 'quit' | 'reset', { title: string; lines: string[]; yes: string; no: [string, string] }>> = {
+  restart: { title: 'RESTART MISSION', lines: ['THIS BATTLE STARTS AGAIN AND IS NOT COUNTED.'], yes: 'RESTART', no: ['stay', 'STAY'] },
+  exit: { title: 'EXIT MISSION', lines: ['THIS BATTLE IS LEFT AND NOT COUNTED.'], yes: 'EXIT', no: ['stay', 'STAY'] },
+  quit: { title: 'QUIT GAME', lines: ['THIS BATTLE IS LEFT AND NOT COUNTED.'], yes: 'QUIT', no: ['stay', 'STAY'] },
+  reset: { title: 'RESET PROGRESS', lines: ['ALL CHAPTERS, STARS AND MONEY GO BACK TO THE START.', 'THIS CANNOT BE UNDONE.'], yes: 'RESET', no: ['keep', 'KEEP'] },
+};
+
+/** The game's place, the head line's left words on the sheets under the list. */
+const PLACE = 'POINT ALPHA';
+
+/** The ESC menu on `board` over `m`, its keys bound until `signal` aborts: whether it is open, its toggle (the
+ * stopwatch's menu pusher), and its frame's update (`isPaused`: the battle's clock, closed if it runs again). */
+export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortSignal) {
+  let isOpen = false, timer = 0, shown = '';
+  /** The sheets down to the one on, each with the word in focus on it. */
+  let stack: { id: SheetId; focus: string | null }[] = [];
+  const on = () => stack[stack.length - 1] ?? { id: 'top' as SheetId, focus: null };
+  const stepNow = () => Math.round(m.sound.volume() * VOLUME_STEPS);
+  const rung = () => m.graphics.get();
+  const confirmOf = (id: keyof typeof CONFIRM): Slide => {
+    const c = CONFIRM[id], head = id === 'reset' ? { left: 'OPTIONS', right: 'RESET PROGRESS' } : m.head();
+    return confirmSlide({ head, title: c.title, lines: c.lines, yes: { id: 'confirm', text: c.yes }, no: { id: c.no[0], text: c.no[1] } });
+  };
+  /** Sheet `id` laid out now. */
+  const slideOf = (id: SheetId): Slide => {
+    if (id === 'top') return escListSlide({ where: m.where, head: m.head(), hasQuit: !!m.quit });
+    if (id === 'options') return optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: m.sound.isMuted(), aimPrediction: isAimPredicted() });
+    if (id === 'graphics') return graphicsSlide({ rung: rung(), preset: presetMatching(rung()), stats: m.graphics.stats(), live: m.graphics.live() });
+    if (id === 'controls') return controlsSlide({ left: PLACE, right: 'CONTROLS' });
+    if (id === 'chapters') return m.chapters!.slide();
+    return confirmOf(id);
+  };
+  /** The word the keys start on, on sheet `id`: RESUME on the list, the safe choice on a confirmation, BACK elsewhere,
+   * the chapter in the case on CHAPTERS (its list's last). */
+  const focusOf = (id: SheetId, s: Slide): string | null => {
+    if (id === 'top') return 'resume';
+    if (id === 'reset') return 'keep';
+    if (id === 'restart' || id === 'exit' || id === 'quit') return 'stay';
+    if (id === 'chapters') return s.controls[s.controls.length - 1] ?? null;
+    return 'back';
+  };
+  /** What the options' sound and aim read now (a redraw when M, - or = changed them from their own keys). */
+  const stateNow = () => `${stepNow()} ${m.sound.isMuted()} ${isAimPredicted()}`;
+  const redraw = () => { if (!isOpen) return; shown = stateNow(); board.redraw(slideOf(on().id)); };
+  /** The graphics' live numbers redrawn four times a second while GRAPHICS is on. */
+  const liveNumbers = () => { clearInterval(timer); if (isOpen && on().id === 'graphics') timer = window.setInterval(redraw, 250); };
+  const input: BoardInput = { press: (id, u) => act(id, u), drag: (id, u) => drag(id, u), release: () => {}, hover: id => { if (id) on().focus = id; } };
+  /** Sheet `id` slid in, deeper. */
+  const go = (id: SheetId) => {
+    const s = slideOf(id), focus = focusOf(id, s);
+    stack.push({ id, focus });
+    shown = stateNow();
+    board.change(s, input, 1, focus);
+    liveNumbers();
+  };
+  /** One sheet back (the old one's word in focus again), or the screen rolled up from the list. */
+  const back = () => {
+    if (stack.length <= 1) { open(false); return; }
+    stack.pop();
+    const to = on();
+    shown = stateNow();
+    board.change(slideOf(to.id), input, -1, to.focus);
+    liveNumbers();
+  };
+  const open = (willOpen: boolean) => {
+    if (willOpen === isOpen) return;
+    if (willOpen && !m.canOpen()) return;
+    isOpen = willOpen;
+    clearInterval(timer);
+    if (willOpen) {
+      const s = slideOf('top');
+      stack = [{ id: 'top', focus: focusOf('top', s) }];
+      m.hold(); shown = stateNow();
+      board.show(KIND, s, input, on().focus);
+    } else { stack = []; m.resume(); board.hide(KIND); }
+  };
+  /** The volume set from its tick at slide point `u`. */
+  const volumeAt = (u: number) => {
+    const s = scaleOf(slideOf('options'), 'volume')!, step = scaleValue(s, u);
+    if (step !== stepNow()) { m.sound.setVolume(step / VOLUME_STEPS); redraw(); }
+  };
+  /** Settings `r` put in; the sheet redrawn now and once they are in (their pipelines built). */
+  const apply = (r: Rung) => { const done = m.graphics.set(r); redraw(); if (done) void Promise.resolve(done).finally(redraw); };
+  /** Lever `s` set from its tick at slide point `u`. */
+  const leverAt = (s: Extract<Setting, { kind: 'lever' }>, u: number) => {
+    const sc = scaleOf(slideOf('graphics'), s.key);
+    if (!sc) return;
+    const next = withSetting(rung(), s, scaleValue(sc, u));
+    if (next[s.key] !== rung()[s.key]) apply(next);
+  };
+  const drag = (id: string, u: number) => {
+    if (on().id === 'options' && id === 'volume') volumeAt(u);
+    const s = on().id === 'graphics' ? SETTINGS.find(x => x.key === id) : undefined;
+    if (s?.kind === 'lever') leverAt(s, u);
+  };
+  /** What a word does (`u`: where on the slide it was pressed, for a scale). */
+  const act = (id: string, u = -1) => {
+    if (m.isBusy?.()) return;
+    if (id === 'back') { back(); return; }
+    const sheet = on().id;
+    if (sheet === 'top') {
+      if (id === 'resume') open(false);
+      else if (id === 'again') go('restart');
+      else if (id === 'exit') go('exit');
+      else if (id === 'chapters' && m.chapters) go('chapters');
+      else if (id === 'options') go('options');
+      else if (id === 'controls') go('controls');
+      // (QUIT GAME asks first only in a battle: on the map nothing is lost.)
+      else if (id === 'quit' && m.quit) { if (m.where === 'battle') go('quit'); else m.quit(); }
+    } else if (sheet === 'options') {
+      if (id === 'volume' && u >= 0) volumeAt(u);
+      else if (id === 'mute-off' || id === 'mute-on') { m.sound.setMuted(id === 'mute-on'); redraw(); }
+      else if (id === 'aim-on' || id === 'aim-off') { setAimPredicted(id === 'aim-on'); redraw(); }
+      else if (id === 'graphics') go('graphics');
+      else if (id === 'reset') go('reset');
+    } else if (sheet === 'graphics') {
+      if (id === 'stats') { m.graphics.setStats(!m.graphics.stats()); redraw(); return; }
+      if (id.startsWith('preset')) { apply(presetOf(Number(id.slice(6)))); return; }
+      const s = SETTINGS.find(x => x.key === id);
+      if (s?.kind === 'cap') apply(withSetting(rung(), s, !rung()[s.key]));
+      else if (s?.kind === 'lever' && u >= 0) leverAt(s, u);
+    } else if (sheet === 'chapters') m.chapters?.choose(id.slice('map:'.length));
+    else if (id === 'stay' || id === 'keep') back();
+    else if (id === 'confirm') {
+      if (sheet === 'restart') m.restart?.();
+      else if (sheet === 'exit') m.exit?.();
+      else if (sheet === 'quit') m.quit?.();
+      else if (sheet === 'reset') m.reset();
+    }
+  };
+  const controlsNow = () => slideOf(on().id).controls;
+  // (Every sheet's marks painted ahead in idle moments: a sheet's first showing then lays kept marks only.)
+  board.warm([slideOf('top'), slideOf('options'), optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: !m.sound.isMuted(), aimPrediction: !isAimPredicted() }), slideOf('controls'), confirmOf('reset'), ...(m.where === 'battle' ? [confirmOf('restart'), confirmOf('exit')] : []), slideOf('graphics')]);
+  bindKeys('pause', pauseKeys({
+    isOpen: () => isOpen, open, back: () => { if (!m.isBusy?.()) back(); },
+    focus: () => Math.max(0, controlsNow().indexOf(on().focus ?? '')), count: () => controlsNow().length,
+    setFocus: k => { if (!board.isLive) return; const id = controlsNow()[k] ?? null; on().focus = id; board.hover(id); },
+    isLeverAt: k => on().id === 'options' && controlsNow()[k] === 'volume',
+    stepVolume: by => { m.sound.setVolume(Math.max(0, Math.min(VOLUME_STEPS, stepNow() + by)) / VOLUME_STEPS); redraw(); },
+    // (A press only once the sheet has landed: the owner's slide change takes no input on its way.)
+    pressAt: k => { const id = controlsNow()[k]; if (id && board.isLive && !slideOf(on().id).items.some(it => it.kind === 'scale' && it.id === id)) act(id); },
+    release: () => {}, redraw: () => {},
+  }), signal);
+  signal?.addEventListener('abort', () => clearInterval(timer));
+  return {
+    isOpen: () => isOpen,
+    /** Opens the menu (the stopwatch's menu pusher), or rolls it up. */
+    toggle() { open(!isOpen); },
+    /** The menu for this frame: closed if the battle runs again (`isPaused` false) or another panel took the screen;
+     * redrawn when the sound or the aim changed by their own keys (M, - and =). */
+    update(isPaused?: boolean) {
+      if (!isOpen) return;
+      if (board.kind !== KIND) { isOpen = false; stack = []; clearInterval(timer); return; }
+      if (isPaused === false) { open(false); return; }
+      if (stateNow() !== shown) redraw();
+    },
+  };
+}

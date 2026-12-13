@@ -1,17 +1,17 @@
 /**
- * The video game's tests: the pause panel (src/game/pauseMenu.ts; its volume's scale: src/ui/board/boardLayout.ts).
+ * The video game's tests: the ESC menu's battle actions (src/game/pauseMenu.ts; its volume's scale on OPTIONS: src/ui/board/boardLayout.ts).
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import { addressWith, pauseActionsOf } from '../src/game/pauseMenu';
 import { newClock } from '../src/rules/clock';
-import { pauseSlide, scaleOf, scaleValue, VOLUME_STEPS } from '../src/ui/board/boardLayout';
+import { optionsSlide, scaleOf, scaleValue, VOLUME_STEPS } from '../src/ui/board/boardLayout';
 
 // A video game's menu in play: what the pause panel's controls read and do, apart from the page.
 describe('the pause panel', () => {
   it('snaps the sound’s tick to its eleven steps, held to the line’s ends', () => {
-    const s = scaleOf(pauseSlide({ volumeStep: 5, isMuted: false }), 'volume')!, at = (share: number) => s.u0 + share * (s.u1 - s.u0);
+    const s = scaleOf(optionsSlide({ head: { left: '', right: '' }, volumeStep: 5, isMuted: false, aimPrediction: true }), 'volume')!, at = (share: number) => s.u0 + share * (s.u1 - s.u0);
     expect(scaleValue(s, at(0))).toBe(0);
     expect(scaleValue(s, at(170 / 320))).toBe(5);
     expect(scaleValue(s, at(1))).toBe(VOLUME_STEPS);

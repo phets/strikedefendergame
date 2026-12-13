@@ -43,6 +43,7 @@ import type { HudModel } from './hudModel';
 import type { createOrderPanel } from './orderPanel';
 import { pageFlags } from './pageFlags';
 import { createProjectorDust } from '../ui/projectorDust';
+import { isAimPredicted } from '../ui/aimPrediction';
 
 /** The way a road comes in, a unit vector from its first point to its second (north for a road of one point or none). */
 export function wayIn(road: readonly (readonly [number, number])[] | undefined): { x: number; y: number } {
@@ -151,8 +152,9 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       // a bullseye under it where it is now, src/ui/pickMarks.ts.)
       // (A gun's call, a missile's: each bullseye's steel plate, lit by where the rules say the hit would land on its
       // vehicle, src/rules/armour.ts; a bomb's or a shell's: none.)
+      // (AIM PREDICTION off on the ESC menu's OPTIONS: no strips or ghosts where the columns will be; no rule changes.)
       const ahead = columnsOf(battle, table, aim?.inS ?? columns.inS());
-      columns.draw(view.marks, context, ahead, aim && !picks ? { ...columnAimOf(aim), sides: strafeSidesOf(aim, ahead, battle, weapon()) } : null, inks, now);
+      columns.draw(view.marks, context, ahead, aim && !picks && isAimPredicted() ? { ...columnAimOf(aim), sides: strafeSidesOf(aim, ahead, battle, weapon()) } : null, inks, now);
       // (Any other weapon in hand, the pointer over the map: a bullseye under each enemy vehicle standing in a front's
       // line in or near the call's impact zone (the owner's rule: src/ui/columnMarks.ts isBullseyeShown), where it is now;
       // its plate lit where the call would hit it.)

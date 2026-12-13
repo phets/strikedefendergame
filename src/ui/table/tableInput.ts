@@ -106,7 +106,7 @@ export function createTableInput(p: TableParts) {
     p.root.addEventListener('contextmenu', e => { e.preventDefault(); });
     p.root.addEventListener('pointermove', e => { st.hovered = st.view === 'table' && !st.busy ? areaAt(e.clientX, e.clientY) : null; });
     p.root.addEventListener('pointerleave', () => { st.hovered = null; });
-    bindKeys('table', tableKeys({ isLive: () => st.isDrawing && st.view === 'table' && !st.busy, missions: () => modelAt(st).missions, pick, menu: () => p.opening.menu(), isMenuUp: () => p.opening.isMenuUp() }));
+    bindKeys('table', tableKeys({ isLive: () => st.isDrawing && st.view === 'table' && !st.busy, missions: () => modelAt(st).missions, pick, isMenuUp: () => !!p.wall?.kind }));
   };
   /** The projector's hover and hatching set for now: the hovered area's border bolder, the picked area hatched as far
    * as the pen has got, the one wiped fading. */

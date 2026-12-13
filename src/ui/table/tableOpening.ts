@@ -7,7 +7,8 @@
  * once done, the case opened and the mission slide pushed on over the map, and the case handed to the chooser. The
  * opening's slides (FEZ GAMES, then the game's title over 1985) are on the screen on the wall behind the table, the
  * camera up at it (the owner, 2026-12-12: "Open on the wall"), the camera brought down to the case once the title is
- * full (p.wall, src/ui/board). The map's choice is a menu on that screen (`menu`, Escape in the case room). A click
+ * full (p.wall, src/ui/board). The map's choice is a sheet on that screen (`chapters`: CHAPTERS on the ESC menu's list
+ * in the case room, src/ui/board/escMenu.ts). A click
  * during the first part skips to the title frame. It plays at every start; `?opening=off` (the checks' and the shot
  * tools'), or a page opened on the table (`?table`, `?splash=off`), opens on the open case at once.
  *
@@ -15,7 +16,7 @@
  */
 import { startProgress } from '../../game/startup';
 import { OPENED, openingAt, switchAt, TITLE_AT, wallSlideOf, type OpeningState } from './openingTimeline';
-import { mapsSlide, mapWordOf } from '../board/boardLayout';
+import { mapsSlide } from '../board/boardLayout';
 import { caseShot, shotBetween, titleShot } from './tableShots';
 import { TABLE } from './tableScene';
 import { chapterNameOf, type TableParts } from './tableState';
@@ -23,8 +24,18 @@ import { chapterNameOf, type TableParts } from './tableState';
 /** The mission slide's push on, once the lid lies open: from, s after, and how long. */
 const MISSIONS_IN = { afterS: 0.1, s: 0.8 } as const;
 
-/** Whether `query` asks the opening off: the case open at once. */
-export const isOpeningOff = (query: URLSearchParams): boolean => query.get('opening') === 'off' || query.has('table') || query.get('splash') === 'off';
+/** Where a page loaded again after RESET PROGRESS is told to open on the case at once, once (this tab's session). */
+const SKIP_KEY = 'strikedefender.skipOpening';
+
+/** The next page this tab loads opens on the case at once (RESET PROGRESS lands on the chapter screen). */
+export function skipOpeningOnce(): void { try { sessionStorage.setItem(SKIP_KEY, '1'); } catch { /* the opening plays */ } }
+
+/** Whether `query` asks the opening off (the case open at once), or a reset just asked it once (forgotten as read). */
+export function isOpeningOff(query: URLSearchParams): boolean {
+  let isSkipped = false;
+  try { isSkipped = sessionStorage.getItem(SKIP_KEY) === '1'; sessionStorage.removeItem(SKIP_KEY); } catch { /* none kept */ }
+  return isSkipped || query.get('opening') === 'off' || query.has('table') || query.get('splash') === 'off';
+}
 
 /** The opening over the screen's parts `p`; `load` starts the battle's loading (once, on the title frame), `reload`
  * a map's (chapter `id`'s, with the case shut: `switchMap`). */
@@ -95,27 +106,19 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     p.rig.jumpTo(shots().chooser);
     p.hook.opening = { t: st.nowS - w.from, share: 1, fill: 1, lid: 1, title: false, still: s.isLoading, done: s.done };
     if (s.isLoading && !w.isLoading) { w.isLoading = true; void reload(w.id).finally(() => { w.doneAt = st.nowS; }); }
-    if (s.isDown && p.wall?.kind === 'maps') p.wall.hide('maps');
+    if (s.isDown && p.wall?.kind === 'pause') p.wall.hide('pause');
     if (s.done) { switching = null; open(); }
   };
-  /** Chapter `id` chosen on the wall's menu: the one in the case closes the menu; another open one is switched to. */
+  /** Chapter `id` chosen on CHAPTERS (the ESC menu's sheet on the wall's screen): the one in the case closes the menu;
+   * another open one is switched to, the sheet showing it underlined while its map loads. */
   const choose = (id: string) => {
     const lines = linesNow(), line = lines.find(l => l.id === id);
     if (!line || switching) return;
-    if (line.isHere) { p.wall?.hide('maps'); return; }
+    if (line.isHere) { p.wall?.hide('pause'); return; }
     if (!line.isOpen) return;
     switching = { from: st.nowS, id, isLoading: false, doneAt: null };
     st.view = 'opening'; st.hovered = null; p.table.marks();
-    p.wall?.redraw(mapsSlide(lines, id));
-  };
-  /** The map's menu on the wall's screen (Escape in the case room; the owner, 2026-12-12: "Map choice will be
-   * controlled from a menu on the wall"), or taken away again when it is up. Not over another panel there (G). */
-  const menu = () => {
-    const wall = p.wall;
-    if (!wall || st.view !== 'table' || st.busy || switching) return;
-    if (wall.kind === 'maps') { wall.hide('maps'); return; }
-    if (wall.kind !== null) return;
-    wall.show('maps', mapsSlide(linesNow()), { press: (word: string) => choose(word.slice(mapWordOf('').length)), drag: () => {}, release: () => {} });
+    if (p.wall?.kind === 'pause') p.wall.redraw(mapsSlide(lines, id));
   };
   /** The case handed to the chooser. */
   const open = () => {
@@ -129,13 +132,14 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     step,
     /** The battle's loading done (the game ready): the year shown full, then the case opens. */
     ready() { doneAt ??= st.nowS; },
-    menu,
-    /** Whether the map's menu is up on the wall (the case room's keys and presses wait meanwhile). */
-    isMenuUp: () => p.wall?.kind === 'maps',
-    /** Switches the case to chapter `id`'s map as a choice on the wall's menu would (the checks' and the pictures'). */
+    /** CHAPTERS on the ESC menu (the owner, 2026-12-12: "Map choice will be controlled from a menu on the wall"): its
+     * sheet now, and a chapter's word chosen on it. */
+    chapters: { slide: () => mapsSlide(linesNow()), choose },
+    /** Whether a map's switch is under way (the menu's choices wait meanwhile). */
+    isSwitching: () => switching !== null,
+    /** Switches the case to chapter `id`'s map as a choice on CHAPTERS would (the checks' and the pictures'). */
     switchMap(id: string) {
       if (st.view !== 'table' || st.busy || switching) return;
-      if (p.wall?.kind !== 'maps') menu();
       choose(id);
     },
     /** A click during the first part: it skips to the title frame (once). */

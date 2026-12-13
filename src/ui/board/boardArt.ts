@@ -90,7 +90,10 @@ function paintText(typed: string, hand: Hand, ink: Ink): Painted & { w: number }
   const text = typed.toUpperCase(), key = `t ${hand} ${text} ${ink}`, had = kept.get(key) as (Painted & { w: number }) | undefined;
   if (had) return had;
   const H = HANDS[hand], cap = H.capMm * TEX_MM, px = cap / H.capOfSize, lay = lettersAt(text, hand), w = Math.ceil(lay.w * SLIDE_W);
-  const pad = Math.ceil(px * 0.4), c = canvasOf(w + pad * 2, Math.ceil(px * 1.7)), g = c.getContext('2d')!, mid = c.height / 2, base = mid + cap / 2;
+  // (Typed with the ribbon's traces: painted on a canvas that reads back (the CPU's), then copied to one drawn on the GPU
+  // once: a read-back of a GPU canvas while the battle draws took frames of 100-160 ms.)
+  const isRibbon = hand === 'typed' && TRACES.on;
+  const pad = Math.ceil(px * 0.4), c = canvasOf(w + pad * 2, Math.ceil(px * 1.7)), g = isRibbon ? ctxOf(c) : c.getContext('2d')!, mid = c.height / 2, base = mid + cap / 2;
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
   g.font = fontAt(hand, px); g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
   g.fillStyle = g.strokeStyle = `rgb(${PEN[ink].join(',')})`;
@@ -112,9 +115,73 @@ function paintText(typed: string, hand: Hand, ink: Ink): Painted & { w: number }
       g.beginPath(); g.moveTo(x0 + cell * 0.36, mid + cap * 0.4); g.lineTo(x0 + cell * 0.64, mid - cap * 0.4); g.stroke();
     }
   });
-  const made = { c, ox: pad, oy: mid, w };
+  if (isRibbon) ribbonOn(c, pad, lay.at.map(a => a * SLIDE_W), cell, text);
+  const made = { c: isRibbon ? onGpu(c) : c, ox: pad, oy: mid, w };
   kept.set(key, made);
   return made;
+}
+
+/** A whole number from `text` (a seed: the same writing is inked the same way every time). */
+const seedOf = (text: string): number => [...text].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 7) >>> 0;
+
+/** The fabric ribbon's uneven density laid over typed writing on `c` (a canvas that reads back: ctxOf; white, its ink multiplied on: the light let
+ * through), each character's cell from `pad` + `at[k]`, `cell` px wide (TRACES): each letter inked a little more or
+ * less than the last, and soft patches within a letter thinner, in the ink's optical density (a dense letter stays
+ * dark; nothing is added where there is no ink: no specks). */
+function ribbonOn(c: HTMLCanvasElement, pad: number, at: readonly number[], cell: number, text: string): void {
+  const w = c.width, h = c.height, g = ctxOf(c), img = g.getImageData(0, 0, w, h), d = img.data, rnd = seeded(seedOf(text));
+  const letter = at.map(() => TRACES.letter + (1 - TRACES.letter) * rnd());
+  // (The patches: a coarse grid of random values, eased between, a patch about TRACES.patchMm across.)
+  const step = Math.max(2, TRACES.patchMm * TEX_MM), gw = Math.ceil(w / step) + 2, gh = Math.ceil(h / step) + 2, grid = Float32Array.from({ length: gw * gh }, () => rnd());
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  for (let y = 0; y < h; y++) {
+    const gy = y / step, y0 = Math.floor(gy), ty = ease(gy - y0), r0 = y0 * gw, r1 = r0 + gw;
+    for (let x = 0; x < w; x++) {
+      const k = (y * w + x) * 4;
+      if (d[k]! > 250) continue;
+      const gx = x / step, x0 = Math.floor(gx), tx = ease(gx - x0);
+      const patch = (grid[r0 + x0]! * (1 - tx) + grid[r0 + x0 + 1]! * tx) * (1 - ty) + (grid[r1 + x0]! * (1 - tx) + grid[r1 + x0 + 1]! * tx) * ty;
+      const n = Math.min(at.length - 1, Math.max(0, Math.floor((x - pad) / cell))), dens = letter[n]! * (1 - TRACES.within * patch * patch);
+      for (let ch = 0; ch < 3; ch++) d[k + ch] = Math.round(255 * Math.max(d[k + ch]! / 255, 0.012) ** dens);
+    }
+  }
+  g.putImageData(img, 0, 0);
+}
+
+/** The felt tip's ink dried slightly darker at its stroke's edges (TRACES): its core, `tip` px wide strokes drawn again
+ * by `again` at TRACES.coreOf of the width, let a little more light through, in two passes (the wider at half, the
+ * narrower at half again) so it fades toward the edges. No canvas blur filter: on these read-back canvases it ran on
+ * the CPU and took frames of 280 ms while the sheets were painted ahead. */
+function feltEdgesOn(g: CanvasRenderingContext2D, tip: number, again: (q: CanvasRenderingContext2D) => void): void {
+  if (!TRACES.on) return;
+  for (const [width, share] of [[TRACES.coreOf, 0.5], [TRACES.coreOf * 0.55, 0.5]] as const) {
+    g.save();
+    g.globalCompositeOperation = 'screen';
+    g.strokeStyle = g.fillStyle = `rgba(255,255,255,${TRACES.feltCore * share})`; g.lineWidth = tip * width;
+    again(g);
+    g.restore();
+  }
+}
+
+/** The dust on the wall projector's glass (the owner, 2026-12-13: "Yes, build it"; the art director's mock-up
+ * art-direction/projector-dust/): about nine soft, out-of-focus specks and one curled hair, the light let through
+ * (0.955 to 0.985: found rather than seen, far fainter than the battle's stage-glass dust), over the light's pool (u
+ * across, v down). One picture, painted once. */
+export function glassDust(): HTMLCanvasElement {
+  const W = 512, H = 384, c = canvasOf(W, H), g = c.getContext('2d')!, rnd = seeded(7);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.filter = 'blur(2px)';
+  for (let k = 0; k < 9; k++) {
+    const x = W * (0.06 + 0.88 * rnd()), y = H * (0.08 + 0.84 * rnd()), r = W * (0.006 + 0.01 * rnd()), v = Math.round(255 * (0.955 + 0.03 * rnd()));
+    g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  // (The hair: a slow curl, its ink as faint as the faintest speck.)
+  const v = Math.round(255 * 0.955), x0 = W * 0.62, y0 = H * 0.7;
+  g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath();
+  for (let t = 0; t <= 90; t++) { const x = x0 + W * 0.04 * Math.sin(t / 9) + t * 0.65, y = y0 - t * 0.85 + H * 0.007 * Math.sin(t / 5); if (t) g.lineTo(x, y); else g.moveTo(x, y); }
+  g.stroke();
+  g.filter = 'none';
+  return c;
 }
 
 /** The signs the face lacks, drawn by hand (drawSign). */
@@ -164,8 +231,16 @@ const PEN_TIP = Math.round(SLIDE_H * 0.0062);
 
 /** The hovered word's underline as the board's shader draws it (whiteboard.ts): the one black felt tip's light let
  * through, its width (a share of the slide's height), and its density: a light pass (the lead, 2026-12-13: "pointing
- * at"), 0.6 of the light held back, which reads about half as dark as the chosen line once lit, so the two read apart. */
-export const HOVER_PEN = { rgb: PEN.black.map(c => c / 255) as [number, number, number], width: PEN_TIP / SLIDE_H, density: 0.6 } as const;
+ * at"). 0.6 of the light held back read too faint at 1:1 (the art director, 2026-12-13): 0.84 is about twice the ink
+ * (its optical density doubled), clearly seen, still clearly lighter than the chosen line's full black. */
+export const HOVER_PEN = { rgb: PEN.black.map(c => c / 255) as [number, number, number], width: PEN_TIP / SLIDE_H, density: 0.84 } as const;
+
+/** The strokes' traces (the owner, 2026-12-13: "Yes, both", barely there): the typewriter's fabric ribbon's uneven
+ * density, letter to letter (`letter`: the least a letter is inked, of its full density) and within a letter (`within`:
+ * the most a soft patch thins it; `patchMm` its size); the felt tip's ink dried slightly darker at its stroke's edges
+ * (`feltCore`: the light its core lets through more, of the whole; `coreOf` its width, of the tip). No toner specks, no
+ * blots at a stroke's ends. `?traces=off` leaves them out (the before-and-after pictures only). */
+const TRACES = { on: typeof location === 'undefined' || new URLSearchParams(location.search).get('traces') !== 'off', letter: 0.8, within: 0.22, patchMm: 1.1, feltCore: 0.075, coreOf: 0.45 } as const;
 
 /** A ruled line `len` px long, `tip` px wide, in `ink`, along x (origin its left end's middle): one straight stroke
  * along a ruler, square-ended (no pen-down blot at either end: the owner, 2026-12-13), its pressure swelling slowly
@@ -179,8 +254,10 @@ function paintRuled(len: number, tip: number, ink: Ink, seed: number): Painted {
   const n = Math.max(2, Math.round(len / (tip * 6))), swell = g.createLinearGradient(pad, 0, pad + len, 0);
   for (let k = 0; k <= n; k++) swell.addColorStop(k / n, `rgba(${PEN[ink].join(',')},${(0.86 + 0.14 * rnd()).toFixed(3)})`);
   g.strokeStyle = swell; g.lineWidth = tip; g.lineCap = 'butt';
-  g.beginPath(); g.moveTo(pad, y); g.lineTo(pad + len, y); g.stroke();
+  const line = (q: CanvasRenderingContext2D) => { q.beginPath(); q.moveTo(pad, y); q.lineTo(pad + len, y); q.stroke(); };
+  line(g);
   feltOn(c, 'white', tip);
+  feltEdgesOn(g, tip, line);
   const made = { c: onGpu(c), ox: pad, oy: y };
   kept.set(key, made);
   return made;
@@ -198,6 +275,7 @@ function paintShape(key: string, w: number, h: number, tip: number, ink: Ink, dr
   draw(g, w, h);
   g.restore();
   feltOn(c, 'white', tip);
+  feltEdgesOn(g, tip, q => { q.translate(pad, pad); q.lineCap = 'round'; q.lineJoin = 'round'; draw(q, w, h); });
   const made = { c: onGpu(c), ox: pad + w / 2, oy: pad + h / 2 };
   kept.set(key, made);
   return made;
@@ -243,9 +321,9 @@ export function newBoardSlide(): HTMLCanvasElement {
   return c;
 }
 
-/** Item `it` (the `k`th of its slide) laid onto `g` (multiplied; none: its marks only painted and kept, the warming),
+/** Item `it` laid onto `g` (multiplied; none: its marks only painted and kept, the warming),
  * each word's written box put in `boxes`. */
-function drawItem(g: CanvasRenderingContext2D | null, it: Item, k: number, boxes: Map<string, Box>): void {
+function drawItem(g: CanvasRenderingContext2D | null, it: Item, boxes: Map<string, Box>): void {
   const H = SLIDE_H, W = SLIDE_W;
   const lay = (p: Painted, x: number, y: number) => g?.drawImage(p.c, Math.round(x - p.ox), Math.round(y - p.oy));
   if (it.kind === 'text' || it.kind === 'word') {
@@ -259,7 +337,9 @@ function drawItem(g: CanvasRenderingContext2D | null, it: Item, k: number, boxes
       if (it.chosen) lay(paintRuled(t.w, PEN_TIP, 'black', 5), x, under);
     }
   } else if (it.kind === 'rule') {
-    const x0 = it.u0 * W, y0 = it.v0 * H, x1 = it.u1 * W, y1 = it.v1 * H, len = Math.hypot(x1 - x0, y1 - y0), p = paintRuled(len, PEN_TIP, it.ink, k + 3);
+    // (One seed for every rule: a rule of the same length on another sheet (margin to margin, most of them) is the one
+    // painted already, not another felt pass of 20-30 ms while the sheets are painted ahead in the battle.)
+    const x0 = it.u0 * W, y0 = it.v0 * H, x1 = it.u1 * W, y1 = it.v1 * H, len = Math.hypot(x1 - x0, y1 - y0), p = paintRuled(len, PEN_TIP, it.ink, 3);
     if (g) { g.save(); g.translate(x0, y0); g.rotate(Math.atan2(y1 - y0, x1 - x0)); g.drawImage(p.c, -p.ox, -p.oy); g.restore(); }
   } else if (it.kind === 'scale') {
     const x0 = it.u0 * W, x1 = it.u1 * W, y = it.v * H, line = paintRuled(x1 - x0, PEN_TIP, 'black', 11);
@@ -306,7 +386,7 @@ export function paintBoardSlide(canvas: HTMLCanvasElement, slide: Slide): Painte
   g.save();
   g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, SLIDE_W, SLIDE_H);
   g.globalCompositeOperation = 'multiply';
-  slide.items.forEach((it, k) => drawItem(g, it, k, boxes));
+  slide.items.forEach(it => drawItem(g, it, boxes));
   g.restore();
   return { canvas, boxes };
 }
@@ -315,5 +395,5 @@ export function paintBoardSlide(canvas: HTMLCanvasElement, slide: Slide): Painte
  * panel's first showing lays kept marks only: the felt's passes over the graphics panel's words took a 230 ms frame. */
 export function warmSteps(slides: readonly Slide[]): (() => void)[] {
   const scratch = new Map<string, Box>();
-  return slides.flatMap(s => s.items.map((it, k) => () => drawItem(null, it, k, scratch)));
+  return slides.flatMap(s => s.items.map(it => () => drawItem(null, it, scratch)));
 }

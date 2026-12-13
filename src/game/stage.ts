@@ -94,6 +94,10 @@ export interface TableControls {
   /** Buys unit `asset`'s next upgrade on path `on` (the standard first, whatever the path), or refits it to its other
    * path (`refit`), on chapter `chapter`'s table: that chapter's model after it, or null when it cannot be bought. */
   buyTree?(asset: string, on: 'a' | 'b' | 'refit', chapter: string): ChapterModel | null;
+  /** The page's sound (the ESC menu's volume and mute on the map), where it has one. */
+  sound?: { readonly volume: number; setVolume(v: number): void; readonly isMuted: boolean; setMuted(m: boolean): void };
+  /** RESET PROGRESS (the ESC menu's OPTIONS): the progress cleared, the chapter screen again (src/game/outerLoop.ts). */
+  reset?(): void;
 }
 
 /** How the table opens after a battle: from the battle's last camera, every chapter's model after the result (by the
