@@ -31,12 +31,11 @@ import { holdShelfDrawing, setCpuCut } from '../render/core/cpuCut';
 import { matrixCensus, setHeld } from '../render/core/stillMatrices';
 import type { StrikeHook } from './strikeHookTypes';
 
-/** The battle's parts the hook reads besides its context: its memos, the HUD's motions, the wave's board, the
+/** The battle's parts the hook reads besides its context: its memos, the HUD's motions, the
  * stopwatch, the last order released and the frames drawn so far. */
 interface HookParts {
   memos: BattleMemos;
   motions: { play(cues: readonly HudCue[]): void };
-  waveBoard: { callAt(): { x: number; y: number } | null } | null;
   watch: { partsOnScreen(): Record<string, { x: number; y: number }> | null; setShown(on: boolean): void };
   lastOrder(): unknown;
   frames(): number;
@@ -101,8 +100,6 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     },
     lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
     lookAtPoint(x, y, dist) { camera.at = { x, y }; camera.dist = dist; },
-    waveCallAt: () => parts.waveBoard?.callAt() ?? null,
-    lookAtEntry(dist) { const e = battle.routes[waveRouteOf(battle)]?.pts[0]; if (!e) return false; camera.at = { x: e[0], y: e[1] }; camera.dist = dist; return true; },
     lineOnScreen() { return battle.vehicles.filter(v => v.at && v.hp > 0).map(v => { const q = view.project({ x: v.at!.x, y: v.at!.y, z: area.heightAt(v.at!.x, v.at!.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; }).filter(q => q !== null); },
     screenOf(x, y) { const q = view.project({ x, y, z: area.heightAt(x, y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     setSpeed(speed) { clock.speed = speed; },

@@ -183,8 +183,6 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     render: async () => { track(); if (marks) { renderer.getSize(size); marks.u.update(camera, size.x, size.y, renderer.getPixelRatio()); } pipeline.render(); viewProjLast.value.copy(viewProj); }, configure,
     setMood: (p, h, g = 0, k = 0) => {
       mood.paused.value = p; mood.hit.value = h; mood.graded.value = g; mood.dip.value = k;
-      // (The drain undone by its own amounts, the mood's saturation and darkening, for the wave board (app.ts).)
-      if (marks) { marks.u.undrainSat.value = 1 / Math.max(0.2, 1 - p * 0.6 - g * 0.15); marks.u.undrainGain.value = 1 / Math.max(0.5, 1 - p * 0.1 - g * 0.1); }
     },
     // (The plain chain's picture drawn at `scale` of the canvas: the low rungs' full-size marks and overlay.)
     setScale: scale => { lowScale.value = scale; plainPass.setResolutionScale(scale); },

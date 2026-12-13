@@ -1,26 +1,22 @@
 /**
- * The battle's HUD (a video game): the unit shelf with its cards and store (src/ui/shelf/shelf.ts), the next wave's
- * board standing in the world (src/ui/waveSign.ts), the graphics and their stats overlay, the ESC menu, the
+ * The battle's HUD (a video game): the unit shelf with its cards and store (src/ui/shelf/shelf.ts), the graphics and their stats overlay, the ESC menu, the
  * stopwatch (src/ui/stopwatch.ts) and the feedback's motions (src/ui/feedback.ts): one list of
  * panels (HUD_PANELS, src/ui/panels.ts), mounted once a battle in its order, their every listener on the battle's
  * signal, and brought up to date each frame from the HUD's model. A new panel is one entry.
  *
  * @module
  */
-import { callEarly } from '../rules/earlyCall';
 import { buy, shopOf } from '../rules/shop';
 import { isLost } from '../rules/refusal';
 import { rearmOf } from '../rules/rearm';
 import { cooldownOf } from '../rules/cooldown';
-import type { AssetSpec, Balance } from '../rules/spec';
+import type { AssetSpec } from '../rules/spec';
 import { loadGraphics, saveGraphics } from '../render/core/graphicsSettings';
 import type { createAudio } from '../audio/audio';
 import { mountFeedback } from '../ui/feedback';
 import { mountUnitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { mountStatsOverlay } from '../ui/statsOverlay';
 import { mountStopwatch, type loadStopwatch } from '../ui/stopwatch';
-import type { Kind } from '../ui/waveFace';
-import { signParts, mountWaveSign } from '../ui/waveSign';
 import type { BattleCtx } from './battleCtx';
 import { cuesOf } from './hudCues';
 import type { HudModel } from './hudModel';
@@ -33,13 +29,6 @@ import type { Whiteboard } from '../ui/board/whiteboard';
 import type { GraphicsActions } from '../ui/board/boardKeys';
 import { mmssRound } from '../ui/timeText';
 import { desktopQuit } from './desktop';
-
-/** The armoured infantry carriers among the vehicle types (drawn on the wave's board with the infantry's cross). */
-const MECH: readonly string[] = ['btr60', 'btr70', 'btr80', 'bmp1', 'bmp2'];
-
-/** Each vehicle type's kind on the wave's board: its air defence's, or an armoured infantry carrier's (MECH); the rest
- * are armour, left out. */
-export const boardKinds = (types: Balance['types']): Record<string, Kind> => Object.fromEntries(Object.entries(types).flatMap(([id, t]): [string, Kind][] => (t.aa ? [[id, t.aa.kind]] : MECH.includes(id) ? [[id, 'mech']] : []))) as Record<string, Kind>;
 
 /** What the HUD is mounted with: the battle's parts, its layer and the stopwatch's host, the shelf's and the
  * stopwatch's models (the watch left out of the picture with `?nowatch`), the page's sound, the play's way to leave, the cards (the fleet, then the assets on their way), how a card is picked,
@@ -64,7 +53,6 @@ interface HudMount extends Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock'
 
 /** The HUD's panels, by their entry's id: what each hands the others and the page. */
 interface HudPanels {
-  board: ReturnType<typeof mountWaveSign> | null;
   shelf: ReturnType<typeof mountUnitShelf>;
   stats: ReturnType<typeof mountStatsOverlay>;
   graphics: GraphicsActions;
@@ -77,21 +65,6 @@ interface HudPanels {
 export const hudMount = (ctx: Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock' | 'gpu' | 'ui' | 'camera'>, parts: Omit<HudMount, keyof BattleCtx | 'shelfHost'>): HudMount => ({
   battle: ctx.battle, table: ctx.table, view: ctx.view, clock: ctx.clock, gpu: ctx.gpu, ui: ctx.ui, camera: ctx.camera, ...parts, shelfHost: document.body.appendChild(document.createElement('div')),
 });
-
-/** Whether the next wave's sign stands in the world: not (the owner, 2026-12-10, "I also want to remove these signs":
- * a mission is one whole mission, not a series of waves, though the enemy may still come in waves behind it). */
-const SHOW_WAVE_SIGN: boolean = false;
-
-/** The next wave's sign standing in the world where the view takes props (src/ui/waveSign.ts): its gold strip calls the
- * wave early (paused too); none otherwise, and none while SHOW_WAVE_SIGN is off. */
-async function boardIn({ battle, table, view, shelfHost, signal }: HudMount) {
-  if (!SHOW_WAVE_SIGN) return { value: null, dispose: () => {} };
-  // (Each type's kind on the board: its air defence's, or an armoured infantry carrier's, MECH; the rest armour.)
-  const kinds = boardKinds(table.types);
-  const boardParts = view.props ? await signParts() : null;
-  const waveBoard = boardParts && view.props ? mountWaveSign(boardParts, view.props, view.overlay, kinds, shelfHost, () => { callEarly(battle, table); }, signal) : null;
-  return { value: waveBoard, dispose: () => waveBoard?.dispose() };
-}
 
 /** The unit shelf and its store, opened from an empty stand: an item bought is on its way (the rules take the
  * purchase); the cards made again each frame the fleet changes. */
@@ -166,7 +139,6 @@ function motionsIn({ root }: HudMount) {
  * the menu after the orders (src/game/app.ts), as it takes Escape in the capture phase and a drag's Escape must cancel
  * the drag first. */
 export const HUD_PANELS: PanelList<HudMount, HudPanels, HudModel> = [
-  { id: 'board', mount: boardIn },
   { id: 'shelf', overlay: 1, mount: shelfIn },
   { id: 'stats', mount: ({ root }) => { const stats = mountStatsOverlay(root); stats.show(loadGraphics().stats); return { value: stats }; } },
   { id: 'graphics', mount: (m, { stats }) => graphicsIn(m, stats!) },

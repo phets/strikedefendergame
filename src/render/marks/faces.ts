@@ -1,6 +1,6 @@
 /**
  * The marks' faces (a video game): the kit's fonts turned into one signed-distance atlas at start-up, so text and
- * signs drawn by the renderer (markLayer.ts's `screen.text`, printOn.ts's boards) stay crisp from about 10 to 45 px
+ * signs drawn by the renderer (markLayer.ts's `screen.text`) stay crisp from about 10 to 45 px
  * with one sample. Nothing is downloaded: each character is drawn by the page's canvas from the bundled faces
  * (src/ui/fonts), and a distance transform (Felzenszwalb and Huttenlocher's) turns its coverage into distances.
  *

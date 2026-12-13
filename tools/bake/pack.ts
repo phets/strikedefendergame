@@ -222,7 +222,7 @@ async function packVehicles(model: PackModel): Promise<void> {
 }
 
 /** Packs the props: the chimneys, the occupied house's kit, the shelf and its stands, the stopwatch, the nest,
- * the debris, the hit vignette, the wave sign, the farm props, the transport case and the wall-foot kit. */
+ * the debris, the hit vignette, the farm props, the transport case and the wall-foot kit. */
 async function packProps(model: PackModel): Promise<void> {
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
   // The occupied house's kit (Rendering instances each kind): one material, its one 256 atlas.
@@ -240,8 +240,6 @@ async function packProps(model: PackModel): Promise<void> {
   // The hit vignette beside the "!" (flak bursts, a smoke puff and its clip `hit`; the picked unit's own model goes under
   // its `mount`): no textures.
   await model('packed/props/hitvignette.glb', ['assets/props/hitvignette/hitvignette.glb'], 'none', []);
-  // The next wave's sign (UI's #274): kit steel, its face printed by the UI; its two sets at 512.
-  await model('packed/props/wavesign.glb', ['assets/props/wavesign/wavesign.glb'], 'etc1s', ['steel', 'face'].flatMap(k => [`assets/props/wavesign/wavesign_${k}_albedo.png`, `assets/props/wavesign/wavesign_${k}_orm.png`]), 512);
   // The farm props (assets/props/farm): bales, firewood, the ZT 300, the pasture fence, each whole and wrecked.
   await model('packed/props/farm_kit.glb', ['assets/props/farm/farm_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'cards'].map(m => `assets/props/farm/farm_${m}.png`));
   // The chapter screen's transport case (assets/props/zarges): olive paint at 2048 (a hero prop seen close), the

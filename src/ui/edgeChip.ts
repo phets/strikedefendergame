@@ -16,10 +16,6 @@ let keepOut: Box | null = null;
 /** Sets the box the chips keep out of (null: none). */
 export function setKeepOut(box: Box | null): void { keepOut = box; }
 
-/** The box the chips keep out of now (null: none): the next wave's sign keeps out of it too
- * (src/ui/waveSign.ts). */
-export function keptOut(): Box | null { return keepOut; }
-
 /** The HUD pieces standing on the screen's bottom edge (the unit shelf), by name: a chip over one stands on its top
  * instead, never on its labels (the lead, 2026-12-11: "a label must never be covered"). */
 const floors = new Map<string, Box>();

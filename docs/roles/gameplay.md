@@ -113,7 +113,7 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
       bridges, fallen and staged buildings, unit shots). It uses `createMemo`: ask `holds(key)` and `keep` a new value
       only when it doesn't hold, so no closure is made per frame.
     - `orderPanel.ts`: the `listenOrders` wiring.
-    - `battleHud.ts`: the shelf, store, wave board, panels, stopwatch and motions, plus `update(hud)` each frame.
+    - `battleHud.ts`: the shelf, store, panels, stopwatch and motions, plus `update(hud)` each frame.
     - `battleSnapshot.ts`: the view's snapshot (`snapshotMaker`, `POSITION_ID`).
     - `battleMarks.ts`: the marks and the threat overlay.
     - `battleLoop.ts`: the frame, prepaint and `end()`.
