@@ -100,6 +100,8 @@ function reachOf(s: Shape, out: Float64Array): Float64Array {
   if (s.kind === KIND.arc || s.kind === KIND.disc) return box4(out, p[0]! - p[2]!, p[1]! - p[2]!, p[0]! + p[2]!, p[1]! + p[2]!);
   if (s.kind === KIND.rect) return box4(out, p[0]! - p[2]!, p[1]! - p[3]!, p[0]! + p[2]!, p[1]! + p[3]!);
   if (s.kind === KIND.dome) return box4(out, p[0]! - p[2]!, p[1]! - p[3]!, p[0]! + p[2]!, p[1]!);
+  // (A turned glyph on the ground: every way its box can lie round its middle.)
+  if (s.kind === KIND.glyph && p[8]) { const r = Math.hypot(p[2]! - p[0]!, p[3]! - p[1]!) / 2, x = (p[0]! + p[2]!) / 2, y = (p[1]! + p[3]!) / 2; return box4(out, x - r, y - r, x + r, y + r); }
   if (s.kind === KIND.roof) { const r = Math.hypot(p[2]!, p[3]!); return box4(out, p[0]! - r, p[1]! - r, p[0]! + r, p[1]! + r); }
   if (s.kind === KIND.triangle || s.kind === KIND.quad) return box4(out, Math.min(p[0]!, p[2]!, p[4]!), Math.min(p[1]!, p[3]!, p[5]!), Math.max(p[0]!, p[2]!, p[4]!), Math.max(p[1]!, p[3]!, p[5]!));
   return box4(out, Math.min(p[0]!, p[2]!), Math.min(p[1]!, p[3]!), Math.max(p[0]!, p[2]!), Math.max(p[1]!, p[3]!));

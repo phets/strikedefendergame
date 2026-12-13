@@ -181,7 +181,7 @@ describe('the marks over the scene', () => {
         groups: [{ id: '0 0', at: { x: -100, y: -50 }, along: { x: 0, y: 1 }, path: [{ x: -100, y: -90 }, { x: -100, y: -50 }, { x: -100, y: -10 }], count: 4, ahead: Array.from({ length: 14 }, (_, k) => ({ x: -100, y: 20 + 12 * k })) }] });
       const call = callDrawn();
       expect(numbersOf(call).some(Number.isNaN), style).toBe(false);
-      texts[style] = call.flatMap(d => d.text ?? []);
+      texts[style] = call.filter(d => d.space === 'screen').flatMap(d => d.text ?? []);
       drawn[style] = position + threat + JSON.stringify(call);
       expect(drawn[style], style).not.toMatch(/undefined|NaN|null/);
     }

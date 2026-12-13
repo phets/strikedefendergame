@@ -54,11 +54,11 @@ describe('the faces', () => {
     expect(left[1]!.x0 - left[0]!.x0).toBeCloseTo(16, 6);
     expect(right[3]!.x0 - left[3]!.x0).toBeCloseTo(-64, 6);
     expect((left[0]!.y0 + left[0]!.y1) / 2).toBeLessThan(0);
-    // (A space keeps its room, draws nothing; a character the face lacks comes from the numerals or the mono, one none
+    // (A space keeps its room, draws nothing; a character the face lacks comes from the numerals or the typed face, one none
     // has is left out.)
     expect(layoutText(atlas, 'A B', { face: 'stencil', px: 32 })).toHaveLength(2);
     expect(layoutText(atlas, 'HOG 2', { face: 'stencil', px: 32 })[3]!.cell).toBe(atlas.cells.get('digits2'));
-    expect(layoutText(atlas, 'a', { face: 'stencil', px: 32 })[0]!.cell).toBe(atlas.cells.get('monoa'));
+    expect(layoutText(atlas, 'a', { face: 'stencil', px: 32 })[0]!.cell).toBe(atlas.cells.get('typeda'));
     expect(layoutText(atlas, 'é', { face: 'stencil', px: 32 })).toHaveLength(0);
   });
 });
