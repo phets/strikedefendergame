@@ -15,6 +15,7 @@ import { bullseyePx, isBullseyeShown } from '../ui/columnMarks';
 import { edgeArrow } from '../ui/edgeInk';
 import { GEL_OURS_INK, GEL_THEIRS_INK, paintSheet } from '../render/marks/projector';
 import { mountRearEdge } from '../ui/rearEdge';
+import { mountBridgeInk } from '../ui/bridgeInk';
 import { mountSourceInk } from '../ui/sourceInk';
 import { zoneKeeper, zoneUnitsOf } from '../ui/frontZones';
 import { banksBoxOf } from '../ui/zoneBanks';
@@ -125,6 +126,8 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
         // src/ui/sourceInk.ts.)
         if (table.front.lose !== 'border') mountRearEdge(view.marks, battle);
         mountSourceInk(view.marks, battle, area.border, (inkAz ??= camera.az));
+        // (A bridge to take ringed in our ink, whole once ours: src/ui/bridgeInk.ts.)
+        mountBridgeInk(view.marks, battle);
         // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts;
         // in a meeting before its line forms, the enemy's column closing on ours, src/rules/frontMeet.ts. Ours waits for
         // the arrows' green: `closingCuesOf(battle, 'ours')`.)
