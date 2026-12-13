@@ -16,10 +16,11 @@ import { densityOf, grainAt } from '../../render/marks/feltGrain';
 /** A layer's pixels as the felt reads them: its ink's coverage (0 to 1) at each. */
 type Field = Float32Array;
 
-/** A box blur of `a` (`w` x `h`), `r` px each way, clamped at the edges, twice (soft). */
-function blurred(a: Field, w: number, h: number, r: number): Field {
+/** A box blur of `a` (`w` x `h`), `r` px each way (or only down the columns, `isDownOnly`), clamped at the edges,
+ * twice (soft). */
+function blurred(a: Field, w: number, h: number, r: number, isDownOnly = false): Field {
   let src = a;
-  for (let pass = 0; pass < 2; pass++) for (const across of [true, false]) {
+  for (let pass = 0; pass < 2; pass++) for (const across of isDownOnly ? [false] : [true, false]) {
     const out = new Float32Array(w * h), n = across ? w : h, lines = across ? h : w, at = (line: number, i: number) => (across ? line * w + i : i * w + line);
     for (let line = 0; line < lines; line++) {
       let sum = 0;
@@ -68,7 +69,9 @@ export function feltOn(c: HTMLCanvasElement, held: Held, tip: number, angle?: nu
   const cover = new Float32Array(w * h);
   // (Held in white: the ink's coverage where the layer is drawn at all, nothing where it is clear.)
   for (let k = 0; k < w * h; k++) cover[k] = (d[k * 4 + 3]! / 255) * (held === 'alpha' ? 1 : 1 - Math.min(d[k * 4]!, d[k * 4 + 1]!, d[k * 4 + 2]!) / 255);
-  const soft = blurred(cover, w, h, Math.max(1, Math.round(tip * 0.35))), ways = angle === undefined ? waysOf(cover, w, h, Math.max(2, Math.round(tip))) : null;
+  // (Strokes all level (`angle` 0, a rule painted level): the rim is found down the columns only, the blur along them
+  // changing nothing but the ends; half the felt's cost on a sheet's 1700 px rule.)
+  const soft = blurred(cover, w, h, Math.max(1, Math.round(tip * 0.35)), angle === 0), ways = angle === undefined ? waysOf(cover, w, h, Math.max(2, Math.round(tip))) : null;
   // (A texel of the grain about a quarter of the tip: its lanes a felt's fibres, its streaks a few tips long.)
   const texel = Math.max(1, tip / 4), ca = Math.cos(angle ?? 0), sa = Math.sin(angle ?? 0);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
