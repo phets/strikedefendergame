@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { createSettledBatch, isFlat } from '../../src/render/destruction/settledBatch';
+import { createSettledBatch, isFlat, pileLodStats, setPileLod } from '../../src/render/destruction/settledBatch';
 import type { PaintData } from '../../src/render/destruction/collapsePaint';
 
 const tex = () => new THREE.DataTexture(new Uint8Array(4), 1, 1);
@@ -187,5 +187,36 @@ describe('the settled piles\' batch', () => {
     expect(isFlat([0, 0, 0, 1, 0, 0, 2, 0, 0], 0, 1, 2)).toBe(true);
     expect(isFlat([0, 0, 0, 0, 0, 0, 0, 1, 0], 0, 1, 2)).toBe(true);
     expect(isFlat([0, 0, 0, 0.001, 0, 0, 0, 0.001, 0], 0, 1, 2)).toBe(false);
+  });
+
+  it('draws a far cell from its far detail (corners within a cube as one), a near one in full, with a band at the line', () => {
+    const b = createSettledBatch(T), big = pileAt(0, paintOf()), tiny = pileAt(0, paintOf());
+    // (A pile of a centimetre in one 0.4 m cube of its cell: folded away in the far detail.)
+    tiny.geometry = new THREE.BoxGeometry(0.01, 0.01, 0.01); tiny.position.set(128.2, 0.2, 128.2); tiny.updateMatrixWorld(true);
+    big.position.set(100, 0, 100); big.updateMatrixWorld(true);
+    b.add(big, 'house', {}); b.add(tiny, 'house', {});
+    b.update();
+    const m = meshOf(b, 'house'), full = m.geometry, stats = pileLodStats();
+    expect(stats.full).toBe(24);
+    expect(stats.far).toBeLessThan(24);
+    expect(stats.far).toBeGreaterThan(0);
+    const camera = new THREE.PerspectiveCamera(), scene = new THREE.Scene();
+    b.group.updateMatrixWorld(true);
+    const at = (d: number) => { camera.position.set(100, d, 100); camera.updateMatrixWorld(true); m.onBeforeRender(null as never, scene, camera, m.geometry, m.material as THREE.Material, null as never); return m.geometry === full ? 'full' : 'far'; };
+    expect(at(50)).toBe('full');
+    expect(at(160)).toBe('full');
+    expect(at(170)).toBe('far');
+    expect(at(140)).toBe('far');
+    expect(at(130)).toBe('full');
+    // (The far detail's triangles index the same vertices; the shadow pass changes nothing.)
+    expect(at(300)).toBe('far');
+    scene.overrideMaterial = new THREE.MeshBasicMaterial();
+    camera.position.set(100, 1, 100); camera.updateMatrixWorld(true);
+    m.onBeforeRender(null as never, scene, camera, m.geometry, m.material as THREE.Material, null as never);
+    expect(m.geometry === full).toBe(false);
+    scene.overrideMaterial = null;
+    setPileLod(false);
+    expect(at(300)).toBe('full');
+    setPileLod(true);
   });
 });

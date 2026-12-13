@@ -26,7 +26,7 @@ import { hoverReachOf } from '../ui/hoverReach';
 import { drawCensus } from '../render/core/drawCensus';
 import { walkCensus } from '../render/core/walkCensus';
 import { setSkipEmpty } from '../render/core/rendererInternals';
-import { pileBatchMs, pileProbe, pileSpots, setPileBatch } from '../render/destruction/settledBatch';
+import { pileBatchMs, pileLodStats, pileProbe, pileSpots, setPileBatch, setPileLod } from '../render/destruction/settledBatch';
 import { setFloodShown } from '../render/flood/floodLayer';
 import { holdShelfDrawing, setCpuCut } from '../render/core/cpuCut';
 import { matrixCensus, setHeld } from '../render/core/stillMatrices';
@@ -170,6 +170,8 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     matrixCensus: () => { const world = (view as { table?: { scene: THREE.Object3D } }).table; return world ? matrixCensus(world.scene) : { objects: 0, autoMatrix: 0 }; },
     setSkipEmpty: on => setSkipEmpty(on),
     setPileBatch: on => setPileBatch(on),
+    setPileLod: (on, near) => setPileLod(on, near),
+    pileLodStats: () => pileLodStats(),
     pileBatchMs: () => pileBatchMs(),
     pileProbe: () => pileProbe(),
     pileSpots: () => pileSpots().map(c => ({ x: c.x, y: c.y, z: c.z })),

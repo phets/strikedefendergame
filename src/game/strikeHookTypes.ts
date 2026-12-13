@@ -170,6 +170,11 @@ export interface StrikeHook {
   /** The measures' switch for the settled piles drawn together (src/render/destruction/settledBatch.ts): off draws
    * each on its own, as before. Never play. */
   setPileBatch(on: boolean): void;
+  /** The measures' switch for the settled piles' far detail (settledBatch.ts, a prototype): off draws every cell in
+   * full, as before; `near` the distance it starts at, m. Never play. */
+  setPileLod(on: boolean, near?: number): void;
+  /** The settled piles' triangles in full and with their far detail, and the cells drawn far last frame. Never play. */
+  pileLodStats(): { full: number; far: number; cellsFar: number; cells: number };
   /** The settled piles' copying into their batch (settledBatch.ts): the longest a frame's took, ms, and the frames
    * that copied. Never play. */
   pileBatchMs(): { worst: number; frames: number };

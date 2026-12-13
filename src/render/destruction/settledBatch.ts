@@ -74,6 +74,21 @@ const ATTRS = { position: 3, normal: 3, uv: 2, slot: 1 } as const;
 type AttrName = keyof typeof ATTRS;
 
 /** A mesh copied in: its batch, its slot, its run of vertices and indices. */
+/** The piles' far detail (a prototype, the owner's call from the pictures): a cell's batch further than LOD.near m
+ * from the camera drawn from its own second index, each pile's corners within one LOD.grid m cube (the batch's frame)
+ * drawn as one (the first of them, its own normal and texture place), the triangles folded to nothing left out. The
+ * same vertices, the GPU's work the piles' triangles and their corners (notes 2026-12-13). */
+const LOD = { near: 150, grid: 0.4, band: 0.1 };
+/** Scratch for the far-detail choice. */
+const SEEN = new THREE.Box3(), EYE = new THREE.Vector3();
+/** Whether far cells are drawn with their far detail (setPileLod). */
+let isLod = true;
+/** The measures' switch: `false` draws every cell in full, as before; `near` the distance it starts at (m). Never play. */
+export function setPileLod(on: boolean, near: number = LOD.near): void { isLod = on; LOD.near = near; }
+/** The batches' triangles now, in full and with their far detail (indices / 3), and the cells drawn far last frame. */
+let lodNow: () => { full: number; far: number; cellsFar: number; cells: number } = () => ({ full: 0, far: 0, cellsFar: 0, cells: 0 });
+export function pileLodStats() { return lodNow(); }
+
 /** Whether the triangle of positions `a`, `b`, `c` (in `P`, three floats each) has no area: its sides' cross product
  * nothing (under 1e-12 m², a square micrometre). */
 export function isFlat(P: ArrayLike<number>, a: number, b: number, c: number): boolean {
@@ -86,7 +101,8 @@ interface Entry { face: Face; /** Its batch's key (face and cell). */ cell: stri
 
 /** One face's batch: its mesh and its geometry's arrays, how full, its entries. */
 interface Batch { face: Face; /** Its cell's middle (the collapses' frame): the mesh's place, its vertices about it. */ origin: THREE.Vector3;
-  /** Its vertices' bounds (the batch's frame), so it is culled as its piles were. */ box: THREE.Box3; mesh: THREE.Mesh; arrays: Record<AttrName, Float32Array>; index: Uint32Array; vertices: number; indices: number; dead: number; entries: Entry[] }
+  /** Its vertices' bounds (the batch's frame), so it is culled as its piles were. */ box: THREE.Box3; mesh: THREE.Mesh; arrays: Record<AttrName, Float32Array>; index: Uint32Array; vertices: number; indices: number; dead: number; entries: Entry[];
+  /** Its geometry in full and with its far detail (the same attributes; `lodIndex` the far one's), the mesh drawing one. */ full: THREE.BufferGeometry; far: THREE.BufferGeometry; lodIndex: Uint32Array; lodIndices: number }
 
 /** Whether the settled piles are drawn together (the measures' switch, `__strike.setPileBatch`; never play). */
 let isBatching = true;
@@ -126,6 +142,11 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     group.parent?.traverseVisible(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.isSettled && !entries.has(m) && !queued.has(m)) { const k = `${String(m.userData.face)} ${(m.material as THREE.Material).type}:${(m.material as THREE.Material).name || '-'} ${m.parent?.name || m.parent?.type}`; out.set(k, (out.get(k) ?? 0) + 1); } });
     return [...out].map(([k, n]) => ({ face: 'apart' as Face, slot: n, differs: k }));
   })());
+  lodNow = () => {
+    let full = 0, far = 0, cellsFar = 0, cells = 0;
+    for (const b of batches.values()) if (b.indices) { full += b.indices / 3; far += b.lodIndices / 3; cells++; if (b.mesh.geometry === b.far) cellsFar++; }
+    return { full, far, cellsFar, cells };
+  };
   spotsNow = () => [...spotOf].filter(([s]) => data[TEXELS * 4 * s + STANDS] === 1).map(([, c]) => c.clone());
 
   /** A new batch for `face` about `origin`, `room` vertices and `rooms` indices. */
@@ -144,8 +165,26 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     mesh.receiveShadow = true;
     const box = new THREE.Box3();
     geometry.boundingBox = box; geometry.boundingSphere = new THREE.Sphere();
+    // (Its far detail: the same attributes (one GPU buffer each), its own index; culled by the same bounds.)
+    const far = new THREE.BufferGeometry(), lodIndex = new Uint32Array(rooms);
+    for (const name of Object.keys(ATTRS)) far.setAttribute(name, geometry.getAttribute(name));
+    far.setIndex(new THREE.BufferAttribute(lodIndex, 1));
+    far.setDrawRange(0, 0);
+    far.boundingBox = box; far.boundingSphere = geometry.boundingSphere;
+    const b: Batch = { face, origin, box, mesh, arrays, index, vertices: 0, indices: 0, dead: 0, entries: [], full: geometry, far, lodIndex, lodIndices: 0 };
+    mesh.userData.batch = b;
+    // (Chosen in the main pass from its camera, before the draw: the shadow pass next frame draws the same.)
+    mesh.onBeforeRender = (_r, scene, camera) => {
+      if ((scene as THREE.Scene).overrideMaterial) return;
+      const at = mesh.userData.batch as Batch;
+      // (With a band either side, LOD.band of the distance: a cell at the line doesn't flicker as the camera sways.)
+      const wasFar = mesh.geometry === at.far, d = at.box.isEmpty() ? 0 : SEEN.copy(at.box).applyMatrix4(mesh.matrixWorld).distanceToPoint(EYE.setFromMatrixPosition(camera.matrixWorld));
+      const isFar = isLod && d > LOD.near * (wasFar ? 1 - LOD.band : 1 + LOD.band);
+      const g = isFar ? at.far : at.full;
+      if (mesh.geometry !== g) mesh.geometry = g;
+    };
     group.add(mesh);
-    return { face, origin, box, mesh, arrays, index, vertices: 0, indices: 0, dead: 0, entries: [] };
+    return b;
   };
 
   // A face's batch made now, one triangle folded to nothing and hidden, for the warm-up to draw (its colour and shadow
@@ -154,7 +193,7 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
   // (In a group of their own, beside the batches': the batches' group holds only the batches.)
   const warm = new THREE.Group();
   warm.name = 'settled warm-up';
-  for (const f of FACES) { const w = batchOf(f, new THREE.Vector3(), 3, 3); w.mesh.name = `settled warm ${f}`; w.mesh.geometry.setDrawRange(0, 3); warm.add(w.mesh); }
+  for (const f of FACES) { const w = batchOf(f, new THREE.Vector3(), 3, 3); w.mesh.name = `settled warm ${f}`; w.full.setDrawRange(0, 3); w.mesh.onBeforeRender = () => {}; warm.add(w.mesh); }
 
   /** Cell `cx`, `cz`'s batches, a face's each, made together in the bakes' own order (house, core, inside): where a
    * face and an inside lie on each other the same one is drawn last, as it was. */
@@ -175,16 +214,18 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     const bigger = batchOf(b.face, b.origin, room, rooms);
     for (const name of Object.keys(ATTRS) as AttrName[]) bigger.arrays[name].set(b.arrays[name].subarray(0, b.vertices * ATTRS[name]));
     bigger.index.set(b.index.subarray(0, b.indices));
-    bigger.box.copy(b.box); bigger.box.getBoundingSphere(bigger.mesh.geometry.boundingSphere!);
-    Object.assign(bigger, { vertices: b.vertices, indices: b.indices, dead: b.dead, entries: b.entries });
+    bigger.lodIndex.set(b.lodIndex.subarray(0, b.lodIndices));
+    bigger.box.copy(b.box); bigger.box.getBoundingSphere(bigger.full.boundingSphere!);
+    Object.assign(bigger, { vertices: b.vertices, indices: b.indices, lodIndices: b.lodIndices, dead: b.dead, entries: b.entries });
     // (Its own mesh kept, the bigger geometry in it: where a face and an inside lie on each other at one depth, the
     // renderer draws them in their meshes' ids' order, the order the cell's faces were made; a new mesh's later id
     // drew a grown house over its core and inside.)
     group.remove(bigger.mesh);
-    const was = b.mesh.geometry; b.mesh.geometry = bigger.mesh.geometry; was.dispose(); bigger.mesh = b.mesh;
-    for (const name of Object.keys(ATTRS) as AttrName[]) (bigger.mesh.geometry.getAttribute(name) as THREE.BufferAttribute).needsUpdate = true;
-    bigger.mesh.geometry.getIndex()!.needsUpdate = true;
-    bigger.mesh.geometry.setDrawRange(0, bigger.indices);
+    b.full.dispose(); b.far.dispose();
+    b.mesh.geometry = b.mesh.geometry === b.far ? bigger.far : bigger.full; bigger.mesh = b.mesh; b.mesh.userData.batch = bigger;
+    for (const name of Object.keys(ATTRS) as AttrName[]) (bigger.full.getAttribute(name) as THREE.BufferAttribute).needsUpdate = true;
+    bigger.full.getIndex()!.needsUpdate = true; bigger.far.getIndex()!.needsUpdate = true;
+    bigger.full.setDrawRange(0, bigger.indices); bigger.far.setDrawRange(0, bigger.lodIndices);
     bigger.mesh.visible = bigger.indices > 0;
     batches.set(key, bigger);
     return bigger;
@@ -257,7 +298,7 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
     reset(): void {
       for (const m of entries.keys()) m.visible = true;
       queued.clear(); entries.clear(); slotOf.clear(); spotOf.clear(); chunkOf.clear(); paintOfSlot.length = 0; data.fill(0); slots.needsUpdate = true;
-      for (const b of batches.values()) { group.remove(b.mesh); b.mesh.geometry.dispose(); }
+      for (const b of batches.values()) { group.remove(b.mesh); b.full.dispose(); b.far.dispose(); }
       batches.clear();
     },
     /** How many meshes the batches hold, and how many wait in line (for the checks). */
@@ -321,22 +362,37 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
       // corners. The bakes' pieces carry many, 8 % of the piles' triangles (geisa-town at 200 s, notes 2026-12-13),
       // their cost the piles' triangles on the GPU.)
       const flip = world.determinant() < 0, of = (j: number) => at + (idx ? idx.getX(j) : j);
-      let kept = 0;
+      let kept = 0, far = 0;
+      // (Each corner's stand-in for the far detail: the first of the pile's corners in its LOD.grid cube.)
+      const firstIn = new Map<number, number>(), standIn = new Uint32Array(n);
+      for (let i = 0; i < n; i++) {
+        const o = at + i, key = ((Math.floor(P[3 * o]! / LOD.grid) + 4096) * 8192 + Math.floor(P[3 * o + 1]! / LOD.grid) + 4096) * 8192 + Math.floor(P[3 * o + 2]! / LOD.grid) + 4096;
+        let f = firstIn.get(key);
+        if (f === undefined) { f = o; firstIn.set(key, o); }
+        standIn[i] = f;
+      }
       for (let j = 0; j < count; j += 3) {
         const a = of(j), c = of(flip ? j + 2 : j + 1), d = of(flip ? j + 1 : j + 2);
         if (isFlat(P, a, c, d)) continue;
         const o = b.indices + kept;
         b.index[o] = a; b.index[o + 1] = c; b.index[o + 2] = d;
         kept += 3;
+        const fa = standIn[a - at]!, fc = standIn[c - at]!, fd = standIn[d - at]!;
+        if (fa === fc || fc === fd || fa === fd) continue;
+        const q = b.lodIndices + far;
+        b.lodIndex[q] = fa; b.lodIndex[q + 1] = fc; b.lodIndex[q + 2] = fd;
+        far += 3;
       }
       const e: Entry = { face, cell, slot: s, v0: at, vn: n, i0: b.indices, in: kept, source: m };
-      b.vertices += n; b.indices += kept;
+      const lod0 = b.lodIndices;
+      b.vertices += n; b.indices += kept; b.lodIndices += far;
       b.entries.push(e); entries.set(m, e);
-      for (const name of Object.keys(ATTRS) as AttrName[]) { const attr = b.mesh.geometry.getAttribute(name) as THREE.BufferAttribute; attr.addUpdateRange(at * ATTRS[name], n * ATTRS[name]); attr.needsUpdate = true; }
-      const index = b.mesh.geometry.getIndex()!; if (kept) { index.addUpdateRange(e.i0, kept); index.needsUpdate = true; }
-      b.mesh.geometry.setDrawRange(0, b.indices);
+      for (const name of Object.keys(ATTRS) as AttrName[]) { const attr = b.full.getAttribute(name) as THREE.BufferAttribute; attr.addUpdateRange(at * ATTRS[name], n * ATTRS[name]); attr.needsUpdate = true; }
+      const index = b.full.getIndex()!; if (kept) { index.addUpdateRange(e.i0, kept); index.needsUpdate = true; }
+      const lodIndex = b.far.getIndex()!; if (far) { lodIndex.addUpdateRange(lod0, far); lodIndex.needsUpdate = true; }
+      b.full.setDrawRange(0, b.indices); b.far.setDrawRange(0, b.lodIndices);
       b.mesh.visible = true;
-      b.box.getBoundingSphere(b.mesh.geometry.boundingSphere!);
+      b.box.getBoundingSphere(b.full.boundingSphere!);
       spotOf.set(s, g.boundingSphere!.center.clone().applyMatrix4(m.matrixWorld));
       m.visible = false;
   }
@@ -348,7 +404,7 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
       const b = batches.get(f + at);
       if (!b) continue;
       for (const e of b.entries) { keep.set(e.source, { face: f, key: e.source }); entries.delete(e.source); e.source.visible = true; }
-      group.remove(b.mesh); b.mesh.geometry.dispose();
+      group.remove(b.mesh); b.full.dispose(); b.far.dispose();
       batches.delete(f + at);
     }
     for (const [m, q] of queued) keep.set(m, q);
