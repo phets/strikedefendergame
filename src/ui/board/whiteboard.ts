@@ -16,7 +16,7 @@
  *   and the slide's ink let through (its three colours a hair apart: the case's own
  *   SLIDE_ABERRATION). The picture is fixed to the projector, not the board: the board comes down into the light, then
  *   the slide is pushed onto the stage, as the case's are.
- * - **Choices:** a word on the slide, hovered, is underlined in the blue felt tip, ruled straight and laid left to right
+ * - **Choices:** a word on the slide, hovered, is underlined lightly in the black felt tip, ruled and laid left to right
  *   (the owner, 2026-12-13: underlines, not rings); a scale's tick is dragged, its figure underlined when hovered. The presses are found by the pointer's ray met with the board's plane (`at`).
  *
  * Cost: two draws (the board's face, its shadow on the map), two textures (the slide, uploaded only when
@@ -170,11 +170,11 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     const tu = su.sub(0.5).div(SHEET.content).add(0.5);
     const fromAxis = tu.sub(0.5), axisR = length(fromAxis), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most));
     const ink = vec3(texture(tex, tu.sub(part)).r, texture(tex, tu).g, texture(tex, tu.add(part)).b);
-    // (The hover: one straight felt-tip line under the word, ruled, in the blue (ours), laid left to right; square-ended,
-    // its pressure swelling a little along it.)
+    // (The hover: one straight felt-tip line under the word, ruled, the one black pen as a light pass (HOVER_PEN.density),
+    // laid left to right; square-ended, its pressure swelling a little along it.)
     const laidTo = tu.x.sub(hoverLine.x).div(max(hoverLine.y.sub(hoverLine.x), 1e-4)), aa = fwidth(tu.y).max(1e-5);
     const across = float(1).sub(smoothstep(float(HOVER_PEN.width / 2).sub(aa.mul(0.5)), float(HOVER_PEN.width / 2).add(aa.mul(0.5)), abs(tu.y.sub(hoverLine.z))));
-    const share = step(0, laidTo).mul(step(laidTo, laidU)).mul(across).mul(onSheet).mul(float(0.9).add(sin(tu.x.mul(61)).mul(0.06)));
+    const share = step(0, laidTo).mul(step(laidTo, laidU)).mul(across).mul(onSheet).mul(float(0.9).add(sin(tu.x.mul(61)).mul(0.06))).mul(HOVER_PEN.density);
     // (The title's 1985: its outline as far as traced, its fill as far as shown, each point by its order.)
     const yr = texture(yearTex, tu), code = textureLoad(yearTex, ivec2(clamp(tu.mul(vec2(yearSize.w, yearSize.h)), vec2(0, 0), vec2(yearSize.w - 1, yearSize.h - 1)))).a.mul(255).add(0.5).floor();
     const order = code.sub(1).div(254), isCoded = step(0.5, code).mul(yearOnU).mul(onSheet);

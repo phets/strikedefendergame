@@ -133,9 +133,9 @@ export const wallSlideOf = (t: number, s: OpeningState): 'logo' | 'title' => (t 
 /** The opening's end state: everything as the chooser has it. */
 export const OPENED: OpeningState = { ...openingAt({ t: 100, share: 1, doneAt: 0, skippedAt: null }), isTitle: false };
 
-/** The year's fill order of a point of digit `k` (of 4) at `y` down its height (0 top, 1 foot): the fill shown covers
- * it when the fill is past this. */
-export const fillOrderOf = (k: number, y: number): number => (k + clamp01(y)) / 4;
+/** The fill order of character `k` of the title's typed line of `n` (the owner, 2026-12-13: "Yes, typed out"): shown
+ * once the fill is past it; none at the loading's start, the last at its whole. */
+export const typedOrderOf = (k: number, n: number): number => (k + 1) / Math.max(1, n);
 
 /** A map's switch from the wall's menu (the owner, 2026-12-12: "Map choice will be controlled from a menu on the wall";
  * it replaces the case closing to switch): the menu up on the wall's screen, a chapter chosen; the mission slide

@@ -4,7 +4,8 @@
  *
  * - `board-in-strip.png`: the board sliding in over the map and the slide pushed on (Escape), in slow motion (a tenth
  *   of its speed), frames about 50 ms of play apart;
- * - `pause.png`, `pause-hover.png` (GO ON hovered: its blue underline), `pause-drag.png` (the volume's tick mid-drag);
+ * - `pause.png`, `pause-hover.png` (GO ON hovered: its light underline), `pause-hover-on.png` (ON hovered, OFF chosen),
+ *   `pause-drag.png` (the volume's tick mid-drag);
  * - `graphics.png` (G), `graphics-hover.png`, `graphics-drag.png` (the resolution's tick mid-drag);
  * - `result-won.png`, `result-lost.png` (staged by `window.__board.result`, the same call the mission's end makes);
  * - `case-strip.png`, `case-graphics.png`: the case room (the table, `?table`), G: the camera rising from the case to
@@ -107,6 +108,10 @@ try {
     const goOn = await centre('resume');
     await page.mouse.move(goOn.x, goOn.y, { steps: 5 }); await page.waitForTimeout(500);
     await shot('pause-hover');
+    // (ON hovered while OFF is chosen: the light pass and the full line side by side.)
+    const on = await centre('mute-on');
+    await page.mouse.move(on.x, on.y, { steps: 5 }); await page.waitForTimeout(500);
+    await shot('pause-hover-on');
     // The volume's tick dragged from its end to the middle of its line, held there.
     // (The sheet's millimetres in the picture's u v: boardLayout.ts uOfMm, vOfMm; the volume's line at 70 mm, 70 to 220.)
     const uOf = x => 0.5 + (x - 148.5) * 0.0033154, vOf = y => 0.5 + (y - 105) * 0.0044209;
@@ -127,6 +132,10 @@ try {
     await page.mouse.move(ga.x, ga.y, { steps: 3 }); await page.mouse.down();
     await page.mouse.move(gb.x, gb.y, { steps: 10 }); await page.waitForTimeout(300);
     await shot('graphics-drag');
+    // (The resolution dragged back past its line's end, to 1.00 as it was: left lowered, every later shot (the result's)
+    // was drawn at that lower resolution, its small type a blur.)
+    const gc = await pageOf(uOf(90), vOf(96));
+    await page.mouse.move(gc.x, gc.y, { steps: 10 }); await page.waitForTimeout(200);
     await page.mouse.up(); await page.waitForTimeout(600);
     await page.keyboard.press('KeyG'); await page.waitForTimeout(1400);
     const result = won => ({

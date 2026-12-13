@@ -21,11 +21,9 @@ import { createProjector, type Frame, type Projector, type SlideKind } from './p
 import { createTableMotes } from './tableMotes';
 import { loadZarges, type ZargesCase } from './zarges';
 import { ZARGES, zargesLayout, type ZargesLayout } from './zargesLayout';
-import { stencilFaceIn } from './slideArt';
 import { paintWallTitle, type WallTitle } from './wallSlides';
 import { waitNextFrame } from './relief';
 import type { OpeningState } from './openingTimeline';
-import sairaStencil from '../fonts/saira-stencil.woff2?url';
 import specialElite from '../fonts/special-elite.woff?url';
 import leroyLettering from '../fonts/leroy-lettering.woff?url';
 import { slideFaceIn } from '../board/boardArt';
@@ -105,8 +103,8 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   projector.frame(frames.title); motes.frame(frames.title);
   const zarges = await loadZarges(L, TABLE.top);
   scene.add(zarges.group);
-  // (The logo's stencil face, and the wall sheets' two for the title: else a fallback face is painted.)
-  await Promise.all([stencilFaceIn(sairaStencil), slideFaceIn({ typed: specialElite, lettered: leroyLettering })]);
+  // (The wall sheets' two faces for the logo's and the title's sheets: else a fallback face is painted.)
+  await slideFaceIn({ typed: specialElite, lettered: leroyLettering });
   await waitNextFrame();
   // (The opening's slides for the wall's screen, painted behind the olive screen.)
   const wall = paintWallTitle(GAME_TITLE);

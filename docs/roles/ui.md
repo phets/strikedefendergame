@@ -54,14 +54,22 @@ director's research and mock-ups: the lead's notes, art-direction/two-sizes/ (fi
   boardLayout.ts `A4`, boardArt.ts `SHEET` reads them): margins 24 and 273 mm, the head line typed at 22 mm ("POINT
   ALPHA", "SHEET P/G/M" or the time), the title lettered at 44 mm, typed lines 9 mm apart. The lettered widths come from
   the face's own advances (`LETTERED_ADVANCE`, `lettersAt`), so the layout's widths, the painter's and the hit boxes agree.
+- **One black pen** (the lead, 2026-12-13): every mark on the sheets is the black felt tip at one width (`Ink` is
+  `'black'` only): WON and LOST are told by the word, the ticks, the cross and the scale's tick are black.
 - **Selection:** a chosen word is underlined (one ruled felt-tip line, square-ended, `paintRuled`); the hovered one gets
-  the same line in the blue felt tip from the board's shader (`hoverLine`, laid left to right in 0.14 s), a scale's under
-  its figure. The blue hatching and the rings are gone. Rules and graduations are ruled straight, square-ended. The pause's
+  the same black line as a light pass (`HOVER_PEN.density` 0.6: it reads about 45 % as dark as the chosen line once lit) from the board's shader (`hoverLine`, laid left to
+  right in 0.14 s), a scale's under its figure. The blue hatching and the rings are gone. Rules and graduations are ruled straight, square-ended. The pause's
   mute is now OFF and ON (`mute-off`, `mute-on`), the set one underlined.
-- **The title sheet:** POINT ALPHA lettered, 1985 lettered under it at the same size (`titleSlide`); the year layer has
-  no outline any more, its fill is the lettering, coded figure by figure top down (wallSlides.ts), so the pen letters
-  1985 as the loading goes. The stencil 1985 and the stencil POINT ALPHA (slideArt.ts paintYearSlide, paintName) are
-  gone; FEZ GAMES is a picture and is unchanged.
+- **The opening's sheets** (the owner's picks of 2026-12-13, the lead's notes art-direction/intro-redraw/):
+  FEZ GAMES "A, outlined fez" (`logoSlide`: the fez B outlined in felt tip, boardArt.ts `fezOutline`, a hat over FEZ,
+  GAMES under it, lettered); POINT ALPHA 1985 "A, briefing head" (`titleSlide`: EXERCISE ONLY / DTG 140430Z JUN 85
+  typed, the title and 1985 lettered, OBSERVATION POST ALPHA - RASDORF - GEISA typed under them). The loading "Yes,
+  typed out": that line is the board's year layer, coded character by character (openingTimeline.ts `typedOrderOf`,
+  wallSlides.ts); 1985 is whole from the start. The red stencil logo, the stencil year, fezLogo.ts and the Saira Stencil
+  face are gone.
+- **The result's blur in the shots** was the shot tool's: whiteboardShots dragged the resolution lever down and left it
+  there, so the result (shot later) drew at a lower resolution. It now drags it back to 1.00 first. The board is drawn
+  in the picture, so a player's lowered resolution softens it too.
 - **Faces:** `slideFaceIn({ typed, lettered })` waits for both; the room awaits them before painting the title.
 - **Traps:** the typed size is small on the laptop's screen (about 8 px capitals at 1366x768 on the battle's board): the
   ink must stay crisp (no felt pass on type). Shot tools' drag points are in sheet mm now (whiteboardShots.mjs `uOf`).

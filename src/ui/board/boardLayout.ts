@@ -13,7 +13,7 @@
  *   2026-12-13: "Try underlining the selection instead" of the hand-drawn rings).
  * - **A value on a scale is a tick you drag** (his answer 2: "Drag a mark on a scale"): a ruled line, the tick on it,
  *   the figure beside it; the volume, the resolution, the fire lights and the trees.
- * - **The inks are the manual's:** black for text and rules, red for a loss, blue for ours.
+ * - **One black felt tip at one width** for every mark on a sheet (the lead, 2026-12-13): no blue, no red.
  * - **Two hands, two sizes, no third:** `HANDS`, lettered and typed.
  *
  * @module
@@ -96,8 +96,8 @@ export const FIGURE = { gap: 10 * MM_U } as const;
 /** The slide's width for each unit of its height (the board's face: 4 by 3). */
 export const ASPECT = 4 / 3;
 
-/** The felt tips' inks (the manual's): black for text and rules, red for a loss, blue for ours. */
-export type Ink = 'black' | 'red' | 'blue';
+/** The felt tip's ink: one black pen for every mark on the wall's sheets (the lead, 2026-12-13). */
+export type Ink = 'black';
 
 /** Writing that is only read: its text, where it stands (`u` at `align`'s end, `v` its capitals' middle line), its
  * hand, ink; `isFigure` for figures that change while the slide is up (laid from kept characters: boardArt.ts). */
@@ -113,8 +113,10 @@ interface Rule { kind: 'rule'; u0: number; v0: number; u1: number; v1: number; i
 interface Star { kind: 'star'; u: number; v: number; size: number; isFilled: boolean; ink: Ink }
 /** A tick (met) or a cross (failed), drawn at (u, v), `size` across. */
 interface Check { kind: 'tick' | 'cross'; u: number; v: number; size: number; ink: Ink }
+/** The studio's fez drawn in one felt-tip outline, its foot's middle at (u, v), `size` high (a share of the height). */
+interface Fez { kind: 'fez'; u: number; v: number; size: number; ink: Ink }
 /** Anything on a slide. */
-export type Item = Text | Word | Scale | Rule | Star | Check;
+export type Item = Text | Word | Scale | Rule | Star | Check | Fez;
 
 /** A box on the slide: its left, top, right and bottom (u, v); a word's also where its chosen line lies (v). */
 export interface Box { u0: number; v0: number; u1: number; v1: number; under?: number }
@@ -213,7 +215,7 @@ export function revealAt(t: number, rows: number, pay: number): Reveal {
 export const RESULT_REVEAL = { firstS: 0.15, rowS: 0.3, payS: 0.45, totalS: 1.5 } as const;
 
 /** The result's slide (the art director's mock-up 2-result.png): the head typed (the chapter and the mission's number,
- * the time); the mission's name lettered, under it WON in blue or LOST in red; each star typed on a line, its label,
+ * the time); the mission's name lettered, under it WON or LOST (the word alone tells them apart); each star typed on a line, its label,
  * a leader and its figure against its need, the star before it (filled once earned) and a tick or a cross after; the
  * pay and the funds typed; map, again and next (when there is a next mission) lettered, the words to click.
  * `reveal`: how much is drawn in yet (all, when not given). */
@@ -222,7 +224,7 @@ export function resultSlide(m: ResultSlideModel, reveal: Reveal = { rows: 3, pay
   items.push(writing(`${HEAD} - ${m.chapter.toUpperCase()} ${m.n}`, 'typed', M.left, M.head), writing(m.time, 'typed', M.right, M.head, { align: 'right' }));
   const name = m.name.toUpperCase();
   items.push(writing(name && name !== `${m.n}` ? name : `MISSION ${m.n}`, 'lettered', M.left, M.title));
-  items.push(writing(m.won ? 'WON' : 'LOST', 'lettered', M.left, 66, { ink: m.won ? 'blue' : 'red' }));
+  items.push(writing(m.won ? 'WON' : 'LOST', 'lettered', M.left, 66));
   items.push(ruleAt(80));
   m.stars.slice(0, Math.min(3, reveal.rows)).forEach((s, k) => {
     const y = 96 + k * M.line, mid = vOfMm(y - cap / 2), isMet = s.state === 'met';
@@ -230,8 +232,8 @@ export function resultSlide(m: ResultSlideModel, reveal: Reveal = { rows: 3, pay
     items.push(writing(leader(s.label.toUpperCase(), (s.now ? `${s.now} / ${s.target}` : s.target).toUpperCase(), cols), 'typed', rowX, y));
     // (As the old result: a win ticks or crosses each; a loss crosses the win only, the others left unmarked.)
     const at = { u: uOfMm(rowX + cols * HANDS.typed.pitchMm + 7), v: mid, size: mmV(5.5) };
-    if (m.won && isMet) items.push({ kind: 'tick', ...at, ink: 'blue' });
-    else if ((m.won && s.state === 'failed') || (!m.won && k === 0)) items.push({ kind: 'cross', ...at, size: mmV(5), ink: 'red' });
+    if (m.won && isMet) items.push({ kind: 'tick', ...at, ink: 'black' });
+    else if ((m.won && s.state === 'failed') || (!m.won && k === 0)) items.push({ kind: 'cross', ...at, size: mmV(5), ink: 'black' });
   });
   items.push(writing(leader('PAY', `+${reveal.pay}`, cols), 'typed', rowX, 128, { isFigure: true }));
   items.push(writing(leader('FUNDS', `${m.currency - m.pay + reveal.pay}`, cols), 'typed', rowX, 128 + M.line, { isFigure: true }));
@@ -347,10 +349,26 @@ export function mapsSlide(lines: readonly MapLine[], chosen: string | null = nul
   return { items, controls: here ? [...controls.filter(c => c !== mapWordOf(here.id)), mapWordOf(here.id)] : controls };
 }
 
-/** The opening's title sheet (the owner, 2026-12-12: "Open on the wall"): the game's title lettered, and where its
- * year is lettered under it (painted by the opening, src/ui/table/wallSlides.ts: the pen letters it as the loading
- * goes); both in the middle of the sheet. */
-export function titleSlide(title: string): { slide: Slide; year: Text } {
+/** The opening's logo sheet (the owner's pick of 2026-12-13, "A, outlined fez": the art director's
+ * intro-redraw/fez-a-mark-and-name.png): the studio's fez B in one felt-tip outline (boardArt.ts draws it), sitting as a
+ * hat on FEZ, its foot a little narrower than the word (0.82 of it), GAMES under it; FEZ and GAMES lettered, all on the
+ * sheet's middle line. */
+export function logoSlide(): Slide {
+  const mid = A4.wMm / 2, foot = 104, cap = HANDS.lettered.capMm, h = (0.82 * widthOf('FEZ', 'lettered')) / MM_U / 0.92;
+  return { items: [{ kind: 'fez', u: uOfMm(mid), v: vOfMm(foot), size: mmV(h), ink: 'black' }, writing('FEZ', 'lettered', mid, foot + 4 + cap, { align: 'center' }), writing('GAMES', 'lettered', mid, foot + 4 + cap + 14, { align: 'center' })], controls: [] };
+}
+
+/** The line typed out under the opening's title as the loading goes. */
+const TITLE_LINE = 'OBSERVATION POST ALPHA - RASDORF - GEISA';
+
+/** The opening's title sheet (the owner's pick of 2026-12-13, "A, briefing head": the art director's
+ * intro-redraw/pa-a-briefing-head.png): a typed head line, the game's title and 1985 lettered on two lines in the middle,
+ * and under them a typed line (`line`: painted by the opening, src/ui/table/wallSlides.ts, typed out character by
+ * character as the loading goes: his "Yes, typed out"). */
+export function titleSlide(title: string): { slide: Slide; line: Text } {
   const mid = A4.wMm / 2;
-  return { slide: { items: [writing(title, 'lettered', mid, 100, { align: 'center' })], controls: [] }, year: writing('1985', 'lettered', mid, 124, { align: 'center' }) };
+  return {
+    slide: { items: [writing('EXERCISE ONLY', 'typed', SHEET_MM.left, SHEET_MM.head), writing('DTG 140430Z JUN 85', 'typed', SHEET_MM.right, SHEET_MM.head, { align: 'right' }), writing(title, 'lettered', mid, 96, { align: 'center' }), writing('1985', 'lettered', mid, 122, { align: 'center' })], controls: [] },
+    line: writing(TITLE_LINE, 'typed', mid, 150, { align: 'center' }),
+  };
 }

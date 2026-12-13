@@ -14,7 +14,6 @@
  */
 import { feltOn } from '../table/feltStroke';
 import { canvasOf, seeded } from '../table/slideArt';
-import { GEL } from '../../render/marks/projector';
 import { A4, ASPECT, FIGURE, HANDS, lettersAt, mmV, scaleU, UNDER_MM, type Box, type Hand, type Ink, type Item, type Slide } from './boardLayout';
 
 /** The slide's texels high (and ASPECT times as many across). */
@@ -24,10 +23,8 @@ const SLIDE_W = Math.round(SLIDE_H * ASPECT);
 export const SLIDE_SIZE = { w: SLIDE_W, h: SLIDE_H } as const;
 
 
-/** The felt tips' light let through (RGB 0-255): STABILO OHPen black; the red and ours the battle's friendly blue
- * (src/render/marks/projector.ts GEL.ours's hue) laid dense: the projector's own let-through read salmon and sky blue on
- * the white board once the picture's tone map had it. */
-const PEN: Readonly<Record<Ink, readonly [number, number, number]>> = { black: [3, 3, 4], red: [44, 2, 1], blue: [Math.round(GEL.ours[0] * 60), Math.round(GEL.ours[1] * 60), Math.round(GEL.ours[2] * 105)] };
+/** The felt tip's light let through (RGB 0-255): STABILO OHPen black, the one pen of every mark on the sheets. */
+const PEN: Readonly<Record<Ink, readonly [number, number, number]>> = { black: [3, 3, 4] };
 
 /** The acetate sheet on the screen (the owner, 2026-12-13: "acetate sheets are A4 rectangles", square corners, and
  * "visible by a thin edge and a VERY VERY VERY SLIGHT darkening"), drawn by the board's shader (whiteboard.ts), not
@@ -165,9 +162,10 @@ function paintFigures(typed: string, ink: Ink): Painted & { w: number } {
  * is the typewriter's face, not a pen. */
 const PEN_TIP = Math.round(SLIDE_H * 0.0062);
 
-/** The hovered word's underline as the board's shader draws it (whiteboard.ts): its ink's light let through (the blue
- * felt tip's, ours) and its width, a share of the slide's height (the one felt tip's). */
-export const HOVER_PEN = { rgb: PEN.blue.map(c => c / 255) as [number, number, number], width: PEN_TIP / SLIDE_H } as const;
+/** The hovered word's underline as the board's shader draws it (whiteboard.ts): the one black felt tip's light let
+ * through, its width (a share of the slide's height), and its density: a light pass (the lead, 2026-12-13: "pointing
+ * at"), 0.6 of the light held back, which reads about half as dark as the chosen line once lit, so the two read apart. */
+export const HOVER_PEN = { rgb: PEN.black.map(c => c / 255) as [number, number, number], width: PEN_TIP / SLIDE_H, density: 0.6 } as const;
 
 /** A ruled line `len` px long, `tip` px wide, in `ink`, along x (origin its left end's middle): one straight stroke
  * along a ruler, square-ended (no pen-down blot at either end: the owner, 2026-12-13), its pressure swelling slowly
@@ -212,6 +210,29 @@ function starPath(g: CanvasRenderingContext2D, x: number, y: number, r: number):
   g.closePath();
 }
 
+/** The studio's fez B (the owner's pick of 2026-12-09, its proportions as the old logo's) in one felt-tip outline,
+ * the owner's "A, outlined fez" of 2026-12-13: its foot's middle at (cx, foot), `h` high; its foot 0.92 of its height
+ * wide, its top 74 % of its foot with gently rounded corners, a small button on the top's middle; the tassel from the
+ * top's right corner, a wedge flaring along the side to 62 % of the height, its wide end fringed. */
+function fezOutline(q: CanvasRenderingContext2D, cx: number, foot: number, h: number): void {
+  const fw = 0.92 * h, tw = 0.74 * fw, top = foot - h, r = 0.045 * h, lx0 = cx - fw / 2, lx1 = cx - tw / 2, rx0 = cx + fw / 2, rx1 = cx + tw / 2;
+  // (The body: up the left side, round the top's corners, down the right side, along the foot.)
+  q.beginPath(); q.moveTo(lx0, foot); q.lineTo(lx1, top + r);
+  q.arcTo(lx1, top, lx1 + r, top, r); q.lineTo(rx1 - r, top); q.arcTo(rx1, top, rx1, top + r, r);
+  q.lineTo(rx0, foot); q.closePath(); q.stroke();
+  // (The button.)
+  const b = 0.04 * h;
+  q.beginPath(); q.moveTo(cx - b * 1.4, top); q.lineTo(cx - b, top - b * 1.6); q.lineTo(cx + b, top - b * 1.6); q.lineTo(cx + b * 1.4, top); q.stroke();
+  // (The tassel: a wedge from the top's right corner out along the side, its wide end fringed.)
+  const end = top + 0.62 * h, sideAt = (y: number) => rx1 + ((rx0 - rx1) * (y - top)) / h, tipX = rx1 - r * 0.3, tipY = top + r * 0.4;
+  const outer = sideAt(end) + 0.24 * h, inner = sideAt(end) + 0.02 * h;
+  q.beginPath(); q.moveTo(tipX, tipY); q.lineTo(outer - 0.05 * h, top + 0.3 * h); q.lineTo(outer, end); q.stroke();
+  q.beginPath(); q.moveTo(tipX, tipY); q.lineTo(sideAt(top + 0.3 * h) + 0.01 * h, top + 0.3 * h); q.lineTo(inner, end); q.stroke();
+  q.beginPath(); q.moveTo(inner, end);
+  for (let k = 1; k <= 9; k++) q.lineTo(inner + ((outer - inner) * k) / 9, end + (k % 2 ? 0.055 * h : 0));
+  q.stroke();
+}
+
 /** The slide painted: its picture, and each word's written box (u, v) by its id (where a press lands). */
 interface PaintedSlide { canvas: HTMLCanvasElement; boxes: Map<string, Box> }
 
@@ -248,9 +269,9 @@ function drawItem(g: CanvasRenderingContext2D | null, it: Item, k: number, boxes
       const isEnd = m === it.min || m === it.max, mh = mmV(isEnd ? 4.2 : 2.4) * H;
       lay(paintShape(`grad ${Math.round(mh)}`, 2, mh, PEN_TIP, 'black', (q, w, h) => { q.lineCap = 'butt'; q.beginPath(); q.moveTo(w / 2, 0); q.lineTo(w / 2, h); q.stroke(); }), scaleU(it, m) * W, y - mh / 2);
     }
-    // (The tick: ours, in blue, a bold stroke across the line with a little head, as a hand marks a value.)
+    // (The tick: a bold stroke across the line with a little head, as a hand marks a value; the one black pen.)
     const th = mmV(8) * H;
-    lay(paintShape(`tick ${Math.round(th)}`, th * 0.36, th, PEN_TIP, 'blue', (q, w, h) => {
+    lay(paintShape(`tick ${Math.round(th)}`, th * 0.36, th, PEN_TIP, 'black', (q, w, h) => {
       q.beginPath(); q.moveTo(w / 2, h * 0.08); q.lineTo(w / 2, h); q.stroke();
       q.beginPath(); q.moveTo(w * 0.05, h * 0.02); q.lineTo(w / 2, h * 0.3); q.lineTo(w * 0.95, h * 0.02); q.stroke();
     }), scaleU(it, it.value) * W, y - th * 0.3);
@@ -262,6 +283,11 @@ function drawItem(g: CanvasRenderingContext2D | null, it: Item, k: number, boxes
       starPath(q, w / 2, h / 2 + r * 0.08, r); q.stroke();
       if (it.isFilled) { starPath(q, w / 2, h / 2 + r * 0.08, r * 0.92); q.fill(); }
     }), it.u * W, it.v * H);
+  } else if (it.kind === 'fez') {
+    // (Its box: the fez with its tassel flaring past its right side, the button over it; its foot's middle 0.7 of its
+    // height across and 1.1 down.)
+    const h = it.size * H;
+    lay(paintShape(`fez ${Math.round(h)}`, h * 1.4, h * 1.2, PEN_TIP, it.ink, q => fezOutline(q, h * 0.7, h * 1.1, h)), it.u * W, it.v * H - h * 0.5);
   } else {
     const s = it.size * H;
     lay(paintShape(`${it.kind} ${Math.round(s)}`, s, s, PEN_TIP, it.ink, (q, w, h) => {

@@ -4,7 +4,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { capOf, FIGURE, graphicsSlide, HANDS, hitAt, lettersAt, mapsSlide, mapWordOf, RESULT_REVEAL, revealAt, titleSlide, uOfMm, vOfMm, widthOf, pauseSlide, resultSlide, scaleBox, scaleOf, scaleU, scaleValue, VOLUME_STEPS, type Box, type Item, type Slide } from '../src/ui/board/boardLayout';
+import { ASPECT, capOf, logoSlide, FIGURE, graphicsSlide, HANDS, hitAt, lettersAt, mapsSlide, mapWordOf, RESULT_REVEAL, revealAt, titleSlide, uOfMm, vOfMm, widthOf, pauseSlide, resultSlide, scaleBox, scaleOf, scaleU, scaleValue, VOLUME_STEPS, type Box, type Item, type Slide } from '../src/ui/board/boardLayout';
 import { boardBounds, boardOfSlide, boardPose, KEYSTONE, PICTURE, slideOfBoard } from '../src/ui/board/boardPose';
 import { presetOf, SETTINGS } from '../src/render/core/graphicsSettings';
 import { resultKeys } from '../src/ui/board/boardKeys';
@@ -70,10 +70,10 @@ describe('the word a press lands on', () => {
 });
 
 describe('the slides\' layout', () => {
-  it('the result: WON in blue, LOST in red; again, next and map; the likeliest last', () => {
+  it('the result: WON or LOST, told by the word alone; map, again and next; the likeliest last', () => {
     const won = result(true, true), lost = result(false, false);
-    expect(won.items.find(it => it.kind === 'text' && it.text === 'WON')).toMatchObject({ ink: 'blue' });
-    expect(lost.items.find(it => it.kind === 'text' && it.text === 'LOST')).toMatchObject({ ink: 'red' });
+    expect(won.items.find(it => it.kind === 'text' && it.text === 'WON')).toMatchObject({ ink: 'black', hand: 'lettered' });
+    expect(lost.items.find(it => it.kind === 'text' && it.text === 'LOST')).toMatchObject({ ink: 'black', hand: 'lettered' });
     expect(won.controls).toEqual(['map', 'again', 'next']);
     expect(lost.controls).toEqual(['map', 'again']);
     expect(wordsOf(lost).map(w => w.id)).not.toContain('next');
@@ -86,11 +86,11 @@ describe('the slides\' layout', () => {
     expect(new Set(won.items.flatMap(it => (it.kind === 'text' && /\.\.\. /.test(it.text) ? [it.text.length] : []))).size).toBe(1);
     expect(won.items.filter(it => it.kind === 'text' && it.hand === 'lettered').map(it => it.kind === 'text' && it.text)).toEqual(['SOUTH', 'WON']);
   });
-  it('the result: earned stars filled, met ones ticked blue; a loss crosses the win only, fills none', () => {
+  it('the result: earned stars filled, met ones ticked; a loss crosses the win only, fills none', () => {
     const won = result(true, true), lost = result(false, false);
     expect(won.items.filter(it => it.kind === 'star' && it.isFilled)).toHaveLength(2);
     expect(lost.items.filter(it => it.kind === 'star' && it.isFilled)).toHaveLength(0);
-    expect(won.items.flatMap(it => (it.kind === 'tick' ? [it.ink] : []))).toEqual(['blue', 'blue']);
+    expect(won.items.flatMap(it => (it.kind === 'tick' ? [it.ink] : []))).toEqual(['black', 'black']);
     expect(won.items.filter(it => it.kind === 'cross')).toHaveLength(1);
     expect(lost.items.filter(it => it.kind === 'cross')).toHaveLength(1);
     expect(lost.items.filter(it => it.kind === 'tick')).toHaveLength(0);
@@ -121,7 +121,7 @@ describe('the slides\' layout', () => {
     graphicsSlide({ rung: presetOf(0), preset: 0, stats: true, live: { gpuMs: 12.3, cpuMs: 16.7, w: 2560, h: 1440 } }), graphicsSlide({ rung: presetOf(5), preset: 5, stats: false, live: { gpuMs: null, cpuMs: 1, w: 1, h: 1 } }),
     resultSlide({ won: true, chapter: 'luebeck', n: 4, name: 'Front: Crossroads', time: '12:59', pay: 1200, currency: 99999, hasNext: true, stars: [{ label: 'SPARE TOWN', now: '0 LOST', target: '≤ 1 LOST', state: 'met', earned: true }, { label: 'ALL GROUND', now: '0/3', target: 'FAR EDGE', state: 'met', earned: true }, { label: 'OURS SAFE', now: '247 s', target: '≤ 720 s', state: 'met', earned: true }] }),
     mapsSlide([{ id: 'geisa', name: 'Geisa', year: 1985, isOpen: true, isHere: true }, { id: 'luebeck', name: 'Lübeck Bay', year: 1985, isOpen: true, isHere: false }, { id: 'harz', name: 'The Harz', year: null, isOpen: false, isHere: false }]),
-    titleSlide('POINT ALPHA').slide, { items: [titleSlide('POINT ALPHA').year], controls: [] }];
+    titleSlide('POINT ALPHA').slide, { items: [titleSlide('POINT ALPHA').line], controls: [] }, logoSlide()];
   it('two sizes and no third: every writing typed or lettered, lettered in capitals; about 2.1 to 1', () => {
     expect(Object.keys(HANDS).sort()).toEqual(['lettered', 'typed']);
     expect(HANDS.lettered.capMm / HANDS.typed.capMm).toBeGreaterThan(2); expect(HANDS.lettered.capMm / HANDS.typed.capMm).toBeLessThan(2.2);
@@ -251,6 +251,29 @@ describe('the result\'s keys', () => {
     const keys = resultKeys({ isShown: () => true, has: id => id !== 'next', press: id => pressed.push(id) });
     expect(keys.down!(key('KeyN'))).toBe(false);
     expect(pressed).toEqual([]);
+  });
+});
+
+describe('the opening\'s sheets', () => {
+  it('FEZ GAMES: the fez outlined over FEZ, GAMES under it, lettered, on the middle line', () => {
+    const s = logoSlide(), fez = s.items.find(it => it.kind === 'fez')!, words = s.items.flatMap(it => (it.kind === 'text' ? [it] : []));
+    expect(words.map(w => [w.text, w.hand, w.align])).toEqual([['FEZ', 'lettered', 'center'], ['GAMES', 'lettered', 'center']]);
+    expect(fez.u).toBeCloseTo(0.5, 9); expect(fez.v).toBeLessThan(words[0]!.v);
+    // (A hat a little narrower than the word under it: its foot 0.92 of its height, 0.82 of FEZ's width.)
+    expect(((fez.kind === 'fez' ? fez.size : 0) * 0.92) / ASPECT).toBeCloseTo(0.82 * widthOf('FEZ', 'lettered'), 4);
+  });
+  it('POINT ALPHA 1985: a typed head, the title and 1985 lettered, the typed line under them', () => {
+    const t = titleSlide('POINT ALPHA'), texts = t.slide.items.flatMap(it => (it.kind === 'text' ? [[it.text, it.hand]] : []));
+    expect(texts).toEqual([['EXERCISE ONLY', 'typed'], ['DTG 140430Z JUN 85', 'typed'], ['POINT ALPHA', 'lettered'], ['1985', 'lettered']]);
+    expect([t.line.text, t.line.hand]).toEqual(['OBSERVATION POST ALPHA - RASDORF - GEISA', 'typed']);
+  });
+});
+
+describe('one black pen', () => {
+  it('every mark on every sheet in the black ink', () => {
+    const lines = [{ id: 'geisa', name: 'Geisa', year: 1985, isOpen: true, isHere: true }];
+    for (const s of [result(true, true), result(false, false), pauseSlide({ volumeStep: 3, isMuted: true }), graphicsSlide({ rung: presetOf(0), preset: 0, stats: true, live: { gpuMs: 1, cpuMs: 1, w: 1, h: 1 } }), mapsSlide(lines), titleSlide('POINT ALPHA').slide, logoSlide()])
+      for (const it of s.items) if ('ink' in it) expect(it.ink).toBe('black');
   });
 });
 
