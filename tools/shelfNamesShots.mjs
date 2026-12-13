@@ -1,7 +1,7 @@
 /**
  * The shelf's propellers, rotors and stores found under the names three's loader gives the near detail (a video game):
- * the look's one-file build (dist/strikedefendergame-look.html) opened headless on the GPU, a free battle with a HOG, a
- * COBRA and a HERK; the COBRA and the HERK picked, each pictured twice so their rotor and propellers are seen turned;
+ * the look's one-file build (dist/strikedefendergame-look.html) opened headless on the GPU, a free battle with a HOG and a
+ * COBRA; the COBRA picked, pictured twice so its rotor is seen turned;
  * the HOG sent off and pictured as it reloads, its stores popping back on the model shown. The counts each moment
  * read from the shelf's own window.__shelf (src/ui/shelf/shelf.ts) are printed beside the pictures.
  *
@@ -40,7 +40,7 @@ try {
   await page.waitForFunction(() => window.__shelf.moments().every(m => !m.id || m.isOn || m.isGun), null, { timeout: 120000 }).catch(() => undefined);
   const list = await moments(), at = re => list.findIndex(m => re.test(m.id));
   // Each rotary aircraft picked, pictured twice a moment apart: its blades turned between.
-  for (const [name, n] of [['cobra', at(/^cobra/)], ['herk', at(/^c130/)]]) {
+  for (const [name, n] of [['cobra', at(/^cobra/)]]) {
     if (n < 0) { console.log(`shelfNamesShots: no ${name} on the shelf`); continue; }
     await page.evaluate(k => window.__strike.pick(k), n);
     await page.waitForTimeout(900); await shot(`${name}-a`);

@@ -61,15 +61,14 @@ describe('the profiling scene, profile-1', () => {
     const s = run(70), again = run(70);
     expect(hashOf(again)).toBe(hashOf(s));
     // Busy: some 3 times the busiest mission a player has (82 vehicles, HARZ 3 left alone), on four roads at once,
-    // with every kind of call made, aircraft in the air and shot down, wrecks, and the drop's teams in their houses.
+    // with every kind of call made, aircraft in the air and shot down, and wrecks.
     const live = s.vehicles.filter(v => v.hp > 0);
     expect(s.vehicles.length + s.front!.ours.length).toBeGreaterThanOrEqual(240);
     expect(new Set(live.filter(v => !v.at && v.along > 0).map(v => v.route % 4)).size).toBe(4);
     expect(s.vehicles.length - live.length).toBeGreaterThanOrEqual(60);
     expect(s.flown).toBeGreaterThanOrEqual(20);
     expect(s.falls.length).toBeGreaterThanOrEqual(1);
-    expect(s.units.length).toBeGreaterThanOrEqual(3);
-    expect(s.fleet.map(a => a.template).sort()).toEqual(['buff', 'c130', 'heavy', 'hog', 'pig', 'viper']);
+    expect(s.fleet.map(a => a.template).sort()).toEqual(['buff', 'heavy', 'hog', 'pig', 'viper']);
     expect(outcomeOf(s, m)).toBeUndefined();
   }, 60000);
 

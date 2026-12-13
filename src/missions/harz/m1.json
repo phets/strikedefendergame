@@ -110,14 +110,13 @@
     "heavy",
     "viper",
     "weasel",
-    "cobra",
-    "c130"
+    "cobra"
   ],
   "stars": [
     {
       "is": "multiKill",
-      "n": 4,
-      "k": 3
+      "n": 10,
+      "k": 2
     },
     {
       "is": "spareTown"

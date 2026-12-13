@@ -176,7 +176,6 @@
     "viper",
     "weasel",
     "cobra",
-    "c130",
     "pig"
   ],
   "stars": [
@@ -200,6 +199,6 @@
   },
   "roofs": {
     "least": 40,
-    "why": "Sankt Andreasberg is a town on its spur (patch-andreasberg, #376): every wave's BMP-2s drop their squads into the houses they reach, and the C-130's teams can take them first."
+    "why": "Sankt Andreasberg is a town on its spur (patch-andreasberg, #376): every wave's BMP-2s drop their squads into the houses they reach."
   }
 }

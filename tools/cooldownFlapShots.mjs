@@ -85,7 +85,7 @@ try {
     .composite(strip.map((b, k) => ({ input: b, left: 0, top: k * (H + 4) }))).png().toFile(join(out, 'state4-strip.png'));
   // Every unit type in the bays (each model with its pips: cooldown 60 % run, its charges spent), then all full.
   if (process.env.MODELS !== '0') {
-    for (const [name, set] of [['modelsA', ['hog', 'light', 'cobra', 'viper', 'pig', 'buff']], ['modelsB', ['weasel', 'heavy', 'c130']]]) {
+    for (const [name, set] of [['modelsA', ['hog', 'light', 'cobra', 'viper', 'pig', 'buff']], ['modelsB', ['weasel', 'heavy']]]) {
       report.fleet = await fleet(set);
       const k0 = 0;
       await wait(1500);

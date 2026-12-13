@@ -2,7 +2,7 @@
  * Buildings the map does not have (a video game's area data, tools/bake/extraBuildings.ts; the lead, 2026-12-02): the
  * Brocken's GRU radomes stood on no rules building, so they could never fall. The step's arithmetic (appended after the
  * map's, no index moved, run twice the same), and the Harz as shipped: both domes are buildings of patch-brocken that a
- * Mk 84 flattens, and neither is a place for paratroopers.
+ * Mk 84 flattens, and neither is a building place.
  *
  * @module
  */
@@ -32,7 +32,7 @@ describe('buildings the map does not have', () => {
     expect([json.count, again.length]).toEqual([2, out.length]);
   });
 
-  it('the Harz as shipped: the GRU’s two radomes are patch-brocken’s buildings, a Mk 84 flattens them, no paratrooper holds one', () => {
+  it('the Harz as shipped: the GRU’s two radomes are patch-brocken’s buildings, a Mk 84 flattens them, no squad holds one', () => {
     const json = JSON.parse(readFileSync('areas/harz-1985/buildings.json', 'utf8')) as BuildingsJson;
     const cfg = JSON.parse(readFileSync('tools/bake/areas/harz-1985.json', 'utf8')) as { extraBuildings: ExtraBuilding[] };
     expect(json.added).toEqual(cfg.extraBuildings.map(e => e.name));

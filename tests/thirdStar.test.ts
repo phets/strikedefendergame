@@ -26,14 +26,14 @@ import { withNode } from '../src/rules/trees';
 import type { Chapter } from '../src/rules/chapter';
 import { STEPS_PER_SECOND } from './support/battle';
 
-const B = balanceForLook(balance as unknown as Balance), SEEDS = 4, STRATEGIES: Strategy[] = ['aaFirst', 'defender', 'careful', 'liner'];
+const B = balanceForLook(balance as unknown as Balance), SEEDS = 4, STRATEGIES: Strategy[] = ['aaFirst', 'careful', 'liner'];
 /** The roads of a chapter's area, read once each. */
 const graphs = new Map<string, ReturnType<typeof roadGraph>>();
 const graphOf = (c: Chapter) => graphs.get(c.area) ?? graphs.set(c.area, roadGraph(JSON.parse(readFileSync(`areas/${c.area}/network.json`, 'utf8')).roads)).get(c.area)!;
 /** A chapter's area's ground, read once each: its climbs and forest cover, as the game plays it (src/game/app.ts). */
 const grounds = new Map<string, Area>();
 const groundOf = (c: Chapter) => grounds.get(c.area) ?? grounds.set(c.area, makeArea(JSON.parse(readFileSync(`areas/${c.area}/ground.json`, 'utf8')) as AreaFile, gunzipSync(readFileSync(`areas/${c.area}/ground.bin`)))).get(c.area)!;
-/** The building places of a chapter's area (paratroopers' houses: tools/bake/houses.ts). */
+/** The building places of a chapter's area (the enemy's nests' houses: tools/bake/houses.ts). */
 const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/houses.json`, 'utf8')) as { places: [number, number, number][] }).places;
 /** The buildings a battle can destroy, of a mission's patch (structures.json: tools/bake/structures.ts). */
 const structuresOf = (c: Chapter, m: Mission) => (JSON.parse(readFileSync(`areas/${c.area}/structures.json`, 'utf8')) as { patches: Record<string, [number, number, number, number, number][]> }).patches[m.patch ?? c.patch] ?? [];

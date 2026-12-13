@@ -56,20 +56,10 @@ export interface AircraftPose { id: string; x: number; y: number; z: number; gro
    * and when the first lands, game s (the picture's tracers run to it: src/render/units/gunFire.ts). */
   gun?: { from: Xyz; to: Xyz; at: number } }
 
-/** A team under its canopy: where it was let go and the roof it lands on (its middle, the roof's height), when it was
- * let go and when it lands (game time, s), and the side it turns to (1 right, −1 left). */
-export interface DropPose { id: string; from: Xyz; to: Xyz; t0: number; t1: number; side: number }
-
-/** A lost team's chute on the ground: where (z the ground's height), its heading (rad, clockwise from north), which of
- * the three shapes. */
-export interface ClothPose { id: string; x: number; y: number; z: number; heading: number; kind: number }
-
-/** A house we hold: its outline's box (middle, half sizes, the cos and sin of its turn: markLayer's boxOf), its ground
- * and its roof's height (m above sea level). */
-export interface HeldPose { id: string; box: readonly number[]; ground: number; roof: number }
-
-/** A house the enemy holds: as a held one, and where its carrier is now (the rules' frame), or null when gone. */
-export interface NestPose extends HeldPose { from: { x: number; y: number } | null }
+/** A house the enemy holds (a nest): its outline's box (middle, half sizes, the cos and sin of its turn: markLayer's
+ * boxOf), its ground and its roof's height (m above sea level), and where its carrier is now (the rules' frame), or
+ * null when gone. */
+export interface NestPose { id: string; box: readonly number[]; ground: number; roof: number; from: { x: number; y: number } | null }
 
 /** A building's stage as the picture is handed it (Snapshot.staged): its index in the area's buildings, the stage, when
  * it was reached (game time, s) and the point of the blow that brought it there (m; null: worn down by fire). */
@@ -144,9 +134,8 @@ export interface Snapshot {
    * charges left and when full, the charge gap's and the cooldown's share done, and the seconds until a charge is ready.
    * For the shelf and the panels; nothing draws it yet (the art director's design). */
   cooldowns?: readonly CooldownView[];
-  /** The paratroopers (src/render/units/paraDrop.ts): the teams under their canopies, the chutes of the teams lost, the
-   * houses held, and the enemy's nests (the BMP-2's squads in their buildings). */
-  para?: { drops: readonly DropPose[]; cloths: readonly ClothPose[]; held: readonly HeldPose[]; nests?: readonly NestPose[] };
+  /** The enemy's nests (src/render/units/nestKits.ts): the BMP-2's squads in their buildings. */
+  nests?: readonly NestPose[];
   /** The smoke screens standing (src/rules/smoke.ts: a BTR-80's, fired the first time a hit lands near it): each its
    * centre (m), radius, m, and when it was fired and until when it stands (game time, s). */
   smokes?: readonly { x: number; y: number; radius: number; t: number; until: number }[];

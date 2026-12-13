@@ -83,7 +83,7 @@ interface Picks { picked: number; isDrawing: boolean; forecastLoss: number | nul
  * fits is picked and the money is there. */
 function unitItems(s: Battle, b: Balance, spot: string | null): { id: string; price: number; isAffordable: boolean; short: number }[] {
   const sp = spot ? b.spots?.find(q => q.id === spot) : undefined;
-  // (Paratroopers, the rows that fit a building, come by a C-130's drop, not from a spot's shop.)
+  // (A row that fits a building is not sold at a spot.)
   return (b.units ?? []).filter(r => r.fits !== 'building').map(r => ({ id: `unit-${r.id}`, price: r.price, isAffordable: !!sp && sp.kind === r.fits && isFree(s, sp.id) && s.money >= r.price && !isLost(s), short: Math.max(0, r.price - s.money) }));
 }
 
