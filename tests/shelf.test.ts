@@ -12,7 +12,8 @@ import { orderStrike } from '../src/rules/order';
 import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import { rearmOf, storesShown } from '../src/rules/rearm';
-import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
+import { CHAPTERS, MISSIONS, OUTER, TREES } from '../src/missions';
+import { withNode } from '../src/rules/trees';
 import { runFor, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
@@ -57,7 +58,8 @@ describe('the shelf’s stands', () => {
 
 describe('a unit’s turnaround, for the shelf’s reload', () => {
   it('an aircraft: away on its pass, back and turning with a round left, ready; emptied, rearming to full, its stores back one by one', () => {
-    const b = table(['hog']), s = newBattle([route], b, 1), a = s.fleet[0]!;
+    // (The HOG with its +1 RUN: two charges.)
+    const b = withNode(table(['hog']), TREES, 'hog-second-run'), s = newBattle([route], b, 1), a = s.fleet[0]!;
     expect(rearmOf(s, a)).toMatchObject({ state: 'ready', rounds: 2, full: 2, refill: 1 });
     expect(orderStrike(s, a, a.weapon, { x: 1000, y: 0 }, { x: 1200, y: 0 })).toBe(true);
     expect(rearmOf(s, a)).toMatchObject({ state: 'away', rounds: 1 });

@@ -429,5 +429,13 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   charges or the time to impact sets the cooldown too. The radio's "ready" is said only at a cooldown's end, its
   "returning" after an asset's last pass in the air. The bots (`tests/support/bot.ts`) wait for a call's hits before
   the next charge. `tests/cooldown.test.ts` pins the rule.
+- **No charges on the base HOG and LIGHT** (the owner, 2026-12-13: "a single basic cooldown that activates every time
+  they're used ... multiple charges/runs to be introduced by a new unit or an upgrade"): both have one charge, their
+  cooldown from each use. The HOG's 40 s keeps its passes a minute (old: 2 charges, 79 s, 2 passes in 80 s); the LIGHT
+  already had one (18.5 s, unchanged). The HOG's charge nodes are now +1 RUN: the standard `hog-second-run` (2 runs,
+  62 s) and path B's `hog-third-run` (3 runs, 80 s, QUICK REARM 69 s), each at its old passes a minute (ids renamed:
+  the save keeps tree positions, not ids). The LIGHT has no +1 SALVO node (no fitting slot: its path B's SIX SHELLS
+  is shells a salvo, not salvos); a unit with more charges is the owner's call. The shelf draws no pips, tab or store
+  dots for a one-charge unit (`cutOut.ts flapOf`: `pips: []`), only the cooldown's hatching and seconds.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.

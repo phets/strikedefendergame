@@ -34,6 +34,6 @@ describe('the missions without a front, as before the front’s rules', () => {
   it('the endless battle steps to the same state', () => {
     const b = structuredClone(B), s = newBattle(routesOf(graph, b), b, 1985);
     runFor(s, b, 240);
-    expect(hashOf(s)).toBe('f6809b0');
+    expect(hashOf(s)).toBe('59bbc2bb'); // (Re-pinned 2026-12-13: the HOG's one charge.)
   });
 });

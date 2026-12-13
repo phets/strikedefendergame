@@ -241,8 +241,10 @@ function paintFlap(g: CanvasRenderingContext2D, hatch: readonly Stroke[], f: Fla
   // (The film's cut edge, and the hinge tape's edge along its front.)
   g.save(); roundRect(g, 1.5, 1.5, W - 3, HF - 3, r); g.strokeStyle = 'rgba(226,232,234,0.13)'; g.lineWidth = 2.5; g.stroke(); g.restore();
   g.strokeStyle = 'rgba(226,232,234,0.1)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0.012 * FLAP.ppm, HF - 0.007 * FLAP.ppm); g.lineTo(W - 0.012 * FLAP.ppm, HF - 0.007 * FLAP.ppm); g.stroke();
-  // The tab: the same film on over the foam and the rail's lip, as long as its pips' row, its own cut edge.
-  const places = pipPlaces(f.pips.length), last = places[places.length - 1]!;
+  // The tab: the same film on over the foam and the rail's lip, as long as its pips' row, its own cut edge. (None for a
+  // unit with one charge: no pips, so the tab stays clear film, unseen.)
+  const places = pipPlaces(f.pips.length), last = places[places.length - 1];
+  if (!last) return;
   const tabR = last.x + last.rx + 0.012 * FLAP.ppm, tabB = cy(CUT.halfD + FLAP.tabD) - 2;
   g.save();
   g.beginPath(); g.moveTo(0.006 * FLAP.ppm, HF - 1); g.lineTo(tabR, HF - 1); g.arcTo(tabR, tabB, tabR - 10, tabB, 10); g.arcTo(0.006 * FLAP.ppm, tabB, 0.006 * FLAP.ppm, HF, 10); g.closePath();

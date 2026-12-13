@@ -26,7 +26,7 @@ mkdirSync(out, { recursive: true });
  * first three bays' for the 3x crop. */
 const shelfH = Math.round(VH * 0.15), SHELF = { left: 0, top: VH - shelfH - 14, width: Math.min(VW, Math.round(shelfH * 8.35)), height: shelfH + 14 };
 const BAYS = { left: Math.round(shelfH * 0.6), top: SHELF.top, width: Math.round(shelfH * 2.5), height: SHELF.height };
-/** The staged fleet: the HOG (2 charges), the LIGHT (1), the COBRA (4). */
+/** The staged fleet: the HOG (1 charge since 2026-12-13; 2 or 3 with its +1 RUN nodes), the LIGHT (1), the COBRA (4). */
 const FLEET = ['hog', 'light', 'cobra'];
 /** Each state: per unit [charges left, phase, share run]; null charges = full. */
 const STATES = {

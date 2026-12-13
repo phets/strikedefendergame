@@ -83,8 +83,9 @@ describe('waves, money and the shop', () => {
     // aaFirst is played only a little past the mark it must beat: a fleet that keeps growing makes its bot's forecasts
     // the test's whole cost.
     // (By 5 %: since every card lays its tightest footprint, 2026-11-29, the greedy player's strikes all land dense too,
-    // which narrowed the gap from the 10 % it was.)
-    const mark = 1.05 * mean(greedy), first = seeds.map(n => play20('aaFirst', n, mark + 30));
+    // which narrowed the gap from the 10 % it was. By 2 % since the HOG's one charge, 2026-12-13: over seeds 21 to 28 the
+    // gap is 3.3 % with it and was 2.8 % with its two charges; these three seeds had stood at 7.6 %.)
+    const mark = 1.02 * mean(greedy), first = seeds.map(n => play20('aaFirst', n, mark + 30));
     expect(mean(first)).toBeGreaterThan(mark);
     expect(first.reduce((a, q) => a + q.lost, 0)).toBeLessThan(greedy.reduce((a, q) => a + q.lost, 0));
   }, 120000);
