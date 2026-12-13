@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { steadyShadowKeys } from '../core/steadyCasters';
 import type { Footprint, HousePaint } from '../houses/houseTypes';
 import { ringArea } from '../houses/footprintGeometry';
 import type { FallenPose } from '../view';
@@ -77,6 +78,7 @@ export function stand(down: Down, p: CollapsePiece, ready: Prepared, size: BakeS
   const holder = new THREE.Group();
   const own = down.paints?.get(p.archetype), shared = own ? down.painted : undefined;
   if (own && shared) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'house') { m.material = shared; m.userData.paint = own; } });
+  steadyShadowKeys(ready.root);
   // (Its cut faces read its paint too: their embers' heat, charredCore.)
   if (own) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m.userData.face === 'core' || m.userData.face === 'inside')) m.userData.paint = own; });
   // (Its box's middle on the piece's: the L's is off its origin.)

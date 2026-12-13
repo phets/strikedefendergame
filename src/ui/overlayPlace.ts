@@ -1,6 +1,6 @@
 /**
  * A card over a box on the screen: how the video game's overlay pictures (the stopwatch, the unit shelf and its store,
- * the hit vignette, the wave sign's edge plate) are laid in front of an overlay camera so they land on the CSS pixels
+ * the hit vignette) are laid in front of an overlay camera so they land on the CSS pixels
  * their presses cover.
  *
  * The overlay camera sits at its scene's origin looking down −Z. At a depth `d` its view is `2 d tan(fov / 2)` metres

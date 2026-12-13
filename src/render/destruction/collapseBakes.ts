@@ -8,6 +8,7 @@ import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { createGltfLoader } from '../core/ktx2';
+import { steadyShadowKeys } from '../core/steadyCasters';
 import type { Trim } from '../houses/houseTypes';
 import { bandsOf, type Bands } from './collapsePaint';
 import { ARCHETYPES, type Archetype, type BakeSize } from './collapsePlan';
@@ -105,6 +106,8 @@ export function prepareFrom(bake: GLTF, bones: number, look: CollapseLook): Prep
     m.receiveShadow = true;
     m.frustumCulled = false;
   });
+  // (Its casters given the shadows' test before they are first drawn: src/render/core/steadyCasters.ts.)
+  steadyShadowKeys(root);
   const clip = bake.animations.find(c => c.name === 'collapse');                  // (never the first clip: see landmarkBakes.ts)
   if (!clip) throw new Error(`collapse bake: no clip named "collapse" (has: ${bake.animations.map(c => c.name).join(', ') || 'none'})`);
   return { root, clip: boneClip(root, clip), duration: clip.duration };

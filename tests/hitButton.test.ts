@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addHitButton, addPressBlock, hitCssOf } from '../src/ui/hitButton';
 
-// A video game's interface: the watch, the shelf, its store, the wave sign and the sand table each had their own copy
+// A video game's interface: the watch, the shelf, its store and the sand table each had their own copy
 // of the invisible button. The shared one must give each the very inline style it had, so no press moves a pixel.
 describe('hit button style', () => {
   it('matches the shelf and the watch buttons', () => {
@@ -17,9 +17,6 @@ describe('hit button style', () => {
   });
   it('matches the sand table hit layer', () => {
     expect(hitCssOf({ isPointerAuto: false })).toBe('position:absolute;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none');
-  });
-  it('matches the wave sign strip', () => {
-    expect(hitCssOf({ position: 'fixed', extra: 'display:none;z-index:3' })).toBe('position:fixed;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none;display:none;z-index:3');
   });
 });
 

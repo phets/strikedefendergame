@@ -99,7 +99,7 @@ export function startLoop(ctx: BattleCtx, parts: LoopParts): BattleRun {
     if (n > 0) parts.radio?.();
     audio.hear(snapshot);
     heard = snapshot;
-    // The marks: the wave's board, the economy's, the positions', the calls' and the threat's (src/game/battleMarks.ts).
+    // The marks: the economy's, the positions', the calls' and the threat's (src/game/battleMarks.ts).
     drawMarks(hud, positions);
     memos.keepTrails();
     // The HUD's frame: the cards, the shelf, the stopwatch, the pause panel, the motions.

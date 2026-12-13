@@ -5,10 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ATLAS_W, BASE, CELL, FACES, PAD, RADIUS, emptyAtlas, fillAtlas, layoutText, sdfOf, type Raster } from '../src/render/marks/faces';
-import { printBoard, PRINT, PRINT_TEXELS } from '../src/render/marks/printOn';
 
 // A video game's text drawn by the renderer (src/render/marks/faces.ts): the faces' coverage turned into distances, the
-// atlas filled cell by cell, a string placed at its size and alignment; and a board printed on a surface (printOn.ts).
+// atlas filled cell by cell, and a string placed at its size and alignment.
 
 /** A disc `r` px round the cell's middle, as a canvas would cover it (coverage by distance, a px of edge). */
 function disc(r: number): Float32Array {
@@ -96,30 +95,5 @@ describe('a mixed string', () => {
     // (The 2 is the numerals' own, after the space's room.)
     expect(placed[3]!.cell).toBe(atlas.cells.get('digits2'));
     expect(placed[3]!.x0 - placed[2]!.x0).toBeCloseTo(32, 6);
-  });
-});
-
-describe('a board printed on a surface', () => {
-  it('writes its text, lines and curves, and sends them again only when they changed', () => {
-    const atlas = emptyAtlas();
-    fillAtlas(atlas, boxes);
-    const board = printBoard(8, atlas), data = board.texture.image.data as Float32Array;
-    board.begin();
-    board.text({ x: 0.5, y: 0.5 }, '12', { face: 'digits', px: 0.2, align: 'right', ink: { rgb: '255,255,255', outline: 0.01 } });
-    board.polyline([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }], { rgb: '255,0,0', width: 0.02 });
-    board.quad({ x: 0, y: 1 }, { x: 0.5, y: 0.6 }, { x: 1, y: 1 }, { rgb: '0,0,255', width: 0.02 });
-    board.end();
-    expect(board.count.value).toBe(5);
-    expect([0, 1, 2, 3, 4].map(k => data[k * PRINT_TEXELS * 4])).toEqual([PRINT.glyph, PRINT.glyph, PRINT.segment, PRINT.segment, PRINT.quad]);
-    // (A white ink stays white in the surface's light; the width is in the square's units.)
-    expect(data[2 * PRINT_TEXELS * 4 + 9]).toBeCloseTo(0.02, 6);
-    expect(data[10]).toBeCloseTo(1, 4);
-    const version = board.texture.version;
-    board.begin();
-    board.text({ x: 0.5, y: 0.5 }, '12', { face: 'digits', px: 0.2, align: 'right', ink: { rgb: '255,255,255', outline: 0.01 } });
-    board.polyline([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }], { rgb: '255,0,0', width: 0.02 });
-    board.quad({ x: 0, y: 1 }, { x: 0.5, y: 0.6 }, { x: 1, y: 1 }, { rgb: '0,0,255', width: 0.02 });
-    board.end();
-    expect(board.texture.version).toBe(version);
   });
 });

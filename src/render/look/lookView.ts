@@ -34,6 +34,7 @@ import { createShadowWatch } from '../core/shadowWatch';
 import { setSunShadows } from './daylight';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { storageInstances } from './storageInstances';
+import { steadyShadowKeys } from '../core/steadyCasters';
 import { attributesInSlices, boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
 import { disposeScene } from '../disposeScene';
 import { createFrameSlicer } from '../../game/worldBuild';
@@ -60,25 +61,6 @@ const SLOW_FRAME_MS = 50;
  * threes. */
 const frameLog = () => (globalThis as { __frameLog?: number[] }).__frameLog;
 
-/** The least alpha test given every opaque shadow caster (steadyShadowKeys). */
-const CASTER_ALPHA_TEST = 1e-4;
-
-/** Gives every opaque shadow caster in `scene` a tiny alpha test, once a material. three's shadow pass copies each
- * caster's alpha test onto its one shadow material, and its setter bumps that material's version whenever the test
- * goes from none to some (the leaves) and back (the houses, the vehicles): every caster after a flip then had its whole
- * cache key computed again, about 180 times a frame, a tenth of a busy minute's main thread (tools/busyMinute.mjs).
- * With every caster tested, the version stays put. (A test at 1e-4 discards nothing of an opaque surface.) */
-function steadyShadowKeys(scene: THREE.Scene, done: WeakSet<THREE.Material>): void {
-  scene.traverse(o => {
-    const m = (o as THREE.Mesh).isMesh && o.castShadow ? (o as THREE.Mesh).material : null;
-    for (const material of Array.isArray(m) ? m : m ? [m] : []) {
-      if (done.has(material)) continue;
-      done.add(material);
-      if (material.alphaTest === 0) material.alphaTest = CASTER_ALPHA_TEST;
-    }
-  });
-}
-
 /** A small extra view (a picture-in-picture: a second camera on a subject, drawn into a texture the page frames):
  * draws the scene from `camera` into `target` and returns its GPU time, ms (null where timestamps are missing). */
 type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promise<number | null>;
@@ -90,7 +72,7 @@ const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, 
 /** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
  * `behind`, built behind another screen (the sand table): nothing drawn on the canvas
  * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
-interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[]; propParts?: readonly THREE.Object3D[]; warmDraws?: readonly (() => void)[]; later?: Promise<LaterParts> }
+interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[]; warmDraws?: readonly (() => void)[]; later?: Promise<LaterParts> }
 
 /** Overlay parts and warm draws still loading when the view's build starts (the unit shelf, its pipelines compiled
  * on the GPU's side meanwhile): waited for once the scene is built, before the warm-up, which draws them as the rest. */
@@ -179,10 +161,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   stages.scene = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
   const { scene, camera: camera, patch } = look;
-  // What the page stands in the world (View.props): the next wave's board.
+  // What the page stands in the world (View.props): the projector's dust.
   const props = new THREE.Group(); props.name = 'page props'; scene.add(props);
-  // (And what it will stand there, in it for the warm-up: built in the real chain, not on the battle's first frame.)
-  for (const o of options.propParts ?? []) props.add(o);
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.w && y <= patch.box.y0 + patch.box.h;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
   // (The drawn ground, and over a pontoon bridge its deck: what crosses rides on it, pontoons.ts.)
@@ -444,7 +424,6 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     backend: 'webgpu',
     overlay: look.overlay,
     props,
-    ...(look.marks ? { undrain: { sat: look.marks.u.undrainSat, gain: look.marks.u.undrainGain } } : {}),
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; settings.restart(); restartLayers(); },
     draw(s0: Snapshot) {
