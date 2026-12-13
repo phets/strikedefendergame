@@ -68,15 +68,19 @@ notes art-direction/briefing-upgrades/SPEC.md) and narrowed it to Geisa ("concen
   ink box crosses no stroke's line (`labelBox(…, true)`); their ground hole is the larger box. **Never `front.reserve`**
   (the test proves the map is the same with any reserve or none).
 - **BORDER is the mock-up's:** its extent, push path, roads (the mock-up's own network routes, as `pts`/`along`), courses
-  and units are in briefs.json; its three bridges land within 0.1 mm of brief6_final.py's (the test). The river's lines
+  and units are in briefs.json; the main arrow hollow as the approved picture has it (the spec's 4e asked a -35° hatch:
+  that was concept 1's); its three bridges land within 0.1 mm of brief6_final.py's (the test). The river's lines
   are kept unjoined because the mock-up's were (joined, the 140 m thinning moved the south bridge 2 mm).
 - **ULSTER** (the owner, 2026-12-13): no red arrow, hour or courses; our push a blue arrow to the north bridge, the bridge
   labelled BRIDGEHEAD in blue; his text. SOUTH BRIDGE and EAST QUARTER: hand-shaped push paths along their routes.
 - **Painting** (`briefArt.ts`): one job a map (`briefMapJob`), a slice a call (whiteboard.ts's ahead queue now calls a
-  step again while it returns true): the marks worked out, then the felt laid a 160 px tile and an ink at a time
+  step again while it returns true): the marks worked out, then the felt laid a 96 px tile and an ink at a time
   (`feltOn` got `grainY` so tiles join), then the typed labels; kept by mission id, laid with one drawImage (boardArt.ts
-  drawItem's `map`); freed at the dive (`freeBriefMaps`). Pushed with `warmSoon` once the case is open and idle (the
-  hatched first); never in a battle.
+  drawItem's `map`); freed at the dive (`freeBriefMaps`). Pushed with `warmSoon` once the case is open, idle and its
+  world laid in (the hatched first; a press before that pushes its own); never in a battle. **Traps:** feltOn made two
+  dozen fresh fields a call; hundreds of tiles made collections of 40-280 ms inside the steps: its fields are pooled now
+  (`scratch`). Painting while the world was still being laid in put its work on the steps too. Measures (5080
+  headless): a map 600-720 steps, median 1.2-1.3 ms, p99 2.3-2.6, worst 3-4 ms; about 0.8 s of steps a map.
 - **Hooks:** the START word's hit carries `data-smoke="start"` and `data-start=<mission>` once live (whiteboard.ts
   placeHits); `window.__brief` (`picture(id)`: the sheet on the board's light, 1600×1130; `shown`, `isLive`, `warming`).
   The tools that pressed `[data-smoke="start"]` once now press the area first (walk, collapse, hudArrival, roundTrip).

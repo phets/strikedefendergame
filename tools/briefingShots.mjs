@@ -46,9 +46,15 @@ const steps = page => page.evaluate(() => {
   for (const e of performance.getEntriesByName('board-warm')) {
     const m = /^brief (\S+) ?(\S*)$/.exec(e.detail ?? '');
     if (!m) continue;
-    const s = (by[m[1]] ??= { steps: 0, worstMs: 0, worstIs: '', totalMs: 0 });
-    s.steps++; s.totalMs = +(s.totalMs + e.duration).toFixed(1);
+    const s = (by[m[1]] ??= { steps: 0, worstMs: 0, worstIs: '', totalMs: 0, all: [] });
+    s.steps++; s.totalMs = +(s.totalMs + e.duration).toFixed(1); s.all.push(e.duration);
     if (e.duration > s.worstMs) { s.worstMs = +e.duration.toFixed(2); s.worstIs = m[2]; }
+  }
+  // (Each mission's steps' median, 95th and 99th percentile and how many went over the 2.5 ms a frame they share.)
+  for (const s of Object.values(by)) {
+    const a = s.all.sort((x, y) => x - y), at = q => +a[Math.min(a.length - 1, Math.floor(q * a.length))].toFixed(2);
+    Object.assign(s, { medianMs: at(0.5), p95Ms: at(0.95), p99Ms: at(0.99), over2_5: a.filter(v => v > 2.5).length });
+    delete s.all;
   }
   return by;
 });

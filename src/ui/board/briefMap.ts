@@ -34,7 +34,7 @@ const SIZE = {
   roads: { simplifyM: 18, smooth: 2, least: 6 },
   border: { dash: 4.5, gap: 2.6 },
   clear: 1.6 * S, bridgeClear: 5.0 * S, depotClear: 14 * S,
-  arrow: { hw: 3.4 * S, headW: 8 * S, headL: 11 * S, smooth: 4, spacing: 2.6, inset: 1.3 * S, angle: -35, least: 1 },
+  arrow: { hw: 3.4 * S, headW: 8 * S, headL: 11 * S, smooth: 4 },
   course: { off: 4.4, head: 4.5 * S, trim0: 2, feeds: 22, bridgeBreak: 6.2 * S, beforeLine: 5 },
   depot: 11 * S, strikeX: 7.5 * S,
   line: { smooth: 2, tickR: 2.0 * S, tickEvery: 8.0 },
@@ -262,7 +262,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   }
   yield;
 
-  // The main push (red, hatched), cut where it meets our line; our own push (blue) where the briefing draws one.
+  // The main push (red, hollow), cut where it meets our line; our own push (blue) where the briefing draws one.
   const untilLine = (pts: P[]): P[] => {
     if (lineMm.length < 2) return pts;
     const r = resample(pts, 0.5), stop = r.findIndex(p => project(lineMm, p).off < SIZE.course.beforeLine + SIZE.arrow.headW);
@@ -274,11 +274,8 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   for (const a of arrows) {
     add(a.ink, 'arrow', a.outline);
     stroke(a.outline, 'arrow');
-    // (Ruled inside at -35°, kept off its outline by the inset.)
-    const off = new Mask(box, RES);
-    off.line(a.outline, SIZE.arrow.inset);
-    for (const b of bridges) off.disc(b.at, SIZE.bridgeClear);
-    for (const seg of hatchIn(a.outline, SIZE.arrow.angle, SIZE.arrow.spacing)) for (const q of cutBy(seg, [off], SIZE.arrow.least)) add(a.ink, 'arrow-hatch', q, (SIZE.arrow.angle * Math.PI) / 180);
+    // (Hollow, the ground cleared under it: the approved brief-final6.png's, brief6_final.py inks its outline only; the
+    // spec's -35° hatch was round 6's concept 1.)
     for (const mk of [groundOff, roadOff, riverOff]) mk.ring(a.outline, SIZE.clear);
   }
   yield;

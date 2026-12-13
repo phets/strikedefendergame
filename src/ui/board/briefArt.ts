@@ -30,7 +30,7 @@ export interface MapKit { pen: Readonly<Record<Ink, readonly [number, number, nu
 
 /** A tile of the map's canvas painted at a time, px, and how far past it its strokes are drawn (their felt then finds
  * no edge at the tile's own). */
-const TILE = { px: 72, over: 22 } as const;
+const TILE = { px: 96, over: 22 } as const;
 /** The most of a step's time a job's slices take, ms (whiteboard.ts AHEAD_MS is the frame's whole share). */
 const SLICE_MS = 1.0;
 
