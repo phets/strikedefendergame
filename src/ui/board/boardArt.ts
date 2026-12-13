@@ -256,7 +256,9 @@ function paintRuled(len: number, tip: number, ink: Ink, seed: number): Painted {
   g.strokeStyle = swell; g.lineWidth = tip; g.lineCap = 'butt';
   const line = (q: CanvasRenderingContext2D) => { q.beginPath(); q.moveTo(pad, y); q.lineTo(pad + len, y); q.stroke(); };
   line(g);
-  feltOn(c, 'white', tip);
+  // (Its way given, along x (a rule is painted level and turned when laid): the felt need not find it, the four blurs
+  // of the whole canvas that made a margin-to-margin rule 22 ms.)
+  feltOn(c, 'white', tip, 0);
   feltEdgesOn(g, tip, line);
   const made = { c: onGpu(c), ox: pad, oy: y };
   kept.set(key, made);
@@ -395,5 +397,10 @@ export function paintBoardSlide(canvas: HTMLCanvasElement, slide: Slide): Painte
  * panel's first showing lays kept marks only: the felt's passes over the graphics panel's words took a 230 ms frame. */
 export function warmSteps(slides: readonly Slide[]): (() => void)[] {
   const scratch = new Map<string, Box>();
-  return slides.flatMap(s => s.items.map(it => () => drawItem(null, it, scratch)));
+  // (Each step timed as a `board-warm` performance measure, what it paints its detail: the checks' and the measures'.)
+  return slides.flatMap(s => s.items.map(it => () => {
+    const at = performance.now();
+    drawItem(null, it, scratch);
+    performance.measure('board-warm', { start: at, detail: `${it.kind} ${'text' in it ? it.text : 'id' in it ? it.id : ''}` });
+  }));
 }

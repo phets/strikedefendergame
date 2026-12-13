@@ -125,6 +125,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
       const s = slideOf('top');
       stack = [{ id: 'top', focus: focusOf('top', s) }];
       m.hold(); shown = stateNow();
+      if (warmed === 'none') { warmed = 'list'; board.warmSoon([s]); }
       board.show(KIND, s, input, on().focus);
     } else { stack = []; m.resume(); board.hide(KIND); }
   };
@@ -183,8 +184,14 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
     }
   };
   const controlsNow = () => slideOf(on().id).controls;
-  // (Every sheet's marks painted ahead in idle moments: a sheet's first showing then lays kept marks only.)
-  board.warm([slideOf('top'), slideOf('options'), optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: !m.sound.isMuted(), aimPrediction: !isAimPredicted() }), slideOf('controls'), confirmOf('reset'), ...(m.where === 'battle' ? [confirmOf('restart'), confirmOf('exit')] : []), slideOf('graphics')]);
+  /** The sheets' marks painted ahead: none during play (each mark a few ms, a ruled line more: a battle's frame came
+   * 27-34 ms while they were painted in its idle moments). At the first ESC, the list's in the frames' slices while the
+   * screen comes down (its slide waits for them); once it lies on the screen, the other sheets', OPTIONS first. */
+  let warmed: 'none' | 'list' | 'all' = 'none';
+  const warmRest = () => {
+    warmed = 'all';
+    board.warmSoon([slideOf('options'), optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: !m.sound.isMuted(), aimPrediction: !isAimPredicted() }), slideOf('controls'), ...(m.where === 'battle' ? [confirmOf('restart'), confirmOf('exit')] : []), confirmOf('reset'), slideOf('graphics')]);
+  };
   bindKeys('pause', pauseKeys({
     isOpen: () => isOpen, open, back: () => { if (!m.isBusy?.()) back(); },
     focus: () => Math.max(0, controlsNow().indexOf(on().focus ?? '')), count: () => controlsNow().length,
@@ -206,6 +213,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
       if (!isOpen) return;
       if (board.kind !== KIND) { isOpen = false; stack = []; clearInterval(timer); return; }
       if (isPaused === false) { open(false); return; }
+      if (warmed === 'list' && board.isLive) warmRest();
       if (stateNow() !== shown) redraw();
     },
   };
