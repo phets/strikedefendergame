@@ -412,12 +412,14 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       const steps = warmSteps(slides);
       type Idle = (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number;
       const idle: Idle = (window as { requestIdleCallback?: Idle }).requestIdleCallback ?? (cb => window.setTimeout(() => cb({ timeRemaining: () => 8 }), 50));
-      // (A few marks each idle moment while it has time left, one at least: each is a few ms of felt, and a page drawing
-      // flat out has no idle moments, only the timeout's.)
+      // (A few marks each idle moment while it has time left and AHEAD_MS is not spent, one at least: each is a few ms of
+      // felt, and a page drawing flat out has no idle moments, only the timeout's. Chained to the idle moment's own
+      // end, a ruled line's pieces made frames of 20-30 ms.)
       const run = (d: { timeRemaining(): number }) => {
         if (disposed) return;
         if (!isFaceReady()) { idle(run, { timeout: 300 }); return; }
-        do steps.shift()?.(); while (steps.length && d.timeRemaining() > 6);
+        const from = performance.now();
+        do steps.shift()?.(); while (steps.length && d.timeRemaining() > 6 && performance.now() - from < AHEAD_MS);
         if (steps.length) idle(run, { timeout: 300 });
       };
       idle(run, { timeout: 1000 });
