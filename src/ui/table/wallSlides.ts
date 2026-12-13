@@ -9,7 +9,7 @@
  * @module
  */
 import { newBoardSlide, paintBoardSlide, SLIDE_SIZE } from '../board/boardArt';
-import { paintLogoSlide, paintYearSlide } from './slideArt';
+import { paintLogoSlide, paintYearSlide, SHEET_RECT } from './slideArt';
 import { SLIDE_PX } from './projector';
 
 /** The opening's pictures for the wall's screen: the logo's, the title's (its 1985 left to the year layer), and the
@@ -20,12 +20,21 @@ export interface WallTitle { logo: HTMLCanvasElement; title: HTMLCanvasElement; 
 const FROM_ROW = Math.round((SLIDE_PX - SLIDE_SIZE.h) / 2);
 
 /** The case slides' sheet body's light let through (slideArt.ts PASS.body, of 255): its ink over it read as ink alone. */
-const BODY = 209;
+const BODY = 216;
 
-/** A blank screen slide: the sheet and its cut edge, nothing on it. */
+/** A blank screen slide: clear, nothing on it (its sheet is the board shader's, boardArt.ts SHEET). */
 function blankSheet(): HTMLCanvasElement {
   const c = newBoardSlide();
   paintBoardSlide(c, { items: [], controls: [] });
+  return c;
+}
+
+/** The case slide's own sheet edge (slideArt.ts sheetBody: its dark and bright lines round SHEET_RECT) taken off `c`,
+ * painted over in the sheet's body: on the screen the board's A4 sheet is the slide (inside the light); the case's
+ * square sheet's sides ran from the screen slide's top to its foot, past the light's corners. */
+function edgeOff(c: HTMLCanvasElement): HTMLCanvasElement {
+  const g = c.getContext('2d', { willReadFrequently: true })!, R = SHEET_RECT;
+  g.lineWidth = 14; g.strokeStyle = `rgb(${BODY},${BODY},${BODY})`; g.strokeRect(R.x - 1, R.y - 1, R.w + 2, R.h + 2);
   return c;
 }
 
@@ -42,7 +51,7 @@ function inkOnto(onto: HTMLCanvasElement, ink: HTMLCanvasElement, over: number):
  * stencilFaceIn). The title `name` in its stencil over the year. */
 export function paintWallTitle(name: string): WallTitle {
   const logo = blankSheet();
-  inkOnto(logo, paintLogoSlide([0.5, 0.5], 0.8).ink, BODY);
+  inkOnto(logo, edgeOff(paintLogoSlide([0.5, 0.5], 0.8).ink), BODY);
   // (The title over the year, both in the middle rows the screen takes.)
   const year = paintYearSlide([0.5, 0.64], 0.7, { text: name, at: [0.5, 0.39], width: 0.84 }), title = blankSheet();
   inkOnto(title, year.third, 255);

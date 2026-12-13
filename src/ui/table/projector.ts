@@ -46,7 +46,7 @@ const INK_SHADE = { floor: 0.12, from: 0.03, to: 0.2 } as const;
 const LETTER_BAND = 0.04;
 /** The sheet's body's light let through (slideArt.ts PASS.body, of 255): where the year's outline is not traced yet
  * (or is off the lid), the sheet goes on there, not a paler ghost of the digits. */
-const SHEET_BODY = 209 / 255;
+const SHEET_BODY = 216 / 255;
 /** The friendly pen's light (the owner, 2026-12-11: friendly is blue): what its ink lets through (the battle's own
  * gel, `GEL.ours`), and how strongly a hatch stroke and the area's tint hold the rest back. */
 const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.82, tint: 0.4 } as const;

@@ -3,8 +3,9 @@
  * "Map choice will be controlled from a menu on the wall"; src/ui/table/tableOpening.ts, src/ui/board): the game's page
  * from its start, headless on the GPU, and shot:
  *
- * - `opening-strip.png` (and each beat in `opening/`): the opening held at its beats on its own clock
- *   (`__table.holdOpening`): FEZ GAMES on the wall's screen, POINT ALPHA over 1985 filling as the loading goes, the
+ * - `opening-strip.png` (and each beat in `opening/`): its first row the live opening of the cold page as it plays
+ *   (`live-*`: FEZ GAMES in, on and going out, the title in, with the faces and the loading as a first visit has them);
+ *   then the opening held at its beats on its own clock (`__table.holdOpening`): FEZ GAMES on the wall's screen, POINT ALPHA over 1985 filling as the loading goes, the
  *   slide off, the camera down from the wall to the case, the latches, the lid, the chooser;
  * - `maps.png`, `maps-hover.png`: the map's menu on the wall (Escape in the case room), a chapter hovered;
  * - `switch-strip.png`, `switched.png`: another open chapter chosen, its map loaded with the camera up at the wall, the
@@ -37,6 +38,8 @@ const BEATS = [
   ['08-filled-70', 9, 0.7, false], ['09-full', FROM - 0.2, 1, true], ['10-slide-off', FROM + 0.3, 1, true], ['11-down-half', FROM + 0.9, 1, true],
   ['12-down', FROM + 1.35, 1, true], ['13-latches', FROM + 1.7, 1, true], ['14-lid', FROM + 2.4, 1, true], ['15-chooser', FROM + 3.4, 1, true],
 ];
+/** The live opening's shots from the cold page (name, clock s): the logo pushed in, on, going out; the title in. */
+const LIVE = [['live-0-logo-in', 1.2], ['live-1-logo-on', 2.4], ['live-2-logo-out', 3.5], ['live-3-title-in', 6.2]];
 
 /** `frames` (screenshots) laid as a strip, `cols` across, at a third of their size, into `file`. */
 async function stripOf(frames, cols, file) {
@@ -67,6 +70,16 @@ try {
   });
   const t0 = Date.now();
   await page.goto(`${origin}look/game.html`, { waitUntil: 'commit', timeout: 180000 });
+  // The live opening from a cold page (fresh browser, no cache: the faces and the loading as the owner gets them), shot
+  // as it plays at its beats: FEZ GAMES pushed in and on, the title in.
+  const liveShots = [];
+  for (const [name, t] of LIVE) {
+    // (Its own clock once the screen is shown: before that the later beats are drawn once behind the olive screen.)
+    await page.waitForFunction(at => window.__tableShownAt !== undefined && (window.__table?.opening?.t ?? -1) >= at, t, { timeout: 280000, polling: 'raf' });
+    const png = await page.screenshot(), was = await page.evaluate(() => window.__table?.opening?.t ?? -1);
+    liveShots.push(png); writeFileSync(join(out, 'opening', `${name}.png`), png);
+    report.measures[`live ${name}`] = +was.toFixed(2);
+  }
   await page.waitForFunction(() => window.__table?.ready && window.__table?.view === 'table', null, { timeout: 280000, polling: 250 });
   report.measures.openS = (Date.now() - t0) / 1000;
   const gaps = await page.evaluate(() => window.__gaps), worst = {};
@@ -82,7 +95,7 @@ try {
     const png = await page.screenshot();
     frames.push(png); writeFileSync(join(out, 'opening', `${name}.png`), png);
   }
-  await stripOf(frames, 4, join(out, 'opening-strip.png')); report.shots.push('opening-strip');
+  await stripOf([...liveShots, ...frames], 4, join(out, 'opening-strip.png')); report.shots.push('opening-strip');
   console.log('wallIntroShots: opening-strip');
   await page.evaluate(() => window.__table.holdOpening(null));
   await page.waitForFunction(() => window.__table.view === 'table', null, { timeout: 30000 });
