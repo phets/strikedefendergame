@@ -1,6 +1,6 @@
 /**
  * The drawn roofs' heights by place (a video game; the strike game's nests, 2026-12-01): what stands on a roof (the
- * paratroopers' flag and the enemy's SAM set, paraDrop.ts) stands on the roof as houseShapes.ts drew it, not at the
+ * enemy's flag and SAM set, nestKits.ts) stands on the roof as houseShapes.ts drew it, not at the
  * map's top, which is the eaves at most (the drawn eaves go by storeys and the ridge rises over them: a kit put at the
  * map's top stood inside the roof and was never seen near). The houses' outlines kept in 25 m buckets; a point finds
  * its own house's highest roof point.

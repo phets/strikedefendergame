@@ -2,15 +2,15 @@
  * The battle's test hook (a video game): `window.__strike` (its type: src/game/strikeHookTypes.ts), what the smoke
  * check and the shot tools (tools/*.mjs) read and do while a battle runs: the clock and the fleet read, the camera put
  * over a vehicle, a spot or a point, a drawing's screen points worked out, pictures staged (a building's damage, a
- * burst, smoke, a chute, a forecast loss, stars). Read-only for play: the player's game never calls it.
+ * burst, smoke, a forecast loss, stars). Read-only for play: the player's game never calls it.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
 import { hurtBuildings, stageBookOf } from '../rules/buildings';
-import { isFree, rowOf } from '../rules/ground';
-import { cloneBattle, waveRouteOf } from '../rules/state';
-import { dropPreview, orderStrike } from '../rules/order';
+import { rowOf } from '../rules/ground';
+import { waveRouteOf } from '../rules/state';
+import { orderStrike } from '../rules/order';
 import { isDown, isReady } from '../rules/refusal';
 import { isPickable, placeAfter, typeOf, vehiclePlace } from '../rules/vehicles';
 import { chargeGapOf, chargesOf, positionsOf } from '../rules/spec';
@@ -21,7 +21,6 @@ import { frontReportOf } from './frontReport';
 import { pointOf } from '../rules/frontFrame';
 import { FALL_S } from './egress';
 import type { HudCue } from './hudCues';
-import { paraOf } from './paraView';
 import { hoverReachOf } from '../ui/hoverReach';
 import { drawCensus } from '../render/core/drawCensus';
 import { walkCensus } from '../render/core/walkCensus';
@@ -108,7 +107,6 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     screenOf(x, y) { const q = view.project({ x, y, z: area.heightAt(x, y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     setSpeed(speed) { clock.speed = speed; },
     lastOrder: parts.lastOrder,
-    paraNow: () => { const p = paraOf(battle, table, k => view.footprint?.(k) ?? null, area.heightAt); return { time: battle.time, drops: p.drops.map(d => ({ t0: +d.t0.toFixed(1), t1: +d.t1.toFixed(1), fromZ: Math.round(d.from.z), toZ: Math.round(d.to.z), dist: Math.round(Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y)) })), cloths: p.cloths.length, held: p.held.length, strikes: battle.strikes.map(k => ({ at: +k.at.toFixed(1), flight: k.flight ?? null, houses: k.houses ?? null })), flights: battle.flights.map(f => ({ id: f.id, releaseAt: +f.releaseAt.toFixed(1), t0: +f.t0.toFixed(1) })) }; },
     givePicks(template, n) { const fleet = battle.fleet.filter(q => (q.template ?? q.id) === template); for (const q of fleet) q.weapon = { ...q.weapon, picks: n }; return fleet.length > 0; },
     stageFleet(templates) {
       // (The fleet made `templates` in order: a unit kept where the fleet has one of the type, else one staged.)
@@ -142,17 +140,6 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     },
     hoverReach: () => hoverReachOf(battle, asset(), weapon()),
     stageSmoke(x, y, radius, s) { (battle.smokes ??= []).push({ x, y, radius, t: battle.time, until: battle.time + s }); },
-    stageChute(px, py) { const g = view.groundAt(px, py); if (!g) return false; (battle.chutes ??= []).push({ x: g.x, y: g.y, t: battle.time }); return true; },
-    dropSpot() {
-      const w = weapon(), mid = view.groundAt(innerWidth / 2, innerHeight / 2);
-      if (!w.drop || !mid) return null;
-      const near = (table.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)).sort((p, q) => Math.hypot(p.x - mid.x, p.y - mid.y) - Math.hypot(q.x - mid.x, q.y - mid.y)).slice(0, 40);
-      for (const sp of near) for (let k = 0; k < 8; k++) {
-        const h = (k * Math.PI) / 4, a = { x: sp.x - Math.sin(h) * 60, y: sp.y - Math.cos(h) * 60 }, b = { x: sp.x + Math.sin(h) * 60, y: sp.y + Math.cos(h) * 60 };
-        if (dropPreview(battle, w, a).every(t => !!t)) { const pa = view.project({ ...a, z: area.heightAt(a.x, a.y) }), pb = view.project({ ...b, z: area.heightAt(b.x, b.y) }); if (pa.isVisible && pb.isVisible) return { a: { x: pa.x, y: pa.y }, b: { x: pb.x, y: pb.y } }; }
-      }
-      return null;
-    },
     markKinds() {
       const d = view.marks?.gpu.shapes.image.data as Float32Array | undefined, n: Record<string, number> = {};
       if (d) for (let k = 0; k < d.length; k += 20) { if (!d[k] && !d[k + 2] && !d[k + 3]) continue; n[d[k]!] = (n[d[k]!] ?? 0) + 1; }
@@ -228,25 +215,6 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     },
     setFloodShown: on => setFloodShown(on),
     damNow: () => (table.dam ? { damage: Math.min(1, (battle.damDamage ?? 0) / table.dam.hp), breach: battle.breach ?? null } : null),
-    dropLine() {
-      const t = table.assets.find(q => q.weapon.drop);
-      if (!t) return null;
-      let a = battle.fleet.find(q => (q.template ?? q.id) === t.id);
-      if (!a) { a = { ...structuredClone(t), id: `${t.id}-smoke`, template: t.id }; battle.fleet.push(a); }
-      if (a.pass) battle.airHp[a.id] = a.pass.hp;
-      battle.readyAt[a.id] = 0;
-      battle.rounds[a.id] = { [a.weapon.id]: 1 };
-      battle.money = Math.max(battle.money, t.weapon.drop!.cost);
-      const near = (table.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)).sort((p, q) => Math.hypot(p.x - pos.x, p.y - pos.y) - Math.hypot(q.x - pos.x, q.y - pos.y)).slice(0, 12);
-      for (const sp of near) for (const h of [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) {
-        const from = { x: sp.x - Math.sin(h) * 60, y: sp.y - Math.cos(h) * 60 }, to = { x: sp.x + Math.sin(h) * 60, y: sp.y + Math.cos(h) * 60 };
-        if (!orderStrike(cloneBattle(battle), a, a.weapon, from, to)) continue;
-        camera.at = { x: sp.x, y: sp.y };
-        const p = view.project({ ...from, z: area.heightAt(from.x, from.y) }), q = view.project({ ...to, z: area.heightAt(to.x, to.y) });
-        return { a: { x: p.x, y: p.y }, b: { x: q.x, y: q.y } };
-      }
-      return null;
-    },
     fadeFrom(color, seconds) {
       if (!view.crossFade) return false;
       const rt = new THREE.RenderTarget(Math.max(1, gpu.canvas.width), Math.max(1, gpu.canvas.height)), r = gpu.renderer, was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha();

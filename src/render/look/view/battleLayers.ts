@@ -47,7 +47,7 @@ import { blastSheets } from '../../units/explosions/blasts';
 import { createDebris } from '../../units/debris';
 import { createGunFire } from '../../units/gunFire';
 import { createRecognitionPanels } from '../../units/recognitionPanels';
-import { createParaDrop } from '../../units/paraDrop';
+import { createNestKits } from '../../units/nestKits';
 import { createPreparedPositions } from '../../units/preparedPositions';
 import { createAircraftLayer } from '../../standin/aircraft';
 import { createLookAircraft } from '../../units/lookAircraft';
@@ -186,8 +186,8 @@ export async function createBattleLayers(c: LayerContext) {
   const bus: FrameBus = { theirs: [], extra: { rounds: [], sparks: [], trails: [], flashes: [] }, loose: [], postFire: [], postSignals: [], allFires: [] };
   // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
   const panels = createRecognitionPanels(scene, heightAt);
-  // (The paratroopers' canopies, chutes and occupied kits: src/render/units/paraDrop.ts.)
-  const paraDrops = await createParaDrop(scene, heightAt, (x, y) => look.roofTopAt(x, y)).catch(e => { console.error(e); return null; });
+  // (The enemy's nests' kits: src/render/units/nestKits.ts.)
+  const nestKits = await createNestKits(scene, heightAt, (x, y) => look.roofTopAt(x, y)).catch(e => { console.error(e); return null; });
   // The prepared positions themselves (3D MODELS' scrape, at each spot, empty or filled).
   const preparedSpots = await createPreparedPositions(scene, new URL('../../../../packed/positions/position.glb', import.meta.url).href, heightAt);
   // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
@@ -256,10 +256,10 @@ export async function createBattleLayers(c: LayerContext) {
     { name: 'units', update: f => units.update(f.s.units, f.metresPerPx, f.s.clock.time, fire.isRaised, fire.recoilOf), setQuality: r => units.setCastShadow(!r.staticShadows), dispose: () => units.dispose() },
     { name: 'panels', update: f => panels.update(f.s.prepared ?? [], f.s.units, f.metresPerPx, units.deckOf) },
     {
-      name: 'paratroopers',
+      name: 'nests',
       update: f => {
-        paraDrops?.update(f.s.para?.drops ?? [], f.s.para?.cloths ?? [], f.s.para?.held ?? [], f.s.clock.time, f.metresPerPx, f.s.para?.nests ?? []);
-        report.para = { ...(paraDrops?.group.userData.report ?? {}), loaded: !!paraDrops, inScene: !!paraDrops?.group.parent };
+        nestKits?.update(f.s.nests ?? [], f.s.clock.time, f.metresPerPx);
+        report.nestKits = { ...(nestKits?.group.userData.report ?? {}), loaded: !!nestKits, inScene: !!nestKits?.group.parent };
       },
     },
     { name: 'prepared positions', update: f => preparedSpots.update(f.s.prepared ?? [], f.metresPerPx) },
@@ -318,7 +318,7 @@ export async function createBattleLayers(c: LayerContext) {
       name: 'smoke',
       update: ({ s, camera, bus: { loose, postSignals } }) => {
         loose.length = 0;
-        loose.push(...reach.puffs, ...fire.puffs, ...booms.puffs, ...debris.puffs, ...(paraDrops?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(s.clock.time));
+        loose.push(...reach.puffs, ...fire.puffs, ...booms.puffs, ...debris.puffs, ...(nestKits?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(s.clock.time));
         smokes.update(s.marks, s.clock.time, camera, s.units, postSignals, loose, s.smokes ?? []);
         // (For the checks: the smoke screens standing, and the first one's centre.)
         report.screens = s.smokes?.length ? [s.smokes.length, Math.round(s.smokes[0]!.x), Math.round(s.smokes[0]!.y), s.smokes[0]!.t] : 0;

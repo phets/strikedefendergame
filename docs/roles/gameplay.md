@@ -23,7 +23,7 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   Changing a view's shape means telling them.
 - **Fixed footprints** (the owner, 2026-11-29): every card lays one footprint, its least length
   (`src/rules/pattern.ts layPattern`); the drag sets only its direction. A hit takes its whole damage anywhere inside
-  its area. The C-130's teams go to the free houses nearest the press.
+  its area.
 - **Upgrade trees** (`src/rules/trees.ts`, data `src/missions/trees.json`): per unit type a standard upgrade, then two
   paths of two nodes each (`PATH_NODES`; three upgrades in all); a path's first node chooses it for the type; a refit gives the old path up and restarts the other at its first
   node, at that node's price. `withTrees` lays the nodes owned over the table before the chapter's upgrades
@@ -35,7 +35,7 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   2 of each unit type (`fleet.perType`, counted like the stands).
 - **The trees' data** (the owner's card-by-card answers of 2026-11-30, the side notes `upgrade-paths-table.md`): every
   card's standard and both paths, priced with the bots (`tools/treeProbe.ts`). Left out until their rules exist: the
-  COBRA's hovering (A2, R4) and the HERK's teams (both paths, R5). **In review:** the HEAVY's path B, the barrage
+  COBRA's hovering (A2, R4). **In review:** the HEAVY's path B, the barrage
   (a pattern `barrage`: 12 shells over a pillbox 100 m long from the press, the drag turning it, 30 m wide; a node may
   replace a whole part of a row) and then 16 shells.
 - **The owner's direction** (2026-11-26):
@@ -47,15 +47,24 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
 
 ## Current state (2026-12-06)
 
+- **The HERK is out** (the owner, 2026-12-13: "a mechanic that is too different from the rest of the simple
+  gameplay"): the C-130, its drop of paratroopers (`weapon.drop`, the drop's plan and preview, the `noRoof` and
+  `noMoney` refusals, the teams' landing and lost chutes), its tree, its roster and mission entries, its marks (the
+  drop's marks, the ground field, the edge band), sounds, radio lines and bots (`defender`, `unitsOnly`) are deleted.
+  The rules for our units on building places (`src/rules/ground.ts`: `placeUnit`, the halt and fight) stay, with no
+  row shipped. Two stars leaned on it and moved: luebeck-1's thrift 1900 -> 2500 (the bots had saved for a C-130
+  they never bought; the careful bots now spend 2500) and harz-1's multiKill 4 strikes of 3 -> 10 strikes of 2 (only
+  the bot dropping paratroopers, whose teams jammed the columns, made it). The C-130's files stay in assets/,
+  unreferenced.
 - **Done:** #301, fixed footprints; #304, the upgrade trees' rules; #311, the nodes' rules (R1 one press a vehicle, R2
   the guns' share, R3 any vehicle, the refit restart, at most 2 of each type).
 - **Done (#316):** the chapter shop sells unit types only (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"): the
   stand, upgrade and second-card offers are gone; the table has 9 stands, one a type, to buy and upgrade it; the battle
   keeps 6 stands, a second unit bought in battle (at most 2 a type). Third stars name a tree node (`thirdStarNeeds`,
   `withNode`); the thrift stars need none (the owner: "Keep thrift, no upgrade"), their `x` at the careful bots' spend.
-  The offer machinery is deleted (#319): an `Offer` is a type and a price. **In review:** one roster of the nine
+  The offer machinery is deleted (#319): an `Offer` is a type and a price. **In review:** one roster of the
   types for the whole game (outer.json `roster`: the start types, then those for sale), so every chapter's table
-  has all nine stands (the owner, 2026-11-30: "available on all tables"); chapters carry no `start` or `offers`.
+  has all its stands (eight since the HERK left; the owner, 2026-11-30: "available on all tables"); chapters carry no `start` or `offers`.
 - **The early-call stars are dropped** (the owner, 2026-12-10: "Just drop them", with the wave sign gone from the
   battle; stars are redesigned later with the whole no-waves change): geisa-1, geisa-2, harz-2, harz-3 and luebeck-2
   have one condition beside the win, so two stars each; harz-3 and luebeck-2 name no `thirdStarNeeds` any more (their

@@ -26,8 +26,8 @@ import { readiness } from './hudModel';
 import { emitStrike } from '../contract/events';
 
 /** The refusals the order's refusal mark shows at the pointer (or at the covered or smoked vehicle): the rest have their
- * own cue (the cursor ring's rearm arc; the drop's roofless teams; the result). */
-const SHOWN_REFUSALS: readonly Refusal[] = ['covered', 'inSmoke', 'noTarget', 'noMoney', 'noRounds'];
+ * own cue (the cursor ring's rearm arc; the result). */
+const SHOWN_REFUSALS: readonly Refusal[] = ['covered', 'inSmoke', 'noTarget', 'noRounds'];
 
 /** An asset's callsign as a mark writes it: an aircraft's whole name, a battery's first word. */
 export const callsignOf = (a: AssetSpec): string => (a.pass ? a.name : a.name.split(' ')[0]!);

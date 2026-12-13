@@ -3,8 +3,8 @@
  * a squad (`dismount`) drops it, once, when it comes within its `reach` of a free building (the battle's building
  * places, src/rules/ground.ts); each of the nearest free buildings within its `spread` (its `count` at most) becomes a
  * nest of the squad's type: an enemy that stands in its building and does not move, a vehicle to the rules (hit,
- * picked, firing and paid for as any; it belongs to its carrier's wave). A building with a nest is taken: our
- * paratroopers can't land in it. A carrier knocked out before it reaches buildings never drops its squad. Pure;
+ * picked, firing and paid for as any; it belongs to its carrier's wave). A building with a nest is taken: no other
+ * squad or unit of ours can hold it. A carrier knocked out before it reaches buildings never drops its squad. Pure;
  * stepped by src/rules/step.ts.
  *
  * @module

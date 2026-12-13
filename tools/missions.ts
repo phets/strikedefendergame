@@ -54,7 +54,7 @@ const graphs = new Map<string, ReturnType<typeof roadGraph>>();
 const graphOf = (c: Chapter) => { let g = graphs.get(c.area); if (!g) graphs.set(c.area, (g = roadGraph(JSON.parse(readFileSync(`areas/${c.area}/network.json`, 'utf8')).roads))); return g; };
 /** The buildings a battle can destroy, of a mission's patch (structures.json: tools/bake/structures.ts). */
 const structuresOf = (c: Chapter, m: Mission) => (JSON.parse(readFileSync(`areas/${c.area}/structures.json`, 'utf8')) as { patches: Record<string, [number, number, number, number, number][]> }).patches[m.patch ?? c.patch] ?? [];
-const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender', 'liner', 'breacher'];
+const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'liner', 'breacher'];
 /** --spare: every bot spares the town. */
 const SPARE = process.argv.includes('--spare');
 

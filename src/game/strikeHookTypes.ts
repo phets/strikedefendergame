@@ -73,10 +73,6 @@ export interface StrikeHook {
   setFloodShown(on: boolean): void;
   /** The mission's dam as the snapshot hands it the picture (its wear, 0 to 1, and its breach), or null with none. */
   damNow(): { damage: number; breach: { t: number; x: number; y: number } | null } | null;
-  /** For the smoke (tools/smoke.mjs): a C-130 joined to the fleet if missing, ready, with a drop's money; the camera
-   * over the free houses nearest the position; and on the screen a drop line over them that every team can glide
-   * from (src/rules/ground.ts dropPlan: tried on a copy of the battle), or null. */
-  dropLine(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
   /** The enemy vehicles on the map and running now. */
   onMap(): number;
   /** For the profiling scene's measures (tools/profileMission.mjs): the battle's counts now: every vehicle the picture
@@ -117,11 +113,6 @@ export interface StrikeHook {
   /** The last order released: whether the rules took it, whether the asset was ready and the money then, its asset,
    * line and game time (the pictures' checks). */
   lastOrder(): unknown;
-  /** A drop line near the camera's middle that every team of the picked asset can glide from to a free roof (the
-   * rules' dropPreview), as its press and release on the screen (px), or null (the drop's pictures). */
-  dropSpot(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
-  /** Lays a lost team's chute on the ground at the screen point (px), for a picture of one (a miss is rare). */
-  stageChute(px: number, py: number): boolean;
   /** Gives the fleet's assets of type `template` `n` picks a call, as the VIPER's and WEASEL's nodes do (the multi-pick's pictures); false when there is none. */
   givePicks(template: string, n: number): boolean;
   /** For the cooldowns' pictures (tools/cooldownFlapShots.mjs): a unit of each of `templates` (their rows' ids) added
@@ -138,8 +129,6 @@ export interface StrikeHook {
   hoverReach(): { at: { x: number; y: number }; r: number } | null;
   /** Lays a smoke cloud (src/rules/smoke.ts) of `radius` m for `s` s at the area's (x, y), for a picture of it (the refusal's in-smoke glyph). */
   stageSmoke(x: number, y: number, radius: number, s: number): void;
-  /** The paratroopers handed to the picture this frame (the drop's checks). */
-  paraNow(): unknown;
   /** The world's marks last sent: how many of each kind (the marks' checks). */
   markKinds(): Record<string, number>;
   /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the

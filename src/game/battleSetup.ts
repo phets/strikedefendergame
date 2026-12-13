@@ -1,6 +1,6 @@
 /**
  * The battle's set-up on the page (a video game): its layer over the whole view, the battle laid over the mission's
- * area (its routes on the ground, the paratroopers' building places, the buildings its calls can bring down, a try-out's
+ * area (its routes on the ground, the building places, the buildings its calls can bring down, a try-out's
  * start money), the models it draws with, and when the dive into it has landed.
  *
  * @module
@@ -45,7 +45,7 @@ export function battleLayers(): { root: HTMLElement; overlay: HTMLElement } {
 export function layBattle(table: Balance, area: Area, play: Pick<Play, 'place' | 'seed'>): Battle {
   // The ground as the rules read it on the mission's table: its places and its open ground (src/area/area.ts).
   const patch = play.place?.patch ?? Object.keys(area.structures)[0] ?? '', ground = tableGround(area, patch);
-  // The battle's building places for paratroopers: the table's houses near its own routes (src/rules/ground.ts).
+  // The battle's building places (the enemy's nests): the table's houses near its own routes (src/rules/ground.ts).
   // (Each route with its climbs and its stretches under trees: src/rules/mission.ts routesOnGround.)
   // (Its waves' routes, then the detours round its destructible bridges: src/rules/bridges.ts.)
   const graph = graphOf(area.roads), routes = routesOnGround(battleRoutes(graph, routesOf(graph, table), table), table, ground);

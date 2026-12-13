@@ -9,12 +9,11 @@
  *   and closer (the sheet's flaws in the strip's light);
  * - `rings`: front-1, the HOG picked, from the play camera and close on a live enemy vehicle (its finding ring);
  * - `orders`: front-1, strikes ordered on the lead columns (the passes and orders on their way, the impact's areas);
- * - `drop`: the free battle, the C-130's drop drawn over a free roof (the drop's marks, the field, the edge band);
  * - `position`: the free battle, the position's marks near and from the play camera.
  * - `objective`: front-1, the objective's ring from the play camera, close and closer (its ticks, its flag tag beside it).
  * - `sample`: the free battle, each mark that lies on or points at the ground laid round the position by its own
  *   function (`?marksSample=projector`, src/ui/projectorSample.ts): from the play camera, close, and close on the
- *   marks sized in metres (the hover's ring, the pincer's and the counter's arrows, the edge band);
+ *   marks sized in metres (the hover's ring, the pincer's and the counter's arrows);
  * - `rest`: front-1 in play, a missile's target ring and its slots, and a strafe drawn across our own unit (its
  *   warning ring, the call's A and B), each from the play camera and close;
  * - `refused`: geisa-hold, a missile's call over a vehicle under trees (the refusal's mark), from the play camera and close;
@@ -33,7 +32,7 @@ const at = Number(process.argv.slice(4).find(a => /^\d+$/.test(a)) ?? 70);
 if (!out || !group) throw new Error('projectorShots: node tools/projectorShots.mjs <out> <group> [at]');
 mkdirSync(out, { recursive: true });
 const tag = `${group}-projector`;
-const isFree = group === 'drop' || group === 'position' || group === 'sample';
+const isFree = group === 'position' || group === 'sample';
 const { server, origin } = await startVite();
 const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 const errors = [];
@@ -45,7 +44,7 @@ try {
   await page.goto(`${origin}look/game.html?${query}${group === 'sample' ? '&marksSample=projector' : ''}&gputime`, { waitUntil: 'load', timeout: 180000 });
   const shot = name => page.screenshot({ path: join(out, `${tag}-${name}.png`) });
   const wait = ms => page.waitForTimeout(ms);
-  const when = group === 'drop' ? Math.min(at, 40) : at;
+  const when = at;
   // (Played at ×4 to the moment, then at ×1.)
   await page.waitForFunction(() => (window.__strike?.time?.() ?? 0) > 1, null, { timeout: 420000, polling: 250 });
   await page.evaluate(() => window.__strike.setSpeed(4));
@@ -123,18 +122,6 @@ try {
     await wait(2500); await shot('play');
     await page.evaluate(() => window.__strike.lookAtLead()); await page.evaluate(() => { const c = window.__strike.cameraNow(); window.__strike.lookAtPoint(c.at.x, c.at.y, 520); });
     await wait(1500); await shot('close');
-  } else if (group === 'drop') {
-    const d = await page.evaluate(() => window.__strike.dropLine());
-    await page.evaluate(() => { const c = window.__strike.cameraNow(); window.__strike.lookAtPoint(c.at.x, c.at.y, 420); }); await wait(1500);
-    await page.evaluate(() => window.__strike.pickType('c130')); await wait(600);
-    const s = await page.evaluate(() => window.__strike.dropSpot());
-    if (s) await drag(s.a, s.b, 'close');
-    await page.evaluate(c => window.__strike.lookFrom(c), play); await wait(1500);
-    const s2 = await page.evaluate(() => window.__strike.dropSpot());
-    if (s2) await drag(s2.a, s2.b, 'play'); else await shot('play');
-    // (Dragged off the houses: the teams that find no roof, their hollow rings.)
-    for (const [k, x, y] of [[1, 230, 640], [2, 1380, 760]]) await drag({ x, y }, { x: x + 90, y: y - 40 }, `nohouse${k}`);
-    console.log('projectorShots: drop', !!d, !!s, !!s2);
   } else if (group === 'position') {
     await page.evaluate(() => window.__strike.lookAtPosition(300)); await wait(1500); await shot('close');
     await page.evaluate(c => window.__strike.lookFrom(c), play); await wait(1500); await shot('play');

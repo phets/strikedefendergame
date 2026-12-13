@@ -53,12 +53,6 @@ describe('why an order is refused', () => {
     expect(both(s, 'viper', vehiclePlace(s, under)).why).toBe('covered');
   });
 
-  it('a drop with too little money: no money (the preview showed it valid before)', () => {
-    const { s } = battleOf(['t72']);
-    s.money = 10;
-    expect(both(s, 'c130', { x: 3000, y: 0 })).toEqual({ why: 'noMoney', at: undefined, ok: false });
-  });
-
   it('an asset not ready, or out of rounds: told apart', () => {
     const { s } = battleOf(['t72']), hog = s.fleet.find(q => q.id === 'hog')!, lead = s.vehicles.find(v => v.along >= 0)!;
     s.readyAt.hog = s.time + 30;

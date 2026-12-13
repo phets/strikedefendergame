@@ -289,8 +289,7 @@
       "pig",
       "buff",
       "viper",
-      "heavy",
-      "c130"
+      "heavy"
     ]
   },
   "expects": [],
@@ -348,12 +347,6 @@
         "first": 3,
         "every": 25,
         "on": "column"
-      },
-      {
-        "asset": "c130",
-        "first": 15,
-        "every": 40,
-        "on": "houses"
       }
     ],
     "camera": [

@@ -18,7 +18,7 @@ const BEFORE = {
   /** lookUnits.ts NOT_VEHICLES: types drawn by another layer. */
   notVehicles: ['nest'],
   /** src/render/units/modelIds.ts MODEL_OF: the aircraft. */
-  aircraft: { hog: 'a10', viper: 'f16', pig: 'f111', weasel: 'f4g', buff: 'b52', cobra: 'ah1', c130: 'c130' },
+  aircraft: { hog: 'a10', viper: 'f16', pig: 'f111', weasel: 'f4g', buff: 'b52', cobra: 'ah1' },
   /** src/render/cards/portraits.ts PIECE_OF. */
   portraitPieces: { light: 'm102', heavy: 'm110', zsu234: 'zsu23_4', nest: 'bmp2' },
   /** src/ui/shelf/shelfScene.ts PIECE_OF and src/ui/table/tableScene.ts PIECE_OF (the same two). */
@@ -28,8 +28,8 @@ const BEFORE = {
 const lookup = (m: Readonly<Record<string, string>>, k: string): string | undefined => (Object.hasOwn(m, k) ? m[k] : undefined);
 
 /** Every id the places are asked about: asset ids and their copies, the vehicle types, model ids, and some none has. */
-const IDS = ['hog', 'hog-2', 'viper', 'viper-2', 'pig', 'weasel', 'buff', 'buff-3', 'cobra', 'c130', 'light', 'heavy', 'heavy-2',
-  't72', 'zsu234', 'sa9', 'pt76', 'btr60', 'bmp2', 'btr80', 'm1', 'm3', 'uaz', 'nest', 'bmp1', 'btr70', 'para', 'paras',
+const IDS = ['hog', 'hog-2', 'viper', 'viper-2', 'pig', 'weasel', 'buff', 'buff-3', 'cobra', 'light', 'heavy', 'heavy-2',
+  't72', 'zsu234', 'sa9', 'pt76', 'btr60', 'bmp2', 'btr80', 'm1', 'm3', 'uaz', 'nest', 'bmp1', 'btr70',
   'a10', 'f16', 'm102', 'm110', 'zsu23_4', 'nope'];
 
 describe('the units\' models, as the five lists gave them', () => {

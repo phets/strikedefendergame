@@ -38,7 +38,7 @@ export interface Shape { space: 0 | 1; kind: number; p: number[]; ink: Ink; anch
 
 /** What the last pass reads. */
 export interface MarkGpu {
-  shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture; atlas: THREE.DataTexture; field: THREE.DataTexture;
+  shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture; atlas: THREE.DataTexture;
   /** The ground's box (x0, y0, size, m) and its tile's size; the screen's tile (px). */
   box: { x0: number; y0: number; size: number };
 }

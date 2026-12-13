@@ -7,15 +7,14 @@
  * step of the rules (src/game/battleLoop.ts), and the test steps it without a page.
  *
  * It is not a player: before each call its asset is made ready again (joined to the fleet if it was shot down, its
- * rounds full, the drop's money topped up), as the frame-time check's `strikeLead` does (src/game/strikeHook.ts).
+ * rounds full), as the frame-time check's `strikeLead` does (src/game/strikeHook.ts).
  * A stress scene, never play: no figure measured on it is a player's frame time.
  *
  * @module
  */
 import type { CameraState } from '../contract/snapshot';
-import { isFree } from '../rules/ground';
 import type { ProfileCall, ProfileKey, ProfilePlan } from '../rules/mission';
-import { dropPreview, orderStrike } from '../rules/order';
+import { orderStrike } from '../rules/order';
 import type { XY } from '../rules/pattern';
 import type { AssetSpec, Balance } from '../rules/spec';
 import { addToFleet, fullRounds, type Battle, type Vehicle } from '../rules/state';
@@ -26,9 +25,6 @@ const RETRY_S = 1;
 /** How far onto its road a column's lead is before a call is laid on it, m, and how far back along the column from
  * its lead the call's line runs, m. */
 const LEAD_M = 60, BACK_M = 160;
-/** A drop's line: half its length, m, how many of the free houses nearest the position are tried, and the headings
- * tried at each, rad. */
-const DROP = { half: 60, houses: 12, headings: [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4] } as const;
 
 /** The profiling scene's stand-in player: `order` makes the calls due at the battle's time (before each step of the
  * rules), `aim` puts the camera where its path has it at game time `t`. */
@@ -43,7 +39,6 @@ function readyAsset(s: Battle, b: Balance, id: string): AssetSpec | null {
   if (a.pass) s.airHp[a.id] = a.pass.hp;
   s.readyAt[a.id] = 0;
   s.rounds[a.id] = fullRounds(a);
-  if (a.weapon.drop) s.money = Math.max(s.money, a.weapon.drop.cost);
   return a;
 }
 
@@ -81,23 +76,11 @@ function stretchLine(s: Battle, n: number): { from: XY; to: XY } | null {
   return null;
 }
 
-/** A drop's line every team of asset `a` can glide from to a free house (the rules' own preview), over the free
- * houses nearest the position; null when there is none. */
-function dropLine(s: Battle, b: Balance, a: AssetSpec): { from: XY; to: XY } | null {
-  const pos = b.position, far = (p: XY) => Math.hypot(p.x - pos.x, p.y - pos.y);
-  const near = (b.spots ?? []).filter(sp => sp.kind === 'building' && isFree(s, sp.id)).sort((p, q) => far(p) - far(q) || (p.id < q.id ? -1 : 1)).slice(0, DROP.houses);
-  for (const sp of near) for (const h of DROP.headings) {
-    const from = { x: sp.x - Math.sin(h) * DROP.half, y: sp.y - Math.cos(h) * DROP.half }, to = { x: sp.x + Math.sin(h) * DROP.half, y: sp.y + Math.cos(h) * DROP.half };
-    if (dropPreview(s, a.weapon, from).every(t => !!t)) return { from, to };
-  }
-  return null;
-}
-
 /** Makes call `c` now, the `n`th of its row: whether the rules took it. */
 function makeCall(s: Battle, b: Balance, c: ProfileCall, n: number): boolean {
   const a = readyAsset(s, b, c.asset);
   if (!a) return false;
-  const line = c.on === 'houses' ? dropLine(s, b, a) : c.on === 'line' ? stretchLine(s, n) : columnLine(s, b, a, n);
+  const line = c.on === 'line' ? stretchLine(s, n) : columnLine(s, b, a, n);
   return !!line && orderStrike(s, a, a.weapon, line.from, line.to);
 }
 

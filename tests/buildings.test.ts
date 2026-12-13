@@ -146,10 +146,11 @@ describe('a destroyed building in the battle', () => {
   });
 
   it('falls under the enemy’s guns at our team in it, and the team with it', () => {
-    const b = { ...table([['t72']], []), units: SHIPPED.units }, s = newBattle([road], b, 1);
-    const para = SHIPPED.units!.find(u => u.id === 'para')!;
+    // (A team in a building, as the rules for our units on building places hold it: src/rules/ground.ts.)
+    const team = { id: 'team', name: 'TEAM', model: '', shot: 'tow' as const, fits: 'building' as const, reach: 350, damage: 60, reload: 6, hp: 200, price: 0, delay: 0 };
+    const b = { ...table([['t72']], []), units: [team] }, s = newBattle([road], b, 1);
     // A team that outlasts the house: its own hit points stay up while the house comes down.
-    s.units.push({ id: 'u0', row: para.id, spot: 'h0', hp: 1e6, readyAt: 0, reloadAt: 1e9 });
+    s.units.push({ id: 'u0', row: team.id, spot: 'h0', hp: 1e6, readyAt: 0, reloadAt: 1e9 });
     for (let k = 0; k < 900 * STEPS_PER_SECOND && isStanding(b.structures, s.wrecks, 5); k++) stepBattle(s, b);
     expect(isStanding(b.structures, s.wrecks, 5)).toBe(false);
     expect(s.units[0]!.hp).toBe(0);

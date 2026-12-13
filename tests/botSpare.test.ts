@@ -36,7 +36,7 @@ describe('a bot sparing the town', () => {
   });
   it('counts a held house as no empty one, and a fallen one as gone', () => {
     const t = newBattle([road], table(['heavy']), 1);
-    t.units.push({ id: 'u0', row: 'para', spot: 'h0', hp: 200, readyAt: 0, reloadAt: 0 });
+    t.units.push({ id: 'u0', row: 'team', spot: 'h0', hp: 200, readyAt: 0, reloadAt: 0 });
     for (let k = 1; k < houses.length; k++) t.wrecks[k] = 300;
     expect(reachesEmptyHouse(t, heavy, heavy.weapon, { x: 3500, y: 0 }, { x: 3450, y: 0 })).toBe(false);
   });
