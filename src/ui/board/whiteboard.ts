@@ -25,11 +25,12 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, cameraPosition, clamp, cos, dot, float, fwidth, ivec2, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, cameraPosition, clamp, cos, dot, float, fwidth, ivec2, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, texture, textureLoad, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { SLIDE_ABERRATION } from '../table/projector';
-import { ASPECT, capOf, FIGURE, hitAt, mmV, scaleBox, UNDER_MM, widthOf, type Box, type Slide } from './boardLayout';
-import { HOVER_PEN, isFaceReady, newBoardSlide, paintBoardSlide, SHEET, SLIDE_SIZE, warmSteps } from './boardArt';
+import { ASPECT, capOf, FIGURE, hitAt, mmV, scaleBox, SLIDE_CHANGE, slideChangeAt, UNDER_MM, widthOf, type Box, type Slide } from './boardLayout';
+import { glassDust, HOVER_PEN, isFaceReady, newBoardSlide, paintBoardSlide, SHEET, SLIDE_SIZE, warmSteps } from './boardArt';
 import { boardOfSlide, boardPose, KEYSTONE, PICTURE, slideOfBoard, type BoardPose, type NdcBox } from './boardPose';
+import { createBeamMotes } from './beamMotes';
 
 /** The board, m: its face's width and height (4 by 3, the slide's), and how far under it its shadow lies. */
 const BOARD = { w: 1.24, h: 0.93, d: 0.012 } as const;
@@ -41,6 +42,10 @@ const OUTER = { w: BOARD.w, h: BOARD.h } as const;
  * (the slide's frame, PICTURE of the screen), the cut corners' share, a gentle falloff to its corners, its soft edge,
  * its colour (the table lamp's, projector.ts 0xfff6ea), and the unlit screen round it in the room's dim light. */
 const LIGHT = { hx: (1.24 / 2) * PICTURE, hy: (0.93 / 2) * PICTURE, cut: 0.14, fall: 0.12, soft: 0.012, tint: [1, 0.965, 0.918], room: 0.1 } as const;
+/** How much deeper the glass's dust is laid in the light than its picture says (boardArt.ts glassDust: 0.955 to 0.985,
+ * the mock-up's, read on the screen): the light is multiplied before the tone map, whose shoulder near white flattened
+ * a 4 % dip to nothing. */
+const DUST_GAIN = 3;
 /** The draw's brightness before the picture's tone map (the overlay goes through it with the world). */
 const EXPOSURE = 1.6;
 /** How far the screen's top is tilted forward toward the projector, rad (turned about its foot). */
@@ -48,6 +53,9 @@ const SCREEN_TILT = 0.07;
 
 /** The board's draw order: after the shelf's card (9), before the stopwatch's (10). */
 const ORDER = 9.5;
+
+/** The most of a frame's time the marks painted ahead take (warmSoon), ms: one at least a frame, a mark whole. */
+const AHEAD_MS = 2.5;
 
 /** How long the board takes to slide in and out, and a slide to be pushed on or pulled off, s; the share of the board's
  * slide after which the slide is pushed; how long the hovered word's underline takes to be laid. */
@@ -62,14 +70,19 @@ const WALL = { foot: 0.14, dark: 0.45, rgb: [0.55, 0.54, 0.5], room: 0.012, spil
 
 /** What the panel on the board hears from the pointer: a press on a word or scale (`id`, at slide point `u`), a scale
  * dragged to `u`, the press let go. */
-interface BoardInput { press(id: string, u: number): void; drag(id: string, u: number): void; release(): void; hover?(id: string | null): void }
+export interface BoardInput { press(id: string, u: number): void; drag(id: string, u: number): void; release(): void; hover?(id: string | null): void }
 
 /** The board: shows a slide (`kind` names the panel; another kind's slide is pulled off first), redraws the one on, is
  * taken away; its hover; its motion; and whether it is up and whose slide it carries. */
 export interface Whiteboard {
   /** Slide `slide` on the screen for panel `kind`, its presses to `input`; or a picture painted already (`picture`: a
-   * slide's canvas, the opening's logo and title), taking no presses. */
-  show(kind: string, slide: Slide | BoardPicture, input?: BoardInput): void;
+   * slide's canvas, the opening's logo and title), taking no presses. `focus`: the word underlined lightly once it lies
+   * on the screen (the keys' choice). */
+  show(kind: string, slide: Slide | BoardPicture, input?: BoardInput, focus?: string | null): void;
+  /** The slide on the glass changed for `slide` (the same panel's next sheet, the owner's "the old slide slides out, the
+   * new one slides in": boardLayout.ts slideChangeAt), going `dir` (1 deeper, -1 back), its presses to `input` once it
+   * has landed, `focus` underlined lightly then. */
+  change(slide: Slide, input: BoardInput, dir: 1 | -1, focus?: string | null): void;
   redraw(slide: Slide | BoardPicture): void;
   /** The motion driven from outside (the opening's clock): how far the screen is up (0 to 1, before its ease), the
    * slide's push (0 off, 1 on) and its turn, rad; null: the board's own motion again. */
@@ -83,6 +96,8 @@ export interface Whiteboard {
   readonly hovered: string | null;
   /** The panel whose slide is on (or coming on), or null. */
   readonly kind: string | null;
+  /** How far a slide change has got, s (null: none under way; the pictures' strips). */
+  readonly changeS: number | null;
   /** Each frame: the board's motion and its place. */
   tick(): void;
   /** How far the camera has risen from the table to the wall's screen (0 to 1, eased): the page tilts its own camera
@@ -96,6 +111,11 @@ export interface Whiteboard {
   readonly isLive: boolean;
   /** The marks of `slides` painted ahead in the page's idle moments (a panel's first showing then lays kept marks). */
   warm(slides: readonly Slide[]): void;
+  /** The marks of `slides` painted ahead now, in slices of the frames (AHEAD_MS each, the board's tick): a slide waits
+   * to be painted, and a slide change on its bare light, until they are in (the ESC menu's first opening). */
+  warmSoon(slides: readonly Slide[]): void;
+  /** Whether marks are still waiting to be painted ahead (warmSoon). */
+  readonly isWarming: boolean;
   /** The pictures' slow motion: the board's and the slide's motion at `pace` of their speed (1: as played). */
   slow(pace: number): void;
   dispose(): void;
@@ -120,8 +140,17 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   // The uniforms: the board's slide across (m, the light stays put), the slide's push and turn, the hovered word's
   // underline (its left and right ends, u, and its line, v) and how far it is laid, the lamp's way (the board's face,
   // in the overlay's frame).
-  const shiftU = uniform(0), pushU = uniform(0), turnU = uniform(0), hoverLine = uniform(new THREE.Vector3(-1, -1, -1)), laidU = uniform(0);
+  // (And the slide change's: how far across the sheet lies, a share of the slide's width.)
+  const shiftU = uniform(0), pushU = uniform(0), turnU = uniform(0), hoverLine = uniform(new THREE.Vector3(-1, -1, -1)), laidU = uniform(0), acrossU = uniform(0);
   const lampU = uniform(new THREE.Vector3(0, 0, 1));
+  // The dust on the projector's glass (the owner, 2026-12-13: "Yes, build it"): soft specks and a hair, fixed to the
+  // projector, not the slide (they stay put through a slide change and on the bare light), multiplied into its light;
+  // one small texture painted once.
+  // (A texel of clear glass until the screen first comes down: the dust painted and sent then, not in the battle's
+  // start-up frames, where the board's warm-up draws it once.)
+  const clearGlass = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+  clearGlass.needsUpdate = true;
+  let dustTex: THREE.Texture | null = null;
   // The title's 1985 (the opening's): its outline's and fill's ink and their order, a texture of its own (the table
   // room's board only; elsewhere a texel), its trace and fill moved by uniforms: no slide is painted as it fills.
   const yearSize = mount.withYear ? SLIDE_SIZE : { w: 1, h: 1 }, yearData = new Uint8Array(yearSize.w * yearSize.h * 4).fill(255);
@@ -130,8 +159,11 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   yearTex.magFilter = THREE.LinearFilter; yearTex.minFilter = THREE.LinearFilter; yearTex.generateMipmaps = false; yearTex.needsUpdate = true;
   const yearOnU = uniform(0), fillU = uniform(0), traceU = uniform(0);
   /** The projector's light at a board point (x, y m from the board's middle, where it stands still: the board's slide
-   * added; x the keystone undone): its pool's cut corners and soft edge, one even colour with a gentle falloff (no dust:
-   * the owner, 2026-12-13, one even light, no dots); the room's dim light round it. */
+   * added; x the keystone undone): its pool's cut corners and soft edge, one even colour with a gentle falloff (the
+   * owner, 2026-12-13, one even light, no dots); the room's dim light round it. (The glass's dust is a pane of its own
+   * over the face, `dustMesh`: sampled in this shader, it made the face's pipeline, built in the battle's start-up
+   * frames, slower to compile; their worst frame came about 25 ms later than main's.) */
+  const dustNode = texture(clearGlass);
   const lightAt = (x: THREE.Node<'float'>, y: THREE.Node<'float'>) => {
     const lu = x.div(LIGHT.hx), lv = y.div(LIGHT.hy), ax = abs(lu), ay = abs(lv);
     const edge = max(max(ax, ay), ax.add(ay).div(2 - LIGHT.cut));
@@ -156,8 +188,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   const faceMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false });
   {
     const suv = vec2(px.div(W * PICTURE).add(0.5), float(0.5).sub(py.div(H * PICTURE)));
-    // (The slide pushed in from the right, turned a little while it moves.)
-    const d = suv.sub(vec2(float(1.15).mul(float(1).sub(pushU)).add(0.5), 0.5)).mul(vec2(ASPECT, 1)), c = cos(turnU), s = sin(turnU);
+    // (The slide pushed in from the right, turned a little while it moves; slid across in a slide change.)
+    const d = suv.sub(vec2(float(1.15).mul(float(1).sub(pushU)).add(0.5).add(acrossU), 0.5)).mul(vec2(ASPECT, 1)), c = cos(turnU), s = sin(turnU);
     const su = vec2(d.x.mul(c).sub(d.y.mul(s)).div(ASPECT), d.x.mul(s).add(d.y.mul(c))).add(0.5);
     // (The A4 sheet, boardArt.ts SHEET: how far inside its edge, slide texels (below 0 off it), a texel's share of the
     // screen pixel's for its edge's width; its body the faintest darkening, its cut edge a thin line about edgePx
@@ -221,6 +253,21 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   const meshes = [new THREE.Mesh(wall, wallMat), new THREE.Mesh(under, shadow), faceMesh, new THREE.Mesh(housing, darkMat), new THREE.Mesh(batten, darkMat), new THREE.Mesh(ring, darkMat), new THREE.Mesh(cord, darkMat)];
   meshes.forEach((m, k) => { m.renderOrder = ORDER - 0.1 + k * 0.02; m.frustumCulled = false; (k < 2 ? group : screen).add(m); });
   group.add(screen);
+  // The glass's dust: a pane the light pool's size laid over the face, multiplying it (the overlay's colour only, its
+  // alpha kept), the dust found in the light rather than seen; drawn from the screen's first coming down (its pipeline
+  // built then, not in the battle's start-up frames).
+  const dustMat = new THREE.MeshBasicNodeMaterial({
+    transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  });
+  dustMat.colorNode = vec3(float(1).sub(float(1).sub(dustNode.sample(vec2(uv().x, float(1).sub(uv().y))).r).mul(DUST_GAIN)));
+  const dustMesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * LIGHT.hx, 2 * LIGHT.hy).translate(0, H / 2, 0.001), dustMat);
+  dustMesh.renderOrder = ORDER - 0.1 + 2 * 0.02 + 0.01; dustMesh.frustumCulled = false; dustMesh.visible = false;
+  screen.add(dustMesh);
+  // The dust in the projector's beam: a few motes in its cone between the lens and the screen, over the face.
+  const motes = createBeamMotes({ hx: LIGHT.hx, hy: LIGHT.hy, floorY: -H / 2 - WALL.foot });
+  motes.mesh.renderOrder = ORDER + 0.2;
+  group.add(motes.mesh);
   group.visible = false;
   // (Fixed to the table room's camera, which moves; else in the overlay, whose camera stands at its origin.)
   if (mount.attach) { overlay.camera.add(group); if (!overlay.camera.parent) overlay.scene.add(overlay.camera); } else overlay.scene.add(group);
@@ -253,13 +300,17 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   };
   /** The state: the panel on, its slide and its words' boxes, the panel coming (pushed once the old is off), the
    * board's share in (0 to 1) and where it is going, the slide's push and where it is going, the hovered word, its
-   * underline laid, the drag, the last frame's time. */
+   * underline laid, the drag, the last frame's time; a slide change under way (its time, way, the sheet coming and
+   * whether it is painted yet), and the word underlined once the slide lies on the screen. */
   const st = {
     kind: null as string | null, slide: null as Slide | null, boxes: new Map<string, Box>(), input: null as BoardInput | null,
     next: null as { kind: string; slide: Slide | BoardPicture; input: BoardInput | null } | null, drive: null as { shown: number; push: number; turn: number } | null,
     shown: 0, toShown: 0, push: 0, toPush: 0, hovered: null as string | null, laid: 0, drag: null as string | null, last: performance.now(), pace: 1, warmFrames: 3, pose: null as BoardPose | null,
+    swap: null as { t: number; dir: 1 | -1; slide: Slide; input: BoardInput; isPainted: boolean } | null, focus: null as string | null, wasLive: false, clockS: 0,
   };
   let disposed = false;
+  /** The marks waiting to be painted ahead in the frames' slices (warmSoon). */
+  const ahead: (() => void)[] = [];
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(), ndc = new THREE.Vector2(), hit = new THREE.Vector3(), normal = new THREE.Vector3(), point = new THREE.Vector3();
   /** The slide point (u, v) under the page point (x, y) CSS px, on the board's plane (beyond its edge too: a drag). */
   const at = (x: number, y: number): [number, number] | null => {
@@ -275,7 +326,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     // (In the slide's own u v: its picture is drawn smaller inside the sheet, boardArt.ts SHEET.content.)
     return [0.5 + (su - 0.5) / SHEET.content, 0.5 + (sv - 0.5) / SHEET.content];
   };
-  const isLive = () => st.shown >= 1 && st.push >= 1 && !st.next && st.slide !== null;
+  const isLive = () => st.shown >= 1 && st.push >= 1 && !st.next && !st.swap && st.slide !== null;
   const hover = (id: string | null) => {
     if (id === st.hovered) return;
     st.hovered = id; st.laid = 0;
@@ -326,6 +377,11 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
 
   /** Paints `slide` onto the sheet (or lays a picture painted already) and sends it. */
   const paint = (slide: Slide | BoardPicture) => {
+    const at = performance.now();
+    paintOn(slide);
+    performance.measure('board-paint', { start: at });
+  };
+  const paintOn = (slide: Slide | BoardPicture) => {
     if ('picture' in slide) {
       const g = canvas.getContext('2d')!;
       g.globalCompositeOperation = 'copy'; g.drawImage(slide.picture, 0, 0, canvas.width, canvas.height); g.globalCompositeOperation = 'source-over';
@@ -345,20 +401,25 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   const api: Whiteboard = {
     get kind() { return st.next?.kind ?? (st.toShown > 0 ? st.kind : null); },
     get hovered() { return st.hovered; },
+    get changeS() { return st.swap?.t ?? null; },
     get isLive() { return isLive(); },
     get lift() { return inOut(st.shown); },
     boxOf,
     slow(pace) { st.pace = pace; },
+    warmSoon(slides) { ahead.push(...warmSteps(slides)); },
+    get isWarming() { return ahead.length > 0; },
     warm(slides) {
       const steps = warmSteps(slides);
       type Idle = (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number;
       const idle: Idle = (window as { requestIdleCallback?: Idle }).requestIdleCallback ?? (cb => window.setTimeout(() => cb({ timeRemaining: () => 8 }), 50));
-      // (A few marks each idle moment while it has time left, one at least: each is a few ms of felt, and a page drawing
-      // flat out has no idle moments, only the timeout's.)
+      // (A few marks each idle moment while it has time left and AHEAD_MS is not spent, one at least: each is a few ms of
+      // felt, and a page drawing flat out has no idle moments, only the timeout's. Chained to the idle moment's own
+      // end, a ruled line's pieces made frames of 20-30 ms.)
       const run = (d: { timeRemaining(): number }) => {
         if (disposed) return;
         if (!isFaceReady()) { idle(run, { timeout: 300 }); return; }
-        do steps.shift()?.(); while (steps.length && d.timeRemaining() > 6);
+        const from = performance.now();
+        do steps.shift()?.(); while (steps.length && d.timeRemaining() > 6 && performance.now() - from < AHEAD_MS);
         if (steps.length) idle(run, { timeout: 300 });
       };
       idle(run, { timeout: 1000 });
@@ -369,15 +430,26 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       hit.set((bu - 0.5) * W, (0.5 - bv) * H, 0).applyMatrix4(faceMesh.matrixWorld).project(overlay.camera);
       return { x: ((hit.x + 1) / 2) * innerWidth, y: ((1 - hit.y) / 2) * innerHeight };
     },
-    show(kind, slide, input) {
-      if (st.kind === kind && st.toShown > 0 && !st.next) { st.input = input ?? null; this.redraw(slide); return; }
-      st.next = { kind, slide, input: input ?? null }; st.toShown = 1; st.toPush = 0;
+    show(kind, slide, input, focus = null) {
+      st.focus = focus; st.wasLive = false;
+      if (st.kind === kind && st.toShown > 0 && !st.next) { st.swap = null; st.input = input ?? null; this.redraw(slide); return; }
+      st.next = { kind, slide, input: input ?? null }; st.toShown = 1; st.toPush = 0; st.swap = null;
       st.drag = null; hover(null);
     },
-    redraw(slide) { if (st.next) st.next.slide = slide; else paint(slide); },
+    change(slide, input, dir, focus = null) {
+      // (Not yet on the screen, or another panel's coming: no change to show, the new sheet simply the one coming.)
+      if (st.next) { st.next.slide = slide; st.next.input = input; st.focus = focus; return; }
+      st.swap = { t: 0, dir, slide, input, isPainted: false }; st.focus = focus; st.wasLive = false;
+      st.drag = null; hover(null);
+    },
+    redraw(slide) {
+      if (st.next) st.next.slide = slide;
+      else if (st.swap && !st.swap.isPainted && !('picture' in slide)) st.swap.slide = slide;
+      else paint(slide);
+    },
     hide(kind) {
       if (kind && this.kind !== kind) return;
-      st.next = null; st.toPush = 0; st.toShown = 0; st.drag = null; hover(null);
+      st.next = null; st.swap = null; st.toPush = 0; st.toShown = 0; st.drag = null; hover(null);
     },
     hover,
     drive(d) { st.drive = d; },
@@ -389,9 +461,12 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     tick() {
       const now = performance.now(), dt = Math.min(0.1, (now - st.last) / 1000) * st.pace;
       st.last = now;
+      // (The marks painted ahead in this frame's slice: one whole mark at least, none past AHEAD_MS.)
+      if (ahead.length && isFaceReady()) { const from = performance.now(); do ahead.shift()!(); while (ahead.length && performance.now() - from < AHEAD_MS); }
       // The board's motion: in, then the slide pushed; the slide pulled off, then out (or the next one painted, pushed).
-      // (A picture painted already waits for no face: the opening's FEZ GAMES is one, up before the face is in.)
-      if (st.next && st.push <= 0 && ('picture' in st.next.slide || isFaceReady())) {
+      // (A picture painted already waits for no face: the opening's FEZ GAMES is one, up before the face is in. A slide
+      // waits for its marks painted ahead: laid cold, a sheet's marks took one frame 20-30 ms.)
+      if (st.next && st.push <= 0 && ('picture' in st.next.slide || (isFaceReady() && !ahead.length))) {
         st.kind = st.next.kind; st.input = st.next.input; paint(st.next.slide); st.next = null; st.toPush = 1;
       }
       const boardStep = dt / MOTION.boardS, pushStep = dt / MOTION.pushS;
@@ -402,7 +477,22 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       const wantPush = st.next ? 0 : st.toPush && st.shown >= MOTION.pushAfter ? 1 : 0;
       if (st.drive) { /* (driven) */ } else if (wantPush > st.push) st.push = Math.min(1, st.push + pushStep);
       else if (wantPush < st.push) st.push = Math.max(0, st.push - pushStep * 1.4);
+      // The slide change: the old sheet out, bare light, the new one in (its picture painted as the light stands bare);
+      // its presses taken once it has landed.
+      let across = 0, skew = 0;
+      if (st.swap && st.shown >= 1 && st.push >= 1) {
+        // (Held on the bare light while the new sheet's marks are still being painted ahead: its first showing.)
+        const w = st.swap, c = slideChangeAt((w.t = ahead.length && w.t + dt >= SLIDE_CHANGE.outS ? Math.max(w.t, SLIDE_CHANGE.outS) : w.t + dt), w.dir);
+        if (c.sheet !== 'old' && !w.isPainted && !ahead.length) { w.isPainted = true; st.input = w.input; paint(w.slide); }
+        across = c.sheet === 'none' ? 9 : c.x; skew = c.skew;
+        if (c.isDone) { st.swap = null; across = 0; skew = 0; }
+      }
+      // (The keys' choice underlined lightly once the slide lies still on the screen.)
+      const live = isLive();
+      if (live && !st.wasLive && st.focus) hover(st.focus);
+      st.wasLive = live;
       if (st.hovered && st.laid < 1) st.laid = Math.min(1, st.laid + dt / MOTION.lineS);
+      st.clockS += dt;
       // (Its first frames, the battle's first (the HUD's prepaint, the clock held): the board drawn once off the screen's
       // right edge and the blank slide sent, so its pipelines and the slide's mips are built then, not at the first
       // Escape: that took a 110 ms frame.)
@@ -410,6 +500,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
         if (st.warmFrames === 3) tex.needsUpdate = true;
         st.warmFrames--;
         group.visible = st.warmFrames > 0;
+        // (Not the beam's motes: their pipeline is built at the first ESC, not in the battle's start-up frames.)
+        motes.mesh.visible = false; dustMesh.visible = false;
         group.position.set(40, 0, -3); group.rotation.set(0, 0, 0); group.scale.setScalar(1);
         return;
       }
@@ -438,8 +530,19 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       group.rotation.set(0, 0, 0);
       group.scale.setScalar(pose.scale);
       shiftU.value = 0;
-      pushU.value = st.drive ? st.push : inOut(st.push); turnU.value = st.drive ? st.drive.turn : (1 - st.push) * 0.05;
+      pushU.value = st.drive ? st.push : inOut(st.push); turnU.value = (st.drive ? st.drive.turn : (1 - st.push) * 0.05) + skew;
+      acrossU.value = across;
       laidU.value = st.laid;
+      // (The beam's motes placed for this frame: the camera's place in the rig's own frame, its lens.)
+      group.updateMatrixWorld();
+      // (The glass's dust and the motes from the screen's first coming down.)
+      if (!dustTex) {
+        dustTex = new THREE.CanvasTexture(glassDust());
+        dustTex.flipY = false; dustTex.generateMipmaps = false; dustTex.minFilter = THREE.LinearFilter; dustTex.magFilter = THREE.LinearFilter;
+        dustNode.value = dustTex;
+      }
+      motes.mesh.visible = true; dustMesh.visible = true;
+      motes.place(group, cam, innerHeight, st.clockS);
       // The presses taken over the whole view while the wall is up (none reaches the map behind it), its hooks placed.
       catcher.style.display = st.shown >= 1 ? '' : 'none';
       placeHits();
@@ -449,7 +552,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       group.removeFromParent();
       for (const m of meshes) m.geometry.dispose();
       for (const m of [faceMat, shadow, wallMat, darkMat]) m.dispose();
-      tex.dispose(); yearTex.dispose();
+      tex.dispose(); yearTex.dispose(); clearGlass.dispose(); dustTex?.dispose(); motes.dispose(); dustMesh.geometry.dispose(); dustMat.dispose();
       catcher.remove();
     },
   };

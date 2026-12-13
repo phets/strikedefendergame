@@ -7,7 +7,8 @@
  *   (`live-*`: FEZ GAMES in, on and going out, the title in, with the faces and the loading as a first visit has them);
  *   then the opening held at its beats on its own clock (`__table.holdOpening`): FEZ GAMES on the wall's screen, POINT ALPHA 1985 with its line typed out as the loading goes, the
  *   slide off, the camera down from the wall to the case, the latches, the lid, the chooser;
- * - `maps.png`, `maps-hover.png`: the map's menu on the wall (Escape in the case room), a chapter hovered;
+ * - `maps.png`, `maps-hover.png`: CHAPTERS, the map's menu on the wall (Escape in the case room, then CHAPTERS on the
+ *   ESC menu's list), a chapter hovered;
  * - `switch-strip.png`, `switched.png`: another open chapter chosen, its map loaded with the camera up at the wall, the
  *   camera down to the case, the new map's mission slide on (frames about 400 ms apart).
  *
@@ -101,8 +102,11 @@ try {
   await page.waitForFunction(() => window.__table.view === 'table', null, { timeout: 30000 });
   await page.waitForTimeout(2500);
   // The map's menu on the wall.
-  const live = () => page.waitForFunction(() => window.__board?.kind() === 'maps' && window.__board.isLive(), null, { timeout: 20000, polling: 50 });
+  const live = () => page.waitForFunction(() => window.__board?.kind() === 'pause' && window.__board.isLive(), null, { timeout: 20000, polling: 50 });
   await page.keyboard.press('Escape');
+  await live();
+  const chapters = await page.evaluate(() => window.__board.centreOf('chapters'));
+  await page.mouse.click(chapters.x, chapters.y);
   await live(); await page.waitForTimeout(500);
   await page.screenshot({ path: join(out, 'maps.png') }); report.shots.push('maps');
   const words = await page.evaluate(() => [...document.querySelectorAll('.board-presses [data-do^="map:"]')].map(el => el.dataset.do));

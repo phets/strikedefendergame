@@ -246,24 +246,116 @@ export function resultSlide(m: ResultSlideModel, reveal: Reveal = { rows: 3, pay
   return { items, controls: [...words.map(([id]) => id).filter(id => id !== main), main] };
 }
 
-/** The volume's steps (the pause panel's lever: 0 to 10). */
+/** The volume's steps (the options' lever: 0 to 10). */
 export const VOLUME_STEPS = 10;
 
-/** The pause's slide (the art director's mock-up 1-pause.png): the head typed, PAUSE lettered; the volume's scale
- * typed round (its label, 0 5 10 under it, the step after it); mute's OFF and ON typed, the one set underlined; map,
- * again and go on lettered. */
-export function pauseSlide(p: { volumeStep: number; isMuted: boolean }): Slide {
-  const M = SHEET_MM, items: Item[] = [], x0 = M.left + 46, x1 = x0 + 150, pitch = HANDS.typed.pitchMm;
-  items.push(...headOf('SHEET P'), writing('PAUSE', 'lettered', M.left, M.title));
-  items.push(writing('VOLUME', 'typed', M.left, 72));
-  const scale: Scale = { kind: 'scale', id: 'volume', u0: uOfMm(x0), u1: uOfMm(x1), v: vOfMm(70), min: 0, max: VOLUME_STEPS, step: 1, value: p.volumeStep, figure: `${p.volumeStep}`, marks: Array.from({ length: VOLUME_STEPS + 1 }, (_, k) => k) };
-  items.push(scale);
-  for (const k of [0, 5, 10]) items.push(writing(`${k}`, 'typed', x0 + ((x1 - x0) * k) / VOLUME_STEPS, 79, { align: 'center' }));
-  items.push(writing('MUTE', 'typed', M.left, 96));
-  items.push(word('mute-off', 'OFF', 'typed', x0, 96, { chosen: !p.isMuted }), word('mute-on', 'ON', 'typed', x0 + 9 * pitch, 96, { chosen: p.isMuted }));
-  items.push(ruleAt(114));
-  items.push(word('map', 'MAP', 'lettered', M.left, 142), word('again', 'AGAIN', 'lettered', M.left + 85, 142), word('resume', 'GO ON', 'lettered', M.left + 170, 142));
-  return { items, controls: ['volume', 'mute-off', 'mute-on', 'map', 'again', 'resume'] };
+/** A sheet's head line (typed): its left words (the game's place, a mission's or a chapter's name after it) and its
+ * right ones (the time held, the chapter, the sheet's name). */
+export interface Head { left: string; right: string }
+
+/** The head line `h` typed at the sheet's top. */
+const headLine = (h: Head): Text[] => [writing(h.left, 'typed', SHEET_MM.left, SHEET_MM.head), writing(h.right, 'typed', SHEET_MM.right, SHEET_MM.head, { align: 'right' })];
+
+/** Where the lettered BACK stands on a sheet that has one (its baseline, mm). */
+const BACK_Y = 192;
+/** A lettered BACK at the sheet's foot. */
+const backWord = (): Word => word('back', 'BACK', 'lettered', SHEET_MM.left, BACK_Y);
+
+/** The ESC lists' entries, by id: the battle's and the map's (the owner, 2026-12-13: "the menu is a list with, depending
+ * on the situation, the classic entries of a game"). QUIT GAME only where the desktop build can close the app. */
+const ESC_WORDS: Readonly<Record<string, string>> = {
+  resume: 'RESUME', again: 'RESTART MISSION', exit: 'EXIT MISSION', chapters: 'CHAPTERS', options: 'OPTIONS', controls: 'CONTROLS', quit: 'QUIT GAME',
+};
+
+/** The ids on the ESC list `where` (in a battle, or on the map), in order; `hasQuit`: the desktop build's QUIT GAME. */
+export function escListIds(where: 'battle' | 'map', hasQuit: boolean): string[] {
+  const ids = where === 'battle' ? ['resume', 'again', 'exit', 'options', 'controls'] : ['resume', 'chapters', 'options', 'controls'];
+  return hasQuit ? [...ids, 'quit'] : ids;
+}
+
+/** The ESC list's lines: the first's baseline and a lettered line's step, mm (the art director's mock-ups 1 and 2). */
+const LIST_MM = { first: 58, step: 23 } as const;
+
+/** The ESC list (the art director's mock-ups 1-esc-battle.png, 2-esc-map.png): the head typed; each entry a lettered
+ * word down the left margin. RESUME first, and the keys' default. */
+export function escListSlide(p: { where: 'battle' | 'map'; head: Head; hasQuit: boolean }): Slide {
+  const ids = escListIds(p.where, p.hasQuit), items: Item[] = [...headLine(p.head)];
+  ids.forEach((id, k) => items.push(word(id, ESC_WORDS[id]!, 'lettered', SHEET_MM.left, LIST_MM.first + k * LIST_MM.step)));
+  return { items, controls: ids };
+}
+
+/** The options' typed rows (the art director's mock-up 3-options.png): their baselines (mm), and where every row's
+ * value stands (mm: past the longest label, AIM PREDICTION, and two characters), one column for the scale and the
+ * words; the second word's place (nine characters on). */
+const OPTION_MM = { volume: 66, mute: 84, aim: 102, rule: 124, lower: 152, values: SHEET_MM.left + 16 * HANDS.typed.pitchMm, second: 9 * HANDS.typed.pitchMm, scaleMm: 120 } as const;
+
+/** OPTIONS (the owner's list, 2026-12-13, and mock-up 3-options.png): the head typed, OPTIONS lettered; VOLUME's scale,
+ * MUTE's OFF and ON and AIM PREDICTION's ON and OFF typed in rows, the value set underlined; a rule; GRAPHICS and
+ * RESET PROGRESS lettered on a line, BACK under them. */
+export function optionsSlide(p: { head: Head; volumeStep: number; isMuted: boolean; aimPrediction: boolean }): Slide {
+  const M = SHEET_MM, O = OPTION_MM, items: Item[] = [...headLine(p.head), writing('OPTIONS', 'lettered', M.left, M.title)];
+  items.push(writing('VOLUME', 'typed', M.left, O.volume));
+  items.push({ kind: 'scale', id: 'volume', u0: uOfMm(O.values), u1: uOfMm(O.values + O.scaleMm), v: vOfMm(O.volume - HANDS.typed.capMm / 2), min: 0, max: VOLUME_STEPS, step: 1, value: p.volumeStep, figure: `${p.volumeStep}`, marks: Array.from({ length: VOLUME_STEPS + 1 }, (_, k) => k) });
+  items.push(writing('MUTE', 'typed', M.left, O.mute), word('mute-off', 'OFF', 'typed', O.values, O.mute, { chosen: !p.isMuted }), word('mute-on', 'ON', 'typed', O.values + O.second, O.mute, { chosen: p.isMuted }));
+  items.push(writing('AIM PREDICTION', 'typed', M.left, O.aim), word('aim-on', 'ON', 'typed', O.values, O.aim, { chosen: p.aimPrediction }), word('aim-off', 'OFF', 'typed', O.values + O.second, O.aim, { chosen: !p.aimPrediction }));
+  items.push(ruleAt(O.rule));
+  items.push(word('graphics', 'GRAPHICS', 'lettered', M.left, O.lower), word('reset', 'RESET PROGRESS', 'lettered', M.left + 95, O.lower), backWord());
+  return { items, controls: ['volume', 'mute-off', 'mute-on', 'aim-on', 'aim-off', 'graphics', 'reset', 'back'] };
+}
+
+/** The game's keys and mouse as CONTROLS lists them (from the code's own bindings: src/ui/keymap.ts KEYMAP, the
+ * camera's src/ui/camera.ts, the calls' src/ui/orderInput.ts): what is pressed, and what it does. G is gone (the
+ * graphics are on OPTIONS only: the owner, 2026-12-13, "Escape only"). */
+export const CONTROLS: readonly (readonly [string, string])[] = [
+  ['LEFT BUTTON', 'A CARD; PRESS, DRAG, LET GO TO CALL'],
+  ['RIGHT BUTTON', 'DRAG TO TURN AND TILT; DROP A CALL'],
+  ['MIDDLE BUTTON', 'DRAG TO PAN'],
+  ['WHEEL', 'CLOSER, FURTHER'],
+  ['W A S D', 'PAN'],
+  ['1 - 9', 'THE CARDS ON THE SHELF'],
+  ['R', 'THE STORE, WHILE A STAND IS EMPTY'],
+  ['SPACE  P', 'HOLD THE BATTLE'],
+  ['[  ]', 'NORMAL SPEED, FAST'],
+  ['ESC', 'THIS MENU; BACK ONE SHEET'],
+  ['ARROWS  ENTER', 'CHOOSE ON A SHEET'],
+  ['M  -  =', 'MUTE; VOLUME DOWN, UP'],
+  ['ENTER  M  N', 'AFTER A BATTLE: AGAIN, MAP, NEXT'],
+];
+
+/** CONTROLS (mock-up 7-controls.png, its rows the code's): the head typed, CONTROLS lettered; each binding typed on a
+ * line, what is pressed and what it does in two columns; BACK lettered at the foot. */
+export function controlsSlide(head: Head): Slide {
+  const M = SHEET_MM, items: Item[] = [...headLine(head), writing('CONTROLS', 'lettered', M.left, M.title)], col = M.left + 16 * HANDS.typed.pitchMm;
+  CONTROLS.forEach(([keys, does], k) => { const y = 62 + k * M.line; items.push(writing(keys, 'typed', M.left, y), writing(does, 'typed', col, y)); });
+  items.push(backWord());
+  return { items, controls: ['back'] };
+}
+
+/** A confirmation (the owner, 2026-12-13: RESET PROGRESS "Requires confirmation"; mock-ups 5 and 6): the head typed, the
+ * question's title lettered, what it does typed under it, the two choices lettered; the safe one (`no`) is the one
+ * the keys start on. */
+export function confirmSlide(p: { head: Head; title: string; lines: readonly string[]; yes: { id: string; text: string }; no: { id: string; text: string } }): Slide {
+  const M = SHEET_MM, items: Item[] = [...headLine(p.head), writing(p.title, 'lettered', M.left, M.title)];
+  p.lines.forEach((l, k) => items.push(writing(l, 'typed', M.left, 62 + k * M.line)));
+  items.push(word(p.yes.id, p.yes.text, 'lettered', M.left, 112), word(p.no.id, p.no.text, 'lettered', M.left + 100, 112));
+  return { items, controls: [p.yes.id, p.no.id] };
+}
+
+/** The slide change between two sheets (the owner, 2026-12-13: "the old slide slides out, the new one slides in"), in
+ * its beats, s: the old sheet slid out sideways, eased in; bare light; the new one slid in from the other side, eased
+ * out, overshooting a little, its skew settling. Its travel (a share of the slide's width: the sheet wholly out of the
+ * light), the ease-out-back's constant (about 2 % of the travel over), the skew at the start, rad. */
+export const SLIDE_CHANGE = { outS: 0.12, bareS: 0.04, inS: 0.18, travel: 1.05, overshoot: 0.743, skewRad: (0.8 * Math.PI) / 180 } as const;
+
+/** The slide change at `t` s, going `dir` (1 deeper: out to the left, in from the right; -1 back: the other way): which
+ * sheet is on the glass (`old`, `none` or `new`), how far across it lies (a share of the slide's width, + to the right),
+ * its skew (rad), and whether it has landed. */
+export function slideChangeAt(t: number, dir: 1 | -1): { sheet: 'old' | 'none' | 'new'; x: number; skew: number; isDone: boolean } {
+  const C = SLIDE_CHANGE;
+  if (t < C.outS) { const u = Math.max(0, t / C.outS); return { sheet: 'old', x: -dir * C.travel * u * u * u, skew: 0, isDone: false }; }
+  if (t < C.outS + C.bareS) return { sheet: 'none', x: 0, skew: 0, isDone: false };
+  const u = Math.min(1, (t - C.outS - C.bareS) / C.inS), w = u - 1, k = C.overshoot, e = 1 + (k + 1) * w * w * w + k * w * w;
+  return { sheet: 'new', x: dir * C.travel * (1 - e), skew: dir * C.skewRad * (1 - u) * (1 - u), isDone: u >= 1 };
 }
 
 /** The presets' words: their rung and label (the graphics panel's: 0 the full look … 5, L70, L100). */
@@ -280,15 +372,16 @@ interface GraphicsSlideModel { rung: Rung; preset: number; stats: boolean; live:
  * groups), each its left edge (mm on the sheet). */
 const COLUMNS = [['picture', 24], ['light', 109], ['world', 194]] as const;
 
-/** The graphics' slide: the head typed, GRAPHICS lettered with the live numbers typed beside it; the presets and stats
- * typed on a line (the one matching underlined); under them three columns, each its scale and its settings typed, the
- * ones on underlined. */
+/** GRAPHICS (reached from OPTIONS only: the owner, 2026-12-13, "Escape only"; mock-up 4-graphics-worst.png): the head
+ * typed, OPTIONS at its left and the live numbers at its right; GRAPHICS lettered; the presets and stats typed on a
+ * line (the one matching underlined); under them three columns, each its scale and its settings typed, the ones on
+ * underlined; BACK lettered at the foot. */
 export function graphicsSlide(g: GraphicsSlideModel): Slide {
   const M = SHEET_MM, items: Item[] = [], controls: string[] = [], pitch = HANDS.typed.pitchMm;
-  items.push(...headOf('SHEET G'), writing('GRAPHICS', 'lettered', M.left, M.title));
-  // (The live numbers, typed at the right of the title's line: the times, then the picture's size.)
+  // (The live numbers, typed at the head's right: the times, then the picture's size.)
   const live = [...(g.live.gpuMs === null ? [] : [`GPU ${g.live.gpuMs.toFixed(1)}`]), `MS ${g.live.cpuMs.toFixed(1)}`].join('  ');
-  items.push(writing(`${live}  ${g.live.w}×${g.live.h}`, 'typed', M.right, M.title, { align: 'right', isFigure: true }));
+  items.push(writing('OPTIONS', 'typed', M.left, M.head), writing(`${live}  ${g.live.w}×${g.live.h}`, 'typed', M.right, M.head, { align: 'right', isFigure: true }));
+  items.push(writing('GRAPHICS', 'lettered', M.left, M.title));
   const presetY = 62;
   items.push(writing('PRESET', 'typed', M.left, presetY));
   let x = M.left + 9 * pitch;
@@ -317,7 +410,9 @@ export function graphicsSlide(g: GraphicsSlideModel): Slide {
       y += M.line;
     }
   }
-  for (const x of [105, 190]) items.push({ kind: 'rule', u0: uOfMm(x), v0: vOfMm(76), u1: uOfMm(x), v1: vOfMm(190), ink: 'black' });
+  for (const x of [105, 190]) items.push({ kind: 'rule', u0: uOfMm(x), v0: vOfMm(76), u1: uOfMm(x), v1: vOfMm(178), ink: 'black' });
+  items.push(backWord());
+  controls.push('back');
   return { items, controls };
 }
 
@@ -328,13 +423,14 @@ interface MapLine { id: string; name: string; year: number | null; isOpen: boole
 /** A chapter's word's id on the map menu. */
 export const mapWordOf = (id: string): string => `map:${id}`;
 
-/** The map menu's slide (the owner, 2026-12-12: "Map choice will be controlled from a menu on the wall"): the head
- * typed; each chapter in order of play a lettered word to click, its year typed beside it; the map in the case (or the
- * one `chosen`, loading) underlined; a chapter not yet open lettered but struck through, taking no press. The one in
- * the case last in the keys' order (its word closes the menu). */
+/** CHAPTERS, the map menu's slide (the owner, 2026-12-12: "Map choice will be controlled from a menu on the wall"; on
+ * the map's ESC list since 2026-12-13, "Yes, add CHAPTERS"): the head typed; each chapter in order of play a lettered
+ * word to click, its year typed beside it; the map in the case (or the one `chosen`, loading) underlined; a chapter not
+ * yet open lettered but struck through, taking no press; BACK lettered at the foot. The one in the case last in the
+ * keys' order (its word closes the menu). */
 export function mapsSlide(lines: readonly MapLine[], chosen: string | null = null): Slide {
-  const M = SHEET_MM, items: Item[] = [...headOf('SHEET M')], controls: string[] = [];
-  const step = Math.min(26, 130 / Math.max(1, lines.length)), first = 118 - ((lines.length - 1) * step) / 2, x = M.left + 30;
+  const M = SHEET_MM, items: Item[] = [...headOf('CHAPTERS'), backWord()], controls: string[] = ['back'];
+  const step = Math.min(26, 120 / Math.max(1, lines.length)), first = 112 - ((lines.length - 1) * step) / 2, x = M.left + 30;
   lines.forEach((l, k) => {
     const y = first + k * step, isChosen = chosen ? l.id === chosen : l.isHere, name = l.name.toUpperCase();
     if (l.isOpen) { items.push(word(mapWordOf(l.id), name, 'lettered', x, y, { chosen: isChosen })); controls.push(mapWordOf(l.id)); }

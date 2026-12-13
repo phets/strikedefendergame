@@ -16,10 +16,11 @@ import { densityOf, grainAt } from '../../render/marks/feltGrain';
 /** A layer's pixels as the felt reads them: its ink's coverage (0 to 1) at each. */
 type Field = Float32Array;
 
-/** A box blur of `a` (`w` x `h`), `r` px each way, clamped at the edges, twice (soft). */
-function blurred(a: Field, w: number, h: number, r: number): Field {
+/** A box blur of `a` (`w` x `h`), `r` px each way (or only down the columns, `isDownOnly`), clamped at the edges,
+ * twice (soft). */
+function blurred(a: Field, w: number, h: number, r: number, isDownOnly = false): Field {
   let src = a;
-  for (let pass = 0; pass < 2; pass++) for (const across of [true, false]) {
+  for (let pass = 0; pass < 2; pass++) for (const across of isDownOnly ? [false] : [true, false]) {
     const out = new Float32Array(w * h), n = across ? w : h, lines = across ? h : w, at = (line: number, i: number) => (across ? line * w + i : i * w + line);
     for (let line = 0; line < lines; line++) {
       let sum = 0;
@@ -62,20 +63,23 @@ const thinned = (through: number, dens: number): number => Math.max(through, DEN
 type Held = 'alpha' | 'white';
 
 /** The felt laid on canvas `c`'s ink (held as `held`) drawn with a tip `tip` px wide: its density varied as a felt tip
- * lays it; `angle` the way its strokes run (rad) where they are a fill's parallel strokes, else found from the ink. */
-export function feltOn(c: HTMLCanvasElement, held: Held, tip: number, angle?: number): void {
+ * lays it; `angle` the way its strokes run (rad) where they are a fill's parallel strokes, else found from the ink;
+ * `grainX`: where the canvas's left edge lies in a longer stroke painted in pieces (its grain carried on, no seam). */
+export function feltOn(c: HTMLCanvasElement, held: Held, tip: number, angle?: number, grainX = 0): void {
   const w = c.width, h = c.height, g = c.getContext('2d', { willReadFrequently: true })!, img = g.getImageData(0, 0, w, h), d = img.data;
   const cover = new Float32Array(w * h);
   // (Held in white: the ink's coverage where the layer is drawn at all, nothing where it is clear.)
   for (let k = 0; k < w * h; k++) cover[k] = (d[k * 4 + 3]! / 255) * (held === 'alpha' ? 1 : 1 - Math.min(d[k * 4]!, d[k * 4 + 1]!, d[k * 4 + 2]!) / 255);
-  const soft = blurred(cover, w, h, Math.max(1, Math.round(tip * 0.35))), ways = angle === undefined ? waysOf(cover, w, h, Math.max(2, Math.round(tip))) : null;
+  // (Strokes all level (`angle` 0, a rule painted level): the rim is found down the columns only, the blur along them
+  // changing nothing but the ends; half the felt's cost on a sheet's 1700 px rule.)
+  const soft = blurred(cover, w, h, Math.max(1, Math.round(tip * 0.35)), angle === 0), ways = angle === undefined ? waysOf(cover, w, h, Math.max(2, Math.round(tip))) : null;
   // (A texel of the grain about a quarter of the tip: its lanes a felt's fibres, its streaks a few tips long.)
   const texel = Math.max(1, tip / 4), ca = Math.cos(angle ?? 0), sa = Math.sin(angle ?? 0);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const k = y * w + x;
     if (cover[k]! < 0.01) continue;
     const c0 = ways ? Math.cos(ways[k]!) : ca, s0 = ways ? Math.sin(ways[k]!) : sa;
-    const dens = 1 - SLIDE_FELT + SLIDE_FELT * densityOf(grainAt((x * c0 + y * s0) / texel, (y * c0 - x * s0) / texel), Math.min(1, Math.max(0, (cover[k]! - soft[k]!) * 4 - 0.6)));
+    const dens = 1 - SLIDE_FELT + SLIDE_FELT * densityOf(grainAt(((x + grainX) * c0 + y * s0) / texel, (y * c0 - (x + grainX) * s0) / texel), Math.min(1, Math.max(0, (cover[k]! - soft[k]!) * 4 - 0.6)));
     // (In the ink's density, not its share: a dense felt tip stays dark, only less so where it ran thin.)
     // (Held in white: every channel by its brightest one's thinning, so a red stays as red where it runs thin.)
     if (held === 'white') {

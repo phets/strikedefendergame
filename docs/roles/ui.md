@@ -37,6 +37,68 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-13): the ESC menu on the wall, slide changes, projector dust, stroke traces
+
+The owner, 2026-12-13: "We need an options menu always reachable via ESC which pulls down the wall projector screen",
+"the menu is a list", RESET PROGRESS "Requires confirmation", "quit will work in the desktop version", "the old slide
+slides out, the new one slides in"; projector dust "Yes, build it"; stroke traces "Yes, both". The plan settled with him:
+the lead's notes, art-direction/esc-menu/PLAN.md (mock-ups in mockups/, the dust's in ../projector-dust/).
+
+- **The menu** (`src/ui/board/escMenu.ts mountEscMenu`, one controller for the battle and the case room; the board's
+  panel kind stays `pause`, so the smoke's `.pause.open` still finds it): a stack of sheets. Battle list RESUME, RESTART
+  MISSION, EXIT MISSION, OPTIONS, CONTROLS, QUIT GAME; map list RESUME, CHAPTERS, OPTIONS, CONTROLS, QUIT GAME
+  (`boardLayout.ts escListSlide`). OPTIONS (`optionsSlide`): VOLUME scale, MUTE OFF/ON, AIM PREDICTION ON/OFF typed, one
+  value column, the set one underlined; GRAPHICS, RESET PROGRESS, BACK lettered. GRAPHICS is the old G panel's sheet
+  (`graphicsSlide`, head OPTIONS / live numbers, BACK). CONTROLS (`controlsSlide`, `CONTROLS` the code's real bindings).
+  Confirmations (`confirmSlide`): RESET/KEEP, RESTART/STAY, EXIT/STAY, QUIT/STAY (battle only), the safe one the keys'
+  focus. CHAPTERS is the old map menu (`mapsSlide`, now with BACK; `tableOpening.ts chapters`). The pause panel
+  (`mountBoardPause`), the G panel (`mountBoardGraphics`, `graphicsKeys`) and the table's own Escape menu are gone.
+- **Keys** (`boardKeys.ts pauseKeys`, KEYMAP's `pause` row now in the table and the battle; the `graphics` row and G are
+  gone): ESC opens; open, ESC goes back one sheet (on the list rolls the screen up), Space/P roll it up, arrows focus,
+  Enter presses, - = the volume on its scale. A press or Enter only once the sheet has landed (`board.isLive`).
+- **The slide change** (`boardLayout.ts slideChangeAt`, `SLIDE_CHANGE`; `whiteboard.ts change()`): out 0.12 s eased in
+  (cubic), 0.04 s bare, in 0.18 s ease-out-back (k 0.743: 2 % of the travel over), 0.8° skew settling by (1-u)². Deeper:
+  out left, in right; back reverses. The new picture is painted when the light is bare. The shader's `acrossU` moves
+  only the sheet and its ink; the light stays put.
+- **Hover:** `HOVER_PEN.density` 0.84 (was 0.6): about twice the ink, clearly lighter than the chosen line at 1:1.
+- **Projector dust:** on the glass, `boardArt.ts glassDust()` (9 specks and a hair, 0.955–0.985) on a pane of its own
+  over the face (`dustMesh`, multiply-blended, alpha kept), deepened by `DUST_GAIN` 3 because the multiply is before
+  AgX, whose shoulder flattened 4 % to nothing. **Trap:** sampled in the face's own shader, it made the face's
+  pipeline (built in the battle's start-up frames by the board's warm-up) slower to compile, and the start-up's worst
+  frame about 25 ms later; keep the face's shader lean. In the beam, `beamMotes.ts`: 26 instanced quads in the cone from a lens below the view to the pool, CPU-placed
+  each frame the screen is out, ×0.15 over the lit pool, none seen below the wall's foot (they read as dots on the
+  shelf's DYMO). **Trap:** the battle's overlay pass is laid over the world by its alpha; AdditiveBlending's alpha over 1
+  cut the world out under each quad (dark squares). The motes use CustomBlending: colour One+One, alpha Zero+One.
+- **Stroke traces** (`boardArt.ts TRACES`, `?traces=off` for before/after pictures): `ribbonOn` varies each typed
+  letter's optical density (0.8–1) and thins soft patches within it; `feltEdgesOn` lifts a felt stroke's core slightly
+  (screen-blended white, 0.075, 0.45 of the tip), so its edges read darker. No specks, no end blots.
+- **AIM PREDICTION** (`src/ui/aimPrediction.ts`, localStorage `strikedefender.aimPrediction.v1`): off, battleMarks.ts
+  hands the columns' marks no aim (no time strips, no ghosts); the units' bullseyes where they are now stay.
+- **RESET PROGRESS** (`outerLoop.ts resetProgress`): a new game's progress saved (stars, money, unlocks), the settings
+  kept, the page loaded again on the case at once (`tableOpening.ts skipOpeningOnce`, sessionStorage, read once).
+- **QUIT GAME** (`src/game/desktop.ts desktopQuit`): shown only when the desktop wrapper has set `window.__strikeQuit`
+  (called) or `window.__strikeDesktop = true` (then `window.close()`). No wrapper exists yet; the browser build has
+  none, so no QUIT GAME.
+- **The table room's sound:** the page's audio now reaches the table (`InPage.sound` → `TableControls.sound`).
+- **Nothing of the menu's is built or painted during play** (a battle's frame came 27-34 ms while its sheets were
+  painted ahead in idle moments): at the first ESC the list's marks are painted in slices of the frames
+  (`whiteboard.ts warmSoon`, `AHEAD_MS` 2.5, one mark at least; the slide waits for them), then the other sheets', OPTIONS
+  first (a slide change holds on its bare light until its sheet's marks are in). The dust pane, its texture and the
+  motes are hidden in the board's start-up warm-up and built at the first ESC too (its opening: 15-16 ms at worst). The
+  result's marks are painted ahead from 6 s after the board is made (`RESULT_WARM_AFTER_MS`), not in the start-up
+  frames, and the idle-time paint-ahead spends AHEAD_MS at most a callback. A level rule's felt is told its way
+  (`feltOn(..., 0)`: no direction finding, the rim's blur down the columns only), and a long rule is painted in 320 px
+  pieces (`ruledSteps`, grain carried on with `grainX`), each its own step. **Still open:** a 20-30 ms frame about
+  6.5-10 s into a battle in some runs on this branch (main's play stayed 9-13 ms in the same rounds); not traced yet. Every mark painted ahead is a `board-warm` performance measure, every slide painted a `board-paint`;
+  escMenuShots' measure lists them per window. **Measuring start-up:** main's own start runs a 250-380 ms main-thread
+  task (layBattle → frontOnGround → openStreets) that may land in the first 2 s of frames: judge start-up on the
+  median and p95 frame, not its worst.
+- **Shots:** `node tools/escMenuShots.mjs <out> battle|room|traces|measure` (`__board.changeS()` and `slow(0)` freeze
+  a slide change for the strips). whiteboardShots, wallIntroShots and againCheck reach GRAPHICS and CHAPTERS through
+  the menu now.
+- **Not done:** motes are drawn over the overlay (in front of the shelf's area too, faded out there); the wall's real
+  projector in the world is Rendering's. F2 and F4 (dev keys) are left off CONTROLS.
+
 ## Current state (2026-12-13): two sizes on every wall sheet, lettered and typed; underlines, not rings
 
 The owner, 2026-12-13: "Throughout all the menus, briefing, debriefings, upgrade screens that happen on the projection

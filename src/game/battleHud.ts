@@ -1,6 +1,6 @@
 /**
  * The battle's HUD (a video game): the unit shelf with its cards and store (src/ui/shelf/shelf.ts), the next wave's
- * board standing in the world (src/ui/waveSign.ts), the graphics panel and its stats overlay, the pause panel, the
+ * board standing in the world (src/ui/waveSign.ts), the graphics and their stats overlay, the ESC menu, the
  * stopwatch (src/ui/stopwatch.ts) and the feedback's motions (src/ui/feedback.ts): one list of
  * panels (HUD_PANELS, src/ui/panels.ts), mounted once a battle in its order, their every listener on the battle's
  * signal, and brought up to date each frame from the HUD's model. A new panel is one entry.
@@ -27,9 +27,12 @@ import type { HudModel } from './hudModel';
 import { pauseActionsOf } from './pauseMenu';
 import type { Play } from './outerLoop';
 import type { PanelList } from '../ui/panels';
-import { mountBoard, mountBoardGraphics, mountBoardPause } from '../ui/board/boardPanels';
+import { mountBoard } from '../ui/board/boardPanels';
+import { mountEscMenu } from '../ui/board/escMenu';
 import type { Whiteboard } from '../ui/board/whiteboard';
 import type { GraphicsActions } from '../ui/board/boardKeys';
+import { mmssRound } from '../ui/timeText';
+import { desktopQuit } from './desktop';
 
 /** The armoured infantry carriers among the vehicle types (drawn on the wave's board with the infantry's cross). */
 const MECH: readonly string[] = ['btr60', 'btr70', 'btr80', 'bmp1', 'bmp2'];
@@ -51,6 +54,9 @@ interface HudMount extends Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock'
   hasWatch: boolean;
   audio: ReturnType<typeof createAudio>;
   leave: Play['leave'];
+  /** The mission's name (the ESC list's head line), and RESET PROGRESS (src/game/outerLoop.ts resetProgress). */
+  missionName: string;
+  reset(): void;
   cardsOf(): AssetSpec[];
   pickAsset(k: number): void;
   signal: AbortSignal;
@@ -61,8 +67,8 @@ interface HudPanels {
   board: ReturnType<typeof mountWaveSign> | null;
   shelf: ReturnType<typeof mountUnitShelf>;
   stats: ReturnType<typeof mountStatsOverlay>;
-  graphics: void;
-  pause: ReturnType<typeof mountBoardPause>;
+  graphics: GraphicsActions;
+  pause: ReturnType<typeof mountEscMenu>;
   watch: ReturnType<typeof mountStopwatch>;
   motions: ReturnType<typeof mountFeedback>;
 }
@@ -116,12 +122,11 @@ function shelfIn({ battle, table, view, clock, ui, shelfHost, shelfModel, cardsO
   };
 }
 
-/** The graphics panel (G, on the wall's screen: src/ui/board/boardPanels.ts) over the stats overlay `stats` it turns on:
- * the player's settings put into the picture at once and kept in this browser. */
+/** The graphics (GRAPHICS on the ESC menu's OPTIONS, src/ui/board/escMenu.ts) over the stats overlay `stats` they turn
+ * on: the player's settings put into the picture at once and kept in this browser. */
 function graphicsIn(m: HudMount, stats: ReturnType<typeof mountStatsOverlay>) {
-  const { view, clock, gpu, signal } = m;
+  const { view, gpu } = m;
   const kept = loadGraphics(), canvas = gpu.canvas;
-  let pausedBefore = false;
   const keep = () => saveGraphics({ rung: view.graphics?.get() ?? kept.rung, stats: stats.isShown });
   const actions: GraphicsActions = {
     get: () => view.graphics?.get() ?? kept.rung,
@@ -130,18 +135,14 @@ function graphicsIn(m: HudMount, stats: ReturnType<typeof mountStatsOverlay>) {
     stats: () => stats.isShown,
     setStats: on => { stats.show(on); keep(); },
     live: () => { const f = view.graphics?.frameStats(); return { gpuMs: f?.gpuMs ?? null, cpuMs: f?.cpuMs ?? 0, w: canvas.width, h: canvas.height }; },
-    hold: () => { pausedBefore = clock.isPaused; clock.isPaused = true; },
-    release: () => { clock.isPaused = pausedBefore; },
   };
-  const board = boardOf(m);
-  if (board) mountBoardGraphics(actions, board, () => board.kind === 'pause', signal);
-  return { value: undefined };
+  return { value: actions };
 }
 
 /** How far the world's camera tilts up toward the horizon as the camera rises to the wall's screen, rad. */
 const CAMERA_RISE = 0.45;
 
-/** The wall's screen of the battle mounted with `m` (the result, pause and graphics panels as slides projected on it,
+/** The wall's screen of the battle mounted with `m` (the result and the ESC menu's sheets as slides projected on it,
  * src/ui/board), made at its first asking; null where the view has no overlay. */
 const boards = new WeakMap<AbortSignal, Whiteboard>();
 function boardOf({ view, signal, status }: Pick<HudMount, 'view' | 'signal' | 'status'>): Whiteboard | null {
@@ -161,21 +162,26 @@ function motionsIn({ root }: HudMount) {
 }
 
 /** The battle's HUD, panel by panel, in the order they are mounted (and take their keys) and brought up to date; the
- * view's overlay holds the watch, then the shelf. The graphics panel is set up before the pause
- * panel, so its Escape closes the graphics panel only; both after the orders (src/game/app.ts), as both take Escape in
- * the capture phase and a drag's Escape must cancel the drag first. */
+ * view's overlay holds the watch, then the shelf. The graphics' actions are made before the ESC menu that shows them;
+ * the menu after the orders (src/game/app.ts), as it takes Escape in the capture phase and a drag's Escape must cancel
+ * the drag first. */
 export const HUD_PANELS: PanelList<HudMount, HudPanels, HudModel> = [
   { id: 'board', mount: boardIn },
   { id: 'shelf', overlay: 1, mount: shelfIn },
   { id: 'stats', mount: ({ root }) => { const stats = mountStatsOverlay(root); stats.show(loadGraphics().stats); return { value: stats }; } },
   { id: 'graphics', mount: (m, { stats }) => graphicsIn(m, stats!) },
-  // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
-  // (A slide on the wall's screen, src/ui/board; the screen and the camera's rise moved each frame here.)
+  // The ESC menu (its list, OPTIONS with the sound, the aim and the graphics, CONTROLS): opened by Escape or the clock's
+  // menu pusher, never by a plain pause. (Slides on the wall's screen, src/ui/board; the screen and the camera's rise
+  // moved each frame here.)
   {
-    id: 'pause', mount: m => {
-      const { audio, clock, leave, signal, camera } = m, board = boardOf(m), actions = pauseActionsOf(audio, clock, leave);
+    id: 'pause', mount: (m, { graphics }) => {
+      const { audio, clock, leave, signal, camera, battle } = m, board = boardOf(m), actions = pauseActionsOf(audio, clock, leave);
       if (board) {
-        const panel = mountBoardPause(actions, board, signal);
+        const panel = mountEscMenu({
+          where: 'battle', head: () => ({ left: `POINT ALPHA - ${m.missionName.toUpperCase()}`.replace(/ - $/, ''), right: `HELD ${mmssRound(battle.time)}` }),
+          sound: actions, hold: actions.hold, resume: actions.resume, canOpen: () => board.kind === null || board.kind === 'pause',
+          restart: actions.again, exit: actions.chapter, graphics: graphics!, reset: m.reset, quit: desktopQuit(),
+        }, board, signal);
         // (The camera rising to the wall's screen: the world's camera tilted up toward the horizon as far as the board
         // has risen, and given its own tilt back exactly as it comes down; the battle held meanwhile, as today.)
         let tiltFrom: number | null = null;
