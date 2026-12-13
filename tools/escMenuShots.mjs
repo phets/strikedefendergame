@@ -120,7 +120,9 @@ async function framesOver(page, ms) {
       requestAnimationFrame(step);
     });
     const stat = a => { const s = [...a].sort((p, q) => p - q); return s.length ? { mean: +(s.reduce((p, q) => p + q, 0) / s.length).toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2), worst: +s[s.length - 1].toFixed(2), n: s.length } : null; };
-    return { frame: stat(gaps.slice(2)), gpu: stat(gpu) };
+    // (The wall's marks painted ahead in the window, the longest first: src/ui/board/boardArt.ts warmSteps.)
+    const warm = performance.getEntriesByName('board-warm').filter(e => e.startTime >= until - span && e.startTime <= until).map(e => [+e.duration.toFixed(1), e.detail]).sort((p, q) => q[0] - p[0]).slice(0, 4);
+    return { frame: stat(gaps.slice(2)), gpu: stat(gpu), warm };
   }, ms);
 }
 
@@ -210,7 +212,7 @@ try {
     await live(page);
     await press(page, 'options'); await press(page, 'graphics');
     report.measures.graphicsUp = await framesOver(page, 4000);
-    console.log('escMenuShots: measures', JSON.stringify(Object.fromEntries(Object.entries(report.measures).map(([k, v]) => [k, { ...v.frame, gpuMean: v.gpu?.mean ?? null }]))));
+    console.log('escMenuShots: measures', JSON.stringify(Object.fromEntries(Object.entries(report.measures).map(([k, v]) => [k, { ...v.frame, gpuMean: v.gpu?.mean ?? null, warm: v.warm }]))));
     await page.close();
   }
 } catch (e) { console.error(`escMenuShots: ${e?.stack ?? e}`); code = 1; }
