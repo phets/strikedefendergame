@@ -57,6 +57,9 @@ type Pt = Xyz & { t: number; g?: number };
 /** A layer of instanced quads with a colour and alpha each (blended normally, or added for glows). */
 function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) {
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: !glow, side: THREE.DoubleSide, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
+  // (Added light is the same in any order: a glow's two-sided quads drawn in one pass, not three's two (back faces, then
+  // front), one draw a frame saved. Blended normally, the order of a ribbon's faces shows: kept in two.)
+  material.forceSinglePass = glow;
   const t = attribute<'vec4'>('aTint', 'vec4'), d = uv().sub(0.5).mul(2);
   // Soft across a streak; soft round a glow.
   const soft = streak ? float(1).sub(smoothstep(0.3, 1, d.x.abs())) : float(1).sub(smoothstep(0, 1, d.length())).pow(1.5);

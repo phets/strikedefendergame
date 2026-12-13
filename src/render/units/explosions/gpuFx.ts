@@ -48,6 +48,10 @@ export interface ParticleSpec {
   thins?: boolean;
   /** false: not faded where it meets the scene behind it (softAgainstScene; on by default). */
   soft?: boolean;
+  /** Its particles are streaks (its vertex gives a `tail`): they may face either way on the screen, so the layer is
+   * drawn in three's two passes (back faces, then front). Without, every particle is a quad turned to the camera, all
+   * wound the same way, and drawn in one pass, the same pixels in the same order (singlePass). */
+  streaks?: boolean;
 }
 
 /** The most effects a layer draws at once. */
@@ -137,6 +141,7 @@ function vertexOf(spec: ParticleSpec, vQ: N<'vec2'>, vLife: N, vData: N<'vec4'>,
     const seed = b.x, scale = b.y, busy = b.z, age = fxTime.sub(a.w);
     const random = (k: number) => fract(sin(id.mul(12.9898).add(seed.mul(78.233)).add(k * 37.719)).mul(43758.5453));
     const p = spec.vertex({ pid: id, seed, scale, age, origin: a.xyz, random, time: fxTime, busy, wet: b.w });
+    if (!!p.tail !== !!spec.streaks) throw new Error(`gpuFx: a layer's streaks flag (${!!spec.streaks}) must say whether its vertex gives a tail (${!!p.tail})`);
     vWet.assign(b.w);
     let alive = p.life.greaterThanEqual(0).and(p.life.lessThan(1)).and(age.greaterThanEqual(0));
     if (spec.thins) alive = alive.and(id.lessThan(fxShare.mul(spec.count)));
@@ -165,6 +170,12 @@ function vertexOf(spec: ParticleSpec, vQ: N<'vec2'>, vLife: N, vData: N<'vec4'>,
   })();
 }
 
+/** Whether `spec`'s layer is drawn in one pass (forceSinglePass), not three's two for a transparent two-sided material:
+ * its particles quads turned to the camera (no streaks), every one wound the same way (a turn, a positive size and
+ * aspect), so one of the two passes drew nothing, and the other the same pixels in the same order. One draw a frame
+ * saved a layer (the main thread's per-draw work, 2026-12-13). */
+export const isSinglePass = (spec: ParticleSpec): boolean => !spec.streaks;
+
 /** A layer of particles from `spec`, added to `scene`. `place(effects, time)` puts the effects of this frame. */
 export function createParticleLayer(scene: THREE.Scene, spec: ParticleSpec) {
   const geometry = quadGeometry(spec.count);
@@ -185,6 +196,7 @@ export function createParticleLayer(scene: THREE.Scene, spec: ParticleSpec) {
   material.colorNode = soft(shade.rgb);
   material.opacityNode = soft(shade.a);
   glowOf.set(material, vec4(soft(shade.glow ?? vec3(0)), soft(shade.a)));
+  material.forceSinglePass = isSinglePass(spec);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = spec.order ?? 8;

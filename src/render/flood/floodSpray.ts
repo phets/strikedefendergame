@@ -56,6 +56,7 @@ const mist = (tex: THREE.Texture, count = 16): ParticleSpec => {
 
 /** The gap's spray: droplets flung downstream off the crest, falling, looping every 2.4 s. */
 const spray = (count = 140): ParticleSpec => ({
+  streaks: true,
   count, lifeS: POUR.full + POUR.thin + 60, order: 10, minPx: 2, thins: true,
   vertex: ({ origin, age, random, busy }) => {
     const PERIOD = 2.4, life = age.div(PERIOD).add(random(0)).fract(), t = life.mul(PERIOD), k = strength(age);
