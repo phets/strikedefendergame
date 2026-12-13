@@ -57,7 +57,9 @@ export function createWorldLayer(deps: WorldDeps) {
   let due = true;
   let woodsAt = -Infinity, woodsStale = true, woodsFinal: 'no' | 'due' | 'done' = 'no';
   const lastSeen = new Float64Array(32).fill(NaN);
-  let worldOn: TableWorld | null = null, warmStop: AbortController | null = null;
+  let worldOn: TableWorld | null = null, warmStop: AbortController | null = null, laterStop: AbortController | null = null;
+  /** The worlds whose later parts were warmed behind the table (TableWorld.warmLater): once each. */
+  const laterWarmed = new WeakSet<TableWorld>();
   const warmed = new WeakSet<TableWorld>();
   let canvasWarm = false;
   const lateBuilds: Promise<unknown>[] = [];
@@ -193,11 +195,17 @@ export function createWorldLayer(deps: WorldDeps) {
     // (lookView.ts warmMore); the owner's "warm everything at start" (2026-12-09) has the start's rung warmed behind the
     // splash and the others at each mission's own loading moment.)
     // TODO(splash): warm the mission's other likely rungs at its loading moment: `world.warmMore(signal)`, whole.
+    // (What the battle builds later than the world, its staged collapses, built behind the table now, in the background.)
+    if (world.warmLater && !laterWarmed.has(world) && !laterStop) {
+      const stop = laterStop = new AbortController();
+      void world.warmLater(stop.signal).then(() => { laterWarmed.add(world); }, () => undefined).finally(() => { if (laterStop === stop) laterStop = null; });
+    }
   };
   /** The world handed back (the battle's own again), the relief as it was. */
   const hide = () => {
     // (On the table already while its shaders were built, not yet laid in: handed back all the same.)
     warmStop?.abort();
+    laterStop?.abort();
     worldOn?.setOnTable(false);
     worldOn = null; asking = null; woodsFinal = 'no';
     const worldPass = deps.chain().worldPass;

@@ -44,7 +44,8 @@ export interface HouseCollapses { group: THREE.Group; /** Each frame: the snapsh
   /** A staged house's roof hole (the area's frame, m; z its height, three's y), where its smoke rises, or null. */ openingOf(index: number): { x: number; y: number; z: number } | null; readonly dust: LoosePuff[]; count(): number; /** Settled once the bakes are loaded and the warm-up stands (or they failed): the scene's build waits
  * for it, so the view's warm-up behind the table builds them with the world. */ ready: Promise<void>;
   /** Settled once the ready clones made in idle time from the first sync on (fillPool) are all made (at once with
-   * `?collapseOff=pool`): what a check waits on, not the wall clock. */ pooled: Promise<void> }
+   * `?collapseOff=pool`): what a check waits on, not the wall clock. */ pooled: Promise<void>;
+  /** The staged bakes' ways for the view's warm-up behind the table (a hidden group), or null. */ warmParts(): Promise<THREE.Object3D | null> }
 
 /** The look on the houses' trim sheet `t`: the house's faces drawn from it as the chimneys are (the bake's uvs are the
  * sheet's), the cut faces, timbers and rubble a broken brick and plaster. */
@@ -156,7 +157,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
   let staged: StagedBakes | null = null;
   // (Once loaded, their warm-up too: each staged bake stood far under the ground one a frame, after the collapses'.)
   let stagedWarm: THREE.Group | null = null, stagedNext = 0;
-  void ready.then(() => (bakes && !OFF.has('staged') ? loadStaged(dir) : null)).then(b => {
+  const stagedLoaded = ready.then(() => (bakes && !OFF.has('staged') ? loadStaged(dir) : null)).then(b => {
     staged = b;
     if (!b || OFF.has('warm')) return;
     stagedWarm = new THREE.Group();
@@ -224,6 +225,22 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
   const fires: FirePoint[] = [], spot = new THREE.Vector3();
   return {
     group, dust, ready, pooled, fires, count: () => downs.size,
+    /** The staged bakes' four ways (plain, mirrored, settled, settled and mirrored), one bake each, in a group never
+     * shown in play: shown only by the view's warm-up behind the table (lookView.ts warmLater), so the GPU's compiler
+     * builds their pipelines while the table stands. Unwarmed, the battle's staged warm-up had them built some 2.5 s
+     * in: eight pipelines, 2.2 s of the compiler's threads, and the page's frames of 140 to 180 ms meanwhile (the
+     * RTX 3070 laptop, 2026-12-13). Null where they never load. */
+    async warmParts() {
+      await stagedLoaded;
+      if (!staged || !bakes || OFF.has('warm')) return null;
+      const parts = new THREE.Group();
+      parts.name = 'staged pipelines';
+      parts.position.y = -WARM.under;
+      for (let n = 0; n < 4; n++) warmStaged(parts, staged, bakes, look, n);
+      parts.visible = false;
+      group.add(parts);
+      return parts;
+    },
     openingOf(index) {
       const p = downs.get(index)?.pieces.find(q => q.fires?.length);
       const hole = p?.fires?.find(o => o.name === 'fire_2') ?? p?.fires?.[0];
