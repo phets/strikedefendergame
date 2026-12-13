@@ -11,6 +11,7 @@ import { rubbleGround } from './rubbleGround';
 import { collapseHeap } from './collapseHeap';
 import type { HeapPool } from './heapPool';
 import { settledMesh } from './settle';
+import { steadyShadowKeys } from '../core/steadyCasters';
 import { prepare, prepareFrom, type Bakes } from './collapseBakes';
 import type { StagedBakes } from './stagedFalls';
 import type { CollapseLook, Down } from './collapseShared';
@@ -31,6 +32,7 @@ function warmPiece(down: Down, bakes: Bakes, look: CollapseLook, k: number, j: n
   // (In the painted look a fallen house takes, so its pipeline is the one built.)
   const own = look.paint?.dataFor(bakes[name].bands, null, new THREE.Vector3(0, z, 0), 40), shared = look.paint?.material;
   if (own && shared) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'house') { m.material = shared; m.userData.paint = own; } });
+  steadyShadowKeys(ready.root);
   holder.traverse(q => { q.frustumCulled = false; });
   down.pieces.push({ clip: ready.clip, duration: ready.duration, x: k * 40, y: -j * 40, z, r: 10, delay: 0, shown: -1 });
   down.group.add(holder);
@@ -96,6 +98,8 @@ export function warmStaged(into: THREE.Group, staged: StagedBakes, bakes: Bakes,
   holder.position.set((piece % 4) * 40, 0, Math.floor(piece / 4) * 40 + way * 400);
   if (way % 2) holder.scale.x = -1;
   holder.traverse(q => { q.frustumCulled = false; });
+  // (The painted material too, with the casters' test: the pipeline a staged fall's shadow takes.)
+  steadyShadowKeys(holder);
   into.add(holder);
   return true;
 }

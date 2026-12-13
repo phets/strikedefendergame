@@ -10,6 +10,7 @@
 
 import * as THREE from 'three/webgpu';
 import { holdStill } from '../core/stillMatrices';
+import { steadyShadowKeys } from '../core/steadyCasters';
 import { OFF } from './collapseShared';
 import { touchSkeleton } from './boneClip';
 
@@ -64,6 +65,7 @@ export function settledMesh(m: THREE.SkinnedMesh): THREE.Mesh {
   mesh.castShadow = m.castShadow;
   mesh.receiveShadow = m.receiveShadow;
   mesh.name = m.name;
+  steadyShadowKeys(mesh);
   return mesh;
 }
 

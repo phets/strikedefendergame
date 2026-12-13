@@ -27,6 +27,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { steadyShadowKeys } from '../core/steadyCasters';
 import { color, cos, float, fract, mix, positionLocal, sin, step, time, uv, vec3 } from 'three/tsl';
 import type { Road } from '../../area/area';
 import type { PositionPose, UnitPose, Xyz } from '../view';
@@ -301,6 +302,8 @@ export function createCommandPost(scene: THREE.Scene, surfaceAt: HeightFn, roads
       fire.push(f);
     }
   };
+  // (Its casters given the shadows' test now, not by the view's sweep in play: src/render/core/steadyCasters.ts.)
+  steadyShadowKeys(group);
 
   return {
     /** The roadblocks' tracer this frame (flightFx.ts draws them as the guns' fire). */
