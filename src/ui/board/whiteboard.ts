@@ -115,8 +115,9 @@ export interface Whiteboard {
   readonly isLive: boolean;
   /** The marks of `slides` painted ahead now, in slices of the frames (AHEAD_MS each, the board's tick): a slide waits
    * to be painted, and a slide change on its bare light, until they are in (the ESC menu's first opening, the result's
-   * while the board rises). Never during play: a mark painted in play's idle moments made a frame of 20-30 ms. */
-  warmSoon(slides: readonly Slide[]): void;
+   * while the board rises). Never during play: a mark painted in play's idle moments made a frame of 20-30 ms.
+   * `isOnRise` (the result's): from AHEAD_FROM_SHOWN of the board's rise, one mark a frame while it rises. */
+  warmSoon(slides: readonly Slide[], isOnRise?: boolean): void;
   /** Whether marks are still waiting to be painted ahead (warmSoon). */
   readonly isWarming: boolean;
   /** The pictures' slow motion: the board's and the slide's motion at `pace` of their speed (1: as played). */
@@ -313,6 +314,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   };
   /** The marks waiting to be painted ahead in the frames' slices (warmSoon). */
   const ahead: (() => void)[] = [];
+  /** Whether the marks waiting are paced to the board's rise (warmSoon's `isOnRise`), until they are all in. */
+  let isAheadOnRise = false;
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(), ndc = new THREE.Vector2(), hit = new THREE.Vector3(), normal = new THREE.Vector3(), point = new THREE.Vector3();
   /** The slide point (u, v) under the page point (x, y) CSS px, on the board's plane (beyond its edge too: a drag). */
   const at = (x: number, y: number): [number, number] | null => {
@@ -408,7 +411,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     get lift() { return inOut(st.shown); },
     boxOf,
     slow(pace) { st.pace = pace; },
-    warmSoon(slides) { ahead.push(...warmSteps(slides)); },
+    warmSoon(slides, isOnRise = false) { ahead.push(...warmSteps(slides)); isAheadOnRise ||= isOnRise; },
     get isWarming() { return ahead.length > 0; },
     pageOf(u, v) {
       group.updateMatrixWorld();
@@ -448,9 +451,10 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       const now = performance.now(), dt = Math.min(0.1, (now - st.last) / 1000) * st.pace;
       st.last = now;
       // (The marks painted ahead in this frame's slice: one whole mark at least, none past AHEAD_MS; while the board
-      // rises, one mark a frame from AHEAD_FROM_SHOWN.)
-      const isRising = !st.drive && st.toShown > 0 && st.shown < 1;
+      // rises with the result's, one mark a frame from AHEAD_FROM_SHOWN.)
+      const isRising = isAheadOnRise && !st.drive && st.toShown > 0 && st.shown < 1;
       if (ahead.length && isFaceReady() && !(isRising && st.shown < AHEAD_FROM_SHOWN)) { const from = performance.now(); do ahead.shift()!(); while (!isRising && ahead.length && performance.now() - from < AHEAD_MS); }
+      if (!ahead.length) isAheadOnRise = false;
       // The board's motion: in, then the slide pushed; the slide pulled off, then out (or the next one painted, pushed).
       // (A picture painted already waits for no face: the opening's FEZ GAMES is one, up before the face is in. A slide
       // waits for its marks painted ahead: laid cold, a sheet's marks took one frame 20-30 ms.)

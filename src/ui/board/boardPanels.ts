@@ -56,10 +56,10 @@ export function showResultBoard(r: ResultModel, again: () => void, next: (() => 
   };
   const rows = Math.min(3, model.stars.length);
   resultPress = id => { if (id === 'again') again(); else if (id === 'next') next?.(); else if (id === 'map') chapter(); };
-  // (Its marks painted now, the whole reveal's, in slices of the frames while the board rises and the camera with it
-  // (AHEAD_MS each, whiteboard.ts): the slide waits for them. Painted ahead in play's idle moments, a mark made a
+  // (Its marks painted now, the whole reveal's, one a frame while the board rises and the camera with it (whiteboard.ts
+  // AHEAD_FROM_SHOWN): the slide waits for them. Painted ahead in play's idle moments, a mark made a
   // battle's frame 20-30 ms.)
-  board.warmSoon([resultSlide(model, { rows, pay: model.pay })]);
+  board.warmSoon([resultSlide(model, { rows, pay: model.pay })], true);
   board.show('result', resultSlide(model, { rows: 0, pay: 0 }), { press: id => resultPress?.(id), drag: () => {}, release: () => {} });
   // (The reveal: redrawn a step at a time from when the slide lies on the screen; a row's or a figure's change only.)
   clearInterval(revealTimer);
