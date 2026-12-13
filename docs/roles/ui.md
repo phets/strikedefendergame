@@ -64,6 +64,37 @@ The lead's follow-up to the ESC menu: after it, most battles dropped one frame o
   window). Now it sets `window.__frameLog` (lookView.ts frameLog) before the start and takes every frame drawn in the
   first 2 s of battle time, failing too if none was logged. The true value: 18-21 ms on main and the branch.
 
+## Current state (2026-12-13): every projected text in the sheets' two faces
+
+The owner, 2026-12-13: "Keep all text on proctor slides in one of the two accepted fonts" (Leroy Lettering, lettered;
+Special Elite, typed: the wall sheets' two, boardLayout.ts HANDS). The lead's notes:
+art-direction/briefing-upgrades/fonts/ (before/after shots).
+
+- **The mission slide** (`missionSlide.ts`): the names and the circled numbers lettered in Leroy Lettering (was the
+  marker face `HAND`, Ink Free), each character at the template's spacing (`LETTERED`: track and word space of a capital,
+  as on the A4 sheet), gone round so its stems are the borders' one pen (`line` = tip × 1.2); the circle, the stars and
+  a locked mission's cross are that pen too. **One size for every name** (`onePen`: the largest pen, 4 % steps down to
+  half, at which every area's writing fits, one line before two; the grown chapters: the smallest of their pens). The
+  name starts `NAME_AT` 1.0 pen right of the number's middle (at 0.82 the circle touched the B). tableScene.ts awaits
+  `slideFaceIn` before the paint (else a fallback face is kept in the slide, which is kept for the page).
+- **The battle's figures** (`inkWriting.ts writeOn`: a warning's and a pass's loss, a ghost's count, an edge arrow's
+  count): typed in Special Elite lying on the ground (was hand-drawn felt strokes). The marks' atlas's third face is
+  now `typed` (Special Elite; was Kit Mono `mono`, used only by `plateMark` and the dev sample); `ground.text`
+  (markLayer.ts `groundText`) lays glyph cells on the ground, each box held square to the screen's right at the spot
+  and turned there: the turn rides in the shape's glow texel (t2.w, a fill has no glow) and markNode.ts turns the pixel
+  back; binning takes the box's circle. Figures typed `BOLD_PX` 0.75 px bolder (the face's stems read pale as thrown light).
+  A black (film) figure cuts its film as one rounded strip round its cells (the glyph's distance field reaches only 8
+  atlas px, so the cut follows the cells, not the letters): a typed strip of acetate.
+- **The loss's plate** past the marks' ground (`plateMark`, on the screen): typed (the atlas's `typed`).
+- **Left, and why:** the wave board's figures (waveFace.ts `digits` on the sign's plate: a printed 3D object, not
+  projection); the stencil face in the atlas (the dev sample's "HOG 2" and "!" only, `?marksSample`); threat.ts
+  `labelMark` (the SVG overlay's group count, drawn only where the view has no world marks: not in play); the attack
+  aircraft's window's round counter (aircraftWindow.ts, a picture-in-picture pane, a trial); the shelf's DYMO, the
+  money and stars strips, the stopwatch's dial (physical lettering); the DOM look pages (outerScreens.ts).
+- **Shots:** `node tools/missionBordersShots.mjs <out>`; the figures: `SAMPLE=figures node tools/plateShots.mjs <out>
+  rung=4 geisa-south sample` (`?marksSample=figures`, marksSample.ts: the figures as play lays them in a row; the sample
+  is now drawn on a front mission too, whose position is unmarked).
+
 ## Current state (2026-12-13): the ESC menu on the wall, slide changes, projector dust, stroke traces
 
 The owner, 2026-12-13: "We need an options menu always reachable via ESC which pulls down the wall projector screen",

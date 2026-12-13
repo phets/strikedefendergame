@@ -66,14 +66,42 @@ function roomAt(depth: number, across: number): number {
   return least;
 }
 
-/** How far point `p` is from the nearest of the routes' roads, m. */
-function roadGap(routes: readonly Route[], p: XY): number {
-  let best = Infinity;
-  for (const r of routes) for (let i = 1; i < r.pts.length; i++) {
-    const a = r.pts[i - 1]!, b = r.pts[i]!, dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-    best = Math.min(best, Math.hypot(a[0] + dx * t - p.x, a[1] + dy * t - p.y));
+/** How far point `p` is from the segment `a`→`b`, m. */
+function segmentGap(a: readonly number[], b: readonly number[], p: XY): number {
+  const dx = b[0]! - a[0]!, dy = b[1]! - a[1]!, t = Math.max(0, Math.min(1, ((p.x - a[0]!) * dx + (p.y - a[1]!) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(a[0]! + dx * t - p.x, a[1]! + dy * t - p.y);
+}
+
+/** A route's segments in runs of RUN, each run's box (x0, y0, x1, y1, m) round its points: `from` its first segment's
+ * index in the route's points. */
+interface Run { from: number; x0: number; y0: number; x1: number; y1: number }
+const RUN = 16;
+/** The runs of each route's points made once (the points are kept, never changed, while a battle lasts). */
+const runsByPts = new WeakMap<readonly (readonly number[])[], Run[]>();
+function runsOf(pts: readonly (readonly number[])[]): Run[] {
+  let runs = runsByPts.get(pts);
+  if (runs) return runs;
+  runs = [];
+  for (let from = 1; from < pts.length; from += RUN) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = from - 1; i < Math.min(pts.length, from + RUN); i++) { const q = pts[i]!; x0 = Math.min(x0, q[0]!); y0 = Math.min(y0, q[1]!); x1 = Math.max(x1, q[0]!); y1 = Math.max(y1, q[1]!); }
+    runs.push({ from, x0, y0, x1, y1 });
   }
-  return best;
+  runsByPts.set(pts, runs);
+  return runs;
+}
+
+/** Whether point `p` is nearer than `room` m to any of the routes' roads: the very answer of measuring every segment
+ * (the least gap under `room`), each segment measured the same way; a run whose box is more than `room` (and a metre,
+ * against the last bit of rounding) away holds no nearer segment, and is not measured (a front's crews ask it for
+ * every place they weigh: it was most of a battle's making, 2026-12-13). */
+export function isNearRoad(routes: readonly Route[], p: XY, room: number): boolean {
+  const reach = room + 1;
+  for (const r of routes) for (const run of runsOf(r.pts)) {
+    if (p.x < run.x0 - reach || p.x > run.x1 + reach || p.y < run.y0 - reach || p.y > run.y1 + reach) continue;
+    for (let i = run.from; i < Math.min(r.pts.length, run.from + RUN); i++) if (segmentGap(r.pts[i - 1]!, r.pts[i]!, p) < room) return true;
+  }
+  return false;
 }
 
 /** The place (depth, across) put into FOUND where its `score` ranks it (the best three are kept). */
@@ -111,7 +139,7 @@ function weighSpots(on: SpotGround, ask: Ask, apart: number): void {
     const score = g.worth[cellAt(g, depth, across)]! + r.taste * taste + (r.spread * Math.min(room, 2 * r.apart)) / (2 * r.apart) - (r.pull * Math.abs(across - ask.lane)) / r.shift - (r.far * Math.hypot(depth - fromDepth, across - fromAcross)) / 100;
     if (FOUND.n === 3 && score <= FOUND.score[2]!) continue;
     const p = pointOf(f, depth, across);
-    if ((on.routes.length && roadGap(on.routes, p) < on.room) || (ask.bank && g.rivers && bankOf(g.rivers, p.x, p.y) !== ask.bank)) continue;
+    if ((on.routes.length && isNearRoad(on.routes, p, on.room)) || (ask.bank && g.rivers && bankOf(g.rivers, p.x, p.y) !== ask.bank)) continue;
     keepFound(depth, across, score);
   }
 }

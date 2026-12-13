@@ -422,8 +422,10 @@ function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE
   // A glyph: its box a to b (px), its cell from c to t2.xy in the atlas; the distance read there (atlas px turned to
   // the screen's), plus how far outside the box the pixel is.
   If(kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), () => {
-    const size = b.sub(a).max(1e-3), uv = mix(c, vec2(t2.x, t2.y), clamp(q.sub(a).div(size), 0, 1));
-    const outside = length(max(a.sub(q), q.sub(b)).max(0));
+    // (Turned back by its turn round its box's middle, t2.w: a ground glyph's, markLayer.ts groundText; 0 on the screen.)
+    const mid = a.add(b).mul(0.5), d = q.sub(mid), cs = t2.w.cos(), sn = t2.w.sin(), ql = mid.add(vec2(d.x.mul(cs).add(d.y.mul(sn)), d.y.mul(cs).sub(d.x.mul(sn))));
+    const size = b.sub(a).max(1e-3), uv = mix(c, vec2(t2.x, t2.y), clamp(ql.sub(a).div(size), 0, 1));
+    const outside = length(max(a.sub(ql), ql.sub(b)).max(0));
     dist.assign(float(0.5).sub(atlas.sample(uv).level(float(0)).x).mul(2 * RADIUS).mul(size.x.div(CELL)).add(outside));
   });
   // A dome (a canopy): its rim's middle a, its half width and height b (px); the half ellipse over the rim.

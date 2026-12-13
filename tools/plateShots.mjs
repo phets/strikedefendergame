@@ -10,7 +10,8 @@
  *   the road bends under the column (GATE's first column, 25 s in) the two along it miss it, and only the crossing lights.
  * - `sample`: the mission's battle opened and paused, the marks' sample of the plate (src/ui/marksSample.ts,
  *   ?marksSample=plate: a row for each kind of bullseye, in hand, a front hit, a side hit, a pass along a line) laid
- *   round the position, shot from the battle's distance and close (plate-battle.png, plate-close.png).
+ *   round the position, shot from the battle's distance and close (plate-battle.png, plate-close.png); `SAMPLE=figures`
+ *   the battle's typed figures instead (figures-battle.png, figures-close.png).
  *
  * The sibling of tools/pickShots.mjs, which pictures the bullseyes of the weapons that pick a unit.
  *
@@ -22,6 +23,8 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
 
+/** The sample shot (`SAMPLE`, default the plate's: ?marksSample=<it>, src/ui/marksSample.ts; `figures` the typed figures). */
+const SAMPLE = process.env.SAMPLE ?? 'plate';
 const out = process.argv[2], query = process.argv[3] ?? 'rung=4', mission = process.argv[4] ?? 'geisa-hold', isSample = process.argv[5] === 'sample';
 if (!out) throw new Error('plateShots: node tools/plateShots.mjs <out folder> [query] [mission]');
 mkdirSync(out, { recursive: true });
@@ -33,14 +36,14 @@ try {
   const page = await browser.newPage({ viewport: { width: VW, height: VH } });
   page.on('pageerror', e => { console.error(`plateShots: page error: ${e}`); code = 1; });
   await seedSave(page, wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town']));
-  await page.goto(`${origin}look/game.html?${isSample ? 'marksSample=plate&' : ''}mission=${mission}&${query}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?${isSample ? `marksSample=${SAMPLE}&` : ''}mission=${mission}&${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 240000 });
   const pause = async on => { if ((await page.evaluate(() => window.__strike.isPaused())) !== on) await page.keyboard.press('Space'); };
   const shot = async name => { await page.waitForTimeout(700); await page.screenshot({ path: join(out, `${name}.png`) }); console.log(`plateShots: ${name} ${JSON.stringify(await page.evaluate(() => window.__strike.markKinds()))}`); };
   await page.mouse.move(VW - 30, VH - 30);
   if (isSample) {
     await pause(true);
-    for (const [name, dist] of [['plate-battle', 600], ['plate-close', 260]]) { await page.evaluate(d => window.__strike.lookAtPosition(d), dist); await shot(name); }
+    for (const [name, dist] of [[`${SAMPLE}-battle`, 600], [`${SAMPLE}-close`, 260]]) { await page.evaluate(d => window.__strike.lookAtPosition(d), dist); await shot(name); }
   } else {
     // The first column well down its road (inside the marks' ground), the clock paused, the camera over its head.
     await pause(false);
