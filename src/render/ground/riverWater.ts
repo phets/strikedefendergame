@@ -58,8 +58,9 @@ function riverMaterial(): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
   const east = positionWorld.x, north = positionWorld.z.negate(), edge = varying(attribute<'float'>('shore', 'float'), 'vRiverShore') as unknown as F;
   const along = varying(attribute<'float'>('down', 'float'), 'vRiverDown') as unknown as F;
-  // (The shore's foam held back under the banks: lapping along the whole waterline, it read as a pale wall.)
-  const water = waterSurface(east, north, edge.add(0.9));
+  // (The shore's foam narrowed to the waterline's last few tens of centimetres: lapping a metre and a half out along the
+  // whole bank, it read as a pale wall and white blotches.)
+  const water = waterSurface(east, north, edge.sub(1.2));
   // (The current: faint streaks along the flow, drifting down at about half a metre a second, thicker near the banks.)
   const streak = smoothstep(float(0.55), float(0.85), mx_noise_float(vec3(along.sub(time.mul(0.5)).div(7), edge.div(1.1), 3.7)));
   const nearBank = smoothstep(float(-3.5), float(-0.5), edge).mul(0.5).add(0.25);

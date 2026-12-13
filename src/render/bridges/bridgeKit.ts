@@ -160,7 +160,7 @@ function weathered(base: THREE.Color, rough: number, metal = 0): THREE.MeshStand
 let paints: { road: THREE.MeshStandardNodeMaterial; byKind: Record<BridgeKind, { body: THREE.MeshStandardNodeMaterial; metal: THREE.MeshStandardNodeMaterial }> } | null = null;
 function materials() {
   paints ??= {
-    road: weathered(srgb(112, 110, 104), 0.95),
+    road: weathered(srgb(88, 87, 83), 0.95),
     byKind: Object.fromEntries((Object.keys(PAINT) as BridgeKind[]).map(k => [k, { body: weathered(PAINT[k].body, 0.92), metal: weathered(PAINT[k].metal, k === 'truss' ? 0.75 : 0.55, k === 'truss' ? 0.2 : 0.6) }])) as Record<BridgeKind, { body: THREE.MeshStandardNodeMaterial; metal: THREE.MeshStandardNodeMaterial }>,
   };
   return paints;

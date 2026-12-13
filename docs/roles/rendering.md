@@ -93,6 +93,33 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **The Ulster at Geisa and its three bridges** (`world/river-bridges`; the owner, 2026-12-13: the terrain along the river
+  "breaks and does strange things", the bridges "need to actually look like bridges over a river"). Found by
+  `tools/riverShots.mjs` (survey every 175 m, play zoom and close, a top-down strip; `bridges`; `worst`, the spots in
+  `tools/riverSpots.json`): the river was paint on the 4 m mesh along the map's coarse line (straight reaches, sharp
+  kinks, the paint sliding up the banks, pale foam rims like canal walls), cut where the old table's 25 m channel was
+  kept as water areas (`keep`: seams where line and area met, ghost bank lines beside it in the town and north),
+  hidden under riverside crowns in the woods, and every bridge road paint over water.
+  - **The bake** (`tools/bake/riverCourse.ts`, from `patch.ts` for a table's patch): each river a course, its corners
+    rounded (at most 4 m off the map's line: the rules' river stays the map's), a point every 4 m with its water level
+    (1.5 m under the lower bank, smoothed over 60 m, a least-squares fit that never rises downstream), its channel
+    carved (bed 0.9 m under, banks never under the water); patch.json `rivers`. The water areas within 30 m of a course
+    are land; trees are kept 4.5 m off the water. Everything else is baked exactly as before (byte-identical away from
+    the river: fields, plots, weights, edges.bin, the trees' random stream). Rebuilt with the repo's tools:
+    `tableRaw.ts` then `patch.ts` (the Overpass cache, `strike-bake-cache/pointalpha`).
+  - **The water** (`src/render/ground/riverWater.ts`, world part `riverPart.ts`): a ribbon at the course's level, its
+    edges 1.8 m under the banks, drawn with `waterLook.ts`'s water (the shore's foam narrowed to the waterline), streaks drifting
+    downstream; the reflections' mask. The ground's painted water stays under it.
+  - **The bridges** (`src/render/bridges/`): geometry built once, three materials, no textures. A road the map marks a
+    bridge that crosses a course (`riverPart.ts`): the town's (r16103, within 700 m of the old town) red sandstone with
+    parapets, the south's (r5594) concrete with galvanised railings; the front's crossings made for the game that cross
+    a course (`crossingBridges.ts`: ULSTER's and EAST QUARTER's, the rules' bridge from the battle's start) an engineers'
+    panel bridge in place of the pontoons, its approaches painted on. A deck spans bank to bank at the road's level,
+    abutments and wing walls at the water's edges, a pier where the opening passes 16 m. Their decks are ridden
+    (`look.deckAt`, with the pontoons' in `heightAt`); the road paint under them is cut (`hardEdges.ts paintWorldRoad`,
+    a layer kept under the battle's `paintRoad`). Not destructible: no Geisa mission names a bridge in `bridges`; one
+    that does needs 3D Models' bakes (`bridgeSpans.ts`).
+
 - **The lens's chromatic aberration on the ink** (the owner, 2026-12-12: he missed the old neon lines' colour fringes).
   Each channel's ink shadow lands a little apart: red out from the lens's axis (the marks' square's middle,
   `LENS_AXIS`), blue in, `projector.ts lensShift`: 0.0025 m a metre from the axis, reckoned from at least 1.2 km, at most
