@@ -85,6 +85,11 @@ notes art-direction/briefing-upgrades/SPEC.md) and narrowed it to Geisa ("concen
   linear and their mid-tones lifted on the wall (the briefing's red read pink, its green and blue pastel). Black type and
   rules look the same; felt-thinned fills (the result's earned stars) now read black, as painted (the notes'
   build-shots/srgb-result-before-after.png).
+- **The wall's inks** (boardArt.ts `WALL_DENSITY`): the briefing map's colour inks laid denser for the wall (red 1.9,
+  green 1.5, blue 1.8, brown 2.1, cyan 1.7, as powers of the light let through); the sheet picture keeps PEN (the
+  approved palette, `paintSheetSlide`). **Left:** at 1366x768 a 1.47 mm stroke is about 3.7 px and the board's
+  mip-mapped, colour-split sampling mixes it with the white round it, so a thin red reads pink there whatever its
+  density (its core measured R 156-164 from density 1 to 1.9); sharper sampling would change every sheet.
 - **A slide waits for its own marks only** (whiteboard.ts `urgent`: show and change put the slide's own steps first;
   warmSoon's `isBackground`, the briefings' painting ahead, is never waited for): with the four briefings queued, the
   ESC menu took up to 30 s to come on. Each step runs only when the last one's time says it fits the frame's 2.5 ms.
