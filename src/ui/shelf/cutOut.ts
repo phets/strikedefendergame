@@ -34,10 +34,11 @@ export const FLAP_STEPS = { pip: 8, hatch: 64 } as const;
 
 /** The flap for a unit's cooldown `c`: none for a unit shot down (its cut-out's own look) or with none. Ready: a filled
  * pip a charge left, a ring a charge spent. The charge gap: the charge it waits for filling (`gapDone`). The cooldown:
- * every pip a ring, the flap hatched over for the share not yet run, the seconds left rounded up. */
+ * every pip a ring, the flap hatched over for the share not yet run, the seconds left rounded up. A unit with one
+ * charge (no upgrade for more runs; the owner, 2026-12-13) has no pips at all: only the cooldown's hatching. */
 export function flapOf(c: CooldownOf | null | undefined): FlapLook | null {
   if (!c || c.phase === 'down') return null;
-  const n = Math.max(1, c.full), at = Math.min(n, Math.max(0, c.charges));
+  const n = c.full > 1 ? c.full : 0, at = Math.min(n, Math.max(0, c.charges));
   if (c.phase === 'cooldown') return { pips: Array.from({ length: n }, () => 0), hatch: Math.min(1, Math.max(0, 1 - c.cooldownDone)), secs: Math.max(1, Math.ceil(c.leftS - 1e-6)) };
   // (The gap: the last of the charges left is the one not yet ready.)
   const filling = c.phase === 'gap' ? at - 1 : -1;

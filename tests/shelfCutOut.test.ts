@@ -10,7 +10,7 @@ import { CUT, endStep, FLAP_END, FLAP_STEPS, fitScale, flapKey, flapOf, flapStep
 import type { CooldownView } from '../src/rules/cooldown';
 import { tapeShare } from '../src/ui/shelf/dymo';
 
-/** A HOG's cooldown view (2 charges, as #648's balance gives it): `phase`, `charges` left, the gap's and the
+/** A HOG's cooldown view (2 charges, as its +1 RUN upgrade gives it): `phase`, `charges` left, the gap's and the
  * cooldown's shares run, the seconds left. */
 const hog = (phase: CooldownView['phase'], charges: number, gapDone = 1, cooldownDone = 1, leftS = 0): CooldownView => ({ asset: 'hog', phase, charges, full: 2, gapDone, cooldownDone, leftS });
 
@@ -30,6 +30,11 @@ describe("the acetate flap over a cut-out (the owner's take C)", () => {
     // (Whole seconds stay whole; the last moments still say 1, never 0.)
     expect(flapOf(hog('cooldown', 0, 1, 0.5, 12))!.secs).toBe(12);
     expect(flapOf(hog('cooldown', 0, 1, 0.999, 0.02))!.secs).toBe(1);
+  });
+  it('shows no pips for a unit with one charge: clear when ready, only the hatching and seconds in its cooldown', () => {
+    const one = (phase: CooldownView['phase'], cooldownDone = 1, leftS = 0): CooldownView => ({ asset: 'light', phase, charges: phase === 'ready' ? 1 : 0, full: 1, gapDone: 1, cooldownDone, leftS });
+    expect(flapOf(one('ready'))).toEqual({ pips: [], hatch: 0, secs: 0 });
+    expect(flapOf(one('cooldown', 0.25, 30))).toEqual({ pips: [], hatch: expect.closeTo(0.75, 6), secs: 30 });
   });
   it('shows nothing for a unit shot down or with no cooldown (its cut-out keeps its own look)', () => {
     expect(flapOf(hog('down', 0))).toBeNull();
