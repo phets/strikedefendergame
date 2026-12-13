@@ -32,6 +32,7 @@ import { EXAGGERATION, featuresOf, makeRelief, waitNextFrame, type Line, type Re
 import { balancesOf, GRAPHS, placesOf, ROUTES } from './chapterPlaces';
 import { STAND_MODEL_OF } from '../../render/units/modelIds';
 import { drawMoneyLabel, drawStarsLabel, drawUnitLabel } from './dymo';
+import { DRAWN_BORDERS } from './missionBorders';
 import { paintMissionSlide, type GroundLine, type MissionSlide } from './missionSlide';
 import { ZARGES, zargesLayout, type Pocket, type ZargesLayout } from './zargesLayout';
 import { seeded, slideBytes } from './slideArt';
@@ -255,15 +256,23 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         return projector.uvOf(v.x, v.y, v.z, f);
       };
       const [u0, v0] = uvAt(cut.x0, cut.y1), [u1, v1] = uvAt(cut.x1, cut.y0);
-      const sitesUv = m.missions.map(t => { const q = balances.get(t.id), p = q?.position ?? { x: (cut.x0 + cut.x1) / 2, y: (cut.y0 + cut.y1) / 2 }; return uvAt(p.x, p.y); });
-      const input = { missions: lastModel.missions, sites: sitesUv, map: { u0, v0, u1, v1 }, lines: lines.map(l => ({ kind: l.kind, uv: l.pts.map(([x, y]) => uvAt(x, y)) })) };
+      // (Where the owner drew the chapter's borders, each mission's area is the one round his number, the lines his:
+      // the missions' own places do not lie in his areas.)
+      const drawn = DRAWN_BORDERS[c.id];
+      const sitesUv = m.missions.map(t => {
+        const q = balances.get(t.id), inside = drawn?.inside[t.id], p = inside ? { x: inside[0], y: inside[1] } : q?.position ?? { x: (cut.x0 + cut.x1) / 2, y: (cut.y0 + cut.y1) / 2 };
+        return uvAt(p.x, p.y);
+      });
+      const input = { missions: lastModel.missions, sites: sitesUv, map: { u0, v0, u1, v1 }, lines: lines.map(l => ({ kind: l.kind, uv: l.pts.map(([x, y]) => uvAt(x, y)) })), ...(drawn ? { drawn: drawn.lines.map(l => l.map(([x, y]) => uvAt(x, y))) } : {}) };
       // (What the slide's paint reads: each mission's place in the order, number, name, whether it is open and how many
       // stars it has (missionSlide.ts), the sites, the map and the lines.)
-      const key = JSON.stringify([input.missions.map(t => [t.id, t.n, t.name, t.isOpen, t.stars.length]), input.sites, input.map, input.lines]);
+      const key = JSON.stringify([input.missions.map(t => [t.id, t.n, t.name, t.isOpen, t.stars.length]), input.sites, input.map, input.lines, input.drawn ?? null]);
       if (slideKept?.key === key) slide = slideKept.slide;
       else {
         await waitNextFrame();
-        const { paint, ...painted } = paintMissionSlide(input);
+        // (Its paint measured for the shot tools: tools/missionBordersShots.mjs.)
+        const paintFrom = performance.now(), { paint, ...painted } = paintMissionSlide(input);
+        performance.measure('mission-slide-paint', { start: paintFrom });
         await waitNextFrame();
         slide = { ...painted, bytes: slideBytes(paint, false) };
         slideKept = { key, slide };

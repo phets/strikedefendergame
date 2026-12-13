@@ -68,6 +68,55 @@ edge and a VERY VERY VERY SLIGHT darkening".
   outline is its darkest ink, laid mostly inside the digits' edge (`YEAR_INK`: inside 0.85), its fill lighter (0.85).
 - **Shots:** `node tools/wallIntroShots.mjs <out>` (live row first), `node tools/whiteboardShots.mjs <out>` (pause).
 
+## Current state (2026-12-13): the owner's mission borders on the chooser
+
+The owner, 2026-12-13: "correct the mission selection projection with these borders" (his drawing on the whole-table
+map, the notes' gameplay/geisa-campaign/owner-mission-select-borders.webp: 2000 px over 7000 m, x = -3300 + 3.5 px,
+y = -1750 - 3.5 py, its edge numbers agree; the relief's cut is about that same box).
+
+- **His lines** (`missionBorders.ts DRAWN_BORDERS`, by chapter id; Geisa only): the border, the L1026 on up the Ulster,
+  and Geisa south, in the area's metres, meeting exactly at J1 (on the border at the L1026) and J2 (Geisa), run 400 m
+  on past the map's edges; and a point inside each mission's area (his circled numbers), by mission id. Traced by
+  `tools/traceBorders.py` (not shipped; Python, numpy and PIL): near-black pixels (the woods are dark green), closed by
+  a 7 px disc (the map's white glyphs cut his strokes), the biggest piece (the circled numbers stand apart),
+  Zhang-Suen thinned, the three strokes as shortest ways over the skeleton between their ends (the thinning's spurs
+  and staircase triangles ignored), the through stroke laid straight over a junction's width (a skeleton bends toward
+  a branch), a Gaussian of 5 px (17 m: the tremor gone, the wiggles kept), Douglas-Peucker at 2 m.
+- **The areas** (`missionSlide.ts grow`): with drawn borders the lines are walls (2 cells wide, cost 1e6) in the same
+  grid and `areasOf` grows each area from its point up to them; the sites are his points, not the missions' places.
+  **The missions' places do not lie in his areas**: BORDER's and ULSTER's places are both west of the border (his area
+  1), SOUTH BRIDGE's north of Geisa (his 2), EAST QUARTER's south-west of Geisa (his 3). Left for the owner to
+  decide (the places are gameplay's, not moved here).
+- **The strokes** (`drawnBorders`): each line itself, through its points' midpoints (quadratic curves), one path with
+  the map's edge, as wide as the grown borders' line (tip × 1.2, the same pen) at full ink (where two overlap, the felt
+  holds the densest ink: no darker spot), the lines clipped to the edge stroke's outer side, then `feltOn` as before;
+  the hover's ink on the second layer the same path tip × 3.2 wide. `feltKept`'s key takes the lines too.
+- **The hover's bolder line** (the coordinator, 2026-12-13: it was a staircase with a pale fringe at 1:1, as before
+  this change): the projector chose the second layer's ink by the pixel's area or one 18 texels off it, from the
+  grid's cells, so the cut fell inside the ink along a stepped edge. With drawn borders `bandCodes` codes every pixel
+  within the hover's ink (and 1 px plus the lens's colour split, `BAND_PAST`) 128 + the areas whose edge runs by it
+  (a bit each, areas 0-3) × 8 + its own area + 1: each line's pieces between junctions bound the areas either side of
+  their middle, the map's edge the area inside it. The projector inks a band pixel for those areas' hover alone
+  (`isBand`, `bandBit`), so each area's bold line is its own edge's curves, never cut. The grown chapters keep the
+  18-texel test. Costs about 100 ms of the paint (the masks' two canvases read back).
+- **The writing** (`fitted`, missionAreas.ts `boxIn`): with drawn borders the whole writing (circled number to the
+  name's end, the stars) is laid wholly inside its area, clear of its lines by a pen and a little, as near the area's
+  middle as it goes, the largest pen that fits (one line or two). The grown chapters keep the old placement.
+- **Shots:** `node tools/missionBordersShots.mjs <out> [WxH]` (opening off, twice the pixels: the overview, each
+  area hovered; measures.json: the slide's paint, `mission-slide-paint`, a performance measure in tableScene.ts).
+  Before/after, the junctions and the hovers: the notes' art-direction/mission-borders/.
+- **Paint:** the slide's first paint 566 ms before, about 420 ms after (5080 headless): the cells' thousands of discs
+  gone, the band codes added. The chooser's frames unchanged: six samples of 300 each way, CPU 3.2-3.3 ms, worst
+  5.2-7.7 ms before and 5.3-6.1 ms after (the first sample after the case opens is the highest; a single 14-17 ms
+  reading earlier was that).
+- **The focus and the dive** (the owner, 2026-12-13: "Move each into its area"): the slide's focus per mission (its
+  site: the writing's pull, the area's seed) is already the point inside his area (`inside`). `position` is the
+  rules' defended position: not touched. The JSON's `pin` feeds only the old DOM chapter screen (outerScreens.ts, the
+  look gallery), not the case. The sites' `roads` are built but drawn nowhere. The dive's target is the battle's own
+  opening camera (`look.camera`), and each one's `at` already lies in its own drawn area (BORDER (-1150, -4100) in
+  1, ULSTER (-150, -3650) in 2, SOUTH BRIDGE (380, -4780) in 3, EAST QUARTER (1100, -4460) in 4): nothing to move.
+  Dive shots: `missionBordersShots.mjs` `dive-<k>-start|end`.
+
 ## Current state (2026-12-12): the black aim, round 5 (the default; one pen, the HOG's chevrons)
 
 The owner, 2026-12-12 (his pictures 1 to 3, the HOG's strafe far, mid and close; 4, the chevrons): "make black aim the

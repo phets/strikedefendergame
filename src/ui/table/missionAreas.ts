@@ -88,3 +88,20 @@ export function areaMiddle(ids: Int16Array, w: number, k: number): { n: number; 
   for (let c = 0; c < ids.length; c++) if (ids[c] === k) { n++; si += c % w; sj += Math.floor(c / w); }
   return { n, i: n ? si / n : 0, j: n ? sj / n : 0 };
 }
+
+/** Where a box lies wholly inside area `k` of `ids` (`w` across, `h` down), its cells from `c0` to `c1` across and `r0`
+ * to `r1` down of its anchor's cell: the anchor's cell (i, j) nearest `near` (cells) of all such, or null where none
+ * fits. A summed table of the area's cells, so each place is four reads. */
+export function boxIn(ids: Int16Array, w: number, h: number, k: number, box: readonly [number, number, number, number], near: readonly [number, number]): [number, number] | null {
+  const [c0, c1, r0, r1] = box.map(Math.round) as [number, number, number, number], sw = w + 1, sum = new Int32Array(sw * (h + 1));
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) sum[(j + 1) * sw + i + 1] = (ids[j * w + i] === k ? 1 : 0) + sum[j * sw + i + 1]! + sum[(j + 1) * sw + i]! - sum[j * sw + i]!;
+  const full = (c1 - c0 + 1) * (r1 - r0 + 1);
+  let best: [number, number] | null = null, bestD = Infinity;
+  for (let j = -r0; j < h - r1; j++) for (let i = -c0; i < w - c1; i++) {
+    const d = (i - near[0]) ** 2 + (j - near[1]) ** 2;
+    if (d >= bestD) continue;
+    const a = j + r0, b = j + r1 + 1, l = i + c0, r = i + c1 + 1;
+    if (sum[b * sw + r]! - sum[a * sw + r]! - sum[b * sw + l]! + sum[a * sw + l]! === full) { best = [i, j]; bestD = d; }
+  }
+  return best;
+}
