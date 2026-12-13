@@ -74,6 +74,14 @@ const ATTRS = { position: 3, normal: 3, uv: 2, slot: 1 } as const;
 type AttrName = keyof typeof ATTRS;
 
 /** A mesh copied in: its batch, its slot, its run of vertices and indices. */
+/** Whether the triangle of positions `a`, `b`, `c` (in `P`, three floats each) has no area: its sides' cross product
+ * nothing (under 1e-12 m², a square micrometre). */
+export function isFlat(P: ArrayLike<number>, a: number, b: number, c: number): boolean {
+  const ux = P[3 * b]! - P[3 * a]!, uy = P[3 * b + 1]! - P[3 * a + 1]!, uz = P[3 * b + 2]! - P[3 * a + 2]!;
+  const vx = P[3 * c]! - P[3 * a]!, vy = P[3 * c + 1]! - P[3 * a + 1]!, vz = P[3 * c + 2]! - P[3 * a + 2]!;
+  const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+  return x * x + y * y + z * z < 1e-24;
+}
 interface Entry { face: Face; /** Its batch's key (face and cell). */ cell: string; slot: number; v0: number; vn: number; i0: number; in: number; source: THREE.Mesh }
 
 /** One face's batch: its mesh and its geometry's arrays, how full, its entries. */
@@ -309,17 +317,23 @@ export function createSettledBatch(t: TrimTextures, isShadowed = true) {
       // (A mirrored piece (collapsePlan.ts mirrors half of them) baked in turns its triangles over: three draws a mirrored
       // mesh with its front faces swapped; baked into the batch, each triangle's winding is turned back instead, or its
       // double-sided faces are lit from behind, dark.)
+      // (A triangle with no area left out: it covers no pixel, drawn or in the shadow, but the GPU still shaded its
+      // corners. The bakes' pieces carry many, 8 % of the piles' triangles (geisa-town at 200 s, notes 2026-12-13),
+      // their cost the piles' triangles on the GPU.)
       const flip = world.determinant() < 0, of = (j: number) => at + (idx ? idx.getX(j) : j);
+      let kept = 0;
       for (let j = 0; j < count; j += 3) {
-        b.index[b.indices + j] = of(j);
-        b.index[b.indices + j + 1] = of(flip ? j + 2 : j + 1);
-        b.index[b.indices + j + 2] = of(flip ? j + 1 : j + 2);
+        const a = of(j), c = of(flip ? j + 2 : j + 1), d = of(flip ? j + 1 : j + 2);
+        if (isFlat(P, a, c, d)) continue;
+        const o = b.indices + kept;
+        b.index[o] = a; b.index[o + 1] = c; b.index[o + 2] = d;
+        kept += 3;
       }
-      const e: Entry = { face, cell, slot: s, v0: at, vn: n, i0: b.indices, in: count, source: m };
-      b.vertices += n; b.indices += count;
+      const e: Entry = { face, cell, slot: s, v0: at, vn: n, i0: b.indices, in: kept, source: m };
+      b.vertices += n; b.indices += kept;
       b.entries.push(e); entries.set(m, e);
       for (const name of Object.keys(ATTRS) as AttrName[]) { const attr = b.mesh.geometry.getAttribute(name) as THREE.BufferAttribute; attr.addUpdateRange(at * ATTRS[name], n * ATTRS[name]); attr.needsUpdate = true; }
-      const index = b.mesh.geometry.getIndex()!; index.addUpdateRange(e.i0, count); index.needsUpdate = true;
+      const index = b.mesh.geometry.getIndex()!; if (kept) { index.addUpdateRange(e.i0, kept); index.needsUpdate = true; }
       b.mesh.geometry.setDrawRange(0, b.indices);
       b.mesh.visible = true;
       b.box.getBoundingSphere(b.mesh.geometry.boundingSphere!);

@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { createSettledBatch } from '../../src/render/destruction/settledBatch';
+import { createSettledBatch, isFlat } from '../../src/render/destruction/settledBatch';
 import type { PaintData } from '../../src/render/destruction/collapsePaint';
 
 const tex = () => new THREE.DataTexture(new Uint8Array(4), 1, 1);
@@ -165,5 +165,27 @@ describe('the settled piles\' batch', () => {
     // (Made together in the bakes' order: house first, so drawn first where they lie on each other, as before.)
     expect(b.group.children.map(o => o.name)).toEqual(['settled house', 'settled core', 'settled inside']);
   });
-});
 
+  it('leaves out a pile\'s triangles with no area, keeping the rest in their winding', () => {
+    const b = createSettledBatch(T), m = pileAt(0, paintOf()), g = m.geometry, I = g.getIndex()!;
+    // (Its second triangle squashed onto a line: its third corner where its first is.)
+    const [p, q] = [I.getX(3), I.getX(5)], pos = g.getAttribute('position');
+    pos.setXYZ(q, pos.getX(p), pos.getY(p), pos.getZ(p));
+    const tris = [...Array(I.count / 3).keys()].map(t => [0, 1, 2].map(j => I.getX(3 * t + j)));
+    const live = tris.filter(k => !isFlat(pos.array, k[0]!, k[1]!, k[2]!)), flat = tris.length - live.length;
+    b.add(m, 'house', {});
+    b.update();
+    const mg = meshOf(b, 'house').geometry;
+    expect(flat).toBeGreaterThan(0);
+    expect(mg.drawRange.count).toBe(36 - 3 * flat);
+    // (The others as they were, in their order and winding.)
+    expect([...Array(mg.drawRange.count).keys()].map(j => mg.getIndex()!.getX(j))).toEqual(live.flat());
+  });
+
+  it('knows a triangle with no area', () => {
+    expect(isFlat([0, 0, 0, 1, 0, 0, 0, 1, 0], 0, 1, 2)).toBe(false);
+    expect(isFlat([0, 0, 0, 1, 0, 0, 2, 0, 0], 0, 1, 2)).toBe(true);
+    expect(isFlat([0, 0, 0, 0, 0, 0, 0, 1, 0], 0, 1, 2)).toBe(true);
+    expect(isFlat([0, 0, 0, 0.001, 0, 0, 0, 0.001, 0], 0, 1, 2)).toBe(false);
+  });
+});
