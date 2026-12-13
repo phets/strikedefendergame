@@ -24,7 +24,7 @@ import briefs from '../board/briefs.json';
 import briefMaps from '../board/briefMaps.json';
 import { modelAt, openMission, type TableParts } from './tableState';
 import { isStarting } from '../../game/startup';
-import { glassDust, HOVER_PEN, newBoardSlide, paintBoardSlide, SHEET } from '../board/boardArt';
+import { glassDust, HOVER_PEN, newBoardSlide, paintSheetSlide, SHEET } from '../board/boardArt';
 import { A4, PEN_MM, uOfMm, vOfMm, type Slide } from '../board/boardLayout';
 
 /** Each briefed mission's briefing and baked ground (briefs.json, briefMaps.json). */
@@ -146,7 +146,7 @@ function sheetPicture(slide: Slide): HTMLCanvasElement {
   g.strokeStyle = `rgb(${Math.round(255 * (1 - (1 - SHEET.edge) * 0.5))},${Math.round(255 * (1 - (1 - SHEET.edge) * 0.5))},${Math.round(255 * (1 - (1 - SHEET.edge) * 0.5))})`; g.lineWidth = 1;
   g.strokeRect(ax + 0.5, ay + 0.5, aw - 1, ah - 1);
   // The slide's ink, its A4 laid on the sheet.
-  const sl = newBoardSlide(), boxes = paintBoardSlide(sl, slide).boxes, u0 = uOfMm(0), u1 = uOfMm(A4.wMm), v0 = vOfMm(0), v1 = vOfMm(A4.hMm);
+  const sl = newBoardSlide(), boxes = paintSheetSlide(sl, slide).boxes, u0 = uOfMm(0), u1 = uOfMm(A4.wMm), v0 = vOfMm(0), v1 = vOfMm(A4.hMm);
   g.drawImage(sl, u0 * sl.width, v0 * sl.height, (u1 - u0) * sl.width, (v1 - v0) * sl.height, ax, ay, aw, ah);
   // START underlined as the keys' choice: the hover's light pass of the one pen.
   const b = boxes.get('start');

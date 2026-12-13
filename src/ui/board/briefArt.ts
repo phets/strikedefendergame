@@ -23,10 +23,10 @@ import type { Mission } from '../../rules/mission';
 /** What a map is painted from: the mission, its briefing's choices, its baked ground. */
 type MapSource = { mission: Mission; def: BriefDef; ground: BriefGround };
 
-/** What the painter is lent by boardArt.ts: the inks' light let through (RGB 0-255), the pen's tip (px), the slide's
+/** What the painter is lent by boardArt.ts: its name (the wall's or the sheet picture's: each kept apart), the inks' light let through (RGB 0-255), the pen's tip (px), the slide's
  * texels a millimetre, and typed writing painted as the sheets type it (white, its ink multiplied on; its origin its
  * capitals' middle line at its left end). */
-export interface MapKit { pen: Readonly<Record<Ink, readonly [number, number, number]>>; tip: number; texMm: number; typed(text: string, ink: Ink): { c: HTMLCanvasElement; ox: number; oy: number } }
+export interface MapKit { name: string; pen: Readonly<Record<Ink, readonly [number, number, number]>>; tip: number; texMm: number; typed(text: string, ink: Ink): { c: HTMLCanvasElement; ox: number; oy: number } }
 
 /** A tile of the map's canvas painted at a time, px (smaller where the felt must find the strokes' way itself, which
  * costs more than a hatch's given way), and how far past it its strokes are drawn (their felt then finds no edge at the
@@ -60,7 +60,7 @@ const sizeOf = (texMm: number) => ({ w: Math.ceil((MAP_FRAME.x1 - MAP_FRAME.x0 +
 /** The job that paints mission `id`'s map with `kit`, a slice a call: true while it has more to do (none: painted, or
  * no source). One job a map, shared by every caller. */
 export function briefMapJob(id: string, kit: MapKit): (() => boolean) | null {
-  const had = maps.get(id);
+  const key = `${id} ${kit.name}`, had = maps.get(key);
   if (had?.canvas) return null;
   if (had?.job) return had.job;
   const src = sources.get(id);
@@ -123,10 +123,10 @@ export function briefMapJob(id: string, kit: MapKit): (() => boolean) | null {
     phase = tasks.length > marks.labels.length ? 'felt' : 'label';
     tasks.shift()?.();
     if (tasks.length) return true;
-    maps.set(id, { canvas, job: null });
+    maps.set(key, { canvas, job: null });
     return false;
   };
-  maps.set(id, { canvas: null, job });
+  maps.set(key, { canvas: null, job });
   return job;
 }
 
@@ -134,5 +134,5 @@ export function briefMapJob(id: string, kit: MapKit): (() => boolean) | null {
 export function briefMapCanvas(id: string, kit: MapKit): HTMLCanvasElement | null {
   const job = briefMapJob(id, kit);
   if (job) while (job()) { /* (the whole job) */ }
-  return maps.get(id)?.canvas ?? null;
+  return maps.get(`${id} ${kit.name}`)?.canvas ?? null;
 }
