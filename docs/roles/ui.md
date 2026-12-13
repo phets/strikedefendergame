@@ -37,6 +37,33 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-13): the result sheet painted at the battle's end; smoke:owner's early gate measures
+
+The lead's follow-up to the ESC menu: after it, most battles dropped one frame of 20-30 ms about 6.5-10 s into play.
+
+- **The cause** (its `board-warm` measures against the frames, geisa-south, the menu closed): the result sheet's marks,
+  painted ahead in idle callbacks from 6 s after the board was made; each of play's worst frames sat on one of them
+  (a 9.2 ms frame at 7416 ms on "rule piece 0" at 7407 ms, 6.6 ms; others on "star" and the head's text).
+- **Now** (`boardPanels.ts showResultBoard`): nothing of the result's is painted during play (the idle-time `warm` is
+  gone from `whiteboard.ts`). At the battle's end its real slide's marks, the whole reveal's (`rows`, full pay), are
+  queued with `warmSoon(slides, isOnRise = true)`: from a quarter of the board's rise (`AHEAD_FROM_SHOWN`, 0.2 s) one
+  mark a frame while it rises (the rise's own frames are 11-15 ms; two marks in one, or one in its first frames, made
+  27-37 ms). The slide waits for them as the ESC sheets wait at the first ESC; they are in by about 0.62 s of the 0.8 s
+  rise, so the slide lies live at 1.085 s as before (main 1.09 s): no pause. The ESC menu's pacing is unchanged.
+- **The felt's grain** (`src/render/marks/feltGrain.ts`, made lazily at the first `grainAt`) is made in `mountBoard`
+  (the battle's set-up, or the table room's at the page's start): made at a sheet's first mark it took 6-8 ms (the
+  "rule piece 0" step) and held a frame of the rise about 30 ms. Trap: a lazy table on the CPU paints' path shows up as
+  one long first step; vite-node runs `feltOn` on a stand-in canvas to time it (11 ms first, 0.5-0.7 after).
+- **Measures** (3 pairs interleaved, main 82b01d74 against the branch, load under 30 %): play's worst after the start
+  (3.5-12 s) 4.5-4.7 ms on the branch, 9.2-10.6 on main (its result's steps at 7.4 s); median 2.9, p95 3.4 both. The
+  rise to the result: worst 15.8-17.2 ms on the branch, 16.3-17.4 on main (the rise's own frames: none of the steps').
+  The lead's notes, art-direction/esc-menu/result-at-end/ (measure/: the probe, the logs).
+- **smoke:owner's early gate** (`tools/smokeOwner.mjs`): it read `window.__look.slow`, which logs only frames over
+  50 ms, so a start whose worst was under 50 ms printed "worst early frame 0 ms" (the earlier 73 ms was a real frame
+  over 50; the smoke's own screenshots of the watch make 76-82 ms frames at 2.7-3.5 s of battle, just past the
+  window). Now it sets `window.__frameLog` (lookView.ts frameLog) before the start and takes every frame drawn in the
+  first 2 s of battle time, failing too if none was logged. The true value: 18-21 ms on main and the branch.
+
 ## Current state (2026-12-13): the ESC menu on the wall, slide changes, projector dust, stroke traces
 
 The owner, 2026-12-13: "We need an options menu always reachable via ESC which pulls down the wall projector screen",
@@ -85,11 +112,9 @@ the lead's notes, art-direction/esc-menu/PLAN.md (mock-ups in mockups/, the dust
   (`whiteboard.ts warmSoon`, `AHEAD_MS` 2.5, one mark at least; the slide waits for them), then the other sheets', OPTIONS
   first (a slide change holds on its bare light until its sheet's marks are in). The dust pane, its texture and the
   motes are hidden in the board's start-up warm-up and built at the first ESC too (its opening: 15-16 ms at worst). The
-  result's marks are painted ahead from 6 s after the board is made (`RESULT_WARM_AFTER_MS`), not in the start-up
-  frames, and the idle-time paint-ahead spends AHEAD_MS at most a callback. A level rule's felt is told its way
+  result's marks are painted at the battle's end, not in play (next section). A level rule's felt is told its way
   (`feltOn(..., 0)`: no direction finding, the rim's blur down the columns only), and a long rule is painted in 320 px
-  pieces (`ruledSteps`, grain carried on with `grainX`), each its own step. **Still open:** a 20-30 ms frame about
-  6.5-10 s into a battle in some runs on this branch (main's play stayed 9-13 ms in the same rounds); not traced yet. Every mark painted ahead is a `board-warm` performance measure, every slide painted a `board-paint`;
+  pieces (`ruledSteps`, grain carried on with `grainX`), each its own step. Every mark painted ahead is a `board-warm` performance measure, every slide painted a `board-paint`;
   escMenuShots' measure lists them per window. **Measuring start-up:** main's own start runs a 250-380 ms main-thread
   task (layBattle → frontOnGround → openStreets) that may land in the first 2 s of frames: judge start-up on the
   median and p95 frame, not its worst.
