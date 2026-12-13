@@ -21,8 +21,15 @@ export const BALANCE: Balance = loadBalance(structuredClone(balanceTable));
 export function freshBalance(isLook: boolean): Balance {
   const table = BALANCE as unknown as Record<string, unknown>;
   for (const k of Object.keys(table)) delete table[k];
-  Object.assign(table, structuredClone(balanceTable));
-  loadKept(table);
-  if (isLook) Object.assign(BALANCE.column, BALANCE.look?.column ?? {});
+  Object.assign(table, freshTable(isLook));
   return BALANCE;
+}
+
+/** A table as freshBalance makes BALANCE, but a new one (BALANCE left as it is): a battle's laying worked out ahead of
+ * its start reads it (src/game/layAhead.ts). */
+export function freshTable(isLook: boolean): Balance {
+  const table = structuredClone(balanceTable) as unknown as Balance;
+  loadKept(table as unknown as Record<string, unknown>);
+  if (isLook) Object.assign(table.column, table.look?.column ?? {});
+  return table;
 }

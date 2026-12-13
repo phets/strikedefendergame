@@ -10,13 +10,12 @@
  *
  * @module
  */
-import { CHAPTERS, MISSIONS, OUTER, TREES } from '../missions';
+import { CHAPTERS, MISSIONS, OUTER } from '../missions';
 import type { Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import type { Chapter } from '../rules/chapter';
-import { missionBalance, outcomeOf, type Mission } from '../rules/mission';
+import { outcomeOf, type Mission } from '../rules/mission';
 import { recordPlay, type Progress } from '../rules/progress';
-import { withTrees } from '../rules/trees';
 import { newTally, watch } from '../rules/tally';
 import { isMet } from '../rules/stars';
 import { starsEarned } from '../rules/chapter';
@@ -31,6 +30,7 @@ import { loadProgress, saveProgress, type Store } from './save';
 import type { OpeningCamera } from './opening';
 import { liveStars, type StarView } from './starView';
 import { pageFlags } from './pageFlags';
+import { missionTable } from './missionTable';
 import { chapterOf, isTrial, placeOf } from './places';
 import { createTableControls } from './tableControls';
 import { showResultBoard } from '../ui/board/boardPanels';
@@ -52,7 +52,11 @@ type RunBattle = (lay: () => Play, from: Handover, world: World) => Promise<Batt
 
 /** What the sand table's page plays its battles with: the page's gpu, how a place's world is prepared (Rendering's,
  * src/render/look; a world with nothing to build until it is given), how a battle is run (src/game/app.ts). */
-export interface InPage { gpu: Gpu; prepareWorld?: PrepareWorld; run: RunBattle }
+export interface InPage {
+  gpu: Gpu; prepareWorld?: PrepareWorld; run: RunBattle;
+  /** A fresh table as a battle on this page starts from (src/game/pageBalance.ts freshTable): its laying worked out ahead. */
+  fresh?: () => Balance;
+}
 
 /** The browser's storage, or a map for this page only where it is refused. */
 function storeOf(): Store {
@@ -114,16 +118,8 @@ const RELOAD: Onward = { again: () => location.reload(), next: (_, id) => go(id)
 /** Mission `id` laid over `table` (changed in place, so the game reads it) at progress `g`, as the page plays it, its
  * result's controls going on by `onward`; undefined when there is no such mission. */
 function playOf(store: Store, g: Progress, id: string, table: Balance, onward: Onward = RELOAD): Play | undefined {
-  const m0 = MISSIONS[id], c = chapterOf(id);
-  if (!m0 || !c) return undefined;
-  // (The checks' and pictures' ?swap=<type>: each wave's first T-72 that type (btr80, bmp2), as tools/missions.ts
-  // --btr80 and --bmp2; until a mission sends them of its own. ?bmp2 the same as ?swap=bmp2.)
-  const swap = pageFlags().swap;
-  const m = swap
-    ? { ...m0, waves: { ...m0.waves, list: m0.waves.list.map(w => { const k = w.mix.indexOf('t72'); return k < 0 ? w : { ...w, mix: w.mix.map((t, j) => (j === k ? swap : t)) }; }) } }
-    : m0;
-  // The unit trees the player has bought first, then the chapter's upgrades over them.
-  Object.assign(table, missionBalance(withTrees(table, TREES, g), m, g.unlocked));
+  const m = missionTable(table, g, id), c = chapterOf(id);
+  if (!m || !c) return undefined;
   showScreen({ is: 'mission', id: m.id });
   // The mission played, for the checks (tools/smokeOwner.mjs): from the table, the page's address does not name it.
   document.body.dataset.mission = m.id;

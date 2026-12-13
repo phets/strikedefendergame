@@ -191,6 +191,11 @@ try {
   await watchOnItsHits(page, 'after resizes behind the table and in the dive', errors, steps);
   await page.screenshot({ path: 'dist/smoke-owner-battle.png' });
   steps.push(`${mission} running (${t1.toFixed(2)} -> ${t2.toFixed(2)} s)`);
+  // The battle laid ahead of its start, in the worker, on this page opened from disk (src/game/layAhead.ts): 'here' is
+  // the start laying it itself (no worker, or a table changed since the pick), 'late' the worker not done by the start.
+  const laid = await page.evaluate(() => document.body.dataset.laid ?? null);
+  if (laid !== 'ahead') errors.push(`the battle was not laid ahead in the worker: ${laid}`);
+  steps.push(`laid ${laid}`);
   // The battle's start is smooth: no frame over EARLY_MS in its first EARLY_S of battle time (Rendering's threshold,
   // read from the look's own log of slow frames, window.__look.slow: {ms, at} for each frame over 50 ms). Only the
   // start is gated: a strike's frames reach about 100 ms on this machine and would make a whole-run gate flake.
@@ -212,6 +217,7 @@ try {
   let first = null;
   // (Each "again": from its click to the next battle running, s: the table, the world laid in again, the dive.)
   const tripsTook = [];
+  const laidAgain = [];
   for (let k = 0; k < TRIPS; k++) {
     const tripAt = Date.now();
     await page.click('[data-smoke="result"] [data-do="again"]');
@@ -222,10 +228,12 @@ try {
     if (k === 0) await watchOnItsHits(page, 'after a resize in the dive of "again"', errors, steps);
     tripsTook.push(((Date.now() - tripAt) / 1000).toFixed(1));
     if (again.mission !== mission) errors.push(`"again" played ${again.mission}, not ${mission}`);
+    laidAgain.push(await page.evaluate(() => document.body.dataset.laid ?? null));
     const m = await memoryOf(page);
     first ??= m;
     if (k === TRIPS - 1) {
       steps.push(`"again" to the battle running: ${tripsTook.join(', ')} s`);
+      steps.push(`"again" laid: ${laidAgain.join(', ')}`);
       if (m.heap > first.heap * GROWTH) errors.push(`the page's heap grew over the trips: ${(first.heap / 1e6).toFixed(0)} -> ${(m.heap / 1e6).toFixed(0)} MB`);
       if (m.textures > first.textures * GROWTH) errors.push(`the GPU's textures grew over the trips: ${first.textures} -> ${m.textures}`);
       steps.push(`${TRIPS} trips back and in (heap ${(first.heap / 1e6).toFixed(0)} -> ${(m.heap / 1e6).toFixed(0)} MB, textures ${first.textures} -> ${m.textures})`);
