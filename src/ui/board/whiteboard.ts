@@ -146,8 +146,11 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   // The dust on the projector's glass (the owner, 2026-12-13: "Yes, build it"): soft specks and a hair, fixed to the
   // projector, not the slide (they stay put through a slide change and on the bare light), multiplied into its light;
   // one small texture painted once.
-  const dustTex = new THREE.CanvasTexture(glassDust());
-  dustTex.flipY = false; dustTex.generateMipmaps = false; dustTex.minFilter = THREE.LinearFilter; dustTex.magFilter = THREE.LinearFilter;
+  // (A texel of clear glass until the screen first comes down: the dust painted and sent then, not in the battle's
+  // start-up frames, where the board's warm-up draws it once.)
+  const clearGlass = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+  clearGlass.needsUpdate = true;
+  let dustTex: THREE.Texture | null = null;
   // The title's 1985 (the opening's): its outline's and fill's ink and their order, a texture of its own (the table
   // room's board only; elsewhere a texel), its trace and fill moved by uniforms: no slide is painted as it fills.
   const yearSize = mount.withYear ? SLIDE_SIZE : { w: 1, h: 1 }, yearData = new Uint8Array(yearSize.w * yearSize.h * 4).fill(255);
@@ -159,13 +162,14 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
    * added; x the keystone undone): its pool's cut corners and soft edge, one even colour with a gentle falloff (the
    * owner, 2026-12-13, one even light, no dots), the glass's dust found in it rather than seen; the room's dim light
    * round it. */
+  const dustNode = texture(clearGlass);
   const lightAt = (x: THREE.Node<'float'>, y: THREE.Node<'float'>) => {
     const lu = x.div(LIGHT.hx), lv = y.div(LIGHT.hy), ax = abs(lu), ay = abs(lv);
     const edge = max(max(ax, ay), ax.add(ay).div(2 - LIGHT.cut));
     const inside = float(1).sub(smoothstep(1 - LIGHT.soft, 1.0, edge));
     const r = length(vec2(lu, lv.mul(0.92)));
     const fall = mix(float(1), float(1 - LIGHT.fall), smoothstep(0, 1.15, r).pow(1.3));
-    const dust = float(1).sub(float(1).sub(texture(dustTex, vec2(lu.mul(0.5).add(0.5), float(0.5).sub(lv.mul(0.5)))).r).mul(DUST_GAIN));
+    const dust = float(1).sub(float(1).sub(dustNode.sample(vec2(lu.mul(0.5).add(0.5), float(0.5).sub(lv.mul(0.5)))).r).mul(DUST_GAIN));
     const pool = vec3(...LIGHT.tint).mul(fall).mul(dust);
     return pool.mul(inside).add(vec3(LIGHT.room, LIGHT.room * 0.99, LIGHT.room * 0.96).mul(float(1).sub(inside)));
   };
@@ -362,6 +366,11 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
 
   /** Paints `slide` onto the sheet (or lays a picture painted already) and sends it. */
   const paint = (slide: Slide | BoardPicture) => {
+    const at = performance.now();
+    paintOn(slide);
+    performance.measure('board-paint', { start: at });
+  };
+  const paintOn = (slide: Slide | BoardPicture) => {
     if ('picture' in slide) {
       const g = canvas.getContext('2d')!;
       g.globalCompositeOperation = 'copy'; g.drawImage(slide.picture, 0, 0, canvas.width, canvas.height); g.globalCompositeOperation = 'source-over';
@@ -478,6 +487,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
         if (st.warmFrames === 3) tex.needsUpdate = true;
         st.warmFrames--;
         group.visible = st.warmFrames > 0;
+        // (Not the beam's motes: their pipeline is built at the first ESC, not in the battle's start-up frames.)
+        motes.mesh.visible = false;
         group.position.set(40, 0, -3); group.rotation.set(0, 0, 0); group.scale.setScalar(1);
         return;
       }
@@ -511,6 +522,13 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       laidU.value = st.laid;
       // (The beam's motes placed for this frame: the camera's place in the rig's own frame, its lens.)
       group.updateMatrixWorld();
+      // (The glass's dust and the motes from the screen's first coming down.)
+      if (!dustTex) {
+        dustTex = new THREE.CanvasTexture(glassDust());
+        dustTex.flipY = false; dustTex.generateMipmaps = false; dustTex.minFilter = THREE.LinearFilter; dustTex.magFilter = THREE.LinearFilter;
+        dustNode.value = dustTex;
+      }
+      motes.mesh.visible = true;
       motes.place(group, cam, innerHeight, st.clockS);
       // The presses taken over the whole view while the wall is up (none reaches the map behind it), its hooks placed.
       catcher.style.display = st.shown >= 1 ? '' : 'none';
@@ -521,7 +539,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       group.removeFromParent();
       for (const m of meshes) m.geometry.dispose();
       for (const m of [faceMat, shadow, wallMat, darkMat]) m.dispose();
-      tex.dispose(); yearTex.dispose(); dustTex.dispose(); motes.dispose();
+      tex.dispose(); yearTex.dispose(); clearGlass.dispose(); dustTex?.dispose(); motes.dispose();
       catcher.remove();
     },
   };
