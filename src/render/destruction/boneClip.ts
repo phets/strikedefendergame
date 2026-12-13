@@ -17,7 +17,7 @@ import { OFF } from './collapseShared';
 /** One bound track: its bone, the bone's position or turn, its keys' times and values; the times up to which it holds
  * its first key's value and from which its last's (Infinity: it never changes), and the key it last set its bone to
  * and held (0, its last key's index; -1 between keys). */
-interface Track { node: THREE.Object3D; target: number[] | THREE.Quaternion | THREE.Vector3; isTurn: boolean; times: ArrayLike<number>; values: ArrayLike<number>; last: number; from: number; to: number; held: number }
+interface Track { node: THREE.Object3D; target: number[] | THREE.Quaternion | THREE.Vector3; isTurn: boolean; times: ArrayLike<number>; values: ArrayLike<number>; last: number; from: number; to: number; held: number; /** Its target's setter cell (SETTER). */ cell: { setter: Track | null } }
 
 /** A clip bound to a clone's bones: its tracks and length, s, and the skeletons under its root (each told when posed). */
 export interface BoneClip { tracks: Track[]; duration: number; skeletons: THREE.Skeleton[] }
@@ -31,7 +31,10 @@ export function boneClip(root: THREE.Object3D, clip: THREE.AnimationClip): BoneC
     const dot = t.name.lastIndexOf('.'), node = byName.get(t.name.slice(0, dot)), prop = t.name.slice(dot + 1);
     if (!node || (prop !== 'position' && prop !== 'quaternion')) continue;
     const isTurn = prop === 'quaternion', { from, to } = spanOf(t.times, t.values, isTurn ? 4 : 3);
-    tracks.push({ node, target: isTurn ? node.quaternion : node.position, isTurn, times: t.times, values: t.values, last: 0, from, to, held: -1 });
+    const target = isTurn ? node.quaternion : node.position;
+    let cell = SETTER.get(target);
+    if (!cell) { cell = { setter: null }; SETTER.set(target, cell); }
+    tracks.push({ node, target, isTurn, times: t.times, values: t.values, last: 0, from, to, held: -1, cell });
   }
   return { tracks, duration: clip.duration, skeletons };
 }
@@ -48,9 +51,11 @@ function spanOf(times: ArrayLike<number>, values: ArrayLike<number>, size: numbe
   return { from: times[a]!, to: times[b]! };
 }
 
-/** The track that last set each bone's position or turn (its `held` the key it set): one that would set it to that
- * key again is passed over. */
-const SETTER = new WeakMap<object, Track>();
+/** Each bone's position's or turn's cell holding the track that last set it (its `held` the key it set): one that would
+ * set it to that key again is passed over. Looked up as a clip is bound, every clip's tracks on one bone sharing it
+ * (a WeakMap read and written for every track of every falling piece each frame was a steady part of the collapses'
+ * frame work). */
+const SETTER = new WeakMap<object, { setter: Track | null }>();
 
 /** The bones of `c` posed at `t` s (held at its ends); a bone held still (core/stillMatrices.ts) composed again where
  * it was posed, so a pose that moves nothing costs three's matrix walk nothing. */
@@ -62,12 +67,12 @@ export function pose(c: BoneClip, t: number): void {
     // (Held at its first or last key: set only if its bone holds something else.)
     const at = isEvery ? (t <= times[0]! || n === 1 ? 0 : t >= times[n - 1]! ? n - 1 : -1) : t <= tr.from ? 0 : t >= tr.to ? n - 1 : -1;
     if (at >= 0) {
-      if (!isEvery && tr.held === at && SETTER.get(tr.target) === tr) continue;
+      if (!isEvery && tr.held === at && tr.cell.setter === tr) continue;
       set(tr, size, at, at, 0);
-      tr.held = at; SETTER.set(tr.target, tr); isMoved = true;
+      tr.held = at; tr.cell.setter = tr; isMoved = true;
       continue;
     }
-    tr.held = -1; SETTER.set(tr.target, tr); isMoved = true;
+    tr.held = -1; tr.cell.setter = tr; isMoved = true;
     // (The key before t: from the last one found, as time mostly runs forward; else a search.)
     let k = tr.last < n - 1 && times[tr.last]! <= t ? tr.last : 0;
     if (times[k + 1]! <= t) { let lo = k, hi = n - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (times[mid]! <= t) lo = mid; else hi = mid; } k = lo; }
