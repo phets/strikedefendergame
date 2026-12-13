@@ -14,6 +14,7 @@ import { mmssRound } from '../timeText';
 import { RESULT_REVEAL, resultSlide, revealAt } from './boardLayout';
 import { createWhiteboard, type BoardMount, type Whiteboard } from './whiteboard';
 import { slideFaceIn } from './boardArt';
+import { grainAt } from '../../render/marks/feltGrain';
 import specialElite from '../fonts/special-elite.woff?url';
 import leroyLettering from '../fonts/leroy-lettering.woff?url';
 
@@ -28,6 +29,9 @@ export function mountBoard(overlay: Parameters<typeof createWhiteboard>[0], host
   if (isResults) live = board;
   // (The result's keys, the battle's only: Enter again, M the map, N the next mission, while its slide is on.)
   if (isResults && !mount.attach) bindKeys('result', resultKeys({ isShown: () => board.kind === 'result' && board.isLive, has: id => !!board.boxOf(id), press: id => resultPress?.(id) }), signal);
+  // (The felt's grain, which every felt mark on a sheet reads, made now with the board, in the battle's set-up (once a
+  // page): made at a sheet's first mark instead, it took 6-8 ms there, and held a frame of the result's rise 30 ms.)
+  grainAt(0, 0);
   // (The sheets' two faces loaded first: no slide is painted, nor any mark painted ahead, before they are in.)
   void slideFaceIn({ typed: specialElite, lettered: leroyLettering }).catch(e => console.error(e));
   // The pictures' hook (window.__board, read-only but for staging a result, as window.__outer stages the old one): the
