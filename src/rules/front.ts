@@ -106,6 +106,7 @@ import { aimStretches, fireFront } from './frontFire';
 import { meetingOf, stepMeeting } from './frontMeet';
 import { atRiver, isOnBank, topOf } from './frontRiver';
 import { isHeldFront, isHoldWon, watchHold } from './frontReserve';
+import { isTakeHeld, watchTake } from './frontTake';
 import { refillLine } from './frontRefill';
 import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
 import { frameOf, gapToPoint, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
@@ -148,6 +149,9 @@ export interface FrontState {
   /** A hold (src/rules/frontReserve.ts): since when the enemy's reserve has been spent with every stretch standing
    * (game time, s); absent while it is not so, and in a front without a reserve. */
   stoodAt?: number;
+  /** A front that names a bridge to take (src/rules/frontTake.ts): since when the advance has stood reached with the
+   * bridge ours (game time, s); absent while it is not so, and in a front that names none. */
+  takenAt?: number;
   /** A front with the enemy's reserve (src/rules/frontReserve.ts): the types of his reserve's vehicles not yet sent,
    * in the order they come. Absent in a front without one. */
   reserve?: string[];
@@ -238,6 +242,7 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   fireFront(s, b, f, front, knockOut);
   refillLine(s, b, f, front);
   watchHold(s, f, front);
+  watchTake(s, f, front, isAdvanceReached(s));
 }
 
 /** The front as the act played now reads it: the act's own (its rules' numbers, its platoons), or the mission's. */
@@ -383,12 +388,22 @@ export function isBrokenThrough(s: Battle, k: number): boolean {
 
 /** Whether the front mission is won: every pushing stretch at the far edge (within the front's `won` m of it; the
  * holding ones need not be: src/rules/frontObjective.ts, by the objective of the act played, the last), and at least one pushes; in a mission in acts, never before its last act; a hold (a front with the enemy's reserve and no
- * acts), once the reserve is spent and our line still stands (src/rules/frontReserve.ts). False in a battle without
- * a front. */
+ * acts), once the reserve is spent and our line still stands (src/rules/frontReserve.ts); a front that names a bridge to
+ * take, once the advance and the bridge have been held `hold.stand` s on end (src/rules/frontTake.ts). False in a
+ * battle without a front. */
 export function isFrontWon(s: Battle): boolean {
   const f = s.cfg.front, front = s.front;
   if (!f || !front || front.isForming || (f.acts && (front.act ?? 0) < f.acts.length - 1)) return false;
   if (isHeldFront(s) && !f.acts) return isHoldWon(s);
+  return isAdvanceReached(s) && (f.take === undefined || isTakeHeld(s));
+}
+
+/** Whether the front's advance has reached its ground: every pushing stretch (by the act played's objective) at its
+ * far edge, and at least one pushes. False before the last act of a mission in acts, in a meeting before its line
+ * forms, and in a battle without a front. */
+function isAdvanceReached(s: Battle): boolean {
+  const f = s.cfg.front, front = s.front;
+  if (!f || !front || front.isForming || (f.acts && (front.act ?? 0) < f.acts.length - 1)) return false;
   const pushing = pushingOf(actSpecOf(f, front));
   return pushing > 0 && stretchesWon(s) === pushing;
 }

@@ -210,6 +210,7 @@ function checkMissionFront(out: Problems, v: unknown): void {
     if (pts.length < 2) out.push(`front.crossings[${k}]: a line of two points or more, bank to bank`);
     pts.forEach((p, j) => checkPoint(out, `front.crossings[${k}][${j}]`, p));
   });
+  checkTake(out, f);
   if (Array.isArray(f.edge)) f.edge.forEach((e, k) => { if (e !== 'river' && e !== 'strip') out.push(`front.edge[${k}]: "river" or "strip"`); });
   else if (f.edge !== undefined && f.edge !== 'river') out.push('front.edge: "river", one a stretch, or absent');
   if (Array.isArray(f.edge) && f.edge.length !== n) out.push(`front.edge: one a stretch (${n})`);
@@ -218,6 +219,15 @@ function checkMissionFront(out: Problems, v: unknown): void {
   checkString(out, 'front.flank.side', flank.side, ['left', 'right']);
   checkNumber(out, 'front.flank.off', flank.off, 0, OFF_MOST_M, true);
   if (f.meeting === true) out.push('front.flank: none in a meeting');
+}
+
+/** Notes the problems of a front's bridge to take (`take`, optional; src/rules/frontTake.ts): a whole index into its
+ * own `crossings`. */
+function checkTake(out: Problems, f: Record<string, unknown>): void {
+  if (f.take === undefined) return;
+  const n = Array.isArray(f.crossings) ? f.crossings.length : 0;
+  if (!n) { out.push('front.take: names a crossing, but the front has no `crossings`'); return; }
+  if (checkNumber(out, 'front.take', f.take, 0, n - 1) && !Number.isInteger(f.take)) out.push('front.take: not a whole number');
 }
 
 /** Notes the problems of a front's objective (`v`, optional, at `at`: the mission's or an act's; src/rules/frontObjective.ts
