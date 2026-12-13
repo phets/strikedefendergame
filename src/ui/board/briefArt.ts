@@ -30,9 +30,18 @@ export interface MapKit { pen: Readonly<Record<Ink, readonly [number, number, nu
 
 /** A tile of the map's canvas painted at a time, px, and how far past it its strokes are drawn (their felt then finds
  * no edge at the tile's own). */
-const TILE = { px: 160, over: 24 } as const;
+const TILE = { px: 72, over: 22 } as const;
 /** The most of a step's time a job's slices take, ms (whiteboard.ts AHEAD_MS is the frame's whole share). */
-const SLICE_MS = 1.6;
+const SLICE_MS = 1.0;
+
+/** What the last call of a map's job did (its `board-warm` measure's detail: the marks, the plan, a tile's felt, a
+ * label). */
+let phase = '';
+/** What the last call of a map's job did. */
+export const briefJobPhase = (): string => phase;
+
+/** The one canvas a tile's felt is laid in (made once: a canvas a tile added to the collections in the steps). */
+let tileCanvas: HTMLCanvasElement | null = null;
 
 /** The maps' sources by mission id (tableBrief.ts registers them), and the maps painted or being painted. */
 const sources = new Map<string, MapSource>();
@@ -82,7 +91,7 @@ export function briefMapJob(id: string, kit: MapKit): (() => boolean) | null {
   };
   /** One tile's strokes of one ink drawn, their felt laid, multiplied onto the map. */
   const paintTile = (i: number, j: number, ink: Ink, angle: number | undefined, list: readonly Mark[]) => {
-    const ox = i * TILE.px - TILE.over, oy = j * TILE.px - TILE.over, size = TILE.px + 2 * TILE.over, c = canvasOf(size, size), g = c.getContext('2d', { willReadFrequently: true })!;
+    const ox = i * TILE.px - TILE.over, oy = j * TILE.px - TILE.over, size = TILE.px + 2 * TILE.over, c = (tileCanvas ??= canvasOf(size, size)), g = c.getContext('2d', { willReadFrequently: true })!;
     g.fillStyle = '#fff'; g.fillRect(0, 0, size, size);
     g.strokeStyle = `rgb(${kit.pen[ink].join(',')})`; g.lineWidth = kit.tip; g.lineCap = 'round'; g.lineJoin = 'round';
     g.beginPath();
@@ -96,15 +105,21 @@ export function briefMapJob(id: string, kit: MapKit): (() => boolean) | null {
   };
   const job = () => {
     const from = performance.now();
+    phase = '';
     if (!marks) {
       do { const r = gen.next(); if (r.done) { marks = r.value; break; } } while (performance.now() - from < SLICE_MS);
-      if (!marks) return true;
+      phase = 'marks';
+      return true;
+    }
+    if (!canvas) {
       canvas = canvasOf(w, h);
       const g = canvas.getContext('2d')!;
       g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
       plan(marks);
+      phase = 'plan';
       return true;
     }
+    phase = tasks.length > marks.labels.length ? 'felt' : 'label';
     tasks.shift()?.();
     if (tasks.length) return true;
     maps.set(id, { canvas, job: null });

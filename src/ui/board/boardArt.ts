@@ -15,7 +15,7 @@
 import { feltOn } from '../table/feltStroke';
 import { canvasOf, seeded } from '../table/slideArt';
 import { A4, ASPECT, FIGURE, HANDS, lettersAt, mmV, PEN_TIP, scaleU, SLIDE_H, UNDER_MM, type Box, type Hand, type Ink, type Item, type Slide } from './boardLayout';
-import { briefMapCanvas, briefMapJob, type MapKit } from './briefArt';
+import { briefJobPhase, briefMapCanvas, briefMapJob, type MapKit } from './briefArt';
 
 /** The slide's texels across (SLIDE_H high). */
 const SLIDE_W = Math.round(SLIDE_H * ASPECT);
@@ -436,7 +436,7 @@ export function warmSteps(slides: readonly Slide[]): (() => void | boolean)[] {
   const timed = (what: string, run: () => void) => () => { const at = performance.now(); run(); performance.measure('board-warm', { start: at, detail: what }); };
   return slides.flatMap(s => s.items.flatMap(it => {
     // (A briefing's map: its one job, a slice a call, called again while it has more: true.)
-    if (it.kind === 'map') { const job = briefMapJob(it.key, MAP_KIT); return job ? [() => { const at = performance.now(), more = job(); performance.measure('board-warm', { start: at, detail: `brief ${it.key}` }); return more; }] : []; }
+    if (it.kind === 'map') { const job = briefMapJob(it.key, MAP_KIT); return job ? [() => { const at = performance.now(), more = job(); performance.measure('board-warm', { start: at, detail: `brief ${it.key} ${briefJobPhase()}` }); return more; }] : []; }
     const len = it.kind === 'rule' ? Math.hypot((it.u1 - it.u0) * SLIDE_W, (it.v1 - it.v0) * SLIDE_H) : it.kind === 'scale' ? (it.u1 - it.u0) * SLIDE_W : 0;
     const pieces = len ? ruledSteps(len, PEN_TIP, 'black', it.kind === 'rule' ? 3 : 11).map((p, k) => timed(`${it.kind} piece ${k}`, p)) : [];
     return [...pieces, timed(`${it.kind} ${'text' in it ? it.text : 'id' in it ? it.id : ''}`, () => drawItem(null, it, scratch))];

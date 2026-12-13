@@ -48,19 +48,19 @@
       "map": { "x0": -1350, "y1": -2700, "k": 0.055 },
       "push": null,
       "courses": [],
-      "units": [[-830, -3250], [-1180, -4000]],
+      "units": [[-830, -3250], [-1050, -4100]],
       "ourPush": { "path": [[-760, -3700], [-400, -3715], [-50, -3740], [400, -3770], [760, -3798]], "label": "BRIDGEHEAD" },
       "labels": [
         { "text": "GEISA", "at": [600, -4500] },
         { "text": "BORDER", "at": [-1150, -4400] },
-        { "text": "ULSTER", "at": [1180, -3000] }
+        { "text": "ULSTER", "at": [1340, -2955] }
       ]
     },
     "geisa-south": {
       "day": 16,
       "win": "WIN THE LINE",
       "paragraphs": [
-        ["ENEMY:", "ARMOUR EXPECTED OVER", "THE SOUTH AND TOWN", "BRIDGES AND UP THE", "WEST ROAD. MAIN PUSH", "EXPECTED OVER THE", "SOUTH BRIDGE ABOUT", "08:00."],
+        ["ENEMY:", "ARMOUR EXPECTED OVER", "BOTH BRIDGES AND UP", "THE WEST ROAD. MAIN", "PUSH OVER THE SOUTH", "BRIDGE ABOUT 08:00."],
         ["OUR FORCES:", "OUR TANKS ATTACK", "ALONG THE ULSTER", "SOUTH OF GEISA AND", "HOLD IN THE SOUTH."],
         ["STRIKE SUPPORT:", "SUPPORT OUR TANKS.", "STOP HIS COLUMNS AT", "THE SOUTH BRIDGE."]
       ],
@@ -79,10 +79,10 @@
     },
     "geisa-town": {
       "day": 17,
-      "win": "TAKE THE EAST QUARTER",
+      "win": "TAKE EAST QUARTER",
       "paragraphs": [
-        ["ENEMY:", "ARMOUR EXPECTED DOWN", "THE EAST ROAD AND", "OVER THE FIELDS.", "COUNTER-ATTACK", "EXPECTED DOWN THE", "EAST ROAD ABOUT", "07:00."],
-        ["OUR FORCES:", "OUR TANKS ATTACK", "INTO GEISA'S EAST", "QUARTER."],
+        ["ENEMY:", "ARMOUR EXPECTED DOWN", "THE EAST ROAD AND", "OVER THE FIELDS.", "COUNTER-ATTACK DOWN", "THE EAST ROAD ABOUT", "07:00."],
+        ["OUR FORCES:", "OUR TANKS TAKE THE", "EAST QUARTER."],
         ["STRIKE SUPPORT:", "SUPPORT OUR ATTACK.", "BREAK HIS", "COUNTER-ATTACK.", "SPARE THE HOUSES."]
       ],
       "map": { "x0": 250, "y1": -3250, "k": 0.0838 },

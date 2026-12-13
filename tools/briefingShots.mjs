@@ -44,10 +44,11 @@ const caseWith = async save => {
 const steps = page => page.evaluate(() => {
   const by = {};
   for (const e of performance.getEntriesByName('board-warm')) {
-    const m = /^brief (.+)$/.exec(e.detail ?? '');
+    const m = /^brief (\S+) ?(\S*)$/.exec(e.detail ?? '');
     if (!m) continue;
-    const s = (by[m[1]] ??= { steps: 0, worstMs: 0, totalMs: 0 });
-    s.steps++; s.worstMs = Math.max(s.worstMs, +e.duration.toFixed(2)); s.totalMs = +(s.totalMs + e.duration).toFixed(1);
+    const s = (by[m[1]] ??= { steps: 0, worstMs: 0, worstIs: '', totalMs: 0 });
+    s.steps++; s.totalMs = +(s.totalMs + e.duration).toFixed(1);
+    if (e.duration > s.worstMs) { s.worstMs = +e.duration.toFixed(2); s.worstIs = m[2]; }
   }
   return by;
 });
@@ -81,7 +82,9 @@ try {
   for (const id of MISSIONS) {
     await page.click(`[data-mission="${id}"]`, { force: true });
     await page.waitForFunction(m => window.__brief.shown() === m && window.__brief.isLive(), id, { timeout: 60000 });
+    // (The pointer off the words, then the keys' choice back on START: the arrows go round START, BACK.)
     await page.mouse.move(2, 2);
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(900);
     await page.screenshot({ path: join(out, `${id}-frame.png`) });
     console.log(`briefingShots: ${id}-frame`);

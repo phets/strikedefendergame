@@ -202,7 +202,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   const { mission: m, def, ground: gd } = input, F = MAP_FRAME, v = gd.view, k = v.k;
   const mm = (p: P): P => [F.x0 + (p[0] - v.x0) * k, F.y0 + (v.y1 - p[1]) * k];
   const mmOf = (l: Line, simplifyM = 0): P[] => (simplifyM ? simplify(l, simplifyM) : l).map(mm);
-  const box: Rect = { x0: F.x0 - 40, y0: F.y0 - 40, x1: F.x1 + 40, y1: F.y1 + 40 }, RES = 0.25;
+  const box: Rect = { x0: F.x0 - 4, y0: F.y0 - 4, x1: F.x1 + 4, y1: F.y1 + 4 }, RES = 0.25;
   const inFrame = (p: P, inset = 0) => p[0] > F.x0 + inset && p[0] < F.x1 - inset && p[1] > F.y0 + inset && p[1] < F.y1 - inset;
   const marks: Mark[] = [], labels: LabelMark[] = [], misplaced: string[] = [];
   const add = (ink: Ink, kind: string, pts: Line, angle?: number) => { for (const q of clipToRect(pts, F)) if (q.length > 1) marks.push({ ink, kind, pts: q, ...(angle === undefined ? {} : { angle }) }); };
@@ -246,12 +246,19 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
     const riv = riverMm.reduce((best, r) => (project(r, at).off < project(best, at).off ? r : best), riverMm[0] ?? [at, at]);
     addBridge(at, [(b[0] - a[0]) / L, (b[1] - a[1]) / L], wayAt(riv, project(riv, at).at, 1.5));
   }
-  for (const r of roadsMm) for (const w of riverMm) for (let i = 1; i < r.length; i++) for (let j = 1; j < w.length; j++) {
+  const boxOf = (l: Line, i: number) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of [l[i - 1]!, l[i]!]) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); } return { x0, y0, x1, y1 }; };
+  for (const r of roadsMm) for (const w of riverMm) for (let i = 1; i < r.length; i++) {
+    const rb = boxOf(r, i);
+    if (i % 40 === 0) yield;
+    for (let j = 1; j < w.length; j++) {
+    const wb = boxOf(w, j);
+    if (wb.x1 < rb.x0 || wb.x0 > rb.x1 || wb.y1 < rb.y0 || wb.y0 > rb.y1) continue;
     const at = crossing(r[i - 1]!, r[i]!, w[j - 1]!, w[j]!);
     // (Confirmed by a bridge of the network on this road (within 60 m of it) near the crossing: the drawn river, thinned
     // to 140 m, crosses the road up to a few hundred metres from where the real one does.)
     if (!at || !netMm.some(q => project(r, q).off <= confirm && Math.hypot(q[0] - at[0], q[1] - at[1]) <= SIZE.bridge.nearM * k)) continue;
     addBridge(at, wayAt(r, project(r, at).at, 1.5), wayAt(w, project(w, at).at, 1.5));
+    }
   }
   yield;
 
@@ -295,7 +302,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
     line = substring(line, t0, L - t1);
     if (c.then) line = chaikin([...line, ...c.then.map(mm)], 3);
     ends[i] = line[line.length - 1]!;
-    for (const q of cutBy(line, [bridgeOff], 3)) { add('red', 'course', q); stroke(q, 'course'); }
+    for (const q of cutBy(line, [bridgeOff], 6)) { add('red', 'course', q); stroke(q, 'course'); }
     if (c.head ?? true) { const h = headOf(line, SIZE.course.head); add('red', 'course', h); stroke(h, 'course'); }
     for (const mk of [groundOff, roadOff]) mk.line(line, SIZE.clear);
   });
@@ -371,8 +378,8 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
     // (A dash cut short by the frame's edge is kept only when it reads as one.)
     if (on && run.length > 1 && lengthOf(run) > 1.5) { add('black', 'border', run); stroke(run, 'border'); }
   }
-  for (const r of roadsMm) stroke(r, 'road');
-  for (const r of riverMm) stroke(r, 'river');
+  for (const r of roadsMm) { stroke(r, 'road'); yield; }
+  for (const r of riverMm) { stroke(r, 'river'); yield; }
   yield;
 
   // The labels: the hour tag at the push's tip, then the briefing's, each in the first place round its anchor whose box
@@ -418,35 +425,47 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
       }
     }
     place(l.text, anchor, l.ink ?? 'black', l.dx === undefined ? undefined : [anchor[0] + l.dx, anchor[1] + (l.dy ?? 0)]);
+    yield;
   }
   yield;
 
   // The ground under it all: the woods (green, cross-hatched), the towns (brown, hatched), the river (cyan), the roads.
   const keep = (rings: P[][], at: P[] | undefined) => (at ? rings.filter(r => at.some(p => isInside(p, r))) : rings);
-  const insetOff = new Mask(box, RES);
-  for (const r of keep(gd.woods, def.woods)) {
-    const ring = chaikinClosed(simplifyRing(r, SIZE.woods.simplifyM).map(mm), SIZE.woods.smooth);
-    for (const q of cutBy([...ring, ring[0]!], [groundOff, outside], SIZE.woods.least)) add('green', 'woods', q);
-    insetOff.ring(ring, 0);
-    yield;
-  }
-  // (The hatch inside each wood, kept off its outline by the inset: the inset mask is the woods' inside shrunk.)
-  const shrink = new Mask(box, RES);
-  for (const r of keep(gd.woods, def.woods)) {
-    const ring = chaikinClosed(simplifyRing(r, SIZE.woods.simplifyM).map(mm), SIZE.woods.smooth);
-    shrink.line([...ring, ring[0]!], SIZE.woods.inset);
-    for (const a of [45, -45]) for (const seg of hatchIn(ring, a, SIZE.woods.spacing)) for (const q of cutBy(seg, [groundOff, outside, shrink], SIZE.woods.hatchLeast)) add('green', 'woods-hatch', q, (a * Math.PI) / 180);
-    yield;
-  }
-  const townShrink = new Mask(box, RES);
-  for (const r of keep(gd.towns, def.towns)) {
+  // (The towns the briefing names: briefs.json's, else those holding one of its labels' places; drawn first, and the
+  // woods kept out of them: a town's hatch over a wood's read as a tangle.)
+  const towns = keep(gd.towns, def.towns ?? (def.labels ?? []).map(l => l.at)), inTown = new Mask(box, RES), townShrink = new Mask(box, RES);
+  for (const r of towns) {
     const ring = chaikinClosed(simplifyRing(r, SIZE.towns.simplifyM).map(mm), SIZE.towns.smooth);
     for (const q of cutBy([...ring, ring[0]!], [groundOff, outside], SIZE.towns.least)) add('brown', 'town', q);
     townShrink.line([...ring, ring[0]!], SIZE.towns.inset);
-    for (const seg of hatchIn(ring, -45, SIZE.towns.spacing)) for (const q of cutBy(seg, [groundOff, outside, townShrink], SIZE.towns.hatchLeast)) add('brown', 'town-hatch', q, -Math.PI / 4);
+    inTown.ring(ring, SIZE.towns.inset);
+    let n = 0;
+    for (const seg of hatchIn(ring, -45, SIZE.towns.spacing)) {
+      for (const q of cutBy(seg, [groundOff, outside, townShrink], SIZE.towns.hatchLeast)) add('brown', 'town-hatch', q, -Math.PI / 4);
+      if (++n % 8 === 0) yield;
+    }
     yield;
   }
-  for (const r of riverMm) for (const q of cutBy(r, [riverOff, outside], 1)) add('cyan', 'river', q);
+  const woods = keep(gd.woods, def.woods), shrink = new Mask(box, RES);
+  for (const r of woods) {
+    const ring = chaikinClosed(simplifyRing(r, SIZE.woods.simplifyM).map(mm), SIZE.woods.smooth);
+    for (const q of cutBy([...ring, ring[0]!], [groundOff, outside, inTown], SIZE.woods.least)) add('green', 'woods', q);
+    yield;
+    // (The hatch inside, kept off its outline by the inset.)
+    shrink.line([...ring, ring[0]!], SIZE.woods.inset);
+    for (const a of [45, -45]) {
+      let n = 0;
+      for (const seg of hatchIn(ring, a, SIZE.woods.spacing)) {
+        for (const q of cutBy(seg, [groundOff, outside, shrink, inTown], SIZE.woods.hatchLeast)) add('green', 'woods-hatch', q, (a * Math.PI) / 180);
+        if (++n % 8 === 0) yield;
+      }
+      yield;
+    }
+  }
+  for (const r of riverMm) {
+    // (In pieces: the river's line is the longest.)
+    for (let at = 0, L = lengthOf(r); at < L; at += 60) { for (const q of cutBy(substring(r, at, Math.min(L, at + 60.2)), [riverOff, outside], 0)) add('cyan', 'river', q); yield; }
+  }
   yield;
   const drawn = new Mask(box, RES);
   for (const r of roadsMm) {

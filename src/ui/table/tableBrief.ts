@@ -23,6 +23,7 @@ import { focusAfter } from '../board/boardKeys';
 import briefs from '../board/briefs.json';
 import briefMaps from '../board/briefMaps.json';
 import { modelAt, openMission, type TableParts } from './tableState';
+import { isStarting } from '../../game/startup';
 import { glassDust, HOVER_PEN, newBoardSlide, paintBoardSlide, SHEET } from '../board/boardArt';
 import { A4, PEN_MM, uOfMm, vOfMm, type Slide } from '../board/boardLayout';
 
@@ -70,6 +71,9 @@ export function createTableBrief(p: TableParts) {
     const wall = p.wall, slide = wall && !st.busy && st.view === 'table' && openMission(st, id) ? slideOf(id) : null;
     if (!wall || !slide || id === shown || starting) return;
     focus = 'start';
+    // (Its marks painted in the frames' slices if they are not yet (a press before the painting ahead got to it): the
+    // screen waits for them on its bare light, never one long frame.)
+    wall.warmSoon([slide]);
     if (wall.kind === KIND && shown) wall.change(slide, input, 1, focus); else wall.show(KIND, slide, input, focus);
     shown = id;
   };
@@ -96,11 +100,14 @@ export function createTableBrief(p: TableParts) {
     /** Whether a briefing is up (or coming). */
     isUp: () => !!shown && p.wall?.kind === KIND,
     /** Each frame: a START waiting starts once the screen is rolled up (the dive takes the camera down from the table,
-     * not from the wall); the open missions' briefings pushed to be painted ahead once the case is open and idle. */
+     * not from the wall); the open missions' briefings pushed to be painted ahead once the case is open and idle (the
+     * world laid in). A press before that paints its own briefing first, the screen waiting on its bare light. */
     step() {
       const wall = p.wall;
       if (starting && (!wall || wall.lift <= 0)) { const id = starting; starting = null; p.input.start(id); }
-      if (!warmed && wall && st.view === 'table' && !st.busy && st.isDrawing && st.scene && !wall.kind) {
+      // (Only once the picked mission's world is laid into the table: its build's own work and collections, behind the
+      // table, landed on the briefings' steps and made them 18-41 ms.)
+      if (!warmed && wall && st.view === 'table' && !st.busy && st.isDrawing && st.scene && !wall.kind && !isStarting() && p.world.isLaidIn()) {
         warmed = true;
         const open = modelAt(st).missions.filter(t => t.isOpen && hasBrief(t.id)).map(t => t.id);
         const order = st.hatched && open.includes(st.hatched) ? [st.hatched, ...open.filter(id => id !== st.hatched)] : open;
@@ -116,9 +123,9 @@ export function createTableBrief(p: TableParts) {
 /** The sheet picture's size, px, and its pixels a millimetre of the A4 (the approved mock-up's: brief-final6.png). */
 const SHEET_PX = { w: 1600, h: 1130, mm: 4.6 } as const;
 /** The board's light as the sheet picture lays it (whiteboard.ts LIGHT: the cut corners, the gentle falloff, the
- * table lamp's colour; its brightness in the middle as the mock-up's, before the picture's tone map), the dust's gain
- * (whiteboard.ts DUST_GAIN). */
-const PICTURE_LIGHT = { cut: 0.14, fall: 0.12, soft: 0.012, tint: [1, 0.965, 0.918], room: 0.1, top: 0.93, dustGain: 3 } as const;
+ * table lamp's colour; its brightness in the middle as the mock-up's), and the dust's gain: its own (the board deepens it
+ * 3 times, whiteboard.ts DUST_GAIN, because the picture's tone map flattens it again; this picture has none). */
+const PICTURE_LIGHT = { cut: 0.14, fall: 0.12, soft: 0.012, tint: [1, 0.965, 0.918], room: 0.1, top: 0.93, dustGain: 1 } as const;
 
 /** Briefing slide `slide` as the wall shows it, for the shots (the spec's 5b: `<id>-sheet.png`): the A4 at 4.6 px a
  * millimetre in the middle of the projector's light (its cut corners, its falloff, the glass's dust), the sheet's body

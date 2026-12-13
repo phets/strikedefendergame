@@ -16,12 +16,27 @@ import { densityOf, grainAt } from '../../render/marks/feltGrain';
 /** A layer's pixels as the felt reads them: its ink's coverage (0 to 1) at each. */
 type Field = Float32Array;
 
+/** Scratch fields kept for the felt's passes, by slot (none made a pass: the briefing's map lays the felt a tile at a
+ * time, hundreds of times, and a fresh set of fields each time made collections of 40-280 ms in its steps). */
+const pool: Float32Array[] = [];
+/** Slot `k`'s field, `n` long (grown when too short; its values are whatever was left there). */
+function scratch(k: number, n: number): Float32Array {
+  let b = pool[k];
+  if (!b || b.length < n) b = pool[k] = new Float32Array(n);
+  return b.subarray(0, n);
+}
+/** The slots: the coverage, its blur, the ways' blur, the tensor's three fields and their blurs, the ways, and the
+ * blur's two passes' own. */
+const SLOT = { cover: 0, soft: 1, waysBlur: 2, xx: 3, xy: 4, yy: 5, sx: 6, sxy: 7, sy: 8, ways: 9, passA: 10, passB: 11 } as const;
+
 /** A box blur of `a` (`w` x `h`), `r` px each way (or only down the columns, `isDownOnly`), clamped at the edges,
- * twice (soft). */
-function blurred(a: Field, w: number, h: number, r: number, isDownOnly = false): Field {
+ * twice (soft), written into `into` (which must not be `a`). */
+function blurred(a: Field, w: number, h: number, r: number, isDownOnly: boolean, into: Field): Field {
   let src = a;
+  const writes = isDownOnly ? 2 : 4;
+  let k = 0;
   for (let pass = 0; pass < 2; pass++) for (const across of isDownOnly ? [false] : [true, false]) {
-    const out = new Float32Array(w * h), n = across ? w : h, lines = across ? h : w, at = (line: number, i: number) => (across ? line * w + i : i * w + line);
+    const out = k === writes - 1 ? into : scratch(k % 2 ? SLOT.passB : SLOT.passA, w * h), n = across ? w : h, lines = across ? h : w, at = (line: number, i: number) => (across ? line * w + i : i * w + line);
     for (let line = 0; line < lines; line++) {
       let sum = 0;
       for (let i = -r; i <= r; i++) sum += src[at(line, Math.min(n - 1, Math.max(0, i)))]!;
@@ -31,6 +46,7 @@ function blurred(a: Field, w: number, h: number, r: number, isDownOnly = false):
       }
     }
     src = out;
+    k++;
   }
   return src;
 }
@@ -38,12 +54,12 @@ function blurred(a: Field, w: number, h: number, r: number, isDownOnly = false):
 /** The way the ink runs at each pixel (its angle, rad): across the way its blurred coverage changes most, from the
  * gradient's tensor blurred `r` px (so a line's two sides agree). */
 function waysOf(cover: Field, w: number, h: number, r: number): Field {
-  const b = blurred(cover, w, h, Math.max(1, Math.round(r / 2))), xx = new Float32Array(w * h), xy = new Float32Array(w * h), yy = new Float32Array(w * h);
+  const b = blurred(cover, w, h, Math.max(1, Math.round(r / 2)), false, scratch(SLOT.waysBlur, w * h)), xx = scratch(SLOT.xx, w * h).fill(0), xy = scratch(SLOT.xy, w * h).fill(0), yy = scratch(SLOT.yy, w * h).fill(0);
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
     const k = y * w + x, gx = (b[k + 1]! - b[k - 1]!) * 0.5, gy = (b[k + w]! - b[k - w]!) * 0.5;
     xx[k] = gx * gx; xy[k] = gx * gy; yy[k] = gy * gy;
   }
-  const sx = blurred(xx, w, h, r), sxy = blurred(xy, w, h, r), sy = blurred(yy, w, h, r), out = new Float32Array(w * h);
+  const sx = blurred(xx, w, h, r, false, scratch(SLOT.sx, w * h)), sxy = blurred(xy, w, h, r, false, scratch(SLOT.sxy, w * h)), sy = blurred(yy, w, h, r, false, scratch(SLOT.sy, w * h)), out = scratch(SLOT.ways, w * h);
   for (let k = 0; k < w * h; k++) out[k] = 0.5 * Math.atan2(2 * sxy[k]!, sx[k]! - sy[k]!) + Math.PI / 2;
   return out;
 }
@@ -68,12 +84,12 @@ type Held = 'alpha' | 'white';
  * (its grain carried on, no seam: a ruled line's pieces, the briefing map's tiles). */
 export function feltOn(c: HTMLCanvasElement, held: Held, tip: number, angle?: number, grainX = 0, grainY = 0): void {
   const w = c.width, h = c.height, g = c.getContext('2d', { willReadFrequently: true })!, img = g.getImageData(0, 0, w, h), d = img.data;
-  const cover = new Float32Array(w * h);
+  const cover = scratch(SLOT.cover, w * h);
   // (Held in white: the ink's coverage where the layer is drawn at all, nothing where it is clear.)
   for (let k = 0; k < w * h; k++) cover[k] = (d[k * 4 + 3]! / 255) * (held === 'alpha' ? 1 : 1 - Math.min(d[k * 4]!, d[k * 4 + 1]!, d[k * 4 + 2]!) / 255);
   // (Strokes all level (`angle` 0, a rule painted level): the rim is found down the columns only, the blur along them
   // changing nothing but the ends; half the felt's cost on a sheet's 1700 px rule.)
-  const soft = blurred(cover, w, h, Math.max(1, Math.round(tip * 0.35)), angle === 0), ways = angle === undefined ? waysOf(cover, w, h, Math.max(2, Math.round(tip))) : null;
+  const soft = blurred(cover, w, h, Math.max(1, Math.round(tip * 0.35)), angle === 0, scratch(SLOT.soft, w * h)), ways = angle === undefined ? waysOf(cover, w, h, Math.max(2, Math.round(tip))) : null;
   // (A texel of the grain about a quarter of the tip: its lanes a felt's fibres, its streaks a few tips long.)
   const texel = Math.max(1, tip / 4), ca = Math.cos(angle ?? 0), sa = Math.sin(angle ?? 0);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {

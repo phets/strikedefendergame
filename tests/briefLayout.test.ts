@@ -6,7 +6,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { briefModelOf, briefSlide, columnFootMm, COLUMN_LOWEST_MM, dtgOf, PARA_COLS, recordOf, starWordsOf, wrap } from '../src/ui/board/briefLayout';
+import { briefModelOf, briefSlide, columnFootMm, COLUMN_LOWEST_MM, dtgOf, nameLinesOf, PARA_COLS, recordOf, starWordsOf, wrap } from '../src/ui/board/briefLayout';
 import type { BriefDef } from '../src/ui/board/briefMap';
 import briefs from '../src/ui/board/briefs.json';
 import { MISSIONS } from '../src/missions';
@@ -38,14 +38,21 @@ describe('the briefing slide', () => {
       expect(s.controls).toEqual(['back', 'start']);
       expect(s.items.filter(it => it.kind === 'map')).toHaveLength(1);
       // (Lettered: the name, START and BACK; nothing else.)
-      expect(s.items.filter(it => (it.kind === 'text' || it.kind === 'word') && it.hand === 'lettered').map(it => ('text' in it ? it.text : ''))).toEqual([MISSIONS[id]!.name!.toUpperCase(), 'START', 'BACK']);
+      expect(s.items.filter(it => (it.kind === 'text' || it.kind === 'word') && it.hand === 'lettered').map(it => ('text' in it ? it.text : ''))).toEqual([...nameLinesOf(MISSIONS[id]!.name!.toUpperCase()), 'START', 'BACK']);
     }
+  });
+  it('letters a name wider than the column on two lines, nothing shrunk', () => {
+    expect(nameLinesOf('BORDER')).toEqual(['BORDER']);
+    expect(nameLinesOf('SOUTH BRIDGE')).toEqual(['SOUTH', 'BRIDGE']);
+    expect(nameLinesOf('EAST QUARTER')).toEqual(['EAST', 'QUARTER']);
   });
   it('words the stars from the win and each condition', () => {
     expect(starWordsOf(MISSIONS['geisa-hold']!, 'HOLD THE BORDER')).toEqual(['HOLD THE BORDER', 'SPEND NOTHING', 'FLATTEN DEPOT A']);
     expect(starWordsOf(MISSIONS['geisa-nw']!, 'PUSH TO THE ULSTER')).toEqual(['PUSH TO THE ULSTER', 'WIN INSIDE 14 MIN', 'NO HITS ON OUR TANKS']);
     expect(starWordsOf(MISSIONS['geisa-south']!, 'WIN THE LINE')).toEqual(['WIN THE LINE', 'WIN INSIDE 12 MIN', 'LOSE AT MOST 1']);
-    expect(starWordsOf(MISSIONS['geisa-town']!, 'TAKE THE EAST QUARTER')).toEqual(['TAKE THE EAST QUARTER', 'SPARE THE TOWN', 'NO HITS ON OUR TANKS']);
+    expect(starWordsOf(MISSIONS['geisa-town']!, 'TAKE EAST QUARTER')).toEqual(['TAKE EAST QUARTER', 'SPARE THE TOWN', 'NO HITS ON OUR TANKS']);
+    // (A star's line ends before the rule's end: 20 characters at most.)
+    for (const id of GEISA) for (const w of starWordsOf(MISSIONS[id]!, DEFS[id]!.win)) expect(w.length, `${id}: ${w}`).toBeLessThanOrEqual(PARA_COLS);
   });
   it('writes the record line: not yet fought, lost, or won with its stars and its fastest win', () => {
     expect(recordOf(undefined, [false, false, false])).toBe('NOT YET FOUGHT');

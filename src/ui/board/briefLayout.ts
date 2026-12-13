@@ -16,7 +16,7 @@ import { MAP_FRAME, type BriefDef } from './briefMap';
 /** The column, mm on the A4 sheet (the mock-up's brief6_final.py): its left; the date-time group's, MISSION n's and
  * the name's baselines; the paragraphs' first baseline, their line's and paragraph's steps; the rule's right end; the
  * stars' step and size; START and BACK's baseline and the gap between them; the lowest the column may reach. */
-const COLUMN = { x: 189, dtg: 11, mission: 19, name: 31, first: 42, line: 5.8, para: 2.4, ruleTo: 291, starStep: 8.0, starR: 2.6, choices: 200, gap: 14, lowest: 185 } as const;
+const COLUMN = { x: 189, dtg: 11, mission: 19, name: 31, nameStep: 12, first: 42, line: 5.8, para: 2.4, ruleTo: 291, starStep: 8.0, starR: 2.6, choices: 200, gap: 14, lowest: 185 } as const;
 /** The most characters a typed paragraph line holds (the mock-up's assertion). */
 export const PARA_COLS = 20;
 /** How far round the map's frame its picture reaches, mm (a stroke on the neatline is half outside it). */
@@ -85,8 +85,12 @@ export function briefModelOf(m: Mission, def: Pick<BriefDef, 'day' | 'win' | 'pa
 export function briefSlide(b: BriefModel): Slide {
   const C = COLUMN, items: Item[] = [];
   items.push({ kind: 'map', key: b.id, u0: uOfMm(MAP_FRAME.x0 - MAP_PAD_MM), v0: vOfMm(MAP_FRAME.y0 - MAP_PAD_MM), u1: uOfMm(MAP_FRAME.x1 + MAP_PAD_MM), v1: vOfMm(MAP_FRAME.y1 + MAP_PAD_MM) });
-  items.push(writingAt(b.dtg, 'typed', C.x, C.dtg), writingAt(`MISSION ${b.n}`, 'typed', C.x, C.mission), writingAt(b.name, 'lettered', C.x, C.name));
-  let y = C.first;
+  items.push(writingAt(b.dtg, 'typed', C.x, C.dtg), writingAt(`MISSION ${b.n}`, 'typed', C.x, C.mission));
+  // (A name wider than the column is lettered on two lines, broken at a space (nothing is shrunk to fit), the column
+  // below it one line lower: SOUTH BRIDGE, EAST QUARTER.)
+  const names = nameLinesOf(b.name);
+  names.forEach((l, k) => items.push(writingAt(l, 'lettered', C.x, C.name + k * C.nameStep)));
+  let y = C.first + (names.length - 1) * C.nameStep;
   for (const para of b.paragraphs) {
     for (const line of para) { items.push(writingAt(line, 'typed', C.x, y)); y += C.line; }
     y += C.para;
@@ -102,6 +106,17 @@ export function briefSlide(b: BriefModel): Slide {
   items.push(writingAt(b.record, 'typed', C.x, y + 3));
   items.push(wordAt('start', 'START', 'lettered', C.x, C.choices), wordAt('back', 'BACK', 'lettered', C.x + widthOf('START', 'lettered') / mmU1() + C.gap, C.choices));
   return { items, controls: ['back', 'start'] };
+}
+
+/** A name's lines: one where it fits the column (its left to the rule's end), else two, broken at the space that
+ * leaves the longer line shortest. */
+export function nameLinesOf(name: string): string[] {
+  const room = COLUMN.ruleTo - COLUMN.x, wide = (t: string) => widthOf(t, 'lettered') / mmU1();
+  if (wide(name) <= room || !name.includes(' ')) return [name];
+  const words = name.split(' ');
+  let best: string[] = [name], worst = Infinity;
+  for (let k = 1; k < words.length; k++) { const l = [words.slice(0, k).join(' '), words.slice(k).join(' ')], w = Math.max(...l.map(wide)); if (w < worst) { worst = w; best = l; } }
+  return best;
 }
 
 /** The lowest baseline of the column's writing on `s` (mm; the test holds it above COLUMN.lowest, the choices aside). */
