@@ -180,6 +180,8 @@ try {
   // (A press on a mission's area hatches it; a second press on the hatched area starts it: the owner, 2026-12-11.)
   await page.click('[data-mission="geisa-hold"]', { force: true });
   await page.waitForTimeout(1500);
+  // (Every frame the battle's view draws logged from here, for the start's gate below: src/render/look/lookView.ts frameLog.)
+  await page.evaluate(() => { window.__frameLog = []; });
   await page.click('[data-start="geisa-hold"]');
   await page.waitForTimeout(700);
   await page.setViewportSize({ width: 1600, height: 720 });
@@ -196,14 +198,22 @@ try {
   const laid = await page.evaluate(() => document.body.dataset.laid ?? null);
   if (laid !== 'ahead') errors.push(`the battle was not laid ahead in the worker: ${laid}`);
   steps.push(`laid ${laid}`);
-  // The battle's start is smooth: no frame over EARLY_MS in its first EARLY_S of battle time (Rendering's threshold,
-  // read from the look's own log of slow frames, window.__look.slow: {ms, at} for each frame over 50 ms). Only the
-  // start is gated: a strike's frames reach about 100 ms on this machine and would make a whole-run gate flake.
+  // The battle's start is smooth: no frame over EARLY_MS in its first EARLY_S of battle time (Rendering's threshold).
+  // Read from every frame the view drew (window.__frameLog, set before the start: each frame's time since the last, the
+  // battle's time it showed, when it was done), not the look's log of slow frames (window.__look.slow, only those over
+  // 50 ms): read there, a start whose worst was under 50 ms reported 0. Only the start is gated: a call's frames reach
+  // about 100 ms on this machine and would make a whole-run gate flake.
   await page.waitForFunction(s => window.__strike.time() > s, EARLY_S, { timeout: 60000 });
-  const early = await page.evaluate(s => (window.__look?.slow ?? []).filter(f => f.at < s), EARLY_S);
+  const early = await page.evaluate(s => {
+    const log = window.__frameLog ?? [], frames = [];
+    for (let k = 0; k + 2 < log.length; k += 3) if (log[k + 1] < s) frames.push({ ms: log[k], at: log[k + 1] });
+    delete window.__frameLog;
+    return frames;
+  }, EARLY_S);
   const worst = early.reduce((a, f) => (f.ms > a.ms ? f : a), { ms: 0, at: 0 });
+  if (!early.length) errors.push(`no frame of the battle's first ${EARLY_S} s was logged (window.__frameLog): the start's gate measured nothing`);
   if (worst.ms > EARLY_MS) errors.push(`the battle's start froze: a ${Math.round(worst.ms)} ms frame at ${worst.at.toFixed(2)} s (at most ${EARLY_MS} ms in the first ${EARLY_S} s)`);
-  steps.push(`worst early frame ${Math.round(worst.ms)} ms`);
+  steps.push(`worst early frame ${Math.round(worst.ms)} ms at ${worst.at.toFixed(2)} s (of ${early.length} frames in the first ${EARLY_S} s)`);
   // The trees' stand-ins upright: each variant's drawn alone against its tree's near level, from its picture's camera;
   // upside down (its trunk in the air, as at the lowest rung) it matches the tree turned
   // over better than as drawn (src/render/trees/standInCheck.ts).
