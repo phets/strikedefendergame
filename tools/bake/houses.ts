@@ -1,5 +1,5 @@
 /**
- * The places paratroopers can hold (a video game's rules; the owner's paratroopers of 2026-11-28): the middles of the
+ * The building places a squad can hold (a video game's rules; the enemy's nests, src/rules/dismount.ts): the middles of the
  * area's buildings (buildings.bin, buildings.json) inside one of its patches (where the battles are fought and the houses
  * drawn: patch-<id>/patch.json `box`) and within NEAR m of a road a column can drive (not a track), written as
  * the area's houses.json, which the page reads with the roads (src/game/loadArea.ts) and the rules turn into a battle's
@@ -69,7 +69,7 @@ for (const area of process.argv.slice(2)) {
   const boxes = readdirSync(`areas/${area}`).filter(d => d.startsWith('patch-') && !own.has(d)).map(d => (JSON.parse(readFileSync(`areas/${area}/${d}/patch.json`, 'utf8')) as { box: BoxFile }).box).map(patchBox);
   const inPatch = ([x, y]: readonly [number, number, number]) => boxes.some(b => isInBox(b, x, y));
   // Each house: its middle (m, rounded) and its index in the area's buildings.
-  // (A building that is no place for paratroopers, a radome: tools/bake/extraBuildings.ts.)
+  // (A building that is no building place, a radome: tools/bake/extraBuildings.ts.)
   const notPlaces = new Set(json.notPlaces ?? []), middles = middlesOf(bin, json.offsets);
   const placesIn = (keep: (m: [number, number, number]) => boolean) => nearRoads(middles.filter(m => keep(m) && !notPlaces.has(m[2])), roads, NEAR).map(([x, y, k]) => [Math.round(x), Math.round(y), k]);
   const places = placesIn(inPatch), tables: Record<string, { places: number[][]; open: number[][] }> = {};

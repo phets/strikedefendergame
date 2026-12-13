@@ -107,7 +107,7 @@ interface LookScene {
   scene: THREE.Scene; camera: THREE.PerspectiveCamera; sun: THREE.DirectionalLight; ground: THREE.Mesh; patch: PatchFile;
   /** The ground's height: the patch's nearest sample (the area's grid outside it), and the drawn surface, bilinear. */
   groundAt(x: number, y: number): number;
-  /** Building `k` of the area package (buildings.json's order, as a paratroopers' place names it): its outline (x, y
+  /** Building `k` of the area package (buildings.json's order, as a building place names it): its outline (x, y
    * pairs, m) and its height over its base, m; null when the patch's buildings are not loaded or it has none. */
   footprint?(k: number): { ring: Float32Array; height: number } | null;
   surfaceAt(x: number, y: number): number;

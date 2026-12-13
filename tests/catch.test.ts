@@ -28,7 +28,7 @@ describe('what an aim would catch', () => {
   it('lights exactly the vehicles the order then hurts, for every weapon and many seeds', () => {
     // (Not the WEASEL's: it takes only anti-aircraft, none here; the last test has it refused.)
     let lit = 0;
-    for (const a of B.assets.filter(q => !q.weapon.drop && q.weapon.guided?.only !== 'aa')) for (let seed = 1; seed <= 6; seed++) {
+    for (const a of B.assets.filter(q => q.weapon.guided?.only !== 'aa')) for (let seed = 1; seed <= 6; seed++) {
       const s = newBattle([route], B, seed), w = a.weapon;
       runFor(s, B, B.column.firstAt + 25);
       const lead = s.vehicles[0]!, ahead = lead.along + B.column.speed * w.toImpact - 2 * B.column.gap;
@@ -60,12 +60,11 @@ describe('what an aim would catch', () => {
     expect(before - v.hp).toBeCloseTo(7, 6);
   });
 
-  it('a drop catches nothing; an order that cannot be given catches nothing', () => {
-    const c130 = B.assets.find(q => q.weapon.drop)!, weasel = B.assets.find(q => q.weapon.guided?.only === 'aa')!;
+  it('an order that cannot be given catches nothing', () => {
+    const weasel = B.assets.find(q => q.weapon.guided?.only === 'aa')!;
     const s = newBattle([route], B, 1);
     runFor(s, B, B.column.firstAt + 25);
     const p = vehiclePlace(s, s.vehicles[0]!);
-    expect(catchOf(s, c130, c130.weapon, p, p).caught).toEqual([]);
     // The WEASEL with no anti-aircraft to take: refused, so nothing lit.
     expect(catchOf(s, weasel, weasel.weapon, p, p)).toEqual({ at: s.time, caught: [], ghosts: [] });
     expect(orderStrike(s, weasel, weasel.weapon, p, p)).toBe(false);

@@ -4,7 +4,7 @@
  * battle's light as it is now and as it was (?light=old), <out>/<id>-<view>-<new|old>.png. Served by vite, headless on
  * the GPU, closed at the end.
  *
- *   node tools/aircraftLightShots.mjs <out folder> [ids, f16,a10,ah1,b52,c130] [views, all]   (LIGHT=new: the new only)
+ *   node tools/aircraftLightShots.mjs <out folder> [ids, f16,a10,ah1,b52] [views, all]   (LIGHT=new: the new only)
  *
  * @module
  */
@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { assertPackedFresh } from './packedFresh.mjs';
 import { WEBGPU_FLAG, launchBrowser, startVite } from './lib/lookPage.mjs';
 
-const [out, ids = 'f16,a10,ah1,b52,c130', only] = process.argv.slice(2);
+const [out, ids = 'f16,a10,ah1,b52', only] = process.argv.slice(2);
 if (!out) throw new Error('aircraftLightShots: node tools/aircraftLightShots.mjs <out folder> [ids] [views]');
 mkdirSync(out, { recursive: true });
 assertPackedFresh(ids.split(',').map(id => `packed/aircraft/${id}.glb`));
@@ -26,7 +26,7 @@ const VIEWS = {
   under: 'az=150&el=-18&dist=22&fov=32&ahead=0.5&bank=-15',
 };
 /** Each model's length over the F-16's (its views' distances scaled by it). */
-const SIZE = { f16: 1, a10: 1.07, ah1: 0.85, b52: 3.0, c130: 1.85, f111: 1.4, f4g: 1.17 };
+const SIZE = { f16: 1, a10: 1.07, ah1: 0.85, b52: 3.0, f111: 1.4, f4g: 1.17 };
 const { server, origin } = await startVite({ port: 5412 });
 const base = origin.slice(0, -1);
 const browser = await launchBrowser([WEBGPU_FLAG]);

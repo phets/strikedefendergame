@@ -295,7 +295,7 @@ function checkMissionProfiling(out: Problems, v: unknown): void {
     checkString(out, `profiling.calls[${k}].asset`, call.asset);
     checkNumber(out, `profiling.calls[${k}].first`, call.first, 0);
     checkNumber(out, `profiling.calls[${k}].every`, call.every, 1);
-    checkString(out, `profiling.calls[${k}].on`, call.on, ['column', 'line', 'houses']);
+    checkString(out, `profiling.calls[${k}].on`, call.on, ['column', 'line']);
   });
   const keys = checkArray(out, 'profiling.camera', plan.camera);
   if (Array.isArray(plan.camera) && !keys.length) out.push('profiling.camera: at least one point');

@@ -18,8 +18,6 @@ export const LIST_ROWS = 64;
 export const ANCHORS = 64;
 /** The ground's heights a side (the faint test under trees and roofs). */
 export const HEIGHTS = 512;
-/** The ground's field a side (the drop's warm and cold ground: near a free roof or not). */
-export const FIELD = 256;
 
 /** Whether the ground point `p` (m), and `reach` m round it, lies within the ground's box (x0, y0, size, m): the ground's
  * shapes are drawn only there (its tiles); past it a mark is laid on the screen instead. */

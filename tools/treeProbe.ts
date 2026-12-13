@@ -25,7 +25,7 @@ import { CHAPTERS, MISSIONS, OUTER, TREES } from '../src/missions';
 
 const B = balanceForLook(balance as unknown as Balance), LIMIT_S = 30 * 60;
 const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) ?? 3), only = process.argv.slice(2).filter(a => !/^\d+$/.test(a));
-const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender', 'liner'];
+const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'liner'];
 const graphs = new Map<string, ReturnType<typeof roadGraph>>();
 const graphOf = (c: Chapter) => graphs.get(c.area) ?? graphs.set(c.area, roadGraph(JSON.parse(readFileSync(`areas/${c.area}/network.json`, 'utf8')).roads)).get(c.area)!;
 const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/houses.json`, 'utf8')) as { places: [number, number, number][] }).places;

@@ -42,7 +42,7 @@ export interface Area {
   /** The inner German border of 1985 (border.json's `lines`, the line the border fence follows: tools/bake/border.ts),
    * as lines of points, m; none when absent. A front may hold a line on our side of it (src/rules/frontObjective.ts). */
   readonly border: readonly (readonly [number, number])[][];
-  /** The middles of its buildings where paratroopers can land, each with its index in the area's buildings
+  /** The middles of its buildings a squad can hold (the building places), each with its index in the area's buildings
    * (houses.json, tools/bake/houses.ts; none when absent). */
   readonly places: readonly (readonly [number, number, number?])[];
   /** Every building of each of its patches that a battle can destroy, by patch id (structures.json,

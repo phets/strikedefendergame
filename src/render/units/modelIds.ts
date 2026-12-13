@@ -15,7 +15,7 @@
 import type { AircraftPose } from '../view';
 
 /** What a unit is: an aircraft the player flies, a battery's gun, a vehicle the look draws (the enemy's waves, our
- * ground units), or the enemy's nest (drawn by paraDrop.ts, not as a vehicle; its card shows its carrier). */
+ * ground units), or the enemy's nest (drawn by nestKits.ts, not as a vehicle; its card shows its carrier). */
 type ModelKind = 'aircraft' | 'gun' | 'vehicle' | 'nest';
 
 /** Every unit drawn with a packed model: its type (src/balance.json's asset id, or the rules' vehicle type) and its
@@ -27,7 +27,6 @@ export const MODEL_ROWS: readonly { readonly type: string; readonly model: strin
   { type: 'weasel', model: 'f4g', kind: 'aircraft' },
   { type: 'buff', model: 'b52', kind: 'aircraft' },
   { type: 'cobra', model: 'ah1', kind: 'aircraft' },
-  { type: 'c130', model: 'c130', kind: 'aircraft' },
   { type: 'light', model: 'm102', kind: 'gun' },
   { type: 'heavy', model: 'm110', kind: 'gun' },
   { type: 't72', model: 't72', kind: 'vehicle' },
@@ -58,7 +57,7 @@ export const VEHICLE_MODEL_OF = modelsOf('vehicle');
 export const STAND_MODEL_OF = modelsOf('aircraft', 'gun');
 /** A card's portrait's model by its unit's type: every row (a type missing here is its own model's id). */
 export const CARD_MODEL_OF = modelsOf('aircraft', 'gun', 'vehicle', 'nest');
-/** Types drawn by another layer, not as a vehicle (the nest: paraDrop.ts). */
+/** Types drawn by another layer, not as a vehicle (the nest: nestKits.ts). */
 export const NOT_VEHICLES: ReadonlySet<string> = new Set(MODEL_ROWS.filter(r => r.kind === 'nest').map(r => r.type));
 
 /** The model id an aircraft pose is drawn by: its own `model`, else its asset's type's (MODEL_OF), else none. */

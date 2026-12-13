@@ -17,10 +17,6 @@
  *   while dragging, as a player does (src/rules/forecast.ts forecastPass), and flies the approach that costs least: for a
  *   missile, one of eight directions; for bombs, along the road either way or across it. Buys as `careful` does.
  *
- * - `defender`: plays as `aaFirst` but drops paratroopers first (`dropTeams`: a C-130 bought, then drops on the houses
- *   ahead of the next column; the owner's paratroopers of 2026-11-28 replaced the prepared spots and their units). Before, it filled the spots (an anti-tank team, then a
- *   tank, by turns), then buys as `aaFirst` does;
- * - `unitsOnly`: never strikes; drops paratroopers whenever it can (ground forces alone must never win);
  * - `caller`: plays as `careful` and calls the next wave early whenever the call is open (src/rules/earlyCall.ts);
  * - `breacher`: plays as `aaFirst`, but keeps a bomber heavy enough for the mission's dam (src/rules/dam.ts: a PIG bought
  *   if it has none) and bombs the crest once a column of the crest's entry is on it, so the flood takes it (the lead,
@@ -43,18 +39,17 @@ import { forecastPass } from '../../src/rules/forecast';
 import { isReady } from '../../src/rules/refusal';
 import { seenPlaceAfter, typeOf } from '../../src/rules/vehicles';
 import { chargeGapOf, chargesOf, type AssetSpec, type Balance, type WeaponSpec } from '../../src/rules/spec';
-import { waveRouteOf, type Battle, type Vehicle } from '../../src/rules/state';
+import type { Battle, Vehicle } from '../../src/rules/state';
 import { callEarly } from '../../src/rules/earlyCall';
 import type { Condition } from '../../src/rules/stars';
 import type { Tally } from '../../src/rules/tally';
-import { isFree, isHeld } from '../../src/rules/ground';
+import { isHeld } from '../../src/rules/ground';
 import { aimsOf, layPattern, offset, patternSizeOf, type XY } from '../../src/rules/pattern';
 import { isStanding } from '../../src/rules/buildings';
 import { createRng } from '../../src/rules/rng';
-import { placeAlong } from '../../src/rules/road';
 
 /** A way to play. */
-export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly' | 'liner' | 'caller' | 'breacher';
+export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'liner' | 'caller' | 'breacher';
 
 /** The running vehicles on the map. */
 const running = (s: Battle) => s.vehicles.filter(v => v.hp > 0 && v.along > 0);
@@ -65,11 +60,11 @@ type Order = (a: AssetSpec, w: WeaponSpec, start: XY, end: XY, dry?: boolean) =>
 
 /** Whether `w` of `a` laid from `start` to `end` could reach an empty house standing: each hit's area (its radius, and
  * its scatter on top) against each house's footprint (its reach). A guided weapon bursts on its vehicle, at `start`; a
- * drop and a weapon that never hurts a building (its structure factor 0) reach none. The seeded spread a cluster or a
+ * weapon that never hurts a building (its structure factor 0) reach none. The seeded spread a cluster or a
  * salvo has is drawn once here, so the bot's answer is the same every time. */
 export function reachesEmptyHouse(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): boolean {
   const list = s.cfg.structures;
-  if (!list?.length || w.drop || (!w.blast && (w.structure ?? 1) <= 0)) return false;
+  if (!list?.length || (!w.blast && (w.structure ?? 1) <= 0)) return false;
   const aims = w.guided ? [start] : aimsOf(w.pattern, layPattern(w.pattern, start, end, approachOf(a)), createRng(1));
   // (A blast reaches as far as its last ring, src/rules/buildings.ts; but a salvo's or a cluster's real spread is the
   // battle's own draw, not this one, so the weapon's radius stays the least it looks.)
@@ -131,11 +126,9 @@ const isInbound = (s: Battle, a: AssetSpec): boolean => s.strikes.some(k => k.as
  * town: no strike that could reach an empty house standing (reachesEmptyHouse). */
 export function play(s: Battle, b: Balance, given: Strategy, spare = false): void {
   if (given === 'idle') return;
-  if (given === 'unitsOnly') { dropTeams(s, b, 0); return; }
-  if (given === 'defender') dropTeams(s, b, 200);
   if (given === 'caller') callEarly(s, b);
   const isBreaching = given === 'breacher' && !!b.dam && !s.breach;
-  const how = given === 'defender' || given === 'breacher' ? 'aaFirst' : given === 'caller' ? 'careful' : given, isLiner = given === 'liner';
+  const how = given === 'breacher' ? 'aaFirst' : given === 'caller' ? 'careful' : given, isLiner = given === 'liner';
   // How it orders: `dry`, only whether it may (the way a reading bot weighs its approaches).
   const order = (a: AssetSpec, w: WeaponSpec, start: XY, end: XY, dry = false): boolean => (spare && reachesEmptyHouse(s, a, w, start, end) ? false : dry || orderStrike(s, a, w, start, end));
   const enemies = running(s);
@@ -209,27 +202,6 @@ export function valueOf(b: Balance, asset: string): number {
   const w = a.weapon, hits = ('count' in w.pattern ? w.pattern.count : 1) * Math.max(1, (2 * w.radius) / b.column.gap);
   const n = chargesOf(a);
   return (60 * w.damage * hits * n) / Math.max(1, (n - 1) * chargeGapOf(a) + a.cooldown);
-}
-
-/** The most houses a bot holds before it stops dropping. */
-const MOST_HELD = 6;
-
-/** Paratroopers (the owner's, 2026-11-28): a C-130 bought once the money covers it and `reserve` more; then, ready and
- * with the drop's cost in hand, a drop over the free houses nearest the road of the wave to come (or the one on the
- * map) 55 % of the way in, the line along the road through one of them, the first that every team can glide from
- * (src/rules/ground.ts dropPlan: a drop elsewhere is refused), while fewer than MOST_HELD houses are held. */
-function dropTeams(s: Battle, b: Balance, reserve: number): void {
-  const c130 = s.fleet.find(a => a.weapon.drop);
-  if (!c130) {
-    const item = shopOf(b).find(i => b.assets.find(a => a.id === i.asset)?.weapon.drop);
-    if (item && !s.arriving.some(r => r.asset.weapon.drop) && s.money >= item.price + reserve) buy(s, item.id);
-    return;
-  }
-  const r = s.routes[waveRouteOf(s)];
-  if (!r || !isReady(s, c130) || s.units.filter(u => u.hp > 0).length >= MOST_HELD) return;
-  const mid = placeAlong(r, r.length * 0.55), dx = Math.sin(mid.heading), dy = Math.cos(mid.heading), half = 60;
-  const near = (b.spots ?? []).filter(sp => sp.kind === 'building' && isFree(s, sp.id)).sort((p, q) => Math.hypot(p.x - mid.x, p.y - mid.y) - Math.hypot(q.x - mid.x, q.y - mid.y)).slice(0, 8);
-  for (const sp of near) if (orderStrike(s, c130, c130.weapon, { x: sp.x - dx * half, y: sp.y - dy * half }, { x: sp.x + dx * half, y: sp.y + dy * half })) return;
 }
 
 /** How far the enemy's lead may be from its route's end while a bot daring `overlap` holds its strikes, m. */

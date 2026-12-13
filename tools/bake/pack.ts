@@ -221,8 +221,8 @@ async function packVehicles(model: PackModel): Promise<void> {
   await model('packed/vehicles/bmp2.glb', ['assets/vehicles/bmp2/bmp2.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/bmp2/bmp2_${m}.png`), VEHICLE_TEXELS);
 }
 
-/** Packs the props: the chimneys, the occupied house's kit, the shelf and its stands, the stopwatch, the nest, the
- * parachutes, the debris, the hit vignette, the wave sign, the farm props, the transport case and the wall-foot kit. */
+/** Packs the props: the chimneys, the occupied house's kit, the shelf and its stands, the stopwatch, the nest,
+ * the debris, the hit vignette, the wave sign, the farm props, the transport case and the wall-foot kit. */
 async function packProps(model: PackModel): Promise<void> {
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
   // The occupied house's kit (Rendering instances each kind): one material, its one 256 atlas.
@@ -231,11 +231,8 @@ async function packProps(model: PackModel): Promise<void> {
   await model('packed/props/shelf.glb', ['assets/props/shelfrail/shelf.glb'], 'uastc', ['albedo', 'normal', 'orm'].flatMap(m => [`assets/props/shelfrail/shelf_wood_${m}.png`, `assets/props/shelfrail/shelf_cork_${m}.png`]));
   // The HUD's pocket stopwatch: real size, its one chrome scratch map at 512 (drawn about 180 px tall).
   await model('packed/props/stopwatch.glb', ['assets/props/stopwatch/stopwatch.glb'], 'etc1s', ['assets/props/stopwatch/stopwatch_orm.png'], 512);
-  // The paratroopers' parachutes (no one under them): the ram-air canopy and the collapsed chutes on the ground; no textures.
   // The BMP-2's dismounted SAM team (the nest), its three clips for Rendering: one material, its 64 px palette.
   await model('packed/props/nest.glb', ['assets/props/nest/nest.glb'], 'etc1s', ['assets/props/nest/nest_albedo.png']);
-  await model('packed/props/canopy.glb', ['assets/props/parachute/canopy.glb'], 'none', []);
-  await model('packed/props/chute_ground.glb', ['assets/props/parachute/chute_ground.glb'], 'none', []);
   // The battle shelf's stands (an aircraft's and the gun's), in the depot's units: walnut and the rod's brass, maps at 512.
   await model('packed/props/stands.glb', ['assets/props/shelf/stands.glb'], 'uastc', ['assets/props/shelf/stands_orm.png', ...['albedo', 'normal', 'orm'].map(m => `assets/props/shelf/stands_wood_${m}.png`)], 512);
   // The near-miss debris's wreck parts (plate, wheel, hatch) on one 512 set; the tears' hot mask is the vertex attribute _HOT.
@@ -270,10 +267,9 @@ async function packPlayerUnits(model: PackModel, rows: Row[]): Promise<void> {
   for (const id of ['t72', 'm1']) packImageRow(rows, `assets/vehicles/${id}/${id}_damage.png`, `packed/vehicles/${id}_damage.ktx2`, 'data');
   await model('packed/positions/position.glb', ['assets/positions/prepared/position.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/positions/prepared/position_${m}.png`), VEHICLE_TEXELS);
   // The roster's aircraft, in the A-10's format, each with its damage mask (HOG adopted from KOG_THORNS' since 2026-11-30); the
-  // look draws each type by its own (src/render/units/lookAircraft.ts); the Cobra and the Hercules with their rotor or
-  // propeller discs' image too.
-  for (const id of ['a10', 'f16', 'f111', 'f4g', 'b52', 'ah1', 'c130']) {
-    await model(`packed/aircraft/${id}.glb`, [`assets/aircraft/${id}/${id}.glb`], 'etc1s', ['albedo', 'normal', 'orm', ...(id === 'ah1' || id === 'c130' ? ['disc'] : [])].map(m => `assets/aircraft/${id}/${id}_${m}.png`), VEHICLE_TEXELS);
+  // look draws each type by its own (src/render/units/lookAircraft.ts); the Cobra with its rotor disc's image too.
+  for (const id of ['a10', 'f16', 'f111', 'f4g', 'b52', 'ah1']) {
+    await model(`packed/aircraft/${id}.glb`, [`assets/aircraft/${id}/${id}.glb`], 'etc1s', ['albedo', 'normal', 'orm', ...(id === 'ah1' ? ['disc'] : [])].map(m => `assets/aircraft/${id}/${id}_${m}.png`), VEHICLE_TEXELS);
     packImageRow(rows, `assets/aircraft/${id}/${id}_damage.png`, `packed/aircraft/${id}_damage.ktx2`, 'data');
   }
 }

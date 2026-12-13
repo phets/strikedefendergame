@@ -3,27 +3,23 @@
  *
  * @module
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { forecastFriendly } from '../src/rules/forecast';
-import { isLost } from '../src/rules/refusal';
-import { newBattle, routesOf } from '../src/rules/state';
+import { newBattle } from '../src/rules/state';
 import { orderStrike } from '../src/rules/order';
 import { stepBattle } from '../src/rules/step';
 import { vehiclePlace } from '../src/rules/vehicles';
 import type { Balance } from '../src/rules/spec';
-import { isFree, placesNear, PLACE_REACH, placeUnit } from '../src/rules/ground';
-import { play } from './support/bot';
-import { roadGraph } from '../src/rules/roadGraph';
+import { isFree, placeUnit } from '../src/rules/ground';
 import { runFor, STEPS_PER_SECOND, straightRoute } from './support/battle';
 
 // A video game's rules: our ground units on prepared spots, fighting by themselves; the enemy halts and fights them,
 // its column queuing behind; our own strikes hurt them. A straight road from the east to the origin; a spot beside it,
 // 1 km in from its end; the position far off, so nothing ends the battle.
 const SHIPPED = balance as unknown as Balance;
-/** The ground units the table had before the paratroopers (2026-11-28): the machinery they ran on (a unit on a spot that
- * fires, halts the column and is hurt by our strikes) is the paratroopers' in their houses now, so it is tested with them. */
+/** The ground units the table once had: the machinery our units run on (a unit on a spot that fires, halts the column
+ * and is hurt by our strikes) stays in the rules with no row shipped, so it is tested with these. */
 const ROWS: NonNullable<Balance['units']> = [
   { id: 'antitank', name: 'ANTI-TANK', model: 'm3', shot: 'tow', fits: 'field', reach: 500, damage: 150, reload: 10, hp: 60, price: 800, delay: 10 },
   { id: 'tank', name: 'TANK', model: 'm1', shot: 'gun', fits: 'field', reach: 280, damage: 60, reload: 3, hp: 300, price: 1200, delay: 15 },
@@ -135,18 +131,5 @@ describe('our ground units', () => {
       return JSON.stringify({ v: s.vehicles.map(v => [v.along, v.hp]), u: s.units, money: s.money });
     };
     expect(once()).toBe(once());
-  });
-  it('never win alone: paratroopers dropped from the start and with every kill’s pay after, the position still falls', () => {
-    const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')), routes = routesOf(roadGraph(net.roads), SHIPPED);
-    const places = (JSON.parse(readFileSync('areas/pointalpha-1985/houses.json', 'utf8')) as { places: [number, number, number][] }).places;
-    const b: Balance = { ...SHIPPED, spots: placesNear(routes, places, PLACE_REACH) };
-    for (const seed of [3, 4]) {
-      const s = newBattle(routes, b, seed), c130 = b.assets.find(a => a.weapon.drop)!;
-      // A C-130 and two drops' worth at the start; after that only what their kills pay.
-      s.money = c130.price! + 2 * c130.weapon.drop!.cost;
-      for (let k = 0; k < 25 * 60 * STEPS_PER_SECOND && !isLost(s); k++) { stepBattle(s, b); if (k % STEPS_PER_SECOND === 0) play(s, b, 'unitsOnly'); }
-      expect(s.units.length, `seed ${seed}`).toBeGreaterThanOrEqual(1);
-      expect(isLost(s), `seed ${seed}`).toBe(true);
-    }
   });
 });

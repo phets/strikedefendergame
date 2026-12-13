@@ -60,7 +60,7 @@ of the line it lays, how long from order to impact, how long to rearm, and its s
 | **Low attack aircraft** (bombs, cluster bombs, guided missiles, cannon) | precise, quick to strike, quick to return; a guided missile takes one chosen vehicle | flies into the enemy's anti-aircraft fire |
 | **High-altitude aircraft** (bombers, fighters dropping from height) | a long, heavy line; out of reach of guns | slow to arrive, slow to return, less precise; long-range missiles can still reach it |
 | **Artillery** (ground or ship based, off the map) | cannot be shot at; always available | a delay, scatter, a small punch per round |
-| **Placed ground units** (bought, then on their own; added after the core is proved **[his answer]**) | hold a place and buy time while assets rearm | cannot be directed; lost for good when destroyed |
+| **Placed ground units** (bought, then on their own; added after the core is proved **[his answer]**; none in play since the owner took the HERK and its paratroopers out on 2026-12-13: "a mechanic that is too different from the rest of the simple gameplay") | hold a place and buy time while assets rearm | cannot be directed; lost for good when destroyed |
 
 **Aircraft have hit points [his answer, in his words]:** "Aircraft have hit points. Once they reach zero they die in
 spectacular fashion. They cannot heal (unless special ability?). Enemy weapons have variable damage." So a damaged
@@ -90,8 +90,7 @@ roads stay open under rubble, except that a bridge can drop; some missions get a
 the forest only scorches; and props react to weapons without rules.
 
 **Which buildings, and by what**
-- **Every building drawn in a mission's hi-fi patch** can be destroyed, not only the houses the paratroopers and the
-  enemy's squads use.
+- **Every building drawn in a mission's hi-fi patch** can be destroyed, not only the houses the enemy's squads use.
 - **Landmarks are destructible too,** each with its own collapse: a church, the Brocken's station. Nothing outside the
   patch changes; no battle reaches it.
 - **Damage:** a building takes damage from the same burst as a vehicle. Every building whose footprint lies inside a
@@ -100,7 +99,6 @@ the forest only scorches; and props react to weapons without rules.
   - artillery wears a house down;
   - the cannon and the TOW only chip it;
   - the anti-radar missile never hits a building.
-- **The enemy's guns,** firing at our paratroopers in a house, wear that house down too.
 - **Hit points come from size:** the building's floor area (footprint × storeys), baked from the area's outlines,
   with a cap.
 - **No dice:** every number is in the balance table and set with the bot tables.
@@ -111,10 +109,7 @@ the forest only scorches; and props react to weapons without rules.
 - **An enemy nest dies with its house,** and pays as a kill. Levelling the house is a second way to clear a nest
   besides picking it.
 - **A destroyed house is nobody's place:**
-  - a BMP-2's squad can't take it, so demolishing houses ahead of a carrier denies its nests;
-  - our paratroopers can't land in it.
-- **Our paratroopers die if their house falls,** whether to our own strikes (friendly fire, as for all our units) or to
-  the enemy's guns.
+  - a BMP-2's squad can't take it, so demolishing houses ahead of a carrier denies its nests.
 - **What doesn't change:**
   - **positions:** a position's hold depends on the enemy in it, not on its houses;
   - **cover:** it stays the forest's;
@@ -154,8 +149,7 @@ the forest only scorches; and props react to weapons without rules.
   player can learn it). The water arrives at the dam's foot within seconds and stands there 8–27 m deep:
   - a vehicle under 1.2 m or more of water is **swept away**, paid as our kill (floating vehicles only by the wave
     front); in shallower water it waits until it drains;
-  - our paratroopers in a house under more than a storey (3 m) of water are **lost**, and the houses it reaches take
-    its depth's damage (the dam keeper's houses are flattened);
+  - the houses it reaches take its depth's damage (the dam keeper's houses are flattened);
   - a bridge it covers deep falls.
 - **The crest is gone:** the waves that would have crossed it come by the **Torfhaus road** from the south, a
   kilometre longer.
@@ -166,7 +160,7 @@ the forest only scorches; and props react to weapons without rules.
 **Sparing the town: a star [his answer]**
 - Some missions put a **spare-the-town** condition among their stars, and it is strict: destroy **zero empty houses**
   to keep it; **one** empty house destroyed loses it.
-- An empty house is one with neither an enemy nest nor our paratroopers in it. Levelling a nest's house never costs
+- An empty house is one with no enemy nest in it. Levelling a nest's house never costs
   the star.
 - In a mission without that star, flattening houses is free.
 

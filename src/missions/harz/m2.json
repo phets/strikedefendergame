@@ -171,7 +171,6 @@
     "viper",
     "weasel",
     "cobra",
-    "c130",
     "pig"
   ],
   "stars": [
@@ -195,6 +194,6 @@
   "voice": "pending",
   "roofs": {
     "least": 12,
-    "why": "The Ecker dam stands in forest, as the real one does: 14 roofs near its roads, enough for the C-130's drops (the lead, 2026-11-30: a weaker HERK here is fair, its third star is the PIG's)."
+    "why": "The Ecker dam stands in forest, as the real one does: 14 roofs near its roads."
   }
 }

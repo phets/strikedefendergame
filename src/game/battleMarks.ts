@@ -1,24 +1,20 @@
 /**
  * The battle's marks each frame (a video game): the next wave's board where it comes in, the economy's and the
- * positions' marks, the enemy's groups' bands, the calls being drawn and in the air, the columns' ghosts, the drop's
- * field and teams, the pass's "!" with the aircraft being hit, and the threat to the aircraft (src/ui/threat.ts): in the
+ * positions' marks, the enemy's groups' bands, the calls being drawn and in the air, the columns' ghosts, the pass's "!" with the aircraft being hit, and the threat to the aircraft (src/ui/threat.ts): in the
  * world where the view has marks (src/render/marks), else on the page's overlay. They draw the rules' state and the
  * orders' aim; they decide nothing (docs/HOUSE-RULES.md 1).
  *
  * @module
  */
 import { flightAt, flightHeight } from '../rules/air';
-import { isFree } from '../rules/ground';
 import { picksVehicle } from '../rules/refusal';
 import { typeOf, vehiclePlace } from '../rules/vehicles';
 import { waveRouteOf } from '../rules/state';
 import type { PositionPose } from '../contract/snapshot';
 import type { createColumnMarker } from '../ui/columnMarks';
 import { bullseyePx, isBullseyeShown } from '../ui/columnMarks';
-import { mountDropMarks, heldMarks } from '../ui/dropMarks';
 import { edgeArrow } from '../ui/edgeInk';
 import { GEL_OURS_INK, GEL_THEIRS_INK, paintSheet } from '../render/marks/projector';
-import { mountEdgeBand } from '../ui/edgeBand';
 import { mountRearEdge } from '../ui/rearEdge';
 import { mountSourceInk } from '../ui/sourceInk';
 import { zoneKeeper, zoneUnitsOf } from '../ui/frontZones';
@@ -38,7 +34,7 @@ import type { mountStopwatch } from '../ui/stopwatch';
 import { threatSvg, TRAIL_S } from '../ui/threat';
 import type { createThreatSign } from '../ui/threatSign';
 import type { mountWaveSign } from '../ui/waveSign';
-import { columnAimOf, dropViewOf, guidedSidesOf, heldOf, pickUnitsOf, signThreatOf, strafeSidesOf, watchBox, lineUnitsNear } from './aimView';
+import { columnAimOf, guidedSidesOf, pickUnitsOf, signThreatOf, strafeSidesOf, watchBox, lineUnitsNear } from './aimView';
 import { pickedAsset, type BattleCtx, type Ground } from './battleCtx';
 import type { BattleMemos } from './battleMemos';
 import { columnsOf } from './columns';
@@ -48,17 +44,11 @@ import type { createOrderPanel } from './orderPanel';
 import { pageFlags } from './pageFlags';
 import { createProjectorDust } from '../ui/projectorDust';
 
-/** How long the drop's ground field takes to fade in or out, ms. */
-const FIELD_FADE_MS = 200;
-
 /** The way a road comes in, a unit vector from its first point to its second (north for a road of one point or none). */
 export function wayIn(road: readonly (readonly [number, number])[] | undefined): { x: number; y: number } {
   const inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
   return { x: inward.x / (Math.hypot(inward.x, inward.y) || 1), y: inward.y / (Math.hypot(inward.x, inward.y) || 1) };
 }
-
-/** How far the drop's ground field is shown (0 to 1), from `shown`, `elapsedMs` later, fading in while `isOn`, else out. */
-export const fieldFaded = (shown: number, isOn: boolean, elapsedMs: number): number => Math.max(0, Math.min(1, shown + (isOn ? 1 : -1) * elapsedMs / FIELD_FADE_MS));
 
 /** The battle's parts the marks draw with: the ground's projection, the page's overlay, the orders, the columns'
  * marks, the pass's "!" (and the picked aircraft's shake on the shelf), the stopwatch (kept clear), the wave's board, the memos, the frame's number,
@@ -89,8 +79,6 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
    * flaws drawn, and the dust in its beam (src/ui/projectorDust.ts). */
   if (view.marks) paintSheet();
   const dust = view.marks && view.props ? createProjectorDust(view.props) : null;
-  /** The drop's ground field: how far it is shown (0 to 1) and when that was last moved, ms. */
-  let fieldOn = 0, fieldAt = 0;
   /** The camera's turn at the first frame (the opening view): the sources' letters are written upright to it, once. */
   let inkAz: number | undefined;
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
@@ -134,10 +122,6 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
     if (view.marks) {
       const now = performance.now(), e = marksNow().enemy, inks = { enemy: e.rgb, gun: e.gun, missile: e.missile, side: e.sideHit, front: e.frontHit };
       const context = { ...ground, metresPerPx: (q: { x: number; y: number; z: number }) => view.metresPerPx(q), watch: () => watchBox(watch.partsOnScreen()) };
-      // (A drop hits no vehicle: its call lights houses, not the columns' strips.)
-      const drop = weapon().drop;
-      // (Calling a drop: the roads' first stretch our teams will not fight on, src/ui/edgeBand.ts.)
-      if (drop) mountEdgeBand(view.marks, battle, table);
       // (The projector's dust round the camera's target: the metres a px over the distance, the same everywhere.)
       const atZ = area.heightAt(camera.at.x, camera.at.y);
       dust?.draw(view.metresPerPx({ ...camera.at, z: atZ }) / Math.max(1, camera.dist), atZ, camera.at, camera.dist);
@@ -168,19 +152,12 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       // (A gun's call, a missile's: each bullseye's steel plate, lit by where the rules say the hit would land on its
       // vehicle, src/rules/armour.ts; a bomb's or a shell's: none.)
       const ahead = columnsOf(battle, table, aim?.inS ?? columns.inS());
-      columns.draw(view.marks, context, ahead, aim && !drop && !picks ? { ...columnAimOf(aim), sides: strafeSidesOf(aim, ahead, battle, weapon()) } : null, inks, now);
+      columns.draw(view.marks, context, ahead, aim && !picks ? { ...columnAimOf(aim), sides: strafeSidesOf(aim, ahead, battle, weapon()) } : null, inks, now);
       // (Any other weapon in hand, the pointer over the map: a bullseye under each enemy vehicle standing in a front's
       // line in or near the call's impact zone (the owner's rule: src/ui/columnMarks.ts isBullseyeShown), where it is now;
       // its plate lit where the call would hit it.)
-      if (aim && !drop && !picks) { const px = bullseyePx(innerHeight), line = lineUnitsNear(aim, battle, table, weapon(), (ca, p) => isBullseyeShown(ca, p, px, view.metresPerPx({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }))); mountPickMarks(view.marks, context, line.units, inks, line.sides); }
+      if (aim && !picks) { const px = bullseyePx(innerHeight), line = lineUnitsNear(aim, battle, table, weapon(), (ca, p) => isBullseyeShown(ca, p, px, view.metresPerPx({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }))); mountPickMarks(view.marks, context, line.units, inks, line.sides); }
       if (picks && (aim || orders.picked().length)) mountPickMarks(view.marks, context, pickUnitsOf(battle, table, weapon()), inks, guidedSidesOf(aim, battle, weapon()));
-      if (aim && drop) mountDropMarks(view.marks, context, dropViewOf(aim, weapon(), battle, table, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
-      // The drop's ground while the C-130 is picked: warm near a free roof (its teams' glide less the scatter), fading in.
-      fieldOn = fieldFaded(fieldOn, !!drop, now - (fieldAt || now));
-      fieldAt = now;
-      view.showField?.(fieldOn);
-      if (drop && fieldOn > 0) view.marks.setField((table.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)), Math.max(0, drop.glide - weapon().scatter));
-      heldMarks(view.marks, context, heldOf(battle, table, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       // A hovering aircraft's reach for its next call without a new pass (src/ui/hoverReach.ts).
       mountHoverReach(view.marks, battle, asset(), weapon(), marksNow().call.rgb);
       const threat = aim ? signThreatOf(aim, battle, table) : null;

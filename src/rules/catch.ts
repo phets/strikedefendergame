@@ -34,7 +34,7 @@ export function catchOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: 
   const dtS = hits.at - s.time, body = s.cfg.column.body;
   // (None for a vehicle in smoke: its forecast is hidden, src/rules/smoke.ts.)
   const ghosts = s.vehicles.filter(v => v.hp > 0 && alongAfter(s, s.cfg, v, dtS) >= 0 && !isInSmoke(s, vehiclePlace(s, v))).map(v => { const p = placeAfter(s, s.cfg, v, dtS); return { id: v.id, x: p.x, y: p.y }; });
-  const caught = w.drop || w.damage <= 0 ? [] : ghosts.filter(g => hits.points.some(p => Math.hypot(g.x - p.x, g.y - p.y) - body < w.radius)).map(g => g.id);
+  const caught = w.damage <= 0 ? [] : ghosts.filter(g => hits.points.some(p => Math.hypot(g.x - p.x, g.y - p.y) - body < w.radius)).map(g => g.id);
   return { at: hits.at, caught, ghosts };
 }
 

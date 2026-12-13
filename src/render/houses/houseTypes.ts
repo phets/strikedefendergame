@@ -28,7 +28,7 @@ export interface WallFoot { a: [number, number]; b: [number, number]; ground: [n
  * under it, m, and the roof's height over the walls' (both the worst of its wings). */
 export interface Built { look: string; storeys: number; edge: number; roofOverWall: number; oldTown: boolean;
   /** Its footprint's place in the list given, and its roof's highest point as drawn (three's y, m: the ridge, or a
-   * flat roof's top), for what stands on it (the paratroopers' kit: paraDrop.ts). */
+   * flat roof's top), for what stands on it (the enemy's nest kit: nestKits.ts). */
   n: number; top: number;
   /** The roof rules that gave its roofs (roofRules.ts), and its dormers' highest ridge over the main ridge, m. */
   forms: string[]; dormerOverRidge: number;

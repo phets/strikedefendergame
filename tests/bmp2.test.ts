@@ -1,7 +1,6 @@
 /**
  * The BMP-2's dismounts (a video game's rules; the owner, 2026-11-30): it drops its squad
- * into the buildings it reaches, which become nests (anti-aircraft that stand in their building, take it from our
- * paratroopers and must be knocked out for the wave to be beaten); knocked out before, it drops nothing.
+ * into the buildings it reaches, which become nests (anti-aircraft that stand in their building, and must be knocked out for the wave to be beaten); knocked out before, it drops nothing.
  *
  * @module
  */

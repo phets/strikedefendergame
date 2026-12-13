@@ -251,8 +251,8 @@ cut-out. It replaces the projector's timer round the cut-out's edge and the roun
   pip board's two instanced draws are gone with the dots (`shelfPips.ts` deleted). The sheet lies within the rim
   (no wash at all: 3.5 % of white film under the shelf's strong lamp hazed the whole cut-out, 56 to 90 of 255), a
   faint cut edge and the hinge tape's edge along the front. Its depth is drawn as if it lay 70 mm higher
-  (`vertexNode`: the clip position's own xy, the lifted point's depth): a model lying in the cut-out (a C-130's fin 61
-  mm, a COBRA's rotor 65 mm) is under the film, one picked (held 80 mm up) or flying in is in front.
+  (`vertexNode`: the clip position's own xy, the lifted point's depth): a model lying in the cut-out (a COBRA's rotor
+  65 mm) is under the film, one picked (held 80 mm up) or flying in is in front.
 - **The pips** sit on the flap's **tab**, which runs on from the cut-out's front edge over the foam and the rail's top
   lip to just short of the DYMO label (world z 0.104 to 0.157; the label's top edge projects at about 0.1575). No
   model ever projects there: whatever of a model shows above the foam projects behind the cut-out's front edge (its
@@ -573,7 +573,7 @@ unchanged; everything new is materials and geometry in code.
 - **Shots:** the shelf tools now play geisa-south by default (`SHELF_MISSION`; never geisa-hold, geisa-town or
   front-hold). Its shop sells the HOG and the LIGHT only: `shelfShots.mjs` buys those (`SHELF_BUY`) and stages away,
   picked, hurt and lost by env; `shelfMotionShots.mjs` uses the HOG and the LIGHT (`SHELF_AIR`, `SHELF_GUN`);
-  `shelfNamesShots.mjs` has no rotary aircraft to buy there (`SHELF_BUY=cobra,c130` on another mission).
+  `shelfNamesShots.mjs` has no rotary aircraft to buy there (`SHELF_BUY=cobra` on another mission).
 - **Cost** (tools/shelfRedraw.mjs, geisa-south, preset 5, 1920 × 1080, RTX 5080): a whole shelf draw 0.27 ms CPU (walnut:
   0.38), the rings' pass 0.10 ms (0.115), the shelf's share of a frame 0.23 ms (0.29), the frame's pace 2.0 ms either way.
   The rings' pass against a whole draw differs only off the shelf (457 px, at most 6 of 255; main: 475, 13).
@@ -615,8 +615,7 @@ where the camera's tilt squashes the ground; the ground's ways for the screen's 
 from it. Past the marks' ground (`isOnGround`) each falls back to its old inked shape on the screen.
 
 - **Strokes on the ground:** the hover's reach ring (`hoverReach.ts`: 72 dashes that are arcs of the ring itself), the
-  pincer's and the counter's arrows (`columnCues.ts`, the enemy's gel `GEL_THEIRS_INK`), the edge band's edges
-  (`edgeBand.ts`: whole lines of shadow), the drop's dotted drift line, a stopped column's end bar.
+  pincer's and the counter's arrows (`columnCues.ts`, the enemy's gel `GEL_THEIRS_INK`), and a stopped column's end bar.
 - **Marks at a ground point, now on the ground:** a missile's target ring with four ticks out from it, our own unit's
   warning ring (one bold amber ring, tinted inside, whole), a call's slots (a dot of light taken, a ring open), the
   refusal's broken reticle and cross (whole and brighter than a line: it must read on the forest that refuses), a
@@ -1030,7 +1029,7 @@ Pure refactors, nothing on screen changed (the owner's "Go with wave 1", 2026-12
   `data-lens="std:0|a:k|b:k|refit:0"`; the first press picks, the second buys (`TableControls.buyTree`,
   `outerLoop.ts`). The rows come from the data (`stepsOf`). Refit price and restart are the rules' (#311). Shots:
   `node tools/tableShots.mjs <out> trees 0 WxH` (the game's trees from #313; their states through the seeded save).
-  Paths may be short or empty (the HEAVY's b, the C130's both): the stand hides the stems and lenses a path lacks.
+  Paths may be short or empty (the HEAVY's b): the stand hides the stems and lenses a path lacks.
   Round 3 (the lead's review): the stems are the pedestals' rods' thickness (TREE.stem, 8.2 mm) and colour, the trunk
   rising straight out of the model then bending into a run sideways (`trunkCourse`), the fork a brass knuckle; the
   columns run behind their lenses (through them, they showed across the faces); tags sized to their content
@@ -1042,7 +1041,7 @@ Pure refactors, nothing on screen changed (the owner's "Go with wave 1", 2026-12
   chapterModel`, kind `start` for the first), one per unit type, nine on every chapter's table, owned once `progress.unlocked` has the id; no upgrade cards anywhere (outerModel,
   outerScreens and missions/index.ts no longer read the old upgrade offers' signs). The tree is smaller (TREE in
   treeLook.ts) and straight above its unit; a press on another stand drops the tree up before the next grows
-  (treeStand.ts `pending`). A tree with no paths (the C130's) ends its trunk at the standard lens. The unit at the
+  (treeStand.ts `pending`). A tree with no paths ends its trunk at the standard lens. The unit at the
   tree's foot is picked as on the battle shelf: shelfMotion.ts `holdPose` for an aircraft, shelf.ts `aimParts` and
   `spinParts` (exported from the battle shelf, shared, not copied) for a gun's aim and the propellers.
   Round 6 (the owner, 2026-11-30): no uncoupled joint; both paths hang from the fork on the same curved brass support,
