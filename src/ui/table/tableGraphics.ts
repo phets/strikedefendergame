@@ -1,8 +1,9 @@
 /**
- * The graphics panel in the map room (in the strike video game; the owner, 2026-12-04: the panel "should also be
- * available in the table room"): the battle's G panel (src/ui/graphicsPanel.ts) and its stats overlay
- * (src/ui/statsOverlay.ts) on the sand table, the same settings kept in this browser
- * (src/render/core/graphicsSettings.ts).
+ * The ESC menu in the map room (in the strike video game; the owner, 2026-12-13: "an options menu always reachable via
+ * ESC"): its list on the wall's screen behind the table (RESUME, CHAPTERS, OPTIONS, CONTROLS and the desktop build's QUIT
+ * GAME: src/ui/board/escMenu.ts), the graphics on its OPTIONS (the owner, 2026-12-04: the panel "should also be
+ * available in the table room") and their stats overlay (src/ui/statsOverlay.ts), the same settings kept in this
+ * browser (src/render/core/graphicsSettings.ts).
  *
  * A change is kept at once and handed on: to the table (`apply`: its picture's size live; its shadows and ambient
  * occlusion, built with the room, from its next build, after the next battle), and to the battle's view built behind
@@ -11,9 +12,11 @@
  *
  * @module
  */
-import { mountBoardGraphics } from '../board/boardPanels';
+import { mountEscMenu } from '../board/escMenu';
 import type { Whiteboard } from '../board/whiteboard';
-import type { GraphicsActions } from '../board/boardKeys';
+import type { GraphicsActions, PauseActions } from '../board/boardKeys';
+import type { Head, Slide } from '../board/boardLayout';
+import { desktopQuit } from '../../game/desktop';
 import { mountStatsOverlay } from '../statsOverlay';
 import { loadGraphics, saveGraphics, type Graphics } from '../../render/core/graphicsSettings';
 import type { Rung } from '../../render/core/quality';
@@ -30,19 +33,28 @@ interface TableGraphicsHost {
   paceMs(): number;
   /** The last frame's draw calls and triangles. */
   counts(): { draws: number; triangles: number };
-  /** The screen on the wall behind the table the panel is projected on (the room's, tableFrames.ts), once the room is
+  /** The screen on the wall behind the table the menu is projected on (the room's, tableFrames.ts), once the room is
    * built. */
   board?(): Whiteboard | null;
+  /** The ESC menu's parts in the room: whether it may open now (the case open, nothing under way), whether a chapter
+   * is loading, the list's head, the CHAPTERS sheet, the page's sound, RESET PROGRESS. */
+  menu: { canOpen(): boolean; isBusy(): boolean; head(): Head; chapters: { slide(): Slide; choose(id: string): void }; sound?: SoundParts; reset?(): void };
 }
 
-/** The table's panel and overlay: `on` when the table starts drawing (returns the settings kept, which it draws with),
+/** The sound's volume and mute as the page keeps them. */
+type SoundParts = { readonly volume: number; setVolume(v: number): void; readonly isMuted: boolean; setMuted(m: boolean): void };
+
+/** The table's menu and overlay: `on` when the table starts drawing (returns the settings kept, which it draws with),
  * `off` when it stops; `begin` and `end` round each table frame. */
 interface TableGraphics { on(): Rung; off(): void; begin(): void; end(): void }
+
+/** A page with no sound of its own: the volume and mute held here (none is heard). */
+const NO_SOUND: SoundParts = { volume: 0.8, isMuted: false, setVolume(v) { (this as { volume: number }).volume = v; }, setMuted(m) { (this as { isMuted: boolean }).isMuted = m; } };
 
 /** The panel and overlay for the table described by `host`, off until `on`. */
 export function createTableGraphics(host: TableGraphicsHost): TableGraphics {
   const stats = mountStatsOverlay(document.body);
-  let chosen: Graphics = loadGraphics(), scope: AbortController | null = null;
+  let chosen: Graphics = loadGraphics(), scope: AbortController | null = null, menu: ReturnType<typeof mountEscMenu> | null = null;
   const keep = (next: Graphics) => { chosen = next; saveGraphics(chosen); };
   return {
     on() {
@@ -57,18 +69,21 @@ export function createTableGraphics(host: TableGraphicsHost): TableGraphics {
         stats: () => stats.isShown,
         setStats: isOn => { stats.show(isOn); keep({ ...chosen, stats: isOn }); },
         live: () => ({ gpuMs: null, cpuMs: host.paceMs(), w: host.canvas.width, h: host.canvas.height }),
-        // (Nothing runs on the table while it waits: no clock to hold.)
-        hold: () => {},
-        release: () => {},
       };
-      // (The panel a slide on the screen on the wall behind the table, the camera rising to it.)
-      const board = host.board?.() ?? null;
-      if (board) mountBoardGraphics(actions, board, () => board.kind === 'maps', scope.signal);
-      else console.error('the table has no room yet to hang the graphics panel\'s screen in');
+      // (The menu's sheets slides on the screen on the wall behind the table, the camera rising to it. Nothing runs on
+      // the table while it waits: no clock to hold.)
+      const board = host.board?.() ?? null, sound = host.menu.sound ?? NO_SOUND, m = host.menu;
+      const audio: Pick<PauseActions, 'volume' | 'setVolume' | 'isMuted' | 'setMuted'> = { volume: () => sound.volume, setVolume: v => sound.setVolume(v), isMuted: () => sound.isMuted, setMuted: v => sound.setMuted(v) };
+      if (board) {
+        menu = mountEscMenu({
+          where: 'map', head: m.head, sound: audio, hold: () => {}, resume: () => {}, canOpen: () => m.canOpen() && (board.kind === null || board.kind === 'pause'),
+          isBusy: m.isBusy, chapters: m.chapters, graphics: actions, reset: () => m.reset?.(), quit: desktopQuit(),
+        }, board, scope.signal);
+      } else console.error('the table has no room yet to hang the ESC menu\'s screen in');
       return chosen.rung;
     },
-    off() { scope?.abort(); scope = null; stats.show(false); },
-    begin: () => stats.begin(),
+    off() { scope?.abort(); scope = null; menu = null; stats.show(false); },
+    begin: () => { stats.begin(); menu?.update(); },
     end() { stats.sample({ ...host.counts(), gpuMs: null }); stats.end(); },
   };
 }

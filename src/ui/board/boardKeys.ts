@@ -1,16 +1,16 @@
 /**
- * The keys of the panels on the wall's screen (in the strike video game; boardPanels.ts), listeners of src/ui/keymap.ts,
- * and what each panel's choices act on. The pause's and the graphics' keys are the old panels' (they were in
- * src/ui/pausePanel.ts and src/ui/graphicsPanel.ts, gone with those panels): Escape opens the pause, G opens and closes
- * the graphics (modal: the owner, 2026-12-04). The result's are new (the lead's defaults, 2026-12-12): Enter again, M the
- * map, N the next mission.
+ * The keys of the panels on the wall's screen (in the strike video game; boardPanels.ts, escMenu.ts), listeners of
+ * src/ui/keymap.ts, and what the ESC menu's choices act on. Escape pulls the screen down with the ESC menu, in a battle
+ * and on the map (the owner, 2026-12-13: "an options menu always reachable via ESC"); on a sheet under the list it goes
+ * back one sheet. G opens nothing any more: the graphics are on OPTIONS (his "Escape only"). The result's keys (the
+ * lead's defaults, 2026-12-12): Enter again, M the map, N the next mission.
  *
  * @module
  */
 import type { Rung } from '../../render/core/quality';
 import type { KeyListener } from '../keymap';
 
-/** What the pause panel's choices do and read. */
+/** What the ESC menu's sound and battle choices do and read. */
 export interface PauseActions {
   /** The volume, 0 to 1, and the mute (src/audio/audio.ts keeps them). */
   volume(): number;
@@ -25,8 +25,8 @@ export interface PauseActions {
   again(): void;
 }
 
-/** What the graphics panel's choices act on: the settings held and setting them, the stats overlay, the live numbers,
- * and holding the game while it is open. */
+/** What the GRAPHICS sheet's choices act on: the settings held and setting them (kept in this browser), the stats
+ * overlay, the live numbers. */
 export interface GraphicsActions {
   get(): Rung;
   /** Puts `r` in; resolves once it is (its pipelines built). */
@@ -35,8 +35,6 @@ export interface GraphicsActions {
   setStats(on: boolean): void;
   /** The last frame's GPU time (null without timestamps), the frames' average time, ms, and the picture's size, px. */
   live(): { gpuMs: number | null; cpuMs: number; w: number; h: number };
-  hold(): void;
-  release(): void;
 }
 
 /** Where the arrow key `code` moves the keyboard's focus from `focus` among `n` choices (round the end), or null for
@@ -47,14 +45,16 @@ export function focusAfter(code: string, focus: number, n: number): number | nul
   return null;
 }
 
-/** What the pause panel's keys move: whether it is open, its opening, the choice in focus (of `count`, in the arrow
- * keys' order), whether that is the volume's scale, the volume's step, a choice's press and release, and its redraw. */
+/** What the ESC menu's keys move: whether it is open, its opening (refused where it cannot open now) and closing, one
+ * sheet back (the list's own: closing), the choice in focus on the sheet on (of `count()`, in the arrow keys' order),
+ * whether that is the volume's scale, the volume's step, a choice's press and release, and its redraw. */
 interface PauseKeyParts {
   isOpen(): boolean;
   open(willOpen: boolean): void;
+  back(): void;
   focus(): number;
   setFocus(k: number): void;
-  count: number;
+  count(): number;
   isLeverAt(k: number): boolean;
   stepVolume(by: 1 | -1): void;
   pressAt(k: number): void;
@@ -62,41 +62,24 @@ interface PauseKeyParts {
   redraw(): void;
 }
 
-/** The pause panel's keys: Escape opens it when nothing before it took the key (src/ui/keymap.ts); while it is open
- * every key is its own: Escape, Space and P close it, the arrows move the focus, - and = step the volume when it is in
- * focus, Enter presses the choice in focus. */
+/** The ESC menu's keys: Escape opens it when nothing before it took the key (src/ui/keymap.ts); while it is open every
+ * key is its own: Escape goes back one sheet (on the list, rolls the screen up), Space and P roll it up, the arrows
+ * move the focus, - and = step the volume when it is in focus, Enter presses the choice in focus. */
 export function pauseKeys(p: PauseKeyParts): KeyListener {
   return {
     down(e) {
-      if (!p.isOpen()) { if (e.code === 'Escape') p.open(true); return false; }
+      if (!p.isOpen()) { if (e.code === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) p.open(true); return false; }
       e.preventDefault();
-      const at = p.focus(), moved = focusAfter(e.code, at, p.count);
-      if (e.code === 'Escape' || e.code === 'Space' || e.code === 'KeyP') p.open(false);
+      const at = p.focus(), moved = focusAfter(e.code, at, Math.max(1, p.count()));
+      if (e.code === 'Escape') p.back();
+      else if (e.code === 'Space' || e.code === 'KeyP') p.open(false);
       else if (moved !== null) p.setFocus(moved);
       else if ((e.code === 'Minus' || e.code === 'Equal') && p.isLeverAt(at)) p.stepVolume(e.code === 'Equal' ? 1 : -1);
-      else if (e.code === 'Enter' && !e.repeat) p.pressAt(at);
+      else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) p.pressAt(at);
       p.redraw();
       return true;
     },
     up(e) { if (e.code === 'Enter') p.release(); },
-  };
-}
-
-/** The graphics panel's keys: G opens and closes it (not typed in a field, held or with Ctrl or Meta, and not over the
- * open pause panel: `isPauseOpen`); while it is open every key is its own, Escape closing it. */
-export function graphicsKeys(p: { isOpen(): boolean; open(willOpen: boolean): void; isPauseOpen(): boolean }): KeyListener {
-  return {
-    down(e) {
-      if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !(e.target as HTMLElement | null)?.closest?.('input, textarea')) {
-        if (!p.isOpen() && p.isPauseOpen()) return false;
-        p.open(!p.isOpen());
-        return true;
-      }
-      if (!p.isOpen()) return false;
-      e.preventDefault();
-      if (e.code === 'Escape') p.open(false);
-      return true;
-    },
   };
 }
 

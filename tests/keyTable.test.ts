@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { audioKeys } from '../src/audio/audioKeys';
-import { graphicsKeys, pauseKeys } from '../src/ui/board/boardKeys';
+import { pauseKeys } from '../src/ui/board/boardKeys';
 import { balanceKeys } from '../src/ui/balancePanel';
 import { panKeys } from '../src/ui/camera';
 import { createKeyRegistry, KEYMAP, type KeyListener, type KeyOwner } from '../src/ui/keymap';
@@ -23,8 +23,8 @@ import { fakePage, type FakeKey } from './support/keyPage';
 
 /** A screen's state for a row: what is open or under way. */
 interface State {
-  drag?: boolean; store?: boolean; emptyStand?: boolean; graphics?: boolean; pause?: boolean; focus?: number;
-  picked?: string | null; busy?: boolean; hidden?: boolean; menu?: boolean;
+  drag?: boolean; store?: boolean; emptyStand?: boolean; pause?: boolean; focus?: number;
+  picked?: string | null; busy?: boolean; hidden?: boolean;
 }
 
 /** The listeners of `screen` in their old set-up order, each noting what it does in `log`. */
@@ -35,13 +35,16 @@ function listenersOf(screen: 'battle' | 'table' | 'chapter', st: State, log: str
     ['balance', balanceKeys(() => log.push('balance:toggle'))],
     ['style', styleKeys(() => log.push('style:next'))],
   ];
-  const isOpen = (k: 'graphics' | 'pause') => !!st[k];
-  const graphics: [KeyOwner, KeyListener] = ['graphics', graphicsKeys({ isOpen: () => isOpen('graphics'), open: on => { st.graphics = on; log.push(`graphics:${on ? 'open' : 'close'}`); }, isPauseOpen: () => isOpen('pause') })];
+  // (The ESC menu, in the battle and the table room: it opens only where it may, not while the table is busy.)
+  const pause: [KeyOwner, KeyListener] = ['pause', pauseKeys({
+    isOpen: () => !!st.pause, open: on => { if (on && st.busy) return; st.pause = on; log.push(`pause:${on ? 'open' : 'close'}`); }, back: () => log.push('pause:back'), focus: () => st.focus ?? 4, setFocus: k => log.push(`pause:focus ${k}`),
+    count: () => 5, isLeverAt: k => k === 0, stepVolume: by => log.push(`pause:volume ${by}`), pressAt: k => log.push(`pause:press ${k}`), release: () => log.push('pause:release'), redraw: () => {},
+  })];
   const missions = [{ id: 'a', isOpen: true }, { id: 'b', isOpen: true }, { id: 'c', isOpen: false }];
   if (screen === 'chapter') return [...page, ['chapter', chapterKeys({ isShown: () => !st.hidden, missions: () => missions, play: id => log.push(`chapter:play ${id}`) })]];
   if (screen === 'table') {
-    return [...page, graphics, ['table', tableKeys({
-      isLive: () => !st.busy, missions: () => missions, pick: id => log.push(`table:pick ${id}`), menu: () => log.push('table:menu'), isMenuUp: () => !!st.menu,
+    return [...page, pause, ['table', tableKeys({
+      isLive: () => !st.busy, missions: () => missions, pick: id => log.push(`table:pick ${id}`), isMenuUp: () => !!st.pause,
     })]];
   }
   const held = new Set<string>(), hold = held.add.bind(held), drop = held.delete.bind(held);
@@ -53,11 +56,7 @@ function listenersOf(screen: 'battle' | 'table' | 'chapter', st: State, log: str
     ['orderDrag', dragKeys({ isDrawing: () => !!st.drag, cancel: () => { st.drag = false; log.push('order:cancel'); } })],
     ['store', storeKeys({ isOpen: () => !!st.store, close: () => { st.store = false; log.push('store:close'); } })],
     ['shelf', shelfKeys({ canStore: () => !!st.emptyStand, toggleStore: () => log.push('store:toggle'), count: () => 3, pick: k => log.push(`shelf:pick ${k}`) })],
-    graphics,
-    ['pause', pauseKeys({
-      isOpen: () => isOpen('pause'), open: on => { st.pause = on; log.push(`pause:${on ? 'open' : 'close'}`); }, focus: () => st.focus ?? 4, setFocus: k => log.push(`pause:focus ${k}`),
-      count: 5, isLeverAt: k => k === 0, stepVolume: by => log.push(`pause:volume ${by}`), pressAt: k => log.push(`pause:press ${k}`), release: () => log.push('pause:release'), redraw: () => {},
-    })],
+    pause,
     ['watch', watchKeys({ act: p => log.push(`watch:act ${p}`), press: p => log.push(`watch:press ${p}`), faster: p => log.push(`watch:faster ${p}`) })],
   ];
 }
@@ -72,27 +71,21 @@ const ROWS: Row[] = [
   ['battle', { drag: true }, 'Escape', ['order:cancel'], true],
   ['battle', { store: true }, 'Escape', ['store:close']],
   ['battle', { store: true, drag: true }, 'Escape', ['order:cancel'], true],
-  ['battle', { graphics: true }, 'Escape', ['graphics:close'], true],
-  ['battle', { graphics: true, drag: true }, 'Escape', ['order:cancel'], true],
-  ['battle', { graphics: true, store: true }, 'Escape', ['store:close']],
-  ['battle', { pause: true }, 'Escape', ['pause:close'], true],
+  // (Open, Escape goes back one sheet: on the list, that rolls the screen up.)
+  ['battle', { pause: true }, 'Escape', ['pause:back'], true],
+  ['battle', {}, 'Escape', ['watch:press menu'], false, { ctrlKey: true }],
   ['battle', { pause: true, store: true }, 'Escape', ['store:close']],
   // The clock: P and Space press the crown, the pause panel closes on them; [ and ] the speed.
   ['battle', {}, 'KeyP', ['watch:act crown'], true],
   ['battle', { pause: true }, 'KeyP', ['pause:close'], true],
   ['battle', {}, 'Space', ['watch:act crown'], true],
   ['battle', { pause: true }, 'Space', ['pause:close'], true],
-  ['battle', { graphics: true }, 'Space', [], true],
   ['battle', {}, 'BracketRight', ['watch:faster faster']],
   ['battle', {}, 'BracketLeft', ['watch:act slower']],
   ['battle', { pause: true }, 'BracketRight', [], true],
-  // G: the graphics panel, never over the pause panel, nor typed in a field, held or with Ctrl.
-  ['battle', {}, 'KeyG', ['graphics:open']],
-  ['battle', { graphics: true }, 'KeyG', ['graphics:close']],
+  // G: nothing any more (the graphics are on the ESC menu's OPTIONS: the owner, 2026-12-13, "Escape only").
+  ['battle', {}, 'KeyG', []],
   ['battle', { pause: true }, 'KeyG', [], true],
-  ['battle', {}, 'KeyG', [], false, { inField: true }],
-  ['battle', {}, 'KeyG', [], false, { ctrlKey: true }],
-  ['battle', {}, 'KeyG', [], false, { repeat: true }],
   // R and the digits: the sound latches first, the shelf acts after.
   ['battle', { emptyStand: true }, 'KeyR', ['audio:latch tile', 'store:toggle']],
   ['battle', {}, 'KeyR', ['audio:latch tile']],
@@ -100,7 +93,6 @@ const ROWS: Row[] = [
   ['battle', {}, 'Digit2', ['audio:latch card', 'shelf:pick 1']],
   ['battle', {}, 'Digit5', ['audio:latch card']],
   ['battle', { pause: true }, 'Digit2', ['audio:latch card'], true],
-  ['battle', { graphics: true }, 'Digit2', ['audio:latch card'], true],
   // The sound's keys, heard before any panel takes them; the pause panel's lever after them.
   ['battle', {}, 'KeyM', ['audio:muted 0.5']],
   ['battle', { pause: true }, 'KeyM', ['audio:muted 0.5'], true],
@@ -118,7 +110,6 @@ const ROWS: Row[] = [
   // The camera's pan keys: held from press to release; a press a panel takes is never held.
   ['battle', {}, 'KeyW', ['camera:hold KeyW', 'camera:drop KeyW']],
   ['battle', { pause: true }, 'KeyD', [], true],
-  ['battle', { graphics: true }, 'KeyA', [], true],
   // The page's keys.
   ['battle', {}, 'F2', ['balance:toggle'], true],
   ['battle', { pause: true }, 'F2', [], true],
@@ -129,21 +120,20 @@ const ROWS: Row[] = [
   ['battle', {}, 'KeyP', [], false, { inTable: true }],
   ['battle', {}, 'KeyM', ['audio:muted 0.5'], false, { inTable: true }],
   // The chapter table.
-  ['table', {}, 'Escape', ['table:menu'], true],
-  ['table', { menu: true }, 'Escape', ['table:menu'], true],
-  ['table', { menu: true }, 'Digit2', ['audio:latch card']],
-  ['table', { graphics: true }, 'Escape', ['graphics:close'], true],
+  ['table', {}, 'Escape', ['pause:open']],
+  ['table', { pause: true }, 'Escape', ['pause:back'], true],
+  ['table', { pause: true }, 'Digit2', ['audio:latch card'], true],
+  ['table', { pause: true }, 'ArrowDown', ['pause:focus 0'], true],
   ['table', { busy: true }, 'Escape', []],
   ['table', {}, 'Escape', [], false, { altKey: true }],
   ['table', {}, 'Digit2', ['audio:latch card', 'table:pick b']],
   ['table', {}, 'Digit3', ['audio:latch card', 'table:pick c']],
   ['table', {}, 'Digit2', ['audio:latch card'], false, { repeat: true }],
   ['table', {}, 'Digit4', ['audio:latch card']],
-  ['table', { picked: 'a' }, 'Enter', []],
+  ['table', { picked: 'a' }, 'Enter', ['pause:release']],
   ['table', { picked: 'a' }, 'Space', []],
-  ['table', {}, 'Enter', []],
-  ['table', {}, 'KeyG', ['graphics:open']],
-  ['table', { graphics: true }, 'Digit2', ['audio:latch card'], true],
+  ['table', {}, 'Enter', ['pause:release']],
+  ['table', {}, 'KeyG', []],
   ['table', {}, 'KeyR', ['audio:latch tile']],
   ['table', {}, 'KeyP', []],
   ['table', {}, 'F2', ['balance:toggle'], true],

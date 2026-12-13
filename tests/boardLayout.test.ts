@@ -4,11 +4,14 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { ASPECT, capOf, logoSlide, FIGURE, graphicsSlide, HANDS, hitAt, lettersAt, mapsSlide, mapWordOf, RESULT_REVEAL, revealAt, titleSlide, uOfMm, vOfMm, widthOf, pauseSlide, resultSlide, scaleBox, scaleOf, scaleU, scaleValue, VOLUME_STEPS, type Box, type Item, type Slide } from '../src/ui/board/boardLayout';
+import { ASPECT, capOf, confirmSlide, CONTROLS, controlsSlide, escListIds, escListSlide, logoSlide, FIGURE, graphicsSlide, HANDS, hitAt, lettersAt, mapsSlide, mapWordOf, optionsSlide, RESULT_REVEAL, revealAt, SLIDE_CHANGE, slideChangeAt, titleSlide, uOfMm, vOfMm, widthOf, resultSlide, scaleBox, scaleOf, scaleU, scaleValue, VOLUME_STEPS, type Box, type Item, type Slide } from '../src/ui/board/boardLayout';
 import { boardBounds, boardOfSlide, boardPose, KEYSTONE, PICTURE, slideOfBoard } from '../src/ui/board/boardPose';
 import { presetOf, SETTINGS } from '../src/render/core/graphicsSettings';
 import { resultKeys } from '../src/ui/board/boardKeys';
 
+const HEAD = { left: 'POINT ALPHA - SOUTH BRIDGE', right: 'HELD 4:12' };
+const options = (volumeStep: number, isMuted: boolean, aimPrediction = true) => optionsSlide({ head: { left: 'POINT ALPHA', right: 'OPTIONS' }, volumeStep, isMuted, aimPrediction });
+const confirmReset = () => confirmSlide({ head: { left: 'OPTIONS', right: 'RESET PROGRESS' }, title: 'RESET PROGRESS', lines: ['ALL CHAPTERS, STARS AND MONEY GO BACK TO THE START.', 'THIS CANNOT BE UNDONE.'], yes: { id: 'confirm', text: 'RESET' }, no: { id: 'keep', text: 'KEEP' } });
 const result = (won: boolean, hasNext: boolean) => resultSlide({
   won, chapter: 'geisa', n: 3, name: 'South', time: '6:52', pay: 350, currency: 1450, hasNext,
   stars: [{ label: 'HOLD', now: '', target: 'TO END', state: won ? 'met' : 'failed', earned: won }, { label: 'NO LOSS', now: '0', target: '0 LOST', state: 'met', earned: won }, { label: 'AA DOWN', now: '124 s', target: '≤ 90 s', state: 'failed', earned: false }],
@@ -47,11 +50,12 @@ describe('a scale: the tick dragged to its value', () => {
 });
 
 describe('the word a press lands on', () => {
-  const slide = pauseSlide({ volumeStep: 6, isMuted: false }), boxes = boxesOf(slide), mid = (id: string) => { const b = boxes.get(id)!; return [(b.u0 + b.u1) / 2, (b.v0 + b.v1) / 2] as const; };
+  const slide = options(6, false), boxes = boxesOf(slide), mid = (id: string) => { const b = boxes.get(id)!; return [(b.u0 + b.u1) / 2, (b.v0 + b.v1) / 2] as const; };
   it('finds the word under the press, and a little round it', () => {
-    expect(hitAt(slide, boxes, ...mid('again'))).toBe('again');
-    expect(hitAt(slide, boxes, boxes.get('resume')!.u1 + 0.005, mid('resume')[1])).toBe('resume');
-    expect(hitAt(slide, boxes, mid('map')[0], boxes.get('map')!.v1 + 0.008)).toBe('map');
+    expect(hitAt(slide, boxes, ...mid('graphics'))).toBe('graphics');
+    expect(hitAt(slide, boxes, boxes.get('reset')!.u1 + 0.005, mid('reset')[1])).toBe('reset');
+    expect(hitAt(slide, boxes, mid('back')[0], boxes.get('back')!.v1 + 0.008)).toBe('back');
+    expect(hitAt(slide, boxes, ...mid('aim-off'))).toBe('aim-off');
     expect(hitAt(slide, boxes, ...mid('mute-on'))).toBe('mute-on');
     expect(hitAt(slide, boxes, ...mid('mute-off'))).toBe('mute-off');
   });
@@ -61,11 +65,11 @@ describe('the word a press lands on', () => {
     expect(hitAt(slide, boxes, (s.u0 + s.u1) / 2, s.v - 0.06)).toBeNull();
   });
   it('finds nothing on the bare board', () => {
-    expect(hitAt(slide, boxes, 0.5, vOfMm(190))).toBeNull();
+    expect(hitAt(slide, boxes, 0.8, vOfMm(190))).toBeNull();
     expect(hitAt(slide, boxes, 0.5, vOfMm(30))).toBeNull();
   });
   it('a word not yet painted (no box) takes no press', () => {
-    expect(hitAt(slide, new Map(), ...mid('again'))).toBeNull();
+    expect(hitAt(slide, new Map(), ...mid('graphics'))).toBeNull();
   });
 });
 
@@ -95,13 +99,36 @@ describe('the slides\' layout', () => {
     expect(lost.items.filter(it => it.kind === 'cross')).toHaveLength(1);
     expect(lost.items.filter(it => it.kind === 'tick')).toHaveLength(0);
   });
-  it('the pause: the volume\'s scale at its step, mute\'s on or off underlined, go on the default', () => {
-    const p = pauseSlide({ volumeStep: 4, isMuted: true });
+  it('OPTIONS: the volume\'s scale at its step; mute\'s and the aim prediction\'s value set underlined; then GRAPHICS, RESET PROGRESS, BACK', () => {
+    const p = options(4, true);
     expect(scaleOf(p, 'volume')).toMatchObject({ min: 0, max: VOLUME_STEPS, step: 1, value: 4, figure: '4' });
     expect(scaleOf(p, 'volume')!.marks).toHaveLength(VOLUME_STEPS + 1);
-    expect(wordsOf(p).filter(w => w.chosen).map(w => w.id)).toEqual(['mute-on']);
-    expect(wordsOf(pauseSlide({ volumeStep: 4, isMuted: false })).filter(w => w.chosen).map(w => w.id)).toEqual(['mute-off']);
-    expect(p.controls[p.controls.length - 1]).toBe('resume');
+    expect(wordsOf(p).filter(w => w.chosen).map(w => w.id)).toEqual(['mute-on', 'aim-on']);
+    expect(wordsOf(options(4, false, false)).filter(w => w.chosen).map(w => w.id)).toEqual(['mute-off', 'aim-off']);
+    expect(p.controls).toEqual(['volume', 'mute-off', 'mute-on', 'aim-on', 'aim-off', 'graphics', 'reset', 'back']);
+    // (The typed values on one column: the scale's start, OFF, ON.)
+    const at = (id: string) => wordsOf(p).find(w => w.id === id)!.u;
+    expect(at('mute-off')).toBeCloseTo(scaleOf(p, 'volume')!.u0, 9); expect(at('aim-on')).toBeCloseTo(at('mute-off'), 9); expect(at('aim-off')).toBeCloseTo(at('mute-on'), 9);
+  });
+  it('the ESC lists: the battle\'s and the map\'s entries in order, QUIT GAME only in the desktop build, all lettered', () => {
+    expect(escListIds('battle', true)).toEqual(['resume', 'again', 'exit', 'options', 'controls', 'quit']);
+    expect(escListIds('map', true)).toEqual(['resume', 'chapters', 'options', 'controls', 'quit']);
+    expect(escListIds('battle', false)).not.toContain('quit');
+    const s = escListSlide({ where: 'battle', head: HEAD, hasQuit: true });
+    expect(wordsOf(s).map(w => [w.text, w.hand])).toEqual([['RESUME', 'lettered'], ['RESTART MISSION', 'lettered'], ['EXIT MISSION', 'lettered'], ['OPTIONS', 'lettered'], ['CONTROLS', 'lettered'], ['QUIT GAME', 'lettered']]);
+    expect(textsOf(s)).toEqual(expect.arrayContaining(['POINT ALPHA - SOUTH BRIDGE', 'HELD 4:12']));
+    expect(wordsOf(escListSlide({ where: 'map', head: HEAD, hasQuit: false })).map(w => w.text)).toEqual(['RESUME', 'CHAPTERS', 'OPTIONS', 'CONTROLS']);
+  });
+  it('CONTROLS: every binding typed in two columns, no G; BACK', () => {
+    const s = controlsSlide({ left: 'POINT ALPHA', right: 'CONTROLS' }), typed = s.items.flatMap(it => (it.kind === 'text' && it.hand === 'typed' ? [it.text] : []));
+    for (const [keys, does] of CONTROLS) { expect(typed).toContain(keys); expect(typed).toContain(does); }
+    expect(CONTROLS.some(([keys]) => /\bG\b/.test(keys))).toBe(false);
+    expect(s.controls).toEqual(['back']);
+  });
+  it('a confirmation: the title lettered, what it does typed, the two choices lettered, the safe one second', () => {
+    const s = confirmReset();
+    expect(wordsOf(s).map(w => [w.id, w.text, w.hand])).toEqual([['confirm', 'RESET', 'lettered'], ['keep', 'KEEP', 'lettered']]);
+    expect(s.controls).toEqual(['confirm', 'keep']);
   });
   it('the graphics: every setting once, a scale for each lever, a word for each switch, underlined when on', () => {
     const rung = presetOf(0), g = graphicsSlide({ rung, preset: 0, stats: false, live: { gpuMs: null, cpuMs: 7.2, w: 1366, h: 768 } });
@@ -117,11 +144,14 @@ describe('the slides\' layout', () => {
     expect(textsOf(g)).toEqual(expect.arrayContaining(['MS 7.2  1366×768']));
     expect(new Set(g.controls).size).toBe(g.controls.length);
   });
-  const allSlides = () => [result(true, true), result(false, false), pauseSlide({ volumeStep: 10, isMuted: true }), pauseSlide({ volumeStep: 0, isMuted: false }),
+  const allSlides = () => [result(true, true), result(false, false), options(10, true), options(0, false, false),
     graphicsSlide({ rung: presetOf(0), preset: 0, stats: true, live: { gpuMs: 12.3, cpuMs: 16.7, w: 2560, h: 1440 } }), graphicsSlide({ rung: presetOf(5), preset: 5, stats: false, live: { gpuMs: null, cpuMs: 1, w: 1, h: 1 } }),
     resultSlide({ won: true, chapter: 'luebeck', n: 4, name: 'Front: Crossroads', time: '12:59', pay: 1200, currency: 99999, hasNext: true, stars: [{ label: 'SPARE TOWN', now: '0 LOST', target: '≤ 1 LOST', state: 'met', earned: true }, { label: 'ALL GROUND', now: '0/3', target: 'FAR EDGE', state: 'met', earned: true }, { label: 'OURS SAFE', now: '247 s', target: '≤ 720 s', state: 'met', earned: true }] }),
     mapsSlide([{ id: 'geisa', name: 'Geisa', year: 1985, isOpen: true, isHere: true }, { id: 'luebeck', name: 'Lübeck Bay', year: 1985, isOpen: true, isHere: false }, { id: 'harz', name: 'The Harz', year: null, isOpen: false, isHere: false }]),
-    titleSlide('POINT ALPHA').slide, { items: [titleSlide('POINT ALPHA').line], controls: [] }, logoSlide()];
+    titleSlide('POINT ALPHA').slide, { items: [titleSlide('POINT ALPHA').line], controls: [] }, logoSlide(),
+    escListSlide({ where: 'battle', head: HEAD, hasQuit: true }), escListSlide({ where: 'map', head: { left: 'POINT ALPHA - LÜBECK BAY', right: 'CHAPTER 2' }, hasQuit: true }),
+    controlsSlide({ left: 'POINT ALPHA', right: 'CONTROLS' }), confirmReset(),
+    confirmSlide({ head: HEAD, title: 'RESTART MISSION', lines: ['THIS BATTLE STARTS AGAIN AND IS NOT COUNTED.'], yes: { id: 'confirm', text: 'RESTART' }, no: { id: 'stay', text: 'STAY' } })];
   it('two sizes and no third: every writing typed or lettered, lettered in capitals; about 2.1 to 1', () => {
     expect(Object.keys(HANDS).sort()).toEqual(['lettered', 'typed']);
     expect(HANDS.lettered.capMm / HANDS.typed.capMm).toBeGreaterThan(2); expect(HANDS.lettered.capMm / HANDS.typed.capMm).toBeLessThan(2.2);
@@ -133,11 +163,12 @@ describe('the slides\' layout', () => {
   });
   it('lettered only the title, the names, the result\'s line and the choices pressed; one title a sheet', () => {
     const lettered = (s: Slide) => s.items.flatMap(it => ((it.kind === 'text' || it.kind === 'word') && it.hand === 'lettered' ? [it.kind === 'word' ? `[${it.text}]` : it.text] : []));
-    const [won, lost, pause, , graphics] = allSlides();
+    const [won, lost, opts, , graphics] = allSlides();
     expect(lettered(won!)).toEqual(['SOUTH', 'WON', '[MAP]', '[AGAIN]', '[NEXT]']);
     expect(lettered(lost!)).toEqual(['SOUTH', 'LOST', '[MAP]', '[AGAIN]']);
-    expect(lettered(pause!)).toEqual(['PAUSE', '[MAP]', '[AGAIN]', '[GO ON]']);
-    expect(lettered(graphics!)).toEqual(['GRAPHICS']);
+    expect(lettered(opts!)).toEqual(['OPTIONS', '[GRAPHICS]', '[RESET PROGRESS]', '[BACK]']);
+    expect(lettered(graphics!)).toEqual(['GRAPHICS', '[BACK]']);
+    expect(lettered(controlsSlide({ left: 'POINT ALPHA', right: 'CONTROLS' }))).toEqual(['CONTROLS', '[BACK]']);
   });
   it('nothing outside the sheet\'s margins; no two writings on a line run into each other', () => {
     for (const s of allSlides()) {
@@ -272,7 +303,7 @@ describe('the opening\'s sheets', () => {
 describe('one black pen', () => {
   it('every mark on every sheet in the black ink', () => {
     const lines = [{ id: 'geisa', name: 'Geisa', year: 1985, isOpen: true, isHere: true }];
-    for (const s of [result(true, true), result(false, false), pauseSlide({ volumeStep: 3, isMuted: true }), graphicsSlide({ rung: presetOf(0), preset: 0, stats: true, live: { gpuMs: 1, cpuMs: 1, w: 1, h: 1 } }), mapsSlide(lines), titleSlide('POINT ALPHA').slide, logoSlide()])
+    for (const s of [result(true, true), result(false, false), options(3, true), controlsSlide({ left: 'A', right: 'B' }), confirmReset(), graphicsSlide({ rung: presetOf(0), preset: 0, stats: true, live: { gpuMs: 1, cpuMs: 1, w: 1, h: 1 } }), mapsSlide(lines), titleSlide('POINT ALPHA').slide, logoSlide()])
       for (const it of s.items) if ('ink' in it) expect(it.ink).toBe('black');
   });
 });
@@ -280,9 +311,10 @@ describe('one black pen', () => {
 describe('the map\'s menu on the wall', () => {
   const lines = [{ id: 'geisa', name: 'Geisa', year: 1985, isOpen: true, isHere: true }, { id: 'luebeck', name: 'Lübeck Bay', year: 1985, isOpen: true, isHere: false }, { id: 'harz', name: 'The Harz', year: null, isOpen: false, isHere: false }];
   it('a lettered word for each open chapter, the one in the case underlined and last in the keys\' order', () => {
-    const s = mapsSlide(lines), words = s.items.flatMap(it => (it.kind === 'word' ? [it] : []));
+    const s = mapsSlide(lines), words = s.items.flatMap(it => (it.kind === 'word' && it.id !== 'back' ? [it] : []));
     expect(words.map(w => [w.id, w.text, w.hand, !!w.chosen])).toEqual([[mapWordOf('geisa'), 'GEISA', 'lettered', true], [mapWordOf('luebeck'), 'LÜBECK BAY', 'lettered', false]]);
-    expect(s.controls).toEqual([mapWordOf('luebeck'), mapWordOf('geisa')]);
+    expect(s.controls).toEqual(['back', mapWordOf('luebeck'), mapWordOf('geisa')]);
+    expect(wordsOf(s).filter(w => w.id === 'back').map(w => [w.text, w.hand])).toEqual([['BACK', 'lettered']]);
   });
   it('a chapter not yet open lettered and struck through, taking no press; a year typed only where given', () => {
     const s = mapsSlide(lines);
@@ -294,5 +326,29 @@ describe('the map\'s menu on the wall', () => {
     const words = mapsSlide(lines, 'luebeck').items.flatMap(it => (it.kind === 'word' ? [it] : []));
     expect(words.find(w => w.id === mapWordOf('luebeck'))!.chosen).toBe(true);
     expect(words.find(w => w.id === mapWordOf('geisa'))!.chosen).toBe(false);
+  });
+});
+
+describe('the slide change between two sheets', () => {
+  it('the old sheet out in 0.12 s eased in, 0.04 s of bare light, the new one in over 0.18 s: 0.34 s in all', () => {
+    expect(SLIDE_CHANGE.outS + SLIDE_CHANGE.bareS + SLIDE_CHANGE.inS).toBeCloseTo(0.34, 9);
+    expect(slideChangeAt(0, 1)).toMatchObject({ sheet: 'old', isDone: false }); expect(slideChangeAt(0, 1).x).toBeCloseTo(0, 9);
+    // (Eased in: slow at first, the whole way by its end.)
+    expect(-slideChangeAt(0.06, 1).x).toBeLessThan(SLIDE_CHANGE.travel * 0.2);
+    expect(slideChangeAt(0.13, 1).sheet).toBe('none');
+    expect(slideChangeAt(0.16, 1)).toMatchObject({ sheet: 'new' });
+    expect(slideChangeAt(0.16, 1).x).toBeCloseTo(SLIDE_CHANGE.travel, 9);
+    expect(slideChangeAt(0.34, 1)).toMatchObject({ sheet: 'new', isDone: true }); expect(slideChangeAt(0.34, 1).x).toBeCloseTo(0, 9); expect(slideChangeAt(0.34, 1).skew).toBeCloseTo(0, 9);
+  });
+  it('deeper: out to the left, in from the right; back the other way', () => {
+    expect(slideChangeAt(0.1, 1).x).toBeLessThan(0); expect(slideChangeAt(0.2, 1).x).toBeGreaterThan(0);
+    expect(slideChangeAt(0.1, -1).x).toBeGreaterThan(0); expect(slideChangeAt(0.2, -1).x).toBeLessThan(0);
+  });
+  it('overshoots by about 2 % of its travel, its 0.8° skew settling as it lands', () => {
+    let most = 0;
+    for (let t = 0.16; t <= 0.34; t += 0.001) most = Math.max(most, -slideChangeAt(t, 1).x);
+    expect(most / SLIDE_CHANGE.travel).toBeGreaterThan(0.017); expect(most / SLIDE_CHANGE.travel).toBeLessThan(0.023);
+    expect(slideChangeAt(0.16, 1).skew).toBeCloseTo((0.8 * Math.PI) / 180, 9);
+    expect(Math.abs(slideChangeAt(0.3, 1).skew)).toBeLessThan(Math.abs(slideChangeAt(0.2, 1).skew));
   });
 });

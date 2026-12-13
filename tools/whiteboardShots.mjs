@@ -4,12 +4,13 @@
  *
  * - `board-in-strip.png`: the board sliding in over the map and the slide pushed on (Escape), in slow motion (a tenth
  *   of its speed), frames about 50 ms of play apart;
- * - `pause.png`, `pause-hover.png` (GO ON hovered: its light underline), `pause-hover-on.png` (ON hovered, OFF chosen),
+ * - `pause.png`, `pause-hover.png` (the ESC list, RESUME hovered: its light underline), `pause-hover-on.png` (OPTIONS:
+ *   ON hovered, OFF chosen),
  *   `pause-drag.png` (the volume's tick mid-drag);
- * - `graphics.png` (G), `graphics-hover.png`, `graphics-drag.png` (the resolution's tick mid-drag);
+ * - `graphics.png` (OPTIONS, GRAPHICS), `graphics-hover.png`, `graphics-drag.png` (the resolution's tick mid-drag);
  * - `result-won.png`, `result-lost.png` (staged by `window.__board.result`, the same call the mission's end makes);
- * - `case-strip.png`, `case-graphics.png`: the case room (the table, `?table`), G: the camera rising from the case to
- *   the screen on the wall behind it, and the graphics slide there.
+ * - `case-strip.png`, `case-graphics.png`: the case room (the table, `?table`), Escape: the camera rising from the case
+ *   to the screen on the wall behind it, and GRAPHICS there (OPTIONS, GRAPHICS).
  *
  * `measure` instead: the frame time with the panels closed, each one's first opening and with it up (the pause, the
  * graphics), the frames' intervals uncapped and the GPU's time (?gputime), each over 4 s.
@@ -62,6 +63,16 @@ async function framesOver(page, ms) {
   }, ms);
 }
 
+/** Word `id` on the sheet up on `page` pressed, once it lies still, and the next sheet waited for. */
+async function pressWord(page, id) {
+  await page.waitForFunction(() => window.__board?.isLive(), null, { timeout: 20000, polling: 50 });
+  const c = await page.evaluate(i => window.__board.centreOf(i), id);
+  await page.mouse.click(c.x, c.y);
+  await page.waitForTimeout(100);
+  await page.waitForFunction(() => window.__board?.isLive(), null, { timeout: 20000, polling: 50 });
+  await page.waitForTimeout(300);
+}
+
 /** The camera rising to the wall's screen on `page` after `key`, in slow motion (a tenth of its speed: a headless
  * screenshot takes longer than a frame): a strip of frames, `name`. */
 async function strip(page, key, name) {
@@ -88,8 +99,7 @@ try {
       const opening = async key => { const f = framesOver(page, 1500); await page.waitForTimeout(150); await page.keyboard.press(key); return f; };
       report.measures[`${name}-pause-opening`] = await opening('Escape');
       report.measures[`${name}-pause`] = await framesOver(page, 4000);
-      await page.keyboard.press('Escape'); await page.waitForTimeout(800);
-      report.measures[`${name}-graphics-opening`] = await opening('KeyG');
+      await pressWord(page, 'options'); await pressWord(page, 'graphics');
       report.measures[`${name}-graphics`] = await framesOver(page, 4000);
       console.log(`whiteboardShots: ${name}`, JSON.stringify(Object.fromEntries(Object.entries(report.measures).filter(([k]) => k.startsWith(name)).map(([k, v]) => [k, v.frame]))));
       await page.close();
@@ -108,21 +118,22 @@ try {
     const goOn = await centre('resume');
     await page.mouse.move(goOn.x, goOn.y, { steps: 5 }); await page.waitForTimeout(500);
     await shot('pause-hover');
+    await pressWord(page, 'options');
     // (ON hovered while OFF is chosen: the light pass and the full line side by side.)
     const on = await centre('mute-on');
     await page.mouse.move(on.x, on.y, { steps: 5 }); await page.waitForTimeout(500);
     await shot('pause-hover-on');
     // The volume's tick dragged from its end to the middle of its line, held there.
-    // (The sheet's millimetres in the picture's u v: boardLayout.ts uOfMm, vOfMm; the volume's line at 70 mm, 70 to 220.)
+    // (The sheet's millimetres in the picture's u v: boardLayout.ts uOfMm, vOfMm; OPTIONS' volume line at 63.9 mm, 94.4
+    // to 214.4.)
     const uOf = x => 0.5 + (x - 148.5) * 0.0033154, vOf = y => 0.5 + (y - 105) * 0.0044209;
-    const a = await pageOf(uOf(200), vOf(70)), b = await pageOf(uOf(145), vOf(70));
+    const a = await pageOf(uOf(200), vOf(63.9)), b = await pageOf(uOf(145), vOf(63.9));
     await page.mouse.move(a.x, a.y, { steps: 3 }); await page.mouse.down();
     await page.mouse.move(b.x, b.y, { steps: 12 }); await page.waitForTimeout(250);
     await shot('pause-drag');
     await page.mouse.up();
-    await page.keyboard.press('Escape'); await page.waitForTimeout(1400);
-    await page.keyboard.press('KeyG');
-    await live(); await page.waitForTimeout(500);
+    await page.mouse.move(VW - 4, VH - 4);
+    await pressWord(page, 'graphics');
     await shot('graphics');
     const traa = await centre('traa');
     // (Held past a few of the live numbers' redraws: the underline must stay laid through them.)
@@ -137,7 +148,8 @@ try {
     const gc = await pageOf(uOf(90), vOf(96));
     await page.mouse.move(gc.x, gc.y, { steps: 10 }); await page.waitForTimeout(200);
     await page.mouse.up(); await page.waitForTimeout(600);
-    await page.keyboard.press('KeyG'); await page.waitForTimeout(1400);
+    for (let k = 0; k < 3; k++) { await page.keyboard.press('Escape'); await page.waitForTimeout(600); }
+    await page.waitForTimeout(1000);
     const result = won => ({
       chapter: 'geisa', n: 3, name: 'South Bridge', time: won ? 412 : 268, won, conditions: [], stars: [won, won, false], pay: won ? 350 : 60, currency: won ? 1450 : 1160, next: won ? 'geisa-town' : null,
       starViews: [
@@ -163,8 +175,8 @@ try {
     await room.waitForFunction(() => window.__table?.ready && window.__table.view === 'table', null, { timeout: 300000, polling: 250 });
     await room.waitForTimeout(1500);
     await room.screenshot({ path: join(out, 'case.png') }); report.shots.push('case');
-    await strip(room, 'KeyG', 'case-strip');
-    await room.waitForFunction(() => window.__board?.isLive(), null, { timeout: 20000, polling: 50 });
+    await strip(room, 'Escape', 'case-strip');
+    await pressWord(room, 'options'); await pressWord(room, 'graphics');
     await room.waitForTimeout(600);
     await room.screenshot({ path: join(out, 'case-graphics.png') }); report.shots.push('case-graphics');
     console.log('whiteboardShots: case-graphics');

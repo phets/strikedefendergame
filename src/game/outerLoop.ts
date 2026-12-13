@@ -15,7 +15,7 @@ import type { Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import type { Chapter } from '../rules/chapter';
 import { missionBalance, outcomeOf, type Mission } from '../rules/mission';
-import { recordPlay, type Progress } from '../rules/progress';
+import { newProgress, recordPlay, type Progress } from '../rules/progress';
 import { withTrees } from '../rules/trees';
 import { newTally, watch } from '../rules/tally';
 import { isMet } from '../rules/stars';
@@ -28,6 +28,7 @@ import { HUD_LEAVE_MS } from '../ui/feedback';
 import { pageGpu, type Gpu } from './gpu';
 import { type BattleRun, type Handover, type PrepareWorld, type World } from './stage';
 import { loadProgress, saveProgress, type Store } from './save';
+import { skipOpeningOnce } from '../ui/table/tableOpening';
 import type { OpeningCamera } from './opening';
 import { liveStars, type StarView } from './starView';
 import { pageFlags } from './pageFlags';
@@ -50,9 +51,13 @@ export interface Play {
 /** A battle run on the sand table's page: its play made (laid over the table) once BALANCE is fresh, from the dive. */
 type RunBattle = (lay: () => Play, from: Handover, world: World) => Promise<BattleRun>;
 
-/** What the sand table's page plays its battles with: the page's gpu, how a place's world is prepared (Rendering's,
- * src/render/look; a world with nothing to build until it is given), how a battle is run (src/game/app.ts). */
-export interface InPage { gpu: Gpu; prepareWorld?: PrepareWorld; run: RunBattle }
+/** What the sand table's page plays its battles with: the page's gpu, its sound (the ESC menu's volume and mute on the
+ * map), how a place's world is prepared (Rendering's, src/render/look; a world with nothing to build until it is
+ * given), how a battle is run (src/game/app.ts). */
+export interface InPage { gpu: Gpu; sound?: SoundControls; prepareWorld?: PrepareWorld; run: RunBattle }
+
+/** The sound's volume and mute as the ESC menu sets them (src/audio/audio.ts keeps them in this browser). */
+interface SoundControls { readonly volume: number; setVolume(v: number): void; readonly isMuted: boolean; setMuted(m: boolean): void }
 
 /** The browser's storage, or a map for this page only where it is refused. */
 function storeOf(): Store {
@@ -69,6 +74,15 @@ function go(id?: string): void {
   location.href = u.href;
 }
 
+/** RESET PROGRESS (the owner, 2026-12-13: "RESET PROGRESS... Requires confirmation"): the campaign's progress, its stars
+ * and money cleared (a new game's progress saved; the settings are kept elsewhere and kept), then the chapter screen,
+ * the case open at once (no opening). */
+export function resetProgress(): void {
+  saveProgress(storeOf(), newProgress(OUTER.roster.start));
+  skipOpeningOnce();
+  go();
+}
+
 /** A screen's host over the whole page. */
 const host = () => document.body.appendChild(document.createElement('div'));
 
@@ -82,7 +96,7 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
   // owner's order of 2026-12-11. Its purchases and results are the first chapter's.)
   const c = CHAPTERS[0]!;
   // The table's controls (src/game/tableControls.ts): its purchases, the worlds behind it, its battles on this page.
-  const t = createTableControls({ store, progress: g, table, ...(page ? { page } : {}), chapter: c, play: (q, id, onward) => playOf(store, q, id, table, onward), go });
+  const t = createTableControls({ store, progress: g, table, ...(page ? { page } : {}), chapter: c, play: (q, id, onward) => playOf(store, q, id, table, onward), go, reset: resetProgress });
   // The battle's stopwatch loaded first, behind the loading screen (kept for every battle: src/ui/stopwatch.ts), so the
   // first dive does not wait on it; loaded while the table idles, it holds one of the table's frames about 170 ms.
   const watchFirst = page ? loadStopwatch(page.gpu.renderer).then(() => page.gpu, e => { console.error(e); return page.gpu; }) : pageGpu();

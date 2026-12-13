@@ -40,6 +40,8 @@ interface ChapterPage {
   chapter: Chapter;
   play(g: Progress, id: string, onward: Onward): Play | undefined;
   go(id?: string): void;
+  /** RESET PROGRESS: the progress cleared, the chapter screen again. */
+  reset(): void;
 }
 
 /** The table's controls on `cp`: their shared state, the controls the table is given, the chapter's model and every
@@ -116,7 +118,7 @@ export function createTableControls(cp: ChapterPage) {
     progress: (id: string) => worldFor(id).progress(),
     play: (id: string, from: Handover) => void playHere(id, from).catch(e => console.error(e)),
     graphics: (r: Rung) => void state.world?.view?.then(v => v.graphics?.set(r)),
-    buy, buyTree,
-  } : { pick: () => {}, isReady: () => true, whenReady: () => Promise.resolve(), progress: () => 1, play: (id: string) => cp.go(id), buy, buyTree };
+    buy, buyTree, reset: cp.reset, ...(page.sound ? { sound: page.sound } : {}),
+  } : { pick: () => {}, isReady: () => true, whenReady: () => Promise.resolve(), progress: () => 1, play: (id: string) => cp.go(id), buy, buyTree, reset: cp.reset };
   return { state, controls, model, models, buy };
 }

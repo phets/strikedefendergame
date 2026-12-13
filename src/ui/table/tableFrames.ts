@@ -1,7 +1,7 @@
 /**
  * The chapter screen's frames (a video game's case chooser, tableScreen.ts): each frame's work in its order (the
  * opening, the camera, the build's sweep, the picks on the slide, the case's table, the world laid in, the draw,
- * the hit areas), the loop that runs them while the screen draws, the graphics panel and stats
+ * the hit areas), the loop that runs them while the screen draws, the ESC menu and stats
  * overlay at the table (tableGraphics.ts), and the checks' measures of them.
  *
  * @module
@@ -11,10 +11,10 @@ import { gpuIdle, nextNodeFrame } from '../../render/core/rendererInternals';
 import { startProgress } from '../../game/startup';
 import { createTableGraphics } from './tableGraphics';
 import { WORLD_FADE } from './tableUniforms';
-import type { TableParts } from './tableState';
+import { chapterNameOf, type TableParts } from './tableState';
 
 /** How far the table's camera tilts up as it rises to the screen on the wall behind the table (the opening's, the map's
- * menu's, the graphics panel's), rad. */
+ * menu's), rad. */
 const TABLE_RISE = 0.5;
 
 /** The table loop's pacing: how many frames it may have sent that the GPU has not yet finished. */
@@ -106,7 +106,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   /** Each frame's time from the last drawn one, ms (the pictures' measure: the page's own pace, nothing waited for). */
   const paceMs: number[] = [];
   let lastFrameMs = 0;
-  // The graphics panel (G) and the stats overlay at the table (tableGraphics.ts): the picture's size put in at once;
+  // The ESC menu and the stats overlay at the table (tableGraphics.ts): a graphics setting's picture size put in at once;
   // the shadows and the occlusion, built with the room, kept for its next build; every setting handed to the battle's
   // view built behind the table.
   const gfx = createTableGraphics({
@@ -116,6 +116,15 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     paceMs: () => { const last = paceMs.slice(-30); return last.length ? last.reduce((a, b) => a + b, 0) / last.length : 0; },
     counts: () => ({ draws: p.rd.renderer.info.render.drawCalls, triangles: p.rd.renderer.info.render.triangles }),
     board: () => wallOf(),
+    // (The ESC menu in the room: only on the open case with nothing under way; its CHAPTERS the opening's map menu.)
+    menu: {
+      canOpen: () => st.isDrawing && st.view === 'table' && !st.busy && !p.opening.isSwitching(),
+      isBusy: () => p.opening.isSwitching(),
+      head: () => { const c = st.chapters[st.at]; return { left: `POINT ALPHA${c ? ` - ${chapterNameOf(c).toUpperCase()}` : ''}`, right: `CHAPTER ${st.at + 1}` }; },
+      chapters: p.opening.chapters,
+      ...(st.controls.sound ? { sound: st.controls.sound } : {}),
+      reset: () => st.controls.reset?.(),
+    },
   });
   /** The screen on the wall behind the table (src/ui/board), made with the room's first frame, kept till the table goes
    * (taken away with its panel: `panelOff`); its presses' layer over the screen's own while it is up. */

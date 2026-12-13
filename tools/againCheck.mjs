@@ -99,7 +99,7 @@ try {
   const fresh = await settle('fresh');
   console.log(`againCheck: fresh battle ${JSON.stringify(await mb())}`);
   /** The owner's route (AGAIN_ROUTE=pause): the A-10 strikes the column's lead and its pass is let land, then the
-   * pause menu's "again" is held (its cap acts on a hold). */
+   * ESC menu's RESTART MISSION pressed and its RESTART confirmed. */
   const pauseRestart = async k => {
     // (The column on the map first (a strike needs its lead in), the A-10 sent at it and seen in the air: the restart
     // while it flies, its trail still kept.)
@@ -109,9 +109,11 @@ try {
     await page.waitForTimeout(3000);
     await page.screenshot({ path: join(out, `strike-${k}.png`) });
     await page.keyboard.press('Escape');
-    await page.waitForSelector('.pause .again', { state: 'visible', timeout: 10000 });
-    const box = await page.locator('.pause .again').boundingBox();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(900); await page.mouse.up();
+    for (const id of ['again', 'confirm']) {
+      await page.waitForFunction(() => window.__board?.isLive(), null, { timeout: 10000, polling: 50 });
+      const box = await page.locator(`.pause .${id}`).boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    }
   };
   for (let k = 1; k <= agains; k++) {
     if (process.env.AGAIN_ROUTE !== 'pause') await toResult();
