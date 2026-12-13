@@ -119,6 +119,10 @@ This game is WebGPU (HOUSE-RULES 0).
     (`look.deckAt`, with the pontoons' in `heightAt`); the road paint under them is cut (`hardEdges.ts paintWorldRoad`,
     a layer kept under the battle's `paintRoad`). Not destructible: no Geisa mission names a bridge in `bridges`; one
     that does needs 3D Models' bakes (`bridgeSpans.ts`).
+  - **Frame cost** (`tools/busyMinute.mjs`, geisa-hold, 1920x1080, the 5080, the built look file, main and this
+    alternated): the clean runs alike, median 4.7 ms and p95 7.7 ms each, draws 209 against 205; the runs where another
+    session was on the card spiked on both (worst 111 and 101 ms, main once 414 ms). Every build's worst frame of a
+    clean run falls in its first 7 s (43 to 55 ms, main's too): the start, not the river.
 
 - **The lens's chromatic aberration on the ink** (the owner, 2026-12-12: he missed the old neon lines' colour fringes).
   Each channel's ink shadow lands a little apart: red out from the lens's axis (the marks' square's middle,
