@@ -47,7 +47,7 @@ describe('the blasts (the video game\'s explosion VFX)', () => {
   it('draws every blast added in a frame on every layer, and thins or hides layers by level', () => {
     const scene = new THREE.Scene(), fx = createBlasts(scene, () => 0, sheets()), cam = camera();
     fx.begin(1, cam, 768);
-    for (let k = 0; k < 3; k++) fx.add({ x: k * 100, y: 0, z: 0, t: 0.5, seed: 0.3, width: 70 }, cam);
+    for (let k = 0; k < 3; k++) fx.add({ x: k * 100, y: 0, z: 0, t: 0.8, seed: 0.3, width: 70 }, cam);
     fx.end();
     const particles = fx.meshes.filter(m => (m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry);
     expect(particles.length).toBeGreaterThan(8);

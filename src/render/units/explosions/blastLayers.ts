@@ -1,18 +1,22 @@
 /**
  * The explosion's particle layers (the video game's blast VFX, drawn by blasts.ts for booms.ts), as GPU particle specs
- * (gpuFx.ts). Sizes scale with the effect's `scale`, the fireball's width, m. In the order they show:
+ * (gpuFx.ts). Sizes scale with the effect's `scale`, the fireball's width, m. Modelled on real bomb impacts seen from
+ * far and from above (the owner's six photos, 2026-12-13: "too many particles ... too much like fireworks"): a short,
+ * dense fireball close to the ground that dies fast, thick dark smoke that rolls up out of it and soon dominates, a
+ * tan dust skirt round its foot, a few dark chunks and the small pale puffs where they land. No sparks, no streaks,
+ * no embers. In the order they show:
  *
- * - **core**: a white-hot ball for the first third of a second, the brightest thing on screen (the glare's source);
- * - **fireball**: a few big cards playing the baked fireball sheet (assets/fx/fire.png), with hot puffs inside it
- *   cooling from white through yellow and orange to dark red and black-brown smoke;
- * - **sparks**: long hot streaks flung out radially through the fireball, falling, cooling;
- * - **chunks**: dark tumbling bits on high arcs, glowing at first, each with a short smoke trail;
- * - **dirt**: a crown of dark earth jets thrown up and outward, clods, and big earth cards hanging and falling;
- * - **column**: the baked smoke sheet (assets/fx/smoke.png) puffed up a tall column leaning downwind, its foot lit by
- *   the ground fires, embers rising in it;
- * - **ground fires**: a looping baked flame (assets/fx/flame.png) on a few spots.
+ * - **core**: a white-hot ball for a fifth of a second, the brightest thing on screen (the glare's source);
+ * - **fireball**: a few cards playing the baked fireball sheet (assets/fx/fire.png), compact and short, with hot puffs
+ *   inside it cooling from white through orange to dark smoke within a second;
+ * - **billows**: dense, dark cards of the baked smoke sheet (assets/fx/smoke.png) rolling up out of the fireball, lit
+ *   orange from below while it burns, swelling, drifting downwind;
+ * - **skirt**: the dust kicked out low along the ground round the foot, tan, spreading and hanging;
+ * - **chunks**: a few dark bits on arcs, and a pale dust puff where each lands; **clods** of earth falling back;
+ * - **column**: the smoke sheet puffed up a thinner column leaning downwind afterwards;
+ * - **ground fires**: a looping baked flame (assets/fx/flame.png) on a couple of spots.
  *
- * Fire gives the glare its light (`glow`); smoke and earth cover it.
+ * Fire gives the glare its light (`glow`); smoke and dust cover it.
  *
  * @module
  */
@@ -23,8 +27,9 @@ import { fireColour, flight, fxSunTurn, upDir, WIND, type ParticleSpec } from '.
 
 type N<T extends string = 'float'> = THREE.Node<T>;
 
-/** Smoke's colours (linear): the dark column's albedo, the earth's, the sun's light and the sky's. */
-const SMOKE = vec3(0.035, 0.032, 0.03), EARTH = vec3(0.11, 0.08, 0.05), SPRAY = vec3(0.62, 0.66, 0.68), SUN = vec3(2.2, 2.0, 1.75), SKY = vec3(0.5, 0.56, 0.66);
+/** Smoke's colours (linear): the dark smoke's albedo, the earth's, the kicked-up dust's, the landing puffs', the spray's,
+ * the sun's light and the sky's. */
+const SMOKE = vec3(0.035, 0.032, 0.03), EARTH = vec3(0.11, 0.08, 0.05), DUST = vec3(0.22, 0.17, 0.11), PALE = vec3(0.5, 0.46, 0.4), SPRAY = vec3(0.62, 0.66, 0.68), SUN = vec3(2.2, 2.0, 1.75), SKY = vec3(0.5, 0.56, 0.66);
 /** The wind as a vector of three's frame. */
 const wind = vec3(WIND[0], 0, -WIND[1]);
 /** The column: how long it is fed, s, a puff every this many s, each puff's life, s, its rise over the scale, /s; the
@@ -37,8 +42,8 @@ const sunTurned = (r: N, spread = 0.45) => fxSunTurn.add(r.sub(0.5).mul(spread *
 export const BLAST_S = COLUMN.s + COLUMN.life + 1;
 
 /** A life share kept on land and ended at once (2: not drawn) where the effect went off on water (`wet`): the fires,
- * the embers, the smoke and the earth that a blast on water does not make (the owner, 2026-11-30: "the only possible
- * fires on the water can be from a wreck that hasn't sunk yet, or petrol spills that catch fire"). */
+ * the smoke and the earth that a blast on water does not make (the owner, 2026-11-30: "the only possible fires on the
+ * water can be from a wreck that hasn't sunk yet, or petrol spills that catch fire"). */
 // (`wet`: 0 on land, 1 on water, 2 on water still feeding its smoke column, a wreck's pop afloat; -1 on land with no
 // ground fires, a vehicle's pop, its fires its wreck's on the hull; blasts.ts. Mixed toward the spray clamped 0 to 1.)
 const dry = (life: N, wet: N): N => select(wet.greaterThan(0.5), float(2), life);
@@ -47,7 +52,7 @@ const dry = (life: N, wet: N): N => select(wet.greaterThan(0.5), float(2), life)
  * land. */
 const flashOnly = (life: N, wet: N): N => select(wet.greaterThan(0.5), float(1).sub(life.smoothstep(FLASH_WET[0], FLASH_WET[1])), float(1));
 /** The fire's life shares on water over which it fades: about half a second of the fireball's, a third of the puffs'. */
-const FLASH_WET = [0.06, 0.18] as const;
+const FLASH_WET = [0.12, 0.3] as const;
 
 /** A soft round with a ragged edge: 1 inside, 0 outside. */
 const softRound = (q: N<'vec2'>, seed: N, life: N, rag = 0.35) => {
@@ -57,14 +62,14 @@ const softRound = (q: N<'vec2'>, seed: N, life: N, rag = 0.35) => {
 
 // ------------------------------------------------------------------------------------------------ the fire
 
-/** The white-hot core: a few bright balls swelling for a third of a second, the glare's source. */
+/** The white-hot core: a couple of bright balls swelling for a fifth of a second, the glare's source. */
 export const core = (): ParticleSpec => ({
-  count: 4, lifeS: 0.6, lift: 0.8, order: 11,
+  count: 2, lifeS: 0.4, lift: 0.8, order: 11,
   vertex: ({ origin, age, scale, random, pid }) => {
-    const life = age.div(float(0.22).add(random(1).mul(0.16)));
-    const off = vec3(random(2).sub(0.5), random(3).mul(0.5), random(4).sub(0.5)).mul(scale.mul(0.3)).mul(select(pid.lessThan(1), float(0), float(1)));
-    const at = origin.add(vec3(0, scale.mul(0.3), 0)).add(off);
-    const size = scale.mul(float(0.35).add(random(5).mul(0.22))).mul(float(0.6).add(age.mul(-14).exp().oneMinus().mul(0.6)));
+    const life = age.div(float(0.16).add(random(1).mul(0.1)));
+    const off = vec3(random(2).sub(0.5), random(3).mul(0.4), random(4).sub(0.5)).mul(scale.mul(0.2)).mul(select(pid.lessThan(1), float(0), float(1)));
+    const at = origin.add(vec3(0, scale.mul(0.2), 0)).add(off);
+    const size = scale.mul(float(0.3).add(random(5).mul(0.15))).mul(float(0.6).add(age.mul(-18).exp().oneMinus().mul(0.5)));
     return { at, size, life, turn: random(6).mul(6.28), data: vec4(random(7), 0, 0, 0) };
   },
   fragment: ({ q, life }) => {
@@ -74,21 +79,23 @@ export const core = (): ParticleSpec => ({
   },
 });
 
-/** The hot puffs inside the fireball: thrown out fast, held by drag, rising, cooling from white to smoke. */
-export const hotPuffs = (count = 36): ParticleSpec => ({
+/** The hot puffs inside the fireball: thrown out a little, held by drag, cooling from white to dark smoke within a
+ * second, then rolling up with the billows. */
+export const hotPuffs = (count = 14): ParticleSpec => ({
   count, lifeS: 3, lift: 0.5, order: 10, thins: true,
   vertex: ({ origin, age, scale, random }) => {
-    const t = age.sub(random(0).mul(0.05)).max(0), v = upDir(random(1), random(2), 0.15).mul(scale.mul(float(1.1).add(random(3).mul(1.3))));
-    const at = flight(origin.add(vec3(0, scale.mul(0.15), 0)), v, 6, -9, t);
-    const life = t.div(float(0.9).add(random(5).mul(1.0)));
-    const size = scale.mul(float(0.28).add(random(4).mul(0.22))).mul(float(0.5).add(float(1).sub(t.mul(-5).exp()).mul(1.2)));
-    const T = float(1.05).sub(life.mul(1.5)).sub(random(6).mul(0.3)).sub(at.sub(origin).length().div(scale).mul(0.5)).clamp(0, 1);
+    const t = age.sub(random(0).mul(0.05)).max(0), v = upDir(random(1), random(2), 0.2).mul(scale.mul(float(0.7).add(random(3).mul(0.8))));
+    const at = flight(origin.add(vec3(0, scale.mul(0.12), 0)), v, 6, -6, t);
+    const life = t.div(float(1.6).add(random(5).mul(1.0)));
+    const size = scale.mul(float(0.26).add(random(4).mul(0.18))).mul(float(0.5).add(float(1).sub(t.mul(-4).exp()).mul(1.1)));
+    // (Cooled by its age, s, not its life share: the fire is gone within a second, the smoke stays.)
+    const T = float(1.05).sub(t.mul(1.25)).sub(random(6).mul(0.25)).sub(at.sub(origin).length().div(scale).mul(0.4)).clamp(0, 1);
     return { at, size, life, turn: random(7).mul(6.28), data: vec4(T, random(8), 0, 0) };
   },
   fragment: ({ q, life, data, wet }) => {
     const shape = softRound(q, data.y, life).mul(flashOnly(life, wet));
     const T = data.x, emit = fireColour(T).mul(T.smoothstep(0.05, 0.3)).mul(shape).mul(1.2);
-    const cover = shape.mul(float(0.25).add(float(0.6).mul(float(1).sub(T)))).mul(float(1).sub(life.mul(life)));
+    const cover = shape.mul(float(0.45).add(float(0.5).mul(float(1).sub(T)))).mul(float(1).sub(life.smoothstep(0.5, 1)));
     const lit = SMOKE.mul(SKY.mul(0.6).add(SUN.mul(q.y.mul(0.35).add(0.45).clamp(0, 1))));
     return { rgb: emit.add(lit.mul(cover)), a: cover, glow: emit };
   },
@@ -113,105 +120,112 @@ export const baked = (s: N<'vec4'>, albedo: N<'vec3'>, gain: N | number = 1) => 
   return { emit: fireColour(T.mul(1.08)).mul(E).mul(gain), lit: albedo.mul(SKY.mul(0.45).mul(s.w).add(SUN.mul(s.y))) };
 };
 
-/** The fireball: a few big cards playing the baked fireball, each its own pace and turn, rolling up and downwind. */
-export const fireball = (tex: THREE.Texture, count = 6): ParticleSpec => ({
-  count, lifeS: 4, lift: 0.5, order: 9,
+/** The fireball: a few cards playing the baked fireball, compact and low, each its own pace and turn, gone within two
+ * seconds into the billows. */
+export const fireball = (tex: THREE.Texture, count = 3): ParticleSpec => ({
+  count, lifeS: 2.4, lift: 0.5, order: 9,
   vertex: ({ origin, age, scale, random, pid }) => {
-    const t = age.sub(pid.mul(0.03)).max(0), life = t.div(float(2.6).add(random(1).mul(1.2)));
+    const t = age.sub(pid.mul(0.04)).max(0), life = t.div(float(1.3).add(random(1).mul(0.6)));
     const main = pid.lessThan(1);
-    const off = vec3(random(2).sub(0.5), random(3).mul(0.5), random(4).sub(0.5)).mul(scale.mul(0.5));
-    const at = origin.add(select(main, vec3(0, 0, 0), off)).add(vec3(0, scale.mul(0.35).add(scale.mul(0.7).mul(life)), 0)).add(wind.mul(t.mul(0.6)));
-    const size = scale.mul(select(main, float(1.9), float(1.1).add(random(5).mul(0.5)))).mul(float(0.4).add(t.mul(-7).exp().oneMinus().mul(0.6)));
+    const off = vec3(random(2).sub(0.5), random(3).mul(0.35), random(4).sub(0.5)).mul(scale.mul(0.45));
+    const at = origin.add(select(main, vec3(0, 0, 0), off)).add(vec3(0, scale.mul(0.25).add(scale.mul(0.3).mul(life)), 0)).add(wind.mul(t.mul(0.4)));
+    const size = scale.mul(select(main, float(1.35), float(0.8).add(random(5).mul(0.35)))).mul(float(0.45).add(t.mul(-9).exp().oneMinus().mul(0.55)));
     return { at, size, life, turn: sunTurned(random(6)), data: vec4(random(7), 0, 0, 0) };
   },
   fragment: ({ q, life, wet }) => {
-    const s = frame(tex, q, life.mul(0.95)), fade = float(1).sub(life.smoothstep(0.8, 1)).mul(flashOnly(life, wet)), c = baked(s, SMOKE, 1.3);
+    const s = frame(tex, q, life.mul(0.8)), fade = float(1).sub(life.smoothstep(0.55, 1)).mul(flashOnly(life, wet)), c = baked(s, SMOKE, 1.3);
     return { rgb: c.emit.add(c.lit).mul(fade), a: s.w.mul(fade), glow: c.emit.mul(fade) };
+  },
+});
+
+// ------------------------------------------------------------------------------------------------ the smoke
+
+/** The billows: dense dark smoke rolling up out of the fireball within its first half second, lit orange from below
+ * while the fire burns, swelling, rising slowly and drifting downwind: what a real impact is mostly made of after its
+ * first second. Fewer in a carpet's or a stick's many blasts (`busy`), so a line of them is not one black wall. */
+export const billows = (tex: THREE.Texture, count = 7): ParticleSpec => ({
+  count, lifeS: 10, lift: 0.3, order: 8,
+  vertex: ({ origin, age, scale, random, pid, busy, wet }) => {
+    const born = pid.mul(0.07).add(0.1), t = age.sub(born), fed = random(9).lessThan(busy.mul(0.5).add(0.5)).or(pid.lessThan(3));
+    const life = dry(select(fed, t.div(float(6.5).add(random(4).mul(2.5))), float(2)), wet);
+    const az = random(1).mul(6.28), r = random(2).sqrt().mul(scale.mul(0.35));
+    const up = scale.mul(float(0.2).add(random(3).mul(0.2))).add(scale.mul(0.55).mul(float(1).sub(t.max(0).mul(-0.7).exp()))).add(scale.mul(0.03).mul(t));
+    const at = origin.add(vec3(az.cos().mul(r), up, az.sin().mul(r))).add(wind.mul(t.max(0).mul(0.8)));
+    const size = scale.mul(float(0.5).add(random(5).mul(0.3))).mul(float(0.45).add(float(1).sub(t.max(0).mul(-1.1).exp()).mul(0.85)));
+    return { at, size, life, turn: sunTurned(random(6)).add(t.mul(random(7).sub(0.5).mul(0.1))), data: vec4(t, random(8), 0, 0) };
+  },
+  fragment: ({ q, life, data }) => {
+    const s = frame(tex, q, life.mul(0.7).add(0.12)), fade = life.smoothstep(0, 0.03).mul(float(1).sub(life.smoothstep(0.45, 1))).mul(0.95);
+    // (The fire under it shows through its lower side for its first second, as in the photos.)
+    const under = float(1).sub(data.x.smoothstep(0.3, 1.4)).mul(float(1).sub(q.y.mul(0.5).add(0.5)).pow(1.5)).mul(s.w);
+    const c = baked(s, SMOKE), glow = vec3(0.62, 0.095, 0.0).mul(under).mul(0.9);
+    return { rgb: c.lit.add(glow).mul(fade), a: s.w.mul(fade), glow: glow.mul(fade) };
+  },
+});
+
+/** The skirt: dust kicked out low along the ground round the foot, tan, spreading, hanging, drifting; on water, the
+ * spray's white mist. */
+export const skirt = (tex: THREE.Texture, count = 8): ParticleSpec => ({
+  count, lifeS: 8, order: 7, lift: 0.2,
+  vertex: ({ origin, age, scale, random, pid }) => {
+    // (Each its own way out and pace: spaced evenly round the foot they stood as a necklace of equal puffs.)
+    const t = age.sub(random(0).mul(0.08)).max(0), az = pid.add(random(1).mul(2.2)).div(count).mul(Math.PI * 2);
+    const v = vec3(az.cos(), float(0.05).add(random(2).mul(0.12)), az.sin()).mul(scale.mul(float(0.7).add(random(3).mul(1.8))));
+    const at = flight(origin.add(vec3(0, scale.mul(0.06), 0)), v, 2.2, 0, t).add(wind.mul(t.mul(0.5))).add(vec3(0, scale.mul(0.015).mul(t), 0));
+    const life = t.div(float(4).add(random(5).mul(2.5)));
+    const size = scale.mul(float(0.18).add(random(4).mul(0.2))).mul(float(0.45).add(float(1).sub(t.mul(-1.3).exp()).mul(1.3)));
+    return { at, size, life, turn: sunTurned(random(6)), data: vec4(random(7), 0, 0, 0), aspect: float(1.2).add(random(8).mul(0.6)) };
+  },
+  fragment: ({ q, life, wet }) => {
+    const s = frame(tex, q, life.mul(0.8).add(0.1)), fade = life.smoothstep(0, 0.02).mul(float(1).sub(life.smoothstep(0.35, 1))), c = baked(s, mix(DUST, SPRAY, wet.clamp(0, 1)));
+    return { rgb: c.lit.mul(fade).mul(0.75), a: s.w.mul(fade).mul(0.75) };
   },
 });
 
 // ------------------------------------------------------------------------------------------------ the debris
 
-/** The sparks: long hot streaks flung out radially and up, falling, cooling white to red. Light only. */
-export const sparks = (count = 150): ParticleSpec => ({
-  streaks: true,
-  count, lifeS: 3.2, minPx: 2.6, order: 12, thins: true,
-  vertex: ({ origin, age, scale, random, busy, wet }) => {
-    const t = age.sub(random(0).mul(0.06)).max(0), v = upDir(random(1), random(2), 0.05).mul(float(60).add(random(3).mul(110)).mul(scale.div(46).sqrt()));
-    const o = origin.add(vec3(0, scale.mul(0.2), 0));
-    const at = flight(o, v, 1.2, 20, t), tail = flight(o, v, 1.2, 20, t.sub(float(0.12).add(random(9).mul(0.1))).max(0));
-    // (None on water: no hot metal and stone thrown out of the sea.)
-    const life = dry(select(random(11).lessThan(busy), t.div(float(0.9).add(random(4).mul(1.6))), float(2)), wet);
-    return { at, tail, size: float(1.1).add(random(6).mul(0.8)), life, data: vec4(random(5), 0, 0, 0) };
-  },
-  fragment: ({ q, life, data }) => {
-    const across = float(1).sub(q.x.abs().smoothstep(0.15, 1)), along = q.y.mul(0.5).add(0.5);
-    const T = float(1).sub(life.mul(0.7)).sub(data.x.mul(0.15));
-    const light = fireColour(T).mul(3).mul(across).mul(along.pow(1.2)).mul(float(1).sub(life.smoothstep(0.75, 1)));
-    return { rgb: light, a: float(0), glow: light };
-  },
-});
-
-/** A chunk's flight (shared by the chunk and its trail: the same randoms). */
-const chunkAt = (origin: N<'vec3'>, scale: N, random: (k: number) => N, t: N) => {
-  const v = upDir(random(1), random(2), 0.4).mul(float(30).add(random(3).mul(55)).mul(scale.div(46).sqrt()));
-  return flight(origin.add(vec3(0, 2, 0)), v, 0.4, 22, t);
+/** The chunks each blast throws, and as many landing puffs. */
+const CHUNKS = 8;
+/** A chunk's launch (shared by the chunk and its landing puff: the same randoms): from `o`, its velocity, m/s, and the
+ * pull, m/s², without drag, so where it lands is known. */
+const chunkLaunch = (origin: N<'vec3'>, scale: N, random: (k: number) => N) => {
+  const v = upDir(random(1), random(2), 0.45).mul(float(22).add(random(3).mul(30)).mul(scale.div(46).sqrt()));
+  return { o: origin.add(vec3(0, 2, 0)), v, g: float(20) };
 };
-/** The chunks: dark tumbling bits on high arcs, glowing hot at first; gone when they land. */
-export const chunks = (count = 30): ParticleSpec => ({
-  count, lifeS: 6, minPx: 4, order: 11,
+/** When a chunk thrown at `v` from 2 m up comes down to its blast's ground, s. */
+const landingS = (v: N<'vec3'>, g: N) => v.y.add(v.y.mul(v.y).add(g.mul(4)).sqrt()).div(g);
+
+/** The chunks: dark tumbling bits on arcs; gone when they land. */
+export const chunks = (count = CHUNKS): ParticleSpec => ({
+  count, lifeS: 6, minPx: 2.5, order: 11,
   vertex: ({ origin, age, scale, random, wet }) => {
-    const t = age.max(0), at = chunkAt(origin, scale, random, t);
-    const landed = at.y.lessThan(origin.y.sub(0.5)).and(t.greaterThan(0.3));
-    return { at, size: float(3).add(random(4).mul(4)).mul(scale.div(46).sqrt()), life: dry(select(landed, float(2), t.div(5)), wet), turn: random(5).mul(6.28).add(t.mul(random(6).sub(0.5).mul(14))), data: vec4(t, random(7), 0, 0), aspect: float(0.6).add(random(8).mul(0.7)) };
+    const t = age.max(0), { o, v, g } = chunkLaunch(origin, scale, random), at = o.add(v.mul(t)).sub(vec3(0, g.mul(0.5).mul(t).mul(t), 0));
+    return { at, size: float(2.5).add(random(4).mul(3)).mul(scale.div(46).sqrt()), life: dry(t.div(landingS(v, g)), wet), turn: random(5).mul(6.28).add(t.mul(random(6).sub(0.5).mul(14))), data: vec4(random(7), 0, 0, 0), aspect: float(0.6).add(random(8).mul(0.7)) };
   },
   fragment: ({ q, data }) => {
-    const n = mx_noise_float(vec3(q.mul(2.5), data.y.mul(13)));
+    const n = mx_noise_float(vec3(q.mul(2.5), data.x.mul(13)));
     const shape = float(1).sub(q.length().add(n.mul(0.45)).smoothstep(0.55, 0.85));
-    const hot = float(1).sub(data.x.smoothstep(0.05, 0.45)).mul(float(1).sub(q.length().smoothstep(0, 0.5))), light = fireColour(float(0.65)).mul(hot).mul(shape).mul(1.2);
-    return { rgb: vec3(0.02, 0.017, 0.015).mul(shape).add(light), a: shape, glow: light };
+    return { rgb: vec3(0.02, 0.017, 0.015).mul(shape), a: shape };
   },
 });
-/** The chunks' trails: a smoke streak behind each chunk, hot at first. */
-export const chunkTrails = (count = 30): ParticleSpec => ({
-  streaks: true,
-  count, lifeS: 6, minPx: 3, order: 10,
+/** The landing puffs: a small pale dust puff where each chunk comes down, swelling and fading. */
+export const landingPuffs = (count = CHUNKS): ParticleSpec => ({
+  count, lifeS: 7, order: 7, lift: 0.3, thins: true,
   vertex: ({ origin, age, scale, random, wet }) => {
-    const t = age.max(0), at = chunkAt(origin, scale, random, t), tail = chunkAt(origin, scale, random, t.sub(0.7).max(0));
-    const landed = at.y.lessThan(origin.y.sub(0.5)).and(t.greaterThan(0.3));
-    return { at, tail, size: float(3).add(t.mul(2.5)).mul(scale.div(46).sqrt()), life: dry(select(landed, float(2), t.div(3.5)), wet), data: vec4(t, 0, 0, 0) };
+    const { o, v, g } = chunkLaunch(origin, scale, random), land = landingS(v, g), t = age.sub(land);
+    const at = vec3(o.x.add(v.x.mul(land)), origin.y, o.z.add(v.z.mul(land))).add(wind.mul(t.max(0).mul(0.5)));
+    const life = dry(t.div(float(1.8).add(random(9).mul(1.2))), wet);
+    const size = scale.mul(0.1).mul(float(0.4).add(float(1).sub(t.max(0).mul(-2.5).exp()).mul(1.1)));
+    return { at: at.add(vec3(0, size.mul(0.35), 0)), size, life, turn: random(10).mul(6.28), data: vec4(random(11), 0, 0, 0) };
   },
   fragment: ({ q, life, data }) => {
-    const across = float(1).sub(q.x.abs().smoothstep(0.1, 1)), along = q.y.mul(0.5).add(0.5);
-    const a = across.mul(along.pow(0.8)).mul(float(1).sub(life)).mul(0.75);
-    const hot = float(1).sub(data.x.smoothstep(0.05, 0.5)).mul(along.pow(3)), light = fireColour(float(0.5)).mul(hot).mul(across).mul(0.6);
-    return { rgb: vec3(0.09, 0.085, 0.08).mul(a).add(light), a, glow: light };
-  },
-});
-
-/** The crown: dark earth jets thrown up and outward round the blast, slowing, hanging, falling apart; on water, white
- * spray. */
-export const dirtCrown = (count = 26): ParticleSpec => ({
-  streaks: true,
-  count, lifeS: 4, minPx: 3, order: 10, thins: true,
-  vertex: ({ origin, age, scale, random, pid }) => {
-    const t = age.sub(random(0).mul(0.04)).max(0), az = pid.add(random(1).mul(0.7)).div(count).mul(Math.PI * 2), el = float(0.6).add(random(2).mul(0.45));
-    const v = vec3(az.cos().mul(el.cos()), el.sin(), az.sin().mul(el.cos())).mul(scale.mul(float(2.0).add(random(3).mul(1.2))));
-    const o = origin.add(vec3(0, 1, 0)), at = flight(o, v, 1.0, 9, t), tail = flight(o, v, 1.0, 9, t.mul(0.45));
-    return { at, tail, size: scale.mul(float(0.16).add(random(4).mul(0.1))).mul(float(1).add(t.mul(1.2))), life: t.div(float(2.2).add(random(5).mul(1.2))), data: vec4(random(6), 0, 0, 0) };
-  },
-  fragment: ({ q, life, data, wet }) => {
-    const n = mx_noise_float(vec3(q.x.mul(3), q.y.mul(6), data.x.mul(9).add(life))).mul(0.5).add(0.5);
-    const along = q.y.mul(0.5).add(0.5), taper = along.mul(0.6).add(0.4);
-    const across = float(1).sub(q.x.abs().div(taper).add(n.mul(0.45)).smoothstep(0.3, 1));
-    const ends = along.smoothstep(0, 0.4).mul(float(1).sub(along.add(n.mul(0.2)).smoothstep(0.7, 1)));
-    const a = across.mul(ends).mul(float(1).sub(life.smoothstep(0.35, 1))).mul(0.95);
-    return { rgb: mix(EARTH.mul(0.4), SPRAY, wet.clamp(0, 1)).mul(SKY.mul(0.55).add(SUN.mul(0.35))).mul(a), a };
+    const shape = softRound(q, data.x, life, 0.5), a = shape.mul(float(1).sub(life).pow(1.3)).mul(0.85);
+    return { rgb: PALE.mul(SKY.mul(0.5).add(SUN.mul(q.y.mul(0.25).add(0.35)))).mul(a), a };
   },
 });
 
 /** The clods: earth thrown up in a cone, falling back, thinning; on water, the spray's droplets, pale, falling back. */
-export const dirtClods = (count = 50): ParticleSpec => ({
+export const dirtClods = (count = 6): ParticleSpec => ({
   count, lifeS: 5, order: 8, lift: 0.3, thins: true, minPx: 1.5,
   vertex: ({ origin, age, scale, random }) => {
     const t = age.sub(random(0).mul(0.05)).max(0), v = upDir(random(1), random(2), 0.45).mul(scale.mul(float(0.6).add(random(3).mul(1.1))));
@@ -226,22 +240,6 @@ export const dirtClods = (count = 50): ParticleSpec => ({
   },
 });
 
-/** The earth cloud: big brown cards of the smoke sheet shot up and out, slowing, hanging, spreading; on water, the
- * spray's white mist. */
-export const dirtCloud = (tex: THREE.Texture, count = 12): ParticleSpec => ({
-  count, lifeS: 8, order: 8, lift: 0.4,
-  vertex: ({ origin, age, scale, random }) => {
-    const t = age.sub(float(0.1).add(random(0).mul(0.1))).max(0), v = upDir(random(1), random(2), 0.45).mul(scale.mul(float(1.0).add(random(3).mul(0.9))));
-    const at = flight(origin, v, 2.4, 4, t).add(wind.mul(t.mul(0.6)));
-    const life = t.div(float(3).add(random(5).mul(2)));
-    return { at, size: scale.mul(float(0.3).add(random(4).mul(0.15))).mul(float(0.5).add(float(1).sub(t.mul(-1.5).exp()).mul(1.7))), life, turn: sunTurned(random(6)), data: vec4(random(7), 0, 0, 0) };
-  },
-  fragment: ({ q, life, wet }) => {
-    const s = frame(tex, q, life.mul(0.9)), fade = float(1).sub(life.smoothstep(0.55, 1)), c = baked(s, mix(EARTH.mul(0.32), SPRAY, wet.clamp(0, 1)));
-    return { rgb: c.lit.mul(fade), a: s.w.mul(fade).mul(0.97) };
-  },
-});
-
 // ------------------------------------------------------------------------------------------------ afterwards
 
 /** The column: a baked smoke puff every COLUMN.every s, rising tall and slowing, swelling, leaning downwind; its
@@ -249,8 +247,8 @@ export const dirtCloud = (tex: THREE.Texture, count = 12): ParticleSpec => ({
 export const column = (tex: THREE.Texture, count = Math.ceil(COLUMN.s / COLUMN.every)): ParticleSpec => ({
   count, lifeS: BLAST_S, lift: 0.3, order: 7, thins: true,
   vertex: ({ origin, age, scale, random, pid, busy, wet }) => {
-    // (A carpet's or a stick's many blasts feed fewer puffs each, by the share their sparks are thinned to (`busy`): two
-    // dozen full columns side by side stood as one wall.)
+    // (A carpet's or a stick's many blasts feed fewer puffs each, by the share their busy number is thinned to (`busy`):
+    // two dozen full columns side by side stood as one wall.)
     const born = pid.mul(COLUMN.every).add(0.3), t = age.sub(born), fed = random(9).lessThan(busy.mul(0.7).add(0.3)).and(wet.lessThan(0.5).or(wet.greaterThan(1.5)));
     const life = select(fed, t.div(COLUMN.life).mul(float(0.9).add(random(4).mul(0.2))), float(2));
     const rise = scale.mul(COLUMN.rise).mul(t).mul(float(1).sub(life.mul(0.4)));
@@ -270,31 +268,17 @@ export const column = (tex: THREE.Texture, count = Math.ceil(COLUMN.s / COLUMN.e
   },
 });
 
-/** The embers: hot points carried up the column and downwind, flickering, dimming. Light only. */
-export const embers = (count = 50): ParticleSpec => ({
-  count, lifeS: 10, minPx: 1.8, order: 12, thins: true,
-  vertex: ({ origin, age, scale, random, time, wet }) => {
-    const t = age.sub(float(0.4).add(random(0).mul(3))), life = dry(t.div(float(3).add(random(1).mul(4))), wet);
-    const up = scale.mul(COLUMN.rise).mul(float(0.5).add(random(2).mul(0.6)));
-    const swirl = vec3(time.mul(float(1.5).add(random(3))).add(random(4).mul(6.28)).sin(), 0, time.mul(float(1.3).add(random(5))).cos()).mul(scale.mul(0.08));
-    const at = origin.add(vec3(random(6).sub(0.5).mul(scale.mul(0.5)), scale.mul(0.3).add(up.mul(t)), random(7).sub(0.5).mul(scale.mul(0.5)))).add(wind.mul(t.mul(1.2))).add(swirl);
-    return { at, size: float(0.5).add(random(8).mul(0.6)), life, data: vec4(random(9), time.mul(float(9).add(random(10).mul(9))).sin(), 0, 0) };
-  },
-  fragment: ({ q, life, data }) => {
-    const dot = float(1).sub(q.length().smoothstep(0, 1)).pow(2), flick = data.y.mul(0.35).add(0.75);
-    const light = fireColour(float(0.62).sub(life.mul(0.35)).sub(data.x.mul(0.1))).mul(dot).mul(flick).mul(2.5).mul(float(1).sub(life.smoothstep(0.6, 1)));
-    return { rgb: light, a: float(0), glow: light };
-  },
-});
-
 /** The ground fires: a looping baked flame on SPOTS spots inside the smoke's foot, flickering in size, dying out; none
  * of a vehicle's pop (`wet` -1: scattered round its wreck they stood on the grass like candles at a square's corners). */
-const SPOTS = 4;
+const SPOTS = 2;
 export const groundFires = (tex: THREE.Texture, count = SPOTS): ParticleSpec => ({
   count, lifeS: FIRES_S, order: 9,
-  vertex: ({ origin, age, scale, random, time, wet }) => {
-    const base = origin.add(vec3(random(1).sub(0.5).mul(scale.mul(0.7)), 0, random(2).sub(0.5).mul(scale.mul(0.7))));
-    const on = age.greaterThan(0.35).and(age.lessThan(FIRES_S));
+  vertex: ({ origin, age, scale, random, time, wet, pid, busy }) => {
+    const base = origin.add(vec3(random(1).sub(0.5).mul(scale.mul(0.5)), 0, random(2).sub(0.5).mul(scale.mul(0.5))));
+    // (The second fire only now and then, and fewer of both in a stick's or a carpet's many blasts (`busy`): forty fires
+    // of a Mk 82 stick stood on the field like candles.)
+    const lit = random(8).lessThan(select(pid.lessThan(1), busy.mul(0.5).add(0.1), busy.mul(0.25)));
+    const on = age.greaterThan(0.35).and(age.lessThan(FIRES_S)).and(lit);
     const h = float(11).add(random(3).mul(8)).mul(scale.div(46).sqrt()).mul(float(0.85).add(time.mul(float(9).add(random(4).mul(4))).sin().mul(0.15)));
     return { at: base.add(vec3(0, h.mul(0.45), 0)), size: h.mul(0.8), life: select(wet.lessThan(-0.5), float(2), dry(select(on, time.mul(float(0.9).add(random(5).mul(0.3))).add(random(6)).fract(), float(2)), wet)), data: vec4(float(1).sub(age.smoothstep(FIRES_S - 3, FIRES_S)), 0, 0, 0) };
   },

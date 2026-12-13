@@ -9,7 +9,8 @@
  *                                                                 sheet frames (each folder's <name>-<age>s.png crops)
  *
  * <name> labels the files (the bench plays the game's own effect). 1366 × 768, the owner's laptop size; FX_DIST (m)
- * and FX_OFF (x,y m from the camera's spot) set the camera and the spot.
+ * and FX_OFF (x,y m from the camera's spot) set the camera and the spot; FX_KIND the strike (bench.ts STRIKES: heavy,
+ * bomb, light, gun). A picture written to a .jpg is a JPEG (the strips committed under docs/shots).
  *
  * @module
  */
@@ -39,7 +40,7 @@ async function benchPage(name, rung = 0) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { failed = true; console.error(`fxBench: page error: ${e}`); });
   page.on('console', m => { if (m.type() === 'error') console.error(`fxBench: ${m.text()}`); });
-  await page.goto(`${base}/look/game.html?mission=geisa-hold&fxbench=${name}&rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${base}/look/game.html?mission=geisa-hold&fxbench=${name}&fxkind=${process.env.FX_KIND ?? 'heavy'}&rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 20 && !!window.__fx, null, { timeout: 180000 });
   const spot = process.env.FX_SPOT;
   if (spot) { const [x, y] = spot.split(',').map(Number); await page.evaluate(([x, y]) => window.__fx.spot(x, y), [x, y]); }
@@ -65,7 +66,7 @@ async function compose(cells, cols, cellW, cellH, file, title) {
     ${cells.map(c => `<div><img src="data:image/png;base64,${readFileSync(c.file).toString('base64')}" style="width:${cellW}px;height:${cellH}px;object-fit:cover;display:block"><div style="padding:3px 0">${c.label}</div></div>`).join('')}
     </div></body>`;
   await page.setContent(html, { waitUntil: 'load' });
-  await page.screenshot({ path: file, fullPage: true });
+  await page.screenshot({ path: file, fullPage: true, ...(file.endsWith('.jpg') ? { type: 'jpeg', quality: 85 } : {}) });
   await page.close();
 }
 
@@ -144,7 +145,7 @@ try {
       ${rows.map(rowHtml).join('')}</body>`;
     const page = await browser.newPage({ viewport: { width: 150 + 7 * (cellW + 6) + 24, height: 100 } });
     await page.setContent(html, { waitUntil: 'load' });
-    await page.screenshot({ path: out, fullPage: true });
+    await page.screenshot({ path: out, fullPage: true, ...(out.endsWith('.jpg') ? { type: 'jpeg', quality: 85 } : {}) });
     console.log(`fxBench: ${out}`);
   } else throw new Error('fxBench: bake | sheet | perf | compare');
 } finally { await browser.close(); await server.close(); }
