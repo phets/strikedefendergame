@@ -9,6 +9,8 @@
  * @module
  */
 import type { Mission } from '../../rules/mission';
+import { takeOf } from '../../rules/frontTake';
+import type { FrontSpec } from '../../rules/frontFrame';
 import type { MissionTile } from '../../game/outerModel';
 import { HANDS, mmV, uOfMm, vOfMm, widthOf, wordAt, writingAt, type Item, type Slide } from './boardLayout';
 import { MAP_FRAME, type BriefDef } from './briefMap';
@@ -44,10 +46,11 @@ export function wrap(text: string, cols: number = PARA_COLS): string[] {
   return out;
 }
 
-/** A star's words (the spec's 3: the win's line first, from the briefing; then each condition by its kind). */
-export function starWordsOf(m: Mission, win: string): string[] {
-  const depot = m.front?.sources?.find(s => s.box)?.id ?? 'A';
-  return [win, ...(m.stars ?? []).map(c => {
+/** A star's words (the spec's 3): the win's line first, from the rules where they name the objective (a bridge to take
+ * and hold, src/rules/frontTake.ts: ULSTER's), else the briefing's (`win`); then each condition by its kind. */
+export function starWordsOf(m: Mission, win: string | undefined): string[] {
+  const depot = m.front?.sources?.find(s => s.box)?.id ?? 'A', take = m.front ? takeOf(m.front as unknown as FrontSpec) : null;
+  return [take ? 'TAKE THE BRIDGE' : win ?? 'WIN', ...(m.stars ?? []).map(c => {
     switch (c.is) {
       case 'thrift': return c.x === 0 ? 'SPEND NOTHING' : `SPEND AT MOST $${c.x}`;
       case 'flatten': return `FLATTEN DEPOT ${depot}`;

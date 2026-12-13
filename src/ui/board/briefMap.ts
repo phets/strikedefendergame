@@ -37,7 +37,8 @@ const SIZE = {
   arrow: { hw: 3.4 * S, headW: 8 * S, headL: 11 * S, smooth: 4 },
   course: { off: 4.4, head: 4.5 * S, trim0: 2, feeds: 22, bridgeBreak: 6.2 * S, beforeLine: 5 },
   depot: 11 * S, strikeX: 7.5 * S,
-  line: { smooth: 2, tickR: 2.0 * S, tickEvery: 8.0 },
+  // (Kept off the border by two pens and more where its ticks would reach it: their tips a pen clear of the dashes.)
+  line: { smooth: 2, tickR: 2.0 * S, tickEvery: 8.0, offBorder: Math.max(2 * PEN_MM, 2.0 * S + PEN_MM) },
   unit: { w: 11 * S, h: 7 * S },
   op: 5.0 * S,
   bridge: { g: 1.6 * S, f: 1.0 * S, merge: 4, inset: 3, confirmM: 60, nearM: 300 },
@@ -64,7 +65,7 @@ interface LabelDef { text: string; at: P; dx?: number; dy?: number; ink?: 'black
  * the map's choices over its defaults. */
 export interface BriefDef {
   day: number;
-  win: string;
+  win?: string;
   paragraphs: string[][];
   map?: { x0: number; y1: number; k: number };
   roads?: RoadDef[];
@@ -218,12 +219,26 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   yield;
 
   // Our line (blue) and which way the enemy is from it.
-  const lineMm = gd.line.length > 1 ? chaikin(gd.line.map(mm), SIZE.line.smooth) : [];
   const f = m.front, enemy: P = (() => {
     if (def.line) return [1, 0];
     if (!f) return [0, 0];
     const a = mm(f.from as P), b = mm(f.to as P), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+  })();
+  // (Our line on our side of the border (a map's convention: our trace sits on our side of the boundary): where it
+  // runs nearer the drawn border than SIZE.line.offBorder, moved back from it toward our side, so the line, its ticks
+  // and the dashes never run together; then smoothed again.)
+  const borderMm = gd.border.map(l => mmOf(l));
+  const lineMm = (() => {
+    if (gd.line.length < 2) return [];
+    const near = (p: P) => { let best = Infinity, at: P = p; for (const l of borderMm) for (let i = 1; i < l.length; i++) { const a = l[i - 1]!, b = l[i]!, dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)), q: P = [a[0] + t * dx, a[1] + t * dy], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < best) { best = d; at = q; } } return { d: best, q: at }; };
+    const gap = SIZE.line.offBorder, pts = resample(chaikin(gd.line.map(mm), SIZE.line.smooth), 1).map((p): P => {
+      const { d, q } = near(p);
+      if (d >= gap) return p;
+      const isOurs = d > 0.05 && (p[0] - q[0]) * enemy[0] + (p[1] - q[1]) * enemy[1] < 0, n: P = isOurs ? [(p[0] - q[0]) / d, (p[1] - q[1]) / d] : [-enemy[0], -enemy[1]];
+      return [q[0] + n[0] * gap, q[1] + n[1] * gap];
+    });
+    return chaikin(simplify(pts, 0.15), 2);
   })();
 
   // The roads drawn: the briefing's, our arrival road, and the courses' routes (each where an earlier one is not).
@@ -249,7 +264,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   const boxOf = (l: Line, i: number) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of [l[i - 1]!, l[i]!]) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); } return { x0, y0, x1, y1 }; };
   for (const r of roadsMm) for (const w of riverMm) for (let i = 1; i < r.length; i++) {
     const rb = boxOf(r, i);
-    if (i % 40 === 0) yield;
+    if (i % 10 === 0) yield;
     for (let j = 1; j < w.length; j++) {
     const wb = boxOf(w, j);
     if (wb.x1 < rb.x0 || wb.x0 > rb.x1 || wb.y1 < rb.y0 || wb.y0 > rb.y1) continue;
@@ -276,7 +291,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
     stroke(a.outline, 'arrow');
     // (Hollow, the ground cleared under it: the approved brief-final6.png's, brief6_final.py inks its outline only; the
     // spec's -35° hatch was round 6's concept 1.)
-    for (const mk of [groundOff, roadOff, riverOff]) mk.ring(a.outline, SIZE.clear);
+    for (const mk of [groundOff, roadOff, riverOff]) { mk.ring(a.outline, SIZE.clear); yield; }
   }
   yield;
 
@@ -324,13 +339,16 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   yield;
 
   // Our line (blue) and its ticks on the enemy's side; our units; the OP.
+  // (The OP's triangle kept clear of our line, its ticks and the border's dashes.)
+  const op = mm(OP_ALPHA), opOff = new Mask(box, RES), hasOp = inFrame(op, SIZE.op);
+  if (hasOp) opOff.disc(op, SIZE.op * 0.62 + PEN_MM);
   if (lineMm.length > 1) {
-    add('blue', 'line', lineMm); stroke(lineMm, 'line');
+    for (const q of cutBy(lineMm, [opOff], 1)) { add('blue', 'line', q); stroke(q, 'line'); }
     const r = resample(lineMm, SIZE.line.tickEvery), R = SIZE.line.tickR;
     for (let i = 1; i + 1 < r.length; i++) {
       const p = r[i]!, w = wayAt(lineMm, project(lineMm, p).at, 1), n0: P = [-w[1], w[0]], sg = n0[0] * enemy[0] + n0[1] * enemy[1] >= 0 ? 1 : -1, n: P = [n0[0] * sg, n0[1] * sg], t: P = [-n[1], n[0]];
       const arc = Array.from({ length: 11 }, (_, j): P => { const a = (Math.PI * j) / 10; return [p[0] + R * (Math.cos(a) * t[0] + Math.sin(a) * n[0]), p[1] + R * (Math.cos(a) * t[1] + Math.sin(a) * n[1])]; });
-      if (inFrame(p, R)) { add('blue', 'tick', arc); stroke(arc, 'tick'); }
+      if (inFrame(p, R) && !arc.some(q => opOff.has(q))) { add('blue', 'tick', arc); stroke(arc, 'tick'); }
     }
   }
   // (Our tanks: the briefing's, else one on each third of our line, 300 m behind it.)
@@ -344,8 +362,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
     const bar: P[] = [[c[0], y0 - 1.3 * S], [c[0], y0 - 3.6 * S]];
     for (const q of [frame, st, bar]) { add('blue', 'unit', q); stroke(q, 'unit'); }
   }
-  const op = mm(OP_ALPHA);
-  if (inFrame(op, SIZE.op)) {
+  if (hasOp) {
     const s = SIZE.op, h = s * 0.866, tri: P[] = [[op[0], op[1] - (h * 2) / 3], [op[0] + s / 2, op[1] + h / 3], [op[0] - s / 2, op[1] + h / 3], [op[0], op[1] - (h * 2) / 3]];
     add('blue', 'op', tri); add('blue', 'op', [[op[0] - 0.05, op[1]], [op[0] + 0.05, op[1]]]); stroke(tri);
   }
@@ -363,7 +380,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
     groundOff.disc(b.at, SIZE.bridgeClear);
   }
   // The border (black, dashed), inside the frame.
-  for (const l of gd.border) for (const seg of clipToRect(mmOf(l), F)) {
+  for (const l of borderMm) for (const piece of clipToRect(l, F)) for (const seg of cutBy(piece, [opOff], 0.5)) {
     const r = resample(seg, 0.5);
     let run: P[] = [], acc = 0, on = true;
     for (let i = 1; i < r.length; i++) {
@@ -434,8 +451,11 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   for (const r of towns) {
     const ring = chaikinClosed(simplifyRing(r, SIZE.towns.simplifyM).map(mm), SIZE.towns.smooth);
     for (const q of cutBy([...ring, ring[0]!], [groundOff, outside], SIZE.towns.least)) add('brown', 'town', q);
+    yield;
     townShrink.line([...ring, ring[0]!], SIZE.towns.inset);
+    yield;
     inTown.ring(ring, SIZE.towns.inset);
+    yield;
     let n = 0;
     for (const seg of hatchIn(ring, -45, SIZE.towns.spacing)) {
       for (const q of cutBy(seg, [groundOff, outside, townShrink], SIZE.towns.hatchLeast)) add('brown', 'town-hatch', q, -Math.PI / 4);
@@ -450,6 +470,7 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
     yield;
     // (The hatch inside, kept off its outline by the inset.)
     shrink.line([...ring, ring[0]!], SIZE.woods.inset);
+    yield;
     for (const a of [45, -45]) {
       let n = 0;
       for (const seg of hatchIn(ring, a, SIZE.woods.spacing)) {

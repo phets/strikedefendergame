@@ -140,6 +140,9 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   const { w: W, h: H, d: D } = BOARD;
   // The slide: one canvas, its texture sent only when redrawn.
   const canvas = newBoardSlide(), tex = new THREE.CanvasTexture(canvas);
+  // (Its pixels are sRGB, as every canvas is: read as linear, a mid-tone came out lifted (the briefing's red read pink,
+  // its green and blue pastel; black and white alike either way).
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = false; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 8;
   // The uniforms: the board's slide across (m, the light stays put), the slide's push and turn, the hovered word's
   // underline (its left and right ends, u, and its line, v) and how far it is laid, the lamp's way (the board's face,
@@ -458,7 +461,12 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       // (The marks painted ahead in this frame's slice: one whole mark at least, none past AHEAD_MS; while the board
       // rises with the result's, one mark a frame from AHEAD_FROM_SHOWN.)
       const isRising = isAheadOnRise && !st.drive && st.toShown > 0 && st.shown < 1;
-      if (ahead.length && isFaceReady() && !(isRising && st.shown < AHEAD_FROM_SHOWN)) { const from = performance.now(); do { if (ahead[0]!() !== true) ahead.shift(); } while (!isRising && ahead.length && performance.now() - from < AHEAD_MS); }
+      if (ahead.length && isFaceReady() && !(isRising && st.shown < AHEAD_FROM_SHOWN)) {
+        // (Another mark only when the last one's time says it fits in the frame's share.)
+        const from = performance.now();
+        let last = 0;
+        do { const at = performance.now(); if (ahead[0]!() !== true) ahead.shift(); last = performance.now() - at; } while (!isRising && ahead.length && performance.now() - from + last < AHEAD_MS);
+      }
       if (!ahead.length) isAheadOnRise = false;
       // The board's motion: in, then the slide pushed; the slide pulled off, then out (or the next one painted, pushed).
       // (A picture painted already waits for no face: the opening's FEZ GAMES is one, up before the face is in. A slide

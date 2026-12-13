@@ -48,7 +48,9 @@ describe('the briefing slide', () => {
   });
   it('words the stars from the win and each condition', () => {
     expect(starWordsOf(MISSIONS['geisa-hold']!, 'HOLD THE BORDER')).toEqual(['HOLD THE BORDER', 'SPEND NOTHING', 'FLATTEN DEPOT A']);
-    expect(starWordsOf(MISSIONS['geisa-nw']!, 'PUSH TO THE ULSTER')).toEqual(['PUSH TO THE ULSTER', 'WIN INSIDE 14:20 MIN', 'NO HITS ON OUR TANKS']);
+    // (ULSTER's win from the rules, its front's `take`: src/rules/frontTake.ts; not briefs.json's.)
+    expect(DEFS['geisa-nw']!.win).toBeUndefined();
+    expect(starWordsOf(MISSIONS['geisa-nw']!, undefined)).toEqual(['TAKE THE BRIDGE', 'WIN INSIDE 14:20 MIN', 'NO HITS ON OUR TANKS']);
     expect(starWordsOf(MISSIONS['geisa-south']!, 'WIN THE LINE')).toEqual(['WIN THE LINE', 'WIN INSIDE 12 MIN', 'LOSE AT MOST 1']);
     expect(starWordsOf(MISSIONS['geisa-town']!, 'TAKE EAST QUARTER')).toEqual(['TAKE EAST QUARTER', 'SPARE THE TOWN', 'NO HITS ON OUR TANKS']);
     // (A star's line ends before the rule's end: 20 characters at most.)
