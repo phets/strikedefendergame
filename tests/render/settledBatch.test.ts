@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { createSettledBatch } from '../../src/render/destruction/settledBatch';
+import { createSettledBatch, isFlat, pileLodStats, setPileLod } from '../../src/render/destruction/settledBatch';
 import type { PaintData } from '../../src/render/destruction/collapsePaint';
 
 const tex = () => new THREE.DataTexture(new Uint8Array(4), 1, 1);
@@ -165,5 +165,58 @@ describe('the settled piles\' batch', () => {
     // (Made together in the bakes' order: house first, so drawn first where they lie on each other, as before.)
     expect(b.group.children.map(o => o.name)).toEqual(['settled house', 'settled core', 'settled inside']);
   });
-});
 
+  it('leaves out a pile\'s triangles with no area, keeping the rest in their winding', () => {
+    const b = createSettledBatch(T), m = pileAt(0, paintOf()), g = m.geometry, I = g.getIndex()!;
+    // (Its second triangle squashed onto a line: its third corner where its first is.)
+    const [p, q] = [I.getX(3), I.getX(5)], pos = g.getAttribute('position');
+    pos.setXYZ(q, pos.getX(p), pos.getY(p), pos.getZ(p));
+    const tris = [...Array(I.count / 3).keys()].map(t => [0, 1, 2].map(j => I.getX(3 * t + j)));
+    const live = tris.filter(k => !isFlat(pos.array, k[0]!, k[1]!, k[2]!)), flat = tris.length - live.length;
+    b.add(m, 'house', {});
+    b.update();
+    const mg = meshOf(b, 'house').geometry;
+    expect(flat).toBeGreaterThan(0);
+    expect(mg.drawRange.count).toBe(36 - 3 * flat);
+    // (The others as they were, in their order and winding.)
+    expect([...Array(mg.drawRange.count).keys()].map(j => mg.getIndex()!.getX(j))).toEqual(live.flat());
+  });
+
+  it('knows a triangle with no area', () => {
+    expect(isFlat([0, 0, 0, 1, 0, 0, 0, 1, 0], 0, 1, 2)).toBe(false);
+    expect(isFlat([0, 0, 0, 1, 0, 0, 2, 0, 0], 0, 1, 2)).toBe(true);
+    expect(isFlat([0, 0, 0, 0, 0, 0, 0, 1, 0], 0, 1, 2)).toBe(true);
+    expect(isFlat([0, 0, 0, 0.001, 0, 0, 0, 0.001, 0], 0, 1, 2)).toBe(false);
+  });
+
+  it('draws a far cell from its far detail (corners within a cube as one), a near one in full, with a band at the line', () => {
+    const b = createSettledBatch(T), big = pileAt(0, paintOf()), tiny = pileAt(0, paintOf());
+    // (A pile of a centimetre in one 0.4 m cube of its cell: folded away in the far detail.)
+    tiny.geometry = new THREE.BoxGeometry(0.01, 0.01, 0.01); tiny.position.set(128.2, 0.2, 128.2); tiny.updateMatrixWorld(true);
+    big.position.set(100, 0, 100); big.updateMatrixWorld(true);
+    b.add(big, 'house', {}); b.add(tiny, 'house', {});
+    b.update();
+    const m = meshOf(b, 'house'), full = m.geometry, stats = pileLodStats();
+    expect(stats.full).toBe(24);
+    expect(stats.far).toBeLessThan(24);
+    expect(stats.far).toBeGreaterThan(0);
+    const camera = new THREE.PerspectiveCamera(), scene = new THREE.Scene();
+    b.group.updateMatrixWorld(true);
+    const at = (d: number) => { camera.position.set(100, d, 100); camera.updateMatrixWorld(true); m.onBeforeRender(null as never, scene, camera, m.geometry, m.material as THREE.Material, null as never); return m.geometry === full ? 'full' : 'far'; };
+    expect(at(50)).toBe('full');
+    expect(at(160)).toBe('full');
+    expect(at(170)).toBe('far');
+    expect(at(140)).toBe('far');
+    expect(at(130)).toBe('full');
+    // (The far detail's triangles index the same vertices; the shadow pass changes nothing.)
+    expect(at(300)).toBe('far');
+    scene.overrideMaterial = new THREE.MeshBasicMaterial();
+    camera.position.set(100, 1, 100); camera.updateMatrixWorld(true);
+    m.onBeforeRender(null as never, scene, camera, m.geometry, m.material as THREE.Material, null as never);
+    expect(m.geometry === full).toBe(false);
+    scene.overrideMaterial = null;
+    setPileLod(false);
+    expect(at(300)).toBe('full');
+    setPileLod(true);
+  });
+});
