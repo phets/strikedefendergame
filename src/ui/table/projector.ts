@@ -15,12 +15,14 @@
  *
  * The slide's channels: RGB the light let through by the ink always on it (multiplied over the light). On the year's:
  * G the fill's ink (shown where filled), A the fill order (0 none, else 1 + order × 254). On the mission slide: G the
- * hover's bolder border ink, B a won star's fill, A (area + 1) × 16 + star slot (1-3; 0 none).
+ * hover's bolder border ink, B a won star's fill, A (area + 1) × 16 + star slot (1-3; 0 none), or where the hover's
+ * ink runs along drawn borders 128 + the areas whose edge runs by (a bit each, areas 0-3) × 8 + (area + 1)
+ * (missionSlide.ts bandCodes): there the ink is shown for those areas' hover alone.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { Fn, abs, clamp, cos, float, floor, fract, hash, int, ivec2, max, min, mix, positionWorld, renderGroup, select, sin, smoothstep, step, texture, textureLoad, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
+import { Fn, abs, clamp, cos, exp2, float, floor, fract, hash, int, ivec2, max, min, mix, positionWorld, renderGroup, select, sin, smoothstep, step, texture, textureLoad, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
 import { SHEET, acetateSheet } from '../../render/marks/acetate';
 import { GEL } from '../../render/marks/projector';
 
@@ -185,10 +187,15 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     // (The outline: always on the sheet, but on the year's slide only as far as the pen has traced it.)
     const traced = float(1).sub(isYear.mul(step(0.5, code)).mul(float(1).sub(step(order, traceU).mul(float(1).sub(offLid)))));
     // (The missions: the pixel's area and star slot.)
-    const area = floor(code.div(16)).sub(1), slot = code.sub(floor(code.div(16)).mul(16));
+    const isBand = step(127.5, code), band = code.sub(128).max(0), bits = floor(band.div(8));
+    const area = mix(floor(code.div(16)).sub(1), band.sub(bits.mul(8)).sub(1), isBand), slot = code.sub(floor(code.div(16)).mul(16)).mul(float(1).sub(isBand));
     const near = (dx: number, dy: number) => floor(textureLoad(slideTex, ivec2(clamp(su.mul(SLIDE_PX).add(vec2(dx, dy)), 0, SLIDE_PX - 1))).depth(layer).a.mul(255).add(0.5).div(16)).sub(1);
     const isHovered = (a: ReturnType<typeof near>) => step(abs(a.sub(hoverU)), 0.5);
-    const byHover = max(max(isHovered(area), isHovered(near(18, 0))), max(max(isHovered(near(-18, 0)), isHovered(near(0, 18))), isHovered(near(0, -18)))).mul(step(-0.5, hoverU)).mul(isMissions);
+    // (A band pixel: its bit for the hovered area. Else the pixel's own area or one 18 texels off it, for the grown
+    // borders' discs.)
+    const bandBit = floor(bits.div(exp2(hoverU.max(0)))).mod(2).mul(step(hoverU, 3.5));
+    const byNear = max(max(isHovered(area), isHovered(near(18, 0))), max(max(isHovered(near(-18, 0)), isHovered(near(0, 18))), isHovered(near(0, -18))));
+    const byHover = mix(byNear, bandBit, isBand).mul(step(-0.5, hoverU)).mul(isMissions);
     const starAt = int(clamp(area.mul(SLOTS).add(slot).sub(1), 0, AREAS * SLOTS - 1));
     const starOn = isMissions.mul(step(0.5, slot)).mul(step(-0.5, area)).mul(stars.element(starAt) as unknown as THREE.Node<'float'>);
     // (The hatching: quick diagonal felt-tip strokes, each its own width and pressure, laid left to right.)

@@ -5,7 +5,10 @@
  * the pixels (the same camera, for close crops), then
  *   overview:  the open case, nothing under the pointer;
  *   hover-<k>: each mission's area under the pointer (on its writing);
- * and the measures (measures.json): the slide's paint (the `mission-slide-paint` measure, ms), the chooser's frames.
+ *   dive-<k>-start, dive-<k>-end: each mission's dive from the case (a rehearsed trip, __table.trip), 0.3 s in and
+ *              just before it hands over to the battle;
+ * and the measures (measures.json): the slide's paint (the `mission-slide-paint` measure, ms), the chooser's frames
+ * (FRAME_RUNS samples of 300, each its CPU mean and worst frame).
  *
  *   node tools/missionBordersShots.mjs <out folder> [WxH]
  *
@@ -38,12 +41,24 @@ try {
   const shot = async name => { await page.waitForTimeout(700); await page.screenshot({ path: join(out, `${name}.png`) }); console.log(`missionBordersShots: ${name}`); };
   await page.mouse.move(2, 2);
   await shot('overview');
-  measures.chooser = await page.evaluate(() => window.__table.frames(300));
+  measures.chooser = [];
+  for (let k = 0; k < Number(process.env.FRAME_RUNS ?? 6); k++) measures.chooser.push(await page.evaluate(() => window.__table.frames(300)));
   for (const [k, id] of MISSIONS.entries()) {
     const b = await page.locator(`[data-mission="${id}"]`).boundingBox();
     if (!b) { console.log(`missionBordersShots: no writing for ${id}`); continue; }
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 });
     await shot(`hover-${k + 1}`);
+  }
+  // The dives: 0.3 s in, and near their end (the dive is 1.8 s: tableDive.ts DIVE_S); the case open again after each.
+  await page.mouse.move(2, 2);
+  for (const [k, id] of MISSIONS.entries()) {
+    const at = Date.now(), trip = page.evaluate(m => window.__table.trip(m), id);
+    await page.waitForTimeout(300); await page.screenshot({ path: join(out, `dive-${k + 1}-start.png`) });
+    await page.waitForTimeout(Math.max(0, 1650 - (Date.now() - at))); await page.screenshot({ path: join(out, `dive-${k + 1}-end.png`) });
+    await trip;
+    await page.waitForFunction(() => window.__table.view === 'table', null, { timeout: 120000 });
+    await page.waitForTimeout(1500);
+    console.log(`missionBordersShots: dive ${id}`);
   }
 } finally {
   writeFileSync(join(out, 'measures.json'), JSON.stringify({ ...measures, errors }, null, 1));

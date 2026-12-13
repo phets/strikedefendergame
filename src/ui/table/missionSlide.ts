@@ -11,7 +11,7 @@
  */
 import type { MissionTile } from '../../game/outerModel';
 import { areaMiddle, areasOf, boxIn, isBorder } from './missionAreas';
-import { AREAS, SLIDE_PX } from './projector';
+import { AREAS, SLIDE_ABERRATION, SLIDE_PX } from './projector';
 import { canvasOf, newSlide, seeded, sheetBody, SHEET_RECT, type SlidePaint } from './slideArt';
 import { feltOn } from './feltStroke';
 
@@ -98,6 +98,90 @@ function fitted(ids: Int16Array, gw: number, gh: number, k: number, o: { want: r
     if (at) return { pen, lines: [...lines], i: at[0], j: at[1] };
   }
   return null;
+}
+
+/** The areas a band code can name (its four bits), and how far past the hover's bolder ink a band reaches, px: a
+ * pixel and the lens's colour split either way (projector.ts SLIDE_ABERRATION.most, of the slide). */
+const BAND_AREAS = 4, BAND_PAST = 1 + SLIDE_ABERRATION.most * SLIDE_PX;
+
+/** The points a drawn line's stroke runs through on the slide (px; `uv` its u v points): its quadratic curves through
+ * the points' midpoints (drawnBorders) cut into short straight steps. */
+function flattened(uv: UvLine): [number, number][] {
+  const n = SLIDE_PX, p = uv.map(([u, v]) => [u * n, v * n] as const), out: [number, number][] = [[p[0]![0], p[0]![1]]];
+  for (let k = 1; k < p.length - 1; k++) {
+    const [ax, ay] = out[out.length - 1]!, [cx, cy] = p[k]!, ex = (p[k]![0] + p[k + 1]![0]) / 2, ey = (p[k]![1] + p[k + 1]![1]) / 2;
+    for (let q = 1; q <= 6; q++) { const t = q / 6, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t; out.push([a * ax + b * cx + c * ex, a * ay + b * cy + c * ey]); }
+  }
+  out.push([p[p.length - 1]![0], p[p.length - 1]![1]]);
+  return out;
+}
+
+/** The hover's band codes laid into `code` (the slide's A): every pixel within the hover's bolder ink (`wide` px, the
+ * second layer's strokes: the drawn `lines` and the map's edge) and BAND_PAST more coded 128 + the areas whose edge
+ * runs by it (a bit each) × 8 + its own area + 1, so the projector inks it for exactly those areas' hover: each area's
+ * bolder line is its own edge's curves, smooth, never cut by the grid's cells. Each line's pieces between its
+ * junctions (where another line starts on it) bound the two areas either side of the piece's middle; the map's edge
+ * the area inside it. (`grid`: the areas' cells `ids`, `gw` x `gh`, and their place and size on the slide.) */
+function bandCodes(code: Uint8Array, lines: readonly UvLine[], grid: { ids: Int16Array; gw: number; gh: number; px0: number; py0: number; cw: number; ch: number }, wide: number): void {
+  const { ids, gw, gh, px0, py0, cw, ch } = grid, n = SLIDE_PX, reach = wide / 2 + BAND_PAST;
+  const areaAt = (x: number, y: number) => {
+    const c = Math.floor((x - px0) / cw), j = Math.floor((y - py0) / ch);
+    return c < 0 || j < 0 || c >= gw || j >= gh ? -1 : ids[j * gw + c]!;
+  };
+  const x0 = Math.min(px0, px0 + gw * cw), x1 = Math.max(px0, px0 + gw * cw), y0 = Math.min(py0, py0 + gh * ch), y1 = Math.max(py0, py0 + gh * ch);
+  const bx = Math.max(0, Math.floor(x0 - reach - 2)), by = Math.max(0, Math.floor(y0 - reach - 2));
+  const w = Math.min(n, Math.ceil(x1 + reach + 2)) - bx, h = Math.min(n, Math.ceil(y1 + reach + 2)) - by;
+  // (Each area's pieces stroked `reach` either side on a canvas of its own colour: areas 0-2 red, green, blue on one,
+  // area 3 red on another; added, so a pixel by two areas' pieces carries both.)
+  const sheets = [canvasOf(w, h), canvasOf(w, h)], gs = sheets.map(c => c.getContext('2d', { willReadFrequently: true })!);
+  for (const g of gs) { g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round'; g.lineWidth = reach * 2; }
+  const starts = lines.map(l => l[0]!);
+  for (const l of lines) {
+    const pts = flattened(l), cutAt = [0, pts.length - 1];
+    // (Cut where another line starts on this one: at the stroke's point nearest that start.)
+    for (const [su, sv] of starts) {
+      if (su === l[0]![0] && sv === l[0]![1]) continue;
+      if (!l.some(p => p[0] === su && p[1] === sv)) continue;
+      let best = 0, bd = Infinity;
+      pts.forEach(([x, y], k) => { const d = (x - su * n) ** 2 + (y - sv * n) ** 2; if (d < bd) { bd = d; best = k; } });
+      cutAt.push(best);
+    }
+    cutAt.sort((a, b) => a - b);
+    for (let q = 0; q + 1 < cutAt.length; q++) {
+      const piece = pts.slice(cutAt[q], cutAt[q + 1]! + 1);
+      // (Its two sides: the areas a few cells either side of a point of it on the map, its middle's nearest.)
+      const sides = new Set<number>(), off = Math.max(Math.abs(cw), Math.abs(ch)) * 3;
+      const inside = piece.map((p, k) => [k, p] as const).filter(([, [x, y]]) => x > x0 + off && x < x1 - off && y > y0 + off && y < y1 - off);
+      inside.sort((a, b) => Math.abs(a[0] - piece.length / 2) - Math.abs(b[0] - piece.length / 2));
+      for (const [k] of inside.slice(0, 8)) {
+        const a = piece[Math.max(0, k - 1)]!, b = piece[Math.min(piece.length - 1, k + 1)]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len, [x, y] = piece[k]!;
+        for (const sgn of [1, -1]) { const a2 = areaAt(x + nx * off * sgn, y + ny * off * sgn); if (a2 >= 0 && a2 < BAND_AREAS) sides.add(a2); }
+      }
+      for (const a of sides) {
+        const g = gs[a < 3 ? 0 : 1]!;
+        g.strokeStyle = ['#f00', '#0f0', '#00f', '#f00'][a]!;
+        g.beginPath(); piece.forEach(([x, y], k) => (k ? g.lineTo(x - bx, y - by) : g.moveTo(x - bx, y - by))); g.stroke();
+      }
+    }
+  }
+  const [d0, d1] = gs.map(g => g.getImageData(0, 0, w, h).data) as [Uint8ClampedArray, Uint8ClampedArray];
+  // (The map's edge: the hover's ink drawn round it (drawnBorders' edge, a cell in from the grid's own edge), for the
+  // area just inside it.)
+  const [ex0, ex1] = [px0 + cw, px0 + gw * cw].sort((p, q) => p - q) as [number, number], [ey0, ey1] = [py0 + ch, py0 + gh * ch].sort((p, q) => p - q) as [number, number];
+  for (let y = by; y < by + h; y++) for (let x = bx; x < bx + w; x++) {
+    const k = ((y - by) * w + (x - bx)) * 4;
+    let bits = (d0[k]! ? 1 : 0) | (d0[k + 1]! ? 2 : 0) | (d0[k + 2]! ? 4 : 0) | (d1[k]! ? 8 : 0);
+    const dx = Math.max(ex0 - x, 0, x - ex1), dy = Math.max(ey0 - y, 0, y - ey1);
+    const toEdge = dx || dy ? Math.hypot(dx, dy) : Math.min(x - ex0, ex1 - x, y - ey0, ey1 - y);
+    if (toEdge <= reach) {
+      const a = areaAt(Math.min(x1 - 1, Math.max(x0 + 1, x)), Math.min(y1 - 1, Math.max(y0 + 1, y)));
+      if (a >= 0 && a < BAND_AREAS) bits |= 1 << a;
+    }
+    if (!bits) continue;
+    const own = areaAt(x, y);
+    code[y * n + x] = 128 + bits * 8 + (own >= 0 && own < 7 ? own + 1 : 0);
+  }
 }
 
 /** The drawn borders `lines` (u v) as felt strokes: on `lg` (the felt's own layer, `bx`, `by` its place on the slide;
@@ -191,6 +275,9 @@ export function paintMissionSlide(i: SlideInput): MissionSlide {
     g2.fillStyle = 'rgba(2,2,3,1)'; g2.beginPath(); g2.arc(x, y, tip * 1.6, 0, Math.PI * 2); g2.fill();
   }
   g2.restore();
+  // (Drawn borders: the hover's bolder ink chosen by the codes of the areas whose edge it runs along, not by the
+  // grid's cells near it.)
+  if (i.drawn && i.missions.length <= BAND_AREAS) bandCodes(s.code, i.drawn, { ids, gw, gh, px0, py0, cw, ch }, tip * 3.2);
   if (!kept) { feltOn(lines, 'white', tip * 1.2); feltKept = { key, lines }; }
   g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(lines, bx, by); g.restore();
   // The writing: each mission's number circled, its name, its stars' outlines; a locked one faint, crossed through.

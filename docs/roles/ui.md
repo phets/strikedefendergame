@@ -60,14 +60,31 @@ y = -1750 - 3.5 py, its edge numbers agree; the relief's cut is about that same 
   the map's edge, as wide as the grown borders' line (tip × 1.2, the same pen) at full ink (where two overlap, the felt
   holds the densest ink: no darker spot), the lines clipped to the edge stroke's outer side, then `feltOn` as before;
   the hover's ink on the second layer the same path tip × 3.2 wide. `feltKept`'s key takes the lines too.
+- **The hover's bolder line** (the coordinator, 2026-12-13: it was a staircase with a pale fringe at 1:1, as before
+  this change): the projector chose the second layer's ink by the pixel's area or one 18 texels off it, from the
+  grid's cells, so the cut fell inside the ink along a stepped edge. With drawn borders `bandCodes` codes every pixel
+  within the hover's ink (and 1 px plus the lens's colour split, `BAND_PAST`) 128 + the areas whose edge runs by it
+  (a bit each, areas 0-3) × 8 + its own area + 1: each line's pieces between junctions bound the areas either side of
+  their middle, the map's edge the area inside it. The projector inks a band pixel for those areas' hover alone
+  (`isBand`, `bandBit`), so each area's bold line is its own edge's curves, never cut. The grown chapters keep the
+  18-texel test. Costs about 100 ms of the paint (the masks' two canvases read back).
 - **The writing** (`fitted`, missionAreas.ts `boxIn`): with drawn borders the whole writing (circled number to the
   name's end, the stars) is laid wholly inside its area, clear of its lines by a pen and a little, as near the area's
   middle as it goes, the largest pen that fits (one line or two). The grown chapters keep the old placement.
 - **Shots:** `node tools/missionBordersShots.mjs <out> [WxH]` (opening off, twice the pixels: the overview, each
   area hovered; measures.json: the slide's paint, `mission-slide-paint`, a performance measure in tableScene.ts).
   Before/after, the junctions and the hovers: the notes' art-direction/mission-borders/.
-- **Paint:** the slide's first paint 566 ms before, about 320 ms after (5080 headless): the cells' thousands of discs
-  gone; the chooser's frames unchanged (3.2-3.3 ms CPU).
+- **Paint:** the slide's first paint 566 ms before, about 420 ms after (5080 headless): the cells' thousands of discs
+  gone, the band codes added. The chooser's frames unchanged: six samples of 300 each way, CPU 3.2-3.3 ms, worst
+  5.2-7.7 ms before and 5.3-6.1 ms after (the first sample after the case opens is the highest; a single 14-17 ms
+  reading earlier was that).
+- **The focus and the dive** (the owner, 2026-12-13: "Move each into its area"): the slide's focus per mission (its
+  site: the writing's pull, the area's seed) is already the point inside his area (`inside`). `position` is the
+  rules' defended position: not touched. The JSON's `pin` feeds only the old DOM chapter screen (outerScreens.ts, the
+  look gallery), not the case. The sites' `roads` are built but drawn nowhere. The dive's target is the battle's own
+  opening camera (`look.camera`), and each one's `at` already lies in its own drawn area (BORDER (-1150, -4100) in
+  1, ULSTER (-150, -3650) in 2, SOUTH BRIDGE (380, -4780) in 3, EAST QUARTER (1100, -4460) in 4): nothing to move.
+  Dive shots: `missionBordersShots.mjs` `dive-<k>-start|end`.
 
 ## Current state (2026-12-12): the black aim, round 5 (the default; one pen, the HOG's chevrons)
 
