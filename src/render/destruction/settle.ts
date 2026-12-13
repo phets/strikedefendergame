@@ -25,23 +25,29 @@ export function settledMesh(m: THREE.SkinnedMesh): THREE.Mesh {
   touchSkeleton(m.skeleton);
   m.skeleton.update();
   const geometry = m.geometry, pos = geometry.getAttribute('position'), nor = geometry.getAttribute('normal'), bone = geometry.getAttribute('skinIndex');
-  const out = new Float32Array(3 * pos.count), normals = nor ? new Float32Array(3 * pos.count) : null, v = new THREE.Vector3(), n = new THREE.Vector3();
+  const out = new Float32Array(3 * pos.count), normals = nor ? new Float32Array(3 * pos.count) : null;
   // (Each bone's whole move, in the mesh's own frame: unbound, posed, bound again; and its turn for the normals.)
-  const moves = new Map<number, { at: THREE.Matrix4; turn: THREE.Matrix3 }>(), posed = new THREE.Matrix4();
+  const moves: ({ at: THREE.Matrix4; turn: THREE.Matrix3 } | undefined)[] = [], posed = new THREE.Matrix4();
   const moveOf = (b: number) => {
-    let mv = moves.get(b);
+    let mv = moves[b];
     if (!mv) {
       posed.fromArray(m.skeleton.boneMatrices!, 16 * b);
       const at = new THREE.Matrix4().multiplyMatrices(m.bindMatrixInverse, posed).multiply(m.bindMatrix);
       mv = { at, turn: new THREE.Matrix3().getNormalMatrix(at) };
-      moves.set(b, mv);
+      moves[b] = mv;
     }
     return mv;
   };
+  // (Three's own sums (applyMatrix4's, its w too; applyMatrix3's and normalize's) on the arrays: a Vector3's read, move
+  // and write for each vertex was most of a piece's freezing, a frame's settling.)
   for (let i = 0; i < pos.count; i++) {
-    const mv = moveOf(bone.getX(i));
-    v.fromBufferAttribute(pos, i).applyMatrix4(mv.at).toArray(out, 3 * i);
-    if (nor && normals) n.fromBufferAttribute(nor, i).applyMatrix3(mv.turn).normalize().toArray(normals, 3 * i);
+    const mv = moveOf(bone.getX(i)), e = mv.at.elements, x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), w = 1 / (e[3]! * x + e[7]! * y + e[11]! * z + e[15]!);
+    out[3 * i] = (e[0]! * x + e[4]! * y + e[8]! * z + e[12]!) * w; out[3 * i + 1] = (e[1]! * x + e[5]! * y + e[9]! * z + e[13]!) * w; out[3 * i + 2] = (e[2]! * x + e[6]! * y + e[10]! * z + e[14]!) * w;
+    if (nor && normals) {
+      const q = mv.turn.elements, a = nor.getX(i), b = nor.getY(i), c = nor.getZ(i);
+      const nx = q[0]! * a + q[3]! * b + q[6]! * c, ny = q[1]! * a + q[4]! * b + q[7]! * c, nz = q[2]! * a + q[5]! * b + q[8]! * c, k = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      normals[3 * i] = nx * k; normals[3 * i + 1] = ny * k; normals[3 * i + 2] = nz * k;
+    }
   }
   const still = new THREE.BufferGeometry();
   still.setAttribute('position', new THREE.BufferAttribute(out, 3));
