@@ -17,9 +17,6 @@ import { slideFaceIn } from './boardArt';
 import specialElite from '../fonts/special-elite.woff?url';
 import leroyLettering from '../fonts/leroy-lettering.woff?url';
 
-/** How long after the board is made the result's marks start to be painted ahead, ms. */
-const RESULT_WARM_AFTER_MS = 6000;
-
 /** The battle's board now (one a battle, freed with it), for the result that comes after the battle's own panels; what
  * a press of the result's words does (its keys too), and the timer of its reveal. */
 let live: Whiteboard | null = null, resultPress: ((id: string) => void) | null = null, revealTimer = 0;
@@ -33,11 +30,6 @@ export function mountBoard(overlay: Parameters<typeof createWhiteboard>[0], host
   if (isResults && !mount.attach) bindKeys('result', resultKeys({ isShown: () => board.kind === 'result' && board.isLive, has: id => !!board.boxOf(id), press: id => resultPress?.(id) }), signal);
   // (The sheets' two faces loaded first: no slide is painted, nor any mark painted ahead, before they are in.)
   void slideFaceIn({ typed: specialElite, lettered: leroyLettering }).catch(e => console.error(e));
-  // (A result's words and marks painted ahead too: its figures and labels are the mission's, painted at its end.)
-  // (After the battle's first seconds, whose own start-up already makes its longest frames: a mark painted ahead there
-  // (a tick's felt, 19 ms) landed on top of them. A battle lasts minutes: they are in long before its end.)
-  const warmAt = window.setTimeout(() => board.warm(['won', 'lost'].map(o => resultSlide({ won: o === 'won', chapter: '', n: 1, name: '', time: '0:00', pay: 0, currency: 0, hasNext: true, stars: ['met', 'failed', 'met'].map((state, j) => ({ label: '', now: '', target: '', state: state as 'met' | 'failed', earned: j !== 1 })) }))), RESULT_WARM_AFTER_MS);
-  signal.addEventListener('abort', () => clearTimeout(warmAt));
   // The pictures' hook (window.__board, read-only but for staging a result, as window.__outer stages the old one): the
   // panel on, whether it lies still, a word's or a scale's place on the page, a result staged with no ways on.
   const hook = {
@@ -64,6 +56,10 @@ export function showResultBoard(r: ResultModel, again: () => void, next: (() => 
   };
   const rows = Math.min(3, model.stars.length);
   resultPress = id => { if (id === 'again') again(); else if (id === 'next') next?.(); else if (id === 'map') chapter(); };
+  // (Its marks painted now, the whole reveal's, in slices of the frames while the board rises and the camera with it
+  // (AHEAD_MS each, whiteboard.ts): the slide waits for them. Painted ahead in play's idle moments, a mark made a
+  // battle's frame 20-30 ms.)
+  board.warmSoon([resultSlide(model, { rows, pay: model.pay })]);
   board.show('result', resultSlide(model, { rows: 0, pay: 0 }), { press: id => resultPress?.(id), drag: () => {}, release: () => {} });
   // (The reveal: redrawn a step at a time from when the slide lies on the screen; a row's or a figure's change only.)
   clearInterval(revealTimer);

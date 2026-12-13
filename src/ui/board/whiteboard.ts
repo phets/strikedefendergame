@@ -109,10 +109,9 @@ export interface Whiteboard {
   /** The box of word or scale `id` on the slide that takes its presses (u, v), or null. */
   boxOf(id: string): Box | null;
   readonly isLive: boolean;
-  /** The marks of `slides` painted ahead in the page's idle moments (a panel's first showing then lays kept marks). */
-  warm(slides: readonly Slide[]): void;
   /** The marks of `slides` painted ahead now, in slices of the frames (AHEAD_MS each, the board's tick): a slide waits
-   * to be painted, and a slide change on its bare light, until they are in (the ESC menu's first opening). */
+   * to be painted, and a slide change on its bare light, until they are in (the ESC menu's first opening, the result's
+   * while the board rises). Never during play: a mark painted in play's idle moments made a frame of 20-30 ms. */
   warmSoon(slides: readonly Slide[]): void;
   /** Whether marks are still waiting to be painted ahead (warmSoon). */
   readonly isWarming: boolean;
@@ -308,7 +307,6 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     shown: 0, toShown: 0, push: 0, toPush: 0, hovered: null as string | null, laid: 0, drag: null as string | null, last: performance.now(), pace: 1, warmFrames: 3, pose: null as BoardPose | null,
     swap: null as { t: number; dir: 1 | -1; slide: Slide; input: BoardInput; isPainted: boolean } | null, focus: null as string | null, wasLive: false, clockS: 0,
   };
-  let disposed = false;
   /** The marks waiting to be painted ahead in the frames' slices (warmSoon). */
   const ahead: (() => void)[] = [];
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(), ndc = new THREE.Vector2(), hit = new THREE.Vector3(), normal = new THREE.Vector3(), point = new THREE.Vector3();
@@ -408,22 +406,6 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     slow(pace) { st.pace = pace; },
     warmSoon(slides) { ahead.push(...warmSteps(slides)); },
     get isWarming() { return ahead.length > 0; },
-    warm(slides) {
-      const steps = warmSteps(slides);
-      type Idle = (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number;
-      const idle: Idle = (window as { requestIdleCallback?: Idle }).requestIdleCallback ?? (cb => window.setTimeout(() => cb({ timeRemaining: () => 8 }), 50));
-      // (A few marks each idle moment while it has time left and AHEAD_MS is not spent, one at least: each is a few ms of
-      // felt, and a page drawing flat out has no idle moments, only the timeout's. Chained to the idle moment's own
-      // end, a ruled line's pieces made frames of 20-30 ms.)
-      const run = (d: { timeRemaining(): number }) => {
-        if (disposed) return;
-        if (!isFaceReady()) { idle(run, { timeout: 300 }); return; }
-        const from = performance.now();
-        do steps.shift()?.(); while (steps.length && d.timeRemaining() > 6 && performance.now() - from < AHEAD_MS);
-        if (steps.length) idle(run, { timeout: 300 });
-      };
-      idle(run, { timeout: 1000 });
-    },
     pageOf(u, v) {
       group.updateMatrixWorld();
       const [bu, bv] = boardOfSlide(0.5 + (u - 0.5) * SHEET.content, 0.5 + (v - 0.5) * SHEET.content);
@@ -548,7 +530,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       placeHits();
     },
     dispose() {
-      disposed = true;
+      ahead.length = 0;
       group.removeFromParent();
       for (const m of meshes) m.geometry.dispose();
       for (const m of [faceMat, shadow, wallMat, darkMat]) m.dispose();
