@@ -19,6 +19,7 @@ import { mountRearEdge } from '../ui/rearEdge';
 import { mountSourceInk } from '../ui/sourceInk';
 import { zoneKeeper, zoneUnitsOf } from '../ui/frontZones';
 import { banksBoxOf } from '../ui/zoneBanks';
+import { banksAhead } from './layAhead';
 import { mountColumnCues } from '../ui/columnCues';
 import { columnCuesOf } from '../rules/frontArrive';
 import { closingCuesOf } from '../rules/frontMeet';
@@ -75,7 +76,8 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
   const asset = () => pickedAsset(ctx), weapon = () => asset().weapon;
   /** The front as its units draw it: each side's zones (src/ui/frontZones.ts); none drawn in a battle without a front. */
   const fg = table.front?.ground, river = table.front && fg && area.rivers.length ? { rivers: area.rivers, bridges: fg.bridges ?? [], box: banksBoxOf(table.front, fg) } : undefined;
-  const zones = zoneKeeper(view.marks && table.front ? { classAt: area.classAt, extent: area.extent, box: view.marks.gpu.box, river } : null);
+  // (Its banks' grid made ahead with the battle's laying, where it was: src/game/layAhead.ts.)
+  const zones = zoneKeeper(view.marks && table.front ? { classAt: area.classAt, extent: area.extent, box: view.marks.gpu.box, river } : null, banksAhead());
   /** The ground's marks are the projector's light through its acetate sheet (src/render/marks/projector.ts): the sheet's
    * flaws drawn, and the dust in its beam (src/ui/projectorDust.ts). */
   if (view.marks) paintSheet();

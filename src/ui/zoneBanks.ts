@@ -17,9 +17,10 @@
  *
  * @module
  */
-import type { River } from '../area/area';
+import type { Area, River } from '../area/area';
 import type { Bridge } from '../rules/frontRiver';
 import { leftOf, pointOf, type FrontPlan } from '../rules/frontFrame';
+import type { Balance } from '../rules/spec';
 
 /** How far round the front's ground the banks are read, m (past any zone of a unit on it). */
 const MARGIN_M = 400;
@@ -155,4 +156,13 @@ export function clipOf(f: BankField, piece: number, x: number, y: number): numbe
   if (!piece || !at) return -FAR;
   const half = between(f, f.half, x, y), e = between(f, f.gap, x, y);
   return Math.min(at === piece ? -e : 2 * half + e, between(f, f.bridge, x, y));
+}
+
+/** The banks' grid of a laid table's front on `area`, `n` cells a side, as its zones read it (null: no front, no ground
+ * laid, or no river near it). The page makes it at the battle's start, or a worker ahead of it (src/game/layWorker.ts):
+ * the same grid. */
+export function frontBanks(front: Balance['front'], area: Pick<Area, 'rivers' | 'classAt' | 'extent'>, n: number): BankField | null {
+  const fg = front?.ground, e = area.extent;
+  if (!front || !fg || !area.rivers.length) return null;
+  return bankField(area.rivers, fg.bridges ?? [], banksBoxOf(front, fg), (x, y) => x >= e.x0 && x <= e.x1 && y >= e.y0 && y <= e.y1 && area.classAt(x, y) !== null, n);
 }
