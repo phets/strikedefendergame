@@ -4,7 +4,7 @@
  *
  * - `board-in-strip.png`: the board sliding in over the map and the slide pushed on (Escape), in slow motion (a tenth
  *   of its speed), frames about 50 ms of play apart;
- * - `pause.png`, `pause-hover.png` (GO ON hovered: the blue hatching), `pause-drag.png` (the volume's tick mid-drag);
+ * - `pause.png`, `pause-hover.png` (GO ON hovered: its blue underline), `pause-drag.png` (the volume's tick mid-drag);
  * - `graphics.png` (G), `graphics-hover.png`, `graphics-drag.png` (the resolution's tick mid-drag);
  * - `result-won.png`, `result-lost.png` (staged by `window.__board.result`, the same call the mission's end makes);
  * - `case-strip.png`, `case-graphics.png`: the case room (the table, `?table`), G: the camera rising from the case to
@@ -108,7 +108,9 @@ try {
     await page.mouse.move(goOn.x, goOn.y, { steps: 5 }); await page.waitForTimeout(500);
     await shot('pause-hover');
     // The volume's tick dragged from its end to the middle of its line, held there.
-    const a = await pageOf(0.6, 0.42), b = await pageOf(0.36, 0.42);
+    // (The sheet's millimetres in the picture's u v: boardLayout.ts uOfMm, vOfMm; the volume's line at 70 mm, 70 to 220.)
+    const uOf = x => 0.5 + (x - 148.5) * 0.0033154, vOf = y => 0.5 + (y - 105) * 0.0044209;
+    const a = await pageOf(uOf(200), vOf(70)), b = await pageOf(uOf(145), vOf(70));
     await page.mouse.move(a.x, a.y, { steps: 3 }); await page.mouse.down();
     await page.mouse.move(b.x, b.y, { steps: 12 }); await page.waitForTimeout(250);
     await shot('pause-drag');
@@ -118,10 +120,10 @@ try {
     await live(); await page.waitForTimeout(500);
     await shot('graphics');
     const traa = await centre('traa');
-    // (Held past a few of the live numbers' redraws: the hatching must stay laid through them.)
+    // (Held past a few of the live numbers' redraws: the underline must stay laid through them.)
     await page.mouse.move(traa.x, traa.y, { steps: 5 }); await page.waitForTimeout(900);
     await shot('graphics-hover');
-    const ga = await pageOf(0.245, 0.315), gb = await pageOf(0.16, 0.315);
+    const ga = await pageOf(uOf(65), vOf(96)), gb = await pageOf(uOf(35), vOf(96));
     await page.mouse.move(ga.x, ga.y, { steps: 3 }); await page.mouse.down();
     await page.mouse.move(gb.x, gb.y, { steps: 10 }); await page.waitForTimeout(300);
     await shot('graphics-drag');

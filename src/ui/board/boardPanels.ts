@@ -4,7 +4,7 @@
  * slide projected onto the screen hanging on the wall behind the table (whiteboard.ts), the camera rising to it. They
  * replace the old glowing console panels and keep their jobs and keys (boardKeys.ts): the graphics panel modal on G (the
  * owner, 2026-12-04), the pause opened by Escape or the stopwatch's menu pusher, the result's Enter (again), M (map), N
- * (next); the keys' focus is the hatched word. Drawing and input only: what each choice does is the caller's.
+ * (next); the keys' focus is the underlined word. Drawing and input only: what each choice does is the caller's.
  *
  * @module
  */
@@ -18,6 +18,7 @@ import { graphicsSlide, pauseSlide, RESULT_REVEAL, resultSlide, revealAt, scaleO
 import { createWhiteboard, type BoardMount, type Whiteboard } from './whiteboard';
 import { slideFaceIn } from './boardArt';
 import specialElite from '../fonts/special-elite.woff?url';
+import leroyLettering from '../fonts/leroy-lettering.woff?url';
 
 /** The battle's board now (one a battle, freed with it), for the result that comes after the battle's own panels; what
  * a press of the result's words does (its keys too), and the timer of its reveal. */
@@ -30,8 +31,8 @@ export function mountBoard(overlay: Parameters<typeof createWhiteboard>[0], host
   if (isResults) live = board;
   // (The result's keys, the battle's only: Enter again, M the map, N the next mission, while its slide is on.)
   if (isResults && !mount.attach) bindKeys('result', resultKeys({ isShown: () => board.kind === 'result' && board.isLive, has: id => !!board.boxOf(id), press: id => resultPress?.(id) }), signal);
-  // (The slides' face loaded first: no slide is painted, nor any mark painted ahead, before it is in.)
-  void slideFaceIn(specialElite).catch(e => console.error(e));
+  // (The sheets' two faces loaded first: no slide is painted, nor any mark painted ahead, before they are in.)
+  void slideFaceIn({ typed: specialElite, lettered: leroyLettering }).catch(e => console.error(e));
   // (A result's words and marks painted ahead too: its figures and labels are the mission's, painted at its end.)
   board.warm(['won', 'lost'].map(o => resultSlide({ won: o === 'won', chapter: '', n: 1, name: '', time: '0:00', pay: 0, currency: 0, hasNext: true, stars: ['met', 'failed', 'met'].map((state, j) => ({ label: '', now: '', target: '', state: state as 'met' | 'failed', earned: j !== 1 })) })));
   // The pictures' hook (window.__board, read-only but for staging a result, as window.__outer stages the old one): the
@@ -72,7 +73,7 @@ export function mountBoardPause(actions: PauseActions, board: Whiteboard, signal
   };
   /** What a word does. */
   const act = (what: string) => {
-    if (what === 'mute') { actions.setMuted(!actions.isMuted()); redraw(); }
+    if (what === 'mute-off' || what === 'mute-on') { actions.setMuted(what === 'mute-on'); redraw(); }
     if (what === 'resume') open(false);
     if (what === 'map') actions.chapter();
     if (what === 'again') actions.again();

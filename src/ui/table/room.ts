@@ -26,6 +26,9 @@ import { paintWallTitle, type WallTitle } from './wallSlides';
 import { waitNextFrame } from './relief';
 import type { OpeningState } from './openingTimeline';
 import sairaStencil from '../fonts/saira-stencil.woff2?url';
+import specialElite from '../fonts/special-elite.woff?url';
+import leroyLettering from '../fonts/leroy-lettering.woff?url';
+import { slideFaceIn } from '../board/boardArt';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
 const TOP_M = { w: 160, d: 90 } as const;
@@ -57,8 +60,8 @@ function framesOf(L: ZargesLayout): { title: Frame; chooser: Frame } {
   };
 }
 
-/** The game's title, over 1985 on the opening's slide on the wall's screen (the owner, 2026-12-12: "Open on the wall";
- * the case's lid reads nothing projected any more). */
+/** The game's title, lettered over 1985 on the opening's sheet on the wall's screen (the owner, 2026-12-12: "Open on the
+ * wall"; the case's lid reads nothing projected any more). */
 const GAME_TITLE = 'POINT ALPHA';
 
 /** The room, built: its scene, and what the screen moves and reads. */
@@ -102,7 +105,8 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   projector.frame(frames.title); motes.frame(frames.title);
   const zarges = await loadZarges(L, TABLE.top);
   scene.add(zarges.group);
-  await stencilFaceIn(sairaStencil);
+  // (The logo's stencil face, and the wall sheets' two for the title: else a fallback face is painted.)
+  await Promise.all([stencilFaceIn(sairaStencil), slideFaceIn({ typed: specialElite, lettered: leroyLettering })]);
   await waitNextFrame();
   // (The opening's slides for the wall's screen, painted behind the olive screen.)
   const wall = paintWallTitle(GAME_TITLE);

@@ -1,7 +1,8 @@
 /**
- * The acetate slides' painting (a video game's opening; the owner, 2026-12-11): the FEZ GAMES logo and the year,
- * drawn on bare acetate with STABILO OHPen felt tips through a lettering stencil, and the case's POINT ALPHA sprayed
- * through the same stencil's face (Saira Stencil One, OFL: src/ui/fonts/saira-stencil.woff2).
+ * The acetate slides' painting (a video game's opening; the owner, 2026-12-11): the FEZ GAMES logo, drawn on bare
+ * acetate with STABILO OHPen felt tips through a lettering stencil (Saira Stencil One, OFL:
+ * src/ui/fonts/saira-stencil.woff2). (The title's POINT ALPHA and 1985 are the wall sheet's lettering now, the
+ * owner's two sizes of 2026-12-13: src/ui/table/wallSlides.ts.)
  *
  * The ink, as the owner asked of round 2: stencil-traced lines are straight (no wobble); the hand shows in the
  * pressure (a line a little darker and lighter along its length), an occasional skip along a line, small smears
@@ -14,7 +15,6 @@
  *
  * @module
  */
-import { fillOrderOf } from './openingTimeline';
 import { SLIDE_PX } from './projector';
 import { drawFezLogo, type Letters } from './fezLogo';
 import { feltOn } from './feltStroke';
@@ -231,81 +231,6 @@ export function paintLogoSlide(at: readonly [number, number] = [0.5, 0.5], size 
   g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(layer, x, y); g.restore();
   return s;
 }
-
-/** The year's inks: its outline's strength and its share inside the digits' edge; its hatched fill's strength, lighter
- * than the outline. */
-const YEAR_INK = { outline: 1, inside: 0.85, fill: 0.85 } as const;
-
-/** The year's slide: the sheet, and 1985 in the stencil's face, its middle at `at` (u v on the slide) and `width` wide
- * (a share of the slide), its outline traced in full (black, always shown); its fill (G) and each fill point's order
- * (A: the digits one after another, each from its top down). */
-export function paintYearSlide(at: readonly [number, number], width: number, name?: SlideName): SlidePaint {
-  const s = newSlide(), R = SHEET_RECT;
-  sheetBody(s, R.x, R.y, R.w, R.h, 13);
-  if (name) paintName(s, name);
-  const yw = Math.round(SLIDE_PX * width), yh = Math.round(yw * 0.42), x0 = Math.round(at[0] * SLIDE_PX - yw / 2), y0 = Math.round(at[1] * SLIDE_PX - yh / 2);
-  const m = canvasOf(yw, yh), mg = ctxOf(m);
-  mg.fillStyle = '#fff';
-  const spans = fillText(mg, '1985', yw / 2, yh / 2, yw * 0.96, 0.16);
-  const tip = Math.max(6, yw / 60);
-  // (The outline, on the ink: always shown.)
-  const out = canvasOf(yw, yh), og = ctxOf(out);
-  og.fillStyle = '#fff'; og.fillRect(0, 0, yw, yh);
-  // (The darkest ink of the numerals, the owner, 2026-12-13: "The darkest part should be the outline of the number";
-  // laid mostly inside the stencil's edge, no paler band outside it.)
-  tracedOutline(og, m, { rgb: PEN.black, alpha: YEAR_INK.outline }, tip * 0.8, 21, YEAR_INK.inside);
-  const g = ctxOf(s.ink);
-  g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(out, x0, y0); g.restore();
-  // (The fill, on the second ink: shown where the fill has reached.)
-  const fill = canvasOf(yw, yh), fg = ctxOf(fill);
-  fg.fillStyle = '#fff'; fg.fillRect(0, 0, yw, yh);
-  filledByHand(fg, m, { rgb: PEN.black, alpha: YEAR_INK.fill }, tip * 1.2, 23);
-  const g2 = ctxOf(s.second);
-  g2.save(); g2.globalCompositeOperation = 'multiply'; g2.drawImage(fill, x0, y0); g2.restore();
-  // (Each point of the digits' openings and a felt tip round them: its order. Digit k by its own span across; down its
-  // own height, top to foot.)
-  const md = mg.getImageData(0, 0, yw, yh).data, near = ctxOf(grown(m, tip)).getImageData(0, 0, yw, yh).data;
-  const tops = spans.map(() => [Infinity, -Infinity]);
-  for (let y = 0; y < yh; y++) for (let x = 0; x < yw; x++) {
-    if (md[(y * yw + x) * 4 + 3]! < 128) continue;
-    const k = spans.findIndex(([a, b]) => x >= a - 1 && x <= b + 1);
-    if (k >= 0) { tops[k]![0] = Math.min(tops[k]![0]!, y); tops[k]![1] = Math.max(tops[k]![1]!, y); }
-  }
-  for (let y = 0; y < yh; y++) for (let x = 0; x < yw; x++) {
-    if (near[(y * yw + x) * 4 + 3]! < 40) continue;
-    const k = Math.max(0, spans.findIndex(([, b]) => x <= b + tip)), [top, foot] = tops[k]!, sx = x0 + x, sy = y0 + y;
-    if (sx < 0 || sy < 0 || sx >= SLIDE_PX || sy >= SLIDE_PX || !Number.isFinite(top!)) continue;
-    s.code[sy * SLIDE_PX + sx] = 1 + Math.round(254 * fillOrderOf(k, (y - top!) / Math.max(1, foot! - top!)));
-  }
-  return s;
-}
-
-/** A name on the shut case's lid from a slide (the game's title on the year's, a chapter's on its own): its text, its middle (u v on the slide) and the width it may take (a share of
- * the slide). */
-interface SlideName { text: string; at: readonly [number, number]; width: number }
-
-/** The case's name `n` on slide `s` (the owner, 2026-12-12: projected like the 1985): the stencil's face, POINT ALPHA's
- * size on its width (a longer name narrowed to the width), traced and filled by hand in the year's black felt tip, all
- * on the first ink from the start (no codes: never traced or filled as the loading goes). */
-function paintName(s: SlidePaint, n: SlideName): void {
-  const nw = Math.round(SLIDE_PX * n.width), probe = ctxOf(canvasOf(8, 8));
-  const size = Math.min(STENCIL.sizeOf(probe, 'POINT ALPHA', nw, NAME_TRACK), STENCIL.sizeOf(probe, n.text, nw, NAME_TRACK));
-  const textW = Math.min(nw, widthOf(probe, n.text, size, NAME_TRACK)), nh = Math.round(size * 1.5);
-  const m = canvasOf(nw, nh), mg = ctxOf(m);
-  mg.fillStyle = '#fff';
-  fillText(mg, n.text, nw / 2, nh / 2, textW, NAME_TRACK);
-  const tip = Math.max(6, size / 16), x0 = Math.round(n.at[0] * SLIDE_PX - nw / 2), y0 = Math.round(n.at[1] * SLIDE_PX - nh / 2);
-  const ink = canvasOf(nw, nh), ig = ctxOf(ink);
-  ig.fillStyle = '#fff'; ig.fillRect(0, 0, nw, nh);
-  filledByHand(ig, m, { rgb: PEN.black, alpha: 0.97 }, tip * 1.2, 27);
-  tracedOutline(ig, m, { rgb: PEN.black, alpha: 0.9 }, tip * 0.8, 29);
-  // (On the third ink, alone there (the sheet's body is the first's): the projector lays it only on the lid's top, so a
-  // name crossing the lid's edge as its slide moves is cut there, not thrown on down to the table beside it.)
-  const g = ctxOf(s.third);
-  g.save(); g.fillStyle = '#fff'; g.fillRect(0, 0, SLIDE_PX, SLIDE_PX); g.globalCompositeOperation = 'multiply'; g.drawImage(ink, x0, y0); g.restore();
-}
-/** The name's letter spacing (a share of its size: the spray's). */
-const NAME_TRACK = 0.07;
 
 /** The stencil's face made ready (before any picture is painted: else the fallback face is drawn). */
 export async function stencilFaceIn(url: string): Promise<void> {

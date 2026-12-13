@@ -37,6 +37,35 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-13): two sizes on every wall sheet, lettered and typed; underlines, not rings
+
+The owner, 2026-12-13: "Throughout all the menus, briefing, debriefings, upgrade screens that happen on the projection
+on the wall, I want Only two font sizes"; his picks "Leroy plus typed" (Routed Gothic for the lettering) and "The
+handdrawn circles as selections clash with the neatness of the slide. Try underlining the selection instead." The art
+director's research and mock-ups: the lead's notes, art-direction/two-sizes/ (findings.md, mockups/).
+
+- **Two hands, no third** (boardLayout.ts `HANDS`; an item has a `hand`, no `size` any more): **lettered**, Leroy
+  Lettering (Routed Gothic subset and renamed, OFL: src/ui/fonts/leroy-lettering.woff, its licence beside it, NOTICES.md),
+  capitals 8.9 mm on the A4 sheet, letters 1.22 mm apart and 4 mm more between words; **typed**, Special Elite at 4.2 mm
+  capitals on a 4.4 mm pitch, each character in the middle of its cell, the slashed zero. Lettered: one title a sheet
+  (PAUSE, GRAPHICS, the mission's name), the result's WON/LOST, the choices pressed (MAP, AGAIN, GO ON, NEXT, the
+  map menu's chapters). Typed: everything else. Nothing shrinks to fit: lay it out again.
+- **Laid out in the sheet's millimetres** like the mock-ups (`uOfMm`, `vOfMm`, `mmV`; the A4 constants moved to
+  boardLayout.ts `A4`, boardArt.ts `SHEET` reads them): margins 24 and 273 mm, the head line typed at 22 mm ("POINT
+  ALPHA", "SHEET P/G/M" or the time), the title lettered at 44 mm, typed lines 9 mm apart. The lettered widths come from
+  the face's own advances (`LETTERED_ADVANCE`, `lettersAt`), so the layout's widths, the painter's and the hit boxes agree.
+- **Selection:** a chosen word is underlined (one ruled felt-tip line, square-ended, `paintRuled`); the hovered one gets
+  the same line in the blue felt tip from the board's shader (`hoverLine`, laid left to right in 0.14 s), a scale's under
+  its figure. The blue hatching and the rings are gone. Rules and graduations are ruled straight, square-ended. The pause's
+  mute is now OFF and ON (`mute-off`, `mute-on`), the set one underlined.
+- **The title sheet:** POINT ALPHA lettered, 1985 lettered under it at the same size (`titleSlide`); the year layer has
+  no outline any more, its fill is the lettering, coded figure by figure top down (wallSlides.ts), so the pen letters
+  1985 as the loading goes. The stencil 1985 and the stencil POINT ALPHA (slideArt.ts paintYearSlide, paintName) are
+  gone; FEZ GAMES is a picture and is unchanged.
+- **Faces:** `slideFaceIn({ typed, lettered })` waits for both; the room awaits them before painting the title.
+- **Traps:** the typed size is small on the laptop's screen (about 8 px capitals at 1366x768 on the battle's board): the
+  ink must stay crisp (no felt pass on type). Shot tools' drag points are in sheet mm now (whiteboardShots.mjs `uOf`).
+
 ## Current state (2026-12-13): FEZ GAMES on the wall again; clear slides, one even light
 
 The owner, 2026-12-13: "The FEZ logo never shows during the intro"; on the title slide "The bottom right corner border

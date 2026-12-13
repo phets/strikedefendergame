@@ -16,8 +16,8 @@
  *   and the slide's ink let through (its three colours a hair apart: the case's own
  *   SLIDE_ABERRATION). The picture is fixed to the projector, not the board: the board comes down into the light, then
  *   the slide is pushed onto the stage, as the case's are.
- * - **Choices:** a word on the slide, hovered, is hatched in the friendly blue as the case's missions are; a scale's
- *   tick is dragged. The presses are found by the pointer's ray met with the board's plane (`at`).
+ * - **Choices:** a word on the slide, hovered, is underlined in the blue felt tip, ruled straight and laid left to right
+ *   (the owner, 2026-12-13: underlines, not rings); a scale's tick is dragged, its figure underlined when hovered. The presses are found by the pointer's ray met with the board's plane (`at`).
  *
  * Cost: two draws (the board's face, its shadow on the map), two textures (the slide, uploaded only when
  * it is redrawn; the year's layer), drawn only while the board is out.
@@ -25,11 +25,10 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, cameraPosition, clamp, cos, dot, float, floor, fract, fwidth, hash, ivec2, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
-import { GEL } from '../../render/marks/projector';
-import { hatchFelt, SLIDE_ABERRATION } from '../table/projector';
-import { ASPECT, FIGURE, hitAt, scaleBox, widthOf, type Box, type Slide } from './boardLayout';
-import { isFaceReady, newBoardSlide, paintBoardSlide, SHEET, SLIDE_SIZE, warmSteps } from './boardArt';
+import { abs, cameraPosition, clamp, cos, dot, float, fwidth, ivec2, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
+import { SLIDE_ABERRATION } from '../table/projector';
+import { ASPECT, capOf, FIGURE, hitAt, mmV, scaleBox, UNDER_MM, widthOf, type Box, type Slide } from './boardLayout';
+import { HOVER_PEN, isFaceReady, newBoardSlide, paintBoardSlide, SHEET, SLIDE_SIZE, warmSteps } from './boardArt';
 import { boardOfSlide, boardPose, KEYSTONE, PICTURE, slideOfBoard, type BoardPose, type NdcBox } from './boardPose';
 
 /** The board, m: its face's width and height (4 by 3, the slide's), and how far under it its shadow lies. */
@@ -51,8 +50,8 @@ const SCREEN_TILT = 0.07;
 const ORDER = 9.5;
 
 /** How long the board takes to slide in and out, and a slide to be pushed on or pulled off, s; the share of the board's
- * slide after which the slide is pushed. */
-const MOTION = { boardS: 0.8, pushS: 0.3, pushAfter: 1, hatchS: 0.14 } as const;
+ * slide after which the slide is pushed; how long the hovered word's underline takes to be laid. */
+const MOTION = { boardS: 0.8, pushS: 0.3, pushAfter: 1, lineS: 0.14 } as const;
 
 /** The dark room behind the table and the wall the screen hangs on (board metres): how far below the screen's foot the
  * wall is wholly dark, how far further down the table's far edge falls into that darkness (the map dimming toward its
@@ -92,7 +91,7 @@ export interface Whiteboard {
   /** Where slide point (u, v) is on the page (CSS px), for the pictures' tools; and whether the board lies still with
    * its slide on (presses taken). */
   pageOf(u: number, v: number): { x: number; y: number };
-  /** The hatched box of word or scale `id` on the slide (u, v), or null. */
+  /** The box of word or scale `id` on the slide that takes its presses (u, v), or null. */
   boxOf(id: string): Box | null;
   readonly isLive: boolean;
   /** The marks of `slides` painted ahead in the page's idle moments (a panel's first showing then lays kept marks). */
@@ -118,9 +117,10 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   // The slide: one canvas, its texture sent only when redrawn.
   const canvas = newBoardSlide(), tex = new THREE.CanvasTexture(canvas);
   tex.flipY = false; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 8;
-  // The uniforms: the board's slide across (m, the light stays put), the slide's push and turn, the hovered box and how
-  // far its hatching is laid, the lamp's way (the board's face, in the overlay's frame).
-  const shiftU = uniform(0), pushU = uniform(0), turnU = uniform(0), hoverBox = uniform(new THREE.Vector4(-1, -1, -1, -1)), laidU = uniform(0);
+  // The uniforms: the board's slide across (m, the light stays put), the slide's push and turn, the hovered word's
+  // underline (its left and right ends, u, and its line, v) and how far it is laid, the lamp's way (the board's face,
+  // in the overlay's frame).
+  const shiftU = uniform(0), pushU = uniform(0), turnU = uniform(0), hoverLine = uniform(new THREE.Vector3(-1, -1, -1)), laidU = uniform(0);
   const lampU = uniform(new THREE.Vector3(0, 0, 1));
   // The title's 1985 (the opening's): its outline's and fill's ink and their order, a texture of its own (the table
   // room's board only; elsewhere a texel), its trace and fill moved by uniforms: no slide is painted as it fills.
@@ -152,7 +152,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   // (A board point where it stands still under the projector (the board's slide down undone), and across as the
   // projector throws it: the keystone undone, the picture a touch wider at the top.)
   const py = positionLocal.y.add(shiftU), px = positionLocal.x.div(float(1).add(py.div(H).mul(2 * KEYSTONE)));
-  // The face: plain white, the slide's ink over it, the hovered word hatched.
+  // The face: plain white, the slide's ink over it, the hovered word underlined.
   const faceMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false });
   {
     const suv = vec2(px.div(W * PICTURE).add(0.5), float(0.5).sub(py.div(H * PICTURE)));
@@ -170,19 +170,16 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     const tu = su.sub(0.5).div(SHEET.content).add(0.5);
     const fromAxis = tu.sub(0.5), axisR = length(fromAxis), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most));
     const ink = vec3(texture(tex, tu.sub(part)).r, texture(tex, tu).g, texture(tex, tu.add(part)).b);
-    // (The hover: quick diagonal felt-tip strokes in the friendly blue over the word's box, laid left to right.)
-    const inBox = step(hoverBox.x, tu.x).mul(step(tu.x, hoverBox.z)).mul(step(hoverBox.y, tu.y)).mul(step(tu.y, hoverBox.w));
-    const across = su.x.mul(ASPECT * 0.866).add(su.y.mul(0.5)).mul(150), n = floor(across), r = hash(n.add(17.3));
-    const stroke = smoothstep(0.02, 0.12, fract(across)).mul(smoothstep(0.98, float(0.86).sub(r.mul(0.2)), fract(across)));
-    const pressure = float(0.72).add(r.mul(0.28)).mul(float(0.85).add(sin(su.y.mul(37).add(r.mul(40))).mul(0.15))).mul(hatchFelt(su, n, fract(across)));
-    const laidTo = tu.x.sub(hoverBox.x).div(max(hoverBox.z.sub(hoverBox.x), 1e-4));
-    const strokes = stroke.mul(pressure).mul(step(laidTo, laidU)).min(1);
-    const share = inBox.mul(onSheet).mul(strokes.mul(0.82).add(min(laidU.mul(3), 1).mul(0.32)));
+    // (The hover: one straight felt-tip line under the word, ruled, in the blue (ours), laid left to right; square-ended,
+    // its pressure swelling a little along it.)
+    const laidTo = tu.x.sub(hoverLine.x).div(max(hoverLine.y.sub(hoverLine.x), 1e-4)), aa = fwidth(tu.y).max(1e-5);
+    const across = float(1).sub(smoothstep(float(HOVER_PEN.width / 2).sub(aa.mul(0.5)), float(HOVER_PEN.width / 2).add(aa.mul(0.5)), abs(tu.y.sub(hoverLine.z))));
+    const share = step(0, laidTo).mul(step(laidTo, laidU)).mul(across).mul(onSheet).mul(float(0.9).add(sin(tu.x.mul(61)).mul(0.06)));
     // (The title's 1985: its outline as far as traced, its fill as far as shown, each point by its order.)
     const yr = texture(yearTex, tu), code = textureLoad(yearTex, ivec2(clamp(tu.mul(vec2(yearSize.w, yearSize.h)), vec2(0, 0), vec2(yearSize.w - 1, yearSize.h - 1)))).a.mul(255).add(0.5).floor();
     const order = code.sub(1).div(254), isCoded = step(0.5, code).mul(yearOnU).mul(onSheet);
     const year = mix(float(1), yr.r, isCoded.mul(step(order, traceU))).mul(mix(float(1), yr.g, isCoded.mul(step(order, fillU))));
-    const through = mix(vec3(1, 1, 1), ink, onSheet).mul(film).mul(year).mul(mix(vec3(1, 1, 1), vec3(...GEL.ours), share));
+    const through = mix(vec3(1, 1, 1), ink, onSheet).mul(film).mul(year).mul(mix(vec3(1, 1, 1), vec3(...HOVER_PEN.rgb), share));
     const white = vec3(0.9, 0.905, 0.91);
     faceMat.colorNode = lit(white.mul(through), 0.06, 30, px, py);
   }
@@ -256,7 +253,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   };
   /** The state: the panel on, its slide and its words' boxes, the panel coming (pushed once the old is off), the
    * board's share in (0 to 1) and where it is going, the slide's push and where it is going, the hovered word, its
-   * hatching, the drag, the last frame's time. */
+   * underline laid, the drag, the last frame's time. */
   const st = {
     kind: null as string | null, slide: null as Slide | null, boxes: new Map<string, Box>(), input: null as BoardInput | null,
     next: null as { kind: string; slide: Slide | BoardPicture; input: BoardInput | null } | null, drive: null as { shown: number; push: number; turn: number } | null,
@@ -282,15 +279,25 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   const hover = (id: string | null) => {
     if (id === st.hovered) return;
     st.hovered = id; st.laid = 0;
-    const b = id ? boxOf(id) : null;
-    hoverBox.value.set(b ? b.u0 : -1, b ? b.v0 : -1, b ? b.u1 : -1, b ? b.v1 : -1);
+    const l = id ? lineOf(id) : null;
+    hoverLine.value.set(l ? l.u0 : -1, l ? l.u1 : -1, l ? l.v : -1);
     st.input?.hover?.(id);
   };
-  /** The hatched box of `id`: a word's written box, a scale's line and figure, a little round each. */
+  /** Where the hovered `id`'s underline lies: under a word's writing, under a scale's figure (u0 to u1 at v). */
+  const lineOf = (id: string): { u0: number; u1: number; v: number } | null => {
+    const s = st.slide?.items.find(it => (it.kind === 'word' || it.kind === 'scale') && it.id === id);
+    if (!s) return null;
+    if (s.kind === 'scale') { const u0 = s.u1 + FIGURE.gap; return { u0, u1: u0 + widthOf(s.figure, 'typed'), v: s.v + capOf('typed') / 2 + mmV(UNDER_MM.typed) }; }
+    const b = st.boxes.get(id);
+    return b && b.under !== undefined ? { u0: b.u0, u1: b.u1, v: b.under } : null;
+  };
+  /** The box of `id` the presses take: a word's written box and its underline, a scale's line and figure, a little
+   * round each. */
   const boxOf = (id: string): Box | null => {
     const s = st.slide?.items.find(it => (it.kind === 'word' || it.kind === 'scale') && it.id === id);
     if (!s) return null;
-    const b = s.kind === 'scale' ? { ...scaleBox(s), u1: s.u1 + FIGURE.gap + widthOf(s.figure, FIGURE.size) + 0.01 } : st.boxes.get(id);
+    const w = st.boxes.get(id);
+    const b = s.kind === 'scale' ? { ...scaleBox(s), u1: s.u1 + FIGURE.gap + widthOf(s.figure, 'typed') + 0.01 } : w && { ...w, v1: Math.max(w.v1, w.under ?? w.v1) };
     if (!b) return null;
     const pv = 0.012, pu = pv / ASPECT;
     return { u0: b.u0 - pu, v0: b.v0 - pv, u1: b.u1 + pu, v1: b.v1 + pv };
@@ -327,11 +334,11 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     }
     const p = paintBoardSlide(canvas, slide);
     st.slide = slide; st.boxes = p.boxes; tex.needsUpdate = true;
-    // (The hatched box follows a word that moved or was ringed, its hatching kept as laid: the graphics' live numbers
-    // redraw the slide four times a second, and a hatching laid afresh each time flickered.)
-    const b = st.hovered ? boxOf(st.hovered) : null;
-    if (st.hovered && !b) hover(null);
-    else if (b) hoverBox.value.set(b.u0, b.v0, b.u1, b.v1);
+    // (The underline follows a word that moved, kept as laid: the graphics' live numbers redraw the slide four times a
+    // second, and a line laid afresh each time flickered.)
+    const l = st.hovered ? lineOf(st.hovered) : null;
+    if (st.hovered && !l) hover(null);
+    else if (l) hoverLine.value.set(l.u0, l.u1, l.v);
   };
   const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
   const lens = { fov: 70, aspect: 1 }, fitBox: NdcBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
@@ -395,7 +402,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       const wantPush = st.next ? 0 : st.toPush && st.shown >= MOTION.pushAfter ? 1 : 0;
       if (st.drive) { /* (driven) */ } else if (wantPush > st.push) st.push = Math.min(1, st.push + pushStep);
       else if (wantPush < st.push) st.push = Math.max(0, st.push - pushStep * 1.4);
-      if (st.hovered && st.laid < 1) st.laid = Math.min(1, st.laid + dt / MOTION.hatchS);
+      if (st.hovered && st.laid < 1) st.laid = Math.min(1, st.laid + dt / MOTION.lineS);
       // (Its first frames, the battle's first (the HUD's prepaint, the clock held): the board drawn once off the screen's
       // right edge and the blank slide sent, so its pipelines and the slide's mips are built then, not at the first
       // Escape: that took a 110 ms frame.)

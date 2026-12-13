@@ -5,34 +5,93 @@
  * drawn word a press lands on, and a scale's tick dragged to its value. Painting is boardArt.ts's, the board's 3D and
  * its light whiteboard.ts's.
  *
- * The slide's frame: `u` across (0 left, 1 right), `v` down (0 top, 1 bottom), the board's melamine whole; a size is a
- * share of the slide's height (the slide is ASPECT wide for each unit high).
+ * The slide's frame: `u` across (0 left, 1 right), `v` down (0 top, 1 bottom), the picture laid inside the A4 sheet
+ * (A4); the sheets are laid out in the sheet's millimetres (the art director's mock-ups, 2026-12-13) and put in u v.
  *
- * - **A choice is a drawn word you click** (the owner's answer 1: "Click the drawn words"): again, map, go on, mute, the
- *   presets, the graphics' on/off settings and stats. A setting that is on is ringed.
+ * - **A choice is a drawn word you click** (the owner's answer 1: "Click the drawn words"): again, map, go on, mute's
+ *   off and on, the presets, the graphics' on/off settings and stats. A setting that is on is underlined (the owner,
+ *   2026-12-13: "Try underlining the selection instead" of the hand-drawn rings).
  * - **A value on a scale is a tick you drag** (his answer 2: "Drag a mark on a scale"): a ruled line, the tick on it,
  *   the figure beside it; the volume, the resolution, the fire lights and the trees.
  * - **The inks are the manual's:** black for text and rules, red for a loss, blue for ours.
- * - **One face for all the text:** `SLIDE_FACE`, a typewriter's, monospaced.
+ * - **Two hands, two sizes, no third:** `HANDS`, lettered and typed.
  *
  * @module
  */
 import { SETTINGS, type Setting } from '../../render/core/graphicsSettings';
 import type { Rung } from '../../render/core/quality';
 
-/** The slides' one face (the owner, 2026-12-12: every slide's text in a worn typewriter face, capitals, a slashed zero,
- * ↑ and → arrows; his sample in the lead's notes, whiteboard/owner-menu-font.png; his pick: Special Elite,
- * Astigmatic, Apache 2.0, src/ui/fonts/special-elite.woff, loaded by boardArt.ts slideFaceIn). One setting: its CSS
- * family, its weight, its advance (a character's width, a share of its size: monospaced, which the layout is sized
- * for), and whether the painter slashes its zeros (the sample's; Special Elite's own zero is plain). */
-export const SLIDE_FACE = { family: '"Special Elite", "Courier New", monospace', weight: 'normal', advance: 0.6, slashedZero: true } as const;
+/** The two hands a sheet is written in, and no third (the owner, 2026-12-13: "Throughout all the menus, briefing,
+ * debriefings, upgrade screens that happen on the projection on the wall, I want Only two font sizes"; his pick "Leroy
+ * plus typed", as a 1985 sheet was made: titles lettered on a Leroy template, the rest typed):
+ *
+ * - **lettered:** Leroy Lettering (Routed Gothic, Darren Embry, OFL 1.1, subset and renamed: src/ui/fonts/
+ *   leroy-lettering.woff), capitals only, 8.9 mm capitals on the A4 sheet (a Leroy 350 template), letters spaced wide
+ *   and a clear word space. One title a sheet, the mission's or chapter's name, the result's line, the choices pressed
+ *   (MAP, AGAIN, GO ON, NEXT, the chapters on the map menu).
+ * - **typed:** Special Elite (Astigmatic, Apache 2.0, src/ui/fonts/special-elite.woff; the owner's typewriter face of
+ *   2026-12-12, with its slashed zero), 4.2 mm capitals, set on a fixed pitch (a large typewriter element). Everything
+ *   else: the head line, labels, values, a scale's figures, the graphics' settings.
+ *
+ * Nothing is shrunk to fit: a line that would not fit is laid out again. Each hand: its CSS family, its capitals' height
+ * (mm on the sheet) and their share of the face's size; typed: its pitch (mm a character) and its slashed zero;
+ * lettered: each character's advance (a share of the face's size, the face's own: the layout and the painting agree),
+ * the space between letters and between words (mm). */
+export const HANDS = {
+  lettered: { family: '"Leroy Lettering", sans-serif', capMm: 8.9, capOfSize: 736 / 1024, trackMm: 1.22, wordMm: 4.0 },
+  typed: { family: '"Special Elite", "Courier New", monospace', capMm: 4.2, capOfSize: 0.69, pitchMm: 4.4, slashedZero: true },
+} as const;
 
-/** A text's width on the slide (u) at `size` (a share of the slide's height) in the slides' face: its characters by
- * their advance. */
-export const widthOf = (text: string, size: number): number => ([...text].length * SLIDE_FACE.advance * size) / ASPECT;
+/** Which of the two hands a writing is in. */
+export type Hand = keyof typeof HANDS;
 
-/** A scale's figure: its size and its gap after the line's end (u). */
-export const FIGURE = { size: 0.042, gap: 0.03 } as const;
+/** The lettered face's advances (of 1024 a size), by character; any other its .notdef's. */
+const LETTERED_ADVANCE: Readonly<Record<string, number>> = Object.fromEntries(Object.entries({
+  ATVÄ: 688, BDE: 696, C: 684, F: 664, GKS023456789: 672, HUÜ: 712, I: 336, J: 544, LY: 656, M: 830, N: 720, OQÖ: 736, P: 680, R: 704, W: 872,
+  XZ: 632, '1': 352, ' !.:': 288, '&': 784, "'": 224, '()': 344, '+?': 640, ',;': 296, '-': 416, '/': 576,
+}).flatMap(([chars, adv]) => [...chars].map(ch => [ch, adv])));
+
+/** The A4 sheet on the screen's slide (the owner, 2026-12-13: "acetate sheets are A4 rectangles"), drawn by the
+ * board's shader (boardArt.ts SHEET): its half extents across and down as shares of the slide's half (|2u-1|, |2v-1|),
+ * A4 landscape (1.414 to 1 on the 4 by 3 slide) and as large as keeps its square corners inside the light's cut ones
+ * (whiteboard.ts LIGHT.cut: the pool is inside |2u-1| + |2v-1| < 1.86, its soft edge from 1.84; the corners at 1.76);
+ * and how much the slide's picture (what this module lays out, in its own u v) is drawn smaller about the middle, so
+ * it lies inside the sheet. */
+const A4_HALF_U = 1.76 / (1 + 4 / (3 * Math.SQRT2));
+export const A4 = { halfU: A4_HALF_U, halfV: (A4_HALF_U * 4) / (3 * Math.SQRT2), content: 0.92, wMm: 297, hMm: 210 } as const;
+
+/** One millimetre of the A4 sheet in the picture's u (across) and v (down). */
+const MM_U = A4.halfU / A4.content / A4.wMm, MM_V = A4.halfV / A4.content / A4.hMm;
+/** The picture's u and v of the sheet's point `x` mm from its left edge, `y` mm from its top. */
+export const uOfMm = (x: number): number => 0.5 + (x - A4.wMm / 2) * MM_U;
+export const vOfMm = (y: number): number => 0.5 + (y - A4.hMm / 2) * MM_V;
+/** `mm` millimetres of the sheet as a share of the picture's height (sizes are). */
+export const mmV = (mm: number): number => mm * MM_V;
+
+/** A hand's capitals' height, a share of the picture's height. */
+export const capOf = (hand: Hand): number => mmV(HANDS[hand].capMm);
+
+/** Each character's left edge in a writing `text` in `hand`, u from the writing's start, and the writing's width (u)
+ * after them: typed, the characters at the pitch; lettered, each one's advance and the space after it (a word's after a
+ * space), none after the last. */
+export function lettersAt(text: string, hand: Hand): { at: number[]; w: number } {
+  const chars = [...text.toUpperCase()], at: number[] = [];
+  if (hand === 'typed') { chars.forEach((_, k) => at.push(k * HANDS.typed.pitchMm * MM_U)); return { at, w: chars.length * HANDS.typed.pitchMm * MM_U }; }
+  const L = HANDS.lettered, size = L.capMm / L.capOfSize;
+  let mm = 0;
+  chars.forEach((ch, k) => { at.push(mm * MM_U); mm += ((LETTERED_ADVANCE[ch] ?? 374) / 1024) * size + (k === chars.length - 1 ? 0 : ch === ' ' ? L.wordMm : L.trackMm); });
+  return { at, w: mm * MM_U };
+}
+
+/** A writing's width (u) in `hand` (lettersAt). */
+export const widthOf = (text: string, hand: Hand): number => lettersAt(text, hand).w;
+
+/** Where a word's chosen line (its underline) lies under its baseline, mm: the typed's close under, the lettered's a
+ * little further. */
+export const UNDER_MM: Readonly<Record<Hand, number>> = { typed: 1.8, lettered: 3.0 };
+
+/** A scale's value figure: its gap after the line's end (u); typed. */
+export const FIGURE = { gap: 10 * MM_U } as const;
 
 /** The slide's width for each unit of its height (the board's face: 4 by 3). */
 export const ASPECT = 4 / 3;
@@ -40,12 +99,12 @@ export const ASPECT = 4 / 3;
 /** The felt tips' inks (the manual's): black for text and rules, red for a loss, blue for ours. */
 export type Ink = 'black' | 'red' | 'blue';
 
-/** Writing that is only read: its text, where it stands (`u` at `align`'s end, `v` its middle line), its size, ink;
- * `isFigure` for figures that change while the slide is up (laid from kept characters: boardArt.ts). */
-interface Text { kind: 'text'; text: string; u: number; v: number; size: number; ink: Ink; align: 'left' | 'center' | 'right'; isFigure?: boolean }
-/** A drawn word you click (`id` says what it does), as Text; `ring` when the setting it names is on. */
-interface Word { kind: 'word'; id: string; text: string; u: number; v: number; size: number; ink: Ink; align: 'left' | 'center' | 'right'; ring?: boolean }
-/** A scale: its ruled line from `u0` to `u1` at `v`, its range and step, the value it stands at, the figure written
+/** Writing that is only read: its text, where it stands (`u` at `align`'s end, `v` its capitals' middle line), its
+ * hand, ink; `isFigure` for figures that change while the slide is up (laid from kept characters: boardArt.ts). */
+interface Text { kind: 'text'; text: string; u: number; v: number; hand: Hand; ink: Ink; align: 'left' | 'center' | 'right'; isFigure?: boolean }
+/** A drawn word you click (`id` says what it does), as Text; `chosen` when the setting it names is on (underlined). */
+interface Word { kind: 'word'; id: string; text: string; u: number; v: number; hand: Hand; ink: Ink; align: 'left' | 'center' | 'right'; chosen?: boolean }
+/** A scale: its ruled line from `u0` to `u1` at `v`, its range and step, the value it stands at, the figure typed
  * beside it, its graduations (the values marked on the line). */
 interface Scale { kind: 'scale'; id: string; u0: number; u1: number; v: number; min: number; max: number; step: number; value: number; figure: string; marks: readonly number[] }
 /** A ruled line, from (u0, v0) to (u1, v1). */
@@ -57,8 +116,8 @@ interface Check { kind: 'tick' | 'cross'; u: number; v: number; size: number; in
 /** Anything on a slide. */
 export type Item = Text | Word | Scale | Rule | Star | Check;
 
-/** A box on the slide: its left, top, right and bottom (u, v). */
-export interface Box { u0: number; v0: number; u1: number; v1: number }
+/** A box on the slide: its left, top, right and bottom (u, v); a word's also where its chosen line lies (v). */
+export interface Box { u0: number; v0: number; u1: number; v1: number; under?: number }
 
 /** A laid-out slide: its items, and the ids a press can land on in the keys' order (the default last). */
 export interface Slide { items: readonly Item[]; controls: readonly string[] }
@@ -66,7 +125,31 @@ export interface Slide { items: readonly Item[]; controls: readonly string[] }
 /** How far round a word a press still lands on it (a share of the slide's height). */
 const REACH = 0.02;
 /** How far over and under its line a scale takes a press (a share of the slide's height). */
-const SCALE_REACH = 0.045;
+const SCALE_REACH = mmV(5.5);
+
+/** The sheets' margins and lines, mm on the A4 sheet (the art director's mock-ups, 2026-12-13): the left and right
+ * margins, the head line's baseline, the title's, and a typed line's step (double spacing). */
+const SHEET_MM = { left: 24, right: 273, head: 22, title: 44, line: 9 } as const;
+/** The head line's left words (every sheet's: the game's place). */
+const HEAD = 'POINT ALPHA';
+
+/** Writing `text` in `hand` with its baseline at (`x`, `y`) mm on the sheet (`align`'s end at x). */
+function writing(text: string, hand: Hand, x: number, y: number, o: Partial<Text> = {}): Text {
+  return { kind: 'text', text, u: uOfMm(x), v: vOfMm(y - HANDS[hand].capMm / 2), hand, ink: 'black', align: 'left', ...o };
+}
+/** A word `id` you press, as `writing`. */
+function word(id: string, text: string, hand: Hand, x: number, y: number, o: Partial<Word> = {}): Word {
+  return { kind: 'word', id, text, u: uOfMm(x), v: vOfMm(y - HANDS[hand].capMm / 2), hand, ink: 'black', align: 'left', ...o };
+}
+/** A straight rule across the sheet at `y` mm, from margin to margin (or `x0` to `x1`). */
+const ruleAt = (y: number, x0: number = SHEET_MM.left, x1: number = SHEET_MM.right): Rule => ({ kind: 'rule', u0: uOfMm(x0), v0: vOfMm(y), u1: uOfMm(x1), v1: vOfMm(y), ink: 'black' });
+/** The head line: the game's place at the left, `right` typed at the right margin. */
+const headOf = (right: string): Text[] => [writing(HEAD, 'typed', SHEET_MM.left, SHEET_MM.head), writing(right, 'typed', SHEET_MM.right, SHEET_MM.head, { align: 'right' })];
+/** A typed line of `cols` characters: `label`, a leader of dots, `figure` at its right end (a space either side). */
+const leader = (label: string, figure: string, cols: number): string => {
+  const room = cols - label.length - figure.length;
+  return room >= 4 ? `${label} ${'.'.repeat(room - 2)} ${figure}` : `${label}${' '.repeat(Math.max(1, room))}${figure}`;
+};
 
 /** The value a scale's tick takes at slide point `u`: its share of the line, held to the line's ends, of the scale's
  * range, to its step. */
@@ -129,31 +212,32 @@ export function revealAt(t: number, rows: number, pay: number): Reveal {
 /** The reveal's beats, s: the first row after the slide is on, a row each, the pay's count; the whole. */
 export const RESULT_REVEAL = { firstS: 0.15, rowS: 0.3, payS: 0.45, totalS: 1.5 } as const;
 
-/** The result's slide: the mission's line and its time, WON in blue or LOST in red, each star with its label, its
- * figure against its need and a tick or a cross (filled once earned), the pay and the funds; again, next (when there is
- * a next mission) and map, the words to click. `reveal`: how much is drawn in yet (all, when not given). */
+/** The result's slide (the art director's mock-up 2-result.png): the head typed (the chapter and the mission's number,
+ * the time); the mission's name lettered, under it WON in blue or LOST in red; each star typed on a line, its label,
+ * a leader and its figure against its need, the star before it (filled once earned) and a tick or a cross after; the
+ * pay and the funds typed; map, again and next (when there is a next mission) lettered, the words to click.
+ * `reveal`: how much is drawn in yet (all, when not given). */
 export function resultSlide(m: ResultSlideModel, reveal: Reveal = { rows: 3, pay: m.pay }): Slide {
-  const items: Item[] = [];
-  const head = [m.chapter.toUpperCase(), `${m.n}`, m.name === `${m.n}` ? '' : m.name.toUpperCase()].filter(Boolean).join('  ');
-  items.push({ kind: 'text', text: head, u: 0.07, v: 0.1, size: 0.058, ink: 'black', align: 'left' });
-  items.push({ kind: 'text', text: m.time, u: 0.93, v: 0.1, size: 0.058, ink: 'black', align: 'right' });
-  items.push({ kind: 'rule', u0: 0.06, v0: 0.165, u1: 0.94, v1: 0.165, ink: 'black' });
-  items.push({ kind: 'text', text: m.won ? 'WON' : 'LOST', u: 0.5, v: 0.29, size: 0.15, ink: m.won ? 'blue' : 'red', align: 'center' });
+  const M = SHEET_MM, items: Item[] = [], cols = 38, rowX = M.left + 10, cap = HANDS.typed.capMm;
+  items.push(writing(`${HEAD} - ${m.chapter.toUpperCase()} ${m.n}`, 'typed', M.left, M.head), writing(m.time, 'typed', M.right, M.head, { align: 'right' }));
+  const name = m.name.toUpperCase();
+  items.push(writing(name && name !== `${m.n}` ? name : `MISSION ${m.n}`, 'lettered', M.left, M.title));
+  items.push(writing(m.won ? 'WON' : 'LOST', 'lettered', M.left, 66, { ink: m.won ? 'blue' : 'red' }));
+  items.push(ruleAt(80));
   m.stars.slice(0, Math.min(3, reveal.rows)).forEach((s, k) => {
-    const v = 0.46 + k * 0.1, isMet = s.state === 'met';
-    items.push({ kind: 'star', u: 0.1, v, size: 0.07, isFilled: s.earned, ink: 'black' });
-    if (s.label) items.push({ kind: 'text', text: s.label, u: 0.16, v, size: 0.05, ink: 'black', align: 'left' });
-    const fig = s.now ? `${s.now} / ${s.target}` : s.target;
-    if (fig) items.push({ kind: 'text', text: fig, u: 0.83, v, size: 0.045, ink: 'black', align: 'right' });
+    const y = 96 + k * M.line, mid = vOfMm(y - cap / 2), isMet = s.state === 'met';
+    items.push({ kind: 'star', u: uOfMm(M.left + 3), v: mid, size: mmV(6.5), isFilled: s.earned, ink: 'black' });
+    items.push(writing(leader(s.label.toUpperCase(), (s.now ? `${s.now} / ${s.target}` : s.target).toUpperCase(), cols), 'typed', rowX, y));
     // (As the old result: a win ticks or crosses each; a loss crosses the win only, the others left unmarked.)
-    if (m.won && isMet) items.push({ kind: 'tick', u: 0.9, v, size: 0.06, ink: 'blue' });
-    else if ((m.won && s.state === 'failed') || (!m.won && k === 0)) items.push({ kind: 'cross', u: 0.9, v, size: 0.055, ink: 'red' });
+    const at = { u: uOfMm(rowX + cols * HANDS.typed.pitchMm + 7), v: mid, size: mmV(5.5) };
+    if (m.won && isMet) items.push({ kind: 'tick', ...at, ink: 'blue' });
+    else if ((m.won && s.state === 'failed') || (!m.won && k === 0)) items.push({ kind: 'cross', ...at, size: mmV(5), ink: 'red' });
   });
-  items.push({ kind: 'rule', u0: 0.06, v0: 0.76, u1: 0.94, v1: 0.76, ink: 'black' });
-  items.push({ kind: 'text', text: `PAY  +${reveal.pay}`, u: 0.07, v: 0.82, size: 0.05, ink: 'black', align: 'left', isFigure: true });
-  items.push({ kind: 'text', text: `FUNDS  ${m.currency - m.pay + reveal.pay}`, u: 0.93, v: 0.82, size: 0.05, ink: 'black', align: 'right', isFigure: true });
-  const words: [string, string][] = [['again', 'AGAIN'], ...(m.hasNext ? [['next', 'NEXT'] as [string, string]] : []), ['map', 'MAP']];
-  words.forEach(([id, text], k) => items.push({ kind: 'word', id, text, u: words.length === 3 ? 0.2 + k * 0.3 : 0.3 + k * 0.4, v: 0.92, size: 0.075, ink: 'black', align: 'center' }));
+  items.push(writing(leader('PAY', `+${reveal.pay}`, cols), 'typed', rowX, 128, { isFigure: true }));
+  items.push(writing(leader('FUNDS', `${m.currency - m.pay + reveal.pay}`, cols), 'typed', rowX, 128 + M.line, { isFigure: true }));
+  items.push(ruleAt(148));
+  const words: [string, string][] = [['map', 'MAP'], ['again', 'AGAIN'], ...(m.hasNext ? [['next', 'NEXT'] as [string, string]] : [])];
+  words.forEach(([id, text], k) => items.push(word(id, text, 'lettered', M.left + k * 85, 174)));
   // (The control a player most likely wants last, the keys' default: the next mission, the map after the last one,
   // again after a loss.)
   const main = m.hasNext ? 'next' : m.won ? 'map' : 'again';
@@ -163,17 +247,21 @@ export function resultSlide(m: ResultSlideModel, reveal: Reveal = { rows: 3, pay
 /** The volume's steps (the pause panel's lever: 0 to 10). */
 export const VOLUME_STEPS = 10;
 
-/** The pause's slide: the volume's scale (its figure the step) and mute (ringed when muted); map, again and go on. */
+/** The pause's slide (the art director's mock-up 1-pause.png): the head typed, PAUSE lettered; the volume's scale
+ * typed round (its label, 0 5 10 under it, the step after it); mute's OFF and ON typed, the one set underlined; map,
+ * again and go on lettered. */
 export function pauseSlide(p: { volumeStep: number; isMuted: boolean }): Slide {
-  const items: Item[] = [];
-  items.push({ kind: 'text', text: 'VOLUME', u: 0.1, v: 0.3, size: 0.065, ink: 'black', align: 'left' });
-  items.push({ kind: 'scale', id: 'volume', u0: 0.12, u1: 0.62, v: 0.42, min: 0, max: VOLUME_STEPS, step: 1, value: p.volumeStep, figure: `${p.volumeStep}`, marks: Array.from({ length: VOLUME_STEPS + 1 }, (_, k) => k) });
-  items.push({ kind: 'word', id: 'mute', text: 'MUTE', u: 0.84, v: 0.42, size: 0.075, ink: 'black', align: 'center', ring: p.isMuted });
-  items.push({ kind: 'rule', u0: 0.06, v0: 0.58, u1: 0.94, v1: 0.58, ink: 'black' });
-  items.push({ kind: 'word', id: 'map', text: 'MAP', u: 0.18, v: 0.76, size: 0.085, ink: 'black', align: 'center' });
-  items.push({ kind: 'word', id: 'again', text: 'AGAIN', u: 0.45, v: 0.76, size: 0.085, ink: 'black', align: 'center' });
-  items.push({ kind: 'word', id: 'resume', text: 'GO ON', u: 0.77, v: 0.76, size: 0.1, ink: 'black', align: 'center' });
-  return { items, controls: ['volume', 'mute', 'map', 'again', 'resume'] };
+  const M = SHEET_MM, items: Item[] = [], x0 = M.left + 46, x1 = x0 + 150, pitch = HANDS.typed.pitchMm;
+  items.push(...headOf('SHEET P'), writing('PAUSE', 'lettered', M.left, M.title));
+  items.push(writing('VOLUME', 'typed', M.left, 72));
+  const scale: Scale = { kind: 'scale', id: 'volume', u0: uOfMm(x0), u1: uOfMm(x1), v: vOfMm(70), min: 0, max: VOLUME_STEPS, step: 1, value: p.volumeStep, figure: `${p.volumeStep}`, marks: Array.from({ length: VOLUME_STEPS + 1 }, (_, k) => k) };
+  items.push(scale);
+  for (const k of [0, 5, 10]) items.push(writing(`${k}`, 'typed', x0 + ((x1 - x0) * k) / VOLUME_STEPS, 79, { align: 'center' }));
+  items.push(writing('MUTE', 'typed', M.left, 96));
+  items.push(word('mute-off', 'OFF', 'typed', x0, 96, { chosen: !p.isMuted }), word('mute-on', 'ON', 'typed', x0 + 9 * pitch, 96, { chosen: p.isMuted }));
+  items.push(ruleAt(114));
+  items.push(word('map', 'MAP', 'lettered', M.left, 142), word('again', 'AGAIN', 'lettered', M.left + 85, 142), word('resume', 'GO ON', 'lettered', M.left + 170, 142));
+  return { items, controls: ['volume', 'mute-off', 'mute-on', 'map', 'again', 'resume'] };
 }
 
 /** The presets' words: their rung and label (the graphics panel's: 0 the full look … 5, L70, L100). */
@@ -187,42 +275,47 @@ const figureOf = (s: Extract<Setting, { kind: 'lever' }>, v: number): string => 
 interface GraphicsSlideModel { rung: Rung; preset: number; stats: boolean; live: { gpuMs: number | null; cpuMs: number; w: number; h: number } }
 
 /** The columns of the graphics' slide: the picture, light and shadow, the world (src/render/core/graphicsSettings.ts
- * groups), each its left edge (u). */
-const COLUMNS = [['picture', 0.06], ['light', 0.375], ['world', 0.69]] as const;
+ * groups), each its left edge (mm on the sheet). */
+const COLUMNS = [['picture', 24], ['light', 109], ['world', 194]] as const;
 
-/** The graphics' slide: the presets (the one matching ringed) and stats along the top with the live numbers; under them
- * three columns, each its scale and its settings, ringed when on. */
+/** The graphics' slide: the head typed, GRAPHICS lettered with the live numbers typed beside it; the presets and stats
+ * typed on a line (the one matching underlined); under them three columns, each its scale and its settings typed, the
+ * ones on underlined. */
 export function graphicsSlide(g: GraphicsSlideModel): Slide {
-  const items: Item[] = [], controls: string[] = [];
-  PRESETS.forEach((p, j) => {
-    items.push({ kind: 'word', id: `preset${p.k}`, text: p.label, u: j < 6 ? 0.06 + j * 0.04 : j === 6 ? 0.325 : 0.425, v: 0.1, size: 0.052, ink: 'black', align: 'center', ring: p.k === g.preset });
+  const M = SHEET_MM, items: Item[] = [], controls: string[] = [], pitch = HANDS.typed.pitchMm;
+  items.push(...headOf('SHEET G'), writing('GRAPHICS', 'lettered', M.left, M.title));
+  // (The live numbers, typed at the right of the title's line: the times, then the picture's size.)
+  const live = [...(g.live.gpuMs === null ? [] : [`GPU ${g.live.gpuMs.toFixed(1)}`]), `MS ${g.live.cpuMs.toFixed(1)}`].join('  ');
+  items.push(writing(`${live}  ${g.live.w}×${g.live.h}`, 'typed', M.right, M.title, { align: 'right', isFigure: true }));
+  const presetY = 62;
+  items.push(writing('PRESET', 'typed', M.left, presetY));
+  let x = M.left + 9 * pitch;
+  for (const p of PRESETS) {
+    items.push(word(`preset${p.k}`, p.label, 'typed', x, presetY, { chosen: p.k === g.preset }));
     controls.push(`preset${p.k}`);
-  });
-  items.push({ kind: 'word', id: 'stats', text: 'STATS', u: 0.555, v: 0.1, size: 0.052, ink: 'black', align: 'center', ring: g.stats });
+    x += (p.label.length + 2) * pitch;
+  }
+  items.push(word('stats', 'STATS', 'typed', M.right, presetY, { align: 'right', chosen: g.stats }));
   controls.push('stats');
-  // (The live numbers on two lines at the right: the times, then the picture's size.)
-  items.push({ kind: 'text', text: [...(g.live.gpuMs === null ? [] : [`GPU ${g.live.gpuMs.toFixed(1)}`]), `MS ${g.live.cpuMs.toFixed(1)}`].join('  '), u: 0.905, v: 0.09, size: 0.034, ink: 'black', align: 'right', isFigure: true });
-  items.push({ kind: 'text', text: `${g.live.w}×${g.live.h}`, u: 0.905, v: 0.135, size: 0.034, ink: 'black', align: 'right' });
-  items.push({ kind: 'rule', u0: 0.05, v0: 0.165, u1: 0.95, v1: 0.165, ink: 'black' });
-  for (const [group, u] of COLUMNS) {
-    let v = 0.225;
+  items.push(ruleAt(70));
+  for (const [group, cx] of COLUMNS) {
+    let y = 84;
     for (const s of SETTINGS) {
       if (s.group !== group || s.kind !== 'lever') continue;
       const value = g.rung[s.key], n = Math.round((s.max - s.min) / s.step), marks = n <= 10 ? Array.from({ length: n + 1 }, (_, k) => s.min + k * s.step) : [s.min, (s.min + s.max) / 2, s.max];
-      items.push({ kind: 'text', text: s.label, u: u + 0.005, v, size: 0.045, ink: 'black', align: 'left' });
-      items.push({ kind: 'scale', id: s.key, u0: u + 0.01, u1: u + 0.15, v: v + 0.075, min: s.min, max: s.max, step: s.step, value, figure: figureOf(s, value), marks });
+      items.push(writing(s.label, 'typed', cx, y));
+      items.push({ kind: 'scale', id: s.key, u0: uOfMm(cx + 1), u1: uOfMm(cx + 49), v: vOfMm(y + 12), min: s.min, max: s.max, step: s.step, value, figure: figureOf(s, value), marks });
       controls.push(s.key);
-      v += 0.16;
+      y += 23;
     }
     for (const s of SETTINGS) {
       if (s.group !== group || s.kind !== 'cap') continue;
-      items.push({ kind: 'word', id: s.key, text: s.label, u: u + 0.005, v, size: 0.045, ink: 'black', align: 'left', ring: !!g.rung[s.key] });
+      items.push(word(s.key, s.label, 'typed', cx, y, { chosen: !!g.rung[s.key] }));
       controls.push(s.key);
-      v += 0.068;
+      y += M.line;
     }
   }
-  items.push({ kind: 'rule', u0: 0.36, v0: 0.21, u1: 0.36, v1: 0.93, ink: 'black' });
-  items.push({ kind: 'rule', u0: 0.675, v0: 0.21, u1: 0.675, v1: 0.93, ink: 'black' });
+  for (const x of [105, 190]) items.push({ kind: 'rule', u0: uOfMm(x), v0: vOfMm(76), u1: uOfMm(x), v1: vOfMm(190), ink: 'black' });
   return { items, controls };
 }
 
@@ -233,21 +326,31 @@ interface MapLine { id: string; name: string; year: number | null; isOpen: boole
 /** A chapter's word's id on the map menu. */
 export const mapWordOf = (id: string): string => `map:${id}`;
 
-/** The map menu's slide (the owner, 2026-12-12: "Map choice will be controlled from a menu on the wall"): each chapter
- * in order of play a typed word to click, its year beside it; the map in the case (or the one `chosen`, loading)
- * ringed; a chapter not yet open typed but struck through, taking no press. The one in the case last in the keys'
- * order (its word closes the menu). */
+/** The map menu's slide (the owner, 2026-12-12: "Map choice will be controlled from a menu on the wall"): the head
+ * typed; each chapter in order of play a lettered word to click, its year typed beside it; the map in the case (or the
+ * one `chosen`, loading) underlined; a chapter not yet open lettered but struck through, taking no press. The one in
+ * the case last in the keys' order (its word closes the menu). */
 export function mapsSlide(lines: readonly MapLine[], chosen: string | null = null): Slide {
-  const items: Item[] = [], controls: string[] = [], step = Math.min(0.14, 0.7 / Math.max(1, lines.length)), first = 0.5 - ((lines.length - 1) * step) / 2;
+  const M = SHEET_MM, items: Item[] = [...headOf('SHEET M')], controls: string[] = [];
+  const step = Math.min(26, 130 / Math.max(1, lines.length)), first = 118 - ((lines.length - 1) * step) / 2, x = M.left + 30;
   lines.forEach((l, k) => {
-    const v = first + k * step, size = 0.085, ring = chosen ? l.id === chosen : l.isHere;
-    if (l.isOpen) { items.push({ kind: 'word', id: mapWordOf(l.id), text: l.name.toUpperCase(), u: 0.22, v, size, ink: 'black', align: 'left', ring }); controls.push(mapWordOf(l.id)); }
+    const y = first + k * step, isChosen = chosen ? l.id === chosen : l.isHere, name = l.name.toUpperCase();
+    if (l.isOpen) { items.push(word(mapWordOf(l.id), name, 'lettered', x, y, { chosen: isChosen })); controls.push(mapWordOf(l.id)); }
     else {
-      items.push({ kind: 'text', text: l.name.toUpperCase(), u: 0.22, v, size, ink: 'black', align: 'left' });
-      items.push({ kind: 'rule', u0: 0.2, v0: v + 0.012, u1: 0.24 + widthOf(l.name, size), v1: v - 0.008, ink: 'black' });
+      const mid = y - HANDS.lettered.capMm / 2, w = widthOf(name, 'lettered') / MM_U;
+      items.push(writing(name, 'lettered', x, y));
+      items.push({ kind: 'rule', u0: uOfMm(x - 2), v0: vOfMm(mid + 1.5), u1: uOfMm(x + w + 2), v1: vOfMm(mid - 1.5), ink: 'black' });
     }
-    if (l.year !== null) items.push({ kind: 'text', text: `${l.year}`, u: 0.8, v, size: 0.07, ink: 'black', align: 'right' });
+    if (l.year !== null) items.push(writing(`${l.year}`, 'typed', M.right - 30, y, { align: 'right' }));
   });
   const here = lines.find(l => l.isHere && l.isOpen);
   return { items, controls: here ? [...controls.filter(c => c !== mapWordOf(here.id)), mapWordOf(here.id)] : controls };
+}
+
+/** The opening's title sheet (the owner, 2026-12-12: "Open on the wall"): the game's title lettered, and where its
+ * year is lettered under it (painted by the opening, src/ui/table/wallSlides.ts: the pen letters it as the loading
+ * goes); both in the middle of the sheet. */
+export function titleSlide(title: string): { slide: Slide; year: Text } {
+  const mid = A4.wMm / 2;
+  return { slide: { items: [writing(title, 'lettered', mid, 100, { align: 'center' })], controls: [] }, year: writing('1985', 'lettered', mid, 124, { align: 'center' }) };
 }
