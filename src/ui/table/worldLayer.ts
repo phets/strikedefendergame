@@ -294,6 +294,9 @@ export function createWorldLayer(deps: WorldDeps) {
     hide,
     /** Near the dive's end: the woods' last choice due. */
     woodsDue() { if (woodsFinal === 'no') woodsFinal = 'due'; },
+    /** The dive begun: the later warm-up behind the table (TableWorld.warmLater) stopped, so no slice of it lands in the
+     * dive's frames (left running, one held a dive's frame 70 ms; stopped, the battle's own warm-up does the rest). */
+    diving() { laterStop?.abort(); },
     fade, ask, follow, render,
   };
 }

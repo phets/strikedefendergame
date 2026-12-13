@@ -235,7 +235,8 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
      * staged warm-up left out. Null where they never load. */
     async warmParts() {
       await stagedLoaded;
-      if (!staged || !bakes || OFF.has('warm')) return null;
+      // (Once: none once built, here or by the battle's own.)
+      if (!staged || !bakes || !stagedWarm || OFF.has('warm')) return null;
       const parts = new THREE.Group(), all = ARCHETYPES.length * 16;
       parts.name = 'staged warm-up behind the table';
       parts.position.y = -WARM.under;
