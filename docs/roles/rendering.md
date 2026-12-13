@@ -26,7 +26,17 @@ This game is WebGPU (HOUSE-RULES 0).
   `blastGround.ts`. Three baked flipbook sheets (`assets/fx/*.png`, baked by `tools/fxBench.mjs bake`) are packed
   to `packed/fx/*.ktx2` (UASTC: their four channels are data) and loaded before the warm-up. A KTX2 isn't flipped on
   upload, so `frame()` reads `tex.flipY`. A layer that sends light to the glare sets `glowOf` (a WeakMap, not
-  `userData`, which three would JSON-copy). The bench (`?fxbench=1`, `src/render/units/fxlab/bench.ts`) is dev only.
+  `userData`, which three would JSON-copy). The bench (`?fxbench=1`, `src/dev/fxlab/bench.ts`) is dev only;
+  `&fxkind=bomb|light|gun|heavy` (FX_KIND for `tools/fxBench.mjs`) plays the PIG's stick, a 105 mm salvo, the HOG's
+  burst or one 203 mm shell.
+- **The explosions' look** (the owner, 2026-12-13, with six photos of real bomb impacts: "too many particles ... too
+  much like fireworks"): a short, compact fireball low on the ground that dies within two seconds, dense dark smoke
+  rolling up out of it that soon dominates, a tan dust skirt along the ground, a few dark chunks and a pale puff where
+  each lands. No sparks, glittering streaks, embers, ground fires or radial bursts; a gun burst is dust and a flash.
+  The fire's colour stops at a deep yellow-orange, never white (`FIRE_HOT`, `FIRE_MOST` in `blastLayers.ts`: the art
+  director, 2026-12-13, after a bomb's fireball washed the close frames out; then a lobed orange, its crevices darker, after a
+  capped ramp drew a smooth peach blob), dark billows drawn over it. 58 particles a
+  blast (408 before). The strips: `docs/shots/real-explosions/`.
 - **Glare** (`src/render/look/glare.ts`): the scene pass writes a third attachment, `glow` (only the effects' light;
   every other material writes 0 that covers by its alpha), bloomed by three's BloomNode and added before the grade.
   AgX greys bright orange to peach whatever the input (no linear colour comes out saturated orange through it), so
