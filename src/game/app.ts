@@ -12,7 +12,8 @@ import { newClock } from '../rules/clock';
 import { positionsOf } from '../rules/spec';
 import type { AssetSpec } from '../rules/spec';
 import { mountBalancePanel } from '../ui/balancePanel';
-import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
+import { BALANCE, freshBalance, freshTable, SHIPPED } from './pageBalance';
+import { laidAhead } from './layAhead';
 import { createColumnMarker } from '../ui/columnMarks';
 import { createThreatSign } from '../ui/threatSign';
 import { loadFaces, loadPictures, sharedAtlas } from '../render/marks/faces';
@@ -84,7 +85,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   const gpu = await pageGpu({ timestamps: import.meta.env.DEV && pageFlags().gpuTime }), kit: BattleKit = { gpu, makeView, limits, viewDrawsAir, audio };
   // From the sand table, every battle on this page: BALANCE fresh, the mission laid over it, the battle run from the
   // dive's hand-over (src/game/stage.ts).
-  const play = beginPlay(BALANCE, { gpu, sound: audio, ...(prepareWorld ? { prepareWorld } : {}), run: (lay, from, world) => { freshBalance(isLookMode); return runBattle(kit, lay(), from, world.view); } });
+  const play = beginPlay(BALANCE, { gpu, sound: audio, fresh: () => freshTable(isLookMode), ...(prepareWorld ? { prepareWorld } : {}), run: (lay, from, world) => { freshBalance(isLookMode); return runBattle(kit, lay(), from, world.view); } });
   if (!play) return;
   await runBattle(kit, play);
 }
@@ -106,7 +107,8 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   const onPatch = play.place && kit.limits.box ? await limitsForPlace(kit.limits, play.place) : kit.limits;
   const limits = play.mission ? takingIn(onPatch, comingInAt(play.mission)) : onPatch;
   // The battle laid over the mission's area (src/game/battleSetup.ts): its routes, spots and buildings.
-  const battle = layBattle(BALANCE, area, play);
+  // (Its laying done ahead in a worker since the mission was picked, where it was: src/game/layAhead.ts.)
+  const battle = layBattle(BALANCE, area, play, laidAhead(BALANCE, area, play.place));
   /** What the page works out from the battle for the picture, the orders and the hook (src/game/battleMemos.ts). */
   const memos = createBattleMemos(battle, BALANCE, area);
   // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).

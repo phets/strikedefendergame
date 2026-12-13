@@ -15,6 +15,8 @@ import type { Rung } from '../render/core/quality';
 import { chapterModel, showScreen } from './outerModel';
 import type { InPage, Onward, Play } from './outerLoop';
 import { chapterOf, isSamePlace, placeOf, positionsOn } from './places';
+import { layAhead } from './layAhead';
+import { missionTable } from './missionTable';
 import { loadArea } from './loadArea';
 import { prepareGraph } from './roadGraphs';
 import { loadProgress, saveProgress, type Store } from './save';
@@ -69,6 +71,12 @@ export function createTableControls(cp: ChapterPage) {
     saveProgress(store, state.progress);
     return chapterModel(state.progress, OUTER, CHAPTERS, MISSIONS, k, TREES);
   };
+  /** Mission `id`'s battle laid ahead of its start, off the page's thread (src/game/layAhead.ts), at the progress as it
+   * is now: after the frame, so the pick's own frame does not carry the table's making. */
+  const ahead = (id: string) => {
+    const fresh = page?.fresh;
+    if (fresh) setTimeout(() => { const t = fresh(); if (missionTable(t, state.progress, id)) layAhead(t, placeOf(id)); }, 0);
+  };
   // The world of the place last picked, kept while its place stays picked; another place's pick lets it go first (one
   // world alive besides the table: the laptop's memory).
   const worldFor = (id: string): World => {
@@ -92,6 +100,7 @@ export function createTableControls(cp: ChapterPage) {
     state.progress = loadProgress(store, OUTER.roster.start);
     showScreen({ is: 'chapter' });
     // (After the rebuild behind the result, if it is still running: opened half built, the table has no flags yet.)
+    ahead(next ?? id);
     const opening = { from: end.camera, models: models(), focus: (chapterOf(next ?? id) ?? c).id, ...(next ? { next } : {}) }, wait = state.preparing;
     state.preparing = null;
     void (wait ?? Promise.resolve()).catch(() => {}).then(() => state.screen!.open(opening));
@@ -111,7 +120,7 @@ export function createTableControls(cp: ChapterPage) {
     state.screen!.dispose();
   };
   const controls = page ? {
-    pick: (id: string) => void worldFor(id),
+    pick: (id: string) => { worldFor(id); ahead(id); },
     isReady: (id: string) => worldFor(id).isReady(),
     world: (id: string) => (worldFor(id) as unknown as { view?: Promise<{ table?: unknown }> }).view?.then(v => v.table ?? null) ?? null,
     whenReady: (id: string) => worldFor(id).ready,
