@@ -125,6 +125,11 @@ export function openingAt(i: OpeningInput): OpeningState {
   };
 }
 
+/** The slide on the wall's screen at time `t` of the opening's clock, state `s`: the logo's until it is pulled out,
+ * the title's from then (or from a skip to the title frame). From the time alone, either way: the opening's later beats
+ * are drawn once behind the olive screen before its clock starts at 0. */
+export const wallSlideOf = (t: number, s: OpeningState): 'logo' | 'title' => (t >= BEATS.logoOut[1] || s.isTitle || s.year > 0 ? 'title' : 'logo');
+
 /** The opening's end state: everything as the chooser has it. */
 export const OPENED: OpeningState = { ...openingAt({ t: 100, share: 1, doneAt: 0, skippedAt: null }), isTitle: false };
 

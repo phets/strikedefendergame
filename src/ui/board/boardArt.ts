@@ -29,9 +29,12 @@ export const SLIDE_SIZE = { w: SLIDE_W, h: SLIDE_H } as const;
  * the white board once the picture's tone map had it. */
 const PEN: Readonly<Record<Ink, readonly [number, number, number]>> = { black: [3, 3, 4], red: [44, 2, 1], blue: [Math.round(GEL.ours[0] * 60), Math.round(GEL.ours[1] * 60), Math.round(GEL.ours[2] * 105)] };
 
-/** The sheet's body's light let through, its cut edge's dark line and the bent light's bright one beside it (of 255),
- * and its edge's inset from the board's (u, v): inside the projector's pool, its corners lost in the pool's cut ones. */
-const SHEET = { body: 238, dark: 120, bright: 255, insetU: 0.03, insetV: 0.045 } as const;
+/** The sheet's body's light let through (clear film, the owner, 2026-12-13: "visible by a thin edge and a VERY VERY
+ * VERY SLIGHT darkening": neutral, about 0.985 of the light), its cut edge's dark line and the bent light's bright one beside it (of 255), its edge's inset from the board's
+ * (u, v), and its corners cut inside the projector pool's (whiteboard.ts LIGHT.cut: the pool is inside |2u-1| + |2v-1|
+ * < 2 - 0.14 and a hair less for its soft edge; the sheet's corners within `corner` of that sum, so no part of the
+ * sheet lies outside the light). */
+const SHEET = { body: 251, dark: 120, bright: 255, insetU: 0.03, insetV: 0.045, corner: 1.76 } as const;
 
 /** A mark painted: its picture (the felt laid, held in white: multiplied on) and where its origin lies in it, px. */
 interface Painted { c: HTMLCanvasElement; ox: number; oy: number }
@@ -204,9 +207,13 @@ export function newBoardSlide(): HTMLCanvasElement {
 /** The sheet's body and cut edge on `g` (`seed`: its fingerprint's place). */
 function sheetOn(g: CanvasRenderingContext2D, seed: number): void {
   const x = SLIDE_W * SHEET.insetU, y = SLIDE_H * SHEET.insetV, w = SLIDE_W - 2 * x, h = SLIDE_H - 2 * y, rnd = seeded(seed);
-  g.fillStyle = `rgb(${SHEET.body},${SHEET.body},${SHEET.body})`; g.fillRect(x, y, w, h);
-  g.lineWidth = 2.5; g.strokeStyle = `rgb(${SHEET.bright},${SHEET.bright},${SHEET.bright})`; g.strokeRect(x - 2.5, y - 2.5, w + 5, h + 5);
-  g.lineWidth = 3; g.strokeStyle = `rgb(${SHEET.dark},${SHEET.dark},${SHEET.dark})`; g.strokeRect(x, y, w, h);
+  // (Its outline: the rectangle, each corner cut where |2u-1| + |2v-1| = SHEET.corner.)
+  const a = 1 - 2 * SHEET.insetU, b = 1 - 2 * SHEET.insetV, cu = (SHEET.corner - b) / 2, cv = (SHEET.corner - a) / 2;
+  const pts: [number, number][] = [[0.5 - cu, SHEET.insetV], [0.5 + cu, SHEET.insetV], [1 - SHEET.insetU, 0.5 - cv], [1 - SHEET.insetU, 0.5 + cv], [0.5 + cu, 1 - SHEET.insetV], [0.5 - cu, 1 - SHEET.insetV], [SHEET.insetU, 0.5 + cv], [SHEET.insetU, 0.5 - cv]];
+  const outline = () => { g.beginPath(); pts.forEach(([u, v], k) => (k ? g.lineTo(u * SLIDE_W, v * SLIDE_H) : g.moveTo(u * SLIDE_W, v * SLIDE_H))); g.closePath(); };
+  outline(); g.lineWidth = 8; g.strokeStyle = `rgb(${SHEET.bright},${SHEET.bright},${SHEET.bright})`; g.stroke();
+  g.fillStyle = `rgb(${SHEET.body},${SHEET.body},${SHEET.body})`; g.fill();
+  g.lineWidth = 3; g.strokeStyle = `rgb(${SHEET.dark},${SHEET.dark},${SHEET.dark})`; g.stroke();
   // (A faint fingerprint near a corner, as the case's slides carry.)
   const fx = x + w * (0.8 + rnd() * 0.1), fy = y + h * (0.78 + rnd() * 0.12);
   g.save(); g.globalCompositeOperation = 'multiply'; g.lineWidth = 2; g.strokeStyle = 'rgba(150,150,150,0.16)';

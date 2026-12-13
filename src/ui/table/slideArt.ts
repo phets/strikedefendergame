@@ -4,9 +4,9 @@
  * through the same stencil's face (Saira Stencil One, OFL: src/ui/fonts/saira-stencil.woff2).
  *
  * The ink, as the owner asked of round 2: stencil-traced lines are straight (no wobble); the hand shows in the
- * pressure (a line a little darker and lighter along its length), round darker rest spots where the pen paused (at
- * the stencil's corners), an occasional hiccup along a line, small smears from little hairs on the felt tip; the
- * fill is quick parallel strokes, darker where they overlap. Fez red, letters black. Every stroke's ink is a felt
+ * pressure (a line a little darker and lighter along its length), an occasional skip along a line, small smears
+ * from little hairs on the felt tip (no round blots: the owner, 2026-12-13); the fill is quick parallel strokes,
+ * darker where they overlap. Fez red, letters black. Every stroke's ink is a felt
  * tip's (feltStroke.ts, the battle's marks' grain): streaky along it, slightly broken, heavier at its rims.
  *
  * Every picture is written into the projector's slide (projector.ts: its channels there); the sheet's own body
@@ -23,9 +23,10 @@ import { feltOn } from './feltStroke';
 const STENCIL_FACE = 'saira-stencil';
 
 /** The slide's stored light: a byte is that much light let through over 1.15 (projector.ts reads ×1.15), so the
- * sheet's bent-light rim can be brighter than the bare light. Clear (no sheet), the sheet's body, its rim's bright
- * and dark lines. */
-const PASS = { clear: 222, body: 209, bright: 246, dark: 128 } as const;
+ * sheet's bent-light rim can be brighter than the bare light. Clear (no sheet), the sheet's body (the owner,
+ * 2026-12-13: clear film, a very slight neutral darkening, 0.973 of the clear; projector.ts SHEET_BODY and
+ * wallSlides.ts BODY follow it), its rim's bright and dark lines. */
+const PASS = { clear: 222, body: 216, bright: 246, dark: 128 } as const;
 
 /** The felt tips' light let through (RGB 0-255, over the clear's 222): STABILO OHPen red, black. */
 const PEN = { red: [124, 2, 2], black: [3, 3, 4] } as const;
@@ -127,14 +128,15 @@ function inverse(m: HTMLCanvasElement): HTMLCanvasElement {
 interface Ink { rgb: readonly [number, number, number]; alpha: number }
 
 /** The traced outline of mask `m` (white where the stencil is open) in ink `ink`, a felt tip `tip` px wide, onto `g`
- * (multiplied): a band straddling the stencil's edge, straight as the stencil is; its pressure varying along it; round
- * darker rest spots at the stencil's corners; a hiccup here and there; little hairs' smears off it. */
-function tracedOutline(g: CanvasRenderingContext2D, m: HTMLCanvasElement, ink: Ink, tip: number, seed: number): void {
+ * (multiplied): a band on the stencil's edge (`inside`: its share within the opening), straight as the stencil is; its
+ * pressure varying along it; a skip here and there; little hairs' smears off it. No round blots where the pen paused
+ * or caught (the owner, 2026-12-13: "The black dots are horrendous"). */
+function tracedOutline(g: CanvasRenderingContext2D, m: HTMLCanvasElement, ink: Ink, tip: number, seed: number, inside = 0.5): void {
   const w = m.width, h = m.height, rnd = seeded(seed), r = tip / 2;
   // (The band: the mask grown by half the tip, less the mask shrunk by half: the shrunk mask is the grown inverse's
   // inverse.)
-  const band = grown(m, r), bg = ctxOf(band);
-  bg.globalCompositeOperation = 'destination-out'; bg.drawImage(inverse(grown(inverse(m), r)), 0, 0);
+  const band = grown(m, tip * (1 - inside)), bg = ctxOf(band);
+  bg.globalCompositeOperation = 'destination-out'; bg.drawImage(inverse(grown(inverse(m), tip * inside)), 0, 0);
   // (Its colour, its alpha the pen's pressure along it.)
   bg.globalCompositeOperation = 'source-in'; bg.fillStyle = `rgb(${ink.rgb.join(',')})`; bg.fillRect(0, 0, w, h);
   bg.globalCompositeOperation = 'destination-in'; bg.drawImage(pressureField(w, h, tip * 9, ink.alpha * 0.74, ink.alpha, rnd), 0, 0);
@@ -152,26 +154,16 @@ function tracedOutline(g: CanvasRenderingContext2D, m: HTMLCanvasElement, ink: I
   const dots = ctxOf(band);
   dots.globalCompositeOperation = 'source-over';
   // (Edge points found by chance: on the mask's edge, a pixel in and its neighbour out.)
-  const edgeTries = Math.round((w * h) / 90), rest: [number, number][] = [];
+  const edgeTries = Math.round((w * h) / 90);
   for (let k = 0; k < edgeTries; k++) {
     const x = rnd() * w, y = rnd() * h;
     if (at(x, y) !== 1 || (at(x + 1.5, y) === 1 && at(x - 1.5, y) === 1 && at(x, y + 1.5) === 1 && at(x, y - 1.5) === 1)) continue;
-    const c = coverAt(x, y, tip * 1.6), corner = Math.abs(c.share - 0.5) > 0.17;
-    // (A corner: the pen paused and the ink pooled, a round darker spot; a few, not every one.)
-    if (corner && rnd() < 0.5 && !rest.some(([px, py]) => Math.hypot(px - x, py - y) < tip * 3)) {
-      rest.push([x, y]);
-      dots.fillStyle = `rgba(${ink.rgb.join(',')},${Math.min(1, ink.alpha * 1.15)})`;
-      dots.beginPath(); dots.arc(x, y, r * (1.05 + rnd() * 0.3), 0, Math.PI * 2); dots.fill();
-      continue;
-    }
-    if (corner) continue;
+    // (Not at the stencil's corners.)
+    const c = coverAt(x, y, tip * 1.6);
+    if (Math.abs(c.share - 0.5) > 0.17) continue;
     const tx = -c.gy, ty = c.gx, tl = Math.hypot(tx, ty) || 1, ux = tx / tl, uy = ty / tl;
     const roll = rnd();
-    if (roll < 0.035) {
-      // (A hiccup: the tip caught, a short darker blot along the line.)
-      dots.fillStyle = `rgba(${ink.rgb.join(',')},${Math.min(1, ink.alpha * 1.1)})`;
-      dots.beginPath(); dots.ellipse(x, y, r * (1.4 + rnd()), r * 0.85, Math.atan2(uy, ux), 0, Math.PI * 2); dots.fill();
-    } else if (roll < 0.06) {
+    if (roll >= 0.035 && roll < 0.06) {
       // (A skip: the tip lifted a hair, a short paler gap.)
       dots.save(); dots.globalCompositeOperation = 'destination-out'; dots.fillStyle = 'rgba(0,0,0,0.55)';
       dots.beginPath(); dots.ellipse(x, y, r * (0.8 + rnd() * 0.8), r * 1.3, Math.atan2(uy, ux), 0, Math.PI * 2); dots.fill(); dots.restore();
@@ -240,6 +232,10 @@ export function paintLogoSlide(at: readonly [number, number] = [0.5, 0.5], size 
   return s;
 }
 
+/** The year's inks: its outline's strength and its share inside the digits' edge; its hatched fill's strength, lighter
+ * than the outline. */
+const YEAR_INK = { outline: 1, inside: 0.85, fill: 0.85 } as const;
+
 /** The year's slide: the sheet, and 1985 in the stencil's face, its middle at `at` (u v on the slide) and `width` wide
  * (a share of the slide), its outline traced in full (black, always shown); its fill (G) and each fill point's order
  * (A: the digits one after another, each from its top down). */
@@ -255,13 +251,15 @@ export function paintYearSlide(at: readonly [number, number], width: number, nam
   // (The outline, on the ink: always shown.)
   const out = canvasOf(yw, yh), og = ctxOf(out);
   og.fillStyle = '#fff'; og.fillRect(0, 0, yw, yh);
-  tracedOutline(og, m, { rgb: PEN.black, alpha: 0.9 }, tip * 0.8, 21);
+  // (The darkest ink of the numerals, the owner, 2026-12-13: "The darkest part should be the outline of the number";
+  // laid mostly inside the stencil's edge, no paler band outside it.)
+  tracedOutline(og, m, { rgb: PEN.black, alpha: YEAR_INK.outline }, tip * 0.8, 21, YEAR_INK.inside);
   const g = ctxOf(s.ink);
   g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(out, x0, y0); g.restore();
   // (The fill, on the second ink: shown where the fill has reached.)
   const fill = canvasOf(yw, yh), fg = ctxOf(fill);
   fg.fillStyle = '#fff'; fg.fillRect(0, 0, yw, yh);
-  filledByHand(fg, m, { rgb: PEN.black, alpha: 0.97 }, tip * 1.2, 23);
+  filledByHand(fg, m, { rgb: PEN.black, alpha: YEAR_INK.fill }, tip * 1.2, 23);
   const g2 = ctxOf(s.second);
   g2.save(); g2.globalCompositeOperation = 'multiply'; g2.drawImage(fill, x0, y0); g2.restore();
   // (Each point of the digits' openings and a felt tip round them: its order. Digit k by its own span across; down its

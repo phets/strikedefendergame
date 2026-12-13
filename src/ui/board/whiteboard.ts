@@ -3,7 +3,7 @@
  * `?panels=whiteboard`): a plain flat white board with a clean edge, no props (the owner: "I wanted a white board onto
  * which we can project information using the acetate slides system"), that slides in over the battle's map; the
  * overhead projector throws an acetate slide onto it, and the slide carries the panel (boardLayout.ts, painted by
- * boardArt.ts). Everything seen on it is the projector's: the light's pool, its cut corners and blue rim, the slide's
+ * boardArt.ts). Everything seen on it is the projector's: the light's pool and its cut corners, the slide's
  * edge, its ink with the lens's colour fringe, the stage glass's dust, as on the case's lid.
  *
  * - **Where it stands:** in the view's overlay (src/render/view.ts), upright and square on to the viewer, a screen on
@@ -12,7 +12,7 @@
  *   (the board's draw order after the shelf's card). It is pulled down from the top over the map, as a screen is.
  * - **Its light:** the battle has no room lamp (the case's projector, src/ui/table/projector.ts, is the table room's
  *   spot light), so the board carries the projector's light in its own materials: the projector in front and below,
- *   out of frame, its picture a touch wider at the top (boardPose.ts KEYSTONE); its falloff, cut corners and cool rim,
+ *   out of frame, its picture a touch wider at the top (boardPose.ts KEYSTONE); its gentle falloff and cut corners,
  *   the stage glass's dust, and the slide's ink let through (its three colours a hair apart: the case's own
  *   SLIDE_ABERRATION). The picture is fixed to the projector, not the board: the board comes down into the light, then
  *   the slide is pushed onto the stage, as the case's are.
@@ -38,11 +38,10 @@ const BOARD = { w: 1.24, h: 0.93, d: 0.012 } as const;
 const OUTER = { w: BOARD.w, h: BOARD.h } as const;
 
 /** The projector's light on the screen, in the screen's metres (the case's pool, src/ui/table/projector.ts paintLight;
- * the owner's reference, whiteboard/ref-OHP-sch.jpg: a warm cream octagon, tungsten, smaller than the screen): its
- * frame's half sizes (the slide's frame, PICTURE of the screen), the cut corners' share, the falloff to its edge, its
- * soft edge, the faint blue rim's width, its tint (warm cream in the middle, a touch deeper at the edge), and the
- * unlit screen round it in the room's dim light. */
-const LIGHT = { hx: (1.24 / 2) * PICTURE, hy: (0.93 / 2) * PICTURE, cut: 0.14, fall: 0.34, soft: 0.012, rim: 0.012, mid: [1, 0.93, 0.78], edge: [0.93, 0.85, 0.7], room: 0.1 } as const;
+ * the owner, 2026-12-13: one even light as the table's pool, no rim band, no warmer middle): its frame's half sizes
+ * (the slide's frame, PICTURE of the screen), the cut corners' share, a gentle falloff to its corners, its soft edge,
+ * its colour (the table lamp's, projector.ts 0xfff6ea), and the unlit screen round it in the room's dim light. */
+const LIGHT = { hx: (1.24 / 2) * PICTURE, hy: (0.93 / 2) * PICTURE, cut: 0.14, fall: 0.12, soft: 0.012, tint: [1, 0.965, 0.918], room: 0.1 } as const;
 /** The draw's brightness before the picture's tone map (the overlay goes through it with the world). */
 const EXPOSURE = 1.6;
 /** How far the screen's top is tilted forward toward the projector, rad (turned about its foot). */
@@ -135,18 +134,16 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   // (Painting a picture of its own in idle time took a 17 ms frame.)
   const dustTex = sheetPicture();
   /** The projector's light at a board point (x, y m from the board's middle, where it stands still: the board's slide
-   * added; x the keystone undone): its pool's cut corners and soft edge, its falloff, warm in the middle and cooler to
-   * the edge, the faint blue rim just inside its edge, the stage glass's dust; the room's dim light round it. */
+   * added; x the keystone undone): its pool's cut corners and soft edge, one even colour with a gentle falloff, the
+   * stage glass's dust; the room's dim light round it. */
   const lightAt = (x: THREE.Node<'float'>, y: THREE.Node<'float'>) => {
     const lu = x.div(LIGHT.hx), lv = y.div(LIGHT.hy), ax = abs(lu), ay = abs(lv);
     const edge = max(max(ax, ay), ax.add(ay).div(2 - LIGHT.cut));
     const inside = float(1).sub(smoothstep(1 - LIGHT.soft, 1.0, edge));
     const r = length(vec2(lu, lv.mul(0.92)));
     const fall = mix(float(1), float(1 - LIGHT.fall), smoothstep(0, 1.15, r).pow(1.3));
-    const tint = mix(vec3(...LIGHT.mid), vec3(...LIGHT.edge), smoothstep(0.3, 1, r));
-    const rim = smoothstep(1 - LIGHT.soft - LIGHT.rim * 2, 1 - LIGHT.soft - LIGHT.rim, edge).mul(float(1).sub(smoothstep(1 - LIGHT.soft, 1, edge)));
     const dust = float(1).sub(float(1).sub(texture(dustTex, vec2(lu, lv.negate()).mul(0.5).add(0.5)).r.mul(1.25).min(1)).mul(0.5));
-    const pool = tint.mul(fall).mul(dust).mul(mix(vec3(1, 1, 1), vec3(0.62, 0.74, 1.25), rim.mul(0.55)));
+    const pool = vec3(...LIGHT.tint).mul(fall).mul(dust);
     return pool.mul(inside).add(vec3(LIGHT.room, LIGHT.room * 0.99, LIGHT.room * 0.96).mul(float(1).sub(inside)));
   };
   /** A part's colour `albedo` lit: the projector in front of the board (`lampU`) and its picture at the point, a little
@@ -381,7 +378,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       const now = performance.now(), dt = Math.min(0.1, (now - st.last) / 1000) * st.pace;
       st.last = now;
       // The board's motion: in, then the slide pushed; the slide pulled off, then out (or the next one painted, pushed).
-      if (st.next && st.push <= 0 && isFaceReady()) {
+      // (A picture painted already waits for no face: the opening's FEZ GAMES is one, up before the face is in.)
+      if (st.next && st.push <= 0 && ('picture' in st.next.slide || isFaceReady())) {
         st.kind = st.next.kind; st.input = st.next.input; paint(st.next.slide); st.next = null; st.toPush = 1;
       }
       const boardStep = dt / MOTION.boardS, pushStep = dt / MOTION.pushS;

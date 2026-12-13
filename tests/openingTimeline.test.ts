@@ -8,13 +8,23 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { BEATS, CLOSING_S, fillOrderOf, OPENED, openingAt, SWITCH, switchAt, TITLE_AT, TRACE_S, type OpeningInput } from '../src/ui/table/openingTimeline';
+import { BEATS, CLOSING_S, fillOrderOf, OPENED, openingAt, SWITCH, switchAt, TITLE_AT, TRACE_S, wallSlideOf, type OpeningInput } from '../src/ui/table/openingTimeline';
 
 const at = (o: Partial<OpeningInput> & { t: number }) => openingAt({ share: 0, doneAt: null, skippedAt: null, ...o });
 
 describe('the opening', () => {
   it('opens on the wall\'s screen, and stays up there until the title is full and the loading done', () => {
     for (const t of [0, 2, 5, 7, 30]) expect(at({ t, share: 0.5 }).wall).toBe(1);
+  });
+  it('puts FEZ GAMES on the wall from the clock\'s start, even after the later beats were drawn behind the olive screen', () => {
+    // (Those beats, 4.7 s, 6 s and 12 s done, are drawn first; the clock then starts at 0.)
+    for (const t of [4.7, 6, 12]) expect(wallSlideOf(t, at({ t, share: t > 10 ? 1 : 0, doneAt: t > 10 ? 0 : null }))).toBe('title');
+    for (const t of [0, 0.4, 1, 2.6, 3.9]) expect(wallSlideOf(t, at({ t }))).toBe('logo');
+    expect(at({ t: 2.6 }).logo).toBeGreaterThan(0.99);
+    expect(wallSlideOf(BEATS.logoOut[1], at({ t: BEATS.logoOut[1] }))).toBe('title');
+  });
+  it('puts the title up at once on a skip during the logo', () => {
+    expect(wallSlideOf(1.2, at({ t: 1.2, skippedAt: 1 }))).toBe('title');
   });
   it('starts on the bare light: no slide, no case', () => {
     const s = at({ t: 0 });

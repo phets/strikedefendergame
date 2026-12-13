@@ -14,7 +14,7 @@
  * @module
  */
 import { startProgress } from '../../game/startup';
-import { BEATS, OPENED, openingAt, switchAt, TITLE_AT, type OpeningState } from './openingTimeline';
+import { OPENED, openingAt, switchAt, TITLE_AT, wallSlideOf, type OpeningState } from './openingTimeline';
 import { mapsSlide, mapWordOf } from '../board/boardLayout';
 import { caseShot, shotBetween, titleShot } from './tableShots';
 import { TABLE } from './tableScene';
@@ -70,8 +70,14 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
   const showWall = (s: OpeningState, t: number) => {
     const wall = p.wall, pictures = st.room?.wall;
     if (!wall || !pictures) return;
-    if (wallKind === null) { wall.year(null); wall.show('logo', { picture: pictures.logo }); wallKind = 'logo'; }
-    if (wallKind === 'logo' && t >= BEATS.logoOut[1]) { wall.show('title', { picture: pictures.title }); wall.year(pictures.year); wallKind = 'title'; }
+    // (The slide is the one the time calls for, not a step taken once: the opening's later beats drawn behind the olive
+    // screen first (tableScreen.ts, its held clock at 4.7 s on) put the title up, and the clock then starts again at 0
+    // for the logo. A one-way step kept the title there, pushed off until its own push in: FEZ GAMES never shown.)
+    const kind = wallSlideOf(t, s);
+    if (kind !== wallKind) {
+      if (kind === 'logo') { wall.year(null); wall.show('logo', { picture: pictures.logo }); } else { wall.show('title', { picture: pictures.title }); wall.year(pictures.year); }
+      wallKind = kind;
+    }
     wall.drive(wallKind === 'logo' ? { shown: s.wall, push: s.logo, turn: s.logoTurn } : { shown: s.wall, push: s.year, turn: s.yearTurn });
     wall.fill(s.fill, s.trace);
   };

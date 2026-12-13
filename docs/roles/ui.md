@@ -37,6 +37,32 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-13): FEZ GAMES on the wall again; clear slides, one even light
+
+The owner, 2026-12-13: "The FEZ logo never shows during the intro"; on the title slide "The bottom right corner border
+effect of the slide is showing outside the projected light", "The black dots are horrendous", "The darkest part should
+be the outline of the number"; the blank screen's whiter bluish rim and yellower middle wrong; slides "visible by a thin
+edge and a VERY VERY VERY SLIGHT darkening".
+
+- **Why FEZ GAMES never showed:** tableScreen.ts draws the opening's later beats once behind the olive screen
+  (`frames.draw([[4.7..], [6..], [12..]])`) before its clock starts at 0. tableOpening.ts `showWall` stepped the wall's
+  slide one way (logo, then title once t passed the logo's pull out), so those primes left the title up; from t 0 it
+  was driven by the title's push (0 until 5.5 s): a bare screen where FEZ GAMES belonged. The slide is now the one the
+  time calls for (openingTimeline.ts `wallSlideOf`, tested). Also, whiteboard.ts no longer holds a picture painted
+  already (the opening's slides) until the panels' typed face is in (`isFaceReady`): only a slide it types waits.
+  #659's strip missed it: it held the beats after the opening was over. `wallIntroShots.mjs` now shoots the live
+  opening of the cold page first (`live-*`, the strip's first row).
+- **One even light** (whiteboard.ts `LIGHT`): the table lamp's colour (0xfff6ea) everywhere, a gentle falloff (0.12),
+  no blue rim, no warm middle.
+- **Clear film:** the board's sheet (boardArt.ts `SHEET.body` 251, about 0.985 of the light, neutral), its corners cut
+  inside the light's (`SHEET.corner`, |2u-1| + |2v-1| = 1.76; the pool's is 1.86). The case's slides' body
+  (slideArt.ts `PASS.body`) 216 of the clear 222 (was 209); projector.ts `SHEET_BODY` and wallSlides.ts `BODY`
+  follow it by hand. The logo's case sheet edge is taken off on the wall (wallSlides.ts `edgeOff`: its sides ran past
+  the light's corners).
+- **No blots:** slideArt.ts `tracedOutline` lays no rest spots or hiccups (the logo, the year, the names). The year's
+  outline is its darkest ink, laid mostly inside the digits' edge (`YEAR_INK`: inside 0.85), its fill lighter (0.85).
+- **Shots:** `node tools/wallIntroShots.mjs <out>` (live row first), `node tools/whiteboardShots.mjs <out>` (pause).
+
 ## Current state (2026-12-12): the black aim, round 5 (the default; one pen, the HOG's chevrons)
 
 The owner, 2026-12-12 (his pictures 1 to 3, the HOG's strafe far, mid and close; 4, the chevrons): "make black aim the
