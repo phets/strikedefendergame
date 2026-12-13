@@ -56,6 +56,10 @@ const ORDER = 9.5;
 
 /** The most of a frame's time the marks painted ahead take (warmSoon), ms: one at least a frame, a mark whole. */
 const AHEAD_MS = 2.5;
+/** How far the board has risen (its share of MOTION.boardS) before marks are painted ahead while it rises, and then one
+ * mark a frame: the rise's frames (the camera leaving the battle, the wall coming into view) are already 11-15 ms, and
+ * two marks in one of them, or one in its first frames, made the result's rise's worst frame 27-37 ms. */
+const AHEAD_FROM_SHOWN = 0.25;
 
 /** How long the board takes to slide in and out, and a slide to be pushed on or pulled off, s; the share of the board's
  * slide after which the slide is pushed; how long the hovered word's underline takes to be laid. */
@@ -443,8 +447,10 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     tick() {
       const now = performance.now(), dt = Math.min(0.1, (now - st.last) / 1000) * st.pace;
       st.last = now;
-      // (The marks painted ahead in this frame's slice: one whole mark at least, none past AHEAD_MS.)
-      if (ahead.length && isFaceReady()) { const from = performance.now(); do ahead.shift()!(); while (ahead.length && performance.now() - from < AHEAD_MS); }
+      // (The marks painted ahead in this frame's slice: one whole mark at least, none past AHEAD_MS; while the board
+      // rises, one mark a frame from AHEAD_FROM_SHOWN.)
+      const isRising = !st.drive && st.toShown > 0 && st.shown < 1;
+      if (ahead.length && isFaceReady() && !(isRising && st.shown < AHEAD_FROM_SHOWN)) { const from = performance.now(); do ahead.shift()!(); while (!isRising && ahead.length && performance.now() - from < AHEAD_MS); }
       // The board's motion: in, then the slide pushed; the slide pulled off, then out (or the next one painted, pushed).
       // (A picture painted already waits for no face: the opening's FEZ GAMES is one, up before the face is in. A slide
       // waits for its marks painted ahead: laid cold, a sheet's marks took one frame 20-30 ms.)
