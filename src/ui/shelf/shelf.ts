@@ -159,8 +159,7 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
   // Its pipelines built here, behind the table, not on the battle's first frame: the puffs' and the engines' glow's
   // with them, one of each shown for the build (every later one the same material: the same pipeline).
   // (A gun's shot's flash and its dust ring too: their own materials.)
-  const warm: (THREE.Sprite | THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>)[] = [puffOf(), glowOf(), flashCoreOf(), dustRingOf()];
-  for (const w of warm) { w.position.set(standX(0), BED.top + 0.05, 0); w.scale.setScalar(0.02); scene.add(w); }
+  const warm = warmFx(scene);
   await renderer.compileAsync(scene, camera).catch(() => undefined);
   // (Drawn as the battle draws it, into its picture: the ready models, the stands' tags and their print, a batch a frame
   // (warmInSlices): drawn all at once, building its every material's nodes held the chooser's frame some 1.05 s on the
@@ -177,6 +176,14 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
   for (const r of ready.values()) { r.g.removeFromParent(); r.g.position.set(0, 0, 0); }
   drawShelf(model);
   return model;
+}
+
+/** One of each of the stands' effects' materials (a puff, an engine's glow, a flash's core, a dust ring) shown tiny on
+ * the first stand in `scene`, for a warm-up's draw; the caller takes them out. */
+function warmFx(scene: THREE.Scene): (THREE.Sprite | THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>)[] {
+  const warm = [puffOf(), glowOf(), flashCoreOf(), dustRingOf()];
+  for (const w of warm) { w.visible = true; w.position.set(standX(0), BED.top + 0.05, 0); w.scale.setScalar(0.02); scene.add(w); }
+  return warm;
 }
 
 /** The unit shelf's model on each renderer, made once a page. */
@@ -203,9 +210,13 @@ export function warmShelfDraw(m: ShelfModel): void {
   const hidden: THREE.Object3D[] = [], models = [...m.ready.values()].map(r => r.g);
   m.scene.traverse(o => { if (!(o as THREE.Light).isLight && !o.visible) { o.visible = true; hidden.push(o); } });
   models.forEach((g, k) => { g.position.set(standX(k % SHELF.stands), BED.floor, CUT.z); m.scene.add(g); });
+  // (The stands' effects too, one of each material's kind: mountUnitShelf adds theirs only in the battle, so the glow's
+  // pipeline for the picture was built on the battle's first frame, at once on the page's thread (C, 2026-12-14).)
+  const fx = warmFx(m.scene);
   try { drawShelf(m); } finally {
     for (const o of hidden) o.visible = false;
     for (const g of models) { g.removeFromParent(); g.position.set(0, 0, 0); }
+    for (const w of fx) { w.removeFromParent(); w.material.dispose(); }
   }
   drawShelf(m);
 }
