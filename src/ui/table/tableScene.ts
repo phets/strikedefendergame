@@ -107,13 +107,21 @@ export function forgetStar(id: string, k: number): void {
   if (seen) seen[k] = false;
 }
 
+/** The grey foam's pores painted, once a page (the same every time: its seed is fixed). The table is built again
+ * behind each battle's result, and its 14,000 pores painted there held a task about 50 ms on the RTX 3070 laptop as
+ * the result rose (2026-12-14). Only read: each table's texture is made from it. */
+let foamCanvas: HTMLCanvasElement | null = null;
+
 /** The grey foam's picture: fine open pores and a few deeper ones, tiling. */
 function foamPicture(): THREE.CanvasTexture {
-  const t = paint(512, 512, p => {
+  foamCanvas ??= paint(512, 512, p => {
     const g = p.g, rnd = seeded(9);
     p.fill('#8a8b88');
     for (let k = 0; k < 14000; k++) { g.fillStyle = rnd() < 0.62 ? `rgba(0,0,0,${0.1 + rnd() * 0.28})` : `rgba(255,255,255,${0.04 + rnd() * 0.07})`; g.beginPath(); g.arc(rnd() * 512, rnd() * 512, 0.6 + rnd() * 1.5, 0, Math.PI * 2); g.fill(); }
-  }).texture;
+  }).texture.image as HTMLCanvasElement;
+  // (Its texture as paint() makes one: the same colour space and anisotropy.)
+  const t = new THREE.CanvasTexture(foamCanvas);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
