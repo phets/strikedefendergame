@@ -149,8 +149,8 @@ This game is WebGPU (HOUSE-RULES 0).
     downstream; the reflections' mask. The ground's painted water stays under it.
   - **The bridges** (`src/render/bridges/`): geometry built once, three materials, no textures. A road the map marks a
     bridge that crosses a course (`riverPart.ts`): the town's (r16103, within 700 m of the old town) red sandstone with
-    parapets, the south's (r5594) and the B278's south-west of Borsch (r15558, ULSTER's bridge to take, on the table
-    since it grew north on 2026-12-14) concrete beam bridges with galvanised railings, as a federal road's over a small
+    parapets, the south's (r5594) and the B278's south-west of Borsch (r15558, ULSTER's bridge to take, on the detailed
+    patch since it grew north on 2026-12-14) concrete beam bridges with galvanised railings, as a federal road's over a small
     river was built in the 1960s and 70s; the front's crossings made for the game that cross a course
     (`crossingBridges.ts`: EAST QUARTER's, the rules' bridge from the battle's start) an engineers'
     panel bridge in place of the pontoons, its approaches painted on. A deck spans bank to bank at the road's level,
@@ -203,7 +203,7 @@ This game is WebGPU (HOUSE-RULES 0).
   just behind the stream on Rasdorf's west side (the village's own edge; no line through Rasdorf is free of houses, so
   the stream is the break: the 70-odd houses west of it are the far ground's), north 976 m past the camp at Point Alpha (grown 476 m on 2026-12-14 to take in the B278's bridge over the Ulster
   south-west of Borsch, r15558, ULSTER's bridge to take, with 300 m of its road past it: the far ground's dark roads
-  overlap a table 260 m in from its edge, `farGround.ts BLEND`, and the bridge stands clear of them; the border kit's course grown
+  overlap a patch 260 m in from its edge, `farGround.ts BLEND`, and the bridge stands clear of them; the border kit's course grown
   with it from the Kolonnenweg's next way, OSM 32016599),
   east the first table's, south 64 m past the Ulster bridge (614, -5392) and no further (the village south-west of it
   starts at y -5472 and would be cut). The first table, `patch-geisa`, stays for the old missions; a mission names its

@@ -37,11 +37,11 @@ describe("Geisa's big table", () => {
   });
 
   it("takes in the B278's bridge over the Ulster south-west of Borsch (ULSTER's to take), no tree on it", () => {
-    // (The area's road r15558, a bridge 165 m north of the table until it grew, 2026-12-14; a tree's crown hid it.)
+    // (The area's road r15558, 165 m north of the detailed patch until it grew, 2026-12-14; a tree's crown hid it.)
     const b278 = json<{ roads: { id: string; bridge: boolean; pts: [number, number][] }[] }>(`${AREA}network.json`).roads.find(r => r.id === 'r15558')!;
     expect(b278.bridge).toBe(true);
     for (const [x, y] of b278.pts) expect(isInBox(box, x, y)).toBe(true);
-    // (And 300 m of its road past it: the far ground's roads overlap a table 260 m in from its edge, farGround.ts.)
+    // (And 300 m of its road past it: the far ground's roads overlap a patch 260 m in from its edge, farGround.ts.)
     for (const [x, y] of b278.pts) expect(box.y0 + box.h - y).toBeGreaterThan(300);
     const bin = readFileSync(`${AREA}${ID}/trees.bin`), trees = new Float32Array(bin.buffer, bin.byteOffset, bin.byteLength / 4);
     const [a, c] = [b278.pts[0]!, b278.pts[b278.pts.length - 1]!];

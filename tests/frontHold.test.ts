@@ -1,6 +1,6 @@
 /**
  * The video game's tests: the hold (src/rules/frontReserve.ts), on the try-out mission front-hold's real ground: the
- * enemy's reserve is a finite list off the table and his columns are taken from it; the mission is not won while any of
+ * enemy's reserve is a finite list held back out of play and his columns are taken from it; the mission is not won while any of
  * it remains, is won once it is spent and every stretch still stands, is lost as every front mission when left alone,
  * and is the same battle every run.
  *

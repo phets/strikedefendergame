@@ -45,7 +45,7 @@ function flatten(s: Battle, id: string): void {
 const wavesFrom = (s: Battle, id: string, n: number): number[] => Array.from({ length: n }, (_, k) => k).filter(k => sourceOfWave(s.cfg.waves!, k) === id);
 
 describe('BORDER’s sources', () => {
-  it('finds A’s big halls, the sheds left out; B, off the table, has none and is never flattened', () => {
+  it('finds A’s big halls, the sheds left out; B, a source with no buildings zone, has none and is never flattened', () => {
     const { battle: s, balance: b } = start();
     const [a, off] = b.front!.sources!;
     const zone = zoneOf(b, a!);
@@ -56,7 +56,7 @@ describe('BORDER’s sources', () => {
     expect(isFlattened(s, off!)).toBe(false);
   });
 
-  it('sends a zone’s columns until its big buildings are all destroyed, then none; the farm off the table goes on', () => {
+  it('sends a zone’s columns until its big buildings are all destroyed, then none; the source with no buildings zone goes on', () => {
     const { battle: s, balance: b } = start();
     flatten(s, 'A');
     expect(isFlattened(s, b.front!.sources![0]!)).toBe(true);

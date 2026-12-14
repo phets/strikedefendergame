@@ -297,7 +297,7 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   reaches it.
   - **The strip:** five stretches of 250 m, its axis 8.35 degrees north of east and 2477 m long (2026-12-14: turned
     2.3 degrees about its west end and shortened 250 m, so the B278's bridge lies inside stretch 0 and stretch 0's far
-    edge stays on the table), bent (`front.bend`, refitted so our edge stands where it stood) so our edge follows the
+    edge stays on the detailed patch), bent (`front.bend`, refitted so our edge stands where it stood) so our edge follows the
     border about 300 m behind it; every line starts on the border hold (`at` 246, 210, 193, 250, 245: 40 m back,
     where mission 1 leaves it). Stretch 0 the north (Point Alpha's push) over the B278's bridge to a bridgehead on the
     east bank (its far edge about x 1800, short of Borsch's houses east of the B278); stretches 1-2 to the Ulster's
@@ -311,12 +311,13 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     L1026's push stalled beside the border's red line. Test: `tests/frontObjective.test.ts`.
   - **Red, one column every 30 s** (no reserve), each named to its sector (`stretches`): out of Geisa toward the L1026
     (east road, town bridge, Geisa's entry: stretches 2-3); from the north on the west bank (entry (1234.5, -2335.4), the
-    track r15432's end 65 m off the table since it grew north; it was (1096, -2666) on the same way), down the tracks r15413 and r15406 to the
+    track r15432's end, 65 m past the detailed patch's edge since it grew north; it was (1096, -2666) on the same way), down the tracks r15413 and r15406 to the
     positions `ne-fields` and `ne-town`: stretches 0-1 and 1-2); west along the track south of the L1026 (position
     `sw`, (-294, -4186): stretch 4, the border). Two ZSUs among the first 20 columns. Our platoons two every 45 s.
   - **The B278's bridge, not a made one** (the owner, 2026-12-14: "The bridge circled in red is missing from our map
     and is the key to mission 2"): the real bridge where the B278 crosses the Ulster south-west of Borsch (the area's
-    road r15558, (1486.5, -2731.5)-(1471, -2705.5)) lay 165 m north of the table; the table grew north to take it in,
+    road r15558, (1486.5, -2731.5)-(1471, -2705.5)) lay 165 m north of the detailed patch (patch-geisa-wide, where the river is carved and
+    its bridges built; the area's ground runs on far past it); the patch grew north to take it in,
     and the crossing made for the game at Geisa's north-east corner ((834, -3790)-(900, -3834)) left ULSTER.
     EAST QUARTER still lays it (its stretch 1's bridge) and starts on a bridgehead there: the chain to ULSTER's win
     is the owner's to settle.

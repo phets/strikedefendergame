@@ -65,8 +65,9 @@ function cameras() {
     const named = (pre, v) => Object.fromEntries(Object.entries(v).map(([k, c]) => [`${pre}-${k}`, c]));
     return {
       'geisa-hold': { ...named('south', b(614, -5392, -0.9)), ...named('town', b(914, -4228, 0.4)) },
-      // (The B278's: in a riverside wood, so its close view stands higher, looking up the river from the south-west.)
-      'geisa-nw': { ...named('north', { ...b(1479, -2718, -2.35), close: { at: { x: 1479, y: -2718 }, az: -2.35, el: 0.55, dist: 130 } }), 'north-top': { at: { x: 1150, y: -3550 }, az: 0, el: 1.55, dist: 2300 } },
+      // (The B278's: in a riverside wood, so its close view stands higher, looking up the river from the south-west, and
+      // its low one looks up the road from the south-south-east.)
+      'geisa-nw': { ...named('north', { ...b(1479, -2718, -2.35), close: { at: { x: 1479, y: -2718 }, az: -2.35, el: 0.55, dist: 130 }, low: { at: { x: 1479, y: -2718 }, az: 2.62, el: 0.3, dist: 150 } }), 'north-top': { at: { x: 1150, y: -3550 }, az: 0, el: 1.55, dist: 2300 } },
     };
   }
   if (set === 'worst') return { 'geisa-hold': JSON.parse(readFileSync('tools/riverSpots.json', 'utf8')) };
