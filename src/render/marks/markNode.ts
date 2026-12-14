@@ -8,7 +8,7 @@
  *   the ground, at full strength there (the owner, 2026-12-14: "fall on treetops and roofs at full strength, like a
  *   real projector, instead of fading out under them"). The pixel's point rebuilt from the scene's depth: one more than
  *   GROUND_OVER m over the ground's height is a crown's or a roof's, and the pixel's ray is settled onto a lid that high
- *   over the ground's heights (a roof's plane; a wood's crowns as one smooth canopy, at most CROWN_M), the marks read at
+ *   over the ground's heights (a deck's or a low roof's plane; a wood's crowns as one smooth canopy, CROWN_M), the marks read at
  *   that point's place on the map (the light falls straight down, so a mark lies on a crown right over where it lies
  *   on the ground); else onto the ground's heights (on the drawn slope). Matched to the world by `world` (0 pure,
  *   1 matched): the distance haze laid on it (far marks recede, never below MATCH.floor of their strength) and a touch
@@ -35,9 +35,11 @@ type V3 = THREE.Node<'vec3'>;
 
 /** A point seen this much over the ground's height (and two texels of the depth's error) is a crown's or a roof's, m. */
 const GROUND_OVER = 3;
-/** The highest a lid over crowns is laid, m over the ground: about a grown tree's crown's shoulders (src/render/trees
- * forest.ts TREE_HEIGHT 20 m, its trees 0.6 to 1.15 of it): a roof stands under it on its own plane. */
-const CROWN_M = 14;
+/** The lid over crowns, m over the ground: about a grown tree's crown's shoulders (src/render/trees forest.ts
+ * TREE_HEIGHT 20 m, its trees 0.6 to 1.15 of it). Anything seen higher than DECK_M (eased over 3 m more) lies on it
+ * whole: a crown's sides, near upright, threw a mark into streaks down them from a low camera, each pixel up the side
+ * its own height, 2026-12-14. A deck, a low house or a vehicle, under DECK_M, takes its own plane. */
+const CROWN_M = 14, DECK_M = 6;
 /** How far round the pixel its four more depth samples vote, CSS px (besides the depth's own texel). */
 const VOTE_PX = 1.5;
 /** The secant steps the ground's point under a pixel takes after its first step down its ray (marksOver). */
@@ -104,7 +106,8 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       // bridge's ring was lost in the wood). The pixel's point and four round it (a texel of a depth drawn below the
       // canvas's size, and VOTE_PX more) each tested for a crown or a roof: more than GROUND_OVER m (and two texels of
       // the depth's error) over the ground's height. The marks lie on a lid over the ground as high as the highest of them
-      // (at most CROWN_M: a roof's own plane, a wood's crowns as one smooth canopy), eased in by how many of them are:
+      // (a deck's or a low roof's own plane; above DECK_M, a wood's crowns as one smooth canopy at CROWN_M), eased in by
+      // how many of them are:
       // at a crown's outline the mark slides up onto it over a px or two. (Each leaf's own point threw a line into
       // specks across a wood, its crowns' heights metres apart pixel to pixel; a lid all or nothing at the outline left
       // a ragged seam of specks there; the vote keeps the gaps between crowns on the lid, 2026-12-14.)
@@ -118,7 +121,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
         const isTopI = di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER)));
         topShare.addAssign(select(isTopI, float(0.2), float(0))); lid.assign(select(isTopI, max(lid, overI), lid));
       }
-      lid.assign(min(lid, CROWN_M).mul(smoothstep(0.1, 0.7, topShare)));
+      lid.assign(mix(lid, float(CROWN_M), smoothstep(DECK_M, DECK_M + 3, lid)).min(CROWN_M).mul(smoothstep(0.1, 0.7, topShare)));
       // Where the pixel's ray meets the lid (the ground's height where there is none): a step down the ray to it, then
       // secant steps (each from the last two points' misses): the ground's heights, smooth where the depth far off is
       // coarse. (Two plain steps left the point metres off over a slope, 2026-12-12; the secant settles it to

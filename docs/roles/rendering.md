@@ -93,6 +93,18 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **Projected ink on treetops, roofs and decks** (`render/ink-on-canopy`; the owner, 2026-12-14: ink must "fall on
+  treetops and roofs at full strength, like a real projector, instead of fading out under them"). The ground's marks
+  and the front's zones (`markNode.ts marksOver`, `frontZones.ts`) are read on the first surface the projector's light
+  meets, thrown straight down: the pixel and four round it vote (a point more than GROUND_OVER m and two depth texels
+  over the land's heights is a crown, a roof, a deck or a model), and the pixel's ray is settled onto a lid that high
+  over the land (the highest of them, at most `CROWN_M` 14 m, eased in by their share), the marks read at its place on
+  the map at full strength. A roof or a deck is its own plane; a wood is one smooth canopy (each leaf's own point threw
+  a line into specks, the first try). Nothing under a crown is faint any more; only a screen mark held to a point a
+  hill hides is (the anchors' test: what the depth sees there is within GROUND_OVER of the land). Known edge: a ragged
+  seam of a px or two where a film mark's cut crosses a crown's outline. busyMinute on geisa-hold (5080, 1080p, two
+  runs each): main median 4.7 and 4.7 ms, p95 7.7 and 8.8; this 4.9 and 4.8, p95 7.7 and 7.7 (a third run's 0.2 to
+  0.7 s frames at 47 to 55 s not seen again). Shots: `docs/shots/ink-on-canopy/` (`tools/inkCanopyShots.mjs`).
 - **The Ulster at Geisa and its three bridges** (`world/river-bridges`; the owner, 2026-12-13: the terrain along the river
   "breaks and does strange things", the bridges "need to actually look like bridges over a river"). Found by
   `tools/riverShots.mjs` (survey every 175 m, play zoom and close, a top-down strip; `bridges`; `worst`, the spots in

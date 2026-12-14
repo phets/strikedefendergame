@@ -6,8 +6,10 @@
  *
  * - `geisa-south`: each stretch of our line from 450 m (`line-s<k>`), the woods' spot (tools/aimShots.mjs WOODS) with
  *   the LIGHT's aim hovered over the wood east of it from 650 and 260 m (`aim-woods-<cam>`) and the HOG's strafe drawn
- *   from the field into the wood (`hog-woods`); the south bridge's deck under the front's ink from 400 and 200 m
- *   (`south-bridge-<cam>`);
+ *   from the field into the wood (`hog-woods`);
+ * - `geisa-hold`: the south bridge's deck (src/render/bridges) under the front's ink from 700, 250 and 90 m, from
+ *   tools/riverShots.mjs's heading (`south-bridge-<cam>`), and the HOG's strafe across it from 160 m
+ *   (`south-bridge-hog`);
  * - `geisa-nw`: the bridge to take ringed (ULSTER's north bridge over the Ulster, src/ui/bridgeInk.ts) from 700 and
  *   350 m and low from 420 m (`bridge-<cam>`);
  * - `geisa-town`: each stretch of our line through the town from 400 m (`town-s<k>`) and the HOG's strafe drawn across
@@ -25,14 +27,16 @@ import { join } from 'node:path';
 import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
 
 const [out, mission] = process.argv.slice(2);
-if (!out || !['geisa-south', 'geisa-nw', 'geisa-town'].includes(mission ?? '')) throw new Error('inkCanopyShots: node tools/inkCanopyShots.mjs <out folder> <geisa-south|geisa-nw|geisa-town>');
+if (!out || !['geisa-hold', 'geisa-south', 'geisa-nw', 'geisa-town'].includes(mission ?? '')) throw new Error('inkCanopyShots: node tools/inkCanopyShots.mjs <out folder> <geisa-hold|geisa-south|geisa-nw|geisa-town>');
 const VW = 1600, VH = 900;
 /** The woods' spot on geisa-south (tools/aimShots.mjs WOODS's camera point). */
 const WOODS = { x: 96.97, y: -3448.53 };
 /** A point inside the wood east of it (the LIGHT's aim laid on the crowns). */
 const IN_WOOD = { x: WOODS.x + 130, y: WOODS.y };
-/** SOUTH BRIDGE's bridge over the Ulster (docs/roles/rendering.md, Geisa's big table). */
+/** The south bridge over the Ulster (tools/riverShots.mjs `south`), in BORDER's front. */
 const SOUTH_BRIDGE = { x: 614, y: -5392 };
+/** The heading the south bridge is seen from (tools/riverShots.mjs's), rad from north. */
+const BRIDGE_AZ = -0.9;
 /** ULSTER's bridge to take: its crossing's middle (src/missions/geisa/m2.json `front.crossings[0]`). */
 const BRIDGE = { x: 867, y: -3812 };
 /** The HOG's strafe's half length, m. */
@@ -59,9 +63,9 @@ try {
   const wait = ms => page.waitForTimeout(ms);
   const away = () => page.mouse.move(VW - 4, 4, { steps: 4 });
   const playCam = await page.evaluate(() => window.__strike.cameraNow());
-  const look = async (at, dist, el) => {
+  const look = async (at, dist, el, az) => {
     await away();
-    await page.evaluate(([x, y, d, e, c]) => window.__strike.lookFrom({ at: { x, y }, az: c.az, el: e ?? c.el, dist: d }), [at.x, at.y, dist, el ?? null, playCam]);
+    await page.evaluate(([x, y, d, e, a, c]) => window.__strike.lookFrom({ at: { x, y }, az: a ?? c.az, el: e ?? c.el, dist: d }), [at.x, at.y, dist, el ?? null, az ?? null, playCam]);
     await wait(1500);
   };
   const screenOf = at => page.evaluate(([x, y]) => window.__strike.screenOf(x, y), [at.x, at.y]);
@@ -89,7 +93,10 @@ try {
     }
     await look(WOODS, 450);
     await hog(WOODS, 'hog-woods');
-    for (const [cam, dist] of [['mid', 400], ['close', 200]]) { await look(SOUTH_BRIDGE, dist); await shot(`south-bridge-${cam}`); }
+  } else if (mission === 'geisa-hold') {
+    for (const [cam, dist, el] of [['play', 700, 0.8], ['mid', 250, 0.55], ['close', 90, 0.32]]) { await look(SOUTH_BRIDGE, dist, el, BRIDGE_AZ); await shot(`south-bridge-${cam}`); }
+    // (The HOG's strafe across the deck, the ink on a model standing over the land.)
+    await look(SOUTH_BRIDGE, 160, 0.45, BRIDGE_AZ); await hog(SOUTH_BRIDGE, 'south-bridge-hog');
   } else if (mission === 'geisa-nw') {
     for (const [cam, dist, el] of [['far', 700], ['mid', 350], ['low', 420, 0.3]]) { await look(BRIDGE, dist, el); await shot(`bridge-${cam}`); }
   } else {
