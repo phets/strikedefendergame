@@ -67,6 +67,8 @@ export function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t:
     p.wood.forEach(w => w.color.copy(w.userData.base as THREE.Color).multiplyScalar(lost ? 0.13 : 1));
     s.ringKey = ringKey;
   }
+  // (Its print on the ruler: the call sign, the slot dashed when empty, blanked when closed, the pick underlined.)
+  st.slate(!!a, isOpen, !!a?.isPicked && !lost);
   // (A gun's rack and an aircraft's stores: the rules' own count where they give it (rearm.ts storesShown), one back
   // each n-th of the rearm, each popping in as it seats; none once lost.)
   const shells = t ? storesShown(t, p.shells.length) : Math.ceil(stored * p.shells.length);
@@ -88,7 +90,7 @@ export function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t:
   const since = now - m.readyAt, lift = since >= 0 && since < RELOAD.readyS ? Math.sin((Math.PI * since) / RELOAD.readyS) * RELOAD.lift : 0;
   isMoving = isEnding || lift > 0 || isMoving || (m.low > 0 && m.low < 1);
   // Its pose: a flight's, the picked hold's, or at rest.
-  const P = POSE, seat = BED.floor;
+  const P = POSE, seat = BED.top;
   if (m.flight && !flightPose(m.flight, now - m.flightAt, P)) m.flight = null;
   if (!m.flight) {
     m.hold = s.isGun ? 0 : Math.min(1, Math.max(0, m.hold + ((picked ? dt : -dt) / FLY.liftS)));

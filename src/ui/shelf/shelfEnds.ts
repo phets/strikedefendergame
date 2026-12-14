@@ -1,15 +1,10 @@
 /**
- * The unit shelf's two ends (a video game; the owner's design of 2026-11-28, unit-shelf-brief.md: "the shelf is the
- * whole HUD apart from the watch"): the money and the mission's stars, as 3D Models' shelf file gives them.
- *
- * - **Money, at the left:** brass counters stacked in their cut-out in the foam (the tray's five wells), one a
- *   hundred, ten to a well, filled from the left (so $3,500 is three full stacks and a half one); the sum on a DYMO label
- *   on the rail's front (dymo.ts). A sum earned drops its counters in one by one; a purchase lifts them off. Above
- *   $5,000 the stacks stay full and the label says the rest.
- * - **Stars, at the right:** a pennant on each brass pin standing in the foam, the win first. Open: at half mast,
- *   paper. Met: run up to the top, green, flying. Failed: slid down to the foam, grey and limp. Its pictogram on the
- *   cloth; its live figure on a DYMO label in front of its pin: black tape while open, our colour's when met, red when
- *   failed.
+ * The ruler's mission stars (a video game; the owner's design of 2026-11-28, unit-shelf-brief.md: "the shelf is the
+ * whole HUD apart from the watch"; on the white ruler since 2026-12-14, ruler.ts): a pennant on each brass pin standing
+ * in the ruler's right end, the win first. Open: at half mast, paper. Met: run up to the top, green, flying. Failed:
+ * slid down to the ruler, grey and limp. Its pictogram on the cloth; its live figure on a DYMO strip lying in the
+ * ruler's label row under its pin: black tape while open, our colour's when met, red when failed. (The money is the
+ * tally counter at the ruler's end, ruler.ts; the counters' arithmetic below is kept for its checks.)
  *
  * No sentence anywhere (docs/HOUSE-RULES.md 0b). Drawing only: the money and the stars are the panels' model's
  * (src/game/hudModel.ts).
@@ -21,7 +16,12 @@ import type { StarView } from '../../game/starView';
 import { partsNamed } from './shelfScene';
 import { dymoLabel } from './dymo';
 import { GEL } from '../../render/marks/projector';
-import { followCpuCut } from '../../render/core/cpuCut';
+import { BED } from './foamBed';
+import { RULER } from './ruler';
+
+/** How much larger the pins and their pennants stand on the ruler than on the old shelf (seen from above, the file's
+ * read too small). */
+const RULER_GROW = 2;
 
 /** The money's counters: dollars each, how many to a well, the wells, a counter's drop when it lands, m, and how long
  * one takes to land or lift, s. */
@@ -37,9 +37,7 @@ const CLOTH = { open: { color: '#efe7d2', ink: '#1c1a16', droop: 0.3 }, met: { c
 /** The labels: a star label's canvas height, px (its card's shape as drawn), and how much larger than the file's the
  * money's and a star's cards are drawn: the money's about its middle, a star's to a width, m, and a height. */
 const PRINT = { starH: 200, scale: 1.5, star: { width: 0.28, high: 2.95 } } as const;
-/** The counters' brass (the room's light washed the file's pale: its colour, metalness and roughness), and the
- * pictogram's stroke on a pennant (bolder than the HUD's: it is 15 px across). */
-const BRASS = { color: 0x9c7838, metalness: 0.9, roughness: 0.34 } as const;
+/** The pictogram's stroke on a pennant (bolder than the HUD's: it is 15 px across). */
 const GLYPH_STROKE = 3.8;
 /** A star label's tape by state: black while open, our colour when met (the projector's gel, dark as a tape is), red
  * when failed. */
@@ -59,89 +57,6 @@ export const counterSlot = (n: number): { well: number; level: number } => ({ we
 /** A pennant's height on its pin for its star's state, m. */
 export const mastHeightM = (state: StarView['state']): number => PENNANTS[state === 'met' ? 'met' : state === 'failed' ? 'failed' : 'open'];
 
-/** The card `tag` drawn `scale` times the file's about its own middle (the file's cards are a few px high on the
- * screen, their print unread). */
-function enlarge(tag: THREE.Object3D, scale: number): void {
-  const box = new THREE.Box3().setFromObject(tag), mid = box.getCenter(new THREE.Vector3());
-  tag.parent?.worldToLocal(mid);
-  tag.scale.multiplyScalar(scale);
-  // (Its middle kept where it was: the origin moved away from it by the scale.)
-  tag.position.copy(mid.clone().sub(mid.clone().sub(tag.position).multiplyScalar(scale)));
-}
-
-/** The money end `end` (its tray, its card) dressed with counters cloned from the file's `counter`. Returns its
- * `show(money, now)`: whether it is still moving. */
-export function dressMoneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
-  const tray = partsNamed(end, /^tray$/)[0]!, tag = partsNamed(end, /^money_tag$/)[0]!, proto = file.getObjectByName('counter')!;
-  end.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(tray), size = box.getSize(new THREE.Vector3());
-  const tall = new THREE.Box3().setFromObject(proto).getSize(new THREE.Vector3()).y;
-  const pitch = size.x / COUNTERS.wells, floor = box.max.y - Math.min(size.y, tall) * 0.5;
-  // (In the end's own frame: the tray's wells along x, its middle in z.)
-  const local = (w: number, level: number) => end.worldToLocal(new THREE.Vector3(box.min.x + pitch * (w + 0.5), floor + level * tall, (box.min.z + box.max.z) / 2));
-  const brass = new THREE.MeshStandardMaterial(BRASS);
-  // (The tray only measured: the counters stand in its cut-out in the foam, shelfScene.ts.)
-  tray.visible = false;
-  // The counters drawn as one instanced mesh of the file's counter (C3, 2026-12-07: fifty clones were a quarter of the
-  // shelf's objects, each walked and drawn twice, its picture and its lamp's shadow, on most frames of a busy wave);
-  // each counter a place of its own (not in the scene), the shown ones written as the mesh's instances.
-  const counters = Array.from({ length: COUNTERS.wells * COUNTERS.perWell }, (_, n) => {
-    const c = new THREE.Object3D(), { well, level } = counterSlot(n);
-    c.rotation.copy(proto.rotation); c.scale.copy(proto.scale);
-    c.position.copy(local(well, level)); c.rotation.y = n * 2.39; c.visible = false;
-    c.userData.rest = c.position.y;
-    return c;
-  });
-  const stack = new THREE.InstancedMesh((proto as THREE.Mesh).geometry, brass, counters.length);
-  stack.name = 'counters'; stack.castShadow = stack.receiveShadow = true; stack.frustumCulled = false;
-  end.add(stack);
-  /** The fifty clones drawn as before C3, made only when the measures' switch is off (cpuCut.ts; never in play). */
-  let clones: THREE.Object3D[] | null = null;
-  /** The shown counters written as the mesh's instances (all of them until the first show: the warm-up draws them). */
-  const write = (all = false) => {
-    let k = 0;
-    for (const c of counters) { if (!all && !c.visible) continue; c.updateMatrix(); stack.setMatrixAt(k++, c.matrix); }
-    stack.count = k;
-    stack.instanceMatrix.needsUpdate = true;
-    clones?.forEach((q, n) => { q.position.copy(counters[n]!.position); q.visible = counters[n]!.visible; });
-  };
-  write(true);
-  followCpuCut(on => {
-    if (on) { clones?.forEach(q => q.removeFromParent()); clones = null; stack.visible = true; return; }
-    clones = counters.map(c => { const q = proto.clone(true); q.traverse(o => { if ((o as THREE.Mesh).isMesh) { (o as THREE.Mesh).material = brass; o.castShadow = o.receiveShadow = true; } }); q.position.copy(c.position); q.rotation.copy(c.rotation); q.visible = c.visible; end.add(q); return q; });
-    stack.visible = false;
-  });
-  tag.visible = true; enlarge(tag, PRINT.scale);
-  const label = dymoLabel(tag);
-  let shown = -1, last = 0;
-  return {
-    /** The counters and the label for `money` at time `now`, s: one counter landing or lifting a step at a time. */
-    show(money: number, now: number): boolean {
-      const want = counterCount(money);
-      label.print(`$${Math.max(0, Math.floor(money))}`);
-      if (shown < 0) { shown = want; counters.forEach((c, n) => { c.visible = n < want; }); write(); return false; }
-      if (shown === want) return settle(now);
-      if (now - last < COUNTERS.landS) return true;
-      last = now;
-      if (want > shown) { const c = counters[shown]!; c.visible = true; c.position.y = (c.userData.rest as number) + COUNTERS.drop; shown++; } else { shown--; counters[shown]!.visible = false; }
-      write();
-      return true;
-    },
-  };
-  /** The newest counters falling the last of their drop; whether any still is. */
-  function settle(now: number): boolean {
-    let isMoving = false;
-    for (const c of counters) {
-      const rest = c.userData.rest as number;
-      if (!c.visible || c.position.y <= rest) continue;
-      c.position.y = Math.max(rest, c.position.y - 0.004); isMoving = true;
-    }
-    if (isMoving) write();
-    void now;
-    return isMoving;
-  }
-}
-
 /** A star's figure as printed: its number alone (the pennant's pictogram says what it counts). */
 export const printedFigure = (now: string): string => now.replace(/\s*(LOST|IN|WAVES|EARLY|AT ONCE|s|%)$/i, '').replace(/\s+/g, '');
 
@@ -157,18 +72,16 @@ export function cardText(s: { id: string; now: string; target: string }): string
   return `${s.now.includes('$') ? '$' : ''}${num(s.now)}/${num(s.target)}`;
 }
 
-/** A card like the file's brass-framed `frame` (the money's), `width` m wide and `high` times its height, its middle at `x` along the stars
- * end's rail front. */
-function cardAt(frame: THREE.Object3D, x: number, width: number, high: number): THREE.Object3D {
-  const card = frame.clone(true), box = new THREE.Box3();
-  card.position.set(0, 0, 0); card.rotation.set(0, 0, 0); card.scale.set(1, 1, 1); card.updateMatrixWorld(true);
-  box.setFromObject(card);
-  const mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-  const s = new THREE.Vector3(width / size.x, high, high), at = frame.position.clone().add(mid);
-  card.scale.copy(s);
-  card.position.set(x - s.x * mid.x, at.y - s.y * mid.y, at.z - s.z * mid.z);
-  card.traverse(q => { q.castShadow = q.receiveShadow = (q as THREE.Mesh).isMesh === true; });
-  return card;
+/** A star's DYMO strip lying flat on the ruler in its label row under pin `x` (the ruler's call signs' row): a card
+ * standing on the old rail's front is seen edge on from the ruler's camera. */
+function flatTag(x: number): THREE.Object3D {
+  const w = PRINT.star.width, h = (w * PRINT.starH) / 1024, plane = new THREE.PlaneGeometry(w, h), uvs = plane.getAttribute('uv') as THREE.BufferAttribute;
+  // (The label's canvas is read with its rows down, as the file's cards are: v turned over.)
+  for (let k = 0; k < uvs.count; k++) uvs.setY(k, 1 - uvs.getY(k));
+  const card = new THREE.Mesh(plane, new THREE.MeshStandardMaterial({ name: 'tag_card' }));
+  card.rotation.x = -Math.PI / 2; card.receiveShadow = true;
+  const tag = new THREE.Group(); tag.add(card); tag.position.set(x, BED.top + 0.003, RULER.label.z);
+  return tag;
 }
 
 /** One pin's pennant: its cloth (its own canvas, its pictogram printed on it), its label, its height now. */
@@ -177,13 +90,13 @@ interface Pennant { flag: THREE.Object3D; pin: THREE.Object3D; tag: THREE.Object
 /** The stars end `end` (its pins, its cards) dressed with pennants cloned from the file's `pennant`. Returns its
  * `show(stars, dt)`: whether a pennant is still moving. */
 export function dressStarsEnd(end: THREE.Object3D, file: THREE.Object3D) {
-  const proto = file.getObjectByName('pennant')!, frame = file.getObjectByName('money_tag')!;
+  const proto = file.getObjectByName('pennant')!;
   // (The cork's own little cards lie flat, unread from the shelf's view: each star's figure on a DYMO label on the
   // rail's front instead, as the bays' and the money's are. No cork: the pins stand in the foam.)
   for (const o of partsNamed(end, /^(star_tag_\d|cork)$/)) o.removeFromParent();
   const pennants: Pennant[] = Array.from({ length: PENNANTS.pins }, (_, k) => {
-    const pin = partsNamed(end, new RegExp(`^pin_${k + 1}$`))[0]!, x = PENNANTS.xs[k]!, tag = cardAt(frame, x, PRINT.star.width, PRINT.star.high);
-    pin.position.x = x - PENNANTS.fly; end.add(tag);
+    const pin = partsNamed(end, new RegExp(`^pin_${k + 1}$`))[0]!, x = PENNANTS.xs[k]!, tag = flatTag(x);
+    pin.position.x = x - PENNANTS.fly; pin.scale.y *= RULER_GROW; end.add(tag);
     const flag = proto.clone(true), canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 128 });
     const cloth = new THREE.CanvasTexture(canvas); cloth.colorSpace = THREE.SRGBColorSpace; cloth.flipY = false; cloth.anisotropy = 8;
     const morphs: THREE.Mesh[] = [];
@@ -194,7 +107,7 @@ export function dressStarsEnd(end: THREE.Object3D, file: THREE.Object3D) {
       m.material = new THREE.MeshStandardMaterial({ map: cloth, roughness: 0.9, side: THREE.DoubleSide });
       if (m.morphTargetInfluences) morphs.push(m);
     });
-    flag.position.set(pin.position.x, PENNANTS.open, pin.position.z); flag.scale.setScalar(PENNANTS.scale); flag.rotation.y = PENNANTS.yaw; flag.visible = false;
+    flag.position.set(pin.position.x, PENNANTS.open * RULER_GROW, pin.position.z); flag.scale.setScalar(PENNANTS.scale * RULER_GROW); flag.rotation.y = PENNANTS.yaw; flag.visible = false;
     end.add(flag);
     return { flag, pin, tag, cloth, morphs, label: dymoLabel(tag, PRINT.starH), at: PENNANTS.open, drawn: '' };
   });
@@ -213,7 +126,7 @@ export function dressStarsEnd(end: THREE.Object3D, file: THREE.Object3D) {
         if (key !== p.drawn) { p.drawn = key; void dress(p, s); }
         const to = mastHeightM(s.state), step = PENNANTS.speed * dt;
         p.at = Math.abs(to - p.at) <= step ? to : p.at + Math.sign(to - p.at) * step;
-        p.flag.position.y = p.at;
+        p.flag.position.y = p.at * RULER_GROW;
         isMoving = isMoving || p.at !== to;
       });
       return isMoving;
