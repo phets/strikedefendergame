@@ -10,7 +10,8 @@
  *   clean curve), a roof's, a deck's or a vehicle's own plane, else the land (on the drawn slope); the pixel's ray
  *   settled onto that surface and the marks read at its place on the map (the light falls straight down, so a mark
  *   lies on a canopy right over where it lies on the land). A leaf off the woods (a lone crown's, a
- *   hedgerow's: woodsCover.ts crownsCover) takes no ink at any height; the marks lie on the land round it. Matched to the world by `world` (0 pure,
+ *   hedgerow's: woodsCover.ts crownsCover) takes no ink at any height, nor the land in its shadow straight under it;
+ *   the marks lie on the land round it. Matched to the world by `world` (0 pure,
  *   1 matched): the distance haze laid on it (far marks recede, never below MATCH.floor of their strength) and a touch
  *   of the grade's colour. Each is felt-tip ink on the projector's sheet (feltTip.ts): it only darkens and tints what
  *   it falls on, its stroke streaky and uneven.
@@ -185,7 +186,10 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const p = select(isWood, onLid, onLand).toVar();
       const fade = select(isWood, float(1), float(1).sub(smoothstep(0.3, 0.7, tallShare)));
       // (Off the woods' canopy no ink on a leaf, at any height: the art director, 2026-12-14, a lone crown spotted black.)
-      const light = select(isWood, float(1), lit.mul(float(1).sub(smoothstep(0.1, 0.3, leafShare))));
+      // (Nor on the land in a lone crown's shadow, straight under it: the light never reaches it. Seen through the
+      // crown's gaps it was torn into specks; under the crown its footprint is one clean round hole.)
+      const shaded = smoothstep(0.4, 0.6, crownAt(onLand.x, onLand.z.negate())).mul(select(roofAt(onLand.x, onLand.z.negate()).greaterThan(0.25), float(0), float(1)));
+      const light = select(isWood, float(1), lit.mul(float(1).sub(smoothstep(0.1, 0.3, leafShare))).mul(float(1).sub(shaded)));
       const unmarked = vec3(colour).toVar();
       const over = seen.y.sub(heightAt(seen.x, seen.z.negate()));
       // (The ground a CSS px to the right and a px down moves the point by: at a grazing view a stroke across the view is
