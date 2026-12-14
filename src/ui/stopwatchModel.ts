@@ -16,6 +16,7 @@ import { loadTableKit, paint, type Painted } from './table/tableArt';
 import { drawDial, drawSub, HOURS_FACE } from './stopwatchDial';
 import leroyLettering from './fonts/leroy-lettering.woff?url';
 import { WATCH_PLACE } from './stopwatchPlace';
+import { outlineOf } from './watchOutline';
 
 /** The model's file (3D MODELS': assets/props/stopwatch, packed). */
 const MODEL = new URL('../../packed/props/stopwatch.glb', import.meta.url).href;
@@ -183,6 +184,8 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   camera.position.set(0, 0, dist);
   // (Its frame fitted to the box at the box's front, where the bow and the pushers stand.)
   camera.fov = (2 * Math.atan(size.y / 2 / (dist - size.z / 2)) * 180) / Math.PI; camera.updateProjectionMatrix();
+  // (Its outline on the picture, for the presses' block: a press off the drawn watch reaches the map; watchOutline.ts.)
+  const outline = outlineOf(turn, camera);
   const picture = new THREE.RenderTarget(64, 64, { samples: OWN.samples, type: THREE.HalfFloatType, depthBuffer: true });
   // The card: its pivot at its top middle, the bow (it swings on it as it comes down).
   const plane = new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0);
@@ -201,7 +204,7 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   dial.redraw(p => { drawDial(p, false); });
   await nextFrame();
   subArt.redraw(p => { drawSub(p, false, subAt, DIAL_PX); });
-  const model = { group, card, own, camera, picture, aspect: size.x / size.y, renderer, dial, subArt, subAt, dialPx: DIAL_PX, hands, parts, rest, travel, env, lamp: { key, bases, isOn: false } };
+  const model = { group, card, own, camera, picture, aspect: size.x / size.y, renderer, dial, subArt, subAt, dialPx: DIAL_PX, hands, parts, rest, travel, outline, env, lamp: { key, bases, isOn: false } };
   // Drawn once here, behind the table, at its size on this screen (placeWatch): its pipelines and its targets are made
   // before the battle (drawn first at the battle's landing, it cost that frame about 34 ms).
   const hPx = Math.round(WATCH_PLACE.share * innerHeight), dpr = devicePixelRatio || 1;

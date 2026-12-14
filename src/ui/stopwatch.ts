@@ -43,6 +43,7 @@ import { watchLook } from './stopwatchLook';
 import { drawPicture, lightWatchBy, PARTS, type Part, type StopwatchModel } from './stopwatchModel';
 import { isProjectorLit } from './projectorLight';
 import { cardPose, leavingNext, liftOf, WATCH_PLACE, watchBox } from './stopwatchPlace';
+import { clipPathOf } from './watchOutline';
 
 export { loadStopwatch } from './stopwatchModel';
 
@@ -55,7 +56,7 @@ const PRESS_MS = 140;
 export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal, under: readonly HTMLElement[] = [], startS = 0) {
   host.className = 'hud watch';
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
-  const { card, camera: ownCamera, picture, aspect, renderer, dial, subArt, subAt, dialPx, hands, parts, rest, travel } = model;
+  const { card, camera: ownCamera, picture, aspect, renderer, dial, subArt, subAt, dialPx, hands, parts, rest, travel, outline: shape } = model;
   let camera: THREE.PerspectiveCamera | null = null;
   /** The watch's box on the screen, CSS px (its card's, at rest): the map's edge chips keep out of it
    * (src/ui/edgeChip.ts). */
@@ -99,6 +100,8 @@ export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: 
   // The presses: buttons over the parts, the keys; a part sinks; each press told to the page (stopwatchInput.ts).
   const pressedAt: Partial<Record<Part, number>> = {};
   const { block, buttons } = watchPresses(host, clock, menu, signal, pressedAt);
+  // (The block clipped to the drawn watch's outline: a press beside it, by its rim or its bow, reaches the map.)
+  block.style.clipPath = clipPathOf(shape);
   const v = new THREE.Vector3();
   /** The buttons and the block laid over the parts and the watch on the screen. */
   const placeHits = () => {

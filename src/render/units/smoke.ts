@@ -15,13 +15,15 @@
  *   leaning far downwind, so the place is found from kilometres off.
  *
  * Puffs are quads turned to the camera, a soft round with a ragged edge from noise; placed by a hash of their source so
- * the same smoke is the same every frame.
+ * the same smoke is the same every frame. A loose puff marked `shaped` (the anti-aircraft's spurts and flak, aaReach.ts)
+ * is one of the puff atlas's shapes instead (smokeAtlas.ts), its shape, turn and stretch its seed's: a ring of them
+ * read as the same round stamped over and over (the owner, 2026-12-14).
  *
  * @module
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, cos, float, mx_noise_float, positionView, sin, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, cos, float, fract, mx_noise_float, positionView, select, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { BurstPose, UnitPose } from '../view';
 import { facingOf, putFacing, putFlat } from '../facing';
 import { softAgainstScene } from './explosions/gpuFx';
@@ -31,10 +33,14 @@ import { COLUMN_LOOK, DUST, EMBER, FIRE, HOT_FOOT, SCREEN, SIGNAL, WIND } from '
 import type { LoosePuff, Screen, Signal } from './smokeTypes';
 import { handLights, newLightSlots } from './fireLights';
 import { sineHash } from '../hash';
+import { SMOKE_SHAPES, smokeAtlas } from './smokeAtlas';
 import type { HeightFn } from '../types';
 
 export type { LoosePuff, Signal } from './smokeTypes';
 
+/** A shaped puff's coverage over its atlas texel's: the atlas's shapes cover two thirds of what the soft round did,
+ * and a spurt seen less clearly would draw the anti-aircraft's reach less clearly (aaReach.ts). */
+const SHAPED_GAIN = 1.5;
 /** The most puffs drawn at once. */
 const MAX = 4000;
 
@@ -44,8 +50,9 @@ const smoothstepOf = (w: number) => w * w * (3 - 2 * w);
 /** The smoke layer: added to `scene`, updated each frame; `sun` the scene's sun (its direction lights the puffs);
  * `cuts` when a hurt enemy vehicle smokes and burns (balance.json column.hurt: hurtSmoke.ts). */
 export function createSmoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.DirectionalLight, cuts: HurtCuts = HURT_CUTS) {
-  const geometry = new THREE.PlaneGeometry(1, 1), life = new Float32Array(MAX), seed = new Float32Array(MAX), tint = new Float32Array(MAX * 4);
+  const geometry = new THREE.PlaneGeometry(1, 1), life = new Float32Array(MAX), seed = new Float32Array(MAX), tint = new Float32Array(MAX * 4), shaped = new Float32Array(MAX);
   geometry.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 1));
+  geometry.setAttribute('aShaped', new THREE.InstancedBufferAttribute(shaped, 1));
   geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 1));
   geometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4));
   // The sun's direction on the screen (its right and up), set each frame.
@@ -58,13 +65,22 @@ export function createSmoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.
   const t = attribute<'float'>('aLife', 'float'), sd = attribute<'float'>('aSeed', 'float'), tn = attribute<'vec4'>('aTint', 'vec4');
   const d = uv().sub(0.5).mul(2), c = cos(sunTurn), sn = sin(sunTurn), dw = vec2(d.x.mul(c).add(d.y.mul(sn)), d.y.mul(c).sub(d.x.mul(sn)));
   const r = d.length().add(mx_noise_float(vec3(dw.mul(2.2), sd.mul(31))).mul(0.28));
+  const atlas = smokeAtlas(), round = float(1).sub(smoothstep(0.35, 1, r));
+  // (A shaped puff: its shape, turn and stretch across from its seed, turned with the sun as the round's noise is; it
+  // thins from its thinnest grain as it fades, not evenly.)
+  const variant = fract(sd.mul(5.17)).mul(SMOKE_SHAPES.n).floor(), turnBy = sunTurn.add(fract(sd.mul(3.71)).mul(Math.PI * 2)), ct = cos(turnBy), st = sin(turnBy);
+  // (Stretched along its own x by up to 1.6, its area kept: as much smoke as the round it replaces.)
+  const stretch = fract(sd.mul(7.3)).mul(0.6).add(1).sqrt();
+  const q = vec2(d.x.mul(ct).add(d.y.mul(st)).div(stretch), d.y.mul(ct).sub(d.x.mul(st)).mul(stretch));
+  const cell = texture(atlas, vec2(variant.mod(SMOKE_SHAPES.cols).add(q.x.mul(0.5).add(0.5)).div(SMOKE_SHAPES.cols), variant.div(SMOKE_SHAPES.cols).floor().add(float(0.5).sub(q.y.mul(0.5))).div(SMOKE_SHAPES.rows)));
+  const cut = t.mul(0.6).sub(0.5), shape = select(attribute<'float'>('aShaped', 'float').greaterThan(0.5), cell.w.mul(SHAPED_GAIN).min(1).mul(cell.x.smoothstep(cut, cut.add(0.4))), round);
   // Lit on the sun's side, shaded on the other; a little lighter on top (the sky's light).
   const lit = d.dot(vec2(sunScreen.x, sunScreen.y)).mul(0.45).add(1).mul(d.y.mul(0.15).add(1));
   material.colorNode = vec3(tn.x, tn.y, tn.z).mul(lit).mul(t.mul(0.5).add(0.8));
   // Thick while fresh, thinning to nothing; soft and ragged at its edge (never over 1: a denser puff blended with more
   // than full opacity turns what is behind it to its negative, blue blobs at the black columns' feet).
   // (Faded where it meets what stands behind it, over 3 m: a puff cut by a wood or a roof showed a hard, stepped edge.)
-  material.opacityNode = float(1).sub(smoothstep(0.35, 1, r)).mul(float(1).sub(t).pow(1.3)).mul(smoothstep(0, 0.04, t)).mul(tn.w).min(1).mul(softAgainstScene(positionView.z.negate(), float(12)));
+  material.opacityNode = shape.mul(float(1).sub(t).pow(1.3)).mul(smoothstep(0, 0.04, t)).mul(tn.w).min(1).mul(softAgainstScene(positionView.z.negate(), float(12)));
   const mesh = new THREE.InstancedMesh(geometry, material, MAX);
   // Their shadows: the same puffs laid flat on the ground, soft and faint, cast away from the sun.
   const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade = new Float32Array(MAX);
@@ -93,13 +109,14 @@ export function createSmoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.
   /** The camera's turn this frame (facing.ts: each puff's matrix written in numbers, not composed). */
   const turn = new Float64Array(9), puffs = mesh.instanceMatrix.array as Float32Array, shadowAt = shadows.instanceMatrix.array as Float32Array;
   /** Adds a puff: at (x, y, z), `size` m, its life share `f`, its colour and density, its seed (turned by `turn`). */
-  const puff = (x: number, y: number, z: number, size: number, f: number, c: readonly number[], density: number, puffSeed: number, ground: number) => {
+  const puff = (x: number, y: number, z: number, size: number, f: number, c: readonly number[], density: number, puffSeed: number, ground: number, isShaped = false) => {
     // (A life share outside [0, 1) is no puff: past 1 its opacity's (1 - f) ** 1.3 is NaN on the GPU, and it drew as a
     // hard white square, the AA's dust spurts at their last frames.)
     if (n >= MAX || !(f >= 0 && f < 1)) return;
     putFacing(puffs, n, turn, x, z, -y, size);
     life[n] = f;
     seed[n] = puffSeed;
+    shaped[n] = isShaped ? 1 : 0;
     set4(tint, n * 4, c[0]!, c[1]!, c[2]!, density);
     // Its shadow: on the ground under it, moved away from the sun by its height.
     const h = Math.max(0, z - ground), k = sunDir.y > 0.1 ? h / sunDir.y : 0;
@@ -169,7 +186,7 @@ export function createSmoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.
           puff(sg.x + wx * drift + side[0] * off, sg.y + wy * drift + side[1] * off, ground + 1 + rise, size, phase, colour, SIGNAL.density * (sg.density ?? 1) * (1 - 0.55 * phase), sineHash(key, k + 50), ground);
         }
       }
-      for (const l of loose) puff(l.x, l.y, l.z, l.size, l.f, l.colour, l.density, l.seed, heightAt(l.x, l.y));
+      for (const l of loose) puff(l.x, l.y, l.z, l.size, l.f, l.colour, l.density, l.seed, heightAt(l.x, l.y), l.isShaped);
       // Each smoke screen (a BTR-80's): a low, wide white-grey bank over its whole radius, not a column: billowing up
       // in its first seconds, drifting a little downwind, thinning away before it ends.
       for (const c of screens) {
@@ -234,13 +251,13 @@ export function createSmoke(scene: THREE.Scene, heightAt: HeightFn, sun?: THREE.
       // (Only the used puffs sent: uploadUsed.ts.)
       for (const o of [mesh, shadows]) uploadUsed(o.instanceMatrix, n);
       uploadUsed(glows.instanceMatrix, g);
-      for (const name of ['aLife', 'aSeed', 'aTint']) uploadUsed(geometry.getAttribute(name) as THREE.InstancedBufferAttribute, n);
+      for (const name of ['aLife', 'aSeed', 'aTint', 'aShaped']) uploadUsed(geometry.getAttribute(name) as THREE.InstancedBufferAttribute, n);
       uploadUsed(flat.getAttribute('aShade') as THREE.InstancedBufferAttribute, n);
       uploadUsed(glowGeometry.getAttribute('aGlow') as THREE.InstancedBufferAttribute, g);
     },
     /** The picture's settings (src/render/core/quality.ts): how many fires light their surroundings, and whether
      * the puffs cast shadows on the ground. */
     setQuality(q: { lights: number; shadows: boolean }) { lightCount = Math.min(FIRE.lights, q.lights); lights.forEach(l => { l.visible = lightCount > 0; }); shadows.visible = q.shadows; },
-    dispose() { scene.remove(mesh, shadows, glows, ...lights); for (const o of [geometry, flat, glowGeometry]) o.dispose(); for (const o of [material, shadowMaterial, glowMaterial]) o.dispose(); },
+    dispose() { scene.remove(mesh, shadows, glows, ...lights); for (const o of [geometry, flat, glowGeometry]) o.dispose(); for (const o of [material, shadowMaterial, glowMaterial]) o.dispose(); atlas.dispose(); },
   };
 }

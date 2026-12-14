@@ -50,4 +50,19 @@ describe('aaReach', () => {
       expect(r.puffs.length).toBeGreaterThan(0);
     }
   });
+  it('lays its spurts on the edge of the reach in clumps, as many as an even ring had, each a shape of the puff atlas', () => {
+    const r = createAaReach(() => 0);
+    let sum = 0, frames = 0;
+    for (let t = 20; t < 50; t += 0.37, frames++) {
+      r.update([gun], t, () => 1);
+      const ground = r.puffs.filter(p => p.z < 60);
+      // (On the edge: off it by its scatter, 4 m, and its drift downwind over its life, under 25 m.)
+      for (const p of ground) expect(Math.abs(Math.hypot(p.x, p.y) - 700)).toBeLessThan(4 + 25);
+      for (const p of r.puffs) expect(p.isShaped).toBe(true);
+      sum += ground.length;
+    }
+    // (A spurt's dust for 6.5 s on the average and its dark kick for 1.6 s, a round every 0.03 s: what the even ring had.)
+    expect(sum / frames).toBeGreaterThan(((6.5 + 1.6) / 0.03) * 0.94);
+    expect(sum / frames).toBeLessThan(((6.5 + 1.6) / 0.03) * 1.06);
+  });
 });

@@ -57,12 +57,20 @@ try {
   const backend = await page.evaluate(() => window.__strike.backend());
   // No HUD element passes a press to the map: every point of every pane (the status plate, the cards and the gaps
   // between them, the money and the shop row, the chips in the overlay) is the pane's, not the picture's; and a click on
-  // the stopwatch, with an aircraft ready, orders nothing.
+  // the stopwatch, with an aircraft ready, orders nothing. (A pane clipped to a shape, the watch's block to the drawn
+  // watch's outline: only its points inside the shape; one beside the drawn watch is the map's, src/ui/watchOutline.ts.)
   const leaks = await page.evaluate(() => [...document.querySelectorAll('.watch > div, .assets, .economy, .objectives:not(.none), .request, .tray.open, .pause.open, .overlay .pane')].flatMap(el => {
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return [];
+    const corners = /^polygon\((.*)\)$/.exec(el.style?.clipPath ?? '')?.[1].split(',').map(c => c.trim().split(/\s+/).map(v => parseFloat(v) / 100)) ?? null;
+    const isInside = p => {
+      if (!corners) return true;
+      const u = (p.x - r.left) / r.width, v = (p.y - r.top) / r.height; let isIn = false;
+      for (let i = 0, j = corners.length - 1; i < corners.length; j = i++) { const [ui, vi] = corners[i], [uj, vj] = corners[j]; if ((vi > v) !== (vj > v) && u < ((uj - ui) * (v - vi)) / (vj - vi) + ui) isIn = !isIn; }
+      return isIn;
+    };
     return Array.from({ length: 25 }, (_, k) => ({ x: r.left + (0.5 + (k % 5)) * r.width / 5, y: r.top + (0.5 + Math.floor(k / 5)) * r.height / 5 }))
-      .filter(p => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS').map(p => `${el.className.baseVal ?? el.className} at ${Math.round(p.x)},${Math.round(p.y)}`);
+      .filter(p => isInside(p) && document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS').map(p => `${el.className.baseVal ?? el.className} at ${Math.round(p.x)},${Math.round(p.y)}`);
   }));
   await page.evaluate(() => window.__strike.pick(0));
   const plate = await page.evaluate(() => { const r = document.querySelector('.watch > div').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
