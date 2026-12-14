@@ -16,7 +16,7 @@ import { abs, attribute, float, floor, fract, mix, mx_cell_noise_float, mx_noise
 
 /** What the body is built over: the deck's length, its half width (kerbs in), m; the deck's line at each end, the water's
  * level and the bed, m (heights from end a's deck line); and the water's two edges along the deck, m from end a. */
-export interface StoneSpan { length: number; half: number; za: number; zb: number; level: number; bed: number; shore: readonly [number, number] }
+interface StoneSpan { length: number; half: number; za: number; zb: number; level: number; bed: number; shore: readonly [number, number] }
 
 /** How far the arches' springing stands over the water, m; how thick the stone stands over an arch's crown, m; the
  * pier's width, m. */

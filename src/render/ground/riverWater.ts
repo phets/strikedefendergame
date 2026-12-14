@@ -61,7 +61,7 @@ const decks = uniformArray(Array.from({ length: 2 * DECKS }, (_, k) => (k % 2 ? 
 const deckLayers = new Map<string, readonly DeckLine[]>();
 
 /** A deck as the water reads it: its two ends (x, y, m) and its half width, m. */
-export interface DeckLine { ax: number; ay: number; bx: number; by: number; half: number }
+interface DeckLine { ax: number; ay: number; bx: number; by: number; half: number }
 
 /** The water under the decks of layer `layer` (its bridges: riverPart.ts, crossingBridges.ts) shaded: their shadow and
  * the sky they hide, and no reflection there (the parapets mirrored at full light read as a pink smear). */
