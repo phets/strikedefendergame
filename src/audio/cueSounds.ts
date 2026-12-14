@@ -82,7 +82,6 @@ const SOUNDS: { [K in SoundCue['kind']]: SoundOf<K> } = {
   bought: ({ ctx, b }) => sfx.playPurchase(ctx, b.panel),
   ready: ({ ctx, b }) => { if (!playClip(ctx, b.panel, 'shelf-ready')) sfx.playRelay(ctx, b.panel); },
   positionHit: ({ ctx, b }, c) => { if (c.share <= 0) sfx.playAlarm(ctx, b.panel, c.share); else sfx.playPositionHit(ctx, b.panel); },
-  countdown: ({ ctx, b }, c) => sfx.playClockTick(ctx, b.panel, c.left <= 3),
   waveBeaten: ({ ctx, b }) => sfx.playWaveBeaten(ctx, b.panel),
   pause: ({ ctx, b }, c) => sfx.playPause(ctx, b.panel, c.isPaused),
   // The battle lost: the score's stinger (the endless battle has no result screen to give it).

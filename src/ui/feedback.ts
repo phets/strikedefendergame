@@ -5,7 +5,6 @@
  * --kit-t-… tokens; a class comes off when its animation ends).
  *
  * - `waveBeaten`: a slip with the wave's number comes down at the top centre, a tick is stamped on it, it leaves;
- * - `waveTick`: the wave's countdown pulses (`tick`);
  * - `over`: the HUD slides off its edges (`kit-over` on the root).
  *
  * The other cues (a flight ready, a buy, a hit, a star, money in) have no motion here.
@@ -19,19 +18,6 @@ import { glyphFile } from './glyphs';
 
 /** The pictograms drawn here (src/ui/glyphs). */
 const tickGlyph = glyphFile('tick');
-
-/** Puts class `name` on `el` until the animation it starts has ended (at once if it starts none). */
-function flash(el: Element | null | undefined, name: string): void {
-  if (!el) return;
-  el.classList.remove(name);
-  // (Read back, so a class put on again starts its animation again.)
-  void (el as HTMLElement).offsetWidth;
-  el.classList.add(name);
-  const off = () => { el.classList.remove(name); el.removeEventListener('animationend', off); };
-  el.addEventListener('animationend', off);
-  // (A style that gives the class no animation: off on the next frame but one.)
-  requestAnimationFrame(() => requestAnimationFrame(() => { if (!el.getAnimations({ subtree: true }).length) off(); }));
-}
 
 /** How long after the battle's end the HUD has left, ms (feedback.css `kit-over`: the wait, the last unit's delay and
  * its move): the result screen comes then, not over the plates still leaving. */
@@ -75,7 +61,6 @@ export function mountFeedback(host: HTMLElement = document.body) {
     /** Plays `cues`. */
     play(cues: readonly HudCue[]) {
       for (const c of cues) {
-        if (c.is === 'waveTick') flash(document.querySelector('.wave-strip'), 'tick');
         if (c.is === 'waveBeaten') passing(host, 'wave-slip', `<div class="slip"><span>WAVE</span><b>${c.wave}</b><i class="stamp">${tickGlyph}</i></div>`);
         if (c.is === 'over') document.documentElement.classList.add('kit-over');
       }

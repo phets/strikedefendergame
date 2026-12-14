@@ -208,12 +208,6 @@ export const EXPECTED: Record<string, string[]> = {
   'positionHit, lost': [
     "sfx.playAlarm(panel, 0)"
   ],
-  'countdown 5': [
-    "sfx.playClockTick(panel, false)"
-  ],
-  'countdown 3': [
-    "sfx.playClockTick(panel, true)"
-  ],
   waveBeaten: [
     "sfx.playWaveBeaten(panel)"
   ],

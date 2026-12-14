@@ -12,8 +12,6 @@ import monoFont from '../fonts/kit-mono.ttf?url';
 import segFont from '../fonts/kit-segments.ttf?url';
 import stencilFont from '../fonts/kit-stencil.ttf?url';
 
-/** The kit's colours. */
-export const INK = { dark: '#23201a', light: '#ebe6d0', phos: '#7dff7a', red: '#c8302a', green: '#2f8a3c', cerise: '#ee3a86', blue: '#1f6fd0', gold: '#e2b23a', grey: '#8a8a80' } as const;
 
 /** The faces: names (stencil), figures (mono), lamp windows (segments). */
 export const TYPEFACE = { name: 'kit-stencil', num: 'kit-mono', seg: 'kit-segments', digits: 'kit-digits' } as const;
