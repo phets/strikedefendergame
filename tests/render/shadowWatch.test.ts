@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
+import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { markShadowsChanged, createShadowWatch } from '../../src/render/core/shadowWatch';
 import { setSunShadows } from '../../src/render/look/daylight';
 
@@ -31,8 +32,20 @@ describe('shadowWatch', () => {
     expect([watch.isStill(), watch.isStill(), watch.isStill()]).toEqual([true, true, true]);
   });
 
-  it('is not still the frame the camera moves', () => {
+  it('stays still while only the camera moves or shakes, for a plain map (drawn through its light\'s own camera)', () => {
     const { watch, camera } = world();
+    watch.isStill();
+    camera.position.x += 1;
+    camera.updateMatrixWorld();
+    expect(watch.isStill()).toBe(true);
+    camera.zoom = 1.02;
+    camera.updateProjectionMatrix();
+    expect(watch.isStill()).toBe(true);
+  });
+
+  it('is not still the frame the camera moves, for cascades (they follow it)', () => {
+    const { watch, camera, sun } = world();
+    sun.shadow.shadowNode = new CSMShadowNode(sun, { cascades: 4, maxFar: 4000, mode: 'practical' });
     watch.isStill();
     camera.position.x += 1;
     expect(watch.isStill()).toBe(false);
