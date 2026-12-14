@@ -18,8 +18,8 @@ import { ev, speaker, type RadioAsset, type RadioEvent, type RadioWatch } from '
 type RiskDetail = { at: string } | RadioAsset | Record<string, never>;
 
 /** A star at risk (radio-events.md): an enemy this close to a position, s; an aircraft under this share of its hit
- * points; the next wave due within this, s, with the last one still on the map. */
-const RISK = { keepOutS: 25, noLossShare: 0.3, tempoS: 15 } as const;
+ * points. */
+const RISK = { keepOutS: 25, noLossShare: 0.3 } as const;
 
 /** Position `k`'s spoken name in mission `m` (0 the main one). */
 function atOf(m: Mission, k: number): string {
@@ -96,9 +96,10 @@ function riskOf(w: RadioWatch, s: Battle, b: Balance, m: Mission, c: Mission['st
   return atRisk(s, b, c) ? {} : undefined;
 }
 
-/** Whether the TEMPO or SPEND star `c` is at risk now; false for any other. */
+/** Whether the SPEND star `c` is at risk now; false for any other (TEMPO too: below). */
 function atRisk(s: Battle, b: Balance, c: Mission['stars'][number]): boolean {
-  if (c.is === 'tempo') return s.nextColumn - s.time <= RISK.tempoS && s.vehicles.some(v => v.hp > 0 && v.wave === s.sent - 1);
+  // (TEMPO is never called at risk: its call, "fifteen seconds to the next column", counted down to a wave; the owner,
+  // 2026-12-14: no countdown to enemy waves in the audio.)
   if (c.is === 'thrift') {
     const spent = (b.economy?.start ?? 0) + s.earned.reduce((t, e) => t + e.amount, 0) - s.money, cheapest = Math.min(...shopOf(b).map(i => i.price));
     // Only once something has been bought: a limit under the cheapest item is no news at the start.

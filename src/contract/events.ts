@@ -20,8 +20,8 @@ export interface StrikeEvents {
   /** A chapter's sand map rising out of the endless table (its dossier chosen) or sinking back into it (to the
    * chooser): the table's mechanism sounds. */
   'strike:table': { move: 'rise' | 'sink' };
-  /** A part of the stopwatch pressed, or the countdown's tick with the seconds left. */
-  'strike:watch': { part: string; seconds?: number };
+  /** A part of the watch pressed. */
+  'strike:watch': { part: string };
 }
 
 /** A `strike:*` event's name. */

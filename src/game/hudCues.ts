@@ -9,7 +9,6 @@
  * - `bought`: something was bought and is on its way;
  * - `hit`: the position lost one of its `HOLD_PIPS` pips of hold;
  * - `waveBeaten`: a wave was beaten;
- * - `waveTick`: a second of the next wave's last ten went by;
  * - `starMet`, `starFailed`: one of the mission's stars became certain, or was lost (its id);
  * - `over`: the battle ended (the model stopped for good).
  *
@@ -25,7 +24,6 @@ export type HudCue =
   | { is: 'bought'; id: string }
   | { is: 'hit' }
   | { is: 'waveBeaten'; wave: number }
-  | { is: 'waveTick'; inS: number }
   | { is: 'starMet'; id: string }
   | { is: 'starFailed'; id: string }
   | { is: 'over' };
@@ -37,9 +35,6 @@ export const starsOf = (m: HudModel | null): readonly StarView[] => m?.stars ?? 
 
 /** The pips the position's hold is shown in: losing one is a hit. */
 export const HOLD_PIPS = 5;
-
-/** The seconds before a wave in which each second ticks. */
-const TICK_S = 10;
 
 /** The hold's whole pips left for a share `hold` of it (0 to 1): the first harm takes the first pip. */
 const pipsOf = (hold: number) => Math.floor(Math.max(0, Math.min(1, hold)) * HOLD_PIPS + 1e-9);
@@ -63,7 +58,7 @@ export function cuesOf(prev: HudModel | null, next: HudModel, met: Set<string>):
   if (Math.floor(next.money) > Math.floor(prev.money)) cues.push({ is: 'moneyIn', amount: Math.floor(next.money) - Math.floor(prev.money) });
   if (pipsOf(next.hold) < pipsOf(prev.hold)) cues.push({ is: 'hit' });
   if (next.beaten > prev.beaten) cues.push({ is: 'waveBeaten', wave: next.beaten });
-  if (next.next && prev.next && next.next.inS <= TICK_S && next.next.inS > 0 && Math.ceil(next.next.inS) < Math.ceil(prev.next.inS)) cues.push({ is: 'waveTick', inS: Math.ceil(next.next.inS) });
+  // (Nothing counts down to a wave: the owner, 2026-12-14.)
   const stars = new Map(starsOf(prev).map(s => [s.id, s.state]));
   for (const s of starsOf(next)) {
     if (s.state === 'met' && stars.get(s.id) === 'open') cues.push({ is: 'starMet', id: s.id });

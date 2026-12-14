@@ -1,6 +1,8 @@
 /**
- * The battle stopwatch's model (a video game's HUD; src/ui/stopwatch.ts): 3D MODELS' 1950s stopwatch loaded once per
- * page and dressed (its chrome's reflection, its dials' paintings, its glass's blending), set in a scene of its own
+ * The battle watch's model (a video game's HUD; src/ui/stopwatch.ts): 3D MODELS' 1950s stopwatch loaded once per
+ * page and dressed as the owner's 12-hour watch (2026-12-14): its chrome's reflection, its dial painted as a 12-hour
+ * face (its sub-dial filled flush and painted as the face there), its own hands hidden for three black ones made here
+ * (hour, minute, second), its glass's blending. The file itself is not changed. Set in a scene of its own
  * before a narrow camera of its own, drawn into a picture that a flat card in the view's overlay shows, and the
  * picture's drawing (`drawPicture`). Where the watch stands and what it does are src/ui/stopwatch.ts's.
  *
@@ -11,8 +13,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createGltfLoader, ktx2Loader } from '../render/core/ktx2';
 import { nextFrame, warmInSlices } from '../render/core/warmUp';
 import { loadTableKit, paint, type Painted } from './table/tableArt';
-import { drawDial, drawSub } from './stopwatchDial';
-import { watchLook } from './stopwatchLook';
+import { drawDial, drawSub, HOURS_FACE } from './stopwatchDial';
+import leroyLettering from './fonts/leroy-lettering.woff?url';
 import { WATCH_PLACE } from './stopwatchPlace';
 
 /** The model's file (3D MODELS': assets/props/stopwatch, packed). */
@@ -22,7 +24,9 @@ const MODEL = new URL('../../packed/props/stopwatch.glb', import.meta.url).href;
 const OWN = { fov: 18, samples: 4 } as const;
 
 /** The dials' paintings' sizes, px. */
-const DIAL_PX = 768, SUB_PX = 384;
+const DIAL_PX = 1024, SUB_PX = 256;
+/** How far under the dial's face the filled sub-dial stays, m (its edge never fights the dial's). */
+const FLUSH_GAP = 0.00001;
 
 /** The parts that are pressed: the crown and the three pushers (the model's node names), by what they do. */
 export const PARTS = { crown: 'crown', faster: 'pusher_right_top', slower: 'pusher_right_bottom', menu: 'pusher_left' } as const;
@@ -31,6 +35,54 @@ export type Part = keyof typeof PARTS;
 
 /** The model's measures (its root's extras, m): the parts' travel when pressed. */
 interface Extras { pressTravel: number }
+
+/** The hands, m and as shares of the dial's radius: each one's length past the pivot, its tail behind it, its width at
+ * the pivot, its height over the model's own hands' plane (the hour's lowest, the second's on top, all under the
+ * glass); the hub's radius and height. Black (the owner, 2026-12-14: "make the clock hands black"). */
+const HANDS = {
+  hour: { len: 0.5, tail: 0.12, w: 0.075, z: -0.0004 },
+  minute: { len: 0.8, tail: 0.14, w: 0.05, z: 0 },
+  second: { len: 0.86, tail: 0.24, w: 0.016, z: 0.0004 },
+  hub: { r: 0.045, z: 0.0007 },
+  weight: 0.032,
+  thick: 0.00018,
+  colour: 0x0b0b0c,
+} as const;
+/** A hand, by what it shows. */
+type Hand = 'hour' | 'minute' | 'second';
+
+/** A hand's outline in the dial's plane (+Y its tip, the pivot at the origin), `R` the dial's radius, m: a slim lance
+ * for the hour and the minute, a needle for the second (its counterweight a disc of its own, makeHands). */
+function handShape(hand: Hand, R: number): THREE.Shape {
+  const h = HANDS[hand], len = h.len * R, tail = h.tail * R, w = (h.w * R) / 2, s = new THREE.Shape();
+  if (hand === 'second') return s.moveTo(-w, -tail).lineTo(w, -tail).lineTo(w * 0.6, len).lineTo(-w * 0.6, len).closePath() as THREE.Shape;
+  return s.moveTo(0, -tail).lineTo(w * 0.7, -tail * 0.4).lineTo(w, 0).lineTo(w * 0.55, len * 0.86).lineTo(0, len).lineTo(-w * 0.55, len * 0.86).lineTo(-w, 0).lineTo(-w * 0.7, -tail * 0.4).closePath() as THREE.Shape;
+}
+
+/** The three black hands and their hub, made over the model's own hands' pivot (`at`, the root's frame), in the
+ * root `root`; `R` the dial's radius, m. */
+function makeHands(root: THREE.Object3D, at: THREE.Vector3, R: number, env: THREE.Texture): Record<Hand, THREE.Object3D> {
+  const material = new THREE.MeshStandardMaterial({ color: HANDS.colour, metalness: 0.35, roughness: 0.42, envMap: env, envMapIntensity: 0.6 });
+  const extrude = { depth: HANDS.thick, bevelEnabled: false, curveSegments: 16 };
+  const hands = {} as Record<Hand, THREE.Object3D>;
+  for (const hand of ['hour', 'minute', 'second'] as const) {
+    const pivot = new THREE.Group(), mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(handShape(hand, R), extrude), material);
+    pivot.name = `hand_${hand}`; pivot.position.set(at.x, at.y, at.z + HANDS[hand].z);
+    pivot.add(mesh); root.add(pivot); hands[hand] = pivot;
+  }
+  // (The second's counterweight: a disc on its tail.)
+  const weight = new THREE.Mesh(new THREE.CylinderGeometry(HANDS.weight * R, HANDS.weight * R, HANDS.thick, 20), material);
+  weight.rotation.x = Math.PI / 2; weight.position.set(0, -HANDS.second.tail * R * 0.7, HANDS.thick / 2); hands.second.add(weight);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(HANDS.hub.r * R, HANDS.hub.r * R, HANDS.thick * 2, 24), material);
+  hub.rotation.x = Math.PI / 2; hub.position.set(at.x, at.y, at.z + HANDS.hub.z); root.add(hub);
+  return hands;
+}
+
+/** The hours' face made ready (once a page; the briefings' own, src/ui/board/boardArt.ts, may have brought it). */
+async function hoursFaceIn(): Promise<void> {
+  if (![...document.fonts].some(f => f.family.replace(/["']/g, '') === HOURS_FACE && f.status === 'loaded')) document.fonts.add(await new FontFace(HOURS_FACE, `url(${leroyLettering})`).load());
+  await document.fonts.load(`100px "${HOURS_FACE}"`, '0123456789');
+}
 
 /** The stopwatch's model as loaded on each renderer: once per page (it was loaded and painted again for every battle,
  * about 350 ms off each, the Architect measured); a battle's end only takes it out of the overlay. */
@@ -53,7 +105,7 @@ export function loadStopwatch(renderer: THREE.WebGPURenderer): Promise<Stopwatch
  * its pipelines and textures built before play (Rendering's way: compiling it later cost the battle's first frame
  * 105 to 184 ms). */
 async function buildStopwatch(renderer: THREE.WebGPURenderer) {
-  await loadTableKit();
+  await Promise.all([loadTableKit(), hoursFaceIn()]);
   // (The page's KTX2 loader made here too: the stand-in view, unlike the look, never makes it.)
   ktx2Loader(renderer);
   const gltf = await createGltfLoader().loadAsync(MODEL), root = gltf.scene, extras = (root.getObjectByName('stopwatch')?.userData ?? root.userData) as Partial<Extras>;
@@ -71,6 +123,19 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
     // (The paper's own light a little, so its printing reads without a lamp on it.)
     m.map = art.texture; m.color.set(0xffffff); m.envMapIntensity = glare; m.emissiveMap = art.texture; m.emissive.set(0xffffff); m.emissiveIntensity = 0.5; m.needsUpdate = true;
   }
+  // The sub-dial's recess filled flush with the dial (its disc raised to the dial's face: the dial's hole is its size),
+  // and the face's own disc painted on it (drawSub): one unbroken 12-hour face.
+  const dialMesh = node('dial') as THREE.Mesh, subMesh = node('subdial') as THREE.Mesh;
+  dialMesh.geometry.computeBoundingBox(); subMesh.geometry.computeBoundingBox();
+  const dialBox = dialMesh.geometry.boundingBox!, subBox = subMesh.geometry.boundingBox!, dialR = dialBox.max.x;
+  subMesh.position.z += dialBox.max.z - subBox.max.z - FLUSH_GAP;
+  const subAt = { u: 0.5 + subMesh.position.x / (2 * dialR), v: 0.5 - subMesh.position.y / (2 * dialR), r: subBox.max.x / (2 * dialR) };
+  // The model's stopwatch hands hidden, three black ones made over their pivot.
+  const main = node('hand_main'), subHand = node('hand_sub');
+  main.visible = false; subHand.visible = false;
+  // (Their pivot: the model's hands' own, at the foot of the main hand's height; the root has no turn yet.)
+  const pivot = main.position.clone().setZ(new THREE.Box3().setFromObject(main).min.z);
+  const hands = makeHands(main.parent!, pivot, dialR, env);
   ((node('crystal') as THREE.Mesh).material as THREE.MeshStandardMaterial).envMapIntensity = 0.35;
   // (Its glass blended over the dial without thinning the picture's coverage: plain blending lowered the alpha under it
   // to about 0.8, and the world and the marks showed through the face.)
@@ -79,7 +144,7 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
     if (!m?.transparent) return;
     Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   });
-  const main = node('hand_main'), subHand = node('hand_sub'), parts = Object.fromEntries(Object.entries(PARTS).map(([k, n]) => [k, node(n)])) as Record<Part, THREE.Object3D>;
+  const parts = Object.fromEntries(Object.entries(PARTS).map(([k, n]) => [k, node(n)])) as Record<Part, THREE.Object3D>;
   const rest = new Map(Object.values(parts).map(o => [o, o.position.clone()]));
   // The watch in its own scene, before its own narrow camera looking straight at it: drawn into a picture of its own
   // (multisampled: a clean rim), which a flat card in the overlay shows in the screen's corner. A card square to the
@@ -108,12 +173,11 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   // (Its work spread over the page's frames, as the chooser comes up behind it: the dials painted a frame apart, its
   // materials built a few meshes a frame (warmInSlices) before the whole is drawn. Done at once, built and drawn in one
   // task, it held one of the chooser's frames 120-220 ms on the 3070 at preset 5 (2026-12-09).)
-  const look0 = watchLook(0, 1, false, false, { wave: 0, next: null });
   await nextFrame();
-  dial.redraw(p => drawDial(p, look0));
+  dial.redraw(p => { drawDial(p, false); });
   await nextFrame();
-  subArt.redraw(p => drawSub(p, look0));
-  const model = { group, card, own, camera, picture, aspect: size.x / size.y, renderer, dial, subArt, main, subHand, parts, rest, travel, env };
+  subArt.redraw(p => { drawSub(p, false, subAt, DIAL_PX); });
+  const model = { group, card, own, camera, picture, aspect: size.x / size.y, renderer, dial, subArt, subAt, dialPx: DIAL_PX, hands, parts, rest, travel, env };
   // Drawn once here, behind the table, at its size on this screen (placeWatch): its pipelines and its targets are made
   // before the battle (drawn first at the battle's landing, it cost that frame about 34 ms).
   const hPx = Math.round(WATCH_PLACE.share * innerHeight), dpr = devicePixelRatio || 1;

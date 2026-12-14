@@ -1,33 +1,24 @@
 /**
- * What the battle's stopwatch shows (a video game's HUD; the owner's pick of 2026-11-27): plain data from the clock
- * and the panels' model, for the watch's dial (src/ui/stopwatch.ts) and the checks. It does the work the clock plate
- * and the wave's strip did: the game time, the speed, the pause, the wave's number, the time to the next wave, its
- * last seconds.
+ * What the battle's watch shows (a video game's HUD; the owner's 12-hour watch of 2026-12-14): plain data from the
+ * clock and the mission's clock (src/ui/missionClock.ts), for the watch's hands and the checks. It shows the time of
+ * day, nothing else: no wave's number, nothing counting down to a wave (the owner: "There has to be no countdown to
+ * enemy waves").
  *
  * @module
  */
-import type { HudModel } from '../game/hudModel';
+import { clockAt } from './missionClock';
 
-/** The seconds from which the next wave's countdown is "soon" (the sub-dial's red, Sound's tick-tick). */
-export const SOON_S = 5;
-/** One turn of the main hand, game s: the dial's 0 to 9 are minutes. */
-export const TURN_S = 600;
+/** The watch for one frame: the time as HH:MM:SS; its hands' turns (each 0 to 1 from the 12, clockwise: the hour's
+ * on the 12-hour dial, the minute's, the second's), stepping a whole second at a time as a quartz watch's; the speed
+ * as the readout writes it; whether the clock is stopped (paused, the battle not lost). */
+interface WatchLook { time: string; hour: number; minute: number; second: number; speed: string; isStopped: boolean }
 
-/** The watch for one frame: the time as mm:ss, the speed as printed, whether the clock is stopped (paused, the battle
- * not lost), the wave's number (none before the first), the seconds to the next wave (none: none to come), the
- * sub-dial's scale (s a turn), and whether the countdown is in its last seconds. */
-export interface WatchLook { time: string; speed: string; isStopped: boolean; wave: string; toNext: number | null; scale: number; isSoon: boolean }
-
-/** Seconds as mm:ss. */
-const mmss = (s: number) => `${String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0')}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
-
-/** The speed as printed on the dial. */
+/** The speed as the readout writes it. */
 const speedText = (s: number): string => (s === 0.5 ? '×½' : `×${s}`);
 
-/** The watch's look for game time `time`, the clock's `speed` and pause, the battle lost or not, and the panels'
- * model's wave and next wave. The sub-dial's scale is the shortest of 30, 60 and 120 s that holds the countdown. */
-export function watchLook(time: number, speed: number, isPaused: boolean, isLost: boolean, m: Pick<HudModel, 'wave' | 'next'>): WatchLook {
-  const toNext = m.next ? Math.max(0, m.next.inS) : null;
-  const scale = toNext === null || toNext <= 30 ? 30 : toNext <= 60 ? 60 : 120;
-  return { time: mmss(time), speed: speedText(speed), isStopped: isPaused && !isLost, wave: m.wave > 0 ? `${m.wave}` : '', toNext, scale, isSoon: toNext !== null && toNext <= SOON_S };
+/** The watch's look at game time `time` from the mission's clock start `startS` (s after midnight), for the clock's
+ * `speed` and pause and the battle lost or not. */
+export function watchLook(time: number, startS: number, speed: number, isPaused: boolean, isLost: boolean): WatchLook {
+  const c = clockAt(startS, Math.floor(Math.max(0, time)));
+  return { time: c.text, hour: c.h / 12, minute: c.m / 60, second: c.s / 60, speed: speedText(speed), isStopped: isPaused && !isLost };
 }
