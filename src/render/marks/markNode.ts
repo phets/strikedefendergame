@@ -154,9 +154,9 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       // the last two points' misses): the land's heights, smooth where the depth far off is coarse. (Two plain steps
       // left the point metres off over a slope, 2026-12-12; the secant settles it to centimetres.)
       const ray = normalize(seen.sub(u.eye)), down = max(ray.y.negate(), 0.02), from = length(seen.sub(u.eye));
-      const settle = (high: F) => {
+      const settle = (high: F, start: F) => {
         const missAt = (t: F) => { const at = u.eye.add(ray.mul(t)); return at.y.sub(heightAt(at.x, at.z.negate())).sub(high); };
-        const t0 = from.toVar(), m0 = missAt(t0).toVar(), t1 = t0.add(m0.div(down)).toVar(), m1 = missAt(t1).toVar();
+        const t0 = start.toVar(), m0 = missAt(t0).toVar(), t1 = t0.add(m0.div(down)).toVar(), m1 = missAt(t1).toVar();
         for (let step = 0; step < GROUND_STEPS; step++) {
           const dt = t1.sub(t0), dm = m1.sub(m0), isSecant = abs(dt).greaterThan(1e-3).and(dm.div(select(abs(dt).greaterThan(1e-3), dt, float(1))).lessThan(-0.01));
           const next = select(isSecant, t1.sub(m1.mul(dt).div(select(isSecant, dm, float(-1)))), t1.add(m1.div(down)));
@@ -164,7 +164,11 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
         }
         return u.eye.add(ray.mul(t1));
       };
-      const onLid = settle(float(CROWN_M)).toVar(), onLand = settle(lid).toVar();
+      // (The lid's from where the ray crosses CROWN_M over the land under the seen point, the same for a leaf and the
+      // ground in the gap beside it: set out from each one's own point, the steps left them metres apart and a crown at
+      // the woods' edge spotted in and out of its canopy, 2026-12-14.)
+      const lidStart = u.eye.y.sub(heightAt(seen.x, seen.z.negate()).add(CROWN_M)).div(down).max(1);
+      const onLid = settle(float(CROWN_M), lidStart).toVar(), onLand = settle(lid, from).toVar();
       const isWood = woodsAt(onLid.x, onLid.z.negate()).greaterThan(0.5);
       const p = select(isWood, onLid, onLand).toVar();
       const fade = select(isWood, float(1), float(1).sub(smoothstep(0.3, 0.7, tallShare)));

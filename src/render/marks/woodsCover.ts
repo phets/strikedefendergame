@@ -3,7 +3,8 @@
  * 2026-12-14: "cut the lid along a smoothed footprint, not leaf by leaf", and "only closed woods above a minimum area
  * get the lid"; markNode.ts reads it). Baked once a world from the drawn trees (areaForest.ts AreaTrees): each tree's
  * crown stamped on a grid of CELL_M cells, the cover blurred (a closing and an opening in one: gaps narrower than about
- * BLUR_M filled, fringes and lines thinner than it gone), and every wood under MIN_WOOD_M2 left out. A single crown or
+ * BLUR_M filled, fringes and lines thinner than it gone), every wood under MIN_WOOD_M2 left out, and the rest grown
+ * a cell each way (its edge's crowns are wider than their stamp). A single crown or
  * a hedgerow stays off it: the ink under them lies on the ground, as before. The shader reads the field through linear
  * filtering and cuts it at 0.5: one clean curve round each wood.
  *
@@ -36,8 +37,14 @@ export async function woodsCover(trees: Float32Array, box: { x0: number; y0: num
   // Woods under the least area left out (their cells at or over 0.5, four-connected).
   dropSmall(cover, side, Math.ceil(WOODS.minWoodM2 / (cell * cell)));
   await step?.();
+  // Grown a cell each way (a 3 x 3 maximum), so the edge's crowns, wider than their stamp, lie inside it; a wood left
+  // out (under 0.5 everywhere) stays under it.
   const out = new Uint8Array(side * side);
-  for (let k = 0; k < out.length; k++) out[k] = Math.round(Math.min(1, cover[k]!) * 255);
+  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
+    let most = 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < side && nj < side) most = Math.max(most, cover[nj * side + ni]!); }
+    out[j * side + i] = Math.round(Math.min(1, most) * 255);
+  }
   return out;
 }
 
