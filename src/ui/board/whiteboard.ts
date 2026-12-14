@@ -50,6 +50,13 @@ const DUST_GAIN = 3;
 const EXPOSURE = 1.6;
 /** How far the screen's top is tilted forward toward the projector, rad (turned about its foot). */
 const SCREEN_TILT = 0.07;
+/** The slide's sampling on the screen (the art director, 2026-12-14: at 1366x768 a thin red felt-tip stroke read
+ * salmon): its mip bias (`mipBias`, a little sharper than the screen's own choice: the slide's 1536 texels high fall
+ * about 2.5 to a pixel at 1366x768, and the trilinear mean of mips 1 and 2 smeared a 3 px stroke into the white round
+ * it), and the lens's colour split held to `splitPx` of a screen pixel each way (SLIDE_ABERRATION, in the slide's u v,
+ * came to about 1.4 px each way at 1366x768 and 2 at 1920x1080: red and blue nearly 3 px apart, over a thin
+ * stroke's whole width). */
+const SAMPLING = { mipBias: -0.5, splitPx: 0.4 } as const;
 
 /** The board's draw order: after the shelf's card (9), before the stopwatch's (10). */
 const ORDER = 9.5;
@@ -207,8 +214,10 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     const film = mix(float(1), float(SHEET.body), smoothstep(texel.mul(-0.5), texel.mul(0.5), toEdge).mul(isOut)).mul(mix(float(1), float(SHEET.edge), edgeLine));
     // (The slide's picture drawn smaller about its middle, inside the sheet: its own u v, `tu`.)
     const tu = su.sub(0.5).div(SHEET.content).add(0.5);
-    const fromAxis = tu.sub(0.5), axisR = length(fromAxis), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most));
-    const ink = vec3(texture(tex, tu.sub(part)).r, texture(tex, tu).g, texture(tex, tu.add(part)).b);
+    // (The lens's split: the case's, at most SAMPLING.splitPx of a screen pixel each way; the slide a touch sharper.)
+    const fromAxis = tu.sub(0.5), axisR = length(fromAxis), onePx = max(fwidth(tu.x), fwidth(tu.y));
+    const part = fromAxis.div(axisR.max(1e-4)).mul(min(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most), onePx.mul(SAMPLING.splitPx)));
+    const bias = float(SAMPLING.mipBias), ink = vec3(texture(tex, tu.sub(part), null, bias).r, texture(tex, tu, null, bias).g, texture(tex, tu.add(part), null, bias).b);
     // (The hover: one straight felt-tip line under the word, ruled, the one black pen as a light pass (HOVER_PEN.density),
     // laid left to right; square-ended, its pressure swelling a little along it.)
     const laidTo = tu.x.sub(hoverLine.x).div(max(hoverLine.y.sub(hoverLine.x), 1e-4)), aa = fwidth(tu.y).max(1e-5);
