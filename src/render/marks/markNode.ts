@@ -7,9 +7,9 @@
  * - The ground's: thrown by the projector straight down onto the first surface its light meets, at full strength there
  *   (the owner, 2026-12-14: "fall on treetops and roofs at full strength, like a real projector, instead of fading out
  *   under them"): a closed wood's one canopy CROWN_M over the land (woodsCover.ts: its footprint smoothed, cut by one
- *   clean curve), a deck, a low roof or a vehicle's own plane, else the land (on the drawn slope); the pixel's ray
+ *   clean curve), a roof's, a deck's or a vehicle's own plane, else the land (on the drawn slope); the pixel's ray
  *   settled onto that surface and the marks read at its place on the map (the light falls straight down, so a mark
- *   lies on a canopy right over where it lies on the land). Under a single crown, a hedgerow or a tall roof the marks
+ *   lies on a canopy right over where it lies on the land). Under a lone crown or a hedgerow the marks
  *   stay on the land under it, a vital one faint and dashed there (the rest hidden; a film's and a thrown stroke's
  *   drawn). Matched to the world by `world` (0 pure,
  *   1 matched): the distance haze laid on it (far marks recede, never below MATCH.floor of their strength) and a touch
@@ -38,7 +38,8 @@ type V3 = THREE.Node<'vec3'>;
 const GROUND_OVER = 3;
 /** The canopy over a closed wood, m over the land: about a grown tree's crown's shoulders (src/render/trees forest.ts
  * TREE_HEIGHT 20 m, its trees 0.6 to 1.15 of it). Outside the woods a deck, a low house or a vehicle, seen under
- * DECK_M, takes its own plane; anything taller (a single crown, a hedgerow, a tall roof) leaves the ink on the land. */
+ * DECK_M, and any roof (woodsCover.ts roofsCover), take their own plane; anything taller off a building (a lone crown,
+ * a hedgerow) leaves the ink on the land. */
 const CROWN_M = 14, DECK_M = 6;
 /** How far round the pixel its four more depth samples vote, CSS px (besides the depth's own texel). */
 const VOTE_PX = 1.5;
@@ -49,7 +50,7 @@ const PEN_PARTING = 0.5;
 /** How much of the projector sheet's shadows falls outside the marks' light: the lamp's faint white light on the whole
  * table (projector.ts). */
 const SHEET_AMBIENT = 0.12;
-/** What a thrown stroke (Ink.thrown) keeps of its strength under a single crown or a tall roof: the front's zones'
+/** What a thrown stroke (Ink.thrown) keeps of its strength under a lone crown or a hedgerow: the front's zones'
  * outlines' share (frontZones.ts). */
 const THROWN_HIDDEN = 0.45;
 /** The glow's strength at the stroke's edge (the screen's marks only: on the ground a mark is ink, and ink never glows). */
@@ -96,6 +97,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
   LENS_AXIS.value.set(gpu.box.x0 + gpu.box.size / 2, gpu.box.y0 + gpu.box.size / 2);
   const heightAt = (x: F, y: F) => heights.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
   const woods = texture(gpu.woods), woodsAt = (x: F, y: F) => woods.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
+  const roofs = texture(gpu.roofs), roofAt = (x: F, y: F) => roofs.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
   const land: Land = { heightAt, depthScale };
   return Fn(() => {
     const colour = vec3(color).toVar();
@@ -110,9 +112,10 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       //   footprint (a gap between crowns too): cut by the footprint's one clean curve, never leaf by leaf (the art
       //   director, 2026-12-14: chevrons torn into clumps at a wood's edge);
       // - else what the pixel and four round it (a texel of a depth drawn below the canvas's size, and VOTE_PX more)
-      //   see: more than GROUND_OVER m (and two texels of the depth's error) over the land and under DECK_M, a deck, a
-      //   low roof or a vehicle, its own plane (the highest of them, eased in by how many); higher, a single crown, a
-      //   hedgerow or a tall roof: the land under it, the marks faint there as before (`fade`).
+      //   see: more than GROUND_OVER m (and two texels of the depth's error) over the land, on a building (woodsCover.ts
+      //   roofsCover: a roof of any height, the owner's "treetops and roofs") or under DECK_M (a deck, a vehicle), its
+      //   own plane (the highest of them, eased in by how many); higher off any building, a lone crown or a hedgerow:
+      //   the land under it, the marks faint there as before (`fade`).
       const w0 = u.inverse.mul(vec4(ndc, seenDepth, 1)), seen = w0.xyz.div(w0.w).toVar();
       const reach = vec2(0.5, 0.5).div(u.view.mul(depthScale)).div(u.cssToBuffer).add(vec2(VOTE_PX, VOTE_PX).div(u.view));
       const lowShare = float(0).toVar(), tallShare = float(0).toVar(), lid = float(0).toVar();
@@ -120,7 +123,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
         const uv = screenUV.add(reach.mul(vec2(sx, sy))), di = depth.sample(uv).x;
         const wi = u.inverse.mul(vec4(uv.x.mul(2).sub(1), float(1).sub(uv.y.mul(2)), di, 1)), pi = wi.xyz.div(wi.w);
         const overI = pi.y.sub(heightAt(pi.x, pi.z.negate())), texelI = length(pi.sub(u.eye)).mul(u.perPx).div(depthScale);
-        const isTopI = di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER))), isTallI = isTopI.and(overI.greaterThan(DECK_M));
+        const isTopI = di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER))), isTallI = isTopI.and(overI.greaterThan(DECK_M)).and(roofAt(pi.x, pi.z.negate()).lessThan(0.25));
         tallShare.addAssign(select(isTallI, float(0.2), float(0)));
         lowShare.addAssign(select(isTopI.and(isTallI.not()), float(0.2), float(0))); lid.assign(select(isTopI.and(isTallI.not()), max(lid, overI), lid));
       }
@@ -297,7 +300,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   });
   // Hidden: a vital mark faint (the ground's `faint`, the screen's `faintGlyph`) and its solid strokes dashed (the
   // convention for hidden); the rest not drawn.
-  // (A thrown stroke under a single crown or a tall roof: as the front's zones' outlines there, dimmer and never
+  // (A thrown stroke under a lone crown or a hedgerow: as the front's zones' outlines there, dimmer and never
   // dashed, so it stays one line over a town.)
   const isHidden = shown.lessThan(0.5), hidden = select(isThrown, float(THROWN_HIDDEN), select(isVital, select(t0.y.mod(2).greaterThan(0.5), u.faintGlyph, u.faint), float(0))), seen = mix(hidden, float(1), shown);
   const isBroken = isHidden.and(t4.x.lessThanEqual(0)).and(isThrown.not()), dashOn = select(isBroken, float(4), t4.x).toVar(), dashOff = select(isBroken, float(4), t4.y).toVar();

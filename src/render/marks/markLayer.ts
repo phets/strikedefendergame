@@ -5,8 +5,8 @@
  *
  * - **On the ground** (`ground`): segments, arcs, discs in the area's metres (x east, y north); each pixel's ground point
  *   rebuilt from the scene's depth, so a mark lies on the drawn slope; thrown straight down by the projector, it lies on
- *   a closed wood's canopy, a deck, a low roof or the land at full strength (the owner, 2026-12-14; markNode.ts), and
- *   under a single crown or a tall roof faint, never hidden.
+ *   a closed wood's canopy, a roof, a deck or the land at full strength (the owner, 2026-12-14; markNode.ts), and
+ *   under a lone crown or a hedgerow faint, never hidden.
  * - **On the screen** (`screen`): segments, arcs, discs, triangles, rectangles, text in px (y down), held to a point in
  *   the world (`anchor`): faint when the land hides that point (a hill; never a crown or a roof).
  * - Both have quadratic curves (`quad`) and polylines (a polyline's dashes run on across its corners); the screen's
@@ -26,7 +26,10 @@ import { ANCHORS, HEIGHTS, KIND, LIST_ROW, LIST_ROWS, SHAPE_ROW, SHAPE_ROWS, TEX
 import type { Ink, MarkGpu, Pt, Shape } from './markTypes';
 import { listEntriesUsed, send } from './markUpload';
 import { pickShape } from './markPick';
-import { WOODS, woodsCover } from './woodsCover';
+import { WOODS, roofsCover, woodsCover } from './woodsCover';
+
+/** The buildings' footprint's cell, m. */
+const ROOF_CELL_M = 3;
 
 export { KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES } from './markLayout';
 export type { Ink, MarkGpu, Pt } from './markTypes';
@@ -84,6 +87,9 @@ export interface MarkLayer {
   /** The closed woods' footprint (woodsCover.ts) from the drawn trees (x, y, z, scale, turn, variant each), `step`
    * awaited between its passes: the ink over them lies on one canopy. */
   setWoods(trees: Float32Array, step?: () => Promise<void>): Promise<void>;
+  /** The buildings' footprint (woodsCover.ts roofsCover) inside `within` (the table's box) from `roofTopAt`: the ink
+   * over a roof lies on its own plane, whatever its height. */
+  setRoofs(roofTopAt: (x: number, y: number) => number | null, within: { x0: number; y0: number; w: number; h: number }, step?: () => Promise<void>): Promise<void>;
   /** What is under screen point `px`: the id of the topmost screen shape with one within `slop` px, else the nearest
    * ground shape's with one within `slop` px of `ground` (the point under the press, m; `mpp` its metres a px). */
   pick(px: Pt, ground: Pt | null, mpp: number, slop?: number): string | null;
@@ -125,12 +131,16 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
   const heightsN = box.size > 9000 ? 2 * HEIGHTS : HEIGHTS;
   // (The woods' footprint a WOODS.cellM cell, at most 2,048 a side.)
   const woodsN = Math.min(2048, Math.ceil(box.size / WOODS.cellM));
+  // (The buildings' footprint a ROOF_CELL_M cell, at most 4,096 a side.)
+  const roofsN = Math.min(4096, Math.ceil(box.size / ROOF_CELL_M));
   const gpu: MarkGpu = {
     shapes: floatTexture(SHAPE_ROW * TEXELS, SHAPE_ROWS, 4), heads: floatTexture(TILES * 2, TILES, 4), list: floatTexture(LIST_ROW, LIST_ROWS, 1),
     anchors: floatTexture(ANCHORS, 1, 4), box, atlas: atlas.texture,
     heights: new THREE.DataTexture(new Uint16Array(heightsN * heightsN), heightsN, heightsN, THREE.RedFormat, THREE.HalfFloatType),
     woods: new THREE.DataTexture(new Uint8Array(woodsN * woodsN), woodsN, woodsN, THREE.RedFormat, THREE.UnsignedByteType),
+    roofs: new THREE.DataTexture(new Uint8Array(roofsN * roofsN), roofsN, roofsN, THREE.RedFormat, THREE.UnsignedByteType),
   };
+  gpu.roofs.minFilter = gpu.roofs.magFilter = THREE.LinearFilter; gpu.roofs.needsUpdate = true;
   gpu.heights.minFilter = gpu.heights.magFilter = THREE.LinearFilter;
   gpu.woods.minFilter = gpu.woods.magFilter = THREE.LinearFilter; gpu.woods.needsUpdate = true;
   const shapes: Shape[] = [], anchors: { x: number; y: number; z: number }[] = [];
@@ -238,6 +248,10 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
         if (step && j % 64 === 63) await step();
       }
       gpu.heights.needsUpdate = true;
+    },
+    async setRoofs(roofTopAt, within, step) {
+      (gpu.roofs.image.data as Uint8Array).set(await roofsCover(roofTopAt, box, gpu.roofs.image.width, within, step));
+      gpu.roofs.needsUpdate = true;
     },
     async setWoods(trees, step) {
       (gpu.woods.image.data as Uint8Array).set(await woodsCover(trees, box, gpu.woods.image.width, step));

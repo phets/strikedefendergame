@@ -41,6 +41,8 @@ export interface MarkGpu {
   shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture; atlas: THREE.DataTexture;
   /** The closed woods' footprint over the box (woodsCover.ts; all 0 until setWoods). */
   woods: THREE.DataTexture;
+  /** The buildings' footprint over the box (woodsCover.ts roofsCover; all 0 until setRoofs). */
+  roofs: THREE.DataTexture;
   /** The ground's box (x0, y0, size, m) and its tile's size; the screen's tile (px). */
   box: { x0: number; y0: number; size: number };
 }
