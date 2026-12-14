@@ -1,16 +1,19 @@
 /**
- * Where the battle stopwatch stands on the screen (a video game's HUD; src/ui/stopwatch.ts), as plain numbers: its box
- * in the top-right corner, its picture's size in device pixels, its card in the overlay camera's frame, and how it
- * rises out of the frame and swings down on its bow as the HUD leaves and arrives.
+ * Where the battle's watch lies on the screen (a video game's HUD; src/ui/stopwatch.ts; the owner, 2026-12-14: "Yes,
+ * move it", the watch lying flat on the table to the left of the white ruler, as in the round 6 and 7 mock-ups), as
+ * plain numbers: its box in the bottom-left corner, its picture's size in device pixels, its card in the overlay
+ * camera's frame, and how it drops out of the frame and comes back as the HUD leaves and arrives (lying flat, it does not
+ * swing on its bow).
  *
  * @module
  */
 import { CARD_MIDDLE_TOP, cardPoseOf } from './overlayPlace';
 
-/** Where the watch stands on the screen: its card's depth in the overlay camera's frame (m), its height as a share of the
- * view's (bow and pushers included), the margin from the top and right edges (a share of the view's height), and its
- * turn toward the screen's middle (rad about x, y, z: so slight that its face stays a true circle, about 0.3 % out). */
-export const WATCH_PLACE = { depth: 1, share: 0.34, margin: 0.025, tilt: 0.05, turn: -0.08, roll: 0.04 } as const;
+/** Where the watch lies on the screen: its card's depth in the overlay camera's frame (m), its height as a share of the
+ * view's (bow and pushers included), its margins from the left and the bottom edges (shares of the view's height: its
+ * foot on the ruler's, the ruler's card starting at 0.31 of the height, shelf.ts), and its tilt (rad about x: lying on
+ * its back, seen at the battle camera's usual 43 degrees, as the ruler is), turn and roll (none). */
+export const WATCH_PLACE = { depth: 1, share: 0.23, margin: 0.03, bottom: 0.015, tilt: -(Math.PI / 2 - 0.75), turn: 0, roll: 0 } as const;
 /** How far the watch comes down each frame as the HUD arrives (from 1, up out of the frame, to 0: about a third of a
  * second at 60 frames a second, with the plates; feedback.css `kit-arrive`), and how far it goes up as it leaves. */
 const LAND_PER_FRAME = 0.05, LEAVE_PER_FRAME = 0.04;
@@ -23,8 +26,8 @@ interface Box { left: number; top: number; right: number; bottom: number }
  * rung draws the world at fewer, never the watch). */
 export function watchBox(view: { w: number; h: number }, aspect: number, dpr: number): { box: Box; picture: { w: number; h: number } } {
   const hPx = Math.round(WATCH_PLACE.share * view.h), wPx = Math.round(hPx * aspect);
-  const right = view.w - Math.round(WATCH_PLACE.margin * view.h), top = Math.round(WATCH_PLACE.margin * view.h);
-  return { box: { left: right - wPx, top, right, bottom: top + hPx }, picture: { w: Math.max(1, Math.round(wPx * dpr)), h: Math.max(1, Math.round(hPx * dpr)) } };
+  const left = Math.round(WATCH_PLACE.margin * view.h), bottom = view.h - Math.round(WATCH_PLACE.bottom * view.h);
+  return { box: { left, top: bottom - hPx, right: left + wPx, bottom }, picture: { w: Math.max(1, Math.round(wPx * dpr)), h: Math.max(1, Math.round(hPx * dpr)) } };
 }
 
 /** The card showing the watch in `box` raised by `lift` CSS px, in the overlay camera's frame (its origin, looking down
@@ -40,7 +43,6 @@ export function cardPose(box: Box, lift: number, camera: { fov: number; aspect: 
  * or not. */
 export const leavingNext = (leaving: number, isAway: boolean): number => Math.min(1, Math.max(0, leaving + (isAway ? LEAVE_PER_FRAME : -LAND_PER_FRAME)));
 
-/** How high the watch stands as it leaves, CSS px of a view `viewH` high. */
-export const liftOf = (leaving: number, viewH: number): number => leaving * leaving * viewH * 0.6;
-/** The watch's swing on its bow as it comes down, rad: a turn that dies out as it lands; none while it leaves. */
-export const swingOf = (leaving: number, isAway: boolean): number => (isAway ? 0 : Math.sin(leaving * Math.PI * 2.5) * leaving * 0.3);
+/** How high the watch stands as it leaves, CSS px of a view `viewH` high: below its place (it drops out of the frame's
+ * bottom edge with the ruler, lying on the table). */
+export const liftOf = (leaving: number, viewH: number): number => -leaving * leaving * viewH * 0.4;

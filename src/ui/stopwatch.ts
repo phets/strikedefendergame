@@ -1,11 +1,11 @@
 /**
  * The battle's watch (a video game's HUD; the owner's 12-hour watch of 2026-12-14): 3D MODELS' pocket stopwatch
- * (packed/props/stopwatch.glb) dressed as a 12-hour watch (src/ui/stopwatchModel.ts), held still in the top-right
- * corner of the view. It shows the mission's time of day (src/ui/missionClock.ts): the wave the briefing times comes
+ * (packed/props/stopwatch.glb) dressed as a 12-hour watch (src/ui/stopwatchModel.ts), lying on its back on the
+ * table to the left of the white ruler (the owner's "Yes, move it" of 2026-12-14), seen as the ruler is. It shows the mission's time of day (src/ui/missionClock.ts): the wave the briefing times comes
  * at the briefed time.
  *
- * - **Its own camera:** a narrow one looking straight at it draws it into a picture of
- *   its own, multisampled, which a flat card in the view's overlay scene shows in the corner (the look's post chain
+ * - **Its own camera:** a narrow one, the watch tilted back before it as the battle camera sees the table, draws it
+ *   into a picture of its own, multisampled, which a flat card in the view's overlay scene shows in the corner (the look's post chain
  *   composites it over the world; the stand-in view draws it after its scene). The overlay's wide camera would stretch
  *   the model into an oval there; a card square to it keeps its picture's shape, so the face is a true circle.
  * - **In front of everything** but the debris: the page's battle layers are masked by its outline, read back from its
@@ -42,7 +42,7 @@ import { watchPresses } from './stopwatchInput';
 import { watchLook } from './stopwatchLook';
 import { drawPicture, lightWatchBy, PARTS, type Part, type StopwatchModel } from './stopwatchModel';
 import { isProjectorLit } from './projectorLight';
-import { cardPose, leavingNext, liftOf, WATCH_PLACE, swingOf, watchBox } from './stopwatchPlace';
+import { cardPose, leavingNext, liftOf, WATCH_PLACE, watchBox } from './stopwatchPlace';
 
 export { loadStopwatch } from './stopwatchModel';
 
@@ -63,7 +63,7 @@ export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: 
   /** How far up the card stands as it leaves, CSS px; whether the picture must be drawn again. */
   let lift = 0, isStale = true;
   /** The watch placed: its picture sized to its box on the screen in device pixels, its card square to the overlay
-   * camera at the top-right corner with a margin (watchBox). */
+   * camera at the bottom-left corner, left of the ruler (watchBox). */
   const placeWatch = () => {
     if (!camera) return;
     const { box, picture: size } = watchBox({ w: innerWidth, h: innerHeight }, aspect, devicePixelRatio || 1);
@@ -72,7 +72,7 @@ export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: 
     // (Set only once the watch is placed: a box of nothing at the corner would push the chips off the top left.)
     setKeepOut(keepOut);
   };
-  /** The card where the watch stands now (lifted as it leaves, swung on its bow as it lands; cardPose). */
+  /** The card where the watch lies now (dropped as it leaves; cardPose). */
   const placeCard = (swing: number) => {
     if (!camera) return;
     const pose = cardPose(keepOut, lift, camera, { w: innerWidth, h: innerHeight });
@@ -149,7 +149,7 @@ export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: 
     }
   };
   /** Away (the dive not landed yet) or over (the battle's end): the plates are off their edges (feedback.ts setHudAway,
-   * `over`), the watch up out of the frame; it swings down on its bow as they arrive, and rises as they leave. Placed
+   * `over`), the watch down out of the frame with the ruler; it comes up as they arrive, and drops as they leave. Placed
    * again only when the view's size changes or while it moves. */
   const placeIfMoved = () => {
     const isAway = isHudAway();
@@ -159,7 +159,7 @@ export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: 
     placedW = innerWidth; placedH = innerHeight;
     placeWatch();
     lift = liftOf(leaving, innerHeight);
-    placeCard(swingOf(leaving, isAway));
+    placeCard(0);
     placeHits();
   };
 

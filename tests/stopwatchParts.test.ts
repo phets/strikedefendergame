@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { nextSpeed, toggledSpeed, type Clock } from '../src/rules/clock';
 import { coverageOf, maskOf } from '../src/ui/outlineMask';
 import { actOn, watchKeyOf } from '../src/ui/stopwatchInput';
-import { cardPose, leavingNext, liftOf, WATCH_PLACE, swingOf, watchBox } from '../src/ui/stopwatchPlace';
+import { cardPose, leavingNext, liftOf, WATCH_PLACE, watchBox } from '../src/ui/stopwatchPlace';
 
 const VIEWS = [{ w: 1280, h: 720 }, { w: 1366, h: 768 }, { w: 1920, h: 1080 }, { w: 2560, h: 1080 }, { w: 800, h: 1200 }];
 
@@ -18,8 +18,8 @@ describe('where the stopwatch stands', () => {
   it('its box and picture size are the old placing\'s', () => {
     for (const view of VIEWS) for (const aspect of [0.76, 1]) for (const dpr of [1, 1.25, 2]) {
       const hPx = Math.round(WATCH_PLACE.share * view.h), wPx = Math.round(hPx * aspect);
-      const right = view.w - Math.round(WATCH_PLACE.margin * view.h), top = Math.round(WATCH_PLACE.margin * view.h);
-      expect(watchBox(view, aspect, dpr)).toEqual({ box: { left: right - wPx, top, right, bottom: top + hPx }, picture: { w: Math.max(1, Math.round(wPx * dpr)), h: Math.max(1, Math.round(hPx * dpr)) } });
+      const left = Math.round(WATCH_PLACE.margin * view.h), bottom = view.h - Math.round(WATCH_PLACE.bottom * view.h);
+      expect(watchBox(view, aspect, dpr)).toEqual({ box: { left, top: bottom - hPx, right: left + wPx, bottom }, picture: { w: Math.max(1, Math.round(wPx * dpr)), h: Math.max(1, Math.round(hPx * dpr)) } });
     }
   });
 
@@ -42,12 +42,8 @@ describe('where the stopwatch stands', () => {
     expect(frames).toBe(20);
   });
 
-  it('rises by the square of its share, swings only while it lands', () => {
-    for (const leaving of [0, 0.25, 0.5, 1]) {
-      expect(liftOf(leaving, 768)).toBe(leaving * leaving * 768 * 0.6);
-      expect(swingOf(leaving, false)).toBe(Math.sin(leaving * Math.PI * 2.5) * leaving * 0.3);
-      expect(swingOf(leaving, true)).toBe(0);
-    }
+  it('drops out of the bottom edge by the square of its share', () => {
+    for (const leaving of [0, 0.25, 0.5, 1]) expect(liftOf(leaving, 768)).toBe(-leaving * leaving * 768 * 0.4);
   });
 });
 
