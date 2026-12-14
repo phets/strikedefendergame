@@ -327,8 +327,7 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
     road r15558, (1486.5, -2731.5)-(1471, -2705.5)) lay 165 m north of the detailed patch (patch-geisa-wide, where the river is carved and
     its bridges built; the area's ground runs on far past it); the patch grew north to take it in,
     and the crossing made for the game at Geisa's north-east corner ((834, -3790)-(900, -3834)) left ULSTER.
-    EAST QUARTER still lays it (its stretch 1's bridge) and starts on a bridgehead there: the chain to ULSTER's win
-    is the owner's to settle.
+    EAST QUARTER followed (the owner, 2026-12-14: "Yes, from B278"): no Geisa mission lays an invented crossing.
   - **Take the north bridge** (the owner, 2026-12-13: "Yes, take the bridge"; `front.take`, `src/rules/frontTake.ts`):
     the mission names the bridge to take by its line (`front.take`, the B278's r15558). Won only once every pushing stretch is at its edge
     with our line on the crossing's stretch on the far bank (`isTaken`), both held `hold.stand` (20) s on end
@@ -347,16 +346,21 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
 - **The chapter's missions chain on the ground** (2026-12-11): each starts where the one before leaves our line.
   - SOUTH BRIDGE's win leaves an L: stretches 0-2 (x 50-770) on the Ulster at the south bridge and Geisa's southern
     end (y about -5300 to -5380), 3-4 still on the L1026 west of the town. With ULSTER's win, all the west bank is ours.
-  - EAST QUARTER starts there: stretches 1-6 on the west bank as before, stretch 0 on ULSTER's bridgehead east of the
-    B278 on mission 2's stretch 3 at its win, slanted along the B278 from x 1367 in the south to 1613 in the north
-    (`front.bend` [246, 0, ...], `at` 967; `tests/geisaTown.test.ts` pins both ends within 10 m). The bend slants
-    stretch 0's far edge too (x 1760 to 2006; the ink draws past the patch, to the area's extent). Its `front.crossings` lays ULSTER's former
-    made crossing again, so stretch 1 is bridged by it (three ways over: the crossing, the town bridge, the south
-    bridge). The counter-attack's act begins at `across: 2` (with the slanted start the bridgehead stands 123 m less
-    past stretch 1, and at `across: 3` the first counter column found a bigger bulge elsewhere on 3 seeds of 5; at 2 it
-    hits the bridgehead on 5 of 5). The counter column's first shoulder is the bridgehead's: left unanswered it cuts
-    the bridgehead off (the rule that exists). Stand-in (seeds 41-45, two kills every 20 s): won 7:34-9:56 (9:05-11:15
-    with the straight start); left alone lost 5:18-6:55.
+  - EAST QUARTER starts there (the owner, 2026-12-14: "Yes, from B278"): ten stretches of 281 m, its axis due east
+    (`from` (400, -4000), `to` (1760, -4000)), from y -2595 (stretch 0's north side) to -5405 as before. **Stretch 0
+    starts on ULSTER's win line** over the B278's bridge south-west of Borsch, slanted along it from (1693, -2876) to
+    (1791, -2595) (`front.bend` [98, 0, ...], `at` 1293; `tests/geisaTown.test.ts` pins both ends within 10 m); it
+    stands at its far edge from the start, so it holds the bridgehead. Stretches 1-9 start on the Ulster's west bank
+    (`at` the near bank less 10 m, as before). **No crossing made for the game:** stretch 0 is bridged by the B278's
+    bridge, stretch 5 by the town bridge (r16103), stretch 9 by the south bridge (r5594); the others cross the Ulster
+    only once a neighbour stands across (`frontRiver.ts isWidened`), so the bridgehead widens south stretch by stretch
+    and the town and south bridges widen theirs. Red's lines: the old stretches' counts on the bands that took their
+    place (3-9), three each on the new 0-2 (north of Geisa and at Borsch); the ZSUs on 5 and 9. Entries, waves,
+    timing, the reserve and our platoons (from the west, `ours.entry`) as before. The counter-attack's act still begins
+    at `across: 2`. Stand-in (seeds 41-45, the strike's kills the enemy nearest our line; main for comparison): two
+    every 20 s won 9:04-12:14 (main 11:10-12:47); one every 20 s won 2, lost 2, one undecided in 22 minutes (main
+    lost all five, 5:07-11:14); one every 25 s won 1, lost 3, one undecided (main lost all five); left alone lost
+    5:55-14:45 (main 5:07-7:54).
   - Its numbers: move max 2.6, free 3.5; reserve 36; the act's later columns 50 and 55 s apart. Rules stand-in, seeds
     41-45, answering the counter column first: one kill every 20 s won 9:45-15:22, every 25 s 13:20-19:08 (one not won
     in 22); left alone lost 5:26-9:49. Touchy: one more red tank on a stretch turns several seeds into losses.

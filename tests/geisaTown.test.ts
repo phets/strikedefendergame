@@ -16,7 +16,7 @@ import { startMission } from '../src/rules/mission';
 import { stepBattle } from '../src/rules/step';
 import { isFrontWon } from '../src/rules/front';
 import { topOf } from '../src/rules/frontRiver';
-import { frameOf, leftOf, onStretch, pointOf } from '../src/rules/frontFrame';
+import { depthOf, frameOf, leftOf, onStretch, pointOf } from '../src/rules/frontFrame';
 import { makeArea, type AreaFile, type River, type Road } from '../src/area/area';
 import { CHAPTER_OF, MISSIONS } from '../src/missions';
 
@@ -53,14 +53,17 @@ describe('the enemy’s reserve in a mission in acts', () => {
     expect(isFrontWon(s)).toBe(true);
   });
 
-  it('starts its bridgehead east of the B278, slanted along it', () => {
-    // (Each end of stretch 0's start line, within 10 m. It was mission 2's stretch 3 at its win while ULSTER crossed by
-    // a bridge made for the game at Geisa's north-east corner; since ULSTER takes the B278's real bridge 1.1 km north
-    // (2026-12-14), the chain to mission 2's win is the owner's to settle, and mission 4's start is pinned on its own.)
-    const f = m.front!, at0 = onStretch(f.ours.at, 0);
-    const ends = [leftOf(f, 0), leftOf(f, 1)].map(across => pointOf(f, at0, across));
-    expect(Math.hypot(ends[0]!.x - 1613, ends[0]!.y + 3515)).toBeLessThan(10);
-    expect(Math.hypot(ends[1]!.x - 1367, ends[1]!.y + 3785)).toBeLessThan(10);
+  it('starts the bridgehead where mission 2’s win leaves it, at the B278’s bridge south-west of Borsch', () => {
+    // (Mission 2's stretch 0 at its far edge, less `won`: its line at the win, over the B278's bridge (the owner,
+    // 2026-12-14: "Yes, from B278"). Each end of mission 4's stretch 0 lies on it, within 10 m.)
+    const m2 = MISSIONS['geisa-nw']!.front!, f = m.front!, q2 = frameOf(m2), line2 = q2.length - B.frontRules!.won;
+    const at0 = onStretch(f.ours.at, 0);
+    for (const across of [leftOf(f, 0), leftOf(f, 1)]) {
+      const p = pointOf(f, at0, across);
+      expect(Math.abs(depthOf(m2, q2, p.x, p.y) - line2)).toBeLessThan(10);
+    }
+    // (And no crossing made for the game: its stretches cross by the map's bridges or not at all.)
+    expect(f.crossings ?? []).toEqual([]);
   });
 
   it('is the Geisa chapter’s mission 4 on the big table', () => {

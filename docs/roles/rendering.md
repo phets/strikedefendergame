@@ -168,7 +168,7 @@ This game is WebGPU (HOUSE-RULES 0).
     parapets, the south's (r5594) and the B278's south-west of Borsch (r15558, ULSTER's bridge to take, on the detailed
     patch since it grew north on 2026-12-14) concrete beam bridges with galvanised railings, as a federal road's over a small
     river was built in the 1960s and 70s; the front's crossings made for the game that cross a course
-    (`crossingBridges.ts`: EAST QUARTER's, the rules' bridge from the battle's start) an engineers'
+    (`crossingBridges.ts`: none in a Geisa mission since 2026-12-14, the rules' bridge from the battle's start) an engineers'
     panel bridge in place of the pontoons, its approaches painted on. A deck spans bank to bank at the road's level,
     abutments and wing walls at the water's edges, a pier where the opening passes 16 m. Their decks are ridden
     (`look.deckAt`, with the pontoons' in `heightAt`); the road paint under them is cut (`hardEdges.ts paintWorldRoad`,
