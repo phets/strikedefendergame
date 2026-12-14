@@ -137,10 +137,6 @@ export function rulerIn(scene: THREE.Scene): { slots: SlotFace[]; leaf: Leaf } {
   const hinge = new THREE.Mesh(new THREE.CylinderGeometry(RULER.t * 0.42, RULER.t * 0.42, w - 0.03, 20), new THREE.MeshStandardMaterial({ color: 0xd9d7d0, roughness: 0.4, metalness: 0.05, name: 'ruler hinge' }));
   hinge.rotation.z = Math.PI / 2; hinge.position.set(cx, BED.top - RULER.t * 0.75, RULER.far - RULER.sep / 2); hinge.castShadow = true;
   scene.add(hinge);
-  // What catches the ruler's shadow on the table (the picture's alpha: laid over the battle, it darkens the map there).
-  const catcher = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.6, RULER_D * 3.2), new THREE.ShadowMaterial({ opacity: 0.32 }));
-  catcher.rotation.x = -Math.PI / 2; catcher.position.set(cx, TABLE_Y - 0.0005, cz - RULER_D * 0.6); catcher.receiveShadow = true; catcher.name = 'table shadow';
-  scene.add(catcher);
   const slots = Array.from({ length: SHELF.stands }, (_, k) => { const f = slotFace(k, BED.top); scene.add(f.mesh); return f; });
   return { slots, leaf: leafIn(scene, w, cx, body) };
 }
