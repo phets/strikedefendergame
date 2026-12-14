@@ -15,7 +15,8 @@
  *
  * Not real: no crew wastes rounds or missiles so. It is the game's way of drawing a reach in the world. Every choice
  * (bearings, times) is from a hash of the vehicle and the time, the same every frame; the rules decide nothing here.
- * The rounds, trails and flashes go to flightFx.ts, the puffs to smoke.ts: no draw of its own.
+ * The rounds, trails and flashes go to flightFx.ts, the puffs to smoke.ts (each one of the puff atlas's shapes, its seed's,
+ * smokeAtlas.ts; the spurts in clumps along the edge, every one on it, as many as before): no draw of its own.
  *
  * @module
  */
@@ -45,6 +46,12 @@ const SPURT = { life: 6.5, from: 3, to: 13, px: 24, density: 0.9, scatter: 4 } a
  * and how fast that slows; how far it drifts with the wind (a share of the wind's speed); the dark kick at the moment
  * of impact, its life, s, and size over the spurt's. */
 const DUST_LOOK = { dark: [0.32, 0.28, 0.21], pale: [0.64, 0.58, 0.46], spread: [0.5, 1.6], bearing: 0.025, timing: 0.2, kick: 14, slow: 1.1, drift: 1.2, kickLife: 1.6, kickSize: 0.7 } as const;
+/** The spurts in clumps, not evenly along the edge (the owner, 2026-12-14, "Yes, vary them"): the rounds `group` by
+ * `group`, each pulled toward its group's middle along the sweep by a share between `pull`'s two; and each its own life,
+ * a share of SPURT.life between `life`'s two (a share of 1 on the average: as many on the edge as before). */
+const CLUMP = { group: 5, pull: [0.25, 0.7], life: [0.85, 1.15] } as const;
+/** The flak's own spread, each puff's: its size, density and life, shares between each pair's two; its shade, ± a share. */
+const FLAK_LOOK = { size: [0.7, 1.35], density: [0.8, 1.15], life: [0.85, 1.15], shade: 0.18 } as const;
 /** The kick's colour (linear): the earth thrown up, dark and wet. */
 const CLOD = [0.16, 0.13, 0.1] as const;
 /** A tracer round's width on the screen, px (the hot thing in the picture), and its glow's; the muzzle flash's, px. */
@@ -89,17 +96,20 @@ export function createAaReach(heightAt: HeightFn) {
   const trail = () => { const t = trailPool[trails.length] ??= { from: xyz(), to: xyz(), age: 0 }; trails.push(t); return t; };
   const spark = (at: Xyz) => { const p = sparkPool[sparks.length] ??= { at: xyz() }; Object.assign(p.at, at); sparks.push(p); };
   const flash = (at: Xyz, age: number, px?: number) => { const f = flashPool[flashes.length] ??= { at: xyz(), age: 0 }; Object.assign(f.at, at); f.age = age; f.px = px; flashes.push(f); };
+  /** (Every puff here one of the puff atlas's shapes, smokeAtlas.ts: its seed picks it.) */
   const puff = (at: Xyz, size: number, f: number, colour: readonly number[], density: number, seed: number) => {
     // (Its own colour, copied: a colour worked out per puff is not kept by reference.)
-    const p = puffPool[puffs.length] ??= { x: 0, y: 0, z: 0, size: 0, f: 0, colour: [0, 0, 0], density: 0, seed: 0 };
+    const p = puffPool[puffs.length] ??= { x: 0, y: 0, z: 0, size: 0, f: 0, colour: [0, 0, 0], density: 0, seed: 0, isShaped: true };
     const own = p.colour as number[];
     own[0] = colour[0]!; own[1] = colour[1]!; own[2] = colour[2]!;
     p.x = at.x; p.y = at.y; p.z = at.z; p.size = size; p.f = f; p.density = density; p.seed = seed;
     puffs.push(p);
   };
   const muzzle = xyz(), end = xyz(), tmp2 = xyz();
-  /** A spurt's earth colour, worked out here and copied into its puff. */
+  /** A spurt's earth colour, a flak puff's shade, worked out here and copied into its puff. */
   const tint = [0, 0, 0];
+  /** `a` + (`b` − `a`) × `s`: a share `s` between a pair. */
+  const between = (pair: readonly [number, number], s: number) => pair[0] + (pair[1] - pair[0]) * s;
 
   /** Where round `r` of burst `n` of stream `k` of gun `g` burns out, into `out`. */
   const roundEnd = (g: AaPose, k: number, n: number, r: number, out: Xyz) => {
@@ -125,10 +135,12 @@ export function createAaReach(heightAt: HeightFn) {
     flash(muzzle, 0.15 + 0.5 * hash(g.id, Math.floor(t * 20), 9), MUZZLE_PX);
     for (let i = 0; ; i++) {
       const k = last - i, fired = k * SWEEP.spacing, age = t - fired - hash(g.id, k, 8) * DUST_LOOK.timing;
-      if (age > SWEEP.flight + SPURT.life + DUST_LOOK.timing) break;
+      if (age > SWEEP.flight + SPURT.life * CLUMP.life[1] + DUST_LOOK.timing) break;
       if (fired < 0) break;
       if (age < 0) continue;
-      const az = bearing(fired) + (hash(g.id, k, 7) - 0.5) * 2 * DUST_LOOK.bearing;
+      // (Pulled toward its group's middle along the sweep: clumps along the edge, every one still on it.)
+      const group = Math.floor(k / CLUMP.group), middle = (group * CLUMP.group + (CLUMP.group - 1) / 2) * SWEEP.spacing;
+      const az = bearing(fired + (middle - fired) * between(CLUMP.pull, hash(g.id, group, 15))) + (hash(g.id, k, 7) - 0.5) * 2 * DUST_LOOK.bearing;
       landing(g, az, end);
       const s = age / SWEEP.flight;
       if (s < 1) {
@@ -146,8 +158,9 @@ export function createAaReach(heightAt: HeightFn) {
       const after = age - SWEEP.flight, off = (hash(g.id, k, 5) - 0.5) * 2 * SPURT.scatter;
       // (Gone at the end of its life: the loop keeps a round DUST_LOOK.timing past it, and a life share over 1 drew as a
       // white square, smoke.ts.)
-      if (after >= SPURT.life) continue;
-      const gx = end.x + Math.sin(az) * off, gy = end.y + Math.cos(az) * off, ground = heightAt(gx, gy), f = after / SPURT.life;
+      const life = SPURT.life * between(CLUMP.life, hash(g.id, k, 14));
+      if (after >= life) continue;
+      const gx = end.x + Math.sin(az) * off, gy = end.y + Math.cos(az) * off, ground = heightAt(gx, gy), f = after / life;
       const spread = DUST_LOOK.spread[0] + (DUST_LOOK.spread[1] - DUST_LOOK.spread[0]) * hash(g.id, k, 10);
       const size = Math.max(SPURT.from + (SPURT.to - SPURT.from) * Math.sqrt(f), SPURT.px * metresPerPx) * spread;
       const rise = (DUST_LOOK.kick / DUST_LOOK.slow) * (1 - Math.exp(-DUST_LOOK.slow * after)), drift = after * DUST_LOOK.drift;
@@ -169,7 +182,7 @@ export function createAaReach(heightAt: HeightFn) {
     for (let k = 0; k < BURST.streams; k++) {
       const clock = t / BURST.period + k / BURST.streams, now = Math.floor(clock);
       // This burst and the last ones still showing (their rounds in flight, their flak hanging).
-      for (let n = now; n > now - 2 - Math.ceil((FLAK.life + BURST.flight) / BURST.period); n--) {
+      for (let n = now; n > now - 2 - Math.ceil((FLAK.life * FLAK_LOOK.life[1] + BURST.flight) / BURST.period); n--) {
         const since = (clock - n) * BURST.period;
         for (let r = 0; r < BURST.rounds; r++) {
           const age = since - r * BURST.spacing;
@@ -189,9 +202,12 @@ export function createAaReach(heightAt: HeightFn) {
           const after = age - BURST.flight;
           if (after < FLASH_S) flash(end, after / FLASH_S);
           // (One puff a burst, at its last round: a necklace of air bursts round the reach, every bearing filled.)
-          if (after < FLAK.life && r === BURST.rounds - 1) {
-            const f = after / FLAK.life;
-            puff(end, Math.max(FLAK.from + (FLAK.to - FLAK.from) * Math.sqrt(f), FLAK.px * metresPerPx), f, FLAK.colour, FLAK.density, hash(g.id, k * 13 + r, n));
+          const seed = hash(g.id, k * 13 + r, n), life = FLAK.life * between(FLAK_LOOK.life, hash(g.id, k + 40, n));
+          if (after < life && r === BURST.rounds - 1) {
+            const f = after / life, shade = 1 + (hash(g.id, k + 50, n) - 0.5) * 2 * FLAK_LOOK.shade;
+            for (let c = 0; c < 3; c++) tint[c] = FLAK.colour[c]! * shade;
+            const size = Math.max(FLAK.from + (FLAK.to - FLAK.from) * Math.sqrt(f), FLAK.px * metresPerPx) * between(FLAK_LOOK.size, hash(g.id, k + 60, n));
+            puff(end, size, f, tint, FLAK.density * between(FLAK_LOOK.density, hash(g.id, k + 70, n)), seed);
           }
         }
       }

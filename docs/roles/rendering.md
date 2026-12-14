@@ -45,6 +45,14 @@ This game is WebGPU (HOUSE-RULES 0).
   stretched along the throw (gpuFx.ts stretches a card along its own x, then turns it), the rest clustered round the
   foot; up to a quarter of a blast's left out, so the count varies. The chunks, and so their landing puffs, follow the
   same spokes. Same particle count as before.
+- **The anti-aircraft's puffs** (the owner, 2026-12-14, "Yes, vary them"): the dust spurts along a gun's reach and its
+  flak (`aaReach.ts`) are loose puffs marked `isShaped`, drawn by `smoke.ts` as one of the puff atlas's eight soft
+  shapes (`smokeAtlas.ts`, drawn by code at load, noise helpers shared with the dirt's in `atlasNoise.ts`), its shape,
+  turn and stretch (area kept) from its seed, its coverage SHAPED_GAIN over the texel's (the shapes cover two thirds
+  of what the round did). The spurts come in clumps along the edge (`CLUMP`: rounds pulled toward their group's
+  middle along the sweep), each its own life; the flak its own size, density, life and shade. A cue (the reach's
+  edge, a limiting rule shown in the world): every spurt still on the edge, as many as before
+  (`tests/aaReach.test.ts`). Every other smoke puff is still the soft round.
 - **Glare** (`src/render/look/glare.ts`): the scene pass writes a third attachment, `glow` (only the effects' light;
   every other material writes 0 that covers by its alpha), bloomed by three's BloomNode and added before the grade.
   AgX greys bright orange to peach whatever the input (no linear colour comes out saturated orange through it), so
