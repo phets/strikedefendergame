@@ -4,7 +4,7 @@
  * "it should unfold from the bottom"): two leaves of white plastic lying shut on the table, the hinge a thin moulded
  * barrel along the far edge. The top leaf is the ruler: six slots printed on it (a pad each, its key number at its
  * corner, the unit's call sign under it, a straight black underline under the picked one), the units' desk models
- * standing on their pads, the mission's pennants standing in its right end, the tally counter lying at its end. The
+ * standing on their pads, the tally counter lying at its end. The
  * bottom leaf is the purchase: pressing an empty slot slides it out from under the ruler toward the battle, the kinds
  * for sale standing on it in grey primer over their prices on DYMO tape (black where the money covers them, red where
  * it does not), and lifts it level with the ruler, its near edge seated in the hinge; it slides back under when closed.
@@ -24,10 +24,10 @@ import { LABEL_PRINTS } from './dymo';
 
 /** The ruler's measures, m, in the shelf's frame (x along it, y up, z toward the player): its leaves' thickness (2 mm
  * plastic at the ruler's scale, a little over 1 % of its depth) and the air between them; its far and near edges; its
- * left end (room past the first slot) and its right end (past the pennants); the gap the open leaf leaves at the
+ * left end and its right end (a little room past the first and the last slot); the gap the open leaf leaves at the
  * hinge; where a slot's call sign is printed and its height. */
 export const RULER = {
-  t: 0.018, gap: 0.002, far: -0.15, near: 0.265, left: -SHELF_W / 2 + SHELF.money - 0.04, right: SHELF_W / 2 + 0.01, sep: 0.03,
+  t: 0.018, gap: 0.002, far: -0.15, near: 0.265, left: -SHELF_W / 2 + SHELF.money - 0.04, right: -SHELF_W / 2 + SHELF.money + SHELF.stands * SHELF.pitch + 0.04, sep: 0.03,
   label: { z: CUT.z + CUT.halfD + 0.072, h: 0.09 },
 } as const;
 /** The ruler's depth across, m. */

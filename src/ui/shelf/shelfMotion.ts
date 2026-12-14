@@ -23,7 +23,7 @@ export const REST = { yaw: -Math.PI / 2, pitch: 0, roll: 0 } as const;
 
 /** The picked aircraft: its lift-off, s; how high it holds over the stand, m; its sway's roll, pitch and yaw, rad, and
  * their rates, Hz (none a multiple of another: never the same figure twice); its bob, m and Hz; its bank. */
-export const FLY = { liftS: 0.35, up: 0.08, roll: 0.13, rollHz: 0.31, pitch: 0.05, pitchHz: 0.47, yaw: 0.07, yawHz: 0.19, bob: 0.007, bobHz: 0.83, bank: -0.22 } as const;
+export const FLY = { liftS: 0.35, up: 0.035, roll: 0.13, rollHz: 0.31, pitch: 0.05, pitchHz: 0.47, yaw: 0.07, yawHz: 0.19, bob: 0.007, bobHz: 0.83, bank: -0.22 } as const;
 
 /** A flight off the shelf or back to it: how long, s; its path's control points from the seat, m (x along the shelf,
  * y up, z toward the viewer: the picture's bottom edge is about z 0.25 at the shelf's height, so the last point is

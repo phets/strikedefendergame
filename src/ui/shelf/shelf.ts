@@ -3,8 +3,8 @@
  * units as desk models standing on its six slots, seen as the battle's camera sees the table, held in front of the
  * camera as the stopwatch is (its own scene and camera drawn into a picture of its own, shown on a flat card in the
  * view's overlay, at the bottom with room for the watch at its left), rebuilt and updated from the panels' model
- * (src/game/hudModel.ts). The money is the tally counter at its end, the mission's stars the pennants in its right
- * end; the store its bottom leaf, sliding out from under it (storeUi.ts).
+ * (src/game/hudModel.ts). The money is the tally counter at its end (the mission's stars are not on it: the owner's
+ * mock-up has none); the store its bottom leaf, sliding out from under it (storeUi.ts).
  *
  * - **Picking:** a press on a unit's slot or its number key (1–6): a straight black underline under its call sign on
  *   the ruler; the picked aircraft lifts off its pad and flies above it, swaying, its propellers turning or its engines
@@ -36,7 +36,6 @@ import { RULER, RULER_D, tallyIn } from './ruler';
 import { BED, layInCutOut } from './foamBed';
 import { CUT } from './cutOut';
 import { LABEL_PRINTS } from './dymo';
-import { dressStarsEnd } from './shelfEnds';
 import { createShadowWatch } from '../../render/core/shadowWatch';
 import { followCpuCut, isCpuCut, isShelfDrawnAlways } from '../../render/core/cpuCut';
 import { mergeStill, stillMeshesOf } from './stillMerge';
@@ -138,13 +137,13 @@ function pictureSize(): { w: number; h: number } {
 /** The shelf on `renderer`: its scene and stands, its own camera, its picture and the card that shows it; `kinds`, the
  * game's assets, each made ready for a stand behind the table (readyModels). */
 async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSpec[] = []) {
-  const { scene, stands, stars, shelf, standsFile, leaf } = await shelfScene(renderer);
+  const { scene, stands, shelf, standsFile, leaf } = await shelfScene(renderer);
   // (The aircraft's damage masks read and sent now, behind the table: never at the battle's start.)
   await preloadScorch(renderer);
   // (Every kind a stand may be given in a battle, bought or arriving, made ready now: a new desk model's textures and
   // pipelines made in a battle, as a stand takes it, hold the battle's frames 45 to 61 ms.)
   const ready = await readyModels(kinds, renderer, scene);
-  const ends = { money: tallyIn(scene), stars: dressStarsEnd(stars, shelf) };
+  const ends = { money: tallyIn(scene) };
   const camera = new THREE.PerspectiveCamera(LENS.fov, SHELF_PLACE.aspect, 0.1, 40);
   const dist = LENS.high / (2 * Math.tan((LENS.fov * Math.PI) / 360)), at = new THREE.Vector3((FRAME.left + FRAME.right) / 2, 0.06, (FRAME.far + FRAME.near) / 2);
   camera.position.set(at.x, at.y + dist * Math.sin(LENS.pitch), at.z + dist * Math.cos(LENS.pitch)); camera.lookAt(at); camera.updateMatrixWorld();
@@ -393,7 +392,6 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
       open = Math.min(stands.length, purse.stands ?? stands.length);
       // (A card's print, the money's, a star's or a tag's, lands a moment after its change: the whole shelf drawn then.)
       let key = `${LABEL_PRINTS.count}|`, isMoving = model.ends.money.show(purse.money, now);
-      isMoving = model.ends.stars.show(purse.stars, now) || isMoving;
       slots.forEach((s, k) => { isMoving = show(s, stands[k]!, k, views[k], purse.turnarounds?.[k], purse.cooldowns?.[k], k < open, now) || isMoving; key += `${s.ringKey}|`; });
       // Away while the HUD is away (the dive not landed): the shelf below the screen's edge, rising as it lands.
       const was = away;

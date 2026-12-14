@@ -1,7 +1,6 @@
 /**
  * The unit shelf's own scene (a video game; the owner's white folding ruler of 2026-12-14, ruler.ts): the ruler with
- * its six slots and its purchase leaf, lit by the room's lamp from above and the left; the mission's pennants standing
- * in its right end (3D Models' stars module: its pins only, shelfEnds.ts); each slot's dressing: a clear acetate flap
+ * its six slots and its purchase leaf, lit by the room's lamp from above and the left; each slot's dressing: a clear acetate flap
  * over its pad with the unit's cooldown (flap.ts), a gun's shells standing at its front right, black cloth tape across
  * it when its unit is lost; its call sign and key number printed on the ruler. The stands file gives a gun's shells
  * only.
@@ -31,7 +30,7 @@ export const modelOf = (a: AssetSpec): string | undefined => a.model ?? STAND_MO
 export const isGunOf = (a: AssetSpec): boolean => !!PIECE_OF[a.id.replace(/-\d+$/, '')];
 
 export { SHELF, SHELF_W, standX } from './shelfMeasures';
-import { SHELF, SHELF_W, standX } from './shelfMeasures';
+import { SHELF, standX } from './shelfMeasures';
 
 /** One kind of stand's parts: its group, its wood (darkened when its unit is lost), its rounds' dots (the store's
  * items'), its band, its rod (an aircraft's), its shells (a gun's). */
@@ -54,7 +53,7 @@ export function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D
 }
 
 /** The parts of a file's group named `name`, or `name_<n>` (three's loader makes repeated names unique). */
-export const partsNamed = (g: THREE.Object3D, name: RegExp): THREE.Object3D[] => g.children.filter(o => name.test(o.name.replace(/_\d+$/, '')) || name.test(o.name));
+const partsNamed = (g: THREE.Object3D, name: RegExp): THREE.Object3D[] => g.children.filter(o => name.test(o.name.replace(/_\d+$/, '')) || name.test(o.name));
 /** `scene` drawn by `camera` into `picture` on `r` (the renderer's target, clear colour and shadows put back). */
 export function drawPicture(r: THREE.WebGPURenderer, picture: THREE.RenderTarget, scene: THREE.Scene, camera: THREE.Camera): void {
   const was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), shadows = r.shadowMap.enabled, tone = r.toneMapping;
@@ -77,17 +76,10 @@ function lightRoom(scene: THREE.Scene, env: THREE.Texture): void {
 }
 
 /** The shelf's scene: its lights, the white folding ruler (ruler.ts) with its six slots and its purchase leaf, the
- * mission's pennants standing in its right end (3D Models' stars module, its rail and foam left out), the stands'
- * dressing; returns them for the shelf to dress. */
-export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scene: THREE.Scene; stands: Stand[]; stars: THREE.Object3D; shelf: THREE.Group; standsFile: THREE.Group; leaf: Leaf }> {
+ * stands' dressing; returns them for the shelf to dress. */
+export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scene: THREE.Scene; stands: Stand[]; shelf: THREE.Group; standsFile: THREE.Group; leaf: Leaf }> {
   const scene = new THREE.Scene(), [shelf, standsFile] = await Promise.all([loaded(FILES.shelf), loaded(FILES.stands)]);
   lightRoom(scene, new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture);
-  // The stars end at the ruler's right: only its pins stand (in the ruler), its pennants and cards dressed on them
-  // (shelfEnds.ts); its own rail and foam are not the ruler's.
-  const stars = shelf.getObjectByName('shelf_end_stars')!.clone(true);
-  stars.position.set(SHELF_W / 2 - 0.13, 0, 0);
-  stars.traverse(q => { const m = q as THREE.Mesh; if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; let isPin = false; for (let o: THREE.Object3D | null = m; o && o !== stars; o = o.parent) isPin = isPin || /^(pin_\d|pennant|star_tag_\d|cork)/.test(o.name); if (!isPin) m.visible = false; });
-  scene.add(stars);
   const { slots, leaf } = rulerIn(scene);
   const shells = partsNamed(standsFile.getObjectByName('stand_gun')!, /^shell_\d$/), flaps = bayFlaps(SHELF.stands);
   const stands = slots.map((face, k) => {
@@ -102,7 +94,7 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
       lost: (l: boolean) => { isLost = l; },
       slate: (isUnit: boolean, isOpen: boolean, isPicked: boolean) => face.show({ callsign, key, isUnit, isOpen, isPicked, isLost }) };
   });
-  return { scene, stands, stars, shelf, standsFile, leaf };
+  return { scene, stands, shelf, standsFile, leaf };
 }
 
 /** A bay's cut-out dressed at `x` along the shelf (its middle at CUT.z): `shells` (the file's gun's, cloned) standing

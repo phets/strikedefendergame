@@ -34,5 +34,6 @@ export function layInCutOut(g: THREE.Object3D): void {
   const box = new THREE.Box3();
   g.traverse(o => { let shown = (o as THREE.Mesh).isMesh === true; for (let q: THREE.Object3D | null = o; q && shown; q = q.parent) shown = q.visible; if (shown) box.expandByObject(o); });
   const size = box.getSize(new THREE.Vector3());
-  g.scale.setScalar(fitScale(size.x, size.z));
+  // (Smaller than the pad by a margin all round: standing on the ruler, a model must sit inside its slot's outline.)
+  g.scale.setScalar(fitScale(size.x, size.z) * 0.8);
 }
