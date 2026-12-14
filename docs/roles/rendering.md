@@ -93,19 +93,23 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
-- **Projected ink on treetops, roofs and decks** (`render/ink-on-canopy`; the owner, 2026-12-14: ink must "fall on
-  treetops and roofs at full strength, like a real projector, instead of fading out under them"). The ground's marks
-  and the front's zones (`markNode.ts marksOver`, `frontZones.ts`) are read on the first surface the projector's light
-  meets, thrown straight down: the pixel and four round it vote (a point more than GROUND_OVER m and two depth texels
-  over the land's heights is a crown, a roof, a deck or a model), and the pixel's ray is settled onto a lid that high
-  over the land (the highest of them, eased in by their share), the marks read at its place on the map at full
-  strength. Under `DECK_M` (6 m) a deck, a low roof or a vehicle is its own plane; anything higher lies on one lid at
-  `CROWN_M` (14 m), a wood as one smooth canopy (each leaf's own point threw a line into specks, and a crown's near
-  upright sides into streaks from a low camera). Nothing under a crown is faint any more; only a screen mark held to a point a
-  hill hides is (the anchors' test: what the depth sees there is within GROUND_OVER of the land). Known edge: a ragged
-  seam of a px or two where a film mark's cut crosses a crown's outline. busyMinute on geisa-hold (5080, 1080p, two
-  runs each): main median 4.7 and 4.7 ms, p95 7.7 and 8.8; this 4.9 and 4.9, p95 7.8 and 7.7 (an earlier run's 0.2 to
-  0.7 s frames at 47 to 55 s not seen again in three more). Shots: `docs/shots/ink-on-canopy/` (`tools/inkCanopyShots.mjs`).
+- **Projected ink on treetops, roofs and decks** (`render/ink-on-canopy`, #686; the owner, 2026-12-14: ink must "fall
+  on treetops and roofs at full strength, like a real projector, instead of fading out under them"; the art director's
+  review the same day). The ground's marks and the front's zones (`markNode.ts marksOver`, `frontZones.ts`) are read on
+  the first surface the projector's light meets, thrown straight down, at full strength:
+  - **closed woods:** one canopy `CROWN_M` (14 m) over the land wherever the pixel's ray meets that lid inside the woods'
+    footprint (`woodsCover.ts`: the drawn trees' crowns stamped on a 5 m grid, blurred twice about 10 m each way, a
+    close and an open in one, woods under 6,000 m² left out), cut at 0.5: one clean curve, never leaf by leaf;
+  - **roofs** of any height (`roofsCover`: the village's `roofTopAt` baked on a 3 m grid over the table) and flat
+    surfaces under `DECK_M` (6 m: a deck, a vehicle's top): their own plane, the ink as strong as the light falling on
+    it (a wall takes none: the surface's facing from the four corner samples);
+  - **lone crowns and hedgerows** (off the woods, off any building, not flat): the land under them, a vital mark faint
+    there as before.
+  Tries dropped: each leaf's own point (specks), a lid following the crowns' sides (streaks), a lid at every tall
+  surface (chevrons torn at a wood's edge, ink on leaf cards). A screen mark held to a point is faint only behind a hill
+  (the anchors' test: what the depth sees there is within GROUND_OVER of the land). busyMinute on geisa-hold (5080,
+  1080p, two runs each): main median 4.7 and 4.7 ms, p95 7.7 and 8.8; this 5.0 and 5.0, p95 7.9 and 8.0. Shots:
+  `docs/shots/ink-on-canopy/` (`tools/inkCanopyShots.mjs`).
 - **The Ulster at Geisa and its three bridges** (`world/river-bridges`; the owner, 2026-12-13: the terrain along the river
   "breaks and does strange things", the bridges "need to actually look like bridges over a river"). Found by
   `tools/riverShots.mjs` (survey every 175 m, play zoom and close, a top-down strip; `bridges`; `worst`, the spots in
