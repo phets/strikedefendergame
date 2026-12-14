@@ -103,10 +103,11 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       // roofs at full strength; under them it was drawn faint at the ground under the crown, and half the ULSTER
       // bridge's ring was lost in the wood). The pixel's point and four round it (a texel of a depth drawn below the
       // canvas's size, and VOTE_PX more) each tested for a crown or a roof: more than GROUND_OVER m (and two texels of
-      // the depth's error) over the ground's height. Where half of them are, the marks lie on a lid that high over the
-      // ground (the highest of them, at most CROWN_M): a roof's own plane, a wood's crowns as one smooth canopy. (Each
-      // leaf's own point threw a line into specks across a wood, its crowns' heights metres apart pixel to pixel; and
-      // the vote keeps the gaps between crowns on the lid, 2026-12-14.)
+      // the depth's error) over the ground's height. The marks lie on a lid over the ground as high as the highest of them
+      // (at most CROWN_M: a roof's own plane, a wood's crowns as one smooth canopy), eased in by how many of them are:
+      // at a crown's outline the mark slides up onto it over a px or two. (Each leaf's own point threw a line into
+      // specks across a wood, its crowns' heights metres apart pixel to pixel; a lid all or nothing at the outline left
+      // a ragged seam of specks there; the vote keeps the gaps between crowns on the lid, 2026-12-14.)
       const w0 = u.inverse.mul(vec4(ndc, seenDepth, 1)), seen = w0.xyz.div(w0.w).toVar();
       const reach = vec2(0.5, 0.5).div(u.view.mul(depthScale)).div(u.cssToBuffer).add(vec2(VOTE_PX, VOTE_PX).div(u.view));
       const topShare = float(0).toVar(), lid = float(0).toVar();
@@ -117,7 +118,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
         const isTopI = di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER)));
         topShare.addAssign(select(isTopI, float(0.2), float(0))); lid.assign(select(isTopI, max(lid, overI), lid));
       }
-      lid.assign(select(topShare.greaterThan(0.5), min(lid, CROWN_M), float(0)));
+      lid.assign(min(lid, CROWN_M).mul(smoothstep(0.1, 0.7, topShare)));
       // Where the pixel's ray meets the lid (the ground's height where there is none): a step down the ray to it, then
       // secant steps (each from the last two points' misses): the ground's heights, smooth where the depth far off is
       // coarse. (Two plain steps left the point metres off over a slope, 2026-12-12; the secant settles it to
