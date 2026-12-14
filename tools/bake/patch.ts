@@ -198,10 +198,11 @@ function offTheWater(trees: Float32Array, rivers: readonly Course[], carved: (x:
   return new Float32Array(out);
 }
 
-/** How far from a river bridge's line no tree stands, m (a crown's reach past the deck and its railings: the bridge
- * shows from above, as the B278's over the Ulster did not under the riverside spruces, 2026-12-14); how far past the
- * line's ends the clearing runs, m (the approaches). */
-const BRIDGE_CLEAR = 22, BRIDGE_APPROACH = 30;
+/** How far from a river bridge's line no tree stands, m (a crown's reach past the deck and its railings, and the
+ * nearer crowns out of a play camera's line to it: the bridge reads as a bridge over the river, as the B278's over the
+ * Ulster did not under the riverside spruces, 2026-12-14); how far past the line's ends the clearing runs along the
+ * road, m (its approaches, clear of overhanging crowns). */
+const BRIDGE_CLEAR = 35, BRIDGE_APPROACH = 70;
 
 /** The road bridges over the courses `rivers`: each road line of `raw` the map marks a bridge with a point within
  * 30 m of a course's middle, as its ends (x, y, x, y). */

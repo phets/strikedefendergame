@@ -218,9 +218,14 @@ This game is WebGPU (HOUSE-RULES 0).
   fields, 97,600 trees of its own; 101 MB of files (11.4 MB gzipped), committed as every table's are. Its edges: west
   just behind the stream on Rasdorf's west side (the village's own edge; no line through Rasdorf is free of houses, so
   the stream is the break: the 70-odd houses west of it are the far ground's), north 976 m past the camp at Point Alpha (grown 476 m on 2026-12-14 to take in the B278's bridge over the Ulster
-  south-west of Borsch, r15558, ULSTER's bridge to take, with 300 m of its road past it: the far ground's dark roads
+  south-west of Borsch, r15558, ULSTER's bridge to take, with 300 m of its road past it: the far ground's roads
   overlap a patch 260 m in from its edge, `farGround.ts BLEND`, and the bridge stands clear of them; the border kit's course grown
-  with it from the Kolonnenweg's next way, OSM 32016599),
+  with it from the Kolonnenweg's next way, OSM 32016599). **The far roads in the painted look** (2026-12-14, the owner:
+  the B278 turned from the patch's white to a dark ribbon near Borsch): every far road and track takes the patch's own
+  white paint (`PAINTED_ROAD`) and the patch's paint widths by class (`PATCH_ROAD_WIDTH`, as tools/bake/patchFields.ts
+  ROAD_WIDTH), so a road runs over a patch edge in one paint and width; `?look=today` keeps the dark far roads. **No tree
+  within 35 m of a river bridge's line, nor 70 m along its road** (`patch.ts offTheBridges`), so a bridge reads over
+  its river,
   east the first table's, south 64 m past the Ulster bridge (614, -5392) and no further (the village south-west of it
   starts at y -5472 and would be cut). The first table, `patch-geisa`, stays for the old missions; a mission names its
   table (`"patch"` in its file, src/game/places.ts).
