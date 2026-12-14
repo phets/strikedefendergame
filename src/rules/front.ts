@@ -17,6 +17,14 @@
  *   tank on it, forward at the most, with none of ours, back at the most; with nobody on it, it is drawn level with
  *   its neighbours. A tank counts once it is near its line. The stretch's line is the rules' own (what the win, the
  *   loss and the count read); the tanks keep near it, the enemy's a gap beyond it, so the beaten side falls back.
+ * - **The stand-off** (the owner, 2026-12-14: "The enemies should engage from further out, not drive into enemy
+ *   fire"; "it needs to go in range of its own weapons"; src/rules/frontFrame.ts standOffOf, apartOf): the enemy's line
+ *   stands at his stand-off beyond ours, as far as his tanks' reach still holds every place of ours on the stretch,
+ *   not the mission's `gap`. Ours coming on close it, to the `gap` at the nearest, before he gives ground; ours giving
+ *   ground under his fire open it again, and he comes on only once they are past his stand-off (or gone: a stretch
+ *   with none of ours is won, and he comes on with the line). His ways to a place keep behind his own line's front
+ *   (src/rules/frontGround.ts `ahead`), so neither a column joining nor a tank's bound drives across in front of ours.
+ *   A meeting's line forms at the stand-off too, and a flanking tank still stands round our line's end.
  * - **Where a tank stands** (the owner, 2026-12-10: "like tanks, not a parade"; src/rules/frontSpots.ts): each
  *   crew picks its own place in a band round its line (`spots.fwd` m past it to `spots.back` m behind), by the
  *   ground (a wood's edge, beside a house, not the open field when cover is near; never water, a house or a road),
@@ -109,7 +117,7 @@ import { isHeldFront, isHoldWon, watchHold } from './frontReserve';
 import { isTakeHeld, watchTake } from './frontTake';
 import { refillLine } from './frontRefill';
 import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
-import { frameOf, gapToPoint, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
+import { apartOf, frameOf, standOffOf, gapToPoint, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
 // (The tests read these two from here, as before the rules were split.)
 export { turnOf } from './frontArrive';
@@ -157,7 +165,10 @@ export interface FrontState {
   reserve?: string[];
   /** A front whose enemy line is kept full (src/rules/frontRefill.ts): how many tanks have been sent to fill it;
    * absent before its first step, and in a front without a refill. */
-  refilled?: number }
+  refilled?: number;
+  /** How far beyond our line the enemy's stands on each stretch, m (src/rules/frontFrame.ts apartOf): absent while
+   * every stretch's is the mission's `gap`, as at the start ("The stand-off"). */
+  apart?: number[] }
 
 /** What the picture reads of the front (the front's report, src/game/frontReport.ts; the picture itself draws the units' zones, src/ui/frontZones.ts): the outline of the ground we hold
  * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
@@ -312,7 +323,7 @@ function countTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
  * stands on its bank with no way on, src/rules/frontRiver.ts isOnBank: where the river bends, a stretch whose bank lies
  * further on still reaches it). A neighbour closed by water beside this stretch's line is no
  * neighbour: the strip's edge. Written into BESIDE. */
-function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof BESIDE {
+function besideOf(f: FrontSpec, front: FrontState, k: number, flank: number): typeof BESIDE {
   const was = WAS[k]!, n = f.stretches;
   BESIDE.ahead = Infinity; BESIDE.flanked = 0; BESIDE.beside = Infinity;
   for (let j = k - 1; j <= k + 1; j += 2) {
@@ -321,7 +332,7 @@ function besideOf(f: FrontSpec, k: number, flank: number, gap: number): typeof B
     const isGuard = isHolding(f, j) && !isHolding(f, k);
     if (!isGuard) BESIDE.ahead = Math.min(BESIDE.ahead, lead);
     if (OURS[j]! > 0 && -lead >= flank) BESIDE.flanked++;
-    if (THEIRS_ON[j]! > 0 && !isOnBank(f, j, WAS) && !isGuard) BESIDE.beside = Math.min(BESIDE.beside, WAS[j]! + gap);
+    if (THEIRS_ON[j]! > 0 && !isOnBank(f, j, WAS) && !isGuard) BESIDE.beside = Math.min(BESIDE.beside, WAS[j]! + apartOf(f, front, j));
   }
   return BESIDE;
 }
@@ -342,7 +353,7 @@ function moveFront(f: FrontSpec, front: FrontState): void {
   const n = f.stretches, most = f.move.max, free = f.move.free, shape = f.shape;
   for (let k = 0; k < n; k++) WAS[k] = front.line[k]!;
   for (let k = 0; k < n; k++) {
-    const ours = OURS[k]!, theirs = THEIRS[k]!, was = WAS[k]!, at = besideOf(f, k, shape.flank, f.theirs.gap);
+    const ours = OURS[k]!, theirs = THEIRS[k]!, was = WAS[k]!, at = besideOf(f, front, k, shape.flank);
     let speed: number;
     if (!ours && !theirs) {
       // Nobody's: drawn level with its neighbours; a neighbour standing on its river bank holds it back no more (where
@@ -359,13 +370,28 @@ function moveFront(f: FrontSpec, front: FrontState): void {
     }
     // The enemy with ours on two sides falls back, unless a counter-attack column stands in his line there (it came to
     // break the shoulder: the counts decide); cut off, he fights on where he stands.
-    if (THEIRS_ON[k]! > 0 && !COUNTERED[k] && at.flanked && at.flanked + (ours ? 1 : 0) >= 2) speed = Math.max(speed, most * shape.back);
+    const isFlankedBack = THEIRS_ON[k]! > 0 && !COUNTERED[k] && at.flanked > 0 && at.flanked + (ours ? 1 : 0) >= 2;
+    if (isFlankedBack) speed = Math.max(speed, most * shape.back);
     const land = f.land?.[k]?.[Math.floor(was / LAND_STEP_M)], moved = atRiver(f, k, was, Math.max(0, was + speed * (land === LAND.forest ? f.move.forest : 1) * STEP), WAS);
     // (A holding stretch never past its hold line: src/rules/frontObjective.ts.)
     const next = Math.min(moved, Math.max(was, holdOf(f, k)));
     front.flow[k] = next > was + 1e-9 ? 1 : next < was - 1e-9 ? -1 : 0;
     front.line[k] = next;
+    standOff(f, front, k, was - next, isFlankedBack);
   }
+}
+
+/** The stand-off on stretch `k` after its line moved `back` m toward our edge this step (under 0: forward): while
+ * ours stand on it and fight, the enemy's line stands where it is as ours give ground, until they are as far as his
+ * stand-off (src/rules/frontFrame.ts standOffOf), and only then comes on with them; ours coming forward close it
+ * again, to the mission's `gap` at the nearest, past which he gives ground. A group falling back with ours on two
+ * sides (`isFlankedBack`) and a stretch with none of ours (the fight won: he comes on) keep it as it is. */
+function standOff(f: FrontSpec, front: FrontState, k: number, back: number, isFlankedBack: boolean): void {
+  const was = apartOf(f, front, k);
+  if (isFlankedBack || !OURS_ON[k] || !THEIRS_ON[k]) return;
+  const next = Math.max(f.theirs.gap, Math.min(standOffOf(f), was + back));
+  if (next === was) return;
+  (front.apart ??= front.line.map(() => standOffOf(f)))[k] = next;
 }
 
 /** The enemy's line tanks that wear the position's hold: those running on a stretch pushed back onto our edge. */
@@ -429,7 +455,7 @@ export function frontViewOf(s: Battle): FrontView | null {
     const left = leftOf(f, k), a = pointOf(f, depth, left), b = pointOf(f, depth, left + f.width);
     held.push(a, b);
     const isFaced = s.vehicles.some(v => v.hp > 0 && v.stretch === k && !!v.at);
-    return { a, b, mid: pointOf(f, depth, left + f.width / 2), ...(isFaced ? { ahead: pointOf(f, depth + f.theirs.gap, left + f.width / 2) } : {}), flow: state.flow[k] ?? 0, ...(isWaterAt(f, k, depth) ? { closed: true } : {}) };
+    return { a, b, mid: pointOf(f, depth, left + f.width / 2), ...(isFaced ? { ahead: pointOf(f, depth + apartOf(f, state, k), left + f.width / 2) } : {}), flow: state.flow[k] ?? 0, ...(isWaterAt(f, k, depth) ? { closed: true } : {}) };
   });
   // (Back along our edge, through each bound between two stretches where the strip bends.)
   for (let k = f.stretches; k >= 1; k--) if (f.bend || k === f.stretches) held.push(pointOf(f, 0, leftOf(f, k)));

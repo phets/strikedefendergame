@@ -33,7 +33,7 @@
  *
  * @module
  */
-import { acrossOf, depthOf, frameOf, leftOf, onStretch, pointOf, type FrontPlan, type FrontSpec } from './frontFrame';
+import { acrossOf, apartOf, depthOf, frameOf, leftOf, onStretch, pointOf, type FrontPlan, type FrontSpec } from './frontFrame';
 import type { FrontGround } from './frontGround';
 import type { Battle } from './state';
 
@@ -152,7 +152,7 @@ export function pushingOf(f: Pick<FrontPlan, 'objective' | 'stretches'>): number
 
 /** Whether the enemy's line stands across the area's border (a front whose mission is lost there, `front.lose`
  * `border`; the owner, 2026-12-12: "red must not cross it"): on a stretch that holds the border, with one of his line
- * tanks running on it, his line (ours a gap further on, `theirs.gap`) stands nearer our edge than the border's nearest
+ * tanks running on it, his line (his stand-off beyond ours, src/rules/frontFrame.ts apartOf) stands nearer our edge than the border's nearest
  * point on that stretch (its hold line plus the front's `border` room). The cue is the border's dashed ink with the
  * enemy's zone pushed over it (src/ui/sourceInk.ts). False in a battle without a front or hold lines. */
 export function isBorderCrossed(s: Battle): boolean {
@@ -160,7 +160,7 @@ export function isBorderCrossed(s: Battle): boolean {
   if (!f || !front || !holds || front.isForming) return false;
   for (let k = 0; k < f.stretches; k++) {
     const hold = holds[k];
-    if (hold === null || hold === undefined || front.line[k]! + f.theirs.gap >= hold + f.border) continue;
+    if (hold === null || hold === undefined || front.line[k]! + apartOf(f, front, k) >= hold + f.border) continue;
     for (const v of s.vehicles) if (v.hp > 0 && v.stretch === k && v.at) return true;
   }
   return false;

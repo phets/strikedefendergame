@@ -18,6 +18,7 @@ import { stepBattle } from '../src/rules/step';
 import { isLost } from '../src/rules/refusal';
 import { isFrontWon } from '../src/rules/front';
 import { isBorderCrossed } from '../src/rules/frontObjective';
+import { apartOf } from '../src/rules/frontFrame';
 import { thinnest } from '../src/rules/frontArrive';
 import { flattenedOf, isFlattened, isPush, isPushSpent, lastPushOf, sourceOfWave, zoneOf } from '../src/rules/frontSources';
 import { loadMission } from '../src/rules/dataFiles';
@@ -72,12 +73,15 @@ describe('BORDER’s sources', () => {
     const { battle: s, balance: b } = start();
     const w = b.waves!, last = lastPushOf(w);
     expect(last).toBeGreaterThan(0);
-    // (Every column knocked out the moment it is on the map: the line never gives.)
-    const clear = () => { for (const v of s.vehicles) if (v.wave >= 0) v.hp = 0; };
+    // (Every column knocked out the moment it is on the map, and his line's tanks on a stretch the moment it gives: the
+    // line never gives. The second since the enemy's stand-off, 2026-12-14: the tanks that fill his line no longer drive
+    // through our line's fire to it, so a stretch's count may turn against ours with no column.)
+    const clear = () => { for (const v of s.vehicles) if (v.wave >= 0 || (v.at && v.stretch !== undefined && s.front!.flow[v.stretch]! < 0)) v.hp = 0; };
     while (s.sent <= last) { stepBattle(s, b); clear(); expect(isFrontWon(s)).toBe(false); }
     expect(isPushSpent(s)).toBe(true);
     const spentAt = s.time;
-    while (!isFrontWon(s) && s.time < spentAt + b.front!.hold.stand + 20) { stepBattle(s, b); clear(); }
+    // (Its while from the last time a stretch gave: one may still give once after the push is spent, and be answered.)
+    while (!isFrontWon(s) && s.time < spentAt + 2 * b.front!.hold.stand) { stepBattle(s, b); clear(); }
     expect(isFrontWon(s)).toBe(true);
     expect(s.time - spentAt).toBeGreaterThanOrEqual(b.front!.hold.stand - 0.1);
     expect(isPush(w, last)).toBe(true);
@@ -88,7 +92,7 @@ describe('BORDER’s sources', () => {
     stepBattle(s, b);
     expect(isBorderCrossed(s)).toBe(false);
     const f = b.front!, k = 2;
-    s.front!.line[k] = f.holds![k]! + f.border - f.theirs.gap - 1;
+    s.front!.line[k] = f.holds![k]! + f.border - apartOf(f, s.front!, k) - 1;
     expect(isBorderCrossed(s)).toBe(true);
     stepBattle(s, b);
     expect(isLost(s)).toBe(true);

@@ -33,9 +33,9 @@ const NO_STAND = -1e9;
 const MARGIN = { depth: 260, across: 130 } as const;
 /** What a cell is, as the crews read it. */
 const KIND = { open: 0, wood: 1, water: 2, wet: 3, house: 4, built: 5, bridge: 6, wall: 7 } as const; // (wall: a street's cell inside a house's walls)
-/** What a metre over a marsh and through a built-up place costs a tank on its way, against open ground's 1; and how
+/** What a metre over a marsh and through a built-up place costs a tank on its way, against open ground's 1; how many times its ground's cost a cell ahead of the enemy's line costs his ways (src/rules/front.ts "The stand-off"); and how
  * much dearer than any way round it a cell is that no tank may enter (it is entered only to leave such a place). */
-const COST = { wet: 4, built: 1.4, never: 400 } as const;
+const COST = { wet: 4, built: 1.4, ahead: 40, never: 400 } as const;
 /** How far from a house's clear room a tank still stands "beside" it, m. */
 const BESIDE_M = 30;
 
@@ -210,19 +210,31 @@ const ROUND = 12;
 /** A cell's eight neighbours: the step along, the step across, and the step's length in cells. */
 const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]] as const;
 
+/** The ground the enemy's ways keep out of (src/rules/front.ts "The stand-off"): on each stretch, the cells nearer our
+ * edge than row `rows[k]` (his line's front, src/rules/frontBound.ts aheadOf), read across from `left` (the strip's
+ * left, m) a stretch every `width` m. */
+export interface Ahead { rows: Int32Array; n: number; left: number; width: number }
+
 /** The way a tank drives over ground `g` of strip `f` from `from` to `to` (m, the area's frame): the places it passes
  * in order, x then y, the last `to` itself; the cheapest over the cells by their cost, each a little dearer or cheaper
  * to this tank (`key`, by `wander`: no two tanks take quite the same way). It never enters water or a house (nor, one
- * of ours, `isOurs`, a cell past a hold line: `held`); a tank that starts in such a cell leaves it by the shortest way. Null when no such way is (the place is cut off). */
-export function wayOn(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wander: number, isOurs = false): number[] | null {
+ * of ours, `isOurs`, a cell past a hold line: `held`); one of the enemy's keeps out of the cells ahead of his line's
+ * front (`ahead`) wherever another way leads; a tank that starts in such a cell leaves it by the shortest way. Null when no such way is (the place is cut off). */
+export function wayOn(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wander: number, isOurs = false, ahead?: Ahead): number[] | null {
   const q = frameOf(f), cellOf = (p: XY): number => {
     const i = Math.max(0, Math.min(g.nd - 1, Math.floor((depthOf(f, q, p.x, p.y) - g.d0) / g.cell)));
     return i * g.na + Math.max(0, Math.min(g.na - 1, Math.floor((acrossOf(f, q, p.x, p.y) - g.a0) / g.cell)));
   };
   const start = cellOf(from), goal = cellOf(to);
   if (start === goal) return [to.x, to.y];
-  const found = searchWay(g, start, goal, key, wander, isOurs ? g.held : undefined);
+  const found = searchWay(g, start, goal, key, wander, isOurs ? g.held : undefined, ahead);
   return found ? wayPlaces(g, f, found, to) : null;
+}
+
+/** Whether cell (`i` along, `j` across) of ground `g` is one `ahead` closes: nearer our edge than its stretch's row. */
+function isAhead(g: FrontGround, ahead: Ahead, i: number, j: number): boolean {
+  const k = Math.max(0, Math.min(ahead.n - 1, Math.floor((g.a0 + (j + 0.5) * g.cell - ahead.left) / ahead.width)));
+  return i < ahead.rows[k]!;
 }
 
 /** The search's lists for ground `g`, ready for a new search. */
@@ -236,8 +248,10 @@ function searchOf(g: FrontGround): Search {
 
 /** The cheapest way over ground `g` from cell `start` to cell `goal` for the tank `key` (wayOn): its cells from the
  * goal back to the start; null when the goal cannot be reached without entering water or a house once out of one.
- * The cells of `held` (our tanks' ways: past a hold line) are as a house. */
-function searchWay(g: FrontGround, start: number, goal: number, key: number, wander: number, held?: Uint8Array): number[] | null {
+ * The cells of `held` (our tanks' ways: past a hold line) are as a house; those `ahead` closes (the enemy's: ahead
+ * of his line) cost `COST.ahead` times as much, dearer than any ground he may cross but never as a house or the water,
+ * so he drives round in front of us only where nothing else leads to his place. */
+function searchWay(g: FrontGround, start: number, goal: number, key: number, wander: number, held?: Uint8Array, ahead?: Ahead): number[] | null {
   const s = searchOf(g), na = g.na, si = Math.floor(start / na), sj = start % na, gi = Math.floor(goal / na), gj = goal % na;
   const i0 = Math.max(0, Math.min(si, gi) - ROUND), i1 = Math.min(g.nd - 1, Math.max(si, gi) + ROUND), j0 = Math.max(0, Math.min(sj, gj) - ROUND), j1 = Math.min(na - 1, Math.max(sj, gj) + ROUND);
   s.cost[start] = 0; s.rank[start] = 0; s.from[start] = -1; s.mark[start] = s.run;
@@ -250,7 +264,7 @@ function searchWay(g: FrontGround, start: number, goal: number, key: number, wan
       if (i < i0 || i > i1 || j < j0 || j > j1) continue;
       // (No corner is cut past a cell no tank may enter.)
       if (di && dj && (!g.pass[ci * na + j] || !g.pass[i * na + cj])) continue;
-      const pass = held?.[n] ? 0 : g.pass[n]!, cost = s.cost[c]! + far * (pass ? pass * (1 + wander * (noise(key, i >> 1, j >> 1) - 0.5)) : COST.never);
+      const pass = held?.[n] ? 0 : g.pass[n]! * (ahead && isAhead(g, ahead, i, j) ? COST.ahead : 1), cost = s.cost[c]! + far * (pass ? pass * (1 + wander * (noise(key, i >> 1, j >> 1) - 0.5)) : COST.never);
       if (s.mark[n] === s.run && s.cost[n]! <= cost) continue;
       s.cost[n] = cost; s.from[n] = c; s.mark[n] = s.run;
       s.rank[n] = cost + Math.hypot(i - gi, j - gj) * (1 - wander / 2);

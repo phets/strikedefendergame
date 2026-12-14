@@ -249,6 +249,8 @@ export function frontOnGround(b: Balance, ground?: Ground, g?: RoadGraph): void 
   if (b.front && road) b.front.road = road;
   // (And each stretch's hold line by the mission's objective, on the area's border: src/rules/frontObjective.ts.)
   const holds = b.front ? holdsOf(b.front, ground?.border) : undefined;
+  // (And the border's fence, broken where a vehicle drives through it: src/rules/fence.ts.)
+  if (b.front && ground?.border?.length) b.front.fence = ground.border;
   if (b.front && holds) b.front.holds = holds;
   const held = b.front?.ground && holds ? heldCells(b.front, b.front.ground, holds) : undefined;
   if (held) b.front!.ground!.held = held;

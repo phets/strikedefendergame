@@ -19,7 +19,7 @@ import { outcomeOf, startMission } from '../src/rules/mission';
 import { loadMission } from '../src/rules/dataFiles';
 import { frontInside, frontViewOf, isFrontWon } from '../src/rules/front';
 import { columnCuesOf } from '../src/rules/frontArrive';
-import { acrossOf, depthOf, frameOf, leftOf } from '../src/rules/frontFrame';
+import { acrossOf, apartOf, standOffOf, depthOf, frameOf, leftOf } from '../src/rules/frontFrame';
 import { closingCuesOf } from '../src/rules/frontMeet';
 import { placeAlong } from '../src/rules/road';
 import { makeArea, type AreaFile } from '../src/area/area';
@@ -83,14 +83,14 @@ describe('the front’s meeting', () => {
     // (Ours ends half a gap short of the heads' middle, the enemy's a gap beyond it, both on the stretch by the road;
     // each column drives toward its arrow's end.)
     const mid = (depthOf(f, q, heads.ours.x, heads.ours.y) + depthOf(f, q, heads.theirs.x, heads.theirs.y)) / 2;
-    expect(depthOf(f, q, ours!.to.x, ours!.to.y)).toBeCloseTo(mid - f.theirs.gap / 2, 6);
-    expect(depthOf(f, q, theirs!.to.x, theirs!.to.y)).toBeCloseTo(mid + f.theirs.gap / 2, 6);
+    expect(depthOf(f, q, ours!.to.x, ours!.to.y)).toBeCloseTo(mid - standOffOf(f) / 2, 6);
+    expect(depthOf(f, q, theirs!.to.x, theirs!.to.y)).toBeCloseTo(mid + standOffOf(f) / 2, 6);
     expect([ours!.stretch, theirs!.stretch]).toEqual([f.stretches - 1, f.stretches - 1]);
     expect(Math.cos(ours!.heading)).toBeLessThan(0);
     expect(Math.cos(theirs!.heading)).toBeGreaterThan(0);
     // (The line then forms within 40 m of where the arrows said, a head start before.)
     expect(untilFormed(s, b)).toBe(true);
-    expect(Math.abs(s.front!.line[0]! - (mid - f.theirs.gap / 2))).toBeLessThan(40);
+    expect(Math.abs(s.front!.line[0]! - (mid - standOffOf(f) / 2))).toBeLessThan(40);
     expect([closingCuesOf(s, 'ours'), closingCuesOf(s, 'theirs')]).toEqual([[], []]);
   });
 
@@ -103,7 +103,7 @@ describe('the front’s meeting', () => {
       runFor(s, b, 40);
       const front = s.front!, q = frameOf(f), isAt = (x: number, y: number, depth: number, k: number) => { const across = acrossOf(f, q, x, y) - leftOf(f, k); return Math.abs(depthOf(f, q, x, y) - depth) < 60 && across > 0 && across < f.width; };
       return front.line.filter((line, k) => front.ours.some(t => t.hp > 0 && t.stretch === k && isAt(t.x, t.y, line, k))
-        && s.vehicles.some(v => v.hp > 0 && v.stretch === k && !!v.at && isAt(v.at.x, v.at.y, line + f.theirs.gap, k))).length;
+        && s.vehicles.some(v => v.hp > 0 && v.stretch === k && !!v.at && isAt(v.at.x, v.at.y, line + apartOf(f, s.front!, k), k))).length;
     };
     expect(m.front!.move!.fan).toEqual({ speed: 28, for: 30 });
     expect(manned(m)).toBe(m.front!.stretches);
