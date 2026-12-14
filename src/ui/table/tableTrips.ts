@@ -45,6 +45,7 @@ export function createTableTrips(p: TableParts) {
     st.busy = true; st.picked = id; st.kept = null; st.hovered = null;
     // (The battle's own panel from here: src/game/app.ts.)
     p.frames.panelOff();
+    p.world.diving();
     p.rig.moveTo(onTable(scene, site.camera, 1), DIVE_S, u => {
       diveStep(u, diving);
       scene.flatten(diving.exaggeration);

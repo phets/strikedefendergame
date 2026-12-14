@@ -403,6 +403,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     update(camera) { look.prepareFor(camera); },
     shadowsAgain() { still.redraw(); },
     warmMore: signal => warmMore(signal),
+    warmLater: signal => warmLater(signal),
   };
   const view: LookView = {
     table,
@@ -571,6 +572,34 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       putPost();
       target.dispose();
     }
+  }
+  /** What the battle builds later than the view (the staged collapses' bakes, loaded after it) built behind the table,
+   * with the battle's settings, off the screen, a slice a frame: their pipelines made by the GPU's compiler in the
+   * background, and their buffers, while the table stands, not 2.5 s into the battle (collapse.ts warmParts). */
+  async function warmLater(signal: AbortSignal): Promise<void> {
+    const later = await look.collapses?.warmParts();
+    if (!later) return;
+    const { parts } = later;
+    const cur = applied, mine = swap.mine();
+    try {
+      signal.throwIfAborted();
+      if (!cur || !mine || onTableCut === null) return;
+      const target = offScreenTarget(renderer), tableCut = onTableCut, t = performance.now();
+      const offScreenNow = (): Promise<unknown> => {
+        const promises: Promise<unknown>[] = [], theirs = swap.now();
+        swap.put(mine);
+        try { drawOffScreen(renderer, target, promises, () => { void look.renderAsIs(); }); } finally { swap.put(theirs); }
+        return Promise.all(promises);
+      };
+      try {
+        report.warmLater = await warmShown(scene, offScreenNow, signal, {
+          enter: () => { table.setOnTable(false); applyRung(cur.r, cur.scale, -1, true); },
+          leave: () => { applyRung(cur.r, cur.scale, cur.index, true); table.setOnTable(true, tableCut); },
+        }, { only: parts });
+        stages.warmLater = Math.round(performance.now() - t);
+        later.done();
+      } finally { target.dispose(); }
+    } finally { parts.removeFromParent(); }
   }
   /** The warm-up behind another screen: each likely rung's shaders built off the screen, a slice a frame, into a target
    * of the canvas's size (the post chain's last quad draws into the renderer's target: the canvas is left alone). */
