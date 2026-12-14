@@ -115,16 +115,40 @@ const MOVED = new WeakMap<THREE.Skeleton, () => void>();
 export function holdSkeleton(m: THREE.SkinnedMesh): void {
   const s = m.skeleton;
   if (MOVED.has(s)) return;
-  const update = s.update.bind(s), last = new THREE.Matrix4();
-  let isPosed = true;
+  const update = s.update.bind(s), last = new THREE.Matrix4(), real = REAL.get(s) ?? s.bones.length;
+  let isPosed = true, isFirst = true;
   MOVED.set(s, () => { isPosed = true; });
   s.update = () => {
     if (!isPosed && last.equals(m.matrixWorld)) return;
     isPosed = false;
     last.copy(m.matrixWorld);
-    update();
+    // (Its idle bones (padSkeleton) worked out once, the first time: never in the scene, they and their inverses stay
+    // the identity, and so do their matrices.)
+    if (isFirst || real >= s.bones.length) { isFirst = false; update(); } else updateReal(s, real);
   };
 }
+
+/** The bone count of a skeleton padded with idle bones (collapseBakes.ts padSkeleton): its bones before the idle ones.
+ * Padded to 512, a bake's real bones are 84 to 489, and three's Skeleton.update worked out every one of the 512 each
+ * time it was posed: about 13 % of the frames of a mass collapse on geisa-south (some 25 staged houses falling at once,
+ * frames of 25 to 90 ms: the RTX 3070 laptop, 2026-12-14). */
+const REAL = new WeakMap<THREE.Skeleton, number>();
+
+/** `s`'s first `real` bones are its own and the rest idle (holdSkeleton then works out only those). */
+export function markPadded(s: THREE.Skeleton, real: number): void { REAL.set(s, real); }
+
+/** three's Skeleton.update for `s`'s first `real` bones only (the same matrices, the same order). */
+function updateReal(s: THREE.Skeleton, real: number): void {
+  const bones = s.bones, inverses = s.boneInverses, out = s.boneMatrices!;
+  for (let i = 0; i < real; i++) {
+    OFFSET.multiplyMatrices(bones[i] ? bones[i]!.matrixWorld : IDENTITY, inverses[i]!);
+    OFFSET.toArray(out, i * 16);
+  }
+  if (s.boneTexture !== null) s.boneTexture.needsUpdate = true;
+}
+
+/** updateReal's matrices, reused. */
+const OFFSET = new THREE.Matrix4(), IDENTITY = new THREE.Matrix4();
 
 /** Whether `s` is held (holdSkeleton). */
 export function isHeld(s: THREE.Skeleton): boolean { return MOVED.has(s); }

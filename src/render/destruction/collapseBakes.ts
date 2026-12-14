@@ -12,7 +12,7 @@ import { steadyShadowKeys } from '../core/steadyCasters';
 import type { Trim } from '../houses/houseTypes';
 import { bandsOf, type Bands } from './collapsePaint';
 import { ARCHETYPES, type Archetype, type BakeSize } from './collapsePlan';
-import { boneClip, holdSkeleton, type BoneClip } from './boneClip';
+import { boneClip, holdSkeleton, markPadded, type BoneClip } from './boneClip';
 import { OFF, TIMING, type CollapseLook } from './collapseShared';
 
 /** The archetypes' bakes (variants a, b and c) and standing sizes, and the most bones of any (every skeleton is padded
@@ -76,6 +76,7 @@ function padSkeleton(m: THREE.SkinnedMesh, count: number): void {
   if (bones.length >= count) return;
   const idle = Array.from({ length: count - bones.length }, () => new THREE.Bone());
   m.skeleton = new THREE.Skeleton([...bones, ...idle], [...inverses, ...idle.map(() => new THREE.Matrix4())]);
+  markPadded(m.skeleton, bones.length);
 }
 
 /** A bake made ready to stand: its skinned mesh cloned (geometry shared, its own bones) in `look`'s materials, its
