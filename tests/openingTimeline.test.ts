@@ -8,6 +8,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
+import { HAND_TAIL_S } from '../src/ui/board/handPush';
 import { BEATS, CLOSING_S, OPENED, typedOrderOf, openingAt, SWITCH, switchAt, TITLE_AT, TRACE_S, wallSlideOf, type OpeningInput } from '../src/ui/table/openingTimeline';
 
 const at = (o: Partial<OpeningInput> & { t: number }) => openingAt({ share: 0, doneAt: null, skippedAt: null, ...o });
@@ -31,12 +32,14 @@ describe('the opening', () => {
     expect([s.logo, s.year, s.isTitle]).toEqual([0, 0, false]);
     expect(s.caseUp).toBe(Infinity);
   });
-  it('pushes the logo slide in from the right to rest on its place, never past it, then pulls it back out', () => {
+  it("pushes the logo slide in from the right by a hand, square on its place by its push's end, then pulls it back out", () => {
     expect(at({ t: (BEATS.logoIn[0] + BEATS.logoIn[1]) / 2 }).logo).toBeGreaterThan(0.2);
-    // (A hand's push: fastest at its start, slowing to rest at 1 with no overshoot and no settle (the owner, 2026-12-14).)
-    const pushes = Array.from({ length: 61 }, (_, k) => at({ t: BEATS.logoIn[0] + ((BEATS.logoIn[1] - BEATS.logoIn[0]) * k) / 60 }).logo);
-    pushes.forEach((p, k) => { expect(p).toBeLessThanOrEqual(1); if (k > 1) expect(p - pushes[k - 1]!).toBeLessThanOrEqual(pushes[k - 1]! - pushes[k - 2]! + 1e-12); });
-    expect(pushes.at(-1)).toBe(1);
+    // (The hand's error (handPush.ts) landed, then squared within the push's beats: the title frame still from TITLE_AT.)
+    const hands = { logo: { along: -0.015, across: 0.008, turn: -0.012, pauseS: 0.15, fixS: 0.25 }, year: { along: 0.01, across: -0.005, turn: 0.01, pauseS: 0.15, fixS: 0.25 } };
+    const landed = at({ t: BEATS.logoIn[1] - HAND_TAIL_S + 0.05, hands });
+    expect(landed.logo).toBeCloseTo(1 + 0.015 / 1.15, 9); expect(landed.logoDown).toBeCloseTo(0.008, 9); expect(landed.logoTurn).toBeCloseTo(-0.012, 9);
+    expect(at({ t: BEATS.logoIn[1], hands })).toMatchObject({ logo: 1, logoDown: 0, logoTurn: 0 });
+    expect(at({ t: TITLE_AT, hands })).toMatchObject({ year: 1, yearDown: 0, yearTurn: 0 });
     expect(at({ t: BEATS.logoIn[1] + 0.1 }).logo).toBe(1);
     // (At rest square to the light; a slight turn only while it moves.)
     expect(at({ t: BEATS.logoIn[1] + 0.1 }).logoTurn).toBeCloseTo(0, 12);
