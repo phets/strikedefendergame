@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { createTableUpgrades } from './tableUpgrades';
 import { mountBoard } from '../board/boardPanels';
 import { gpuIdle, nextNodeFrame } from '../../render/core/rendererInternals';
 import { startProgress } from '../../game/startup';
@@ -110,6 +111,8 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   // The ESC menu and the stats overlay at the table (tableGraphics.ts): a graphics setting's picture size put in at once;
   // the shadows and the occlusion, built with the room, kept for its next build; every setting handed to the battle's
   // view built behind the table.
+  // (The ESC list's UPGRADES: the HOG's upgrade sheet, tableUpgrades.ts.)
+  const upgrades = createTableUpgrades(p);
   const gfx = createTableGraphics({
     canvas,
     apply: r => { if (p.rd.resizeTo(r)) fit(); },
@@ -123,6 +126,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
       isBusy: () => p.opening.isSwitching(),
       head: () => { const c = st.chapters[st.at]; return { left: `POINT ALPHA${c ? ` - ${chapterNameOf(c).toUpperCase()}` : ''}`, right: `CHAPTER ${st.at + 1}` }; },
       chapters: p.opening.chapters,
+      ...(upgrades ? { upgrades } : {}),
       ...(st.controls.sound ? { sound: st.controls.sound } : {}),
       reset: () => st.controls.reset?.(),
     },
