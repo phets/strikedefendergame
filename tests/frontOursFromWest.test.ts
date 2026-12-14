@@ -50,7 +50,8 @@ function platoonStart(id: string) {
 describe('our platoons come from our own side', () => {
   it.each(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town'])('%s: start on their road behind our line', id => {
     const { f, depth } = platoonStart(id);
-    expect(depth).toBeLessThan(Math.min(...f.ours.at) - f.join.leave);
+    const at = f.ours.at;
+    expect(depth).toBeLessThan(Math.min(...(Array.isArray(at) ? at : [at])) - f.join.leave);
   });
 
   it.each(['geisa-hold', 'geisa-nw'])('%s: start west of the border', id => {
