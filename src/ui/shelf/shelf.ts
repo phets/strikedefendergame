@@ -71,7 +71,7 @@ const LENS = { pitch: 0.75, fov: 9.6, high: (FRAME.near - FRAME.far) * Math.sin(
 /** Where the ruler's picture stands on the screen: its height as a share of the view's (the ruler at about the old
  * shelf's scale), its width over its height, its left margin as a share of the view's height (room for the watch at the
  * ruler's left), its bottom margin, px, and its card's depth in the overlay. */
-const SHELF_PLACE = { share: LENS.high * 0.355, aspect: (FRAME.right - FRAME.left) / LENS.high, leftShare: 0.24, bottom: 2, depth: 1 } as const;
+const SHELF_PLACE = { share: LENS.high * 0.355, aspect: (FRAME.right - FRAME.left) / LENS.high, leftShare: 0.31, bottom: 2, depth: 1 } as const;
 
 /** The shelf as loaded on a renderer: its scene, camera, picture, card and stands (loadShelf). */
 export type ShelfModel = Awaited<ReturnType<typeof loadShelf>>;
