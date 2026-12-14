@@ -42,15 +42,16 @@ describe('the closed woods footprint', () => {
   });
 });
 
-describe('the buildings footprint', () => {
-  it('marks a building and a cell round it, inside the table only', async () => {
-    const roof = (x: number, y: number) => (x >= 300 && x <= 320 && y >= 300 && y <= 330 ? 12 : null);
+describe('the buildings roofs', () => {
+  it('holds a roof top on its building and a cell round it, inside the table only', async () => {
+    const roof = (x: number, y: number) => (x >= 300 && x <= 320 && y >= 300 && y <= 330 ? 412 : null);
+    const top = (c: Float32Array, x: number, y: number) => c[Math.floor(y / 5) * SIDE + Math.floor(x / 5)]!;
     const cover = await roofsCover(roof, BOX, SIDE, { x0: 0, y0: 0, w: 1000, h: 1000 });
-    expect(at(cover, 310, 315)).toBe(1);
-    expect(at(cover, 322, 315)).toBe(1);
-    expect(at(cover, 340, 315)).toBe(0);
+    expect(top(cover, 310, 315)).toBe(412);
+    expect(top(cover, 322, 315)).toBe(412);
+    expect(top(cover, 340, 315)).toBe(0);
     const outside = await roofsCover(roof, BOX, SIDE, { x0: 500, y0: 500, w: 400, h: 400 });
-    expect(at(outside, 310, 315)).toBe(0);
+    expect(top(outside, 310, 315)).toBe(0);
   });
 });
 

@@ -138,11 +138,11 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
     anchors: floatTexture(ANCHORS, 1, 4), box, atlas: atlas.texture,
     heights: new THREE.DataTexture(new Uint16Array(heightsN * heightsN), heightsN, heightsN, THREE.RedFormat, THREE.HalfFloatType),
     woods: new THREE.DataTexture(new Uint8Array(woodsN * woodsN), woodsN, woodsN, THREE.RedFormat, THREE.UnsignedByteType),
-    roofs: new THREE.DataTexture(new Uint8Array(roofsN * roofsN), roofsN, roofsN, THREE.RedFormat, THREE.UnsignedByteType),
+    roofs: new THREE.DataTexture(new Uint16Array(roofsN * roofsN), roofsN, roofsN, THREE.RedFormat, THREE.HalfFloatType),
     crowns: new THREE.DataTexture(new Uint8Array(roofsN * roofsN), roofsN, roofsN, THREE.RedFormat, THREE.UnsignedByteType),
   };
   gpu.crowns.minFilter = gpu.crowns.magFilter = THREE.LinearFilter; gpu.crowns.needsUpdate = true;
-  gpu.roofs.minFilter = gpu.roofs.magFilter = THREE.LinearFilter; gpu.roofs.needsUpdate = true;
+  gpu.roofs.minFilter = gpu.roofs.magFilter = THREE.NearestFilter; gpu.roofs.needsUpdate = true;
   gpu.heights.minFilter = gpu.heights.magFilter = THREE.LinearFilter;
   gpu.woods.minFilter = gpu.woods.magFilter = THREE.LinearFilter; gpu.woods.needsUpdate = true;
   const shapes: Shape[] = [], anchors: { x: number; y: number; z: number }[] = [];
@@ -252,7 +252,8 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       gpu.heights.needsUpdate = true;
     },
     async setRoofs(roofTopAt, within, step) {
-      (gpu.roofs.image.data as Uint8Array).set(await roofsCover(roofTopAt, box, gpu.roofs.image.width, within, step));
+      const tops = await roofsCover(roofTopAt, box, gpu.roofs.image.width, within, step), data = gpu.roofs.image.data as Uint16Array;
+      for (let k = 0; k < tops.length; k++) data[k] = THREE.DataUtils.toHalfFloat(tops[k]!);
       gpu.roofs.needsUpdate = true;
     },
     async setWoods(trees, step) {

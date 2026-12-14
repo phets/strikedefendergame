@@ -46,6 +46,9 @@ const CROWN_M = 14, DECK_M = 6;
  * vehicle's top; a leaf card's or a crown's side's points are no plane (the art director, 2026-12-14: no ink on single
  * leaf cards at other heights). */
 const FLAT_FACING = 0.8;
+/** How far over a roof's top a point may be seen and still be the roof's, m (its top's half float, the depth's
+ * error); higher, a crown over it. */
+const ROOF_OVER = 1.5;
 /** A point this much over the land (and two texels of the depth's error) under a drawn crown is a leaf, m. */
 const LEAF_OVER = 0.5;
 /** How far round the pixel its four more depth samples vote, CSS px (besides the depth's own texel). */
@@ -143,7 +146,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
         const isTopI = di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER)));
         // (A leaf: a point over the land under a drawn crown and off any building, at any height, a low one too: never a
         // plane of its own, the ink at its own height.)
-        const isRoofI = roofAt(pi.x, pi.z.negate()).greaterThan(0.25);
+        const topI = roofAt(pi.x, pi.z.negate()), isRoofI = topI.greaterThan(0).and(pi.y.lessThan(topI.add(ROOF_OVER)));
         const isLeafI = di.lessThan(0.999999).and(isRoofI.not()).and(crownAt(pi.x, pi.z.negate()).greaterThan(0.5)).and(overI.greaterThan(texelI.mul(2).add(LEAF_OVER)));
         const isPlaneI = isTopI.and(isLeafI.not()).and(isRoofI.or(overI.lessThanEqual(DECK_M).and(isFlat))), isTallI = isTopI.and(isPlaneI.not());
         tallShare.addAssign(select(isTallI, float(0.2), float(0)));

@@ -103,7 +103,8 @@ This game is WebGPU (HOUSE-RULES 0).
     clean curve, never leaf by leaf; the lid's crossing found from where the pixel's ray meets the bare land, one place
     for a leaf and the gap beside it (from each one's own point they landed metres apart and an edge crown came out
     mottled in and out of the canopy);
-  - **roofs** of any height (`roofsCover`: the village's `roofTopAt` baked on a 3 m grid over the table) and flat
+  - **roofs** of any height (`roofsCover`: the village's roof tops baked on a 3 m grid over the table; a point over a
+    top by more than 1.5 m is a crown over it, not the roof) and flat
     surfaces under `DECK_M` (6 m: a deck, a vehicle's top): their own plane, the ink as strong as the light falling on
     it (a wall takes none: the surface's facing from the four corner samples);
   - **leaves** of lone crowns and hedgerows (a point over the land under a drawn crown, `crownsCover` on the roofs'

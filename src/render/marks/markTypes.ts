@@ -41,7 +41,7 @@ export interface MarkGpu {
   shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture; atlas: THREE.DataTexture;
   /** The closed woods' footprint over the box (woodsCover.ts; all 0 until setWoods). */
   woods: THREE.DataTexture;
-  /** The buildings' footprint over the box (woodsCover.ts roofsCover; all 0 until setRoofs). */
+  /** The buildings' roof tops over the box, m (woodsCover.ts roofsCover; 0 off every roof, all 0 until setRoofs). */
   roofs: THREE.DataTexture;
   /** Every drawn crown's footprint over the box (woodsCover.ts crownsCover; all 0 until setWoods), the roofs' grid. */
   crowns: THREE.DataTexture;

@@ -83,22 +83,23 @@ function dropSmall(field: Float32Array, side: number, least: number): void {
   }
 }
 
-/** The buildings' footprint over `box` (x0, y0, size, m), `side` cells a side, read inside `within` (x0, y0, w, h, m:
- * the table's box) from `roofTopAt` (a roof's height at a point, null off every building): 255 a cell with a building
- * in it or beside it (one cell's grace each way, so a roof's edge falls inside), else 0. The ink over a roof lies on
- * the roof's own plane whatever its height (the owner, 2026-12-14: "treetops and roofs"), never as a lone crown's. */
-export async function roofsCover(roofTopAt: (x: number, y: number) => number | null, box: { x0: number; y0: number; size: number }, side: number, within: { x0: number; y0: number; w: number; h: number }, step?: () => Promise<void>): Promise<Uint8Array> {
-  const cell = box.size / side, hit = new Uint8Array(side * side), out = new Uint8Array(side * side);
+/** The buildings' roofs over `box` (x0, y0, size, m), `side` cells a side, read inside `within` (x0, y0, w, h, m:
+ * the table's box) from `roofTopAt` (a roof's top at a point, m, null off every building): a cell's highest roof top
+ * there or beside it (one cell's grace each way, so a roof's edge falls inside), 0 where none. The ink over a roof lies
+ * on the roof's own plane whatever its height (the owner, 2026-12-14: "treetops and roofs"); a crown over a roof,
+ * higher than its top, stays a crown (a crown's leaves over a barn took the barn's plane, mottled, 2026-12-14). */
+export async function roofsCover(roofTopAt: (x: number, y: number) => number | null, box: { x0: number; y0: number; size: number }, side: number, within: { x0: number; y0: number; w: number; h: number }, step?: () => Promise<void>): Promise<Float32Array> {
+  const cell = box.size / side, hit = new Float32Array(side * side), out = new Float32Array(side * side);
   const i0 = Math.max(0, Math.floor((within.x0 - box.x0) / cell)), i1 = Math.min(side - 1, Math.ceil((within.x0 + within.w - box.x0) / cell));
   const j0 = Math.max(0, Math.floor((within.y0 - box.y0) / cell)), j1 = Math.min(side - 1, Math.ceil((within.y0 + within.h - box.y0) / cell));
   for (let j = j0; j <= j1; j++) {
-    for (let i = i0; i <= i1; i++) if (roofTopAt(box.x0 + (i + 0.5) * cell, box.y0 + (j + 0.5) * cell) !== null) hit[j * side + i] = 1;
+    for (let i = i0; i <= i1; i++) hit[j * side + i] = roofTopAt(box.x0 + (i + 0.5) * cell, box.y0 + (j + 0.5) * cell) ?? 0;
     if (step && j % 128 === 127) await step();
   }
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    let any = 0;
-    for (let dj = -1; dj <= 1 && !any; dj++) for (let di = -1; di <= 1 && !any; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < side && nj < side) any = hit[nj * side + ni]!; }
-    out[j * side + i] = any ? 255 : 0;
+    let top = 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < side && nj < side) top = Math.max(top, hit[nj * side + ni]!); }
+    out[j * side + i] = top;
   }
   return out;
 }
