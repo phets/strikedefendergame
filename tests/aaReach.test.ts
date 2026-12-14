@@ -5,7 +5,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { createAaReach, reachEnd } from '../src/render/units/aaReach';
+import { clumpedAt, createAaReach, reachEnd } from '../src/render/units/aaReach';
 
 describe('reachEnd', () => {
   const at = { x: 0, y: 0, z: 100 };
@@ -64,5 +64,16 @@ describe('aaReach', () => {
     // (A spurt's dust for 6.5 s on the average and its dark kick for 1.6 s, a round every 0.03 s: what the even ring had.)
     expect(sum / frames).toBeGreaterThan(((6.5 + 1.6) / 0.03) * 0.94);
     expect(sum / frames).toBeLessThan(((6.5 + 1.6) / 0.03) * 1.06);
+  });
+  it('leaves no long bare stretch of the edge between its clumps', () => {
+    // (A round every 0.03 s along the sweep. Clumps of 5 pulled toward their middles by at most 0.35: two neighbours at
+    // most 1 + 4 × 0.35 = 2.4 rounds apart, against 3.8 at a pull of 0.7.)
+    for (const id of ['zsu1', 'zsu2', 'g7']) {
+      const at = Array.from({ length: 2000 }, (_, k) => clumpedAt(id, k)).sort((a, b) => a - b);
+      let worst = 0;
+      for (let i = 1; i < at.length; i++) worst = Math.max(worst, at[i]! - at[i - 1]!);
+      expect(worst).toBeLessThanOrEqual(2.4 * 0.03 + 1e-9);
+      expect(worst).toBeGreaterThan(1.2 * 0.03);
+    }
   });
 });
