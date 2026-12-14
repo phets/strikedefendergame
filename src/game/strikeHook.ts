@@ -18,6 +18,8 @@ import type { BattleMemos } from './battleMemos';
 import { pickedAsset, type BattleCtx } from './battleCtx';
 import { drawnFlight } from './drawnPass';
 import { frontReportOf } from './frontReport';
+import { isFlattened, sourceOfWave, zoneOf } from '../rules/frontSources';
+import { isStanding } from '../rules/buildings';
 import { pointOf } from '../rules/frontFrame';
 import { FALL_S } from './egress';
 import type { HudCue } from './hudCues';
@@ -58,6 +60,10 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
       return st.index;
     }),
     staged: () => memos.stagedOf().map(p => ({ ...p })),
+    sources: () => (table.front?.sources ?? []).map(z => {
+      const zone = zoneOf(table, z), sent = Array.from({ length: battle.sent }, (_, k) => k).filter(k => table.waves && sourceOfWave(table.waves, k) === z.id);
+      return { id: z.id, isFlattened: isFlattened(battle, z), halls: zone.map(st => ({ index: st.index, x: st.x, y: st.y, reach: st.reach, isStanding: isStanding(table.structures, battle.wrecks, st.index) })), sent, rolled: sent.filter(k => battle.vehicles.some(v => v.wave === k)) };
+    }),
     fallen: () => memos.fallenOf(),
     landBurst: (x, y, radius) => { battle.bursts.push({ x, y, t: battle.time, radius }); },
     hurtVehicles: shares => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).slice(0, shares.length).map((v, k) => { v.hp = Math.round(typeOf(table, v).hp * shares[k]!); const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; }),

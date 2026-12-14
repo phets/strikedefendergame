@@ -10,7 +10,6 @@
  */
 import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
 import { isFlattened, zoneOf, type SourcePlan } from '../rules/frontSources';
-import { WALL_SHARE } from '../rules/buildings';
 import { acrossOf, depthOf, frameOf, type FrontSpec } from '../rules/frontFrame';
 import type { Battle } from '../rules/state';
 import { thrown } from './thrownKit';
@@ -18,7 +17,7 @@ import { thrown } from './thrownKit';
 /** The black felt tip, "r,g,b": what it lets through (nearly nothing: a dark grey-brown on any ground). */
 const BLACK_INK = '22,20,18';
 
-/** The border's dashes and gaps, m (its line the one pen, projector.ts PEN_M: the owner, 2026-12-12); the zones' outline: how far it stands off the buildings' walls, m,
+/** The border's dashes and gaps, m (its line the one pen, projector.ts PEN_M: the owner, 2026-12-12); the zones' outline: how far it stands off the buildings' farthest corners, m,
  * its line, px; a letter's height, m (an off-table source's, by its road, smaller), an arrow's head, m, its line, px, and how far it stands off the outline's corner, m. */
 const INK = { dash: 34, gap: 22, off: 6, outlinePx: 5, letterM: 110, edgeLetterM: 70, headM: 28, letterPx: 5.5, letterOff: 30 } as const;
 
@@ -87,7 +86,8 @@ function outlineOf(s: Battle, z: SourcePlan): Pt[] {
   let out = HULLS.get(zone);
   if (out) return out;
   const pts: Pt[] = [];
-  for (const st of zone) for (let k = 0; k < HULL_STEPS; k++) { const r = st.reach * WALL_SHARE + INK.off, a = (2 * Math.PI * k) / HULL_STEPS; pts.push({ x: st.x + r * Math.sin(a), y: st.y + r * Math.cos(a) }); }
+  // (Round each building's farthest corner, its reach: round its walls only, a long hall's ends stood out of it.)
+  for (const st of zone) for (let k = 0; k < HULL_STEPS; k++) { const r = st.reach + INK.off, a = (2 * Math.PI * k) / HULL_STEPS; pts.push({ x: st.x + r * Math.sin(a), y: st.y + r * Math.cos(a) }); }
   out = hullOf(pts);
   if (out.length) out.push(out[0]!);
   HULLS.set(zone, out);

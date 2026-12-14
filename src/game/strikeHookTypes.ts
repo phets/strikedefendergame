@@ -32,6 +32,10 @@ export interface StrikeHook {
   /** For the damage stages' pictures (houseStages.ts): a blow at (x, y) that leaves every building within `radius` m
    * at `left` of its hit points (0.5 damaged, 0.15 burning), through the rules' own hurtBuildings; their indices. */
   damageAround(x: number, y: number, radius: number, left: number): number[];
+  /** For the sources' pictures (tools/sourceShots.mjs): each of a front's sources (src/rules/frontSources.ts), whether it
+   * is flattened, its big buildings (each standing or not), the waves from it sent so far and those of them that
+   * rolled out (a column on the map; a flattened source's turns pass with none). */
+  sources(): { id: string; isFlattened: boolean; halls: { index: number; x: number; y: number; reach: number; isStanding: boolean }[]; sent: number[]; rolled: number[] }[];
   /** The buildings' stages as the picture is given them (Snapshot.staged), copied. */
   staged(): StagePose[];
   /** For the scorch's pictures (tools/scorchShots.mjs): a burst of `radius` m landed at (x, y) now, as the battle's
