@@ -2,7 +2,7 @@
  * What is heard this frame that was not last frame (a video game's audio): the snapshot (src/render/view.ts) and its
  * HUD model (src/game/hudModel.ts) compared with the last frame's, into one-shot cues: a bomb or a shell landing (by its
  * size), an anti-aircraft missile fired, an enemy vehicle knocked out, our vehicles firing, the money earned, a purchase,
- * an asset ready again, an artillery battery firing, the position hit, a pause in or out, a wave coming, and the
+ * an asset ready again, an artillery battery firing, the position hit, a pause in or out, a wave beaten, and the
  * battle lost. Pure: it reads what the picture is handed, so the audio decides nothing (docs/HOUSE-RULES.md 1).
  *
  * @module
@@ -26,12 +26,8 @@ export type SoundCue =
   | { kind: 'ready' }
   | { kind: 'positionHit'; share: number }
   | { kind: 'pause'; isPaused: boolean }
-  | { kind: 'countdown'; left: number }
   | { kind: 'waveBeaten' }
   | { kind: 'lost' };
-
-/** How long before a wave comes it is warned of, s. */
-const WAVE_WARN_S = 10;
 
 /** How far ahead of the gun's opening its cue is given, s of the sound's clock: more than any device's output latency. */
 export const GUN_LOOK_S = 0.5;
@@ -41,7 +37,7 @@ const ALARM_S = 3;
 
 /** What the cues remember of the last frame. */
 interface Memory {
-  bursts: number; aaT: number; shots: number; money: number; wave: number; nextIn: number; inPlay: number[]; hold: number;
+  bursts: number; aaT: number; shots: number; money: number; wave: number; inPlay: number[]; hold: number;
   isPaused: boolean; isLost: boolean; t: number; down: Set<string>; falling: Map<string, Xyz>; missiles: Set<string>; states: string[]; artyInbound: Set<string>; stars: Map<string, string>;
 }
 
@@ -101,9 +97,8 @@ export class SoundCues {
     if (hud) {
       if (hud.money > was.money) out.push({ kind: 'earned', amount: hud.money - was.money });
       if (hud.money < was.money) out.push({ kind: 'bought' });
-      // The wave's clock in its last WAVE_WARN_S: a tick as each whole second passes.
-      const left = Math.ceil(now.nextIn);
-      if (left >= 1 && left <= WAVE_WARN_S && left < Math.ceil(was.nextIn)) out.push({ kind: 'countdown', left });
+      // (No tick counting down to the next wave: the owner, 2026-12-14, "There has to be no countdown to enemy waves
+      // neither on the watch, nor in the audio cue".)
       for (const w of was.inPlay) if (!now.inPlay.includes(w) && !hud.isLost) out.push({ kind: 'waveBeaten' });
       if (hud.isLost && !was.isLost) out.push({ kind: 'lost' });
       hud.assets.forEach((a, k) => {
@@ -124,7 +119,7 @@ function memoryOf(s: Snapshot): Memory {
   const hud = s.hud;
   return {
     bursts: newest(s.bursts), aaT: newest(s.aaMissiles), shots: newest(s.unitShots),
-    money: hud?.money ?? 0, wave: hud?.wave ?? 0, nextIn: hud?.next?.inS ?? Infinity, inPlay: hud?.inPlay.map(w => w.wave) ?? [], hold: s.positions?.[0]?.hold ?? 1,
+    money: hud?.money ?? 0, wave: hud?.wave ?? 0, inPlay: hud?.inPlay.map(w => w.wave) ?? [], hold: s.positions?.[0]?.hold ?? 1,
     isPaused: s.clock.isPaused, isLost: hud?.isLost ?? false, t: s.clock.time,
     down: new Set(s.units.filter(u => u.health <= 0).map(u => u.id)),
     // An aircraft shot down falls (its health 0) until it hits the ground: where it was last seen falling.

@@ -6,10 +6,6 @@
 .kit.jolt { animation: fb-jolt var(--kit-t-jolt) linear; }
 @keyframes fb-jolt { 25% { translate: 0 .28em; } 60% { translate: 0 -.14em; } }
 
-/* A second of the wave's last ten: its countdown pulses. */
-.wave-strip.tick .to { animation: fb-tick var(--kit-t-tick) ease-out; }
-@keyframes fb-tick { 50% { scale: 1.08; } }
-
 /* A wave beaten: its slip comes down at the top centre, a green tick is stamped on it, and it leaves upward. */
 .wave-slip { position: fixed; left: 50%; top: 12em; z-index: 3; pointer-events: none; translate: -50% 0; animation: fb-slip var(--kit-t-slip) ease-in-out forwards; }
 .wave-slip .slip { position: relative; display: flex; align-items: baseline; gap: .8em; padding: .9em 2.2em; border-radius: var(--kit-radius-s); background: var(--kit-strip-bg); box-shadow: 0 1em 1.4em rgba(var(--kit-shadow-rgb), .4); color: var(--kit-red-ink); rotate: -2deg; }

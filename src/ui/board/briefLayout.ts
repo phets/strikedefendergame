@@ -14,6 +14,7 @@ import type { FrontSpec } from '../../rules/frontFrame';
 import type { MissionTile } from '../../game/outerModel';
 import { HANDS, mmV, uOfMm, vOfMm, widthOf, wordAt, writingAt, type Item, type Slide } from './boardLayout';
 import { MAP_FRAME, type BriefDef } from './briefMap';
+import { briefedHourZ } from '../missionClock';
 
 /** The column, mm on the A4 sheet (the mock-up's brief6_final.py): its left; the date-time group's, MISSION n's and
  * the name's baselines; the paragraphs' first baseline, their line's and paragraph's steps; the rule's right end; the
@@ -32,8 +33,8 @@ interface BriefModel { id: string; n: number; name: string; dtg: string; paragra
 export const dtgOf = (day: number, hourZ: number): string => `${String(((hourZ % 24) + 24) % 24).padStart(2, '0')}00Z JUN ${day} 1985`;
 
 /** The briefing's hour, Zulu: two hours before the battle's (look.hour is local summer time, Zulu + 2 in 1985 West
- * Germany; the push is at the battle's hour). */
-const briefHourZ = (m: Pick<Mission, 'look'>): number => (m.look?.hour ?? 10) - 4;
+ * Germany; the push is at the battle's hour, the watch's clock: src/ui/missionClock.ts). */
+const briefHourZ = (m: Pick<Mission, 'look'>): number => briefedHourZ(m) - 2;
 
 /** `text` broken at spaces into lines of at most `cols` characters (a word longer than that on a line of its own). */
 export function wrap(text: string, cols: number = PARA_COLS): string[] {

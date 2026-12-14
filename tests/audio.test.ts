@@ -88,12 +88,12 @@ describe('audio: what began this frame', () => {
     expect(hits(5, 0.6)).toBe(1);
   });
 
-  it('hears the money, a purchase, the wave clock, a wave beaten, the battery firing, a kill, the position hit, the pause and the loss', () => {
+  it('hears the money, a purchase, no wave clock, a wave beaten, the battery firing, a kill, the position hit, the pause and the loss', () => {
     const c = new SoundCues();
     c.next(snap(1));
     const kinds = (s: Snapshot) => c.next(s).map(q => q.kind);
     expect(kinds(snap(2, { hud: hud(100, 0, 'ready') }))).toEqual(['earned']);
-    expect(kinds(snap(3, { hud: hud(50, 1, 'inbound') }))).toEqual(['bought', 'countdown', 'waveBeaten', 'battery']);
+    expect(kinds(snap(3, { hud: hud(50, 1, 'inbound') }))).toEqual(['bought', 'waveBeaten', 'battery']);
     expect(kinds(snap(4, { hud: hud(50, 1, 'inbound'), dead: true, hold: 0.8 }))).toEqual(['knockedOut', 'positionHit']);
     expect(kinds(snap(4, { hud: hud(50, 1, 'inbound'), dead: true, hold: 0.8, paused: true }))).toEqual(['pause']);
     expect(kinds(snap(4, { hud: hud(50, 1, 'inbound', true), dead: true, hold: 0, paused: true }))).toEqual(['lost', 'positionHit']);

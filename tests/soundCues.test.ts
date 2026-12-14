@@ -88,8 +88,6 @@ const CASES: { name: string; cue: Parameters<typeof playCue>[3]; isClipLoaded?: 
   { name: 'ready, no clip', cue: { kind: 'ready' }, isClipLoaded: false },
   { name: 'positionHit, held', cue: { kind: 'positionHit', share: 0.5 } },
   { name: 'positionHit, lost', cue: { kind: 'positionHit', share: 0 } },
-  { name: 'countdown 5', cue: { kind: 'countdown', left: 5 } },
-  { name: 'countdown 3', cue: { kind: 'countdown', left: 3 } },
   { name: 'waveBeaten', cue: { kind: 'waveBeaten' } },
   { name: 'pause in', cue: { kind: 'pause', isPaused: true } },
   { name: 'pause out', cue: { kind: 'pause', isPaused: false } },
@@ -126,6 +124,6 @@ describe('the sound table', () => {
 
   it('covers every cue kind', () => {
     const kinds = new Set(CASES.map(c => c.cue.kind));
-    expect([...kinds].sort()).toEqual(['aaMissile', 'battery', 'bought', 'countdown', 'crash', 'earned', 'gunOpens', 'impact', 'knockedOut', 'lost', 'ourMissile', 'ourShot', 'pause', 'positionHit', 'ready', 'shotDown', 'star', 'waveBeaten']);
+    expect([...kinds].sort()).toEqual(['aaMissile', 'battery', 'bought', 'crash', 'earned', 'gunOpens', 'impact', 'knockedOut', 'lost', 'ourMissile', 'ourShot', 'pause', 'positionHit', 'ready', 'shotDown', 'star', 'waveBeaten']);
   });
 });

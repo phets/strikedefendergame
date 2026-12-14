@@ -41,6 +41,8 @@ interface HudMount extends Pick<BattleCtx, 'battle' | 'table' | 'view' | 'clock'
   shelfModel: ShelfModel;
   watchModel: Awaited<ReturnType<typeof loadStopwatch>>;
   hasWatch: boolean;
+  /** The watch's time of day at game time 0, s after midnight Zulu (src/ui/missionClock.ts clockStartS). */
+  clockStartS: number;
   audio: ReturnType<typeof createAudio>;
   leave: Play['leave'];
   /** The mission's name (the ESC list's head line), and RESET PROGRESS (src/game/outerLoop.ts resetProgress). */
@@ -164,13 +166,13 @@ export const HUD_PANELS: PanelList<HudMount, HudPanels, HudModel> = [
       return { value: { isOpen: () => false, toggle: () => {}, update: () => {} } };
     },
   },
-  // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
-  // wave's strip; in the view's overlay where it has one.
+  // The time-keeping: the 12-hour watch in the view's top-right corner (src/ui/stopwatch.ts), showing the mission's
+  // time of day; in the view's overlay where it has one.
   {
-    id: 'watch', overlay: 0, mount: ({ battle, view, clock, root, status, watchModel, hasWatch, signal }, { pause }) => {
-      const watch = mountStopwatch(watchModel, status, clock, () => pause!.toggle(), signal, [root]);
-      // No words: the time, a pause sign, the speed.
-      return { value: watch, update: (hud: HudModel) => watch.update(battle.time, isLost(battle), hud), attach: () => { if (view.overlay && hasWatch) watch.attach(view.overlay); }, dispose: () => watch.dispose() };
+    id: 'watch', overlay: 0, mount: ({ battle, view, clock, root, status, watchModel, hasWatch, clockStartS, signal }, { pause }) => {
+      const watch = mountStopwatch(watchModel, status, clock, () => pause!.toggle(), signal, [root], clockStartS);
+      // No words, no countdown: the time of day, a pause, the speed's latched pusher.
+      return { value: watch, update: () => watch.update(battle.time, isLost(battle)), attach: () => { if (view.overlay && hasWatch) watch.attach(view.overlay); }, dispose: () => watch.dispose() };
     },
   },
   { id: 'motions', mount: motionsIn },
