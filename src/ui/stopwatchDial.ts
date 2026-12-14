@@ -13,7 +13,7 @@ import { Pen } from './table/tableArt';
 export const HOURS_FACE = 'Leroy Lettering';
 
 /** The dial's ink and its enamel, centre to edge. */
-const INK = '#141414', ENAMEL = ['#f7f5ef', '#e6e3d8'] as const;
+const INK = '#050505', ENAMEL = ['#f7f5ef', '#e6e3d8'] as const;
 
 /** The dial's fixed face, painted once per page and size (its grain reads the whole canvas back: about 200 ms off the
  * battle's first frame when done on every redraw). */

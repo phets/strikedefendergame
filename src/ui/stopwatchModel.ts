@@ -46,7 +46,7 @@ const HANDS = {
   hub: { r: 0.045, z: 0.0007 },
   weight: 0.032,
   thick: 0.00018,
-  colour: 0x0b0b0c,
+  colour: 0x050505,
 } as const;
 /** A hand, by what it shows. */
 type Hand = 'hour' | 'minute' | 'second';
@@ -62,7 +62,8 @@ function handShape(hand: Hand, R: number): THREE.Shape {
 /** The three black hands and their hub, made over the model's own hands' pivot (`at`, the root's frame), in the
  * root `root`; `R` the dial's radius, m. */
 function makeHands(root: THREE.Object3D, at: THREE.Vector3, R: number, env: THREE.Texture): Record<Hand, THREE.Object3D> {
-  const material = new THREE.MeshStandardMaterial({ color: HANDS.colour, metalness: 0.35, roughness: 0.42, envMap: env, envMapIntensity: 0.6 });
+  // (Black under the glass: a matte paint with only a faint sheen, else the room's reflection greys them.)
+  const material = new THREE.MeshStandardMaterial({ color: HANDS.colour, metalness: 0, roughness: 0.55, envMap: env, envMapIntensity: 0.12 });
   const extrude = { depth: HANDS.thick, bevelEnabled: false, curveSegments: 16 };
   const hands = {} as Record<Hand, THREE.Object3D>;
   for (const hand of ['hour', 'minute', 'second'] as const) {
@@ -121,7 +122,7 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
     // (glTF's UVs read an image top down: no flip, as its own textures.)
     art.texture.flipY = false;
     // (The paper's own light a little, so its printing reads without a lamp on it.)
-    m.map = art.texture; m.color.set(0xffffff); m.envMapIntensity = glare; m.emissiveMap = art.texture; m.emissive.set(0xffffff); m.emissiveIntensity = 0.5; m.needsUpdate = true;
+    m.map = art.texture; m.color.set(0xffffff); m.envMapIntensity = glare; m.emissiveMap = art.texture; m.emissive.set(0xffffff); m.emissiveIntensity = 0.6; m.needsUpdate = true;
   }
   // The sub-dial's recess filled flush with the dial (its disc raised to the dial's face: the dial's hole is its size),
   // and the face's own disc painted on it (drawSub): one unbroken 12-hour face.
@@ -136,7 +137,10 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   // (Their pivot: the model's hands' own, at the foot of the main hand's height; the root has no turn yet.)
   const pivot = main.position.clone().setZ(new THREE.Box3().setFromObject(main).min.z);
   const hands = makeHands(main.parent!, pivot, dialR, env);
-  ((node('crystal') as THREE.Mesh).material as THREE.MeshStandardMaterial).envMapIntensity = 0.35;
+  // (The glass adds only its reflection: its own white at its opacity laid a grey veil over the face, the black hands
+  // and printing read 93 of 255.)
+  const glass = (node('crystal') as THREE.Mesh).material as THREE.MeshStandardMaterial;
+  glass.envMapIntensity = 0.35; glass.color.set(0x000000);
   // (Its glass blended over the dial without thinning the picture's coverage: plain blending lowered the alpha under it
   // to about 0.8, and the world and the marks showed through the face.)
   root.traverse(o => {
