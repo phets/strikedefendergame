@@ -45,8 +45,8 @@ export function createTableTrips(p: TableParts) {
     const scene = st.scene, site = scene?.sites.get(id), room = st.room;
     if (!scene || !room || !site?.camera || !openMission(st, id) || st.busy) { done(null); return; }
     st.busy = true; st.picked = id; st.kept = null; st.hovered = null;
-    // (The battle's own panel from here: src/game/app.ts.)
-    p.frames.panelOff();
+    // (The battle's own panel from here: src/game/app.ts. The table's screen kept till the hand-over, leave.)
+    p.frames.menuOff();
     p.world.diving();
     p.rig.moveTo(onTable(scene, site.camera, 1), DIVE_S, u => {
       diveStep(u, diving);
