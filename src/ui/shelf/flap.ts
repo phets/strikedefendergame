@@ -1,10 +1,10 @@
 /**
- * The acetate flap over a cut-out (in the strike video game; the owner's pick of 2026-12-12, take C: "grease pencil on
- * an acetate flap"): a sheet of clear film lying within the cut-out's rim, hinged along its front edge by a strip of
- * clear tape, with a tab of the same film running on over the foam and the rail's top lip toward the DYMO label. Each
- * charge is a pip on the tab in white grease pencil (filled: ready, a ring: spent, the next filling from the left
- * through the 1 s charge gap); while the cooldown runs the flap is hatched over in black grease pencil, wiped away from
- * the left as it runs, the seconds left written on it in white. When the cooldown ends the last hatching is wiped off
+ * The acetate flap over a slot's pad (in the strike video game; the owner's pick of 2026-12-12, take C: "grease pencil
+ * on an acetate flap"; on the white ruler since 2026-12-14, its pips and seconds in black felt-tip): a sheet of clear
+ * film over the pad, with a tab of the same film running on toward the call sign. Each charge (an upgraded unit's;
+ * base units have one) is a pip on the tab (filled: ready, a ring: spent, the next filling from the left through the 1 s
+ * charge gap); while the cooldown runs the flap is hatched over in black grease pencil, wiped away from the left as it
+ * runs, the seconds left written in black on a patch wiped clear. When the cooldown ends the last hatching is wiped off
  * in a smear and every pip fills at once (cutOut.ts FLAP_END).
  *
  * The tab lies outside the cut-out, where no unit's model ever lies (the lead's note on round 2: the pips must never
@@ -44,8 +44,9 @@ const GUTTER = 8, S = W + 2 * GUTTER;
 /** A place in the cut-out's frame on the canvas, px. */
 const cx = (x: number): number => (x + CUT.halfW) * FLAP.ppm, cy = (z: number): number => (z + CUT.halfD) * FLAP.ppm;
 
-/** Black grease pencil, its alpha `a`; white wax, its alpha `a`. */
-const INK = (a: number): string => `rgba(8,8,10,${a})`, WAX = (a: number): string => `rgba(226,223,213,${a})`;
+/** Black grease pencil, its alpha `a`; the pips' and the seconds' ink (on the white ruler: black felt-tip, as the
+ * marks are), its alpha `a`. */
+const INK = (a: number): string => `rgba(8,8,10,${a})`, WAX = (a: number): string => `rgba(14,14,16,${a})`;
 
 type P = [number, number];
 
@@ -236,7 +237,12 @@ function paintFlap(g: CanvasRenderingContext2D, hatch: readonly Stroke[], f: Fla
     smear(g, from, W - from, 0.42 * fade * fade, rand, true, WAX);
   }
   // The seconds left, in white wax over the hatching's right end (where it is wiped last).
-  if (f.secs > 0) writeSeconds(g, String(f.secs), W - 0.016 * FLAP.ppm, HF * 0.5, 0.072 * FLAP.ppm, rand);
+  if (f.secs > 0) {
+    // (On the white ruler the seconds are written in black felt-tip on a patch wiped clear of the hatching.)
+    const h = 0.072 * FLAP.ppm, run = (String(f.secs).length - 1) * DIGIT.advance * h + DIGIT.w * h, right = W - 0.016 * FLAP.ppm;
+    g.save(); g.globalCompositeOperation = 'destination-out'; roundRect(g, right - run - 0.012 * FLAP.ppm, HF * 0.5 - h * SEEN * 0.62, run + 0.024 * FLAP.ppm, h * SEEN * 1.24, 0.01 * FLAP.ppm); g.fill(); g.restore();
+    writeSeconds(g, String(f.secs), right, HF * 0.5, h, rand);
+  }
   g.restore();
   // (The film's cut edge, and the hinge tape's edge along its front.)
   g.save(); roundRect(g, 1.5, 1.5, W - 3, HF - 3, r); g.strokeStyle = 'rgba(226,232,234,0.13)'; g.lineWidth = 2.5; g.stroke(); g.restore();

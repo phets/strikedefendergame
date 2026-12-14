@@ -21,7 +21,7 @@ const partsOf = (): StandParts => ({ group: new THREE.Group(), wood: [], pips: [
 /** A stand whose flap counts its paintings (each one's look and the end's share). */
 const standOf = () => {
   const painted: { look: FlapLook; end: number }[] = [];
-  const st: Stand = { air: partsOf(), gun: partsOf(), flap: { mesh: new THREE.Mesh(), paint: (look, end) => { painted.push({ look, end }); } }, plug: new THREE.Group(), tag: new THREE.Group(), label: () => undefined, lost: () => undefined };
+  const st: Stand = { air: partsOf(), gun: partsOf(), flap: { mesh: new THREE.Mesh(), paint: (look, end) => { painted.push({ look, end }); } }, plug: new THREE.Group(), tag: new THREE.Group(), label: () => undefined, lost: () => undefined, slate: () => undefined };
   return { st, painted };
 };
 /** A slot with no model loaded. */
