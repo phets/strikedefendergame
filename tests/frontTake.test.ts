@@ -44,7 +44,7 @@ describe('a bridge to take and hold', () => {
     const b278 = roads.find(r => r.id === 'r15558')!, f = ulster.front!;
     // (The map's bridge on the federal road: a primary road flagged a bridge, its line the mission's to take.)
     expect(b278.bridge).toBe(true);
-    expect(b278.cls).toBe('primary');
+    expect((b278 as Road & { cls?: string }).cls).toBe('primary');
     expect(f.take).toEqual(b278.pts);
     // (It crosses the Ulster: the river's line runs between its two ends.)
     const ulsterLines = rivers.flatMap(l => l.pts.slice(1).map((p, k) => [l.pts[k]!, p] as const));
