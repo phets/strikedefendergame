@@ -188,6 +188,11 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     paces: () => paceMs.splice(0),
     /** The graphics panel put away (the battle's own from the dive on: src/game/app.ts). */
     panelOff: () => { gfx.off(); wallOff(); },
+    /** The graphics panel put away; the screen on the wall kept if it is rolled up with nothing on it (the dive: START
+     * rolls it up first; it is freed with the table at the hand-over, `panelOff`), else taken away too. (Taken away at
+     * the dive's start, it was made again at the dive's next frame in the same rolled-up state: a 32 ms task 0.77 s
+     * after START, notes/first-frame, 2026-12-14.) */
+    menuOff: () => { gfx.off(); if (p.wall && (p.wall.kind || p.wall.lift > 0)) wallOff(); },
     /** Draws again from its first frame: the renderer set for the table, the screen shown, the frames running; the far
      * tables built behind it. */
     async draw(primes: readonly (readonly [number, number, boolean])[] = []) {
