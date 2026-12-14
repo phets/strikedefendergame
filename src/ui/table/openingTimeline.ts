@@ -6,7 +6,7 @@
  * the 1985 is being filled in. During this part, freezes up to 3s are acceptable." So:
  *
  * 1. **Moving, nothing loading:** the FEZ GAMES slide pushed in from the right onto the projector's stage, clumsily
- *    (past its place, nudged back), held, pulled back out right; the olive Zarges dropped from above into the light (a
+ *    (a quick start, slowing to rest on its place: no overshoot, the owner of 2026-12-14), held, pulled back out right; the olive Zarges dropped from above into the light (a
  *    fall, a thud, a small rock, settled); the year's slide pushed in, 1985 outlined in full.
  * 2. **The title frame, static** (from TITLE_AT): the battle's world and the warm-ups are built now; the digits fill one
  *    after another, each from its top down, as far as that loading has truly gone (it may step: a pen pausing).
@@ -22,12 +22,11 @@
  * @module
  */
 
-/** The beats, s of the opening's clock: the logo slide's push in (from, to), its nudge straight, its pull out (from,
- * to); the case's drop (from), fall and rock; the year slide's push in (from, to); the hold once the year is full;
+/** The beats, s of the opening's clock: the logo slide's push in (from, to), its pull out (from, to); the case's drop (from), fall and rock; the year slide's push in (from, to); the hold once the year is full;
  * then the slide off, the latches, the lid and the camera's ease, each s long, and where the camera's ease starts
  * after the slide went off. */
 export const BEATS = {
-  logoIn: [0.4, 1.5], logoNudge: [1.65, 1.95], logoOut: [3.3, 4.0],
+  logoIn: [0.4, 1.5], logoOut: [3.3, 4.0],
   drop: 4.2, fallS: 0.42, rockS: 0.75,
   yearIn: [5.5, 6.5],
   fullHoldS: 0.5, slideOffS: 0.5, wallS: 0.8, latchesS: 0.6, lidS: 1.0, cameraFromS: 0.9, cameraS: 2.4,
@@ -61,14 +60,15 @@ export interface OpeningInput { t: number; share: number; doneAt: number | null;
 const clamp01 = (u: number) => Math.min(1, Math.max(0, u));
 const smooth = (u: number) => { const v = clamp01(u); return v * v * (3 - 2 * v); };
 const share = (t: number, from: number, to: number) => clamp01((t - from) / (to - from));
+/** A cubic ease out: fastest at its start, slowing to rest at 1, never past it. */
+const easeOut = (u: number) => 1 - (1 - clamp01(u)) ** 3;
 
-/** A slide's push at time `t` of its push `inAt` (from, to), its nudge (null: none) and its pull out (null: none):
- * pushed in a little past its place (a hand's clumsy shove), drawn back, then nudged straight; 0 off, 1 on. */
-function pushOf(t: number, inAt: readonly [number, number], nudge: readonly [number, number] | null, out: readonly [number, number] | null): number {
+/** A slide's push at time `t` of its push `inAt` (from, to) and its pull out (null: none): a hand pushing it onto the
+ * stage, a quick start slowing to rest on its place, never past it (the owner, 2026-12-14: "remove the bounce"); 0
+ * off, 1 on. */
+function pushOf(t: number, inAt: readonly [number, number], out: readonly [number, number] | null): number {
   if (t <= inAt[0]) return 0;
-  const u = share(t, inAt[0], inAt[1]);
-  let p = u < 0.78 ? smooth(u / 0.78) * 1.04 : 1.04 - 0.05 * smooth((u - 0.78) / 0.22);
-  if (nudge && t > nudge[0]) p += 0.01 * smooth(share(t, nudge[0], nudge[1]));
+  let p = easeOut(share(t, inAt[0], inAt[1]));
   if (out && t > out[0]) p *= 1 - smooth(share(t, out[0], out[1]));
   return p;
 }
@@ -103,8 +103,8 @@ export function openingAt(i: OpeningInput): OpeningState {
   const t = i.skippedAt !== null && i.t >= i.skippedAt ? Math.max(i.t, TITLE_AT) : i.t;
   const titleAt = i.skippedAt !== null ? Math.min(i.skippedAt, TITLE_AT) : TITLE_AT;
   const isTitle = i.t >= titleAt;
-  const logo = pushOf(t, BEATS.logoIn, BEATS.logoNudge, BEATS.logoOut), drop = dropOf(t);
-  let year = pushOf(t, BEATS.yearIn, null, null), yearMoving = movingOf(t, BEATS.yearIn);
+  const logo = pushOf(t, BEATS.logoIn, BEATS.logoOut), drop = dropOf(t);
+  let year = pushOf(t, BEATS.yearIn, null), yearMoving = movingOf(t, BEATS.yearIn);
   // (The outline traced from the title frame on; the fill never ahead of the tracing, nor of the loading.)
   const trace = isTitle ? clamp01((i.t - titleAt) / TRACE_S) : 0;
   const fill = Math.min(trace, isTitle ? (i.doneAt !== null ? 1 : clamp01(i.share)) : 0);

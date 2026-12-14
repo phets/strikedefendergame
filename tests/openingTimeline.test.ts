@@ -31,13 +31,15 @@ describe('the opening', () => {
     expect([s.logo, s.year, s.isTitle]).toEqual([0, 0, false]);
     expect(s.caseUp).toBe(Infinity);
   });
-  it('pushes the logo slide in from the right past its place, settles it, then pulls it back out', () => {
+  it('pushes the logo slide in from the right to rest on its place, never past it, then pulls it back out', () => {
     expect(at({ t: (BEATS.logoIn[0] + BEATS.logoIn[1]) / 2 }).logo).toBeGreaterThan(0.2);
-    const pushes = Array.from({ length: 40 }, (_, k) => at({ t: BEATS.logoIn[0] + ((BEATS.logoIn[1] - BEATS.logoIn[0]) * k) / 39 }).logo);
-    expect(Math.max(...pushes)).toBeGreaterThan(1);
-    expect(at({ t: BEATS.logoNudge[1] + 0.1 }).logo).toBeCloseTo(1, 1);
+    // (A hand's push: fastest at its start, slowing to rest at 1 with no overshoot and no settle (the owner, 2026-12-14).)
+    const pushes = Array.from({ length: 61 }, (_, k) => at({ t: BEATS.logoIn[0] + ((BEATS.logoIn[1] - BEATS.logoIn[0]) * k) / 60 }).logo);
+    pushes.forEach((p, k) => { expect(p).toBeLessThanOrEqual(1); if (k > 1) expect(p - pushes[k - 1]!).toBeLessThanOrEqual(pushes[k - 1]! - pushes[k - 2]! + 1e-12); });
+    expect(pushes.at(-1)).toBe(1);
+    expect(at({ t: BEATS.logoIn[1] + 0.1 }).logo).toBe(1);
     // (At rest square to the light; a slight turn only while it moves.)
-    expect(at({ t: BEATS.logoNudge[1] + 0.1 }).logoTurn).toBeCloseTo(0, 12);
+    expect(at({ t: BEATS.logoIn[1] + 0.1 }).logoTurn).toBeCloseTo(0, 12);
     expect(Math.abs(at({ t: BEATS.logoIn[0] + 0.2 }).logoTurn)).toBeGreaterThan(0);
     expect(at({ t: BEATS.logoOut[1] }).logo).toBe(0);
   });

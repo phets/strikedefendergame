@@ -344,10 +344,15 @@ describe('the slide change between two sheets', () => {
     expect(slideChangeAt(0.1, 1).x).toBeLessThan(0); expect(slideChangeAt(0.2, 1).x).toBeGreaterThan(0);
     expect(slideChangeAt(0.1, -1).x).toBeGreaterThan(0); expect(slideChangeAt(0.2, -1).x).toBeLessThan(0);
   });
-  it('overshoots by about 2 % of its travel, its 0.8° skew settling as it lands', () => {
-    let most = 0;
-    for (let t = 0.16; t <= 0.34; t += 0.001) most = Math.max(most, -slideChangeAt(t, 1).x);
-    expect(most / SLIDE_CHANGE.travel).toBeGreaterThan(0.017); expect(most / SLIDE_CHANGE.travel).toBeLessThan(0.023);
+  it('slides the new sheet in as a hand pushes it: never past its place, slowing to rest, its 0.8° skew settling', () => {
+    // (The owner, 2026-12-14: "remove the bounce". Each 60 fps frame nearer its place, by less than the frame before.)
+    let last = Infinity, step = Infinity;
+    for (let t = 0.16; t <= 0.34 + 1e-9; t += 1 / 60) {
+      for (const dir of [1, -1] as const) expect(slideChangeAt(t, dir).x * dir).toBeGreaterThanOrEqual(0);
+      const x = slideChangeAt(t, 1).x;
+      if (last !== Infinity) { expect(last - x).toBeLessThanOrEqual(step + 1e-12); step = last - x; }
+      last = x;
+    }
     expect(slideChangeAt(0.16, 1).skew).toBeCloseTo((0.8 * Math.PI) / 180, 9);
     expect(Math.abs(slideChangeAt(0.3, 1).skew)).toBeLessThan(Math.abs(slideChangeAt(0.2, 1).skew));
   });

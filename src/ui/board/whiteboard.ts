@@ -327,7 +327,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     kind: null as string | null, slide: null as Slide | null, boxes: new Map<string, Box>(), input: null as BoardInput | null,
     next: null as { kind: string; slide: Slide | BoardPicture; input: BoardInput | null } | null, drive: null as { shown: number; push: number; turn: number } | null,
     shown: 0, toShown: 0, push: 0, toPush: 0, hovered: null as string | null, laid: 0, drag: null as string | null, last: performance.now(), pace: 1, warmFrames: 3, pose: null as BoardPose | null,
-    swap: null as { t: number; dir: 1 | -1; slide: Slide; input: BoardInput; isPainted: boolean } | null, focus: null as string | null, wasLive: false, clockS: 0,
+    swap: null as { t: number; dir: 1 | -1; slide: Slide; input: BoardInput; isPainted: boolean } | null, focus: null as string | null, wasLive: false,
   };
   /** The marks a slide coming on waits for (warmSoon's but `isBackground`'s, and its own: put first): a slide waits for
    * its own marks only, never the briefings' painted ahead in the background (with them queued, the ESC menu waited up
@@ -425,6 +425,9 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     else if (l) hoverLine.value.set(l.u0, l.u1, l.v);
   };
   const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+  // (The slide's push: a hand's, a quick start slowing to rest on its place, never past it (the owner, 2026-12-14); pulled
+  // off, the same curve backwards: slow to leave, then quick.)
+  const pushed = (t: number) => 1 - (1 - t) ** 3;
   const lens = { fov: 70, aspect: 1 }, fitBox: NdcBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
   const api: Whiteboard = {
     get kind() { return st.next?.kind ?? (st.toShown > 0 ? st.kind : null); },
@@ -520,7 +523,6 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       if (live && !st.wasLive && st.focus) hover(st.focus);
       st.wasLive = live;
       if (st.hovered && st.laid < 1) st.laid = Math.min(1, st.laid + dt / MOTION.lineS);
-      st.clockS += dt;
       // (Its first frames, the battle's first (the HUD's prepaint, the clock held): the board drawn once off the screen's
       // right edge and the blank slide sent, so its pipelines and the slide's mips are built then, not at the first
       // Escape: that took a 110 ms frame.)
@@ -558,7 +560,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       group.rotation.set(0, 0, 0);
       group.scale.setScalar(pose.scale);
       shiftU.value = 0;
-      pushU.value = st.drive ? st.push : inOut(st.push); turnU.value = (st.drive ? st.drive.turn : (1 - st.push) * 0.05) + skew;
+      pushU.value = st.drive ? st.push : pushed(st.push); turnU.value = (st.drive ? st.drive.turn : (1 - st.push) * 0.05) + skew;
       acrossU.value = across;
       laidU.value = st.laid;
       // (The beam's motes placed for this frame: the camera's place in the rig's own frame, its lens.)
@@ -570,7 +572,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
         dustNode.value = dustTex;
       }
       motes.mesh.visible = true; dustMesh.visible = true;
-      motes.place(group, cam, innerHeight, st.clockS);
+      motes.place(group, cam, innerHeight);
       // The presses taken over the whole view while the wall is up (none reaches the map behind it), its hooks placed.
       catcher.style.display = st.shown >= 1 ? '' : 'none';
       placeHits();
