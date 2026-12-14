@@ -1,12 +1,14 @@
 /**
  * @module
  * Whether the sun's shadow maps must be drawn again this frame (a video game's shadow cache): only when the camera has
- * moved (the cascades follow it) or a shadow caster has (a house falling, a heap growing, a tree list made again).
+ * moved and the sun's shadows are in cascades (they follow it), or a shadow caster has (a house falling, a heap
+ * growing, a tree list made again).
  * Parked, the maps of the last drawn frame stand, and their cost (the four cascades drawn: G4's measures, 4 ms of a
  * 17 ms frame in the battle camera at DPR 2) is saved. The trees' sway in the wind is not followed: their shadows hold
  * still while the camera does.
  */
 import * as THREE from 'three/webgpu';
+import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 
 /** Changes to the casters' shapes made in their shaders, not in their places (the woods' scorch map), counted. */
 let shapeChanges = 0;
@@ -67,7 +69,12 @@ export function createShadowWatch(scene: THREE.Scene, camera: THREE.Camera, sun:
       sun.target.updateMatrixWorld();
       const key = castersKey(casters);
       const isSunStill = lastSun.equals(sun.matrixWorld) && lastTarget.equals(sun.target.matrixWorld);
-      const isStill = isSame && isSunStill && key === lastKey && last.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix);
+      // (The camera only for cascades, which follow it: a plain map (the sun's on a battle without woods, the shelf's
+      // lamp) is drawn through its light's own camera, the same picture wherever the view stands. An explosion's shake
+      // moved the view every frame of a strike, and each drew the sun's map again: some 30 % of a mass collapse's
+      // frames on geisa-south, the RTX 3070 laptop, 2026-12-14.)
+      const isViewStill = !((sun as { shadow?: { shadowNode?: unknown } }).shadow?.shadowNode instanceof CSMShadowNode) || (last.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix));
+      const isStill = isSame && isSunStill && key === lastKey && isViewStill;
       lastSun.copy(sun.matrixWorld);
       lastTarget.copy(sun.target.matrixWorld);
       lastKey = key;
