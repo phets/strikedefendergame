@@ -119,10 +119,24 @@ This game is WebGPU (HOUSE-RULES 0).
     (`look.deckAt`, with the pontoons' in `heightAt`); the road paint under them is cut (`hardEdges.ts paintWorldRoad`,
     a layer kept under the battle's `paintRoad`). Not destructible: no Geisa mission names a bridge in `bridges`; one
     that does needs 3D Models' bakes (`bridgeSpans.ts`).
+  - **The art director's round** (2026-12-14, crops in the notes' `art-direction/river-bridges/`): the town bridge is
+    red Main sandstone coursed by the world's position (`stoneBridge.ts`: blocks 1.15 by 0.48 m, each its own dull
+    brown-red, thin darker joints) with two low segmental arches cut through its elevation (one under 9 m of opening),
+    a pier with cutwaters, a coping and a string course, wing walls stepping down into the bank; the water under every
+    deck darkened, its sky cut and no reflection there, a quarter within 14 m (`riverWater.ts waterUnder`: up to 8 decks
+    in one uniform array); a deck's end where the bank has done rising and the road paint's cut inside it, the
+    carriageway in the roads' own paint (`PAINT[4]` in the painted look); no village prop within 2.5 m of the water
+    (`villagePart.ts`); the bank trees moved out onto the bank instead of removed; the carved banks painted damp with
+    reed tufts (`hardEdges.ts`, `riverBanks`: only where the patch has courses). Trap: `merged` used to mirror the
+    parts across (z negated), which turned every face inside out; the bridges' faces now wind the right way.
   - **Frame cost** (`tools/busyMinute.mjs`, geisa-hold, 1920x1080, the 5080, the built look file, main and this
     alternated): the clean runs alike, median 4.7 ms and p95 7.7 ms each, draws 209 against 205; the runs where another
     session was on the card spiked on both (worst 111 and 101 ms, main once 414 ms). Every build's worst frame of a
-    clean run falls in its first 7 s (43 to 55 ms, main's too): the start, not the river.
+    clean run falls in its first 7 s (43 to 55 ms, main's too): the start, not the river. After the art director's
+    round (main 3f2ad399 against this, the card shared): median 4.9 against 5.0 ms, p95 10.4 against 11.5, draws 214
+    against 210; a second pair had another browser on the card (both over 16.6 ms at p95), void. Not measured on a
+    970-class card: the river and bridges add some 4 to 9 draws, about 10,000 triangles and a second shading of the
+    river's own pixels, estimated well under 0.5 ms there.
 
 - **The lens's chromatic aberration on the ink** (the owner, 2026-12-12: he missed the old neon lines' colour fringes).
   Each channel's ink shadow lands a little apart: red out from the lens's axis (the marks' square's middle,
