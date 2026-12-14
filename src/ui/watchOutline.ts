@@ -10,7 +10,7 @@
 import * as THREE from 'three/webgpu';
 
 /** A point across and down a picture, 0 to 1 from its top left. */
-export interface Uv { u: number; v: number }
+interface Uv { u: number; v: number }
 
 /** The convex hull of `points` (Andrew's monotone chain), counter-clockwise in u right, v down; fewer than three
  * points or all on a line give what is left of them. */
