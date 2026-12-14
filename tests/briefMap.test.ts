@@ -54,6 +54,14 @@ describe('the briefing map', () => {
     expect(ulster.labels.map(l => l.text)).toContain('BRIDGEHEAD');
     expect(ulster.labels.some(l => /^\d\d:00$/.test(l.text))).toBe(false);
   });
+  it('marks ULSTER’s bridge to take where the B278 crosses the Ulster, and no other bridge', () => {
+    const { view } = GROUNDS['geisa-nw']!, take = MISSIONS['geisa-nw']!.front!.take!;
+    const mid = [(take[0]![0] + take[take.length - 1]![0]) / 2, (take[0]![1] + take[take.length - 1]![1]) / 2] as const;
+    const at = [MAP_FRAME.x0 + (mid[0] - view.x0) * view.k, MAP_FRAME.y0 + (view.y1 - mid[1]) * view.k] as const;
+    const found = marksFor('geisa-nw').bridges;
+    expect(found).toHaveLength(1);
+    expect(Math.hypot(found[0]![0] - at[0], found[0]![1] - at[1])).toBeLessThan(1.5);
+  });
   it('draws nothing from the enemy\'s reserve (front.reserve): EAST QUARTER the same with any reserve or none', () => {
     const m = MISSIONS['geisa-town']!;
     expect(m.front?.reserve).toBeDefined();

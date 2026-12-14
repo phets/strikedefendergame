@@ -5,8 +5,8 @@
  *
  * - **A source** is a box of the area (m) and the least reach of a building that counts in it, m (its big buildings:
  *   the works' halls, not the sheds). A wave marked `from` a source comes in by the road beside its buildings.
- * - **Off the table** (no box, only where its letter stands): its columns come in over the table's edge all mission;
- *   it is never flattened.
+ * - **No buildings zone** (no box, only where its letter stands): its columns come in by its entry all mission (BORDER's
+ *   B: its letter inside the detailed patch's east edge, its entry just past it); it is never flattened.
  * - **Flattened:** once every big building of a source is destroyed (src/rules/buildings.ts), its waves are not sent
  *   any more: each one's turn passes with no column, so the other sources' timings stand. A source with no building
  *   in its box is a mistake in the data (`zoneOf` throws).
@@ -28,7 +28,7 @@ import { waveRow } from './state';
 
 /** A zone the enemy's columns roll out of (a mission's `front.sources`): its id (its letter on the table), its box
  * (x0, y0, x1, y1, m, the area's frame) and the least reach of a building that counts, m; where its letter is written
- * (`at`, the letter's middle, m); and, for one off the table that can never be flattened (no box), an arrow drawn in
+ * (`at`, the letter's middle, m); and, for one with no buildings zone that can never be flattened (no box), an arrow drawn in
  * along the road its columns come in on (`arrow`, from its tail to its head, m). */
 export interface SourcePlan { id: string; box?: [number, number, number, number]; reach?: number; at?: [number, number]; arrow?: [[number, number], [number, number]] }
 

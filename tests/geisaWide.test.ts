@@ -36,6 +36,21 @@ describe("Geisa's big table", () => {
     expect(first.x0 >= box.x0 && first.y0 >= box.y0 && first.x0 + first.w <= box.x0 + box.w && first.y0 + first.h <= box.y0 + box.h).toBe(true);
   });
 
+  it("takes in the B278's bridge over the Ulster south-west of Borsch (ULSTER's to take), no tree on it", () => {
+    // (The area's road r15558, 165 m north of the detailed patch until it grew, 2026-12-14; a tree's crown hid it.)
+    const b278 = json<{ roads: { id: string; bridge: boolean; pts: [number, number][] }[] }>(`${AREA}network.json`).roads.find(r => r.id === 'r15558')!;
+    expect(b278.bridge).toBe(true);
+    for (const [x, y] of b278.pts) expect(isInBox(box, x, y)).toBe(true);
+    // (And 300 m of its road past it: the far ground's roads overlap a patch 260 m in from its edge, farGround.ts.)
+    for (const [, y] of b278.pts) expect(box.y0 + box.h - y).toBeGreaterThan(300);
+    const bin = readFileSync(`${AREA}${ID}/trees.bin`), trees = new Float32Array(bin.buffer, bin.byteOffset, bin.byteLength / 4);
+    const [a, c] = [b278.pts[0]!, b278.pts[b278.pts.length - 1]!];
+    for (let k = 0; k < trees.length; k += 6) {
+      const t = Math.max(0, Math.min(1, ((trees[k]! - a[0]) * (c[0] - a[0]) + (trees[k + 1]! - a[1]) * (c[1] - a[1])) / ((c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2)));
+      expect(Math.hypot(trees[k]! - (a[0] + (c[0] - a[0]) * t), trees[k + 1]! - (a[1] + (c[1] - a[1]) * t))).toBeGreaterThan(20);
+    }
+  });
+
   it('has the house of 2003 on the road cut in neither its picture nor its rules', () => {
     expect(config.notBuilt).toEqual([32302]);
     expect(AREA_SPECIALS[ID]?.notBuilt).toEqual(config.notBuilt);

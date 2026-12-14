@@ -44,15 +44,18 @@
         ["OUR FORCES:", "OUR TANKS PUSH INTO", "WESTERN GEISA AND", "TAKE THE NORTH", "BRIDGE OVER THE", "ULSTER. WE HOLD THE", "BORDER IN THE SOUTH."],
         ["STRIKE SUPPORT:", "SUPPORT OUR PUSH.", "KEEP CLEAR OF OUR", "TANKS."]
       ],
-      "map": { "x0": -1350, "y1": -2700, "k": 0.055 },
+      "map": { "x0": -1350, "y1": -2250, "k": 0.055 },
+      "roads": [
+        { "near": [1479, -2719] }
+      ],
       "push": null,
       "courses": [],
       "units": [[-830, -3250]],
-      "ourPush": { "path": [[-760, -3700], [-400, -3715], [-50, -3740], [400, -3770], [760, -3798]], "label": "BRIDGEHEAD" },
+      "ourPush": { "path": [[-560, -3075], [-100, -3010], [400, -2935], [700, -2880], [1000, -2825]], "label": "BRIDGEHEAD", "labelAt": [400, -2500] },
       "labels": [
         { "text": "GEISA", "at": [600, -4500] },
         { "text": "BORDER", "at": [-1150, -4400] },
-        { "text": "ULSTER", "at": [1340, -2955] }
+        { "text": "ULSTER", "at": [1100, -3500] }
       ]
     },
     "geisa-south": {

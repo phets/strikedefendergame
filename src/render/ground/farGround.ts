@@ -66,6 +66,13 @@ interface NetRoad { kind?: string; cls?: string; surface?: string; width?: numbe
 /** The far roads' colours (linear): asphalt, gravel and earth (an unpaved road or track); their lift over the far ground
  * (its triangles lie off the bilinear heights by up to some decimetres between its 30 m nodes), m; their sampling, m. */
 const ROAD_COLOR = { asphalt: [0.05, 0.05, 0.052], gravel: [0.2, 0.18, 0.15], earth: [0.16, 0.12, 0.08] } as const, ROAD_LIFT = 0.35, ROAD_EVERY = 10;
+/** The painted model's far roads (battleLook.ts): the patch's own road paint, its asphalt's and gravel's (PAINT, as the
+ * patch's ground reads them through a dark texture's grain, patchGround.ts), so a road runs on over the patch's edge
+ * in one paint (the owner, 2026-12-14: the B278 turned from the patch's white to a dark ribbon near Borsch). */
+const PAINTED_ROAD = { asphalt: PAINT[4]!.map(v => v * 0.9), gravel: PAINT[3]!.map(v => v * 0.9) } as const;
+/** A road's full width by its class, m: the patch's own (tools/bake/patchFields.ts ROAD_WIDTH, its paint's width), so
+ * a far road meets the patch's at its width; any other class its network width. */
+const PATCH_ROAD_WIDTH: Readonly<Record<string, number>> = { residential: 4.2, living_street: 4, service: 3, unclassified: 4.5, tertiary: 5.5, secondary: 6.2, primary: 6.8, trunk: 7.5, pedestrian: 3.5 };
 
 /** The network's roads beyond the patch (the patch draws its own; they overlap in its outer BLEND m), as ribbons on the
  * far ground, their edges soft. Built in pieces (src/render/core/paced.ts): a yield every few dozen roads and through
@@ -75,8 +82,10 @@ export function* farRoadsInPieces(roads: readonly NetRoad[], grid: FarGrid, patc
   const pos: number[] = [], colour: number[] = [], across: number[] = [], index: number[] = [];
   for (const [nr, r] of roads.entries()) {
     if (nr % 40 === 39) yield;
-    const paved = r.surface !== 'unpaved' && r.cls !== 'track', c = r.cls === 'track' ? ROAD_COLOR.earth : paved ? ROAD_COLOR.asphalt : ROAD_COLOR.gravel;
-    const half = Math.max(1.5, (r.width ?? 4) / 2);
+    const paved = r.surface !== 'unpaved' && r.cls !== 'track', isPainted = BATTLE_LOOK === 'painted';
+    // (The painted patch paints every road and track its asphalt's white, hardEdges.ts: the far ones the same.)
+    const c = isPainted ? (paved || r.cls === 'track' ? PAINTED_ROAD.asphalt : PAINTED_ROAD.gravel) : r.cls === 'track' ? ROAD_COLOR.earth : paved ? ROAD_COLOR.asphalt : ROAD_COLOR.gravel;
+    const half = Math.max(1.5, (PATCH_ROAD_WIDTH[r.cls ?? ''] ?? r.width ?? 4) / 2);
     for (let k = 1; k < r.pts.length; k++) {
       const [ax, ay] = r.pts[k - 1]!, [bx, by] = r.pts[k]!, len = Math.hypot(bx - ax, by - ay);
       if (len < 0.01 || outside((ax + bx) / 2, (ay + by) / 2) < -BLEND || Math.hypot((ax + bx) / 2 - cx, (ay + by) / 2 - cy) > reach) continue;

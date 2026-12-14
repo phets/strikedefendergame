@@ -72,7 +72,7 @@ export interface BriefDef {
   woods?: P[];
   towns?: P[];
   push?: { path?: P[]; route?: [string, string?] } | null;
-  ourPush?: { path: P[]; label?: string };
+  ourPush?: { path: P[]; label?: string; labelAt?: P };
   ourRoad?: boolean;
   courses?: CourseDef[];
   line?: { border: number; north: number; south: number };
@@ -93,7 +93,7 @@ export interface BriefGround {
 export const routeKey = (entry: string, to?: string): string => `${entry}>${to ?? ''}`;
 
 /** The places of mission `m` a map must show (the spec's 2a): its entries, its front's ends and our entry, its
- * depots, its positions and its crossings. Never `front.reserve`. */
+ * depots, its positions, its crossings and its bridge to take. Never `front.reserve`. */
 function placesOf(m: Mission): P[] {
   const f = m.front, out: P[] = [...Object.values(m.entries), ...Object.values(m.landings ?? {})] as P[];
   if (f) {
@@ -101,6 +101,7 @@ function placesOf(m: Mission): P[] {
     if (f.ours.entry) out.push(f.ours.entry as P);
     for (const s of f.sources ?? []) { out.push(s.at as P); if (s.box) out.push([s.box[0], s.box[1]], [s.box[2], s.box[3]]); }
     for (const c of f.crossings ?? []) out.push(...(c as P[]));
+    if (f.take) out.push(...(f.take as P[]));
   }
   if (m.position?.x !== undefined && m.position.y !== undefined) out.push([m.position.x, m.position.y]);
   out.push(...(m.positions ?? []).map(p => [p.x, p.y] as P));
@@ -262,10 +263,10 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
 
   stage = 'bridges';
   // The bridges: where a drawn road crosses the drawn river (confirmed by a bridge of the network within 60 m), and the
-  // mission's own crossings always.
+  // mission's own crossings and its bridge to take always.
   const bridges: { at: P; road: P; river: P }[] = [], netMm = gd.bridges.map(mm), confirm = SIZE.bridge.confirmM * k;
   const addBridge = (at: P, road: P, river: P) => { if (inFrame(at, SIZE.bridge.inset) && !bridges.some(b => Math.hypot(b.at[0] - at[0], b.at[1] - at[1]) < SIZE.bridge.merge)) bridges.push({ at, road, river }); };
-  for (const c of f?.crossings ?? []) {
+  for (const c of [...(f?.crossings ?? []), ...(f?.take ? [f.take] : [])]) {
     const a = mm(c[0] as P), b = mm(c[c.length - 1] as P), at: P = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const riv = riverMm.reduce((best, r) => (project(r, at).off < project(best, at).off ? r : best), riverMm[0] ?? [at, at]);
     addBridge(at, [(b[0] - a[0]) / L, (b[1] - a[1]) / L], wayAt(riv, project(riv, at).at, 1.5));
@@ -439,7 +440,8 @@ export function* briefMarks(input: MapInput): Generator<void, BriefMarks, void> 
   const red = arrows.find(a => a.ink === 'red');
   if (red) place(pushHourOf(m), red.tip, 'black', [red.tip[0] + SIZE.hour.dx, red.tip[1] + SIZE.hour.dy]);
   const blue = arrows.find(a => a.ink === 'blue'), crossingAt = bridges[0]?.at;
-  if (blue && def.ourPush?.label) place(def.ourPush.label, crossingAt ?? blue.tip, 'blue');
+  // (By the bridge, or first where the briefing sets it: its baseline's left, m.)
+  if (blue && def.ourPush?.label) place(def.ourPush.label, crossingAt ?? blue.tip, 'blue', def.ourPush.labelAt && mm(def.ourPush.labelAt));
   for (const l of def.labels ?? []) {
     let anchor = mm(l.at);
     if (l.exit) {
