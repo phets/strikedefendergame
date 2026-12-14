@@ -5,13 +5,15 @@
  * mesh was some 55 draws, and as many again in the shadows, EAST QUARTER on the 3070, 2026-12-12: three's set-up of a
  * draw some 18 µs of the frame's script each.) A prop
  * within a burst's reach shows its wreck from the burst's time (the READMEs' cheap damaged look, on the same
- * footprint); before it, its whole self, so a replay and a scrub draw the same. A kit that does not load leaves its props out, with a warning.
+ * footprint); before it, its whole self, so a replay and a scrub draw the same. The border fence's panels a vehicle
+ * drove through fall flat from the crossing's time (fenceFall.ts). A kit that does not load leaves its props out, with a warning.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
 import { createGltfLoader } from '../core/ktx2';
-import type { BurstPose } from '../../contract/snapshot';
+import type { BurstPose, FenceBreakPose } from '../../contract/snapshot';
+import { fallsOf, tipOf, type PanelFall } from './fenceFall';
 import type { PropPlace } from './propPlacement';
 import { FAR_FORCED } from '../farForced';
 import type { HeightFn } from '../types';
@@ -28,9 +30,14 @@ interface Piece { whole: Draw[]; wrecked: Draw[]; places: PropPlace[]; matrices:
 /** A mesh of a piece to batch: its geometry (its place in the piece baked in), its material, and its places. */
 interface Part { geometry: THREE.BufferGeometry; material: THREE.Material; matrices: readonly THREE.Matrix4[]; isShown: boolean; into: Draw[] }
 
-/** The props' layer: its group, `update` (each frame: the battle's landed bursts and its time) and how many stand
- * wrecked. */
-export interface Props { group: THREE.Group; update(bursts: readonly BurstPose[], time: number): void; wrecked(): number; ready: Promise<void> }
+/** The props' layer: its group, `update` (each frame: the battle's landed bursts, its time, and where vehicles have
+ * driven through the border fence) and how many stand wrecked. */
+export interface Props { group: THREE.Group; update(bursts: readonly BurstPose[], time: number, breaks?: readonly FenceBreakPose[]): void; wrecked(): number; ready: Promise<void> }
+
+/** The border kit's fence panel (fenceFall.ts lays those a vehicle drove through flat). */
+const FENCE = 'border_fence';
+/** No crossing of the fence. */
+const NO_BREAKS: readonly FenceBreakPose[] = [];
 
 /** The props `places` from the kits at `kits` (each kit's file's URL), set on `groundAt`. */
 export function createProps(places: readonly PropPlace[], kits: Readonly<Record<PropPlace['kit'], string>>, groundAt: HeightFn): Props {
@@ -38,6 +45,36 @@ export function createProps(places: readonly PropPlace[], kits: Readonly<Record<
   group.name = 'props';
   // (Which props show their wreck now, as last drawn; changed only when a burst lands or the time goes back.)
   let shown = '', wreckedCount = 0;
+  // (The fence's falls, worked out again only when a crossing is added or the battle starts again; and each falling
+  // panel's tip as last drawn, so a panel lying still is not set again.)
+  const falls = new Map<number, PanelFall>(), fallen: number[] = [], tipped = new Map<number, number>(), tip = new THREE.Matrix4(), laid = new THREE.Matrix4();
+  let breaksFor: readonly FenceBreakPose[] | null = null, breaksSeen = -1;
+  /** Fence panel `i` of `piece` drawn tipped `angle` rad about its run (0: standing). */
+  const tipPanel = (piece: Piece, i: number, angle: number) => {
+    laid.multiplyMatrices(piece.matrices[i]!, tip.makeRotationX(angle));
+    for (const d of piece.whole) d.batch.setMatrixAt(d.ids[i]!, laid);
+    for (const d of piece.wrecked) d.batch.setMatrixAt(d.ids[i]!, laid);
+  };
+  /** The fence's panels laid as the crossings `breaks` have it at game time `time`. */
+  const layFence = (breaks: readonly FenceBreakPose[], time: number) => {
+    const fence = pieces.get(FENCE);
+    if (!fence) return;
+    if (breaks !== breaksFor || breaks.length !== breaksSeen) {
+      breaksFor = breaks; breaksSeen = breaks.length;
+      fallsOf(fence.places, breaks, falls);
+      // (A panel no crossing lays any more, the battle begun again: standing.)
+      for (const i of tipped.keys()) if (!falls.has(i)) tipPanel(fence, i, 0);
+      tipped.clear();
+      fallen.length = 0;
+      for (const i of falls.keys()) fallen.push(i);
+    }
+    for (const i of fallen) {
+      const angle = tipOf(falls.get(i)!, time);
+      if (tipped.get(i) === angle) continue;
+      tipped.set(i, angle);
+      tipPanel(fence, i, angle);
+    }
+  };
   const ready = Promise.all((['farm', 'village', 'garden', 'border'] as const).map(async kit => {
     const mine = places.filter(p => p.kit === kit);
     if (!mine.length) return;
@@ -60,7 +97,8 @@ export function createProps(places: readonly PropPlace[], kits: Readonly<Record<
   })).then(() => { shown = ''; });
   return {
     group, ready, wrecked: () => wreckedCount,
-    update(bursts, time) {
+    update(bursts, time, breaks = NO_BREAKS) {
+      layFence(breaks, time);
       // (The bursts landed by now: a key of their count, so a new one or a scrub back redraws.)
       let n = 0;
       for (const b of bursts) if (b.t <= time) n++;

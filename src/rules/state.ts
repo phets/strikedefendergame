@@ -5,6 +5,7 @@
  *
  * @module
  */
+import type { FenceBreak } from './fence';
 import { createRng, type Rng } from './rng';
 import { routeOf, type Route } from './road';
 import type { Laid, XY } from './pattern';
@@ -147,6 +148,8 @@ export interface Battle {
   /** The buildings' stages before their fall (damaged, burning), by index: when each was crossed and the burst's point
    * (src/rules/buildings.ts Staged), for the picture; absent in a black box written before stages were kept. */
   staged?: Staged;
+  /** Where a vehicle has driven through the border fence (src/rules/fence.ts), in order: absent until one has. */
+  fenceBreaks?: FenceBreak[];
   /** The empty houses destroyed so far: neither an enemy nest nor our team in them as they fell (the spare-the-town
    * star, src/rules/stars.ts). */
   razed: number;

@@ -24,6 +24,7 @@ import { hurtOurs } from './frontFire';
 import { hasReserve, sendReserve } from './frontReserve';
 import { isWaveCut } from './frontSources';
 import { isBorderCrossed } from './frontObjective';
+import { noteFence, watchFence } from './fence';
 
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
  * the enemy inside it, the anti-aircraft's fire on the flights, the flights that are shot down or done taken away, the
@@ -58,9 +59,12 @@ export function stepBattle(s: Battle, b: Balance): void {
   // ahead; behind a stopped one (fighting our units, or at the road's end at our position) the column jams up.
   for (const v of s.vehicles) v.isHalted = false;
   // (One waiting in floodwater too shallow to sweep it away stays where it is: src/rules/dam.ts.)
+  noteFence(s, b.front);
   queueMoves(s, b, v => (s.breach && isWading(s, b, v, vehiclePlace(s, v)) ? v.along : Math.min(s.routes[v.route]!.length, alongAfter(s, b, v, STEP))), v => vehiclePlace(s, v));
   // A front mission's stretches move and its two lines fire (src/rules/front.ts); nothing in any other battle.
   if (s.front) stepFront(s, b, (v, by) => { v.by = by; s.kills++; payReward(s, v); });
+  // (Where a vehicle drove through the border fence this step: src/rules/fence.ts.)
+  watchFence(s, b.front);
   dismountSquads(s, b, v => vehiclePlace(s, v), id => isFree(s, id));
   wearHolds(s, b);
   fireAa(s, b);

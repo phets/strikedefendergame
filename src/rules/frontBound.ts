@@ -23,7 +23,7 @@ import type { Balance } from './spec';
 import type { Battle } from './state';
 import type { FrontState } from './front';
 import { acrossOf, depthOf, leftOf, pointOf, theirDepth, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
-import { keyOf, noise, wayOn, type FrontGround } from './frontGround';
+import { keyOf, noise, wayOn, type Ahead, type FrontGround } from './frontGround';
 import { bankOf } from './frontRiver';
 import { flankFacing, flankLanes } from './frontFlank';
 import { clearTaken, findSpots, FOUND, spotGroundOf, takePlace, type Ask, type SpotGround } from './frontSpots';
@@ -98,25 +98,41 @@ function takeAll(s: Battle, f: FrontSpec, q: Frame, front: FrontState, k: number
  * found round, over a bridge of the ground: to the bridge's near end, across, and on from its far end; of several
  * bridges, the one that makes the shortest way as the crow flies; one of ours (`isOurs`) never past a hold line.
  * Null when there is no way at all. */
-function wayOver(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wander: number, isOurs: boolean): number[] | null {
-  const way = wayOn(g, f, from, to, key, wander, isOurs);
+function wayOver(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wander: number, isOurs: boolean, ahead?: Ahead): number[] | null {
+  const way = wayOn(g, f, from, to, key, wander, isOurs, ahead);
   if (way || !g.bridges || !g.rivers || bankOf(g.rivers, from.x, from.y) === bankOf(g.rivers, to.x, to.y)) return way;
   let best: number[] | null = null, least = Infinity;
   for (const br of g.bridges) for (const [on, off] of [[br.a, br.b], [br.b, br.a]] as const) {
     const far = Math.hypot(on.x - from.x, on.y - from.y) + Math.hypot(to.x - off.x, to.y - off.y);
     if (far >= least) continue;
-    const up = wayOn(g, f, from, on, key, wander, isOurs), down = up && wayOn(g, f, off, to, key, wander, isOurs);
+    const up = wayOn(g, f, from, on, key, wander, isOurs, ahead), down = up && wayOn(g, f, off, to, key, wander, isOurs, ahead);
     if (up && down) { best = [...up, off.x, off.y, ...down]; least = far; }
   }
   return best;
 }
 
+/** The ground the enemy's ways keep out of in front `front` (aheadOf; one object, written again for each way). */
+const AHEAD: Ahead = { rows: new Int32Array(0), n: 0, left: 0, width: 1 };
+
+/** What the way of mover `u` keeps out of (src/rules/front.ts "The stand-off"): one of the enemy's, the ground ahead
+ * of his line's front on every stretch (its band's forward edge and a cell more), so he never drives into our fire to
+ * reach his place; nothing for ours, for one of his round our open flank (it stands ahead of his line), and before
+ * the line has formed. */
+function aheadOf(f: FrontSpec, q: Frame, front: FrontState, g: FrontGround, u: Mover, isOurs: boolean): Ahead | undefined {
+  if (isOurs || u.flank || front.isForming) return undefined;
+  if (AHEAD.rows.length < f.stretches) AHEAD.rows = new Int32Array(f.stretches);
+  const fwd = bandOf(f).fwd;
+  for (let k = 0; k < f.stretches; k++) AHEAD.rows[k] = Math.floor((theirDepth(f, q, front, k, 0) - fwd - g.cell - g.d0) / g.cell);
+  AHEAD.n = f.stretches; AHEAD.left = leftOf(f, 0); AHEAD.width = f.width;
+  return AHEAD;
+}
+
 /** Mover `u` at `p` given the best place ASK finds that it can drive to, and its way there (from `first`: the way
- * straight to the best place, or to its lane on its line with none); whether one was found. */
-function takeSpot(on: SpotGround, u: Mover, p: XY, mustFind: boolean, line: number, isOurs: boolean): boolean {
+ * straight to the best place, or to its lane on its line with none), keeping out of `ahead`; whether one was found. */
+function takeSpot(on: SpotGround, u: Mover, p: XY, mustFind: boolean, line: number, isOurs: boolean, ahead?: Ahead): boolean {
   const f = on.f, n = findSpots(on, ASK);
   for (let k = 0; k < n; k++) {
-    const to = pointOf(f, FOUND.depth[k]!, FOUND.across[k]!), way = wayOver(on.g, f, p, to, ASK.key, f.bound.wander, isOurs);
+    const to = pointOf(f, FOUND.depth[k]!, FOUND.across[k]!), way = wayOver(on.g, f, p, to, ASK.key, f.bound.wander, isOurs, ahead);
     if (!way) continue;
     u.depth = FOUND.depth[k]!; u.across = FOUND.across[k]!; u.path = way;
     return true;
@@ -136,13 +152,13 @@ export function joinLine(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: F
   const on = spotGroundOf(b, f, s.routes), band = bandOf(f), key = keyOf(front.seed, u.id), dir = isOurs ? 1 : -1;
   u.stretch = k;
   u.behind ??= 0;
-  const line = lineOf(f, q, front, k, u, isOurs), { left, right } = lanesOf(f, k, u);
+  const line = lineOf(f, q, front, k, u, isOurs), { left, right } = lanesOf(f, k, u), ahead = aheadOf(f, q, front, on.g, u, isOurs);
   takeAll(s, f, q, front, k, isOurs, u);
   ASK.key = key; ASK.from.x = p.x; ASK.from.y = p.y; ASK.left = left; ASK.right = right; ASK.lane = left + (right - left) * noise(key, 5, 6); ASK.bank = bankFor(f, on.g, k, line);
   for (let row = 0; ; row++) {
     const near = line + dir * (band.fwd - row * (band.fwd + band.back)), far = near - dir * (band.fwd + band.back);
     ASK.lo = Math.min(near, far); ASK.hi = Math.max(near, far);
-    if (takeSpot(on, u, p, row === 2, line, isOurs)) break;
+    if (takeSpot(on, u, p, row === 2, line, isOurs, ahead)) break;
   }
   u.goAt = s.time + wait;
   u.isBounding = false;
@@ -237,12 +253,13 @@ function startBound(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
   ASK.left = Math.max(lanes.left, lane - reach); ASK.right = Math.min(lanes.right, lane + reach);
   ASK.lo = line + (dir > 0 ? from : -to); ASK.hi = line + (dir > 0 ? to : -from);
   delete u.shift;
-  let isFound = takeSpot(on, u, p, false, line, isOurs);
+  const ahead = aheadOf(f, q, front, on.g, u, isOurs);
+  let isFound = takeSpot(on, u, p, false, line, isOurs, ahead);
   if (!isFound && isShift) {
     // (No free place that near the gap: anywhere in its line's band, as far across as any bound looks.)
     ASK.left = Math.max(lanes.left, lane - f.spots.shift); ASK.right = Math.min(lanes.right, lane + f.spots.shift);
     ASK.lo = line - (dir > 0 ? band.back : band.fwd); ASK.hi = line + (dir > 0 ? band.fwd : band.back);
-    isFound = takeSpot(on, u, p, false, line, isOurs);
+    isFound = takeSpot(on, u, p, false, line, isOurs, ahead);
   }
   if (!isFound) { u.goAt = s.time + RETRY_S; return; }
   u.goAt = s.time + f.bound.delay * noise(key, Math.round(s.time / STEP), 1);

@@ -20,7 +20,7 @@ import type { Battle, Vehicle } from './state';
 import type { FrontState, FrontTank } from './front';
 import { onOurRoad } from './frontArrive';
 import { joinLine } from './frontBound';
-import { depthOf, frameOf, gapToPoint, isWaterAt, leftOf, pointOf, type Frame, type FrontSpec } from './frontFrame';
+import { depthOf, standOffOf, frameOf, gapToPoint, isWaterAt, leftOf, pointOf, type Frame, type FrontSpec } from './frontFrame';
 
 /** The pair that meets (found by `findPair`): our tank, the enemy's vehicle and where that one is on its road. */
 const PAIR: { ours: FrontTank | null; theirs: Vehicle | null; at: XY } = { ours: null, theirs: null, at: { x: 0, y: 0 } };
@@ -84,11 +84,11 @@ function fanTo(f: FrontSpec, q: Frame, depth: number, x: number, y: number): num
   return Math.max(0, best);
 }
 
-/** The line formed where PAIR met: our line on every stretch half a gap short of the pair's middle (never off the
+/** The line formed where PAIR met: our line on every stretch half the enemy's stand-off (src/rules/frontFrame.ts standOffOf) short of the pair's middle (never off the
  * strip), then both columns fanned out: each of our tanks on its road and on the map, and each vehicle on the map of
  * the enemy's column that met, in the lists' order. */
 function formLine(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState): void {
-  const ours = PAIR.ours!, theirs = PAIR.theirs!, gap = f.theirs.gap;
+  const ours = PAIR.ours!, theirs = PAIR.theirs!, gap = standOffOf(f);
   const mid = (depthOf(f, q, ours.x, ours.y) + depthOf(f, q, PAIR.at.x, PAIR.at.y)) / 2, at = Math.max(0, Math.min(q.length - f.won, mid - gap / 2)), far = Math.min(q.length, at + gap);
   for (let k = 0; k < f.stretches; k++) { front.line[k] = at; ON[k] = 0; }
   delete front.isForming;
@@ -139,7 +139,7 @@ interface ColumnCue { kind: 'join'; from: XY; heading: number; to: XY; stretch: 
 export function closingCuesOf(s: Battle, side: 'ours' | 'theirs'): ColumnCue[] {
   const f = s.cfg.front, front = s.front;
   if (!f || !front?.isForming || findPair(s, front) === Infinity) return [];
-  const q = frameOf(f), ours = PAIR.ours!, theirs = PAIR.theirs!, gap = f.theirs.gap, mx = (ours.x + PAIR.at.x) / 2, my = (ours.y + PAIR.at.y) / 2;
+  const q = frameOf(f), ours = PAIR.ours!, theirs = PAIR.theirs!, gap = standOffOf(f), mx = (ours.x + PAIR.at.x) / 2, my = (ours.y + PAIR.at.y) / 2;
   const at = Math.max(0, Math.min(q.length - f.won, depthOf(f, q, mx, my) - gap / 2)), across = Math.max(leftOf(f, 0), Math.min(leftOf(f, f.stretches), (mx - f.from[0]) * q.rx + (my - f.from[1]) * q.ry));
   const stretch = Math.max(0, Math.min(f.stretches - 1, Math.floor((across - leftOf(f, 0)) / f.width)));
   if (side === 'ours') return [{ kind: 'join', from: { x: ours.x, y: ours.y }, heading: ours.heading, to: pointOf(f, at, across), stretch }];

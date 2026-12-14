@@ -161,6 +161,9 @@ export interface FrontSpec extends FrontPlan, FrontRules {
    * the battle's start from the mission's `objective` and the area's border, never from the file. Absent on a front
    * whose mission names no objective. */
   holds?: (number | null)[];
+  /** The area's border's lines, the line its fence follows (border.json; src/rules/fence.ts): read once at the
+   * battle's start, never from the file. Absent on a ground without a border. */
+  fence?: readonly (readonly (readonly [number, number])[])[];
   /** A mission in acts: its acts in order (src/rules/front.ts changeAct). Never in an act's own `spec`. */
   acts?: FrontAct[];
 }
@@ -213,9 +216,21 @@ export function gapToPoint(f: FrontPlan, q: Frame, x: number, y: number, depth: 
   return Math.hypot(f.from[0] + q.ux * d + q.rx * across - x, f.from[1] + q.uy * d + q.ry * across - y);
 }
 
-/** How far along the axis an enemy tank of stretch `k` stands, `behind` m behind its line: a gap beyond ours, the far
- * edge at most. */
-export const theirDepth = (f: FrontSpec, q: Frame, front: FrontState, k: number, behind: number): number => Math.min(q.length, front.line[k]! + f.theirs.gap + behind);
+/** The furthest beyond our line the enemy's line stands while ours fight it, m: his stand-off (the owner, 2026-12-14:
+ * "The enemy cant halt out of range... it needs to go in range of its own weapons"), as far as his tanks' reach
+ * (`fire.range`) still holds every place of ours on his stretch from his line, half the stretch's width across
+ * (`width`) and the depth of our tanks' band behind our line (`spots.back`); the mission's `gap` where that is
+ * further. */
+export const standOffOf = (f: FrontSpec): number => Math.max(f.theirs.gap, Math.sqrt(Math.max(0, f.fire.range ** 2 - (f.width / 2) ** 2)) - f.spots.back);
+
+/** How far beyond our line the enemy's stands on stretch `k`, m: his stand-off (standOffOf), or, where ours have come
+ * on under his fire, as near as he let them come before he gave ground, the mission's `gap` at the nearest (FrontState
+ * `apart`, src/rules/front.ts "The stand-off"). */
+export const apartOf = (f: FrontSpec, front: FrontState, k: number): number => front.apart?.[k] ?? standOffOf(f);
+
+/** How far along the axis an enemy tank of stretch `k` stands, `behind` m behind its line: as far beyond ours as he
+ * stands (apartOf), the far edge at most. */
+export const theirDepth = (f: FrontSpec, q: Frame, front: FrontState, k: number, behind: number): number => Math.min(q.length, front.line[k]! + apartOf(f, front, k) + behind);
 
 /** How far across the strip's axis (to the right of it) the point (x, y) is, m. */
 export const acrossOf = (f: FrontPlan, q: Frame, x: number, y: number): number => (x - f.from[0]) * q.rx + (y - f.from[1]) * q.ry;
