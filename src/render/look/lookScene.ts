@@ -50,6 +50,7 @@ import { villagePart } from './world/villagePart';
 import { nearPart, tanksPart, tracksPart } from './world/minorParts';
 import { riverPart } from './world/riverPart';
 import { deckHeight } from '../bridges/bridgeKit';
+import { riverBanks } from '../ground/hardEdges';
 import type { PatchBox } from '../../area/patchBox';
 
 /** Geisa's middle in the area's frame, m (50.7155 N, 9.9524 E): its patch's middle (the look pages' views are set
@@ -190,6 +191,9 @@ function marksSquare(box: PatchBox): { x0: number; y0: number; size: number } {
 export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchStep): Promise<LookScene> {
   const at = s.place ?? DEFAULT_PLACE, urls = patchUrls(at);
   const p = patchOf(await jsonOf<PatchJson>(urls.patchJson)), { nx: n, ny: rows } = p.heights;
+  // (The banks' damp paint only where the patch's rivers are courses carved by the bake: set before the ground's
+  // material is made or baked, hardEdges.ts.)
+  riverBanks.value = p.rivers?.list.length ? 1 : 0;
   // The patch's middle: the sun's and the haze's centre, and the full-area measure's play box.
   const mid = { x: p.box.x0 + p.box.w / 2, y: p.box.y0 + p.box.h / 2 }, given = s.reach ?? (Number(textFlag('farReach')) || null);
   const play = s.reach ? { x0: mid.x - s.reach, y0: mid.y - s.reach, w: 2 * s.reach, h: 2 * s.reach } : playBox(mid);

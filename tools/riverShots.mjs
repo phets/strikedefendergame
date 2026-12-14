@@ -14,7 +14,8 @@
  *
  * Each shot `<out>/<name>.jpg` (1600 × 900).
  *
- *   node tools/riverShots.mjs <out folder> [survey | bridges | worst] [query, rung=0]
+ *   node tools/riverShots.mjs <out folder> [survey | bridges | worst | <cameras.json>] [query, rung=0]
+ *   RIVER_MISSION=<id>: every camera shot in that mission (geisa-south, ...)
  *
  * @module
  */
@@ -70,13 +71,19 @@ function cameras() {
   return { 'geisa-hold': JSON.parse(readFileSync(set, 'utf8')) };
 }
 
+/** The cameras of `set`, all shot in RIVER_MISSION when it is given (another mission's units on the same ground). */
+function camerasIn() {
+  const byMission = cameras(), only = process.env.RIVER_MISSION;
+  return only ? { [only]: Object.assign({}, ...Object.values(byMission)) } : byMission;
+}
+
 const { server, origin } = await startVite();
 const browser = await launchBrowser([...AWAKE_FLAGS]);
 const save = wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town']);
 let code = 0;
 const [VW, VH] = [1600, 900];
 try {
-  for (const [mission, views] of Object.entries(cameras())) {
+  for (const [mission, views] of Object.entries(camerasIn())) {
     const page = await browser.newPage({ viewport: { width: VW, height: VH } });
     page.on('pageerror', e => { console.error(`riverShots: page error: ${e}`); code = 1; });
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`riverShots: ${m.text().slice(0, 300)}`); });

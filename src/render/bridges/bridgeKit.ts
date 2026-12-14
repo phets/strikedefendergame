@@ -6,7 +6,8 @@
  * the Rhön's bridges of 1985 were built:
  *
  * - `concrete`: a post-war road bridge, a concrete slab on concrete abutments, galvanised railings on its kerbs;
- * - `stone`: an old town's bridge of red sandstone, solid parapets with a coping, the abutments coursed stone;
+ * - `stone`: an old town's bridge of red Main sandstone, one or two low segmental arches over the water, solid
+ *   parapets with a coping, wing walls stepping down into the bank (stoneBridge.ts);
  * - `truss`: an engineers' panel bridge (the Bailey's pattern), two steel trusses either side of a steel deck on short
  *   bank seats, olive drab: the front's crossing made for the game.
  *
@@ -19,6 +20,8 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, mx_noise_float, positionWorld, vec3 } from 'three/tsl';
+import { BATTLE_LOOK, PAINT as GROUND_PAINT } from '../core/battleLook';
+import { sandstone, stoneBody } from './stoneBridge';
 
 /** A bridge's kind (the module comment). */
 export type BridgeKind = 'concrete' | 'stone' | 'truss';
@@ -49,10 +52,13 @@ const KERB = { width: 0.75, height: 0.22 }, SLAB = { concrete: 0.85, stone: 1.15
 function partsOf(s: BridgeSpec, length: number): Part[] {
   const half = s.width / 2 + KERB.width, slab = SLAB[s.kind], parts: Part[] = [];
   const body = (size: [number, number, number], at: [number, number, number], shade = 1, isLevel = false, shape?: (p: THREE.Vector3) => void) => parts.push({ size, at, shade, paint: 'body', isLevel, ...(shape ? { shape } : {}) });
-  // The deck: its slab, the carriageway on it, a kerb each side.
-  body([length, slab, 2 * half], [length / 2, -slab / 2 - 0.06, 0], 0.92);
+  // The carriageway, a kerb each side.
   parts.push({ size: [length, 0.06, s.width], at: [length / 2, -0.03, 0], shade: 1, paint: 'road' });
   for (const side of [-1, 1]) body([length, KERB.height + 0.06, KERB.width], [length / 2, KERB.height / 2 - 0.03, side * (half - KERB.width / 2)], 1.05);
+  // (The stone bridge's body, its arches and wing walls, is one piece of its own: stoneBridge.ts.)
+  if (s.kind === 'stone') { parapets(parts, length, half); return parts; }
+  // The deck's slab.
+  body([length, slab, 2 * half], [length / 2, -slab / 2 - 0.06, 0], 0.92);
   // The edges along the deck's sides (a fascia, a shade darker), the drip under them.
   for (const side of [-1, 1]) body([length, slab + 0.1, 0.12], [length / 2, -slab / 2 - 0.02, side * (half + 0.04)], 0.82);
   // The abutments: from the deck's ends back past the water's edge, down to under the bed, wing walls each side.
@@ -73,16 +79,17 @@ function partsOf(s: BridgeSpec, length: number): Part[] {
     body([1.1, top - bottom, 2 * half - 0.4], [mid, (top + bottom) / 2, 0], 0.88, true, p => { if (Math.abs(p.z) > half - 0.6) p.x *= 0.35; });
   }
   if (s.kind === 'truss') trusses(parts, length, half);
-  else if (s.kind === 'stone') parapets(parts, length, half);
   else railings(parts, length, half);
   return parts;
 }
 
-/** Solid sandstone parapets on the kerbs, 0.95 m over the road, with a coping. */
+/** Solid sandstone parapets on the kerbs, 0.95 m over the road, with a coping that overhangs both faces and a string
+ * course along the outer face at the road's level. */
 function parapets(parts: Part[], length: number, half: number): void {
   for (const side of [-1, 1]) {
-    parts.push({ size: [length + 0.4, 0.95, 0.45], at: [length / 2, KERB.height + 0.95 / 2, side * (half - 0.22)], shade: 0.95, paint: 'body' });
-    parts.push({ size: [length + 0.6, 0.12, 0.58], at: [length / 2, KERB.height + 1.01, side * (half - 0.22)], shade: 1.12, paint: 'body' });
+    parts.push({ size: [length + 0.4, 0.95, 0.45], at: [length / 2, KERB.height + 0.95 / 2, side * (half - 0.22)], shade: 1, paint: 'body' });
+    parts.push({ size: [length + 0.7, 0.16, 0.62], at: [length / 2, KERB.height + 1.03, side * (half - 0.22)], shade: 1.22, paint: 'body' });
+    parts.push({ size: [length + 0.2, 0.18, 0.12], at: [length / 2, -0.25, side * (half + 0.1)], shade: 1.15, paint: 'body' });
   }
 }
 
@@ -122,8 +129,7 @@ function merged(parts: readonly Part[], paint: Paint, length: number, rise: numb
       v.fromBufferAttribute(gp, i);
       part.shape?.(v);
       const x = v.x + part.at[0], y = v.y + part.at[1] - (part.isLevel ? za : 0) + (part.isLevel ? 0 : (rise * Math.min(length, Math.max(0, x))) / length);
-      // (The area's +y is three's −z: a part's +z, its left, is three's −z's other way round.)
-      gp.setXYZ(i, x, y, -(v.z + part.at[2]));
+      gp.setXYZ(i, x, y, v.z + part.at[2]);
     }
     g.computeVertexNormals();
     const gn = g.getAttribute('normal');
@@ -135,6 +141,14 @@ function merged(parts: readonly Part[], paint: Paint, length: number, rise: numb
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
+  return out;
+}
+
+/** Geometries `a` and `b` (positions, normals and shades, plain triangles) as one. */
+function joined(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'color']) out.setAttribute(name, new THREE.Float32BufferAttribute([...a.getAttribute(name).array, ...b.getAttribute(name).array], 3));
+  a.dispose(); b.dispose();
   return out;
 }
 
@@ -159,9 +173,12 @@ function weathered(base: THREE.Color, rough: number, metal = 0): THREE.MeshStand
 /** The shared materials, made once a page: by kind, the body and the metal; the driving surface, one for all. */
 let paints: { road: THREE.MeshStandardNodeMaterial; byKind: Record<BridgeKind, { body: THREE.MeshStandardNodeMaterial; metal: THREE.MeshStandardNodeMaterial }> } | null = null;
 function materials() {
+  // (The carriageway in the roads' own paint, so the road runs onto the deck in one colour: the painted model's white,
+  // or the asphalt's grey in today's look.)
+  const road = BATTLE_LOOK === 'painted' ? new THREE.Color(...GROUND_PAINT[4]!) : srgb(88, 87, 83);
   paints ??= {
-    road: weathered(srgb(88, 87, 83), 0.95),
-    byKind: Object.fromEntries((Object.keys(PAINT) as BridgeKind[]).map(k => [k, { body: weathered(PAINT[k].body, 0.92), metal: weathered(PAINT[k].metal, k === 'truss' ? 0.75 : 0.55, k === 'truss' ? 0.2 : 0.6) }])) as Record<BridgeKind, { body: THREE.MeshStandardNodeMaterial; metal: THREE.MeshStandardNodeMaterial }>,
+    road: weathered(road, 0.95),
+    byKind: Object.fromEntries((Object.keys(PAINT) as BridgeKind[]).map(k => [k, { body: k === 'stone' ? sandstone() : weathered(PAINT[k].body, 0.92), metal: weathered(PAINT[k].metal, k === 'truss' ? 0.75 : 0.55, k === 'truss' ? 0.2 : 0.6) }])) as Record<BridgeKind, { body: THREE.MeshStandardNodeMaterial; metal: THREE.MeshStandardNodeMaterial }>,
   };
   return paints;
 }
@@ -172,7 +189,8 @@ export function buildBridge(s: BridgeSpec): { group: THREE.Group; deck: Deck } {
   const parts = partsOf(s, length), group = new THREE.Group();
   group.name = `bridge ${s.kind}`;
   for (const [paint, material] of [['body', m.byKind[s.kind].body], ['road', m.road], ['metal', m.byKind[s.kind].metal]] as const) {
-    const g = merged(parts, paint, length, rise, s.za);
+    const plain = merged(parts, paint, length, rise, s.za);
+    const g = s.kind === 'stone' && paint === 'body' && plain ? joined(plain, stoneBody({ length, half: s.width / 2 + KERB.width, za: 0, zb: rise, level: s.level - s.za, bed: s.bed - s.za, shore: s.shore })) : plain;
     if (!g) continue;
     const mesh = new THREE.Mesh(g, material);
     mesh.castShadow = mesh.receiveShadow = true;

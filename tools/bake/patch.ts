@@ -150,7 +150,10 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string
   const fruit = [];
   for (let k = 0; k < gardens.fruit.length; k += 2) fruit.push({ x: gardens.fruit[k]!, y: gardens.fruit[k + 1]! });
   const placed = patchTrees(raw, box, natural, edges, waterArea, heightOf, fruit, s.roadClear), hedges = hedgeRuns(gardens.hedges, heightOf);
-  const trees = rivers.length ? offTheWater(placed, rivers, surface(heights, box, hn, hny)) : placed;
+  // (A tree moved onto the bank keeps clear of the roads and houses as the placing does.)
+  const cellAt = (x: number, y: number) => Math.min(wny - 1, Math.max(0, Math.round((y - box.y0) / WSTEP))) * wn + Math.min(wn - 1, Math.max(0, Math.round((x - box.x0) / WSTEP)));
+  const isClear = (x: number, y: number) => { const c = cellAt(x, y); return edges.roads.dist[c]! - edges.roads.half[c]! > s.roadClear && edges.houses[c]! > 1.5; };
+  const trees = rivers.length ? offTheWater(placed, rivers, surface(heights, box, hn, hny), isClear) : placed;
   if (rivers.length) settleHedges(hedges, rivers, surface(heights, box, hn, hny));
   mkdirSync(outDir, { recursive: true });
   const files = { trees, plots: gardens.cells, hedges, heights, weights, fields: cells, edges: e1, edges2: e2 };
@@ -164,6 +167,8 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string
 /** How far from a course's middle a tree stands at least, m past its half width (a crown's reach: the water shows from
  * above); how near a course the trees and hedges are set on the carved ground, m. */
 const TREE_OFF = 4.5, NEAR_COURSE = 45;
+/** How wide the band on the bank is that a tree moved off the water stands in, m. */
+const TREE_BAND = 2.5;
 
 /** The water's distance fields with the rivers drawn by their courses (edges.ts): the courses' lines and the map's
  * streams, and the land cover's water areas less those hugging a course (the old wide channel); its own copy of `ids`. */
@@ -174,13 +179,20 @@ function riverEdges(raw: Raw, rivers: readonly Course[], box: Box, wn: number, w
   return { water: edgeFields(withCourses(raw, rivers, heightOf), box, wn, wny, area).water, area };
 }
 
-/** Trees `trees` (trees.bin's six numbers each) less those within a course's half width and TREE_OFF m of its middle,
- * those near a course set on the carved ground `carved`. */
-function offTheWater(trees: Float32Array, rivers: readonly Course[], carved: (x: number, y: number) => number): Float32Array {
+/** Trees `trees` (trees.bin's six numbers each) with those within a course's half width and TREE_OFF m of its middle
+ * moved out onto the bank, straight away from the water, into a band TREE_BAND m wide (in the order they stood, so a
+ * bank's row stays a row, its count as before), unless `isClear` refuses the new place (a road, a house); those near a
+ * course set on the carved ground `carved`. */
+function offTheWater(trees: Float32Array, rivers: readonly Course[], carved: (x: number, y: number) => number, isClear: (x: number, y: number) => boolean): Float32Array {
   const out: number[] = [];
   for (let k = 0; k < trees.length; k += 6) {
-    const x = trees[k]!, y = trees[k + 1]!, at = nearestCourse(rivers, x, y, NEAR_COURSE);
-    if (at && at.d < at.half + TREE_OFF) continue;
+    let x = trees[k]!, y = trees[k + 1]!;
+    const at = nearestCourse(rivers, x, y, NEAR_COURSE);
+    if (at && at.d < at.half + TREE_OFF) {
+      const off = at.half + TREE_OFF + (at.d / (at.half + TREE_OFF)) * TREE_BAND, len = at.d || 1, ux = at.d ? (x - at.px) / len : 1, uy = at.d ? (y - at.py) / len : 0;
+      x = at.px + ux * off; y = at.py + uy * off;
+      if (!isClear(x, y)) continue;
+    }
     out.push(x, y, at ? carved(x, y) : trees[k + 2]!, trees[k + 3]!, trees[k + 4]!, trees[k + 5]!);
   }
   return new Float32Array(out);

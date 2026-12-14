@@ -9,7 +9,7 @@
  */
 
 import type * as THREE from 'three/webgpu';
-import { createRiverWater, type RiverCourse } from '../../ground/riverWater';
+import { createRiverWater, waterUnder, type RiverCourse } from '../../ground/riverWater';
 import { paintWorldRoad, type RoadSeg } from '../../ground/hardEdges';
 import { buildBridge, type BridgeKind } from '../../bridges/bridgeKit';
 import { bridgeOver, cutUnder } from '../../bridges/riverBridges';
@@ -28,6 +28,7 @@ export const riverPart: WorldPart = {
   async build({ s, p, urls, bilinear, scene, parts, world }) {
     const courses: readonly RiverCourse[] = p.rivers?.list ?? [];
     paintWorldRoad('rivers');
+    waterUnder('roads', []);
     if (!courses.length) return;
     const water = createRiverWater(p);
     scene.add(water);
@@ -47,6 +48,7 @@ export const riverPart: WorldPart = {
       cuts.push(cutUnder(spec));
     }
     paintWorldRoad('rivers', cuts);
+    waterUnder('roads', world.decks.map(d => ({ ax: d.ax, ay: d.ay, bx: d.bx, by: d.by, half: d.half })));
     parts.rivers = [water];
     parts.bridges = bridges;
     await s.step?.();

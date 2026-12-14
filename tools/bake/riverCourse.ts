@@ -145,16 +145,16 @@ export function falling(v: readonly number[]): number[] {
   return blocks.flatMap(b => Array.from({ length: b.n }, () => b.sum / b.n));
 }
 
-/** The nearest point of the courses to (x, y): its distance, m, the water's level there and the course's half width;
- * null past `reach` m from every course. */
-export function nearestCourse(courses: readonly Course[], x: number, y: number, reach: number): { d: number; level: number; half: number } | null {
-  let best: { d: number; level: number; half: number } | null = null;
+/** The nearest point of the courses to (x, y): its distance, m, the water's level there, the course's half width and
+ * the point itself (px, py); null past `reach` m from every course. */
+export function nearestCourse(courses: readonly Course[], x: number, y: number, reach: number): { d: number; level: number; half: number; px: number; py: number } | null {
+  let best: { d: number; level: number; half: number; px: number; py: number } | null = null;
   for (const c of courses) for (let k = 3; k < c.pts.length; k += 3) {
     const ax = c.pts[k - 3]!, ay = c.pts[k - 2]!, bx = c.pts[k]!, by = c.pts[k + 1]!;
     if (Math.abs(x - ax) > reach + STEP || Math.abs(y - ay) > reach + STEP) continue;
     const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
     const d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
-    if (d <= reach && (!best || d < best.d)) best = { d, level: c.pts[k - 1]! + (c.pts[k + 2]! - c.pts[k - 1]!) * t, half: c.half };
+    if (d <= reach && (!best || d < best.d)) best = { d, level: c.pts[k - 1]! + (c.pts[k + 2]! - c.pts[k - 1]!) * t, half: c.half, px: ax + dx * t, py: ay + dy * t };
   }
   return best;
 }

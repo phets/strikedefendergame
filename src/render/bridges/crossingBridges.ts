@@ -14,7 +14,7 @@ import * as THREE from 'three/webgpu';
 import { paintWorldRoad, type RoadSeg } from '../ground/hardEdges';
 import { buildBridge, deckHeight, type Deck } from './bridgeKit';
 import { approaches, bridgeOver, cutUnder } from './riverBridges';
-import type { RiverCourse } from '../ground/riverWater';
+import { waterUnder, type RiverCourse } from '../ground/riverWater';
 import type { HeightFn } from '../types';
 
 /** A crossing as the snapshot gives it: its line, and the destructible bridge's middle upstream of it, if any. */
@@ -45,6 +45,7 @@ export function createCrossingBridges(scene: THREE.Scene, groundAt: HeightFn, co
     }
     rest = left;
     paintWorldRoad('crossings', cut, add);
+    waterUnder('crossings', decks);
   };
   return {
     group,

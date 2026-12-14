@@ -52,6 +52,8 @@ export type RoadSeg = readonly [number, number, number, number, number];
 const SEGS = 40;
 /** Each stretch as two entries: its ends (x, y, x, y), then its half width and whether it adds (1) or cuts (0) road. */
 const segs = uniformArray(Array.from({ length: 2 * SEGS }, (_, k) => (k % 2 ? new THREE.Vector4() : new THREE.Vector4(1e7, 1e7, 1e7, 1e7))), 'vec4');
+/** 1 where the patch's rivers are the bake's carved courses (riverPart.ts): their banks painted damp. */
+export const riverBanks = uniform(0);
 /** The box round every stretch, (x0, y0, x1, y1): outside it, nothing is looked at. */
 const paintBox = uniform(new THREE.Vector4(1e7, 1e7, -1e7, -1e7));
 
@@ -124,6 +126,15 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   // A bank of reeds and wet grass 2.5 m wide, darker and greener, then the water.
   const reeds = mx_noise_float(vec3(east.div(1.3), north.div(1.3), 91)).mul(0.25).add(0.75);
   color = mix(color, vec3(0.045, 0.075, 0.025).mul(reeds), inside(waterEdge.sub(2.5)).mul(0.75));
+  // A river's carved bank (riverBanks, the bake's courses: their half width past 3.5 m, the streams' under it): damp
+  // earth and grass darkening down to the water over its 5.5 m, broken by a grain, and reed tufts at the waterline,
+  // so the bank's faces read as ground, not as flat pale planes.
+  const isRiver = riverBanks.mul(smoothstep(float(3.2), float(3.6), waterH));
+  const grain = mx_noise_float(vec3(east.div(0.7), north.div(0.7), 37)).mul(0.5).add(0.5);
+  const bank = smoothstep(float(5.5), float(0), waterEdge).pow(1.5);
+  color = mix(color, vec3(0.06, 0.062, 0.032).mul(grain.mul(0.45).add(0.8)), bank.mul(0.8).mul(isRiver));
+  const tufts = smoothstep(float(0.5), float(0.8), mx_noise_float(vec3(east.mul(1.7), north.mul(1.7), 53)));
+  color = mix(color, vec3(0.035, 0.062, 0.022), tufts.mul(smoothstep(float(1.8), float(0.2), waterEdge)).mul(0.75).mul(isRiver));
   // The water itself (waterLook.ts).
   const water = waterSurface(east, north, waterEdge);
   color = mix(color, water.color, inside(waterEdge));

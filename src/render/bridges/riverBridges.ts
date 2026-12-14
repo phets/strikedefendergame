@@ -3,7 +3,7 @@
  * map marks a bridge (network.json `bridge`) where it crosses a river's course (the patch's `rivers`, its water's
  * level every 4 m), and each of the battle's crossings made for the game that crosses one (a front's `crossings`,
  * src/rules/mission.ts: the rules take it as a bridge from the battle's start). A bridge spans its line from bank to
- * bank: its ends where the ground along the line first stands `CLEAR` m over the water each side, its deck at the
+ * bank: its ends where the ground along the line stands `CLEAR` m over the water and has done rising, its deck at the
  * ground's height there, so the road runs onto it level; its abutments at the water's edges. The road paint under its
  * deck is cut (hardEdges.ts), and a crossing's approaches are painted on to its line's ends.
  *
@@ -18,7 +18,7 @@ import type { BridgeKind, BridgeSpec } from './bridgeKit';
 /** How far over the water the deck's ends stand at least, m; the bed under the water (the bake's, riverCourse.ts), m. */
 const CLEAR = 1.55, BED = 0.9;
 /** How far past the water's edge (along the line) a deck's end is looked for, m. */
-const LOOK = [1.5, 18] as const;
+const LOOK = [1.5, 24] as const;
 
 /** Where line `line` (x, y points, m) first crosses one of `courses`' middle lines: the point, how far along the line,
  * the line's direction there, the water's level and half width, and the sine of the angle between line and river. */
@@ -46,12 +46,14 @@ export function bridgeOver(line: readonly (readonly [number, number])[], courses
   if (!x) return null;
   // (The water's width along the line: wider where the line crosses it slantwise.)
   const wet = x.half / Math.max(0.35, x.sin);
+  // (Each end where the bank has done rising: past the first point CLEAR m over the water, on while the ground still
+  // climbs, so the road runs onto the deck level instead of over a grass hump short of it.)
+  const groundOn = (d: number, dir: number) => groundAt(x.x + x.ux * d * dir, x.y + x.uy * d * dir);
   const endAt = (dir: number) => {
-    for (let d = wet + LOOK[0]; d <= wet + LOOK[1]; d += 0.5) {
-      const px = x.x + x.ux * d * dir, py = x.y + x.uy * d * dir;
-      if (groundAt(px, py) >= x.level + CLEAR) return { d: d + 0.5, z: Math.max(x.level + CLEAR, groundAt(x.x + x.ux * (d + 0.5) * dir, x.y + x.uy * (d + 0.5) * dir)) };
-    }
-    return { d: wet + LOOK[1], z: x.level + CLEAR };
+    let d = wet + LOOK[0];
+    while (d < wet + LOOK[1] && groundOn(d, dir) < x.level + CLEAR) d += 0.5;
+    while (d < wet + LOOK[1] && groundOn(d + 1, dir) - groundOn(d, dir) > 0.04) d += 0.5;
+    return { d, z: Math.max(x.level + CLEAR, groundOn(d, dir)) };
   };
   const a = endAt(-1), b = endAt(1);
   return {
@@ -60,9 +62,11 @@ export function bridgeOver(line: readonly (readonly [number, number])[], courses
   };
 }
 
-/** The road paint a bridge changes: cut under its deck from end to end. */
+/** The road paint a bridge changes: cut under its deck, the cut's rounded ends inside the deck's ends (a cut reaching
+ * past them left a bare curve of grass between the road and the deck). */
 export function cutUnder(s: BridgeSpec): RoadSeg {
-  return [s.a[0], s.a[1], s.b[0], s.b[1], s.width / 2 + 1.2];
+  const half = s.width / 2 + 1.2, dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], len = Math.hypot(dx, dy) || 1, inset = Math.min(half + 0.3, len / 2 - 0.1);
+  return [s.a[0] + (dx / len) * inset, s.a[1] + (dy / len) * inset, s.b[0] - (dx / len) * inset, s.b[1] - (dy / len) * inset, half];
 }
 
 /** The road paint a crossing made for the game adds: its line from each of its ends to the deck, `half` m wide. */
