@@ -102,8 +102,9 @@ export interface TableControls {
 
 /** How the table opens after a battle: from the battle's last camera, every chapter's model after the result (by the
  * chapter's id; the map room shows them all), the chapter in focus (the one played), and the mission it starts at once
- * when given (Retry, Next; its world's readiness gates it like any start). */
-export interface TableOpening { from: CameraState; models: Readonly<Record<string, ChapterModel>>; focus: string; next?: string }
+ * when given (Retry, Next; its world's readiness gates it like any start); `isNext`: it is the result's NEXT, whose
+ * mission's briefing comes down instead, its START starting it (src/ui/table/tableBrief.ts). */
+export interface TableOpening { from: CameraState; models: Readonly<Record<string, ChapterModel>>; focus: string; next?: string; isNext?: true }
 
 /** The sand table on the page (src/ui/table/tableScreen.ts). */
 export interface TableScreen {

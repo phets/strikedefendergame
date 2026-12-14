@@ -94,23 +94,23 @@ export function createTableControls(cp: ChapterPage) {
   };
   /** Back on the table from mission `id`'s battle `run`, the result's screen `shown` taken away: the progress read
    * again, the table pulled out from the battle's last camera, and mission `next` started from it when one is given. */
-  const back = (id: string, run: BattleRun, shown: HTMLElement | null, next?: string) => {
+  const back = (id: string, run: BattleRun, shown: HTMLElement | null, next?: string, isNext = false) => {
     const end = run.end();
     shown?.remove();
     state.progress = loadProgress(store, OUTER.roster.start);
     showScreen({ is: 'chapter' });
     // (After the rebuild behind the result, if it is still running: opened half built, the table has no flags yet.)
     ahead(next ?? id);
-    const opening = { from: end.camera, models: models(), focus: (chapterOf(next ?? id) ?? c).id, ...(next ? { next } : {}) }, wait = state.preparing;
+    const opening = { from: end.camera, models: models(), focus: (chapterOf(next ?? id) ?? c).id, ...(next ? { next } : {}), ...(isNext ? { isNext: true as const } : {}) }, wait = state.preparing;
     state.preparing = null;
     void (wait ?? Promise.resolve()).catch(() => {}).then(() => state.screen!.open(opening));
   };
   /** Mission `id` played on this page from the dive's hand-over `from`: the table freed once the battle has drawn. */
   const playHere = async (id: string, from: Handover) => {
     let run: BattleRun | null = null;
-    const leave = (shown: HTMLElement | null, next?: string) => { if (run) back(id, run, shown, next); };
+    const leave = (shown: HTMLElement | null, next?: string, isNext = false) => { if (run) back(id, run, shown, next, isNext); };
     run = await page!.run(() => cp.play(state.progress, id, {
-      again: shown => leave(shown, id), next: (shown, n) => leave(shown, n), chapter: shown => leave(shown),
+      again: shown => leave(shown, id), next: (shown, n) => leave(shown, n, true), chapter: shown => leave(shown),
       // The table built again behind the result, in slices (src/ui/table/tableScreen.ts prepare): the way back only draws.
       shown: () => { state.progress = loadProgress(store, OUTER.roster.start); state.preparing = state.screen?.prepare?.({ models: models(), focus: (chapterOf(id) ?? c).id }) ?? null; },
     })!, from, worldFor(id));

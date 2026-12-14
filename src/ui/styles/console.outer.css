@@ -29,7 +29,7 @@
 /* Nothing is turned or tilted; no rough ink; no paper things. */
 :root[data-style="console"] .loop :is(.map, .title, .funds, .tally, .next, .console, .board, .pay) { transform: none; filter: none; }
 :root[data-style="console"] .loop :is(.mission, .offer) { --tilt: 0deg !important; --tt: 0deg !important; }
-:root[data-style="console"] .loop :is(.clip, .ring, .stamp, .verdict, .next .fold, .lamp, .cap.go > svg, .phos > svg, .tally .big i, .keytag) { display: none; }
+:root[data-style="console"] .loop :is(.clip, .ring, .stamp, .verdict, .next .fold, .lamp, .cap.start > svg, .phos > svg, .tally .big i, .keytag) { display: none; }
 :root[data-style="console"] .loop .wood { inset: 0; }
 :root[data-style="console"] .loop :is(.frame, .plate) { border: 0; }
 :root[data-style="console"] .loop .frame > .glass { inset: 0; opacity: 1; background: none; }
@@ -120,11 +120,11 @@
 :root[data-style="console"] .loop .cap { border-radius: .8em; box-shadow: var(--cx-key-edge); transition: transform var(--kit-t-snap), box-shadow var(--kit-t-snap), filter var(--kit-t-snap); }
 :root[data-style="console"] .loop .cap svg { color: var(--cx-gg); opacity: 1; filter: drop-shadow(0 0 .5em var(--cx-g)); }
 :root[data-style="console"] .loop .cap:not(:disabled):active { background: var(--cx-key); transform: translateY(.35em); box-shadow: inset 0 .14em 0 rgba(255, 255, 255, .34), 0 .15em 0 #050506; }
-:root[data-style="console"] .loop .cap.go { position: absolute; left: 23.6em; top: 6.2em; width: 22.4em; height: 9.6em; background: radial-gradient(circle at 50% 56%, rgba(53, 245, 138, .7), rgba(53, 245, 138, .18) 72%), var(--cx-key); box-shadow: inset 0 .14em 0 rgba(255, 255, 255, .5), inset 0 -.4em .3em rgba(0, 0, 0, .4), 0 .5em 0 #050506, 0 0 1.6em rgba(53, 245, 138, .55); }
-:root[data-style="console"] .loop .cap.go:disabled { background: var(--cx-key); box-shadow: var(--cx-key-edge); }
-:root[data-style="console"] .loop .cap.go:not(:disabled):active { box-shadow: inset 0 .14em 0 rgba(255, 255, 255, .5), 0 .15em 0 #050506, 0 0 2.2em rgba(53, 245, 138, .8); }
+:root[data-style="console"] .loop .cap.start { position: absolute; left: 23.6em; top: 6.2em; width: 22.4em; height: 9.6em; background: radial-gradient(circle at 50% 56%, rgba(53, 245, 138, .7), rgba(53, 245, 138, .18) 72%), var(--cx-key); box-shadow: inset 0 .14em 0 rgba(255, 255, 255, .5), inset 0 -.4em .3em rgba(0, 0, 0, .4), 0 .5em 0 #050506, 0 0 1.6em rgba(53, 245, 138, .55); }
+:root[data-style="console"] .loop .cap.start:disabled { background: var(--cx-key); box-shadow: var(--cx-key-edge); }
+:root[data-style="console"] .loop .cap.start:not(:disabled):active { box-shadow: inset 0 .14em 0 rgba(255, 255, 255, .5), 0 .15em 0 #050506, 0 0 2.2em rgba(53, 245, 138, .8); }
 :root[data-style="console"] .loop .word { display: block; font: 400 4em/1 var(--cx-face); letter-spacing: .24em; padding-left: .24em; color: #f2fff7; text-shadow: var(--cx-glow-g); }
-:root[data-style="console"] .loop .cap.go:disabled .word { color: #5b6a62; text-shadow: none; }
+:root[data-style="console"] .loop .cap.start:disabled .word { color: #5b6a62; text-shadow: none; }
 
 /* The next place: a tag on the screen's edge, what opens it. */
 :root[data-style="console"] .loop .next { left: 100em; right: auto; top: 9em; width: auto; height: auto; z-index: 3; }
@@ -181,9 +181,9 @@
 :root[data-style="console"] .loop .cap { background: var(--console-plate-key-up) center / 100% 100% no-repeat; box-shadow: none; border-radius: 0; }
 :root[data-style="console"] .loop .cap:not(:disabled):active { background: var(--console-plate-key-down) center / 100% 100% no-repeat; box-shadow: none; transform: none; }
 /* The start key: the brightest thing on the page. */
-:root[data-style="console"] .loop .cap.go, :root[data-style="console"] .loop .cap.go:not(:disabled):active { background: radial-gradient(90% 120% at 50% 50%, rgba(196, 255, 220, .95), rgba(53, 245, 138, .8) 45%, rgba(53, 245, 138, .25) 100%), var(--console-plate-key-up) center / 100% 100% no-repeat; border-radius: .8em; box-shadow: 0 0 2.4em rgba(53, 245, 138, .75), 0 0 6em rgba(53, 245, 138, .3); }
-:root[data-style="console"] .loop .cap.go:not(:disabled):active { transform: translateY(.3em); box-shadow: 0 0 3.4em rgba(53, 245, 138, .95); }
-:root[data-style="console"] .loop .cap.go:disabled { background: var(--console-plate-key-up) center / 100% 100% no-repeat; box-shadow: none; }
+:root[data-style="console"] .loop .cap.start, :root[data-style="console"] .loop .cap.start:not(:disabled):active { background: radial-gradient(90% 120% at 50% 50%, rgba(196, 255, 220, .95), rgba(53, 245, 138, .8) 45%, rgba(53, 245, 138, .25) 100%), var(--console-plate-key-up) center / 100% 100% no-repeat; border-radius: .8em; box-shadow: 0 0 2.4em rgba(53, 245, 138, .75), 0 0 6em rgba(53, 245, 138, .3); }
+:root[data-style="console"] .loop .cap.start:not(:disabled):active { transform: translateY(.3em); box-shadow: 0 0 3.4em rgba(53, 245, 138, .95); }
+:root[data-style="console"] .loop .cap.start:disabled { background: var(--console-plate-key-up) center / 100% 100% no-repeat; box-shadow: none; }
 :root[data-style="console"] .loop .word { color: #03140b; text-shadow: 0 0 .3em rgba(255, 255, 255, .7); font-weight: 700; }
 /* The portraits: the baked phosphor pictures, green, and red where the offer is too dear; an upgrade's screen shows
    whose it is, dim, under its pictogram. */
@@ -295,7 +295,7 @@
 :root[data-style="console"] .loop .console, :root[data-style="console"] .loop.last .console { top: 36em; height: 28.6em; }
 :root[data-style="console"] .loop .picked { top: 3.8em; height: 7.6em; }
 :root[data-style="console"] .loop .guard { top: 2.2em; height: 1em; }
-:root[data-style="console"] .loop .cap.go { top: 3.8em; height: 7.6em; }
+:root[data-style="console"] .loop .cap.start { top: 3.8em; height: 7.6em; }
 :root[data-style="console"] .loop .word { font-size: 3.6em; }
 :root[data-style="console"] .loop .aims { left: 129.4em; right: auto; top: 48.6em; width: 43.6em; padding: 0; gap: .5em; transform: none; }
 :root[data-style="console"] .loop .aim { grid-template-columns: 3em 3.4em 1fr auto auto; gap: .8em; height: 4.5em; padding: 0 1.2em 0 .9em; border: 0 solid transparent; border-image: var(--con-window); color: var(--cx-gg); }

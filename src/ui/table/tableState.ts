@@ -26,6 +26,7 @@ import type { createTableFrames } from './tableFrames';
 import type { createTableTrips } from './tableTrips';
 import type { createChapterTable } from './chapterTable';
 import type { createOpening } from './tableOpening';
+import type { createTableBrief } from './tableBrief';
 
 /** The chapter screen's state. */
 interface TableState {
@@ -40,7 +41,7 @@ interface TableState {
   /** The opening playing, or the open case (the chooser). */
   view: 'opening' | 'table';
   /** The mission picked (its world built behind the table: the chapter's next at first); the one whose area the
-   * player hatched (null: none yet: a press on a hatched area starts it); the mission area under the pointer (null:
+   * player hatched (null: none yet; a press on an area brings its briefing down: tableBrief.ts); the mission area under the pointer (null:
    * none); the last told to the outer loop. */
   picked: string | null; hatched: string | null; hovered: string | null; told: string | null;
   /** When the picked area's hatching began (the screen's clock, s), and the area wiped for it and when. */
@@ -99,6 +100,8 @@ export interface TableParts {
   input: ReturnType<typeof createTableInput>;
   frames: ReturnType<typeof createTableFrames>;
   trips: ReturnType<typeof createTableTrips>;
+  /** The mission briefing on the wall (tableBrief.ts). */
+  brief: ReturnType<typeof createTableBrief>;
   /** The screen on the wall behind the table (src/ui/board): the opening's slides, the map's menu, the graphics panel;
    * made with the room's first frame, taken away with the table (null: none now). */
   wall: Whiteboard | null;
