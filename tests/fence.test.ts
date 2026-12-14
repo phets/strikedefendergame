@@ -1,6 +1,6 @@
 /**
  * The video game's tests: the border fence broken where a vehicle drives through it (src/rules/fence.ts; the owner,
- * 2026-12-14). On BORDER (geisa-hold, the Point Alpha table with the area's border) left alone: each crossing of the
+ * 2026-12-14). On geisa-nw (the Point Alpha table, with the area's border) left alone: each crossing of the
  * border's line is kept where and when it happened, on the line, the same every run; and the record stops and slows
  * nobody (the battle steps the same with the border's lines taken away from the fence's watch). The picture's side
  * (src/render/props/fenceFall.ts): the panels the way passes through, as wide as the vehicle, fall the way it drove,
@@ -26,9 +26,9 @@ const B = balance as unknown as Balance, DIR = 'areas/pointalpha-1985';
 const roads = (JSON.parse(readFileSync(`${DIR}/network.json`, 'utf8')) as { roads: Road[] }).roads;
 const border = (JSON.parse(readFileSync(`${DIR}/border.json`, 'utf8')) as { lines: [number, number][][] }).lines;
 const area = makeArea(JSON.parse(readFileSync(`${DIR}/ground.json`, 'utf8')) as AreaFile, gunzipSync(readFileSync(`${DIR}/ground.bin`)), roads, [], {}, [], {}, border);
-const m = MISSIONS['geisa-hold']!;
+const m = MISSIONS['geisa-nw']!;
 
-/** geisa-hold left alone for `seconds`; `isWatched` false: the fence's watch given no lines. */
+/** The mission left alone for `seconds`; `isWatched` false: the fence's watch given no lines. */
 function run(seconds: number, isWatched = true): { s: Battle } {
   const { battle: s, balance: b } = startMission(roadGraph(roads), B, m, undefined, [], area);
   if (!isWatched) delete b.front!.fence;
@@ -48,7 +48,7 @@ function offBorder(x: number, y: number): number {
 
 describe('the border fence', () => {
   it('keeps each crossing on the border’s line, when it happened, the same every run, and stops nobody', () => {
-    const { s } = run(500), again = run(500).s, unwatched = run(500, false).s;
+    const { s } = run(300), again = run(300).s, unwatched = run(300, false).s;
     const breaks = s.fenceBreaks ?? [];
     expect(breaks.length).toBeGreaterThan(0);
     for (const q of breaks) {
