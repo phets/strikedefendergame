@@ -306,20 +306,22 @@ export function escListSlide(p: { where: 'battle' | 'map'; head: Head; hasQuit: 
 /** The options' typed rows (the art director's mock-up 3-options.png): their baselines (mm), and where every row's
  * value stands (mm: past the longest label, AIM PREDICTION, and two characters), one column for the scale and the
  * words; the second word's place (nine characters on). */
-const OPTION_MM = { volume: 66, mute: 84, aim: 102, rule: 124, lower: 152, values: SHEET_MM.left + 16 * HANDS.typed.pitchMm, second: 9 * HANDS.typed.pitchMm, scaleMm: 120 } as const;
+const OPTION_MM = { volume: 66, mute: 84, aim: 102, light: 120, rule: 140, lower: 164, values: SHEET_MM.left + 16 * HANDS.typed.pitchMm, second: 9 * HANDS.typed.pitchMm, scaleMm: 120 } as const;
 
 /** OPTIONS (the owner's list, 2026-12-13, and mock-up 3-options.png): the head typed, OPTIONS lettered; VOLUME's scale,
- * MUTE's OFF and ON and AIM PREDICTION's ON and OFF typed in rows, the value set underlined; a rule; GRAPHICS and
- * RESET PROGRESS lettered on a line, BACK under them. */
-export function optionsSlide(p: { head: Head; volumeStep: number; isMuted: boolean; aimPrediction: boolean }): Slide {
+ * MUTE's OFF and ON, AIM PREDICTION's ON and OFF and LIGHTING's SUN and PROJECTOR (the owner, 2026-12-14: "Yes, build
+ * switch"; src/ui/projectorLight.ts) typed in rows, the value set underlined; a rule; GRAPHICS and RESET PROGRESS
+ * lettered on a line, BACK under them. */
+export function optionsSlide(p: { head: Head; volumeStep: number; isMuted: boolean; aimPrediction: boolean; projectorLight: boolean }): Slide {
   const M = SHEET_MM, O = OPTION_MM, items: Item[] = [...headLine(p.head), writing('OPTIONS', 'lettered', M.left, M.title)];
   items.push(writing('VOLUME', 'typed', M.left, O.volume));
   items.push({ kind: 'scale', id: 'volume', u0: uOfMm(O.values), u1: uOfMm(O.values + O.scaleMm), v: vOfMm(O.volume - HANDS.typed.capMm / 2), min: 0, max: VOLUME_STEPS, step: 1, value: p.volumeStep, figure: `${p.volumeStep}`, marks: Array.from({ length: VOLUME_STEPS + 1 }, (_, k) => k) });
   items.push(writing('MUTE', 'typed', M.left, O.mute), word('mute-off', 'OFF', 'typed', O.values, O.mute, { chosen: !p.isMuted }), word('mute-on', 'ON', 'typed', O.values + O.second, O.mute, { chosen: p.isMuted }));
   items.push(writing('AIM PREDICTION', 'typed', M.left, O.aim), word('aim-on', 'ON', 'typed', O.values, O.aim, { chosen: p.aimPrediction }), word('aim-off', 'OFF', 'typed', O.values + O.second, O.aim, { chosen: !p.aimPrediction }));
+  items.push(writing('LIGHTING', 'typed', M.left, O.light), word('light-sun', 'SUN', 'typed', O.values, O.light, { chosen: !p.projectorLight }), word('light-projector', 'PROJECTOR', 'typed', O.values + O.second, O.light, { chosen: p.projectorLight }));
   items.push(ruleAt(O.rule));
   items.push(word('graphics', 'GRAPHICS', 'lettered', M.left, O.lower), word('reset', 'RESET PROGRESS', 'lettered', M.left + 95, O.lower), backWord());
-  return { items, controls: ['volume', 'mute-off', 'mute-on', 'aim-on', 'aim-off', 'graphics', 'reset', 'back'] };
+  return { items, controls: ['volume', 'mute-off', 'mute-on', 'aim-on', 'aim-off', 'light-sun', 'light-projector', 'graphics', 'reset', 'back'] };
 }
 
 /** The game's keys and mouse as CONTROLS lists them (from the code's own bindings: src/ui/keymap.ts KEYMAP, the

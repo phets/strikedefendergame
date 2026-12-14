@@ -23,6 +23,7 @@
 import { presetMatching, presetOf, SETTINGS, withSetting, type Setting } from '../../render/core/graphicsSettings';
 import type { Rung } from '../../render/core/quality';
 import { isAimPredicted, setAimPredicted } from '../aimPrediction';
+import { isProjectorLit, setProjectorLit } from '../projectorLight';
 import { bindKeys } from '../keymap';
 import { pauseKeys, type GraphicsActions, type PauseActions } from './boardKeys';
 import { confirmSlide, controlsSlide, escListSlide, graphicsSlide, optionsSlide, scaleOf, scaleValue, VOLUME_STEPS, type Head, type Slide } from './boardLayout';
@@ -88,7 +89,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
   const slideOf = (id: SheetId): Slide => {
     if (id === 'top') return escListSlide({ where: m.where, head: m.head(), hasQuit: !!m.quit, hasUpgrades: !!m.upgrades });
     if (id === 'upgrades') return m.upgrades!.slide(shownNode);
-    if (id === 'options') return optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: m.sound.isMuted(), aimPrediction: isAimPredicted() });
+    if (id === 'options') return optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: m.sound.isMuted(), aimPrediction: isAimPredicted(), projectorLight: isProjectorLit() });
     if (id === 'graphics') return graphicsSlide({ rung: rung(), preset: presetMatching(rung()), stats: m.graphics.stats(), live: m.graphics.live() });
     if (id === 'controls') return controlsSlide({ left: PLACE, right: 'CONTROLS' });
     if (id === 'chapters') return m.chapters!.slide();
@@ -105,7 +106,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
     return 'back';
   };
   /** What the options' sound and aim read now (a redraw when M, - or = changed them from their own keys). */
-  const stateNow = () => `${stepNow()} ${m.sound.isMuted()} ${isAimPredicted()}`;
+  const stateNow = () => `${stepNow()} ${m.sound.isMuted()} ${isAimPredicted()} ${isProjectorLit()}`;
   const redraw = () => { if (!isOpen) return; shown = stateNow(); board.redraw(slideOf(on().id)); };
   /** The graphics' live numbers redrawn four times a second while GRAPHICS is on. */
   const liveNumbers = () => { clearInterval(timer); if (isOpen && on().id === 'graphics') timer = window.setInterval(redraw, 250); };
@@ -178,6 +179,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
       if (id === 'volume' && u >= 0) volumeAt(u);
       else if (id === 'mute-off' || id === 'mute-on') { m.sound.setMuted(id === 'mute-on'); redraw(); }
       else if (id === 'aim-on' || id === 'aim-off') { setAimPredicted(id === 'aim-on'); redraw(); }
+      else if (id === 'light-sun' || id === 'light-projector') { setProjectorLit(id === 'light-projector'); redraw(); }
       else if (id === 'graphics') go('graphics');
       else if (id === 'reset') go('reset');
     } else if (sheet === 'graphics') {
@@ -211,7 +213,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
   let warmed: 'none' | 'list' | 'all' = 'none';
   const warmRest = () => {
     warmed = 'all';
-    board.warmSoon([...(m.upgrades?.ahead() ?? []), slideOf('options'), optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: !m.sound.isMuted(), aimPrediction: !isAimPredicted() }), slideOf('controls'), ...(m.where === 'battle' ? [confirmOf('restart'), confirmOf('exit')] : []), confirmOf('reset'), slideOf('graphics')]);
+    board.warmSoon([...(m.upgrades?.ahead() ?? []), slideOf('options'), optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: !m.sound.isMuted(), aimPrediction: !isAimPredicted(), projectorLight: !isProjectorLit() }), slideOf('controls'), ...(m.where === 'battle' ? [confirmOf('restart'), confirmOf('exit')] : []), confirmOf('reset'), slideOf('graphics')]);
   };
   bindKeys('pause', pauseKeys({
     isOpen: () => isOpen, open, back: () => { if (!m.isBusy?.()) back(); },

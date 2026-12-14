@@ -6,7 +6,11 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { densityFogFactor, exponentialHeightFogFactor, float, fog, rangeFogFactor, vec3 } from 'three/tsl';
+import { densityFogFactor, exponentialHeightFogFactor, float, fog, rangeFogFactor, renderGroup, uniform, vec3 } from 'three/tsl';
+
+/** How much of the depth haze is laid (1; 0 while the projector alone lights the battle, projectorLamp.ts: the map
+ * room has no haze). A uniform in the render's group (projectorLamp.ts), so the switch builds no shader again. */
+export const HAZE_SHARE = uniform(1).setGroup(renderGroup);
 
 /** The haze's colour near the horizon (the sky's own there, a little greyed). */
 const HAZE = new THREE.Color(0xc9d8e6);
@@ -33,5 +37,5 @@ export function depthHaze(scene: THREE.Scene): void {
   type F = THREE.Node<'float'>;
   // (No valley fog here: over the far ground's low fields it pooled into white blotches.)
   const depth = densityFogFactor(float(1 / DEPTH_HAZE.halfAt)) as unknown as F;
-  scene.fogNode = fog(vec3(HORIZON.r, HORIZON.g, HORIZON.b), depth.mul(DEPTH_HAZE.most));
+  scene.fogNode = fog(vec3(HORIZON.r, HORIZON.g, HORIZON.b), depth.mul(DEPTH_HAZE.most).mul(HAZE_SHARE));
 }

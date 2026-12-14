@@ -21,6 +21,12 @@ const MODEL = new URL('../../packed/props/stopwatch.glb', import.meta.url).href;
  * corner): narrow, looking straight at it, its field of view in degrees; the picture's multisampling (a clean rim). */
 const OWN = { fov: 18, samples: 4 } as const;
 
+/** The watch under the map room's projector alone (src/ui/projectorLight.ts): its studio reflection and the dials' own
+ * light kept at these shares (the room is dark), and a warm key from the lens: its colour (the room's lamp's), its
+ * strength, and how far the light comes down onto the watch's face from above its camera (rad: the battle camera's
+ * usual tilt, the lens straight above the table). */
+const PROJECTOR_KEY = { env: 0.6, emissive: 0.5, color: 0xfff6ea, power: 2, downRad: 0.75 } as const;
+
 /** The dials' paintings' sizes, px. */
 const DIAL_PX = 768, SUB_PX = 384;
 
@@ -72,6 +78,9 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
     m.map = art.texture; m.color.set(0xffffff); m.envMapIntensity = glare; m.emissiveMap = art.texture; m.emissive.set(0xffffff); m.emissiveIntensity = 0.5; m.needsUpdate = true;
   }
   ((node('crystal') as THREE.Mesh).material as THREE.MeshStandardMaterial).envMapIntensity = 0.35;
+  // (Each material's reflection and own light as dressed: the projector's light tones them down, lightWatchBy.)
+  const bases: { m: THREE.MeshStandardMaterial; env: number; emissive: number }[] = [];
+  root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.isMeshStandardMaterial && !bases.some(b => b.m === m)) bases.push({ m, env: m.envMapIntensity, emissive: m.emissiveIntensity }); });
   // (Its glass blended over the dial without thinning the picture's coverage: plain blending lowered the alpha under it
   // to about 0.8, and the world and the marks showed through the face.)
   root.traverse(o => {
@@ -87,6 +96,10 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   const own = new THREE.Scene(), turn = new THREE.Group();
   turn.rotation.set(WATCH_PLACE.tilt, WATCH_PLACE.turn, WATCH_PLACE.roll);
   turn.add(root); own.add(turn);
+  // (The projector's light on it, off by day: lightWatchBy.)
+  const key = new THREE.DirectionalLight(PROJECTOR_KEY.color, 0);
+  key.position.set(0, Math.cos(PROJECTOR_KEY.downRad), Math.sin(PROJECTOR_KEY.downRad));
+  own.add(key);
   const box = new THREE.Box3().setFromObject(turn), size = box.getSize(new THREE.Vector3());
   turn.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-1);
   const half = Math.tan((OWN.fov * Math.PI) / 360), dist = size.y / 2 / half + size.z / 2;
@@ -113,7 +126,7 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   dial.redraw(p => drawDial(p, look0));
   await nextFrame();
   subArt.redraw(p => drawSub(p, look0));
-  const model = { group, card, own, camera, picture, aspect: size.x / size.y, renderer, dial, subArt, main, subHand, parts, rest, travel, env };
+  const model = { group, card, own, camera, picture, aspect: size.x / size.y, renderer, dial, subArt, main, subHand, parts, rest, travel, env, lamp: { key, bases, isOn: false } };
   // Drawn once here, behind the table, at its size on this screen (placeWatch): its pipelines and its targets are made
   // before the battle (drawn first at the battle's landing, it cost that frame about 34 ms).
   const hPx = Math.round(WATCH_PLACE.share * innerHeight), dpr = devicePixelRatio || 1;
@@ -141,3 +154,11 @@ export function drawPicture(m: { own: THREE.Scene; camera: THREE.Camera; picture
 
 /** The stopwatch's model as loaded (loadStopwatch). */
 export type StopwatchModel = Awaited<ReturnType<typeof buildStopwatch>>;
+
+/** The watch lit as the battle is: by the map room's projector alone (`projector`: its reflection and dials' own light
+ * toned down, the lens's warm key on) or by day (as dressed). Its picture is drawn again by the caller. */
+export function lightWatchBy(model: Pick<StopwatchModel, 'lamp'>, projector: boolean): void {
+  for (const b of model.lamp.bases) { b.m.envMapIntensity = b.env * (projector ? PROJECTOR_KEY.env : 1); b.m.emissiveIntensity = b.emissive * (projector ? PROJECTOR_KEY.emissive : 1); }
+  model.lamp.key.intensity = projector ? PROJECTOR_KEY.power : 0;
+  model.lamp.isOn = projector;
+}

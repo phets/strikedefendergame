@@ -39,7 +39,8 @@ import { coverageOf, maskLayers, pngDataUrl } from './outlineMask';
 import { drawDial, drawSub } from './stopwatchDial';
 import { watchPresses } from './stopwatchInput';
 import { SOON_S, TURN_S, watchLook } from './stopwatchLook';
-import { drawPicture, PARTS, type Part, type StopwatchModel } from './stopwatchModel';
+import { drawPicture, lightWatchBy, PARTS, type Part, type StopwatchModel } from './stopwatchModel';
+import { isProjectorLit } from './projectorLight';
 import { cardPose, leavingNext, liftOf, WATCH_PLACE, swingOf, watchBox } from './stopwatchPlace';
 import { emitStrike } from '../contract/events';
 
@@ -206,6 +207,8 @@ export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: 
       moveHands(time, toNext, sc, isStopped);
       sinkPressed(now);
       placeIfMoved();
+      // (Lit as the battle is: the OPTIONS' LIGHTING, switched live.)
+      if (isProjectorLit() !== model.lamp.isOn) { lightWatchBy(model, isProjectorLit()); isStale = true; }
       if (isStale && camera) {
         isStale = false;
         drawPicture(model);

@@ -10,7 +10,7 @@ import { presetOf, SETTINGS } from '../src/render/core/graphicsSettings';
 import { resultKeys } from '../src/ui/board/boardKeys';
 
 const HEAD = { left: 'POINT ALPHA - SOUTH BRIDGE', right: 'HELD 4:12' };
-const options = (volumeStep: number, isMuted: boolean, aimPrediction = true) => optionsSlide({ head: { left: 'POINT ALPHA', right: 'OPTIONS' }, volumeStep, isMuted, aimPrediction });
+const options = (volumeStep: number, isMuted: boolean, aimPrediction = true, projectorLight = false) => optionsSlide({ head: { left: 'POINT ALPHA', right: 'OPTIONS' }, volumeStep, isMuted, aimPrediction, projectorLight });
 const confirmReset = () => confirmSlide({ head: { left: 'OPTIONS', right: 'RESET PROGRESS' }, title: 'RESET PROGRESS', lines: ['ALL CHAPTERS, STARS AND MONEY GO BACK TO THE START.', 'THIS CANNOT BE UNDONE.'], yes: { id: 'confirm', text: 'RESET' }, no: { id: 'keep', text: 'KEEP' } });
 const result = (won: boolean, hasNext: boolean) => resultSlide({
   won, chapter: 'geisa', n: 3, name: 'South', time: '6:52', pay: 350, currency: 1450, hasNext,
@@ -103,12 +103,12 @@ describe('the slides\' layout', () => {
     const p = options(4, true);
     expect(scaleOf(p, 'volume')).toMatchObject({ min: 0, max: VOLUME_STEPS, step: 1, value: 4, figure: '4' });
     expect(scaleOf(p, 'volume')!.marks).toHaveLength(VOLUME_STEPS + 1);
-    expect(wordsOf(p).filter(w => w.chosen).map(w => w.id)).toEqual(['mute-on', 'aim-on']);
-    expect(wordsOf(options(4, false, false)).filter(w => w.chosen).map(w => w.id)).toEqual(['mute-off', 'aim-off']);
-    expect(p.controls).toEqual(['volume', 'mute-off', 'mute-on', 'aim-on', 'aim-off', 'graphics', 'reset', 'back']);
+    expect(wordsOf(p).filter(w => w.chosen).map(w => w.id)).toEqual(['mute-on', 'aim-on', 'light-sun']);
+    expect(wordsOf(options(4, false, false, true)).filter(w => w.chosen).map(w => w.id)).toEqual(['mute-off', 'aim-off', 'light-projector']);
+    expect(p.controls).toEqual(['volume', 'mute-off', 'mute-on', 'aim-on', 'aim-off', 'light-sun', 'light-projector', 'graphics', 'reset', 'back']);
     // (The typed values on one column: the scale's start, OFF, ON.)
     const at = (id: string) => wordsOf(p).find(w => w.id === id)!.u;
-    expect(at('mute-off')).toBeCloseTo(scaleOf(p, 'volume')!.u0, 9); expect(at('aim-on')).toBeCloseTo(at('mute-off'), 9); expect(at('aim-off')).toBeCloseTo(at('mute-on'), 9);
+    expect(at('mute-off')).toBeCloseTo(scaleOf(p, 'volume')!.u0, 9); expect(at('aim-on')).toBeCloseTo(at('mute-off'), 9); expect(at('aim-off')).toBeCloseTo(at('mute-on'), 9); expect(at('light-sun')).toBeCloseTo(at('mute-off'), 9); expect(at('light-projector')).toBeCloseTo(at('mute-on'), 9);
   });
   it('the ESC lists: the battle\'s and the map\'s entries in order, QUIT GAME only in the desktop build, all lettered', () => {
     expect(escListIds('battle', true)).toEqual(['resume', 'again', 'exit', 'options', 'controls', 'quit']);

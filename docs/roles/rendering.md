@@ -93,6 +93,19 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **The projector's light** (`render/projector-light`; the owner, 2026-12-14: "the battle view with the terrain lit
+  just by the projector's light", "At the mission selection screen the whole map fits in the projector's beam. It
+  should continue to do so in the battle view", "Yes, build switch"). OPTIONS' LIGHTING, SUN (the default) or
+  PROJECTOR (`src/ui/projectorLight.ts`, kept with the settings; `?light=projector` or `?light=sun` holds it for a
+  page), switched live. `src/render/look/projectorLamp.ts`: the chooser's beam (`room.ts chooserBeam`, in map widths)
+  over the relief's cut the table handed the world (`setOnTable`), the light's picture worked out in the shader. The
+  sun and the static sun carry a colour node `mix(day, beam, on)` at all times, so the switch is uniforms only: while
+  on, the sun shines from the lens onto the view's middle (its cascades throw the projector's shadows, as sharp as
+  the sun's), and the hemisphere, the sky and the depth haze (`depthHaze.ts HAZE_SHARE`) are off; the watch and the
+  shelf are toned to the dark room (`stopwatchModel.ts lightWatchBy`, `shelfScene.ts lightShelfBy`). No light and no
+  shadow map added. Traps: the colour node is a node, never a `Fn` (as a `Fn` the cascaded sun gave no light in a
+  battle built behind the table); its uniforms are in the render's group (in an object's own, materials built behind
+  the table kept the values they were built with). Shots: `node tools/projectorLightShots.mjs <out>`.
 - **Projected ink on treetops, roofs and decks** (`render/ink-on-canopy`, #686; the owner, 2026-12-14: ink must "fall
   on treetops and roofs at full strength, like a real projector, instead of fading out under them"; the art director's
   review the same day). The ground's marks and the front's zones (`markNode.ts marksOver`, `frontZones.ts`) are read on

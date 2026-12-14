@@ -58,6 +58,20 @@ function framesOf(L: ZargesLayout): { title: Frame; chooser: Frame } {
   };
 }
 
+/** The chooser's beam over the case's map, in widths of the map (the battle's projector light throws the same beam over
+ * the world: src/render/look/projectorLamp.ts): the lens's height over the map, the light's middle from the map's middle
+ * (x east, z toward the viewer: south), and the light's half sizes on the map (x, z). The map's level is the lid's rim
+ * (its highest ground lies just under it). */
+interface ChooserBeam { up: number; x: number; z: number; hx: number; hz: number }
+
+/** The chooser's beam (framesOf's chooser frame, the lens over its middle) in widths of the case's map. */
+export function chooserBeam(): ChooserBeam {
+  const L = zargesLayout(0, TABLE.reliefZ), f = framesOf(L).chooser, mapW = Math.min(TABLE.relief, L.innerW - 0.06);
+  // (The frame is laid on the table's top; on the map, nearer the lens, the light's picture is smaller.)
+  const onMap = (LENS.up - L.hingeY) / LENS.up;
+  return { up: (LENS.up - L.hingeY) / mapW, x: f.x / mapW, z: (f.z - L.lidZ) / mapW, hx: (f.hx * onMap) / mapW, hz: (f.hz * onMap) / mapW };
+}
+
 /** The game's title, lettered over 1985 on the opening's sheet on the wall's screen (the owner, 2026-12-12: "Open on the
  * wall"; the case's lid reads nothing projected any more). */
 const GAME_TITLE = 'POINT ALPHA';
