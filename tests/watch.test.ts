@@ -12,10 +12,10 @@ describe('the stopwatch sounds', () => {
     expect(ticksBetween(1.05, 1.5, false)).toBe(false);
     expect(ticksBetween(0.9, 1.05, true)).toBe(false);
   });
-  it('gives the crown its firm click, the pushers their light one, the countdown its rising tick', () => {
+  it('gives the crown its firm click, the pushers their light one, and nothing to a wave’s countdown', () => {
     expect(watchSoundOf('crown')?.clip).toBe('watch-crown');
     for (const p of ['faster', 'slower', 'menu']) expect(watchSoundOf(p)?.clip).toBe('watch-pusher');
-    expect(watchSoundOf('countdown', 1)!.rate).toBeGreaterThan(watchSoundOf('countdown', 5)!.rate);
+    expect(watchSoundOf('countdown')).toBeNull();
     expect(watchSoundOf('nothing')).toBeNull();
   });
   it('keeps the crown louder than a pusher, and both above the running tick', () => {

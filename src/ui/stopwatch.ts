@@ -1,7 +1,8 @@
 /**
- * The battle's stopwatch (a video game's HUD): a 1950s decimal stopwatch,
- * 3D MODELS' model (packed/props/stopwatch.glb), held still in the top-right corner of the view. It replaces the clock
- * plate and the wave's strip.
+ * The battle's watch (a video game's HUD; the owner's 12-hour watch of 2026-12-14): 3D MODELS' pocket stopwatch
+ * (packed/props/stopwatch.glb) dressed as a 12-hour watch (src/ui/stopwatchModel.ts), held still in the top-right
+ * corner of the view. It shows the mission's time of day (src/ui/missionClock.ts): the wave the briefing times comes
+ * at the briefed time.
  *
  * - **Its own camera:** a narrow one looking straight at it draws it into a picture of
  *   its own, multisampled, which a flat card in the view's overlay scene shows in the corner (the look's post chain
@@ -11,15 +12,16 @@
  *   picture once per size, so no plate, card, chip, label or mark the page draws ever shows over it; the world's marks
  *   are drawn under it.
  *
- * - **The main hand** sweeps the game time: one turn ten game minutes, the dial's 0 to 9 the minutes, its hundred ticks
- *   six seconds each. **The window** at six o'clock prints the time; **the red figure** left of the centre the speed.
- * - **The sub-dial**, between the 0 and the centre, counts the next wave down: its scale printed for the countdown (30,
- *   60, 120 s), its hand at 0 as the wave comes in, its last five seconds in red; the wave's number in its window.
+ * - **The hands**, black: the hour's, the minute's and the second's, stepping a whole game second at a time (with the
+ *   escapement's tick, src/audio/watch.ts). Nothing counts down to a wave: no sub-dial, no window, no wave's number
+ *   (the owner: "There has to be no countdown to enemy waves neither on the watch, nor in the audio cue").
  * - **Paused**, the hands stop and the dial dims.
  * - **The crown** pauses and resumes (P, Space); **the pusher at two** toggles normal and fast, ×1 and ×4 (] sets
  *   fast, [ normal, sinking the pushers at two and four); **the pusher at ten** opens the
  *   pause panel (Escape). Each part sinks when pressed, by the pointer or its key; each press
- *   is told to the page (`strike:watch`, for Sound), and so is each of the countdown's last five seconds.
+ *   is told to the page (`strike:watch`, for Sound).
+ * - **The speed** has no printing (a real watch's face has no room for it): fast, the pusher at two stays latched in,
+ *   sunk its whole travel, and the second hand steps four times as often, with its ticks.
  *
  * The host carries the readout for the checks (`data-time`, `data-speed`, `data-paused`). No sentence anywhere
  * (docs/HOUSE-RULES.md 0b).
@@ -31,32 +33,29 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import type { HudModel } from '../game/hudModel';
 import type { Clock } from '../rules/clock';
 import { setKeepOut } from './edgeChip';
 import { isHudAway } from './feedback';
 import { coverageOf, maskLayers, pngDataUrl } from './outlineMask';
 import { drawDial, drawSub } from './stopwatchDial';
 import { watchPresses } from './stopwatchInput';
-import { SOON_S, TURN_S, watchLook } from './stopwatchLook';
+import { watchLook } from './stopwatchLook';
 import { drawPicture, lightWatchBy, PARTS, type Part, type StopwatchModel } from './stopwatchModel';
 import { isProjectorLit } from './projectorLight';
 import { cardPose, leavingNext, liftOf, WATCH_PLACE, swingOf, watchBox } from './stopwatchPlace';
-import { emitStrike } from '../contract/events';
 
 export { loadStopwatch } from './stopwatchModel';
 
-/** How far a hand turns before the watch's picture is drawn again, rad (about a third of a pixel at its tip). */
-const HAND_STEP_RAD = 0.002;
 /** How long a pressed part stays down, ms. */
 const PRESS_MS = 140;
 
-/** The stopwatch `model` in `host`, acting on `clock` (`menu` opens the pause panel), listening for its keys until
- * `signal` aborts. Returns how to place it in a view's overlay and its update for each frame. */
-export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal, under: readonly HTMLElement[] = []) {
+/** The watch `model` in `host`, showing the mission's clock from `startS` (its time of day at game time 0, s after
+ * midnight: src/ui/missionClock.ts clockStartS), acting on `clock` (`menu` opens the pause panel), listening for its
+ * keys until `signal` aborts. Returns how to place it in a view's overlay and its update for each frame. */
+export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal, under: readonly HTMLElement[] = [], startS = 0) {
   host.className = 'hud watch';
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
-  const { card, camera: ownCamera, picture, aspect, renderer, dial, subArt, main, subHand, parts, rest, travel } = model;
+  const { card, camera: ownCamera, picture, aspect, renderer, dial, subArt, subAt, dialPx, hands, parts, rest, travel } = model;
   let camera: THREE.PerspectiveCamera | null = null;
   /** The watch's box on the screen, CSS px (its card's, at rest): the map's edge chips keep out of it
    * (src/ui/edgeChip.ts). */
@@ -115,41 +114,37 @@ export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: 
     }
   };
 
-  // The frame's work, nothing made per frame (Rendering's ask): the paintings only when a figure shown changes, the
-  // placing and the hit areas only when the view's size changes or while the watch leaves.
-  const pressing = (Object.keys(PARTS) as Part[]).map(part => ({ part, o: parts[part], at: rest.get(parts[part])!, isDown: false }));
+  // The frame's work, nothing made per frame (Rendering's ask): the paintings only when the pause changes, the hands
+  // once a game second, the placing and the hit areas only when the view's size changes or while the watch leaves.
+  const pressing = (Object.keys(PARTS) as Part[]).map(part => ({ part, o: parts[part], at: rest.get(parts[part])!, depth: 0 }));
   // (Up out of the frame from the start while the HUD is away: it comes down as the plates arrive.)
-  let shown = '', ticked = -1, leaving = isHudAway() ? 1 : 0, placedW = 0, placedH = 0;
-  let second = -1, next = -2, speed = -1, stopped = false, scale = -1, wave = -1;
+  let leaving = isHudAway() ? 1 : 0, placedW = 0, placedH = 0;
+  let second = -1, speed = -1, stopped = false;
 
-  /** The dials painted again, only when what they show changes (a second, the speed, the pause, the scale, the wave). */
-  const redrawFaces = (time: number, isLost: boolean, m: Pick<HudModel, 'wave' | 'next'>, toNext: number | null, sc: number, isStopped: boolean) => {
-    const nextS = toNext === null ? -1 : Math.ceil(toNext);
-    if (Math.floor(time) === second && nextS === next && clock.speed === speed && isStopped === stopped && sc === scale && m.wave === wave) return;
-    second = Math.floor(time); next = nextS; speed = clock.speed; stopped = isStopped; scale = sc; wave = m.wave;
-    const w = watchLook(time, clock.speed, clock.isPaused, isLost, m), key = `${w.time} ${nextS} ${w.speed} ${w.isStopped} ${w.scale} ${w.wave}`;
-    if (key === shown) return;
-    shown = key; isStale = true;
-    dial.redraw(p => drawDial(p, w));
-    subArt.redraw(p => drawSub(p, w));
+  /** The dial painted again only when the pause changes; the hands set and the readout written only when the game's
+   * whole second or the speed changes (they step a second at a time: the picture is drawn again once a game second). */
+  const moveHands = (time: number, isLost: boolean) => {
+    const isStopped = clock.isPaused && !isLost, whole = Math.floor(Math.max(0, time));
+    if (whole === second && clock.speed === speed && isStopped === stopped) return;
+    const w = watchLook(time, startS, clock.speed, clock.isPaused, isLost);
+    if (isStopped !== stopped || second < 0) {
+      dial.redraw(p => { drawDial(p, w.isStopped); });
+      subArt.redraw(p => { drawSub(p, w.isStopped, subAt, dialPx); });
+    }
+    second = whole; speed = clock.speed; stopped = isStopped; isStale = true;
+    // (Clockwise from the 12, seen from the dial's front: a turn about −z.)
+    hands.hour.rotation.z = -w.hour * Math.PI * 2; hands.minute.rotation.z = -w.minute * Math.PI * 2; hands.second.rotation.z = -w.second * Math.PI * 2;
     host.dataset.time = w.time; host.dataset.speed = w.speed.slice(1); host.dataset.paused = `${w.isStopped}`;
   };
-  /** The hands to the game time and the countdown, the picture drawn again only once one has moved enough to show (a
-   * third of a pixel at its tip); the countdown's last seconds told once each (Sound's tick-tick). */
-  const moveHands = (time: number, toNext: number | null, sc: number, isStopped: boolean) => {
-    const mainAt = -((time % TURN_S) / TURN_S) * Math.PI * 2, subAt = -((toNext ?? 0) / sc) * Math.PI * 2;
-    if (Math.abs(mainAt - main.rotation.z) > HAND_STEP_RAD || Math.abs(subAt - subHand.rotation.z) > HAND_STEP_RAD) { main.rotation.z = mainAt; subHand.rotation.z = subAt; isStale = true; }
-    const s = toNext !== null && toNext <= SOON_S && !isStopped ? Math.ceil(toNext) : -1;
-    if (s > 0 && s !== ticked) emitStrike('strike:watch', { part: 'countdown', seconds: s });
-    ticked = s;
-  };
-  /** Each pressed part sunk along its own axis and back over PRESS_MS. */
+  /** Each pressed part sunk along its own axis and back over PRESS_MS; the pusher at two latched in, its whole travel,
+   * while the clock runs fast (the speed's only sign on the watch). */
   const sinkPressed = (now: number) => {
     for (const q of pressing) {
-      const u = (now - (pressedAt[q.part] ?? -1e9)) / PRESS_MS;
-      if (u >= 1 && !q.isDown) continue;
-      q.isDown = u < 1;
-      q.o.position.copy(q.at).add(v.set(0, -(q.isDown ? Math.sin(u * Math.PI) * travel : 0), 0).applyQuaternion(q.o.quaternion));
+      const u = (now - (pressedAt[q.part] ?? -1e9)) / PRESS_MS, latch = q.part === 'faster' && clock.speed > 1 ? 1 : 0;
+      const depth = Math.max(latch, u < 1 ? Math.sin(u * Math.PI) : 0);
+      if (depth === q.depth) continue;
+      q.depth = depth;
+      q.o.position.copy(q.at).add(v.set(0, -depth * travel, 0).applyQuaternion(q.o.quaternion));
       isStale = true;
     }
   };
@@ -199,13 +194,10 @@ export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: 
       }
       return at;
     },
-    /** The watch for this frame: game time `time`, the battle lost or not, the panels' model's wave and next. */
-    update(time: number, isLost: boolean, m: Pick<HudModel, 'wave' | 'next'>) {
-      const now = performance.now(), toNext = m.next ? Math.max(0, m.next.inS) : null;
-      const sc = toNext === null || toNext <= 30 ? 30 : toNext <= 60 ? 60 : 120, isStopped = clock.isPaused && !isLost;
-      redrawFaces(time, isLost, m, toNext, sc, isStopped);
-      moveHands(time, toNext, sc, isStopped);
-      sinkPressed(now);
+    /** The watch for this frame: game time `time`, the battle lost or not. */
+    update(time: number, isLost: boolean) {
+      moveHands(time, isLost);
+      sinkPressed(performance.now());
       placeIfMoved();
       // (Lit as the battle is: the OPTIONS' LIGHTING, switched live.)
       if (isProjectorLit() !== model.lamp.isOn) { lightWatchBy(model, isProjectorLit()); isStale = true; }

@@ -330,30 +330,24 @@ describe('the map\'s menu on the wall', () => {
 });
 
 describe('the slide change between two sheets', () => {
-  it('the old sheet out in 0.12 s eased in, 0.04 s of bare light, the new one in over 0.18 s: 0.34 s in all', () => {
+  const e = { along: -0.012, across: 0.006, turn: 0.01, pauseS: 0.1, fixS: 0.2 }, end = 0.16 + 0.18 + 0.09 + 0.1 + 0.2 + 1e-9;
+  it('the old sheet out in 0.12 s eased in, 0.04 s of bare light, the new one laid on over 0.18 s, let fall flat, a pause, a correction', () => {
     expect(SLIDE_CHANGE.outS + SLIDE_CHANGE.bareS + SLIDE_CHANGE.inS).toBeCloseTo(0.34, 9);
-    expect(slideChangeAt(0, 1)).toMatchObject({ sheet: 'old', isDone: false }); expect(slideChangeAt(0, 1).x).toBeCloseTo(0, 9);
+    expect(slideChangeAt(0, 1, e)).toMatchObject({ sheet: 'old', isDone: false }); expect(slideChangeAt(0, 1, e).x).toBeCloseTo(0, 9);
     // (Eased in: slow at first, the whole way by its end.)
-    expect(-slideChangeAt(0.06, 1).x).toBeLessThan(SLIDE_CHANGE.travel * 0.2);
-    expect(slideChangeAt(0.13, 1).sheet).toBe('none');
-    expect(slideChangeAt(0.16, 1)).toMatchObject({ sheet: 'new' });
-    expect(slideChangeAt(0.16, 1).x).toBeCloseTo(SLIDE_CHANGE.travel, 9);
-    expect(slideChangeAt(0.34, 1)).toMatchObject({ sheet: 'new', isDone: true }); expect(slideChangeAt(0.34, 1).x).toBeCloseTo(0, 9); expect(slideChangeAt(0.34, 1).skew).toBeCloseTo(0, 9);
+    expect(-slideChangeAt(0.06, 1, e).x).toBeLessThan(SLIDE_CHANGE.travel * 0.2);
+    expect(slideChangeAt(0.13, 1, e).sheet).toBe('none');
+    expect(slideChangeAt(0.16, 1, e)).toMatchObject({ sheet: 'new' });
+    expect(slideChangeAt(0.16, 1, e).x).toBeCloseTo(SLIDE_CHANGE.travel, 9);
+    // (Landed off its place by the hand's error, held there, then squared.)
+    // (Laid on, its trailing side lifted; let fall flat; held; squared.)
+    expect(slideChangeAt(0.2, 1, e).lift).toBeGreaterThan(0.8);
+    expect(slideChangeAt(0.34, 1, e)).toMatchObject({ sheet: 'new', isDone: false }); expect(slideChangeAt(0.34, 1, e).x).toBeCloseTo(e.along, 9);
+    expect(slideChangeAt(0.44, 1, e)).toMatchObject({ lift: 0 }); expect(slideChangeAt(0.5, 1, e).y).toBeCloseTo(e.across, 9); expect(slideChangeAt(0.5, 1, e).skew).toBeCloseTo(e.turn, 9);
+    expect(slideChangeAt(end, 1, e)).toMatchObject({ sheet: 'new', x: 0, y: 0, skew: 0, isDone: true });
   });
   it('deeper: out to the left, in from the right; back the other way', () => {
     expect(slideChangeAt(0.1, 1).x).toBeLessThan(0); expect(slideChangeAt(0.2, 1).x).toBeGreaterThan(0);
     expect(slideChangeAt(0.1, -1).x).toBeGreaterThan(0); expect(slideChangeAt(0.2, -1).x).toBeLessThan(0);
-  });
-  it('slides the new sheet in as a hand pushes it: never past its place, slowing to rest, its 0.8° skew settling', () => {
-    // (The owner, 2026-12-14: "remove the bounce". Each 60 fps frame nearer its place, by less than the frame before.)
-    let last = Infinity, step = Infinity;
-    for (let t = 0.16; t <= 0.34 + 1e-9; t += 1 / 60) {
-      for (const dir of [1, -1] as const) expect(slideChangeAt(t, dir).x * dir).toBeGreaterThanOrEqual(0);
-      const x = slideChangeAt(t, 1).x;
-      if (last !== Infinity) { expect(last - x).toBeLessThanOrEqual(step + 1e-12); step = last - x; }
-      last = x;
-    }
-    expect(slideChangeAt(0.16, 1).skew).toBeCloseTo((0.8 * Math.PI) / 180, 9);
-    expect(Math.abs(slideChangeAt(0.3, 1).skew)).toBeLessThan(Math.abs(slideChangeAt(0.2, 1).skew));
   });
 });

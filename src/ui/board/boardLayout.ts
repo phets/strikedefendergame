@@ -20,6 +20,7 @@
  */
 import { SETTINGS, type Setting } from '../../render/core/graphicsSettings';
 import type { Rung } from '../../render/core/quality';
+import { handPushAt, NO_HAND_ERROR, type HandError } from './handPush';
 
 /** The two hands a sheet is written in, and no third (the owner, 2026-12-13: "Throughout all the menus, briefing,
  * debriefings, upgrade screens that happen on the projection on the wall, I want Only two font sizes"; his pick "Leroy
@@ -363,21 +364,22 @@ export function confirmSlide(p: { head: Head; title: string; lines: readonly str
 }
 
 /** The slide change between two sheets (the owner, 2026-12-13: "the old slide slides out, the new one slides in"), in
- * its beats, s: the old sheet slid out sideways, eased in; bare light; the new one slid in from the other side as a hand
- * pushes it, a quick start slowing to rest on its place (a cubic ease out: never past it, no bounce, the owner of
- * 2026-12-14), its skew settling. Its travel (a share of the slide's width: the sheet wholly out of the light), the skew
- * at the start, rad. */
+ * its beats, s: the old sheet slid out sideways, eased in; bare light; the new one pushed in from the other side by a
+ * hand (handPush.ts, the owner of 2026-12-14: "slide it in quickly and the adjust its position"): laid on in `inS`,
+ * its trailing side lifted, let fall flat a little off its place, a pause, one correction onto it. Its travel (a share of the slide's
+ * width: the sheet wholly out of the light), the skew at the push's start, rad. */
 export const SLIDE_CHANGE = { outS: 0.12, bareS: 0.04, inS: 0.18, travel: 1.05, skewRad: (0.8 * Math.PI) / 180 } as const;
 
-/** The slide change at `t` s, going `dir` (1 deeper: out to the left, in from the right; -1 back: the other way): which
- * sheet is on the glass (`old`, `none` or `new`), how far across it lies (a share of the slide's width, + to the right),
- * its skew (rad), and whether it has landed. */
-export function slideChangeAt(t: number, dir: 1 | -1): { sheet: 'old' | 'none' | 'new'; x: number; skew: number; isDone: boolean } {
+/** The slide change at `t` s, going `dir` (1 deeper: out to the left, in from the right; -1 back: the other way), the
+ * new sheet landing with error `e`: which sheet is on the glass (`old`, `none` or `new`), how far across it lies and
+ * how far down (shares of the slide's width, + to the right, + down), its skew (rad), how far its trailing side is
+ * lifted (0 to 1), and whether it lies on its place. */
+export function slideChangeAt(t: number, dir: 1 | -1, e: HandError = NO_HAND_ERROR): { sheet: 'old' | 'none' | 'new'; x: number; y: number; skew: number; lift: number; isDone: boolean } {
   const C = SLIDE_CHANGE;
-  if (t < C.outS) { const u = Math.max(0, t / C.outS); return { sheet: 'old', x: -dir * C.travel * u * u * u, skew: 0, isDone: false }; }
-  if (t < C.outS + C.bareS) return { sheet: 'none', x: 0, skew: 0, isDone: false };
-  const u = Math.min(1, (t - C.outS - C.bareS) / C.inS), left = (1 - u) ** 3;
-  return { sheet: 'new', x: dir * C.travel * left, skew: dir * C.skewRad * (1 - u) * (1 - u), isDone: u >= 1 };
+  if (t < C.outS) { const u = Math.max(0, t / C.outS); return { sheet: 'old', x: -dir * C.travel * u * u * u, y: 0, skew: 0, lift: 0, isDone: false }; }
+  if (t < C.outS + C.bareS) return { sheet: 'none', x: 0, y: 0, skew: 0, lift: 0, isDone: false };
+  const h = handPushAt(t - C.outS - C.bareS, C.travel, C.skewRad, C.inS, e);
+  return h.isDone ? { sheet: 'new', x: 0, y: 0, skew: 0, lift: 0, isDone: true } : { sheet: 'new', x: dir * h.x, y: h.y, skew: dir * h.turn, lift: h.lift, isDone: false };
 }
 
 /** The presets' words: their rung and label (the graphics panel's: 0 the full look … 5, L70, L100). */
