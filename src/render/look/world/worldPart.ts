@@ -12,6 +12,7 @@ import type { UniformNode } from 'three/webgpu';
 import type { AreaFile } from '../../../area/area';
 import type { PatchFile } from '../../ground/patchGround';
 import type { Forest } from '../../trees/forest';
+import type { AreaTrees } from '../../trees/areaForest';
 import type { TreeStands } from '../../trees/treeStands';
 import type { Scorch } from '../../trees/scorch';
 import type { NearGround } from '../../ground/nearGround';
@@ -69,6 +70,8 @@ export interface WorldContext {
 export interface WorldState {
   /** The full-area trees (their bands and counts), or the patch's own stands. */
   woods?: Forest;
+  /** The full-area trees' list (the marks' woods' footprint is baked from it). */
+  areaTrees?: AreaTrees;
   stands?: TreeStands;
   /** The woods' scorch from the battle's bursts: null without the area's woods. */
   scorch: Scorch | null;

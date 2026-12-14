@@ -24,7 +24,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { If, Loop, abs, clamp, dot, exp, float, floor, int, ivec2, length, max, min, select, sign, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
+import { If, Loop, abs, clamp, dot, exp, float, floor, int, ivec2, length, max, min, mix, select, sign, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
 import { GEL, MAP_MPP, PEN_M, lensAt, lensShift, thrownInk } from './projector';
 import { feltAt, inkOf, inkOn, strokeDensity } from './feltTip';
 
@@ -127,16 +127,17 @@ function zonesOf(f: ReturnType<typeof nearest>, jac: { x: V2; y: V2 }) {
   return { ours: zone(f.gOurs, f.wayOurs, f.wayTheirs, border), theirs: zone(f.gTheirs, f.wayTheirs, f.wayOurs, border.negate()) };
 }
 
-/** Lays the zones on `colour` at the point `q` (m) of the first surface the projector's light meets (a crown, a roof or
- * the ground: full strength on each, the owner, 2026-12-14): `jac` how the point moves a px right and down, `slope` the
- * ground's steepness there (rise over run) (`q` already bent by the acetate, src/render/marks/projector.ts). */
-export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2 }, slope: F): void {
+/** Lays the zones on `colour` at the point `q` (m) of the first surface the projector's light meets (a closed wood's
+ * canopy, a deck, a low roof or the land: markNode.ts, the owner, 2026-12-14): `jac` how the point moves a px right
+ * and down, `seen` how much of it the pixel sees (0 under a single crown or a tall roof), `slope` the ground's
+ * steepness there (rise over run) (`q` already bent by the acetate, src/render/marks/projector.ts). */
+export function zonesOver(colour: THREE.Node<'vec3'>, q: V2, jac: { x: V2; y: V2 }, seen: F, slope: F): void {
   const u = ZONES.u;
   If(u.on.greaterThan(0.5).and(q.x.greaterThan(u.box.x)).and(q.y.greaterThan(u.box.y)).and(q.x.lessThan(u.box.z)).and(q.y.lessThan(u.box.w)), () => {
     const { ours, theirs } = zonesOf(nearest(q), jac);
-    // (On land of the map only.)
+    // (On land of the map only; fainter under a single crown or a tall roof.)
     const land = smoothstep(0.35, 0.65, texture(ZONES.mask).sample(q.sub(u.ground.xy).div(u.ground.z)).level(float(0)).x);
-    const lineSeen = land.toVar(), washSeen = land.toVar();
+    const lineSeen = mix(float(0.45), float(1), seen).mul(land).toVar(), washSeen = mix(float(0.5), float(1), seen).mul(land).toVar();
     for (const [z, rgb] of [[ours, GEL.ours], [theirs, GEL.theirs]] as const) {
       // The wash: a very faint ink, a little deeper just inside the edge.
       const inside = clamp(float(0.5).sub(z.px), 0, 1), share = inside.mul(float(LINE.fill).add(exp(z.metres.min(0).div(LINE.edgeM)).mul(LINE.edge))).mul(washSeen);

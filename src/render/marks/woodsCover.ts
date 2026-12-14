@@ -1,0 +1,77 @@
+/**
+ * The closed woods' footprint the projector's ink lies on as one canopy (in the strike video game; the art director,
+ * 2026-12-14: "cut the lid along a smoothed footprint, not leaf by leaf", and "only closed woods above a minimum area
+ * get the lid"; markNode.ts reads it). Baked once a world from the drawn trees (areaForest.ts AreaTrees): each tree's
+ * crown stamped on a grid of CELL_M cells, the cover blurred (a closing and an opening in one: gaps narrower than about
+ * BLUR_M filled, fringes and lines thinner than it gone), and every wood under MIN_WOOD_M2 left out. A single crown or
+ * a hedgerow stays off it: the ink under them lies on the ground, as before. The shader reads the field through linear
+ * filtering and cuts it at 0.5: one clean curve round each wood.
+ *
+ * @module
+ */
+
+/** The grid's cell, m; a crown's radius for a tree of scale 1, m; the blur's half width (each of its two box passes),
+ * m; the least area a wood keeps its lid at, m². */
+export const WOODS = { cellM: 5, crownM: 3.5, blurM: 10, minWoodM2: 6000 } as const;
+
+/** The footprint over `box` (x0, y0, size, m), `side` cells a side, of `trees` (x, y, z, scale, turn, variant per
+ * tree): 0 to 255 a cell, 128 its edge. `step` is awaited between passes (a world built behind the table). */
+export async function woodsCover(trees: Float32Array, box: { x0: number; y0: number; size: number }, side: number, step?: () => Promise<void>): Promise<Uint8Array> {
+  const cell = box.size / side, cover = new Float32Array(side * side);
+  // Each crown stamped (a cell inside it covered).
+  for (let k = 0; k + 5 < trees.length; k += 6) {
+    const r = WOODS.crownM * trees[k + 3]!, gx = (trees[k]! - box.x0) / cell, gy = (trees[k + 1]! - box.y0) / cell, rc = r / cell + 0.5;
+    for (let j = Math.max(0, Math.floor(gy - rc)); j <= Math.min(side - 1, Math.ceil(gy + rc)); j++) {
+      for (let i = Math.max(0, Math.floor(gx - rc)); i <= Math.min(side - 1, Math.ceil(gx + rc)); i++) if (Math.hypot(i + 0.5 - gx, j + 0.5 - gy) <= rc) cover[j * side + i] = 1;
+    }
+  }
+  await step?.();
+  // Blurred twice each way (two box passes: near a Gaussian).
+  const reach = Math.max(1, Math.round(WOODS.blurM / cell)), scratch = new Float32Array(side * side);
+  for (let pass = 0; pass < 2; pass++) {
+    boxBlur(cover, scratch, side, reach, 1, side);
+    boxBlur(scratch, cover, side, reach, side, 1);
+    await step?.();
+  }
+  // Woods under the least area left out (their cells at or over 0.5, four-connected).
+  dropSmall(cover, side, Math.ceil(WOODS.minWoodM2 / (cell * cell)));
+  await step?.();
+  const out = new Uint8Array(side * side);
+  for (let k = 0; k < out.length; k++) out[k] = Math.round(Math.min(1, cover[k]!) * 255);
+  return out;
+}
+
+/** A box blur `reach` cells each way of `from` into `to`, along the way a cell steps by `along` (1 a row, `side` a
+ * column), each line `across` apart. */
+function boxBlur(from: Float32Array, to: Float32Array, side: number, reach: number, along: number, across: number): void {
+  const width = 2 * reach + 1;
+  for (let line = 0; line < side; line++) {
+    const base = line * across;
+    let sum = 0;
+    for (let t = -reach; t <= reach; t++) sum += from[base + Math.min(side - 1, Math.max(0, t)) * along]!;
+    for (let t = 0; t < side; t++) {
+      to[base + t * along] = sum / width;
+      sum += from[base + Math.min(side - 1, t + reach + 1) * along]! - from[base + Math.max(0, t - reach) * along]!;
+    }
+  }
+}
+
+/** Every four-connected patch of cells at or over 0.5 in `field` smaller than `least` cells, with the cells round it
+ * that its blur reaches, set to 0. */
+function dropSmall(field: Float32Array, side: number, least: number): void {
+  const seen = new Uint8Array(side * side), stack: number[] = [], patch: number[] = [];
+  for (let start = 0; start < field.length; start++) {
+    if (seen[start] || field[start]! < 0.5) continue;
+    patch.length = 0; stack.push(start); seen[start] = 1;
+    while (stack.length) {
+      const c = stack.pop()!, i = c % side, j = (c - i) / side;
+      patch.push(c);
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const ni = i + di, nj = j + dj, n = nj * side + ni;
+        if (ni < 0 || nj < 0 || ni >= side || nj >= side || seen[n] || field[n]! < 0.5) continue;
+        seen[n] = 1; stack.push(n);
+      }
+    }
+    if (patch.length < least) for (const c of patch) field[c] = 0;
+  }
+}

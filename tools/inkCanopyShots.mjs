@@ -5,8 +5,9 @@
  * at x4 and paused, the play camera's heading:
  *
  * - `geisa-south`: each stretch of our line from 450 m (`line-s<k>`), the woods' spot (tools/aimShots.mjs WOODS) with
- *   the LIGHT's aim hovered over the wood east of it from 650 and 260 m (`aim-woods-<cam>`) and the HOG's strafe drawn
- *   from the field into the wood (`hog-woods`);
+ *   the LIGHT's aim hovered over the wood south-east of it from 650 and 260 m (`aim-woods-<cam>`) and the HOG's strafe drawn
+ *   from the field into the wood (`hog-woods`), across the south bridge's deck from 160 m (`deck-hog`) and across the
+ *   roofs of the twelve houses nearest our line's second stretch from 300 m (`roofs-hog`);
  * - `geisa-hold`: the south bridge's deck (src/render/bridges) under the front's ink from 700, 250 and 90 m, from
  *   tools/riverShots.mjs's heading (`south-bridge-<cam>`), and the HOG's strafe across it from 160 m
  *   (`south-bridge-hog`);
@@ -32,7 +33,7 @@ const VW = 1600, VH = 900;
 /** The woods' spot on geisa-south (tools/aimShots.mjs WOODS's camera point). */
 const WOODS = { x: 96.97, y: -3448.53 };
 /** A point inside the wood east of it (the LIGHT's aim laid on the crowns). */
-const IN_WOOD = { x: WOODS.x + 130, y: WOODS.y };
+const IN_WOOD = { x: WOODS.x + 150, y: WOODS.y - 120 };
 /** The south bridge over the Ulster (tools/riverShots.mjs `south`), in BORDER's front. */
 const SOUTH_BRIDGE = { x: 614, y: -5392 };
 /** The heading the south bridge is seen from (tools/riverShots.mjs's), rad from north. */
@@ -93,6 +94,14 @@ try {
     }
     await look(WOODS, 450);
     await hog(WOODS, 'hog-woods');
+    // (The HOG's strafe across the south bridge's deck, and across the roofs of the twelve houses nearest our line's
+    // second stretch.)
+    await look(SOUTH_BRIDGE, 160, 0.45, BRIDGE_AZ); await hog(SOUTH_BRIDGE, 'deck-hog');
+    const near = stretches[1]?.mid, houses = near ? await page.evaluate(([x, y]) => window.__strike.buildingsNear(x, y, 12), [near.x, near.y]) : [];
+    if (houses.length) {
+      const roofs = { x: houses.reduce((t, h) => t + h.x, 0) / houses.length, y: houses.reduce((t, h) => t + h.y, 0) / houses.length };
+      await look(roofs, 300); await hog(roofs, 'roofs-hog');
+    }
   } else if (mission === 'geisa-hold') {
     for (const [cam, dist, el] of [['play', 700, 0.8], ['mid', 250, 0.55], ['close', 90, 0.32]]) { await look(SOUTH_BRIDGE, dist, el, BRIDGE_AZ); await shot(`south-bridge-${cam}`); }
     // (The HOG's strafe across the deck, the ink on a model standing over the land.)
