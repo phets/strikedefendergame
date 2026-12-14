@@ -6,7 +6,9 @@
  * the 1985 is being filled in. During this part, freezes up to 3s are acceptable." So:
  *
  * 1. **Moving, nothing loading:** the FEZ GAMES slide pushed in from the right onto the projector's stage, clumsily
- *    (a quick start, slowing to rest on its place: no overshoot, the owner of 2026-12-14), held, pulled back out right; the olive Zarges dropped from above into the light (a
+ *    by a hand (laid on one side first, the other let fall, a little off its place, a pause, one nudge onto it: the
+ *    owner, 2026-12-14),
+ *    held, pulled back out right; the olive Zarges dropped from above into the light (a
  *    fall, a thud, a small rock, settled); the year's slide pushed in, 1985 outlined in full.
  * 2. **The title frame, static** (from TITLE_AT): the battle's world and the warm-ups are built now; the digits fill one
  *    after another, each from its top down, as far as that loading has truly gone (it may step: a pen pausing).
@@ -21,6 +23,7 @@
  *
  * @module
  */
+import { HAND_TAIL_S, handPushAt, NO_HAND_ERROR, type HandError } from '../board/handPush';
 
 /** The beats, s of the opening's clock: the logo slide's push in (from, to), its pull out (from, to); the case's drop (from), fall and rock; the year slide's push in (from, to); the hold once the year is full;
  * then the slide off, the latches, the lid and the camera's ease, each s long, and where the camera's ease starts
@@ -40,12 +43,13 @@ export const TITLE_AT = BEATS.yearIn[1];
 export const TRACE_S = 1.6;
 
 /** The opening's state at a time: the logo slide's and the year slide's push (0 off to the right, 1 on its place),
- * each one's small turn while it moves (rad); the case's height over its rest (m, Infinity: not dropped yet) and its
+ * each one's turn (rad), how far down it lies (a share of the slide's width: the hand's error) and how far its
+ * trailing side is lifted (0 to 1); the case's height over its rest (m, Infinity: not dropped yet) and its
  * rock (rad); how far 1985's outline is traced and its fill (0 to 1 each); the latches' and the lid's opening (0 to 1); the camera's way from the title's
  * view to the chooser's (0 to 1, eased); whether it stands on the title frame (the loading's time) and whether it is
  * over. */
 export interface OpeningState {
-  logo: number; logoTurn: number; year: number; yearTurn: number;
+  logo: number; logoTurn: number; logoDown: number; logoLift: number; year: number; yearTurn: number; yearDown: number; yearLift: number;
   /** How far the camera is up at the wall's screen (1, the opening's slides there; 0 down at the case), before its
    * ease. */
   wall: number;
@@ -54,27 +58,28 @@ export interface OpeningState {
 }
 
 /** What the timeline reads: the opening's clock (s), the loading's true share done (0 to 1), when it was done on that
- * clock (null: not yet), when a click skipped the first part (null: none). */
-export interface OpeningInput { t: number; share: number; doneAt: number | null; skippedAt: number | null }
+ * clock (null: not yet), when a click skipped the first part (null: none); the hand's errors pushing the logo's and the
+ * year's slides on (src/ui/board/handPush.ts; none: square on their places). */
+export interface OpeningInput { t: number; share: number; doneAt: number | null; skippedAt: number | null; hands?: { logo: HandError; year: HandError } }
 
 const clamp01 = (u: number) => Math.min(1, Math.max(0, u));
 const smooth = (u: number) => { const v = clamp01(u); return v * v * (3 - 2 * v); };
 const share = (t: number, from: number, to: number) => clamp01((t - from) / (to - from));
-/** A cubic ease out: fastest at its start, slowing to rest at 1, never past it. */
-const easeOut = (u: number) => 1 - (1 - clamp01(u)) ** 3;
+/** How far off the glass a slide lies before its push (a share of its width: the board's, whiteboard.ts), and its
+ * turn there (rad). */
+const PUSH = { travel: 1.15, turn: 0.035 } as const;
 
-/** A slide's push at time `t` of its push `inAt` (from, to) and its pull out (null: none): a hand pushing it onto the
- * stage, a quick start slowing to rest on its place, never past it (the owner, 2026-12-14: "remove the bounce"); 0
- * off, 1 on. */
-function pushOf(t: number, inAt: readonly [number, number], out: readonly [number, number] | null): number {
-  if (t <= inAt[0]) return 0;
-  let p = easeOut(share(t, inAt[0], inAt[1]));
-  if (out && t > out[0]) p *= 1 - smooth(share(t, out[0], out[1]));
-  return p;
+/** A slide's push at time `t` of its push `inAt` (from, to), by a hand with error `e` (handPush.ts: pushed to a firm
+ * stop a little off its place, its trailing side lifted and let fall, a pause, one correction onto it, all done by
+ * `inAt`'s end), turned `sign` as it comes: its push (0 off, 1 on), its turn (rad), how far down it lies and its lift. */
+function pushOf(t: number, inAt: readonly [number, number], e: HandError, sign: number): { push: number; turn: number; down: number; lift: number } {
+  if (t <= inAt[0]) return { push: 0, turn: sign * PUSH.turn, down: 0, lift: 0 };
+  const h = handPushAt(t - inAt[0], PUSH.travel, sign * PUSH.turn, inAt[1] - inAt[0] - HAND_TAIL_S, e);
+  return { push: 1 - h.x / PUSH.travel, turn: h.turn, down: h.y, lift: h.lift };
 }
 
-/** A slide's small turn while it moves (`moving` 0 still to 1): at rest square to the light's frame. */
-const turnOf = (moving: number, sign: number) => sign * 0.035 * clamp01(moving);
+/** A slide's small turn while it is pulled out (`moving` 0 still to 1): at rest square to the light's frame. */
+const turnOf = (moving: number, sign: number) => sign * PUSH.turn * clamp01(moving);
 
 /** How much a slide moves at `t` over its moves (each from, to): 1 at a move's start, 0 at its end. */
 const movingOf = (t: number, ...moves: (readonly [number, number])[]) => {
@@ -103,8 +108,9 @@ export function openingAt(i: OpeningInput): OpeningState {
   const t = i.skippedAt !== null && i.t >= i.skippedAt ? Math.max(i.t, TITLE_AT) : i.t;
   const titleAt = i.skippedAt !== null ? Math.min(i.skippedAt, TITLE_AT) : TITLE_AT;
   const isTitle = i.t >= titleAt;
-  const logo = pushOf(t, BEATS.logoIn, BEATS.logoOut), drop = dropOf(t);
-  let year = pushOf(t, BEATS.yearIn, null), yearMoving = movingOf(t, BEATS.yearIn);
+  const hands = i.hands ?? { logo: NO_HAND_ERROR, year: NO_HAND_ERROR }, logoIn = pushOf(t, BEATS.logoIn, hands.logo, -1), yearIn = pushOf(t, BEATS.yearIn, hands.year, 1), drop = dropOf(t);
+  const logoOut = movingOf(t, BEATS.logoOut), logo = t > BEATS.logoOut[0] ? logoIn.push * (1 - smooth(share(t, BEATS.logoOut[0], BEATS.logoOut[1]))) : logoIn.push;
+  let year = yearIn.push, yearTurn = yearIn.turn;
   // (The outline traced from the title frame on; the fill never ahead of the tracing, nor of the loading.)
   const trace = isTitle ? clamp01((i.t - titleAt) / TRACE_S) : 0;
   const fill = Math.min(trace, isTitle ? (i.doneAt !== null ? 1 : clamp01(i.share)) : 0);
@@ -112,7 +118,7 @@ export function openingAt(i: OpeningInput): OpeningState {
   let latches = 0, lid = 0, camera = 0, done = false, wall = 1;
   if (from !== null && i.t >= from) {
     const a = i.t - from, off = share(a, 0, BEATS.slideOffS), downAt = BEATS.slideOffS + BEATS.wallS, lidFrom = downAt + BEATS.latchesS;
-    year = 1 - smooth(off); yearMoving = off < 1 ? off : 0;
+    year = 1 - smooth(off); yearTurn = turnOf(off < 1 ? off : 0, 1);
     wall = 1 - share(a, BEATS.slideOffS, downAt);
     latches = share(a, downAt, lidFrom);
     lid = smooth(share(a, lidFrom, lidFrom + BEATS.lidS));
@@ -120,7 +126,7 @@ export function openingAt(i: OpeningInput): OpeningState {
     done = a >= CLOSING_S;
   }
   return {
-    logo, logoTurn: turnOf(movingOf(t, BEATS.logoIn, BEATS.logoOut), -1), year, yearTurn: turnOf(yearMoving, 1), wall,
+    logo, logoTurn: logoOut > 0 ? turnOf(logoOut, -1) : logoIn.turn, logoDown: logoIn.down, logoLift: logoIn.lift, year, yearTurn, yearDown: from !== null && i.t >= from ? 0 : yearIn.down, yearLift: from !== null && i.t >= from ? 0 : yearIn.lift, wall,
     caseUp: drop.up, caseRock: drop.rock, trace, fill, latches, lid, camera, isTitle: isTitle && from === null, done,
   };
 }

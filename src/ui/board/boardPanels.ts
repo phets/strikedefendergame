@@ -15,6 +15,7 @@ import { RESULT_REVEAL, resultSlide, revealAt } from './boardLayout';
 import { createWhiteboard, type BoardMount, type Whiteboard } from './whiteboard';
 import { slideFaceIn } from './boardArt';
 import { grainAt } from '../../render/marks/feltGrain';
+import { seedHands } from './handPush';
 import specialElite from '../fonts/special-elite.woff?url';
 import leroyLettering from '../fonts/leroy-lettering.woff?url';
 
@@ -40,7 +41,8 @@ export function mountBoard(overlay: Parameters<typeof createWhiteboard>[0], host
     kind: () => board.kind, isLive: () => board.isLive, hovered: () => board.hovered, changeS: () => board.changeS,
     pageOf: (u: number, v: number) => board.pageOf(u, v),
     centreOf: (id: string) => { const b = board.boxOf(id); return b ? board.pageOf((b.u0 + b.u1) / 2, (b.v0 + b.v1) / 2) : null; },
-    slow: (pace: number) => board.slow(pace),
+    slow: (pace: number) => board.slow(pace), stepBy: (s: number) => board.stepBy(s),
+    sheetAt: () => board.sheetAt, seedHands,
     result: (r: ResultModel) => showResultBoard(r, () => {}, r.next ? () => {} : undefined, () => {}),
   };
   (window as { __board?: typeof hook }).__board = hook;

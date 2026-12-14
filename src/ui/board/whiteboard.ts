@@ -29,6 +29,7 @@ import { abs, cameraPosition, clamp, cos, dot, float, fwidth, ivec2, length, max
 import { SLIDE_ABERRATION } from '../table/projector';
 import { ASPECT, capOf, FIGURE, hitAt, mmV, scaleBox, SLIDE_CHANGE, slideChangeAt, UNDER_MM, widthOf, type Box, type Slide } from './boardLayout';
 import { glassDust, HOVER_PEN, isFaceReady, newBoardSlide, paintBoardSlide, SHEET, SLIDE_SIZE, warmSteps } from './boardArt';
+import { handPushAt, handS, newHandError, type HandError } from './handPush';
 import { boardOfSlide, boardPose, KEYSTONE, PICTURE, slideOfBoard, type BoardPose, type NdcBox } from './boardPose';
 import { createBeamMotes } from './beamMotes';
 
@@ -68,9 +69,20 @@ const AHEAD_MS = 2.5;
  * two marks in one of them, or one in its first frames, made the result's rise's worst frame 27-37 ms. */
 const AHEAD_FROM_SHOWN = 0.25;
 
-/** How long the board takes to slide in and out, and a slide to be pushed on or pulled off, s; the share of the board's
- * slide after which the slide is pushed; how long the hovered word's underline takes to be laid. */
-const MOTION = { boardS: 0.8, pushS: 0.3, pushAfter: 1, lineS: 0.14 } as const;
+/** How long the board takes to slide in and out, and a slide to be pulled off, s; the hand's push of a slide on, s (to
+ * its firm stop: then its pause and correction, handPush.ts); the share of the board's slide after which the slide is
+ * pushed; how long the hovered word's underline takes to be laid. */
+const MOTION = { boardS: 0.8, pushS: 0.3, handS: 0.22, pushAfter: 1, lineS: 0.14 } as const;
+
+/** How far off the glass a slide lies before its push (a share of the slide's width), and its turn there, rad. */
+const PUSH_TRAVEL = 1.15, PUSH_TURN = 0.05;
+
+/** A sheet's trailing side lifted off the glass at its most (handPush.ts `lift` 1; the owner's reference of 2026-12-14:
+ * "The projection of the lifted side on the screen is therefore distorted and out of focus"): its picture there
+ * magnified about the lens's axis by `mag` (nearer the lens: the lifted side drawn larger, keystoned toward it), and
+ * out of focus by `blur` mip levels; its cut edge softened `edge` times. Graded along the sheet from 0 at the edge on
+ * the glass. */
+const LIFT = { mag: 0.12, blur: 3.2, edge: 6 } as const;
 
 /** The dark room behind the table and the wall the screen hangs on (board metres): how far below the screen's foot the
  * wall is wholly dark, how far further down the table's far edge falls into that darkness (the map dimming toward its
@@ -97,7 +109,7 @@ export interface Whiteboard {
   redraw(slide: Slide | BoardPicture): void;
   /** The motion driven from outside (the opening's clock): how far the screen is up (0 to 1, before its ease), the
    * slide's push (0 off, 1 on) and its turn, rad; null: the board's own motion again. */
-  drive(d: { shown: number; push: number; turn: number } | null): void;
+  drive(d: { shown: number; push: number; turn: number; down?: number; lift?: number } | null): void;
   /** The title's 1985 on the slide on (the opening): its outline's ink (R), its fill's ink (G) and each point's order (A:
    * 0 none, else 1 + order x 254), SLIDE_SIZE; null: none. How far the outline is traced and the fill shown (0 to 1). */
   year(codes: Uint8Array | null): void;
@@ -109,6 +121,9 @@ export interface Whiteboard {
   readonly kind: string | null;
   /** How far a slide change has got, s (null: none under way; the pictures' strips). */
   readonly changeS: number | null;
+  /** Where the sheet lies on the glass now (the pictures' measures): its push (1 on its place), how far across and down
+   * (shares of the slide's width), its turn, rad, and its trailing side's lift (0 to 1). */
+  readonly sheetAt: { push: number; across: number; down: number; turn: number; lift: number };
   /** Each frame: the board's motion and its place. */
   tick(): void;
   /** How far the camera has risen from the table to the wall's screen (0 to 1, eased): the page tilts its own camera
@@ -129,6 +144,9 @@ export interface Whiteboard {
   readonly isWarming: boolean;
   /** The pictures' slow motion: the board's and the slide's motion at `pace` of their speed (1: as played). */
   slow(pace: number): void;
+  /** The pictures' fixed clock: the board's and the slide's motion moved on by `s` s at its next frame, whatever its
+   * pace (with `slow(0)`, frame by frame on a virtual clock). */
+  stepBy(s: number): void;
   dispose(): void;
 }
 
@@ -154,8 +172,12 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   // The uniforms: the board's slide across (m, the light stays put), the slide's push and turn, the hovered word's
   // underline (its left and right ends, u, and its line, v) and how far it is laid, the lamp's way (the board's face,
   // in the overlay's frame).
-  // (And the slide change's: how far across the sheet lies, a share of the slide's width.)
-  const shiftU = uniform(0), pushU = uniform(0), turnU = uniform(0), hoverLine = uniform(new THREE.Vector3(-1, -1, -1)), laidU = uniform(0), acrossU = uniform(0);
+  // (And the hand's: how far across and down the sheet lies, shares of the slide's width; a slide change's or a push's
+  // landing error.)
+  const shiftU = uniform(0), pushU = uniform(0), turnU = uniform(0), hoverLine = uniform(new THREE.Vector3(-1, -1, -1)), laidU = uniform(0), acrossU = uniform(0), downU = uniform(0);
+  // (And how far the sheet's trailing side is lifted off the glass (0 flat, 1 the most) and which side that is (+1 its
+  // right, -1 its left): the hand laying it on, handPush.ts.)
+  const liftU = uniform(0), liftSideU = uniform(1);
   const lampU = uniform(new THREE.Vector3(0, 0, 1));
   // The dust on the projector's glass (the owner, 2026-12-13: "Yes, build it"): soft specks and a hair, fixed to the
   // projector, not the slide (they stay put through a slide change and on the bare light), multiplied into its light;
@@ -202,14 +224,22 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   const faceMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false });
   {
     const suv = vec2(px.div(W * PICTURE).add(0.5), float(0.5).sub(py.div(H * PICTURE)));
-    // (The slide pushed in from the right, turned a little while it moves; slid across in a slide change.)
-    const d = suv.sub(vec2(float(1.15).mul(float(1).sub(pushU)).add(0.5).add(acrossU), 0.5)).mul(vec2(ASPECT, 1)), c = cos(turnU), s = sin(turnU);
-    const su = vec2(d.x.mul(c).sub(d.y.mul(s)).div(ASPECT), d.x.mul(s).add(d.y.mul(c))).add(0.5);
+    // (The slide pushed in from the right, turned a little while it moves; slid across in a slide change: picture
+    // point `q` to sheet point.)
+    const c = cos(turnU), s = sin(turnU);
+    const sheetOf = (q: THREE.Node<'vec2'>) => {
+      const d = q.sub(vec2(float(PUSH_TRAVEL).mul(float(1).sub(pushU)).add(0.5).add(acrossU), downU.mul(ASPECT).add(0.5))).mul(vec2(ASPECT, 1));
+      return vec2(d.x.mul(c).sub(d.y.mul(s)).div(ASPECT), d.x.mul(s).add(d.y.mul(c))).add(0.5);
+    };
+    // (The trailing side lifted toward the lens: how lifted sheet point `p` is, 0 on the glass to liftU at the lifted
+    // edge; its picture magnified about the light's middle by that, undone here in one step from the flat point.)
+    const liftedAt = (p: THREE.Node<'vec2'>) => clamp(mix(float(1).sub(p.x), p.x, step(0, liftSideU)), 0, 1).mul(liftU);
+    const su = sheetOf(suv.sub(0.5).div(liftedAt(sheetOf(suv)).mul(LIFT.mag).add(1)).add(0.5)), lifted = liftedAt(su);
     // (The A4 sheet, boardArt.ts SHEET: how far inside its edge, slide texels (below 0 off it), a texel's share of the
     // screen pixel's for its edge's width; its body the faintest darkening, its cut edge a thin line about edgePx
     // texels wide, at least a screen pixel and as much fainter.)
     const toEdge = min(float(SHEET.halfU).sub(abs(su.x.mul(2).sub(1))).mul(SLIDE_SIZE.w / 2), float(SHEET.halfV).sub(abs(su.y.mul(2).sub(1))).mul(SLIDE_SIZE.h / 2));
-    const isOut = step(0.001, pushU), texel = fwidth(toEdge).max(1e-3), onSheet = step(0, toEdge).mul(isOut);
+    const isOut = step(0.001, pushU), texel = fwidth(toEdge).max(1e-3).mul(lifted.mul(LIFT.edge).add(1)), onSheet = step(0, toEdge).mul(isOut);
     const edgeLine = float(1).sub(smoothstep(max(texel, SHEET.edgePx).mul(0.5), max(texel, SHEET.edgePx).mul(0.5).add(texel), abs(toEdge))).mul(min(float(1), float(SHEET.edgePx).div(texel))).mul(isOut);
     const film = mix(float(1), float(SHEET.body), smoothstep(texel.mul(-0.5), texel.mul(0.5), toEdge).mul(isOut)).mul(mix(float(1), float(SHEET.edge), edgeLine));
     // (The slide's picture drawn smaller about its middle, inside the sheet: its own u v, `tu`.)
@@ -217,7 +247,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     // (The lens's split: the case's, at most SAMPLING.splitPx of a screen pixel each way; the slide a touch sharper.)
     const fromAxis = tu.sub(0.5), axisR = length(fromAxis), onePx = max(fwidth(tu.x), fwidth(tu.y));
     const part = fromAxis.div(axisR.max(1e-4)).mul(min(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most), onePx.mul(SAMPLING.splitPx)));
-    const bias = float(SAMPLING.mipBias), ink = vec3(texture(tex, tu.sub(part), null, bias).r, texture(tex, tu, null, bias).g, texture(tex, tu.add(part), null, bias).b);
+    const bias = lifted.mul(LIFT.blur).add(SAMPLING.mipBias), ink = vec3(texture(tex, tu.sub(part), null, bias).r, texture(tex, tu, null, bias).g, texture(tex, tu.add(part), null, bias).b);
     // (The hover: one straight felt-tip line under the word, ruled, the one black pen as a light pass (HOVER_PEN.density),
     // laid left to right; square-ended, its pressure swelling a little along it.)
     const laidTo = tu.x.sub(hoverLine.x).div(max(hoverLine.y.sub(hoverLine.x), 1e-4)), aa = fwidth(tu.y).max(1e-5);
@@ -325,9 +355,10 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
    * whether it is painted yet), and the word underlined once the slide lies on the screen. */
   const st = {
     kind: null as string | null, slide: null as Slide | null, boxes: new Map<string, Box>(), input: null as BoardInput | null,
-    next: null as { kind: string; slide: Slide | BoardPicture; input: BoardInput | null } | null, drive: null as { shown: number; push: number; turn: number } | null,
-    shown: 0, toShown: 0, push: 0, toPush: 0, hovered: null as string | null, laid: 0, drag: null as string | null, last: performance.now(), pace: 1, warmFrames: 3, pose: null as BoardPose | null,
-    swap: null as { t: number; dir: 1 | -1; slide: Slide; input: BoardInput; isPainted: boolean } | null, focus: null as string | null, wasLive: false,
+    next: null as { kind: string; slide: Slide | BoardPicture; input: BoardInput | null } | null, drive: null as { shown: number; push: number; turn: number; down?: number; lift?: number } | null,
+    shown: 0, toShown: 0, push: 0, toPush: 0, hovered: null as string | null, laid: 0, drag: null as string | null, last: performance.now(), pace: 1, stepS: 0, warmFrames: 3, pose: null as BoardPose | null,
+    swap: null as { t: number; dir: 1 | -1; slide: Slide; input: BoardInput; isPainted: boolean; hand: HandError } | null,
+    hand: null as { t: number; e: HandError } | null, focus: null as string | null, wasLive: false,
   };
   /** The marks a slide coming on waits for (warmSoon's but `isBackground`'s, and its own: put first): a slide waits for
    * its own marks only, never the briefings' painted ahead in the background (with them queued, the ESC menu waited up
@@ -425,18 +456,19 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     else if (l) hoverLine.value.set(l.u0, l.u1, l.v);
   };
   const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-  // (The slide's push: a hand's, a quick start slowing to rest on its place, never past it (the owner, 2026-12-14); pulled
-  // off, the same curve backwards: slow to leave, then quick.)
+  // (A slide pulled off: slow to leave, then quick. Its push on is the hand's, handPush.ts.)
   const pushed = (t: number) => 1 - (1 - t) ** 3;
   const lens = { fov: 70, aspect: 1 }, fitBox: NdcBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
   const api: Whiteboard = {
     get kind() { return st.next?.kind ?? (st.toShown > 0 ? st.kind : null); },
     get hovered() { return st.hovered; },
     get changeS() { return st.swap?.t ?? null; },
+    get sheetAt() { return { push: pushU.value, across: acrossU.value, down: downU.value, turn: turnU.value, lift: liftU.value }; },
     get isLive() { return isLive(); },
     get lift() { return inOut(st.shown); },
     boxOf,
     slow(pace) { st.pace = pace; },
+    stepBy(s) { st.stepS += s; },
     warmSoon(slides, isOnRise = false, isBackground = false) {
       // (Waited-for marks go ahead of the background's, after those waited for already.)
       const s = warmSteps(slides);
@@ -462,7 +494,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       // (Not yet on the screen, or another panel's coming: no change to show, the new sheet simply the one coming.)
       urgentFor(slide);
       if (st.next) { st.next.slide = slide; st.next.input = input; st.focus = focus; return; }
-      st.swap = { t: 0, dir, slide, input, isPainted: false }; st.focus = focus; st.wasLive = false;
+      st.swap = { t: 0, dir, slide, input, isPainted: false, hand: newHandError() }; st.focus = focus; st.wasLive = false;
       st.drag = null; hover(null);
     },
     redraw(slide) {
@@ -482,7 +514,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     },
     fill(fill, trace) { fillU.value = fill; traceU.value = trace; },
     tick() {
-      const now = performance.now(), dt = Math.min(0.1, (now - st.last) / 1000) * st.pace;
+      const now = performance.now(), dt = Math.min(0.1, (now - st.last) / 1000) * st.pace + st.stepS;
+      st.stepS = 0;
       st.last = now;
       // (The marks painted ahead in this frame's slice: one whole mark at least, none past AHEAD_MS; while the board
       // rises with the result's, one mark a frame from AHEAD_FROM_SHOWN.)
@@ -506,17 +539,22 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       else if (st.toShown > st.shown) st.shown = Math.min(1, st.shown + boardStep);
       else if (st.toShown < st.shown && st.push <= 0.35) st.shown = Math.max(0, st.shown - boardStep * 1.3);
       const wantPush = st.next ? 0 : st.toPush && st.shown >= MOTION.pushAfter ? 1 : 0;
-      if (st.drive) { /* (driven) */ } else if (wantPush > st.push) st.push = Math.min(1, st.push + pushStep);
-      else if (wantPush < st.push) st.push = Math.max(0, st.push - pushStep * 1.4);
+      // (Pushed on by a hand (handPush.ts): from off the glass, its push, pause and correction, its share of them `push`;
+      // pulled off evenly, eased as it leaves.)
+      if (st.drive) { /* (driven) */ } else if (wantPush > st.push) {
+        if (!st.hand && st.push <= 0) st.hand = { t: 0, e: newHandError() };
+        if (st.hand) { st.hand.t += dt; st.push = Math.min(1, st.hand.t / handS(MOTION.handS, st.hand.e)); } else st.push = Math.min(1, st.push + pushStep);
+      } else if (wantPush < st.push) { st.hand = null; st.push = Math.max(0, st.push - pushStep * 1.4); }
+      if (st.push >= 1 || st.drive) st.hand = null;
       // The slide change: the old sheet out, bare light, the new one in (its picture painted as the light stands bare);
       // its presses taken once it has landed.
-      let across = 0, skew = 0;
+      let across = 0, down = 0, skew = 0, lift = 0, liftSide = 1;
       if (st.swap && st.shown >= 1 && st.push >= 1) {
         // (Held on the bare light while the new sheet's marks are still being painted ahead: its first showing.)
-        const w = st.swap, c = slideChangeAt((w.t = urgent.size && w.t + dt >= SLIDE_CHANGE.outS ? Math.max(w.t, SLIDE_CHANGE.outS) : w.t + dt), w.dir);
+        const w = st.swap, c = slideChangeAt((w.t = urgent.size && w.t + dt >= SLIDE_CHANGE.outS ? Math.max(w.t, SLIDE_CHANGE.outS) : w.t + dt), w.dir, w.hand);
         if (c.sheet !== 'old' && !w.isPainted && !urgent.size) { w.isPainted = true; st.input = w.input; paint(w.slide); }
-        across = c.sheet === 'none' ? 9 : c.x; skew = c.skew;
-        if (c.isDone) { st.swap = null; across = 0; skew = 0; }
+        across = c.sheet === 'none' ? 9 : c.x; down = c.y; skew = c.skew; lift = c.lift; liftSide = w.dir;
+        if (c.isDone) { st.swap = null; across = 0; down = 0; skew = 0; lift = 0; }
       }
       // (The keys' choice underlined lightly once the slide lies still on the screen.)
       const live = isLive();
@@ -560,8 +598,12 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       group.rotation.set(0, 0, 0);
       group.scale.setScalar(pose.scale);
       shiftU.value = 0;
-      pushU.value = st.drive ? st.push : pushed(st.push); turnU.value = (st.drive ? st.drive.turn : (1 - st.push) * 0.05) + skew;
-      acrossU.value = across;
+      if (st.hand) {
+        const h = handPushAt(st.hand.t, PUSH_TRAVEL, PUSH_TURN, MOTION.handS, st.hand.e);
+        pushU.value = 1 - h.x / PUSH_TRAVEL; turnU.value = h.turn + skew; down += h.y; lift = h.lift;
+      } else { pushU.value = st.drive ? st.push : pushed(st.push); turnU.value = (st.drive ? st.drive.turn : (1 - st.push) * PUSH_TURN) + skew; }
+      acrossU.value = across; downU.value = down + (st.drive?.down ?? 0);
+      liftU.value = lift + (st.drive?.lift ?? 0); liftSideU.value = liftSide;
       laidU.value = st.laid;
       // (The beam's motes placed for this frame: the camera's place in the rig's own frame, its lens.)
       group.updateMatrixWorld();

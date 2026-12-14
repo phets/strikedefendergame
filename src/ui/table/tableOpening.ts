@@ -17,6 +17,7 @@
 import { startProgress } from '../../game/startup';
 import { OPENED, openingAt, switchAt, TITLE_AT, wallSlideOf, type OpeningState } from './openingTimeline';
 import { mapsSlide } from '../board/boardLayout';
+import { newHandError } from '../board/handPush';
 import { caseShot, shotBetween, titleShot } from './tableShots';
 import { TABLE } from './tableScene';
 import { chapterNameOf, type TableParts } from './tableState';
@@ -48,6 +49,8 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
   let switching: { from: number; id: string; isLoading: boolean; doneAt: number | null } | null = null;
   /** The opening's slide on the wall's screen now (null: none put there yet, or the opening over). */
   let wallKind: 'logo' | 'title' | null = null;
+  /** The hand's errors pushing the opening's two slides on (src/ui/board/handPush.ts): fresh each page. */
+  const hands = { logo: newHandError(), year: newHandError() };
   /** The chapters as the wall's map menu lists them: open once the one before opens the next (the first always). */
   const linesNow = () => st.chapters.map((c, k) => ({ id: c.id, name: chapterNameOf(c), year: st.all[c.id]?.year ?? null, isOpen: k === 0 || !!st.all[st.chapters[k - 1]!.id]?.next?.isOpen, isHere: k === st.at }));
   /** The pictures' hold: the opening's time, the loading's share and whether it was done (null: none). */
@@ -62,7 +65,7 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     if (!room || st.view !== 'opening') return;
     if (switching) { stepSwitch(switching); return; }
     const t = held?.t ?? st.nowS, share = held?.share ?? startProgress(), done = held ? (held.done ? 0 : null) : doneAt;
-    const s: OpeningState = openingAt({ t, share, doneAt: done, skippedAt: held ? null : skippedAt });
+    const s: OpeningState = openingAt({ t, share, doneAt: done, skippedAt: held ? null : skippedAt, hands });
     // (On the still title frame: the battle's load begun.)
     if (s.isTitle && !isLoading && !held) { isLoading = true; load(); }
     showWall(s, t);
@@ -89,7 +92,7 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
       if (kind === 'logo') { wall.year(null); wall.show('logo', { picture: pictures.logo }); } else { wall.show('title', { picture: pictures.title }); wall.year(pictures.year); }
       wallKind = kind;
     }
-    wall.drive(wallKind === 'logo' ? { shown: s.wall, push: s.logo, turn: s.logoTurn } : { shown: s.wall, push: s.year, turn: s.yearTurn });
+    wall.drive(wallKind === 'logo' ? { shown: s.wall, push: s.logo, turn: s.logoTurn, down: s.logoDown, lift: s.logoLift } : { shown: s.wall, push: s.year, turn: s.yearTurn, down: s.yearDown, lift: s.yearLift });
     wall.fill(s.fill, s.trace);
   };
   /** The opening's slides taken off the wall's screen, its motion its own again. */
