@@ -37,6 +37,29 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-14): the HOG's upgrade sheet on the wall (UPGRADES on the table's ESC list)
+
+The owner, 2026-12-14 (his answer to "switch the HOG sheet on and draw the other 7?"): "HOG only first": the HOG's sheet
+tried in the game before the other units' drawings are made. Built by the art director (shots: the notes,
+art-direction/hog-sheet/).
+
+- **The way in:** the table's ESC list (on the map only) has UPGRADES after RESUME (`escListIds`'s `hasUpgrades`,
+  given where the table passes `upgrades`: tableFrames.ts, `createTableUpgrades`). It opens the HOG's sheet at once (one
+  unit has a sheet: no unit list yet). Escape goes back one sheet, as on every sheet under the list; Escape on the list
+  rolls the screen up. The briefing's column had no room for a third lettered word (START, BACK).
+- **The sheet** (`src/ui/board/upgradeLayout.ts`, pure; round 9's look, its readouts' boxes left out for the two sizes):
+  HOG lettered, what it does typed; the drawing of the node in view (assets/ui/upgrades, a new `drawing` item laid
+  multiplied, one of its pixels a slide texel; `upgradeArt.ts` decodes it, warmSteps waits for it), its labels typed
+  from upgrades.json; under it what the node changes, from the rules' own table (`effectsOf`: `withTrees` before and
+  after the node: RUNS, REARM, LANE, FIELDING, or KEEPS). Past a ruled line: FUNDS; the tree typed (each node a typed
+  word: the one in view underlined, owned ticked, else its price; a path not chosen CLOSED); BUY or REFIT lettered for
+  the node in view (struck through, no press, while the funds do not pay); BACK.
+- **Buying** (`src/ui/table/tableUpgrades.ts`): the table's `buyTree` (the progress saved), the case shown with the new
+  model, the hatched mission's battle laid ahead again. The battle reads the trees as before (missionTable.ts withTrees).
+- **Other units:** no sheet (`hasUpgradeSheet`); nothing of theirs shows.
+- **Shots:** `node tools/upgradeSheetShots.mjs <out> [WxH]` (the case room, a save with 1 490 funds; room.json: the
+  progress saved, Escape back).
+
 ## Current state (2026-12-13): the mission briefings on the wall (Geisa's four)
 
 The owner approved the briefing slide (round6/brief-final6.png, "Approve, build it"; the art director's spec, the lead's
@@ -125,10 +148,8 @@ art-direction/briefing-upgrades/round9/ (the approved look, notes.md) and build-
   ghosts take the near chevrons' slanted shape at the last dark one's height. Erase label boxes before drawing ghosts,
   or the erase cuts them. The Write tool's hook keeps a session in its own worktree: this branch was checked out in the
   session's worktree, not a new one.
-- **Not done:** main has **no upgrade sheet on the wall** (the tree went with the chapter table; "Upgrades are off",
-  2026-12-11), so the drawings are built and committed but nothing in the game shows them yet; the shots lay them on
-  the art director's mock-up sheet. The HOG passed the art director's check; the other units (LIGHT, HEAVY, VIPER, PIG,
-  BUFF, WEASEL, COBRA) wait for the owner's call on bringing back a wall upgrade sheet (landed as assets and tool only).
+- **Not done:** the HOG's sheet is on the wall since 2026-12-14 (above); the other units (LIGHT, HEAVY, VIPER, PIG,
+  BUFF, WEASEL, COBRA) wait for the owner's call after he has tried it.
 
 ## Current state (2026-12-13): the result sheet painted at the battle's end; smoke:owner's early gate measures
 

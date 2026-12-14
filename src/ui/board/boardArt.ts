@@ -16,6 +16,7 @@ import { feltOn } from '../table/feltStroke';
 import { canvasOf, seeded } from '../table/slideArt';
 import { A4, ASPECT, FIGURE, HANDS, lettersAt, mmV, PEN_TIP, scaleU, SLIDE_H, UNDER_MM, type Box, type Hand, type Ink, type Item, type Slide } from './boardLayout';
 import { briefJobPhase, briefMapCanvas, briefMapJob, type MapKit } from './briefArt';
+import { drawingImage, isDrawingComing } from './upgradeArt';
 
 /** The slide's texels across (SLIDE_H high). */
 const SLIDE_W = Math.round(SLIDE_H * ASPECT);
@@ -411,6 +412,11 @@ function drawItem(g: CanvasRenderingContext2D | null, it: Item, boxes: Map<strin
     // (The briefing's map, painted ahead in its steps (warmSteps); laid with one draw.)
     const c = briefMapCanvas(it.key, mapKit);
     if (g && c) g.drawImage(c, Math.round(it.u0 * W), Math.round(it.v0 * H));
+  } else if (it.kind === 'drawing') {
+    // (An upgrade's drawing, its toner's darkness in alpha: drawn in the multiply the slide is laid with, it darkens the
+    // film by its toner where it has some, and leaves it clear elsewhere.)
+    const img = drawingImage(it.key);
+    if (g && img) g.drawImage(img, Math.round(it.u0 * W), Math.round(it.v0 * H), Math.round((it.u1 - it.u0) * W), Math.round((it.v1 - it.v0) * H));
   } else if (it.kind === 'fez') {
     // (Its box: the fez with its tassel flaring past its right side, the button over it; its foot's middle 0.7 of its
     // height across and 1.1 down.)
@@ -456,6 +462,8 @@ export function warmSteps(slides: readonly Slide[]): (() => void | boolean)[] {
   return slides.flatMap(s => s.items.flatMap(it => {
     // (A briefing's map: its one job, a slice a call, called again while it has more: true.)
     if (it.kind === 'map') { const job = briefMapJob(it.key, MAP_KIT); return job ? [() => { const at = performance.now(), more = job(); performance.measure('board-warm', { start: at, detail: `brief ${it.key} ${briefJobPhase()}` }); return more; }] : []; }
+    // (An upgrade's drawing: decoded off the frame by the browser; the step only asks again while it is on its way.)
+    if (it.kind === 'drawing') return isDrawingComing(it.key) ? [() => isDrawingComing(it.key)] : [];
     const len = it.kind === 'rule' ? Math.hypot((it.u1 - it.u0) * SLIDE_W, (it.v1 - it.v0) * SLIDE_H) : it.kind === 'scale' ? (it.u1 - it.u0) * SLIDE_W : 0;
     const pieces = len ? ruledSteps(len, PEN_TIP, 'black', it.kind === 'rule' ? 3 : 11).map((p, k) => timed(`${it.kind} piece ${k}`, p)) : [];
     return [...pieces, timed(`${it.kind} ${'text' in it ? it.text : 'id' in it ? it.id : ''}`, () => drawItem(null, it, scratch))];
