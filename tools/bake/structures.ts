@@ -7,6 +7,10 @@
  * buildings, so the picture draws its stage on the right outline. Written as the area's structures.json, by patch; the
  * rules turn a mission's patch into its battle's buildings (src/rules/buildings.ts). Its indices are the area's
  * buildings' and houses.json's, so the three are rebaked together (tests/structuresIndex.test.ts holds them to it).
+ * A building beyond the patch is one of them too where a mission played on the patch names it in a source's box (its
+ * `front.sources[].box`, src/rules/frontSources.ts: BORDER's farm, area B, on the far ground east of the table; the
+ * owner, 2026-12-14: "the enemies should be rolling out of buildings in areas A and B"): it can be bombed and
+ * flattened like the patch's, and the picture draws it with the patch's houses (src/render/look/world/villagePart.ts).
  * Landmarks are buildings like any (the owner, 2026-12-01: destructible): a church's or the Brocken station's outline
  * is here, its own model drawn over it. Run by the baker in Node:
  *
@@ -53,13 +57,40 @@ function notBuilt(area: string, id: string): Set<number> {
   return new Set(tables.find(t => t.id === id)?.notBuilt ?? []);
 }
 
+/** A mission file's patch and its sources' boxes (src/missions/<chapter>/<mission>.json). */
+interface MissionFile { patch?: string; front?: { sources?: { box?: [number, number, number, number] }[] } }
+
+/** The source boxes (x0, y0, x1, y1, m) of every mission played on `area`'s patch `patch` (its own `patch`, else its
+ * chapter's), from the mission files under src/missions. */
+function sourceBoxes(area: string, patch: string): [number, number, number, number][] {
+  const out: [number, number, number, number][] = [];
+  for (const dir of readdirSync('src/missions', { withFileTypes: true }).filter(d => d.isDirectory())) {
+    const at = `src/missions/${dir.name}`;
+    if (!existsSync(`${at}/chapter.json`)) continue;
+    const c = JSON.parse(readFileSync(`${at}/chapter.json`, 'utf8')) as { area?: string; patch?: string };
+    if (c.area !== area) continue;
+    for (const f of readdirSync(at).filter(n => n.endsWith('.json') && n !== 'chapter.json')) {
+      const m = JSON.parse(readFileSync(`${at}/${f}`, 'utf8')) as MissionFile;
+      if ((m.patch ?? c.patch) !== patch) continue;
+      for (const z of m.front?.sources ?? []) if (z.box) out.push(z.box);
+    }
+  }
+  return out;
+}
+
+/** Whether (x, y) lies in source box `z` (x0, y0, x1, y1, m; its corners either way round), as zoneOf reads it. */
+const isInSource = (z: readonly [number, number, number, number], x: number, y: number): boolean =>
+  x >= Math.min(z[0], z[2]) && x <= Math.max(z[0], z[2]) && y >= Math.min(z[1], z[3]) && y <= Math.max(z[1], z[3]);
+
 for (const area of process.argv.slice(2)) {
   const json = JSON.parse(readFileSync(`areas/${area}/buildings.json`, 'utf8')) as { offsets: number[]; base: number[]; top: number[] };
   const raw = readFileSync(`areas/${area}/buildings.bin`), bin = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
   const all = structuresOf(bin, json.offsets, json.base, json.top), patches: Record<string, Structure[]> = {};
   for (const d of readdirSync(`areas/${area}`).filter(n => n.startsWith('patch-')).sort()) {
     const b = patchBox((JSON.parse(readFileSync(`areas/${area}/${d}/patch.json`, 'utf8')) as { box: BoxFile }).box);
-    patches[d] = all.filter(([x, y, , , k]) => isInBox(b, x, y) && !notBuilt(area, d).has(k));
+    const gone = notBuilt(area, d), boxes = sourceBoxes(area, d);
+    // (The patch's own buildings, then those beyond it in a source's box, in the area's order.)
+    patches[d] = all.filter(([x, y, , , k]) => !gone.has(k) && (isInBox(b, x, y) || boxes.some(z => isInSource(z, x, y))));
   }
   writeFileSync(`areas/${area}/structures.json`, `${JSON.stringify({ version: STRUCTURES_VERSION, storey: STOREY_M, patches })}\n`);
   console.log(`structures: ${area}, ${Object.entries(patches).map(([p, l]) => `${p} ${l.length}`).join(', ')}`);

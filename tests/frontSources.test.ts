@@ -1,6 +1,8 @@
 /**
  * The video game's tests: BORDER's rules (src/rules/frontSources.ts, the owner's mission 1 answers of 2026-12-12). A
- * zone's columns roll out of its big buildings until every one is destroyed; the front is won by breaking the push
+ * zone's columns roll out of its big buildings until every one is destroyed (A the works' halls on the table, B the
+ * farm's on the far ground east of it, the owner of 2026-12-14: "the enemies should be rolling out of buildings in
+ * areas A and B"); the front is won by breaking the push
  * (every push column sent or cut, none left on a road, the line standing); the enemy's line across the border loses
  * it; our platoons join the thinnest stretch; the flatten star counts the zones flattened.
  *
@@ -20,11 +22,12 @@ import { isFrontWon } from '../src/rules/front';
 import { isBorderCrossed } from '../src/rules/frontObjective';
 import { apartOf } from '../src/rules/frontFrame';
 import { thinnest } from '../src/rules/frontArrive';
-import { flattenedOf, isFlattened, isPush, isPushSpent, lastPushOf, sourceOfWave, zoneOf } from '../src/rules/frontSources';
+import { flattenedOf, isFlattened, isPush, isPushSpent, lastPushOf, sourceOfWave, zoneOf, type SourcePlan } from '../src/rules/frontSources';
+import { placeAlong } from '../src/rules/road';
 import { loadMission } from '../src/rules/dataFiles';
 import { makeArea, type AreaFile, type River, type Road } from '../src/area/area';
 import { MISSIONS } from '../src/missions';
-import type { StructureRow } from '../src/rules/buildings';
+import { hurtBuildings, isStanding, type StructureRow } from '../src/rules/buildings';
 
 const B = balance as unknown as Balance, DIR = 'areas/pointalpha-1985';
 const roads = (JSON.parse(readFileSync(`${DIR}/network.json`, 'utf8')) as { roads: Road[] }).roads;
@@ -45,28 +48,66 @@ function flatten(s: Battle, id: string): void {
 const wavesFrom = (s: Battle, id: string, n: number): number[] => Array.from({ length: n }, (_, k) => k).filter(k => sourceOfWave(s.cfg.waves!, k) === id);
 
 describe('BORDER’s sources', () => {
-  it('finds A’s big halls, the sheds left out; B, off the table, has none and is never flattened', () => {
+  it('finds each zone’s big halls, the sheds and silos left out: A’s on the table, B’s on the farm beyond its east edge', () => {
     const { battle: s, balance: b } = start();
-    const [a, off] = b.front!.sources!;
-    const zone = zoneOf(b, a!);
-    expect(zone.length).toBeGreaterThanOrEqual(6);
-    for (const st of zone) expect(st.reach).toBeGreaterThanOrEqual(a!.reach!);
-    expect(off!.box).toBeUndefined();
-    expect(zoneOf(b, off!)).toEqual([]);
-    expect(isFlattened(s, off!)).toBe(false);
+    const [a, farm] = b.front!.sources!;
+    for (const z of [a!, farm!]) {
+      const zone = zoneOf(b, z);
+      expect(zone.length, z.id).toBeGreaterThanOrEqual(6);
+      for (const st of zone) expect(st.reach).toBeGreaterThanOrEqual(z.reach!);
+      expect(isFlattened(s, z)).toBe(false);
+    }
+    // (The farm's halls lie past the patch's east edge, x 1900: buildings of the battle all the same, which a strike
+    // can destroy, tools/bake/structures.ts.)
+    for (const st of zoneOf(b, farm!)) expect(st.x).toBeGreaterThan(1900);
+    expect(zoneOf(b, farm!).map(st => st.index)).toContain(33472);
   });
 
-  it('sends a zone’s columns until its big buildings are all destroyed, then none; the farm off the table goes on', () => {
+  it('takes a strike’s damage on the farm’s halls like any building of the table', () => {
+    const { battle: s } = start();
+    const hall = s.cfg.structures!.find(st => st.index === 33472)!;
+    let down: number[] = [];
+    for (let k = 0; k < 200 && !down.length; k++) down = hurtBuildings(s.cfg.structures, s.wrecks, s.fallen, k, { x: hall.x, y: hall.y }, 20, 50, 1);
+    expect(down).toContain(33472);
+    expect(isStanding(s.cfg.structures, s.wrecks, 33472)).toBe(false);
+  });
+
+  it('sends a zone’s columns until its big buildings are all destroyed, then none; the other zone goes on', () => {
+    for (const [cut, goes] of [['A', 'B'], ['B', 'A']]) {
+      const { battle: s, balance: b } = start();
+      flatten(s, cut!);
+      expect(isFlattened(s, b.front!.sources!.find(z => z.id === cut)!)).toBe(true);
+      expect(flattenedOf(s)).toBe(1);
+      while (s.sent < 20) stepBattle(s, b);
+      const gone = wavesFrom(s, cut!, s.sent), went = wavesFrom(s, goes!, s.sent);
+      expect(gone.length).toBeGreaterThan(0);
+      expect(went.length).toBeGreaterThan(0);
+      for (const n of gone) expect(s.vehicles.some(v => v.wave === n)).toBe(false);
+      for (const n of went) expect(s.vehicles.some(v => v.wave === n)).toBe(true);
+    }
+  });
+
+  it('starts each zone’s columns inside its zone, among its buildings: B’s in the farm’s yard, not on the open ground', () => {
     const { battle: s, balance: b } = start();
-    flatten(s, 'A');
-    expect(isFlattened(s, b.front!.sources![0]!)).toBe(true);
-    expect(flattenedOf(s)).toBe(1);
-    while (s.sent < 20) stepBattle(s, b);
-    const a = wavesFrom(s, 'A', s.sent), bb = wavesFrom(s, 'B', s.sent);
-    expect(a.length).toBeGreaterThan(0);
-    expect(bb.length).toBeGreaterThan(0);
-    for (const n of a) expect(s.vehicles.some(v => v.wave === n)).toBe(false);
-    for (const n of bb) expect(s.vehicles.some(v => v.wave === n)).toBe(true);
+    const inBox = (z: SourcePlan, x: number, y: number) => { const [x0, y0, x1, y1] = z.box!; return x >= Math.min(x0, x1) && x <= Math.max(x0, x1) && y >= Math.min(y0, y1) && y <= Math.max(y0, y1); };
+    const seen = new Set<string>(), from: Record<string, number> = {};
+    while (s.sent < 16) {
+      stepBattle(s, b);
+      for (const v of s.vehicles) {
+        if (v.wave < 0 || seen.has(v.id)) continue;
+        seen.add(v.id);
+        const id = sourceOfWave(b.waves!, v.wave), z = b.front!.sources!.find(q => q.id === id);
+        if (!z) continue;
+        // (Where its route starts: the vehicles of a column queue behind it, its lead at the start.)
+        const p = placeAlong(s.routes[v.route]!, 0);
+        expect(inBox(z, p.x, p.y), `${v.id} from ${id} at ${p.x}, ${p.y}`).toBe(true);
+        // (Within a hall's length of one of its big buildings.)
+        expect(Math.min(...zoneOf(b, z).map(st => Math.hypot(st.x - p.x, st.y - p.y)))).toBeLessThan(80);
+        from[id!] = (from[id!] ?? 0) + 1;
+      }
+    }
+    expect(from.A).toBeGreaterThan(0);
+    expect(from.B).toBeGreaterThan(0);
   });
 
   it('is won once the push is spent and the line has stood its while, not before', () => {
