@@ -30,7 +30,8 @@ import type { AssetView } from '../../game/hudModel';
 import { deskModel } from '../table/deskModel';
 import { isHudAway } from '../feedback';
 import type { StarView } from '../../game/starView';
-import { drawPicture, isGunOf, modelOf, SHELF, SHELF_W, shelfScene, standX } from './shelfScene';
+import { drawPicture, isGunOf, lightShelfBy, modelOf, SHELF, SHELF_W, shelfScene, standX } from './shelfScene';
+import { isProjectorLit } from '../projectorLight';
 import { BED, layInCutOut } from './foamBed';
 import { CUT } from './cutOut';
 import { LABEL_PRINTS } from './dymo';
@@ -381,6 +382,8 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
       if (camera && (innerWidth !== placedW || innerHeight !== placedH || away !== was)) { placedW = innerWidth; placedH = innerHeight; place(); const drop = away * away * (rect.h + SHELF_PLACE.bottom + 4); placeCard(drop);
         // (The edge chips stand on the shelf, never on its labels: edgeChip.ts.)
         setFloor('shelf', { left: rect.left, top: rect.top + drop, right: rect.left + rect.w, bottom: innerHeight }); }
+      // (Lit as the battle is: the OPTIONS' LIGHTING, switched live.)
+      if (lightShelfBy(model.scene, isProjectorLit())) isStale = true;
       if (shelfDrawOf({ isStale, isMoving, isHeld: isShelfDrawnAlways(), key, shown }) === 'full') { shown = key; isStale = false; drawShelf(model); }
       if (camera) store.update(purse.shop, assets.length < open, { ...rect, drop: away * away * (rect.h + SHELF_PLACE.bottom + 4), put });
     },

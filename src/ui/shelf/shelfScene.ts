@@ -71,14 +71,36 @@ export function drawPicture(r: THREE.WebGPURenderer, picture: THREE.RenderTarget
   r.setRenderTarget(was); r.setClearColor(clear, alpha); r.shadowMap.enabled = shadows; r.toneMapping = tone;
 }
 
+/** The room's light on the shelf: its reflection's and its sky's strengths, its lamp's colour; under the map room's
+ * projector alone (src/ui/projectorLight.ts) the reflection and the sky kept at `dark` of them (the room is dark), the
+ * lamp the projector's warm white. */
+const ROOM_LIGHT = { env: 0.45, sky: 0.6, lamp: 0xffe6c0, dark: 0.6, projector: 0xfff6ea } as const;
+
+/** Which shelves' scenes are lit by the projector alone now. */
+const projectorLit = new WeakSet<THREE.Scene>();
+
+/** The shelf's scene `scene` lit as the battle is: by the projector alone (`projector`) or as the room by day; whether
+ * that changed anything (its picture then wants drawing again). */
+export function lightShelfBy(scene: THREE.Scene, projector: boolean): boolean {
+  if (projectorLit.has(scene) === projector) return false;
+  if (projector) projectorLit.add(scene); else projectorLit.delete(scene);
+  const share = projector ? ROOM_LIGHT.dark : 1;
+  scene.environmentIntensity = ROOM_LIGHT.env * share;
+  scene.traverse(o => {
+    if ((o as THREE.HemisphereLight).isHemisphereLight) (o as THREE.HemisphereLight).intensity = ROOM_LIGHT.sky * share;
+    else if ((o as THREE.SpotLight).isSpotLight) (o as THREE.SpotLight).color.set(projector ? ROOM_LIGHT.projector : ROOM_LIGHT.lamp);
+  });
+  return true;
+}
+
 /** Scene `scene` lit as the room is: environment `env`, a sky, and the room's lamp, warm, from above and the left,
  * soft shadows of the models on the felt. */
 export function lightRoom(scene: THREE.Scene, env: THREE.Texture): void {
   scene.environment = env;
-  scene.environmentIntensity = 0.45;
-  const sky = new THREE.HemisphereLight(0xfff0dc, 0x2a2620, 0.6);
+  scene.environmentIntensity = ROOM_LIGHT.env;
+  const sky = new THREE.HemisphereLight(0xfff0dc, 0x2a2620, ROOM_LIGHT.sky);
   scene.add(sky);
-  const lamp = new THREE.SpotLight(0xffe6c0, 9, 0, 0.8, 0.6, 1.2);
+  const lamp = new THREE.SpotLight(ROOM_LIGHT.lamp, 9, 0, 0.8, 0.6, 1.2);
   lamp.position.set(-1.4, 2.2, 1.6); lamp.target.position.set(0.2, 0, -0.05);
   lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.radius = 6; lamp.shadow.bias = -0.0003; lamp.shadow.camera.near = 0.5; lamp.shadow.camera.far = 6;
   scene.add(lamp, lamp.target);
