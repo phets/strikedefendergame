@@ -45,7 +45,7 @@ const SPURT = { life: 6.5, from: 3, to: 13, px: 24, density: 0.9, scatter: 4 } a
  * and pale (linear); its size's spread; its bearing's jitter (rad) and its landing's (s); how high its dust kicks, m,
  * and how fast that slows; how far it drifts with the wind (a share of the wind's speed); the dark kick at the moment
  * of impact, its life, s, and size over the spurt's. */
-const DUST_LOOK = { dark: [0.32, 0.28, 0.21], pale: [0.64, 0.58, 0.46], spread: [0.5, 1.6], bearing: 0.025, timing: 0.2, kick: 14, slow: 1.1, drift: 1.2, kickLife: 1.6, kickSize: 0.7 } as const;
+const DUST_LOOK = { dark: [0.32, 0.28, 0.21], pale: [0.64, 0.58, 0.46], spread: [0.8, 1.6], bearing: 0.025, timing: 0.2, kick: 14, slow: 1.1, drift: 1.2, kickLife: 1.6, kickSize: 0.7 } as const;
 /** The spurts in clumps, not evenly along the edge (the owner, 2026-12-14, "Yes, vary them"): the rounds `group` by
  * `group`, each pulled toward its group's middle along the sweep by a share between `pull`'s two; and each its own life,
  * a share of SPURT.life between `life`'s two (a share of 1 on the average: as many on the edge as before).
@@ -53,8 +53,10 @@ const DUST_LOOK = { dark: [0.32, 0.28, 0.21], pale: [0.64, 0.58, 0.46], spread: 
  * even ring, against the rule that a limit shows in the world): the gap between two neighbouring groups is at most
  * 1 + (group − 1) × pull's top round spacings (2.4; it was 3.8 at a pull of 0.7), so no long stretch of the edge goes bare;
  * and each spurt's density at least `least` of SPURT.density (the even ring's rounds were 0.7 to 1; the thinnest
- * shapes read paler than a round of the same density did). */
-const CLUMP = { group: 5, pull: [0.1, 0.35], life: [0.85, 1.15], least: 0.85 } as const;
+ * shapes read paler than a round of the same density did); each spurt `size` × the round's, and DUST_LOOK.spread's
+ * least 0.8 (was 0.5): the atlas's shapes cover about two thirds of their square where the round
+ * filled it, so the neighbours overlap as the round's did. */
+const CLUMP = { group: 5, pull: [0.1, 0.35], life: [0.85, 1.15], least: 0.85, size: 1.15 } as const;
 /** The flak's own spread, each puff's: its size, density and life, shares between each pair's two; its shade, ± a share. */
 const FLAK_LOOK = { size: [0.7, 1.35], density: [0.8, 1.15], life: [0.85, 1.15], shade: 0.18 } as const;
 /** The kick's colour (linear): the earth thrown up, dark and wet. */
@@ -173,7 +175,7 @@ export function createAaReach(heightAt: HeightFn) {
       const life = SPURT.life * between(CLUMP.life, hash(g.id, k, 14));
       if (after >= life) continue;
       const gx = end.x + Math.sin(az) * off, gy = end.y + Math.cos(az) * off, ground = heightAt(gx, gy), f = after / life;
-      const spread = DUST_LOOK.spread[0] + (DUST_LOOK.spread[1] - DUST_LOOK.spread[0]) * hash(g.id, k, 10);
+      const spread = CLUMP.size * (DUST_LOOK.spread[0] + (DUST_LOOK.spread[1] - DUST_LOOK.spread[0]) * hash(g.id, k, 10));
       const size = Math.max(SPURT.from + (SPURT.to - SPURT.from) * Math.sqrt(f), SPURT.px * metresPerPx) * spread;
       const rise = (DUST_LOOK.kick / DUST_LOOK.slow) * (1 - Math.exp(-DUST_LOOK.slow * after)), drift = after * DUST_LOOK.drift;
       tmp2.x = gx + WIND[0] * drift; tmp2.y = gy + WIND[1] * drift; tmp2.z = ground + size * 0.3 + rise;
