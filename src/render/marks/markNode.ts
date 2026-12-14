@@ -21,7 +21,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, acos, atan, smoothstep, clamp, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, pow, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
+import { Fn, If, Loop, acos, atan, smoothstep, clamp, cross, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, pow, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
 import { CELL, RADIUS } from './faces';
 import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX } from './markLayout';
 import { FELT } from './feltGrain';
@@ -41,6 +41,10 @@ const GROUND_OVER = 3;
  * DECK_M, and any roof (woodsCover.ts roofsCover), take their own plane; anything taller off a building (a lone crown,
  * a hedgerow) leaves the ink on the land. */
 const CROWN_M = 14, DECK_M = 6;
+/** How much a surface must face up (its normal's upward share) to be a plane of its own off a building: a deck, a
+ * vehicle's top; a leaf card's or a crown's side's points are no plane (the art director, 2026-12-14: no ink on single
+ * leaf cards at other heights). */
+const FLAT_FACING = 0.8;
 /** How far round the pixel its four more depth samples vote, CSS px (besides the depth's own texel). */
 const VOTE_PX = 1.5;
 /** The secant steps the ground's point under a pixel takes after its first step down its ray (marksOver). */
@@ -113,21 +117,34 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       //   director, 2026-12-14: chevrons torn into clumps at a wood's edge);
       // - else what the pixel and four round it (a texel of a depth drawn below the canvas's size, and VOTE_PX more)
       //   see: more than GROUND_OVER m (and two texels of the depth's error) over the land, on a building (woodsCover.ts
-      //   roofsCover: a roof of any height, the owner's "treetops and roofs") or under DECK_M (a deck, a vehicle), its
-      //   own plane (the highest of them, eased in by how many); higher off any building, a lone crown or a hedgerow:
-      //   the land under it, the marks faint there as before (`fade`).
+      //   roofsCover: a roof of any height, the owner's "treetops and roofs") or flat and under DECK_M (a deck, a
+      //   vehicle's top), its own plane (the highest of them, eased in by how many), the ink as strong as the light
+      //   falling there (none on a wall); else a lone crown or a hedgerow: the land under it, the marks faint there as
+      //   before (`fade`).
       const w0 = u.inverse.mul(vec4(ndc, seenDepth, 1)), seen = w0.xyz.div(w0.w).toVar();
       const reach = vec2(0.5, 0.5).div(u.view.mul(depthScale)).div(u.cssToBuffer).add(vec2(VOTE_PX, VOTE_PX).div(u.view));
       const lowShare = float(0).toVar(), tallShare = float(0).toVar(), lid = float(0).toVar();
-      for (const [sx, sy] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      // (The surface's facing from the four corner samples: a roof's slope or a deck faces up; a wall, a leaf card or a
+      // crown's side does not. The light falls straight down: a wall takes none of the ink, a leaf card is no plane.)
+      const pointAt = (sx: number, sy: number) => {
         const uv = screenUV.add(reach.mul(vec2(sx, sy))), di = depth.sample(uv).x;
-        const wi = u.inverse.mul(vec4(uv.x.mul(2).sub(1), float(1).sub(uv.y.mul(2)), di, 1)), pi = wi.xyz.div(wi.w);
+        const wi = u.inverse.mul(vec4(uv.x.mul(2).sub(1), float(1).sub(uv.y.mul(2)), di, 1));
+        return { di, pi: wi.xyz.div(wi.w).toVar() };
+      };
+      const samples = ([[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([sx, sy]) => pointAt(sx, sy));
+      const facing = abs(normalize(cross(samples[4]!.pi.sub(samples[1]!.pi), samples[2]!.pi.sub(samples[3]!.pi))).y).toVar();
+      const isFlat = facing.greaterThan(FLAT_FACING);
+      for (const { di, pi } of samples) {
         const overI = pi.y.sub(heightAt(pi.x, pi.z.negate())), texelI = length(pi.sub(u.eye)).mul(u.perPx).div(depthScale);
-        const isTopI = di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER))), isTallI = isTopI.and(overI.greaterThan(DECK_M)).and(roofAt(pi.x, pi.z.negate()).lessThan(0.25));
+        const isTopI = di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER)));
+        const isPlaneI = isTopI.and(roofAt(pi.x, pi.z.negate()).greaterThan(0.25).or(overI.lessThanEqual(DECK_M).and(isFlat))), isTallI = isTopI.and(isPlaneI.not());
         tallShare.addAssign(select(isTallI, float(0.2), float(0)));
-        lowShare.addAssign(select(isTopI.and(isTallI.not()), float(0.2), float(0))); lid.assign(select(isTopI.and(isTallI.not()), max(lid, overI), lid));
+        lowShare.addAssign(select(isPlaneI, float(0.2), float(0))); lid.assign(select(isPlaneI, max(lid, overI), lid));
       }
-      lid.mulAssign(smoothstep(0.1, 0.7, lowShare));
+      const onPlaneShare = smoothstep(0.1, 0.7, lowShare).toVar();
+      lid.mulAssign(onPlaneShare);
+      // (On a building's or a deck's own plane the ink as strong as the light falling on it: none on a wall.)
+      const lit = mix(float(1), smoothstep(0.25, 0.55, facing), onPlaneShare).toVar();
       // Where the pixel's ray meets a lid `high` over the land: a step down the ray to it, then secant steps (each from
       // the last two points' misses): the land's heights, smooth where the depth far off is coarse. (Two plain steps
       // left the point metres off over a slope, 2026-12-12; the secant settles it to centimetres.)
@@ -146,6 +163,8 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const isWood = woodsAt(onLid.x, onLid.z.negate()).greaterThan(0.5);
       const p = select(isWood, onLid, onLand).toVar();
       const fade = select(isWood, float(1), float(1).sub(smoothstep(0.3, 0.7, tallShare)));
+      const light = select(isWood, float(1), lit);
+      const unmarked = vec3(colour).toVar();
       const over = seen.y.sub(heightAt(seen.x, seen.z.negate()));
       // (The ground a CSS px to the right and a px down moves the point by: at a grazing view a stroke across the view is
       // squashed, so its width is measured across it on the screen, not by one size of a px.)
@@ -172,6 +191,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
         const roof = { at: vec2(seen.x, seen.z.negate()), over, mpp: length(seen.sub(u.eye)).mul(u.perPx) };
         drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, colour, fade, haze, u, { shapes, list, anchors, depth, atlas, roof, lamp, land });
       });
+      colour.assign(mix(unmarked, colour, light));
     });
     // (The projector's light kept within the screen's range: a screen plate laid over it hides it as it hides ink.)
     colour.assign(clamp(colour, 0, 1));

@@ -5,7 +5,7 @@
  * at x4 and paused, the play camera's heading:
  *
  * - `geisa-south`: each stretch of our line from 450 m (`line-s<k>`), the woods' spot (tools/aimShots.mjs WOODS) with
- *   the LIGHT's aim hovered over the wood south-east of it from 650 and 260 m (`aim-woods-<cam>`) and the HOG's strafe drawn
+ *   the LIGHT's aim hovered over the closed wood beside it (IN_WOOD_PX) from 650 and 260 m (`aim-woods-<cam>`) and the HOG's strafe drawn
  *   from the field into the wood (`hog-woods`), across the south bridge's deck from 160 m (`deck-hog`) and across the
  *   roofs of the twelve houses nearest our line's second stretch from 300 m (`roofs-hog`) and across the biggest
  *   building of the 300 nearest it (a church or a big barn) from 220 m (`tall-roof-hog`);
@@ -33,8 +33,9 @@ if (!out || !['geisa-hold', 'geisa-south', 'geisa-nw', 'geisa-town'].includes(mi
 const VW = 1600, VH = 900;
 /** The woods' spot on geisa-south (tools/aimShots.mjs WOODS's camera point). */
 const WOODS = { x: 96.97, y: -3448.53 };
-/** A point inside the wood east of it (the LIGHT's aim laid on the crowns). */
-const IN_WOOD = { x: WOODS.x + 150, y: WOODS.y - 120 };
+/** A screen point (px at VW x VH) inside the closed wood, seen from 450 m over WOODS at the play camera's heading
+ * (the LIGHT's aim laid on its canopy). */
+const IN_WOOD_PX = { x: 1150, y: 650 };
 /** The south bridge over the Ulster (tools/riverShots.mjs `south`), in BORDER's front. */
 const SOUTH_BRIDGE = { x: 614, y: -5392 };
 /** The heading the south bridge is seen from (tools/riverShots.mjs's), rad from north. */
@@ -70,6 +71,18 @@ try {
     await page.evaluate(([x, y, d, e, a, c]) => window.__strike.lookFrom({ at: { x, y }, az: a ?? c.az, el: e ?? c.el, dist: d }), [at.x, at.y, dist, el ?? null, az ?? null, playCam]);
     await wait(1500);
   };
+  /** The ground under screen point `at` (px): Newton steps on screenOf from the camera's middle. */
+  const groundUnder = at => page.evaluate(([sx, sy]) => {
+    let { x, y } = window.__strike.cameraNow().at;
+    for (let k = 0; k < 30; k++) {
+      const s = window.__strike.screenOf(x, y), sx1 = window.__strike.screenOf(x + 1, y), sy1 = window.__strike.screenOf(x, y + 1);
+      if (!s || !sx1 || !sy1) break;
+      const a = sx1.x - s.x, b = sy1.x - s.x, c = sx1.y - s.y, d = sy1.y - s.y, det = a * d - b * c, ex = sx - s.x, ey = sy - s.y;
+      if (Math.hypot(ex, ey) < 0.05 || Math.abs(det) < 1e-9) break;
+      x += (d * ex - b * ey) / det; y += (a * ey - c * ex) / det;
+    }
+    return { x, y };
+  }, [at.x, at.y]);
   const screenOf = at => page.evaluate(([x, y]) => window.__strike.screenOf(x, y), [at.x, at.y]);
   const shot = async name => { await page.screenshot({ path: join(out, `${mission}-${name}.png`) }); console.log(`inkCanopyShots: ${mission}-${name}`); };
   /** The HOG's strafe drawn across `at`, west to east, shot while held, then dropped. */
@@ -85,6 +98,8 @@ try {
   const stretches = (await page.evaluate(() => window.__strike.front()))?.stretches ?? [];
   if (mission === 'geisa-south') {
     for (const [k, s] of stretches.entries()) { await look(s.mid, 450); await shot(`line-s${k}`); }
+    await look(WOODS, 450);
+    const IN_WOOD = await groundUnder(IN_WOOD_PX);
     for (const [cam, dist] of [['mid', 650], ['close', 260]]) {
       await look(IN_WOOD, dist);
       const at = await screenOf(IN_WOOD);
