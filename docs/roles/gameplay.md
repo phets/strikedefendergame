@@ -221,6 +221,14 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - **BORDER holds closer** (the owner, 2026-12-12: "the blue/red frontline lies more or less on the border"):
     `frontRules.border` (40 m) is how far on our side of the border a line holding it stands, so where our zones
     meet red's lies on the fence (within about 10 m at the start); geisa-hold's `ours.at` is that hold line.
+  - **BORDER's B is the farm** (the owner, 2026-12-14: "the enemies should be rolling out of buildings in areas A
+    and B"): the walled farm with its long halls and two silos at the east road's end, on the far ground east of the
+    table. Its 27 buildings join the battle (tools/bake/structures.ts adds a building beyond the patch that a mission on
+    it names in a source's box); B's zone is its 11 halls of reach 29 m or more, flattened like A's. Its columns start
+    in the farm's yard and drive out to the east road by the mission's `ways` (the map leaves the yard's tracks
+    unjoined to the road; joining them in network.json would have changed front-flank's, front-3's and profile-1's
+    routes), about 240 m further than from the old edge entry. The picture draws those buildings with the patch's
+    houses (src/render/look/world/villagePart.ts). Test: `tests/frontSources.test.ts`; proof: `tools/sourceShots.mjs`.
   - **BORDER along the whole border** (the owner's drawing, 2026-12-12): twelve stretches of 253 m from the table's
     north edge to its south edge. A strip can bend (`front.bend`, `frontFrame.ts bendAt`): one figure a stretch bound,
     how far along the axis our edge and every line across stand there; depths count from that bent edge, so

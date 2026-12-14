@@ -310,6 +310,10 @@ This game is WebGPU (HOUSE-RULES 0).
   - **Not done:**
     - the lake's own surface stays at its old level (the band shows the fall);
     - houses are hit by the rules (they fall as staged collapses), with no water marks of their own.
+- **Buildings beyond the patch that join the battle** (BORDER's farm, area B, 2026-12-14): structures.json's rows
+  outside the patch's box are drawn with the patch's houses, not the far villages (villagePart.ts `joinedBeyond`,
+  village.ts `footprintsOf`, footprintsAround's `skip`), on `farHeight` (the patch's own heights on the patch), so their
+  stages and collapses play as any house's; the marks' roofs are set over the patch's box grown to take them in.
 
 - **C3's measures made to agree** (`look/c3-measure-hold`, 2026-12-07, the lead's report from the laptop: two of its
   three `cpuCut.mjs` runs read the shelf at 0, and `cpuCut` paced preset 5 at 10–11 ms against `presetProfile`'s 16).

@@ -103,6 +103,11 @@ export interface Mission {
   /** Its entries from the sea, by name: the beach each lands at (m, the area's frame; src/rules/water.ts). Only
    * amphibious types come in at them. */
   landings?: Record<string, [number, number]>;
+  /** Its entries' ways out of their yards, by name: the points a column drives through, off the roads, from the first
+   * (in the yard of the source's buildings its entry stands on, src/rules/frontSources.ts) until it is on the road its
+   * route takes from the last (m, the area's frame; BORDER's farm, area B, whose yard's tracks the map leaves unjoined
+   * to the road beside it). */
+  ways?: Record<string, [number, number][]>;
   /** Its destructible bridges (src/rules/bridges.ts): each one's span, hit points and the point
    * on the next crossing its detours go by. */
   bridges?: BridgeSpec[];
@@ -188,9 +193,10 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     if (at) for (const t of w.mix) if (!b.types[t]?.amphibious) throw new Error(`mission ${m.id}: ${t} cannot come in from the sea`);
     return at ?? null;
   });
+  const ways = m.ways ? list.map(w => m.ways![w.entry] ?? null) : undefined;
   const dam = m.dam ? damOf(m, m.dam) : undefined;
   const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, ...(m.bridges ? { bridges: m.bridges } : {}), ...(dam ? { dam } : {}), waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [], ...(m.front ? { front: frontOf(b, m) } : {}) };
+  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, ...(ways ? { ways } : {}), ...(m.bridges ? { bridges: m.bridges } : {}), ...(dam ? { dam } : {}), waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [], ...(m.front ? { front: frontOf(b, m) } : {}) };
 }
 
 /** Mission `m`'s front as the battle reads it: its own figures over the table's rules for the front. */
@@ -303,7 +309,7 @@ export function battleRoutes(g: RoadGraph, waves: readonly Route[], b: Balance):
   b.crossings = crossings;
   // A dam's closed entry: each of its waves' route from the entry it comes by once the dam is breached.
   const d = b.dam;
-  return d ? withBreach(routes, d, n => routesOf(g, { ...b, entries: [d.opensAt], entryTo: [b.entryTo?.[n] ?? 0], landings: [null] })[0] ?? null) : routes;
+  return d ? withBreach(routes, d, n => routesOf(g, { ...b, entries: [d.opensAt], entryTo: [b.entryTo?.[n] ?? 0], landings: [null], ways: [null] })[0] ?? null) : routes;
 }
 
 /** How mission `m` stands: `won` once every one of its waves is beaten with the position held (a front mission: once

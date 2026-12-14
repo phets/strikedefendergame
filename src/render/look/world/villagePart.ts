@@ -11,7 +11,9 @@ import { paced } from '../../core/paced';
 import { createGltfLoader } from '../../core/ktx2';
 import { textFlag } from '../../core/flags';
 import { REACH as FAR_REACH, farHeight } from '../../ground/farGround';
-import { footprintsAround, footprintsIn, townOf, createVillage } from '../../houses/village';
+import { footprintsAround, footprintsIn, footprintsOf, townOf, createVillage } from '../../houses/village';
+import { placeFile } from '../../core/patchFiles';
+import { isInBox } from '../../../area/patchBox';
 import { collapseLook, createHouseCollapses, type HouseCollapses } from '../../destruction/collapse';
 import { propPlanInPieces } from '../../props/propPlan';
 import { fromWater } from '../../ground/riverWater';
@@ -72,6 +74,9 @@ export interface Village {
   readonly collapses: HouseCollapses | null;
   /** The farm and village kits' props. */
   readonly props: Props | null;
+  /** The box its houses stand in (m, the area's frame): the patch's, grown to take in the buildings beyond it that join
+   * the battle; null for the patch's own. */
+  readonly within: { x0: number; y0: number; w: number; h: number } | null;
   /** The area package's buildings, kept for their outlines. */
   readonly buildings: { bin: Float32Array; json: { offsets: number[]; base: number[]; top: number[] } } | undefined;
   /** The landmarks' falls moved to `now` (the battle's wall clock, s): their dust's puffs. */
@@ -84,7 +89,27 @@ export interface Village {
 
 /** No village (a step without houses). */
 export function noVillage(): Village {
-  return { roofTopAt: () => null, hideHouse: () => false, damageHouse: () => false, houseAt: () => null, collapses: null, props: null, buildings: undefined, landmarkDust: () => [], fellLandmark: () => false, standLandmarks: () => undefined };
+  return { roofTopAt: () => null, hideHouse: () => false, damageHouse: () => false, houseAt: () => null, collapses: null, props: null, within: null, buildings: undefined, landmarkDust: () => [], fellLandmark: () => false, standLandmarks: () => undefined };
+}
+
+/** How far off the patch its edges' bake is read no more, m, and the road edge's distance given beyond it: none near. */
+const OFF_EDGES = 100;
+
+/** The buildings beyond `box` (by their index in the area's) that place `at`'s battles can destroy: its patch's rows of
+ * the area's structures.json (tools/bake/structures.ts) whose middle lies off the patch; none if it has no file. */
+async function joinedBeyond(at: { area: string; patch: string }, box: { x0: number; y0: number; w: number; h: number }): Promise<Set<number>> {
+  let url: string;
+  try { url = placeFile(at, 'structures.json'); } catch { return new Set(); }
+  const rows = (await (await fetch(url)).json() as { patches: Record<string, [number, number, number, number, number][]> }).patches[at.patch] ?? [];
+  return new Set(rows.filter(([x, y]) => !isInBox(box, x, y)).map(r => r[4]));
+}
+
+/** Box `box` grown to take in every point of `extra`'s rings; null when there are none. */
+function grownBy(box: { x0: number; y0: number; w: number; h: number }, extra: readonly { ring: ArrayLike<number> }[]): { x0: number; y0: number; w: number; h: number } | null {
+  if (!extra.length) return null;
+  let x0 = box.x0, y0 = box.y0, x1 = box.x0 + box.w, y1 = box.y0 + box.h;
+  for (const f of extra) for (let k = 0; k < f.ring.length; k += 2) { x0 = Math.min(x0, f.ring[k]!); x1 = Math.max(x1, f.ring[k]!); y0 = Math.min(y0, f.ring[k + 1]!); y1 = Math.max(y1, f.ring[k + 1]!); }
+  return { x0, y0, w: x1 - x0, h: y1 - y0 };
 }
 
 /** The village as a world part. */
@@ -109,6 +134,9 @@ export const villagePart: WorldPart = {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
     const eb = await bytesOf(urls.edges), en = p.weights.nx, eny = p.weights.ny, es = p.weights.step;
     const roadEdge = (x: number, y: number) => {
+      // (Well off the patch, its edges' bake has nothing: no road's edge near, as the far villages' houses are drawn. A
+      // house of the patch's at its edge reads its edge's cells as before.)
+      if (!isInBox({ x0: p.box.x0 - OFF_EDGES, y0: p.box.y0 - OFF_EDGES, w: p.box.w + 2 * OFF_EDGES, h: p.box.h + 2 * OFF_EDGES }, x, y)) return OFF_EDGES;
       const i = Math.min(en - 1, Math.max(0, Math.round((x - p.box.x0) / es))), j = Math.min(eny - 1, Math.max(0, Math.round((y - p.box.y0) / es))), k = 4 * (j * en + i);
       return (eb[k]! - eb[k + 1]!) / 10;
     };
@@ -143,9 +171,14 @@ export const villagePart: WorldPart = {
     const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(urls.buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
     // (The area package's buildings, kept for their outlines: a nest's house wears its kit.)
     const buildings = { bin: new Float32Array((await bytesOf(urls.buildingsBin)).buffer), json };
-    const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(urls.buildingsBin)).buffer), json, { x: p.box.x0 + p.box.w / 2, y: p.box.y0 + p.box.h / 2, reach: Math.min(reach, FAR_REACH) }, p.box, farAt), groundAt: farAt } : undefined;
+    // The buildings beyond the patch a battle on it can destroy (structures.json, tools/bake/structures.ts: BORDER's
+    // farm, area B): drawn with the patch's houses, on the far ground's heights (farHeight is the patch's own on it), so
+    // their damage stages and their collapse show as any house's; left out of the far villages.
+    const joined = await joinedBeyond(at, p.box);
+    const fpNear = [...fp, ...footprintsOf(buildings.bin, json, joined, farAt)];
+    const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(urls.buildingsBin)).buffer), json, { x: p.box.x0 + p.box.w / 2, y: p.box.y0 + p.box.h / 2, reach: Math.min(reach, FAR_REACH) }, p.box, farAt, joined), groundAt: farAt } : undefined;
     await s.step?.();
-    const v = await createVillage(renderer, fp, { trim: new URL('../../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town, s.step);
+    const v = await createVillage(renderer, fpNear, { trim: new URL('../../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../../packed', import.meta.url).href }, joined.size ? farAt : bilinear, roadEdge, beyond, town, s.step);
     // The yards' drives to the roads, and the hedges opened where a drive, a road or a farm track crosses them (drives.ts).
     const drives = drivesOf(fp, roadEdge), hedgeBin = openHedges(new Float32Array((await bytesOf(urls.hedges)).buffer), drives, roadEdge);
     const hg = await paced(hedgesInPieces(hedgeBin), s.step);
@@ -187,7 +220,8 @@ export const villagePart: WorldPart = {
     hideHouse = v.hide;
     // The houses the battle brings down: the near village's, by their index in the area's buildings (their bakes loaded
     // behind the start; the houses stand, with a warning, if they do not load).
-    const byIndex = new Map(fp.filter(f => f.index !== undefined).map(f => [f.index!, f]));
+    const byIndex = new Map(fpNear.filter(f => f.index !== undefined).map(f => [f.index!, f]));
+    const nearAt = joined.size ? farAt : bilinear;
     damageHouse = v.damage;
     // (A house's middle and its roof's top over the ground, worked out once a house.)
     const middles = new Map<number, { x: number; y: number; roof: number } | null>();
@@ -200,13 +234,13 @@ export const villagePart: WorldPart = {
         const n = f.ring.length / 2;
         for (let j = 0; j < f.ring.length; j += 2) { x += f.ring[j]!; y += f.ring[j + 1]!; }
         x /= n; y /= n;
-        const top = v.roofTopAt(x, y), ground = bilinear(x, y);
+        const top = v.roofTopAt(x, y), ground = nearAt(x, y);
         at = { x, y, roof: top === null ? Math.max(3, f.top - f.base) : Math.max(0, top - ground) };
       }
       middles.set(k, at);
       return at;
     };
-    collapses = createHouseCollapses(COLLAPSE_DIR, collapseLook(v.trim, v.sheet, kit), k => byIndex.get(k) ?? null, v.hide, bilinear, v.paintOf);
+    collapses = createHouseCollapses(COLLAPSE_DIR, collapseLook(v.trim, v.sheet, kit), k => byIndex.get(k) ?? null, v.hide, nearAt, v.paintOf);
     // The farm and village kits at their real densities (propPlan.ts): from the patch's fields, roads, houses and
     // gardens, the same every battle.
     if (!OFF_PROPS) {
@@ -243,7 +277,7 @@ export const villagePart: WorldPart = {
     for (const k of (textFlag('hideHouses') ?? '').split(',').filter(Boolean)) hideHouse(Number(k), true);
     world.village = {
       roofTopAt: (x, y) => roofTopAt(x, y), hideHouse: (index, isHidden) => hideHouse(index, isHidden), damageHouse: (index, soot, heat) => damageHouse(index, soot, heat), houseAt: index => houseAt(index),
-      collapses, props, buildings,
+      collapses, props, buildings, within: grownBy(p.box, fpNear.slice(fp.length)),
       landmarkDust: now => { lastTime = now; return falls?.update(now) ?? []; },
       fellLandmark: (index, t) => { const n = landmarkOf.get(index); return n ? (falls?.fall(n, t) ?? false) : false; },
       standLandmarks: () => falls?.stand(),
