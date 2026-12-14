@@ -97,6 +97,8 @@ export interface StrikeHook {
   /** Where the first column's lead (`aa`: the first anti-aircraft vehicle) will be in `seconds` (the area's m), or
    * null (for the columns' pictures). */
   leadIn(seconds: number, aa?: boolean): { x: number; y: number } | null;
+  /** Where each enemy vehicle still driving on its road is (the area's m; the prediction's pictures). */
+  roadVehicles(): { x: number; y: number }[];
   /** Has asset `id` join the fleet at the next step, unbought (the drop's pictures); false when there is none. */
   buyNow(id: string): boolean;
   /** Ground point (x, y) on the screen, px, or null behind the camera (the marks' pictures). */

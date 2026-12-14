@@ -4,18 +4,18 @@
  *
  * - **Not drawing:** a small stop square at a stopped column's head, the projector's light on the ground; no chevrons on the road (the owner, 2026-12-10).
  * - **Drawing** (an asset picked and the pointer over the map, pressed or not): for each column whose head will be near
- *   the pattern, the time strip on its road from its tail now to its head's place at T (the rules' forecast,
- *   src/game/columns.ts), thin and quiet, the path to the ghosts; at each vehicle's place at T its ghost, a bullseye painted flat on the ground (the owner's mock-up of
- *   2026-12-08, in place of a side-on silhouette standing up): a border ring in its threat's colour (armour red, AAA
- *   amber, SAM violet, as on the shelf), white, a dark ring, white, a centre in the border's colour, a white dot; over
- *   the call's pattern (drawn in the world before it: src/ui/callMarks.ts), at full strength and popping when the
- *   pattern will hit it there, a little quieter when not; ghosts closer than their width merge into one with a
- *   count (no count of the column on its head's ghost: the owner, 2026-12-10); a column that stops before T ends at a bar across its road.
+ *   the pattern, at each vehicle's place at T by dead reckoning (on along its heading at its speed now, a straight
+ *   line, never the road it will take: src/game/columns.ts deadReckoned) its ghost, a plain black felt-tip circle in
+ *   the one pen, joined to its vehicle by a black dashed line (the owner, 2026-12-14: "Try drawing a black circle
+ *   instead of the bullseye marker, connected to its unit with a dashed line"; no line where the circle lies on its
+ *   vehicle); over the call's pattern (drawn in the world before it: src/ui/callMarks.ts), at full strength and
+ *   popping when the pattern will hit it there, a little quieter when not; ghosts closer than their width merge into
+ *   one with a count (no count of the column on its head's ghost: the owner, 2026-12-10).
  *   Columns far from the pattern keep only a stopped one's square, dimmed. A weapon that picks a unit (guided) draws none of
  *   this: its bullseyes lie under the units where they are now (src/ui/pickMarks.ts). A call that hits from a side (a
  *   gun's: `ColumnAim.sides`) puts the steel plate on each ghost's front and lights the ghosts it would hit, green
  *   for a side hit, grey for a front hit (src/ui/bullseyePlate.ts).
- * - After the release the strips stay 0.4 s and fade over 0.3 s.
+ * - After the release the lines and circles stay 0.4 s and fade over 0.3 s.
  *
  * @module
  */
@@ -27,7 +27,7 @@ import { isOnGround } from '../render/marks/markLayout';
 import { steelPlate, type HitSide, type Plate } from './bullseyePlate';
 import { put, spotOf, thrown } from './thrownKit';
 import { writeOn } from './inkWriting';
-import { MAP_MPP } from '../render/marks/projector';
+import { AIM_BLACK_INK, MAP_MPP } from '../render/marks/projector';
 
 /** What the marks need of the view. */
 interface ColumnContext {
@@ -59,9 +59,10 @@ export interface ColumnInks { enemy: string; gun: string; missile: string; side:
 /** The chevrons: size, gap and start past the head (px), how many; drawing: their spacing (px) and the seconds a
  * spacing flows, the slide out and back (ms); a column shorter than `few` px keeps two, shorter than `none` none. */
 const CHEVRON = { px: 9, gap: 7, from: 4, count: 3, every: 12, flowS: 0.6, outMs: 200, backMs: 150, few: 20, none: 10 } as const;
-/** The strip: its width (m), its least width (px), its strength at the vehicles and at the ghosts: quiet, the path to
- * the ghosts (the ghosts are the loudest thing while drawing). */
-const STRIP = { metres: 3, px: 2.5, from: 0.06, to: 0.3 } as const;
+/** The prediction's ink: black, the aim's felt tip (projector.ts AIM_BLACK_INK); the dashed line's dash and gap (px at
+ * play distance) and the least length of it left outside the circle to be drawn (m; shorter, the circle sits on its
+ * vehicle and the line is left out). */
+const PREDICTED = { rgb: AIM_BLACK_INK, dash: [6, 4] as [number, number], leastM: 4 } as const;
 /** The ghosts: size at 1080 px of screen height and least (px; at least 26 at 1366 × 768: the bullseye's width, the
  * side-on silhouette's it took the place of); closer than `merge` of it they merge; the pop (scale, ms) and its ring
  * (px past the edge, ms); a ghost outside the call's strength; armour's red. */
@@ -133,7 +134,7 @@ export function createColumnMarker() {
       const strength = aim ? 1 : released ? 1 - Math.min(1, Math.max(0, since - AFTER.holdMs) / AFTER.fadeMs) : out;
       for (const column of columns) {
         const ink = inkOf(column.vehicles[0]!, inks), near = shown && strength > 0 && isNear(column, shown);
-        if (near) drawn(layer, c, column, shown, ink, inks, { out: easeOutCubic(out), strength, now, inside });
+        if (near) ghosts(layer, c, column, shown, inks, { out: easeOutCubic(out), strength, now, inside });
         else stopSquare(layer, c, column, ink, shown && strength > 0 ? NEAR.dim : 1);
       }
     },
@@ -144,12 +145,10 @@ export function createColumnMarker() {
 const inkOf = (v: ColumnVehicle, k: ColumnInks) => (v.kind === 'gun' ? k.gun : v.kind === 'missile' ? k.missile : k.enemy);
 /** A ground point with its height. */
 const lift = (c: ColumnContext, p: XY) => ({ x: p.x, y: p.y, z: c.heightAt(p.x, p.y) });
-/** A road point's way ahead (unit, the area's frame) from its heading (from north, clockwise). */
-const ahead = (h: number): XY => ({ x: Math.sin(h), y: Math.cos(h) });
 
 /** Whether the column's head will be within NEAR of the call. */
 function isNear(column: Column, aim: ColumnAim): boolean {
-  const head = column.at(column.vehicles[0]!.thenAlong);
+  const head = column.vehicles[0]!.then;
   return Math.hypot(head.x - aim.centre.x, head.y - aim.centre.y) <= Math.max(NEAR.least, NEAR.lengths * aim.length);
 }
 
@@ -174,49 +173,51 @@ function stopSquare(layer: MarkLayer, c: ColumnContext, column: Column, rgb: str
 /** What moves while drawing: the slide (0 to 1), the strength, the page's clock (ms), when each ghost came under. */
 interface Motion { out: number; strength: number; now: number; inside: Map<string, number> }
 
-/** A column near the call while drawing: its strip and its ghosts. */
-function drawn(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnAim, rgb: string, inks: ColumnInks, m: Motion): void {
-  const head = column.vehicles[0]!, tail = column.vehicles[column.vehicles.length - 1]!, p = column.at(head.along), mpp = c.metresPerPx(lift(c, p));
-  // The strip: the road from the tail now to the head at T, sampled every few px.
-  const from = tail.along, to = head.along + (head.thenAlong - head.along) * m.out;
-  if (to - from > 1) {
-    const step = Math.max(4, 6 * mpp), n = Math.min(64, Math.ceil((to - from) / step)), pts = Array.from({ length: n + 1 }, (_, k) => column.at(from + ((to - from) * k) / n));
-    layer.ground.polyline(pts, { rgb, keep: true, alpha: STRIP.from * m.strength, fadeTo: STRIP.to * m.strength, metres: STRIP.metres, width: STRIP.px, casing: 1, under: 0.5 * m.strength });
-  }
-  if (m.out >= 1) ghosts(layer, c, column, aim, inks, m);
-}
-
 /** A ghost to draw: its vehicles (one, or several merged), where, on the screen, how many of them under the call, and
  * its plate where the call's hit has a side (lit by where the call would hit it; a merged ghost by the first of its
  * vehicles the call would hit). */
 interface Ghost { vehicles: ColumnVehicle[]; at: XY & { heading: number }; px: Pt; under: number; plate?: Plate }
 
-/** The column's ghosts at T: merged where closer than their width; a bar across the
- * road where the column stops before T. */
+/** The column's ghosts at T (dead reckoned): merged where closer than their width; each vehicle shown joined to its
+ * ghost by a dashed line from where it is now (sliding out with `m.out`); the circles once out. */
 function ghosts(layer: MarkLayer, c: ColumnContext, column: Column, aim: ColumnAim, inks: ColumnInks, m: Motion): void {
-  const px = bullseyePx(c.view().h), merged: Ghost[] = [];
+  const px = bullseyePx(c.view().h), radius = (px / 2) * MAP_MPP, merged: Ghost[] = [];
   for (const v of column.vehicles) {
-    const at = column.at(v.thenAlong), q = c.project(lift(c, at));
+    const at = v.then, q = c.project(lift(c, at));
     if (!q.isVisible || !isBullseyeShown(aim, at, px, c.metresPerPx(lift(c, at)))) continue;
     const g = merged[merged.length - 1];
     const hit = aim.sides?.get(v.id) ?? null;
     if (g && Math.hypot(q.x - g.px.x, q.y - g.px.y) < GHOST.merge * px) { g.vehicles.push(v); g.under += aim.inside(at) ? 1 : 0; if (g.plate) g.plate.hit ??= hit; continue; }
     merged.push({ vehicles: [v], at, px: q, under: aim.inside(at) ? 1 : 0, plate: aim.sides ? { facing: at.heading, hit, side: inks.side, front: inks.front } : undefined });
   }
-  for (const g of merged) ghost(layer, c, g, px, inks, m);
-  const end = column.vehicles[0]!;
-  if (end.isAtEnd) {
-    const p = column.at(column.length), f = ahead(p.heading), r = 8 * MAP_MPP;
-    layer.ground.segment({ x: p.x - f.y * r, y: p.y + f.x * r }, { x: p.x + f.y * r, y: p.y - f.x * r }, { ...thrown(inkOf(end, inks), m.strength, 3.4), whole: true });
-  }
+  for (const g of merged) for (const v of g.vehicles) dashTo(layer, v.now, g.at, radius, m.out, m.strength);
+  if (m.out >= 1) for (const g of merged) ghost(layer, c, g, px, m);
 }
 
-/** One ghost: a bullseye in its threat's colour painted flat on the ground where it will be, at full strength under
- * the call; its pop and ring as it comes under; its count when merged. */
-function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, inks: ColumnInks, m: Motion): void {
-  // (Armour's ghost in a deeper red than the enemy's line colour: painted into the world, a light red greys under the
-  // tone map, and the ghost must stay the loudest thing while drawing.)
-  const v = g.vehicles[0]!, rgb = bullseyeRgb(v.kind, inks), key = v.id, all = g.under === g.vehicles.length, none = g.under === 0;
+/** The dashed line from a vehicle's place now `from` toward its circle's middle `to`, stopping at the circle's edge
+ * (`radius` m), run out to `out` of its length, at strength `alpha`; none when less than PREDICTED.leastM of it would
+ * show (the circle sits on its vehicle). */
+function dashTo(layer: MarkLayer, from: XY, to: XY, radius: number, out: number, alpha: number): void {
+  const d = Math.hypot(to.x - from.x, to.y - from.y), shown = (d - radius) * out;
+  if (shown < PREDICTED.leastM) return;
+  const k = shown / d, end = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
+  layer.ground.segment(from, end, { ...thrown(PREDICTED.rgb, alpha), dash: PREDICTED.dash, whole: true });
+}
+
+/** A unit's prediction (the one symbol for "where this unit will be"): a black circle a ghost's width (`px` on the
+ * screen at play distance, held to the map) round `then`, joined by a dashed line from the unit's place `now` (none
+ * where the circle sits on it), at strength `alpha`; with `plate`, the steel plate on the circle (src/ui/bullseyePlate.ts). */
+export function predictionMark(layer: MarkLayer, c: Pick<ColumnContext, 'project' | 'heightAt'>, now: XY, then: XY, px: number, alpha: number, plate?: Plate): void {
+  const radius = (px / 2) * MAP_MPP;
+  dashTo(layer, now, then, radius, 1, alpha);
+  circle(layer, c, then, radius, alpha);
+  if (plate) steelPlate(layer, then, radius, plate, alpha);
+}
+
+/** One ghost: a black felt-tip circle on the ground where it will be, at full strength under the call; its pop and
+ * ring as it comes under; its count when merged. */
+function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, m: Motion): void {
+  const v = g.vehicles[0]!, rgb = PREDICTED.rgb, key = v.id, all = g.under === g.vehicles.length, none = g.under === 0;
   if (none) m.inside.delete(key); else if (!m.inside.has(key)) m.inside.set(key, m.now);
   const age = m.inside.has(key) ? m.now - m.inside.get(key)! : Infinity, pop = age < GHOST.popMs ? 1 + (GHOST.popScale - 1) * (1 - easeOutCubic(age / GHOST.popMs)) : 1;
   // (Its size held to the map: `px` wide at play distance, scaling with the map at every zoom (the owner, 2026-12-12).)
@@ -224,11 +225,21 @@ function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, inks: C
   // Under the call at full strength (and popping as it comes under), outside a little quieter; a merged ghost partly
   // under, between.
   const strength = (none ? GHOST.outside : all ? 1 : (1 + GHOST.outside) / 2) * alpha;
-  bullseye(layer, c, g.at, radius * pop, rgb, strength, g.plate);
+  circle(layer, c, g.at, radius * pop, strength);
+  if (g.plate) steelPlate(layer, g.at, radius * pop, g.plate, strength);
   if (age < GHOST.ringMs) layer.ground.arc(g.at, radius + ((GHOST.ringPx * age) / GHOST.ringMs) * mpp, 0, 1, { rgb, alpha: (1 - age / GHOST.ringMs) * alpha, width: 2, whole: true, keep: true, pen: true });
   if (g.vehicles.length <= 1) return;
   // (How many it holds, written in its ink on the sheet by it: the projector's felt tip, as the ghost; the owner,
   // 2026-12-12: no symbol over the table that is not in the world.)
   const s = spotOf(layer, c, g.at, px * 1.4);
   if (s) writeOn(layer, s, px * 0.62, -px * 0.3, String(g.vehicles.length), rgb, { px: 13, line: 2, alpha });
+}
+
+/** A ghost's circle, `radius` m round `at`, in the one pen and the prediction's black: on the ground, or past the
+ * layer's ground the ground's circle as the screen sees it, inked on the screen. */
+function circle(layer: MarkLayer, c: Pick<ColumnContext, 'project' | 'heightAt'>, at: Pt, radius: number, alpha: number): void {
+  const ink = { ...thrown(PREDICTED.rgb, alpha), whole: true };
+  if (isOnGround(layer.gpu.box, at, radius * PLATE_REACH)) { layer.ground.arc(at, radius, 0, 1, ink); return; }
+  const pts = Array.from({ length: RING_POINTS + 1 }, (_, k) => { const a = (2 * Math.PI * k) / RING_POINTS, x = at.x + radius * Math.cos(a), y = at.y + radius * Math.sin(a); return c.project({ x, y, z: c.heightAt(x, y) }); });
+  if (pts.every(p => p.isVisible)) layer.screen.polyline(pts, ink);
 }

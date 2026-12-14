@@ -38,6 +38,8 @@ import { columnAimOf, guidedSidesOf, pickUnitsOf, signThreatOf, strafeSidesOf, w
 import { pickedAsset, type BattleCtx, type Ground } from './battleCtx';
 import type { BattleMemos } from './battleMemos';
 import { columnsOf } from './columns';
+import { createVelocities, predictedOf } from './velocities';
+import type { Vehicle } from '../rules/state';
 import { drawnFlight } from './drawnPass';
 import type { HudModel } from './hudModel';
 import type { createOrderPanel } from './orderPanel';
@@ -74,6 +76,8 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
    * flaws drawn, and the dust in its beam (src/ui/projectorDust.ts). */
   if (view.marks) paintSheet();
   const dust = view.marks && view.props ? createProjectorDust(view.props) : null;
+  /** The front's tanks' velocities measured from their movement, for their predictions (src/game/velocities.ts). */
+  const velocities = createVelocities();
   /** The camera's turn at the first frame (the opening view): the sources' letters are written upright to it, once. */
   let inkAz: number | undefined;
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
@@ -110,6 +114,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
     if (view.marks && positions[0] && wantsMarksSample()) mountMarksSample(view.marks, ground, positions[0]);
     // (The call aimed, worked out every frame on every view: its forecast is the HUD's loss to come.)
     const aim = orders.aim();
+    velocities.see(battle);
     if (view.marks) {
       const now = performance.now(), e = marksNow().enemy, inks = { enemy: e.rgb, gun: e.gun, missile: e.missile, side: e.sideHit, front: e.frontHit };
       const context = { ...ground, metresPerPx: (q: { x: number; y: number; z: number }) => view.metresPerPx(q), watch: () => watchBox(watch.partsOnScreen()) };
@@ -147,10 +152,15 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
       // (AIM PREDICTION off on the ESC menu's OPTIONS: no strips or ghosts where the columns will be; no rule changes.)
       const ahead = columnsOf(battle, table, aim?.inS ?? columns.inS());
       columns.draw(view.marks, context, ahead, aim && !picks && isAimPredicted() ? { ...columnAimOf(aim), sides: strafeSidesOf(aim, ahead, battle, weapon()) } : null, inks, now);
-      // (Any other weapon in hand, the pointer over the map: a bullseye under each enemy vehicle standing in a front's
-      // line in or near the call's impact zone (the owner's rule: src/ui/columnMarks.ts isBullseyeShown), where it is now;
-      // its plate lit where the call would hit it.)
-      if (aim && !picks) { const px = bullseyePx(innerHeight), line = lineUnitsNear(aim, battle, table, weapon(), (ca, p) => isBullseyeShown(ca, p, px, view.metresPerPx({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }))); mountPickMarks(view.marks, context, line.units, inks, line.sides); }
+      // (Any other weapon in hand, the pointer over the map: each enemy vehicle in a front's line whose circle is in or
+      // near the call's impact zone (the owner's rule: src/ui/columnMarks.ts isBullseyeShown) gets its prediction, the
+      // circle where dead reckoning puts it at the impact (its velocity measured from its movement: src/game/velocities.ts),
+      // on it while it holds still or with AIM PREDICTION off; its plate lit where the call would hit it.)
+      if (aim && !picks) {
+        const px = bullseyePx(innerHeight), inS = isAimPredicted() ? aim.inS : 0, predicted = (v: Vehicle) => predictedOf(battle, table, v, velocities.of, inS);
+        const line = lineUnitsNear(aim, battle, table, weapon(), (ca, p) => isBullseyeShown(ca, p, px, view.metresPerPx({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) })), predicted);
+        mountPickMarks(view.marks, context, line.units, inks, line.sides);
+      }
       if (picks && (aim || orders.picked().length)) mountPickMarks(view.marks, context, pickUnitsOf(battle, table, weapon()), inks, guidedSidesOf(aim, battle, weapon()));
       // A hovering aircraft's reach for its next call without a new pass (src/ui/hoverReach.ts).
       mountHoverReach(view.marks, battle, asset(), weapon(), marksNow().call.rgb);
