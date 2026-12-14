@@ -5,7 +5,6 @@
  *
  * @module
  */
-import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { newBattle } from '../src/rules/state';
@@ -15,11 +14,11 @@ import { withCover } from '../src/rules/cover';
 import { pickableVehicles, picksVehicle } from '../src/rules/refusal';
 import { typeOf, vehiclePlace } from '../src/rules/vehicles';
 import { pickUnitsOf } from '../src/game/aimView';
-import { BULLSEYE_RINGS, bullseyePx } from '../src/ui/columnMarks';
+import { bullseyePx } from '../src/ui/columnMarks';
 import { mountPickMarks } from '../src/ui/pickMarks';
-import { markLayer } from '../src/render/marks/markLayer';
 import { runFor } from './support/battle';
-import { MAP_MPP } from '../src/render/marks/projector';
+import { AIM_BLACK_INK, MAP_MPP } from '../src/render/marks/projector';
+import { markRecorder } from './support/markRecorder';
 
 const B: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 1e9, drain: 1 }, entries: [[3000, 0]] };
 const route = routeOf([[3000, 0], [1500, 300], [0, 0]]);
@@ -75,20 +74,29 @@ describe('the units a weapon can pick', () => {
 describe('the bullseyes', () => {
   const view = { project: (p: { x: number; y: number; z: number }) => ({ x: 640 + (p.x - 2400), y: 360 - (p.y - 100), isVisible: Math.abs(p.x - 2400) < 640 }), heightAt: () => 0, metresPerPx: () => 1, view: () => ({ w: 1280, h: 720 }) };
   const inks = { enemy: '245,85,60', gun: '255,170,40', missile: '190,110,255', side: '124,236,62', front: '170,174,180' };
-  const camera = () => { const c = new THREE.PerspectiveCamera(35, 1280 / 720, 2, 40000); c.position.set(2400, 1000, -100); c.lookAt(2400, 0, -100); c.updateMatrixWorld(); return c; };
 
-  it('one under each unit on the screen, centred on it, a ghost\'s width, in its threat\'s colour', () => {
-    const layer = markLayer({ x0: 0, y0: -3200, size: 6400 }), discs: { at: { x: number; y: number }; r: number; rgb: string }[] = [], disc = layer.ground.disc;
-    layer.ground.disc = (at, r, ink) => { discs.push({ at, r, rgb: ink.rgb }); disc(at, r, ink); };
-    const units = [{ id: 'a', at: { x: 2400, y: 100 }, heading: 0, kind: null }, { id: 'b', at: { x: 2450, y: 90 }, heading: 0, kind: 'gun' as const }, { id: 'c', at: { x: 9000, y: 0 }, heading: 0, kind: 'missile' as const }];
-    layer.begin(); mountPickMarks(layer, view, units, inks); layer.end(camera(), 1280, 720);
+  it('one black circle on each unit on the screen, centred on it, a ghost\'s width, no line (the circle on the unit)', () => {
+    const r = markRecorder();
+    const units = [{ id: 'a', at: { x: 2400, y: 100 }, heading: 0, kind: null }, { id: 'b', at: { x: 2450, y: 90 }, heading: 0, kind: 'gun' as const }, { id: 'c', at: { x: 9000, y: 0 }, heading: 0, kind: 'missile' as const }].map(u => ({ ...u, then: u.at }));
+    mountPickMarks(r.layer, view, units, inks);
     // (The third off the screen: none.)
-    expect(discs).toHaveLength(2 * BULLSEYE_RINGS.length);
-    expect(discs[0]!.at).toEqual(units[0]!.at);
+    const arcs = r.drawn.filter(d => d.kind === 'arc');
+    expect(arcs).toHaveLength(2);
+    expect(r.drawn.filter(d => d.kind !== 'arc')).toEqual([]);
+    expect(arcs[0]!.args[0]).toEqual(units[0]!.at);
+    expect(arcs[1]!.args[0]).toEqual(units[1]!.at);
     // (Held to the map: its px at play distance, MAP_MPP a px.)
-    expect(discs[0]!.r).toBeCloseTo((bullseyePx(720) / 2) * MAP_MPP, 6);
-    expect(discs[BULLSEYE_RINGS.length]!.at).toEqual(units[1]!.at);
-    expect(discs[BULLSEYE_RINGS.length]!.rgb).toBe(inks.gun);
-    expect(discs[0]!.rgb).not.toBe(inks.gun);
+    expect(arcs[0]!.args[1]).toBeCloseTo((bullseyePx(720) / 2) * MAP_MPP, 6);
+    expect(arcs.every(d => d.ink.rgb === AIM_BLACK_INK && d.ink.pen)).toBe(true);
+  });
+
+  it('a moving unit\'s circle ahead of it, joined by a dashed line from the unit to the circle\'s edge', () => {
+    const r = markRecorder(), u = { id: 'a', at: { x: 2400, y: 100 }, then: { x: 2400, y: 160 }, heading: 0, kind: null };
+    mountPickMarks(r.layer, view, [u], inks);
+    const [line] = r.drawn.filter(d => d.kind === 'segment'), [ring] = r.drawn.filter(d => d.kind === 'arc');
+    expect(ring!.args[0]).toEqual(u.then);
+    expect(line!.ink.dash).toBeDefined();
+    expect(line!.args[0]).toEqual(u.at);
+    expect((line!.args[1] as { y: number }).y).toBeCloseTo(160 - (bullseyePx(720) / 2) * MAP_MPP, 6);
   });
 });

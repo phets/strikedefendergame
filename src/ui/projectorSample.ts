@@ -41,7 +41,7 @@ export function mountProjectorSample(layer: MarkLayer, c: PositionContext, at: X
   refusedMarks(layer, view, m, px(SHEET.covered, SHEET.low), 'covered');
   refusedMarks(layer, view, m, px(SHEET.wait, SHEET.low), 'notReady');
   const stop = ground(SHEET.stop, SHEET.low);
-  createColumnMarker().draw(layer, view, [{ id: 'sample', at: () => ({ ...stop, heading: 0 }), length: 100, vehicles: [{ id: 'v', type: 't72', kind: null, along: 10, thenAlong: 10, isAtEnd: false }], isStopped: true }], null, { enemy: e.rgb, gun: e.gun, missile: e.missile, side: e.sideHit, front: e.frontHit }, 0);
+  createColumnMarker().draw(layer, view, [{ id: 'sample', at: () => ({ ...stop, heading: 0 }), length: 100, vehicles: [{ id: 'v', type: 't72', kind: null, along: 10, thenAlong: 10, isAtEnd: false, now: { ...stop, heading: 0 }, then: { ...stop, heading: 0 } }], isStopped: true }], null, { enemy: e.rgb, gun: e.gun, missile: e.missile, side: e.sideHit, front: e.frontHit }, 0);
   groundSample(layer, at, m.chip.arc);
 }
 

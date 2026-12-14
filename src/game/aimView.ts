@@ -9,7 +9,7 @@ import { comingFrom, hitSideOf, plannedSidesOf } from '../rules/armour';
 import { guidedTarget, pickableVehicles } from '../rules/refusal';
 import { typeOf, vehiclePlace } from '../rules/vehicles';
 import type { Balance, WeaponSpec } from '../rules/spec';
-import type { Battle } from '../rules/state';
+import type { Battle, Vehicle } from '../rules/state';
 import { offset, type XY } from '../rules/pattern';
 import type { Aim } from '../ui/order';
 import type { HitSide } from '../ui/bullseyePlate';
@@ -19,26 +19,28 @@ import type { PickUnit } from '../ui/pickMarks';
 import type { SignThreat } from '../ui/threatSign';
 
 /** The units weapon `w` can pick now (the rules' pickableVehicles), each where it is and its kind of threat, for their
- * bullseyes (src/ui/pickMarks.ts); none for a weapon that does not pick a unit. */
+ * circles (src/ui/pickMarks.ts: on the unit, the press takes the unit nearest it); none for a weapon that does not
+ * pick a unit. */
 export const pickUnitsOf = (s: Battle, b: Balance, w: WeaponSpec): PickUnit[] => pickableVehicles(s, w).map(v => {
-  const p = vehiclePlace(s, v), aa = typeOf(b, v).aa;
-  return { id: v.id, at: { x: p.x, y: p.y }, heading: p.heading, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null };
+  const p = vehiclePlace(s, v), aa = typeOf(b, v).aa, at = { x: p.x, y: p.y };
+  return { id: v.id, at, then: at, heading: p.heading, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null };
 });
 
-/** The enemy's vehicles standing in a front's line whose bullseye shows for the call `aim` (not those on a road:
- * their columns' ghosts mark those), each where it is now: inside the impact zone, or its bullseye within one
- * bullseye's width of its edge (`shows`: src/ui/columnMarks.ts isBullseyeShown); with the weapon's hit a side
- * (`w.direct` and the table's armour rule), where the call would hit each one under it. */
-export function lineUnitsNear(aim: Aim, s: Battle, b: Balance, w: WeaponSpec, shows: (ca: ColumnAim, p: XY) => boolean): { units: PickUnit[]; sides?: Map<string, HitSide> } {
+/** The enemy's vehicles in a front's line whose circle shows for the call `aim` (not those on a road: their columns'
+ * ghosts mark those), each where it is now and where `predicted` puts it at the impact (dead reckoning,
+ * src/game/velocities.ts predictedOf): its circle inside the impact zone, or within one circle's width of its edge
+ * (`shows`: src/ui/columnMarks.ts isBullseyeShown); with the weapon's hit a side (`w.direct` and the table's armour
+ * rule), where the call would hit each one whose circle is under it. */
+export function lineUnitsNear(aim: Aim, s: Battle, b: Balance, w: WeaponSpec, shows: (ca: ColumnAim, p: XY) => boolean, predicted: (v: Vehicle) => XY): { units: PickUnit[]; sides?: Map<string, HitSide> } {
   const ca = columnAimOf(aim);
   const armour = w.direct ? s.cfg.armour : undefined, from = comingFrom(aim.laid.heading), sides = armour ? new Map<string, HitSide>() : undefined, units: PickUnit[] = [];
   for (const v of s.vehicles) {
     if (!v.at || v.hp <= 0) continue;
-    const p = vehiclePlace(s, v);
-    if (!shows(ca, p)) continue;
+    const p = vehiclePlace(s, v), then = predicted(v);
+    if (!shows(ca, then)) continue;
     const aa = typeOf(b, v).aa;
-    units.push({ id: v.id, at: { x: p.x, y: p.y }, heading: p.heading, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null });
-    if (sides && armour && ca.inside(p)) sides.set(v.id, hitSideOf(p.heading, from, armour.frontDeg));
+    units.push({ id: v.id, at: { x: p.x, y: p.y }, then, heading: p.heading, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null });
+    if (sides && armour && ca.inside(then)) sides.set(v.id, hitSideOf(p.heading, from, armour.frontDeg));
   }
   return { units, sides };
 }
@@ -72,14 +74,15 @@ export function columnAimOf(aim: Aim): ColumnAim {
 }
 
 /** For a gun's call `aim` (a direct weapon that lays a pattern, the HOG's strafe): where it would hit each vehicle of
- * `columns` under it at the impact, by the vehicle's id (the rules' hitSideOf, the vehicle facing as its road runs
- * where it will be then, the hit travelling the way the call is laid: src/rules/step.ts); undefined for a weapon
+ * `columns` under it at the impact, by the vehicle's id (the rules' hitSideOf, the vehicle where dead reckoning puts it
+ * then and facing as it does now, as its ghost is drawn: src/game/columns.ts; the hit travelling the way the call is
+ * laid: src/rules/step.ts); undefined for a weapon
  * whose hit has no side (a bomb, a shell) or a table without the rule: the bullseyes carry no plate. */
 export function strafeSidesOf(aim: Aim, columns: readonly Column[], s: Battle, w: WeaponSpec): Map<string, HitSide> | undefined {
   const armour = s.cfg.armour;
   if (!w.direct || !armour) return undefined;
   const inside = columnAimOf(aim).inside, from = comingFrom(aim.laid.heading), sides = new Map<string, HitSide>();
-  for (const column of columns) for (const v of column.vehicles) { const at = column.at(v.thenAlong); if (inside(at)) sides.set(v.id, hitSideOf(at.heading, from, armour.frontDeg)); }
+  for (const column of columns) for (const v of column.vehicles) { const at = v.then; if (inside(at)) sides.set(v.id, hitSideOf(at.heading, from, armour.frontDeg)); }
   return sides;
 }
 

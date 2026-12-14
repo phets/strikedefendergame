@@ -69,15 +69,15 @@ describe('the call drawn over a column lying along it', () => {
     const lane = kinds(alone), both = kinds(layer);
     expect(lane.length).toBeGreaterThan(10);
     // The lane's tinted area first, laid on the ground (space 0) and whole (flag 32: over trees and roofs), so the
-    // ghosts' bullseyes, on the ground too, lie over it.
+    // ghosts' circles, on the ground too, lie over it.
     const flags = (alone.gpu.shapes.image.data as Float32Array)[1]!;
     expect(lane[0]).toBe(KIND.triangle);
     expect(flags % 2).toBe(0);
     expect(Math.floor(flags / 32) % 2).toBe(1);
-    // The lane's shapes first, as they are alone; then the columns', the ghosts (bullseyes: discs) among them, every
+    // The lane's shapes first, as they are alone; then the columns', the ghosts (black circles: arcs) among them, every
     // one of each kept.
     expect(both.slice(0, lane.length)).toEqual(lane);
-    expect(both.slice(lane.length).filter(k => k === KIND.disc).length).toBeGreaterThanOrEqual(2);
+    expect(both.slice(lane.length).filter(k => k === KIND.arc).length).toBeGreaterThanOrEqual(2);
     // Over the rest, nothing on the screen: no countdown window or callsign (the owner, 2026-12-12).
     const over = markRecorder();
     settled(() => { over.layer.begin(); orders.over(over.layer); });
