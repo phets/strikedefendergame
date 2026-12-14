@@ -94,14 +94,14 @@
         245
       ],
       "entry": [
-        -1461,
-        -3934
+        -2525,
+        -4024
       ],
       "arrive": {
         "first": 60,
         "every": 45,
         "tanks": 2,
-        "ahead": 600
+        "ahead": 700
       }
     },
     "theirs": {

@@ -31,8 +31,9 @@ import type { AssetView } from '../../game/hudModel';
 import { deskModel } from '../table/deskModel';
 import { isHudAway } from '../feedback';
 import type { StarView } from '../../game/starView';
-import { drawPicture, isGunOf, modelOf, SHELF, shelfScene, standX } from './shelfScene';
+import { drawPicture, isGunOf, lightShelfBy, modelOf, SHELF, shelfScene, standX } from './shelfScene';
 import { RULER, RULER_D, tallyIn } from './ruler';
+import { isProjectorLit } from '../projectorLight';
 import { BED, layInCutOut } from './foamBed';
 import { CUT } from './cutOut';
 import { LABEL_PRINTS } from './dymo';
@@ -400,6 +401,8 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
         // (The edge chips stand on the shelf, never on its labels: edgeChip.ts.)
         setFloor('shelf', { left: rect.left, top: rect.top + drop, right: rect.left + rect.w, bottom: innerHeight }); }
       if (camera) isMoving = store.update(purse.shop, assets.length < open, { ...rect, drop: away * away * (rect.h + SHELF_PLACE.bottom + 4) }) || isMoving;
+      // (Lit as the battle is: the OPTIONS' LIGHTING, switched live.)
+      if (lightShelfBy(model.scene, isProjectorLit())) isStale = true;
       if (shelfDrawOf({ isStale, isMoving, isHeld: isShelfDrawnAlways(), key: `${LABEL_PRINTS.count}|${key}`, shown }) === 'full') { shown = `${LABEL_PRINTS.count}|${key}`; isStale = false; drawShelf(model); }
     },
     /** Takes it out of the overlay and empties the host (the model stays for the page's next battle). */

@@ -144,7 +144,7 @@
         "first": 20,
         "every": 40.0,
         "tanks": 2,
-        "ahead": 2500.0,
+        "ahead": 900,
         "to": "thinnest"
       }
     },

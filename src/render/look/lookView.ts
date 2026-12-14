@@ -47,6 +47,8 @@ import { drawOffScreen, offScreenTarget } from './view/drawOffScreen';
 import { createBattleLayers } from './view/battleLayers';
 import { textFlag } from '../core/flags';
 import { holdOne } from '../core/stillMatrices';
+import { createProjectorLamp } from './projectorLamp';
+import { isProjectorLit } from '../../ui/projectorLight';
 import { isStarting, START_SLICE_MS } from '../../game/startup';
 
 /** The picture's mood: how long the pause takes to settle in or lift, s; how long a hit's red takes to fade to a
@@ -184,6 +186,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     shake: (shakePx, punch, s) => { rig.shake(shakePx * rig.viewH / 720, s.camera); camera.zoom = 1 + 0.02 * punch; camera.updateProjectionMatrix(); },
   });
   const { boom, blobs, still, bench } = layers;
+  // The projector's light (the OPTIONS' LIGHTING: src/ui/projectorLight.ts), over the patch until the table hands its map's cut.
+  const projector = createProjectorLamp(scene, look.sun, still, { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.w, y1: patch.box.y0 + patch.box.h });
   /** The battle's layers that keep what they saw by id and time, started again (a new battle on this world: its clock
    * back at 0, the same ids again; a restart after a strike drew the last battle's contrail as a white tube). */
   const restartLayers = () => { for (const l of layers.list) l.restart?.(); };
@@ -367,6 +371,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // the cut is moved.)
       const fogged = scene as unknown as { fogNode: unknown };
       onTableCut = on ? box : null;
+      // (The table's world lit as it always is; the beam laid over the map's cut it is laid into.)
+      if (on) { projector.toDay(); if (box) projector.setCut(box, heightAt((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)); }
       if (on === isOnTable) {
         if (on) { const b = box ?? { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.w, y1: patch.box.y0 + patch.box.h }; cutPlanes[0]!.constant = -b.x0; cutPlanes[1]!.constant = b.x1; cutPlanes[2]!.constant = b.y1; cutPlanes[3]!.constant = -b.y0; }
         return;
@@ -451,6 +457,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // (The sun's cascades, made on its first draw, kept to the shadows' setting: setSunShadows does nothing when they are.)
       const held = settings.state().settings;
       setSunShadows(look.sun, held.shadows, stillShadows.isStill(held));
+      projector.apply(isProjectorLit(), s.camera.at.x, s.camera.at.y, heightAt(s.camera.at.x, s.camera.at.y));
       rig.measure();
       // (Casters added since: the vehicles' and aircraft's models as they come.)
       if (++drawn % 120 === 0) steadyShadowKeys(scene, keyed);
@@ -507,6 +514,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // the village, the aircraft and vehicle models, the layers), the overlay's, the post chain's targets (else each trip
       // back to the table leaks the battle's GPU memory).
       (look.post as { dispose?(): void } | undefined)?.dispose?.();
+      projector.toDay();
       // (The look scene's own share by its own dispose; the rest, the battle's layers, by the walk.)
       look.dispose();
       disposeScene(look.overlay.scene, [], renderer);
