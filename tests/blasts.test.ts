@@ -8,11 +8,12 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { BLAST_S, createBlasts, fireLight, type BlastSheets } from '../src/render/units/explosions/blasts';
 import { COLUMN } from '../src/render/units/explosions/blastLayers';
+import { DIRT, dirtAtlasPixels } from '../src/render/units/explosions/dirtAtlas';
 import { glowOf, MAX_FX, createParticleLayer, type ParticleSpec } from '../src/render/units/explosions/gpuFx';
 import { vec3, vec4, float } from 'three/tsl';
 
 /** Blank sheets (the tests draw nothing). */
-const sheets = (): BlastSheets => ({ fire: new THREE.DataTexture(new Uint8Array(4), 1, 1), smoke: new THREE.DataTexture(new Uint8Array(4), 1, 1), flame: new THREE.DataTexture(new Uint8Array(4), 1, 1) });
+const sheets = (): BlastSheets => ({ fire: new THREE.DataTexture(new Uint8Array(4), 1, 1), smoke: new THREE.DataTexture(new Uint8Array(4), 1, 1), flame: new THREE.DataTexture(new Uint8Array(4), 1, 1), dirt: new THREE.DataTexture(new Uint8Array(4), 1, 1) });
 const camera = () => { const c = new THREE.PerspectiveCamera(30, 16 / 9, 1, 5000); c.position.set(0, 700, 300); c.lookAt(0, 0, 0); c.updateMatrixWorld(); return c; };
 
 describe('the blasts (the video game\'s explosion VFX)', () => {
@@ -69,5 +70,26 @@ describe('the blasts (the video game\'s explosion VFX)', () => {
     const layers = readFileSync('src/render/look/view/battleLayers.ts', 'utf8');
     expect(layers).not.toMatch(/^import .*fxlab/m);
     expect(layers).toMatch(/import\.meta\.env\.DEV && .*await import\('\.\.\/\.\.\/\.\.\/dev\/fxlab\/bench'\)/);
+  });
+  it('draws the dirt atlas the same every load: distinct clumps, each clear of the rim of its cell', () => {
+    const px = dirtAtlasPixels(), W = DIRT.cell * DIRT.cols;
+    expect(dirtAtlasPixels()).toEqual(px);
+    const alpha = (v: number, i: number, j: number) => px[(((Math.floor(v / DIRT.cols) * DIRT.cell + j) * W) + (v % DIRT.cols) * DIRT.cell + i) * 4 + 3]!;
+    const covers: number[][] = [];
+    for (let v = 0; v < DIRT.n; v++) {
+      const cells: number[] = [];
+      for (let j = 0; j < DIRT.cell; j += 4) for (let i = 0; i < DIRT.cell; i += 4) cells.push(alpha(v, i, j));
+      // (Nothing on its rim, so the mipmaps do not bleed; covering a fair share of the cell.)
+      for (let k = 0; k < DIRT.cell; k++) expect(alpha(v, k, 0) + alpha(v, 0, k) + alpha(v, k, DIRT.cell - 1) + alpha(v, DIRT.cell - 1, k)).toBe(0);
+      const share = cells.filter(a => a > 64).length / cells.length;
+      expect(share).toBeGreaterThan(0.06);
+      expect(share).toBeLessThan(0.6);
+      covers.push(cells);
+    }
+    // (Every two shapes differ in a good share of the cell: not one sprite stamped over and over.)
+    for (let a = 0; a < DIRT.n; a++) for (let b = a + 1; b < DIRT.n; b++) {
+      const differ = covers[a]!.filter((x, k) => Math.abs(x - covers[b]![k]!) > 64).length / covers[a]!.length;
+      expect(differ).toBeGreaterThan(0.04);
+    }
   });
 });
