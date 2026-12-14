@@ -10,7 +10,8 @@
  * - `geisa-nw`: the bridge to take ringed (ULSTER's north bridge over the Ulster, src/ui/bridgeInk.ts) from 700 and
  *   350 m and low from 420 m (`bridge-<cam>`);
  * - `geisa-town`: each stretch of our line through the town from 400 m (`town-s<k>`) and the HOG's strafe drawn across
- *   the town's roofs (`town-hog`).
+ *   the line's middle (`town-hog`) and across the roofs of the twelve houses nearest it from 300 m (`town-roofs`, and
+ *   `town-roofs-bare` without it).
  *
  *   node tools/inkCanopyShots.mjs <out folder> <mission>
  *
@@ -79,7 +80,7 @@ try {
       await page.evaluate(() => window.__strike.pickType('light')); await wait(400);
       await page.mouse.move(at.x, at.y, { steps: 6 }); await wait(1100);
       await shot(`aim-woods-${cam}`);
-      await page.keyboard.press('Escape'); await wait(200);
+      await away();
     }
     await look(WOODS, 450);
     await hog(WOODS, 'hog-woods');
@@ -89,6 +90,12 @@ try {
     for (const [k, s] of stretches.entries()) { await look(s.mid, 400); await shot(`town-s${k}`); }
     const middle = stretches[Math.floor(stretches.length / 2)]?.mid;
     if (middle) { await look(middle, 400); await hog(middle, 'town-hog'); }
+    // (Across the roofs: the strafe over the middle of the twelve houses nearest the line's middle, from 300 m.)
+    const houses = middle ? await page.evaluate(([x, y]) => window.__strike.buildingsNear(x, y, 12), [middle.x, middle.y]) : [];
+    if (houses.length) {
+      const roofs = { x: houses.reduce((t, h) => t + h.x, 0) / houses.length, y: houses.reduce((t, h) => t + h.y, 0) / houses.length };
+      await look(roofs, 300); await shot('town-roofs-bare'); await hog(roofs, 'town-roofs');
+    }
   }
 } catch (e) { console.error(`inkCanopyShots: ${e?.stack ?? e}`); code = 1; }
 finally {

@@ -7,9 +7,10 @@
  * - The ground's: thrown by the projector straight down onto the first surface its light meets, a treetop, a roof or
  *   the ground, at full strength there (the owner, 2026-12-14: "fall on treetops and roofs at full strength, like a
  *   real projector, instead of fading out under them"). The pixel's point rebuilt from the scene's depth: one more than
- *   GROUND_OVER m over the ground's height is a crown's or a roof's, and the marks are read at that point's place on the
- *   map (the light falls straight down, so a mark lies on a crown right over where it lies on the ground); else the
- *   ground's, the ray settled onto the ground's heights (on the drawn slope). Matched to the world by `world` (0 pure,
+ *   GROUND_OVER m over the ground's height is a crown's or a roof's, and the pixel's ray is settled onto a lid that high
+ *   over the ground's heights (a roof's plane; a wood's crowns as one smooth canopy, at most CROWN_M), the marks read at
+ *   that point's place on the map (the light falls straight down, so a mark lies on a crown right over where it lies
+ *   on the ground); else onto the ground's heights (on the drawn slope). Matched to the world by `world` (0 pure,
  *   1 matched): the distance haze laid on it (far marks recede, never below MATCH.floor of their strength) and a touch
  *   of the grade's colour. Each is felt-tip ink on the projector's sheet (feltTip.ts): it only darkens and tints what
  *   it falls on, its stroke streaky and uneven.
@@ -34,6 +35,11 @@ type V3 = THREE.Node<'vec3'>;
 
 /** A point seen this much over the ground's height (and two texels of the depth's error) is a crown's or a roof's, m. */
 const GROUND_OVER = 3;
+/** The highest a lid over crowns is laid, m over the ground: about a grown tree's crown's shoulders (src/render/trees
+ * forest.ts TREE_HEIGHT 20 m, its trees 0.6 to 1.15 of it): a roof stands under it on its own plane. */
+const CROWN_M = 14;
+/** How far round the pixel its four more depth samples vote, CSS px (besides the depth's own texel). */
+const VOTE_PX = 1.5;
 /** The secant steps the ground's point under a pixel takes after its first step down its ray (marksOver). */
 const GROUND_STEPS = 3;
 /** The most a pen stroke's (projector.ts PEN_M) colours are parted by the lens, of its half width. */
@@ -93,27 +99,39 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
     const seenDepth = depth.sample(screenUV).x;
     // The ground's marks, where the pixel sees the world.
     If(seenDepth.lessThan(0.999999), () => {
-      // The first surface the projector's light meets over the pixel's point: the point the pixel sees (the scene's
-      // depth), a crown's or a roof's where it stands more than GROUND_OVER m (and two texels of the depth's error) over
-      // the ground's height. (Under them the marks were drawn faint at the ground under the crown, and on Geisa-south's
-      // woods half the Ulster bridge's ring was lost, 2026-12-14.)
+      // The first surface the projector's light meets over the pixel's point (the owner, 2026-12-14: ink on treetops and
+      // roofs at full strength; under them it was drawn faint at the ground under the crown, and half the ULSTER
+      // bridge's ring was lost in the wood). The pixel's point and four round it (a texel of a depth drawn below the
+      // canvas's size, and VOTE_PX more) each tested for a crown or a roof: more than GROUND_OVER m (and two texels of
+      // the depth's error) over the ground's height. Where half of them are, the marks lie on a lid that high over the
+      // ground (the highest of them, at most CROWN_M): a roof's own plane, a wood's crowns as one smooth canopy. (Each
+      // leaf's own point threw a line into specks across a wood, its crowns' heights metres apart pixel to pixel; and
+      // the vote keeps the gaps between crowns on the lid, 2026-12-14.)
       const w0 = u.inverse.mul(vec4(ndc, seenDepth, 1)), seen = w0.xyz.div(w0.w).toVar();
-      const over = seen.y.sub(heightAt(seen.x, seen.z.negate())), texel = length(seen.sub(u.eye)).mul(u.perPx).div(depthScale);
-      const isTop = over.greaterThan(texel.mul(2).add(GROUND_OVER));
-      // The ground's own point: where the pixel's ray meets the ground's height, a step down the ray to the ground's
-      // height there, then secant steps (each from the last two points' misses): the ground's heights, smooth where the
-      // depth far off is coarse. (Two plain steps left the point metres off over a slope, 2026-12-12; the secant settles
-      // it to centimetres.)
+      const reach = vec2(0.5, 0.5).div(u.view.mul(depthScale)).div(u.cssToBuffer).add(vec2(VOTE_PX, VOTE_PX).div(u.view));
+      const topShare = float(0).toVar(), lid = float(0).toVar();
+      for (const [sx, sy] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+        const uv = screenUV.add(reach.mul(vec2(sx, sy))), di = depth.sample(uv).x;
+        const wi = u.inverse.mul(vec4(uv.x.mul(2).sub(1), float(1).sub(uv.y.mul(2)), di, 1)), pi = wi.xyz.div(wi.w);
+        const overI = pi.y.sub(heightAt(pi.x, pi.z.negate())), texelI = length(pi.sub(u.eye)).mul(u.perPx).div(depthScale);
+        const isTopI = di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER)));
+        topShare.addAssign(select(isTopI, float(0.2), float(0))); lid.assign(select(isTopI, max(lid, overI), lid));
+      }
+      lid.assign(select(topShare.greaterThan(0.5), min(lid, CROWN_M), float(0)));
+      // Where the pixel's ray meets the lid (the ground's height where there is none): a step down the ray to it, then
+      // secant steps (each from the last two points' misses): the ground's heights, smooth where the depth far off is
+      // coarse. (Two plain steps left the point metres off over a slope, 2026-12-12; the secant settles it to
+      // centimetres.)
       const ray = normalize(seen.sub(u.eye)), down = max(ray.y.negate(), 0.02);
-      const missAt = (t: F) => { const at = u.eye.add(ray.mul(t)); return at.y.sub(heightAt(at.x, at.z.negate())); };
+      const missAt = (t: F) => { const at = u.eye.add(ray.mul(t)); return at.y.sub(heightAt(at.x, at.z.negate())).sub(lid); };
       const t0 = length(seen.sub(u.eye)).toVar(), m0 = missAt(t0).toVar(), t1 = t0.add(m0.div(down)).toVar(), m1 = missAt(t1).toVar();
       for (let step = 0; step < GROUND_STEPS; step++) {
         const dt = t1.sub(t0), dm = m1.sub(m0), isSecant = abs(dt).greaterThan(1e-3).and(dm.div(select(abs(dt).greaterThan(1e-3), dt, float(1))).lessThan(-0.01));
         const next = select(isSecant, t1.sub(m1.mul(dt).div(select(isSecant, dm, float(-1)))), t1.add(m1.div(down)));
         t0.assign(t1); m0.assign(m1); t1.assign(next); m1.assign(missAt(t1));
       }
-      // (A crown's or a roof's: its own point, the marks read at its place on the map, at full strength.)
-      const p = select(isTop, seen, u.eye.add(ray.mul(t1))).toVar();
+      const p = u.eye.add(ray.mul(t1)).toVar();
+      const over = seen.y.sub(heightAt(seen.x, seen.z.negate()));
       // (The ground a CSS px to the right and a px down moves the point by: at a grazing view a stroke across the view is
       // squashed, so its width is measured across it on the screen, not by one size of a px.)
       const onPlane = (at: V2) => { const w = u.inverse.mul(vec4(at, 0.5, 1)), dir = w.xyz.div(w.w).sub(u.eye).normalize(); const r = u.eye.add(dir.mul(p.y.sub(u.eye.y).div(select(dir.y.abs().lessThan(1e-4), float(-1e-4), dir.y)))); return vec2(r.x, r.z.negate()); };
