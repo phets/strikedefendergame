@@ -57,9 +57,11 @@ export function forecastFriendly(s: Battle, b: Balance, a: AssetSpec, w: WeaponS
     return loss > 1e-9 ? [{ id: u.id, at: unitPlace(b, u), loss, isDown: u.hp <= 0 }] : [];
   });
   if (!tanks) return units;
-  // Our tanks at the front (src/rules/front.ts), each where it stands now.
-  const ours = withIt.front!.ours.flatMap((t, n) => {
-    const loss = (without.front!.ours[n]?.hp ?? 0) - t.hp, now = s.front!.ours[n]!;
+  // Our tanks at the front (src/rules/front.ts), each where it stands now. Matched by id: a platoon of ours can arrive
+  // while the copies are stepped, so their lists can be longer than now's (a tank not on the map yet is shown where the
+  // copy has it).
+  const ours = withIt.front!.ours.flatMap(t => {
+    const loss = (without.front!.ours.find(o => o.id === t.id)?.hp ?? t.hp) - t.hp, now = s.front!.ours.find(o => o.id === t.id) ?? t;
     return loss > 1e-9 ? [{ id: t.id, at: { x: now.x, y: now.y }, loss, isDown: t.hp <= 0 }] : [];
   });
   return [...units, ...ours];

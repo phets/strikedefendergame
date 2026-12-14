@@ -1158,6 +1158,28 @@ stands and the loose chapter card are gone; the battle's own shelf (`src/ui/shel
   `userData.dark` for `freeScene`. Nothing in the case turns: a turning model would need its bulb's shadow drawn
   every frame.
 
+## Current state (2026-12-14): the 12-hour watch
+
+The owner's watch (2026-12-14: "The watch should have 12 hours and show the time ... There has to be no countdown to
+enemy waves neither on the watch, nor in the audio cue"; "make the clock hands black"). Still in the top-right corner:
+the follow-up lays it flat left of the folding ruler.
+
+- **The clock** (`missionClock.ts`, pure): the watch shows Zulu, as the briefings do. The briefed hour is `look.hour`
+  less 2, on the hour; the briefed wave is the mission's first `counter` wave, else its first `push` wave, else wave 0
+  (only the mission's own list: an act's waves wait on the player's ground). Start = briefed hour − that wave's due
+  time (`first`, then each `before`, `every` when absent, 0 for `with`). Geisa: hold 07:58:00, nw 07:59:40,
+  south 07:54:20, town 06:59:00 (its 07:00 counter-attack is act 2's, so its first wave is pinned instead).
+  `briefLayout.ts briefHourZ` reads the same hour.
+- **The face** (`stopwatchDial.ts`): white enamel, minute track, hours in Leroy Lettering. The model's file is
+  untouched: its sub-dial is raised flush at load and painted with the face's own disc there; its hands are hidden and
+  three black ones made in `stopwatchModel.ts` (`makeHands`). The hands step a whole game second (with the escapement's
+  tick), so the picture is drawn once a game second.
+- **The speed:** no printing; at ×4 the pusher at two stays latched in (`sinkPressed`), and the second hand steps four
+  times as often.
+- **Gone:** the sub-dial's countdown, the time and wave windows, the red speed figure, the watch's and the HUD's
+  countdown ticks (`strike:watch` `countdown`, `soundCues` `countdown`, `hudCues` `waveTick`), and the TEMPO star's
+  at-risk call ("fifteen seconds to the next column"). `data-time` now reads HH:MM:SS.
+
 ## Current state (2026-12-06): one key registry, Wave 2 lane B (UI-B7, C20)
 
 Every key the game listens for goes through `src/ui/keymap.ts` (a pure refactor: no key changed). `KEYMAP` is the one

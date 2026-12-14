@@ -42,6 +42,7 @@ import { marksDrawer } from './battleMarks';
 import { HUD_PANELS, hudMount } from './battleHud';
 import { mountPanels } from '../ui/panels';
 import { startLoop } from './battleLoop';
+import { clockStartOf } from '../ui/missionClock';
 import { createProfileDirector } from './profileDirector';
 import { battleLayers, landedOf, layBattle, loadBattleModels } from './battleSetup';
 
@@ -157,7 +158,7 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   // The HUD, one list of panels (src/game/battleHud.ts HUD_PANELS): the unit shelf and its store, the
   // graphics and pause panels, the stopwatch and the feedback's motions. (A drag's Escape cancels the drag
   // before any panel hears it: the keys' order is src/ui/keymap.ts's, not the set-up order.)
-  const hud0 = await mountPanels(HUD_PANELS, hudMount(ctx, { root, status, shelfModel, watchModel, hasWatch, audio, leave: play.leave, missionName: play.mission?.name ?? '', reset: resetProgress, cardsOf, pickAsset, signal }), signal);
+  const hud0 = await mountPanels(HUD_PANELS, hudMount(ctx, { root, status, shelfModel, watchModel, hasWatch, clockStartS: clockStartOf(play.mission), audio, leave: play.leave, missionName: play.mission?.name ?? '', reset: resetProgress, cardsOf, pickAsset, signal }), signal);
   const { watch, stats, motions } = hud0.panels;
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight), { signal });
   // (The window as it is now: the view may have been built behind the sand table at another size, the window resized

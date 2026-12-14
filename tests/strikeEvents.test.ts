@@ -16,8 +16,8 @@ describe('the strike events', () => {
     page.window = win;
     const heard: unknown[] = [];
     onStrike('strike:watch', d => heard.push(d));
-    emitStrike('strike:watch', { part: 'countdown', seconds: 3 });
-    expect(heard).toEqual([{ part: 'countdown', seconds: 3 }]);
+    emitStrike('strike:watch', { part: 'crown' });
+    expect(heard).toEqual([{ part: 'crown' }]);
   });
 
   it('sends a bare event as a plain Event, as the page did', () => {
