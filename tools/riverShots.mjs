@@ -8,8 +8,9 @@
  * - `survey`: every 175 m along the river (src: the area's water lines, the Ulster's two in the table's box), a view at
  *   play zoom (`p<k>`, 800 m) and a close one across the water (`c<k>`, 170 m), and a top-down strip every 350 m
  *   (`t<k>`);
- * - `bridges`: the three crossings (south, town, north: the road bridges r5594 and r16103, and the front's crossing
- *   made for the game in ULSTER, `geisa-nw`, which is loaded for it), each close and at play zoom;
+ * - `bridges`: the three crossings (south, town, north: the road bridges r5594, r16103 and the B278's r15558 south-west
+ *   of Borsch, ULSTER's bridge to take, shot in `geisa-nw`), each close and at play zoom, and the B278 from Geisa to
+ *   Borsch from above (`north-top`);
  * - `worst`: the spots named in `tools/riverSpots.json` (the survey's worst), close.
  *
  * Each shot `<out>/<name>.jpg` (1600 × 900).
@@ -29,7 +30,7 @@ if (!out) throw new Error('riverShots: node tools/riverShots.mjs <out folder> [s
 mkdirSync(out, { recursive: true });
 
 /** The table's box (patch-geisa-wide), m. */
-const BOX = { x0: -3260, y0: -5456, x1: 1900, y1: -2876 };
+const BOX = { x0: -3260, y0: -5456, x1: 1900, y1: -2400 };
 /** The Ulster through the table, south to north (the area's water lines in the box, joined). */
 function ulster() {
   const w = JSON.parse(readFileSync('areas/pointalpha-1985/water.json', 'utf8'));
@@ -64,7 +65,8 @@ function cameras() {
     const named = (pre, v) => Object.fromEntries(Object.entries(v).map(([k, c]) => [`${pre}-${k}`, c]));
     return {
       'geisa-hold': { ...named('south', b(614, -5392, -0.9)), ...named('town', b(914, -4228, 0.4)) },
-      'geisa-nw': named('north', b(867, -3812, 0.9)),
+      // (The B278's: in a riverside wood, so its close view stands higher, looking up the river from the south-west.)
+      'geisa-nw': { ...named('north', { ...b(1479, -2718, -2.35), close: { at: { x: 1479, y: -2718 }, az: -2.35, el: 0.55, dist: 130 } }), 'north-top': { at: { x: 1150, y: -3550 }, az: 0, el: 1.55, dist: 2300 } },
     };
   }
   if (set === 'worst') return { 'geisa-hold': JSON.parse(readFileSync('tools/riverSpots.json', 'utf8')) };

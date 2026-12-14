@@ -221,13 +221,13 @@ function checkMissionFront(out: Problems, v: unknown): void {
   if (f.meeting === true) out.push('front.flank: none in a meeting');
 }
 
-/** Notes the problems of a front's bridge to take (`take`, optional; src/rules/frontTake.ts): a whole index into its
- * own `crossings`. */
+/** Notes the problems of a front's bridge to take (`take`, optional; src/rules/frontTake.ts): its line bank to bank,
+ * two points or more. */
 function checkTake(out: Problems, f: Record<string, unknown>): void {
   if (f.take === undefined) return;
-  const n = Array.isArray(f.crossings) ? f.crossings.length : 0;
-  if (!n) { out.push('front.take: names a crossing, but the front has no `crossings`'); return; }
-  if (checkNumber(out, 'front.take', f.take, 0, n - 1) && !Number.isInteger(f.take)) out.push('front.take: not a whole number');
+  const pts = checkArray(out, 'front.take', f.take);
+  if (pts.length < 2) out.push('front.take: a line of two points or more, bank to bank');
+  pts.forEach((p, j) => checkPoint(out, `front.take[${j}]`, p));
 }
 
 /** Notes the problems of a front's objective (`v`, optional, at `at`: the mission's or an act's; src/rules/frontObjective.ts

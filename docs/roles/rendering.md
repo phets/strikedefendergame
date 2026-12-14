@@ -149,8 +149,10 @@ This game is WebGPU (HOUSE-RULES 0).
     downstream; the reflections' mask. The ground's painted water stays under it.
   - **The bridges** (`src/render/bridges/`): geometry built once, three materials, no textures. A road the map marks a
     bridge that crosses a course (`riverPart.ts`): the town's (r16103, within 700 m of the old town) red sandstone with
-    parapets, the south's (r5594) concrete with galvanised railings; the front's crossings made for the game that cross
-    a course (`crossingBridges.ts`: ULSTER's and EAST QUARTER's, the rules' bridge from the battle's start) an engineers'
+    parapets, the south's (r5594) and the B278's south-west of Borsch (r15558, ULSTER's bridge to take, on the table
+    since it grew north on 2026-12-14) concrete beam bridges with galvanised railings, as a federal road's over a small
+    river was built in the 1960s and 70s; the front's crossings made for the game that cross a course
+    (`crossingBridges.ts`: EAST QUARTER's, the rules' bridge from the battle's start) an engineers'
     panel bridge in place of the pontoons, its approaches painted on. A deck spans bank to bank at the road's level,
     abutments and wing walls at the water's edges, a pier where the opening passes 16 m. Their decks are ridden
     (`look.deckAt`, with the pontoons' in `heightAt`); the road paint under them is cut (`hardEdges.ts paintWorldRoad`,
@@ -196,10 +198,13 @@ This game is WebGPU (HOUSE-RULES 0).
   at most). profile-1 (5080, main 4f2b44b5 and this, one run each): median 6.2 and 6.2 ms, p95 8.7 and 8.4, p99 11.5
   and 11.1, GPU mean 2.53 and 2.50 ms. Painting the slides costs about 1.5 s more behind the olive screen.
 - **Geisa's big table** (`patch-geisa-wide`, the owner's choices of 2026-12-10: one big table, a rectangle, with the
-  eastern part of Rasdorf). **x -3260 to 1900, y -5456 to -2876**: 5.16 by 2.58 km, 13.3 km², 2,114 buildings, 1,065
-  fields, 75,000 trees of its own; 81 MB of files (8.9 MB gzipped), committed as every table's are. Its edges: west
+  eastern part of Rasdorf). **x -3260 to 1900, y -5456 to -2400**: 5.16 by 3.06 km, 15.8 km², 2,237 buildings, 1,297
+  fields, 97,600 trees of its own; 101 MB of files (11.4 MB gzipped), committed as every table's are. Its edges: west
   just behind the stream on Rasdorf's west side (the village's own edge; no line through Rasdorf is free of houses, so
-  the stream is the break: the 70-odd houses west of it are the far ground's), north 500 m past the camp at Point Alpha,
+  the stream is the break: the 70-odd houses west of it are the far ground's), north 976 m past the camp at Point Alpha (grown 476 m on 2026-12-14 to take in the B278's bridge over the Ulster
+  south-west of Borsch, r15558, ULSTER's bridge to take, with 300 m of its road past it: the far ground's dark roads
+  overlap a table 260 m in from its edge, `farGround.ts BLEND`, and the bridge stands clear of them; the border kit's course grown
+  with it from the Kolonnenweg's next way, OSM 32016599),
   east the first table's, south 64 m past the Ulster bridge (614, -5392) and no further (the village south-west of it
   starts at y -5472 and would be cut). The first table, `patch-geisa`, stays for the old missions; a mission names its
   table (`"patch"` in its file, src/game/places.ts).
