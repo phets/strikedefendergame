@@ -27,6 +27,7 @@ import { holdOne, walkedWhileShown } from '../core/stillMatrices';
 import { pose } from './boneClip';
 import type { StagePose } from '../../contract/snapshot';
 import type { FirePoint } from '../units/houseFlames';
+import { ARCHETYPES } from './collapsePlan';
 import { ONE_BLOW_S, loadStaged, stagesOf, type StagedBakes, type StagedTimes } from './stagedFalls';
 import type { HeightFn } from '../types';
 import { OFF, TIMING, type CollapseLook, type Down, type Piece } from './collapseShared';
@@ -44,7 +45,9 @@ export interface HouseCollapses { group: THREE.Group; /** Each frame: the snapsh
   /** A staged house's roof hole (the area's frame, m; z its height, three's y), where its smoke rises, or null. */ openingOf(index: number): { x: number; y: number; z: number } | null; readonly dust: LoosePuff[]; count(): number; /** Settled once the bakes are loaded and the warm-up stands (or they failed): the scene's build waits
  * for it, so the view's warm-up behind the table builds them with the world. */ ready: Promise<void>;
   /** Settled once the ready clones made in idle time from the first sync on (fillPool) are all made (at once with
-   * `?collapseOff=pool`): what a check waits on, not the wall clock. */ pooled: Promise<void> }
+   * `?collapseOff=pool`): what a check waits on, not the wall clock. */ pooled: Promise<void>;
+  /** The staged bakes' warm-up for the view's, behind the table (a hidden group; `done` once it is built, the battle's own
+   * then left out), or null. */ warmParts(): Promise<{ parts: THREE.Object3D; done(): void } | null> }
 
 /** The look on the houses' trim sheet `t`: the house's faces drawn from it as the chimneys are (the bake's uvs are the
  * sheet's), the cut faces, timbers and rubble a broken brick and plaster. */
@@ -156,7 +159,7 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
   let staged: StagedBakes | null = null;
   // (Once loaded, their warm-up too: each staged bake stood far under the ground one a frame, after the collapses'.)
   let stagedWarm: THREE.Group | null = null, stagedNext = 0;
-  void ready.then(() => (bakes && !OFF.has('staged') ? loadStaged(dir) : null)).then(b => {
+  const stagedLoaded = ready.then(() => (bakes && !OFF.has('staged') ? loadStaged(dir) : null)).then(b => {
     staged = b;
     if (!b || OFF.has('warm')) return;
     stagedWarm = new THREE.Group();
@@ -224,6 +227,24 @@ export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (
   const fires: FirePoint[] = [], spot = new THREE.Vector3();
   return {
     group, dust, ready, pooled, fires, count: () => downs.size,
+    /** The staged bakes' whole warm-up (each bake each way: plain, mirrored, settled, settled and mirrored) in a group
+     * never shown in play: shown only by the view's warm-up behind the table (lookView.ts warmLater), so their
+     * pipelines are made by the GPU's compiler, and their buffers, while the table stands. In the battle, from 2.5 s,
+     * its pipelines took 2.2 s of the compiler's threads and its first draws held a frame's buffer writes some 90 ms:
+     * frames of 120 to 180 ms (the RTX 3070 laptop, 2026-12-13). `done()` once the view has built it: the battle's own
+     * staged warm-up left out. Null where they never load. */
+    async warmParts() {
+      await stagedLoaded;
+      // (Once: none once built, here or by the battle's own.)
+      if (!staged || !bakes || !stagedWarm || OFF.has('warm')) return null;
+      const parts = new THREE.Group(), all = ARCHETYPES.length * 16;
+      parts.name = 'staged warm-up behind the table';
+      parts.position.y = -WARM.under;
+      for (let n = 0; n < all; n++) warmStaged(parts, staged, bakes, look, n);
+      parts.visible = false;
+      group.add(parts);
+      return { parts, done: () => { if (stagedWarm) group.remove(stagedWarm); stagedWarm = null; } };
+    },
     openingOf(index) {
       const p = downs.get(index)?.pieces.find(q => q.fires?.length);
       const hole = p?.fires?.find(o => o.name === 'fire_2') ?? p?.fires?.[0];

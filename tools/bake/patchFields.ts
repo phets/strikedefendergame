@@ -165,8 +165,9 @@ const BANK_REACH = 26, BANK_FLAT = 9, BANK_DEPTH = 1.1;
  * between embankments into the 30 m grid's heights, and the river now drawn at its 10 m showed as a canal): within
  * BANK_REACH m of a river's line the ground is lifted to the meadow's level round it (the heights at BANK_REACH to
  * BANK_REACH + 12 m, averaged nearby), then a gentle bank carved down to the water: level from BANK_FLAT m, the water
- * BANK_DEPTH m below it at the line. */
-export function levelRiverBanks(raw: Raw, box: Box, heights: Float32Array, n: number, ny: number, waterArea?: Float32Array, wn = 0, wny = 0): void {
+ * BANK_DEPTH m below it at the line; `isLiftOnly`, the lift alone (the rivers' courses carve their channels,
+ * riverCourse.ts). */
+export function levelRiverBanks(raw: Raw, box: Box, heights: Float32Array, n: number, ny: number, waterArea?: Float32Array, wn = 0, wny = 0, isLiftOnly = false): void {
   const rivers = raw.tiles.flatMap(t => t.lines).filter(l => l.kind === 'river').flatMap(l => outsideWater(l.pts, box, wn, wny, waterArea).map(pts => ({ pts, width: waterWidth(l), kind: 1 })));
   if (!rivers.length) return;
   const g = { n, ny, step: HSTEP, x0: box.x0, y0: box.y0 }, d = lineDistance(rivers, g, BANK_REACH + 14).dist;
@@ -184,7 +185,8 @@ export function levelRiverBanks(raw: Raw, box: Box, heights: Float32Array, n: nu
   for (let c = 0; c < n * ny; c++) {
     if (d[c]! >= BANK_REACH || num[c]! < 1) continue;
     const meadow = sum[c]! / num[c]!, fade = Math.min(1, Math.max(0, (BANK_REACH - d[c]!) / 6));
-    const bank = meadow - BANK_DEPTH * Math.max(0, Math.min(1, (BANK_FLAT - d[c]!) / (BANK_FLAT - 3)));
+    // (Lifted only, where the rivers' courses carve their own channels: riverCourse.ts.)
+    const bank = isLiftOnly ? meadow : meadow - BANK_DEPTH * Math.max(0, Math.min(1, (BANK_FLAT - d[c]!) / (BANK_FLAT - 3)));
     // The bank's profile, blended in over the reach's outer 6 m.
     heights[c] = heights[c]! + (bank - heights[c]!) * fade;
   }

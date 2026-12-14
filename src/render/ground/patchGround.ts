@@ -31,6 +31,10 @@ export interface PatchFile {
   heights: { step: number; nx: number; ny: number };
   weights: { step: number; nx: number; ny: number; layers: number };
   materials: { id: string; source: string }[];
+  /** The old town's middle (a table's), m, the area's frame. */
+  oldTown?: { x: number; y: number };
+  /** The rivers' courses (tools/bake/riverCourse.ts): each its half width and its points (x, y, the water's level), m. */
+  rivers?: { list: readonly { half: number; pts: readonly number[] }[] };
 }
 
 /** patch.json as the baker writes it: a square table by its side and one count a grid, a rectangle by both

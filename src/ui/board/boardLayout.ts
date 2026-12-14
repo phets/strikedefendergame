@@ -28,7 +28,7 @@ import type { Rung } from '../../render/core/quality';
  * - **lettered:** Leroy Lettering (Routed Gothic, Darren Embry, OFL 1.1, subset and renamed: src/ui/fonts/
  *   leroy-lettering.woff), capitals only, 8.9 mm capitals on the A4 sheet (a Leroy 350 template), letters spaced wide
  *   and a clear word space. One title a sheet, the mission's or chapter's name, the result's line, the choices pressed
- *   (MAP, AGAIN, GO ON, NEXT, the chapters on the map menu).
+ *   (MAP, AGAIN, NEXT, START and BACK on a briefing, the chapters on the map menu).
  * - **typed:** Special Elite (Astigmatic, Apache 2.0, src/ui/fonts/special-elite.woff; the owner's typewriter face of
  *   2026-12-12, with its slashed zero), 4.2 mm capitals, set on a fixed pitch (a large typewriter element). Everything
  *   else: the head line, labels, values, a scale's figures, the graphics' settings.
@@ -96,8 +96,18 @@ export const FIGURE = { gap: 10 * MM_U } as const;
 /** The slide's width for each unit of its height (the board's face: 4 by 3). */
 export const ASPECT = 4 / 3;
 
-/** The felt tip's ink: one black pen for every mark on the wall's sheets (the lead, 2026-12-13). */
-export type Ink = 'black';
+/** The felt tip's ink: one black pen for every mark on the wall's sheets (the lead, 2026-12-13); the mission briefing's
+ * map draws in five more STABILO OHPen colours (the owner's approved briefing of 2026-12-13: briefMap.ts): the enemy's
+ * red, our blue, the woods' green, the towns' brown, the river's cyan. */
+export type Ink = 'black' | 'red' | 'blue' | 'green' | 'brown' | 'cyan';
+
+/** The slide's texels high (boardArt.ts paints it; its width ASPECT times as many). */
+export const SLIDE_H = 1536;
+/** The one felt tip's stroke, texels on the slide (the owner, 2026-12-12: "All strokes on the map have the same width
+ * (the stabilo felt tip pens)"), and the same in the A4 sheet's millimetres (about 1.47 mm: the wall's one pen, which the
+ * briefing's map keeps too, the art director's decision of 2026-12-13). */
+export const PEN_TIP = Math.round(SLIDE_H * 0.0062);
+export const PEN_MM = PEN_TIP / (SLIDE_H * MM_V);
 
 /** Writing that is only read: its text, where it stands (`u` at `align`'s end, `v` its capitals' middle line), its
  * hand, ink; `isFigure` for figures that change while the slide is up (laid from kept characters: boardArt.ts). */
@@ -115,8 +125,11 @@ interface Star { kind: 'star'; u: number; v: number; size: number; isFilled: boo
 interface Check { kind: 'tick' | 'cross'; u: number; v: number; size: number; ink: Ink }
 /** The studio's fez drawn in one felt-tip outline, its foot's middle at (u, v), `size` high (a share of the height). */
 interface Fez { kind: 'fez'; u: number; v: number; size: number; ink: Ink }
+/** A picture painted apart and laid into the box (u0, v0) to (u1, v1) with one draw: the mission briefing's map, by its
+ * mission's id (`key`; briefArt.ts paints it in steps and keeps it). */
+interface MapPicture { kind: 'map'; key: string; u0: number; v0: number; u1: number; v1: number }
 /** Anything on a slide. */
-export type Item = Text | Word | Scale | Rule | Star | Check | Fez;
+export type Item = Text | Word | Scale | Rule | Star | Check | Fez | MapPicture;
 
 /** A box on the slide: its left, top, right and bottom (u, v); a word's also where its chosen line lies (v). */
 export interface Box { u0: number; v0: number; u1: number; v1: number; under?: number }
@@ -143,6 +156,8 @@ function writing(text: string, hand: Hand, x: number, y: number, o: Partial<Text
 function word(id: string, text: string, hand: Hand, x: number, y: number, o: Partial<Word> = {}): Word {
   return { kind: 'word', id, text, u: uOfMm(x), v: vOfMm(y - HANDS[hand].capMm / 2), hand, ink: 'black', align: 'left', ...o };
 }
+/** Writing and a word to press, laid as the sheets lay them (the briefing's column: briefLayout.ts). */
+export { writing as writingAt, word as wordAt };
 /** A straight rule across the sheet at `y` mm, from margin to margin (or `x0` to `x1`). */
 const ruleAt = (y: number, x0: number = SHEET_MM.left, x1: number = SHEET_MM.right): Rule => ({ kind: 'rule', u0: uOfMm(x0), v0: vOfMm(y), u1: uOfMm(x1), v1: vOfMm(y), ink: 'black' });
 /** The head line: the game's place at the left, `right` typed at the right margin. */

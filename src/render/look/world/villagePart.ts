@@ -14,6 +14,7 @@ import { REACH as FAR_REACH, farHeight } from '../../ground/farGround';
 import { footprintsAround, footprintsIn, townOf, createVillage } from '../../houses/village';
 import { collapseLook, createHouseCollapses, type HouseCollapses } from '../../destruction/collapse';
 import { propPlanInPieces } from '../../props/propPlan';
+import { fromWater } from '../../ground/riverWater';
 import { driveRibbons } from '../../houses/driveRibbons';
 import { drivesOf, openHedges } from '../../houses/drives';
 import { createProps as propsLayer, type Props } from '../../props/props';
@@ -225,7 +226,10 @@ export const villagePart: WorldPart = {
       // ground, and its control strip; left out with a warning if its course does not load.)
       const course = own?.border ? await loadBorderCourse(own.border) : null;
       const onBorder = course ? borderGround(course, course.strip.width / 2 + 6) : null;
-      const all = course ? [...plan.filter(q => !onBorder!(q.x, q.y)), ...borderPlaces(course)] : plan;
+      // (None in a river's water or on its bank's edge, where the bake's courses run: a village's place-name sign and its
+      // telephone box stood in the Ulster at Geisa's town bridge, laid by the road before the channel was the course's.)
+      const rivers = p.rivers?.list ?? [], dry = rivers.length ? plan.filter(q => fromWater(rivers, q.x, q.y) > 2.5) : plan;
+      const all = course ? [...dry.filter(q => !onBorder!(q.x, q.y)), ...borderPlaces(course)] : dry;
       if (course) scene.add(controlStrip(course, bilinear));
       props = propsLayer(all, PROPS_KITS, bilinear);
       scene.add(props.group);

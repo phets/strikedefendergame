@@ -41,6 +41,7 @@ import { createFlightFx, type FxExtra } from '../../units/flightFx';
 import { createBridgeSpans } from '../../destruction/bridgeSpans';
 import { paintRoad } from '../../ground/hardEdges';
 import { createPontoonBridges } from '../../units/pontoons';
+import { createCrossingBridges } from '../../bridges/crossingBridges';
 import { createBooms } from '../../units/explosions/booms';
 import { setFxSun } from '../../units/explosions/gpuFx';
 import { blastSheets } from '../../units/explosions/blasts';
@@ -222,7 +223,10 @@ export async function createBattleLayers(c: LayerContext) {
   // The battle's crossings made for the game, as pontoon bridges on the water (pontoons.ts): a lake's or the sea's, or a
   // river's (the area's rivers, narrower than the land grid's cells: a front's crossing over the Ulster).
   const pontoons = createPontoonBridges(scene, c.groundAt, (x, y) => isWater(x, y) || isInRiver(area.rivers, x, y));
-  c.setDeckAt(pontoons.deckAt);
+  // (A crossing over one of the patch's river courses is a fixed bridge instead (crossingBridges.ts), and the world's
+  // road bridges' decks are ridden too (riverPart.ts).)
+  const crossingBridges = createCrossingBridges(scene, c.groundAt, look.patch.rivers?.list ?? []);
+  c.setDeckAt((x, y) => pontoons.deckAt(x, y) ?? crossingBridges.deckAt(x, y) ?? look.deckAt(x, y));
   // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
   setFxSun(look.sun);
   // (The explosion bench, ?fxbench=1, dev only: src/dev/fxlab/bench.ts; no build carries it.)
@@ -285,7 +289,7 @@ export async function createBattleLayers(c: LayerContext) {
         look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, camera.position, s.staged ?? NO_STAGED);
         look.props?.update(s.marks, s.clock.time);
         spans.sync(s.bridges, s.bridgesDown, s.clock.time);
-        pontoons.sync(s.crossings, s.clock.time);
+        pontoons.sync(crossingBridges.sync(s.crossings), s.clock.time);
         if (s.fallen !== fallenFor) { fallenFor = s.fallen ?? null; fallenSet.clear(); for (const f of s.fallen ?? NO_FALLEN) fallenSet.add(f.index); }
         eyeAt.x = camera.position.x; eyeAt.y = -camera.position.z;
         houseDamage.sync(s.staged ?? NO_STAGED, fallenSet, s.clock.time, eyeAt);

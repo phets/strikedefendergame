@@ -93,6 +93,51 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **The Ulster at Geisa and its three bridges** (`world/river-bridges`; the owner, 2026-12-13: the terrain along the river
+  "breaks and does strange things", the bridges "need to actually look like bridges over a river"). Found by
+  `tools/riverShots.mjs` (survey every 175 m, play zoom and close, a top-down strip; `bridges`; `worst`, the spots in
+  `tools/riverSpots.json`): the river was paint on the 4 m mesh along the map's coarse line (straight reaches, sharp
+  kinks, the paint sliding up the banks, pale foam rims like canal walls), cut where the old table's 25 m channel was
+  kept as water areas (`keep`: seams where line and area met, ghost bank lines beside it in the town and north),
+  hidden under riverside crowns in the woods, and every bridge road paint over water.
+  - **The bake** (`tools/bake/riverCourse.ts`, from `patch.ts` for a table's patch): each river a course, its corners
+    rounded (at most 4 m off the map's line: the rules' river stays the map's), a point every 4 m with its water level
+    (1.5 m under the lower bank, smoothed over 60 m, a least-squares fit that never rises downstream), its channel
+    carved (bed 0.9 m under, banks never under the water); patch.json `rivers`. The water areas within 30 m of a course
+    are land; trees are kept 4.5 m off the water. Everything else is baked exactly as before (byte-identical away from
+    the river: fields, plots, weights, edges.bin, the trees' random stream). Rebuilt with the repo's tools:
+    `tableRaw.ts` then `patch.ts` (the Overpass cache, `strike-bake-cache/pointalpha`).
+  - **The water** (`src/render/ground/riverWater.ts`, world part `riverPart.ts`): a ribbon at the course's level, its
+    edges 1.8 m under the banks, drawn with `waterLook.ts`'s water (the shore's foam narrowed to the waterline), streaks drifting
+    downstream; the reflections' mask. The ground's painted water stays under it.
+  - **The bridges** (`src/render/bridges/`): geometry built once, three materials, no textures. A road the map marks a
+    bridge that crosses a course (`riverPart.ts`): the town's (r16103, within 700 m of the old town) red sandstone with
+    parapets, the south's (r5594) concrete with galvanised railings; the front's crossings made for the game that cross
+    a course (`crossingBridges.ts`: ULSTER's and EAST QUARTER's, the rules' bridge from the battle's start) an engineers'
+    panel bridge in place of the pontoons, its approaches painted on. A deck spans bank to bank at the road's level,
+    abutments and wing walls at the water's edges, a pier where the opening passes 16 m. Their decks are ridden
+    (`look.deckAt`, with the pontoons' in `heightAt`); the road paint under them is cut (`hardEdges.ts paintWorldRoad`,
+    a layer kept under the battle's `paintRoad`). Not destructible: no Geisa mission names a bridge in `bridges`; one
+    that does needs 3D Models' bakes (`bridgeSpans.ts`).
+  - **The art director's round** (2026-12-14, crops in the notes' `art-direction/river-bridges/`): the town bridge is
+    red Main sandstone coursed by the world's position (`stoneBridge.ts`: blocks 1.15 by 0.48 m, each its own dull
+    brown-red, thin darker joints) with two low segmental arches cut through its elevation (one under 9 m of opening),
+    a pier with cutwaters, a coping and a string course, wing walls stepping down into the bank; the water under every
+    deck darkened, its sky cut and no reflection there, a quarter within 14 m (`riverWater.ts waterUnder`: up to 8 decks
+    in one uniform array); a deck's end where the bank has done rising and the road paint's cut inside it, the
+    carriageway in the roads' own paint (`PAINT[4]` in the painted look); no village prop within 2.5 m of the water
+    (`villagePart.ts`); the bank trees moved out onto the bank instead of removed; the carved banks painted damp with
+    reed tufts (`hardEdges.ts`, `riverBanks`: only where the patch has courses). Trap: `merged` used to mirror the
+    parts across (z negated), which turned every face inside out; the bridges' faces now wind the right way.
+  - **Frame cost** (`tools/busyMinute.mjs`, geisa-hold, 1920x1080, the 5080, the built look file, main and this
+    alternated): the clean runs alike, median 4.7 ms and p95 7.7 ms each, draws 209 against 205; the runs where another
+    session was on the card spiked on both (worst 111 and 101 ms, main once 414 ms). Every build's worst frame of a
+    clean run falls in its first 7 s (43 to 55 ms, main's too): the start, not the river. After the art director's
+    round (main 3f2ad399 against this, the card shared): median 4.9 against 5.0 ms, p95 10.4 against 11.5, draws 214
+    against 210; a second pair had another browser on the card (both over 16.6 ms at p95), void. Not measured on a
+    970-class card: the river and bridges add some 4 to 9 draws, about 10,000 triangles and a second shading of the
+    river's own pixels, estimated well under 0.5 ms there.
+
 - **The lens's chromatic aberration on the ink** (the owner, 2026-12-12: he missed the old neon lines' colour fringes).
   Each channel's ink shadow lands a little apart: red out from the lens's axis (the marks' square's middle,
   `LENS_AXIS`), blue in, `projector.ts lensShift`: 0.0025 m a metre from the axis, reckoned from at least 1.2 km, at most
