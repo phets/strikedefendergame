@@ -20,8 +20,10 @@ import { WATCH_PLACE } from './stopwatchPlace';
 /** The model's file (3D MODELS': assets/props/stopwatch, packed). */
 const MODEL = new URL('../../packed/props/stopwatch.glb', import.meta.url).href;
 /** The watch's own camera (the owner's note of 2026-11-28: the overlay's wide camera stretched it into an oval in its
- * corner): narrow, looking straight at it, its field of view in degrees; the picture's multisampling (a clean rim). */
-const OWN = { fov: 18, samples: 4 } as const;
+ * corner): narrow, looking at it, its field of view in degrees (long: the watch lying tilted back is deep, and a wide
+ * lens framed its near rim and its far bow unequally, leaving empty margins its presses covered); the picture's
+ * multisampling (a clean rim). */
+const OWN = { fov: 6, samples: 4 } as const;
 
 /** The watch under the map room's projector alone (src/ui/projectorLight.ts): its studio reflection and the dials' own
  * light kept at these shares (the room is dark), and a warm key from the lens: its colour (the room's lamp's), its
@@ -169,7 +171,12 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   const key = new THREE.DirectionalLight(PROJECTOR_KEY.color, 0);
   key.position.set(0, Math.cos(PROJECTOR_KEY.downRad), Math.sin(PROJECTOR_KEY.downRad));
   own.add(key);
-  const box = new THREE.Box3().setFromObject(turn), size = box.getSize(new THREE.Vector3());
+  // (Framed on its shown meshes only: a hidden part, the old dial's countdown pieces, stretched the frame past the
+  // watch, and the presses' box with it.)
+  turn.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  turn.traverse(o => { let shown = (o as THREE.Mesh).isMesh === true; for (let q: THREE.Object3D | null = o; q && shown; q = q.parent) shown = q.visible; if (shown) box.expandByObject(o, true); });
+  const size = box.getSize(new THREE.Vector3());
   turn.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-1);
   const half = Math.tan((OWN.fov * Math.PI) / 360), dist = size.y / 2 / half + size.z / 2;
   const camera = new THREE.PerspectiveCamera(OWN.fov, size.x / size.y, dist / 10, dist * 10);
