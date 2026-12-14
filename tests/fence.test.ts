@@ -72,9 +72,15 @@ describe('the border fence', () => {
     const fall = falls.get(10)!;
     // (North is the kit's back: turn 0 puts its front, +Z, toward the south.)
     expect(fall.way).toBe(-1);
-    expect(fall.t).toBeCloseTo(10 + 4 / 8 - 0, 0);
+    expect(fall.t).toBeCloseTo(10 + 4 / 8, 6);
     expect(tipOf(fall, fall.t - 1)).toBe(0);
     expect(Math.abs(tipOf(fall, fall.t + FALL.s / 2))).toBeLessThan(FALL.flat / 2);
     expect(tipOf(fall, fall.t + 60)).toBeCloseTo(-FALL.flat, 9);
+    // (The fence 50 m on from the border's line, as on the Geisa table: still the panels the way meets, then.)
+    const far = fallsOf(fence.map(p => ({ ...p, y: 50 })), [{ x: 0, y: 0, t: 10, heading: 0, width: 7 }], new Map());
+    expect([...far.keys()].sort((a, b) => a - b)).toEqual([8, 9, 10, 11]);
+    expect(far.get(9)!.t).toBeCloseTo(10 + 50 / 8, 6);
+    // (None where the way meets no fence within reach.)
+    expect(fallsOf(fence, [{ x: 0, y: 0, t: 10, heading: Math.PI / 2, width: 7 }], new Map()).size).toBe(0);
   });
 });
