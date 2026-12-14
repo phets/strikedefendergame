@@ -228,8 +228,7 @@ the lead's notes, art-direction/esc-menu/PLAN.md (mock-ups in mockups/, the dust
   gone): ESC opens; open, ESC goes back one sheet (on the list rolls the screen up), Space/P roll it up, arrows focus,
   Enter presses, - = the volume on its scale. A press or Enter only once the sheet has landed (`board.isLive`).
 - **The slide change** (`boardLayout.ts slideChangeAt`, `SLIDE_CHANGE`; `whiteboard.ts change()`): out 0.12 s eased in
-  (cubic), 0.04 s bare, in 0.18 s cubic ease out (never past its place: the owner, 2026-12-14, "remove the bounce";
-  it was ease-out-back, 2 % over), 0.8° skew settling by (1-u)². Deeper:
+  (cubic), 0.04 s bare, in by a hand (`handPush.ts`, below). Deeper:
   out left, in right; back reverses. The new picture is painted when the light is bare. The shader's `acrossU` moves
   only the sheet and its ink; the light stays put.
 - **Hover:** `HOVER_PEN.density` 0.84 (was 0.6): about twice the ink, clearly lighter than the chosen line at 1:1.
@@ -243,8 +242,21 @@ the lead's notes, art-direction/esc-menu/PLAN.md (mock-ups in mockups/, the dust
   cut the world out under each quad (dark squares). The motes use CustomBlending: colour One+One, alpha Zero+One.
 - **Nothing moves on the wall at rest** (the owner, 2026-12-14: "a subtle breathing animation ... I don't want that"):
   the beam's motes and the table's (`tableMotes.ts`, seen through the dark room under the screen) hold their places
-  and lights; they drifted and twinkled on 3-6 s sines. Every slide push (the board's `pushed`, the opening's `pushOf`,
-  the slide change) is a cubic ease out: a hand's quick start, slowing to rest, no overshoot or nudge back.
+  and lights; they drifted and twinkled on 3-6 s sines.
+- **A hand lays every slide on** (`src/ui/board/handPush.ts`; the owner, 2026-12-14, with a reference of a lecturer at
+  an overhead projector: "the slide reaches the projector one side first, while the other side is still in the hand and
+  lifted ... it is not in its correct final position. The professor asses the position and then refines it with a
+  nudge"; no hand or hand shadow): pushed in at full speed to a firm stop (the last 28 % of the push decelerating
+  evenly), its trailing side lifted (`lift` 1 to 0.8); the lifted side let fall in `FALL.s` 0.09 s; flat, off its place
+  by a fresh error (along ±0.4-1.8 % of the width, short or past; across up to 1 %; turned 0.15-0.8°); a pause of
+  80-150 ms; one smoothstep nudge of 150-250 ms. The slide change's push 0.18 s, the board's (`MOTION.handS`) 0.22 s,
+  the opening's to end by its beat's end (`HAND_TAIL_S`). **The lift on the face** (whiteboard.ts `LIFT`, `liftU`,
+  `liftSideU`): graded from the edge on the glass, the lifted side's picture magnified about the light's middle (up to
+  12 %, undone in one step in the face's shader) and out of focus by a mip bias (up to 3.2 levels), its cut edge
+  softened: no extra pass or taps. The error is the UI's own random (`newHandError`); `seedHands(n)` (and
+  `window.__board.seedHands`) makes it repeat; `__board.sheetAt()` reads the sheet's push, across, down, turn and lift;
+  `__board.stepBy(s)` with `slow(0)` steps the board on a fixed virtual clock (the pictures' frame-by-frame proof).
+  Pulled off as before (`pushed`, reversed: a quick slide-off).
 - **Stroke traces** (`boardArt.ts TRACES`, `?traces=off` for before/after pictures): `ribbonOn` varies each typed
   letter's optical density (0.8–1) and thins soft patches within it; `feltEdgesOn` lifts a felt stroke's core slightly
   (screen-blended white, 0.075, 0.45 of the tip), so its edges read darker. No specks, no end blots.
