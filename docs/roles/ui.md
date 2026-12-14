@@ -207,7 +207,8 @@ the lead's notes, art-direction/esc-menu/PLAN.md (mock-ups in mockups/, the dust
   gone): ESC opens; open, ESC goes back one sheet (on the list rolls the screen up), Space/P roll it up, arrows focus,
   Enter presses, - = the volume on its scale. A press or Enter only once the sheet has landed (`board.isLive`).
 - **The slide change** (`boardLayout.ts slideChangeAt`, `SLIDE_CHANGE`; `whiteboard.ts change()`): out 0.12 s eased in
-  (cubic), 0.04 s bare, in 0.18 s ease-out-back (k 0.743: 2 % of the travel over), 0.8° skew settling by (1-u)². Deeper:
+  (cubic), 0.04 s bare, in 0.18 s cubic ease out (never past its place: the owner, 2026-12-14, "remove the bounce";
+  it was ease-out-back, 2 % over), 0.8° skew settling by (1-u)². Deeper:
   out left, in right; back reverses. The new picture is painted when the light is bare. The shader's `acrossU` moves
   only the sheet and its ink; the light stays put.
 - **Hover:** `HOVER_PEN.density` 0.84 (was 0.6): about twice the ink, clearly lighter than the chosen line at 1:1.
@@ -219,6 +220,10 @@ the lead's notes, art-direction/esc-menu/PLAN.md (mock-ups in mockups/, the dust
   each frame the screen is out, ×0.15 over the lit pool, none seen below the wall's foot (they read as dots on the
   shelf's DYMO). **Trap:** the battle's overlay pass is laid over the world by its alpha; AdditiveBlending's alpha over 1
   cut the world out under each quad (dark squares). The motes use CustomBlending: colour One+One, alpha Zero+One.
+- **Nothing moves on the wall at rest** (the owner, 2026-12-14: "a subtle breathing animation ... I don't want that"):
+  the beam's motes and the table's (`tableMotes.ts`, seen through the dark room under the screen) hold their places
+  and lights; they drifted and twinkled on 3-6 s sines. Every slide push (the board's `pushed`, the opening's `pushOf`,
+  the slide change) is a cubic ease out: a hand's quick start, slowing to rest, no overshoot or nudge back.
 - **Stroke traces** (`boardArt.ts TRACES`, `?traces=off` for before/after pictures): `ribbonOn` varies each typed
   letter's optical density (0.8–1) and thins soft patches within it; `feltEdgesOn` lifts a felt stroke's core slightly
   (screen-blended white, 0.075, 0.45 of the tip), so its edges read darker. No specks, no end blots.

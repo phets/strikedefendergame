@@ -357,10 +357,11 @@ export function confirmSlide(p: { head: Head; title: string; lines: readonly str
 }
 
 /** The slide change between two sheets (the owner, 2026-12-13: "the old slide slides out, the new one slides in"), in
- * its beats, s: the old sheet slid out sideways, eased in; bare light; the new one slid in from the other side, eased
- * out, overshooting a little, its skew settling. Its travel (a share of the slide's width: the sheet wholly out of the
- * light), the ease-out-back's constant (about 2 % of the travel over), the skew at the start, rad. */
-export const SLIDE_CHANGE = { outS: 0.12, bareS: 0.04, inS: 0.18, travel: 1.05, overshoot: 0.743, skewRad: (0.8 * Math.PI) / 180 } as const;
+ * its beats, s: the old sheet slid out sideways, eased in; bare light; the new one slid in from the other side as a hand
+ * pushes it, a quick start slowing to rest on its place (a cubic ease out: never past it, no bounce, the owner of
+ * 2026-12-14), its skew settling. Its travel (a share of the slide's width: the sheet wholly out of the light), the skew
+ * at the start, rad. */
+export const SLIDE_CHANGE = { outS: 0.12, bareS: 0.04, inS: 0.18, travel: 1.05, skewRad: (0.8 * Math.PI) / 180 } as const;
 
 /** The slide change at `t` s, going `dir` (1 deeper: out to the left, in from the right; -1 back: the other way): which
  * sheet is on the glass (`old`, `none` or `new`), how far across it lies (a share of the slide's width, + to the right),
@@ -369,8 +370,8 @@ export function slideChangeAt(t: number, dir: 1 | -1): { sheet: 'old' | 'none' |
   const C = SLIDE_CHANGE;
   if (t < C.outS) { const u = Math.max(0, t / C.outS); return { sheet: 'old', x: -dir * C.travel * u * u * u, skew: 0, isDone: false }; }
   if (t < C.outS + C.bareS) return { sheet: 'none', x: 0, skew: 0, isDone: false };
-  const u = Math.min(1, (t - C.outS - C.bareS) / C.inS), w = u - 1, k = C.overshoot, e = 1 + (k + 1) * w * w * w + k * w * w;
-  return { sheet: 'new', x: dir * C.travel * (1 - e), skew: dir * C.skewRad * (1 - u) * (1 - u), isDone: u >= 1 };
+  const u = Math.min(1, (t - C.outS - C.bareS) / C.inS), left = (1 - u) ** 3;
+  return { sheet: 'new', x: dir * C.travel * left, skew: dir * C.skewRad * (1 - u) * (1 - u), isDone: u >= 1 };
 }
 
 /** The presets' words: their rung and label (the graphics panel's: 0 the full look … 5, L70, L100). */
