@@ -20,9 +20,21 @@ import { typedOrderOf } from './openingTimeline';
  * character's order). */
 export interface WallTitle { logo: HTMLCanvasElement; title: HTMLCanvasElement; year: Uint8Array }
 
+/** The wall's pictures painted, by their title: once a page (the room is built again behind each battle's result,
+ * and painting them there held a task some 178 ms on the RTX 3070 laptop, 2026-12-14). Only read: the board copies
+ * the year's codes and draws the pictures into its own. */
+const PAINTED = new Map<string, WallTitle>();
+
 /** The opening's pictures for the wall (see the module's notes; the sheets' faces loaded first, boardArt.ts
- * slideFaceIn). The title `name` lettered over 1985. */
+ * slideFaceIn). The title `name` lettered over 1985; painted once a page. */
 export function paintWallTitle(name: string): WallTitle {
+  let w = PAINTED.get(name);
+  if (!w) { w = paintTitle(name); PAINTED.set(name, w); }
+  return w;
+}
+
+/** The wall's pictures for title `name`, painted now. */
+function paintTitle(name: string): WallTitle {
   const logo = newBoardSlide();
   paintBoardSlide(logo, logoSlide());
   const t = titleSlide(name), title = newBoardSlide();
