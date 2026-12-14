@@ -37,6 +37,14 @@ This game is WebGPU (HOUSE-RULES 0).
   director, 2026-12-13, after a bomb's fireball washed the close frames out; then a lobed orange, its crevices darker, after a
   capped ramp drew a smooth peach blob), dark billows drawn over it. 58 particles a
   blast (408 before). The strips: `docs/shots/real-explosions/`.
+- **The dirt** (the owner, 2026-12-14: "the puffs of dirt are too obviously repetitions of the same sprite"): the
+  skirt and the landing puffs draw clumps of the dirt atlas (`dirtAtlas.ts`: eight shapes, a lumpy cloud, a spray
+  thrown along its card's x, a heap with clods and a torn sheet, two of each, drawn by code at load, no file; RG its
+  slope, lit by the sun in the shader, B its grain, A its coverage). Each puff its own shape, turn, size, soil (dry and
+  light to wet and dark), opacity, birth and life; most thrown along three spokes of each blast's own (`throwOf`),
+  stretched along the throw (gpuFx.ts stretches a card along its own x, then turns it), the rest clustered round the
+  foot; up to a quarter of a blast's left out, so the count varies. The chunks, and so their landing puffs, follow the
+  same spokes. Same particle count as before.
 - **Glare** (`src/render/look/glare.ts`): the scene pass writes a third attachment, `glow` (only the effects' light;
   every other material writes 0 that covers by its alpha), bloomed by three's BloomNode and added before the grade.
   AgX greys bright orange to peach whatever the input (no linear colour comes out saturated orange through it), so

@@ -69,6 +69,9 @@ const fxTime = uniform(0), fxPerPx = uniform(0.001);
 export const fxSunTurn = uniform(0);
 /** The bake's light on the card, as an angle (atan2 of its up and right shares). */
 const BAKED_LIGHT = Math.atan2(0.75, -0.55);
+/** The sun's angle on the screen this frame, rad (from the screen's right, counter-clockwise): a card turned by `turn`
+ * sees it at this less `turn` in its own frame (the dirt atlas's cards, lit in the shader). */
+export const fxSunAngle = fxSunTurn.add(BAKED_LIGHT);
 /** The scene's sun, toward it (three's frame): setFxSun. */
 const sunDir = new THREE.Vector3(-0.5, 0.75, 0.3).normalize(), right = new THREE.Vector3(), up = new THREE.Vector3();
 
@@ -158,7 +161,9 @@ function vertexOf(spec: ParticleSpec, vQ: N<'vec2'>, vLife: N, vData: N<'vec4'>,
       out.xy.addAssign(across.mul(corner.x).mul(w).mul(0.5));
     } else {
       const t = p.turn ?? float(0), c = cos(t), s = sin(t);
-      const off = vec2(corner.x.mul(c).sub(corner.y.mul(s)), corner.x.mul(s).add(corner.y.mul(c))).mul(vec2(w.mul(p.aspect ?? 1), w)).mul(0.5);
+      // (Stretched along the card's own x, then turned: a card stretched along its blast's throw stays so at any turn.)
+      const k = corner.mul(vec2(w.mul(p.aspect ?? 1), w)).mul(0.5);
+      const off = vec2(k.x.mul(c).sub(k.y.mul(s)), k.x.mul(s).add(k.y.mul(c)));
       out.xy.addAssign(off);
       out.z.addAssign(w.mul(spec.lift ?? 0));
     }
