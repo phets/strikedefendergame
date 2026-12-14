@@ -100,14 +100,16 @@ This game is WebGPU (HOUSE-RULES 0).
   - **closed woods:** one canopy `CROWN_M` (14 m) over the land wherever the pixel's ray meets that lid inside the woods'
     footprint (`woodsCover.ts`: the drawn trees' crowns stamped on a 5 m grid, blurred twice about 10 m each way, a
     close and an open in one, woods under 6,000 m² left out, grown a cell to take in its edge's crowns), cut at 0.5: one
-    clean curve, never leaf by leaf; the lid's crossing found from one plane per pixel (from each pixel's own depth, a
-    leaf and the gap beside it landed metres apart and an edge crown came out spotted);
+    clean curve, never leaf by leaf; the lid's crossing found from where the pixel's ray meets the bare land, one place
+    for a leaf and the gap beside it (from each one's own point they landed metres apart and an edge crown came out
+    mottled in and out of the canopy);
   - **roofs** of any height (`roofsCover`: the village's `roofTopAt` baked on a 3 m grid over the table) and flat
     surfaces under `DECK_M` (6 m: a deck, a vehicle's top): their own plane, the ink as strong as the light falling on
     it (a wall takes none: the surface's facing from the four corner samples);
   - **leaves** of lone crowns and hedgerows (a point over the land under a drawn crown, `crownsCover` on the roofs'
-    grid, off any building; four more samples 4 px out, so a crown's narrow gaps count too): no ink at any height,
-    nor the land in their shadow straight under them (one clean round hole); the marks lie on the land round them.
+    grid, off any building; four more samples 4 px out, so a crown's narrow gaps count too): no ink at any height;
+    the land round and under them is inked as if they were not there (no hole, no shadow: a shadow's hole read as a
+    torn lane from an angle).
   Tries dropped: each leaf's own point (specks), a lid following the crowns' sides (streaks), a lid at every tall
   surface (chevrons torn at a wood's edge, ink on leaf cards). A screen mark held to a point is faint only behind a hill
   (the anchors' test: what the depth sees there is within GROUND_OVER of the land). busyMinute on geisa-hold (5080,

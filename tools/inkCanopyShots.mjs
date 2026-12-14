@@ -8,7 +8,7 @@
  *   the LIGHT's aim hovered over the closed wood beside it (IN_WOOD_PX) from 650 and 260 m (`aim-woods-<cam>`) and the HOG's strafe drawn
  *   from the field into the wood (`hog-woods`), across the south bridge's deck from 160 m (`deck-hog`) and across the
  *   roofs of the twelve houses nearest our line's second stretch from 300 m (`roofs-hog`) and across the biggest
- *   building of the 300 nearest it (a church or a big barn) from 220 m (`tall-roof-hog`);
+ *   building of the 300 nearest it (a church or a big barn) from 220 m (`tall-roof-hog`, and `tall-roof-bare` without it);
  * - `geisa-hold`: the south bridge's deck (src/render/bridges) under the front's ink from 700, 250 and 90 m, from
  *   tools/riverShots.mjs's heading (`south-bridge-<cam>`), and the HOG's strafe across it from 160 m
  *   (`south-bridge-hog`);
@@ -122,7 +122,12 @@ try {
     // strafe from 220 m.)
     const many = near ? await page.evaluate(([x, y]) => window.__strike.buildingsNear(x, y, 300), [near.x, near.y]) : [];
     const big = many.reduce((m, h) => (!m || h.reach > m.reach ? h : m), null);
-    if (big) { await look(big, 220); await hog(big, 'tall-roof-hog'); }
+    if (big) {
+      await look(big, 220); await shot('tall-roof-bare');
+      // (The lone crown west of it, by the smoke: where it stands, for finding its tree.)
+      console.log(`inkCanopyShots: crown by the smoke at ${JSON.stringify(await groundUnder({ x: 388, y: 281 }))}`);
+      await hog(big, 'tall-roof-hog');
+    }
   } else if (mission === 'geisa-hold') {
     for (const [cam, dist, el] of [['play', 700, 0.8], ['mid', 250, 0.55], ['close', 90, 0.32]]) { await look(SOUTH_BRIDGE, dist, el, BRIDGE_AZ); await shot(`south-bridge-${cam}`); }
     // (The HOG's strafe across the deck, the ink on a model standing over the land.)
