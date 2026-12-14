@@ -19,7 +19,7 @@ import type { HudModel } from './hudModel';
 import { nestsOf } from './nestView';
 import type { Battle } from '../rules/state';
 import type { Balance } from '../rules/spec';
-import type { DamPose } from '../contract/snapshot';
+import type { DamPose, FenceBreakPose } from '../contract/snapshot';
 
 /** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
 export const POSITION_ID = 'p0';
@@ -40,6 +40,8 @@ export function snapshotMaker(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' |
   const egress = createEgressTracker(area.heightAt);
   /** Every hit landed, with its ground height (kept, not made again each frame). */
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
+  /** The border fence's breaks as the picture takes them (src/rules/fence.ts): kept, one added as the rules add one. */
+  const breaks: FenceBreakPose[] = [];
   return (hud: HudModel) => {
     // (A line tank driving after its line, src/rules/front.ts: its tracks turn at the line's most.)
     const lineSpeed = table.front?.move.max ?? 0;
@@ -65,7 +67,11 @@ export function snapshotMaker(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' |
     // unmarked: its hold is the line's, src/contract/snapshot.ts PositionPose.)
     const positions = positionsOf(table).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0, isUnmarked: !!table.front }));
     const nests = nestsOf(battle, table, k => view.footprint?.(k) ?? null, area.heightAt);
-    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: memos.unitShotsOf(), fallen: memos.fallenOf(), staged: memos.stagedOf(), bridges: memos.bridgesOf(), bridgesDown: battle.bridgesDown, bridgeHurt: memos.bridgeHurtOf(), crossings: memos.crossingsOf(), hud, cooldowns: battle.fleet.map(a => cooldownOf(battle, a)), nests, ...damOf(battle, table) };
+    // (Each as wide a way as a vehicle breaks: its drawn body's length over two, a tank's width to its length.)
+    const fence = battle.fenceBreaks ?? [];
+    if (fence.length < breaks.length) breaks.length = 0;
+    for (let k = breaks.length; k < fence.length; k++) breaks.push({ ...fence[k]!, width: table.column.body / 2 });
+    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: memos.unitShotsOf(), fallen: memos.fallenOf(), staged: memos.stagedOf(), bridges: memos.bridgesOf(), bridgesDown: battle.bridgesDown, bridgeHurt: memos.bridgeHurtOf(), crossings: memos.crossingsOf(), hud, cooldowns: battle.fleet.map(a => cooldownOf(battle, a)), nests, ...damOf(battle, table), fenceBreaks: breaks };
     return snapshot;
   };
 }

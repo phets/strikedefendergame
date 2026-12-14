@@ -69,8 +69,10 @@ describe('the open flank', () => {
   it('is turned when left alone, and holds for a player who deals with the flank and the line; the same every run', () => {
     const idle = play(false), held = play(true), again = play(true);
     expect(idle.out).toBe('lost');
-    // (The line is rolled up from its open side: the edge stretch is the first on our edge.)
-    expect(idle.first).toBe(0);
+    // (Left alone, the line breaks first where his frontal column joins it, stretch 2, since the enemy's stand-off,
+    // 2026-12-14: his lines stand and trade fire slowly, so the column's weight decides before the flank's fire into
+    // the edge stretch's side does; it was the edge stretch, 0, before. Flagged to the owner in the stand-off's PR.)
+    expect(idle.first).toBe(2);
     expect(held.out).toBe('won');
     expect(again).toEqual(held);
   });

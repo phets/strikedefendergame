@@ -22,6 +22,7 @@ import { roadGraph } from '../src/rules/roadGraph';
 import { missionBalance, outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { stepBattle } from '../src/rules/step';
 import { frontViewOf, LAND_STEP_M, turnOf } from '../src/rules/front';
+import { apartOf, standOffOf } from '../src/rules/frontFrame';
 import { newTally, watch } from '../src/rules/tally';
 import { metStarsOf } from '../src/rules/stars';
 import { hudModel } from '../src/game/hudModel';
@@ -65,7 +66,7 @@ describe('the front mission’s two lines at the start', () => {
     expect(theirs.length).toBe(f.stretches * f.theirs.each);
     expect(s.front!.line).toEqual(Array.from({ length: f.stretches }, () => f.ours.at));
     // (Each in a place of its own in its line's band: `spots.fwd` m toward the enemy to `spots.back` m behind.)
-    for (const [list, depth, dir] of [[ours, f.ours.at, 1], [theirs.map(v => ({ ...vehiclePlace(s, v), id: v.id, stretch: v.stretch! })), f.ours.at + f.theirs.gap, -1]] as const) for (const t of list) {
+    for (const [list, depth, dir] of [[ours, f.ours.at, 1], [theirs.map(v => ({ ...vehiclePlace(s, v), id: v.id, stretch: v.stretch! })), f.ours.at + standOffOf(f), -1]] as const) for (const t of list) {
       const at = inStrip(t), left = (t.stretch - f.stretches / 2) * f.width, past = (at.depth - depth) * dir;
       expect(past, t.id).toBeLessThanOrEqual(f.spots.fwd + 1e-6);
       expect(past, t.id).toBeGreaterThanOrEqual(-f.spots.back - 1e-6);
@@ -86,7 +87,7 @@ describe('the front mission’s two lines at the start', () => {
     view.stretches.forEach((q, k) => {
       expect(Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y)).toBeCloseTo(f.width, 6);
       expect(inStrip(q.mid).depth).toBeCloseTo(f.ours.at, 6);
-      expect(inStrip(q.ahead!).depth).toBeCloseTo(f.ours.at + f.theirs.gap, 6);
+      expect(inStrip(q.ahead!).depth).toBeCloseTo(f.ours.at + standOffOf(f), 6);
       if (k) expect(q.a).toEqual(view.stretches[k - 1]!.b);
     });
     // Each stretch's land, read once from the area: one class every LAND_STEP_M from our edge to the far edge.
@@ -144,13 +145,15 @@ describe('the two lines’ fight', () => {
   });
 
   it('counts a hit into a tank’s side double, and fires only into its own stretch while the lines are level', () => {
-    // One stretch that never moves, three facing three 30 m off: all of ours fire at one tank, and those that do not
-    // stand in front of it see its side.
-    const one: Mission = { ...m, front: { ...m.front!, stretches: 1, theirs: { ...m.front!.theirs, gap: 30 }, move: { ...f.move, step: 0, max: 1e-9 } } };
+    // One stretch that never moves, three facing three 30 m off (the reach cut and the stretch narrowed, so that the
+    // enemy's stand-off, src/rules/frontFrame.ts standOffOf, is no further than the gap and every tank is in reach):
+    // all of ours fire at one tank (the first in reach of the first to fire), and those that do not stand in front of
+    // it see its side.
+    const one: Mission = { ...m, front: { ...m.front!, stretches: 1, width: 100, theirs: { ...m.front!.theirs, gap: 30 }, fire: { ...f.fire, range: f.spots.back + 30 }, move: { ...f.move, step: 0, max: 1e-9 } } };
     const ahead = alone(start(one).battle), b = start(one).balance, shot = f.fire.damage * f.fire.standing;
     // (Each of ours fires half a reload after the one that faces it: once in the first 3 s, all three at the first.)
     runFor(ahead, b, 3);
-    const lost = lineTanks(ahead).map(v => 100 - v.hp), sides = (lost[0]! - 3 * shot) / (shot * (B.armour!.sideShare - 1));
+    const lost = lineTanks(ahead).map(v => 100 - v.hp).sort((x, y) => y - x), sides = (lost[0]! - 3 * shot) / (shot * (B.armour!.sideShare - 1));
     expect(lost.slice(1)).toEqual([0, 0]);
     expect(sides).toBeCloseTo(Math.round(sides), 6);
     expect(Math.round(sides)).toBeGreaterThanOrEqual(1);
@@ -185,7 +188,9 @@ describe('the fight left alone', () => {
   it('lasts minutes: nobody is lost in the first minute, ours still fight at two', () => {
     const { battle: s, balance: b } = start();
     runFor(s, b, 60);
-    expect(alive(s)).toEqual([15, 15]);
+    // (Ours all; his at least all: his column no longer drives through our fire to his line at its stand-off.)
+    expect(alive(s)[0]).toBe(15);
+    expect(alive(s)[1]).toBeGreaterThanOrEqual(15);
     runFor(s, b, 60);
     expect(alive(s)[0]).toBeGreaterThanOrEqual(4);
   });
@@ -341,7 +346,7 @@ describe('the line reacts to its shape', () => {
     expect(s.unitShots.some(q => q.unit.startsWith('o1-') && /^f[02]-/.test(q.target))).toBe(true);
     // They never pass the neighbours' enemy: at most level with its line.
     runFor(s, b, 60);
-    expect(s.front!.line[1]! - s.front!.line[2]!).toBeLessThanOrEqual(f.theirs.gap + 1e-6);
+    expect(s.front!.line[1]! - s.front!.line[2]!).toBeLessThanOrEqual(apartOf(f, s.front!, 2) + 1e-6);
   });
 
   it('never makes a cut-off group give up: it keeps its place and fights on (the owner, 2026-12-12)', () => {

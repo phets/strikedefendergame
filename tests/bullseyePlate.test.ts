@@ -71,13 +71,14 @@ describe('the steel plate on a bullseye', () => {
     expect(front!.ink.width).toBeLessThan(side!.ink.width!);
   });
 
-  it('is on a picked-target weapon\'s bullseyes only with the rules\' sides, each lit as the rules say, by its id', () => {
-    const units = [{ id: 'a', at: { x: 0, y: 0 }, heading: 0, kind: null }, { id: 'b', at: { x: 200, y: 0 }, heading: 0.5, kind: 'gun' as const }, { id: 'c', at: { x: 400, y: 0 }, heading: 2, kind: null }];
+  it('is on the units\' prediction circles only with the rules\' sides, each lit as the rules say, by its id', () => {
+    const units = [{ id: 'a', at: { x: 0, y: 0 }, heading: 0, kind: null }, { id: 'b', at: { x: 200, y: 0 }, heading: 0.5, kind: 'gun' as const }, { id: 'c', at: { x: 400, y: 0 }, heading: 2, kind: null }].map(u => ({ ...u, then: u.at }));
     const plain = recorded(), lit = recorded();
     mountPickMarks(plain.layer, view, units, inks);
-    expect([plain.seen.fills.length, plain.seen.arcs.length]).toEqual([0, 0]);
+    // (Plain: a black circle each, nothing else.)
+    expect([plain.seen.discs, plain.seen.fills.length, plain.seen.arcs.length]).toEqual([0, 0, 3]);
     mountPickMarks(lit.layer, view, units, inks, new Map([['b', 'side'], ['c', 'front']]));
-    expect(lit.seen.discs).toBe(3 * (BULLSEYE_RINGS.length + 3));
+    expect(lit.seen.discs).toBe(3 * 3);
     expect(lit.seen.arcs.filter(a => a.to - a.from === 1 && a.ink.casing).map(a => a.ink.rgb)).toEqual([inks.side, inks.front]);
   });
 

@@ -143,6 +143,7 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
       return n;
     },
     buyNow(id) { const a = table.assets.find(q => q.id === id); if (!a) return false; battle.arriving.push({ asset: a, at: battle.time }); return true; },
+    roadVehicles: () => battle.vehicles.filter(v => v.hp > 0 && v.along > 0 && !v.at).map(v => { const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; }),
     leadIn(seconds, aa) { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && (!aa || !!typeOf(table, w).aa)); if (!v) return null; const p = placeAfter(battle, table, v, seconds); return { x: p.x, y: p.y }; },
     lookFrom(c) { Object.assign(camera, { at: { ...c.at }, az: c.az, el: c.el, dist: c.dist }); },
     cameraNow: () => ({ ...camera, at: { ...camera.at } }),

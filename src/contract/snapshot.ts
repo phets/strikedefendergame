@@ -158,7 +158,14 @@ export interface Snapshot {
   crossings?: readonly { line: readonly (readonly [number, number])[]; upstream?: readonly [number, number] }[];
   /** The mission's dam, when it has one (src/rules/dam.ts): drawn by src/render/flood/. */
   dam?: DamPose;
+  /** Where vehicles have driven through the border fence (src/rules/fence.ts, Battle.fenceBreaks), in order: drawn by
+   * src/render/props/fenceFall.ts. */
+  fenceBreaks?: readonly FenceBreakPose[];
 }
+
+/** A crossing of the border fence as the picture is handed it: the point on the border's line (m), when (game time,
+ * s), the heading the vehicle drove (rad, clockwise from north), and how wide a way it broke, m (the vehicle's). */
+export interface FenceBreakPose { x: number; y: number; t: number; heading: number; width: number }
 
 /** A mission's dam as the picture is handed it (Snapshot.dam, from src/rules/dam.ts): its id, the rules' crest (m), its
  * wear as a share of its hit points (Battle.damDamage over its `hp`: 0 whole, 1 breached), its breach once it gives

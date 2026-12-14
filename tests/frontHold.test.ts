@@ -57,8 +57,9 @@ describe('the hold: the enemy’s reserve in view', () => {
     runFor(s, b, m.waves.first + 5);
     const first = s.vehicles.filter(v => v.wave === 0);
     expect(first).toHaveLength(m.waves.list[0]!.mix.length);
-    // (On its road from the table's edge, five seconds' drive at the most: never standing anywhere off it.)
-    expect(first.every(v => v.id.startsWith('r0-') && v.at === undefined && v.along <= 5 * b.column.speed)).toBe(true);
+    // (From the table's edge by its road, five seconds' drive at the most: off it only to join the line, whose
+    // stand-off, src/rules/frontFrame.ts standOffOf, puts it near that edge here.)
+    expect(first.every(v => v.id.startsWith('r0-') && (v.at === undefined || v.stretch !== undefined) && v.along <= 5 * b.column.speed)).toBe(true);
     expect(left(s)).toBe(RESERVE - first.length);
     // (Several columns of three by 4:45; no vehicle is ever made for a column: the enemy is his line and his reserve.)
     runFor(s, b, 4 * MINUTE);
@@ -102,7 +103,9 @@ describe('the hold: how it ends', () => {
   });
 
   it('is won by a player who keeps the line once the reserve is spent, the same every run, and lost when left alone', () => {
-    const held = play(20), again = play(20), idle = play(0);
+    // (Every 18 s, not 20 as before the stand-off, 2026-12-14: his columns no longer drive through our line's fire to
+    // reach his, so more of them stand in it, and standing tanks trade fire slowly; the player's calls make up the difference.)
+    const held = play(18), again = play(18), idle = play(0);
     expect(held.out).toBe('won');
     // (Its last column leaves near 7:40; the win comes the stand after the line last gave way, never before.)
     expect(held.spentAt).toBeGreaterThan(m.waves.first + 5 * m.waves.every);

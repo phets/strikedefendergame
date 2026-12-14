@@ -36,8 +36,10 @@ const m = MISSIONS['front-crossing']!, MINUTE = 60, BRIDGE = { x: 914, y: -4228 
 const start = () => startMission(graph, B, m, undefined, [], area, houses);
 
 /** How often the try-out's stand-in knocks out a line tank, s; and how many of each counter-attack column it knocks
- * out on its road (the column answered: unanswered, the heavier column breaks the shoulder, 2026-12-12). */
-const STAND_IN_S = 25, ANSWER = 3;
+ * out on its road (the column answered: unanswered, the heavier column breaks the shoulder, 2026-12-12). Every 22 s,
+ * not 25 as before the enemy's stand-off (2026-12-14): his columns no longer drive through our line's fire to reach
+ * his, so more of them stand in it, and standing tanks trade fire slowly; the player's calls make up the difference. */
+const STAND_IN_S = 22, ANSWER = 3;
 
 /** Whether (x, y) is in a river's water. */
 function isInWater(x: number, y: number): boolean {

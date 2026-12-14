@@ -17,6 +17,7 @@ import { roadGraph } from '../src/rules/roadGraph';
 import { outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { stepBattle } from '../src/rules/step';
 import { frontViewOf } from '../src/rules/front';
+import { standOffOf, type FrontSpec } from '../src/rules/frontFrame';
 import { loadMission } from '../src/rules/dataFiles';
 import { LAND, makeArea, type AreaFile } from '../src/area/area';
 import { CHAPTERS, CHAPTER_OF, MISSIONS } from '../src/missions';
@@ -26,7 +27,7 @@ const B = balance as unknown as Balance;
 const graphOf = (dir: string) => roadGraph(JSON.parse(readFileSync(`areas/${dir}/network.json`, 'utf8')).roads);
 const areaOf = (dir: string) => makeArea(JSON.parse(readFileSync(`areas/${dir}/ground.json`, 'utf8')) as AreaFile, gunzipSync(readFileSync(`areas/${dir}/ground.bin`)));
 const graph = graphOf('pointalpha-1985'), area = areaOf('pointalpha-1985');
-const m = MISSIONS['front-1']!, plan = m.front!, GAP = plan.theirs.gap, N = plan.stretches;
+const m = MISSIONS['front-1']!, plan = m.front!, GAP = standOffOf({ ...B.frontRules!, ...plan } as FrontSpec), N = plan.stretches;
 
 /** front-1 with its front's lines changed (`ours`, `theirs`), and its stretches held still when `isStill`. */
 function withLines(ours: Partial<typeof plan.ours>, theirs: Partial<typeof plan.theirs> = {}, isStill = false): Mission {

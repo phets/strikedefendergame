@@ -287,7 +287,7 @@ export async function createBattleLayers(c: LayerContext) {
       name: 'structures',
       update: ({ s, camera, bus }) => {
         look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, camera.position, s.staged ?? NO_STAGED);
-        look.props?.update(s.marks, s.clock.time);
+        look.props?.update(s.marks, s.clock.time, s.fenceBreaks);
         spans.sync(s.bridges, s.bridgesDown, s.clock.time);
         pontoons.sync(crossingBridges.sync(s.crossings), s.clock.time);
         if (s.fallen !== fallenFor) { fallenFor = s.fallen ?? null; fallenSet.clear(); for (const f of s.fallen ?? NO_FALLEN) fallenSet.add(f.index); }
