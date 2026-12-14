@@ -37,7 +37,10 @@ try {
   let k = 0;
   const shotLamp = async () => page.screenshot({ path: join(out, 'lamp', `l-${String(++k).padStart(3, '0')}.png`) });
   for (let i = 0; i < 6; i++) { lamps.push(await page.evaluate(() => `${window.__table.lamp}${document.body.dataset.world ? ' (world built)' : ''}`)); await shotLamp(); await page.waitForTimeout(250); }
-  await page.click('[data-smoke="start"]', { force: true });
+  // (The first mission's area pressed: its briefing down on the wall, then its START: the press kept until the world
+  // is laid in.)
+  await page.click('[data-mission="geisa-hold"]', { force: true });
+  await page.click('[data-smoke="start"]', { timeout: 60000 });
   await mark('start pressed');
   let seamAt = 0;
   for (let i = 0; i < 400 && !(await page.evaluate(() => !!window.__strike)); i++) {

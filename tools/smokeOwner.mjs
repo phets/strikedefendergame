@@ -177,7 +177,8 @@ try {
   // a stale camera aspect shows only then (Rendering's timings, tools/resizeCheck.mjs).
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(500);
-  // (A press on a mission's area hatches it; a second press on the hatched area starts it: the owner, 2026-12-11.)
+  // (A press on a mission's area hatches it and brings its briefing down on the wall; its START starts it (the owner's
+  // approved briefing, 2026-12-13): the START word's hit carries data-start, src/ui/board/whiteboard.ts.)
   await page.click('[data-mission="geisa-hold"]', { force: true });
   await page.waitForTimeout(1500);
   // (Every frame the battle's view draws logged from here, for the start's gate below: src/render/look/lookView.ts frameLog.)

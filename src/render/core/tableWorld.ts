@@ -28,6 +28,9 @@ export interface TableWorld {
   /** The battle's other likely rungs' shaders built behind the table while it shows the world (after its lamp is lit),
    * a slice a frame, until `signal`; rejected when stopped. */
   warmMore?(signal: AbortSignal): Promise<void>;
+  /** What the battle builds later than the world (the staged collapses' bakes) built behind the table, once laid in,
+   * until `signal`; rejected when stopped. */
+  warmLater?(signal: AbortSignal): Promise<void>;
 }
 
 /** The relief's frame as the world's: what tableCamera needs of the table's model (relief.ts). */

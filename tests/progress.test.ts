@@ -74,6 +74,23 @@ describe('the progress', () => {
     expect(g.missions.m1).toEqual({ won: true, stars: [true, false, false], bestKills: 900 });
   });
 
+  it('keeps a mission\'s fastest win (the briefing\'s BEST): a first win, a faster one, not a slower one or a loss; none in an old save', () => {
+    const play = (won: boolean, time: number) => ({ won, stars: [won, false, false], kills: 0, unspent: 0, time });
+    let g = recordPlay(newProgress([]), R, C, 'm1', play(true, 700));
+    expect(g.missions.m1!.bestS).toBe(700);
+    g = recordPlay(g, R, C, 'm1', play(true, 640));
+    expect(g.missions.m1!.bestS).toBe(640);
+    g = recordPlay(g, R, C, 'm1', play(true, 800));
+    expect(g.missions.m1!.bestS).toBe(640);
+    g = recordPlay(g, R, C, 'm1', play(false, 300));
+    expect(g.missions.m1!.bestS).toBe(640);
+    expect(recordPlay(newProgress([]), R, C, 'm2', play(false, 300)).missions.m2!.bestS).toBeUndefined();
+    // (A save from before the field: read as it is, no best; its next win records one.)
+    const old = parseProgress(JSON.stringify({ version: 1, currency: 0, unlocked: [], missions: { m1: { won: true, stars: [true, false, false], bestKills: 0 } } }))!;
+    expect(old.missions.m1!.bestS).toBeUndefined();
+    expect(recordPlay(old, R, C, 'm1', play(true, 900)).missions.m1!.bestS).toBe(900);
+  });
+
   it('buys an offer once, and only with the currency for it', () => {
     const poor = newProgress(['hog']);
     expect(buyOffer(poor, ROSTER, 'viper')).toBe(poor);

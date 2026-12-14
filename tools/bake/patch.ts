@@ -30,6 +30,7 @@ import { USE } from './plots.ts';
 import { COAST, GEISA, gridHeights, HSTEP, INLAND, M, materialIds, MATERIALS, SAND, smoothHeight, softWeights, wetness, WSTEP, type Box, type Cover, type Grid, type Raw } from './patchGrid.ts';
 import { blocked, edgeFields, gateways, levelRiverBanks, REACH, waterAreaDistance, type EdgeFields } from './patchFields.ts';
 import { patchPlots, patchTrees } from './patchTrees.ts';
+import { carveCourses, nearestCourse, riverLines, setLevels, type Course } from './riverCourse.ts';
 import { fieldsBySide, westOf } from './patchSides.ts';
 import { boxFile, countsFile, patchBox, type CountsFile } from '../../src/area/patchBox.ts';
 
@@ -85,13 +86,34 @@ function hedgeRuns(runs: number[][], heightOf: (x: number, y: number) => number)
   return hedges;
 }
 
+/** Dump `raw` with its river lines standing as `courses`' lines (their heights the ground's), its other lines as they are. */
+function withCourses(raw: Raw, courses: readonly Course[], heightOf: (x: number, y: number) => number): Raw {
+  if (!courses.length) return raw;
+  const lines = courses.map(c => {
+    const pts: number[] = [];
+    for (let k = 0; k < c.pts.length; k += 3) pts.push(c.pts[k]!, c.pts[k + 1]!, heightOf(c.pts[k]!, c.pts[k + 1]!));
+    return { kind: 'river', cls: 'river', width: 2 * c.half, bridge: false, pts };
+  });
+  return { ...raw, tiles: raw.tiles.map((t, k) => ({ ...t, lines: [...t.lines.filter(l => l.kind !== 'river'), ...(k === 0 ? lines : [])] })) };
+}
+
+/** The patch's heights (HSTEP m cells, `n` a row, `ny` rows from `box`'s corner) read bilinear at (x, y). */
+function surface(heights: Float32Array, box: Box, n: number, ny: number): (x: number, y: number) => number {
+  return (x, y) => {
+    const gx = Math.min(n - 1.001, Math.max(0, (x - box.x0) / HSTEP)), gy = Math.min(ny - 1.001, Math.max(0, (y - box.y0) / HSTEP));
+    const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * n + i;
+    return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + n]! * (1 - u) + heights[k + n + 1]! * u) * v;
+  };
+}
+
 /** Writes patch.json into `outDir`: the box, the steps, the materials, the files' layouts, the fields' list. `h` and
  * `w`: the heights' and the weights' cell counts as the file gives them (src/area/patchBox.ts). */
-function writePatchJson(outDir: string, s: Setting, cover: Cover | undefined, h: CountsFile, w: CountsFile, fields: ReturnType<typeof splitFields>): void {
+function writePatchJson(outDir: string, s: Setting, cover: Cover | undefined, h: CountsFile, w: CountsFile, fields: ReturnType<typeof splitFields>, rivers: readonly Course[]): void {
   writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-3', edges: { step: WSTEP, ...w, roads: 'edges.bin RGBA8: road centre distance, half-width (0.1 m), kind (1 asphalt, 2 unpaved, 3 track, 4 concrete), house signed distance (0.1 m, +12.8 m)', water: 'edges2.bin RGBA8: water centre distance, half-width (0.1 m), gateways bare soil (0-255), water area signed distance (0.1 m, +12.8 m)' }, box: boxFile(s.box), ...(cover ? { oldTown: cover.church } : {}), heights: { step: HSTEP, ...h }, weights: { step: WSTEP, ...w, layers: 2 }, materials: s.materials,
     trees: { file: 'trees.bin Float32: x, y, z, scale, turn, variant per tree', variants: VARIANTS },
     plots: { file: 'plots.bin RGBA8: use (0 none, 1 lawn, 2 yard, 3 vegetable beds, 4 orchard grass), plot hash, distance to the plot edge (0.1 m), spare', uses: USE, hedges: 'hedges.bin Float32: runs, each its point count then x, y, z per point' },
-    fields: { step: WSTEP, ...w, cells: 'RGBA8: field id low, high, edge distance (1/8 m), wetness (0-255)', edgeUnit: 1 / 8, crops: CROPS.map(c => c.id), list: fields.fields.map(f => [f.crop, Math.round(f.angle * 1000) / 1000, Math.round(f.tint * 100) / 100, Math.round(f.stage * 100) / 100]) } }, null, 1));
+    fields: { step: WSTEP, ...w, cells: 'RGBA8: field id low, high, edge distance (1/8 m), wetness (0-255)', edgeUnit: 1 / 8, crops: CROPS.map(c => c.id), list: fields.fields.map(f => [f.crop, Math.round(f.angle * 1000) / 1000, Math.round(f.tint * 100) / 100, Math.round(f.stage * 100) / 100]) },
+    ...(rivers.length ? { rivers: { about: 'each river: its half width, m, and its course every 4 m: x, y, the water level (m), riverCourse.ts', list: rivers.map(r => ({ half: r.half, pts: r.pts.map(v => Math.round(v * 100) / 100) })) } } : {}) }, null, 1));
 }
 
 /** The patch's files from dump `raw` and the area in `areaDir`, into `outDir`: Geisa's, or with `id`, the dump's
@@ -104,27 +126,84 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string
   // Mapped water areas (the river's own area, ponds) are drawn by their own signed distance, crisp; in the soft weights
   // they are meadow, so no blue smears past their banks.
   const waterArea = waterAreaDistance(ids, wn, wny), natural = ids.map(v => (v === M.water ? M.meadow : v)), weights = softWeights(natural, wn, wny);
+  // The rivers' courses (riverCourse.ts, a table's): their map lines rounded and resampled, drawing the rivers' water.
+  // Everything else is baked from the map's own lines as before, so the ground away from the rivers is unchanged.
+  const rivers = cover ? riverLines(raw, box) : [];
   // (The banks levelled along the rivers' lines outside the mapped water areas: inside one, the line would carve a groove.)
-  levelRiverBanks(raw, box, heights, hn, hny, cover ? waterArea : undefined, wn, wny);
+  levelRiverBanks(raw, box, heights, hn, hny, cover ? waterArea : undefined, wn, wny, rivers.length > 0);
+  // (Then each course's water level from its banks, and its channel carved.)
+  setLevels(rivers, surface(heights, box, hn, hny));
+  carveCourses(rivers, box, heights, hn, hny, HSTEP);
   // The fields (fields.ts): by the patch's side of the 1985 line (Geisa's the collective farms'); cut by the roads and
   // water.
   // (A patch the line crosses, its cover's `sides`: each side its own way, patchSides.ts.)
   const farm = blocked(raw, box, ids), cells = new Uint8Array(wn * wny * 4), farming = cover?.farming === 'strips' ? SMALL_STRIPS : COLLECTIVE;
   const fields = cover?.sides ? fieldsBySide(farm, westOf(cover.sides, { x0: box.x0, y0: box.y0, step: WSTEP, n: wn, ny: wny }), M.field, M.meadow, (g, isWest) => splitFields(g, wn, WSTEP, M.field, isWest ? SMALL_STRIPS : COLLECTIVE, 1985, wny)) : splitFields(farm, wn, WSTEP, M.field, farming, 1985, wny);
-  const edges = edgeFields(raw, box, wn, wny, cover ? waterArea : undefined), [e1, e2] = edgeBytes(edges, gateways(fields.fieldOf, edges.roads, wn, wny), waterArea);
+  const edges = edgeFields(raw, box, wn, wny, cover ? waterArea : undefined);
+  // (The water drawn by the courses where there are any: their lines, and no land cover's water hugging them, which was
+  // the old wide channel; edges.bin, the gateways, the plots and the trees keep the map's own as they were.)
+  const drawn = rivers.length ? riverEdges(raw, rivers, box, wn, wny, ids, heightOf) : { water: edges.water, area: waterArea };
+  const [e1, e2] = edgeBytes({ ...edges, water: drawn.water }, gateways(fields.fieldOf, edges.roads, wn, wny), drawn.area);
   const wet = wetness(heights, hn, hny, wn, wny);
   for (let c = 0; c < wn * wny; c++) { const f = fields.fieldOf[c]!; cells.set([f & 255, f >> 8, fields.edge[c]!, wet[c]!], 4 * c); }
   const gardens = patchPlots(raw, box, natural, fields.fieldOf, edges, waterArea, wn, wny, s.church);
   const fruit = [];
   for (let k = 0; k < gardens.fruit.length; k += 2) fruit.push({ x: gardens.fruit[k]!, y: gardens.fruit[k + 1]! });
-  const trees = patchTrees(raw, box, natural, edges, waterArea, heightOf, fruit, s.roadClear), hedges = hedgeRuns(gardens.hedges, heightOf);
+  const placed = patchTrees(raw, box, natural, edges, waterArea, heightOf, fruit, s.roadClear), hedges = hedgeRuns(gardens.hedges, heightOf);
+  // (A tree moved onto the bank keeps clear of the roads and houses as the placing does.)
+  const cellAt = (x: number, y: number) => Math.min(wny - 1, Math.max(0, Math.round((y - box.y0) / WSTEP))) * wn + Math.min(wn - 1, Math.max(0, Math.round((x - box.x0) / WSTEP)));
+  const isClear = (x: number, y: number) => { const c = cellAt(x, y); return edges.roads.dist[c]! - edges.roads.half[c]! > s.roadClear && edges.houses[c]! > 1.5; };
+  const trees = rivers.length ? offTheWater(placed, rivers, surface(heights, box, hn, hny), isClear) : placed;
+  if (rivers.length) settleHedges(hedges, rivers, surface(heights, box, hn, hny));
   mkdirSync(outDir, { recursive: true });
   const files = { trees, plots: gardens.cells, hedges, heights, weights, fields: cells, edges: e1, edges2: e2 };
   for (const [name, data] of Object.entries(files)) writeFileSync(`${outDir}/${name}.bin`, Buffer.from(data.buffer));
-  writePatchJson(outDir, s, cover, countsFile(hn, hny), countsFile(wn, wny), fields);
+  writePatchJson(outDir, s, cover, countsFile(hn, hny), countsFile(wn, wny), fields, rivers);
   let lo = Infinity, hi = -Infinity;
   for (const v of heights) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   return { heightsN: hn, heightsRows: hny, weightsN: wn, weightsRows: wny, low: Math.round(lo), high: Math.round(hi), fields: fields.fields.length, trees: trees.length / 6, hedges: gardens.hedges.length, ...gardens.counts };
+}
+
+/** How far from a course's middle a tree stands at least, m past its half width (a crown's reach: the water shows from
+ * above); how near a course the trees and hedges are set on the carved ground, m. */
+const TREE_OFF = 4.5, NEAR_COURSE = 45;
+/** How wide the band on the bank is that a tree moved off the water stands in, m. */
+const TREE_BAND = 2.5;
+
+/** The water's distance fields with the rivers drawn by their courses (edges.ts): the courses' lines and the map's
+ * streams, and the land cover's water areas less those hugging a course (the old wide channel); its own copy of `ids`. */
+function riverEdges(raw: Raw, rivers: readonly Course[], box: Box, wn: number, wny: number, ids: Uint8Array, heightOf: (x: number, y: number) => number) {
+  const own = ids.slice();
+  for (let c = 0; c < own.length; c++) if (own[c] === M.water && nearestCourse(rivers, box.x0 + (c % wn) * WSTEP, box.y0 + Math.floor(c / wn) * WSTEP, 30)) own[c] = M.meadow;
+  const area = waterAreaDistance(own, wn, wny);
+  return { water: edgeFields(withCourses(raw, rivers, heightOf), box, wn, wny, area).water, area };
+}
+
+/** Trees `trees` (trees.bin's six numbers each) with those within a course's half width and TREE_OFF m of its middle
+ * moved out onto the bank, straight away from the water, into a band TREE_BAND m wide (in the order they stood, so a
+ * bank's row stays a row, its count as before), unless `isClear` refuses the new place (a road, a house); those near a
+ * course set on the carved ground `carved`. */
+function offTheWater(trees: Float32Array, rivers: readonly Course[], carved: (x: number, y: number) => number, isClear: (x: number, y: number) => boolean): Float32Array {
+  const out: number[] = [];
+  for (let k = 0; k < trees.length; k += 6) {
+    let x = trees[k]!, y = trees[k + 1]!;
+    const at = nearestCourse(rivers, x, y, NEAR_COURSE);
+    if (at && at.d < at.half + TREE_OFF) {
+      const off = at.half + TREE_OFF + (at.d / (at.half + TREE_OFF)) * TREE_BAND, len = at.d || 1, ux = at.d ? (x - at.px) / len : 1, uy = at.d ? (y - at.py) / len : 0;
+      x = at.px + ux * off; y = at.py + uy * off;
+      if (!isClear(x, y)) continue;
+    }
+    out.push(x, y, at ? carved(x, y) : trees[k + 2]!, trees[k + 3]!, trees[k + 4]!, trees[k + 5]!);
+  }
+  return new Float32Array(out);
+}
+
+/** Hedges `hedges` (hedges.bin's runs) near a course set on the carved ground `carved`, in place. */
+function settleHedges(hedges: Float32Array, rivers: readonly Course[], carved: (x: number, y: number) => number): void {
+  for (let k = 0; k < hedges.length;) {
+    const n = hedges[k++]!;
+    for (let q = 0; q < n; q++, k += 3) if (nearestCourse(rivers, hedges[k]!, hedges[k + 1]!, NEAR_COURSE)) hedges[k + 2] = carved(hedges[k]!, hedges[k + 1]!);
+  }
 }
 
 if (import.meta.main) {

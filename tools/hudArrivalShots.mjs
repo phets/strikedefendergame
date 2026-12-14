@@ -42,7 +42,9 @@ try {
   const cdp = await page.context().newCDPSession(page), frames = [];
   cdp.on('Page.screencastFrame', f => { frames.push({ t: f.metadata.timestamp, data: f.data }); void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 85, maxWidth: 1280, maxHeight: 720, everyNthFrame: 1 });
-  await page.click('[data-smoke="start"]', { force: true });
+  // (The first mission's area pressed: its briefing down on the wall, then its START.)
+  await page.click('[data-mission="geisa-hold"]', { force: true });
+  await page.click('[data-smoke="start"]', { timeout: 60000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30 && !!window.__moments.arrive, null, { timeout: 240000 });
   await page.waitForTimeout(1500);
   // Lost at the top speed: the battle's end, the HUD leaving.

@@ -1,0 +1,47 @@
+{
+ "hog": {
+  "file": "hog-base.webp",
+  "w": 1200,
+  "h": 700,
+  "labels": {}
+ },
+ "hog-long-run": {
+  "file": "hog-long-run.webp",
+  "w": 1200,
+  "h": 700,
+  "labels": {
+   "150 M": [
+    0.7551,
+    0.7041
+   ],
+   "250 M": [
+    0.9072,
+    0.6343
+   ]
+  }
+ },
+ "hog-quick-rearm": {
+  "file": "hog-quick-rearm.webp",
+  "w": 1200,
+  "h": 700,
+  "labels": {}
+ },
+ "hog-rockets": {
+  "file": "hog-rockets.webp",
+  "w": 1200,
+  "h": 700,
+  "labels": {}
+ },
+ "hog-second-run": {
+  "file": "hog-second-run.webp",
+  "w": 1200,
+  "h": 700,
+  "labels": {}
+ },
+ "hog-third-run": {
+  "file": "hog-third-run.webp",
+  "w": 1200,
+  "h": 700,
+  "labels": {}
+ }
+}

@@ -14,17 +14,29 @@
  */
 import { feltOn } from '../table/feltStroke';
 import { canvasOf, seeded } from '../table/slideArt';
-import { A4, ASPECT, FIGURE, HANDS, lettersAt, mmV, scaleU, UNDER_MM, type Box, type Hand, type Ink, type Item, type Slide } from './boardLayout';
+import { A4, ASPECT, FIGURE, HANDS, lettersAt, mmV, PEN_TIP, scaleU, SLIDE_H, UNDER_MM, type Box, type Hand, type Ink, type Item, type Slide } from './boardLayout';
+import { briefJobPhase, briefMapCanvas, briefMapJob, type MapKit } from './briefArt';
 
-/** The slide's texels high (and ASPECT times as many across). */
-const SLIDE_H = 1536;
+/** The slide's texels across (SLIDE_H high). */
 const SLIDE_W = Math.round(SLIDE_H * ASPECT);
 /** The slide's size, texels (a picture painted for the screen is this size). */
 export const SLIDE_SIZE = { w: SLIDE_W, h: SLIDE_H } as const;
 
 
-/** The felt tip's light let through (RGB 0-255): STABILO OHPen black, the one pen of every mark on the sheets. */
-const PEN: Readonly<Record<Ink, readonly [number, number, number]>> = { black: [3, 3, 4] };
+/** The felt tips' light let through (RGB 0-255): STABILO OHPen black, the one pen of every mark on the sheets; and the
+ * briefing map's five colours (the art director's colorsheet.py PENS, as the light each lets through on clear film),
+ * each laid at BRIEF_INK of its full strength (the spec's 4b: out × (1 - a + a × ink), a = 0.86). */
+const BRIEF_INK = 0.86;
+const mixed = (rgb: readonly [number, number, number]) => rgb.map(c => Math.round(255 * (1 - BRIEF_INK) + BRIEF_INK * c)) as unknown as readonly [number, number, number];
+const PEN: Readonly<Record<Ink, readonly [number, number, number]>> = { black: [3, 3, 4], red: mixed([186, 44, 36]), blue: mixed([32, 56, 138]), green: mixed([34, 98, 52]), brown: mixed([112, 70, 42]), cyan: mixed([46, 150, 192]) };
+/** The briefing map's colour inks as laid for the wall: each one's optical density raised by its factor (the light it
+ * lets through, linear, to that power), so that on the wall, through the board's exposure and tone map (which lift and
+ * grey whatever light an ink lets through; black lets none), it reads as its sheet does. Measured against the sheet
+ * scaled to the 1366x768 frame (the coordinator's check of 2026-12-13): with none, red, green, blue and brown read
+ * pastel; one factor for all made green near black and left brown pale. The sheet picture (tableBrief.ts) keeps PEN. */
+const WALL_DENSITY: Readonly<Record<Ink, number>> = { black: 1, red: 1.9, green: 1.5, blue: 1.8, brown: 2.1, cyan: 1.7 };
+const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), toSrgb = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+const PEN_WALL = Object.fromEntries(Object.entries(PEN).map(([k, rgb]) => [k, rgb.map(c => Math.round(255 * toSrgb(toLinear(c / 255) ** WALL_DENSITY[k as Ink])))])) as unknown as Readonly<Record<Ink, readonly [number, number, number]>>;
 
 /** The acetate sheet on the screen (the owner, 2026-12-13: "acetate sheets are A4 rectangles", square corners, and
  * "visible by a thin edge and a VERY VERY VERY SLIGHT darkening"), drawn by the board's shader (whiteboard.ts), not
@@ -85,9 +97,9 @@ const fontAt = (hand: Hand, px: number) => `${Math.round(px)}px ${HANDS[hand].fa
  * typed, each character in the middle of its cell on the pitch, its wear the face's own; lettered, each at its place
  * from the face's own advances and the template's spacing (boardLayout.ts lettersAt: the layout and the painting
  * agree). No felt pass: type and template lettering are not a felt tip's. */
-function paintText(typed: string, hand: Hand, ink: Ink): Painted & { w: number } {
+function paintText(typed: string, hand: Hand, ink: Ink, pen: Readonly<Record<Ink, readonly [number, number, number]>> = PEN): Painted & { w: number } {
   // (Capitals only, as the owner's sample: a figure's unit too, "124 S".)
-  const text = typed.toUpperCase(), key = `t ${hand} ${text} ${ink}`, had = kept.get(key) as (Painted & { w: number }) | undefined;
+  const text = typed.toUpperCase(), key = `t ${hand} ${text} ${ink}${pen === PEN ? '' : ' wall'}`, had = kept.get(key) as (Painted & { w: number }) | undefined;
   if (had) return had;
   const H = HANDS[hand], cap = H.capMm * TEX_MM, px = cap / H.capOfSize, lay = lettersAt(text, hand), w = Math.ceil(lay.w * SLIDE_W);
   // (Typed with the ribbon's traces: painted on a canvas that reads back (the CPU's), then copied to one drawn on the GPU
@@ -96,7 +108,7 @@ function paintText(typed: string, hand: Hand, ink: Ink): Painted & { w: number }
   const pad = Math.ceil(px * 0.4), c = canvasOf(w + pad * 2, Math.ceil(px * 1.7)), g = isRibbon ? ctxOf(c) : c.getContext('2d')!, mid = c.height / 2, base = mid + cap / 2;
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
   g.font = fontAt(hand, px); g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
-  g.fillStyle = g.strokeStyle = `rgb(${PEN[ink].join(',')})`;
+  g.fillStyle = g.strokeStyle = `rgb(${pen[ink].join(',')})`;
   // (Each character filled and gone round with its hand's weight (INK_MM): the face's own hairline stems read as a
   // grey ghost once the board's picture is drawn three times smaller on the laptop's screen.)
   const ink1 = (ch: string, x: number, y: number) => { g.lineWidth = INK_MM[hand] * TEX_MM; g.strokeText(ch, x, y); g.fillText(ch, x, y); };
@@ -224,10 +236,14 @@ function paintFigures(typed: string, ink: Ink): Painted & { w: number } {
   return made;
 }
 
-/** The one felt tip's stroke, px on the slide (the owner, 2026-12-12: "All strokes on the map have the same width (the
- * stabilo felt tip pens)"): every ring, rule, scale, graduation, tick, star and cross is drawn with it. The typed text
- * is the typewriter's face, not a pen. */
-const PEN_TIP = Math.round(SLIDE_H * 0.0062);
+/** The briefing map's painter's kit (briefArt.ts): the inks, the one pen (boardLayout.ts PEN_TIP: every ring, rule,
+ * scale, graduation, tick, star, cross and map stroke is drawn with it; the typed text is the typewriter's face, not a
+ * pen), the texels a millimetre, the typed labels. */
+const MAP_KIT: MapKit = { name: 'wall', pen: PEN_WALL, tip: PEN_TIP, texMm: TEX_MM, typed: (text, ink) => paintText(text, 'typed', ink, PEN_WALL) };
+/** The same, in the sheet's own inks (the sheet picture: PEN, the approved palette). */
+const SHEET_KIT: MapKit = { name: 'sheet', pen: PEN, tip: PEN_TIP, texMm: TEX_MM, typed: (text, ink) => paintText(text, 'typed', ink) };
+/** The kit a slide's map is laid with now (the wall's, but while the sheet picture is painted). */
+let mapKit = MAP_KIT;
 
 /** The hovered word's underline as the board's shader draws it (whiteboard.ts): the one black felt tip's light let
  * through, its width (a share of the slide's height), and its density: a light pass (the lead, 2026-12-13: "pointing
@@ -391,6 +407,10 @@ function drawItem(g: CanvasRenderingContext2D | null, it: Item, boxes: Map<strin
       starPath(q, w / 2, h / 2 + r * 0.08, r); q.stroke();
       if (it.isFilled) { starPath(q, w / 2, h / 2 + r * 0.08, r * 0.92); q.fill(); }
     }), it.u * W, it.v * H);
+  } else if (it.kind === 'map') {
+    // (The briefing's map, painted ahead in its steps (warmSteps); laid with one draw.)
+    const c = briefMapCanvas(it.key, mapKit);
+    if (g && c) g.drawImage(c, Math.round(it.u0 * W), Math.round(it.v0 * H));
   } else if (it.kind === 'fez') {
     // (Its box: the fez with its tassel flaring past its right side, the button over it; its foot's middle 0.7 of its
     // height across and 1.1 down.)
@@ -419,14 +439,23 @@ export function paintBoardSlide(canvas: HTMLCanvasElement, slide: Slide): Painte
   return { canvas, boxes };
 }
 
+/** `slide` painted onto `canvas` as paintBoardSlide does, its briefing's map in the sheet's own inks (the sheet picture
+ * of the shots, tableBrief.ts), not the wall's. */
+export function paintSheetSlide(canvas: HTMLCanvasElement, slide: Slide): PaintedSlide {
+  mapKit = SHEET_KIT;
+  try { return paintBoardSlide(canvas, slide); } finally { mapKit = MAP_KIT; }
+}
+
 /** The marks of `slides` painted and kept ahead, one item a step (`steps`: each a few ms of the main thread), so a
  * panel's first showing lays kept marks only: the felt's passes over the graphics panel's words took a 230 ms frame. */
-export function warmSteps(slides: readonly Slide[]): (() => void)[] {
+export function warmSteps(slides: readonly Slide[]): (() => void | boolean)[] {
   const scratch = new Map<string, Box>();
   // (Each step timed as a `board-warm` performance measure, what it paints its detail: the checks' and the measures'.)
   // (A rule's or a scale's line painted ahead in pieces first, each a step: a whole one was 12-14 ms.)
   const timed = (what: string, run: () => void) => () => { const at = performance.now(); run(); performance.measure('board-warm', { start: at, detail: what }); };
   return slides.flatMap(s => s.items.flatMap(it => {
+    // (A briefing's map: its one job, a slice a call, called again while it has more: true.)
+    if (it.kind === 'map') { const job = briefMapJob(it.key, MAP_KIT); return job ? [() => { const at = performance.now(), more = job(); performance.measure('board-warm', { start: at, detail: `brief ${it.key} ${briefJobPhase()}` }); return more; }] : []; }
     const len = it.kind === 'rule' ? Math.hypot((it.u1 - it.u0) * SLIDE_W, (it.v1 - it.v0) * SLIDE_H) : it.kind === 'scale' ? (it.u1 - it.u0) * SLIDE_W : 0;
     const pieces = len ? ruledSteps(len, PEN_TIP, 'black', it.kind === 'rule' ? 3 : 11).map((p, k) => timed(`${it.kind} piece ${k}`, p)) : [];
     return [...pieces, timed(`${it.kind} ${'text' in it ? it.text : 'id' in it ? it.id : ''}`, () => drawItem(null, it, scratch))];
