@@ -1,7 +1,8 @@
 /**
  * A bridge to take and hold (a video game's rules; the owner, 2026-12-13, of the Geisa campaign's mission 2, ULSTER:
  * "conquer the northern bridge over the ulster", "Yes, take the bridge"): a front mission may name one of its
- * crossings (`front.take`, its index in `front.crossings`) as the objective.
+ * bridge (`front.take`, its line bank to bank: a bridge of the area's network, ULSTER's the B278's over the Ulster
+ * south-west of Borsch, the owner's of 2026-12-14, or one of its `front.crossings`) as the objective.
  *
  * - **Taken:** our line on the crossing's stretch stands on the river's far bank (src/rules/frontRiver.ts Bank `far`):
  *   the bridge is behind our line, a foothold beyond it.
@@ -18,12 +19,12 @@
 import type { Battle } from './state';
 import type { FrontState } from './front';
 import type { XY } from './pattern';
-import { acrossOf, frameOf, leftOf, type FrontSpec } from './frontFrame';
+import { acrossOf, frameOf, leftOf, type FrontPlan, type FrontSpec } from './frontFrame';
 
 /** The bridge a front mission is to take: its two ends (m), its middle, and the stretch it lies on; null when the
- * mission names none (or names a crossing it does not have). */
-export function takeOf(f: FrontSpec): { a: XY; b: XY; mid: XY; stretch: number } | null {
-  const line = f.take === undefined ? undefined : f.crossings?.[f.take];
+ * mission names none. */
+export function takeOf(f: FrontPlan): { a: XY; b: XY; mid: XY; stretch: number } | null {
+  const line = f.take;
   if (!line || line.length < 2) return null;
   const [ax, ay] = line[0]!, [bx, by] = line[line.length - 1]!, mid = { x: (ax + bx) / 2, y: (ay + by) / 2 };
   const across = acrossOf(f, frameOf(f), mid.x, mid.y), k = Math.floor((across - leftOf(f, 0)) / f.width);

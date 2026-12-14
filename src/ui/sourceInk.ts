@@ -133,7 +133,7 @@ export function mountSourceInk(layer: MarkLayer, s: Battle, border: readonly (re
   if (f.lose === 'border') { const near = dashesNear(f, dashesOf(border)); for (const [a, b] of near) layer.ground.segment(a, b, BORDER); }
   for (const z of f.sources ?? []) {
     const at = z.at ? { x: z.at[0], y: z.at[1] } : null;
-    // (A source off the table: only its letter and its arrow in along the road its columns come in on; it is never
+    // (A source with no buildings zone: only its letter and its arrow in along the road its columns come in on; it is never
     // flattened.)
     if (!z.box) {
       if (at) letterAt(layer, z.id.slice(0, 1), at, az, false, INK.edgeLetterM);

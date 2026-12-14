@@ -153,7 +153,7 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string
   // (A tree moved onto the bank keeps clear of the roads and houses as the placing does.)
   const cellAt = (x: number, y: number) => Math.min(wny - 1, Math.max(0, Math.round((y - box.y0) / WSTEP))) * wn + Math.min(wn - 1, Math.max(0, Math.round((x - box.x0) / WSTEP)));
   const isClear = (x: number, y: number) => { const c = cellAt(x, y); return edges.roads.dist[c]! - edges.roads.half[c]! > s.roadClear && edges.houses[c]! > 1.5; };
-  const trees = rivers.length ? offTheWater(placed, rivers, surface(heights, box, hn, hny), isClear) : placed;
+  const trees = rivers.length ? offTheBridges(offTheWater(placed, rivers, surface(heights, box, hn, hny), isClear), bridgesOver(raw, rivers)) : placed;
   if (rivers.length) settleHedges(hedges, rivers, surface(heights, box, hn, hny));
   mkdirSync(outDir, { recursive: true });
   const files = { trees, plots: gardens.cells, hedges, heights, weights, fields: cells, edges: e1, edges2: e2 };
@@ -194,6 +194,42 @@ function offTheWater(trees: Float32Array, rivers: readonly Course[], carved: (x:
       if (!isClear(x, y)) continue;
     }
     out.push(x, y, at ? carved(x, y) : trees[k + 2]!, trees[k + 3]!, trees[k + 4]!, trees[k + 5]!);
+  }
+  return new Float32Array(out);
+}
+
+/** How far from a river bridge's line no tree stands, m (a crown's reach past the deck and its railings, and the
+ * nearer crowns out of a play camera's line to it: the bridge reads as a bridge over the river, as the B278's over the
+ * Ulster did not under the riverside spruces, 2026-12-14); how far past the line's ends the clearing runs along the
+ * road, m (its approaches, clear of overhanging crowns). */
+const BRIDGE_CLEAR = 35, BRIDGE_APPROACH = 70;
+
+/** The road bridges over the courses `rivers`: each road line of `raw` the map marks a bridge with a point within
+ * 30 m of a course's middle, as its ends (x, y, x, y). */
+function bridgesOver(raw: Raw, rivers: readonly Course[]): [number, number, number, number][] {
+  const out: [number, number, number, number][] = [];
+  for (const t of raw.tiles) for (const l of t.lines) {
+    if (l.kind !== 'road' || !l.bridge || l.pts.length < 6) continue;
+    let near = false;
+    for (let k = 0; k < l.pts.length && !near; k += 3) near = !!nearestCourse(rivers, l.pts[k]!, l.pts[k + 1]!, 30);
+    if (near) out.push([l.pts[0]!, l.pts[1]!, l.pts[l.pts.length - 3]!, l.pts[l.pts.length - 2]!]);
+  }
+  return out;
+}
+
+/** Trees `trees` less those within BRIDGE_CLEAR m of a bridge of `bridges` (its line run on BRIDGE_APPROACH m past each
+ * end); the rest in the order they stood. */
+function offTheBridges(trees: Float32Array, bridges: readonly [number, number, number, number][]): Float32Array {
+  if (!bridges.length) return trees;
+  const out: number[] = [];
+  for (let k = 0; k < trees.length; k += 6) {
+    const x = trees[k]!, y = trees[k + 1]!;
+    const isNear = bridges.some(([ax, ay, bx, by]) => {
+      const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+      const t = Math.max(-BRIDGE_APPROACH, Math.min(len + BRIDGE_APPROACH, (x - ax) * ux + (y - ay) * uy));
+      return Math.hypot(x - (ax + ux * t), y - (ay + uy * t)) < BRIDGE_CLEAR;
+    });
+    if (!isNear) for (let q = 0; q < 6; q++) out.push(trees[k + q]!);
   }
   return new Float32Array(out);
 }

@@ -1,8 +1,9 @@
 /**
  * The video game's tests: a bridge to take and hold (src/rules/frontTake.ts; the owner, 2026-12-13, of ULSTER: "Yes,
- * take the bridge"). ULSTER names its made crossing, on the road stretch; it is ours once our line there stands on the
+ * take the bridge"; 2026-12-14: the bridge "is the key to mission 2"). ULSTER names the B278's bridge over the Ulster
+ * south-west of Borsch (the area's road r15558), on its north stretch; it is ours once our line there stands on the
  * far bank; the mission is won only once the advance and the bridge have been held `hold.stand` s on end; and a
- * `take` that names no crossing fails at load.
+ * `take` that is no line fails at load.
  *
  * @module
  */
@@ -39,16 +40,31 @@ function playUntil(s: Battle, b: Balance, isDone: () => boolean): void {
 }
 
 describe('a bridge to take and hold', () => {
-  it('names ULSTER’s made crossing, on the road stretch, ours once our line stands on its far bank', () => {
+  it('names the B278’s real bridge over the Ulster, the area’s road r15558, and no crossing made for the game', () => {
+    const b278 = roads.find(r => r.id === 'r15558')!, f = ulster.front!;
+    // (The map's bridge on the federal road: a primary road flagged a bridge, its line the mission's to take.)
+    expect(b278.bridge).toBe(true);
+    expect((b278 as Road & { cls?: string }).cls).toBe('primary');
+    expect(f.take).toEqual(b278.pts);
+    // (It crosses the Ulster: the river's line runs between its two ends.)
+    const ulsterLines = rivers.flatMap(l => l.pts.slice(1).map((p, k) => [l.pts[k]!, p] as const));
+    const [a, c] = [b278.pts[0]!, b278.pts[b278.pts.length - 1]!];
+    const side = (p: readonly number[], q: readonly number[], r: readonly number[]) => Math.sign((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!));
+    expect(ulsterLines.some(([p, q]) => side(p, q, a) !== side(p, q, c) && side(a, c, p) !== side(a, c, q))).toBe(true);
+    // (The crossing once made for the game north-east of Geisa's town is gone.)
+    expect(f.crossings ?? []).toEqual([]);
+  });
+
+  it('lies on the north stretch, the one that crosses; ours once our line stands on its far bank', () => {
     const { battle: s, balance: b } = start(), f = b.front!, t = takeOf(f)!;
-    expect(f.take).toBe(0);
-    expect(t.stretch).toBe(3);
-    expect(Math.hypot(t.mid.x - 867, t.mid.y + 3812)).toBeLessThan(5);
-    expect(f.banks![3]!.isBridged).toBe(true);
+    expect(t.stretch).toBe(0);
+    expect(Math.hypot(t.mid.x - 1478.7, t.mid.y + 2718.5)).toBeLessThan(1);
+    expect(f.banks![0]!.isBridged).toBe(true);
+    expect(f.edge).toEqual(['strip', 'river', 'river', 'river', 'river']);
     expect(isTaken(s)).toBe(false);
-    s.front!.line[3] = f.banks![3]!.near;
+    s.front!.line[0] = f.banks![0]!.near;
     expect(isTaken(s)).toBe(false);
-    s.front!.line[3] = f.banks![3]!.far;
+    s.front!.line[0] = f.banks![0]!.far;
     expect(isTaken(s)).toBe(true);
   });
 
@@ -73,24 +89,24 @@ describe('a bridge to take and hold', () => {
 
   it('starts the count again when the bridge or an edge is lost', () => {
     const { battle: s, balance: b } = start(), f = b.front!, front = s.front!;
-    front.line[3] = f.banks![3]!.far;
+    front.line[0] = f.banks![0]!.far;
     watchTake(s, f, front, true);
     expect(front.takenAt).toBe(s.time);
-    front.line[3] = f.banks![3]!.near;
+    front.line[0] = f.banks![0]!.near;
     watchTake(s, f, front, true);
     expect(front.takenAt).toBeUndefined();
     // (The advance short of its edges: no count either.)
-    front.line[3] = f.banks![3]!.far;
+    front.line[0] = f.banks![0]!.far;
     watchTake(s, f, front, false);
     expect(front.takenAt).toBeUndefined();
   });
 
-  it('refuses at load a take that names no crossing', () => {
-    const json = JSON.parse(readFileSync('src/missions/geisa/m2.json', 'utf8')) as { front: { take: number; crossings?: unknown } };
+  it('refuses at load a take that is no line bank to bank', () => {
+    const json = JSON.parse(readFileSync('src/missions/geisa/m2.json', 'utf8')) as { front: { take: unknown } };
     expect(loadMission(json, 'm2.json')).toBe(json);
-    json.front.take = 1;
+    json.front.take = 0;
     expect(() => loadMission(json, 'm2.json')).toThrow('front.take');
-    delete json.front.crossings;
-    expect(() => loadMission(json, 'm2.json')).toThrow('front.take: names a crossing');
+    json.front.take = [[1486.5, -2731.5]];
+    expect(() => loadMission(json, 'm2.json')).toThrow('front.take: a line of two points or more');
   });
 });

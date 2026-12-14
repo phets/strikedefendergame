@@ -2,7 +2,7 @@
  * The video game's tests: our line moves by its mission's objective (src/rules/frontObjective.ts). BORDER holds a line
  * the front's `border` m on our side of the area's border (so our zones meet red's on it) and never goes past it, even
  * with no enemy left before it;
- * ULSTER is one whole push: its road stretch crosses the river by the crossing made for it while the north stops on its
+ * ULSTER is one whole push: its north stretch crosses the river by the B278's bridge while the rest stop on their
  * banks (a far edge one a stretch) and the south holds the border, the push flowing on past the enemy beside it.
  *
  * @module
@@ -55,22 +55,22 @@ describe('our line moves by its objective', () => {
     for (const t of s.front!.ours) if (t.hp > 0 && t.along === undefined) expect(toBorder(t.x, t.y)).toBeGreaterThanOrEqual(half - 2);
   });
 
-  it('plays ULSTER in one: the road crosses by its made crossing, the north stops on its banks, the south holds the border', () => {
+  it('plays ULSTER in one: the north crosses by the B278’s bridge, the rest stop on their banks, the south holds the border', () => {
     const { battle: s, balance: b } = start('geisa-nw'), f = b.front!;
-    // (The crossing made for the game is a bridge on the front's ground, on the road stretch.)
-    const x = f.crossings![0]!, mid = { x: (x[0]![0] + x[1]![0]) / 2, y: (x[0]![1] + x[1]![1]) / 2 };
+    // (The B278's bridge over the Ulster, the map's, is a bridge on the front's ground, on the north stretch.)
+    const x = f.take!, mid = { x: (x[0]![0] + x[x.length - 1]![0]) / 2, y: (x[0]![1] + x[x.length - 1]![1]) / 2 };
     expect(f.ground!.bridges!.some(br => Math.hypot((br.a.x + br.b.x) / 2 - mid.x, (br.a.y + br.b.y) / 2 - mid.y) < 15)).toBe(true);
-    expect(f.banks![3]!.isBridged).toBe(true);
+    expect(f.banks![0]!.isBridged).toBe(true);
     expect([0, 1, 2, 3, 4].map(k => isHolding(f, k))).toEqual([false, false, false, false, true]);
     // (Red's line south of the road stays where it stands, unhurt; everything else is knocked out as it comes. The road
     // stretch flows on past the border's enemy beside it, the push's flank guard.)
     const clearAbove = (): void => { for (const v of s.vehicles) if (v.stretch !== 4) v.hp = 0; else v.hp = Math.max(v.hp, 1); };
     for (let n = 0; n < 900 * 50 && !isFrontWon(s); n++) { clearAbove(); stepBattle(s, b); }
     expect(isFrontWon(s)).toBe(true);
-    // (The north on its banks, never widened by the bridgehead beside it; the road over the river; the south at its
-    // hold line.)
-    for (const k of [0, 1, 2]) expect(s.front!.line[k]).toBeCloseTo(f.banks![k]!.near, 0);
-    expect(s.front!.line[3]).toBeGreaterThan(f.banks![3]!.far);
+    // (The north over the river by the B278; the rest on their banks, never widened by the bridgehead beside them; the
+    // south at its hold line.)
+    expect(s.front!.line[0]).toBeGreaterThan(f.banks![0]!.far);
+    for (const k of [1, 2, 3]) expect(s.front!.line[k]).toBeCloseTo(f.banks![k]!.near, 0);
     expect(s.front!.line[4]).toBeLessThanOrEqual(holdOf(f, 4) + 1e-6);
     expect(s.vehicles.some(v => v.hp > 0 && v.stretch === 4)).toBe(true);
   });

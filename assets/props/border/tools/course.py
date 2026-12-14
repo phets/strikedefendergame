@@ -26,7 +26,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(KIT)))
-BOX = (-3260.0, -5456.0, 1900.0, -2876.0)               # patch-geisa-wide: x0, y0, x1, y1
+BOX = (-3260.0, -5456.0, 1900.0, -2400.0)               # patch-geisa-wide: x0, y0, x1, y1
 FENCE_FROM_ROAD, STRIP_IN, STRIP_W, PANEL = 12.0, 1.0, 6.0, 3.0
 # The towers beside the patrol road: (kind, at the road's arc length m from its south end, or a fixed place and turn).
 POINT_ALPHA_BT9 = {"piece": "watchtower_square", "x": -499.1, "y": -3632.6, "turn": math.radians(30.6)}
