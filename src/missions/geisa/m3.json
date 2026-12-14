@@ -71,7 +71,7 @@
         "first": 60,
         "every": 120,
         "tanks": 2,
-        "ahead": 300
+        "ahead": 0
       }
     },
     "theirs": {
