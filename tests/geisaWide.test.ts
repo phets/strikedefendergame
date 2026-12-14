@@ -42,7 +42,7 @@ describe("Geisa's big table", () => {
     expect(b278.bridge).toBe(true);
     for (const [x, y] of b278.pts) expect(isInBox(box, x, y)).toBe(true);
     // (And 300 m of its road past it: the far ground's roads overlap a patch 260 m in from its edge, farGround.ts.)
-    for (const [x, y] of b278.pts) expect(box.y0 + box.h - y).toBeGreaterThan(300);
+    for (const [, y] of b278.pts) expect(box.y0 + box.h - y).toBeGreaterThan(300);
     const bin = readFileSync(`${AREA}${ID}/trees.bin`), trees = new Float32Array(bin.buffer, bin.byteOffset, bin.byteLength / 4);
     const [a, c] = [b278.pts[0]!, b278.pts[b278.pts.length - 1]!];
     for (let k = 0; k < trees.length; k += 6) {
