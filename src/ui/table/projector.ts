@@ -132,9 +132,14 @@ function paintLight(): HTMLCanvasElement {
   return c;
 }
 
+/** The light's picture, painted once a page (the same every time: the acetate's seed is fixed). The room is built
+ * again behind each battle's result, and painting it there held one task some 410 ms on the RTX 3070 laptop, a
+ * second before the result came up (2026-12-14). Only read: each room's texture is made from it. */
+let lightPicture: HTMLCanvasElement | null = null;
+
 /** The projector made of `lamp` (a spot light; its colour, angle and place are set here), the table's top at `topY`. */
 export function createProjector(lamp: THREE.SpotLight, topY: number): Projector {
-  const lightTex = new THREE.CanvasTexture(paintLight());
+  const lightTex = new THREE.CanvasTexture(lightPicture ??= paintLight());
   lightTex.colorSpace = THREE.SRGBColorSpace; lightTex.generateMipmaps = true; lightTex.minFilter = THREE.LinearMipmapLinearFilter;
   // (The slides one array, a layer each (logo, year, missions, a chapter's name), sent behind the olive screen or a
   // still moment: the year's 16 MB written as the logo went off took the case's drop a 167 ms frame. A switch is only
