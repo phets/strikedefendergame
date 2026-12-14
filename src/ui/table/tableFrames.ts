@@ -66,6 +66,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     if (rise > 0) { camera.rotateX(rise * TABLE_RISE); camera.updateMatrixWorld(); }
     showBuild();
     p.input.showPicks();
+    p.brief.step();
     p.table.update();
     // The world laid in faded in over the bake from the lid's first move (the map faces away from the camera then;
     // held back until the lid lay open, the map swung up as the bake's coarse picture), or out as the camera leaves.

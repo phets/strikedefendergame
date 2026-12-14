@@ -212,7 +212,7 @@ function chapterHtml(m: ChapterModel): string {
     + `<div class="abs funds frame">${label('FUNDS')}<div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span></span></div><i class="vent cx"></i></div>`
     + `<div class="abs tally paper"><div class="clip"></div>${label('STARS')}${label('GATE', 'gate-lbl')}<div class="big"><i></i><span></span></div><div class="gatewin cx"><i class="led"></i><b class="need"></b><u>OF</u><b class="all"></b></div><div class="row"></div></div>`
     + (m.next ? `<div class="abs next"><div class="fold"></div><div class="band paper">${m.next.isOpen ? '' : glyph('lock')}<span>${m.next.need}</span><i></i></div></div>` : '')
-    + `<div class="abs console plate">${label('MISSION')}<div class="picked cx"><b></b></div><i class="guard cx"></i><button class="cap go" data-smoke="start" data-sound="tile">${glyph('play')}<b class="word cx">START</b><span class="keytag"><b></b></span></button></div>`
+    + `<div class="abs console plate">${label('MISSION')}<div class="picked cx"><b></b></div><i class="guard cx"></i><button class="cap start" data-smoke="start" data-sound="tile">${glyph('play')}<b class="word cx">START</b><span class="keytag"><b></b></span></button></div>`
     + `<div class="abs aims paper"></div><div class="abs depot cx">${label('DEPOT')}<i class="vent"></i></div>`
     + `<div class="abs offers" style="--fit:${fit.toFixed(3)}">${offers.map(offerCard).join('')}</div></div>`;
 }
@@ -244,7 +244,7 @@ function showChapter(s: ChapterScreen, isFirst: boolean): void {
     road?.classList.toggle('locked', !t.isOpen);
     road?.classList.toggle('now', t.id === s.picked);
   }
-  const go = q<HTMLButtonElement>('.cap.go');
+  const go = q<HTMLButtonElement>('.cap.start');
   go.disabled = !picked;
   go.querySelector('.keytag b')!.textContent = picked ? `${picked.n}` : '';
   q('.console .picked b').textContent = picked ? picked.name.toUpperCase() : '';
@@ -278,7 +278,7 @@ function createChapterScreen(host: HTMLElement, m: ChapterModel): ChapterScreen 
     if (mission && mission === s.picked) s.play(mission);
     else if (mission) { s.picked = mission; showChapter(s, false); }
     else if (offer) s.buy(offer);
-    else if (at.closest('.cap.go') && s.picked) s.play(s.picked);
+    else if (at.closest('.cap.start') && s.picked) s.play(s.picked);
   });
   bindKeys('chapter', chapterKeys({ isShown: () => root.isConnected, missions: () => s.model.missions, play: id => s.play(id) }));
   return s;
@@ -290,7 +290,7 @@ export function chapterScreen(host: HTMLElement, m: ChapterModel, play: (id: str
   const old = chapters.get(host), isFirst = !old || !old.root.isConnected || old.key !== makeOf(m), s = isFirst ? createChapterScreen(host, m) : old;
   chapters.set(host, Object.assign(s, { model: m, play, buy }));
   showChapter(s, isFirst);
-  if (isFirst) s.root.querySelector<HTMLElement>('.cap.go')?.focus({ preventScroll: true });
+  if (isFirst) s.root.querySelector<HTMLElement>('.cap.start')?.focus({ preventScroll: true });
 }
 
 /** What the pictures' tools do (window.__outer, as window.__strike is the battle's): `chapter(m)` lays the chapter

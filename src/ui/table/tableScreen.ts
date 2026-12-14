@@ -9,13 +9,14 @@
  *   is done; then the latches, the lid opening flat, the camera easing in. A click skips the show, not the loading.
  * - **The chooser** (the open case, Point Alpha's): the map in the lid with the mission slide over it, the foam tray in
  *   the base (tableScene.ts). Hover inks an area's border bolder, a press hatches it (its mission picked: its world
- *   built behind), a second press on the hatched area starts it: the camera dives into the map to the battle's opening
- *   camera, its last frame handed over in memory. A press on a unit's DYMO label buys it.
+ *   built behind) and pulls the wall's screen down with its briefing (tableBrief.ts); START there starts it: the camera
+ *   dives into the map to the battle's opening camera, its last frame handed over in memory. A press on a unit's DYMO
+ *   label buys it.
  * - **After the battle** (`open`): the camera starts where the battle's ended and rises back to the open case; a star
  *   won is filled in live on the slide. Retry and Next start at once.
  *
  * The presses land on plain buttons laid over the picture (a mission's writing, a unit's label: `data-mission`,
- * `data-start` on the picked one, `data-offer`) and on the pointer's place over the map. No sentence, nothing scrolls.
+ * `data-offer`; the briefing's START on the wall, `data-smoke="start"`) and on the pointer's place over the map. No sentence, nothing scrolls.
  * `window.__table` is the pictures' and the measures' hook (tableHook.ts).
  *
  * @module
@@ -43,6 +44,7 @@ import { createTableRenderer } from './tableRenderer';
 import { createTableInput } from './tableInput';
 import { createTableFrames } from './tableFrames';
 import { createTableTrips } from './tableTrips';
+import { createTableBrief } from './tableBrief';
 import { createOpening, isOpeningOff } from './tableOpening';
 import { zargesLayout } from './zargesLayout';
 import { forgetStar, TABLE } from './tableScene';
@@ -120,6 +122,7 @@ function makeParts(base: Pick<TableParts, 'st' | 'root' | 'camera' | 'hook' | 'r
   p.input = createTableInput(p);
   p.frames = createTableFrames(p, canvas, timing);
   p.trips = createTableTrips(p);
+  p.brief = createTableBrief(p);
   return p;
 }
 
@@ -127,7 +130,7 @@ function makeParts(base: Pick<TableParts, 'st' | 'root' | 'camera' | 'hook' | 'r
 function hookCalls(p: TableParts) {
   const { st, input } = p;
   return {
-    pick: input.pick, start: input.start, dive: p.trips.dive,
+    pick: input.pick, start: input.start, dive: p.trips.dive, brief: p.brief.show,
     at: (sec: number | null) => { st.heldS = sec; },
     holdOpening: p.opening.hold, forgetStar, switchMap: p.opening.switchMap,
     now: () => st.nowS,

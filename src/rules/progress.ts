@@ -12,8 +12,10 @@ import type { TreeState } from './trees';
 /** The save's format version; a save of another is not read. */
 const PROGRESS_VERSION = 1;
 
-/** A mission played: won at least once, each star got, the most kill money earned in one play. */
-interface MissionRecord { won: boolean; stars: boolean[]; bestKills: number }
+/** A mission played: won at least once, each star got, the most kill money earned in one play, and its fastest win
+ * (`bestS`: the battle's clock as the stopwatch shows it, s; absent until a win records one, and in a save from before
+ * it was kept: the briefing's record line, src/ui/board/briefLayout.ts). */
+interface MissionRecord { won: boolean; stars: boolean[]; bestKills: number; bestS?: number }
 
 /** The progress: and, by unit type, what the player has of its upgrade tree (src/rules/trees.ts; absent in a save
  * from before the trees: nothing bought). */
@@ -46,6 +48,9 @@ export function payOf(r: OuterRules, c: Chapter, before: MissionRecord | undefin
 export function recordPlay(g: Progress, r: OuterRules, c: Chapter, id: string, p: Played, own?: MissionPay): Progress {
   const before = g.missions[id];
   const record: MissionRecord = { won: p.won || !!before?.won, stars: p.stars.map((got, k) => got || !!before?.stars[k]), bestKills: Math.max(p.kills, before?.bestKills ?? 0) };
+  // (The fastest win kept: a win faster than the one kept, or the first; a loss changes nothing.)
+  const bestS = p.won && p.time !== undefined ? Math.min(p.time, before?.bestS ?? Infinity) : before?.bestS;
+  if (bestS !== undefined) record.bestS = bestS;
   return { ...g, currency: g.currency + payOf(r, c, before, p, own), missions: { ...g.missions, [id]: record } };
 }
 

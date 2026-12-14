@@ -4,9 +4,11 @@
  * - **During the opening's first part** a click skips to its title frame (tableOpening.ts).
  * - **On the open case** the pointer over a mission's area inks its border a touch bolder; a press hatches that area
  *   with the friendly blue pen (the area hatched before wiped), picking its mission (its world built from then,
- *   told to the outer loop once); a second press on the hatched area starts it (the dive as before). A locked
- *   mission's area does nothing. A press on a unit's DYMO label buys it when the money allows (the model drops into
- *   its cut-out); too dear, nothing happens. A digit hatches that mission.
+ *   told to the outer loop once), and pulls the wall's screen down with its briefing (tableBrief.ts), whose START
+ *   starts it (the dive as before): a second press on the hatched area no longer does (but for a mission with no
+ *   briefing yet: tableBrief.ts startsOnSecondPress). A locked mission's area does nothing. A press on a unit's DYMO
+ *   label buys it when the money allows (the model drops into its cut-out); too dear, nothing happens. A digit hatches
+ *   that mission and brings its briefing down.
  *
  * The pointer's area is found by its place: its ray met with the map's plane, thrown up the projector's light to the
  * slide, read there (missionSlide.ts `areaAt`). `pressOf` is the press's choice, pure.
@@ -18,8 +20,10 @@ import { bindKeys } from '../keymap';
 import { tableKeys } from './tableKeys';
 import { modelAt, openMission, type TableParts } from './tableState';
 import { isStarting } from '../../game/startup';
+import { startsOnSecondPress } from './tableBrief';
 
-/** What a press does: skips the opening's first part, buys a unit, starts the picked mission, picks (hatches) one, or nothing. */
+/** What a press does: skips the opening's first part, buys a unit, picks (hatches) a mission and shows its briefing,
+ * starts the hatched one (a mission with no briefing only: tableBrief.ts startsOnSecondPress), or nothing. */
 type Press = { kind: 'skip' } | { kind: 'buy'; offer: string } | { kind: 'start'; id: string } | { kind: 'pick'; id: string } | { kind: 'none' };
 
 /** What the press reads of the screen: the opening playing, a dive under way, the mission hatched. */
@@ -32,7 +36,7 @@ export function pressOf(offer: string | null, area: string | null, isOpen: boole
   if (now.busy) return { kind: 'none' };
   if (offer) return { kind: 'buy', offer };
   if (!area || !isOpen) return { kind: 'none' };
-  return area === now.hatched ? { kind: 'start', id: area } : { kind: 'pick', id: area };
+  return area === now.hatched && startsOnSecondPress(area) ? { kind: 'start', id: area } : { kind: 'pick', id: area };
 }
 
 /** How long the pen takes to hatch an area, and to wipe the one before, s. */
@@ -76,6 +80,8 @@ export function createTableInput(p: TableParts) {
     p.table.marks();
     reportPick();
   };
+  /** Hatches mission `id`'s area and brings its briefing down (a press on its area, its digit). */
+  const pickAndBrief = (id: string) => { pick(id); p.brief.show(id); };
   /** Starts mission `id`: at once when its world is ready and laid into the table; else its press kept until it is. */
   const start = (id: string) => {
     const t = openMission(st, id), { controls } = st;
@@ -98,7 +104,7 @@ export function createTableInput(p: TableParts) {
     if (r.kind === 'skip') p.opening.skip();
     else if (r.kind === 'buy') buy(r.offer);
     else if (r.kind === 'start') start(r.id);
-    else if (r.kind === 'pick') pick(r.id);
+    else if (r.kind === 'pick') pickAndBrief(r.id);
   };
   /** The presses on the screen's `root`, the pointer over it and its keys (tableKeys.ts) listened for. */
   const listen = () => {
@@ -106,7 +112,7 @@ export function createTableInput(p: TableParts) {
     p.root.addEventListener('contextmenu', e => { e.preventDefault(); });
     p.root.addEventListener('pointermove', e => { st.hovered = st.view === 'table' && !st.busy ? areaAt(e.clientX, e.clientY) : null; });
     p.root.addEventListener('pointerleave', () => { st.hovered = null; });
-    bindKeys('table', tableKeys({ isLive: () => st.isDrawing && st.view === 'table' && !st.busy, missions: () => modelAt(st).missions, pick, isMenuUp: () => !!p.wall?.kind }));
+    bindKeys('table', tableKeys({ isLive: () => st.isDrawing && st.view === 'table' && !st.busy, missions: () => modelAt(st).missions, pick: pickAndBrief, isMenuUp: () => !!p.wall?.kind && p.wall.kind !== 'brief' }));
   };
   /** The projector's hover and hatching set for now: the hovered area's border bolder, the picked area hatched as far
    * as the pen has got, the one wiped fading. */
@@ -118,5 +124,5 @@ export function createTableInput(p: TableParts) {
     room.projector.hover(st.view === 'table' ? k(st.hovered) : -1);
     room.projector.hatch(k(st.hatched), laid, left > 0 ? k(st.wiped) : -1, left);
   };
-  return { reportPick, pick, start, press, listen, showPicks, areaAt };
+  return { reportPick, pick, pickAndBrief, start, press, listen, showPicks, areaAt };
 }

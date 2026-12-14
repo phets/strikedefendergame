@@ -314,6 +314,14 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - **A crossing made for the game** (`front.crossings`, lines bank to bank): the front's ground takes it as a bridge;
     the picture lays the pontoon bridge on it. ULSTER's crossing is at (834, -3790)-(900, -3834), the town's
     north-east corner, on open water.
+  - **Take the north bridge** (the owner, 2026-12-13: "Yes, take the bridge"; `front.take`, `src/rules/frontTake.ts`):
+    the mission names its made crossing as the bridge to take. Won only once every pushing stretch is at its edge
+    with our line on the crossing's stretch on the far bank (`isTaken`), both held `hold.stand` (20) s on end
+    (`FrontState.takenAt`; lose either and the count starts again). The cue: the bridge ringed in our blue felt tip,
+    dashed until ours, whole once our line stands across (`src/ui/bridgeInk.ts`). Its `within` star 840 -> 860 for the
+    hold. Stand-in (seeds 41-45, with the border and the patch's houses): two kills every 20 s won 10:12-11:52 (9:52-11:29
+    before); one every 20 s won 14:01-15:46 on three seeds, two undecided in 22 minutes (as before); left alone lost
+    4:04-7:09 (unchanged). Test: `tests/frontTake.test.ts`.
   - Rules stand-in (seeds 41-45): two kills every 20 s won 8:48-12:17; one every 20 s won 11:18-15:02 on four seeds,
     lost once at 10:26; left alone lost 3:51-13:24.
   - SOUTH BRIDGE starts where it leaves us: its strip from y -3580, our line on stretch 3's south edge, the L1026 and

@@ -18,10 +18,12 @@ let navs = 0; page.on('framenavigated', f => { if (f === page.mainFrame()) navs+
 const out = process.argv[3];
 const t0 = Date.now();
 await page.goto(pathToFileURL(process.argv[2]).href, { waitUntil: 'load', timeout: 180000 });
-await page.waitForSelector('[data-smoke="start"]', { timeout: 120000 });
+await page.waitForSelector('[data-mission="geisa-hold"]', { timeout: 120000 });
 await page.waitForTimeout(10000);
 const navBefore = navs;
-await page.click('[data-smoke="start"]');
+// (A press on the mission's area brings its briefing down on the wall; its START starts it: src/ui/table/tableBrief.ts.)
+await page.click('[data-mission="geisa-hold"]', { force: true });
+await page.click('[data-smoke="start"]', { timeout: 60000 });
 const tClick = Date.now();
 let battleAt = null;
 for (let i = 1; i <= 60; i++) {

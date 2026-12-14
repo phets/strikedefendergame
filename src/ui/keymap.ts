@@ -51,6 +51,8 @@ export const KEYMAP = [
     does: 'src/ui/orderInput.ts: Escape during a call\'s drag cancels it, and only that' },
   { id: 'store', scopes: ['battle'], phase: 'first', codes: ['Escape'], shares: ['pause', 'watch'],
     does: 'src/ui/shelf/storeUi.ts: Escape while the store is open closes it, and only that' },
+  { id: 'brief', scopes: ['table'], phase: 'first', codes: ['Enter', 'NumpadEnter', 'Escape', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'], shares: ['pause'],
+    does: 'src/ui/table/tableBrief.ts: while a mission\'s briefing is on the wall\'s screen, Enter presses the choice (START first), Escape and Backspace BACK (the screen up), the arrows move the choice' },
   { id: 'pause', scopes: ['table', 'battle'], phase: 'first', codes: ['Escape', 'Space', 'KeyP', 'Enter', 'NumpadEnter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Minus', 'Equal', '*'], shares: ['watch', 'table'],
     does: 'src/ui/board/boardKeys.ts: Escape pulls the wall\'s screen down with the ESC menu (the battle held); while open every key is its own: Escape back one sheet (on the list, up again), Space, P up again, the arrows move the focus, - and = the volume, Enter presses' },
   { id: 'balance', scopes: ['page'], phase: 'last', codes: ['F2'],

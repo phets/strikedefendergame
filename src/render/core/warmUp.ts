@@ -159,8 +159,9 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void 
  * pipelines), waited for after the scene is put back. `overDraw`: what `draw` costs with nothing of `scene` shown (the
  * battle's whole post chain round its world pass, warmShown in the battle: lookView.ts warmLive) measured first and left
  * out of each slice's budget, as warmInSlices does (counted in, every slice held to one mesh: 269 s to build preset 5's
- * shaders from the full look on the laptop). */
-export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>, signal: AbortSignal, around: { enter(): void; leave(): void }, options: { overDraw?: boolean } = {}): Promise<{ frames: number; meshes: number; longestMs: number }> {
+ * shaders from the full look on the laptop). `only`: just the meshes under it built (every other mesh hidden for the
+ * slice), as the battle draws them. */
+export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>, signal: AbortSignal, around: { enter(): void; leave(): void }, options: { overDraw?: boolean; only?: THREE.Object3D } = {}): Promise<{ frames: number; meshes: number; longestMs: number }> {
   let at = 0, batch: number = slice().first, frames = 0, total = 0, drawMs = 0, longest = 0, base = options.overDraw ? -1 : 0;
   const pending: Promise<unknown>[] = [];
   while (total === 0 || at < total) {
@@ -169,8 +170,9 @@ export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>
     signal.throwIfAborted();
     const t = performance.now();
     around.enter();
-    const objects: THREE.Object3D[] = [], meshes: THREE.Object3D[] = [];
-    scene.traverse(o => { if (!(o as THREE.Light).isLight) objects.push(o); if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine) meshes.push(o); });
+    const objects: THREE.Object3D[] = [], meshes: THREE.Object3D[] = [], others: THREE.Object3D[] = [], under = new Set<THREE.Object3D>();
+    options.only?.traverse(o => { under.add(o); });
+    scene.traverse(o => { if (!(o as THREE.Light).isLight) objects.push(o); if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine) (!options.only || under.has(o) ? meshes : others).push(o); });
     const was = objects.map(o => ({ o, visible: o.visible, culled: o.frustumCulled, count: (o as { count?: number }).count }));
     let wait: Promise<unknown>;
     try {
@@ -179,6 +181,7 @@ export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>
       const end = base < 0 ? at : Math.min(total, at + batch);
       for (const o of objects) { o.visible = true; o.frustumCulled = false; const inst = o as { count?: number }; if (inst.count === 0) inst.count = 1; }
       for (const m of meshes) m.visible = false;
+      for (const m of others) m.visible = false;
       showBatch(meshes, at, end, new Set(meshes));
       const d = performance.now();
       wait = draw();
