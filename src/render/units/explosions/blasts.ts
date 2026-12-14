@@ -17,6 +17,7 @@
 import * as THREE from 'three/webgpu';
 import { ktx2Loader } from '../../core/ktx2';
 import { createBlastGround, type GroundSpot } from './blastGround';
+import { dirtAtlas } from './dirtAtlas';
 import { BLAST_S, billows, chunks, column, core, fireball, hotPuffs, landingPuffs, skirt } from './blastLayers';
 import { fxShare, createParticleLayer, setFxFrame, type FxSpot } from './gpuFx';
 import type { HeightFn } from '../../types';
@@ -28,8 +29,8 @@ type BlastLevel = 'full' | 'lite' | 'least';
 /** The share of a thinning layer's particles drawn on the laptop's rungs and on the lowest. */
 const LITE_SHARE = 0.5, LEAST_SHARE = 0.3;
 
-/** The baked sheets: the fireball, the smoke puff, the looping flame. */
-export interface BlastSheets { fire: THREE.Texture; smoke: THREE.Texture; flame: THREE.Texture }
+/** The baked sheets: the fireball, the smoke puff, the looping flame; and the dirt atlas (dirtAtlas.ts, drawn at load). */
+export interface BlastSheets { fire: THREE.Texture; smoke: THREE.Texture; flame: THREE.Texture; dirt: THREE.Texture }
 
 /** The packed sheets' files by name (packed/fx/<name>.ktx2; none if packed/ was made before them). */
 const FILES: Record<string, string> = Object.fromEntries(Object.entries(import.meta.glob<string>('../../../../packed/fx/*.ktx2', { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.ktx2$/g, ''), url]));
@@ -46,7 +47,7 @@ export async function blastSheets(renderer: THREE.WebGPURenderer): Promise<Blast
     return t;
   };
   const [fire, smoke, flame] = await Promise.all(['fire', 'smoke', 'flame'].map(load));
-  return { fire: fire!, smoke: smoke!, flame: flame! };
+  return { fire: fire!, smoke: smoke!, flame: flame!, dirt: dirtAtlas() };
 }
 
 /** The light the fire throws on the ground after the flash (0 to 1) at `age` s: the fireball's, short. (No ground
@@ -62,7 +63,7 @@ interface BlastSpot extends GroundSpot { z: number; sparks?: number; keepsColumn
 /** The explosions' VFX, added to `scene`; `heightAt` the drawn ground; `sheets` the baked sheets (blastSheets). */
 export function createBlasts(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheets) {
   const ground = createBlastGround(scene, heightAt);
-  const specs = { core: core(), hot: hotPuffs(), fire: fireball(sheets.fire), billows: billows(sheets.smoke), skirt: skirt(sheets.smoke), chunks: chunks(), landing: landingPuffs(), column: column(sheets.smoke) };
+  const specs = { core: core(), hot: hotPuffs(), fire: fireball(sheets.fire), billows: billows(sheets.smoke), skirt: skirt(sheets.dirt), chunks: chunks(), landing: landingPuffs(sheets.dirt), column: column(sheets.smoke) };
   const layers = Object.fromEntries(Object.entries(specs).map(([k, s]) => [k, createParticleLayer(scene, s)])) as Record<keyof typeof specs, ReturnType<typeof createParticleLayer>>;
   /** The layers drawn at the least level. */
   const layerList = Object.values(layers);

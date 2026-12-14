@@ -11,9 +11,10 @@
  *   inside it cooling from yellow through orange to dark smoke within a second;
  * - **billows**: dense, dark cards of the baked smoke sheet (assets/fx/smoke.png) rolling up through the fireball (drawn
  *   over it, the fire showing between them), lit orange from below while it burns, swelling, drifting downwind;
- * - **skirt**: the dust kicked out low along the ground round the foot, tan, spreading and hanging;
- * - **chunks**: a few big dark-brown pieces on low arcs, shown once clear of the fireball, and a pale dust puff where
- *   each lands;
+ * - **skirt**: the earth kicked out low along the ground round the foot, clumps of the dirt atlas (dirtAtlas.ts), most
+ *   along a few spokes of the blast's own, spreading and hanging;
+ * - **chunks**: a few big dark-brown pieces on low arcs along the same spokes, shown once clear of the fireball, and a
+ *   pale clump of earth where each lands;
  * - **column**: the smoke sheet puffed up a thinner column leaning downwind afterwards.
  *
  * No ground fires: at the play camera their flames read as glowing points, embers (the art director, 2026-12-13).
@@ -28,14 +29,15 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { float, max, min, mix, mx_noise_float, select, texture, vec2, vec3, vec4 } from 'three/tsl';
-import { fireColour, flight, fxSunTurn, upDir, WIND, type ParticleSpec } from './gpuFx';
+import { atan, cameraViewMatrix, cos, float, fract, max, min, mix, mx_noise_float, select, sin, texture, vec2, vec3, vec4 } from 'three/tsl';
+import { fireColour, flight, fxSunAngle, fxSunTurn, upDir, WIND, type ParticleSpec } from './gpuFx';
+import { DIRT, dirtTexel } from './dirtAtlas';
 
 type N<T extends string = 'float'> = THREE.Node<T>;
 
 /** Smoke's colours (linear): the dark smoke's albedo, the chunks', the kicked-up dust's, the landing puffs', the spray's,
  * the sun's light and the sky's. */
-const SMOKE = vec3(0.035, 0.032, 0.03), CHUNK = vec3(0.07, 0.05, 0.035), DUST = vec3(0.22, 0.17, 0.11), PALE = vec3(0.5, 0.46, 0.4), SPRAY = vec3(0.62, 0.66, 0.68), SUN = vec3(2.2, 2.0, 1.75), SKY = vec3(0.5, 0.56, 0.66);
+const SMOKE = vec3(0.035, 0.032, 0.03), CHUNK = vec3(0.07, 0.05, 0.035), PALE = vec3(0.5, 0.46, 0.4), SPRAY = vec3(0.62, 0.66, 0.68), SUN = vec3(2.2, 2.0, 1.75), SKY = vec3(0.5, 0.56, 0.66);
 /** The wind as a vector of three's frame. */
 const wind = vec3(WIND[0], 0, -WIND[1]);
 /** The column: how long it is fed, s, a puff every this many s, each puff's life, s, its rise over the scale, /s. */
@@ -186,23 +188,57 @@ export const billows = (tex: THREE.Texture, count = 7): ParticleSpec => ({
   },
 });
 
-/** The skirt: dust kicked out low along the ground round the foot, tan, spreading, hanging, drifting; on water, the
+/** The earth thrown up, drier and lighter or darker and wetter (a puff's tint mixes the two). */
+const DRY = vec3(0.32, 0.245, 0.15), WET_SOIL = vec3(0.13, 0.1, 0.065);
+/** A blast's own random number `k` (0 to 1): the same for all its particles (its seed's). */
+const blastRandom = (seed: N, k: N | number): N => fract(sin(seed.mul(91.71).add((typeof k === 'number' ? float(k) : k).mul(12.345)).add(3.3)).mul(43758.5453));
+/** The spokes a blast throws its earth along most (real dirt sprays in a few rays and clumps, never an even ring). */
+const SPOKES = 3;
+/** The way particle (`random`) of a blast (`seed`) is thrown, rad round the up axis, and whether along one of its
+ * spokes (a share `onShare` of them, within ±`jitter` rad of it): the spokes each blast's own, unevenly spaced. */
+const throwOf = (seed: N, random: (k: number) => N, onShare: number, jitter: number) => {
+  const spoke = random(20).mul(SPOKES).floor(), isOn = random(21).lessThan(onShare);
+  const along = blastRandom(seed, 0).mul(Math.PI * 2).add(spoke.mul((Math.PI * 2) / SPOKES)).add(blastRandom(seed, spoke.add(1)).sub(0.5).mul(1.4));
+  return { az: select(isOn, along.add(random(22).sub(0.5).mul(jitter * 2)), random(22).mul(Math.PI * 2)), isOn };
+};
+/** The screen's turn of the ground's way `az` (rad round the up axis, three's x toward z), and how much of a length along
+ * it the screen shows (1 seen from straight above, less from the side). */
+const onScreen = (az: N) => {
+  const d = cameraViewMatrix.mul(vec4(cos(az), 0, sin(az), 0)).xy;
+  return { turn: atan(d.y, d.x), shown: d.length().min(1) };
+};
+/** A dirt puff's four numbers: its shape (the atlas's), its soil (0 dry … 1 wet), the sun's angle on its card, its
+ * opacity; `turn` its turn on the screen. */
+const dirtData = (random: (k: number) => N, turn: N, opacity: N) => vec4(random(23).mul(DIRT.n).floor().min(DIRT.n - 1), random(24), fxSunAngle.sub(turn), opacity);
+/** A dirt puff's colour and coverage at the quad's point `q` (data: dirtData), its life share `life` faded by `fade`;
+ * thinning from its thinnest grain as it settles; on water (`wet`) the spray's colour. */
+const dirtShade = (tex: THREE.Texture, q: N<'vec2'>, life: N, data: N<'vec4'>, wet: N, fade: N, soil: N<'vec3'>) => {
+  const s = dirtTexel(tex, q, data.x), n = s.xy.mul(2).sub(1), sun = n.dot(vec2(cos(data.z), sin(data.z)));
+  const cut = life.pow(1.5).mul(0.8).sub(0.35), a = s.w.mul(s.z.smoothstep(cut, cut.add(0.35))).mul(fade).mul(data.w);
+  const albedo = mix(mix(soil, WET_SOIL, data.y), SPRAY, wet.clamp(0, 1)).mul(s.z.mul(0.45).add(0.78));
+  return { rgb: albedo.mul(SKY.mul(0.5).add(SUN.mul(sun.mul(0.35).add(0.62).max(0.1)))).mul(a), a };
+};
+
+/** The skirt: earth kicked out low along the ground round the foot, spreading, hanging, drifting; each puff a clump of
+ * the dirt atlas, most thrown along the blast's few spokes, stretched along its throw, further out, the rest clustered
+ * round the foot; each its own shape, size, soil, opacity, birth and life (the owner, 2026-12-14: the puffs "too
+ * obviously repetitions of the same sprite"); some of a blast's left out, so blasts differ in count too. On water, the
  * spray's white mist. */
 export const skirt = (tex: THREE.Texture, count = 8): ParticleSpec => ({
-  count, lifeS: 8, order: 7, lift: 0.2,
-  vertex: ({ origin, age, scale, random, pid }) => {
-    // (Each its own way out and pace: spaced evenly round the foot they stood as a necklace of equal puffs.)
-    const t = age.sub(random(0).mul(0.08)).max(0), az = pid.add(random(1).mul(2.2)).div(count).mul(Math.PI * 2);
-    const v = vec3(az.cos(), float(0.05).add(random(2).mul(0.12)), az.sin()).mul(scale.mul(float(0.7).add(random(3).mul(1.8))));
-    const at = flight(origin.add(vec3(0, scale.mul(0.06), 0)), v, 2.2, 0, t).add(wind.mul(t.mul(0.5))).add(vec3(0, scale.mul(0.015).mul(t), 0));
-    const life = t.div(float(4).add(random(5).mul(2.5)));
-    const size = scale.mul(float(0.18).add(random(4).mul(0.2))).mul(float(0.45).add(float(1).sub(t.mul(-1.3).exp()).mul(1.3)));
-    return { at, size, life, turn: sunTurned(random(6)), data: vec4(random(7), 0, 0, 0), aspect: float(1.2).add(random(8).mul(0.6)) };
+  count, lifeS: 9, order: 7, lift: 0.2,
+  vertex: ({ origin, age, scale, random, seed }) => {
+    const { az, isOn } = throwOf(seed, random, 0.65, 0.22), t = age.sub(random(0).mul(0.3)).max(0);
+    const speed = scale.mul(select(isOn, float(1.8).add(random(3).mul(1.8)), float(0.9).add(random(3).mul(1))));
+    const v = vec3(cos(az), float(0.04).add(random(2).mul(0.1)), sin(az)).mul(speed);
+    const at = flight(origin.add(vec3(0, scale.mul(0.06), 0)), v, 2.2, 0, t).add(wind.mul(t.mul(0.5))).add(vec3(0, scale.mul(0.012).mul(t), 0));
+    // (Up to a quarter of a blast's left out, by its own number: an uneven count round each.)
+    const life = select(random(25).lessThan(blastRandom(seed, 7).mul(0.26)), float(2), t.div(float(3.5).add(random(5).mul(4))));
+    const size = scale.mul(float(0.2).add(random(4).pow(1.5).mul(0.45))).mul(float(0.45).add(float(1).sub(t.mul(-1.3).exp()).mul(1.3)));
+    const way = onScreen(az), turn = way.turn.add(random(6).sub(0.5).mul(select(isOn, float(0.5), float(1.6))));
+    const stretch = select(isOn, float(1.3).add(random(8).mul(0.6)), float(1).add(random(8).mul(0.4)));
+    return { at, size, life, turn, data: dirtData(random, turn, float(0.7).add(random(7).mul(0.3))), aspect: float(1).add(stretch.sub(1).mul(way.shown)) };
   },
-  fragment: ({ q, life, wet }) => {
-    const s = frame(tex, q, life.mul(0.8).add(0.1)), fade = life.smoothstep(0, 0.02).mul(float(1).sub(life.smoothstep(0.35, 1))), c = baked(s, mix(DUST, SPRAY, wet.clamp(0, 1)));
-    return { rgb: c.lit.mul(fade).mul(0.75), a: s.w.mul(fade).mul(0.75) };
-  },
+  fragment: ({ q, life, data, wet }) => dirtShade(tex, q, life, data, wet, life.smoothstep(0, 0.03).mul(float(1).sub(life.smoothstep(0.45, 1))), DRY),
 });
 
 // ------------------------------------------------------------------------------------------------ the debris
@@ -215,10 +251,11 @@ const CHUNKS = 6;
 const isThrown = (pid: N, busy: N) => pid.lessThan(max(1, busy.mul(busy).mul(CHUNKS)));
 /** A chunk's launch (shared by the chunk and its landing puff: the same randoms): from `o`, its velocity, m/s, low (20°
  * to 45° up), and the pull, m/s², without drag, so where it lands is known. */
-const chunkLaunch = (origin: N<'vec3'>, scale: N, random: (k: number) => N) => {
-  const az = random(1).mul(Math.PI * 2), el = random(2).mul(0.36).add(0.34).asin();
+const chunkLaunch = (origin: N<'vec3'>, scale: N, seed: N, random: (k: number) => N) => {
+  // (Most along the blast's spokes, as its skirt: the earth and its landing puffs thrown the same few ways.)
+  const az = throwOf(seed, random, 0.7, 0.3).az, el = random(2).mul(0.36).add(0.34).asin();
   const v = vec3(az.cos().mul(el.cos()), el.sin(), az.sin().mul(el.cos())).mul(float(24).add(random(3).mul(18)).mul(scale.div(46).sqrt()));
-  return { o: origin.add(vec3(0, 2, 0)), v, g: float(20) };
+  return { o: origin.add(vec3(0, 2, 0)), v, g: float(20), az };
 };
 /** When a chunk thrown at `v` from 2 m up comes down to its blast's ground, s. */
 const landingS = (v: N<'vec3'>, g: N) => v.y.add(v.y.mul(v.y).add(g.mul(4)).sqrt()).div(g);
@@ -230,8 +267,8 @@ const FIRE_REACH = 0.62, FIRE_OUT_S = 1.8;
  * director, 2026-12-13); gone when they land. */
 export const chunks = (count = CHUNKS): ParticleSpec => ({
   count, lifeS: 6, minPx: 3, order: 12,
-  vertex: ({ origin, age, scale, random, wet, pid, busy }) => {
-    const t = age.max(0), { o, v, g } = chunkLaunch(origin, scale, random), at = o.add(v.mul(t)).sub(vec3(0, g.mul(0.5).mul(t).mul(t), 0));
+  vertex: ({ origin, age, scale, random, wet, pid, busy, seed }) => {
+    const t = age.max(0), { o, v, g } = chunkLaunch(origin, scale, seed, random), at = o.add(v.mul(t)).sub(vec3(0, g.mul(0.5).mul(t).mul(t), 0));
     // (How far out of the fireball, 0 inside to 1 well clear, or 1 once it has burnt out; its warm light by its age.)
     const from = at.sub(origin.add(vec3(0, scale.mul(0.3), 0))).length().div(scale), out = from.smoothstep(FIRE_REACH, FIRE_REACH + 0.15).max(t.smoothstep(FIRE_OUT_S - 0.3, FIRE_OUT_S));
     const warm = float(1).sub(t.smoothstep(0.6, FIRE_OUT_S)).mul(float(1).sub(from.smoothstep(FIRE_REACH, 1.6)));
@@ -246,20 +283,19 @@ export const chunks = (count = CHUNKS): ParticleSpec => ({
     return { rgb: lit.mul(shape), a: shape };
   },
 });
-/** The landing puffs: a small pale dust puff where each chunk comes down, swelling and fading. */
-export const landingPuffs = (count = CHUNKS): ParticleSpec => ({
+/** The landing puffs: a small clump of earth splashed up where each chunk comes down, stretched along its flight,
+ * swelling and fading; each its own shape of the dirt atlas, soil, size and opacity. */
+export const landingPuffs = (tex: THREE.Texture, count = CHUNKS): ParticleSpec => ({
   count, lifeS: 7, order: 7, lift: 0.3, thins: true,
-  vertex: ({ origin, age, scale, random, wet, pid, busy }) => {
-    const { o, v, g } = chunkLaunch(origin, scale, random), land = landingS(v, g), t = age.sub(land);
+  vertex: ({ origin, age, scale, random, wet, pid, busy, seed }) => {
+    const { o, v, g, az } = chunkLaunch(origin, scale, seed, random), land = landingS(v, g), t = age.sub(land);
     const at = vec3(o.x.add(v.x.mul(land)), origin.y, o.z.add(v.z.mul(land))).add(wind.mul(t.max(0).mul(0.5)));
-    const life = dry(select(isThrown(pid, busy), t.div(float(1.8).add(random(9).mul(1.2))), float(2)), wet);
-    const size = scale.mul(0.1).mul(float(0.4).add(float(1).sub(t.max(0).mul(-2.5).exp()).mul(1.1)));
-    return { at: at.add(vec3(0, size.mul(0.35), 0)), size, life, turn: random(10).mul(6.28), data: vec4(random(11), 0, 0, 0) };
+    const life = dry(select(isThrown(pid, busy), t.div(float(1.8).add(random(9).mul(1.6))), float(2)), wet);
+    const size = scale.mul(float(0.1).add(random(12).mul(0.09))).mul(float(0.4).add(float(1).sub(t.max(0).mul(-2.5).exp()).mul(1.1)));
+    const way = onScreen(az), turn = way.turn.add(random(10).sub(0.5).mul(0.6));
+    return { at: at.add(vec3(0, size.mul(0.35), 0)), size, life, turn, data: dirtData(random, turn, float(0.6).add(random(11).mul(0.3))), aspect: float(1).add(random(13).mul(0.8).mul(way.shown)) };
   },
-  fragment: ({ q, life, data }) => {
-    const shape = softRound(q, data.x, life, 0.5), a = shape.mul(float(1).sub(life).pow(1.3)).mul(0.85);
-    return { rgb: PALE.mul(SKY.mul(0.5).add(SUN.mul(q.y.mul(0.25).add(0.35)))).mul(a), a };
-  },
+  fragment: ({ q, life, data, wet }) => dirtShade(tex, q, life, data, wet, float(1).sub(life).pow(1.3), PALE.mul(0.62)),
 });
 
 // ------------------------------------------------------------------------------------------------ afterwards
