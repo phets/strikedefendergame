@@ -158,6 +158,9 @@ export interface Balance {
   entries: [number, number][];
   /** For each entry from the sea, the beach it lands at (m, the area's frame); null for one on land (src/rules/water.ts). */
   landings?: ([number, number] | null)[];
+  /** For each entry, its way out of its yard (m, the area's frame): the points its columns drive through, off the
+   * roads, from the first, before the road from the last; null for one that starts on its road (a mission's `ways`). */
+  ways?: ([number, number][] | null)[];
   /** The assets' templates; the player's fleet is made of copies of them (`fleet.start` at the start, bought later). */
   assets: AssetSpec[];
   /** Waves of columns in place of the fixed column (absent: one column of `column.types` every `column.every` s). */

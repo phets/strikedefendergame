@@ -22,6 +22,17 @@ function checkPlaces(out: Problems, path: string, v: unknown, isOptional = false
   return new Set(Object.keys(places));
 }
 
+/** Notes the problems of a mission's ways out of its yards (`v`, src/rules/mission.ts `ways`): each one of `entries`,
+ * with at least one point. */
+function checkWays(out: Problems, v: unknown, entries: ReadonlySet<string>): void {
+  for (const [name, way] of Object.entries(checkObject(out, 'ways', v, true) ?? {})) {
+    if (!entries.has(name)) out.push(`ways.${name}: no entry ${name}`);
+    const pts = checkArray(out, `ways.${name}`, way);
+    if (!pts.length) out.push(`ways.${name}: at least one point`);
+    pts.forEach((p, k) => checkPoint(out, `ways.${name}[${k}]`, p));
+  }
+}
+
 /** Notes the problems of a mission's waves (`v`), each coming in at one of `entries` and driving to one of
  * `positions` (the main one when it names none). */
 function checkMissionWaves(out: Problems, v: unknown, entries: ReadonlySet<string>, positions: ReadonlySet<string>): void {
@@ -328,6 +339,7 @@ export function loadMission(json: unknown, path: string): Mission {
   checkNumber(out, 'seed', m.seed);
   const entries = checkPlaces(out, 'entries', m.entries);
   for (const name of checkPlaces(out, 'landings', m.landings, true)) if (!entries.has(name)) out.push(`landings.${name}: no entry ${name}`);
+  checkWays(out, m.ways, entries);
   if (m.position !== undefined) checkPosition(out, 'position', m.position, true);
   const positions = checkArray(out, 'positions', m.positions, true);
   positions.forEach((p, k) => { checkPosition(out, `positions[${k}]`, p); checkString(out, `positions[${k}].id`, fieldsOf(p)?.id); });

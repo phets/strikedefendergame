@@ -173,12 +173,14 @@ export interface Battle {
 export function routesOf(g: RoadGraph, b: Balance): Route[] {
   const ps = positionsOf(b);
   return b.entries.flatMap(([x, y], i) => {
-    const k = b.entryTo?.[i] ?? 0, p = ps[k] ?? b.position, to = nearestNode(g, p.x, p.y), land = b.landings?.[i] ?? null;
-    // From the sea: straight over the water to its beach, then by road from the beach (src/rules/water.ts).
-    const from = land ?? [x, y], w = shortestWay(g, nearestNode(g, from[0], from[1], joinedTo(g, to)), to);
+    const k = b.entryTo?.[i] ?? 0, p = ps[k] ?? b.position, to = nearestNode(g, p.x, p.y), land = b.landings?.[i] ?? null, out = b.ways?.[i] ?? null;
+    // From the sea: straight over the water to its beach, then by road from the beach (src/rules/water.ts). Out of a
+    // yard: through its way's points from the first (its building's yard; the entry is the building it rolls out of, as
+    // a road's node near its entry is where any other column starts), then by road from the last.
+    const from = land ?? out?.[out.length - 1] ?? [x, y], w = shortestWay(g, nearestNode(g, from[0], from[1], joinedTo(g, to)), to);
     if (!w || w.length < 2) return [];
     const sea = land ? seaRoute([x, y], land, w) : null;
-    return [{ ...routeOf(sea?.pts ?? w), ...(sea ? { water: sea.water } : {}), ...(k ? { to: k } : {}) }];
+    return [{ ...routeOf(sea?.pts ?? (out ? [...out, ...w] : w)), ...(sea ? { water: sea.water } : {}), ...(k ? { to: k } : {}) }];
   });
 }
 

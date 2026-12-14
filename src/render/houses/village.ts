@@ -137,10 +137,11 @@ function* houseMesh(s: Shapes, tex: TrimTextures, hidden?: THREE.DataTexture): P
 }
 
 /** The buildings of the area package round (`cx`, `cy`) within `reach` m and outside `box` (the far ground's villages),
- * on `groundAt`. */
-export function footprintsAround(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, at: { x: number; y: number; reach: number }, box: PatchBox, groundAt: HeightFn): Footprint[] {
+ * on `groundAt`, less those in `skip` (by their index: drawn with the patch's houses, villagePart.ts). */
+export function footprintsAround(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, at: { x: number; y: number; reach: number }, box: PatchBox, groundAt: HeightFn, skip?: ReadonlySet<number>): Footprint[] {
   const out: Footprint[] = [];
   for (let k = 0; k + 1 < json.offsets.length; k++) {
+    if (skip?.has(k)) continue;
     const ring = bin.subarray(2 * json.offsets[k]!, 2 * json.offsets[k + 1]!);
     let cx = 0, cy = 0, min = Infinity, max = -Infinity;
     for (let j = 0; j < ring.length; j += 2) { cx += ring[j]!; cy += ring[j + 1]!; const g = groundAt(ring[j]!, ring[j + 1]!); min = Math.min(min, g); max = Math.max(max, g); }
@@ -148,6 +149,25 @@ export function footprintsAround(bin: Float32Array, json: { offsets: number[]; b
     cy /= ring.length / 2;
     if (Math.hypot(cx - at.x, cy - at.y) > at.reach || (cx >= box.x0 && cy >= box.y0 && cx < box.x0 + box.w && cy < box.y0 + box.h)) continue;
     out.push({ ring, base: json.base[k]!, top: json.top[k]!, ground: { min, max } });
+  }
+  return out;
+}
+
+/** The area package's buildings `indices` (by their index in it), on `groundAt`: those beyond the patch that a battle
+ * on it can destroy (structures.json, tools/bake/structures.ts: BORDER's farm), drawn with the patch's houses so their
+ * damage and collapse show. */
+export function footprintsOf(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, indices: Iterable<number>, groundAt: HeightFn): Footprint[] {
+  const out: Footprint[] = [];
+  for (const k of indices) {
+    if (k + 1 >= json.offsets.length) continue;
+    const ring = bin.subarray(2 * json.offsets[k]!, 2 * json.offsets[k + 1]!);
+    let min = Infinity, max = -Infinity;
+    // (The ground under its corners and its edges' middles, as footprintsIn probes it.)
+    for (let j = 0, m = ring.length / 2; j < m; j++) {
+      const i2 = (j + 1) % m;
+      for (const g of [groundAt(ring[2 * j]!, ring[2 * j + 1]!), groundAt((ring[2 * j]! + ring[2 * i2]!) / 2, (ring[2 * j + 1]! + ring[2 * i2 + 1]!) / 2)]) { min = Math.min(min, g); max = Math.max(max, g); }
+    }
+    out.push({ ring, base: json.base[k]!, top: json.top[k]!, ground: { min, max }, oldTown: false, index: k });
   }
   return out;
 }
