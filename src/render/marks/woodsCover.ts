@@ -105,8 +105,8 @@ export async function roofsCover(roofTopAt: (x: number, y: number) => number | n
 
 /** Every drawn crown's footprint over `box` (x0, y0, size, m), `side` cells a side: 255 a cell under a tree's crown
  * (its radius CROWN_PAD_M times its scale and a cell's grace), else 0. A pixel that sees a point over the land inside it,
- * off a building and off the closed woods, is a leaf: the projector's ink never lands there (the art director,
- * 2026-12-14: "never on a leaf at any height"). */
+ * off a building and off the closed woods, is a leaf: never a plane of its own, the land's ink drawn through it
+ * (markNode.ts; the art director, 2026-12-14: no ink at a leaf's own height). */
 export async function crownsCover(trees: Float32Array, box: { x0: number; y0: number; size: number }, side: number, step?: () => Promise<void>): Promise<Uint8Array> {
   const cell = box.size / side, out = new Uint8Array(side * side);
   for (let k = 0; k + 5 < trees.length; k += 6) {

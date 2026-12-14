@@ -10,8 +10,9 @@
  *   clean curve), a roof's, a deck's or a vehicle's own plane, else the land (on the drawn slope); the pixel's ray
  *   settled onto that surface and the marks read at its place on the map (the light falls straight down, so a mark
  *   lies on a canopy right over where it lies on the land). A leaf off the woods (a lone crown's, a
- *   hedgerow's: woodsCover.ts crownsCover) takes no ink at any height; the land round and under it is inked as if
- *   it were not there (no hole, no shadow: the art director, 2026-12-14). Matched to the world by `world` (0 pure,
+ *   hedgerow's: woodsCover.ts crownsCover) is never a plane of its own: the land's ink is drawn through it as if it
+ *   were not there, a vital mark faint there and dashed, as before (no hole, no shadow, no ink at the leaf's height:
+ *   the art director, 2026-12-14). Matched to the world by `world` (0 pure,
  *   1 matched): the distance haze laid on it (far marks recede, never below MATCH.floor of their strength) and a touch
  *   of the grade's colour. Each is felt-tip ink on the projector's sheet (feltTip.ts): it only darkens and tints what
  *   it falls on, its stroke streaky and uneven.
@@ -47,8 +48,6 @@ const CROWN_M = 14, DECK_M = 6;
 const FLAT_FACING = 0.8;
 /** A point this much over the land (and two texels of the depth's error) under a drawn crown is a leaf, m. */
 const LEAF_OVER = 0.5;
-/** How far out the leaves' four more samples look, CSS px (a crown's gaps narrower than it take no ink). */
-const LEAF_REACH_PX = 4;
 /** How far round the pixel its four more depth samples vote, CSS px (besides the depth's own texel). */
 const VOTE_PX = 1.5;
 /** The secant steps the ground's point under a pixel takes after its first step down its ray (marksOver). */
@@ -124,11 +123,11 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       //   see: more than GROUND_OVER m (and two texels of the depth's error) over the land, on a building (woodsCover.ts
       //   roofsCover: a roof of any height, the owner's "treetops and roofs") or flat and under DECK_M (a deck, a
       //   vehicle's top), its own plane (the highest of them, eased in by how many), the ink as strong as the light
-      //   falling there (none on a wall); a leaf (over the land under a drawn crown, woodsCover.ts crownsCover) takes
-      //   no ink at any height: under a lone crown or a hedgerow the ink lies on the land round it.
+      //   falling there (none on a wall); a leaf (over the land under a drawn crown, woodsCover.ts crownsCover) is no
+      //   plane: through a lone crown or a hedgerow the land's ink is drawn, faint as before (`fade`).
       const w0 = u.inverse.mul(vec4(ndc, seenDepth, 1)), seen = w0.xyz.div(w0.w).toVar();
       const reach = vec2(0.5, 0.5).div(u.view.mul(depthScale)).div(u.cssToBuffer).add(vec2(VOTE_PX, VOTE_PX).div(u.view));
-      const lowShare = float(0).toVar(), tallShare = float(0).toVar(), leafShare = float(0).toVar(), lid = float(0).toVar();
+      const lowShare = float(0).toVar(), tallShare = float(0).toVar(), lid = float(0).toVar();
       // (The surface's facing from the four corner samples: a roof's slope or a deck faces up; a wall, a leaf card or a
       // crown's side does not. The light falls straight down: a wall takes none of the ink, a leaf card is no plane.)
       const pointAt = (sx: number, sy: number) => {
@@ -142,22 +141,13 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       for (const { di, pi } of samples) {
         const overI = pi.y.sub(heightAt(pi.x, pi.z.negate())), texelI = length(pi.sub(u.eye)).mul(u.perPx).div(depthScale);
         const isTopI = di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER)));
-        // (A leaf: a point over the land under a drawn crown and off any building, at any height, a low one too.)
+        // (A leaf: a point over the land under a drawn crown and off any building, at any height, a low one too: never a
+        // plane of its own, the ink at its own height.)
         const isRoofI = roofAt(pi.x, pi.z.negate()).greaterThan(0.25);
         const isLeafI = di.lessThan(0.999999).and(isRoofI.not()).and(crownAt(pi.x, pi.z.negate()).greaterThan(0.5)).and(overI.greaterThan(texelI.mul(2).add(LEAF_OVER)));
         const isPlaneI = isTopI.and(isLeafI.not()).and(isRoofI.or(overI.lessThanEqual(DECK_M).and(isFlat))), isTallI = isTopI.and(isPlaneI.not());
-        tallShare.addAssign(select(isTallI, float(0.2), float(0))); leafShare.addAssign(select(isLeafI, float(0.2), float(0)));
+        tallShare.addAssign(select(isTallI, float(0.2), float(0)));
         lowShare.addAssign(select(isPlaneI, float(0.2), float(0))); lid.assign(select(isPlaneI, max(lid, overI), lid));
-      }
-      // (Four more, LEAF_REACH_PX out, for the leaves alone: the ground seen through a crown's gaps a px or two wide
-      // took the ink, a lone crown spotted with it, 2026-12-14.)
-      const far = vec2(LEAF_REACH_PX, LEAF_REACH_PX).div(u.view);
-      for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        const uv = screenUV.add(far.mul(vec2(sx, sy))), di = depth.sample(uv).x;
-        const wi = u.inverse.mul(vec4(uv.x.mul(2).sub(1), float(1).sub(uv.y.mul(2)), di, 1)), pi = wi.xyz.div(wi.w);
-        const overI = pi.y.sub(heightAt(pi.x, pi.z.negate())), texelI = length(pi.sub(u.eye)).mul(u.perPx).div(depthScale);
-        const isLeafI = di.lessThan(0.999999).and(roofAt(pi.x, pi.z.negate()).lessThan(0.25)).and(crownAt(pi.x, pi.z.negate()).greaterThan(0.5)).and(overI.greaterThan(texelI.mul(2).add(LEAF_OVER)));
-        leafShare.addAssign(select(isLeafI, float(0.2), float(0)));
       }
       const onPlaneShare = smoothstep(0.1, 0.7, lowShare).toVar();
       lid.mulAssign(onPlaneShare);
@@ -187,8 +177,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const isWood = woodsAt(onLid.x, onLid.z.negate()).greaterThan(0.5);
       const p = select(isWood, onLid, onLand).toVar();
       const fade = select(isWood, float(1), float(1).sub(smoothstep(0.3, 0.7, tallShare)));
-      // (Off the woods' canopy no ink on a leaf, at any height: the art director, 2026-12-14, a lone crown spotted black.)
-      const light = select(isWood, float(1), lit.mul(float(1).sub(smoothstep(0.1, 0.3, leafShare))));
+      const light = select(isWood, float(1), lit);
       const unmarked = vec3(colour).toVar();
       const over = seen.y.sub(heightAt(seen.x, seen.z.negate()));
       // (The ground a CSS px to the right and a px down moves the point by: at a grazing view a stroke across the view is

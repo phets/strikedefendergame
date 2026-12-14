@@ -5,8 +5,8 @@
  *
  * - **On the ground** (`ground`): segments, arcs, discs in the area's metres (x east, y north); each pixel's ground point
  *   rebuilt from the scene's depth, so a mark lies on the drawn slope; thrown straight down by the projector, it lies on
- *   a closed wood's canopy, a roof, a deck or the land at full strength (the owner, 2026-12-14; markNode.ts), , never on a
- *   leaf of a lone crown or a hedgerow.
+ *   a closed wood's canopy, a roof, a deck or the land at full strength (the owner, 2026-12-14; markNode.ts), ; through a
+ *   lone crown or a hedgerow the land's ink is drawn, faint as before.
  * - **On the screen** (`screen`): segments, arcs, discs, triangles, rectangles, text in px (y down), held to a point in
  *   the world (`anchor`): faint when the land hides that point (a hill; never a crown or a roof).
  * - Both have quadratic curves (`quad`) and polylines (a polyline's dashes run on across its corners); the screen's

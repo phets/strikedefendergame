@@ -107,9 +107,10 @@ This game is WebGPU (HOUSE-RULES 0).
     surfaces under `DECK_M` (6 m: a deck, a vehicle's top): their own plane, the ink as strong as the light falling on
     it (a wall takes none: the surface's facing from the four corner samples);
   - **leaves** of lone crowns and hedgerows (a point over the land under a drawn crown, `crownsCover` on the roofs'
-    grid, off any building; four more samples 4 px out, so a crown's narrow gaps count too): no ink at any height;
-    the land round and under them is inked as if they were not there (no hole, no shadow: a shadow's hole read as a
-    torn lane from an angle).
+    grid, off any building): never a plane of their own; the land's ink is drawn through them as if they were not
+    there, a vital mark faint and dashed, as before. Tried and dropped: no ink on a leaf (a crown came out mottled,
+    its gaps inked and its leaves not) and a crown's shadow left uninked (its round hole read as a torn lane from an
+    angle).
   Tries dropped: each leaf's own point (specks), a lid following the crowns' sides (streaks), a lid at every tall
   surface (chevrons torn at a wood's edge, ink on leaf cards). A screen mark held to a point is faint only behind a hill
   (the anchors' test: what the depth sees there is within GROUND_OVER of the land). busyMinute on geisa-hold (5080,
