@@ -4,10 +4,10 @@
  * last pass instead (markNode.ts), as exact shapes, not pictures: crisp at every distance, at least so many pixels wide.
  *
  * - **On the ground** (`ground`): segments, arcs, discs in the area's metres (x east, y north); each pixel's ground point
- *   rebuilt from the scene's depth, so a mark lies on the drawn slope; under a tree, a roof or behind a hill it is drawn
- *   faint, never hidden.
+ *   rebuilt from the scene's depth, so a mark lies on the drawn slope; thrown straight down by the projector, it lies on
+ *   the first surface its light meets, a treetop, a roof or the ground, at full strength (the owner, 2026-12-14).
  * - **On the screen** (`screen`): segments, arcs, discs, triangles, rectangles, text in px (y down), held to a point in
- *   the world (`anchor`): faint when that point is hidden.
+ *   the world (`anchor`): faint when the land hides that point (a hill; never a crown or a roof).
  * - Both have quadratic curves (`quad`) and polylines (a polyline's dashes run on across its corners); the screen's
  *   text and signs are cells of the faces' distance atlas (faces.ts).
  *
@@ -72,11 +72,11 @@ export interface MarkLayer {
   /** How many more shapes this frame has room for (a shape past it is left out: a mark that costs many, a bullseye
    * laid on the screen, draws itself plainer before the frame is full). */
   left(): number;
-  /** A point in the world (m, z up) the screen's shapes are held to: faint where the scene hides it. -1 when full. */
+  /** A point in the world (m, z up) the screen's shapes are held to: faint where the land hides it. -1 when full. */
   anchorAt(p: { x: number; y: number; z: number }): number;
   /** The frame's shapes binned and sent, seen by `camera` on a view `w` × `h` px. */
   end(camera: THREE.PerspectiveCamera, w: number, h: number): void;
-  /** The ground's heights (the faint test) from `heightAt` over the layer's box, `step` awaited between slices (a world
+  /** The ground's heights (crowns and roofs told from the land) from `heightAt` over the layer's box, `step` awaited between slices (a world
    * built behind the table). */
   setGround(heightAt: HeightFn, step?: () => Promise<void>): Promise<void>;
   /** What is under screen point `px`: the id of the topmost screen shape with one within `slop` px, else the nearest

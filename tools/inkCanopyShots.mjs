@@ -1,0 +1,98 @@
+/**
+ * The projector's ink on treetops and roofs pictured (in the strike video game; the owner, 2026-12-14: the ink must
+ * "fall on treetops and roofs at full strength, like a real projector, instead of fading out under them";
+ * src/render/marks/markNode.ts). Served by vite, headless on the GPU, at 1600 x 900; a mission a run, played to 50 s
+ * at x4 and paused, the play camera's heading:
+ *
+ * - `geisa-south`: each stretch of our line from 450 m (`line-s<k>`), the woods' spot (tools/aimShots.mjs WOODS) with
+ *   the LIGHT's aim hovered over it from 650 and 260 m (`aim-woods-<cam>`) and the HOG's strafe drawn across it
+ *   (`hog-woods`);
+ * - `geisa-nw`: the bridge to take ringed (ULSTER's north bridge over the Ulster, src/ui/bridgeInk.ts) from 700 and
+ *   350 m and low from 420 m (`bridge-<cam>`);
+ * - `geisa-town`: each stretch of our line through the town from 400 m (`town-s<k>`) and the HOG's strafe drawn across
+ *   the town's roofs (`town-hog`).
+ *
+ *   node tools/inkCanopyShots.mjs <out folder> <mission>
+ *
+ * Writes `<out>/<mission>-<shot>.png`.
+ *
+ * @module
+ */
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
+
+const [out, mission] = process.argv.slice(2);
+if (!out || !['geisa-south', 'geisa-nw', 'geisa-town'].includes(mission ?? '')) throw new Error('inkCanopyShots: node tools/inkCanopyShots.mjs <out folder> <geisa-south|geisa-nw|geisa-town>');
+const VW = 1600, VH = 900;
+/** The woods' spot on geisa-south (tools/aimShots.mjs WOODS's camera point). */
+const WOODS = { x: 96.97, y: -3448.53 };
+/** ULSTER's bridge to take: its crossing's middle (src/missions/geisa/m2.json `front.crossings[0]`). */
+const BRIDGE = { x: 867, y: -3812 };
+/** The HOG's strafe's half length, m. */
+const HOG_HALF_M = 70;
+mkdirSync(out, { recursive: true });
+const { server, origin } = await startVite({ hmr: false });
+const browser = await launchBrowser(AWAKE_FLAGS);
+let code = 0;
+try {
+  const page = await browser.newPage({ viewport: { width: VW, height: VH } });
+  page.on('pageerror', e => { console.error(`inkCanopyShots: ${String(e).slice(0, 300)}`); code = 1; });
+  await seedSave(page, wonSave(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town']));
+  await page.goto(`${origin}look/game.html?table`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
+  await page.waitForFunction(() => window.__table.view === 'table', null, { timeout: 180000 });
+  await page.waitForFunction(() => window.__tableLaidAt !== undefined, null, { timeout: 300000, polling: 250 });
+  await page.click(`[data-mission="${mission}"]`, { force: true });
+  await page.waitForTimeout(1500);
+  await page.click(`[data-start="${mission}"]`);
+  await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
+  await page.evaluate(() => window.__strike.setSpeed(4));
+  await page.waitForFunction(() => window.__strike.time() > 50, null, { timeout: 420000, polling: 500 });
+  await page.evaluate(() => { window.__strike.setSpeed(0); window.__strike.setMoney(1250); window.__strike.stageFleet(['light', 'heavy', 'hog']); });
+  const wait = ms => page.waitForTimeout(ms);
+  const away = () => page.mouse.move(VW - 4, 4, { steps: 4 });
+  const playCam = await page.evaluate(() => window.__strike.cameraNow());
+  const look = async (at, dist, el) => {
+    await away();
+    await page.evaluate(([x, y, d, e, c]) => window.__strike.lookFrom({ at: { x, y }, az: c.az, el: e ?? c.el, dist: d }), [at.x, at.y, dist, el ?? null, playCam]);
+    await wait(1500);
+  };
+  const screenOf = at => page.evaluate(([x, y]) => window.__strike.screenOf(x, y), [at.x, at.y]);
+  const shot = async name => { await page.screenshot({ path: join(out, `${mission}-${name}.png`) }); console.log(`inkCanopyShots: ${mission}-${name}`); };
+  /** The HOG's strafe drawn across `at`, west to east, shot while held, then dropped. */
+  const hog = async (at, name) => {
+    await page.evaluate(() => window.__strike.pickType('hog')); await wait(400);
+    const a = await screenOf({ x: at.x - HOG_HALF_M, y: at.y }), b = await screenOf({ x: at.x + HOG_HALF_M, y: at.y });
+    await page.mouse.move(a.x, a.y, { steps: 4 }); await wait(400);
+    await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 20 }); await wait(1100);
+    await shot(name);
+    await page.keyboard.press('Escape'); await wait(200);
+    await away(); await page.mouse.up(); await wait(600);
+  };
+  const stretches = (await page.evaluate(() => window.__strike.front()))?.stretches ?? [];
+  if (mission === 'geisa-south') {
+    for (const [k, s] of stretches.entries()) { await look(s.mid, 450); await shot(`line-s${k}`); }
+    for (const [cam, dist] of [['mid', 650], ['close', 260]]) {
+      await look(WOODS, dist);
+      const at = await screenOf(WOODS);
+      await page.evaluate(() => window.__strike.pickType('light')); await wait(400);
+      await page.mouse.move(at.x, at.y, { steps: 6 }); await wait(1100);
+      await shot(`aim-woods-${cam}`);
+      await page.keyboard.press('Escape'); await wait(200);
+    }
+    await look(WOODS, 450);
+    await hog(WOODS, 'hog-woods');
+  } else if (mission === 'geisa-nw') {
+    for (const [cam, dist, el] of [['far', 700], ['mid', 350], ['low', 420, 0.3]]) { await look(BRIDGE, dist, el); await shot(`bridge-${cam}`); }
+  } else {
+    for (const [k, s] of stretches.entries()) { await look(s.mid, 400); await shot(`town-s${k}`); }
+    const middle = stretches[Math.floor(stretches.length / 2)]?.mid;
+    if (middle) { await look(middle, 400); await hog(middle, 'town-hog'); }
+  }
+} catch (e) { console.error(`inkCanopyShots: ${e?.stack ?? e}`); code = 1; }
+finally {
+  await browser.close();
+  await server.close();
+}
+process.exit(code);

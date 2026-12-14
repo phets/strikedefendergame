@@ -16,7 +16,7 @@ export const LIST_ROW = 1024;
 export const LIST_ROWS = 64;
 /** The most anchors a frame. */
 export const ANCHORS = 64;
-/** The ground's heights a side (the faint test under trees and roofs). */
+/** The ground's heights a side (crowns and roofs told from the land). */
 export const HEIGHTS = 512;
 
 /** Whether the ground point `p` (m), and `reach` m round it, lies within the ground's box (x0, y0, size, m): the ground's
