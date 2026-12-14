@@ -5,8 +5,9 @@
  * at x4 and paused, the play camera's heading:
  *
  * - `geisa-south`: each stretch of our line from 450 m (`line-s<k>`), the woods' spot (tools/aimShots.mjs WOODS) with
- *   the LIGHT's aim hovered over it from 650 and 260 m (`aim-woods-<cam>`) and the HOG's strafe drawn across it
- *   (`hog-woods`);
+ *   the LIGHT's aim hovered over the wood east of it from 650 and 260 m (`aim-woods-<cam>`) and the HOG's strafe drawn
+ *   from the field into the wood (`hog-woods`); the south bridge's deck under the front's ink from 400 and 200 m
+ *   (`south-bridge-<cam>`);
  * - `geisa-nw`: the bridge to take ringed (ULSTER's north bridge over the Ulster, src/ui/bridgeInk.ts) from 700 and
  *   350 m and low from 420 m (`bridge-<cam>`);
  * - `geisa-town`: each stretch of our line through the town from 400 m (`town-s<k>`) and the HOG's strafe drawn across
@@ -28,6 +29,10 @@ if (!out || !['geisa-south', 'geisa-nw', 'geisa-town'].includes(mission ?? '')) 
 const VW = 1600, VH = 900;
 /** The woods' spot on geisa-south (tools/aimShots.mjs WOODS's camera point). */
 const WOODS = { x: 96.97, y: -3448.53 };
+/** A point inside the wood east of it (the LIGHT's aim laid on the crowns). */
+const IN_WOOD = { x: WOODS.x + 130, y: WOODS.y };
+/** SOUTH BRIDGE's bridge over the Ulster (docs/roles/rendering.md, Geisa's big table). */
+const SOUTH_BRIDGE = { x: 614, y: -5392 };
 /** ULSTER's bridge to take: its crossing's middle (src/missions/geisa/m2.json `front.crossings[0]`). */
 const BRIDGE = { x: 867, y: -3812 };
 /** The HOG's strafe's half length, m. */
@@ -75,8 +80,8 @@ try {
   if (mission === 'geisa-south') {
     for (const [k, s] of stretches.entries()) { await look(s.mid, 450); await shot(`line-s${k}`); }
     for (const [cam, dist] of [['mid', 650], ['close', 260]]) {
-      await look(WOODS, dist);
-      const at = await screenOf(WOODS);
+      await look(IN_WOOD, dist);
+      const at = await screenOf(IN_WOOD);
       await page.evaluate(() => window.__strike.pickType('light')); await wait(400);
       await page.mouse.move(at.x, at.y, { steps: 6 }); await wait(1100);
       await shot(`aim-woods-${cam}`);
@@ -84,6 +89,7 @@ try {
     }
     await look(WOODS, 450);
     await hog(WOODS, 'hog-woods');
+    for (const [cam, dist] of [['mid', 400], ['close', 200]]) { await look(SOUTH_BRIDGE, dist); await shot(`south-bridge-${cam}`); }
   } else if (mission === 'geisa-nw') {
     for (const [cam, dist, el] of [['far', 700], ['mid', 350], ['low', 420, 0.3]]) { await look(BRIDGE, dist, el); await shot(`bridge-${cam}`); }
   } else {
