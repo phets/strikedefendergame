@@ -128,8 +128,11 @@ interface Fez { kind: 'fez'; u: number; v: number; size: number; ink: Ink }
 /** A picture painted apart and laid into the box (u0, v0) to (u1, v1) with one draw: the mission briefing's map, by its
  * mission's id (`key`; briefArt.ts paints it in steps and keeps it). */
 interface MapPicture { kind: 'map'; key: string; u0: number; v0: number; u1: number; v1: number }
+/** A drawing copied onto the film and laid into the box (u0, v0) to (u1, v1) with one draw, multiplied on: an upgrade's
+ * picture, by its file's name (`key`, assets/ui/upgrades; upgradeArt.ts loads it). */
+interface Drawing { kind: 'drawing'; key: string; u0: number; v0: number; u1: number; v1: number }
 /** Anything on a slide. */
-export type Item = Text | Word | Scale | Rule | Star | Check | Fez | MapPicture;
+export type Item = Text | Word | Scale | Rule | Star | Check | Fez | MapPicture | Drawing;
 
 /** A box on the slide: its left, top, right and bottom (u, v); a word's also where its chosen line lies (v). */
 export interface Box { u0: number; v0: number; u1: number; v1: number; under?: number }
@@ -279,12 +282,13 @@ const backWord = (): Word => word('back', 'BACK', 'lettered', SHEET_MM.left, BAC
 /** The ESC lists' entries, by id: the battle's and the map's (the owner, 2026-12-13: "the menu is a list with, depending
  * on the situation, the classic entries of a game"). QUIT GAME only where the desktop build can close the app. */
 const ESC_WORDS: Readonly<Record<string, string>> = {
-  resume: 'RESUME', again: 'RESTART MISSION', exit: 'EXIT MISSION', chapters: 'CHAPTERS', options: 'OPTIONS', controls: 'CONTROLS', quit: 'QUIT GAME',
+  resume: 'RESUME', upgrades: 'UPGRADES', again: 'RESTART MISSION', exit: 'EXIT MISSION', chapters: 'CHAPTERS', options: 'OPTIONS', controls: 'CONTROLS', quit: 'QUIT GAME',
 };
 
-/** The ids on the ESC list `where` (in a battle, or on the map), in order; `hasQuit`: the desktop build's QUIT GAME. */
-export function escListIds(where: 'battle' | 'map', hasQuit: boolean): string[] {
-  const ids = where === 'battle' ? ['resume', 'again', 'exit', 'options', 'controls'] : ['resume', 'chapters', 'options', 'controls'];
+/** The ids on the ESC list `where` (in a battle, or on the map), in order; `hasQuit`: the desktop build's QUIT GAME;
+ * `hasUpgrades`: the map's UPGRADES (the upgrade sheets, src/ui/board/upgradeLayout.ts), after RESUME. */
+export function escListIds(where: 'battle' | 'map', hasQuit: boolean, hasUpgrades = false): string[] {
+  const ids = where === 'battle' ? ['resume', 'again', 'exit', 'options', 'controls'] : ['resume', ...(hasUpgrades ? ['upgrades'] : []), 'chapters', 'options', 'controls'];
   return hasQuit ? [...ids, 'quit'] : ids;
 }
 
@@ -293,8 +297,8 @@ const LIST_MM = { first: 58, step: 23 } as const;
 
 /** The ESC list (the art director's mock-ups 1-esc-battle.png, 2-esc-map.png): the head typed; each entry a lettered
  * word down the left margin. RESUME first, and the keys' default. */
-export function escListSlide(p: { where: 'battle' | 'map'; head: Head; hasQuit: boolean }): Slide {
-  const ids = escListIds(p.where, p.hasQuit), items: Item[] = [...headLine(p.head)];
+export function escListSlide(p: { where: 'battle' | 'map'; head: Head; hasQuit: boolean; hasUpgrades?: boolean }): Slide {
+  const ids = escListIds(p.where, p.hasQuit, !!p.hasUpgrades), items: Item[] = [...headLine(p.head)];
   ids.forEach((id, k) => items.push(word(id, ESC_WORDS[id]!, 'lettered', SHEET_MM.left, LIST_MM.first + k * LIST_MM.step)));
   return { items, controls: ids };
 }
