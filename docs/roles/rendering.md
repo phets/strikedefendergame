@@ -115,7 +115,7 @@ This game is WebGPU (HOUSE-RULES 0).
   Tries dropped: each leaf's own point (specks), a lid following the crowns' sides (streaks), a lid at every tall
   surface (chevrons torn at a wood's edge, ink on leaf cards). A screen mark held to a point is faint only behind a hill
   (the anchors' test: what the depth sees there is within GROUND_OVER of the land). busyMinute on geisa-hold (5080,
-  1080p, two runs each): main median 4.7 and 4.7 ms, p95 7.7 and 8.8; this 5.1 and 5.1, p95 8.2 and 8.3. Shots:
+  1080p, two runs each): main median 4.7 and 4.7 ms, p95 7.7 and 8.8; this 5.0 and 5.0, p95 8.1 and 8.1. Shots:
   `docs/shots/ink-on-canopy/` (`tools/inkCanopyShots.mjs`).
 - **The Ulster at Geisa and its three bridges** (`world/river-bridges`; the owner, 2026-12-13: the terrain along the river
   "breaks and does strange things", the bridges "need to actually look like bridges over a river"). Found by
