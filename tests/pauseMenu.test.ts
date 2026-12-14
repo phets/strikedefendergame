@@ -11,7 +11,7 @@ import { optionsSlide, scaleOf, scaleValue, VOLUME_STEPS } from '../src/ui/board
 // A video game's menu in play: what the pause panel's controls read and do, apart from the page.
 describe('the pause panel', () => {
   it('snaps the sound’s tick to its eleven steps, held to the line’s ends', () => {
-    const s = scaleOf(optionsSlide({ head: { left: '', right: '' }, volumeStep: 5, isMuted: false, aimPrediction: true }), 'volume')!, at = (share: number) => s.u0 + share * (s.u1 - s.u0);
+    const s = scaleOf(optionsSlide({ head: { left: '', right: '' }, volumeStep: 5, isMuted: false, aimPrediction: true, projectorLight: false }), 'volume')!, at = (share: number) => s.u0 + share * (s.u1 - s.u0);
     expect(scaleValue(s, at(0))).toBe(0);
     expect(scaleValue(s, at(170 / 320))).toBe(5);
     expect(scaleValue(s, at(1))).toBe(VOLUME_STEPS);
