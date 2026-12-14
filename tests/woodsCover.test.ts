@@ -4,7 +4,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { roofsCover, woodsCover } from '../src/render/marks/woodsCover';
+import { crownsCover, roofsCover, woodsCover } from '../src/render/marks/woodsCover';
 
 const BOX = { x0: 0, y0: 0, size: 1000 }, SIDE = 200;
 
@@ -51,5 +51,14 @@ describe('the buildings footprint', () => {
     expect(at(cover, 340, 315)).toBe(0);
     const outside = await roofsCover(roof, BOX, SIDE, { x0: 500, y0: 500, w: 400, h: 400 });
     expect(at(outside, 310, 315)).toBe(0);
+  });
+});
+
+describe('the crowns footprint', () => {
+  it('covers a crown wider than the woods stamp and nothing beside it', async () => {
+    const cover = await crownsCover(treesAt([[500, 500]]), BOX, SIDE);
+    expect(at(cover, 500, 500)).toBe(1);
+    expect(at(cover, 504, 500)).toBe(1);
+    expect(at(cover, 520, 500)).toBe(0);
   });
 });

@@ -5,8 +5,8 @@
  *
  * - **On the ground** (`ground`): segments, arcs, discs in the area's metres (x east, y north); each pixel's ground point
  *   rebuilt from the scene's depth, so a mark lies on the drawn slope; thrown straight down by the projector, it lies on
- *   a closed wood's canopy, a roof, a deck or the land at full strength (the owner, 2026-12-14; markNode.ts), and
- *   under a lone crown or a hedgerow faint, never hidden.
+ *   a closed wood's canopy, a roof, a deck or the land at full strength (the owner, 2026-12-14; markNode.ts), , never on a
+ *   leaf of a lone crown or a hedgerow.
  * - **On the screen** (`screen`): segments, arcs, discs, triangles, rectangles, text in px (y down), held to a point in
  *   the world (`anchor`): faint when the land hides that point (a hill; never a crown or a roof).
  * - Both have quadratic curves (`quad`) and polylines (a polyline's dashes run on across its corners); the screen's
@@ -26,7 +26,7 @@ import { ANCHORS, HEIGHTS, KIND, LIST_ROW, LIST_ROWS, SHAPE_ROW, SHAPE_ROWS, TEX
 import type { Ink, MarkGpu, Pt, Shape } from './markTypes';
 import { listEntriesUsed, send } from './markUpload';
 import { pickShape } from './markPick';
-import { WOODS, roofsCover, woodsCover } from './woodsCover';
+import { WOODS, crownsCover, roofsCover, woodsCover } from './woodsCover';
 
 /** The buildings' footprint's cell, m. */
 const ROOF_CELL_M = 3;
@@ -139,7 +139,9 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
     heights: new THREE.DataTexture(new Uint16Array(heightsN * heightsN), heightsN, heightsN, THREE.RedFormat, THREE.HalfFloatType),
     woods: new THREE.DataTexture(new Uint8Array(woodsN * woodsN), woodsN, woodsN, THREE.RedFormat, THREE.UnsignedByteType),
     roofs: new THREE.DataTexture(new Uint8Array(roofsN * roofsN), roofsN, roofsN, THREE.RedFormat, THREE.UnsignedByteType),
+    crowns: new THREE.DataTexture(new Uint8Array(roofsN * roofsN), roofsN, roofsN, THREE.RedFormat, THREE.UnsignedByteType),
   };
+  gpu.crowns.minFilter = gpu.crowns.magFilter = THREE.LinearFilter; gpu.crowns.needsUpdate = true;
   gpu.roofs.minFilter = gpu.roofs.magFilter = THREE.LinearFilter; gpu.roofs.needsUpdate = true;
   gpu.heights.minFilter = gpu.heights.magFilter = THREE.LinearFilter;
   gpu.woods.minFilter = gpu.woods.magFilter = THREE.LinearFilter; gpu.woods.needsUpdate = true;
@@ -256,6 +258,8 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
     async setWoods(trees, step) {
       (gpu.woods.image.data as Uint8Array).set(await woodsCover(trees, box, gpu.woods.image.width, step));
       gpu.woods.needsUpdate = true;
+      (gpu.crowns.image.data as Uint8Array).set(await crownsCover(trees, box, gpu.crowns.image.width, step));
+      gpu.crowns.needsUpdate = true;
     },
     pick: (px, ground, mpp, slop = 8) => pickShape(sentShapes, px, ground, mpp, slop),
   };

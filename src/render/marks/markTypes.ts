@@ -43,6 +43,8 @@ export interface MarkGpu {
   woods: THREE.DataTexture;
   /** The buildings' footprint over the box (woodsCover.ts roofsCover; all 0 until setRoofs). */
   roofs: THREE.DataTexture;
+  /** Every drawn crown's footprint over the box (woodsCover.ts crownsCover; all 0 until setWoods), the roofs' grid. */
+  crowns: THREE.DataTexture;
   /** The ground's box (x0, y0, size, m) and its tile's size; the screen's tile (px). */
   box: { x0: number; y0: number; size: number };
 }

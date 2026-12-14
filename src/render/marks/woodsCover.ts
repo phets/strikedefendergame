@@ -95,3 +95,24 @@ export async function roofsCover(roofTopAt: (x: number, y: number) => number | n
   }
   return out;
 }
+
+/** Every drawn crown's footprint over `box` (x0, y0, size, m), `side` cells a side: 255 a cell under a tree's crown
+ * (its radius CROWN_PAD_M times its scale and a cell's grace), else 0. A pixel that sees a point over the land inside it,
+ * off a building and off the closed woods, is a leaf: the projector's ink never lands there (the art director,
+ * 2026-12-14: "never on a leaf at any height"). */
+export async function crownsCover(trees: Float32Array, box: { x0: number; y0: number; size: number }, side: number, step?: () => Promise<void>): Promise<Uint8Array> {
+  const cell = box.size / side, out = new Uint8Array(side * side);
+  for (let k = 0; k + 5 < trees.length; k += 6) {
+    const gx = (trees[k]! - box.x0) / cell, gy = (trees[k + 1]! - box.y0) / cell, rc = (CROWN_PAD_M * trees[k + 3]!) / cell + 0.75;
+    if (gx + rc < 0 || gy + rc < 0 || gx - rc > side || gy - rc > side) continue;
+    for (let j = Math.max(0, Math.floor(gy - rc)); j <= Math.min(side - 1, Math.ceil(gy + rc)); j++) {
+      for (let i = Math.max(0, Math.floor(gx - rc)); i <= Math.min(side - 1, Math.ceil(gx + rc)); i++) if (Math.hypot(i + 0.5 - gx, j + 0.5 - gy) <= rc) out[j * side + i] = 255;
+    }
+    if (step && k % 600000 === 599994) await step();
+  }
+  return out;
+}
+
+/** A crown's footprint's radius for a tree of scale 1, m: wider than the woods' stamp (WOODS.crownM), so a crown's
+ * outer leaves fall inside it. */
+const CROWN_PAD_M = 5;

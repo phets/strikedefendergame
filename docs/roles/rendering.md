@@ -103,8 +103,8 @@ This game is WebGPU (HOUSE-RULES 0).
   - **roofs** of any height (`roofsCover`: the village's `roofTopAt` baked on a 3 m grid over the table) and flat
     surfaces under `DECK_M` (6 m: a deck, a vehicle's top): their own plane, the ink as strong as the light falling on
     it (a wall takes none: the surface's facing from the four corner samples);
-  - **lone crowns and hedgerows** (off the woods, off any building, not flat): the land under them, a vital mark faint
-    there as before.
+  - **leaves** of lone crowns and hedgerows (a point over the land under a drawn crown, `crownsCover` on the roofs'
+    grid, off any building): no ink at any height; the marks lie on the land round them.
   Tries dropped: each leaf's own point (specks), a lid following the crowns' sides (streaks), a lid at every tall
   surface (chevrons torn at a wood's edge, ink on leaf cards). A screen mark held to a point is faint only behind a hill
   (the anchors' test: what the depth sees there is within GROUND_OVER of the land). busyMinute on geisa-hold (5080,
