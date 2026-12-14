@@ -35,7 +35,9 @@ try {
     await page.waitForFunction(() => window.__tableLaidAt !== undefined, null, { timeout: 300000, polling: 250 });
     report.world = await page.evaluate(() => ({ built: Number(document.body.dataset.worldMs), laid: Math.round(window.__tableLaidAt - window.__tableShownAt) }));
     await page.waitForTimeout(Number(process.env.TABLE_MS ?? 15000));
-    await page.click('[data-smoke="start"]');
+    // (The mission's area pressed: its briefing down on the wall, then its START.)
+    await page.click('[data-mission="geisa-hold"]', { force: true });
+    await page.click('[data-smoke="start"]', { timeout: 60000 });
   } else await page.goto(lookFileUrl(file, `${query}&mission=${mission}`), { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 420000 });
   const paces = ms => page.evaluate(t => new Promise(done => { const g = []; let last = performance.now(); const t0 = last; const at = []; const tick = () => { const n = performance.now(); g.push(n - last); at.push([+(n - last).toFixed(1), Math.round(n - t0)]); last = n; if (n - t0 < t) requestAnimationFrame(tick); else { g.sort((a, b) => a - b); done({ frames: g.length, median: +g[Math.floor(g.length / 2)].toFixed(1), p99: +g[Math.floor(g.length * 0.99)].toFixed(1), over: g.filter(v => v > 16.6).length, worst: at.sort((a, b) => b[0] - a[0]).slice(0, 6) }); } }; requestAnimationFrame(tick); }), ms);
