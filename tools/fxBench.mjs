@@ -11,7 +11,9 @@
  *
  * <name> labels the files (the bench plays the game's own effect). 1366 × 768, the owner's laptop size; FX_DIST (m)
  * and FX_OFF (x,y m from the camera's spot) set the camera and the spot; FX_KIND the strike (bench.ts STRIKES: heavy,
- * bomb, light, gun); FX_RUNG the picture's rung for a sheet (0, the full look, by default). A picture written to a .jpg is a JPEG (the strips committed under docs/shots).
+ * bomb, light, gun); FX_RUNG the picture's rung for a sheet (0, the full look, by default); FX_MISSION the
+ * mission played on (geisa-hold by default); FX_EL the camera's tilt, rad (1.5: from straight above); FX_GPUTIME set:
+ * the GPU's timestamps on (`?gputime`). A picture written to a .jpg is a JPEG (the strips committed under docs/shots).
  *
  * @module
  */
@@ -41,7 +43,7 @@ async function benchPage(name, rung = 0) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { failed = true; console.error(`fxBench: page error: ${e}`); });
   page.on('console', m => { if (m.type() === 'error') console.error(`fxBench: ${m.text()}`); });
-  await page.goto(`${base}/look/game.html?mission=geisa-hold&fxbench=${name}&fxkind=${process.env.FX_KIND ?? 'heavy'}&rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${base}/look/game.html?mission=${process.env.FX_MISSION ?? 'geisa-hold'}&fxbench=${name}&fxkind=${process.env.FX_KIND ?? 'heavy'}&rung=${rung}${process.env.FX_GPUTIME ? '&gputime' : ''}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 20 && !!window.__fx, null, { timeout: 180000 });
   const spot = process.env.FX_SPOT;
   if (spot) { const [x, y] = spot.split(',').map(Number); await page.evaluate(([x, y]) => window.__fx.spot(x, y), [x, y]); }
@@ -49,6 +51,8 @@ async function benchPage(name, rung = 0) {
   if (off) { const [dx, dy] = off.split(',').map(Number); await page.evaluate(([dx, dy]) => { const s = window.__fx.state(); window.__fx.spot(s.spot.x + dx, s.spot.y + dy); }, [dx, dy]); }
   const dist = process.env.FX_DIST;
   if (dist) await page.evaluate(d => window.__fx.camera({ dist: d }), Number(dist));
+  const el = process.env.FX_EL;
+  if (el) await page.evaluate(e => window.__fx.camera({ el: e }), Number(el));
   // (The HUD's pieces hidden: the look of the world only.)
   await page.addStyleTag({ content: 'body > *:not(canvas):not(#app):not(main) { visibility: hidden !important }' }).catch(() => {});
   await page.waitForTimeout(1500);
