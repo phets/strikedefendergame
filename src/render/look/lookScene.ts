@@ -294,6 +294,10 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
     if (stage) await s.stage?.(stage, scene, camera, follow);
   }
   const { woods, stands, near, scorch, village } = world;
+  // (The marks' closed woods, where the projector's ink lies on one canopy: markNode.ts.)
+  if (marks && world.areaTrees) await marks.layer.setWoods(world.areaTrees.trees, s.step);
+  // (And its buildings, whose roofs take the ink on their own plane.)
+  if (marks) await marks.layer.setRoofs((x, y) => village.roofTopAt(x, y), p.box, s.step);
   /** What changes with the camera before a frame from `viewer`: the stands, the woods' bands, the hull's reach (past the
    * stand-ins'), the near grass. */
   const prepareFor = (viewer: THREE.PerspectiveCamera) => { stands?.update(viewer); if (woods) { woods.update(viewer); hullFrom.value = woods.bands.standIn; } near?.update(viewer); };

@@ -44,6 +44,7 @@ export const woodsPart: WorldPart = {
       world.scorch = useScorch(p.box, woodsLine(grid));
       const woods = await createForest(renderer, t, TREE_FILES, (x, y) => groundAt(x, y));
       world.woods = woods;
+      world.areaTrees = t;
       await s.step?.();
       const hull = await paced(canopyHullInPieces(grid, play, 1.5, hullFrom), s.step);
       await s.step?.();

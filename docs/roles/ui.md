@@ -865,7 +865,8 @@ are gone (`frontRuns.ts` and the line's drawing in `frontMarks.ts`; the file's w
 - **Live:** the field is worked out per pixel from the units' row (a texel a unit, 96 at most), so it follows them as
   they drive; a unit that arrives has its circle grow, one knocked out or giving up has it shrink away, over 1.2 s.
 - **Ground sense:** nothing over sea, lake or pond or off the map (a 512 mask of the land's classes over the marks'
-  box, made once a battle); fainter under trees and roofs.
+  box, made once a battle); on a closed wood's canopy, a roof or a deck at full strength, fainter through a
+  lone crown or a hedgerow, as before (src/render/marks/markNode.ts, 2026-12-14).
 - **Cost:** a loop over the units for the pixels inside the box round their circles only; the frame with it and
   without it measured the same on the RTX 5080 (under 0.05 ms).
 - **Shots:** `tools/frontZoneShots.mjs <out>` (each front mission: opening, fight, pulled back, close on the border;

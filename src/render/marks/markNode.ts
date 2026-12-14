@@ -1,20 +1,28 @@
 /**
  * The marks drawn in the world (a video game; markLayer.ts holds the shapes): laid on the finished picture, after the
  * grade, the pause's drain and the tone map (postChain.ts dayPost), in the screen's own colours, so each reads in its
- * authored colour, running or paused; still of the world, hidden by its trees, roofs and hills by the scene's depth and
- * held to its ground. Each pixel looks at the shapes of its tile only.
+ * authored colour, running or paused; still of the world, by the scene's depth. Each pixel looks at the shapes of its
+ * tile only.
  *
- * - The ground's: the pixel's point rebuilt from the scene's depth (on the drawn slope); one more than GROUND_OVER m over
- *   the ground's height is a tree's, a roof's or a hill's in front: the ray carried down to the ground under it and a
- *   vital mark drawn there faint and dashed (the rest hidden). Matched to the world by `world` (0 pure, 1 matched): the distance haze laid on it (far
- *   marks recede, never below MATCH.floor of their strength) and a touch of the grade's colour. Each is felt-tip ink
- *   on the projector's sheet (feltTip.ts): it only darkens and tints the ground, its stroke streaky and uneven.
- * - The screen's, over them: in px, faint where the point they are held to is hidden.
+ * - The ground's: thrown by the projector straight down onto the first surface its light meets, at full strength there
+ *   (the owner, 2026-12-14: "fall on treetops and roofs at full strength, like a real projector, instead of fading out
+ *   under them"): a closed wood's one canopy CROWN_M over the land (woodsCover.ts: its footprint smoothed, cut by one
+ *   clean curve), a roof's, a deck's or a vehicle's own plane, else the land (on the drawn slope); the pixel's ray
+ *   settled onto that surface and the marks read at its place on the map (the light falls straight down, so a mark
+ *   lies on a canopy right over where it lies on the land). A leaf off the woods (a lone crown's, a
+ *   hedgerow's: woodsCover.ts crownsCover) is never a plane of its own: the land's ink is drawn through it as if it
+ *   were not there, a vital mark faint there and dashed, as before (no hole, no shadow, no ink at the leaf's height:
+ *   the art director, 2026-12-14). Matched to the world by `world` (0 pure,
+ *   1 matched): the distance haze laid on it (far marks recede, never below MATCH.floor of their strength) and a touch
+ *   of the grade's colour. Each is felt-tip ink on the projector's sheet (feltTip.ts): it only darkens and tints what
+ *   it falls on, its stroke streaky and uneven.
+ * - The screen's, over them: in px, faint where the point they are held to is hidden behind the land (a hill between
+ *   it and the camera; a crown or a roof over it hides nothing).
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, acos, atan, smoothstep, clamp, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, pow, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
+import { Fn, If, Loop, acos, atan, smoothstep, clamp, cross, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, pow, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
 import { CELL, RADIUS } from './faces';
 import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX } from './markLayout';
 import { FELT } from './feltGrain';
@@ -27,19 +35,33 @@ type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 
-/** A point seen this much over the ground's height is something in front (a tree, a roof, a hill), m. */
+/** A point seen this much over the ground's height (and two texels of the depth's error) is a crown's or a roof's, m. */
 const GROUND_OVER = 3;
+/** The canopy over a closed wood, m over the land: about a grown tree's crown's shoulders (src/render/trees forest.ts
+ * TREE_HEIGHT 20 m, its trees 0.6 to 1.15 of it). Outside the woods a deck, a low house or a vehicle, seen under
+ * DECK_M, and any roof (woodsCover.ts roofsCover), take their own plane; a leaf (a lone crown's, a hedgerow's) takes
+ * no ink. */
+const CROWN_M = 14, DECK_M = 6;
+/** How much a surface must face up (its normal's upward share) to be a plane of its own off a building: a deck, a
+ * vehicle's top; a leaf card's or a crown's side's points are no plane (the art director, 2026-12-14: no ink on single
+ * leaf cards at other heights). */
+const FLAT_FACING = 0.8;
+/** How far over a roof's top a point may be seen and still be the roof's, m (its top's half float, the depth's
+ * error); higher, a crown over it. */
+const ROOF_OVER = 1.5;
+/** A point this much over the land (and two texels of the depth's error) under a drawn crown is a leaf, m. */
+const LEAF_OVER = 0.5;
+/** How far round the pixel its four more depth samples vote, CSS px (besides the depth's own texel). */
+const VOTE_PX = 1.5;
 /** The secant steps the ground's point under a pixel takes after its first step down its ray (marksOver). */
 const GROUND_STEPS = 3;
 /** The most a pen stroke's (projector.ts PEN_M) colours are parted by the lens, of its half width. */
 const PEN_PARTING = 0.5;
-/** How far round the pixel its four depth samples vote, CSS px (besides the depth's own texel). */
-const VOTE_PX = 1.5;
 /** How much of the projector sheet's shadows falls outside the marks' light: the lamp's faint white light on the whole
  * table (projector.ts). */
 const SHEET_AMBIENT = 0.12;
-/** What a thrown stroke (Ink.thrown) keeps of its strength under a tree or a roof: the front's zones' outlines' share
- * (frontZones.ts). */
+/** What a thrown stroke (Ink.thrown) keeps of its strength under a lone crown or a hedgerow: the front's zones'
+ * outlines' share (frontZones.ts). */
 const THROWN_HIDDEN = 0.45;
 /** The glow's strength at the stroke's edge (the screen's marks only: on the ground a mark is ink, and ink never glows). */
 const GLOW = 0.35;
@@ -84,40 +106,83 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
   // (The lens over the marks' square's middle.)
   LENS_AXIS.value.set(gpu.box.x0 + gpu.box.size / 2, gpu.box.y0 + gpu.box.size / 2);
   const heightAt = (x: F, y: F) => heights.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
+  const woods = texture(gpu.woods), woodsAt = (x: F, y: F) => woods.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
+  const roofs = texture(gpu.roofs), roofAt = (x: F, y: F) => roofs.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
+  const crowns = texture(gpu.crowns), crownAt = (x: F, y: F) => crowns.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
+  const land: Land = { heightAt, depthScale };
   return Fn(() => {
     const colour = vec3(color).toVar();
-    // Four depth samples round the pixel (a texel of a depth drawn below the canvas's size, and VOTE_PX more): each one's
-    // point seen tested for something in front of the ground (over the ground's height by more than GROUND_OVER and a
-    // texel of the depth's error); the share of them hidden eased into how hidden the pixel's marks are, so at a wood's
-    // ragged edge a stroke turns hidden as a whole, not pixel by pixel.
     const ndc = vec2(screenUV.x.mul(2).sub(1), float(1).sub(screenUV.y.mul(2)));
-    const reach = vec2(0.5, 0.5).div(u.view.mul(depthScale)).div(u.cssToBuffer).add(vec2(VOTE_PX, VOTE_PX).div(u.view));
-    const hiddenShare = float(0).toVar(), far = float(0).toVar(), near = float(1).toVar();
-    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-      const uv = screenUV.add(reach.mul(vec2(sx, sy))), di = depth.sample(uv).x;
-      const wi = u.inverse.mul(vec4(uv.x.mul(2).sub(1), float(1).sub(uv.y.mul(2)), di, 1)), pi = wi.xyz.div(wi.w);
-      const overI = pi.y.sub(heightAt(pi.x, pi.z.negate())), texelI = length(pi.sub(u.eye)).mul(u.perPx).div(depthScale);
-      hiddenShare.addAssign(select(di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER))), float(0.25), float(0)));
-      far.assign(select(di.lessThan(0.999999), max(far, di), far)); near.assign(min(near, di));
-    }
-    // The ground's marks, where any of the four sees the world.
-    If(near.lessThan(0.999999), () => {
-      // The ground under the pixel: where its own ray meets the ground's height, from its farthest sample (the ground's,
-      // where any is): a step down the ray to the ground's height there, then secant steps (each from the last two
-      // points' misses). (Two plain steps left the point metres off where it set out from a tree's crown over a slope, and
-      // where it set out changes at each crown's outline: a film's cut notched along the wood's edge, 2026-12-12. The
-      // secant settles it to centimetres wherever it set out from, so the cut is one line over any canopy.)
-      const w4 = u.inverse.mul(vec4(ndc, far, 1)), seen = w4.xyz.div(w4.w);
-      const ray = normalize(seen.sub(u.eye)), down = max(ray.y.negate(), 0.02);
-      const missAt = (t: F) => { const at = u.eye.add(ray.mul(t)); return at.y.sub(heightAt(at.x, at.z.negate())); };
-      const t0 = length(seen.sub(u.eye)).toVar(), m0 = missAt(t0).toVar(), t1 = t0.add(m0.div(down)).toVar(), m1 = missAt(t1).toVar();
-      for (let step = 0; step < GROUND_STEPS; step++) {
-        const dt = t1.sub(t0), dm = m1.sub(m0), isSecant = abs(dt).greaterThan(1e-3).and(dm.div(select(abs(dt).greaterThan(1e-3), dt, float(1))).lessThan(-0.01));
-        const next = select(isSecant, t1.sub(m1.mul(dt).div(select(isSecant, dm, float(-1)))), t1.add(m1.div(down)));
-        t0.assign(t1); m0.assign(m1); t1.assign(next); m1.assign(missAt(t1));
+    const seenDepth = depth.sample(screenUV).x;
+    // The ground's marks, where the pixel sees the world.
+    If(seenDepth.lessThan(0.999999), () => {
+      // The first surface the projector's light meets over the pixel's point (the owner, 2026-12-14: ink on treetops and
+      // roofs at full strength, "like a real projector"):
+      // - over a closed wood (woodsCover.ts: the drawn trees' footprint smoothed, small woods, single crowns and
+      //   hedgerows left out), one canopy at CROWN_M over the land, wherever the pixel's ray meets that lid inside the
+      //   footprint (a gap between crowns too): cut by the footprint's one clean curve, never leaf by leaf (the art
+      //   director, 2026-12-14: chevrons torn into clumps at a wood's edge);
+      // - else what the pixel and four round it (a texel of a depth drawn below the canvas's size, and VOTE_PX more)
+      //   see: more than GROUND_OVER m (and two texels of the depth's error) over the land, on a building (woodsCover.ts
+      //   roofsCover: a roof of any height, the owner's "treetops and roofs") or flat and under DECK_M (a deck, a
+      //   vehicle's top), its own plane (the highest of them, eased in by how many), the ink as strong as the light
+      //   falling there (none on a wall); a leaf (over the land under a drawn crown, woodsCover.ts crownsCover) is no
+      //   plane: through a lone crown or a hedgerow the land's ink is drawn, faint as before (`fade`).
+      const w0 = u.inverse.mul(vec4(ndc, seenDepth, 1)), seen = w0.xyz.div(w0.w).toVar();
+      const reach = vec2(0.5, 0.5).div(u.view.mul(depthScale)).div(u.cssToBuffer).add(vec2(VOTE_PX, VOTE_PX).div(u.view));
+      const lowShare = float(0).toVar(), tallShare = float(0).toVar(), lid = float(0).toVar();
+      // (The surface's facing from the four corner samples: a roof's slope or a deck faces up; a wall, a leaf card or a
+      // crown's side does not. The light falls straight down: a wall takes none of the ink, a leaf card is no plane.)
+      const pointAt = (sx: number, sy: number) => {
+        const uv = screenUV.add(reach.mul(vec2(sx, sy))), di = depth.sample(uv).x;
+        const wi = u.inverse.mul(vec4(uv.x.mul(2).sub(1), float(1).sub(uv.y.mul(2)), di, 1));
+        return { di, pi: wi.xyz.div(wi.w).toVar() };
+      };
+      const samples = ([[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([sx, sy]) => pointAt(sx, sy));
+      const facing = abs(normalize(cross(samples[4]!.pi.sub(samples[1]!.pi), samples[2]!.pi.sub(samples[3]!.pi))).y).toVar();
+      const isFlat = facing.greaterThan(FLAT_FACING);
+      for (const { di, pi } of samples) {
+        const overI = pi.y.sub(heightAt(pi.x, pi.z.negate())), texelI = length(pi.sub(u.eye)).mul(u.perPx).div(depthScale);
+        const isTopI = di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER)));
+        // (A leaf: a point over the land under a drawn crown and off any building, at any height, a low one too: never a
+        // plane of its own, the ink at its own height.)
+        const topI = roofAt(pi.x, pi.z.negate()), isRoofI = topI.greaterThan(0).and(pi.y.lessThan(topI.add(ROOF_OVER)));
+        const isLeafI = di.lessThan(0.999999).and(isRoofI.not()).and(crownAt(pi.x, pi.z.negate()).greaterThan(0.5)).and(overI.greaterThan(texelI.mul(2).add(LEAF_OVER)));
+        const isPlaneI = isTopI.and(isLeafI.not()).and(isRoofI.or(overI.lessThanEqual(DECK_M).and(isFlat))), isTallI = isTopI.and(isPlaneI.not());
+        tallShare.addAssign(select(isTallI, float(0.2), float(0)));
+        lowShare.addAssign(select(isPlaneI, float(0.2), float(0))); lid.assign(select(isPlaneI, max(lid, overI), lid));
       }
-      const p = u.eye.add(ray.mul(t1)).toVar();
-      const fade = float(1).sub(smoothstep(0.3, 0.7, hiddenShare));
+      const onPlaneShare = smoothstep(0.1, 0.7, lowShare).toVar();
+      lid.mulAssign(onPlaneShare);
+      // (On a building's or a deck's own plane the ink as strong as the light falling on it: none on a wall.)
+      const lit = mix(float(1), smoothstep(0.25, 0.55, facing), onPlaneShare).toVar();
+      // Where the pixel's ray meets a lid `high` over the land: a step down the ray to it, then secant steps (each from
+      // the last two points' misses): the land's heights, smooth where the depth far off is coarse. (Two plain steps
+      // left the point metres off over a slope, 2026-12-12; the secant settles it to centimetres.)
+      const ray = normalize(seen.sub(u.eye)), down = max(ray.y.negate(), 0.02), from = length(seen.sub(u.eye));
+      const settle = (high: F, start: F) => {
+        const missAt = (t: F) => { const at = u.eye.add(ray.mul(t)); return at.y.sub(heightAt(at.x, at.z.negate())).sub(high); };
+        const t0 = start.toVar(), m0 = missAt(t0).toVar(), t1 = t0.add(m0.div(down)).toVar(), m1 = missAt(t1).toVar();
+        for (let step = 0; step < GROUND_STEPS; step++) {
+          const dt = t1.sub(t0), dm = m1.sub(m0), isSecant = abs(dt).greaterThan(1e-3).and(dm.div(select(abs(dt).greaterThan(1e-3), dt, float(1))).lessThan(-0.01));
+          const next = select(isSecant, t1.sub(m1.mul(dt).div(select(isSecant, dm, float(-1)))), t1.add(m1.div(down)));
+          t0.assign(t1); m0.assign(m1); t1.assign(next); m1.assign(missAt(t1));
+        }
+        return u.eye.add(ray.mul(t1));
+      };
+      // (The lid's crossing found from where the ray crosses CROWN_M over the land where the ray meets the land: one
+      // place for a leaf and for the ground in the gap beside it. From each one's own point (or the land under it),
+      // the steps left them metres apart, and a crown at the woods' edge was mottled in and out of the canopy,
+      // 2026-12-14.)
+      const onLand = settle(lid, from).toVar(), onBare = settle(float(0), from).toVar();
+      const lidStart = u.eye.y.sub(heightAt(onBare.x, onBare.z.negate()).add(CROWN_M)).div(down).max(1);
+      const onLid = settle(float(CROWN_M), lidStart).toVar();
+      const isWood = woodsAt(onLid.x, onLid.z.negate()).greaterThan(0.5);
+      const p = select(isWood, onLid, onLand).toVar();
+      const fade = select(isWood, float(1), float(1).sub(smoothstep(0.3, 0.7, tallShare)));
+      const light = select(isWood, float(1), lit);
+      const unmarked = vec3(colour).toVar();
+      const over = seen.y.sub(heightAt(seen.x, seen.z.negate()));
       // (The ground a CSS px to the right and a px down moves the point by: at a grazing view a stroke across the view is
       // squashed, so its width is measured across it on the screen, not by one size of a px.)
       const onPlane = (at: V2) => { const w = u.inverse.mul(vec4(at, 0.5, 1)), dir = w.xyz.div(w.w).sub(u.eye).normalize(); const r = u.eye.add(dir.mul(p.y.sub(u.eye.y).div(select(dir.y.abs().lessThan(1e-4), float(-1e-4), dir.y)))); return vec2(r.x, r.z.negate()); };
@@ -136,30 +201,35 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const lamp: Lamp = { soft: lens.soft.toVar(), shift: lensShift(q, mpp).toVar(), blur: lens.blur.toVar(), mpp, bend: fineBend };
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       // (A front mission's zones round its units, under every mark: frontZones.ts.)
-      If(far.lessThan(0.999999), () => { zonesOver(colour, q, jac, fade, slope); });
+      zonesOver(colour, q, jac, fade, slope);
       const tile = floor(q.sub(box.xy).div(box.z).mul(TILES));
       If(tile.x.greaterThanEqual(0).and(tile.y.greaterThanEqual(0)).and(tile.x.lessThan(TILES)).and(tile.y.lessThan(TILES)), () => {
         // (The pixel's own point, for the marks laid on a building's own faces: inside its outline, over the ground.)
-        const w0 = u.inverse.mul(vec4(ndc, depth.sample(screenUV).x, 1)), own = w0.xyz.div(w0.w);
-        const roof = { at: vec2(own.x, own.z.negate()), over: own.y.sub(heightAt(own.x, own.z.negate())), mpp: length(own.sub(u.eye)).mul(u.perPx) };
-        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, colour, fade, haze, u, { shapes, list, anchors, depth, atlas, roof, lamp });
+        const roof = { at: vec2(seen.x, seen.z.negate()), over, mpp: length(seen.sub(u.eye)).mul(u.perPx) };
+        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, colour, fade, haze, u, { shapes, list, anchors, depth, atlas, roof, lamp, land });
       });
+      colour.assign(mix(unmarked, colour, light));
     });
     // (The projector's light kept within the screen's range: a screen plate laid over it hides it as it hides ink.)
     colour.assign(clamp(colour, 0, 1));
     // The screen's, over them.
     const px = screenUV.mul(u.view), tile = floor(px.div(TILE_PX));
-    drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, colour, float(1), float(0), u, { shapes, list, anchors, depth, atlas });
+    drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, colour, float(1), float(0), u, { shapes, list, anchors, depth, atlas, land });
     return colour;
   })() as V3;
 }
 
 /** The textures a tile's shapes are read from. */
 interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors: THREE.TextureNode; depth: THREE.TextureNode; atlas: THREE.TextureNode;
+  /** The land, for the test of a point held to (hidden only behind the land). */
+  land: Land;
   /** The ground's pass: the pixel's own point (m), how far over the ground it is, and the metres a px covers there. */
   roof?: { at: V2; over: F; mpp: F };
   /** The ground's pass: the projector look (projector.ts). */
   lamp?: Lamp }
+
+/** The ground's heights at a point of the map (m), and the scale the scene's depth is drawn at. */
+interface Land { heightAt: (x: F, y: F) => F; depthScale: F }
 
 /** The projector look at a ground pixel: the lens's edge softness, px, where it lands red against green (m: blue as far
  * the other way; projector.ts lensShift), how blurred it is there (0 to 1), and the metres a px covers there (the
@@ -250,20 +320,25 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const isFilm = t0.y.mod(256).greaterThan(127.5), isUncut = t0.y.mod(512).greaterThan(255.5), isPen = isFilm.or(t0.y.mod(1024).greaterThan(511.5)).and(isFill.not()).and(isDome.not());
   const penHalf = float(PEN_M / 2).div(across), pen = select(isPen, min(penHalf.mul(2), 1), float(1)).toVar();
   const half = select(isPen, max(penHalf, 0.5), max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1)))).toVar();
-  // (Held to a point: hidden where the scene's depth there is nearer than the point.)
+  // (Held to a point: hidden where the scene's depth there is nearer than the point and what is seen there is the land
+  // (within GROUND_OVER m and two texels of the depth's error of its height): behind a hill. A crown or a roof over the
+  // point hides nothing: the projector's ink lies on it (the owner, 2026-12-14). A mark drawn whole never hidden.)
   const anchor = int(t2.z), shown = fade.toVar();
   // (A building's own faces: never faint, they are what is seen; nor a mark drawn whole, nor one on film: the film lies
-  // over the table whole, trees or none under it, its ink on it. A film mark faint under a crown left its cutout to
-  // the shapes not faint there: the cut stepped in and out at every crown's outline, 2026-12-12.)
+  // over the table whole, trees or none under it, its ink on it.)
   If(kind.greaterThan(KIND.roof - 0.5).and(kind.lessThan(KIND.roof + 0.5)).or(t0.y.mod(64).greaterThan(31.5)).or(isFilm), () => { shown.assign(1); });
-  If(anchor.greaterThanEqual(0).and(anchor.lessThan(ANCHORS)), () => {
-    const a = textureLoad(s.anchors.value, ivec2(anchor, int(0)));
-    If(s.depth.sample(a.xy).x.lessThan(a.z.sub(0.00002)), () => { shown.assign(0); });
+  If(anchor.greaterThanEqual(0).and(anchor.lessThan(ANCHORS)).and(t0.y.mod(64).lessThan(31.5)), () => {
+    const a = textureLoad(s.anchors.value, ivec2(anchor, int(0))), d = s.depth.sample(a.xy).x;
+    If(d.lessThan(a.z.sub(0.00002)), () => {
+      const w = u.inverse.mul(vec4(a.x.mul(2).sub(1), float(1).sub(a.y.mul(2)), d, 1)), at = w.xyz.div(w.w);
+      const texel = length(at.sub(u.eye)).mul(u.perPx).div(s.land.depthScale);
+      If(at.y.sub(s.land.heightAt(at.x, at.z.negate())).lessThan(texel.mul(2).add(GROUND_OVER)), () => { shown.assign(0); });
+    });
   });
   // Hidden: a vital mark faint (the ground's `faint`, the screen's `faintGlyph`) and its solid strokes dashed (the
   // convention for hidden); the rest not drawn.
-  // (A thrown stroke under a tree or a roof: as the front's zones' outlines there, dimmer and never dashed, so it stays
-  // one line over a town.)
+  // (A thrown stroke under a lone crown or a hedgerow: as the front's zones' outlines there, dimmer and never
+  // dashed, so it stays one line over a town.)
   const isHidden = shown.lessThan(0.5), hidden = select(isThrown, float(THROWN_HIDDEN), select(isVital, select(t0.y.mod(2).greaterThan(0.5), u.faintGlyph, u.faint), float(0))), seen = mix(hidden, float(1), shown);
   const isBroken = isHidden.and(t4.x.lessThanEqual(0)).and(isThrown.not()), dashOn = select(isBroken, float(4), t4.x).toVar(), dashOff = select(isBroken, float(4), t4.y).toVar();
   // Dashed: each dash a capsule with round ends (the SVG's round caps: a short dash a round dot), its distance from the

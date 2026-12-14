@@ -93,6 +93,30 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **Projected ink on treetops, roofs and decks** (`render/ink-on-canopy`, #686; the owner, 2026-12-14: ink must "fall
+  on treetops and roofs at full strength, like a real projector, instead of fading out under them"; the art director's
+  review the same day). The ground's marks and the front's zones (`markNode.ts marksOver`, `frontZones.ts`) are read on
+  the first surface the projector's light meets, thrown straight down, at full strength:
+  - **closed woods:** one canopy `CROWN_M` (14 m) over the land wherever the pixel's ray meets that lid inside the woods'
+    footprint (`woodsCover.ts`: the drawn trees' crowns stamped on a 5 m grid, blurred twice about 10 m each way, a
+    close and an open in one, woods under 6,000 m² left out, grown a cell to take in its edge's crowns), cut at 0.5: one
+    clean curve, never leaf by leaf; the lid's crossing found from where the pixel's ray meets the bare land, one place
+    for a leaf and the gap beside it (from each one's own point they landed metres apart and an edge crown came out
+    mottled in and out of the canopy);
+  - **roofs** of any height (`roofsCover`: the village's roof tops baked on a 3 m grid over the table; a point over a
+    top by more than 1.5 m is a crown over it, not the roof) and flat
+    surfaces under `DECK_M` (6 m: a deck, a vehicle's top): their own plane, the ink as strong as the light falling on
+    it (a wall takes none: the surface's facing from the four corner samples);
+  - **leaves** of lone crowns and hedgerows (a point over the land under a drawn crown, `crownsCover` on the roofs'
+    grid, off any building): never a plane of their own; the land's ink is drawn through them as if they were not
+    there, a vital mark faint and dashed, as before. Tried and dropped: no ink on a leaf (a crown came out mottled,
+    its gaps inked and its leaves not) and a crown's shadow left uninked (its round hole read as a torn lane from an
+    angle).
+  Tries dropped: each leaf's own point (specks), a lid following the crowns' sides (streaks), a lid at every tall
+  surface (chevrons torn at a wood's edge, ink on leaf cards). A screen mark held to a point is faint only behind a hill
+  (the anchors' test: what the depth sees there is within GROUND_OVER of the land). busyMinute on geisa-hold (5080,
+  1080p, two runs each): main median 4.7 and 4.7 ms, p95 7.7 and 8.8; this 5.0 and 5.0, p95 8.1 and 8.1. Shots:
+  `docs/shots/ink-on-canopy/` (`tools/inkCanopyShots.mjs`).
 - **The Ulster at Geisa and its three bridges** (`world/river-bridges`; the owner, 2026-12-13: the terrain along the river
   "breaks and does strange things", the bridges "need to actually look like bridges over a river"). Found by
   `tools/riverShots.mjs` (survey every 175 m, play zoom and close, a top-down strip; `bridges`; `worst`, the spots in
