@@ -57,7 +57,7 @@ function listenersOf(screen: 'battle' | 'table' | 'chapter', st: State, log: str
     ['store', storeKeys({ isOpen: () => !!st.store, close: () => { st.store = false; log.push('store:close'); } })],
     ['shelf', shelfKeys({ canStore: () => !!st.emptyStand, toggleStore: () => log.push('store:toggle'), count: () => 3, pick: k => log.push(`shelf:pick ${k}`) })],
     pause,
-    ['watch', watchKeys({ act: p => log.push(`watch:act ${p}`), press: p => log.push(`watch:press ${p}`), faster: p => log.push(`watch:faster ${p}`) })],
+    ['watch', watchKeys({ act: p => log.push(`watch:act ${p}`), press: p => log.push(`watch:press ${p}`), faster: p => log.push(`watch:faster ${p}`), slower: p => log.push(`watch:slower ${p}`) })],
   ];
 }
 
@@ -81,7 +81,7 @@ const ROWS: Row[] = [
   ['battle', {}, 'Space', ['watch:act crown'], true],
   ['battle', { pause: true }, 'Space', ['pause:close'], true],
   ['battle', {}, 'BracketRight', ['watch:faster faster']],
-  ['battle', {}, 'BracketLeft', ['watch:act slower']],
+  ['battle', {}, 'BracketLeft', ['watch:slower faster']],
   ['battle', { pause: true }, 'BracketRight', [], true],
   // G: nothing any more (the graphics are on the ESC menu's OPTIONS: the owner, 2026-12-13, "Escape only").
   ['battle', {}, 'KeyG', []],
