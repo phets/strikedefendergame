@@ -26,7 +26,7 @@ export function hullOf(points: readonly Uv[]): Uv[] {
 }
 
 /** The outline of the shown meshes under `root` (a mesh hidden, or under a hidden parent, left out: as the watch's
- * frame is fitted) as `camera` sees them: their vertices' hull, 0 to 1 across and down the camera's picture. */
+ * frame is fitted) as `camera` sees them: the hull of the vertices their triangles use, 0 to 1 across and down the camera's picture. */
 export function outlineOf(root: THREE.Object3D, camera: THREE.Camera): Uv[] {
   root.updateMatrixWorld(true);
   camera.updateMatrixWorld(true);
@@ -37,8 +37,10 @@ export function outlineOf(root: THREE.Object3D, camera: THREE.Camera): Uv[] {
     for (let q: THREE.Object3D | null = o; q && shown; q = q.parent) shown = q.visible;
     const at = shown ? m.geometry?.getAttribute('position') : undefined;
     if (!at) return;
-    for (let k = 0; k < at.count; k++) {
-      v.fromBufferAttribute(at, k).applyMatrix4(m.matrixWorld).project(camera);
+    // (Only the vertices its triangles use: a part taken out of a mesh's index, the hidden pusher's sleeve, stays out.)
+    const index = m.geometry.getIndex(), n = index ? index.count : at.count;
+    for (let k = 0; k < n; k++) {
+      v.fromBufferAttribute(at, index ? index.getX(k) : k).applyMatrix4(m.matrixWorld).project(camera);
       pts.push({ u: (v.x + 1) / 2, v: (1 - v.y) / 2 });
     }
   });
