@@ -2,7 +2,9 @@
  * The dive from the sand table into the battle, a frame every 100 ms (a video game; the table–battle match, for the
  * lead's review): the look's page served by vite (closed at the end), headless on the GPU, a new game; mission <id>
  * picked and its world built behind the table, the table's time held while each step is pictured and measured (five
- * frames each, the GPU waited for: the step's cost), then the battle's first frames after the hand-over.
+ * frames each, the GPU waited for: the step's cost), then the battle's first frames after the hand-over, and one
+ * after a single turn of the wheel out (`battle-wheel.png`: the camera's distance before and after it in the report, so
+ * a jump at the first zoom shows).
  *
  *   node tools/diveShots.mjs <out folder> [mission, geisa-hold] [query, e.g. rung=6] [W x H]
  *
@@ -117,6 +119,14 @@ try {
     await page.screenshot({ path: join(out, `battle-${k}.png`) });
   }
   console.log(`diveShots: handed over ${report.handed}`);
+  // One turn of the wheel out over the middle of the screen, as the player's first zoom after the dive.
+  const before = await page.evaluate(() => window.__strike?.cameraNow().dist ?? null);
+  await page.mouse.move(W / 2, H / 2);
+  await page.mouse.wheel(0, 100);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(out, 'battle-wheel.png') });
+  report.wheel = { before, after: await page.evaluate(() => window.__strike?.cameraNow().dist ?? null) };
+  console.log(`diveShots: one turn of the wheel out, the camera's distance ${JSON.stringify(report.wheel)}`);
 } finally {
   writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1));
   await browser.close();
