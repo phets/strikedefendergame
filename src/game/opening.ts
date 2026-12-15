@@ -17,7 +17,7 @@ import type { CameraState } from '../contract/snapshot';
 export type OpeningCamera = 'frame' | { at: [number, number]; dist: number };
 
 /** The opening camera's heading, rad clockwise from north: north up, as the table's map lies. */
-export const NORTH_UP_AZ = 0;
+const NORTH_UP_AZ = 0;
 
 /** The tilt the battle opens at, rad, and a frame's. */
 const OPEN_EL = 0.75, FRAME_EL = 0.9;
