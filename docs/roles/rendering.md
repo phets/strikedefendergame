@@ -118,6 +118,14 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **The aim's preview by dead reckoning** (2026-12-15, the owner's mission-1 playtest: 24 fps aiming the B-52 late in
+  geisa-hold). The cost was the rules' forecast, not the picture: `forecastPass` ran a copy of the battle to the pass's
+  end (some 2,000 steps for a B-52, every step the whole front) and `forecastFriendly` two copies to the hits (up to
+  6,000 steps), again for every new drawing, so every frame the pointer moved: 43 ms a frame early, 158 ms late
+  (`tools/aimProfile.mjs`, 1920x1080, built game). The page now uses `src/game/aimForecast.ts` (units on straight
+  lines at their velocities, `memos.velocities`, the prediction marks' own); the rules' forecast stays for the bots and
+  tests. After: 5.1 / 4.3 ms median, p95 8.0 / 7.7, worst 16.1 / 16.6, GPU 2.7 / 2.1 ms. `tools/aimProfile.mjs` is the
+  check for a held aim; it runs the battle on at x4 with a battery picked.
 - **The opening camera's reach** (the owner, 2026-12-15, mission 1: BORDER opened at 3.3 km, past the wheel's 2 km, and
   the first zoom jumped in). The battle camera's distances are one constant, `BATTLE_REACH` (`src/ui/camera.ts`), read by
   the look's limits (`src/lookMain.ts`) and by `src/game/opening.ts`, which holds every opening (the table's dive target

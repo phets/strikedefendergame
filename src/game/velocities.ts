@@ -24,7 +24,7 @@ const STILL: XY = { x: 0, y: 0 };
 /** Where each unit was at the start of its window (m, s of battle time), and its velocity last measured (m/s). */
 interface Track { x: number; y: number; t: number; v: XY }
 
-/** The measured velocities of battle `s`'s units off the roads, kept from frame to frame. */
+/** The measured velocities of battle `s`'s units off the roads (and of our tanks at a front), kept from frame to frame. */
 export function createVelocities() {
   const tracks = new Map<string, Track>();
   let seen: Battle | null = null;
@@ -38,6 +38,14 @@ export function createVelocities() {
         if (!k || s.time < k.t) { tracks.set(v.id, { x: p.x, y: p.y, t: s.time, v: k?.v ?? STILL }); continue; }
         const dt = s.time - k.t;
         if (dt >= VELOCITY_WINDOW_S) tracks.set(v.id, { x: p.x, y: p.y, t: s.time, v: { x: (p.x - k.x) / dt, y: (p.y - k.y) / dt } });
+      }
+      // (Our tanks at a front too, on their road or off it: the aim's preview, src/game/aimForecast.ts.)
+      for (const t of s.front?.ours ?? []) {
+        if (t.hp <= 0) { tracks.delete(t.id); continue; }
+        const k = tracks.get(t.id);
+        if (!k || s.time < k.t) { tracks.set(t.id, { x: t.x, y: t.y, t: s.time, v: k?.v ?? STILL }); continue; }
+        const dt = s.time - k.t;
+        if (dt >= VELOCITY_WINDOW_S) tracks.set(t.id, { x: t.x, y: t.y, t: s.time, v: { x: (t.x - k.x) / dt, y: (t.y - k.y) / dt } });
       }
     },
     /** Unit `id`'s measured velocity, m/s (none yet measured, or not off the roads: still). */

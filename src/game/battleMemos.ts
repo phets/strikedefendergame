@@ -18,6 +18,7 @@ import type { Battle } from '../rules/state';
 import { vehiclePlace } from '../rules/vehicles';
 import { TRAIL_S, type EnemyGroup } from '../ui/threat';
 import type { PassView } from '../ui/order';
+import { createVelocities } from './velocities';
 
 /** A value kept for one key: made again only when asked for another (compared with `===`). No closure is made per ask:
  * the caller asks `holds(key)`, and works the value out and `keep`s it only when it does not. */
@@ -99,9 +100,12 @@ export function createBattleMemos(battle: Battle, table: Balance, area: Pick<Are
   const staged: StagePose[] = [];
   /** Each destructible bridge's damage as a share of its hit points, reused frame to frame. */
   const hurt: Record<string, number> = {};
+  /** The units' velocities measured from their movement (src/game/velocities.ts): the prediction marks' and the aim's
+   * preview's (src/game/aimForecast.ts). */
+  const velocities = createVelocities();
   const bridgeRows = (): BridgeRows => (table as { bridges?: BridgeRows }).bridges;
   return {
-    forecast, friendly, flights, trails,
+    forecast, friendly, flights, trails, velocities,
     /** The enemy's groups on the roads (groupsNow), once a frame (`frame`: the frame's number). */
     groupsOf(frame: number): EnemyGroup[] {
       return groups.holds(frame) ? groups.value : groups.keep(frame, groupsNow(battle, table));

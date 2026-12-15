@@ -17,7 +17,7 @@ import { gunShareOf, stepBattle, weaponOfAsset } from './step';
 
 /** A stretch of a pass under fire: from and to, m along the flight from where it comes in, and the anti-aircraft
  * vehicles that reach it there (where each stands at the stretch's middle). */
-interface HotStretch { from: number; to: number; by: { id: string; at: XY }[] }
+export interface HotStretch { from: number; to: number; by: { id: string; at: XY }[] }
 
 /** What a pass drawn now would cost its aircraft: its flight, the hit points it would lose, whether it would be shot
  * down, the stretches of its flight within reach of an anti-aircraft weapon that can hit it with the vehicles that reach
@@ -69,10 +69,10 @@ export function forecastFriendly(s: Battle, b: Balance, a: AssetSpec, w: WeaponS
 
 /** How near an order's line one of our tanks must be for the forecast to be run for it, m, beyond its weapon's radius
  * and scatter (the longest pattern's half and a tank's drive until the impact: a call far from the line costs nothing). */
-const FRIENDLY_REACH_M = 400;
+export const FRIENDLY_REACH_M = 400;
 
 /** How far point `p` is from the line `a` to `b`, m. */
-function nearLine(p: XY, a: XY, b: XY): number {
+export function nearLine(p: XY, a: XY, b: XY): number {
   const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y);
 }
@@ -86,7 +86,7 @@ export function forecastFlights(s: Battle, b: Balance): PassForecast[] {
 
 /** A loss of `loss` hit points split between guns and missiles: of `dealt` dealt in all (more than the loss when the
  * hits overkill the aircraft), `fromGuns` by guns and the rest by missiles, each scaled to the loss. */
-function lossSplit(loss: number, dealt: number, fromGuns: number): LossBy {
+export function lossSplit(loss: number, dealt: number, fromGuns: number): LossBy {
   if (dealt <= 0 || loss <= 0) return { gun: 0, missile: 0 };
   const gun = Math.min(fromGuns, dealt) * (loss / dealt);
   return { gun, missile: loss - gun };

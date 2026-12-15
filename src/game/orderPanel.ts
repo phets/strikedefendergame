@@ -8,7 +8,6 @@
  */
 import { flightAt, flightEnd } from '../rules/air';
 import { approachOf, orderStrike } from '../rules/order';
-import { forecastFlights, forecastFriendly, forecastPass } from '../rules/forecast';
 import { guidedTarget, isReady, picksOf, refusalOf } from '../rules/refusal';
 import { positionsOf } from '../rules/spec';
 import { vehiclePlace } from '../rules/vehicles';
@@ -20,6 +19,7 @@ import { listenOrders, PATH_STEP_M, type OrderContext, type PassView } from '../
 import type { RefusedWhy } from '../ui/orderMarks';
 import { marksNow } from '../ui/marks';
 import type { View } from '../render/view';
+import { previewFlights, previewFriendly, previewPass } from './aimForecast';
 import { guidedSidesOf } from './aimView';
 import type { BattleMemos } from './battleMemos';
 import { readiness } from './hudModel';
@@ -119,29 +119,29 @@ export function createOrderPanel(page: OrderPage) {
     hitOn: at => { const aim = orders.aim(), t = aim?.target; return t && Math.hypot(t.x - at.x, t.y - at.y) < 1 ? guidedSidesOf(aim, battle, weapon())?.values().next().value ?? null : null; },
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     forecast: (a, z) => {
-      // The rules' own forecast for the exact drawing: a few metres can decide whether a bomb silences a gun, so the
-      // drawing is never rounded. It steps a copy of the battle to the pass's end (6 ms on the 3070 with 20 vehicles on
-      // the map), so while the clock runs it is worked out again every FORECAST_EVERY_S s of battle time, and at once for
-      // a new drawing, a pause or a new speed (forecastCadence); paused, it is the exact moment's.
+      // The aim's preview for the exact drawing, by dead reckoning (src/game/aimForecast.ts: a few metres can decide
+      // whether a bomb silences a gun, so the drawing is never rounded). While the clock runs it is worked out again
+      // every FORECAST_EVERY_S s of battle time, and at once for a new drawing, a pause or a new speed
+      // (forecastCadence); paused, it is the exact moment's.
       const key = `${asset().id} ${weapon().id} ${a.x} ${a.y} ${z.x} ${z.y}`;
       if (passDue.due(key) || !memos.forecast.holds(key)) {
-        const f = forecastPass(battle, table, asset(), weapon(), a, z);
+        const f = previewPass(battle, table, asset(), weapon(), a, z, memos.velocities.of);
         memos.forecast.keep(key, f ? passView(f, weapon()) : null);
       }
       return memos.forecast.value;
     },
     pending: () => battle.strikes.map(k => { const a = battle.fleet.find(q => q.id === k.asset); return { laid: k.laid, aims: k.aims, inS: k.at - battle.time, name: a ? callsignOf(a) : '', weapon: a?.weapon }; }),
     friendly: (a, z) => {
-      // (On the pass's cadence: it steps two copies of the battle until the order's hits land.)
+      // (On the pass's cadence, by dead reckoning: the order's hits on our units' places then.)
       const key = `${asset().id} ${a.x} ${a.y} ${z.x} ${z.y}`;
-      if (friendlyDue.due(key) || !memos.friendly.holds(key)) memos.friendly.keep(key, forecastFriendly(battle, table, asset(), weapon(), a, z).map(h => ({ at: h.at, loss: h.loss, isDown: h.isDown })));
+      if (friendlyDue.due(key) || !memos.friendly.holds(key)) memos.friendly.keep(key, previewFriendly(battle, table, asset(), weapon(), a, z, memos.velocities.of).map(h => ({ at: h.at, loss: h.loss, isDown: h.isDown })));
       return memos.friendly.value;
     },
     inFlight: () => {
       // While paused only: the time stands still, so the forecast is worked out once for the orders given so far.
       if (!clock.isPaused) return [];
       const key = `${battle.time} ${battle.flights.map(f => f.id).join(' ')}`;
-      if (!memos.flights.holds(key)) memos.flights.keep(key, forecastFlights(battle, table).flatMap(f => { const a = battle.fleet.find(q => q.id === f.flight.asset); return a ? [passView(f, a.weapon)] : []; }));
+      if (!memos.flights.holds(key)) memos.flights.keep(key, previewFlights(battle, table, memos.velocities.of).flatMap(f => { const a = battle.fleet.find(q => q.id === f.flight.asset); return a ? [passView(f, a.weapon)] : []; }));
       return memos.flights.value;
     },
   }, weapon, page.signal);
