@@ -1176,6 +1176,9 @@ the follow-up lays it flat left of the folding ruler.
   tick), so the picture is drawn once a game second.
 - **The speed:** no printing; at ×4 the pusher at two stays latched in (`sinkPressed`), and the second hand steps four
   times as often.
+- **No dead control** (the owner's mission-1 review, 2026-12-15): the model's pusher at four had no button (only [
+  sank it), so it is hidden at load (`HIDDEN_PUSHER`; the file untouched) and its outline goes with it; [ and ] both
+  sink the pusher at two. `src/audio/watch.ts` still lists a `slower` part that is no longer sent.
 - **Gone:** the sub-dial's countdown, the time and wave windows, the red speed figure, the watch's and the HUD's
   countdown ticks (`strike:watch` `countdown`, `soundCues` `countdown`, `hudCues` `waveTick`), and the TEMPO star's
   at-risk call ("fifteen seconds to the next column"). `data-time` now reads HH:MM:SS.

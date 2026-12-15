@@ -7,9 +7,11 @@
  */
 import * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
-import { nextSpeed, toggledSpeed, type Clock } from '../src/rules/clock';
+import { toggledSpeed, type Clock } from '../src/rules/clock';
 import { coverageOf, maskOf } from '../src/ui/outlineMask';
 import { actOn, watchKeyOf } from '../src/ui/stopwatchInput';
+import { HIDDEN_PUSHER, PARTS } from '../src/ui/stopwatchModel';
+import { indexWithoutSleeve } from '../src/ui/watchSleeve';
 import { cardPose, leavingNext, liftOf, WATCH_PLACE, watchBox } from '../src/ui/stopwatchPlace';
 
 const VIEWS = [{ w: 1280, h: 720 }, { w: 1366, h: 768 }, { w: 1920, h: 1080 }, { w: 2560, h: 1080 }, { w: 800, h: 1200 }];
@@ -48,10 +50,10 @@ describe('where the stopwatch stands', () => {
 });
 
 describe('the stopwatch\'s keys and presses', () => {
-  it('P and Space work the crown (their default stopped), [ and ] the pushers, Escape only sinks the one at ten', () => {
+  it('P and Space work the crown (their default stopped), [ and ] the pusher at two, Escape only sinks the one at ten', () => {
     expect(watchKeyOf('KeyP')).toEqual({ part: 'crown', does: 'act', isTaken: true });
     expect(watchKeyOf('Space')).toEqual({ part: 'crown', does: 'act', isTaken: true });
-    expect(watchKeyOf('BracketLeft')).toEqual({ part: 'slower', does: 'act' });
+    expect(watchKeyOf('BracketLeft')).toEqual({ part: 'faster', does: 'slower' });
     expect(watchKeyOf('BracketRight')).toEqual({ part: 'faster', does: 'faster' });
     expect(watchKeyOf('Escape')).toEqual({ part: 'menu', does: 'sink' });
     for (const code of ['KeyA', 'Digit1', 'Enter', 'KeyR']) expect(watchKeyOf(code)).toBeNull();
@@ -65,11 +67,26 @@ describe('the stopwatch\'s keys and presses', () => {
     expect(clock.isPaused).toBe(false);
     actOn(clock, 'faster', menu);
     expect(clock.speed).toBe(toggledSpeed(1));
-    actOn(clock, 'slower', menu);
-    expect(clock.speed).toBe(nextSpeed(toggledSpeed(1), -1));
+    actOn(clock, 'faster', menu);
+    expect(clock.speed).toBe(1);
     expect(menu).not.toHaveBeenCalled();
     actOn(clock, 'menu', menu);
     expect(menu).toHaveBeenCalledOnce();
+  });
+
+  it('presses only parts it shows: the crown and the pushers at two and ten, the model\'s pusher at four hidden (no dead control)', () => {
+    expect(Object.keys(PARTS).sort()).toEqual(['crown', 'faster', 'menu']);
+    expect(Object.values(PARTS)).not.toContain(HIDDEN_PUSHER);
+  });
+
+  it('takes the hidden pusher sleeve out of the case: its own triangles only, never the band it stands on', () => {
+    const at = { x: 0.0226, y: -0.013 };
+    // A band triangle near the sleeve with its mirror across x = 0 (vertices 0-2 and 3-5); a sleeve triangle (6-8),
+    // no mirror; a triangle joining the band and the sleeve (0, 6, 7) is kept.
+    const band = [[0.0255, -0.0147, 0], [0.0255, -0.0147, 0.001], [0.025, -0.016, 0]];
+    const sleeve = [[0.026, -0.015, -0.0029], [0.026, -0.015, 0.0009], [0.0262, -0.0148, 0.0009]];
+    const positions = new THREE.BufferAttribute(new Float32Array([...band, ...band.map(([x, y, z]) => [-x!, y!, z!]), ...sleeve].flat()), 3);
+    expect(indexWithoutSleeve(positions, [0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 6, 7], at)).toEqual([0, 1, 2, 3, 4, 5, 0, 6, 7]);
   });
 });
 

@@ -17,7 +17,7 @@
  *   (the owner: "There has to be no countdown to enemy waves neither on the watch, nor in the audio cue").
  * - **Paused**, the hands stop and the dial dims.
  * - **The crown** pauses and resumes (P, Space); **the pusher at two** toggles normal and fast, ×1 and ×4 (] sets
- *   fast, [ normal, sinking the pushers at two and four); **the pusher at ten** opens the
+ *   fast, [ normal, each sinking it; the model's pusher at four is hidden: no dead control); **the pusher at ten** opens the
  *   pause panel (Escape). Each part sinks when pressed, by the pointer or its key; each press
  *   is told to the page (`strike:watch`, for Sound).
  * - **The speed** has no printing (a real watch's face has no room for it): fast, the pusher at two stays latched in,
