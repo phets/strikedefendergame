@@ -17,6 +17,7 @@ import { drawDial, drawSub, HOURS_FACE } from './stopwatchDial';
 import leroyLettering from './fonts/leroy-lettering.woff?url';
 import { WATCH_PLACE } from './stopwatchPlace';
 import { outlineOf } from './watchOutline';
+import { indexWithoutSleeve } from './watchSleeve';
 
 /** The model's file (3D MODELS': assets/props/stopwatch, packed). */
 const MODEL = new URL('../../packed/props/stopwatch.glb', import.meta.url).href;
@@ -37,8 +38,11 @@ const DIAL_PX = 1024, SUB_PX = 256;
 /** How far under the dial's face the filled sub-dial stays, m (its edge never fights the dial's). */
 const FLUSH_GAP = 0.00001;
 
-/** The parts that are pressed: the crown and the three pushers (the model's node names), by what they do. */
-export const PARTS = { crown: 'crown', faster: 'pusher_right_top', slower: 'pusher_right_bottom', menu: 'pusher_left' } as const;
+/** The parts that are pressed: the crown and two pushers (the model's node names), by what they do. */
+export const PARTS = { crown: 'crown', faster: 'pusher_right_top', menu: 'pusher_left' } as const;
+/** The model's pusher at four, hidden at load (the owner's review of mission 1, 2026-12-15: a pusher that did nothing
+ * under the pointer is a dead control; the speed is one toggle, the pusher at two). */
+export const HIDDEN_PUSHER = 'pusher_right_bottom';
 /** A part that is pressed, by what it does. */
 export type Part = keyof typeof PARTS;
 
@@ -143,6 +147,11 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   // The model's stopwatch hands hidden, three black ones made over their pivot.
   const main = node('hand_main'), subHand = node('hand_sub');
   main.visible = false; subHand.visible = false;
+  // (The pusher at four hidden, and its sleeve taken out of the case: no dead control on the watch; its frame and
+  // outline are fitted to what is drawn.)
+  const spare = node(HIDDEN_PUSHER), caseGeometry = (node('case') as THREE.Mesh).geometry;
+  spare.visible = false;
+  caseGeometry.setIndex(indexWithoutSleeve(caseGeometry.getAttribute('position'), caseGeometry.getIndex()!.array, spare.position));
   // (Their pivot: the model's hands' own, at the foot of the main hand's height; the root has no turn yet.)
   const pivot = main.position.clone().setZ(new THREE.Box3().setFromObject(main).min.z);
   const hands = makeHands(main.parent!, pivot, dialR, env);
