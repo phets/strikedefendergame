@@ -88,7 +88,7 @@ export interface Mission {
   seed: number;
   /** The hour and the weather, and the battle's opening camera (src/game/opening.ts): the picture only, no rule reads
    * them. */
-  look?: { hour?: number; weather?: string; camera?: 'frame' | { at: [number, number]; dist: number; az?: number } };
+  look?: { hour?: number; weather?: string; camera?: 'frame' | { at: [number, number]; dist: number } };
   /** The main position's figures it changes (the table's otherwise), and the other positions held, each with its id. */
   position?: Partial<Balance['position']>;
   positions?: (Position & { id: string })[];

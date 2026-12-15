@@ -1,7 +1,7 @@
 /**
- * The battle's opening camera (a video game; src/game/opening.ts): by default on the first wave's entry looking
- * toward the position; `frame` centred among every position held and the first wave's way in, looking from the
- * entry's side, standing further out the wider they spread; or the mission's own point.
+ * The battle's opening camera (a video game; src/game/opening.ts): by default on the first wave's entry; `frame`
+ * centred among every position held and the first wave's way in, standing further out the wider they spread; or the
+ * mission's own point; always north up.
  *
  * @module
  */
@@ -46,6 +46,15 @@ describe('the opening camera', () => {
       // limit with the position off the screen's edge (chapter 2's SPIT and BRIDGE).
       const area = CHAPTER_OF[m.id]?.area ?? 'pointalpha-1985', { balance: mb, battle: ms } = startMission(roadGraph(JSON.parse(readFileSync(`areas/${area}/network.json`, 'utf8')).roads), B, m);
       expect(openingCamera(mb, ms.routes, 'frame').dist, m.id).toBe(2000);
+    }
+  });
+
+  it('opens north up for every mission, so the table’s dive lands without turning the map (the owner, 2026-12-15)', () => {
+    for (const m of Object.values(MISSIONS)) {
+      const area = CHAPTER_OF[m.id]?.area ?? 'pointalpha-1985', { balance: mb, battle: ms } = startMission(roadGraph(JSON.parse(readFileSync(`areas/${area}/network.json`, 'utf8')).roads), B, m);
+      if (!ms.routes.length) continue;
+      expect(openingCamera(mb, ms.routes, m.look?.camera).az, m.id).toBe(0);
+      expect(m.look?.camera, m.id).not.toHaveProperty('az');
     }
   });
 });
