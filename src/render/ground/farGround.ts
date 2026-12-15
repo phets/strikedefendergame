@@ -18,6 +18,7 @@ import { attribute, cos, normalize, transformNormalToView, float, floor, fract, 
 import { BATTLE_LOOK, PAINT, reliefShade } from '../core/battleLook';
 import { groundLife, groundSample, type PatchFile } from './patchGround';
 import { waterMaskOf, waterSurface } from './waterLook';
+import { fromWater } from './riverWater';
 
 type F = THREE.Node<'float'>;
 type V = THREE.Node<'vec3'>;
@@ -26,6 +27,13 @@ type V = THREE.Node<'vec3'>;
  * over how far outside the patch its heights ease onto the grid's, m. */
 export const REACH = 6500;
 const BLEND = 260, EASE = 90;
+/** How far over the patch's surface the far ground's nodes on it lie, m. */
+const NODE_LIFT = 0.08;
+/** On the patch, how far from a river course's water the far ground is wholly left out, m, and from how far it is drawn
+ * as elsewhere, m (its 30 m triangles span the carved channel at the banks' height and hid the water: the Ulster south
+ * of Geisa stopped some 200 m short of the patch's south edge, the owner, 2026-12-15). A point of the water lies in a
+ * triangle whose corners are at most about 42 m from it. */
+const RIVER_CUT = 45, RIVER_KEEP = 75;
 /** The far wood's canopy paints (linear): the near trees' darkest and a mid crown green (battleLook.ts paintTree). */
 const CANOPY = { dark: vec3(...([46, 74, 42].map(v => (v / 255) ** 2.2) as [number, number, number])), light: vec3(...([92, 122, 70].map(v => (v / 255) ** 2.2) as [number, number, number])) } as const;
 /** The land classes (src/area/area.ts LAND) as the far ground's six weights: meadow, farmland, forest floor, rock,
@@ -59,6 +67,28 @@ export function farHeight(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number
     return (h[k]! * (1 - u) + h[k + 1]! * u) * (1 - v) + (h[k + grid.nx]! * (1 - u) + h[k + grid.nx + 1]! * u) * v;
   };
   return (x, y) => { const d = outside(x, y); return d <= 0 ? surfaceAt(x, y) : THREE.MathUtils.lerp(surfaceAt(x, y), gridAt(x, y), THREE.MathUtils.smoothstep(d, 0, EASE)); };
+}
+
+/** How much of the far ground's paint is drawn at a node (x, y) on patch `patch` (1 beyond its rivers' courses, 0 near
+ * their water: RIVER_CUT, RIVER_KEEP); 1 off the patch and on a patch without courses. */
+export function farKeepAt(patch: PatchFile, x: number, y: number): number {
+  const courses = patch.rivers?.list;
+  if (!courses?.length || outsideOf(patch)(x, y) > 0) return 1;
+  return THREE.MathUtils.smoothstep(fromWater(courses, x, y, RIVER_KEEP), RIVER_CUT, RIVER_KEEP);
+}
+
+/** The far ground's drawn surface (its 30 m triangles, as farGroundInPieces lays them: a node on the patch a hair over
+ * the patch's surface `surfaceAt`, beyond it farHeight), so a ribbon laid on it (farRivers.ts) is never under it. */
+export function farSurface(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number): (x: number, y: number) => number {
+  const height = farHeight(grid, patch, surfaceAt), outside = outsideOf(patch);
+  const node = (i: number, j: number) => { const x = grid.x0 + i * grid.step, y = grid.y0 + j * grid.step; return outside(x, y) <= 0 ? surfaceAt(x, y) + NODE_LIFT : height(x, y); };
+  return (x, y) => {
+    const fx = (x - grid.x0) / grid.step, fy = (y - grid.y0) / grid.step, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+    // (The cell's two triangles split along its (i + 1, j)-(i, j + 1) diagonal, as the mesh's index has them.)
+    if (u + v <= 1) { const z0 = node(i, j); return z0 + u * (node(i + 1, j) - z0) + v * (node(i, j + 1) - z0); }
+    const z1 = node(i + 1, j + 1);
+    return z1 + (1 - u) * (node(i, j + 1) - z1) + (1 - v) * (node(i + 1, j) - z1);
+  };
 }
 
 /** A road of the area's network (network.json). */
@@ -124,18 +154,21 @@ interface FarGrid { x0: number; y0: number; step: number; nx: number; ny: number
  * few rows and through its normals and bounds; out to
  * `reach` m round the patch's middle (REACH; the map room's relief bake, the whole area), and over the patch too where
  * `isWhole` (the bake draws the whole area in this one paint). */
-export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture, reach = REACH, isWhole = false): Pieces<THREE.Mesh> {
+export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture, reach = REACH, isWhole = false, floorAt: (x: number, y: number) => number = () => Infinity): Pieces<THREE.Mesh> {
   const b = patch.box, cx = b.x0 + b.w / 2, cy = b.y0 + b.h / 2, height = farHeight(grid, patch, surfaceAt);
   const outside = outsideOf(patch);
   const i0 = Math.max(0, Math.floor((cx - reach - grid.x0) / grid.step)), i1 = Math.min(grid.nx - 1, Math.ceil((cx + reach - grid.x0) / grid.step));
   const j0 = Math.max(0, Math.floor((cy - reach - grid.y0) / grid.step)), j1 = Math.min(grid.ny - 1, Math.ceil((cy + reach - grid.y0) / grid.step));
   const w = i1 - i0 + 1, h = j1 - j0 + 1;
-  const pos = new Float32Array(w * h * 3), wa = new Float32Array(w * h * 4), wb = new Float32Array(w * h * 2), index: number[] = [];
+  const pos = new Float32Array(w * h * 3), wa = new Float32Array(w * h * 4), wb = new Float32Array(w * h * 2), keep = new Float32Array(w * h), index: number[] = [];
   for (let j = 0; j < h; j++, j % 8 === 0 ? yield : 0) for (let i = 0; i < w; i++) {
     const k = (j0 + j) * grid.nx + i0 + i, v = j * w + i, x = grid.x0 + (i0 + i) * grid.step, y = grid.y0 + (j0 + j) * grid.step, d = outside(x, y);
     // On the patch: its own surface (a hair over it); beyond: farHeight.
-    const z = d <= 0 ? surfaceAt(x, y) + 0.08 : height(x, y);
+    // (Beyond it, sunk under the rivers drawn on past the patch, `floorAt`: farRivers.ts.)
+    const z = d <= 0 ? surfaceAt(x, y) + NODE_LIFT : Math.min(height(x, y), floorAt(x, y));
     pos.set([x, z, -y], 3 * v);
+    // (Left out round the patch's rivers in its overlap: the patch's own carved water shows.)
+    keep[v] = isWhole || d <= -BLEND - RIVER_KEEP ? 1 : farKeepAt(patch, x, y);
     const cw = WEIGHTS[grid.classes[k]!] ?? WEIGHTS[0]!;
     wa.set(cw.slice(0, 4), 4 * v);
     wb.set(cw.slice(4, 6), 2 * v);
@@ -146,6 +179,7 @@ export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geometry.setAttribute('aWa', new THREE.BufferAttribute(wa, 4));
   geometry.setAttribute('aWb', new THREE.BufferAttribute(wb, 2));
+  geometry.setAttribute('aKeep', new THREE.BufferAttribute(keep, 1));
   geometry.setIndex(index);
   yield;
   yield* vertexNormalsInPieces(geometry, a => new THREE.BufferAttribute(a, 3));
@@ -204,7 +238,7 @@ export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (
   // (A made-up field is drawn whole or not at all; the other land dissolves into the patch as before.)
   const dissolve = smoothstep(float(-BLEND), float(-BLEND * 0.15), out.add(mx_noise_float(vec2(east, north).mul(0.012)).mul(60)));
   // (Opaque everywhere where it is drawn whole: the relief bake shows it alone, the patch's ground left out.)
-  material.opacityNode = isWhole ? float(1) : mix(dissolve, float(1).sub(inside), farmShare).max(step(float(0), out));
+  material.opacityNode = isWhole ? float(1) : mix(dissolve, float(1).sub(inside), farmShare).mul(attribute<'float'>('aKeep', 'float')).max(step(float(0), out));
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   return mesh;

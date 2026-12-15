@@ -91,7 +91,7 @@ const underDecks = Fn(([east, north]: [F, F]) => {
 
 /** The river's material: the ground's water (waterLook.ts) by the shore's distance, with streaks drifting downstream,
  * shaded under the bridges' decks. */
-function riverMaterial(): THREE.MeshStandardNodeMaterial {
+export function riverMaterial(): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
   const east = positionWorld.x, north = positionWorld.z.negate(), edge = varying(attribute<'float'>('shore', 'float'), 'vRiverShore') as unknown as F;
   const along = varying(attribute<'float'>('down', 'float'), 'vRiverDown') as unknown as F;
