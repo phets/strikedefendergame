@@ -38,7 +38,7 @@ import { columnAimOf, guidedSidesOf, pickUnitsOf, signThreatOf, strafeSidesOf, w
 import { pickedAsset, type BattleCtx, type Ground } from './battleCtx';
 import type { BattleMemos } from './battleMemos';
 import { columnsOf } from './columns';
-import { createVelocities, predictedOf } from './velocities';
+import { predictedOf } from './velocities';
 import type { Vehicle } from '../rules/state';
 import { drawnFlight } from './drawnPass';
 import type { HudModel } from './hudModel';
@@ -77,7 +77,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
   if (view.marks) paintSheet();
   const dust = view.marks && view.props ? createProjectorDust(view.props) : null;
   /** The front's tanks' velocities measured from their movement, for their predictions (src/game/velocities.ts). */
-  const velocities = createVelocities();
+  const velocities = memos.velocities;
   /** The camera's turn at the first frame (the opening view): the sources' letters are written upright to it, once. */
   let inkAz: number | undefined;
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
