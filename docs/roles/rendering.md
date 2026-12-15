@@ -118,6 +118,15 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **The vehicles' drawn turns** (2026-12-15, the owner's mission-1 review: the tanks turned corners by snapping to the
+  next leg's heading). The snapshot (`src/game/battleSnapshot.ts`) hands the picture a drawn heading from
+  `src/game/drawnHeading.ts`: a road vehicle's hull along the chord from 0.6 drawn lengths behind it on its route to 0.6
+  ahead (it starts turning before a bend and ends after it), then every vehicle (both sides, the front's tanks too)
+  eased toward that at most 90°/s tracked, 140°/s wheeled, by the battle's clock (paused, nothing turns; a jump of the
+  clock past 0.5 s sets it). The rules' place is untouched; the turret's aim is kept against the drawn hull.
+  `tests/drawnHeading.test.ts`. Pictures: `node tools/turnShots.mjs <out.png> --file <built game>` (the page's frames
+  held and stepped at 60 fps, a crop round a vehicle taking a corner; `window.__strike.bendAhead`, `vehicleNow`).
+
 - **The aim's preview by dead reckoning** (2026-12-15, the owner's mission-1 playtest: 24 fps aiming the B-52 late in
   geisa-hold). The cost was the rules' forecast, not the picture: `forecastPass` ran a copy of the battle to the pass's
   end (some 2,000 steps for a B-52, every step the whole front) and `forecastFriendly` two copies to the hits (up to

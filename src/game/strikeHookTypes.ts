@@ -101,6 +101,11 @@ export interface StrikeHook {
   /** Where the first column's lead (`aa`: the first anti-aircraft vehicle) will be in `seconds` (the area's m), or
    * null (for the columns' pictures). */
   leadIn(seconds: number, aa?: boolean): { x: number; y: number } | null;
+  /** Where vehicle `id` is now (the area's m), or null when it is gone (tools/turnShots.mjs). */
+  vehicleNow(id: string): { x: number; y: number } | null;
+  /** The next corner of `minDeg` or more on the road of the first vehicle driving one, within `within` m ahead of it
+   * (the area's m), how far ahead it is and the vehicle's id, or null (the drawn turns' pictures, tools/turnShots.mjs). */
+  bendAhead(minDeg: number, within: number): { x: number; y: number; ahead: number; id: string; turn: number } | null;
   /** Where each enemy vehicle still driving on its road is (the area's m; the prediction's pictures). */
   roadVehicles(): { x: number; y: number }[];
   /** Has asset `id` join the fleet at the next step, unbought (the drop's pictures); false when there is none. */

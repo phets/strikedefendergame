@@ -17,7 +17,8 @@ import { createAirSnapshot } from './airSnapshot';
 import { createEgressTracker, FALL_S, flightPoseOf } from './egress';
 import type { HudModel } from './hudModel';
 import { nestsOf } from './nestView';
-import type { Battle } from '../rules/state';
+import { chordHalf, chordHeading, createDrawnHeadings } from './drawnHeading';
+import type { Battle, Vehicle } from '../rules/state';
 import type { Balance } from '../rules/spec';
 import type { DamPose, FenceBreakPose } from '../contract/snapshot';
 
@@ -42,15 +43,20 @@ export function snapshotMaker(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' |
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
   /** The border fence's breaks as the picture takes them (src/rules/fence.ts): kept, one added as the rules add one. */
   const breaks: FenceBreakPose[] = [];
+  /** The vehicles' drawn headings, eased round their bends (drawnHeading.ts: the picture's, never the rules'). */
+  const drawn = createDrawnHeadings();
+  /** Enemy vehicle `v` at `p` (the rules' place): its drawn heading, along its road's chord where it drives one. */
+  const theirHeading = (v: Vehicle, p: { heading: number }) =>
+    drawn.of(v.id, v.type, v.at ? p.heading : chordHeading(battle.routes[v.route]!, v.along, chordHalf(table.column.body), p.heading), battle.time);
   return (hud: HudModel) => {
     // (A line tank driving after its line, src/rules/front.ts: its tracks turn at the line's most.)
     const lineSpeed = table.front?.move.max ?? 0;
-    const theirs = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, side: 'theirs' as const, isCovered: !isPickable(battle, v), x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: v.aim === undefined ? 0 : v.aim - p.heading, gun: 0, speed: v.isMoving ? lineSpeed : speedOf(battle, table, v), number: tacticalNumberOf(v), health: v.hp / typeOf(table, v).hp, body: table.column.body }; });
+    const theirs = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v), heading = theirHeading(v, p); return { id: v.id, type: v.type, side: 'theirs' as const, isCovered: !isPickable(battle, v), x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading, turret: v.aim === undefined ? 0 : v.aim - heading, gun: 0, speed: v.isMoving ? lineSpeed : speedOf(battle, table, v), number: tacticalNumberOf(v), health: v.hp / typeOf(table, v).hp, body: table.column.body }; });
     // Our ground units in place (by their row's model), facing out of their spot's entrance.
     // (A row without a model draws no unit.)
     const ours = battle.units.filter(u => battle.time >= u.readyAt && rowOf(table, u).model).map(u => { const r = rowOf(table, u), sp = table.spots!.find(q => q.id === u.spot)!; return { id: u.id, type: r.model, side: 'ours' as const, x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y), heading: sp.heading, turret: 0, gun: 0, speed: 0, number: 0, health: u.hp / r.hp, body: table.column.body }; });
     // Our tanks at the front (src/rules/front.ts), by their type's model, those knocked out left as wrecks.
-    const line = (battle.front?.ours ?? []).filter(t => t.along === undefined || t.along >= 0).map(t => ({ id: t.id, type: table.front!.ours.type, side: 'ours' as const, x: t.x, y: t.y, z: area.heightAt(t.x, t.y), heading: t.heading, turret: t.aim === undefined ? 0 : t.aim - t.heading, gun: 0, speed: t.along !== undefined ? table.column.speed : t.isMoving ? lineSpeed : 0, number: 0, health: t.hp / (table.types[table.front!.ours.type]?.hp ?? 100), body: table.column.body }));
+    const line = (battle.front?.ours ?? []).filter(t => t.along === undefined || t.along >= 0).map(t => { const heading = drawn.of(t.id, table.front!.ours.type, t.heading, battle.time); return { id: t.id, type: table.front!.ours.type, side: 'ours' as const, x: t.x, y: t.y, z: area.heightAt(t.x, t.y), heading, turret: t.aim === undefined ? 0 : t.aim - heading, gun: 0, speed: t.along !== undefined ? table.column.speed : t.isMoving ? lineSpeed : 0, number: 0, health: t.hp / (table.types[table.front!.ours.type]?.hp ?? 100), body: table.column.body }; });
     const units = [...theirs, ...ours, ...line];
     const prepared = (table.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ id: sp.id, x: sp.x, y: sp.y, heading: sp.heading, isEmpty: isFree(battle, sp.id) }));
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));

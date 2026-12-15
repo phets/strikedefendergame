@@ -151,6 +151,21 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     buyNow(id) { const a = table.assets.find(q => q.id === id); if (!a) return false; battle.arriving.push({ asset: a, at: battle.time }); return true; },
     roadVehicles: () => battle.vehicles.filter(v => v.hp > 0 && v.along > 0 && !v.at).map(v => { const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; }),
     leadIn(seconds, aa) { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && (!aa || !!typeOf(table, w).aa)); if (!v) return null; const p = placeAfter(battle, table, v, seconds); return { x: p.x, y: p.y }; },
+    vehicleNow(id) { const v = battle.vehicles.find(w => w.id === id); if (!v || v.along < 0) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
+    bendAhead(minDeg, within) {
+      for (const v of battle.vehicles) {
+        if (v.hp <= 0 || v.along <= 0 || v.at) continue;
+        const r = battle.routes[v.route]!;
+        for (let k = 1; k < r.pts.length - 1; k++) {
+          const ahead = r.cum[k]! - v.along;
+          if (ahead < 0) continue;
+          if (ahead > within) break;
+          const a = r.pts[k - 1]!, b = r.pts[k]!, c = r.pts[k + 1]!, turn = Math.abs(Math.atan2(Math.sin(Math.atan2(c[0] - b[0], c[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1])), Math.cos(Math.atan2(c[0] - b[0], c[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1]))));
+          if ((turn * 180) / Math.PI >= minDeg) return { x: b[0], y: b[1], ahead, id: v.id, turn: (turn * 180) / Math.PI };
+        }
+      }
+      return null;
+    },
     lookFrom(c) { Object.assign(camera, { at: { ...c.at }, az: c.az, el: c.el, dist: c.dist }); },
     cameraNow: () => ({ ...camera, at: { ...camera.at } }),
     standInsUpright: () => (view as { standInsUpright?: () => Promise<{ upright: number; flipped: number }[]> }).standInsUpright?.() ?? Promise.resolve([]),
