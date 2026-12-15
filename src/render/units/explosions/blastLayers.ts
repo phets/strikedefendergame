@@ -12,7 +12,7 @@
  * - **billows**: dense, dark cards of the baked smoke sheet (assets/fx/smoke.png) rolling up through the fireball (drawn
  *   over it, the fire showing between them), lit orange from below while it burns, swelling, drifting downwind;
  * - **skirt**: the earth kicked out low along the ground round the foot, clumps of the dirt atlas (dirtAtlas.ts), most
- *   along a few spokes of the blast's own, spreading and hanging;
+ *   along a few spokes of the blast's own, bursting out and settling within about two seconds (DIRT_LIFE);
  * - **chunks**: a few big dark-brown pieces on low arcs along the same spokes, shown once clear of the fireball, and a
  *   pale clump of earth where each lands;
  * - **column**: the smoke sheet puffed up a thinner column leaning downwind afterwards.
@@ -207,6 +207,12 @@ const onScreen = (az: N) => {
   const d = cameraViewMatrix.mul(vec4(cos(az), 0, sin(az), 0)).xy;
   return { turn: atan(d.y, d.x), shown: d.length().min(1) };
 };
+/** The dirt's lives, s, least and most (each puff its own between them): the skirt's from its birth, a landing puff's
+ * from its landing. A quick burst of earth that settles (the owner, 2026-12-15: lasting 3.5 to 7.5 s, then 1.8 to 3.4 s,
+ * the clumps showed as sprites growing and drifting); its feed (`lifeS`) the skirt's longest birth past it. */
+export const DIRT_LIFE = { skirt: [1.2, 2.2], landing: [0.9, 1.6], skirtFeedS: 2.6 } as const;
+/** How fast a skirt's puff swells to its size, /s: most of it in its first half second (a burst, not a slow bloom). */
+const SKIRT_SWELL = 3;
 /** A dirt puff's four numbers: its shape (the atlas's), its soil (0 dry … 1 wet), the sun's angle on its card, its
  * opacity; `turn` its turn on the screen. */
 const dirtData = (random: (k: number) => N, turn: N, opacity: N) => vec4(random(23).mul(DIRT.n).floor().min(DIRT.n - 1), random(24), fxSunAngle.sub(turn), opacity);
@@ -219,26 +225,27 @@ const dirtShade = (tex: THREE.Texture, q: N<'vec2'>, life: N, data: N<'vec4'>, w
   return { rgb: albedo.mul(SKY.mul(0.5).add(SUN.mul(sun.mul(0.35).add(0.62).max(0.1)))).mul(a), a };
 };
 
-/** The skirt: earth kicked out low along the ground round the foot, spreading, hanging, drifting; each puff a clump of
+/** The skirt: earth kicked out low along the ground round the foot, bursting out and settling; each puff a clump of
  * the dirt atlas, most thrown along the blast's few spokes, stretched along its throw, further out, the rest clustered
  * round the foot; each its own shape, size, soil, opacity, birth and life (the owner, 2026-12-14: the puffs "too
  * obviously repetitions of the same sprite"); some of a blast's left out, so blasts differ in count too. On water, the
  * spray's white mist. */
 export const skirt = (tex: THREE.Texture, count = 8): ParticleSpec => ({
-  count, lifeS: 9, order: 7, lift: 0.2,
+  count, lifeS: DIRT_LIFE.skirtFeedS, order: 7, lift: 0.2,
   vertex: ({ origin, age, scale, random, seed }) => {
     const { az, isOn } = throwOf(seed, random, 0.65, 0.22), t = age.sub(random(0).mul(0.3)).max(0);
     const speed = scale.mul(select(isOn, float(1.8).add(random(3).mul(1.8)), float(0.9).add(random(3).mul(1))));
     const v = vec3(cos(az), float(0.04).add(random(2).mul(0.1)), sin(az)).mul(speed);
-    const at = flight(origin.add(vec3(0, scale.mul(0.06), 0)), v, 2.2, 0, t).add(wind.mul(t.mul(0.5))).add(vec3(0, scale.mul(0.012).mul(t), 0));
+    // (Heavy earth: only a little of the wind's drift, and no rise; it settles where it was thrown.)
+    const at = flight(origin.add(vec3(0, scale.mul(0.06), 0)), v, 2.2, 0, t).add(wind.mul(t.mul(0.25)));
     // (Up to a quarter of a blast's left out, by its own number: an uneven count round each.)
-    const life = select(random(25).lessThan(blastRandom(seed, 7).mul(0.26)), float(2), t.div(float(3.5).add(random(5).mul(4))));
-    const size = scale.mul(float(0.2).add(random(4).pow(1.5).mul(0.45))).mul(float(0.45).add(float(1).sub(t.mul(-1.3).exp()).mul(1.3)));
+    const life = select(random(25).lessThan(blastRandom(seed, 7).mul(0.26)), float(2), t.div(float(DIRT_LIFE.skirt[0]).add(random(5).mul(DIRT_LIFE.skirt[1] - DIRT_LIFE.skirt[0]))));
+    const size = scale.mul(float(0.2).add(random(4).pow(1.5).mul(0.45))).mul(float(0.45).add(float(1).sub(t.mul(-SKIRT_SWELL).exp()).mul(1.3)));
     const way = onScreen(az), turn = way.turn.add(random(6).sub(0.5).mul(select(isOn, float(0.5), float(1.6))));
     const stretch = select(isOn, float(1.3).add(random(8).mul(0.6)), float(1).add(random(8).mul(0.4)));
     return { at, size, life, turn, data: dirtData(random, turn, float(0.7).add(random(7).mul(0.3))), aspect: float(1).add(stretch.sub(1).mul(way.shown)) };
   },
-  fragment: ({ q, life, data, wet }) => dirtShade(tex, q, life, data, wet, life.smoothstep(0, 0.03).mul(float(1).sub(life.smoothstep(0.45, 1))), DRY),
+  fragment: ({ q, life, data, wet }) => dirtShade(tex, q, life, data, wet, life.smoothstep(0, 0.05).mul(float(1).sub(life.smoothstep(0.3, 1))), DRY),
 });
 
 // ------------------------------------------------------------------------------------------------ the debris
@@ -290,7 +297,7 @@ export const landingPuffs = (tex: THREE.Texture, count = CHUNKS): ParticleSpec =
   vertex: ({ origin, age, scale, random, wet, pid, busy, seed }) => {
     const { o, v, g, az } = chunkLaunch(origin, scale, seed, random), land = landingS(v, g), t = age.sub(land);
     const at = vec3(o.x.add(v.x.mul(land)), origin.y, o.z.add(v.z.mul(land))).add(wind.mul(t.max(0).mul(0.5)));
-    const life = dry(select(isThrown(pid, busy), t.div(float(1.8).add(random(9).mul(1.6))), float(2)), wet);
+    const life = dry(select(isThrown(pid, busy), t.div(float(DIRT_LIFE.landing[0]).add(random(9).mul(DIRT_LIFE.landing[1] - DIRT_LIFE.landing[0]))), float(2)), wet);
     const size = scale.mul(float(0.1).add(random(12).mul(0.09))).mul(float(0.4).add(float(1).sub(t.max(0).mul(-2.5).exp()).mul(1.1)));
     const way = onScreen(az), turn = way.turn.add(random(10).sub(0.5).mul(0.6));
     return { at: at.add(vec3(0, size.mul(0.35), 0)), size, life, turn, data: dirtData(random, turn, float(0.6).add(random(11).mul(0.3))), aspect: float(1).add(random(13).mul(0.8).mul(way.shown)) };

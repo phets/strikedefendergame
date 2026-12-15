@@ -45,6 +45,15 @@ This game is WebGPU (HOUSE-RULES 0).
   stretched along the throw (gpuFx.ts stretches a card along its own x, then turns it), the rest clustered round the
   foot; up to a quarter of a blast's left out, so the count varies. The chunks, and so their landing puffs, follow the
   same spokes. Same particle count as before.
+  **Its flicker and its life** (the owner, 2026-12-15, mission 1: the puffs flicker, and last so long they read as
+  sprites growing and drifting): the shape's number reaches the fragment through a perspective-correct varying, which
+  is not exact; shape 4 came through as 3.9999998 on some frames and not others, read as row 0, column 3.99, past the
+  atlas's edge, so a whole clump blinked out and back (TRAA, the soft fade and the shake ruled out one by one).
+  `dirtTexel` now rounds it (`dirtCell`, pinned in `tests/blasts.test.ts`); **an integer through a varying is rounded
+  before it picks anything.** Lives (`DIRT_LIFE`): the skirt 1.2–2.2 s (was 3.5–7.5), fading from 30 % of it, swelling
+  in its first half second, no rise, a quarter of the wind's drift; the landing puffs 0.9–1.6 s (was 1.8–3.4).
+  `node tools/fxBench.mjs seq <name> <out> [from] [n]` shoots n consecutive 60 fps frames with the game's frame loop held
+  between them (so TRAA sees play's frames); `FX_QUERY` adds to the page's query (`notraa`).
 - **The anti-aircraft's puffs** (the owner, 2026-12-14, "Yes, vary them"): the dust spurts along a gun's reach and its
   flak (`aaReach.ts`) are loose puffs marked `isShaped`, drawn by `smoke.ts` as one of the puff atlas's eight soft
   shapes (`smokeAtlas.ts`, drawn by code at load, noise helpers shared with the dirt's in `atlasNoise.ts`), its shape,

@@ -5,6 +5,9 @@
  *   node tools/fxBench.mjs bake <out folder>                    the flipbook sheets (look/fxbake.html) as PNGs (assets/fx)
  *   node tools/fxBench.mjs sheet <name> <out folder> [ref.png]  frames at FX_FRAMES s, a contact sheet, a side-by-side
  *   node tools/fxBench.mjs perf <name> <out folder> [n] [every] [seconds] [rung]   frame times with n effects at once
+ *   node tools/fxBench.mjs seq <name> <out folder> [from] [n]  n consecutive frames (a 60th of a second each, one drawn
+ *                                                                 frame each, the game's frame loop held between them,
+ *                                                                 so TRAA sees play's frames) from `from` s, a contact sheet
  *   node tools/fxBench.mjs compare <out.png> <refs folder> <label>=<sheet folder> ...   the references over rows of
  *                                                                 sheet frames (each folder's <name>-<age>s.png crops;
  *                                                                 no references row when the folder holds none)
@@ -13,7 +16,7 @@
  * and FX_OFF (x,y m from the camera's spot) set the camera and the spot; FX_KIND the strike (bench.ts STRIKES: heavy,
  * bomb, light, gun); FX_RUNG the picture's rung for a sheet (0, the full look, by default); FX_MISSION the
  * mission played on (geisa-hold by default); FX_EL the camera's tilt, rad (1.5: from straight above); FX_GPUTIME set:
- * the GPU's timestamps on (`?gputime`). A picture written to a .jpg is a JPEG (the strips committed under docs/shots).
+ * the GPU's timestamps on (`?gputime`); FX_QUERY more of the page's query (`notraa`, say). A picture written to a .jpg is a JPEG (the strips committed under docs/shots).
  *
  * @module
  */
@@ -41,9 +44,16 @@ let failed = false;
 /** A page of the game with the bench `name` on, ready, its camera on the spot. */
 async function benchPage(name, rung = 0) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
+  // (seq: the page's frame callbacks held while `__gate` is set, run one frame a `__step()`.)
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window), held = [];
+    window.__gate = false;
+    window.requestAnimationFrame = cb => (window.__gate ? (held.push(cb), -1) : raf(cb));
+    window.__step = () => { const run = held.splice(0); const t = performance.now(); for (const cb of run) cb(t); return run.length; };
+  });
   page.on('pageerror', e => { failed = true; console.error(`fxBench: page error: ${e}`); });
   page.on('console', m => { if (m.type() === 'error') console.error(`fxBench: ${m.text()}`); });
-  await page.goto(`${base}/look/game.html?mission=${process.env.FX_MISSION ?? 'geisa-hold'}&fxbench=${name}&fxkind=${process.env.FX_KIND ?? 'heavy'}&rung=${rung}${process.env.FX_GPUTIME ? '&gputime' : ''}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${base}/look/game.html?mission=${process.env.FX_MISSION ?? 'geisa-hold'}&fxbench=${name}&fxkind=${process.env.FX_KIND ?? 'heavy'}&rung=${rung}${process.env.FX_GPUTIME ? '&gputime' : ''}${process.env.FX_QUERY ? `&${process.env.FX_QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 20 && !!window.__fx, null, { timeout: 180000 });
   const spot = process.env.FX_SPOT;
   if (spot) { const [x, y] = spot.split(',').map(Number); await page.evaluate(([x, y]) => window.__fx.spot(x, y), [x, y]); }
@@ -109,6 +119,33 @@ try {
     }
     console.log(`fxBench: ${join(out, `${name}-contact.png`)}`);
     await page.close();
+  } else if (cmd === 'seq') {
+    const name = a1, out = a2, from = Number(a3 ?? 1), n = Number(a4 ?? 30); mkdirSync(out, { recursive: true });
+    const page = await benchPage(name, Number(process.env.FX_RUNG ?? 0));
+    const centre = await page.evaluate(() => { const s = window.__fx.state(); return window.__strike.screenOf(s.spot.x, s.spot.y); });
+    const cx = Math.round(Math.min(W - CROP.w / 2, Math.max(CROP.w / 2, centre?.x ?? W / 2))), cy = Math.round(Math.min(H - CROP.h / 2, Math.max(CROP.h / 2, (centre?.y ?? H / 2) - 90)));
+    const clip = { x: cx - CROP.w / 2, y: cy - CROP.h / 2, width: CROP.w, height: CROP.h };
+    await page.evaluate(() => window.__fx.at(0)); await frames(page, 4);
+    await page.evaluate(a => window.__fx.at(a), from);
+    await page.waitForFunction(a => window.__fx.state().age >= a - 1e-6, from, { timeout: 60000 });
+    // (Held: from here every drawn frame is a 60th of a second of play, and nothing is drawn between the shots.)
+    await page.evaluate(() => { window.__gate = true; });
+    await page.waitForTimeout(200);
+    await page.evaluate(t => window.__fx.at(t), from + n / 60 + 1);
+    const cells = [];
+    for (let k = 0; k < n; k++) {
+      const f0 = await page.evaluate(() => window.__strike.frames());
+      await page.evaluate(() => window.__step());
+      await page.waitForFunction(f => window.__strike.frames() > f, f0, { timeout: 30000, polling: 5 });
+      await page.waitForTimeout(60);
+      const age = await page.evaluate(() => window.__fx.state().age);
+      const file = join(out, `${name}-f${String(k).padStart(2, '0')}.png`);
+      await page.screenshot({ path: file, clip });
+      cells.push({ file, label: `${k}: ${age.toFixed(3)} s` });
+    }
+    await compose(cells, 6, CROP.w * 0.5, CROP.h * 0.5, join(out, `${name}-seq.png`), `Treatment ${name}: ${n} consecutive frames at 60 fps from ${from} s`);
+    console.log(`fxBench: ${join(out, `${name}-seq.png`)}`);
+    await page.close();
   } else if (cmd === 'perf') {
     const name = a1, out = a2, n = Number(a3 ?? 20), every = Number(a4 ?? 4), seconds = Number(a5 ?? 20), rung = Number(a6 ?? 0);
     mkdirSync(out, { recursive: true });
@@ -152,6 +189,6 @@ try {
     await page.setContent(html, { waitUntil: 'load' });
     await page.screenshot({ path: out, fullPage: true, ...(out.endsWith('.jpg') ? { type: 'jpeg', quality: 85 } : {}) });
     console.log(`fxBench: ${out}`);
-  } else throw new Error('fxBench: bake | sheet | perf | compare');
+  } else throw new Error('fxBench: bake | sheet | seq | perf | compare');
 } finally { await browser.close(); await server.close(); }
 if (failed) process.exit(1);

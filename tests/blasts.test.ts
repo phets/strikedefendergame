@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { BLAST_S, createBlasts, fireLight, type BlastSheets } from '../src/render/units/explosions/blasts';
-import { COLUMN } from '../src/render/units/explosions/blastLayers';
-import { DIRT, dirtAtlasPixels } from '../src/render/units/explosions/dirtAtlas';
+import { COLUMN, DIRT_LIFE } from '../src/render/units/explosions/blastLayers';
+import { DIRT, dirtAtlasPixels, dirtCell } from '../src/render/units/explosions/dirtAtlas';
 import { glowOf, MAX_FX, createParticleLayer, type ParticleSpec } from '../src/render/units/explosions/gpuFx';
 import { vec3, vec4, float } from 'three/tsl';
 
@@ -91,5 +91,21 @@ describe('the blasts (the video game\'s explosion VFX)', () => {
       const differ = covers[a]!.filter((x, k) => Math.abs(x - covers[b]![k]!) > 64).length / covers[a]!.length;
       expect(differ).toBeGreaterThan(0.04);
     }
+  });
+
+  it('reads each dirt shape from its own cell, even a hair off its whole number (as a varying brings it)', () => {
+    for (let v = 0; v < DIRT.n; v++) {
+      const own = { column: v % DIRT.cols, row: Math.floor(v / DIRT.cols) };
+      for (const e of [0, 2.4e-7, -2.4e-7, 1e-4, -1e-4]) expect(dirtCell(v + e)).toEqual(own);
+    }
+  });
+
+  it('keeps the dirt a quick burst that settles: gone within about two seconds of its birth or landing', () => {
+    expect(DIRT_LIFE.skirt[1]).toBeLessThanOrEqual(2.5);
+    expect(DIRT_LIFE.landing[1]).toBeLessThanOrEqual(2);
+    expect(DIRT_LIFE.skirt[0]).toBeLessThan(DIRT_LIFE.skirt[1]);
+    expect(DIRT_LIFE.landing[0]).toBeLessThan(DIRT_LIFE.landing[1]);
+    // (The skirt fed for its longest life after its latest birth, 0.3 s: none cut off while still showing.)
+    expect(DIRT_LIFE.skirtFeedS).toBeGreaterThanOrEqual(DIRT_LIFE.skirt[1] + 0.3);
   });
 });

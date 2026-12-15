@@ -97,9 +97,20 @@ export function dirtAtlas(): THREE.DataTexture {
   return t;
 }
 
+/** The atlas cell of shape `variant` (a whole number, as it comes through a varying: perhaps a hair off it), as
+ * dirtTexel picks it: the nearest whole number's. */
+export function dirtCell(variant: number): { column: number; row: number } {
+  const k = Math.floor(variant + 0.5);
+  return { column: k % DIRT.cols, row: Math.floor(k / DIRT.cols) };
+}
+
 /** Shape `variant` (0 … DIRT.n − 1) of the atlas `tex` at the quad's point `q` (−1 … 1, y up). */
 export const dirtTexel = (tex: THREE.Texture, q: N<'vec2'>, variant: N): N<'vec4'> => {
-  const column = variant.mod(DIRT.cols), row = variant.div(DIRT.cols).floor();
+  // (Rounded to the nearest whole number first, as dirtCell: the shape's number comes through a perspective-correct
+  // varying, which is not exact: 4 came through as 3.9999998 on some frames and not others, read as row 0 and column
+  // 3.9999998, past the atlas's right edge, so the puff drew the clamped edge's streaks instead of its clump: a whole
+  // clump blinking out and back from frame to frame, the owner's flicker of 2026-12-15.)
+  const k = variant.add(0.5).floor(), column = k.mod(DIRT.cols), row = k.div(DIRT.cols).floor();
   const uv = vec2(column.add(q.x.mul(0.5).add(0.5)).div(DIRT.cols), row.add(float(0.5).sub(q.y.mul(0.5))).div(DIRT.rows));
   return texture(tex, uv) as unknown as N<'vec4'>;
 };
