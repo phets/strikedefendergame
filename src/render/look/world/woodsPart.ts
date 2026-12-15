@@ -18,6 +18,7 @@ import { cascadeShadows } from '../daylight';
 import { bytesOf, jsonOf } from './patchData';
 import { AREA_SPECIALS } from '../../areaSpecials';
 import { borderClearing, loadBorderCourse } from '../../props/borderCourse';
+import type { WaterLine } from '../../ground/farRivers';
 import type { WorldPart } from './worldPart';
 
 /** The tree files (packed by tools/bake/pack.ts: a species' shapes as its file's scenes), in trees.bin's variant order
@@ -35,7 +36,9 @@ export const woodsPart: WorldPart = {
       // (The roads' cut corridors through the woods: no tree within a road's half width and 4 m of it, roadClear.ts;
       // a table's border cleared as one more, borderCourse.ts, for the patch's baked trees too.)
       const border = AREA_SPECIALS[at.patch]?.border, course = border ? await loadBorderCourse(border) : null;
-      const lanes = [...(await jsonOf<{ roads: { pts: [number, number][]; width?: number }[] }>(urls.network)).roads, ...(course ? [borderClearing(course)] : [])];
+      // (And the rivers the far ground draws on past the patch, farRivers.ts: no area tree in their water.)
+      const rivers = p.rivers?.list.length ? (await jsonOf<{ lines: WaterLine[] }>(urls.water)).lines.filter(l => l.kind === 'river').map(l => ({ pts: l.pts as [number, number][], width: l.width === 20 ? 10 : l.width })) : [];
+      const lanes = [...(await jsonOf<{ roads: { pts: [number, number][]; width?: number }[] }>(urls.network)).roads, ...rivers, ...(course ? [borderClearing(course)] : [])];
       const cleared = course ? roadClearance([borderClearing(course)], 4) : undefined;
       const t = await paced(areaTreesInPieces(grid, play, new Float32Array((await bytesOf(urls.trees)).buffer), p.box, 1.5, await paced(roadClearanceInPieces(lanes, 4), s.step), cleared), s.step);
       // (The woods lit by the slopes they stand on, the area's grid: slopeShade.ts.)

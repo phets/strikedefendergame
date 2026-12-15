@@ -10,7 +10,7 @@ import { placeFile, type Place } from '../../core/patchFiles';
 /** The URLs of a place's files. */
 export interface PatchUrls {
   patchJson: string; heights: string; weights: string; fields: string; edges: string; edges2: string; trees: string; plots: string; hedges: string;
-  groundJson: string; groundBin: string; network: string; buildingsBin: string; buildingsJson: string;
+  groundJson: string; groundBin: string; network: string; water: string; buildingsBin: string; buildingsJson: string;
 }
 
 /** The URLs of place `at`'s files. */
@@ -18,7 +18,7 @@ export function patchUrls(at: Place): PatchUrls {
   const file = (name: string) => placeFile(at, name);
   return {
     patchJson: file('patch.json'), heights: file('heights.bin'), weights: file('weights.bin'), fields: file('fields.bin'), edges: file('edges.bin'), edges2: file('edges2.bin'), trees: file('trees.bin'), plots: file('plots.bin'), hedges: file('hedges.bin'),
-    groundJson: file('ground.json'), groundBin: file('ground.bin'), network: file('network.json'), buildingsBin: file('buildings.bin'), buildingsJson: file('buildings.json'),
+    groundJson: file('ground.json'), groundBin: file('ground.bin'), network: file('network.json'), water: file('water.json'), buildingsBin: file('buildings.bin'), buildingsJson: file('buildings.json'),
   };
 }
 

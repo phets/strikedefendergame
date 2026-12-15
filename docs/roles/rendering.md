@@ -192,6 +192,25 @@ This game is WebGPU (HOUSE-RULES 0).
     against 210; a second pair had another browser on the card (both over 16.6 ms at p95), void. Not measured on a
     970-class card: the river and bridges add some 4 to 9 draws, about 10,000 triangles and a second shading of the
     river's own pixels, estimated well under 0.5 ms there.
+  - **The Ulster south of Geisa** (`look/ulster-south`; the owner, 2026-12-15, a battle-view shot drawn on: the river
+    "stops short" in the south and the south bridge is missing). Two causes, neither in the data (water.json's Ulster
+    line and network.json's r5594, `bridge`, already run through; the bake's course and bridge stood there):
+    - **The far ground hid the water** inside the patch's outer 260 m (`farGround.ts`): its 30 m triangles, laid on the
+      patch's surface a hair over it, span the 10 m carved channel at the banks' height, so from about 230 m in from
+      the south edge the water and the bridge's river were under the far paint. Now a far node on the patch within
+      `RIVER_CUT` (45 m) of a course's water is left out, faded in by `RIVER_KEEP` (75 m): `farKeepAt`, the `aKeep`
+      attribute on the opacity. The patch's own ground, its carved water and the bridge show there.
+    - **The river ended at the patch's edge** (the box stops 64 m past the south bridge, on purpose: the village to the
+      south-west stays whole off the table). Now the area's river lines go on past the box on the far ground
+      (`farRivers.ts`, built by `farPart.ts` where the patch has courses): every 4 m, from 4 m inside the edge to the
+      far ground's reach, a ribbon of the river's own water (`riverWater.ts riverMaterial`), flat across, offset toward
+      the eye as the far roads are. Its level (`setFarLevels`): the lowest of the far ground's drawn triangles
+      (`farSurface`) under its middle and banks, never rising downstream unless that puts it more than 1.5 m under the
+      ground, eased over 90 m onto the patch's own water at the edge. Laid on the 30 m triangles as they are, it climbed
+      2 m in 10 m and read as a blue wall. The far ground's nodes within 45 m of it are sunk 0.4 m under it
+      (`floorOf`, `farGroundInPieces`' `floorAt`). The area's trees past the patch stay off it (`woodsPart.ts`: the
+      rivers as lanes, 4 m past the water). The rules already read the whole line and the bridge (`tests/southBridge.test.ts`
+      pins SOUTH BRIDGE's crossing there). Shots: the notes' `m1-review/` folder, `ulster-south-*`.
 
 - **The lens's chromatic aberration on the ink** (the owner, 2026-12-12: he missed the old neon lines' colour fringes).
   Each channel's ink shadow lands a little apart: red out from the lens's axis (the marks' square's middle,
