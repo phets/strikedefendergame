@@ -118,6 +118,10 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **The opening camera's reach** (the owner, 2026-12-15, mission 1: BORDER opened at 3.3 km, past the wheel's 2 km, and
+  the first zoom jumped in). The battle camera's distances are one constant, `BATTLE_REACH` (`src/ui/camera.ts`), read by
+  the look's limits (`src/lookMain.ts`) and by `src/game/opening.ts`, which holds every opening (the table's dive target
+  too) inside it; a mission's `look.camera.dist` past 2 km is a test failure (`tests/opening.test.ts`), not a silent clamp.
 - **The projector's light** (`render/projector-light`; the owner, 2026-12-14: "the battle view with the terrain lit
   just by the projector's light", "At the mission selection screen the whole map fits in the projector's beam. It
   should continue to do so in the battle view", "Yes, build switch"). OPTIONS' LIGHTING, SUN (the default) or

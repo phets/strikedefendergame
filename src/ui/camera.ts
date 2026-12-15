@@ -8,12 +8,17 @@
 import type { CameraState } from '../contract/snapshot';
 import { bindKeys, type KeyListener } from './keymap';
 
-/** How low and how high the view may tilt, rad, and how near and far it may be, m. */
-const EL_MIN = 0.2, EL_MAX = 1.45;
+/** How low and how high the view may tilt, rad. */
+export const EL_MIN = 0.2, EL_MAX = 1.45;
 
 /** The camera's limits for a mode (agreed with the engine track, 2026-11-25): how near and how far it may be, m, and,
  * when given, the box the point looked at is kept in (m, the area's frame), so a dressed patch's edge never reads. */
 export interface CameraLimits { distMin: number; distMax: number; box?: { x0: number; y0: number; x1: number; y1: number } }
+
+/** How near and how far the battle's camera may be over a dressed patch, m (the engine track's figures): the one
+ * source for the look's limits (src/lookMain.ts) and the opening camera (src/game/opening.ts), so the table's dive never
+ * lands where the wheel can't follow (the owner, 2026-12-15: BORDER opened at 3.3 km, the wheel's reach 2 km). */
+export const BATTLE_REACH = { distMin: 150, distMax: 2000 } as const;
 
 /** The stand-in's limits: the whole area. */
 export const AREA_LIMITS: CameraLimits = { distMin: 150, distMax: 40000 };
