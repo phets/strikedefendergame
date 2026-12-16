@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { HAND_TAIL_S } from '../src/ui/board/handPush';
-import { BEATS, CLOSING_S, OPENED, typedOrderOf, openingAt, SWITCH, switchAt, TITLE_AT, TRACE_S, wallSlideOf, type OpeningInput } from '../src/ui/table/openingTimeline';
+import { BEATS, CLOSING_S, OPENED, openingAt, SWITCH, switchAt, TITLE_AT, TRACE_S, wallSlideOf, type OpeningInput } from '../src/ui/table/openingTimeline';
 
 const at = (o: Partial<OpeningInput> & { t: number }) => openingAt({ share: 0, doneAt: null, skippedAt: null, ...o });
 
@@ -57,34 +57,23 @@ describe('the opening', () => {
   it('stands still on the title frame from TITLE_AT, the loading\'s time, nothing filled before it', () => {
     expect(at({ t: TITLE_AT - 0.01, share: 0.5 }).isTitle).toBe(false);
     expect(at({ t: TITLE_AT - 0.01, share: 0.5 }).fill).toBe(0);
-    const a = at({ t: TITLE_AT + 1, share: 0.3 }), b = at({ t: TITLE_AT + 9, share: 0.3 });
+    const a = at({ t: TITLE_AT + 1, share: 0.3 }), b = at({ t: TITLE_AT + TRACE_S - 0.01, share: 0.3 });
     expect(a.isTitle).toBe(true);
-    expect({ ...a, fill: 0, trace: 0 }).toEqual({ ...b, fill: 0, trace: 0 });
+    expect({ ...a, ticks: null }).toEqual({ ...b, ticks: null });
     expect(a.year).toBeCloseTo(1, 1);
   });
-  it('traces 1985\'s outline first, digit after digit, the fill never ahead of the tracing', () => {
-    expect(at({ t: TITLE_AT - 0.1 }).trace).toBe(0);
-    expect(at({ t: TITLE_AT + TRACE_S / 2, share: 0.9 }).trace).toBeCloseTo(0.5, 9);
-    expect(at({ t: TITLE_AT + TRACE_S / 2, share: 0.9 }).fill).toBeCloseTo(0.5, 9);
-    expect(at({ t: TITLE_AT + TRACE_S, share: 0 }).trace).toBeCloseTo(1, 9);
-  });
-  it('fills 1985 at the loading\'s true share, never more', () => {
-    expect(at({ t: TITLE_AT + 2, share: 0.3 }).fill).toBeCloseTo(0.3, 12);
-    expect(at({ t: TITLE_AT + 2, share: 0.7 }).fill).toBeCloseTo(0.7, 12);
-    expect(at({ t: TITLE_AT + 2, share: 0.7, doneAt: TITLE_AT + 2 }).fill).toBe(1);
-  });
-  it('types the title\'s line out one character after another: none at the start, the whole at the end', () => {
-    expect(typedOrderOf(0, 40)).toBeGreaterThan(0);
-    expect(typedOrderOf(19, 40)).toBeCloseTo(0.5, 12);
-    expect(typedOrderOf(39, 40)).toBe(1);
-    for (let k = 1; k < 40; k++) expect(typedOrderOf(k, 40)).toBeGreaterThan(typedOrderOf(k - 1, 40));
+  it('shows the title whole on its frame, nothing ticked, until its first beat is over', () => {
+    const s = at({ t: TITLE_AT + TRACE_S - 0.01, share: 0.9 });
+    expect(s.year).toBeCloseTo(1, 9);
+    expect(s.isSheet).toBe(false);
+    expect(s.fill).toBe(0);
   });
   it('never opens the case before the loading is done', () => {
     const s = at({ t: 90, share: 0.99 });
     expect([s.latches, s.lid, s.camera, s.done]).toEqual([0, 0, 0, false]);
   });
   it('once done: the slide off, the camera down from the wall, the latches, the lid, the camera\'s ease, about 3 s in all', () => {
-    const doneAt = 20, from = Math.max(doneAt, TITLE_AT + TRACE_S) + BEATS.fullHoldS, go = (dt: number) => at({ t: from + dt, share: 1, doneAt });
+    const doneAt = TITLE_AT + 1, from = Math.max(doneAt, TITLE_AT + TRACE_S) + BEATS.fullHoldS, go = (dt: number) => at({ t: from + dt, share: 1, doneAt });
     const down = BEATS.slideOffS + BEATS.wallS;
     expect(go(-0.01).year).toBeCloseTo(1, 1);
     expect(go(-0.01).wall).toBe(1);
@@ -99,17 +88,17 @@ describe('the opening', () => {
     expect(CLOSING_S).toBeGreaterThan(2.5);
     expect(CLOSING_S).toBeLessThan(3.5);
     expect(go(CLOSING_S - 0.05).done).toBe(false);
-    expect(go(CLOSING_S).done).toBe(true);
+    expect(go(CLOSING_S + 1e-9).done).toBe(true);
   });
   it('skips the first part on a click: the title frame at once', () => {
     const s = at({ t: 1 + TRACE_S, share: 0.2, skippedAt: 1 });
     expect(s.logo).toBe(0);
     expect([s.caseUp, s.caseRock]).toEqual([0, 0]);
     expect(s.isTitle).toBe(true);
-    expect(s.fill).toBeCloseTo(0.2, 12);
+    expect(s.year).toBeGreaterThan(0.9);
   });
   it('stands open at its end', () => {
-    expect(OPENED).toMatchObject({ lid: 1, latches: 1, camera: 1, logo: 0, year: 0, fill: 1, done: true, caseUp: 0, isTitle: false });
+    expect(OPENED).toMatchObject({ lid: 1, latches: 1, camera: 1, logo: 0, year: 0, done: true, caseUp: 0, isTitle: false });
   });
 });
 

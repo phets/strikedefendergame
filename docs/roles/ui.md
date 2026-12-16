@@ -37,6 +37,28 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-16): the loading sheet (the owner's "H, ticked down sheet")
+
+The title slide no longer types its line out with the load: it shows whole. After its first beat (`TRACE_S`, 1.6 s) the
+hand pulls it off and pushes on the loading sheet (`src/ui/table/loadingSheet.ts`, pure): BRIEFING PACKAGE, COPY 1 OF
+3, six staff cells, each ticked in felt once the load's share passes its band (`BAND_ENDS` 0.14 … 1), the pen's
+shadow on the glass (`src/ui/board/penShadow.ts`, TSL in the opening's board only) waiting over the next open cell and
+gone after the last. A load done within the title's first beat skips the sheet (`hasSheet`).
+
+- **Where things are:** the layout and the ticks' strokes (mm on the A4, from the mock-up's tbl.py), the pen's and
+  ink's motion on the opening's clock (`sheetMotionAt`, written into one record a frame) in `loadingSheet.ts`; the
+  timeline in `openingTimeline.ts` (`sheet*`, `ticks`, `isSheet`); the band crossings timed in `tableOpening.ts`
+  (`crossedAt`). The ticks are the board's old 1985 ink layer (`whiteboard.ts year`): painted once with the room
+  (`wallSlides.ts tickCodes`), each pixel coded by its order along its tick, shown by `fill` (`orderOfInk`). Two new
+  slide items: a printed `rule` (thin grey, no felt) and a free felt `stroke`.
+- **The share is honest now** (`startup.ts loadShareOf`, LOAD_WEIGHTS world 0.4, lay-in 0.45, briefings 0.15): the
+  world's `startShare`, the lay-in's shaders built (`worldLayer.ts layShare`: a batch counts once its pipelines are in,
+  out of order; counted as sent, the share was whole ~4.6 s early on the 5080) and the briefings' preload
+  (`tableBrief.ts preloadShare`). 1 only once all are done; the time-based START_LAID guess is gone.
+- **Traps:** the shadow is laid `gain` 5 times deeper than the mock-up's figures (the board's tone map flattens it).
+  The ~3 s between the world's build and the table world being asked for (show) has no measure: the pen waits there.
+  `tools/loadingSheetShots.mjs` shoots it from a cold look build and writes the load's timing (`load.json`).
+
 ## Current state (2026-12-16): the briefings painted with the table's load
 
 The owner (2026-12-15): the first briefing of a session came up after a 3-4 s pause. **Cause:** the briefing's map is

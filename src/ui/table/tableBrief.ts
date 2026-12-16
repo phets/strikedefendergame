@@ -45,6 +45,10 @@ export const briefedOf = (chapter: { readonly missions: readonly string[] }): st
  * keeps moving; the world's build and lay-in take their own slices in between). */
 const PRELOAD_SLICE_MS = 50;
 
+/** A briefing's usual paint, ms of work (its map's felt and its words: Geisa's four took some 3.5 s together on the
+ * RTX 5080, 2026-12-16): the preload's share while one is under way. */
+const BRIEF_USUAL_MS = 900;
+
 /**
  * THE FALLBACK (the coordinator, 2026-12-13): a mission with no briefing keeps the old way in, a second press on its
  * hatched area starts it. Only Geisa's four have briefings for now (the owner: "concentrate on polishing geisa"); DAM
@@ -62,6 +66,8 @@ export function createTableBrief(p: TableParts) {
   /** The mission whose briefing is up (or coming), its keys' choice, a START waiting for the screen to roll up, and
    * whether the open missions' briefings were pushed to be painted ahead (once each time the case is opened). */
   let shown: string | null = null, focus = 'start', starting: string | null = null, warmed = false;
+  /** The preload's progress: the slides painted of how many, and the work done on the one under way, ms (null: not begun). */
+  let preloaded: { done: number; of: number; inMs: number } | null = null;
   /** The briefing's slide of mission `id` now (its tile's stars and record), its map's source registered. */
   const slideOf = (id: string) => {
     const m = st.missions[id], tile = modelAt(st).missions.find(t => t.id === id);
@@ -129,17 +135,29 @@ export function createTableBrief(p: TableParts) {
     async preload() {
       const chapter = st.chapters[st.at];
       const slides = chapter ? briefedOf(chapter).flatMap(id => { const s = slideOf(id); return s ? [s] : []; }) : [];
-      const steps = warmSteps(slides);
-      for (let k = 0; k < steps.length;) {
-        const from = performance.now();
-        while (k < steps.length && performance.now() - from < PRELOAD_SLICE_MS) if (steps[k]!() !== true) k++;
-        await new Promise(r => setTimeout(r, 0));
+      preloaded = { done: 0, of: slides.length, inMs: 0 };
+      for (const slide of slides) {
+        const steps = warmSteps([slide]);
+        for (let k = 0; k < steps.length;) {
+          const from = performance.now();
+          while (k < steps.length && performance.now() - from < PRELOAD_SLICE_MS) if (steps[k]!() !== true) k++;
+          preloaded.inMs += performance.now() - from;
+          await new Promise(r => setTimeout(r, 0));
+        }
+        preloaded.done++; preloaded.inMs = 0;
       }
+    },
+    /** How far the briefings' preload has got, 0 to 1: the slides painted, and the one under way by its work's usual
+     * time (BRIEF_USUAL_MS, held short of its whole); 1 once all are in (none to paint: 1). */
+    preloadShare(): number {
+      if (!preloaded) return 0;
+      if (preloaded.done >= preloaded.of) return 1;
+      return (preloaded.done + Math.min(0.9, preloaded.inMs / BRIEF_USUAL_MS)) / preloaded.of;
     },
     /** The briefing let go (the dive); its maps kept for the way back. */
     reset() { shown = null; starting = null; warmed = false; },
     /** Every map kept freed (another chapter's map put in the case). */
-    free() { freeBriefMaps(); },
+    free() { freeBriefMaps(); preloaded = null; },
   };
 }
 

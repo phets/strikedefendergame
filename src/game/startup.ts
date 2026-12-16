@@ -33,7 +33,7 @@ export function isStarting(): boolean {
   return phase === 'starting';
 }
 
-/** How far the start has got, 0 to 1 (the loading screen's fill): what `setStartProgress` was given, 1 once ready. */
+/** How far the start has got, 0 to 1 (the loading sheet's ticks, src/ui/table/loadingSheet.ts): what `setStartProgress` was given, 1 once ready. */
 let progressOf: () => number = () => 0;
 
 /** How far the start has got, 0 to 1, by the usual time of its parts (the screen's tables, the world's build and its
@@ -55,6 +55,21 @@ export function startShare(w: number): number {
   return 1;
 }
 
+/** The parts of the battle's load behind the opening (the owner, 2026-12-15: the loading sheet's ticks honest, the last
+ * only when the case is about to open), each weighted by its usual share of the load's time (a cold start on the RTX
+ * 5080, 2026-12-16: the world's build and warm-up some 9 s, its lay-in on the table, its shaders warmed, some 10 s, the
+ * briefings' maps some 3.5 s of work, between the world's slices): the world (`startShare` of its progress), its
+ * lay-in, the briefings painted. */
+export const LOAD_WEIGHTS = { world: 0.4, lay: 0.45, briefs: 0.15 } as const;
+
+/** The battle's load's share done (0 to 1) from each part's own (0 to 1 each, LOAD_WEIGHTS): 1 only once every part is
+ * whole (a sum just short of 1 is held under it). */
+export function loadShareOf(done: { world: number; lay: number; briefs: number }): number {
+  const c = (v: number) => Math.min(1, Math.max(0, v)), W = LOAD_WEIGHTS;
+  if (c(done.world) >= 1 && c(done.lay) >= 1 && c(done.briefs) >= 1) return 1;
+  return Math.min(0.999, W.world * c(done.world) + W.lay * c(done.lay) + W.briefs * c(done.briefs));
+}
+
 /** Everything the start warms is done: the game is ready (once a page). */
 export function gameReady(): void {
   if (phase === 'ready') return;
@@ -70,7 +85,7 @@ export function whenGameReady(): Promise<void> {
 /** The opening's own load behind the olive screen (the olive screen's bar: steps done over steps known, each weighted
  * by its usual time): the kit's faces and pictograms, the room with the projector and the case, its shaders warmed,
  * the chapter's case (its map, mission slide and foam tray) built and warmed. The battle's own load, on the opening's
- * still title frame, is `startProgress` (the 1985 fill). */
+ * still title frame, is `startProgress` (the loading sheet's ticks). */
 export const OPENING_STEPS = { kit: 2, room: 4, warm: 6, table: 14 } as const;
 
 /** A step of the opening's own load. */

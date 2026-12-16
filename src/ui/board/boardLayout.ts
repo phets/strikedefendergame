@@ -118,8 +118,12 @@ interface Word { kind: 'word'; id: string; text: string; u: number; v: number; h
 /** A scale: its ruled line from `u0` to `u1` at `v`, its range and step, the value it stands at, the figure typed
  * beside it, its graduations (the values marked on the line). */
 interface Scale { kind: 'scale'; id: string; u0: number; u1: number; v: number; min: number; max: number; step: number; value: number; figure: string; marks: readonly number[] }
-/** A ruled line, from (u0, v0) to (u1, v1). */
-interface Rule { kind: 'rule'; u0: number; v0: number; u1: number; v1: number; ink: Ink }
+/** A ruled line, from (u0, v0) to (u1, v1); `printed`: a form's thin printed rule (the loading sheet's table), not
+ * the felt tip's. */
+interface Rule { kind: 'rule'; u0: number; v0: number; u1: number; v1: number; ink: Ink; printed?: boolean }
+/** A free felt-tip stroke through `pts` (u, v), `key` naming it among the painted marks (the loading sheet's ticks,
+ * each drawn its own way). */
+interface Stroke { kind: 'stroke'; key: string; pts: readonly (readonly [number, number])[]; ink: Ink }
 /** A star drawn at (u, v), `size` across, its inside filled once earned. */
 interface Star { kind: 'star'; u: number; v: number; size: number; isFilled: boolean; ink: Ink }
 /** A tick (met) or a cross (failed), drawn at (u, v), `size` across. */
@@ -133,7 +137,7 @@ interface MapPicture { kind: 'map'; key: string; u0: number; v0: number; u1: num
  * picture, by its file's name (`key`, assets/ui/upgrades; upgradeArt.ts loads it). */
 interface Drawing { kind: 'drawing'; key: string; u0: number; v0: number; u1: number; v1: number }
 /** Anything on a slide. */
-export type Item = Text | Word | Scale | Rule | Star | Check | Fez | MapPicture | Drawing;
+export type Item = Text | Word | Scale | Rule | Stroke | Star | Check | Fez | MapPicture | Drawing;
 
 /** A box on the slide: its left, top, right and bottom (u, v); a word's also where its chosen line lies (v). */
 export interface Box { u0: number; v0: number; u1: number; v1: number; under?: number }
@@ -478,13 +482,13 @@ export function logoSlide(): Slide {
   return { items: [{ kind: 'fez', u: uOfMm(mid), v: vOfMm(foot), size: mmV(h), ink: 'black' }, writing('FEZ', 'lettered', mid, foot + 4 + cap, { align: 'center' }), writing('GAMES', 'lettered', mid, foot + 4 + cap + 14, { align: 'center' })], controls: [] };
 }
 
-/** The line typed out under the opening's title as the loading goes. */
+/** The line typed under the opening's title. */
 const TITLE_LINE = 'OBSERVATION POST ALPHA - RASDORF - GEISA';
 
 /** The opening's title sheet (the owner's pick of 2026-12-13, "A, briefing head": the art director's
  * intro-redraw/pa-a-briefing-head.png): a typed head line, the game's title and 1985 lettered on two lines in the middle,
- * and under them a typed line (`line`: painted by the opening, src/ui/table/wallSlides.ts, typed out character by
- * character as the loading goes: his "Yes, typed out"). */
+ * and under them a typed line (`line`; whole: the owner's typing-out as the loading's measure was replaced by the
+ * loading sheet, 2026-12-15, src/ui/table/loadingSheet.ts). */
 export function titleSlide(title: string): { slide: Slide; line: Text } {
   const mid = A4.wMm / 2;
   return {

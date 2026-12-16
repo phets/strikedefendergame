@@ -23,6 +23,10 @@ import type { TableScene } from './tableScene';
 /** The world's build's share of the wait for a dive, where the table lays the world in after (the rest the lay-in's;
  * the build is most of it: 212 s of 224 at the laptop's rung). */
 const BUILD_SHARE = 0.9;
+
+/** The lay-in's share counted for its batches sent (the rest for their shaders built: worldLayer's warm). */
+const LAY_SENT = 0.2;
+
 /** How long the world laid in takes to fade over the table's bake, s (0.4 s or more, never a switch). */
 const WORLD_FADE_S = 0.5;
 /** The shortest time between two choices of the world's woods while the table's camera moves, s. */
@@ -117,9 +121,16 @@ export function createWorldLayer(deps: WorldDeps) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
     target.texture.name = 'worldWarm';
     const draw = warmDraw(world, target);
+    // (The lay-in's share: the meshes whose shaders are built, each batch counted once its pipelines are in (the GPU's
+    // compiler: on the RTX 5080 they came in some 4.6 s after the last batch was sent, 2026-12-16), a little for the
+    // batches sent. Counted as sent alone, the loading sheet's last tick waited seconds on a share already whole.)
+    let sent = 0, built = 0, lastWait: Promise<unknown> | undefined;
+    const shareNow = () => { layShare = LAY_SENT * sent + (1 - LAY_SENT) * built; };
+    const tracked = async () => { const s = await draw(); lastWait = s.wait; return s; };
     try {
       layShare = 0;
-      await warmInSlices(world.scene, draw, signal, f => { layShare = f; }, { overDraw: true });
+      // (Each batch's share added once its own pipelines are in: they come in out of order.)
+      await warmInSlices(world.scene, tracked, signal, f => { const batch = f - sent; sent = f; shareNow(); void lastWait?.then(() => { built += batch; shareNow(); }); }, { overDraw: true });
       // (The table's own frame once more, as it will be drawn: every object as it stands, culled by the camera.)
       // (The static sun's map drawn whole once, by the first: it keeps from then.)
       for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await (await draw(k === 0)).wait; }
@@ -281,6 +292,8 @@ export function createWorldLayer(deps: WorldDeps) {
       if (!worldsOnTable || worldless) return isBuilt ? 1 : controls.progress(picked);
       return isBuilt ? BUILD_SHARE + (1 - BUILD_SHARE) * layShare : BUILD_SHARE * controls.progress(picked);
     },
+    /** How far the picked world's lay-in has got, 0 to 1: its shaders warmed behind the table (1 once laid in). */
+    layShare: () => (isLaidIn() ? 1 : layShare),
     /** Whether a world is laid into the table now. */
     isShown: () => !!model,
     /** For the checks: a world laid in, none to lay (the place has none), one awaited, or worlds off on this page. */
