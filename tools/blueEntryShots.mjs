@@ -5,9 +5,10 @@
  * player's speed. Each shot moves the camera over its point at its game time (the battle runs on: a paused table is
  * drawn grey):
  *
- * - `wide-<t>`: Rasdorf and the road east of it to our line (the same frame at 2 s and 22 s);
+ * - `wide-<t>`: Rasdorf and the road east of it to our line (the same frame at 1 s, 22 s and 60 s);
  * - `field-22`: close over the place in the fields where the platoons used to appear;
- * - `column`: close over the lead of the first platoon sent during play, on its way from Rasdorf to the line.
+ * - `column`: close over the lead of the second platoon (the first to leave Rasdorf, at the start) at 30 s, on its
+ *   way out of the town to the line.
  *
  * Every frame stays west of x -1000, well clear of the enemy's reserve park across the border. Each shot's game time
  * and our tanks on the road are in report.json.
@@ -54,11 +55,10 @@ try {
     console.log(`blueEntryShots: ${JSON.stringify(row)}`);
   };
   const WIDE = { x: -2050, y: -3980, dist: 1700, el: 0.75 };
-  await shot('wide-02', 2, WIDE);
+  await shot('wide-01', 1, WIDE);
   await shot('field-21', 21, { x: -1642, y: -3948, dist: 600, el: 0.75 });
   await shot('wide-22', 22, WIDE);
-  // (The first platoon sent during play, p3 or later, once its lead is out of Rasdorf's houses.)
-  await shot('column', 55, { pick: t => /^p[3-9]-0$/.test(t.id), dist: 500, el: 0.65 });
+  await shot('column', 30, { pick: t => t.id === 'p1-0', dist: 500, el: 0.65 });
   await shot('wide-60', 60, WIDE);
 } catch (e) {
   report.errors.push(String(e));

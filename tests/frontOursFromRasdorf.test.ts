@@ -1,9 +1,10 @@
 /**
  * The video game's tests: in BORDER (geisa-hold) and NORTH-WEST (geisa-nw) our platoons come out of Rasdorf (the
  * owner, 2026-12-15: our reinforcements appeared in the open fields between Rasdorf and the line, "they should come
- * from Rasdorf"). Their road starts inside Rasdorf's built-up area on the table, each platoon sent during the battle
- * first stands there and drives the whole road (src/rules/frontArrive.ts sendPlatoon, PlatoonPlan `whole`), and each
- * still stands `ahead` m along at its time in the schedule, so it reaches the line when it did before.
+ * from Rasdorf"). Their road starts inside Rasdorf's built-up area on the table and each platoon drives the whole road
+ * (src/rules/frontArrive.ts aheadOf, PlatoonPlan `whole`), `ahead` m along at its time in the schedule. The opening
+ * (the owner, 2026-12-16): only the battle's first platoon is already on the road at the start; every other one first
+ * stands in Rasdorf, those whose time fell before the start leaving it at once, one right behind the other.
  *
  * @module
  */
@@ -44,7 +45,7 @@ describe('our platoons come out of Rasdorf', () => {
     expect(isInRasdorf(p.x, p.y)).toBe(true);
   });
 
-  it.each(['geisa-hold', 'geisa-nw'])('%s: every platoon sent during the battle first stands in Rasdorf', id => {
+  it.each(['geisa-hold', 'geisa-nw'])('%s: only the first platoon starts on the road; every other first stands in Rasdorf', id => {
     const { battle: s, balance: b } = startMission(graph, B, MISSIONS[id]!, undefined, [], area);
     const seen = new Set<string>();
     let sent = 0;
@@ -53,7 +54,7 @@ describe('our platoons come out of Rasdorf', () => {
       for (const t of s.front!.ours) {
         if (t.id[0] !== 'p' || t.along === undefined || t.along < 0 || seen.has(t.id)) continue;
         seen.add(t.id);
-        if (s.time < 1) continue;
+        if (t.id.startsWith('p0-')) { expect(s.time, `${t.id} on the road at the start`).toBeLessThan(0.1); continue; }
         sent++;
         expect(isInRasdorf(t.x, t.y), `${t.id} at (${t.x.toFixed(0)}, ${t.y.toFixed(0)}), ${s.time.toFixed(1)} s`).toBe(true);
       }
@@ -61,13 +62,15 @@ describe('our platoons come out of Rasdorf', () => {
     expect(sent).toBeGreaterThan(8);
   });
 
-  it('a platoon driving the whole road stands `ahead` m along at its time, never behind the road\'s start', () => {
+  it('a platoon driving the whole road: the first already on its way, every other from the road\'s start, never on the road', () => {
     const a = { first: 20, every: 40, tanks: 2, ahead: 1470, whole: true };
-    expect(aheadOf(a, 12, 0)).toBe(1470);
-    expect(aheadOf(a, 12, -20)).toBe(1230);
-    expect(aheadOf(a, 12, -1470 / 12)).toBe(0);
-    expect(aheadOf(a, 12, -200)).toBe(0);
-    expect(aheadOf({ ...a, whole: false }, 12, -20)).toBe(1470);
+    expect(aheadOf(a, 12, 0, true)).toBe(1470);
+    expect(aheadOf(a, 12, -20, true)).toBe(1230);
+    expect(aheadOf(a, 12, -200, true)).toBe(0);
+    expect(aheadOf(a, 12, -60, false, Infinity)).toBe(0);
+    expect(aheadOf(a, 12, -20, false, -45)).toBe(-45);
+    expect(aheadOf(a, 12, 0, false, 800)).toBe(0);
+    expect(aheadOf({ ...a, whole: false }, 12, -20, true)).toBe(1470);
   });
 
   it('BORDER: the first platoon still reaches the line by its old time (joined within 60 s)', () => {

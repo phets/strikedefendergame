@@ -201,11 +201,13 @@ const ON_ROAD = { x: 0, y: 0, heading: 0 };
 
 /** Our next platoons sent when they are due (the schedule of the mission, or of its act: `f`): their tanks on our road
  * (onOurRoad), one behind the other, the first `ahead` m along it; a schedule that drives the whole road (`whole`,
- * PlatoonPlan) sends each from the road's start `ahead` m of driving before its time (aheadOf). */
+ * PlatoonPlan) sends each from the road's start `ahead` m of driving before its time, the battle's first platoon
+ * already on its way at the start (aheadOf). */
 export function sendPlatoon(s: Battle, b: Balance, f: FrontSpec, front: FrontState): void {
   const a = f.ours.arrive, road = s.routes[0], drive = a?.whole ? (a.ahead ?? 0) / b.column.speed : 0;
   if (!a || !road || s.time < front.nextPlatoon - drive) return;
-  const ahead = aheadOf(a, b.column.speed, s.time - front.nextPlatoon), p = onOurRoad(f, road, 0), hp = b.types[f.ours.type]?.hp ?? 100;
+  const last = front.ours[front.ours.length - 1], behind = (last?.along ?? Infinity) - b.column.gap;
+  const ahead = aheadOf(a, b.column.speed, s.time - front.nextPlatoon, front.platoons === 0, behind), p = onOurRoad(f, road, 0), hp = b.types[f.ours.type]?.hp ?? 100;
   const many = a.platoons ?? 1, move = many > 1 ? { move: front.platoons } : {};
   for (let n = 0; n < many; n++) {
     for (let j = 0; j < a.tanks; j++) front.ours.push({ id: `p${front.platoons}-${j}`, x: p.x, y: p.y, heading: p.heading, hp, reloadAt: 0, stretch: -1, across: 0, behind: 0, isMoving: true, hurtByOwn: false, along: ahead - (n * a.tanks + j) * b.column.gap, ...move });
@@ -215,11 +217,15 @@ export function sendPlatoon(s: Battle, b: Balance, f: FrontSpec, front: FrontSta
 }
 
 /** How far along our road a platoon's lead starts, m, sent `late` s after its time in the schedule `a` (negative:
- * before it) at the column's `speed`, m/s: `ahead` (0 when absent); for a schedule that drives the whole road
- * (`whole`), as far as it has come from the road's start, `ahead` at its time, never behind the start. */
-export function aheadOf(a: PlatoonPlan, speed: number, late: number): number {
+ * before it) at the column's `speed`, m/s: `ahead` (0 when absent). A schedule that drives the whole road (`whole`;
+ * the owner, 2026-12-16): the battle's first platoon (`isFirst`) as far as it has come from the road's start, `ahead`
+ * at its time (already on the road when its setting off falls before the battle's start); every other one at the
+ * road's start, in the town, and never on the road: no nearer the front than `behind` (the place right behind the
+ * last tank sent, m; a platoon whose time fell before the start leaves at the start, behind the one before it). */
+export function aheadOf(a: PlatoonPlan, speed: number, late: number, isFirst = false, behind = Infinity): number {
   const ahead = a.ahead ?? 0;
-  return a.whole ? Math.max(0, ahead + late * speed) : ahead;
+  if (!a.whole) return ahead;
+  return isFirst ? Math.max(0, ahead + late * speed) : Math.min(0, behind);
 }
 
 /** Whether one of the battle's buildings stands in the straight way from (x, y) on a road to the middle of stretch

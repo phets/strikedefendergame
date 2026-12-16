@@ -127,9 +127,10 @@ export interface FrontPlan {
 export interface PlatoonPlan { first: number; every: number; tanks: number; ahead?: number; platoons?: number;
   /** Each platoon drives its whole road (the owner, 2026-12-15: our reinforcements come out of Rasdorf, never appear
    * in the fields): it sets off from the road's start (its `entry`, in the town) `ahead` m of driving before its time,
-   * so it stands `ahead` m along at the time the schedule gives and reaches the line as it would have; one whose
-   * setting off falls before the battle's start is already on its way then, as far along as it has come
-   * (src/rules/frontArrive.ts sendPlatoon). */
+   * so it stands `ahead` m along at the time the schedule gives and reaches the line as it would have. The opening
+   * (the owner, 2026-12-16): the battle's first platoon is already on its way at the start, as far along as it has
+   * come; every other platoon whose setting off falls before the start leaves the town at the start, each right
+   * behind the one before, never on the road (src/rules/frontArrive.ts aheadOf). */
   whole?: boolean;
   /** `thinnest`: each platoon joins the stretch where ours are fewest against the enemy's (src/rules/frontArrive.ts
    * thinnest); absent, the one whose line stands furthest behind (weakest). */

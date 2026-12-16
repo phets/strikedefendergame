@@ -472,12 +472,14 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   `arrive.ahead` of 900 m (ULSTER 700 m) still put each platoon that far down the road, in the fields. BORDER and
   ULSTER now start the road inside Rasdorf on the B84 (-2819, -4228), and a schedule's `arrive.whole`
   (`frontFrame.ts PlatoonPlan`, `frontArrive.ts aheadOf`) has each platoon drive the whole road: it sets off from the
-  start `ahead` m of driving before its time, so it stands `ahead` m along at it and joins the line when it did
-  before (simulated: every platoon within 0.1 s of the old join, same stretches; `ahead` 1470 and 1250). Platoons
-  whose setting off falls before the battle's start are already on the road at 0 s (BORDER's first three, from the
-  fields to inside Rasdorf). SOUTH BRIDGE and EAST QUARTER start at a hamlet/town of their own, east of the border,
-  with no Rasdorf road; left as they are. `tests/frontOursFromRasdorf.test.ts` pins it; `tools/blueEntryShots.mjs`
-  pictures it. **Trap:** a `whole` schedule in a later act would place its first platoon partway along the road at
-  the act's start (no act uses it yet).
+  start `ahead` m of driving before its time, so it stands `ahead` m along at it (`ahead` 1470 and 1270). The opening
+  (the owner, 2026-12-16): only the battle's first platoon is already on the road at 0 s; every other platoon whose
+  setting off falls before the start leaves Rasdorf at 0 s, each right behind the one before, never on the road
+  (`aheadOf`'s `isFirst` and `behind`). Simulated: BORDER's p1 joins 62 s and p2 31 s later than before, ULSTER's p1
+  1 s later; every other platoon within 0.1 s of its old join. SOUTH BRIDGE and EAST QUARTER start at a hamlet/town of
+  their own, east of the border, with no Rasdorf road; left as they are. `tests/frontOursFromRasdorf.test.ts` pins it;
+  `tools/blueEntryShots.mjs`
+  pictures it. In a later act (none uses `whole` yet) no platoon starts on the road: `isFirst` is the battle's
+  first platoon only.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.
