@@ -9,8 +9,11 @@
  * - **START** rolls the screen up and starts the mission (tableInput.ts `start`: the dive, or the press kept until the
  *   world is laid in). **BACK** rolls it up; the area stays hatched. Enter is START; Escape and Backspace are BACK; the
  *   arrows move the keys' choice (START first). START is the only way into a briefed mission from the table.
- * - **Painted ahead** once the case is open and idle (the hatched mission's first, then the chapter's order), a slice of
- *   each frame (whiteboard.ts warmSoon); never in a battle (the maps freed at the dive: tableTrips.ts).
+ * - **Painted with the table's load** (the owner, 2026-12-15: the first briefing of a page waited 3-4 s): every briefed
+ *   mission of the chapter in the case (`briefedOf`) has its slide's marks and map painted while its world is laid
+ *   into the map, behind the title frame (tableScreen.ts load: the case opens once they are in), in slices of
+ *   PRELOAD_SLICE_MS; kept through the battles (some 6.7 MB a map, 27 MB for Geisa's four) and freed only when another
+ *   chapter's map is put in the case (tableScreen.ts reload). Never painted in a battle.
  *
  * @module
  */
@@ -24,7 +27,7 @@ import briefs from '../board/briefs.json';
 import briefMaps from '../board/briefMaps.json';
 import { modelAt, openMission, type TableParts } from './tableState';
 import { isStarting } from '../../game/startup';
-import { glassDust, HOVER_PEN, newBoardSlide, paintSheetSlide, SHEET } from '../board/boardArt';
+import { glassDust, HOVER_PEN, newBoardSlide, paintSheetSlide, SHEET, warmSteps } from '../board/boardArt';
 import { A4, PEN_MM, uOfMm, vOfMm, type Slide } from '../board/boardLayout';
 
 /** Each briefed mission's briefing and baked ground (briefs.json, briefMaps.json). */
@@ -33,6 +36,14 @@ const GROUNDS = (briefMaps as unknown as { missions: Record<string, BriefGround>
 
 /** Whether mission `id` has a briefing (its choices and its baked ground). */
 export const hasBrief = (id: string): boolean => !!DEFS[id] && !!GROUNDS[id];
+
+/** The missions whose briefings the table's load paints: chapter `chapter`'s briefed ones, in its order (the table's
+ * missions only, not every area's). */
+export const briefedOf = (chapter: { readonly missions: readonly string[] }): string[] => chapter.missions.filter(hasBrief);
+
+/** The longest the table's load paints the briefings before the page draws a frame, ms (the title frame's 1985 fill
+ * keeps moving; the world's build and lay-in take their own slices in between). */
+const PRELOAD_SLICE_MS = 50;
 
 /**
  * THE FALLBACK (the coordinator, 2026-12-13): a mission with no briefing keeps the old way in, a second press on its
@@ -113,8 +124,22 @@ export function createTableBrief(p: TableParts) {
         if (slides.length) wall.warmSoon(slides, false, true);
       }
     },
-    /** The briefings let go (the dive): their maps freed, painted again when the case is next opened. */
-    reset() { shown = null; starting = null; warmed = false; freeBriefMaps(); },
+    /** The briefings of the chapter in the case painted whole (their maps and their words), PRELOAD_SLICE_MS at a time
+     * with the page's frames between: the table's load (tableScreen.ts load) waits for it. */
+    async preload() {
+      const chapter = st.chapters[st.at];
+      const slides = chapter ? briefedOf(chapter).flatMap(id => { const s = slideOf(id); return s ? [s] : []; }) : [];
+      const steps = warmSteps(slides);
+      for (let k = 0; k < steps.length;) {
+        const from = performance.now();
+        while (k < steps.length && performance.now() - from < PRELOAD_SLICE_MS) if (steps[k]!() !== true) k++;
+        await new Promise(r => setTimeout(r, 0));
+      }
+    },
+    /** The briefing let go (the dive); its maps kept for the way back. */
+    reset() { shown = null; starting = null; warmed = false; },
+    /** Every map kept freed (another chapter's map put in the case). */
+    free() { freeBriefMaps(); },
   };
 }
 
