@@ -152,14 +152,15 @@
         275
       ],
       "entry": [
-        -2525,
-        -4024
+        -2819,
+        -4228
       ],
       "arrive": {
         "first": 20,
         "every": 40.0,
         "tanks": 2,
-        "ahead": 900,
+        "ahead": 1470,
+        "whole": true,
         "to": "thinnest"
       }
     },

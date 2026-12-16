@@ -467,5 +467,19 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   the save keeps tree positions, not ids). The LIGHT has no +1 SALVO node (no fitting slot: its path B's SIX SHELLS
   is shells a salvo, not salvos); a unit with more charges is the owner's call. The shelf draws no pips, tab or store
   dots for a one-charge unit (`cutOut.ts flapOf`: `pips: []`), only the cooldown's hatching and seconds.
+- **Our platoons come out of Rasdorf** (the owner, 2026-12-15, after playing BORDER: they appeared in the open fields,
+  "they should come from Rasdorf"): #699 had moved our road's start (`ours.entry`) to Rasdorf's east edge, but its
+  `arrive.ahead` of 900 m (ULSTER 700 m) still put each platoon that far down the road, in the fields. BORDER and
+  ULSTER now start the road inside Rasdorf on the B84 (-2819, -4228), and a schedule's `arrive.whole`
+  (`frontFrame.ts PlatoonPlan`, `frontArrive.ts aheadOf`) has each platoon drive the whole road: it sets off from the
+  start `ahead` m of driving before its time, so it stands `ahead` m along at it (`ahead` 1470 and 1270). The opening
+  (the owner, 2026-12-16): only the battle's first platoon is already on the road at 0 s; every other platoon whose
+  setting off falls before the start leaves Rasdorf at 0 s, each right behind the one before, never on the road
+  (`aheadOf`'s `isFirst` and `behind`). Simulated: BORDER's p1 joins 62 s and p2 31 s later than before, ULSTER's p1
+  1 s later; every other platoon within 0.1 s of its old join. SOUTH BRIDGE and EAST QUARTER start at a hamlet/town of
+  their own, east of the border, with no Rasdorf road; left as they are. `tests/frontOursFromRasdorf.test.ts` pins it;
+  `tools/blueEntryShots.mjs`
+  pictures it. In a later act (none uses `whole` yet) no platoon starts on the road: `isFirst` is the battle's
+  first platoon only.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.
