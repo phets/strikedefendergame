@@ -53,7 +53,7 @@ async function timedBrief(page, tag) {
   // (The wall 1.6 s after the press, as a player sees it: the slide on it, or the bare light still.)
   await page.waitForTimeout(1600);
   await page.screenshot({ path: join(out, `brief-${tag}-1.6s.png`) });
-  try { await page.waitForFunction(() => window.__briefWait.live !== null, null, { timeout: 30000 }); } catch (e) {
+  try { await page.waitForFunction(() => window.__briefWait.live !== null, null, { timeout: 30000 }); } catch {
     await page.screenshot({ path: join(out, `brief-${tag}-stuck.png`) });
     throw new Error(`${tag}: no briefing 30 s after the press (${JSON.stringify(await page.evaluate(() => ({ view: window.__table?.view, shown: window.__brief?.shown(), kind: window.__board?.kind(), hatched: document.querySelector('[data-mission]')?.outerHTML.slice(0, 200) })))})`);
   }
