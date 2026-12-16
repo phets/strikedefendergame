@@ -182,8 +182,11 @@ function load(p: TableParts): Promise<void> {
   });
   const world = built.then(() => (st.picked ? st.controls.whenReady(st.picked).then(() => p.world.laidIn()) : undefined));
   void world.then(() => { isLaid = true; }, () => { isLaid = true; });
+  // (The chapter's briefings painted with it, the case opening once they are in too: the first press on a mission
+  // brings its briefing down at once, tableBrief.ts preload.)
+  const briefs = built.then(() => p.brief.preload());
   const done = () => { gameReady(); p.opening.ready(); hook.ready = true; };
-  return world.then(done, done);
+  return Promise.all([world, briefs]).then(done, done);
 }
 
 /** A map's load with the case shut (tableOpening.ts switchMap): the old map taken out and freed, chapter `id` put in
@@ -197,6 +200,7 @@ async function reload(p: TableParts, id: string): Promise<void> {
   st.scene = null; st.at = k; st.picked = nextOf(st); st.hatched = null; st.told = null; st.kept = null;
   p.hitLayer.clear();
   p.table.drop();
+  p.brief.free();
   await load(p);
 }
 

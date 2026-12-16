@@ -7,8 +7,8 @@
  * - **In slices of the frames** (the spec's 1): a map is one job of many short steps, each a `board-warm` measure (the
  *   ESC sheets' painting ahead, whiteboard.ts warmSoon, AHEAD_MS 2.5 ms a frame): its marks worked out a slice at a time
  *   (briefMap.ts yields), then its felt laid a tile of the canvas and an ink at a time, then its labels.
- * - **Never in a battle:** the table pushes the jobs only once it is laid and idle (src/ui/table/tableBrief.ts), and the
- *   maps kept are freed at the dive (`freeBriefMaps`), painted again when the table is opened again.
+ * - **Never in a battle:** the table's load paints its chapter's maps whole (src/ui/table/tableBrief.ts preload); they
+ *   are kept through the battles and freed when another chapter's map is put in the case (`freeBriefMaps`).
  * - **No new texture, shader or draw:** the map is painted into the slide's own canvas.
  *
  * @module
@@ -51,7 +51,7 @@ const maps = new Map<string, { canvas: HTMLCanvasElement | null; job: (() => boo
 /** Mission `id`'s map's source, for its jobs and its draw. */
 export function registerBriefMap(id: string, src: MapSource): void { sources.set(id, src); }
 
-/** Every map kept freed (the dive: nothing of the briefings' is held in a battle). */
+/** Every map kept freed (another chapter's map put in the case). */
 export function freeBriefMaps(): void { maps.clear(); }
 
 /** The map's canvas size, px, at `texMm` texels a millimetre (its frame and the pad round it). */

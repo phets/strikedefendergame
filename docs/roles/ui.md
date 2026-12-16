@@ -37,6 +37,26 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-16): the briefings painted with the table's load
+
+The owner (2026-12-15): the first briefing of a session came up after a 3-4 s pause. **Cause:** the briefing's map is
+some 1100 paint steps (about 1 s of the main thread, `briefMapJob`: the felt laid a tile at a time), and the wall paints
+ahead at most 2.5 ms a frame (whiteboard.ts AHEAD_MS); the painting ahead only began once the case was open and idle
+(tableBrief.ts `step`), so a press at once waited 9.4-9.8 s on the 5080 headless for the slide (`tools/briefWait.mjs`).
+No shader, texture fetch or face load was in it: the slide's own roll and push are 1.45 s. After a battle the maps had
+been freed at the dive, so the second briefing waited 4.8-5.2 s for its repaint.
+
+- **Now:** the table's load (`tableScreen.ts load`, the battle's load on the title frame) also paints every briefed
+  mission of the chapter in the case (`briefedOf`, tests/briefPreload.test.ts) whole, 50 ms slices with a yield
+  between (`tableBrief.ts preload`); the case opens once they are in. The maps are kept through the battles (about
+  6.7 MB a map, 1223x1372 canvas: 27 MB for Geisa's four) and freed when another chapter's map is put in the case
+  (`reload`). `step`'s painting ahead stays (it now finds the maps painted and only lays the words).
+- **Cost:** the case opens about 3 s later (35.6-36.7 s to 39.3-40.0 s from the page's start, headless 5080; the table's first frame unchanged, 6.4-6.6 s).
+- **Measure:** `node tools/briefWait.mjs <out>` (builds the look file; `BRIEF_WAIT_PREBUILT=1` uses dist's): the first
+  briefing at the case's opening, then START, the battle lost, MAP, the second; through the heavy queue.
+- **Trap:** after a battle `body` carries `data-mission`: select the table's areas as `.table-screen [data-mission=…]`.
+  The wall's hook is `window.__board` (`kind()`, `sheetAt()`): its push still reads the title's sheet until the glass is bare.
+
 ## Current state (2026-12-14): the HOG's upgrade sheet on the wall (UPGRADES on the table's ESC list)
 
 The owner, 2026-12-14 (his answer to "switch the HOG sheet on and draw the other 7?"): "HOG only first": the HOG's sheet

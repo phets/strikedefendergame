@@ -3,7 +3,7 @@
  * warmed off the screen; the dive into a mission's map to the battle's opening camera, its last frame handed over; the
  * room and the case built again behind the result (`prepare`), then opened from where the battle's camera ended, the
  * camera rising back to the open case (a newly won star filled in live on the slide), the next mission's briefing
- * brought down after the result's NEXT; and everything freed after a dive (the briefings' maps among it).
+ * brought down after the result's NEXT; and everything freed after a dive (but the briefings' painted maps, kept for the way back: tableBrief.ts).
  *
  * @module
  */
