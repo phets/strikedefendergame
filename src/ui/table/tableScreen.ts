@@ -35,7 +35,7 @@ import { NEAR_PLANE, titleShot } from './tableShots';
 import { createChapterTable } from './chapterTable';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
-import { beginStartup, gameReady, isStarting, openingShare, openingStep, setStartProgress, startShare } from '../../game/startup';
+import { beginStartup, gameReady, isStarting, loadShareOf, openingShare, openingStep, setStartProgress, startShare } from '../../game/startup';
 import { createCameraRig } from './cameraRig';
 import { createHitLayer } from './hitLayer';
 import { createTableState, nextOf, type TableParts } from './tableState';
@@ -158,33 +158,27 @@ function hookMeasures(p: TableParts) {
   return { paces: p.frames.paces, frames: p.frames.measure, project, camera: cameraNow, model: () => ({ shown: p.world.isShown() }), relief };
 }
 
-/** The share of the start's progress left for laying the built world into the table (some 10 s of some 42 on the
- * 3070), shown moving by time. */
-const START_LAID = 0.2;
-
-/** The battle's loading, on the opening's still title frame (the owner, 2026-12-11: "The world must be built when
- * the scene is static and only the 1985 is being filled in"): the chapter's case (built behind the olive screen
- * already, or now after a map's switch), then the picked mission's world built and laid into the map, its every shader
- * warmed (or at once should one fail), its progress the start's (src/game/startup.ts startProgress: the 1985 fill);
- * then the start done: the game ready, the opening told (it opens the case), the checks told (their `ready`). */
+/** The battle's loading, on the opening's still title frame and its loading sheet (the owner, 2026-12-11: "The world
+ * must be built when the scene is static"): the chapter's case (built behind the olive screen already, or now after a
+ * map's switch), then the picked mission's world built and laid into the map, its every shader warmed (or at once
+ * should one fail), and the chapter's briefings painted; its progress the start's, every part of it by its usual time
+ * (src/game/startup.ts loadShareOf: the sheet's ticks, the last only once all is in); then the start done: the game
+ * ready, the opening told (it opens the case), the checks told (their `ready`). */
 function load(p: TableParts): Promise<void> {
   const { st, hook } = p;
   const built = p.table.ensure().then(() => { p.input.reportPick(); });
-  let isLaid = false, builtAt = 0;
-  // (The world's build and warm-up, START_LAID of it left for laying it into the table, moving by time.)
+  let isLaid = false, isBriefed = false;
   setStartProgress(() => {
-    const picked = st.picked;
-    if (isLaid || !picked || st.told !== picked) return isLaid ? 1 : 0;
-    const w = st.controls.progress(picked);
-    if (w < 1) return (1 - START_LAID) * startShare(w);
-    builtAt ||= performance.now();
-    return 1 - START_LAID + START_LAID * 0.95 * (1 - Math.exp(-(performance.now() - builtAt) / 4000));
+    const picked = st.picked, isTold = !!picked && st.told === picked;
+    const world = isLaid ? 1 : isTold ? startShare(st.controls.progress(picked)) : 0;
+    return loadShareOf({ world, lay: isLaid ? 1 : isTold ? p.world.layShare() : 0, briefs: isBriefed ? 1 : p.brief.preloadShare() });
   });
   const world = built.then(() => (st.picked ? st.controls.whenReady(st.picked).then(() => p.world.laidIn()) : undefined));
   void world.then(() => { isLaid = true; }, () => { isLaid = true; });
   // (The chapter's briefings painted with it, the case opening once they are in too: the first press on a mission
   // brings its briefing down at once, tableBrief.ts preload.)
   const briefs = built.then(() => p.brief.preload());
+  void briefs.then(() => { isBriefed = true; }, () => { isBriefed = true; });
   const done = () => { gameReady(); p.opening.ready(); hook.ready = true; };
   return Promise.all([world, briefs]).then(done, done);
 }

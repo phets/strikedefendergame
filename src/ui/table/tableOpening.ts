@@ -3,7 +3,8 @@
  * each frame the timeline's state (openingTimeline.ts) shown on the room (the slides, the case, its latches and lid,
  * the projector's zoom) and the camera eased from the title's view to the chooser's; the loading of the battle
  * (`load`: the chapter's case, the mission's world, the warm-ups) started only once the opening stands still on its
- * title frame, the 1985 fill showing its true share (src/game/startup.ts `startProgress`, the progress hook);
+ * title frame, its true share shown by the loading sheet's ticks once the title has lain its first beat
+ * (loadingSheet.ts; src/game/startup.ts `startProgress`, the progress hook);
  * once done, the case opened and the mission slide pushed on over the map, and the case handed to the chooser. The
  * opening's slides (FEZ GAMES, then the game's title over 1985) are on the screen on the wall behind the table, the
  * camera up at it (the owner, 2026-12-12: "Open on the wall"), the camera brought down to the case once the title is
@@ -16,6 +17,7 @@
  */
 import { startProgress } from '../../game/startup';
 import { OPENED, openingAt, switchAt, TITLE_AT, wallSlideOf, type OpeningState } from './openingTimeline';
+import { BAND_ENDS, newSheetMotion } from './loadingSheet';
 import { mapsSlide } from '../board/boardLayout';
 import { newHandError } from '../board/handPush';
 import { caseShot, shotBetween, titleShot } from './tableShots';
@@ -48,9 +50,14 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
    * begun and when it was done (null: none). */
   let switching: { from: number; id: string; isLoading: boolean; doneAt: number | null } | null = null;
   /** The opening's slide on the wall's screen now (null: none put there yet, or the opening over). */
-  let wallKind: 'logo' | 'title' | null = null;
-  /** The hand's errors pushing the opening's two slides on (src/ui/board/handPush.ts): fresh each page. */
-  const hands = { logo: newHandError(), year: newHandError() };
+  let wallKind: 'logo' | 'title' | 'sheet' | null = null;
+  /** The hand's errors pushing the opening's slides on (src/ui/board/handPush.ts): fresh each page. */
+  const hands = { logo: newHandError(), year: newHandError(), sheet: newHandError() };
+  /** When each of the loading sheet's bands was first passed on the opening's clock (Infinity: not yet), and the
+   * sheet's ticks and pen, written each frame (no allocation). */
+  const crossedAt = BAND_ENDS.map(() => Infinity), ticks = newSheetMotion();
+  /** The wall's motion from the opening's clock (whiteboard.ts drive), written each frame. */
+  const drive = { shown: 0, push: 0, turn: 0, down: 0, lift: 0 };
   /** The chapters as the wall's map menu lists them: open once the one before opens the next (the first always). */
   const linesNow = () => st.chapters.map((c, k) => ({ id: c.id, name: chapterNameOf(c), year: st.all[c.id]?.year ?? null, isOpen: k === 0 || !!st.all[st.chapters[k - 1]!.id]?.next?.isOpen, isHere: k === st.at }));
   /** The pictures' hold: the opening's time, the loading's share and whether it was done (null: none). */
@@ -65,7 +72,9 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     if (!room || st.view !== 'opening') return;
     if (switching) { stepSwitch(switching); return; }
     const t = held?.t ?? st.nowS, share = held?.share ?? startProgress(), done = held ? (held.done ? 0 : null) : doneAt;
-    const s: OpeningState = openingAt({ t, share, doneAt: done, skippedAt: held ? null : skippedAt, hands });
+    // (Each band's first passing on the clock: the sheet ticks it from then, one cell after another.)
+    if (!held) for (let k = 0; k < BAND_ENDS.length; k++) if (crossedAt[k] === Infinity && (share >= BAND_ENDS[k]! - 1e-9 || doneAt !== null)) crossedAt[k] = t;
+    const s: OpeningState = openingAt({ t, share, doneAt: done, skippedAt: held ? null : skippedAt, hands, ticks, ...(held ? {} : { crossedAt }) });
     // (On the still title frame: the battle's load begun.)
     if (s.isTitle && !isLoading && !held) { isLoading = true; load(); }
     showWall(s, t);
@@ -75,8 +84,10 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     room.stand(s, missions * missions * (3 - 2 * missions));
     const v = shots();
     p.rig.jumpTo(shotBetween(v.title, v.chooser, s.camera));
-    const still = t >= TITLE_AT && s.year >= 1 && s.latches <= 0 && s.lid <= 0;
-    p.hook.opening = { t, share, fill: s.fill, lid: s.lid, title: s.isTitle, still, done: s.done && missions >= 1 };
+    // (Still: the camera up at the wall, a slide lying on it (the title, or the loading sheet: its pen moves, the room
+    // does not).)
+    const still = t >= TITLE_AT && (s.year >= 1 || s.sheet >= 1) && s.latches <= 0 && s.lid <= 0;
+    p.hook.opening = { t, share, fill: s.fill, ink: s.ticks.ink, lid: s.lid, title: s.isTitle, still, done: s.done && missions >= 1 };
     if (s.done && missions >= 1 && !held) open();
   };
   /** The opening's slides on the wall's screen at state `s` (time `t`): the logo's, then the title's over 1985 (traced
@@ -89,17 +100,24 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     // for the logo. A one-way step kept the title there, pushed off until its own push in: FEZ GAMES never shown.)
     const kind = wallSlideOf(t, s);
     if (kind !== wallKind) {
-      if (kind === 'logo') { wall.year(null); wall.show('logo', { picture: pictures.logo }); } else { wall.show('title', { picture: pictures.title }); wall.year(pictures.year); }
+      // (The ticks' ink layer sent with the title, before the load starts: nothing of it shows until a tick is drawn.)
+      if (kind === 'logo') { wall.year(null); wall.show('logo', { picture: pictures.logo }); } else if (kind === 'title') { wall.show('title', { picture: pictures.title }); wall.year(pictures.ticks); } else wall.show('sheet', { picture: pictures.sheet });
       wallKind = kind;
     }
-    wall.drive(wallKind === 'logo' ? { shown: s.wall, push: s.logo, turn: s.logoTurn, down: s.logoDown, lift: s.logoLift } : { shown: s.wall, push: s.year, turn: s.yearTurn, down: s.yearDown, lift: s.yearLift });
-    wall.fill(s.fill, s.trace);
+    // (One record, written each frame: the board reads it as it ticks.)
+    const isLogo = wallKind === 'logo', isTitle = wallKind === 'title';
+    drive.shown = s.wall;
+    drive.push = isLogo ? s.logo : isTitle ? s.year : s.sheet; drive.turn = isLogo ? s.logoTurn : isTitle ? s.yearTurn : s.sheetTurn;
+    drive.down = isLogo ? s.logoDown : isTitle ? s.yearDown : s.sheetDown; drive.lift = isLogo ? s.logoLift : isTitle ? s.yearLift : s.sheetLift;
+    wall.drive(drive);
+    wall.fill(wallKind === 'sheet' ? s.fill : 0, 1);
+    wall.pen(s.ticks.on, s.ticks.x, s.ticks.y, s.ticks.hover);
   };
   /** The opening's slides taken off the wall's screen, its motion its own again. */
   const wallDone = () => {
     if (wallKind === null) return;
     wallKind = null;
-    p.wall?.hide(); p.wall?.drive(null); p.wall?.year(null);
+    p.wall?.hide(); p.wall?.drive(null); p.wall?.year(null); p.wall?.pen(0, 0, 0, 1);
   };
   /** A map's switch now (from the wall's menu): the mission slide off the map, the new map loaded into the open case
    * (the camera up at the wall), then the camera down and the new map's mission slide on (openingTimeline.ts switchAt). */

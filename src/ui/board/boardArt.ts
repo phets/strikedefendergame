@@ -45,6 +45,10 @@ const PEN_WALL = Object.fromEntries(Object.entries(PEN).map(([k, rgb]) => [k, rg
  * let through (of 1), and its edge's width (slide texels). */
 export const SHEET = { halfU: A4.halfU, halfV: A4.halfV, body: 0.985, edge: 0.47, edgePx: 3, content: A4.content } as const;
 
+/** A form's printed rules (the loading sheet's table, src/ui/table/loadingSheet.ts; the mock-up's thin ruled form,
+ * lighter than the typing): the light they let through and their width, mm. */
+const PRINTED = { through: 0.47, widthMm: 0.37 } as const;
+
 /** The slide's texels a millimetre of the sheet. */
 const TEX_MM = SLIDE_H * mmV(1);
 
@@ -381,6 +385,22 @@ function drawItem(g: CanvasRenderingContext2D | null, it: Item, boxes: Map<strin
       // the selection instead" of the hand-drawn ring).)
       if (it.chosen) lay(paintRuled(t.w, PEN_TIP, 'black', 5), x, under);
     }
+  } else if (it.kind === 'rule' && it.printed) {
+    // (A form's printed rule: one thin even line, no felt.)
+    if (g) {
+      const c = Math.round(255 * PRINTED.through);
+      g.save(); g.strokeStyle = `rgb(${c},${c},${c})`; g.lineWidth = PRINTED.widthMm * TEX_MM; g.lineCap = 'square';
+      g.beginPath(); g.moveTo(it.u0 * W, it.v0 * H); g.lineTo(it.u1 * W, it.v1 * H); g.stroke(); g.restore();
+    }
+  } else if (it.kind === 'stroke') {
+    // (A free felt stroke, painted once in its box and kept by its key.)
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [u, v] of it.pts) { x0 = Math.min(x0, u * W); y0 = Math.min(y0, v * H); x1 = Math.max(x1, u * W); y1 = Math.max(y1, v * H); }
+    lay(paintShape(`stroke ${it.key}`, x1 - x0, y1 - y0, PEN_TIP, it.ink, q => {
+      q.beginPath();
+      it.pts.forEach(([u, v], k) => (k ? q.lineTo(u * W - x0, v * H - y0) : q.moveTo(u * W - x0, v * H - y0)));
+      q.stroke();
+    }), (x0 + x1) / 2, (y0 + y1) / 2);
   } else if (it.kind === 'rule') {
     // (One seed for every rule: a rule of the same length on another sheet (margin to margin, most of them) is the one
     // painted already, not another felt pass of 20-30 ms while the sheets are painted ahead in the battle.)
@@ -464,7 +484,7 @@ export function warmSteps(slides: readonly Slide[]): (() => void | boolean)[] {
     if (it.kind === 'map') { const job = briefMapJob(it.key, MAP_KIT); return job ? [() => { const at = performance.now(), more = job(); performance.measure('board-warm', { start: at, detail: `brief ${it.key} ${briefJobPhase()}` }); return more; }] : []; }
     // (An upgrade's drawing: decoded off the frame by the browser; the step only asks again while it is on its way.)
     if (it.kind === 'drawing') return isDrawingComing(it.key) ? [() => isDrawingComing(it.key)] : [];
-    const len = it.kind === 'rule' ? Math.hypot((it.u1 - it.u0) * SLIDE_W, (it.v1 - it.v0) * SLIDE_H) : it.kind === 'scale' ? (it.u1 - it.u0) * SLIDE_W : 0;
+    const len = it.kind === 'rule' && !it.printed ? Math.hypot((it.u1 - it.u0) * SLIDE_W, (it.v1 - it.v0) * SLIDE_H) : it.kind === 'scale' ? (it.u1 - it.u0) * SLIDE_W : 0;
     const pieces = len ? ruledSteps(len, PEN_TIP, 'black', it.kind === 'rule' ? 3 : 11).map((p, k) => timed(`${it.kind} piece ${k}`, p)) : [];
     return [...pieces, timed(`${it.kind} ${'text' in it ? it.text : 'id' in it ? it.id : ''}`, () => drawItem(null, it, scratch))];
   }));
