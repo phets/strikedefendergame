@@ -71,7 +71,7 @@ function piecesOf(file: THREE.Object3D, layout: RoomLayout): Piece[] {
 }
 
 /** `g` with every attribute as plain floats (meshopt's quantized ones read through their normalisation). */
-function floats(g: THREE.BufferGeometry): THREE.BufferGeometry {
+export function floats(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry();
   for (const [name, a] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) {
     const f = new Float32Array(a.count * a.itemSize);

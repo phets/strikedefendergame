@@ -26,7 +26,7 @@ Writes ops-props.glb and ops-props.blend there.
 - **Materials:** `props` (the atlas), `screen` and `whiteboard` (plain, their faces UV 0..1).
 - **UV2 (`lightmap`):** every prop laid out alone in 0..1, no overlaps (P6's bake).
 """
-import bpy, bmesh, math, os, sys, json, struct
+import bpy, bmesh, math, os, random, sys, json, struct
 from mathutils import Vector, Matrix
 
 OUT = os.path.abspath(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -315,6 +315,35 @@ for letter in ("e", "t"):
     p = Part()
     p.box((0, -0.004, 0), (0.45, 0.008, 0.10), "metal", fit_front=f"plate_{letter}")
     PROPS.append(p.done(f"display_plate_{letter}"))
+
+# ---------------------------------------------------------------- the grey steel desk and the shelving
+DK = {"w": 0.9, "d": 0.6, "h": 0.75}
+p = Part()                                                                                              # desk: origin on the floor under its middle
+p.box((0, 0, DK["h"] - 0.015), (DK["w"], DK["d"], 0.03), "metal")                                     # the top
+p.box((DK["w"] / 2 - 0.2, 0.0, (DK["h"] - 0.03) / 2), (0.38, DK["d"] - 0.04, DK["h"] - 0.03), "metal")  # the drawers' pedestal
+for k in range(3):                                                                                     # its drawers' handles
+    p.box((DK["w"] / 2 - 0.2, -DK["d"] / 2 + 0.014, 0.16 + k * 0.2), (0.12, 0.012, 0.015), "black")
+for sy in (-1, 1):
+    p.box((-DK["w"] / 2 + 0.03, sy * (DK["d"] / 2 - 0.03), (DK["h"] - 0.03) / 2), (0.04, 0.04, DK["h"] - 0.03), "metal")
+p.box((-DK["w"] / 2 + 0.03, 0, 0.12), (0.03, DK["d"] - 0.08, 0.03), "metal")
+PROPS.append(p.done("desk"))
+SH = {"w": 0.9, "d": 0.4, "h": 1.8, "shelves": 5}
+p = Part()                                                                                              # shelving: origin on the floor at its back's middle
+for sx in (-1, 1):
+    for back in (True, False):
+        p.box((sx * (SH["w"] / 2 - 0.015), -0.015 if back else -SH["d"] + 0.015, SH["h"] / 2), (0.03, 0.03, SH["h"]), "metal")
+for k in range(SH["shelves"]):
+    p.box((0, -SH["d"] / 2, 0.08 + k * 0.42), (SH["w"] - 0.02, SH["d"] - 0.02, 0.02), "metal")
+rng = random.Random(7)
+for k in range(SH["shelves"] - 1):                                                                     # binders and boxes on the shelves
+    z, x = 0.09 + k * 0.42, -SH["w"] / 2 + 0.05
+    while x < SH["w"] / 2 - 0.12:
+        if rng.random() < 0.15:
+            x += 0.12; continue
+        w_, h_ = rng.choice((0.05, 0.06, 0.075)), rng.uniform(0.25, 0.31)
+        p.box((x + w_ / 2, -SH["d"] / 2 + 0.03, z + h_ / 2), (w_ - 0.004, 0.28, h_), rng.choice(("black", "black", "green", "beige", "steel")))
+        x += w_
+PROPS.append(p.done("shelving", bevel=False))
 
 # ---------------------------------------------------------------- the frame turned to glTF's (front +Z), UV2, export
 # (Each prop was built with its front toward Blender's -Y, glTF's +Z: the exporter's Y-up turn does the rest.)

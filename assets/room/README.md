@@ -55,8 +55,7 @@ map UASTC, the geometry meshopt-compressed).
 
 # The operations room's props (P5)
 
-Made by us in Blender by script (`tools/gen_ops_props.py`), each a node of `ops-props.glb` the room's code places (in
-game once the room's turned layout lands; until then the review renders only). The look: the R5 mock-up and the York
+Made by us in Blender by script (`tools/gen_ops_props.py`), each a node of `ops-props.glb` the room's code places. The look: the R5 mock-up and the York
 photos (york-ref-1/2).
 
 | Node | What | Origin | Triangles |
@@ -72,8 +71,12 @@ photos (york-ref-1/2).
 | `bin` | a black plastic waste bin | its foot | 316 |
 | `gallery_railing` | 3 m of the gallery's rail: two rails, three posts, cream steel | its start on the deck, running +X | 1,024 |
 | `display_plate_e`, `display_plate_t` | the red DISPLAY E and DISPLAY T plates | their back's middle | 52 each |
+| `desk` | a grey steel office desk, a drawers' pedestal, its top 0.75 m up | the floor under its middle | 480 |
+| `shelving` | grey steel shelving, 0.9 × 0.4 × 1.8 m, five shelves of binders and boxes | the floor at its back's middle | 468 |
 
-10,232 triangles for one of each. Every prop has UV2 (`lightmap`) alone in 0..1.
+11,180 triangles for one of each. Placed in game by `src/ui/room/opsRoom.ts` (`propSpots`, at the grey boxes'
+spots) through `src/ui/room/roomProps.ts` (the still props merged into one mesh, the screens' fabric and slats and the
+whiteboard's face kept apart by name). Every prop has UV2 (`lightmap`) alone in 0..1.
 
 - **`ops-props_{albedo,normal,orm}.png`** (1024, `tools/props_atlas.py`): swatch cells from SINNON tiles (orange,
   green, beige, black, screen, board, red: `sinnon/<name>/`, `sources.json`; the cream steel and the grey metal from
