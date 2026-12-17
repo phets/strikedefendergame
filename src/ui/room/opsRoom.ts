@@ -4,7 +4,7 @@
  *
  * - **The map** stays where the chapter's sand table lies today (TABLE, the case's open lid: zargesLayout), in the
  *   game's own orientation (north is -z); the room is placed round it. The map table's top is the map's level, the
- *   room's floor a table's height under it; its well's bed just under the relief's lowest ground (`bedUnderBox`).
+ *   room's floor a table's height under it; its well's bed just under the relief's lowest ground (roomModules.ts `bedUnder`).
  * - **The room** (the mock-up R5 as the gallery sees it: BORDER, the west, at the table's far end, ULSTER, the north,
  *   on the right, EAST QUARTER near): the floor; two walls (west, behind the far end: the two screens'; north, the
  *   frame's right: the plotting board's); the cream steel bays as posts and beams; the whiteboard and its DISPLAY plate
@@ -14,7 +14,10 @@
  * - **The gallery shot** (`galleryShot`): fixed, from the raised gallery on the east side, a little south, looking
  *   west-north-west about 35° down, the table and both screens whole in the frame. The missions are picked from it and START dives from it (the owner: gallery view only).
  *
- * Grey boxes only: the models, the three projectors' light and the bounce are P2 to P6 (the build plan).
+ * P4: the shell (the teal carpet, the walls, the dark ceiling), the cream steel bays with their ledges and the map table
+ * are 3D Models' (packed/room/ops-room.glb, assets/room/README.md), placed at the map's middle at the map's level;
+ * everything else is still a grey box. Without the file (a packed/ older than the game's) the room is all grey boxes.
+ * The other props, the three projectors' light and the bounce are P2 to P6 (the build plan).
  *
  * @module
  */
@@ -22,21 +25,29 @@ import * as THREE from 'three/webgpu';
 import { textFlag } from '../../render/core/flags';
 import type { Shot } from '../table/tableShots';
 import type { ZargesLayout } from '../table/zargesLayout';
+import { loaded } from '../table/deskModel';
+import { roomOf, type RoomLayout } from './roomModules';
+
+/** The room's models (3D Models' P4: the shell, the bays, the map table), packed, if this checkout has them. */
+const ROOM_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room.glb', { query: '?url', import: 'default', eager: true }))[0];
 
 /** Whether the page asks for the operations room (`?room=ops`). */
 export const isOpsRoom = (): boolean => textFlag('room') === 'ops';
 
 /** The map table: its top's height over the room's floor, its wooden frame's width round the map, its legs' side, m. */
 const MAP_TABLE = { high: 0.9, rim: 0.12, leg: 0.1 } as const;
-/** The map table's well bed (`bedUnderBox`): its thickness, its top's gap under the relief's foot, and its top's least
- * and most drop under the map's level, m (the same rule as 3D Models' bed, roomModules.ts bedUnder). */
-const BED = { name: 'map table bed', thick: 0.05, gap: 0.004, least: 0.15, most: 0.6 } as const;
+/** The grey-box map table's well bed (only without the room's models): its thickness and its top's drop under the map's
+ * level, m. */
+const BED = { thick: 0.05, drop: 0.15 } as const;
 /** The room round the map, m: the west wall's gap from the map's west edge, the north wall's from its north edge, the
  * walls' height over the floor and thickness, the steel bays' width and their posts' side. */
 const ROOM = { west: 2.4, north: 3.0, high: 3.4, wall: 0.12, bay: 2.3, post: 0.09 } as const;
 /** A pull-down screen: its width and height, its top's height over the floor, its gap in front of the wall, and the
  * left one's middle south of the map's middle, the middle one's north of it (z), m. */
 const SCREEN = { w: 2.3, h: 1.6, top: 3.05, off: 0.35, south: 1.4, north: 2.6 } as const;
+
+/** The grey boxes the room's models (buildOpsRoom) stand for, by name: the floor, the two walls, the bays, the map table. */
+const MODELLED = /^(floor|north wall|west wall|bay post|bay beam|map table (frame|bed|leg))$/;
 
 /** The grey-box tones: the room's mid grey, the screens' lighter grey, the perspex's dark, the doorway's black. */
 const TONE = { grey: 0x7f7f7f, screen: 0xb4b4b4, perspex: 0x1a1d20, dark: 0x0c0d0e } as const;
@@ -48,8 +59,40 @@ function mapPlace(L: ZargesLayout, topY: number): { x: number; z: number; hx: nu
   return { x: 0, z: L.lidZ, hx: L.innerW / 2, hz: L.innerD / 2, y, floor: y - MAP_TABLE.high };
 }
 
-/** The room in grey boxes round the map of layout `L` on the table at `topY`. */
-export function buildOpsBox(L: ZargesLayout, topY: number): THREE.Group {
+/** The room's layout for 3D Models' modules (roomModules.ts) round the map `m`: the floor's rectangle and the walls'
+ * runs (the room on each run's left), the west and north ones (the walls the gallery sees) with their cream steel bays,
+ * on the grey boxes' posts (every bay from the north-west corner: the room's south end a whole number of bays south of
+ * the north wall). */
+function layoutOf(m: ReturnType<typeof mapPlace>): RoomLayout {
+  const west = m.x - m.hx - ROOM.west, north = m.z - m.hz - ROOM.north, east = m.x + m.hx + 5;
+  const south = north + ROOM.bay * Math.ceil((m.z + m.hz + 5 - north) / ROOM.bay);
+  return { floor: m.floor, x0: west, x1: east, z0: north, z1: south, walls: [
+    { a: { x: west, z: north }, b: { x: east, z: north }, bays: true },
+    { a: { x: west, z: south }, b: { x: west, z: north }, bays: true },
+    { a: { x: east, z: north }, b: { x: east, z: south }, bays: false },
+    { a: { x: east, z: south }, b: { x: west, z: south }, bays: false },
+  ] };
+}
+
+/** The room round the map of layout `L` on the table at `topY`: 3D Models' shell, bays and map table laid out
+ * (layoutOf, roomModules.ts), the rest in grey boxes; all grey boxes without the file. */
+export async function buildOpsRoom(L: ZargesLayout, topY: number): Promise<THREE.Group> {
+  if (!ROOM_FILE) return buildOpsBox(L, topY);
+  try {
+    const m = mapPlace(L, topY), g = buildOpsBox(L, topY, true);
+    const room = roomOf(await loaded(ROOM_FILE), layoutOf(m), new THREE.Vector3(m.x, m.y, m.z));
+    room.name = 'ops room (models)';
+    g.add(room);
+    return g;
+  } catch (e) {
+    console.warn(`the ops room's models did not load, drawn as grey boxes: ${String(e)}`);
+    return buildOpsBox(L, topY);
+  }
+}
+
+/** The room in grey boxes round the map of layout `L` on the table at `topY`; with `isModelled`, only the boxes the
+ * room's models (buildOpsRoom) do not yet stand for: no floor, walls, bays or map table. */
+function buildOpsBox(L: ZargesLayout, topY: number, isModelled = false): THREE.Group {
   const m = mapPlace(L, topY), g = new THREE.Group(), f = m.floor;
   g.name = 'ops room (grey box)';
   const mats = new Map<number, THREE.MeshStandardNodeMaterial>();
@@ -58,7 +101,8 @@ export function buildOpsBox(L: ZargesLayout, topY: number): THREE.Group {
   const box = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, tone: number = TONE.grey, yaw = 0) => {
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(tone));
     b.name = name; b.position.set(x, y + h / 2, z); b.rotation.y = yaw; b.castShadow = b.receiveShadow = true;
-    g.add(b);
+    // (A part the room's models stand for is made but left out of the group.)
+    if (!(isModelled && MODELLED.test(name))) g.add(b);
     return b;
   };
   // (The gallery looks west-north-west from the east, so the walls seen are the west (the two screens, behind the
@@ -92,14 +136,14 @@ export function buildOpsBox(L: ZargesLayout, topY: number): THREE.Group {
   box('plotting board frame', 2.5, 2.1, 0.08, boardX, f + 0.75, northZ + 0.06);
   box('plotting board', 2.3, 1.9, 0.05, boardX, f + 0.85, northZ + 0.12, TONE.perspex);
   // The map table: the wooden frame round the map, its top at the map's level, its well's bed under it (set to the
-  // relief's foot when the map is laid: bedUnderBox), on four legs.
-  const tw = 2 * (m.hx + MAP_TABLE.rim), td = 2 * (m.hz + MAP_TABLE.rim), frameH = BED.least + 0.01;
+  // relief's foot when the map is laid: roomModules.ts bedUnder, the models' bed), on four legs.
+  const tw = 2 * (m.hx + MAP_TABLE.rim), td = 2 * (m.hz + MAP_TABLE.rim), frameH = BED.drop + 0.01;
   for (const [w, d, x, z] of [[tw, MAP_TABLE.rim, m.x, m.z - m.hz - MAP_TABLE.rim / 2], [tw, MAP_TABLE.rim, m.x, m.z + m.hz + MAP_TABLE.rim / 2],
     [MAP_TABLE.rim, td, m.x - m.hx - MAP_TABLE.rim / 2, m.z], [MAP_TABLE.rim, td, m.x + m.hx + MAP_TABLE.rim / 2, m.z]] as const) {
     box('map table frame', w, frameH, d, x, m.y - frameH + 0.01, z);
   }
-  box(BED.name, tw, BED.thick, td, m.x, m.y - BED.least - BED.thick, m.z);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box('map table leg', MAP_TABLE.leg, MAP_TABLE.high - BED.least - BED.thick, MAP_TABLE.leg, m.x + sx * (m.hx), f, m.z + sz * (m.hz));
+  box('map table bed', tw, BED.thick, td, m.x, m.y - BED.drop - BED.thick, m.z);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box('map table leg', MAP_TABLE.leg, MAP_TABLE.high - BED.drop - BED.thick, MAP_TABLE.leg, m.x + sx * (m.hx), f, m.z + sz * (m.hz));
   // The chairs: the orange one at the table's far (west) end, the green one at the near left (the south side); seat
   // and back.
   const chair = (name: string, x: number, z: number, yaw: number) => {
@@ -124,25 +168,6 @@ export function buildOpsBox(L: ZargesLayout, topY: number): THREE.Group {
   box('gallery rail', railLen, 0.04, 0.04, mid.x, deckY + 0.5, mid.z, TONE.grey, railYaw);
   for (let k = 0; k <= 4; k++) { const q = railA.clone().lerp(railB, k / 4); box('gallery post', 0.05, 1.05, 0.05, q.x, deckY, q.z); }
   return g;
-}
-
-/** The grey-box map table's well bed in `room` set with its top just under world height `footY` (the relief's lowest
- * ground, its mesh's local y = 0), so no low ground is covered (the map pale but for its woods else); held `BED.least`
- * to `BED.most` under the map's level `mapY`, the frame's sides run down to it. */
-export function bedUnderBox(room: THREE.Object3D, footY: number, mapY: number): void {
-  const bed = room.getObjectByName(BED.name);
-  if (!bed?.parent) return;
-  const top = mapY - THREE.MathUtils.clamp(mapY - footY + BED.gap, BED.least, BED.most);
-  bed.parent.updateWorldMatrix(true, false);
-  const at = bed.parent.worldToLocal(new THREE.Vector3(0, top - BED.thick / 2, 0));
-  bed.position.y = at.y; bed.updateMatrix();
-  // (The frame's sides from the map's level down to the bed's foot: no gap under them.)
-  const sideH = mapY + 0.01 - (top - BED.thick);
-  room.traverse(o => {
-    if (o.name !== 'map table frame') return;
-    const h = ((o as THREE.Mesh).geometry as THREE.BoxGeometry).parameters.height;
-    o.scale.y = sideH / h; o.position.y = bed.parent!.worldToLocal(new THREE.Vector3(0, mapY + 0.01 - sideH / 2, 0)).y;
-  });
 }
 
 /** The gallery's view, about 35° down from the raised gallery on the table's east side, a little south, looking

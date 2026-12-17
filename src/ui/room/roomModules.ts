@@ -1,0 +1,114 @@
+/**
+ * The operations room's modules laid out (in the strike video game; the ops-room main screen, `?room=ops`, P4): 3D
+ * Models' shell pieces (packed/room/ops-room.glb, assets/room/README.md) placed by a layout the room's code gives (its
+ * walls' runs, its floor's rectangle), then merged into one mesh a material, so the whole shell is two draws however
+ * many pieces it takes.
+ *
+ * - **A wall run** goes from `a` to `b` on the floor with the room on its left as one walks it (the wall's face looks
+ *   there): `wall_bay` pieces a bay apart from `a` (the last one running on past `b`, behind the next wall), and, where it
+ *   has bays, the cream steel `bay` pieces that fit whole, closed by a `bay_post`.
+ * - **The floor and the ceiling:** `floor_tile` and `ceiling_tile` squares over the rectangle, the ceiling MODULE.ceil
+ *   over the floor.
+ * - **The map table** stands alone at the map's middle (its file's origin), on its own material.
+ * - **The lightmap's UV (uv1):** each placed piece gets a cell of its own in a square grid over 0..1 (P6's bake).
+ *
+ * @module
+ */
+import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/** The file's modules' measures, m (assets/room/tools/gen_ops_room.py MODULE): a bay's width, the ceiling's height. */
+export const MODULE = { bay: 2.3, ceil: 5.6 } as const;
+
+/** The map table's well bed's holder's name. */
+const BED = 'ops room map table bed';
+/** The bed's top under the relief's lowest ground, m (the gap), and its depths under the map's level the tub allows,
+ * m: at least (the rim's foot) and at most (just above the tub's bottom: assets/room/tools/gen_ops_room.py MAP_TABLE). */
+const BED_DROP = { gap: 0.004, least: 0.15, most: 0.6 } as const;
+
+/** The map table's well bed in `room` set just under world height `footY` (the relief's lowest ground), so no low ground
+ * is covered; held between the rim's foot and the tub's bottom. */
+export function bedUnder(room: THREE.Object3D, footY: number): void {
+  const bed = room.getObjectByName(BED), holder = bed?.parent;
+  if (!bed || !holder) return;
+  holder.updateWorldMatrix(true, false);
+  const mapY = new THREE.Vector3().setFromMatrixPosition(holder.matrixWorld).y;
+  bed.position.y = THREE.MathUtils.clamp(footY - BED_DROP.gap - mapY, -BED_DROP.most, -BED_DROP.least);
+}
+
+/** A point on the floor (x east, z south), m. */
+interface FloorPoint { x: number; z: number }
+/** A wall run, the room on its left from `a` to `b`, with the cream steel bays standing along it or not. */
+interface WallRun { a: FloorPoint; b: FloorPoint; bays: boolean }
+/** The room's layout: the floor's level (y), its rectangle, its walls' runs. */
+export interface RoomLayout { floor: number; x0: number; x1: number; z0: number; z1: number; walls: readonly WallRun[] }
+
+/** One piece placed: its module's mesh and its matrix in the room. */
+interface Piece { mesh: THREE.Mesh; at: THREE.Matrix4 }
+
+/** The pieces of `layout` from the file's modules `file` (by node name). */
+function piecesOf(file: THREE.Object3D, layout: RoomLayout): Piece[] {
+  const mesh = (name: string) => { const o = file.getObjectByName(name); let m: THREE.Mesh | undefined; o?.traverse(q => { if (!m && (q as THREE.Mesh).isMesh) m = q as THREE.Mesh; }); return m; };
+  const out: Piece[] = [], B = MODULE.bay, yaw = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+  const put = (name: string, x: number, y: number, z: number, turn = 0) => {
+    const m = mesh(name);
+    if (m) out.push({ mesh: m, at: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), yaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), one) });
+  };
+  for (let x = layout.x0; x < layout.x1; x += B) for (let z = layout.z0; z < layout.z1; z += B) {
+    put('floor_tile', x, layout.floor, z);
+    put('ceiling_tile', x, layout.floor + MODULE.ceil, z);
+  }
+  for (const w of layout.walls) {
+    // (Its pieces' x along the run: the turn that takes +X to the run's way, whose +Z is then the room's side.)
+    const dx = w.b.x - w.a.x, dz = w.b.z - w.a.z, len = Math.hypot(dx, dz), turn = Math.atan2(-dz, dx), ux = dx / len, uz = dz / len;
+    for (let k = 0; k * B < len; k++) put('wall_bay', w.a.x + ux * k * B, layout.floor, w.a.z + uz * k * B, turn);
+    if (!w.bays) continue;
+    const whole = Math.floor(len / B);
+    for (let k = 0; k < whole; k++) put('bay', w.a.x + ux * k * B, layout.floor, w.a.z + uz * k * B, turn);
+    put('bay_post', w.a.x + ux * whole * B, layout.floor, w.a.z + uz * whole * B, turn);
+  }
+  return out;
+}
+
+/** `g` with every attribute as plain floats (meshopt's quantized ones read through their normalisation). */
+function floats(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) {
+    const f = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c);
+    out.setAttribute(name, new THREE.BufferAttribute(f, a.itemSize));
+  }
+  if (g.index) out.setIndex(Array.from(g.index.array));
+  return out;
+}
+
+/** The room of `layout` built from the file `file`: the shell's pieces merged into one mesh, the map table at
+ * `map` (its file's origin there). */
+export function roomOf(file: THREE.Object3D, layout: RoomLayout, map: THREE.Vector3): THREE.Group {
+  const g = new THREE.Group(), pieces = piecesOf(file, layout), side = Math.ceil(Math.sqrt(pieces.length)) || 1;
+  file.updateMatrixWorld(true);
+  const parts = pieces.map((p, k) => {
+    const geo = floats(p.mesh.geometry).applyMatrix4(p.at.clone().multiply(p.mesh.matrixWorld));
+    // (Its lightmap's UV moved into its own cell of the grid.)
+    const uv1 = geo.getAttribute('uv1') as THREE.BufferAttribute | undefined, cx = (k % side) / side, cy = Math.floor(k / side) / side;
+    if (uv1) for (let i = 0; i < uv1.count; i++) uv1.setXY(i, cx + uv1.getX(i) / side, cy + uv1.getY(i) / side);
+    return geo;
+  });
+  const material = pieces[0]?.mesh.material as THREE.Material | undefined, merged = parts.length ? mergeGeometries(parts) : null;
+  if (merged && material) {
+    const shell = new THREE.Mesh(merged, material);
+    shell.name = 'ops room shell'; shell.castShadow = shell.receiveShadow = true;
+    g.add(shell);
+  }
+  const table = file.getObjectByName('map_table');
+  if (table) {
+    // (Held at the map: the node's own transform is kept, meshopt's dequantisation in it.)
+    const holder = new THREE.Group(), t = table.clone(true), bed = file.getObjectByName('map_table_bed')?.clone(true);
+    holder.name = 'ops room map table'; holder.position.copy(map); holder.add(t);
+    // (The well's bed in a holder of its own, its top at the holder's origin: bedUnder moves it.)
+    if (bed) { const b = new THREE.Group(); b.name = BED; b.position.y = -BED_DROP.least; b.add(bed); holder.add(b); }
+    holder.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+    g.add(holder);
+  }
+  return g;
+}

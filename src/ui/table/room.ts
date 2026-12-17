@@ -27,7 +27,8 @@ import type { OpeningState } from './openingTimeline';
 import specialElite from '../fonts/special-elite.woff?url';
 import leroyLettering from '../fonts/leroy-lettering.woff?url';
 import { slideFaceIn } from '../board/boardArt';
-import { bedUnderBox, buildOpsBox, isOpsRoom } from '../room/opsRoom';
+import { buildOpsRoom, isOpsRoom } from '../room/opsRoom';
+import { bedUnder } from '../room/roomModules';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
 const TOP_M = { w: 160, d: 90 } as const;
@@ -118,7 +119,7 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   projector.frame(frames.title); motes.frame(frames.title);
   const zarges = await loadZarges(L, TABLE.top);
   scene.add(zarges.group);
-  // (`?room=ops`, P0 of the operations room: no case and no Formica top; the room in grey boxes round the map, which
+  // (`?room=ops`, the operations room: no case and no Formica top; the room (3D Models' and grey boxes) round the map, which
   // lies where the open case's lid holds it (its lid's frame at rest, open, kept in `mapHolder`).)
   let mapHolder: THREE.Group | null = null;
   if (isOpsRoom()) {
@@ -127,7 +128,7 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
     mapHolder.name = 'ops room map';
     mapHolder.matrixAutoUpdate = false; mapHolder.matrix.copy(zarges.lidInner.matrixWorld);
     zarges.group.visible = false; top.visible = false;
-    scene.add(buildOpsBox(L, TABLE.top), mapHolder);
+    scene.add(await buildOpsRoom(L, TABLE.top), mapHolder);
   }
   // (The wall sheets' two faces for the logo's and the title's sheets: else a fallback face is painted.)
   await slideFaceIn({ typed: specialElite, lettered: leroyLettering });
@@ -166,7 +167,7 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
         p.mapHolder.add(t.lidPart);
         // (The map table's well bed set just under the relief's lowest ground, its foot: none of the low ground covered.)
         t.lidPart.updateWorldMatrix(true, true);
-        bedUnderBox(scene, t.relief.mesh.getWorldPosition(new THREE.Vector3()).y, TABLE.top + p.L.hingeY);
+        bedUnder(scene, t.relief.mesh.getWorldPosition(new THREE.Vector3()).y);
       }
       else { p.zarges.lidInner.add(t.lidPart); p.zarges.baseInner.add(t.basePart); }
       // (Its layer sent now, while the case is shut or the olive screen up: not as the slide goes on.)
