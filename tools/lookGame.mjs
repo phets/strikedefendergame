@@ -105,7 +105,7 @@ add('houses/trim.json', 'assets/houses/trim.json');
 // The fetch answered from the page: a URL whose path ends with a file's key gets that file.
 const TYPES = { json: 'application/json', wasm: 'application/wasm', js: 'text/javascript', jpg: 'image/jpeg', png: 'image/png' };
 // The files ride in an inert JSON element (not a script the browser must compile), read on the first fetch, after the
-// loading screen (look/game.html) has painted: so the screen shows at once and the payload is decoded behind it.
+// loading screen (the olive screen, look/game.html) has painted: so the screen shows at once and the payload is decoded behind it.
 // (Base64 and file names only: nothing in it can close the element.)
 const payload = [...payloads].map(([group, g]) => `<script type="application/json" id="payload${group ? `-${group}` : ''}">${JSON.stringify({ files: g.files, alias: g.alias })}</script>`).join('');
 /** Each area payload's keys (names only): the shim reads an area's payload when a fetch names one of them. */
@@ -114,7 +114,7 @@ const { files, alias } = payloads.get('');
 const shim = `<script>(() => {
   const TYPES = ${JSON.stringify(TYPES)}, AREAS = ${JSON.stringify(areaKeys)}, cache = new Map(), real = window.fetch.bind(window), areas = new Map();
   let table = null;
-  // The payload parsed once, after two frames have painted (the loading screen first); its time kept as a stage.
+  // The payload parsed once, after two frames have painted (the olive screen first); its time kept as a stage.
   const read = () => table ??= new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r)))).then(() => {
     const t0 = performance.now(), el = document.getElementById('payload'), t = JSON.parse(el.textContent);
     el.remove();
