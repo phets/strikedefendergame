@@ -27,7 +27,7 @@ import type { OpeningState } from './openingTimeline';
 import specialElite from '../fonts/special-elite.woff?url';
 import leroyLettering from '../fonts/leroy-lettering.woff?url';
 import { slideFaceIn } from '../board/boardArt';
-import { buildOpsBox, isOpsRoom } from '../room/opsRoom';
+import { bedUnderBox, buildOpsBox, isOpsRoom } from '../room/opsRoom';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
 const TOP_M = { w: 160, d: 90 } as const;
@@ -162,7 +162,12 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
     place(t) {
       table = t; missionBytes = t.slide?.bytes ?? null;
       // (The operations room: the map alone, on its table; the units' tray is P9's, on the middle screen.)
-      if (p.mapHolder) p.mapHolder.add(t.lidPart);
+      if (p.mapHolder) {
+        p.mapHolder.add(t.lidPart);
+        // (The map table's well bed set just under the relief's lowest ground, its foot: none of the low ground covered.)
+        t.lidPart.updateWorldMatrix(true, true);
+        bedUnderBox(scene, t.relief.mesh.getWorldPosition(new THREE.Vector3()).y, TABLE.top + p.L.hingeY);
+      }
       else { p.zarges.lidInner.add(t.lidPart); p.zarges.baseInner.add(t.basePart); }
       // (Its layer sent now, while the case is shut or the olive screen up: not as the slide goes on.)
       if (missionBytes) { p.projector.slideShown('missions', missionBytes); p.projector.slideShown(on); }
