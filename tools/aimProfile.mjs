@@ -44,7 +44,10 @@ try {
   page.on('pageerror', e => report.errors.push(String(e)));
   await page.goto(lookFileUrl(FILE, `mission=${MISSION}`), { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
-  await page.evaluate(unit => { const s = window.__strike; s.setMoney(1e6); for (const t of ['hog', 'pig', 'heavy', 'light', unit]) s.buyNow(t); }, UNIT);
+  // (The aiming unit bought first: the tray holds six, the mission's own units among them, and a purchase past a full
+  // tray fails without a word, so bought last it was never there and another unit was aimed. The laptop, 2026-12-17.)
+  const bought = await page.evaluate(unit => { const s = window.__strike; s.setMoney(1e6); const isBought = s.buyNow(unit); for (const t of ['hog', 'pig', 'heavy', 'light']) if (t !== unit) s.buyNow(t); return isBought || s.pickType(unit); }, UNIT);
+  if (!bought) throw new Error(`aimProfile: the aiming unit ${UNIT} could not be bought (the tray full?)`);
   for (const at of AT) {
     // (Run on at x4 to the checkpoint, the column's lead struck now and then so the battle goes as one played.)
     const ended = await page.evaluate(async ({ at, plan, unit }) => {
@@ -64,7 +67,8 @@ try {
     }, { at, plan: PLAN, unit: UNIT });
     if (ended) { report.checkpoints.push({ at, skipped: 'the battle ended or the unit is missing' }); continue; }
     // (Wait out the aiming unit's readiness: the aim is drawn only by a ready unit.)
-    await page.evaluate(unit => { const s = window.__strike; for (let k = 0; k < 16; k++) s.stageCooldown(k, 99, 'ready', 1); s.pickType(unit); }, UNIT);
+    const isPicked = await page.evaluate(unit => { const s = window.__strike; for (let k = 0; k < 16; k++) s.stageCooldown(k, 99, 'ready', 1); return s.pickType(unit); }, UNIT);
+    if (!isPicked) { report.checkpoints.push({ at, skipped: `${UNIT} not in the tray` }); continue; }
     const target = await page.evaluate(dist => {
       const s = window.__strike, lead = s.roadVehicles()[0] ?? null;
       const p = s.leadIn(0) ?? lead;
@@ -94,8 +98,8 @@ try {
         gpuMean: gpu.length ? +(gpu.reduce((p, q) => p + q, 0) / gpu.length).toFixed(2) : null, vehicles: c.vehicles, wrecks: c.wrecks, bursts: c.bursts, aimed: s.forecastLoss() };
     });
     if (SHOT) await page.screenshot({ path: `${SHOT}-${at}s.png` });
-    report.checkpoints.push({ at, target, ...r });
-    console.log(JSON.stringify({ at, ...r }));
+    report.checkpoints.push({ at, unit: UNIT, target, ...r });
+    console.log(JSON.stringify({ at, unit: UNIT, ...r }));
   }
 } finally { await browser.close(); }
 if (OUT) writeFileSync(OUT, JSON.stringify(report, null, 1));
