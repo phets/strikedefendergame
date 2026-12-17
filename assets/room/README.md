@@ -24,8 +24,8 @@ roomModules.ts**, which lay the modules out by the room's layout (its walls' run
 | Node | What | Origin, frame | Triangles |
 |---|---|---|---|
 | `wall_bay` | one bay's width (2.3 m) of wall up to the ceiling (5.6 m), a cream steel skirting | bottom left, its face on z = 0 looking +Z | 20 |
-| `bay` | one cream steel bay before a wall: its post (left), the top beam, the ledge rail and its wooden ledge, the apron | bottom left at the wall's face; it stands 0.02 to 0.11 m out | 240 |
-| `bay_post` | the post that closes a run | its middle at x = 0 | 42 |
+| `bay` | one cream steel bay before a wall: its post (left), the top beam, the ledge rail, the apron, and the wooden ledge across its whole width in front of the post (a run's ledges make one) | bottom left at the wall's face; it stands 0.02 to 0.23 m out | 224 |
+| `bay_post` | the post that closes a run, as deep as the ledge so the ledge ends flush against it | x 0..0.09, just after the last bay | 42 |
 | `floor_tile`, `ceiling_tile` | a 2.3 m square of teal carpet (top at y = 0) and of dark ceiling (face at y = 0, looking down) | the square's corner, x and z 0..2.3 | 6, 20 |
 | `map_table` | steel legs and frame, a wooden rim 0.12 m round the map's well (2.7885 x 2.0735 m), the well's dark floor | the map's middle at the map's level; the floor 0.9 m under | 1,300 |
 

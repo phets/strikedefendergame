@@ -12,7 +12,7 @@ trim_sheet.py from SINNON's tiles; this file only maps onto its rows (TRIM).
     cream steel skirting at its foot; walls are runs of it, turned by the code to face the room;
   - `bay`: one cream steel bay standing before a wall (x 0..bay, z 0.02..0.11 in front of it): the post at its left
     (x = 0), the top beam, the ledge rail with its wooden ledge, the apron panel under it; `bay_post`, the post that
-    closes a run at its right end;
+    closes a run at its right end (x 0..post, as deep as the ledge so it stops flush against it);
   - `floor_tile`, `ceiling_tile`: a bay square of teal carpet (its top at y = 0) and of the dark ceiling (its face
     at y = 0 looking down), x and z 0..bay;
   - `map_table`: its origin the map's middle at the map's level, as the map lies (2.7885 x 2.0735 m well).
@@ -164,12 +164,14 @@ y0, y1 = -OFF - P, -OFF
 b.box(0, P, y0, y1, 0, H, "steel", skip=("-z",))                                           # its post, at its left
 b.box(P, B, y0, y1, MODULE["beam"], MODULE["beam"] + 1.5 * P, "steel")                     # the top beam
 b.box(P, B, y0 + 0.01, y1, MODULE["ledge"] - 0.06, MODULE["ledge"], "steel")               # the ledge rail
-b.box(P, B, y0 - 0.11, y0 + 0.01, MODULE["ledge"] - 0.03, MODULE["ledge"], "wood")         # the wooden ledge
+# the wooden ledge: the bay's whole width, its back on the posts' front, so a run's ledges make one ledge passing in
+# front of every post (each bay's butting the next's), ending flush against the run's closing post
+b.box(0, B, y0 - 0.12, y0, MODULE["ledge"] - 0.03, MODULE["ledge"], "wood")
 b.box(P, B, y1 - 0.01, y1, SK, MODULE["ledge"] - 0.06, "steel", skip=("-z", "+z", "+y", "-x", "+x"))   # the apron
 mods.append(b.done("bay", ROOM_MAT))
 
-c = Part()                                                    # bay_post: the run's closing post, its middle at x = 0
-c.box(-P / 2, P / 2, y0, y1, 0, H, "steel", skip=("-z",))
+c = Part()                                                    # bay_post: the run's closing post, just after its last bay
+c.box(0, P, y0 - 0.12, y1, 0, H, "steel", skip=("-z",))
 mods.append(c.done("bay_post", ROOM_MAT))
 
 f = Part()                                                    # floor_tile: x 0..B, y 0..-B (glTF z 0..B), its top at 0
