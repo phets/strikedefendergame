@@ -83,7 +83,7 @@ export async function buildOpsRoom(L: ZargesLayout, topY: number): Promise<THREE
 
 /** The room in grey boxes round the map of layout `L` on the table at `topY`; with `isModelled`, only the boxes the
  * room's models (buildOpsRoom) do not yet stand for: no floor, walls, bays or map table. */
-export function buildOpsBox(L: ZargesLayout, topY: number, isModelled = false): THREE.Group {
+function buildOpsBox(L: ZargesLayout, topY: number, isModelled = false): THREE.Group {
   const m = mapPlace(L, topY), g = new THREE.Group(), f = m.floor;
   g.name = 'ops room (grey box)';
   const mats = new Map<number, THREE.MeshStandardNodeMaterial>();

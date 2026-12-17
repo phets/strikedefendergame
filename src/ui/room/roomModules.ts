@@ -21,9 +21,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const MODULE = { bay: 2.3, ceil: 5.6 } as const;
 
 /** A point on the floor (x east, z south), m. */
-export interface FloorPoint { x: number; z: number }
+interface FloorPoint { x: number; z: number }
 /** A wall run, the room on its left from `a` to `b`, with the cream steel bays standing along it or not. */
-export interface WallRun { a: FloorPoint; b: FloorPoint; bays: boolean }
+interface WallRun { a: FloorPoint; b: FloorPoint; bays: boolean }
 /** The room's layout: the floor's level (y), its rectangle, its walls' runs. */
 export interface RoomLayout { floor: number; x0: number; x1: number; z0: number; z1: number; walls: readonly WallRun[] }
 
