@@ -52,3 +52,37 @@ npm run pack:assets
 `render_room.py` renders the review shots under the room's own light: dark, one warm spot on the table, a fainter cool
 one on each screen's place. `npm run pack:assets` writes `packed/room/ops-room.glb` (colour and ORM ETC1S, the normal
 map UASTC, the geometry meshopt-compressed).
+
+# The operations room's props (P5)
+
+Made by us in Blender by script (`tools/gen_ops_props.py`), each a node of `ops-props.glb` the room's code places (in
+game once the room's turned layout lands; until then the review renders only). The look: the R5 mock-up and the York
+photos (york-ref-1/2).
+
+| Node | What | Origin | Triangles |
+|---|---|---|---|
+| `roller_screen` | the pull-down screen's grey steel case, end caps, wall brackets | the roller's axis | 612 |
+| `roller_screen_fabric` | its fabric, 2.3 x 1.6 m, UV 0..1, material `screen` (the code projects onto it; it rolls up by its y scale) | its top edge's middle | 2 |
+| `roller_screen_bar` | the bottom slat, the pull cord and its ring | its top's middle (kept at the fabric's foot) | 224 |
+| `whiteboard`, `whiteboard_face` | an aluminium-framed board with its pen tray; its writing face (UV 0..1, material `whiteboard`) | its foot's middle on the wall | 420, 2 |
+| `plotting_board` | the dark perspex plotting board, two sheets in a cream steel frame with a middle mullion; the plot on the atlas | its foot's middle on the wall | 404 |
+| `chair_orange`, `chair_green` | a moulded shell chair on four steel legs; an office chair, green cloth on a five-star base | the floor under the seat | 2,848, 2,496 |
+| `wall_phone`, `desk_phone` | beige phones, a keypad each, the wall one's coiled cord | its back on the wall; its foot | 1,404, 370 |
+| `papers` | three typed forms | their foot | 6 |
+| `bin` | a black plastic waste bin | its foot | 316 |
+| `gallery_railing` | 3 m of the gallery's rail: two rails, three posts, cream steel | its start on the deck, running +X | 1,024 |
+| `display_plate_e`, `display_plate_t` | the red DISPLAY E and DISPLAY T plates | their back's middle | 52 each |
+
+10,232 triangles for one of each. Every prop has UV2 (`lightmap`) alone in 0..1.
+
+- **`ops-props_{albedo,normal,orm}.png`** (1024, `tools/props_atlas.py`): swatch cells from SINNON tiles (orange,
+  green, beige, black, screen, board, red: `sinnon/<name>/`, `sources.json`; the cream steel and the grey metal from
+  the room's steel tile) and cells drawn by code (the perspex plot, the DISPLAY plates' lettering in Arial Bold, two
+  typed forms in Courier, a keypad).
+- **Materials:** `props` (the atlas), `screen` and `whiteboard` (plain: the code draws on them).
+
+```
+python assets/room/tools/props_atlas.py <absolute path of assets/room>
+blender -b --factory-startup -P assets/room/tools/gen_ops_props.py -- <absolute path of assets/room>
+blender -b --factory-startup -P assets/room/tools/render_props.py -- <absolute path of assets/room> <out dir>
+```
