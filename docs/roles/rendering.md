@@ -122,10 +122,11 @@ This game is WebGPU (HOUSE-RULES 0).
   the AAA's reach a yellow line, the SAM's a purple one, the AAA still firing but in short realistic bursts).
   `src/ui/reachLines.ts` draws a ring of thrown ink in the one pen at the rules' range (`AaSpec.range`; the rules' reach
   is a plain circle, `air.ts reaches`) round every anti-aircraft vehicle running (zsu234, sa9, nest), every mission,
-  from `battleMarks.ts`. Inks: gun `255,190,0`, missile `175,55,230` (the marks' AAA amber `255,170,40` and SAM violet
-  `190,110,255`, pushed to yellow and deepened). The yellow is a highlighter's ink (`Ink.bright`, shape flag 1024,
+  from `battleMarks.ts`. Inks: gun `255,155,0`, missile `200,30,255` (the marks' AAA amber `255,170,40` and SAM violet
+  `190,110,255`, deepened and saturated). A line only: a trial wash inside it (as the zones' edge) read better at 2 km
+  but was left out (a line, not a fill: the lead, 2026-12-17). The yellow is a highlighter's ink (`Ink.bright`, shape flag 1024,
   `run.most` in markNode.ts): held to INK_MOST (0.42) a yellow came out olive on the meadows; it may let through
-  INK_BRIGHT (0.6), still only a multiply (no channel over 1, never lighter). `aaReach.ts` is now `aaFire.ts`: no
+  INK_BRIGHT (0.5), still only a multiply (no channel over 1, never lighter). `aaReach.ts` is now `aaFire.ts`: no
   sweep, no reach-edge spurts, no flak necklace, no SA-9 ranging shots; a gun at rest fires 0.5-1.1 s bursts in 60 % of
   9 s slots (tracer climbing 29-60 degrees, burning out at 0.6 of its reach), a muzzle flicker and a little gun smoke; a
   gun firing at an aircraft flashes at the muzzle and leaves flak hanging round that aircraft (kept frame to frame).

@@ -31,7 +31,7 @@ export const INK_MOST = 0.42;
 /** The brightest a highlighter's ink may be (Ink.bright: the air defence's yellow reach line, src/ui/reachLines.ts;
  * the owner, 2026-12-17, "a yellow line"): a yellow held to INK_MOST comes out olive on the meadows, so a highlighter
  * lets more through; still only ever darker (no channel over 1). */
-export const INK_BRIGHT = 0.6;
+export const INK_BRIGHT = 0.5;
 
 /** A seeded random draw (mulberry32): the same grain every run. */
 function drawFrom(seed: number): () => number {

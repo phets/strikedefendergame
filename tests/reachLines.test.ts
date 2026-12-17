@@ -54,7 +54,7 @@ describe('the reach lines', () => {
     s.vehicles[1]!.along = -1;
     expect(reachLinesOf(s)).toHaveLength(AA_TYPES.length - 2);
   });
-  it('is drawn as a whole ring in the one pen, yellow a gun\'s, purple a launcher\'s', () => {
+  it('is drawn as a whole ring in the one pen, yellow a gun\'s, purple a launcher\'s, a line only', () => {
     const s = battleWith(400), drawn: { r: number; from: number; to: number; ink: Ink }[] = [];
     const layer = { ground: { arc: (_c: unknown, r: number, from: number, to: number, ink: Ink) => drawn.push({ r, from, to, ink }) } } as unknown as MarkLayer;
     mountReachLines(layer, s);
@@ -62,6 +62,7 @@ describe('the reach lines', () => {
     for (const [k, d] of drawn.entries()) {
       const aa = typeOf(s.cfg, s.vehicles[k]!).aa!;
       expect([d.from, d.to]).toEqual([0, 1]);
+      expect(d.r).toBe(aa.range);
       expect(d.ink.pen && d.ink.thrown).toBe(true);
       expect(d.ink.rgb).toBe(aa.kind === 'gun' ? REACH_INK.gun : REACH_INK.missile);
       // (The yellow a highlighter's ink: held to the darker inks' luminance it came out olive.)

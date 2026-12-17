@@ -19,7 +19,7 @@ import { thrown } from './thrownKit';
 /** The inks, "r,g,b": a gun's yellow (the marks' AAA amber, 255,170,40, pushed to yellow, the owner's colour) and a
  * launcher's purple (the marks' SAM violet, 190,110,255, deeper and redder: the paler violet read as our blue on the
  * meadows), and their strength. */
-export const REACH_INK = { gun: '255,190,0', missile: '175,55,230', alpha: 1 } as const;
+export const REACH_INK = { gun: '255,155,0', missile: '200,30,255', alpha: 1 } as const;
 
 /** One reach line: its middle, its radius, m, and whose (a gun's, a missile's). */
 interface ReachLine { at: Pt; r: number; kind: 'gun' | 'missile' }
@@ -40,10 +40,11 @@ function eachReach(s: Battle, fn: (at: Pt, r: number, kind: ReachLine['kind']) =
   }
 }
 
-/** The inks, made once. */
+/** The inks, made once: a gun's a highlighter's (Ink.bright). */
 const INKS = { gun: { ...thrown(REACH_INK.gun, REACH_INK.alpha), bright: true }, missile: thrown(REACH_INK.missile, REACH_INK.alpha) } as const;
 
-/** Battle `s`'s reach lines added to `layer`'s ground. */
+/** Battle `s`'s reach lines added to `layer`'s ground: a line only, no fill or wash (the owner asked for "a yellow
+ * line"; the map's filled zones are the front's). */
 export function mountReachLines(layer: MarkLayer, s: Battle): void {
   eachReach(s, (at, r, kind) => layer.ground.arc(at, r, 0, 1, INKS[kind]));
 }
