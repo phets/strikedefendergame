@@ -1,7 +1,7 @@
 /**
  * The puff atlas of the video game's smoke layer (smoke.ts): SMOKE_SHAPES.n soft, irregular puffs of smoke and dust,
  * drawn once at load by code (no file), for the puffs that would otherwise be the same soft round stamped over and
- * over (the anti-aircraft's spurts along its reach's edge and its flak, aaReach.ts; the owner, 2026-12-14, after the
+ * over (the anti-aircraft's spurts along its reach's edge and its flak, aaReach.ts, now aaFire.ts; the owner, 2026-12-14, after the
  * dirt's PR: "Yes, vary them"). Four kinds, two of each: a cauliflower of lobes, a wisp drawn out along the card's x,
  * a double puff, and a ragged spread. Deterministic: the same texels every load.
  *

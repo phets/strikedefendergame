@@ -90,6 +90,8 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
       const p = vehiclePlace(battle, v);
       return view.project({ ...p, z: area.heightAt(p.x, p.y) });
     },
+    aaPlaces() { return battle.vehicles.filter(w => w.hp > 0 && w.along >= 0 && typeOf(table, w).aa).map(w => { const p = vehiclePlace(battle, w); return { type: w.type, x: p.x, y: p.y }; }); },
+    aaFiring() { return Object.keys(battle.gunsOn); },
     overAa(seconds) {
       const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && typeOf(table, w).aa);
       if (!v) return null;

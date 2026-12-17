@@ -12,7 +12,7 @@ export interface Screen { x: number; y: number; radius: number; t: number; until
  * high over the ground its foot is, m (a burning house's roof: 0 when not given). */
 export interface Signal { x: number; y: number; colour: readonly number[]; density?: number; size?: number; isBurning?: boolean; z?: number }
 
-/** A puff placed by its caller (the anti-aircraft's flak, trails and bursts: aaReach.ts): where (z above sea level), its
+/** A puff placed by its caller (the anti-aircraft guns' smoke and flak: aaFire.ts): where (z above sea level), its
  * size, m, its life share (0 to 1), its colour (linear), density and seed; `isShaped`: one of the puff atlas's shapes
  * (smokeAtlas.ts), its seed's, not the soft round. */
 export interface LoosePuff { x: number; y: number; z: number; size: number; f: number; colour: readonly number[]; density: number; seed: number; isShaped?: boolean }

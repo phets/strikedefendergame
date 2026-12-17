@@ -116,6 +116,33 @@ This game is WebGPU (HOUSE-RULES 0).
 - **Tools on a local branch** (`sdg-table`, 1f94e1f, never pushed): `?logBuilds` (logs every pipeline built after
   Start) and a smoke start-profile. They're worth a tools-only PR when the next first-frame hunt needs them.
 
+## Current state (2026-12-17)
+
+- **The air defence's reach as projector lines, its fire subtle** (`look/air-defence-reach-lines`; the owner, 2026-12-17:
+  the AAA's reach a yellow line, the SAM's a purple one, the AAA still firing but in short realistic bursts).
+  `src/ui/reachLines.ts` draws a ring of thrown ink in the one pen at the rules' range (`AaSpec.range`; the rules' reach
+  is a plain circle, `air.ts reaches`) round every anti-aircraft vehicle running (zsu234, sa9, nest), every mission,
+  from `battleMarks.ts`. Inks: gun `255,155,0`, missile `200,30,255` (the marks' AAA amber `255,170,40` and SAM violet
+  `190,110,255`, deepened and saturated). The look is the owner's pick of the art
+  director's concept I (2026-12-17; a Morse version came before it): round each unit a 22 m ring hatched on its inner
+  side (`UNIT_RING`: hatches at 45 degrees, all leaning one way, 4.5 m deep, about 8 m apart, `hatchesOf`), and at its
+  reach one solid line with a light shading just inside it as the front's zones have (`WASH`: bands ending at the line,
+  about 0.15 at it, fading over some 30 m, a 0.02 tint over the inside). Every stroke the same: the pen close up, 2 px
+  on the screen at the camera's target farther off (`lineWidth`, steps of the square root of 2 with hysteresis). The
+  strokes are inked `solid` (shape flag 2048, `SOLID_FELT` 0.78 in markNode.ts): the felt's breaks made the small ring a
+  string of beads. Thrown strokes given in `metres` have their colours parted no more than a pen's (a rainbow barcode
+  otherwise). Trap: over a wood the 22 m ring lands on the crowns, as all projected ink does, so seen from the side it
+  breaks up at the forest's edge. The yellow is a highlighter's ink
+  (`Ink.bright`, shape flag 1024, `run.most` in markNode.ts): held to INK_MOST (0.42) a yellow came out olive; it may
+  let through INK_BRIGHT (0.5), still only a multiply (no channel over 1, never lighter). `aaReach.ts` is now `aaFire.ts`: no
+  sweep, no reach-edge spurts, no flak necklace, no SA-9 ranging shots; a gun at rest fires 0.5-1.1 s bursts in 60 % of
+  9 s slots (tracer climbing 29-60 degrees, burning out at 0.6 of its reach), a muzzle flicker and a little gun smoke; a
+  gun firing at an aircraft flashes at the muzzle and leaves flak hanging round that aircraft (kept frame to frame).
+  `?aafire=0` (was `?reach=0`) leaves the fire out. The front's filled red/blue zones are not reach circles (each side's
+  held ground, the front's rule) and stay. Shots: `node tools/reachLineShots.mjs <look file> <out>`; hook `aaPlaces()`.
+  Traps: a felt line's yellow on yellow-green meadows reads only by the blue it takes away; at wide zoom the one pen is
+  under a px and every line (front, reach) is faint, by the owner's one-pen rule.
+
 ## Current state (2026-11-30)
 
 - **The battle starts whole** (`look/battle-pipeline-ready`, 2026-12-17; the laptop's diagnosis: through the try-out
