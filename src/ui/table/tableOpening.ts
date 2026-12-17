@@ -21,6 +21,7 @@ import { BAND_ENDS, newSheetMotion } from './loadingSheet';
 import { mapsSlide } from '../board/boardLayout';
 import { newHandError } from '../board/handPush';
 import { caseShot, shotBetween, titleShot } from './tableShots';
+import { galleryShot, isOpsRoom } from '../room/opsRoom';
 import { TABLE } from './tableScene';
 import { chapterNameOf, type TableParts } from './tableState';
 
@@ -64,6 +65,8 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
   let held: { t: number; share: number; done: boolean } | null = null;
   const shots = () => {
     const L = st.room!.layout, aspect = p.camera.aspect;
+    // (The operations room: the gallery's one fixed view, the opening's and the chooser's alike.)
+    if (isOpsRoom()) { const g = galleryShot(L, TABLE.top); return { title: g, chooser: g }; }
     return { title: titleShot(L, TABLE.top, aspect), chooser: caseShot(L, TABLE.top, aspect) };
   };
   /** The opening's state at the screen's clock now, shown. */

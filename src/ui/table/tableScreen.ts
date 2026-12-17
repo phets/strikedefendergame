@@ -32,6 +32,7 @@ import type { Mission } from '../../rules/mission';
 import { EXAGGERATION } from './relief';
 import { loadTableKit } from './tableArt';
 import { NEAR_PLANE, titleShot } from './tableShots';
+import { galleryShot, isOpsRoom } from '../room/opsRoom';
 import { createChapterTable } from './chapterTable';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
@@ -114,7 +115,8 @@ function makeParts(base: Pick<TableParts, 'st' | 'root' | 'camera' | 'hook' | 'r
   const { st, root, camera, rd } = base, p = { ...base } as TableParts;
   p.hitLayer = createHitLayer(root);
   p.world = createWorldLayer({ renderer: rd.renderer, camera, controls: st.controls, chapters: st.chapters, missions: st.missions, scene: () => st.scene, picked: () => st.picked, chain: () => ({ pipeline: rd.pipeline, worldPass: rd.worldPass }) });
-  p.rig = createCameraRig(camera, titleShot(zargesLayout(0, TABLE.reliefZ), TABLE.top, camera.aspect), () => st.nowS);
+  const L0 = zargesLayout(0, TABLE.reliefZ);
+  p.rig = createCameraRig(camera, isOpsRoom() ? galleryShot(L0, TABLE.top) : titleShot(L0, TABLE.top, camera.aspect), () => st.nowS);
   p.table = createChapterTable(p);
   p.opening = createOpening(p, () => { void load(p); }, id => reload(p, id));
   p.input = createTableInput(p);
