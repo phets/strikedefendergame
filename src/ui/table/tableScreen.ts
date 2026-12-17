@@ -48,10 +48,7 @@ import { createTableBrief } from './tableBrief';
 import { createOpening, isOpeningOff } from './tableOpening';
 import { zargesLayout } from './zargesLayout';
 import { forgetStar, TABLE } from './tableScene';
-
-/** How long the olive screen takes to fade over the opening, s; how long the loading takes before its bar fades in
- * on the olive screen, s (the owner, 2026-12-11: "If it takes more than 5s add a small simple loading bar"). */
-const PICTURE_FADE_S = 0.6, BAR_AFTER_S = 5;
+import { fadeOlive, runOliveBar } from '../oliveScreen';
 
 /** The chapter screen in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table
  * `balance` they are laid over), each one's model in `models`, chapter `focus` the one in the case; `controls` what its
@@ -60,7 +57,8 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   const hook = installTableHook();
   // (The page's start: every warm-up whole until the start is done, src/game/startup.ts.)
   beginStartup();
-  runLoadingBar();
+  // (The olive screen's line following the opening's load: src/ui/oliveScreen.ts.)
+  runOliveBar(openingShare);
   const startedAtMs = performance.now(), root = mountRoot(host, gpu.canvas);
   const query = new URLSearchParams(location.search), openingOff = isOpeningOff(query);
   const rd = createTableRenderer(gpu, query);
@@ -199,7 +197,7 @@ async function reload(p: TableParts, id: string): Promise<void> {
 }
 
 /** The screen drawn: the olive screen (the owner, 2026-12-11, "a flat military olive green screen with POINT ALPHA 1985
- * written in military font, small, in the middle of the screen", index.html and look/game.html `#splash`) faded over
+ * written in military font, small, in the middle of the screen", src/ui/oliveScreen.ts) faded over
  * the opening's first frame, the checks' hook set and their clock started. */
 function shown(p: TableParts, startedAtMs: number): void {
   const { hook } = p;
@@ -207,32 +205,7 @@ function shown(p: TableParts, startedAtMs: number): void {
   window.__tableShownAt ??= performance.now();
   hook.builtMs = Math.round(performance.now() - startedAtMs);
   hook.ready = !isStarting();
-  // (The look's old loading meter (look/game.html) is not this screen's.)
-  document.getElementById('loading')?.remove();
   fadeOlive();
-}
-
-/** The olive screen's loading bar (`#splash i`), shown once the opening's own load has taken BAR_AFTER_S, its width
- * that load's share done (src/game/startup.ts `openingShare`), until the olive screen goes. */
-function runLoadingBar(): void {
-  const olive = document.getElementById('splash'), bar = olive?.querySelector<HTMLElement>('i');
-  if (!olive || !bar) return;
-  const tick = () => {
-    if (!olive.isConnected) return;
-    if (performance.now() / 1000 > BAR_AFTER_S) bar.style.opacity = '1';
-    bar.style.setProperty('--done', `${openingShare()}`);
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-}
-
-/** The olive screen faded off the opening, then taken away. */
-function fadeOlive(): void {
-  const olive = document.getElementById('splash');
-  if (!olive) return;
-  olive.style.transition = `opacity ${PICTURE_FADE_S}s linear`;
-  requestAnimationFrame(() => { olive.style.opacity = '0'; });
-  setTimeout(() => olive.remove(), PICTURE_FADE_S * 1000 + 50);
 }
 
 /** The screen the outer loop holds (src/game/stage.ts TableScreen). */
