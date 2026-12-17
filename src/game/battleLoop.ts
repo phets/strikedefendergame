@@ -22,6 +22,7 @@ import { pageFlags } from './pageFlags';
 import type { ProfileDirector } from './profileDirector';
 import type { BattleRun } from './stage';
 import type { StrikeHook } from './strikeHookTypes';
+import { fadeOlive } from '../ui/oliveScreen';
 
 /** The longest the game waits for the HUD's first paint before its first battle step, ms (prepaint). */
 const PREPAINT_MS = 3000;
@@ -110,6 +111,8 @@ export function startLoop(ctx: BattleCtx, parts: LoopParts): BattleRun {
       // 300 ms (the look's file, 2026-11-26), now spent before the clock runs, the view's frame timing started after it.
       isFirst = false;
       onBegun();
+      // (The olive screen of a battle's page faded off its first frame: src/ui/oliveScreen.ts.)
+      fadeOlive();
       void prepaint().then(() => {
         if (isOver) return;
         view.restartTiming?.(); last = performance.now(); frameId = requestAnimationFrame(frame);
@@ -146,12 +149,12 @@ export function startLoop(ctx: BattleCtx, parts: LoopParts): BattleRun {
 }
 
 /** The HUD painted once (the first-frame freeze, 2026-11-26: the browser's first raster of the HUD's page cost about
- * 300 ms on the GPU's own thread, holding the picture): the loading screen gone (look/game.html takes it away after the
- * picture's first frame, and what it covers is not painted), every picture of the HUD decoded (the cards' portraits,
+ * 300 ms on the GPU's own thread, holding the picture): the olive screen gone (faded off the first frame,
+ * src/ui/oliveScreen.ts, and what it covers is not painted), every picture of the HUD decoded (the cards' portraits,
  * the tray's, the plates), its faces loaded, then PREPAINT_FRAMES frames painted. At most PREPAINT_MS in all. */
 async function prepaint(): Promise<void> {
   const until = performance.now() + PREPAINT_MS, nextFrame = () => new Promise(r => requestAnimationFrame(r));
-  while (document.getElementById('loading') && performance.now() < until) await nextFrame();
+  while (document.getElementById('splash') && performance.now() < until) await nextFrame();
   await Promise.race([
     Promise.all([...document.querySelectorAll('img')].map(i => i.decode().catch(() => undefined))).then(() => document.fonts.ready),
     new Promise(r => setTimeout(r, Math.max(0, until - performance.now()))),

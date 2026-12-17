@@ -37,6 +37,24 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-17): the olive screen, the only loading screen
+
+The owner (2026-12-17): the old green LED loading screen (look/game.html `#loading`: brushed metal, 24 lit cells, a
+seven-segment number, a VFD plate POINT ALPHA 1985) gone everywhere, the olive screen the only one. It showed on a
+battle's page (`?mission`: the try-out link, a mission's AGAIN, which reloads it) for some 33 s, and on `?table`; on a
+cold page it sat under the olive. Its CSS, fonts, markup and script are deleted.
+
+- **One implementation:** `src/ui/oliveScreen.ts` (`runOliveBar`, `fadeOlive`, `followBattleLoad`, `stageShare`). The
+  `#splash` block in index.html and look/game.html is the same in both (tests/oliveScreen.test.ts, which also fails on
+  any `#loading`/meter left in a page). Only `?splash=off` or no WebGPU take it away now (not `?mission`, `?table`).
+- **The table's page:** the line follows `openingShare` (tableScreen.ts); faded at the opening's first frame, which
+  hands on to the loading sheet as before.
+- **A battle's page:** the line follows the old meter's source, the build's payload and the look's stages
+  (`stageShare`, its STAGE_AT table); faded at the battle's first frame (battleLoop.ts, and the look's `firstFrame`);
+  `prepaint` waits for `#splash` gone. smoke:owner's "loading screen seen after ready" watches `#splash` (fading ignored).
+- **Shots:** `node tools/bootScreenShots.mjs <out> [query]` (a frame every 1.5 s while a boot screen is up; `boot.json`
+  says which screen and the line's share; it fails if `#loading` is ever seen).
+
 ## Current state (2026-12-16): the loading sheet (the owner's "H, ticked down sheet")
 
 The title slide no longer types its line out with the load: it shows whole. After its first beat (`TRACE_S`, 1.6 s) the

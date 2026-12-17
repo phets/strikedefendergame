@@ -43,6 +43,7 @@ import { HUD_PANELS, hudMount } from './battleHud';
 import { mountPanels } from '../ui/panels';
 import { startLoop } from './battleLoop';
 import { clockStartOf } from '../ui/missionClock';
+import { followBattleLoad } from '../ui/oliveScreen';
 import { createProfileDirector } from './profileDirector';
 import { battleLayers, landedOf, layBattle, loadBattleModels } from './battleSetup';
 
@@ -89,6 +90,8 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   // dive's hand-over (src/game/stage.ts).
   const play = beginPlay(BALANCE, { gpu, sound: audio, fresh: () => freshTable(isLookMode), ...(prepareWorld ? { prepareWorld } : {}), run: (lay, from, world) => { freshBalance(isLookMode); return runBattle(kit, lay(), from, world.view); } });
   if (!play) return;
+  // (A battle's page: the olive screen's line following its load, src/ui/oliveScreen.ts.)
+  followBattleLoad();
   await runBattle(kit, play);
 }
 
