@@ -26,6 +26,7 @@ import { Fn, If, Loop, acos, atan, smoothstep, clamp, cross, dot, float, floor, 
 import { CELL, RADIUS } from './faces';
 import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX } from './markLayout';
 import { FELT } from './feltGrain';
+import { MORSE } from './morse';
 import type { MarkGpu } from './markTypes';
 import { zonesOver } from './frontZones';
 import { FILM, FILM_INKS, LENS_AXIS, PEN_M, filmOver, lensAt, lensShift, sheetAt, thrownInk } from './projector';
@@ -349,7 +350,17 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const phase = along.div(onward).mod(dashOn.add(dashOff)), gap = abs(phase.sub(dashOn.mul(0.5))).sub(dashOn.mul(0.5)).max(0);
   // (`reach` a variable too: built first in the glow's branch, only where the stroke is dashed, a solid stroke's casing
   // read the last dashed shape's reach, or 0, and inked its whole tile: the dark squares round the pointer, 2026-12-11.)
-  const reach = select(dashOn.greaterThan(0), vec2(gap, abs(dpx)).length(), abs(dpx)).toVar(), dash = select(dashOn.greaterThan(0), clamp(half.sub(reach).add(1), 0, 1), float(1));
+  // (A Morse pattern, Ink.morse (t4.x its unit, m, less than 0; t4.y its code): the unit the pixel lies in along the
+  // stroke in metres, held to the ground; the element round it (its inked neighbours, a dash three units) a capsule as
+  // wide as the stroke, so a dot one stroke wide is round; a pixel in an empty unit is off it.)
+  const isMorse = t4.x.lessThan(0), unitM = t4.x.negate().max(1e-3), isSam = t4.y.greaterThan(1.5);
+  const period = select(isSam, int(MORSE.sam.period), int(MORSE.aaa.period)), mask = select(isSam, int(MORSE.sam.mask), int(MORSE.aaa.mask));
+  const pu = along.div(unitM), unit = int(floor(pu)), inked = (j: THREE.Node<'int'>) => float(mask.shiftRight(j.add(period.mul(2)).mod(period)).bitAnd(1));
+  const left = inked(unit.sub(1)).mul(inked(unit.sub(2)).add(1)), right = inked(unit.add(1)).mul(inked(unit.add(2)).add(1));
+  const middle = float(unit).add(0.5).add(right.sub(left).mul(0.5)), length1 = left.add(right).add(1);
+  const coreM = length1.mul(unitM).sub(t2.y.mul(2)).mul(0.5).max(0), offM = abs(pu.sub(middle)).mul(unitM).sub(coreM).max(0);
+  const morseGap = select(inked(unit).greaterThan(0.5), offM.div(onward), float(1e4));
+  const reach = select(isMorse, vec2(morseGap, abs(dpx)).length(), select(dashOn.greaterThan(0), vec2(gap, abs(dpx)).length(), abs(dpx))).toVar(), dash = select(dashOn.greaterThan(0), clamp(half.sub(reach).add(1), 0, 1), float(1));
   // (A hollow glyph, its casing given less than 0: only a band that wide inside its edge, in its colour.)
   const hollow = t4.z.negate().max(0), isHollow = isGlyph.and(hollow.greaterThan(0));
   const cover = select(isHollow, clamp(float(0.5).sub(abs(dpx.add(hollow.mul(0.5))).sub(hollow.mul(0.5))), 0, 1), select(isFill, clamp(float(0.5).sub(dpx), 0, 1), clamp(half.sub(reach).add(0.5), 0, 1))).toVar();
@@ -367,10 +378,10 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const lampR = cover.toVar(), lampB = cover.toVar(), felt = float(1).toVar();
   if (s.lamp) {
     const lamp = s.lamp, hasWay = kind.lessThan(2.5).or(kind.greaterThan(KIND.quad - 0.5).and(kind.lessThan(KIND.quad + 0.5)));
-    // (A pen stroke's colours parted at most `PEN_PARTING` of its width: a thin line far off was all fringe, a rainbow
+    // (A pen stroke's colours, and a Morse pattern's, parted at most `PEN_PARTING` of its width: a thin line far off was all fringe, a rainbow
     // hatch at a low angle.)
     const parting = select(hasWay, dot(normal, lamp.shift).div(across), float(0)).toVar();
-    If(isPen, () => { parting.assign(clamp(parting, half.mul(-PEN_PARTING), half.mul(PEN_PARTING))); });
+    If(isPen.or(isMorse), () => { parting.assign(clamp(parting, half.mul(-PEN_PARTING), half.mul(PEN_PARTING))); });
     const isPlain = isHollow.or(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0))).or(kind.greaterThan(KIND.roof - 0.5)).not();
     // (A fill on film (a gun's burst filled) whole to its edges, its soft edge laid outside them: the fan's triangles
     // meet at half cover each on their shared edges otherwise, a seam on every ray and a speckle where they meet.)

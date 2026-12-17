@@ -110,7 +110,7 @@ function writeShape(sent: Sent, k: number, s: Shape): number {
   // (A glyph's turn where its glow would be: a fill has no glow; a ground glyph's, markLayer.ts groundText.)
   data[10] = s.anchor; data[11] = glyph ? p[8] ?? 0 : i.glow ?? 0;
   data[12] = rgb[0]; data[13] = rgb[1]; data[14] = rgb[2]; data[15] = i.alpha ?? 1;
-  data[16] = glyph ? s.bold ?? 0 : i.dash?.[0] ?? 0; data[17] = i.dash?.[1] ?? 0;
+  data[16] = glyph ? s.bold ?? 0 : i.morse ? -i.morse.unit : i.dash?.[0] ?? 0; data[17] = i.morse ? i.morse.code : i.dash?.[1] ?? 0;
   data[18] = glyph && i.hollow ? -i.hollow : i.casing ?? 0; data[19] = i.under ?? 0;
   // (A hatched triangle: its dashes' and casing's texels, which a fill does not read, carry the hatch.)
   if (i.hatch && s.kind === KIND.triangle) { data[16] = i.hatch.spacing; data[17] = i.hatch.width; data[18] = (i.hatch.slant * Math.PI) / 180; }
