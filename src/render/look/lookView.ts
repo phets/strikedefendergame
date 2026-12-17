@@ -695,16 +695,23 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       stages.uploaded = Math.round(performance.now() - t0);
       // (The start rung only, before the table's lamp is lit, so a slow machine starts; the rest warmed behind the table
       // after (warmMore), for as long as it is shown.)
+      // (The staged collapses' bakes built with the world, as the link's warm-up does: left to the table's warmLater, a
+      // Start pressed before it ended left their pipelines to the battle's own hidden warm-up, ~3 s into play.)
+      const staged = await look.collapses?.warmParts();
+      if (staged) staged.parts.visible = true;
       const rungs = [warmFrom];
-      for (const [n, k] of rungs.entries()) {
-        applyRung(rungOf(k), rungOf(k).scale, k);
-        const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * READY_SHORT * ((n + f) / rungs.length)));
-        stages[`warmRung${k}`] = Math.round(performance.now() - t0);
-        report[`warmRung${k}`] = r;
-        warmed.add(shaderKey(rungOf(k)));
-        // (Its materials with the other sun, SHADOWS ONCE the other way, are warmMore's first, behind the lit table: 13.6 s
-        // of the dark lamp on the 3070. A press before they are built builds them in the graphics panel's pause.)
-      }
+      try {
+        for (const [n, k] of rungs.entries()) {
+          applyRung(rungOf(k), rungOf(k).scale, k);
+          const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * READY_SHORT * ((n + f) / rungs.length)));
+          stages[`warmRung${k}`] = Math.round(performance.now() - t0);
+          report[`warmRung${k}`] = r;
+          warmed.add(shaderKey(rungOf(k)));
+          // (Its materials with the other sun, SHADOWS ONCE the other way, are warmMore's first, behind the lit table: 13.6 s
+          // of the dark lamp on the 3070. A press before they are built builds them in the graphics panel's pause.)
+        }
+        staged?.done();
+      } finally { staged?.parts.removeFromParent(); }
       // The page's own pictures drawn into their targets with the view's settings on (the unit shelf's: drawn behind the
       // table with the table's, its every material would be built again in the dive).
       for (const draw of [...(options.warmDraws ?? []), ...(later?.warmDraws ?? [])]) await swap.asOwn(async () => { draw(); });
@@ -735,8 +742,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   }
   settings.reapply();
   if (isBehind) { stages.warm = Math.round(performance.now() - t0); return view; }
-  // The staged collapses' bakes (loaded after the world) built now too, as the table's warmLater builds them behind it:
-  // else the battle's own staged warm-up made their pipelines ~3 s into play.
+  // The staged collapses' bakes (loaded after the world) built now too, as warmBehind builds them: else the battle's own
+  // staged warm-up made their pipelines ~3 s into play.
   const staged = await look.collapses?.warmParts();
   if (staged) { try { staged.parts.visible = true; await warmUp(scene, () => look.renderAsIs()); staged.done(); } finally { staged.parts.removeFromParent(); } }
   // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
