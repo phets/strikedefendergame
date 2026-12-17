@@ -15,7 +15,9 @@ trim_sheet.py from SINNON's tiles; this file only maps onto its rows (TRIM).
     closes a run at its right end (x 0..post, as deep as the ledge so it stops flush against it);
   - `floor_tile`, `ceiling_tile`: a bay square of teal carpet (its top at y = 0) and of the dark ceiling (its face
     at y = 0 looking down), x and z 0..bay;
-  - `map_table`: its origin the map's middle at the map's level, as the map lies (2.7885 x 2.0735 m well).
+  - `map_table`: its origin the map's middle at the map's level, as the map lies (2.7885 x 2.0735 m well, a dark tub
+    MAP_TABLE.well deep under the rim); `map_table_bed`, the well's floor (its top at its origin), which the code sets
+    just under the relief's lowest ground.
 - **Materials:** `room` (every module but the table) and `map_table` (its own, so the table projector's light can be
   kept to it, the plan's P2), both the trim sheet. The code merges the placed modules into one mesh a material: two
   draws for the whole shell.
@@ -31,7 +33,7 @@ OUT = os.path.abspath(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv el
 
 # ---------------------------------------------------------------- measures (opsRoom.ts; the map's lid)
 MAP = {"hx": 2.7885 / 2, "hy": 2.0735 / 2}                     # the map's half width (x) and half depth (y)
-MAP_TABLE = {"high": 0.9, "rim": 0.12, "leg": 0.06, "frameH": 0.16}
+MAP_TABLE = {"high": 0.9, "rim": 0.12, "leg": 0.06, "frameH": 0.16, "well": 0.45}     # well: the tub's depth under the rim
 # A bay's width, the ceiling's and the bays' heights, a post's side, the ledge's and the beam's heights, the skirting's.
 MODULE = {"bay": 2.3, "ceil": 5.6, "high": 3.4, "post": 0.09, "ledge": 0.8, "beam": 3.0, "skirt": 0.1, "off": 0.02}
 FLOOR = -MAP_TABLE["high"]
@@ -192,8 +194,11 @@ for (x0, x1, y0, y1) in ((-hx - rim, hx + rim, hy, hy + rim), (-hx - rim, hx + r
     t.box(x0, x1, y0, y1, top - fh, top - 0.008, "wood")
     # the chamfered top: a slightly narrower cap
     t.box(x0 + 0.004, x1 - 0.004, y0 + 0.004, y1 - 0.004, top - 0.008, top, "wood", skip=("-z",))
-# the well's floor under the map (the relief lies on it) and its inner walls, dark
-t.box(-hx, hx, -hy, hy, top - fh - 0.02, top - fh, "dark", skip=())
+# the well: a dark tub under the rim, WELL deep, open at its top (the relief stands in it); its bed is its own node,
+# map_table_bed, that the code sets just under the relief's lowest ground
+for (x0, x1, y0, y1) in ((-hx, hx, hy - 0.01, hy), (-hx, hx, -hy, -hy + 0.01), (-hx, -hx + 0.01, -hy, hy), (hx - 0.01, hx, -hy, hy)):
+    t.box(x0, x1, y0, y1, top - fh - MAP_TABLE["well"], top - fh, "dark", skip=("+z",))
+t.box(-hx, hx, -hy, hy, top - fh - MAP_TABLE["well"] - 0.01, top - fh - MAP_TABLE["well"], "dark", skip=("+z",))
 # the steel frame (an apron under the rim) and the legs, dark steel; stretchers near the floor
 ap = 0.08
 for (x0, x1, y0, y1) in ((-hx, hx, hy, hy + 0.02), (-hx, hx, -hy - 0.02, -hy), (-hx - 0.02, -hx, -hy, hy), (hx, hx + 0.02, -hy, hy)):
@@ -208,9 +213,12 @@ for sx in (-1, 1):
 for sy in (-1, 1):
     t.box(-lx, lx, sy * ly - 0.015, sy * ly + 0.015, FLOOR + 0.15, FLOOR + 0.18, "dark")
 table_obj = t.done("map_table", TABLE_MAT)
+bed = Part()                                                  # map_table_bed: the well's floor, its top at its origin
+bed.box(-hx + 0.011, hx - 0.011, -hy + 0.011, hy - 0.011, -0.02, 0.0, "dark", skip=("-z",))
+bed_obj = bed.done("map_table_bed", TABLE_MAT)
 
 # ---------------------------------------------------------------- UV2: each module alone in 0..1, no overlaps
-ALL = mods + [table_obj]
+ALL = mods + [table_obj, bed_obj]
 for o in ALL:
     o.data.uv_layers.new(name="lightmap")
     o.data.polygons.foreach_set("use_smooth", [False] * len(o.data.polygons))
@@ -256,7 +264,7 @@ def finish(path):
     g["materials"] = [mat("room"), mat("map_table")]
     for me in g["meshes"]:
         for p in me["primitives"]:
-            p["material"] = 1 if me["name"].startswith("map_table") else 0
+            p["material"] = 1 if me["name"].startswith("map_table") else 0     # (the bed with the table)
     js = json.dumps(g, separators=(",", ":")).encode(); js += b" " * ((4 - len(js) % 4) % 4)
     out = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(bin_)) + struct.pack("<II", len(js), 0x4E4F534A) + js
     out += struct.pack("<II", len(bin_), 0x004E4942) + bin_

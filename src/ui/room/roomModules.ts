@@ -20,6 +20,22 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 /** The file's modules' measures, m (assets/room/tools/gen_ops_room.py MODULE): a bay's width, the ceiling's height. */
 export const MODULE = { bay: 2.3, ceil: 5.6 } as const;
 
+/** The map table's well bed's holder's name. */
+const BED = 'ops room map table bed';
+/** The bed's top under the relief's lowest ground, m (the gap), and its depths under the map's level the tub allows,
+ * m: at least (the rim's foot) and at most (just above the tub's bottom: assets/room/tools/gen_ops_room.py MAP_TABLE). */
+const BED_DROP = { gap: 0.004, least: 0.15, most: 0.6 } as const;
+
+/** The map table's well bed in `room` set just under world height `footY` (the relief's lowest ground), so no low ground
+ * is covered; held between the rim's foot and the tub's bottom. */
+export function bedUnder(room: THREE.Object3D, footY: number): void {
+  const bed = room.getObjectByName(BED), holder = bed?.parent;
+  if (!bed || !holder) return;
+  holder.updateWorldMatrix(true, false);
+  const mapY = new THREE.Vector3().setFromMatrixPosition(holder.matrixWorld).y;
+  bed.position.y = THREE.MathUtils.clamp(footY - BED_DROP.gap - mapY, -BED_DROP.most, -BED_DROP.least);
+}
+
 /** A point on the floor (x east, z south), m. */
 interface FloorPoint { x: number; z: number }
 /** A wall run, the room on its left from `a` to `b`, with the cream steel bays standing along it or not. */
@@ -87,9 +103,11 @@ export function roomOf(file: THREE.Object3D, layout: RoomLayout, map: THREE.Vect
   const table = file.getObjectByName('map_table');
   if (table) {
     // (Held at the map: the node's own transform is kept, meshopt's dequantisation in it.)
-    const holder = new THREE.Group(), t = table.clone(true);
+    const holder = new THREE.Group(), t = table.clone(true), bed = file.getObjectByName('map_table_bed')?.clone(true);
     holder.name = 'ops room map table'; holder.position.copy(map); holder.add(t);
-    t.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+    // (The well's bed in a holder of its own, its top at the holder's origin: bedUnder moves it.)
+    if (bed) { const b = new THREE.Group(); b.name = BED; b.position.y = -BED_DROP.least; b.add(bed); holder.add(b); }
+    holder.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
     g.add(holder);
   }
   return g;

@@ -7,13 +7,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { MODULE, roomOf, type RoomLayout } from '../../src/ui/room/roomModules';
+import { bedUnder, MODULE, roomOf, type RoomLayout } from '../../src/ui/room/roomModules';
 
 /** A stand-in for the file: each module a quad (two triangles) with uv and uv1, named as the file's nodes; the wall's
  * quad on z = 0 facing +Z, as the file's `wall_bay`. */
 function fakeFile(): THREE.Group {
   const g = new THREE.Group(), material = new THREE.MeshStandardMaterial();
-  for (const name of ['wall_bay', 'bay', 'bay_post', 'floor_tile', 'ceiling_tile', 'map_table']) {
+  for (const name of ['wall_bay', 'bay', 'bay_post', 'floor_tile', 'ceiling_tile', 'map_table', 'map_table_bed']) {
     const geo = new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0);
     geo.setAttribute('uv1', geo.getAttribute('uv').clone());
     const m = new THREE.Mesh(geo, material); m.name = name; g.add(m);
@@ -59,5 +59,16 @@ describe('the ops room laid out from its modules', () => {
 
   it('stands the map table at the map', () => {
     expect(room.getObjectByName('ops room map table')!.position.toArray()).toEqual([1, 0, 0.5]);
+  });
+
+  it("sets the well's bed just under the relief's lowest ground, within the tub", () => {
+    const bed = room.getObjectByName('ops room map table bed')!;
+    bedUnder(room, -0.3);
+    expect(bed.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(-0.304, 6);
+    // (A foot above the rim's foot: the bed stays at the rim's foot; one below the tub: at the tub's bottom.)
+    bedUnder(room, -0.05);
+    expect(bed.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(-0.15, 6);
+    bedUnder(room, -2);
+    expect(bed.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(-0.6, 6);
   });
 });
