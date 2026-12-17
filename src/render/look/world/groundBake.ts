@@ -15,6 +15,7 @@ import { waterDetail } from '../../ground/waterLook';
 import type { Step } from '../../core/paced';
 import { nearFarMaterial } from './nearFarGround';
 import type { GroundDrawn } from '../../ground/nearFar';
+import { steadyCaster } from '../../core/steadyCasters';
 
 /** The ground's bake's texels a side (about 1 m each over the 2 km patch). */
 const GROUND_BAKE = 2048;
@@ -102,6 +103,10 @@ export function plainGround(renderer: THREE.WebGPURenderer, ground: THREE.Mesh, 
       // (The water's detail by the rung's ground: the plain rungs' fewer waves, waterLook.ts.)
       waterDetail.value = drawn === 'plain' ? 0 : 1;
       for (const h of houseMats) h.mesh.material = plainHouses ? h.plain : h.full;
+      // (Each material put in given the shadow casters' test now (steadyCasters.ts), not by the view's sweep up to 2 s
+      // later: its shader changed then, and the ground was left out of the frames while it was built again (the full
+      // ground after a press to preset 1, ~2 s of white ground on the 5080, 2026-12-17).)
+      for (const m of [ground, ...houseMats.map(h => h.mesh)]) if (m.castShadow) steadyCaster(m.material);
     },
     async prepareBake() {
       full ??= ground.material as THREE.Material;

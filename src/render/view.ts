@@ -34,6 +34,10 @@ export interface View {
    * src/game/app.ts prepaint) is not counted as a slow frame; called as each battle starts, it also lets the quality
    * choice settle afresh (a battle after another on the same view is judged as the first was). */
   restartTiming?(): void;
+  /** Whether the picture has drawn a whole frame (in the strike video game: none of its draws passed over, its pipeline
+   * still being made by the GPU's compiler) since the battle began or its settings last changed; until then its frames
+   * are not shown and the battle's clock does not run (src/game/battleLoop.ts). Views without it are always whole. */
+  isWhole?(): boolean;
   /** The picture's settings (src/render/core/graphicsSettings.ts, the G panel): put into the picture now, the ones held,
    * and the last frame's draw calls, triangles, GPU time (ms, null without timestamps) and average frame time, ms. */
   graphics?: { set(r: Rung): Promise<void>; get(): Rung; frameStats(): { draws: number; triangles: number; gpuMs: number | null; cpuMs: number } };

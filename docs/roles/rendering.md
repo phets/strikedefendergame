@@ -118,6 +118,29 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **The battle starts whole** (`look/battle-pipeline-ready`, 2026-12-17; the laptop's diagnosis: through the try-out
+  link about 2 cold runs in 3 drew the ground as haze for the battle's first 6 to 7 s). three r187 passes over a draw
+  whose pipeline the GPU's compiler is still making (`isReady`), and the battle's frames ask for theirs in the
+  background (`collectingPipelines`), so a pipeline the warm-up missed or built for other shader code left its mesh out
+  until it was made. On the tower 1 cold link run in 7 did it (its warm-up built 292 pipelines instead of ~380); every
+  run also drew the first ~200 ms without the post chain's reflections and occlusion (their nodes built again for the
+  battle's first frame). Now one check for every path, `core/drawReady.ts untilDrawable`: the battle's frame is drawn
+  into its own target (`lookView.ts probeWith`) and every pipeline it lacks waited for, again, until a frame passes over
+  nothing. It ends the warm-up behind the table (the world's last progress tick only then) and the link's (the loading
+  screen stays), and comes before a change of settings is put in (`setWarmed`, `report.readyLive`). A safety net in
+  `draw`: while the picture is held (the start, a change of settings; never live play otherwise) a frame that passed
+  over a draw is not shown and the battle's clock waits (`View.isWhole`, battleLoop.ts). Nothing is timed. The shown
+  frames that passed over a draw are logged in `window.__look.unready`; `tools/groundPaint.mjs` samples cold starts
+  (link or table, `--presses` for presets) through the heavy queue.
+  - Found with it: a press to preset 1 or 4 left the ground white ~2 s. The ground's material put in by the preset
+    (`groundBake.ts setGround`) got the shadow casters' alpha test only from the view's 120-frame sweep, its shader
+    changed then and was built again in play. Now each material put in is given it at once (`steadyCaster`).
+  - The link's warm-up now also builds the staged collapses' bakes (`collapses.warmParts`, as the table's `warmLater`
+    does): their pipelines were made by the battle's own hidden warm-up ~3 s into play.
+  - Still held at the start (behind the loading screen or the table's hand-over frame, 80 to 140 ms on the 5080): the
+    first draw builds again the post chain's reflections and occlusion, the cross-fade's copy, the projector's dust and
+    the overlay's quads, which the probe (drawn as it stands, before the first draw's fit and layers) does not reach.
+
 - **The vehicles' drawn turns** (2026-12-15, the owner's mission-1 review: the tanks turned corners by snapping to the
   next leg's heading). The snapshot (`src/game/battleSnapshot.ts`) hands the picture a drawn heading from
   `src/game/drawnHeading.ts`: a road vehicle's hull along the chord from 0.6 drawn lengths behind it on its route to 0.6

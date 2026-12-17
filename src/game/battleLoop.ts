@@ -106,6 +106,9 @@ export function startLoop(ctx: BattleCtx, parts: LoopParts): BattleRun {
     // The HUD's frame: the cards, the shelf, the stopwatch, the pause panel, the motions.
     parts.hud.update(hud);
     ui.frames++;
+    // (The battle's first frame drawn again, its clock held, until the picture has drawn one whole (View.isWhole: none of
+    // its draws passed over while its pipeline is made, the ground left as haze for seconds on a cold try-out link).)
+    if (isFirst && view.isWhole && !view.isWhole()) { stats.end(); frameId = requestAnimationFrame(frame); return; }
     if (isFirst) {
       // The battle's first step only once the HUD is painted: its first raster held the first frames of play by about
       // 300 ms (the look's file, 2026-11-26), now spent before the clock runs, the view's frame timing started after it.
