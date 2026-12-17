@@ -35,7 +35,7 @@ const TRACER = { streaks: 7, length: 45, rate: 1.4 } as const;
 const FLARE = { every: 0.35, out: 30, down: 12, drag: 1.2, s: 3 } as const;
 /** How long a hit's flash lasts, s. */
 const FLASH_S = 0.7;
-/** What a caller places for the effects to draw (aaReach.ts): tracer rounds (a streak each, its strength 0 to 1, and a spark at its head), smoke
+/** What a caller places for the effects to draw (aaFire.ts): tracer rounds (a streak each, its strength 0 to 1, and a spark at its head), smoke
  * trail stretches (their age 0 to 1: wider and fainter as it grows) and flashes (their age 0 to 1). A round's colour and a
  * trail's strength and widening may be the caller's own (a tank gun's: a warm white tracer over a faint thread,
  * unitFire.ts). */
@@ -201,7 +201,7 @@ export function createFlightFx(scene: THREE.Scene, heightAt: HeightFn, smokeLaye
      * again; kept, the last battle's points were drawn in the new one, a white tube across the sky). */
     restart() { missiles.clear(); planes.clear(); aims.clear(); flares.length = 0; lastPop.clear(); },
     /** Draws the snapshot's missiles, the aircraft's trails, the guns' fire and the anti-aircraft missiles; and `extra`,
-     * placed by its caller (the anti-aircraft's searching rounds, ranging trails and their flashes: aaReach.ts). */
+     * placed by its caller (the anti-aircraft guns' bursts and muzzle flashes: aaFire.ts). */
     update(s: Snapshot, camera: THREE.Camera, metresPerPx: MetresPerPx, extra?: FxExtra) {
       const time = s.clock.time;
       ns = nb = ng = 0;

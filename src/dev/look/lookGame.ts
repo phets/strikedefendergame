@@ -195,7 +195,7 @@ async function start(): Promise<void> {
     block: () => Object.assign(camera, { at: { x: 776, y: -4591 }, az: (200 * Math.PI) / 180, el: 0.5, dist: 120 }),
     // The position from steeply above (the play camera tilted down).
     postDown: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 1.25, dist: 600 }),
-    // The anti-aircraft's reach shown by its fire (aaReach.ts): the first gun from the play camera's distance, wider, and
+    // The anti-aircraft's reach (its projector line, src/ui/reachLines.ts) and its fire (aaFire.ts): the first gun from the play camera's distance, wider, and
     // from steeply above; the first launcher wide.
     gunPlay: () => aaView('zsu234', Math.PI / 4, 424),
     // The play camera looking at a gun's reach's edge (where a pass is drawn), 700 m north-east of it.

@@ -28,7 +28,7 @@ interface ThreatState {
   missiles: { from: XY; to: XY; toZ: number; age: number }[];
   smoke: { track: { x: number; y: number; z: number }[] }[];
   drawingHeight: number | null;
-  /** The picture shows the reach in the world (the look: src/render/units/aaReach.ts): the rings only while a pass is
+  /** The picture shows the reach in the world (the look: the projector's line, src/ui/reachLines.ts): the rings only while a pass is
    * drawn (the exact edge for the decision), else none. */
   ringsWhileDrawing?: boolean;
   time: number;
@@ -125,7 +125,7 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
   // (Where the view has the world's marks, the groups are drawn there: src/ui/groupMarks.ts.)
   if (e.group && !s.inWorld) { const now = performance.now(); for (const g of s.groups ?? []) svg += groupSvg(m, c, g, now, !!s.picks); }
   // (No mark over an anti-aircraft vehicle: the owner, 2026-12-10, no pin, icon or count over an enemy unit. Its reach
-  // reads by its fire, src/render/units/aaReach.ts.)
+  // is the projector's line, src/ui/reachLines.ts.)
   // Tracer: a dashed bright line that crawls toward the aircraft with the game time.
   for (const t of s.tracers) {
     const a = on(t.from), b = on(t.to, t.toZ);

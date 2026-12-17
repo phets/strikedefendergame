@@ -26,6 +26,7 @@ import { closingCuesOf } from '../rules/frontMeet';
 import { mountGroupMarks } from '../ui/groupMarks';
 import { setHitForecast, tierOf } from '../ui/shelf/hitShake';
 import { mountHoverReach } from '../ui/hoverReach';
+import { createReachLines } from '../ui/reachLines';
 import { marksDefs, marksGroup, marksNow, syncGfx } from '../ui/marks';
 import { mountMarksSample, wantsMarksSample } from '../ui/marksSample';
 import { mountPickMarks } from '../ui/pickMarks';
@@ -76,6 +77,8 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
    * flaws drawn, and the dust in its beam (src/ui/projectorDust.ts). */
   if (view.marks) paintSheet();
   const dust = view.marks && view.props ? createProjectorDust(view.props) : null;
+  /** The air defence's reach lines in Morse (src/ui/reachLines.ts), keeping their size's step. */
+  const reachLines = createReachLines();
   /** The front's tanks' velocities measured from their movement, for their predictions (src/game/velocities.ts). */
   const velocities = memos.velocities;
   /** The camera's turn at the first frame (the opening view): the sources' letters are written upright to it, once. */
@@ -140,6 +143,9 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
         // A pincer's and a counter-attack's arrows stay.)
         mountColumnCues(view.marks, [...columnCuesOf(battle), ...closingCuesOf(battle, 'theirs')].filter(cue => cue.kind !== 'join'));
       }
+      // (Every mission: each anti-aircraft vehicle's reach, a yellow line a gun's and a purple one a launcher's, thrown by
+      // the projector at the rules' range, in Morse (AAA, SAM), src/ui/reachLines.ts.)
+      reachLines.draw(view.marks, battle, view.metresPerPx({ ...camera.at, z: atZ }));
       // The enemy's groups' bands under the rest (src/ui/groupMarks.ts), then the calls' patterns: the columns' ghosts
       // added after them lie over them, both whole.
       const picks = picksVehicle(weapon());

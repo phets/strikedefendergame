@@ -15,7 +15,7 @@
  *   leaning far downwind, so the place is found from kilometres off.
  *
  * Puffs are quads turned to the camera, a soft round with a ragged edge from noise; placed by a hash of their source so
- * the same smoke is the same every frame. A loose puff marked `shaped` (the anti-aircraft's spurts and flak, aaReach.ts)
+ * the same smoke is the same every frame. A loose puff marked `shaped` (the anti-aircraft guns' smoke and flak, aaFire.ts)
  * is one of the puff atlas's shapes instead (smokeAtlas.ts), its shape, turn and stretch its seed's: a ring of them
  * read as the same round stamped over and over (the owner, 2026-12-14).
  *
@@ -39,7 +39,7 @@ import type { HeightFn } from '../types';
 export type { LoosePuff, Signal } from './smokeTypes';
 
 /** A shaped puff's coverage over its atlas texel's: the atlas's shapes cover two thirds of what the soft round did,
- * and a spurt seen less clearly would draw the anti-aircraft's reach less clearly (aaReach.ts). */
+ * and a shaped puff seen less clearly reads thinner than the round it replaced (aaFire.ts). */
 const SHAPED_GAIN = 1.5;
 /** The most puffs drawn at once. */
 const MAX = 4000;
