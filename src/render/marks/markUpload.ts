@@ -104,13 +104,13 @@ function writeShape(sent: Sent, k: number, s: Shape): number {
   const at = ((Math.floor(k / SHAPE_ROW) * SHAPE_ROW * TEXELS) + (k % SHAPE_ROW) * TEXELS) * 4, i = s.ink, rgb = rgbOf(i.rgb), p = s.p, data = ONE;
   const kind = s.kind === KIND.rect && i.width !== undefined ? KIND.outline : s.kind, glyph = s.kind === KIND.glyph;
   // (Worked out in place: an array of twenty a shape, every frame, was a gigabyte of a busy minute's garbage.)
-  data[0] = kind; data[1] = s.space + (i.vital ? 2 : 0) + (i.pulse ? 4 : 0) + (s.goesOn ? 8 : 0) + (i.keep ? 16 : 0) + (i.whole ? 32 : 0) + (i.thrown ? 64 : 0) + (FILM_INKS.has(i.rgb) ? 128 : 0) + (i.filmUncut ? 256 : 0) + (i.pen ? 512 : 0) + (i.bright ? 1024 : 0);
+  data[0] = kind; data[1] = s.space + (i.vital ? 2 : 0) + (i.pulse ? 4 : 0) + (s.goesOn ? 8 : 0) + (i.keep ? 16 : 0) + (i.whole ? 32 : 0) + (i.thrown ? 64 : 0) + (FILM_INKS.has(i.rgb) ? 128 : 0) + (i.filmUncut ? 256 : 0) + (i.pen ? 512 : 0) + (i.bright ? 1024 : 0) + (i.solid ? 2048 : 0);
   data[2] = p[0]!; data[3] = p[1]!; data[4] = p[2]!; data[5] = p[3]!; data[6] = p[4]!; data[7] = p[5]!;
   data[8] = glyph ? p[6]! : (i.width ?? 0) / 2; data[9] = glyph ? p[7]! : (i.metres ?? 0) / 2;
   // (A glyph's turn where its glow would be: a fill has no glow; a ground glyph's, markLayer.ts groundText.)
   data[10] = s.anchor; data[11] = glyph ? p[8] ?? 0 : i.glow ?? 0;
   data[12] = rgb[0]; data[13] = rgb[1]; data[14] = rgb[2]; data[15] = i.alpha ?? 1;
-  data[16] = glyph ? s.bold ?? 0 : i.morse ? -i.morse.unit : i.dash?.[0] ?? 0; data[17] = i.morse ? i.morse.code : i.dash?.[1] ?? 0;
+  data[16] = glyph ? s.bold ?? 0 : i.dash?.[0] ?? 0; data[17] = i.dash?.[1] ?? 0;
   data[18] = glyph && i.hollow ? -i.hollow : i.casing ?? 0; data[19] = i.under ?? 0;
   // (A hatched triangle: its dashes' and casing's texels, which a fill does not read, carry the hatch.)
   if (i.hatch && s.kind === KIND.triangle) { data[16] = i.hatch.spacing; data[17] = i.hatch.width; data[18] = (i.hatch.slant * Math.PI) / 180; }

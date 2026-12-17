@@ -10,10 +10,9 @@ import { newBattle } from '../src/rules/state';
 import { reaches } from '../src/rules/air';
 import { typeOf, vehiclePlace } from '../src/rules/vehicles';
 import { routeOf } from '../src/rules/road';
-import { MORSE_SIZE, REACH_INK, createReachLines, morseUnit, morseWidth, reachLinesOf } from '../src/ui/reachLines';
-import { MORSE, MORSE_WORDS, morseUnits } from '../src/render/marks/morse';
+import { LINE, REACH_INK, UNIT_RING, WASH, createReachLines, hatchesOf, lineWidth, reachLinesOf } from '../src/ui/reachLines';
 import { PEN_M } from '../src/render/marks/projector';
-import type { Ink, MarkLayer } from '../src/render/marks/markLayer';
+import type { Ink, MarkLayer, Pt } from '../src/render/marks/markLayer';
 
 // The owner's rule of 2026-12-17: an AAA's reach a yellow line, a SAM's a purple one, on the terrain at the edge of its
 // reach; the line is the rules' reach (src/rules/air.ts reaches), follows the vehicle, and goes when it is lost.
@@ -56,51 +55,61 @@ describe('the reach lines', () => {
     s.vehicles[1]!.along = -1;
     expect(reachLinesOf(s)).toHaveLength(AA_TYPES.length - 2);
   });
-  it('is drawn as a whole ring at the rules\' range, "AAA" in Morse a gun\'s (yellow), "SAM" a launcher\'s (purple), a line only', () => {
-    const s = battleWith(400), drawn: { r: number; from: number; to: number; ink: Ink }[] = [];
-    const layer = { ground: { arc: (_c: unknown, r: number, from: number, to: number, ink: Ink) => drawn.push({ r, from, to, ink }) } } as unknown as MarkLayer;
+  it('draws each unit\'s reach as one solid line at the rules\' range, a light shading inside it, and its 22 m hatched ring, in its kind\'s colour', () => {
+    const s = battleWith(400), arcs: { at: Pt; r: number; from: number; to: number; ink: Ink }[] = [], discs: { r: number; ink: Ink }[] = [], segs: { a: Pt; b: Pt; ink: Ink }[] = [];
+    const layer = { ground: { arc: (at: Pt, r: number, from: number, to: number, ink: Ink) => arcs.push({ at, r, from, to, ink }), disc: (_c: Pt, r: number, ink: Ink) => discs.push({ r, ink }), segment: (a: Pt, b: Pt, ink: Ink) => segs.push({ a, b, ink }) } } as unknown as MarkLayer;
     createReachLines().draw(layer, s, 0.55);
-    expect(drawn).toHaveLength(AA_TYPES.length);
-    for (const [k, d] of drawn.entries()) {
-      const aa = typeOf(s.cfg, s.vehicles[k]!).aa!, period = aa.kind === 'gun' ? MORSE.aaa.period : MORSE.sam.period;
-      expect([d.from, d.to]).toEqual([0, 1]);
-      expect(d.r).toBe(aa.range);
-      expect(d.ink.thrown).toBe(true);
-      expect(d.ink.rgb).toBe(aa.kind === 'gun' ? REACH_INK.gun : REACH_INK.missile);
-      // (The yellow a highlighter's ink: held to the darker inks' luminance it came out olive.)
-      expect(!!d.ink.bright).toBe(aa.kind === 'gun');
-      expect(d.ink.morse!.code).toBe(aa.kind === 'gun' ? 1 : 2);
-      // (A whole number of repeats round the ring: its ends join.)
-      const repeats = (2 * Math.PI * aa.range) / (period * d.ink.morse!.unit);
-      expect(Math.abs(repeats - Math.round(repeats))).toBeLessThan(1e-9);
+    const units = s.vehicles.filter(v => typeOf(s.cfg, v).aa);
+    expect(discs).toHaveLength(units.length);
+    for (const v of units) {
+      const aa = typeOf(s.cfg, v).aa!, p = vehiclePlace(s, v), mine = arcs.filter(a => a.at.x === p.x && a.at.y === p.y);
+      const rgb = aa.kind === 'gun' ? REACH_INK.gun : REACH_INK.missile;
+      for (const a of mine) { expect([a.from, a.to]).toEqual([0, 1]); expect(a.ink.rgb).toBe(rgb); expect(!!a.ink.bright).toBe(aa.kind === 'gun'); expect(a.ink.dash).toBeUndefined(); }
+      // (The reach: a solid line at the rules' range, full strength.)
+      const line = mine.find(a => a.r === aa.range)!;
+      expect(line.ink.alpha).toBe(1);
+      // (Its shading: faint bands ending at the line, about 0.15 together.)
+      const wash = mine.filter(a => a.ink.alpha! < 0.1);
+      expect(wash).toHaveLength(WASH.metres.length);
+      for (const w of wash) expect(w.r + w.ink.metres! / 2).toBeCloseTo(aa.range, 9);
+      expect(wash.reduce((t, w) => t + w.ink.alpha!, 0)).toBeGreaterThan(0.12);
+      expect(wash.reduce((t, w) => t + w.ink.alpha!, 0)).toBeLessThan(0.18);
+      // (The unit's ring: 22 m, the same stroke as the line.)
+      const ring = mine.find(a => a.r === UNIT_RING.radius)!;
+      expect(ring.ink).toBe(line.ink);
+    }
+    expect(discs.every(d => d.ink.alpha === WASH.inside)).toBe(true);
+    expect(segs.length).toBe(units.length * hatchesOf({ x: 0, y: 0 }).length);
+  });
+});
+
+describe('the unit ring\'s hatches', () => {
+  it('lean 45 degrees to the ring, all the same way, inward to the band\'s depth (18 % of 22 m, at least 4.5 m), about 8 m apart', () => {
+    const h = hatchesOf({ x: 100, y: -50 }), band = Math.max(0.18 * 22, 4.5);
+    expect(band).toBe(4.5);
+    expect(h.length).toBe(Math.round((2 * Math.PI * 22) / UNIT_RING.spacing));
+    let turn: number | null = null;
+    for (const [a, b] of h) {
+      const ox = (a.x - 100) / 22, oy = (a.y + 50) / 22, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+      expect(Math.hypot(ox, oy)).toBeCloseTo(1, 9);
+      // (Inward by the band's depth, and 45 degrees to the ring.)
+      expect(-(dx * ox + dy * oy)).toBeCloseTo(band, 9);
+      expect(Math.abs(dx * ox + dy * oy) / len).toBeCloseTo(Math.SQRT1_2, 9);
+      // (All leaning the same way round.)
+      const side = Math.sign(ox * dy - oy * dx);
+      turn ??= side;
+      expect(side).toBe(turn);
     }
   });
 });
 
-describe('the Morse patterns', () => {
-  it('times AAA and SAM in standard units: dot 1, dash 3, 1 inside a letter, 3 between letters, 7 between repeats', () => {
-    expect(morseUnits('.- .- .-').join('')).toBe('10111' + '000' + '10111' + '000' + '10111' + '0000000');
-    expect(morseUnits('... .- --').join('')).toBe('10101' + '000' + '10111' + '000' + '1110111' + '0000000');
-    expect(MORSE.aaa.period).toBe(28);
-    expect(MORSE.sam.period).toBe(30);
-    expect(MORSE_WORDS[1]).toBe('.- .- .-');
-    expect(MORSE_WORDS[2]).toBe('... .- --');
-    // (The shader's masks: bit j set where unit j is inked.)
-    for (const [w, m] of [[MORSE_WORDS[1], MORSE.aaa], [MORSE_WORDS[2], MORSE.sam]] as const) morseUnits(w).forEach((on, j) => expect(Math.floor(m.mask / 2 ** j) % 2).toBe(on));
-  });
-  it('keeps a dot round: the unit the stroke\'s width, stretched only to fit whole repeats', () => {
-    for (const r of [700, 1000, 1250]) for (const w of [PEN_M, 4, 9]) {
-      const u = morseUnit(r, 28, w);
-      expect(Math.abs(u - w) / w).toBeLessThan(0.05);
-    }
-  });
-  it('is the one pen very close up, widens farther off to stay about MORSE_SIZE.px on the screen, and holds its step near an edge', () => {
-    expect(morseWidth(0.25, null).width).toBe(PEN_M);
-    const far = morseWidth(2.5, null);
-    expect(far.width / 2.5).toBeGreaterThan(MORSE_SIZE.px / MORSE_SIZE.step);
-    expect(far.width / 2.5).toBeLessThan(MORSE_SIZE.px * MORSE_SIZE.step);
-    // (A small move of the camera keeps the step; a large one changes it.)
-    expect(morseWidth(2.5 * 1.1, far.level).level).toBe(far.level);
-    expect(morseWidth(2.5 * 2, far.level).level).toBeGreaterThan(far.level);
+describe('the strokes\' width', () => {
+  it('is the one pen close up, LINE.px on the screen farther off, and holds its step near an edge', () => {
+    expect(lineWidth(0.4, null).width).toBe(PEN_M);
+    const far = lineWidth(2.5, null);
+    expect(far.width / 2.5).toBeGreaterThan(LINE.px / LINE.step);
+    expect(far.width / 2.5).toBeLessThan(LINE.px * LINE.step);
+    expect(lineWidth(2.5 * 1.1, far.level).level).toBe(far.level);
+    expect(lineWidth(2.5 * 2, far.level).level).toBeGreaterThan(far.level);
   });
 });

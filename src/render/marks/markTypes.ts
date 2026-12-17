@@ -25,13 +25,9 @@ import type * as THREE from 'three/webgpu';
  * drawn with no ink: a gun's burst on its disc). A stroke drawn `pen` (and every stroke on film) is the one pen, its
  * width projector.ts PEN_M on the table whatever `width` says (the border, the rear edge: the owner, 2026-12-12, "All
  * strokes on the map have the same width"). A stroke inked `bright` is a highlighter's: its ink may let through up to
- * feltGrain.ts INK_BRIGHT of the light, not INK_MOST (the air defence's yellow reach line). A ground arc drawn `morse` is a
- * Morse pattern along it (the reach lines' AAA and SAM, Morse). */
-export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; thrown?: boolean; filmUncut?: boolean; pen?: boolean; bright?: boolean; morse?: Morse; id?: string }
-
-/** A ground arc's Morse pattern (Ink.morse): its unit along the arc, m, and its pattern's code (morse.ts MORSE_WORDS).
- * Its stroke `metres` wide, each dot round, each dash a capsule; the pattern read from the arc's start in metres. */
-interface Morse { unit: number; code: 1 | 2 }
+ * feltGrain.ts INK_BRIGHT of the light, not INK_MOST (the air defence's yellow reach line). A stroke inked `solid` keeps its felt dense (its streaks and
+ * breaks no lighter than markNode.ts SOLID_FELT: the air defence's rings, which read as beads otherwise). */
+export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; thrown?: boolean; filmUncut?: boolean; pen?: boolean; bright?: boolean; solid?: boolean; id?: string }
 
 /** A fill's hatch: its lines' spacing and width, px, and their slant, degrees (Ink.hatch). */
 interface Hatch { spacing: number; width: number; slant: number }
