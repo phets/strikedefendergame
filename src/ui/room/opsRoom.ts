@@ -11,7 +11,10 @@
  * - **The gallery shot** (`galleryShot`): fixed, about 35° down from the raised gallery, the table and both screens
  *   in the frame. The missions are picked from it and START dives from it (the owner: gallery view only).
  *
- * Grey boxes only: the models, the three projectors' light and the bounce are P2 to P6 (the build plan).
+ * P4: the shell (the teal carpet, the walls, the dark ceiling), the cream steel bays with their ledges and the map table
+ * are 3D Models' (packed/room/ops-room.glb, assets/room/README.md), placed at the map's middle at the map's level;
+ * everything else is still a grey box. Without the file (a packed/ older than the game's) the room is all grey boxes.
+ * The other props, the three projectors' light and the bounce are P2 to P6 (the build plan).
  *
  * @module
  */
@@ -19,6 +22,11 @@ import * as THREE from 'three/webgpu';
 import { textFlag } from '../../render/core/flags';
 import type { Shot } from '../table/tableShots';
 import type { ZargesLayout } from '../table/zargesLayout';
+import { loaded } from '../table/deskModel';
+import { roomOf, type RoomLayout } from './roomModules';
+
+/** The room's models (3D Models' P4: the shell, the bays, the map table), packed, if this checkout has them. */
+const ROOM_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room.glb', { query: '?url', import: 'default', eager: true }))[0];
 
 /** Whether the page asks for the operations room (`?room=ops`). */
 export const isOpsRoom = (): boolean => textFlag('room') === 'ops';
@@ -32,6 +40,9 @@ const ROOM = { east: 2.4, north: 2.3, high: 3.4, wall: 0.12, bay: 2.3, post: 0.0
  * middle's from the map's (x, either side), m. */
 const SCREEN = { w: 2.3, h: 1.6, top: 3.05, off: 0.35, apart: 1.35 } as const;
 
+/** The grey boxes the room's models (buildOpsRoom) stand for, by name: the floor, the two walls, the bays, the map table. */
+const MODELLED = /^(floor|north wall|east wall|bay post|bay beam|map table (frame|bed|leg))$/;
+
 /** The grey-box tones: the room's mid grey, the screens' lighter grey, the perspex's dark, the doorway's black. */
 const TONE = { grey: 0x7f7f7f, screen: 0xb4b4b4, perspex: 0x1a1d20, dark: 0x0c0d0e } as const;
 
@@ -42,8 +53,37 @@ function mapPlace(L: ZargesLayout, topY: number): { x: number; z: number; hx: nu
   return { x: 0, z: L.lidZ, hx: L.innerW / 2, hz: L.innerD / 2, y, floor: y - MAP_TABLE.high };
 }
 
-/** The room in grey boxes round the map of layout `L` on the table at `topY`. */
-export function buildOpsBox(L: ZargesLayout, topY: number): THREE.Group {
+/** The room's layout for 3D Models' modules (roomModules.ts) round the map `m`: the floor's rectangle and the walls'
+ * runs (the room on each run's left), the north and east ones with their cream steel bays. */
+function layoutOf(m: ReturnType<typeof mapPlace>): RoomLayout {
+  const north = m.z - m.hz - ROOM.north, east = m.x + m.hx + ROOM.east, west = m.x - m.hx - 5, south = m.z + m.hz + 5;
+  return { floor: m.floor, x0: west, x1: east, z0: north, z1: south, walls: [
+    { a: { x: west, z: north }, b: { x: east, z: north }, bays: true },
+    { a: { x: east, z: north }, b: { x: east, z: south }, bays: true },
+    { a: { x: west, z: south }, b: { x: west, z: north }, bays: false },
+    { a: { x: east, z: south }, b: { x: west, z: south }, bays: false },
+  ] };
+}
+
+/** The room round the map of layout `L` on the table at `topY`: 3D Models' shell, bays and map table laid out
+ * (layoutOf, roomModules.ts), the rest in grey boxes; all grey boxes without the file. */
+export async function buildOpsRoom(L: ZargesLayout, topY: number): Promise<THREE.Group> {
+  if (!ROOM_FILE) return buildOpsBox(L, topY);
+  try {
+    const m = mapPlace(L, topY), g = buildOpsBox(L, topY, true);
+    const room = roomOf(await loaded(ROOM_FILE), layoutOf(m), new THREE.Vector3(m.x, m.y, m.z));
+    room.name = 'ops room (models)';
+    g.add(room);
+    return g;
+  } catch (e) {
+    console.warn(`the ops room's models did not load, drawn as grey boxes: ${String(e)}`);
+    return buildOpsBox(L, topY);
+  }
+}
+
+/** The room in grey boxes round the map of layout `L` on the table at `topY`; with `isModelled`, only the boxes the
+ * room's models (buildOpsRoom) do not yet stand for: no floor, walls, bays or map table. */
+export function buildOpsBox(L: ZargesLayout, topY: number, isModelled = false): THREE.Group {
   const m = mapPlace(L, topY), g = new THREE.Group(), f = m.floor;
   g.name = 'ops room (grey box)';
   const mats = new Map<number, THREE.MeshStandardNodeMaterial>();
@@ -52,7 +92,8 @@ export function buildOpsBox(L: ZargesLayout, topY: number): THREE.Group {
   const box = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, tone: number = TONE.grey, yaw = 0) => {
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(tone));
     b.name = name; b.position.set(x, y + h / 2, z); b.rotation.y = yaw; b.castShadow = b.receiveShadow = true;
-    g.add(b);
+    // (A part the room's models stand for is made but left out of the group.)
+    if (!(isModelled && MODELLED.test(name))) g.add(b);
     return b;
   };
   // (The gallery looks from the south-west, so the back walls are the north (the two screens) and the east (the

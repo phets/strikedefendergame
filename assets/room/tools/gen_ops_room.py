@@ -1,0 +1,268 @@
+"""In the strike video game: the operations room's shell, its cream steel bays and its map table (P4 of the ops-room
+main screen; art-direction/planning-room/build-plan.md), built in Blender, headless, as modules src/ui/room/opsRoom.ts
+places round the map the chapter's sand table lays (the room's layout is the code's: walls and bays where it puts them).
+
+    blender -b --factory-startup -P assets/room/tools/gen_ops_room.py -- <absolute path of assets/room>
+
+Writes ops-room.glb and ops-room.blend there. The trim sheet (ops-room_{albedo,normal,orm}.png, 2048) is made by
+trim_sheet.py from SINNON's tiles; this file only maps onto its rows (TRIM).
+
+- **Modules** (each a node at the file's origin; glTF +Y up; MODULE gives their measures):
+  - `wall_bay`: one bay's width of wall (x 0..bay) up to the ceiling, its face on z = 0 looking +Z (into the room), a
+    cream steel skirting at its foot; walls are runs of it, turned by the code to face the room;
+  - `bay`: one cream steel bay standing before a wall (x 0..bay, z 0.02..0.11 in front of it): the post at its left
+    (x = 0), the top beam, the ledge rail with its wooden ledge, the apron panel under it; `bay_post`, the post that
+    closes a run at its right end;
+  - `floor_tile`, `ceiling_tile`: a bay square of teal carpet (its top at y = 0) and of the dark ceiling (its face
+    at y = 0 looking down), x and z 0..bay;
+  - `map_table`: its origin the map's middle at the map's level, as the map lies (2.7885 x 2.0735 m well).
+- **Materials:** `room` (every module but the table) and `map_table` (its own, so the table projector's light can be
+  kept to it, the plan's P2), both the trim sheet. The code merges the placed modules into one mesh a material: two
+  draws for the whole shell.
+- **UV1:** the trim sheet's rows (TRIM), each tiling along U; broad faces cut into strips a row's height wide, so they
+  tile both ways.
+- **UV2 (`lightmap`):** each module laid out alone in 0..1, no overlaps; the code gives each placed module its own cell
+  of the lightmap (P6's baked bounce).
+"""
+import bpy, bmesh, math, os, sys, json
+from mathutils import Vector, Matrix
+
+OUT = os.path.abspath(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+# ---------------------------------------------------------------- measures (opsRoom.ts; the map's lid)
+MAP = {"hx": 2.7885 / 2, "hy": 2.0735 / 2}                     # the map's half width (x) and half depth (y)
+MAP_TABLE = {"high": 0.9, "rim": 0.12, "leg": 0.06, "frameH": 0.16}
+# A bay's width, the ceiling's and the bays' heights, a post's side, the ledge's and the beam's heights, the skirting's.
+MODULE = {"bay": 2.3, "ceil": 5.6, "high": 3.4, "post": 0.09, "ledge": 0.8, "beam": 3.0, "skirt": 0.1, "off": 0.02}
+FLOOR = -MAP_TABLE["high"]
+
+# ---------------------------------------------------------------- the trim sheet's rows (v from the image's bottom, as Blender's UVs)
+# Each row: its v range and the metres one image width (U 0..1) and the row's height cover.
+TRIM = {                                                       # rows of 544, 544, 544, 208 and 208 px (trim_sheet.py ROWS)
+    "carpet": {"v": (1504 / 2048, 1.0), "mu": 4.0, "mv": 1.0},           # teal loop-pile carpet, 1 m tiles
+    "wall":   {"v": (960 / 2048, 1504 / 2048), "mu": 4.0, "mv": 1.0},    # matt emulsion on plaster, 1 m tiles
+    "steel":  {"v": (416 / 2048, 960 / 2048), "mu": 2.0, "mv": 0.5},     # cream stove enamel, 0.5 m tiles
+    "wood":   {"v": (208 / 2048, 416 / 2048), "mu": 2.0, "mv": 0.25},    # varnished hardwood (ledges, the table's rim)
+    "dark":   {"v": (0.0, 208 / 2048), "mu": 2.0, "mv": 0.25},           # the dark ceiling, the legs' dark steel
+}
+
+# The rounding of the steel's, the wood's and the dark steel's hard edges, m, and its segments.
+BEVEL = {"offset": 0.004, "segments": 2}
+
+# The px at each row's top and bottom the trim sheet fills with the row's own content wrapped (trim_sheet.py PAD):
+# the faces map onto the row's inner part only.
+TRIM_PAD = 16
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+col = bpy.context.scene.collection
+
+
+class Part:
+    """Faces of one mesh, each with its trim row; UV1 set as faces are made."""
+
+    def __init__(self):
+        self.bm = bmesh.new()
+        self.uv = self.bm.loops.layers.uv.new("UVMap")
+        self.row = self.bm.faces.layers.int.new("row")
+
+    def quad(self, pts, row, u0=0.0, v_along=None):
+        """A face `pts` (counter-clockwise seen from outside) mapped on `row`: U along its first edge in metres, V up
+        its second edge, wrapped into the row's height (a face taller than the row must be cut first: strips)."""
+        t = TRIM[row]
+        vs = [self.bm.verts.new(p) for p in pts]
+        f = self.bm.faces.new(vs)
+        f[self.row] = list(TRIM).index(row)
+        o = Vector(pts[0]); eu = (Vector(pts[1]) - o); lu = eu.length or 1.0; eu /= lu
+        ev = (Vector(pts[-1]) - o); ev = ev - eu * ev.dot(eu); lv = ev.length or 1.0; ev /= lv
+        for lp in f.loops:
+            d = lp.vert.co - o
+            u = d.dot(eu) / t["mu"] + u0
+            v = min(1.0, max(0.0, d.dot(ev) / t["mv"]))
+            pad = TRIM_PAD / 2048
+            lp[self.uv].uv = (u, t["v"][0] + pad + v * (t["v"][1] - t["v"][0] - 2 * pad))
+        return f
+
+    def plane(self, origin, eu, ev, lu, lv, row):
+        """A rectangle from `origin` spanning `lu` along unit `eu` and `lv` along unit `ev`, cut into strips the row's
+        height along `ev` so it tiles both ways."""
+        step = TRIM[row]["mv"]; n = max(1, math.ceil(lv / step - 1e-6))
+        o, eu, ev = Vector(origin), Vector(eu), Vector(ev)
+        for k in range(n):
+            a = k * step; b = min(lv, (k + 1) * step)
+            p0 = o + ev * a; self.quad([p0, p0 + eu * lu, p0 + eu * lu + ev * (b - a), p0 + ev * (b - a)], row)
+
+    def box(self, x0, x1, y0, y1, z0, z1, row, skip=()):
+        """A box's faces, each on `row`, U along its longest side; `skip` names faces left out ('-z', '+y', ...)."""
+        P = lambda x, y, z: Vector((x, y, z))
+        faces = {
+            "-z": [P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), P(x1, y0, z0)],
+            "+z": [P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)],
+            "-y": [P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)],
+            "+y": [P(x1, y1, z0), P(x0, y1, z0), P(x0, y1, z1), P(x1, y1, z1)],
+            "-x": [P(x0, y1, z0), P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1)],
+            "+x": [P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)],
+        }
+        for k, pts in faces.items():
+            if k in skip:
+                continue
+            # (U along the face's longer side: a post's ribs run up it, a beam's along it.)
+            e1, e2 = (pts[1] - pts[0]).length, (pts[3] - pts[0]).length
+            if e2 > e1:
+                pts = [pts[1], pts[2], pts[3], pts[0]]
+            self.quad(pts, row)
+
+    def done(self, name, material):
+        bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-5)
+        # Every hard edge of the steel, the wood and the dark steel rounded over (BEVEL): under one dim spot the light
+        # catching those edges is what tells pressed steel and a sanded rim from grey boxes. The carpet's, the walls'
+        # and the ceiling's strips are flat, their joins left sharp.
+        small = {list(TRIM).index(k) for k in ("steel", "wood", "dark")}
+        edges = [e for e in self.bm.edges if len(e.link_faces) == 2 and all(f[self.row] in small for f in e.link_faces)
+                 and e.calc_face_angle(0) > math.radians(30)]
+        bmesh.ops.bevel(self.bm, geom=edges, offset=BEVEL["offset"], segments=BEVEL["segments"], affect="EDGES", clamp_overlap=True)
+        me = bpy.data.meshes.new(name); self.bm.to_mesh(me); self.bm.free()
+        me.materials.append(material)
+        o = bpy.data.objects.new(name, me); col.objects.link(o)
+        return o
+
+
+def material(name):
+    """A material on the trim sheet (its albedo, its ORM's roughness, its normal), for the .blend and its renders; the
+    glTF's own materials are written after the export (finish)."""
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    N, L = m.node_tree.nodes, m.node_tree.links.new
+    b = N["Principled BSDF"]
+    def img(kind, colour):
+        path = os.path.join(OUT, f"ops-room_{kind}.png")
+        t = N.new("ShaderNodeTexImage")
+        if os.path.exists(path):
+            t.image = bpy.data.images.load(path, check_existing=True)
+            t.image.colorspace_settings.name = "sRGB" if colour else "Non-Color"
+        return t
+    a, o, n = img("albedo", True), img("orm", False), img("normal", False)
+    L(a.outputs["Color"], b.inputs["Base Color"])
+    sep = N.new("ShaderNodeSeparateColor"); L(o.outputs["Color"], sep.inputs["Color"]); L(sep.outputs["Green"], b.inputs["Roughness"])
+    nm = N.new("ShaderNodeNormalMap"); L(n.outputs["Color"], nm.inputs["Color"]); L(nm.outputs["Normal"], b.inputs["Normal"])
+    b.inputs["Metallic"].default_value = 0.0
+    return m
+
+
+ROOM_MAT, TABLE_MAT = material("room"), material("map_table")
+
+# ---------------------------------------------------------------- the modules (Blender: x along the wall, -y into the room, z up)
+B, P, H = MODULE["bay"], MODULE["post"], MODULE["high"]
+OFF, SK = MODULE["off"], MODULE["skirt"]
+mods = []
+
+w = Part()                                                    # wall_bay: the wall's face (y = 0, looking -y), its skirting
+w.plane((0, 0, 0), (1, 0, 0), (0, 0, 1), B, MODULE["ceil"], "wall")
+w.box(0, B, -0.015, 0, 0, SK, "steel", skip=("-z", "+y", "-x", "+x"))
+mods.append(w.done("wall_bay", ROOM_MAT))
+
+b = Part()                                                    # bay: before the wall, y from -OFF-P to -OFF
+y0, y1 = -OFF - P, -OFF
+b.box(0, P, y0, y1, 0, H, "steel", skip=("-z",))                                           # its post, at its left
+b.box(P, B, y0, y1, MODULE["beam"], MODULE["beam"] + 1.5 * P, "steel")                     # the top beam
+b.box(P, B, y0 + 0.01, y1, MODULE["ledge"] - 0.06, MODULE["ledge"], "steel")               # the ledge rail
+b.box(P, B, y0 - 0.11, y0 + 0.01, MODULE["ledge"] - 0.03, MODULE["ledge"], "wood")         # the wooden ledge
+b.box(P, B, y1 - 0.01, y1, SK, MODULE["ledge"] - 0.06, "steel", skip=("-z", "+z", "+y", "-x", "+x"))   # the apron
+mods.append(b.done("bay", ROOM_MAT))
+
+c = Part()                                                    # bay_post: the run's closing post, its middle at x = 0
+c.box(-P / 2, P / 2, y0, y1, 0, H, "steel", skip=("-z",))
+mods.append(c.done("bay_post", ROOM_MAT))
+
+f = Part()                                                    # floor_tile: x 0..B, y 0..-B (glTF z 0..B), its top at 0
+f.plane((0, -B, 0), (1, 0, 0), (0, 1, 0), B, B, "carpet")
+mods.append(f.done("floor_tile", ROOM_MAT))
+
+e = Part()                                                    # ceiling_tile: its face at 0, looking down
+e.plane((B, -B, 0), (-1, 0, 0), (0, 1, 0), B, B, "dark")
+mods.append(e.done("ceiling_tile", ROOM_MAT))
+
+# ---------------------------------------------------------------- the map table: steel legs and frame, a wooden rim round the well
+t = Part()
+hx, hy, rim, fh, leg = MAP["hx"], MAP["hy"], MAP_TABLE["rim"], MAP_TABLE["frameH"], MAP_TABLE["leg"]
+top = 0.01                                                # the rim stands a centimetre proud of the map
+# the rim: four boards with a rounded-over top edge (a chamfer), mitred at the corners by overlapping ends
+for (x0, x1, y0, y1) in ((-hx - rim, hx + rim, hy, hy + rim), (-hx - rim, hx + rim, -hy - rim, -hy),
+                         (-hx - rim, -hx, -hy, hy), (hx, hx + rim, -hy, hy)):
+    t.box(x0, x1, y0, y1, top - fh, top - 0.008, "wood")
+    # the chamfered top: a slightly narrower cap
+    t.box(x0 + 0.004, x1 - 0.004, y0 + 0.004, y1 - 0.004, top - 0.008, top, "wood", skip=("-z",))
+# the well's floor under the map (the relief lies on it) and its inner walls, dark
+t.box(-hx, hx, -hy, hy, top - fh - 0.02, top - fh, "dark", skip=())
+# the steel frame (an apron under the rim) and the legs, dark steel; stretchers near the floor
+ap = 0.08
+for (x0, x1, y0, y1) in ((-hx, hx, hy, hy + 0.02), (-hx, hx, -hy - 0.02, -hy), (-hx - 0.02, -hx, -hy, hy), (hx, hx + 0.02, -hy, hy)):
+    t.box(x0, x1, y0, y1, top - fh - ap, top - fh, "dark")
+lx, ly = hx - 0.05, hy - 0.05
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        cx, cy = sx * lx, sy * ly
+        t.box(cx - leg / 2, cx + leg / 2, cy - leg / 2, cy + leg / 2, FLOOR, top - fh, "dark", skip=("+z",))
+        # a levelling foot
+        t.box(cx - leg * 0.7, cx + leg * 0.7, cy - leg * 0.7, cy + leg * 0.7, FLOOR, FLOOR + 0.015, "dark", skip=("-z",))
+for sy in (-1, 1):
+    t.box(-lx, lx, sy * ly - 0.015, sy * ly + 0.015, FLOOR + 0.15, FLOOR + 0.18, "dark")
+table_obj = t.done("map_table", TABLE_MAT)
+
+# ---------------------------------------------------------------- UV2: each module alone in 0..1, no overlaps
+ALL = mods + [table_obj]
+for o in ALL:
+    o.data.uv_layers.new(name="lightmap")
+    o.data.polygons.foreach_set("use_smooth", [False] * len(o.data.polygons))
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True); bpy.context.view_layer.objects.active = o
+    o.data.uv_layers.active = o.data.uv_layers["lightmap"]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.006, area_weight=0.0, scale_to_bounds=False)
+    bpy.ops.uv.pack_islands(margin=0.006, rotate=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    o.data.uv_layers.active = o.data.uv_layers["UVMap"]
+    o.data.uv_layers["UVMap"].active_render = True
+
+# ---------------------------------------------------------------- export (glTF Y-up), the .blend beside it
+tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in ALL}
+for o in ALL:
+    o["about"] = "ops room P4 module (assets/room/README.md): UV1 the trim sheet ops-room_*, UV2 `lightmap` alone in 0..1"
+o = bpy.data.objects["map_table"]; o["map"] = [MAP["hx"] * 2, MAP["hy"] * 2]
+root = bpy.data.objects.new("ops_room", None); col.objects.link(root)
+root["module"] = MODULE
+for o in ALL:
+    o.parent = root
+GLB = os.path.join(OUT, "ops-room.glb")
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.export_scene.gltf(filepath=GLB, export_format="GLB", use_selection=True, export_yup=True, export_apply=True,
+                          export_materials="PLACEHOLDER", export_texcoords=True, export_normals=True, export_extras=True,
+                          export_animations=False)
+
+
+def finish(path):
+    """The two materials on the trim sheet beside the file (its PNGs by name: npm run pack:assets packs them), each
+    mesh's primitives on its own: `room` and `map_table`."""
+    import struct
+    b = open(path, "rb").read(); jl = struct.unpack_from("<I", b, 12)[0]
+    g = json.loads(b[20:20 + jl]); bin_ = b[20 + jl + 8:]
+    g["images"] = [{"uri": f"ops-room_{k}.png"} for k in ("albedo", "normal", "orm")]
+    g["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 33071}]
+    g["textures"] = [{"source": i, "sampler": 0} for i in range(3)]
+    mat = lambda name: {"name": name, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 1.0,
+                                                              "metallicRoughnessTexture": {"index": 2}},
+                        "normalTexture": {"index": 1}, "occlusionTexture": {"index": 2}}
+    g["materials"] = [mat("room"), mat("map_table")]
+    for me in g["meshes"]:
+        for p in me["primitives"]:
+            p["material"] = 1 if me["name"].startswith("map_table") else 0
+    js = json.dumps(g, separators=(",", ":")).encode(); js += b" " * ((4 - len(js) % 4) % 4)
+    out = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(bin_)) + struct.pack("<II", len(js), 0x4E4F534A) + js
+    out += struct.pack("<II", len(bin_), 0x004E4942) + bin_
+    open(path, "wb").write(out)
+
+
+finish(GLB)
+bpy.context.preferences.filepaths.save_version = 0
+bpy.context.preferences.filepaths.use_relative_paths = True
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "ops-room.blend"), compress=True, relative_remap=True)
+print("written", GLB, json.dumps(tris), "total", sum(tris.values()))

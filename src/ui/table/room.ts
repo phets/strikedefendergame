@@ -27,7 +27,7 @@ import type { OpeningState } from './openingTimeline';
 import specialElite from '../fonts/special-elite.woff?url';
 import leroyLettering from '../fonts/leroy-lettering.woff?url';
 import { slideFaceIn } from '../board/boardArt';
-import { buildOpsBox, isOpsRoom } from '../room/opsRoom';
+import { buildOpsRoom, isOpsRoom } from '../room/opsRoom';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
 const TOP_M = { w: 160, d: 90 } as const;
@@ -118,7 +118,7 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   projector.frame(frames.title); motes.frame(frames.title);
   const zarges = await loadZarges(L, TABLE.top);
   scene.add(zarges.group);
-  // (`?room=ops`, P0 of the operations room: no case and no Formica top; the room in grey boxes round the map, which
+  // (`?room=ops`, the operations room: no case and no Formica top; the room (3D Models' and grey boxes) round the map, which
   // lies where the open case's lid holds it (its lid's frame at rest, open, kept in `mapHolder`).)
   let mapHolder: THREE.Group | null = null;
   if (isOpsRoom()) {
@@ -127,7 +127,7 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
     mapHolder.name = 'ops room map';
     mapHolder.matrixAutoUpdate = false; mapHolder.matrix.copy(zarges.lidInner.matrixWorld);
     zarges.group.visible = false; top.visible = false;
-    scene.add(buildOpsBox(L, TABLE.top), mapHolder);
+    scene.add(await buildOpsRoom(L, TABLE.top), mapHolder);
   }
   // (The wall sheets' two faces for the logo's and the title's sheets: else a fallback face is painted.)
   await slideFaceIn({ typed: specialElite, lettered: leroyLettering });

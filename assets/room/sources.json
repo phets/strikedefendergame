@@ -1,0 +1,13 @@
+{
+ "about": "What the strike game's operations room (a video game's main screen: a 1985 operations room seen from a gallery) is made from: the map room's concrete (the chapter screen's bunker) and the ops room's shell, bays and map table (P4).",
+ "model": {"by": "the strike game's own build: assets/room/tools/gen_ops_room.py (Blender, by script)", "licence": "the project's own"},
+ "reference": [{"what": "the planner's mock-up R5-york-room.jpeg and two photos of a preserved RAF operations room (york-ref-1, york-ref-2, in the art direction's notes)", "use": "the look by eye: the teal carpet, the cream steel bays with their ledges, the wooden table rim; nothing taken from them"}],
+ "textures": [
+  {"row": "carpet", "source": "local SINNON generator, project strike-room, asset ay3rxhwd v1", "recipe": "custom", "params": {"size": 512, "seed": 5, "tile_m": "1"}, "prompt": "Commercial loop-pile carpet tile of a 1985 RAF operations room: dark teal blue-green (#265c62), short dense loops, slight mottling from wear and footfall, no pattern, no seams, matt. Seamless."},
+  {"row": "wall", "source": "local SINNON generator, project strike-room, asset ame5bwyn v1", "recipe": "plaster_painted", "params": {"size": 512, "seed": 11, "color": "#b2ad9f", "tint_strength": 70, "tile_m": "1", "detail": 30, "grime": 10, "macro": 20}},
+  {"row": "steel", "source": "local SINNON generator, project strike-room, asset aajnw542 v3", "recipe": "custom", "params": {"size": 512, "seed": 7, "tile_m": "0.5"}, "prompt": "Cream stove-enamelled pressed steel of 1970s office partition frames (#cec7a4): an even satin enamel with a fine orange-peel texture, a few tiny chips and scuffs scattered sparsely and randomly over the whole tile (never lined up along the tile edges), no panels, no rivets, no frame, no seams. Seamless."},
+  {"row": "wood", "source": "local SINNON generator, project strike-room, asset ac7myyxa v1", "recipe": "custom", "params": {"size": 512, "seed": 9, "tile_m": "0.5"}, "prompt": "Varnished hardwood (sapele or teak) of a 1970s office ledge and table rim: medium-dark brown (#54362a), straight close grain running along the horizontal axis, satin varnish with light wear, no planks, no knots, no seams. Seamless."},
+  {"row": "dark", "source": "local SINNON generator, project strike-room, asset aue4acg2 v2", "recipe": "plaster_painted", "params": {"size": 256, "seed": 3, "color": "#232426", "tint_strength": 90, "tile_m": "1", "detail": 25, "grime": 5, "macro": 15}},
+  {"file": "floor_*, wall_*", "source": "local SINNON generator, project strike-room, assets a8vv3b4w and audtbqrr (the chapter screen's concrete)"}
+ ]
+}
