@@ -27,6 +27,7 @@ import type { OpeningState } from './openingTimeline';
 import specialElite from '../fonts/special-elite.woff?url';
 import leroyLettering from '../fonts/leroy-lettering.woff?url';
 import { slideFaceIn } from '../board/boardArt';
+import { buildOpsBox, isOpsRoom } from '../room/opsRoom';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
 const TOP_M = { w: 160, d: 90 } as const;
@@ -117,17 +118,30 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   projector.frame(frames.title); motes.frame(frames.title);
   const zarges = await loadZarges(L, TABLE.top);
   scene.add(zarges.group);
+  // (`?room=ops`, P0 of the operations room: no case and no Formica top; the room in grey boxes round the map, which
+  // lies where the open case's lid holds it (its lid's frame at rest, open, kept in `mapHolder`).)
+  let mapHolder: THREE.Group | null = null;
+  if (isOpsRoom()) {
+    zarges.drop(0, 0); zarges.lid(1); zarges.group.updateMatrixWorld(true);
+    mapHolder = new THREE.Group();
+    mapHolder.name = 'ops room map';
+    mapHolder.matrixAutoUpdate = false; mapHolder.matrix.copy(zarges.lidInner.matrixWorld);
+    zarges.group.visible = false; top.visible = false;
+    scene.add(buildOpsBox(L, TABLE.top), mapHolder);
+  }
   // (The wall sheets' two faces for the logo's and the title's sheets: else a fallback face is painted.)
   await slideFaceIn({ typed: specialElite, lettered: leroyLettering });
   await waitNextFrame();
   // (The opening's slides for the wall's screen, painted behind the olive screen.)
   const wall = paintWallTitle(GAME_TITLE);
   await waitNextFrame();
-  return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, wall });
+  return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, wall, mapHolder });
 }
 
 /** What the room's moves work on. */
-interface Parts { lamp: THREE.SpotLight; fill: THREE.HemisphereLight; projector: Projector; motes: ReturnType<typeof createTableMotes>; zarges: ZargesCase; L: ZargesLayout; frames: { title: Frame; chooser: Frame }; wall: WallTitle }
+interface Parts { lamp: THREE.SpotLight; fill: THREE.HemisphereLight; projector: Projector; motes: ReturnType<typeof createTableMotes>; zarges: ZargesCase; L: ZargesLayout; frames: { title: Frame; chooser: Frame }; wall: WallTitle;
+  /** The operations room's map holder (`?room=ops`): the map laid there, no case; null: the case. */
+  mapHolder: THREE.Group | null }
 
 /** A frame `u` of the way from `a` to `b`. */
 const frameBetween = (a: Frame, b: Frame, u: number): Frame => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, hx: a.hx + (b.hx - a.hx) * u, hz: a.hz + (b.hz - a.hz) * u, lz: (a.lz ?? a.z) + ((b.lz ?? b.z) - (a.lz ?? a.z)) * u });
@@ -147,7 +161,9 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
     scene, lights: [p.lamp, p.fill], projector: p.projector, zarges: p.zarges, layout: p.L, frames: p.frames, wall: p.wall,
     place(t) {
       table = t; missionBytes = t.slide?.bytes ?? null;
-      p.zarges.lidInner.add(t.lidPart); p.zarges.baseInner.add(t.basePart);
+      // (The operations room: the map alone, on its table; the units' tray is P9's, on the middle screen.)
+      if (p.mapHolder) p.mapHolder.add(t.lidPart);
+      else { p.zarges.lidInner.add(t.lidPart); p.zarges.baseInner.add(t.basePart); }
       // (Its layer sent now, while the case is shut or the olive screen up: not as the slide goes on.)
       if (missionBytes) { p.projector.slideShown('missions', missionBytes); p.projector.slideShown(on); }
       if (on === 'missions') { on = 'none'; put('missions'); }
@@ -161,9 +177,11 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
       return t;
     },
     stand(s, missions) {
-      p.zarges.drop(s.caseUp, s.caseRock);
-      p.zarges.latches(s.latches);
-      p.zarges.lid(s.lid);
+      if (!p.mapHolder) {
+        p.zarges.drop(s.caseUp, s.caseRock);
+        p.zarges.latches(s.latches);
+        p.zarges.lid(s.lid);
+      }
       // (The light zoomed in over the open case as the camera eases in.)
       if (s.camera !== zoom) {
         zoom = s.camera;
