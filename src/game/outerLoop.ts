@@ -94,8 +94,7 @@ const host = () => document.body.appendChild(document.createElement('div'));
  * purchases saved as they are made; the plain screen (src/ui/outer/outerScreens.ts) if the table cannot be drawn. */
 function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): void {
   const at = host();
-  // The look's loading screen (look/game.html) waits for the world's first frame; the chapter screen loads no world,
-  // so the table takes it away once it has drawn its own (else the loading bar stays at 0 %).
+  // The olive screen (src/ui/oliveScreen.ts) is faded by the table once it has drawn its own first frame.
   // (The case chooser holds Point Alpha's chapter, the first: the other chapters are not reachable in this build, the
   // owner's order of 2026-12-11. Its purchases and results are the first chapter's.)
   const c = CHAPTERS[0]!;
@@ -108,8 +107,7 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     t.state.screen = screen;
   }).catch(e => {
     console.error(e);
-    document.getElementById('loading')?.remove();
-    // (The loading splash's picture too: no table to hand it on to, src/ui/table/splash.ts.)
+    // (The olive screen taken away: no table to hand it on to, src/ui/oliveScreen.ts.)
     document.getElementById('splash')?.remove();
     at.replaceChildren();
     const draw = (m: ChapterModel) => chapterScreen(at, m, go, id => { const m2 = t.buy(id); if (m2) draw(m2); });

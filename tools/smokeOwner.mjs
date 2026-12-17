@@ -70,8 +70,8 @@ const watchPage = page => page.addInitScript(() => {
   let last = performance.now(), isOn = false;
   const tick = now => {
     if (!isOn) { isOn = !!w.__table?.ready && !!document.querySelector('[data-smoke="chapter"]'); last = now; requestAnimationFrame(tick); return; }
-    const l = document.getElementById('loading');
-    if (l && l.getClientRects().length && getComputedStyle(l).visibility !== 'hidden' && Number(getComputedStyle(l).opacity) > 0) o.sawLoading = true;
+    const l = document.getElementById('splash');
+    if (l && !l.dataset.fading && l.getClientRects().length && getComputedStyle(l).visibility !== 'hidden' && Number(getComputedStyle(l).opacity) > 0) o.sawLoading = true;
     if (!w.__strike) {
       const gap = now - last, on = `${document.querySelector('[data-smoke]:not([style*="none"])')?.getAttribute('data-smoke') ?? '?'} table ${w.__table?.view ?? '-'} world ${w.__table?.model?.().shown ?? '-'}`;
       o.gaps.push(gap);
