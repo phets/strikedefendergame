@@ -145,6 +145,18 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **The try-out link loads in 20 s, not 50** (`look/link-load-time`, 2026-12-17; the laptop's ~60 s cold `?mission=`
+  load). The link's warm-up (`lookView.ts warmLink`) is now the table's: the start's settings only, drawn off the screen
+  through the battle's chain, a slice a frame in the start's slices (`warmInSlices` `isStart`: the link's page is not
+  "starting"), its pipelines made by the GPU's compiler in the background; the staged collapses' bakes built in the same
+  slices (no more `warmUp(scene)` of everything shown for them alone: 16.7 s on the 3070). The other sun's (SHADOWS
+  ONCE) is no longer built behind the loading screen (25.6 s on the 3070) but in the battle's pauses (`warmAside`): the
+  graphics are on the ESC menu, which pauses, so a press finds them built or waits for the rest in the pause. Not in
+  play: its slices' new materials held frames up to 123 ms on the 5080. Tower, cold, spaced: link 48 to 52 s on main,
+  20.4 to 26.5 s after; the table path unchanged (30 to 31 s). Still: the link's check reads {2, 1}, the post chain's
+  SSR blur and AO quads made again after the warm-up (one more frame of the check). `tools/groundPaint.mjs`: `s` in
+  `--presses` turns SHADOWS ONCE, `--pauseS` makes the presses in a pause, slow frames (in play and in all) counted.
+
 - **The battle starts whole** (`look/battle-pipeline-ready`, 2026-12-17; the laptop's diagnosis: through the try-out
   link about 2 cold runs in 3 drew the ground as haze for the battle's first 6 to 7 s). three r187 passes over a draw
   whose pipeline the GPU's compiler is still making (`isReady`), and the battle's frames ask for theirs in the

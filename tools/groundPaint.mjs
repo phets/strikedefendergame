@@ -26,9 +26,15 @@ const PATH = arg('path', 'link'), MISSION = arg('mission', 'geisa-hold'), RUNS =
 const [W, H] = arg('size', '1280x720').split('x').map(Number), FILE = arg('file', 'dist/strikedefendergame-look.html');
 const SHOTS = arg('shots'), OUT = arg('out');
 /** `--presses 1,2,5`: after the samples, each preset put in as the graphics panel does (window.__strike.setGraphics),
- * its first frames checked as the start's are. */
-const PRESSES = (arg('presses') ?? '').split(',').filter(Boolean).map(Number);
+ * its first frames checked as the start's are; `s` a press of SHADOWS ONCE (the settings in use, its switch turned). */
+const PRESSES = (arg('presses') ?? '').split(',').filter(Boolean).map(p => (p === 's' ? p : Number(p)));
 const RUNGS = PRESSES.length ? (await import('../src/render/core/quality.ts')).RUNGS : [];
+/** The change a press puts in: preset `k`'s settings, or SHADOWS ONCE turned (`s`) from `once`, its state now (off at the
+ * start: a fresh profile starts with the full look). */
+const changeOf = (k, once) => (k === 's' ? { staticShadows: !once } : { ...RUNGS[k] });
+/** `--pauseS 3`: the presses made in a pause, as a player makes them (the graphics are on the ESC menu's OPTIONS, which
+ * holds the clock): P pressed, this long waited (the menu opened), the presses, P again, PLAY_S of play after. */
+const PAUSE_S = arg('pauseS') === undefined ? null : Number(arg('pauseS')), PLAY_S = 4;
 /** When the ground is sampled, s after the battle's first frame. */
 const AT_S = [0.5, 1, 2, 4, 7];
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -93,10 +99,17 @@ async function oneRun(k) {
     // The presses: each preset in, then its first 2 s sampled; a frame shown that passed over a draw since the press
     // counts against it.
     run.presses = [];
+    let once = false;
+    if (PAUSE_S !== null && PRESSES.length) {
+      await page.keyboard.press('KeyP');
+      run.pausedAt = await page.evaluate(() => (window.__strike.isPaused() ? window.__strike.time() : null));
+      await page.waitForTimeout(PAUSE_S * 1000);
+    }
     for (const k of PRESSES) {
       const before = await page.evaluate(() => (window.__look.unready ?? []).length);
-      const t = Date.now();
-      await page.evaluate(r => window.__strike.setGraphics(r), { ...RUNGS[k] });
+      const t = Date.now(), change = changeOf(k, once);
+      once = change.staticShadows;
+      await page.evaluate(r => window.__strike.setGraphics(r), change);
       const inMs = Date.now() - t;
       await page.waitForTimeout(2000);
       const png = await page.screenshot();
@@ -104,7 +117,17 @@ async function oneRun(k) {
       const after = await page.evaluate(() => window.__look.unready ?? []);
       run.presses.push({ rung: k, inMs, ...(await paintOf(page, png)), skipped: after.length - before, last: after.slice(before).slice(-1)[0] ?? null, readyLive: await page.evaluate(() => window.__look.readyLive ?? null) });
     }
+    if (PAUSE_S !== null && PRESSES.length) {
+      await page.keyboard.press('KeyP');
+      await page.waitForTimeout(PLAY_S * 1000);
+      run.isRunning = !(await page.evaluate(() => window.__strike.isPaused()));
+    }
     run.held = await page.evaluate(() => window.__look.stages.held ?? 0);
+    // (The battle's frames over 50 ms since its first (window.__look.slow): a hitch shows there.)
+    run.slow = await page.evaluate(() => (window.__look.slow ?? []).slice(0, 40));
+    // (Those in play: the paused frames all show the battle's time it was paused at.)
+    run.slowInPlay = run.pausedAt === undefined ? run.slow : run.slow.filter(f => Math.abs(f.at - run.pausedAt) > 0.02);
+    run.stages = await page.evaluate(() => window.__look.stages);
     run.ready = await page.evaluate(() => window.__look.ready ?? null);
   } finally { await browser.close(); }
   return run;
@@ -117,7 +140,7 @@ for (let k = 0; k < RUNS; k++) {
   runs.push(r);
   const skipped = r.samples.some(s => s.skippedSoFar > 0) || r.presses?.some(p => p.skipped > 0);
   if (skipped) bad++;
-  console.log(`groundPaint: ${PATH} run ${k}: load ${r.loadS} s (warm ${r.warmS} s, first submit ${r.firstSubmitMs} ms, check ${JSON.stringify(r.ready)}, held ${r.held} frames, first draw to shown ${r.toShownMs} ms) ${r.samples.map(s => `${s.at}s spread ${s.spread} sat ${s.sat} skipped ${s.skippedSoFar}${s.lastSkip ? ` last@${s.lastSkip.at}ms ${s.lastSkip.top.join(' ')}` : ''}`).join(' | ')}${r.presses?.length ? ` presses ${JSON.stringify(r.presses)}` : ''}${r.errors.length ? ` errors ${r.errors.length}` : ''}`);
+  console.log(`groundPaint: ${PATH} run ${k}: load ${r.loadS} s (warm ${r.warmS} s, first submit ${r.firstSubmitMs} ms, check ${JSON.stringify(r.ready)}, held ${r.held} frames, first draw to shown ${r.toShownMs} ms, slow frames ${r.slow.length}${r.slow.length ? ` worst ${Math.max(...r.slow.map(f => f.ms))} ms` : ''}, in play ${r.slowInPlay.length}${r.slowInPlay.length ? ` worst ${Math.max(...r.slowInPlay.map(f => f.ms))} ms` : ''}) ${r.samples.map(s => `${s.at}s spread ${s.spread} sat ${s.sat} skipped ${s.skippedSoFar}${s.lastSkip ? ` last@${s.lastSkip.at}ms ${s.lastSkip.top.join(' ')}` : ''}`).join(' | ')}${r.presses?.length ? ` presses ${JSON.stringify(r.presses)}` : ''}${r.errors.length ? ` errors ${r.errors.length}` : ''}`);
 }
 console.log(`groundPaint: ${PATH} ${MISSION} ${QUERY}: ${RUNS - bad} of ${RUNS} runs drew every draw from the first frame`);
 if (OUT) writeFileSync(OUT, JSON.stringify(runs, null, 1));
