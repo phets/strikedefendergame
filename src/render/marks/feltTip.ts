@@ -57,9 +57,10 @@ export function strokeDensity(g: V3, edge: F): F {
   return min(rim.mul(mix(float(FELT.streak), float(1), g.x)).mul(float(1).sub(float(1).sub(g.y).mul(FELT.breaks))).mul(swell), 1);
 }
 
-/** What an ink of colour `rgb` lets through (feltGrain.ts inkRgb): its colour, no paler than INK_MOST. */
-export function inkOf(rgb: V3): V3 {
-  return rgb.mul(min(float(INK_MOST).div(dot(rgb, vec3(0.2126, 0.7152, 0.0722)).max(1e-3)), 1));
+/** What an ink of colour `rgb` lets through (feltGrain.ts inkRgb): its colour, no paler than `most` (INK_MOST; a
+ * highlighter's INK_BRIGHT). */
+export function inkOf(rgb: V3, most: number | F = INK_MOST): V3 {
+  return rgb.mul(min((typeof most === 'number' ? float(most) : most).div(dot(rgb, vec3(0.2126, 0.7152, 0.0722)).max(1e-3)), 1));
 }
 
 /** `colour` under ink `ink` (inkOf) laid `amount` deep (0 none to 1 its whole density; each channel its own, the lens

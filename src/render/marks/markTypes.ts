@@ -24,8 +24,9 @@ import type * as THREE from 'three/webgpu';
  * FILM_INKS) drawn `filmUncut` cuts no film of its own: it lies on the film another shape of its mark cuts (its carrier,
  * drawn with no ink: a gun's burst on its disc). A stroke drawn `pen` (and every stroke on film) is the one pen, its
  * width projector.ts PEN_M on the table whatever `width` says (the border, the rear edge: the owner, 2026-12-12, "All
- * strokes on the map have the same width"). */
-export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; thrown?: boolean; filmUncut?: boolean; pen?: boolean; id?: string }
+ * strokes on the map have the same width"). A stroke inked `bright` is a highlighter's: its ink may let through up to
+ * feltGrain.ts INK_BRIGHT of the light, not INK_MOST (the air defence's yellow reach line). */
+export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; thrown?: boolean; filmUncut?: boolean; pen?: boolean; bright?: boolean; id?: string }
 
 /** A fill's hatch: its lines' spacing and width, px, and their slant, degrees (Ink.hatch). */
 interface Hatch { spacing: number; width: number; slant: number }

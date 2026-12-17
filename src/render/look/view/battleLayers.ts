@@ -8,7 +8,7 @@
  * 1. the guns before the explosions (a gun pass's lines start the gun hits), the explosions and the debris before the
  *    camera's shake (they set it), the shake before everything drawn facing the camera;
  * 2. our fire before the units (a raised launcher), the units before the panels on their decks;
- * 3. the posts, the anti-aircraft's reach, then the effects gathered from them all (`FrameBus.extra`);
+ * 3. the posts, the anti-aircraft guns' fire, then the effects gathered from them all (`FrameBus.extra`);
  * 4. the houses' collapses and damage before the flames and the smoke (their fires, dust and roof smoke); a dam's wear
  *    and flood after the explosions (their particles' time);
  * 5. the smoke after everything that leaves puffs (`FrameBus.loose`); the aircraft before what flies; the ground marks
@@ -35,7 +35,7 @@ import { createGroundMarks } from '../../units/groundMarks';
 import { createSmoke, type LoosePuff, type Signal } from '../../units/smoke';
 import type { HurtCuts } from '../../units/hurtSmoke';
 import { createCommandPost } from '../../units/commandPost';
-import { createAaReach } from '../../units/aaReach';
+import { createAaFire } from '../../units/aaFire';
 import { createUnitFire } from '../../units/unitFire';
 import { createFlightFx, type FxExtra } from '../../units/flightFx';
 import { createBridgeSpans } from '../../destruction/bridgeSpans';
@@ -63,8 +63,8 @@ import balance from '../../../balance.json';
 
 /** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
 const SHOW_POST = textFlag('post') !== '0';
-/** Whether the anti-aircraft's reach is shown by its fire (`?reach=0` leaves it out: its cost measured against none). */
-const SHOW_REACH = textFlag('reach') !== '0';
+/** Whether the anti-aircraft guns' fire is drawn (`?aafire=0` leaves it out: its cost measured against none). */
+const SHOW_AA_FIRE = textFlag('aafire') !== '0';
 /** `?scorchOff`: the woods' scorch never stamped (its cost measured apart from the bursts'). */
 const SCORCH_OFF = hasFlag('scorchOff');
 /** No building brought down (a snapshot without its fallen). */
@@ -164,8 +164,9 @@ export async function createBattleLayers(c: LayerContext) {
   c.checkAborted();
   // (The marks read the water below, isWater, when they draw: a hit there leaves no scorch.)
   const marks = createGroundMarks(scene, heightAt, isAntiAir, (x, y) => isWater(x, y)), smokes = createSmoke(scene, heightAt, look.sun, (balance as { column: { hurt?: HurtCuts } }).column.hurt);
-  // The anti-aircraft's reach drawn by its fire (searching tracer, flak, ranging shots).
-  const reach = createAaReach(heightAt);
+  // The anti-aircraft guns' fire: short bursts at rest, the muzzle and flak while they fire at an aircraft (aaFire.ts;
+  // their reach is a line the projector throws, src/ui/reachLines.ts).
+  const aaFire = createAaFire();
   // Our ground units' fire (TOW streaks, the tank's flash and tracer), and the effects of both gathered for flightFx.ts
   // and smoke.ts.
   const fire = createUnitFire();
@@ -275,11 +276,11 @@ export async function createBattleLayers(c: LayerContext) {
       update: f => { f.bus.theirs = f.s.units.some(u => u.side === 'ours') ? f.s.units.filter(u => u.side !== 'ours') : f.s.units; },
     },
     { name: 'posts', update: f => updatePosts(f.s.positions ?? [], f.s.units, f.s.clock.time, f.metresPerPx) },
-    { name: 'reach', update: f => reach.update(SHOW_REACH ? f.s.aa ?? [] : [], f.s.clock.time, f.metresPerPx) },
+    { name: 'anti-aircraft fire', update: f => aaFire.update(SHOW_AA_FIRE ? f.s.aa ?? [] : [], f.s.aircraft, f.s.clock.time, f.metresPerPx) },
     {
       // (The arrays reused, emptied and filled again, so a frame allocates none.)
       name: 'gathered effects',
-      update: ({ bus: { extra } }) => { for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...booms.extra[k], ...guns.extra[k]); } },
+      update: ({ bus: { extra } }) => { for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...aaFire.extra[k], ...fire.extra[k], ...booms.extra[k], ...guns.extra[k]); } },
     },
     {
       // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke; the props
@@ -322,7 +323,7 @@ export async function createBattleLayers(c: LayerContext) {
       name: 'smoke',
       update: ({ s, camera, bus: { loose, postSignals } }) => {
         loose.length = 0;
-        loose.push(...reach.puffs, ...fire.puffs, ...booms.puffs, ...debris.puffs, ...(nestKits?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(s.clock.time));
+        loose.push(...aaFire.puffs, ...fire.puffs, ...booms.puffs, ...debris.puffs, ...(nestKits?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(s.clock.time));
         smokes.update(s.marks, s.clock.time, camera, s.units, postSignals, loose, s.smokes ?? []);
         // (For the checks: the smoke screens standing, and the first one's centre.)
         report.screens = s.smokes?.length ? [s.smokes.length, Math.round(s.smokes[0]!.x), Math.round(s.smokes[0]!.y), s.smokes[0]!.t] : 0;

@@ -116,6 +116,24 @@ This game is WebGPU (HOUSE-RULES 0).
 - **Tools on a local branch** (`sdg-table`, 1f94e1f, never pushed): `?logBuilds` (logs every pipeline built after
   Start) and a smoke start-profile. They're worth a tools-only PR when the next first-frame hunt needs them.
 
+## Current state (2026-12-17)
+
+- **The air defence's reach as projector lines, its fire subtle** (`look/air-defence-reach-lines`; the owner, 2026-12-17:
+  the AAA's reach a yellow line, the SAM's a purple one, the AAA still firing but in short realistic bursts).
+  `src/ui/reachLines.ts` draws a ring of thrown ink in the one pen at the rules' range (`AaSpec.range`; the rules' reach
+  is a plain circle, `air.ts reaches`) round every anti-aircraft vehicle running (zsu234, sa9, nest), every mission,
+  from `battleMarks.ts`. Inks: gun `255,190,0`, missile `175,55,230` (the marks' AAA amber `255,170,40` and SAM violet
+  `190,110,255`, pushed to yellow and deepened). The yellow is a highlighter's ink (`Ink.bright`, shape flag 1024,
+  `run.most` in markNode.ts): held to INK_MOST (0.42) a yellow came out olive on the meadows; it may let through
+  INK_BRIGHT (0.6), still only a multiply (no channel over 1, never lighter). `aaReach.ts` is now `aaFire.ts`: no
+  sweep, no reach-edge spurts, no flak necklace, no SA-9 ranging shots; a gun at rest fires 0.5-1.1 s bursts in 60 % of
+  9 s slots (tracer climbing 29-60 degrees, burning out at 0.6 of its reach), a muzzle flicker and a little gun smoke; a
+  gun firing at an aircraft flashes at the muzzle and leaves flak hanging round that aircraft (kept frame to frame).
+  `?aafire=0` (was `?reach=0`) leaves the fire out. The front's filled red/blue zones are not reach circles (each side's
+  held ground, the front's rule) and stay. Shots: `node tools/reachLineShots.mjs <look file> <out>`; hook `aaPlaces()`.
+  Traps: a felt line's yellow on yellow-green meadows reads only by the blue it takes away; at wide zoom the one pen is
+  under a px and every line (front, reach) is faint, by the owner's one-pen rule.
+
 ## Current state (2026-11-30)
 
 - **The vehicles' drawn turns** (2026-12-15, the owner's mission-1 review: the tanks turned corners by snapping to the

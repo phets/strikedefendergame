@@ -119,7 +119,7 @@ export interface Snapshot {
   /** Each anti-aircraft missile fired (battle.shots): from where, at which aircraft (its id in `aircraft`), when, s. The
    * rules' hit is at once; the picture draws its trail by time. */
   aaMissiles: readonly { from: Xyz; flight: string; t: number }[];
-  /** The anti-aircraft vehicles running (the look shows their reach by their fire: src/render/units/aaReach.ts). */
+  /** The anti-aircraft vehicles running: their reach drawn as the projector's line (src/ui/reachLines.ts), the guns' fire by src/render/units/aaFire.ts. */
   aa?: readonly AaPose[];
   /** Our ground units' shots of the last few seconds. */
   unitShots?: readonly UnitShot[];

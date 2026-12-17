@@ -60,6 +60,9 @@ export interface StrikeHook {
   overAa(seconds: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
   /** The screen point of the first anti-aircraft vehicle still running (of `type` when given), or null. */
   aaAt(type?: string): { x: number; y: number } | null;
+  /** Every anti-aircraft vehicle running: its type and its place (m, the area's frame), in the vehicles' order (for
+   * tools/reachLineShots.mjs). */
+  aaPlaces(): { type: string; x: number; y: number }[];
   /** Puts the camera over the first column's lead, or over the position from `dist` m. */
   lookAtLead(): void;
   /** For the seam's pictures (tools/fadeShots.mjs): the view cross-faded from a frame of one colour over `seconds`, as

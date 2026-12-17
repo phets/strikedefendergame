@@ -30,6 +30,7 @@ import type { MarkGpu } from './markTypes';
 import { zonesOver } from './frontZones';
 import { FILM, FILM_INKS, LENS_AXIS, PEN_M, filmOver, lensAt, lensShift, sheetAt, thrownInk } from './projector';
 import { feltAt, inkOf, inkOn, strokeDensity } from './feltTip';
+import { INK_BRIGHT, INK_MOST } from './feltGrain';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -248,7 +249,7 @@ function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac
   const start = int(head.x), count = int(head.y);
   // (A run: the shapes of one polyline, laid as one: each pixel takes the strongest of them, so a translucent strip is
   // not darker where its segments meet.)
-  const run: Run = { glow: float(0).toVar(), glowRgb: vec3(0).toVar(), casing: float(0).toVar(), cover: float(0).toVar(), rgb: vec3(0).toVar(), lampR: float(0).toVar(), lampB: float(0).toVar(), film: float(1e4).toVar(), piece: float(1e4).toVar() };
+  const run: Run = { glow: float(0).toVar(), glowRgb: vec3(0).toVar(), casing: float(0).toVar(), cover: float(0).toVar(), rgb: vec3(0).toVar(), most: float(INK_MOST).toVar(), lampR: float(0).toVar(), lampB: float(0).toVar(), film: float(1e4).toVar(), piece: float(1e4).toVar() };
   Loop({ start: int(0), end: count, type: 'int', condition: '<' }, ({ i }: { i: THREE.Node<'int'> }) => {
     const n = start.add(i), k = int(textureLoad(s.list.value, ivec2(n.mod(LIST_ROW), n.div(LIST_ROW))).x);
     drawShape(k, q, jac, colour, fade, haze, u, s, run);
@@ -264,7 +265,9 @@ function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac
 
 /** A run's strongest glow (and its colour), casing and cover (and its colour) so far; the projector's red and blue
  * covers (its lens parts the colours). */
-interface Run { glow: F; glowRgb: V3; casing: F; cover: F; rgb: V3; lampR: F; lampB: F;
+interface Run { glow: F; glowRgb: V3; casing: F; cover: F; rgb: V3;
+  /** The most light the cover's ink lets through (feltGrain.ts INK_MOST, a highlighter's INK_BRIGHT: Ink.bright). */
+  most: F; lampR: F; lampB: F;
   /** The tile's film (projector.ts filmOver): the pixel's distance from its cutouts' cut, px (less than 0 inside).
    * Not a run's: never laid on, nor cleared with one. */
   film: F;
@@ -291,7 +294,7 @@ function layRun(colour: THREE.Node<'vec3'>, run: Run, lamp?: Lamp): void {
     colour.assign(mix(colour, run.rgb, run.cover));
     return;
   }
-  inkOn(colour, vec3(run.lampR, run.cover, run.lampB), inkOf(run.rgb));
+  inkOn(colour, vec3(run.lampR, run.cover, run.lampB), inkOf(run.rgb, run.most));
   colour.mulAssign(float(1).sub(run.casing.mul(CASING_INK)));
 }
 
@@ -414,6 +417,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   // Into the run; laid on at its last shape (a lone shape is a run of one).
   const g = glow.mul(strength), c = casing.mul(seen), v = cover.mul(strength).mul(felt);
   run.glowRgb.assign(select(g.greaterThanEqual(run.glow), rgb, run.glowRgb)); run.glow.assign(max(run.glow, g));
+  run.most.assign(select(v.greaterThanEqual(run.cover), select(t0.y.mod(2048).greaterThan(1023.5), float(INK_BRIGHT), float(INK_MOST)), run.most));
   run.rgb.assign(select(v.greaterThanEqual(run.cover), rgb, run.rgb)); run.cover.assign(max(run.cover, v));
   run.casing.assign(max(run.casing, c));
   run.lampR.assign(max(run.lampR, lampR.mul(strength).mul(felt))); run.lampB.assign(max(run.lampB, lampB.mul(strength).mul(felt)));
