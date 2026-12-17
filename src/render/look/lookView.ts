@@ -35,11 +35,12 @@ import { setSunShadows } from './daylight';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { storageInstances } from './storageInstances';
 import { steadyShadowKeys } from '../core/steadyCasters';
-import { attributesInSlices, boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
+import { attributesInSlices, boundInSlices, nextFrame, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from '../core/warmUp';
+import { untilDrawable, type ReadyProbe } from '../core/drawReady';
 import { disposeScene } from '../disposeScene';
 import { createFrameSlicer } from '../../game/worldBuild';
 import { keepBuilt } from '../core/keepBuilt';
-import { collectingPipelines, gpuIdle, keepPipelines, nextNodeFrame, skipEmptyInstances } from '../core/rendererInternals';
+import { collectingPipelines, gpuIdle, keepPipelines, nextNodeFrame, notingUnready, skipEmptyInstances } from '../core/rendererInternals';
 import { rendererSettings } from './view/rendererSettings';
 import { createCrossFade } from './view/crossFade';
 import { createBattleCameraRig } from './view/cameraRig';
@@ -80,6 +81,9 @@ interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionP
  * on the GPU's side meanwhile): waited for once the scene is built, before the warm-up, which draws them as the rest. */
 interface LaterParts { overlayParts: readonly THREE.Object3D[]; warmDraws: readonly (() => void)[] }
 
+/** The share of the warm-up's progress its slices reach; the rest is the readiness check's (core/drawReady.ts), so the
+ * world's last tick lands only when the battle's frame is whole. */
+const READY_SHORT = 0.98;
 /** The share of a world's preparation the building takes (the rest is the warm-up's), for its progress. */
 const BUILT_SHARE = 0.5;
 /** Where the build stands as each of lookScene's stages is reached, a share of the build's time (the 5080 at rungs 0
@@ -219,6 +223,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   /** Whether the shadow maps stand this frame (nothing moved): G4. */
   const stillShadows = createShadowWatch(scene, camera, look.sun);
   let isInFlight = false, lastGpu: number | null = null, lastPasses: PassTimes = {};
+  /** Whether the picture is held until a frame draws everything (draw): from the start, and again at each change of its
+   * settings (applyRung: the graphics panel, its pause), until a whole frame is drawn; never otherwise in live play (a
+   * draw passed over then is drawn when its pipeline is made, the picture never frozen for it). */
+  let isHeld = true;
   /** The GPU's time per pass (passTimes.ts), named only while timestamps are tracked. */
   const passes = createPassTimer(renderer);
   if ((renderer.backend as unknown as { trackTimestamp?: boolean }).trackTimestamp) passes.install();
@@ -246,7 +254,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // the post chain (set once a rung) and the woods' bands (chosen for the table's camera) left as they are.)
   const FULL_SIZE_MARKS = textFlag('marksFull') !== '0';
   const applyRung = (r: Rung, scale: number, index: number, isWarm = false) => {
-    if (!isWarm) applied = { r, scale, index };
+    // (Held only at a change of the settings themselves: a resize puts the same back and never holds live play.)
+    if (!isWarm) { if (applied?.r !== r || applied.scale !== scale) isHeld = true; applied = { r, scale, index }; }
     // (A pipeline does not depend on the picture's size: the warm-up behind another screen leaves the canvas alone.)
     if (isSizing && !isWarm) {
       // (On a plain rung (no TRAA, no occlusion, no FXAA: each of those sized to the canvas) the canvas at its full size
@@ -299,6 +308,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         wanted = null;
         if (groundDrawnOf(next) !== 'full') await look.prepareBake();
         if (!warmed.has(shaderKey(next))) await warmLive(next);
+        // (And none of its frame left to make: a pipeline the warm-up's slices missed (the post chain's set for the
+        // whole frame) made now, while the picture keeps the settings it has.)
+        report.readyLive = await untilWhole(next);
         settings.set(next);
       }
     } finally { isWarming = false; for (const done of warmedWaiters.splice(0)) done(); }
@@ -328,6 +340,25 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       warmed.add(shaderKey(r));
     } finally { target.dispose(); }
   };
+  /** One test frame of the readiness check (core/drawReady.ts): the battle's frame drawn as it stands into its own target
+   * (never the canvas), through its whole chain, in a node frame of its own; with settings `r` put on for it and taken
+   * off again in the same task (null: the settings in use), and behind another screen with the view's own renderer
+   * settings round it. */
+  const probeWith = (r: Rung | null): ReadyProbe => (made, skipped) => {
+    const cur = r ? applied : null, own = swap.mine(), theirs = own ? swap.now() : null;
+    if (own) swap.put(own);
+    if (r && cur) { setPost(r); applyRung(r, r.scale, -1, true); }
+    try {
+      nextNodeFrame(renderer);
+      notingUnready(renderer, skipped, () => drawOffScreen(renderer, fader.battleTarget(), made, () => { void look.renderAsIs(); }));
+    } finally {
+      if (r && cur) { setPost(cur.r); applyRung(cur.r, cur.scale, cur.index, true); }
+      if (theirs) swap.put(theirs);
+    }
+  };
+  /** Settles once a frame of the battle with settings `r` (null: those in use) draws everything: every pipeline it lacks
+   * made by the GPU's compiler and waited for (core/drawReady.ts), the picture drawn meanwhile as it was. */
+  const untilWhole = (r: Rung | null, signal?: AbortSignal) => untilDrawable(probeWith(r), nextFrame, signal);
   /** Those waiting for the settings asked for to be in. */
   const warmedWaiters: (() => void)[] = [];
   const waitWarmed = () => new Promise<void>(done => warmedWaiters.push(done));
@@ -433,6 +464,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     props,
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; settings.restart(); restartLayers(); },
+    isWhole: () => stages.firstFrame !== undefined && !isHeld,
     draw(s0: Snapshot) {
       const s = bench ? bench.snapshot(s0) : s0;
       // (A view built behind another screen takes the canvas on its first frame: its size and pixel ratio, its rung's.)
@@ -487,9 +519,18 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // (Any shader the warm-ups could not reach is built by the GPU's compiler in the background, its object left out
       // of the frames until then, never built inside a frame, as the table's frames do (worldLayer.ts): a staged house's
       // pieces drawn the first time held the DAM flood's frames 50 to 200 ms each, 2026-12-08.)
-      const rendered = collectingPipelines(renderer, lateBuilds, () => look.render());
+      skippedNow.clear();
+      const rendered = notingUnready(renderer, skippedNow, () => collectingPipelines(renderer, lateBuilds, () => look.render()));
       lateBuilds.length = 0;
       renderer.setRenderTarget(null);
+      // (A frame that passed over a draw, its pipeline still being made, never shown while the picture is held: the
+      // battle's start (the loading screen or the table's last frame stays) and a change of settings (the last whole
+      // frame stays); the first whole one is shown and lets the battle's clock run (isWhole). Never timed: whole when the
+      // GPU's compiler has made all it draws, on a fresh install as on a warm cache.)
+      const isLacking = skippedNow.size > 0;
+      if (isLacking && isHeld) { stages.held = (stages.held ?? 0) + 1; void rendered.finally(() => { isInFlight = false; }); return; }
+      isHeld = false;
+      noteSkipped();
       void rendered.then(() => { fader.show(); rig.shown(); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW_FRAME_MS && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => layers.win?.renderPicture()).finally(() => { isInFlight = false; readGpu(); });
     },
     resize(width, height) {
@@ -536,6 +577,21 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (And every material's built state, so SHADOWS ONCE's press finds both suns' built: keepBuilt.ts.)
   const releaseBuilt = keepBuilt(renderer);
   skipEmptyInstances(renderer);
+  /** The objects the last frame's draw passed over, their pipelines not made yet (rendererInternals.ts notingUnready). */
+  const skippedNow = new Set<THREE.Object3D>();
+  /** The battle's frames shown that passed over a draw (window.__look.unready, the checks': tools/groundPaint.mjs): the
+   * time since the first shown, ms, how many, the largest few by vertices. */
+  const unready: { at: number; n: number; top: string[] }[] = [];
+  report.unready = unready;
+  let firstAt = 0;
+  const noteSkipped = () => {
+    const now = performance.now();
+    firstAt ||= now;
+    if (!skippedNow.size || unready.length >= 400) return;
+    const verts = (o: THREE.Object3D) => ((o as THREE.Mesh).geometry?.attributes?.position?.count ?? 0);
+    const top = [...skippedNow].sort((a, b) => verts(b) - verts(a)).slice(0, 4).map(o => `${o.name || o.type}:${verts(o)}`);
+    unready.push({ at: Math.round(now - firstAt), n: skippedNow.size, top });
+  };
   /** The pipelines a frame asked the GPU's compiler for in the background (their promises, not waited for). */
   const lateBuilds: Promise<unknown>[] = [];
   /** The likely settings not yet warmed (presetWarm.ts likelyRungs: the start's, every preset nearest first, the post
@@ -642,7 +698,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const rungs = [warmFrom];
       for (const [n, k] of rungs.entries()) {
         applyRung(rungOf(k), rungOf(k).scale, k);
-        const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * ((n + f) / rungs.length)));
+        const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * READY_SHORT * ((n + f) / rungs.length)));
         stages[`warmRung${k}`] = Math.round(performance.now() - t0);
         report[`warmRung${k}`] = r;
         warmed.add(shaderKey(rungOf(k)));
@@ -654,6 +710,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       for (const draw of [...(options.warmDraws ?? []), ...(later?.warmDraws ?? [])]) await swap.asOwn(async () => { draw(); });
       // The copy's and the fade's quads drawn once, unseen: their pipelines built now, not on the battle's first frame.
       fader.warm();
+      // Nothing of the battle's frame left to make (core/drawReady.ts): the last of the progress only once it is whole.
+      report.ready = await untilWhole(null, signal);
+      stages.ready = Math.round(performance.now() - t0);
+      progress(1);
     } finally { target.dispose(); }
   }
   // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)
@@ -675,10 +735,17 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   }
   settings.reapply();
   if (isBehind) { stages.warm = Math.round(performance.now() - t0); return view; }
+  // The staged collapses' bakes (loaded after the world) built now too, as the table's warmLater builds them behind it:
+  // else the battle's own staged warm-up made their pipelines ~3 s into play.
+  const staged = await look.collapses?.warmParts();
+  if (staged) { try { staged.parts.visible = true; await warmUp(scene, () => look.renderAsIs()); staged.done(); } finally { staged.parts.removeFromParent(); } }
   // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
   // GPU's side after the draws are sent, and the first frames of play waited seconds for them.
   await look.render();
   await gpuIdle(renderer);
+  // Nothing of the battle's frame left to make (core/drawReady.ts), as behind the table: the loading screen stays
+  // until it is whole.
+  report.ready = await untilWhole(null);
   stages.warm = Math.round(performance.now() - t0);
   return view;
 }

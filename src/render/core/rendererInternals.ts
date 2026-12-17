@@ -13,11 +13,12 @@ import { followCpuCut } from './cpuCut';
 interface Internals {
   _pipelines: {
     updateForRender(r: unknown): void; getForRender(r: unknown, made: Promise<unknown>[] | null): void;
+    isReady(r: { object: THREE.Object3D; pipeline?: object }): boolean;
     _releasePipeline(p: unknown): void; _releaseProgram(p: unknown): void;
   };
   _nodes: { nodeFrame: { frameId: number } };
   _attributes: { update(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, type: number): void };
-  backend: { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } };
+  backend: { device?: { queue: { onSubmittedWorkDone(): Promise<void> } }; get(o: object): { error?: boolean } };
   /** The scene walk (r187: the drawing pipeline's `project`, recursing through `this.project`; r186's `_projectObject`). */
   drawingPipeline: { project(object: THREE.Object3D, camera: unknown, groupOrder: unknown, renderList: unknown, clippingContext: unknown): void };
 }
@@ -32,6 +33,20 @@ export function collectingPipelines<T>(renderer: THREE.Renderer, made: Promise<u
   const pipes = internalsOf(renderer)._pipelines, own = pipes.updateForRender;
   pipes.updateForRender = r => pipes.getForRender(r, made);
   try { return draw(); } finally { pipes.updateForRender = own; }
+}
+
+/** Runs `draw` noting every object whose draw three passes over because its pipeline is not made yet (r187's
+ * `isReady` false: a pipeline asked of the GPU's compiler in the background, `collectingPipelines`, and not back) in
+ * `skipped`; one whose pipeline failed to build is not noted (it will never be made: three reports it); three's own
+ * check put back afterwards, even when `draw` throws. Returns what `draw` returns. */
+export function notingUnready<T>(renderer: THREE.Renderer, skipped: { add(o: THREE.Object3D): unknown }, draw: () => T): T {
+  const inner = internalsOf(renderer), pipes = inner._pipelines, own = pipes.isReady;
+  pipes.isReady = function (this: unknown, r) {
+    const ok = own.call(this, r);
+    if (!ok && !(r.pipeline && inner.backend.get(r.pipeline).error)) skipped.add(r.object);
+    return ok;
+  };
+  try { return draw(); } finally { pipes.isReady = own; }
 }
 
 /** three's kinds of GPU buffer for an attribute (r186 `AttributeType`): a vertex buffer, an index buffer. */
