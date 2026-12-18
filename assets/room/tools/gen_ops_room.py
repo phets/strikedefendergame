@@ -50,6 +50,9 @@ TRIM = {                                                       # rows of 544, 54
 
 # The rounding of the steel's, the wood's and the dark steel's hard edges, m, and its segments.
 BEVEL = {"offset": 0.004, "segments": 2}
+# The wood's rounding (the table's rim, the ledges): wider, so its highlight is a few pixels wide from the gallery (a
+# pixel there is some 5 mm; the 4 mm rounding's highlight crawled along the rim as a fine sawtooth under live light).
+BEVEL_WOOD = {"offset": 0.012, "segments": 3}
 
 # The px at each row's top and bottom the trim sheet fills with the row's own content wrapped (trim_sheet.py PAD):
 # the faces map onto the row's inner part only.
@@ -118,10 +121,11 @@ class Part:
         # Every hard edge of the steel, the wood and the dark steel rounded over (BEVEL): under one dim spot the light
         # catching those edges is what tells pressed steel and a sanded rim from grey boxes. The carpet's, the walls'
         # and the ceiling's strips are flat, their joins left sharp.
-        small = {list(TRIM).index(k) for k in ("steel", "wood", "dark")}
-        edges = [e for e in self.bm.edges if len(e.link_faces) == 2 and all(f[self.row] in small for f in e.link_faces)
-                 and e.calc_face_angle(0) > math.radians(30)]
-        bmesh.ops.bevel(self.bm, geom=edges, offset=BEVEL["offset"], segments=BEVEL["segments"], affect="EDGES", clamp_overlap=True)
+        for rows, bev in ((("wood",), BEVEL_WOOD), (("steel", "dark"), BEVEL)):
+            small = {list(TRIM).index(k) for k in rows}
+            edges = [e for e in self.bm.edges if len(e.link_faces) == 2 and all(f[self.row] in small for f in e.link_faces)
+                     and e.calc_face_angle(0) > math.radians(30)]
+            bmesh.ops.bevel(self.bm, geom=edges, offset=bev["offset"], segments=bev["segments"], affect="EDGES", clamp_overlap=True)
         me = bpy.data.meshes.new(name); self.bm.to_mesh(me); self.bm.free()
         me.materials.append(material)
         o = bpy.data.objects.new(name, me); col.objects.link(o)
@@ -188,12 +192,11 @@ mods.append(e.done("ceiling_tile", ROOM_MAT))
 t = Part()
 hx, hy, rim, fh, leg = MAP["hx"], MAP["hy"], MAP_TABLE["rim"], MAP_TABLE["frameH"], MAP_TABLE["leg"]
 top = 0.01                                                # the rim stands a centimetre proud of the map
-# the rim: four boards with a rounded-over top edge (a chamfer), mitred at the corners by overlapping ends
+# the rim: four boards, each one piece with its top edges rounded over (BEVEL_WOOD), mitred at the corners by
+# overlapping ends
 for (x0, x1, y0, y1) in ((-hx - rim, hx + rim, hy, hy + rim), (-hx - rim, hx + rim, -hy - rim, -hy),
                          (-hx - rim, -hx, -hy, hy), (hx, hx + rim, -hy, hy)):
-    t.box(x0, x1, y0, y1, top - fh, top - 0.008, "wood")
-    # the chamfered top: a slightly narrower cap
-    t.box(x0 + 0.004, x1 - 0.004, y0 + 0.004, y1 - 0.004, top - 0.008, top, "wood", skip=("-z",))
+    t.box(x0, x1, y0, y1, top - fh, top, "wood")
 # the well: a dark tub under the rim, WELL deep, open at its top (the relief stands in it); its bed is its own node,
 # map_table_bed, that the code sets just under the relief's lowest ground
 for (x0, x1, y0, y1) in ((-hx, hx, hy - 0.01, hy), (-hx, hx, -hy, -hy + 0.01), (-hx, -hx + 0.01, -hy, hy), (hx - 0.01, hx, -hy, hy)):

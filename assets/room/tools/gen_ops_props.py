@@ -26,7 +26,7 @@ Writes ops-props.glb and ops-props.blend there.
   - the York round's (the owner, 2026-12-18; the York photo in the lead's notes, planning-room/york/): `cabinet`, a low
     wooden cabinet, two doors (origin: on the floor at its back's middle); `clipboards`, a cream panel with four
     clipboards in two rows, pink and white state sheets on them (origin: its foot's middle on the wall);
-    `fluorescent_trough`, a cream ceiling trough on two rods, and `fluorescent_trough_diffuser`, its opal cover (material
+    `fluorescent_trough`, a cream ceiling trough on two rods, and `fluorescent_trough_diffuser`, its opal prism cover hanging below it (material
     `lamp`; origin: the rods' tops, on the ceiling); `york_board`, the see-through plotting map's cream steel frame, its
     mullion and transom and a wooden ledge rail, and `york_board_map`, its perspex (material `yorkmap`, UV 0..1 over the
     whole board: york-map.png, paint_york_map.py; origin: the frame's foot's middle on the wall).
@@ -337,7 +337,7 @@ for k in range(3):                                                              
 for sy in (-1, 1):
     p.box((-DK["w"] / 2 + 0.03, sy * (DK["d"] / 2 - 0.03), (DK["h"] - 0.03) / 2), (0.04, 0.04, DK["h"] - 0.03), "metal")
 p.box((-DK["w"] / 2 + 0.03, 0, 0.12), (0.03, DK["d"] - 0.08, 0.03), "metal")
-PROPS.append(p.done("desk"))
+PROPS.append(p.done("desk", round_=(0.01, 3)))                                                       # (its edges' highlight a few px wide from the gallery)
 SH = {"w": 0.9, "d": 0.4, "h": 1.8, "shelves": 5}
 p = Part()                                                                                              # shelving: origin on the floor at its back's middle
 for sx in (-1, 1):
@@ -389,9 +389,14 @@ for sx in (-1, 1):
     p.cyl((sx * TR["l"] * 0.35, 0, 0), (sx * TR["l"] * 0.35, 0, z0), 0.008, "metal", n=6)
     p.cyl((sx * TR["l"] * 0.35, 0, -0.005), (sx * TR["l"] * 0.35, 0, 0), 0.035, "metal", n=10)          # its ceiling rose
 PROPS.append(p.done("fluorescent_trough"))
-p = Part()
-zd = z0 - TR["d"] + 0.012
-p.plane([(-TR["l"] / 2 + 0.02, -TR["w"] / 2 + 0.03, zd), (TR["l"] / 2 - 0.02, -TR["w"] / 2 + 0.03, zd), (TR["l"] / 2 - 0.02, TR["w"] / 2 - 0.03, zd), (-TR["l"] / 2 + 0.02, TR["w"] / 2 - 0.03, zd)], "diffuser", toward=(0, 0, -1))
+p = Part()                                                                                              # its opal prism cover
+# (Hanging below the body, its sloped sides lit: the gallery, above and beside the troughs, sees them glow, not only a
+# flat cover facing the floor. Its bottom face first: the bake and the live light read its first normal as its facing.)
+bm = p.bm
+zt, zb, xt, xb, yt, yb = z0 - TR["d"] + 0.004, z0 - TR["d"] - 0.085, TR["l"] / 2 - 0.02, TR["l"] / 2 - 0.05, TR["w"] / 2 - 0.02, 0.07
+V = [bm.verts.new(q) for q in ((-xb, -yb, zb), (xb, -yb, zb), (xb, yb, zb), (-xb, yb, zb), (-xt, -yt, zt), (xt, -yt, zt), (xt, yt, zt), (-xt, yt, zt))]
+F = [bm.faces.new([V[i] for i in q]) for q in ((0, 3, 2, 1), (0, 1, 5, 4), (2, 3, 7, 6), (1, 2, 6, 5), (3, 0, 4, 7), (4, 5, 6, 7))]
+p.tag(F, "diffuser")
 PROPS.append(p.done("fluorescent_trough_diffuser", slots=("lamp",), bevel=False))
 YB = {"w": 4.1, "h": 2.56, "bar": 0.08, "t": 0.1, "mullion": 0.11}
 p = Part()                                                                                              # the York board's frame
