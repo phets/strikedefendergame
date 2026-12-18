@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { HAND_TAIL_S } from '../src/ui/board/handPush';
-import { BEATS, CLOSING_S, OPENED, openingAt, SWITCH, switchAt, TITLE_AT, TRACE_S, wallSlideOf, type OpeningInput } from '../src/ui/table/openingTimeline';
+import { BEATS, CLOSING_S, LAMPS, lampAt, OPENED, openingAt, SWITCH, switchAt, TITLE_AT, TRACE_S, wallSlideOf, type OpeningInput } from '../src/ui/table/openingTimeline';
 
 const at = (o: Partial<OpeningInput> & { t: number }) => openingAt({ share: 0, doneAt: null, skippedAt: null, ...o });
 
@@ -99,6 +99,32 @@ describe('the opening', () => {
   });
   it('stands open at its end', () => {
     expect(OPENED).toMatchObject({ lid: 1, latches: 1, camera: 1, logo: 0, year: 0, done: true, caseUp: 0, isTitle: false });
+  });
+});
+
+describe('the ops room\'s lamps (P7: no case; the projectors switched on in turn)', () => {
+  it('starts black, the left screen\'s lamp on before FEZ GAMES comes', () => {
+    expect(at({ t: 0 }).lamps).toEqual({ left: 0, table: 0 });
+    expect(at({ t: BEATS.logoIn[0] }).lamps.left).toBeGreaterThan(0);
+    expect(at({ t: LAMPS.leftAt + 0.3 }).lamps.left).toBe(1);
+  });
+  it('keeps the table\'s lamp off through the title and the loading sheet, on once the sheet is off, on at the end', () => {
+    for (const doneAt of [7, 20]) {
+      let wasOn = false;
+      for (let t = 0; t < 40; t += 0.01) {
+        const s = at({ t, share: t >= doneAt ? 1 : 0.5, doneAt: t >= doneAt ? doneAt : null });
+        if (s.lamps.table > 0) { expect(s.sheet + s.year + s.logo).toBe(0); wasOn = true; }
+        else expect(wasOn).toBe(false);
+      }
+      expect(wasOn).toBe(true);
+    }
+    expect(OPENED.lamps).toEqual({ left: 1, table: 1 });
+  });
+  it('clicks a lamp on: a flash, a dip, then full within 0.3 s', () => {
+    expect(lampAt(-0.01)).toBe(0);
+    expect(lampAt(0.05)).toBeLessThan(lampAt(0.01));
+    expect(lampAt(0.3)).toBe(1);
+    for (let t = 0.08; t < 0.3; t += 0.01) expect(lampAt(t + 0.01)).toBeGreaterThanOrEqual(lampAt(t));
   });
 });
 

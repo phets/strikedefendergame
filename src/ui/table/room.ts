@@ -102,6 +102,9 @@ export interface Room {
   /** The operations room's (`?room=ops`): its two screens' places for the boards (left the list, middle the sheet)
    * and its lights (src/ui/room/roomLights.ts); null: the case room. */
   readonly ops: { screens: Partial<Record<ScreenName, BoardWorld>>; lights: RoomLights } | null;
+  /** The table's projector's lamp `on` of the way (0 off to 1: the ops room's opening switches it on), its beam's
+   * motes with it. */
+  tableLamp(on: number): void;
 }
 
 /** The operations room's table light: its rectangle over the map's well, a hair past its edges (the map's own edge
@@ -180,6 +183,10 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
   };
   return {
     scene, lights: p.ops ? [p.lamp, ...p.ops.lights.own] : [p.lamp, p.fill], projector: p.projector, zarges: p.zarges, layout: p.L, frames: p.frames, wall: p.wall, ops: p.ops,
+    tableLamp(on) {
+      // (Its intensity only: the lights the materials were built with stay the same, no pipeline made again.)
+      p.lamp.intensity = LENS.power * on; p.motes.lamp(on);
+    },
     place(t) {
       table = t; missionBytes = t.slide?.bytes ?? null;
       // (The operations room: the map alone, on its table; the units' tray is P9's, on the middle screen.)

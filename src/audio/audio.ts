@@ -135,6 +135,9 @@ export function createAudio(): GameAudio {
   onStrike('strike:table', d => { if (started) { noteHeard(`table-${d.move}`); playTableMove(started.ctx, started.buses.panel, d.move); } });
   // A chapter's dossier unlocking on the chooser (src/ui/table/tableSeats.ts): its beat's sounds (src/audio/unlock.ts).
   onStrike('strike:unlock', detail => { if (started) { noteHeard('unlock'); unlockSound(started.ctx, started.buses.panel, beatOf(detail)); } });
+  // A projector's lamp switched on in the ops room's opening (src/ui/table/tableOpening.ts): the lamp switch's recorded
+  // click (the unlock's, src/audio/unlock.ts), quiet; heard only once a press has started the sound.
+  onStrike('strike:lamp', d => { if (started) { noteHeard(`lamp-${d.lamp}`); playClip(started.ctx, started.buses.panel, 'unlock-switch', { gain: 0.16, isTight: true }); } });
   bindKeys('audio', audioKeys({
     start, kept, keep: () => { setMaster(); keep(); },
     latch: kind => { if (!started) return; noteHeard(`click:${kind}`); playLatch(started.ctx, started.buses.panel, kind === 'tile'); },

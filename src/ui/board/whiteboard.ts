@@ -111,6 +111,8 @@ export interface Whiteboard {
   /** The motion driven from outside (the opening's clock): how far the screen is up (0 to 1, before its ease), the
    * slide's push (0 off, 1 on) and its turn, rad; null: the board's own motion again. */
   drive(d: { shown: number; push: number; turn: number; down?: number; lift?: number } | null): void;
+  /** How far the projector's lamp is on, 0 off to 1 (the ops room's opening switches it on; 1 until told). */
+  power(on: number): void;
   /** The title's 1985 on the slide on (the opening): its outline's ink (R), its fill's ink (G) and each point's order (A:
    * 0 none, else 1 + order x 254), SLIDE_SIZE; null: none. How far the outline is traced and the fill shown (0 to 1). */
   year(codes: Uint8Array | null): void;
@@ -195,6 +197,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   // right, -1 its left): the hand laying it on, handPush.ts.)
   const liftU = uniform(0), liftSideU = uniform(1);
   const lampU = uniform(new THREE.Vector3(0, 0, 1));
+  // (How far the projector's lamp is on, 0 to 1: the ops room's opening switches the left screen's on; 1 elsewhere.)
+  const powerU = uniform(1);
   // (How far a world board's screen is pulled down, 0 to 1: its face shown only down to there. 1 elsewhere.)
   const rollU = uniform(1), world = mount.world;
   // The dust on the projector's glass (the owner, 2026-12-13: "Yes, build it"): soft specks and a hair, fixed to the
@@ -235,7 +239,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     const n = normalize(normalWorld), key = max(dot(n, lampU), 0), view = normalize(cameraPosition.sub(positionWorld));
     const hi = pow(max(dot(reflect(lampU.negate(), n), view), 0), shine).mul(spec);
     const light = lightAt(x, y);
-    return albedo.mul(key.mul(0.86).add(0.14)).mul(light).add(light.mul(hi)).mul(EXPOSURE);
+    return albedo.mul(key.mul(0.86).add(0.14)).mul(light).add(light.mul(hi)).mul(EXPOSURE).mul(powerU);
   };
   // (A board point where it stands still under the projector (the board's slide down undone), and across as the
   // projector throws it: the keystone undone, the picture a touch wider at the top.)
@@ -505,7 +509,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     get lift() { return world ? 0 : inOut(st.shown); },
     get light() {
       // (The bare light white; the sheet's average as far as it is pushed on.)
-      const on = world && group.visible ? inOut(st.shown) : 0, k = Math.min(1, Math.max(0, pushU.value));
+      const on = world && group.visible ? inOut(st.shown) * powerU.value : 0, k = Math.min(1, Math.max(0, pushU.value));
       for (let c = 0; c < 3; c++) light.rgb[c] = 1 + (slideRgb[c]! - 1) * k;
       light.on = on;
       return light;
@@ -552,6 +556,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     },
     hover,
     drive(d) { st.drive = d; },
+    power(on) { powerU.value = Math.min(1, Math.max(0, on)); },
     year(codes) {
       yearOnU.value = codes ? 1 : 0;
       if (codes && mount.withYear && codes.length === yearData.length) { yearData.set(codes); yearTex.needsUpdate = true; }

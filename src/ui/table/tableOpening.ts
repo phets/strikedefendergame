@@ -13,6 +13,11 @@
  * during the first part skips to the title frame. It plays at every start; `?opening=off` (the checks' and the shot
  * tools'), or a page opened on the table (`?table`, `?splash=off`), opens on the open case at once.
  *
+ * In the operations room (`?room=ops`) there is no case: the room starts black, the left screen's projector clicks on
+ * and carries the same slides (the screen stays down through them), then the table's clicks on over the map
+ * (openingTimeline.ts LAMPS; `lamps`, read by the frames for the room's light), each switch's click heard
+ * (`strike:lamp`).
+ *
  * @module
  */
 import { startProgress } from '../../game/startup';
@@ -24,6 +29,7 @@ import { caseShot, shotBetween, titleShot } from './tableShots';
 import { galleryShot, isOpsRoom } from '../room/opsRoom';
 import { TABLE } from './tableScene';
 import { chapterNameOf, type TableParts } from './tableState';
+import { emitStrike } from '../../contract/events';
 
 /** The mission slide's push on, once the lid lies open: from, s after, and how long. */
 const MISSIONS_IN = { afterS: 0.1, s: 0.8 } as const;
@@ -63,6 +69,14 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
   const linesNow = () => st.chapters.map((c, k) => ({ id: c.id, name: chapterNameOf(c), year: st.all[c.id]?.year ?? null, isOpen: k === 0 || !!st.all[st.chapters[k - 1]!.id]?.next?.isOpen, isHere: k === st.at }));
   /** The pictures' hold: the opening's time, the loading's share and whether it was done (null: none). */
   let held: { t: number; share: number; done: boolean } | null = null;
+  /** The ops room's lamps now (0 off to 1), and whether each was heard switched on (its click once). */
+  const lamps = { left: 1, table: 1 }, heard = { left: false, table: false };
+  /** The lamps at state `s` (live, not the pictures' hold): each switch's click as it is thrown. */
+  const setLamps = (s: OpeningState) => {
+    lamps.left = s.lamps.left; lamps.table = s.lamps.table;
+    if (held) return;
+    for (const k of ['left', 'table'] as const) if (!heard[k] && lamps[k] > 0) { heard[k] = true; emitStrike('strike:lamp', { lamp: k }); }
+  };
   const shots = () => {
     const L = st.room!.layout, aspect = p.camera.aspect;
     // (The operations room: the gallery's one fixed view, the opening's and the chooser's alike.)
@@ -80,6 +94,7 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     const s: OpeningState = openingAt({ t, share, doneAt: done, skippedAt: held ? null : skippedAt, hands, ticks, ...(held ? {} : { crossedAt }) });
     // (On the still title frame: the battle's load begun.)
     if (s.isTitle && !isLoading && !held) { isLoading = true; load(); }
+    if (isOpsRoom()) setLamps(s);
     showWall(s, t);
     if (s.lid >= 1 && lidOpenAt === null) lidOpenAt = t;
     if (s.lid < 1) lidOpenAt = null;
@@ -90,7 +105,7 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     // (Still: the camera up at the wall, a slide lying on it (the title, or the loading sheet: its pen moves, the room
     // does not).)
     const still = t >= TITLE_AT && (s.year >= 1 || s.sheet >= 1) && s.latches <= 0 && s.lid <= 0;
-    p.hook.opening = { t, share, fill: s.fill, ink: s.ticks.ink, lid: s.lid, title: s.isTitle, still, done: s.done && missions >= 1 };
+    p.hook.opening = { t, share, fill: s.fill, ink: s.ticks.ink, lid: s.lid, title: s.isTitle, still, done: s.done && missions >= 1, lamps: { left: lamps.left, table: lamps.table } };
     if (s.done && missions >= 1 && !held) open();
   };
   /** The opening's slides on the wall's screen at state `s` (time `t`): the logo's, then the title's over 1985 (traced
@@ -109,7 +124,10 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     }
     // (One record, written each frame: the board reads it as it ticks.)
     const isLogo = wallKind === 'logo', isTitle = wallKind === 'title';
-    drive.shown = s.wall;
+    // (The ops room's left screen stays down through the opening, its lamp switched on: openingTimeline.ts LAMPS.)
+    const isOps = isOpsRoom();
+    drive.shown = isOps ? 1 : s.wall;
+    wall.power(isOps ? s.lamps.left : 1);
     drive.push = isLogo ? s.logo : isTitle ? s.year : s.sheet; drive.turn = isLogo ? s.logoTurn : isTitle ? s.yearTurn : s.sheetTurn;
     drive.down = isLogo ? s.logoDown : isTitle ? s.yearDown : s.sheetDown; drive.lift = isLogo ? s.logoLift : isTitle ? s.yearLift : s.sheetLift;
     wall.drive(drive);
@@ -149,6 +167,7 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
   };
   /** The case handed to the chooser. */
   const open = () => {
+    lamps.left = 1; lamps.table = 1;
     wallDone();
     st.view = 'table'; p.hook.view = 'table';
     p.rig.jumpTo(shots().chooser);
@@ -173,11 +192,14 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     skip() { if (st.view === 'opening' && skippedAt === null) skippedAt = st.nowS; },
     /** The case open at once (no opening: `?opening=off`, a page coming back from a battle). */
     opened() {
+      lamps.left = 1; lamps.table = 1; p.wall?.power(1);
       wallDone();
       st.view = 'table';
       st.room?.stand(OPENED, 1);
       if (st.room) p.rig.jumpTo(shots().chooser);
     },
+    /** The ops room's projector lamps now, 0 off to 1 (both on outside the opening). */
+    lamps: lamps as Readonly<typeof lamps>,
     /** The chooser's view of the open case now. */
     chooserShot: () => shots().chooser,
     /** The pictures' hold: the opening at its time `t`, s, with the loading `share` done or `isDone` (null: let go). */
