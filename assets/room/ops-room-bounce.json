@@ -1,0 +1,67 @@
+{
+ "about": "the ops room's baked bounce (tools/bake/roomBake.py): R the left screen's, G the middle's, B the table's; a texel's irradiance = (its value)^2 x its channel's scale, for a bright area of unit radiance over the room's grey (`grey`)",
+ "size": 2048,
+ "samples": 2048,
+ "grey": 0.3,
+ "scale": [
+  0.05000000074505806,
+  0.09958516061306,
+  0.39953434467315674
+ ],
+ "regions": {
+  "ops room shell": [
+   0.0,
+   0.0,
+   0.75,
+   0.75
+  ],
+  "ops room props (still)": [
+   0.0,
+   0.75,
+   0.25,
+   0.25
+  ],
+  "map_table": [
+   0.75,
+   0.0,
+   0.25,
+   0.25
+  ],
+  "map_table_bed": [
+   0.75,
+   0.25,
+   0.125,
+   0.125
+  ],
+  "ops room whiteboard face": [
+   0.875,
+   0.25,
+   0.125,
+   0.125
+  ],
+  "ops room left screen fabric": [
+   0.75,
+   0.375,
+   0.125,
+   0.125
+  ],
+  "ops room middle screen fabric": [
+   0.875,
+   0.375,
+   0.125,
+   0.125
+  ],
+  "ops room left screen slat": [
+   0.75,
+   0.5,
+   0.125,
+   0.125
+  ],
+  "ops room middle screen slat": [
+   0.875,
+   0.5,
+   0.125,
+   0.125
+  ]
+ }
+}

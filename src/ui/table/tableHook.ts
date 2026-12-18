@@ -6,6 +6,7 @@
  *
  * @module
  */
+import type { BakeScene } from '../room/roomBakeScene';
 import type { Handover } from '../../game/stage';
 import type { CameraState } from '../../contract/snapshot';
 
@@ -30,6 +31,8 @@ interface TableHook {
   now?(): number;
   /** The units `ids` drawn taped shut (the rules lock none yet: the pictures'). */
   lock?(ids: readonly string[]): void;
+  /** The ops room as the bounce's bake sees it (`?room=ops`: src/ui/room/roomBakeScene.ts; null: no ops room). */
+  roomBake?(): BakeScene | null;
   /** The camera set at `pos` looking at `look` (the room's frame, m) with field of view `fov`, deg. */
   lookFrom?(pos: readonly [number, number, number], look: readonly [number, number, number], fov: number): void;
   /** The case's map: its relief's size on the table and its cut of the ground, m (null: none built). */

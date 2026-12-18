@@ -89,3 +89,28 @@ python assets/room/tools/props_atlas.py <absolute path of assets/room>
 blender -b --factory-startup -P assets/room/tools/gen_ops_props.py -- <absolute path of assets/room>
 blender -b --factory-startup -P assets/room/tools/render_props.py -- <absolute path of assets/room> <out dir>
 ```
+
+# The operations room's baked bounce (P6)
+
+The room is lit only by its three projectors; what lights it beyond their beams is the light their three bright areas
+throw back (each screen's picture, the table's pool on the map). That bounce is baked once, in Blender Cycles, into one
+lightmap over the meshes' UV2.
+
+- **`bake/ops-room-scene.json`** (`tools/roomBakeExport.mjs`, from the running game: `window.__table.roomBake()`,
+  `src/ui/room/roomBakeScene.ts`): the room as the game lays it out (world positions, UV2 alone in 0..1 a mesh) and the
+  three bright areas' rectangles. The bake and the game share one layout: after the layout, a module or a prop
+  changes, export and bake again.
+- **`ops-room-bounce.png`** (2048, 8-bit, `tools/bake/roomBake.py`): R the left screen's bounce, G the middle
+  screen's, B the table's; each bright area baked alone as a white one-sided emitter of unit radiance, every surface
+  a dark grey diffuse (0.3, the room's mean), three bounces, 2,048 samples. A texel is its irradiance over its
+  channel's scale, as its square root (more steps in the dark); its first row is UV2's v = 0.
+- **`ops-room-bounce.json`**: each lightmapped mesh's region of the texture (by its name in the game: the shell, the
+  still props, the map table and its bed, the screens' fabric and slats, the whiteboard's face) and the three scales.
+- **In game** (`src/ui/room/roomLightmap.ts`, `roomLights.ts`): room = albedo × Σ channel × the bright area's tint now
+  (`roomBounce.ts`: each projector's state and slide's colour; a projector off, its bounce gone). A mesh without a
+  region (the doorway's grey box) keeps the point lights' fill.
+
+```
+node tools/roomBakeExport.mjs assets/room/bake/ops-room-scene.json          (under the heavy queue)
+blender -b --factory-startup -P tools/bake/roomBake.py -- <absolute path of the repo> [samples] [size]
+```

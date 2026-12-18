@@ -21,6 +21,8 @@
  *
  * @module
  */
+import { bakeSceneOf } from '../room/roomBakeScene';
+import { OPS_ROOM } from '../room/opsRoom';
 import * as THREE from 'three/webgpu';
 import type { Gpu } from '../../game/gpu';
 import type { ChapterModel } from '../../game/outerModel';
@@ -135,6 +137,10 @@ function hookCalls(p: TableParts) {
     holdOpening: p.opening.hold, forgetStar, switchMap: p.opening.switchMap,
     now: () => st.nowS,
     lock: (ids: readonly string[]) => st.scene?.lock(ids),
+    roomBake: () => {
+      const room = st.room?.scene.getObjectByName(OPS_ROOM);
+      return room && st.scene ? bakeSceneOf(room, st.scene.relief.mesh) : null;
+    },
     lookFrom: (pos: readonly [number, number, number], look: readonly [number, number, number], fov: number) => {
       p.camera.fov = fov; p.camera.updateProjectionMatrix();
       p.rig.jumpTo({ pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov });

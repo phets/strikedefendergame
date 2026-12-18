@@ -39,6 +39,9 @@ const PROPS_FILE: string | undefined = Object.values(import.meta.glob<string>('.
 /** Whether the page asks for the operations room (`?room=ops`). */
 export const isOpsRoom = (): boolean => textFlag('room') === 'ops';
 
+/** The ops room's group's name in the scene (buildOpsRoom's: the models and the grey boxes left). */
+export const OPS_ROOM = 'ops room (grey box)';
+
 /** The map table: its top's height over the room's floor, its wooden frame's width round the map, its legs' side, m. */
 const MAP_TABLE = { high: 0.9, rim: 0.12, leg: 0.1 } as const;
 /** The grey-box map table's well bed (only without the room's models): its thickness and its top's drop under the map's
@@ -146,7 +149,7 @@ export async function buildOpsRoom(L: ZargesLayout, topY: number): Promise<THREE
  * room's models (buildOpsRoom) do not stand for (by name: MODELLED, PROPPED). */
 function buildOpsBox(L: ZargesLayout, topY: number, modelled?: RegExp): THREE.Group {
   const m = mapPlace(L, topY), g = new THREE.Group(), f = m.floor;
-  g.name = 'ops room (grey box)';
+  g.name = OPS_ROOM;
   const mats = new Map<number, THREE.MeshStandardNodeMaterial>();
   const mat = (c: number) => mats.get(c) ?? mats.set(c, new THREE.MeshStandardNodeMaterial({ color: c, roughness: 0.85, metalness: 0 })).get(c)!;
   /** A box `w` × `h` × `d` with its foot's middle at (x, y, z), turned `yaw` rad about the vertical. */
