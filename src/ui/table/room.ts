@@ -31,6 +31,7 @@ import { buildOpsRoom, isOpsRoom } from '../room/opsRoom';
 import { bedUnder } from '../room/roomModules';
 import { findScreens, type ScreenName } from '../room/roomScreens';
 import { createRoomLights, type RoomLights } from '../room/roomLights';
+import { loadBounce } from '../room/roomLightmap';
 import type { BoardWorld } from '../board/whiteboard';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
@@ -150,7 +151,7 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
     frames.title = pool; frames.chooser = pool;
     projector.frame(pool); motes.frame(pool);
     const screens = findScreens(built);
-    ops = { screens, lights: createRoomLights(built, { ...(screens.left ? { left: screens.left.place } : {}), ...(screens.middle ? { middle: screens.middle.place } : {}) }, lamp, new THREE.Vector3(pool.x, TABLE.top + L.hingeY, pool.z)) };
+    ops = { screens, lights: createRoomLights(built, { ...(screens.left ? { left: screens.left.place } : {}), ...(screens.middle ? { middle: screens.middle.place } : {}) }, lamp, new THREE.Vector3(pool.x, TABLE.top + L.hingeY, pool.z), await loadBounce()) };
   }
   // (The wall sheets' two faces for the logo's and the title's sheets: else a fallback face is painted.)
   await slideFaceIn({ typed: specialElite, lettered: leroyLettering });

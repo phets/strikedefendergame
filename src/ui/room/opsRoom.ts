@@ -9,8 +9,8 @@
  *   on the right, EAST QUARTER near): the floor; two walls (west, behind the far end: the two screens'; north, the
  *   frame's right: the plotting board's); the cream steel bays as posts and beams; the whiteboard and its DISPLAY plate
  *   under the left pull-down screen; the middle pull-down screen; the dark perspex plotting board in its frame; a
- *   doorway between the screens and shelving in shadow; the two chairs, the desk phone and papers; the gallery's
- *   railing at the near left. No Zarges case.
+ *   doorway between the screens and shelving in shadow; the two chairs, the desk phone and papers. No gallery railing
+ *   in the frame (the owner, 2026-12-18) and no Zarges case.
  * - **The gallery shot** (`galleryShot`): fixed, from the raised gallery on the east side, a little south, looking
  *   west-north-west about 35° down, the table and both screens whole in the frame. The missions are picked from it and START dives from it (the owner: gallery view only).
  *
@@ -33,11 +33,14 @@ import { propsOf, type PropSpot } from './roomProps';
 /** The room's models (3D Models' P4: the shell, the bays, the map table), packed, if this checkout has them. */
 const ROOM_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room.glb', { query: '?url', import: 'default', eager: true }))[0];
 
-/** The room's props (3D Models' P5: the screens, the boards, the chairs, the desk, the phones, the railing...), packed. */
+/** The room's props (3D Models' P5: the screens, the boards, the chairs, the desk, the phones...), packed. */
 const PROPS_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-props.glb', { query: '?url', import: 'default', eager: true }))[0];
 
 /** Whether the page asks for the operations room (`?room=ops`). */
 export const isOpsRoom = (): boolean => textFlag('room') === 'ops';
+
+/** The ops room's group's name in the scene (buildOpsRoom's: the models and the grey boxes left). */
+export const OPS_ROOM = 'ops room (grey box)';
 
 /** The map table: its top's height over the room's floor, its wooden frame's width round the map, its legs' side, m. */
 const MAP_TABLE = { high: 0.9, rim: 0.12, leg: 0.1 } as const;
@@ -55,7 +58,7 @@ const SCREEN = { w: 2.3, h: 1.6, top: 3.05, off: 0.35, south: 1.4, north: 2.6 } 
 const MODELLED = /^(floor|north wall|west wall|bay post|bay beam|map table (frame|bed|leg))$/;
 
 /** The grey boxes the room's props (P5, ops-props.glb) stand for, by name; the doorway stays one. */
-const PROPPED = /^(whiteboard|display plate|(left|middle) screen( roller)?|shelf|plotting board( frame)?|(orange|green) chair (seat|back)|desk( phone)?|papers|gallery (rail|post))$/;
+const PROPPED = /^(whiteboard|display plate|(left|middle) screen( roller)?|shelf|plotting board( frame)?|(orange|green) chair (seat|back)|desk( phone)?|papers)$/;
 
 /** The grey-box tones: the room's mid grey, the screens' lighter grey, the perspex's dark, the doorway's black. */
 const TONE = { grey: 0x7f7f7f, screen: 0xb4b4b4, perspex: 0x1a1d20, dark: 0x0c0d0e } as const;
@@ -86,9 +89,9 @@ function layoutOf(m: ReturnType<typeof mapPlace>): RoomLayout {
  * front of the steel posts), the shelving's back, a wall prop's back (on the wall's face), the desk's top. */
 const PROP_OFF = { roller: 0.25, board: 0.14, shelving: 0.13, wall: 0.02, deskTop: 0.75 } as const;
 
-/** The spots of the room's props round the map `m` with the gallery's shot `shot` (the same places as the grey boxes:
+/** The spots of the room's props round the map `m` (the same places as the grey boxes:
  * buildOpsBox), each prop's front (glTF +Z) turned into the room. */
-function propSpots(m: ReturnType<typeof mapPlace>, shot: Shot): PropSpot[] {
+function propSpots(m: ReturnType<typeof mapPlace>): PropSpot[] {
   const f = m.floor, westX = m.x - m.hx - ROOM.west, northZ = m.z - m.hz - ROOM.north, east = Math.PI / 2;
   const leftZ = m.z + SCREEN.south, midZ = m.z - SCREEN.north, v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const out: PropSpot[] = [];
@@ -118,9 +121,6 @@ function propSpots(m: ReturnType<typeof mapPlace>, shot: Shot): PropSpot[] {
     { prop: 'desk_phone', at: v(deskX + 0.22, top, deskZ + 0.05), yaw: -0.35 },
     { prop: 'papers', at: v(deskX - 0.2, top, deskZ), yaw: 0.1 },
     { prop: 'bin', at: v(deskX + 0.65, f, deskZ - 0.1), yaw: 0 });
-  // The gallery's railing under the camera, in the frame's foot at its left: one 3 m segment stretched to its run.
-  const rail = galleryRail(shot), run = rail.b.clone().sub(rail.a);
-  out.push({ prop: 'gallery_railing', at: rail.a.clone().setY(rail.deckY), yaw: Math.atan2(-run.z, run.x), stretch: run.length() / 3 });
   return out;
 }
 
@@ -134,7 +134,7 @@ export async function buildOpsRoom(L: ZargesLayout, topY: number): Promise<THREE
     const room = roomOf(shell, layoutOf(m), new THREE.Vector3(m.x, m.y, m.z));
     room.name = 'ops room (models)';
     g.add(room);
-    if (props) g.add(propsOf(props, propSpots(m, galleryShot(L, topY))));
+    if (props) g.add(propsOf(props, propSpots(m)));
     return g;
   } catch (e) {
     console.warn(`the ops room's models did not load, drawn as grey boxes: ${String(e)}`);
@@ -146,7 +146,7 @@ export async function buildOpsRoom(L: ZargesLayout, topY: number): Promise<THREE
  * room's models (buildOpsRoom) do not stand for (by name: MODELLED, PROPPED). */
 function buildOpsBox(L: ZargesLayout, topY: number, modelled?: RegExp): THREE.Group {
   const m = mapPlace(L, topY), g = new THREE.Group(), f = m.floor;
-  g.name = 'ops room (grey box)';
+  g.name = OPS_ROOM;
   const mats = new Map<number, THREE.MeshStandardNodeMaterial>();
   const mat = (c: number) => mats.get(c) ?? mats.set(c, new THREE.MeshStandardNodeMaterial({ color: c, roughness: 0.85, metalness: 0 })).get(c)!;
   /** A box `w` × `h` × `d` with its foot's middle at (x, y, z), turned `yaw` rad about the vertical. */
@@ -210,21 +210,7 @@ function buildOpsBox(L: ZargesLayout, topY: number, modelled?: RegExp): THREE.Gr
   box('desk', 0.9, MAP_TABLE.high, 0.6, deskX, f, deskZ);
   box('desk phone', 0.22, 0.09, 0.2, deskX + 0.15, m.y, deskZ + 0.05);
   box('papers', 0.3, 0.01, 0.22, deskX - 0.2, m.y, deskZ, TONE.screen);
-  // The gallery's railing under the camera, in the frame's foot at its left (the camera's left, a little ahead of it),
-  // the gallery's deck (unseen) under the camera.
-  const rail = galleryRail(galleryShot(L, topY)), railA = rail.a, railB = rail.b, deckY = rail.deckY;
-  const railLen = railA.distanceTo(railB), railYaw = Math.atan2(-(railB.z - railA.z), railB.x - railA.x), mid = railA.clone().add(railB).multiplyScalar(0.5);
-  box('gallery rail', railLen, 0.05, 0.05, mid.x, deckY + 1.0, mid.z, TONE.grey, railYaw);
-  box('gallery rail', railLen, 0.04, 0.04, mid.x, deckY + 0.5, mid.z, TONE.grey, railYaw);
-  for (let k = 0; k <= 4; k++) { const q = railA.clone().lerp(railB, k / 4); box('gallery post', 0.05, 1.05, 0.05, q.x, deckY, q.z); }
   return g;
-}
-
-/** The gallery's railing under the camera of `shot`, in the frame's foot at its left (the camera's left, a little ahead
- * of it): its run's ends on the floor's plan (y 0) and the gallery's deck's height (unseen, under the camera). */
-function galleryRail(shot: Shot): { a: THREE.Vector3; b: THREE.Vector3; deckY: number } {
-  const fwd = shot.look.clone().sub(shot.pos).setY(0).normalize(), left = new THREE.Vector3(fwd.z, 0, -fwd.x), at = shot.pos.clone().setY(0);
-  return { a: at.clone().addScaledVector(left, 0.2).addScaledVector(fwd, 0.8), b: at.clone().addScaledVector(left, 1.6).addScaledVector(fwd, 2.8), deckY: shot.pos.y - 3.2 };
 }
 
 /** The gallery's view, about 35° down from the raised gallery on the table's east side, a little south, looking
