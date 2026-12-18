@@ -8,6 +8,8 @@
  * - **The lists:** in a battle RESUME, RESTART MISSION, EXIT MISSION, OPTIONS, CONTROLS, QUIT GAME; on the map RESUME,
  *   UPGRADES (where the table gives the upgrade sheets: the HOG's, upgradeLayout.ts), CHAPTERS (the map menu), OPTIONS,
  *   CONTROLS, QUIT GAME. QUIT GAME only in the desktop build (src/game/desktop.ts).
+ * - **UNITS** (the ops room's only: the owner, 2026-12-17): the roster's sheet (unitsLayout.ts); a press on a unit not
+ *   owned buys it by the table's rule, the sheet redrawn with the funds after it.
  * - **UPGRADES:** the unit's upgrade sheet; a press on a node of its tree puts that node in view (its drawing, what it
  *   changes), BUY or REFIT has it, the sheet redrawn with the funds after it.
  * - **OPTIONS:** the volume, mute and aim prediction typed, GRAPHICS (today's graphics panel, reached only here: no G
@@ -52,6 +54,9 @@ interface EscMenuParts {
   /** The map's upgrade sheet (none: no UPGRADES): laid out with node `shown` in view (null: the sheet's own choice),
    * and a press on its word `id` (a node, BUY, REFIT) with `shown` in view: the node in view after it. */
   upgrades?: { slide(shown: string | null): Slide; press(id: string, shown: string | null): string | null; ahead(): Slide[] };
+  /** The ops room's UNITS sheet (none: no UNITS): laid out with word `shown` underlined, the word the keys start on,
+   * and a press on its word `id` (a unit: bought when the rule allows). */
+  units?: { slide(shown?: string | null): Slide; focus(): string; press(id: string): void };
   graphics: GraphicsActions;
   reset(): void;
   quit: (() => void) | null;
@@ -61,7 +66,7 @@ interface EscMenuParts {
 }
 
 /** The sheets: the list, the options, the graphics, the controls, the chapters, and the four confirmations. */
-type SheetId = 'top' | 'options' | 'graphics' | 'controls' | 'chapters' | 'upgrades' | 'restart' | 'exit' | 'quit' | 'reset';
+type SheetId = 'top' | 'options' | 'graphics' | 'controls' | 'chapters' | 'units' | 'upgrades' | 'restart' | 'exit' | 'quit' | 'reset';
 
 /** The board's panel the menu is (the checks' hook: the presses' layer is `.pause.open` while it is up). */
 const KIND = 'pause';
@@ -97,7 +102,8 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
   };
   /** Sheet `id` laid out now. */
   const slideOf = (id: SheetId): Slide => {
-    if (id === 'top') return escListSlide({ where: m.where, head: m.head(), hasQuit: !!m.quit, hasUpgrades: !!m.upgrades });
+    if (id === 'top') return escListSlide({ where: m.where, head: m.head(), hasQuit: !!m.quit, hasUpgrades: !!m.upgrades, hasUnits: !!m.units });
+    if (id === 'units') return m.units!.slide();
     if (id === 'upgrades') return m.upgrades!.slide(shownNode);
     if (id === 'options') return optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: m.sound.isMuted(), aimPrediction: isAimPredicted(), projectorLight: isProjectorLit() });
     if (id === 'graphics') return graphicsSlide({ rung: rung(), preset: presetMatching(rung()), stats: m.graphics.stats(), live: m.graphics.live() });
@@ -113,6 +119,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
     if (id === 'restart' || id === 'exit' || id === 'quit') return 'stay';
     if (id === 'chapters') return s.controls[s.controls.length - 1] ?? null;
     if (id === 'upgrades') return upgradeFocusOf(s);
+    if (id === 'units') return m.units!.focus();
     return 'back';
   };
   /** What the options' sound and aim read now (a redraw when M, - or = changed them from their own keys). */
@@ -194,6 +201,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
       else if (id === 'again') go('restart');
       else if (id === 'exit') go('exit');
       else if (id === 'chapters' && m.chapters) go('chapters');
+      else if (id === 'units' && m.units) go('units');
       else if (id === 'upgrades' && m.upgrades) { shownNode = null; go('upgrades'); }
       else if (id === 'options') go('options');
       else if (id === 'controls') go('controls');
@@ -213,6 +221,15 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
       if (s?.kind === 'cap') apply(withSetting(rung(), s, !rung()[s.key]));
       else if (s?.kind === 'lever' && u >= 0) leverAt(s, u);
     } else if (sheet === 'chapters') m.chapters?.choose(id.slice('map:'.length));
+    else if (sheet === 'units' && m.units) {
+      // (A unit bought: the sheet redrawn in place with the funds after it, the word pressed kept in focus where it is
+      // still to be pressed, else the keys' start.)
+      m.units.press(id);
+      const s = slideOf('units');
+      on().focus = s.controls.includes(id) ? id : m.units.focus();
+      cur().redraw(s);
+      cur().hover(on().focus);
+    }
     else if (sheet === 'upgrades' && m.upgrades) {
       // (A node put in view, or one bought: the sheet redrawn in place, the word pressed kept in focus where it still is,
       // else the keys' start.)
@@ -237,7 +254,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
   let warmed: 'none' | 'list' | 'all' = 'none';
   const warmRest = () => {
     warmed = 'all';
-    (sheetBoard ?? board).warmSoon([...(m.upgrades?.ahead() ?? []), slideOf('options'), optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: !m.sound.isMuted(), aimPrediction: !isAimPredicted(), projectorLight: !isProjectorLit() }), slideOf('controls'), ...(m.where === 'battle' ? [confirmOf('restart'), confirmOf('exit')] : []), confirmOf('reset'), slideOf('graphics')]);
+    (sheetBoard ?? board).warmSoon([...(m.units ? [slideOf('units')] : []), ...(m.upgrades?.ahead() ?? []), slideOf('options'), optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: !m.sound.isMuted(), aimPrediction: !isAimPredicted(), projectorLight: !isProjectorLit() }), slideOf('controls'), ...(m.where === 'battle' ? [confirmOf('restart'), confirmOf('exit')] : []), confirmOf('reset'), slideOf('graphics')]);
   };
   const keys = pauseKeys({
     isOpen: () => isOpen, open, back: () => { if (!m.isBusy?.()) back(); },
