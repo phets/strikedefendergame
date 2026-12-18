@@ -1,7 +1,8 @@
 /**
  * The operations room's second screen on the right wall (src/ui/room/opsRoom.ts propSpots, `?room=ops`; the owner,
  * 2026-12-18: the pull-down screen that shows UNITS, upgrades, chapters and briefings hangs on the north wall, the
- * gallery's right, in front of the dark perspex plotting board, centred on it and facing the room), and its projector
+ * gallery's right, in front of the dark perspex plotting board, centred on it and facing the room; both screens near the
+ * north-west corner, framing it, the walls brought in toward the table, the same day), and its projector
  * following it (roomScreens.ts projectorOf: out in front of it and over it).
  *
  * @module
@@ -21,7 +22,7 @@ describe('the ops room\'s second screen', () => {
 
   it('hangs on the north wall, facing the room (south), as the plotting board does', () => {
     expect(fabric.yaw).toBe(0); expect(board.yaw).toBe(0);
-    expect(fabric.at.z).toBeLessThan(-0.9 - 2);
+    expect(fabric.at.z).toBeLessThan(-0.9 - 1);
   });
   it('is centred on the plotting board, in front of it, its roller over the board\'s top (2.1 m high)', () => {
     expect(fabric.at.x).toBeCloseTo(board.at.x);
@@ -30,7 +31,22 @@ describe('the ops room\'s second screen', () => {
   });
   it('leaves the left screen on the west wall, facing east', () => {
     expect(left.yaw).toBeCloseTo(Math.PI / 2);
-    expect(left.at.x).toBeLessThan(-1.2 - 2);
+    expect(left.at.x).toBeLessThan(-1.2 - 1);
+  });
+  it('frames the north-west corner with the left one, close to it, a gap and the corner post between them', () => {
+    // (The walls' faces: the props on them stand off by their own depth; the whiteboard and the board behind the screens.)
+    const westX = spot('whiteboard').at.x - 0.14, northZ = board.at.z - 0.14, half = 1.15;
+    const leftNorth = left.at.z - half, rightWest = fabric.at.x - half;
+    expect(leftNorth - northZ).toBeGreaterThan(0.3); expect(leftNorth - northZ).toBeLessThan(0.7);
+    expect(rightWest - westX).toBeGreaterThan(0.3); expect(rightWest - westX).toBeLessThan(0.7);
+    // (Neither one reaches past the other's face into the corner: each fabric clear of the other's line by 0.15 m.)
+    expect(rightWest - left.at.x).toBeGreaterThan(0.15); expect(leftNorth - fabric.at.z).toBeGreaterThan(0.15);
+  });
+  it('keeps the chair at the table\'s far end and the desk clear of the walls brought in', () => {
+    const westX = spot('whiteboard').at.x - 0.14, northZ = board.at.z - 0.14;
+    expect(spot('chair_orange').at.x - 0.3 - (westX + 0.14)).toBeGreaterThan(0.1);
+    expect(spot('desk').at.z - 0.3 - northZ).toBeGreaterThan(0.5);
+    expect(spot('chair_orange').at.x).toBeLessThan(-1.2 - 0.12);
   });
   it('has its projector out in the room in front of it and over it', () => {
     const box = new THREE.Box3(new THREE.Vector3(fabric.at.x - 1.15, fabric.at.y - 1.6, fabric.at.z), new THREE.Vector3(fabric.at.x + 1.15, fabric.at.y, fabric.at.z + 0.01));

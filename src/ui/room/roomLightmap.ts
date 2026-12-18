@@ -27,6 +27,11 @@ import bake from '../../../assets/room/ops-room-bounce.json';
 /** The lightmap, packed, if this checkout has it. */
 const BOUNCE_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room-bounce.png', { query: '?url', import: 'default', eager: true }))[0];
 
+/** Whether the baked lightmap fits the room as it is laid out now (opsRoom.ts): false since the walls, the screens and
+ * the props moved toward the north-west corner (the owner, 2026-12-18) and until the bounce is baked again for them
+ * (tools/roomBakeExport.mjs, tools/bake/roomBake.py); meanwhile the room keeps the stand-in fill (roomLights.ts). */
+const BAKE_FITS_ROOM = false;
+
 /** The narrowest a face may be in the lightmap, texels (its least height over its longest side) and still read its own
  * texels; a thinner one reads its broad neighbour's (mendSlivers). (The plotting board's frame: its bars' faces 1.5
  * texels across read well; its sides, 0.1 to 0.3, and its bars' end caps, about 1.1, read the margin.) */
@@ -40,7 +45,7 @@ interface BounceTints { left: THREE.Color; middle: THREE.Color; table: THREE.Col
 
 /** The lightmap's texture, loaded (null: no packed file, or it failed: the room keeps the fill). */
 export async function loadBounce(): Promise<THREE.Texture | null> {
-  if (!BOUNCE_FILE) return null;
+  if (!BOUNCE_FILE || !BAKE_FITS_ROOM) return null;
   try {
     // (Fetched, not an <img>: the one-file page answers fetches from inside itself, tools/lookGame.mjs; an <img> of a
     // file: URL is refused there.)
