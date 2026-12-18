@@ -158,6 +158,8 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   const wallOff = () => {
     wallScope?.abort(); wallScope = null; p.wall = null;
   };
+  /** Each frame's time from its start to the GPU's finish of it, ms (the ops room's live readout, roomLiveDev.ts). */
+  const workMs: number[] = [];
   /** The GPU's finish of each frame still running on it, oldest first (the loop's pacing, PACE). */
   const onGpu: Promise<void>[] = [];
   const loop = () => {
@@ -171,7 +173,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
       // (Never more than PACE.ahead frames sent ahead of the GPU: the dive's frames cost the 3070 more than a frame's time,
       // and unpaced it ran up to 0.8 s behind at the display's rate (1.5 s uncapped), which the battle's first frames
       // then waited out: notes/first-frame, 2026-12-12.)
-      onGpu.push(gpuIdle(p.rd.renderer));
+      onGpu.push(gpuIdle(p.rd.renderer).then(() => { workMs.push(performance.now() - n); if (workMs.length > 240) workMs.shift(); }));
       while (onGpu.length > PACE.ahead) await onGpu.shift();
       requestAnimationFrame(loop);
     });
@@ -199,6 +201,8 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   };
   return {
     clock, frame, measure,
+    /** The last frames' times from their start to the GPU's finish, ms, and their paces, ms (newest last). */
+    recent: () => ({ work: workMs, pace: paceMs }),
     /** Whether a sheet of the ESC menu is on, not its list alone (the ops room's screen, the list its rest). */
     isMenuDeep: () => gfx.isDeep(),
     /** `work` (a warm-up of the room) run with the frames held on their last picture until it settles. */

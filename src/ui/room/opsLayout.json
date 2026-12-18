@@ -1,0 +1,35 @@
+{
+  "walls": {
+    "east": 2.437,
+    "north": -2.894,
+    "bay": 2.3,
+    "high": 3.4,
+    "ceiling": 5.6,
+    "westBays": 5,
+    "southBays": 5
+  },
+  "screen": { "along": 0.556, "top": 3.4, "w": 2.2, "h": 1.9 },
+  "board": { "along": 0, "foot": 0.45, "w": 4.1, "h": 2.56, "depth": 0.1 },
+  "boardPhone": { "up": 1.25 },
+  "wallPhone": { "along": -2.4, "y": 1.5 },
+  "doorway": { "along": -3.35, "w": 1, "h": 2.1 },
+  "cabinets": [{ "along": 2.406, "clipboards": 1.1 }, { "along": 3.306, "clipboards": 1.1 }],
+  "troughs": [
+    { "x": 0, "z": -0.8, "yaw": 0 },
+    { "x": 0, "z": 0.8, "yaw": 0 },
+    { "x": 1.2, "z": 2.8, "yaw": 0 }
+  ],
+  "desk": { "x": 0.687, "z": -1.914, "yaw": 0 },
+  "deskPhone": { "dx": 0.22, "dz": 0.05, "yaw": -20.05 },
+  "papers": { "dx": -0.2, "dz": 0, "yaw": 5.73 },
+  "bin": { "dx": 0.65, "dz": -0.1, "yaw": 0 },
+  "chairs": { "orange": { "x": 0, "z": 2.144, "yaw": 180 }, "green": { "x": -1.637, "z": -0.6, "yaw": 90 } },
+  "camera": { "pitch": 30, "yaw": -75, "fov": 52, "dist": 6.8, "at": { "x": 1, "y": 0.5, "z": -0.2 } },
+  "liveLight": {
+    "trough": { "rgb": [1, 0.94, 0.82], "nits": 2.6, "shadowed": 0.7 },
+    "board": { "rgb": [0.3, 0.45, 0.8], "nits": 1.2 },
+    "sky": { "rgb": [0.45, 0.47, 0.3], "power": 0.3 },
+    "ground": { "rgb": [0.8, 0.82, 0.45] },
+    "bounce": 0.5
+  }
+}

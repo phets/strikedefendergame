@@ -35,6 +35,8 @@ import { EXAGGERATION } from './relief';
 import { loadTableKit } from './tableArt';
 import { NEAR_PLANE, titleShot } from './tableShots';
 import { galleryShot, isOpsRoom } from '../room/opsRoom';
+import { isLiveRoom, onOpsLayout } from '../room/opsLayout';
+import { mountLiveReadout } from '../room/roomLiveDev';
 import { createChapterTable } from './chapterTable';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
@@ -74,6 +76,7 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   const st = createTableState(chapters, missions, balance, models, focus, controls, openingOff ? 'table' : 'opening');
   const p = makeParts({ st, root, camera, hook, rd }, gpu.canvas, query.has('timing'));
   p.input.listen();
+  if (isLiveRoom()) liveDev(p);
   await p.trips.build();
   openingStep('room');
   // Behind the olive screen: the room warmed (its shaders made: the opening's first frames never wait), and the
@@ -90,6 +93,19 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   const screen = screenOf(p);
   Object.assign(hook, hookTrips(p, screen));
   return screen;
+}
+
+/** The ops room's live mode (`?room=ops&live=1`): the frame-time readout on its hidden key, and the gallery's camera
+ * moved to each new layout's (opsLayout.ts) while the room is shown. */
+function liveDev(p: TableParts): void {
+  mountLiveReadout(p.frames.recent);
+  const L0 = zargesLayout(0, TABLE.reliefZ);
+  onOpsLayout(lay => {
+    if (p.st.view !== 'table') return;
+    const shot = galleryShot(L0, TABLE.top, lay);
+    p.camera.fov = shot.fov; p.camera.updateProjectionMatrix();
+    p.rig.jumpTo(shot);
+  });
 }
 
 /** The checks' trips to the battle and back without the battle (tableHook.ts tripsOf) on `screen`. */

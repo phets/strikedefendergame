@@ -106,9 +106,14 @@ function litFace(mesh: THREE.Mesh, made: Map<string, THREE.Material>): THREE.Mat
   return m;
 }
 
+/** The live mode's lights (`?room=ops&live=1`, roomLiveLights.ts: the troughs' and the map's area lights, the
+ * hemisphere fill) and the projectors' bounce's scale. */
+interface LiveLight { lights: readonly THREE.Light[]; bounce: number }
+
 /** The room's lights over the ops room `room` (its own materials given them), with the screens at `screens`, the
- * table's lamp `lamp` (in the scene) and the baked bounce `bounceMap` (roomLightmap.ts; null: the fill alone). */
-export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<ScreenName, ScreenPlace>>, lamp: THREE.SpotLight, map: THREE.Vector3, bounceMap: THREE.Texture | null): RoomLights {
+ * table's lamp `lamp` (in the scene) and the baked bounce `bounceMap` (roomLightmap.ts; null: the fill alone); in the
+ * live mode, its lights `live` given every room material too (no bake: `bounceMap` null). */
+export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<ScreenName, ScreenPlace>>, lamp: THREE.SpotLight, map: THREE.Vector3, bounceMap: THREE.Texture | null, live?: LiveLight): RoomLights {
   const frame = new THREE.CanvasTexture(paintFrame());
   frame.colorSpace = THREE.SRGBColorSpace;
   const spots: Partial<Record<ScreenName, THREE.SpotLight>> = {};
@@ -134,9 +139,9 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
   };
   const off = (s: ScreenPlace | undefined) => (s ? s.mid.clone().addScaledVector(s.front, BOUNCE_AT.screenOut) : new THREE.Vector3(0, -100, 0));
   const fill = { left: bounce('left', off(screens.left)), middle: bounce('middle', off(screens.middle)), table: bounce('table', map.clone().add(new THREE.Vector3(0, BOUNCE_AT.mapUp, 0))) };
-  const own = [...Object.values(spots), fill.left, fill.middle, fill.table] as THREE.Light[];
+  const own = [...Object.values(spots), fill.left, fill.middle, fill.table, ...(live?.lights ?? [])] as THREE.Light[];
   // The room's materials lit by the screens' spill and the bounce; the map table's by the lamp and the bounce.
-  const roomLit = lights(own), tableLit = lights([lamp, fill.left, fill.middle, fill.table]), table = room.getObjectByName(MAP_TABLE);
+  const roomLit = lights(own), tableLit = lights([lamp, fill.left, fill.middle, fill.table, ...(live?.lights ?? [])]), table = room.getObjectByName(MAP_TABLE);
   // (The lightmapped meshes: the spill, or the lamp, and the baked bounce; no fill.)
   const baked = bounceMap ? layLightmap(room) : new Set<THREE.Mesh>(), lightmap = bounceMap ? bounceNode(bounceMap) : null;
   const spillLit = lights(Object.values(spots)), lampLit = lights([lamp]);
@@ -168,7 +173,8 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
       if (spots.left) spots.left.intensity = SPILL.power * left.on;
       if (spots.middle) spots.middle.intensity = SPILL.power * middle.on;
       const b = bounceOf(left, middle, { on: tableOn });
-      fill.left.color.setRGB(...b.left); fill.middle.color.setRGB(...b.middle); fill.table.color.setRGB(...b.table);
+      const k = live?.bounce ?? 1;
+      fill.left.color.setRGB(...b.left).multiplyScalar(k); fill.middle.color.setRGB(...b.middle).multiplyScalar(k); fill.table.color.setRGB(...b.table).multiplyScalar(k);
       if (!lightmap) return;
       for (const k of ['middle', 'table'] as const) lightmap.tints[k].setRGB(...b[k]).multiplyScalar(BAKED.gain * (k === 'table' ? BAKED.table : 1));
       lightmap.tints.board.setRGB(...GLOW.board.rgb).multiplyScalar(GLOW.board.light);

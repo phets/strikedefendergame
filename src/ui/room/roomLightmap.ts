@@ -24,13 +24,14 @@
 import * as THREE from 'three/webgpu';
 import { materialColor, texture, uniform, uv, vec3 } from 'three/tsl';
 import { tuned } from '../../render/core/flags';
+import { isLiveRoom } from './opsLayout';
 import bake from '../../../assets/room/ops-room-bounce.json';
 
 /** The lightmap, packed, if this checkout has it. */
 const BOUNCE_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room-bounce.png', { query: '?url', import: 'default', eager: true }))[0];
 
 /** Whether the baked lightmap fits the room as it is laid out now (opsRoom.ts): baked again for the walls, the screens
- * and the props moved for the owner's York round (2026-12-18); set it false whenever the layout moves
+ * and the props moved for the owner's York round (2026-12-18); set it false whenever the layout (opsLayout.json) moves
  * until the bounce is baked again (tools/roomBakeExport.mjs, tools/bake/roomBake.py): the room then keeps the stand-in
  * fill (roomLights.ts). */
 const BAKE_FITS_ROOM = true;
@@ -49,7 +50,8 @@ interface BounceTints { board: THREE.Color; middle: THREE.Color; table: THREE.Co
 
 /** The lightmap's texture, loaded (null: no packed file, or it failed: the room keeps the fill). */
 export async function loadBounce(): Promise<THREE.Texture | null> {
-  if (!BOUNCE_FILE || !BAKE_FITS_ROOM) return null;
+  // (The live mode, `?room=ops&live=1`, uses no baked data: the layout may have moved since the bake.)
+  if (!BOUNCE_FILE || !BAKE_FITS_ROOM || isLiveRoom()) return null;
   try {
     // (Fetched, not an <img>: the one-file page answers fetches from inside itself, tools/lookGame.mjs; an <img> of a
     // file: URL is refused there.)
