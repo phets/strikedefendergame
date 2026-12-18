@@ -4,7 +4,7 @@
  *
  * - **The lightmap** (tools/bake/roomBake.py, assets/room/ops-room-bounce.{png,json}): one texture over the meshes'
  *   UV2 (`uv1`), a channel a bright area: R the left screen's bounce, G the middle screen's, B the table's, each baked
- *   alone as a white area of unit radiance over the room's dark grey. A texel stores its irradiance over its channel's
+ *   alone as a white area of unit radiance over mid-grey surfaces. A texel stores its irradiance over its channel's
  *   scale, as its square root.
  * - **The regions:** each lightmapped mesh (by name) has a rectangle of the texture; its UV2, alone in 0..1, is scaled
  *   into it here (`layLightmap`, on a copy of its geometry).

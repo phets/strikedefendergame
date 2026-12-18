@@ -42,7 +42,7 @@ const BOUNCE_AT = { screenOut: 0.9, mapUp: 0.7 } as const;
 
 /** The baked bounce's tints from roomBounce.ts's (a point light's strength, candela) to a bright area's radiance, set
  * by eye against the mock-up R5: the screens', and the table's (its map's green kept from tinting the walls). */
-const BAKED = { gain: tuned('bounceGain', 14), table: tuned('bounceTable', 0.5) } as const;
+const BAKED = { gain: tuned('bounceGain', 12), table: tuned('bounceTable', 0.75) } as const;
 
 /** The name of the map table's holder (roomModules.ts roomOf): its materials keep the table's lamp. */
 const MAP_TABLE = 'ops room map table';

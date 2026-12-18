@@ -4,7 +4,7 @@ The room is lit only by its three projectors (the owner's rule of 2026-12-17); w
 is the light their three bright areas throw back: each screen's picture on its fabric, the table's pool on the map.
 This bakes, in Blender Cycles, each bright area alone as a white emitter of unit radiance (one-sided, toward the room)
 over the room as the game laid it out (assets/room/bake/ops-room-scene.json, from tools/roomBakeExport.mjs), every
-surface a dark grey diffuse (the room's mean albedo) (the bounce between surfaces kept, their own colours left to the game), into one lightmap on
+surface a mid-grey diffuse (the bounce between surfaces kept, their own colours left to the game), into one lightmap on
 the meshes' UV2: R the left screen's bounce, G the middle screen's, B the table's.
 
 Each lightmapped mesh has a region of its own in the lightmap (REGION; its UV2, alone in 0..1, scaled into it). Written:
@@ -37,7 +37,7 @@ REGION = {
     "ops room left screen slat": (0.75, 0.5, 0.125, 0.125),
     "ops room middle screen slat": (0.875, 0.5, 0.125, 0.125),
 }
-GREY = 0.3            # every surface's albedo in the bake (the room's mean: teal carpet, grey walls; the game multiplies its own)
+GREY = 0.5            # every surface's albedo in the bake (the cream walls' and steel's, above the carpet's; the game multiplies its own)
 MARGIN = 3            # px the bake spreads past each island's edge (filtering)
 CLIP = 99.9           # the percentile of a channel's lit texels taken as its scale (a few hot texels by the emitter clipped)
 
@@ -48,7 +48,7 @@ def to_blender(x, y, z):
 
 
 def grey_material(image):
-    """The bake's one material: a dark grey diffuse (GREY), the target image's node active (what Cycles bakes into)."""
+    """The bake's one material: a mid-grey diffuse (GREY), the target image's node active (what Cycles bakes into)."""
     m = bpy.data.materials.new("bake grey"); m.use_nodes = True
     nt = m.node_tree; bsdf = nt.nodes["Principled BSDF"]
     bsdf.inputs["Base Color"].default_value = (GREY, GREY, GREY, 1); bsdf.inputs["Roughness"].default_value = 1.0
@@ -120,7 +120,7 @@ def main():
         d.use = d.type != "CPU"
     sc.cycles.device = "GPU"
     sc.cycles.samples = SAMPLES; sc.cycles.use_denoising = False
-    sc.cycles.max_bounces = 3; sc.cycles.diffuse_bounces = 3; sc.cycles.glossy_bounces = 0; sc.cycles.transmission_bounces = 0
+    sc.cycles.max_bounces = 8; sc.cycles.diffuse_bounces = 8; sc.cycles.glossy_bounces = 0; sc.cycles.transmission_bounces = 0
     sc.world = bpy.data.worlds.new("black"); sc.world.color = (0, 0, 0)
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)

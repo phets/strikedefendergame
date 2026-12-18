@@ -2,11 +2,11 @@
  "about": "the ops room's baked bounce (tools/bake/roomBake.py): R the left screen's, G the middle's, B the table's; a texel's irradiance = (its value)^2 x its channel's scale, for a bright area of unit radiance over the room's grey (`grey`)",
  "size": 2048,
  "samples": 2048,
- "grey": 0.3,
+ "grey": 0.5,
  "scale": [
-  0.05000000074505806,
-  0.09958516061306,
-  0.39953434467315674
+  0.053397249430418015,
+  0.10515785217285156,
+  0.408046692609787
  ],
  "regions": {
   "ops room shell": [
