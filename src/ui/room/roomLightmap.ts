@@ -27,10 +27,11 @@ import bake from '../../../assets/room/ops-room-bounce.json';
 /** The lightmap, packed, if this checkout has it. */
 const BOUNCE_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room-bounce.png', { query: '?url', import: 'default', eager: true }))[0];
 
-/** Whether the baked lightmap fits the room as it is laid out now (opsRoom.ts): false since the walls, the screens and
- * the props moved toward the north-west corner (the owner, 2026-12-18) and until the bounce is baked again for them
- * (tools/roomBakeExport.mjs, tools/bake/roomBake.py); meanwhile the room keeps the stand-in fill (roomLights.ts). */
-const BAKE_FITS_ROOM = false;
+/** Whether the baked lightmap fits the room as it is laid out now (opsRoom.ts): baked again for the walls, the screens
+ * and the props moved toward the north-west corner (the owner, 2026-12-18); set it false whenever the layout moves
+ * until the bounce is baked again (tools/roomBakeExport.mjs, tools/bake/roomBake.py): the room then keeps the stand-in
+ * fill (roomLights.ts). */
+const BAKE_FITS_ROOM = true;
 
 /** The narrowest a face may be in the lightmap, texels (its least height over its longest side) and still read its own
  * texels; a thinner one reads its broad neighbour's (mendSlivers). (The plotting board's frame: its bars' faces 1.5
