@@ -254,8 +254,11 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const self: TableScene = {
     relief, table, lidPart, basePart, layout: L, sites, shelf,
     get slide() { return slide; },
-    async paintSlide(projector, f) {
+    async paintSlide(projector, turned) {
       if (slide) return slide;
+      // (Painted in the map's own frame, unturned: the slide turns with the map (the ops room's table, room.ts
+      // OPS_MAP_TURN), its frame's turn read only where the light lands.)
+      const f: Frame = { ...turned, turn: 0 };
       const lines = await groundLines(c.area, relief.roads);
       // (The map's frame at rest, the case open: the lid's and the case's own moves left out.)
       table.updateMatrix();
