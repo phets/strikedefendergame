@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { bindKeys } from '../keymap';
 
 /** The readout's key (`KeyboardEvent.code`). */
 const KEY = 'Backquote';
@@ -23,11 +24,14 @@ export function mountLiveReadout(recent: () => { work: readonly number[]; pace: 
     line.textContent = `frame ${mean(w).toFixed(1)} ms (worst ${Math.max(0, ...w).toFixed(1)}) · pace ${mean(p).toFixed(1)} ms`;
   };
   const timer = setInterval(() => { if (line.style.display !== 'none') write(); }, EVERY_MS);
-  const onKey = (e: KeyboardEvent) => {
-    if (e.code !== KEY || e.repeat) return;
-    line.style.display = line.style.display === 'none' ? 'block' : 'none';
-    write();
-  };
-  addEventListener('keydown', onKey);
-  return () => { clearInterval(timer); removeEventListener('keydown', onKey); line.remove(); };
+  const scope = new AbortController();
+  bindKeys('liveReadout', {
+    down(e) {
+      if (e.code !== KEY || e.repeat) return false;
+      line.style.display = line.style.display === 'none' ? 'block' : 'none';
+      write();
+      return true;
+    },
+  }, scope.signal);
+  return () => { clearInterval(timer); scope.abort(); line.remove(); };
 }
