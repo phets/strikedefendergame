@@ -10,7 +10,7 @@
  * - **The room** (the owner's York round of 2026-12-18; the photo of the York operations room in the lead's notes,
  *   planning-room/york/): the floor; two walls, north (ahead and to the left) and east (the frame's right); the cream
  *   steel bays as posts and beams. On the north wall the see-through plotting map, backlit and glowing (1985 Germany:
- *   assets/room/tools/paint_york_map.py), centred on the table's north side, a cream keypad phone on its mullion, another
+ *   assets/room/tools/paint_york_map.py), centred on the table's north side, a cream keypad phone on its right-hand stile (one pane, no mullion: the owner, 2026-12-18), another
  *   on the wall west of it and a doorway beyond. On the east wall the one pull-down screen, large, in the bay facing the
  *   table (`middle` in the code: the ESC list at rest, its sheets, UNITS, the briefings), and in the bay south of it two
  *   low wooden cabinets with clipboards above them; the north-east bay plain. Fluorescent troughs hang from the
@@ -117,6 +117,9 @@ function layoutOf(t: MapPlace, lay: OpsLayout): RoomLayout {
   ] };
 }
 
+/** The see-through map's right-hand stile's width, m (the props' york_board: the phone hangs on it, as at York). */
+const BOARD_STILE = 0.16;
+
 /** The props' places off the walls, m: the roller screen's axis, a wall prop's back (on the wall's face), the cabinets'
  * and the map's backs (in front of the steel posts), the desk's top, the roller's axis over the screen's top. */
 const PROP_OFF = { roller: 0.25, wall: 0.02, cabinet: 0.13, board: 0.14, deskTop: 0.75, axis: 0.05 } as const;
@@ -137,7 +140,7 @@ export function propSpots(m: MapPlace, lay: OpsLayout = opsLayout()): PropSpot[]
     { prop: 'roller_screen_fabric', at: axis.clone(), yaw: -east, keep: 'ops room middle screen fabric' },
     { prop: 'roller_screen_bar', at: axis.clone().setY(axis.y - lay.screen.h), yaw: -east, keep: 'ops room middle screen slat' });
   // The cabinets and their clipboards on the east wall, facing west. The north wall: the see-through map (its frame a
-  // mesh of its own: its own region of the lightmap; its perspex drawn lit from behind), a phone on its mullion, the
+  // mesh of its own: its own region of the lightmap; its perspex drawn lit from behind), a phone on its right-hand stile, the
   // wall phone. (The still props' order: each one's cell of the lightmap's grid, roomProps.ts, is its place in this
   // list; a change in it needs the bounce baked again.)
   for (const c of lay.cabinets) {
@@ -148,7 +151,7 @@ export function propSpots(m: MapPlace, lay: OpsLayout = opsLayout()): PropSpot[]
   const b = lay.board, boardAt = v(onNorth(b.along), f + b.foot, northZ + PROP_OFF.board);
   out.push({ prop: 'york_board', at: boardAt, yaw: 0, keep: 'ops room york board' },
     { prop: 'york_board_map', at: boardAt.clone(), yaw: 0, keep: 'ops room york board map' },
-    { prop: 'wall_phone', at: v(boardAt.x, f + b.foot + lay.boardPhone.up, northZ + PROP_OFF.board + b.depth), yaw: 0 },
+    { prop: 'wall_phone', at: v(boardAt.x + b.w / 2 - BOARD_STILE / 2, f + b.foot + lay.boardPhone.up, northZ + PROP_OFF.board + b.depth), yaw: 0 },
     { prop: 'wall_phone', at: v(onNorth(lay.wallPhone.along), f + lay.wallPhone.y, northZ + PROP_OFF.wall), yaw: 0 });
   // The troughs, hung from the ceiling (their diffusers lit: meshes of their own).
   lay.troughs.forEach((tr, k) => {

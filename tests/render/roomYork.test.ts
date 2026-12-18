@@ -1,7 +1,7 @@
 /**
  * The operations room's York layout (src/ui/room/opsRoom.ts propSpots, `?room=ops`; the owner's York round,
  * 2026-12-18): laid round the map table turned a quarter (its long side north-south), the see-through map centred on
- * the north wall with a phone on its mullion, the one big pull-down screen on the east wall in the bay the table faces,
+ * the north wall, one pane, with a phone on its right-hand stile, the one big pull-down screen on the east wall in the bay the table faces,
  * the cabinets with their clipboards in the north-east bay, three troughs, and the screen's projector following it
  * (roomScreens.ts projectorOf).
  *
@@ -28,11 +28,12 @@ describe('the ops room\'s York layout', () => {
     expect(fabric.at.x).toBeGreaterThan(TURNED.hx + 1);
     expect(Math.abs(fabric.at.z)).toBeLessThan(1.15);
   });
-  it('has the see-through map centred on the north wall, its perspex with it, a phone on its mullion', () => {
+  it('has the see-through map centred on the north wall, its perspex with it, a phone on its right-hand stile', () => {
     expect(board.yaw).toBe(0); expect(board.at.x).toBeCloseTo(0);
     expect(board.at.z).toBeLessThan(-TURNED.hz - 1);
     expect(spot('york_board_map').at.distanceTo(board.at)).toBeCloseTo(0);
-    expect(all('wall_phone').some(p => Math.abs(p.at.x) < 1e-6 && p.at.z > board.at.z)).toBe(true);
+    // (One pane, no mullion: the owner, 2026-12-18; the phone on the right-hand stile, 0.16 wide, of the 4.1 m frame.)
+    expect(all('wall_phone').some(p => Math.abs(p.at.x - (board.at.x + 4.1 / 2 - 0.08)) < 1e-6 && p.at.z > board.at.z)).toBe(true);
   });
   it('puts the cabinets and their clipboards on the east wall south of the screen, clear of it', () => {
     expect(cabinets).toHaveLength(2); expect(all('clipboards')).toHaveLength(2);
