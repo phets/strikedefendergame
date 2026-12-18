@@ -22,9 +22,15 @@ export const MODULE = { bay: 2.3, ceil: 5.6 } as const;
 
 /** The map table's well bed's holder's name. */
 const BED = 'ops room map table bed';
-/** The bed's top under the relief's lowest ground, m (the gap), and its depths under the map's level the tub allows,
- * m: at least (the rim's foot) and at most (just above the tub's bottom: assets/room/tools/gen_ops_room.py MAP_TABLE). */
+/** The table's top under the relief's lowest ground, m (the gap), and its depths under the map's level, m: at least
+ * and at most (the York table, the owner's of 2026-12-18: its whole top, legs and frame the bed, set so the relief
+ * stands on it: assets/room/tools/gen_ops_room.py). */
 const BED_DROP = { gap: 0.004, least: 0.15, most: 0.6 } as const;
+
+/** The table's top as the room is built (its depth under the map's level: the bed's least), and the names' start of the
+ * kept props lying on it (opsRoom.ts propSpots: the phone and the papers on its phone panel), which bedUnder carries
+ * up and down with it. */
+export const TABLE_TOP = { drop: BED_DROP.least, carried: 'ops room on the table: ' } as const;
 
 /** The map table's well bed in `room` set just under world height `footY` (the relief's lowest ground), so no low ground
  * is covered; held between the rim's foot and the tub's bottom. */
@@ -34,6 +40,8 @@ export function bedUnder(room: THREE.Object3D, footY: number): void {
   holder.updateWorldMatrix(true, false);
   const mapY = new THREE.Vector3().setFromMatrixPosition(holder.matrixWorld).y;
   bed.position.y = THREE.MathUtils.clamp(footY - BED_DROP.gap - mapY, -BED_DROP.most, -BED_DROP.least);
+  // (What lies on the table's top, built on it at its least drop, carried with it.)
+  room.traverse(o => { if (o.name.startsWith(TABLE_TOP.carried)) o.position.y = bed.position.y + TABLE_TOP.drop; });
 }
 
 /** A point on the floor (x east, z south), m. */

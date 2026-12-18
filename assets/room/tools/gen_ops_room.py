@@ -188,40 +188,43 @@ e = Part()                                                    # ceiling_tile: it
 e.plane((B, -B, 0), (-1, 0, 0), (0, 1, 0), B, B, "dark")
 mods.append(e.done("ceiling_tile", ROOM_MAT))
 
-# ---------------------------------------------------------------- the map table: steel legs and frame, a wooden rim round the well
-t = Part()
-hx, hy, rim, fh, leg = MAP["hx"], MAP["hy"], MAP_TABLE["rim"], MAP_TABLE["frameH"], MAP_TABLE["leg"]
-top = 0.01                                                # the rim stands a centimetre proud of the map
-# the rim: four boards, each one piece with its top edges rounded over (BEVEL_WOOD), mitred at the corners by
-# overlapping ends
-for (x0, x1, y0, y1) in ((-hx - rim, hx + rim, hy, hy + rim), (-hx - rim, hx + rim, -hy - rim, -hy),
-                         (-hx - rim, -hx, -hy, hy), (hx, hx + rim, -hy, hy)):
-    t.box(x0, x1, y0, y1, top - fh, top, "wood")
-# the well: a dark tub under the rim, WELL deep, open at its top (the relief stands in it); its bed is its own node,
-# map_table_bed, that the code sets just under the relief's lowest ground
-for (x0, x1, y0, y1) in ((-hx, hx, hy - 0.01, hy), (-hx, hx, -hy, -hy + 0.01), (-hx, -hx + 0.01, -hy, hy), (hx - 0.01, hx, -hy, hy)):
-    t.box(x0, x1, y0, y1, top - fh - MAP_TABLE["well"], top - fh, "dark", skip=("+z",))
-t.box(-hx, hx, -hy, hy, top - fh - MAP_TABLE["well"] - 0.01, top - fh - MAP_TABLE["well"], "dark", skip=("+z",))
-# the steel frame (an apron under the rim) and the legs, dark steel; stretchers near the floor
-ap = 0.08
-for (x0, x1, y0, y1) in ((-hx, hx, hy, hy + 0.02), (-hx, hx, -hy - 0.02, -hy), (-hx - 0.02, -hx, -hy, hy), (hx, hx + 0.02, -hy, hy)):
-    t.box(x0, x1, y0, y1, top - fh - ap, top - fh, "dark")
-lx, ly = hx - 0.05, hy - 0.05
-for sx in (-1, 1):
-    for sy in (-1, 1):
-        cx, cy = sx * lx, sy * ly
-        t.box(cx - leg / 2, cx + leg / 2, cy - leg / 2, cy + leg / 2, FLOOR, top - fh, "dark", skip=("+z",))
-        # a levelling foot
-        t.box(cx - leg * 0.7, cx + leg * 0.7, cy - leg * 0.7, cy + leg * 0.7, FLOOR, FLOOR + 0.015, "dark", skip=("-z",))
-for sy in (-1, 1):
-    t.box(-lx, lx, sy * ly - 0.015, sy * ly + 0.015, FLOOR + 0.15, FLOOR + 0.18, "dark")
-table_obj = t.done("map_table", TABLE_MAT)
-bed = Part()                                                  # map_table_bed: the well's floor, its top at its origin
-bed.box(-hx + 0.011, hx - 0.011, -hy + 0.011, hy - 0.011, -0.02, 0.0, "dark", skip=("-z",))
+# ---------------------------------------------------------------- the map table: York's (the owner, 2026-12-18)
+# A cream painted steel table with a flat top the relief stands ON (no well, no rim above the terrain's foot): the
+# whole table is `map_table_bed`, its top at its origin, which the code sets just under the relief's lowest ground
+# (roomModules.ts bedUnder), so the terrain sits on its surface whatever the chapter's relief (`map_table` an empty
+# node, the holder's). Built unturned, as the case's lid holds the map (x its long side); the room turns it
+# (src/ui/table/mapTurn.ts: its +x end toward the gallery, the near end).
+# - the top: a cream steel slab a margin round the map, a thin varnished-wood edge strip round it, and at the near (+x)
+#   end, past the map, the phone section: a grey inset panel the desk phone and the papers lie on (opsRoom.ts);
+# - under it: a thin cream apron, square-section legs (long enough to reach the floor at any of the bed's drops: their
+#   foot goes under the carpet when the top stands higher), a lower stretcher frame.
+hx, hy = MAP["hx"], MAP["hy"]
+YT = {"margin": 0.05, "phone": 0.55, "slab": 0.03, "edge": 0.035, "proud": 0.006, "apron": 0.07, "leg": 0.05, "reach": 0.95, "stretch": 0.55}
+x0, x1, y1 = -hx - YT["margin"], hx + YT["margin"] + YT["phone"], hy + YT["margin"]
+bed = Part()
+bed.box(x0, x1, -y1, y1, -YT["slab"], 0.0, "steel")                                                   # the top
+e_ = YT["edge"]                                                                                         # its wood edge strip
+for (a0, a1, b0, b1) in ((x0 - e_, x1 + e_, y1, y1 + e_), (x0 - e_, x1 + e_, -y1 - e_, -y1), (x0 - e_, x0, -y1, y1), (x1, x1 + e_, -y1, y1)):
+    bed.box(a0, a1, b0, b1, -YT["slab"] - 0.008, YT["proud"], "wood")
+p0 = hx + YT["margin"] + 0.03                                                                            # the phone section's grey panel
+bed.box(p0, x1 - 0.03, -y1 + 0.03, y1 - 0.03, -0.004, 0.002, "wall")
+ins = 0.06                                                                                              # the apron, inset under the top
+for (a0, a1, b0, b1) in ((x0 + ins, x1 - ins, y1 - ins - 0.02, y1 - ins), (x0 + ins, x1 - ins, -y1 + ins, -y1 + ins + 0.02),
+                         (x0 + ins, x0 + ins + 0.02, -y1 + ins, y1 - ins), (x1 - ins - 0.02, x1 - ins, -y1 + ins, y1 - ins)):
+    bed.box(a0, a1, b0, b1, -YT["slab"] - YT["apron"], -YT["slab"], "steel")
+L_ = YT["leg"]
+for cx in (x0 + ins + L_ / 2, x1 - ins - L_ / 2):                                                       # the legs and the stretchers
+    for cy in (-y1 + ins + L_ / 2, y1 - ins - L_ / 2):
+        bed.box(cx - L_ / 2, cx + L_ / 2, cy - L_ / 2, cy + L_ / 2, -YT["reach"], -YT["slab"], "steel")
+s_ = 0.025
+for cy in (-y1 + ins + L_ / 2, y1 - ins - L_ / 2):
+    bed.box(x0 + ins + L_, x1 - ins - L_, cy - s_ / 2, cy + s_ / 2, -YT["stretch"] - s_, -YT["stretch"], "steel")
+for cx in (x0 + ins + L_ / 2, x1 - ins - L_ / 2):
+    bed.box(cx - s_ / 2, cx + s_ / 2, -y1 + ins + L_, y1 - ins - L_, -YT["stretch"] - s_, -YT["stretch"], "steel")
 bed_obj = bed.done("map_table_bed", TABLE_MAT)
 
 # ---------------------------------------------------------------- UV2: each module alone in 0..1, no overlaps
-ALL = mods + [table_obj, bed_obj]
+ALL = mods + [bed_obj]
 for o in ALL:
     o.data.uv_layers.new(name="lightmap")
     o.data.polygons.foreach_set("use_smooth", [False] * len(o.data.polygons))
@@ -240,10 +243,11 @@ for o in ALL:
 tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in ALL}
 for o in ALL:
     o["about"] = "ops room P4 module (assets/room/README.md): UV1 the trim sheet ops-room_*, UV2 `lightmap` alone in 0..1"
-o = bpy.data.objects["map_table"]; o["map"] = [MAP["hx"] * 2, MAP["hy"] * 2]
+# (`map_table` an empty node now, the table's holder: the York table is all bed, roomModules.ts holds it.)
+o = bpy.data.objects.new("map_table", None); col.objects.link(o); o["map"] = [MAP["hx"] * 2, MAP["hy"] * 2]; ALL_NODES = ALL + [o]
 root = bpy.data.objects.new("ops_room", None); col.objects.link(root)
 root["module"] = MODULE
-for o in ALL:
+for o in ALL_NODES:
     o.parent = root
 GLB = os.path.join(OUT, "ops-room.glb")
 bpy.ops.object.select_all(action="SELECT")

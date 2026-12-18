@@ -23,7 +23,7 @@
   "deskPhone": { "dx": 0.22, "dz": 0.05, "yaw": -20.05 },
   "papers": { "dx": -0.2, "dz": 0, "yaw": 5.73 },
   "bin": { "dx": 0.65, "dz": -0.1, "yaw": 0 },
-  "chairs": { "orange": { "x": 0, "z": 2.144, "yaw": 180 }, "green": { "x": -1.637, "z": -0.6, "yaw": 90 } },
+  "chairs": { "orange": { "x": 0, "z": 2.45, "yaw": 180 }, "green": { "x": -1.637, "z": -0.6, "yaw": 90 } },
   "camera": { "pitch": 20, "yaw": -55, "fov": 52, "dist": 6.8, "at": { "x": 3.059, "y": -0.08, "z": -1.151 } },
   "liveLight": {
     "trough": { "rgb": [1, 0.94, 0.82], "nits": 2.6, "shadowed": 0.7 },

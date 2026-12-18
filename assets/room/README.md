@@ -27,8 +27,8 @@ roomModules.ts**, which lay the modules out by the room's layout (its walls' run
 | `bay` | one cream steel bay before a wall: its post (left), the top beam, the ledge rail, the apron, and the wooden ledge across its whole width in front of the post (a run's ledges make one) | bottom left at the wall's face; it stands 0.02 to 0.23 m out | 224 |
 | `bay_post` | the post that closes a run, as deep as the ledge so the ledge ends flush against it | x 0..0.09, just after the last bay | 42 |
 | `floor_tile`, `ceiling_tile` | a 2.3 m square of teal carpet (top at y = 0) and of dark ceiling (face at y = 0, looking down) | the square's corner, x and z 0..2.3 | 6, 20 |
-| `map_table` | steel legs and frame, a wooden rim 0.12 m round the map's well (2.7885 x 2.0735 m), a dark tub 0.45 m deep under the rim | the map's middle at the map's level; the floor 0.9 m under | 1,434 |
-| `map_table_bed` | the well's floor; roomModules.ts `bedUnder` sets it just under the relief's lowest ground (its foot), so no low ground is covered | its top at its origin | 42 |
+| `map_table` | an empty node: the table's holder (the York table, the owner's of 2026-12-18, is all `map_table_bed`) | the map's middle at the map's level; the floor 0.9 m under | 0 |
+| `map_table_bed` | York's map table: a flat cream steel top a margin round the map, a thin varnished-wood edge strip, a grey phone panel past the map's near (+x) end, a thin apron, square-section legs (long enough to reach the floor at any drop) and a lower stretcher frame; roomModules.ts `bedUnder` sets its top just under the relief's lowest ground, so the terrain stands on it, and carries the phone and the papers on its panel | its top at its origin | 1,384 |
 
   Every steel, wood and dark-steel edge is rounded 4 mm (two segments): under one dim spot those edges are what read.
 - **UV1:** the trim sheet's rows. **UV2 (`lightmap`):** each module alone in 0..1, no overlaps; roomModules.ts gives each

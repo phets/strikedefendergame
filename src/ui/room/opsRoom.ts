@@ -14,7 +14,8 @@
  *   on the wall west of it and a doorway beyond. On the east wall the one pull-down screen, large, in the bay facing the
  *   table (`middle` in the code: the ESC list at rest, its sheets, UNITS, the briefings), and in the bay south of it two
  *   low wooden cabinets with clipboards above them; the north-east bay plain. Fluorescent troughs hang from the
- *   ceiling. The desk with its phone and papers north of the table, clear of its north end, the orange chair at its
+ *   ceiling. The York map table (cream steel, its relief standing on its flat top) with the phone and the papers on its
+ *   phone panel past the map's near end; the desk, a small side table, north of the table, clear of its north end, the orange chair at its
  *   south end, the green one at its west side. The west and
  *   south stay open, behind the gallery. No gallery railing and no Zarges case.
  * - **The gallery shot** (`galleryShot`): fixed, from the raised gallery west of the table, about level with its south
@@ -40,7 +41,7 @@ import type { Shot } from '../table/tableShots';
 import type { ZargesLayout } from '../table/zargesLayout';
 import { loaded } from '../table/deskModel';
 import { OPS_MAP_TURN } from '../table/mapTurn';
-import { roomOf, type RoomLayout } from './roomModules';
+import { roomOf, TABLE_TOP, type RoomLayout } from './roomModules';
 import { propsOf, type PropSpot } from './roomProps';
 import { opsLayout, type OpsLayout, type OpsWall } from './opsLayout';
 
@@ -126,10 +127,14 @@ function layoutOf(t: MapPlace, lay: OpsLayout): RoomLayout {
 /** The see-through map's right-hand stile's width, m (the props' york_board: the phone hangs on it, as at York). */
 const BOARD_STILE = 0.16;
 
+/** The map table's phone panel (assets/room/tools/gen_ops_room.py, the York table's top past the map's near end): its
+ * middle south of the map's south edge (turned), m, and its face over the table's top, m. */
+const PHONE_PANEL = { south: 0.325, raise: 0.002 } as const;
+
 /** The props' places off the walls, m: the roller screen's axis, a wall prop's back (on the wall's face), the cabinets'
  * back (in front of the steel posts), the map's back (in front of the bays' wooden ledge too, 0.23 m out: on either
- * wall the board stands before all the steelwork), the desk's top, the roller's axis over the screen's top. */
-const PROP_OFF = { roller: 0.25, wall: 0.02, cabinet: 0.13, board: 0.25, deskTop: 0.75, axis: 0.05 } as const;
+ * wall the board stands before all the steelwork), the roller's axis over the screen's top. */
+const PROP_OFF = { roller: 0.25, wall: 0.02, cabinet: 0.13, board: 0.25, axis: 0.05 } as const;
 
 /** Degrees to radians. */
 const rad = THREE.MathUtils.degToRad;
@@ -167,15 +172,18 @@ export function propSpots(m: MapPlace, lay: OpsLayout = opsLayout()): PropSpot[]
     const at = v(t.x + tr.x, f + lay.walls.ceiling, t.z + tr.z), yaw = rad(tr.yaw);
     out.push({ prop: 'fluorescent_trough', at, yaw }, { prop: 'fluorescent_trough_diffuser', at: at.clone(), yaw, keep: `ops room trough diffuser ${k}` });
   });
-  // The chairs; the desk, the phone and papers on it, a bin beside it (each from the desk, turned with it).
+  // The chairs; the desk (the small side table), a bin beside it; the phone and the papers on the map table's phone
+  // panel at its near (south) end, past the map (the owner's York table, 2026-12-18; their dx, dz from the panel's
+  // middle), kept meshes the table's top carries with it (roomModules.ts bedUnder, TABLE_TOP).
   const { orange, green } = lay.chairs;
   out.push({ prop: 'chair_orange', at: v(t.x + orange.x, f, t.z + orange.z), yaw: rad(orange.yaw) },
     { prop: 'chair_green', at: v(t.x + green.x, f, t.z + green.z), yaw: rad(green.yaw) });
-  const d = lay.desk, deskAt = v(t.x + d.x, f, t.z + d.z), deskYaw = rad(d.yaw), top = f + PROP_OFF.deskTop;
+  const d = lay.desk, deskAt = v(t.x + d.x, f, t.z + d.z), deskYaw = rad(d.yaw);
   const onDesk = (o: { dx: number; dz: number }, y: number) => v(o.dx, 0, o.dz).applyAxisAngle(UP, deskYaw).add(deskAt).setY(y);
+  const panel = v(t.x, m.y - TABLE_TOP.drop + PHONE_PANEL.raise, t.z + t.hz + PHONE_PANEL.south);
   out.push({ prop: 'desk', at: deskAt, yaw: deskYaw },
-    { prop: 'desk_phone', at: onDesk(lay.deskPhone, top), yaw: deskYaw + rad(lay.deskPhone.yaw) },
-    { prop: 'papers', at: onDesk(lay.papers, top), yaw: deskYaw + rad(lay.papers.yaw) },
+    { prop: 'desk_phone', at: panel.clone().add(v(lay.deskPhone.dx, 0, lay.deskPhone.dz)), yaw: rad(lay.deskPhone.yaw), keep: `${TABLE_TOP.carried}phone` },
+    { prop: 'papers', at: panel.clone().add(v(lay.papers.dx, 0, lay.papers.dz)), yaw: rad(lay.papers.yaw), keep: `${TABLE_TOP.carried}papers` },
     { prop: 'bin', at: onDesk(lay.bin, f), yaw: deskYaw + rad(lay.bin.yaw) });
   return out;
 }

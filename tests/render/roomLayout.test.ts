@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { propSpots } from '../../src/ui/room/opsRoom';
+import { TABLE_TOP } from '../../src/ui/room/roomModules';
 import { opsLayout, type OpsLayout } from '../../src/ui/room/opsLayout';
 // @ts-expect-error (a plain node script, no types)
 import { formatLayout, setLayout } from '../../tools/roomLayout.mjs';
@@ -34,13 +35,20 @@ describe('the ops room\'s layout as data', () => {
     const onEast = new Set(['roller_screen', 'roller_screen_fabric', 'roller_screen_bar', 'cabinet', 'clipboards']);
     before.forEach((s, k) => expect(after[k]!.at.x - s.at.x).toBeCloseTo(onEast.has(s.prop) ? 0.3 : 0));
   });
-  it('turns the desk\'s things with the desk', () => {
+  it('turns the bin with the desk, and lays the phone and the papers on the map table\'s phone panel, carried with its top', () => {
     const lay = structuredClone(opsLayout());
     lay.desk.yaw = 90;
-    const desk = propSpots(MAP, lay).find(s => s.prop === 'desk')!, phone = propSpots(MAP, lay).find(s => s.prop === 'desk_phone')!;
-    // (Turned a quarter: the phone's dx east becomes north, its dz south becomes east.)
-    expect(phone.at.x - desk.at.x).toBeCloseTo(lay.deskPhone.dz);
-    expect(phone.at.z - desk.at.z).toBeCloseTo(-lay.deskPhone.dx);
+    const spots = propSpots(MAP, lay), desk = spots.find(s => s.prop === 'desk')!, bin = spots.find(s => s.prop === 'bin')!;
+    // (Turned a quarter: the bin's dx east becomes north, its dz south becomes east.)
+    expect(bin.at.x - desk.at.x).toBeCloseTo(lay.bin.dz);
+    expect(bin.at.z - desk.at.z).toBeCloseTo(-lay.bin.dx);
+    // (The York table, 2026-12-18: the phone and the papers on its panel past the map's near (south) end, kept meshes the
+    // table's top carries: roomModules.ts TABLE_TOP.)
+    for (const prop of ['desk_phone', 'papers']) {
+      const s = spots.find(q => q.prop === prop)!;
+      expect(s.keep?.startsWith(TABLE_TOP.carried)).toBe(true);
+      expect(s.at.y).toBeCloseTo(MAP.y - TABLE_TOP.drop, 1);
+    }
   });
   it('edits the file by a step or to a value, and writes it back as it reads', () => {
     const text = readFileSync('src/ui/room/opsLayout.json', 'utf8');
