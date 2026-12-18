@@ -20,7 +20,7 @@ import { isOpsRoom } from '../room/opsRoom';
  * menu's), rad. */
 const TABLE_RISE = 0.5;
 
-/** A screen with its projector off (the operations room's middle one before it is made). */
+/** A screen with its projector off (the operations room's left one: none since the owner's one screen, 2026-12-18). */
 const DARK_SCREEN = { on: 0, rgb: [0, 0, 0] as [number, number, number] } as const;
 
 /** The table loop's pacing: how many frames it may have sent that the GPU has not yet finished. */
@@ -29,8 +29,6 @@ const PACE = { ahead: 2 } as const;
 /** The frames over the screen's parts `p`, the page's `canvas`; `timing`: the GPU's own time read too (`?timing`). */
 export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timing: boolean) {
   const { st, camera, hook } = p;
-  // (The operations room's middle screen: none until the room's first frame, then the briefings' and the menu's sheets.)
-  if (isOpsRoom()) p.sheet = null;
   /** When the screen's clock started: its first frame drawn (the opening's start). */
   let startMs = NaN;
   /** The screen's time now, s (held by the checks; 0 until the first frame). */
@@ -65,11 +63,11 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     if (!room || !pipeline || warming > 0) return;
     st.nowS = clock();
     // The opening's state shown (its camera too), then the camera placed.
-    const wall = wallOf(), sheet = sheetOf();
+    const wall = wallOf();
     p.opening.step();
-    wall?.tick(); sheet?.tick();
-    // (The operations room's light from its projectors' state: each screen's, the table's lamp as the opening has it.)
-    if (room.ops && wall) { const on = p.opening.lamps.table; room.tableLamp(on); room.ops.lights.set(wall.light, sheet?.light ?? DARK_SCREEN, on); }
+    wall?.tick();
+    // (The operations room's light from its projectors' state: its one screen's, the table's lamp as the opening has it.)
+    if (room.ops && wall) { const on = p.opening.lamps.table; room.tableLamp(on); room.ops.lights.set(DARK_SCREEN, wall.light, on); }
     p.rig.place();
     // (The screen on the wall behind the table: the camera tilted up toward it as far as it has risen.)
     const rise = wall?.lift ?? 0;
@@ -122,7 +120,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   // view built behind the table.
   // (The ESC list's UPGRADES: the HOG's upgrade sheet, tableUpgrades.ts.)
   const upgrades = createTableUpgrades(p);
-  // (The ops room's UNITS: the roster's sheet on the middle screen, bought from with the tray's own buy, tableUnits.ts.)
+  // (The ops room's UNITS: the roster's sheet on its screen, bought from with the tray's own buy, tableUnits.ts.)
   const units = isOpsRoom() ? createTableUnits({ model: () => modelAt(st), buy: id => p.input.buy(id) }) : null;
   const gfx = createTableGraphics({
     canvas,
@@ -131,7 +129,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     paceMs: () => { const last = paceMs.slice(-30); return last.length ? last.reduce((a, b) => a + b, 0) / last.length : 0; },
     counts: () => ({ draws: p.rd.renderer.info.render.drawCalls, triangles: p.rd.renderer.info.render.triangles }),
     board: () => wallOf(),
-    sheet: () => sheetOf(),
+    docked: () => !!st.room?.ops?.screens.middle,
     // (The ESC menu in the room: only on the open case with nothing under way; its CHAPTERS the opening's map menu.)
     menu: {
       canOpen: () => st.isDrawing && st.view === 'table' && !st.busy && !p.opening.isSwitching(),
@@ -147,28 +145,18 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   /** The screen on the wall behind the table (src/ui/board), made with the room's first frame, kept till the table goes
    * (taken away with its panel: `panelOff`); its presses' layer over the screen's own while it is up. */
   let wallScope: AbortController | null = null;
-  // (In the operations room it is the left pull-down screen, standing in the room: src/ui/room/roomScreens.ts.)
+  // (In the operations room it is its one pull-down screen, standing in the room: src/ui/room/roomScreens.ts; the
+  // menu's list its rest, the sheets and the briefings in turn on it.)
   const wallOf = () => {
     if (!p.wall && st.room) {
       wallScope = new AbortController();
-      const left = st.room.ops?.screens.left;
-      p.wall = mountBoard({ scene: st.room.scene, camera }, document.body, wallScope.signal, left ? { world: left, withYear: true, forResult: false } : { attach: true, fill: true, withYear: true, forResult: false });
+      const screen = st.room.ops?.screens.middle;
+      p.wall = mountBoard({ scene: st.room.scene, camera }, document.body, wallScope.signal, screen ? { world: screen, withYear: true, forResult: false } : { attach: true, fill: true, withYear: true, forResult: false });
     }
     return p.wall;
   };
-  /** The operations room's middle screen (src/ui/room/roomScreens.ts), made with the room's first frame as the wall's. */
-  let sheetScope: AbortController | null = null;
-  const sheetOf = () => {
-    const middle = st.room?.ops?.screens.middle;
-    if (!p.sheet && st.room && middle) {
-      sheetScope = new AbortController();
-      p.sheet = mountBoard({ scene: st.room.scene, camera }, document.body, sheetScope.signal, { world: middle, forResult: false });
-    }
-    return p.sheet ?? null;
-  };
   const wallOff = () => {
     wallScope?.abort(); wallScope = null; p.wall = null;
-    sheetScope?.abort(); sheetScope = null; if (p.sheet) p.sheet = null;
   };
   /** The GPU's finish of each frame still running on it, oldest first (the loop's pacing, PACE). */
   const onGpu: Promise<void>[] = [];
@@ -211,6 +199,8 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   };
   return {
     clock, frame, measure,
+    /** Whether a sheet of the ESC menu is on, not its list alone (the ops room's screen, the list its rest). */
+    isMenuDeep: () => gfx.isDeep(),
     /** `work` (a warm-up of the room) run with the frames held on their last picture until it settles. */
     async holdDuring<T>(work: () => Promise<T>): Promise<T> {
       warming++;

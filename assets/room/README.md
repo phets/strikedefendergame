@@ -100,7 +100,7 @@ lightmap over the meshes' UV2.
   `src/ui/room/roomBakeScene.ts`): the room as the game lays it out (world positions, UV2 alone in 0..1 a mesh) and the
   three bright areas' rectangles. The bake and the game share one layout: after the layout, a module or a prop
   changes, export and bake again.
-- **`ops-room-bounce.png`** (2048, 8-bit, `tools/bake/roomBake.py`): R the left screen's bounce, G the middle
+- **`ops-room-bounce.png`** (2048, 8-bit, `tools/bake/roomBake.py`): R the left screen's bounce (none since the one screen, 2026-12-18: its tint stays off), G the middle
   screen's, B the table's; each bright area baked alone as a white one-sided emitter of unit radiance, every surface
   a mid-grey diffuse (0.5), eight bounces, 2,048 samples; the screens' fabric and slats baked but casting no shadow
   (they roll away), and every mesh baked on its file's UV2, not the game's mended one (roomLightmap.ts mendSlivers). A texel is its irradiance over its

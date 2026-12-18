@@ -63,8 +63,8 @@ const KIND = 'brief';
 /** The briefing over the screen's parts `p`. */
 export function createTableBrief(p: TableParts) {
   const { st } = p;
-  /** The screen the briefing comes down on: the wall's, or the operations room's middle one. */
-  const screenOf = () => (p.sheet !== undefined ? p.sheet : p.wall);
+  /** The screen the briefing comes down on: the wall's (in the operations room its one pull-down screen). */
+  const screenOf = () => p.wall;
   /** The mission whose briefing is up (or coming), its keys' choice, a START waiting for the screen to roll up, and
    * whether the open missions' briefings were pushed to be painted ahead (once each time the case is opened). */
   let shown: string | null = null, focus = 'start', starting: string | null = null, warmed = false;

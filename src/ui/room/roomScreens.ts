@@ -1,8 +1,8 @@
 /**
- * The operations room's two pull-down screens (in the strike video game; the ops-room main screen, `?room=ops`, P1):
- * where the wall-screen slides stand on them in the room's world, and their rolling. The left one always carries the
- * ESC list; the middle one the sheet the list (or a mission on the table) opens, rolled up and dark at rest (the owner,
- * 2026-12-17).
+ * The operations room's pull-down screens (in the strike video game; the ops-room main screen, `?room=ops`, P1): where
+ * the wall-screen slides stand on them in the room's world, and their rolling. Since the owner's one screen
+ * (2026-12-18) the room hangs only the `middle` one, on the north wall: the ESC list at rest, the sheets it opens and
+ * the missions' briefings in its place (src/ui/board/escMenu.ts docked); `left` is kept for a room that hangs it.
  *
  * - **The screens** are 3D Models' props (roomProps.ts: `ops room {left,middle} screen fabric` and `... slat`, their
  *   geometry already in the room's frame): a fabric hanging from its roller's axis, its top edge fixed, and the bottom
@@ -19,7 +19,7 @@
 import * as THREE from 'three/webgpu';
 import type { BoardWorld } from '../board/whiteboard';
 
-/** The two screens, by the side of the gallery's frame they hang on. */
+/** The screens, by the side of the gallery's frame they were first hung on (the room hangs `middle` alone now). */
 export type ScreenName = 'left' | 'middle';
 
 /** The board's face (whiteboard.ts BOARD), m of its own model: its height (its width is the slide's 4:3). */

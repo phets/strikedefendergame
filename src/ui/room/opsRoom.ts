@@ -5,17 +5,17 @@
  * - **The map** stays where the chapter's sand table lies today (TABLE, the case's open lid: zargesLayout), in the
  *   game's own orientation (north is -z); the room is placed round it. The map table's top is the map's level, the
  *   room's floor a table's height under it; its well's bed just under the relief's lowest ground (roomModules.ts `bedUnder`).
- * - **The room** (the mock-up R5 as the gallery sees it: BORDER, the west, at the table's far end, ULSTER, the north,
- *   on the right, EAST QUARTER near): the floor; two walls (west, behind the far end: the left screen's; north, the
- *   frame's right: the plotting board's and the second screen's); the cream steel bays as posts and beams; the
- *   whiteboard and its DISPLAY plate under the left pull-down screen; the dark perspex plotting board in its frame, the
- *   second pull-down screen (`middle` in the code: the sheets, UNITS, the briefings) hung in front of it, centred on it,
- *   and its DISPLAY T plate under the board (the owner, 2026-12-18: the second screen on the right wall); each screen
- *   centred on the table's side facing it, the walls near the table (the owner, 2026-12-18); a doorway in the
- *   north wall east of the board and shelving in shadow south of the left screen; the two chairs, the desk phone and papers. No gallery railing in
- *   the frame (the owner, 2026-12-18) and no Zarges case.
- * - **The gallery shot** (`galleryShot`): fixed, from the raised gallery on the east side, a little south, looking
- *   west-north-west into the corner about 25° down, the table and both screens whole in the frame. The missions are picked from it and START dives from it (the owner: gallery view only).
+ * - **The room** (the owner's of 2026-12-18: one pull-down screen, the room turned so the gallery looks north to
+ *   north-east, BORDER on the far left, ULSTER on the far right, EAST QUARTER near): the floor; two walls (north, ahead
+ *   and to the left: the plotting board's and the screen's; east, the frame's right, facing the screen across the
+ *   table: the shelving's); the cream steel bays as posts and beams; the dark perspex plotting board in its frame, the
+ *   one pull-down screen (`middle` in the code: the ESC list at rest, its sheets, UNITS, the briefings) hung in front of
+ *   it, both centred on the table's north side, and its DISPLAY T plate under the board; the wall phone east of the
+ *   board, a doorway west of it; the shelving and a bin on the east wall; the two chairs, the desk phone and papers. The
+ *   west and south stay open, behind the gallery. No gallery railing (the owner, 2026-12-18) and no Zarges case.
+ * - **The gallery shot** (`galleryShot`): fixed, from the raised gallery south-west of the table, looking north-north-
+ *   east about 25° down, the screen in the frame's left third, the table and its four missions whole, the east wall
+ *   closing the right. The missions are picked from it and START dives from it (the owner: gallery view only).
  *
  * P4: the shell (the teal carpet, the walls, the dark ceiling), the cream steel bays with their ledges and the map table
  * are 3D Models' (packed/room/ops-room.glb, assets/room/README.md), placed at the map's middle at the map's level;
@@ -50,31 +50,35 @@ const MAP_TABLE = { high: 0.9, rim: 0.12, leg: 0.1 } as const;
 /** The grey-box map table's well bed (only without the room's models): its thickness and its top's drop under the map's
  * level, m. */
 const BED = { thick: 0.05, drop: 0.15 } as const;
-/** The room round the map, m: the west wall's gap from the map's west edge, the north wall's from its north edge (the
- * owner, 2026-12-18: the table nearer the room's north-west corner, the chair and the desk still clear of the walls),
- * the walls' height over the floor and thickness, the steel bays' width and their posts' side. */
-const ROOM = { west: 1.3, north: 1.5, high: 3.4, wall: 0.12, bay: 2.3, post: 0.09 } as const;
+/** The room round the map, m: the east wall's gap from the map's east edge, the north wall's from its north edge (the
+ * owner, 2026-12-18: the walls near the table, the desk still clear of them), the walls' height over the floor and
+ * thickness, the steel bays' width and their posts' side. */
+const ROOM = { east: 1.3, north: 1.5, high: 3.4, wall: 0.12, bay: 2.3, post: 0.09 } as const;
 /** A pull-down screen: its width and height, its top's height over the floor and its gap in front of the wall, m. */
 const SCREEN = { w: 2.3, h: 1.6, top: 3.05, off: 0.35 } as const;
-/** The perspex plotting board on the north wall (the second screen hung centred on it): its foot over the floor, m. */
+/** The perspex plotting board on the north wall (the screen hung centred on it): its foot over the floor, m. */
 const BOARD = { foot: 0.75 } as const;
-/** The north wall's doorway's middle and the wall phone's, east of the plotting board's middle, m. */
-const NORTH_EAST_OF_BOARD = { doorway: 3.3, phone: 1.75 } as const;
+/** The north wall's doorway's middle (west of the plotting board's middle: east of it the wall ends at the east wall)
+ * and the wall phone's (east of it), from the board's middle, m. */
+const FROM_BOARD = { doorway: -2.3, phone: 1.75 } as const;
+/** The shelving's middle on the east wall, south of the map's middle, m. */
+const SHELF_SOUTH = 0.2;
+/** The orange chair at the table's east end: its middle's x from the map `m`, and its z from the map's middle (north of
+ * the shelving), m. */
+const ORANGE_CHAIR = { x: (m: MapPlace) => m.x + m.hx + 0.75, z: -0.6 } as const;
 
-/** The places along the walls round the map `m`, m: the west wall's face (x), the north wall's (z), the left screen's
- * middle (z, on the west wall: the whiteboard's and its plate's), the plotting board's (x, on the north wall: the second
- * screen's and DISPLAY T's), the shelving's (z, south of the whiteboard). Each screen is centred on the table's side
- * facing it (the owner, 2026-12-18): the left one level with the map's middle (z), the second one too (x). */
-function wallPlaces(m: MapPlace): { westX: number; northZ: number; leftZ: number; boardX: number; shelfZ: number } {
-  const westX = m.x - m.hx - ROOM.west, northZ = m.z - m.hz - ROOM.north;
-  return { westX, northZ, leftZ: m.z, boardX: m.x, shelfZ: m.z + 1.75 };
+/** The places along the walls round the map `m`, m: the east wall's face (x), the north wall's (z), the plotting
+ * board's middle (x, on the north wall: the screen's and DISPLAY T's; centred on the table's north side, the owner,
+ * 2026-12-18), the shelving's (z, on the east wall). */
+function wallPlaces(m: MapPlace): { eastX: number; northZ: number; boardX: number; shelfZ: number } {
+  return { eastX: m.x + m.hx + ROOM.east, northZ: m.z - m.hz - ROOM.north, boardX: m.x, shelfZ: m.z + SHELF_SOUTH };
 }
 
 /** The grey boxes the room's models (buildOpsRoom) stand for, by name: the floor, the two walls, the bays, the map table. */
-const MODELLED = /^(floor|north wall|west wall|bay post|bay beam|map table (frame|bed|leg))$/;
+const MODELLED = /^(floor|north wall|east wall|bay post|bay beam|map table (frame|bed|leg))$/;
 
 /** The grey boxes the room's props (P5, ops-props.glb) stand for, by name; the doorway stays one. */
-const PROPPED = /^(whiteboard|display plate|(left|middle) screen( roller)?|shelf|plotting board( frame)?|(orange|green) chair (seat|back)|desk( phone)?|papers)$/;
+const PROPPED = /^((middle) screen( roller)?|shelf|plotting board( frame)?|(orange|green) chair (seat|back)|desk( phone)?|papers)$/;
 
 /** The grey-box tones: the room's mid grey, the screens' lighter grey, the perspex's dark, the doorway's black. */
 const TONE = { grey: 0x7f7f7f, screen: 0xb4b4b4, perspex: 0x1a1d20, dark: 0x0c0d0e } as const;
@@ -90,54 +94,52 @@ function mapPlace(L: ZargesLayout, topY: number): MapPlace {
 }
 
 /** The room's layout for 3D Models' modules (roomModules.ts) round the map `m`: the floor's rectangle and the walls'
- * runs (the room on each run's left), the west and north ones (the walls the gallery sees) with their cream steel bays,
- * on the grey boxes' posts (every bay from the north-west corner: the room's south end a whole number of bays south of
- * the north wall). */
+ * runs (the room on each run's left), the north and east ones (the walls the gallery sees) with their cream steel bays
+ * (every bay from the north-east corner: the room's west end a whole number of bays west of the east wall, its south
+ * end of bays south of the north wall); the west and south ones far off, behind the gallery. */
 function layoutOf(m: MapPlace): RoomLayout {
-  const west = m.x - m.hx - ROOM.west, north = m.z - m.hz - ROOM.north, east = m.x + m.hx + 5;
+  const east = m.x + m.hx + ROOM.east, north = m.z - m.hz - ROOM.north;
+  const west = east - ROOM.bay * Math.ceil((east - (m.x - m.hx - 5)) / ROOM.bay);
   const south = north + ROOM.bay * Math.ceil((m.z + m.hz + 5 - north) / ROOM.bay);
   return { floor: m.floor, x0: west, x1: east, z0: north, z1: south, walls: [
     { a: { x: west, z: north }, b: { x: east, z: north }, bays: true },
-    { a: { x: west, z: south }, b: { x: west, z: north }, bays: true },
-    { a: { x: east, z: north }, b: { x: east, z: south }, bays: false },
+    { a: { x: west, z: south }, b: { x: west, z: north }, bays: false },
+    { a: { x: east, z: north }, b: { x: east, z: south }, bays: true },
     { a: { x: east, z: south }, b: { x: west, z: south }, bays: false },
   ] };
 }
 
-/** The props' places off the walls, m: the roller screens' axis, the whiteboard's and the plotting board's backs (in
+/** The props' places off the walls, m: the roller screen's axis, the plotting board's back (in
  * front of the steel posts), the shelving's back, a wall prop's back (on the wall's face), the desk's top. */
 const PROP_OFF = { roller: 0.25, board: 0.14, shelving: 0.13, wall: 0.02, deskTop: 0.75 } as const;
 
 /** The spots of the room's props round the map `m` (the same places as the grey boxes:
  * buildOpsBox), each prop's front (glTF +Z) turned into the room. */
 export function propSpots(m: MapPlace): PropSpot[] {
-  const f = m.floor, { westX, northZ, leftZ, boardX, shelfZ } = wallPlaces(m), east = Math.PI / 2;
+  const f = m.floor, { eastX, northZ, boardX, shelfZ } = wallPlaces(m), east = Math.PI / 2;
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const out: PropSpot[] = [];
-  // The two pull-down screens (down: their fabric's foot SCREEN.h under the axis): the left one on the west wall, the
-  // second on the north wall in front of the plotting board, centred on it (its case over the board's top, its fabric
-  // clear of the perspex).
-  for (const [name, axis, yaw] of [['left', v(westX + PROP_OFF.roller, f + SCREEN.top + 0.05, leftZ), east], ['middle', v(boardX, f + SCREEN.top + 0.05, northZ + PROP_OFF.roller), 0]] as const) {
+  // The pull-down screen (down: its fabric's foot SCREEN.h under the axis) on the north wall in front of the plotting
+  // board, centred on it (its case over the board's top, its fabric clear of the perspex).
+  for (const [name, axis, yaw] of [['middle', v(boardX, f + SCREEN.top + 0.05, northZ + PROP_OFF.roller), 0]] as const) {
     out.push({ prop: 'roller_screen', at: axis, yaw },
       { prop: 'roller_screen_fabric', at: axis.clone(), yaw, keep: `ops room ${name} screen fabric` },
       { prop: 'roller_screen_bar', at: axis.clone().setY(axis.y - SCREEN.h), yaw, keep: `ops room ${name} screen slat` });
   }
-  // The west wall: the whiteboard and its DISPLAY E plate behind the left screen, the shelving south of it; DISPLAY T
-  // on the north wall under the plotting board, the second screen's. (The still props' order: each one's cell of the
-  // lightmap's grid, roomProps.ts, is its place in this list; a change in it needs the bounce baked again.)
-  out.push({ prop: 'whiteboard', at: v(westX + PROP_OFF.board, f + 1.0, leftZ), yaw: east },
-    { prop: 'whiteboard_face', at: v(westX + PROP_OFF.board, f + 1.0, leftZ), yaw: east, keep: 'ops room whiteboard face' },
-    { prop: 'display_plate_e', at: v(westX + PROP_OFF.board, f + 0.9, leftZ - 0.6), yaw: east },
-    { prop: 'display_plate_t', at: v(boardX + 0.9, f + BOARD.foot - 0.2, northZ + PROP_OFF.wall), yaw: 0 },
-    { prop: 'shelving', at: v(westX + PROP_OFF.shelving, f, shelfZ), yaw: east },
-    { prop: 'bin', at: v(westX + 0.3, f, shelfZ + 0.6), yaw: 0 });
-  // The north wall: the perspex plotting board behind the second screen (a mesh of its own: its own region of the
+  // DISPLAY T on the north wall under the plotting board; the shelving on the east wall facing the screen across the
+  // table, a bin south of it. (The still props' order: each one's cell of the lightmap's grid, roomProps.ts, is its
+  // place in this list; a change in it needs the bounce baked again.)
+  out.push({ prop: 'display_plate_t', at: v(boardX + 0.9, f + BOARD.foot - 0.2, northZ + PROP_OFF.wall), yaw: 0 },
+    { prop: 'shelving', at: v(eastX - PROP_OFF.shelving, f, shelfZ), yaw: -east },
+    { prop: 'bin', at: v(eastX - 0.3, f, shelfZ + 0.6), yaw: 0 });
+  // The north wall: the perspex plotting board behind the screen (a mesh of its own: its own region of the
   // lightmap, so its frame's thin faces get texels enough), the wall phone between the board and the doorway.
   out.push({ prop: 'plotting_board', at: v(boardX, f + BOARD.foot, northZ + PROP_OFF.board), yaw: 0, keep: 'ops room plotting board' },
-    { prop: 'wall_phone', at: v(boardX + NORTH_EAST_OF_BOARD.phone, f + 1.5, northZ + PROP_OFF.wall), yaw: 0 });
-  // The chairs: the orange one at the table's far (west) end, the green one at the near left; the desk at the table's
-  // near right (its north-east corner), the phone and papers on it, a bin beside it.
-  out.push({ prop: 'chair_orange', at: v(m.x - m.hx - 0.75, f, m.z - 0.35), yaw: east },
+    { prop: 'wall_phone', at: v(boardX + FROM_BOARD.phone, f + 1.5, northZ + PROP_OFF.wall), yaw: 0 });
+  // The chairs: the orange one at the table's east end facing it (north of the shelving: the room mirrored, the
+  // owner, 2026-12-18), the green one at the south side; the desk at the table's north-east corner, the phone and
+  // papers on it, a bin beside it.
+  out.push({ prop: 'chair_orange', at: v(ORANGE_CHAIR.x(m), f, m.z + ORANGE_CHAIR.z), yaw: -east },
     { prop: 'chair_green', at: v(m.x + m.hx - 0.4, f, m.z + m.hz + 0.65), yaw: Math.PI * 0.85 });
   const deskX = m.x + m.hx - 0.35, deskZ = m.z - m.hz - MAP_TABLE.rim - 0.3, top = f + PROP_OFF.deskTop;
   out.push({ prop: 'desk', at: v(deskX, f, deskZ), yaw: 0 },
@@ -180,31 +182,25 @@ function buildOpsBox(L: ZargesLayout, topY: number, modelled?: RegExp): THREE.Gr
     if (!modelled?.test(name)) g.add(b);
     return b;
   };
-  // (The gallery looks west-north-west from the east, so the walls seen are the west (the two screens, behind the
-  // table's far end) and the north (the plotting board, the frame's right); the east and the south stay open.)
-  const { westX, northZ, leftZ, boardX, shelfZ } = wallPlaces(m);
-  const eastX = m.x + m.hx + 5, southZ = m.z + m.hz + 5;
+  // (The gallery looks north-north-east from the south-west, so the walls seen are the north (the plotting board and
+  // the screen, ahead and to the left) and the east (the shelving, the frame's right); the west and the south stay
+  // open.)
+  const { eastX, northZ, boardX, shelfZ } = wallPlaces(m);
+  const westX = m.x - m.hx - 5, southZ = m.z + m.hz + 5;
   // The floor (the carpet) and the two walls.
   box('floor', eastX - westX + 4, 0.02, southZ - northZ + 4, (westX + eastX) / 2, f - 0.02, (northZ + southZ) / 2);
-  box('west wall', ROOM.wall, ROOM.high, southZ - northZ, westX - ROOM.wall / 2, f, (northZ + southZ) / 2);
+  box('east wall', ROOM.wall, ROOM.high, southZ - northZ, eastX + ROOM.wall / 2, f, (northZ + southZ) / 2);
   box('north wall', eastX - westX, ROOM.high, ROOM.wall, (westX + eastX) / 2, f, northZ - ROOM.wall / 2);
-  // The cream steel bays: posts every bay along both walls, a beam along their tops.
-  const inX = westX + ROOM.post / 2 + 0.02, inZ = northZ + ROOM.post / 2 + 0.02;
+  // The cream steel bays: posts every bay along both walls from their corner, a beam along their tops.
+  const inX = eastX - ROOM.post / 2 - 0.02, inZ = northZ + ROOM.post / 2 + 0.02;
   for (let z = northZ; z <= southZ; z += ROOM.bay) box('bay post', ROOM.post, ROOM.high, ROOM.post, inX, f, z);
-  for (let x = westX; x <= eastX; x += ROOM.bay) box('bay post', ROOM.post, ROOM.high, ROOM.post, x, f, inZ);
+  for (let x = eastX; x >= westX; x -= ROOM.bay) box('bay post', ROOM.post, ROOM.high, ROOM.post, x, f, inZ);
   box('bay beam', ROOM.post, ROOM.post * 1.5, southZ - northZ, inX, f + ROOM.high - 0.4, (northZ + southZ) / 2);
   box('bay beam', eastX - westX, ROOM.post * 1.5, ROOM.post, (westX + eastX) / 2, f + ROOM.high - 0.4, inZ);
-  // The left screen (the gallery's left: south of the middle): the whiteboard on the west wall, its DISPLAY plate
-  // under it, the pull-down screen hung before it.
-  const face = Math.PI / 2;
-  box('whiteboard', 2.6, 1.3, 0.04, westX + 0.06, f + 1.0, leftZ, TONE.screen, face);
-  box('display plate', 0.45, 0.1, 0.03, westX + 0.08, f + 0.82, leftZ - 0.6, TONE.grey, face);
-  box('left screen', SCREEN.w, SCREEN.h, 0.02, westX + SCREEN.off, f + SCREEN.top - SCREEN.h, leftZ, TONE.screen, face);
-  box('left screen roller', SCREEN.w + 0.15, 0.1, 0.1, westX + SCREEN.off, f + SCREEN.top, leftZ, TONE.grey, face);
-  // The shelving in shadow south of the left screen, the doorway east of the plotting board; the perspex plotting
-  // board on the north wall, the frame's right, the second screen hung in front of it.
-  for (let k = 0; k < 4; k++) box('shelf', 0.7, 0.04, 0.4, westX + 0.25, f + 0.4 + k * 0.45, shelfZ, TONE.grey, face);
-  box('doorway', 1.0, 2.1, 0.04, boardX + NORTH_EAST_OF_BOARD.doorway, f, northZ + 0.03, TONE.dark);
+  // The shelving on the east wall, the doorway west of the plotting board; the perspex plotting board on the north
+  // wall, the screen hung in front of it.
+  for (let k = 0; k < 4; k++) box('shelf', 0.7, 0.04, 0.4, eastX - 0.25, f + 0.4 + k * 0.45, shelfZ, TONE.grey, Math.PI / 2);
+  box('doorway', 1.0, 2.1, 0.04, boardX + FROM_BOARD.doorway, f, northZ + 0.03, TONE.dark);
   box('plotting board frame', 2.5, 2.1, 0.08, boardX, f + BOARD.foot, northZ + 0.06);
   box('plotting board', 2.3, 1.9, 0.05, boardX, f + BOARD.foot + 0.1, northZ + 0.12, TONE.perspex);
   box('middle screen', SCREEN.w, SCREEN.h, 0.02, boardX, f + SCREEN.top - SCREEN.h, northZ + SCREEN.off, TONE.screen);
@@ -218,14 +214,13 @@ function buildOpsBox(L: ZargesLayout, topY: number, modelled?: RegExp): THREE.Gr
   }
   box('map table bed', tw, BED.thick, td, m.x, m.y - BED.drop - BED.thick, m.z);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box('map table leg', MAP_TABLE.leg, MAP_TABLE.high - BED.drop - BED.thick, MAP_TABLE.leg, m.x + sx * (m.hx), f, m.z + sz * (m.hz));
-  // The chairs: the orange one at the table's far (west) end, the green one at the near left (the south side); seat
-  // and back.
+  // The chairs: the orange one at the table's east end, the green one at the south side; seat and back.
   const chair = (name: string, x: number, z: number, yaw: number) => {
     box(`${name} seat`, 0.48, 0.46, 0.48, x, f, z, TONE.grey, yaw);
     const back = box(`${name} back`, 0.48, 0.5, 0.06, x, f + 0.46, z, TONE.grey, yaw);
     back.position.add(new THREE.Vector3(0, 0, -0.21).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw));
   };
-  chair('orange chair', m.x - m.hx - 0.75, m.z - 0.35, Math.PI / 2);
+  chair('orange chair', ORANGE_CHAIR.x(m), m.z + ORANGE_CHAIR.z, -Math.PI / 2);
   chair('green chair', m.x + m.hx - 0.4, m.z + m.hz + 0.65, Math.PI * 0.85);
   // The desk at the table's near right (its north-east corner), the phone and papers on it.
   const deskX = m.x + m.hx - 0.35, deskZ = m.z - m.hz - MAP_TABLE.rim - 0.3;
@@ -235,13 +230,13 @@ function buildOpsBox(L: ZargesLayout, topY: number, modelled?: RegExp): THREE.Gr
   return g;
 }
 
-/** The gallery's view, from the raised gallery on the table's east side, a little south, looking west-north-west into
- * the north-west corner (the mock-up R5's heading), 25° down (the owner, 2026-12-18: the screens, the table and the
- * camera nearer the corner; less steep than R5's 35°, so the screens above the corner and the four missions on the map
- * below fit the frame with the camera brought in): its look down and the camera's turn from south toward east round
- * the point it looks at, deg, its field of view (vertical: the same frame at 1366 × 768 and 1920 × 1080), deg, its
- * distance from that point, m, and that point's place from the map's middle (x east, z south, m; y over the map). */
-const GALLERY = { pitch: 25, yaw: 62, fov: 52, dist: 3.8, at: { x: 0.38, y: 0.8, z: -0.41 } } as const;
+/** The gallery's view, from the raised gallery south-west of the table, looking north-north-east 25° down (the owner,
+ * 2026-12-18: the camera orbited left round the table from R5's west-north-west heading, so the one screen, on the north
+ * wall, sits in the frame's left third, the east wall closes the frame's right and the four missions on the map fit
+ * below): its look down and the camera's turn from south toward east round the point it looks at (negative: toward
+ * west), deg, its field of view (vertical: the same frame at 1366 × 768 and 1920 × 1080), deg, its distance from that
+ * point, m, and that point's place from the map's middle (x east, z south, m; y over the map). */
+const GALLERY = { pitch: 25, yaw: -35, fov: 52, dist: 5.2, at: { x: 1.0, y: 0.4, z: -0.2 } } as const;
 
 /** The gallery's shot of the map of layout `L` on the table at `topY` (the same at every aspect: the fixed camera). */
 export function galleryShot(L: ZargesLayout, topY: number): Shot {
