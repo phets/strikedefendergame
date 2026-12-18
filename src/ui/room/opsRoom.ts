@@ -42,7 +42,7 @@ import { loaded } from '../table/deskModel';
 import { OPS_MAP_TURN } from '../table/mapTurn';
 import { roomOf, type RoomLayout } from './roomModules';
 import { propsOf, type PropSpot } from './roomProps';
-import { opsLayout, type OpsLayout } from './opsLayout';
+import { opsLayout, type OpsLayout, type OpsWall } from './opsLayout';
 
 /** The room's models (3D Models' P4: the shell, the bays, the map table), packed, if this checkout has them. */
 const ROOM_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room.glb', { query: '?url', import: 'default', eager: true }))[0];
@@ -73,8 +73,14 @@ const TROUGH_DROP = 1.42;
  * ends (whole bays from the north-east corner), and a north-wall and an east-wall place's world x and z. */
 function wallPlaces(t: MapPlace, lay: OpsLayout) {
   const w = lay.walls, eastX = t.x + w.east, northZ = t.z + w.north;
-  return { eastX, northZ, westX: eastX - w.bay * w.westBays, southZ: northZ + w.bay * w.southBays, onNorth: (along: number) => t.x + along, onEast: (along: number) => t.z + along };
+  /** A place on wall `wall`, `along` it and `off` its face into the room (x, z). */
+  const at = (wall: OpsWall, along: number, off: number) => (wall === 'north' ? { x: t.x + along, z: northZ + off } : { x: eastX - off, z: t.z + along });
+  return { eastX, northZ, westX: eastX - w.bay * w.westBays, southZ: northZ + w.bay * w.southBays, onNorth: (along: number) => t.x + along, onEast: (along: number) => t.z + along, at };
 }
+
+/** The turn about the vertical, rad, that faces a thing (its front glTF +Z, its +X along the wall) into the room off
+ * each wall: the north wall's south, the east wall's west (its +X then to the south: `along` grows the same way). */
+const WALL_YAW: Record<OpsWall, number> = { north: 0, east: -Math.PI / 2 };
 
 /** The grey boxes the room's models (buildOpsRoom) stand for, by name: the floor, the two walls, the bays, the map table. */
 const MODELLED = /^(floor|north wall|east wall|bay post|bay beam|map table (frame|bed|leg))$/;
@@ -131,27 +137,29 @@ const rad = THREE.MathUtils.degToRad;
  * places as the grey boxes: buildOpsBox), from layout `lay` (opsLayout.json), each prop's front (glTF +Z) turned into
  * the room. */
 export function propSpots(m: MapPlace, lay: OpsLayout = opsLayout()): PropSpot[] {
-  const t = footOf(m), f = t.floor, { eastX, northZ, onNorth, onEast } = wallPlaces(t, lay), east = Math.PI / 2;
+  const t = footOf(m), f = t.floor, { eastX, northZ, onNorth, onEast, at: onWall } = wallPlaces(t, lay), east = Math.PI / 2;
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const out: PropSpot[] = [];
-  // The pull-down screen (down: its fabric's foot its drop under the axis) on the east wall.
-  const axis = v(eastX - PROP_OFF.roller, f + lay.screen.top + PROP_OFF.axis, onEast(lay.screen.along));
-  out.push({ prop: 'roller_screen', at: axis, yaw: -east },
-    { prop: 'roller_screen_fabric', at: axis.clone(), yaw: -east, keep: 'ops room middle screen fabric' },
-    { prop: 'roller_screen_bar', at: axis.clone().setY(axis.y - lay.screen.h), yaw: -east, keep: 'ops room middle screen slat' });
-  // The cabinets and their clipboards on the east wall, facing west. The north wall: the see-through map (its frame a
-  // mesh of its own: its own region of the lightmap; its perspex drawn lit from behind), a phone on its right-hand stile, the
-  // wall phone. (The still props' order: each one's cell of the lightmap's grid, roomProps.ts, is its place in this
+  // The pull-down screen (down: its fabric's foot its drop under the axis) on its wall (opsLayout.json screen.wall).
+  const S = lay.screen, sp = onWall(S.wall, S.along, PROP_OFF.roller), sYaw = WALL_YAW[S.wall];
+  const axis = v(sp.x, f + S.top + PROP_OFF.axis, sp.z);
+  out.push({ prop: 'roller_screen', at: axis, yaw: sYaw },
+    { prop: 'roller_screen_fabric', at: axis.clone(), yaw: sYaw, keep: 'ops room middle screen fabric' },
+    { prop: 'roller_screen_bar', at: axis.clone().setY(axis.y - S.h), yaw: sYaw, keep: 'ops room middle screen slat' });
+  // The cabinets and their clipboards on the east wall, facing west. The see-through map on its wall (board.wall; its
+  // frame a mesh of its own: its own region of the lightmap; its perspex drawn lit from behind), a phone on its
+  // right-hand stile (its +X: along the wall either way); the north wall's phone. (The still props' order: each one's cell of the lightmap's grid, roomProps.ts, is its place in this
   // list; a change in it needs the bounce baked again.)
   for (const c of lay.cabinets) {
     const z = onEast(c.along);
     out.push({ prop: 'cabinet', at: v(eastX - PROP_OFF.cabinet, f, z), yaw: -east },
       { prop: 'clipboards', at: v(eastX - PROP_OFF.wall, f + c.clipboards, z), yaw: -east });
   }
-  const b = lay.board, boardAt = v(onNorth(b.along), f + b.foot, northZ + PROP_OFF.board);
-  out.push({ prop: 'york_board', at: boardAt, yaw: 0, keep: 'ops room york board' },
-    { prop: 'york_board_map', at: boardAt.clone(), yaw: 0, keep: 'ops room york board map' },
-    { prop: 'wall_phone', at: v(boardAt.x + b.w / 2 - BOARD_STILE / 2, f + b.foot + lay.boardPhone.up, northZ + PROP_OFF.board + b.depth), yaw: 0 },
+  const b = lay.board, bp = onWall(b.wall, b.along, PROP_OFF.board), bYaw = WALL_YAW[b.wall], boardAt = v(bp.x, f + b.foot, bp.z);
+  const stile = onWall(b.wall, b.along + b.w / 2 - BOARD_STILE / 2, PROP_OFF.board + b.depth);
+  out.push({ prop: 'york_board', at: boardAt, yaw: bYaw, keep: 'ops room york board' },
+    { prop: 'york_board_map', at: boardAt.clone(), yaw: bYaw, keep: 'ops room york board map' },
+    { prop: 'wall_phone', at: v(stile.x, f + b.foot + lay.boardPhone.up, stile.z), yaw: bYaw },
     { prop: 'wall_phone', at: v(onNorth(lay.wallPhone.along), f + lay.wallPhone.y, northZ + PROP_OFF.wall), yaw: 0 });
   // The troughs, hung from the ceiling (their diffusers lit: meshes of their own).
   lay.troughs.forEach((tr, k) => {
@@ -210,7 +218,7 @@ function buildOpsBox(L: ZargesLayout, topY: number, lay: OpsLayout, modelled?: R
   };
   // (The gallery looks north-east from the west, so the walls seen are the north (the map, ahead and to the left) and
   // the east (the screen and the cabinets, the frame's right); the west and the south stay open.)
-  const { eastX, northZ, westX, southZ, onNorth, onEast } = wallPlaces(t, lay), W = lay.walls;
+  const { eastX, northZ, westX, southZ, onNorth, onEast, at: onWall } = wallPlaces(t, lay), W = lay.walls;
   // The floor (the carpet) and the two walls.
   box('floor', eastX - westX + 4, 0.02, southZ - northZ + 4, (westX + eastX) / 2, f - 0.02, (northZ + southZ) / 2);
   box('east wall', GREY.wall, W.high, southZ - northZ, eastX + GREY.wall / 2, f, (northZ + southZ) / 2);
@@ -221,13 +229,15 @@ function buildOpsBox(L: ZargesLayout, topY: number, lay: OpsLayout, modelled?: R
   for (let x = eastX; x >= westX; x -= W.bay) box('bay post', GREY.post, W.high, GREY.post, x, f, inZ);
   box('bay beam', GREY.post, GREY.post * 1.5, southZ - northZ, inX, f + W.high - 0.4, (northZ + southZ) / 2);
   box('bay beam', eastX - westX, GREY.post * 1.5, GREY.post, (westX + eastX) / 2, f + W.high - 0.4, inZ);
-  // The see-through map on the north wall, the doorway; the screen and the cabinets on the east wall; the troughs.
-  const B = lay.board, boardX = onNorth(B.along), S = lay.screen, screenZ = onEast(S.along);
-  box('york board', B.w, B.h, 0.08, boardX, f + B.foot, northZ + 0.06);
-  box('york board map', B.w - 0.16, B.h - 0.16, 0.02, boardX, f + B.foot + 0.08, northZ + 0.11, TONE.perspex);
+  // The see-through map and the screen, each on its wall (opsLayout.json board.wall, screen.wall); the doorway in the
+  // north wall; the cabinets on the east wall; the troughs.
+  const B = lay.board, S = lay.screen, bYaw = WALL_YAW[B.wall], sYaw = WALL_YAW[S.wall];
+  const frameAt = onWall(B.wall, B.along, 0.06), perspexAt = onWall(B.wall, B.along, 0.11), screenAt = onWall(S.wall, S.along, SCREEN_OFF);
+  box('york board', B.w, B.h, 0.08, frameAt.x, f + B.foot, frameAt.z, TONE.grey, bYaw);
+  box('york board map', B.w - 0.16, B.h - 0.16, 0.02, perspexAt.x, f + B.foot + 0.08, perspexAt.z, TONE.perspex, bYaw);
   box('doorway', lay.doorway.w, lay.doorway.h, 0.04, onNorth(lay.doorway.along), f, northZ + 0.03, TONE.dark);
-  box('middle screen', S.w, S.h, 0.02, eastX - SCREEN_OFF, f + S.top - S.h, screenZ, TONE.screen, Math.PI / 2);
-  box('middle screen roller', S.w + 0.15, 0.1, 0.1, eastX - SCREEN_OFF, f + S.top, screenZ, TONE.grey, Math.PI / 2);
+  box('middle screen', S.w, S.h, 0.02, screenAt.x, f + S.top - S.h, screenAt.z, TONE.screen, sYaw);
+  box('middle screen roller', S.w + 0.15, 0.1, 0.1, screenAt.x, f + S.top, screenAt.z, TONE.grey, sYaw);
   for (const c of lay.cabinets) box('cabinet', 0.5, 0.8, 0.9, eastX - 0.25, f, onEast(c.along));
   for (const tr of lay.troughs) box('trough', 1.5, 0.12, 0.3, t.x + tr.x, f + W.ceiling - TROUGH_DROP, t.z + tr.z, TONE.lamp, rad(tr.yaw));
   // The map table: the wooden frame round the map, its top at the map's level, its well's bed under it (set to the

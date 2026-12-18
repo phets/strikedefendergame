@@ -26,17 +26,19 @@ interface FloorSpot { x: number; z: number; yaw: number }
 interface OnDesk { dx: number; dz: number; yaw: number }
 /** A light's colour (linear, 0 to 1). */
 type Rgb = [number, number, number];
+/** A wall the gallery sees, a thing can hang on: the north one (facing south) or the east one (facing west). */
+export type OpsWall = 'north' | 'east';
 
 /** The room's layout (opsLayout.json). */
 export interface OpsLayout {
   /** The walls' faces (east: x, north: z), the bays' width, the walls' and the ceiling's height, and how many bays the
    * room runs west and south of the north-east corner (behind the gallery). */
   walls: { east: number; north: number; bay: number; high: number; ceiling: number; westBays: number; southBays: number };
-  /** The pull-down screen on the east wall: along it, its top's height, its width and drop. */
-  screen: { along: number; top: number; w: number; h: number };
-  /** The see-through map on the north wall: along it (its middle), its foot's height, its size and frame depth. */
-  board: { along: number; foot: number; w: number; h: number; depth: number };
-  /** The phone on the map's right-hand stile: its height over the map's foot. */
+  /** The pull-down screen: its wall, along it, its top's height, its width and drop. */
+  screen: { wall: OpsWall; along: number; top: number; w: number; h: number };
+  /** The see-through map: its wall, along it (its middle), its foot's height, its size and frame depth. */
+  board: { wall: OpsWall; along: number; foot: number; w: number; h: number; depth: number };
+  /** The phone on the map's right-hand stile (wherever the map hangs): its height over the map's foot. */
   boardPhone: { up: number };
   /** The phone on the north wall: along it, its height. */
   wallPhone: { along: number; y: number };

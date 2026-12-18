@@ -34,7 +34,7 @@ const BOUNCE_FILE: string | undefined = Object.values(import.meta.glob<string>('
  * and the props moved for the owner's York round (2026-12-18); set it false whenever the layout (opsLayout.json) moves
  * until the bounce is baked again (tools/roomBakeExport.mjs, tools/bake/roomBake.py): the room then keeps the stand-in
  * fill (roomLights.ts). */
-const BAKE_FITS_ROOM = true;
+const BAKE_FITS_ROOM = false;
 
 /** The narrowest a face may be in the lightmap, texels (its least height over its longest side) and still read its own
  * texels; a thinner one reads its broad neighbour's (mendSlivers). (The plotting board's frame: its bars' faces 1.5

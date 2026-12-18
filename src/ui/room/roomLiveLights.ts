@@ -6,7 +6,8 @@
  * - **The troughs:** each one's opal cover (`ops room trough diffuser k`) a rectangular area light (three's
  *   RectAreaLight, its LTC tables set once for WebGPU), as large as the cover, just under it, facing down, at the
  *   layout's radiance (opsLayout.json `liveLight.trough`: the bake's own, roomLights.ts GLOW).
- * - **The see-through map:** its perspex (`ops room york board map`) an area light on its face, facing the room.
+ * - **The see-through map:** its perspex (`ops room york board map`) an area light on its face, facing the room off
+ *   whichever wall it hangs on (opsLayout.json `board.wall`).
  * - **The bounce:** a hemisphere fill (`sky`, `ground`) for what the bake's bounce gives; the projectors' bounce stays the
  *   stand-in's point lights (roomLights.ts), scaled by `bounce`.
  * - **Shadows:** area lights throw none: a share of each trough's light (`trough.shadowed`) is a spot straight down from
@@ -44,8 +45,10 @@ export function createLiveLights(room: THREE.Object3D, lay: OpsLayout): THREE.Li
   });
   const board = room.getObjectByName(FACE.board) as THREE.Mesh | undefined;
   if (board?.isMesh) {
-    const east = new THREE.Vector3(1, 0, 0), south = new THREE.Vector3(0, 0, 1);
-    out.push(areaLight('ops room live board', faceOf(board, east, south), east, south, L.board.rgb, L.board.nits));
+    // (Its width along its wall, shining into the room: the north wall's south, the east wall's west.)
+    const isNorth = lay.board.wall === 'north', along = isNorth ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+    const front = isNorth ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(-1, 0, 0);
+    out.push(areaLight('ops room live board', faceOf(board, along, front), along, front, L.board.rgb, L.board.nits));
   }
   const fill = new THREE.HemisphereLight(new THREE.Color().setRGB(...L.sky.rgb), new THREE.Color().setRGB(...L.ground.rgb), L.sky.power);
   fill.name = 'ops room live fill';
