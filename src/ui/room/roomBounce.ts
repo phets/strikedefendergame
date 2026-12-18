@@ -1,9 +1,10 @@
 /**
- * The operations room's bounce, the stand-in before the bake (in the strike video game; the ops-room main screen,
- * `?room=ops`, P3 of the build plan, the owner's rule of 2026-12-17: the room lit only by its three projectors, the rest
- * by their bounce): each projector's bright area throws back a little of its light into the room, from where it lies
- * (roomLights.ts: a soft point light in front of each screen and over the map), so the room is faint, brightest near
- * the three bright areas, cooler near the screens and green near the table. A screen throws its slide's average colour
+ * The operations room's bounce's tints (in the strike video game; the ops-room main screen, `?room=ops`, P3 and P6 of
+ * the build plan, the owner's rule of 2026-12-17: the room lit only by its three projectors, the rest by their
+ * bounce): each projector's bright area throws back a little of its light into the room, from where it lies, so the
+ * room is faint, brightest near the three bright areas, cooler near the screens and green near the table. The tints
+ * colour the baked bounce (roomLightmap.ts: the lightmap's three channels, P6) and, for what the lightmap does not
+ * cover, the stand-in's fill (roomLights.ts: a soft point light in front of each screen and over the map). A screen throws its slide's average colour
  * (cooled a little), the table its map's green; each only while its projector is on, so a projector off takes its
  * bounce away.
  *
