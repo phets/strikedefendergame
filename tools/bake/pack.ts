@@ -251,6 +251,10 @@ async function packProps(model: PackModel): Promise<void> {
   await model('packed/room/ops-room.glb', ['assets/room/ops-room.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/room/ops-room_${m}.png`));
   gltf('meshopt', 'packed/room/ops-room.glb', 'packed/room/ops-room.meshopt.glb', '--level', 'medium');
   renameSync('packed/room/ops-room.meshopt.glb', 'packed/room/ops-room.glb');
+  // The ops room's props (P5: screens, boards, chairs, phones, bins, railing, plates), on their 1K atlas.
+  await model('packed/room/ops-props.glb', ['assets/room/ops-props.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/room/ops-props_${m}.png`));
+  gltf('meshopt', 'packed/room/ops-props.glb', 'packed/room/ops-props.meshopt.glb', '--level', 'medium');
+  renameSync('packed/room/ops-props.meshopt.glb', 'packed/room/ops-props.glb');
 }
 
 /** Packs the player's placed units (the M1, the M3 Bradley, the batteries' pieces and their damage masks, the prepared

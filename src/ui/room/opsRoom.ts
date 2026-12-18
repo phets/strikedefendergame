@@ -9,15 +9,16 @@
  *   on the right, EAST QUARTER near): the floor; two walls (west, behind the far end: the two screens'; north, the
  *   frame's right: the plotting board's); the cream steel bays as posts and beams; the whiteboard and its DISPLAY plate
  *   under the left pull-down screen; the middle pull-down screen; the dark perspex plotting board in its frame; a
- *   doorway between the screens and shelving in shadow; the two chairs, the desk phone and papers; the gallery's
- *   railing at the near left. No Zarges case.
+ *   doorway between the screens and shelving in shadow; the two chairs, the desk phone and papers. No gallery railing
+ *   in the frame (the owner, 2026-12-18) and no Zarges case.
  * - **The gallery shot** (`galleryShot`): fixed, from the raised gallery on the east side, a little south, looking
  *   west-north-west about 35° down, the table and both screens whole in the frame. The missions are picked from it and START dives from it (the owner: gallery view only).
  *
  * P4: the shell (the teal carpet, the walls, the dark ceiling), the cream steel bays with their ledges and the map table
  * are 3D Models' (packed/room/ops-room.glb, assets/room/README.md), placed at the map's middle at the map's level;
- * everything else is still a grey box. Without the file (a packed/ older than the game's) the room is all grey boxes.
- * The other props, the three projectors' light and the bounce are P2 to P6 (the build plan).
+ * P5: the props (packed/room/ops-props.glb: roomProps.ts) at the grey boxes' spots (propSpots), the doorway alone still a
+ * grey box. Without the files (a packed/ older than the game's) the room is grey boxes. The three projectors' light and
+ * the bounce are P2, P3 and P6 (the build plan).
  *
  * @module
  */
@@ -27,9 +28,13 @@ import type { Shot } from '../table/tableShots';
 import type { ZargesLayout } from '../table/zargesLayout';
 import { loaded } from '../table/deskModel';
 import { roomOf, type RoomLayout } from './roomModules';
+import { propsOf, type PropSpot } from './roomProps';
 
 /** The room's models (3D Models' P4: the shell, the bays, the map table), packed, if this checkout has them. */
 const ROOM_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room.glb', { query: '?url', import: 'default', eager: true }))[0];
+
+/** The room's props (3D Models' P5: the screens, the boards, the chairs, the desk, the phones...), packed. */
+const PROPS_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-props.glb', { query: '?url', import: 'default', eager: true }))[0];
 
 /** Whether the page asks for the operations room (`?room=ops`). */
 export const isOpsRoom = (): boolean => textFlag('room') === 'ops';
@@ -48,6 +53,9 @@ const SCREEN = { w: 2.3, h: 1.6, top: 3.05, off: 0.35, south: 1.4, north: 2.6 } 
 
 /** The grey boxes the room's models (buildOpsRoom) stand for, by name: the floor, the two walls, the bays, the map table. */
 const MODELLED = /^(floor|north wall|west wall|bay post|bay beam|map table (frame|bed|leg))$/;
+
+/** The grey boxes the room's props (P5, ops-props.glb) stand for, by name; the doorway stays one. */
+const PROPPED = /^(whiteboard|display plate|(left|middle) screen( roller)?|shelf|plotting board( frame)?|(orange|green) chair (seat|back)|desk( phone)?|papers)$/;
 
 /** The grey-box tones: the room's mid grey, the screens' lighter grey, the perspex's dark, the doorway's black. */
 const TONE = { grey: 0x7f7f7f, screen: 0xb4b4b4, perspex: 0x1a1d20, dark: 0x0c0d0e } as const;
@@ -74,15 +82,56 @@ function layoutOf(m: ReturnType<typeof mapPlace>): RoomLayout {
   ] };
 }
 
+/** The props' places off the walls, m: the roller screens' axis, the whiteboard's and the plotting board's backs (in
+ * front of the steel posts), the shelving's back, a wall prop's back (on the wall's face), the desk's top. */
+const PROP_OFF = { roller: 0.25, board: 0.14, shelving: 0.13, wall: 0.02, deskTop: 0.75 } as const;
+
+/** The spots of the room's props round the map `m` (the same places as the grey boxes:
+ * buildOpsBox), each prop's front (glTF +Z) turned into the room. */
+function propSpots(m: ReturnType<typeof mapPlace>): PropSpot[] {
+  const f = m.floor, westX = m.x - m.hx - ROOM.west, northZ = m.z - m.hz - ROOM.north, east = Math.PI / 2;
+  const leftZ = m.z + SCREEN.south, midZ = m.z - SCREEN.north, v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const out: PropSpot[] = [];
+  // The west wall: the two pull-down screens (down: their fabric's foot SCREEN.h under the axis), the whiteboard and
+  // its DISPLAY E plate behind the left one, DISPLAY T under the middle one, the shelving between them.
+  for (const [name, z] of [['left', leftZ], ['middle', midZ]] as const) {
+    const axis = v(westX + PROP_OFF.roller, f + SCREEN.top + 0.05, z);
+    out.push({ prop: 'roller_screen', at: axis, yaw: east },
+      { prop: 'roller_screen_fabric', at: axis.clone(), yaw: east, keep: `ops room ${name} screen fabric` },
+      { prop: 'roller_screen_bar', at: axis.clone().setY(axis.y - SCREEN.h), yaw: east, keep: `ops room ${name} screen slat` });
+  }
+  out.push({ prop: 'whiteboard', at: v(westX + PROP_OFF.board, f + 1.0, leftZ), yaw: east },
+    { prop: 'whiteboard_face', at: v(westX + PROP_OFF.board, f + 1.0, leftZ), yaw: east, keep: 'ops room whiteboard face' },
+    { prop: 'display_plate_e', at: v(westX + PROP_OFF.board, f + 0.9, leftZ - 0.6), yaw: east },
+    { prop: 'display_plate_t', at: v(westX + PROP_OFF.wall, f + 1.35, midZ + 0.5), yaw: east },
+    { prop: 'shelving', at: v(westX + PROP_OFF.shelving, f, (leftZ + midZ) / 2), yaw: east },
+    { prop: 'bin', at: v(westX + 0.45, f, leftZ + 0.9), yaw: 0 });
+  // The north wall: the perspex plotting board, the wall phone between the corner and the doorway.
+  out.push({ prop: 'plotting_board', at: v(m.x - 0.2, f + 0.75, northZ + PROP_OFF.board), yaw: 0 },
+    { prop: 'wall_phone', at: v(westX + 0.85, f + 1.5, northZ + PROP_OFF.wall), yaw: 0 });
+  // The chairs: the orange one at the table's far (west) end, the green one at the near left; the desk at the table's
+  // near right (its north-east corner), the phone and papers on it, a bin beside it.
+  out.push({ prop: 'chair_orange', at: v(m.x - m.hx - 0.75, f, m.z - 0.35), yaw: east },
+    { prop: 'chair_green', at: v(m.x + m.hx - 0.4, f, m.z + m.hz + 0.65), yaw: Math.PI * 0.85 });
+  const deskX = m.x + m.hx - 0.35, deskZ = m.z - m.hz - MAP_TABLE.rim - 0.3, top = f + PROP_OFF.deskTop;
+  out.push({ prop: 'desk', at: v(deskX, f, deskZ), yaw: 0 },
+    { prop: 'desk_phone', at: v(deskX + 0.22, top, deskZ + 0.05), yaw: -0.35 },
+    { prop: 'papers', at: v(deskX - 0.2, top, deskZ), yaw: 0.1 },
+    { prop: 'bin', at: v(deskX + 0.65, f, deskZ - 0.1), yaw: 0 });
+  return out;
+}
+
 /** The room round the map of layout `L` on the table at `topY`: 3D Models' shell, bays and map table laid out
  * (layoutOf, roomModules.ts), the rest in grey boxes; all grey boxes without the file. */
 export async function buildOpsRoom(L: ZargesLayout, topY: number): Promise<THREE.Group> {
   if (!ROOM_FILE) return buildOpsBox(L, topY);
   try {
-    const m = mapPlace(L, topY), g = buildOpsBox(L, topY, true);
-    const room = roomOf(await loaded(ROOM_FILE), layoutOf(m), new THREE.Vector3(m.x, m.y, m.z));
+    const m = mapPlace(L, topY), [shell, props] = await Promise.all([loaded(ROOM_FILE), PROPS_FILE ? loaded(PROPS_FILE) : null]);
+    const g = buildOpsBox(L, topY, props ? new RegExp(`${MODELLED.source}|${PROPPED.source}`) : MODELLED);
+    const room = roomOf(shell, layoutOf(m), new THREE.Vector3(m.x, m.y, m.z));
     room.name = 'ops room (models)';
     g.add(room);
+    if (props) g.add(propsOf(props, propSpots(m)));
     return g;
   } catch (e) {
     console.warn(`the ops room's models did not load, drawn as grey boxes: ${String(e)}`);
@@ -90,9 +139,9 @@ export async function buildOpsRoom(L: ZargesLayout, topY: number): Promise<THREE
   }
 }
 
-/** The room in grey boxes round the map of layout `L` on the table at `topY`; with `isModelled`, only the boxes the
- * room's models (buildOpsRoom) do not yet stand for: no floor, walls, bays or map table. */
-function buildOpsBox(L: ZargesLayout, topY: number, isModelled = false): THREE.Group {
+/** The room in grey boxes round the map of layout `L` on the table at `topY`; with `modelled`, only the boxes the
+ * room's models (buildOpsRoom) do not stand for (by name: MODELLED, PROPPED). */
+function buildOpsBox(L: ZargesLayout, topY: number, modelled?: RegExp): THREE.Group {
   const m = mapPlace(L, topY), g = new THREE.Group(), f = m.floor;
   g.name = 'ops room (grey box)';
   const mats = new Map<number, THREE.MeshStandardNodeMaterial>();
@@ -102,7 +151,7 @@ function buildOpsBox(L: ZargesLayout, topY: number, isModelled = false): THREE.G
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(tone));
     b.name = name; b.position.set(x, y + h / 2, z); b.rotation.y = yaw; b.castShadow = b.receiveShadow = true;
     // (A part the room's models stand for is made but left out of the group.)
-    if (!(isModelled && MODELLED.test(name))) g.add(b);
+    if (!modelled?.test(name)) g.add(b);
     return b;
   };
   // (The gallery looks west-north-west from the east, so the walls seen are the west (the two screens, behind the
@@ -158,15 +207,6 @@ function buildOpsBox(L: ZargesLayout, topY: number, isModelled = false): THREE.G
   box('desk', 0.9, MAP_TABLE.high, 0.6, deskX, f, deskZ);
   box('desk phone', 0.22, 0.09, 0.2, deskX + 0.15, m.y, deskZ + 0.05);
   box('papers', 0.3, 0.01, 0.22, deskX - 0.2, m.y, deskZ, TONE.screen);
-  // The gallery's railing under the camera, in the frame's foot at its left (the camera's left, a little ahead of it),
-  // the gallery's deck (unseen) under the camera.
-  const shot = galleryShot(L, topY), fwd = shot.look.clone().sub(shot.pos).setY(0).normalize();
-  const left = new THREE.Vector3(fwd.z, 0, -fwd.x), deckY = shot.pos.y - 3.2;
-  const railA = shot.pos.clone().setY(0).addScaledVector(left, 0.2).addScaledVector(fwd, 0.8), railB = shot.pos.clone().setY(0).addScaledVector(left, 1.6).addScaledVector(fwd, 2.8);
-  const railLen = railA.distanceTo(railB), railYaw = Math.atan2(-(railB.z - railA.z), railB.x - railA.x), mid = railA.clone().add(railB).multiplyScalar(0.5);
-  box('gallery rail', railLen, 0.05, 0.05, mid.x, deckY + 1.0, mid.z, TONE.grey, railYaw);
-  box('gallery rail', railLen, 0.04, 0.04, mid.x, deckY + 0.5, mid.z, TONE.grey, railYaw);
-  for (let k = 0; k <= 4; k++) { const q = railA.clone().lerp(railB, k / 4); box('gallery post', 0.05, 1.05, 0.05, q.x, deckY, q.z); }
   return g;
 }
 
