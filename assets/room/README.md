@@ -69,7 +69,7 @@ photos (york-ref-1/2).
 | `wall_phone`, `desk_phone` | beige phones, a keypad each, the wall one's coiled cord | its back on the wall; its foot | 1,404, 370 |
 | `papers` | three typed forms | their foot | 6 |
 | `bin` | a black plastic waste bin | its foot | 316 |
-| `gallery_railing` | 3 m of the gallery's rail: two rails, three posts, cream steel | its start on the deck, running +X | 1,024 |
+| `gallery_railing` | 3 m of the gallery's rail: two rails, three posts, cream steel; in the file, not placed (the owner, 2026-12-18: no railing in the gallery's frame) | its start on the deck, running +X | 1,024 |
 | `display_plate_e`, `display_plate_t` | the red DISPLAY E and DISPLAY T plates | their back's middle | 52 each |
 | `desk` | a grey steel office desk, a drawers' pedestal, its top 0.75 m up | the floor under its middle | 480 |
 | `shelving` | grey steel shelving, 0.9 × 0.4 × 1.8 m, five shelves of binders and boxes | the floor at its back's middle | 468 |
