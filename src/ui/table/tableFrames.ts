@@ -7,12 +7,13 @@
  * @module
  */
 import { createTableUpgrades } from './tableUpgrades';
+import { createTableUnits } from './tableUnits';
 import { mountBoard } from '../board/boardPanels';
 import { gpuIdle, nextNodeFrame } from '../../render/core/rendererInternals';
 import { startProgress } from '../../game/startup';
 import { createTableGraphics } from './tableGraphics';
 import { WORLD_FADE } from './tableUniforms';
-import { chapterNameOf, type TableParts } from './tableState';
+import { chapterNameOf, modelAt, type TableParts } from './tableState';
 import { isOpsRoom } from '../room/opsRoom';
 
 /** How far the table's camera tilts up as it rises to the screen on the wall behind the table (the opening's, the map's
@@ -121,6 +122,8 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   // view built behind the table.
   // (The ESC list's UPGRADES: the HOG's upgrade sheet, tableUpgrades.ts.)
   const upgrades = createTableUpgrades(p);
+  // (The ops room's UNITS: the roster's sheet on the middle screen, bought from with the tray's own buy, tableUnits.ts.)
+  const units = isOpsRoom() ? createTableUnits({ model: () => modelAt(st), buy: id => p.input.buy(id) }) : null;
   const gfx = createTableGraphics({
     canvas,
     apply: r => { if (p.rd.resizeTo(r)) fit(); },
@@ -136,6 +139,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
       head: () => { const c = st.chapters[st.at]; return { left: `POINT ALPHA${c ? ` - ${chapterNameOf(c).toUpperCase()}` : ''}`, right: `CHAPTER ${st.at + 1}` }; },
       chapters: p.opening.chapters,
       ...(upgrades ? { upgrades } : {}),
+      ...(units ? { units } : {}),
       ...(st.controls.sound ? { sound: st.controls.sound } : {}),
       reset: () => st.controls.reset?.(),
     },

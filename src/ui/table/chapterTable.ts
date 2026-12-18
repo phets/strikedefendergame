@@ -45,7 +45,8 @@ export function createChapterTable(p: TableParts) {
     p.hitLayer.clear();
     if (!scene) return;
     for (const [id, s] of scene.sites) add(s.hit, HIT_M.mission, { mission: id, sound: 'tile' });
-    for (const [id, t] of scene.shelf) add(t.hit, HIT_M.offer, { offer: id, sound: 'buy' });
+    // (The ops room has no tray: its units are bought from the UNITS sheet, tableUnits.ts.)
+    if (!st.room?.ops) for (const [id, t] of scene.shelf) add(t.hit, HIT_M.offer, { offer: id, sound: 'buy' });
     marks();
   };
   /** The hit areas' data set for the hatched mission, when it has no briefing (tableBrief.ts startsOnSecondPress): its

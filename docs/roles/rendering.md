@@ -118,6 +118,16 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-12-18)
 
+- **The ops room's UNITS sheet** (`art/ops-room-p9`, `?room=ops` only, P9 of the build plan, the owner's answer 1 of
+  2026-12-17). UNITS on the left screen's list (escMenu `units`, only in the ops room: `tableFrames.ts`) brings the
+  roster's sheet down on the middle screen (`src/ui/board/unitsLayout.ts`). It shows two columns of four: the names and
+  prices lettered (typed was unreadable from the gallery), what each unit does typed under its name, a tick once owned,
+  the price struck through while too dear, FUNDS and BACK at the foot. A press or Enter on a name calls the tray's own
+  `buy` (`tableInput.ts`, now returned; `tableUnits.ts`), so the rule is `buyOffer`. The ops room lays no offer hit
+  buttons (`chapterTable.ts`), because its tray is not in the scene. Trap: `isFigure` paints in the typed figures' font,
+  so lettered figures leave it off. The top band of the middle screen reads fainter than the rest (the same on the
+  upgrade sheet), so the head line is light and FUNDS sits at the foot. Shots: `node tools/roomUnitsShots.mjs <out>`,
+  in `docs/shots/ops-room-p9/`.
 - **The ops room's opening** (`art/ops-room-p7`, `?room=ops` only, P7 of the build plan). There is no case drop. The room
   starts black and the left screen's projector clicks on at 0.15 s on the opening's clock. FEZ GAMES, the title and the
   loading sheet follow on that screen, which stays down throughout. Once the loaded sheet is pulled off, the table's

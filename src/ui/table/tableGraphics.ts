@@ -40,12 +40,15 @@ interface TableGraphicsHost {
   sheet?(): Whiteboard | null;
   /** The ESC menu's parts in the room: whether it may open now (the case open, nothing under way), whether a chapter
    * is loading, the list's head, the CHAPTERS sheet, the page's sound, RESET PROGRESS. */
-  menu: { canOpen(): boolean; isBusy(): boolean; head(): Head; chapters: { slide(): Slide; choose(id: string): void }; upgrades?: UpgradeParts; sound?: SoundParts; reset?(): void };
+  menu: { canOpen(): boolean; isBusy(): boolean; head(): Head; chapters: { slide(): Slide; choose(id: string): void }; upgrades?: UpgradeParts; units?: UnitsParts; sound?: SoundParts; reset?(): void };
 }
 
 /** The map's upgrade sheet (src/ui/table/tableUpgrades.ts): laid out with a node in view, a word pressed, every node's
  * sheet painted ahead. */
 type UpgradeParts = { slide(shown: string | null): Slide; press(id: string, shown: string | null): string | null; ahead(): Slide[] };
+
+/** The ops room's UNITS sheet (src/ui/table/tableUnits.ts): laid out, the keys' start, a word pressed. */
+type UnitsParts = { slide(shown?: string | null): Slide; focus(): string; press(id: string): void };
 
 /** The sound's volume and mute as the page keeps them. */
 type SoundParts = { readonly volume: number; setVolume(v: number): void; readonly isMuted: boolean; setMuted(m: boolean): void };
@@ -83,7 +86,7 @@ export function createTableGraphics(host: TableGraphicsHost): TableGraphics {
       if (board) {
         menu = mountEscMenu({
           where: 'map', head: m.head, sound: audio, hold: () => {}, resume: () => {}, canOpen: () => m.canOpen() && (board.kind === null || board.kind === 'pause'),
-          isBusy: m.isBusy, chapters: m.chapters, ...(m.upgrades ? { upgrades: m.upgrades } : {}), graphics: actions, reset: () => m.reset?.(), quit: desktopQuit(), ...(sheet ? { sheet } : {}),
+          isBusy: m.isBusy, chapters: m.chapters, ...(m.upgrades ? { upgrades: m.upgrades } : {}), ...(m.units ? { units: m.units } : {}), graphics: actions, reset: () => m.reset?.(), quit: desktopQuit(), ...(sheet ? { sheet } : {}),
         }, board, scope.signal);
       } else console.error('the table has no room yet to hang the ESC menu\'s screen in');
       return chosen.rung;

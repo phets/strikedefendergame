@@ -91,7 +91,8 @@ export function createTableInput(p: TableParts) {
     st.kept = id;
     controls.whenReady(id).then(p.world.laidIn).then(() => { if (st.kept === id && st.isDrawing && !st.busy) void p.trips.play(id); }, () => { if (st.kept === id) st.kept = null; });
   };
-  /** Buys unit `offer` when the money allows (the model drops into its cut-out); too dear, nothing happens. */
+  /** Buys unit `offer` when the money allows (the model drops into its cut-out); too dear, nothing happens. The ops
+   * room's UNITS sheet buys through it too (tableUnits.ts). */
   const buy = (offer: string) => {
     const next = st.controls.buy(offer, st.chapters[st.at]!.id);
     if (next) p.table.show(next);
@@ -124,7 +125,7 @@ export function createTableInput(p: TableParts) {
     room.projector.hover(st.view === 'table' ? k(st.hovered) : -1);
     room.projector.hatch(k(st.hatched), laid, left > 0 ? k(st.wiped) : -1, left);
   };
-  return { reportPick, pick, pickAndBrief, start, press, listen, showPicks, areaAt };
+  return { reportPick, pick, pickAndBrief, start, buy, press, listen, showPicks, areaAt };
 }
 
 /** Whether the ESC menu is up (no digit picks a mission then): on the wall's screen, or in the operations room a sheet
