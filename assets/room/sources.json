@@ -8,6 +8,10 @@
   {
    "what": "the planner's mock-up R5-york-room.jpeg and two photos of a preserved RAF operations room (york-ref-1, york-ref-2, in the art direction's notes)",
    "use": "the look by eye: the teal carpet, the cream steel bays with their ledges, the wooden table rim; nothing taken from them"
+  },
+  {
+   "what": "the owner's York round of 2026-12-18 (the lead's notes, planning-room/york/: owner-sketch-shot, owner-sketch-plan, york-photo)",
+   "use": "by eye: the see-through plotting map, the low wooden cabinets with clipboards, the cream keypad phones, the fluorescent trough; nothing taken from the photo"
   }
  ],
  "textures": [
@@ -164,6 +168,13 @@
    "what": "Arial Bold (the DISPLAY plates, the plot's codes), Courier New (the typed forms)",
    "from": "Windows' fonts, rasterised into the atlas",
    "use": "pictures of lettering only; no font file in the repository"
+  }
+ ],
+ "data": [
+  {
+   "what": "Natural Earth 1:10m vectors, version 5.x: ne_10m_coastline, ne_10m_admin_0_countries, ne_10m_admin_1_states_provinces_lines (naturalearthdata.com, downloaded 2026-12-18 with the owner's OK)",
+   "licence": "public domain (Natural Earth's terms of use: no permission needed; credit appreciated)",
+   "use": "york-map.png's coast, country lines and German state lines; the 1985 inner-German border taken as the lines between a former GDR state and an FRG one (assets/room/tools/paint_york_map.py); the Berlin Wall's line drawn by eye at the board's scale"
   }
  ]
 }
