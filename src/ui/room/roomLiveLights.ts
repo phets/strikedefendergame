@@ -70,15 +70,17 @@ function faceOf(mesh: THREE.Mesh, along: THREE.Vector3, front: THREE.Vector3): F
   return { mid, w: hi[0]! - lo[0]!, h: hi[1]! - lo[1]! };
 }
 
-/** The troughs' shadowed spots: their cone's half angle, rad, and their shadow map's side, texels. */
-const SHADOW_SPOT = { angle: 1.25, map: 512, bias: -0.0015 } as const;
+/** The troughs' shadowed spots: their cone's half angle, rad, their shadow map's side, texels, its depth bias and its
+ * normal bias, m (a texel is some 5 cm on the floor: the normal's offset keeps rounded edges off their own shadow's
+ * steps). */
+const SHADOW_SPOT = { angle: 1.25, map: 512, bias: -0.0005, normalBias: 0.04 } as const;
 
 /** A shadowed spot `name` under face `f` (a trough's cover), straight down, colour `rgb`, `candela` toward the floor: the
  * share of a trough's light that throws the table's, the desk's and the chairs' shadows. */
 function shadowSpot(name: string, f: Face, rgb: readonly [number, number, number], candela: number): THREE.SpotLight {
   const l = new THREE.SpotLight(new THREE.Color().setRGB(...rgb), candela, 0, SHADOW_SPOT.angle, 1, 2);
   l.position.copy(f.mid); l.target.position.copy(f.mid).setY(f.mid.y - 1); l.name = name;
-  l.castShadow = true; l.shadow.mapSize.set(SHADOW_SPOT.map, SHADOW_SPOT.map); l.shadow.bias = SHADOW_SPOT.bias;
+  l.castShadow = true; l.shadow.mapSize.set(SHADOW_SPOT.map, SHADOW_SPOT.map); l.shadow.bias = SHADOW_SPOT.bias; l.shadow.normalBias = SHADOW_SPOT.normalBias;
   l.shadow.camera.near = 0.1; l.shadow.camera.far = 12;
   l.target.updateMatrixWorld();
   return l;

@@ -28,7 +28,8 @@ COS0 = math.cos(math.radians(LAT0))
 LON_SPAN = LAT_SPAN * (W / H) / COS0
 FONT = lambda name, px: ImageFont.truetype(os.path.join("C:/Windows/Fonts", name), px)
 GDR = {"Mecklenburg-West Pomerania", "Brandenburg", "Saxony-Anhalt", "Thuringia", "Saxony", "Berlin"}
-NAVY, LAND, GRID, GRID_MAJOR = (14, 24, 44), (19, 32, 58), (40, 64, 100), (150, 172, 200)
+# (The grid as York's: fine and faint, its major lines a thin pale blue, the coast, the borders and the marks over it.)
+NAVY, LAND, GRID, GRID_MAJOR = (14, 24, 44), (19, 32, 58), (28, 44, 72), (74, 96, 132)
 COAST, COUNTRY, STATE, IGB = (126, 196, 214), (156, 178, 204), (70, 98, 136), (236, 240, 244)
 # The Berlin Wall's line across the city, north to south (lon, lat): the sector boundary between West Berlin and East
 # Berlin, by eye from the 1985 sector maps at this scale.
@@ -104,16 +105,16 @@ for parts, rec in zip(*countries):
 step = W * K / 64
 for k in range(65):
     c = GRID_MAJOR if k % 4 == 0 else GRID
-    dr.line((k * step, 0, k * step, H * K), fill=c, width=3 if k % 4 == 0 else 1)
+    dr.line((k * step, 0, k * step, H * K), fill=c, width=2 if k % 4 == 0 else 1)
 for k in range(int(H * K / step) + 1):
     c = GRID_MAJOR if k % 4 == 0 else GRID
-    dr.line((0, k * step, W * K, k * step), fill=c, width=3 if k % 4 == 0 else 1)
+    dr.line((0, k * step, W * K, k * step), fill=c, width=2 if k % 4 == 0 else 1)
 f_code = FONT("arialbd.ttf", 30 * K // 2)
 letters = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 for i in range(16):
     for j in range(int(H * K / step / 4) + 1):
         code = f"{letters[i % 24]}{letters[(j * 5 + i) % 24]}"
-        dr.text((i * 4 * step + 10, j * 4 * step + 6), code, fill=(118, 140, 170), font=f_code)
+        dr.text((i * 4 * step + 10, j * 4 * step + 6), code, fill=(92, 112, 142), font=f_code)
 # The state lines (thin), the country lines, the coast.
 for parts, rec in zip(shp(path("ne_10m_admin_1_states_provinces_lines") + ".shp"), dbf(path("ne_10m_admin_1_states_provinces_lines") + ".dbf")):
     if rec.get("ADM0_NAME") != "Germany":

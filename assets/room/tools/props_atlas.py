@@ -120,13 +120,14 @@ def plate(letter):
 
 
 def wood(im, dr):
-    """Brown cabinet veneer: long wavy grain lines along the cell's width on a warm brown, a few darker streaks."""
+    """Brown cabinet veneer (York's mid teak, light enough to read under the dim working light): long wavy grain
+    lines along the cell's width on a warm brown, a few darker streaks."""
     W, H = im.size; rnd = random.Random(42)
-    dr.rectangle((0, 0, W, H), fill=(92, 56, 34))
+    dr.rectangle((0, 0, W, H), fill=(138, 88, 54))
     for _ in range(260):
         y0, amp, ph, c = rnd.uniform(0, H), rnd.uniform(2, 9), rnd.uniform(0, 6.3), rnd.randint(-22, 18)
         pts = [(x, y0 + amp * np.sin(x / rnd.uniform(60, 160) + ph)) for x in range(0, W + 8, 8)]
-        dr.line(pts, fill=(92 + c, 56 + c // 2, 34 + c // 3), width=rnd.choice((1, 2, 2, 3)))
+        dr.line(pts, fill=(138 + c, 88 + c // 2, 54 + c // 3), width=rnd.choice((1, 2, 2, 3)))
 
 
 def paper(seed, tint=(232, 228, 214)):

@@ -153,7 +153,7 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
   room.traverse(o => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-    if (LIT_FACE.board.test(mesh.name) || LIT_FACE.trough.test(mesh.name)) { mesh.material = litFace(mesh, made); return; }
+    if (LIT_FACE.board.test(mesh.name) || LIT_FACE.trough.test(mesh.name)) { mesh.material = litFace(mesh, made); mesh.castShadow = false; return; }
     // (One node material a file's material and a light: a material shared by a lightmapped mesh and another is two.)
     const was = mesh.material, isBaked = baked.has(mesh) && lightmap !== null;
     const key = `${was.uuid} ${isBaked ? 'baked' : 'fill'}`, seen = [...made.keys()].some(k => k.startsWith(was.uuid));
