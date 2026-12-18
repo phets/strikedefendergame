@@ -31,7 +31,10 @@ interface BounceTints { left: THREE.Color; middle: THREE.Color; table: THREE.Col
 export async function loadBounce(): Promise<THREE.Texture | null> {
   if (!BOUNCE_FILE) return null;
   try {
-    const t = await new THREE.TextureLoader().loadAsync(BOUNCE_FILE);
+    // (Fetched, not an <img>: the one-file page answers fetches from inside itself, tools/lookGame.mjs; an <img> of a
+    // file: URL is refused there.)
+    const loader = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'from-image', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const t = new THREE.Texture(await loader.loadAsync(BOUNCE_FILE));
     // (Read as data, in glTF's UV order (the file's first row v = 0), no mipmaps: the regions sit side by side.)
     t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false;
     t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
