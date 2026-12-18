@@ -24,6 +24,12 @@
  *
  * A click during the first part skips it: the title frame at once (and the loading starts then).
  *
+ * **The operations room** (`?room=ops`, P7 of its build plan; the owner's choice of 2026-12-17, no case drop): the room
+ * starts black; the left screen's projector clicks on first (LAMPS.leftAt) and the same slides come on it in turn
+ * (FEZ GAMES, the title, the loading sheet, its ticks as above); once the sheet is pulled off, the table's projector
+ * clicks on (LAMPS.tableAfterS) and the map lies in its pool. `lamps` says how far each lamp is on; the case's beats
+ * are simply not shown there.
+ *
  * @module
  */
 import { HAND_TAIL_S, handPushAt, NO_HAND_ERROR, type HandError } from '../board/handPush';
@@ -63,6 +69,22 @@ export interface OpeningState {
   latches: number; lid: number; camera: number; isTitle: boolean; done: boolean;
   /** Whether the loading sheet is the wall's slide (the title pulled off for it). */
   isSheet: boolean;
+  /** The operations room's projector lamps, how far each is on (0 off to 1; lampAt): the left screen's and the
+   * table's. */
+  lamps: { left: number; table: number };
+}
+
+/** The operations room's lamps: the left screen's switched on, s of the opening's clock (before FEZ GAMES comes); the
+ * table's, s after the loaded sheet starts to come off (it is off by then). */
+export const LAMPS = { leftAt: 0.15, tableAfterS: 0.75 } as const;
+
+/** A projector's lamp `dt` s after its switch is thrown, 0 off to 1 on: nothing before; a first flash, a dip as the
+ * filament catches, then up to full in about a quarter of a second. */
+export function lampAt(dt: number): number {
+  if (dt < 0) return 0;
+  if (dt < 0.04) return 0.55;
+  if (dt < 0.08) return 0.25;
+  return dt >= 0.3 ? 1 : 0.6 + 0.4 * smooth((dt - 0.08) / 0.22);
 }
 
 /** What the timeline reads: the opening's clock (s), the loading's true share done (0 to 1), when it was done on that
@@ -142,7 +164,7 @@ export function openingAt(i: OpeningInput): OpeningState {
   } else { ticks.on = 0; ticks.ink = 0; ticks.lastS = Infinity; }
   const loadedAt = i.doneAt === null ? null : withSheet ? (Number.isFinite(ticks.lastS) ? Math.max(ticks.lastS, i.doneAt) + B.holdS : null) : Math.max(swapAt, i.doneAt) + BEATS.fullHoldS;
   const from = loadedAt;
-  let latches = 0, lid = 0, camera = 0, done = false, wall = 1;
+  let latches = 0, lid = 0, camera = 0, done = false, wall = 1, table = 0;
   if (from !== null && i.t >= from) {
     const a = i.t - from, off = share(a, 0, BEATS.slideOffS), downAt = BEATS.slideOffS + BEATS.wallS, lidFrom = downAt + BEATS.latchesS;
     if (withSheet) sheet = { push: 1 - smooth(off), turn: turnOf(off < 1 ? off : 0, 1), down: 0, lift: 0 };
@@ -152,12 +174,14 @@ export function openingAt(i: OpeningInput): OpeningState {
     lid = smooth(share(a, lidFrom, lidFrom + BEATS.lidS));
     camera = smooth(share(a, BEATS.cameraFromS, BEATS.cameraFromS + BEATS.cameraS));
     done = a >= CLOSING_S;
+    table = lampAt(a - LAMPS.tableAfterS);
   }
   const isOff = from !== null && i.t >= from, flat = isOff || (withSheet && i.t >= swapAt);
   return {
     logo, logoTurn: logoOut > 0 ? turnOf(logoOut, -1) : logoIn.turn, logoDown: logoIn.down, logoLift: logoIn.lift, year, yearTurn, yearDown: flat ? 0 : yearIn.down, yearLift: flat ? 0 : yearIn.lift,
     sheet: sheet.push, sheetTurn: sheet.turn, sheetDown: sheet.down, sheetLift: sheet.lift, wall,
     caseUp: drop.up, caseRock: drop.rock, ticks, fill: orderOfInk(ticks.ink), latches, lid, camera, isTitle: isTitle && from === null, done, isSheet: withSheet && isTitle && i.t >= swapAt + B.offS,
+    lamps: { left: lampAt(t - LAMPS.leftAt), table },
   };
 }
 

@@ -67,8 +67,8 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     const wall = wallOf(), sheet = sheetOf();
     p.opening.step();
     wall?.tick(); sheet?.tick();
-    // (The operations room's light from its projectors' state: each screen's, the table's lamp on.)
-    if (room.ops && wall) room.ops.lights.set(wall.light, sheet?.light ?? DARK_SCREEN, 1);
+    // (The operations room's light from its projectors' state: each screen's, the table's lamp as the opening has it.)
+    if (room.ops && wall) { const on = p.opening.lamps.table; room.tableLamp(on); room.ops.lights.set(wall.light, sheet?.light ?? DARK_SCREEN, on); }
     p.rig.place();
     // (The screen on the wall behind the table: the camera tilted up toward it as far as it has risen.)
     const rise = wall?.lift ?? 0;

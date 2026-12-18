@@ -118,6 +118,16 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-12-18)
 
+- **The ops room's opening** (`art/ops-room-p7`, `?room=ops` only, P7 of the build plan). There is no case drop. The room
+  starts black and the left screen's projector clicks on at 0.15 s on the opening's clock. FEZ GAMES, the title and the
+  loading sheet follow on that screen, which stays down throughout. Once the loaded sheet is pulled off, the table's
+  projector clicks on and the map lies in its pool. The middle screen stays rolled up with its projector off. The lamps
+  are pure numbers: `openingTimeline.ts` `LAMPS`, `lampAt` (a flash, a dip, full in 0.3 s), and `OpeningState.lamps`.
+  They change intensities and uniforms only (`whiteboard.ts power`, `room.ts tableLamp`, the motes' `lamp`), so no
+  pipeline is built again. Each projector's bounce follows its state. Each switch is heard as `strike:lamp` with the
+  recorded `unlock-switch` click, but only once a press has started the sound. Shots:
+  `node tools/opsOpeningShots.mjs <out>`, which takes one cold frame every 0.5 s into a contact sheet;
+  `SHOTS=0` gives the timing only. The shots are in `docs/shots/ops-room-p7/`.
 - **The ops room's screens and light** (`art/ops-room-p1p2`, `?room=ops` only, P1 and P2 of the build plan, the
   owner's rule of 2026-12-17: only three overhead projectors light the room, the rest is their bounce). The wall-screen
   slides now stand on the room's two pull-down screens in world space (`whiteboard.ts` `BoardMount.world`,
