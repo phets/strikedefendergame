@@ -115,3 +115,27 @@ lightmap over the meshes' UV2.
 node tools/roomBakeExport.mjs assets/room/bake/ops-room-scene.json          (under the heavy queue)
 blender -b --factory-startup -P tools/bake/roomBake.py -- <absolute path of the repo> [samples] [size]
 ```
+
+# The York round (the owner, 2026-12-18)
+
+The room remade after the York operations room photo (the lead's notes, planning-room/york/): the map table turned a
+quarter (src/ui/table/mapTurn.ts), the see-through plotting map on the north wall, the one big pull-down screen on the
+east wall, cabinets with clipboards beside it, fluorescent troughs hung from the ceiling.
+
+- **`york-map.png`** (4096 x 2560, `tools/paint_york_map.py`): 1985 Germany as York's backlit perspex map, from
+  Natural Earth 1:10m (public domain; `sources.json`): dark blue, a white grid with sector codes, pale coast and
+  country lines, the inner-German border bold (the state lines between a former GDR state and an FRG one), West
+  Berlin west of the Wall (drawn by eye at this scale), grease-pencil tracks, amber lights at the game's places: four
+  round Point Alpha / Geisa, one each at the Harz and Lübeck areas (`york-map-lights.json`).
+- **New props** in `ops-props.glb` (`tools/gen_ops_props.py`; the atlas now 2048, its old cells unchanged, new cells
+  wood, form_pink, form_white, diffuser): `cabinet`, `clipboards`, `fluorescent_trough` and its
+  `fluorescent_trough_diffuser` (material `lamp`), `york_board` (frame, mullion, transom, ledge rail) and
+  `york_board_map` (material `yorkmap`, UV 0..1). The roller screen is now 2.2 x 1.9 m.
+- **The bake**: four channels, RGBA (`tools/bake/roomBake.py`): R the map's glow, G the screen, B the table, A the
+  troughs; the map's perspex and the troughs' covers are drawn unlit (roomLights.ts GLOW).
+
+```
+python assets/room/tools/paint_york_map.py <folder of the Natural Earth 10m files> <absolute path of assets/room>
+python assets/room/tools/props_atlas.py <absolute path of assets/room>
+blender -b --factory-startup -P assets/room/tools/gen_ops_props.py -- <absolute path of assets/room>
+```

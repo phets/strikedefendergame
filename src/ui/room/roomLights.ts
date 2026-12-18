@@ -1,6 +1,8 @@
 /**
  * The operations room's light (in the strike video game; the ops-room main screen, `?room=ops`, P2; the owner,
- * 2026-12-17: the room lit only by three overhead projectors, out of the frame, the rest by their bounce).
+ * 2026-12-17: the room lit by its projectors; the owner's York round, 2026-12-18: the three-projector rule dropped, a
+ * dim working light from the ceiling's fluorescent troughs and the see-through map's glow added, darker than the York
+ * photo so the screen, the table and the glowing map stand out).
  *
  * - **The table's projector** is the chapter screen's lamp (src/ui/table/projector.ts: a spot light whose colorNode
  *   throws the light's cut-corner frame and the mission slide), its frame laid on the map alone, a sharp-edged
@@ -10,11 +12,13 @@
  * - **The screens' projectors**: their picture is drawn in each screen's face (src/ui/board/whiteboard.ts `world`);
  *   a spot light each (no shadow) with the light's frame as its map, the frame and a soft halo round it, spills onto
  *   the fabric's border and the wall round each screen, as strong as its screen is pulled down.
- * - **The bounce**, baked (roomLightmap.ts, P6): every mesh the lightmap covers (the shell, the props, the map table,
- *   the screens' fabric) lit by the three bright areas' baked bounce, each tinted by its projector's state and slide
- *   (roomBounce.ts). What it does not cover (a grey box) keeps the stand-in: a soft point light (no shadow) in front of
- *   each screen and over the map, each as strong and as coloured as what its bright area throws back. The room's old
- *   hemisphere fill is gone.
+ * - **The baked light** (roomLightmap.ts, P6): every mesh the lightmap covers (the shell, the props, the map table,
+ *   the screen's fabric) lit by the bright areas' baked light and bounce: the screen's and the table's tinted by their
+ *   projector's state and slide (roomBounce.ts), the map's glow and the troughs' always on (GLOW). What it does not cover
+ *   (a grey box) keeps the stand-in: a soft point light (no shadow) in front of the screen and over the map, each as
+ *   strong and as coloured as what its bright area throws back. The room's old hemisphere fill is gone.
+ * - **The lit faces**: the see-through map's perspex (its map lit from behind) and the troughs' opal covers are drawn
+ *   unlit, as bright as GLOW gives them.
  *
  * The screens' lights and the fill are not in the scene (the scene's own lights are what every other material, the
  * relief's and the world's, is lit by: the lamp alone); their matrices are set here, once (they never move).
@@ -44,10 +48,16 @@ const BOUNCE_AT = { screenOut: 0.9, mapUp: 0.7 } as const;
  * by eye against the mock-up R5: the screens', and the table's (its map's green kept from tinting the walls). */
 const BAKED = { gain: tuned('bounceGain', 12), table: tuned('bounceTable', 0.75) } as const;
 
-/** The perspex plotting board's mesh (opsRoom.ts propSpots): glossy, so in the fill (no bake) the screens' bounce
- * lights, points in front of the screens, would show in it as hot spots (the left one's, with the screens near the
- * corner: 2026-12-18); it takes the table's fill alone. */
-const GLOSSY = 'ops room plotting board';
+/** The always-on light (the York round): the see-through map's glow (its baked light's radiance, linear: the map's
+ * dark blue lit from behind) and how bright its perspex is drawn; the troughs' (their covers' radiance, a warm white)
+ * and how bright their covers are drawn. Set by eye: a dim working light, every object readable. */
+const GLOW = {
+  board: { rgb: [0.3, 0.45, 0.8], light: tuned('boardGlow', 2.5), face: tuned('boardFace', 1.6) },
+  ceiling: { rgb: [1, 0.94, 0.82], light: tuned('troughLight', 3), face: tuned('troughFace', 3) },
+} as const;
+
+/** The lit faces (opsRoom.ts propSpots' kept meshes): the see-through map's perspex and the troughs' covers. */
+const LIT_FACE = { board: /^ops room york board map$/, trough: /^ops room trough diffuser \d+$/ } as const;
 
 /** The name of the map table's holder (roomModules.ts roomOf): its materials keep the table's lamp. */
 const MAP_TABLE = 'ops room map table';
@@ -85,6 +95,17 @@ function asNodeMaterial(m: THREE.Material): THREE.Material {
   return n as unknown as THREE.Material;
 }
 
+/** The unlit material of the lit face `mesh` (the see-through map's perspex: its own map; a trough's cover: white),
+ * as bright as GLOW gives it; one a kind, kept in `made`. */
+function litFace(mesh: THREE.Mesh, made: Map<string, THREE.Material>): THREE.Material {
+  const isBoard = LIT_FACE.board.test(mesh.name), key = isBoard ? 'lit board' : 'lit trough', had = made.get(key);
+  if (had) return had;
+  const was = mesh.material as THREE.MeshStandardMaterial, m = new THREE.MeshBasicNodeMaterial();
+  if (isBoard) { m.map = was.map ?? was.emissiveMap; m.color.setScalar(GLOW.board.face); } else m.color.setRGB(...GLOW.ceiling.rgb).multiplyScalar(GLOW.ceiling.face);
+  m.name = key; made.set(key, m);
+  return m;
+}
+
 /** The room's lights over the ops room `room` (its own materials given them), with the screens at `screens`, the
  * table's lamp `lamp` (in the scene) and the baked bounce `bounceMap` (roomLightmap.ts; null: the fill alone). */
 export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<ScreenName, ScreenPlace>>, lamp: THREE.SpotLight, map: THREE.Vector3, bounceMap: THREE.Texture | null): RoomLights {
@@ -115,7 +136,7 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
   const fill = { left: bounce('left', off(screens.left)), middle: bounce('middle', off(screens.middle)), table: bounce('table', map.clone().add(new THREE.Vector3(0, BOUNCE_AT.mapUp, 0))) };
   const own = [...Object.values(spots), fill.left, fill.middle, fill.table] as THREE.Light[];
   // The room's materials lit by the screens' spill and the bounce; the map table's by the lamp and the bounce.
-  const roomLit = lights(own), glossyLit = lights([...Object.values(spots), fill.table]), tableLit = lights([lamp, fill.left, fill.middle, fill.table]), table = room.getObjectByName(MAP_TABLE);
+  const roomLit = lights(own), tableLit = lights([lamp, fill.left, fill.middle, fill.table]), table = room.getObjectByName(MAP_TABLE);
   // (The lightmapped meshes: the spill, or the lamp, and the baked bounce; no fill.)
   const baked = bounceMap ? layLightmap(room) : new Set<THREE.Mesh>(), lightmap = bounceMap ? bounceNode(bounceMap) : null;
   const spillLit = lights(Object.values(spots)), lampLit = lights([lamp]);
@@ -127,17 +148,17 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
   room.traverse(o => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+    if (LIT_FACE.board.test(mesh.name) || LIT_FACE.trough.test(mesh.name)) { mesh.material = litFace(mesh, made); return; }
     // (One node material a file's material and a light: a material shared by a lightmapped mesh and another is two.)
-    // (The glossy board's in the fill a third: its own lights.)
-    const was = mesh.material, isBaked = baked.has(mesh) && lightmap !== null, isGlossy = !isBaked && mesh.name === GLOSSY;
-    const key = `${was.uuid} ${isBaked ? 'baked' : isGlossy ? 'glossy' : 'fill'}`, seen = [...made.keys()].some(k => k.startsWith(was.uuid));
+    const was = mesh.material, isBaked = baked.has(mesh) && lightmap !== null;
+    const key = `${was.uuid} ${isBaked ? 'baked' : 'fill'}`, seen = [...made.keys()].some(k => k.startsWith(was.uuid));
     const m = made.get(key) ?? (seen ? asNodeMaterial(was).clone() : asNodeMaterial(was));
     made.set(key, m); mesh.material = m;
     // (A screen's face (the board's) is unlit: its own picture.)
     if (!(m as THREE.MeshStandardNodeMaterial).lights) return;
     const nm = m as THREE.MeshStandardNodeMaterial, onTable = tableMats.has(was);
     if (isBaked) { nm.lightsNode = onTable ? lampLit : spillLit; nm.emissiveNode = lightmap!.emissive; }
-    else nm.lightsNode = onTable ? tableLit : isGlossy ? glossyLit : roomLit;
+    else nm.lightsNode = onTable ? tableLit : roomLit;
     // (Marked as the room's: its colours keep their hue through the tone map, tableChain.ts.)
     markRoom(m as THREE.MeshStandardNodeMaterial);
   });
@@ -148,7 +169,10 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
       if (spots.middle) spots.middle.intensity = SPILL.power * middle.on;
       const b = bounceOf(left, middle, { on: tableOn });
       fill.left.color.setRGB(...b.left); fill.middle.color.setRGB(...b.middle); fill.table.color.setRGB(...b.table);
-      if (lightmap) for (const k of ['left', 'middle', 'table'] as const) lightmap.tints[k].setRGB(...b[k]).multiplyScalar(BAKED.gain * (k === 'table' ? BAKED.table : 1));
+      if (!lightmap) return;
+      for (const k of ['middle', 'table'] as const) lightmap.tints[k].setRGB(...b[k]).multiplyScalar(BAKED.gain * (k === 'table' ? BAKED.table : 1));
+      lightmap.tints.board.setRGB(...GLOW.board.rgb).multiplyScalar(GLOW.board.light);
+      lightmap.tints.ceiling.setRGB(...GLOW.ceiling.rgb).multiplyScalar(GLOW.ceiling.light);
     },
     dispose() { frame.dispose(); for (const l of own) l.dispose(); },
   };

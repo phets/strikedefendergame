@@ -9,7 +9,7 @@ Writes ops-props.glb and ops-props.blend there.
 - **Frame of every prop** (glTF +Y up): x across, +Z its front (toward the room), its origin as each one's line says.
 - **Props** (the look from R5-york-room and the York photos, york-ref-1/2):
   - `roller_screen`: the pull-down screen's case (a grey steel tube with end caps and wall brackets), its origin on the
-    roller's axis; `roller_screen_fabric`, the fabric hanging 1.6 m from the roller (its top edge at its origin, UV 0..1
+    roller's axis; `roller_screen_fabric`, the fabric hanging 1.9 m from the roller, 2.2 m wide (its top edge at its origin, UV 0..1
     over it, material `screen`: the code projects onto it and rolls it up by its y scale); `roller_screen_bar`, the
     bottom slat with its pull cord and ring (its top at its origin: the code keeps it at the fabric's foot);
   - `whiteboard`: an aluminium-framed board with its pen tray (origin: its foot's middle on the wall's face);
@@ -191,7 +191,7 @@ class Part:
 PROPS = []
 
 # ---------------------------------------------------------------- the pull-down roller screen (Blender: -Y is its front)
-SCR = {"w": 2.3, "h": 1.6, "r": 0.045}
+SCR = {"w": 2.2, "h": 1.9, "r": 0.045}                         # the York round's big screen on the east wall (opsRoom.ts SCREEN)
 p = Part()
 p.cyl((-SCR["w"] / 2 - 0.07, 0, 0), (SCR["w"] / 2 + 0.07, 0, 0), SCR["r"], "metal", n=14)
 for sx in (-1, 1):
@@ -378,7 +378,7 @@ for row in range(2):
                 ("form_pink", "form_white")[(row + k) % 2], toward=(0, -1, 0))
         p.box((cx, -0.024, cz + bh / 2 - 0.03), (0.11, 0.014, 0.04), "metal")                           # the clip
 PROPS.append(p.done("clipboards", bevel=False))
-TR = {"l": 1.5, "w": 0.3, "d": 0.12, "drop": 0.45}
+TR = {"l": 1.5, "w": 0.3, "d": 0.12, "drop": 1.3}              # hung 1.3 m under the models' 5.6 m ceiling: over the gallery's view of the screen
 p = Part()                                                                                              # the trough's body and rods
 z0 = -TR["drop"]
 p.box((0, 0, z0 - 0.01), (TR["l"], TR["w"], 0.02), "steel")                                           # its top
