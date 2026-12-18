@@ -55,7 +55,7 @@ export interface MapPlace { x: number; z: number; hx: number; hz: number; y: num
 
 /** A grey box: its name, size (w along its x, h, d), its foot's middle, its turn about the vertical, its tone; or a
  * cable, a tube through `path` (world). */
-export type GreyBox =
+type GreyBox =
   | { name: string; w: number; h: number; d: number; at: THREE.Vector3; yaw: number; tone: number }
   | { name: string; path: THREE.Vector3[]; r: number; tone: number };
 
