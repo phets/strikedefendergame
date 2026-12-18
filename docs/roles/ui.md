@@ -37,6 +37,17 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-18): the ops room's map table turned a quarter clockwise
+
+The owner (2026-12-18): in the ops room (`?room=ops` only) the map table turns 90° clockwise seen from above, and its map
+turns with it, so the map's long side runs north-south in the room and the map's own north points to the room's east
+(`src/ui/table/mapTurn.ts` `OPS_MAP_TURN`). The relief, the map table and its light's pool turn about the map's middle
+(room.ts). The mission slide is still painted unturned, and the table's light reads it in the turned frame (projector.ts
+`Frame.turn`, `frameUv`), so the ink, the borders, the stars, the hover and the pick (`areaAt`) all follow the map. The
+dive needs no change: its camera lands through the relief's own frame (tableWorld.ts `tableCamera`) on the battle's
+north-up camera, its heading turning about 55° one way. Pinned in tests/render/tableTurn.test.ts; shots come from
+`tools/opsTableTurnShots.mjs`. The case room and the battle are unchanged.
+
 ## Current state (2026-12-17): the olive screen, the only loading screen
 
 The owner (2026-12-17): the old green LED loading screen (look/game.html `#loading`: brushed metal, 24 lit cells, a
