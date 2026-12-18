@@ -31,7 +31,6 @@ import { ASPECT, capOf, FIGURE, hitAt, mmV, scaleBox, SLIDE_CHANGE, slideChangeA
 import { glassDust, HOVER_PEN, isFaceReady, newBoardSlide, paintBoardSlide, SHEET, SLIDE_SIZE, warmSteps } from './boardArt';
 import { handPushAt, handS, newHandError, type HandError } from './handPush';
 import { boardOfSlide, boardPose, KEYSTONE, PICTURE, slideOfBoard, type BoardPose, type NdcBox } from './boardPose';
-import { penShadeOf } from './penShadow';
 import { createBeamMotes } from './beamMotes';
 
 /** The board, m: its face's width and height (4 by 3, the slide's), and how far under it its shadow lies. */
@@ -117,10 +116,6 @@ export interface Whiteboard {
    * 0 none, else 1 + order x 254), SLIDE_SIZE; null: none. How far the outline is traced and the fill shown (0 to 1). */
   year(codes: Uint8Array | null): void;
   fill(fill: number, trace: number): void;
-  /** The felt-tip pen's shadow on the projector's glass (the opening's loading sheet, src/ui/table/loadingSheet.ts;
-   * the board with `withYear` only): there (`on` 0 or 1), its nib at (x, y) mm on the sheet, lifted `hover` (0 on the
-   * glass, 1 just off it). */
-  pen(on: number, x: number, y: number, hover: number): void;
   hide(kind?: string): void;
   hover(id: string | null): void;
   readonly hovered: string | null;
@@ -216,8 +211,6 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   const yearTex = new THREE.DataTexture(yearData, yearSize.w, yearSize.h, THREE.RGBAFormat);
   yearTex.magFilter = THREE.LinearFilter; yearTex.minFilter = THREE.LinearFilter; yearTex.generateMipmaps = false; yearTex.needsUpdate = true;
   const yearOnU = uniform(0), fillU = uniform(0), traceU = uniform(0);
-  // The pen's shadow (the opening's loading sheet): its nib (x, y mm on the sheet), there (z) and lifted (w).
-  const penU = uniform(new THREE.Vector4(0, 0, 0, 1));
   /** The projector's light at a board point (x, y m from the board's middle, where it stands still: the board's slide
    * added; x the keystone undone): its pool's cut corners and soft edge, one even colour with a gentle falloff (the
    * owner, 2026-12-13, one even light, no dots); the room's dim light round it. (The glass's dust is a pane of its own
@@ -281,9 +274,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     const yr = texture(yearTex, tu), code = textureLoad(yearTex, ivec2(clamp(tu.mul(vec2(yearSize.w, yearSize.h)), vec2(0, 0), vec2(yearSize.w - 1, yearSize.h - 1)))).a.mul(255).add(0.5).floor();
     const order = code.sub(1).div(254), isCoded = step(0.5, code).mul(yearOnU).mul(onSheet);
     const year = mix(float(1), yr.r, isCoded.mul(step(order, traceU))).mul(mix(float(1), yr.g, isCoded.mul(step(order, fillU))));
-    // (The pen's shadow on the glass, fixed to the projector's light, not the sheet: the opening's board only.)
-    const pen = mount.withYear ? penShadeOf(suv.sub(0.5).div(SHEET.content).add(0.5), penU) : vec3(1, 1, 1);
-    const through = mix(vec3(1, 1, 1), ink, onSheet).mul(film).mul(year).mul(mix(vec3(1, 1, 1), vec3(...HOVER_PEN.rgb), share)).mul(pen);
+    // (No pen's shadow on the loading sheet: the owner, 2026-12-18; its ticks come on by themselves.)
+    const through = mix(vec3(1, 1, 1), ink, onSheet).mul(film).mul(year).mul(mix(vec3(1, 1, 1), vec3(...HOVER_PEN.rgb), share));
     const white = vec3(0.9, 0.905, 0.91);
     faceMat.colorNode = lit(white.mul(through), 0.06, 30, px, py);
     // (A world board's face only as far as its screen is pulled down, from its top.)
@@ -562,7 +554,6 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       if (codes && mount.withYear && codes.length === yearData.length) { yearData.set(codes); yearTex.needsUpdate = true; }
     },
     fill(fill, trace) { fillU.value = fill; traceU.value = trace; },
-    pen(on, x, y, hover) { penU.value.set(x, y, on, hover); },
     tick() {
       const now = performance.now(), dt = Math.min(0.1, (now - st.last) / 1000) * st.pace + st.stepS;
       st.stepS = 0;

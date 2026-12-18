@@ -10,8 +10,10 @@
  * - **The screens' projectors**: their picture is drawn in each screen's face (src/ui/board/whiteboard.ts `world`);
  *   a spot light each (no shadow) with the light's frame as its map, the frame and a soft halo round it, spills onto
  *   the fabric's border and the wall round each screen, as strong as its screen is pulled down.
- * - **The bounce** (roomBounce.ts, the stand-in before the bake): a soft point light (no shadow) in front of each
- *   screen and over the map, each as strong and as coloured as what its bright area throws back. The room's old
+ * - **The bounce**, baked (roomLightmap.ts, P6): every mesh the lightmap covers (the shell, the props, the map table,
+ *   the screens' fabric) lit by the three bright areas' baked bounce, each tinted by its projector's state and slide
+ *   (roomBounce.ts). What it does not cover (a grey box) keeps the stand-in: a soft point light (no shadow) in front of
+ *   each screen and over the map, each as strong and as coloured as what its bright area throws back. The room's old
  *   hemisphere fill is gone.
  *
  * The screens' lights and the fill are not in the scene (the scene's own lights are what every other material, the
@@ -21,9 +23,11 @@
  */
 import * as THREE from 'three/webgpu';
 import { lights } from 'three/tsl';
+import { tuned } from '../../render/core/flags';
 import { bounceOf, type ProjectorLight } from './roomBounce';
 import { markRoom } from '../table/relief';
 import { projectorOf, type ScreenName, type ScreenPlace } from './roomScreens';
+import { bounceNode, layLightmap } from './roomLightmap';
 
 /** A screen projector's spill: its light at a screen fully down (decay 0, as the table's lamp: the light's own
  * strength, not its distance's), the halo's size over the frame's and its strength, the frame's share of the spot's
@@ -35,6 +39,10 @@ const FRAME_PX = 256;
 
 /** Where each bounce light stands: out in front of its screen's middle, and over the map's middle, m. */
 const BOUNCE_AT = { screenOut: 0.9, mapUp: 0.7 } as const;
+
+/** The baked bounce's tints from roomBounce.ts's (a point light's strength, candela) to a bright area's radiance, set
+ * by eye against the mock-up R5: the screens', and the table's (its map's green kept from tinting the walls). */
+const BAKED = { gain: tuned('bounceGain', 12), table: tuned('bounceTable', 0.75) } as const;
 
 /** The name of the map table's holder (roomModules.ts roomOf): its materials keep the table's lamp. */
 const MAP_TABLE = 'ops room map table';
@@ -72,9 +80,9 @@ function asNodeMaterial(m: THREE.Material): THREE.Material {
   return n as unknown as THREE.Material;
 }
 
-/** The room's lights over the ops room `room` (its own materials given them), with the screens at `screens` and the
- * table's lamp `lamp` (in the scene). */
-export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<ScreenName, ScreenPlace>>, lamp: THREE.SpotLight, map: THREE.Vector3): RoomLights {
+/** The room's lights over the ops room `room` (its own materials given them), with the screens at `screens`, the
+ * table's lamp `lamp` (in the scene) and the baked bounce `bounceMap` (roomLightmap.ts; null: the fill alone). */
+export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<ScreenName, ScreenPlace>>, lamp: THREE.SpotLight, map: THREE.Vector3, bounceMap: THREE.Texture | null): RoomLights {
   const frame = new THREE.CanvasTexture(paintFrame());
   frame.colorSpace = THREE.SRGBColorSpace;
   const spots: Partial<Record<ScreenName, THREE.SpotLight>> = {};
@@ -103,19 +111,26 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
   const own = [...Object.values(spots), fill.left, fill.middle, fill.table] as THREE.Light[];
   // The room's materials lit by the screens' spill and the bounce; the map table's by the lamp and the bounce.
   const roomLit = lights(own), tableLit = lights([lamp, fill.left, fill.middle, fill.table]), table = room.getObjectByName(MAP_TABLE);
+  // (The lightmapped meshes: the spill, or the lamp, and the baked bounce; no fill.)
+  const baked = bounceMap ? layLightmap(room) : new Set<THREE.Mesh>(), lightmap = bounceMap ? bounceNode(bounceMap) : null;
+  const spillLit = lights(Object.values(spots)), lampLit = lights([lamp]);
   const tableMats = new Set<THREE.Material>();
   table?.traverse(o => { const m = (o as THREE.Mesh).material; if (m) for (const x of Array.isArray(m) ? m : [m]) tableMats.add(x); });
   // (The file's materials made node materials here, as the renderer would make them (three's NodeLibrary fromMaterial),
   // so their lights can be given; one each, shared by its meshes.)
-  const made = new Map<THREE.Material, THREE.Material>();
+  const made = new Map<string, THREE.Material>();
   room.traverse(o => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-    const was = mesh.material, m = made.get(was) ?? asNodeMaterial(was);
-    made.set(was, m); mesh.material = m;
+    // (One node material a file's material and a light: a material shared by a lightmapped mesh and another is two.)
+    const was = mesh.material, isBaked = baked.has(mesh) && lightmap !== null, key = `${was.uuid} ${isBaked ? 'baked' : 'fill'}`;
+    const m = made.get(key) ?? (isBaked && made.has(`${was.uuid} fill`) ? asNodeMaterial(was).clone() : asNodeMaterial(was));
+    made.set(key, m); mesh.material = m;
     // (A screen's face (the board's) is unlit: its own picture.)
     if (!(m as THREE.MeshStandardNodeMaterial).lights) return;
-    (m as THREE.MeshStandardNodeMaterial).lightsNode = tableMats.has(was) ? tableLit : roomLit;
+    const nm = m as THREE.MeshStandardNodeMaterial, onTable = tableMats.has(was);
+    if (isBaked) { nm.lightsNode = onTable ? lampLit : spillLit; nm.emissiveNode = lightmap!.emissive; }
+    else nm.lightsNode = onTable ? tableLit : roomLit;
     // (Marked as the room's: its colours keep their hue through the tone map, tableChain.ts.)
     markRoom(m as THREE.MeshStandardNodeMaterial);
   });
@@ -126,6 +141,7 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
       if (spots.middle) spots.middle.intensity = SPILL.power * middle.on;
       const b = bounceOf(left, middle, { on: tableOn });
       fill.left.color.setRGB(...b.left); fill.middle.color.setRGB(...b.middle); fill.table.color.setRGB(...b.table);
+      if (lightmap) for (const k of ['left', 'middle', 'table'] as const) lightmap.tints[k].setRGB(...b[k]).multiplyScalar(BAKED.gain * (k === 'table' ? BAKED.table : 1));
     },
     dispose() { frame.dispose(); for (const l of own) l.dispose(); },
   };

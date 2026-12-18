@@ -13,8 +13,8 @@
  *    fall, a thud, a small rock, settled); the title's slide pushed in, whole.
  * 2. **The title frame, static** (from TITLE_AT): the battle's world and the warm-ups are built now. Held TRACE_S at
  *    least; a load done by then goes straight on to 3. Else the title is pulled off and the loading sheet pushed on by
- *    the same hand (loadingSheet.ts): its cells ticked one by one as the load passes their bands, the pen's shadow
- *    waiting over the next; the last tick only once everything is loaded.
+ *    the same hand (loadingSheet.ts): its cells ticked one by one as the load passes their bands (no pen's shadow
+ *    drawn: the owner, 2026-12-18); the last tick only once everything is loaded.
  * 3. **Moving, nothing loading:** once full and ready, the slide off (~0.5 s), the camera down from the wall to the case
  *    (~0.8 s), the three latches open (~0.6 s), the lid swings open flat (~1.0 s), the camera easing into the chooser.
  *

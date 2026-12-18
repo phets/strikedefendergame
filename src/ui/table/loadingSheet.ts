@@ -2,8 +2,8 @@
  * The loading sheet on the wall's screen (in the strike video game; the owner's pick of 2026-12-15, "H, ticked down
  * sheet": the art director's art-direction/loading-slide/h, its table from src/tbl.py): after the title, while the
  * battle loads, a typed routing sheet, BRIEFING PACKAGE, COPY 1 OF 3, a ruled table of six staff cells; each cell
- * ticked in the one black felt tip as the load passes its band's end, the felt-tip pen's shadow on the projector's glass
- * waiting over the next open cell, moving down to it after each tick, gone after the last. No words to read about the
+ * ticked in the one black felt tip as the load passes its band's end, at the pace of an unseen pen waiting over the next
+ * open cell and moving down to it after each tick (its shadow on the glass taken out: the owner, 2026-12-18). No words to read about the
  * load, no bar. Pure numbers: the sheet's layout (millimetres of the A4 sheet), each tick's stroke, and where the pen and
  * the ink are at a time of the opening's clock (openingTimeline.ts lays the sheet on; tableOpening.ts shows it).
  *
@@ -131,19 +131,10 @@ export function restOf(k: number, out: [number, number]): [number, number] {
   return out;
 }
 
-/** The pen's shadow on the glass (the mock-up's b.py pen_shadow, its screen px at 3.45 a millimetre of the sheet): its
- * barrel's way from the nib (rad below the sheet's across: a right hand), its length, mm; the half width along it (mm
- * from the nib, half width mm); its blur (sigma, mm: a + b t + c t², t mm from the nib; the nib in focus on the glass,
- * the barrel higher off it and softer), more by `hoverBlur` with the nib lifted; its density (0.88 at the nib, 0.5 less
- * at its end); its colour (the light it lets through); how far off the light it comes in from and goes, mm; and how much
- * deeper it is laid than the mock-up's figures (`gain`, its optical density multiplied: the board's light goes through
- * the picture's exposure and tone map, whose shoulder near white flattened the shadow to a third of the mock-up's, as
- * whiteboard.ts DUST_GAIN), its darkest held back by `knee` (penShadow.ts). */
-export const PEN_SHADOW = {
-  angle: (42 * Math.PI) / 180, lengthMm: 206,
-  profile: [[0, 0.46], [4.1, 0.93], [5.2, 2.32], [20.3, 6.96], [23.2, 7.83], [150.7, 7.83], [153.6, 8.99], [202.9, 8.99], [206.4, 6.96]] as readonly (readonly [number, number])[],
-  blur: [0.145, 0.045, 0.000207], hoverBlur: 0.35, density: [0.88, 0.5], through: [18 / 255, 16 / 255, 14 / 255], awayMm: 380, gain: 5, knee: 1.48,
-} as const;
+/** The unseen pen's way in and out (its shadow is no longer drawn: the owner, 2026-12-18; its motion still paces the
+ * ticks): its barrel's way from the nib (rad below the sheet's across: a right hand), and how far off the light it
+ * comes in from and goes, mm. */
+const PEN_WAY = { angle: (42 * Math.PI) / 180, awayMm: 380 } as const;
 
 /** The sheet's beats, s: its push on after the title came off (the bare light between); the pen in from off the light;
  * a tick drawn and the pen's move down to the next cell, and both when the hand is catching up (the next band passed
@@ -166,7 +157,7 @@ const P0: [number, number] = [0, 0], P1: [number, number] = [0, 0];
  * tick starts once its band is passed and the pen is over it, and is drawn along its stroke; the pen then moves down
  * to the next cell (quicker, and the tick too, when that one's band is passed already); after the last, it goes. */
 export function sheetMotionAt(out: SheetMotion, t: number, landedAt: number, crossedAt: ArrayLike<number>): SheetMotion {
-  const B = SHEET_BEATS, ux = Math.cos(PEN_SHADOW.angle), uy = Math.sin(PEN_SHADOW.angle), away = PEN_SHADOW.awayMm;
+  const B = SHEET_BEATS, ux = Math.cos(PEN_WAY.angle), uy = Math.sin(PEN_WAY.angle), away = PEN_WAY.awayMm;
   out.on = t >= landedAt ? 1 : 0; out.hover = 1; out.lastS = Infinity;
   // (The pen comes in along its barrel to wait over the first cell.)
   let arrive = landedAt + B.penInS, prevEnd = -Infinity;

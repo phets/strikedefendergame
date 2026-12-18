@@ -59,9 +59,8 @@ cold page it sat under the olive. Its CSS, fonts, markup and script are deleted.
 
 The title slide no longer types its line out with the load: it shows whole. After its first beat (`TRACE_S`, 1.6 s) the
 hand pulls it off and pushes on the loading sheet (`src/ui/table/loadingSheet.ts`, pure): BRIEFING PACKAGE, COPY 1 OF
-3, six staff cells, each ticked in felt once the load's share passes its band (`BAND_ENDS` 0.14 … 1), the pen's
-shadow on the glass (`src/ui/board/penShadow.ts`, TSL in the opening's board only) waiting over the next open cell and
-gone after the last. A load done within the title's first beat skips the sheet (`hasSheet`).
+3, six staff cells, each ticked in felt once the load's share passes its band (`BAND_ENDS` 0.14 … 1), at the pace
+of an unseen hand moving down the cells (no pen's shadow on the glass since the owner's word of 2026-12-18). A load done within the title's first beat skips the sheet (`hasSheet`).
 
 - **Where things are:** the layout and the ticks' strokes (mm on the A4, from the mock-up's tbl.py), the pen's and
   ink's motion on the opening's clock (`sheetMotionAt`, written into one record a frame) in `loadingSheet.ts`; the

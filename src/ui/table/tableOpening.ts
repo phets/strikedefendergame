@@ -132,13 +132,12 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     drive.down = isLogo ? s.logoDown : isTitle ? s.yearDown : s.sheetDown; drive.lift = isLogo ? s.logoLift : isTitle ? s.yearLift : s.sheetLift;
     wall.drive(drive);
     wall.fill(wallKind === 'sheet' ? s.fill : 0, 1);
-    wall.pen(s.ticks.on, s.ticks.x, s.ticks.y, s.ticks.hover);
   };
   /** The opening's slides taken off the wall's screen, its motion its own again. */
   const wallDone = () => {
     if (wallKind === null) return;
     wallKind = null;
-    p.wall?.hide(); p.wall?.drive(null); p.wall?.year(null); p.wall?.pen(0, 0, 0, 1);
+    p.wall?.hide(); p.wall?.drive(null); p.wall?.year(null);
   };
   /** A map's switch now (from the wall's menu): the mission slide off the map, the new map loaded into the open case
    * (the camera up at the wall), then the camera down and the new map's mission slide on (openingTimeline.ts switchAt). */
