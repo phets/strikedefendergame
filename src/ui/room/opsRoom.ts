@@ -114,17 +114,17 @@ export function propSpots(m: MapPlace): PropSpot[] {
       { prop: 'roller_screen_bar', at: axis.clone().setY(axis.y - SCREEN.h), yaw, keep: `ops room ${name} screen slat` });
   }
   // The west wall: the whiteboard and its DISPLAY E plate behind the left screen, the shelving north of it; DISPLAY T
-  // on the north wall under the plotting board, the second screen's. (The still props in their old order: each one's
-  // cell of the lightmap's grid, roomProps.ts, is its place in this list.)
+  // on the north wall under the plotting board, the second screen's. (The still props' order: each one's cell of the
+  // lightmap's grid, roomProps.ts, is its place in this list; a change in it needs the bounce baked again.)
   out.push({ prop: 'whiteboard', at: v(westX + PROP_OFF.board, f + 1.0, leftZ), yaw: east },
     { prop: 'whiteboard_face', at: v(westX + PROP_OFF.board, f + 1.0, leftZ), yaw: east, keep: 'ops room whiteboard face' },
     { prop: 'display_plate_e', at: v(westX + PROP_OFF.board, f + 0.9, leftZ - 0.6), yaw: east },
     { prop: 'display_plate_t', at: v(boardX + 0.9, f + BOARD.foot - 0.2, northZ + PROP_OFF.wall), yaw: 0 },
     { prop: 'shelving', at: v(westX + PROP_OFF.shelving, f, m.z - SHELF_NORTH), yaw: east },
     { prop: 'bin', at: v(westX + 0.45, f, leftZ + 0.9), yaw: 0 });
-  // The north wall: the perspex plotting board behind the second screen, the wall phone between the corner and the
-  // doorway.
-  out.push({ prop: 'plotting_board', at: v(boardX, f + BOARD.foot, northZ + PROP_OFF.board), yaw: 0 },
+  // The north wall: the perspex plotting board behind the second screen (a mesh of its own: its own region of the
+  // lightmap, so its frame's thin faces get texels enough), the wall phone between the corner and the doorway.
+  out.push({ prop: 'plotting_board', at: v(boardX, f + BOARD.foot, northZ + PROP_OFF.board), yaw: 0, keep: 'ops room plotting board' },
     { prop: 'wall_phone', at: v(westX + 0.85, f + 1.5, northZ + PROP_OFF.wall), yaw: 0 });
   // The chairs: the orange one at the table's far (west) end, the green one at the near left; the desk at the table's
   // near right (its north-east corner), the phone and papers on it, a bin beside it.

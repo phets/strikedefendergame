@@ -32,13 +32,12 @@ const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
 
 /** The bake's mesh of `mesh` at matrix `m` (world). */
 function bakeMeshOf(mesh: THREE.Mesh, m: THREE.Matrix4): BakeMesh {
-  const g = mesh.geometry, pos = g.getAttribute('position'), uv1 = g.getAttribute('uv1'), p = new THREE.Vector3(), position: number[] = [];
+  // (A mesh the game laid on its lightmap (roomLightmap.ts) gives the UV2 it had before: its file's, alone in 0..1.)
+  const g = mesh.geometry, pos = g.getAttribute('position'), p = new THREE.Vector3(), position: number[] = [];
+  const uv1 = (mesh.userData.bakeUv1 as THREE.BufferAttribute | undefined) ?? g.getAttribute('uv1');
   for (let i = 0; i < pos.count; i++) { p.fromBufferAttribute(pos, i).applyMatrix4(m); position.push(r4(p.x), r4(p.y), r4(p.z)); }
   const uv: number[] | null = uv1 ? [] : null;
-  // (A mesh the game already moved into its lightmap's region (roomLightmap.ts) read back out of it: alone in 0..1.)
-  const r = (mesh.userData.lightmapRegion as readonly number[] | undefined) ?? [0, 0, 1, 1];
-  const back = (v: number, k: 0 | 1) => Math.round(((v - r[k]!) / r[k + 2]!) * 1e6) / 1e6;
-  if (uv && uv1) for (let i = 0; i < uv1.count; i++) uv.push(back(uv1.getX(i), 0), back(uv1.getY(i), 1));
+  if (uv && uv1) for (let i = 0; i < uv1.count; i++) uv.push(Math.round(uv1.getX(i) * 1e6) / 1e6, Math.round(uv1.getY(i) * 1e6) / 1e6);
   const index = g.index ? Array.from(g.index.array) : Array.from({ length: pos.count }, (_, i) => i);
   return { name: mesh.name, position, uv1: uv, index };
 }

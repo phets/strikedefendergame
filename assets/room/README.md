@@ -102,7 +102,8 @@ lightmap over the meshes' UV2.
   changes, export and bake again.
 - **`ops-room-bounce.png`** (2048, 8-bit, `tools/bake/roomBake.py`): R the left screen's bounce, G the middle
   screen's, B the table's; each bright area baked alone as a white one-sided emitter of unit radiance, every surface
-  a mid-grey diffuse (0.5), eight bounces, 2,048 samples. A texel is its irradiance over its
+  a mid-grey diffuse (0.5), eight bounces, 2,048 samples; the screens' fabric and slats baked but casting no shadow
+  (they roll away), and every mesh baked on its file's UV2, not the game's mended one (roomLightmap.ts mendSlivers). A texel is its irradiance over its
   channel's scale, as its square root (more steps in the dark); its first row is UV2's v = 0.
 - **`ops-room-bounce.json`**: each lightmapped mesh's region of the texture (by its name in the game: the shell, the
   still props, the map table and its bed, the screens' fabric and slats, the whiteboard's face) and the three scales.

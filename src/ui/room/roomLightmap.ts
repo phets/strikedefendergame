@@ -66,8 +66,9 @@ export function layLightmap(room: THREE.Object3D): Set<THREE.Mesh> {
     for (let i = 0; i < from.count; i++) { to[i * 2] = r[0]! + from.getX(i) * r[2]!; to[i * 2 + 1] = r[1]! + from.getY(i) * r[3]!; }
     g.setAttribute('uv1', new THREE.BufferAttribute(to, 2));
     mendSlivers(g, bake.size);
-    // (Its region kept: the bake's export reads its UV2 back out of it, roomBakeScene.ts.)
-    mesh.geometry = g; mesh.userData.lightmapRegion = r;
+    // (Its UV2 as the file has it, alone in 0..1 and not mended, kept for the bake's export (roomBakeScene.ts): a
+    // mended sliver baked at its neighbour's place would write its own dark over the neighbour's texels.)
+    mesh.geometry = g; mesh.userData.bakeUv1 = from;
     out.add(mesh);
   });
   return out;

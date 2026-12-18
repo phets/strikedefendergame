@@ -13,7 +13,7 @@ in the dark; its first row UV2's v = 0, as glTF reads UVs) and assets/room/ops-r
 
     blender -b --factory-startup -P tools/bake/roomBake.py -- <repo> [samples] [size]
 """
-import bpy, bmesh, json, os, struct, sys, zlib
+import bpy, bmesh, json, os, re, struct, sys, zlib
 import numpy as np
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -36,8 +36,10 @@ REGION = {
     "ops room middle screen fabric": (0.875, 0.375, 0.125, 0.125),
     "ops room left screen slat": (0.75, 0.5, 0.125, 0.125),
     "ops room middle screen slat": (0.875, 0.5, 0.125, 0.125),
+    "ops room plotting board": (0.25, 0.75, 0.25, 0.25),         # its own: the frame's thin faces texels enough
 }
 GREY = 0.5            # every surface's albedo in the bake (the cream walls' and steel's, above the carpet's; the game multiplies its own)
+ROLLS = re.compile(r" screen (fabric|slat)$")   # the meshes that roll up out of the way
 MARGIN = 3            # px the bake spreads past each island's edge (filtering)
 CLIP = 99.9           # the percentile of a channel's lit texels taken as its scale (a few hot texels by the emitter clipped)
 
@@ -131,6 +133,10 @@ def main():
     for m in data["meshes"]:
         uv = m["uv1"] if m["name"] in REGION else None
         o = mesh_object(m["name"], m["position"], m["index"], uv, REGION.get(m["name"]), grey, col)
+        if ROLLS.search(m["name"]):
+            # (A screen's fabric and slat roll away: baked, but casting no shadow and throwing no light on the rest, so
+            # what stands behind a rolled-up screen (the plotting board) is not left in its shade.)
+            o.visible_diffuse = o.visible_shadow = o.visible_glossy = o.visible_transmission = o.visible_volume_scatter = False
         if uv:
             targets.append(o)
     missing = sorted(set(REGION) - {o.name for o in targets})
