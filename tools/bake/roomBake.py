@@ -1,15 +1,15 @@
 """In the strike video game: the operations room's bounce baked (the ops-room main screen, `?room=ops`, P6).
 
-The room is lit only by its three projectors (the owner's rule of 2026-12-17); what lights the room beyond their beams
-is the light their three bright areas throw back: each screen's picture on its fabric, the table's pool on the map.
-This bakes, in Blender Cycles, each bright area alone as a white emitter of unit radiance (one-sided, toward the room)
-over the room as the game laid it out (assets/room/bake/ops-room-scene.json, from tools/roomBakeExport.mjs), every
-surface a mid-grey diffuse (the bounce between surfaces kept, their own colours left to the game), into one lightmap on
-the meshes' UV2: R the left screen's bounce, G the middle screen's, B the table's.
+The room's light (the owner's York round of 2026-12-18) comes from four kinds of bright area: the see-through map's
+glowing perspex on the north wall, the screen's picture on its fabric, the table's pool on the map, and the ceiling's
+fluorescent troughs' lit covers. This bakes, in Blender Cycles, each kind alone as white emitters of unit radiance
+(one-sided, toward the room) over the room as the game laid it out (assets/room/bake/ops-room-scene.json, from
+tools/roomBakeExport.mjs), every surface a mid-grey diffuse (the bounce between surfaces kept, their own colours left to
+the game), into one lightmap on the meshes' UV2: R the map's glow, G the screen's, B the table's, A the troughs'.
 
 Each lightmapped mesh has a region of its own in the lightmap (REGION; its UV2, alone in 0..1, scaled into it). Written:
 assets/room/ops-room-bounce.png (8-bit, each channel's irradiance over its scale, stored as its square root: more steps
-in the dark; its first row UV2's v = 0, as glTF reads UVs) and assets/room/ops-room-bounce.json (the regions and the three scales), read by src/ui/room/roomLightmap.ts.
+in the dark; its first row UV2's v = 0, as glTF reads UVs) and assets/room/ops-room-bounce.json (the regions and the four scales), read by src/ui/room/roomLightmap.ts.
 
     blender -b --factory-startup -P tools/bake/roomBake.py -- <repo> [samples] [size]
 """
@@ -31,12 +31,9 @@ REGION = {
     "ops room props (still)": (0.0, 0.75, 0.25, 0.25),
     "map_table": (0.75, 0.0, 0.25, 0.25),
     "map_table_bed": (0.75, 0.25, 0.125, 0.125),
-    "ops room whiteboard face": (0.875, 0.25, 0.125, 0.125),
-    "ops room left screen fabric": (0.75, 0.375, 0.125, 0.125),
     "ops room middle screen fabric": (0.875, 0.375, 0.125, 0.125),
-    "ops room left screen slat": (0.75, 0.5, 0.125, 0.125),
     "ops room middle screen slat": (0.875, 0.5, 0.125, 0.125),
-    "ops room plotting board": (0.25, 0.75, 0.25, 0.25),         # its own: the frame's thin faces texels enough
+    "ops room york board": (0.25, 0.75, 0.25, 0.25),             # its own: the map's long frame texels enough
 }
 GREY = 0.5            # every surface's albedo in the bake (the cream walls' and steel's, above the carpet's; the game multiplies its own)
 ROLLS = re.compile(r" screen (fabric|slat)$")   # the meshes that roll up out of the way
@@ -95,15 +92,15 @@ def mesh_object(name, positions, index, uv1, region, material, col):
     return o
 
 
-def write_png(path, rgb):
-    """`rgb` (rows from the image's foot, 0..1) as an 8-bit PNG, its rows in the buffer's order: the file's first row
-    is UV2's v = 0, as glTF's UVs read it (the game loads it unflipped)."""
-    h, w, _ = rgb.shape
-    raw = (np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)
+def write_png(path, rgba):
+    """`rgba` (rows from the image's foot, 0..1) as an 8-bit RGBA PNG, its rows in the buffer's order: the file's first
+    row is UV2's v = 0, as glTF's UVs read it (the game loads it unflipped)."""
+    h, w, _ = rgba.shape
+    raw = (np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8)
     rows = b"".join(b"\x00" + raw[y].tobytes() for y in range(h))
     chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
     with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
 
 
 def main():
@@ -149,7 +146,7 @@ def main():
         o = mesh_object(f"bright {e['channel']}", corners, [0, 1, 2, 0, 2, 3], None, None, mat, col)
         emitters.append((e["channel"], node))
     channels = []
-    for ch in range(3):
+    for ch in range(4):
         for c, node in emitters:
             node.inputs["Strength"].default_value = 1.0 if c == ch else 0.0
         bpy.ops.object.select_all(action="DESELECT")
@@ -167,9 +164,8 @@ def main():
         s = float(np.percentile(lit, CLIP)) if lit.size else 1.0
         scales.append(s)
         out[:, :, ch] = np.sqrt(np.clip(v / s, 0, 1))
-    out[:, :, 3] = 1.0
-    write_png(OUT_PNG, out[:, :, :3])
-    json.dump({"about": "the ops room's baked bounce (tools/bake/roomBake.py): R the left screen's, G the middle's, B the table's; "
+    write_png(OUT_PNG, out)
+    json.dump({"about": "the ops room's baked light (tools/bake/roomBake.py): R the see-through map's glow, G the screen's, B the table's, A the troughs'; "
                "a texel's irradiance = (its value)^2 x its channel's scale, for a bright area of unit radiance over the room's grey (`grey`)",
                "size": SIZE, "samples": SAMPLES, "grey": GREY, "scale": scales,
                "regions": {k: list(v) for k, v in REGION.items()}},

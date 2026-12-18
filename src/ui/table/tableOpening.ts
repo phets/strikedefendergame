@@ -147,8 +147,7 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
     p.rig.jumpTo(shots().chooser);
     p.hook.opening = { t: st.nowS - w.from, share: 1, fill: 1, lid: 1, title: false, still: s.isLoading, done: s.done };
     if (s.isLoading && !w.isLoading) { w.isLoading = true; void reload(w.id).finally(() => { w.doneAt = st.nowS; }); }
-    // (The menu's sheets are on the middle screen in the operations room.)
-    const menu = p.sheet ?? p.wall;
+    const menu = p.wall;
     if (s.isDown && menu?.kind === 'pause') menu.hide('pause');
     if (s.done) { switching = null; open(); }
   };
@@ -157,7 +156,7 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
   const choose = (id: string) => {
     const lines = linesNow(), line = lines.find(l => l.id === id);
     if (!line || switching) return;
-    const menu = p.sheet ?? p.wall;
+    const menu = p.wall;
     if (line.isHere) { menu?.hide('pause'); return; }
     if (!line.isOpen) return;
     switching = { from: st.nowS, id, isLoading: false, doneAt: null };

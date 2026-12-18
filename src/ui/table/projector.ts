@@ -59,7 +59,16 @@ export const SLIDE_ABERRATION = { perUv: 0.005, from: 0.25, most: 0.002 } as con
 /** The light's frame on the table's top: its middle (x, z) and half sizes (x, z), m. */
 /** (`lz`: the lens's z over the table, when it is not over the frame's middle: a projector set nearer the viewer than
  * the light it throws, its light on raised things (the case's lid) falling back toward the frame's middle.) */
-export interface Frame { x: number; z: number; hx: number; hz: number; lz?: number }
+/** (`turn`: the frame's own axes turned about the vertical from the room's, rad (three's rotation.y: negative
+ * clockwise seen from above), about its middle; `hx` and `hz` along its own axes. The operations room's table is turned
+ * a quarter clockwise, its map and its slide with it: room.ts OPS_MAP_TURN.) */
+export interface Frame { x: number; z: number; hx: number; hz: number; lz?: number; turn?: number }
+
+/** Frame `f`'s half sizes along the room's x and z (its own turned: the box round it). */
+export function frameReach(f: Frame): { hx: number; hz: number } {
+  const c = Math.abs(Math.cos(f.turn ?? 0)), s = Math.abs(Math.sin(f.turn ?? 0));
+  return { hx: c * f.hx + s * f.hz, hz: s * f.hx + c * f.hz };
+}
 
 /** The projector: its pictures and the uniforms it is moved by. */
 export interface Projector {
@@ -92,6 +101,15 @@ export interface Projector {
   inkShade(): THREE.Node<'float'>;
   /** Where a room point (x, y, z) lands on the slide (u, v, 0 to 1 across the frame). */
   uvOf(x: number, y: number, z: number, f?: Frame): [number, number];
+}
+
+/** Where a room point (x, y, z) lands on the slide of frame `f` (u, v, 0 to 1 across the frame), from a lens at height
+ * `lensY` over its frame's middle (or `lz`) throwing onto the table's top at `topY`: thrown down the light to the top,
+ * then into the frame's own axes (the room's offset turned back by the frame's turn). */
+export function frameUv(x: number, y: number, z: number, f: Frame, lensY: number, topY: number): [number, number] {
+  const k = (lensY - topY) / Math.max(lensY - y, 0.05), lz = f.lz ?? f.z;
+  const dx = (x - f.x) * k, dz = lz + (z - lz) * k - f.z, c = Math.cos(f.turn ?? 0), s = Math.sin(f.turn ?? 0);
+  return [((dx * c - dz * s) / f.hx) * 0.5 + 0.5, ((dx * s + dz * c) / f.hz) * 0.5 + 0.5];
 }
 
 /** A hatch stroke's felt-tip ink (0 to 1) at slide point `su`, stroke `n`, `f` across it (0 to 1): as the battle's
@@ -163,6 +181,8 @@ export function createProjector(lamp: THREE.SpotLight, topY: number, isSquare = 
   // showed on the lid (its fill and outline 0 then), or stood still at the share it had when built.)
   const u = (v: number) => uniform(v).setGroup(renderGroup);
   const frameU = uniform(new THREE.Vector4(now.x, now.z, now.hx, now.hz)).setGroup(renderGroup), lensU = uniform(new THREE.Vector3()).setGroup(renderGroup);
+  // (The frame's turn as its cosine and sine: a room offset taken into the frame's own axes.)
+  const frameTurnU = uniform(new THREE.Vector2(1, 0)).setGroup(renderGroup);
   const pushU = u(0), turnU = u(0), kindU = u(0), fillU = u(0), traceU = u(1), hoverU = u(-1);
   const hatchU = u(-1), laidU = u(0), wipedU = u(-1), leftU = u(0), letterU = u(-1e6);
   const stars = uniformArray(new Array<number>(AREAS * SLOTS).fill(0), 'float').setGroup(renderGroup);
@@ -174,7 +194,8 @@ export function createProjector(lamp: THREE.SpotLight, topY: number, isSquare = 
     // (The point's place thrown down from the lens to the table's top, then the frame's.)
     const k = lensU.y.sub(top).div(max(lensU.y.sub(positionWorld.y), 0.05));
     const sx = lensU.x.add(positionWorld.x.sub(lensU.x).mul(k)), sz = lensU.z.add(positionWorld.z.sub(lensU.z).mul(k));
-    const uv = vec2(sx.sub(frameU.x).div(frameU.z).mul(0.5).add(0.5), sz.sub(frameU.y).div(frameU.w).mul(0.5).add(0.5));
+    const dx = sx.sub(frameU.x), dz = sz.sub(frameU.y), ox = dx.mul(frameTurnU.x).sub(dz.mul(frameTurnU.y)), oz = dx.mul(frameTurnU.y).add(dz.mul(frameTurnU.x));
+    const uv = vec2(ox.div(frameU.z).mul(0.5).add(0.5), oz.div(frameU.w).mul(0.5).add(0.5));
     const inFrame = uv.x.greaterThan(0).and(uv.x.lessThan(1)).and(uv.y.greaterThan(0)).and(uv.y.lessThan(1));
     const light = texture(lightTex, uv).rgb;
     // (The slide: pushed in from the right, turned a little about its middle while it moves.)
@@ -231,11 +252,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number, isSquare = 
     return select(n.inFrame, n.light.mul(n.through), vec3(0, 0, 0));
   });
   // (The lens stands over its frame's middle: frame().)
-  const uvOf = (x: number, y: number, z: number, f: Frame = now): [number, number] => {
-    const ly = lamp.position.y, k = (ly - topY) / Math.max(ly - y, 0.05);
-    const lz = f.lz ?? f.z, sx = f.x + (x - f.x) * k, sz = lz + (z - lz) * k;
-    return [((sx - f.x) / f.hx) * 0.5 + 0.5, ((sz - f.z) / f.hz) * 0.5 + 0.5];
-  };
+  const uvOf = (x: number, y: number, z: number, f: Frame = now): [number, number] => frameUv(x, y, z, f, lamp.position.y, topY);
   return {
     now, lens: lamp.position,
     inkShade: () => {
@@ -252,13 +269,14 @@ export function createProjector(lamp: THREE.SpotLight, topY: number, isSquare = 
     },
     push(at, turn) { pushU.value = at; turnU.value = turn; },
     frame(f) {
-      Object.assign(now, f);
+      Object.assign(now, { turn: 0 }, f);
       frameU.value.set(f.x, f.z, f.hx, f.hz);
+      frameTurnU.value.set(Math.cos(f.turn ?? 0), Math.sin(f.turn ?? 0));
       // (The lens over the frame's middle (or at `lz`), looking straight down, high enough that the frame's corners are
       // inside its cone.)
-      const lz = f.lz ?? f.z, reach = Math.max(Math.abs(f.z - f.hz - lz), Math.abs(f.z + f.hz - lz));
+      const lz = f.lz ?? f.z, room = frameReach(f), reach = Math.max(Math.abs(f.z - room.hz - lz), Math.abs(f.z + room.hz - lz));
       lamp.position.set(f.x, lamp.position.y, lz); lamp.target.position.set(f.x, topY, lz);
-      lamp.angle = Math.atan(Math.hypot(f.hx, reach) / (lamp.position.y - topY - 0.7)) + 0.03;
+      lamp.angle = Math.atan(Math.hypot(room.hx, reach) / (lamp.position.y - topY - 0.7)) + 0.03;
       lensU.value.copy(lamp.position);
     },
     fill(u, trace) { fillU.value = u; traceU.value = trace; },

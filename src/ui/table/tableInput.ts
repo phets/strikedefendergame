@@ -128,9 +128,10 @@ export function createTableInput(p: TableParts) {
   return { reportPick, pick, pickAndBrief, start, buy, press, listen, showPicks, areaAt };
 }
 
-/** Whether the ESC menu is up (no digit picks a mission then): on the wall's screen, or in the operations room a sheet
- * of it on the middle screen (its list on the left one is always up). */
+/** Whether the ESC menu is up (no digit picks a mission then): on the wall's screen; in the operations room, where the
+ * list is the screen's rest (escMenu.ts docked), a sheet of it. */
 function isMenuUp(p: TableParts): boolean {
-  const menu = p.sheet !== undefined ? p.sheet : p.wall;
-  return !!menu?.kind && menu.kind !== 'brief';
+  const menu = p.wall;
+  if (!menu?.kind || menu.kind === 'brief') return false;
+  return !p.st.room?.ops || p.frames.isMenuDeep();
 }

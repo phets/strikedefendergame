@@ -1,4 +1,4 @@
-"""In the strike video game: the operations room's props atlas (ops-props_{albedo,normal,orm}.png, 1024), the cells
+"""In the strike video game: the operations room's props atlas (ops-props_{albedo,normal,orm}.png, 2048), the cells
 gen_ops_props.py maps its props onto (its CELL). Swatch cells from the local SINNON generator's seamless tiles
 (assets/room/sinnon/<name>/, their assets in assets/room/sources.json); drawn cells painted here by code: the plotting
 board's plot, the DISPLAY plates' lettering, the papers' printed forms, the phones' keypad. Python with numpy and Pillow:
@@ -11,23 +11,29 @@ Cells, (x, y, w, h) px from the image's top left (CELLS below; gen_ops_props.py 
   enamel, the plotting board's frame and the railing), metal (grey painted steel: the screens' cases, the legs);
 - drawn: plot (512, the dark perspex plotting board: a grid, sector lines, three-letter codes, pins), plate_e and
   plate_t (256 x 128: DISPLAY E and DISPLAY T, white on the red plate), paper_a and paper_b (256: typed forms), keypad
-  (256: a phone's twelve keys).
+  (256: a phone's twelve keys);
+- the York round's (2026-12-18), right of the first 1024: wood (512, the cabinets' brown veneer and the board's
+  ledge rails, its grain painted here), form_pink and form_white (256: the clipboards' typed state sheets, pink and
+  white as at York), diffuser (256: a fluorescent trough's opal cover, near white).
 """
 import os, sys, random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-S = 1024
+S = 2048
 CELLS = {
     "orange": (0, 0, 256, 256), "green": (256, 0, 256, 256), "beige": (512, 0, 256, 256), "black": (768, 0, 256, 256),
     "screen": (0, 256, 256, 256), "board": (256, 256, 256, 256), "steel": (512, 256, 256, 256), "metal": (768, 256, 256, 256),
     "plot": (0, 512, 512, 512),
     "plate_e": (512, 512, 256, 128), "plate_t": (512, 640, 256, 128), "keypad": (768, 512, 256, 256),
     "paper_a": (512, 768, 256, 256), "paper_b": (768, 768, 256, 256),
+    "wood": (1024, 0, 512, 512), "form_pink": (1536, 0, 256, 256), "form_white": (1792, 0, 256, 256),
+    "diffuser": (1536, 256, 256, 256),
 }
 # Each cell's roughness where it has no SINNON map (0..1) and how much of a SINNON tile's own contrast is kept.
-ROUGH = {"plot": 0.12, "paper_a": 0.9, "paper_b": 0.9, "keypad": 0.45, "plate_e": 0.5, "plate_t": 0.5}
+ROUGH = {"plot": 0.12, "paper_a": 0.9, "paper_b": 0.9, "keypad": 0.45, "plate_e": 0.5, "plate_t": 0.5, "wood": 0.55,
+         "form_pink": 0.9, "form_white": 0.9, "diffuser": 0.6}
 FONT = lambda name, px: ImageFont.truetype(os.path.join("C:/Windows/Fonts", name), px)
 albedo = np.zeros((S, S, 3), np.float32); orm = np.zeros((S, S, 3), np.float32); normal = np.zeros((S, S, 3), np.float32)
 normal[...] = (0.5, 0.5, 1.0); orm[..., 0] = 1.0
@@ -113,13 +119,23 @@ def plate(letter):
     return draw
 
 
-def paper(seed):
-    """A typed form: off-white paper, a ruled table, typewritten rows (Courier), a heading."""
+def wood(im, dr):
+    """Brown cabinet veneer: long wavy grain lines along the cell's width on a warm brown, a few darker streaks."""
+    W, H = im.size; rnd = random.Random(42)
+    dr.rectangle((0, 0, W, H), fill=(92, 56, 34))
+    for _ in range(260):
+        y0, amp, ph, c = rnd.uniform(0, H), rnd.uniform(2, 9), rnd.uniform(0, 6.3), rnd.randint(-22, 18)
+        pts = [(x, y0 + amp * np.sin(x / rnd.uniform(60, 160) + ph)) for x in range(0, W + 8, 8)]
+        dr.line(pts, fill=(92 + c, 56 + c // 2, 34 + c // 3), width=rnd.choice((1, 2, 2, 3)))
+
+
+def paper(seed, tint=(232, 228, 214)):
+    """A typed form: off-white (or `tint`) paper, a ruled table, typewritten rows (Courier), a heading."""
     def draw(im, dr):
         W, H = im.size; rnd = random.Random(seed)
-        dr.rectangle((0, 0, W, H), fill=(232, 228, 214))
+        dr.rectangle((0, 0, W, H), fill=tint)
         f, fh = FONT("cour.ttf", 18), FONT("courbd.ttf", 24)
-        dr.text((30, 26), {7: "FORM 1270  PLOT LOG", 11: "MOVEMENT SUMMARY"}.get(seed, "STATE BOARD  E"), fill=(40, 38, 34), font=fh)
+        dr.text((30, 26), {7: "FORM 1270  PLOT LOG", 11: "MOVEMENT SUMMARY", 13: "SECTOR STATE  RAG", 17: "AIRFIELD STATE"}.get(seed, "STATE BOARD  E"), fill=(40, 38, 34), font=fh)
         for k in range(18):
             yy = 70 + k * 23
             dr.line((24, yy, W - 24, yy), fill=(150, 146, 136), width=1)
@@ -146,6 +162,9 @@ canvas("plot", plot, ROUGH["plot"])
 canvas("plate_e", plate("E"), ROUGH["plate_e"]); canvas("plate_t", plate("T"), ROUGH["plate_t"])
 canvas("paper_a", paper(7), ROUGH["paper_a"]); canvas("paper_b", paper(11), ROUGH["paper_b"])
 canvas("keypad", keypad, ROUGH["keypad"])
+canvas("wood", wood, ROUGH["wood"])
+canvas("form_pink", paper(13, (236, 206, 204)), ROUGH["form_pink"]); canvas("form_white", paper(17), ROUGH["form_white"])
+canvas("diffuser", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(238, 236, 228)), ROUGH["diffuser"])
 save = lambda a, name: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(ROOT, name))
 save(albedo, "ops-props_albedo.png"); save(orm, "ops-props_orm.png"); save(normal, "ops-props_normal.png")
 print("props atlas written", ROOT)

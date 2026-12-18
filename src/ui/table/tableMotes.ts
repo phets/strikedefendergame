@@ -13,7 +13,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { cameraPosition, cross, float, instancedBufferAttribute, length, normalize, positionLocal, sin, smoothstep, uniform, uv, vec3 } from 'three/tsl';
-import type { Frame } from './projector';
+import { frameReach, type Frame } from './projector';
 
 /** The motes: how many, how high over the table they float (m), their size (m), their light at a glint's top and the
  * share of the glint's turn that lights a mote. */
@@ -42,7 +42,8 @@ export function createTableMotes(scene: THREE.Scene, topY: number): { frame(f: F
   mesh.frustumCulled = false; mesh.renderOrder = 10; mesh.name = 'projector motes'; mesh.castShadow = false;
   scene.add(mesh);
   return {
-    frame(f) { box.value.set(f.x - f.hx * 0.8, f.z - f.hz * 0.8, f.x + f.hx * 0.8, f.z + f.hz * 0.8); },
+    // (In the room's axes: a turned frame's box round it.)
+    frame(f) { const r = frameReach(f); box.value.set(f.x - r.hx * 0.8, f.z - r.hz * 0.8, f.x + r.hx * 0.8, f.z + r.hz * 0.8); },
     lamp(on) { power.value = on; },
   };
 }

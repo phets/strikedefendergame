@@ -28,6 +28,7 @@ import specialElite from '../fonts/special-elite.woff?url';
 import leroyLettering from '../fonts/leroy-lettering.woff?url';
 import { slideFaceIn } from '../board/boardArt';
 import { buildOpsRoom, isOpsRoom } from '../room/opsRoom';
+import { mapTurnAbout, OPS_MAP_TURN } from './mapTurn';
 import { bedUnder } from '../room/roomModules';
 import { findScreens, type ScreenName } from '../room/roomScreens';
 import { createRoomLights, type RoomLights } from '../room/roomLights';
@@ -112,6 +113,19 @@ export interface Room {
  * lit, the wooden rim round it in the room's dark: the mock-up R5). */
 const OPS_POOL = 1.01;
 
+/** The grey-box map table's parts (opsRoom.ts buildOpsBox, without the room's models), by name. */
+const GREY_TABLE = /^map table (frame|bed|leg)$/;
+
+/** The map table in the ops room `built` turned `turn` rad about the vertical through `pivot` (the map's middle): the
+ * models' table's holder (roomModules.ts roomOf, standing at the map's middle) and the grey-box table's parts. */
+function turnMapTable(built: THREE.Object3D, pivot: THREE.Vector3, turn: number): void {
+  const up = new THREE.Vector3(0, 1, 0);
+  built.traverse(o => {
+    if (o.name === 'ops room map table') o.rotation.y += turn;
+    else if (GREY_TABLE.test(o.name)) { o.position.sub(pivot).applyAxisAngle(up, turn).add(pivot); o.rotation.y += turn; }
+  });
+}
+
 /** The room built: the table, the light and the case; the opening's slides painted (the year's behind the first
  * frames: `whenYear`). */
 export async function buildRoom(shadows: boolean): Promise<Room> {
@@ -140,14 +154,17 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
     zarges.drop(0, 0); zarges.lid(1); zarges.group.updateMatrixWorld(true);
     mapHolder = new THREE.Group();
     mapHolder.name = 'ops room map';
-    mapHolder.matrixAutoUpdate = false; mapHolder.matrix.copy(zarges.lidInner.matrixWorld);
+    // (The map as the open lid holds it, turned OPS_MAP_TURN about the vertical through its middle.)
+    const pivot = new THREE.Vector3(0, 0, L.lidZ);
+    mapHolder.matrixAutoUpdate = false; mapHolder.matrix.multiplyMatrices(mapTurnAbout(pivot, OPS_MAP_TURN), zarges.lidInner.matrixWorld);
     zarges.group.visible = false; top.visible = false;
     const built = await buildOpsRoom(L, TABLE.top);
+    turnMapTable(built, pivot, OPS_MAP_TURN);
     scene.add(built, mapHolder);
     // (Lit only by its three projectors: the old fill gone, no fog; the table's lamp thrown onto the map alone, the
     // screens' lights and the bounce over the room's own materials.)
     scene.remove(fill); scene.fog = null;
-    const onMap = (LENS.up - L.hingeY) / LENS.up, pool: Frame = { x: 0, z: L.lidZ, hx: (L.innerW / 2) * OPS_POOL / onMap, hz: (L.innerD / 2) * OPS_POOL / onMap };
+    const onMap = (LENS.up - L.hingeY) / LENS.up, pool: Frame = { x: 0, z: L.lidZ, hx: (L.innerW / 2) * OPS_POOL / onMap, hz: (L.innerD / 2) * OPS_POOL / onMap, turn: OPS_MAP_TURN };
     frames.title = pool; frames.chooser = pool;
     projector.frame(pool); motes.frame(pool);
     const screens = findScreens(built);
@@ -169,7 +186,7 @@ interface Parts { lamp: THREE.SpotLight; fill: THREE.HemisphereLight; projector:
   ops: Room['ops'] }
 
 /** A frame `u` of the way from `a` to `b`. */
-const frameBetween = (a: Frame, b: Frame, u: number): Frame => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, hx: a.hx + (b.hx - a.hx) * u, hz: a.hz + (b.hz - a.hz) * u, lz: (a.lz ?? a.z) + ((b.lz ?? b.z) - (a.lz ?? a.z)) * u });
+const frameBetween = (a: Frame, b: Frame, u: number): Frame => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, hx: a.hx + (b.hx - a.hx) * u, hz: a.hz + (b.hz - a.hz) * u, lz: (a.lz ?? a.z) + ((b.lz ?? b.z) - (a.lz ?? a.z)) * u, turn: (a.turn ?? 0) + ((b.turn ?? 0) - (a.turn ?? 0)) * u });
 
 /** The room's moves over `scene` and its parts `p`. */
 function roomOf(scene: THREE.Scene, p: Parts): Room {

@@ -9,7 +9,7 @@ Writes ops-props.glb and ops-props.blend there.
 - **Frame of every prop** (glTF +Y up): x across, +Z its front (toward the room), its origin as each one's line says.
 - **Props** (the look from R5-york-room and the York photos, york-ref-1/2):
   - `roller_screen`: the pull-down screen's case (a grey steel tube with end caps and wall brackets), its origin on the
-    roller's axis; `roller_screen_fabric`, the fabric hanging 1.6 m from the roller (its top edge at its origin, UV 0..1
+    roller's axis; `roller_screen_fabric`, the fabric hanging 1.9 m from the roller, 2.2 m wide (its top edge at its origin, UV 0..1
     over it, material `screen`: the code projects onto it and rolls it up by its y scale); `roller_screen_bar`, the
     bottom slat with its pull cord and ring (its top at its origin: the code keeps it at the fabric's foot);
   - `whiteboard`: an aluminium-framed board with its pen tray (origin: its foot's middle on the wall's face);
@@ -22,21 +22,31 @@ Writes ops-props.glb and ops-props.blend there.
     lying on a surface, their foot at the origin);
   - `bin`: a black plastic waste bin (its foot's middle);
   - `gallery_railing`: 3 m of the gallery's rail, two rails and three posts (origin: its start, on the deck; runs +X);
-  - `display_plate_e`, `display_plate_t`: the red DISPLAY plates (origin: their back's middle).
-- **Materials:** `props` (the atlas), `screen` and `whiteboard` (plain, their faces UV 0..1).
+  - `display_plate_e`, `display_plate_t`: the red DISPLAY plates (origin: their back's middle);
+  - the York round's (the owner, 2026-12-18; the York photo in the lead's notes, planning-room/york/): `cabinet`, a low
+    wooden cabinet, two doors (origin: on the floor at its back's middle); `clipboards`, a cream panel with four
+    clipboards in two rows, pink and white state sheets on them (origin: its foot's middle on the wall);
+    `fluorescent_trough`, a cream ceiling trough on two rods, and `fluorescent_trough_diffuser`, its opal cover (material
+    `lamp`; origin: the rods' tops, on the ceiling); `york_board`, the see-through plotting map's cream steel frame, its
+    mullion and transom and a wooden ledge rail, and `york_board_map`, its perspex (material `yorkmap`, UV 0..1 over the
+    whole board: york-map.png, paint_york_map.py; origin: the frame's foot's middle on the wall).
+- **Materials:** `props` (the atlas), `screen` and `whiteboard` (plain, their faces UV 0..1), `yorkmap` (the map,
+  lit from behind: the code draws it unlit), `lamp` (a trough's lit cover).
 - **UV2 (`lightmap`):** every prop laid out alone in 0..1, no overlaps (P6's bake).
 """
 import bpy, bmesh, math, os, random, sys, json, struct
 from mathutils import Vector, Matrix
 
 OUT = os.path.abspath(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-A = 1024                                                   # the atlas's size, px
+A = 2048                                                   # the atlas's size, px
 # The atlas's cells (props_atlas.py CELLS): (x, y, w, h) px from its top left.
 CELL = {
     "orange": (0, 0, 256, 256), "green": (256, 0, 256, 256), "beige": (512, 0, 256, 256), "black": (768, 0, 256, 256),
     "screen": (0, 256, 256, 256), "board": (256, 256, 256, 256), "steel": (512, 256, 256, 256), "metal": (768, 256, 256, 256),
     "plot": (0, 512, 512, 512), "plate_e": (512, 512, 256, 128), "plate_t": (512, 640, 256, 128), "keypad": (768, 512, 256, 256),
     "paper_a": (512, 768, 256, 256), "paper_b": (768, 768, 256, 256),
+    "wood": (1024, 0, 512, 512), "form_pink": (1536, 0, 256, 256), "form_white": (1792, 0, 256, 256),
+    "diffuser": (1536, 256, 256, 256),
 }
 CELLS = list(CELL)
 INSET = 6                                                  # px kept clear inside a cell's edge (filtering, mips)
@@ -67,6 +77,7 @@ def material(name, colour=(1, 1, 1), rough=0.8, textured=True):
 
 
 material("props"); material("screen", (0.80, 0.79, 0.75), 0.95, False); material("whiteboard", (0.86, 0.86, 0.84), 0.15, False)
+material("yorkmap", (0.08, 0.12, 0.22), 0.2, False); material("lamp", (0.95, 0.94, 0.9), 0.6, False)
 
 
 class Part:
@@ -180,7 +191,7 @@ class Part:
 PROPS = []
 
 # ---------------------------------------------------------------- the pull-down roller screen (Blender: -Y is its front)
-SCR = {"w": 2.3, "h": 1.6, "r": 0.045}
+SCR = {"w": 2.2, "h": 1.9, "r": 0.045}                         # the York round's big screen on the east wall (opsRoom.ts SCREEN)
 p = Part()
 p.cyl((-SCR["w"] / 2 - 0.07, 0, 0), (SCR["w"] / 2 + 0.07, 0, 0), SCR["r"], "metal", n=14)
 for sx in (-1, 1):
@@ -345,6 +356,68 @@ for k in range(SH["shelves"] - 1):                                              
         x += w_
 PROPS.append(p.done("shelving", bevel=False))
 
+# ---------------------------------------------------------------- the York round: cabinets, clipboards, troughs, the board
+CB = {"w": 0.9, "d": 0.5, "h": 0.8, "plinth": 0.08}
+p = Part()                                                                                              # cabinet
+p.box((0, -CB["d"] / 2 + 0.03, CB["plinth"] / 2), (CB["w"] - 0.04, CB["d"] - 0.06, CB["plinth"]), "black")      # its recessed plinth
+p.box((0, -CB["d"] / 2, CB["plinth"] + (CB["h"] - CB["plinth"]) / 2), (CB["w"], CB["d"], CB["h"] - CB["plinth"] - 0.025), "wood")
+p.box((0, -CB["d"] / 2 - 0.01, CB["h"] - 0.0125), (CB["w"] + 0.02, CB["d"] + 0.02, 0.025), "wood")             # its top
+for sx in (-1, 1):                                                                                      # two doors and their handles
+    p.box((sx * CB["w"] / 4, -CB["d"] - 0.009, CB["plinth"] + (CB["h"] - CB["plinth"] - 0.03) / 2), (CB["w"] / 2 - 0.008, 0.018, CB["h"] - CB["plinth"] - 0.05), "wood")
+    p.box((sx * 0.05, -CB["d"] - 0.03, CB["h"] - 0.17), (0.014, 0.02, 0.09), "metal")
+PROPS.append(p.done("cabinet"))
+CL = {"w": 0.9, "h": 0.86, "board": (0.25, 0.34)}
+p = Part()                                                                                              # clipboards on their panel
+p.box((0, -0.006, CL["h"] / 2), (CL["w"], 0.012, CL["h"]), "steel")
+for row in range(2):
+    for k, sx in enumerate((-1, 1)):
+        bw, bh = CL["board"]; cx, cz = sx * 0.215, 0.04 + bh / 2 + row * (bh + 0.07)
+        p.box((cx, -0.016, cz), (bw, 0.006, bh), "wood")                                                 # the hardboard
+        p.plane([(cx - bw / 2 + 0.012, -0.0195, cz - bh / 2 + 0.012), (cx + bw / 2 - 0.012, -0.0195, cz - bh / 2 + 0.012),
+                 (cx + bw / 2 - 0.012, -0.0195, cz + bh / 2 - 0.05), (cx - bw / 2 + 0.012, -0.0195, cz + bh / 2 - 0.05)],
+                ("form_pink", "form_white")[(row + k) % 2], toward=(0, -1, 0))
+        p.box((cx, -0.024, cz + bh / 2 - 0.03), (0.11, 0.014, 0.04), "metal")                           # the clip
+PROPS.append(p.done("clipboards", bevel=False))
+TR = {"l": 1.5, "w": 0.3, "d": 0.12, "drop": 1.3}              # hung 1.3 m under the models' 5.6 m ceiling: over the gallery's view of the screen
+p = Part()                                                                                              # the trough's body and rods
+z0 = -TR["drop"]
+p.box((0, 0, z0 - 0.01), (TR["l"], TR["w"], 0.02), "steel")                                           # its top
+for sy in (-1, 1):
+    p.box((0, sy * (TR["w"] / 2 - 0.01), z0 - TR["d"] / 2), (TR["l"], 0.02, TR["d"]), "steel", rx=sy * math.radians(8))
+for sx in (-1, 1):
+    p.box((sx * (TR["l"] / 2 - 0.01), 0, z0 - TR["d"] / 2), (0.02, TR["w"], TR["d"]), "steel")
+    p.cyl((sx * TR["l"] * 0.35, 0, 0), (sx * TR["l"] * 0.35, 0, z0), 0.008, "metal", n=6)
+    p.cyl((sx * TR["l"] * 0.35, 0, -0.005), (sx * TR["l"] * 0.35, 0, 0), 0.035, "metal", n=10)          # its ceiling rose
+PROPS.append(p.done("fluorescent_trough"))
+p = Part()
+zd = z0 - TR["d"] + 0.012
+p.plane([(-TR["l"] / 2 + 0.02, -TR["w"] / 2 + 0.03, zd), (TR["l"] / 2 - 0.02, -TR["w"] / 2 + 0.03, zd), (TR["l"] / 2 - 0.02, TR["w"] / 2 - 0.03, zd), (-TR["l"] / 2 + 0.02, TR["w"] / 2 - 0.03, zd)], "diffuser", toward=(0, 0, -1))
+PROPS.append(p.done("fluorescent_trough_diffuser", slots=("lamp",), bevel=False))
+YB = {"w": 4.1, "h": 2.56, "bar": 0.08, "t": 0.1, "mullion": 0.11}
+p = Part()                                                                                              # the York board's frame
+for (cx, cz, sx, sz) in ((0, YB["bar"] / 2, YB["w"], YB["bar"]), (0, YB["h"] - YB["bar"] / 2, YB["w"], YB["bar"]),
+                         (-YB["w"] / 2 + YB["bar"] / 2, YB["h"] / 2, YB["bar"], YB["h"]), (YB["w"] / 2 - YB["bar"] / 2, YB["h"] / 2, YB["bar"], YB["h"]),
+                         (0, YB["h"] / 2, YB["mullion"], YB["h"] - 2 * YB["bar"])):
+    p.box((cx, -YB["t"] / 2, cz), (sx, YB["t"], sz), "steel")
+p.box((0, -YB["t"] + 0.01, YB["h"] * 0.7), (YB["w"] - 2 * YB["bar"], 0.012, 0.025), "steel")       # a thin transom
+for sx in (-1, 1):                                                                                      # the wooden ledge rail, on brackets
+    p.box((sx * (YB["w"] / 4 + YB["mullion"] / 4), -YB["t"] - 0.07, 0.32), (YB["w"] / 2 - YB["mullion"] - 0.2, 0.05, 0.045), "wood")
+    for bx in (0.25, 0.75):
+        x_ = sx * (YB["mullion"] / 2 + bx * (YB["w"] / 2 - YB["mullion"] / 2))
+        p.box((x_, -YB["t"] - 0.035, 0.32), (0.02, 0.07, 0.03), "metal")
+PROPS.append(p.done("york_board"))
+p = Part()
+yb = -YB["t"] / 2
+p.plane([(-YB["w"] / 2 + YB["bar"], yb, YB["bar"]), (YB["w"] / 2 - YB["bar"], yb, YB["bar"]), (YB["w"] / 2 - YB["bar"], yb, YB["h"] - YB["bar"]),
+         (-YB["w"] / 2 + YB["bar"], yb, YB["h"] - YB["bar"])], "plot", toward=(0, -1, 0))
+o = p.done("york_board_map", slots=("yorkmap",), bevel=False)
+uvl = o.data.uv_layers["UVMap"].data
+for poly in o.data.polygons:                                                                            # UV 0..1 over the whole board
+    for li in poly.loop_indices:
+        co = o.data.vertices[o.data.loops[li].vertex_index].co
+        uvl[li].uv = ((co.x + YB["w"] / 2 - YB["bar"]) / (YB["w"] - 2 * YB["bar"]), (co.z - YB["bar"]) / (YB["h"] - 2 * YB["bar"]))
+PROPS.append(o)
+
 # ---------------------------------------------------------------- the frame turned to glTF's (front +Z), UV2, export
 # (Each prop was built with its front toward Blender's -Y, glTF's +Z: the exporter's Y-up turn does the rest.)
 for o in PROPS:
@@ -374,18 +447,24 @@ def finish(path):
     """The materials: `props` on the atlas beside the file, `screen` and `whiteboard` plain; each primitive on its own."""
     b = open(path, "rb").read(); jl = struct.unpack_from("<I", b, 12)[0]
     g = json.loads(b[20:20 + jl]); bin_ = b[20 + jl + 8:]
-    g["images"] = [{"uri": f"ops-props_{k}.png"} for k in ("albedo", "normal", "orm")]
+    g["images"] = [{"uri": f"ops-props_{k}.png"} for k in ("albedo", "normal", "orm")] + [{"uri": "york-map.png"}]
     g["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}]
-    g["textures"] = [{"source": i, "sampler": 0} for i in range(3)]
+    g["textures"] = [{"source": i, "sampler": 0} for i in range(4)]
     g["materials"] = [
         {"name": "props", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 1.0, "metallicRoughnessTexture": {"index": 2}},
          "normalTexture": {"index": 1}, "occlusionTexture": {"index": 2}},
         {"name": "screen", "pbrMetallicRoughness": {"baseColorFactor": [0.80, 0.79, 0.75, 1], "metallicFactor": 0.0, "roughnessFactor": 0.95}},
         {"name": "whiteboard", "pbrMetallicRoughness": {"baseColorFactor": [0.86, 0.86, 0.84, 1], "metallicFactor": 0.0, "roughnessFactor": 0.15}},
+        {"name": "yorkmap", "pbrMetallicRoughness": {"baseColorTexture": {"index": 3}, "metallicFactor": 0.0, "roughnessFactor": 0.2},
+         "emissiveTexture": {"index": 3}, "emissiveFactor": [1, 1, 1]},
+        {"name": "lamp", "pbrMetallicRoughness": {"baseColorFactor": [0.95, 0.94, 0.9, 1], "metallicFactor": 0.0, "roughnessFactor": 0.6},
+         "emissiveFactor": [1, 0.97, 0.9]},
     ]
     for me in g["meshes"]:
         for p_ in me["primitives"]:
-            p_["material"] = 1 if me["name"].startswith("roller_screen_fabric") else 2 if me["name"].startswith("whiteboard_face") else 0
+            n_ = me["name"]
+            p_["material"] = (1 if n_.startswith("roller_screen_fabric") else 2 if n_.startswith("whiteboard_face") else 3 if n_.startswith("york_board_map")
+                              else 4 if n_.startswith("fluorescent_trough_diffuser") else 0)
     js = json.dumps(g, separators=(",", ":")).encode(); js += b" " * ((4 - len(js) % 4) % 4)
     out = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(bin_)) + struct.pack("<II", len(js), 0x4E4F534A) + js
     out += struct.pack("<II", len(bin_), 0x004E4942) + bin_
