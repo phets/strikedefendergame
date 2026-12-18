@@ -112,7 +112,7 @@ export function createTableInput(p: TableParts) {
     p.root.addEventListener('contextmenu', e => { e.preventDefault(); });
     p.root.addEventListener('pointermove', e => { st.hovered = st.view === 'table' && !st.busy ? areaAt(e.clientX, e.clientY) : null; });
     p.root.addEventListener('pointerleave', () => { st.hovered = null; });
-    bindKeys('table', tableKeys({ isLive: () => st.isDrawing && st.view === 'table' && !st.busy, missions: () => modelAt(st).missions, pick: pickAndBrief, isMenuUp: () => !!p.wall?.kind && p.wall.kind !== 'brief' }));
+    bindKeys('table', tableKeys({ isLive: () => st.isDrawing && st.view === 'table' && !st.busy, missions: () => modelAt(st).missions, pick: pickAndBrief, isMenuUp: () => isMenuUp(p) }));
   };
   /** The projector's hover and hatching set for now: the hovered area's border bolder, the picked area hatched as far
    * as the pen has got, the one wiped fading. */
@@ -125,4 +125,11 @@ export function createTableInput(p: TableParts) {
     room.projector.hatch(k(st.hatched), laid, left > 0 ? k(st.wiped) : -1, left);
   };
   return { reportPick, pick, pickAndBrief, start, press, listen, showPicks, areaAt };
+}
+
+/** Whether the ESC menu is up (no digit picks a mission then): on the wall's screen, or in the operations room a sheet
+ * of it on the middle screen (its list on the left one is always up). */
+function isMenuUp(p: TableParts): boolean {
+  const menu = p.sheet !== undefined ? p.sheet : p.wall;
+  return !!menu?.kind && menu.kind !== 'brief';
 }

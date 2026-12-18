@@ -7,12 +7,13 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { convertToTexture, diffuseColor, dot, float, mix, mrt, normalView, output, pass, positionWorld, smoothstep, step, vec3, vec4 } from 'three/tsl';
+import { agxToneMapping, convertToTexture, diffuseColor, dot, float, max, mix, mrt, normalView, output, pass, positionWorld, renderOutput, smoothstep, step, toneMappingExposure, vec3, vec4 } from 'three/tsl';
+import { isOpsRoom } from '../room/opsRoom';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { lookGrade } from '../../render/core/battleLook';
 import { graded } from '../../render/core/grade';
-import { RELIEF_MARK, WORLD_GAIN } from './relief';
+import { RELIEF_MARK, ROOM_MARK, WORLD_GAIN } from './relief';
 import type { Room } from './room';
 import { LAMP_SHARE, REACH, TABLE_BLUR, WORLD_FADE } from './tableUniforms';
 
@@ -104,9 +105,32 @@ export function buildChain(p: ChainParts): TableChain {
   const seen = mix(roomLit, worldLit, near.mul(WORLD_FADE));
   // (The battle's own last grade over the table too (battleLook.ts: the lamp's tint and pool, the tilt-shift), its blur
   // the table's, closing to the battle's as the dive lands: one look from the table into the battle.)
-  const aa = fxaa(convertToTexture(lookGrade(vec4(graded(seen), 1), TABLE_BLUR, float(1).sub(LAMP_SHARE)), null, null, { depthBuffer: false }));
+  const look = lookGrade(vec4(graded(seen), 1), TABLE_BLUR, float(1).sub(LAMP_SHARE));
+  // (The operations room: tone-mapped here, its own surfaces (marked: relief.ts ROOM_MARK) keeping their hue;
+  // the renderer's own tone map and encoding then off.)
+  const isOps = isOpsRoom();
+  const isRoom = step(ROOM_MARK - 0.1, markAt).mul(step(markAt, ROOM_MARK + 0.1));
+  const toned = isOps ? renderOutput(vec4(roomToned(look.rgb, isRoom), 1), THREE.NoToneMapping) : look;
+  if (isOps) pipeline.outputColorTransform = false;
+  const aa = fxaa(convertToTexture(toned, null, null, { depthBuffer: false }));
   // (FXAA reads its input from a render target of its own: freed with the rest, as it kept two textures a trip.)
   passes.push({ dispose: () => (aa as unknown as { textureNode: { dispose(): void } }).textureNode.dispose() });
   pipeline.outputNode = aa as unknown as THREE.Node;
   return { pipeline, scenePass, worldPass, passes };
+}
+
+/** How far into the highlights the room's colours keep their own hue (the tone map's luminance), and where they have
+ * gone over wholly to its colour (its roll-off to white: the lit screens). */
+const HUE_KEPT = { from: 0.55, to: 0.95 } as const;
+
+/** Linear colour `c` tone-mapped by the renderer's AgX at its exposure, its hue kept where `share` (1 the room's own
+ * things): AgX's toe takes a dark colour's weaker channels to nothing (the operations room's orange chair, lit by the
+ * bounce alone, came out pure red, where Blender drew it orange: docs/roles/rendering.md, 2026-12-18), so there the
+ * colour is the scene's own, scaled to the tone map's luminance (held in gamut), going over to AgX's in the
+ * highlights. */
+function roomToned(c: THREE.Node<'vec3'>, share: THREE.Node<'float'>): THREE.Node<'vec3'> {
+  const LUMA = vec3(0.2126, 0.7152, 0.0722), t = agxToneMapping(c, toneMappingExposure) as unknown as THREE.Node<'vec3'>;
+  const lt = dot(t, LUMA), kept = c.mul(lt.div(dot(c, LUMA).max(1e-6))), most = max(max(kept.r, kept.g), max(kept.b, 1));
+  const hue = kept.div(most);
+  return mix(t, mix(hue, t, smoothstep(HUE_KEPT.from, HUE_KEPT.to, lt)), share.clamp(0, 1));
 }

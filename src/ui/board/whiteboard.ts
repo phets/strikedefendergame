@@ -131,6 +131,10 @@ export interface Whiteboard {
   readonly sheetAt: { push: number; across: number; down: number; turn: number; lift: number };
   /** Each frame: the board's motion and its place. */
   tick(): void;
+  /** The projector's light on the screen now (the ops room's bounce, src/ui/room/roomBounce.ts): how far it is on (0 the
+   * screen rolled up and the lamp off, 1 down and lit) and the colour the screen throws back (the slide's average over
+   * the lamp's white, the bare light's white without a slide), linear 0 to 1. */
+  readonly light: { on: number; rgb: [number, number, number] };
   /** How far the camera has risen from the table to the wall's screen (0 to 1, eased): the page tilts its own camera
    * up as far (the world's, or the table room's). */
   readonly lift: number;
@@ -160,7 +164,14 @@ export interface Whiteboard {
  * stopwatch's, whose presses stay its own), whether the screen fills the view (`fill`: no stopwatch beside it, the
  * table room's), whether it carries the title's 1985 (`withYear`: the opening's, a texture of its own), and whether it
  * is the battle's, the result's screen (`forResult`, by default; the table room's is not). */
-export interface BoardMount { attach?: boolean; before?: Element | null; fill?: boolean; withYear?: boolean; forResult?: boolean }
+export interface BoardMount { attach?: boolean; before?: Element | null; fill?: boolean; withYear?: boolean; forResult?: boolean; world?: BoardWorld }
+
+/** A board standing in the room's world (the ops room's pull-down screens, `?room=ops`, src/ui/room/roomScreens.ts),
+ * not in a view's overlay: its face's middle when down, its turn (the face's +Z its front), its scale (room metres a
+ * board metre), the projector's way (toward the lens from the face, world), and the screen's roll (0 up, 1 down: the
+ * room's fabric and slat moved with it). Its light is drawn on its face; the room's own wall, roller and slat stand in
+ * for the board's; its presses are taken over its words only (the table stays live round it). */
+export interface BoardWorld { at: THREE.Vector3; turn: THREE.Quaternion; scale: number; lamp: THREE.Vector3; roll(down: number): void }
 
 /** A slide painted already: its picture (SLIDE_SIZE, the light let through), drawn as it is. */
 interface BoardPicture { picture: HTMLCanvasElement }
@@ -184,6 +195,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   // right, -1 its left): the hand laying it on, handPush.ts.)
   const liftU = uniform(0), liftSideU = uniform(1);
   const lampU = uniform(new THREE.Vector3(0, 0, 1));
+  // (How far a world board's screen is pulled down, 0 to 1: its face shown only down to there. 1 elsewhere.)
+  const rollU = uniform(1), world = mount.world;
   // The dust on the projector's glass (the owner, 2026-12-13: "Yes, build it"): soft specks and a hair, fixed to the
   // projector, not the slide (they stay put through a slide change and on the bare light), multiplied into its light;
   // one small texture painted once.
@@ -269,6 +282,10 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     const through = mix(vec3(1, 1, 1), ink, onSheet).mul(film).mul(year).mul(mix(vec3(1, 1, 1), vec3(...HOVER_PEN.rgb), share)).mul(pen);
     const white = vec3(0.9, 0.905, 0.91);
     faceMat.colorNode = lit(white.mul(through), 0.06, 30, px, py);
+    // (A world board's face only as far as its screen is pulled down, from its top.)
+    faceMat.opacityNode = step(float(H / 2 + 1e-4).sub(rollU.mul(H + 2e-4)), positionLocal.y);
+    // (In the room the face stands among the room's things: hidden behind what is nearer, as they are.)
+    faceMat.depthTest = !!world;
   }
   // The room: the wall near black, the faintest plaster tone where the projector's spill reaches round the screen; under
   // its foot the darkness the table's far edge falls into (the map dimmed toward its far edge, no seam).
@@ -318,6 +335,10 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   dustMat.colorNode = vec3(float(1).sub(float(1).sub(dustNode.sample(vec2(uv().x, float(1).sub(uv().y))).r).mul(DUST_GAIN)));
   const dustMesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * LIGHT.hx, 2 * LIGHT.hy).translate(0, H / 2, 0.001), dustMat);
   dustMesh.renderOrder = ORDER - 0.1 + 2 * 0.02 + 0.01; dustMesh.frustumCulled = false; dustMesh.visible = false;
+  dustMat.depthTest = !!world;
+  // (A world board draws its face alone: the room's wall, roller, slat and cord stand for the rest; its screen hangs
+  // straight.)
+  if (world) { for (const m of meshes) m.visible = m === faceMesh; screen.rotation.x = 0; }
   screen.add(dustMesh);
   // The dust in the projector's beam: a few motes in its cone between the lens and the screen, over the face.
   const motes = createBeamMotes({ hx: LIGHT.hx, hy: LIGHT.hy, floorY: -H / 2 - WALL.foot });
@@ -330,7 +351,9 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   // The presses: a layer over the whole view while the wall is up (no press reaches the map behind it), under the
   // stopwatch's (its presses stay its own: put before it).
   const catcher = host.insertBefore(Object.assign(document.createElement('div'), { className: 'board-presses' }), mount.before && mount.before.parentElement === host ? mount.before : null);
-  catcher.style.cssText = 'position:fixed;inset:0;z-index:2;display:none;touch-action:none';
+  // (A world board's layer lets every press through but on its words: the table round it stays live.)
+  catcher.style.cssText = `position:fixed;inset:0;z-index:2;display:none;touch-action:none${world ? ';pointer-events:none' : ''}`;
+  const listening = new AbortController();
   /** The checks' and the tools' hooks on the presses' layer (as the old panels' DOM carried them): its classes name the
    * panel on (`pause open`, the smoke's), `data-smoke="result"` while the result is on, and a hit area over each word
    * and scale (`data-do` its id, its id a class too): a press there is the layer's own. */
@@ -350,7 +373,7 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       const b = boxOf(id);
       if (!b) continue;
       const a = api.pageOf(b.u0, b.v0), z = api.pageOf(b.u1, b.v1);
-      const css = `position:absolute;left:${Math.min(a.x, z.x).toFixed(1)}px;top:${Math.min(a.y, z.y).toFixed(1)}px;width:${Math.abs(z.x - a.x).toFixed(1)}px;height:${Math.abs(z.y - a.y).toFixed(1)}px`;
+      const css = `position:absolute;left:${Math.min(a.x, z.x).toFixed(1)}px;top:${Math.min(a.y, z.y).toFixed(1)}px;width:${Math.abs(z.x - a.x).toFixed(1)}px;height:${Math.abs(z.y - a.y).toFixed(1)}px${world ? ';pointer-events:auto;cursor:pointer' : ''}`;
       let el = hits.get(id);
       if (!el) { el = catcher.appendChild(Object.assign(document.createElement('div'), { className: id })); el.dataset.do = id; hits.set(id, el); }
       if (el.style.cssText !== css) el.style.cssText = css;
@@ -421,21 +444,22 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
     const pv = 0.012, pu = pv / ASPECT;
     return { u0: b.u0 - pu, v0: b.v0 - pv, u1: b.u1 + pu, v1: b.v1 + pv };
   };
-  catcher.addEventListener('pointermove', e => {
-    if (!isLive()) return;
+  // (A world board hears the pointer over the whole page, its layer being open: the hover leaves its words too.)
+  (world ? window : catcher).addEventListener('pointermove', (e: Event) => {
+    if (!isLive() || !(e instanceof PointerEvent)) return;
     const q = at(e.clientX, e.clientY);
     if (st.drag) { if (q) st.input?.drag(st.drag, q[0]); return; }
     const id = q ? hitAt(st.slide!, st.boxes, q[0], q[1]) : null;
     hover(id);
-    catcher.style.cursor = id ? 'pointer' : '';
-  });
+    if (!world) catcher.style.cursor = id ? 'pointer' : '';
+  }, { signal: listening.signal });
   catcher.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation();
     if (!isLive() || e.button !== 0) return;
     const q = at(e.clientX, e.clientY), id = q ? hitAt(st.slide!, st.boxes, q[0], q[1]) : null;
     if (!id || !q) return;
     hover(id);
-    if (st.slide!.items.some(it => it.kind === 'scale' && it.id === id)) { st.drag = id; catcher.setPointerCapture(e.pointerId); }
+    if (st.slide!.items.some(it => it.kind === 'scale' && it.id === id)) { st.drag = id; (world ? e.target as Element : catcher).setPointerCapture(e.pointerId); }
     st.input?.press(id, q[0]);
   });
   const release = () => { if (st.drag) { st.drag = null; } st.input?.release(); };
@@ -454,10 +478,12 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       const g = canvas.getContext('2d')!;
       g.globalCompositeOperation = 'copy'; g.drawImage(slide.picture, 0, 0, canvas.width, canvas.height); g.globalCompositeOperation = 'source-over';
       st.slide = { items: [], controls: [] }; st.boxes = new Map(); tex.needsUpdate = true; hover(null);
+      if (world) averageOf(canvas, slideRgb);
       return;
     }
     const p = paintBoardSlide(canvas, slide);
     st.slide = slide; st.boxes = p.boxes; tex.needsUpdate = true;
+    if (world) averageOf(canvas, slideRgb);
     // (The underline follows a word that moved, kept as laid: the graphics' live numbers redraw the slide four times a
     // second, and a line laid afresh each time flickered.)
     const l = st.hovered ? lineOf(st.hovered) : null;
@@ -468,13 +494,22 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
   // (A slide pulled off: slow to leave, then quick. Its push on is the hand's, handPush.ts.)
   const pushed = (t: number) => 1 - (1 - t) ** 3;
   const lens = { fov: 70, aspect: 1 }, fitBox: NdcBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
+  /** The slide's average colour (a world board's: the room's bounce), and the light's state handed out. */
+  const slideRgb: [number, number, number] = [1, 1, 1], light = { on: 0, rgb: [1, 1, 1] as [number, number, number] };
   const api: Whiteboard = {
     get kind() { return st.next?.kind ?? (st.toShown > 0 ? st.kind : null); },
     get hovered() { return st.hovered; },
     get changeS() { return st.swap?.t ?? null; },
     get sheetAt() { return { push: pushU.value, across: acrossU.value, down: downU.value, turn: turnU.value, lift: liftU.value }; },
     get isLive() { return isLive(); },
-    get lift() { return inOut(st.shown); },
+    get lift() { return world ? 0 : inOut(st.shown); },
+    get light() {
+      // (The bare light white; the sheet's average as far as it is pushed on.)
+      const on = world && group.visible ? inOut(st.shown) : 0, k = Math.min(1, Math.max(0, pushU.value));
+      for (let c = 0; c < 3; c++) light.rgb[c] = 1 + (slideRgb[c]! - 1) * k;
+      light.on = on;
+      return light;
+    },
     boxOf,
     slow(pace) { st.pace = pace; },
     stepBy(s) { st.stepS += s; },
@@ -581,6 +616,8 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
         // (Not the beam's motes: their pipeline is built at the first ESC, not in the battle's start-up frames.)
         motes.mesh.visible = false; dustMesh.visible = false;
         group.position.set(40, 0, -3); group.rotation.set(0, 0, 0); group.scale.setScalar(1);
+        // (A world board's face drawn wholly cut away: its pipeline built, nothing seen.)
+        if (world) { rollU.value = 0; world.roll(0); }
         return;
       }
       const isOut = st.shown > 0;
@@ -588,25 +625,13 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       if (!isOut) {
         if (st.kind && st.toShown === 0) { st.kind = null; st.input = null; }
         catcher.style.display = 'none'; catcher.className = 'board-presses'; delete catcher.dataset.smoke;
+        world?.roll(0);
         return;
       }
       // Its place: the screen on the wall square on to the viewer, left of the stopwatch (its box, the watch's share of
       // the screen's height and a margin), the wall's foot above the shelf.
       const cam = overlay.camera;
-      lens.fov = cam.fov; lens.aspect = cam.aspect;
-      const watchW = (0.3 * innerHeight) / Math.max(1, innerWidth) * 2;
-      // (Filling the view where there is no watch beside it: the table room's.)
-      if (mount.fill) { fitBox.x0 = -0.95; fitBox.x1 = 0.95; fitBox.y0 = -0.86; fitBox.y1 = 0.94; }
-      else { fitBox.x0 = -0.9; fitBox.x1 = 0.95 - watchW; fitBox.y0 = -0.56; fitBox.y1 = 0.86; }
-      const pose = boardPose(lens, OUTER.w, OUTER.h, fitBox);
-      st.pose = pose;
-      // (The camera rising from the table to the wall behind it: the wall and its screen come down into the view from
-      // above as the page's camera tilts up (lift), eased in and out; the projector's light and the slide hang with the
-      // screen.)
-      const viewH = 2 * -pose.z * Math.tan((cam.fov * Math.PI) / 360), off = (1 - inOut(st.shown)) * (viewH / 2 - pose.y + (H / 2 + WALL.foot) * pose.scale + 0.05);
-      group.position.set(pose.x, pose.y + off, pose.z);
-      group.rotation.set(0, 0, 0);
-      group.scale.setScalar(pose.scale);
+      if (world) placeInWorld(world); else placeInOverlay(cam);
       shiftU.value = 0;
       if (st.hand) {
         const h = handPushAt(st.hand.t, PUSH_TRAVEL, PUSH_TURN, MOTION.handS, st.hand.e);
@@ -623,14 +648,14 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
         dustTex.flipY = false; dustTex.generateMipmaps = false; dustTex.minFilter = THREE.LinearFilter; dustTex.magFilter = THREE.LinearFilter;
         dustNode.value = dustTex;
       }
-      motes.mesh.visible = true; dustMesh.visible = true;
-      motes.place(group, cam, innerHeight);
+      motes.mesh.visible = !world; dustMesh.visible = true;
+      if (!world) motes.place(group, cam, innerHeight);
       // The presses taken over the whole view while the wall is up (none reaches the map behind it), its hooks placed.
       catcher.style.display = st.shown >= 1 ? '' : 'none';
       placeHits();
     },
     dispose() {
-      ahead.length = 0; urgent.clear();
+      ahead.length = 0; urgent.clear(); listening.abort();
       group.removeFromParent();
       for (const m of meshes) m.geometry.dispose();
       for (const m of [faceMat, shadow, wallMat, darkMat]) m.dispose();
@@ -638,5 +663,44 @@ export function createWhiteboard(overlay: { scene: THREE.Scene; camera: THREE.Pe
       catcher.remove();
     },
   };
+  /** The board in the overlay: the screen on the wall square on to the viewer through `cam`, left of the stopwatch
+   * (its box, the watch's share of the screen's height and a margin), the wall's foot above the shelf. */
+  function placeInOverlay(cam: THREE.PerspectiveCamera): void {
+    lens.fov = cam.fov; lens.aspect = cam.aspect;
+    const watchW = (0.3 * innerHeight) / Math.max(1, innerWidth) * 2;
+    // (Filling the view where there is no watch beside it: the table room's.)
+    if (mount.fill) { fitBox.x0 = -0.95; fitBox.x1 = 0.95; fitBox.y0 = -0.86; fitBox.y1 = 0.94; }
+    else { fitBox.x0 = -0.9; fitBox.x1 = 0.95 - watchW; fitBox.y0 = -0.56; fitBox.y1 = 0.86; }
+    const pose = boardPose(lens, OUTER.w, OUTER.h, fitBox);
+    st.pose = pose;
+    // (The camera rising from the table to the wall behind it: the wall and its screen come down into the view from
+    // above as the page's camera tilts up (lift), eased in and out; the projector's light and the slide hang with the
+    // screen.)
+    const viewH = 2 * -pose.z * Math.tan((cam.fov * Math.PI) / 360), off = (1 - inOut(st.shown)) * (viewH / 2 - pose.y + (H / 2 + WALL.foot) * pose.scale + 0.05);
+    group.position.set(pose.x, pose.y + off, pose.z);
+    group.rotation.set(0, 0, 0);
+    group.scale.setScalar(pose.scale);
+  }
+  /** A world board at its place in the room, its face cut to its screen's roll, the room's screen rolled with it. */
+  function placeInWorld(w: BoardWorld): void {
+    const down = inOut(st.shown);
+    group.position.copy(w.at); group.quaternion.copy(w.turn); group.scale.setScalar(w.scale);
+    rollU.value = down; lampU.value.copy(w.lamp);
+    w.roll(down);
+  }
   return api;
 }
+
+/** The mean colour of `canvas` into `out` (linear, 0 to 1): drawn down to a few texels and read back. */
+function averageOf(canvas: HTMLCanvasElement | OffscreenCanvas, out: [number, number, number]): void {
+  const n = AVERAGE_PX, small = averageCanvas ??= Object.assign(document.createElement('canvas'), { width: n, height: n });
+  const g = small.getContext('2d', { willReadFrequently: true })!;
+  g.clearRect(0, 0, n, n); g.drawImage(canvas, 0, 0, n, n);
+  const px = g.getImageData(0, 0, n, n).data, sum = [0, 0, 0];
+  for (let i = 0; i < px.length; i += 4) for (let c = 0; c < 3; c++) sum[c]! += (px[i + c]! / 255) ** 2.2;
+  for (let c = 0; c < 3; c++) out[c] = sum[c]! / (n * n);
+}
+
+/** The side of the few texels a slide's mean colour is read from, and their canvas (made once a page). */
+const AVERAGE_PX = 8;
+let averageCanvas: HTMLCanvasElement | null = null;

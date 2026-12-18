@@ -105,4 +105,7 @@ export interface TableParts {
   /** The screen on the wall behind the table (src/ui/board): the opening's slides, the map's menu, the graphics panel;
    * made with the room's first frame, taken away with the table (null: none now). */
   wall: Whiteboard | null;
+  /** The operations room's middle screen (`?room=ops`): the sheets the list on the left screen (`wall`) opens and the
+   * missions' briefings; rolled up at rest (null or absent: none, the case room). */
+  sheet?: Whiteboard | null;
 }

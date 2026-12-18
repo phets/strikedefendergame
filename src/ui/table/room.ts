@@ -29,6 +29,9 @@ import leroyLettering from '../fonts/leroy-lettering.woff?url';
 import { slideFaceIn } from '../board/boardArt';
 import { buildOpsRoom, isOpsRoom } from '../room/opsRoom';
 import { bedUnder } from '../room/roomModules';
+import { findScreens, type ScreenName } from '../room/roomScreens';
+import { createRoomLights, type RoomLights } from '../room/roomLights';
+import type { BoardWorld } from '../board/whiteboard';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
 const TOP_M = { w: 160, d: 90 } as const;
@@ -96,7 +99,14 @@ export interface Room {
   /** The opening's pictures for the screen on the wall behind the table (wallSlides.ts: FEZ GAMES, the game's title
    * over 1985): the case's lid carries no projected name or year any more (the owner, 2026-12-12). */
   readonly wall: WallTitle;
+  /** The operations room's (`?room=ops`): its two screens' places for the boards (left the list, middle the sheet)
+   * and its lights (src/ui/room/roomLights.ts); null: the case room. */
+  readonly ops: { screens: Partial<Record<ScreenName, BoardWorld>>; lights: RoomLights } | null;
 }
+
+/** The operations room's table light: its rectangle over the map's well, a hair past its edges (the map's own edge
+ * lit, the wooden rim round it in the room's dark: the mock-up R5). */
+const OPS_POOL = 1.01;
 
 /** The room built: the table, the light and the case; the opening's slides painted (the year's behind the first
  * frames: `whenYear`). */
@@ -111,7 +121,7 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   lamp.castShadow = shadows; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -0.0006; lamp.shadow.camera.near = 1.2; lamp.shadow.camera.far = LENS.up + 1;
   lamp.position.set(0, TABLE.top + LENS.up, 0);
   scene.add(fill, lamp, lamp.target);
-  const projector = createProjector(lamp, TABLE.top), motes = createTableMotes(scene, TABLE.top);
+  const projector = createProjector(lamp, TABLE.top, isOpsRoom()), motes = createTableMotes(scene, TABLE.top);
   const top = new THREE.Mesh(new THREE.PlaneGeometry(TOP_M.w, TOP_M.d), formica(projector.inkShade()));
   top.rotation.x = -Math.PI / 2; top.position.y = TABLE.top; top.receiveShadow = true;
   scene.add(top);
@@ -121,14 +131,23 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   scene.add(zarges.group);
   // (`?room=ops`, the operations room: no case and no Formica top; the room (3D Models' and grey boxes) round the map, which
   // lies where the open case's lid holds it (its lid's frame at rest, open, kept in `mapHolder`).)
-  let mapHolder: THREE.Group | null = null;
+  let mapHolder: THREE.Group | null = null, ops: Room['ops'] = null;
   if (isOpsRoom()) {
     zarges.drop(0, 0); zarges.lid(1); zarges.group.updateMatrixWorld(true);
     mapHolder = new THREE.Group();
     mapHolder.name = 'ops room map';
     mapHolder.matrixAutoUpdate = false; mapHolder.matrix.copy(zarges.lidInner.matrixWorld);
     zarges.group.visible = false; top.visible = false;
-    scene.add(await buildOpsRoom(L, TABLE.top), mapHolder);
+    const built = await buildOpsRoom(L, TABLE.top);
+    scene.add(built, mapHolder);
+    // (Lit only by its three projectors: the old fill gone, no fog; the table's lamp thrown onto the map alone, the
+    // screens' lights and the bounce over the room's own materials.)
+    scene.remove(fill); scene.fog = null;
+    const onMap = (LENS.up - L.hingeY) / LENS.up, pool: Frame = { x: 0, z: L.lidZ, hx: (L.innerW / 2) * OPS_POOL / onMap, hz: (L.innerD / 2) * OPS_POOL / onMap };
+    frames.title = pool; frames.chooser = pool;
+    projector.frame(pool); motes.frame(pool);
+    const screens = findScreens(built);
+    ops = { screens, lights: createRoomLights(built, { ...(screens.left ? { left: screens.left.place } : {}), ...(screens.middle ? { middle: screens.middle.place } : {}) }, lamp, new THREE.Vector3(pool.x, TABLE.top + L.hingeY, pool.z)) };
   }
   // (The wall sheets' two faces for the logo's and the title's sheets: else a fallback face is painted.)
   await slideFaceIn({ typed: specialElite, lettered: leroyLettering });
@@ -136,13 +155,14 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   // (The opening's slides for the wall's screen, painted behind the olive screen.)
   const wall = paintWallTitle(GAME_TITLE);
   await waitNextFrame();
-  return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, wall, mapHolder });
+  return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, wall, mapHolder, ops });
 }
 
 /** What the room's moves work on. */
 interface Parts { lamp: THREE.SpotLight; fill: THREE.HemisphereLight; projector: Projector; motes: ReturnType<typeof createTableMotes>; zarges: ZargesCase; L: ZargesLayout; frames: { title: Frame; chooser: Frame }; wall: WallTitle;
   /** The operations room's map holder (`?room=ops`): the map laid there, no case; null: the case. */
-  mapHolder: THREE.Group | null }
+  mapHolder: THREE.Group | null;
+  ops: Room['ops'] }
 
 /** A frame `u` of the way from `a` to `b`. */
 const frameBetween = (a: Frame, b: Frame, u: number): Frame => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, hx: a.hx + (b.hx - a.hx) * u, hz: a.hz + (b.hz - a.hz) * u, lz: (a.lz ?? a.z) + ((b.lz ?? b.z) - (a.lz ?? a.z)) * u });
@@ -159,7 +179,7 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
     p.projector.slideShown(on, picture ?? undefined);
   };
   return {
-    scene, lights: [p.lamp, p.fill], projector: p.projector, zarges: p.zarges, layout: p.L, frames: p.frames, wall: p.wall,
+    scene, lights: p.ops ? [p.lamp, ...p.ops.lights.own] : [p.lamp, p.fill], projector: p.projector, zarges: p.zarges, layout: p.L, frames: p.frames, wall: p.wall, ops: p.ops,
     place(t) {
       table = t; missionBytes = t.slide?.bytes ?? null;
       // (The operations room: the map alone, on its table; the units' tray is P9's, on the middle screen.)
