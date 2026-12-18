@@ -53,6 +53,11 @@ try {
   const live = await open('&live=1');
   await live.screenshot({ path: join(out, 'live-1920x1080.png') });
   report.times.live = await live.evaluate(() => window.__table.frames(240));
+  // The hidden key's readout: shown, its line read, hidden again.
+  await live.keyboard.press('Backquote'); await live.waitForTimeout(600);
+  report.readout = await live.evaluate(() => document.querySelector('.ops-live-readout')?.textContent ?? null);
+  await live.screenshot({ path: join(out, 'live-readout-1920x1080.png'), clip: { x: 1500, y: 1040, width: 420, height: 40 } });
+  await live.keyboard.press('Backquote');
   // The first cabinet moved 0.5 m south in the file: the time until the page has it.
   let t0 = Date.now(), seen = rebuilt(live, 15000);
   move(MOVE.path, MOVE.by); moved = true;
