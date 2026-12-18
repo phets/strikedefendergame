@@ -63,6 +63,8 @@ const KIND = 'brief';
 /** The briefing over the screen's parts `p`. */
 export function createTableBrief(p: TableParts) {
   const { st } = p;
+  /** The screen the briefing comes down on: the wall's, or the operations room's middle one. */
+  const screenOf = () => (p.sheet !== undefined ? p.sheet : p.wall);
   /** The mission whose briefing is up (or coming), its keys' choice, a START waiting for the screen to roll up, and
    * whether the open missions' briefings were pushed to be painted ahead (once each time the case is opened). */
   let shown: string | null = null, focus = 'start', starting: string | null = null, warmed = false;
@@ -78,14 +80,14 @@ export function createTableBrief(p: TableParts) {
   const input: BoardInput = { press: id => act(id), drag: () => {}, release: () => {}, hover: id => { if (id) focus = id; } };
   /** What START and BACK do. */
   const act = (id: string) => {
-    const wall = p.wall;
+    const wall = screenOf();
     if (!wall || wall.kind !== KIND || !shown) return;
     if (id === 'start') { starting = shown; shown = null; wall.hide(KIND); }
     else if (id === 'back') { shown = null; wall.hide(KIND); }
   };
   /** Mission `id`'s briefing on the wall: the screen pulled down with it, or its slide changed in. */
   const show = (id: string) => {
-    const wall = p.wall, slide = wall && !st.busy && st.view === 'table' && openMission(st, id) ? slideOf(id) : null;
+    const wall = screenOf(), slide = wall && !st.busy && st.view === 'table' && openMission(st, id) ? slideOf(id) : null;
     if (!wall || !slide || id === shown || starting) return;
     focus = 'start';
     if (wall.kind === KIND && shown) wall.change(slide, input, 1, focus); else wall.show(KIND, slide, input, focus);
@@ -95,7 +97,7 @@ export function createTableBrief(p: TableParts) {
    * the choice; a digit is the table's (another mission's briefing). */
   bindKeys('brief', {
     down(e) {
-      const wall = p.wall;
+      const wall = screenOf();
       if (!wall || wall.kind !== KIND || !shown || e.altKey || e.ctrlKey || e.metaKey) return false;
       const controls = ['start', 'back'], moved = focusAfter(e.code, controls.indexOf(focus), controls.length);
       if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); if (wall.isLive) act('back'); return true; }
@@ -107,17 +109,17 @@ export function createTableBrief(p: TableParts) {
   // The pictures' hook (read-only): a briefing's sheet on the board's light, and whether one is up.
   (window as { __brief?: unknown }).__brief = {
     picture: (id: string) => { const sl = slideOf(id); return sl ? sheetPicture(sl).toDataURL('image/png') : null; },
-    shown: () => shown, isLive: () => p.wall?.kind === KIND && p.wall.isLive, warming: () => !!p.wall?.isWarming,
+    shown: () => shown, isLive: () => screenOf()?.kind === KIND && !!screenOf()?.isLive, warming: () => !!screenOf()?.isWarming,
   };
   return {
     show,
     /** Whether a briefing is up (or coming). */
-    isUp: () => !!shown && p.wall?.kind === KIND,
+    isUp: () => !!shown && screenOf()?.kind === KIND,
     /** Each frame: a START waiting starts once the screen is rolled up (the dive takes the camera down from the table,
      * not from the wall); the open missions' briefings pushed to be painted ahead once the case is open and idle (the
      * world laid in). A press before that paints its own briefing first, the screen waiting on its bare light. */
     step() {
-      const wall = p.wall;
+      const wall = screenOf();
       if (starting && (!wall || wall.lift <= 0)) { const id = starting; starting = null; p.input.start(id); }
       // (Only once the picked mission's world is laid into the table: its build's own work and collections, behind the
       // table, landed on the briefings' steps and made them 18-41 ms.)

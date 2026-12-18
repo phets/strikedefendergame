@@ -1,0 +1,25 @@
+{
+ "errors": [],
+ "times": {
+  "rolled-1920x1080": {
+   "cpuMs": 4.044999999987582,
+   "worstMs": 10.599999994039536,
+   "gpuMs": null
+  },
+  "hog-1920x1080": {
+   "cpuMs": 3.114166666691502,
+   "worstMs": 5,
+   "gpuMs": null
+  },
+  "rolled-1366x768": {
+   "cpuMs": 3.0566666667039195,
+   "worstMs": 4.5999999940395355,
+   "gpuMs": null
+  },
+  "hog-1366x768": {
+   "cpuMs": 3.488333333345751,
+   "worstMs": 6.5,
+   "gpuMs": null
+  }
+ }
+}

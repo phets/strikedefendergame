@@ -116,6 +116,32 @@ This game is WebGPU (HOUSE-RULES 0).
 - **Tools on a local branch** (`sdg-table`, 1f94e1f, never pushed): `?logBuilds` (logs every pipeline built after
   Start) and a smoke start-profile. They're worth a tools-only PR when the next first-frame hunt needs them.
 
+## Current state (2026-12-18)
+
+- **The ops room's screens and light** (`art/ops-room-p1p2`, `?room=ops` only, P1 and P2 of the build plan, the
+  owner's rule of 2026-12-17: only three overhead projectors light the room, the rest is their bounce). The wall-screen
+  slides now stand on the room's two pull-down screens in world space (`whiteboard.ts` `BoardMount.world`,
+  `src/ui/room/roomScreens.ts`): the left screen always shows the ESC list, and the middle one rolls down with what the
+  list opens or a mission's briefing (`escMenu.ts` docked mode, `sheet`). At rest it is rolled up and dark. A world
+  board's presses are taken over its words only, so the table stays live. Light (`src/ui/room/roomLights.ts`): the
+  table lamp's picture is a plain rectangle over the map (`createProjector(..., isSquare)`) and is in no room material's
+  `lightsNode`, so its pool never reaches the floor. Each screen has a spot with the cut-corner frame and a halo for
+  spill, no shadow. The bounce stand-in (`roomBounce.ts`, P3) is three point lights (in front of each screen, over the
+  map), each coloured by its slide's average and gone when its projector is off. The room's own lights are kept out of
+  the scene, so the relief and the world are lit by the lamp alone. The hemisphere fill and the fog are gone in the room.
+- **Why the orange chair read red and the wood salmon:** three's AgX toe crushes a dark colour's weaker channels (the
+  orange chair in the bounce came out (32, 1, 0)). The table grade's 1.2 saturation and per-channel contrast push the
+  same way. The wood was salmon because the lamp's pool lit the dark brown rim at full strength. Fix: in the ops room
+  the chain tone-maps itself (`tableChain.ts roomToned`, `pipeline.outputColorTransform = false`). Surfaces marked as
+  the room's (`relief.ts ROOM_MARK` in the albedo alpha) keep their own hue at AgX's luminance, going over to AgX's
+  colour in the highlights. The relief, the world and the screens' faces are tone-mapped as before (on the faces, kept
+  hue turned the lens's colour split into cyan and red letters). The lamp's rectangle now stops at the map's edge.
+  Frame time on the 5080 at 1920 × 1080: about 3.1 ms a frame (CPU plus GPU wait, `__table.frames(120)`; no
+  timestamps headless). Shots: `node tools/roomShots.mjs <out> <prefix>`, `docs/shots/ops-room-p1p2/`.
+- **Traps:** a light in a material's `lightsNode` but not in the scene needs its matrices set by hand (they are set
+  once: the room's lights never move). A file's material must be made a node material before it is given lights (the
+  renderer's own conversion drops `lightsNode`: `roomLights.ts asNodeMaterial`).
+
 ## Current state (2026-12-17)
 
 - **The air defence's reach as projector lines, its fire subtle** (`look/air-defence-reach-lines`; the owner, 2026-12-17:

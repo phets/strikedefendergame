@@ -110,12 +110,13 @@ function hatchFelt(su: THREE.Node<'vec2'>, n: THREE.Node<'float'>, f: THREE.Node
  * slide's width, and the gain that keeps the stroke as dense on the whole as it was. */
 const HATCH_FELT = { lanes: 5, streak: 0.62, swell: 55, core: 0.74, breaks: 0.93, breakCells: 420, gain: 1.25 } as const;
 
-/** The light's picture: black round a frame with its corners cut, the lamp-and-lens falloff (bright a little above
- * the middle, greyer and cooler to the edge), a faint blue fringe inside the rim, and the stage glass's dust. */
-function paintLight(): HTMLCanvasElement {
+/** The light's picture: black round a frame with its corners cut (`cut` of its width; 0 a plain rectangle: the
+ * operations room's map), the lamp-and-lens falloff (bright a little above the middle, greyer and cooler to the edge),
+ * a faint blue fringe inside the rim, and the stage glass's dust. */
+function paintLight(cutShare: number): HTMLCanvasElement {
   const c = Object.assign(document.createElement('canvas'), { width: LIGHT_PX, height: LIGHT_PX }), g = c.getContext('2d')!, n = LIGHT_PX;
   // (The frame inset a little in the picture so its soft edge is inside it.)
-  const m = n * 0.02, x = m, y = m, w = n - 2 * m, h = n - 2 * m, cut = w * 0.11;
+  const m = n * 0.02, x = m, y = m, w = n - 2 * m, h = n - 2 * m, cut = w * cutShare;
   const shape = () => { g.beginPath(); g.moveTo(x + cut, y); g.lineTo(x + w - cut, y); g.lineTo(x + w, y + cut); g.lineTo(x + w, y + h - cut); g.lineTo(x + w - cut, y + h); g.lineTo(x + cut, y + h); g.lineTo(x, y + h - cut); g.lineTo(x, y + cut); g.closePath(); };
   g.fillStyle = '#000'; g.fillRect(0, 0, n, n);
   g.save(); g.filter = `blur(${Math.round(n * 0.0025)}px)`;
@@ -135,11 +136,17 @@ function paintLight(): HTMLCanvasElement {
 /** The light's picture, painted once a page (the same every time: the acetate's seed is fixed). The room is built
  * again behind each battle's result, and painting it there held one task some 410 ms on the RTX 3070 laptop, a
  * second before the result came up (2026-12-14). Only read: each room's texture is made from it. */
-let lightPicture: HTMLCanvasElement | null = null;
+const lightPictures = new Map<number, HTMLCanvasElement>();
 
-/** The projector made of `lamp` (a spot light; its colour, angle and place are set here), the table's top at `topY`. */
-export function createProjector(lamp: THREE.SpotLight, topY: number): Projector {
-  const lightTex = new THREE.CanvasTexture(lightPicture ??= paintLight());
+/** The light's cut corners, a share of its width (the Fresnel's: the case room's lamp). */
+const CUT = 0.11;
+
+/** The projector made of `lamp` (a spot light; its colour, angle and place are set here), the table's top at `topY`;
+ * `isSquare`: its light a plain rectangle, no cut corners (the operations room's: a sharp-edged rectangle on the map). */
+export function createProjector(lamp: THREE.SpotLight, topY: number, isSquare = false): Projector {
+  const cut = isSquare ? 0 : CUT, picture = lightPictures.get(cut) ?? paintLight(cut);
+  lightPictures.set(cut, picture);
+  const lightTex = new THREE.CanvasTexture(picture);
   lightTex.colorSpace = THREE.SRGBColorSpace; lightTex.generateMipmaps = true; lightTex.minFilter = THREE.LinearMipmapLinearFilter;
   // (The slides one array, a layer each (logo, year, missions, a chapter's name), sent behind the olive screen or a
   // still moment: the year's 16 MB written as the logo went off took the case's drop a 167 ms frame. A switch is only

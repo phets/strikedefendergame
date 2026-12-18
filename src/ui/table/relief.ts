@@ -146,6 +146,15 @@ export async function makeRelief(id: string, places: readonly [number, number][]
  * and nothing drawn leaves 0; the target may hold eight bits, so a mark past 1 read as 1). */
 export const RELIEF_MARK = 0.5;
 
+/** The operations room's own surfaces' mark in the same alpha (src/ui/room/roomLights.ts): the chain keeps their hue
+ * through the tone map (tableChain.ts roomToned); a screen's face drawn over one writes 1 there again. */
+export const ROOM_MARK = 0.25;
+
+/** Marks `material` as one of the operations room's own surfaces (ROOM_MARK in the table chain's albedo alpha). */
+export function markRoom(material: THREE.NodeMaterial): void {
+  material.mrtNode = mrt({ albedo: vec4(diffuseColor.rgb, ROOM_MARK) });
+}
+
 /** Marks `material` as a relief's top (RELIEF_MARK in the table chain's albedo alpha): every material the top is given
  * (the build's sweep, buildSweep.ts) carries it. */
 export function markTop(material: THREE.NodeMaterial): void {

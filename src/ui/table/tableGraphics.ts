@@ -36,6 +36,8 @@ interface TableGraphicsHost {
   /** The screen on the wall behind the table the menu is projected on (the room's, tableFrames.ts), once the room is
    * built. */
   board?(): Whiteboard | null;
+  /** The operations room's middle screen, where the menu's sheets come down under the list (`?room=ops`). */
+  sheet?(): Whiteboard | null;
   /** The ESC menu's parts in the room: whether it may open now (the case open, nothing under way), whether a chapter
    * is loading, the list's head, the CHAPTERS sheet, the page's sound, RESET PROGRESS. */
   menu: { canOpen(): boolean; isBusy(): boolean; head(): Head; chapters: { slide(): Slide; choose(id: string): void }; upgrades?: UpgradeParts; sound?: SoundParts; reset?(): void };
@@ -76,12 +78,12 @@ export function createTableGraphics(host: TableGraphicsHost): TableGraphics {
       };
       // (The menu's sheets slides on the screen on the wall behind the table, the camera rising to it. Nothing runs on
       // the table while it waits: no clock to hold.)
-      const board = host.board?.() ?? null, sound = host.menu.sound ?? NO_SOUND, m = host.menu;
+      const board = host.board?.() ?? null, sheet = host.sheet?.() ?? null, sound = host.menu.sound ?? NO_SOUND, m = host.menu;
       const audio: Pick<PauseActions, 'volume' | 'setVolume' | 'isMuted' | 'setMuted'> = { volume: () => sound.volume, setVolume: v => sound.setVolume(v), isMuted: () => sound.isMuted, setMuted: v => sound.setMuted(v) };
       if (board) {
         menu = mountEscMenu({
           where: 'map', head: m.head, sound: audio, hold: () => {}, resume: () => {}, canOpen: () => m.canOpen() && (board.kind === null || board.kind === 'pause'),
-          isBusy: m.isBusy, chapters: m.chapters, ...(m.upgrades ? { upgrades: m.upgrades } : {}), graphics: actions, reset: () => m.reset?.(), quit: desktopQuit(),
+          isBusy: m.isBusy, chapters: m.chapters, ...(m.upgrades ? { upgrades: m.upgrades } : {}), graphics: actions, reset: () => m.reset?.(), quit: desktopQuit(), ...(sheet ? { sheet } : {}),
         }, board, scope.signal);
       } else console.error('the table has no room yet to hang the ESC menu\'s screen in');
       return chosen.rung;
