@@ -28,7 +28,7 @@ Writes ops-props.glb and ops-props.blend there.
     clipboards in two rows, pink and white state sheets on them (origin: its foot's middle on the wall);
     `fluorescent_trough`, a cream ceiling trough on two rods, and `fluorescent_trough_diffuser`, its opal prism cover hanging below it (material
     `lamp`; origin: the rods' tops, on the ceiling); `york_board`, the see-through plotting map's cream steel frame, its
-    mullion and transom and a wooden ledge rail, and `york_board_map`, its perspex (material `yorkmap`, UV 0..1 over the
+    one pane (no middle mullion), its wide right-hand stile for the phone, its transom and a wooden ledge rail, and `york_board_map`, its perspex (material `yorkmap`, UV 0..1 over the
     whole board: york-map.png, paint_york_map.py; origin: the frame's foot's middle on the wall).
 - **Materials:** `props` (the atlas), `screen` and `whiteboard` (plain, their faces UV 0..1), `yorkmap` (the map,
   lit from behind: the code draws it unlit), `lamp` (a trough's lit cover).
@@ -398,29 +398,27 @@ V = [bm.verts.new(q) for q in ((-xb, -yb, zb), (xb, -yb, zb), (xb, yb, zb), (-xb
 F = [bm.faces.new([V[i] for i in q]) for q in ((0, 3, 2, 1), (0, 1, 5, 4), (2, 3, 7, 6), (1, 2, 6, 5), (3, 0, 4, 7), (4, 5, 6, 7))]
 p.tag(F, "diffuser")
 PROPS.append(p.done("fluorescent_trough_diffuser", slots=("lamp",), bevel=False))
-YB = {"w": 4.1, "h": 2.56, "bar": 0.08, "t": 0.1, "mullion": 0.11}
+YB = {"w": 4.1, "h": 2.56, "bar": 0.08, "t": 0.1, "stile": 0.16}   # stile: the right-hand one, wide enough for its phone (opsRoom.ts)
 p = Part()                                                                                              # the York board's frame
+# (One pane, no middle mullion: the owner, 2026-12-18. The right-hand stile wider: the phone hangs on it, as at York.)
 for (cx, cz, sx, sz) in ((0, YB["bar"] / 2, YB["w"], YB["bar"]), (0, YB["h"] - YB["bar"] / 2, YB["w"], YB["bar"]),
-                         (-YB["w"] / 2 + YB["bar"] / 2, YB["h"] / 2, YB["bar"], YB["h"]), (YB["w"] / 2 - YB["bar"] / 2, YB["h"] / 2, YB["bar"], YB["h"]),
-                         (0, YB["h"] / 2, YB["mullion"], YB["h"] - 2 * YB["bar"])):
+                         (-YB["w"] / 2 + YB["bar"] / 2, YB["h"] / 2, YB["bar"], YB["h"]), (YB["w"] / 2 - YB["stile"] / 2, YB["h"] / 2, YB["stile"], YB["h"])):
     p.box((cx, -YB["t"] / 2, cz), (sx, YB["t"], sz), "steel")
-p.box((0, -YB["t"] + 0.01, YB["h"] * 0.7), (YB["w"] - 2 * YB["bar"], 0.012, 0.025), "steel")       # a thin transom
-for sx in (-1, 1):                                                                                      # the wooden ledge rail, on brackets
-    p.box((sx * (YB["w"] / 4 + YB["mullion"] / 4), -YB["t"] - 0.07, 0.32), (YB["w"] / 2 - YB["mullion"] - 0.2, 0.05, 0.045), "wood")
-    for bx in (0.25, 0.75):
-        x_ = sx * (YB["mullion"] / 2 + bx * (YB["w"] / 2 - YB["mullion"] / 2))
-        p.box((x_, -YB["t"] - 0.035, 0.32), (0.02, 0.07, 0.03), "metal")
+p.box((-YB["stile"] / 2 + YB["bar"] / 2, -YB["t"] + 0.01, YB["h"] * 0.7), (YB["w"] - YB["bar"] - YB["stile"], 0.012, 0.025), "steel")   # a thin transom
+rail = YB["w"] - 0.4                                                                                    # the wooden ledge rail, on brackets
+p.box((0, -YB["t"] - 0.07, 0.32), (rail, 0.05, 0.045), "wood")
+for bx in (-0.375, -0.125, 0.125, 0.375):
+    p.box((bx * rail, -YB["t"] - 0.035, 0.32), (0.02, 0.07, 0.03), "metal")
 PROPS.append(p.done("york_board"))
 p = Part()
-yb = -YB["t"] / 2
-p.plane([(-YB["w"] / 2 + YB["bar"], yb, YB["bar"]), (YB["w"] / 2 - YB["bar"], yb, YB["bar"]), (YB["w"] / 2 - YB["bar"], yb, YB["h"] - YB["bar"]),
-         (-YB["w"] / 2 + YB["bar"], yb, YB["h"] - YB["bar"])], "plot", toward=(0, -1, 0))
+yb, x0, x1 = -YB["t"] / 2, -YB["w"] / 2 + YB["bar"], YB["w"] / 2 - YB["stile"]                     # the pane between the stiles
+p.plane([(x0, yb, YB["bar"]), (x1, yb, YB["bar"]), (x1, yb, YB["h"] - YB["bar"]), (x0, yb, YB["h"] - YB["bar"])], "plot", toward=(0, -1, 0))
 o = p.done("york_board_map", slots=("yorkmap",), bevel=False)
 uvl = o.data.uv_layers["UVMap"].data
 for poly in o.data.polygons:                                                                            # UV 0..1 over the whole board
     for li in poly.loop_indices:
         co = o.data.vertices[o.data.loops[li].vertex_index].co
-        uvl[li].uv = ((co.x + YB["w"] / 2 - YB["bar"]) / (YB["w"] - 2 * YB["bar"]), (co.z - YB["bar"]) / (YB["h"] - 2 * YB["bar"]))
+        uvl[li].uv = ((co.x - x0) / (x1 - x0), (co.z - YB["bar"]) / (YB["h"] - 2 * YB["bar"]))
 PROPS.append(o)
 
 # ---------------------------------------------------------------- the frame turned to glTF's (front +Z), UV2, export

@@ -36,7 +36,7 @@ export interface OpsLayout {
   screen: { along: number; top: number; w: number; h: number };
   /** The see-through map on the north wall: along it (its middle), its foot's height, its size and frame depth. */
   board: { along: number; foot: number; w: number; h: number; depth: number };
-  /** The phone on the map's mullion: its height over the map's foot. */
+  /** The phone on the map's right-hand stile: its height over the map's foot. */
   boardPhone: { up: number };
   /** The phone on the north wall: along it, its height. */
   wallPhone: { along: number; y: number };
