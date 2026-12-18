@@ -163,7 +163,7 @@ export const HUD_PANELS: PanelList<HudMount, HudPanels, HudModel> = [
         return { value: panel, update: () => { panel.update(clock.isPaused); board.tick(); lean(); } };
       }
       // (A view with no overlay has no screen to show it on: no pause panel there.)
-      return { value: { isOpen: () => false, toggle: () => {}, update: () => {} } };
+      return { value: { isOpen: () => false, sheet: () => null, toggle: () => {}, update: () => {} } };
     },
   },
   // The time-keeping: the 12-hour watch in the view's top-right corner (src/ui/stopwatch.ts), showing the mission's

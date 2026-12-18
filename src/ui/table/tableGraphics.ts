@@ -17,6 +17,7 @@ import type { Whiteboard } from '../board/whiteboard';
 import type { GraphicsActions, PauseActions } from '../board/boardKeys';
 import type { Head, Slide } from '../board/boardLayout';
 import { desktopQuit } from '../../game/desktop';
+import { compOf } from '../room/roomComps';
 import { mountStatsOverlay } from '../statsOverlay';
 import { loadGraphics, saveGraphics, type Graphics } from '../../render/core/graphicsSettings';
 import type { Rung } from '../../render/core/quality';
@@ -55,7 +56,9 @@ type SoundParts = { readonly volume: number; setVolume(v: number): void; readonl
 
 /** The table's menu and overlay: `on` when the table starts drawing (returns the settings kept, which it draws with),
  * `off` when it stops; `begin` and `end` round each table frame. */
-interface TableGraphics { on(): Rung; off(): void; begin(): void; end(): void }
+interface TableGraphics { on(): Rung; off(): void; begin(): void; end(): void;
+  /** The ESC menu's sheet on under its list (null: none): the ops room's camera frames it (roomComps.ts stateOf). */
+  sheet(): string | null }
 
 /** A page with no sound of its own: the volume and mute held here (none is heard). */
 const NO_SOUND: SoundParts = { volume: 0.8, isMuted: false, setVolume(v) { (this as { volume: number }).volume = v; }, setMuted(m) { (this as { isMuted: boolean }).isMuted = m; } };
@@ -86,13 +89,14 @@ export function createTableGraphics(host: TableGraphicsHost): TableGraphics {
       if (board) {
         menu = mountEscMenu({
           where: 'map', head: m.head, sound: audio, hold: () => {}, resume: () => {}, canOpen: () => m.canOpen() && (board.kind === null || board.kind === 'pause'),
-          isBusy: m.isBusy, chapters: m.chapters, ...(m.upgrades ? { upgrades: m.upgrades } : {}), ...(m.units ? { units: m.units } : {}), graphics: actions, reset: () => m.reset?.(), quit: desktopQuit(), ...(sheet ? { sheet } : {}),
+          isBusy: m.isBusy, chapters: m.chapters, ...(m.upgrades ? { upgrades: m.upgrades } : {}), ...(m.units ? { units: m.units } : {}), graphics: actions, reset: () => m.reset?.(), quit: desktopQuit(), ...(sheet ? { sheet } : {}), split: compOf() !== null,
         }, board, scope.signal);
       } else console.error('the table has no room yet to hang the ESC menu\'s screen in');
       return chosen.rung;
     },
     off() { scope?.abort(); scope = null; menu = null; stats.show(false); },
     begin: () => { stats.begin(); menu?.update(); },
+    sheet: () => menu?.sheet() ?? null,
     end() { stats.sample({ ...host.counts(), gpuMs: null }); stats.end(); },
   };
 }

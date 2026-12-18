@@ -34,7 +34,8 @@ import type { Mission } from '../../rules/mission';
 import { EXAGGERATION } from './relief';
 import { loadTableKit } from './tableArt';
 import { NEAR_PLANE, titleShot } from './tableShots';
-import { galleryShot, isOpsRoom } from '../room/opsRoom';
+import { opsShot, isOpsRoom } from '../room/opsRoom';
+import type { RoomState } from '../room/roomComps';
 import { createChapterTable } from './chapterTable';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
@@ -118,7 +119,7 @@ function makeParts(base: Pick<TableParts, 'st' | 'root' | 'camera' | 'hook' | 'r
   p.hitLayer = createHitLayer(root);
   p.world = createWorldLayer({ renderer: rd.renderer, camera, controls: st.controls, chapters: st.chapters, missions: st.missions, scene: () => st.scene, picked: () => st.picked, chain: () => ({ pipeline: rd.pipeline, worldPass: rd.worldPass }) });
   const L0 = zargesLayout(0, TABLE.reliefZ);
-  p.rig = createCameraRig(camera, isOpsRoom() ? galleryShot(L0, TABLE.top) : titleShot(L0, TABLE.top, camera.aspect), () => st.nowS);
+  p.rig = createCameraRig(camera, isOpsRoom() ? opsShot(L0, TABLE.top) : titleShot(L0, TABLE.top, camera.aspect), () => st.nowS);
   p.table = createChapterTable(p);
   p.opening = createOpening(p, () => { void load(p); }, id => reload(p, id));
   p.input = createTableInput(p);
@@ -140,6 +141,12 @@ function hookCalls(p: TableParts) {
     roomBake: () => {
       const room = st.room?.scene.getObjectByName(OPS_ROOM);
       return room && st.scene ? bakeSceneOf(room, st.scene.relief.mesh) : null;
+    },
+    roomShot: (state: RoomState) => {
+      const L = st.room?.layout;
+      if (!L) return null;
+      const s = opsShot(L, TABLE.top, state);
+      return { pos: s.pos.toArray(), look: s.look.toArray(), fov: s.fov };
     },
     lookFrom: (pos: readonly [number, number, number], look: readonly [number, number, number], fov: number) => {
       p.camera.fov = fov; p.camera.updateProjectionMatrix();

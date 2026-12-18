@@ -36,6 +36,8 @@ interface TableHook {
   roomBake?(): BakeScene | null;
   /** The camera set at `pos` looking at `look` (the room's frame, m) with field of view `fov`, deg. */
   lookFrom?(pos: readonly [number, number, number], look: readonly [number, number, number], fov: number): void;
+  /** The ops room's shot for a front-end state (src/ui/room/roomComps.ts), world: where it stands, looks, its field. */
+  roomShot?(state: 'mission' | 'units' | 'menu'): { pos: number[]; look: number[]; fov: number } | null;
   /** The case's map: its relief's size on the table and its cut of the ground, m (null: none built). */
   relief?(): { w: number; d: number; cutW: number; cutD: number } | null;
   project(x: number, y: number): { x: number; y: number }; camera(): { dist: number; el: number; fov: number; aspect: number; ex: number };

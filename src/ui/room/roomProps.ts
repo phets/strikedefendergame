@@ -15,9 +15,9 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { floats } from './roomModules';
 
-/** A prop's spot: the file's node `prop`, its origin's place `at`, its turn `yaw` (rad), its stretch along its x, and
- * the name its mesh keeps (a moving or drawn part: not merged). */
-export interface PropSpot { prop: string; at: THREE.Vector3; yaw: number; stretch?: number; keep?: string }
+/** A prop's spot: the file's node `prop`, its origin's place `at`, its turn `yaw` (rad), its stretch along its x, its
+ * scale (all ways: a larger screen, roomComps.ts), and the name its mesh keeps (a moving or drawn part: not merged). */
+export interface PropSpot { prop: string; at: THREE.Vector3; yaw: number; stretch?: number; scale?: number; keep?: string }
 
 /** The props of the file `file` (its nodes by name) set at `spots`: the still ones merged into one mesh a material, the
  * kept ones (`keep`) each its own mesh by that name. A spot whose node the file lacks is skipped. */
@@ -30,7 +30,7 @@ export function propsOf(file: THREE.Object3D, spots: readonly PropSpot[]): THREE
   for (const s of spots) {
     const node = file.getObjectByName(s.prop);
     if (!node) continue;
-    const at = new THREE.Matrix4().compose(s.at, new THREE.Quaternion().setFromAxisAngle(up, s.yaw), new THREE.Vector3(s.stretch ?? 1, 1, 1));
+    const at = new THREE.Matrix4().compose(s.at, new THREE.Quaternion().setFromAxisAngle(up, s.yaw), new THREE.Vector3((s.stretch ?? 1) * (s.scale ?? 1), s.scale ?? 1, s.scale ?? 1));
     node.traverse(o => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;

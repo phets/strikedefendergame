@@ -37,6 +37,26 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-18): the ops room's composition variants (`?room=ops&comp=a|b|c`)
+
+- **What:** three rival compositions of the ops-room main screen (the owner's note of 2026-12-18: the camera down to
+  the commander at the table, the map straight on, the two screens flanking the far end, a comms corner between them,
+  a camera for each front-end state). `src/ui/room/roomComps.ts` (pure: each variant's walls, prop spots, grey boxes
+  and three shots), `roomCompBuild.ts` (built from 3D Models' shell and props plus the grey boxes). Without `&comp=`
+  nothing changes.
+- **The camera's states** (`stateOf`): MISSION (nothing under the list, or a briefing), UNITS (UNITS or UPGRADES on
+  the right screen), MENU (any other sheet). `tableFrames.ts frameState` eases the rig between the shots (0.9 s) while
+  the table is the view and nothing is under way; the opening, the dive and the way back keep the MISSION shot.
+- **Split menu** (`escMenu.ts split`, on with `&comp=`): only UNITS and UPGRADES come down on the right screen; the
+  other sheets replace the list on the left screen in turn, BACK returns to it.
+- **Light:** the baked bounce belongs to the default layout, so a variant uses the stand-in fill (`room.ts`: no
+  lightmap with `&comp=`). A chosen variant needs the bake exported and baked again (assets/room/README.md, P6).
+- **Shots:** `node tools/roomCompShots.mjs <out> [a,b,c]` (heavy queue): the three states per variant and a contact
+  sheet each. `window.__table.roomShot(state)` gives a shot's camera.
+- **Traps:** the MISSION shot must keep the left screen's list whole, or the pointer cannot reach the menu at rest
+  (the board's presses are projected, and an off-frame word cannot be clicked). Seen from the map's south side, a low
+  camera shows the relief's edge under the near rim; keep MISSION at least about 20° down.
+
 ## Current state (2026-12-17): the olive screen, the only loading screen
 
 The owner (2026-12-17): the old green LED loading screen (look/game.html `#loading`: brushed metal, 24 lit cells, a

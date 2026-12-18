@@ -14,7 +14,9 @@ import { startProgress } from '../../game/startup';
 import { createTableGraphics } from './tableGraphics';
 import { WORLD_FADE } from './tableUniforms';
 import { chapterNameOf, modelAt, type TableParts } from './tableState';
-import { isOpsRoom } from '../room/opsRoom';
+import { isOpsRoom, opsShot } from '../room/opsRoom';
+import { compOf, stateOf, type RoomState } from '../room/roomComps';
+import { TABLE } from './tableScene';
 
 /** How far the table's camera tilts up as it rises to the screen on the wall behind the table (the opening's, the map's
  * menu's), rad. */
@@ -22,6 +24,9 @@ const TABLE_RISE = 0.5;
 
 /** A screen with its projector off (the operations room's middle one before it is made). */
 const DARK_SCREEN = { on: 0, rgb: [0, 0, 0] as [number, number, number] } as const;
+
+/** The camera's eased move between the composition variants' shots (roomComps.ts), s. */
+const STATE_MOVE_S = 0.9;
 
 /** The table loop's pacing: how many frames it may have sent that the GPU has not yet finished. */
 const PACE = { ahead: 2 } as const;
@@ -60,6 +65,19 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   let primedSwing = 0;
   /** Whether a target left bound before the table's frame was said (once a page). */
   let warnedLeft = false;
+  /** The front-end state the camera frames (the composition variants, `&comp=`: roomComps.ts); the mission's whenever
+   * the table is not the view (the opening, the dive and the way back stand at the mission's shot). */
+  let framed: RoomState = 'mission';
+  const isComp = compOf() !== null;
+  /** The camera eased to the shot of the state the menu's sheet calls for, once it changes. */
+  const frameState = () => {
+    if (!isComp || !st.room) return;
+    if (st.view !== 'table' || st.busy) { framed = 'mission'; return; }
+    const want = stateOf(gfx.sheet());
+    if (want === framed) return;
+    framed = want;
+    p.rig.moveTo(opsShot(st.room.layout, TABLE.top, want), STATE_MOVE_S);
+  };
   const frame = async () => {
     const room = st.room, pipeline = p.rd.pipeline;
     if (!room || !pipeline || warming > 0) return;
@@ -70,6 +88,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     wall?.tick(); sheet?.tick();
     // (The operations room's light from its projectors' state: each screen's, the table's lamp as the opening has it.)
     if (room.ops && wall) { const on = p.opening.lamps.table; room.tableLamp(on); room.ops.lights.set(wall.light, sheet?.light ?? DARK_SCREEN, on); }
+    frameState();
     p.rig.place();
     // (The screen on the wall behind the table: the camera tilted up toward it as far as it has risen.)
     const rise = wall?.lift ?? 0;

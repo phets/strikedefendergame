@@ -63,6 +63,9 @@ interface EscMenuParts {
   /** The ops room's middle screen (`?room=ops`, the owner's main screen of 2026-12-17): the sheets under the list go
    * there, the list stays on `board` for good (none: one screen, the list and its sheets in turn). */
   sheet?: Whiteboard;
+  /** Split (the composition variants, src/ui/room/roomComps.ts): only UNITS and UPGRADES come down on `sheet`; the
+   * menu's other sheets take the list's place on `board` in turn, BACK to the list. */
+  split?: boolean;
 }
 
 /** The sheets: the list, the options, the graphics, the controls, the chapters, and the four confirmations. */
@@ -87,8 +90,12 @@ const PLACE = 'POINT ALPHA';
 export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortSignal) {
   let isOpen = false, timer = 0, shown = '';
   const sheetBoard = m.sheet ?? null;
+  /** Whether sheet `id` comes down on the middle screen (docked; split: only UNITS and UPGRADES). */
+  const docks = (id: SheetId) => !!sheetBoard && (!m.split || id === 'units' || id === 'upgrades');
+  /** Whether the sheets on are on the middle screen (the first under the list docks). */
+  const onSheet = () => stack.length > 1 && docks(stack[1]!.id);
   /** The board the sheet on is on: the middle screen's under the list when docked, else the one. */
-  const cur = () => (sheetBoard && stack.length > 1 ? sheetBoard : board);
+  const cur = () => (sheetBoard && onSheet() ? sheetBoard : board);
   /** The sheets down to the one on, each with the word in focus on it. */
   let stack: { id: SheetId; focus: string | null }[] = [];
   /** The upgrade sheet's node in view (null: its own choice, each time it is opened). */
@@ -142,24 +149,36 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
     stack.push({ id, focus });
     shown = stateNow();
     // (Docked: the first sheet under the list comes down on the middle screen, or changes in for another of the menu's.)
-    if (sheetBoard && stack.length === 2 && sheetBoard.kind !== KIND) sheetBoard.show(KIND, s, input, focus);
-    else cur().change(s, input, 1, focus);
+    if (sheetBoard && stack.length === 2 && docks(id) && sheetBoard.kind !== KIND) sheetBoard.show(KIND, s, input, focus);
+    else {
+      // (Split, a sheet off the list on the left screen: the middle one rolled up first.)
+      if (sheetBoard && stack.length === 2 && !docks(id) && sheetBoard.kind === KIND) sheetBoard.hide(KIND);
+      cur().change(s, input, 1, focus);
+    }
     liveNumbers();
   };
   /** One sheet back (the old one's word in focus again), or the screen rolled up from the list. */
   const back = () => {
     if (stack.length <= 1) { open(false); return; }
     // (Docked, from the first sheet: the middle screen rolled up, the list's word in focus again.)
-    if (sheetBoard && stack.length === 2) { stack.pop(); clearInterval(timer); sheetBoard.hide(KIND); board.hover(on().focus); return; }
+    if (sheetBoard && stack.length === 2 && onSheet()) { stack.pop(); clearInterval(timer); sheetBoard.hide(KIND); board.hover(on().focus); return; }
+    const was = cur();
     stack.pop();
     const to = on();
     shown = stateNow();
-    board.change(slideOf(to.id), input, -1, to.focus);
+    was.change(slideOf(to.id), sheetBoard && to.id === 'top' ? listInput : input, -1, to.focus);
     liveNumbers();
   };
   const open = (willOpen: boolean) => {
     // (Docked, the list stays: closing rolls the middle screen up.)
-    if (sheetBoard && !willOpen) { if (stack.length > 1) { stack = stack.slice(0, 1); clearInterval(timer); sheetBoard.hide(KIND); } return; }
+    if (sheetBoard && !willOpen) {
+      if (stack.length > 1) {
+        const wasOnSheet = onSheet();
+        stack = stack.slice(0, 1); clearInterval(timer);
+        if (wasOnSheet) sheetBoard.hide(KIND); else board.change(slideOf('top'), listInput, -1, on().focus);
+      }
+      return;
+    }
     if (willOpen === isOpen) return;
     if (willOpen && !m.canOpen()) return;
     isOpen = willOpen;
@@ -270,6 +289,8 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
   signal?.addEventListener('abort', () => clearInterval(timer));
   return {
     isOpen: () => isOpen,
+    /** The sheet on under the list (null: the list alone, or the menu shut): the room's camera frames it. */
+    sheet: (): SheetId | null => (isOpen && stack.length > 1 ? on().id : null),
     /** Opens the menu (the stopwatch's menu pusher), or rolls it up. */
     toggle() { open(!isOpen); },
     /** The menu for this frame: closed if the battle runs again (`isPaused` false) or another panel took the screen;
@@ -280,7 +301,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
       if (sheetBoard && !isOpen) { open(true); return; }
       if (!isOpen) return;
       if (board.kind !== KIND) { isOpen = false; stack = []; clearInterval(timer); return; }
-      if (sheetBoard && stack.length > 1 && sheetBoard.kind !== KIND) { stack = stack.slice(0, 1); clearInterval(timer); }
+      if (sheetBoard && onSheet() && sheetBoard.kind !== KIND) { stack = stack.slice(0, 1); clearInterval(timer); }
       if (isPaused === false) { open(false); return; }
       if (warmed === 'list' && board.isLive) warmRest();
       if (stateNow() !== shown) redraw();

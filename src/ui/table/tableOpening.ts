@@ -26,7 +26,8 @@ import { BAND_ENDS, newSheetMotion } from './loadingSheet';
 import { mapsSlide } from '../board/boardLayout';
 import { newHandError } from '../board/handPush';
 import { caseShot, shotBetween, titleShot } from './tableShots';
-import { galleryShot, isOpsRoom } from '../room/opsRoom';
+import { opsShot, isOpsRoom } from '../room/opsRoom';
+import { compOf } from '../room/roomComps';
 import { TABLE } from './tableScene';
 import { chapterNameOf, type TableParts } from './tableState';
 import { emitStrike } from '../../contract/events';
@@ -80,7 +81,7 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
   const shots = () => {
     const L = st.room!.layout, aspect = p.camera.aspect;
     // (The operations room: the gallery's one fixed view, the opening's and the chooser's alike.)
-    if (isOpsRoom()) { const g = galleryShot(L, TABLE.top); return { title: g, chooser: g }; }
+    if (isOpsRoom()) { const g = opsShot(L, TABLE.top); return { title: g, chooser: g }; }
     return { title: titleShot(L, TABLE.top, aspect), chooser: caseShot(L, TABLE.top, aspect) };
   };
   /** The opening's state at the screen's clock now, shown. */
@@ -144,7 +145,8 @@ export function createOpening(p: TableParts, load: () => void, reload: (id: stri
   const stepSwitch = (w: NonNullable<typeof switching>) => {
     const s = switchAt(st.nowS - w.from, w.doneAt === null ? null : w.doneAt - w.from), room = st.room!;
     room.stand(OPENED, s.missions * s.missions * (3 - 2 * s.missions));
-    p.rig.jumpTo(shots().chooser);
+    // (The composition variants' camera stays where the menu put it, and eases back once the table is the view again.)
+    if (!compOf()) p.rig.jumpTo(shots().chooser);
     p.hook.opening = { t: st.nowS - w.from, share: 1, fill: 1, lid: 1, title: false, still: s.isLoading, done: s.done };
     if (s.isLoading && !w.isLoading) { w.isLoading = true; void reload(w.id).finally(() => { w.doneAt = st.nowS; }); }
     // (The menu's sheets are on the middle screen in the operations room.)

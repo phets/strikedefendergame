@@ -31,6 +31,8 @@ import type { ZargesLayout } from '../table/zargesLayout';
 import { loaded } from '../table/deskModel';
 import { roomOf, type RoomLayout } from './roomModules';
 import { propsOf, type PropSpot } from './roomProps';
+import { compOf, compPlan, type MapPlace, type RoomState } from './roomComps';
+import { buildComp } from './roomCompBuild';
 
 /** The room's models (3D Models' P4: the shell, the bays, the map table), packed, if this checkout has them. */
 const ROOM_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room.glb', { query: '?url', import: 'default', eager: true }))[0];
@@ -69,9 +71,6 @@ const PROPPED = /^(whiteboard|display plate|(left|middle) screen( roller)?|shelf
 
 /** The grey-box tones: the room's mid grey, the screens' lighter grey, the perspex's dark, the doorway's black. */
 const TONE = { grey: 0x7f7f7f, screen: 0xb4b4b4, perspex: 0x1a1d20, dark: 0x0c0d0e } as const;
-
-/** The map's place in the room's frame: its middle (x, z), half width and depth, level and the floor's height, m. */
-interface MapPlace { x: number; z: number; hx: number; hz: number; y: number; floor: number }
 
 /** The map's place in the room's frame (x east, y up, z south), from the case's layout `L` on the table at `topY`: its
  * middle, its half width (x) and half depth (z), its level (y), and the room's floor (y). */
@@ -144,6 +143,9 @@ export async function buildOpsRoom(L: ZargesLayout, topY: number): Promise<THREE
   if (!ROOM_FILE) return buildOpsBox(L, topY);
   try {
     const m = mapPlace(L, topY), [shell, props] = await Promise.all([loaded(ROOM_FILE), PROPS_FILE ? loaded(PROPS_FILE) : null]);
+    // (A composition variant, `&comp=`: its own walls, props and grey boxes, roomComps.ts.)
+    const comp = compOf();
+    if (comp && props) return buildComp(compPlan(comp, m), m, shell, props, OPS_ROOM);
     const g = buildOpsBox(L, topY, props ? new RegExp(`${MODELLED.source}|${PROPPED.source}`) : MODELLED);
     const room = roomOf(shell, layoutOf(m), new THREE.Vector3(m.x, m.y, m.z));
     room.name = 'ops room (models)';
@@ -233,9 +235,16 @@ function buildOpsBox(L: ZargesLayout, topY: number, modelled?: RegExp): THREE.Gr
 const GALLERY = { pitch: 35, yaw: 62, fov: 52, dist: 5.3, at: { x: -0.8, y: 0.55, z: -0.7 } } as const;
 
 /** The gallery's shot of the map of layout `L` on the table at `topY` (the same at every aspect: the fixed camera). */
-export function galleryShot(L: ZargesLayout, topY: number): Shot {
+function galleryShot(L: ZargesLayout, topY: number): Shot {
   const m = mapPlace(L, topY), p = THREE.MathUtils.degToRad(GALLERY.pitch), yaw = THREE.MathUtils.degToRad(GALLERY.yaw);
   const look = new THREE.Vector3(m.x + GALLERY.at.x, m.y + GALLERY.at.y, m.z + GALLERY.at.z);
   const back = new THREE.Vector3(Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.cos(yaw) * Math.cos(p));
   return { pos: look.clone().addScaledVector(back, GALLERY.dist), look, fov: GALLERY.fov };
+}
+
+/** The ops room's shot for front-end state `state` of the map of layout `L` on the table at `topY`: the composition
+ * variant's (`&comp=`, roomComps.ts), else the gallery's one fixed view. */
+export function opsShot(L: ZargesLayout, topY: number, state: RoomState = 'mission'): Shot {
+  const comp = compOf();
+  return comp ? compPlan(comp, mapPlace(L, topY)).shots[state] : galleryShot(L, topY);
 }
