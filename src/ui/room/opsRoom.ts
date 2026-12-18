@@ -10,8 +10,8 @@
  *   frame's right: the plotting board's and the second screen's); the cream steel bays as posts and beams; the
  *   whiteboard and its DISPLAY plate under the left pull-down screen; the dark perspex plotting board in its frame, the
  *   second pull-down screen (`middle` in the code: the sheets, UNITS, the briefings) hung in front of it, centred on it,
- *   and its DISPLAY T plate under the board (the owner, 2026-12-18: the second screen on the right wall); both screens
- *   close to the north-west corner, framing it, and the walls near the table (the owner, 2026-12-18); a doorway in the
+ *   and its DISPLAY T plate under the board (the owner, 2026-12-18: the second screen on the right wall); each screen
+ *   centred on the table's side facing it, the walls near the table (the owner, 2026-12-18); a doorway in the
  *   north wall east of the board and shelving in shadow south of the left screen; the two chairs, the desk phone and papers. No gallery railing in
  *   the frame (the owner, 2026-12-18) and no Zarges case.
  * - **The gallery shot** (`galleryShot`): fixed, from the raised gallery on the east side, a little south, looking
@@ -54,10 +54,8 @@ const BED = { thick: 0.05, drop: 0.15 } as const;
  * owner, 2026-12-18: the table nearer the room's north-west corner, the chair and the desk still clear of the walls),
  * the walls' height over the floor and thickness, the steel bays' width and their posts' side. */
 const ROOM = { west: 1.3, north: 1.5, high: 3.4, wall: 0.12, bay: 2.3, post: 0.09 } as const;
-/** A pull-down screen: its width and height, its top's height over the floor, its gap in front of the wall, and its
- * near edge's distance from the other wall's face (the owner, 2026-12-18: both screens close to the north-west corner,
- * framing it, the corner post and a gap between them), m. */
-const SCREEN = { w: 2.3, h: 1.6, top: 3.05, off: 0.35, corner: 0.45 } as const;
+/** A pull-down screen: its width and height, its top's height over the floor and its gap in front of the wall, m. */
+const SCREEN = { w: 2.3, h: 1.6, top: 3.05, off: 0.35 } as const;
 /** The perspex plotting board on the north wall (the second screen hung centred on it): its foot over the floor, m. */
 const BOARD = { foot: 0.75 } as const;
 /** The north wall's doorway's middle and the wall phone's, east of the plotting board's middle, m. */
@@ -65,11 +63,11 @@ const NORTH_EAST_OF_BOARD = { doorway: 3.3, phone: 1.75 } as const;
 
 /** The places along the walls round the map `m`, m: the west wall's face (x), the north wall's (z), the left screen's
  * middle (z, on the west wall: the whiteboard's and its plate's), the plotting board's (x, on the north wall: the second
- * screen's and DISPLAY T's), the shelving's (z, south of the whiteboard). */
+ * screen's and DISPLAY T's), the shelving's (z, south of the whiteboard). Each screen is centred on the table's side
+ * facing it (the owner, 2026-12-18): the left one level with the map's middle (z), the second one too (x). */
 function wallPlaces(m: MapPlace): { westX: number; northZ: number; leftZ: number; boardX: number; shelfZ: number } {
-  const westX = m.x - m.hx - ROOM.west, northZ = m.z - m.hz - ROOM.north, fromCorner = SCREEN.corner + SCREEN.w / 2;
-  const leftZ = northZ + fromCorner;
-  return { westX, northZ, leftZ, boardX: westX + fromCorner, shelfZ: leftZ + 1.75 };
+  const westX = m.x - m.hx - ROOM.west, northZ = m.z - m.hz - ROOM.north;
+  return { westX, northZ, leftZ: m.z, boardX: m.x, shelfZ: m.z + 1.75 };
 }
 
 /** The grey boxes the room's models (buildOpsRoom) stand for, by name: the floor, the two walls, the bays, the map table. */
@@ -243,7 +241,7 @@ function buildOpsBox(L: ZargesLayout, topY: number, modelled?: RegExp): THREE.Gr
  * below fit the frame with the camera brought in): its look down and the camera's turn from south toward east round
  * the point it looks at, deg, its field of view (vertical: the same frame at 1366 × 768 and 1920 × 1080), deg, its
  * distance from that point, m, and that point's place from the map's middle (x east, z south, m; y over the map). */
-const GALLERY = { pitch: 25, yaw: 62, fov: 52, dist: 3.5, at: { x: 0.38, y: 0.75, z: -0.41 } } as const;
+const GALLERY = { pitch: 25, yaw: 62, fov: 52, dist: 3.8, at: { x: 0.38, y: 0.8, z: -0.41 } } as const;
 
 /** The gallery's shot of the map of layout `L` on the table at `topY` (the same at every aspect: the fixed camera). */
 export function galleryShot(L: ZargesLayout, topY: number): Shot {
