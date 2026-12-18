@@ -129,7 +129,7 @@ east wall, cabinets with clipboards beside it, fluorescent troughs hung from the
   round Point Alpha / Geisa, one each at the Harz and Lübeck areas (`york-map-lights.json`).
 - **New props** in `ops-props.glb` (`tools/gen_ops_props.py`; the atlas now 2048, its old cells unchanged, new cells
   wood, form_pink, form_white, diffuser): `cabinet`, `clipboards`, `fluorescent_trough` and its
-  `fluorescent_trough_diffuser` (material `lamp`), `york_board` (frame, one pane, a wide right-hand stile for its phone, transom, ledge rail) and
+  `fluorescent_trough_diffuser` (material `lamp`), `york_board` (frame, one pane, a wide right-hand stile for its phone, a ledge rail; no mullion, no transom) and
   `york_board_map` (material `yorkmap`, UV 0..1). The roller screen is now 2.2 x 1.9 m.
 - **The bake**: four channels, RGBA (`tools/bake/roomBake.py`): R the map's glow, G the screen, B the table, A the
   troughs; the map's perspex and the troughs' covers are drawn unlit (roomLights.ts GLOW).

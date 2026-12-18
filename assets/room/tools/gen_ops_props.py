@@ -28,7 +28,7 @@ Writes ops-props.glb and ops-props.blend there.
     clipboards in two rows, pink and white state sheets on them (origin: its foot's middle on the wall);
     `fluorescent_trough`, a cream ceiling trough on two rods, and `fluorescent_trough_diffuser`, its opal prism cover hanging below it (material
     `lamp`; origin: the rods' tops, on the ceiling); `york_board`, the see-through plotting map's cream steel frame, its
-    one pane (no middle mullion), its wide right-hand stile for the phone, its transom and a wooden ledge rail, and `york_board_map`, its perspex (material `yorkmap`, UV 0..1 over the
+    one clear pane (no mullion, no transom), its wide right-hand stile for the phone and a wooden ledge rail, and `york_board_map`, its perspex (material `yorkmap`, UV 0..1 over the
     whole board: york-map.png, paint_york_map.py; origin: the frame's foot's middle on the wall).
 - **Materials:** `props` (the atlas), `screen` and `whiteboard` (plain, their faces UV 0..1), `yorkmap` (the map,
   lit from behind: the code draws it unlit), `lamp` (a trough's lit cover).
@@ -400,11 +400,11 @@ p.tag(F, "diffuser")
 PROPS.append(p.done("fluorescent_trough_diffuser", slots=("lamp",), bevel=False))
 YB = {"w": 4.1, "h": 2.56, "bar": 0.08, "t": 0.1, "stile": 0.16}   # stile: the right-hand one, wide enough for its phone (opsRoom.ts)
 p = Part()                                                                                              # the York board's frame
-# (One pane, no middle mullion: the owner, 2026-12-18. The right-hand stile wider: the phone hangs on it, as at York.)
+# (One clear pane, no middle mullion and no transom: the owner, 2026-12-18. The right-hand stile wider: the phone hangs
+# on it, as at York.)
 for (cx, cz, sx, sz) in ((0, YB["bar"] / 2, YB["w"], YB["bar"]), (0, YB["h"] - YB["bar"] / 2, YB["w"], YB["bar"]),
                          (-YB["w"] / 2 + YB["bar"] / 2, YB["h"] / 2, YB["bar"], YB["h"]), (YB["w"] / 2 - YB["stile"] / 2, YB["h"] / 2, YB["stile"], YB["h"])):
     p.box((cx, -YB["t"] / 2, cz), (sx, YB["t"], sz), "steel")
-p.box((-YB["stile"] / 2 + YB["bar"] / 2, -YB["t"] + 0.01, YB["h"] * 0.7), (YB["w"] - YB["bar"] - YB["stile"], 0.012, 0.025), "steel")   # a thin transom
 rail = YB["w"] - 0.4                                                                                    # the wooden ledge rail, on brackets
 p.box((0, -YB["t"] - 0.07, 0.32), (rail, 0.05, 0.045), "wood")
 for bx in (-0.375, -0.125, 0.125, 0.375):

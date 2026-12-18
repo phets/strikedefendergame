@@ -127,8 +127,9 @@ function layoutOf(t: MapPlace, lay: OpsLayout): RoomLayout {
 const BOARD_STILE = 0.16;
 
 /** The props' places off the walls, m: the roller screen's axis, a wall prop's back (on the wall's face), the cabinets'
- * and the map's backs (in front of the steel posts), the desk's top, the roller's axis over the screen's top. */
-const PROP_OFF = { roller: 0.25, wall: 0.02, cabinet: 0.13, board: 0.14, deskTop: 0.75, axis: 0.05 } as const;
+ * back (in front of the steel posts), the map's back (in front of the bays' wooden ledge too, 0.23 m out: on either
+ * wall the board stands before all the steelwork), the desk's top, the roller's axis over the screen's top. */
+const PROP_OFF = { roller: 0.25, wall: 0.02, cabinet: 0.13, board: 0.25, deskTop: 0.75, axis: 0.05 } as const;
 
 /** Degrees to radians. */
 const rad = THREE.MathUtils.degToRad;
