@@ -177,7 +177,7 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
     const mapAt = new THREE.Vector3(pool.x, TABLE.top + L.hingeY, pool.z);
     const mapHalf = Math.abs(Math.sin(OPS_MAP_TURN)) > 0.5 ? { x: L.innerD / 2, z: L.innerW / 2 } : { x: L.innerW / 2, z: L.innerD / 2 };
     const at: OpsAt = { scene, lamp, mapAt, mapHalf };
-    ops = opsOf(built, at, isLive ? null : await loadBounce(), isLive ? opsLayout() : null);
+    ops = opsOf(built, at, await loadBounce(), opsLayout());
     if (isLive) liveRebuild({ scene, L, pivot, lamp, mapAt, ops, built, foot, at });
   }
   // (The wall sheets' two faces for the logo's and the title's sheets: else a fallback face is painted.)
@@ -221,7 +221,7 @@ function liveRebuild(lp: LiveParts): void {
       lp.scene.add(built); lp.built = built;
       if (lp.foot.y !== null) bedUnder(lp.scene, lp.foot.y);
       lp.ops.alive.dispose();
-      const next = opsOf(built, lp.at, null, lay), was = lp.ops.lights;
+      const next = opsOf(built, lp.at, await loadBounce(), lay), was = lp.ops.lights;
       // (The screen's board holds its place's object: the new place copied into it.)
       for (const k of ['left', 'middle'] as const) { const old = lp.ops.screens[k], now = next.screens[k]; if (old && now) Object.assign(old, now); }
       Object.assign(lp.ops, { lights: next.lights, alive: next.alive });

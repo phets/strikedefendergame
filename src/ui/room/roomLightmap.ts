@@ -1,12 +1,14 @@
 /**
- * The operations room's baked light (in the strike video game; the ops-room main screen, `?room=ops`, P6; since the
- * owner's York round of 2026-12-18 the troughs' and the see-through map's light too, not only the projectors' bounce).
+ * The operations room's baked bounce (in the strike video game; the ops-room main screen, `?room=ops`, P6; since the
+ * owner's York round of 2026-12-18 the troughs' and the see-through map's light too; since the AAA round of 2026-12-19
+ * the indirect light alone, laid under the live lights' direct light and shadows, live page and build alike).
  *
  * - **The lightmap** (tools/bake/roomBake.py, assets/room/ops-room-bounce.{png,json}): one texture over the meshes'
- *   UV2 (`uv1`), a channel a kind of bright area: R the see-through map's glow, G the screen's, B the table's, A the
- *   ceiling's troughs', each baked alone (its light and its bounce) as white areas of unit radiance over mid-grey
- *   surfaces. A texel stores its irradiance over its channel's
- *   scale, as its square root.
+ *   UV2 (`uv1`), a channel a kind of bright area: R the see-through map's glow and the felt's wash, G the screen's, B
+ *   the table's, A the ceiling's troughs' and the desk lamp's, each baked alone (its bounce only: the light arriving
+ *   after one bounce or more, with its soft occlusion in corners and under things) as white areas at the live layout's
+ *   relative levels over mid-grey surfaces. A texel stores its irradiance over its channel's scale, as its square
+ *   root.
  * - **The regions:** each lightmapped mesh (by name) has a rectangle of the texture; its UV2, alone in 0..1, is scaled
  *   into it here (`layLightmap`, on a copy of its geometry).
  * - **The slivers:** a face thinner in the lightmap than SLIVER_TEXELS (a frame's or a board's edge, a few millimetres
@@ -14,27 +16,26 @@
  *   margin, spread from its neighbours in the atlas, and the plotting board's frame read them as a bright rim round it
  *   in the opening (the owner's shot, 2026-12-18). Each such face's corners take the UV2 of the broad face they touch
  *   (the same corner's place: `mendSlivers`), so an edge is lit as the face beside it.
- * - **The light:** room = albedo × Σ (the channel's irradiance / π) × the bright area's radiance now (`bounceNode`: the
- *   tints roomBounce.ts gives from each projector's state and slide, a projector off, its bounce gone; the map's and the
- *   troughs' always on, roomLights.ts GLOW), added as the
- *   material's emission. A mesh without a region keeps the point lights' fill (roomLights.ts).
+ * - **The light:** bounce = albedo × vertex colour (the carpet's wear, the grime) × Σ (the channel's irradiance / π) ×
+ *   the bright area's radiance now (`bounceNode`: the tints roomBounce.ts gives from each projector's state and slide, a
+ *   projector off, its bounce gone; the map's and the troughs' always on, at the live layout's levels: roomLights.ts),
+ *   added as the material's emission over its live direct light. A mesh without a region keeps the live fill.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { materialColor, texture, uniform, uv, vec3 } from 'three/tsl';
+import { materialColor, texture, uniform, uv, vec3, vertexColor } from 'three/tsl';
 import { tuned } from '../../render/core/flags';
-import { isLiveRoom } from './opsLayout';
 import bake from '../../../assets/room/ops-room-bounce.json';
 
 /** The lightmap, packed, if this checkout has it. */
 const BOUNCE_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room-bounce.png', { query: '?url', import: 'default', eager: true }))[0];
 
-/** Whether the baked lightmap fits the room as it is laid out now (opsRoom.ts): baked again for the walls, the screens
- * and the props moved for the owner's York round (2026-12-18); set it false whenever the layout (opsLayout.json) moves
- * until the bounce is baked again (tools/roomBakeExport.mjs, tools/bake/roomBake.py): the room then keeps the stand-in
- * fill (roomLights.ts). */
-const BAKE_FITS_ROOM = false;
+/** Whether the baked lightmap fits the room as it is laid out now (opsRoom.ts): baked again (the bounce alone) for the
+ * AAA round's room (2026-12-19: lane A's light, lane B's props, the aged carpet); set it false whenever the layout
+ * (opsLayout.json) moves until the bounce is baked again (tools/roomBakeExport.mjs, tools/bake/roomBake.py): the room
+ * then keeps the live fill (roomLights.ts). */
+const BAKE_FITS_ROOM = true;
 
 /** The narrowest a face may be in the lightmap, texels (its least height over its longest side) and still read its own
  * texels; a thinner one reads its broad neighbour's (mendSlivers). (The plotting board's frame: its bars' faces 1.5
@@ -48,15 +49,23 @@ const REGIONS: Readonly<Record<string, readonly number[]>> = bake.regions;
  * slide's colour times its light), the table's, the troughs'. */
 interface BounceTints { board: THREE.Color; middle: THREE.Color; table: THREE.Color; ceiling: THREE.Color }
 
-/** The lightmap's texture, loaded (null: no packed file, or it failed: the room keeps the fill). */
-export async function loadBounce(): Promise<THREE.Texture | null> {
-  // (The live mode, `?room=ops&live=1`, uses no baked data: the layout may have moved since the bake.)
-  if (!BOUNCE_FILE || !BAKE_FITS_ROOM || isLiveRoom()) return null;
+/** The lightmap's texture, loaded once a page (the live mode's rebuilds take it again). */
+let loading: Promise<THREE.Texture | null> | null = null;
+
+/** The lightmap's texture, loaded (null: no packed file, a bake that no longer fits, or it failed: the room keeps the
+ * fill). The live page too (the AAA round): its direct light live, its bounce baked. */
+export function loadBounce(): Promise<THREE.Texture | null> {
+  if (!BOUNCE_FILE || !BAKE_FITS_ROOM) return Promise.resolve(null);
+  return (loading ??= fetchBounce(BOUNCE_FILE));
+}
+
+/** The lightmap's texture from `file` (null: it failed). */
+async function fetchBounce(file: string): Promise<THREE.Texture | null> {
   try {
     // (Fetched, not an <img>: the one-file page answers fetches from inside itself, tools/lookGame.mjs; an <img> of a
     // file: URL is refused there.)
     const loader = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'from-image', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-    const t = new THREE.Texture(await loader.loadAsync(BOUNCE_FILE));
+    const t = new THREE.Texture(await loader.loadAsync(file));
     // (Read as data, in glTF's UV order (the file's first row v = 0), no mipmaps: the regions sit side by side.)
     t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false;
     t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -116,11 +125,12 @@ export function mendSlivers(g: THREE.BufferGeometry, size: number): void {
 }
 
 /** The bounce's tints as uniforms, set each frame (BounceTints), and the node adding the baked bounce to a material's
- * light: its albedo times the lightmap's channels, each its irradiance per unit radiance over π, times its tint. */
+ * light: its albedo (times its vertex colour: the carpet's wear, the steel's grime) times the lightmap's channels, each
+ * its irradiance per unit radiance over π, times its tint. */
 export function bounceNode(map: THREE.Texture): { tints: BounceTints; emissive: THREE.Node } {
   const tints = { board: new THREE.Color(0, 0, 0), middle: new THREE.Color(0, 0, 0), table: new THREE.Color(0, 0, 0), ceiling: new THREE.Color(0, 0, 0) };
   const [sb, sm, st, sc] = [0, 1, 2, 3].map(k => (bake.scale[k] ?? 0) / Math.PI) as [number, number, number, number];
   const lm = texture(map, uv(1)), e = lm.mul(lm);
   const light = uniform(tints.board).mul(e.r.mul(sb)).add(uniform(tints.middle).mul(e.g.mul(sm))).add(uniform(tints.table).mul(e.b.mul(st))).add(uniform(tints.ceiling).mul(e.a.mul(sc)));
-  return { tints, emissive: vec3(materialColor.rgb.mul(light)) as unknown as THREE.Node };
+  return { tints, emissive: vec3(materialColor.rgb.mul(vertexColor().rgb).mul(light)) as unknown as THREE.Node };
 }

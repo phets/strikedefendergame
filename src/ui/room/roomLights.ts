@@ -12,11 +12,14 @@
  * - **The screens' projectors**: their picture is drawn in each screen's face (src/ui/board/whiteboard.ts `world`);
  *   a spot light each (no shadow) with the light's frame as its map, the frame and a soft halo round it, spills onto
  *   the fabric's border and the wall round each screen, as strong as its screen is pulled down.
- * - **The baked light** (roomLightmap.ts, P6): every mesh the lightmap covers (the shell, the props, the map table,
- *   the screen's fabric) lit by the bright areas' baked light and bounce: the screen's and the table's tinted by their
- *   projector's state and slide (roomBounce.ts), the map's glow and the troughs' always on (GLOW). What it does not cover
- *   (a grey box) keeps the stand-in: a soft point light (no shadow) in front of the screen and over the map, each as
- *   strong and as coloured as what its bright area throws back. The room's old hemisphere fill is gone.
+ * - **The baked bounce** (roomLightmap.ts, P6; the AAA round of 2026-12-19: the indirect light alone): every mesh the
+ *   lightmap covers (the shell, the props, the map table, the screen's fabric) keeps the live lights' direct light and
+ *   shadows (roomLiveLights.ts: the troughs, the map, the felt's wash, the desk lamp) and takes its bounce from the bake
+ *   instead of the live hemisphere fill and the point bounces: the screen's and the table's tinted by their projector's
+ *   state and slide (roomBounce.ts), the map's and the troughs' always on at the live layout's levels (opsLayout.json
+ *   `liveLight`). What it does not cover (a grey box) keeps the stand-in: the fill and a soft point light (no shadow) in
+ *   front of the screen and over the map, each as strong and as coloured as what its bright area throws back. Without
+ *   live lights (none given), the bake's meshes are lit by it and the screens' spill alone.
  * - **The lit faces**: the see-through map's perspex (its map lit from behind) and the troughs' opal covers are drawn
  *   unlit, as bright as GLOW gives them.
  *
@@ -32,6 +35,7 @@ import { bounceOf, type ProjectorLight } from './roomBounce';
 import { markRoom } from '../table/relief';
 import { projectorOf, type ScreenName, type ScreenPlace } from './roomScreens';
 import { bounceNode, layLightmap } from './roomLightmap';
+import { opsLayout } from './opsLayout';
 
 /** A screen projector's spill: its light at a screen fully down (decay 0, as the table's lamp: the light's own
  * strength, not its distance's), the halo's size over the frame's and its strength, the frame's share of the spot's
@@ -149,8 +153,8 @@ function contactCard(made: Map<string, THREE.Material>): THREE.Material {
 interface LiveLight { lights: readonly THREE.Light[]; bounce: number }
 
 /** The room's lights over the ops room `room` (its own materials given them), with the screens at `screens`, the
- * table's lamp `lamp` (in the scene) and the baked bounce `bounceMap` (roomLightmap.ts; null: the fill alone); in the
- * live mode, its lights `live` given every room material too (no bake: `bounceMap` null). */
+ * table's lamp `lamp` (in the scene) and the baked bounce `bounceMap` (roomLightmap.ts; null: the fill alone); with
+ * the live lights `live`, their direct light given every room material too, the bake (if any) their bounce. */
 export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<ScreenName, ScreenPlace>>, lamp: THREE.SpotLight, map: THREE.Vector3, bounceMap: THREE.Texture | null, live?: LiveLight): RoomLights {
   const frame = new THREE.CanvasTexture(paintFrame());
   frame.colorSpace = THREE.SRGBColorSpace;
@@ -186,6 +190,11 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
   // (The lightmapped meshes: the spill, or the lamp, and the baked bounce; no fill.)
   const baked = bounceMap ? layLightmap(room) : new Set<THREE.Mesh>(), lightmap = bounceMap ? bounceNode(bounceMap) : null;
   const spillLit = lights(Object.values(spots)), lampLit = lights([lamp]);
+  // (Under the baked bounce, the live lights' direct light alone: the hemisphere fill and the point bounces are what the
+  // bake gives instead.)
+  const direct = (ls: THREE.Light[]) => ls.filter(l => !(l as THREE.HemisphereLight).isHemisphereLight && l !== fill.left && l !== fill.middle && l !== fill.table);
+  const liveOwn = [lamp, ...(live?.lights ?? [])];
+  const under = { room: lights(direct(unwashed(own))), felt: lights(direct(own)), table: lights(direct(unwashed(liveOwn))) };
   const tableMats = new Set<THREE.Material>();
   table?.traverse(o => { const m = (o as THREE.Mesh).material; if (m) for (const x of Array.isArray(m) ? m : [m]) tableMats.add(x); });
   // (The file's materials made node materials here, as the renderer would make them (three's NodeLibrary fromMaterial),
@@ -207,7 +216,8 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
     // (A screen's face (the board's) is unlit: its own picture.)
     if (!(m as THREE.MeshStandardNodeMaterial).lights) return;
     const nm = m as THREE.MeshStandardNodeMaterial, onTable = tableMats.has(was);
-    if (isBaked) { nm.lightsNode = onTable ? lampLit : spillLit; nm.emissiveNode = lightmap!.emissive; }
+    if (isBaked && live) { nm.lightsNode = onTable ? under.table : isFelt ? under.felt : under.room; nm.emissiveNode = lightmap!.emissive; }
+    else if (isBaked) { nm.lightsNode = onTable ? lampLit : spillLit; nm.emissiveNode = lightmap!.emissive; }
     else nm.lightsNode = onTable ? tableLit : isFelt ? feltLit : roomLit;
     // (Marked as the room's: its colours keep their hue through the tone map, tableChain.ts.)
     markRoom(m as THREE.MeshStandardNodeMaterial);
@@ -221,7 +231,10 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
       const k = live?.bounce ?? 1;
       fill.left.color.setRGB(...b.left).multiplyScalar(k); fill.middle.color.setRGB(...b.middle).multiplyScalar(k); fill.table.color.setRGB(...b.table).multiplyScalar(k);
       if (!lightmap) return;
-      for (const k of ['middle', 'table'] as const) lightmap.tints[k].setRGB(...b[k]).multiplyScalar(BAKED.gain * (k === 'table' ? BAKED.table : 1));
+      for (const c of ['middle', 'table'] as const) lightmap.tints[c].setRGB(...b[c]).multiplyScalar(BAKED.gain * (c === 'table' ? BAKED.table : 1) * k);
+      // (Live: the map's and the troughs' bounce at the live lights' own levels, as the bake's strengths are set.)
+      const L = live ? opsLayout().liveLight : null;
+      if (L) { lightmap.tints.board.setRGB(...L.board.rgb).multiplyScalar(L.board.nits); lightmap.tints.ceiling.setRGB(...L.trough.rgb).multiplyScalar(L.trough.nits); return; }
       lightmap.tints.board.setRGB(...GLOW.board.rgb).multiplyScalar(GLOW.board.light);
       lightmap.tints.ceiling.setRGB(...GLOW.ceiling.rgb).multiplyScalar(GLOW.ceiling.light);
     },

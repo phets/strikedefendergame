@@ -1,11 +1,16 @@
-"""In the strike video game: the operations room's bounce baked (the ops-room main screen, `?room=ops`, P6).
+"""In the strike video game: the operations room's bounce baked (the ops-room main screen, `?room=ops`, P6; the AAA
+round of 2026-12-19: the bounce alone, its indirect light, laid under the live lights' direct light and shadows).
 
 The room's light (the owner's York round of 2026-12-18) comes from four kinds of bright area: the see-through map's
 glowing perspex on the north wall, the screen's picture on its fabric, the table's pool on the map, and the ceiling's
-fluorescent troughs' lit covers. This bakes, in Blender Cycles, each kind alone as white emitters of unit radiance
-(one-sided, toward the room) over the room as the game laid it out (assets/room/bake/ops-room-scene.json, from
-tools/roomBakeExport.mjs), every surface a mid-grey diffuse (the bounce between surfaces kept, their own colours left to
-the game), into one lightmap on the meshes' UV2: R the map's glow, G the screen's, B the table's, A the troughs'.
+fluorescent troughs' lit covers (and, the AAA round, the felt's wash in the map's channel, the side desk's lamp in the
+troughs'). This bakes, in Blender Cycles, each kind alone as white emitters (one-sided, toward the room) at their
+radiance over their channel's (the scene's `strength`, 1 the channel's own) over the room as the game laid it out
+(assets/room/bake/ops-room-scene.json, from tools/roomBakeExport.mjs), every surface a mid-grey diffuse (the bounce
+between surfaces kept, their own colours left to the game), into one lightmap on the meshes' UV2: R the map's glow, G
+the screen's, B the table's, A the troughs'. Only the indirect light is baked (INDIRECT: what arrives after one bounce
+or more, its soft occlusion in the corners and under things with it): the game's live lights give the direct light
+and the shadows (roomLights.ts), the bake what they cannot, the bounce and its colour.
 
 Each lightmapped mesh has a region of its own in the lightmap (REGION; its UV2, alone in 0..1, scaled into it). Written:
 assets/room/ops-room-bounce.png (8-bit, each channel's irradiance over its scale, stored as its square root: more steps
@@ -35,7 +40,11 @@ REGION = {
     "ops room middle screen slat": (0.875, 0.5, 0.125, 0.125),
     "ops room york board": (0.25, 0.75, 0.25, 0.25),             # its own: the map's long frame texels enough
 }
-GREY = 0.5            # every surface's albedo in the bake (the cream walls' and steel's, above the carpet's; the game multiplies its own)
+GREY = 0.5            # every surface's albedo in the bake (the cream walls' and steel's; the game multiplies its own)
+# The dark surfaces' own greys (linear), by mesh name: the blue felt behind the see-through map takes the wash's whole
+# light, and at the walls' grey it lit the wall under its hem as bright as the felt (the board's black gap gone).
+DARK = {"ops room board felt": 0.06}
+CARPET = 0.12         # the shell's floor's (the teal carpet, linear): it takes most of the troughs' light, and at the walls' grey it threw back five times what the carpet does
 ROLLS = re.compile(r" screen (fabric|slat)$")   # the meshes that roll up out of the way
 MARGIN = 3            # px the bake spreads past each island's edge (filtering)
 CLIP = 99.9           # the percentile of a channel's lit texels taken as its scale (a few hot texels by the emitter clipped)
@@ -46,11 +55,11 @@ def to_blender(x, y, z):
     return (x, -z, y)
 
 
-def grey_material(image):
-    """The bake's one material: a mid-grey diffuse (GREY), the target image's node active (what Cycles bakes into)."""
-    m = bpy.data.materials.new("bake grey"); m.use_nodes = True
+def grey_material(image, grey=GREY):
+    """A bake material: a grey diffuse (GREY), the target image's node active (what Cycles bakes into)."""
+    m = bpy.data.materials.new(f"bake grey {grey}"); m.use_nodes = True
     nt = m.node_tree; bsdf = nt.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (GREY, GREY, GREY, 1); bsdf.inputs["Roughness"].default_value = 1.0
+    bsdf.inputs["Base Color"].default_value = (grey, grey, grey, 1); bsdf.inputs["Roughness"].default_value = 1.0
     bsdf.inputs["Specular IOR Level"].default_value = 0.0
     img = nt.nodes.new("ShaderNodeTexImage"); img.image = image; nt.nodes.active = img
     return m
@@ -68,7 +77,7 @@ def emitter_material(name):
     return m, em
 
 
-def mesh_object(name, positions, index, uv1, region, material, col):
+def mesh_object(name, positions, index, uv1, region, material, col, floor=None):
     """A mesh from the scene's arrays, its UV2 scaled into `region` as the `lightmap` UV map."""
     bm = bmesh.new()
     vs = [bm.verts.new(to_blender(*positions[i * 3:i * 3 + 3])) for i in range(len(positions) // 3)]
@@ -86,8 +95,16 @@ def mesh_object(name, positions, index, uv1, region, material, col):
             u0, v0, su, sv = region
             for loop, i in zip(f.loops, tri):
                 loop[uvl].uv = (u0 + uv1[i * 2] * su, v0 + uv1[i * 2 + 1] * sv)
+    if floor is not None:
+        # (The shell's floor (its lowest faces, looking up) on the carpet's darker grey: the second material.)
+        bm.normal_update(); low = min(v.co.z for v in bm.verts)
+        for f in bm.faces:
+            if f.normal.z > 0.9 and f.calc_center_median().z < low + 0.02:
+                f.material_index = 1
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     me.materials.append(material)
+    if floor is not None:
+        me.materials.append(floor)
     o = bpy.data.objects.new(name, me); col.objects.link(o)
     return o
 
@@ -125,11 +142,12 @@ def main():
         bpy.data.objects.remove(o)
     col = sc.collection
     image = bpy.data.images.new("bounce", SIZE, SIZE, float_buffer=True, alpha=False)
-    grey = grey_material(image)
+    grey, carpet = grey_material(image), grey_material(image, CARPET)
+    dark = {name: grey_material(image, g) for name, g in DARK.items()}
     targets = []
     for m in data["meshes"]:
         uv = m["uv1"] if m["name"] in REGION else None
-        o = mesh_object(m["name"], m["position"], m["index"], uv, REGION.get(m["name"]), grey, col)
+        o = mesh_object(m["name"], m["position"], m["index"], uv, REGION.get(m["name"]), dark.get(m["name"], grey), col, carpet if m["name"] == "ops room shell" else None)
         if ROLLS.search(m["name"]):
             # (A screen's fabric and slat roll away: baked, but casting no shadow and throwing no light on the rest, so
             # what stands behind a rolled-up screen (the plotting board) is not left in its shade.)
@@ -144,17 +162,17 @@ def main():
         mat, node = emitter_material(f"bright {e['channel']}")
         corners = [c for p in e["corners"] for c in p]
         o = mesh_object(f"bright {e['channel']}", corners, [0, 1, 2, 0, 2, 3], None, None, mat, col)
-        emitters.append((e["channel"], node))
+        emitters.append((e["channel"], node, float(e.get("strength", 1.0))))
     channels = []
     for ch in range(4):
-        for c, node in emitters:
-            node.inputs["Strength"].default_value = 1.0 if c == ch else 0.0
+        for c, node, strength in emitters:
+            node.inputs["Strength"].default_value = strength if c == ch else 0.0
         bpy.ops.object.select_all(action="DESELECT")
         for o in targets:
             o.select_set(True)
         bpy.context.view_layer.objects.active = targets[0]
         image.pixels.foreach_set(np.zeros(SIZE * SIZE * 4, dtype=np.float32))
-        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, use_clear=True, margin=MARGIN, target="IMAGE_TEXTURES")
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"INDIRECT"}, use_clear=True, margin=MARGIN, target="IMAGE_TEXTURES")
         px = np.empty(SIZE * SIZE * 4, dtype=np.float32); image.pixels.foreach_get(px)
         channels.append(px.reshape(SIZE, SIZE, 4)[:, :, :3].mean(axis=2))
         print(f"roomBake: channel {ch} baked, max {channels[-1].max():.4f}")
@@ -165,9 +183,10 @@ def main():
         scales.append(s)
         out[:, :, ch] = np.sqrt(np.clip(v / s, 0, 1))
     write_png(OUT_PNG, out)
-    json.dump({"about": "the ops room's baked light (tools/bake/roomBake.py): R the see-through map's glow, G the screen's, B the table's, A the troughs'; "
-               "a texel's irradiance = (its value)^2 x its channel's scale, for a bright area of unit radiance over the room's grey (`grey`)",
-               "size": SIZE, "samples": SAMPLES, "grey": GREY, "scale": scales,
+    json.dump({"about": "the ops room's baked bounce, indirect light only (tools/bake/roomBake.py): R the see-through map's glow and the felt's wash, G the screen's, "
+               "B the table's, A the troughs' and the desk lamp's; a texel's irradiance = (its value)^2 x its channel's scale, for a channel of unit radiance over the room's grey (`grey`)",
+               "indirect": True,
+               "size": SIZE, "samples": SAMPLES, "grey": GREY, "carpet": CARPET, "scale": scales,
                "regions": {k: list(v) for k, v in REGION.items()}},
               open(OUT_JSON, "w", encoding="utf8", newline="\n"), indent=1)
     print("roomBake: written", OUT_PNG, scales)

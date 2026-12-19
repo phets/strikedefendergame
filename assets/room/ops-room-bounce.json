@@ -1,13 +1,15 @@
 {
- "about": "the ops room's baked light (tools/bake/roomBake.py): R the see-through map's glow, G the screen's, B the table's, A the troughs'; a texel's irradiance = (its value)^2 x its channel's scale, for a bright area of unit radiance over the room's grey (`grey`)",
+ "about": "the ops room's baked bounce, indirect light only (tools/bake/roomBake.py): R the see-through map's glow and the felt's wash, G the screen's, B the table's, A the troughs' and the desk lamp's; a texel's irradiance = (its value)^2 x its channel's scale, for a channel of unit radiance over the room's grey (`grey`)",
+ "indirect": true,
  "size": 2048,
- "samples": 2048,
+ "samples": 1536,
  "grey": 0.5,
+ "carpet": 0.12,
  "scale": [
-  0.9940084218978882,
-  0.09394612163305283,
-  0.3998693525791168,
-  0.049062471836805344
+  0.2940722107887268,
+  0.022777924314141273,
+  0.022951742634177208,
+  0.011894467286765575
  ],
  "regions": {
   "ops room shell": [
