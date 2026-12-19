@@ -1,7 +1,7 @@
 """In the strike video game: the ops room's see-through plotting map (the owner's York round, 2026-12-18): 1985 Germany,
 the FRG, the GDR and West Berlin, drawn as RAF Holmpton / York's backlit perspex map is (the photo in the lead's notes,
 planning-room/york/york-photo.webp): dark blue, a white grid with sector codes, pale coast and country lines, the
-inner-German border bold, grease-pencil marks, and small lights at the game's mission places. Python with numpy and
+inner-German border bold, and small lights at the game's mission places. Python with numpy and
 Pillow:
 
     python assets/room/tools/paint_york_map.py <folder of the Natural Earth 10m files> <absolute path of assets/room>
@@ -161,21 +161,7 @@ for code, lon, lat in (("HAM", 10.0, 53.55), ("BER", 13.4, 52.52), ("FFM", 8.68,
     x, y = xy(lon, lat)
     dr.ellipse((x - 7, y - 7, x + 7, y + 7), fill=COUNTRY)
     dr.text((x + 14, y - 34), code, fill=(170, 190, 214), font=f_place)
-# Grease-pencil marks: tracks with their plot numbers and arrowheads, ringed codes, the odd tally.
-pencil = [(214, 64, 52), (226, 170, 60), (232, 232, 226)]
-for _ in range(9):
-    c = rnd.choice(pencil); x, y = rnd.uniform(0.1, 0.9) * W * K, rnd.uniform(0.12, 0.88) * H * K
-    pts = [(x, y)]
-    ang = rnd.uniform(0, 2 * math.pi)
-    for _ in range(rnd.randint(3, 6)):
-        ang += rnd.uniform(-0.4, 0.4); x += math.cos(ang) * rnd.uniform(90, 200); y += math.sin(ang) * rnd.uniform(90, 200)
-        pts.append((x, y))
-    dr.line(pts, fill=c, width=7, joint="curve")
-    for (px_, py_) in pts[1:-1]:
-        dr.ellipse((px_ - 9, py_ - 9, px_ + 9, py_ + 9), outline=c, width=5)
-    (ax, ay), (bx, by) = pts[-2], pts[-1]; a_ = math.atan2(by - ay, bx - ax)
-    dr.polygon([(bx, by), (bx - 40 * math.cos(a_ - 0.4), by - 40 * math.sin(a_ - 0.4)), (bx - 40 * math.cos(a_ + 0.4), by - 40 * math.sin(a_ + 0.4))], fill=c)
-    dr.text((pts[0][0] + 16, pts[0][1] + 10), f"{rnd.randint(1, 99):02d}", fill=c, font=FONT("comicbd.ttf", 34 * K // 2))
+# (No grease-pencil marks: the owner, 2026-12-19, could not tell what they stood for.)
 # The lights: a soft amber glow round a bright core at each of the game's places (the model's beads sit on them).
 glow = Image.new("RGB", im.size, (0, 0, 0)); gd = ImageDraw.Draw(glow)
 lights = []

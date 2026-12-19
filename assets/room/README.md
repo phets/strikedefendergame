@@ -125,7 +125,7 @@ east wall, cabinets with clipboards beside it, fluorescent troughs hung from the
 - **`york-map.png`** (4096 x 2560, `tools/paint_york_map.py`): 1985 Germany as York's backlit perspex map, from
   Natural Earth 1:10m (public domain; `sources.json`): dark blue, a white grid with sector codes, pale coast and
   country lines, the inner-German border bold (the state lines between a former GDR state and an FRG one), West
-  Berlin west of the Wall (drawn by eye at this scale), grease-pencil tracks, amber lights at the game's places: four
+  Berlin west of the Wall (drawn by eye at this scale), no grease-pencil marks (the owner, 2026-12-19), amber lights at the game's places: four
   round Point Alpha / Geisa, one each at the Harz and Lübeck areas (`york-map-lights.json`).
 - **New props** in `ops-props.glb` (`tools/gen_ops_props.py`; the atlas now 2048, its old cells unchanged, new cells
   wood, form_pink, form_white, diffuser): `cabinet`, `clipboards`, `fluorescent_trough` and its
