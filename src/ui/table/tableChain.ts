@@ -15,7 +15,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { lookGrade } from '../../render/core/battleLook';
-import { graded } from '../../render/core/grade';
+import { graded, grained, opsGraded } from '../../render/core/grade';
 import { AIR_MARK, RELIEF_MARK, ROOM_MARK, WORLD_GAIN } from './relief';
 import type { Room } from './room';
 import { LAMP_SHARE, REACH, TABLE_BLUR, WORLD_FADE, WORLD_MATCH } from './tableUniforms';
@@ -154,12 +154,14 @@ export function buildChain(p: ChainParts): TableChain {
     passes.push(glow);
     glowing = look.rgb.add(glow.rgb);
   }
-  const toned = isOps ? renderOutput(vec4(roomToned(glowing, isRoom), 1), THREE.NoToneMapping) : look;
+  // (Then the ops room's film grade (grade.ts opsGraded): its split, black point and vignette here, its grain after
+  // the anti-aliasing.)
+  const toned = isOps ? vec4(opsGraded(renderOutput(vec4(roomToned(glowing, isRoom), 1), THREE.NoToneMapping).rgb, isRoom), 1) : look;
   if (isOps) pipeline.outputColorTransform = false;
   const aa = fxaa(convertToTexture(toned, null, null, { depthBuffer: false }));
   // (FXAA reads its input from a render target of its own: freed with the rest, as it kept two textures a trip.)
   passes.push({ dispose: () => (aa as unknown as { textureNode: { dispose(): void } }).textureNode.dispose() });
-  pipeline.outputNode = aa as unknown as THREE.Node;
+  pipeline.outputNode = (isOps ? vec4(grained((aa as unknown as THREE.Node<'vec4'>).rgb), 1) : aa) as unknown as THREE.Node;
   return { pipeline, scenePass, worldPass, passes };
 }
 
