@@ -32,7 +32,7 @@ const CARPET_KINDS: readonly CarpetKind[] = [
 /** The carpet's wear: the path's half width and the ring's distance out from the map table's edge, m; the most it
  * lifts each channel of the carpet's colour (worn pile: lighter, greyer); the wear past which a tile is worn, heavily
  * worn; the walls' dirty foot, its width (m) and darkening, the corners' (m, more darkening); a tile's dye lot (±). */
-const WEAR = { half: 0.5, ring: 0.6, lift: [0.8, 0.4, 0.26], worn: 0.2, heavy: 0.55, wall: 0.35, wallDark: 0.25, corner: 0.7, cornerDark: 0.2, lot: 0.03 } as const;
+const WEAR = { half: 0.5, ring: 0.6, lift: [1.1, 0.55, 0.36], worn: 0.2, heavy: 0.5, wall: 0.35, wallDark: 0.25, corner: 0.7, cornerDark: 0.2, lot: 0.03 } as const;
 /** The York map table's top round the map's middle once turned (assets/room/tools/gen_ops_room.py: its long side
  * north-south, the phone panel's end south), m: half its width (x), its north and south ends (z). */
 const TABLE_TOP_AT = { hx: 1.12, north: -1.48, south: 2.03 } as const;
@@ -67,6 +67,8 @@ function wearAt(x: number, z: number, room: FloorRect, map: THREE.Vector3): numb
   const path: [FloorPoint, FloorPoint][] = [
     [{ x: door, z: room.z0 }, { x: door, z: room.z0 + 0.9 }], [{ x: door, z: room.z0 + 0.9 }, { x: r.x0, z: r.z0 }],
     [{ x: r.x1, z: boardZ }, { x: boardX, z: boardZ }], [{ x: boardX, z: boardZ - lay.board.w / 2 }, { x: boardX, z: boardZ + lay.board.w / 2 }],
+    // (Round the table's south-east corner from the gallery's stair to the board's foot: the strip the gallery sees.)
+    [{ x: r.x1, z: r.z1 }, { x: boardX + 0.5, z: r.z1 + 1.0 }], [{ x: r.x1, z: r.z1 }, { x: boardX, z: boardZ + lay.board.w / 2 }],
   ];
   // (The ring: the distance to the rectangle round the table, its corners rounded by the falloff.)
   const inside = Math.min(x - r.x0, r.x1 - x, z - r.z0, r.z1 - z);
@@ -76,17 +78,19 @@ function wearAt(x: number, z: number, room: FloorRect, map: THREE.Vector3): numb
   return (1 - THREE.MathUtils.smoothstep(d, 0, 1)) * breakup;
 }
 
-/** The tiles with a mark of their own (by "i,j" from the floor's corner), from where things stand round the map `map`. */
+/** The tiles with a mark of their own (by "i,j" from the floor's corner), from where things stand round the map `map`;
+ * most of the stains, burns and odd tiles in the strip the gallery's camera sees, east of the map table. */
 function specials(room: FloorRect, map: THREE.Vector3): Map<string, CarpetKind> {
   const lay = opsLayout(), D = lay.dressing, at = (dx: number, dz: number) => ({ x: map.x + dx, z: map.z + dz });
   const marks: [FloorPoint, CarpetKind][] = [
     [at(lay.chairs.green.x, lay.chairs.green.z), 'castor'], [at(D.chair2.x, D.chair2.z), 'castor'],
     [at(lay.chairs.orange.x, lay.chairs.orange.z), 'dents'],
     [at(lay.desk.x + lay.bin.dx, lay.desk.z + lay.bin.dz), 'patch'],
-    [at(1.45, 1.6), 'coffee'], [at(-1.4, -0.3), 'coffee'],
-    [at(0.7, 2.45), 'burns'], [at(-0.85, 2.35), 'burns'], [at(1.4, -1.0), 'burns'],
-    [at(-2.6, 0.9), 'replaced'], [at(2.75, -2.2), 'replaced'],
-    [{ x: map.x + lay.doorway.along + 0.6, z: room.z0 + 1.2 }, 'lifted'], [at(2.2, 3.4), 'lifted'],
+    // (Most in the strip the gallery sees, between the map table's east side and the see-through map.)
+    [at(1.55, 2.45), 'coffee'], [at(2.3, 2.0), 'coffee'], [at(-1.4, -0.3), 'coffee'],
+    [at(1.5, 3.05), 'burns'], [at(2.1, 2.75), 'burns'], [at(0.7, 2.45), 'burns'],
+    [at(2.65, 3.1), 'replaced'], [at(-2.6, 0.9), 'replaced'],
+    [at(2.75, 2.4), 'lifted'], [{ x: map.x + lay.doorway.along + 0.6, z: room.z0 + 1.2 }, 'lifted'],
   ];
   return new Map(marks.map(([p, k]) => [`${Math.floor((p.x - room.x0) / TILE)},${Math.floor((p.z - room.z0) / TILE)}`, k]));
 }
