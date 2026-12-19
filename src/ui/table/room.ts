@@ -35,6 +35,7 @@ import { createRoomLights, type RoomLights } from '../room/roomLights';
 import { loadBounce } from '../room/roomLightmap';
 import { isLiveRoom, onOpsLayout, opsLayout, type OpsLayout } from '../room/opsLayout';
 import { createLiveLights } from '../room/roomLiveLights';
+import { createRoomAlive, type RoomAlive } from '../room/roomAlive';
 import type { BoardWorld } from '../board/whiteboard';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
@@ -105,7 +106,7 @@ export interface Room {
   readonly wall: WallTitle;
   /** The operations room's (`?room=ops`): its two screens' places for the boards (left the list, middle the sheet)
    * and its lights (src/ui/room/roomLights.ts); null: the case room. */
-  readonly ops: { screens: Partial<Record<ScreenName, BoardWorld>>; lights: RoomLights } | null;
+  readonly ops: { screens: Partial<Record<ScreenName, BoardWorld>>; lights: RoomLights; alive: RoomAlive } | null;
   /** The table's projector's lamp `on` of the way (0 off to 1: the ops room's opening switches it on), its beam's
    * motes with it. */
   tableLamp(on: number): void;
@@ -174,8 +175,10 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
     frames.title = pool; frames.chooser = pool;
     projector.frame(pool); motes.frame(pool);
     const mapAt = new THREE.Vector3(pool.x, TABLE.top + L.hingeY, pool.z);
-    ops = opsOf(built, lamp, mapAt, isLive ? null : await loadBounce(), isLive ? opsLayout() : null);
-    if (isLive) liveRebuild({ scene, L, pivot, lamp, mapAt, ops, built, foot });
+    const mapHalf = Math.abs(Math.sin(OPS_MAP_TURN)) > 0.5 ? { x: L.innerD / 2, z: L.innerW / 2 } : { x: L.innerW / 2, z: L.innerD / 2 };
+    const at: OpsAt = { scene, lamp, mapAt, mapHalf };
+    ops = opsOf(built, at, isLive ? null : await loadBounce(), isLive ? opsLayout() : null);
+    if (isLive) liveRebuild({ scene, L, pivot, lamp, mapAt, ops, built, foot, at });
   }
   // (The wall sheets' two faces for the logo's and the title's sheets: else a fallback face is painted.)
   await slideFaceIn({ typed: specialElite, lettered: leroyLettering });
@@ -186,17 +189,23 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, wall, mapHolder, ops, foot });
 }
 
-/** The ops room's screens and lights over the built room `built`: the table's lamp `lamp`, the map's middle `mapAt`,
- * the baked bounce `bounceMap` (null: none), and in the live mode its layout `live` (real-time light). */
-function opsOf(built: THREE.Object3D, lamp: THREE.SpotLight, mapAt: THREE.Vector3, bounceMap: THREE.Texture | null, live: OpsLayout | null): NonNullable<Room['ops']> {
+/** Where the ops room stands: its scene, the table's lamp, the map's middle and its half sides on the room's plan, m. */
+interface OpsAt { scene: THREE.Scene; lamp: THREE.SpotLight; mapAt: THREE.Vector3; mapHalf: { x: number; z: number } }
+
+/** The ops room's screens, lights and life (roomAlive.ts) over the built room `built` at `at`: the baked bounce
+ * `bounceMap` (null: none), and in the live mode its layout `live` (real-time light). */
+function opsOf(built: THREE.Object3D, at: OpsAt, bounceMap: THREE.Texture | null, live: OpsLayout | null): NonNullable<Room['ops']> {
   const screens = findScreens(built), places = { ...(screens.left ? { left: screens.left.place } : {}), ...(screens.middle ? { middle: screens.middle.place } : {}) };
-  return { screens, lights: createRoomLights(built, places, lamp, mapAt, bounceMap, live ? { lights: createLiveLights(built, live), bounce: live.liveLight.bounce } : undefined) };
+  const lights = createRoomLights(built, places, at.lamp, at.mapAt, bounceMap, live ? { lights: createLiveLights(built, live), bounce: live.liveLight.bounce } : undefined);
+  const map = { mid: at.mapAt.clone(), halfA: new THREE.Vector3(at.mapHalf.x, 0, 0), halfB: new THREE.Vector3(0, 0, at.mapHalf.z) };
+  const alive = createRoomAlive({ scene: at.scene, room: built, lights: lights.own, map, ...(places.middle ? { screen: places.middle } : {}) });
+  return { screens, lights, alive };
 }
 
 /** What the live mode's rebuild works on: the scene, the case's layout, the map's turn's pivot, the table's lamp, the
  * map's middle, the room's screens and lights (changed in place: the frames and the screen's board hold them), the room
  * built now, and the relief's foot (the bed's level). */
-interface LiveParts { scene: THREE.Scene; L: ZargesLayout; pivot: THREE.Vector3; lamp: THREE.SpotLight; mapAt: THREE.Vector3; ops: NonNullable<Room['ops']>; built: THREE.Object3D; foot: { y: number | null } }
+interface LiveParts { scene: THREE.Scene; L: ZargesLayout; pivot: THREE.Vector3; lamp: THREE.SpotLight; mapAt: THREE.Vector3; ops: NonNullable<Room['ops']>; built: THREE.Object3D; foot: { y: number | null }; at: OpsAt }
 
 /** The live mode's rebuild (`?room=ops&live=1`): at each new layout (opsLayout.ts, the dev server's hot update) the room
  * built again from it and put in the old one's place, its screens' places and its lights swapped in place, one at a
@@ -211,10 +220,11 @@ function liveRebuild(lp: LiveParts): void {
       lp.built.traverse(o => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
       lp.scene.add(built); lp.built = built;
       if (lp.foot.y !== null) bedUnder(lp.scene, lp.foot.y);
-      const next = opsOf(built, lp.lamp, lp.mapAt, null, lay), was = lp.ops.lights;
+      lp.ops.alive.dispose();
+      const next = opsOf(built, lp.at, null, lay), was = lp.ops.lights;
       // (The screen's board holds its place's object: the new place copied into it.)
       for (const k of ['left', 'middle'] as const) { const old = lp.ops.screens[k], now = next.screens[k]; if (old && now) Object.assign(old, now); }
-      Object.assign(lp.ops, { lights: next.lights });
+      Object.assign(lp.ops, { lights: next.lights, alive: next.alive });
       was.dispose();
       console.info(`ops room live: layout rebuilt in ${Math.round(performance.now() - t0)} ms`);
     }).catch(e => { console.warn(`ops room live: the rebuild failed: ${String(e)}`); });

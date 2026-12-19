@@ -14,7 +14,7 @@ import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { lookGrade } from '../../render/core/battleLook';
 import { graded } from '../../render/core/grade';
-import { RELIEF_MARK, ROOM_MARK, WORLD_GAIN } from './relief';
+import { AIR_MARK, RELIEF_MARK, ROOM_MARK, WORLD_GAIN } from './relief';
 import type { Room } from './room';
 import { LAMP_SHARE, REACH, TABLE_BLUR, WORLD_FADE } from './tableUniforms';
 
@@ -92,7 +92,10 @@ export function buildChain(p: ChainParts): TableChain {
     const clean = denoise(occlusion.getTextureNode(), roomDepth, scenePass.getTextureNode('normal'), camera);
     passes.push(clean); aoTex = clean as unknown as THREE.Node<'vec4'>;
   }
-  const roomLit = aoTex ? lit.mul(aoTex.r.mul(0.7).add(0.3)) : lit;
+  // (The room's air (relief.ts AIR_MARK: the dust, the smoke) never darkened by the occlusion: read from its own
+  // normal, written over the surface's behind it, it would shade the wall seen through the smoke.)
+  const markNow = scenePass.getTextureNode('albedo').a, isAir = step(AIR_MARK - 0.06, markNow).mul(step(markNow, AIR_MARK + 0.06));
+  const roomLit = aoTex ? lit.mul(mix(aoTex.r.mul(0.7).add(0.3), float(1), isAir)) : lit;
   // The world laid in where it is nearer and drawn (a mask, every texture read outside any branch: read inside a
   // select's branches, the room's own picture came out black), lit by the lamp's light on the relief beneath it.
   const w = worldPass, roomNow = scenePass.getTextureNode('output').rgb, albedo = scenePass.getTextureNode('albedo').rgb;
@@ -118,7 +121,7 @@ export function buildChain(p: ChainParts): TableChain {
   // (The operations room: tone-mapped here, its own surfaces (marked: relief.ts ROOM_MARK) keeping their hue;
   // the renderer's own tone map and encoding then off.)
   const isOps = isOpsRoom();
-  const isRoom = step(ROOM_MARK - 0.1, markAt).mul(step(markAt, ROOM_MARK + 0.1));
+  const isRoom = step(ROOM_MARK - 0.1, markAt).mul(step(markAt, ROOM_MARK + 0.1)).add(isAir);
   const toned = isOps ? renderOutput(vec4(roomToned(look.rgb, isRoom), 1), THREE.NoToneMapping) : look;
   if (isOps) pipeline.outputColorTransform = false;
   const aa = fxaa(convertToTexture(toned, null, null, { depthBuffer: false }));
