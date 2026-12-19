@@ -24,6 +24,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { RectAreaLightTexturesLib } from 'three/addons/lights/RectAreaLightTexturesLib.js';
+import { loadGraphics } from '../../render/core/graphicsSettings';
 import type { OpsLayout } from './opsLayout';
 
 /** The lit meshes measured for the area lights (opsRoom.ts propSpots' kept meshes). */
@@ -94,13 +95,19 @@ function faceOf(mesh: THREE.Mesh, along: THREE.Vector3, front: THREE.Vector3): F
  * texels, its depth bias and its normal bias, m (a texel is some 5 cm on the floor: the normal's offset keeps rounded
  * edges off their own shadow's steps). */
 const SHADOW_SPOT = { angle: 0.9, penumbra: 0.75, map: 512, bias: -0.0005, normalBias: 0.04 } as const;
+/** The same where the player's settings draw full shadows (graphicsSettings.ts SHADOWS: the strong machines): maps
+ * twice as fine (a texel some 2.5 cm on the floor), a smaller normal offset so the contact keeps, and a soft PCF
+ * radius, texels (the AAA audit's gap 2c). */
+const SHADOW_SPOT_FINE = { ...SHADOW_SPOT, map: 1024, normalBias: 0.02, radius: 3 } as const;
 
 /** A shadowed spot `name` under face `f` (a trough's cover), straight down, colour `rgb`, `candela` toward the floor: the
  * share of a trough's light that throws the table's, the desk's and the chairs' shadows. */
 function shadowSpot(name: string, f: Face, rgb: readonly [number, number, number], candela: number): THREE.SpotLight {
-  const l = new THREE.SpotLight(new THREE.Color().setRGB(...rgb), candela, 0, SHADOW_SPOT.angle, SHADOW_SPOT.penumbra, 2);
+  const s = loadGraphics().rung.shadows ? SHADOW_SPOT_FINE : SHADOW_SPOT;
+  const l = new THREE.SpotLight(new THREE.Color().setRGB(...rgb), candela, 0, s.angle, s.penumbra, 2);
   l.position.copy(f.mid); l.target.position.copy(f.mid).setY(f.mid.y - 1); l.name = name;
-  l.castShadow = true; l.shadow.mapSize.set(SHADOW_SPOT.map, SHADOW_SPOT.map); l.shadow.bias = SHADOW_SPOT.bias; l.shadow.normalBias = SHADOW_SPOT.normalBias;
+  l.castShadow = true; l.shadow.mapSize.set(s.map, s.map); l.shadow.bias = s.bias; l.shadow.normalBias = s.normalBias;
+  if ('radius' in s) l.shadow.radius = s.radius;
   l.shadow.camera.near = 0.1; l.shadow.camera.far = 12;
   l.target.updateMatrixWorld();
   return l;

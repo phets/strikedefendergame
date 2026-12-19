@@ -24,6 +24,13 @@ const WORLD_FEATHER_M = 400;
 /** The most lamp light the world takes from the relief under it, per channel (its lamp-lit colour over its own): a
  * highlight's far more, the lamp's pool on matte paint under it. */
 const LIGHT_MAX = 2.5;
+/** The chapter screen's ambient occlusion: its resolution's share of the picture's, its reach, m, its samples and how
+ * much of it darkens the picture (the rest left lit). */
+const TABLE_AO = { scale: 0.5, radiusM: 0.6, samples: 8, share: 0.7 } as const;
+/** The operations room's: full resolution, a metre's reach and nearly all of it, so the chairs, the cabinets and the
+ * desk's things stand on the floor and the table (the AAA audit's gap 2, 2026-12-19: they floated); the felt seen
+ * through the see-through map's pane at `paneShare`. */
+const OPS_AO = { scale: 1, radiusM: 1, samples: 12, share: 0.9, paneShare: 0.75 } as const;
 /** The least albedo luminance the lamp's light is read against (the darkest paint: water, woods). */
 const LIGHT_FLOOR = 0.08;
 
@@ -57,8 +64,7 @@ export function buildChain(p: ChainParts): TableChain {
   const scenePass = pass(room.scene, camera, { samples: 0 });
   const pipeline = new THREE.RenderPipeline(renderer);
   // The look's grade over the room; ambient occlusion where the rung has it (the battle's ladder: the strong
-  // machines), so the furniture, the models and the sheets sit in the room: half resolution, 8 samples, reaching
-  // 0.6 m, at 70 %.
+  // machines), so the furniture, the models and the sheets sit in the room (TABLE_AO, OPS_AO).
   const lit = scenePass.getTextureNode('output').rgb, roomDepth = scenePass.getTextureNode('depth');
   const passes: { dispose(): void }[] = [];
   // (The surfaces' own colour beside the lit picture: the world laid on the relief takes the lamp's light from it, the
@@ -82,7 +88,8 @@ export function buildChain(p: ChainParts): TableChain {
   let occlusion: ReturnType<typeof ao> | null = null;
   if (p.hasAo) {
     occlusion = ao(roomDepth, scenePass.getTextureNode('normal'), camera);
-    occlusion.resolutionScale = 0.5; occlusion.radius.value = 0.6; occlusion.samples.value = 8;
+    const o = isOpsRoom() ? OPS_AO : TABLE_AO;
+    occlusion.resolutionScale = o.scale; occlusion.radius.value = o.radiusM; occlusion.samples.value = o.samples;
     passes.push(occlusion);
   }
   // (In the operations room, the occlusion denoised (depth- and normal-aware): GTAO's per-pixel noise, unfiltered
@@ -96,7 +103,12 @@ export function buildChain(p: ChainParts): TableChain {
   // (The room's air (relief.ts AIR_MARK: the dust, the steam) never darkened by the occlusion: read from its own
   // normal, written over the surface's behind it, it would shade the wall seen through the steam.)
   const markNow = scenePass.getTextureNode('albedo').a, isAir = step(AIR_MARK - 0.06, markNow).mul(step(markNow, AIR_MARK + 0.06));
-  const roomLit = aoTex ? lit.mul(mix(aoTex.r.mul(0.7).add(0.3), float(1), isAir)) : lit;
+  // (Under the see-through map's clear pane (roomLights.ts: it writes nothing, alpha 0, over the chain's albedo) the
+  // felt glowing behind it keeps the softer occlusion it was settled under: at the room's full strength the board's
+  // deep frame put the felt's top in the dark.)
+  const isUnderPane = float(1).sub(step(0.05, markNow));
+  const aoShare = isOpsRoom() ? mix(float(OPS_AO.share), float(OPS_AO.paneShare), isUnderPane) : float(TABLE_AO.share);
+  const roomLit = aoTex ? lit.mul(mix(aoTex.r.mul(aoShare).add(float(1).sub(aoShare)), float(1), isAir)) : lit;
   // The world laid in where it is nearer and drawn (a mask, every texture read outside any branch: read inside a
   // select's branches, the room's own picture came out black), lit by the lamp's light on the relief beneath it.
   const w = worldPass, roomNow = scenePass.getTextureNode('output').rgb, albedo = scenePass.getTextureNode('albedo').rgb;
