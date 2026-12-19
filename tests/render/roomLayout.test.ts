@@ -24,16 +24,28 @@ describe('the ops room\'s layout as data', () => {
     expect(cabinets).toHaveLength(lay.cabinets.length);
     cabinets.forEach((c, k) => expect(c.at.z).toBeCloseTo(MAP.z + lay.cabinets[k]!.along));
   });
-  it('moves the one cabinet moved in the file, 0.5 m, and nothing else', () => {
+  it('moves the one cabinet moved in the file, 0.5 m, with its clipboards and what stands on its top, and nothing else', () => {
     const before = propSpots(MAP), after = propSpots(MAP, moved('cabinets.0.along', 0.5));
-    const changed = before.map((s, k) => s.at.distanceTo(after[k]!.at)).map((d, k) => [before[k]!.prop, d] as const).filter(([, d]) => d > 1e-9);
-    expect(changed.map(([p]) => p)).toEqual(['cabinet', 'clipboards']);
+    const changed = before.map((s, k) => [s, s.at.distanceTo(after[k]!.at)] as const).filter(([, d]) => d > 1e-9);
+    expect(changed.map(([s]) => s.prop).slice(0, 2)).toEqual(['cabinet', 'clipboards']);
+    // (The dressing on its top, opsLayout.json dressing's `cabinet: 0` things: at the cabinet's top, 0.825 m.)
+    for (const [s] of changed.slice(2)) expect(s.at.y).toBeCloseTo(MAP.floor + 0.825);
     for (const [, d] of changed) expect(d).toBeCloseTo(0.5);
   });
-  it('carries the wall\'s things with the wall', () => {
-    const before = propSpots(MAP), after = propSpots(MAP, moved('walls.east', 0.3));
-    const onEast = new Set(['roller_screen', 'roller_screen_fabric', 'roller_screen_bar', 'cabinet', 'clipboards']);
-    before.forEach((s, k) => expect(after[k]!.at.x - s.at.x).toBeCloseTo(onEast.has(s.prop) ? 0.3 : 0));
+  it('carries the wall\'s things with the wall, and nothing on the other wall or the table', () => {
+    const lay = opsLayout(), before = propSpots(MAP), after = propSpots(MAP, moved('walls.east', 0.3));
+    const shift = new Map<string, number[]>();
+    before.forEach((s, k) => {
+      const a = after[k]!.at, dx = a.x - s.at.x;
+      expect(a.y - s.at.y).toBeCloseTo(0); expect(a.z - s.at.z).toBeCloseTo(0);
+      expect(Math.abs(dx) < 1e-9 || Math.abs(dx - 0.3) < 1e-9).toBe(true);
+      shift.set(s.prop, [...(shift.get(s.prop) ?? []), dx]);
+    });
+    const moves = (prop: string) => shift.get(prop)!.every(dx => Math.abs(dx - 0.3) < 1e-9), stays = (prop: string) => shift.get(prop)!.every(dx => Math.abs(dx) < 1e-9);
+    for (const p of ['cabinet', 'clipboards']) expect(moves(p)).toBe(true);
+    for (const p of ['york_board', 'york_board_map']) expect(moves(p)).toBe(lay.board.wall === 'east');
+    for (const p of ['roller_screen', 'roller_screen_fabric', 'roller_screen_bar']) expect(moves(p)).toBe(lay.screen.wall === 'east');
+    for (const p of ['desk', 'bin', 'chair_orange', 'desk_phone', 'papers', 'fluorescent_trough']) expect(stays(p)).toBe(true);
   });
   it('turns the bin with the desk, and lays the phone and the papers on the map table\'s phone panel, carried with its top', () => {
     const lay = structuredClone(opsLayout());
@@ -42,11 +54,11 @@ describe('the ops room\'s layout as data', () => {
     // (Turned a quarter: the bin's dx east becomes north, its dz south becomes east.)
     expect(bin.at.x - desk.at.x).toBeCloseTo(lay.bin.dz);
     expect(bin.at.z - desk.at.z).toBeCloseTo(-lay.bin.dx);
-    // (The York table, 2026-12-18: the phone and the papers on its panel past the map's near (south) end, kept meshes the
-    // table's top carries: roomModules.ts TABLE_TOP.)
+    // (The York table, 2026-12-18: the phone and the papers on its panel past the map's near (south) end, kept meshes or whole
+    // trees the table's top carries: roomModules.ts TABLE_TOP.)
     for (const prop of ['desk_phone', 'papers']) {
       const s = spots.find(q => q.prop === prop)!;
-      expect(s.keep?.startsWith(TABLE_TOP.carried)).toBe(true);
+      expect((s.keep ?? s.live)?.startsWith(TABLE_TOP.carried)).toBe(true);
       expect(s.at.y).toBeCloseTo(MAP.y - TABLE_TOP.drop, 1);
     }
   });

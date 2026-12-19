@@ -17,7 +17,7 @@
  */
 
 /** A slot's hash in 0..1 (`k` the slot, `salt` the stream): a fixed scramble, no state. */
-export function hash01(k: number, salt: number): number {
+function hash01(k: number, salt: number): number {
   const x = Math.sin(k * 127.1 + salt * 311.7) * 43758.5453;
   return x - Math.floor(x);
 }

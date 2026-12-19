@@ -78,7 +78,7 @@ const MOTES = { px: [1, 2], wrap: 1.35, drift: 0.011, sink: 0.004 } as const;
 
 /** A beam's dust: its draw's name, how many specks, their light, the beam's share they lie in (from the lens: least,
  * most), and their seeds' stream. */
-export interface DustKind { name: string; count: number; light: number; along: readonly [number, number]; salt: number }
+interface DustKind { name: string; count: number; light: number; along: readonly [number, number]; salt: number }
 
 /** The screen projector's beam's dust: seen against the dark wall above the screen between the lens and the picture. */
 export const SCREEN_DUST: DustKind = { name: 'ops room beam dust', count: 1800, light: 0.7, along: [0.1, 0.88], salt: 911 };
@@ -136,7 +136,7 @@ export function createBeamDust(kind: DustKind, beam: Beam, faces: readonly Clear
 
 /** A rising wisp's kind: how many quads, its life (s), its rise (m), its curl's width at the top (m) and its turns a
  * metre, its quads' size (m, at the start and the end), its colour and its strongest opacity. */
-export interface WispKind { count: number; lifeS: number; riseM: number; curlM: number; turns: number; sizeM: readonly [number, number]; rgb: readonly [number, number, number]; alpha: number }
+interface WispKind { count: number; lifeS: number; riseM: number; curlM: number; turns: number; sizeM: readonly [number, number]; rgb: readonly [number, number, number]; alpha: number }
 
 /** A mug's steam: short, faint, whiter, quickly gone. */
 export const STEAM: WispKind = { count: 36, lifeS: 3.2, riseM: 0.14, curlM: 0.025, turns: 14, sizeM: [0.012, 0.04], rgb: [0.85, 0.87, 0.9], alpha: 0.12 };

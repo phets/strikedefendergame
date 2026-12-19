@@ -19,7 +19,7 @@ export interface RoomAlive { tick(tS: number, screenOn: number, tableOn: number)
 
 /** What the room's life is set over: the scene, the room built, its own lights (the live mode's among them), its
  * screen's place (none: no dust), the map's face on its table (kept clear of the steam), and the table projector's lens. */
-export interface AliveParts { scene: THREE.Scene; room: THREE.Object3D; lights: readonly THREE.Light[]; screen?: ScreenPlace; map: ClearFace; tableLens: THREE.Vector3 }
+interface AliveParts { scene: THREE.Scene; room: THREE.Object3D; lights: readonly THREE.Light[]; screen?: ScreenPlace; map: ClearFace; tableLens: THREE.Vector3 }
 
 /** The picture's share of the screen (the board's picture: roomLights.ts SPILL's frame, 4:3 of the screen's height). */
 const PICTURE = { high: 0.84, aspect: 4 / 3 } as const;
