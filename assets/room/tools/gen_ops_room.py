@@ -25,7 +25,7 @@ trim_sheet.py from SINNON's tiles; this file only maps onto its rows (TRIM).
   tile both ways (a box cut on every axis at once, its faces sharing their cuts, so its edges stay whole for the
   bevel). Every rounded steel edge is mapped onto the `edge` row (U along the edge: chips through the enamel); the
   bays' aprons and the skirting onto `apron` (its kick band at their foot); the wall's band over the ledge onto
-  `wall_hand` (HAND); the floor a grid of GRID cells, its carpet tiles running on from module to module.
+  `wall_hand` (HAND); the floor a grid of GRID cells (roomModules.ts maps each carpet tile onto a cell of the carpet's atlas).
 - **Vertex colour (COLOR_0):** dust at the steel's foot (GRIME, darker toward the floor); 1 elsewhere. roomModules.ts
   multiplies the floor's by the worn path it lays across the room.
 - **UV2 (`lightmap`):** each module laid out alone in 0..1, no overlaps; the code gives each placed module its own cell
@@ -46,7 +46,7 @@ FLOOR = -MAP_TABLE["high"]
 # ---------------------------------------------------------------- the trim sheet's rows (v from the image's bottom, as Blender's UVs)
 # Each row: its v range and the metres one image width (U 0..1) and the row's height cover.
 TRIM = {                                       # rows of 544, 192, 416, 320, 160, 96, 160 and 160 px (trim_sheet.py ROWS)
-    "carpet":    {"v": (1504 / 2048, 1.0), "mu": 4.6, "mv": 1.15},          # carpet tiles 0.575 m (a quarter bay), 8 x 2
+    "carpet":    {"v": (1504 / 2048, 1.0), "mu": 9.2, "mv": 2.3},           # carpet tiles 0.575 m (a quarter bay), 16 x 4
     "wall":      {"v": (1312 / 2048, 1504 / 2048), "mu": 4.0, "mv": 0.3125},  # matt emulsion on plaster
     "wall_hand": {"v": (896 / 2048, 1312 / 2048), "mu": 4.0, "mv": 0.75},   # the plaster at hand height (HAND)
     "steel":     {"v": (576 / 2048, 896 / 2048), "mu": 2.0, "mv": 0.28125}, # cream stove enamel
@@ -58,8 +58,9 @@ TRIM = {                                       # rows of 544, 192, 416, 320, 160
 # The wall's band at hand height, m over the floor: from the bays' ledge up one `wall_hand` row (its smudges, the
 # chair-back scuffs just over the ledge).
 HAND = (0.8, 1.55)
-# The floor's grid cell, m (a tenth of a bay): fine enough for the worn path roomModules.ts lays in its vertex colour.
-GRID = 0.23
+# The floor's grid cell, m (half a carpet tile): fine enough for the worn path roomModules.ts lays in its vertex colour,
+# and each tile whole in its cells, so roomModules.ts can map each tile onto its own cell of the carpet's atlas.
+GRID = 0.2875
 # The dust at the steel's foot (vertex colour): its height, m, and the darkening at the floor.
 GRIME = {"high": 0.35, "dark": 0.22}
 

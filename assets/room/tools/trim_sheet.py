@@ -6,10 +6,14 @@ assets/room/sources.json), the wear drawn here by code. Python with numpy and Pi
     python assets/room/tools/trim_sheet.py <absolute path of assets/room>
 
 Rows, top of the image first (ROWS: their heights in px; Blender's v from the bottom in gen_ops_room.py TRIM):
-- carpet: teal loop-pile carpet tiles (the AAA round, 2026-12-19, after the owner's reference ref3), a quarter turn
-  from their neighbours' (a checker of the pile's direction: CARPET.turn of value either way), a directional nap, a
-  faint seam between tiles, each tile its own dye lot; 8 x 2 tiles of 256 px (gen_ops_room.py: 0.575 m, a quarter
-  of a bay, so the checker runs on across the floor's modules);
+- carpet: an atlas of 16 x 4 teal loop-pile carpet tiles, 128 px each (0.575 m, a quarter of a bay), the room's own
+  tiles in every state they are in after years of use (the AAA round, 2026-12-19, after the owner's reference ref3 and
+  his "the floor looks pristine, like it was just installed"). A cell's turn is its checker parity, (column + row from
+  the row's foot) odd: a quarter turn (CARPET.turn of value either way, the nap's direction turned). Each parity's 32
+  cells hold the kinds in CARPET_KINDS's order, raster from the foot row up (roomModules.ts CARPET_KINDS picks one a
+  tile by where it lies: worn on the paths, a stain by the table, castor rings under the chairs): plain, worn (nap
+  crushed, lighter and greyer), heavily worn, a replacement tile of a newer dye lot, a lifted edge, a coffee ring,
+  cigarette burns, castor rings, chair-leg dents, a dark patch. Every mark a few cm, never a cloud;
 - wall: matt emulsion on plaster, pale grey-cream; evened out (WALL_CALM: the owner, 2026-12-19, its cloudy blotches
   and streaks read as black mould in the dim corners): clean, evenly painted plaster as at York;
 - wall_hand: the same plaster at hand height (the band just over the bays' ledge, gen_ops_room.py HAND): a few small,
@@ -54,9 +58,13 @@ STEEL_CALM = {"albedo": 0.5, "normal": 0.5, "ao": 0.4, "rough": 0.6, "mean": (0.
 APRON_CALM = {**STEEL_CALM, "albedo": 0.15, "normal": 0.25}
 CALM = {"wall": WALL_CALM, "wall_hand": WALL_CALM, "steel": STEEL_CALM, "apron": APRON_CALM, "edge": STEEL_CALM}
 
-# The carpet tiles: px a side (2 tiles in the row's 512 px of content), the value step either way between the two
+# The carpet tiles: px a side (16 x 4 in the row's 2048 x 512 px of content), the value step either way between the two
 # turns, each tile's own dye lot (spread), the nap's strength in the albedo and its relief, the seam's darkening.
-CARPET = {"tile": 256, "turn": 0.06, "lot": 0.025, "nap": 0.05, "napNormal": 1.0, "seam": 0.22, "seed": 31}
+CARPET = {"tile": 128, "cols": 16, "turn": 0.06, "lot": 0.025, "nap": 0.06, "napNormal": 1.0, "seam": 0.25, "seed": 31}
+# The kinds of each parity's 32 cells, in order (roomModules.ts CARPET_KINDS: the same list).
+CARPET_KINDS = ["plain"] * 12 + ["worn"] * 3 + ["heavy"] * 3 + ["replaced"] * 2 + ["lifted"] * 2 + ["coffee"] * 2 + \
+    ["burns"] * 2 + ["castor"] * 2 + ["dents"] * 2 + ["patch"] * 2
+assert len(CARPET_KINDS) == 32
 # The hand-height marks: smudge clusters along the row (4 m), their size (px, 512 px a m), darkening and roughness
 # drop; the chair-back scuffs just over the ledge: how many, their length and darkness.
 MARKS = {"clusters": 5, "smudge": (14, 26), "dark": 0.045, "gloss": 0.12, "scuffs": 9, "scuffLen": (18, 46), "scuffDark": 0.16, "seed": 7}
@@ -136,18 +144,91 @@ def height_normal(h, k):
     return np.dstack([-gx * k, gy * k, np.zeros_like(h)])
 
 
+def disc(T, cy, cx, r, soft=1.5):
+    """A soft-edged disc of radius `r` px at (cy, cx) in a T x T cell (no wrap: a mark stays inside its tile)."""
+    y, x = np.mgrid[0:T, 0:T]
+    return np.clip((r - np.hypot(y - cy, x - cx)) / soft + 0.5, 0, 1)
+
+
+def carpet_wear(kind, rng, T, a, r, nm):
+    """Cell `kind`'s wear laid on its albedo `a`, roughness `r`, normal `nm` (T x T): returns them."""
+    grey = lambda q, k: q * (1 - k) + q.mean(-1, keepdims=True) * k
+    flat = lambda q, k: q * np.array([k, k, 1.0]) + np.array([0, 0, 0.0])
+    if kind in ("worn", "heavy"):
+        k = 0.5 if kind == "worn" else 1.0
+        # (Crushed pile: lighter and greyer, its loops flattened; a little grit trodden in, in specks.)
+        a = grey(a * (1 + 0.24 * k), 0.42 * k)
+        nm = flat(nm, 1 - 0.55 * k)
+        r = r - 0.06 * k
+        grit = (rng.random((T, T)) > 1 - 0.01 * k)[..., None]
+        a = a * (1 - 0.35 * grit)
+    elif kind == "replaced":
+        # (A newer dye lot: bluer, a touch darker and fuller, its nap crisp.)
+        a = a * np.array([0.88, 0.98, 1.06]) * 0.96
+        nm = flat(nm, 1.2)
+    elif kind == "lifted":
+        # (One edge curled up: it catches the light, a dark gap under it.)
+        side = rng.integers(0, 4)
+        e = np.zeros((T, T)); e[:, 2:6] = np.linspace(1, 0.2, 4); e[:, 0:2] = -1
+        e = np.rot90(e, side)
+        a = a * (1 + 0.28 * np.clip(e, 0, 1)[..., None]) * (1 - 0.45 * np.clip(-e, 0, 1)[..., None])
+        nm = nm + height_normal(np.clip(e, 0, 1) * 2.0, 0.6)
+    elif kind == "coffee":
+        cy, cx = rng.uniform(30, T - 30, 2); R = rng.uniform(8, 10)
+        ring = disc(T, cy, cx, R, 1.0) - disc(T, cy, cx, R - 1.6, 1.0)
+        inner = disc(T, cy, cx, R - 1.6, 1.0)
+        drip = disc(T, cy + rng.uniform(-14, 14), cx + rng.uniform(12, 18), rng.uniform(2, 3.5), 1.0)
+        tea = np.array([0.55, 0.36, 0.2])
+        for m, k in ((ring, 0.55), (inner, 0.18), (drip, 0.45)):
+            a = a * (1 - k * m[..., None]) + a * tea * k * m[..., None]
+    elif kind == "burns":
+        for _ in range(rng.integers(3, 6)):
+            cy, cx = rng.uniform(20, T - 20, 2); R = rng.uniform(0.9, 1.6)
+            halo, core = disc(T, cy, cx, R * 2.4, 1.2), disc(T, cy, cx, R, 0.8)
+            a = a * (1 - 0.35 * halo[..., None]) * np.array([1.0, 0.92, 0.85]) ** halo[..., None]
+            a = a * (1 - 0.85 * core[..., None])
+            nm = nm + height_normal(-core * 1.5, 0.5)
+    elif kind == "castor":
+        # (A chair's castors run round and round: a crushed ring and the pile flattened inside it.)
+        c = T / 2 + rng.uniform(-6, 6, 2); R = rng.uniform(40, 48)
+        y, x = np.mgrid[0:T, 0:T]; d = np.hypot(y - c[0], x - c[1])
+        ring = np.clip(1 - np.abs(d - R) / 9, 0, 1) ** 1.5
+        inside = np.clip((R - d) / 6, 0, 1) * 0.5
+        w = np.maximum(ring, inside)
+        a = grey(a * (1 + 0.22 * w[..., None]), 0.35 * w[..., None])
+        nm = nm * (1 - 0.7 * w[..., None]) + np.array([0, 0, 1.0]) * 0.7 * w[..., None]
+        r = r - 0.08 * w[..., None]
+    elif kind == "dents":
+        # (A chair's four feet stood here for years: small square dents, darker, the pile pressed down.)
+        c, h = T / 2 + rng.uniform(-4, 4, 2), rng.uniform(34, 40)
+        for sy in (-1, 1):
+            for sx in (-1, 1):
+                q = np.zeros((T, T)); y0, x0 = int(c[0] + sy * h), int(c[1] + sx * h)
+                q[y0 - 3:y0 + 4, x0 - 3:x0 + 4] = 1
+                q = blur(q, 0.7, 0.7)
+                a = a * (1 - 0.4 * q[..., None]); nm = nm + height_normal(-q * 3, 0.5)
+    elif kind == "patch":
+        # (Something spilt by the bin, long dried: a small, defined, slightly darker patch, never a cloud.)
+        cy, cx = rng.uniform(40, T - 40, 2)
+        q = np.clip(disc(T, cy, cx, rng.uniform(15, 20), 6.0) + 0.6 * noise(rng, (T, T), 4, 4) - 0.3, 0, 1) * disc(T, cy, cx, 24, 4.0)
+        a = a * (1 - 0.16 * q[..., None]) * np.array([1.0, 0.95, 0.9]) ** q[..., None]
+    return a, r, nm
+
+
 def carpet_tiles(a, r, ao, nm, ch):
-    """The carpet row as tiles a quarter turn from their neighbours': the source fitted to a tile, each tile shifted
-    (decorrelated), turned on the checker's odd cells, its nap streaked along its pile, a seam at its top and left."""
+    """The carpet row as an atlas of tiles (CARPET_KINDS a parity), each a quarter turn on the checker's odd cells:
+    the source fitted to a tile, each tile shifted (decorrelated), its nap streaked along its pile, its own dye lot,
+    a seam all round, its kind's wear."""
     C, rng = CARPET, np.random.default_rng(CARPET["seed"])
-    T, ny, nx = C["tile"], ch // CARPET["tile"], W // CARPET["tile"]
+    T, ny, nx = C["tile"], ch // CARPET["tile"], CARPET["cols"]
     A, R, O, N = (np.zeros((ch, W, k)) for k in (3, 1, 1, 3))
-    nap0 = noise(rng, (T, T), 0.7, 2.0)                       # the pile laid one way: short streaks along x
-    s = np.zeros((T, T)); s[0, :] = s[:, 0] = 1.0             # the seam at the tile's top and left
-    s[1, :] = np.maximum(s[1, :], 0.45); s[:, 1] = np.maximum(s[:, 1], 0.45)
-    for j in range(ny):
+    nap0 = noise(rng, (T, T), 0.5, 1.2)                       # the pile laid one way: short streaks along x
+    s = np.zeros((T, T)); s[0, :] = s[-1, :] = s[:, 0] = s[:, -1] = 0.6   # the seam all round (half a seam a side)
+    seen = [0, 0]
+    for k in range(ny):                                        # k: the cell's row from the foot (Blender's v up)
         for i in range(nx):
-            odd = (i + j) % 2
+            odd = (i + k) % 2
+            kind = CARPET_KINDS[seen[odd]]; seen[odd] += 1
             dy, dx = rng.integers(0, T, 2)
             ta, tr, to, tn = (np.roll(q, (dy, dx), (0, 1)) for q in (a, r, ao, nm))
             nap = np.roll(nap0, (dx, dy), (0, 1))
@@ -157,10 +238,12 @@ def carpet_tiles(a, r, ao, nm, ch):
             lot = 1 + C["turn"] * (1 if odd else -1) + C["lot"] * rng.standard_normal()
             ta = ta * lot * (1 + C["nap"] * nap[..., None])
             tn = tn + height_normal(nap, C["napNormal"] * 0.05)
+            ta, tr, tn = carpet_wear(kind, np.random.default_rng(C["seed"] * 100 + k * nx + i), T, ta, tr, tn)
             # The seam: a darker line, a groove in the relief, a little occlusion.
             ta = ta * (1 - C["seam"] * s[..., None])
             to = to * (1 - 0.3 * s[..., None])
-            tn = tn + height_normal(-s, 0.35)
+            tn = tn + height_normal(-s, 0.3)
+            j = ny - 1 - k                                     # (the image's rows run down)
             cell = (slice(j * T, (j + 1) * T), slice(i * T, (i + 1) * T))
             A[cell], R[cell], O[cell], N[cell] = ta, tr, to, tn
     return A, R, O, N
