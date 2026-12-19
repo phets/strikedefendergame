@@ -296,7 +296,7 @@ PROPS.append(p.done("chair_green", round_=(0.012, 3)))
 #   hanging in a loop under the wall phone.
 PH = {"w": 0.21, "d": 0.27, "plinth": 0.008, "front": 0.018, "back": 0.069, "brk": (0.045, 0.066), "chan": 0.072, "drop": 0.0, "gap": 0.004}
 PH_PANEL = {"x0": -0.03, "x1": 0.075, "y0": -0.098, "y1": 0.008, "keys": 5, "key": 0.016, "up": 0.0012}
-PH_HANDSET = {"w": 0.062, "t": 0.032, "black": 0.01, "lift": (0.004, 0.019), "taper": (0.036, 0.045), "inset": (0.012, 0.016)}
+PH_HANDSET = {"w": 0.062, "t": 0.032, "black": 0.01, "lift": 0.006, "taper": (0.036, 0.045), "inset": (0.012, 0.016)}
 PH_CORD = {"coil": 0.0072, "wire": 0.0026, "pitch": 0.0062, "sides": 6, "segs": 9}
 
 
@@ -351,23 +351,22 @@ def ph_body(p):
             ph_slab_on_slope(p, cx - K["key"] / 2, cx + K["key"] / 2, cy - K["key"] * 0.42, cy + K["key"] * 0.42, 0.001, K["up"],
                              "beige" if cream else "gloss_black", keys_cell="keypad")
     H = PH_HANDSET                                                                                     # the handset
-    # (Its own piece, straight, standing proud of the body on its cradle (the owner, 2026-12-19): its shell two halves,
+    # (Its own piece, standing a little proud of the body (the owner, 2026-12-19): bent at the body's break with the same
+    # angle, so it follows the steep slope and then the flat back at an even height over them; its shell two halves,
     # the cream one outside on top, the black one underneath, seen as a dark band along its side.)
     bm, x0, x1 = p.bm, -hw + 0.003, -hw + 0.003 + H["w"]
     y0, y1, a, b = -hd + H["inset"][0], hd - H["inset"][1], H["taper"][0], H["taper"][1]                  # (inside the body's footprint)
-    zf, zb = ph_top(y0) + H["lift"][0], ph_top(y1) + H["lift"][1]                                       # (its back end high over the flat back)
-    base = lambda y: zf + (y - y0) / (y1 - y0) * (zb - zf)                                              # its underside's line
+    yb = PH["brk"][0]
+    base = lambda y: ph_top(y) + H["lift"]                                                             # its underside: the top's own bend
     hb, t = H["black"], H["t"]
     end = lambda z: (y0 + a * z / t, y1 - b * z / t)                                                    # its tapered ends at height z
     for (lo, hi, cell) in ((0.0, hb, "gloss_black"), (hb, t, "beige")):                                 # (its black half near-black)
         (f0, b0), (f1, b1) = end(lo), end(hi)
-        prof = [(f0, lo), (b0, lo), (b1, hi), (f1, hi)]
-        vs = [bm.verts.new((x, y, base(y) + z)) for x in (x0, x1) for (y, z) in prof]
-        fs = [bm.faces.new([vs[i] for i in q]) for q in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0))]
+        prof = [(f0, lo), (yb, lo), (b0, lo), (b1, hi), (yb, hi), (f1, hi)]                             # its side: bent at the break
+        L = [bm.verts.new((x0, y, base(y) + z)) for (y, z) in prof]; R = [bm.verts.new((x1, y, base(y) + z)) for (y, z) in prof]
+        fs = [bm.faces.new(L[::-1]), bm.faces.new(R)] + [bm.faces.new([L[i], L[(i + 1) % 6], R[(i + 1) % 6], R[i]]) for i in range(6)]
         p.tag(fs, cell)
-        p.tag([fs[3], fs[5]], "beige")                                   # (its end caps cream: the black half shows only along its sides)
-    for yc in (y0 + 0.06, y1 - 0.06):                                                                   # its cradle's two rests, hidden under it
-        p.box(((x0 + x1) / 2, yc, (ph_top(yc) + base(yc)) / 2), (H["w"] * 0.6, 0.02, base(yc) - ph_top(yc) + 0.004), "beige")
+        p.tag([fs[2 + 2], fs[2 + 5]], "beige")                           # (its end caps cream: the black half shows only along its sides)
     return (x0 + x1) / 2, y0 + 0.01, base(y0) + H["black"] * 0.6                                        # the handset's front end
 
 
