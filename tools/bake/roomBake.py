@@ -46,6 +46,7 @@ REGION = {
     "ops room middle screen fabric": (0.875, 0.375, 0.125, 0.125),
     "ops room middle screen slat": (0.875, 0.5, 0.125, 0.125),
     "ops room york board": (0.25, 0.75, 0.25, 0.25),             # its own: the map's long frame texels enough
+    "ops room board felt": (0.5, 0.75, 0.25, 0.25),              # the drape behind the map: the room's bounce on it, even
 }
 ROLLS = re.compile(r" screen (fabric|slat)$")   # the meshes that roll up out of the way
 # The lit faces the game draws unlit (their colour a brightness, not an albedo), by name, and what they reflect: the
