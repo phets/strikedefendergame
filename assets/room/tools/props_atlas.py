@@ -36,6 +36,9 @@ CELLS = {
     "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
     "coffee": (512, 1280, 128, 128), "brushed": (640, 1280, 128, 128), "ash": (768, 1280, 128, 128),
 }
+# The worn twins (gen_ops_props.py WEAR: a bevel's faces sample them).
+WEAR = ("steel", "metal", "wood", "black", "green", "red", "beige", "orange", "galv", "brushed", "gloss_black", "ceramic")
+CELLS.update({f"{n}_e": (128 * k, 1536, 128, 128) for k, n in enumerate(WEAR)})
 # Each cell's roughness where it has no SINNON map (0..1) and how much of a SINNON tile's own contrast is kept.
 ROUGH = {"plot": 0.12, "paper_a": 0.9, "paper_b": 0.9, "keypad": 0.45, "plate_e": 0.5, "plate_t": 0.5, "wood": 0.55,
          "form_pink": 0.9, "form_white": 0.9, "diffuser": 0.6,
@@ -290,6 +293,45 @@ put("brushed", np.clip(0.62 + streak, 0, 1)[..., None] * np.array([1.0, 1.01, 1.
 x, y, w, h = CELLS["ash"]
 put("ash", np.clip(0.42 + rs.normal(0, 1, (h, w)).astype(np.float32) * 0.08, 0, 1)[..., None] * np.array([1.0, 0.98, 0.95], np.float32),
     np.full((h, w), 0.95, np.float32), np.ones((h, w), np.float32), np.tile(np.array([0.5, 0.5, 1.0], np.float32), (h, w, 1)))
+# The AAA pass (2026-12-19, the audit's gap 6): directed wear, never blotches (the owner read low-frequency mottling as
+# mould). Each worn twin is its cell at an edge: painted steel chipped to bare metal in small flecks, varnish worn pale
+# and matt on wood, plastic and board scuffed lighter and rougher; the steel and wood cells get a darker scuffed band
+# at their foot (a floor-standing prop's kick height: the cells span each prop's height); and every cell a fine
+# roughness grain, a texel or two across.
+from PIL import ImageFilter as _F
+rw = np.random.default_rng(1985)
+
+
+def fine(h, w, px):
+    """Fine noise, 0..1, its grain `px` texels across."""
+    im = Image.fromarray((rw.random((h, w)) * 255).astype(np.uint8)).filter(_F.GaussianBlur(px))
+    a_ = np.asarray(im, np.float32) / 255.0
+    return (a_ - a_.min()) / max(1e-6, a_.max() - a_.min())
+
+
+PAINT = {"steel", "metal", "green", "red", "orange", "galv"}
+for n in WEAR:
+    x, y, w, h = CELLS[n]; ex, ey, ew, eh = CELLS[f"{n}_e"]
+    a_ = np.asarray(Image.fromarray((albedo[y:y + h, x:x + w] * 255).astype(np.uint8)).resize((ew, eh), Image.LANCZOS), np.float32) / 255.0
+    r_ = np.asarray(Image.fromarray((orm[y:y + h, x:x + w, 1] * 255).astype(np.uint8)).resize((ew, eh), Image.LANCZOS), np.float32) / 255.0
+    chip = (fine(eh, ew, 1.2) > (0.72 if n in PAINT else 0.78)).astype(np.float32)[..., None]
+    if n in PAINT:                                          # chipped paint: flecks of bare steel, the rest worn lighter
+        bare = np.array([0.5, 0.5, 0.52], np.float32)
+        a_ = a_ * (1 - chip) * 1.12 + bare * chip; r_ = r_ * (1 - chip[..., 0]) + 0.35 * chip[..., 0]
+    elif n == "wood":                                       # varnish worn: paler, matt
+        a_ = a_ * 0.75 + np.array([0.62, 0.5, 0.38], np.float32) * 0.25 + chip * 0.05; r_ = np.clip(r_ + 0.25, 0, 1)
+    else:                                                   # plastic, board, ceramic: scuffed lighter, rougher
+        a_ = a_ * 1.1 + chip * 0.08; r_ = np.clip(r_ + 0.15 + chip[..., 0] * 0.1, 0, 1)
+    albedo[ey:ey + eh, ex:ex + ew] = np.clip(a_, 0, 1); orm[ey:ey + eh, ex:ex + ew, 1] = np.clip(r_, 0, 1); orm[ey:ey + eh, ex:ex + ew, 0] = 1
+    normal[ey:ey + eh, ex:ex + ew] = np.array([0.5, 0.5, 1.0], np.float32)
+for n in ("steel", "metal", "wood", "galv"):                # the kick band: the cell's lowest eighth, scuffed darker
+    x, y, w, h = CELLS[n]; b = h // 8
+    streak = fine(b, w, 0.8) * np.linspace(1, 0, b, dtype=np.float32)[::-1, None]
+    albedo[y + h - b:y + h, x:x + w] *= (1 - 0.12 * streak)[..., None]; orm[y + h - b:y + h, x:x + w, 1] = np.clip(orm[y + h - b:y + h, x:x + w, 1] + 0.1 * streak, 0, 1)
+for n, (x, y, w, h) in CELLS.items():                        # a fine roughness grain on every cell
+    if n.endswith("_e") or n in ("plot", "tote", "felt"):
+        continue
+    orm[y:y + h, x:x + w, 1] = np.clip(orm[y:y + h, x:x + w, 1] + (fine(h, w, 0.7) - 0.5) * 0.1, 0, 1)
 save = lambda a, name: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(ROOT, name))
 save(albedo, "ops-props_albedo.png"); save(orm, "ops-props_orm.png"); save(normal, "ops-props_normal.png")
 print("props atlas written", ROOT)

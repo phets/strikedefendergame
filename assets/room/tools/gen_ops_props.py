@@ -52,6 +52,10 @@ CELL = {
     "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
     "coffee": (512, 1280, 128, 128), "brushed": (640, 1280, 128, 128), "ash": (768, 1280, 128, 128),
 }
+# (The worn twins of the cells bevelled props are made of: a bevel's faces sample `<cell>_e`, chipped paint, worn
+# varnish or scuffed plastic, painted by props_atlas.py from the cell itself: the AAA pass, 2026-12-19.)
+WEAR = ("steel", "metal", "wood", "black", "green", "red", "beige", "orange", "galv", "brushed", "gloss_black", "ceramic")
+CELL.update({f"{n}_e": (128 * k, 1536, 128, 128) for k, n in enumerate(WEAR)})
 CELLS = list(CELL)
 INSET = 6                                                  # px kept clear inside a cell's edge (filtering, mips)
 BEVEL = {"offset": 0.004, "segments": 2}                  # small props; furniture asks more (done round_): the AAA pass, 2026-12-19
@@ -93,6 +97,7 @@ class Part:
         self.bm = bmesh.new()
         self.cell = self.bm.faces.layers.int.new("cell"); self.fit = self.bm.faces.layers.int.new("fit")
         self.flat = self.bm.faces.layers.int.new("flat")              # a lone face: its winding is its facing, kept
+        self.edge = self.bm.faces.layers.int.new("edge")              # a bevel's face: its cell's worn twin
 
     def tag(self, faces, cell, fit=False, slot=0):
         for f in faces:
@@ -160,12 +165,15 @@ class Part:
         if bevel:
             edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(40)
                      and all(f[self.fit] == 0 for f in e.link_faces)]
-            bmesh.ops.bevel(bm, geom=edges, offset=off, segments=seg, affect="EDGES", clamp_overlap=True)
+            made = bmesh.ops.bevel(bm, geom=edges, offset=off, segments=seg, affect="EDGES", clamp_overlap=True)
+            for f in made["faces"]:
+                f[self.edge] = 1
         uv = bm.loops.layers.uv.new("UVMap")
         lo = Vector([min(v.co[i] for v in bm.verts) for i in range(3)]); hi = Vector([max(v.co[i] for v in bm.verts) for i in range(3)])
         ext = hi - lo
         for f in bm.faces:
-            x, y, w, h = CELL[CELLS[f[self.cell]]]
+            cn = CELLS[f[self.cell]]
+            x, y, w, h = CELL[f"{cn}_e"] if f[self.edge] and f"{cn}_e" in CELL else CELL[cn]
             n = f.normal; ax = max(range(3), key=lambda i: abs(n[i])); u_ax, v_ax = [i for i in range(3) if i != ax]
             if ax == 2:
                 u_ax, v_ax = 0, 1
