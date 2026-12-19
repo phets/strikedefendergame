@@ -19,7 +19,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, cameraPosition, cos, cross, dot, float, fract, instancedBufferAttribute, length, cameraProjectionMatrix, screenSize, normalize, positionLocal, sin, smoothstep, step, uniform, uv, varying, vec3 } from 'three/tsl';
+import { abs, cameraPosition, cos, cross, dot, float, fract, instancedBufferAttribute, length, cameraProjectionMatrix, max, min, screenSize, normalize, positionLocal, sin, smoothstep, step, uniform, uv, varying, vec3 } from 'three/tsl';
 import { markAir } from '../table/relief';
 
 /** A TSL float node (the shaders' sums). */
@@ -112,6 +112,7 @@ function dustPlace(seed: THREE.Node<'vec4'>, time: Num) {
  * projector's light (0 to 1). */
 export function createBeamDust(kind: DustKind, beam: Beam, faces: readonly ClearFace[]): { mesh: THREE.InstancedMesh; set(tS: number, on: number): void } {
   const seed = seedsOf(kind.count, kind.salt), time = uniform(0), power = uniform(0), clear = clearUniforms(faces);
+  const pictureToScreen = uniform(1).onRenderUpdate(({ renderer }) => (renderer?.getPixelRatio() ?? 1) / (globalThis.devicePixelRatio || 1));
   const lens = uniform(beam.lens.clone()), mid = uniform(beam.mid.clone()), hw = uniform(beam.halfW.clone()), hh = uniform(beam.halfH.clone());
   const { across, high, share } = dustPlace(seed, time as unknown as Num);
   const a = float(kind.along[0]).add(share.mul(kind.along[1] - kind.along[0]));
@@ -119,16 +120,28 @@ export function createBeamDust(kind: DustKind, beam: Beam, faces: readonly Clear
   // (A pixel's size in the world where the speck stands: its distance over the projection's vertical scale and the
   // screen's height in pixels.)
   const pxM = length(cameraPosition.sub(centre)).mul(2).div((cameraProjectionMatrix as unknown as { element(i: number): { element(j: number): THREE.Node<'float'> } }).element(1).element(1).mul(screenSize.y));
+  // (The speck's width in the picture's own pixels: the owner's 1 to 2 are the screen's pixels, so scaled by the
+  // picture's pixels to the screen's (below 1 when drawn under the screen's size: a rung's scale, hiDpi off on a HiDPI
+  // screen), never under one of the picture's.)
+  const core = max(float(MOTES.px[0]).add(seed.w.mul(MOTES.px[1] - MOTES.px[0])).mul(pictureToScreen), 1);
   // (The quad twice the speck: its soft round falls off to nothing at half its side.)
-  const size = pxM.mul(float(MOTES.px[0]).add(seed.w.mul(MOTES.px[1] - MOTES.px[0]))).mul(2);
+  const size = pxM.mul(core).mul(2);
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   material.positionNode = facing(centre, size, size, false);
   // (Lit inside the beam alone; faded at the ends of its run along it, where it wraps; glinting slowly as it turns.)
   const inBeam = smoothstep(1, 0.85, abs(across)).mul(smoothstep(1, 0.85, abs(high))).mul(smoothstep(0, 0.06, share)).mul(smoothstep(1, 0.94, share));
   const glint = float(0.3).add(sin(time.mul(seed.z.mul(0.9).add(0.3)).add(seed.x.mul(60))).mul(0.5).add(0.5).pow(3).mul(0.7));
   const lit = varying(inBeam.mul(glint).mul(clearOf(centre, clear)), 'vDustLit');
-  const r = length(uv().sub(0.5)).mul(2);
-  material.colorNode = vec3(1, 0.95, 0.86).mul(smoothstep(1, 0, r).pow(2)).mul(lit).mul(kind.light).mul(power);
+  const r = length(uv().sub(0.5)).mul(2), glow = smoothstep(1, 0, r).pow(2).mul(lit).mul(kind.light).mul(power);
+  material.colorNode = vec3(1, 0.95, 0.86).mul(glow);
+  // (Drawn only where the speck shows: its core, within a pixel of its middle (so never over 2 pixels across), and only
+  // where it adds light. The quad writes the air's mark over the chain's albedo wherever it draws (not blended: the
+  // mark's target takes the quad's pixels whole), and the felt behind the see-through map, kept clear of the dust (lit
+  // 0) but deep in the board's occlusion, showed through each unseen quad un-occluded: pale-blue squares of 3 to 5
+  // pixels (the owner, 2026-12-19, "the dust specks are bigger than 2 px in front of the glass map").)
+  const reach = min(float(0.6), float(0.99).div(varying(core, 'vDustCore')));
+  material.opacityNode = step(r, reach).mul(step(0.004, glow));
+  material.alphaTest = 0.5;
   markAir(material);
   const mesh = instanced(kind.name, material, kind.count);
   return { mesh, set(tS, on) { time.value = tS; power.value = on; } };
