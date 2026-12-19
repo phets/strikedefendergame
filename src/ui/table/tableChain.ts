@@ -11,6 +11,7 @@ import { agxToneMapping, convertToTexture, diffuseColor, dot, float, max, mix, m
 import { isOpsRoom } from '../room/opsRoom';
 import { hazed } from '../room/roomHaze';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { lookGrade } from '../../render/core/battleLook';
@@ -31,6 +32,9 @@ const TABLE_AO = { scale: 0.5, radiusM: 0.6, samples: 8, share: 0.7 } as const;
  * desk's things stand on the floor and the table (the AAA audit's gap 2, 2026-12-19: they floated); the felt seen
  * through the see-through map's pane at `paneShare`. */
 const OPS_AO = { scale: 1, radiusM: 1, samples: 12, share: 0.9, paneShare: 0.75 } as const;
+/** The operations room's bloom: its strength, its spread (0 to 1), the linear luminance it starts at and how soft that
+ * start is (over that much more): above the projected menu's white, so its words stay sharp. */
+const OPS_BLOOM = { strength: 0.22, radius: 0.5, threshold: 2.4, soft: 0.8 } as const;
 /** The least albedo luminance the lamp's light is read against (the darkest paint: water, woods). */
 const LIGHT_FLOOR = 0.08;
 
@@ -139,7 +143,18 @@ export function buildChain(p: ChainParts): TableChain {
   // the renderer's own tone map and encoding then off.)
   const isOps = isOpsRoom();
   const isRoom = step(ROOM_MARK - 0.1, markAt).mul(step(markAt, ROOM_MARK + 0.1)).add(isAir);
-  const toned = isOps ? renderOutput(vec4(roomToned(look.rgb, isRoom), 1), THREE.NoToneMapping) : look;
+  // (The ops room's practicals glowing into the air round them (the troughs, the lamps on the see-through map, the TV,
+  // the phones' lamps, the screen's brightest white; the AAA audit's gap 4): a soft bloom of what is brighter than
+  // OPS_BLOOM's threshold, added before the tone map. On the strong machines alone (the rung's occlusion: the chain is
+  // built anew when it changes).)
+  let glowing: THREE.Node<'vec3'> = look.rgb;
+  if (isOps && p.hasAo) {
+    const glow = bloom(look, OPS_BLOOM.strength, OPS_BLOOM.radius, OPS_BLOOM.threshold);
+    glow.smoothWidth.value = OPS_BLOOM.soft;
+    passes.push(glow);
+    glowing = look.rgb.add(glow.rgb);
+  }
+  const toned = isOps ? renderOutput(vec4(roomToned(glowing, isRoom), 1), THREE.NoToneMapping) : look;
   if (isOps) pipeline.outputColorTransform = false;
   const aa = fxaa(convertToTexture(toned, null, null, { depthBuffer: false }));
   // (FXAA reads its input from a render target of its own: freed with the rest, as it kept two textures a trip.)

@@ -67,11 +67,34 @@ export function createLiveLights(room: THREE.Object3D, lay: OpsLayout): THREE.Li
       out.push(areaLight('ops room live felt wash', { mid, w: pane.w, h: WASH.depth }, along, shine, L.wash.rgb, L.wash.nits));
     }
   }
+  const lamp = deskLamp(room);
+  if (lamp) out.push(lamp);
   const fill = new THREE.HemisphereLight(new THREE.Color().setRGB(...L.sky.rgb), new THREE.Color().setRGB(...L.ground.rgb), L.sky.power);
   fill.name = 'ops room live fill';
   out.push(fill);
   for (const l of out) l.updateMatrixWorld();
   return out;
+}
+
+/** The side desk's banker's lamp (opsRoom.ts, placed whole: `ops room desk lamp`, its bulb the node `lamp_bulb`): its
+ * warm light (the bulb's colour), candela toward the desk; its cone's half angle, rad, and soft share; and how much
+ * brighter than the file gives it the bulb is drawn, so it blooms (tableChain.ts OPS_BLOOM: the AAA audit's gap 3, a
+ * practical in the frame). No shadow: the shade's own pool is what it gives. */
+const DESK_LAMP = { group: 'ops room desk lamp', bulb: 'lamp_bulb', rgb: [1, 0.72, 0.4], candela: 0.18, angle: 0.75, penumbra: 0.8, glow: 6 } as const;
+
+/** The desk lamp's warm spot, straight down from its bulb, its bulb made bright (null: no lamp in `room`). */
+function deskLamp(room: THREE.Object3D): THREE.SpotLight | null {
+  const bulb = room.getObjectByName(DESK_LAMP.group)?.getObjectByName(DESK_LAMP.bulb);
+  if (!bulb) return null;
+  bulb.traverse(o => {
+    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (m?.isMeshStandardMaterial) m.emissiveIntensity = DESK_LAMP.glow;
+  });
+  const at = new THREE.Box3().setFromObject(bulb).getCenter(new THREE.Vector3());
+  const l = new THREE.SpotLight(new THREE.Color().setRGB(...DESK_LAMP.rgb), DESK_LAMP.candela, 0, DESK_LAMP.angle, DESK_LAMP.penumbra, 2);
+  l.position.copy(at); l.target.position.copy(at).setY(at.y - 1); l.name = 'ops room live desk lamp'; l.castShadow = false;
+  l.target.updateMatrixWorld();
+  return l;
 }
 
 /** A face's middle and size: its width along `along`, its height across it, its middle on its front (along `front`). */
