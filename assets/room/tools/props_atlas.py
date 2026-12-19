@@ -36,7 +36,7 @@ CELLS = {
     "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
     "coffee": (512, 1280, 128, 128), "brushed": (640, 1280, 128, 128), "ash": (768, 1280, 128, 128),
     "brass": (896, 1280, 128, 128), "shade_green": (896, 1408, 128, 128), "cork": (1536, 1536, 512, 384),
-    "deck_panel": (1536, 1920, 512, 128), "mon_strip": (0, 1880, 512, 64), "mon_plate": (512, 1880, 192, 48),
+    "deck_panel": (1536, 1920, 512, 128), "mon_strip": (0, 1880, 512, 64), "mon_plate": (512, 1880, 192, 48), "recess": (704, 1880, 32, 32),
 }
 # The worn twins (gen_ops_props.py WEAR: a bevel's faces sample them).
 WEAR = ("steel", "metal", "wood", "black", "green", "red", "beige", "orange", "galv", "brushed", "gloss_black", "ceramic")
@@ -397,6 +397,7 @@ def mon_plate(im, dr):
     dr.text((14, 12), "ARGUS", fill=(18, 18, 20), font=FONT("arialbd.ttf", 34)); dr.text((170, 22), "PM-1440", fill=(40, 40, 44), font=FONT("arial.ttf", 22))
 
 
+canvas("recess", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(196, 192, 182)), 0.6)  # a socket's shadowed recess
 canvas("deck_panel", deck_panel, 0.35); canvas("mon_strip", mon_strip, 0.5); canvas("mon_plate", mon_plate, 0.3)
 # The desk lamp's brass and its green glass shade (the AAA pass, gap 3).
 canvas("brass", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(168, 128, 62)), 0.3)

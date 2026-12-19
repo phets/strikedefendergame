@@ -52,7 +52,16 @@
     "steamingMug": { "dx": 0.62, "dz": 0.08 },
     "lamp": { "dx": 0.25, "dz": -0.22, "yaw": 0 },
     "cork": { "wall": "north", "along": 2.75, "y": 1.8 },
-    "clutter": { "dx": 0, "dz": 0 }
+    "clutter": { "dx": 0, "dz": 0 },
+    "sockets": [
+      { "wall": "north", "along": 0.75, "y": 0.3, "kind": "socket_double_plugged" },
+      { "wall": "north", "along": 2.2, "y": 0.3, "kind": "socket_double_plugged" },
+      { "wall": "north", "along": -0.9, "y": 0.3, "kind": "socket" },
+      { "wall": "north", "along": -2.1, "y": 0.3, "kind": "socket" },
+      { "wall": "north", "along": 3.3, "y": 0.3, "kind": "socket" },
+      { "wall": "east", "along": 4.75, "y": 0.3, "kind": "socket_double" },
+      { "wall": "east", "along": 2.64, "y": 0.3, "kind": "socket" }
+    ]
   },
   "camera": { "pitch": 20, "yaw": -55, "fov": 52, "dist": 6.8, "at": { "x": 3.059, "y": -0.08, "z": -1.151 } },
   "liveLight": {

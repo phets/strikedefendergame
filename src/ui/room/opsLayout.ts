@@ -40,6 +40,7 @@ interface OpsDressing {
   clock: OnWall; tote: { wall: OpsWall; along: number; foot: number }; sign: OnWall; roster: OnWall; cork: OnWall;
   trays: { y: number }; duct: { z: number; y: number }; tv: FloorSpot; filing: number[];
   binders: OnDesk; sidePhone: OnDesk; lamp: OnDesk; chair2: FloorSpot; mugs: OnTop[]; pencilCup: OnTop; steamingMug: OnTop; ashtray: OnTop; clutter: OnTop;
+  sockets: { wall: OpsWall; along: number; y: number; kind: 'socket' | 'socket_double' | 'socket_double_plugged' }[];
 }
 
 export interface OpsLayout {
@@ -72,7 +73,7 @@ export interface OpsLayout {
    * dressing-plan.md): wall things on a wall, along it, at a height; the cable trays' and the duct's heights (the duct
    * running east-west at z); the reconnaissance monitor's stand on the floor; the filing cabinets along the north wall; the binders and
    * the phone and the banker's lamp on the desk; the second chair; the mugs, the ashtray and the pencil cup on the map table's phone
-   * panel (from its middle). */
+   * panel (from its middle); the Schuko sockets on the walls (their middle's height). */
   dressing: OpsDressing;
   /** The gallery's camera: its look down and turn from south toward east round the point it looks at, deg, its
    * vertical field of view, deg, its distance, m, and that point from the map's middle (y over the map), m. */

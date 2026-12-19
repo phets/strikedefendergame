@@ -196,6 +196,9 @@ export function propSpots(m: MapPlace, lay: OpsLayout = opsLayout()): PropSpot[]
 /** The dressing's places off the walls, m: a flat thing's back (clear of the steel posts), a filing cabinet's (clear of
  * the bays' wooden ledge, 0.23 m out); the desk's top. */
 const DRESS_OFF = { wall: 0.12, cabinet: 0.25, deskTop: 0.75 } as const;
+/** A Schuko socket's back off its wall, m: on the bays' apron panel's face (assets/room/tools/gen_ops_room.py: the apron
+ * 2-3 cm before the wall, from the skirting up to the ledge rail). */
+const SOCKET_OFF = 0.03;
 
 /** The dressing's spots (the owner's "denser, alive" round, 2026-12-19; opsLayout.json dressing) round the turned table
  * `t`: the wall things, the cable trays and the duct, the reconnaissance monitor, the filing cabinets, the desk's binders and its
@@ -230,6 +233,8 @@ function dressingSpots(t: MapPlace, lay: OpsLayout, panel: THREE.Vector3, onDesk
     { prop: 'ashtray', at: onPanel(D.ashtray), yaw: 1.9, live: `${T}ashtray` },
     { prop: 'pencil_cup', at: onPanel(D.pencilCup), yaw: 0, keep: `${T}pencil cup` },
     { prop: 'panel_clutter', at: onPanel(D.clutter), yaw: 0, keep: `${T}clutter` },
+    // (The Schuko sockets, their backs on the wall's face: the owner, 2026-12-19.)
+    ...D.sockets.map(o => { const q = onWall(o.wall, o.along, SOCKET_OFF); return { prop: o.kind, at: v(q.x, f + o.y, q.z), yaw: WALL_YAW[o.wall] }; }),
   ];
 }
 

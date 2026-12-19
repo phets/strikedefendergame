@@ -52,7 +52,7 @@ CELL = {
     "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
     "coffee": (512, 1280, 128, 128), "brushed": (640, 1280, 128, 128), "ash": (768, 1280, 128, 128),
     "brass": (896, 1280, 128, 128), "shade_green": (896, 1408, 128, 128), "cork": (1536, 1536, 512, 384),
-    "deck_panel": (1536, 1920, 512, 128), "mon_strip": (0, 1880, 512, 64), "mon_plate": (512, 1880, 192, 48),
+    "deck_panel": (1536, 1920, 512, 128), "mon_strip": (0, 1880, 512, 64), "mon_plate": (512, 1880, 192, 48), "recess": (704, 1880, 32, 32),
 }
 # (The worn twins of the cells bevelled props are made of: a bevel's faces sample `<cell>_e`, chipped paint, worn
 # varnish or scuffed plastic, painted by props_atlas.py from the cell itself: the AAA pass, 2026-12-19.)
@@ -1083,6 +1083,8 @@ for x_ in (-L_ / 2 - 0.004, L_ / 2 + 0.004):                                    
     loft(p, [[(x_ + dx, ay + y, az + z) for (y, z) in cap] for dx in (-0.002, 0.002)], "brass")
 p.cyl((0.04, ay - 0.02, az - 0.03), (0.04, ay - 0.02, az - 0.09), 0.0018, "brass", n=6)                 # its pull chain
 p.cyl((0.04, ay - 0.02, az - 0.09), (0.04, ay - 0.02, az - 0.1), 0.004, "brass", n=8)
+for a_, b_ in zip(*[[(0.0, 0.05, 0.004), (0.0, 0.085, 0.002), (0.0, 0.092, -0.02), (0.01, 0.1, -0.74)][k:] for k in (0, 1)]):
+    p.cyl(a_, b_, 0.0025, "black", n=6)                                                                # its cable, off the desk's back
 lamp_o = p.done("desk_lamp", round_=(0.002, 2))
 PROPS.append(lamp_o)
 q = Part()                                                                                              # its bulb, a long tube under the shade
@@ -1115,6 +1117,41 @@ for k, (cell, ang) in enumerate((("black", 12), ("red", 4), ("steel", 18))):    
     p.cyl(c - d, c + d, 0.0045, cell, n=8)
     p.cyl(c + d, c + d * 1.12, 0.0045, "black", n=8, r2=0.0015)                                       # its tip
 PROPS.append(p.done("panel_clutter", bevel=False))
+
+# Schuko sockets (the owner, 2026-12-19: "There are no sockets along the walls. They should be Schuko sockets."):
+# surface-mounted boxes of cream plastic, each socket a raised ring round a round recess with its two pin holes and its
+# earthing clips top and bottom; single, double, and double with two Schuko plugs in, their cables dropping to the floor
+# and running out into the room (to the desk and the monitor's cart, which stand off the wall); each with a galvanised
+# conduit up the bays' apron to their ledge rail, behind which it runs on, saddle-clipped. Origin: the box's middle, on
+# the apron's face (opsRoom.ts SOCKET_OFF); its front -Y.
+SK = {"w": 0.074, "d": 0.036, "r": 0.0195, "rail": 0.44}   # rail: up to the bays' ledge rail's underside (0.74 m) from a socket at 0.3 m
+
+
+def socket(name, n, plugs=False):
+    p = Part()
+    W = SK["w"] * n + 0.004 * (n - 1)
+    p.box((0, -SK["d"] / 2, 0), (W, SK["d"], SK["w"]), "ceramic")                                       # its box
+    for k in range(n):
+        x_ = (k - (n - 1) / 2) * (SK["w"] + 0.004)
+        p.cyl((x_, -SK["d"], 0), (x_, -SK["d"] - 0.003, 0), SK["r"] + 0.006, "ceramic", n=24)          # its raised ring
+        p.cyl((x_, -SK["d"] - 0.0031, 0), (x_, -SK["d"] - 0.0033, 0), SK["r"], "recess", n=24)         # its recess
+        for dx in (-0.0095, 0.0095):
+            p.cyl((x_ + dx, -SK["d"] - 0.0034, 0), (x_ + dx, -SK["d"] - 0.0036, 0), 0.0028, "black", n=8)  # its pin holes
+        for dz in (-1, 1):
+            p.box((x_, -SK["d"] - 0.0035, dz * (SK["r"] - 0.002)), (0.008, 0.002, 0.004), "brushed")     # its earthing clips
+        if plugs:
+            p.cyl((x_, -SK["d"] - 0.003, 0), (x_, -SK["d"] - 0.04, 0), 0.019, "black", n=16, r2=0.017)   # a Schuko plug
+            p.cyl((x_, -SK["d"] - 0.04, 0), (x_, -SK["d"] - 0.05, -0.012), 0.006, "black", n=8)          # its strain relief
+            pts = [(x_, -SK["d"] - 0.05, -0.012), (x_ + 0.004, -SK["d"] - 0.055, -0.1), (x_ + 0.01, -0.07, -0.27), (x_ + 0.02, -0.12, -0.296),
+                   (x_ * 3 + 0.05, -0.45, -0.296), (x_ * 6 + 0.08, -0.65, -0.296)]
+            for a_, b_ in zip(pts, pts[1:]):
+                p.cyl(a_, b_, 0.0035, "black", n=6)                                                    # its cable, out to the room
+    p.cyl((0, -0.012, SK["w"] / 2), (0, -0.012, SK["rail"]), 0.009, "galv", n=8)                         # its conduit, up behind the ledge rail
+    p.box((0, -0.012, SK["rail"] * 0.55), (0.03, 0.022, 0.012), "galv")                                # and its saddle clip
+    PROPS.append(p.done(name, round_=(0.004, 2)))
+
+
+socket("socket", 1); socket("socket_double", 2); socket("socket_double_plugged", 2, plugs=True)
 
 p = Part()                                                                                              # the pencil cup
 p.cyl((0, 0, 0), (0, 0, 0.1), 0.035, "black", n=14)
