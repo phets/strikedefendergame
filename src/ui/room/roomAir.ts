@@ -6,9 +6,9 @@
  *   (from the lens toward its picture, on the screen or the map, a share of the way, and across it), drifting on the
  *   room's still air; lit only inside the beam (dark past its edges, where they wrap round unseen) and only as its
  *   projector is on.
- * - **The steam** (`createWisp`): soft quads turned to the camera about the vertical, each rising from its origin (the
- *   props' `steam_origin`) over its life, a thin thread at first, curling and spreading as
- *   it fades.
+ * - **The steam** (`createSteam`): many faint soft puffs turned to the camera, each leaving the whole coffee's surface
+ *   (the props' `steam_origin`, its `userData.radius`), rising a few centimetres, swelling and curling lazily as it
+ *   fades.
  * - **Kept clear:** none of them is drawn where it would stand in front of the screen's picture, the see-through map or
  *   the map table (`clearOf`: the view's ray through it meets one of those faces behind it), so the menu's text, the
  *   map's lamps and the table's marks are never covered.
@@ -134,33 +134,42 @@ export function createBeamDust(kind: DustKind, beam: Beam, faces: readonly Clear
   return { mesh, set(tS, on) { time.value = tS; power.value = on; } };
 }
 
-/** A rising wisp's kind: how many quads, its life (s), its rise (m), its curl's width at the top (m) and its turns a
- * metre, its quads' size (m, at the start and the end), its colour and its strongest opacity. */
-interface WispKind { count: number; lifeS: number; riseM: number; curlM: number; turns: number; sizeM: readonly [number, number]; rgb: readonly [number, number, number]; alpha: number }
+/** Steam's kind: how many puffs, a puff's life (s), its rise (m), its lazy curl's width (m) and its turns a metre, its
+ * size (m, at the start and the end), its colour and its strongest opacity, and the disc it leaves (m, its radius when
+ * the prop gives none). */
+export interface SteamKind { count: number; lifeS: number; riseM: number; curlM: number; turns: number; sizeM: readonly [number, number]; rgb: readonly [number, number, number]; alpha: number; discM: number }
 
-/** A mug's steam: short, faint, whiter, quickly gone. */
-export const STEAM: WispKind = { count: 36, lifeS: 3.2, riseM: 0.14, curlM: 0.025, turns: 14, sizeM: [0.012, 0.04], rgb: [0.85, 0.87, 0.9], alpha: 0.12 };
+/** A mug's steam (the owner, 2026-12-19: "the steam should be coming off the whole surface of the coffee", not a
+ * cigarette's thread): many faint, wide, soft puffs leaving the whole coffee, rising a few centimetres, swelling and
+ * curling lazily, gone within some 12 cm; pale warm white, very thin. */
+export const STEAM: SteamKind = { count: 56, lifeS: 2.6, riseM: 0.12, curlM: 0.018, turns: 9, sizeM: [0.025, 0.07], rgb: [1, 0.96, 0.9], alpha: 0.075, discM: 0.035 };
 
-/** A wisp `name` of kind `k` rising from `origin`, kept off `faces`: its mesh, and `set(tS)` its time. */
-export function createWisp(name: string, k: WispKind, origin: THREE.Vector3, faces: readonly ClearFace[]): { mesh: THREE.InstancedMesh; set(tS: number): void } {
+/** Steam `name` of kind `k` off a disc of radius `radiusM` (none: the kind's) about `origin` (the coffee's middle), kept
+ * off `faces`: its mesh, and `set(tS)` its time. */
+export function createSteam(name: string, k: SteamKind, origin: THREE.Vector3, radiusM: number | null, faces: readonly ClearFace[]): { mesh: THREE.InstancedMesh; set(tS: number): void } {
   const seed = seedsOf(k.count, name.length * 977 + 13), time = uniform(0), at = uniform(origin.clone()), clear = clearUniforms(faces);
-  // (Each quad's age: its own share of a life (seed.w, spread evenly), a little jitter, the time.)
-  const age = fract(time.div(k.lifeS).add(seed.w).add(seed.x.mul(0.04)));
-  const h = age.mul(k.riseM), wide = age.pow(1.6).mul(k.curlM);
-  const swirl = h.mul(k.turns).sub(time.mul(0.9)).add(seed.y.mul(1.2));
-  const sway = sin(time.mul(0.23)).mul(0.012).mul(age);
-  const centre = at.add(vec3(sin(swirl).mul(wide).add(sway), h, cos(swirl.mul(0.8).add(1.7)).mul(wide))) as unknown as Vec;
-  const size = float(k.sizeM[0]).add(age.mul(k.sizeM[1] - k.sizeM[0]));
+  // (Each puff's age: its own share of a life (seed.w, spread evenly), a little jitter, the time; its life a little
+  // longer or shorter than the next's.)
+  const life = float(k.lifeS).mul(seed.z.mul(0.5).add(0.75));
+  const age = fract(time.div(life).add(seed.w).add(seed.x.mul(0.04)));
+  // (Where it leaves the coffee: anywhere on its disc, evenly; drawn again each life from the cycle's index.)
+  const cycle = time.div(life).add(seed.w).sub(age), pick = fract(sin(cycle.mul(12.9898).add(seed.x.mul(78.233))).mul(43758.5453));
+  const pick2 = fract(sin(cycle.mul(39.3468).add(seed.y.mul(11.135))).mul(24634.6345));
+  const radius = float(radiusM ?? k.discM).mul(0.9), r = radius.mul(pick.sqrt()), turn = pick2.mul(Math.PI * 2);
+  const h = age.pow(0.8).mul(k.riseM), wide = age.mul(k.curlM);
+  const swirl = h.mul(k.turns).sub(time.mul(0.6)).add(seed.y.mul(6.28));
+  const centre = at.add(vec3(cos(turn).mul(r).add(sin(swirl).mul(wide)), h.add(0.004), sin(turn).mul(r).add(cos(swirl.mul(0.8).add(1.7)).mul(wide)))) as unknown as Vec;
+  const size = float(k.sizeM[0]).add(age.pow(0.7).mul(k.sizeM[1] - k.sizeM[0]));
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
-  // (A thread drawn out long and thin at its foot, rounder as it spreads.)
-  material.positionNode = facing(centre, size, size.mul(float(1).add(float(1).sub(age).mul(2.5))), true);
-  const fade = varying(smoothstep(0, 0.06, age).mul(float(1).sub(age).pow(1.5)).mul(clearOf(centre, clear)), `v${name.replace(/\W/g, '')}Fade`);
-  const r = length(uv().sub(0.5)).mul(2);
+  // (A soft round puff turned to the camera, a little wider than high.)
+  material.positionNode = facing(centre, size.mul(1.25), size, false);
+  const fade = varying(smoothstep(0, 0.15, age).mul(float(1).sub(age).pow(1.8)).mul(clearOf(centre, clear)), `v${name.replace(/\W/g, '')}Fade`);
+  const rr = length(uv().sub(0.5)).mul(2);
   material.colorNode = vec3(...k.rgb);
-  material.opacityNode = smoothstep(1, 0, r).pow(1.5).mul(fade).mul(k.alpha);
+  material.opacityNode = smoothstep(1, 0, rr).pow(2.2).mul(fade).mul(k.alpha);
   // (Marked as the room's air for the table chain, the see-through rim of each quad not drawn at all: its targets
   // other than the picture take the quad's whole pixels.)
-  markAir(material); material.alphaTest = 0.004;
+  markAir(material); material.alphaTest = 0.002;
   const mesh = instanced(name, material, k.count);
   return { mesh, set(tS) { time.value = tS; } };
 }

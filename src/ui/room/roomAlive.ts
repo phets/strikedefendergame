@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { clearHaze, placeHaze, stirHaze, type HazePlace } from './roomHaze';
-import { createBeamDust, createWisp, SCREEN_DUST, STEAM, TABLE_DUST, type Beam, type ClearFace } from './roomAir';
+import { createBeamDust, createSteam, SCREEN_DUST, STEAM, TABLE_DUST, type Beam, type ClearFace } from './roomAir';
 import { createBoardLamps, createClock, createPhoneLamps, createTubeFlicker, type Moving } from './roomMachines';
 import { projectorOf, type ScreenPlace } from './roomScreens';
 import { createReconTv } from './roomTv';
@@ -48,14 +48,17 @@ function flatFace(b: THREE.Box3): ClearFace {
   return { mid, halfA: axes[1]!, halfB: axes[2]! };
 }
 
-/** An origin among the props (`steam_origin`): an empty's place, or a kept mesh's box's middle. */
-function originOf(room: THREE.Object3D, part: string): THREE.Vector3 | null {
+/** An origin among the props (`steam_origin`): an empty's place, or a kept mesh's box's middle, and its radius (its
+ * `userData.radius`, m; none: not given). */
+function originOf(room: THREE.Object3D, part: string): { at: THREE.Vector3; radiusM: number | null } | null {
   let found: THREE.Object3D | null = null;
   room.traverse(o => { if (!found && o.name.includes(part)) found = o; });
   if (!found) return null;
   const o = found as THREE.Object3D;
   o.updateWorldMatrix(true, false);
-  return (o as THREE.Mesh).isMesh ? new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()) : o.getWorldPosition(new THREE.Vector3());
+  const at = (o as THREE.Mesh).isMesh ? new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()) : o.getWorldPosition(new THREE.Vector3());
+  const r = Number((o.userData as { radius?: unknown }).radius);
+  return { at, radiusM: Number.isFinite(r) && r > 0 ? r * o.getWorldScale(new THREE.Vector3()).x : null };
 }
 
 /** Where the stale smoke lies (roomHaze.ts): the room's floor and ceiling (its box), the two beams, the troughs' covers. */
@@ -79,10 +82,9 @@ export function createRoomAlive(p: AliveParts): RoomAlive {
   const tableDust = createBeamDust(TABLE_DUST, tableBeam, faces.filter(f => f !== p.map));
   meshes.push(tableDust.mesh);
   const wisps: { set(tS: number): void }[] = [];
-  for (const [part, kind, name] of [['steam_origin', STEAM, 'ops room steam']] as const) {
-    const at = originOf(p.room, part);
-    if (!at) continue;
-    const w = createWisp(name, kind, at, faces);
+  const coffee = originOf(p.room, 'steam_origin');
+  if (coffee) {
+    const w = createSteam('ops room steam', STEAM, coffee.at, coffee.radiusM, faces);
     meshes.push(w.mesh); wisps.push(w);
   }
   p.room.updateMatrixWorld(true);
