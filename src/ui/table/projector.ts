@@ -22,7 +22,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { Fn, abs, clamp, cos, exp2, float, floor, fract, hash, int, ivec2, max, min, mix, positionWorld, renderGroup, select, sin, smoothstep, step, texture, textureLoad, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
+import { Fn, abs, clamp, cos, exp2, float, floor, fract, fwidth, hash, int, ivec2, max, min, mix, positionWorld, renderGroup, select, sin, smoothstep, step, texture, textureLoad, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
 import { SHEET, acetateSheet } from '../../render/marks/acetate';
 import { GEL } from '../../render/marks/projector';
 
@@ -53,8 +53,8 @@ const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.82, tint: 0.4 } as const;
 
 /** The lens's chromatic aberration on the slides: how far red's shadow lands from green's (blue's the other way) for
  * each unit of the frame from its middle, the least distance it is reckoned at (it shows near the middle too, on the
- * logo), and the most, in the frame's units. */
-export const SLIDE_ABERRATION = { perUv: 0.005, from: 0.25, most: 0.002 } as const;
+ * logo), the most, in the frame's units, and the most in the operations room in a screen pixel's share. */
+export const SLIDE_ABERRATION = { perUv: 0.005, from: 0.25, most: 0.002, screenPx: 0.4 } as const;
 
 /** The light's frame on the table's top: its middle (x, z) and half sizes (x, z), m. */
 /** (`lz`: the lens's z over the table, when it is not over the frame's middle: a projector set nearer the viewer than
@@ -206,7 +206,12 @@ export function createProjector(lamp: THREE.SpotLight, topY: number, isSquare = 
     const ink = texture(slideTex, su).depth(layer);
     // (The lens's chromatic aberration, as on the battle's marks (src/render/marks/projector.ts lensShift): red's shadow
     // lands a little out from the lens's axis, blue's a little in; read where each comes from.)
-    const fromAxis = uv.sub(0.5), axisR = fromAxis.length(), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most));
+    // (Held under SLIDE_ABERRATION.screenPx of a screen pixel each way, as the board's screen holds it (whiteboard.ts):
+    // a whole pixel's parting drew the sheet's rim along the plinth's steel as a cyan-and-red rainbow, a render bug,
+    // not a lens (the AAA audit's gap 10).)
+    // (The operations room's alone (its square frame): the case room's lid keeps its lens as the owner settled it.)
+    const most = isSquare ? min(float(SLIDE_ABERRATION.most), max(fwidth(su.x), fwidth(su.y)).mul(SLIDE_ABERRATION.screenPx)) : float(SLIDE_ABERRATION.most);
+    const fromAxis = uv.sub(0.5), axisR = fromAxis.length(), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), most));
     const inkR = texture(slideTex, su.sub(part)).depth(layer), inkB = texture(slideTex, su.add(part)).depth(layer);
     const texel = ivec2(clamp(su.mul(SLIDE_PX), 0, SLIDE_PX - 1));
     const code = textureLoad(slideTex, texel).depth(layer).a.mul(255).add(0.5).floor();
