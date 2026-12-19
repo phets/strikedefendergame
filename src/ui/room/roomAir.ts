@@ -137,7 +137,7 @@ export function createBeamDust(kind: DustKind, beam: Beam, faces: readonly Clear
 /** Steam's kind: how many puffs, a puff's life (s), its rise (m), its lazy curl's width (m) and its turns a metre, its
  * size (m, at the start and the end), its colour and its strongest opacity, and the disc it leaves (m, its radius when
  * the prop gives none). */
-export interface SteamKind { count: number; lifeS: number; riseM: number; curlM: number; turns: number; sizeM: readonly [number, number]; rgb: readonly [number, number, number]; alpha: number; discM: number }
+interface SteamKind { count: number; lifeS: number; riseM: number; curlM: number; turns: number; sizeM: readonly [number, number]; rgb: readonly [number, number, number]; alpha: number; discM: number }
 
 /** A mug's steam (the owner, 2026-12-19: "the steam should be coming off the whole surface of the coffee", not a
  * cigarette's thread): many faint, wide, soft puffs leaving the whole coffee, rising a few centimetres, swelling and
