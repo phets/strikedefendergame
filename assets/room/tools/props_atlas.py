@@ -81,7 +81,7 @@ put("screen", soften(a, 0.25), soften(r, 0.3), soften(ao, 0.3), soften(n, 0.3))
 a, r, ao, n = tile("steel")
 put("steel", a, r, ao, n)
 grey = a.mean(-1, keepdims=True) * np.array([0.52, 0.53, 0.55], np.float32)
-put("metal", np.repeat(grey, 3, -1) if grey.shape[-1] == 1 else grey, np.clip(r - 0.1, 0, 1), ao, n)
+put("metal", np.repeat(grey, 3, -1) if grey.shape[-1] == 1 else grey, np.clip(0.2 + (r - r.mean()) * 0.4, 0, 1), ao, n)   # (an enamel's sheen: the owner's notes, 2026-12-19)
 
 
 def canvas(name, draw, rough):
@@ -219,7 +219,7 @@ def tote(im, dr):
         gd.text((rnd.randint(0, W - 200), rnd.randint(60, H - 60)), rnd.choice(["READY", "1340", "HOLD", "U/S", "TASKED", "2 x A-10", "WX"]), fill=rnd.randint(20, 40), font=hand(rnd.randint(40, 70)))
     ghost = ghost.filter(ImageFilter.GaussianBlur(5))
     chalk = Image.new("L", (W, H), 0); cd = ImageDraw.Draw(chalk); tint = Image.new("RGB", (W, H), (236, 234, 226)); td = ImageDraw.Draw(tint)
-    cols = [0, 0.1, 0.29, 0.535, 0.67, 1.0]; head = ["STN", "A/C", "STATE", "ETA", "REMARKS"]
+    cols = [0, 0.115, 0.3, 0.535, 0.67, 1.0]; head = ["STN", "A/C", "STATE", "ETA", "REMARKS"]
     top, step = 0.125 * H, (H - 0.125 * H - 12) / 10
     def wobbly(x0, y0, x1, y1, w):
         pts = [(x0 + (x1 - x0) * k / 12 + rnd.uniform(-2, 2), y0 + (y1 - y0) * k / 12 + rnd.uniform(-2, 2)) for k in range(13)]
@@ -231,7 +231,7 @@ def tote(im, dr):
         wobbly(10, top + k * step, W - 10, top + k * step + rnd.uniform(-3, 3), 2)
     for c, t in zip(cols, head):
         cd.text((c * W + 12, 22), t, fill=245, font=hand(44))
-    rows = [("1", "HOG x2", "AIRBORNE", "1412", "TASKED BORDER", (240, 236, 220)), ("2", "LIGHT", "READY", "1430", "", (240, 236, 220)),
+    rows = [("1", "HOG x2", "AIRBORNE", "1412", "TASKED BDR", (240, 236, 220)), ("2", "LIGHT", "READY", "1430", "", (240, 236, 220)),
             ("3", "VIPER", "ARMING", "1445", "AWAIT WX", (236, 206, 92)), ("4", "HEAVY", "READY", "", "PT ALPHA", (240, 236, 220)),
             ("5", "COBRA", "U/S", "", "SPARES", (222, 92, 74)), ("6", "HAWK", "RECCE", "1510", "PHOTOS > INT", (240, 236, 220))]
     for k, (*cells, col) in enumerate(rows):
