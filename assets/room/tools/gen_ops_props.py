@@ -296,8 +296,8 @@ PROPS.append(p.done("chair_green", round_=(0.012, 3)))
 #   hanging in a loop under the wall phone.
 PH = {"w": 0.21, "d": 0.27, "plinth": 0.008, "front": 0.022, "back": 0.076, "brk": (0.02, 0.036), "chan": 0.072, "drop": 0.0, "gap": 0.004}
 PH_PANEL = {"x0": -0.03, "x1": 0.075, "y0": -0.098, "y1": 0.008, "keys": 5, "key": 0.016, "up": 0.0012}
-PH_HANDSET = {"w": 0.066, "t": 0.036, "black": 0.011, "lift": (0.016, 0.03), "taper": (0.04, 0.05)}
-PH_CORD = {"coil": 0.0105, "wire": 0.0036, "pitch": 0.011, "sides": 6, "segs": 10}
+PH_HANDSET = {"w": 0.062, "t": 0.032, "black": 0.01, "lift": (0.016, 0.03), "taper": (0.036, 0.045), "inset": (0.012, 0.016)}
+PH_CORD = {"coil": 0.0072, "wire": 0.0026, "pitch": 0.0062, "sides": 6, "segs": 9}
 
 
 def ph_top(y):
@@ -354,7 +354,7 @@ def ph_body(p):
     # (Its own piece, straight, standing proud of the body on its cradle (the owner, 2026-12-19): its shell two halves,
     # the cream one outside on top, the black one underneath, seen as a dark band along its side.)
     bm, x0, x1 = p.bm, -hw + 0.003, -hw + 0.003 + H["w"]
-    y0, y1, a, b = -hd, hd - 0.004, H["taper"][0], H["taper"][1]
+    y0, y1, a, b = -hd + H["inset"][0], hd - H["inset"][1], H["taper"][0], H["taper"][1]                  # (inside the body's footprint)
     zf, zb = ph_top(y0) + H["lift"][0], ph_top(y1) + H["lift"][1]                                       # (its back end high over the flat back)
     base = lambda y: zf + (y - y0) / (y1 - y0) * (zb - zf)                                              # its underside's line
     hb, t = H["black"], H["t"]
@@ -363,7 +363,9 @@ def ph_body(p):
         (f0, b0), (f1, b1) = end(lo), end(hi)
         prof = [(f0, lo), (b0, lo), (b1, hi), (f1, hi)]
         vs = [bm.verts.new((x, y, base(y) + z)) for x in (x0, x1) for (y, z) in prof]
-        p.tag([bm.faces.new([vs[i] for i in q]) for q in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0))], cell)
+        fs = [bm.faces.new([vs[i] for i in q]) for q in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0))]
+        p.tag(fs, cell)
+        p.tag([fs[3], fs[5]], "beige")                                   # (its end caps cream: the black half shows only along its sides)
     for yc in (y0 + 0.06, y1 - 0.06):                                                                   # its cradle's two rests, hidden under it
         p.box(((x0 + x1) / 2, yc, (ph_top(yc) + base(yc)) / 2), (H["w"] * 0.6, 0.02, base(yc) - ph_top(yc) + 0.004), "beige")
     return (x0 + x1) / 2, y0 + 0.01, base(y0) + H["black"] * 0.6                                        # the handset's front end
