@@ -26,7 +26,14 @@ function liveTree(node: THREE.Object3D, at: THREE.Matrix4, name: string): THREE.
   const c = node.clone(true);
   at.clone().multiply(node.matrixWorld).decompose(c.position, c.quaternion, c.scale);
   c.name = name;
-  c.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  c.traverse(o => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = mesh.receiveShadow = true;
+    // (A lightmapped mesh named by its placement too: the bake finds each by its name, and the same prop placed twice
+    // (the phones) gave two of one name. The moving parts (no lightmap UV) keep theirs: the code looks them up.)
+    if (mesh.geometry.getAttribute('uv1')) mesh.name = `${name}: ${mesh.name}`;
+  });
   return c;
 }
 
@@ -49,7 +56,8 @@ export function propsOf(file: THREE.Object3D, spots: readonly PropSpot[]): THREE
       const geo = floats(mesh.geometry).applyMatrix4(at.clone().multiply(mesh.matrixWorld)), material = mesh.material as THREE.Material;
       if (s.keep) {
         const kept = new THREE.Mesh(geo, material);
-        kept.name = s.keep; kept.castShadow = kept.receiveShadow = true;
+        // (A child mesh (a contact card) named after its own node too: every mesh's name its own, for the bake.)
+        kept.name = mesh === node ? s.keep : `${s.keep}: ${mesh.name}`; kept.castShadow = kept.receiveShadow = true;
         g.add(kept);
         return;
       }
