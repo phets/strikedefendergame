@@ -81,7 +81,7 @@ def material(name, colour=(1, 1, 1), rough=0.8, textured=True):
 
 material("props"); material("screen", (0.80, 0.79, 0.75), 0.95, False); material("whiteboard", (0.86, 0.86, 0.84), 0.15, False)
 material("yorkmap", (0.08, 0.12, 0.22), 0.2, False); material("lamp", (0.95, 0.94, 0.9), 0.6, False)
-material("phone_lamp", (0.45, 0.05, 0.04), 0.4, False)
+material("phone_lamp", (0.45, 0.05, 0.04), 0.4, False); material("tv_screen", (0.05, 0.06, 0.06), 0.12, False)
 
 
 class Part:
@@ -603,7 +603,7 @@ PROPS.append(o)
 # ---------------------------------------------------------------- the dressing: the room staffed and in use
 # (The owner's "denser, alive, AAA" round, 2026-12-19; the lead's notes planning-room/york/dressing-plan.md.) The props
 # the builder animates are node trees: their moving parts are child nodes named as the code expects (the clock's
-# hands, each pivoting at the clock's centre; the teleprinter's paper; the ashtray's `smoke_origin` and the steaming
+# hands, each pivoting at the clock's centre; the monitor's glass `tv_screen`; the ashtray's `smoke_origin` and the steaming
 # mug's `steam_origin`, empties), placed whole by roomProps.ts (a "live" spot), not merged.
 
 
@@ -677,25 +677,67 @@ for x_ in (0.6, 1.7):                                                           
     p.cyl((x_, 0, 0.175), (x_, 0, 0.7), 0.006, "metal", n=6)
 PROPS.append(p.done("duct", bevel=False))
 
-p = Part()                                                                                              # the teleprinter on its stand
+# The reconnaissance monitor on its stand (the owner, 2026-12-19: "a TV set showing aerial reconnaissance images", in
+# place of the teleprinter): a 1985 studio monitor, a grey steel cabinet with a black bezel, a curved 4:3 tube, a
+# control strip with knobs, a vent grille on top and the tube's housing behind; a U-matic deck and tapes on the low
+# shelf. Its glass is the child node `tv_screen` (its own material, UVs 0..1 over the visible glass) for the code to
+# play the images on. Origin: the floor under the stand's middle; its front -Y (glTF +Z).
+TV = {"top": 0.68, "w": 0.54, "h": 0.44, "d": 0.3, "y0": -0.17, "glass": (0.38, 0.285), "gz": 0.93, "bulge": 0.012,
+      "back": (0.4, 0.32, 0.17)}
+p = Part()
 for sx in (-1, 1):
     for sy in (-1, 1):
         p.box((sx * 0.27, sy * 0.2, 0.33), (0.03, 0.03, 0.66), "metal")
 p.box((0, 0, 0.18), (0.56, 0.42, 0.02), "metal")                                                      # its low shelf
-p.box((0, 0.1, 0.27), (0.4, 0.25, 0.16), "beige")                                                     # a paper box on it
 p.box((0, 0, 0.67), (0.6, 0.46, 0.02), "metal")                                                       # its top
-p.box((0, 0.04, 0.78), (0.56, 0.36, 0.2), "steel")                                                    # the machine
-p.box((0, -0.18, 0.705), (0.5, 0.12, 0.05), "steel", rx=math.radians(12))                            # its keyboard's slope
-for row in range(3):
-    for k in range(11):
-        p.box((-0.2 + k * 0.04, -0.215 + row * 0.03, 0.735 + row * 0.006), (0.03, 0.022, 0.012), "black")
-p.cyl((-0.25, 0.12, 0.89), (0.25, 0.12, 0.89), 0.025, "black", n=12)                                    # the platen
-p.cyl((-0.22, 0.25, 0.75), (0.22, 0.25, 0.75), 0.05, "ceramic", n=14)                                   # the paper roll behind
-tele_o = p.done("teleprinter", round_=(0.003, 2))
-PROPS.append(tele_o)
-h = Part()                                                                                              # its paper, out of the platen
-h.plane([(-0.21, 0.0, 0.0), (0.21, 0.0, 0.0), (0.21, 0.04, 0.34), (-0.21, 0.04, 0.34)], "telex", toward=(0, -1, 0.1))
-child(tele_o, h.done("teleprinter_paper", bevel=False), (0, 0.13, 0.9))                                # (its origin the platen's top)
+p.box((0, -0.02, 0.24), (0.48, 0.34, 0.1), "black")                                                   # the U-matic deck
+p.box((0, -0.19, 0.245), (0.44, 0.006, 0.07), "steel")                                                # its silver face
+p.box((-0.08, -0.195, 0.255), (0.2, 0.006, 0.03), "black")                                            # its cassette door
+for k in range(5):
+    p.box((0.07 + k * 0.03, -0.195, 0.225), (0.02, 0.008, 0.012), "black")                            # its transport keys
+for k, (dx, dz) in enumerate(((-0.14, 0.0), (0.02, 0.0), (0.16, 0.0))):                              # tapes on the deck
+    p.box((dx, 0.04, 0.29 + 0.016), (0.15, 0.24, 0.032), "black" if k != 1 else "beige", rz=math.radians(4 * (k - 1)))
+y0, w_, h_, d_, top = TV["y0"], TV["w"], TV["h"], TV["d"], TV["top"]
+gw, gh = TV["glass"]; gz = TV["gz"]
+p.box((0, y0 + d_ / 2, top + h_ / 2), (w_, d_, h_), "steel")                                            # the cabinet
+bx, by, bz = TV["back"]
+p.box((0, y0 + d_ + bz / 2, top + 0.03 + by / 2), (bx, bz, by), "steel")                                # the tube's housing
+fy, ft = y0 - 0.02, 0.02                                                                                # the bezel: front and depth
+side = (w_ - gw) / 2 - 0.01; above = top + h_ - (gz + gh / 2); below = gz - gh / 2 - top
+p.box((0, fy + ft / 2, top + h_ - above / 2), (w_ - 0.02, ft, above), "black")                          # its top bar
+p.box((0, fy + ft / 2, top + below / 2), (w_ - 0.02, ft, below), "black")                                # its control strip
+for sx in (-1, 1):
+    p.box((sx * (gw / 2 + side / 2), fy + ft / 2, gz), (side, ft, gh), "black")                           # its sides
+for k, x_ in enumerate((0.05, 0.1, 0.15, 0.2)):                                                       # the knobs
+    p.cyl((x_, fy, top + below / 2), (x_, fy - 0.016, top + below / 2), 0.011 if k < 3 else 0.015, "steel", n=12)
+p.box((-0.2, fy - 0.003, top + below / 2), (0.05, 0.006, 0.02), "steel")                              # the power switch
+p.box((-0.13, fy - 0.002, top + below / 2), (0.008, 0.004, 0.008), "red")                             # its lamp
+for k in range(9):                                                                                     # the vent grille on top
+    p.box((-0.16 + k * 0.04, y0 + d_ * 0.6, top + h_ + 0.002), (0.018, d_ * 0.5, 0.004), "black")
+for sx in (-1, 1):                                                                                     # and on its sides
+    for k in range(5):
+        p.box((sx * (w_ / 2 + 0.002), y0 + d_ * 0.55 + k * 0.025, top + h_ * 0.62), (0.004, 0.012, h_ * 0.4), "black")
+tv_o = p.done("recon_tv", round_=(0.003, 2))
+PROPS.append(tv_o)
+q = Part()                                                                                              # the tube's glass: a 12 x 9 grid, bulging out
+NX, NZ = 12, 9
+gy = y0 - 0.004                                                                                        # (its rim just in the bezel's opening)
+grid = [[q.bm.verts.new((gw * (i / NX - 0.5), gy - TV["bulge"] * (1 - (2 * i / NX - 1) ** 2) * (1 - (2 * j / NZ - 1) ** 2), gh * (j / NZ - 0.5)))
+         for i in range(NX + 1)] for j in range(NZ + 1)]
+fs = [q.bm.faces.new([grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]]) for j in range(NZ) for i in range(NX)]
+for f in fs:
+    f.normal_update()
+    if f.normal.y > 0:
+        f.normal_flip()
+    f[q.flat] = 1
+q.tag(fs, "black", slot=0)
+so = q.done("tv_screen", slots=("tv_screen",), bevel=False, sharp=80)
+uvl = so.data.uv_layers["UVMap"].data
+for poly in so.data.polygons:                                                                          # (UVs 0..1 over the glass: u east, v up)
+    for li in poly.loop_indices:
+        co = so.data.vertices[so.data.loops[li].vertex_index].co
+        uvl[li].uv = (co.x / gw + 0.5, co.z / gh + 0.5)
+child(tv_o, so, (0, 0, gz))                                                                            # (its origin the glass's middle)
 
 p = Part()                                                                                              # a filing cabinet (origin: the floor at its back)
 FC = {"w": 0.47, "d": 0.62, "h": 1.32}
@@ -807,12 +849,14 @@ def finish(path):
          "emissiveFactor": [1, 0.97, 0.9]},
         {"name": "phone_lamp", "pbrMetallicRoughness": {"baseColorFactor": [0.45, 0.05, 0.04, 1], "metallicFactor": 0.0, "roughnessFactor": 0.4},
          "emissiveFactor": [0, 0, 0]},
+        {"name": "tv_screen", "pbrMetallicRoughness": {"baseColorFactor": [0.05, 0.06, 0.06, 1], "metallicFactor": 0.0, "roughnessFactor": 0.12},
+         "emissiveFactor": [0, 0, 0]},
     ]
     for me in g["meshes"]:
         for p_ in me["primitives"]:
             n_ = me["name"]
             p_["material"] = (1 if n_.startswith("roller_screen_fabric") else 2 if n_.startswith("whiteboard_face") else 3 if n_.startswith("york_board_map")
-                              else 4 if n_.startswith("fluorescent_trough_diffuser") else 5 if n_.startswith("phone_lamp") else 0)
+                              else 4 if n_.startswith("fluorescent_trough_diffuser") else 5 if n_.startswith("phone_lamp") else 6 if n_.startswith("tv_screen") else 0)
     for n in g["nodes"]:                                                                          # (each phone's lamp named alike: Blender's .001 dropped)
         if n.get("name", "").startswith("phone_lamp"):
             n["name"] = "phone_lamp"

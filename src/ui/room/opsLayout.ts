@@ -40,7 +40,7 @@ interface OnCabinet { cabinet: number; along: number }
 /** The room's dressing's places (OpsLayout dressing). */
 interface OpsDressing {
   clock: OnWall; tote: { wall: OpsWall; along: number; foot: number }; sign: OnWall; roster: OnWall; coat: OnWall;
-  trays: { y: number }; duct: { z: number; y: number }; teleprinter: FloorSpot; filing: number[];
+  trays: { y: number }; duct: { z: number; y: number }; tv: FloorSpot; filing: number[];
   binders: OnDesk; redPhone: OnDesk; chair2: FloorSpot; mugs: OnTop[]; pencilCup: OnTop; steamingMug: OnCabinet; ashtray: OnCabinet;
 }
 
@@ -69,7 +69,7 @@ export interface OpsLayout {
   chairs: { orange: FloorSpot; green: FloorSpot };
   /** The room's dressing (the owner's "denser, alive" round, 2026-12-19; the lead's notes planning-room/york/
    * dressing-plan.md): wall things on a wall, along it, at a height; the cable trays' and the duct's heights (the duct
-   * running east-west at z); the teleprinter on the floor; the filing cabinets along the north wall; the binders and
+   * running east-west at z); the reconnaissance monitor's stand on the floor; the filing cabinets along the north wall; the binders and
    * the red phone on the desk; the second chair; the mugs, the ashtray and the pencil cup on the map table's phone
    * panel (from its middle). */
   dressing: OpsDressing;

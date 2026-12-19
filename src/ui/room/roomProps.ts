@@ -18,7 +18,7 @@ import { floats } from './roomModules';
 /** A prop's spot: the file's node `prop`, its origin's place `at`, its turn `yaw` (rad), its stretch along its x, the
  * name its mesh keeps (a moving or drawn part: not merged), or the name its whole node tree keeps (`live`: placed as
  * it is, its child nodes' names, pivots and empties kept, for the code to animate: the clock's hands, the
- * teleprinter's paper, the smoke's and the steam's origins). */
+ * monitor's glass, the smoke's and the steam's origins). */
 export interface PropSpot { prop: string; at: THREE.Vector3; yaw: number; stretch?: number; keep?: string; live?: string }
 
 /** The node tree `node` placed whole at `at` (its matrix in the file kept under it), named `name`. */
