@@ -680,7 +680,7 @@ for x_, sw in ((-YB["w"] / 2 + YB["bar"] / 2, YB["bar"]), (YB["w"] / 2 - YB["sti
 # Its apron (the owner, 2026-12-19, the York photo: the glass stands on a closed cream panel): painted steel from the
 # floor to the frame's foot between the outer stiles, flush with their front, so the gallery's look down through the
 # pane's foot meets it, not the floor behind. (No wooden ledge on it: the owner removed that.)
-x0_, x1_ = -YB["w"] / 2 + YB["bar"], YB["w"] / 2 - YB["stile"]
+x0_, x1_ = -YB["w"] / 2 + YB["bar"], YB["w"] / 2 - YB["stile"] / 2 - 0.05                            # (to the right leg, narrower than its stile)
 p.box(((x0_ + x1_) / 2, -YB["t"] + 0.0125, -YB["foot"] / 2), (x1_ - x0_, 0.025, YB["foot"]), "steel")
 PROPS.append(p.done("york_board", round_=(0.008, 3)))
 p = Part()
@@ -702,7 +702,7 @@ PROPS.append(o)
 # behind the frame's top rail from the gallery (board.felt.top), its hem at the floor. Its even fill is its own uniform
 # light (roomLights.ts feltFill). Its own material `felt` (the atlas's felt cell; the
 # rod and brackets on their own cells of the same atlas). Origin: the rod's middle; its front -Y, the wall at +Y `wall`.
-FELT = {"w": 5.2, "h": 2.77, "deep": 0.018, "hem": 0.07, "nx": 168, "nz": 12, "wall": 0.45, "rod": 0.014}
+FELT = {"w": 5.2, "h": 2.86, "deep": 0.018, "hem": 0.07, "nx": 168, "nz": 12, "wall": 0.45, "rod": 0.014}
 SWELLS = ((1.37, 0.0, 0.5), (0.83, 1.9, 0.3), (2.29, 4.1, 0.2))  # (wavelength m, phase, share): wide, out of step
 p = Part()
 grid = []

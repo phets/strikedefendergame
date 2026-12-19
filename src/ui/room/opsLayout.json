@@ -17,7 +17,7 @@
     "h": 2.06,
     "depth": 0.1,
     "out": 1.61,
-    "felt": { "along": -0.6, "off": 0.45, "top": 2.81 }
+    "felt": { "along": -0.66, "off": 0.45, "top": 2.9 }
   },
   "boardPhone": { "up": 0.75 },
   "wallPhone": { "along": -2.4, "y": 1.5 },
