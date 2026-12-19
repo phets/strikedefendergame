@@ -46,7 +46,7 @@ CELL = {
     "plot": (0, 512, 512, 512), "plate_e": (512, 512, 256, 128), "plate_t": (512, 640, 256, 128), "keypad": (768, 512, 256, 256),
     "paper_a": (512, 768, 256, 256), "paper_b": (768, 768, 256, 256),
     "wood": (1024, 0, 512, 512), "form_pink": (1536, 0, 256, 256), "form_white": (1792, 0, 256, 256),
-    "diffuser": (1536, 256, 256, 256),
+    "diffuser": (1536, 256, 256, 256), "gloss_black": (1792, 256, 256, 256),
 }
 CELLS = list(CELL)
 INSET = 6                                                  # px kept clear inside a cell's edge (filtering, mips)
@@ -297,7 +297,7 @@ PROPS.append(p.done("chair_green", round_=(0.012, 3)))
 PH = {"w": 0.21, "d": 0.27, "plinth": 0.008, "front": 0.022, "back": 0.076, "chan": 0.072, "drop": 0.0, "gap": 0.004}
 PH_PANEL = {"x0": -0.03, "x1": 0.075, "y0": -0.098, "y1": 0.008, "keys": 5, "key": 0.016, "up": 0.0035}
 PH_PLATEAU = {"x0": -0.03, "y0": 0.03, "up": 0.006}
-PH_HANDSET = {"w": 0.07, "t": 0.05, "taper": (0.045, 0.055)}
+PH_HANDSET = {"w": 0.07, "t": 0.034, "taper": (0.04, 0.05)}
 PH_CORD = {"coil": 0.0105, "wire": 0.0036, "pitch": 0.011, "sides": 6, "segs": 10}
 
 
@@ -340,14 +340,14 @@ def ph_body(p):
     P = PH_PLATEAU                                                                                     # the plateau
     ph_slab_on_slope(p, P["x0"], hw - 0.008, P["y0"], hd - 0.008, -0.001, P["up"] + 0.001, "beige")
     K = PH_PANEL                                                                                       # the keypad's panel
-    ph_slab_on_slope(p, K["x0"], K["x1"], K["y0"], K["y1"], -0.0015, 0.0025, "black", keys_cell="keypad")
+    ph_slab_on_slope(p, K["x0"], K["x1"], K["y0"], K["y1"], -0.0015, 0.0025, "gloss_black", keys_cell="keypad")
     px, py = (K["x1"] - K["x0"]) / K["keys"], (K["y1"] - K["y0"]) / K["keys"]
     for col in range(K["keys"]):
         for row in range(K["keys"]):
             cream = col >= 2 and row >= 1                          # (rows from the front: row 0 M, -, R; rows 1-4 the digits)
             cx, cy = K["x0"] + (col + 0.5) * px, K["y0"] + (row + 0.5) * py
             ph_slab_on_slope(p, cx - K["key"] / 2, cx + K["key"] / 2, cy - K["key"] * 0.42, cy + K["key"] * 0.42, 0.001, K["up"],
-                             "beige" if cream else "black", keys_cell="keypad")
+                             "beige" if cream else "gloss_black", keys_cell="keypad")
     H = PH_HANDSET                                                                                     # the handset
     bm, x0, x1 = p.bm, -hw + 0.002, -hw + 0.002 + H["w"]
     y0, y1, a, b = -hd, hd - 0.004, H["taper"][0], H["taper"][1]
@@ -396,7 +396,7 @@ def ph_cord(p, line):
     for r0, r1 in zip(rings, rings[1:]):
         for j in range(C["sides"]):
             fs.append(bm.faces.new([r0[j], r0[(j + 1) % C["sides"]], r1[(j + 1) % C["sides"]], r1[j]]))
-    p.tag(fs, "black", fit=True)                                     # (fit: kept out of the rounding, a plain black)
+    p.tag(fs, "gloss_black", fit=True)                               # (fit: kept out of the rounding, a glossy black)
 
 
 def ph_keypad_uv(o, to_desk=lambda co: co):

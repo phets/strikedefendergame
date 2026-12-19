@@ -29,11 +29,12 @@ CELLS = {
     "plate_e": (512, 512, 256, 128), "plate_t": (512, 640, 256, 128), "keypad": (768, 512, 256, 256),
     "paper_a": (512, 768, 256, 256), "paper_b": (768, 768, 256, 256),
     "wood": (1024, 0, 512, 512), "form_pink": (1536, 0, 256, 256), "form_white": (1792, 0, 256, 256),
-    "diffuser": (1536, 256, 256, 256),
+    "diffuser": (1536, 256, 256, 256), "gloss_black": (1792, 256, 256, 256),
 }
 # Each cell's roughness where it has no SINNON map (0..1) and how much of a SINNON tile's own contrast is kept.
 ROUGH = {"plot": 0.12, "paper_a": 0.9, "paper_b": 0.9, "keypad": 0.45, "plate_e": 0.5, "plate_t": 0.5, "wood": 0.55,
-         "form_pink": 0.9, "form_white": 0.9, "diffuser": 0.6}
+         "form_pink": 0.9, "form_white": 0.9, "diffuser": 0.6,
+         "gloss_black": 0.28}
 FONT = lambda name, px: ImageFont.truetype(os.path.join("C:/Windows/Fonts", name), px)
 albedo = np.zeros((S, S, 3), np.float32); orm = np.zeros((S, S, 3), np.float32); normal = np.zeros((S, S, 3), np.float32)
 normal[...] = (0.5, 0.5, 1.0); orm[..., 0] = 1.0
@@ -156,7 +157,7 @@ def keypad(im, dr):
     L3, ICM, TRF; three red lamps, the bell, CONF), the right three the cream 1-9, *, 0, # and, along the front, M, -
     and R, dark. Row 0 is the panel's front, at the cell's foot."""
     W, H = im.size
-    dr.rectangle((0, 0, W, H), fill=(34, 35, 38))
+    dr.rectangle((0, 0, W, H), fill=(13, 13, 15))
     labels = {(0, 4): "L1", (0, 3): "L2", (0, 2): "L3", (0, 1): "ICM", (0, 0): "TRF", (1, 1): "BELL", (1, 0): "CONF",
               (2, 0): "M", (3, 0): "-", (4, 0): "R"}
     digits = ["123", "456", "789", "*0#"]
@@ -165,7 +166,7 @@ def keypad(im, dr):
         for row in range(5):
             cx, cy = (col + 0.5) * W / 5, (1 - (row + 0.5) / 5) * H
             cream = col >= 2 and row >= 1
-            dr.rectangle((cx - hw, cy - hh, cx + hw, cy + hh), fill=(222, 210, 178) if cream else (52, 53, 57))
+            dr.rectangle((cx - hw, cy - hh, cx + hw, cy + hh), fill=(226, 214, 180) if cream else (22, 22, 25))
             t = digits[4 - row][col - 2] if cream else labels.get((col, row), "")
             if col == 1 and row >= 2:                                    # a line key's red lamp
                 dr.rectangle((cx - hw * 0.55, cy - hh * 0.45, cx + hw * 0.1, cy + hh * 0.45), fill=(170, 26, 22))
@@ -181,6 +182,8 @@ canvas("keypad", keypad, ROUGH["keypad"])
 canvas("wood", wood, ROUGH["wood"])
 canvas("form_pink", paper(13, (236, 206, 204)), ROUGH["form_pink"]); canvas("form_white", paper(17), ROUGH["form_white"])
 canvas("diffuser", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(238, 236, 228)), ROUGH["diffuser"])
+# (The phones' glossy black: the cord, the keypad's panel and its dark keys, as in the owner's photo.)
+canvas("gloss_black", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(13, 13, 15)), ROUGH["gloss_black"])
 save = lambda a, name: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(ROOT, name))
 save(albedo, "ops-props_albedo.png"); save(orm, "ops-props_orm.png"); save(normal, "ops-props_normal.png")
 print("props atlas written", ROOT)
