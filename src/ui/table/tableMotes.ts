@@ -44,6 +44,9 @@ export function createTableMotes(scene: THREE.Scene, topY: number): { frame(f: F
   return {
     // (In the room's axes: a turned frame's box round it.)
     frame(f) { const r = frameReach(f); box.value.set(f.x - r.hx * 0.8, f.z - r.hz * 0.8, f.x + r.hx * 0.8, f.z + r.hz * 0.8); },
-    lamp(on) { power.value = on; },
+    // (Not drawn at all when dark: drawn black, their quads still wrote the post chain's albedo and normal over what
+    // lies behind them, and in the ops room (its own dust, roomAir.ts; these off) the occlusion read the quads' normals:
+    // a few still pale-blue blots over the felt behind the see-through map, the owner's 2026-12-19 "dust specks".)
+    lamp(on) { power.value = on; mesh.visible = on > 0; },
   };
 }
