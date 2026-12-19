@@ -148,15 +148,21 @@ def paper(seed, tint=(232, 228, 214)):
 
 
 def keypad(im, dr):
-    """A phone's keypad: beige face, twelve grey keys in four rows, their digits."""
+    """The owner's phone's keypad (2026-12-19, the lead's notes planning-room/york/phone-reference.png): a recessed dark
+    grey panel, twelve cream keys (1-9, *, 0, #) in three columns at its right, a column of dark line keys with small red
+    lamps at its left, big enough to read from the gallery."""
     W, H = im.size
-    beige = Image.open(os.path.join(ROOT, "sinnon", "beige", "albedo.png")).convert("RGB").resize((W, H), Image.LANCZOS)
-    im.paste(beige)
-    f = FONT("arialbd.ttf", 54); keys = "123456789*0#"
+    dr.rectangle((0, 0, W, H), fill=(46, 48, 52))
+    f = FONT("arialbd.ttf", 56); keys = "123456789*0#"
+    kw, kh, gx, gy, x0, y0 = W * 0.17, H * 0.17, W * 0.035, H * 0.055, W * 0.40, H * 0.06
     for k, ch in enumerate(keys):
-        cx, cy = W * (0.25 + 0.25 * (k % 3)), H * (0.17 + 0.22 * (k // 3))
-        dr.rounded_rectangle((cx - 52, cy - 38, cx + 52, cy + 38), 12, fill=(92, 90, 86))
-        dr.text((cx - dr.textlength(ch, font=f) / 2, cy - 32), ch, fill=(236, 232, 222), font=f)
+        x, y = x0 + (k % 3) * (kw + gx), y0 + (k // 3) * (kh + gy)
+        dr.rounded_rectangle((x, y, x + kw, y + kh), 8, fill=(226, 218, 196))
+        dr.text((x + kw / 2 - dr.textlength(ch, font=f) / 2, y + kh * 0.08), ch, fill=(30, 30, 30), font=f)
+    for k in range(4):                                                                                   # the line keys and their lamps
+        y = y0 + k * (kh + gy)
+        dr.rounded_rectangle((W * 0.05, y, W * 0.05 + kw, y + kh), 8, fill=(24, 25, 28))
+        dr.rectangle((W * 0.05 + kw + gx * 0.5, y + kh * 0.3, W * 0.05 + kw + gx * 0.5 + kw * 0.35, y + kh * 0.7), fill=(150, 28, 24))
 
 
 canvas("plot", plot, ROUGH["plot"])

@@ -282,26 +282,62 @@ p.box((0, 0.28, 0.80), (0.43, 0.065, 0.36), "green", rx=math.radians(-8))       
 PROPS.append(p.done("chair_green", round_=(0.012, 3)))
 
 # ---------------------------------------------------------------- the phones and the papers
-p = Part()                                                                                              # wall phone
-p.box((0, -0.035, 0), (0.18, 0.07, 0.24), "beige")
-p.box((0.02, -0.071, -0.04), (0.11, 0.004, 0.12), "beige", fit_front="keypad")
-p.box((-0.115, -0.05, 0.0), (0.045, 0.045, 0.22), "beige")                                             # the handset, hung
-p.box((-0.115, -0.06, 0.10), (0.06, 0.06, 0.05), "beige"); p.box((-0.115, -0.06, -0.10), (0.06, 0.06, 0.05), "beige")
-for k in range(24):                                                                                     # its coiled cord
-    a0, a1 = k * 0.9, (k + 1) * 0.9
-    p.cyl((-0.115 + 0.012 * math.cos(a0), -0.05 + 0.012 * math.sin(a0), -0.13 - k * 0.012),
-          (-0.115 + 0.012 * math.cos(a1), -0.05 + 0.012 * math.sin(a1), -0.13 - (k + 1) * 0.012), 0.003, "beige", n=5, caps=False)
-PROPS.append(p.done("wall_phone", round_=(0.007, 3)))
+# The owner's phone (2026-12-19, the lead's notes planning-room/york/phone-reference.png): a 1980s cream key-system desk
+# phone. A low wedge body, the handset lying lengthwise along its left side in a raised cradle, a recessed dark keypad
+# panel at the front right (the atlas's keypad: twelve cream keys and a column of dark line keys with red lamps), a flat
+# slope behind it, a black coiled cord from the handset's front end. The wall phone is the same body turned onto a
+# small bracket, its keypad facing the room.
+PH = {"w": 0.24, "d": 0.22, "front": 0.035, "back": 0.072, "plinth": 0.006}
+
+
+def slope(y):
+    """The body's top's height at depth `y` (front -d/2 to back +d/2)."""
+    return PH["front"] + (y + PH["d"] / 2) / PH["d"] * (PH["back"] - PH["front"])
+
+
+def phone(p, cord):
+    """The phone's body, keypad, cradle and handset into part `p` (desk frame: its foot at z 0, its front -y), and its
+    coiled cord along `cord` (points; none: no cord)."""
+    bm, hw, hd = p.bm, PH["w"] / 2, PH["d"] / 2
+    p.box((0, 0, PH["plinth"] / 2), (PH["w"] - 0.01, PH["d"] - 0.01, PH["plinth"]), "black")           # its dark foot
+    z0 = PH["plinth"]
+    pts = [(-hw, -hd, z0), (hw, -hd, z0), (hw, hd, z0), (-hw, hd, z0), (-hw, -hd, slope(-hd)), (hw, -hd, slope(-hd)), (hw, hd, slope(hd)), (-hw, hd, slope(hd))]
+    vs = [bm.verts.new(q) for q in pts]
+    p.tag([bm.faces.new([vs[i] for i in q]) for q in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))], "beige")
+    k0, k1, y0, y1 = -0.035, hw - 0.012, -hd + 0.012, 0.012                                              # the keypad, recessed
+    p.plane([(k0, y0, slope(y0) + 0.0012), (k1, y0, slope(y0) + 0.0012), (k1, y1, slope(y1) + 0.0012), (k0, y1, slope(y1) + 0.0012)], "keypad", toward=(0, -0.18, 1))
+    cx = -hw + 0.034                                                                                   # the cradle and the handset
+    p.box((cx, 0.0, (z0 + slope(hd)) / 2 + 0.006), (0.064, PH["d"] - 0.008, slope(hd) - z0 + 0.012), "beige")
+    top = slope(hd) + 0.012
+    p.box((cx, 0.0, top + 0.016), (0.054, 0.2, 0.026), "beige")                                          # its grip
+    for sy in (-1, 1):                                                                                  # its ear and mouth pieces
+        p.box((cx, sy * 0.085, top + 0.02), (0.06, 0.05, 0.04), "beige")
+    for a_, b_ in zip(cord, cord[1:]):
+        p.cyl(a_, b_, 0.0032, "black", n=5, caps=False)
+
+
+def coil(a, b, turns, r):
+    """A coiled cord's points from `a` to `b`, `turns` loops of radius `r` round the line between."""
+    a, b = Vector(a), Vector(b); d = (b - a); u = d.normalized()
+    side = u.cross(Vector((0, 0, 1))) if abs(u.z) < 0.9 else u.cross(Vector((1, 0, 0))); side.normalize(); up = u.cross(side)
+    n = turns * 8
+    return [tuple(a + d * (k / n) + (side * math.cos(k * math.pi / 4) + up * math.sin(k * math.pi / 4)) * r) for k in range(n + 1)]
+
+
 p = Part()                                                                                              # desk phone
-bm = p.bm
-pts = [(-0.11, -0.1, 0), (0.11, -0.1, 0), (0.11, 0.1, 0), (-0.11, 0.1, 0), (-0.11, -0.1, 0.05), (0.11, -0.1, 0.05), (0.11, 0.1, 0.085), (-0.11, 0.1, 0.085)]
-vs = [bm.verts.new(q) for q in pts]
-fs = [bm.faces.new([vs[i] for i in q]) for q in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))]
-p.tag(fs, "beige")
-p.plane([(-0.055, -0.07, 0.0587), (0.055, -0.07, 0.0587), (0.055, 0.03, 0.0762), (-0.055, 0.03, 0.0762)], "keypad", toward=(0, -0.2, 1))   # the keypad on its slope
-p.box((0, 0.075, 0.105), (0.22, 0.05, 0.03), "beige")                                                   # the handset
-p.box((-0.09, 0.075, 0.09), (0.05, 0.06, 0.04), "beige"); p.box((0.09, 0.075, 0.09), (0.05, 0.06, 0.04), "beige")
-PROPS.append(p.done("desk_phone", round_=(0.007, 3)))
+cx = -PH["w"] / 2 + 0.034
+phone(p, coil((cx, -PH["d"] / 2 - 0.004, slope(-PH["d"] / 2) + 0.03), (cx - 0.09, -PH["d"] / 2 - 0.07, 0.008), 14, 0.008))
+PROPS.append(p.done("desk_phone", round_=(0.005, 2)))
+p = Part()                                                                                              # wall phone, on its bracket
+phone(p, [])
+# (Turned so its foot lies on the wall: its top toward the room (-y), its front down; the bracket between.)
+bmesh.ops.rotate(p.bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(90), 3, "X"), verts=p.bm.verts)
+bmesh.ops.translate(p.bm, vec=(0, -0.016, 0), verts=p.bm.verts)
+p.box((0, -0.008, 0.0), (PH["w"] * 0.6, 0.016, PH["d"] * 0.6), "metal")                                 # the bracket
+end = Vector((cx, -0.016 - (slope(-PH["d"] / 2) + 0.03), -PH["d"] / 2 - 0.004))                     # the handset's lower end
+for a_, b_ in zip(*(lambda c: (c, c[1:]))(coil(tuple(end), tuple(end + Vector((0.01, -0.03, -0.2))), 12, 0.009))):
+    p.cyl(a_, b_, 0.0032, "black", n=5, caps=False)
+PROPS.append(p.done("wall_phone", round_=(0.005, 2)))
 p = Part()
 for k, (cx, cy, rz, cell) in enumerate(((0.0, 0.0, 0.05, "paper_a"), (0.17, 0.05, -0.12, "paper_b"), (0.08, -0.12, 0.22, "paper_a"))):
     c, s = math.cos(rz), math.sin(rz); z = 0.0006 * (k + 1)
