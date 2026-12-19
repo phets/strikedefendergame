@@ -92,8 +92,8 @@ export function buildChain(p: ChainParts): TableChain {
     const clean = denoise(occlusion.getTextureNode(), roomDepth, scenePass.getTextureNode('normal'), camera);
     passes.push(clean); aoTex = clean as unknown as THREE.Node<'vec4'>;
   }
-  // (The room's air (relief.ts AIR_MARK: the dust, the smoke) never darkened by the occlusion: read from its own
-  // normal, written over the surface's behind it, it would shade the wall seen through the smoke.)
+  // (The room's air (relief.ts AIR_MARK: the dust, the steam) never darkened by the occlusion: read from its own
+  // normal, written over the surface's behind it, it would shade the wall seen through the steam.)
   const markNow = scenePass.getTextureNode('albedo').a, isAir = step(AIR_MARK - 0.06, markNow).mul(step(markNow, AIR_MARK + 0.06));
   const roomLit = aoTex ? lit.mul(mix(aoTex.r.mul(0.7).add(0.3), float(1), isAir)) : lit;
   // The world laid in where it is nearer and drawn (a mask, every texture read outside any branch: read inside a

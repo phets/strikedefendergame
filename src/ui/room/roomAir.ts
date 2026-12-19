@@ -1,14 +1,13 @@
 /**
  * The ops room's air (in the strike video game; the ops-room main screen, `?room=ops`; the owner, 2026-12-19: the room
- * alive with moving light and air, no people): dust in the screen projector's beam, a cigarette's smoke and a mug's
- * steam, each faint and slow.
+ * alive with moving light and air, no people): dust in the projectors' beams and a mug's steam, each faint and slow.
  *
  * - **The dust** in the screen's beam and the table's (SCREEN_DUST, TABLE_DUST): specks laid in the beam's own frame
  *   (from the lens toward its picture, on the screen or the map, a share of the way, and across it), drifting on the
  *   room's still air; lit only inside the beam (dark past its edges, where they wrap round unseen) and only as its
  *   projector is on.
- * - **The smoke and the steam** (`createWisp`): soft quads turned to the camera about the vertical, each rising from its
- *   origin (the props' `smoke_origin`, `steam_origin`) over its life, a thin thread at first, curling and spreading as
+ * - **The steam** (`createWisp`): soft quads turned to the camera about the vertical, each rising from its origin (the
+ *   props' `steam_origin`) over its life, a thin thread at first, curling and spreading as
  *   it fades.
  * - **Kept clear:** none of them is drawn where it would stand in front of the screen's picture, the see-through map or
  *   the map table (`clearOf`: the view's ray through it meets one of those faces behind it), so the menu's text, the
@@ -20,7 +19,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, cameraPosition, cos, cross, dot, float, fract, instancedBufferAttribute, length, normalize, positionLocal, sin, smoothstep, step, uniform, uv, varying, vec3 } from 'three/tsl';
+import { abs, cameraPosition, cos, cross, dot, float, fract, instancedBufferAttribute, length, cameraProjectionMatrix, screenSize, normalize, positionLocal, sin, smoothstep, step, uniform, uv, varying, vec3 } from 'three/tsl';
 import { markAir } from '../table/relief';
 
 /** A TSL float node (the shaders' sums). */
@@ -72,19 +71,20 @@ function seedsOf(count: number, salt: number): THREE.Node<'vec4'> {
   return instancedBufferAttribute(new THREE.InstancedBufferAttribute(seeds, 4)) as unknown as THREE.Node<'vec4'>;
 }
 
-/** The dust: their size (m, least and most), how far past the picture's edge they wrap (share of its half), and their
+/** The dust: their size on the screen (px, least and most, at any distance: the owner, 2026-12-19, "let all the dust be
+ * 1 to 2 pixels, so no big blobs"), how far past the picture's edge they wrap (share of its half), and their
  * drift across the beam and their sinking (shares of the beam a second). */
-const MOTES = { sizeM: [0.005, 0.011], wrap: 1.35, drift: 0.011, sink: 0.004 } as const;
+const MOTES = { px: [1, 2], wrap: 1.35, drift: 0.011, sink: 0.004 } as const;
 
 /** A beam's dust: its draw's name, how many specks, their light, the beam's share they lie in (from the lens: least,
  * most), and their seeds' stream. */
 export interface DustKind { name: string; count: number; light: number; along: readonly [number, number]; salt: number }
 
 /** The screen projector's beam's dust: seen against the dark wall above the screen between the lens and the picture. */
-export const SCREEN_DUST: DustKind = { name: 'ops room beam dust', count: 420, light: 0.45, along: [0.1, 0.88], salt: 911 };
+export const SCREEN_DUST: DustKind = { name: 'ops room beam dust', count: 1800, light: 0.7, along: [0.1, 0.88], salt: 911 };
 /** The table projector's: sparse, from high in its cone down to a hand over the map (the owner, 2026-12-19: "dust in
  * the beam of light that is being projected onto the map from above"), each speck too small to hide a mark. */
-export const TABLE_DUST: DustKind = { name: 'ops room table dust', count: 280, light: 0.95, along: [0.35, 0.93], salt: 4271 };
+export const TABLE_DUST: DustKind = { name: 'ops room table dust', count: 1100, light: 1, along: [0.35, 0.93], salt: 4271 };
 
 /** The beam the dust lies in: the lens, the picture's middle and its half sides (its half width and half height). */
 export interface Beam { lens: THREE.Vector3; mid: THREE.Vector3; halfW: THREE.Vector3; halfH: THREE.Vector3 }
@@ -116,7 +116,11 @@ export function createBeamDust(kind: DustKind, beam: Beam, faces: readonly Clear
   const { across, high, share } = dustPlace(seed, time as unknown as Num);
   const a = float(kind.along[0]).add(share.mul(kind.along[1] - kind.along[0]));
   const centre = lens.add(mid.add(hw.mul(across)).add(hh.mul(high)).sub(lens).mul(a)) as unknown as Vec;
-  const size = float(MOTES.sizeM[0]).add(seed.w.mul(MOTES.sizeM[1] - MOTES.sizeM[0]));
+  // (A pixel's size in the world where the speck stands: its distance over the projection's vertical scale and the
+  // screen's height in pixels.)
+  const pxM = length(cameraPosition.sub(centre)).mul(2).div((cameraProjectionMatrix as unknown as { element(i: number): { element(j: number): THREE.Node<'float'> } }).element(1).element(1).mul(screenSize.y));
+  // (The quad twice the speck: its soft round falls off to nothing at half its side.)
+  const size = pxM.mul(float(MOTES.px[0]).add(seed.w.mul(MOTES.px[1] - MOTES.px[0]))).mul(2);
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   material.positionNode = facing(centre, size, size, false);
   // (Lit inside the beam alone; faded at the ends of its run along it, where it wraps; glinting slowly as it turns.)
@@ -134,8 +138,6 @@ export function createBeamDust(kind: DustKind, beam: Beam, faces: readonly Clear
  * metre, its quads' size (m, at the start and the end), its colour and its strongest opacity. */
 export interface WispKind { count: number; lifeS: number; riseM: number; curlM: number; turns: number; sizeM: readonly [number, number]; rgb: readonly [number, number, number]; alpha: number }
 
-/** A cigarette's smoke in an ashtray: a thin, slow, blue-grey thread curling up. */
-export const SMOKE: WispKind = { count: 72, lifeS: 7, riseM: 0.42, curlM: 0.065, turns: 9, sizeM: [0.005, 0.04], rgb: [0.62, 0.66, 0.74], alpha: 0.18 };
 /** A mug's steam: short, faint, whiter, quickly gone. */
 export const STEAM: WispKind = { count: 36, lifeS: 3.2, riseM: 0.14, curlM: 0.025, turns: 14, sizeM: [0.012, 0.04], rgb: [0.85, 0.87, 0.9], alpha: 0.12 };
 

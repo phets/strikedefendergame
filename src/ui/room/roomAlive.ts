@@ -1,14 +1,14 @@
 /**
  * The ops room alive (in the strike video game; the ops-room main screen, `?room=ops`; the owner, 2026-12-19: "denser,
  * alive, and AAA"; no people in it, only their traces; life from moving light and air and from working machines): the
- * room's air (roomAir.ts: the dust in the screen's beam, the ashtray's smoke, the mug's steam) and its machines
+ * room's air (roomAir.ts: the dust in the screen's beam, the mug's steam) and its machines
  * (roomMachines.ts: the clock, the phones' lamps, a faltering tube, the map's pulsing lamps), set up
  * over a built room and moved each frame. No sound. Pure picture: nothing here decides anything in the game.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { createBeamDust, createWisp, SCREEN_DUST, SMOKE, STEAM, TABLE_DUST, type Beam, type ClearFace } from './roomAir';
+import { createBeamDust, createWisp, SCREEN_DUST, STEAM, TABLE_DUST, type Beam, type ClearFace } from './roomAir';
 import { createBoardLamps, createClock, createPhoneLamps, createTubeFlicker, type Moving } from './roomMachines';
 import { projectorOf, type ScreenPlace } from './roomScreens';
 
@@ -17,7 +17,7 @@ import { projectorOf, type ScreenPlace } from './roomScreens';
 export interface RoomAlive { tick(tS: number, screenOn: number, tableOn: number): void; dispose(): void }
 
 /** What the room's life is set over: the scene, the room built, its own lights (the live mode's among them), its
- * screen's place (none: no dust), the map's face on its table (kept clear of the smoke), and the table projector's lens. */
+ * screen's place (none: no dust), the map's face on its table (kept clear of the steam), and the table projector's lens. */
 export interface AliveParts { scene: THREE.Scene; room: THREE.Object3D; lights: readonly THREE.Light[]; screen?: ScreenPlace; map: ClearFace; tableLens: THREE.Vector3 }
 
 /** The picture's share of the screen (the board's picture: roomLights.ts SPILL's frame, 4:3 of the screen's height). */
@@ -46,7 +46,7 @@ function flatFace(b: THREE.Box3): ClearFace {
   return { mid, halfA: axes[1]!, halfB: axes[2]! };
 }
 
-/** An origin among the props (`smoke_origin`, `steam_origin`): an empty's place, or a kept mesh's box's middle. */
+/** An origin among the props (`steam_origin`): an empty's place, or a kept mesh's box's middle. */
 function originOf(room: THREE.Object3D, part: string): THREE.Vector3 | null {
   let found: THREE.Object3D | null = null;
   room.traverse(o => { if (!found && o.name.includes(part)) found = o; });
@@ -65,7 +65,7 @@ export function createRoomAlive(p: AliveParts): RoomAlive {
   const tableDust = createBeamDust(TABLE_DUST, { lens: p.tableLens.clone(), mid: p.map.mid.clone(), halfW: p.map.halfA.clone(), halfH: p.map.halfB.clone() }, faces.filter(f => f !== p.map));
   meshes.push(tableDust.mesh);
   const wisps: { set(tS: number): void }[] = [];
-  for (const [part, kind, name] of [['smoke_origin', SMOKE, 'ops room smoke'], ['steam_origin', STEAM, 'ops room steam']] as const) {
+  for (const [part, kind, name] of [['steam_origin', STEAM, 'ops room steam']] as const) {
     const at = originOf(p.room, part);
     if (!at) continue;
     const w = createWisp(name, kind, at, faces);

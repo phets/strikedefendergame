@@ -150,7 +150,7 @@ export const RELIEF_MARK = 0.5;
  * through the tone map (tableChain.ts roomToned); a screen's face drawn over one writes 1 there again. */
 export const ROOM_MARK = 0.25;
 
-/** The operations room's air's mark in the same alpha (src/ui/room/roomAir.ts: the dust, the smoke, the steam): drawn
+/** The operations room's air's mark in the same alpha (src/ui/room/roomAir.ts: the dust, the steam): drawn
  * see-through, they cannot blend into the chain's albedo and normal targets (only its picture blends), so they write
  * this mark there instead, and the chain neither darkens them by the occlusion (read from their own normal) nor tones
  * them apart from the room behind them (tableChain.ts). */
