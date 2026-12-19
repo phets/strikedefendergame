@@ -83,6 +83,8 @@ export interface OpsLayout {
   liveLight: {
     trough: { rgb: Rgb; nits: number; shadowed: number };
     board: { rgb: Rgb; nits: number };
+    /** The hidden strip washing up the felt behind the see-through map. */
+    wash: { rgb: Rgb; nits: number };
     sky: { rgb: Rgb; power: number };
     ground: { rgb: Rgb };
     bounce: number;

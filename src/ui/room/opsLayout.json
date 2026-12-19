@@ -17,7 +17,7 @@
     "h": 2.56,
     "depth": 0.1,
     "out": 0.61,
-    "felt": { "along": -0.35, "off": 0.45, "top": 3.35 }
+    "felt": { "along": -0.3, "off": 0.45, "top": 3.3 }
   },
   "boardPhone": { "up": 1.25 },
   "wallPhone": { "along": -2.4, "y": 1.5 },
@@ -56,6 +56,7 @@
     "board": { "rgb": [0.3, 0.45, 0.8], "nits": 1.2 },
     "sky": { "rgb": [0.45, 0.47, 0.52], "power": 0.45 },
     "ground": { "rgb": [0.52, 0.55, 0.58] },
-    "bounce": 0.5
+    "bounce": 0.5,
+    "wash": { "rgb": [0.55, 0.7, 1], "nits": 400 }
   }
 }

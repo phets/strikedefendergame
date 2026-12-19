@@ -274,12 +274,11 @@ a, r, ao, n = tile("green", "coat")                                       # (the
 put("coat", np.clip(a * np.array([1.05, 0.95, 0.62], np.float32) + np.array([0.06, 0.05, 0.0], np.float32), 0, 1), r, ao, n)
 a, r, ao, n = tile("steel", "galv")                                       # (galvanised duct steel: the cream steel greyed)
 put("galv", np.repeat(a.mean(-1, keepdims=True), 3, -1) * 0.85, r * 0.8, ao, n)
-# The board's felt (the owner, 2026-12-19): the chairs' cloth tile made a deep blue felt, a little brighter toward its
-# foot (lit from below, as the board's backlit glow); the cell spans the whole cloth (its UVs its bounds), top to foot.
+# The board's felt (the owner, 2026-12-19): the chairs' cloth tile made a navy felt, matt (its light is the wash
+# behind the board: roomLiveLights.ts); the cell spans the whole cloth (its UVs its bounds).
 a, r, ao, n = tile("green", "felt")
 lum = a.mean(-1, keepdims=True); lum = 0.6 + 0.4 * lum / max(1e-6, float(lum.mean()))
-foot = np.linspace(0, 1, a.shape[0], dtype=np.float32)[:, None, None] ** 1.6
-put("felt", np.clip(lum * np.array([0.05, 0.1, 0.33], np.float32) * (0.75 + 0.55 * foot), 0, 1), np.clip(r + 0.25, 0, 1), ao, soften(n, 0.6))
+put("felt", np.clip(lum * np.array([0.055, 0.085, 0.21], np.float32), 0, 1), np.clip(r + 0.35, 0, 1), ao, soften(n, 0.6))
 save = lambda a, name: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(ROOT, name))
 save(albedo, "ops-props_albedo.png"); save(orm, "ops-props_orm.png"); save(normal, "ops-props_normal.png")
 print("props atlas written", ROOT)

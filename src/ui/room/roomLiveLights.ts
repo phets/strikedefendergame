@@ -8,7 +8,10 @@
  *   layout's radiance (opsLayout.json `liveLight.trough`: the bake's strength, roomLights.ts GLOW; a neutral
  *   fluorescent white, so the cream paint in the corners stays cream, not olive: the owner, 2026-12-19).
  * - **The see-through map:** its perspex (`ops room york board map`) an area light on its face, facing the room off
- *   whichever wall it hangs on (opsLayout.json `board.wall`).
+ *   whichever wall it hangs on (opsLayout.json `board.wall`); and a hidden strip light at its foot, between its pane and
+ *   the blue felt hanging behind it (`ops room board felt`), washing up the felt (`liveLight.wash`): brightest low,
+ *   falling off upward, the felt's edges past the board left in the room's light (the board's backlit feel: the owner's
+ *   clear pane of 2026-12-19).
  * - **The bounce:** a hemisphere fill (`sky`, `ground`) for what the bake's bounce gives; the projectors' bounce stays the
  *   stand-in's point lights (roomLights.ts), scaled by `bounce`.
  * - **Shadows:** area lights throw none: a share of each trough's light (`trough.shadowed`) is a spot straight down from
@@ -24,7 +27,10 @@ import { RectAreaLightTexturesLib } from 'three/addons/lights/RectAreaLightTextu
 import type { OpsLayout } from './opsLayout';
 
 /** The lit meshes measured for the area lights (opsRoom.ts propSpots' kept meshes). */
-const FACE = { trough: (k: number) => `ops room trough diffuser ${k}`, board: 'ops room york board map' } as const;
+const FACE = { trough: (k: number) => `ops room trough diffuser ${k}`, board: 'ops room york board map', felt: 'ops room board felt' } as const;
+/** The felt's wash: the strip's depth, m, and its place: under the board's foot, m, out from the felt toward the pane,
+ * m, and its tilt up from shining straight at the felt, rad. */
+const WASH = { depth: 0.04, under: 0.08, out: 0.36, tilt: 0.7 } as const;
 /** How far in front of its face an area light stands, m (out of its own cover). */
 const OUT = 0.01;
 
@@ -50,6 +56,15 @@ export function createLiveLights(room: THREE.Object3D, lay: OpsLayout): THREE.Li
     const isNorth = lay.board.wall === 'north', along = isNorth ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
     const front = isNorth ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(-1, 0, 0);
     out.push(areaLight('ops room live board', faceOf(board, along, front), along, front, L.board.rgb, L.board.nits));
+    // (The wash: as wide as the board's pane, under its foot, shining back at the felt and up it.)
+    const felt = room.getObjectByName(FACE.felt) as THREE.Mesh | undefined;
+    if (felt?.isMesh) {
+      const pane = faceOf(board, along, front), cloth = faceOf(felt, along, front), up = new THREE.Vector3(0, 1, 0);
+      const mid = cloth.mid.clone().addScaledVector(front, WASH.out).setY(pane.mid.y - pane.h / 2 - WASH.under);
+      mid.addScaledVector(along, pane.mid.dot(along) - mid.dot(along));
+      const shine = front.clone().negate().multiplyScalar(Math.cos(WASH.tilt)).addScaledVector(up, Math.sin(WASH.tilt));
+      out.push(areaLight('ops room live felt wash', { mid, w: pane.w, h: WASH.depth }, along, shine, L.wash.rgb, L.wash.nits));
+    }
   }
   const fill = new THREE.HemisphereLight(new THREE.Color().setRGB(...L.sky.rgb), new THREE.Color().setRGB(...L.ground.rgb), L.sky.power);
   fill.name = 'ops room live fill';

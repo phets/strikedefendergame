@@ -59,6 +59,10 @@ const GLOW = {
 /** The lit faces (opsRoom.ts propSpots' kept meshes): the see-through map's perspex and the troughs' covers. */
 const LIT_FACE = { board: /^ops room york board map$/, trough: /^ops room trough diffuser \d+$/ } as const;
 
+/** The blue felt behind the see-through map (opsRoom.ts propSpots' kept mesh) and the live light washing it alone
+ * (roomLiveLights.ts). */
+const FELT = 'ops room board felt', WASH_LIGHT = 'ops room live felt wash';
+
 /** The name of the map table's holder (roomModules.ts roomOf): its materials keep the table's lamp. */
 const MAP_TABLE = 'ops room map table';
 
@@ -150,7 +154,10 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
   const fill = { left: bounce('left', off(screens.left)), middle: bounce('middle', off(screens.middle)), table: bounce('table', map.clone().add(new THREE.Vector3(0, BOUNCE_AT.mapUp, 0))) };
   const own = [...Object.values(spots), fill.left, fill.middle, fill.table, ...(live?.lights ?? [])] as THREE.Light[];
   // The room's materials lit by the screens' spill and the bounce; the map table's by the lamp and the bounce.
-  const roomLit = lights(own), tableLit = lights([lamp, fill.left, fill.middle, fill.table, ...(live?.lights ?? [])]), table = room.getObjectByName(MAP_TABLE);
+  // (The felt's wash (roomLiveLights.ts) lights the felt alone: an area light throws no shadow, and it lit the cabinets
+  // and the walls round the board too.)
+  const unwashed = (ls: THREE.Light[]) => ls.filter(l => l.name !== WASH_LIGHT);
+  const roomLit = lights(unwashed(own)), feltLit = lights(own), tableLit = lights(unwashed([lamp, fill.left, fill.middle, fill.table, ...(live?.lights ?? [])])), table = room.getObjectByName(MAP_TABLE);
   // (The lightmapped meshes: the spill, or the lamp, and the baked bounce; no fill.)
   const baked = bounceMap ? layLightmap(room) : new Set<THREE.Mesh>(), lightmap = bounceMap ? bounceNode(bounceMap) : null;
   const spillLit = lights(Object.values(spots)), lampLit = lights([lamp]);
@@ -166,13 +173,16 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
     // (One node material a file's material and a light: a material shared by a lightmapped mesh and another is two.)
     const was = mesh.material, isBaked = baked.has(mesh) && lightmap !== null;
     const key = `${was.uuid} ${isBaked ? 'baked' : 'fill'}`, seen = [...made.keys()].some(k => k.startsWith(was.uuid));
-    const m = made.get(key) ?? (seen ? asNodeMaterial(was).clone() : asNodeMaterial(was));
-    made.set(key, m); mesh.material = m;
+    // (The felt a material of its own: the pack's dedup gives it the props' (the same values), and its lights are its own.)
+    const isFelt = mesh.name === FELT;
+    const m = isFelt ? asNodeMaterial(was).clone() : made.get(key) ?? (seen ? asNodeMaterial(was).clone() : asNodeMaterial(was));
+    if (!isFelt) made.set(key, m);
+    mesh.material = m;
     // (A screen's face (the board's) is unlit: its own picture.)
     if (!(m as THREE.MeshStandardNodeMaterial).lights) return;
     const nm = m as THREE.MeshStandardNodeMaterial, onTable = tableMats.has(was);
     if (isBaked) { nm.lightsNode = onTable ? lampLit : spillLit; nm.emissiveNode = lightmap!.emissive; }
-    else nm.lightsNode = onTable ? tableLit : roomLit;
+    else nm.lightsNode = onTable ? tableLit : isFelt ? feltLit : roomLit;
     // (Marked as the room's: its colours keep their hue through the tone map, tableChain.ts.)
     markRoom(m as THREE.MeshStandardNodeMaterial);
   });

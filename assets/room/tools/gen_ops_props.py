@@ -649,21 +649,24 @@ for poly in o.data.polygons:                                                    
         uvl[li].uv = ((co.x - x0) / (x1 - x0), (co.z - YB["bar"]) / (YB["h"] - 2 * YB["bar"]))
 PROPS.append(o)
 # The blue felt behind the board (the owner, 2026-12-19: "it should actually be transparent and the blue should come
-# from the wall behind ... The part of wall that sits behind the glass map has a blue felt cloth hanging"): a deep-blue
-# cloth hanging in soft folds from the top, wider and taller than the board so its pane shows only felt
-# from the gallery; its own material `felt` (the atlas's felt cell, a little lit from within: the board's backlit glow).
-# Origin: its top's middle, on the wall; its front -Y.
-FELT = {"w": 4.9, "h": 3.12, "fold": 0.42, "deep": 0.11, "nx": 96, "nz": 10}
+# from the wall behind ... The part of wall that sits behind the glass map has a blue felt cloth hanging"): a navy,
+# matt felt curtain a little wider and taller than the board, hung by a flat hem from a rod on two wall brackets, in
+# deep vertical pleats that catch the light as bands. It has no glow of its own: the board's backlit feel is a hidden
+# strip light at the board's foot washing up it (roomLiveLights.ts). Its own material `felt` (the atlas's felt cell; the
+# rod and brackets on their own cells of the same atlas). Origin: the rod's middle; its front -Y, the wall at +Y `wall`.
+FELT = {"w": 4.6, "h": 3.05, "fold": 0.22, "deep": 0.085, "hem": 0.07, "nx": 168, "nz": 12, "wall": 0.45, "rod": 0.014}
 p = Part()
 grid = []
 for j in range(FELT["nz"] + 1):
-    z_ = -FELT["h"] * j / FELT["nz"]; down = j / FELT["nz"]
+    # (Its rows: the hem's band at the top, then the drop; the pleats grow out of the hem.)
+    z_ = -0.02 - (FELT["hem"] if j else 0) - (FELT["h"] - FELT["hem"]) * max(0, j - 1) / (FELT["nz"] - 1)
+    full = 0.35 if j == 0 else min(1.0, 0.55 + 0.45 * (j - 1) / 3)
     row = []
     for i in range(FELT["nx"] + 1):
         x_ = FELT["w"] * (i / FELT["nx"] - 0.5)
-        wave = math.sin(2 * math.pi * x_ / FELT["fold"] + 0.7 * math.sin(1.3 * x_)) * 0.5 + 0.5
-        y_ = -0.05 - FELT["deep"] * (0.6 + 0.4 * down) * wave * (0.85 + 0.15 * math.sin(3.1 * x_ + 2 * down))
-        row.append(p.bm.verts.new((x_, y_, z_ - (0.012 * math.sin(2.3 * x_) if j == FELT["nz"] else 0))))
+        pleat = abs(math.sin(math.pi * x_ / FELT["fold"] + 0.25 * math.sin(0.9 * x_))) ** 0.7       # (crisp valleys, round crests)
+        y_ = -0.02 - FELT["deep"] * full * pleat * (0.85 + 0.15 * math.sin(2.7 * x_))
+        row.append(p.bm.verts.new((x_, y_, z_ - (0.01 * math.sin(2.3 * x_) if j == FELT["nz"] else 0))))
     grid.append(row)
 fs = [p.bm.faces.new([grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]]) for j in range(FELT["nz"]) for i in range(FELT["nx"])]
 for f in fs:
@@ -672,6 +675,13 @@ for f in fs:
         f.normal_flip()
     f[p.flat] = 1
 p.tag(fs, "felt")
+r = FELT["rod"]
+p.cyl((-FELT["w"] / 2 - 0.08, -0.03, 0), (FELT["w"] / 2 + 0.08, -0.03, 0), r, "wood", n=10)              # the rod
+for sx in (-1, 1):
+    p.cyl((sx * (FELT["w"] / 2 + 0.08), -0.03, 0), (sx * (FELT["w"] / 2 + 0.11), -0.03, 0), r * 1.6, "wood", n=10)  # its finials
+    p.box((sx * (FELT["w"] / 2 + 0.03), (FELT["wall"] - 0.03) / 2, 0.0), (0.02, FELT["wall"] + 0.03, 0.025), "metal")  # its brackets
+    p.box((sx * (FELT["w"] / 2 + 0.03), FELT["wall"] - 0.005, 0.0), (0.06, 0.01, 0.08), "metal")              # their wall plates
+p.box((0, (FELT["wall"] - 0.03) / 2, 0.0), (0.02, FELT["wall"] + 0.03, 0.025), "metal")
 PROPS.append(p.done("board_felt", slots=("felt",), bevel=False, sharp=89))
 
 # ---------------------------------------------------------------- the dressing: the room staffed and in use
@@ -946,7 +956,7 @@ def finish(path):
         {"name": "phone_lamp", "pbrMetallicRoughness": {"baseColorFactor": [0.45, 0.05, 0.04, 1], "metallicFactor": 0.0, "roughnessFactor": 0.4},
          "emissiveFactor": [0, 0, 0]},
         {"name": "felt", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 1.0, "metallicRoughnessTexture": {"index": 2}},
-         "normalTexture": {"index": 1}, "emissiveTexture": {"index": 0}, "emissiveFactor": [1.3, 1.3, 1.3]},
+         "normalTexture": {"index": 1}, "occlusionTexture": {"index": 2}},
         {"name": "tv_screen", "pbrMetallicRoughness": {"baseColorFactor": [0.05, 0.06, 0.06, 1], "metallicFactor": 0.0, "roughnessFactor": 0.12},
          "emissiveFactor": [0, 0, 0]},
     ]
