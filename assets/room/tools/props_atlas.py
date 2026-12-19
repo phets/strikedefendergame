@@ -35,6 +35,7 @@ CELLS = {
     "telex": (1024, 1024, 256, 512), "red": (1280, 1024, 256, 256), "coat": (1536, 1024, 256, 256), "ceramic": (1792, 1024, 256, 256),
     "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
     "coffee": (512, 1280, 128, 128), "brushed": (640, 1280, 128, 128), "ash": (768, 1280, 128, 128),
+    "brass": (896, 1280, 128, 128), "shade_green": (896, 1408, 128, 128),
 }
 # The worn twins (gen_ops_props.py WEAR: a bevel's faces sample them).
 WEAR = ("steel", "metal", "wood", "black", "green", "red", "beige", "orange", "galv", "brushed", "gloss_black", "ceramic")
@@ -293,6 +294,9 @@ put("brushed", np.clip(0.62 + streak, 0, 1)[..., None] * np.array([1.0, 1.01, 1.
 x, y, w, h = CELLS["ash"]
 put("ash", np.clip(0.42 + rs.normal(0, 1, (h, w)).astype(np.float32) * 0.08, 0, 1)[..., None] * np.array([1.0, 0.98, 0.95], np.float32),
     np.full((h, w), 0.95, np.float32), np.ones((h, w), np.float32), np.tile(np.array([0.5, 0.5, 1.0], np.float32), (h, w, 1)))
+# The desk lamp's brass and its green glass shade (the AAA pass, gap 3).
+canvas("brass", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(168, 128, 62)), 0.3)
+canvas("shade_green", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(18, 92, 52)), 0.12)
 # The AAA pass (2026-12-19, the audit's gap 6): directed wear, never blotches (the owner read low-frequency mottling as
 # mould). Each worn twin is its cell at an edge: painted steel chipped to bare metal in small flecks, varnish worn pale
 # and matt on wood, plastic and board scuffed lighter and rougher; the steel and wood cells get a darker scuffed band

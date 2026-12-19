@@ -39,7 +39,7 @@ interface OnTop { dx: number; dz: number }
 interface OpsDressing {
   clock: OnWall; tote: { wall: OpsWall; along: number; foot: number }; sign: OnWall; roster: OnWall;
   trays: { y: number }; duct: { z: number; y: number }; tv: FloorSpot; filing: number[];
-  binders: OnDesk; sidePhone: OnDesk; chair2: FloorSpot; mugs: OnTop[]; pencilCup: OnTop; steamingMug: OnTop; ashtray: OnTop;
+  binders: OnDesk; sidePhone: OnDesk; lamp: OnDesk; chair2: FloorSpot; mugs: OnTop[]; pencilCup: OnTop; steamingMug: OnTop; ashtray: OnTop;
 }
 
 export interface OpsLayout {
@@ -71,7 +71,7 @@ export interface OpsLayout {
   /** The room's dressing (the owner's "denser, alive" round, 2026-12-19; the lead's notes planning-room/york/
    * dressing-plan.md): wall things on a wall, along it, at a height; the cable trays' and the duct's heights (the duct
    * running east-west at z); the reconnaissance monitor's stand on the floor; the filing cabinets along the north wall; the binders and
-   * the phone on the desk; the second chair; the mugs, the ashtray and the pencil cup on the map table's phone
+   * the phone and the banker's lamp on the desk; the second chair; the mugs, the ashtray and the pencil cup on the map table's phone
    * panel (from its middle). */
   dressing: OpsDressing;
   /** The gallery's camera: its look down and turn from south toward east round the point it looks at, deg, its

@@ -51,6 +51,7 @@ CELL = {
     "telex": (1024, 1024, 256, 512), "red": (1280, 1024, 256, 256), "coat": (1536, 1024, 256, 256), "ceramic": (1792, 1024, 256, 256),
     "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
     "coffee": (512, 1280, 128, 128), "brushed": (640, 1280, 128, 128), "ash": (768, 1280, 128, 128),
+    "brass": (896, 1280, 128, 128), "shade_green": (896, 1408, 128, 128),
 }
 # (The worn twins of the cells bevelled props are made of: a bevel's faces sample `<cell>_e`, chipped paint, worn
 # varnish or scuffed plastic, painted by props_atlas.py from the cell itself: the AAA pass, 2026-12-19.)
@@ -87,7 +88,7 @@ def material(name, colour=(1, 1, 1), rough=0.8, textured=True):
 material("props"); material("screen", (0.80, 0.79, 0.75), 0.95, False); material("whiteboard", (0.86, 0.86, 0.84), 0.15, False)
 material("yorkmap", (0.08, 0.12, 0.22), 0.2, False); material("lamp", (0.95, 0.94, 0.9), 0.6, False)
 material("phone_lamp", (0.45, 0.05, 0.04), 0.4, False); material("felt", (0.05, 0.08, 0.2), 1.0, False); material("tv_screen", (0.05, 0.06, 0.06), 0.12, False)
-material("contact", (0, 0, 0), 1.0, False)
+material("contact", (0, 0, 0), 1.0, False); material("lamp_bulb", (1.0, 0.85, 0.6), 0.4, False)
 
 
 class Part:
@@ -961,6 +962,36 @@ butt(p, (-0.03, 0.004, 0.015), (-0.004, 0.026, 0.016), 0.003, 0.0022)
 butt(p, (-0.03, -0.016, 0.015), (0.008, -0.022, 0.016), 0.002, 0.0025)
 ash_o = p.done("ashtray", bevel=False, sharp=40)
 PROPS.append(ash_o)
+
+# The desk lamp (the AAA pass, 2026-12-19, gap 3: a practical in the frame, as ref4's): a green-shade banker's lamp on
+# the side desk, its brass base, stem and arm, its green glass shade a half cylinder along its width, a pull chain; its
+# bulb the child node `lamp_bulb` (its own material, lit from within) for the rendering lane's light and bloom.
+# Origin: the base's middle on the desk; its front -Y.
+LP = {"base": 0.07, "stem": (0.03, 0.30), "shade": (0.28, 0.075, 0.068), "at": (-0.065, 0.345)}
+p = Part()
+p.cyl((0, 0, 0), (0, 0, 0.018), LP["base"], "brass", n=28)                                               # its base
+p.cyl((0, 0, 0.018), (0, 0, 0.032), LP["base"] * 0.62, "brass", n=24, r2=LP["base"] * 0.5)
+sy, sh = LP["stem"]
+p.cyl((0, sy, 0.03), (0, sy, sh), 0.008, "brass", n=10)                                                 # its stem
+ay, az = LP["at"]
+p.cyl((0, sy, sh), (0, ay + 0.03, az - 0.005), 0.007, "brass", n=10)                                    # its arm
+L_, ro, ri = LP["shade"]
+prof = [(ro * math.cos(a), ro * math.sin(a)) for a in [math.radians(-12 + 204 * k / 16) for k in range(17)]]
+prof += [(ri * math.cos(a), ri * math.sin(a)) for a in [math.radians(192 - 204 * k / 16) for k in range(17)]]
+loft(p, [[(x_, ay + y, az + z) for (y, z) in prof] for x_ in (-L_ / 2, L_ / 2)], "shade_green")         # its green glass shade
+cap = [((ro + 0.003) * math.cos(a), (ro + 0.003) * math.sin(a)) for a in [math.radians(-12 + 204 * k / 16) for k in range(17)]]
+for x_ in (-L_ / 2 - 0.004, L_ / 2 + 0.004):                                                            # and its brass end caps, half discs
+    loft(p, [[(x_ + dx, ay + y, az + z) for (y, z) in cap] for dx in (-0.002, 0.002)], "brass")
+p.cyl((0.04, ay - 0.02, az - 0.03), (0.04, ay - 0.02, az - 0.09), 0.0018, "brass", n=6)                 # its pull chain
+p.cyl((0.04, ay - 0.02, az - 0.09), (0.04, ay - 0.02, az - 0.1), 0.004, "brass", n=8)
+lamp_o = p.done("desk_lamp", round_=(0.002, 2))
+PROPS.append(lamp_o)
+q = Part()                                                                                              # its bulb, a long tube under the shade
+loft(q, [[(x_, 0.016 * math.cos(2 * math.pi * k / 12), 0.016 * math.sin(2 * math.pi * k / 12)) for k in range(12)] for x_ in (-0.09, 0.09)], "black")
+for f in q.bm.faces:
+    f.material_index = 0
+child(lamp_o, q.done("lamp_bulb", slots=("lamp_bulb",), bevel=False), (0, ay, az - 0.02))
+
 p = Part()                                                                                              # the pencil cup
 p.cyl((0, 0, 0), (0, 0, 0.1), 0.035, "black", n=14)
 for k, (dx, dy, tilt) in enumerate(((0.01, 0.0, 0.1), (-0.012, 0.008, -0.12), (0.0, -0.012, 0.05), (0.014, 0.012, -0.05))):
@@ -976,7 +1007,7 @@ CARDS = {"mug": (0.008, 0, 0.15, 0.13), "mug_steaming": (0.008, 0, 0.15, 0.13), 
          "pencil_cup": (0, 0, 0.1, 0.1), "desk_phone": (0, 0, 0.3, 0.36), "desk_phone_side": (0, 0, 0.3, 0.36),
          "binders": (0.115, 0.02, 0.62, 0.45), "recon_tv": (0, 0, 0.8, 0.62), "bin": (0, 0, 0.42, 0.42),
          "chair_green": (0, 0, 0.8, 0.8), "chair_orange": (0, 0, 0.62, 0.62), "filing_cabinet": (0, -0.31, 0.62, 0.78),
-         "desk": (0, 0, 1.08, 0.78), "cabinet": (0, -0.25, 1.05, 0.65)}
+         "desk": (0, 0, 1.08, 0.78), "cabinet": (0, -0.25, 1.05, 0.65), "desk_lamp": (0, 0, 0.2, 0.2)}
 for o in PROPS:
     if o.name in CARDS:
         cx, cy, cw, cd = CARDS[o.name]
@@ -1031,6 +1062,8 @@ def finish(path):
          "normalTexture": {"index": 1}, "occlusionTexture": {"index": 2}},
         {"name": "contact", "pbrMetallicRoughness": {"baseColorFactor": [0, 0, 0, 1], "metallicFactor": 0.0, "roughnessFactor": 1.0},
          "alphaMode": "BLEND"},
+        {"name": "lamp_bulb", "pbrMetallicRoughness": {"baseColorFactor": [1.0, 0.85, 0.6, 1], "metallicFactor": 0.0, "roughnessFactor": 0.4},
+         "emissiveFactor": [1.0, 0.72, 0.4]},
         {"name": "tv_screen", "pbrMetallicRoughness": {"baseColorFactor": [0.05, 0.06, 0.06, 1], "metallicFactor": 0.0, "roughnessFactor": 0.12},
          "emissiveFactor": [0, 0, 0]},
     ]
@@ -1038,8 +1071,8 @@ def finish(path):
         for p_ in me["primitives"]:
             n_ = me["name"]
             p_["material"] = (1 if n_.startswith("roller_screen_fabric") else 2 if n_.startswith("whiteboard_face") else 3 if n_.startswith("york_board_map")
-                              else 4 if n_.startswith("fluorescent_trough_diffuser") else 5 if n_.startswith("phone_lamp") else 8 if n_.startswith("tv_screen") else 6 if n_.startswith("board_felt")
-                              else 7 if n_.endswith("_contact") else 0)
+                              else 4 if n_.startswith("fluorescent_trough_diffuser") else 5 if n_.startswith("phone_lamp") else 9 if n_.startswith("tv_screen") else 6 if n_.startswith("board_felt")
+                              else 7 if n_.endswith("_contact") else 8 if n_.startswith("lamp_bulb") else 0)
     for n in g["nodes"]:                                                                          # (each phone's lamp named alike: Blender's .001 dropped)
         if n.get("name", "").startswith("phone_lamp"):
             n["name"] = "phone_lamp"

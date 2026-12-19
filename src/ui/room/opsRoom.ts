@@ -222,6 +222,8 @@ function dressingSpots(t: MapPlace, lay: OpsLayout, panel: THREE.Vector3, onDesk
     ...D.filing.map(x => ({ prop: 'filing_cabinet', at: v(t.x + x, f, northZ + DRESS_OFF.cabinet), yaw: 0 })),
     { prop: 'binders', at: onDesk(D.binders, f + DRESS_OFF.deskTop), yaw: deskYaw + rad(D.binders.yaw) },
     { prop: 'desk_phone_side', at: onDesk(D.sidePhone, f + DRESS_OFF.deskTop), yaw: deskYaw + rad(D.sidePhone.yaw), live: 'ops room side desk phone' },
+    // (The desk lamp: placed whole, its bulb `lamp_bulb` a node of its own for the rendering's light and bloom.)
+    { prop: 'desk_lamp', at: onDesk(D.lamp, f + DRESS_OFF.deskTop), yaw: deskYaw + rad(D.lamp.yaw), live: 'ops room desk lamp' },
     { prop: 'chair_green', at: v(t.x + ch.x, f, t.z + ch.z), yaw: rad(ch.yaw) },
     ...D.mugs.map((o, k) => ({ prop: 'mug', at: onPanel(o), yaw: -0.4 + k, keep: `${T}mug ${k}` })),
     { prop: 'mug_steaming', at: onPanel(D.steamingMug), yaw: 0.6, live: `${T}mug steaming` },
