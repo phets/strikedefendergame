@@ -35,7 +35,7 @@ CELLS = {
     "telex": (1024, 1024, 256, 512), "red": (1280, 1024, 256, 256), "coat": (1536, 1024, 256, 256), "ceramic": (1792, 1024, 256, 256),
     "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
     "coffee": (512, 1280, 128, 128), "brushed": (640, 1280, 128, 128), "ash": (768, 1280, 128, 128),
-    "brass": (896, 1280, 128, 128), "shade_green": (896, 1408, 128, 128),
+    "brass": (896, 1280, 128, 128), "shade_green": (896, 1408, 128, 128), "cork": (1536, 1536, 512, 384),
 }
 # The worn twins (gen_ops_props.py WEAR: a bevel's faces sample them).
 WEAR = ("steel", "metal", "wood", "black", "green", "red", "beige", "orange", "galv", "brushed", "gloss_black", "ceramic")
@@ -294,6 +294,45 @@ put("brushed", np.clip(0.62 + streak, 0, 1)[..., None] * np.array([1.0, 1.01, 1.
 x, y, w, h = CELLS["ash"]
 put("ash", np.clip(0.42 + rs.normal(0, 1, (h, w)).astype(np.float32) * 0.08, 0, 1)[..., None] * np.array([1.0, 0.98, 0.95], np.float32),
     np.full((h, w), 0.95, np.float32), np.ones((h, w), np.float32), np.tile(np.array([0.5, 0.5, 1.0], np.float32), (h, w, 1)))
+def cork(im, dr):
+    """The corkboard (the AAA pass, gap 8; ref3's boards): cork, dense with typed sheets pinned askew, a few
+    black-and-white photographs, yellow notes, red and white pins, a strip of tape; nothing real, all 1985's look."""
+    W, H = im.size; rnd = random.Random(1985)
+    base = np.asarray(im, np.uint8).copy()
+    n_ = np.array([rnd.random() for _ in range(W * H)], np.float32).reshape(H, W)
+    cork_ = np.clip(np.stack([150 + 50 * n_, 104 + 38 * n_, 62 + 24 * n_], -1), 0, 255).astype(np.uint8)
+    im.paste(Image.fromarray(cork_).filter(ImageFilter.GaussianBlur(1.2)))
+    f = FONT("cour.ttf", 13); fb = FONT("courbd.ttf", 16)
+    def sheet(cx, cy, w, h, ang, tint, lines=True, photo=False):
+        sh = Image.new("RGBA", (w, h), tint + (255,)); d = ImageDraw.Draw(sh)
+        if photo:
+            ph = Image.new("L", (w - 16, h - 30)); pd = ImageDraw.Draw(ph)
+            for _ in range(40):
+                x0, y0 = rnd.randint(0, w), rnd.randint(0, h); g = rnd.randint(40, 200)
+                pd.rectangle((x0, y0, x0 + rnd.randint(6, 60), y0 + rnd.randint(4, 30)), fill=g)
+            sh.paste(Image.merge("RGBA", (ph, ph, ph, Image.new("L", ph.size, 255))).filter(ImageFilter.GaussianBlur(1.5)), (8, 8))
+        elif lines:
+            d.text((10, 8), rnd.choice(["SECRET  UK EYES", "SITREP 0600Z", "TASKING  RECCE", "AIR TASKING ORDER", "INTSUM 14/85", "BDA  GEISA"]), fill=(30, 28, 26), font=fb)
+            for k in range(int((h - 40) / 15)):
+                d.text((10, 32 + k * 15), " ".join("".join(rnd.choice("0123456789ABCDEFGHKLMNPRSTUZ") for _ in range(rnd.randint(2, 6))) for _ in range(rnd.randint(2, 5))), fill=(48, 46, 42), font=f)
+        sh = sh.rotate(ang, expand=True, resample=Image.BICUBIC)
+        shadow = Image.new("RGBA", sh.size, (0, 0, 0, 0)); shadow.putalpha(sh.getchannel("A").point(lambda v: int(v * 0.45)))
+        im.paste((20, 14, 8), (int(cx - sh.width / 2 + 5), int(cy - sh.height / 2 + 6)), shadow.getchannel("A").filter(ImageFilter.GaussianBlur(4)))
+        im.paste(sh, (int(cx - sh.width / 2), int(cy - sh.height / 2)), sh)
+        pin = (int(cx + rnd.randint(-8, 8)), int(cy - h / 2 + 12)); col = rnd.choice([(200, 30, 26), (230, 230, 225), (40, 90, 170)])
+        dr.ellipse((pin[0] - 7, pin[1] - 7, pin[0] + 7, pin[1] + 7), fill=col); dr.ellipse((pin[0] - 3, pin[1] - 5, pin[0] + 1, pin[1] - 1), fill=(255, 255, 255))
+    dr = ImageDraw.Draw(im)
+    for k in range(13):                                       # the typed sheets, layered
+        sheet(rnd.randint(110, W - 110), rnd.randint(130, H - 130), rnd.randint(170, 230), rnd.randint(230, 300), rnd.uniform(-9, 9),
+              rnd.choice([(236, 232, 220), (228, 224, 208), (240, 238, 232), (226, 216, 196)]))
+    for k in range(4):                                        # photographs
+        sheet(rnd.randint(140, W - 140), rnd.randint(140, H - 140), 200, 160, rnd.uniform(-12, 12), (238, 236, 230), photo=True)
+    for k in range(6):                                        # yellow notes
+        sheet(rnd.randint(80, W - 80), rnd.randint(80, H - 80), 90, 90, rnd.uniform(-15, 15), (238, 214, 92), lines=False)
+    dr.rectangle((W * 0.62, H * 0.08, W * 0.7, H * 0.12), fill=(220, 214, 190))   # a strip of tape
+
+
+canvas("cork", cork, 0.85)
 # The desk lamp's brass and its green glass shade (the AAA pass, gap 3).
 canvas("brass", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(168, 128, 62)), 0.3)
 canvas("shade_green", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(18, 92, 52)), 0.12)

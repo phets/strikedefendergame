@@ -51,7 +51,7 @@ CELL = {
     "telex": (1024, 1024, 256, 512), "red": (1280, 1024, 256, 256), "coat": (1536, 1024, 256, 256), "ceramic": (1792, 1024, 256, 256),
     "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
     "coffee": (512, 1280, 128, 128), "brushed": (640, 1280, 128, 128), "ash": (768, 1280, 128, 128),
-    "brass": (896, 1280, 128, 128), "shade_green": (896, 1408, 128, 128),
+    "brass": (896, 1280, 128, 128), "shade_green": (896, 1408, 128, 128), "cork": (1536, 1536, 512, 384),
 }
 # (The worn twins of the cells bevelled props are made of: a bevel's faces sample `<cell>_e`, chipped paint, worn
 # varnish or scuffed plastic, painted by props_atlas.py from the cell itself: the AAA pass, 2026-12-19.)
@@ -552,6 +552,21 @@ p = Part()
 p.cyl((0, 0, 0), (0, 0, 0.36), 0.12, "black", n=20, r2=0.15, caps=False)
 p.cyl((0, 0, 0.01), (0, 0, 0.36), 0.115, "black", n=20, r2=0.145, caps=False)
 p.cyl((0, 0, 0.0), (0, 0, 0.012), 0.12, "black", n=20)
+
+
+def crumpled(p, c, r, seed):
+    """A ball of crumpled paper at `c`, about `r` across its middle: a sphere's rings each dented at random."""
+    rb = random.Random(seed); rings = []
+    for j in range(1, 6):
+        a = math.pi * j / 6; z_ = -math.cos(a) * r; rr = math.sin(a) * r
+        rings.append([(c[0] + rr * (0.75 + 0.5 * rb.random()) * math.cos(2 * math.pi * k / 7 + j), c[1] + rr * (0.75 + 0.5 * rb.random()) * math.sin(2 * math.pi * k / 7 + j),
+                       c[2] + r + z_ * (0.8 + 0.3 * rb.random())) for k in range(7)])
+    loft(p, rings, "form_white")
+
+
+# (The AAA pass, gap 8: the bin overflowing a little, two balls of paper missed it and lie by it on the floor.)
+for k, (x_, y_, z_, r_) in enumerate(((0.02, 0.01, 0.33, 0.045), (-0.05, 0.03, 0.31, 0.04), (0.24, -0.08, 0, 0.04), (-0.2, -0.16, 0, 0.035))):
+    crumpled(p, (x_, y_, z_), r_, 7 + k)
 PROPS.append(p.done("bin"))
 p = Part()
 p.cyl((0, 0, 1.0), (3.0, 0, 1.0), 0.024, "steel", n=12)
@@ -813,6 +828,10 @@ for k in range(9):                                                              
 for sx in (-1, 1):                                                                                     # and on its sides
     for k in range(5):
         p.box((sx * (w_ / 2 + 0.002), y0 + d_ * 0.55 + k * 0.025, top + h_ * 0.62), (0.004, 0.012, h_ * 0.4), "black")
+pts = [(0.06, TV["y0"] + TV["d"] + TV["back"][2] - 0.01, TV["top"] + 0.06), (0.09, 0.34, TV["top"] - 0.04), (0.2, 0.3, 0.35), (0.22, 0.3, 0.01),
+       (0.24, 0.55, 0.006), (0.3, 0.75, 0.006)]                                                       # its cable, down the stand to the wall
+for a_, b_ in zip(pts, pts[1:]):
+    p.cyl(a_, b_, 0.005, "black", n=6)
 tv_o = p.done("recon_tv", round_=(0.006, 3))
 PROPS.append(tv_o)
 q = Part()                                                                                              # the tube's glass: a 12 x 9 grid, bulging out
@@ -896,6 +915,8 @@ hx_, hy_, hz_ = ph_body(p)
 hw_ = PH["w"] / 2
 ph_cord(p, [(hx_, hy_ + 0.004, hz_), (hx_ - 0.006, hy_ - 0.025, 0.03), (hx_ - 0.014, hy_ - 0.05, 0.012), (-hw_ - 0.012, hy_ - 0.035, 0.012),
             (-hw_ - 0.016, hy_ + 0.03, 0.012), (-hw_ + 0.004, hy_ + 0.08, 0.014)])
+for a_, b_ in zip(*[[(0.03, 0.13, 0.012), (0.05, 0.22, 0.004), (0.06, 0.33, 0.003), (0.06, 0.345, -0.05), (0.07, 0.35, -0.74)][k:] for k in (0, 1)]):
+    p.cyl(a_, b_, 0.0025, "beige", n=6)                                                                # its line cord, off the desk's back
 o_ = p.done("desk_phone_side", round_=(0.003, 2), sharp=10)
 ph_keypad_uv(o_)
 PROPS.append(o_)
@@ -992,6 +1013,31 @@ for f in q.bm.faces:
     f.material_index = 0
 child(lamp_o, q.done("lamp_bulb", slots=("lamp_bulb",), bevel=False), (0, ay, az - 0.02))
 
+# The corkboard (the AAA pass, gap 8; ref3): a wood-framed board of pinned sheets, photographs and notes (the atlas's
+# cork cell). Origin: its middle, on the wall; its front -Y.
+CK = {"w": 0.96, "h": 0.72, "frame": 0.03}
+p = Part()
+p.box((0, 0.0, 0), (CK["w"], 0.02, CK["h"]), "wood")
+x0_, x1_, z0_, z1_ = -CK["w"] / 2 + CK["frame"], CK["w"] / 2 - CK["frame"], -CK["h"] / 2 + CK["frame"], CK["h"] / 2 - CK["frame"]
+p.plane([(x0_, -0.0105, z0_), (x1_, -0.0105, z0_), (x1_, -0.0105, z1_), (x0_, -0.0105, z1_)], "cork", toward=(0, -1, 0))
+PROPS.append(p.done("corkboard", round_=(0.004, 2)))
+
+# The table panel's clutter (the AAA pass, gap 8): a clipboard with its form right of the mug, three pens behind the
+# phone. Origin: the panel's middle; its front -Y (south).
+p = Part()
+cb = Matrix.Rotation(math.radians(80), 3, "Z")
+cb_at = Vector((0.76, 0.1, 0.0))                                                                       # (right of the mug, in the gallery's view)
+cbv = lambda x, y, z: tuple(cb @ Vector((x, y, z)) + cb_at)
+p.box(cbv(0, 0, 0.003), (0.23, 0.32, 0.006), "wood", rz=math.radians(80))                              # the clipboard
+p.box(cbv(0, 0.135, 0.012), (0.1, 0.03, 0.012), "metal", rz=math.radians(80))                         # its clip
+p.plane([cbv(-0.105, -0.15, 0.0065), cbv(0.105, -0.15, 0.0065), cbv(0.105, 0.12, 0.0065), cbv(-0.105, 0.12, 0.0065)], "form_white", toward=(0, 0, 1))
+for k, (cell, ang) in enumerate((("black", 12), ("red", 4), ("steel", 18))):                           # three pens, side by side
+    a = math.radians(ang); c = Vector((0.36 + 0.012 * k, 0.13 + 0.03 * k, 0.0045))                     # (behind the phone)
+    d = Vector((math.cos(a), math.sin(a), 0)) * 0.07
+    p.cyl(c - d, c + d, 0.0045, cell, n=8)
+    p.cyl(c + d, c + d * 1.12, 0.0045, "black", n=8, r2=0.0015)                                       # its tip
+PROPS.append(p.done("panel_clutter", bevel=False))
+
 p = Part()                                                                                              # the pencil cup
 p.cyl((0, 0, 0), (0, 0, 0.1), 0.035, "black", n=14)
 for k, (dx, dy, tilt) in enumerate(((0.01, 0.0, 0.1), (-0.012, 0.008, -0.12), (0.0, -0.012, 0.05), (0.014, 0.012, -0.05))):
@@ -1007,7 +1053,8 @@ CARDS = {"mug": (0.008, 0, 0.15, 0.13), "mug_steaming": (0.008, 0, 0.15, 0.13), 
          "pencil_cup": (0, 0, 0.1, 0.1), "desk_phone": (0, 0, 0.3, 0.36), "desk_phone_side": (0, 0, 0.3, 0.36),
          "binders": (0.115, 0.02, 0.62, 0.45), "recon_tv": (0, 0, 0.8, 0.62), "bin": (0, 0, 0.42, 0.42),
          "chair_green": (0, 0, 0.8, 0.8), "chair_orange": (0, 0, 0.62, 0.62), "filing_cabinet": (0, -0.31, 0.62, 0.78),
-         "desk": (0, 0, 1.08, 0.78), "cabinet": (0, -0.25, 1.05, 0.65), "desk_lamp": (0, 0, 0.2, 0.2)}
+         "desk": (0, 0, 1.08, 0.78), "cabinet": (0, -0.25, 1.05, 0.65), "desk_lamp": (0, 0, 0.2, 0.2),
+         "panel_clutter": (0.76, 0.1, 0.42, 0.34)}
 for o in PROPS:
     if o.name in CARDS:
         cx, cy, cw, cd = CARDS[o.name]

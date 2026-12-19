@@ -214,7 +214,7 @@ function dressingSpots(t: MapPlace, lay: OpsLayout, panel: THREE.Vector3, onDesk
   const T = TABLE_TOP.carried, tv = D.tv, ch = D.chair2;
   return [
     wallSpot('wall_clock', D.clock, D.clock.y, { live: 'ops room wall clock' }), wallSpot('tote_board', D.tote, D.tote.foot),
-    wallSpot('sign_smoking', D.sign, D.sign.y), wallSpot('duty_roster', D.roster, D.roster.y),
+    wallSpot('sign_smoking', D.sign, D.sign.y), wallSpot('duty_roster', D.roster, D.roster.y), wallSpot('corkboard', D.cork, D.cork.y),
     { prop: 'cable_tray', at: v(westX, f + D.trays.y, northZ), yaw: 0, stretch: (eastX - westX) / bay },
     { prop: 'cable_tray', at: v(eastX, f + D.trays.y, northZ), yaw: WALL_YAW.east, stretch: (southZ - northZ) / bay },
     { prop: 'duct', at: v(westX, f + D.duct.y, t.z + D.duct.z), yaw: 0, stretch: (eastX - westX) / bay },
@@ -229,6 +229,7 @@ function dressingSpots(t: MapPlace, lay: OpsLayout, panel: THREE.Vector3, onDesk
     { prop: 'mug_steaming', at: onPanel(D.steamingMug), yaw: 0.6, live: `${T}mug steaming` },
     { prop: 'ashtray', at: onPanel(D.ashtray), yaw: 1.9, live: `${T}ashtray` },
     { prop: 'pencil_cup', at: onPanel(D.pencilCup), yaw: 0, keep: `${T}pencil cup` },
+    { prop: 'panel_clutter', at: onPanel(D.clutter), yaw: 0, keep: `${T}clutter` },
   ];
 }
 

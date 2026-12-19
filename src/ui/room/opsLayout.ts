@@ -37,9 +37,9 @@ interface OnTop { dx: number; dz: number }
 
 /** The room's dressing's places (OpsLayout dressing). */
 interface OpsDressing {
-  clock: OnWall; tote: { wall: OpsWall; along: number; foot: number }; sign: OnWall; roster: OnWall;
+  clock: OnWall; tote: { wall: OpsWall; along: number; foot: number }; sign: OnWall; roster: OnWall; cork: OnWall;
   trays: { y: number }; duct: { z: number; y: number }; tv: FloorSpot; filing: number[];
-  binders: OnDesk; sidePhone: OnDesk; lamp: OnDesk; chair2: FloorSpot; mugs: OnTop[]; pencilCup: OnTop; steamingMug: OnTop; ashtray: OnTop;
+  binders: OnDesk; sidePhone: OnDesk; lamp: OnDesk; chair2: FloorSpot; mugs: OnTop[]; pencilCup: OnTop; steamingMug: OnTop; ashtray: OnTop; clutter: OnTop;
 }
 
 export interface OpsLayout {
