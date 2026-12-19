@@ -145,7 +145,7 @@ export function createBoardLamps(room: THREE.Object3D): Moving | null {
     gain = gain.mul(mix(float(1), pulses[k]!, near));
   });
   const warm = saturate(materialColor.r.sub(materialColor.b).mul(4));
-  m.colorNode = materialColor.mul(mix(float(1), gain, warm));
+  m.colorNode = ((was.colorNode as THREE.Node<'vec3'> | null) ?? materialColor).mul(mix(float(1), gain, warm));
   face.material = m;
   return {
     set(tS) { pulses.forEach((p, k) => { p.value = lampPulseAt(tS, k); }); },

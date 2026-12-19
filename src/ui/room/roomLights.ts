@@ -26,7 +26,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { lights, mrt, vec4 } from 'three/tsl';
+import { float, lights, materialColor, mrt, saturate, vec4 } from 'three/tsl';
 import { tuned } from '../../render/core/flags';
 import { bounceOf, type ProjectorLight } from './roomBounce';
 import { markRoom } from '../table/relief';
@@ -55,6 +55,9 @@ const GLOW = {
   board: { rgb: [0.3, 0.45, 0.8], light: tuned('boardGlow', 2.5), face: tuned('boardFace', 1.6) },
   ceiling: { rgb: [1, 0.94, 0.82], light: tuned('troughLight', 3), face: tuned('troughFace', 3) },
 } as const;
+
+/** How much brighter than its picture the see-through map draws its mission lamps' warm light (1: three times as bright). */
+const LAMP_BOOST = tuned('boardLamps', 2);
 
 /** The lit faces (opsRoom.ts propSpots' kept meshes): the see-through map's perspex and the troughs' covers. */
 const LIT_FACE = { board: /^ops room york board map$/, trough: /^ops room trough diffuser \d+$/ } as const;
@@ -114,6 +117,9 @@ function litFace(mesh: THREE.Mesh, made: Map<string, THREE.Material>): THREE.Mat
     // (Nothing added to the chain's albedo, its mark, or its normal (alpha 0: additive blending scales by it): the felt behind keeps
     // the room's mark, so it is toned as the felt round the pane is (tableChain.ts), the pane clear.)
     m.mrtNode = mrt({ albedo: vec4(0, 0, 0, 0), normal: vec4(0, 0, 0, 0) });
+    // (Its mission lamps, its only warm colours, brighter than the picture can hold: over the felt's washed foot they
+    // faded (the lead, 2026-12-19).)
+    m.colorNode = materialColor.mul(float(1).add(saturate(materialColor.r.sub(materialColor.b).mul(4)).mul(LAMP_BOOST)));
   } else m.color.setRGB(...GLOW.ceiling.rgb).multiplyScalar(GLOW.ceiling.face);
   m.name = key; made.set(key, m);
   return m;
