@@ -57,6 +57,8 @@ CELL = {
 # varnish or scuffed plastic, painted by props_atlas.py from the cell itself: the AAA pass, 2026-12-19.)
 WEAR = ("steel", "metal", "wood", "black", "green", "red", "beige", "orange", "galv", "brushed", "gloss_black", "ceramic")
 CELL.update({f"{n}_e": (128 * k, 1536, 128, 128) for k, n in enumerate(WEAR)})
+# (The labels' cells: real period text, painted by props_atlas.py, their places in prop_labels.json.)
+CELL.update({k: tuple(v) for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "prop_labels.json")))["cells"].items()})
 CELLS = list(CELL)
 INSET = 6                                                  # px kept clear inside a cell's edge (filtering, mips)
 BEVEL = {"offset": 0.004, "segments": 2}                  # small props; furniture asks more (done round_): the AAA pass, 2026-12-19
@@ -854,47 +856,54 @@ for poly in so.data.polygons:                                                   
         uvl[li].uv = (co.x / gw + 0.5, co.z / gh + 0.5)
 child(tv_o, so, (0, 0, gz))                                                                            # (its origin the glass's middle)
 
-p = Part()                                                                                              # a filing cabinet (origin: the floor at its back)
-# (The "AAA" polish: cup handles and framed label slots, the drawers' gaps dark, a kick plate; the third drawer pulled
-# out far enough to show its hanging folders and their tabs.)
 FC = {"w": 0.47, "d": 0.62, "h": 1.32}
-p.box((0, -(FC["d"] - 0.01) / 2, FC["h"] / 2), (FC["w"], FC["d"] - 0.01, FC["h"]), "metal")
-p.box((0, -FC["d"] + 0.005, FC["h"] / 2 + 0.02), (FC["w"] - 0.02, 0.01, FC["h"] - 0.06), "black")      # the dark front behind the gaps
-p.box((0, -FC["d"] + 0.01, 0.025), (FC["w"] - 0.04, 0.02, 0.05), "black")                              # the kick plate
-p.box((0, -FC["d"] / 2, FC["h"] + 0.006), (FC["w"] + 0.006, FC["d"] + 0.006, 0.012), "metal")          # the top's lip
-for k in range(4):
-    ajar = 0.24 if k == 2 else 0.0                                                                       # (the third drawer pulled out)
-    z_ = 0.05 + k * 0.315 + 0.155
-    fy = -FC["d"] - 0.008 - ajar
-    p.box((0, fy, z_), (FC["w"] - 0.02, 0.016, 0.295), "metal")                                         # the drawer's front
-    p.box((0, fy - 0.009, z_ + 0.07), (0.15, 0.004, 0.012), "metal")                                    # its cup handle: the lip
-    p.box((0, fy - 0.007, z_ + 0.055), (0.15, 0.002, 0.03), "black")                                    # and its dark cup
-    for dx in (-0.075, 0.075):
-        p.box((dx, fy - 0.012, z_ + 0.065), (0.008, 0.016, 0.02), "metal")
-    p.box((0, fy - 0.009, z_ + 0.115), (0.088, 0.002, 0.036), "paper_a", fit_front="paper_a")          # its label
-    for dz in (-0.021, 0.021):                                                                          # in its frame
-        p.box((0, fy - 0.011, z_ + 0.115 + dz), (0.096, 0.004, 0.006), "metal")
-    for dx in (-0.047, 0.047):
-        p.box((dx, fy - 0.011, z_ + 0.115), (0.006, 0.004, 0.048), "metal")
-    if ajar:
-        y_in = -FC["d"] + 0.02                                                                          # the drawer's box, out of the cabinet
-        for sx in (-1, 1):
-            p.box((sx * (FC["w"] / 2 - 0.03), (fy + y_in) / 2, z_ - 0.02), (0.012, y_in - fy, 0.24), "metal")
-            p.box((sx * 0.19, (fy + y_in) / 2, z_ + 0.1), (0.008, y_in - fy, 0.008), "metal")         # its rails
-        p.box((0, (fy + y_in) / 2, z_ - 0.135), (FC["w"] - 0.06, y_in - fy, 0.01), "metal")
-        cells = ("green", "beige", "green", "form_white", "green", "paper_a", "green", "beige", "green")
-        for i, c in enumerate(cells):                                                                   # its hanging folders
-            y_ = fy + 0.03 + i * (y_in - fy - 0.04) / (len(cells) - 1)
-            hgt = 0.2 + 0.015 * ((i * 7) % 3)
-            p.box((0, y_, z_ - 0.12 + hgt / 2), (0.37, 0.005, hgt), c, rx=math.radians(((i * 5) % 7) - 3))
-            p.box((-0.13 + 0.065 * (i % 5), y_, z_ - 0.12 + hgt + 0.012), (0.05, 0.004, 0.022), "form_white")  # its tab
-PROPS.append(p.done("filing_cabinet", round_=(0.006, 3)))
+
+
+def filing_cabinet(name, tag):
+    """A filing cabinet `name` (origin: the floor at its back), its drawers labelled from the label cells `drawer_<tag>k`."""
+    p = Part()
+    # (The "AAA" polish: cup handles and framed label slots, the drawers' gaps dark, a kick plate; the third drawer pulled
+    # out far enough to show its hanging folders and their tabs.)
+    p.box((0, -(FC["d"] - 0.01) / 2, FC["h"] / 2), (FC["w"], FC["d"] - 0.01, FC["h"]), "metal")
+    p.box((0, -FC["d"] + 0.005, FC["h"] / 2 + 0.02), (FC["w"] - 0.02, 0.01, FC["h"] - 0.06), "black")      # the dark front behind the gaps
+    p.box((0, -FC["d"] + 0.01, 0.025), (FC["w"] - 0.04, 0.02, 0.05), "black")                              # the kick plate
+    p.box((0, -FC["d"] / 2, FC["h"] + 0.006), (FC["w"] + 0.006, FC["d"] + 0.006, 0.012), "metal")          # the top's lip
+    for k in range(4):
+        ajar = 0.24 if k == 2 else 0.0                                                                       # (the third drawer pulled out)
+        z_ = 0.05 + k * 0.315 + 0.155
+        fy = -FC["d"] - 0.008 - ajar
+        p.box((0, fy, z_), (FC["w"] - 0.02, 0.016, 0.295), "metal")                                         # the drawer's front
+        p.box((0, fy - 0.009, z_ + 0.07), (0.15, 0.004, 0.012), "metal")                                    # its cup handle: the lip
+        p.box((0, fy - 0.007, z_ + 0.055), (0.15, 0.002, 0.03), "black")                                    # and its dark cup
+        for dx in (-0.075, 0.075):
+            p.box((dx, fy - 0.012, z_ + 0.065), (0.008, 0.016, 0.02), "metal")
+        p.box((0, fy - 0.009, z_ + 0.115), (0.088, 0.002, 0.036), "paper_a", fit_front=f"drawer_{tag}{3 - k}")  # its label (top drawer first)
+        for dz in (-0.021, 0.021):                                                                          # in its frame
+            p.box((0, fy - 0.011, z_ + 0.115 + dz), (0.096, 0.004, 0.006), "metal")
+        for dx in (-0.047, 0.047):
+            p.box((dx, fy - 0.011, z_ + 0.115), (0.006, 0.004, 0.048), "metal")
+        if ajar:
+            y_in = -FC["d"] + 0.02                                                                          # the drawer's box, out of the cabinet
+            for sx in (-1, 1):
+                p.box((sx * (FC["w"] / 2 - 0.03), (fy + y_in) / 2, z_ - 0.02), (0.012, y_in - fy, 0.24), "metal")
+                p.box((sx * 0.19, (fy + y_in) / 2, z_ + 0.1), (0.008, y_in - fy, 0.008), "metal")         # its rails
+            p.box((0, (fy + y_in) / 2, z_ - 0.135), (FC["w"] - 0.06, y_in - fy, 0.01), "metal")
+            cells = ("green", "beige", "green", "form_white", "green", "paper_a", "green", "beige", "green")
+            for i, c in enumerate(cells):                                                                   # its hanging folders
+                y_ = fy + 0.03 + i * (y_in - fy - 0.04) / (len(cells) - 1)
+                hgt = 0.2 + 0.015 * ((i * 7) % 3)
+                p.box((0, y_, z_ - 0.12 + hgt / 2), (0.37, 0.005, hgt), c, rx=math.radians(((i * 5) % 7) - 3))
+                p.box((-0.13 + 0.065 * (i % 5), y_, z_ - 0.12 + hgt + 0.012), (0.05, 0.004, 0.022), "form_white", fit_front=f"tab{i}")  # its tab
+    PROPS.append(p.done(name, round_=(0.006, 3)))
+
+
+filing_cabinet("filing_cabinet", "a"); filing_cabinet("filing_cabinet_b", "b")
 
 p = Part()                                                                                              # binders and a stack of papers (origin: on the desk)
 # (The "AAA" polish: lever-arch binders, uneven, each spine with its label and finger hole; one lying on the papers.)
-for x_, h_, cell in ((-0.13, 0.315, "black"), (-0.066, 0.3, "green"), (-0.004, 0.315, "red"), (0.06, 0.29, "black")):
+for k, (x_, h_, cell) in enumerate(((-0.13, 0.315, "black"), (-0.066, 0.3, "green"), (-0.004, 0.315, "red"), (0.06, 0.29, "black"))):
     p.box((x_, 0.08, h_ / 2), (0.058, 0.28, h_), cell)
-    p.box((x_, -0.061, h_ * 0.66), (0.042, 0.002, 0.1), "paper_a", fit_front="paper_a")              # its spine's label
+    p.box((x_, -0.061, h_ * 0.66), (0.042, 0.002, 0.1), "paper_a", fit_front=f"spine{k}")            # its spine's label
     p.cyl((x_, -0.06, h_ * 0.25), (x_, -0.064, h_ * 0.25), 0.014, "black", n=12)                      # its finger hole
     p.cyl((x_, -0.063, h_ * 0.25), (x_, -0.0645, h_ * 0.25), 0.017, "metal", n=12)                    # its ring
 # (The papers and the binder lying on them beside the upright ones, 2 cm clear of the last (its right side x 0.089):
@@ -904,7 +913,7 @@ FLAT = {"x": 0.11 + 0.14, "y": -0.02}
 p.box((FLAT["x"], FLAT["y"], 0.03), (0.21, 0.3, 0.06), "paper_b", fit_front="paper_b")
 p.box((FLAT["x"], FLAT["y"], 0.0905), (0.28, 0.31, 0.058), "green")                                    # a binder lying flat (green: not the phone's cream)
 p.plane([(FLAT["x"] - 0.1405, FLAT["y"] + 0.06, 0.074), (FLAT["x"] - 0.1405, FLAT["y"] - 0.06, 0.074),
-         (FLAT["x"] - 0.1405, FLAT["y"] - 0.06, 0.106), (FLAT["x"] - 0.1405, FLAT["y"] + 0.06, 0.106)], "paper_a", toward=(-1, 0, 0))  # its label
+         (FLAT["x"] - 0.1405, FLAT["y"] - 0.06, 0.106), (FLAT["x"] - 0.1405, FLAT["y"] + 0.06, 0.106)], "spine_flat", toward=(-1, 0, 0))  # its label
 PROPS.append(p.done("binders"))
 
 # The side desk's phone (the owner, 2026-12-19: "swap the red telephone with another one of the good ones we made"):
@@ -1052,7 +1061,7 @@ PROPS.append(p.done("pencil_cup", bevel=False))
 CARDS = {"mug": (0.008, 0, 0.15, 0.13), "mug_steaming": (0.008, 0, 0.15, 0.13), "ashtray": (0, 0, 0.19, 0.19),
          "pencil_cup": (0, 0, 0.1, 0.1), "desk_phone": (0, 0, 0.3, 0.36), "desk_phone_side": (0, 0, 0.3, 0.36),
          "binders": (0.115, 0.02, 0.62, 0.45), "recon_tv": (0, 0, 0.8, 0.62), "bin": (0, 0, 0.42, 0.42),
-         "chair_green": (0, 0, 0.8, 0.8), "chair_orange": (0, 0, 0.62, 0.62), "filing_cabinet": (0, -0.31, 0.62, 0.78),
+         "chair_green": (0, 0, 0.8, 0.8), "chair_orange": (0, 0, 0.62, 0.62), "filing_cabinet": (0, -0.31, 0.62, 0.78), "filing_cabinet_b": (0, -0.31, 0.62, 0.78),
          "desk": (0, 0, 1.08, 0.78), "cabinet": (0, -0.25, 1.05, 0.65), "desk_lamp": (0, 0, 0.2, 0.2),
          "panel_clutter": (0.76, 0.1, 0.42, 0.34)}
 for o in PROPS:

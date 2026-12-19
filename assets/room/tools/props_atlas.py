@@ -16,7 +16,7 @@ Cells, (x, y, w, h) px from the image's top left (CELLS below; gen_ops_props.py 
   ledge rails, its grain painted here), form_pink and form_white (256: the clipboards' typed state sheets, pink and
   white as at York), diffuser (256: a fluorescent trough's opal cover, near white).
 """
-import os, sys, random, math
+import os, json, sys, random, math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -375,6 +375,52 @@ for n, (x, y, w, h) in CELLS.items():                        # a fine roughness 
     if n.endswith("_e") or n in ("plot", "tote", "felt"):
         continue
     orm[y:y + h, x:x + w, 1] = np.clip(orm[y:y + h, x:x + w, 1] + (fine(h, w, 0.7) - 0.5) * 0.1, 0, 1)
+# The labels (the owner, 2026-12-19: "the filing cabinets and folders have labels with nothing written on"): each its
+# own small cell of real period text, typed or lettered, in a sheet along the atlas's foot; their places written to
+# prop_labels.json for gen_ops_props.py (one list, read by both). `|` breaks a line.
+LABELS = [
+    # the filing cabinets' drawers (two cabinets, four drawers each)
+    ("drawer_a0", "OPORD 1985|A - F", 128, 56), ("drawer_a1", "SIGINT|INTERCEPTS", 128, 56),
+    ("drawer_a2", "LOGISTICS|POL", 128, 56), ("drawer_a3", "MAPS|1:50 000", 128, 56),
+    ("drawer_b0", "PERSONNEL|RESTRICTED", 128, 56), ("drawer_b1", "SITREPS|1984", 128, 56),
+    ("drawer_b2", "NBC|WARNING", 128, 56), ("drawer_b3", "CRYPTO|KEYLISTS", 128, 56),
+    # the hanging folders' tabs
+    ("tab0", "OPS 1", 64, 28), ("tab1", "INT", 64, 28), ("tab2", "LOG", 64, 28), ("tab3", "COMMS", 64, 28), ("tab4", "MET", 64, 28),
+    ("tab5", "OPS 2", 64, 28), ("tab6", "NBC", 64, 28), ("tab7", "ENG", 64, 28), ("tab8", "ADMIN", 64, 28),
+    # the binders' spines (German and NATO), and the one lying flat
+    ("spine0", "VS-NfD|OPLAN|33001", 64, 152), ("spine1", "LAGE|OST|1985", 64, 152), ("spine2", "FERN-|MELDE|VERB.", 64, 152),
+    ("spine3", "NATO|STANAG|2019", 64, 152), ("spine_flat", "ALARMPLAN  GEISA", 160, 40),
+]
+lab_at, lx, ly, row_h = {}, 0, 1664, 0
+for name, text, w, h in LABELS:
+    if lx + w > 1536:
+        lx, ly, row_h = 0, ly + row_h, 0
+    lab_at[name] = (lx, ly, w, h); lx += w; row_h = max(row_h, h)
+CELLS.update(lab_at)
+json.dump({"about": "the props' label cells (props_atlas.py LABELS: x, y, w, h in the 2048 atlas), read by gen_ops_props.py",
+           "cells": lab_at}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "prop_labels.json"), "w"), indent=1)
+
+
+def label(text, typed=True):
+    """A label card: off-white, a thin border, `text` (lines at `|`) in bold typewriter capitals, as large as fits."""
+    def draw(im, dr):
+        W, H = im.size; lines = text.split("|")
+        dr.rectangle((0, 0, W, H), fill=(236, 230, 212)); dr.rectangle((3, 3, W - 4, H - 4), outline=(120, 112, 96), width=2)
+        size = 80
+        while size > 8:
+            f = FONT("courbd.ttf" if typed else "arialbd.ttf", size)
+            ws = [dr.textbbox((0, 0), ln, font=f) for ln in lines]
+            if max(b[2] - b[0] for b in ws) < W - 16 and sum(b[3] - b[1] for b in ws) + 6 * (len(lines) - 1) < H - 12:
+                break
+            size -= 2
+        total = sum(b[3] - b[1] for b in ws) + 6 * (len(lines) - 1); y = (H - total) / 2
+        for ln, b in zip(lines, ws):
+            dr.text(((W - (b[2] - b[0])) / 2 - b[0], y - b[1]), ln, fill=(28, 26, 24), font=f); y += b[3] - b[1] + 6
+    return draw
+
+
+for name, text, w, h in LABELS:
+    canvas(name, label(text), 0.85)
 save = lambda a, name: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(ROOT, name))
 save(albedo, "ops-props_albedo.png"); save(orm, "ops-props_orm.png"); save(normal, "ops-props_normal.png")
 print("props atlas written", ROOT)

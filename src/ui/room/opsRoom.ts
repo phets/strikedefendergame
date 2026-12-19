@@ -219,7 +219,7 @@ function dressingSpots(t: MapPlace, lay: OpsLayout, panel: THREE.Vector3, onDesk
     { prop: 'cable_tray', at: v(eastX, f + D.trays.y, northZ), yaw: WALL_YAW.east, stretch: (southZ - northZ) / bay },
     { prop: 'duct', at: v(westX, f + D.duct.y, t.z + D.duct.z), yaw: 0, stretch: (eastX - westX) / bay },
     { prop: 'recon_tv', at: v(t.x + tv.x, f, t.z + tv.z), yaw: rad(tv.yaw), live: 'ops room recon tv' },
-    ...D.filing.map(x => ({ prop: 'filing_cabinet', at: v(t.x + x, f, northZ + DRESS_OFF.cabinet), yaw: 0 })),
+    ...D.filing.map((x, k) => ({ prop: k % 2 ? 'filing_cabinet_b' : 'filing_cabinet', at: v(t.x + x, f, northZ + DRESS_OFF.cabinet), yaw: 0 })),
     { prop: 'binders', at: onDesk(D.binders, f + DRESS_OFF.deskTop), yaw: deskYaw + rad(D.binders.yaw) },
     { prop: 'desk_phone_side', at: onDesk(D.sidePhone, f + DRESS_OFF.deskTop), yaw: deskYaw + rad(D.sidePhone.yaw), live: 'ops room side desk phone' },
     // (The desk lamp: placed whole, its bulb `lamp_bulb` a node of its own for the rendering's light and bloom.)
