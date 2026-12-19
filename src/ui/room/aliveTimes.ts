@@ -9,6 +9,7 @@
  * - **A phone's line lamp** blinks as a call comes in, a few blinks, then stops; sometimes it goes steady a while
  *   (picked up on another extension), then out.
  * - **The see-through map's mission lamps** pulse slowly, each a little out of step with the next.
+ * - **The recon TV** holds each of its pictures a few seconds, then rolls up into the next through a burst of static.
  *
  * Every schedule is seeded by its slot's index (the same room every page), with no allocation a call.
  *
@@ -80,4 +81,22 @@ export const LAMP_PULSE = { periodS: 3.6, dim: 0.4, lagS: 0.45 } as const;
 export function lampPulseAt(tS: number, k: number): number {
   const phase = ((tS + k * LAMP_PULSE.lagS) / LAMP_PULSE.periodS) % 1;
   return 1 - LAMP_PULSE.dim * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
+}
+
+/** The recon TV's cycle: how many pictures, how long each is held (s), and the roll to the next (s). */
+export const TV = { pictures: 6, holdS: 5.5, rollS: 0.7 } as const;
+
+/** The recon TV's state: the picture shown, the next, how far the roll has carried the picture up (0 to 1: the next
+ * one wholly on), and the static over it (0 to 1). */
+export interface TvState { shown: number; next: number; roll: number; noise: number }
+
+/** The recon TV at time `tS`, written into `out`: each picture held, then a brief roll up into the next, static
+ * swelling and dying over it. */
+export function tvAt(tS: number, out: TvState): TvState {
+  const per = TV.holdS + TV.rollS, k = Math.floor(Math.max(0, tS) / per), u = Math.max(0, tS) - k * per;
+  out.shown = k % TV.pictures; out.next = (k + 1) % TV.pictures;
+  const p = u <= TV.holdS ? 0 : (u - TV.holdS) / TV.rollS;
+  out.roll = p * p * (3 - 2 * p);
+  out.noise = Math.sin(p * Math.PI);
+  return out;
 }

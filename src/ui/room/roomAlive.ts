@@ -2,7 +2,7 @@
  * The ops room alive (in the strike video game; the ops-room main screen, `?room=ops`; the owner, 2026-12-19: "denser,
  * alive, and AAA"; no people in it, only their traces; life from moving light and air and from working machines): the
  * room's air (roomAir.ts: the dust in the screen's beam, the mug's steam) and its machines
- * (roomMachines.ts: the clock, the phones' lamps, a faltering tube, the map's pulsing lamps), set up
+ * (roomMachines.ts: the clock, the phones' lamps, roomTv.ts: the recon TV, a faltering tube, the map's pulsing lamps), set up
  * over a built room and moved each frame. No sound. Pure picture: nothing here decides anything in the game.
  *
  * @module
@@ -11,6 +11,7 @@ import * as THREE from 'three/webgpu';
 import { createBeamDust, createWisp, SCREEN_DUST, STEAM, TABLE_DUST, type Beam, type ClearFace } from './roomAir';
 import { createBoardLamps, createClock, createPhoneLamps, createTubeFlicker, type Moving } from './roomMachines';
 import { projectorOf, type ScreenPlace } from './roomScreens';
+import { createReconTv } from './roomTv';
 
 /** The room alive: `tick` each frame with the screen's time and its projectors' light (the screen's, the table's: 0 to
  * 1); `dispose` on leaving. */
@@ -72,7 +73,7 @@ export function createRoomAlive(p: AliveParts): RoomAlive {
     meshes.push(w.mesh); wisps.push(w);
   }
   p.room.updateMatrixWorld(true);
-  const machines = [createClock(p.room), createPhoneLamps(p.room), createTubeFlicker(p.room, p.lights), createBoardLamps(p.room)].filter((m): m is Moving => m !== null);
+  const machines = [createClock(p.room), createPhoneLamps(p.room), createTubeFlicker(p.room, p.lights), createBoardLamps(p.room), createReconTv(p.room)].filter((m): m is Moving => m !== null);
   for (const m of meshes) p.scene.add(m);
   // (What of it the room has: the props come from 3D Models, one by one.)
   console.info(`ops room alive: ${[...meshes.map(m => m.name.replace('ops room ', '')), `${machines.length} machines`].filter(Boolean).join(', ')}`);

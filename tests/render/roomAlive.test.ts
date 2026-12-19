@@ -7,7 +7,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { CALLS, clockAngles, FLICKER, flickerAt, LAMP_PULSE, lampPulseAt, phoneLampAt, type ClockHands } from '../../src/ui/room/aliveTimes';
+import { CALLS, clockAngles, FLICKER, flickerAt, LAMP_PULSE, lampPulseAt, phoneLampAt, TV, tvAt, type ClockHands, type TvState } from '../../src/ui/room/aliveTimes';
 
 const TURN = Math.PI * 2;
 const hands = (): ClockHands => ({ hour: 0, minute: 0, second: 0 });
@@ -91,5 +91,19 @@ describe('the map\'s mission lamps', () => {
       expect(k).toBeGreaterThanOrEqual(1 - LAMP_PULSE.dim - 1e-9); expect(k).toBeLessThanOrEqual(1 + 1e-9);
     }
     expect(lampPulseAt(1, 0)).not.toBeCloseTo(lampPulseAt(1, 1), 3);
+  });
+});
+
+describe('the recon TV', () => {
+  it('holds each picture, then rolls into the next, static only in the roll', () => {
+    const s: TvState = { shown: 0, next: 0, roll: 0, noise: 0 };
+    tvAt(1, s);
+    expect([s.shown, s.next, s.roll, s.noise]).toEqual([0, 1, 0, 0]);
+    tvAt(TV.holdS + TV.rollS / 2, s);
+    expect(s.roll).toBeCloseTo(0.5); expect(s.noise).toBeCloseTo(1);
+    tvAt(TV.holdS + TV.rollS + 0.01, s);
+    expect([s.shown, s.next, s.roll]).toEqual([1, 2, 0]);
+    tvAt(TV.pictures * (TV.holdS + TV.rollS) + 0.5, s);
+    expect(s.shown).toBe(0);
   });
 });

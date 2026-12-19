@@ -18,9 +18,9 @@ const out = process.argv[2], origin = process.argv[3] ?? 'http://localhost:5199/
 if (!out) throw new Error('roomAliveShots: node --experimental-strip-types tools/roomAliveShots.mjs <out folder> [origin]');
 mkdirSync(out, { recursive: true });
 const VIEW = { width: 1920, height: 1080 };
-/** The close crops: the beam over the screen, the map's lamps, the clock, the teleprinter, the table's phone panel. */
+/** The close crops: the beam over the screen, the map's lamps, the clock, the recon TV, the table's phone panel. */
 const CROP = { beam: { x: 0, y: 0, width: 960, height: 640 }, lamps: { x: 1040, y: 260, width: 300, height: 300 }, clock: { x: 300, y: 0, width: 200, height: 110 },
-  printer: { x: 560, y: 440, width: 200, height: 200 }, panel: { x: 1100, y: 700, width: 400, height: 380 } };
+  tv: { x: 560, y: 440, width: 200, height: 200 }, panel: { x: 1100, y: 700, width: 400, height: 380 } };
 const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG]);
 const errors = [], report = { errors };
 
@@ -58,7 +58,8 @@ try {
   await page.keyboard.press('Backquote');
   // (The room running on its own a while: the clip's matter.)
   await page.waitForTimeout(8000);
-  for (const t of [100, 101.2, 102.4]) await heldShots(page, t, `t${t}`);
+  // (105.05: the TV's roll into its next picture, aliveTimes.ts TV.)
+  for (const t of [100, 101.2, 102.4, 105.05]) await heldShots(page, t, `t${t}`);
   const dip = flickerTime();
   report.flickerS = dip;
   if (dip !== null) { await heldShots(page, dip, 'flicker'); await heldShots(page, dip + 2, 'flicker-after'); }
