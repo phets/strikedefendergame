@@ -39,11 +39,12 @@ type Vec = THREE.Node<'vec3'>;
  * the ceiling (`fall`: e-folds over the room's height), the share of it lying in tendrils (`layers`), their size (`tendril`:
  * higher finer) and their mean (`tendrilMean`, to keep the whole the same), the haze's own light (linear, warm grey),
  * the beams' light in it, the troughs', how far over its picture a beam's shaft fades out (m), and how much of it stays
- * over a face kept clear (the veil; the light, over the screen and the board). */
+ * over a face kept clear (the veil; the light, over the screen and the board). Its own light low and the beams' high
+ * (the AAA audit's gap 11, 2026-12-19): it shows in the light, not as a grey lift over the dark (the density kept). */
 export const HAZE = {
   density: 0.044, floor: 0.12, fall: 2.6, layers: 0.4, tendril: 0.6, tendrilMean: 0.65,
-  rgb: [0.62, 0.575, 0.51] as const, ambient: 0.05,
-  beam: 2.4, trough: 0.08, surfaceM: 0.15,
+  rgb: [0.62, 0.575, 0.51] as const, ambient: 0.02,
+  beam: 3.4, trough: 0.1, surfaceM: 0.15,
   clearVeil: 0.35, clearLight: 0.04,
 } as const;
 
@@ -54,7 +55,7 @@ export const HAZE = {
  * light, and its beams' and troughs' light. */
 export const SMOKE = {
   eyeM: 1.65, thickM: 0.12, density: 0.36, tendril: 0.9, waverM: 0.07, minSlope: 0.12,
-  rgb: [0.56, 0.575, 0.6] as const, ambient: 0.075, beam: 0.2, trough: 0.6,
+  rgb: [0.56, 0.575, 0.6] as const, ambient: 0.04, beam: 0.28, trough: 0.6,
 } as const;
 
 /** How far a ray rising `dy` a metre (its direction's unit vertical) runs through the smoke's band, weighted by its
