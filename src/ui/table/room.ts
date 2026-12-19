@@ -36,6 +36,7 @@ import { loadBounce } from '../room/roomLightmap';
 import { isLiveRoom, onOpsLayout, opsLayout, type OpsLayout } from '../room/opsLayout';
 import { createLiveLights } from '../room/roomLiveLights';
 import { createRoomAlive, type RoomAlive } from '../room/roomAlive';
+import { reflectRebuilt } from '../room/roomEnvironment';
 import type { BoardWorld } from '../board/whiteboard';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
@@ -225,6 +226,8 @@ function liveRebuild(lp: LiveParts): void {
       // (The screen's board holds its place's object: the new place copied into it.)
       for (const k of ['left', 'middle'] as const) { const old = lp.ops.screens[k], now = next.screens[k]; if (old && now) Object.assign(old, now); }
       Object.assign(lp.ops, { lights: next.lights, alive: next.alive });
+      // (Its new materials given the room's reflections, the room captured again: roomEnvironment.ts.)
+      reflectRebuilt(built);
       was.dispose();
       console.info(`ops room live: layout rebuilt in ${Math.round(performance.now() - t0)} ms`);
     }).catch(e => { console.warn(`ops room live: the rebuild failed: ${String(e)}`); });
