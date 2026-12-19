@@ -647,7 +647,7 @@ PROPS.append(o)
 # ---------------------------------------------------------------- the dressing: the room staffed and in use
 # (The owner's "denser, alive, AAA" round, 2026-12-19; the lead's notes planning-room/york/dressing-plan.md.) The props
 # the builder animates are node trees: their moving parts are child nodes named as the code expects (the clock's
-# hands, each pivoting at the clock's centre; the monitor's glass `tv_screen`; the ashtray's `smoke_origin` and the steaming
+# hands, each pivoting at the clock's centre; the monitor's glass `tv_screen`; the steaming
 # mug's `steam_origin`, empties), placed whole by roomProps.ts (a "live" spot), not merged.
 
 
@@ -889,14 +889,18 @@ p = Part(); mug(p)
 mug_o = p.done("mug_steaming", bevel=False)
 PROPS.append(mug_o)
 empty(mug_o, "steam_origin", (0, 0, 0.1))
-p = Part()                                                                                              # the ashtray with its cigarette
+p = Part()                                                                                              # the ashtray: no cigarette (the owner, 2026-12-19)
 p.cyl((0, 0, 0), (0, 0, 0.022), 0.06, "metal", n=18)
 p.cyl((0, 0, 0.0222), (0, 0, 0.0224), 0.047, "black", n=18)
-p.cyl((0.02, 0, 0.026), (0.09, 0.01, 0.03), 0.0042, "ceramic", n=8)                                     # the cigarette on its rest
-p.cyl((0.09, 0.01, 0.03), (0.096, 0.0105, 0.0303), 0.0043, "red", n=8)                                  # its lit tip
+for (x_, y_, a_, ln) in ((-0.012, 0.01, 0.4, 0.026), (0.014, -0.006, 2.3, 0.022), (0.004, 0.02, -1.1, 0.019)):  # three butts, stubbed out
+    dx, dy = math.cos(a_), math.sin(a_)
+    f_ = 0.014                                                                                          # (its filter's length)
+    p.cyl((x_, y_, 0.0266), (x_ + dx * f_, y_ + dy * f_, 0.0266), 0.0041, "beige", n=8)
+    p.cyl((x_ + dx * f_, y_ + dy * f_, 0.0266), (x_ + dx * ln, y_ + dy * ln, 0.0262), 0.0039, "ceramic", n=8, r2=0.0034)
+for (x_, y_, r_) in ((-0.004, -0.012, 0.011), (0.02, 0.012, 0.008), (-0.02, -0.004, 0.007)):           # its ash
+    p.cyl((x_, y_, 0.0224), (x_, y_, 0.0236), r_, "metal", n=9)
 ash_o = p.done("ashtray", bevel=False)
 PROPS.append(ash_o)
-empty(ash_o, "smoke_origin", (0.097, 0.0106, 0.0305))
 p = Part()                                                                                              # the pencil cup
 p.cyl((0, 0, 0), (0, 0, 0.1), 0.035, "black", n=14)
 for k, (dx, dy, tilt) in enumerate(((0.01, 0.0, 0.1), (-0.012, 0.008, -0.12), (0.0, -0.012, 0.05), (0.014, 0.012, -0.05))):
