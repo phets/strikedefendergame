@@ -664,7 +664,7 @@ V = [bm.verts.new(q) for q in ((-xb, -yb, zb), (xb, -yb, zb), (xb, yb, zb), (-xb
 F = [bm.faces.new([V[i] for i in q]) for q in ((0, 3, 2, 1), (0, 1, 5, 4), (2, 3, 7, 6), (1, 2, 6, 5), (3, 0, 4, 7), (4, 5, 6, 7))]
 p.tag(F, "diffuser")
 PROPS.append(p.done("fluorescent_trough_diffuser", slots=("lamp",), bevel=False))
-YB = {"w": 4.1, "h": 2.56, "bar": 0.08, "t": 0.1, "stile": 0.16, "foot": 0.45}   # stile: the right-hand one, wide enough for its phone (opsRoom.ts)
+YB = {"w": 4.1, "h": 2.06, "bar": 0.08, "t": 0.1, "stile": 0.16, "foot": 0.95}  # (the glass shortened from the foot: the owner, 2026-12-19, "shrink the glass vertically raising the bottom"; its top kept)   # stile: the right-hand one, wide enough for its phone (opsRoom.ts)
 p = Part()                                                                                              # the York board's frame
 # (One clear pane, no middle mullion and no transom: the owner, 2026-12-18. The right-hand stile wider: the phone hangs
 # on it, as at York.)

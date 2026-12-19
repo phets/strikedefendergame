@@ -20,11 +20,13 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 NE = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2])
-W, H = 4096, 2560                                         # the texture, px (the board's 4.1 x 2.56 m)
+W, H = 4096, 2016                                         # the texture, px (the pane's 3.86 x 1.90 m between the frame's bars)
 K = 2                                                     # drawn at K times the size, then halved (smooth lines)
 LAT0, LON0 = 52.25, 11.0                                  # the map's middle: the inner-German border, Lübeck to Geisa
-LAT_SPAN = 5.4                                            # degrees of latitude top to bottom (zoomed in 1.6x: the owner, 2026-12-19,
-                                                          # "make the glass map more zoomed in": the two Germanys)
+LAT_SPAN = 4.275                                          # degrees of latitude top to bottom (zoomed in 1.6x: the owner, 2026-12-19,
+                                                          # "make the glass map more zoomed in": the two Germanys; the pane
+                                                          # shortened from 2.40 to 1.90 m, 2026-12-19: the same scale, the
+                                                          # far north and south cropped, Lübeck to Geisa still inside)
 COS0 = math.cos(math.radians(LAT0))
 LON_SPAN = LAT_SPAN * (W / H) / COS0
 FONT = lambda name, px: ImageFont.truetype(os.path.join("C:/Windows/Fonts", name), px)

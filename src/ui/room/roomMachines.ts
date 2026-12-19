@@ -127,7 +127,7 @@ export function createTubeFlicker(room: THREE.Object3D, lights: readonly THREE.L
 }
 
 /** The see-through map's texture's size, texels (assets/room/york-map.png): the lamps' radii are in its texels. */
-const MAP_PX = [4096, 2560] as const;
+const MAP_PX = [4096, 2016] as const;
 /** A mission lamp's glow on the map: its full radius and where its fading out ends, texels. */
 const LAMP_PX = { core: 14, halo: 46 } as const;
 
