@@ -31,8 +31,10 @@ function liveTree(node: THREE.Object3D, at: THREE.Matrix4, name: string): THREE.
     if (!mesh.isMesh) return;
     mesh.castShadow = mesh.receiveShadow = true;
     // (A lightmapped mesh named by its placement too: the bake finds each by its name, and the same prop placed twice
-    // (the phones) gave two of one name. The moving parts (no lightmap UV) keep theirs: the code looks them up.)
-    if (mesh.geometry.getAttribute('uv1')) mesh.name = `${name}: ${mesh.name}`;
+    // (the phones) gave two of one name. The placement after its own name: a name starting with the table's carried
+    // prefix is moved with the table's top (roomModules.ts bedUnder), and the tree's root already is. The moving parts
+    // (no lightmap UV) keep theirs: the code looks them up.)
+    if (mesh.geometry.getAttribute('uv1')) mesh.name = `${mesh.name} (${name})`;
   });
   return c;
 }
