@@ -101,6 +101,8 @@ class Part:
     def __init__(self):
         self.bm = bmesh.new()
         self.cell = self.bm.faces.layers.int.new("cell"); self.fit = self.bm.faces.layers.int.new("fit")
+        self.square = self.bm.faces.layers.int.new("square")          # a quad sheet fitted by its own corners, any turn
+        self.corner_st = {}
         self.flat = self.bm.faces.layers.int.new("flat")              # a lone face: its winding is its facing, kept
         self.edge = self.bm.faces.layers.int.new("edge")              # a bevel's face: its cell's worn twin
 
@@ -151,10 +153,16 @@ class Part:
                 faces.append(self.bm.faces.new([ring[i][j], ring[(i + 1) % n][j], ring[(i + 1) % n][(j + 1) % m], ring[i][(j + 1) % m]]))
         return self.tag(faces, cell)
 
-    def plane(self, corners, cell, slot=0, fit=True, toward=None):
+    def plane(self, corners, cell, slot=0, fit=True, toward=None, square=False):
         """A lone face (a picture, a sheet, the screen's fabric), counter-clockwise seen from where it shows; with
-        `toward`, turned to face that direction whatever its corners' order."""
-        f = self.bm.faces.new([self.bm.verts.new(p) for p in corners])
+        `toward`, turned to face that direction whatever its corners' order. With `square` (a quad turned off the axes,
+        a sheet on a turned clipboard), its corners take the cell's corners in order: bottom left, bottom right, top
+        right, top left, so the drawing sits square on it."""
+        vs = [self.bm.verts.new(p) for p in corners]
+        f = self.bm.faces.new(vs)
+        if square:
+            f[self.square] = 1
+            self.corner_st.update({v: st for v, st in zip(vs, ((0, 0), (1, 0), (1, 1), (0, 1)))})
         f.normal_update()
         if toward is not None and f.normal.dot(Vector(toward)) < 0:
             f.normal_flip()
@@ -188,7 +196,9 @@ class Part:
                 flip = (n[ax] > 0) if ax == 1 else (n[ax] < 0)
                 for l in f.loops:
                     s_ = (l.vert.co[u_ax] - fl[u_ax]) / max(1e-6, fh[u_ax] - fl[u_ax]); t_ = (l.vert.co[v_ax] - fl[v_ax]) / max(1e-6, fh[v_ax] - fl[v_ax])
-                    if flip:
+                    if f[self.square]:
+                        s_, t_ = self.corner_st[l.vert]
+                    elif flip:
                         s_ = 1 - s_
                     if f.material_index:
                         l[uv].uv = (s_, t_)                # (the screen's and the whiteboard's faces: 0..1 for the code)
@@ -1118,7 +1128,7 @@ cb_at = Vector((0.76, 0.1, 0.0))                                                
 cbv = lambda x, y, z: tuple(cb @ Vector((x, y, z)) + cb_at)
 p.box(cbv(0, 0, 0.003), (0.23, 0.32, 0.006), "wood", rz=math.radians(80))                              # the clipboard
 p.box(cbv(0, 0.135, 0.012), (0.1, 0.03, 0.012), "metal", rz=math.radians(80))                         # its clip
-p.plane([cbv(-0.105, -0.15, 0.0065), cbv(0.105, -0.15, 0.0065), cbv(0.105, 0.12, 0.0065), cbv(-0.105, 0.12, 0.0065)], "form_white", toward=(0, 0, 1))
+p.plane([cbv(-0.105, -0.15, 0.0065), cbv(0.105, -0.15, 0.0065), cbv(0.105, 0.12, 0.0065), cbv(-0.105, 0.12, 0.0065)], "form_white", toward=(0, 0, 1), square=True)
 for k, (cell, ang) in enumerate((("black", 12), ("red", 4), ("steel", 18))):                           # three pens, side by side
     a = math.radians(ang); c = Vector((0.36 + 0.012 * k, 0.13 + 0.03 * k, 0.0045))                     # (behind the phone)
     d = Vector((math.cos(a), math.sin(a), 0)) * 0.07
@@ -1218,7 +1228,7 @@ def finish(path):
     g["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}]
     g["textures"] = [{"source": i, "sampler": 0} for i in range(4)]
     g["materials"] = [
-        {"name": "props", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 1.0, "metallicRoughnessTexture": {"index": 2}},
+        {"name": "props", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 1.0, "roughnessFactor": 1.0, "metallicRoughnessTexture": {"index": 2}},
          "normalTexture": {"index": 1}, "occlusionTexture": {"index": 2}},
         {"name": "screen", "pbrMetallicRoughness": {"baseColorFactor": [0.80, 0.79, 0.75, 1], "metallicFactor": 0.0, "roughnessFactor": 0.95}},
         {"name": "whiteboard", "pbrMetallicRoughness": {"baseColorFactor": [0.86, 0.86, 0.84, 1], "metallicFactor": 0.0, "roughnessFactor": 0.15}},

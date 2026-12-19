@@ -315,7 +315,7 @@ canvas("coffee", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(46, 26, 14)
 rs = np.random.default_rng(1985)
 x, y, w, h = CELLS["brushed"]
 streak = np.repeat(rs.normal(0, 1, (h, 1)).astype(np.float32), w, 1) * 0.035 + rs.normal(0, 1, (h, w)).astype(np.float32) * 0.01
-put("brushed", np.clip(0.62 + streak, 0, 1)[..., None] * np.array([1.0, 1.01, 1.04], np.float32), np.full((h, w), 0.32, np.float32),
+put("brushed", np.clip(0.75 + streak, 0, 1)[..., None] * np.array([1.0, 1.01, 1.04], np.float32), np.full((h, w), 0.32, np.float32),
     np.ones((h, w), np.float32), np.tile(np.array([0.5, 0.5, 1.0], np.float32), (h, w, 1)))
 x, y, w, h = CELLS["ash"]
 put("ash", np.clip(0.42 + rs.normal(0, 1, (h, w)).astype(np.float32) * 0.08, 0, 1)[..., None] * np.array([1.0, 0.98, 0.95], np.float32),
@@ -400,7 +400,7 @@ def mon_plate(im, dr):
 canvas("recess", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(196, 192, 182)), 0.6)  # a socket's shadowed recess
 canvas("deck_panel", deck_panel, 0.35); canvas("mon_strip", mon_strip, 0.5); canvas("mon_plate", mon_plate, 0.3)
 # The desk lamp's brass and its green glass shade (the AAA pass, gap 3).
-canvas("brass", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(168, 128, 62)), 0.3)
+canvas("brass", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(204, 162, 88)), 0.3)
 canvas("shade_green", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(18, 92, 52)), 0.12)
 # The AAA pass (2026-12-19, the audit's gap 6): directed wear, never blotches (the owner read low-frequency mottling as
 # mould). Each worn twin is its cell at an edge: painted steel chipped to bare metal in small flecks, varnish worn pale
@@ -427,12 +427,18 @@ for n in WEAR:
     if n in PAINT:                                          # chipped paint: flecks of bare steel, the rest worn lighter
         bare = np.array([0.5, 0.5, 0.52], np.float32)
         a_ = a_ * (1 - chip) * 1.12 + bare * chip; r_ = r_ * (1 - chip[..., 0]) + 0.35 * chip[..., 0]
+        orm[ey:ey + eh, ex:ex + ew, 2] = chip[..., 0]       # (the flecks are bare steel: metal)
     elif n == "wood":                                       # varnish worn: paler, matt
         a_ = a_ * 0.75 + np.array([0.62, 0.5, 0.38], np.float32) * 0.25 + chip * 0.05; r_ = np.clip(r_ + 0.25, 0, 1)
     else:                                                   # plastic, board, ceramic: scuffed lighter, rougher
         a_ = a_ * 1.1 + chip * 0.08; r_ = np.clip(r_ + 0.15 + chip[..., 0] * 0.1, 0, 1)
     albedo[ey:ey + eh, ex:ex + ew] = np.clip(a_, 0, 1); orm[ey:ey + eh, ex:ex + ew, 1] = np.clip(r_, 0, 1); orm[ey:ey + eh, ex:ex + ew, 0] = 1
     normal[ey:ey + eh, ex:ex + ew] = np.array([0.5, 0.5, 1.0], np.float32)
+# Metalness (the ORM's blue; the room has reflections since 2026-12-19, the lead: "the chrome handles, label holders,
+# brass lamp and bare-steel chips reflect like plastic"): the bare-metal cells whole and their worn twins, the painted
+# cells' chips (above); everything painted, printed or plastic stays 0.
+for n in ("brushed", "brass", "galv", "brushed_e", "galv_e"):
+    x, y, w, h = CELLS[n]; orm[y:y + h, x:x + w, 2] = 1.0
 for n in ("steel", "metal", "wood", "galv"):                # the kick band: the cell's lowest eighth, scuffed darker
     x, y, w, h = CELLS[n]; b = h // 8
     streak = fine(b, w, 0.8) * np.linspace(1, 0, b, dtype=np.float32)[::-1, None]
