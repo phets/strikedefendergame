@@ -34,12 +34,14 @@ export type OpsWall = 'north' | 'east';
 interface OnWall { wall: OpsWall; along: number; y: number }
 /** A place on the phone panel or the desk: from its middle (x east, z south), m. */
 interface OnTop { dx: number; dz: number }
+/** A place on a cabinet's top (OpsLayout cabinets, by index): along the east wall from its middle, m. */
+interface OnCabinet { cabinet: number; along: number }
 
 /** The room's dressing's places (OpsLayout dressing). */
 interface OpsDressing {
   clock: OnWall; tote: { wall: OpsWall; along: number; foot: number }; sign: OnWall; roster: OnWall; coat: OnWall;
   trays: { y: number }; duct: { z: number; y: number }; teleprinter: FloorSpot; filing: number[];
-  binders: OnDesk; redPhone: OnDesk; chair2: FloorSpot; mugs: OnTop[]; ashtray: OnTop; pencilCup: OnTop;
+  binders: OnDesk; redPhone: OnDesk; chair2: FloorSpot; mugs: OnTop[]; pencilCup: OnTop; steamingMug: OnCabinet; ashtray: OnCabinet;
 }
 
 export interface OpsLayout {

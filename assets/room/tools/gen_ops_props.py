@@ -81,6 +81,7 @@ def material(name, colour=(1, 1, 1), rough=0.8, textured=True):
 
 material("props"); material("screen", (0.80, 0.79, 0.75), 0.95, False); material("whiteboard", (0.86, 0.86, 0.84), 0.15, False)
 material("yorkmap", (0.08, 0.12, 0.22), 0.2, False); material("lamp", (0.95, 0.94, 0.9), 0.6, False)
+material("phone_lamp", (0.45, 0.05, 0.04), 0.4, False)
 
 
 class Part:
@@ -420,6 +421,23 @@ def ph_cord(p, line):
     p.tag(fs, "gloss_black", fit=True)                               # (fit: kept out of the rounding, a glossy black)
 
 
+def ph_lamp(o, from_desk=lambda co: Vector(co), turn=Matrix.Identity(3)):
+    """The phone `o`'s top red line-lamp window as a child node `phone_lamp` of its own (its own small mesh and its own
+    material, `phone_lamp`), for the code to blink (the ALIVE round, 2026-12-19): the lamp column's back row, just
+    over its key's top (`from_desk`: a desk-frame place to the phone's own frame, `turn` its turn)."""
+    K = PH_PANEL
+    px, py = (K["x1"] - K["x0"]) / K["cols"], (K["y1"] - K["y0"]) / K["rows"]
+    cx, cy = K["x0"] + 1.5 * px, K["y0"] + (K["rows"] - 0.5) * py
+    at = (cx, cy, ph_top(cy) + 0.001 + K["up"] * 0.5 + 0.0004)
+    q = Part()
+    q.box((0, 0, 0), (K["lamp"], K["lamp"] * 0.84, 0.0008), "red")
+    lo = q.done("phone_lamp", slots=("phone_lamp",), bevel=False)
+    bmesh_turn = turn.to_4x4()
+    lo.data.transform(bmesh_turn)                                                                     # (its face toward the phone's front)
+    lo.parent = o; lo.location = from_desk(at)
+    return lo
+
+
 def ph_keypad_uv(o, to_desk=lambda co: co):
     """The keypad's faces (tagged with its cell) given the cell by their place on the panel: the panel's and the keys'
     tops show the drawn keys and lamps where they stand (`to_desk`: a vertex's place back in the desk frame)."""
@@ -447,6 +465,7 @@ ph_cord(p, [(hx_, hy_ + 0.004, hz_), (hx_ - 0.006, hy_ - 0.03, 0.03), (hx_ - 0.0
 o_ = p.done("desk_phone", round_=(0.003, 2), sharp=10)                                                  # (its profile's break kept crisp)
 ph_keypad_uv(o_)
 PROPS.append(o_)
+ph_lamp(o_)
 p = Part()                                                                                              # wall phone, on its bracket
 hx_, hy_, hz_ = ph_body(p)
 # (In the desk frame the wall's down is -y and the room is +z: the cord hangs from the handset's lower end in a loop
@@ -461,6 +480,7 @@ p.box((0, -0.008, 0.0), (PH["w"] * 0.6, 0.016, PH["d"] * 0.6), "metal")         
 o_ = p.done("wall_phone", round_=(0.003, 2), sharp=10)
 ph_keypad_uv(o_, lambda co: TURN.inverted() @ (Vector(co) - SHIFT))
 PROPS.append(o_)
+ph_lamp(o_, lambda co: TURN @ Vector(co) + SHIFT, TURN)
 p = Part()
 for k, (cx, cy, rz, cell) in enumerate(((0.0, 0.0, 0.05, "paper_a"), (0.17, 0.05, -0.12, "paper_b"), (0.08, -0.12, 0.22, "paper_a"))):
     c, s = math.cos(rz), math.sin(rz); z = 0.0006 * (k + 1)
@@ -785,12 +805,17 @@ def finish(path):
          "emissiveTexture": {"index": 3}, "emissiveFactor": [1, 1, 1]},
         {"name": "lamp", "pbrMetallicRoughness": {"baseColorFactor": [0.95, 0.94, 0.9, 1], "metallicFactor": 0.0, "roughnessFactor": 0.6},
          "emissiveFactor": [1, 0.97, 0.9]},
+        {"name": "phone_lamp", "pbrMetallicRoughness": {"baseColorFactor": [0.45, 0.05, 0.04, 1], "metallicFactor": 0.0, "roughnessFactor": 0.4},
+         "emissiveFactor": [0, 0, 0]},
     ]
     for me in g["meshes"]:
         for p_ in me["primitives"]:
             n_ = me["name"]
             p_["material"] = (1 if n_.startswith("roller_screen_fabric") else 2 if n_.startswith("whiteboard_face") else 3 if n_.startswith("york_board_map")
-                              else 4 if n_.startswith("fluorescent_trough_diffuser") else 0)
+                              else 4 if n_.startswith("fluorescent_trough_diffuser") else 5 if n_.startswith("phone_lamp") else 0)
+    for n in g["nodes"]:                                                                          # (each phone's lamp named alike: Blender's .001 dropped)
+        if n.get("name", "").startswith("phone_lamp"):
+            n["name"] = "phone_lamp"
     js = json.dumps(g, separators=(",", ":")).encode(); js += b" " * ((4 - len(js) % 4) % 4)
     out = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(bin_)) + struct.pack("<II", len(js), 0x4E4F534A) + js
     out += struct.pack("<II", len(bin_), 0x004E4942) + bin_
