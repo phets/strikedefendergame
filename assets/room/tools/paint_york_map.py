@@ -17,7 +17,7 @@ here) and york-map-lights.json (each light's place on the map, u and v from its 
 """
 import os, sys, json, struct, random, math
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 NE = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2])
 W, H = 4096, 2560                                         # the texture, px (the board's 4.1 x 2.56 m)
@@ -38,8 +38,12 @@ WALL = [(13.335, 52.655), (13.367, 52.62), (13.398, 52.556), (13.388, 52.536), (
         (13.505, 52.385)]
 # The game's places, for the lights: (name, lon, lat). The chapter's missions all lie round Point Alpha / Geisa; the
 # lights there are set apart a little so they read as four.
-LIGHTS = [("point alpha 1", 9.95, 50.74), ("point alpha 2", 10.03, 50.71), ("point alpha 3", 9.97, 50.67),
-          ("point alpha 4", 10.05, 50.65), ("harz", 10.62, 51.78), ("luebeck", 10.78, 53.86)]
+LIGHTS = [("geisa", 10.0, 50.70, 4), ("harz", 10.62, 51.78, 1), ("luebeck", 10.78, 53.86, 1)]
+# The lights' look on the board, m (the owner, 2026-12-19: each place a clearly seen lamp from the gallery, no label): a
+# bright warm dot this wide, its glow's halo this far out, and Geisa's four (a tight square) this far apart; the pane
+# is PANE_M wide (the props' york_board_map: gen_ops_props.py YB, between its stiles).
+LAMP = {"dot": 0.025, "halo": 0.045, "apart": 0.045}
+PANE_M = 4.1 - 0.08 - 0.16
 
 
 def xy(lon, lat):
@@ -162,15 +166,29 @@ for code, lon, lat in (("HAM", 10.0, 53.55), ("BER", 13.4, 52.52), ("FFM", 8.68,
     dr.ellipse((x - 7, y - 7, x + 7, y + 7), fill=COUNTRY)
     dr.text((x + 14, y - 34), code, fill=(170, 190, 214), font=f_place)
 # (No grease-pencil marks: the owner, 2026-12-19, could not tell what they stood for.)
-# The lights: a soft amber glow round a bright core at each of the game's places (the model's beads sit on them).
+# The lights: a bright warm lamp with a glow's halo at each of the game's places (LAMP).
 glow = Image.new("RGB", im.size, (0, 0, 0)); gd = ImageDraw.Draw(glow)
 lights = []
-for name, lon, lat in LIGHTS:
-    x, y = xy(lon, lat)
-    for r_, c in ((46, (60, 34, 8)), (30, (140, 82, 20)), (17, (255, 186, 90)), (9, (255, 244, 220))):
-        gd.ellipse((x - r_, y - r_, x + r_, y + r_), fill=c)
-    lights.append({"name": name, "u": round(x / (W * K), 5), "v": round(y / (H * K), 5)})
+px_m = W * K / PANE_M                                                   # drawn px a metre of the board
+lamps = []
+for name, lon, lat, n in LIGHTS:
+    cx, cy = xy(lon, lat)
+    d = LAMP["apart"] / 2 * px_m
+    for k in range(n):
+        x, y = (cx, cy) if n == 1 else (cx + (d if k % 2 else -d), cy + (d if k // 2 else -d))
+        lamps.append((x, y))
+        lights.append({"name": name if n == 1 else f"{name} {k + 1}", "u": round(x / (W * K), 5), "v": round(y / (H * K), 5)})
+halo, dot = LAMP["halo"] * px_m, LAMP["dot"] / 2 * px_m
+# (A soft amber halo, blurred, added over the map; then each lamp painted on top of everything, the border too: a warm
+# amber ring round a near-white core.)
+for x, y in lamps:
+    gd.ellipse((x - halo * 0.55, y - halo * 0.55, x + halo * 0.55, y + halo * 0.55), fill=(190, 110, 30))
+glow = glow.filter(ImageFilter.GaussianBlur(halo * 0.35))
 im = Image.fromarray(np.maximum(np.asarray(im), np.asarray(glow)))
+dr = ImageDraw.Draw(im)
+for x, y in lamps:
+    dr.ellipse((x - dot, y - dot, x + dot, y + dot), fill=(255, 176, 70))
+    dr.ellipse((x - dot * 0.65, y - dot * 0.65, x + dot * 0.65, y + dot * 0.65), fill=(255, 238, 200))
 im = im.resize((W, H), Image.LANCZOS)
 im.save(os.path.join(OUT, "york-map.png"), optimize=True)
 json.dump({"about": "the ops room's see-through map's lights (tools/paint_york_map.py): u, v from the texture's top left",
