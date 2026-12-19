@@ -680,23 +680,24 @@ for poly in o.data.polygons:                                                    
 PROPS.append(o)
 # The blue felt behind the board (the owner, 2026-12-19: "it should actually be transparent and the blue should come
 # from the wall behind ... The part of wall that sits behind the glass map has a blue felt cloth hanging"): a navy,
-# matt felt curtain a little wider and taller than the board, hung by a flat hem from a rod on two wall brackets, in
-# deep vertical pleats that catch the light as bands. It has no glow of its own: the board's backlit feel is a hidden
+# matt felt curtain a little wider and taller than the board, hung by a flat hem from a rod on two wall brackets. It
+# hangs almost flat (the owner, 2026-12-19: "more homogeneous, without the curls"): a few very shallow, soft, wide
+# swells of no regular rhythm and a straight hem, so it reads as one even navy surface. It has no glow of its own: the board's backlit feel is a hidden
 # strip light at the board's foot washing up it (roomLiveLights.ts). Its own material `felt` (the atlas's felt cell; the
 # rod and brackets on their own cells of the same atlas). Origin: the rod's middle; its front -Y, the wall at +Y `wall`.
-FELT = {"w": 5.2, "h": 3.26, "fold": 0.22, "deep": 0.085, "hem": 0.07, "nx": 168, "nz": 12, "wall": 0.45, "rod": 0.014}
+FELT = {"w": 5.2, "h": 3.26, "deep": 0.018, "hem": 0.07, "nx": 168, "nz": 12, "wall": 0.45, "rod": 0.014}
+SWELLS = ((1.37, 0.0, 0.5), (0.83, 1.9, 0.3), (2.29, 4.1, 0.2))  # (wavelength m, phase, share): wide, out of step
 p = Part()
 grid = []
 for j in range(FELT["nz"] + 1):
-    # (Its rows: the hem's band at the top, then the drop; the pleats grow out of the hem.)
+    # (Its rows: the hem's band at the top, then the drop; the swells ease out of the hem.)
     z_ = -0.02 - (FELT["hem"] if j else 0) - (FELT["h"] - FELT["hem"]) * max(0, j - 1) / (FELT["nz"] - 1)
-    full = 0.35 if j == 0 else min(1.0, 0.55 + 0.45 * (j - 1) / 3)
+    full = 0.3 if j == 0 else min(1.0, 0.6 + 0.4 * (j - 1) / 4)
     row = []
     for i in range(FELT["nx"] + 1):
         x_ = FELT["w"] * (i / FELT["nx"] - 0.5)
-        pleat = abs(math.sin(math.pi * x_ / FELT["fold"] + 0.25 * math.sin(0.9 * x_))) ** 0.7       # (crisp valleys, round crests)
-        y_ = -0.02 - FELT["deep"] * full * pleat * (0.85 + 0.15 * math.sin(2.7 * x_))
-        row.append(p.bm.verts.new((x_, y_, z_ - (0.01 * math.sin(2.3 * x_) if j == FELT["nz"] else 0))))
+        swell = sum(k * 0.5 * (1 + math.sin(2 * math.pi * x_ / wl + ph)) for wl, ph, k in SWELLS)
+        row.append(p.bm.verts.new((x_, -0.02 - FELT["deep"] * full * swell, z_)))
     grid.append(row)
 fs = [p.bm.faces.new([grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]]) for j in range(FELT["nz"]) for i in range(FELT["nx"])]
 for f in fs:
