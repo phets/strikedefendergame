@@ -52,6 +52,7 @@ CELL = {
     "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
     "coffee": (512, 1280, 128, 128), "brushed": (640, 1280, 128, 128), "ash": (768, 1280, 128, 128),
     "brass": (896, 1280, 128, 128), "shade_green": (896, 1408, 128, 128), "cork": (1536, 1536, 512, 384),
+    "deck_panel": (1536, 1920, 512, 128), "mon_strip": (0, 1880, 512, 64), "mon_plate": (512, 1880, 192, 48),
 }
 # (The worn twins of the cells bevelled props are made of: a bevel's faces sample `<cell>_e`, chipped paint, worn
 # varnish or scuffed plastic, painted by props_atlas.py from the cell itself: the AAA pass, 2026-12-19.)
@@ -812,34 +813,73 @@ for sx in (-1, 1):
         p.box((sx * 0.27, sy * 0.2, 0.33), (0.03, 0.03, 0.66), "metal")
 p.box((0, 0, 0.18), (0.56, 0.42, 0.02), "metal")                                                      # its low shelf
 p.box((0, 0, 0.67), (0.6, 0.46, 0.02), "metal")                                                       # its top
-p.box((0, -0.02, 0.24), (0.48, 0.34, 0.1), "black")                                                   # the U-matic deck
-p.box((0, -0.19, 0.245), (0.44, 0.006, 0.07), "steel")                                                # its silver face
-p.box((-0.08, -0.195, 0.255), (0.2, 0.006, 0.03), "black")                                            # its cassette door
-for k in range(5):
-    p.box((0.07 + k * 0.03, -0.195, 0.225), (0.02, 0.008, 0.012), "black")                            # its transport keys
+# The video deck on the low shelf (the owner's AAA notes, 2026-12-19): a top-loading cassette recorder, its dark body
+# on four feet, its cassette lid on top with a finger grip, a brushed faceplate (the atlas's deck_panel: maker's plate,
+# VU meters, counter, the keys' legends) with seven transport keys standing under their legends, a tracking knob, a
+# power switch, a cable off its back.
+DECK = {"face": 0.44, "z": 0.245, "fz": 0.07}
+p.box((0, -0.0, 0.243), (0.48, 0.34, 0.094), "metal")                                                 # its body
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        p.cyl((sx * 0.2, sy * 0.13, 0.19), (sx * 0.2, sy * 0.13, 0.197), 0.012, "black", n=10)          # its feet
+p.box((-0.08, 0.0, 0.2945), (0.25, 0.2, 0.009), "black")                                              # its cassette lid
+p.box((-0.08, -0.095, 0.2985), (0.08, 0.012, 0.004), "brushed")                                       # and its grip
+p.box((0, -0.175, DECK["z"]), (DECK["face"] + 0.02, 0.012, DECK["fz"] + 0.012), "brushed", fit_front="deck_panel")  # its faceplate
+for k in range(7):                                                                                     # its keys, under their legends
+    x_ = (( 734 + k * 44) / 1024 - 0.5) * (DECK["face"] + 0.02)
+    p.box((x_, -0.186, DECK["z"] - 0.004), (0.016, 0.014, 0.014), "red" if k == 6 else "black")
+p.cyl((-0.19, -0.181, DECK["z"] - 0.022), (-0.19, -0.193, DECK["z"] - 0.022), 0.009, "brushed", n=12)  # its tracking knob
+p.box((-0.12, -0.183, DECK["z"] - 0.022), (0.03, 0.006, 0.012), "black")                              # its power switch
+for a_, b_ in zip(*[[(0.15, 0.17, 0.22), (0.18, 0.21, 0.2), (0.2, 0.22, 0.192), (0.22, 0.3, 0.012), (0.24, 0.5, 0.006)][k:] for k in (0, 1)]):
+    p.cyl(a_, b_, 0.004, "black", n=6)                                                                 # its cable
 for k, (dx, dz) in enumerate(((-0.14, 0.0), (0.02, 0.0), (0.16, 0.0))):                              # tapes on the deck
     p.box((dx, 0.04, 0.29 + 0.016), (0.15, 0.24, 0.032), "black" if k != 1 else "beige", rz=math.radians(4 * (k - 1)))
 y0, w_, h_, d_, top = TV["y0"], TV["w"], TV["h"], TV["d"], TV["top"]
 gw, gh = TV["glass"]; gz = TV["gz"]
-p.box((0, y0 + d_ / 2, top + h_ / 2), (w_, d_, h_), "steel")                                            # the cabinet
-bx, by, bz = TV["back"]
-p.box((0, y0 + d_ + bz / 2, top + 0.03 + by / 2), (bx, bz, by), "steel")                                # the tube's housing
+# The monitor (the owner's AAA notes, 2026-12-19): a shallow front shell and a rounded tube housing tapering back (loft
+# of rounded rectangles), vent slots on top; a black bezel with its four screws and the maker's plate; the control
+# strip's printed legends (the atlas's mon_strip) over a power button and its lamp, two toggle switches and four knobs
+# (a skirt, a cap and its white line each).
+MON = {"shell": 0.14, "back": 0.3}
+p.box((0, y0 + MON["shell"] / 2, top + h_ / 2), (w_, MON["shell"], h_), "metal")                       # its front shell
+
+
+def rrect(w, h, y, zc, n=28, e=4.0):
+    """A rounded rectangle w x h (a superellipse), in the plane y, its middle at height zc."""
+    return [(w / 2 * math.copysign(abs(math.cos(a)) ** (2 / e), math.cos(a)), y, zc + h / 2 * math.copysign(abs(math.sin(a)) ** (2 / e), math.sin(a)))
+            for a in [2 * math.pi * k / n for k in range(n)]]
+
+
+yb = y0 + MON["shell"]
+loft(p, [rrect(w_ - 0.02, h_ - 0.02, yb, top + h_ / 2), rrect(w_ - 0.05, h_ - 0.05, yb + 0.06, top + h_ / 2 - 0.005),
+         rrect(0.4, 0.33, yb + 0.16, top + h_ / 2 - 0.015), rrect(0.3, 0.25, yb + 0.25, top + h_ / 2 - 0.025),
+         rrect(0.22, 0.18, yb + MON["back"], top + h_ / 2 - 0.03)], "metal")                          # its tube housing
+for k in range(13):                                                                                    # its vent slots
+    p.box((-0.18 + k * 0.03, y0 + MON["shell"] / 2, top + h_ + 0.0015), (0.01, 0.09, 0.003), "black")
 fy, ft = y0 - 0.02, 0.02                                                                                # the bezel: front and depth
 side = (w_ - gw) / 2 - 0.01; above = top + h_ - (gz + gh / 2); below = gz - gh / 2 - top
 p.box((0, fy + ft / 2, top + h_ - above / 2), (w_ - 0.02, ft, above), "black")                          # its top bar
 p.box((0, fy + ft / 2, top + below / 2), (w_ - 0.02, ft, below), "black")                                # its control strip
 for sx in (-1, 1):
     p.box((sx * (gw / 2 + side / 2), fy + ft / 2, gz), (side, ft, gh), "black")                           # its sides
-for k, x_ in enumerate((0.05, 0.1, 0.15, 0.2)):                                                       # the knobs
-    p.cyl((x_, fy, top + below / 2), (x_, fy - 0.016, top + below / 2), 0.011 if k < 3 else 0.015, "steel", n=12)
-p.box((-0.2, fy - 0.003, top + below / 2), (0.05, 0.006, 0.02), "steel")                              # the power switch
-p.box((-0.13, fy - 0.002, top + below / 2), (0.008, 0.004, 0.008), "red")                             # its lamp
-for k in range(9):                                                                                     # the vent grille on top
-    p.box((-0.16 + k * 0.04, y0 + d_ * 0.6, top + h_ + 0.002), (0.018, d_ * 0.5, 0.004), "black")
-for sx in (-1, 1):                                                                                     # and on its sides
-    for k in range(5):
-        p.box((sx * (w_ / 2 + 0.002), y0 + d_ * 0.55 + k * 0.025, top + h_ * 0.62), (0.004, 0.012, h_ * 0.4), "black")
-pts = [(0.06, TV["y0"] + TV["d"] + TV["back"][2] - 0.01, TV["top"] + 0.06), (0.09, 0.34, TV["top"] - 0.04), (0.2, 0.3, 0.35), (0.22, 0.3, 0.01),
+    for zz in (top + 0.022, top + h_ - 0.022):
+        p.cyl((sx * (w_ / 2 - 0.028), fy, zz), (sx * (w_ / 2 - 0.028), fy - 0.003, zz), 0.0045, "brushed", n=10)  # its screws
+p.box((-0.15, fy - 0.0015, top + h_ - above / 2), (0.11, 0.003, 0.028), "brushed", fit_front="mon_plate")  # its maker's plate
+sw = w_ - 0.02
+p.plane([(-sw / 2, fy - 0.0004, top + 0.004), (sw / 2, fy - 0.0004, top + 0.004), (sw / 2, fy - 0.0004, top + below - 0.004),
+         (-sw / 2, fy - 0.0004, top + below - 0.004)], "mon_strip", toward=(0, -1, 0))               # its legends
+cz = top + below * 0.4
+px = lambda x: (x / 1024 - 0.5) * sw                                                                  # (a legend's place on the strip)
+p.box((px(70), fy - 0.005, cz), (0.022, 0.01, 0.016), "metal")                                         # the power button
+p.cyl((px(70) + 0.022, fy, cz), (px(70) + 0.022, fy - 0.003, cz), 0.003, "red", n=8)                   # and its lamp
+for x in (250, 380):                                                                                   # two toggle switches
+    p.box((px(x), fy - 0.0015, cz), (0.016, 0.003, 0.022), "brushed")
+    p.cyl((px(x), fy - 0.003, cz), (px(x), fy - 0.02, cz + 0.008), 0.0025, "brushed", n=8)
+for x in (560, 660, 760, 880):                                                                         # four knobs
+    p.cyl((px(x), fy, cz), (px(x), fy - 0.006, cz), 0.013, "black", n=16)
+    p.cyl((px(x), fy - 0.006, cz), (px(x), fy - 0.018, cz), 0.0095, "brushed", n=16)
+    p.box((px(x), fy - 0.0185, cz + 0.005), (0.0015, 0.001, 0.007), "ceramic")
+pts = [(0.06, y0 + MON["shell"] + MON["back"] - 0.01, TV["top"] + 0.12), (0.09, 0.34, TV["top"] - 0.04), (0.2, 0.3, 0.35), (0.22, 0.3, 0.01),
        (0.24, 0.55, 0.006), (0.3, 0.75, 0.006)]                                                       # its cable, down the stand to the wall
 for a_, b_ in zip(pts, pts[1:]):
     p.cyl(a_, b_, 0.005, "black", n=6)

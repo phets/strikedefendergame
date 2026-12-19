@@ -36,6 +36,7 @@ CELLS = {
     "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
     "coffee": (512, 1280, 128, 128), "brushed": (640, 1280, 128, 128), "ash": (768, 1280, 128, 128),
     "brass": (896, 1280, 128, 128), "shade_green": (896, 1408, 128, 128), "cork": (1536, 1536, 512, 384),
+    "deck_panel": (1536, 1920, 512, 128), "mon_strip": (0, 1880, 512, 64), "mon_plate": (512, 1880, 192, 48),
 }
 # The worn twins (gen_ops_props.py WEAR: a bevel's faces sample them).
 WEAR = ("steel", "metal", "wood", "black", "green", "red", "beige", "orange", "galv", "brushed", "gloss_black", "ceramic")
@@ -358,6 +359,45 @@ def cork(im, dr):
 
 
 canvas("cork", cork, 0.85)
+def deck_panel(im, dr):
+    """The video deck's faceplate (the owner's AAA notes, 2026-12-19): brushed silver, its maker's plate (nothing real),
+    two VU meters with their needles, the tape counter's window, the transport keys' legends over where the keys stand
+    (gen_ops_props.py DECK)."""
+    W, H = im.size; rs = np.random.default_rng(3)
+    a_ = np.clip(170 + np.repeat(rs.normal(0, 5, (H, 1)), W, 1) + rs.normal(0, 2, (H, W)), 0, 255)
+    im.paste(Image.fromarray(np.stack([a_, a_ + 2, a_ + 5], -1).clip(0, 255).astype(np.uint8)))
+    dr = ImageDraw.Draw(im); f, fb, fs = FONT("arialbd.ttf", 22), FONT("arialbd.ttf", 30), FONT("arial.ttf", 16)
+    dr.text((24, 18), "ARGUS", fill=(20, 20, 22), font=fb); dr.text((24, 58), "VIDEOCASSETTE RECORDER  VR-2860", fill=(40, 40, 44), font=fs)
+    dr.line((24, 86, 300, 86), fill=(60, 60, 64), width=2)
+    for k, x in enumerate((330, 440)):                                             # the VU meters
+        dr.rectangle((x, 26, x + 96, 106), fill=(232, 222, 190), outline=(30, 30, 30), width=3)
+        dr.arc((x + 10, 46, x + 86, 130), 210, 330, fill=(30, 30, 30), width=2); dr.arc((x + 10, 46, x + 86, 130), 300, 330, fill=(200, 40, 30), width=4)
+        ang = math.radians(240 + 35 * k); cx, cy = x + 48, 98
+        dr.line((cx, cy, cx + 44 * math.cos(ang), cy + 44 * math.sin(ang)), fill=(20, 20, 20), width=2)
+        dr.text((x + 34, 84), "VU", fill=(30, 30, 30), font=fs)
+    dr.rectangle((560, 40, 680, 92), fill=(16, 16, 18))                             # the tape counter
+    for k, dgt in enumerate("0427"):
+        dr.rectangle((568 + k * 28, 46, 590 + k * 28, 86), fill=(236, 236, 230)); dr.text((571 + k * 28, 50), dgt, fill=(16, 16, 18), font=fb)
+    fk = FONT("arialbd.ttf", 14)
+    for k, lab in enumerate(("EJ", "REW", "PLAY", "FF", "STOP", "PAU", "REC")):   # the keys' legends (DECK keys: 44 px apart from 734)
+        x = 734 + k * 44
+        dr.text((x - dr.textlength(lab, font=fk) / 2, 22), lab, fill=(200, 30, 26) if lab == "REC" else (24, 24, 26), font=fk)
+
+
+def mon_strip(im, dr):
+    """The monitor's control strip's printed legends over its knobs and switches (gen_ops_props.py MON)."""
+    W, H = im.size; dr.rectangle((0, 0, W, H), fill=(26, 26, 28)); fs = FONT("arial.ttf", 18)
+    for x, lab in ((70, "POWER"), (250, "UNDERSCAN"), (380, "A/B"), (560, "PHASE"), (660, "CHROMA"), (760, "BRIGHT"), (880, "CONTRAST")):
+        dr.text((x - dr.textlength(lab, font=fs) / 2, 8), lab, fill=(196, 196, 190), font=fs)
+
+
+def mon_plate(im, dr):
+    """The monitor's brand plate: a brushed badge, its maker and model (nothing real)."""
+    W, H = im.size; dr.rectangle((0, 0, W, H), fill=(184, 186, 190)); dr.rectangle((2, 2, W - 3, H - 3), outline=(90, 90, 96), width=2)
+    dr.text((14, 12), "ARGUS", fill=(18, 18, 20), font=FONT("arialbd.ttf", 34)); dr.text((170, 22), "PM-1440", fill=(40, 40, 44), font=FONT("arial.ttf", 22))
+
+
+canvas("deck_panel", deck_panel, 0.35); canvas("mon_strip", mon_strip, 0.5); canvas("mon_plate", mon_plate, 0.3)
 # The desk lamp's brass and its green glass shade (the AAA pass, gap 3).
 canvas("brass", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(168, 128, 62)), 0.3)
 canvas("shade_green", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(18, 92, 52)), 0.12)
