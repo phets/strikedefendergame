@@ -161,12 +161,16 @@ export function propSpots(m: MapPlace, lay: OpsLayout = opsLayout()): PropSpot[]
     out.push({ prop: 'cabinet', at: v(eastX - PROP_OFF.cabinet, f, z), yaw: -east },
       { prop: 'clipboards', at: v(eastX - PROP_OFF.wall, f + c.clipboards, z), yaw: -east });
   }
-  const b = lay.board, bp = onWall(b.wall, b.along, PROP_OFF.board), bYaw = WALL_YAW[b.wall], boardAt = v(bp.x, f + b.foot, bp.z);
-  const stile = onWall(b.wall, b.along + b.w / 2 - BOARD_STILE / 2, PROP_OFF.board + b.depth);
+  // (The board stands `out` further off its wall than the steelwork asks (the owner, 2026-12-19: "keep the board where
+  // it is and move the wall 2 feet back"), on its own feet; on the wall behind it hangs the blue felt its clear pane
+  // shows (a kept mesh of its own: its own material).)
+  const b = lay.board, bp = onWall(b.wall, b.along, PROP_OFF.board + b.out), bYaw = WALL_YAW[b.wall], boardAt = v(bp.x, f + b.foot, bp.z);
+  const stile = onWall(b.wall, b.along + b.w / 2 - BOARD_STILE / 2, PROP_OFF.board + b.out + b.depth), felt = onWall(b.wall, b.along + b.felt.along, b.felt.off);
   out.push({ prop: 'york_board', at: boardAt, yaw: bYaw, keep: 'ops room york board' },
     { prop: 'york_board_map', at: boardAt.clone(), yaw: bYaw, keep: 'ops room york board map' },
     { prop: 'wall_phone', at: v(stile.x, f + b.foot + lay.boardPhone.up, stile.z), yaw: bYaw, live: 'ops room board phone' },
-    { prop: 'wall_phone', at: v(onNorth(lay.wallPhone.along), f + lay.wallPhone.y, northZ + PROP_OFF.wall), yaw: 0, live: 'ops room wall phone' });
+    { prop: 'wall_phone', at: v(onNorth(lay.wallPhone.along), f + lay.wallPhone.y, northZ + PROP_OFF.wall), yaw: 0, live: 'ops room wall phone' },
+    { prop: 'board_felt', at: v(felt.x, f + b.felt.top, felt.z), yaw: bYaw, keep: 'ops room board felt' });
   // The troughs, hung from the ceiling (their diffusers lit: meshes of their own).
   lay.troughs.forEach((tr, k) => {
     const at = v(t.x + tr.x, f + lay.walls.ceiling, t.z + tr.z), yaw = rad(tr.yaw);
@@ -192,14 +196,12 @@ export function propSpots(m: MapPlace, lay: OpsLayout = opsLayout()): PropSpot[]
 /** The dressing's places off the walls, m: a flat thing's back (clear of the steel posts), a filing cabinet's (clear of
  * the bays' wooden ledge, 0.23 m out); the desk's top. */
 const DRESS_OFF = { wall: 0.12, cabinet: 0.25, deskTop: 0.75 } as const;
-/** A cabinet's (the props' cabinet, by the clipboards): its back off the east wall, its depth and its top's height, m. */
-const CABINET = { back: 0.13, depth: 0.5, top: 0.825 } as const;
 
 /** The dressing's spots (the owner's "denser, alive" round, 2026-12-19; opsLayout.json dressing) round the turned table
  * `t`: the wall things, the cable trays and the duct, the reconnaissance monitor, the filing cabinets, the desk's binders and red
- * phone, the second chair, on the table's phone panel `panel` a mug and the pencil cup (carried with its top:
- * roomModules.ts TABLE_TOP), and on a cabinet's top by the clipboards the steaming mug and the ashtray (the lead,
- * 2026-12-19: the "alive" cues in the gallery's clear view). The clock, the monitor, the ashtray and the steaming mug are placed
+ * phone, the second chair, and on the table's phone panel `panel`, by its phone, the mugs (one steaming), the ashtray and the
+ * pencil cup (carried with its top: roomModules.ts TABLE_TOP; the owner, 2026-12-19: "move the ashtray and cup to the
+ * map table, close to the telephone"). The clock, the monitor, the ashtray and the steaming mug are placed
  * whole (`live`): the builder animates their named child nodes. */
 function dressingSpots(t: MapPlace, lay: OpsLayout, panel: THREE.Vector3, onDesk: (o: { dx: number; dz: number }, y: number) => THREE.Vector3, deskYaw: number): PropSpot[] {
   const D = lay.dressing, f = t.floor, { eastX, northZ, westX, southZ, at: onWall } = wallPlaces(t, lay), bay = lay.walls.bay;
@@ -209,12 +211,10 @@ function dressingSpots(t: MapPlace, lay: OpsLayout, panel: THREE.Vector3, onDesk
     return { prop, at: v(q.x, f + y, q.z), yaw: WALL_YAW[o.wall], ...extra };
   };
   const onPanel = (o: { dx: number; dz: number }) => panel.clone().add(v(o.dx, 0, o.dz));
-  // (On a cabinet's top, by the clipboards on the east wall: in the gallery's view, clear of the map's markers.)
-  const onCabinet = (o: { cabinet: number; along: number }) => v(eastX - CABINET.back - CABINET.depth / 2, f + CABINET.top, t.z + (lay.cabinets[o.cabinet]?.along ?? 0) + o.along);
   const T = TABLE_TOP.carried, tv = D.tv, ch = D.chair2;
   return [
     wallSpot('wall_clock', D.clock, D.clock.y, { live: 'ops room wall clock' }), wallSpot('tote_board', D.tote, D.tote.foot),
-    wallSpot('sign_smoking', D.sign, D.sign.y), wallSpot('duty_roster', D.roster, D.roster.y), wallSpot('coat', D.coat, D.coat.y),
+    wallSpot('sign_smoking', D.sign, D.sign.y), wallSpot('duty_roster', D.roster, D.roster.y),
     { prop: 'cable_tray', at: v(westX, f + D.trays.y, northZ), yaw: 0, stretch: (eastX - westX) / bay },
     { prop: 'cable_tray', at: v(eastX, f + D.trays.y, northZ), yaw: WALL_YAW.east, stretch: (southZ - northZ) / bay },
     { prop: 'duct', at: v(westX, f + D.duct.y, t.z + D.duct.z), yaw: 0, stretch: (eastX - westX) / bay },
@@ -224,8 +224,8 @@ function dressingSpots(t: MapPlace, lay: OpsLayout, panel: THREE.Vector3, onDesk
     { prop: 'red_phone', at: onDesk(D.redPhone, f + DRESS_OFF.deskTop), yaw: deskYaw + rad(D.redPhone.yaw) },
     { prop: 'chair_green', at: v(t.x + ch.x, f, t.z + ch.z), yaw: rad(ch.yaw) },
     ...D.mugs.map((o, k) => ({ prop: 'mug', at: onPanel(o), yaw: -0.4 + k, keep: `${T}mug ${k}` })),
-    { prop: 'mug_steaming', at: onCabinet(D.steamingMug), yaw: 0.6, live: 'ops room mug steaming' },
-    { prop: 'ashtray', at: onCabinet(D.ashtray), yaw: 0.3, live: 'ops room ashtray' },
+    { prop: 'mug_steaming', at: onPanel(D.steamingMug), yaw: 0.6, live: `${T}mug steaming` },
+    { prop: 'ashtray', at: onPanel(D.ashtray), yaw: 0.3, live: `${T}ashtray` },
     { prop: 'pencil_cup', at: onPanel(D.pencilCup), yaw: 0, keep: `${T}pencil cup` },
   ];
 }
@@ -283,7 +283,7 @@ function buildOpsBox(L: ZargesLayout, topY: number, lay: OpsLayout, modelled?: R
   // The see-through map and the screen, each on its wall (opsLayout.json board.wall, screen.wall); the doorway in the
   // north wall; the cabinets on the east wall; the troughs.
   const B = lay.board, S = lay.screen, bYaw = WALL_YAW[B.wall], sYaw = WALL_YAW[S.wall];
-  const frameAt = onWall(B.wall, B.along, 0.06), perspexAt = onWall(B.wall, B.along, 0.11), screenAt = onWall(S.wall, S.along, SCREEN_OFF);
+  const frameAt = onWall(B.wall, B.along, 0.06 + B.out), perspexAt = onWall(B.wall, B.along, 0.11 + B.out), screenAt = onWall(S.wall, S.along, SCREEN_OFF);
   box('york board', B.w, B.h, 0.08, frameAt.x, f + B.foot, frameAt.z, TONE.grey, bYaw);
   box('york board map', B.w - 0.16, B.h - 0.16, 0.02, perspexAt.x, f + B.foot + 0.08, perspexAt.z, TONE.perspex, bYaw);
   box('doorway', lay.doorway.w, lay.doorway.h, 0.04, onNorth(lay.doorway.along), f, northZ + 0.03, TONE.dark);

@@ -1,6 +1,6 @@
 {
   "walls": {
-    "east": 2.437,
+    "east": 3.047,
     "north": -2.894,
     "bay": 2.3,
     "high": 3.4,
@@ -9,7 +9,16 @@
     "southBays": 5
   },
   "screen": { "wall": "north", "along": 0.9, "top": 3.036, "w": 2.2, "h": 1.9 },
-  "board": { "wall": "east", "along": 0.556, "foot": 0.45, "w": 4.1, "h": 2.56, "depth": 0.1 },
+  "board": {
+    "wall": "east",
+    "along": 0.556,
+    "foot": 0.45,
+    "w": 4.1,
+    "h": 2.56,
+    "depth": 0.1,
+    "out": 0.61,
+    "felt": { "along": -0.35, "off": 0.45, "top": 3.35 }
+  },
   "boardPhone": { "up": 1.25 },
   "wallPhone": { "along": -2.4, "y": 1.5 },
   "doorway": { "along": -3.35, "w": 1, "h": 2.1 },
@@ -29,7 +38,6 @@
     "tote": { "wall": "north", "along": -1.35, "foot": 1 },
     "sign": { "wall": "north", "along": -1.35, "y": 2.55 },
     "roster": { "wall": "east", "along": -1.85, "y": 1.5 },
-    "coat": { "wall": "east", "along": -2.45, "y": 1.85 },
     "trays": { "y": 4.3 },
     "duct": { "z": -2.2, "y": 4.9 },
     "tv": { "x": 1.85, "z": -2.45, "yaw": -45 },
@@ -38,9 +46,9 @@
     "redPhone": { "dx": 0.33, "dz": 0.02, "yaw": -15 },
     "chair2": { "x": -0.05, "z": -2.2, "yaw": 120 },
     "mugs": [{ "dx": -0.62, "dz": -0.06 }],
-    "ashtray": { "cabinet": 0, "along": -0.45 },
+    "ashtray": { "dx": 0.45, "dz": 0.17 },
     "pencilCup": { "dx": -0.05, "dz": -0.15 },
-    "steamingMug": { "cabinet": 0, "along": -0.2 }
+    "steamingMug": { "dx": 0.62, "dz": 0.08 }
   },
   "camera": { "pitch": 20, "yaw": -55, "fov": 52, "dist": 6.8, "at": { "x": 3.059, "y": -0.08, "z": -1.151 } },
   "liveLight": {

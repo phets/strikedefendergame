@@ -49,7 +49,7 @@ CELL = {
     "diffuser": (1536, 256, 256, 256), "gloss_black": (1792, 256, 256, 256),
     "tote": (1024, 512, 512, 512), "roster": (1536, 512, 256, 256), "clock": (1792, 512, 256, 256), "sign": (1536, 768, 512, 128),
     "telex": (1024, 1024, 256, 512), "red": (1280, 1024, 256, 256), "coat": (1536, 1024, 256, 256), "ceramic": (1792, 1024, 256, 256),
-    "galv": (1280, 1280, 256, 256),
+    "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
 }
 CELLS = list(CELL)
 INSET = 6                                                  # px kept clear inside a cell's edge (filtering, mips)
@@ -81,7 +81,7 @@ def material(name, colour=(1, 1, 1), rough=0.8, textured=True):
 
 material("props"); material("screen", (0.80, 0.79, 0.75), 0.95, False); material("whiteboard", (0.86, 0.86, 0.84), 0.15, False)
 material("yorkmap", (0.08, 0.12, 0.22), 0.2, False); material("lamp", (0.95, 0.94, 0.9), 0.6, False)
-material("phone_lamp", (0.45, 0.05, 0.04), 0.4, False); material("tv_screen", (0.05, 0.06, 0.06), 0.12, False)
+material("phone_lamp", (0.45, 0.05, 0.04), 0.4, False); material("felt", (0.05, 0.08, 0.2), 1.0, False); material("tv_screen", (0.05, 0.06, 0.06), 0.12, False)
 
 
 class Part:
@@ -621,7 +621,7 @@ V = [bm.verts.new(q) for q in ((-xb, -yb, zb), (xb, -yb, zb), (xb, yb, zb), (-xb
 F = [bm.faces.new([V[i] for i in q]) for q in ((0, 3, 2, 1), (0, 1, 5, 4), (2, 3, 7, 6), (1, 2, 6, 5), (3, 0, 4, 7), (4, 5, 6, 7))]
 p.tag(F, "diffuser")
 PROPS.append(p.done("fluorescent_trough_diffuser", slots=("lamp",), bevel=False))
-YB = {"w": 4.1, "h": 2.56, "bar": 0.08, "t": 0.1, "stile": 0.16}   # stile: the right-hand one, wide enough for its phone (opsRoom.ts)
+YB = {"w": 4.1, "h": 2.56, "bar": 0.08, "t": 0.1, "stile": 0.16, "foot": 0.45}   # stile: the right-hand one, wide enough for its phone (opsRoom.ts)
 p = Part()                                                                                              # the York board's frame
 # (One clear pane, no middle mullion and no transom: the owner, 2026-12-18. The right-hand stile wider: the phone hangs
 # on it, as at York.)
@@ -632,6 +632,11 @@ rail = YB["w"] - 0.4                                                            
 p.box((0, -YB["t"] - 0.07, 0.32), (rail, 0.05, 0.045), "wood")
 for bx in (-0.375, -0.125, 0.125, 0.375):
     p.box((bx * rail, -YB["t"] - 0.035, 0.32), (0.02, 0.07, 0.03), "metal")
+# (On its own feet, the wall behind it moved back: the owner, 2026-12-19. Its outer stiles run down to the floor,
+# YB foot under the frame (opsLayout.json board.foot), each on a splayed foot.)
+for x_, sw in ((-YB["w"] / 2 + YB["bar"] / 2, YB["bar"]), (YB["w"] / 2 - YB["stile"] / 2, YB["stile"])):
+    p.box((x_, -YB["t"] / 2, -YB["foot"] / 2), (min(sw, 0.1), YB["t"], YB["foot"]), "steel")
+    p.box((x_, -YB["t"] / 2, -YB["foot"] + 0.02), (0.08, 0.62, 0.04), "metal")
 PROPS.append(p.done("york_board"))
 p = Part()
 yb, x0, x1 = -YB["t"] / 2, -YB["w"] / 2 + YB["bar"], YB["w"] / 2 - YB["stile"]                     # the pane between the stiles
@@ -643,6 +648,31 @@ for poly in o.data.polygons:                                                    
         co = o.data.vertices[o.data.loops[li].vertex_index].co
         uvl[li].uv = ((co.x - x0) / (x1 - x0), (co.z - YB["bar"]) / (YB["h"] - 2 * YB["bar"]))
 PROPS.append(o)
+# The blue felt behind the board (the owner, 2026-12-19: "it should actually be transparent and the blue should come
+# from the wall behind ... The part of wall that sits behind the glass map has a blue felt cloth hanging"): a deep-blue
+# cloth hanging in soft folds from the top, wider and taller than the board so its pane shows only felt
+# from the gallery; its own material `felt` (the atlas's felt cell, a little lit from within: the board's backlit glow).
+# Origin: its top's middle, on the wall; its front -Y.
+FELT = {"w": 4.9, "h": 3.12, "fold": 0.42, "deep": 0.11, "nx": 96, "nz": 10}
+p = Part()
+grid = []
+for j in range(FELT["nz"] + 1):
+    z_ = -FELT["h"] * j / FELT["nz"]; down = j / FELT["nz"]
+    row = []
+    for i in range(FELT["nx"] + 1):
+        x_ = FELT["w"] * (i / FELT["nx"] - 0.5)
+        wave = math.sin(2 * math.pi * x_ / FELT["fold"] + 0.7 * math.sin(1.3 * x_)) * 0.5 + 0.5
+        y_ = -0.05 - FELT["deep"] * (0.6 + 0.4 * down) * wave * (0.85 + 0.15 * math.sin(3.1 * x_ + 2 * down))
+        row.append(p.bm.verts.new((x_, y_, z_ - (0.012 * math.sin(2.3 * x_) if j == FELT["nz"] else 0))))
+    grid.append(row)
+fs = [p.bm.faces.new([grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]]) for j in range(FELT["nz"]) for i in range(FELT["nx"])]
+for f in fs:
+    f.normal_update()
+    if f.normal.y > 0:
+        f.normal_flip()
+    f[p.flat] = 1
+p.tag(fs, "felt")
+PROPS.append(p.done("board_felt", slots=("felt",), bevel=False, sharp=89))
 
 # ---------------------------------------------------------------- the dressing: the room staffed and in use
 # (The owner's "denser, alive, AAA" round, 2026-12-19; the lead's notes planning-room/york/dressing-plan.md.) The props
@@ -839,41 +869,6 @@ for f in p.bm.faces:
         f[p.cell] = red
 PROPS.append(p.done("red_phone", round_=(0.003, 2), sharp=10))
 
-p = Part()                                                                                              # a coat on its hook (origin: the hook on the wall)
-# (The "AAA" polish: an olive field coat hanging by its loop: sloping shoulders, a turned-down collar, a belt, buttons,
-# pocket flaps, its skirt flaring into soft folds at the hem; sleeves hanging forward of its sides.)
-p.box((0, -0.02, 0.0), (0.02, 0.04, 0.02), "metal")
-p.cyl((0, -0.04, 0.0), (0, -0.04, 0.025), 0.012, "metal", n=8)                                           # the hook's knob
-
-
-def coat_ring(z, w, t, fold, n=24, yc=-0.012, ph=0.0):
-    pts = []
-    for k in range(n):
-        a = 2 * math.pi * k / n
-        r = 1 + fold * math.sin(5 * a + ph) * (1 if math.sin(a) < 0.3 else 0.4)                         # (its folds mostly in front)
-        tb = t if math.sin(a) < 0 else t * 0.65                                                          # (its back flatter, on the wall)
-        pts.append((w * math.cos(a) * r, yc + tb * math.sin(a) * r, z))
-    return pts
-
-
-loft(p, [coat_ring(z, w, t, f) for (z, w, t, f) in ((-0.012, 0.045, 0.03, 0), (-0.05, 0.15, 0.045, 0), (-0.1, 0.215, 0.055, 0),
-          (-0.16, 0.235, 0.06, 0), (-0.32, 0.225, 0.064, 0.01), (-0.5, 0.212, 0.064, 0.012), (-0.66, 0.24, 0.068, 0.035),
-          (-0.82, 0.262, 0.072, 0.055), (-0.9, 0.272, 0.074, 0.065))], "coat")
-loft(p, [coat_ring(z, w, t, 0) for (z, w, t) in ((-0.008, 0.07, 0.04), (-0.012, 0.085, 0.052), (-0.1, 0.228, 0.072), (-0.09, 0.205, 0.062))],
-     "coat", closed=True)                                                                               # its collar, turned down
-loft(p, [coat_ring(z, 0.222, 0.071, 0) for z in (-0.475, -0.525)], "coat")                              # its belt
-p.box((0, -0.083, -0.5), (0.04, 0.008, 0.04), "metal")                                                  # its buckle
-for k in range(4):                                                                                       # its buttons
-    p.cyl((0.03, -0.072, -0.2 - k * 0.1), (0.03, -0.082, -0.2 - k * 0.1), 0.01, "black", n=8)
-for sx in (-1, 1):
-    p.box((sx * 0.12, -0.07, -0.6), (0.12, 0.012, 0.05), "coat", rz=sx * math.radians(-14))             # a pocket's flap
-    path = [(sx * 0.2, -0.015, -0.11), (sx * 0.24, -0.025, -0.3), (sx * 0.245, -0.035, -0.46), (sx * 0.235, -0.05, -0.64)]
-    rings = [[(c[0] + rr * math.cos(2 * math.pi * k / 10), c[1] + rr * 1.1 * math.sin(2 * math.pi * k / 10), c[2]) for k in range(10)]
-             for c, rr in zip(path, (0.05, 0.052, 0.05, 0.046))]
-    rings.append([(q[0], q[1], q[2] - 0.05) for q in [(path[-1][0] + 0.05 * math.cos(2 * math.pi * k / 10),
-                  path[-1][1] + 0.055 * math.sin(2 * math.pi * k / 10), path[-1][2]) for k in range(10)]])
-    loft(p, rings, "coat")                                                                               # its sleeve, a cuff at its end
-PROPS.append(p.done("coat", round_=(0.006, 1), sharp=60))
 
 
 def mug(p):
@@ -950,6 +945,8 @@ def finish(path):
          "emissiveFactor": [1, 0.97, 0.9]},
         {"name": "phone_lamp", "pbrMetallicRoughness": {"baseColorFactor": [0.45, 0.05, 0.04, 1], "metallicFactor": 0.0, "roughnessFactor": 0.4},
          "emissiveFactor": [0, 0, 0]},
+        {"name": "felt", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 1.0, "metallicRoughnessTexture": {"index": 2}},
+         "normalTexture": {"index": 1}, "emissiveTexture": {"index": 0}, "emissiveFactor": [1.3, 1.3, 1.3]},
         {"name": "tv_screen", "pbrMetallicRoughness": {"baseColorFactor": [0.05, 0.06, 0.06, 1], "metallicFactor": 0.0, "roughnessFactor": 0.12},
          "emissiveFactor": [0, 0, 0]},
     ]
@@ -957,7 +954,7 @@ def finish(path):
         for p_ in me["primitives"]:
             n_ = me["name"]
             p_["material"] = (1 if n_.startswith("roller_screen_fabric") else 2 if n_.startswith("whiteboard_face") else 3 if n_.startswith("york_board_map")
-                              else 4 if n_.startswith("fluorescent_trough_diffuser") else 5 if n_.startswith("phone_lamp") else 6 if n_.startswith("tv_screen") else 0)
+                              else 4 if n_.startswith("fluorescent_trough_diffuser") else 5 if n_.startswith("phone_lamp") else 7 if n_.startswith("tv_screen") else 6 if n_.startswith("board_felt") else 0)
     for n in g["nodes"]:                                                                          # (each phone's lamp named alike: Blender's .001 dropped)
         if n.get("name", "").startswith("phone_lamp"):
             n["name"] = "phone_lamp"

@@ -26,7 +26,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { lights } from 'three/tsl';
+import { lights, mrt, vec4 } from 'three/tsl';
 import { tuned } from '../../render/core/flags';
 import { bounceOf, type ProjectorLight } from './roomBounce';
 import { markRoom } from '../table/relief';
@@ -95,13 +95,22 @@ function asNodeMaterial(m: THREE.Material): THREE.Material {
   return n as unknown as THREE.Material;
 }
 
-/** The unlit material of the lit face `mesh` (the see-through map's perspex: its own map; a trough's cover: white),
+/** The unlit material of the lit face `mesh` (the see-through map's clear perspex: its own lines, added over the felt
+ * behind it; a trough's cover: white),
  * as bright as GLOW gives it; one a kind, kept in `made`. */
 function litFace(mesh: THREE.Mesh, made: Map<string, THREE.Material>): THREE.Material {
   const isBoard = LIT_FACE.board.test(mesh.name), key = isBoard ? 'lit board' : 'lit trough', had = made.get(key);
   if (had) return had;
   const was = mesh.material as THREE.MeshStandardMaterial, m = new THREE.MeshBasicNodeMaterial();
-  if (isBoard) { m.map = was.map ?? was.emissiveMap; m.color.setScalar(GLOW.board.face); } else m.color.setRGB(...GLOW.ceiling.rgb).multiplyScalar(GLOW.ceiling.face);
+  // (The map's pane is clear perspex (the owner, 2026-12-19): its picture's lines on black, added over what is behind it,
+  // the blue felt on the wall; black adds nothing, so the pane shows the felt through it.)
+  if (isBoard) {
+    m.map = was.map ?? was.emissiveMap; m.color.setScalar(GLOW.board.face);
+    m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false;
+    // (Nothing added to the chain's albedo, its mark, or its normal (alpha 0: additive blending scales by it): the felt behind keeps
+    // the room's mark, so it is toned as the felt round the pane is (tableChain.ts), the pane clear.)
+    m.mrtNode = mrt({ albedo: vec4(0, 0, 0, 0), normal: vec4(0, 0, 0, 0) });
+  } else m.color.setRGB(...GLOW.ceiling.rgb).multiplyScalar(GLOW.ceiling.face);
   m.name = key; made.set(key, m);
   return m;
 }

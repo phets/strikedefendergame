@@ -34,14 +34,12 @@ export type OpsWall = 'north' | 'east';
 interface OnWall { wall: OpsWall; along: number; y: number }
 /** A place on the phone panel or the desk: from its middle (x east, z south), m. */
 interface OnTop { dx: number; dz: number }
-/** A place on a cabinet's top (OpsLayout cabinets, by index): along the east wall from its middle, m. */
-interface OnCabinet { cabinet: number; along: number }
 
 /** The room's dressing's places (OpsLayout dressing). */
 interface OpsDressing {
-  clock: OnWall; tote: { wall: OpsWall; along: number; foot: number }; sign: OnWall; roster: OnWall; coat: OnWall;
+  clock: OnWall; tote: { wall: OpsWall; along: number; foot: number }; sign: OnWall; roster: OnWall;
   trays: { y: number }; duct: { z: number; y: number }; tv: FloorSpot; filing: number[];
-  binders: OnDesk; redPhone: OnDesk; chair2: FloorSpot; mugs: OnTop[]; pencilCup: OnTop; steamingMug: OnCabinet; ashtray: OnCabinet;
+  binders: OnDesk; redPhone: OnDesk; chair2: FloorSpot; mugs: OnTop[]; pencilCup: OnTop; steamingMug: OnTop; ashtray: OnTop;
 }
 
 export interface OpsLayout {
@@ -50,8 +48,11 @@ export interface OpsLayout {
   walls: { east: number; north: number; bay: number; high: number; ceiling: number; westBays: number; southBays: number };
   /** The pull-down screen: its wall, along it, its top's height, its width and drop. */
   screen: { wall: OpsWall; along: number; top: number; w: number; h: number };
-  /** The see-through map: its wall, along it (its middle), its foot's height, its size and frame depth. */
-  board: { wall: OpsWall; along: number; foot: number; w: number; h: number; depth: number };
+  /** The see-through map: its wall, along it (its middle), its foot's height, its size and frame depth, how much further
+   * than the steelwork it stands off its wall (on its own feet: the owner, 2026-12-19, "keep the board where it is and
+   * move the wall 2 feet back"), and the blue felt hanging on the wall behind it: its middle along the wall from the
+   * board's, its top off the wall, its top's height, m. */
+  board: { wall: OpsWall; along: number; foot: number; w: number; h: number; depth: number; out: number; felt: { along: number; off: number; top: number } };
   /** The phone on the map's right-hand stile (wherever the map hangs): its height over the map's foot. */
   boardPhone: { up: number };
   /** The phone on the north wall: along it, its height. */

@@ -1,6 +1,6 @@
 """In the strike video game: the ops room's see-through plotting map (the owner's York round, 2026-12-18): 1985 Germany,
 the FRG, the GDR and West Berlin, drawn as RAF Holmpton / York's backlit perspex map is (the photo in the lead's notes,
-planning-room/york/york-photo.webp): dark blue, a white grid with sector codes, pale coast and country lines, the
+planning-room/york/york-photo.webp): a white grid with sector codes, pale coast and country lines, the
 inner-German border bold, and small lights at the game's mission places. Python with numpy and
 Pillow:
 
@@ -96,15 +96,13 @@ def wall_lon(lat):
     return pts[-1][0]
 
 
-im = Image.new("RGB", (W * K, H * K), NAVY); dr = ImageDraw.Draw(im)
+# (Clear perspex since 2026-12-19, the owner: "it should actually be transparent and the blue should come from the wall
+# behind". Drawn on black: black is clear, the lines' light is added over the blue felt behind the pane (roomLights.ts
+# litFace: the pane drawn additive), so they glow, as the backlit lines at York.)
+im = Image.new("RGB", (W * K, H * K), (0, 0, 0)); dr = ImageDraw.Draw(im)
 rnd = random.Random(1985)
 path = lambda name: os.path.join(NE, name, f"{name}")
-# The land a hair lighter than the sea: the countries' polygons filled.
 countries = shp(path("ne_10m_admin_0_countries") + ".shp"), dbf(path("ne_10m_admin_0_countries") + ".dbf")
-for parts, rec in zip(*countries):
-    for part in parts:
-        if len(part) > 2 and near(part):
-            dr.polygon([xy(*p) for p in part], fill=LAND)
 # The grid: fine squares, major lines every fourth, a sector code in each major square (York's lettered squares).
 step = W * K / 64
 for k in range(65):
