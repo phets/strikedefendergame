@@ -52,9 +52,9 @@
   },
   "camera": { "pitch": 20, "yaw": -55, "fov": 52, "dist": 6.8, "at": { "x": 3.059, "y": -0.08, "z": -1.151 } },
   "liveLight": {
-    "trough": { "rgb": [0.97, 0.98, 1], "nits": 2.8, "shadowed": 0.7 },
+    "trough": { "rgb": [0.97, 0.98, 1], "nits": 3.2, "shadowed": 0.85 },
     "board": { "rgb": [0.3, 0.45, 0.8], "nits": 1.2 },
-    "sky": { "rgb": [0.45, 0.47, 0.52], "power": 0.45 },
+    "sky": { "rgb": [0.45, 0.47, 0.52], "power": 0.15 },
     "ground": { "rgb": [0.52, 0.55, 0.58] },
     "bounce": 0.5,
     "wash": { "rgb": [0.55, 0.7, 1], "nits": 400 }
