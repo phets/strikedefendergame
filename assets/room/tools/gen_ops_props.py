@@ -692,10 +692,15 @@ PROPS.append(o)
 # from the wall behind ... The part of wall that sits behind the glass map has a blue felt cloth hanging"): a navy,
 # matt felt curtain a little wider and taller than the board, hung by a flat hem from a rod on two wall brackets. It
 # hangs almost flat (the owner, 2026-12-19: "more homogeneous, without the curls"): a few very shallow, soft, wide
-# swells of no regular rhythm and a straight hem, so it reads as one even navy surface. It has no glow of its own: the board's backlit feel is a hidden
+# swells of no regular rhythm and a straight hem, so it reads as one even navy surface. It hangs close behind the
+# board (the lead, 2026-12-19: on the wall, 1.2 m back, the gallery's look down through the pane's foot met the floor
+# as a dark band), on a rod held by two brackets off the board's own back, its top under the frame's top rail and its
+# hem at the floor. It has no glow of its own: the board's backlit feel is a hidden
 # strip light at the board's foot washing up it (roomLiveLights.ts). Its own material `felt` (the atlas's felt cell; the
-# rod and brackets on their own cells of the same atlas). Origin: the rod's middle; its front -Y, the wall at +Y `wall`.
-FELT = {"w": 5.2, "h": 3.26, "deep": 0.018, "hem": 0.07, "nx": 168, "nz": 12, "wall": 0.45, "rod": 0.014}
+# rod and brackets on their own cells of the same atlas). Origin: the rod's middle; its front -Y, the board's back at
+# -Y `mount` (opsLayout.json board.felt: off, top), its brackets at `posts` (x, behind the board's stiles). As wide as
+# the frame (board.felt.along), its edges behind the stiles as the gallery sees them.
+FELT = {"w": 4.19, "h": 2.95, "deep": 0.018, "hem": 0.07, "nx": 140, "nz": 12, "mount": 0.36, "posts": (-1.875, 2.055), "rod": 0.014}
 SWELLS = ((1.37, 0.0, 0.5), (0.83, 1.9, 0.3), (2.29, 4.1, 0.2))  # (wavelength m, phase, share): wide, out of step
 p = Part()
 grid = []
@@ -717,12 +722,11 @@ for f in fs:
     f[p.flat] = 1
 p.tag(fs, "felt")
 r = FELT["rod"]
-p.cyl((-FELT["w"] / 2 - 0.08, -0.03, 0), (FELT["w"] / 2 + 0.08, -0.03, 0), r, "wood", n=10)              # the rod
-for sx in (-1, 1):
-    p.cyl((sx * (FELT["w"] / 2 + 0.08), -0.03, 0), (sx * (FELT["w"] / 2 + 0.11), -0.03, 0), r * 1.6, "wood", n=10)  # its finials
-    p.box((sx * (FELT["w"] / 2 + 0.03), (FELT["wall"] - 0.03) / 2, 0.0), (0.02, FELT["wall"] + 0.03, 0.025), "metal")  # its brackets
-    p.box((sx * (FELT["w"] / 2 + 0.03), FELT["wall"] - 0.005, 0.0), (0.06, 0.01, 0.08), "metal")              # their wall plates
-p.box((0, (FELT["wall"] - 0.03) / 2, 0.0), (0.02, FELT["wall"] + 0.03, 0.025), "metal")
+p.cyl((-FELT["w"] / 2 - 0.03, -0.03, 0), (FELT["w"] / 2 + 0.03, -0.03, 0), r, "wood", n=10)              # the rod
+for sx, px_ in zip((-1, 1), FELT["posts"]):
+    p.cyl((sx * (FELT["w"] / 2 + 0.03), -0.03, 0), (sx * (FELT["w"] / 2 + 0.06), -0.03, 0), r * 1.6, "wood", n=10)  # its finials
+    p.box((px_, -(FELT["mount"] + 0.03) / 2, 0.0), (0.02, FELT["mount"] - 0.03, 0.025), "metal")          # its brackets
+    p.box((px_, -FELT["mount"] + 0.005, 0.0), (0.06, 0.01, 0.08), "metal")                               # their plates
 PROPS.append(p.done("board_felt", slots=("felt",), bevel=False, sharp=89))
 
 # ---------------------------------------------------------------- the dressing: the room staffed and in use

@@ -51,8 +51,9 @@ export interface OpsLayout {
   screen: { wall: OpsWall; along: number; top: number; w: number; h: number };
   /** The see-through map: its wall, along it (its middle), its foot's height, its size and frame depth, how much further
    * than the steelwork it stands off its wall (on its own feet: the owner, 2026-12-19, "keep the board where it is and
-   * move the wall 2 feet back"), and the blue felt hanging on the wall behind it: its middle along the wall from the
-   * board's, its top off the wall, its top's height, m. */
+   * move the wall 2 feet back"), and the blue felt hanging close behind it, off the board's back (the lead, 2026-12-19:
+   * on the wall, the gallery saw the floor through the pane's foot): its middle along the wall from the board's, its rod
+   * off the wall, its rod's height, m. */
   board: { wall: OpsWall; along: number; foot: number; w: number; h: number; depth: number; out: number; felt: { along: number; off: number; top: number } };
   /** The phone on the map's right-hand stile (wherever the map hangs): its height over the map's foot. */
   boardPhone: { up: number };
