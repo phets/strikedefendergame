@@ -1123,11 +1123,12 @@ PROPS.append(p.done("corkboard", round_=(0.004, 2)))
 # The table panel's clutter (the AAA pass, gap 8): a clipboard with its form right of the mug, three pens behind the
 # phone. Origin: the panel's middle; its front -Y (south).
 p = Part()
-cb = Matrix.Rotation(math.radians(80), 3, "Z")
+CB_TURN = 260                                                                                         # (its clip away from the gallery: the form reads from the viewer)
+cb = Matrix.Rotation(math.radians(CB_TURN), 3, "Z")
 cb_at = Vector((0.76, 0.1, 0.0))                                                                       # (right of the mug, in the gallery's view)
 cbv = lambda x, y, z: tuple(cb @ Vector((x, y, z)) + cb_at)
-p.box(cbv(0, 0, 0.003), (0.23, 0.32, 0.006), "wood", rz=math.radians(80))                              # the clipboard
-p.box(cbv(0, 0.135, 0.012), (0.1, 0.03, 0.012), "metal", rz=math.radians(80))                         # its clip
+p.box(cbv(0, 0, 0.003), (0.23, 0.32, 0.006), "wood", rz=math.radians(CB_TURN))                              # the clipboard
+p.box(cbv(0, 0.135, 0.012), (0.1, 0.03, 0.012), "metal", rz=math.radians(CB_TURN))                         # its clip
 p.plane([cbv(-0.105, -0.15, 0.0065), cbv(0.105, -0.15, 0.0065), cbv(0.105, 0.12, 0.0065), cbv(-0.105, 0.12, 0.0065)], "form_white", toward=(0, 0, 1), square=True)
 for k, (cell, ang) in enumerate((("black", 12), ("red", 4), ("steel", 18))):                           # three pens, side by side
     a = math.radians(ang); c = Vector((0.36 + 0.012 * k, 0.13 + 0.03 * k, 0.0045))                     # (behind the phone)

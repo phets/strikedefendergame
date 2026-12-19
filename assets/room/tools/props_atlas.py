@@ -145,20 +145,66 @@ def wood(im, dr):
         dr.line(pts, fill=(138 + c, 88 + c // 2, 54 + c // 3), width=rnd.choice((1, 2, 2, 3)))
 
 
+# The typed forms' tables (the lead's notes, 2026-12-19: "plausible typed entries", "a coherent table"): each its
+# heading, its columns (their left edges, in characters) and its rows, typed one to a ruled line; the rest of the
+# ruled lines left blank.
+FORMS = {
+    7: ("FORM 1270  PLOT LOG", ((0, "TIME"), (6, "TRK"), (11, "POSN"), (18, "HT"), (22, "CRS"), (27, "SPD")),
+        (("1402", "T041", "NB4520", "12", "090", "420"), ("1405", "T041", "NB5218", "12", "095", "420"),
+         ("1407", "T043", "NC0612", "02", "270", "380"), ("1409", "X117", "NB3307", "30", "240", "510"),
+         ("1411", "T041", "NB6015", "10", "100", "440"), ("1413", "T043", "NB9809", "02", "265", "380"),
+         ("1414", "X117", "NB1902", "28", "250", "500"), ("1416", "F202", "NA8830", "05", "045", "300"),
+         ("1418", "T041", "NB6811", "10", "105", "440"))),
+    11: ("MOVEMENT SUMMARY", ((0, "TIME"), (6, "C/S"), (14, "FROM"), (20, "TO"), (26, "TASK")),
+         (("0715", "HOG 01", "SEM", "PT A", "CAS"), ("0715", "HOG 02", "SEM", "PT A", "CAS"),
+          ("0740", "WSL 11", "SPG", "GEI", "SEAD"), ("0805", "HOG 03", "SEM", "RHN", "CAS"),
+          ("0830", "BTL 21", "BRG", "FUL", "RECCE"), ("0910", "HOG 01", "PT A", "SEM", "RTB"),
+          ("0925", "WSL 12", "SPG", "GEI", "SEAD"), ("0950", "HOG 04", "SEM", "PT A", "CAS"))),
+    13: ("SECTOR STATE  RAG", ((0, "SECT"), (7, "RAG"), (13, "TIME"), (19, "REMARKS")),
+         (("N1", "G", "0900", "QUIET"), ("N2", "A", "0915", "ARMR MOVG"), ("C1", "R", "0920", "SA-8 ACTIVE"),
+          ("C2", "A", "0925", "ZSU SEEN"), ("S1", "G", "0930", "QUIET"), ("S2", "R", "0940", "BDR CROSSED"),
+          ("E1", "A", "0945", "BRIDGE HELD"))),
+    17: ("AIRFIELD STATE", ((0, "STN"), (4, "A/C"), (12, "TYPE"), (19, "STATE"), (26, "ETR")),
+         (("1", "HOG 01", "A-10A", "READY", "-"), ("2", "HOG 02", "A-10A", "U/S", "1600"),
+          ("3", "HOG 03", "A-10A", "AIRB", "-"), ("4", "HOG 04", "A-10A", "READY", "-"),
+          ("5", "WSL 11", "F-4G", "AIRB", "-"), ("6", "WSL 12", "F-4G", "REARM", "1015"),
+          ("7", "BTL 21", "OV-10A", "READY", "-"), ("8", "BTL 22", "OV-10A", "U/S", "1830"),
+          ("9", "HOG 05", "A-10A", "REFUEL", "0955"))),
+}
+
+
+# The corkboard's typed sheets' lines (plausible signal text, the lead's notes of 2026-12-19: no random strings).
+CORK_LINES = ("1. SITUATION. ENEMY ARMR", "MOVG W FROM GEISA AREA.", "2. FRIENDLY. 11 ACR HOLDS", "PT ALPHA. A-10 ON CALL.",
+              "3. TGTS. BRIDGE NB5218", "SA-8 BTY NB6015 (EST)", "ZSU-23-4 X2 NB4520", "4. WX. VIS 8KM CLD 2500",
+              "BASE 1200 FT. WIND 270/15", "5. ACTION. TOT 0915Z", "HOG 01-04 CAS PT ALPHA", "WSL 11-12 SEAD GEISA",
+              "6. BDA REQD BY 1100Z", "AUTH: SOC/OPS 2", "DTG 140600Z DEC 85", "RECCE BTL 21 FULDA GAP",
+              "NIL FURTHER", "ACK REQD", "COPY TO: WG CDR OPS", "READ AND SIGN")
+
+
 def paper(seed, tint=(232, 228, 214)):
-    """A typed form: off-white (or `tint`) paper, a ruled table, typewritten rows (Courier), a heading."""
+    """A typed form: off-white (or `tint`) paper, its heading, a ruled table of FORMS[seed]'s columns, typewritten
+    rows (Courier), each on its ruled line, a little off true as a typewriter leaves them."""
     def draw(im, dr):
         W, H = im.size; rnd = random.Random(seed)
+        head, cols, rows = FORMS[seed]
         dr.rectangle((0, 0, W, H), fill=tint)
-        f, fh = FONT("cour.ttf", 18), FONT("courbd.ttf", 24)
-        dr.text((30, 26), {7: "FORM 1270  PLOT LOG", 11: "MOVEMENT SUMMARY", 13: "SECTOR STATE  RAG", 17: "AIRFIELD STATE"}.get(seed, "STATE BOARD  E"), fill=(40, 38, 34), font=fh)
-        for k in range(18):
-            yy = 70 + k * 23
-            dr.line((24, yy, W - 24, yy), fill=(150, 146, 136), width=1)
-            line = " ".join("".join(rnd.choice("0123456789ABCDEFGH") for _ in range(rnd.randint(2, 5))) for _ in range(rnd.randint(3, 6)))
-            dr.text((30, yy + 2), line, fill=(46, 44, 40), font=f)
-        for xx in (110, 260, 380):
-            dr.line((xx, 66, xx, H - 40), fill=(150, 146, 136), width=1)
+        f, fb, fh = FONT("cour.ttf", 19), FONT("courbd.ttf", 19), FONT("courbd.ttf", 26)
+        cw = f.getlength("M"); x0, top, step = 34, 92, 26
+        ink, rule = (40, 38, 34), (150, 146, 136)
+        dr.text((x0, 34), head, fill=ink, font=fh)
+        n = (H - 40 - top) // step
+        for k in range(n + 1):
+            dr.line((x0 - 8, top + k * step, W - 26, top + k * step), fill=rule, width=1)
+        for c, _ in cols[1:]:
+            xx = x0 + c * cw - 6
+            dr.line((xx, top - step, xx, top + n * step), fill=rule, width=1)
+        dr.line((x0 - 8, top - step, W - 26, top - step), fill=rule, width=2)
+        for c, t in cols:
+            dr.text((x0 + c * cw, top - step + 3), t, fill=ink, font=fb)
+        for k, row in enumerate(rows):
+            dx, dy = rnd.uniform(-1.5, 1.5), rnd.uniform(-1, 1)
+            for (c, _), t in zip(cols, row):
+                dr.text((x0 + c * cw + dx, top + k * step + 3 + dy), t, fill=(46, 44, 40), font=f)
     return draw
 
 
@@ -340,7 +386,7 @@ def cork(im, dr):
         elif lines:
             d.text((10, 8), rnd.choice(["SECRET  UK EYES", "SITREP 0600Z", "TASKING  RECCE", "AIR TASKING ORDER", "INTSUM 14/85", "BDA  GEISA"]), fill=(30, 28, 26), font=fb)
             for k in range(int((h - 40) / 15)):
-                d.text((10, 32 + k * 15), " ".join("".join(rnd.choice("0123456789ABCDEFGHKLMNPRSTUZ") for _ in range(rnd.randint(2, 6))) for _ in range(rnd.randint(2, 5))), fill=(48, 46, 42), font=f)
+                d.text((10, 32 + k * 15), CORK_LINES[rnd.randrange(len(CORK_LINES))], fill=(48, 46, 42), font=f)
         sh = sh.rotate(ang, expand=True, resample=Image.BICUBIC)
         shadow = Image.new("RGBA", sh.size, (0, 0, 0, 0)); shadow.putalpha(sh.getchannel("A").point(lambda v: int(v * 0.45)))
         im.paste((20, 14, 8), (int(cx - sh.width / 2 + 5), int(cy - sh.height / 2 + 6)), shadow.getchannel("A").filter(ImageFilter.GaussianBlur(4)))
