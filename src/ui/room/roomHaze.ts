@@ -1,11 +1,11 @@
 /**
  * The ops room's stale smoke (in the strike video game; the ops-room main screen, `?room=ops`; the owner, 2026-12-19:
  * "a thin layer of stale smoke in the room"): a faint warm-grey haze lying in the room's upper air, denser toward the
- * ceiling and thinning toward the floor, drifting in soft slow layers. A term in the table's post chain
+ * ceiling and thinning toward the floor, drifting in thin slow tendrils (the owner: "make the smoke more wispy"). A term in the table's post chain
  * (tableChain.ts), worked out per pixel from the room's depth, with no marching and no extra pass:
  *
  * - **The veil:** the haze's optical depth along the view's ray to the surface, its density's height profile integrated
- *   exactly (`opticalDepth`), its layers' slow drift sampled at two points on the ray; the surface seen through it
+ *   exactly (`opticalDepth`), its slow tendrils (domain-warped noise's ridges) sampled at two points on the ray; the surface seen through it
  *   (`exp(-depth)`), the haze's own dim light over it. It lowers contrast where the ray is long: the far walls, the
  *   ceiling.
  * - **The beams:** the screen's and the table's projector each a soft shaft: the haze lit inside its picture's pyramid,
@@ -16,10 +16,9 @@
  *   dim light, warmer where a beam or a trough lights it. Crossed once by each ray (`bandRunM`), at no marching cost.
  * - **The troughs:** a faint glow about each fluorescent trough, the haze's in-scatter from a point light (closed form).
  * - **Kept clear:** where the view sees the screen's picture or the see-through map, the haze and its light are mostly
- *   left out, so the menu's text and the board's lines and lamps stay crisp. Over the map table only the veil is: the
- *   table beam's shaft stays lit inside its cone down to the map, fading out in the last HAZE.surfaceM over it (the owner,
- *   2026-12-19: masked by the map's outline, the cone was dark and only its fringes past the table lit), and the smoke
- *   band keeps half its light there, so the marks keep their contrast.
+ *   left out, so the menu's text and the board's lines and lamps stay crisp. The map table is not: the smoke goes over
+ *   it as anywhere (the owner, 2026-12-19: "let the smoke go over the map"), the table beam's shaft fading out only in
+ *   the last HAZE.surfaceM over its face.
  *
  * Its place (the beams, the troughs, the faces, the room's floor and ceiling) and its time and projectors' light move
  * through module uniforms (`placeHaze`, `stirHaze`, `clearHaze`): a frame uploads a few numbers and allocates nothing.
@@ -28,7 +27,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { abs, atan, cross, dot, exp, float, getViewPosition, length, max, min, mix, normalize, screenUV, select, sin, smoothstep, step, uniform, vec3, vec4 } from 'three/tsl';
+import { abs, atan, cross, dot, exp, float, getViewPosition, length, max, min, mix, mx_noise_float, normalize, screenUV, select, sin, smoothstep, step, uniform, vec3, vec4 } from 'three/tsl';
 import type { Beam, ClearFace } from './roomAir';
 
 /** A TSL float node. */
@@ -37,24 +36,25 @@ type Num = THREE.Node<'float'>;
 type Vec = THREE.Node<'vec3'>;
 
 /** The haze's look: its density at the ceiling (1/m), the floor's share of it (`floor`), how quickly it thins down from
- * the ceiling (`fall`: e-folds over the room's height), the layers' swing (share of the density), the haze's own light
- * (linear, warm grey), the beams' light in it, the troughs', how far over its picture a beam's shaft fades out (m), and how much of it stays over a face kept
- * clear (the veil; the light, over the screen and the board). */
+ * the ceiling (`fall`: e-folds over the room's height), the share of it lying in tendrils (`layers`), their size (`tendril`:
+ * higher finer) and their mean (`tendrilMean`, to keep the whole the same), the haze's own light (linear, warm grey),
+ * the beams' light in it, the troughs', how far over its picture a beam's shaft fades out (m), and how much of it stays
+ * over a face kept clear (the veil; the light, over the screen and the board). */
 export const HAZE = {
-  density: 0.06, floor: 0.12, fall: 2.6, layers: 0.45,
+  density: 0.055, floor: 0.12, fall: 2.6, layers: 0.55, tendril: 0.9, tendrilMean: 0.55,
   rgb: [0.62, 0.575, 0.51] as const, ambient: 0.05,
-  beam: 2.4, trough: 0.08, surfaceM: 0.25,
+  beam: 2.4, trough: 0.08, surfaceM: 0.15,
   clearVeil: 0.35, clearLight: 0.04,
 } as const;
 
 /** The stale cigarette smoke's band (the owner, 2026-12-19: "an extra layer of stale cigarette smoke at eye-height in
  * the room"): its middle above the floor, m (standing eye height), its half thickness (a gaussian's, m), its density
- * there (1/m), how far its middle wavers up and down (m), the least slope a ray is taken to cross it at (a level ray's
- * run through it held finite), its colour (a cool grey, warm in the light), its own light, its beams' and troughs'
- * light, and how much of that light it keeps over the map table. */
+ * there (1/m), its tendrils' size (higher finer), how far its middle wavers up and down (m), the least slope a ray is
+ * taken to cross it at (a level ray's run through it held finite), its colour (a cool grey, warm in the light), its own
+ * light, and its beams' and troughs' light. */
 export const SMOKE = {
-  eyeM: 1.65, thickM: 0.12, density: 1.8, waverM: 0.07, minSlope: 0.12,
-  rgb: [0.56, 0.575, 0.6] as const, ambient: 0.075, beam: 0.2, trough: 0.6, overMap: 0.5,
+  eyeM: 1.65, thickM: 0.12, density: 0.45, tendril: 1.3, waverM: 0.07, minSlope: 0.12,
+  rgb: [0.56, 0.575, 0.6] as const, ambient: 0.075, beam: 0.2, trough: 0.6,
 } as const;
 
 /** How far a ray rising `dy` a metre (its direction's unit vertical) runs through the smoke's band, weighted by its
@@ -133,14 +133,20 @@ export function clearHaze(): void {
   U.on.value = 0; U.beams[0]!.on.value = 0; U.beams[1]!.on.value = 0;
 }
 
-/** The layers' drift at `p`: about 1, swinging by HAZE.layers in soft, slow, mostly level streaks. */
-function layersAt(p: Vec): Num {
+/** Thin drifting tendrils at `p`, `scale` their size (higher: finer), 0 to about 1: domain-warped Perlin noise taken
+ * as its ridges (where it crosses zero), stretched level (finer up and down than across), so the smoke lies in thin
+ * curls and level streaks with gaps between them, moving slowly. */
+function tendrilsAt(p: Vec, scale: number): Num {
   const t = U.timeS as unknown as Num;
-  const bend = sin(p.x.mul(0.55).add(p.z.mul(0.35)).add(t.mul(0.045))).mul(2.2);
-  const band = sin(p.y.mul(5.2).add(bend).add(t.mul(0.07)));
-  const patch = sin(p.x.mul(0.9).sub(p.z.mul(0.6)).add(t.mul(0.031))).mul(0.4).add(0.6);
-  const slow = sin(p.z.mul(0.7).add(p.y.mul(1.3)).sub(t.mul(0.023))).mul(0.25);
-  return float(1).add(band.mul(patch).add(slow).mul(HAZE.layers / 1.25));
+  const q = vec3(p.x.mul(scale).add(t.mul(0.035)), p.y.mul(scale * 3.2), p.z.mul(scale).sub(t.mul(0.022)));
+  const warp = mx_noise_float(vec3(q.x.mul(0.45), q.y.mul(0.3).add(t.mul(0.02)), q.z.mul(0.45)));
+  const n = mx_noise_float(vec3(q.x.add(warp.mul(2.2)), q.y.add(warp.mul(0.7)), q.z.sub(warp.mul(1.8))));
+  return float(1).sub(abs(n).mul(1.4)).clamp(0, 1).pow(2);
+}
+
+/** The haze's layers at `p`: about 1 on the whole, in tendrils (HAZE.layers of it) over an even share. */
+function layersAt(p: Vec): Num {
+  return float(1 - HAZE.layers).add(tendrilsAt(p, HAZE.tendril).mul(HAZE.layers / HAZE.tendrilMean));
 }
 
 /** The haze's density (over HAZE.density) at `p`, with its layers. */
@@ -189,12 +195,9 @@ function troughGlow(at: Vec, o: Vec, d: Vec, lengthM: Num): Num {
   return atan(lengthM.sub(t0).div(h)).sub(atan(t0.negate().div(h))).div(h).mul(exp(high.sub(1).mul(HAZE.fall)).add(HAZE.floor));
 }
 
-/** The smoke's wisps at `p` (0 to about 1): long level streaks drifting slowly, gaps between them. */
+/** The smoke's wisps at `p` (0 to about 1): finer tendrils than the haze's, with gaps between them. */
 function wispsAt(p: Vec): Num {
-  const t = U.timeS as unknown as Num;
-  const along = sin(p.x.mul(0.8).add(p.z.mul(0.3)).add(sin(p.z.mul(0.9).sub(t.mul(0.04))).mul(1.6)).add(t.mul(0.06)));
-  const across = sin(p.z.mul(2.3).sub(p.x.mul(0.5)).add(sin(p.x.mul(0.7).add(t.mul(0.03))).mul(2.4)));
-  return smoothstep(0.05, 0.8, along.mul(0.55).add(across.mul(0.45))).pow(1.3);
+  return tendrilsAt(p, SMOKE.tendril);
 }
 
 /** The smoke band over the colour `under` along the ray from `o` along unit `d` to `lengthM`: crossed once at its
@@ -230,12 +233,11 @@ export function hazed(seen: Vec, depth: THREE.TextureNode, camera: THREE.Camera,
   const x = dh.mul(lengthM).mul(HAZE.fall), rise = select(abs(x).lessThan(1e-3), x.mul(0.5).add(1), exp(x).sub(1).div(x));
   const depthOf = float(HAZE.floor).mul(lengthM).add(exp(h0.sub(1).mul(HAZE.fall)).mul(lengthM).mul(rise));
   const layers = layersAt(o.add(ray.mul(0.3)) as unknown as Vec).add(layersAt(o.add(ray.mul(0.7)) as unknown as Vec)).div(2);
-  // (The screen and the see-through board keep the light off them too; the map table only the veil: its beam's shaft
-  // stays lit down to it, fading out just over its face (beamAt), so its marks keep their contrast.)
-  const [screenFace, boardFace, mapFace] = U.faces.map(f => seesFace(o, ray as unknown as Vec, f)) as [Num, Num, Num];
-  const lit = max(screenFace, boardFace), clear = max(lit, mapFace);
+  // (Only the screen and the see-through board kept clear: the smoke goes over the map table as anywhere else (the
+  // owner, 2026-12-19: "let the smoke go over the map"), the beam's shaft fading out just over its face (beamAt).)
+  const clear = max(seesFace(o, ray as unknown as Vec, U.faces[0]!), seesFace(o, ray as unknown as Vec, U.faces[1]!));
   const on = (U.on as unknown as Num).mul(share);
-  const veilKeep = float(1).sub(clear.mul(1 - HAZE.clearVeil)), lightKeep = float(1).sub(lit.mul(1 - HAZE.clearLight));
+  const veilKeep = float(1).sub(clear.mul(1 - HAZE.clearVeil)), lightKeep = float(1).sub(clear.mul(1 - HAZE.clearLight));
   const thick = depthOf.mul(layers.max(0)).mul(HAZE.density).mul(veilKeep).mul(on), through = exp(thick.negate());
   const rgb = vec3(...HAZE.rgb);
   // (The light in it: the beams' shafts and the troughs' glow, only where it is.)
@@ -245,5 +247,5 @@ export function hazed(seen: Vec, depth: THREE.TextureNode, camera: THREE.Camera,
   const light = beams.add(glow.mul(HAZE.trough)).mul(HAZE.density).mul(lightKeep).mul(on);
   const veiled = seen.mul(through).add(rgb.mul(float(1).sub(through).mul(HAZE.ambient).add(light))) as unknown as Vec;
   // (The cigarette smoke's band at eye height over it.)
-  return smokeBand(veiled, o, d, lengthM, veilKeep, lightKeep.mul(float(1).sub(mapFace.mul(1 - SMOKE.overMap))), on);
+  return smokeBand(veiled, o, d, lengthM, veilKeep, lightKeep, on);
 }
