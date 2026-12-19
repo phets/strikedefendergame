@@ -41,7 +41,8 @@ export function bedUnder(room: THREE.Object3D, footY: number): void {
   const mapY = new THREE.Vector3().setFromMatrixPosition(holder.matrixWorld).y;
   bed.position.y = THREE.MathUtils.clamp(footY - BED_DROP.gap - mapY, -BED_DROP.most, -BED_DROP.least);
   // (What lies on the table's top, built on it at its least drop, carried with it.)
-  room.traverse(o => { if (o.name.startsWith(TABLE_TOP.carried)) o.position.y = bed.position.y + TABLE_TOP.drop; });
+  // (Its height as built kept once: a kept mesh's is 0, its geometry in the room's frame; a placed node tree's its own.)
+  room.traverse(o => { if (o.name.startsWith(TABLE_TOP.carried)) o.position.y = (o.userData.builtY ??= o.position.y) + bed.position.y + TABLE_TOP.drop; });
 }
 
 /** A point on the floor (x east, z south), m. */

@@ -16,7 +16,7 @@ Cells, (x, y, w, h) px from the image's top left (CELLS below; gen_ops_props.py 
   ledge rails, its grain painted here), form_pink and form_white (256: the clipboards' typed state sheets, pink and
   white as at York), diffuser (256: a fluorescent trough's opal cover, near white).
 """
-import os, sys, random
+import os, sys, random, math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -30,11 +30,16 @@ CELLS = {
     "paper_a": (512, 768, 256, 256), "paper_b": (768, 768, 256, 256),
     "wood": (1024, 0, 512, 512), "form_pink": (1536, 0, 256, 256), "form_white": (1792, 0, 256, 256),
     "diffuser": (1536, 256, 256, 256), "gloss_black": (1792, 256, 256, 256),
+    # (The dressing round, 2026-12-19: the room staffed and in use.)
+    "tote": (1024, 512, 512, 512), "roster": (1536, 512, 256, 256), "clock": (1792, 512, 256, 256), "sign": (1536, 768, 512, 128),
+    "telex": (1024, 1024, 256, 512), "red": (1280, 1024, 256, 256), "coat": (1536, 1024, 256, 256), "ceramic": (1792, 1024, 256, 256),
+    "galv": (1280, 1280, 256, 256),
 }
 # Each cell's roughness where it has no SINNON map (0..1) and how much of a SINNON tile's own contrast is kept.
 ROUGH = {"plot": 0.12, "paper_a": 0.9, "paper_b": 0.9, "keypad": 0.45, "plate_e": 0.5, "plate_t": 0.5, "wood": 0.55,
          "form_pink": 0.9, "form_white": 0.9, "diffuser": 0.6,
-         "gloss_black": 0.45}
+         "gloss_black": 0.45, "tote": 0.45, "roster": 0.9, "clock": 0.4, "sign": 0.5, "telex": 0.9, "red": 0.35,
+         "coat": 0.95, "ceramic": 0.25, "galv": 0.5}
 FONT = lambda name, px: ImageFont.truetype(os.path.join("C:/Windows/Fonts", name), px)
 albedo = np.zeros((S, S, 3), np.float32); orm = np.zeros((S, S, 3), np.float32); normal = np.zeros((S, S, 3), np.float32)
 normal[...] = (0.5, 0.5, 1.0); orm[..., 0] = 1.0
@@ -188,6 +193,87 @@ canvas("form_pink", paper(13, (236, 206, 204)), ROUGH["form_pink"]); canvas("for
 canvas("diffuser", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(238, 236, 228)), ROUGH["diffuser"])
 # (The phones' glossy black: the cord, the keypad's panel and its dark keys, as in the owner's photo.)
 canvas("gloss_black", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(13, 13, 15)), ROUGH["gloss_black"])
+
+
+def tote(im, dr):
+    """The status tote board: dark perspex, ruled columns in white grease pencil, a heading row and a few rows written in
+    by hand (the York photo's boards; the dressing round, 2026-12-19)."""
+    W, H = im.size; rnd = random.Random(11)
+    dr.rectangle((0, 0, W, H), fill=(18, 24, 34))
+    cols = [0, 0.14, 0.32, 0.5, 0.64, 1.0]; head = ["STN", "A/C", "STATE", "ETA", "REMARKS"]
+    fh, fw = FONT("arialbd.ttf", 40), FONT("segoepr.ttf", 34) if os.path.exists("C:/Windows/Fonts/segoepr.ttf") else FONT("comicbd.ttf", 34)
+    for c in cols[1:-1]:
+        dr.line((c * W, 0, c * W, H), fill=(200, 206, 212), width=4)
+    for k in range(1, 12):
+        dr.line((0, k * H / 12, W, k * H / 12), fill=(110, 122, 140), width=2)
+    for c, t in zip(cols, head):
+        dr.text((c * W + 12, 16), t, fill=(226, 230, 234), font=fh)
+    rows = [("1", "HOG", "AIRBORNE", "1412", "TASKED BORDER"), ("2", "LIGHT", "READY", "1430", ""), ("3", "VIPER", "ARMING", "1445", "AWAIT"),
+            ("4", "HEAVY", "READY", "", "PT ALPHA"), ("5", "COBRA", "U/S", "", "SPARES")]
+    for k, row in enumerate(rows):
+        y = (k + 1) * H / 12 + 10
+        for c, t in zip(cols, row):
+            if t:
+                dr.text((c * W + 14 + rnd.randint(-3, 3), y + rnd.randint(-3, 3)), t, fill=rnd.choice([(232, 232, 226), (226, 170, 60), (220, 80, 60)]), font=fw)
+
+
+def roster(im, dr):
+    """The duty roster: a typed sheet, DUTY ROSTER, the watch's names and times."""
+    W, H = im.size; rnd = random.Random(5)
+    dr.rectangle((0, 0, W, H), fill=(234, 230, 216))
+    dr.text((W * 0.2, 24), "DUTY ROSTER", fill=(30, 30, 28), font=FONT("courbd.ttf", 38))
+    f = FONT("cour.ttf", 22)
+    for k in range(14):
+        y = 90 + k * 28
+        dr.line((24, y + 26, W - 24, y + 26), fill=(160, 156, 146), width=1)
+        dr.text((30, y), f"{rnd.choice(['FLT LT', 'SGT', 'CPL', 'SAC', 'FG OFF'])} {rnd.choice(['HARRIS', 'MOORE', 'KHAN', 'WEBB', 'DAVIES', 'SHAW', 'PRICE'])}", fill=(40, 40, 36), font=f)
+        dr.text((W * 0.66, y), f"{rnd.choice(['0600', '1400', '2200'])}-{rnd.choice(['1400', '2200', '0600'])}", fill=(40, 40, 36), font=f)
+
+
+def sign(im, dr):
+    """SMOKING STRICTLY PROHIBITED: red capitals on a white enamel plate, as in the York photo."""
+    W, H = im.size
+    dr.rectangle((0, 0, W, H), fill=(236, 234, 228)); dr.rectangle((6, 6, W - 6, H - 6), outline=(170, 30, 26), width=6)
+    f = FONT("arialbd.ttf", 64)
+    for t, y in (("SMOKING", 0.12), ("STRICTLY PROHIBITED", 0.55)):
+        px_ = 64 if t == "SMOKING" else 50
+        f = FONT("arialbd.ttf", px_)
+        dr.text(((W - dr.textlength(t, font=f)) / 2, y * H), t, fill=(178, 30, 26), font=f)
+
+
+def clock(im, dr):
+    """The wall clock's dial (Zulu): white, black minute ticks, hour bars and numerals, ZULU under 12."""
+    W, H = im.size; c = W / 2
+    dr.ellipse((0, 0, W, H), fill=(238, 236, 230))
+    for k in range(60):
+        a = math.radians(k * 6); r0 = c * (0.84 if k % 5 else 0.76)
+        dr.line((c + r0 * math.sin(a), c - r0 * math.cos(a), c + c * 0.92 * math.sin(a), c - c * 0.92 * math.cos(a)), fill=(20, 20, 20), width=8 if k % 5 == 0 else 3)
+    f = FONT("arialbd.ttf", 52)
+    for h in range(1, 13):
+        a = math.radians(h * 30); r = c * 0.62; t = str(h)
+        dr.text((c + r * math.sin(a) - dr.textlength(t, font=f) / 2, c - r * math.cos(a) - 30), t, fill=(20, 20, 20), font=f)
+    fz = FONT("arialbd.ttf", 30)
+    dr.text((c - dr.textlength("ZULU", font=fz) / 2, c * 0.55), "ZULU", fill=(170, 30, 26), font=fz)
+
+
+def telex(im, dr):
+    """The teleprinter's paper: off-white, typed upper-case signal lines (a 1985 signal's look, nothing real)."""
+    W, H = im.size; rnd = random.Random(1985)
+    dr.rectangle((0, 0, W, H), fill=(232, 228, 210))
+    f = FONT("cour.ttf", 24)
+    words = ["ZZ", "FM", "RAF", "TO", "OPS", "SECRET", "FLASH", "TASK", "BORDER", "GRID", "TOT", "WILCO", "ACK", "STATUS", "REF"]
+    for k in range(int(H / 30)):
+        dr.text((16, 10 + k * 30), " ".join(rnd.choice(words) for _ in range(rnd.randint(2, 6))) + " " + str(rnd.randint(10, 99)) + str(rnd.randint(1000, 2359)), fill=(36, 36, 40), font=f)
+
+
+canvas("tote", tote, ROUGH["tote"]); canvas("roster", roster, ROUGH["roster"]); canvas("sign", sign, ROUGH["sign"])
+canvas("clock", clock, ROUGH["clock"]); canvas("telex", telex, ROUGH["telex"])
+canvas("red", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(150, 24, 22)), ROUGH["red"])
+canvas("ceramic", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(232, 228, 218)), ROUGH["ceramic"])
+a, r, ao, n = tile("green", "coat")                                       # (the coat: the office chair's cloth, an olive drab)
+put("coat", np.clip(a * np.array([1.05, 0.95, 0.62], np.float32) + np.array([0.06, 0.05, 0.0], np.float32), 0, 1), r, ao, n)
+a, r, ao, n = tile("steel", "galv")                                       # (galvanised duct steel: the cream steel greyed)
+put("galv", np.repeat(a.mean(-1, keepdims=True), 3, -1) * 0.85, r * 0.8, ao, n)
 save = lambda a, name: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(ROOT, name))
 save(albedo, "ops-props_albedo.png"); save(orm, "ops-props_orm.png"); save(normal, "ops-props_normal.png")
 print("props atlas written", ROOT)

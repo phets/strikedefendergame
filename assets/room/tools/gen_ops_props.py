@@ -47,6 +47,9 @@ CELL = {
     "paper_a": (512, 768, 256, 256), "paper_b": (768, 768, 256, 256),
     "wood": (1024, 0, 512, 512), "form_pink": (1536, 0, 256, 256), "form_white": (1792, 0, 256, 256),
     "diffuser": (1536, 256, 256, 256), "gloss_black": (1792, 256, 256, 256),
+    "tote": (1024, 512, 512, 512), "roster": (1536, 512, 256, 256), "clock": (1792, 512, 256, 256), "sign": (1536, 768, 512, 128),
+    "telex": (1024, 1024, 256, 512), "red": (1280, 1024, 256, 256), "coat": (1536, 1024, 256, 256), "ceramic": (1792, 1024, 256, 256),
+    "galv": (1280, 1280, 256, 256),
 }
 CELLS = list(CELL)
 INSET = 6                                                  # px kept clear inside a cell's edge (filtering, mips)
@@ -576,6 +579,170 @@ for poly in o.data.polygons:                                                    
         co = o.data.vertices[o.data.loops[li].vertex_index].co
         uvl[li].uv = ((co.x - x0) / (x1 - x0), (co.z - YB["bar"]) / (YB["h"] - 2 * YB["bar"]))
 PROPS.append(o)
+
+# ---------------------------------------------------------------- the dressing: the room staffed and in use
+# (The owner's "denser, alive, AAA" round, 2026-12-19; the lead's notes planning-room/york/dressing-plan.md.) The props
+# the builder animates are node trees: their moving parts are child nodes named as the code expects (the clock's
+# hands, each pivoting at the clock's centre; the teleprinter's paper; the ashtray's `smoke_origin` and the steaming
+# mug's `steam_origin`, empties), placed whole by roomProps.ts (a "live" spot), not merged.
+
+
+def child(parent, o, at=(0, 0, 0)):
+    """`o` (a done prop's object, its geometry about its own origin) made a child of `parent`, its origin at `at`."""
+    o.parent = parent; o.location = at
+    return o
+
+
+def empty(parent, name, at):
+    """An empty node `name` under `parent` at `at` (a place the code reads: smoke, steam)."""
+    e = bpy.data.objects.new(name, None); col.objects.link(e); e.parent = parent; e.location = at; e.empty_display_size = 0.02
+    return e
+
+
+def disc(p, c, r, y, cell, n=32, fit=True):
+    """A flat disc facing -y (the room) at depth `y`, centre `c` (x, z), radius `r`."""
+    return p.plane([(c[0] + r * math.cos(2 * math.pi * k / n), y, c[1] + r * math.sin(2 * math.pi * k / n)) for k in range(n)], cell, fit=fit, toward=(0, -1, 0))
+
+
+p = Part()                                                                                              # the wall clock (Zulu)
+p.cyl((0, 0, 0), (0, -0.045, 0), 0.178, "steel", n=32)                                                 # its cream rim
+disc(p, (0, 0), 0.158, -0.0455, "clock")                                                                # its dial
+clock_o = p.done("wall_clock")
+PROPS.append(clock_o)
+for name, length, width, y, cell in (("clock_hand_hour", 0.085, 0.012, -0.049, "black"), ("clock_hand_minute", 0.13, 0.008, -0.052, "black"),
+                                     ("clock_hand_second", 0.14, 0.003, -0.055, "red")):
+    h = Part()                                                                                          # (pointing at 12, about the centre)
+    h.box((0, y, length / 2 - 0.018), (width, 0.002, length + 0.036), cell)
+    if name == "clock_hand_second":
+        h.cyl((0, y - 0.002, 0), (0, y + 0.002, 0), 0.007, "red", n=10)
+    child(clock_o, h.done(name, bevel=False))
+
+p = Part()                                                                                              # the status tote board
+TB = {"w": 1.5, "h": 1.3, "bar": 0.04, "t": 0.04}
+for (cx, cz, sx, sz) in ((0, TB["bar"] / 2, TB["w"], TB["bar"]), (0, TB["h"] - TB["bar"] / 2, TB["w"], TB["bar"]),
+                         (-TB["w"] / 2 + TB["bar"] / 2, TB["h"] / 2, TB["bar"], TB["h"]), (TB["w"] / 2 - TB["bar"] / 2, TB["h"] / 2, TB["bar"], TB["h"])):
+    p.box((cx, -TB["t"] / 2, cz), (sx, TB["t"], sz), "steel")
+p.plane([(-TB["w"] / 2 + TB["bar"], -TB["t"] * 0.6, TB["bar"]), (TB["w"] / 2 - TB["bar"], -TB["t"] * 0.6, TB["bar"]),
+         (TB["w"] / 2 - TB["bar"], -TB["t"] * 0.6, TB["h"] - TB["bar"]), (-TB["w"] / 2 + TB["bar"], -TB["t"] * 0.6, TB["h"] - TB["bar"])], "tote", toward=(0, -1, 0))
+p.box((0, -TB["t"] - 0.03, 0.0), (TB["w"] * 0.5, 0.06, 0.015), "wood")                                 # its pencil ledge
+PROPS.append(p.done("tote_board"))
+p = Part()                                                                                              # the sign
+p.box((0, -0.003, 0), (0.6, 0.006, 0.15), "steel", fit_front="sign")
+PROPS.append(p.done("sign_smoking", bevel=False))
+p = Part()                                                                                              # the duty roster
+p.box((0, -0.004, 0), (0.42, 0.008, 0.56), "wood")
+p.plane([(-0.19, -0.0085, -0.26), (0.19, -0.0085, -0.26), (0.19, -0.0085, 0.24), (-0.19, -0.0085, 0.24)], "roster", toward=(0, -1, 0))
+p.box((0, -0.012, 0.25), (0.1, 0.01, 0.035), "metal")                                                  # its clip
+PROPS.append(p.done("duty_roster", bevel=False))
+
+p = Part()                                                                                              # a cable tray: 2.3 m (stretched along x)
+for y_ in (-0.05, -0.33):                                                                               # (origin: the wall at its start, its foot)
+    p.box((1.15, y_, 0.03), (2.3, 0.012, 0.06), "metal")
+for k in range(8):
+    p.box((0.15 + k * 0.29, -0.19, 0.004), (0.03, 0.29, 0.008), "metal")
+for x_ in (0.3, 1.45):                                                                                  # its wall brackets
+    p.box((x_, -0.17, -0.015), (0.03, 0.34, 0.03), "metal")
+for k, (y_, z_, r_) in enumerate(((-0.1, 0.025, 0.018), (-0.15, 0.022, 0.015), (-0.2, 0.028, 0.02), (-0.26, 0.02, 0.013), (-0.13, 0.055, 0.014))):
+    p.cyl((0, y_, z_), (2.3, y_, z_), r_, "black" if k % 2 == 0 else "gloss_black", n=8, caps=False)  # its cables
+PROPS.append(p.done("cable_tray", bevel=False))
+p = Part()                                                                                              # a duct: 2.3 m (stretched along x)
+p.box((1.15, 0, 0), (2.3, 0.5, 0.35), "galv")                                                          # (origin: its start, its middle)
+for x_ in (0.15, 2.15):                                                                                 # its joints' flanges
+    p.box((x_, 0, 0), (0.03, 0.54, 0.39), "galv")
+for x_ in (0.65, 1.65):                                                                                 # two vent grilles underneath
+    p.box((x_, 0, -0.176), (0.4, 0.3, 0.004), "black")
+    for k in range(7):
+        p.box((x_ - 0.18 + k * 0.06, 0, -0.18), (0.012, 0.28, 0.012), "galv")
+for x_ in (0.6, 1.7):                                                                                   # its hangers
+    p.cyl((x_, 0, 0.175), (x_, 0, 0.7), 0.006, "metal", n=6)
+PROPS.append(p.done("duct", bevel=False))
+
+p = Part()                                                                                              # the teleprinter on its stand
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        p.box((sx * 0.27, sy * 0.2, 0.33), (0.03, 0.03, 0.66), "metal")
+p.box((0, 0, 0.18), (0.56, 0.42, 0.02), "metal")                                                      # its low shelf
+p.box((0, 0.1, 0.27), (0.4, 0.25, 0.16), "beige")                                                     # a paper box on it
+p.box((0, 0, 0.67), (0.6, 0.46, 0.02), "metal")                                                       # its top
+p.box((0, 0.04, 0.78), (0.56, 0.36, 0.2), "steel")                                                    # the machine
+p.box((0, -0.18, 0.705), (0.5, 0.12, 0.05), "steel", rx=math.radians(12))                            # its keyboard's slope
+for row in range(3):
+    for k in range(11):
+        p.box((-0.2 + k * 0.04, -0.215 + row * 0.03, 0.735 + row * 0.006), (0.03, 0.022, 0.012), "black")
+p.cyl((-0.25, 0.12, 0.89), (0.25, 0.12, 0.89), 0.025, "black", n=12)                                    # the platen
+p.cyl((-0.22, 0.25, 0.75), (0.22, 0.25, 0.75), 0.05, "ceramic", n=14)                                   # the paper roll behind
+tele_o = p.done("teleprinter", round_=(0.003, 2))
+PROPS.append(tele_o)
+h = Part()                                                                                              # its paper, out of the platen
+h.plane([(-0.21, 0.0, 0.0), (0.21, 0.0, 0.0), (0.21, 0.04, 0.34), (-0.21, 0.04, 0.34)], "telex", toward=(0, -1, 0.1))
+child(tele_o, h.done("teleprinter_paper", bevel=False), (0, 0.13, 0.9))                                # (its origin the platen's top)
+
+p = Part()                                                                                              # a filing cabinet (origin: the floor at its back)
+FC = {"w": 0.47, "d": 0.62, "h": 1.32}
+p.box((0, -FC["d"] / 2, FC["h"] / 2), (FC["w"], FC["d"], FC["h"]), "metal")
+for k in range(4):
+    ajar = 0.14 if k == 2 else 0.0                                                                       # (the third drawer left ajar)
+    z_ = 0.05 + k * 0.315 + 0.15
+    p.box((0, -FC["d"] - 0.008 - ajar, z_), (FC["w"] - 0.03, 0.016, 0.29), "metal")
+    if ajar:
+        for sx in (-1, 1):
+            p.box((sx * (FC["w"] / 2 - 0.03), -FC["d"] - ajar / 2, z_), (0.012, ajar, 0.26), "metal")
+    p.box((0, -FC["d"] - 0.025 - ajar, z_ + 0.06), (0.14, 0.02, 0.025), "black")                       # its handle
+    p.box((0, -FC["d"] - 0.017 - ajar, z_ + 0.11), (0.08, 0.002, 0.03), "paper_a", fit_front="paper_a")  # its label
+PROPS.append(p.done("filing_cabinet"))
+
+p = Part()                                                                                              # binders and a stack of papers (origin: on the desk)
+for k, cell in enumerate(("black", "green", "red", "black", "beige")):
+    p.box((-0.12 + k * 0.058, 0.08, 0.155), (0.052, 0.27, 0.31), cell)
+p.box((0.2, -0.05, 0.03), (0.21, 0.3, 0.06), "paper_b", fit_front="paper_b")
+PROPS.append(p.done("binders"))
+
+p = Part()                                                                                              # the red hotline phone (the same phone, red)
+ph_body(p)
+red, beige = CELLS.index("red"), CELLS.index("beige")
+for f in p.bm.faces:
+    if f[p.cell] == beige:
+        f[p.cell] = red
+PROPS.append(p.done("red_phone", round_=(0.003, 2), sharp=10))
+
+p = Part()                                                                                              # a coat on its hook (origin: the hook on the wall)
+p.box((0, -0.02, 0.0), (0.02, 0.04, 0.02), "metal")
+bm = p.bm                                                                                               # the coat: shoulders, a body widening down
+prof = [(-0.2, -0.06, -0.02), (0.2, -0.06, -0.02), (0.25, -0.07, -0.85), (-0.25, -0.07, -0.85)]
+F = [bm.verts.new((x, y, z)) for (x, y, z) in prof]; B = [bm.verts.new((x, y + 0.11, z)) for (x, y, z) in prof]
+p.tag([bm.faces.new(F[::-1]), bm.faces.new(B)] + [bm.faces.new([F[i], F[(i + 1) % 4], B[(i + 1) % 4], B[i]]) for i in range(4)], "coat")
+for sx in (-1, 1):                                                                                      # its sleeves
+    p.box((sx * 0.235, -0.07, -0.33), (0.09, 0.1, 0.6), "coat", rz=sx * math.radians(4))
+p.box((0, -0.075, -0.035), (0.22, 0.04, 0.06), "coat")                                                  # its collar
+PROPS.append(p.done("coat", round_=(0.01, 2)))
+
+
+def mug(p):
+    """A mug in part `p` (origin: its foot's middle)."""
+    p.cyl((0, 0, 0), (0, 0, 0.095), 0.042, "ceramic", n=16)
+    p.cyl((0, 0, 0.0955), (0, 0, 0.096), 0.036, "gloss_black", n=16)                                   # (the coffee in it)
+    p.torus((0.052, 0, 0.05), 0.022, 0.006, "ceramic", n=12, m=6)
+
+
+p = Part(); mug(p)
+PROPS.append(p.done("mug", bevel=False))
+p = Part(); mug(p)
+mug_o = p.done("mug_steaming", bevel=False)
+PROPS.append(mug_o)
+empty(mug_o, "steam_origin", (0, 0, 0.1))
+p = Part()                                                                                              # the ashtray with its cigarette
+p.cyl((0, 0, 0), (0, 0, 0.022), 0.06, "metal", n=18)
+p.cyl((0, 0, 0.0222), (0, 0, 0.0224), 0.047, "black", n=18)
+p.cyl((0.02, 0, 0.026), (0.09, 0.01, 0.03), 0.0042, "ceramic", n=8)                                     # the cigarette on its rest
+p.cyl((0.09, 0.01, 0.03), (0.096, 0.0105, 0.0303), 0.0043, "red", n=8)                                  # its lit tip
+ash_o = p.done("ashtray", bevel=False)
+PROPS.append(ash_o)
+empty(ash_o, "smoke_origin", (0.097, 0.0106, 0.0305))
+p = Part()                                                                                              # the pencil cup
+p.cyl((0, 0, 0), (0, 0, 0.1), 0.035, "black", n=14)
+for k, (dx, dy, tilt) in enumerate(((0.01, 0.0, 0.1), (-0.012, 0.008, -0.12), (0.0, -0.012, 0.05), (0.014, 0.012, -0.05))):
+    p.cyl((dx, dy, 0.02), (dx + tilt * 0.12, dy, 0.17), 0.0038, ("orange", "red", "beige", "orange")[k], n=6)
+PROPS.append(p.done("pencil_cup", bevel=False))
 
 # ---------------------------------------------------------------- the frame turned to glTF's (front +Z), UV2, export
 # (Each prop was built with its front toward Blender's -Y, glTF's +Z: the exporter's Y-up turn does the rest.)

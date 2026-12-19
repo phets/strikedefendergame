@@ -15,9 +15,20 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { floats } from './roomModules';
 
-/** A prop's spot: the file's node `prop`, its origin's place `at`, its turn `yaw` (rad), its stretch along its x, and
- * the name its mesh keeps (a moving or drawn part: not merged). */
-export interface PropSpot { prop: string; at: THREE.Vector3; yaw: number; stretch?: number; keep?: string }
+/** A prop's spot: the file's node `prop`, its origin's place `at`, its turn `yaw` (rad), its stretch along its x, the
+ * name its mesh keeps (a moving or drawn part: not merged), or the name its whole node tree keeps (`live`: placed as
+ * it is, its child nodes' names, pivots and empties kept, for the code to animate: the clock's hands, the
+ * teleprinter's paper, the smoke's and the steam's origins). */
+export interface PropSpot { prop: string; at: THREE.Vector3; yaw: number; stretch?: number; keep?: string; live?: string }
+
+/** The node tree `node` placed whole at `at` (its matrix in the file kept under it), named `name`. */
+function liveTree(node: THREE.Object3D, at: THREE.Matrix4, name: string): THREE.Object3D {
+  const c = node.clone(true);
+  at.clone().multiply(node.matrixWorld).decompose(c.position, c.quaternion, c.scale);
+  c.name = name;
+  c.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  return c;
+}
 
 /** The props of the file `file` (its nodes by name) set at `spots`: the still ones merged into one mesh a material, the
  * kept ones (`keep`) each its own mesh by that name. A spot whose node the file lacks is skipped. */
@@ -31,6 +42,7 @@ export function propsOf(file: THREE.Object3D, spots: readonly PropSpot[]): THREE
     const node = file.getObjectByName(s.prop);
     if (!node) continue;
     const at = new THREE.Matrix4().compose(s.at, new THREE.Quaternion().setFromAxisAngle(up, s.yaw), new THREE.Vector3(s.stretch ?? 1, 1, 1));
+    if (s.live) { g.add(liveTree(node, at, s.live)); continue; }
     node.traverse(o => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;

@@ -185,7 +185,43 @@ export function propSpots(m: MapPlace, lay: OpsLayout = opsLayout()): PropSpot[]
     { prop: 'desk_phone', at: panel.clone().add(v(lay.deskPhone.dx, 0, lay.deskPhone.dz)), yaw: rad(lay.deskPhone.yaw), keep: `${TABLE_TOP.carried}phone` },
     { prop: 'papers', at: panel.clone().add(v(lay.papers.dx, 0, lay.papers.dz)), yaw: rad(lay.papers.yaw), keep: `${TABLE_TOP.carried}papers` },
     { prop: 'bin', at: onDesk(lay.bin, f), yaw: deskYaw + rad(lay.bin.yaw) });
+  out.push(...dressingSpots(t, lay, panel, onDesk, deskYaw));
   return out;
+}
+
+/** The dressing's places off the walls, m: a flat thing's back (clear of the steel posts), a filing cabinet's (clear of
+ * the bays' wooden ledge, 0.23 m out); the desk's top. */
+const DRESS_OFF = { wall: 0.12, cabinet: 0.25, deskTop: 0.75 } as const;
+
+/** The dressing's spots (the owner's "denser, alive" round, 2026-12-19; opsLayout.json dressing) round the turned table
+ * `t`: the wall things, the cable trays and the duct, the teleprinter, the filing cabinets, the desk's binders and red
+ * phone, the second chair, and on the table's phone panel `panel` the mugs, the ashtray and the pencil cup (carried
+ * with its top: roomModules.ts TABLE_TOP). The clock, the teleprinter, the ashtray and the steaming mug are placed
+ * whole (`live`): the builder animates their named child nodes. */
+function dressingSpots(t: MapPlace, lay: OpsLayout, panel: THREE.Vector3, onDesk: (o: { dx: number; dz: number }, y: number) => THREE.Vector3, deskYaw: number): PropSpot[] {
+  const D = lay.dressing, f = t.floor, { eastX, northZ, westX, southZ, at: onWall } = wallPlaces(t, lay), bay = lay.walls.bay;
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const wallSpot = (prop: string, o: { wall: OpsWall; along: number }, y: number, extra: Partial<PropSpot> = {}): PropSpot => {
+    const q = onWall(o.wall, o.along, DRESS_OFF.wall);
+    return { prop, at: v(q.x, f + y, q.z), yaw: WALL_YAW[o.wall], ...extra };
+  };
+  const onPanel = (o: { dx: number; dz: number }) => panel.clone().add(v(o.dx, 0, o.dz));
+  const T = TABLE_TOP.carried, tele = D.teleprinter, ch = D.chair2;
+  return [
+    wallSpot('wall_clock', D.clock, D.clock.y, { live: 'ops room wall clock' }), wallSpot('tote_board', D.tote, D.tote.foot),
+    wallSpot('sign_smoking', D.sign, D.sign.y), wallSpot('duty_roster', D.roster, D.roster.y), wallSpot('coat', D.coat, D.coat.y),
+    { prop: 'cable_tray', at: v(westX, f + D.trays.y, northZ), yaw: 0, stretch: (eastX - westX) / bay },
+    { prop: 'cable_tray', at: v(eastX, f + D.trays.y, northZ), yaw: WALL_YAW.east, stretch: (southZ - northZ) / bay },
+    { prop: 'duct', at: v(westX, f + D.duct.y, t.z + D.duct.z), yaw: 0, stretch: (eastX - westX) / bay },
+    { prop: 'teleprinter', at: v(t.x + tele.x, f, t.z + tele.z), yaw: rad(tele.yaw), live: 'ops room teleprinter' },
+    ...D.filing.map(x => ({ prop: 'filing_cabinet', at: v(t.x + x, f, northZ + DRESS_OFF.cabinet), yaw: 0 })),
+    { prop: 'binders', at: onDesk(D.binders, f + DRESS_OFF.deskTop), yaw: deskYaw + rad(D.binders.yaw) },
+    { prop: 'red_phone', at: onDesk(D.redPhone, f + DRESS_OFF.deskTop), yaw: deskYaw + rad(D.redPhone.yaw) },
+    { prop: 'chair_green', at: v(t.x + ch.x, f, t.z + ch.z), yaw: rad(ch.yaw) },
+    ...D.mugs.map((o, k) => (k === 0 ? { prop: 'mug_steaming', at: onPanel(o), yaw: 0.6, live: `${T}mug steaming` } : { prop: 'mug', at: onPanel(o), yaw: -0.4 + k, keep: `${T}mug ${k}` })),
+    { prop: 'ashtray', at: onPanel(D.ashtray), yaw: 0.3, live: `${T}ashtray` },
+    { prop: 'pencil_cup', at: onPanel(D.pencilCup), yaw: 0, keep: `${T}pencil cup` },
+  ];
 }
 
 /** The vertical. */
