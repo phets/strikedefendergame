@@ -289,14 +289,14 @@ PROPS.append(p.done("chair_green", round_=(0.012, 3)))
 # - the handset: one long slab, its ends sloped and tapered, lying in a channel along the left side and following the
 #   slope (its mouthpiece end flush with the front-left corner, the earpiece high at the back), a dark gap between it and
 #   the body;
-# - the keypad: a dark panel at the front right with 5 x 5 raised square keys: the left two columns dark function keys
-#   (L1, L2, L3, ICM, TRF; three with red lamps, the bell, CONF), the right three the cream 1-9, *, 0, #, and M, - and
+# - the keypad: a dark panel at the front right with 6 x 5 keys: the left three columns dark function keys
+#   (L1, L2, L3, ICM, TRF), a column of red lamps, a column of dark keys (blank, the bell, CONF), the right three the cream 1-9, *, 0, #, and M, - and
 #   R dark along the front; their tops carry the atlas's keypad cell by their place on the panel (PH_PANEL);
 # - the cord: a thick round black coil, swept along a smooth line: off the left side in a loose loop on the desk, or
 #   hanging in a loop under the wall phone.
 PH = {"w": 0.21, "d": 0.27, "plinth": 0.008, "front": 0.018, "back": 0.069, "brk": (0.045, 0.066), "chan": 0.072, "drop": 0.0, "gap": 0.004}
-PH_PANEL = {"x0": -0.03, "x1": 0.075, "y0": -0.098, "y1": 0.008, "keys": 5, "key": 0.016, "up": 0.0012}
-PH_HANDSET = {"w": 0.062, "t": 0.032, "black": 0.01, "lift": 0.006, "taper": (0.036, 0.045), "inset": (0.012, 0.016)}
+PH_PANEL = {"x0": -0.034, "x1": 0.088, "y0": -0.098, "y1": 0.008, "cols": 6, "rows": 5, "key": 0.0155, "lamp": 0.0065, "up": 0.0012}
+PH_HANDSET = {"w": 0.062, "t": 0.032, "black": 0.01, "lift": 0.006, "taper": (0.036, 0.045), "inset": (0.012, 0.016), "chamfer": 0.022}
 PH_CORD = {"coil": 0.0072, "wire": 0.0026, "pitch": 0.0062, "sides": 6, "segs": 9}
 
 
@@ -343,12 +343,15 @@ def ph_body(p):
     ph_wedge(p, -hw, hw, 0.0)                                                                          # the body
     K = PH_PANEL                                                                                       # the keypad's panel
     ph_slab_on_slope(p, K["x0"], K["x1"], K["y0"], K["y1"], -0.0015, 0.0025, "gloss_black", keys_cell="keypad")
-    px, py = (K["x1"] - K["x0"]) / K["keys"], (K["y1"] - K["y0"]) / K["keys"]
-    for col in range(K["keys"]):
-        for row in range(K["keys"]):
-            cream = col >= 2 and row >= 1                          # (rows from the front: row 0 M, -, R; rows 1-4 the digits)
+    # (Six columns, as on the owner's phone: the line keys, a column of red lamps, a column of dark keys (blank, the
+    # bell, CONF), and the three of the cream digits; rows from the front: TRF, lamp, CONF, M, -, R first.)
+    px, py = (K["x1"] - K["x0"]) / K["cols"], (K["y1"] - K["y0"]) / K["rows"]
+    for col in range(K["cols"]):
+        for row in range(K["rows"]):
+            cream = col >= 3 and row >= 1
+            size = K["lamp"] if col == 1 else K["key"]                   # (the lamps: small windows, not keys)
             cx, cy = K["x0"] + (col + 0.5) * px, K["y0"] + (row + 0.5) * py
-            ph_slab_on_slope(p, cx - K["key"] / 2, cx + K["key"] / 2, cy - K["key"] * 0.42, cy + K["key"] * 0.42, 0.001, K["up"],
+            ph_slab_on_slope(p, cx - size / 2, cx + size / 2, cy - size * 0.42, cy + size * 0.42, 0.001, K["up"] * (0.5 if col == 1 else 1),
                              "beige" if cream else "gloss_black", keys_cell="keypad")
     H = PH_HANDSET                                                                                     # the handset
     # (Its own piece, standing a little proud of the body (the owner, 2026-12-19): bent at the body's break with the same
@@ -363,7 +366,10 @@ def ph_body(p):
     for (lo, hi, cell) in ((0.0, hb, "gloss_black"), (hb, t, "beige")):                                 # (its black half near-black)
         (f0, b0), (f1, b1) = end(lo), end(hi)
         prof = [(f0, lo), (yb, lo), (b0, lo), (b1, hi), (yb, hi), (f1, hi)]                             # its side: bent at the break
-        L = [bm.verts.new((x0, y, base(y) + z)) for (y, z) in prof]; R = [bm.verts.new((x1, y, base(y) + z)) for (y, z) in prof]
+        # (Its inner top edge, toward the keypad, cut away in a broad slanted face (the owner's outline, 2026-12-19): the
+        # cream half's inner side leans in by H chamfer at its top.)
+        cut = lambda z: H["chamfer"] * max(0.0, z - hb) / (t - hb)
+        L = [bm.verts.new((x0, y, base(y) + z)) for (y, z) in prof]; R = [bm.verts.new((x1 - cut(z), y, base(y) + z)) for (y, z) in prof]
         fs = [bm.faces.new(L[::-1]), bm.faces.new(R)] + [bm.faces.new([L[i], L[(i + 1) % 6], R[(i + 1) % 6], R[i]]) for i in range(6)]
         p.tag(fs, cell)
         p.tag([fs[2 + 2], fs[2 + 5]], "beige")                           # (its end caps cream: the black half shows only along its sides)

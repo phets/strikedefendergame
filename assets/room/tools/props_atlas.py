@@ -152,26 +152,30 @@ def paper(seed, tint=(232, 228, 214)):
 
 
 def keypad(im, dr):
-    """The owner's phone's keypad panel (2026-12-19; gen_ops_props.py PH_PANEL: the panel's and its raised keys' tops
-    take this cell by their place on it): the dark panel, 5 x 5 keys, the left two columns dark function keys (L1, L2,
-    L3, ICM, TRF; three red lamps, the bell, CONF), the right three the cream 1-9, *, 0, # and, along the front, M, -
-    and R, dark. Row 0 is the panel's front, at the cell's foot."""
+    """The owner's phone's keypad panel (2026-12-19; gen_ops_props.py PH_PANEL: the panel's and its keys' tops take this
+    cell by their place on it): the dark panel, 6 x 5 keys as on his phone: the line keys L1, L2, L3, ICM and TRF; a
+    column of red lamp windows; a column of dark keys (three blank, the bell, CONF); the cream 1-9, *, 0, #; and M, -
+    and R dark along the front. Row 0 is the panel's front, at the cell's foot."""
     W, H = im.size
     dr.rectangle((0, 0, W, H), fill=(13, 13, 15))
-    labels = {(0, 4): "L1", (0, 3): "L2", (0, 2): "L3", (0, 1): "ICM", (0, 0): "TRF", (1, 1): "BELL", (1, 0): "CONF",
-              (2, 0): "M", (3, 0): "-", (4, 0): "R"}
+    cols, rows, key, lamp = 6, 5, 0.0155, 0.0065                        # (PH_PANEL's)
+    pw, ph = 0.122 / cols, 0.106 / rows                                # (its pitch, m: the panel's 0.122 x 0.106 m)
+    labels = {(0, 4): "L1", (0, 3): "L2", (0, 2): "L3", (0, 1): "ICM", (0, 0): "TRF", (2, 1): "BELL", (2, 0): "CONF",
+              (3, 0): "M", (4, 0): "-", (5, 0): "R"}
     digits = ["123", "456", "789", "*0#"]
-    hw, hh = 0.73 * W / 10, 0.64 * H / 10
-    for col in range(5):
-        for row in range(5):
-            cx, cy = (col + 0.5) * W / 5, (1 - (row + 0.5) / 5) * H
-            cream = col >= 2 and row >= 1
+    for col in range(cols):
+        for row in range(rows):
+            cx, cy = (col + 0.5) * W / cols, (1 - (row + 0.5) / rows) * H
+            size = lamp if col == 1 else key
+            hw, hh = size / pw / 2 * W / cols, size * 0.84 / ph / 2 * H / rows
+            cream = col >= 3 and row >= 1
+            if col == 1:                                                  # a red lamp window
+                dr.rectangle((cx - hw, cy - hh, cx + hw, cy + hh), fill=(112, 16, 14))
+                continue
             dr.rectangle((cx - hw, cy - hh, cx + hw, cy + hh), fill=(226, 214, 180) if cream else (22, 22, 25))
-            t = digits[4 - row][col - 2] if cream else labels.get((col, row), "")
-            if col == 1 and row >= 2:                                    # a line key's red lamp
-                dr.rectangle((cx - hw * 0.55, cy - hh * 0.45, cx + hw * 0.1, cy + hh * 0.45), fill=(170, 26, 22))
+            t = digits[4 - row][col - 3] if cream else labels.get((col, row), "")
             if t:
-                f = FONT("arialbd.ttf", 44 if cream else (22 if len(t) > 2 else 28))
+                f = FONT("arialbd.ttf", 40 if cream else (18 if len(t) > 2 else 24))
                 dr.text((cx - dr.textlength(t, font=f) / 2, cy - f.getbbox(t)[3] / 2 - 2), t, fill=(28, 28, 28) if cream else (210, 210, 205), font=f)
 
 
