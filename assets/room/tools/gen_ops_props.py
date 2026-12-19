@@ -294,7 +294,7 @@ PROPS.append(p.done("chair_green", round_=(0.012, 3)))
 #   R dark along the front; their tops carry the atlas's keypad cell by their place on the panel (PH_PANEL);
 # - the cord: a thick round black coil, swept along a smooth line: off the left side in a loose loop on the desk, or
 #   hanging in a loop under the wall phone.
-PH = {"w": 0.21, "d": 0.27, "plinth": 0.008, "front": 0.022, "back": 0.076, "brk": (0.02, 0.036), "chan": 0.072, "drop": 0.0, "gap": 0.004}
+PH = {"w": 0.21, "d": 0.27, "plinth": 0.008, "front": 0.022, "back": 0.076, "brk": (0.02, 0.066), "chan": 0.072, "drop": 0.0, "gap": 0.004}
 PH_PANEL = {"x0": -0.03, "x1": 0.075, "y0": -0.098, "y1": 0.008, "keys": 5, "key": 0.016, "up": 0.0012}
 PH_HANDSET = {"w": 0.062, "t": 0.032, "black": 0.01, "lift": (0.016, 0.03), "taper": (0.036, 0.045), "inset": (0.012, 0.016)}
 PH_CORD = {"coil": 0.0072, "wire": 0.0026, "pitch": 0.0062, "sides": 6, "segs": 9}
