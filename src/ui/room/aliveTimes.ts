@@ -41,7 +41,7 @@ export function clockAngles(utcMs: number, out: ClockHands): ClockHands {
 
 /** The tube's faltering: the slot it may happen once in, its chance a slot, how long it lasts (least, most), how many
  * dips (least, most), and how far a dip takes the light down (least, most: never out). */
-export const FLICKER = { slotS: 60, chance: 0.45, durS: [0.35, 0.8], dips: [2, 3], depth: [0.35, 0.6] } as const;
+export const FLICKER = { slotS: 60, chance: 0.45, durS: [0.35, 0.8], dips: [2, 3], depth: [0.6, 0.85] } as const;
 
 /** The tube's light at time `tS` (1: steady): within a faltering, smooth dips, each a half sine, gaps between them. */
 export function flickerAt(tS: number): number {

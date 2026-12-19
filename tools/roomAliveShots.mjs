@@ -24,10 +24,14 @@ const CROP = { beam: { x: 0, y: 0, width: 960, height: 640 }, lamps: { x: 1040, 
 const browser = await launchBrowser([...AWAKE_FLAGS, WEBGPU_FLAG]);
 const errors = [], report = { errors };
 
-/** The first time the tube's light is at its lowest in a faltering, s. */
+/** The time the tube's light is at its lowest in its first faltering, s. */
 function flickerTime() {
-  for (let t = 0; t < 2000; t += 0.005) if (flickerAt(t) < 0.6) return t;
-  return null;
+  let t = 0;
+  while (t < 2000 && flickerAt(t) === 1) t += 0.005;
+  if (t >= 2000) return null;
+  let low = t;
+  for (let u = t; u < t + 1; u += 0.002) if (flickerAt(u) < flickerAt(low)) low = u;
+  return low;
 }
 
 /** The gallery at rest, live, in `context`, ready and settled. */
