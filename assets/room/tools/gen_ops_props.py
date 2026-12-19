@@ -864,9 +864,14 @@ for x_, h_, cell in ((-0.13, 0.315, "black"), (-0.066, 0.3, "green"), (-0.004, 0
     p.box((x_, -0.061, h_ * 0.66), (0.042, 0.002, 0.1), "paper_a", fit_front="paper_a")              # its spine's label
     p.cyl((x_, -0.06, h_ * 0.25), (x_, -0.064, h_ * 0.25), 0.014, "black", n=12)                      # its finger hole
     p.cyl((x_, -0.063, h_ * 0.25), (x_, -0.0645, h_ * 0.25), 0.017, "metal", n=12)                    # its ring
-p.box((0.2, -0.05, 0.03), (0.21, 0.3, 0.06), "paper_b", fit_front="paper_b")
-p.box((0.21, -0.04, 0.09), (0.31, 0.28, 0.058), "beige", rz=math.radians(9))                         # a binder lying flat
-p.box((0.21 - 0.022, -0.04 - 0.141, 0.09), (0.12, 0.002, 0.035), "paper_a", fit_front="paper_a", rz=math.radians(9))
+# (The papers and the binder lying on them beside the upright ones, 2 cm clear of the last (its right side x 0.089):
+# the binder turned so its spine faces west, as the upright ones' face the gallery; the owner, 2026-12-19, "the yellow
+# block is clipping through the blue folder".)
+FLAT = {"x": 0.11 + 0.14, "y": -0.02}
+p.box((FLAT["x"], FLAT["y"], 0.03), (0.21, 0.3, 0.06), "paper_b", fit_front="paper_b")
+p.box((FLAT["x"], FLAT["y"], 0.0905), (0.28, 0.31, 0.058), "beige")                                   # a binder lying flat
+p.plane([(FLAT["x"] - 0.1405, FLAT["y"] + 0.06, 0.074), (FLAT["x"] - 0.1405, FLAT["y"] - 0.06, 0.074),
+         (FLAT["x"] - 0.1405, FLAT["y"] - 0.06, 0.106), (FLAT["x"] - 0.1405, FLAT["y"] + 0.06, 0.106)], "paper_a", toward=(-1, 0, 0))  # its label
 PROPS.append(p.done("binders"))
 
 p = Part()                                                                                              # the red hotline phone (the same phone, red)
