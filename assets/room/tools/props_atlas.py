@@ -58,8 +58,11 @@ def soften(a, keep):
     return m + (a - m) * keep
 
 
-for name in ("orange", "green", "beige", "black", "board"):
+for name in ("orange", "green", "black", "board"):
     put(name, *tile(name))
+# (Beige: the phones' warm, slightly yellow matt plastic, the owner's phone of 2026-12-19.)
+a, r, ao, n = tile("beige")
+put("beige", np.clip(soften(a, 0.5) * np.array([1.03, 0.97, 0.74], np.float32), 0, 1), np.clip(r + 0.1, 0, 1), ao, soften(n, 0.5))
 a, r, ao, n = tile("screen")
 put("screen", soften(a, 0.25), soften(r, 0.3), soften(ao, 0.3), soften(n, 0.3))
 # cream steel: the room's own enamel (its sheet's tile); metal: the same tile, grey and darker (painted steel)
@@ -148,21 +151,27 @@ def paper(seed, tint=(232, 228, 214)):
 
 
 def keypad(im, dr):
-    """The owner's phone's keypad (2026-12-19, the lead's notes planning-room/york/phone-reference.png): a recessed dark
-    grey panel, twelve cream keys (1-9, *, 0, #) in three columns at its right, a column of dark line keys with small red
-    lamps at its left, big enough to read from the gallery."""
+    """The owner's phone's keypad panel (2026-12-19; gen_ops_props.py PH_PANEL: the panel's and its raised keys' tops
+    take this cell by their place on it): the dark panel, 5 x 5 keys, the left two columns dark function keys (L1, L2,
+    L3, ICM, TRF; three red lamps, the bell, CONF), the right three the cream 1-9, *, 0, # and, along the front, M, -
+    and R, dark. Row 0 is the panel's front, at the cell's foot."""
     W, H = im.size
-    dr.rectangle((0, 0, W, H), fill=(46, 48, 52))
-    f = FONT("arialbd.ttf", 56); keys = "123456789*0#"
-    kw, kh, gx, gy, x0, y0 = W * 0.17, H * 0.17, W * 0.035, H * 0.055, W * 0.40, H * 0.06
-    for k, ch in enumerate(keys):
-        x, y = x0 + (k % 3) * (kw + gx), y0 + (k // 3) * (kh + gy)
-        dr.rounded_rectangle((x, y, x + kw, y + kh), 8, fill=(226, 218, 196))
-        dr.text((x + kw / 2 - dr.textlength(ch, font=f) / 2, y + kh * 0.08), ch, fill=(30, 30, 30), font=f)
-    for k in range(4):                                                                                   # the line keys and their lamps
-        y = y0 + k * (kh + gy)
-        dr.rounded_rectangle((W * 0.05, y, W * 0.05 + kw, y + kh), 8, fill=(24, 25, 28))
-        dr.rectangle((W * 0.05 + kw + gx * 0.5, y + kh * 0.3, W * 0.05 + kw + gx * 0.5 + kw * 0.35, y + kh * 0.7), fill=(150, 28, 24))
+    dr.rectangle((0, 0, W, H), fill=(34, 35, 38))
+    labels = {(0, 4): "L1", (0, 3): "L2", (0, 2): "L3", (0, 1): "ICM", (0, 0): "TRF", (1, 1): "BELL", (1, 0): "CONF",
+              (2, 0): "M", (3, 0): "-", (4, 0): "R"}
+    digits = ["123", "456", "789", "*0#"]
+    hw, hh = 0.73 * W / 10, 0.64 * H / 10
+    for col in range(5):
+        for row in range(5):
+            cx, cy = (col + 0.5) * W / 5, (1 - (row + 0.5) / 5) * H
+            cream = col >= 2 and row >= 1
+            dr.rectangle((cx - hw, cy - hh, cx + hw, cy + hh), fill=(222, 210, 178) if cream else (52, 53, 57))
+            t = digits[4 - row][col - 2] if cream else labels.get((col, row), "")
+            if col == 1 and row >= 2:                                    # a line key's red lamp
+                dr.rectangle((cx - hw * 0.55, cy - hh * 0.45, cx + hw * 0.1, cy + hh * 0.45), fill=(170, 26, 22))
+            if t:
+                f = FONT("arialbd.ttf", 44 if cream else (22 if len(t) > 2 else 28))
+                dr.text((cx - dr.textlength(t, font=f) / 2, cy - f.getbbox(t)[3] / 2 - 2), t, fill=(28, 28, 28) if cream else (210, 210, 205), font=f)
 
 
 canvas("plot", plot, ROUGH["plot"])

@@ -282,62 +282,164 @@ p.box((0, 0.28, 0.80), (0.43, 0.065, 0.36), "green", rx=math.radians(-8))       
 PROPS.append(p.done("chair_green", round_=(0.012, 3)))
 
 # ---------------------------------------------------------------- the phones and the papers
-# The owner's phone (2026-12-19, the lead's notes planning-room/york/phone-reference.png): a 1980s cream key-system desk
-# phone. A low wedge body, the handset lying lengthwise along its left side in a raised cradle, a recessed dark keypad
-# panel at the front right (the atlas's keypad: twelve cream keys and a column of dark line keys with red lamps), a flat
-# slope behind it, a black coiled cord from the handset's front end. The wall phone is the same body turned onto a
-# small bracket, its keypad facing the room.
-PH = {"w": 0.24, "d": 0.22, "front": 0.035, "back": 0.072, "plinth": 0.006}
+# The owner's phone (2026-12-19; the lead's notes planning-room/york/phone-reference.png), modelled from the photo: a
+# 1980s cream key-system desk phone (desk_phone) and the same phone on a wall bracket (wall_phone).
+# - the body: a wedge on a dark plinth, thin at its front edge and rising steadily to its back, one sloped top, its
+#   edges softly rounded; a slightly raised plateau on the slope at the back right, behind the keypad;
+# - the handset: one long slab, its ends sloped and tapered, lying in a channel along the left side and following the
+#   slope (its mouthpiece end flush with the front-left corner, the earpiece high at the back), a dark gap between it and
+#   the body;
+# - the keypad: a dark panel at the front right with 5 x 5 raised square keys: the left two columns dark function keys
+#   (L1, L2, L3, ICM, TRF; three with red lamps, the bell, CONF), the right three the cream 1-9, *, 0, #, and M, - and
+#   R dark along the front; their tops carry the atlas's keypad cell by their place on the panel (PH_PANEL);
+# - the cord: a thick round black coil, swept along a smooth line: off the left side in a loose loop on the desk, or
+#   hanging in a loop under the wall phone.
+PH = {"w": 0.21, "d": 0.27, "plinth": 0.008, "front": 0.022, "back": 0.076, "chan": 0.072, "drop": 0.0, "gap": 0.004}
+PH_PANEL = {"x0": -0.03, "x1": 0.075, "y0": -0.098, "y1": 0.008, "keys": 5, "key": 0.016, "up": 0.0035}
+PH_PLATEAU = {"x0": -0.03, "y0": 0.03, "up": 0.006}
+PH_HANDSET = {"w": 0.07, "t": 0.05, "taper": (0.045, 0.055)}
+PH_CORD = {"coil": 0.0105, "wire": 0.0036, "pitch": 0.011, "sides": 6, "segs": 10}
 
 
-def slope(y):
-    """The body's top's height at depth `y` (front -d/2 to back +d/2)."""
+def ph_top(y):
+    """The body's sloped top's height at depth `y` (its front -d/2 to its back +d/2)."""
     return PH["front"] + (y + PH["d"] / 2) / PH["d"] * (PH["back"] - PH["front"])
 
 
-def phone(p, cord):
-    """The phone's body, keypad, cradle and handset into part `p` (desk frame: its foot at z 0, its front -y), and its
-    coiled cord along `cord` (points; none: no cord)."""
-    bm, hw, hd = p.bm, PH["w"] / 2, PH["d"] / 2
-    p.box((0, 0, PH["plinth"] / 2), (PH["w"] - 0.01, PH["d"] - 0.01, PH["plinth"]), "black")           # its dark foot
-    z0 = PH["plinth"]
-    pts = [(-hw, -hd, z0), (hw, -hd, z0), (hw, hd, z0), (-hw, hd, z0), (-hw, -hd, slope(-hd)), (hw, -hd, slope(-hd)), (hw, hd, slope(hd)), (-hw, hd, slope(hd))]
+def ph_wedge(p, x0, x1, lower, cell="beige"):
+    """A wedge of the body from x0 to x1, its top `lower` under the slope, on the plinth."""
+    bm, hd, z0 = p.bm, PH["d"] / 2, PH["plinth"]
+    pts = [(x0, -hd, z0), (x1, -hd, z0), (x1, hd, z0), (x0, hd, z0),
+           (x0, -hd, ph_top(-hd) - lower), (x1, -hd, ph_top(-hd) - lower), (x1, hd, ph_top(hd) - lower), (x0, hd, ph_top(hd) - lower)]
     vs = [bm.verts.new(q) for q in pts]
-    p.tag([bm.faces.new([vs[i] for i in q]) for q in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))], "beige")
-    k0, k1, y0, y1 = -0.035, hw - 0.012, -hd + 0.012, 0.012                                              # the keypad, recessed
-    p.plane([(k0, y0, slope(y0) + 0.0012), (k1, y0, slope(y0) + 0.0012), (k1, y1, slope(y1) + 0.0012), (k0, y1, slope(y1) + 0.0012)], "keypad", toward=(0, -0.18, 1))
-    cx = -hw + 0.034                                                                                   # the cradle and the handset
-    p.box((cx, 0.0, (z0 + slope(hd)) / 2 + 0.006), (0.064, PH["d"] - 0.008, slope(hd) - z0 + 0.012), "beige")
-    top = slope(hd) + 0.012
-    p.box((cx, 0.0, top + 0.016), (0.054, 0.2, 0.026), "beige")                                          # its grip
-    for sy in (-1, 1):                                                                                  # its ear and mouth pieces
-        p.box((cx, sy * 0.085, top + 0.02), (0.06, 0.05, 0.04), "beige")
-    for a_, b_ in zip(cord, cord[1:]):
-        p.cyl(a_, b_, 0.0032, "black", n=5, caps=False)
+    return p.tag([bm.faces.new([vs[i] for i in q]) for q in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))], cell)
 
 
-def coil(a, b, turns, r):
-    """A coiled cord's points from `a` to `b`, `turns` loops of radius `r` round the line between."""
-    a, b = Vector(a), Vector(b); d = (b - a); u = d.normalized()
-    side = u.cross(Vector((0, 0, 1))) if abs(u.z) < 0.9 else u.cross(Vector((1, 0, 0))); side.normalize(); up = u.cross(side)
-    n = turns * 8
-    return [tuple(a + d * (k / n) + (side * math.cos(k * math.pi / 4) + up * math.sin(k * math.pi / 4)) * r) for k in range(n + 1)]
+def ph_slab_on_slope(p, x0, x1, y0, y1, lift, thick, cell, keys_cell=None):
+    """A box lying on the slope: x0..x1 across, y0..y1 along, its foot `lift` over the slope, `thick` high."""
+    bm = p.bm
+    lo = [(x0, y0, ph_top(y0) + lift), (x1, y0, ph_top(y0) + lift), (x1, y1, ph_top(y1) + lift), (x0, y1, ph_top(y1) + lift)]
+    hi = [(x, y, z + thick) for (x, y, z) in lo]
+    vs = [bm.verts.new(q) for q in lo + hi]
+    fs = [bm.faces.new([vs[i] for i in q]) for q in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))]
+    p.tag(fs, cell)
+    if keys_cell:
+        p.tag([fs[1]], keys_cell)                                    # its top: the keypad's cell, by its place (ph_keypad_uv)
+    return fs
+
+
+def ph_body(p):
+    """The phone's body, plateau, keypad and handset into part `p` (desk frame: its foot at z 0, its front -y)."""
+    hw, hd = PH["w"] / 2, PH["d"] / 2
+    p.box((0, 0, PH["plinth"] / 2), (PH["w"] - 0.008, PH["d"] - 0.008, PH["plinth"]), "black")         # the dark plinth
+    xc = -hw + PH["chan"]                                                                              # the channel's right wall
+    ph_wedge(p, xc, hw, 0.0)                                                                           # the body
+    ph_wedge(p, -hw, xc, PH["drop"])                                                                   # the channel's floor
+    # (The body's wall along the channel, dark: the shadow gap beside the handset.)
+    p.box((xc - 0.0015, 0, (PH["plinth"] + ph_top(0)) / 2), (0.003, PH["d"] - 0.004, ph_top(0) - PH["plinth"]), "black")
+    P = PH_PLATEAU                                                                                     # the plateau
+    ph_slab_on_slope(p, P["x0"], hw - 0.008, P["y0"], hd - 0.008, -0.001, P["up"] + 0.001, "beige")
+    K = PH_PANEL                                                                                       # the keypad's panel
+    ph_slab_on_slope(p, K["x0"], K["x1"], K["y0"], K["y1"], -0.0015, 0.0025, "black", keys_cell="keypad")
+    px, py = (K["x1"] - K["x0"]) / K["keys"], (K["y1"] - K["y0"]) / K["keys"]
+    for col in range(K["keys"]):
+        for row in range(K["keys"]):
+            cream = col >= 2 and row >= 1                          # (rows from the front: row 0 M, -, R; rows 1-4 the digits)
+            cx, cy = K["x0"] + (col + 0.5) * px, K["y0"] + (row + 0.5) * py
+            ph_slab_on_slope(p, cx - K["key"] / 2, cx + K["key"] / 2, cy - K["key"] * 0.42, cy + K["key"] * 0.42, 0.001, K["up"],
+                             "beige" if cream else "black", keys_cell="keypad")
+    H = PH_HANDSET                                                                                     # the handset
+    bm, x0, x1 = p.bm, -hw + 0.002, -hw + 0.002 + H["w"]
+    y0, y1, a, b = -hd, hd - 0.004, H["taper"][0], H["taper"][1]
+    lift = -PH["drop"] + 0.001
+    prof = [(y0, 0.0), (y1, 0.0), (y1 - b, H["t"]), (y0 + a, H["t"])]                                   # its side's profile
+    vs = [bm.verts.new((x, y, ph_top(y) + lift + z)) for x in (x0, x1) for (y, z) in prof]
+    p.tag([bm.faces.new([vs[i] for i in q]) for q in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0))], "beige")
+    return (x0 + x1) / 2, y0, ph_top(y0) + lift + H["t"] * 0.4                                         # the handset's front end
+
+
+def ph_cord(p, line):
+    """A thick coiled cord in part `p` round the smooth line through `line` (points): a swept round tube."""
+    C, pts = PH_CORD, [Vector(q) for q in line]
+    # (The line smoothed: Catmull-Rom through its points, then walked at even steps.)
+    sm = []
+    for i in range(len(pts) - 1):
+        p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+        for k in range(12):
+            t = k / 12
+            sm.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t))
+    sm.append(pts[-1])
+    length = sum((b - a).length for a, b in zip(sm, sm[1:]))
+    n = max(2, int(length / C["pitch"] * C["segs"]))
+    def at(s):
+        """The smoothed line's point and direction `s` of its length along."""
+        left = s * length
+        for a, b in zip(sm, sm[1:]):
+            l = (b - a).length
+            if left <= l or b is sm[-1]:
+                return a + (b - a) * (left / max(l, 1e-9)), (b - a).normalized()
+            left -= l
+    bm, rings, side = p.bm, [], None
+    for i in range(n + 1):
+        c, tng = at(i / n)
+        side = (tng.cross(Vector((0, 0, 1))) if side is None else side - tng * side.dot(tng)).normalized() if tng.length > 0 else side
+        if side.length < 1e-6:
+            side = tng.cross(Vector((1, 0, 0))).normalized()
+        up = tng.cross(side)
+        ang = i / C["segs"] * 2 * math.pi
+        cc = c + (side * math.cos(ang) + up * math.sin(ang)) * C["coil"]                                # the coil's wire's middle
+        # (The wire's ring: round the wire's own direction, the coil's tangent.)
+        wd = (tng * (C["pitch"] / (2 * math.pi)) + (-side * math.sin(ang) + up * math.cos(ang)) * C["coil"]).normalized()
+        u_ = (cc - c).normalized(); v_ = wd.cross(u_)
+        rings.append([bm.verts.new(cc + (u_ * math.cos(j / C["sides"] * 2 * math.pi) + v_ * math.sin(j / C["sides"] * 2 * math.pi)) * C["wire"]) for j in range(C["sides"])])
+    fs = []
+    for r0, r1 in zip(rings, rings[1:]):
+        for j in range(C["sides"]):
+            fs.append(bm.faces.new([r0[j], r0[(j + 1) % C["sides"]], r1[(j + 1) % C["sides"]], r1[j]]))
+    p.tag(fs, "black", fit=True)                                     # (fit: kept out of the rounding, a plain black)
+
+
+def ph_keypad_uv(o, to_desk=lambda co: co):
+    """The keypad's faces (tagged with its cell) given the cell by their place on the panel: the panel's and the keys'
+    tops show the drawn keys and lamps where they stand (`to_desk`: a vertex's place back in the desk frame)."""
+    x, y, w, h = CELL["keypad"]
+    u0, u1, v0, v1 = x / A, (x + w) / A, 1 - (y + h) / A, 1 - y / A
+    K, uv = PH_PANEL, o.data.uv_layers["UVMap"].data
+    for poly in o.data.polygons:
+        us = [uv[li].uv for li in poly.loop_indices]
+        if not all(u0 - 1e-4 <= q.x <= u1 + 1e-4 and v0 - 1e-4 <= q.y <= v1 + 1e-4 for q in us):
+            continue
+        for li in poly.loop_indices:
+            co = to_desk(o.data.vertices[o.data.loops[li].vertex_index].co)
+            s_ = min(1, max(0, (co.x - K["x0"]) / (K["x1"] - K["x0"]))); t_ = min(1, max(0, (co.y - K["y0"]) / (K["y1"] - K["y0"])))
+            uv[li].uv = (u0 + (x * 0 + 2 + s_ * (w - 4)) / A, v0 + (2 + t_ * (h - 4)) / A)
 
 
 p = Part()                                                                                              # desk phone
-cx = -PH["w"] / 2 + 0.034
-phone(p, coil((cx, -PH["d"] / 2 - 0.004, slope(-PH["d"] / 2) + 0.03), (cx - 0.09, -PH["d"] / 2 - 0.07, 0.008), 14, 0.008))
-PROPS.append(p.done("desk_phone", round_=(0.005, 2)))
+hx_, hy_, hz_ = ph_body(p)
+hw_, hd_ = PH["w"] / 2, PH["d"] / 2
+# (Off the handset's front end, down to the desk in front of the phone's left, a loose loop toward the front and
+# round to the left, back in under the phone's left side.)
+ph_cord(p, [(hx_, hy_ + 0.004, hz_), (hx_ - 0.006, hy_ - 0.03, 0.03), (hx_ - 0.02, hy_ - 0.07, 0.012), (hx_ - 0.07, hy_ - 0.13, 0.012),
+            (hx_ - 0.14, hy_ - 0.11, 0.012), (hx_ - 0.16, hy_ - 0.03, 0.012), (hx_ - 0.12, hy_ + 0.04, 0.012), (-hw_ - 0.02, hy_ + 0.07, 0.012),
+            (-hw_ + 0.004, hy_ + 0.08, 0.014)])
+o_ = p.done("desk_phone", round_=(0.003, 2))
+ph_keypad_uv(o_)
+PROPS.append(o_)
 p = Part()                                                                                              # wall phone, on its bracket
-phone(p, [])
-# (Turned so its foot lies on the wall: its top toward the room (-y), its front down; the bracket between.)
-bmesh.ops.rotate(p.bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(90), 3, "X"), verts=p.bm.verts)
-bmesh.ops.translate(p.bm, vec=(0, -0.016, 0), verts=p.bm.verts)
+hx_, hy_, hz_ = ph_body(p)
+# (In the desk frame the wall's down is -y and the room is +z: the cord hangs from the handset's lower end in a loop
+# and comes back up into the base's lower edge.)
+ph_cord(p, [(hx_, hy_ + 0.004, hz_), (hx_ - 0.004, hy_ - 0.04, hz_ + 0.012), (hx_ - 0.01, hy_ - 0.19, hz_ + 0.03), (hx_ - 0.03, hy_ - 0.32, hz_ + 0.03),
+            (hx_ - 0.06, hy_ - 0.33, hz_ + 0.02), (-hw_ + 0.03, hy_ - 0.2, 0.025), (-hw_ + 0.035, hy_ - 0.05, 0.016), (-hw_ + 0.035, hy_ - 0.002, 0.012)])
+# (Turned so its foot lies on the wall: its top toward the room (-y), its front edge down; the bracket between.)
+TURN, SHIFT = Matrix.Rotation(math.radians(90), 3, "X"), Vector((0, -0.016, 0))
+bmesh.ops.rotate(p.bm, cent=(0, 0, 0), matrix=TURN, verts=p.bm.verts)
+bmesh.ops.translate(p.bm, vec=SHIFT, verts=p.bm.verts)
 p.box((0, -0.008, 0.0), (PH["w"] * 0.6, 0.016, PH["d"] * 0.6), "metal")                                 # the bracket
-end = Vector((cx, -0.016 - (slope(-PH["d"] / 2) + 0.03), -PH["d"] / 2 - 0.004))                     # the handset's lower end
-for a_, b_ in zip(*(lambda c: (c, c[1:]))(coil(tuple(end), tuple(end + Vector((0.01, -0.03, -0.2))), 12, 0.009))):
-    p.cyl(a_, b_, 0.0032, "black", n=5, caps=False)
-PROPS.append(p.done("wall_phone", round_=(0.005, 2)))
+o_ = p.done("wall_phone", round_=(0.003, 2))
+ph_keypad_uv(o_, lambda co: TURN.inverted() @ (Vector(co) - SHIFT))
+PROPS.append(o_)
 p = Part()
 for k, (cx, cy, rz, cell) in enumerate(((0.0, 0.0, 0.05, "paper_a"), (0.17, 0.05, -0.12, "paper_b"), (0.08, -0.12, 0.22, "paper_a"))):
     c, s = math.cos(rz), math.sin(rz); z = 0.0006 * (k + 1)
