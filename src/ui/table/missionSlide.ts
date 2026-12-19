@@ -16,6 +16,7 @@ import { canvasOf, newSlide, seeded, sheetBody, SHEET_RECT, type SlidePaint } fr
 import { feltOn } from './feltStroke';
 import { HANDS } from '../board/boardLayout';
 import { isOpsRoom } from '../room/opsRoom';
+import { runOnPast } from './missionBorders';
 
 /** The writing's face (the owner, 2026-12-13: "Keep all text on proctor slides in one of the two accepted fonts"):
  * the wall sheets' lettered hand (src/ui/board/boardLayout.ts HANDS: Leroy Lettering, made ready by slideFaceIn before
@@ -277,7 +278,11 @@ function feltKeyOf(ids: Int16Array, nums: readonly number[]): string {
   return `${ids.length}:${h >>> 0}:${nums.join(',')}`;
 }
 
-export function paintMissionSlide(i: SlideInput): MissionSlide {
+export function paintMissionSlide(given: SlideInput): MissionSlide {
+  // (The drawn borders' free ends run on past the map's edge, its ink and its areas: a map cut larger than his drawing
+  // left them inside it, an area grown round an end into its neighbour's corner (missionBorders.ts runOnPast).)
+  const { u0: mu0, v0: mv0, u1: mu1, v1: mv1 } = given.map;
+  const i: SlideInput = given.drawn ? { ...given, drawn: runOnPast(given.drawn, { x0: mu0, y0: mv0, x1: mu1, y1: mv1 }) } : given;
   const s = newSlide(), R = SHEET_RECT, rnd = seeded(31), n = SLIDE_PX;
   sheetBody(s, R.x, R.y, R.w, R.h, 29);
   const { ids, gw, gh } = grow(i), { u0, v0, u1, v1 } = i.map;
