@@ -30,7 +30,7 @@ import type { OpsLayout } from './opsLayout';
 const FACE = { trough: (k: number) => `ops room trough diffuser ${k}`, board: 'ops room york board map', felt: 'ops room board felt' } as const;
 /** The felt's wash: the strip's depth, m, and its place: under the board's foot, m, out from the felt toward the pane,
  * m, and its tilt up from shining straight at the felt, rad. */
-const WASH = { depth: 0.04, under: 0.08, out: 0.36, tilt: 0.7 } as const;
+const WASH = { depth: 0.04, under: 0.42, out: 0.36, tilt: 0.7 } as const;
 /** How far in front of its face an area light stands, m (out of its own cover). */
 const OUT = 0.01;
 

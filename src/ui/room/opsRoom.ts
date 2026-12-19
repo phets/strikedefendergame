@@ -225,7 +225,7 @@ function dressingSpots(t: MapPlace, lay: OpsLayout, panel: THREE.Vector3, onDesk
     { prop: 'chair_green', at: v(t.x + ch.x, f, t.z + ch.z), yaw: rad(ch.yaw) },
     ...D.mugs.map((o, k) => ({ prop: 'mug', at: onPanel(o), yaw: -0.4 + k, keep: `${T}mug ${k}` })),
     { prop: 'mug_steaming', at: onPanel(D.steamingMug), yaw: 0.6, live: `${T}mug steaming` },
-    { prop: 'ashtray', at: onPanel(D.ashtray), yaw: 0.3, live: `${T}ashtray` },
+    { prop: 'ashtray', at: onPanel(D.ashtray), yaw: 1.9, live: `${T}ashtray` },
     { prop: 'pencil_cup', at: onPanel(D.pencilCup), yaw: 0, keep: `${T}pencil cup` },
   ];
 }

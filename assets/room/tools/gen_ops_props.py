@@ -50,6 +50,7 @@ CELL = {
     "tote": (1024, 512, 512, 512), "roster": (1536, 512, 256, 256), "clock": (1792, 512, 256, 256), "sign": (1536, 768, 512, 128),
     "telex": (1024, 1024, 256, 512), "red": (1280, 1024, 256, 256), "coat": (1536, 1024, 256, 256), "ceramic": (1792, 1024, 256, 256),
     "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
+    "coffee": (512, 1280, 128, 128), "brushed": (640, 1280, 128, 128), "ash": (768, 1280, 128, 128),
 }
 CELLS = list(CELL)
 INSET = 6                                                  # px kept clear inside a cell's edge (filtering, mips)
@@ -628,10 +629,7 @@ p = Part()                                                                      
 for (cx, cz, sx, sz) in ((0, YB["bar"] / 2, YB["w"], YB["bar"]), (0, YB["h"] - YB["bar"] / 2, YB["w"], YB["bar"]),
                          (-YB["w"] / 2 + YB["bar"] / 2, YB["h"] / 2, YB["bar"], YB["h"]), (YB["w"] / 2 - YB["stile"] / 2, YB["h"] / 2, YB["stile"], YB["h"])):
     p.box((cx, -YB["t"] / 2, cz), (sx, YB["t"], sz), "steel")
-rail = YB["w"] - 0.4                                                                                    # the wooden ledge rail, on brackets
-p.box((0, -YB["t"] - 0.07, 0.32), (rail, 0.05, 0.045), "wood")
-for bx in (-0.375, -0.125, 0.125, 0.375):
-    p.box((bx * rail, -YB["t"] - 0.035, 0.32), (0.02, 0.07, 0.03), "metal")
+# (No ledge rail across the pane: the owner, 2026-12-19, "remove this wooden beam".)
 # (On its own feet, the wall behind it moved back: the owner, 2026-12-19. Its outer stiles run down to the floor,
 # YB foot under the frame (opsLayout.json board.foot), each on a splayed foot.)
 for x_, sw in ((-YB["w"] / 2 + YB["bar"] / 2, YB["bar"]), (YB["w"] / 2 - YB["stile"] / 2, YB["stile"])):
@@ -654,7 +652,7 @@ PROPS.append(o)
 # deep vertical pleats that catch the light as bands. It has no glow of its own: the board's backlit feel is a hidden
 # strip light at the board's foot washing up it (roomLiveLights.ts). Its own material `felt` (the atlas's felt cell; the
 # rod and brackets on their own cells of the same atlas). Origin: the rod's middle; its front -Y, the wall at +Y `wall`.
-FELT = {"w": 4.6, "h": 3.05, "fold": 0.22, "deep": 0.085, "hem": 0.07, "nx": 168, "nz": 12, "wall": 0.45, "rod": 0.014}
+FELT = {"w": 5.2, "h": 3.26, "fold": 0.22, "deep": 0.085, "hem": 0.07, "nx": 168, "nz": 12, "wall": 0.45, "rod": 0.014}
 p = Part()
 grid = []
 for j in range(FELT["nz"] + 1):
@@ -881,10 +879,20 @@ PROPS.append(p.done("red_phone", round_=(0.003, 2), sharp=10))
 
 
 
+MUG = {"rim": 0.095, "r": 0.042, "inner": 0.0365, "coffee": 0.07}   # the coffee an inch under the rim (the owner, 2026-12-19)
+
+
+def ring(r, z, n, wob=None):
+    """A horizontal circle of `n` points, radius `r` (or `wob(angle)` added to it) at height `z`."""
+    return [(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), z if wob is None else z + wob(2 * math.pi * k / n)) for k in range(n)]
+
+
 def mug(p):
-    """A mug in part `p` (origin: its foot's middle)."""
-    p.cyl((0, 0, 0), (0, 0, 0.095), 0.042, "ceramic", n=16)
-    p.cyl((0, 0, 0.0955), (0, 0, 0.096), 0.036, "gloss_black", n=16)                                   # (the coffee in it)
+    """A mug in part `p` (origin: its foot's middle): hollow, its coffee's surface MUG coffee up, a glossy dark brown."""
+    M = MUG
+    fs = loft(p, [ring(M["r"] - 0.003, 0, 20), ring(M["r"], 0.005, 20), ring(M["r"], M["rim"] - 0.002, 20), ring(M["r"] - 0.0025, M["rim"] + 0.001, 20),
+                  ring(M["inner"], M["rim"] - 0.002, 20), ring(M["inner"], M["coffee"], 20)], "ceramic")
+    p.tag([fs[-1]], "coffee")                                                                          # (its last cap: the coffee)
     p.torus((0.052, 0, 0.05), 0.022, 0.006, "ceramic", n=12, m=6)
 
 
@@ -893,18 +901,42 @@ PROPS.append(p.done("mug", bevel=False))
 p = Part(); mug(p)
 mug_o = p.done("mug_steaming", bevel=False)
 PROPS.append(mug_o)
-empty(mug_o, "steam_origin", (0, 0, 0.1))
-p = Part()                                                                                              # the ashtray: no cigarette (the owner, 2026-12-19)
-p.cyl((0, 0, 0), (0, 0, 0.022), 0.06, "metal", n=18)
-p.cyl((0, 0, 0.0222), (0, 0, 0.0224), 0.047, "black", n=18)
-for (x_, y_, a_, ln) in ((-0.012, 0.01, 0.4, 0.026), (0.014, -0.006, 2.3, 0.022), (0.004, 0.02, -1.1, 0.019)):  # three butts, stubbed out
-    dx, dy = math.cos(a_), math.sin(a_)
-    f_ = 0.014                                                                                          # (its filter's length)
-    p.cyl((x_, y_, 0.0266), (x_ + dx * f_, y_ + dy * f_, 0.0266), 0.0041, "beige", n=8)
-    p.cyl((x_ + dx * f_, y_ + dy * f_, 0.0266), (x_ + dx * ln, y_ + dy * ln, 0.0262), 0.0039, "ceramic", n=8, r2=0.0034)
-for (x_, y_, r_) in ((-0.004, -0.012, 0.011), (0.02, 0.012, 0.008), (-0.02, -0.004, 0.007)):           # its ash
-    p.cyl((x_, y_, 0.0224), (x_, y_, 0.0236), r_, "metal", n=9)
-ash_o = p.done("ashtray", bevel=False)
+st = empty(mug_o, "steam_origin", (0, 0, MUG["coffee"]))                                         # (the coffee's middle, its radius
+st["radius"] = MUG["inner"]                                                                             # for the steam: glTF extras, userData)
+# The ashtray (the owner, 2026-12-19: "looks like a hockey puck. Make it look like a real ashtray"): a 1980s office
+# ashtray in brushed steel, 13 cm across and 3.6 cm tall, flared, a thick rim with four rest notches, hollow; grey ash
+# and three stubbed-out butts inside, one lying in a notch.
+AT = {"notch": 0.011, "w": 0.16, "n": 72}
+
+
+def at_notch(a):
+    """How deep the rim is cut at angle `a` (0..1): four U-shaped notches, one every quarter turn."""
+    d = min(abs((a - k * math.pi / 2 + math.pi) % (2 * math.pi) - math.pi) for k in range(4))
+    return math.sqrt(max(0.0, 1 - (d / AT["w"]) ** 2))
+
+
+cut = lambda a: -AT["notch"] * at_notch(a)
+p = Part()
+n = AT["n"]
+fs = loft(p, [ring(0.05, 0, n), ring(0.055, 0.004, n), ring(0.065, 0.026, n), ring(0.0665, 0.031, n, cut), ring(0.059, 0.036, n, cut),
+              ring(0.05, 0.033, n, cut), ring(0.043, 0.016, n), ring(0.039, 0.01, n)], "brushed")
+for (x_, y_, r_) in ((-0.008, -0.01, 0.016), (0.014, 0.012, 0.011), (-0.018, 0.012, 0.009), (0.012, -0.016, 0.008)):  # its ash
+    p.cyl((x_, y_, 0.0095), (x_, y_, 0.0125), r_, "ash", n=9, r2=r_ * 0.7)
+
+
+def butt(p, a, b, bend, crush):
+    """A stubbed-out butt from its filter's end `a` to its crushed end `b`, bent `bend` m up at its middle."""
+    a, b = Vector(a), Vector(b); m = (a + b) / 2 + Vector((0, 0, bend)); f = a + (b - a) * 0.42
+    p.cyl(a, f, 0.0041, "beige", n=8)                                                                  # its tan filter
+    p.cyl(f, m, 0.004, "ceramic", n=8)
+    p.cyl(m, b, 0.004, "ceramic", n=8, r2=crush)                                                       # its crushed paper
+    p.cyl(b, b + (b - m).normalized() * 0.003, crush, "ash", n=6, r2=crush * 0.5)                     # its burnt end
+
+
+butt(p, (0.078, 0, 0.03), (0.03, 0.004, 0.016), 0.002, 0.0028)                                          # in the notch, its filter out
+butt(p, (-0.03, 0.004, 0.015), (-0.004, 0.026, 0.016), 0.003, 0.0022)
+butt(p, (-0.03, -0.016, 0.015), (0.008, -0.022, 0.016), 0.002, 0.0025)
+ash_o = p.done("ashtray", bevel=False, sharp=40)
 PROPS.append(ash_o)
 p = Part()                                                                                              # the pencil cup
 p.cyl((0, 0, 0), (0, 0, 0.1), 0.035, "black", n=14)

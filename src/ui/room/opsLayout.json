@@ -1,6 +1,6 @@
 {
   "walls": {
-    "east": 3.047,
+    "east": 4.047,
     "north": -2.894,
     "bay": 2.3,
     "high": 3.4,
@@ -16,8 +16,8 @@
     "w": 4.1,
     "h": 2.56,
     "depth": 0.1,
-    "out": 0.61,
-    "felt": { "along": -0.3, "off": 0.45, "top": 3.3 }
+    "out": 1.61,
+    "felt": { "along": -0.6, "off": 0.45, "top": 3.3 }
   },
   "boardPhone": { "up": 1.25 },
   "wallPhone": { "along": -2.4, "y": 1.5 },

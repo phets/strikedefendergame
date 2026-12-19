@@ -34,6 +34,7 @@ CELLS = {
     "tote": (1024, 512, 512, 512), "roster": (1536, 512, 256, 256), "clock": (1792, 512, 256, 256), "sign": (1536, 768, 512, 128),
     "telex": (1024, 1024, 256, 512), "red": (1280, 1024, 256, 256), "coat": (1536, 1024, 256, 256), "ceramic": (1792, 1024, 256, 256),
     "galv": (1280, 1280, 256, 256), "felt": (0, 1280, 512, 256),
+    "coffee": (512, 1280, 128, 128), "brushed": (640, 1280, 128, 128), "ash": (768, 1280, 128, 128),
 }
 # Each cell's roughness where it has no SINNON map (0..1) and how much of a SINNON tile's own contrast is kept.
 ROUGH = {"plot": 0.12, "paper_a": 0.9, "paper_b": 0.9, "keypad": 0.45, "plate_e": 0.5, "plate_t": 0.5, "wood": 0.55,
@@ -279,6 +280,16 @@ put("galv", np.repeat(a.mean(-1, keepdims=True), 3, -1) * 0.85, r * 0.8, ao, n)
 a, r, ao, n = tile("green", "felt")
 lum = a.mean(-1, keepdims=True); lum = 0.6 + 0.4 * lum / max(1e-6, float(lum.mean()))
 put("felt", np.clip(lum * np.array([0.055, 0.085, 0.21], np.float32), 0, 1), np.clip(r + 0.35, 0, 1), ao, soften(n, 0.6))
+# The mug's coffee (glossy dark brown), the ashtray's brushed steel (a light grey, fine streaks round it) and its ash.
+canvas("coffee", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(46, 26, 14)), 0.18)
+rs = np.random.default_rng(1985)
+x, y, w, h = CELLS["brushed"]
+streak = np.repeat(rs.normal(0, 1, (h, 1)).astype(np.float32), w, 1) * 0.035 + rs.normal(0, 1, (h, w)).astype(np.float32) * 0.01
+put("brushed", np.clip(0.62 + streak, 0, 1)[..., None] * np.array([1.0, 1.01, 1.04], np.float32), np.full((h, w), 0.32, np.float32),
+    np.ones((h, w), np.float32), np.tile(np.array([0.5, 0.5, 1.0], np.float32), (h, w, 1)))
+x, y, w, h = CELLS["ash"]
+put("ash", np.clip(0.42 + rs.normal(0, 1, (h, w)).astype(np.float32) * 0.08, 0, 1)[..., None] * np.array([1.0, 0.98, 0.95], np.float32),
+    np.full((h, w), 0.95, np.float32), np.ones((h, w), np.float32), np.tile(np.array([0.5, 0.5, 1.0], np.float32), (h, w, 1)))
 save = lambda a, name: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(ROOT, name))
 save(albedo, "ops-props_albedo.png"); save(orm, "ops-props_orm.png"); save(normal, "ops-props_normal.png")
 print("props atlas written", ROOT)
