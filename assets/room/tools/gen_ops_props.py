@@ -54,7 +54,7 @@ CELL = {
 }
 CELLS = list(CELL)
 INSET = 6                                                  # px kept clear inside a cell's edge (filtering, mips)
-BEVEL = {"offset": 0.003, "segments": 2}
+BEVEL = {"offset": 0.004, "segments": 2}                  # small props; furniture asks more (done round_): the AAA pass, 2026-12-19
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 col = bpy.context.scene.collection
@@ -190,6 +190,10 @@ class Part:
             me.materials.append(MAT[s])
         me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.set_sharp_from_angle(angle=math.radians(sharp))
         o = bpy.data.objects.new(name, me); col.objects.link(o)
+        if bevel:
+            # (Weighted normals: the flats stay flat, the bevels' rounding carries the shading, so an edge catches the
+            # light from the gallery; applied at the export.)
+            wn = o.modifiers.new("weighted", "WEIGHTED_NORMAL"); wn.keep_sharp = True; wn.weight = 50
         return o
 
 
@@ -297,7 +301,7 @@ for sx in (-1, 1):
     for sy in (-1, 1):
         p.cyl((sx * 0.2, sy * 0.2, 0.0), (sx * 0.16, sy * 0.16, 0.438), 0.011, "metal", n=8)
     p.cyl((sx * 0.18, -0.18, 0.2), (sx * 0.18, 0.18, 0.2), 0.008, "metal", n=6)                     # side stretchers
-PROPS.append(p.done("chair_orange", round_=(0.006, 3)))
+PROPS.append(p.done("chair_orange", round_=(0.008, 3)))
 
 # ---------------------------------------------------------------- the green office chair (the "AAA" polish, 2026-12-19:
 # a dished seat with a rolled front, a curved backrest with a lumbar swell on a black shell, T-arms, twin-wheel castors)
@@ -561,7 +565,7 @@ for k in range(3):                                                              
 for sy in (-1, 1):
     p.box((-DK["w"] / 2 + 0.03, sy * (DK["d"] / 2 - 0.03), (DK["h"] - 0.03) / 2), (0.04, 0.04, DK["h"] - 0.03), "metal")
 p.box((-DK["w"] / 2 + 0.03, 0, 0.12), (0.03, DK["d"] - 0.08, 0.03), "metal")
-PROPS.append(p.done("desk", round_=(0.01, 3)))                                                       # (its edges' highlight a few px wide from the gallery)
+PROPS.append(p.done("desk", round_=(0.012, 3)))                                                       # (its edges' highlight a few px wide from the gallery)
 SH = {"w": 0.9, "d": 0.4, "h": 1.8, "shelves": 5}
 p = Part()                                                                                              # shelving: origin on the floor at its back's middle
 for sx in (-1, 1):
@@ -578,7 +582,7 @@ for k in range(SH["shelves"] - 1):                                              
         w_, h_ = rng.choice((0.05, 0.06, 0.075)), rng.uniform(0.25, 0.31)
         p.box((x + w_ / 2, -SH["d"] / 2 + 0.03, z + h_ / 2), (w_ - 0.004, 0.28, h_), rng.choice(("black", "black", "green", "beige", "steel")))
         x += w_
-PROPS.append(p.done("shelving", bevel=False))
+PROPS.append(p.done("shelving", round_=(0.004, 2)))
 
 # ---------------------------------------------------------------- the York round: cabinets, clipboards, troughs, the board
 CB = {"w": 0.9, "d": 0.5, "h": 0.8, "plinth": 0.08}
@@ -589,7 +593,7 @@ p.box((0, -CB["d"] / 2 - 0.01, CB["h"] - 0.0125), (CB["w"] + 0.02, CB["d"] + 0.0
 for sx in (-1, 1):                                                                                      # two doors and their handles
     p.box((sx * CB["w"] / 4, -CB["d"] - 0.009, CB["plinth"] + (CB["h"] - CB["plinth"] - 0.03) / 2), (CB["w"] / 2 - 0.008, 0.018, CB["h"] - CB["plinth"] - 0.05), "wood")
     p.box((sx * 0.05, -CB["d"] - 0.03, CB["h"] - 0.17), (0.014, 0.02, 0.09), "metal")
-PROPS.append(p.done("cabinet"))
+PROPS.append(p.done("cabinet", round_=(0.008, 3)))
 CL = {"w": 0.9, "h": 0.86, "board": (0.25, 0.34)}
 p = Part()                                                                                              # clipboards on their panel
 p.box((0, -0.006, CL["h"] / 2), (CL["w"], 0.012, CL["h"]), "steel")
@@ -635,7 +639,7 @@ for (cx, cz, sx, sz) in ((0, YB["bar"] / 2, YB["w"], YB["bar"]), (0, YB["h"] - Y
 for x_, sw in ((-YB["w"] / 2 + YB["bar"] / 2, YB["bar"]), (YB["w"] / 2 - YB["stile"] / 2, YB["stile"])):
     p.box((x_, -YB["t"] / 2, -YB["foot"] / 2), (min(sw, 0.1), YB["t"], YB["foot"]), "steel")
     p.box((x_, -YB["t"] / 2, -YB["foot"] + 0.02), (0.08, 0.62, 0.04), "metal")
-PROPS.append(p.done("york_board"))
+PROPS.append(p.done("york_board", round_=(0.008, 3)))
 p = Part()
 yb, x0, x1 = -YB["t"] / 2, -YB["w"] / 2 + YB["bar"], YB["w"] / 2 - YB["stile"]                     # the pane between the stiles
 p.plane([(x0, yb, YB["bar"]), (x1, yb, YB["bar"]), (x1, yb, YB["h"] - YB["bar"]), (x0, yb, YB["h"] - YB["bar"])], "plot", toward=(0, -1, 0))
@@ -799,7 +803,7 @@ for k in range(9):                                                              
 for sx in (-1, 1):                                                                                     # and on its sides
     for k in range(5):
         p.box((sx * (w_ / 2 + 0.002), y0 + d_ * 0.55 + k * 0.025, top + h_ * 0.62), (0.004, 0.012, h_ * 0.4), "black")
-tv_o = p.done("recon_tv", round_=(0.003, 2))
+tv_o = p.done("recon_tv", round_=(0.006, 3))
 PROPS.append(tv_o)
 q = Part()                                                                                              # the tube's glass: a 12 x 9 grid, bulging out
 NX, NZ = 12, 9
@@ -855,7 +859,7 @@ for k in range(4):
             hgt = 0.2 + 0.015 * ((i * 7) % 3)
             p.box((0, y_, z_ - 0.12 + hgt / 2), (0.37, 0.005, hgt), c, rx=math.radians(((i * 5) % 7) - 3))
             p.box((-0.13 + 0.065 * (i % 5), y_, z_ - 0.12 + hgt + 0.012), (0.05, 0.004, 0.022), "form_white")  # its tab
-PROPS.append(p.done("filing_cabinet"))
+PROPS.append(p.done("filing_cabinet", round_=(0.006, 3)))
 
 p = Part()                                                                                              # binders and a stack of papers (origin: on the desk)
 # (The "AAA" polish: lever-arch binders, uneven, each spine with its label and finger hole; one lying on the papers.)
