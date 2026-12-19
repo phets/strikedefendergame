@@ -860,41 +860,61 @@ FC = {"w": 0.47, "d": 0.62, "h": 1.32}
 
 
 def filing_cabinet(name, tag):
-    """A filing cabinet `name` (origin: the floor at its back), its drawers labelled from the label cells `drawer_<tag>k`."""
+    """A filing cabinet `name` (origin: the floor at its back; front -Y), its drawers labelled from the label cells
+    `drawer_<tag>k` (the top drawer first). The owner's AAA notes (2026-12-19; ref4's cabinets): a carcass of sides, top
+    and back, so its drawer gaps have depth (dark 6 cm in); steel rails between the drawers; a recessed plinth;
+    pressed-steel drawer fronts, a raised rim round a recessed panel (a subtle dent in one); a chrome label holder above
+    a chrome cup handle with its thumb latch; the third drawer pulled out on its rails, its hanging folders' tabs typed."""
+    W, D, H, PL = FC["w"], FC["d"], FC["h"], 0.07
     p = Part()
-    # (The "AAA" polish: cup handles and framed label slots, the drawers' gaps dark, a kick plate; the third drawer pulled
-    # out far enough to show its hanging folders and their tabs.)
-    p.box((0, -(FC["d"] - 0.01) / 2, FC["h"] / 2), (FC["w"], FC["d"] - 0.01, FC["h"]), "metal")
-    p.box((0, -FC["d"] + 0.005, FC["h"] / 2 + 0.02), (FC["w"] - 0.02, 0.01, FC["h"] - 0.06), "black")      # the dark front behind the gaps
-    p.box((0, -FC["d"] + 0.01, 0.025), (FC["w"] - 0.04, 0.02, 0.05), "black")                              # the kick plate
-    p.box((0, -FC["d"] / 2, FC["h"] + 0.006), (FC["w"] + 0.006, FC["d"] + 0.006, 0.012), "metal")          # the top's lip
+    for sx in (-1, 1):
+        p.box((sx * (W / 2 - 0.006), -D / 2, H / 2), (0.012, D, H), "metal")                              # its sides
+    p.box((0, -D / 2, H - 0.0075), (W, D, 0.015), "metal")                                             # its top
+    p.box((0, -0.006, H / 2), (W - 0.024, 0.012, H), "metal")                                          # its back
+    p.box((0, -D / 2 + 0.02, PL / 2), (W - 0.05, D - 0.07, PL), "black")                               # its recessed plinth
+    p.box((0, -D / 2, PL + 0.006), (W - 0.024, D - 0.02, 0.012), "metal")                              # its floor
+    p.box((0, -D + 0.06, (H + PL) / 2), (W - 0.024, 0.01, H - PL - 0.03), "black")                     # the dark 6 cm behind the gaps
+    for k in range(5):                                                                                  # the rails between the drawers
+        p.box((0, -D + 0.015, PL + 0.012 + k * 0.31), (W - 0.024, 0.03, 0.01), "metal")
+    fw, fh, rim = W - 0.014, 0.294, 0.022
     for k in range(4):
-        ajar = 0.24 if k == 2 else 0.0                                                                       # (the third drawer pulled out)
-        z_ = 0.05 + k * 0.315 + 0.155
-        fy = -FC["d"] - 0.008 - ajar
-        p.box((0, fy, z_), (FC["w"] - 0.02, 0.016, 0.295), "metal")                                         # the drawer's front
-        p.box((0, fy - 0.009, z_ + 0.07), (0.15, 0.004, 0.012), "metal")                                    # its cup handle: the lip
-        p.box((0, fy - 0.007, z_ + 0.055), (0.15, 0.002, 0.03), "black")                                    # and its dark cup
-        for dx in (-0.075, 0.075):
-            p.box((dx, fy - 0.012, z_ + 0.065), (0.008, 0.016, 0.02), "metal")
-        p.box((0, fy - 0.009, z_ + 0.115), (0.088, 0.002, 0.036), "paper_a", fit_front=f"drawer_{tag}{3 - k}")  # its label (top drawer first)
-        for dz in (-0.021, 0.021):                                                                          # in its frame
-            p.box((0, fy - 0.011, z_ + 0.115 + dz), (0.096, 0.004, 0.006), "metal")
-        for dx in (-0.047, 0.047):
-            p.box((dx, fy - 0.011, z_ + 0.115), (0.006, 0.004, 0.048), "metal")
+        ajar = 0.24 if k == 2 else 0.0                                                                 # (the third drawer pulled out)
+        z_ = PL + 0.017 + k * 0.31 + fh / 2
+        cy = -D - 0.005 - ajar                                                                         # the front's middle (18 mm thick)
+        for dz in (-1, 1):                                                                              # its pressed rim
+            p.box((0, cy, z_ + dz * (fh / 2 - rim / 2)), (fw, 0.018, rim), "metal")
+        for dx in (-1, 1):
+            p.box((dx * (fw / 2 - rim / 2), cy, z_), (rim, 0.018, fh - 2 * rim), "metal")
+        pw, ph = fw - 2 * rim, fh - 2 * rim                                                            # its recessed panel, 4 mm back
+        dent = (k == 1 and tag == "a") or (k == 3 and tag == "b")
+        grid = [[(x_, cy - 0.005 + (0.0025 if dent and (i, j) in ((3, 1), (4, 1), (3, 2)) else 0), z_ - ph / 2 + ph * j / 4)
+                 for i, x_ in enumerate(lin(-pw / 2, pw / 2, 7))] for j in range(5)]
+        slab(p, grid, (0, 0.009, 0), "metal")
+        lz, hz = z_ + 0.085, z_ + 0.03
+        p.box((0, cy - 0.0065, lz), (0.088, 0.002, 0.036), "paper_a", fit_front=f"drawer_{tag}{3 - k}")  # its label (top drawer first)
+        for dz in (-0.0205, 0.0205):                                                                    # in its chrome holder
+            p.box((0, cy - 0.0085, lz + dz), (0.098, 0.004, 0.005), "brushed")
+        for dx in (-0.0465, 0.0465):
+            p.box((dx, cy - 0.0085, lz), (0.005, 0.004, 0.046), "brushed")
+        p.box((0, cy - 0.016, hz + 0.013), (0.13, 0.016, 0.006), "brushed")                            # its cup handle: the lip
+        p.box((0, cy - 0.024, hz + 0.0), (0.13, 0.004, 0.024), "brushed")                              # its front
+        p.box((0, cy - 0.006, hz), (0.12, 0.002, 0.024), "black")                                       # its dark cup
+        for dx in (-0.066, 0.066):
+            p.box((dx, cy - 0.015, hz), (0.006, 0.02, 0.03), "brushed")                                 # its ends
+        p.box((0, cy - 0.011, hz - 0.004), (0.024, 0.008, 0.01), "brushed")                            # its thumb latch
         if ajar:
-            y_in = -FC["d"] + 0.02                                                                          # the drawer's box, out of the cabinet
+            fy, y_in = cy - 0.009, -D + 0.02                                                            # the drawer's box, out of the cabinet
             for sx in (-1, 1):
-                p.box((sx * (FC["w"] / 2 - 0.03), (fy + y_in) / 2, z_ - 0.02), (0.012, y_in - fy, 0.24), "metal")
-                p.box((sx * 0.19, (fy + y_in) / 2, z_ + 0.1), (0.008, y_in - fy, 0.008), "metal")         # its rails
-            p.box((0, (fy + y_in) / 2, z_ - 0.135), (FC["w"] - 0.06, y_in - fy, 0.01), "metal")
+                p.box((sx * (W / 2 - 0.03), (fy + y_in) / 2, z_ - 0.02), (0.012, y_in - fy, 0.24), "metal")
+                p.box((sx * 0.19, (fy + y_in) / 2, z_ + 0.1), (0.008, y_in - fy, 0.008), "brushed")     # its rails
+            p.box((0, (fy + y_in) / 2, z_ - 0.135), (W - 0.06, y_in - fy, 0.01), "metal")
             cells = ("green", "beige", "green", "form_white", "green", "paper_a", "green", "beige", "green")
-            for i, c in enumerate(cells):                                                                   # its hanging folders
-                y_ = fy + 0.03 + i * (y_in - fy - 0.04) / (len(cells) - 1)
+            for i, c in enumerate(cells):                                                               # its hanging folders
+                y_ = fy + 0.035 + i * (y_in - fy - 0.045) / (len(cells) - 1)
                 hgt = 0.2 + 0.015 * ((i * 7) % 3)
                 p.box((0, y_, z_ - 0.12 + hgt / 2), (0.37, 0.005, hgt), c, rx=math.radians(((i * 5) % 7) - 3))
                 p.box((-0.13 + 0.065 * (i % 5), y_, z_ - 0.12 + hgt + 0.012), (0.05, 0.004, 0.022), "form_white", fit_front=f"tab{i}")  # its tab
-    PROPS.append(p.done(name, round_=(0.006, 3)))
+    PROPS.append(p.done(name, round_=(0.005, 3)))
 
 
 filing_cabinet("filing_cabinet", "a"); filing_cabinet("filing_cabinet_b", "b")
