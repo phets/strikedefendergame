@@ -3,12 +3,12 @@
  * owner's York round of 2026-12-18 the troughs' and the see-through map's light too; since the AAA round of 2026-12-19
  * the indirect light alone, laid under the live lights' direct light and shadows, live page and build alike).
  *
- * - **The lightmap** (tools/bake/roomBake.py, assets/room/ops-room-bounce.{png,json}): one texture over the meshes'
- *   UV2 (`uv1`), a channel a kind of bright area: R the see-through map's glow and the felt's wash, G the screen's, B
- *   the table's, A the ceiling's troughs' and the desk lamp's, each baked alone (its bounce only: the light arriving
- *   after one bounce or more, with its soft occlusion in corners and under things) as white areas at the live layout's
- *   relative levels over mid-grey surfaces. A texel stores its irradiance over its channel's scale, as its square
- *   root.
+ * - **The lightmap** (tools/bake/roomBake.py, assets/room/ops-room-bounce.{png,json}, ops-room-bounce-table.png):
+ *   textures over the meshes' UV2 (`uv1`), the bounce only (the light arriving after one bounce or more, with its soft
+ *   occlusion in corners and under things) over the room's own albedo, so it carries its colour (the felt's blue on the
+ *   floor by the board): the main file's RGB the always-on light's (the troughs, the map's glow, the felt's wash, the
+ *   desk lamp, at their live radiance, in colour), its A the screen's, the table file's R the table's (each at unit
+ *   radiance, tinted here by its projector). A texel stores its irradiance over its kind's scale, as its square root.
  * - **The regions:** each lightmapped mesh (by name) has a rectangle of the texture; its UV2, alone in 0..1, is scaled
  *   into it here (`layLightmap`, on a copy of its geometry).
  * - **The slivers:** a face thinner in the lightmap than SLIVER_TEXELS (a frame's or a board's edge, a few millimetres
@@ -28,8 +28,9 @@ import { materialColor, texture, uniform, uv, vec3, vertexColor } from 'three/ts
 import { tuned } from '../../render/core/flags';
 import bake from '../../../assets/room/ops-room-bounce.json';
 
-/** The lightmap, packed, if this checkout has it. */
+/** The lightmap, packed, if this checkout has it: the main file and the table's. */
 const BOUNCE_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room-bounce.png', { query: '?url', import: 'default', eager: true }))[0];
+const TABLE_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room-bounce-table.png', { query: '?url', import: 'default', eager: true }))[0];
 
 /** Whether the baked lightmap fits the room as it is laid out now (opsRoom.ts): baked again (the bounce alone) for the
  * AAA round's room (2026-12-19: lane A's light, lane B's props, the aged carpet); set it false whenever the layout
@@ -42,24 +43,33 @@ const BAKE_FITS_ROOM = true;
  * texels across read well; its sides, 0.1 to 0.3, and its bars' end caps, about 1.1, read the margin.) */
 const SLIVER_TEXELS = tuned('sliverTexels', 1.3);
 
+/** The always-on bounce's gain over the bake's (1: as baked, the room's own albedo; a knob, `?bounceAlways=`, for the
+ * owner's eye). */
+const ALWAYS_GAIN = tuned('bounceAlways', 1);
+
 /** The lightmapped meshes' regions of the texture (u0, v0, size u, size v), by mesh name. */
 const REGIONS: Readonly<Record<string, readonly number[]>> = bake.regions;
 
-/** The bright areas' light's colours now (linear: the area's radiance): the see-through map's glow, the screen's (its
- * slide's colour times its light), the table's, the troughs'. */
-interface BounceTints { board: THREE.Color; middle: THREE.Color; table: THREE.Color; ceiling: THREE.Color }
+/** The projectors' bright areas' colours now (linear: the area's radiance): the screen's (its slide's colour times its
+ * light), the table's. (The always-on light's colour is baked in.) */
+interface BounceTints { middle: THREE.Color; table: THREE.Color }
 
 /** The lightmap's texture, loaded once a page (the live mode's rebuilds take it again). */
 let loading: Promise<THREE.Texture | null> | null = null;
 
-/** The lightmap's texture, loaded (null: no packed file, a bake that no longer fits, or it failed: the room keeps the
- * fill). The live page too (the AAA round): its direct light live, its bounce baked. */
+/** The lightmap's main texture, loaded, the table's in its `userData.table` (null: no packed files, a bake that no
+ * longer fits, or it failed: the room keeps the fill). The live page too (the AAA round): its direct light live, its
+ * bounce baked. */
 export function loadBounce(): Promise<THREE.Texture | null> {
-  if (!BOUNCE_FILE || !BAKE_FITS_ROOM) return Promise.resolve(null);
-  return (loading ??= fetchBounce(BOUNCE_FILE));
+  if (!BOUNCE_FILE || !TABLE_FILE || !BAKE_FITS_ROOM) return Promise.resolve(null);
+  return (loading ??= Promise.all([fetchBounce(BOUNCE_FILE), fetchBounce(TABLE_FILE)]).then(([main, table]) => {
+    if (!main || !table) return null;
+    main.userData.table = table;
+    return main;
+  }));
 }
 
-/** The lightmap's texture from `file` (null: it failed). */
+/** A lightmap texture from `file` (null: it failed). */
 async function fetchBounce(file: string): Promise<THREE.Texture | null> {
   try {
     // (Fetched, not an <img>: the one-file page answers fetches from inside itself, tools/lookGame.mjs; an <img> of a
@@ -125,12 +135,14 @@ export function mendSlivers(g: THREE.BufferGeometry, size: number): void {
 }
 
 /** The bounce's tints as uniforms, set each frame (BounceTints), and the node adding the baked bounce to a material's
- * light: its albedo (times its vertex colour: the carpet's wear, the steel's grime) times the lightmap's channels, each
- * its irradiance per unit radiance over π, times its tint. */
+ * light: its albedo (times its vertex colour: the carpet's wear, the steel's grime) times the always-on bounce (its
+ * irradiance over π, in colour) and each projector's (its irradiance per unit radiance over π, times its tint). The
+ * main texture `map` carries the table's in its `userData.table`. */
 export function bounceNode(map: THREE.Texture): { tints: BounceTints; emissive: THREE.Node } {
-  const tints = { board: new THREE.Color(0, 0, 0), middle: new THREE.Color(0, 0, 0), table: new THREE.Color(0, 0, 0), ceiling: new THREE.Color(0, 0, 0) };
-  const [sb, sm, st, sc] = [0, 1, 2, 3].map(k => (bake.scale[k] ?? 0) / Math.PI) as [number, number, number, number];
-  const lm = texture(map, uv(1)), e = lm.mul(lm);
-  const light = uniform(tints.board).mul(e.r.mul(sb)).add(uniform(tints.middle).mul(e.g.mul(sm))).add(uniform(tints.table).mul(e.b.mul(st))).add(uniform(tints.ceiling).mul(e.a.mul(sc)));
+  const tints = { middle: new THREE.Color(0, 0, 0), table: new THREE.Color(0, 0, 0) };
+  const sc = bake.scale, lm = texture(map, uv(1)), tb = texture((map.userData.table as THREE.Texture | undefined) ?? map, uv(1));
+  const always = lm.rgb.mul(lm.rgb).mul((sc.static / Math.PI) * ALWAYS_GAIN);
+  const light = always.add(uniform(tints.middle).mul(lm.a.mul(lm.a).mul(sc.screen / Math.PI))).add(uniform(tints.table).mul(tb.r.mul(tb.r).mul(sc.table / Math.PI)));
   return { tints, emissive: vec3(materialColor.rgb.mul(vertexColor().rgb).mul(light)) as unknown as THREE.Node };
 }
+

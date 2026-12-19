@@ -16,8 +16,8 @@
  *   lightmap covers (the shell, the props, the map table, the screen's fabric) keeps the live lights' direct light and
  *   shadows (roomLiveLights.ts: the troughs, the map, the felt's wash, the desk lamp) and takes its bounce from the bake
  *   instead of the live hemisphere fill and the point bounces: the screen's and the table's tinted by their projector's
- *   state and slide (roomBounce.ts), the map's and the troughs' always on at the live layout's levels (opsLayout.json
- *   `liveLight`). What it does not cover (a grey box) keeps the stand-in: the fill and a soft point light (no shadow) in
+ *   state and slide (roomBounce.ts), the always-on light's baked in its colour at the live layout's levels
+ *   (opsLayout.json `liveLight`). What it does not cover (a grey box) keeps the stand-in: the fill and a soft point light (no shadow) in
  *   front of the screen and over the map, each as strong and as coloured as what its bright area throws back. Without
  *   live lights (none given), the bake's meshes are lit by it and the screens' spill alone.
  * - **The lit faces**: the see-through map's perspex (its map lit from behind) and the troughs' opal covers are drawn
@@ -35,7 +35,6 @@ import { bounceOf, type ProjectorLight } from './roomBounce';
 import { markRoom } from '../table/relief';
 import { projectorOf, type ScreenName, type ScreenPlace } from './roomScreens';
 import { bounceNode, layLightmap } from './roomLightmap';
-import { opsLayout } from './opsLayout';
 
 /** A screen projector's spill: its light at a screen fully down (decay 0, as the table's lamp: the light's own
  * strength, not its distance's), the halo's size over the frame's and its strength, the frame's share of the spot's
@@ -52,12 +51,11 @@ const BOUNCE_AT = { screenOut: 0.9, mapUp: 0.7 } as const;
  * by eye against the mock-up R5: the screens', and the table's (its map's green kept from tinting the walls). */
 const BAKED = { gain: tuned('bounceGain', 12), table: tuned('bounceTable', 0.75) } as const;
 
-/** The always-on light (the York round): the see-through map's glow (its baked light's radiance, linear: the map's
- * dark blue lit from behind) and how bright its perspex is drawn; the troughs' (their covers' radiance, a warm white)
- * and how bright their covers are drawn. Set by eye: a dim working light, every object readable. */
+/** The lit faces' look (the York round): the see-through map's perspex drawn this bright (its picture's lines), the
+ * troughs' opal covers in a warm white this bright. (Their light on the room is the live lights' and the bake's.) */
 const GLOW = {
-  board: { rgb: [0.3, 0.45, 0.8], light: tuned('boardGlow', 2.5), face: tuned('boardFace', 1.6) },
-  ceiling: { rgb: [1, 0.94, 0.82], light: tuned('troughLight', 3), face: tuned('troughFace', 3) },
+  board: { face: tuned('boardFace', 1.6) },
+  ceiling: { rgb: [1, 0.94, 0.82], face: tuned('troughFace', 3) },
 } as const;
 
 /** How much brighter than its picture the see-through map draws its mission lamps' warm light (1: three times as bright). */
@@ -232,11 +230,6 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
       fill.left.color.setRGB(...b.left).multiplyScalar(k); fill.middle.color.setRGB(...b.middle).multiplyScalar(k); fill.table.color.setRGB(...b.table).multiplyScalar(k);
       if (!lightmap) return;
       for (const c of ['middle', 'table'] as const) lightmap.tints[c].setRGB(...b[c]).multiplyScalar(BAKED.gain * (c === 'table' ? BAKED.table : 1) * k);
-      // (Live: the map's and the troughs' bounce at the live lights' own levels, as the bake's strengths are set.)
-      const L = live ? opsLayout().liveLight : null;
-      if (L) { lightmap.tints.board.setRGB(...L.board.rgb).multiplyScalar(L.board.nits); lightmap.tints.ceiling.setRGB(...L.trough.rgb).multiplyScalar(L.trough.nits); return; }
-      lightmap.tints.board.setRGB(...GLOW.board.rgb).multiplyScalar(GLOW.board.light);
-      lightmap.tints.ceiling.setRGB(...GLOW.ceiling.rgb).multiplyScalar(GLOW.ceiling.light);
     },
     dispose() { frame.dispose(); for (const l of own) l.dispose(); },
   };
