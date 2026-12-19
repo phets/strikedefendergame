@@ -61,6 +61,8 @@ export const KEYMAP = [
     does: 'src/ui/style.ts: F4 steps to the next style' },
   { id: 'table', scopes: ['table'], phase: 'last', codes: [...DIGITS],
     does: 'src/ui/table/tableKeys.ts: a digit hatches that mission on the mission slide of the case chooser (none while the ESC menu is up)' },
+  { id: 'liveReadout', scopes: ['table'], phase: 'last', codes: ['Backquote'],
+    does: 'src/ui/room/roomLiveDev.ts: the ops room\'s live mode only (?room=ops&live=1), ` shows and hides the frame-time readout' },
   { id: 'camera', scopes: ['battle', 'trial'], phase: 'last', codes: ['KeyW', 'KeyA', 'KeyS', 'KeyD'],
     does: 'src/ui/camera.ts: W, A, S, D pan while held' },
   { id: 'shelf', scopes: ['battle'], phase: 'last', codes: ['KeyR', ...DIGITS],

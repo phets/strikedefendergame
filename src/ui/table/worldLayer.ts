@@ -27,8 +27,9 @@ const BUILD_SHARE = 0.9;
 /** The lay-in's share counted for its batches sent (the rest for their shaders built: worldLayer's warm). */
 const LAY_SENT = 0.2;
 
-/** How long the world laid in takes to fade over the table's bake, s (0.4 s or more, never a switch). */
-const WORLD_FADE_S = 0.5;
+/** How long the world laid in takes to fade over the table's bake, s (0.4 s or more, never a switch): slow enough to
+ * read as the map coming into focus under the lamp, its heights and its light already the bake's. */
+const WORLD_FADE_S = 1.2;
 /** The shortest time between two choices of the world's woods while the table's camera moves, s. */
 const WOODS_EVERY_S = 0.12;
 
@@ -296,6 +297,10 @@ export function createWorldLayer(deps: WorldDeps) {
     layShare: () => (isLaidIn() ? 1 : layShare),
     /** Whether a world is laid into the table now. */
     isShown: () => !!model,
+    /** Whether this page lays a world into the table (none known to be missing for the place): the relief then stands
+     * at the world's true heights from its first frame (tableCamera holds it there once the world is in), never
+     * raised first and flattened as the world comes. */
+    laysWorld: () => worldsOnTable && !worldless,
     /** For the checks: a world laid in, none to lay (the place has none), one awaited, or worlds off on this page. */
     laidState: (): 'world' | 'none' | 'waiting' | 'off' => (model ? 'world' : worldless ? 'none' : worldsOnTable ? 'waiting' : 'off'),
     placeKeyOf,

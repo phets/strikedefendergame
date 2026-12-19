@@ -33,6 +33,10 @@ import { bedUnder } from '../room/roomModules';
 import { findScreens, type ScreenName } from '../room/roomScreens';
 import { createRoomLights, type RoomLights } from '../room/roomLights';
 import { loadBounce } from '../room/roomLightmap';
+import { isLiveRoom, onOpsLayout, opsLayout, type OpsLayout } from '../room/opsLayout';
+import { createLiveLights } from '../room/roomLiveLights';
+import { createRoomAlive, type RoomAlive } from '../room/roomAlive';
+import { reflectRebuilt } from '../room/roomEnvironment';
 import type { BoardWorld } from '../board/whiteboard';
 
 /** The table top's size, m: far past every edge of any view (the dark and the fog take it before its edges). */
@@ -103,7 +107,7 @@ export interface Room {
   readonly wall: WallTitle;
   /** The operations room's (`?room=ops`): its two screens' places for the boards (left the list, middle the sheet)
    * and its lights (src/ui/room/roomLights.ts); null: the case room. */
-  readonly ops: { screens: Partial<Record<ScreenName, BoardWorld>>; lights: RoomLights } | null;
+  readonly ops: { screens: Partial<Record<ScreenName, BoardWorld>>; lights: RoomLights; alive: RoomAlive } | null;
   /** The table's projector's lamp `on` of the way (0 off to 1: the ops room's opening switches it on), its beam's
    * motes with it. */
   tableLamp(on: number): void;
@@ -150,6 +154,7 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   // (`?room=ops`, the operations room: no case and no Formica top; the room (3D Models' and grey boxes) round the map, which
   // lies where the open case's lid holds it (its lid's frame at rest, open, kept in `mapHolder`).)
   let mapHolder: THREE.Group | null = null, ops: Room['ops'] = null;
+  const foot: { y: number | null } = { y: null };
   if (isOpsRoom()) {
     zarges.drop(0, 0); zarges.lid(1); zarges.group.updateMatrixWorld(true);
     mapHolder = new THREE.Group();
@@ -161,14 +166,20 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
     const built = await buildOpsRoom(L, TABLE.top);
     turnMapTable(built, pivot, OPS_MAP_TURN);
     scene.add(built, mapHolder);
+    // (Live, `?room=ops&live=1`: the room's light real-time (roomLiveLights.ts), and the room rebuilt in place at each
+    // change of its layout's file (opsLayout.ts), the page's state kept.)
+    const isLive = isLiveRoom();
     // (Lit only by its three projectors: the old fill gone, no fog; the table's lamp thrown onto the map alone, the
     // screens' lights and the bounce over the room's own materials.)
     scene.remove(fill); scene.fog = null;
     const onMap = (LENS.up - L.hingeY) / LENS.up, pool: Frame = { x: 0, z: L.lidZ, hx: (L.innerW / 2) * OPS_POOL / onMap, hz: (L.innerD / 2) * OPS_POOL / onMap, turn: OPS_MAP_TURN };
     frames.title = pool; frames.chooser = pool;
     projector.frame(pool); motes.frame(pool);
-    const screens = findScreens(built);
-    ops = { screens, lights: createRoomLights(built, { ...(screens.left ? { left: screens.left.place } : {}), ...(screens.middle ? { middle: screens.middle.place } : {}) }, lamp, new THREE.Vector3(pool.x, TABLE.top + L.hingeY, pool.z), await loadBounce()) };
+    const mapAt = new THREE.Vector3(pool.x, TABLE.top + L.hingeY, pool.z);
+    const mapHalf = Math.abs(Math.sin(OPS_MAP_TURN)) > 0.5 ? { x: L.innerD / 2, z: L.innerW / 2 } : { x: L.innerW / 2, z: L.innerD / 2 };
+    const at: OpsAt = { scene, lamp, mapAt, mapHalf };
+    ops = opsOf(built, at, await loadBounce(), opsLayout());
+    if (isLive) liveRebuild({ scene, L, pivot, lamp, mapAt, ops, built, foot, at });
   }
   // (The wall sheets' two faces for the logo's and the title's sheets: else a fallback face is painted.)
   await slideFaceIn({ typed: specialElite, lettered: leroyLettering });
@@ -176,14 +187,60 @@ export async function buildRoom(shadows: boolean): Promise<Room> {
   // (The opening's slides for the wall's screen, painted behind the olive screen.)
   const wall = paintWallTitle(GAME_TITLE);
   await waitNextFrame();
-  return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, wall, mapHolder, ops });
+  return roomOf(scene, { lamp, fill, projector, motes, zarges, L, frames, wall, mapHolder, ops, foot });
+}
+
+/** Where the ops room stands: its scene, the table's lamp, the map's middle and its half sides on the room's plan, m. */
+interface OpsAt { scene: THREE.Scene; lamp: THREE.SpotLight; mapAt: THREE.Vector3; mapHalf: { x: number; z: number } }
+
+/** The ops room's screens, lights and life (roomAlive.ts) over the built room `built` at `at`: the baked bounce
+ * `bounceMap` (null: none), and in the live mode its layout `live` (real-time light). */
+function opsOf(built: THREE.Object3D, at: OpsAt, bounceMap: THREE.Texture | null, live: OpsLayout | null): NonNullable<Room['ops']> {
+  const screens = findScreens(built), places = { ...(screens.left ? { left: screens.left.place } : {}), ...(screens.middle ? { middle: screens.middle.place } : {}) };
+  const lights = createRoomLights(built, places, at.lamp, at.mapAt, bounceMap, live ? { lights: createLiveLights(built, live), bounce: live.liveLight.bounce } : undefined);
+  const map = { mid: at.mapAt.clone(), halfA: new THREE.Vector3(at.mapHalf.x, 0, 0), halfB: new THREE.Vector3(0, 0, at.mapHalf.z) };
+  const alive = createRoomAlive({ scene: at.scene, room: built, lights: lights.own, map, tableLens: at.lamp.position, ...(places.middle ? { screen: places.middle } : {}) });
+  return { screens, lights, alive };
+}
+
+/** What the live mode's rebuild works on: the scene, the case's layout, the map's turn's pivot, the table's lamp, the
+ * map's middle, the room's screens and lights (changed in place: the frames and the screen's board hold them), the room
+ * built now, and the relief's foot (the bed's level). */
+interface LiveParts { scene: THREE.Scene; L: ZargesLayout; pivot: THREE.Vector3; lamp: THREE.SpotLight; mapAt: THREE.Vector3; ops: NonNullable<Room['ops']>; built: THREE.Object3D; foot: { y: number | null }; at: OpsAt }
+
+/** The live mode's rebuild (`?room=ops&live=1`): at each new layout (opsLayout.ts, the dev server's hot update) the room
+ * built again from it and put in the old one's place, its screens' places and its lights swapped in place, one at a
+ * time. */
+function liveRebuild(lp: LiveParts): void {
+  let queue = Promise.resolve();
+  onOpsLayout(lay => {
+    queue = queue.then(async () => {
+      const t0 = performance.now(), built = await buildOpsRoom(lp.L, TABLE.top, lay);
+      turnMapTable(built, lp.pivot, OPS_MAP_TURN);
+      lp.scene.remove(lp.built);
+      lp.built.traverse(o => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
+      lp.scene.add(built); lp.built = built;
+      if (lp.foot.y !== null) bedUnder(lp.scene, lp.foot.y);
+      lp.ops.alive.dispose();
+      const next = opsOf(built, lp.at, await loadBounce(), lay), was = lp.ops.lights;
+      // (The screen's board holds its place's object: the new place copied into it.)
+      for (const k of ['left', 'middle'] as const) { const old = lp.ops.screens[k], now = next.screens[k]; if (old && now) Object.assign(old, now); }
+      Object.assign(lp.ops, { lights: next.lights, alive: next.alive });
+      // (Its new materials given the room's reflections, the room captured again: roomEnvironment.ts.)
+      reflectRebuilt(built);
+      was.dispose();
+      console.info(`ops room live: layout rebuilt in ${Math.round(performance.now() - t0)} ms`);
+    }).catch(e => { console.warn(`ops room live: the rebuild failed: ${String(e)}`); });
+  });
 }
 
 /** What the room's moves work on. */
 interface Parts { lamp: THREE.SpotLight; fill: THREE.HemisphereLight; projector: Projector; motes: ReturnType<typeof createTableMotes>; zarges: ZargesCase; L: ZargesLayout; frames: { title: Frame; chooser: Frame }; wall: WallTitle;
   /** The operations room's map holder (`?room=ops`): the map laid there, no case; null: the case. */
   mapHolder: THREE.Group | null;
-  ops: Room['ops'] }
+  ops: Room['ops'];
+  /** The relief's foot, world y, once a map is laid (the bed set under it; the live mode's rebuild sets it again). */
+  foot: { y: number | null } }
 
 /** A frame `u` of the way from `a` to `b`. */
 const frameBetween = (a: Frame, b: Frame, u: number): Frame => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, hx: a.hx + (b.hx - a.hx) * u, hz: a.hz + (b.hz - a.hz) * u, lz: (a.lz ?? a.z) + ((b.lz ?? b.z) - (a.lz ?? a.z)) * u, turn: (a.turn ?? 0) + ((b.turn ?? 0) - (a.turn ?? 0)) * u });
@@ -203,7 +260,8 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
     scene, lights: p.ops ? [p.lamp, ...p.ops.lights.own] : [p.lamp, p.fill], projector: p.projector, zarges: p.zarges, layout: p.L, frames: p.frames, wall: p.wall, ops: p.ops,
     tableLamp(on) {
       // (Its intensity only: the lights the materials were built with stay the same, no pipeline made again.)
-      p.lamp.intensity = LENS.power * on; p.motes.lamp(on);
+      // (The ops room's dust in the table's beam drifts: roomAlive.ts; the case room's still motes off there.)
+      p.lamp.intensity = LENS.power * on; p.motes.lamp(p.ops ? 0 : on);
     },
     place(t) {
       table = t; missionBytes = t.slide?.bytes ?? null;
@@ -212,7 +270,8 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
         p.mapHolder.add(t.lidPart);
         // (The map table's well bed set just under the relief's lowest ground, its foot: none of the low ground covered.)
         t.lidPart.updateWorldMatrix(true, true);
-        bedUnder(scene, t.relief.mesh.getWorldPosition(new THREE.Vector3()).y);
+        p.foot.y = t.relief.mesh.getWorldPosition(new THREE.Vector3()).y;
+        bedUnder(scene, p.foot.y);
       }
       else { p.zarges.lidInner.add(t.lidPart); p.zarges.baseInner.add(t.basePart); }
       // (Its layer sent now, while the case is shut or the olive screen up: not as the slide goes on.)

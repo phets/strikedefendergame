@@ -11,20 +11,29 @@
  *   over the floor.
  * - **The map table** stands alone at the map's middle (its file's origin), on its own material.
  * - **The lightmap's UV (uv1):** each placed piece gets a cell of its own in a square grid over 0..1 (P6's bake).
+ * - **The carpet aged** (the AAA round, 2026-12-19): each floor piece's carpet tiles mapped onto the atlas's worn, marked
+ *   and stained cells by where they lie, its vertex colour worn and grimed (roomCarpet.ts).
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { agedCarpet } from './roomCarpet';
 
 /** The file's modules' measures, m (assets/room/tools/gen_ops_room.py MODULE): a bay's width, the ceiling's height. */
 export const MODULE = { bay: 2.3, ceil: 5.6 } as const;
 
 /** The map table's well bed's holder's name. */
 const BED = 'ops room map table bed';
-/** The bed's top under the relief's lowest ground, m (the gap), and its depths under the map's level the tub allows,
- * m: at least (the rim's foot) and at most (just above the tub's bottom: assets/room/tools/gen_ops_room.py MAP_TABLE). */
+/** The table's top under the relief's lowest ground, m (the gap), and its depths under the map's level, m: at least
+ * and at most (the York table, the owner's of 2026-12-18: its whole top, legs and frame the bed, set so the relief
+ * stands on it: assets/room/tools/gen_ops_room.py). */
 const BED_DROP = { gap: 0.004, least: 0.15, most: 0.6 } as const;
+
+/** The table's top as the room is built (its depth under the map's level: the bed's least), and the names' start of the
+ * kept props lying on it (opsRoom.ts propSpots: the phone and the papers on its phone panel), which bedUnder carries
+ * up and down with it. */
+export const TABLE_TOP = { drop: BED_DROP.least, carried: 'ops room on the table: ' } as const;
 
 /** The map table's well bed in `room` set just under world height `footY` (the relief's lowest ground), so no low ground
  * is covered; held between the rim's foot and the tub's bottom. */
@@ -34,6 +43,9 @@ export function bedUnder(room: THREE.Object3D, footY: number): void {
   holder.updateWorldMatrix(true, false);
   const mapY = new THREE.Vector3().setFromMatrixPosition(holder.matrixWorld).y;
   bed.position.y = THREE.MathUtils.clamp(footY - BED_DROP.gap - mapY, -BED_DROP.most, -BED_DROP.least);
+  // (What lies on the table's top, built on it at its least drop, carried with it.)
+  // (Its height as built kept once: a kept mesh's is 0, its geometry in the room's frame; a placed node tree's its own.)
+  room.traverse(o => { if (o.name.startsWith(TABLE_TOP.carried)) o.position.y = (o.userData.builtY ??= o.position.y) + bed.position.y + TABLE_TOP.drop; });
 }
 
 /** A point on the floor (x east, z south), m. */
@@ -43,8 +55,8 @@ interface WallRun { a: FloorPoint; b: FloorPoint; bays: boolean }
 /** The room's layout: the floor's level (y), its rectangle, its walls' runs. */
 export interface RoomLayout { floor: number; x0: number; x1: number; z0: number; z1: number; walls: readonly WallRun[] }
 
-/** One piece placed: its module's mesh and its matrix in the room. */
-interface Piece { mesh: THREE.Mesh; at: THREE.Matrix4 }
+/** One piece placed: its module's name, its mesh and its matrix in the room. */
+interface Piece { name: string; mesh: THREE.Mesh; at: THREE.Matrix4 }
 
 /** The pieces of `layout` from the file's modules `file` (by node name). */
 function piecesOf(file: THREE.Object3D, layout: RoomLayout): Piece[] {
@@ -52,7 +64,7 @@ function piecesOf(file: THREE.Object3D, layout: RoomLayout): Piece[] {
   const out: Piece[] = [], B = MODULE.bay, yaw = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
   const put = (name: string, x: number, y: number, z: number, turn = 0) => {
     const m = mesh(name);
-    if (m) out.push({ mesh: m, at: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), yaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), one) });
+    if (m) out.push({ name, mesh: m, at: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), yaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), one) });
   };
   for (let x = layout.x0; x < layout.x1; x += B) for (let z = layout.z0; z < layout.z1; z += B) {
     put('floor_tile', x, layout.floor, z);
@@ -92,7 +104,7 @@ export function roomOf(file: THREE.Object3D, layout: RoomLayout, map: THREE.Vect
     // (Its lightmap's UV moved into its own cell of the grid.)
     const uv1 = geo.getAttribute('uv1') as THREE.BufferAttribute | undefined, cx = (k % side) / side, cy = Math.floor(k / side) / side;
     if (uv1) for (let i = 0; i < uv1.count; i++) uv1.setXY(i, cx + uv1.getX(i) / side, cy + uv1.getY(i) / side);
-    return geo;
+    return p.name === 'floor_tile' ? agedCarpet(geo, layout, map) : geo;
   });
   const material = pieces[0]?.mesh.material as THREE.Material | undefined, merged = parts.length ? mergeGeometries(parts) : null;
   if (merged && material) {

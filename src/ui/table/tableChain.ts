@@ -1,27 +1,43 @@
 /**
  * The chapter screen's post chain (a video game's endless table of sand tables, tableScreen.ts): the table's pass, the
  * world laid into the table's relief and lit by the lamp, ambient occlusion where the rung has it, the
- * look's grade and tilt-shift, then FXAA. Graph building only: what it draws each frame
+ * look's grade and tilt-shift, then FXAA (the operations room: TRAA, tableTraa.ts, FXAA where it is held off). Graph building only: what it draws each frame
  * moves through the shared uniforms (tableUniforms.ts).
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { agxToneMapping, convertToTexture, diffuseColor, dot, float, max, mix, mrt, normalView, output, pass, positionWorld, renderOutput, smoothstep, step, toneMappingExposure, vec3, vec4 } from 'three/tsl';
+import { agxToneMapping, convertToTexture, diffuseColor, dot, float, max, mix, mrt, normalView, output, pass, positionWorld, renderOutput, smoothstep, step, toneMappingExposure, uniform, vec3, vec4 } from 'three/tsl';
 import { isOpsRoom } from '../room/opsRoom';
+import { hazed } from '../room/roomHaze';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { lookGrade } from '../../render/core/battleLook';
-import { graded } from '../../render/core/grade';
-import { RELIEF_MARK, ROOM_MARK, WORLD_GAIN } from './relief';
+import { graded, grained, opsGraded } from '../../render/core/grade';
+import { AIR_MARK, RELIEF_MARK, ROOM_MARK, WORLD_GAIN } from './relief';
 import type { Room } from './room';
-import { LAMP_SHARE, REACH, TABLE_BLUR, WORLD_FADE } from './tableUniforms';
+import { LAMP_SHARE, REACH, TABLE_BLUR, WORLD_FADE, WORLD_MATCH } from './tableUniforms';
+import { roomTraa } from './tableTraa';
 
 /** How far before the laid world's edge it fades into the bake, m. */
 const WORLD_FEATHER_M = 400;
 /** The most lamp light the world takes from the relief under it, per channel (its lamp-lit colour over its own): a
  * highlight's far more, the lamp's pool on matte paint under it. */
 const LIGHT_MAX = 2.5;
+/** The chapter screen's ambient occlusion: its resolution's share of the picture's, its reach, m, its samples and how
+ * much of it darkens the picture (the rest left lit). */
+const TABLE_AO = { scale: 0.5, radiusM: 0.6, samples: 8, share: 0.7 } as const;
+/** The operations room's: full resolution, a metre's reach and nearly all of it, so the chairs, the cabinets and the
+ * desk's things stand on the floor and the table (the AAA audit's gap 2, 2026-12-19: they floated); the felt seen
+ * through the see-through map's pane at `paneShare`. */
+const OPS_AO = { scale: 1, radiusM: 1, samples: 12, share: 0.9, paneShare: 0.75 } as const;
+/** The operations room's bloom: its strength, its spread (0 to 1), the linear luminance it starts at and how soft that
+ * start is (over that much more): above the projected menu's white, so its words stay sharp. */
+const OPS_BLOOM = { strength: 0.22, radius: 0.5, threshold: 2.4, soft: 0.8 } as const;
+/** Whether the graphics panel has the ops room's bloom on (its BLOOM). */
+export const BLOOM_SWITCH = { on: true };
 /** The least albedo luminance the lamp's light is read against (the darkest paint: water, woods). */
 const LIGHT_FLOOR = 0.08;
 
@@ -55,8 +71,7 @@ export function buildChain(p: ChainParts): TableChain {
   const scenePass = pass(room.scene, camera, { samples: 0 });
   const pipeline = new THREE.RenderPipeline(renderer);
   // The look's grade over the room; ambient occlusion where the rung has it (the battle's ladder: the strong
-  // machines), so the furniture, the models and the sheets sit in the room: half resolution, 8 samples, reaching
-  // 0.6 m, at 70 %.
+  // machines), so the furniture, the models and the sheets sit in the room (TABLE_AO, OPS_AO).
   const lit = scenePass.getTextureNode('output').rgb, roomDepth = scenePass.getTextureNode('depth');
   const passes: { dispose(): void }[] = [];
   // (The surfaces' own colour beside the lit picture: the world laid on the relief takes the lamp's light from it, the
@@ -80,10 +95,27 @@ export function buildChain(p: ChainParts): TableChain {
   let occlusion: ReturnType<typeof ao> | null = null;
   if (p.hasAo) {
     occlusion = ao(roomDepth, scenePass.getTextureNode('normal'), camera);
-    occlusion.resolutionScale = 0.5; occlusion.radius.value = 0.6; occlusion.samples.value = 8;
+    const o = isOpsRoom() ? OPS_AO : TABLE_AO;
+    occlusion.resolutionScale = o.scale; occlusion.radius.value = o.radiusM; occlusion.samples.value = o.samples;
     passes.push(occlusion);
   }
-  const roomLit = occlusion ? lit.mul(occlusion.getTextureNode().r.mul(0.7).add(0.3)) : lit;
+  // (In the operations room, the occlusion denoised (depth- and normal-aware): GTAO's per-pixel noise, unfiltered
+  // without TRAA, laid a dark speckle over the cream walls and the bays' posts that read as mould (the owner,
+  // 2026-12-19).)
+  let aoTex: THREE.Node<'vec4'> | null = occlusion ? occlusion.getTextureNode() as unknown as THREE.Node<'vec4'> : null;
+  if (occlusion && isOpsRoom()) {
+    const clean = denoise(occlusion.getTextureNode(), roomDepth, scenePass.getTextureNode('normal'), camera);
+    passes.push(clean); aoTex = clean as unknown as THREE.Node<'vec4'>;
+  }
+  // (The room's air (relief.ts AIR_MARK: the dust, the steam) never darkened by the occlusion: read from its own
+  // normal, written over the surface's behind it, it would shade the wall seen through the steam.)
+  const markNow = scenePass.getTextureNode('albedo').a, isAir = step(AIR_MARK - 0.06, markNow).mul(step(markNow, AIR_MARK + 0.06));
+  // (Under the see-through map's clear pane (roomLights.ts: it writes nothing, alpha 0, over the chain's albedo) the
+  // felt glowing behind it keeps the softer occlusion it was settled under: at the room's full strength the board's
+  // deep frame put the felt's top in the dark.)
+  const isUnderPane = float(1).sub(step(0.05, markNow));
+  const aoShare = isOpsRoom() ? mix(float(OPS_AO.share), float(OPS_AO.paneShare), isUnderPane) : float(TABLE_AO.share);
+  const roomLit = aoTex ? lit.mul(mix(aoTex.r.mul(aoShare).add(float(1).sub(aoShare)), float(1), isAir)) : lit;
   // The world laid in where it is nearer and drawn (a mask, every texture read outside any branch: read inside a
   // select's branches, the room's own picture came out black), lit by the lamp's light on the relief beneath it.
   const w = worldPass, roomNow = scenePass.getTextureNode('output').rgb, albedo = scenePass.getTextureNode('albedo').rgb;
@@ -100,22 +132,43 @@ export function buildChain(p: ChainParts): TableChain {
   // lamp's, the river white through the dive.)
   const LUMA = vec3(0.2126, 0.7152, 0.0722), tint = roomNow.div(albedo.max(0.05)), strength = dot(roomNow, LUMA).div(dot(albedo, LUMA).max(LIGHT_FLOOR)).min(LIGHT_MAX);
   const lampLight = tint.div(dot(tint, LUMA).max(1e-3)).mul(strength);
-  const worldLit = w.getTextureNode('output').rgb.mul(mix(vec3(1, 1, 1), lampLight.mul(WORLD_GAIN), LAMP_SHARE));
+  const worldLit = w.getTextureNode('output').rgb.mul(mix(vec3(1, 1, 1), lampLight.mul(WORLD_MATCH).mul(WORLD_GAIN), LAMP_SHARE));
   // (Faded in over the bake as it is laid in, and out as the camera leaves its table: WORLD_FADE.)
   const seen = mix(roomLit, worldLit, near.mul(WORLD_FADE));
+  // (The operations room's stale smoke (roomHaze.ts) over the room, and over the world laid in while it lies on the
+  // table (it is the table's top, in the same air as the bake it replaces); off it only as the dive takes it to the
+  // battle's own light (LAMP_SHARE to 0). Left clear on the table, the map grew darker and harder as the world came in.)
+  const seenAir = isOpsRoom() ? hazed(seen, roomDepth, camera, float(1).sub(near.mul(WORLD_FADE).mul(float(1).sub(LAMP_SHARE)))) : seen;
   // (The battle's own last grade over the table too (battleLook.ts: the lamp's tint and pool, the tilt-shift), its blur
   // the table's, closing to the battle's as the dive lands: one look from the table into the battle.)
-  const look = lookGrade(vec4(graded(seen), 1), TABLE_BLUR, float(1).sub(LAMP_SHARE));
+  const look = lookGrade(vec4(graded(seenAir), 1), TABLE_BLUR, float(1).sub(LAMP_SHARE));
   // (The operations room: tone-mapped here, its own surfaces (marked: relief.ts ROOM_MARK) keeping their hue;
   // the renderer's own tone map and encoding then off.)
   const isOps = isOpsRoom();
-  const isRoom = step(ROOM_MARK - 0.1, markAt).mul(step(markAt, ROOM_MARK + 0.1));
-  const toned = isOps ? renderOutput(vec4(roomToned(look.rgb, isRoom), 1), THREE.NoToneMapping) : look;
+  const isRoom = step(ROOM_MARK - 0.1, markAt).mul(step(markAt, ROOM_MARK + 0.1)).add(isAir);
+  // (The ops room's practicals glowing into the air round them (the troughs, the lamps on the see-through map, the TV,
+  // the phones' lamps, the screen's brightest white; the AAA audit's gap 4): a soft bloom of what is brighter than
+  // OPS_BLOOM's threshold, added before the tone map. Switched by the graphics panel's BLOOM (BLOOM_SWITCH), live: held
+  // off, its passes skip their draws.)
+  let glowing: THREE.Node<'vec3'> = look.rgb;
+  if (isOps) {
+    const glow = bloom(look, OPS_BLOOM.strength, OPS_BLOOM.radius, OPS_BLOOM.threshold);
+    glow.smoothWidth.value = OPS_BLOOM.soft;
+    passes.push(glow);
+    const own = glow.getUpdateBeforeType.bind(glow), share = uniform(1);
+    glow.getUpdateBeforeType = () => { share.value = BLOOM_SWITCH.on ? 1 : 0; return BLOOM_SWITCH.on ? own() : 'none'; };
+    glowing = look.rgb.add(glow.rgb.mul(share));
+  }
+  // (Then the ops room's film grade (grade.ts opsGraded): its split, black point and vignette here, its grain after
+  // the anti-aliasing.)
+  const toned = isOps ? vec4(opsGraded(renderOutput(vec4(roomToned(glowing, isRoom), 1), THREE.NoToneMapping).rgb, isRoom), 1) : look;
   if (isOps) pipeline.outputColorTransform = false;
-  const aa = fxaa(convertToTexture(toned, null, null, { depthBuffer: false }));
+  const tonedTex = convertToTexture(toned, null, null, { depthBuffer: false }), aa = fxaa(tonedTex);
   // (FXAA reads its input from a render target of its own: freed with the rest, as it kept two textures a trip.)
   passes.push({ dispose: () => (aa as unknown as { textureNode: { dispose(): void } }).textureNode.dispose() });
-  pipeline.outputNode = aa as unknown as THREE.Node;
+  // (The ops room: TRAA over the same picture where it is on (tableTraa.ts), FXAA where it is held off; the grain after.)
+  const fxaaRgb = (aa as unknown as THREE.Node<'vec4'>).rgb;
+  pipeline.outputNode = (isOps ? vec4(grained(roomTraa(tonedTex, fxaaRgb, roomDepth, camera, p.isWorldDue, passes)), 1) : aa) as unknown as THREE.Node;
   return { pipeline, scenePass, worldPass, passes };
 }
 

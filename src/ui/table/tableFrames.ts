@@ -12,7 +12,8 @@ import { mountBoard } from '../board/boardPanels';
 import { gpuIdle, nextNodeFrame } from '../../render/core/rendererInternals';
 import { startProgress } from '../../game/startup';
 import { createTableGraphics } from './tableGraphics';
-import { WORLD_FADE } from './tableUniforms';
+import { WORLD_FADE, WORLD_MATCH } from './tableUniforms';
+import { EXAGGERATION } from './relief';
 import { chapterNameOf, modelAt, type TableParts } from './tableState';
 import { isOpsRoom } from '../room/opsRoom';
 
@@ -67,7 +68,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     p.opening.step();
     wall?.tick();
     // (The operations room's light from its projectors' state: its one screen's, the table's lamp as the opening has it.)
-    if (room.ops && wall) { const on = p.opening.lamps.table; room.tableLamp(on); room.ops.lights.set(DARK_SCREEN, wall.light, on); }
+    if (room.ops && wall) { const on = p.opening.lamps.table; room.tableLamp(on); room.ops.lights.set(DARK_SCREEN, wall.light, on); room.ops.alive.tick(st.nowS, wall.light.on, on); }
     p.rig.place();
     // (The screen on the wall behind the table: the camera tilted up toward it as far as it has risen.)
     const rise = wall?.lift ?? 0;
@@ -80,6 +81,9 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     // held back until the lid lay open, the map swung up as the bake's coarse picture), or out as the camera leaves.
     p.world.fade();
     if (st.view === 'opening' && (hook.opening?.lid ?? 0) <= 0) WORLD_FADE.value = 0;
+    if (hook.worldFadeHeld != null) WORLD_FADE.value = hook.worldFadeHeld;
+    if (hook.worldMatch) WORLD_MATCH.value.set(...hook.worldMatch);
+    hook.worldFade = WORLD_FADE.value; hook.raise = (st.scene?.relief.mesh.scale.y ?? 0) * EXAGGERATION;
     if (isTold()) p.world.ask();
     // (While the opening stands still with the world laid in (the loaded hold before the slide goes off): the table
     // drawn once each, off the screen, as the lid's swing will show it (the map, the foam and the world in it): their
@@ -158,6 +162,8 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   const wallOff = () => {
     wallScope?.abort(); wallScope = null; p.wall = null;
   };
+  /** Each frame's time from its start to the GPU's finish of it, ms (the ops room's live readout, roomLiveDev.ts). */
+  const workMs: number[] = [];
   /** The GPU's finish of each frame still running on it, oldest first (the loop's pacing, PACE). */
   const onGpu: Promise<void>[] = [];
   const loop = () => {
@@ -171,7 +177,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
       // (Never more than PACE.ahead frames sent ahead of the GPU: the dive's frames cost the 3070 more than a frame's time,
       // and unpaced it ran up to 0.8 s behind at the display's rate (1.5 s uncapped), which the battle's first frames
       // then waited out: notes/first-frame, 2026-12-12.)
-      onGpu.push(gpuIdle(p.rd.renderer));
+      onGpu.push(gpuIdle(p.rd.renderer).then(() => { workMs.push(performance.now() - n); if (workMs.length > 240) workMs.shift(); }));
       while (onGpu.length > PACE.ahead) await onGpu.shift();
       requestAnimationFrame(loop);
     });
@@ -199,6 +205,8 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   };
   return {
     clock, frame, measure,
+    /** The last frames' times from their start to the GPU's finish, ms, and their paces, ms (newest last). */
+    recent: () => ({ work: workMs, pace: paceMs }),
     /** Whether a sheet of the ESC menu is on, not its list alone (the ops room's screen, the list its rest). */
     isMenuDeep: () => gfx.isDeep(),
     /** `work` (a warm-up of the room) run with the frames held on their last picture until it settles. */

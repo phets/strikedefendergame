@@ -45,6 +45,11 @@ interface TableHook {
   toward?: number; swept?: number;
   /** How far the page's start has got, 0 to 1 (src/game/startup.ts startProgress: the loading screen's fill). */
   loading?: number;
+  /** The pictures' hold of the world laid in's fade over the bake (0 the bake, 1 the world; null lets it go), and its
+   * fade and the relief's raise now (tools/opsMapLoadShots.mjs). */
+  worldFadeHeld?: number | null; worldFade?: number; raise?: number;
+  /** The pictures' trial of the world's light match (tableUniforms.ts WORLD_MATCH), per channel (null: as built). */
+  worldMatch?: readonly [number, number, number] | null;
   /** The world on the table (tools/diveShots.mjs): whether it is laid in. */
   model?(): { shown: boolean };
   /** Each frame's time from the last drawn one since the last call, ms (the list emptied). */

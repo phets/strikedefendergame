@@ -314,6 +314,7 @@ export async function packAll(): Promise<Row[]> {
   await packProps(model);
   // The ops room's baked bounce (P6: tools/bake/roomBake.py), an 8-bit lightmap read as data, copied as it is.
   copyPacked(rows, 'assets/room/ops-room-bounce.png', 'packed/room/ops-room-bounce.png');
+  copyPacked(rows, 'assets/room/ops-room-bounce-table.png', 'packed/room/ops-room-bounce-table.png');
   await packPlayerUnits(model, rows);
   packTextures(rows);
   // Only what the game loads stays (the lead, 2026-12-02: every packed file rides in the one-file build, seen or not):

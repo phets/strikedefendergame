@@ -27,15 +27,18 @@ roomModules.ts**, which lay the modules out by the room's layout (its walls' run
 | `bay` | one cream steel bay before a wall: its post (left), the top beam, the ledge rail, the apron, and the wooden ledge across its whole width in front of the post (a run's ledges make one) | bottom left at the wall's face; it stands 0.02 to 0.23 m out | 224 |
 | `bay_post` | the post that closes a run, as deep as the ledge so the ledge ends flush against it | x 0..0.09, just after the last bay | 42 |
 | `floor_tile`, `ceiling_tile` | a 2.3 m square of teal carpet (top at y = 0) and of dark ceiling (face at y = 0, looking down) | the square's corner, x and z 0..2.3 | 6, 20 |
-| `map_table` | steel legs and frame, a wooden rim 0.12 m round the map's well (2.7885 x 2.0735 m), a dark tub 0.45 m deep under the rim | the map's middle at the map's level; the floor 0.9 m under | 1,434 |
-| `map_table_bed` | the well's floor; roomModules.ts `bedUnder` sets it just under the relief's lowest ground (its foot), so no low ground is covered | its top at its origin | 42 |
+| `map_table` | an empty node: the table's holder (the York table, the owner's of 2026-12-18, is all `map_table_bed`) | the map's middle at the map's level; the floor 0.9 m under | 0 |
+| `map_table_bed` | York's map table: a flat cream steel top a margin round the map, a thin varnished-wood edge strip, a grey phone panel past the map's near (+x) end, a thin apron, square-section legs (long enough to reach the floor at any drop) and a lower stretcher frame; roomModules.ts `bedUnder` sets its top just under the relief's lowest ground, so the terrain stands on it, and carries the phone and the papers on its panel | its top at its origin | 1,384 |
 
-  Every steel, wood and dark-steel edge is rounded 4 mm (two segments): under one dim spot those edges are what read.
+  Every steel and dark-steel edge is rounded 8 mm (three segments, shaded smooth), the wood 12 mm: under one dim spot
+  those edges are what read; the steel's rounding is mapped on the sheet's `edge` row (chips to bare steel). The floor is
+  a grid of 0.23 m cells, its vertex colour (COLOR_0) the worn path roomModules.ts lays; the steel's foot darker (grime).
 - **UV1:** the trim sheet's rows. **UV2 (`lightmap`):** each module alone in 0..1, no overlaps; roomModules.ts gives each
   placed piece its own cell of the lightmap for P6's bake.
-- **`ops-room_{albedo,normal,orm}.png`:** the 2K trim sheet, rows top first: carpet 544 px, wall 544, steel 544, wood
-  208, dark 208, each with 16 px of its own content wrapped at its top and bottom (no bleeding between rows). ORM:
-  occlusion red, roughness green, no metal.
+- **`ops-room_{albedo,normal,orm}.png`:** the 2K trim sheet, rows top first: carpet tiles 544 px, wall 192, wall at
+  hand height 416, steel 320, apron (kick band) 160, edge (chips) 96, wood 160, dark 160, each with 16 px of its own
+  content wrapped at its top and bottom (no bleeding between rows). ORM: occlusion red, roughness green, metal blue
+  (only the edge row's bare steel).
 - **`ops-room.blend`:** the scene the script leaves (the modules on the sheet), for looking and for P6's bake.
 - **`sinnon/<row>/`:** the SINNON tiles the sheet is made from (albedo, normal OpenGL +Y, roughness, ao; 512 px, the
   dark 256), their assets in `sources.json`.
@@ -125,11 +128,11 @@ east wall, cabinets with clipboards beside it, fluorescent troughs hung from the
 - **`york-map.png`** (4096 x 2560, `tools/paint_york_map.py`): 1985 Germany as York's backlit perspex map, from
   Natural Earth 1:10m (public domain; `sources.json`): dark blue, a white grid with sector codes, pale coast and
   country lines, the inner-German border bold (the state lines between a former GDR state and an FRG one), West
-  Berlin west of the Wall (drawn by eye at this scale), grease-pencil tracks, amber lights at the game's places: four
+  Berlin west of the Wall (drawn by eye at this scale), no grease-pencil marks (the owner, 2026-12-19), amber lights at the game's places: four
   round Point Alpha / Geisa, one each at the Harz and Lübeck areas (`york-map-lights.json`).
 - **New props** in `ops-props.glb` (`tools/gen_ops_props.py`; the atlas now 2048, its old cells unchanged, new cells
   wood, form_pink, form_white, diffuser): `cabinet`, `clipboards`, `fluorescent_trough` and its
-  `fluorescent_trough_diffuser` (material `lamp`), `york_board` (frame, mullion, transom, ledge rail) and
+  `fluorescent_trough_diffuser` (material `lamp`), `york_board` (frame, one pane, a wide right-hand stile for its phone, a ledge rail; no mullion, no transom) and
   `york_board_map` (material `yorkmap`, UV 0..1). The roller screen is now 2.2 x 1.9 m.
 - **The bake**: four channels, RGBA (`tools/bake/roomBake.py`): R the map's glow, G the screen, B the table, A the
   troughs; the map's perspex and the troughs' covers are drawn unlit (roomLights.ts GLOW).

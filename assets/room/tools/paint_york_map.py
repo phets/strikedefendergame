@@ -1,7 +1,7 @@
 """In the strike video game: the ops room's see-through plotting map (the owner's York round, 2026-12-18): 1985 Germany,
 the FRG, the GDR and West Berlin, drawn as RAF Holmpton / York's backlit perspex map is (the photo in the lead's notes,
-planning-room/york/york-photo.webp): dark blue, a white grid with sector codes, pale coast and country lines, the
-inner-German border bold, grease-pencil marks, and small lights at the game's mission places. Python with numpy and
+planning-room/york/york-photo.webp): a white grid with sector codes, pale coast and country lines, the
+inner-German border bold, and small lights at the game's mission places. Python with numpy and
 Pillow:
 
     python assets/room/tools/paint_york_map.py <folder of the Natural Earth 10m files> <absolute path of assets/room>
@@ -17,18 +17,22 @@ here) and york-map-lights.json (each light's place on the map, u and v from its 
 """
 import os, sys, json, struct, random, math
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 NE = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2])
-W, H = 4096, 2560                                         # the texture, px (the board's 4.1 x 2.56 m)
+W, H = 4096, 2016                                         # the texture, px (the pane's 3.86 x 1.90 m between the frame's bars)
 K = 2                                                     # drawn at K times the size, then halved (smooth lines)
-LAT0, LON0 = 51.3, 10.6                                   # the map's middle
-LAT_SPAN = 8.6                                            # degrees of latitude top to bottom
+LAT0, LON0 = 52.25, 11.0                                  # the map's middle: the inner-German border, Lübeck to Geisa
+LAT_SPAN = 4.275                                          # degrees of latitude top to bottom (zoomed in 1.6x: the owner, 2026-12-19,
+                                                          # "make the glass map more zoomed in": the two Germanys; the pane
+                                                          # shortened from 2.40 to 1.90 m, 2026-12-19: the same scale, the
+                                                          # far north and south cropped, Lübeck to Geisa still inside)
 COS0 = math.cos(math.radians(LAT0))
 LON_SPAN = LAT_SPAN * (W / H) / COS0
 FONT = lambda name, px: ImageFont.truetype(os.path.join("C:/Windows/Fonts", name), px)
 GDR = {"Mecklenburg-West Pomerania", "Brandenburg", "Saxony-Anhalt", "Thuringia", "Saxony", "Berlin"}
-NAVY, LAND, GRID, GRID_MAJOR = (14, 24, 44), (19, 32, 58), (40, 64, 100), (150, 172, 200)
+# (The grid as York's: fine and faint, its major lines a thin pale blue, the coast, the borders and the marks over it.)
+NAVY, LAND, GRID, GRID_MAJOR = (14, 24, 44), (19, 32, 58), (28, 44, 72), (74, 96, 132)
 COAST, COUNTRY, STATE, IGB = (126, 196, 214), (156, 178, 204), (70, 98, 136), (236, 240, 244)
 # The Berlin Wall's line across the city, north to south (lon, lat): the sector boundary between West Berlin and East
 # Berlin, by eye from the 1985 sector maps at this scale.
@@ -37,8 +41,12 @@ WALL = [(13.335, 52.655), (13.367, 52.62), (13.398, 52.556), (13.388, 52.536), (
         (13.505, 52.385)]
 # The game's places, for the lights: (name, lon, lat). The chapter's missions all lie round Point Alpha / Geisa; the
 # lights there are set apart a little so they read as four.
-LIGHTS = [("point alpha 1", 9.95, 50.74), ("point alpha 2", 10.03, 50.71), ("point alpha 3", 9.97, 50.67),
-          ("point alpha 4", 10.05, 50.65), ("harz", 10.62, 51.78), ("luebeck", 10.78, 53.86)]
+LIGHTS = [("geisa", 10.0, 50.70, 4), ("harz", 10.62, 51.78, 1), ("luebeck", 10.78, 53.86, 1)]
+# The lights' look on the board, m (the owner, 2026-12-19: each place a clearly seen lamp from the gallery, no label): a
+# bright warm dot this wide, its glow's halo this far out, and Geisa's four (a tight square) this far apart; the pane
+# is PANE_M wide (the props' york_board_map: gen_ops_props.py YB, between its stiles).
+LAMP = {"dot": 0.025, "halo": 0.045, "apart": 0.045}
+PANE_M = 4.1 - 0.08 - 0.16
 
 
 def xy(lon, lat):
@@ -91,29 +99,27 @@ def wall_lon(lat):
     return pts[-1][0]
 
 
-im = Image.new("RGB", (W * K, H * K), NAVY); dr = ImageDraw.Draw(im)
+# (Clear perspex since 2026-12-19, the owner: "it should actually be transparent and the blue should come from the wall
+# behind". Drawn on black: black is clear, the lines' light is added over the blue felt behind the pane (roomLights.ts
+# litFace: the pane drawn additive), so they glow, as the backlit lines at York.)
+im = Image.new("RGB", (W * K, H * K), (0, 0, 0)); dr = ImageDraw.Draw(im)
 rnd = random.Random(1985)
 path = lambda name: os.path.join(NE, name, f"{name}")
-# The land a hair lighter than the sea: the countries' polygons filled.
 countries = shp(path("ne_10m_admin_0_countries") + ".shp"), dbf(path("ne_10m_admin_0_countries") + ".dbf")
-for parts, rec in zip(*countries):
-    for part in parts:
-        if len(part) > 2 and near(part):
-            dr.polygon([xy(*p) for p in part], fill=LAND)
 # The grid: fine squares, major lines every fourth, a sector code in each major square (York's lettered squares).
 step = W * K / 64
 for k in range(65):
     c = GRID_MAJOR if k % 4 == 0 else GRID
-    dr.line((k * step, 0, k * step, H * K), fill=c, width=3 if k % 4 == 0 else 1)
+    dr.line((k * step, 0, k * step, H * K), fill=c, width=2 if k % 4 == 0 else 1)
 for k in range(int(H * K / step) + 1):
     c = GRID_MAJOR if k % 4 == 0 else GRID
-    dr.line((0, k * step, W * K, k * step), fill=c, width=3 if k % 4 == 0 else 1)
+    dr.line((0, k * step, W * K, k * step), fill=c, width=2 if k % 4 == 0 else 1)
 f_code = FONT("arialbd.ttf", 30 * K // 2)
 letters = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 for i in range(16):
     for j in range(int(H * K / step / 4) + 1):
         code = f"{letters[i % 24]}{letters[(j * 5 + i) % 24]}"
-        dr.text((i * 4 * step + 10, j * 4 * step + 6), code, fill=(118, 140, 170), font=f_code)
+        dr.text((i * 4 * step + 10, j * 4 * step + 6), code, fill=(92, 112, 142), font=f_code)
 # The state lines (thin), the country lines, the coast.
 for parts, rec in zip(shp(path("ne_10m_admin_1_states_provinces_lines") + ".shp"), dbf(path("ne_10m_admin_1_states_provinces_lines") + ".dbf")):
     if rec.get("ADM0_NAME") != "Germany":
@@ -160,30 +166,30 @@ for code, lon, lat in (("HAM", 10.0, 53.55), ("BER", 13.4, 52.52), ("FFM", 8.68,
     x, y = xy(lon, lat)
     dr.ellipse((x - 7, y - 7, x + 7, y + 7), fill=COUNTRY)
     dr.text((x + 14, y - 34), code, fill=(170, 190, 214), font=f_place)
-# Grease-pencil marks: tracks with their plot numbers and arrowheads, ringed codes, the odd tally.
-pencil = [(214, 64, 52), (226, 170, 60), (232, 232, 226)]
-for _ in range(9):
-    c = rnd.choice(pencil); x, y = rnd.uniform(0.1, 0.9) * W * K, rnd.uniform(0.12, 0.88) * H * K
-    pts = [(x, y)]
-    ang = rnd.uniform(0, 2 * math.pi)
-    for _ in range(rnd.randint(3, 6)):
-        ang += rnd.uniform(-0.4, 0.4); x += math.cos(ang) * rnd.uniform(90, 200); y += math.sin(ang) * rnd.uniform(90, 200)
-        pts.append((x, y))
-    dr.line(pts, fill=c, width=7, joint="curve")
-    for (px_, py_) in pts[1:-1]:
-        dr.ellipse((px_ - 9, py_ - 9, px_ + 9, py_ + 9), outline=c, width=5)
-    (ax, ay), (bx, by) = pts[-2], pts[-1]; a_ = math.atan2(by - ay, bx - ax)
-    dr.polygon([(bx, by), (bx - 40 * math.cos(a_ - 0.4), by - 40 * math.sin(a_ - 0.4)), (bx - 40 * math.cos(a_ + 0.4), by - 40 * math.sin(a_ + 0.4))], fill=c)
-    dr.text((pts[0][0] + 16, pts[0][1] + 10), f"{rnd.randint(1, 99):02d}", fill=c, font=FONT("comicbd.ttf", 34 * K // 2))
-# The lights: a soft amber glow round a bright core at each of the game's places (the model's beads sit on them).
+# (No grease-pencil marks: the owner, 2026-12-19, could not tell what they stood for.)
+# The lights: a bright warm lamp with a glow's halo at each of the game's places (LAMP).
 glow = Image.new("RGB", im.size, (0, 0, 0)); gd = ImageDraw.Draw(glow)
 lights = []
-for name, lon, lat in LIGHTS:
-    x, y = xy(lon, lat)
-    for r_, c in ((46, (60, 34, 8)), (30, (140, 82, 20)), (17, (255, 186, 90)), (9, (255, 244, 220))):
-        gd.ellipse((x - r_, y - r_, x + r_, y + r_), fill=c)
-    lights.append({"name": name, "u": round(x / (W * K), 5), "v": round(y / (H * K), 5)})
+px_m = W * K / PANE_M                                                   # drawn px a metre of the board
+lamps = []
+for name, lon, lat, n in LIGHTS:
+    cx, cy = xy(lon, lat)
+    d = LAMP["apart"] / 2 * px_m
+    for k in range(n):
+        x, y = (cx, cy) if n == 1 else (cx + (d if k % 2 else -d), cy + (d if k // 2 else -d))
+        lamps.append((x, y))
+        lights.append({"name": name if n == 1 else f"{name} {k + 1}", "u": round(x / (W * K), 5), "v": round(y / (H * K), 5)})
+halo, dot = LAMP["halo"] * px_m, LAMP["dot"] / 2 * px_m
+# (A soft amber halo, blurred, added over the map; then each lamp painted on top of everything, the border too: a warm
+# amber ring round a near-white core.)
+for x, y in lamps:
+    gd.ellipse((x - halo * 0.55, y - halo * 0.55, x + halo * 0.55, y + halo * 0.55), fill=(190, 110, 30))
+glow = glow.filter(ImageFilter.GaussianBlur(halo * 0.35))
 im = Image.fromarray(np.maximum(np.asarray(im), np.asarray(glow)))
+dr = ImageDraw.Draw(im)
+for x, y in lamps:
+    dr.ellipse((x - dot, y - dot, x + dot, y + dot), fill=(255, 176, 70))
+    dr.ellipse((x - dot * 0.65, y - dot * 0.65, x + dot * 0.65, y + dot * 0.65), fill=(255, 238, 200))
 im = im.resize((W, H), Image.LANCZOS)
 im.save(os.path.join(OUT, "york-map.png"), optimize=True)
 json.dump({"about": "the ops room's see-through map's lights (tools/paint_york_map.py): u, v from the texture's top left",

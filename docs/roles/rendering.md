@@ -116,6 +116,58 @@ This game is WebGPU (HOUSE-RULES 0).
 - **Tools on a local branch** (`sdg-table`, 1f94e1f, never pushed): `?logBuilds` (logs every pipeline built after
   Start) and a smoke start-profile. They're worth a tools-only PR when the next first-frame hunt needs them.
 
+## The ops room live (layouts changed while the owner watches)
+
+The owner's decision (2026-12-18): the ops room's layouts are iterated in a live, real-time-lit view that shows a
+change within seconds. The bake runs only once he approves a layout.
+
+- **The page:** `http://localhost:5199/look/game.html?opening=off&room=ops&live=1`, on the tower. It is served by the
+  dev server in the worktree `C:/Users/fabio/Documents/sdg-live` (branch `art/ops-room-live` or its successor).
+  - Start it: `node tools/roomLive.mjs start [port]`. It runs detached, with no window, and outlives the shell that
+    started it. Its PID is in `live-server.pid` and its output in `live-server.log`, both at the checkout's root.
+  - Stop it: `node tools/roomLive.mjs stop`. Check it: `node tools/roomLive.mjs status`.
+- **The layout is data:** `src/ui/room/opsLayout.json` is the one place a layout is changed (`opsLayout.ts` types it).
+  It holds the walls and bays, the screen, the see-through map, the phones, the doorway, the cabinets, the troughs, the
+  desk and what is on it, the chairs, the gallery's camera, and the live light's levels.
+  - Measures are metres and degrees. Floor places are from the map's middle (x east, z south). A wall's things give
+    `along` it (the north wall: x; the east wall: z), so they move with their wall. The desk's things are from the desk
+    and turn with it.
+  - `opsRoom.ts` (`propSpots`, `buildOpsBox`, `galleryShot`) reads only from it.
+- **The one-line change:** `node tools/roomLayout.mjs <path> <value>`. For example:
+  - `cabinets.0.along +0.5` moves the first cabinet 0.5 m south;
+  - `walls.east -0.3` moves the east wall and its screen and cabinets;
+  - `camera.fov 48` sets the camera's field of view;
+  - `desk.x =-0.4` sets a negative value;
+  - `show` prints the layout.
+
+  Editing the file by hand works too. The open page rebuilds the room in place (Vite's hot update, `opsLayout.ts`
+  `onOpsLayout`, `room.ts` `liveRebuild`). The camera jumps to the layout's gallery shot and the page keeps its state,
+  with no reload. The rebuild takes a few tens of milliseconds after the save.
+- **The live light** (`roomLiveLights.ts`) uses no lightmap and no baked data, so it holds wherever things move:
+  - each trough's cover is a RectAreaLight (WebGPU, LTC tables set once). `liveLight.trough.shadowed` of its light is a
+    spot straight down instead, with a 512 shadow map, so the table, desk and chairs stand on the floor;
+  - the see-through map's perspex is an area light facing the room;
+  - a hemisphere fill stands in for the bake's bounce (`sky` lights what faces up, `ground` what faces down);
+  - the screen's and the table's projectors are as baked, and their stand-in bounce points are scaled by `bounce`;
+  - the levels sit in the JSON and were set against the baked York shot (`planning-room/york/live/`).
+- **Cost:** a hidden key, the backquote (`` ` ``), toggles a small readout in the corner (`roomLiveDev.ts`). It shows a
+  frame's start to the GPU's finish (mean, worst) and the pace. On the 5080 at 1920 × 1080 a frame takes about 3 ms,
+  live and baked alike.
+- **Checks:** run `node tools/roomLiveShots.mjs <out> [origin]` under the heavy queue against the running server. It
+  takes the baked and live shots, measures both, moves a cabinet 0.5 m, times the rebuild, and moves it back.
+  `... <out> <origin> shot <name>` takes the live shot alone, for tuning.
+- **Only on approval, the bake:** bake once the owner approves a layout. Until then, the baked (non-live) page lights
+  a moved layout with a stale lightmap, so set `BAKE_FITS_ROOM` false (`roomLightmap.ts`) in a PR that moves the
+  layout. Then follow assets/room/README.md:
+  - `node tools/roomBakeExport.mjs assets/room/bake/ops-room-scene.json` (under the heavy queue);
+  - `blender -b --factory-startup -P tools/bake/roomBake.py -- <repo> [samples] [size]`;
+  - `npm run pack:assets`;
+  - set `BAKE_FITS_ROOM` true again;
+  - the commit names the bounce PNG (`Binary-change:`).
+
+  The still props' order in `propSpots` is their lightmap cell. Adding or removing a cabinet or trough changes the
+  cells and needs a new bake.
+
 ## Current state (2026-12-18)
 
 - **The ops room's UNITS sheet** (`art/ops-room-p9`, `?room=ops` only, P9 of the build plan, the owner's answer 1 of
