@@ -198,7 +198,7 @@ function opsOf(built: THREE.Object3D, at: OpsAt, bounceMap: THREE.Texture | null
   const screens = findScreens(built), places = { ...(screens.left ? { left: screens.left.place } : {}), ...(screens.middle ? { middle: screens.middle.place } : {}) };
   const lights = createRoomLights(built, places, at.lamp, at.mapAt, bounceMap, live ? { lights: createLiveLights(built, live), bounce: live.liveLight.bounce } : undefined);
   const map = { mid: at.mapAt.clone(), halfA: new THREE.Vector3(at.mapHalf.x, 0, 0), halfB: new THREE.Vector3(0, 0, at.mapHalf.z) };
-  const alive = createRoomAlive({ scene: at.scene, room: built, lights: lights.own, map, ...(places.middle ? { screen: places.middle } : {}) });
+  const alive = createRoomAlive({ scene: at.scene, room: built, lights: lights.own, map, tableLens: at.lamp.position, ...(places.middle ? { screen: places.middle } : {}) });
   return { screens, lights, alive };
 }
 
@@ -257,7 +257,8 @@ function roomOf(scene: THREE.Scene, p: Parts): Room {
     scene, lights: p.ops ? [p.lamp, ...p.ops.lights.own] : [p.lamp, p.fill], projector: p.projector, zarges: p.zarges, layout: p.L, frames: p.frames, wall: p.wall, ops: p.ops,
     tableLamp(on) {
       // (Its intensity only: the lights the materials were built with stay the same, no pipeline made again.)
-      p.lamp.intensity = LENS.power * on; p.motes.lamp(on);
+      // (The ops room's dust in the table's beam drifts: roomAlive.ts; the case room's still motes off there.)
+      p.lamp.intensity = LENS.power * on; p.motes.lamp(p.ops ? 0 : on);
     },
     place(t) {
       table = t; missionBytes = t.slide?.bytes ?? null;

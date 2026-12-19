@@ -8,16 +8,17 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { createBeamDust, createWisp, SMOKE, STEAM, type Beam, type ClearFace } from './roomAir';
+import { createBeamDust, createWisp, SCREEN_DUST, SMOKE, STEAM, TABLE_DUST, type Beam, type ClearFace } from './roomAir';
 import { createBoardLamps, createClock, createPhoneLamps, createTubeFlicker, type Moving } from './roomMachines';
 import { projectorOf, type ScreenPlace } from './roomScreens';
 
-/** The room alive: `tick` each frame with the screen's time and its projector's light (0 to 1); `dispose` on leaving. */
-export interface RoomAlive { tick(tS: number, screenOn: number): void; dispose(): void }
+/** The room alive: `tick` each frame with the screen's time and its projectors' light (the screen's, the table's: 0 to
+ * 1); `dispose` on leaving. */
+export interface RoomAlive { tick(tS: number, screenOn: number, tableOn: number): void; dispose(): void }
 
 /** What the room's life is set over: the scene, the room built, its own lights (the live mode's among them), its
- * screen's place (none: no dust), and the map's face on its table (kept clear). */
-export interface AliveParts { scene: THREE.Scene; room: THREE.Object3D; lights: readonly THREE.Light[]; screen?: ScreenPlace; map: ClearFace }
+ * screen's place (none: no dust), the map's face on its table (kept clear of the smoke), and the table projector's lens. */
+export interface AliveParts { scene: THREE.Scene; room: THREE.Object3D; lights: readonly THREE.Light[]; screen?: ScreenPlace; map: ClearFace; tableLens: THREE.Vector3 }
 
 /** The picture's share of the screen (the board's picture: roomLights.ts SPILL's frame, 4:3 of the screen's height). */
 const PICTURE = { high: 0.84, aspect: 4 / 3 } as const;
@@ -58,8 +59,11 @@ function originOf(room: THREE.Object3D, part: string): THREE.Vector3 | null {
 /** The room's life over `p`: what it finds of it set up, the rest (props not in the file yet) left out. */
 export function createRoomAlive(p: AliveParts): RoomAlive {
   const faces = clearFaces(p), meshes: THREE.InstancedMesh[] = [];
-  const dust = p.screen ? createBeamDust(beamOf(p.screen), faces) : null;
+  const dust = p.screen ? createBeamDust(SCREEN_DUST, beamOf(p.screen), faces) : null;
   if (dust) meshes.push(dust.mesh);
+  // (The table's beam's dust over the map itself: not kept off the map's face, only off the screen and the board.)
+  const tableDust = createBeamDust(TABLE_DUST, { lens: p.tableLens.clone(), mid: p.map.mid.clone(), halfW: p.map.halfA.clone(), halfH: p.map.halfB.clone() }, faces.filter(f => f !== p.map));
+  meshes.push(tableDust.mesh);
   const wisps: { set(tS: number): void }[] = [];
   for (const [part, kind, name] of [['smoke_origin', SMOKE, 'ops room smoke'], ['steam_origin', STEAM, 'ops room steam']] as const) {
     const at = originOf(p.room, part);
@@ -71,10 +75,11 @@ export function createRoomAlive(p: AliveParts): RoomAlive {
   const machines = [createClock(p.room), createPhoneLamps(p.room), createTubeFlicker(p.room, p.lights), createBoardLamps(p.room)].filter((m): m is Moving => m !== null);
   for (const m of meshes) p.scene.add(m);
   // (What of it the room has: the props come from 3D Models, one by one.)
-  console.info(`ops room alive: ${[dust ? 'dust' : '', ...meshes.slice(dust ? 1 : 0).map(m => m.name.replace('ops room ', '')), `${machines.length} machines`].filter(Boolean).join(', ')}`);
+  console.info(`ops room alive: ${[...meshes.map(m => m.name.replace('ops room ', '')), `${machines.length} machines`].filter(Boolean).join(', ')}`);
   return {
-    tick(tS, screenOn) {
+    tick(tS, screenOn, tableOn) {
       dust?.set(tS, screenOn);
+      tableDust.set(tS, tableOn);
       for (const w of wisps) w.set(tS);
       for (const m of machines) m.set(tS);
     },

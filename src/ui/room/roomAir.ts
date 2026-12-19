@@ -3,9 +3,10 @@
  * alive with moving light and air, no people): dust in the screen projector's beam, a cigarette's smoke and a mug's
  * steam, each faint and slow.
  *
- * - **The dust:** MOTES.count specks laid in the beam's own frame (from the lens toward the picture on the screen, a
- *   share of the way, and across it), drifting on the room's still air; lit only inside the beam (dark past its edges,
- *   where they wrap round unseen) and only as the screen's projector is on.
+ * - **The dust** in the screen's beam and the table's (SCREEN_DUST, TABLE_DUST): specks laid in the beam's own frame
+ *   (from the lens toward its picture, on the screen or the map, a share of the way, and across it), drifting on the
+ *   room's still air; lit only inside the beam (dark past its edges, where they wrap round unseen) and only as its
+ *   projector is on.
  * - **The smoke and the steam** (`createWisp`): soft quads turned to the camera about the vertical, each rising from its
  *   origin (the props' `smoke_origin`, `steam_origin`) over its life, a thin thread at first, curling and spreading as
  *   it fades.
@@ -71,10 +72,19 @@ function seedsOf(count: number, salt: number): THREE.Node<'vec4'> {
   return instancedBufferAttribute(new THREE.InstancedBufferAttribute(seeds, 4)) as unknown as THREE.Node<'vec4'>;
 }
 
-/** The dust: how many specks, their size (m, least and most), their light, the beam's share they lie in (from the lens:
- * least, most), how far past the picture's edge they wrap (share of its half), and their drift across the beam and
- * their sinking (shares of the beam a second). */
-const MOTES = { count: 420, sizeM: [0.005, 0.011], light: 0.45, along: [0.1, 0.88], wrap: 1.35, drift: 0.011, sink: 0.004 } as const;
+/** The dust: their size (m, least and most), how far past the picture's edge they wrap (share of its half), and their
+ * drift across the beam and their sinking (shares of the beam a second). */
+const MOTES = { sizeM: [0.005, 0.011], wrap: 1.35, drift: 0.011, sink: 0.004 } as const;
+
+/** A beam's dust: its draw's name, how many specks, their light, the beam's share they lie in (from the lens: least,
+ * most), and their seeds' stream. */
+export interface DustKind { name: string; count: number; light: number; along: readonly [number, number]; salt: number }
+
+/** The screen projector's beam's dust: seen against the dark wall above the screen between the lens and the picture. */
+export const SCREEN_DUST: DustKind = { name: 'ops room beam dust', count: 420, light: 0.45, along: [0.1, 0.88], salt: 911 };
+/** The table projector's: sparse, from high in its cone down to a hand over the map (the owner, 2026-12-19: "dust in
+ * the beam of light that is being projected onto the map from above"), each speck too small to hide a mark. */
+export const TABLE_DUST: DustKind = { name: 'ops room table dust', count: 280, light: 0.95, along: [0.35, 0.93], salt: 4271 };
 
 /** The beam the dust lies in: the lens, the picture's middle and its half sides (its half width and half height). */
 export interface Beam { lens: THREE.Vector3; mid: THREE.Vector3; halfW: THREE.Vector3; halfH: THREE.Vector3 }
@@ -98,13 +108,13 @@ function dustPlace(seed: THREE.Node<'vec4'>, time: Num) {
   return { across, high, share };
 }
 
-/** The room's dust in the screen projector's beam `beam`, kept off `faces`: its mesh, and `set(tS, on)` its time and its
+/** Dust of kind `kind` in a projector's beam `beam`, kept off `faces`: its mesh, and `set(tS, on)` its time and its
  * projector's light (0 to 1). */
-export function createBeamDust(beam: Beam, faces: readonly ClearFace[]): { mesh: THREE.InstancedMesh; set(tS: number, on: number): void } {
-  const seed = seedsOf(MOTES.count, 911), time = uniform(0), power = uniform(0), clear = clearUniforms(faces);
+export function createBeamDust(kind: DustKind, beam: Beam, faces: readonly ClearFace[]): { mesh: THREE.InstancedMesh; set(tS: number, on: number): void } {
+  const seed = seedsOf(kind.count, kind.salt), time = uniform(0), power = uniform(0), clear = clearUniforms(faces);
   const lens = uniform(beam.lens.clone()), mid = uniform(beam.mid.clone()), hw = uniform(beam.halfW.clone()), hh = uniform(beam.halfH.clone());
   const { across, high, share } = dustPlace(seed, time as unknown as Num);
-  const a = float(MOTES.along[0]).add(share.mul(MOTES.along[1] - MOTES.along[0]));
+  const a = float(kind.along[0]).add(share.mul(kind.along[1] - kind.along[0]));
   const centre = lens.add(mid.add(hw.mul(across)).add(hh.mul(high)).sub(lens).mul(a)) as unknown as Vec;
   const size = float(MOTES.sizeM[0]).add(seed.w.mul(MOTES.sizeM[1] - MOTES.sizeM[0]));
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
@@ -114,9 +124,9 @@ export function createBeamDust(beam: Beam, faces: readonly ClearFace[]): { mesh:
   const glint = float(0.3).add(sin(time.mul(seed.z.mul(0.9).add(0.3)).add(seed.x.mul(60))).mul(0.5).add(0.5).pow(3).mul(0.7));
   const lit = varying(inBeam.mul(glint).mul(clearOf(centre, clear)), 'vDustLit');
   const r = length(uv().sub(0.5)).mul(2);
-  material.colorNode = vec3(1, 0.95, 0.86).mul(smoothstep(1, 0, r).pow(2)).mul(lit).mul(MOTES.light).mul(power);
+  material.colorNode = vec3(1, 0.95, 0.86).mul(smoothstep(1, 0, r).pow(2)).mul(lit).mul(kind.light).mul(power);
   markAir(material);
-  const mesh = instanced('ops room beam dust', material, MOTES.count);
+  const mesh = instanced(kind.name, material, kind.count);
   return { mesh, set(tS, on) { time.value = tS; power.value = on; } };
 }
 
