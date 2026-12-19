@@ -10,6 +10,7 @@ import * as THREE from 'three/webgpu';
 import { agxToneMapping, convertToTexture, diffuseColor, dot, float, max, mix, mrt, normalView, output, pass, positionWorld, renderOutput, smoothstep, step, toneMappingExposure, vec3, vec4 } from 'three/tsl';
 import { isOpsRoom } from '../room/opsRoom';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { lookGrade } from '../../render/core/battleLook';
 import { graded } from '../../render/core/grade';
@@ -83,7 +84,15 @@ export function buildChain(p: ChainParts): TableChain {
     occlusion.resolutionScale = 0.5; occlusion.radius.value = 0.6; occlusion.samples.value = 8;
     passes.push(occlusion);
   }
-  const roomLit = occlusion ? lit.mul(occlusion.getTextureNode().r.mul(0.7).add(0.3)) : lit;
+  // (In the operations room, the occlusion denoised (depth- and normal-aware): GTAO's per-pixel noise, unfiltered
+  // without TRAA, laid a dark speckle over the cream walls and the bays' posts that read as mould (the owner,
+  // 2026-12-19).)
+  let aoTex: THREE.Node<'vec4'> | null = occlusion ? occlusion.getTextureNode() as unknown as THREE.Node<'vec4'> : null;
+  if (occlusion && isOpsRoom()) {
+    const clean = denoise(occlusion.getTextureNode(), roomDepth, scenePass.getTextureNode('normal'), camera);
+    passes.push(clean); aoTex = clean as unknown as THREE.Node<'vec4'>;
+  }
+  const roomLit = aoTex ? lit.mul(aoTex.r.mul(0.7).add(0.3)) : lit;
   // The world laid in where it is nearer and drawn (a mask, every texture read outside any branch: read inside a
   // select's branches, the room's own picture came out black), lit by the lamp's light on the relief beneath it.
   const w = worldPass, roomNow = scenePass.getTextureNode('output').rgb, albedo = scenePass.getTextureNode('albedo').rgb;

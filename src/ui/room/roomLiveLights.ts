@@ -5,7 +5,8 @@
  *
  * - **The troughs:** each one's opal cover (`ops room trough diffuser k`) a rectangular area light (three's
  *   RectAreaLight, its LTC tables set once for WebGPU), as large as the cover, just under it, facing down, at the
- *   layout's radiance (opsLayout.json `liveLight.trough`: the bake's own, roomLights.ts GLOW).
+ *   layout's radiance (opsLayout.json `liveLight.trough`: the bake's strength, roomLights.ts GLOW; a neutral
+ *   fluorescent white, so the cream paint in the corners stays cream, not olive: the owner, 2026-12-19).
  * - **The see-through map:** its perspex (`ops room york board map`) an area light on its face, facing the room off
  *   whichever wall it hangs on (opsLayout.json `board.wall`).
  * - **The bounce:** a hemisphere fill (`sky`, `ground`) for what the bake's bounce gives; the projectors' bounce stays the

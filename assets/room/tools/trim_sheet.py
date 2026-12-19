@@ -9,7 +9,8 @@ Rows, top of the image first (ROWS: their heights in px; Blender's v from the bo
 - carpet: teal loop-pile, 1 m a tile, four tiles along the row;
 - wall: matt emulsion on plaster, pale grey-cream, 1 m a tile; evened out (WALL_CALM: the owner, 2026-12-19, its
   cloudy blotches and streaks read as black mould in the dim corners): clean, evenly painted plaster as at York;
-- steel: cream stove enamel, sparse chips, 0.5 m a tile;
+- steel: cream stove enamel, sparse chips, 0.5 m a tile; calmed too (STEEL_CALM: the owner, 2026-12-19, the bays'
+  khaki enamel and its grain still read as mould in the north-east corner): pale cream as at York, the chips softened;
 - wood: varnished hardwood, the grain along U, 0.5 m a tile along U (its height squeezed into the row's);
 - dark: the dark ceiling and the painted dark steel, 1 m a tile along U (squeezed likewise).
 
@@ -31,6 +32,10 @@ assert sum(h for _, h, _ in ROWS) == W
 # The wall row calmed (the owner, 2026-12-19: evenly painted plaster, as in the York photo): the share of its albedo's,
 # normal's, occlusion's and roughness's own variation kept, and its albedo's mean (linear 0..1 of the PNG's values).
 WALL_CALM = {"albedo": 0.2, "normal": 0.25, "ao": 0.15, "rough": 0.3, "mean": (0.70, 0.68, 0.62)}
+# The steel row likewise: its khaki mean (0.81, 0.78, 0.64) taken to a pale cream enamel, half its variation kept (the
+# chips still there, softer), its grain's normal halved.
+STEEL_CALM = {"albedo": 0.5, "normal": 0.5, "ao": 0.4, "rough": 0.6, "mean": (0.84, 0.81, 0.72)}
+CALM = {"wall": WALL_CALM, "steel": STEEL_CALM}
 
 
 def calm(a, keep, mean=None):
@@ -70,8 +75,8 @@ for row, h, n in ROWS:
     a = fit(load(row, "albedo"))
     r, ao = fit(load(row, "roughness", True)), fit(load(row, "ao", True))
     nm = fit(load(row, "normal") * 2 - 1)
-    if row == "wall":
-        C = WALL_CALM
+    if row in CALM:
+        C = CALM[row]
         a, r = calm(a, C["albedo"], C["mean"]), calm(r, C["rough"])
         ao = 1 - (1 - ao) * C["ao"]
         nm = nm * C["normal"] + np.array([0, 0, 1]) * (1 - C["normal"])
