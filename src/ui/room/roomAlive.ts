@@ -8,6 +8,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
+import { clearHaze, placeHaze, stirHaze, type HazePlace } from './roomHaze';
 import { createBeamDust, createWisp, SCREEN_DUST, STEAM, TABLE_DUST, type Beam, type ClearFace } from './roomAir';
 import { createBoardLamps, createClock, createPhoneLamps, createTubeFlicker, type Moving } from './roomMachines';
 import { projectorOf, type ScreenPlace } from './roomScreens';
@@ -57,13 +58,25 @@ function originOf(room: THREE.Object3D, part: string): THREE.Vector3 | null {
   return (o as THREE.Mesh).isMesh ? new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()) : o.getWorldPosition(new THREE.Vector3());
 }
 
+/** Where the stale smoke lies (roomHaze.ts): the room's floor and ceiling (its box), the two beams, the troughs' covers. */
+function hazePlace(p: AliveParts, tableBeam: Beam, faces: readonly ClearFace[]): HazePlace {
+  const box = new THREE.Box3().setFromObject(p.room), troughs: THREE.Vector3[] = [];
+  for (let k = 0; ; k++) {
+    const cover = p.room.getObjectByName(`ops room trough diffuser ${k}`);
+    if (!cover) break;
+    troughs.push(new THREE.Box3().setFromObject(cover).getCenter(new THREE.Vector3()));
+  }
+  return { floorY: box.min.y, ceilingY: box.max.y, screenBeam: p.screen ? beamOf(p.screen) : null, tableBeam, troughs, faces };
+}
+
 /** The room's life over `p`: what it finds of it set up, the rest (props not in the file yet) left out. */
 export function createRoomAlive(p: AliveParts): RoomAlive {
   const faces = clearFaces(p), meshes: THREE.InstancedMesh[] = [];
   const dust = p.screen ? createBeamDust(SCREEN_DUST, beamOf(p.screen), faces) : null;
   if (dust) meshes.push(dust.mesh);
   // (The table's beam's dust over the map itself: not kept off the map's face, only off the screen and the board.)
-  const tableDust = createBeamDust(TABLE_DUST, { lens: p.tableLens.clone(), mid: p.map.mid.clone(), halfW: p.map.halfA.clone(), halfH: p.map.halfB.clone() }, faces.filter(f => f !== p.map));
+  const tableBeam: Beam = { lens: p.tableLens.clone(), mid: p.map.mid.clone(), halfW: p.map.halfA.clone(), halfH: p.map.halfB.clone() };
+  const tableDust = createBeamDust(TABLE_DUST, tableBeam, faces.filter(f => f !== p.map));
   meshes.push(tableDust.mesh);
   const wisps: { set(tS: number): void }[] = [];
   for (const [part, kind, name] of [['steam_origin', STEAM, 'ops room steam']] as const) {
@@ -75,16 +88,20 @@ export function createRoomAlive(p: AliveParts): RoomAlive {
   p.room.updateMatrixWorld(true);
   const machines = [createClock(p.room), createPhoneLamps(p.room), createTubeFlicker(p.room, p.lights), createBoardLamps(p.room), createReconTv(p.room)].filter((m): m is Moving => m !== null);
   for (const m of meshes) p.scene.add(m);
+  const air = hazePlace(p, tableBeam, faces);
+  placeHaze(air);
   // (What of it the room has: the props come from 3D Models, one by one.)
-  console.info(`ops room alive: ${[...meshes.map(m => m.name.replace('ops room ', '')), `${machines.length} machines`].filter(Boolean).join(', ')}`);
+  console.info(`ops room alive: ${[...meshes.map(m => m.name.replace('ops room ', '')), `${machines.length} machines`, `haze ${air.floorY.toFixed(2)} to ${air.ceilingY.toFixed(2)} m, ${air.troughs.length} troughs`].filter(Boolean).join(', ')}`);
   return {
     tick(tS, screenOn, tableOn) {
       dust?.set(tS, screenOn);
       tableDust.set(tS, tableOn);
+      stirHaze(tS, screenOn, tableOn);
       for (const w of wisps) w.set(tS);
       for (const m of machines) m.set(tS);
     },
     dispose() {
+      clearHaze();
       for (const m of meshes) { m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.dispose(); }
       for (const m of machines) m.dispose();
     },

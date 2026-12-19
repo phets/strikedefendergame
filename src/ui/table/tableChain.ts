@@ -9,6 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { agxToneMapping, convertToTexture, diffuseColor, dot, float, max, mix, mrt, normalView, output, pass, positionWorld, renderOutput, smoothstep, step, toneMappingExposure, vec3, vec4 } from 'three/tsl';
 import { isOpsRoom } from '../room/opsRoom';
+import { hazed } from '../room/roomHaze';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
@@ -115,9 +116,11 @@ export function buildChain(p: ChainParts): TableChain {
   const worldLit = w.getTextureNode('output').rgb.mul(mix(vec3(1, 1, 1), lampLight.mul(WORLD_GAIN), LAMP_SHARE));
   // (Faded in over the bake as it is laid in, and out as the camera leaves its table: WORLD_FADE.)
   const seen = mix(roomLit, worldLit, near.mul(WORLD_FADE));
+  // (The operations room's stale smoke (roomHaze.ts) over the room, never over the world laid in.)
+  const seenAir = isOpsRoom() ? hazed(seen, roomDepth, camera, float(1).sub(near.mul(WORLD_FADE))) : seen;
   // (The battle's own last grade over the table too (battleLook.ts: the lamp's tint and pool, the tilt-shift), its blur
   // the table's, closing to the battle's as the dive lands: one look from the table into the battle.)
-  const look = lookGrade(vec4(graded(seen), 1), TABLE_BLUR, float(1).sub(LAMP_SHARE));
+  const look = lookGrade(vec4(graded(seenAir), 1), TABLE_BLUR, float(1).sub(LAMP_SHARE));
   // (The operations room: tone-mapped here, its own surfaces (marked: relief.ts ROOM_MARK) keeping their hue;
   // the renderer's own tone map and encoding then off.)
   const isOps = isOpsRoom();

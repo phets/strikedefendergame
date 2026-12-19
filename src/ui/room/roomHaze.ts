@@ -1,0 +1,245 @@
+/**
+ * The ops room's stale smoke (in the strike video game; the ops-room main screen, `?room=ops`; the owner, 2026-12-19:
+ * "a thin layer of stale smoke in the room"): a faint warm-grey haze lying in the room's upper air, denser toward the
+ * ceiling and thinning toward the floor, drifting in soft slow layers. A term in the table's post chain
+ * (tableChain.ts), worked out per pixel from the room's depth, with no marching and no extra pass:
+ *
+ * - **The veil:** the haze's optical depth along the view's ray to the surface, its density's height profile integrated
+ *   exactly (`opticalDepth`), its layers' slow drift sampled at two points on the ray; the surface seen through it
+ *   (`exp(-depth)`), the haze's own dim light over it. It lowers contrast where the ray is long: the far walls, the
+ *   ceiling.
+ * - **The beams:** the screen's and the table's projector each a soft shaft: the haze lit inside its picture's pyramid,
+ *   sampled three times across the ray's chord through it (about its nearest pass by the beam's axis), as its projector
+ *   is on.
+ * - **The cigarette smoke** (the owner, 2026-12-19: "an extra layer of stale cigarette smoke at eye-height in the
+ *   room"): a thin band at standing eye height, its middle wavering, in slow wispy level streaks; cool grey in its own
+ *   dim light, warmer where a beam or a trough lights it. Crossed once by each ray (`bandRunM`), at no marching cost.
+ * - **The troughs:** a faint glow about each fluorescent trough, the haze's in-scatter from a point light (closed form).
+ * - **Kept clear:** where the view sees the screen's picture, the see-through map or the map table (the faces roomAir.ts
+ *   keeps its dust off), the haze is mostly left out, so the menu's text, the board's lines and lamps and the table's
+ *   marks stay crisp.
+ *
+ * Its place (the beams, the troughs, the faces, the room's floor and ceiling) and its time and projectors' light move
+ * through module uniforms (`placeHaze`, `stirHaze`, `clearHaze`): a frame uploads a few numbers and allocates nothing.
+ * Pure picture: nothing here decides anything in the game.
+ *
+ * @module
+ */
+import * as THREE from 'three/webgpu';
+import { abs, atan, cross, dot, exp, float, getViewPosition, length, max, min, mix, normalize, screenUV, select, sin, smoothstep, step, uniform, vec3, vec4 } from 'three/tsl';
+import type { Beam, ClearFace } from './roomAir';
+
+/** A TSL float node. */
+type Num = THREE.Node<'float'>;
+/** A TSL vec3 node. */
+type Vec = THREE.Node<'vec3'>;
+
+/** The haze's look: its density at the ceiling (1/m), the floor's share of it (`floor`), how quickly it thins down from
+ * the ceiling (`fall`: e-folds over the room's height), the layers' swing (share of the density), the haze's own light
+ * (linear, warm grey), the beams' light in it, the troughs', and how much of it stays over a face kept clear (the veil,
+ * the light). */
+export const HAZE = {
+  density: 0.06, floor: 0.12, fall: 2.6, layers: 0.45,
+  rgb: [0.62, 0.575, 0.51] as const, ambient: 0.05,
+  beam: 2.4, trough: 0.08,
+  clearVeil: 0.35, clearLight: 0.04,
+} as const;
+
+/** The stale cigarette smoke's band (the owner, 2026-12-19: "an extra layer of stale cigarette smoke at eye-height in
+ * the room"): its middle above the floor, m (standing eye height), its half thickness (a gaussian's, m), its density
+ * there (1/m), how far its middle wavers up and down (m), the least slope a ray is taken to cross it at (a level ray's
+ * run through it held finite), its colour (a cool grey, warm in the light), its own light, and its beams' and troughs'
+ * light. */
+export const SMOKE = {
+  eyeM: 1.65, thickM: 0.09, density: 0.5, waverM: 0.07, minSlope: 0.12,
+  rgb: [0.56, 0.575, 0.6] as const, ambient: 0.05, beam: 0.8, trough: 0.6,
+} as const;
+
+/** How far a ray rising `dy` a metre (its direction's unit vertical) runs through the smoke's band, weighted by its
+ * profile (m: the gaussian's integral over the ray), steep rays the band's thickness, level ones held by its least
+ * slope. */
+export function bandRunM(dy: number): number {
+  return (SMOKE.thickM * Math.sqrt(Math.PI)) / Math.max(Math.abs(dy), SMOKE.minSlope);
+}
+
+/** The haze's density at height share `h` (0 the floor, 1 the ceiling), over its ceiling's (HAZE.density). */
+export function heightDensity(h: number): number {
+  return HAZE.floor + Math.exp(HAZE.fall * (h - 1));
+}
+
+/** `(e^x - 1) / x`, its limit 1 at 0 (the exponential's integral's share). */
+export function expRise(x: number): number {
+  return Math.abs(x) < 1e-4 ? 1 + x / 2 + (x * x) / 6 : Math.expm1(x) / x;
+}
+
+/** The haze's optical depth (over HAZE.density) along a ray of length `lengthM` starting at height share `h0` and rising
+ * `dh` a metre: `heightDensity` integrated exactly along it. */
+export function opticalDepth(h0: number, dh: number, lengthM: number): number {
+  return HAZE.floor * lengthM + Math.exp(HAZE.fall * (h0 - 1)) * lengthM * expRise(HAZE.fall * dh * lengthM);
+}
+
+/** How many troughs glow (the layout's; slots past them stay dark). */
+const TROUGHS = 4;
+
+/** A beam's uniforms: its lens, its picture's middle and half sides, its projector's light. */
+interface BeamUniforms { lens: THREE.UniformNode<'vec3', THREE.Vector3>; mid: THREE.UniformNode<'vec3', THREE.Vector3>; hw: THREE.UniformNode<'vec3', THREE.Vector3>; hh: THREE.UniformNode<'vec3', THREE.Vector3>; on: THREE.UniformNode<'float', number> }
+/** A face kept clear, as uniforms. */
+interface FaceUniforms { mid: THREE.UniformNode<'vec3', THREE.Vector3>; a: THREE.UniformNode<'vec3', THREE.Vector3>; b: THREE.UniformNode<'vec3', THREE.Vector3> }
+
+const v3 = (x = 0, y = 0, z = 0) => uniform(new THREE.Vector3(x, y, z));
+const beamUniforms = (): BeamUniforms => ({ lens: v3(), mid: v3(0, -1, 0), hw: v3(1e-3), hh: v3(0, 0, 1e-3), on: uniform(0) });
+/** A face far below the floor and tiny: none. */
+const faceUniforms = (): FaceUniforms => ({ mid: v3(0, -1000, 0), a: v3(1e-3), b: v3(0, 0, 1e-3) });
+
+/** The haze's place and time, set by the room's life (roomAlive.ts) and read by the post chain. */
+const U = {
+  on: uniform(0), timeS: uniform(0), floorY: uniform(0), ceilingY: uniform(3),
+  beams: [beamUniforms(), beamUniforms()],
+  troughs: Array.from({ length: TROUGHS }, () => v3(0, -1000, 0)),
+  faces: [faceUniforms(), faceUniforms(), faceUniforms()],
+};
+
+/** What the haze lies in: the room's floor and ceiling heights, m, the screen's beam (none: no screen) and the table's,
+ * the troughs' covers' middles, and the faces kept clear. */
+export interface HazePlace { floorY: number; ceilingY: number; screenBeam: Beam | null; tableBeam: Beam; troughs: readonly THREE.Vector3[]; faces: readonly ClearFace[] }
+
+/** Lays the haze in the room `p` (once a room is built), still dark till `stirHaze`. */
+export function placeHaze(p: HazePlace): void {
+  U.floorY.value = p.floorY; U.ceilingY.value = Math.max(p.floorY + 0.5, p.ceilingY);
+  const beams = [p.screenBeam, p.tableBeam];
+  beams.forEach((b, k) => {
+    const u = U.beams[k]!;
+    if (!b) { u.mid.value.set(0, -1000, 0); u.on.value = 0; return; }
+    u.lens.value.copy(b.lens); u.mid.value.copy(b.mid); u.hw.value.copy(b.halfW); u.hh.value.copy(b.halfH);
+  });
+  U.troughs.forEach((t, k) => { const at = p.troughs[k]; if (at) t.value.copy(at); else t.value.set(0, -1000, 0); });
+  U.faces.forEach((f, k) => {
+    const face = p.faces[k];
+    if (face) { f.mid.value.copy(face.mid); f.a.value.copy(face.halfA); f.b.value.copy(face.halfB); } else { f.mid.value.set(0, -1000, 0); f.a.value.set(1e-3, 0, 0); f.b.value.set(0, 0, 1e-3); }
+  });
+  // (`?haze=0`: the room without it, to compare.)
+  U.on.value = typeof location !== 'undefined' && new URLSearchParams(location.search).get('haze') === '0' ? 0 : 1;
+}
+
+/** The haze at time `tS`, s, its beams lit as their projectors are (the screen's, the table's: 0 to 1). */
+export function stirHaze(tS: number, screenOn: number, tableOn: number): void {
+  U.timeS.value = tS; U.beams[0]!.on.value = screenOn; U.beams[1]!.on.value = tableOn;
+}
+
+/** The haze gone (the room left). */
+export function clearHaze(): void {
+  U.on.value = 0; U.beams[0]!.on.value = 0; U.beams[1]!.on.value = 0;
+}
+
+/** The layers' drift at `p`: about 1, swinging by HAZE.layers in soft, slow, mostly level streaks. */
+function layersAt(p: Vec): Num {
+  const t = U.timeS as unknown as Num;
+  const bend = sin(p.x.mul(0.55).add(p.z.mul(0.35)).add(t.mul(0.045))).mul(2.2);
+  const band = sin(p.y.mul(5.2).add(bend).add(t.mul(0.07)));
+  const patch = sin(p.x.mul(0.9).sub(p.z.mul(0.6)).add(t.mul(0.031))).mul(0.4).add(0.6);
+  const slow = sin(p.z.mul(0.7).add(p.y.mul(1.3)).sub(t.mul(0.023))).mul(0.25);
+  return float(1).add(band.mul(patch).add(slow).mul(HAZE.layers / 1.25));
+}
+
+/** The haze's density (over HAZE.density) at `p`, with its layers. */
+function densityAt(p: Vec): Num {
+  const h = p.y.sub(U.floorY).div((U.ceilingY as unknown as Num).sub(U.floorY));
+  return float(HAZE.floor).add(exp(h.sub(1).mul(HAZE.fall))).mul(layersAt(p)).max(0);
+}
+
+/** 1 where face `f` stands before the surface (the ray `d` from `o` meets it inside, no farther than the surface), with
+ * a soft edge just outside it. */
+function seesFace(o: Vec, d: Vec, f: FaceUniforms): Num {
+  const n = cross(f.a, f.b), t = dot(f.mid.sub(o), n).div(dot(d, n));
+  const hit = o.add(d.mul(t)).sub(f.mid);
+  const x = abs(dot(hit, f.a).div(dot(f.a, f.a))), y = abs(dot(hit, f.b).div(dot(f.b, f.b)));
+  return smoothstep(1.15, 1.0, x).mul(smoothstep(1.15, 1.0, y)).mul(step(0, t)).mul(step(t, 1.03));
+}
+
+/** Beam `b`'s light at `p`: inside its picture's pyramid (soft edged), brighter nearer the lens. */
+function beamAt(b: BeamUniforms, p: Vec): Num {
+  const axis = b.mid.sub(b.lens), v = p.sub(b.lens), a = dot(v, axis).div(dot(axis, axis));
+  const x = abs(dot(v, b.hw).div(dot(b.hw, b.hw).mul(a.max(0.02)))), y = abs(dot(v, b.hh).div(dot(b.hh, b.hh).mul(a.max(0.02))));
+  const inside = smoothstep(1.02, 0.7, x).mul(smoothstep(1.02, 0.7, y)).mul(smoothstep(0.04, 0.2, a)).mul(smoothstep(1.0, 0.94, a));
+  return inside.mul(min(float(0.5).div(a.max(0.2)).pow(2), 2.5));
+}
+
+/** Beam `b`'s scattered light along the ray from `o` along unit `d` to the surface `lengthM` away: three samples across
+ * its chord through the beam about the ray's nearest pass by the beam's axis. */
+function beamScatter(b: BeamUniforms, o: Vec, d: Vec, lengthM: Num): Num {
+  const axis = b.mid.sub(b.lens), u = normalize(axis), w0 = o.sub(b.lens);
+  const c = dot(d, u), denom = float(1).sub(c.mul(c)).max(0.04);
+  const tNear = c.mul(dot(u, w0)).sub(dot(d, w0)).div(denom).clamp(0, lengthM);
+  const share = dot(o.add(d.mul(tNear)).sub(b.lens), u).div(length(axis)).clamp(0.05, 1);
+  const chord = share.mul(length(b.hw).mul(length(b.hh)).sqrt()).mul(2).div(denom.sqrt());
+  let sum: Num = float(0) as Num;
+  for (const k of [-0.33, 0, 0.33]) {
+    const p = o.add(d.mul(tNear.add(chord.mul(k)).clamp(0, lengthM))) as unknown as Vec;
+    sum = sum.add(beamAt(b, p).mul(densityAt(p)));
+  }
+  return sum.mul(chord.min(lengthM).div(3)).mul(b.on);
+}
+
+/** Trough `at`'s glow along the ray from `o` along unit `d` to `lengthM`: a point light's in-scatter, closed form. */
+function troughGlow(at: Vec, o: Vec, d: Vec, lengthM: Num): Num {
+  const w = at.sub(o), t0 = dot(w, d), h = dot(w, w).sub(t0.mul(t0)).max(0.0025).sqrt();
+  const high = at.y.sub(U.floorY).div((U.ceilingY as unknown as Num).sub(U.floorY));
+  return atan(lengthM.sub(t0).div(h)).sub(atan(t0.negate().div(h))).div(h).mul(exp(high.sub(1).mul(HAZE.fall)).add(HAZE.floor));
+}
+
+/** The smoke's wisps at `p` (0 to about 1): long level streaks drifting slowly, gaps between them. */
+function wispsAt(p: Vec): Num {
+  const t = U.timeS as unknown as Num;
+  const along = sin(p.x.mul(0.8).add(p.z.mul(0.3)).add(sin(p.z.mul(0.9).sub(t.mul(0.04))).mul(1.6)).add(t.mul(0.06)));
+  const across = sin(p.z.mul(2.3).sub(p.x.mul(0.5)).add(sin(p.x.mul(0.7).add(t.mul(0.03))).mul(2.4)));
+  return smoothstep(-0.05, 0.85, along.mul(0.55).add(across.mul(0.45))).pow(1.5);
+}
+
+/** The smoke band over the colour `under` along the ray from `o` along unit `d` to `lengthM`: crossed once at its
+ * wavering middle, its run there `bandRunM`, lit by its own light, the beams and the troughs at the crossing. */
+function smokeBand(under: Vec, o: Vec, d: Vec, lengthM: Num, veilKeep: Num, lightKeep: Num, on: Num): Vec {
+  const t = U.timeS as unknown as Num, floorY = U.floorY as unknown as Num;
+  // (Its middle wavers over the room: taken at the ray's crossing of the level middle, then crossed again there.)
+  const eye = floorY.add(SMOKE.eyeM), cross0 = eye.sub(o.y).div(d.y), p0 = o.add(d.mul(cross0.clamp(0, lengthM)));
+  const mid = eye.add(sin(p0.x.mul(0.6).add(t.mul(0.05))).mul(SMOKE.waverM)).add(sin(p0.z.mul(0.9).sub(t.mul(0.037))).mul(SMOKE.waverM * 0.6));
+  const slope = abs(d.y).max(SMOKE.minSlope), tCross = mid.sub(o.y).div(d.y), run = float(SMOKE.thickM * Math.sqrt(Math.PI)).div(slope);
+  // (Seen only where the band lies before the surface (soft over its thickness along the ray) and ahead of the camera.)
+  const half = float(SMOKE.thickM * 1.5).div(slope), before = smoothstep(half.negate(), half, lengthM.sub(tCross)).mul(step(0, tCross.add(half)));
+  const at = o.add(d.mul(tCross.clamp(0, lengthM))) as unknown as Vec;
+  const thick = run.mul(wispsAt(at)).mul(before).mul(SMOKE.density).mul(veilKeep).mul(on), through = exp(thick.negate());
+  let glow: Num = float(0) as Num;
+  for (const tr of U.troughs) { const w = (tr as unknown as Vec).sub(at); glow = glow.add(float(1).div(dot(w, w).add(0.3))); }
+  const lit = beamAt(U.beams[0]!, at).mul(U.beams[0]!.on).add(beamAt(U.beams[1]!, at).mul(U.beams[1]!.on)).mul(SMOKE.beam).add(glow.mul(SMOKE.trough)).mul(lightKeep);
+  // (Cool grey in its own dim light, warmer where the lamps light it.)
+  const rgb = mix(vec3(...SMOKE.rgb), vec3(...HAZE.rgb), lit.clamp(0, 1));
+  return under.mul(through).add(rgb.mul(float(1).sub(through)).mul(lit.add(SMOKE.ambient))) as unknown as Vec;
+}
+
+/** The room's colour `seen` (linear) through the haze, its depth `depth` (the room's pass's, sampled here at the
+ * screen's point) seen by `camera`; `share` how much of the pixel is the room's own (0 where the battle's world is laid
+ * in). */
+export function hazed(seen: Vec, depth: THREE.TextureNode, camera: THREE.Camera, share: Num): Vec {
+  const projInv = uniform(camera.projectionMatrixInverse), world = uniform(camera.matrixWorld);
+  const viewP = getViewPosition(screenUV, depth.sample(screenUV).r, projInv) as unknown as Vec;
+  const o = world.mul(vec4(0, 0, 0, 1)).xyz as unknown as Vec, p = world.mul(vec4(viewP, 1)).xyz as unknown as Vec;
+  const ray = p.sub(o), lengthM = length(ray).min(40) as Num, d = normalize(ray) as unknown as Vec;
+  // (The veil: the height profile integrated exactly, its layers sampled at two points along the ray.)
+  const span = (U.ceilingY as unknown as Num).sub(U.floorY), h0 = o.y.sub(U.floorY).div(span), dh = d.y.div(span);
+  const x = dh.mul(lengthM).mul(HAZE.fall), rise = select(abs(x).lessThan(1e-3), x.mul(0.5).add(1), exp(x).sub(1).div(x));
+  const depthOf = float(HAZE.floor).mul(lengthM).add(exp(h0.sub(1).mul(HAZE.fall)).mul(lengthM).mul(rise));
+  const layers = layersAt(o.add(ray.mul(0.3)) as unknown as Vec).add(layersAt(o.add(ray.mul(0.7)) as unknown as Vec)).div(2);
+  let clear: Num = float(0) as Num;
+  for (const f of U.faces) clear = max(clear, seesFace(o, ray as unknown as Vec, f));
+  const on = (U.on as unknown as Num).mul(share);
+  const veilKeep = float(1).sub(clear.mul(1 - HAZE.clearVeil)), lightKeep = float(1).sub(clear.mul(1 - HAZE.clearLight));
+  const thick = depthOf.mul(layers.max(0)).mul(HAZE.density).mul(veilKeep).mul(on), through = exp(thick.negate());
+  const rgb = vec3(...HAZE.rgb);
+  // (The light in it: the beams' shafts and the troughs' glow, only where it is.)
+  const beams = beamScatter(U.beams[0]!, o, d, lengthM).add(beamScatter(U.beams[1]!, o, d, lengthM)).mul(HAZE.beam);
+  let glow: Num = float(0) as Num;
+  for (const t of U.troughs) glow = glow.add(troughGlow(t as unknown as Vec, o, d, lengthM));
+  const light = beams.add(glow.mul(HAZE.trough)).mul(HAZE.density).mul(lightKeep).mul(on);
+  const veiled = seen.mul(through).add(rgb.mul(float(1).sub(through).mul(HAZE.ambient).add(light))) as unknown as Vec;
+  // (The cigarette smoke's band at eye height over it.)
+  return smokeBand(veiled, o, d, lengthM, veilKeep, lightKeep, on);
+}
