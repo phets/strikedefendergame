@@ -17,7 +17,7 @@ import { lookGrade } from '../../render/core/battleLook';
 import { graded } from '../../render/core/grade';
 import { AIR_MARK, RELIEF_MARK, ROOM_MARK, WORLD_GAIN } from './relief';
 import type { Room } from './room';
-import { LAMP_SHARE, REACH, TABLE_BLUR, WORLD_FADE } from './tableUniforms';
+import { LAMP_SHARE, REACH, TABLE_BLUR, WORLD_FADE, WORLD_MATCH } from './tableUniforms';
 
 /** How far before the laid world's edge it fades into the bake, m. */
 const WORLD_FEATHER_M = 400;
@@ -113,11 +113,13 @@ export function buildChain(p: ChainParts): TableChain {
   // lamp's, the river white through the dive.)
   const LUMA = vec3(0.2126, 0.7152, 0.0722), tint = roomNow.div(albedo.max(0.05)), strength = dot(roomNow, LUMA).div(dot(albedo, LUMA).max(LIGHT_FLOOR)).min(LIGHT_MAX);
   const lampLight = tint.div(dot(tint, LUMA).max(1e-3)).mul(strength);
-  const worldLit = w.getTextureNode('output').rgb.mul(mix(vec3(1, 1, 1), lampLight.mul(WORLD_GAIN), LAMP_SHARE));
+  const worldLit = w.getTextureNode('output').rgb.mul(mix(vec3(1, 1, 1), lampLight.mul(WORLD_MATCH).mul(WORLD_GAIN), LAMP_SHARE));
   // (Faded in over the bake as it is laid in, and out as the camera leaves its table: WORLD_FADE.)
   const seen = mix(roomLit, worldLit, near.mul(WORLD_FADE));
-  // (The operations room's stale smoke (roomHaze.ts) over the room, never over the world laid in.)
-  const seenAir = isOpsRoom() ? hazed(seen, roomDepth, camera, float(1).sub(near.mul(WORLD_FADE))) : seen;
+  // (The operations room's stale smoke (roomHaze.ts) over the room, and over the world laid in while it lies on the
+  // table (it is the table's top, in the same air as the bake it replaces); off it only as the dive takes it to the
+  // battle's own light (LAMP_SHARE to 0). Left clear on the table, the map grew darker and harder as the world came in.)
+  const seenAir = isOpsRoom() ? hazed(seen, roomDepth, camera, float(1).sub(near.mul(WORLD_FADE).mul(float(1).sub(LAMP_SHARE)))) : seen;
   // (The battle's own last grade over the table too (battleLook.ts: the lamp's tint and pool, the tilt-shift), its blur
   // the table's, closing to the battle's as the dive lands: one look from the table into the battle.)
   const look = lookGrade(vec4(graded(seenAir), 1), TABLE_BLUR, float(1).sub(LAMP_SHARE));

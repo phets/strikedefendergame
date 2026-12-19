@@ -12,7 +12,8 @@ import { mountBoard } from '../board/boardPanels';
 import { gpuIdle, nextNodeFrame } from '../../render/core/rendererInternals';
 import { startProgress } from '../../game/startup';
 import { createTableGraphics } from './tableGraphics';
-import { WORLD_FADE } from './tableUniforms';
+import { WORLD_FADE, WORLD_MATCH } from './tableUniforms';
+import { EXAGGERATION } from './relief';
 import { chapterNameOf, modelAt, type TableParts } from './tableState';
 import { isOpsRoom } from '../room/opsRoom';
 
@@ -80,6 +81,9 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     // held back until the lid lay open, the map swung up as the bake's coarse picture), or out as the camera leaves.
     p.world.fade();
     if (st.view === 'opening' && (hook.opening?.lid ?? 0) <= 0) WORLD_FADE.value = 0;
+    if (hook.worldFadeHeld != null) WORLD_FADE.value = hook.worldFadeHeld;
+    if (hook.worldMatch) WORLD_MATCH.value.set(...hook.worldMatch);
+    hook.worldFade = WORLD_FADE.value; hook.raise = (st.scene?.relief.mesh.scale.y ?? 0) * EXAGGERATION;
     if (isTold()) p.world.ask();
     // (While the opening stands still with the world laid in (the loaded hold before the slide goes off): the table
     // drawn once each, off the screen, as the lid's swing will show it (the map, the foam and the world in it): their
