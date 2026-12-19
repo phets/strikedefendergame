@@ -8,7 +8,7 @@
     "westBays": 5,
     "southBays": 5
   },
-  "screen": { "wall": "north", "along": 0, "top": 3.4, "w": 2.2, "h": 1.9 },
+  "screen": { "wall": "north", "along": 0.9, "top": 3.036, "w": 2.2, "h": 1.9 },
   "board": { "wall": "east", "along": 0.556, "foot": 0.45, "w": 4.1, "h": 2.56, "depth": 0.1 },
   "boardPhone": { "up": 1.25 },
   "wallPhone": { "along": -2.4, "y": 1.5 },
