@@ -146,7 +146,7 @@ class Part:
         f[self.flat] = 1
         return self.tag([f], cell, fit=fit, slot=slot)
 
-    def done(self, name, slots=("props",), bevel=True, round_=None):
+    def done(self, name, slots=("props",), bevel=True, round_=None, sharp=40):
         """The prop's mesh: its closed parts' normals made outward (its lone faces keep theirs), its hard edges rounded
         by `round_` (offset, segments; BEVEL's by default), its atlas UVs."""
         bm = self.bm
@@ -183,7 +183,7 @@ class Part:
         me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
         for s in slots:
             me.materials.append(MAT[s])
-        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.set_sharp_from_angle(angle=math.radians(40))
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.set_sharp_from_angle(angle=math.radians(sharp))
         o = bpy.data.objects.new(name, me); col.objects.link(o)
         return o
 
@@ -294,9 +294,9 @@ PROPS.append(p.done("chair_green", round_=(0.012, 3)))
 #   R dark along the front; their tops carry the atlas's keypad cell by their place on the panel (PH_PANEL);
 # - the cord: a thick round black coil, swept along a smooth line: off the left side in a loose loop on the desk, or
 #   hanging in a loop under the wall phone.
-PH = {"w": 0.21, "d": 0.27, "plinth": 0.008, "front": 0.022, "back": 0.07, "brk": (0.025, 0.04), "chan": 0.072, "drop": 0.0, "gap": 0.004}
+PH = {"w": 0.21, "d": 0.27, "plinth": 0.008, "front": 0.022, "back": 0.076, "brk": (0.02, 0.036), "chan": 0.072, "drop": 0.0, "gap": 0.004}
 PH_PANEL = {"x0": -0.03, "x1": 0.075, "y0": -0.098, "y1": 0.008, "keys": 5, "key": 0.016, "up": 0.0012}
-PH_HANDSET = {"w": 0.066, "t": 0.034, "black": 0.008, "lift": (0.008, 0.02), "taper": (0.04, 0.05)}
+PH_HANDSET = {"w": 0.066, "t": 0.036, "black": 0.011, "lift": (0.016, 0.03), "taper": (0.04, 0.05)}
 PH_CORD = {"coil": 0.0105, "wire": 0.0036, "pitch": 0.011, "sides": 6, "segs": 10}
 
 
@@ -359,7 +359,7 @@ def ph_body(p):
     base = lambda y: zf + (y - y0) / (y1 - y0) * (zb - zf)                                              # its underside's line
     hb, t = H["black"], H["t"]
     end = lambda z: (y0 + a * z / t, y1 - b * z / t)                                                    # its tapered ends at height z
-    for (lo, hi, cell) in ((0.0, hb, "gloss_black"), (hb, t, "beige")):
+    for (lo, hi, cell) in ((0.0, hb, "gloss_black"), (hb, t, "beige")):                                 # (its black half near-black)
         (f0, b0), (f1, b1) = end(lo), end(hi)
         prof = [(f0, lo), (b0, lo), (b1, hi), (f1, hi)]
         vs = [bm.verts.new((x, y, base(y) + z)) for x in (x0, x1) for (y, z) in prof]
@@ -434,7 +434,7 @@ hw_, hd_ = PH["w"] / 2, PH["d"] / 2
 ph_cord(p, [(hx_, hy_ + 0.004, hz_), (hx_ - 0.006, hy_ - 0.03, 0.03), (hx_ - 0.02, hy_ - 0.07, 0.012), (hx_ - 0.07, hy_ - 0.13, 0.012),
             (hx_ - 0.14, hy_ - 0.11, 0.012), (hx_ - 0.16, hy_ - 0.03, 0.012), (hx_ - 0.12, hy_ + 0.04, 0.012), (-hw_ - 0.02, hy_ + 0.07, 0.012),
             (-hw_ + 0.004, hy_ + 0.08, 0.014)])
-o_ = p.done("desk_phone", round_=(0.003, 2))
+o_ = p.done("desk_phone", round_=(0.003, 2), sharp=10)                                                  # (its profile's break kept crisp)
 ph_keypad_uv(o_)
 PROPS.append(o_)
 p = Part()                                                                                              # wall phone, on its bracket
@@ -448,7 +448,7 @@ TURN, SHIFT = Matrix.Rotation(math.radians(90), 3, "X"), Vector((0, -0.016, 0))
 bmesh.ops.rotate(p.bm, cent=(0, 0, 0), matrix=TURN, verts=p.bm.verts)
 bmesh.ops.translate(p.bm, vec=SHIFT, verts=p.bm.verts)
 p.box((0, -0.008, 0.0), (PH["w"] * 0.6, 0.016, PH["d"] * 0.6), "metal")                                 # the bracket
-o_ = p.done("wall_phone", round_=(0.003, 2))
+o_ = p.done("wall_phone", round_=(0.003, 2), sharp=10)
 ph_keypad_uv(o_, lambda co: TURN.inverted() @ (Vector(co) - SHIFT))
 PROPS.append(o_)
 p = Part()

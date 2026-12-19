@@ -34,7 +34,7 @@ CELLS = {
 # Each cell's roughness where it has no SINNON map (0..1) and how much of a SINNON tile's own contrast is kept.
 ROUGH = {"plot": 0.12, "paper_a": 0.9, "paper_b": 0.9, "keypad": 0.45, "plate_e": 0.5, "plate_t": 0.5, "wood": 0.55,
          "form_pink": 0.9, "form_white": 0.9, "diffuser": 0.6,
-         "gloss_black": 0.28}
+         "gloss_black": 0.45}
 FONT = lambda name, px: ImageFont.truetype(os.path.join("C:/Windows/Fonts", name), px)
 albedo = np.zeros((S, S, 3), np.float32); orm = np.zeros((S, S, 3), np.float32); normal = np.zeros((S, S, 3), np.float32)
 normal[...] = (0.5, 0.5, 1.0); orm[..., 0] = 1.0
