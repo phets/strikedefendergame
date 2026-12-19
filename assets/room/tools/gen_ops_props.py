@@ -869,18 +869,23 @@ for x_, h_, cell in ((-0.13, 0.315, "black"), (-0.066, 0.3, "green"), (-0.004, 0
 # block is clipping through the blue folder".)
 FLAT = {"x": 0.11 + 0.14, "y": -0.02}
 p.box((FLAT["x"], FLAT["y"], 0.03), (0.21, 0.3, 0.06), "paper_b", fit_front="paper_b")
-p.box((FLAT["x"], FLAT["y"], 0.0905), (0.28, 0.31, 0.058), "beige")                                   # a binder lying flat
+p.box((FLAT["x"], FLAT["y"], 0.0905), (0.28, 0.31, 0.058), "green")                                    # a binder lying flat (green: not the phone's cream)
 p.plane([(FLAT["x"] - 0.1405, FLAT["y"] + 0.06, 0.074), (FLAT["x"] - 0.1405, FLAT["y"] - 0.06, 0.074),
          (FLAT["x"] - 0.1405, FLAT["y"] - 0.06, 0.106), (FLAT["x"] - 0.1405, FLAT["y"] + 0.06, 0.106)], "paper_a", toward=(-1, 0, 0))  # its label
 PROPS.append(p.done("binders"))
 
-p = Part()                                                                                              # the red hotline phone (the same phone, red)
-ph_body(p)
-red, beige = CELLS.index("red"), CELLS.index("beige")
-for f in p.bm.faces:
-    if f[p.cell] == beige:
-        f[p.cell] = red
-PROPS.append(p.done("red_phone", round_=(0.003, 2), sharp=10))
+# The side desk's phone (the owner, 2026-12-19: "swap the red telephone with another one of the good ones we made"):
+# the desk phone again, its cord kept close along its left side (the desk beside the binders is narrow), its own
+# line lamp for the code to blink.
+p = Part()
+hx_, hy_, hz_ = ph_body(p)
+hw_ = PH["w"] / 2
+ph_cord(p, [(hx_, hy_ + 0.004, hz_), (hx_ - 0.006, hy_ - 0.025, 0.03), (hx_ - 0.014, hy_ - 0.05, 0.012), (-hw_ - 0.012, hy_ - 0.035, 0.012),
+            (-hw_ - 0.016, hy_ + 0.03, 0.012), (-hw_ + 0.004, hy_ + 0.08, 0.014)])
+o_ = p.done("desk_phone_side", round_=(0.003, 2), sharp=10)
+ph_keypad_uv(o_)
+PROPS.append(o_)
+ph_lamp(o_)
 
 
 

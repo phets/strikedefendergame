@@ -22,8 +22,9 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 NE = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2])
 W, H = 4096, 2560                                         # the texture, px (the board's 4.1 x 2.56 m)
 K = 2                                                     # drawn at K times the size, then halved (smooth lines)
-LAT0, LON0 = 51.3, 10.6                                   # the map's middle
-LAT_SPAN = 8.6                                            # degrees of latitude top to bottom
+LAT0, LON0 = 52.25, 11.0                                  # the map's middle: the inner-German border, Lübeck to Geisa
+LAT_SPAN = 5.4                                            # degrees of latitude top to bottom (zoomed in 1.6x: the owner, 2026-12-19,
+                                                          # "make the glass map more zoomed in": the two Germanys)
 COS0 = math.cos(math.radians(LAT0))
 LON_SPAN = LAT_SPAN * (W / H) / COS0
 FONT = lambda name, px: ImageFont.truetype(os.path.join("C:/Windows/Fonts", name), px)

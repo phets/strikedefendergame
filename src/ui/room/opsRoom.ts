@@ -198,7 +198,7 @@ export function propSpots(m: MapPlace, lay: OpsLayout = opsLayout()): PropSpot[]
 const DRESS_OFF = { wall: 0.12, cabinet: 0.25, deskTop: 0.75 } as const;
 
 /** The dressing's spots (the owner's "denser, alive" round, 2026-12-19; opsLayout.json dressing) round the turned table
- * `t`: the wall things, the cable trays and the duct, the reconnaissance monitor, the filing cabinets, the desk's binders and red
+ * `t`: the wall things, the cable trays and the duct, the reconnaissance monitor, the filing cabinets, the desk's binders and its
  * phone, the second chair, and on the table's phone panel `panel`, by its phone, the mugs (one steaming), the ashtray and the
  * pencil cup (carried with its top: roomModules.ts TABLE_TOP; the owner, 2026-12-19: "move the ashtray and cup to the
  * map table, close to the telephone"). The clock, the monitor, the ashtray and the steaming mug are placed
@@ -221,7 +221,7 @@ function dressingSpots(t: MapPlace, lay: OpsLayout, panel: THREE.Vector3, onDesk
     { prop: 'recon_tv', at: v(t.x + tv.x, f, t.z + tv.z), yaw: rad(tv.yaw), live: 'ops room recon tv' },
     ...D.filing.map(x => ({ prop: 'filing_cabinet', at: v(t.x + x, f, northZ + DRESS_OFF.cabinet), yaw: 0 })),
     { prop: 'binders', at: onDesk(D.binders, f + DRESS_OFF.deskTop), yaw: deskYaw + rad(D.binders.yaw) },
-    { prop: 'red_phone', at: onDesk(D.redPhone, f + DRESS_OFF.deskTop), yaw: deskYaw + rad(D.redPhone.yaw) },
+    { prop: 'desk_phone_side', at: onDesk(D.sidePhone, f + DRESS_OFF.deskTop), yaw: deskYaw + rad(D.sidePhone.yaw), live: 'ops room side desk phone' },
     { prop: 'chair_green', at: v(t.x + ch.x, f, t.z + ch.z), yaw: rad(ch.yaw) },
     ...D.mugs.map((o, k) => ({ prop: 'mug', at: onPanel(o), yaw: -0.4 + k, keep: `${T}mug ${k}` })),
     { prop: 'mug_steaming', at: onPanel(D.steamingMug), yaw: 0.6, live: `${T}mug steaming` },
