@@ -117,7 +117,7 @@ function faceOf(mesh: THREE.Mesh, along: THREE.Vector3, front: THREE.Vector3): F
  * falling off before the room's corners and upper walls: the AAA audit's ref2, 2026-12-19), their shadow map's side,
  * texels, its depth bias and its normal bias, m (a texel is some 5 cm on the floor: the normal's offset keeps rounded
  * edges off their own shadow's steps). */
-const SHADOW_SPOT = { angle: 0.9, penumbra: 0.75, map: 512, bias: -0.0005, normalBias: 0.04 } as const;
+const SHADOW_SPOT = { angle: 1.0, penumbra: 0.55, map: 512, bias: -0.0005, normalBias: 0.04 } as const;
 /** The same where the player's settings draw full shadows (graphicsSettings.ts SHADOWS: the strong machines): maps
  * twice as fine (a texel some 2.5 cm on the floor), a smaller normal offset so the contact keeps, and a soft PCF
  * radius, texels (the AAA audit's gap 2c). */

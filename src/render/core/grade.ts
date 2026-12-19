@@ -23,7 +23,7 @@ export function graded(lit: THREE.Node<'vec3'>, sat: number = GRADE.saturation):
  * vignette (`vignette`: the darkening at the corners, starting `vignetteFrom` out from the middle, in the picture's
  * half-diagonal) and fine film grain (`grain`: its strength, strongest in the mids). Gentle: the room and the sand
  * table in it stay in the chapter screen's painted grade. */
-export const OPS_GRADE = { cool: [0.96, 1.0, 1.035], warm: [1.02, 1.0, 0.975], black: 0.02, vignette: 0.28, vignetteFrom: 0.45, grain: 0.022 } as const;
+export const OPS_GRADE = { cool: [0.96, 1.0, 1.035], warm: [1.02, 1.0, 0.975], black: 0.012, vignette: 0.28, vignetteFrom: 0.45, grain: 0.022 } as const;
 
 /** Rec. 709 luminance weights. */
 const LUMA = [0.2126, 0.7152, 0.0722] as const;
