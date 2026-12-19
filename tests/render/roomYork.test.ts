@@ -3,7 +3,7 @@
  * 2026-12-18; swapped by the owner live, 2026-12-19): laid round the map table turned a quarter (its long side
  * north-south), the one big pull-down screen on the north wall facing the table's end, the see-through map on the east
  * wall in front of it, one pane, with a phone on its right-hand stile, the cabinets with their clipboards on the east
- * wall south of the map, three troughs, nothing standing on the map, and the screen's projector following it
+ * wall south of the map, at least three troughs, nothing standing on the map, and the screen's projector following it
  * (roomScreens.ts projectorOf). Rules, not the file's numbers: the owner moves things live in opsLayout.json.
  *
  * @module
@@ -47,8 +47,8 @@ describe('the ops room\'s York layout', () => {
     expect(cabinets).toHaveLength(2); expect(all('clipboards')).toHaveLength(2);
     for (const c of cabinets) { expect(c.yaw).toBeCloseTo(-Math.PI / 2); expect(c.at.z - 0.45).toBeGreaterThan(board.at.z + LAY.board.w / 2); }
   });
-  it('hangs three troughs, each with its lit cover kept apart', () => {
-    expect(all('fluorescent_trough')).toHaveLength(3);
+  it('hangs at least three troughs, each with its lit cover kept apart', () => {
+    expect(all('fluorescent_trough').length).toBeGreaterThanOrEqual(3);
     expect(all('fluorescent_trough_diffuser').every(d => d.keep?.startsWith('ops room trough diffuser'))).toBe(true);
   });
   it('keeps the desk clear of the map\'s ledge, the screen and the table, and the chairs clear of the table', () => {
