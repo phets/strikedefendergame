@@ -750,15 +750,24 @@ for name, length, width, y, cell in (("clock_hand_hour", 0.085, 0.012, -0.049, "
         h.cyl((0, y - 0.002, 0), (0, y + 0.002, 0), 0.007, "red", n=10)
     child(clock_o, h.done(name, bevel=False))
 
-p = Part()                                                                                              # the status tote board
-TB = {"w": 1.5, "h": 1.3, "bar": 0.04, "t": 0.04}
+# The status board as a framed slate blackboard (the owner's AAA notes, 2026-12-19): an oak frame, the slate (the
+# atlas's tote cell: chalked columns and rows, the ghosts of old erasures), a chalk tray along its foot with a front lip,
+# chalk sticks (white, one yellow, one worn to a stub) and a felt duster. Origin: the frame's foot's middle, on the wall.
+TB = {"w": 1.5, "h": 1.3, "bar": 0.05, "t": 0.035}
+p = Part()
 for (cx, cz, sx, sz) in ((0, TB["bar"] / 2, TB["w"], TB["bar"]), (0, TB["h"] - TB["bar"] / 2, TB["w"], TB["bar"]),
                          (-TB["w"] / 2 + TB["bar"] / 2, TB["h"] / 2, TB["bar"], TB["h"]), (TB["w"] / 2 - TB["bar"] / 2, TB["h"] / 2, TB["bar"], TB["h"])):
-    p.box((cx, -TB["t"] / 2, cz), (sx, TB["t"], sz), "steel")
-p.plane([(-TB["w"] / 2 + TB["bar"], -TB["t"] * 0.6, TB["bar"]), (TB["w"] / 2 - TB["bar"], -TB["t"] * 0.6, TB["bar"]),
-         (TB["w"] / 2 - TB["bar"], -TB["t"] * 0.6, TB["h"] - TB["bar"]), (-TB["w"] / 2 + TB["bar"], -TB["t"] * 0.6, TB["h"] - TB["bar"])], "tote", toward=(0, -1, 0))
-p.box((0, -TB["t"] - 0.03, 0.0), (TB["w"] * 0.5, 0.06, 0.015), "wood")                                 # its pencil ledge
-PROPS.append(p.done("tote_board"))
+    p.box((cx, -TB["t"] / 2, cz), (sx, TB["t"], sz), "wood")                                           # its oak frame
+p.box((0, -0.008, TB["h"] / 2), (TB["w"] - 0.06, 0.016, TB["h"] - 0.06), "black")                       # the slate's back
+p.plane([(-TB["w"] / 2 + TB["bar"], -0.0165, TB["bar"]), (TB["w"] / 2 - TB["bar"], -0.0165, TB["bar"]),
+         (TB["w"] / 2 - TB["bar"], -0.0165, TB["h"] - TB["bar"]), (-TB["w"] / 2 + TB["bar"], -0.0165, TB["h"] - TB["bar"])], "tote", toward=(0, -1, 0))
+p.box((0, -TB["t"] - 0.035, 0.0), (TB["w"] - 0.02, 0.07, 0.012), "wood")                              # its chalk tray
+p.box((0, -TB["t"] - 0.068, 0.012), (TB["w"] - 0.02, 0.008, 0.02), "wood")                             # and its front lip
+for x_, ln, cell in ((-0.42, 0.075, "ceramic"), (-0.38, 0.07, "ceramic"), (-0.33, 0.06, "beige"), (0.12, 0.025, "ceramic")):
+    p.cyl((x_ - ln / 2, -TB["t"] - 0.04, 0.0115), (x_ + ln / 2, -TB["t"] - 0.038, 0.0115), 0.0055, cell, n=8)  # chalk sticks
+p.box((0.36, -TB["t"] - 0.035, 0.022), (0.13, 0.05, 0.02), "wood")                                     # the duster's back
+p.box((0.36, -TB["t"] - 0.035, 0.009), (0.13, 0.05, 0.008), "ash")                                     # and its chalky felt
+PROPS.append(p.done("tote_board", round_=(0.005, 3)))
 p = Part()                                                                                              # the sign
 p.box((0, -0.003, 0), (0.6, 0.006, 0.15), "steel", fit_front="sign")
 PROPS.append(p.done("sign_smoking", bevel=False))

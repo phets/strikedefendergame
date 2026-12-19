@@ -201,25 +201,50 @@ canvas("gloss_black", lambda im, dr: dr.rectangle((0, 0, *im.size), fill=(13, 13
 
 
 def tote(im, dr):
-    """The status tote board: dark perspex, ruled columns in white grease pencil, a heading row and a few rows written in
-    by hand (the York photo's boards; the dressing round, 2026-12-19)."""
-    W, H = im.size; rnd = random.Random(11)
-    dr.rectangle((0, 0, W, H), fill=(18, 24, 34))
-    cols = [0, 0.14, 0.32, 0.5, 0.64, 1.0]; head = ["STN", "A/C", "STATE", "ETA", "REMARKS"]
-    fh, fw = FONT("arialbd.ttf", 40), FONT("segoepr.ttf", 34) if os.path.exists("C:/Windows/Fonts/segoepr.ttf") else FONT("comicbd.ttf", 34)
+    """The status board as a slate blackboard (the owner's AAA notes, 2026-12-19: "a real framed slate ... chalk
+    ghosting from old erasures, real hand-chalked columns and entries"): dark slate, the ghosts of wiped words and the
+    duster's swirls, columns ruled by hand in chalk, a heading and the morning's rows chalked in, in white, a little
+    yellow and one red; the chalk broken by the slate's grain."""
+    from PIL import ImageChops
+    W, H = im.size; rnd = random.Random(11); rs = np.random.default_rng(11)
+    slate = np.clip(np.stack([34 + rs.normal(0, 3, (H, W)), 40 + rs.normal(0, 3, (H, W)), 38 + rs.normal(0, 3, (H, W))], -1), 0, 255)
+    base = Image.fromarray(slate.astype(np.uint8))
+    hand = lambda px: FONT("Inkfree.ttf", px)
+    ghost = Image.new("L", (W, H), 0); gd = ImageDraw.Draw(ghost)              # the old erasures: swirls and wiped words
+    for _ in range(14):
+        cx, cy, rx, ry = rnd.randint(0, W), rnd.randint(0, H), rnd.randint(60, 220), rnd.randint(25, 80)
+        gd.arc((cx - rx, cy - ry, cx + rx, cy + ry), rnd.randint(0, 180), rnd.randint(200, 360), fill=rnd.randint(18, 34), width=rnd.randint(18, 40))
+    for _ in range(16):
+        gd.text((rnd.randint(0, W - 200), rnd.randint(60, H - 60)), rnd.choice(["READY", "1340", "HOLD", "U/S", "TASKED", "2 x A-10", "WX"]), fill=rnd.randint(20, 40), font=hand(rnd.randint(40, 70)))
+    ghost = ghost.filter(ImageFilter.GaussianBlur(5))
+    chalk = Image.new("L", (W, H), 0); cd = ImageDraw.Draw(chalk); tint = Image.new("RGB", (W, H), (236, 234, 226)); td = ImageDraw.Draw(tint)
+    cols = [0, 0.1, 0.29, 0.535, 0.67, 1.0]; head = ["STN", "A/C", "STATE", "ETA", "REMARKS"]
+    top, step = 0.125 * H, (H - 0.125 * H - 12) / 10
+    def wobbly(x0, y0, x1, y1, w):
+        pts = [(x0 + (x1 - x0) * k / 12 + rnd.uniform(-2, 2), y0 + (y1 - y0) * k / 12 + rnd.uniform(-2, 2)) for k in range(13)]
+        cd.line(pts, fill=230, width=w, joint="curve")
     for c in cols[1:-1]:
-        dr.line((c * W, 0, c * W, H), fill=(200, 206, 212), width=4)
-    for k in range(1, 12):
-        dr.line((0, k * H / 12, W, k * H / 12), fill=(110, 122, 140), width=2)
+        wobbly(c * W, 12, c * W + rnd.uniform(-6, 6), H - 14, 5)
+    wobbly(10, top, W - 10, top + rnd.uniform(-4, 4), 6)
+    for k in range(1, 10):
+        wobbly(10, top + k * step, W - 10, top + k * step + rnd.uniform(-3, 3), 2)
     for c, t in zip(cols, head):
-        dr.text((c * W + 12, 16), t, fill=(226, 230, 234), font=fh)
-    rows = [("1", "HOG", "AIRBORNE", "1412", "TASKED BORDER"), ("2", "LIGHT", "READY", "1430", ""), ("3", "VIPER", "ARMING", "1445", "AWAIT"),
-            ("4", "HEAVY", "READY", "", "PT ALPHA"), ("5", "COBRA", "U/S", "", "SPARES")]
-    for k, row in enumerate(rows):
-        y = (k + 1) * H / 12 + 10
-        for c, t in zip(cols, row):
+        cd.text((c * W + 12, 22), t, fill=245, font=hand(44))
+    rows = [("1", "HOG x2", "AIRBORNE", "1412", "TASKED BORDER", (240, 236, 220)), ("2", "LIGHT", "READY", "1430", "", (240, 236, 220)),
+            ("3", "VIPER", "ARMING", "1445", "AWAIT WX", (236, 206, 92)), ("4", "HEAVY", "READY", "", "PT ALPHA", (240, 236, 220)),
+            ("5", "COBRA", "U/S", "", "SPARES", (222, 92, 74)), ("6", "HAWK", "RECCE", "1510", "PHOTOS > INT", (240, 236, 220))]
+    for k, (*cells, col) in enumerate(rows):
+        y = top + k * step + 12
+        for c, t in zip(cols, cells):
             if t:
-                dr.text((c * W + 14 + rnd.randint(-3, 3), y + rnd.randint(-3, 3)), t, fill=rnd.choice([(232, 232, 226), (226, 170, 60), (220, 80, 60)]), font=fw)
+                xy = (c * W + 16 + rnd.randint(-4, 4), y + rnd.randint(-4, 4))
+                cd.text(xy, t, fill=rnd.randint(215, 245), font=hand(40))
+                td.text(xy, t, fill=col, font=hand(40))
+    grain = Image.fromarray((rs.random((H, W)) > 0.3).astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(0.6))
+    chalk = ImageChops.multiply(chalk, grain).filter(ImageFilter.GaussianBlur(0.7))
+    out = Image.composite(Image.new("RGB", (W, H), (200, 202, 196)), base, ghost)
+    out = Image.composite(tint, out, chalk)
+    im.paste(out)
 
 
 def roster(im, dr):
