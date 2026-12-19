@@ -8,8 +8,9 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 
-/** The tilt-shift's blur on the table and in the battle (px at 720 p). */
-export const TILT = { table: 8, battle: 4 } as const;
+/** The tilt-shift's blur on the table and in the battle (px at 720 p). None on the table (the owner, 2026-12-19:
+ * "keep it only for the battle"): the dive grows it from 0 to the battle's as it lands. */
+export const TILT = { table: 0, battle: 4 } as const;
 /** The lamp's share of the world's light (1 on the table, 0 landed). */
 export const LAMP_SHARE = uniform(1);
 /** The table's tilt-shift blur now (px at 720 p). */
