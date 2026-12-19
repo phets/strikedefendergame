@@ -192,6 +192,34 @@ class Part:
         return o
 
 
+def loft(p, rings, cell, caps=True, closed=False):
+    """A skin through `rings` (each a list of points, all the same length, in order round): quads between each ring and
+    the next (and the last and the first, `closed`), its ends capped (`caps`)."""
+    R = [[p.bm.verts.new(q) for q in r] for r in rings]; n = len(R[0]); fs = []
+    for a, b in list(zip(R, R[1:])) + ([(R[-1], R[0])] if closed else []):
+        fs += [p.bm.faces.new([a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]]) for i in range(n)]
+    if caps and not closed:
+        fs += [p.bm.faces.new(R[0][::-1]), p.bm.faces.new(R[-1])]
+    return p.tag(fs, cell)
+
+
+def slab(p, top, off, cell):
+    """A closed slab: the grid `top` (rows of points) and the same grid moved by `off`, joined round its border."""
+    T = [[p.bm.verts.new(q) for q in r] for r in top]
+    B = [[p.bm.verts.new((q[0] + off[0], q[1] + off[1], q[2] + off[2])) for q in r] for r in top]
+    R, C = len(top), len(top[0]); fs = []
+    for G in (T, B):
+        fs += [p.bm.faces.new([G[j][i], G[j][i + 1], G[j + 1][i + 1], G[j + 1][i]]) for j in range(R - 1) for i in range(C - 1)]
+    rim = [T[0][i] for i in range(C)] + [T[j][-1] for j in range(1, R)] + [T[-1][i] for i in range(C - 2, -1, -1)] + [T[j][0] for j in range(R - 2, 0, -1)]
+    rimB = [B[0][i] for i in range(C)] + [B[j][-1] for j in range(1, R)] + [B[-1][i] for i in range(C - 2, -1, -1)] + [B[j][0] for j in range(R - 2, 0, -1)]
+    fs += [p.bm.faces.new([rim[i], rim[(i + 1) % len(rim)], rimB[(i + 1) % len(rim)], rimB[i]]) for i in range(len(rim))]
+    return p.tag(fs, cell)
+
+
+def lin(a, b, n):
+    return [a + (b - a) * k / (n - 1) for k in range(n)]
+
+
 PROPS = []
 
 # ---------------------------------------------------------------- the pull-down roller screen (Blender: -Y is its front)
@@ -270,20 +298,36 @@ for sx in (-1, 1):
     p.cyl((sx * 0.18, -0.18, 0.2), (sx * 0.18, 0.18, 0.2), 0.008, "metal", n=6)                     # side stretchers
 PROPS.append(p.done("chair_orange", round_=(0.006, 3)))
 
-# ---------------------------------------------------------------- the green office chair
+# ---------------------------------------------------------------- the green office chair (the "AAA" polish, 2026-12-19:
+# a dished seat with a rolled front, a curved backrest with a lumbar swell on a black shell, T-arms, twin-wheel castors)
 p = Part()
+p.cyl((0, 0, 0.05), (0, 0, 0.1), 0.045, "black", n=14)                                                 # the base's hub
 for k in range(5):                                                                                     # the five-star base
     a_ = 2 * math.pi * k / 5
     end = (0.3 * math.sin(a_), 0.3 * math.cos(a_), 0.06)
-    p.box((end[0] / 2, end[1] / 2, 0.075), (0.05, 0.3, 0.035), "black", rz=-a_)
-    p.cyl((end[0], end[1], 0.025), (end[0], end[1], 0.06), 0.008, "black", n=6)
-    p.cyl((end[0] - 0.02, end[1], 0.025), (end[0] + 0.02, end[1], 0.025), 0.025, "black", n=10)       # a castor
-p.cyl((0, 0, 0.09), (0, 0, 0.40), 0.026, "metal", n=12)                                              # the gas column
-p.box((0, 0, 0.41), (0.36, 0.36, 0.03), "black")                                                       # the seat pan
-p.box((0, 0, 0.455), (0.47, 0.46, 0.07), "green")                                                      # the seat cushion
-p.box((0, 0.26, 0.55), (0.06, 0.03, 0.22), "metal", rx=math.radians(-8))                              # the back's stem
-p.box((0, 0.28, 0.80), (0.43, 0.065, 0.36), "green", rx=math.radians(-8))                              # the backrest
-PROPS.append(p.done("chair_green", round_=(0.012, 3)))
+    p.box((end[0] / 2, end[1] / 2, 0.07), (0.045, 0.3, 0.03), "black", rz=-a_, rx=0.0)
+    p.box((end[0], end[1], 0.058), (0.05, 0.05, 0.02), "black", rz=-a_)                                # its castor's hood
+    for d_ in (-0.013, 0.013):                                                                          # its twin wheels
+        p.cyl((end[0] + d_ - 0.006, end[1], 0.024), (end[0] + d_ + 0.006, end[1], 0.024), 0.024, "black", n=10)
+p.cyl((0, 0, 0.1), (0, 0, 0.3), 0.032, "black", n=12)                                                 # the column's shroud
+p.cyl((0, 0, 0.3), (0, 0, 0.40), 0.022, "metal", n=12)                                                # the gas column
+p.box((0, 0, 0.405), (0.22, 0.22, 0.04), "black")                                                      # the tilt mechanism
+p.box((0.13, -0.05, 0.4), (0.1, 0.015, 0.015), "black")                                               # its lever
+W2, D2 = 0.235, 0.23                                                                                    # the seat: dished, its front rolled down
+slab(p, [[(x, y, 0.49 - 0.012 * (1 - (x / W2) ** 2) * (1 - (y / D2) ** 2) - (0.028 if j == 0 else 0.008 if j == 1 else 0))
+          for x in lin(-W2, W2, 7)] for j, y in enumerate(lin(-D2, D2, 7))], (0, 0, -0.065), "green")
+p.box((0, 0.17, 0.405), (0.06, 0.34, 0.02), "metal")                                                  # the back's arm under the seat
+p.box((0, 0.345, 0.6), (0.06, 0.02, 0.36), "metal", rx=math.radians(-6))                              # and its stem
+BW = 0.215                                                                                              # the backrest: curved round the sitter
+back = [[(u * BW, 0.27 - 0.045 * u * u - 0.022 * math.exp(-((v - 0.3) / 0.22) ** 2) + 0.06 * v, 0.6 + v * 0.38)
+         for u in lin(-1, 1, 7)] for v in lin(0, 1, 6)]
+slab(p, back, (0, 0.05, 0), "green")
+slab(p, [[(x * 0.96, y + 0.045, z) for (x, y, z) in r] for r in back], (0, 0.02, 0), "black")         # its black shell
+for sx in (-1, 1):                                                                                      # the T-arms
+    p.box((sx * 0.2, 0.04, 0.415), (0.12, 0.04, 0.02), "black")
+    p.box((sx * 0.258, 0.04, 0.53), (0.022, 0.04, 0.24), "black")
+    p.box((sx * 0.258, 0.02, 0.655), (0.06, 0.26, 0.028), "black")
+PROPS.append(p.done("chair_green", round_=(0.008, 2), sharp=50))
 
 # ---------------------------------------------------------------- the phones and the papers
 # The owner's phone (2026-12-19; the lead's notes planning-room/york/phone-reference.png), modelled from the photo: a
@@ -740,23 +784,51 @@ for poly in so.data.polygons:                                                   
 child(tv_o, so, (0, 0, gz))                                                                            # (its origin the glass's middle)
 
 p = Part()                                                                                              # a filing cabinet (origin: the floor at its back)
+# (The "AAA" polish: cup handles and framed label slots, the drawers' gaps dark, a kick plate; the third drawer pulled
+# out far enough to show its hanging folders and their tabs.)
 FC = {"w": 0.47, "d": 0.62, "h": 1.32}
-p.box((0, -FC["d"] / 2, FC["h"] / 2), (FC["w"], FC["d"], FC["h"]), "metal")
+p.box((0, -(FC["d"] - 0.01) / 2, FC["h"] / 2), (FC["w"], FC["d"] - 0.01, FC["h"]), "metal")
+p.box((0, -FC["d"] + 0.005, FC["h"] / 2 + 0.02), (FC["w"] - 0.02, 0.01, FC["h"] - 0.06), "black")      # the dark front behind the gaps
+p.box((0, -FC["d"] + 0.01, 0.025), (FC["w"] - 0.04, 0.02, 0.05), "black")                              # the kick plate
+p.box((0, -FC["d"] / 2, FC["h"] + 0.006), (FC["w"] + 0.006, FC["d"] + 0.006, 0.012), "metal")          # the top's lip
 for k in range(4):
-    ajar = 0.14 if k == 2 else 0.0                                                                       # (the third drawer left ajar)
-    z_ = 0.05 + k * 0.315 + 0.15
-    p.box((0, -FC["d"] - 0.008 - ajar, z_), (FC["w"] - 0.03, 0.016, 0.29), "metal")
+    ajar = 0.24 if k == 2 else 0.0                                                                       # (the third drawer pulled out)
+    z_ = 0.05 + k * 0.315 + 0.155
+    fy = -FC["d"] - 0.008 - ajar
+    p.box((0, fy, z_), (FC["w"] - 0.02, 0.016, 0.295), "metal")                                         # the drawer's front
+    p.box((0, fy - 0.009, z_ + 0.07), (0.15, 0.004, 0.012), "metal")                                    # its cup handle: the lip
+    p.box((0, fy - 0.007, z_ + 0.055), (0.15, 0.002, 0.03), "black")                                    # and its dark cup
+    for dx in (-0.075, 0.075):
+        p.box((dx, fy - 0.012, z_ + 0.065), (0.008, 0.016, 0.02), "metal")
+    p.box((0, fy - 0.009, z_ + 0.115), (0.088, 0.002, 0.036), "paper_a", fit_front="paper_a")          # its label
+    for dz in (-0.021, 0.021):                                                                          # in its frame
+        p.box((0, fy - 0.011, z_ + 0.115 + dz), (0.096, 0.004, 0.006), "metal")
+    for dx in (-0.047, 0.047):
+        p.box((dx, fy - 0.011, z_ + 0.115), (0.006, 0.004, 0.048), "metal")
     if ajar:
+        y_in = -FC["d"] + 0.02                                                                          # the drawer's box, out of the cabinet
         for sx in (-1, 1):
-            p.box((sx * (FC["w"] / 2 - 0.03), -FC["d"] - ajar / 2, z_), (0.012, ajar, 0.26), "metal")
-    p.box((0, -FC["d"] - 0.025 - ajar, z_ + 0.06), (0.14, 0.02, 0.025), "black")                       # its handle
-    p.box((0, -FC["d"] - 0.017 - ajar, z_ + 0.11), (0.08, 0.002, 0.03), "paper_a", fit_front="paper_a")  # its label
+            p.box((sx * (FC["w"] / 2 - 0.03), (fy + y_in) / 2, z_ - 0.02), (0.012, y_in - fy, 0.24), "metal")
+            p.box((sx * 0.19, (fy + y_in) / 2, z_ + 0.1), (0.008, y_in - fy, 0.008), "metal")         # its rails
+        p.box((0, (fy + y_in) / 2, z_ - 0.135), (FC["w"] - 0.06, y_in - fy, 0.01), "metal")
+        cells = ("green", "beige", "green", "form_white", "green", "paper_a", "green", "beige", "green")
+        for i, c in enumerate(cells):                                                                   # its hanging folders
+            y_ = fy + 0.03 + i * (y_in - fy - 0.04) / (len(cells) - 1)
+            hgt = 0.2 + 0.015 * ((i * 7) % 3)
+            p.box((0, y_, z_ - 0.12 + hgt / 2), (0.37, 0.005, hgt), c, rx=math.radians(((i * 5) % 7) - 3))
+            p.box((-0.13 + 0.065 * (i % 5), y_, z_ - 0.12 + hgt + 0.012), (0.05, 0.004, 0.022), "form_white")  # its tab
 PROPS.append(p.done("filing_cabinet"))
 
 p = Part()                                                                                              # binders and a stack of papers (origin: on the desk)
-for k, cell in enumerate(("black", "green", "red", "black", "beige")):
-    p.box((-0.12 + k * 0.058, 0.08, 0.155), (0.052, 0.27, 0.31), cell)
+# (The "AAA" polish: lever-arch binders, uneven, each spine with its label and finger hole; one lying on the papers.)
+for x_, h_, cell in ((-0.13, 0.315, "black"), (-0.066, 0.3, "green"), (-0.004, 0.315, "red"), (0.06, 0.29, "black")):
+    p.box((x_, 0.08, h_ / 2), (0.058, 0.28, h_), cell)
+    p.box((x_, -0.061, h_ * 0.66), (0.042, 0.002, 0.1), "paper_a", fit_front="paper_a")              # its spine's label
+    p.cyl((x_, -0.06, h_ * 0.25), (x_, -0.064, h_ * 0.25), 0.014, "black", n=12)                      # its finger hole
+    p.cyl((x_, -0.063, h_ * 0.25), (x_, -0.0645, h_ * 0.25), 0.017, "metal", n=12)                    # its ring
 p.box((0.2, -0.05, 0.03), (0.21, 0.3, 0.06), "paper_b", fit_front="paper_b")
+p.box((0.21, -0.04, 0.09), (0.31, 0.28, 0.058), "beige", rz=math.radians(9))                         # a binder lying flat
+p.box((0.21 - 0.022, -0.04 - 0.141, 0.09), (0.12, 0.002, 0.035), "paper_a", fit_front="paper_a", rz=math.radians(9))
 PROPS.append(p.done("binders"))
 
 p = Part()                                                                                              # the red hotline phone (the same phone, red)
@@ -768,15 +840,40 @@ for f in p.bm.faces:
 PROPS.append(p.done("red_phone", round_=(0.003, 2), sharp=10))
 
 p = Part()                                                                                              # a coat on its hook (origin: the hook on the wall)
+# (The "AAA" polish: an olive field coat hanging by its loop: sloping shoulders, a turned-down collar, a belt, buttons,
+# pocket flaps, its skirt flaring into soft folds at the hem; sleeves hanging forward of its sides.)
 p.box((0, -0.02, 0.0), (0.02, 0.04, 0.02), "metal")
-bm = p.bm                                                                                               # the coat: shoulders, a body widening down
-prof = [(-0.2, -0.06, -0.02), (0.2, -0.06, -0.02), (0.25, -0.07, -0.85), (-0.25, -0.07, -0.85)]
-F = [bm.verts.new((x, y, z)) for (x, y, z) in prof]; B = [bm.verts.new((x, y + 0.11, z)) for (x, y, z) in prof]
-p.tag([bm.faces.new(F[::-1]), bm.faces.new(B)] + [bm.faces.new([F[i], F[(i + 1) % 4], B[(i + 1) % 4], B[i]]) for i in range(4)], "coat")
-for sx in (-1, 1):                                                                                      # its sleeves
-    p.box((sx * 0.235, -0.07, -0.33), (0.09, 0.1, 0.6), "coat", rz=sx * math.radians(4))
-p.box((0, -0.075, -0.035), (0.22, 0.04, 0.06), "coat")                                                  # its collar
-PROPS.append(p.done("coat", round_=(0.01, 2)))
+p.cyl((0, -0.04, 0.0), (0, -0.04, 0.025), 0.012, "metal", n=8)                                           # the hook's knob
+
+
+def coat_ring(z, w, t, fold, n=24, yc=-0.012, ph=0.0):
+    pts = []
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        r = 1 + fold * math.sin(5 * a + ph) * (1 if math.sin(a) < 0.3 else 0.4)                         # (its folds mostly in front)
+        tb = t if math.sin(a) < 0 else t * 0.65                                                          # (its back flatter, on the wall)
+        pts.append((w * math.cos(a) * r, yc + tb * math.sin(a) * r, z))
+    return pts
+
+
+loft(p, [coat_ring(z, w, t, f) for (z, w, t, f) in ((-0.012, 0.045, 0.03, 0), (-0.05, 0.15, 0.045, 0), (-0.1, 0.215, 0.055, 0),
+          (-0.16, 0.235, 0.06, 0), (-0.32, 0.225, 0.064, 0.01), (-0.5, 0.212, 0.064, 0.012), (-0.66, 0.24, 0.068, 0.035),
+          (-0.82, 0.262, 0.072, 0.055), (-0.9, 0.272, 0.074, 0.065))], "coat")
+loft(p, [coat_ring(z, w, t, 0) for (z, w, t) in ((-0.008, 0.07, 0.04), (-0.012, 0.085, 0.052), (-0.1, 0.228, 0.072), (-0.09, 0.205, 0.062))],
+     "coat", closed=True)                                                                               # its collar, turned down
+loft(p, [coat_ring(z, 0.222, 0.071, 0) for z in (-0.475, -0.525)], "coat")                              # its belt
+p.box((0, -0.083, -0.5), (0.04, 0.008, 0.04), "metal")                                                  # its buckle
+for k in range(4):                                                                                       # its buttons
+    p.cyl((0.03, -0.072, -0.2 - k * 0.1), (0.03, -0.082, -0.2 - k * 0.1), 0.01, "black", n=8)
+for sx in (-1, 1):
+    p.box((sx * 0.12, -0.07, -0.6), (0.12, 0.012, 0.05), "coat", rz=sx * math.radians(-14))             # a pocket's flap
+    path = [(sx * 0.2, -0.015, -0.11), (sx * 0.24, -0.025, -0.3), (sx * 0.245, -0.035, -0.46), (sx * 0.235, -0.05, -0.64)]
+    rings = [[(c[0] + rr * math.cos(2 * math.pi * k / 10), c[1] + rr * 1.1 * math.sin(2 * math.pi * k / 10), c[2]) for k in range(10)]
+             for c, rr in zip(path, (0.05, 0.052, 0.05, 0.046))]
+    rings.append([(q[0], q[1], q[2] - 0.05) for q in [(path[-1][0] + 0.05 * math.cos(2 * math.pi * k / 10),
+                  path[-1][1] + 0.055 * math.sin(2 * math.pi * k / 10), path[-1][2]) for k in range(10)]])
+    loft(p, rings, "coat")                                                                               # its sleeve, a cuff at its end
+PROPS.append(p.done("coat", round_=(0.006, 1), sharp=60))
 
 
 def mug(p):
