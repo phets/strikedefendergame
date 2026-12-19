@@ -87,6 +87,7 @@ def material(name, colour=(1, 1, 1), rough=0.8, textured=True):
 material("props"); material("screen", (0.80, 0.79, 0.75), 0.95, False); material("whiteboard", (0.86, 0.86, 0.84), 0.15, False)
 material("yorkmap", (0.08, 0.12, 0.22), 0.2, False); material("lamp", (0.95, 0.94, 0.9), 0.6, False)
 material("phone_lamp", (0.45, 0.05, 0.04), 0.4, False); material("felt", (0.05, 0.08, 0.2), 1.0, False); material("tv_screen", (0.05, 0.06, 0.06), 0.12, False)
+material("contact", (0, 0, 0), 1.0, False)
 
 
 class Part:
@@ -967,6 +968,23 @@ for k, (dx, dy, tilt) in enumerate(((0.01, 0.0, 0.1), (-0.012, 0.008, -0.12), (0
 PROPS.append(p.done("pencil_cup", bevel=False))
 
 # ---------------------------------------------------------------- the frame turned to glTF's (front +Z), UV2, export
+# ---------------------------------------------------------------- contact shadows (the AAA pass, 2026-12-19: gap 2b)
+# A card under each loose prop, on its floor or its table: a quad its own material `contact`, its UVs 0..1, drawn by the
+# room as a soft dark falloff from its middle (roomLights.ts), so the prop stands on what it stands on. Its footprint
+# in the prop's frame: middle (x, y), width, depth, m.
+CARDS = {"mug": (0.008, 0, 0.15, 0.13), "mug_steaming": (0.008, 0, 0.15, 0.13), "ashtray": (0, 0, 0.19, 0.19),
+         "pencil_cup": (0, 0, 0.1, 0.1), "desk_phone": (0, 0, 0.3, 0.36), "desk_phone_side": (0, 0, 0.3, 0.36),
+         "binders": (0.115, 0.02, 0.62, 0.45), "recon_tv": (0, 0, 0.8, 0.62), "bin": (0, 0, 0.42, 0.42),
+         "chair_green": (0, 0, 0.8, 0.8), "chair_orange": (0, 0, 0.62, 0.62), "filing_cabinet": (0, -0.31, 0.62, 0.78),
+         "desk": (0, 0, 1.08, 0.78), "cabinet": (0, -0.25, 1.05, 0.65)}
+for o in PROPS:
+    if o.name in CARDS:
+        cx, cy, cw, cd = CARDS[o.name]
+        q = Part()
+        q.plane([(cx - cw / 2, cy - cd / 2, 0.0015), (cx + cw / 2, cy - cd / 2, 0.0015), (cx + cw / 2, cy + cd / 2, 0.0015), (cx - cw / 2, cy + cd / 2, 0.0015)],
+                "black", slot=1, toward=(0, 0, 1))
+        child(o, q.done(f"{o.name}_contact", slots=("props", "contact"), bevel=False))
+
 # (Each prop was built with its front toward Blender's -Y, glTF's +Z: the exporter's Y-up turn does the rest.)
 for o in PROPS:
     me = o.data
@@ -1011,6 +1029,8 @@ def finish(path):
          "emissiveFactor": [0, 0, 0]},
         {"name": "felt", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 1.0, "metallicRoughnessTexture": {"index": 2}},
          "normalTexture": {"index": 1}, "occlusionTexture": {"index": 2}},
+        {"name": "contact", "pbrMetallicRoughness": {"baseColorFactor": [0, 0, 0, 1], "metallicFactor": 0.0, "roughnessFactor": 1.0},
+         "alphaMode": "BLEND"},
         {"name": "tv_screen", "pbrMetallicRoughness": {"baseColorFactor": [0.05, 0.06, 0.06, 1], "metallicFactor": 0.0, "roughnessFactor": 0.12},
          "emissiveFactor": [0, 0, 0]},
     ]
@@ -1018,7 +1038,8 @@ def finish(path):
         for p_ in me["primitives"]:
             n_ = me["name"]
             p_["material"] = (1 if n_.startswith("roller_screen_fabric") else 2 if n_.startswith("whiteboard_face") else 3 if n_.startswith("york_board_map")
-                              else 4 if n_.startswith("fluorescent_trough_diffuser") else 5 if n_.startswith("phone_lamp") else 7 if n_.startswith("tv_screen") else 6 if n_.startswith("board_felt") else 0)
+                              else 4 if n_.startswith("fluorescent_trough_diffuser") else 5 if n_.startswith("phone_lamp") else 8 if n_.startswith("tv_screen") else 6 if n_.startswith("board_felt")
+                              else 7 if n_.endswith("_contact") else 0)
     for n in g["nodes"]:                                                                          # (each phone's lamp named alike: Blender's .001 dropped)
         if n.get("name", "").startswith("phone_lamp"):
             n["name"] = "phone_lamp"

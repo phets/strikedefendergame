@@ -26,7 +26,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { float, lights, materialColor, mrt, saturate, vec4 } from 'three/tsl';
+import { float, length, lights, materialColor, mrt, saturate, smoothstep, uv, vec4 } from 'three/tsl';
 import { tuned } from '../../render/core/flags';
 import { bounceOf, type ProjectorLight } from './roomBounce';
 import { markRoom } from '../table/relief';
@@ -125,6 +125,25 @@ function litFace(mesh: THREE.Mesh, made: Map<string, THREE.Material>): THREE.Mat
   return m;
 }
 
+/** The props' contact-shadow cards (gen_ops_props.py CARDS: the AAA pass, 2026-12-19): their material's name, their
+ * darkness at their middle and where the falloff to their edge starts (a share of the way out). */
+const CONTACT = { name: 'contact', dark: tuned('contactDark', 0.7), core: 0.5 } as const;
+
+/** The contact cards' material: unlit black, see-through, darkest at the card's middle, gone at its edge, marked as the
+ * room's. One for every card, kept in `made`. */
+function contactCard(made: Map<string, THREE.Material>): THREE.Material {
+  const had = made.get(CONTACT.name);
+  if (had) return had;
+  const m = new THREE.MeshBasicNodeMaterial({ color: 0x000000, transparent: true, depthWrite: false });
+  const d = length(uv().sub(0.5).mul(2));
+  m.opacityNode = float(CONTACT.dark).mul(float(1).sub(smoothstep(CONTACT.core, 1, d)));
+  // (Marked as the room's, its normal its own: the chain's targets other than its picture are written, not blended, and
+  // a card lies flat on the surface it darkens, so its normal is that surface's.)
+  markRoom(m as unknown as THREE.MeshStandardNodeMaterial);
+  m.name = 'contact card'; made.set(CONTACT.name, m);
+  return m;
+}
+
 /** The live mode's lights (`?room=ops&live=1`, roomLiveLights.ts: the troughs' and the map's area lights, the
  * hemisphere fill) and the projectors' bounce's scale. */
 interface LiveLight { lights: readonly THREE.Light[]; bounce: number }
@@ -176,6 +195,7 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
     if (LIT_FACE.board.test(mesh.name) || LIT_FACE.trough.test(mesh.name)) { mesh.material = litFace(mesh, made); mesh.castShadow = false; return; }
+    if ((mesh.material as THREE.Material).name === CONTACT.name) { mesh.material = contactCard(made); mesh.castShadow = mesh.receiveShadow = false; return; }
     // (One node material a file's material and a light: a material shared by a lightmapped mesh and another is two.)
     const was = mesh.material, isBaked = baked.has(mesh) && lightmap !== null;
     const key = `${was.uuid} ${isBaked ? 'baked' : 'fill'}`, seen = [...made.keys()].some(k => k.startsWith(was.uuid));
