@@ -29,12 +29,13 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { float, length, lights, materialColor, mrt, saturate, smoothstep, uv, vec4 } from 'three/tsl';
+import { float, length, lights, materialColor, mrt, saturate, smoothstep, uv, vec3, vec4 } from 'three/tsl';
 import { tuned } from '../../render/core/flags';
 import { bounceOf, type ProjectorLight } from './roomBounce';
 import { markRoom } from '../table/relief';
 import { projectorOf, type ScreenName, type ScreenPlace } from './roomScreens';
 import { bounceNode, layLightmap } from './roomLightmap';
+import { opsLayout } from './opsLayout';
 
 /** A screen projector's spill: its light at a screen fully down (decay 0, as the table's lamp: the light's own
  * strength, not its distance's), the halo's size over the frame's and its strength, the frame's share of the spot's
@@ -146,6 +147,17 @@ function contactCard(made: Map<string, THREE.Material>): THREE.Material {
   return m;
 }
 
+/** The felt's even fill added to its emission `base` (the owner, 2026-12-19: the drape behind the map a dim, even navy
+ * that never draws the eye, the wash under it faint): a uniform light of colour `rgb` times `fill` (radiance, linear;
+ * opsLayout.json `liveLight.felt`; 0 or none: no fill), on the drape alone. (Not its albedo times it: the felt's dye is
+ * so deep a blue that no fill brought out the navy's green and red.) */
+function feltFill(base: THREE.Node | null): THREE.Node | null {
+  const f = opsLayout().liveLight.felt;
+  if (!f || f.fill <= 0) return base;
+  const term = vec3(...f.rgb).mul(f.fill);
+  return (base ? vec3(base as never).add(term) : term) as unknown as THREE.Node;
+}
+
 /** The live mode's lights (`?room=ops&live=1`, roomLiveLights.ts: the troughs' and the map's area lights, the
  * hemisphere fill) and the projectors' bounce's scale. */
 interface LiveLight { lights: readonly THREE.Light[]; bounce: number }
@@ -217,6 +229,7 @@ export function createRoomLights(room: THREE.Object3D, screens: Partial<Record<S
     if (isBaked && live) { nm.lightsNode = onTable ? under.table : isFelt ? under.felt : under.room; nm.emissiveNode = lightmap!.emissive; }
     else if (isBaked) { nm.lightsNode = onTable ? lampLit : spillLit; nm.emissiveNode = lightmap!.emissive; }
     else nm.lightsNode = onTable ? tableLit : isFelt ? feltLit : roomLit;
+    if (isFelt) nm.emissiveNode = feltFill(nm.emissiveNode);
     // (Marked as the room's: its colours keep their hue through the tone map, tableChain.ts.)
     markRoom(m as THREE.MeshStandardNodeMaterial);
   });

@@ -86,6 +86,9 @@ export interface OpsLayout {
     board: { rgb: Rgb; nits: number };
     /** The hidden strip washing up the felt behind the see-through map. */
     wash: { rgb: Rgb; nits: number };
+    /** The felt's even fill: a uniform light on the drape alone, colour `rgb` times `fill` (radiance, linear), so it
+     * reads as a dim, even navy (roomLights.ts feltFill). */
+    felt?: { rgb: Rgb; fill: number };
     sky: { rgb: Rgb; power: number };
     ground: { rgb: Rgb };
     bounce: number;
