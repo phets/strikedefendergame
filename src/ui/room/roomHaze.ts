@@ -41,7 +41,7 @@ type Vec = THREE.Node<'vec3'>;
  * the beams' light in it, the troughs', how far over its picture a beam's shaft fades out (m), and how much of it stays
  * over a face kept clear (the veil; the light, over the screen and the board). */
 export const HAZE = {
-  density: 0.055, floor: 0.12, fall: 2.6, layers: 0.55, tendril: 0.9, tendrilMean: 0.55,
+  density: 0.044, floor: 0.12, fall: 2.6, layers: 0.4, tendril: 0.6, tendrilMean: 0.65,
   rgb: [0.62, 0.575, 0.51] as const, ambient: 0.05,
   beam: 2.4, trough: 0.08, surfaceM: 0.15,
   clearVeil: 0.35, clearLight: 0.04,
@@ -53,7 +53,7 @@ export const HAZE = {
  * taken to cross it at (a level ray's run through it held finite), its colour (a cool grey, warm in the light), its own
  * light, and its beams' and troughs' light. */
 export const SMOKE = {
-  eyeM: 1.65, thickM: 0.12, density: 0.45, tendril: 1.3, waverM: 0.07, minSlope: 0.12,
+  eyeM: 1.65, thickM: 0.12, density: 0.36, tendril: 0.9, waverM: 0.07, minSlope: 0.12,
   rgb: [0.56, 0.575, 0.6] as const, ambient: 0.075, beam: 0.2, trough: 0.6,
 } as const;
 
@@ -141,7 +141,7 @@ function tendrilsAt(p: Vec, scale: number): Num {
   const q = vec3(p.x.mul(scale).add(t.mul(0.035)), p.y.mul(scale * 3.2), p.z.mul(scale).sub(t.mul(0.022)));
   const warp = mx_noise_float(vec3(q.x.mul(0.45), q.y.mul(0.3).add(t.mul(0.02)), q.z.mul(0.45)));
   const n = mx_noise_float(vec3(q.x.add(warp.mul(2.2)), q.y.add(warp.mul(0.7)), q.z.sub(warp.mul(1.8))));
-  return float(1).sub(abs(n).mul(1.4)).clamp(0, 1).pow(2);
+  return float(1).sub(abs(n).mul(1.1)).clamp(0, 1).pow(1.5);
 }
 
 /** The haze's layers at `p`: about 1 on the whole, in tendrils (HAZE.layers of it) over an even share. */
