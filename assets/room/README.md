@@ -30,12 +30,15 @@ roomModules.ts**, which lay the modules out by the room's layout (its walls' run
 | `map_table` | an empty node: the table's holder (the York table, the owner's of 2026-12-18, is all `map_table_bed`) | the map's middle at the map's level; the floor 0.9 m under | 0 |
 | `map_table_bed` | York's map table: a flat cream steel top a margin round the map, a thin varnished-wood edge strip, a grey phone panel past the map's near (+x) end, a thin apron, square-section legs (long enough to reach the floor at any drop) and a lower stretcher frame; roomModules.ts `bedUnder` sets its top just under the relief's lowest ground, so the terrain stands on it, and carries the phone and the papers on its panel | its top at its origin | 1,384 |
 
-  Every steel, wood and dark-steel edge is rounded 4 mm (two segments): under one dim spot those edges are what read.
+  Every steel and dark-steel edge is rounded 8 mm (three segments, shaded smooth), the wood 12 mm: under one dim spot
+  those edges are what read; the steel's rounding is mapped on the sheet's `edge` row (chips to bare steel). The floor is
+  a grid of 0.23 m cells, its vertex colour (COLOR_0) the worn path roomModules.ts lays; the steel's foot darker (grime).
 - **UV1:** the trim sheet's rows. **UV2 (`lightmap`):** each module alone in 0..1, no overlaps; roomModules.ts gives each
   placed piece its own cell of the lightmap for P6's bake.
-- **`ops-room_{albedo,normal,orm}.png`:** the 2K trim sheet, rows top first: carpet 544 px, wall 544, steel 544, wood
-  208, dark 208, each with 16 px of its own content wrapped at its top and bottom (no bleeding between rows). ORM:
-  occlusion red, roughness green, no metal.
+- **`ops-room_{albedo,normal,orm}.png`:** the 2K trim sheet, rows top first: carpet tiles 544 px, wall 192, wall at
+  hand height 416, steel 320, apron (kick band) 160, edge (chips) 96, wood 160, dark 160, each with 16 px of its own
+  content wrapped at its top and bottom (no bleeding between rows). ORM: occlusion red, roughness green, metal blue
+  (only the edge row's bare steel).
 - **`ops-room.blend`:** the scene the script leaves (the modules on the sheet), for looking and for P6's bake.
 - **`sinnon/<row>/`:** the SINNON tiles the sheet is made from (albedo, normal OpenGL +Y, roughness, ao; 512 px, the
   dark 256), their assets in `sources.json`.
