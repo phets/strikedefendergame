@@ -24,7 +24,6 @@ import { dayPost } from './postChain';
 import { depthHaze } from './depthHaze';
 import { REACH as FAR_REACH } from '../ground/farGround';
 import type { NearGround } from '../ground/nearGround';
-import type { Box } from '../trees/areaForest';
 import { noScorch, type Scorch } from '../trees/scorch';
 import { BANDS, type Forest } from '../trees/forest';
 import type { HouseCollapses } from '../destruction/collapse';
@@ -45,6 +44,7 @@ import { fieldProofPost, lightBySun } from './world/fieldProofLight';
 import { noVillage } from './world/villagePart';
 import type { WorldContext, WorldPart, WorldState } from './world/worldPart';
 import { woodsPart } from './world/woodsPart';
+import { playBox } from './world/woodsAhead';
 import { farPart } from './world/farPart';
 import { villagePart } from './world/villagePart';
 import { nearPart, tanksPart, tracksPart } from './world/minorParts';
@@ -62,9 +62,6 @@ export const GEISA = { x: 900, y: -4376 };
 const BACKDROP_M = 7000;
 /** The haze's colour (the sky near the horizon). */
 const HAZE = 0xb4c6d6;
-
-/** The play area for the full-area measure: 16 × 12 km round the patch's middle `mid` (the area's frame, m). */
-const playBox = (mid: { x: number; y: number }): Box => ({ x0: mid.x - 8000, y0: mid.y - 6000, w: 16000, h: 12000 });
 
 /** The world's parts, in the order they are built (each where the step asks for it): a new kind of world part is its
  * own file and one entry here. */

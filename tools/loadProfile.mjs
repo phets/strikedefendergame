@@ -10,7 +10,9 @@
  *     collector...);
  *   - a trace of every thread's tasks (the page's, its workers', the GPU process's), so the work already off the page's
  *     thread shows too;
- *   - the files fetched (resource timing) and the world's build stages (`window.__look.stages`).
+ *   - the files fetched (resource timing) and the world's build stages (`window.__look.stages`);
+ *   - the tail, from the world ready to the game ready: the page thread's and the GPU process's busy time each half
+ *     second, and how much of it the page only waited (tailOf).
  * Writes `<out>/report.json` and `<out>/report.md` (the breakdown); the raw trace and profile only with `KEEP=1`.
  *
  *   node tools/loadProfile.mjs <out folder> [WxH, 1920x1080] [query]
@@ -24,7 +26,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, startVite } from './lib/lookPage.mjs';
-import { chargeSamples, longTasks, threadBusy, writeBreakdown } from './lib/loadBreakdown.mjs';
+import { chargeSamples, longTasks, tailOf, threadBusy, writeBreakdown } from './lib/loadBreakdown.mjs';
 
 const out = process.argv[2], [W, H] = (process.argv[3] ?? '1920x1080').split('x').map(Number), query = process.argv[4] ?? '';
 if (!out) throw new Error('loadProfile: node tools/loadProfile.mjs <out folder> [WxH] [query]');
@@ -42,6 +44,9 @@ if (MODE === 'dev') {
   address = `${pathToFileURL(file).href}${query ? `?${query}` : ''}`;
 }
 
+/** The trace's buffer, KB: Chrome's default filled some 4 s before the game was ready and the rest was lost, so the
+ * tail (tailOf) read idle threads where the page was busy. */
+const TRACE_BUFFER_KB = 2_000_000;
 /** The trace's categories: every thread's top-level tasks, V8's compiles and collections, the page's timeline. */
 const CATEGORIES = ['toplevel', 'v8', 'v8.execute', 'devtools.timeline', 'blink.user_timing', 'disabled-by-default-devtools.timeline'];
 
@@ -54,9 +59,13 @@ try {
     const gaps = (window.__gaps = []), tasks = (window.__longTasks = []), seen = (window.__seenAt = {});
     let last = 0;
     // (When each of the start's marks is first seen, on the page's clock: the table screen, the world's stages.)
+    // (The world laid into the table and the game ready seen too, for the tail: tailOf.)
+    const mark = (k, now) => { if (seen[k] === undefined) seen[k] = Math.round(now); };
     const look = now => {
       if (window.__table && seen.table === undefined) seen.table = Math.round(now);
-      for (const k of Object.keys(window.__look?.stages ?? {})) if (seen[k] === undefined) seen[k] = Math.round(now);
+      for (const k of Object.keys(window.__look?.stages ?? {})) mark(k, now);
+      if (window.__tableLaidAt !== undefined) mark('laid', now);
+      if (window.__table?.ready) mark('gameReady', now);
     };
     const phase = () => (window.__strike ? 'battle' : window.__table ? (window.__table.ready ? 'ready' : 'loading') : 'boot');
     const tick = now => { look(now); if (last) gaps.push([+(now - last).toFixed(1), Math.round(now), phase()]); last = now; requestAnimationFrame(tick); };
@@ -67,7 +76,7 @@ try {
   const chunks = [];
   cdp.on('Tracing.dataCollected', d => { for (const e of d.value) chunks.push(e); });
   const traced = new Promise(f => cdp.once('Tracing.tracingComplete', f));
-  await cdp.send('Tracing.start', { traceConfig: { includedCategories: CATEGORIES, recordMode: 'recordContinuously' }, transferMode: 'ReportEvents' });
+  await cdp.send('Tracing.start', { traceConfig: { includedCategories: CATEGORIES, recordMode: 'recordUntilFull', traceBufferSizeInKb: TRACE_BUFFER_KB }, transferMode: 'ReportEvents' });
   await cdp.send('Profiler.enable');
   await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
   await cdp.send('Profiler.start');
@@ -81,7 +90,7 @@ try {
   const page_ = await page.evaluate(() => ({
     readyAtMs: Math.round(performance.now()),
     gaps: window.__gaps, longTasks: window.__longTasks,
-    stages: window.__look?.stages ?? null, seenAt: window.__seenAt,
+    stages: window.__look?.stages ?? null, seenAt: window.__seenAt, tableJoined: window.__look?.tableJoined ?? null, treesAhead: window.__look?.treesAhead ?? null,
     resources: performance.getEntriesByType('resource').map(r => ({ name: r.name.replace(/^.*\/(packed|areas|assets|src|node_modules)\//, '$1/').slice(0, 120), start: Math.round(r.startTime), ms: Math.round(r.duration), bytes: r.encodedBodySize || r.transferSize || 0 })),
     timeOrigin: performance.timeOrigin,
   }));
@@ -93,6 +102,7 @@ try {
   report.charged = chargeSamples(profile);
   report.threads = threadBusy(chunks);
   report.traceLong = longTasks(chunks);
+  report.tail = tailOf(chunks, report);
   if (process.env.KEEP !== '1') for (const f of ['load.cpuprofile', 'trace.json', 'page.json']) rmSync(join(out, f));
   writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1));
   writeFileSync(join(out, 'report.md'), writeBreakdown(report));
