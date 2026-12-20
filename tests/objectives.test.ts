@@ -52,7 +52,7 @@ describe('the objectives on the map', () => {
     expect(Object.values(VERB_TEXT).map(v => v.join('/'))).toEqual(['HOLD/HELD', 'DESTROY/DESTROYED', 'REACH/REACHED', 'TAKE/TAKEN']);
     // (The enemy's push is red, ours blue: BORDER's red arrow goes once Alpha is held; ULSTER's two are ours.)
     expect(MISSIONS['geisa-hold']!.objectives!.arrows.map(a => [a.side, a.until])).toEqual([['theirs', 0]]);
-    expect(MISSIONS['geisa-nw']!.objectives!.arrows.map(a => a.side)).toEqual(['ours', 'ours']);
+    expect(MISSIONS['geisa-nw']!.objectives!.arrows.map(a => a.side)).toEqual(['ours', 'ours', 'ours']);
   });
 
   it('refuses a name with a digit, an unknown verb, a source the front has not, a threat off the front', () => {

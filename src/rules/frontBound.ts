@@ -34,7 +34,7 @@ import { isHolding } from './frontObjective';
  * when it sets off (game time, s; with no `path`: until when it rests), whether its move is a bound of its line (not
  * its arrival), the place across the strip it shifts toward to close a gap, and, knocked out, whether its gap has
  * been seen to; `flank`: one of the enemy's that stands round our line's end on the open flank (src/rules/frontFlank.ts). */
-interface Mover { id: string; hp: number; stretch?: number; across?: number; behind?: number; depth?: number; path?: number[]; goAt?: number; isBounding?: boolean; isMoving?: boolean; shift?: number; fell?: true; heading?: number; facing?: number; flank?: true }
+interface Mover { id: string; hp: number; post?: number; stretch?: number; across?: number; behind?: number; depth?: number; path?: number[]; goAt?: number; isBounding?: boolean; isMoving?: boolean; shift?: number; fell?: true; heading?: number; facing?: number; flank?: true }
 
 /** How near its stretch's side a tank's place may be, m. */
 const SIDE_M = 6;
@@ -162,7 +162,7 @@ export function joinLine(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: F
   u.behind ??= 0;
   const line = lineOf(f, q, front, k, u, isOurs), { left, right } = lanesOf(f, k, u), ahead = aheadOf(f, q, front, on.g, u, isOurs);
   takeAll(s, f, q, front, k, isOurs, u);
-  ASK.key = key; ASK.from.x = p.x; ASK.from.y = p.y; ASK.left = left; ASK.right = right; ASK.lane = left + (right - left) * noise(key, 5, 6); ASK.bank = bankFor(f, on.g, k, line);
+  ASK.key = key; ASK.isOurs = isOurs; ASK.from.x = p.x; ASK.from.y = p.y; ASK.left = left; ASK.right = right; ASK.lane = left + (right - left) * noise(key, 5, 6); ASK.bank = bankFor(f, on.g, k, line);
   for (let row = 0; ; row++) {
     const near = line + dir * (band.fwd - row * (band.fwd + band.back)), far = near - dir * (band.fwd + band.back);
     ASK.lo = Math.min(near, far); ASK.hi = Math.max(near, far);
@@ -179,7 +179,7 @@ export function joinLine(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: F
 export function standAt(on: SpotGround, seed: number, id: string, k: number, j: number, each: number, line: number, isOurs: boolean): { depth: number; across: number } {
   const f = on.f, band = bandOf(f), key = keyOf(seed, id), share = f.width / each, mid = leftOf(f, k) + (j + 0.5) * share, lane = mid + (noise(key, 5, 6) - 0.5) * share * 0.7, reach = Math.max(share / 2, f.spots.apart / 2);
   const from = pointOf(f, line, lane);
-  ASK.key = key; ASK.from.x = from.x; ASK.from.y = from.y; ASK.lane = lane; ASK.bank = bankFor(f, on.g, k, line);
+  ASK.key = key; ASK.isOurs = isOurs; ASK.from.x = from.x; ASK.from.y = from.y; ASK.lane = lane; ASK.bank = bankFor(f, on.g, k, line);
   ASK.left = Math.max(leftOf(f, k) + SIDE_M, lane - reach); ASK.right = Math.min(leftOf(f, k) + f.width - SIDE_M, lane + reach);
   ASK.lo = line - (isOurs ? band.back : band.fwd); ASK.hi = line + (isOurs ? band.fwd : band.back);
   const n = findSpots(on, ASK);
@@ -202,7 +202,7 @@ function closeGap(s: Battle, f: FrontSpec, front: FrontState, dead: Mover, side:
   let left: Mover | null = null, right: Mover | null = null;
   const at = dead.across ?? 0;
   for (const u of side) {
-    if (u.hp <= 0 || u.stretch !== dead.stretch || u.across === undefined || (u.behind ?? 0) !== (dead.behind ?? 0)) continue;
+    if (u.hp <= 0 || u.stretch !== dead.stretch || u.across === undefined || (u.behind ?? 0) !== (dead.behind ?? 0) || u.post !== undefined || dead.post !== undefined) continue;
     if (u.across < at && (!left || u.across > left.across!)) left = u;
     if (u.across >= at && (!right || u.across < right.across!)) right = u;
   }
@@ -221,7 +221,8 @@ function closeGap(s: Battle, f: FrontSpec, front: FrontState, dead: Mover, side:
 export function boundTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontState, oursOn: readonly number[], theirsOn: readonly number[], base: number): void {
   closeGaps(s, f, front);
   for (let side = 0; side < 2; side++) for (let k = 0; k < f.stretches; k++) { N[side]![k] = 0; BOUNDING[side]![k] = 0; LAG[side]![k] = 0; DUE[side]![k] = null; DUE_AT[side]![k] = null; }
-  for (const t of front.ours) if (t.hp > 0 && t.stretch >= 0) tend(s, f, q, front, t, t, true, base);
+  // (A post's tank of the push stands on its post: src/rules/frontPush.ts.)
+  for (const t of front.ours) if (t.hp > 0 && t.stretch >= 0 && t.post === undefined) tend(s, f, q, front, t, t, true, base);
   for (const v of s.vehicles) if (v.hp > 0 && v.stretch !== undefined && v.at) tend(s, f, q, front, v, v.at, false, base);
   for (let side = 0; side < 2; side++) for (let k = 0; k < f.stretches; k++) {
     const u = DUE[side]![k], n = N[side]![k]!, isFaced = (side ? oursOn[k]! : theirsOn[k]!) > 0;
@@ -257,7 +258,7 @@ function startBound(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
   const from = isShift ? Math.max(-band.back, off - SHIFT_M.depth) : off < 0 ? band.fwd * (1 - INTO.fwd) : -band.back, to = isShift ? Math.min(band.fwd, off + SHIFT_M.depth) : off < 0 ? band.fwd : -band.back * (1 - INTO.back);
   const lanes = lanesOf(f, k, u);
   takeAll(s, f, q, front, k, isOurs, u);
-  ASK.key = key; ASK.from.x = p.x; ASK.from.y = p.y; ASK.lane = lane; ASK.bank = bankFor(f, on.g, k, line);
+  ASK.key = key; ASK.isOurs = isOurs; ASK.from.x = p.x; ASK.from.y = p.y; ASK.lane = lane; ASK.bank = bankFor(f, on.g, k, line);
   ASK.left = Math.max(lanes.left, lane - reach); ASK.right = Math.min(lanes.right, lane + reach);
   ASK.lo = line + (dir > 0 ? from : -to); ASK.hi = line + (dir > 0 ? to : -from);
   delete u.shift;

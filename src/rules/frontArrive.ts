@@ -38,6 +38,8 @@ import { keyOf, noise } from './frontGround';
 import { isBridgeAhead, isByWater, isOnBank, isRiverEdge, topOf } from './frontRiver';
 import { flankCorner, flankStretch } from './frontFlank';
 import { holdOf, isHolding, startOf } from './frontObjective';
+import { isBeyond } from './frontLimit';
+import { takePost } from './frontPush';
 
 export { theirDepth } from './frontFrame';
 
@@ -62,7 +64,7 @@ function metreOf(f: FrontSpec, front: FrontState, k: number): number {
 /** Stretch `k`'s far edge as its run reads it (runOf), m: the strip's, or the river's near bank where that is the
  * front's edge; a holding stretch's hold line (src/rules/frontObjective.ts) where that comes first. */
 function edgeOf(f: FrontSpec, front: FrontState, k: number): number {
-  return Math.min(holdOf(f, k), isRiverEdge(f, k) ? topOf(f, k, front.line) : frameOf(f).length - f.won);
+  return Math.min(holdOf(f, k), isRiverEdge(f, k) ? topOf(f, k, front.line) : Math.min(frameOf(f).length - f.won, f.limits?.[k] ?? Infinity));
 }
 
 /** The stretch an arriving group joins (G11): measured on each stretch's own run (runOf), ours the one furthest
@@ -255,6 +257,9 @@ function lineHere(f: FrontSpec, q: Frame, front: FrontState, p: XY): number {
 /** How far past a stretch's side our road still runs on it, m (lineHere). */
 const ROAD_SIDE_M = 30;
 
+/** How far ahead along its road one of our tanks looks for the limit of advance, m (it leaves its road before it). */
+const LIMIT_AHEAD_M = 20;
+
 /** How near a bridge's end a tank on its road is when it must leave the road rather than cross (src/rules/frontRiver.ts
  * isBridgeAhead), m. */
 const BRIDGE_M = 12;
@@ -320,15 +325,20 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     if (t.along === undefined || t.hp <= 0) continue;
     t.along += b.column.speed * STEP;
     if (t.along < 0) continue;
-    const p = onOurRoad(f, road, t.along), depth = depthOf(f, q, p.x, p.y), key = `p${t.id.slice(1, t.id.indexOf('-'))}`;
+    const p = onOurRoad(f, road, t.along), depth = depthOf(f, q, p.x, p.y), key = `${t.id[0]}${t.id.slice(1, t.id.indexOf('-'))}`;
     t.x = p.x;
     t.y = p.y;
     t.heading = p.heading;
+    // (The push's tank keeps to the road to the first free post on its way: src/rules/frontPush.ts.)
+    if (takePost(s, f, front, t, oursOn)) continue;
     const skip = t.move === undefined ? 0 : takenByOurs(front, t.move, key), k = front.joins[key] ?? (a?.to === 'thinnest' ? thinnest(f, front, oursOn, theirsOn, skip) : weakest(f, q, front, 1, oursOn, undefined, skip));
     // (Kept to its road past a house no further than its stretch's hold line: src/rules/frontObjective.ts.)
     const line = front.line[k]!, leave = leaveOf(f, front, t.id), isShort = depth < line - leave || (depth < Math.min(line + leave, holdOf(f, k)) && isHouseBetween(b, f, q, p.x, p.y, line, k));
-    if (isShort && t.along < (f.road ?? road).length && depth < lineHere(f, q, front, p) && !isBridgeAhead(f, f.ground?.bridges, p, line, BRIDGE_M)) continue;
-    if (t.along < (f.road ?? road).length && isByWater(f.ground?.rivers, p.x, p.y, BRIDGE_M)) continue;
+    // (Never on along its road into the ground beyond the limit of advance: src/rules/frontLimit.ts.)
+    // (onOurRoad's answer is one object: the tank's own place read back from it first.)
+    const at = { x: t.x, y: t.y }, isLimitAhead = !!f.limit && isBeyond(f.limit, onOurRoad(f, road, t.along + LIMIT_AHEAD_M).x, ON_ROAD.y);
+    if (isShort && !isLimitAhead && t.along < (f.road ?? road).length && depth < lineHere(f, q, front, at) && !isBridgeAhead(f, f.ground?.bridges, at, line, BRIDGE_M)) continue;
+    if (!isLimitAhead && t.along < (f.road ?? road).length && isByWater(f.ground?.rivers, at.x, at.y, BRIDGE_M)) continue;
     front.joins[key] = k;
     Object.assign(t, { along: undefined, reloadAt: s.time });
     joinLine(s, b, f, q, front, t, t, k, true);

@@ -21,8 +21,9 @@ import { bankOf } from './frontRiver';
 /** What a crew asks for: its tank's key (src/rules/frontGround.ts keyOf) and where it is now (m, the area's frame);
  * the window it looks in, m along the strip (`lo` to `hi`) and across it (`left` to `right`); and the lane it would
  * keep, m across the strip; and the bank of the area's river its place must be on (src/rules/frontRiver.ts bankOf;
- * 0 or absent: either). */
-export interface Ask { key: number; from: XY; lo: number; hi: number; left: number; right: number; lane: number; bank?: 1 | 0 | -1 }
+ * 0 or absent: either); and whether it is one of ours (`isOurs`: never a place beyond the limit of advance,
+ * src/rules/frontLimit.ts). */
+export interface Ask { isOurs?: boolean; key: number; from: XY; lo: number; hi: number; left: number; right: number; lane: number; bank?: 1 | 0 | -1 }
 
 /** What the places are chosen on: the front, its ground, the battle's roads, and the room a tank keeps from a road's
  * middle, m. */
@@ -130,7 +131,7 @@ function weighSpots(on: SpotGround, ask: Ask, apart: number): void {
   FOUND.n = 0;
   // (Each tank's lattice is shifted by its own part of a step.)
   for (let d = ask.lo + noise(ask.key, 1, 2) * step; d <= ask.hi; d += step) for (let a = ask.left + noise(ask.key, 3, 4) * step; a <= ask.right; a += step) {
-    if (!canStand(g, d, a)) continue;
+    if (!canStand(g, d, a) || (ask.isOurs && g.limit?.[cellAt(g, d, a)])) continue;
     // (In a street between houses the place is the street's own cell's middle, clear of the walls on either side.)
     const cell = cellAt(g, d, a), isStreet = !!g.streets?.[cell], depth = isStreet ? g.d0 + (Math.floor(cell / g.na) + 0.5) * g.cell : d, across = isStreet ? g.a0 + ((cell % g.na) + 0.5) * g.cell : a;
     const room = roomAt(depth, across);

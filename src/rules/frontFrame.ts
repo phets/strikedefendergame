@@ -17,6 +17,7 @@ import type { FlankPlan } from './frontFlank';
 import type { ObjectivePlan } from './frontObjective';
 import type { SourcePlan } from './frontSources';
 import type { RefillPlan } from './frontRefill';
+import type { Post, PushPlan } from './frontPush';
 
 /** The front's rules' numbers (src/balance.json `frontRules`; a mission's `front` may set its own): how far a
  * standing tank keeps from a road's middle and a house's wall at the start, m; a tank's fire at the line (its reach,
@@ -119,6 +120,11 @@ export interface FrontPlan {
   /** `border`: the mission is lost once the enemy's line stands across the area's border on a stretch that holds it
    * (src/rules/frontObjective.ts isBorderCrossed), as well as when the hold runs out. */
   lose?: 'border';
+  /** The limit of advance (src/rules/frontLimit.ts): the outline of the ground our side never enters, m. A rule
+   * only, never drawn. Absent: no limit. */
+  limit?: [number, number][];
+  /** A push along our road (src/rules/frontPush.ts): its start and end on the road, and its own platoons. */
+  push?: PushPlan;
 }
 
 /** Our platoons' schedule: the first at `first` s (in an act after the first: so long after the act begins), then
@@ -172,6 +178,13 @@ export interface FrontSpec extends FrontPlan, FrontRules {
   /** The area's border's lines, the line its fence follows (border.json; src/rules/fence.ts): read once at the
    * battle's start, never from the file. Absent on a ground without a border. */
   fence?: readonly (readonly (readonly [number, number])[])[];
+  /** How far along the strip each stretch's line may go before the limit of advance, m (Infinity: the limit never
+   * crosses it; src/rules/frontLimit.ts limitsOf): read once at the battle's start, never from the file. Absent on a
+   * front without a limit. */
+  limits?: number[];
+  /** The push's posts on our road (src/rules/frontPush.ts postsOf): made once at the battle's start from the road and
+   * the tanks' reach, never from the file. Absent on a front without a push. */
+  posts?: Post[];
   /** A mission in acts: its acts in order (src/rules/front.ts changeAct). Never in an act's own `spec`. */
   acts?: FrontAct[];
 }
