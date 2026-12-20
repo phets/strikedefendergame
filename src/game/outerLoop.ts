@@ -35,6 +35,7 @@ import { missionTable } from './missionTable';
 import { chapterOf, isTrial, placeOf } from './places';
 import { createTableControls } from './tableControls';
 import { showResultBoard } from '../ui/board/boardPanels';
+import { dropIntro } from '../ui/intro/introScreen';
 
 /** The page's play: its seed, for a mission what watches its end, and its opening camera when it sets one. */
 export interface Play {
@@ -94,7 +95,7 @@ const host = () => document.body.appendChild(document.createElement('div'));
  * purchases saved as they are made; the plain screen (src/ui/outer/outerScreens.ts) if the table cannot be drawn. */
 function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): void {
   const at = host();
-  // The olive screen (src/ui/oliveScreen.ts) is faded by the table once it has drawn its own first frame.
+  // The intro's held title (src/ui/intro/introScreen.ts) is faded by the table once the game is ready.
   // (The case chooser holds Point Alpha's chapter, the first: the other chapters are not reachable in this build, the
   // owner's order of 2026-12-11. Its purchases and results are the first chapter's.)
   const c = CHAPTERS[0]!;
@@ -107,8 +108,8 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     t.state.screen = screen;
   }).catch(e => {
     console.error(e);
-    // (The olive screen taken away: no table to hand it on to, src/ui/oliveScreen.ts.)
-    document.getElementById('splash')?.remove();
+    // (The intro taken away: no table to hand it on to, src/ui/intro/introScreen.ts.)
+    dropIntro();
     at.replaceChildren();
     const draw = (m: ChapterModel) => chapterScreen(at, m, go, id => { const m2 = t.buy(id); if (m2) draw(m2); });
     draw(t.model());
