@@ -20,7 +20,7 @@ import { zoneOf } from '../src/rules/frontSources';
 import { takeOf } from '../src/rules/frontTake';
 import { loadMission } from '../src/rules/dataFiles';
 import { VERB_TEXT, isObjectiveDone, isStretchThreatened, threatenedOf, type ObjectiveMark } from '../src/rules/objectives';
-import { CHEVRON, CHEVRON_CORNERS, arrowOutline, chevronAt, roundedLine, zigzagOf } from '../src/ui/objectiveInk';
+import { CHEVRON, CHEVRON_CORNERS, arrowOutline, chevronAt, clearShare, roundedLine, wayClearance, zigzagOf } from '../src/ui/objectiveInk';
 import { makeArea, type AreaFile, type River, type Road } from '../src/area/area';
 import { type StructureRow } from '../src/rules/buildings';
 import { MISSIONS } from '../src/missions';
@@ -146,5 +146,18 @@ describe('the objectives on the map', () => {
     for (const [k, j] of [[0, 2], [5, 3]] as const) { expect(c[k]![0]).toBeCloseTo(c[j]![0]); expect(c[k]![1]).toBeCloseTo(-c[j]![1]); }
     expect(c[1]![1]).toBe(0);
     expect(c[4]![1]).toBe(0);
+  });
+
+  it('fades a chevron out over a building and back in past it, never laid on a roof', () => {
+    const path: [number, number][] = [[0, 0], [500, 0], [1000, 0]], clear = wayClearance(path, [{ x: 500, y: 10, reach: 12 }]);
+    expect(clearShare(clear, 500)).toBe(0);
+    expect(clearShare(clear, 470)).toBe(0);
+    expect(clearShare(clear, 100)).toBe(1);
+    expect(clearShare(clear, 900)).toBe(1);
+    // (Smoothly between: some share between the building's edge and the open field.)
+    const between = [400, 410, 420, 430, 440].map(d => clearShare(clear, d));
+    expect(between.some(v => v > 0 && v < 1)).toBe(true);
+    // (With no buildings, whole everywhere.)
+    expect(clearShare(wayClearance(path, []), 500)).toBe(1);
   });
 });
