@@ -21,6 +21,7 @@ import balance from '../../balance.json';
 import type { AssetSpec } from '../../rules/spec';
 import { createLookView } from './lookView';
 import { paintSheet } from '../marks/projector';
+import { startWoodsAhead } from './world/woodsAhead';
 
 /** A world with its view: the view taken by the battle drawn on it (src/game/app.ts runBattle). */
 export interface LookWorld extends World {
@@ -34,6 +35,9 @@ export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, po
   let built: Awaited<ReturnType<typeof createLookView>> | null = null, isDone = false, isFreed = false, share = 0;
   const stop = new AbortController();
   const both = AbortSignal.any([signal, stop.signal]);
+  // (The woods' trees sent to a load worker now, from the place's files, so they are made beside the ground's build:
+  // world/woodsAhead.ts; the woods' part takes them.)
+  startWoodsAhead(place);
   const view = (async () => {
     // The unit shelf (src/ui/shelf/shelf.ts, once per page, every kind of the roster made ready in it): loaded and drawn
     // for the dive, its card through the warm-up, so the dive builds none of it. Started first and waited for only

@@ -81,7 +81,7 @@ try {
   const page_ = await page.evaluate(() => ({
     readyAtMs: Math.round(performance.now()),
     gaps: window.__gaps, longTasks: window.__longTasks,
-    stages: window.__look?.stages ?? null, seenAt: window.__seenAt,
+    stages: window.__look?.stages ?? null, seenAt: window.__seenAt, treesAhead: window.__look?.treesAhead ?? null,
     resources: performance.getEntriesByType('resource').map(r => ({ name: r.name.replace(/^.*\/(packed|areas|assets|src|node_modules)\//, '$1/').slice(0, 120), start: Math.round(r.startTime), ms: Math.round(r.duration), bytes: r.encodedBodySize || r.transferSize || 0 })),
     timeOrigin: performance.timeOrigin,
   }));
