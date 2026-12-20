@@ -33,6 +33,7 @@ import { banksOf } from './frontRiver';
 import { heldCells, holdsOf, type ObjectivePlan } from './frontObjective';
 import { landOf, type ActGround, type FrontAct, type FrontPlan, type FrontRules, type PlatoonPlan } from './frontFrame';
 import { ourRoadOf } from './frontArrive';
+import type { ObjectivesPlan } from './objectives';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the
@@ -158,6 +159,8 @@ export interface Mission {
   acts?: Act[];
   /** A profiling scene's timetable and camera path (ProfilePlan): only `profile-1`. */
   profiling?: ProfilePlan;
+  /** Its objectives as the battle map marks them (src/rules/objectives.ts): the picture's only, no rule reads them. */
+  objectives?: ObjectivesPlan;
 }
 
 /** The waves as the battle reads them: the mission's mixes, and none past its last (a slow player is not fed an

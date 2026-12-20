@@ -37,6 +37,74 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-20): the mission objectives on the battle map (round 2, regular line)
+
+The owner's pick (2026-12-20) of the objective mock-ups: B's red and blue arrows without the hatched ground, the words
+HOLD / DESTROY (not "flatten") / REACH / TAKE, B's and C's custom shapes on the ground; round 2 at the regular line.
+
+- **Data:** each mission's `objectives` (src/rules/mission.ts, checked by src/rules/dataFiles.ts `checkObjectives`):
+  `marks` (name in stencil words, verb, how it is done, outline points, tag and tick points, size, ink, the stretches
+  watched for a threat) and `arrows` (side, path, half width, head, the mark whose being done takes it away). All four
+  Geisa missions have them; M1's and M2's are the mock painter's own (round2.py), M3's and M4's inferred from their
+  briefings (M3: OBJ ULSTER / REACH along the south bank, OBJ BORDER / HOLD on the held west stretches, the enemy's push
+  over the south bridge in red, our attack in blue; M4: EAST QUARTER / TAKE along the far edge, the counter-attack in
+  red, two blue arrows).
+- **States from the rules** (src/rules/objectives.ts): done by `won` (isFrontWon), `reached` (isAdvanceReached, now
+  exported from front.ts), `taken` (isTaken), `flattened` (the source's isFlattened); threatened, a holding stretch in
+  the watch whose line stands more than `hold.slack` back of its hold line (the hold win's own test). Done: the verb's
+  past, a tick, the tied red arrow and the over-scoring gone.
+- **The picture** (src/ui/objectiveInk.ts, drawn in battleMarks.ts after the rear edge and the sources): outlines are
+  centripetal Catmull-Rom through the points, filled by earcut (src/render/houses/footprintGeometry.ts) with a 0.13
+  tint (the fill's felt is heavier at its rim: the uneven felt tip); strokes are thrown ink held in metres (`PEN`:
+  18 m outlines, 15/13 m arrows, 14 m zigzag, 30 m tick: the mock's regular weights), not the one pen; tags are
+  stencil glyphs on the ground, upright to the opening camera. All shapes are made once a battle.
+- **Replaced:** the dashed blue ring round M2's bridge (src/ui/bridgeInk.ts, deleted) and, for a source an objective
+  marks (`done: flattened`), the source's thin hull and letter (sourceInk.ts `marked`): depot A. Depot B keeps its
+  letter (not an objective).
+- **Hook and shots:** `__strike.objectives()`, `stageObjectives(done[] | null | false)` (false: none drawn, for the
+  frame measure), `pushLineBack(stretches, m)`; `node tools/objectiveShots.mjs <out> <mission>` (live, threat, done,
+  close-k; the pace with and without in its report).
+- **Round 3, the light look (the default; the owner, 2026-12-20, of round 2: "absolutely tooooooo heavy ... start with
+  a stroke width 2x that of the tanks' lines ... a series of cutout arrows that slide across the battlefield"):** every
+  stroke 2 x PEN_M held to the map (the tanks' zone outlines and cues are the one pen), the tint 0.06, tags a quarter
+  of the mission's size in the outline's middle (tick beside them), a thin zigzag; the arrows are trains of filled
+  chevrons sliding along the arrow's rounded path at 24 m/s by the page's clock (they slide on while paused), faded
+  over 180 m at each end (`CHEVRON`, `chevronAt`). No new pass: each chevron is four ground triangles a frame, its
+  corners written in place. `?objInk=heavy` brings round 2 back to compare (`HEAVY` look).
+- **Round 3b, acetate cutouts (the owner, 2026-12-20: "they should be acetate cutouts like the aiming aids. I can also
+  see thin polygon edge lines inside the arrow"):** the chevrons, the shapes' tint and the tags are on film as the
+  black aim is, in their own colours: a new Ink flag `film` (markTypes.ts; markUpload.ts and markBinning.ts read it as
+  they read FILM_INKS). A fill on film is flat, so the felt's heavier rim round each of a chevron's four triangles (the
+  seams he saw in the blue V) is gone. Each chevron is its centre line offset square to either side (CHEVRON_CORNERS:
+  even arms, a mitred tip; the first cut tapered, its inner edges not parallel to its outer ones). Over houses a cutout
+  follows the roofs and walls and breaks up (as the aim's does). Strokes stay thrown ink at 2 x PEN_M (a stroke on film is forced to the one
+  pen). The letters on film at 0.55 (`FILM_LETTERS`: a fill on film keeps its own alpha and read heavy at 1).
+- **Roofs (the owner, 2026-12-20: "all symbology on the map is projected via the overhead projector, so it must follow
+  roofs and forest canopy"; a fade near buildings was tried and taken back):** the break-up over houses was the marks'
+  projection (src/render/marks/markNode.ts, Rendering's file, changed here): a roof's plane height was voted over the
+  pixel and four round it (the highest, eased in), so a sloped roof's ink was read at its ridge's height, metres
+  toward the camera along the ray, and a ground pixel beside a roof at the roof's height. Now a pixel on a roof or deck
+  takes its own point (`seen`) straight down; off one, the land (`onBare`); the canopy unchanged. One `settle` fewer a
+  pixel. Every ground mark gets it (the aim, the zones), not the objectives only.
+- **Hand-drawn on film (the owner, 2026-12-20: "give the chevrons the hand drawn stroke like the rest of the
+  symbology. All symbology must have the hand drawn effect like the tanks"):** a film fill is flat (machine-perfect),
+  so each cutout is an inkless carrier on film (alpha 0, `film`, as the aim's lanes) with felt-tip strokes on it: a
+  chevron outlined round its cut in the objectives' pen (thrown, 2 x PEN_M), as the aim's chevrons are; a shape its
+  outline only (the film's shade is its tint); the tags thrown glyphs over glyph carriers. Tried and dropped: one broad
+  9 m felt stroke along a chevron's centre line, and a 14 m felt rim inside a shape (both pooled into tubes and beads:
+  a thrown stroke is a pen's, not a brush's).
+- **`steady` strokes (the coordinator's look at the close-up, 2026-12-20: an S-wave on an edge, round blobs at the
+  corners, a glossy tube with pink and cyan fringes):** a new Ink flag (markTypes.ts, bit 4096 in markUpload.ts, read in
+  markNode.ts): measured with the sheet's fine bend taken back as a film mark is (no wave), its felt solid (SOLID_FELT:
+  no light core), no pool at its polyline's ends (the closed trace had a blob where it started and ended), its colours
+  parted at most STEADY_PARTING (0.12) of its half width. Every stroke of the light look is steady.
+- **The felt's irregularities back (the owner, 2026-12-20: "They all need the hand-drawn irregularities like the tanks'
+  stroke"):** a steady stroke's felt is no longer held solid; only its rims are not heavier than its middle (feltOf's
+  `edge` 1), so its streaks, breaks and swells run along it as the tanks' line's. A stroke on film (the aim's starburst,
+  lanes, chevrons) takes the felt's whole grain now, not a quarter of it (`FILM.grain` gone).
+- **Not done:** M2's held south stretch has no HOLD mark (the mock had none); a tag is written once upright to the
+  opening view, so a turned camera reads it turned.
+
 ## Current state (2026-12-18): the ops room's map table turned a quarter clockwise
 
 The owner (2026-12-18): in the ops room (the main screen since 2026-12-20; then `?room=ops` only) the map table turns 90° clockwise seen from above, and its map

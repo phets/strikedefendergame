@@ -17,8 +17,9 @@ import type { StarView } from './hudCues';
 
 /** The page values the battle's parts change: the asset picked (its card glows; the cursor ring is its), a loss shown
  * on it as if a pass were being drawn, and stars shown on the shelf's pennants in the model's place (the HUD's
- * pictures, window.__strike.stageForecast and stageStars), and the frames drawn so far (the frame loop counts them). */
-export interface BattleUi { picked: number; stagedLoss: number | null; stagedStars: StarView[] | null; frames: number }
+ * pictures, window.__strike.stageForecast and stageStars), the mission's objectives shown done or not over the rules'
+ * state or none drawn (stageObjectives), and the frames drawn so far (the frame loop counts them). */
+export interface BattleUi { picked: number; stagedLoss: number | null; stagedStars: StarView[] | null; stagedObjectives?: boolean[] | null | false; frames: number }
 
 /** One battle as its parts see it (all but `ui` fixed for the battle; the camera is moved in place). */
 export interface BattleCtx {

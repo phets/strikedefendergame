@@ -22,12 +22,17 @@ import type * as THREE from 'three/webgpu';
  * colours parted toward the frame's corners, soft and fainter where the ground slopes; it takes no casing and no glow of
  * the style's, and under a tree or a roof it is fainter but whole, never dashed. A shape in a film ink (projector.ts
  * FILM_INKS) drawn `filmUncut` cuts no film of its own: it lies on the film another shape of its mark cuts (its carrier,
- * drawn with no ink: a gun's burst on its disc). A stroke drawn `pen` (and every stroke on film) is the one pen, its
+ * drawn with no ink: a gun's burst on its disc). A shape drawn `film` is on film whatever its ink's colour (the
+ * mission objectives' cutouts in our blue and their red, src/ui/objectiveInk.ts: the owner, 2026-12-20, "acetate
+ * cutouts like the aiming aids"). A stroke drawn `pen` (and every stroke on film) is the one pen, its
  * width projector.ts PEN_M on the table whatever `width` says (the border, the rear edge: the owner, 2026-12-12, "All
  * strokes on the map have the same width"). A stroke inked `bright` is a highlighter's: its ink may let through up to
  * feltGrain.ts INK_BRIGHT of the light, not INK_MOST (the air defence's yellow reach line). A stroke inked `solid` keeps its felt dense (its streaks and
- * breaks no lighter than markNode.ts SOLID_FELT: the air defence's rings, which read as beads otherwise). */
-export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; thrown?: boolean; filmUncut?: boolean; pen?: boolean; bright?: boolean; solid?: boolean; id?: string }
+ * breaks no lighter than markNode.ts SOLID_FELT: the air defence's rings, which read as beads otherwise). A stroke
+ * inked `steady` is a hand tracing a cutout's edge (the mission objectives', src/ui/objectiveInk.ts): measured where the
+ * sheet's fine bend is taken back, as a mark on film is (no wave bulging its edge), its felt no heavier at its rims
+ * than down its middle (no glossy tube; its streaks along it as the tanks' line's), no pool where its polyline starts or ends, its colours parted at most STEADY_PARTING of its half width (no tube, no fringes). */
+export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; thrown?: boolean; filmUncut?: boolean; film?: boolean; pen?: boolean; bright?: boolean; solid?: boolean; steady?: boolean; id?: string }
 
 /** A fill's hatch: its lines' spacing and width, px, and their slant, degrees (Ink.hatch). */
 interface Hatch { spacing: number; width: number; slant: number }

@@ -60,6 +60,8 @@ const GROUND_STEPS = 3;
 const SOLID_FELT = 0.78;
 /** The most a pen stroke's (projector.ts PEN_M) colours are parted by the lens, of its half width. */
 const PEN_PARTING = 0.5;
+/** The most a `steady` stroke's colours are parted, of its half width (Ink.steady: no fringe down its sides). */
+const STEADY_PARTING = 0.12;
 /** How much of the projector sheet's shadows falls outside the marks' light: the lamp's faint white light on the whole
  * table (projector.ts). */
 const SHEET_AMBIENT = 0.12;
@@ -128,12 +130,12 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       // - else what the pixel and four round it (a texel of a depth drawn below the canvas's size, and VOTE_PX more)
       //   see: more than GROUND_OVER m (and two texels of the depth's error) over the land, on a building (woodsCover.ts
       //   roofsCover: a roof of any height, the owner's "treetops and roofs") or flat and under DECK_M (a deck, a
-      //   vehicle's top), its own plane (the highest of them, eased in by how many), the ink as strong as the light
+      //   vehicle's top), its own plane (the pixel's own point there), the ink as strong as the light
       //   falling there (none on a wall); a leaf (over the land under a drawn crown, woodsCover.ts crownsCover) is no
       //   plane: through a lone crown or a hedgerow the land's ink is drawn, faint as before (`fade`).
       const w0 = u.inverse.mul(vec4(ndc, seenDepth, 1)), seen = w0.xyz.div(w0.w).toVar();
       const reach = vec2(0.5, 0.5).div(u.view.mul(depthScale)).div(u.cssToBuffer).add(vec2(VOTE_PX, VOTE_PX).div(u.view));
-      const lowShare = float(0).toVar(), tallShare = float(0).toVar(), lid = float(0).toVar();
+      const lowShare = float(0).toVar(), tallShare = float(0).toVar(), isOwnPlane = float(0).toVar();
       // (The surface's facing from the four corner samples: a roof's slope or a deck faces up; a wall, a leaf card or a
       // crown's side does not. The light falls straight down: a wall takes none of the ink, a leaf card is no plane.)
       const pointAt = (sx: number, sy: number) => {
@@ -144,7 +146,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const samples = ([[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([sx, sy]) => pointAt(sx, sy));
       const facing = abs(normalize(cross(samples[4]!.pi.sub(samples[1]!.pi), samples[2]!.pi.sub(samples[3]!.pi))).y).toVar();
       const isFlat = facing.greaterThan(FLAT_FACING);
-      for (const { di, pi } of samples) {
+      samples.forEach(({ di, pi }, k) => {
         const overI = pi.y.sub(heightAt(pi.x, pi.z.negate())), texelI = length(pi.sub(u.eye)).mul(u.perPx).div(depthScale);
         const isTopI = di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER)));
         // (A leaf: a point over the land under a drawn crown and off any building, at any height, a low one too: never a
@@ -153,10 +155,11 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
         const isLeafI = di.lessThan(0.999999).and(isRoofI.not()).and(crownAt(pi.x, pi.z.negate()).greaterThan(0.5)).and(overI.greaterThan(texelI.mul(2).add(LEAF_OVER)));
         const isPlaneI = isTopI.and(isLeafI.not()).and(isRoofI.or(overI.lessThanEqual(DECK_M).and(isFlat))), isTallI = isTopI.and(isPlaneI.not());
         tallShare.addAssign(select(isTallI, float(0.2), float(0)));
-        lowShare.addAssign(select(isPlaneI, float(0.2), float(0))); lid.assign(select(isPlaneI, max(lid, overI), lid));
-      }
+        lowShare.addAssign(select(isPlaneI, float(0.2), float(0)));
+        // (The pixel's own point: whether it is itself on a roof's or a deck's plane.)
+        if (k === 0) isOwnPlane.assign(select(isPlaneI, float(1), float(0)));
+      });
       const onPlaneShare = smoothstep(0.1, 0.7, lowShare).toVar();
-      lid.mulAssign(onPlaneShare);
       // (On a building's or a deck's own plane the ink as strong as the light falling on it: none on a wall.)
       const lit = mix(float(1), smoothstep(0.25, 0.55, facing), onPlaneShare).toVar();
       // Where the pixel's ray meets a lid `high` over the land: a step down the ray to it, then secant steps (each from
@@ -177,11 +180,16 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       // place for a leaf and for the ground in the gap beside it. From each one's own point (or the land under it),
       // the steps left them metres apart, and a crown at the woods' edge was mottled in and out of the canopy,
       // 2026-12-14.)
-      const onLand = settle(lid, from).toVar(), onBare = settle(float(0), from).toVar();
+      const onBare = settle(float(0), from).toVar();
       const lidStart = u.eye.y.sub(heightAt(onBare.x, onBare.z.negate()).add(CROWN_M)).div(down).max(1);
       const onLid = settle(float(CROWN_M), lidStart).toVar();
       const isWood = woodsAt(onLid.x, onLid.z.negate()).greaterThan(0.5);
-      const p = select(isWood, onLid, onLand).toVar();
+      // (On a roof's or a deck's plane the light lands on the pixel's own point, `seen`, straight over its place on the
+      // map; off one, on the land. The plane's height once voted over the pixel and its neighbours (the highest of
+      // them, eased in by how many) laid a mark on a sloped roof at its ridge's height, so along the ray it read the map
+      // metres toward the camera, and a ground pixel beside a roof at the roof's height: a cutout broken into chunks
+      // shifted off each other over the model houses, 2026-12-20. The vote still says how much light a wall takes.)
+      const p = select(isWood, onLid, select(isOwnPlane.greaterThan(0.5), seen, onBare)).toVar();
       const fade = select(isWood, float(1), float(1).sub(smoothstep(0.3, 0.7, tallShare)));
       const light = select(isWood, float(1), lit);
       const unmarked = vec3(colour).toVar();
@@ -307,7 +315,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const t0 = at(0).toVar(), t1 = at(1).toVar(), t2 = at(2).toVar(), t3 = at(3).toVar(), t4 = at(4).toVar();
   // (A mark on film measured where the sheet's fine bend is taken back (`lamp.bend`), its ink and its cut alike: held
   // to the map, its pen line bent by a strong flaw looped round a crown, 2026-12-12; it moves with the broad bend still.)
-  const isOnFilm = t0.y.mod(256).greaterThan(127.5), seenAt = s.lamp ? select(isOnFilm, q.sub(s.lamp.bend), q) : q;
+  const isOnFilm = t0.y.mod(256).greaterThan(127.5), isSteady = t0.y.mod(8192).greaterThan(4095.5), seenAt = s.lamp ? select(isOnFilm.or(isSteady), q.sub(s.lamp.bend), q) : q;
   const [dist, along, normal, cutNormal] = shapeDistance(t0, t1, t2, seenAt, s.atlas);
   // (A px across the shape's line, and along it, in the shape's units.)
   // (Each measure several branches read made a variable here, before any branch: a node first built inside a branch is
@@ -373,6 +381,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
     // hatch at a low angle.)
     const parting = select(hasWay, dot(normal, lamp.shift).div(across), float(0)).toVar();
     If(isPen.or(isThrown.and(t2.y.greaterThan(0))), () => { parting.assign(clamp(parting, half.mul(-PEN_PARTING), half.mul(PEN_PARTING))); });
+    If(isSteady, () => { parting.assign(clamp(parting, half.mul(-STEADY_PARTING), half.mul(STEADY_PARTING))); });
     const isPlain = isHollow.or(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0))).or(kind.greaterThan(KIND.roof - 0.5)).not();
     // (A fill on film (a gun's burst filled) whole to its edges, its soft edge laid outside them: the fan's triangles
     // meet at half cover each on their shared edges otherwise, a seam on every ray and a speckle where they meet.)
@@ -417,8 +426,10 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   // strength up, the haze not thinning them (a preview's lighter hand greyer; a fill keeps its own alpha), the pen's
   // share of a px where it is thinner than one, the felt tip's grain a light texture in it.)
   const strength = select(isFilm, seen.mul(select(isFill, t3.w, clamp(t3.w.div(FILM.fullAt), 0, 1).mul(pen))), t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1))).mul(pen));
-  // (A fill on film none at all: one flat, even grey; a fan's triangles each heavier at their own rims streaked it.)
-  felt.assign(select(isFilm, select(isFill, float(1), mix(float(1), felt, FILM.grain)), felt));
+  // (A fill on film none at all: one flat, even grey; a fan's triangles each heavier at their own rims streaked it. A
+  // stroke on film the felt tip's whole grain, as the tanks' lines (the owner, 2026-12-20: "They all need the
+  // hand-drawn irregularities like the tanks' stroke"; it was a quarter of it, and read flat).)
+  felt.assign(select(isFilm.and(isFill), float(1), felt));
   // Into the run; laid on at its last shape (a lone shape is a run of one).
   const g = glow.mul(strength), c = casing.mul(seen), v = cover.mul(strength).mul(felt);
   run.glowRgb.assign(select(g.greaterThanEqual(run.glow), rgb, run.glowRgb)); run.glow.assign(max(run.glow, g));
@@ -444,10 +455,13 @@ function feltOf(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, q: V2, m: Measur
   If(covered.greaterThan(0.002), () => {
     const slant = vec2(q.x.mul(0.8).add(q.y.mul(0.6)), q.y.mul(0.8).sub(q.x.mul(0.6)));
     const g = feltAt(select(m.isFill, slant.x, m.along), select(m.isFill, slant.y, m.dist), mpp);
-    const edge = select(m.isFill, clamp(m.dpx.add(FILL_RIM_PX).div(FILL_RIM_PX), 0, 1), m.reach.div(m.half.max(0.5)));
+    // (A `steady` stroke's ink no heavier at its rims than down its middle: wide, the rims read as a glossy tube; its
+    // streaks, breaks and swells along it are the tanks' line's.)
+    const edge = select(m.isFill, clamp(m.dpx.add(FILL_RIM_PX).div(FILL_RIM_PX), 0, 1), select(t0.y.mod(8192).greaterThan(4095.5), float(1), m.reach.div(m.half.max(0.5))));
     felt.assign(strokeDensity(g, edge));
     // (A segment's ends: its start where it starts its polyline (nothing along before it), its end where nothing goes on.)
-    If(t0.x.lessThan(0.5).and(m.isFill.not()), () => {
+    // (A `steady` stroke's polyline never pooled: a hand tracing a cutout's edge round without lifting the pen.)
+    If(t0.x.lessThan(0.5).and(m.isFill.not()).and(t0.y.mod(8192).lessThan(4095.5)), () => {
       const near = (at: V2) => float(1).sub(smoothstep(m.half.mul(0.5), m.half.mul(1.6), length(q.sub(at)).div(m.across)));
       const pool = max(near(t0.zw).mul(select(t1.z.lessThan(1e-3), float(1), float(0))), near(t1.xy).mul(select(m.goesOn, float(0), float(1))));
       felt.assign(max(felt, pool.mul(FELT.pool)));

@@ -76,11 +76,11 @@ export const FILM_INKS: ReadonlySet<string> = new Set(AIM_BLACK ? [AIM_BLACK_INK
  * same at every zoom", so held to the ground, not the screen: about 9 px at play distance), and how far apart two
  * shapes' cutouts are still joined smoothly, px; the light it lets through (0.88: the owner, 2026-12-12, "subtler" than
  * 0.68), one flat tint with no line at its cut (the owner: no thin dark line, no shading), only its red a little out and
- * its blue a little in, px (the intro's slides' fringes); how much of the felt's grain shows in its ink, and the
+ * its blue a little in, px (the intro's slides' fringes); the
  * strength from which a stroke on it is full black (a call ordered, 0.85; a preview's lighter hand is greyer); how far
  * past its cut a pixel still reads the film, px; how much coarser the sheet's broad bend is read than the ground's px
  * (its cut takes back the rest of the bend: markNode.ts). */
-export const FILM = { marginM: 5, joinPx: 16, pass: 0.88, fringePx: 0.7, grain: 0.25, fullAt: 0.85, reachPx: 14, bendBlur: 32 } as const;
+export const FILM = { marginM: 5, joinPx: 16, pass: 0.88, fringePx: 0.7, fullAt: 0.85, reachPx: 14, bendBlur: 32 } as const;
 /** The one pen every stroke on film is drawn with, m wide on the table (the owner, 2026-12-12: "All strokes on the map
  * have the same width (the stabilo felt tip pens)"): held to the ground as a real line on the acetate is, so it is
  * thinner from far and broader close up, the marks' proportions kept at every zoom (about 3 px at play distance, 650 m).

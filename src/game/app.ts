@@ -168,11 +168,11 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   // since, and its cameras' aspects stale: the world stretched and the watch's card off its hit areas.)
   view.resize(innerWidth, innerHeight);
   /** This frame's marks (src/game/battleMarks.ts). */
-  const drawMarks = marksDrawer(ctx, { ground, overlay, orders, columns, sign, watch, memos, frames: () => ui.frames, viewDrawsAir, positionInWorld });
+  const drawMarks = marksDrawer(ctx, { ground, overlay, orders, columns, sign, watch, memos, frames: () => ui.frames, viewDrawsAir, positionInWorld, ...(play.mission?.objectives ? { objectives: play.mission.objectives } : {}), stagedObjectives: () => ui.stagedObjectives ?? null });
   /** This frame's snapshot for the picture and the audio (src/game/battleSnapshot.ts). */
   const snapshotOf = snapshotMaker(ctx, memos);
   // The test hook (window.__strike, src/game/strikeHook.ts): the checks' and the shot tools' reads and stagings.
-  const hook = createStrikeHook(ctx, { memos, motions, watch, lastOrder, frames: () => ui.frames });
+  const hook = createStrikeHook(ctx, { memos, motions, watch, lastOrder, frames: () => ui.frames, objectives: play.mission?.objectives });
   window.__strike = hook;
   // The frame loop (src/game/battleLoop.ts): the rules stepped, the picture drawn and heard, the marks and the HUD; and
   // the battle's end, which leaves the page as it found it but for the world.

@@ -12,7 +12,7 @@
  * - `geisa-hold`: the south bridge's deck (src/render/bridges) under the front's ink from 700, 250 and 90 m, from
  *   tools/riverShots.mjs's heading (`south-bridge-<cam>`), and the HOG's strafe across it from 160 m
  *   (`south-bridge-hog`);
- * - `geisa-nw`: the bridge to take ringed (ULSTER's north bridge over the Ulster, src/ui/bridgeInk.ts) from 700 and
+ * - `geisa-nw`: the bridge to take (ULSTER's north bridge over the Ulster, now its objective's outline, src/ui/objectiveInk.ts) from 700 and
  *   350 m and low from 420 m (`bridge-<cam>`);
  * - `geisa-town`: each stretch of our line through the town from 400 m (`town-s<k>`) and the HOG's strafe drawn across
  *   the line's middle (`town-hog`) and across the roofs of the twelve houses nearest it from 300 m (`town-roofs`, and

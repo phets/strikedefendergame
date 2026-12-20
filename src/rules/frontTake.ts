@@ -10,8 +10,8 @@
  *   both so for `hold.stand` s on end (`FrontState.takenAt`): taken and held. Lose the bridge or an edge and the
  *   count starts again.
  *
- * The cue is on the projector's sheet (src/ui/bridgeInk.ts): the bridge ringed in our blue felt tip, dashed while it is
- * not ours, whole once our line stands across it. No number, no sign.
+ * The cue is on the projector's sheet (src/ui/objectiveInk.ts): the bridgehead outlined in our blue felt tip, tagged
+ * OBJ BRIDGE / TAKE, TAKEN with a tick once our line stands across it (the mission's `objectives`, done by `taken`).
  * No dice. Pure.
  *
  * @module
