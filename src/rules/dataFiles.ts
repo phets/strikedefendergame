@@ -332,6 +332,48 @@ function checkMissionProfiling(out: Problems, v: unknown): void {
   });
 }
 
+/** Notes the problems of a mission's objectives on the map (`v`, src/rules/objectives.ts): each mark named in the
+ * stencil's letters (no digits), its verb and how it is done known, a `flattened` one's source among the front's
+ * sources, its outline of at least three points, its tag and tick points, its threat's stretches on the front; each
+ * arrow's side, a path of at least two points, its sizes, and the mark whose being done takes it away. */
+function checkObjectives(out: Problems, m: Record<string, unknown>): void {
+  const o = checkObject(out, 'objectives', m.objectives, true);
+  if (!o) return;
+  const front = fieldsOf(m.front), stretches = Number(front?.stretches ?? 0), sources = new Set((Array.isArray(front?.sources) ? front.sources : []).map(z => String(fieldsOf(z)?.id)));
+  const marks = checkArray(out, 'objectives.marks', o.marks);
+  marks.forEach((v, k) => {
+    const at = `objectives.marks[${k}]`, q = checkObject(out, at, v);
+    if (!q) return;
+    if (checkString(out, `${at}.name`, q.name) && !/^[A-Z][A-Z -]*$/.test(String(q.name))) out.push(`${at}.name: stencil capitals only (the stencil has no digits)`);
+    checkString(out, `${at}.verb`, q.verb, ['hold', 'destroy', 'reach', 'take']);
+    checkString(out, `${at}.done`, q.done, ['won', 'reached', 'taken', 'flattened']);
+    if (q.done === 'flattened' && !sources.has(String(q.source))) out.push(`${at}.source: no source ${String(q.source)} on the front`);
+    const ring = checkArray(out, `${at}.ring`, q.ring);
+    if (ring.length < 3) out.push(`${at}.ring: at least three points`);
+    ring.forEach((p, j) => checkPoint(out, `${at}.ring[${j}]`, p));
+    checkPoint(out, `${at}.tag`, q.tag);
+    checkPoint(out, `${at}.tick`, q.tick);
+    checkNumber(out, `${at}.size`, q.size, 1, Infinity, true);
+    checkString(out, `${at}.ink`, q.ink, ['ours', 'black'], true);
+    if (q.threat !== undefined) {
+      const t = checkArray(out, `${at}.threat`, q.threat);
+      if (t.length !== 2 || !t.every(n => Number.isInteger(n) && Number(n) >= 0 && Number(n) < stretches) || Number(t[0]) > Number(t[1])) out.push(`${at}.threat: the first and the last stretch it watches, on the front`);
+    }
+  });
+  checkArray(out, 'objectives.arrows', o.arrows).forEach((v, k) => {
+    const at = `objectives.arrows[${k}]`, q = checkObject(out, at, v);
+    if (!q) return;
+    checkString(out, `${at}.side`, q.side, ['ours', 'theirs']);
+    const path = checkArray(out, `${at}.path`, q.path);
+    if (path.length < 2) out.push(`${at}.path: at least two points`);
+    path.forEach((p, j) => checkPoint(out, `${at}.path[${j}]`, p));
+    checkNumber(out, `${at}.half`, q.half, 1);
+    const head = checkArray(out, `${at}.head`, q.head);
+    if (head.length !== 2 || !head.every(n => typeof n === 'number' && n > 0)) out.push(`${at}.head: its length and half width, m`);
+    if (q.until !== undefined && !(Number.isInteger(q.until) && Number(q.until) >= 0 && Number(q.until) < marks.length)) out.push(`${at}.until: one of the marks`);
+  });
+}
+
 /** Mission file `json` (at `path`, for the problems' message) read and checked. */
 export function loadMission(json: unknown, path: string): Mission {
   const out: Problems = [], m = checkObject(out, 'the mission', json) ?? {};
@@ -353,6 +395,7 @@ export function loadMission(json: unknown, path: string): Mission {
   checkFlankWaves(out, m);
   checkWaveSources(out, m);
   checkMissionProfiling(out, m.profiling);
+  checkObjectives(out, m);
   throwProblems(path, out);
   return json as Mission;
 }

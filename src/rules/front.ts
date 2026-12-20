@@ -427,7 +427,7 @@ export function isFrontWon(s: Battle): boolean {
 /** Whether the front's advance has reached its ground: every pushing stretch (by the act played's objective) at its
  * far edge, and at least one pushes. False before the last act of a mission in acts, in a meeting before its line
  * forms, and in a battle without a front. */
-function isAdvanceReached(s: Battle): boolean {
+export function isAdvanceReached(s: Battle): boolean {
   const f = s.cfg.front, front = s.front;
   if (!f || !front || front.isForming || (f.acts && (front.act ?? 0) < f.acts.length - 1)) return false;
   const pushing = pushingOf(actSpecOf(f, front));

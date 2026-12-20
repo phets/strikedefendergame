@@ -36,6 +36,9 @@ const LETTERS: Record<string, [number, number][][]> = {
   C: [[[0.58, 0.12], [0.4, 0], [0.16, 0.04], [0, 0.3], [0, 0.7], [0.16, 0.96], [0.4, 1], [0.58, 0.88]]],
 };
 
+/** No source marked by an objective. */
+const NONE: ReadonlySet<string> = new Set();
+
 /** The dashes of each border line, by the lines' list (made once: the border never moves). */
 const DASHES = new WeakMap<object, [Pt, Pt][]>();
 
@@ -126,12 +129,14 @@ function arrowAt(layer: MarkLayer, tail: Pt, head: Pt): void {
 }
 
 /** Battle `s`'s border and sources added to `layer` (the module's note), the border's lines `border`, the letters
- * upright to a camera turned `az`: nothing in a battle without a front, the border only where the front is lost at it. */
-export function mountSourceInk(layer: MarkLayer, s: Battle, border: readonly (readonly (readonly [number, number])[])[], az: number): void {
+ * upright to a camera turned `az`: nothing in a battle without a front, the border only where the front is lost at it.
+ * A source in `marked` is left to its objective's own outline and tag (src/ui/objectiveInk.ts). */
+export function mountSourceInk(layer: MarkLayer, s: Battle, border: readonly (readonly (readonly [number, number])[])[], az: number, marked: ReadonlySet<string> = NONE): void {
   const f = s.cfg.front;
   if (!f || !s.front) return;
   if (f.lose === 'border') { const near = dashesNear(f, dashesOf(border)); for (const [a, b] of near) layer.ground.segment(a, b, BORDER); }
   for (const z of f.sources ?? []) {
+    if (marked.has(z.id)) continue;
     const at = z.at ? { x: z.at[0], y: z.at[1] } : null;
     // (A source with no buildings zone: only its letter and its arrow in along the road its columns come in on; it is never
     // flattened.)

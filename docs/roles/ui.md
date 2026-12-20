@@ -37,6 +37,36 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-20): the mission objectives on the battle map (round 2, regular line)
+
+The owner's pick (2026-12-20) of the objective mock-ups: B's red and blue arrows without the hatched ground, the words
+HOLD / DESTROY (not "flatten") / REACH / TAKE, B's and C's custom shapes on the ground; round 2 at the regular line.
+
+- **Data:** each mission's `objectives` (src/rules/mission.ts, checked by src/rules/dataFiles.ts `checkObjectives`):
+  `marks` (name in stencil words, verb, how it is done, outline points, tag and tick points, size, ink, the stretches
+  watched for a threat) and `arrows` (side, path, half width, head, the mark whose being done takes it away). All four
+  Geisa missions have them; M1's and M2's are the mock painter's own (round2.py), M3's and M4's inferred from their
+  briefings (M3: OBJ ULSTER / REACH along the south bank, OBJ BORDER / HOLD on the held west stretches, the enemy's push
+  over the south bridge in red, our attack in blue; M4: EAST QUARTER / TAKE along the far edge, the counter-attack in
+  red, two blue arrows).
+- **States from the rules** (src/rules/objectives.ts): done by `won` (isFrontWon), `reached` (isAdvanceReached, now
+  exported from front.ts), `taken` (isTaken), `flattened` (the source's isFlattened); threatened, a holding stretch in
+  the watch whose line stands more than `hold.slack` back of its hold line (the hold win's own test). Done: the verb's
+  past, a tick, the tied red arrow and the over-scoring gone.
+- **The picture** (src/ui/objectiveInk.ts, drawn in battleMarks.ts after the rear edge and the sources): outlines are
+  centripetal Catmull-Rom through the points, filled by earcut (src/render/houses/footprintGeometry.ts) with a 0.13
+  tint (the fill's felt is heavier at its rim: the uneven felt tip); strokes are thrown ink held in metres (`PEN`:
+  18 m outlines, 15/13 m arrows, 14 m zigzag, 30 m tick: the mock's regular weights), not the one pen; tags are
+  stencil glyphs on the ground, upright to the opening camera. All shapes are made once a battle.
+- **Replaced:** the dashed blue ring round M2's bridge (src/ui/bridgeInk.ts, deleted) and, for a source an objective
+  marks (`done: flattened`), the source's thin hull and letter (sourceInk.ts `marked`): depot A. Depot B keeps its
+  letter (not an objective).
+- **Hook and shots:** `__strike.objectives()`, `stageObjectives(done[] | null | false)` (false: none drawn, for the
+  frame measure), `pushLineBack(stretches, m)`; `node tools/objectiveShots.mjs <out> <mission>` (live, threat, done,
+  close-k; the pace with and without in its report).
+- **Not done:** M2's held south stretch has no HOLD mark (the mock had none); a tag is written once upright to the
+  opening view, so a turned camera reads it turned.
+
 ## Current state (2026-12-17): the olive screen, the only loading screen
 
 The owner (2026-12-17): the old green LED loading screen (look/game.html `#loading`: brushed metal, 24 lit cells, a

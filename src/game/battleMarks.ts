@@ -15,7 +15,8 @@ import { bullseyePx, isBullseyeShown } from '../ui/columnMarks';
 import { edgeArrow } from '../ui/edgeInk';
 import { GEL_OURS_INK, GEL_THEIRS_INK, paintSheet } from '../render/marks/projector';
 import { mountRearEdge } from '../ui/rearEdge';
-import { mountBridgeInk } from '../ui/bridgeInk';
+import { createObjectiveInk } from '../ui/objectiveInk';
+import type { ObjectivesPlan } from '../rules/objectives';
 import { mountSourceInk } from '../ui/sourceInk';
 import { zoneKeeper, zoneUnitsOf } from '../ui/frontZones';
 import { banksBoxOf } from '../ui/zoneBanks';
@@ -62,6 +63,11 @@ interface MarkParts {
   frames(): number;
   viewDrawsAir: boolean;
   positionInWorld: boolean;
+  /** The mission's objectives on the map (src/rules/objectives.ts; none outside a mission that names them). */
+  objectives?: ObjectivesPlan;
+  /** Objectives staged done or not over the rules' (the shot tools' pictures), null for the rules' own, false for
+   * none drawn (the frame measured without them). */
+  stagedObjectives(): readonly boolean[] | null | false;
 }
 
 /** The marks of the battle `ctx`, drawn with `parts`: each call draws one frame's, from its HUD's model `hud` and the
@@ -83,6 +89,11 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
   const velocities = memos.velocities;
   /** The camera's turn at the first frame (the opening view): the sources' letters are written upright to it, once. */
   let inkAz: number | undefined;
+  /** The mission's objectives in felt tip (src/ui/objectiveInk.ts), their tags upright to the opening view: made at the
+   * first frame. */
+  let objectiveInk: ReturnType<typeof createObjectiveInk> | undefined;
+  /** The sources an objective marks itself (its outline and tag in place of the source's letter). */
+  const marked = new Set((parts.objectives?.marks ?? []).flatMap(o => (o.done === 'flattened' && o.source ? [o.source] : [])));
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
   const threatOf = () => {
     const flightOf = (id: string) => battle.flights.find(f => f.id === id);
@@ -133,9 +144,11 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
         // (Where the front is lost at the border, the border instead, in black; the enemy's sources outlined and lettered,
         // src/ui/sourceInk.ts.)
         if (table.front.lose !== 'border') mountRearEdge(view.marks, battle);
-        mountSourceInk(view.marks, battle, area.border, (inkAz ??= camera.az));
-        // (A bridge to take ringed in our ink, whole once ours: src/ui/bridgeInk.ts.)
-        mountBridgeInk(view.marks, battle);
+        // (The mission's objectives: arrows, outlines, stencil tags; done and threatened from the rules' state,
+        // src/ui/objectiveInk.ts. Under the units' cues and the calls.)
+        const staged = parts.stagedObjectives();
+        if (staged !== false) (objectiveInk ??= createObjectiveInk(parts.objectives, (inkAz ??= camera.az))).draw(view.marks, battle, staged);
+        mountSourceInk(view.marks, battle, area.border, (inkAz ??= camera.az), marked);
         // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts;
         // in a meeting before its line forms, the enemy's column closing on ours, src/rules/frontMeet.ts. Ours waits for
         // the arrows' green: `closingCuesOf(battle, 'ours')`.)
