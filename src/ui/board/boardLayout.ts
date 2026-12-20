@@ -287,13 +287,14 @@ const backWord = (): Word => word('back', 'BACK', 'lettered', SHEET_MM.left, BAC
 /** The ESC lists' entries, by id: the battle's and the map's (the owner, 2026-12-13: "the menu is a list with, depending
  * on the situation, the classic entries of a game"). QUIT GAME only where the desktop build can close the app. */
 const ESC_WORDS: Readonly<Record<string, string>> = {
-  resume: 'RESUME', upgrades: 'UPGRADES', again: 'RESTART MISSION', exit: 'EXIT MISSION', chapters: 'CHAPTERS', options: 'OPTIONS', controls: 'CONTROLS', quit: 'QUIT GAME',
+  resume: 'RESUME', units: 'UNITS', upgrades: 'UPGRADES', again: 'RESTART MISSION', exit: 'EXIT MISSION', chapters: 'CHAPTERS', options: 'OPTIONS', controls: 'CONTROLS', quit: 'QUIT GAME',
 };
 
 /** The ids on the ESC list `where` (in a battle, or on the map), in order; `hasQuit`: the desktop build's QUIT GAME;
- * `hasUpgrades`: the map's UPGRADES (the upgrade sheets, src/ui/board/upgradeLayout.ts), after RESUME. */
-export function escListIds(where: 'battle' | 'map', hasQuit: boolean, hasUpgrades = false): string[] {
-  const ids = where === 'battle' ? ['resume', 'again', 'exit', 'options', 'controls'] : ['resume', ...(hasUpgrades ? ['upgrades'] : []), 'chapters', 'options', 'controls'];
+ * `hasUpgrades`: the map's UPGRADES (the upgrade sheets, src/ui/board/upgradeLayout.ts), after RESUME; `hasUnits`: the
+ * ops room's UNITS (the roster's sheet, src/ui/board/unitsLayout.ts), before UPGRADES. */
+export function escListIds(where: 'battle' | 'map', hasQuit: boolean, hasUpgrades = false, hasUnits = false): string[] {
+  const ids = where === 'battle' ? ['resume', 'again', 'exit', 'options', 'controls'] : ['resume', ...(hasUnits ? ['units'] : []), ...(hasUpgrades ? ['upgrades'] : []), 'chapters', 'options', 'controls'];
   return hasQuit ? [...ids, 'quit'] : ids;
 }
 
@@ -302,8 +303,8 @@ const LIST_MM = { first: 58, step: 23 } as const;
 
 /** The ESC list (the art director's mock-ups 1-esc-battle.png, 2-esc-map.png): the head typed; each entry a lettered
  * word down the left margin. RESUME first, and the keys' default. */
-export function escListSlide(p: { where: 'battle' | 'map'; head: Head; hasQuit: boolean; hasUpgrades?: boolean }): Slide {
-  const ids = escListIds(p.where, p.hasQuit, !!p.hasUpgrades), items: Item[] = [...headLine(p.head)];
+export function escListSlide(p: { where: 'battle' | 'map'; head: Head; hasQuit: boolean; hasUpgrades?: boolean; hasUnits?: boolean }): Slide {
+  const ids = escListIds(p.where, p.hasQuit, !!p.hasUpgrades, !!p.hasUnits), items: Item[] = [...headLine(p.head)];
   ids.forEach((id, k) => items.push(word(id, ESC_WORDS[id]!, 'lettered', SHEET_MM.left, LIST_MM.first + k * LIST_MM.step)));
   return { items, controls: ids };
 }

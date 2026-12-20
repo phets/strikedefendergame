@@ -7,7 +7,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { DRAWN_BORDERS } from '../src/ui/table/missionBorders';
+import { DRAWN_BORDERS, runOnPast } from '../src/ui/table/missionBorders';
 import { areasOf } from '../src/ui/table/missionAreas';
 
 const G = DRAWN_BORDERS.geisa!;
@@ -66,5 +66,32 @@ describe('the drawn mission borders', () => {
     expect(at(1500, -4500)).toBe('geisa-town');
     expect(at(3600, -1800)).toBe('geisa-town');
     expect(at(3000, -6500)).toBe('geisa-town');
+  });
+
+  it('run on past a map cut larger than his drawing: each area fills its corners up to the map\'s edge', () => {
+    // (A cut reaching 750 m further north than his lines' ends (y -1368): the corners west of the border and east of
+    // the Ulster by the north edge, each its own area's, not ULSTER's grown round the lines' ends.)
+    const x0 = -3300, x1 = 3700, yn = -618, ys = -6601, w = 280, h = 240;
+    const lines = runOnPast(G.lines, { x0, y0: ys, x1, y1: yn });
+    const cell = ([x, y]: readonly [number, number]): [number, number] => [((x - x0) / (x1 - x0)) * w, ((yn - y) / (yn - ys)) * h];
+    const cost = new Float32Array(w * h).fill(1);
+    for (const l of lines) for (let k = 0; k + 1 < l.length; k++) {
+      const [ax, ay] = cell(l[k]!), [bx, by] = cell(l[k + 1]!), len = Math.hypot(bx - ax, by - ay);
+      for (let s = 0; s <= len * 4; s++) {
+        const t = len ? s / (len * 4) : 0, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, i = Math.floor(x), j = Math.floor(y);
+        for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) if (i + di >= 0 && j + dj >= 0 && i + di < w && j + dj < h) cost[(j + dj) * w + i + di] = 1e6;
+      }
+    }
+    const order = Object.keys(G.inside), ids = areasOf({ w, h, cost }, order.map(id => cell(G.inside[id]!)));
+    const at = (x: number, y: number) => { const [i, j] = cell([x, y]); return order[ids[Math.floor(j) * w + Math.floor(i)]!]; };
+    // (The map's own corners, and the pockets either side of the border's and the Ulster line's ends.)
+    expect(at(-3250, -650)).toBe('geisa-hold');
+    expect(at(3650, -650)).toBe('geisa-town');
+    expect(at(-100, -650)).toBe('geisa-hold');
+    expect(at(250, -650)).toBe('geisa-nw');
+    expect(at(2400, -650)).toBe('geisa-nw');
+    expect(at(2800, -650)).toBe('geisa-town');
+    // (The junctions stay: only the free ends are run on, each line one point longer at each.)
+    expect(lines.map(l => l.length)).toEqual([G.lines[0]!.length + 2, G.lines[1]!.length + 1, G.lines[2]!.length + 1]);
   });
 });

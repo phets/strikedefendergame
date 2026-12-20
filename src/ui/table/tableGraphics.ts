@@ -36,21 +36,26 @@ interface TableGraphicsHost {
   /** The screen on the wall behind the table the menu is projected on (the room's, tableFrames.ts), once the room is
    * built. */
   board?(): Whiteboard | null;
+  /** Whether the screen is the operations room's (`?room=ops`): the menu's list its rest (escMenu.ts docked). */
+  docked?(): boolean;
   /** The ESC menu's parts in the room: whether it may open now (the case open, nothing under way), whether a chapter
    * is loading, the list's head, the CHAPTERS sheet, the page's sound, RESET PROGRESS. */
-  menu: { canOpen(): boolean; isBusy(): boolean; head(): Head; chapters: { slide(): Slide; choose(id: string): void }; upgrades?: UpgradeParts; sound?: SoundParts; reset?(): void };
+  menu: { canOpen(): boolean; isBusy(): boolean; head(): Head; chapters: { slide(): Slide; choose(id: string): void }; upgrades?: UpgradeParts; units?: UnitsParts; sound?: SoundParts; reset?(): void };
 }
 
 /** The map's upgrade sheet (src/ui/table/tableUpgrades.ts): laid out with a node in view, a word pressed, every node's
  * sheet painted ahead. */
 type UpgradeParts = { slide(shown: string | null): Slide; press(id: string, shown: string | null): string | null; ahead(): Slide[] };
 
+/** The ops room's UNITS sheet (src/ui/table/tableUnits.ts): laid out, the keys' start, a word pressed. */
+type UnitsParts = { slide(shown?: string | null): Slide; focus(): string; press(id: string): void };
+
 /** The sound's volume and mute as the page keeps them. */
 type SoundParts = { readonly volume: number; setVolume(v: number): void; readonly isMuted: boolean; setMuted(m: boolean): void };
 
 /** The table's menu and overlay: `on` when the table starts drawing (returns the settings kept, which it draws with),
  * `off` when it stops; `begin` and `end` round each table frame. */
-interface TableGraphics { on(): Rung; off(): void; begin(): void; end(): void }
+interface TableGraphics { on(): Rung; off(): void; begin(): void; end(): void; isDeep(): boolean }
 
 /** A page with no sound of its own: the volume and mute held here (none is heard). */
 const NO_SOUND: SoundParts = { volume: 0.8, isMuted: false, setVolume(v) { (this as { volume: number }).volume = v; }, setMuted(m) { (this as { isMuted: boolean }).isMuted = m; } };
@@ -76,16 +81,18 @@ export function createTableGraphics(host: TableGraphicsHost): TableGraphics {
       };
       // (The menu's sheets slides on the screen on the wall behind the table, the camera rising to it. Nothing runs on
       // the table while it waits: no clock to hold.)
-      const board = host.board?.() ?? null, sound = host.menu.sound ?? NO_SOUND, m = host.menu;
+      const board = host.board?.() ?? null, docked = host.docked?.() ?? false, sound = host.menu.sound ?? NO_SOUND, m = host.menu;
       const audio: Pick<PauseActions, 'volume' | 'setVolume' | 'isMuted' | 'setMuted'> = { volume: () => sound.volume, setVolume: v => sound.setVolume(v), isMuted: () => sound.isMuted, setMuted: v => sound.setMuted(v) };
       if (board) {
         menu = mountEscMenu({
           where: 'map', head: m.head, sound: audio, hold: () => {}, resume: () => {}, canOpen: () => m.canOpen() && (board.kind === null || board.kind === 'pause'),
-          isBusy: m.isBusy, chapters: m.chapters, ...(m.upgrades ? { upgrades: m.upgrades } : {}), graphics: actions, reset: () => m.reset?.(), quit: desktopQuit(),
+          isBusy: m.isBusy, chapters: m.chapters, ...(m.upgrades ? { upgrades: m.upgrades } : {}), ...(m.units ? { units: m.units } : {}), graphics: actions, reset: () => m.reset?.(), quit: desktopQuit(), ...(docked ? { docked } : {}),
         }, board, scope.signal);
       } else console.error('the table has no room yet to hang the ESC menu\'s screen in');
       return chosen.rung;
     },
+    /** Whether one of the menu's sheets under its list is on (the ops room's screen: escMenu.ts docked). */
+    isDeep: () => menu?.isDeep() ?? false,
     off() { scope?.abort(); scope = null; menu = null; stats.show(false); },
     begin: () => { stats.begin(); menu?.update(); },
     end() { stats.sample({ ...host.counts(), gpuMs: null }); stats.end(); },

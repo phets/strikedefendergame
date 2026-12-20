@@ -116,6 +116,135 @@ This game is WebGPU (HOUSE-RULES 0).
 - **Tools on a local branch** (`sdg-table`, 1f94e1f, never pushed): `?logBuilds` (logs every pipeline built after
   Start) and a smoke start-profile. They're worth a tools-only PR when the next first-frame hunt needs them.
 
+## The ops room live (layouts changed while the owner watches)
+
+The owner's decision (2026-12-18): the ops room's layouts are iterated in a live, real-time-lit view that shows a
+change within seconds. The bake runs only once he approves a layout.
+
+- **The page:** `http://localhost:5199/look/game.html?opening=off&room=ops&live=1`, on the tower (`room=ops` is the
+  default since 2026-12-20 and may be left out; `live=1` adds only the hot rebuild, the camera following the layout and
+  the readout's key, `isLiveRoom`). It is served by the
+  dev server in the worktree `C:/Users/fabio/Documents/sdg-live` (branch `art/ops-room-live` or its successor).
+  - Start it: `node tools/roomLive.mjs start [port]`. It runs detached, with no window, and outlives the shell that
+    started it. Its PID is in `live-server.pid` and its output in `live-server.log`, both at the checkout's root.
+  - Stop it: `node tools/roomLive.mjs stop`. Check it: `node tools/roomLive.mjs status`.
+- **The layout is data:** `src/ui/room/opsLayout.json` is the one place a layout is changed (`opsLayout.ts` types it).
+  It holds the walls and bays, the screen, the see-through map, the phones, the doorway, the cabinets, the troughs, the
+  desk and what is on it, the chairs, the gallery's camera, and the live light's levels.
+  - Measures are metres and degrees. Floor places are from the map's middle (x east, z south). A wall's things give
+    `along` it (the north wall: x; the east wall: z), so they move with their wall. The desk's things are from the desk
+    and turn with it.
+  - `opsRoom.ts` (`propSpots`, `buildOpsBox`, `galleryShot`) reads only from it.
+- **The one-line change:** `node tools/roomLayout.mjs <path> <value>`. For example:
+  - `cabinets.0.along +0.5` moves the first cabinet 0.5 m south;
+  - `walls.east -0.3` moves the east wall and its screen and cabinets;
+  - `camera.fov 48` sets the camera's field of view;
+  - `desk.x =-0.4` sets a negative value;
+  - `show` prints the layout.
+
+  Editing the file by hand works too. The open page rebuilds the room in place (Vite's hot update, `opsLayout.ts`
+  `onOpsLayout`, `room.ts` `liveRebuild`). The camera jumps to the layout's gallery shot and the page keeps its state,
+  with no reload. The rebuild takes a few tens of milliseconds after the save.
+- **The live light** (`roomLiveLights.ts`; since 2026-12-19 the bake's bounce is laid under it on the live page and the
+  game alike, so the two pages light the room the same) was first built with no lightmap, to hold wherever things move:
+  - each trough's cover is a RectAreaLight (WebGPU, LTC tables set once). `liveLight.trough.shadowed` of its light is a
+    spot straight down instead, with a 512 shadow map, so the table, desk and chairs stand on the floor;
+  - the see-through map's perspex is an area light facing the room;
+  - a hemisphere fill stands in for the bake's bounce (`sky` lights what faces up, `ground` what faces down);
+  - the screen's and the table's projectors are as baked, and their stand-in bounce points are scaled by `bounce`;
+  - the levels sit in the JSON and were set against the baked York shot (`planning-room/york/live/`).
+- **Cost:** a hidden key, the backquote (`` ` ``), toggles a small readout in the corner (`roomLiveDev.ts`). It shows a
+  frame's start to the GPU's finish (mean, worst) and the pace. On the 5080 at 1920 × 1080 a frame takes about 3 ms,
+  live and baked alike.
+- **Checks:** run `node tools/roomLiveShots.mjs <out> [origin]` under the heavy queue against the running server. It
+  takes the baked and live shots, measures both, moves a cabinet 0.5 m, times the rebuild, and moves it back.
+  `... <out> <origin> shot <name>` takes the live shot alone, for tuning.
+- **Only on approval, the bake:** bake once the owner approves a layout. Until then, the baked (non-live) page lights
+  a moved layout with a stale lightmap, so set `BAKE_FITS_ROOM` false (`roomLightmap.ts`) in a PR that moves the
+  layout. Then follow assets/room/README.md:
+  - `node tools/roomBakeExport.mjs assets/room/bake/ops-room-scene.json` (under the heavy queue);
+  - `blender -b --factory-startup -P tools/bake/roomBake.py -- <repo> [samples] [size]`;
+  - `npm run pack:assets`;
+  - set `BAKE_FITS_ROOM` true again;
+  - the commit names the bounce PNG (`Binary-change:`).
+
+  The still props' order in `propSpots` is their lightmap cell. Adding or removing a cabinet or trough changes the
+  cells and needs a new bake.
+
+## Current state (2026-12-20): the ops room is the main screen
+
+The owner (2026-12-20): "The main screen room can go into main and become the game's main screen." The whole ops-room
+stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-room-mainscreen`).
+
+- **The default:** `src/ui/room/mainRoom.ts` `roomAsked`: a page with no `room` flag (and `?room=ops`, still read) opens
+  the operations room; only `?room=table` brings back the old sand table in its Zarges case. `isOpsRoom` (opsRoom.ts)
+  and `isLiveRoom` (opsLayout.ts) read it; `tests/render/mainRoom.test.ts` pins it.
+- **What `live=1` still does** (and nothing else: the light, the bake, haze, TRAA, reflections and the room's life are
+  the same with and without it): the room rebuilt at each save of `opsLayout.json` (`room.ts` `liveRebuild`), the gallery's camera
+  jumping to each new layout's shot (`tableScreen.ts` `liveDev`), the frame-time readout on the backquote
+  (`roomLiveDev.ts`). It now works without `room=ops` too, never with `room=table`.
+- **The sand table kept** behind `?room=table`: the ops room still builds the Zarges case's layout (the map lies where
+  the open lid holds it, `mapHolder`), so the case's code stays either way. What could go later, once nothing needs
+  the old screen: the Formica top, the case's drop and lid in the opening (`tableOpening.ts`'s non-ops branch), the
+  fog and the hemisphere fill in `room.ts`, `TABLE_AO` in `tableChain.ts`, the title shot (`titleShot`).
+- **The checks** (smoke, smoke:owner) now walk the ops room, since they open the page with no flag.
+- **Trap:** the shot tools that pass `?room=ops` still work; a tool meant for the old table must now say `room=table`.
+- **Tools:** `tools/mainScreenShots.mjs <out> [WxH] [query]` walks the built file with no flags (the opening, the
+  room, every menu sheet, GRAPHICS with TRAA and REFLECTIONS pressed, a pick, the battle, the result's MAP, back);
+  `tools/mainScreenFrames.mjs <out> [WxH] [query]` times every frame by phase (`PROFILE=1`: the opening's CPU profile).
+- **Frames (2026-12-20, the 5080 headless, 1920x1080, vsync):** the room at rest paced 16.67 ms with no frame missed,
+  its CPU 3.5 ms a frame (worst 7; the old table 3.0, worst 5). The battle's first 0.3 s drops a frame or two (30 ms;
+  the old table 24 ms) and the hand-over about 117 ms (100), once. **Left open:** the opening stalls behind the loading
+  sheet, ~14.8 s of slow frames in all (the old table 13.4 s), the worst 2.3 s: the world's warm-up
+  (`worldLayer.ts` `warm`, `warmInSlices`), its node materials built on the main thread inside each slice's draw. The
+  same on both screens; smoke:owner reports it ungated (`IS_LATE_GATED`).
+
+## Current state (2026-12-18)
+
+- **The ops room's UNITS sheet** (`art/ops-room-p9`, `?room=ops` only, P9 of the build plan, the owner's answer 1 of
+  2026-12-17). UNITS on the left screen's list (escMenu `units`, only in the ops room: `tableFrames.ts`) brings the
+  roster's sheet down on the middle screen (`src/ui/board/unitsLayout.ts`). It shows two columns of four: the names and
+  prices lettered (typed was unreadable from the gallery), what each unit does typed under its name, a tick once owned,
+  the price struck through while too dear, FUNDS and BACK at the foot. A press or Enter on a name calls the tray's own
+  `buy` (`tableInput.ts`, now returned; `tableUnits.ts`), so the rule is `buyOffer`. The ops room lays no offer hit
+  buttons (`chapterTable.ts`), because its tray is not in the scene. Trap: `isFigure` paints in the typed figures' font,
+  so lettered figures leave it off. The top band of the middle screen reads fainter than the rest (the same on the
+  upgrade sheet), so the head line is light and FUNDS sits at the foot. Shots: `node tools/roomUnitsShots.mjs <out>`,
+  in `docs/shots/ops-room-p9/`.
+- **The ops room's opening** (`art/ops-room-p7`, `?room=ops` only, P7 of the build plan). There is no case drop. The room
+  starts black and the left screen's projector clicks on at 0.15 s on the opening's clock. FEZ GAMES, the title and the
+  loading sheet follow on that screen, which stays down throughout. Once the loaded sheet is pulled off, the table's
+  projector clicks on and the map lies in its pool. The middle screen stays rolled up with its projector off. The lamps
+  are pure numbers: `openingTimeline.ts` `LAMPS`, `lampAt` (a flash, a dip, full in 0.3 s), and `OpeningState.lamps`.
+  They change intensities and uniforms only (`whiteboard.ts power`, `room.ts tableLamp`, the motes' `lamp`), so no
+  pipeline is built again. Each projector's bounce follows its state. Each switch is heard as `strike:lamp` with the
+  recorded `unlock-switch` click, but only once a press has started the sound. Shots:
+  `node tools/opsOpeningShots.mjs <out>`, which takes one cold frame every 0.5 s into a contact sheet;
+  `SHOTS=0` gives the timing only. The shots are in `docs/shots/ops-room-p7/`.
+- **The ops room's screens and light** (`art/ops-room-p1p2`, `?room=ops` only, P1 and P2 of the build plan, the
+  owner's rule of 2026-12-17: only three overhead projectors light the room, the rest is their bounce). The wall-screen
+  slides now stand on the room's two pull-down screens in world space (`whiteboard.ts` `BoardMount.world`,
+  `src/ui/room/roomScreens.ts`): the left screen always shows the ESC list, and the middle one rolls down with what the
+  list opens or a mission's briefing (`escMenu.ts` docked mode, `sheet`). At rest it is rolled up and dark. A world
+  board's presses are taken over its words only, so the table stays live. Light (`src/ui/room/roomLights.ts`): the
+  table lamp's picture is a plain rectangle over the map (`createProjector(..., isSquare)`) and is in no room material's
+  `lightsNode`, so its pool never reaches the floor. Each screen has a spot with the cut-corner frame and a halo for
+  spill, no shadow. The bounce stand-in (`roomBounce.ts`, P3) is three point lights (in front of each screen, over the
+  map), each coloured by its slide's average and gone when its projector is off. The room's own lights are kept out of
+  the scene, so the relief and the world are lit by the lamp alone. The hemisphere fill and the fog are gone in the room.
+- **Why the orange chair read red and the wood salmon:** three's AgX toe crushes a dark colour's weaker channels (the
+  orange chair in the bounce came out (32, 1, 0)). The table grade's 1.2 saturation and per-channel contrast push the
+  same way. The wood was salmon because the lamp's pool lit the dark brown rim at full strength. Fix: in the ops room
+  the chain tone-maps itself (`tableChain.ts roomToned`, `pipeline.outputColorTransform = false`). Surfaces marked as
+  the room's (`relief.ts ROOM_MARK` in the albedo alpha) keep their own hue at AgX's luminance, going over to AgX's
+  colour in the highlights. The relief, the world and the screens' faces are tone-mapped as before (on the faces, kept
+  hue turned the lens's colour split into cyan and red letters). The lamp's rectangle now stops at the map's edge.
+  Frame time on the 5080 at 1920 × 1080: about 3.1 ms a frame (CPU plus GPU wait, `__table.frames(120)`; no
+  timestamps headless). Shots: `node tools/roomShots.mjs <out> <prefix>`, `docs/shots/ops-room-p1p2/`.
+- **Traps:** a light in a material's `lightsNode` but not in the scene needs its matrices set by hand (they are set
+  once: the room's lights never move). A file's material must be made a node material before it is given lights (the
+  renderer's own conversion drops `lightsNode`: `roomLights.ts asNodeMaterial`).
+
 ## Current state (2026-12-17)
 
 - **No slope-scaled depth bias on the ground's layers** (`look/tank-under-road`; the owner, 2026-12-20: "a tank becomes

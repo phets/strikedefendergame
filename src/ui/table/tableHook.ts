@@ -6,6 +6,7 @@
  *
  * @module
  */
+import type { BakeScene } from '../room/roomBakeScene';
 import type { Handover } from '../../game/stage';
 import type { CameraState } from '../../contract/snapshot';
 
@@ -19,7 +20,8 @@ interface TableHook {
    * stands on its still title frame (the loading's time), whether it is over. */
   /** (`still`: nothing moves (the title frame, and its hold once the battle is loaded, the slide still on).) */
   /** (`ink`: the loading sheet's ticks drawn, 0 to 6, src/ui/table/loadingSheet.ts; none on a map's switch.) */
-  opening?: { t: number; share: number; fill: number; ink?: number; lid: number; title: boolean; still: boolean; done: boolean };
+  /** (`lamps`: the ops room's projector lamps, 0 off to 1, openingTimeline.ts LAMPS; none on a map's switch.) */
+  opening?: { t: number; share: number; fill: number; ink?: number; lid: number; title: boolean; still: boolean; done: boolean; lamps?: { left: number; table: number } };
   /** The pictures' hold of the opening at its time `t`, s, the loading `share` done or `isDone`; null lets it go. */
   holdOpening?(t: number | null, share?: number, isDone?: boolean): void;
   /** The case switched to chapter `id`'s map: shut, loaded, opened again (the same map: loaded again). */
@@ -30,6 +32,8 @@ interface TableHook {
   now?(): number;
   /** The units `ids` drawn taped shut (the rules lock none yet: the pictures'). */
   lock?(ids: readonly string[]): void;
+  /** The ops room as the bounce's bake sees it (`?room=ops`: src/ui/room/roomBakeScene.ts; null: no ops room). */
+  roomBake?(): BakeScene | null;
   /** The camera set at `pos` looking at `look` (the room's frame, m) with field of view `fov`, deg. */
   lookFrom?(pos: readonly [number, number, number], look: readonly [number, number, number], fov: number): void;
   /** The case's map: its relief's size on the table and its cut of the ground, m (null: none built). */
@@ -41,6 +45,11 @@ interface TableHook {
   toward?: number; swept?: number;
   /** How far the page's start has got, 0 to 1 (src/game/startup.ts startProgress: the loading screen's fill). */
   loading?: number;
+  /** The pictures' hold of the world laid in's fade over the bake (0 the bake, 1 the world; null lets it go), and its
+   * fade and the relief's raise now (tools/opsMapLoadShots.mjs). */
+  worldFadeHeld?: number | null; worldFade?: number; raise?: number;
+  /** The pictures' trial of the world's light match (tableUniforms.ts WORLD_MATCH), per channel (null: as built). */
+  worldMatch?: readonly [number, number, number] | null;
   /** The world on the table (tools/diveShots.mjs): whether it is laid in. */
   model?(): { shown: boolean };
   /** Each frame's time from the last drawn one since the last call, ms (the list emptied). */

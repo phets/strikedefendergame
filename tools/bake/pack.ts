@@ -24,7 +24,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 // @ts-expect-error: a tool's plain module, without types
 import { unloadedHere } from '../packedNames.mjs';
@@ -246,6 +246,16 @@ async function packProps(model: PackModel): Promise<void> {
   // aluminium fittings, the runners' wood and the stencil's patch; kept once the chapter screen's code loads it.
   await model('packed/props/zarges.glb', ['assets/props/zarges/zarges.glb'], 'etc1s', ['paint', 'metal', 'wood', 'stencil'].flatMap(k => [`assets/props/zarges/zarges_${k}_albedo.png`, `assets/props/zarges/zarges_${k}_orm.png`]));
   await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
+  // The operations room's shell, bays and map table (P4 of the ops-room main screen, `?room=ops`: assets/room/README.md),
+  // on its 2K trim sheet; its geometry meshopt-compressed (the loader carries three's MeshoptDecoder).
+  await model('packed/room/ops-room.glb', ['assets/room/ops-room.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/room/ops-room_${m}.png`));
+  gltf('meshopt', 'packed/room/ops-room.glb', 'packed/room/ops-room.meshopt.glb', '--level', 'medium');
+  renameSync('packed/room/ops-room.meshopt.glb', 'packed/room/ops-room.glb');
+  // The ops room's props (P5: screens, boards, chairs, phones, bins, railing, plates; the York round's cabinets,
+  // clipboards, troughs and see-through map), on their 2K atlas and the map's own texture.
+  await model('packed/room/ops-props.glb', ['assets/room/ops-props.glb'], 'uastc', [...['albedo', 'normal', 'orm'].map(m => `assets/room/ops-props_${m}.png`), 'assets/room/york-map.png']);
+  gltf('meshopt', 'packed/room/ops-props.glb', 'packed/room/ops-props.meshopt.glb', '--level', 'medium');
+  renameSync('packed/room/ops-props.meshopt.glb', 'packed/room/ops-props.glb');
 }
 
 /** Packs the player's placed units (the M1, the M3 Bradley, the batteries' pieces and their damage masks, the prepared
@@ -302,6 +312,9 @@ export async function packAll(): Promise<Row[]> {
   await packKitsAndLandmarks(model);
   await packVehicles(model);
   await packProps(model);
+  // The ops room's baked bounce (P6: tools/bake/roomBake.py), an 8-bit lightmap read as data, copied as it is.
+  copyPacked(rows, 'assets/room/ops-room-bounce.png', 'packed/room/ops-room-bounce.png');
+  copyPacked(rows, 'assets/room/ops-room-bounce-table.png', 'packed/room/ops-room-bounce-table.png');
   await packPlayerUnits(model, rows);
   packTextures(rows);
   // Only what the game loads stays (the lead, 2026-12-02: every packed file rides in the one-file build, seen or not):

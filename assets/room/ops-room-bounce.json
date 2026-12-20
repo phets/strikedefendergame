@@ -1,0 +1,61 @@
+{
+ "about": "the ops room's baked bounce, indirect light only, over the room's own albedo (tools/bake/roomBake.py): ops-room-bounce.png RGB the always-on light's (troughs, map, felt wash, desk lamp: their live radiance), A the screen's (unit radiance); ops-room-bounce-table.png R the table's (unit radiance); a texel's irradiance = (its value)^2 x its kind's scale",
+ "indirect": true,
+ "size": 2048,
+ "samples": 1536,
+ "scale": {
+  "static": 0.03448064625263214,
+  "screen": 0.018218472599983215,
+  "table": 0.014963414520025253
+ },
+ "regions": {
+  "ops room shell": [
+   0.0,
+   0.0,
+   0.75,
+   0.75
+  ],
+  "ops room props (still)": [
+   0.0,
+   0.75,
+   0.25,
+   0.25
+  ],
+  "map_table": [
+   0.75,
+   0.0,
+   0.25,
+   0.25
+  ],
+  "map_table_bed": [
+   0.75,
+   0.25,
+   0.125,
+   0.125
+  ],
+  "ops room middle screen fabric": [
+   0.875,
+   0.375,
+   0.125,
+   0.125
+  ],
+  "ops room middle screen slat": [
+   0.875,
+   0.5,
+   0.125,
+   0.125
+  ],
+  "ops room york board": [
+   0.25,
+   0.75,
+   0.25,
+   0.25
+  ],
+  "ops room board felt": [
+   0.5,
+   0.75,
+   0.25,
+   0.25
+  ]
+ }
+}
