@@ -30,12 +30,13 @@ import { galleryShot, isOpsRoom } from '../room/opsRoom';
 import { TABLE } from './tableScene';
 import { chapterNameOf, type TableParts } from './tableState';
 import { emitStrike } from '../../contract/events';
+import { SKIP_OPENING_KEY } from '../intro/introScreen';
 
 /** The mission slide's push on, once the lid lies open: from, s after, and how long. */
 const MISSIONS_IN = { afterS: 0.1, s: 0.8 } as const;
 
 /** Where a page loaded again after RESET PROGRESS is told to open on the case at once, once (this tab's session). */
-const SKIP_KEY = 'strikedefender.skipOpening';
+const SKIP_KEY = SKIP_OPENING_KEY;
 
 /** The next page this tab loads opens on the case at once (RESET PROGRESS lands on the chapter screen). */
 export function skipOpeningOnce(): void { try { sessionStorage.setItem(SKIP_KEY, '1'); } catch { /* the opening plays */ } }

@@ -1,6 +1,6 @@
 /**
  * The page's boot screen shot as it loads (in the strike video game; the owner, 2026-12-17: the old green LED loading
- * screen gone everywhere, the olive screen the only one, src/ui/oliveScreen.ts): the look's one file opened cold
+ * screen gone everywhere, the olive screen the only one; since 2026-12-20 the intro, src/ui/intro/introScreen.ts): the look's one file opened cold
  * headless with `query` (none: the sand table's start; `mission=geisa-hold`: the try-out link, and what a mission's
  * AGAIN reloads), a frame every `STEP_MS` while a boot screen is up, and the frame after it went. Also `boot.json`: each
  * frame's time, which screen was up (`olive`, `led`: the old `#loading`, or none), the olive's line (shown, share).
