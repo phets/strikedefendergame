@@ -55,7 +55,6 @@ import { zargesLayout } from './zargesLayout';
 import { forgetStar, TABLE } from './tableScene';
 import { fadeIntro, followLoad, isIntroShown } from '../intro/introScreen';
 import { tableShareOf } from '../intro/introTimeline';
-import { nextFrame } from '../../render/core/warmUp';
 
 /** The chapter screen in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table
  * `balance` they are laid over), each one's model in `models`, chapter `focus` the one in the case; `controls` what its
@@ -223,15 +222,16 @@ async function reload(p: TableParts, id: string): Promise<void> {
   await load(p);
 }
 
-/** The screen drawn: the intro's held title (src/ui/intro/introScreen.ts) faded off the room once the game is ready and
- * the room drawn a frame or two more, the checks' hook set and their clock started. */
+/** The screen drawn: the intro's held title (src/ui/intro/introScreen.ts) set fading the moment the game is ready (its
+ * fade's own short delay lets the room draw first: a loading screen still shown once the game is ready is a fault to
+ * tools/smokeOwner.mjs), the checks' hook set and their clock started. */
 function shown(p: TableParts, startedAtMs: number): void {
   const { hook } = p;
   p.root.dataset.smoke = 'chapter';
   window.__tableShownAt ??= performance.now();
   hook.builtMs = Math.round(performance.now() - startedAtMs);
   hook.ready = !isStarting();
-  void whenGameReady().then(nextFrame).then(nextFrame).then(fadeIntro);
+  void whenGameReady().then(fadeIntro);
 }
 
 /** The screen the outer loop holds (src/game/stage.ts TableScreen). */

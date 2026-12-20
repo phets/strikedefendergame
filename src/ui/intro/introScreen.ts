@@ -123,7 +123,8 @@ export function followLoad(shareOf: () => number): void {
   if (run) run.shareOf = shareOf;
 }
 
-/** The held title faded off what is drawn under it (the bar shown full first), then taken away. */
+/** The held title faded off what is drawn under it (the bar shown full first; the fade starts 120 ms on, so what is
+ * under it has drawn), then taken away. Marked fading at once (`data-fading`), the checks' sign that it is going. */
 export function fadeIntro(): void {
   const root = run?.root ?? document.getElementById('splash');
   if (!root || root.dataset.fading) return;
