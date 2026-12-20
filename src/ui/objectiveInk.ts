@@ -203,33 +203,6 @@ function chevronCorners(x: number, y: number, ux: number, uy: number, out: Pt[])
   for (let k = 0; k < 6; k++) { const [u, v] = CHEVRON_CORNERS[k]!, p = out[k]!; p.x = x + ux * u - uy * v; p.y = y + uy * u + ux * v; }
 }
 
-/** How a chevron keeps clear of the buildings (the coordinator's ruling, 2026-12-20: a cutout must never sit on a roof,
- * drop down a wall or shift sideways, as a piece of film over the model houses did): the way's clearance read every
- * `stepM` m; a piece fades out once a building's reach comes within `fromM` m of its middle (its corners' reach and its
- * film's margin) and is whole again `rampM` m further off. */
-const CLEAR = { stepM: 5, fromM: Math.hypot(CHEVRON.lengthM / 2, CHEVRON.halfM) + 8, rampM: 25 } as const;
-
-/** Along the rounded way through `path`, every CLEAR.stepM m, how far the nearest of `buildings` lies, m (from its
- * middle less its reach). */
-export function wayClearance(path: readonly (readonly [number, number])[], buildings: readonly { x: number; y: number; reach: number }[]): Float32Array {
-  const w = wayOf(path), n = Math.floor(w.length / CLEAR.stepM) + 1, out = new Float32Array(n).fill(Infinity), at = new Float64Array(4);
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const p of w.pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
-  const near = buildings.filter(b => b.x > x0 - 200 && b.x < x1 + 200 && b.y > y0 - 200 && b.y < y1 + 200);
-  for (let k = 0; k < n; k++) {
-    placeOn(w, k * CLEAR.stepM, at);
-    for (const b of near) out[k] = Math.min(out[k]!, Math.hypot(b.x - at[0]!, b.y - at[1]!) - b.reach);
-  }
-  return out;
-}
-
-/** The share of a chevron's strength `d` m along a way whose clearance is `clear` (wayClearance): 0 over a building, 1
- * clear of every one. */
-export function clearShare(clear: Float32Array, d: number): number {
-  const c = clear[Math.max(0, Math.min(clear.length - 1, Math.round(d / CLEAR.stepM)))]!;
-  return Math.max(0, Math.min(1, (c - CLEAR.fromM) / CLEAR.rampM));
-}
-
 /** The objectives' ink of a battle on `plan` (none: it draws nothing), its tags upright to a camera turned `az`, in look
  * `look` (`?objInk=heavy` the round 2 mock's; else the light one). */
 export function createObjectiveInk(plan: ObjectivesPlan | undefined, az: number, look: Look = LOOK) {
@@ -255,17 +228,12 @@ export function createObjectiveInk(plan: ObjectivesPlan | undefined, az: number,
     if (!z) { const d = startOf(f, k), l = leftOf(f, k); z = zigzagOf(pointOf(f, d, l), pointOf(f, d, l + f.width), look.zigM, look.zigStepM); zigzags.set(k, z); }
     return z;
   };
-  /** Each arrow's clearance along its way (by its index; made at its first draw: the buildings never move). */
-  const clearances = new Map<number, Float32Array>();
-  /** Arrow `a`'s (the `k`-th) train in battle `s` at time `tS`, s: each chevron on its way, faded at the ends, and faded
-   * out while it would lie over a building (wayClearance). */
-  const train = (layer: MarkLayer, s: Battle, a: (typeof arrows)[number], index: number, tS: number) => {
-    let clear = clearances.get(index);
-    if (!clear) { clear = wayClearance(a.arrow.path, s.cfg.structures ?? []); clearances.set(index, clear); }
+  /** Arrow `a`'s train at time `tS`, s: each chevron on its way, faded at the ends. */
+  const train = (layer: MarkLayer, a: (typeof arrows)[number], tS: number) => {
     const n = Math.max(1, Math.ceil(a.way.length / CHEVRON.everyM));
     for (let k = 0; k < n; k++) {
       chevronAt(a.way.length, k, tS, slot);
-      const strength = slot[1]! * clearShare(clear, slot[0]!);
+      const strength = slot[1]!;
       if (strength < 0.05) continue;
       placeOn(a.way, slot[0]!, place);
       chevronCorners(place[0]!, place[1]!, place[2]!, place[3]!, corners);
@@ -283,7 +251,7 @@ export function createObjectiveInk(plan: ObjectivesPlan | undefined, az: number,
       for (const m of marks) layer.ground.fill(m.tint, m.fill);
       for (const a of arrows) {
         if (a.arrow.until !== undefined && done[a.arrow.until]) continue;
-        if (look.isTrain) train(layer, s, a, arrows.indexOf(a), nowMs / 1000);
+        if (look.isTrain) train(layer, a, nowMs / 1000);
         else layer.ground.polyline(a.outline, a.ink);
       }
       for (let k = 0; k < marks.length; k++) {

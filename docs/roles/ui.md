@@ -77,9 +77,7 @@ HOLD / DESTROY (not "flatten") / REACH / TAKE, B's and C's custom shapes on the 
   they read FILM_INKS). A fill on film is flat, so the felt's heavier rim round each of a chevron's four triangles (the
   seams he saw in the blue V) is gone. Each chevron is its centre line offset square to either side (CHEVRON_CORNERS:
   even arms, a mitred tip; the first cut tapered, its inner edges not parallel to its outer ones). Over houses a cutout
-  fades out while a building's reach lies within `CLEAR.fromM` of its middle and back in past it (`wayClearance`, made
-  once an arrow from the battle's buildings; the coordinator's ruling of 2026-12-20: never on a roof, down a wall or
-  shifted). M1's red train so goes quiet through the village east of Alpha and shows either side of it. Strokes stay thrown ink at 2 x PEN_M (a stroke on film is forced to the one
+  follows the roofs and walls and breaks up (as the aim's does). Strokes stay thrown ink at 2 x PEN_M (a stroke on film is forced to the one
   pen). The letters on film at 0.55 (`FILM_LETTERS`: a fill on film keeps its own alpha and read heavy at 1).
 - **Not done:** M2's held south stretch has no HOLD mark (the mock had none); a tag is written once upright to the
   opening view, so a turned camera reads it turned.
