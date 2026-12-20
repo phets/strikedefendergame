@@ -215,7 +215,9 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   plain data (`JOBS`), its result's buffers transferred back. With no worker, or one that failed, `offThread` rejects
   and the caller runs its own old path, so the result is the same to the bit (`tests/render/areaTreesJob.test.ts`).
   First job: the woods' trees (`areaTreesJob`: the road corridors and `areaTreesInPieces`), worked out while the
-  slopes' shade and the canopy hull are built on the page (woodsPart.ts).
+  slopes' shade and the canopy hull are built on the page (woodsPart.ts). Second: the marks' woods footprints
+  (`treeCoversJob`: woodsCover and crownsCover), started by `markLayer.startWoods` as soon as the trees are made
+  (`WorldContext.treesMade`) and taken by `setWoods` for those very trees; the trees go over copied.
 - **Next, biggest first:** the felt's fields (`feltOn`, pure on a layer's pixels), the briefings' painting
   (OffscreenCanvas; fonts would have to load in the worker), the relief paint, woods cover, acetate and grain, and the
   houses' shapes. Pure jobs could also start during the opening's idle seconds. Starting slices are `START_SLICE_MS`

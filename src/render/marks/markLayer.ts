@@ -27,6 +27,7 @@ import type { Ink, MarkGpu, Pt, Shape } from './markTypes';
 import { listEntriesUsed, send } from './markUpload';
 import { pickShape } from './markPick';
 import { WOODS, crownsCover, roofsCover, woodsCover } from './woodsCover';
+import { offThread } from '../core/workerPool';
 
 /** The buildings' footprint's cell, m. */
 const ROOF_CELL_M = 3;
@@ -87,6 +88,9 @@ export interface MarkLayer {
   /** The closed woods' footprint (woodsCover.ts) from the drawn trees (x, y, z, scale, turn, variant each), `step`
    * awaited between its passes: the ink over them lies on one canopy. */
   setWoods(trees: Float32Array, step?: () => Promise<void>): Promise<void>;
+  /** The same footprints of `trees` started in a load worker now (src/render/core/workerPool.ts), for `setWoods` given
+   * these very trees to take when they are done (the woods' part, as soon as its trees are made). */
+  startWoods(trees: Float32Array): void;
   /** The buildings' footprint (woodsCover.ts roofsCover) inside `within` (the table's box) from `roofTopAt`: the ink
    * over a roof lies on its own plane, whatever its height. */
   setRoofs(roofTopAt: (x: number, y: number) => number | null, within: { x0: number; y0: number; w: number; h: number }, step?: () => Promise<void>): Promise<void>;
@@ -145,6 +149,8 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
   gpu.roofs.minFilter = gpu.roofs.magFilter = THREE.NearestFilter; gpu.roofs.needsUpdate = true;
   gpu.heights.minFilter = gpu.heights.magFilter = THREE.LinearFilter;
   gpu.woods.minFilter = gpu.woods.magFilter = THREE.LinearFilter; gpu.woods.needsUpdate = true;
+  /** The woods' footprints started in a load worker (startWoods), for the trees they are of. */
+  let woodsAhead: { trees: Float32Array; covers: Promise<{ woods: Uint8Array; crowns: Uint8Array } | null> } | null = null;
   const shapes: Shape[] = [], anchors: { x: number; y: number; z: number }[] = [];
   const add = (space: 0 | 1, kind: number, p: number[], ink: Ink, anchor = -1) => { if (shapes.length < SHAPE_ROW * SHAPE_ROWS) shapes.push({ space, kind, p, ink, anchor }); };
   // (A polyline's segments carry how far along it each starts, so its dashes run on.)
@@ -256,10 +262,18 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       for (let k = 0; k < tops.length; k++) data[k] = THREE.DataUtils.toHalfFloat(tops[k]!);
       gpu.roofs.needsUpdate = true;
     },
+    startWoods(trees) {
+      // (The trees copied over as postMessage copies them; where there is no worker, or it fails, setWoods works the
+      // footprints out here, as before: the same cells.)
+      const covers = offThread('treeCovers', { trees, box, woodsSide: gpu.woods.image.width, crownsSide: gpu.crowns.image.width }).catch((e: unknown) => { console.warn(`the woods' footprints were worked out on the page: ${String(e)}`); return null; });
+      woodsAhead = { trees, covers };
+    },
     async setWoods(trees, step) {
-      (gpu.woods.image.data as Uint8Array).set(await woodsCover(trees, box, gpu.woods.image.width, step));
+      const ahead = woodsAhead?.trees === trees ? await woodsAhead.covers : null;
+      woodsAhead = null;
+      (gpu.woods.image.data as Uint8Array).set(ahead?.woods ?? await woodsCover(trees, box, gpu.woods.image.width, step));
       gpu.woods.needsUpdate = true;
-      (gpu.crowns.image.data as Uint8Array).set(await crownsCover(trees, box, gpu.crowns.image.width, step));
+      (gpu.crowns.image.data as Uint8Array).set(ahead?.crowns ?? await crownsCover(trees, box, gpu.crowns.image.width, step));
       gpu.crowns.needsUpdate = true;
     },
     pick: (px, ground, mpp, slop = 8) => pickShape(sentShapes, px, ground, mpp, slop),
