@@ -22,8 +22,9 @@ import { bankOf } from './frontRiver';
  * the window it looks in, m along the strip (`lo` to `hi`) and across it (`left` to `right`); and the lane it would
  * keep, m across the strip; and the bank of the area's river its place must be on (src/rules/frontRiver.ts bankOf;
  * 0 or absent: either); and whether it is one of ours (`isOurs`: never a place beyond the limit of advance,
- * src/rules/frontLimit.ts). */
-export interface Ask { isOurs?: boolean; key: number; from: XY; lo: number; hi: number; left: number; right: number; lane: number; bank?: 1 | 0 | -1 }
+ * src/rules/frontLimit.ts); and, at a battle's start, the places it may take at all (`keep`: the enemy's kept back from
+ * the border, src/rules/frontMirror.ts). */
+export interface Ask { isOurs?: boolean; keep?: (x: number, y: number) => boolean; key: number; from: XY; lo: number; hi: number; left: number; right: number; lane: number; bank?: 1 | 0 | -1 }
 
 /** What the places are chosen on: the front, its ground, the battle's roads, and the room a tank keeps from a road's
  * middle, m. */
@@ -140,7 +141,7 @@ function weighSpots(on: SpotGround, ask: Ask, apart: number): void {
     const score = g.worth[cellAt(g, depth, across)]! + r.taste * taste + (r.spread * Math.min(room, 2 * r.apart)) / (2 * r.apart) - (r.pull * Math.abs(across - ask.lane)) / r.shift - (r.far * Math.hypot(depth - fromDepth, across - fromAcross)) / 100;
     if (FOUND.n === 3 && score <= FOUND.score[2]!) continue;
     const p = pointOf(f, depth, across);
-    if ((on.routes.length && isNearRoad(on.routes, p, on.room)) || (ask.bank && g.rivers && bankOf(g.rivers, p.x, p.y) !== ask.bank)) continue;
+    if ((ask.keep && !ask.keep(p.x, p.y)) || (on.routes.length && isNearRoad(on.routes, p, on.room)) || (ask.bank && g.rivers && bankOf(g.rivers, p.x, p.y) !== ask.bank)) continue;
     keepFound(depth, across, score);
   }
 }

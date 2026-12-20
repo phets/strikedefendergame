@@ -45,6 +45,17 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - 6 stands (`BALANCE.fleet.stands`).
   - The pacing guidelines (last-star upgrade and the like) are guidelines, not rules. Don't chase every bot.
 
+## Current state (2026-12-20): ULSTER's enemy line starts back from the border
+
+The owner, of ULSTER's start: "look at how several red units start across the border. They shouldn't. In mission 1 we
+held the border. They should be as far away from the border as the blue units are." `front.theirs.back: "mirror"`
+(src/rules/frontMirror.ts, only ULSTER asks for it): at the start each enemy vehicle takes a place at least as far
+beyond the border (`front.fence`) as our tanks on its stretch stand short of it on average, and no nearer any border
+point within its zone's radius (fire.range / 2) than our nearest tank, so the zones meet on the border. His line's
+`apart` is set to hold those places (beyond his stand-off on stretches 1 to 3: [186, 266, 411, 206, 186]); a line kept
+beyond his stand-off holds there until ours come on and never opens further (front.ts standOff). Tests:
+tests/frontMirror.test.ts. Shot: docs/shots/m2-red-start/geisa-nw-start.png (his camera at the start).
+
 ## Current state (2026-12-20): ULSTER's push to NW Geisa and its limit of advance
 
 The owner drew on an ULSTER (geisa-nw, m2.json) battle: a circle round Geisa's north-west quarter, blue chevrons

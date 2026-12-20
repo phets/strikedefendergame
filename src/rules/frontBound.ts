@@ -176,18 +176,24 @@ export function joinLine(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: F
 /** Where a tank stands at the battle's start on stretch `k`, the `j`th of its side's `each` there, its line `line` m
  * along the strip: a place of its own in the line's band round its share of the stretch (written into AT; the other
  * places taken are the asker's, src/rules/frontSpots.ts takePlace, and this one is added to them). */
-export function standAt(on: SpotGround, seed: number, id: string, k: number, j: number, each: number, line: number, isOurs: boolean): { depth: number; across: number } {
+export function standAt(on: SpotGround, seed: number, id: string, k: number, j: number, each: number, line: number, isOurs: boolean, keep?: (x: number, y: number) => boolean): { depth: number; across: number } {
   const f = on.f, band = bandOf(f), key = keyOf(seed, id), share = f.width / each, mid = leftOf(f, k) + (j + 0.5) * share, lane = mid + (noise(key, 5, 6) - 0.5) * share * 0.7, reach = Math.max(share / 2, f.spots.apart / 2);
   const from = pointOf(f, line, lane);
   ASK.key = key; ASK.isOurs = isOurs; ASK.from.x = from.x; ASK.from.y = from.y; ASK.lane = lane; ASK.bank = bankFor(f, on.g, k, line);
   ASK.left = Math.max(leftOf(f, k) + SIDE_M, lane - reach); ASK.right = Math.min(leftOf(f, k) + f.width - SIDE_M, lane + reach);
   ASK.lo = line - (isOurs ? band.back : band.fwd); ASK.hi = line + (isOurs ? band.fwd : band.back);
-  const n = findSpots(on, ASK);
+  ASK.keep = keep;
+  let n = findSpots(on, ASK);
+  // (A place kept back, src/rules/frontMirror.ts: further back a band at a time until one is found.)
+  for (let row = 1; keep && !n && row <= KEEP_ROWS; row++) { const deeper = (isOurs ? -1 : 1) * row * (band.fwd + band.back); ASK.lo = line - (isOurs ? band.back : band.fwd) + deeper; ASK.hi = line + (isOurs ? band.fwd : band.back) + deeper; n = findSpots(on, ASK); }
+  ASK.keep = undefined;
   AT.depth = n ? FOUND.depth[0]! : line; AT.across = n ? FOUND.across[0]! : lane;
   takePlace(AT.depth, AT.across);
   return AT;
 }
 const AT = { depth: 0, across: 0 };
+/** How many bands further back a place kept back from the border is looked for (standAt). */
+const KEEP_ROWS = 4;
 
 /** The gaps of the tanks knocked out since the last step seen to: each one's nearest running neighbour of its side on
  * its stretch, to its left and to its right, is to shift `bound.close` of the way toward its place, after a wait of

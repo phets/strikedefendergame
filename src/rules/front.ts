@@ -117,6 +117,7 @@ import { isHeldFront, isHoldWon, watchHold } from './frontReserve';
 import { isTakeHeld, watchTake } from './frontTake';
 import { refillLine } from './frontRefill';
 import { sendPush } from './frontPush';
+import { backOf, borderReach, isBackFrom } from './frontMirror';
 import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
 import { apartOf, frameOf, standOffOf, gapToPoint, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
@@ -217,20 +218,36 @@ export function newFront(b: Balance, routes: readonly Route[], seed = 0): { fron
     }
   }
   clearTaken();
+  // (His line kept as far beyond the border as ours stands short of it: src/rules/frontMirror.ts.)
+  // (His zone, a circle of half his reach, src/ui/frontZones.ts, stops on the border.)
+  const kept = backOf(f, front.ours), reach = kept ? borderReach(f, front.ours, f.fire.range / 2) : [], keepOf = (k: number) => (kept ? (x: number, y: number) => isBackFrom(f, kept[k]!, reach, f.fire.range / 2, x, y) : undefined);
   for (let k = 0; k < f.stretches; k++) {
     const line = theirDepth(f, q, front, k, 0), each = isWaterAt(f, k, line) ? 0 : onStretch(f.theirs.each, k);
     for (let j = 0; j < each; j++) {
-      const id = `f${k}-${j}`, { depth, across } = standAt(on, seed, id, k, j, each, line, false);
+      const id = `f${k}-${j}`, { depth, across } = standAt(on, seed, id, k, j, each, line, false, keepOf(k));
       theirs.push({ id, type: f.theirs.type, route: 0, slot: j, along, hp: b.types[f.theirs.type]?.hp ?? 100, reloadAt: firstShot(f, k, j, each, false), wave: -1, at: pointOf(f, depth, across), facing: back, stretch: k, across, depth, behind: 0 });
     }
   }
   (f.theirs.with ?? []).forEach((w, n) => {
     const k = w.stretch, line = theirDepth(f, q, front, k, w.behind);
     if (isWaterAt(f, k, line)) return;
-    const id = `g${n}`, { depth, across } = standAt(on, seed, id, k, 0, 1, line, false);
+    const id = `g${n}`, { depth, across } = standAt(on, seed, id, k, 0, 1, line, false, keepOf(k));
     theirs.push({ id, type: w.type, route: 0, slot: 0, along, hp: b.types[w.type]?.hp ?? 100, reloadAt: 0, wave: -1, at: pointOf(f, depth, across), facing: back, stretch: k, across, depth, behind: w.behind });
   });
+  if (kept) keepApart(f, front, theirs);
   return { front, theirs };
+}
+
+/** His line kept back at the start (src/rules/frontMirror.ts): on each stretch, as far beyond ours (`apart`) as his
+ * line tanks' places need to stand in their band (the deepest of them `spots.back` m behind his line at the most);
+ * never nearer than his stand-off. */
+function keepApart(f: FrontSpec, front: FrontState, theirs: readonly Vehicle[]): void {
+  const back = f.spots.back;
+  front.apart = front.line.map((line, k) => {
+    let deepest = -Infinity;
+    for (const v of theirs) if (v.stretch === k && !v.behind && v.depth !== undefined) deepest = Math.max(deepest, v.depth);
+    return Math.max(standOffOf(f), deepest - back - line);
+  });
 }
 
 /** The step's counts on each stretch (kept between steps: no list is made in a step): the tanks that count for its
@@ -392,12 +409,15 @@ function moveFront(f: FrontSpec, front: FrontState): void {
 /** The stand-off on stretch `k` after its line moved `back` m toward our edge this step (under 0: forward): while
  * ours stand on it and fight, the enemy's line stands where it is as ours give ground, until they are as far as his
  * stand-off (src/rules/frontFrame.ts standOffOf), and only then comes on with them; ours coming forward close it
- * again, to the mission's `gap` at the nearest, past which he gives ground. A group falling back with ours on two
+ * again, to the mission's `gap` at the nearest, past which he gives ground. A line kept back beyond his stand-off at the
+ * start (src/rules/frontMirror.ts) holds there until ours come on. A group falling back with ours on two
  * sides (`isFlankedBack`) and a stretch with none of ours (the fight won: he comes on) keep it as it is. */
 function standOff(f: FrontSpec, front: FrontState, k: number, back: number, isFlankedBack: boolean): void {
   const was = apartOf(f, front, k);
   if (isFlankedBack || !OURS_ON[k] || !THEIRS_ON[k]) return;
-  const next = Math.max(f.theirs.gap, Math.min(standOffOf(f), was + back));
+  // (Kept back beyond his stand-off at the start, src/rules/frontMirror.ts: he holds his ground there; ours coming on
+  // close it, ours giving ground never open it further.)
+  const next = was > standOffOf(f) ? Math.max(f.theirs.gap, was + Math.min(0, back)) : Math.max(f.theirs.gap, Math.min(standOffOf(f), was + back));
   if (next === was) return;
   (front.apart ??= front.line.map(() => standOffOf(f)))[k] = next;
 }
