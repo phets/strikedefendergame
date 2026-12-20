@@ -13,7 +13,7 @@
  * @module
  */
 import { feltOn } from '../table/feltStroke';
-import { canvasOf, seeded } from '../table/slideArt';
+import { canvasOf, seeded, type Picture } from '../table/canvasKit';
 import { A4, ASPECT, FIGURE, HANDS, lettersAt, mmV, PEN_TIP, scaleU, SLIDE_H, UNDER_MM, type Box, type Hand, type Ink, type Item, type Slide } from './boardLayout';
 import { briefJobPhase, briefMapCanvas, briefMapJob, type MapKit } from './briefArt';
 import { drawingImage, isDrawingComing } from './upgradeArt';
@@ -56,8 +56,9 @@ const TEX_MM = SLIDE_H * mmV(1);
  * faces' stems are hairlines on the sheet's scale. */
 const INK_MM: Readonly<Record<Hand, number>> = { typed: 0.4, lettered: 0.3 };
 
-/** A mark painted: its picture (the felt laid, held in white: multiplied on) and where its origin lies in it, px. */
-interface Painted { c: HTMLCanvasElement; ox: number; oy: number }
+/** A mark painted: its picture (the felt laid, held in white: multiplied on; a bitmap when painted in the briefings'
+ * worker, briefWorker.ts) and where its origin lies in it, px; a writing's also its width, px. */
+export interface Painted { c: Picture; ox: number; oy: number; w?: number }
 
 /** The marks painted, by what they are (a page's worth: the three panels' words, the figures a drag passes). */
 const kept = new Map<string, Painted>();
@@ -73,13 +74,27 @@ function onGpu(src: HTMLCanvasElement): HTMLCanvasElement {
   return c;
 }
 
-/** Whether the sheets' two faces are in (a mark painted before them would be kept in the fallback face). */
-let faceReady = false;
+/** The marks painted, by what they are, with their pictures (the briefings' worker hands them to the page:
+ * briefWorker.ts). */
+export const keptMarks = (): [string, Painted][] => [...kept];
+
+/** Marks painted elsewhere (the briefings' worker: the very same marks) kept, where the page has none of its own yet. */
+export function keepMarks(marks: readonly (readonly [string, Painted])[]): void {
+  for (const [key, p] of marks) if (!kept.has(key)) kept.set(key, p);
+}
+
+/** Whether the sheets' two faces are in (a mark painted before them would be kept in the fallback face), and the urls
+ * they came from (the briefings' worker loads the same). */
+let faceReady = false, faceUrls: Readonly<Record<Hand, string>> | null = null;
+
+/** The faces of the page or of the worker (a worker has no document: its own `fonts`). */
+const fontSet = (): FontFaceSet => (typeof document !== 'undefined' ? document.fonts : (self as unknown as { fonts: FontFaceSet }).fonts);
 
 /** A face named `name` made ready from `url` (once a page). */
 async function faceIn(name: string, url: string, sample: string): Promise<void> {
-  if (![...document.fonts].some(f => f.family.replace(/["']/g, '') === name && f.status === 'loaded')) document.fonts.add(await new FontFace(name, `url(${url})`).load());
-  await document.fonts.load(`100px "${name}"`, sample);
+  const fonts = fontSet();
+  if (![...fonts].some(f => f.family.replace(/["']/g, '') === name && f.status === 'loaded')) fonts.add(await new FontFace(name, `url(${url})`).load());
+  await fonts.load(`100px "${name}"`, sample);
 }
 
 /** A hand's face's name (its CSS family's first). */
@@ -89,8 +104,11 @@ const faceOf = (hand: Hand): string => HANDS[hand].family.split(',')[0]!.replace
  * made ready from their urls, before any slide is painted. */
 export async function slideFaceIn(urls: Readonly<Record<Hand, string>>): Promise<void> {
   await Promise.all([faceIn(faceOf('typed'), urls.typed, 'ABC 0123'), faceIn(faceOf('lettered'), urls.lettered, 'POINT ALPHA 1985')]);
-  faceReady = true;
+  faceReady = true; faceUrls = urls;
 }
+
+/** The urls the slides' faces came from (null: not in yet). */
+export const slideFaceUrls = (): Readonly<Record<Hand, string>> | null => faceUrls;
 
 /** Whether the slides' faces are ready to paint with. */
 export const isFaceReady = (): boolean => faceReady;
@@ -261,7 +279,7 @@ export const HOVER_PEN = { rgb: PEN.black.map(c => c / 255) as [number, number, 
  * the most a soft patch thins it; `patchMm` its size); the felt tip's ink dried slightly darker at its stroke's edges
  * (`feltCore`: the light its core lets through more, of the whole; `coreOf` its width, of the tip). No toner specks, no
  * blots at a stroke's ends. `?traces=off` leaves them out (the before-and-after pictures only). */
-const TRACES = { on: typeof location === 'undefined' || new URLSearchParams(location.search).get('traces') !== 'off', letter: 0.8, within: 0.22, patchMm: 1.1, feltCore: 0.075, coreOf: 0.45 } as const;
+export const TRACES = { on: typeof location === 'undefined' || new URLSearchParams(location.search).get('traces') !== 'off', letter: 0.8, within: 0.22, patchMm: 1.1, feltCore: 0.075, coreOf: 0.45 } as const;
 
 /** A ruled line `len` px long, `tip` px wide, in `ink`, along x (origin its left end's middle): one straight stroke
  * along a ruler, square-ended (no pen-down blot at either end: the owner, 2026-12-13), its pressure swelling slowly
