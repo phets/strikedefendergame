@@ -7,7 +7,8 @@
  *
  * - `drawn`: at the start, from the owner's own camera (fitted to his screenshot): OBJ NW GEISA and the road's chevrons;
  * - `column`: the push's first tanks on the road through the south woods, from 900 m;
- * - `posts`: later, the owner's camera again, the posts along the road;
+ * - `posts`: later (or once the battle is over, `stoodAt` in the report), the owner's camera again, the posts along
+ *   the road;
  * - `posts-road`, `posts-nw`: the road and NW Geisa from 650 m (play distance).
  *
  *   node tools/pushShots.mjs <out folder>
@@ -27,7 +28,7 @@ const mission = JSON.parse(readFileSync('src/missions/geisa/m2.json', 'utf8')), 
 /** The owner's camera when he drew on ULSTER (fitted to his screenshot, 2000 x 945). */
 const OWNER = { at: { x: 294, y: -3694 }, az: -0.004, el: 0.777, dist: 2080 };
 /** When each later shot is taken, game time, s. */
-const COLUMN_S = 230, POSTS_S = 420;
+const COLUMN_S = 170, POSTS_S = 215;
 
 /** Whether (x, y) lies inside the outline `pts` (the even-odd count). */
 function isInside(pts, x, y) {
@@ -54,14 +55,21 @@ try {
     report.shots[name] = { path, time: await page.evaluate(() => window.__strike.time()) };
   };
   await shot('drawn', `window.__strike.lookFrom(${JSON.stringify(OWNER)})`);
-  if (await page.evaluate(() => window.__strike.isPaused())) await page.keyboard.press('Space');
   await page.evaluate(() => window.__strike.setSpeed(4));
+  /** The battle paused (`want` true) or running, by the space bar, pressed only when it is not so already. */
+  const pausedTo = async want => { if ((await page.evaluate(() => window.__strike.isPaused())) !== want) await page.keyboard.press('Space'); };
   /** Runs the battle to game time `t`, reading our tanks every two seconds. */
   const runTo = async t => {
+    let was = -1, still = 0;
     while ((await page.evaluate(() => window.__strike.time())) < t) {
+      await pausedTo(false);
       await page.waitForTimeout(2000);
       const r = await page.evaluate(() => ({ time: window.__strike.time(), tanks: (window.__strike.front()?.tanks ?? []).filter(q => q.side === 'ours' && q.hp > 0) }));
       report.samples++;
+      // (A battle over, won or lost, stands still: the run stops there.)
+      still = r.time === was ? still + 1 : 0;
+      was = r.time;
+      if (still >= 3) { report.stoodAt = r.time; return; }
       for (const q of r.tanks) {
         if (isInside(limit, q.x, q.y)) report.beyond.push(`${q.id} (${q.x.toFixed(0)}, ${q.y.toFixed(0)}) ${r.time.toFixed(1)} s`);
         if (q.id[0] === 'q') (report.push[q.id] ??= []).push([+r.time.toFixed(1), Math.round(q.x), Math.round(q.y), q.isOnRoad ? 'road' : 'post']);
@@ -69,11 +77,10 @@ try {
     }
   };
   await runTo(COLUMN_S);
-  await page.keyboard.press('Space');
+  await pausedTo(true);
   await shot('column', () => window.__strike.lookAtPoint(-450, -3930, 900));
-  await page.keyboard.press('Space');
   await runTo(POSTS_S);
-  await page.keyboard.press('Space');
+  await pausedTo(true);
   await shot('posts', `window.__strike.lookFrom(${JSON.stringify(OWNER)})`);
   await shot('posts-road', () => window.__strike.lookAtPoint(-300, -3900, 650));
   await shot('posts-nw', () => window.__strike.lookAtPoint(300, -3900, 650));
