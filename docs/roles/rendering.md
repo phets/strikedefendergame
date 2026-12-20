@@ -239,7 +239,7 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   remake the band meshes), so the meshes walked are those the table draws. The table draws only what it shows
   (`setOnTable` hides the battle's own things), not the units it never draws. The lay-in then draws the table's own
   two frames only. Anywhere else (a map switch, a world laid in, `?noWorld`) the table walks it itself, as before.
-  Figures (built file, 5080, vsync, `tools/loadProfile.mjs`, 2 runs each): the load, from the world's start to the
+  Figures (built file, 5080, vsync, `tools/loadProfile.mjs`, 2 runs each, on main 5b91d39f, before #745 and #746): the load, from the world's start to the
   game ready, 22.1/22.0 s before, 17.4/16.8 s after; from the world ready to the game ready, 5.65/5.65 s before,
   0.07/0.07 s after; the page only waiting on the GPU (half seconds under 25 % busy) over the load, 3.0/2.5 s before,
   0.5/1.5 s after. The world's own walk takes about 0.6 s longer (6.8 to 7.4 s). smoke:owner's worst early frame is
