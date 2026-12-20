@@ -4,7 +4,7 @@
  * on the GPU, `?mission=geisa-nw` played at four times the speed by a stand-in that knocks out the enemy's vehicles
  * still on their roads every 10 s of game time and calls the HOG on a column's lead when it can, so our line pushes
  * to its banks and our platoons are sent to the far stretches. Shots, once the clock passes each time (or the battle
- * ends): the Ulster south of Geisa's houses (where the owner saw one of ours in the water) and Geisa's west edge
+ * ends): over the tank of ours nearest the river on stretches 1-3, the Ulster south of Geisa's houses (where the owner saw one of ours in the water) and Geisa's west edge
  * (where our platoons now leave the L1026), close and wide, and the whole front. report.json lists each shot's time,
  * the lines, and every tank of either side standing in the river's water away from a bridge (none is the rule:
  * tests/ulsterRiver.test.ts).
@@ -45,6 +45,7 @@ try {
   const [width, height] = (process.env.VIEW ?? '1366x768').split('x').map(Number);
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', e => { report.errors.push(String(e)); console.error(`ulsterRiverShots: page error: ${e}`); code = 1; });
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) report.errors.push(m.text().slice(0, 400)); });
   await page.goto(`${origin}look/game.html?mission=geisa-nw${query ? `&${query}` : ''}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30 && !!window.__strike.front(), null, { timeout: 300000 });
   await page.evaluate(() => window.__strike.setSpeed(4));
@@ -71,6 +72,13 @@ try {
       await page.waitForTimeout(900);
       await page.screenshot({ path: join(out, `${tag}-${name}.png`) });
     }
+    // (And over the tank of ours on stretches 1-3 nearest the river's east, its bank.)
+    const near = (await state()).front?.tanks.filter(t => t.side === 'ours' && t.hp > 0 && !t.isOnRoad && t.stretch >= 1 && t.stretch <= 3).sort((a, b) => b.x - a.x)[0];
+    if (near) {
+      await page.evaluate(([px, py]) => window.__strike.lookAtPoint(px, py, 420), [near.x + 60, near.y]);
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: join(out, `${tag}-bank.png`) });
+    }
     const q = await state();
     report.shots.push({ tag, time: q.time, lines: q.front?.stretches.map(s => Math.round(s.line)) ?? [], ours: q.front?.ours, theirs: q.front?.theirs });
     console.log(`ulsterRiverShots: ${JSON.stringify(report.shots.at(-1))}`);
@@ -78,7 +86,7 @@ try {
   };
   await playTo(300);
   await shoot('a');
-  await playTo(560);
+  await playTo(370);
   await shoot('b');
 } catch (e) {
   report.errors.push(String(e?.stack ?? e));
