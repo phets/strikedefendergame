@@ -59,7 +59,7 @@ Run npm run pack:assets (needs toktx), or npm run pack:copy -- <a checkout that 
 const PAYLOAD = /[\\/](packed|areas)[\\/]|[\\/]assets[\\/]ground[\\/]/;
 await build({
   configFile: false, base: './', publicDir: false, logLevel: 'warn',
-  build: { outDir: OUT, emptyOutDir: true, target: 'es2022', assetsInlineLimit: file => !PAYLOAD.test(file), chunkSizeWarningLimit: 8000, rollupOptions: { input: 'look/game.html' } },
+  build: { outDir: OUT, emptyOutDir: true, target: 'es2022', assetsInlineLimit: file => !PAYLOAD.test(file), chunkSizeWarningLimit: 8000, rollupOptions: { input: 'look/game.html', output: { inlineDynamicImports: true } } },
 });
 
 /** Every file under `dir`. */

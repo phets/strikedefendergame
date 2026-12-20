@@ -40,7 +40,7 @@ import { mountLiveReadout } from '../room/roomLiveDev';
 import { createChapterTable } from './chapterTable';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
-import { beginStartup, gameReady, isStarting, loadShareOf, openingShare, openingStep, setStartProgress, startShare } from '../../game/startup';
+import { beginStartup, gameReady, isStarting, loadShareOf, openingShare, openingStep, setStartProgress, startProgress, startShare, whenGameReady } from '../../game/startup';
 import { createCameraRig } from './cameraRig';
 import { createHitLayer } from './hitLayer';
 import { createTableState, nextOf, type TableParts } from './tableState';
@@ -53,7 +53,9 @@ import { createTableBrief } from './tableBrief';
 import { createOpening, isOpeningOff } from './tableOpening';
 import { zargesLayout } from './zargesLayout';
 import { forgetStar, TABLE } from './tableScene';
-import { fadeOlive, runOliveBar } from '../oliveScreen';
+import { fadeIntro, followLoad, isIntroShown } from '../intro/introScreen';
+import { tableShareOf } from '../intro/introTimeline';
+import { nextFrame } from '../../render/core/warmUp';
 
 /** The chapter screen in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table
  * `balance` they are laid over), each one's model in `models`, chapter `focus` the one in the case; `controls` what its
@@ -62,10 +64,11 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   const hook = installTableHook();
   // (The page's start: every warm-up whole until the start is done, src/game/startup.ts.)
   beginStartup();
-  // (The olive screen's line following the opening's load: src/ui/oliveScreen.ts.)
-  runOliveBar(openingShare);
+  // (The intro's held title's bar following the room's and the battle's load: src/ui/intro/introScreen.ts.)
+  followLoad(() => tableShareOf(openingShare(), startProgress()));
   const startedAtMs = performance.now(), root = mountRoot(host, gpu.canvas);
-  const query = new URLSearchParams(location.search), openingOff = isOpeningOff(query);
+  // (The intro is the opening now (the owner, 2026-12-20): under it the room opens at once, its load behind the held title.)
+  const query = new URLSearchParams(location.search), openingOff = isOpeningOff(query) || isIntroShown();
   const rd = createTableRenderer(gpu, query);
   hook.rung = rd.heldAt ?? 0;
   rd.take();
@@ -220,16 +223,15 @@ async function reload(p: TableParts, id: string): Promise<void> {
   await load(p);
 }
 
-/** The screen drawn: the olive screen (the owner, 2026-12-11, "a flat military olive green screen with POINT ALPHA 1985
- * written in military font, small, in the middle of the screen", src/ui/oliveScreen.ts) faded over
- * the opening's first frame, the checks' hook set and their clock started. */
+/** The screen drawn: the intro's held title (src/ui/intro/introScreen.ts) faded off the room once the game is ready and
+ * the room drawn a frame or two more, the checks' hook set and their clock started. */
 function shown(p: TableParts, startedAtMs: number): void {
   const { hook } = p;
   p.root.dataset.smoke = 'chapter';
   window.__tableShownAt ??= performance.now();
   hook.builtMs = Math.round(performance.now() - startedAtMs);
   hook.ready = !isStarting();
-  fadeOlive();
+  void whenGameReady().then(nextFrame).then(nextFrame).then(fadeIntro);
 }
 
 /** The screen the outer loop holds (src/game/stage.ts TableScreen). */

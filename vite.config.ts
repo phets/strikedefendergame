@@ -10,6 +10,7 @@ export default defineConfig({
   base: './',
   publicDir: false,
   // Every asset inlined (the area's files as data URLs), so tools/inline.mjs can make one file opened from disk.
-  build: { outDir: 'dist', target: 'es2022', chunkSizeWarningLimit: 4000, assetsInlineLimit: () => true },
+  // (One script: the entries' dynamic imports, run once the intro's title is held, src/main.ts, kept in it.)
+  build: { outDir: 'dist', target: 'es2022', chunkSizeWarningLimit: 4000, assetsInlineLimit: () => true, rollupOptions: { output: { inlineDynamicImports: true } } },
   test: { include: ['tests/**/*.test.ts'] },
 } as never);
