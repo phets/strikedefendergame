@@ -118,6 +118,24 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-12-17)
 
+- **No slope-scaled depth bias on the ground's layers** (`look/tank-under-road`; the owner, 2026-12-20: "a tank becomes
+  hidden under a road as I zoom out"). Cause: the far roads (farGround.ts `farRoadsInPieces`, factor −6, units −12) and
+  the far ground (−2/−4) overlap the patch's outer 260 m (`BLEND`), where the columns drive; a slope-scaled bias
+  (`polygonOffsetFactor`) moves a surface toward the eye by a multiple of one pixel's depth span, which grows with the
+  distance and the flatness of the view: about 3.6 m at 1000 m and 0.75 rad, so a tank there sank into the road from
+  450 m out and was gone by 1000 m. Now `src/render/ground/groundBias.ts`: every layer laid on the ground (far ground,
+  far roads, drives, the border strip, rubble, the vehicles' blob shadows) takes `biasTowardEye(material, steps)`, a
+  constant bias in depth-buffer steps (`GROUND_BIAS`; one step is distance² / near × 2^-24 m, `biasMetres`: 3 cm at
+  1000 m, 12 cm at 2000), and its height over the ground is geometric. The far roads on the patch lie
+  `ROAD_LIFT_ON_PATCH` (10 cm) over the higher of the patch's surface and the far ground's drawn triangles
+  (`farRoadHeight`), not ROAD_LIFT's 35 cm. The far ground's nodes on the patch are raised by the most the patch's
+  surface stands over their triangles (`patchNodeHeight`, sampled every 3 m, cached per grid and surface): without the
+  slope bias the 30 m triangles' sag showed the patch through as hard-edged pale blobs in the overlap. The battle camera's near plane is `BATTLE_NEAR` there (the bias's metres
+  scale with 1 / near: raising near is the next lever if a layer ever fights). Pinned by
+  `tests/render/groundBias.test.ts`. Shots: `node tools/roadZoomShots.mjs <look file> <out> [mission] [n]` (crops round
+  the first road vehicles at `DISTS`). **Left:** the effects' ground layers (blastGround's scorch and splat, booms'
+  disc and ring, smoke's shadow, farRivers) still carry a slope factor; they are brief or off the patch.
+
 - **The air defence's reach as projector lines, its fire subtle** (`look/air-defence-reach-lines`; the owner, 2026-12-17:
   the AAA's reach a yellow line, the SAM's a purple one, the AAA still firing but in short realistic bursts).
   `src/ui/reachLines.ts` draws a ring of thrown ink in the one pen at the rules' range (`AaSpec.range`; the rules' reach

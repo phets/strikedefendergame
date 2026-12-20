@@ -12,6 +12,7 @@ import * as THREE from 'three/webgpu';
 import { abs, float, mix, mx_noise_float, positionWorld, sin, smoothstep, step, uv, vec3 } from 'three/tsl';
 import type { PropPlace } from './propPlacement';
 import type { HeightFn } from '../types';
+import { biasTowardEye, GROUND_BIAS } from '../ground/groundBias';
 
 /** A table's border as course.py writes it: the control strip's middle line and width, and the kit's places (the
  * area's frame, m; `turn` about up, props.ts). */
@@ -110,9 +111,7 @@ export function controlStrip(course: BorderCourse, groundAt: HeightFn): THREE.Me
   // (The strip's edges frayed into the grass; the foot's soft, darkest under the fence.)
   material.opacityNode = mix(smoothstep(float(1), float(0.88), edge.add(fray)), smoothstep(float(1), float(0.2), edge).mul(0.85), isFoot);
   material.alphaHash = true;
-  material.polygonOffset = true;
-  material.polygonOffsetFactor = -2;
-  material.polygonOffsetUnits = -2;
+  biasTowardEye(material, GROUND_BIAS.ribbon);
   const mesh = new THREE.Mesh(stripGeometry(course, groundAt), material);
   mesh.name = 'control strip';
   mesh.receiveShadow = true;
