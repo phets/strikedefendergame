@@ -199,6 +199,28 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   (`worldLayer.ts` `warm`, `warmInSlices`), its node materials built on the main thread inside each slice's draw. The
   same on both screens; smoke:owner reports it ungated (`IS_LATE_GATED`).
 
+## Current state (2026-12-20): the load's work off the page's thread
+
+- **The owner, 2026-12-20:** "We definitely need to do this, even before it becomes a desktop app" (the load's work
+  in workers). `tools/loadProfile.mjs <out> [WxH] [query]` profiles a cold start to gameReady, headless on the GPU,
+  vsync on. It records a 1 ms CPU profile charged by module (`LOAD_MODE=dev`: the vite server, every module named) and
+  by the library at the top, a trace of every thread, the long tasks, and when each world stage is first seen.
+  Breakdown of 2026-12-20 (built file, 5080): the battle's load starts on the title's still frame (~19.9 s). The world is
+  ready at ~38 s and gameReady at ~48.7 s, so the load is ~29 s. The page thread is busy 21 s and idle 24 s; when it is
+  idle, the GPU process's compilers are working (async already). KTX2 and meshopt already decode in workers. The largest
+  main-thread items: the briefings' canvas painting (~4 s), three's node building in the warm-ups (~2.7 s), the woods'
+  trees (~2 s), the felt stroke (~1.6 s) and GC (1.3 to 1.9 s).
+- **The load workers** (`src/render/core/workerPool.ts`, `jobs.ts`, `jobWorker.ts`, `?worker&inline` so the one-file
+  page needs no file): `hardwareConcurrency / 2` workers (1 to 4), made on the first job. A job is a pure function of
+  plain data (`JOBS`), its result's buffers transferred back. With no worker, or one that failed, `offThread` rejects
+  and the caller runs its own old path, so the result is the same to the bit (`tests/render/areaTreesJob.test.ts`).
+  First job: the woods' trees (`areaTreesJob`: the road corridors and `areaTreesInPieces`), worked out while the
+  slopes' shade and the canopy hull are built on the page (woodsPart.ts).
+- **Next, biggest first:** the felt's fields (`feltOn`, pure on a layer's pixels), the briefings' painting
+  (OffscreenCanvas; fonts would have to load in the worker), the relief paint, woods cover, acetate and grain, and the
+  houses' shapes. Pure jobs could also start during the opening's idle seconds. Starting slices are `START_SLICE_MS`
+  1 s by the owner's choice, so the load's long tasks are by design until he says otherwise.
+
 ## Current state (2026-12-18)
 
 - **The ops room's UNITS sheet** (`art/ops-room-p9`, `?room=ops` only, P9 of the build plan, the owner's answer 1 of
