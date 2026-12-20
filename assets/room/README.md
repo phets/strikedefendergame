@@ -12,7 +12,7 @@ packs them to packed/room/*.ktx2 (colour and data ETC1S, normals UASTC).
 
 # The operations room (P4: shell, bays, map table)
 
-The ops-room main screen's room (the owner's decision of 2026-12-17; behind `?room=ops` until P11), made by us in
+The ops-room main screen's room (the owner's decision of 2026-12-17; the game's main screen with no flag since 2026-12-20, the old sand table behind `?room=table`), made by us in
 Blender by script, round the map the chapter's sand table lays. **Shown in game by src/ui/room/opsRoom.ts and
 roomModules.ts**, which lay the modules out by the room's layout (its walls' runs, its floor) and merge them.
 

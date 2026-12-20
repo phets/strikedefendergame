@@ -121,7 +121,9 @@ This game is WebGPU (HOUSE-RULES 0).
 The owner's decision (2026-12-18): the ops room's layouts are iterated in a live, real-time-lit view that shows a
 change within seconds. The bake runs only once he approves a layout.
 
-- **The page:** `http://localhost:5199/look/game.html?opening=off&room=ops&live=1`, on the tower. It is served by the
+- **The page:** `http://localhost:5199/look/game.html?opening=off&room=ops&live=1`, on the tower (`room=ops` is the
+  default since 2026-12-20 and may be left out; `live=1` adds only the hot rebuild, the camera following the layout and
+  the readout's key, `isLiveRoom`). It is served by the
   dev server in the worktree `C:/Users/fabio/Documents/sdg-live` (branch `art/ops-room-live` or its successor).
   - Start it: `node tools/roomLive.mjs start [port]`. It runs detached, with no window, and outlives the shell that
     started it. Its PID is in `live-server.pid` and its output in `live-server.log`, both at the checkout's root.
@@ -143,7 +145,8 @@ change within seconds. The bake runs only once he approves a layout.
   Editing the file by hand works too. The open page rebuilds the room in place (Vite's hot update, `opsLayout.ts`
   `onOpsLayout`, `room.ts` `liveRebuild`). The camera jumps to the layout's gallery shot and the page keeps its state,
   with no reload. The rebuild takes a few tens of milliseconds after the save.
-- **The live light** (`roomLiveLights.ts`) uses no lightmap and no baked data, so it holds wherever things move:
+- **The live light** (`roomLiveLights.ts`; since 2026-12-19 the bake's bounce is laid under it on the live page and the
+  game alike, so the two pages light the room the same) was first built with no lightmap, to hold wherever things move:
   - each trough's cover is a RectAreaLight (WebGPU, LTC tables set once). `liveLight.trough.shadowed` of its light is a
     spot straight down instead, with a 512 shadow map, so the table, desk and chairs stand on the floor;
   - the see-through map's perspex is an area light facing the room;
@@ -167,6 +170,25 @@ change within seconds. The bake runs only once he approves a layout.
 
   The still props' order in `propSpots` is their lightmap cell. Adding or removing a cabinet or trough changes the
   cells and needs a new bake.
+
+## Current state (2026-12-20): the ops room is the main screen
+
+The owner (2026-12-20): "The main screen room can go into main and become the game's main screen." The whole ops-room
+stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-room-mainscreen`).
+
+- **The default:** `src/ui/room/mainRoom.ts` `roomAsked`: a page with no `room` flag (and `?room=ops`, still read) opens
+  the operations room; only `?room=table` brings back the old sand table in its Zarges case. `isOpsRoom` (opsRoom.ts)
+  and `isLiveRoom` (opsLayout.ts) read it; `tests/render/mainRoom.test.ts` pins it.
+- **What `live=1` still does** (and nothing else: the light, the bake, haze, TRAA, reflections and the room's life are
+  the same with and without it): the room rebuilt at each save of `opsLayout.json` (`room.ts` `liveRebuild`), the gallery's camera
+  jumping to each new layout's shot (`tableScreen.ts` `liveDev`), the frame-time readout on the backquote
+  (`roomLiveDev.ts`). It now works without `room=ops` too, never with `room=table`.
+- **The sand table kept** behind `?room=table`: the ops room still builds the Zarges case's layout (the map lies where
+  the open lid holds it, `mapHolder`), so the case's code stays either way. What could go later, once nothing needs
+  the old screen: the Formica top, the case's drop and lid in the opening (`tableOpening.ts`'s non-ops branch), the
+  fog and the hemisphere fill in `room.ts`, `TABLE_AO` in `tableChain.ts`, the title shot (`titleShot`).
+- **The checks** (smoke, smoke:owner) now walk the ops room, since they open the page with no flag.
+- **Trap:** the shot tools that pass `?room=ops` still work; a tool meant for the old table must now say `room=table`.
 
 ## Current state (2026-12-18)
 

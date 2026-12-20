@@ -1,6 +1,8 @@
 /**
  * The operations room (in the strike video game; the owner's main screen of 2026-12-17: a 1985 operations room seen
- * from a gallery), P0: the room in grey boxes round today's map, behind `?room=ops` (nothing else changes without it).
+ * from a gallery), P0: the room in grey boxes round today's map. Since the owner's word of 2026-12-20 ("the main screen
+ * room can go into main and become the game's main screen") it is the game's main screen with no flag; `?room=table`
+ * brings back the old sand table in its Zarges case (mainRoom.ts).
  *
  * - **The map** stays where the chapter's sand table lies today (TABLE, the case's open lid: zargesLayout); the room is
  *   placed round it. Its table is turned a quarter clockwise in the room (src/ui/table/mapTurn.ts: room.ts turns the
@@ -44,6 +46,7 @@ import { OPS_MAP_TURN } from '../table/mapTurn';
 import { roomOf, TABLE_TOP, type RoomLayout } from './roomModules';
 import { propsOf, type PropSpot } from './roomProps';
 import { opsLayout, type OpsLayout, type OpsWall } from './opsLayout';
+import { roomAsked } from './mainRoom';
 
 /** The room's models (3D Models' P4: the shell, the bays, the map table), packed, if this checkout has them. */
 const ROOM_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-room.glb', { query: '?url', import: 'default', eager: true }))[0];
@@ -51,8 +54,8 @@ const ROOM_FILE: string | undefined = Object.values(import.meta.glob<string>('..
 /** The room's props (3D Models' P5: the screens, the boards, the chairs, the desk, the phones...), packed. */
 const PROPS_FILE: string | undefined = Object.values(import.meta.glob<string>('../../../packed/room/ops-props.glb', { query: '?url', import: 'default', eager: true }))[0];
 
-/** Whether the page asks for the operations room (`?room=ops`). */
-export const isOpsRoom = (): boolean => textFlag('room') === 'ops';
+/** Whether the main screen is the operations room (the default; not with `?room=table`). */
+export const isOpsRoom = (): boolean => roomAsked(textFlag('room')) === 'ops';
 
 /** The ops room's group's name in the scene (buildOpsRoom's: the models and the grey boxes left). */
 export const OPS_ROOM = 'ops room (grey box)';

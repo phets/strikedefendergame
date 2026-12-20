@@ -18,6 +18,7 @@
  */
 import { textFlag } from '../../render/core/flags';
 import first from './opsLayout.json';
+import { roomAsked } from './mainRoom';
 
 /** A place on the floor from the map's middle (x east, z south), m, and a turn about the vertical, deg (0: the thing's
  * front to the south). */
@@ -110,9 +111,10 @@ export function onOpsLayout(fn: (l: OpsLayout) => void): () => void {
   return () => listeners.delete(fn);
 }
 
-/** Whether the page asks for the ops room's live mode (`?room=ops&live=1`: real-time light, no bake, the layout
- * hot-updated). */
-export const isLiveRoom = (): boolean => textFlag('room') === 'ops' && (textFlag('live') ?? '0') !== '0';
+/** Whether the page asks for the ops room's live mode (`?live=1`, a dev page: the layout hot-updated and the room
+ * rebuilt in place, the gallery's camera following it, the frame-time readout on its key; the light and the picture
+ * are the default's). Never with the old sand table (`?room=table`). */
+export const isLiveRoom = (): boolean => roomAsked(textFlag('room')) === 'ops' && (textFlag('live') ?? '0') !== '0';
 
 /** Layout `l` made the one now, its listeners told. */
 function setOpsLayout(l: OpsLayout): void {
