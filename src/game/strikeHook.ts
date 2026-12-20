@@ -75,7 +75,7 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
     playCue: cue => parts.motions.play([cue]),
     stageStars: stars => { ui.stagedStars = stars; },
     stageObjectives: done => { ui.stagedObjectives = done; },
-    objectives: () => (parts.objectives?.marks ?? []).map(o => { const isDone = isObjectiveDone(battle, o); return { name: o.name, tag: [o.tag[0], o.tag[1]] as [number, number], done: isDone, threatened: threatenedOf(battle, o, isDone, []) }; }),
+    objectives: () => (parts.objectives?.marks ?? []).map(o => { const isDone = isObjectiveDone(battle, o); return { name: o.name, tag: [o.tag[0], o.tag[1]] as [number, number], mid: [o.ring.reduce((a, p) => a + p[0], 0) / o.ring.length, o.ring.reduce((a, p) => a + p[1], 0) / o.ring.length] as [number, number], done: isDone, threatened: threatenedOf(battle, o, isDone, []) }; }),
     pushLineBack: (stretches, m) => { const line = battle.front?.line; if (line) for (const k of stretches) if (line[k] !== undefined) line[k] = Math.max(0, line[k]! - m); },
     money: () => battle.money,
     pickType: (template: string) => { const k = battle.fleet.findIndex(a => (a.template ?? a.id) === template && !isDown(battle, a)); if (k >= 0) ui.picked = k; return k >= 0; },

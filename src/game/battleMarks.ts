@@ -147,7 +147,7 @@ export function marksDrawer(ctx: Pick<BattleCtx, 'battle' | 'table' | 'area' | '
         // (The mission's objectives: arrows, outlines, stencil tags; done and threatened from the rules' state,
         // src/ui/objectiveInk.ts. Under the units' cues and the calls.)
         const staged = parts.stagedObjectives();
-        if (staged !== false) (objectiveInk ??= createObjectiveInk(parts.objectives, (inkAz ??= camera.az))).draw(view.marks, battle, staged);
+        if (staged !== false) (objectiveInk ??= createObjectiveInk(parts.objectives, (inkAz ??= camera.az))).draw(view.marks, battle, staged, now);
         mountSourceInk(view.marks, battle, area.border, (inkAz ??= camera.az), marked);
         // (Each enemy column still on its road that has chosen its stretch: its cue by its kind, src/rules/frontArrive.ts;
         // in a meeting before its line forms, the enemy's column closing on ours, src/rules/frontMeet.ts. Ours waits for

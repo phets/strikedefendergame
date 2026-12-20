@@ -12,6 +12,7 @@
  * | `?mission=<id>` | outerLoop.ts | the mission played (`free`: the endless battle; `front-1` to `front-4`, `front-hold`, `front-river` and `front-flank`: the front missions' try-outs, `geisa-hold`, `geisa-nw`, `geisa-south` and `geisa-town`: the Geisa campaign's four missions on the big table, trial chapters', never saved; `profile-1`: the profiling scene, a stress scene for tools/profileMission.mjs, never play) |
  * | `?swap=<type>`, `?bmp2` | outerLoop.ts | each wave's first T-72 swapped for that type |
  * | `?radio=1985` | audio.ts | the radio's voices through a 1985 VHF tactical set's sound (src/audio/radio1985.ts) |
+ * | `?objInk=heavy` | src/ui/objectiveInk.ts | the mission objectives in round 2's heavy look (broad pens, big tags, hollow arrows), to compare with the light default |
  * | `?traces=off` | src/ui/board/boardArt.ts | the wall sheets' stroke traces left out (the before-and-after pictures) |
  *
  * @module

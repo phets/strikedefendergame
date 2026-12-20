@@ -9,7 +9,8 @@
  *   front's own state, so the rules read it threatened), only on a mission whose objective watches any;
  * - `done`: every objective staged done (window.__strike.stageObjectives: the tag's verb, the tick, the red arrows
  *   gone);
- * - `close-<k>`: objective k's tag and outline from 650 m (play distance), as the rules have it.
+ * - `live-b`: `live` 1.5 s later (the arrows' chevrons slid on);
+ * - `close-<k>`: objective k's middle (its tag in the light look) from 650 m (play distance), as the rules have it.
  *
  * The frame's pace and GPU time with the objectives drawn and without (staged off) at the opening camera go in
  * report.json, with each objective's state at each shot.
@@ -63,6 +64,8 @@ try {
     console.log(`objectiveShots: ${name} ${JSON.stringify(report.shots[name])}`);
   };
   await shot('live');
+  // (The chevrons slide: the same view 1.5 s on.)
+  await shot('live-b');
   report.pace.with = await pace(3000);
   await page.evaluate(() => window.__strike.stageObjectives(false));
   report.pace.without = await pace(3000);
@@ -80,7 +83,7 @@ try {
   await shot('done');
   await page.evaluate(() => window.__strike.stageObjectives(null));
   for (let k = 0; k < objectives.length; k++) {
-    const [x, y] = objectives[k].tag;
+    const [x, y] = objectives[k].mid;
     await page.evaluate(([px, py]) => window.__strike.lookAtPoint(px, py, 650), [x, y]);
     await shot(`close-${k}`);
   }

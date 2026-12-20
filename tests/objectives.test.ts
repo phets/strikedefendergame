@@ -20,7 +20,7 @@ import { zoneOf } from '../src/rules/frontSources';
 import { takeOf } from '../src/rules/frontTake';
 import { loadMission } from '../src/rules/dataFiles';
 import { VERB_TEXT, isObjectiveDone, isStretchThreatened, threatenedOf, type ObjectiveMark } from '../src/rules/objectives';
-import { arrowOutline, roundedLine, zigzagOf } from '../src/ui/objectiveInk';
+import { CHEVRON, arrowOutline, chevronAt, roundedLine, zigzagOf } from '../src/ui/objectiveInk';
 import { makeArea, type AreaFile, type River, type Road } from '../src/area/area';
 import { type StructureRow } from '../src/rules/buildings';
 import { MISSIONS } from '../src/missions';
@@ -123,5 +123,19 @@ describe('the objectives on the map', () => {
     expect(z[z.length - 1]!.x).toBeCloseTo(250);
     expect(Math.max(...z.map(p => Math.abs(p.y)))).toBe(45);
   });
-});
 
+  it('slides each arrow’s chevrons calmly along its way, faded in at its start and out at its end, wrapping round', () => {
+    const out = new Float64Array(2), at = (k: number, t: number) => [...chevronAt(1500, k, t, out)];
+    // (Two moments a second apart: each chevron has moved on by the train's pace, no more.)
+    const [d0] = at(3, 10), [d1] = at(3, 11);
+    expect(d1! - d0!).toBeCloseTo(CHEVRON.speedMps);
+    expect(CHEVRON.speedMps).toBeLessThan(40);
+    // (Faint at the ends, whole in the middle; past the way's end, not drawn.)
+    expect(chevronAt(1500, 0, 0, out)[1]).toBe(0);
+    expect(chevronAt(1500, 0, 750 / CHEVRON.speedMps, out)[1]).toBe(1);
+    expect(chevronAt(1500, 0, (1500 - 10) / CHEVRON.speedMps, out)[1]).toBeLessThan(0.1);
+    // (The train wraps: a chevron comes round to the start again.)
+    const span = Math.ceil(1500 / CHEVRON.everyM) * CHEVRON.everyM;
+    expect(chevronAt(1500, 2, 5, out)[0]).toBeCloseTo(chevronAt(1500, 2, 5 + span / CHEVRON.speedMps, new Float64Array(2))[0]!);
+  });
+});

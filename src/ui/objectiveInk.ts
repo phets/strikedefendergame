@@ -2,11 +2,16 @@
  * A mission's objectives marked on the projector's acetate (in the strike video game; the owner's pick of 2026-12-20,
  * round 2 at the regular line: "I like the red and blue arrows from B but not the hatched ground ... I like the words
  * hold, flatten (change it with destroy), reach, take. I like the custom shapes on the ground"): drawn from the
- * mission's file (`objectives`, src/rules/objectives.ts) in broad felt tip, light thrown through the sheet that only
+ * mission's file (`objectives`, src/rules/objectives.ts) in felt tip, light thrown through the sheet that only
  * darkens and tints what it falls on.
  *
- * - **Arrows:** broad hollow arrows, our blue for our intended advance, red for the enemy's push the briefing expects;
- *   one tied to an objective goes once that objective is done.
+ * - **Arrows:** trains of small chevrons cut out of the acetate sliding calmly along each push, our blue toward our
+ *   objective, red along the enemy's push the briefing expects, fading in at its start and out at its end (the owner,
+ *   2026-12-20, after the round 2 build: "absolutely tooooooo heavy ... a series of cutout arrows that slide across the
+ *   battlefield"); `?objInk=heavy` brings round 2's broad hollow arrows and pens back to compare. One tied to an
+ *   objective goes once that objective is done.
+ * - **Pens:** every stroke twice the tanks' one pen (projector.ts PEN_M), held to the map as theirs; the tags small,
+ *   in their shape's middle.
  * - **Shapes:** each objective's own outline, hand-rounded through its points so it follows the ground it names (the
  *   band along the border, the depot, the river bank, the bridgehead), with a very faint, uneven felt-tip tint inside
  *   (the fill's felt, heavier at its rim) and no hatching.
@@ -21,7 +26,7 @@
  */
 import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
 import { CAP } from '../render/marks/faces';
-import { GEL_OURS_INK, GEL_THEIRS_INK } from '../render/marks/projector';
+import { GEL_OURS_INK, GEL_THEIRS_INK, PEN_M } from '../render/marks/projector';
 import { earcut } from '../render/houses/footprintGeometry';
 import { leftOf, pointOf } from '../rules/frontFrame';
 import { startOf } from '../rules/frontObjective';
@@ -29,14 +34,32 @@ import { VERB_TEXT, isObjectiveDone, threatenedOf, type ObjectiveArrow, type Obj
 import type { Battle } from '../rules/state';
 import { thrown } from './thrownKit';
 
-/** The black felt tip, "r,g,b" (src/ui/sourceInk.ts's), and how much deeper it is laid to read black. */
-const BLACK_INK = '22,20,18', BLACK_DEEP = 2.2;
+/** The black felt tip, "r,g,b" (src/ui/sourceInk.ts's). */
+const BLACK_INK = '22,20,18';
 
-/** The pen, the owner's "regular" weight of round 2, m wide on the map: an outline's, an arrow's (a broad one's and a
- * narrow one's), the over-scoring's, the tick's; each ink's strength (our blue laid deeper to keep its hue on the pale
- * fields: the old bridge ring's 1.6); the tint inside a shape (the mock's 34 of 255); the zigzag's amplitude and step, m; a
- * tag's capitals' height when the mission gives none, m, and the gap between its two lines, of that height. */
-const PEN = { outlineM: 18, arrowM: 15, thinArrowM: 13, scoreM: 14, tickM: 30, alpha: 1.6, tint: 0.13, zigM: 45, zigStepM: 55, tagM: 120, lineGap: 0.62 } as const;
+/** A look of the marks: its pen, m wide on the map (held to the map as the tanks' lines are), an outline's, an arrow's (a
+ * broad one's and a narrow one's), the over-scoring's, the tick's; each ink's strength (our blue's and red's; the black
+ * name's); the tint inside a shape; the zigzag's amplitude and step, m; a tag's capitals' height, as a share of the
+ * mission's `size` (120 m when absent), and the gap between its two lines, of that height; whether the tag stands in
+ * the middle of its shape (else at the mission's tag point); whether the arrows are trains of sliding chevrons. */
+interface Look { outlineM: number; arrowM: number; thinArrowM: number; scoreM: number; tickM: number; alpha: number; black: number; tint: number; zigM: number; zigStepM: number; tagShare: number; lineGap: number; isTagInside: boolean; isTrain: boolean }
+
+/** The owner's "regular" weight of round 2 (2026-12-20), the mock's sizes: `?objInk=heavy`, to compare. */
+const HEAVY: Look = { outlineM: 18, arrowM: 15, thinArrowM: 13, scoreM: 14, tickM: 30, alpha: 1.6, black: 2.2, tint: 0.13, zigM: 45, zigStepM: 55, tagShare: 1, lineGap: 0.62, isTagInside: false, isTrain: false };
+
+/** The default since the owner's verdict on the heavy one (2026-12-20: "absolutely tooooooo heavy ... start with a
+ * stroke width 2x that of the tanks' lines ... a series of cutout arrows that slide across the battlefield"): every
+ * stroke twice the one pen (projector.ts PEN_M, the tanks' zones' and cues' lines), held to the map as theirs; the tags
+ * a quarter as tall, in the shape's middle; a thin zigzag; the arrows as chevron trains (CHEVRON). */
+const LIGHT: Look = { outlineM: 2 * PEN_M, arrowM: 2 * PEN_M, thinArrowM: 2 * PEN_M, scoreM: 2 * PEN_M, tickM: 3 * PEN_M, alpha: 1, black: 1.3, tint: 0.06, zigM: 16, zigStepM: 28, tagShare: 0.25, lineGap: 0.62, isTagInside: true, isTrain: true };
+
+/** The look in use: `?objInk=heavy` the round 2 mock's, else the light one. */
+const LOOK: Look = typeof location !== 'undefined' && new URLSearchParams(location.search).get('objInk') === 'heavy' ? HEAVY : LIGHT;
+
+/** A train's chevrons, cut out of the acetate (the owner's "cutout arrows"): each one's length along the way and half
+ * width, m, its arms' thickness, m, the gap from one to the next, m, how fast they slide, m/s (calm: a 1.5 km push in
+ * about a minute), how far they fade in at the start and out at the end, m, and their ink's strength. */
+export const CHEVRON = { lengthM: 48, halfM: 34, armM: 13, everyM: 150, speedMps: 24, fadeM: 180, alpha: 0.8 } as const;
 
 /** How many points a hand-rounded line lays between two of its given points (a closed outline's, an arrow's path's). */
 const SMOOTH_STEPS = 6;
@@ -45,7 +68,7 @@ const SMOOTH_STEPS = 6;
 const RGB = { ours: GEL_OURS_INK, theirs: GEL_THEIRS_INK, black: BLACK_INK } as const;
 
 /** A felt-tip stroke of `metres` m in ink `rgb` (thrown light: it only darkens, its felt uneven). */
-const stroke = (rgb: string, metres: number): Ink => ({ ...thrown(rgb, rgb === BLACK_INK ? BLACK_DEEP : PEN.alpha, 0), pen: false, metres });
+const stroke = (rgb: string, metres: number, look: Look): Ink => ({ ...thrown(rgb, rgb === BLACK_INK ? look.black : look.alpha, 0), pen: false, metres });
 
 /** The points of a centripetal Catmull-Rom line through `pts` (closed when `isClosed`), SMOOTH_STEPS a span: the
  * hand's rounding of the points the mission gives. */
@@ -106,43 +129,109 @@ export function zigzagOf(a: Pt, b: Pt, amp: number, step: number): Pt[] {
 /** One objective's shapes, worked out once: its outline and tint, its ink, its tag's two points, its tick. */
 interface MarkShapes { mark: ObjectiveMark; outline: Pt[]; tint: Pt[]; ink: Ink; fill: Ink; nameAt: Pt; verbAt: Pt; px: number; nameInk: Ink; verbInk: Ink; tick: Pt[]; tickInk: Ink }
 
-/** Objective `o`'s shapes, its tag upright to a camera turned `az` (rad: written once for the opening view). */
-function markShapes(o: ObjectiveMark, az: number): MarkShapes {
-  const rgb = RGB[o.ink ?? 'ours'], outline = roundedLine(o.ring, true), h = o.size ?? PEN.tagM;
-  const rx = Math.cos(az), ry = -Math.sin(az), ux = -ry, uy = rx, gap = h * PEN.lineGap;
+/** Objective `o`'s shapes in look `look`, its tag upright to a camera turned `az` (rad: written once for the opening
+ * view). */
+function markShapes(o: ObjectiveMark, az: number, look: Look): MarkShapes {
+  const rgb = RGB[o.ink ?? 'ours'], outline = roundedLine(o.ring, true), h = (o.size ?? 120) * look.tagShare;
+  const rx = Math.cos(az), ry = -Math.sin(az), ux = -ry, uy = rx, gap = h * look.lineGap;
+  // (A light tag stands in its shape's middle, its tick just right of it; the heavy one where the mission puts them.)
+  const mid: [number, number] = [o.ring.reduce((a, p) => a + p[0], 0) / o.ring.length, o.ring.reduce((a, p) => a + p[1], 0) / o.ring.length];
+  const tag = look.isTagInside ? mid : o.tag, tickAt: [number, number] = look.isTagInside ? [mid[0] + rx * h * 4, mid[1] + ry * h * 4] : o.tick;
   const local = (u: number, v: number, c: readonly [number, number], s: number): Pt => ({ x: c[0] + (rx * u + ux * v) * s, y: c[1] + (ry * u + uy * v) * s });
   // (The tick as a hand draws it: down to its foot, then the long stroke up to the right.)
-  const tick = roundedLine([[-0.45, 0.02], [-0.12, -0.36], [0.55, 0.5]].map(([u, v]) => { const p = local(u!, v!, o.tick, 2 * h); return [p.x, p.y] as [number, number]; }), false);
-  const letters = (c: string): Ink => ({ ...thrown(c, c === BLACK_INK ? BLACK_DEEP : PEN.alpha, 2), whole: true });
+  const tick = roundedLine([[-0.45, 0.02], [-0.12, -0.36], [0.55, 0.5]].map(([u, v]) => { const p = local(u!, v!, tickAt, 2 * h); return [p.x, p.y] as [number, number]; }), false);
+  const letters = (c: string): Ink => ({ ...thrown(c, c === BLACK_INK ? look.black : look.alpha, 2), whole: true });
   return {
-    mark: o, outline, tint: trianglesOf(outline), ink: stroke(rgb, PEN.outlineM), fill: { rgb, alpha: PEN.tint, whole: true, keep: true },
-    nameAt: local(0, 1, o.tag, gap), verbAt: local(0, -1, o.tag, gap), px: h / CAP, nameInk: letters(BLACK_INK), verbInk: letters(rgb), tick, tickInk: stroke(rgb, PEN.tickM),
+    mark: o, outline, tint: trianglesOf(outline), ink: stroke(rgb, look.outlineM, look), fill: { rgb, alpha: look.tint, whole: true, keep: true },
+    nameAt: local(0, 1, tag, gap), verbAt: local(0, -1, tag, gap), px: h / CAP, nameInk: letters(BLACK_INK), verbInk: letters(rgb), tick, tickInk: stroke(rgb, look.tickM, look),
   };
 }
 
-/** The objectives' ink of a battle on `plan` (none: it draws nothing), its tags upright to a camera turned `az`. */
-export function createObjectiveInk(plan: ObjectivesPlan | undefined, az: number) {
-  const marks = (plan?.marks ?? []).map(o => markShapes(o, az));
-  const arrows = (plan?.arrows ?? []).map(a => ({ arrow: a, outline: arrowOutline(a), ink: stroke(RGB[a.side], a.half >= 65 ? PEN.arrowM : PEN.thinArrowM) }));
-  const turn = -az, score = stroke(GEL_THEIRS_INK, PEN.scoreM), done: boolean[] = marks.map(() => false), threatened: number[] = [];
+/** A way along a rounded path: its points and how far along it each lies, m. */
+interface Way { pts: Pt[]; at: Float64Array; length: number }
+
+/** The way along `path` (the hand's rounding of its points). */
+function wayOf(path: readonly (readonly [number, number])[]): Way {
+  const pts = roundedLine(path, false), at = new Float64Array(pts.length);
+  for (let k = 1; k < pts.length; k++) at[k] = at[k - 1]! + Math.hypot(pts[k]!.x - pts[k - 1]!.x, pts[k]!.y - pts[k - 1]!.y);
+  return { pts, at, length: at[pts.length - 1] ?? 0 };
+}
+
+/** The place `d` m along way `w` and its heading there (a unit vector), into `out` (x, y, ux, uy). */
+function placeOn(w: Way, d: number, out: Float64Array): void {
+  let k = 1;
+  while (k < w.pts.length - 1 && w.at[k]! < d) k++;
+  const a = w.pts[k - 1]!, b = w.pts[k]!, span = w.at[k]! - w.at[k - 1]! || 1, t = Math.max(0, Math.min(1, (d - w.at[k - 1]!) / span)), l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  out[0] = a.x + (b.x - a.x) * t; out[1] = a.y + (b.y - a.y) * t; out[2] = (b.x - a.x) / l; out[3] = (b.y - a.y) / l;
+}
+
+/** How far along a way `length` m long the chevron `k` of its train lies at time `tS` (s), m (it slides on, CHEVRON's
+ * pace, and wraps round to the start), and its strength there (0 to 1: faded in at the start, out at the end), into
+ * `out` (d, strength). */
+export function chevronAt(length: number, k: number, tS: number, out: Float64Array): Float64Array {
+  const span = Math.max(CHEVRON.everyM, Math.ceil(length / CHEVRON.everyM) * CHEVRON.everyM), d = (((k * CHEVRON.everyM + tS * CHEVRON.speedMps) % span) + span) % span;
+  const fade = Math.min(CHEVRON.fadeM, length / 3), strength = d > length ? 0 : Math.max(0, Math.min(1, d / fade, (length - d) / fade));
+  out[0] = d; out[1] = strength;
+  return out;
+}
+
+/** The six corners of a chevron at (x, y) heading (ux, uy), into `out` (outer back, tip, outer back; then inner). */
+function chevronCorners(x: number, y: number, ux: number, uy: number, out: Pt[]): void {
+  const h = CHEVRON.lengthM / 2, w = CHEVRON.halfM, t = CHEVRON.armM, put = (p: Pt, u: number, v: number) => { p.x = x + ux * u - uy * v; p.y = y + uy * u + ux * v; };
+  put(out[0]!, -h, w); put(out[1]!, h, 0); put(out[2]!, -h, -w); put(out[3]!, -h + t, -w); put(out[4]!, h - t, 0); put(out[5]!, -h + t, w);
+}
+
+/** The objectives' ink of a battle on `plan` (none: it draws nothing), its tags upright to a camera turned `az`, in look
+ * `look` (`?objInk=heavy` the round 2 mock's; else the light one). */
+export function createObjectiveInk(plan: ObjectivesPlan | undefined, az: number, look: Look = LOOK) {
+  const marks = (plan?.marks ?? []).map(o => markShapes(o, az, look));
+  const arrows = (plan?.arrows ?? []).map(a => ({ arrow: a, outline: look.isTrain ? [] : arrowOutline(a), ink: stroke(RGB[a.side], a.half >= 65 ? look.arrowM : look.thinArrowM, look), way: wayOf(a.path), rgb: RGB[a.side] }));
+  const turn = -az, score = stroke(GEL_THEIRS_INK, look.scoreM, look), done: boolean[] = marks.map(() => false), threatened: number[] = [];
+  /** A chevron's corners and its two arms' triangles, and its place on its way (written in place each chevron). */
+  const corners: Pt[] = Array.from({ length: 6 }, () => ({ x: 0, y: 0 })), c = corners;
+  const arms: Pt[] = [c[0]!, c[1]!, c[4]!, c[0]!, c[4]!, c[5]!, c[1]!, c[2]!, c[3]!, c[1]!, c[3]!, c[4]!], place = new Float64Array(4), slot = new Float64Array(2);
+  /** Each chevron's ink by its strength's step (made once: a fade in ten steps). */
+  const chevronInks = new Map<string, Ink[]>();
+  const chevronInk = (rgb: string, strength: number): Ink => {
+    let row = chevronInks.get(rgb);
+    if (!row) { row = Array.from({ length: 11 }, (_, k) => ({ rgb, alpha: (CHEVRON.alpha * k) / 10, whole: true, keep: true })); chevronInks.set(rgb, row); }
+    return row[Math.round(strength * 10)]!;
+  };
   /** Each stretch's over-scoring, by stretch (made at its first threat: the hold lines never move). */
   const zigzags = new Map<number, Pt[]>();
   const zigzagAt = (s: Battle, k: number): Pt[] | null => {
     const f = s.cfg.front;
     if (!f) return null;
     let z = zigzags.get(k);
-    if (!z) { const d = startOf(f, k), l = leftOf(f, k); z = zigzagOf(pointOf(f, d, l), pointOf(f, d, l + f.width), PEN.zigM, PEN.zigStepM); zigzags.set(k, z); }
+    if (!z) { const d = startOf(f, k), l = leftOf(f, k); z = zigzagOf(pointOf(f, d, l), pointOf(f, d, l + f.width), look.zigM, look.zigStepM); zigzags.set(k, z); }
     return z;
   };
+  /** Arrow `a`'s train at time `tS`, s: each chevron on its way, faded at the ends. */
+  const train = (layer: MarkLayer, a: (typeof arrows)[number], tS: number) => {
+    const n = Math.max(1, Math.ceil(a.way.length / CHEVRON.everyM));
+    for (let k = 0; k < n; k++) {
+      chevronAt(a.way.length, k, tS, slot);
+      const strength = slot[1]!;
+      if (strength < 0.05) continue;
+      placeOn(a.way, slot[0]!, place);
+      chevronCorners(place[0]!, place[1]!, place[2]!, place[3]!, corners);
+      layer.ground.fill(arms, chevronInk(a.rgb, strength));
+    }
+  };
   return {
-    /** Battle `s`'s objectives laid on `layer` (the module's note), each staged done or not by `staged` where it
+    /** Battle `s`'s objectives laid on `layer` (the module's note) at the page's time `nowMs` (the trains' slide: the
+     * picture's own clock, so they slide on while the battle is paused), each staged done or not by `staged` where it
      * gives one (the shot tools' pictures, window.__strike.stageObjectives), else by the rules' state. */
-    draw(layer: MarkLayer, s: Battle, staged: readonly boolean[] | null): void {
+    draw(layer: MarkLayer, s: Battle, staged: readonly boolean[] | null, nowMs: number): void {
       if (!marks.length && !arrows.length) return;
       for (let k = 0; k < marks.length; k++) done[k] = staged?.[k] ?? isObjectiveDone(s, marks[k]!.mark);
       // (The tints first, under every stroke; then the arrows, the outlines, the over-scoring, the tags and ticks.)
       for (const m of marks) layer.ground.fill(m.tint, m.fill);
-      for (const a of arrows) if (a.arrow.until === undefined || !done[a.arrow.until]) layer.ground.polyline(a.outline, a.ink);
+      for (const a of arrows) {
+        if (a.arrow.until !== undefined && done[a.arrow.until]) continue;
+        if (look.isTrain) train(layer, a, nowMs / 1000);
+        else layer.ground.polyline(a.outline, a.ink);
+      }
       for (let k = 0; k < marks.length; k++) {
         const m = marks[k]!;
         layer.ground.polyline(m.outline, m.ink);

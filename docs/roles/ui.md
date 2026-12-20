@@ -64,6 +64,13 @@ HOLD / DESTROY (not "flatten") / REACH / TAKE, B's and C's custom shapes on the 
 - **Hook and shots:** `__strike.objectives()`, `stageObjectives(done[] | null | false)` (false: none drawn, for the
   frame measure), `pushLineBack(stretches, m)`; `node tools/objectiveShots.mjs <out> <mission>` (live, threat, done,
   close-k; the pace with and without in its report).
+- **Round 3, the light look (the default; the owner, 2026-12-20, of round 2: "absolutely tooooooo heavy ... start with
+  a stroke width 2x that of the tanks' lines ... a series of cutout arrows that slide across the battlefield"):** every
+  stroke 2 x PEN_M held to the map (the tanks' zone outlines and cues are the one pen), the tint 0.06, tags a quarter
+  of the mission's size in the outline's middle (tick beside them), a thin zigzag; the arrows are trains of filled
+  chevrons sliding along the arrow's rounded path at 24 m/s by the page's clock (they slide on while paused), faded
+  over 180 m at each end (`CHEVRON`, `chevronAt`). No new pass: each chevron is four ground triangles a frame, its
+  corners written in place. `?objInk=heavy` brings round 2 back to compare (`HEAVY` look).
 - **Not done:** M2's held south stretch has no HOLD mark (the mock had none); a tag is written once upright to the
   opening view, so a turned camera reads it turned.
 

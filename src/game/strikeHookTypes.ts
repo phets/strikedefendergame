@@ -51,9 +51,9 @@ export interface StrikeHook {
   /** For the objectives' pictures (tools/objectiveShots.mjs): each objective shown done or not over the rules' state
    * (null: the rules' own again; false: none drawn, the frame measured without them; src/ui/objectiveInk.ts). */
   stageObjectives(done: boolean[] | null | false): void;
-  /** Each of the mission's objectives now (src/rules/objectives.ts): its name, its tag's middle (m), whether the rules
-   * have it done and the stretches threatened. */
-  objectives(): { name: string; tag: [number, number]; done: boolean; threatened: number[] }[];
+  /** Each of the mission's objectives now (src/rules/objectives.ts): its name, its tag's point in the mission (m), whether the rules
+   * have it done and the stretches threatened; the middle of its outline's points (m: where the light look writes its tag). */
+  objectives(): { name: string; tag: [number, number]; mid: [number, number]; done: boolean; threatened: number[] }[];
   /** For the objectives' pictures: our line on stretches `stretches` pushed back `m` metres (the front's own rules move it
    * again as the battle runs; paused, it stays). */
   pushLineBack(stretches: number[], m: number): void;
