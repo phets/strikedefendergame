@@ -24,7 +24,10 @@ import { riverCells, type Bridge, type Water } from './frontRiver';
 export interface FrontGround { d0: number; a0: number; cell: number; nd: number; na: number; worth: Float32Array; pass: Float32Array; bridges?: Bridge[]; rivers?: River[]; streets?: Uint8Array;
   /** The cells past a holding stretch's hold line (1; src/rules/frontObjective.ts heldCells): our tanks' ways never
    * enter them, as a house. Absent on a front whose mission names no hold. */
-  held?: Uint8Array }
+  held?: Uint8Array;
+  /** The cells beyond the limit of advance (1; src/rules/frontLimit.ts limitCells): our tanks neither stand on them nor
+   * drive over them, as a house. Absent on a front without a limit. */
+  limit?: Uint8Array }
 
 /** A cell no tank may stand on (its `worth`). */
 const NO_STAND = -1e9;
@@ -218,7 +221,7 @@ export interface Ahead { rows: Int32Array; n: number; left: number; width: numbe
 /** The way a tank drives over ground `g` of strip `f` from `from` to `to` (m, the area's frame): the places it passes
  * in order, x then y, the last `to` itself; the cheapest over the cells by their cost, each a little dearer or cheaper
  * to this tank (`key`, by `wander`: no two tanks take quite the same way). It never enters water or a house (nor, one
- * of ours, `isOurs`, a cell past a hold line: `held`); one of the enemy's keeps out of the cells ahead of his line's
+ * of ours, `isOurs`, a cell past a hold line, `held`, or beyond the limit of advance, `limit`); one of the enemy's keeps out of the cells ahead of his line's
  * front (`ahead`) wherever another way leads; a tank that starts in such a cell leaves it by the shortest way. Null when no such way is (the place is cut off). */
 export function wayOn(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: number, wander: number, isOurs = false, ahead?: Ahead): number[] | null {
   const q = frameOf(f), cellOf = (p: XY): number => {
@@ -229,10 +232,28 @@ export function wayOn(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: numbe
   if (start === goal) return [to.x, to.y];
   // (Near the two ends first; where that finds none, the whole ground: a way round a river's bend may lead far back.)
   // (Only from open ground: a tank in a cell no tank may enter leaves it by the near search's shortest way.)
-  const held = isOurs ? g.held : undefined, isOpen = g.pass[start]! > 0 && !held?.[start];
+  const held = isOurs ? closedOf(g) : undefined, isOpen = g.pass[start]! > 0 && !held?.[start];
   const found = searchWay(g, start, goal, key, wander, held, ahead) ?? (isOpen ? searchWay(g, start, goal, key, wander, held, ahead, true) : null);
   return found ? wayPlaces(g, f, found, to) : null;
 }
+
+/** The cells of ground `g` our tanks' ways never enter: those past a hold line (`held`) and those beyond the limit of
+ * advance (`limit`), one list made once for each pair. */
+function closedOf(g: FrontGround): Uint8Array | undefined {
+  if (!g.limit) return g.held;
+  if (!g.held) return g.limit;
+  let both = CLOSED.get(g.held)?.get(g.limit);
+  if (!both) {
+    both = g.held.map((v, n) => v | g.limit![n]!);
+    let row = CLOSED.get(g.held);
+    if (!row) CLOSED.set(g.held, (row = new WeakMap()));
+    row.set(g.limit, both);
+  }
+  return both;
+}
+
+/** closedOf's lists, by the held cells and the limit's. */
+const CLOSED = new WeakMap<Uint8Array, WeakMap<Uint8Array, Uint8Array>>();
 
 /** Whether cell (`i` along, `j` across) of ground `g` is one `ahead` closes: nearer our edge than its stretch's row. */
 function isAhead(g: FrontGround, ahead: Ahead, i: number, j: number): boolean {

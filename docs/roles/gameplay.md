@@ -45,6 +45,32 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   - 6 stands (`BALANCE.fleet.stands`).
   - The pacing guidelines (last-star upgrade and the like) are guidelines, not rules. Don't chase every bot.
 
+## Current state (2026-12-20): ULSTER's push to NW Geisa and its limit of advance
+
+The owner drew on an ULSTER (geisa-nw, m2.json) battle: a circle round Geisa's north-west quarter, blue chevrons
+along the road through the south woods into it ("which blue units should use"), and a red line ("Blue units must not
+advance beyond"; "the red line is for your corrections to the logic, not for symbology"). Then: "a unit should stop
+every X meters along the road to control the road and create a new border"; "X is based on the distance between
+tanks that creates a continuous border. If more blue reinforcements are needed, put them there."
+
+- **The limit** (`src/rules/frontLimit.ts`, `front.limit`: the outline of the ground beyond, his line's route fitted
+  from his screenshot to his camera and checked against the road, then closed round the east and along the border):
+  a rule only, never drawn. Our tanks' ways and places keep out of its cells (`FrontGround.limit`, wayOn, weighSpots
+  with `Ask.isOurs`); each stretch's line stops where its middle meets it (`front.limits`, folded into topOf, so a
+  limited stretch counts as at its far edge); a platoon on our road leaves it before the road enters it. ULSTER's
+  limits [2145, 1945, 2015, 2345, 335] leave the bridge and every river bank reachable.
+- **The push** (`src/rules/frontPush.ts`, `front.push`): six posts on our road from the border crossing to NW Geisa,
+  spaced road length / (floor(length / fire.range) + 1), 270 m, always under the zones' diameter (fire.range), so the
+  posts' zones are one band. Its own platoons (`push.arrive`, ids `q<n>-<j>`, 2 tanks every 20 s from 15 s, only while
+  free posts outnumber its tanks on the road: three platoons at the start, then one per loss) drive the road; each
+  tank stops at the first free post on its way. A post's tank counts on its post's stretch for fire, never moves the
+  line or bounds, and also fires at the enemy's vehicles driving the road in its reach.
+- **OBJ NW GEISA / TAKE** (`done: held`, objectives.ts isAreaHeld: a tank of ours in the ring, off its road, and no
+  enemy vehicle in it) and a third blue chevron train along the road (`until` it), drawn from data as the others.
+- **Tests:** tests/frontPush.test.ts. **Shots:** `node tools/pushShots.mjs <out>` (docs/shots/m2-nw-geisa).
+- **Not done:** the enemy's columns still drive the road through the posts (the posts fire at them; the road is not
+  closed to them).
+
 ## Current state (2026-12-06)
 
 - **The HERK is out** (the owner, 2026-12-13: "a mechanic that is too different from the rest of the simple

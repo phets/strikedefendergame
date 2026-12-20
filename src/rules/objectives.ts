@@ -6,7 +6,9 @@
  *
  * - **Done** (`done`): `won`, the mission is won (src/rules/front.ts isFrontWon: a hold held, the ground taken);
  *   `reached`, every pushing stretch stands at its far edge (isAdvanceReached); `taken`, the bridge to take is ours
- *   (src/rules/frontTake.ts isTaken); `flattened`, the source `source` is flattened (src/rules/frontSources.ts). A done
+ *   (src/rules/frontTake.ts isTaken); `flattened`, the source `source` is flattened (src/rules/frontSources.ts);
+ *   `held`, our line holds the ground the outline rounds (`isAreaHeld`: a running tank of ours stands inside it, off its
+ *   road, and none of the enemy's running vehicles is inside it, on the road or off it). A done
  *   objective's verb turns HELD, REACHED, TAKEN or DESTROYED; it may turn back if the battle takes it back.
  * - **Threatened** (`threat`, the first and the last stretch it watches): each holding stretch among them whose line
  *   has been pushed back more than the front's `hold.slack` from its hold line (or its start), the same test the hold's
@@ -20,6 +22,8 @@ import { isAdvanceReached, isFrontWon } from './front';
 import { isHolding, startOf } from './frontObjective';
 import { isFlattened } from './frontSources';
 import { isTaken } from './frontTake';
+import { isInside } from './frontLimit';
+import { placeAlong } from './road';
 import type { Battle } from './state';
 
 /** A point, m (the area's frame). */
@@ -29,7 +33,7 @@ type Point = [number, number];
 type Verb = 'hold' | 'destroy' | 'reach' | 'take';
 
 /** How an objective is done (the module's note). */
-type DoneBy = 'won' | 'reached' | 'taken' | 'flattened';
+type DoneBy = 'won' | 'reached' | 'taken' | 'flattened' | 'held';
 
 /** One objective on the map: its name (stencil capitals, words only: the stencil has no digits), its verb, how it is
  * done (and the source flattened, for `flattened`), its outline (the points a hand-rounded closed line runs through,
@@ -51,12 +55,27 @@ export interface ObjectivesPlan { marks: ObjectiveMark[]; arrows: ObjectiveArrow
 export const VERB_TEXT: Readonly<Record<Verb, readonly [string, string]>> = { hold: ['HOLD', 'HELD'], destroy: ['DESTROY', 'DESTROYED'], reach: ['REACH', 'REACHED'], take: ['TAKE', 'TAKEN'] };
 
 /** Whether objective `o` of battle `s` is done (the module's note). */
-export function isObjectiveDone(s: Battle, o: Pick<ObjectiveMark, 'done' | 'source'>): boolean {
+export function isObjectiveDone(s: Battle, o: Pick<ObjectiveMark, 'done' | 'source' | 'ring'>): boolean {
   if (o.done === 'won') return isFrontWon(s);
+  if (o.done === 'held') return isAreaHeld(s, o.ring);
   if (o.done === 'reached') return isAdvanceReached(s);
   if (o.done === 'taken') return isTaken(s);
   const z = s.cfg.front?.sources?.find(q => q.id === o.source);
   return !!z && isFlattened(s, z);
+}
+
+/** Whether our line holds the ground outlined by `ring` in battle `s` (an objective done `held`): a running tank of
+ * ours stands inside the outline, off its road, and none of the enemy's running vehicles is inside it, on its road or
+ * off it. The outline is read as the straight lines between its points. False in a battle without a front. */
+export function isAreaHeld(s: Battle, ring: readonly Point[]): boolean {
+  const front = s.front;
+  if (!front || !front.ours.some(t => t.hp > 0 && t.along === undefined && isInside(ring, t.x, t.y))) return false;
+  for (const v of s.vehicles) {
+    if (v.hp <= 0 || (!v.at && v.along < 0)) continue;
+    const p = v.at ?? placeAlong(s.routes[v.route]!, v.along);
+    if (isInside(ring, p.x, p.y)) return false;
+  }
+  return true;
 }
 
 /** Whether stretch `k` of battle `s`'s front is threatened: it holds, and its line stands more than `hold.slack` back of

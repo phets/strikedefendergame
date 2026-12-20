@@ -204,11 +204,12 @@ function isWidened(f: FrontSpec, k: number, lines?: readonly number[]): boolean 
   return false;
 }
 
-/** How far along the strip stretch `k`'s line may go, m: the strip's far edge less `won`; the near bank where the
+/** How far along the strip stretch `k`'s line may go, m: the strip's far edge less `won` (and no further than the
+ * limit of advance, src/rules/frontLimit.ts limitsOf); the near bank where the
  * river crosses the stretch and either the mission's far edge follows the river, or no bridge crosses there and no
  * stretch beside it stands across (isWidened, of the lines `lines`). */
 export function topOf(f: FrontSpec, k: number, lines?: readonly number[]): number {
-  const top = frameOf(f).length - f.won, bank = f.banks?.[k];
+  const top = Math.min(frameOf(f).length - f.won, f.limits?.[k] ?? Infinity), bank = f.banks?.[k];
   return bank && (isRiverEdge(f, k) || (!bank.isBridged && !isWidened(f, k, lines))) ? Math.min(top, bank.near) : top;
 }
 

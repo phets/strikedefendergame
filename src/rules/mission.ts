@@ -33,6 +33,8 @@ import { banksOf } from './frontRiver';
 import { heldCells, holdsOf, type ObjectivePlan } from './frontObjective';
 import { landOf, type ActGround, type FrontAct, type FrontPlan, type FrontRules, type PlatoonPlan } from './frontFrame';
 import { ourRoadOf } from './frontArrive';
+import { limitCells, limitsOf } from './frontLimit';
+import { postsOf } from './frontPush';
 import type { ObjectivesPlan } from './objectives';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
@@ -263,11 +265,17 @@ export function frontOnGround(b: Balance, ground?: Ground, g?: RoadGraph): void 
   if (b.front && holds) b.front.holds = holds;
   const held = b.front?.ground && holds ? heldCells(b.front, b.front.ground, holds) : undefined;
   if (held) b.front!.ground!.held = held;
+  // (And the limit of advance: each stretch's furthest line and the cells beyond, src/rules/frontLimit.ts; and the
+  // push's posts on our road, src/rules/frontPush.ts.)
+  const limits = b.front ? limitsOf(b.front) : undefined, beyond = b.front?.ground ? limitCells(b.front, b.front.ground) : undefined;
+  if (limits) b.front!.limits = limits;
+  if (beyond) b.front!.ground!.limit = beyond;
+  if (b.front?.push && b.front.road) b.front.posts = postsOf(b.front.push, b.front.road, b.front.fire.range);
   // (Each act reads the same ground, road and hold lines as the mission; an act with its own objective, its own hold
   // lines and the ground's cells past them.)
   for (const act of b.front?.acts ?? []) if (act.spec) {
     const f = b.front!, own = act.spec.objective !== f.objective ? holdsOf(act.spec, ground?.border) : holds;
-    Object.assign(act.spec, { ...(f.land ? { land: f.land } : {}), ...(f.ground ? { ground: own === holds ? f.ground : groundHeld(act.spec, f.ground, own) } : {}), ...(f.banks ? { banks: f.banks } : {}), ...(f.road ? { road: f.road } : {}), ...(own ? { holds: own } : {}) });
+    Object.assign(act.spec, { ...(f.limits ? { limits: f.limits } : {}), ...(f.posts ? { posts: f.posts } : {}), ...(f.land ? { land: f.land } : {}), ...(f.ground ? { ground: own === holds ? f.ground : groundHeld(act.spec, f.ground, own) } : {}), ...(f.banks ? { banks: f.banks } : {}), ...(f.road ? { road: f.road } : {}), ...(own ? { holds: own } : {}) });
   }
 }
 

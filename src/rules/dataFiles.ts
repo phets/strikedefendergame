@@ -222,6 +222,7 @@ function checkMissionFront(out: Problems, v: unknown): void {
     pts.forEach((p, j) => checkPoint(out, `front.crossings[${k}][${j}]`, p));
   });
   checkTake(out, f);
+  checkLimitAndPush(out, f);
   if (Array.isArray(f.edge)) f.edge.forEach((e, k) => { if (e !== 'river' && e !== 'strip') out.push(`front.edge[${k}]: "river" or "strip"`); });
   else if (f.edge !== undefined && f.edge !== 'river') out.push('front.edge: "river", one a stretch, or absent');
   if (Array.isArray(f.edge) && f.edge.length !== n) out.push(`front.edge: one a stretch (${n})`);
@@ -230,6 +231,23 @@ function checkMissionFront(out: Problems, v: unknown): void {
   checkString(out, 'front.flank.side', flank.side, ['left', 'right']);
   checkNumber(out, 'front.flank.off', flank.off, 0, OFF_MOST_M, true);
   if (f.meeting === true) out.push('front.flank: none in a meeting');
+}
+
+/** Notes the problems of a front's limit of advance (`limit`, optional; src/rules/frontLimit.ts: an outline of three
+ * points or more) and of its push along our road (`push`, optional; src/rules/frontPush.ts: its start and end, and its
+ * platoons, which need our road's entry). */
+function checkLimitAndPush(out: Problems, f: Record<string, unknown>): void {
+  if (f.limit !== undefined) {
+    const pts = checkArray(out, 'front.limit', f.limit);
+    if (pts.length < 3) out.push('front.limit: an outline of three points or more');
+    pts.forEach((p, k) => checkPoint(out, `front.limit[${k}]`, p));
+  }
+  const push = checkObject(out, 'front.push', f.push, true);
+  if (!push) return;
+  for (const k of ['from', 'to']) checkPoint(out, `front.push.${k}`, push[k]);
+  if (push.arrive === undefined) out.push('front.push.arrive: the push needs its platoons');
+  checkPlatoons(out, 'front.push.arrive', push.arrive);
+  if (fieldsOf(f.ours)?.entry === undefined) out.push('front.push: needs our road (front.ours.entry)');
 }
 
 /** Notes the problems of a front's bridge to take (`take`, optional; src/rules/frontTake.ts): its line bank to bank,
@@ -346,7 +364,7 @@ function checkObjectives(out: Problems, m: Record<string, unknown>): void {
     if (!q) return;
     if (checkString(out, `${at}.name`, q.name) && !/^[A-Z][A-Z -]*$/.test(String(q.name))) out.push(`${at}.name: stencil capitals only (the stencil has no digits)`);
     checkString(out, `${at}.verb`, q.verb, ['hold', 'destroy', 'reach', 'take']);
-    checkString(out, `${at}.done`, q.done, ['won', 'reached', 'taken', 'flattened']);
+    checkString(out, `${at}.done`, q.done, ['won', 'reached', 'taken', 'flattened', 'held']);
     if (q.done === 'flattened' && !sources.has(String(q.source))) out.push(`${at}.source: no source ${String(q.source)} on the front`);
     const ring = checkArray(out, `${at}.ring`, q.ring);
     if (ring.length < 3) out.push(`${at}.ring: at least three points`);

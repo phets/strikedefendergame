@@ -116,6 +116,7 @@ import { atRiver, isOnBank, topOf } from './frontRiver';
 import { isHeldFront, isHoldWon, watchHold } from './frontReserve';
 import { isTakeHeld, watchTake } from './frontTake';
 import { refillLine } from './frontRefill';
+import { sendPush } from './frontPush';
 import { holdOf, isHolding, pushingOf, startOf } from './frontObjective';
 import { apartOf, frameOf, standOffOf, gapToPoint, isWaterAt, LAND_STEP_M, leftOf, onStretch, pointOf, theirDepth, type ActGround, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 
@@ -130,7 +131,9 @@ export { LAND_STEP_M } from './frontFrame';
  * while it comes by road, how far along it, m (under 0: not on the map yet); and, of platoons sent several at a time,
  * the first one's number (`move`: the platoons of one move join different stretches). Its place and its moves are
  * a Mover's (src/rules/frontBound.ts): `across` and `depth` are where it stands, or where it is bound for. */
-export interface FrontTank { id: string; x: number; y: number; heading: number; hp: number; reloadAt: number; stretch: number; across: number; behind: number; isMoving: boolean; hurtByOwn: boolean; aim?: number; along?: number; move?: number; depth?: number; path?: number[]; goAt?: number; isBounding?: boolean; shift?: number; fell?: true }
+export interface FrontTank { id: string; x: number; y: number; heading: number; hp: number; reloadAt: number; stretch: number; across: number; behind: number; isMoving: boolean; hurtByOwn: boolean; aim?: number; along?: number; move?: number; depth?: number; path?: number[]; goAt?: number; isBounding?: boolean; shift?: number; fell?: true;
+  /** One of the push's tanks holding a post on our road (src/rules/frontPush.ts): the post's number. */
+  post?: number }
 
 /** The front's state in a battle: how far along the axis our line stands on each stretch, m (the enemy's a gap
  * further), which way each stretch went this step (1 forward, 0 standing, -1 back), our tanks, the stretch each
@@ -168,7 +171,10 @@ export interface FrontState {
   refilled?: number;
   /** How far beyond our line the enemy's stands on each stretch, m (src/rules/frontFrame.ts apartOf): absent while
    * every stretch's is the mission's `gap`, as at the start ("The stand-off"). */
-  apart?: number[] }
+  apart?: number[];
+  /** A front with a push along our road (src/rules/frontPush.ts): how many of its platoons have been sent, and when the
+   * next is due (game time, s); absent before the first. */
+  pushed?: number; nextPush?: number }
 
 /** What the picture reads of the front (the front's report, src/game/frontReport.ts; the picture itself draws the units' zones, src/ui/frontZones.ts): the outline of the ground we hold
  * (from our edge to our line, stretch by stretch); our edge left to right where it is not straight (`edge`: never on
@@ -246,6 +252,7 @@ export function stepFront(s: Battle, b: Balance, knockOut: (v: Vehicle, by: stri
   countTanks(s, b, f, q, front);
   moveFront(f, front);
   sendPlatoon(s, b, f, front);
+  sendPush(s, b, f, front);
   joinFront(s, b, f, q, front, OURS_ON, THEIRS_ON);
   const fan = f.move.fan;
   boundTanks(s, b, f, q, front, OURS_ON, THEIRS_ON, fan && front.formedAt !== undefined && s.time < front.formedAt + fan.for ? fan.speed : f.move.join);
@@ -303,7 +310,8 @@ function countTanks(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: FrontS
   for (const t of front.ours) {
     if (t.hp <= 0 || t.stretch < 0) continue;
     OURS_ON[t.stretch]!++;
-    if (gapTo(f, q, t.x, t.y, front.line[t.stretch]! - t.behind, t.across) <= f.theirs.gap) OURS[t.stretch]!++;
+    // (A post's tank of the push holds its post on the road, not its stretch's line: src/rules/frontPush.ts.)
+    if (t.post === undefined && gapTo(f, q, t.x, t.y, front.line[t.stretch]! - t.behind, t.across) <= f.theirs.gap) OURS[t.stretch]!++;
   }
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.stretch === undefined || !v.at) continue;

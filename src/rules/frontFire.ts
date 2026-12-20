@@ -12,6 +12,7 @@ import type { FrontState, FrontTank } from './front';
 import type { FrontSpec } from './frontFrame';
 import { STEP } from './clock';
 import { keyOf, noise } from './frontGround';
+import { placeAlong } from './road';
 
 /** How long a line's shot is kept for the picture, s (as our units': src/rules/ground.ts). */
 const SHOT_S = 8;
@@ -77,11 +78,15 @@ export function fireFront(s: Battle, b: Balance, f: FrontSpec, front: FrontState
       if (v.hp < least) { target = v; least = v.hp; }
     }
     if (flank && flankAt < near) target = flank;
+    // (A post's tank of the push controls its road: with no line tank to fire at, the nearest vehicle driving the road
+    // in its reach, src/rules/frontPush.ts.)
+    const onRoad = !target && t.post !== undefined ? roadTarget(s, t, range) : null;
+    if (onRoad) target = onRoad;
     if (!target) { t.reloadAt = s.time + LOOK_S; continue; }
-    const at = target.at!;
+    const at = target.at ?? placeAlong(s.routes[target.route]!, target.along), facing = target.at ? target.facing ?? 0 : placeAlong(s.routes[target.route]!, target.along).heading;
     t.reloadAt = s.time + reloadOf(t.id);
     t.aim = Math.atan2(at.x - t.x, at.y - t.y);
-    (hits ??= []).push({ theirs: target, damage: damage * shareOf(b, f, !!target.isMoving, target.facing ?? 0, at.x, at.y, t.x, t.y), by: t.id });
+    (hits ??= []).push({ theirs: target, damage: damage * shareOf(b, f, !target.at || !!target.isMoving, facing, at.x, at.y, t.x, t.y), by: t.id });
     s.unitShots.push({ unit: t.id, target: target.id, t: s.time, side: 'ours', from: { x: t.x, y: t.y }, to: { x: at.x, y: at.y } });
   }
   for (const v of s.vehicles) {
@@ -113,6 +118,18 @@ export function fireFront(s: Battle, b: Balance, f: FrontSpec, front: FrontState
     v.hp -= h.damage;
     if (v.hp <= 0) { v.hp = 0; v.isMoving = false; knockOut(v, h.by); }
   }
+}
+
+/** The enemy's vehicle driving its road nearest our tank `t` within `range` m (a post's target: src/rules/frontPush.ts),
+ * or null. */
+function roadTarget(s: Battle, t: FrontTank, range: number): Vehicle | null {
+  let best: Vehicle | null = null, least = range;
+  for (const v of s.vehicles) {
+    if (v.hp <= 0 || v.at || v.along < 0) continue;
+    const p = placeAlong(s.routes[v.route]!, v.along), d = Math.hypot(p.x - t.x, p.y - t.y);
+    if (d <= least) { best = v; least = d; }
+  }
+  return best;
 }
 
 /** Our tanks an area hurts (our calls hurt our own: src/rules/step.ts applyBurst): each running tank on the map whose
