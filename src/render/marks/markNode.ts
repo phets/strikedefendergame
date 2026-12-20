@@ -128,12 +128,12 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       // - else what the pixel and four round it (a texel of a depth drawn below the canvas's size, and VOTE_PX more)
       //   see: more than GROUND_OVER m (and two texels of the depth's error) over the land, on a building (woodsCover.ts
       //   roofsCover: a roof of any height, the owner's "treetops and roofs") or flat and under DECK_M (a deck, a
-      //   vehicle's top), its own plane (the highest of them, eased in by how many), the ink as strong as the light
+      //   vehicle's top), its own plane (the pixel's own point there), the ink as strong as the light
       //   falling there (none on a wall); a leaf (over the land under a drawn crown, woodsCover.ts crownsCover) is no
       //   plane: through a lone crown or a hedgerow the land's ink is drawn, faint as before (`fade`).
       const w0 = u.inverse.mul(vec4(ndc, seenDepth, 1)), seen = w0.xyz.div(w0.w).toVar();
       const reach = vec2(0.5, 0.5).div(u.view.mul(depthScale)).div(u.cssToBuffer).add(vec2(VOTE_PX, VOTE_PX).div(u.view));
-      const lowShare = float(0).toVar(), tallShare = float(0).toVar(), lid = float(0).toVar();
+      const lowShare = float(0).toVar(), tallShare = float(0).toVar(), isOwnPlane = float(0).toVar();
       // (The surface's facing from the four corner samples: a roof's slope or a deck faces up; a wall, a leaf card or a
       // crown's side does not. The light falls straight down: a wall takes none of the ink, a leaf card is no plane.)
       const pointAt = (sx: number, sy: number) => {
@@ -144,7 +144,7 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const samples = ([[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([sx, sy]) => pointAt(sx, sy));
       const facing = abs(normalize(cross(samples[4]!.pi.sub(samples[1]!.pi), samples[2]!.pi.sub(samples[3]!.pi))).y).toVar();
       const isFlat = facing.greaterThan(FLAT_FACING);
-      for (const { di, pi } of samples) {
+      samples.forEach(({ di, pi }, k) => {
         const overI = pi.y.sub(heightAt(pi.x, pi.z.negate())), texelI = length(pi.sub(u.eye)).mul(u.perPx).div(depthScale);
         const isTopI = di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER)));
         // (A leaf: a point over the land under a drawn crown and off any building, at any height, a low one too: never a
@@ -153,10 +153,11 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
         const isLeafI = di.lessThan(0.999999).and(isRoofI.not()).and(crownAt(pi.x, pi.z.negate()).greaterThan(0.5)).and(overI.greaterThan(texelI.mul(2).add(LEAF_OVER)));
         const isPlaneI = isTopI.and(isLeafI.not()).and(isRoofI.or(overI.lessThanEqual(DECK_M).and(isFlat))), isTallI = isTopI.and(isPlaneI.not());
         tallShare.addAssign(select(isTallI, float(0.2), float(0)));
-        lowShare.addAssign(select(isPlaneI, float(0.2), float(0))); lid.assign(select(isPlaneI, max(lid, overI), lid));
-      }
+        lowShare.addAssign(select(isPlaneI, float(0.2), float(0)));
+        // (The pixel's own point: whether it is itself on a roof's or a deck's plane.)
+        if (k === 0) isOwnPlane.assign(select(isPlaneI, float(1), float(0)));
+      });
       const onPlaneShare = smoothstep(0.1, 0.7, lowShare).toVar();
-      lid.mulAssign(onPlaneShare);
       // (On a building's or a deck's own plane the ink as strong as the light falling on it: none on a wall.)
       const lit = mix(float(1), smoothstep(0.25, 0.55, facing), onPlaneShare).toVar();
       // Where the pixel's ray meets a lid `high` over the land: a step down the ray to it, then secant steps (each from
@@ -177,11 +178,16 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       // place for a leaf and for the ground in the gap beside it. From each one's own point (or the land under it),
       // the steps left them metres apart, and a crown at the woods' edge was mottled in and out of the canopy,
       // 2026-12-14.)
-      const onLand = settle(lid, from).toVar(), onBare = settle(float(0), from).toVar();
+      const onBare = settle(float(0), from).toVar();
       const lidStart = u.eye.y.sub(heightAt(onBare.x, onBare.z.negate()).add(CROWN_M)).div(down).max(1);
       const onLid = settle(float(CROWN_M), lidStart).toVar();
       const isWood = woodsAt(onLid.x, onLid.z.negate()).greaterThan(0.5);
-      const p = select(isWood, onLid, onLand).toVar();
+      // (On a roof's or a deck's plane the light lands on the pixel's own point, `seen`, straight over its place on the
+      // map; off one, on the land. The plane's height once voted over the pixel and its neighbours (the highest of
+      // them, eased in by how many) laid a mark on a sloped roof at its ridge's height, so along the ray it read the map
+      // metres toward the camera, and a ground pixel beside a roof at the roof's height: a cutout broken into chunks
+      // shifted off each other over the model houses, 2026-12-20. The vote still says how much light a wall takes.)
+      const p = select(isWood, onLid, select(isOwnPlane.greaterThan(0.5), seen, onBare)).toVar();
       const fade = select(isWood, float(1), float(1).sub(smoothstep(0.3, 0.7, tallShare)));
       const light = select(isWood, float(1), lit);
       const unmarked = vec3(colour).toVar();

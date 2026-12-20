@@ -79,6 +79,13 @@ HOLD / DESTROY (not "flatten") / REACH / TAKE, B's and C's custom shapes on the 
   even arms, a mitred tip; the first cut tapered, its inner edges not parallel to its outer ones). Over houses a cutout
   follows the roofs and walls and breaks up (as the aim's does). Strokes stay thrown ink at 2 x PEN_M (a stroke on film is forced to the one
   pen). The letters on film at 0.55 (`FILM_LETTERS`: a fill on film keeps its own alpha and read heavy at 1).
+- **Roofs (the owner, 2026-12-20: "all symbology on the map is projected via the overhead projector, so it must follow
+  roofs and forest canopy"; a fade near buildings was tried and taken back):** the break-up over houses was the marks'
+  projection (src/render/marks/markNode.ts, Rendering's file, changed here): a roof's plane height was voted over the
+  pixel and four round it (the highest, eased in), so a sloped roof's ink was read at its ridge's height, metres
+  toward the camera along the ray, and a ground pixel beside a roof at the roof's height. Now a pixel on a roof or deck
+  takes its own point (`seen`) straight down; off one, the land (`onBare`); the canopy unchanged. One `settle` fewer a
+  pixel. Every ground mark gets it (the aim, the zones), not the objectives only.
 - **Not done:** M2's held south stretch has no HOLD mark (the mock had none); a tag is written once upright to the
   opening view, so a turned camera reads it turned.
 
