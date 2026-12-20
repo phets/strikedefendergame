@@ -93,6 +93,25 @@ export function bankOf(rivers: readonly River[], x: number, y: number): 1 | 0 | 
   return side;
 }
 
+/** Whether (x, y) is on the water of one of `rivers` or within `room` m of it (on a bridge, or at its very end): no
+ * tank leaves its road there (src/rules/frontArrive.ts joinFront), so it never drives off a bridge into the river. */
+export function isByWater(rivers: readonly River[] | undefined, x: number, y: number, room: number): boolean {
+  return !!rivers?.length && riverGap(rivers, x, y) <= room;
+}
+
+/** Whether the straight way from `a` to `b` crosses the water of one of `rivers` (read every STEP_M; a bridge's road
+ * of `bridges` within its width is dry): a tank never drives it (src/rules/frontBound.ts takeSpot). */
+export function isOverWater(rivers: readonly River[] | undefined, bridges: readonly Bridge[] | undefined, a: XY, b: XY): boolean {
+  if (!rivers?.length) return false;
+  const far = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(far / STEP_M));
+  for (let k = 0; k <= n; k++) {
+    const x = a.x + ((b.x - a.x) * k) / n, y = a.y + ((b.y - a.y) * k) / n;
+    if (riverGap(rivers, x, y) > 0) continue;
+    if (!bridges?.some(br => gapToLine([[br.a.x, br.a.y], [br.b.x, br.b.y]], x, y) <= br.width)) return true;
+  }
+  return bankOf(rivers, a.x, a.y) !== bankOf(rivers, b.x, b.y);
+}
+
 /** Whether a tank on its road at `p`, bound for a line `line` m along strip `f`, must leave the road here: it has
  * come to the end of a bridge (within `reach` m of it) and its line lies on this side of the river. So no arrival
  * drives over a bridge its line has not crossed. */
