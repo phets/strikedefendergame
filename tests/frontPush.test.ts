@@ -61,7 +61,8 @@ function run(seconds: number, each: (s: Battle) => void): Battle {
 /** The step's record of a run (kept once: the runs are a few seconds each). */
 const RUN = (() => {
   const taken: { post: number; id: string; t: number }[] = [], beyond: string[] = [], over: string[] = [];
-  let posts = 0, firstHeld = Infinity, pushedWhenFull = -1, held: Battle | null = null;
+  let posts = 0, firstHeld = Infinity, pushedWhenFull = -1;
+  const first: { held: Battle | null } = { held: null };
   const s = run(600, s => {
     const f = s.cfg.front!, front = s.front!;
     posts = f.posts!.length;
@@ -72,9 +73,9 @@ const RUN = (() => {
     front.line.forEach((d, k) => { if (d > f.limits![k]! + 1e-6) over.push(`stretch ${k} at ${d.toFixed(0)} m, ${s.time.toFixed(1)} s`); });
     if (pushedWhenFull < 0 && f.posts!.every((_, n) => front.ours.some(t => t.post === n && t.hp > 0))) pushedWhenFull = front.pushed ?? 0;
     // (The battle as it stood when NW Geisa was first held: its vehicles and our tanks copied.)
-    if (firstHeld === Infinity && isObjectiveDone(s, NW)) { firstHeld = s.time; held = { ...s, vehicles: s.vehicles.map(v => ({ ...v })), front: { ...front, ours: front.ours.map(t => ({ ...t })) } }; }
+    if (firstHeld === Infinity && isObjectiveDone(s, NW)) { firstHeld = s.time; first.held = { ...s, vehicles: s.vehicles.map(v => ({ ...v })), front: { ...front, ours: front.ours.map(t => ({ ...t })) } }; }
   });
-  return { s, taken, beyond, over, posts, firstHeld, pushedWhenFull, held };
+  return { s, taken, beyond, over, posts, firstHeld, pushedWhenFull, held: first.held };
 })();
 
 describe('the limit of advance (a rule, never drawn)', () => {
