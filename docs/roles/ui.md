@@ -93,6 +93,11 @@ HOLD / DESTROY (not "flatten") / REACH / TAKE, B's and C's custom shapes on the 
   outline only (the film's shade is its tint); the tags thrown glyphs over glyph carriers. Tried and dropped: one broad
   9 m felt stroke along a chevron's centre line, and a 14 m felt rim inside a shape (both pooled into tubes and beads:
   a thrown stroke is a pen's, not a brush's).
+- **`steady` strokes (the coordinator's look at the close-up, 2026-12-20: an S-wave on an edge, round blobs at the
+  corners, a glossy tube with pink and cyan fringes):** a new Ink flag (markTypes.ts, bit 4096 in markUpload.ts, read in
+  markNode.ts): measured with the sheet's fine bend taken back as a film mark is (no wave), its felt solid (SOLID_FELT:
+  no light core), no pool at its polyline's ends (the closed trace had a blob where it started and ended), its colours
+  parted at most STEADY_PARTING (0.12) of its half width. Every stroke of the light look is steady.
 - **Not done:** M2's held south stretch has no HOLD mark (the mock had none); a tag is written once upright to the
   opening view, so a turned camera reads it turned.
 

@@ -60,6 +60,8 @@ const GROUND_STEPS = 3;
 const SOLID_FELT = 0.78;
 /** The most a pen stroke's (projector.ts PEN_M) colours are parted by the lens, of its half width. */
 const PEN_PARTING = 0.5;
+/** The most a `steady` stroke's colours are parted, of its half width (Ink.steady: no fringe down its sides). */
+const STEADY_PARTING = 0.12;
 /** How much of the projector sheet's shadows falls outside the marks' light: the lamp's faint white light on the whole
  * table (projector.ts). */
 const SHEET_AMBIENT = 0.12;
@@ -313,7 +315,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   const t0 = at(0).toVar(), t1 = at(1).toVar(), t2 = at(2).toVar(), t3 = at(3).toVar(), t4 = at(4).toVar();
   // (A mark on film measured where the sheet's fine bend is taken back (`lamp.bend`), its ink and its cut alike: held
   // to the map, its pen line bent by a strong flaw looped round a crown, 2026-12-12; it moves with the broad bend still.)
-  const isOnFilm = t0.y.mod(256).greaterThan(127.5), seenAt = s.lamp ? select(isOnFilm, q.sub(s.lamp.bend), q) : q;
+  const isOnFilm = t0.y.mod(256).greaterThan(127.5), isSteady = t0.y.mod(8192).greaterThan(4095.5), seenAt = s.lamp ? select(isOnFilm.or(isSteady), q.sub(s.lamp.bend), q) : q;
   const [dist, along, normal, cutNormal] = shapeDistance(t0, t1, t2, seenAt, s.atlas);
   // (A px across the shape's line, and along it, in the shape's units.)
   // (Each measure several branches read made a variable here, before any branch: a node first built inside a branch is
@@ -379,6 +381,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
     // hatch at a low angle.)
     const parting = select(hasWay, dot(normal, lamp.shift).div(across), float(0)).toVar();
     If(isPen.or(isThrown.and(t2.y.greaterThan(0))), () => { parting.assign(clamp(parting, half.mul(-PEN_PARTING), half.mul(PEN_PARTING))); });
+    If(isSteady, () => { parting.assign(clamp(parting, half.mul(-STEADY_PARTING), half.mul(STEADY_PARTING))); });
     const isPlain = isHollow.or(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0))).or(kind.greaterThan(KIND.roof - 0.5)).not();
     // (A fill on film (a gun's burst filled) whole to its edges, its soft edge laid outside them: the fan's triangles
     // meet at half cover each on their shared edges otherwise, a seam on every ray and a speckle where they meet.)
@@ -394,7 +397,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
     felt.assign(feltOf(t0, t1, q, { dist, along, dpx, reach, half, across, isFill, goesOn }, max(cover, max(lampR, lampB)), lamp.mpp));
     // (A stroke inked `solid` (flag 2048, the air defence's rings): the felt's streaks and breaks kept above SOLID_FELT,
     // a pen pressed harder: a small ring's breaks read as beads, not a line.)
-    If(t0.y.mod(4096).greaterThan(2047.5), () => { felt.assign(max(felt, SOLID_FELT)); });
+    If(t0.y.mod(4096).greaterThan(2047.5).or(isSteady), () => { felt.assign(max(felt, SOLID_FELT)); });
     // (On a cutout of film (FILM_INKS'): cut a margin round the ink, one clean line (no wander: a cut that wandered by
     // the pixel read beaded), measured in px across the shape's own edge (a fill's too); a run's shapes' cuts one piece,
     // the pieces joined smoothly at the run's end (joinFilm: a lane's edge of dots and dashes otherwise cut a scalloped
@@ -453,7 +456,8 @@ function feltOf(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, q: V2, m: Measur
     const edge = select(m.isFill, clamp(m.dpx.add(FILL_RIM_PX).div(FILL_RIM_PX), 0, 1), m.reach.div(m.half.max(0.5)));
     felt.assign(strokeDensity(g, edge));
     // (A segment's ends: its start where it starts its polyline (nothing along before it), its end where nothing goes on.)
-    If(t0.x.lessThan(0.5).and(m.isFill.not()), () => {
+    // (A `steady` stroke's polyline never pooled: a hand tracing a cutout's edge round without lifting the pen.)
+    If(t0.x.lessThan(0.5).and(m.isFill.not()).and(t0.y.mod(8192).lessThan(4095.5)), () => {
       const near = (at: V2) => float(1).sub(smoothstep(m.half.mul(0.5), m.half.mul(1.6), length(q.sub(at)).div(m.across)));
       const pool = max(near(t0.zw).mul(select(t1.z.lessThan(1e-3), float(1), float(0))), near(t1.xy).mul(select(m.goesOn, float(0), float(1))));
       felt.assign(max(felt, pool.mul(FELT.pool)));

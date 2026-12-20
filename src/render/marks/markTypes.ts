@@ -28,8 +28,11 @@ import type * as THREE from 'three/webgpu';
  * width projector.ts PEN_M on the table whatever `width` says (the border, the rear edge: the owner, 2026-12-12, "All
  * strokes on the map have the same width"). A stroke inked `bright` is a highlighter's: its ink may let through up to
  * feltGrain.ts INK_BRIGHT of the light, not INK_MOST (the air defence's yellow reach line). A stroke inked `solid` keeps its felt dense (its streaks and
- * breaks no lighter than markNode.ts SOLID_FELT: the air defence's rings, which read as beads otherwise). */
-export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; thrown?: boolean; filmUncut?: boolean; film?: boolean; pen?: boolean; bright?: boolean; solid?: boolean; id?: string }
+ * breaks no lighter than markNode.ts SOLID_FELT: the air defence's rings, which read as beads otherwise). A stroke
+ * inked `steady` is a hand tracing a cutout's edge (the mission objectives', src/ui/objectiveInk.ts): measured where the
+ * sheet's fine bend is taken back, as a mark on film is (no wave bulging its edge), its felt solid, no pool where its
+ * polyline starts or ends, its colours parted at most STEADY_PARTING of its half width (no tube, no fringes). */
+export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; thrown?: boolean; filmUncut?: boolean; film?: boolean; pen?: boolean; bright?: boolean; solid?: boolean; steady?: boolean; id?: string }
 
 /** A fill's hatch: its lines' spacing and width, px, and their slant, degrees (Ink.hatch). */
 interface Hatch { spacing: number; width: number; slant: number }

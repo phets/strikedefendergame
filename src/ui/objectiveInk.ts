@@ -65,7 +65,7 @@ const LOOK: Look = typeof location !== 'undefined' && new URLSearchParams(locati
  * symbology must have the hand drawn effect like the tanks"): a cutout of film is cut round an inkless carrier (a fill
  * of no strength, markTypes.ts Ink.film, as the aim's lanes are), and its ink is felt tip drawn on it as the tanks' is
  * (thrown strokes: streaky, uneven in density, never perfect): a chevron outlined round its cut, as the aim's chevrons
- * are, in the objectives' pen; a shape its outline alone (the film's own shade its tint: a broad felt stroke laid
+ * are, in the objectives' pen, `steady` (markTypes.ts: one continuous trace, not waved, no pools, no fringes); a shape its outline alone (the film's own shade its tint: a broad felt stroke laid
  * inside it pooled into beads, and a flat fill is a machine's); the letters thrown glyphs, as the tanks' figures. */
 
 /** A train's chevrons, cut out of the acetate (the owner's "cutout arrows"): each one's length along the way and half
@@ -80,7 +80,7 @@ const SMOOTH_STEPS = 6;
 const RGB = { ours: GEL_OURS_INK, theirs: GEL_THEIRS_INK, black: BLACK_INK } as const;
 
 /** A felt-tip stroke of `metres` m in ink `rgb` (thrown light: it only darkens, its felt uneven). */
-const stroke = (rgb: string, metres: number, look: Look): Ink => ({ ...thrown(rgb, rgb === BLACK_INK ? look.black : look.alpha, 0), pen: false, metres });
+const stroke = (rgb: string, metres: number, look: Look): Ink => ({ ...thrown(rgb, rgb === BLACK_INK ? look.black : look.alpha, 0), pen: false, metres, ...(look.isFilm ? { steady: true } : {}) });
 
 /** The points of a centripetal Catmull-Rom line through `pts` (closed when `isClosed`), SMOOTH_STEPS a span: the
  * hand's rounding of the points the mission gives. */
@@ -224,7 +224,7 @@ export function createObjectiveInk(plan: ObjectivesPlan | undefined, az: number,
   const chevronCut: Ink = { rgb: GEL_OURS_INK, alpha: 0, whole: true, keep: true, film: true }, rim: Pt[] = [c[0]!, c[1]!, c[2]!, c[3]!, c[4]!, c[5]!, c[0]!];
   const chevronInk = (rgb: string, strength: number): Ink => {
     let row = chevronInks.get(rgb);
-    if (!row) { row = Array.from({ length: 11 }, (_, k): Ink => (look.isFilm ? { ...thrown(rgb, (look.alpha * k) / 10, 0), pen: false, metres: look.arrowM, whole: true } : { rgb, alpha: (CHEVRON.alpha * k) / 10, whole: true, keep: true })); chevronInks.set(rgb, row); }
+    if (!row) { row = Array.from({ length: 11 }, (_, k): Ink => (look.isFilm ? { ...thrown(rgb, (look.alpha * k) / 10, 0), pen: false, metres: look.arrowM, whole: true, steady: true } : { rgb, alpha: (CHEVRON.alpha * k) / 10, whole: true, keep: true })); chevronInks.set(rgb, row); }
     return row[Math.round(strength * 10)]!;
   };
   /** Each stretch's over-scoring, by stretch (made at its first threat: the hold lines never move). */
