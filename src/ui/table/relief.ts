@@ -146,6 +146,26 @@ export async function makeRelief(id: string, places: readonly [number, number][]
  * and nothing drawn leaves 0; the target may hold eight bits, so a mark past 1 read as 1). */
 export const RELIEF_MARK = 0.5;
 
+/** The operations room's own surfaces' mark in the same alpha (src/ui/room/roomLights.ts): the chain keeps their hue
+ * through the tone map (tableChain.ts roomToned); a screen's face drawn over one writes 1 there again. */
+export const ROOM_MARK = 0.25;
+
+/** The operations room's air's mark in the same alpha (src/ui/room/roomAir.ts: the dust, the steam): drawn
+ * see-through, they cannot blend into the chain's albedo and normal targets (only its picture blends), so they write
+ * this mark there instead, and the chain neither darkens them by the occlusion (read from their own normal) nor tones
+ * them apart from the room behind them (tableChain.ts). */
+export const AIR_MARK = 0.875;
+
+/** Marks `material` as the operations room's air (AIR_MARK in the table chain's albedo alpha). */
+export function markAir(material: THREE.NodeMaterial): void {
+  material.mrtNode = mrt({ albedo: vec4(0, 0, 0, AIR_MARK) });
+}
+
+/** Marks `material` as one of the operations room's own surfaces (ROOM_MARK in the table chain's albedo alpha). */
+export function markRoom(material: THREE.NodeMaterial): void {
+  material.mrtNode = mrt({ albedo: vec4(diffuseColor.rgb, ROOM_MARK) });
+}
+
 /** Marks `material` as a relief's top (RELIEF_MARK in the table chain's albedo alpha): every material the top is given
  * (the build's sweep, buildSweep.ts) carries it. */
 export function markTop(material: THREE.NodeMaterial): void {

@@ -1,0 +1,17 @@
+{
+ "errors": [],
+ "opening": {
+  "t": 13.88469999999553,
+  "share": 0.2196,
+  "fill": 0.16666666666666666,
+  "ink": 1,
+  "lid": 0,
+  "title": true,
+  "still": true,
+  "done": false,
+  "lamps": {
+   "left": 1,
+   "table": 0
+  }
+ }
+}

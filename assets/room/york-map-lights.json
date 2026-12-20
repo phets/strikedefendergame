@@ -1,0 +1,35 @@
+{
+ "about": "the ops room's see-through map's lights (tools/paint_york_map.py): u, v from the texture's top left",
+ "lights": [
+  {
+   "name": "geisa 1",
+   "u": 0.42369,
+   "v": 0.85073
+  },
+  {
+   "name": "geisa 2",
+   "u": 0.43534,
+   "v": 0.85073
+  },
+  {
+   "name": "geisa 3",
+   "u": 0.42369,
+   "v": 0.87442
+  },
+  {
+   "name": "geisa 4",
+   "u": 0.43534,
+   "v": 0.87442
+  },
+  {
+   "name": "harz",
+   "u": 0.47322,
+   "v": 0.60994
+  },
+  {
+   "name": "luebeck",
+   "u": 0.48449,
+   "v": 0.12339
+  }
+ ]
+}

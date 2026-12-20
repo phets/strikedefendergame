@@ -70,3 +70,28 @@ export const DRAWN_BORDERS: Readonly<Record<string, DrawnBorders>> = {
     inside: { 'geisa-hold': [-920, -2870], 'geisa-nw': [935, -2100], 'geisa-south': [-1410, -5372], 'geisa-town': [2615, -3657] },
   },
 };
+
+/** A drawn line: its points (m, or u v on the slide). */
+type Line = readonly (readonly [number, number])[];
+
+/** `lines` with each free end (one not on another line: not a junction) run on straight, along its last step, as far
+ * again as the box `box` is wide and deep together: past its edge whatever the map's cut. His lines run past the
+ * edges of his picture, but a map cut larger than it (the ground north of y -1368 on the Geisa table) left their ends
+ * inside it, and an area grew round an end into its neighbour's corner (the owner's shot of 2026-12-19: BORDER's
+ * corner by ULSTER not hatched). */
+export function runOnPast(lines: readonly Line[], box: { x0: number; y0: number; x1: number; y1: number }): [number, number][][] {
+  const reach = Math.abs(box.x1 - box.x0) + Math.abs(box.y1 - box.y0);
+  const isJunction = (p: readonly [number, number], own: number) => lines.some((l, k) => k !== own && l.some(q => q[0] === p[0] && q[1] === p[1]));
+  const onFrom = (end: readonly [number, number], back: readonly [number, number]): [number, number] => {
+    const dx = end[0] - back[0], dy = end[1] - back[1], len = Math.hypot(dx, dy) || 1;
+    return [end[0] + (dx / len) * reach, end[1] + (dy / len) * reach];
+  };
+  return lines.map((l, k) => {
+    const out = l.map(p => [p[0], p[1]] as [number, number]);
+    if (l.length < 2) return out;
+    const first = l[0]!, last = l[l.length - 1]!;
+    if (!isJunction(first, k)) out.unshift(onFrom(first, l[1]!));
+    if (!isJunction(last, k)) out.push(onFrom(last, l[l.length - 2]!));
+    return out;
+  });
+}

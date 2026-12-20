@@ -21,6 +21,8 @@
  *
  * @module
  */
+import { bakeSceneOf } from '../room/roomBakeScene';
+import { OPS_ROOM } from '../room/opsRoom';
 import * as THREE from 'three/webgpu';
 import type { Gpu } from '../../game/gpu';
 import type { ChapterModel } from '../../game/outerModel';
@@ -32,6 +34,9 @@ import type { Mission } from '../../rules/mission';
 import { EXAGGERATION } from './relief';
 import { loadTableKit } from './tableArt';
 import { NEAR_PLANE, titleShot } from './tableShots';
+import { galleryShot, isOpsRoom } from '../room/opsRoom';
+import { isLiveRoom, onOpsLayout } from '../room/opsLayout';
+import { mountLiveReadout } from '../room/roomLiveDev';
 import { createChapterTable } from './chapterTable';
 import { createWorldLayer } from './worldLayer';
 import { installTableHook, tripsOf } from './tableHook';
@@ -71,6 +76,7 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   const st = createTableState(chapters, missions, balance, models, focus, controls, openingOff ? 'table' : 'opening');
   const p = makeParts({ st, root, camera, hook, rd }, gpu.canvas, query.has('timing'));
   p.input.listen();
+  if (isLiveRoom()) liveDev(p);
   await p.trips.build();
   openingStep('room');
   // Behind the olive screen: the room warmed (its shaders made: the opening's first frames never wait), and the
@@ -87,6 +93,19 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   const screen = screenOf(p);
   Object.assign(hook, hookTrips(p, screen));
   return screen;
+}
+
+/** The ops room's live mode (`?room=ops&live=1`): the frame-time readout on its hidden key, and the gallery's camera
+ * moved to each new layout's (opsLayout.ts) while the room is shown. */
+function liveDev(p: TableParts): void {
+  mountLiveReadout(p.frames.recent);
+  const L0 = zargesLayout(0, TABLE.reliefZ);
+  onOpsLayout(lay => {
+    if (p.st.view !== 'table') return;
+    const shot = galleryShot(L0, TABLE.top, lay);
+    p.camera.fov = shot.fov; p.camera.updateProjectionMatrix();
+    p.rig.jumpTo(shot);
+  });
 }
 
 /** The checks' trips to the battle and back without the battle (tableHook.ts tripsOf) on `screen`. */
@@ -114,7 +133,8 @@ function makeParts(base: Pick<TableParts, 'st' | 'root' | 'camera' | 'hook' | 'r
   const { st, root, camera, rd } = base, p = { ...base } as TableParts;
   p.hitLayer = createHitLayer(root);
   p.world = createWorldLayer({ renderer: rd.renderer, camera, controls: st.controls, chapters: st.chapters, missions: st.missions, scene: () => st.scene, picked: () => st.picked, chain: () => ({ pipeline: rd.pipeline, worldPass: rd.worldPass }) });
-  p.rig = createCameraRig(camera, titleShot(zargesLayout(0, TABLE.reliefZ), TABLE.top, camera.aspect), () => st.nowS);
+  const L0 = zargesLayout(0, TABLE.reliefZ);
+  p.rig = createCameraRig(camera, isOpsRoom() ? galleryShot(L0, TABLE.top) : titleShot(L0, TABLE.top, camera.aspect), () => st.nowS);
   p.table = createChapterTable(p);
   p.opening = createOpening(p, () => { void load(p); }, id => reload(p, id));
   p.input = createTableInput(p);
@@ -133,6 +153,10 @@ function hookCalls(p: TableParts) {
     holdOpening: p.opening.hold, forgetStar, switchMap: p.opening.switchMap,
     now: () => st.nowS,
     lock: (ids: readonly string[]) => st.scene?.lock(ids),
+    roomBake: () => {
+      const room = st.room?.scene.getObjectByName(OPS_ROOM);
+      return room && st.scene ? bakeSceneOf(room, st.scene.relief.mesh) : null;
+    },
     lookFrom: (pos: readonly [number, number, number], look: readonly [number, number, number], fov: number) => {
       p.camera.fov = fov; p.camera.updateProjectionMatrix();
       p.rig.jumpTo({ pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov });

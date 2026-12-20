@@ -8,6 +8,8 @@
  * - **The lists:** in a battle RESUME, RESTART MISSION, EXIT MISSION, OPTIONS, CONTROLS, QUIT GAME; on the map RESUME,
  *   UPGRADES (where the table gives the upgrade sheets: the HOG's, upgradeLayout.ts), CHAPTERS (the map menu), OPTIONS,
  *   CONTROLS, QUIT GAME. QUIT GAME only in the desktop build (src/game/desktop.ts).
+ * - **UNITS** (the ops room's only: the owner, 2026-12-17): the roster's sheet (unitsLayout.ts); a press on a unit not
+ *   owned buys it by the table's rule, the sheet redrawn with the funds after it.
  * - **UPGRADES:** the unit's upgrade sheet; a press on a node of its tree puts that node in view (its drawing, what it
  *   changes), BUY or REFIT has it, the sheet redrawn with the funds after it.
  * - **OPTIONS:** the volume, mute and aim prediction typed, GRAPHICS (today's graphics panel, reached only here: no G
@@ -15,6 +17,10 @@
  * - **Confirmations:** RESET / KEEP, RESTART / STAY, EXIT / STAY, and QUIT / STAY in a battle; the safe one the keys'.
  * - **Moving between sheets** is a slide change on the projector's glass (whiteboard.ts `change`): deeper, the old
  *   sheet out to the left and the new one in from the right; back, the other way.
+ * - **Docked** (the ops room, `docked`: its one pull-down screen, the owner, 2026-12-18): the list is the screen's
+ *   rest, down and lit whenever the screen is free; what it opens replaces it on the same screen, and BACK from the
+ *   first sheet or ESC there bring the list back. RESUME and ESC on the list do nothing; the keys not the menu's (the
+ *   table's digits) pass on. Another panel (a briefing) takes the screen; the list comes back once it is gone.
  *
  * Drawing and input only: what each choice does is the caller's (`EscMenuParts`).
  *
@@ -48,13 +54,19 @@ interface EscMenuParts {
   /** The map's upgrade sheet (none: no UPGRADES): laid out with node `shown` in view (null: the sheet's own choice),
    * and a press on its word `id` (a node, BUY, REFIT) with `shown` in view: the node in view after it. */
   upgrades?: { slide(shown: string | null): Slide; press(id: string, shown: string | null): string | null; ahead(): Slide[] };
+  /** The ops room's UNITS sheet (none: no UNITS): laid out with word `shown` underlined, the word the keys start on,
+   * and a press on its word `id` (a unit: bought when the rule allows). */
+  units?: { slide(shown?: string | null): Slide; focus(): string; press(id: string): void };
   graphics: GraphicsActions;
   reset(): void;
   quit: (() => void) | null;
+  /** The ops room's screen (`?room=ops`): the list is the board's rest, never rolled up (absent: the list pulled down
+   * by ESC and rolled up again). */
+  docked?: boolean;
 }
 
 /** The sheets: the list, the options, the graphics, the controls, the chapters, and the four confirmations. */
-type SheetId = 'top' | 'options' | 'graphics' | 'controls' | 'chapters' | 'upgrades' | 'restart' | 'exit' | 'quit' | 'reset';
+type SheetId = 'top' | 'options' | 'graphics' | 'controls' | 'chapters' | 'units' | 'upgrades' | 'restart' | 'exit' | 'quit' | 'reset';
 
 /** The board's panel the menu is (the checks' hook: the presses' layer is `.pause.open` while it is up). */
 const KIND = 'pause';
@@ -74,6 +86,7 @@ const PLACE = 'POINT ALPHA';
  * stopwatch's menu pusher), and its frame's update (`isPaused`: the battle's clock, closed if it runs again). */
 export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortSignal) {
   let isOpen = false, timer = 0, shown = '';
+  const isDocked = !!m.docked;
   /** The sheets down to the one on, each with the word in focus on it. */
   let stack: { id: SheetId; focus: string | null }[] = [];
   /** The upgrade sheet's node in view (null: its own choice, each time it is opened). */
@@ -87,7 +100,8 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
   };
   /** Sheet `id` laid out now. */
   const slideOf = (id: SheetId): Slide => {
-    if (id === 'top') return escListSlide({ where: m.where, head: m.head(), hasQuit: !!m.quit, hasUpgrades: !!m.upgrades });
+    if (id === 'top') return escListSlide({ where: m.where, head: m.head(), hasQuit: !!m.quit, hasUpgrades: !!m.upgrades, hasUnits: !!m.units });
+    if (id === 'units') return m.units!.slide();
     if (id === 'upgrades') return m.upgrades!.slide(shownNode);
     if (id === 'options') return optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: m.sound.isMuted(), aimPrediction: isAimPredicted(), projectorLight: isProjectorLit() });
     if (id === 'graphics') return graphicsSlide({ rung: rung(), preset: presetMatching(rung()), stats: m.graphics.stats(), live: m.graphics.live() });
@@ -103,6 +117,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
     if (id === 'restart' || id === 'exit' || id === 'quit') return 'stay';
     if (id === 'chapters') return s.controls[s.controls.length - 1] ?? null;
     if (id === 'upgrades') return upgradeFocusOf(s);
+    if (id === 'units') return m.units!.focus();
     return 'back';
   };
   /** What the options' sound and aim read now (a redraw when M, - or = changed them from their own keys). */
@@ -119,7 +134,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
     board.change(s, input, 1, focus);
     liveNumbers();
   };
-  /** One sheet back (the old one's word in focus again), or the screen rolled up from the list. */
+  /** One sheet back (the old one's word in focus again), or the screen rolled up from the list (docked: it stays). */
   const back = () => {
     if (stack.length <= 1) { open(false); return; }
     stack.pop();
@@ -129,6 +144,8 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
     liveNumbers();
   };
   const open = (willOpen: boolean) => {
+    // (Docked, the list stays: closing from a sheet brings the list back.)
+    if (isDocked && !willOpen) { if (stack.length > 1) { stack = stack.slice(0, 1); clearInterval(timer); shown = stateNow(); board.change(slideOf('top'), input, -1, on().focus); } return; }
     if (willOpen === isOpen) return;
     if (willOpen && !m.canOpen()) return;
     isOpen = willOpen;
@@ -170,6 +187,7 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
       else if (id === 'again') go('restart');
       else if (id === 'exit') go('exit');
       else if (id === 'chapters' && m.chapters) go('chapters');
+      else if (id === 'units' && m.units) go('units');
       else if (id === 'upgrades' && m.upgrades) { shownNode = null; go('upgrades'); }
       else if (id === 'options') go('options');
       else if (id === 'controls') go('controls');
@@ -189,6 +207,15 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
       if (s?.kind === 'cap') apply(withSetting(rung(), s, !rung()[s.key]));
       else if (s?.kind === 'lever' && u >= 0) leverAt(s, u);
     } else if (sheet === 'chapters') m.chapters?.choose(id.slice('map:'.length));
+    else if (sheet === 'units' && m.units) {
+      // (A unit bought: the sheet redrawn in place with the funds after it, the word pressed kept in focus where it is
+      // still to be pressed, else the keys' start.)
+      m.units.press(id);
+      const s = slideOf('units');
+      on().focus = s.controls.includes(id) ? id : m.units.focus();
+      board.redraw(s);
+      board.hover(on().focus);
+    }
     else if (sheet === 'upgrades' && m.upgrades) {
       // (A node put in view, or one bought: the sheet redrawn in place, the word pressed kept in focus where it still is,
       // else the keys' start.)
@@ -213,31 +240,53 @@ export function mountEscMenu(m: EscMenuParts, board: Whiteboard, signal?: AbortS
   let warmed: 'none' | 'list' | 'all' = 'none';
   const warmRest = () => {
     warmed = 'all';
-    board.warmSoon([...(m.upgrades?.ahead() ?? []), slideOf('options'), optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: !m.sound.isMuted(), aimPrediction: !isAimPredicted(), projectorLight: !isProjectorLit() }), slideOf('controls'), ...(m.where === 'battle' ? [confirmOf('restart'), confirmOf('exit')] : []), confirmOf('reset'), slideOf('graphics')]);
+    board.warmSoon([...(m.units ? [slideOf('units')] : []), ...(m.upgrades?.ahead() ?? []), slideOf('options'), optionsSlide({ head: { left: PLACE, right: 'OPTIONS' }, volumeStep: stepNow(), isMuted: !m.sound.isMuted(), aimPrediction: !isAimPredicted(), projectorLight: !isProjectorLit() }), slideOf('controls'), ...(m.where === 'battle' ? [confirmOf('restart'), confirmOf('exit')] : []), confirmOf('reset'), slideOf('graphics')]);
   };
-  bindKeys('pause', pauseKeys({
+  const keys = pauseKeys({
     isOpen: () => isOpen, open, back: () => { if (!m.isBusy?.()) back(); },
     focus: () => Math.max(0, controlsNow().indexOf(on().focus ?? '')), count: () => controlsNow().length,
     setFocus: k => { if (!board.isLive) return; const id = controlsNow()[k] ?? null; on().focus = id; board.hover(id); },
     isLeverAt: k => on().id === 'options' && controlsNow()[k] === 'volume',
     stepVolume: by => { m.sound.setVolume(Math.max(0, Math.min(VOLUME_STEPS, stepNow() + by)) / VOLUME_STEPS); redraw(); },
     // (A press only once the sheet has landed: the owner's slide change takes no input on its way.)
-    pressAt: k => { const id = controlsNow()[k]; if (id && board.isLive && !slideOf(on().id).items.some(it => it.kind === 'scale' && it.id === id)) act(id); },
+    pressAt: k => { const id = controlsNow()[k]; if (id && board.isLive && !slideOf(on().id).items.some(it => it.kind === 'scale' && it.id === id)) { act(id); } },
     release: () => {}, redraw: () => {},
-  }), signal);
+  });
+  bindKeys('pause', isDocked ? dockedKeys(keys, () => isOpen && stack.length > 1) : keys, signal);
   signal?.addEventListener('abort', () => clearInterval(timer));
   return {
     isOpen: () => isOpen,
+    /** Whether a sheet under the list is on (docked, the list is the screen's rest: only then is the menu in the way). */
+    isDeep: () => isOpen && stack.length > 1,
     /** Opens the menu (the stopwatch's menu pusher), or rolls it up. */
     toggle() { open(!isOpen); },
     /** The menu for this frame: closed if the battle runs again (`isPaused` false) or another panel took the screen;
      * redrawn when the sound or the aim changed by their own keys (M, - and =). */
     update(isPaused?: boolean) {
+      // (Docked: the list up whenever it may be (canOpen: the screen free); given up when another panel (a briefing)
+      // took the screen, and back once it is gone.)
+      if (isDocked && !isOpen) { open(true); return; }
       if (!isOpen) return;
       if (board.kind !== KIND) { isOpen = false; stack = []; clearInterval(timer); return; }
       if (isPaused === false) { open(false); return; }
       if (warmed === 'list' && board.isLive) warmRest();
       if (stateNow() !== shown) redraw();
     },
+  };
+}
+
+/** The docked menu's keys (the ops room): the menu's keys over `keys`, but the list never closed by them and the keys it
+ * does not use passed on (the table's digits): Escape only with a sheet down (`hasSheet`: back one), Space and P only
+ * then; the arrows, Enter, - and = the menu's. */
+function dockedKeys(keys: ReturnType<typeof pauseKeys>, hasSheet: () => boolean): ReturnType<typeof pauseKeys> {
+  const MENU = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'NumpadEnter', 'Minus', 'Equal']);
+  return {
+    down(e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return false;
+      const isSheetKey = e.code === 'Escape' || e.code === 'Space' || e.code === 'KeyP';
+      if (isSheetKey ? !hasSheet() : !MENU.has(e.code)) return false;
+      return keys.down?.(e) ?? false;
+    },
+    ...(keys.up ? { up: keys.up } : {}),
   };
 }

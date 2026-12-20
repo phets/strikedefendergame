@@ -24,6 +24,9 @@ export function createChapterTable(p: TableParts) {
     const c = st.chapters[st.at], m = c ? st.all[c.id] : undefined, room = st.room;
     if (!c || !m || !room) return;
     const t = await buildTable(c, st.missions, st.balance, m);
+    // (At the world's true heights from the first frame where a world will be laid in: raised first, the hills sank
+    // as the world was asked for (tableCamera), the owner's "the elevation changes", 2026-12-19.)
+    if (p.world.laysWorld()) t.flatten(1);
     await t.paintSlide(room.projector, room.frames.chooser);
     // (The room freed meanwhile, a dive: the table left unplaced.)
     if (st.room !== room) return;
@@ -45,7 +48,8 @@ export function createChapterTable(p: TableParts) {
     p.hitLayer.clear();
     if (!scene) return;
     for (const [id, s] of scene.sites) add(s.hit, HIT_M.mission, { mission: id, sound: 'tile' });
-    for (const [id, t] of scene.shelf) add(t.hit, HIT_M.offer, { offer: id, sound: 'buy' });
+    // (The ops room has no tray: its units are bought from the UNITS sheet, tableUnits.ts.)
+    if (!st.room?.ops) for (const [id, t] of scene.shelf) add(t.hit, HIT_M.offer, { offer: id, sound: 'buy' });
     marks();
   };
   /** The hit areas' data set for the hatched mission, when it has no briefing (tableBrief.ts startsOnSecondPress): its

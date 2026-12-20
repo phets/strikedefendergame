@@ -1,0 +1,76 @@
+{
+  "walls": {
+    "east": 4.047,
+    "north": -2.894,
+    "bay": 2.3,
+    "high": 3.4,
+    "ceiling": 5.6,
+    "westBays": 5,
+    "southBays": 5
+  },
+  "screen": { "wall": "north", "along": 0.9, "top": 3.036, "w": 2.2, "h": 1.9 },
+  "board": {
+    "wall": "east",
+    "along": 0.556,
+    "foot": 0.95,
+    "w": 4.1,
+    "h": 2.06,
+    "depth": 0.1,
+    "out": 1.61,
+    "felt": { "along": -0.66, "off": 0.45, "top": 2.9 }
+  },
+  "boardPhone": { "up": 0.75 },
+  "wallPhone": { "along": -2.4, "y": 1.5 },
+  "doorway": { "along": -3.35, "w": 1, "h": 2.1 },
+  "cabinets": [{ "along": 3.156, "clipboards": 1.1 }, { "along": 4.056, "clipboards": 1.1 }],
+  "troughs": [
+    { "x": 0, "z": -0.8, "yaw": 0 },
+    { "x": 0, "z": 0.8, "yaw": 0 },
+    { "x": 1.2, "z": 2.8, "yaw": 0 },
+    { "x": 2, "z": 2.6, "yaw": 0 }
+  ],
+  "desk": { "x": 0.687, "z": -1.914, "yaw": 0 },
+  "deskPhone": { "dx": 0.22, "dz": 0.05, "yaw": -20.05 },
+  "papers": { "dx": -0.2, "dz": 0, "yaw": 5.73 },
+  "bin": { "dx": 0.65, "dz": -0.1, "yaw": 0 },
+  "chairs": { "orange": { "x": 0, "z": 2.45, "yaw": 180 }, "green": { "x": -1.637, "z": -0.6, "yaw": 90 } },
+  "dressing": {
+    "clock": { "wall": "north", "along": 0.9, "y": 3.55 },
+    "tote": { "wall": "north", "along": -1.35, "foot": 1 },
+    "sign": { "wall": "north", "along": -1.35, "y": 2.55 },
+    "roster": { "wall": "east", "along": -1.85, "y": 1.5 },
+    "trays": { "y": 4.3 },
+    "duct": { "z": -2.2, "y": 4.9 },
+    "tv": { "x": 1.85, "z": -2.45, "yaw": -45 },
+    "filing": [-1.85, -1.36],
+    "binders": { "dx": -0.23, "dz": 0.05, "yaw": 0 },
+    "sidePhone": { "dx": 0.335, "dz": 0.02, "yaw": 0 },
+    "chair2": { "x": -0.05, "z": -2.2, "yaw": 120 },
+    "mugs": [{ "dx": -0.62, "dz": -0.06 }],
+    "ashtray": { "dx": 0.45, "dz": 0.17 },
+    "pencilCup": { "dx": -0.05, "dz": -0.15 },
+    "steamingMug": { "dx": 0.62, "dz": 0.08 },
+    "lamp": { "dx": 0.25, "dz": -0.22, "yaw": 0 },
+    "cork": { "wall": "north", "along": 2.75, "y": 1.8 },
+    "clutter": { "dx": 0, "dz": 0 },
+    "sockets": [
+      { "wall": "north", "along": 0.75, "y": 0.3, "kind": "socket_double_plugged" },
+      { "wall": "north", "along": 2.2, "y": 0.3, "kind": "socket_double_plugged" },
+      { "wall": "north", "along": -0.9, "y": 0.3, "kind": "socket" },
+      { "wall": "north", "along": -2.1, "y": 0.3, "kind": "socket" },
+      { "wall": "north", "along": 3.3, "y": 0.3, "kind": "socket" },
+      { "wall": "east", "along": 4.75, "y": 0.3, "kind": "socket_double" },
+      { "wall": "east", "along": 2.64, "y": 0.3, "kind": "socket" }
+    ]
+  },
+  "camera": { "pitch": 20, "yaw": -55, "fov": 52, "dist": 6.8, "at": { "x": 3.059, "y": -0.08, "z": -1.151 } },
+  "liveLight": {
+    "trough": { "rgb": [0.97, 0.98, 1], "nits": 4.6, "shadowed": 0.9 },
+    "board": { "rgb": [0.3, 0.45, 0.8], "nits": 1.2 },
+    "sky": { "rgb": [0.45, 0.47, 0.52], "power": 0.15 },
+    "ground": { "rgb": [0.52, 0.55, 0.58] },
+    "bounce": 1.1,
+    "wash": { "rgb": [0.55, 0.7, 1], "nits": 0 },
+    "felt": { "rgb": [0.034, 0.038, 0.08], "fill": 1 }
+  }
+}

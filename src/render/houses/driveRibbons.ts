@@ -10,6 +10,7 @@ import * as THREE from 'three/webgpu';
 import { abs, float, mix, mx_noise_float, positionWorld, smoothstep, uv, vec3 } from 'three/tsl';
 import type { Drive } from './drives';
 import type { HeightFn } from '../types';
+import { biasTowardEye, GROUND_BIAS } from '../ground/groundBias';
 
 /** A drive's width, m; its ribbon's lift over the ground, m; its length's step, m; the gravel's colour and its wheel
  * tracks', linear. */
@@ -54,9 +55,7 @@ export function driveRibbons(drives: readonly Drive[], groundAt: HeightFn): THRE
   const edge = abs(across.sub(0.5)).mul(2), fray = mx_noise_float(positionWorld.xz.mul(1.7)).mul(0.12);
   material.opacityNode = smoothstep(float(1), float(0.82), edge.add(fray));
   material.alphaHash = true;
-  material.polygonOffset = true;
-  material.polygonOffsetFactor = -2;
-  material.polygonOffsetUnits = -2;
+  biasTowardEye(material, GROUND_BIAS.ribbon);
   const mesh = new THREE.Mesh(driveGeometry(drives, groundAt), material);
   mesh.name = 'drives';
   mesh.receiveShadow = true;

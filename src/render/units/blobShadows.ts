@@ -12,6 +12,7 @@ import type { UnitPose } from '../view';
 import { uploadUsed } from '../uploadUsed';
 import { NOT_VEHICLES } from './modelIds';
 import type { HeightFn } from '../types';
+import { biasTowardEye, GROUND_BIAS } from '../ground/groundBias';
 
 /** The most ovals drawn. */
 const MAX = 800;
@@ -30,8 +31,7 @@ export function createBlobShadows(scene: THREE.Scene, surfaceAt: HeightFn, toSun
   // A soft oval: dark in the middle, fading to nothing at the quad's edge.
   const r = uv().sub(0.5).mul(2).length();
   material.opacityNode = float(DARK).mul(smoothstep(float(1), float(0.35), r));
-  material.polygonOffset = true;
-  material.polygonOffsetFactor = material.polygonOffsetUnits = -2;
+  biasTowardEye(material, GROUND_BIAS.blobShadow);
   const mesh = new THREE.InstancedMesh(geometry, material, MAX);
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = false;

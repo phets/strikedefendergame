@@ -24,7 +24,7 @@ import type { Battle } from './state';
 import type { FrontState } from './front';
 import { acrossOf, depthOf, leftOf, pointOf, theirDepth, type Frame, type FrontPlan, type FrontSpec } from './frontFrame';
 import { keyOf, noise, wayOn, type Ahead, type FrontGround } from './frontGround';
-import { bankOf } from './frontRiver';
+import { bankOf, isOverWater } from './frontRiver';
 import { flankFacing, flankLanes } from './frontFlank';
 import { clearTaken, findSpots, FOUND, spotGroundOf, takePlace, type Ask, type SpotGround } from './frontSpots';
 import { isHolding } from './frontObjective';
@@ -127,20 +127,28 @@ function aheadOf(f: FrontSpec, q: Frame, front: FrontState, g: FrontGround, u: M
   return AHEAD;
 }
 
+/** A way's first place (takeSpot; one object, written again for each). */
+const FIRST = { x: 0, y: 0 };
+
 /** Mover `u` at `p` given the best place ASK finds that it can drive to, and its way there (from `first`: the way
  * straight to the best place, or to its lane on its line with none), keeping out of `ahead`; whether one was found. */
 function takeSpot(on: SpotGround, u: Mover, p: XY, mustFind: boolean, line: number, isOurs: boolean, ahead?: Ahead): boolean {
   const f = on.f, n = findSpots(on, ASK);
   for (let k = 0; k < n; k++) {
     const to = pointOf(f, FOUND.depth[k]!, FOUND.across[k]!), way = wayOver(on.g, f, p, to, ASK.key, f.bound.wander, isOurs, ahead);
+    // (A way's first leg runs straight from where the tank is: off the cells, that may be over the river.)
     if (!way) continue;
+    FIRST.x = way[0]!; FIRST.y = way[1]!;
+    if (isOverWater(on.g.rivers, on.g.bridges, p, FIRST)) continue;
     u.depth = FOUND.depth[k]!; u.across = FOUND.across[k]!; u.path = way;
     return true;
   }
   if (!mustFind) return false;
-  // (No free place it can reach: the best one, or its lane on its line, by the straight way.)
-  u.depth = n ? FOUND.depth[0]! : line; u.across = n ? FOUND.across[0]! : ASK.lane;
-  const to = pointOf(f, u.depth, u.across);
+  // (No free place it can reach: the best one, or its lane on its line, by the straight way; never over the river's
+  // water, src/rules/frontRiver.ts: with the water between, it stands where it is until a later bound finds a way.)
+  const depth = n ? FOUND.depth[0]! : line, across = n ? FOUND.across[0]! : ASK.lane, to = pointOf(f, depth, across);
+  if (isOverWater(on.g.rivers, on.g.bridges, p, to)) { delete u.path; return true; }
+  u.depth = depth; u.across = across;
   u.path = [to.x, to.y];
   return true;
 }

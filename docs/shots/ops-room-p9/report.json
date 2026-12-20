@@ -1,0 +1,18 @@
+{
+ "errors": [],
+ "before": {
+  "currency": 1000,
+  "unlocked": [
+   "hog",
+   "light"
+  ]
+ },
+ "after": {
+  "currency": 800,
+  "unlocked": [
+   "hog",
+   "light",
+   "viper"
+  ]
+ }
+}

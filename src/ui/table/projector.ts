@@ -22,7 +22,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { Fn, abs, clamp, cos, exp2, float, floor, fract, hash, int, ivec2, max, min, mix, positionWorld, renderGroup, select, sin, smoothstep, step, texture, textureLoad, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
+import { Fn, abs, clamp, cos, exp2, float, floor, fract, fwidth, hash, int, ivec2, max, min, mix, positionWorld, renderGroup, select, sin, smoothstep, step, texture, textureLoad, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
 import { SHEET, acetateSheet } from '../../render/marks/acetate';
 import { GEL } from '../../render/marks/projector';
 
@@ -53,13 +53,22 @@ const FRIENDLY_BLUE = { pass: GEL.ours, stroke: 0.82, tint: 0.4 } as const;
 
 /** The lens's chromatic aberration on the slides: how far red's shadow lands from green's (blue's the other way) for
  * each unit of the frame from its middle, the least distance it is reckoned at (it shows near the middle too, on the
- * logo), and the most, in the frame's units. */
-export const SLIDE_ABERRATION = { perUv: 0.005, from: 0.25, most: 0.002 } as const;
+ * logo), the most, in the frame's units, and the most in the operations room in a screen pixel's share. */
+export const SLIDE_ABERRATION = { perUv: 0.005, from: 0.25, most: 0.002, screenPx: 0.4 } as const;
 
 /** The light's frame on the table's top: its middle (x, z) and half sizes (x, z), m. */
 /** (`lz`: the lens's z over the table, when it is not over the frame's middle: a projector set nearer the viewer than
  * the light it throws, its light on raised things (the case's lid) falling back toward the frame's middle.) */
-export interface Frame { x: number; z: number; hx: number; hz: number; lz?: number }
+/** (`turn`: the frame's own axes turned about the vertical from the room's, rad (three's rotation.y: negative
+ * clockwise seen from above), about its middle; `hx` and `hz` along its own axes. The operations room's table is turned
+ * a quarter clockwise, its map and its slide with it: room.ts OPS_MAP_TURN.) */
+export interface Frame { x: number; z: number; hx: number; hz: number; lz?: number; turn?: number }
+
+/** Frame `f`'s half sizes along the room's x and z (its own turned: the box round it). */
+export function frameReach(f: Frame): { hx: number; hz: number } {
+  const c = Math.abs(Math.cos(f.turn ?? 0)), s = Math.abs(Math.sin(f.turn ?? 0));
+  return { hx: c * f.hx + s * f.hz, hz: s * f.hx + c * f.hz };
+}
 
 /** The projector: its pictures and the uniforms it is moved by. */
 export interface Projector {
@@ -94,6 +103,15 @@ export interface Projector {
   uvOf(x: number, y: number, z: number, f?: Frame): [number, number];
 }
 
+/** Where a room point (x, y, z) lands on the slide of frame `f` (u, v, 0 to 1 across the frame), from a lens at height
+ * `lensY` over its frame's middle (or `lz`) throwing onto the table's top at `topY`: thrown down the light to the top,
+ * then into the frame's own axes (the room's offset turned back by the frame's turn). */
+export function frameUv(x: number, y: number, z: number, f: Frame, lensY: number, topY: number): [number, number] {
+  const k = (lensY - topY) / Math.max(lensY - y, 0.05), lz = f.lz ?? f.z;
+  const dx = (x - f.x) * k, dz = lz + (z - lz) * k - f.z, c = Math.cos(f.turn ?? 0), s = Math.sin(f.turn ?? 0);
+  return [((dx * c - dz * s) / f.hx) * 0.5 + 0.5, ((dx * s + dz * c) / f.hz) * 0.5 + 0.5];
+}
+
 /** A hatch stroke's felt-tip ink (0 to 1) at slide point `su`, stroke `n`, `f` across it (0 to 1): as the battle's
  * marks' (src/render/marks/feltGrain.ts), in sums (every texture this light reads is added to every lit material): its
  * fibres' lanes streaking along it, heavier at its rims than in its core, with fine breaks. */
@@ -110,12 +128,13 @@ function hatchFelt(su: THREE.Node<'vec2'>, n: THREE.Node<'float'>, f: THREE.Node
  * slide's width, and the gain that keeps the stroke as dense on the whole as it was. */
 const HATCH_FELT = { lanes: 5, streak: 0.62, swell: 55, core: 0.74, breaks: 0.93, breakCells: 420, gain: 1.25 } as const;
 
-/** The light's picture: black round a frame with its corners cut, the lamp-and-lens falloff (bright a little above
- * the middle, greyer and cooler to the edge), a faint blue fringe inside the rim, and the stage glass's dust. */
-function paintLight(): HTMLCanvasElement {
+/** The light's picture: black round a frame with its corners cut (`cut` of its width; 0 a plain rectangle: the
+ * operations room's map), the lamp-and-lens falloff (bright a little above the middle, greyer and cooler to the edge),
+ * a faint blue fringe inside the rim, and the stage glass's dust. */
+function paintLight(cutShare: number): HTMLCanvasElement {
   const c = Object.assign(document.createElement('canvas'), { width: LIGHT_PX, height: LIGHT_PX }), g = c.getContext('2d')!, n = LIGHT_PX;
   // (The frame inset a little in the picture so its soft edge is inside it.)
-  const m = n * 0.02, x = m, y = m, w = n - 2 * m, h = n - 2 * m, cut = w * 0.11;
+  const m = n * 0.02, x = m, y = m, w = n - 2 * m, h = n - 2 * m, cut = w * cutShare;
   const shape = () => { g.beginPath(); g.moveTo(x + cut, y); g.lineTo(x + w - cut, y); g.lineTo(x + w, y + cut); g.lineTo(x + w, y + h - cut); g.lineTo(x + w - cut, y + h); g.lineTo(x + cut, y + h); g.lineTo(x, y + h - cut); g.lineTo(x, y + cut); g.closePath(); };
   g.fillStyle = '#000'; g.fillRect(0, 0, n, n);
   g.save(); g.filter = `blur(${Math.round(n * 0.0025)}px)`;
@@ -135,11 +154,17 @@ function paintLight(): HTMLCanvasElement {
 /** The light's picture, painted once a page (the same every time: the acetate's seed is fixed). The room is built
  * again behind each battle's result, and painting it there held one task some 410 ms on the RTX 3070 laptop, a
  * second before the result came up (2026-12-14). Only read: each room's texture is made from it. */
-let lightPicture: HTMLCanvasElement | null = null;
+const lightPictures = new Map<number, HTMLCanvasElement>();
 
-/** The projector made of `lamp` (a spot light; its colour, angle and place are set here), the table's top at `topY`. */
-export function createProjector(lamp: THREE.SpotLight, topY: number): Projector {
-  const lightTex = new THREE.CanvasTexture(lightPicture ??= paintLight());
+/** The light's cut corners, a share of its width (the Fresnel's: the case room's lamp). */
+const CUT = 0.11;
+
+/** The projector made of `lamp` (a spot light; its colour, angle and place are set here), the table's top at `topY`;
+ * `isSquare`: its light a plain rectangle, no cut corners (the operations room's: a sharp-edged rectangle on the map). */
+export function createProjector(lamp: THREE.SpotLight, topY: number, isSquare = false): Projector {
+  const cut = isSquare ? 0 : CUT, picture = lightPictures.get(cut) ?? paintLight(cut);
+  lightPictures.set(cut, picture);
+  const lightTex = new THREE.CanvasTexture(picture);
   lightTex.colorSpace = THREE.SRGBColorSpace; lightTex.generateMipmaps = true; lightTex.minFilter = THREE.LinearMipmapLinearFilter;
   // (The slides one array, a layer each (logo, year, missions, a chapter's name), sent behind the olive screen or a
   // still moment: the year's 16 MB written as the logo went off took the case's drop a 167 ms frame. A switch is only
@@ -156,6 +181,8 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
   // showed on the lid (its fill and outline 0 then), or stood still at the share it had when built.)
   const u = (v: number) => uniform(v).setGroup(renderGroup);
   const frameU = uniform(new THREE.Vector4(now.x, now.z, now.hx, now.hz)).setGroup(renderGroup), lensU = uniform(new THREE.Vector3()).setGroup(renderGroup);
+  // (The frame's turn as its cosine and sine: a room offset taken into the frame's own axes.)
+  const frameTurnU = uniform(new THREE.Vector2(1, 0)).setGroup(renderGroup);
   const pushU = u(0), turnU = u(0), kindU = u(0), fillU = u(0), traceU = u(1), hoverU = u(-1);
   const hatchU = u(-1), laidU = u(0), wipedU = u(-1), leftU = u(0), letterU = u(-1e6);
   const stars = uniformArray(new Array<number>(AREAS * SLOTS).fill(0), 'float').setGroup(renderGroup);
@@ -167,7 +194,8 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     // (The point's place thrown down from the lens to the table's top, then the frame's.)
     const k = lensU.y.sub(top).div(max(lensU.y.sub(positionWorld.y), 0.05));
     const sx = lensU.x.add(positionWorld.x.sub(lensU.x).mul(k)), sz = lensU.z.add(positionWorld.z.sub(lensU.z).mul(k));
-    const uv = vec2(sx.sub(frameU.x).div(frameU.z).mul(0.5).add(0.5), sz.sub(frameU.y).div(frameU.w).mul(0.5).add(0.5));
+    const dx = sx.sub(frameU.x), dz = sz.sub(frameU.y), ox = dx.mul(frameTurnU.x).sub(dz.mul(frameTurnU.y)), oz = dx.mul(frameTurnU.y).add(dz.mul(frameTurnU.x));
+    const uv = vec2(ox.div(frameU.z).mul(0.5).add(0.5), oz.div(frameU.w).mul(0.5).add(0.5));
     const inFrame = uv.x.greaterThan(0).and(uv.x.lessThan(1)).and(uv.y.greaterThan(0)).and(uv.y.lessThan(1));
     const light = texture(lightTex, uv).rgb;
     // (The slide: pushed in from the right, turned a little about its middle while it moves.)
@@ -178,7 +206,12 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     const ink = texture(slideTex, su).depth(layer);
     // (The lens's chromatic aberration, as on the battle's marks (src/render/marks/projector.ts lensShift): red's shadow
     // lands a little out from the lens's axis, blue's a little in; read where each comes from.)
-    const fromAxis = uv.sub(0.5), axisR = fromAxis.length(), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), SLIDE_ABERRATION.most));
+    // (Held under SLIDE_ABERRATION.screenPx of a screen pixel each way, as the board's screen holds it (whiteboard.ts):
+    // a whole pixel's parting drew the sheet's rim along the plinth's steel as a cyan-and-red rainbow, a render bug,
+    // not a lens (the AAA audit's gap 10).)
+    // (The operations room's alone (its square frame): the case room's lid keeps its lens as the owner settled it.)
+    const most = isSquare ? min(float(SLIDE_ABERRATION.most), max(fwidth(su.x), fwidth(su.y)).mul(SLIDE_ABERRATION.screenPx)) : float(SLIDE_ABERRATION.most);
+    const fromAxis = uv.sub(0.5), axisR = fromAxis.length(), part = fromAxis.div(axisR.max(1e-4)).mul(min(max(axisR, SLIDE_ABERRATION.from).mul(SLIDE_ABERRATION.perUv), most));
     const inkR = texture(slideTex, su.sub(part)).depth(layer), inkB = texture(slideTex, su.add(part)).depth(layer);
     const texel = ivec2(clamp(su.mul(SLIDE_PX), 0, SLIDE_PX - 1));
     const code = textureLoad(slideTex, texel).depth(layer).a.mul(255).add(0.5).floor();
@@ -224,11 +257,7 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     return select(n.inFrame, n.light.mul(n.through), vec3(0, 0, 0));
   });
   // (The lens stands over its frame's middle: frame().)
-  const uvOf = (x: number, y: number, z: number, f: Frame = now): [number, number] => {
-    const ly = lamp.position.y, k = (ly - topY) / Math.max(ly - y, 0.05);
-    const lz = f.lz ?? f.z, sx = f.x + (x - f.x) * k, sz = lz + (z - lz) * k;
-    return [((sx - f.x) / f.hx) * 0.5 + 0.5, ((sz - f.z) / f.hz) * 0.5 + 0.5];
-  };
+  const uvOf = (x: number, y: number, z: number, f: Frame = now): [number, number] => frameUv(x, y, z, f, lamp.position.y, topY);
   return {
     now, lens: lamp.position,
     inkShade: () => {
@@ -245,13 +274,14 @@ export function createProjector(lamp: THREE.SpotLight, topY: number): Projector 
     },
     push(at, turn) { pushU.value = at; turnU.value = turn; },
     frame(f) {
-      Object.assign(now, f);
+      Object.assign(now, { turn: 0 }, f);
       frameU.value.set(f.x, f.z, f.hx, f.hz);
+      frameTurnU.value.set(Math.cos(f.turn ?? 0), Math.sin(f.turn ?? 0));
       // (The lens over the frame's middle (or at `lz`), looking straight down, high enough that the frame's corners are
       // inside its cone.)
-      const lz = f.lz ?? f.z, reach = Math.max(Math.abs(f.z - f.hz - lz), Math.abs(f.z + f.hz - lz));
+      const lz = f.lz ?? f.z, room = frameReach(f), reach = Math.max(Math.abs(f.z - room.hz - lz), Math.abs(f.z + room.hz - lz));
       lamp.position.set(f.x, lamp.position.y, lz); lamp.target.position.set(f.x, topY, lz);
-      lamp.angle = Math.atan(Math.hypot(f.hx, reach) / (lamp.position.y - topY - 0.7)) + 0.03;
+      lamp.angle = Math.atan(Math.hypot(room.hx, reach) / (lamp.position.y - topY - 0.7)) + 0.03;
       lensU.value.copy(lamp.position);
     },
     fill(u, trace) { fillU.value = u; traceU.value = trace; },

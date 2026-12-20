@@ -105,6 +105,17 @@ HOLD / DESTROY (not "flatten") / REACH / TAKE, B's and C's custom shapes on the 
 - **Not done:** M2's held south stretch has no HOLD mark (the mock had none); a tag is written once upright to the
   opening view, so a turned camera reads it turned.
 
+## Current state (2026-12-18): the ops room's map table turned a quarter clockwise
+
+The owner (2026-12-18): in the ops room (the main screen since 2026-12-20; then `?room=ops` only) the map table turns 90° clockwise seen from above, and its map
+turns with it, so the map's long side runs north-south in the room and the map's own north points to the room's east
+(`src/ui/table/mapTurn.ts` `OPS_MAP_TURN`). The relief, the map table and its light's pool turn about the map's middle
+(room.ts). The mission slide is still painted unturned, and the table's light reads it in the turned frame (projector.ts
+`Frame.turn`, `frameUv`), so the ink, the borders, the stars, the hover and the pick (`areaAt`) all follow the map. The
+dive needs no change: its camera lands through the relief's own frame (tableWorld.ts `tableCamera`) on the battle's
+north-up camera, its heading turning about 55° one way. Pinned in tests/render/tableTurn.test.ts; shots come from
+`tools/opsTableTurnShots.mjs`. The case room and the battle are unchanged.
+
 ## Current state (2026-12-17): the olive screen, the only loading screen
 
 The owner (2026-12-17): the old green LED loading screen (look/game.html `#loading`: brushed metal, 24 lit cells, a
@@ -127,9 +138,8 @@ cold page it sat under the olive. Its CSS, fonts, markup and script are deleted.
 
 The title slide no longer types its line out with the load: it shows whole. After its first beat (`TRACE_S`, 1.6 s) the
 hand pulls it off and pushes on the loading sheet (`src/ui/table/loadingSheet.ts`, pure): BRIEFING PACKAGE, COPY 1 OF
-3, six staff cells, each ticked in felt once the load's share passes its band (`BAND_ENDS` 0.14 … 1), the pen's
-shadow on the glass (`src/ui/board/penShadow.ts`, TSL in the opening's board only) waiting over the next open cell and
-gone after the last. A load done within the title's first beat skips the sheet (`hasSheet`).
+3, six staff cells, each ticked in felt once the load's share passes its band (`BAND_ENDS` 0.14 … 1), at the pace
+of an unseen hand moving down the cells (no pen's shadow on the glass since the owner's word of 2026-12-18). A load done within the title's first beat skips the sheet (`hasSheet`).
 
 - **Where things are:** the layout and the ticks' strokes (mm on the A4, from the mock-up's tbl.py), the pen's and
   ink's motion on the opening's clock (`sheetMotionAt`, written into one record a frame) in `loadingSheet.ts`; the

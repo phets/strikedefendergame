@@ -20,6 +20,8 @@ export interface StrikeEvents {
   /** A chapter's sand map rising out of the endless table (its dossier chosen) or sinking back into it (to the
    * chooser): the table's mechanism sounds. */
   'strike:table': { move: 'rise' | 'sink' };
+  /** A projector's lamp switched on in the ops room's opening (src/ui/table/tableOpening.ts): its switch's click. */
+  'strike:lamp': { lamp: 'left' | 'table' };
   /** A part of the watch pressed. */
   'strike:watch': { part: string };
 }

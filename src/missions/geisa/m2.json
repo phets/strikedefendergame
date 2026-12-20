@@ -98,7 +98,7 @@
       ],
       "arrive": {
         "first": 60,
-        "every": 45,
+        "every": 60,
         "tanks": 2,
         "ahead": 1270,
         "whole": true
@@ -115,6 +115,11 @@
       ],
       "gap": 110,
       "with": [
+        {
+          "type": "zsu234",
+          "stretch": 0,
+          "behind": 90
+        },
         {
           "type": "zsu234",
           "stretch": 1,
@@ -168,7 +173,7 @@
   },
   "waves": {
     "first": 20,
-    "every": 30,
+    "every": 25,
     "early": 0,
     "bonus": 0,
     "bonusGrowth": 0,
@@ -178,7 +183,7 @@
       {
         "entry": "east",
         "mix": [
-          "t72",
+          "btr80",
           "t72",
           "t72"
         ],
@@ -216,7 +221,7 @@
       {
         "entry": "ne",
         "mix": [
-          "t72",
+          "bmp2",
           "t72",
           "t72"
         ],
@@ -230,7 +235,7 @@
         "entry": "east",
         "mix": [
           "t72",
-          "t72",
+          "zsu234",
           "t72"
         ],
         "stretches": [
@@ -267,7 +272,7 @@
       {
         "entry": "ne",
         "mix": [
-          "t72",
+          "bmp2",
           "t72",
           "t72"
         ],
@@ -280,7 +285,7 @@
       {
         "entry": "east",
         "mix": [
-          "t72",
+          "btr80",
           "t72",
           "t72"
         ],
@@ -318,58 +323,7 @@
       {
         "entry": "ne",
         "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ],
-        "to": "ne-town",
-        "stretches": [
-          1,
-          2
-        ]
-      },
-      {
-        "entry": "east",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ],
-        "stretches": [
-          2,
-          3
-        ]
-      },
-      {
-        "entry": "ne",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ],
-        "to": "ne-fields",
-        "stretches": [
-          0,
-          1
-        ]
-      },
-      {
-        "entry": "east",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ],
-        "to": "sw",
-        "stretches": [
-          4,
-          4
-        ]
-      },
-      {
-        "entry": "ne",
-        "mix": [
-          "t72",
+          "bmp2",
           "t72",
           "t72"
         ],
@@ -381,49 +335,49 @@
       },
       {
         "entry": "east",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ],
-        "stretches": [
-          2,
-          3
-        ]
-      },
-      {
-        "entry": "ne",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ],
-        "to": "ne-fields",
-        "stretches": [
-          0,
-          1
-        ]
-      },
-      {
-        "entry": "east",
-        "mix": [
-          "t72",
-          "t72",
-          "t72"
-        ],
-        "to": "sw",
-        "stretches": [
-          4,
-          4
-        ]
-      },
-      {
-        "entry": "ne",
         "mix": [
           "t72",
           "zsu234",
           "t72"
         ],
+        "stretches": [
+          2,
+          3
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-fields",
+        "stretches": [
+          0,
+          1
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "sw",
+        "stretches": [
+          4,
+          4
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "bmp2",
+          "t72",
+          "t72"
+        ],
         "to": "ne-town",
         "stretches": [
           1,
@@ -433,7 +387,7 @@
       {
         "entry": "east",
         "mix": [
-          "t72",
+          "btr80",
           "t72",
           "t72"
         ],
@@ -471,7 +425,7 @@
       {
         "entry": "ne",
         "mix": [
-          "t72",
+          "bmp2",
           "t72",
           "t72"
         ],
@@ -485,6 +439,57 @@
         "entry": "east",
         "mix": [
           "t72",
+          "zsu234",
+          "t72"
+        ],
+        "stretches": [
+          2,
+          3
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-fields",
+        "stretches": [
+          0,
+          1
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "to": "sw",
+        "stretches": [
+          4,
+          4
+        ]
+      },
+      {
+        "entry": "ne",
+        "mix": [
+          "bmp2",
+          "t72",
+          "t72"
+        ],
+        "to": "ne-town",
+        "stretches": [
+          1,
+          2
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "btr80",
           "t72",
           "t72"
         ],
@@ -522,7 +527,7 @@
       {
         "entry": "ne",
         "mix": [
-          "t72",
+          "bmp2",
           "t72",
           "t72"
         ],
@@ -536,7 +541,7 @@
         "entry": "east",
         "mix": [
           "t72",
-          "t72",
+          "zsu234",
           "t72"
         ],
         "stretches": [
@@ -573,7 +578,7 @@
       {
         "entry": "ne",
         "mix": [
-          "t72",
+          "bmp2",
           "t72",
           "t72"
         ],
@@ -598,7 +603,7 @@
   "stars": [
     {
       "is": "within",
-      "t": 860
+      "t": 660
     },
     {
       "is": "cleanHands"

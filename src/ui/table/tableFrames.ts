@@ -7,16 +7,22 @@
  * @module
  */
 import { createTableUpgrades } from './tableUpgrades';
+import { createTableUnits } from './tableUnits';
 import { mountBoard } from '../board/boardPanels';
 import { gpuIdle, nextNodeFrame } from '../../render/core/rendererInternals';
 import { startProgress } from '../../game/startup';
 import { createTableGraphics } from './tableGraphics';
-import { WORLD_FADE } from './tableUniforms';
-import { chapterNameOf, type TableParts } from './tableState';
+import { WORLD_FADE, WORLD_MATCH } from './tableUniforms';
+import { EXAGGERATION } from './relief';
+import { chapterNameOf, modelAt, type TableParts } from './tableState';
+import { isOpsRoom } from '../room/opsRoom';
 
 /** How far the table's camera tilts up as it rises to the screen on the wall behind the table (the opening's, the map's
  * menu's), rad. */
 const TABLE_RISE = 0.5;
+
+/** A screen with its projector off (the operations room's left one: none since the owner's one screen, 2026-12-18). */
+const DARK_SCREEN = { on: 0, rgb: [0, 0, 0] as [number, number, number] } as const;
 
 /** The table loop's pacing: how many frames it may have sent that the GPU has not yet finished. */
 const PACE = { ahead: 2 } as const;
@@ -61,6 +67,8 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     const wall = wallOf();
     p.opening.step();
     wall?.tick();
+    // (The operations room's light from its projectors' state: its one screen's, the table's lamp as the opening has it.)
+    if (room.ops && wall) { const on = p.opening.lamps.table; room.tableLamp(on); room.ops.lights.set(DARK_SCREEN, wall.light, on); room.ops.alive.tick(st.nowS, wall.light.on, on); }
     p.rig.place();
     // (The screen on the wall behind the table: the camera tilted up toward it as far as it has risen.)
     const rise = wall?.lift ?? 0;
@@ -73,6 +81,9 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     // held back until the lid lay open, the map swung up as the bake's coarse picture), or out as the camera leaves.
     p.world.fade();
     if (st.view === 'opening' && (hook.opening?.lid ?? 0) <= 0) WORLD_FADE.value = 0;
+    if (hook.worldFadeHeld != null) WORLD_FADE.value = hook.worldFadeHeld;
+    if (hook.worldMatch) WORLD_MATCH.value.set(...hook.worldMatch);
+    hook.worldFade = WORLD_FADE.value; hook.raise = (st.scene?.relief.mesh.scale.y ?? 0) * EXAGGERATION;
     if (isTold()) p.world.ask();
     // (While the opening stands still with the world laid in (the loaded hold before the slide goes off): the table
     // drawn once each, off the screen, as the lid's swing will show it (the map, the foam and the world in it): their
@@ -113,6 +124,8 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   // view built behind the table.
   // (The ESC list's UPGRADES: the HOG's upgrade sheet, tableUpgrades.ts.)
   const upgrades = createTableUpgrades(p);
+  // (The ops room's UNITS: the roster's sheet on its screen, bought from with the tray's own buy, tableUnits.ts.)
+  const units = isOpsRoom() ? createTableUnits({ model: () => modelAt(st), buy: id => p.input.buy(id) }) : null;
   const gfx = createTableGraphics({
     canvas,
     apply: r => { if (p.rd.resizeTo(r)) fit(); },
@@ -120,6 +133,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
     paceMs: () => { const last = paceMs.slice(-30); return last.length ? last.reduce((a, b) => a + b, 0) / last.length : 0; },
     counts: () => ({ draws: p.rd.renderer.info.render.drawCalls, triangles: p.rd.renderer.info.render.triangles }),
     board: () => wallOf(),
+    docked: () => !!st.room?.ops?.screens.middle,
     // (The ESC menu in the room: only on the open case with nothing under way; its CHAPTERS the opening's map menu.)
     menu: {
       canOpen: () => st.isDrawing && st.view === 'table' && !st.busy && !p.opening.isSwitching(),
@@ -127,6 +141,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
       head: () => { const c = st.chapters[st.at]; return { left: `POINT ALPHA${c ? ` - ${chapterNameOf(c).toUpperCase()}` : ''}`, right: `CHAPTER ${st.at + 1}` }; },
       chapters: p.opening.chapters,
       ...(upgrades ? { upgrades } : {}),
+      ...(units ? { units } : {}),
       ...(st.controls.sound ? { sound: st.controls.sound } : {}),
       reset: () => st.controls.reset?.(),
     },
@@ -134,14 +149,21 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   /** The screen on the wall behind the table (src/ui/board), made with the room's first frame, kept till the table goes
    * (taken away with its panel: `panelOff`); its presses' layer over the screen's own while it is up. */
   let wallScope: AbortController | null = null;
+  // (In the operations room it is its one pull-down screen, standing in the room: src/ui/room/roomScreens.ts; the
+  // menu's list its rest, the sheets and the briefings in turn on it.)
   const wallOf = () => {
     if (!p.wall && st.room) {
       wallScope = new AbortController();
-      p.wall = mountBoard({ scene: st.room.scene, camera }, document.body, wallScope.signal, { attach: true, fill: true, withYear: true, forResult: false });
+      const screen = st.room.ops?.screens.middle;
+      p.wall = mountBoard({ scene: st.room.scene, camera }, document.body, wallScope.signal, screen ? { world: screen, withYear: true, forResult: false } : { attach: true, fill: true, withYear: true, forResult: false });
     }
     return p.wall;
   };
-  const wallOff = () => { wallScope?.abort(); wallScope = null; p.wall = null; };
+  const wallOff = () => {
+    wallScope?.abort(); wallScope = null; p.wall = null;
+  };
+  /** Each frame's time from its start to the GPU's finish of it, ms (the ops room's live readout, roomLiveDev.ts). */
+  const workMs: number[] = [];
   /** The GPU's finish of each frame still running on it, oldest first (the loop's pacing, PACE). */
   const onGpu: Promise<void>[] = [];
   const loop = () => {
@@ -155,7 +177,7 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
       // (Never more than PACE.ahead frames sent ahead of the GPU: the dive's frames cost the 3070 more than a frame's time,
       // and unpaced it ran up to 0.8 s behind at the display's rate (1.5 s uncapped), which the battle's first frames
       // then waited out: notes/first-frame, 2026-12-12.)
-      onGpu.push(gpuIdle(p.rd.renderer));
+      onGpu.push(gpuIdle(p.rd.renderer).then(() => { workMs.push(performance.now() - n); if (workMs.length > 240) workMs.shift(); }));
       while (onGpu.length > PACE.ahead) await onGpu.shift();
       requestAnimationFrame(loop);
     });
@@ -183,6 +205,10 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
   };
   return {
     clock, frame, measure,
+    /** The last frames' times from their start to the GPU's finish, ms, and their paces, ms (newest last). */
+    recent: () => ({ work: workMs, pace: paceMs }),
+    /** Whether a sheet of the ESC menu is on, not its list alone (the ops room's screen, the list its rest). */
+    isMenuDeep: () => gfx.isDeep(),
     /** `work` (a warm-up of the room) run with the frames held on their last picture until it settles. */
     async holdDuring<T>(work: () => Promise<T>): Promise<T> {
       warming++;
@@ -196,7 +222,8 @@ export function createTableFrames(p: TableParts, canvas: HTMLCanvasElement, timi
      * rolls it up first; it is freed with the table at the hand-over, `panelOff`), else taken away too. (Taken away at
      * the dive's start, it was made again at the dive's next frame in the same rolled-up state: a 32 ms task 0.77 s
      * after START, notes/first-frame, 2026-12-14.) */
-    menuOff: () => { gfx.off(); if (p.wall && (p.wall.kind || p.wall.lift > 0)) wallOff(); },
+    // (The operations room's screens stand in the room: kept, as they are, through the dive.)
+    menuOff: () => { gfx.off(); if (p.wall && !st.room?.ops && (p.wall.kind || p.wall.lift > 0)) wallOff(); },
     /** Draws again from its first frame: the renderer set for the table, the screen shown, the frames running; the far
      * tables built behind it. */
     async draw(primes: readonly (readonly [number, number, boolean])[] = []) {
