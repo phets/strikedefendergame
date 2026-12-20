@@ -189,6 +189,15 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   fog and the hemisphere fill in `room.ts`, `TABLE_AO` in `tableChain.ts`, the title shot (`titleShot`).
 - **The checks** (smoke, smoke:owner) now walk the ops room, since they open the page with no flag.
 - **Trap:** the shot tools that pass `?room=ops` still work; a tool meant for the old table must now say `room=table`.
+- **Tools:** `tools/mainScreenShots.mjs <out> [WxH] [query]` walks the built file with no flags (the opening, the
+  room, every menu sheet, GRAPHICS with TRAA and REFLECTIONS pressed, a pick, the battle, the result's MAP, back);
+  `tools/mainScreenFrames.mjs <out> [WxH] [query]` times every frame by phase (`PROFILE=1`: the opening's CPU profile).
+- **Frames (2026-12-20, the 5080 headless, 1920x1080, vsync):** the room at rest paced 16.67 ms with no frame missed,
+  its CPU 3.5 ms a frame (worst 7; the old table 3.0, worst 5). The battle's first 0.3 s drops a frame or two (30 ms;
+  the old table 24 ms) and the hand-over about 117 ms (100), once. **Left open:** the opening stalls behind the loading
+  sheet, ~14.8 s of slow frames in all (the old table 13.4 s), the worst 2.3 s: the world's warm-up
+  (`worldLayer.ts` `warm`, `warmInSlices`), its node materials built on the main thread inside each slice's draw. The
+  same on both screens; smoke:owner reports it ungated (`IS_LATE_GATED`).
 
 ## Current state (2026-12-18)
 
