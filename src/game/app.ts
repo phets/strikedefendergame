@@ -43,7 +43,7 @@ import { HUD_PANELS, hudMount } from './battleHud';
 import { mountPanels } from '../ui/panels';
 import { startLoop } from './battleLoop';
 import { clockStartOf } from '../ui/missionClock';
-import { followBattleLoad } from '../ui/oliveScreen';
+import { followBattleLoad, whenIntroHeld } from '../ui/intro/introScreen';
 import { createProfileDirector } from './profileDirector';
 import { battleLayers, landedOf, layBattle, loadBattleModels } from './battleSetup';
 
@@ -78,6 +78,9 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   // aaGuns and aaMissiles), so the overlay leaves those out there and keeps only the chip for an aircraft out of view.
   // WebGPU is required (docs/HOUSE-RULES.md 0): no fallback renderer, a plain page where it is missing.
   if (!(await hasWebGpu())) { showNoWebGpu(); return; }
+  // Nothing built while the intro's animations play (src/ui/intro/introScreen.ts, the owner, 2026-12-20): the game's
+  // load starts once its title is held as the loading screen.
+  await whenIntroHeld();
   /** The game's sound, heard from the camera (src/audio): made before the outer loop, so its screens have their music. */
   const audio = createAudio();
   onScreen(s => audio.screen(s.is === 'result' ? { is: 'result', won: s.won, stars: s.stars.filter(Boolean).length } : { is: s.is }));
@@ -90,7 +93,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   // dive's hand-over (src/game/stage.ts).
   const play = beginPlay(BALANCE, { gpu, sound: audio, fresh: () => freshTable(isLookMode), ...(prepareWorld ? { prepareWorld } : {}), run: (lay, from, world) => { freshBalance(isLookMode); return runBattle(kit, lay(), from, world.view); } });
   if (!play) return;
-  // (A battle's page: the olive screen's line following its load, src/ui/oliveScreen.ts.)
+  // (A battle's page: the held title's bar following its load, src/ui/intro/introScreen.ts.)
   followBattleLoad();
   await runBattle(kit, play);
 }
