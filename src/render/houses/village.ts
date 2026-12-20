@@ -10,7 +10,7 @@
 
 import * as THREE from 'three/webgpu';
 import { createGltfLoader } from '../core/ktx2';
-import { houseShapesInPieces } from './houseShapes';
+import { houseShapesInPieces, type HouseLevel } from './houseShapes';
 import type { Footprint, HousePaint, Shapes, Trim } from './houseTypes';
 import { boundingSphereInPieces, paced, type Pieces, type Step } from '../core/paced';
 import { hiddenHouses, houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
@@ -64,17 +64,24 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
   return out;
 }
 
+/** The houses' shapes worked out elsewhere (a load worker: villagePart.ts), asked for once the trim sheet is read: the
+ * patch's houses' (seed 1985, at `level`) and the far villages' (seed 1986), each null where they are to be built here. */
+export type ShapesElsewhere = (trim: Trim, level: HouseLevel) => { near: Promise<Shapes | null>; far: Promise<Shapes | null> };
+
 /** The village: the houses' mesh, the chimneys and `town`'s landmark (Geisa's when absent), the houses' counts by
  * look, the drawn roof's top at a place (roofTops.ts), and `hide` (a building of the area's, by its index in
  * buildings.json, left out of the picture or put back: its collapse stands in its place, src/render/destruction). */
-export async function createVillage(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: HeightFn, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: HeightFn }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null; hide(index: number, isHidden: boolean): boolean; damage(index: number, soot: number, heat: number): boolean; trim: TrimTextures; sheet: Trim; paintOf(index: number): HousePaint | null }> {
-  const trim = (await (await fetch(dir.trim)).json()) as Trim;
-  const s = await paced(houseShapesInPieces(footprints, trim, 1985, groundAt, roadAt, FAR_FORCED.has('houses') ? 'far' : 'near'), step), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
+export async function createVillage(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: HeightFn, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: HeightFn }, town: Town = GEISA_TOWN, step?: Step, elsewhere?: ShapesElsewhere): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null; hide(index: number, isHidden: boolean): boolean; damage(index: number, soot: number, heat: number): boolean; trim: TrimTextures; sheet: Trim; paintOf(index: number): HousePaint | null }> {
+  const trim = (await (await fetch(dir.trim)).json()) as Trim, level = FAR_FORCED.has('houses') ? 'far' : 'near';
+  // (The shapes asked for elsewhere first, so they are worked out while the sheet's textures load; built here, paced,
+  // where they are not: the same shapes.)
+  const off = elsewhere?.(trim, level), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
+  const s = (await off?.near) ?? await paced(houseShapesInPieces(footprints, trim, 1985, groundAt, roadAt, level), step);
   const hidden = hiddenHouses(footprints.length), houses = await paced(houseMesh(s, tex, hidden), step);
   group.add(houses);
   // The villages beyond the patch (the look view's far ground): their houses by the same rules, on the area's grid,
   // without chimneys or the wall foot at that distance.
-  if (beyond) { const far = await paced(houseMesh(await paced(houseShapesInPieces(beyond.footprints, trim, 1986, beyond.groundAt), step), tex), step); far.name = 'beyond'; group.add(far); }
+  if (beyond) { const far = await paced(houseMesh((await off?.far) ?? await paced(houseShapesInPieces(beyond.footprints, trim, 1986, beyond.groundAt), step), tex), step); far.name = 'beyond'; group.add(far); }
   // (A piece whose file is missing or broken is left out with a warning: the houses stand without it.)
   const chim = await orNone('chimneys', () => chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
   if (chim) { chim.group.name = 'chimneys'; group.add(chim.group); }

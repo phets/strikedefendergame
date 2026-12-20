@@ -12,6 +12,7 @@ import { roadClearance } from '../trees/roadClear';
 import { drain } from './paced';
 import { crownsCover, woodsCover } from '../marks/woodsCover';
 import { dirtAtlasPixels } from '../units/explosions/dirtPixels';
+import { houseShapesJob, propPlanJob } from '../houses/villageJobs';
 
 /** A road, river or cleared strip as the woods' corridors take it (roadClear.ts): its points (x, y, m), its width, m. */
 interface Lane { pts: readonly (readonly [number, number])[]; width?: number }
@@ -57,7 +58,7 @@ export function dirtAtlasJob(): JobAnswer<Uint8Array> {
 }
 
 /** Every job by its name. */
-export const JOBS = { areaTrees: areaTreesJob, treeCovers: treeCoversJob, dirtAtlas: dirtAtlasJob } as const;
+export const JOBS = { areaTrees: areaTreesJob, treeCovers: treeCoversJob, dirtAtlas: dirtAtlasJob, houseShapes: houseShapesJob, propPlan: propPlanJob } as const;
 
 /** A job's name. */
 export type JobName = keyof typeof JOBS;
