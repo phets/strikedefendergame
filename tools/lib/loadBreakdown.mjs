@@ -148,6 +148,7 @@ export function writeBreakdown(r) {
 - Page thread busy (sampled, not idle): ${r.charged.busyMs} ms. Files fetched: ${(r.resources ?? []).length}, ${(fetched / 1e6).toFixed(1)} MB.
 - World stages (ms from the world's start): ${JSON.stringify(r.stages)}
 - First seen on the page's clock (ms): ${JSON.stringify(r.seenAt)}
+- The woods took the trees started ahead: ${r.treesAhead}
 
 ## The page thread's time by what was at the top of the stack (ms)
 ${rows(r.charged.bucket, ['work', 'ms'])}

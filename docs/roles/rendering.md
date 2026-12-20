@@ -218,6 +218,10 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   slopes' shade and the canopy hull are built on the page (woodsPart.ts). Second: the marks' woods footprints
   (`treeCoversJob`: woodsCover and crownsCover), started by `markLayer.startWoods` as soon as the trees are made
   (`WorldContext.treesMade`) and taken by `setWoods` for those very trees; the trees go over copied.
+  The trees' job starts at the world's very start (`world/woodsAhead.ts` `startWoodsAhead`, called first thing in
+  `prepareLookWorld`), from the place's own files, so it runs beside the ground's build; the woods take it
+  (`takeWoodsAhead`) only for that very place and play box, else make their own (`window.__look.treesAhead` says which;
+  `tools/loadProfile.mjs` prints it).
 - **Next, biggest first:** the felt's fields (`feltOn`, pure on a layer's pixels), the briefings' painting
   (OffscreenCanvas; fonts would have to load in the worker), the relief paint, woods cover, acetate and grain, and the
   houses' shapes. Pure jobs could also start during the opening's idle seconds. Starting slices are `START_SLICE_MS`
