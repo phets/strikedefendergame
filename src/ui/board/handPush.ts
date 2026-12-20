@@ -19,7 +19,7 @@
  *
  * @module
  */
-import { seeded } from '../table/slideArt';
+import { seeded } from '../table/canvasKit';
 
 /** A push's landing error and its beats: off along the push (a share of the slide's width; + short of the place, -
  * past it), off across (a share of the slide's width, + down), its turn (rad), the pause before the correction and the
