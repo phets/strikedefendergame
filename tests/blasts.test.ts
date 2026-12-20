@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { BLAST_S, createBlasts, fireLight, type BlastSheets } from '../src/render/units/explosions/blasts';
 import { COLUMN, DIRT_LIFE } from '../src/render/units/explosions/blastLayers';
-import { DIRT, dirtAtlasPixels, dirtCell } from '../src/render/units/explosions/dirtAtlas';
+import { DIRT, dirtCell } from '../src/render/units/explosions/dirtAtlas';
+import { dirtAtlasPixels } from '../src/render/units/explosions/dirtPixels';
 import { glowOf, MAX_FX, createParticleLayer, type ParticleSpec } from '../src/render/units/explosions/gpuFx';
 import { vec3, vec4, float } from 'three/tsl';
 
