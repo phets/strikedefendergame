@@ -51,6 +51,7 @@ import { nearPart, tanksPart, tracksPart } from './world/minorParts';
 import { riverPart } from './world/riverPart';
 import { deckHeight } from '../bridges/bridgeKit';
 import { riverBanks } from '../ground/hardEdges';
+import { BATTLE_NEAR } from '../ground/groundBias';
 import type { PatchBox } from '../../area/patchBox';
 
 /** Geisa's middle in the area's frame, m (50.7155 N, 9.9524 E): its patch's middle (the look pages' views are set
@@ -237,7 +238,7 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
   if (s.day) lightTheDay(renderer, scene, sun, ground, new THREE.Vector3(mid.x, 300, -mid.y));
   if (s.day && s.far) depthHaze(scene);
   else if (s.sun) lightBySun(renderer, scene, sun, ground, mid);
-  const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 2, 40000), info: Record<string, unknown> = {};
+  const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, BATTLE_NEAR, 40000), info: Record<string, unknown> = {};
   const hullFrom = uniform(BANDS.standIn);
   const grid = { ...area.grid, ...decodeGrid(area.grid, gridRaw) };
   await s.step?.();

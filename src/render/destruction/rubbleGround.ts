@@ -11,6 +11,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, mix, mx_noise_float, positionWorld, smoothstep, vec3 } from 'three/tsl';
 import type { HeightFn } from '../types';
+import { biasTowardEye, GROUND_BIAS } from '../ground/groundBias';
 
 /** The cover: its grid's cell (m), its margin past the outline (m), how high over the drawn ground it lies (m), how far
  * in its scorch deepens (m), its edge's raggedness (m), and its dirt, dust and scorch colours (linear). */
@@ -38,7 +39,8 @@ let shared: THREE.MeshStandardNodeMaterial | null = null;
 export function coverMaterial(): THREE.MeshStandardNodeMaterial {
   if (shared) return shared;
   const inward = attribute<'float'>('aIn', 'float'), n = mx_noise_float(positionWorld.div(2.3)), fine = mx_noise_float(positionWorld.div(0.6));
-  const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
+  biasTowardEye(material, GROUND_BIAS.ribbon);
   const ground = mix(vec3(...GROUND.dirt), vec3(...GROUND.dust), smoothstep(-0.2, 0.5, n));
   const scorch = smoothstep(0, GROUND.scorchIn, inward).mul(0.75).add(smoothstep(0.25, 0.6, mx_noise_float(positionWorld.div(5.1))).mul(0.35)).clamp(0, 0.9);
   material.colorNode = mix(ground, vec3(...GROUND.scorch), scorch).mul(fine.mul(0.12).add(1));

@@ -19,6 +19,7 @@ import { BATTLE_LOOK, PAINT, reliefShade } from '../core/battleLook';
 import { groundLife, groundSample, type PatchFile } from './patchGround';
 import { waterMaskOf, waterSurface } from './waterLook';
 import { fromWater } from './riverWater';
+import { biasTowardEye, GROUND_BIAS } from './groundBias';
 
 type F = THREE.Node<'float'>;
 type V = THREE.Node<'vec3'>;
@@ -77,11 +78,52 @@ export function farKeepAt(patch: PatchFile, x: number, y: number): number {
   return THREE.MathUtils.smoothstep(fromWater(courses, x, y, RIVER_KEEP), RIVER_CUT, RIVER_KEEP);
 }
 
+/** A far road's height at (x, y), m: on the patch, ROAD_LIFT_ON_PATCH over the higher of the patch's surface and the
+ * far ground's drawn triangles (farSurface: they overlap the patch's outer BLEND m); beyond it, ROAD_LIFT over farHeight. */
+export function farRoadHeight(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number): (x: number, y: number) => number {
+  const height = farHeight(grid, patch, surfaceAt), drawn = farSurface(grid, patch, surfaceAt), outside = outsideOf(patch);
+  return (x, y) => (outside(x, y) <= 0 ? Math.max(surfaceAt(x, y), drawn(x, y)) + ROAD_LIFT_ON_PATCH : height(x, y) + ROAD_LIFT);
+}
+
+/** How finely a far cell is searched for the patch's surface standing over its triangles, m (the patch's heights lie
+ * every 4 m). */
+const SAG_EVERY = 3;
+/** Each grid's cells' sag under each patch surface, by cell (j × nx + i): how far the patch's surface stands over the
+ * cell's two triangles at most, m, their corners on the patch's surface (0 where it never does). */
+const sagOfGrid = new WeakMap<FarGrid, WeakMap<(x: number, y: number) => number, Map<number, number>>>();
+
+/** The far ground's node (i, j) on the patch, m: NODE_LIFT over the patch's surface, raised by the most the patch's
+ * surface stands over any triangle round it, so no 30 m triangle of the far ground ever dips under the patch where
+ * they overlap. (They did by decimetres between the nodes; a slope-scaled depth bias hid that, and drew the far ground
+ * and roads over the vehicles: groundBias.ts.) */
+function patchNodeHeight(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number): (i: number, j: number) => number {
+  const outside = outsideOf(patch), bySurface = sagOfGrid.get(grid) ?? new WeakMap(), sags = bySurface.get(surfaceAt) ?? new Map<number, number>();
+  sagOfGrid.set(grid, bySurface);
+  bySurface.set(surfaceAt, sags);
+  const at = (i: number, j: number) => surfaceAt(grid.x0 + i * grid.step, grid.y0 + j * grid.step);
+  const cellSag = (i: number, j: number) => {
+    const key = j * grid.nx + i, known = sags.get(key);
+    if (known !== undefined) return known;
+    const z00 = at(i, j), z10 = at(i + 1, j), z01 = at(i, j + 1), z11 = at(i + 1, j + 1), n = Math.ceil(grid.step / SAG_EVERY);
+    let sag = 0;
+    for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) {
+      const u = a / n, v = b / n, x = grid.x0 + (i + u) * grid.step, y = grid.y0 + (j + v) * grid.step;
+      if (outside(x, y) > 0) continue;
+      // (Split along the (i + 1, j)-(i, j + 1) diagonal, as the mesh's index has it.)
+      const plane = u + v <= 1 ? z00 + u * (z10 - z00) + v * (z01 - z00) : z11 + (1 - u) * (z01 - z11) + (1 - v) * (z10 - z11);
+      sag = Math.max(sag, surfaceAt(x, y) - plane);
+    }
+    sags.set(key, sag);
+    return sag;
+  };
+  return (i, j) => at(i, j) + NODE_LIFT + Math.max(cellSag(i - 1, j - 1), cellSag(i, j - 1), cellSag(i - 1, j), cellSag(i, j));
+}
+
 /** The far ground's drawn surface (its 30 m triangles, as farGroundInPieces lays them: a node on the patch a hair over
- * the patch's surface `surfaceAt`, beyond it farHeight), so a ribbon laid on it (farRivers.ts) is never under it. */
+ * the patch's surface `surfaceAt`, patchNodeHeight, beyond it farHeight), so a ribbon laid on it (farRivers.ts) is never under it. */
 export function farSurface(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number): (x: number, y: number) => number {
-  const height = farHeight(grid, patch, surfaceAt), outside = outsideOf(patch);
-  const node = (i: number, j: number) => { const x = grid.x0 + i * grid.step, y = grid.y0 + j * grid.step; return outside(x, y) <= 0 ? surfaceAt(x, y) + NODE_LIFT : height(x, y); };
+  const height = farHeight(grid, patch, surfaceAt), outside = outsideOf(patch), onPatch = patchNodeHeight(grid, patch, surfaceAt);
+  const node = (i: number, j: number) => { const x = grid.x0 + i * grid.step, y = grid.y0 + j * grid.step; return outside(x, y) <= 0 ? onPatch(i, j) : height(x, y); };
   return (x, y) => {
     const fx = (x - grid.x0) / grid.step, fy = (y - grid.y0) / grid.step, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
     // (The cell's two triangles split along its (i + 1, j)-(i, j + 1) diagonal, as the mesh's index has them.)
@@ -96,6 +138,9 @@ interface NetRoad { kind?: string; cls?: string; surface?: string; width?: numbe
 /** The far roads' colours (linear): asphalt, gravel and earth (an unpaved road or track); their lift over the far ground
  * (its triangles lie off the bilinear heights by up to some decimetres between its 30 m nodes), m; their sampling, m. */
 const ROAD_COLOR = { asphalt: [0.05, 0.05, 0.052], gravel: [0.2, 0.18, 0.15], earth: [0.16, 0.12, 0.08] } as const, ROAD_LIFT = 0.35, ROAD_EVERY = 10;
+/** On the patch, where the vehicles drive, the far roads' lift over the higher of the patch's surface and the far
+ * ground's drawn triangles, m: a hand's breadth, not ROAD_LIFT's 35 cm, which the vehicles' tracks sank into. */
+export const ROAD_LIFT_ON_PATCH = 0.1;
 /** The painted model's far roads (battleLook.ts): the patch's own road paint, its asphalt's and gravel's (PAINT, as the
  * patch's ground reads them through a dark texture's grain, patchGround.ts), so a road runs on over the patch's edge
  * in one paint (the owner, 2026-12-14: the B278 turned from the patch's white to a dark ribbon near Borsch). */
@@ -108,7 +153,8 @@ const PATCH_ROAD_WIDTH: Readonly<Record<string, number>> = { residential: 4.2, l
  * far ground, their edges soft. Built in pieces (src/render/core/paced.ts): a yield every few dozen roads and through
  * its bounds; out to `reach` m round the patch's middle (REACH; the map room's relief bake, the whole area). */
 export function* farRoadsInPieces(roads: readonly NetRoad[], grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, reach = REACH): Pieces<THREE.Mesh> {
-  const height = farHeight(grid, patch, surfaceAt), outside = outsideOf(patch), b = patch.box, cx = b.x0 + b.w / 2, cy = b.y0 + b.h / 2;
+  const outside = outsideOf(patch), b = patch.box, cx = b.x0 + b.w / 2, cy = b.y0 + b.h / 2;
+  const roadAt = farRoadHeight(grid, patch, surfaceAt);
   const pos: number[] = [], colour: number[] = [], across: number[] = [], index: number[] = [];
   for (const [nr, r] of roads.entries()) {
     if (nr % 40 === 39) yield;
@@ -122,7 +168,7 @@ export function* farRoadsInPieces(roads: readonly NetRoad[], grid: FarGrid, patc
       const nx = -(by - ay) / len, ny = (bx - ax) / len, n = Math.max(1, Math.ceil(len / ROAD_EVERY)), base = pos.length / 3;
       for (let j = 0; j <= n; j++) for (const a of [-1, 1]) {
         const x = ax + ((bx - ax) * j) / n + nx * half * a, y = ay + ((by - ay) * j) / n + ny * half * a;
-        pos.push(x, height(x, y) + ROAD_LIFT, -y);
+        pos.push(x, roadAt(x, y), -y);
         colour.push(...c);
         across.push(a);
       }
@@ -138,7 +184,9 @@ export function* farRoadsInPieces(roads: readonly NetRoad[], grid: FarGrid, patc
   yield;
   yield* boundingSphereInPieces(geometry, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
   // (Drawn further toward the eye than the far ground itself, which is offset too.)
-  const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, transparent: true, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
+  // (A constant bias only: a slope-scaled one drew the road over the vehicles on it, groundBias.ts.)
+  const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, transparent: true });
+  biasTowardEye(material, GROUND_BIAS.farRoads);
   material.opacityNode = float(1).sub(smoothstep(0.6, 1, attribute<'float'>('aAcross', 'float').abs()));
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
@@ -156,16 +204,16 @@ interface FarGrid { x0: number; y0: number; step: number; nx: number; ny: number
  * `isWhole` (the bake draws the whole area in this one paint). */
 export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture, reach = REACH, isWhole = false, floorAt: (x: number, y: number) => number = () => Infinity): Pieces<THREE.Mesh> {
   const b = patch.box, cx = b.x0 + b.w / 2, cy = b.y0 + b.h / 2, height = farHeight(grid, patch, surfaceAt);
-  const outside = outsideOf(patch);
+  const outside = outsideOf(patch), onPatch = patchNodeHeight(grid, patch, surfaceAt);
   const i0 = Math.max(0, Math.floor((cx - reach - grid.x0) / grid.step)), i1 = Math.min(grid.nx - 1, Math.ceil((cx + reach - grid.x0) / grid.step));
   const j0 = Math.max(0, Math.floor((cy - reach - grid.y0) / grid.step)), j1 = Math.min(grid.ny - 1, Math.ceil((cy + reach - grid.y0) / grid.step));
   const w = i1 - i0 + 1, h = j1 - j0 + 1;
   const pos = new Float32Array(w * h * 3), wa = new Float32Array(w * h * 4), wb = new Float32Array(w * h * 2), keep = new Float32Array(w * h), index: number[] = [];
   for (let j = 0; j < h; j++, j % 8 === 0 ? yield : 0) for (let i = 0; i < w; i++) {
     const k = (j0 + j) * grid.nx + i0 + i, v = j * w + i, x = grid.x0 + (i0 + i) * grid.step, y = grid.y0 + (j0 + j) * grid.step, d = outside(x, y);
-    // On the patch: its own surface (a hair over it); beyond: farHeight.
+    // On the patch: its own surface (a hair over it, and over it between the nodes: patchNodeHeight); beyond: farHeight.
     // (Beyond it, sunk under the rivers drawn on past the patch, `floorAt`: farRivers.ts.)
-    const z = d <= 0 ? surfaceAt(x, y) + NODE_LIFT : Math.min(height(x, y), floorAt(x, y));
+    const z = d <= 0 ? onPatch(i0 + i, j0 + j) : Math.min(height(x, y), floorAt(x, y));
     pos.set([x, z, -y], 3 * v);
     // (Left out round the patch's rivers in its overlap: the patch's own carved water shows.)
     keep[v] = isWhole || d <= -BLEND - RIVER_KEEP ? 1 : farKeepAt(patch, x, y);
@@ -187,7 +235,8 @@ export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (
   // Blended, not alpha-hashed: the hash is fixed per place, so with a still camera its dither showed as speckle.
   // (Drawn a little toward the eye: where the patch's own ground stands a few centimetres above it, along the patch's
   // edge, the patch showed through as a dark line down the edge.)
-  const material = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.95, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const material = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.95, transparent: true });
+  biasTowardEye(material, GROUND_BIAS.farGround);
   const east = positionWorld.x, north = positionWorld.z.negate(), A = attribute<'vec4'>('aWa', 'vec4'), B = attribute<'vec2'>('aWb', 'vec2');
   const meadow = groundLife(groundSample(colors, 0, east, north), east, north), soil = groundSample(colors, 1, east, north);
   const crops = fields(east, north, soil, meadow), farm = crops.color;
