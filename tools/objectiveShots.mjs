@@ -10,6 +10,7 @@
  * - `done`: every objective staged done (window.__strike.stageObjectives: the tag's verb, the tick, the red arrows
  *   gone);
  * - `live-b`: `live` 1.5 s later (the arrows' chevrons slid on);
+ * - `train-<k>`, `train-<k>-b`: arrow k's chevron train from 300 m over its way's middle, 1.5 s apart;
  * - `close-<k>`: objective k's middle (its tag in the light look) from 650 m (play distance), as the rules have it.
  *
  * The frame's pace and GPU time with the objectives drawn and without (staged off) at the opening camera go in
@@ -21,12 +22,14 @@
  *
  * @module
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
 
 const [out, mission] = process.argv.slice(2);
 const GEISA = ['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town'];
+/** Each mission's file (src/missions/geisa/). */
+const FILES = { 'geisa-hold': 'm1', 'geisa-nw': 'm2', 'geisa-south': 'm3', 'geisa-town': 'm4' };
 if (!out || !GEISA.includes(mission ?? '')) throw new Error('objectiveShots: node tools/objectiveShots.mjs <out folder> <geisa-hold|geisa-nw|geisa-south|geisa-town>');
 mkdirSync(out, { recursive: true });
 const [VW, VH] = (process.env.VIEW ?? '1366x768').split('x').map(Number);
@@ -86,6 +89,14 @@ try {
     const [x, y] = objectives[k].mid;
     await page.evaluate(([px, py]) => window.__strike.lookAtPoint(px, py, 650), [x, y]);
     await shot(`close-${k}`);
+  }
+  // (Each arrow's train close up, as the owner looked at it: from 300 m over its way's middle, and a second on.)
+  const arrows = JSON.parse(readFileSync(`src/missions/geisa/${FILES[mission]}.json`, 'utf8')).objectives?.arrows ?? [];
+  for (let k = 0; k < arrows.length; k++) {
+    const path = arrows[k].path, [x, y] = path[Math.floor(path.length / 2)];
+    await page.evaluate(([px, py]) => window.__strike.lookAtPoint(px, py, 300), [x, y]);
+    await shot(`train-${k}`);
+    await shot(`train-${k}-b`);
   }
   await page.evaluate(c => window.__strike.lookFrom(c), opening);
 } catch (e) {

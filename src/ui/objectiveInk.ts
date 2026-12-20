@@ -41,25 +41,33 @@ const BLACK_INK = '22,20,18';
  * broad one's and a narrow one's), the over-scoring's, the tick's; each ink's strength (our blue's and red's; the black
  * name's); the tint inside a shape; the zigzag's amplitude and step, m; a tag's capitals' height, as a share of the
  * mission's `size` (120 m when absent), and the gap between its two lines, of that height; whether the tag stands in
- * the middle of its shape (else at the mission's tag point); whether the arrows are trains of sliding chevrons. */
-interface Look { outlineM: number; arrowM: number; thinArrowM: number; scoreM: number; tickM: number; alpha: number; black: number; tint: number; zigM: number; zigStepM: number; tagShare: number; lineGap: number; isTagInside: boolean; isTrain: boolean }
+ * the middle of its shape (else at the mission's tag point); whether the arrows are trains of sliding chevrons; whether
+ * the chevrons, the shapes' tint and the tags are acetate cutouts as the aim's are (markTypes.ts Ink.film: a clear piece
+ * of film cut round them, flat, with no felt seams between a fill's triangles). */
+interface Look { outlineM: number; arrowM: number; thinArrowM: number; scoreM: number; tickM: number; alpha: number; black: number; tint: number; zigM: number; zigStepM: number; tagShare: number; lineGap: number; isTagInside: boolean; isTrain: boolean; isFilm: boolean }
 
 /** The owner's "regular" weight of round 2 (2026-12-20), the mock's sizes: `?objInk=heavy`, to compare. */
-const HEAVY: Look = { outlineM: 18, arrowM: 15, thinArrowM: 13, scoreM: 14, tickM: 30, alpha: 1.6, black: 2.2, tint: 0.13, zigM: 45, zigStepM: 55, tagShare: 1, lineGap: 0.62, isTagInside: false, isTrain: false };
+const HEAVY: Look = { outlineM: 18, arrowM: 15, thinArrowM: 13, scoreM: 14, tickM: 30, alpha: 1.6, black: 2.2, tint: 0.13, zigM: 45, zigStepM: 55, tagShare: 1, lineGap: 0.62, isTagInside: false, isTrain: false, isFilm: false };
 
 /** The default since the owner's verdict on the heavy one (2026-12-20: "absolutely tooooooo heavy ... start with a
  * stroke width 2x that of the tanks' lines ... a series of cutout arrows that slide across the battlefield"): every
  * stroke twice the one pen (projector.ts PEN_M, the tanks' zones' and cues' lines), held to the map as theirs; the tags
- * a quarter as tall, in the shape's middle; a thin zigzag; the arrows as chevron trains (CHEVRON). */
-const LIGHT: Look = { outlineM: 2 * PEN_M, arrowM: 2 * PEN_M, thinArrowM: 2 * PEN_M, scoreM: 2 * PEN_M, tickM: 3 * PEN_M, alpha: 1, black: 1.3, tint: 0.06, zigM: 16, zigStepM: 28, tagShare: 0.25, lineGap: 0.62, isTagInside: true, isTrain: true };
+ * a quarter as tall, in the shape's middle; a thin zigzag; the arrows as chevron trains (CHEVRON). And (the owner,
+ * the same day: "they should be acetate cutouts like the aiming aids") the chevrons, the shapes and
+ * the tags cut out of film. */
+const LIGHT: Look = { outlineM: 2 * PEN_M, arrowM: 2 * PEN_M, thinArrowM: 2 * PEN_M, scoreM: 2 * PEN_M, tickM: 3 * PEN_M, alpha: 1, black: 1.3, tint: 0.06, zigM: 16, zigStepM: 28, tagShare: 0.25, lineGap: 0.62, isTagInside: true, isTrain: true, isFilm: true };
 
 /** The look in use: `?objInk=heavy` the round 2 mock's, else the light one. */
 const LOOK: Look = typeof location !== 'undefined' && new URLSearchParams(location.search).get('objInk') === 'heavy' ? HEAVY : LIGHT;
 
+/** A tag's letters' strength on film (a fill there is laid at its own alpha, flat: at 1 the stencil read as heavy as
+ * round 2's). */
+const FILM_LETTERS = 0.55;
+
 /** A train's chevrons, cut out of the acetate (the owner's "cutout arrows"): each one's length along the way and half
  * width, m, its arms' thickness, m, the gap from one to the next, m, how fast they slide, m/s (calm: a 1.5 km push in
  * about a minute), how far they fade in at the start and out at the end, m, and their ink's strength. */
-export const CHEVRON = { lengthM: 48, halfM: 34, armM: 13, everyM: 150, speedMps: 24, fadeM: 180, alpha: 0.8 } as const;
+export const CHEVRON = { lengthM: 48, halfM: 34, armM: 16, everyM: 150, speedMps: 24, fadeM: 180, alpha: 0.8 } as const;
 
 /** How many points a hand-rounded line lays between two of its given points (a closed outline's, an arrow's path's). */
 const SMOOTH_STEPS = 6;
@@ -140,9 +148,10 @@ function markShapes(o: ObjectiveMark, az: number, look: Look): MarkShapes {
   const local = (u: number, v: number, c: readonly [number, number], s: number): Pt => ({ x: c[0] + (rx * u + ux * v) * s, y: c[1] + (ry * u + uy * v) * s });
   // (The tick as a hand draws it: down to its foot, then the long stroke up to the right.)
   const tick = roundedLine([[-0.45, 0.02], [-0.12, -0.36], [0.55, 0.5]].map(([u, v]) => { const p = local(u!, v!, tickAt, 2 * h); return [p.x, p.y] as [number, number]; }), false);
-  const letters = (c: string): Ink => ({ ...thrown(c, c === BLACK_INK ? look.black : look.alpha, 2), whole: true });
+  // (On film a fill keeps its own alpha, laid whole: the letters held to FILM_LETTERS so they stay light.)
+  const letters = (c: string): Ink => ({ ...thrown(c, look.isFilm ? FILM_LETTERS : c === BLACK_INK ? look.black : look.alpha, 2), whole: true, ...(look.isFilm ? { film: true } : {}) });
   return {
-    mark: o, outline, tint: trianglesOf(outline), ink: stroke(rgb, look.outlineM, look), fill: { rgb, alpha: look.tint, whole: true, keep: true },
+    mark: o, outline, tint: trianglesOf(outline), ink: stroke(rgb, look.outlineM, look), fill: { rgb, alpha: look.tint, whole: true, keep: true, ...(look.isFilm ? { film: true } : {}) },
     nameAt: local(0, 1, tag, gap), verbAt: local(0, -1, tag, gap), px: h / CAP, nameInk: letters(BLACK_INK), verbInk: letters(rgb), tick, tickInk: stroke(rgb, look.tickM, look),
   };
 }
@@ -194,7 +203,7 @@ export function createObjectiveInk(plan: ObjectivesPlan | undefined, az: number,
   const chevronInks = new Map<string, Ink[]>();
   const chevronInk = (rgb: string, strength: number): Ink => {
     let row = chevronInks.get(rgb);
-    if (!row) { row = Array.from({ length: 11 }, (_, k) => ({ rgb, alpha: (CHEVRON.alpha * k) / 10, whole: true, keep: true })); chevronInks.set(rgb, row); }
+    if (!row) { row = Array.from({ length: 11 }, (_, k) => ({ rgb, alpha: (CHEVRON.alpha * k) / 10, whole: true, keep: true, ...(look.isFilm ? { film: true } : {}) })); chevronInks.set(rgb, row); }
     return row[Math.round(strength * 10)]!;
   };
   /** Each stretch's over-scoring, by stretch (made at its first threat: the hold lines never move). */

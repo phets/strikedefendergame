@@ -71,6 +71,12 @@ HOLD / DESTROY (not "flatten") / REACH / TAKE, B's and C's custom shapes on the 
   chevrons sliding along the arrow's rounded path at 24 m/s by the page's clock (they slide on while paused), faded
   over 180 m at each end (`CHEVRON`, `chevronAt`). No new pass: each chevron is four ground triangles a frame, its
   corners written in place. `?objInk=heavy` brings round 2 back to compare (`HEAVY` look).
+- **Round 3b, acetate cutouts (the owner, 2026-12-20: "they should be acetate cutouts like the aiming aids. I can also
+  see thin polygon edge lines inside the arrow"):** the chevrons, the shapes' tint and the tags are on film as the
+  black aim is, in their own colours: a new Ink flag `film` (markTypes.ts; markUpload.ts and markBinning.ts read it as
+  they read FILM_INKS). A fill on film is flat, so the felt's heavier rim round each of a chevron's four triangles (the
+  seams he saw in the blue V) is gone. Strokes stay thrown ink at 2 x PEN_M (a stroke on film is forced to the one
+  pen). The letters on film at 0.55 (`FILM_LETTERS`: a fill on film keeps its own alpha and read heavy at 1).
 - **Not done:** M2's held south stretch has no HOLD mark (the mock had none); a tag is written once upright to the
   opening view, so a turned camera reads it turned.
 
