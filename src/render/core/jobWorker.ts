@@ -9,10 +9,10 @@ import { JOBS, type JobName } from './jobs';
 /** A job sent to the worker: its number, its name and what it is asked. */
 interface Sent { id: number; name: JobName; ask: never }
 
-onmessage = (e: MessageEvent<Sent>) => {
+onmessage = async (e: MessageEvent<Sent>) => {
   const { id, name, ask } = e.data;
   try {
-    const { value, transfer } = JOBS[name](ask);
+    const { value, transfer } = await JOBS[name](ask);
     (self as unknown as Worker).postMessage({ id, value }, transfer);
   } catch (err) {
     postMessage({ id, error: String(err) });

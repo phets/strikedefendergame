@@ -1,7 +1,7 @@
 /**
  * The load's pure jobs run off the page's thread (in the strike video game; the owner, 2026-12-20: "We definitely need
  * to do this, even before it becomes a desktop app"): each job takes plain data (numbers, arrays, typed arrays, as
- * postMessage copies them) and returns its result with the buffers to hand back (transferred, not copied). The worker
+ * postMessage copies them) and returns (or settles to) its result with the buffers to hand back (transferred, not copied). The worker
  * (jobWorker.ts) and the page's own fallback (workerPool.ts) run the very same function, so a job's result is the same
  * to the bit wherever it ran.
  *
@@ -10,6 +10,7 @@
 import { areaTreesInPieces, type AreaTrees, type Box, type LandGrid } from '../trees/areaForest';
 import { roadClearance } from '../trees/roadClear';
 import { drain } from './paced';
+import { crownsCover, woodsCover } from '../marks/woodsCover';
 
 /** A road, river or cleared strip as the woods' corridors take it (roadClear.ts): its points (x, y, m), its width, m. */
 interface Lane { pts: readonly (readonly [number, number])[]; width?: number }
@@ -38,8 +39,18 @@ export function areaTreesJob(ask: AreaTreesAsk): JobAnswer<AreaTrees> {
   return { value, transfer: [value.trees.buffer as ArrayBuffer, value.start.buffer as ArrayBuffer] };
 }
 
+/** The marks' covers asked for from the drawn trees (markLayer.ts startWoods): the trees (x, y, z, scale, turn,
+ * variant each), the marks' square (x0, y0, size, m) and each cover's side, cells. */
+interface TreeCoversAsk { trees: Float32Array; box: { x0: number; y0: number; size: number }; woodsSide: number; crownsSide: number }
+
+/** The closed woods' footprint and every crown's (woodsCover.ts), worked out at once. */
+export async function treeCoversJob(ask: TreeCoversAsk): Promise<JobAnswer<{ woods: Uint8Array; crowns: Uint8Array }>> {
+  const woods = await woodsCover(ask.trees, ask.box, ask.woodsSide), crowns = await crownsCover(ask.trees, ask.box, ask.crownsSide);
+  return { value: { woods, crowns }, transfer: [woods.buffer as ArrayBuffer, crowns.buffer as ArrayBuffer] };
+}
+
 /** Every job by its name. */
-export const JOBS = { areaTrees: areaTreesJob } as const;
+export const JOBS = { areaTrees: areaTreesJob, treeCovers: treeCoversJob } as const;
 
 /** A job's name. */
 export type JobName = keyof typeof JOBS;
@@ -48,4 +59,4 @@ export type JobName = keyof typeof JOBS;
 export type JobAsk<K extends JobName> = Parameters<(typeof JOBS)[K]>[0];
 
 /** What a job of `K` returns. */
-export type JobValue<K extends JobName> = ReturnType<(typeof JOBS)[K]>['value'];
+export type JobValue<K extends JobName> = Awaited<ReturnType<(typeof JOBS)[K]>>['value'];

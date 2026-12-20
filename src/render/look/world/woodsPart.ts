@@ -33,7 +33,7 @@ export const woodsPart: WorldPart = {
   isIn: s => !!(s.area || s.hull || s.trees),
   // (After the ground's heights: the trees' lists read them.)
   stage: s => (s.area || s.trees ? 'trees' : null),
-  async build({ renderer, s, at, p, urls, grid, groundAt, scene, sun, play, hullFrom, parts, info, world }) {
+  async build({ renderer, s, at, p, urls, grid, groundAt, scene, sun, play, hullFrom, parts, info, world, treesMade }) {
     if (s.area) {
       // (The roads' cut corridors through the woods: no tree within a road's half width and 4 m of it, roadClear.ts;
       // a table's border cleared as one more, borderCourse.ts, for the patch's baked trees too.)
@@ -56,6 +56,7 @@ export const woodsPart: WorldPart = {
       const hull = await paced(canopyHullInPieces(grid, play, 1.5, hullFrom), s.step);
       await s.step?.();
       const t = (await off) ?? await paced(areaTreesInPieces(ask.grid, ask.box, ask.patch, ask.patchBox, ask.sinkM, await paced(roadClearanceInPieces(lanes, ask.marginM), s.step), ask.cleared ? roadClearance(ask.cleared, 4) : undefined), s.step);
+      treesMade?.(t.trees);
       const woods = await createForest(renderer, t, TREE_FILES, (x, y) => groundAt(x, y));
       world.woods = woods;
       world.areaTrees = t;

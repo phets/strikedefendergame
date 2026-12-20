@@ -287,7 +287,7 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
     return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + n]! * (1 - u) + heights[k + n + 1]! * u) * v;
   };
   // The world's parts, each where the step asks for it, a picture of the world so far at the end of each stage.
-  const context: WorldContext = { renderer, s, at, p, urls, heights, grid, groundAt, bilinear, scene, sun, play, reach, textures: { color, weights, fields, edges, plots }, hullFrom, ...(s.step ? { step: s.step } : {}), parts, info, world };
+  const context: WorldContext = { renderer, s, at, p, urls, heights, grid, groundAt, bilinear, scene, sun, play, reach, textures: { color, weights, fields, edges, plots }, hullFrom, ...(s.step ? { step: s.step } : {}), ...(marks ? { treesMade: (trees: Float32Array) => marks.layer.startWoods(trees) } : {}), parts, info, world };
   for (const part of WORLD_PARTS) {
     if (!part.isIn(s)) continue;
     await part.build(context);
