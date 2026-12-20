@@ -15,6 +15,7 @@ import type { TableControls } from '../../game/stage';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { warmInSlices, type Sent } from '../../render/core/warmUp';
+import { joinTableWarm, type TableWarm } from '../../render/core/tableWarm';
 import { collectingPipelines, gpuIdle, nextNodeFrame } from '../../render/core/rendererInternals';
 import { reliefFrame } from './tableShots';
 import { REACH, WORLD_FADE } from './tableUniforms';
@@ -26,6 +27,10 @@ const BUILD_SHARE = 0.9;
 
 /** The lay-in's share counted for its batches sent (the rest for their shaders built: worldLayer's warm). */
 const LAY_SENT = 0.2;
+
+/** The lay-in's share done once the battle's walk drew the table's batches too (worldLayer's joinedWalk): its pipelines
+ * all made, the table's own frames left. */
+const WALKED_SHARE = 0.9;
 
 /** How long the world laid in takes to fade over the table's bake, s (0.4 s or more, never a switch): slow enough to
  * read as the map coming into focus under the lamp, its heights and its light already the bake's. */
@@ -66,6 +71,9 @@ export function createWorldLayer(deps: WorldDeps) {
   /** The worlds whose later parts were warmed behind the table (TableWorld.warmLater): once each. */
   const laterWarmed = new WeakSet<TableWorld>();
   const warmed = new WeakSet<TableWorld>();
+  /** The worlds whose every batch the battle's walk drew through the table's chain too (joinedWalk): their own walk
+   * left out at the lay-in. */
+  const walked = new WeakSet<TableWorld>();
   let canvasWarm = false;
   const lateBuilds: Promise<unknown>[] = [];
   let model: Laid | null = null, asking: string | null = null;
@@ -119,9 +127,7 @@ export function createWorldLayer(deps: WorldDeps) {
    * frame, each pipeline made by the GPU's own compiler in the background (as lookView.ts warmBehind does for the
    * battle's passes): built at the lay-in, they would all hold one frame, over a second. */
   const warm = async (world: TableWorld, signal: AbortSignal) => {
-    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
-    target.texture.name = 'worldWarm';
-    const draw = warmDraw(world, target);
+    const target = warmTarget(), draw = warmDraw(world, target);
     // (The lay-in's share: the meshes whose shaders are built, each batch counted once its pipelines are in (the GPU's
     // compiler: on the RTX 5080 they came in some 4.6 s after the last batch was sent, 2026-12-16), a little for the
     // batches sent. Counted as sent alone, the loading sheet's last tick waited seconds on a share already whole.)
@@ -129,9 +135,10 @@ export function createWorldLayer(deps: WorldDeps) {
     const shareNow = () => { layShare = LAY_SENT * sent + (1 - LAY_SENT) * built; };
     const tracked = async () => { const s = await draw(); lastWait = s.wait; return s; };
     try {
-      layShare = 0;
+      // (Walked already with the battle's (joinedWalk): only the table's own frames below.)
+      if (!walked.has(world)) layShare = 0;
       // (Each batch's share added once its own pipelines are in: they come in out of order.)
-      await warmInSlices(world.scene, tracked, signal, f => { const batch = f - sent; sent = f; shareNow(); void lastWait?.then(() => { built += batch; shareNow(); }); }, { overDraw: true });
+      if (!walked.has(world)) await warmInSlices(world.scene, tracked, signal, f => { const batch = f - sent; sent = f; shareNow(); void lastWait?.then(() => { built += batch; shareNow(); }); }, { overDraw: true });
       // (The table's own frame once more, as it will be drawn: every object as it stands, culled by the camera.)
       // (The static sun's map drawn whole once, by the first: it keeps from then.)
       for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await (await draw(k === 0)).wait; }
@@ -139,6 +146,44 @@ export function createWorldLayer(deps: WorldDeps) {
     // (The GPU lets the warm-up's work finish before the lay-in: else the first frames' buffer writes wait on it.)
     await gpuIdle(renderer);
   };
+  /** A target of the drawing buffer's size for the warm-up's draws. */
+  const warmTarget = () => {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
+    target.texture.name = 'worldWarm';
+    return target;
+  };
+  /** The table's side of world `world`'s own warm-up walk (core/tableWarm.ts; lookView.ts warmBehind, at the start):
+   * each batch the battle's walk shows drawn through the table's chain too, with the world on the table (its cut, no
+   * fog, the static sun: other node graphs than the battle's) for that draw only, put back as it was in the same task
+   * (the battle's walk hides and shows the meshes: every object's `visible` kept round it, as setOnTable hides the
+   * battle's things and the near grass on the table and shows them again after). Null where the table walks it itself:
+   * worlds off on this page, no table or chain yet, a world laid in already, this one walked. */
+  const joinedWalk = (world: TableWorld): TableWarm | null => {
+    const on = deps.scene(), chain = deps.chain();
+    if (!worldsOnTable || model || !on || !chain.pipeline || !chain.worldPass || warmed.has(world) || walked.has(world)) return null;
+    const target = warmTarget(), draw = warmDraw(world, target), reach = new THREE.Vector3(), cut = on.relief.cut;
+    const objects: THREE.Object3D[] = [], shown: boolean[] = [];
+    return {
+      prepare() { tableCamera(worldCamera, camera, reliefFrame(on)); world.update(worldCamera); },
+      draw() {
+        objects.length = 0; shown.length = 0;
+        world.scene.traverse(o => { objects.push(o); shown.push(o.visible); });
+        reach.copy(REACH.value);
+        world.setOnTable(true, cut);
+        REACH.value.set(world.box.x0 + world.box.w / 2, -(world.box.y0 + world.box.h / 2), world.reach);
+        try { return draw(); } finally {
+          world.setOnTable(false);
+          REACH.value.copy(reach);
+          for (let k = 0; k < objects.length; k++) objects[k]!.visible = shown[k]!;
+        }
+      },
+      progress(share) { layShare = LAY_SENT * share; },
+      // (Whole: the walk waited for every pipeline it asked for; the table's own frames and the lay-in left.)
+      done() { walked.add(world); layShare = WALKED_SHARE; },
+      free() { target.dispose(); },
+    };
+  };
+  joinTableWarm(joinedWalk);
   /** One warm-up draw of world `world` into `target`.
    * (Through the table's own world pass, its scene swapped in for the warm-up's draws only (the table's frames meanwhile
    * draw the empty stand-in): what three makes for each object in that pass (its pipeline, its render object and

@@ -96,6 +96,73 @@ export function threadBusy(events) {
   return [...busy].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, ms]) => ({ thread: names.get(k) ?? k, ms: Math.round(ms) }));
 }
 
+/** A tail bin's length, ms, and the share of it the page's thread may be busy and still count as waiting. */
+const BIN_MS = 500, WAITING_SHARE = 0.25;
+
+/** The page's time 0 on the trace's clock (µs), or null: the page's longest long task (PerformanceObserver, its own
+ * clock) matched to the page thread's top task of the same length (within 3 ms), the offset the median of the five
+ * longest matched (no event in the trace carries the page's own clock). */
+function pageZero(events, main, pageTasks) {
+  if (!main) return null;
+  const own = events.filter(e => `${e.pid}:${e.tid}` === main && e.ph === 'X' && e.dur >= 50000 && isTopTask(e));
+  const offsets = [];
+  for (const [at, ms] of [...pageTasks].sort((a, b) => b[1] - a[1]).slice(0, 5)) {
+    const near = own.filter(e => Math.abs(e.dur / 1000 - ms) <= 3).map(e => e.ts - at * 1000);
+    // (Of tasks as long, the one whose offset agrees with the others: the first match's when alone.)
+    if (near.length) offsets.push(offsets.length ? near.sort((a, b) => Math.abs(a - offsets[0]) - Math.abs(b - offsets[0]))[0] : near[0]);
+  }
+  if (!offsets.length) return null;
+  offsets.sort((a, b) => a - b);
+  return offsets[Math.floor(offsets.length / 2)];
+}
+
+/** The load's tail (the world ready to the game ready, `r.seenAt.warm` and `r.seenAt.gameReady` on the page's clock,
+ * laid on the trace's clock by pageZero), binned from the load's start: the page thread's and the GPU process's busy
+ * time (its main thread and its pool, where the pipelines are compiled) every BIN_MS, and the time the page only waited
+ * (bins with the page under WAITING_SHARE busy). `r`: the report so far (the load's start: the world's first stage). */
+export function tailOf(events, r) {
+  const start = r.seenAt?.ground !== undefined && r.stages?.ground !== undefined ? r.seenAt.ground - r.stages.ground : null;
+  const out = { worldReadyMs: r.seenAt?.warm ?? null, laidMs: r.seenAt?.laid ?? null, readyMs: r.seenAt?.gameReady ?? r.readyAtMs, loadStartMs: start, bins: [], waitingMs: 0, gpuBusyMs: 0, pageBusyMs: 0, loadWaitingMs: 0 };
+  const names = threadNames(events), mains = new Map();
+  for (const e of events) if (e.ph === 'X' && e.dur && isTopTask(e) && /CrRendererMain/.test(names.get(`${e.pid}:${e.tid}`) ?? '')) mains.set(`${e.pid}:${e.tid}`, (mains.get(`${e.pid}:${e.tid}`) ?? 0) + e.dur);
+  const main = [...mains].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const nav = pageZero(events, main, r.longTasks ?? []);
+  if (nav === null || out.worldReadyMs === null || start === null || out.readyMs <= out.worldReadyMs) return out;
+  // (Binned from the load's start, so the whole load's waiting is counted too, not only the tail's: a change that
+  // moves work from the tail into the world's walk moves the world ready with it.)
+  const from = nav + start * 1000, to = nav + out.readyMs * 1000, tailFrom = out.worldReadyMs - start, laid = out.laidMs !== null ? nav + out.laidMs * 1000 : undefined;
+  const n = Math.ceil((to - from) / 1000 / BIN_MS), page = new Float64Array(n), gpu = new Float64Array(n);
+  // (Each task's time laid over the bins it spans.)
+  const lay = (bins, e) => {
+    const a = Math.max(e.ts, from), b = Math.min(e.ts + e.dur, to);
+    for (let t = a; t < b;) { const k = Math.floor((t - from) / 1000 / BIN_MS), end = Math.min(b, from + (k + 1) * BIN_MS * 1000); bins[k] += (end - t) / 1000; t = end; }
+  };
+  for (const e of events) {
+    if (e.ph !== 'X' || !e.dur || !isTopTask(e) || e.ts + e.dur <= from || e.ts >= to) continue;
+    const k = `${e.pid}:${e.tid}`, name = names.get(k) ?? '';
+    if (k === main) lay(page, e); else if (/^GPU Process \/ (CrGpuMain|ThreadPoolForegroundWorker)/.test(name)) lay(gpu, e);
+  }
+  for (let k = 0; k < n; k++) {
+    const span = Math.min(BIN_MS, (to - from) / 1000 - k * BIN_MS);
+    const isWaiting = page[k] < WAITING_SHARE * span;
+    if (isWaiting) out.loadWaitingMs += span;
+    if (k * BIN_MS < tailFrom) continue;
+    out.bins.push([k * BIN_MS - Math.round(tailFrom), Math.round(page[k]), Math.round(gpu[k])]);
+    if (isWaiting) out.waitingMs += span;
+    out.gpuBusyMs += gpu[k]; out.pageBusyMs += page[k];
+  }
+  for (const key of ['waitingMs', 'gpuBusyMs', 'pageBusyMs', 'loadWaitingMs']) out[key] = Math.round(out[key]);
+  out.laidAfterWorldMs = laid !== undefined ? Math.round((laid - from) / 1000 - tailFrom) : null;
+  return out;
+}
+
+/** The tail's summary line (tailOf), or none. */
+function tailLine(t) {
+  if (!t || t.loadStartMs === null || t.worldReadyMs === null || t.laidAfterWorldMs === undefined) return '- Tail: not measured (the page clock not found in the trace, or no world ready seen).';
+  const load = ` The load (the world's start to the game ready): **${t.readyMs - t.loadStartMs} ms**, the page only waiting ${t.loadWaitingMs} ms of it.`;
+  return `- Tail (the world ready at ${t.worldReadyMs} ms to the game ready at ${t.readyMs} ms): **${t.readyMs - t.worldReadyMs} ms**, of it the page only waiting ${t.waitingMs} ms (bins of ${BIN_MS} ms under ${WAITING_SHARE * 100} % busy); page busy ${t.pageBusyMs} ms, the GPU process ${t.gpuBusyMs} ms; laid in ${t.laidAfterWorldMs} ms after the world ready.${load}\n- Tail bins (ms from the world ready, page busy ms, GPU process busy ms): ${t.bins.map(b => b.join('/')).join(' ')}`;
+}
+
 /** Whether a trace event is a thread's top-level task. */
 function isTopTask(e) {
   return e.name === 'ThreadControllerImpl::RunTask' || e.name === 'RunTask' || e.name === 'ThreadPool_RunTask';
@@ -142,12 +209,13 @@ export function writeBreakdown(r) {
   const fetched = (r.resources ?? []).reduce((s, x) => s + x.bytes, 0);
   return `# Load profile (${r.mode}, ${r.size}${r.query ? `, ?${r.query}` : ''})
 
-- Ready (\`__table.ready\`, gameReady) at **${r.readyAtMs} ms** of the page's clock (wall ${r.wallMs} ms).
+- Ready (\`__table.ready\`, gameReady) at **${r.seenAt?.gameReady ?? r.readyAtMs} ms** of the page's clock, first seen by a frame (wall ${r.wallMs} ms; read ${r.readyAtMs} ms, after the trace was stopped).
 - Frames before ready: ${loading.length}; over 20 ms: ${slow.length}, ${Math.round(slow.reduce((s, g) => s + g[0], 0))} ms in all; worst ${worst[0]?.[0] ?? 0} ms.
 - Long tasks (over 50 ms): ${long.length}, ${longSum} ms in all; the longest ${Math.max(0, ...long.map(t => t[1]))} ms.
 - Page thread busy (sampled, not idle): ${r.charged.busyMs} ms. Files fetched: ${(r.resources ?? []).length}, ${(fetched / 1e6).toFixed(1)} MB.
 - World stages (ms from the world's start): ${JSON.stringify(r.stages)}
 - First seen on the page's clock (ms): ${JSON.stringify(r.seenAt)}
+${tailLine(r.tail)}
 - The woods took the trees started ahead: ${r.treesAhead}
 
 ## The page thread's time by what was at the top of the stack (ms)

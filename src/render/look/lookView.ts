@@ -20,6 +20,7 @@
 
 import * as THREE from 'three/webgpu';
 import type { TableWorld } from '../core/tableWorld';
+import { tableWarmOf } from '../core/tableWarm';
 import type { Area } from '../../area/area';
 import type { PickHandlers, PositionPose, Snapshot, View } from '../view';
 import { ktx2Loader } from '../core/ktx2';
@@ -685,6 +686,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       return { wait: Promise.all(promises) };
     };
     rig.place({ at: { x: LOADING.x, y: LOADING.y }, az: LOADING.az, el: LOADING.el, dist: LOADING.dist });
+    // (At the start, the table's own draws joined to the walk (core/tableWarm.ts): each batch drawn through the table's
+    // chain too, the world on the table for it, so the table's pipelines are made alongside the battle's, not in a walk
+    // of the table's after this one (some 10 s of the load's tail on the 5080, the GPU's compiler busy, the page idle).
+    // Its woods' bands chosen first, before the uploads, so the meshes walked and sent are those the table draws.)
+    const side = isStarting() ? tableWarmOf(table) : null;
+    side?.prepare();
+    report.tableJoined = !!side;
+    const walked = side ? async (): Promise<Sent> => { const own = await offScreen(), its = await side.draw(); return { wait: Promise.all([own.wait, its.wait]) }; } : offScreen;
     try {
       // Every texture uploaded first, a few a frame (their first draw uploaded them all at once).
       // (Every bound worked out first, a few a frame: the warm-up's first draw worked them out in one.)
@@ -703,7 +712,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       try {
         for (const [n, k] of rungs.entries()) {
           applyRung(rungOf(k), rungOf(k).scale, k);
-          const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * READY_SHORT * ((n + f) / rungs.length)));
+          // (`overDraw` with the table's side: the table's whole chain round its world pass (the room) drawn with each
+          // batch, its cost left out of the slice's budget, as the table's own walk did.)
+          const r = await warmInSlices(scene, walked, signal, f => { progress(BUILT_SHARE + (1 - BUILT_SHARE) * READY_SHORT * ((n + f) / rungs.length)); side?.progress((n + f) / rungs.length); }, { overDraw: !!side });
           stages[`warmRung${k}`] = Math.round(performance.now() - t0);
           report[`warmRung${k}`] = r;
           warmed.add(shaderKey(rungOf(k)));
@@ -711,6 +722,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
           // of the dark lamp on the 3070. A press before they are built builds them in the graphics panel's pause.)
         }
         staged?.done();
+        side?.done();
       } finally { staged?.parts.removeFromParent(); }
       // The page's own pictures drawn into their targets with the view's settings on (the unit shelf's: drawn behind the
       // table with the table's, its every material would be built again in the dive).
@@ -721,7 +733,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       report.ready = await untilWhole(null, signal);
       stages.ready = Math.round(performance.now() - t0);
       progress(1);
-    } finally { target.dispose(); }
+    } finally { target.dispose(); side?.free(); }
   }
   // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)
   // (?rung=N holds rung N, so the warm-up starts there too: from the adapter's rung, a fast card's 0, the

@@ -226,10 +226,31 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   `prepareLookWorld`), from the place's own files, so it runs beside the ground's build; the woods take it
   (`takeWoodsAhead`) only for that very place and play box, else make their own (`window.__look.treesAhead` says which;
   `tools/loadProfile.mjs` prints it).
-- **Next, biggest first:** the combined warm-up walk (the table lay-in's pipelines asked for with the world's: the
-  ~10 s GPU-bound tail), then the houses' shapes and props as jobs (their height and road-edge closures rebuilt from
-  data; farHeight uses THREE.MathUtils). Starting slices stay `START_SLICE_MS` 1 s (the owner, 2026-12-20: keep them),
-  so the load's long tasks are by design.
+- **One warm-up walk for both chains** (`perf/warm-walk`): the world built behind the table was walked twice, first
+  through the battle's chain (lookView.ts `warmBehind`), then, only once that had ended, through the table's
+  (worldLayer.ts `warm`), and the table's pipelines were compiled with the page idle: 5.6 s from the world ready to
+  its lay-in, the last 3 s of it one long compile alone. The two walks cannot run at once (each hides and shows the
+  meshes), and the table's draws must be made with the world on the table: `setOnTable(true)` changes the node graphs
+  (no fog, the static sun's light), so a battle-state draw would build the wrong variants. Now, at the start only
+  (`isStarting`), the table lends its draw to the world's walk (`src/render/core/tableWarm.ts`, `joinTableWarm` /
+  `tableWarmOf`; worldLayer.ts `joinedWalk`): each batch is drawn through the battle's chain, then the world is put on
+  the table, the batch drawn through the table's chain, and the world put back, every object's `visible` restored, in
+  the same task. The woods' bands are chosen for the table's camera once before the walk (not per batch: a choice can
+  remake the band meshes), so the meshes walked are those the table draws. The table draws only what it shows
+  (`setOnTable` hides the battle's own things), not the units it never draws. The lay-in then draws the table's own
+  two frames only. Anywhere else (a map switch, a world laid in, `?noWorld`) the table walks it itself, as before.
+  Figures (built file, 5080, vsync, `tools/loadProfile.mjs`, 2 runs each, on main 5b91d39f, before #745 and #746): the load, from the world's start to the
+  game ready, 22.1/22.0 s before, 17.4/16.8 s after; from the world ready to the game ready, 5.65/5.65 s before,
+  0.07/0.07 s after; the page only waiting on the GPU (half seconds under 25 % busy) over the load, 3.0/2.5 s before,
+  0.5/1.5 s after. The world's own walk takes about 0.6 s longer (6.8 to 7.4 s). smoke:owner's worst early frame is
+  unchanged within its noise (7 runs each, interleaved: median 20 ms before, 21 after). Merged with #745 and #746 (the
+  briefings and the dirt in workers): the load 14.7 s, the world ready to the game ready 66 ms, worst early frame 20 ms. No picture changed
+  (`docs/shots/warm-walk/`, before left, after right). The profiler (`tailOf`): the trace laid on the page's clock by
+  its long tasks, the game ready as first seen by a frame (read after the trace stops, it came 4 to 5 s late), the
+  trace's buffer 2 GB (Chrome's default dropped the load's last 4 s).
+- **Next, biggest first:** the houses' shapes and props as jobs (their height and road-edge closures rebuilt from
+  data; farHeight uses THREE.MathUtils): with the tail gone, the world's build is the load's path. Starting slices stay
+  `START_SLICE_MS` 1 s (the owner, 2026-12-20: keep them), so the load's long tasks are by design.
 
 ## Current state (2026-12-18)
 
