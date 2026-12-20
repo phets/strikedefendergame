@@ -86,6 +86,13 @@ HOLD / DESTROY (not "flatten") / REACH / TAKE, B's and C's custom shapes on the 
   toward the camera along the ray, and a ground pixel beside a roof at the roof's height. Now a pixel on a roof or deck
   takes its own point (`seen`) straight down; off one, the land (`onBare`); the canopy unchanged. One `settle` fewer a
   pixel. Every ground mark gets it (the aim, the zones), not the objectives only.
+- **Hand-drawn on film (the owner, 2026-12-20: "give the chevrons the hand drawn stroke like the rest of the
+  symbology. All symbology must have the hand drawn effect like the tanks"):** a film fill is flat (machine-perfect),
+  so each cutout is an inkless carrier on film (alpha 0, `film`, as the aim's lanes) with felt-tip strokes on it: a
+  chevron outlined round its cut in the objectives' pen (thrown, 2 x PEN_M), as the aim's chevrons are; a shape its
+  outline only (the film's shade is its tint); the tags thrown glyphs over glyph carriers. Tried and dropped: one broad
+  9 m felt stroke along a chevron's centre line, and a 14 m felt rim inside a shape (both pooled into tubes and beads:
+  a thrown stroke is a pen's, not a brush's).
 - **Not done:** M2's held south stretch has no HOLD mark (the mock had none); a tag is written once upright to the
   opening view, so a turned camera reads it turned.
 

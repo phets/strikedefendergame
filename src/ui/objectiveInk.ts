@@ -60,9 +60,13 @@ const LIGHT: Look = { outlineM: 2 * PEN_M, arrowM: 2 * PEN_M, thinArrowM: 2 * PE
 /** The look in use: `?objInk=heavy` the round 2 mock's, else the light one. */
 const LOOK: Look = typeof location !== 'undefined' && new URLSearchParams(location.search).get('objInk') === 'heavy' ? HEAVY : LIGHT;
 
-/** A tag's letters' strength on film (a fill there is laid at its own alpha, flat: at 1 the stencil read as heavy as
- * round 2's). */
-const FILM_LETTERS = 0.55;
+
+/** The hand on film (the owner, 2026-12-20: "give the chevrons the hand drawn stroke like the rest of the symbology. All
+ * symbology must have the hand drawn effect like the tanks"): a cutout of film is cut round an inkless carrier (a fill
+ * of no strength, markTypes.ts Ink.film, as the aim's lanes are), and its ink is felt tip drawn on it as the tanks' is
+ * (thrown strokes: streaky, uneven in density, never perfect): a chevron outlined round its cut, as the aim's chevrons
+ * are, in the objectives' pen; a shape its outline alone (the film's own shade its tint: a broad felt stroke laid
+ * inside it pooled into beads, and a flat fill is a machine's); the letters thrown glyphs, as the tanks' figures. */
 
 /** A train's chevrons, cut out of the acetate (the owner's "cutout arrows"): each one's length along the way and half
  * width (its centre line's, m), its arms' thickness square across them, m, the gap from one to the next, m, how fast they slide, m/s (calm: a 1.5 km push in
@@ -135,7 +139,7 @@ export function zigzagOf(a: Pt, b: Pt, amp: number, step: number): Pt[] {
 }
 
 /** One objective's shapes, worked out once: its outline and tint, its ink, its tag's two points, its tick. */
-interface MarkShapes { mark: ObjectiveMark; outline: Pt[]; tint: Pt[]; ink: Ink; fill: Ink; nameAt: Pt; verbAt: Pt; px: number; nameInk: Ink; verbInk: Ink; tick: Pt[]; tickInk: Ink }
+interface MarkShapes { mark: ObjectiveMark; outline: Pt[]; tint: Pt[]; ink: Ink; fill: Ink; nameCut: Ink; verbCut: Ink; nameAt: Pt; verbAt: Pt; px: number; nameInk: Ink; verbInk: Ink; tick: Pt[]; tickInk: Ink }
 
 /** Objective `o`'s shapes in look `look`, its tag upright to a camera turned `az` (rad: written once for the opening
  * view). */
@@ -148,10 +152,12 @@ function markShapes(o: ObjectiveMark, az: number, look: Look): MarkShapes {
   const local = (u: number, v: number, c: readonly [number, number], s: number): Pt => ({ x: c[0] + (rx * u + ux * v) * s, y: c[1] + (ry * u + uy * v) * s });
   // (The tick as a hand draws it: down to its foot, then the long stroke up to the right.)
   const tick = roundedLine([[-0.45, 0.02], [-0.12, -0.36], [0.55, 0.5]].map(([u, v]) => { const p = local(u!, v!, tickAt, 2 * h); return [p.x, p.y] as [number, number]; }), false);
-  // (On film a fill keeps its own alpha, laid whole: the letters held to FILM_LETTERS so they stay light.)
-  const letters = (c: string): Ink => ({ ...thrown(c, look.isFilm ? FILM_LETTERS : c === BLACK_INK ? look.black : look.alpha, 2), whole: true, ...(look.isFilm ? { film: true } : {}) });
+  // (The letters thrown felt tip, as the tanks' figures; on film they lie on an inkless carrier of their own shape.)
+  const letters = (c: string): Ink => ({ ...thrown(c, c === BLACK_INK ? look.black : look.alpha, 2), whole: true });
+  const carrier = (c: string): Ink => ({ rgb: c, alpha: 0, whole: true, keep: true, film: true });
   return {
-    mark: o, outline, tint: trianglesOf(outline), ink: stroke(rgb, look.outlineM, look), fill: { rgb, alpha: look.tint, whole: true, keep: true, ...(look.isFilm ? { film: true } : {}) },
+    mark: o, outline, tint: trianglesOf(outline), ink: stroke(rgb, look.outlineM, look), fill: look.isFilm ? carrier(rgb) : { rgb, alpha: look.tint, whole: true, keep: true },
+    nameCut: carrier(BLACK_INK), verbCut: carrier(rgb),
     nameAt: local(0, 1, tag, gap), verbAt: local(0, -1, tag, gap), px: h / CAP, nameInk: letters(BLACK_INK), verbInk: letters(rgb), tick, tickInk: stroke(rgb, look.tickM, look),
   };
 }
@@ -214,9 +220,11 @@ export function createObjectiveInk(plan: ObjectivesPlan | undefined, az: number,
   const arms: Pt[] = [c[0]!, c[1]!, c[4]!, c[0]!, c[4]!, c[5]!, c[1]!, c[2]!, c[3]!, c[1]!, c[3]!, c[4]!], place = new Float64Array(4), slot = new Float64Array(2);
   /** Each chevron's ink by its strength's step (made once: a fade in ten steps). */
   const chevronInks = new Map<string, Ink[]>();
+  /** A chevron's inkless carrier on film, and its outline round its corners (written in place each chevron). */
+  const chevronCut: Ink = { rgb: GEL_OURS_INK, alpha: 0, whole: true, keep: true, film: true }, rim: Pt[] = [c[0]!, c[1]!, c[2]!, c[3]!, c[4]!, c[5]!, c[0]!];
   const chevronInk = (rgb: string, strength: number): Ink => {
     let row = chevronInks.get(rgb);
-    if (!row) { row = Array.from({ length: 11 }, (_, k) => ({ rgb, alpha: (CHEVRON.alpha * k) / 10, whole: true, keep: true, ...(look.isFilm ? { film: true } : {}) })); chevronInks.set(rgb, row); }
+    if (!row) { row = Array.from({ length: 11 }, (_, k): Ink => (look.isFilm ? { ...thrown(rgb, (look.alpha * k) / 10, 0), pen: false, metres: look.arrowM, whole: true } : { rgb, alpha: (CHEVRON.alpha * k) / 10, whole: true, keep: true })); chevronInks.set(rgb, row); }
     return row[Math.round(strength * 10)]!;
   };
   /** Each stretch's over-scoring, by stretch (made at its first threat: the hold lines never move). */
@@ -237,7 +245,11 @@ export function createObjectiveInk(plan: ObjectivesPlan | undefined, az: number,
       if (strength < 0.05) continue;
       placeOn(a.way, slot[0]!, place);
       chevronCorners(place[0]!, place[1]!, place[2]!, place[3]!, corners);
-      layer.ground.fill(arms, chevronInk(a.rgb, strength));
+      if (look.isFilm) {
+        // (The cutout: an inkless carrier the shape of the chevron; on it its outline in felt tip (HAND).)
+        layer.ground.fill(arms, chevronCut);
+        layer.ground.polyline(rim, chevronInk(a.rgb, strength));
+      } else layer.ground.fill(arms, chevronInk(a.rgb, strength));
     }
   };
   return {
@@ -258,8 +270,10 @@ export function createObjectiveInk(plan: ObjectivesPlan | undefined, az: number,
         const m = marks[k]!;
         layer.ground.polyline(m.outline, m.ink);
         for (const j of threatenedOf(s, m.mark, done[k]!, threatened)) { const z = zigzagAt(s, j); if (z) layer.ground.polyline(z, score); }
+        const verb = VERB_TEXT[m.mark.verb][done[k] ? 1 : 0];
+        if (look.isFilm) { layer.ground.text(m.nameAt, m.mark.name, { face: 'stencil', px: m.px, align: 'centre', ink: m.nameCut }, 1, turn); layer.ground.text(m.verbAt, verb, { face: 'stencil', px: m.px, align: 'centre', ink: m.verbCut }, 1, turn); }
         layer.ground.text(m.nameAt, m.mark.name, { face: 'stencil', px: m.px, align: 'centre', ink: m.nameInk }, 1, turn);
-        layer.ground.text(m.verbAt, VERB_TEXT[m.mark.verb][done[k] ? 1 : 0], { face: 'stencil', px: m.px, align: 'centre', ink: m.verbInk }, 1, turn);
+        layer.ground.text(m.verbAt, verb, { face: 'stencil', px: m.px, align: 'centre', ink: m.verbInk }, 1, turn);
         if (done[k]) layer.ground.polyline(m.tick, m.tickInk);
       }
     },
