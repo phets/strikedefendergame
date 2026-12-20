@@ -222,9 +222,16 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   three: `tests/render/jobsThreeFree.test.ts` refuses any job whose imports reach three, which would put the renderer
   into every worker's inlined copy). The felt's fields (`feltOn`) are left to the UI lane's briefings worker: every
   caller is the briefings' or the slides' canvas painting.
+  Fourth and fifth: the houses' shapes (`houseShapes`: the patch's and the far villages', in two workers side by side,
+  asked by `createVillage` through `ShapesElsewhere` once the trim sheet is read, while its textures load) and the props'
+  places (`propPlan`, asked as soon as the drives and hedges are known; fields.bin and plots.bin go over transferred).
+  Their closures are rebuilt in the worker from plain data: `heightsAt.ts` (the patch's surface, now lookScene's
+  `bilinear`, and `farHeight`, moved out of farGround.ts with three's lerp and smoothstep written out) and
+  `villageSite.ts` (`roadEdgeOf`, `houseEdgeOf`, `cellOf`; the outlines packed with `packRings`, since a ring is a view
+  into the whole buildings.bin that a message would copy once a ring). Bit-identical on Geisa's files
+  (`tests/render/villageJobs.test.ts`, against the old closures written out).
 - **Next, biggest first:** the felt's fields (`feltOn`, pure on a layer's pixels), the briefings' painting
-  (OffscreenCanvas; fonts would have to load in the worker), the relief paint, woods cover, acetate and grain, and the
-  houses' shapes. Pure jobs could also start during the opening's idle seconds. Starting slices are `START_SLICE_MS`
+  (OffscreenCanvas; fonts would have to load in the worker), the relief paint, woods cover, acetate and grain. Pure jobs could also start during the opening's idle seconds. Starting slices are `START_SLICE_MS`
   1 s by the owner's choice, so the load's long tasks are by design until he says otherwise.
 
 ## Current state (2026-12-18)
