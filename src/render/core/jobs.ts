@@ -11,6 +11,7 @@ import { areaTreesInPieces, type AreaTrees, type Box, type LandGrid } from '../t
 import { roadClearance } from '../trees/roadClear';
 import { drain } from './paced';
 import { crownsCover, woodsCover } from '../marks/woodsCover';
+import { dirtAtlasPixels } from '../units/explosions/dirtPixels';
 
 /** A road, river or cleared strip as the woods' corridors take it (roadClear.ts): its points (x, y, m), its width, m. */
 interface Lane { pts: readonly (readonly [number, number])[]; width?: number }
@@ -49,8 +50,14 @@ export async function treeCoversJob(ask: TreeCoversAsk): Promise<JobAnswer<{ woo
   return { value: { woods, crowns }, transfer: [woods.buffer as ArrayBuffer, crowns.buffer as ArrayBuffer] };
 }
 
+/** The blasts' dirt atlas's texels (dirtPixels.ts), asked for with nothing. */
+export function dirtAtlasJob(): JobAnswer<Uint8Array> {
+  const value = dirtAtlasPixels();
+  return { value, transfer: [value.buffer as ArrayBuffer] };
+}
+
 /** Every job by its name. */
-export const JOBS = { areaTrees: areaTreesJob, treeCovers: treeCoversJob } as const;
+export const JOBS = { areaTrees: areaTreesJob, treeCovers: treeCoversJob, dirtAtlas: dirtAtlasJob } as const;
 
 /** A job's name. */
 export type JobName = keyof typeof JOBS;

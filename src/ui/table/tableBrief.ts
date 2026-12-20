@@ -29,6 +29,7 @@ import { modelAt, openMission, type TableParts } from './tableState';
 import { isStarting } from '../../game/startup';
 import { glassDust, HOVER_PEN, newBoardSlide, paintSheetSlide, SHEET, warmSteps } from '../board/boardArt';
 import { A4, PEN_MM, uOfMm, vOfMm, type Slide } from '../board/boardLayout';
+import { compareOffThread, paintBriefsOffThread } from '../board/briefOffThread';
 
 /** Each briefed mission's briefing and baked ground (briefs.json, briefMaps.json). */
 const DEFS = (briefs as unknown as { missions: Record<string, BriefDef> }).missions;
@@ -68,8 +69,9 @@ export function createTableBrief(p: TableParts) {
   /** The mission whose briefing is up (or coming), its keys' choice, a START waiting for the screen to roll up, and
    * whether the open missions' briefings were pushed to be painted ahead (once each time the case is opened). */
   let shown: string | null = null, focus = 'start', starting: string | null = null, warmed = false;
-  /** The preload's progress: the slides painted of how many, and the work done on the one under way, ms (null: not begun). */
-  let preloaded: { done: number; of: number; inMs: number } | null = null;
+  /** The preload's progress (null: not begun): the slides painted of how many, the work done on the one under way, ms,
+   * and when the workers were sent them all (null: painted here). */
+  let preloaded: { done: number; of: number; inMs: number; sent: number | null } | null = null;
   /** The briefing's slide of mission `id` now (its tile's stars and record), its map's source registered. */
   const slideOf = (id: string) => {
     const m = st.missions[id], tile = modelAt(st).missions.find(t => t.id === id);
@@ -110,6 +112,8 @@ export function createTableBrief(p: TableParts) {
   (window as { __brief?: unknown }).__brief = {
     picture: (id: string) => { const sl = slideOf(id); return sl ? sheetPicture(sl).toDataURL('image/png') : null; },
     shown: () => shown, isLive: () => screenOf()?.kind === KIND && !!screenOf()?.isLive, warming: () => !!screenOf()?.isWarming,
+    // (The briefings' worker against the page's own painting: tools/briefWorkerCheck.mjs, on a page with ?briefWorker=off.)
+    compareWorker: () => { const ch = st.chapters[st.at]; return compareOffThread(ch ? briefedOf(ch).flatMap(id => { const s = slideOf(id); return s ? [s] : []; }) : []); },
   };
   return {
     show,
@@ -137,7 +141,10 @@ export function createTableBrief(p: TableParts) {
     async preload() {
       const chapter = st.chapters[st.at];
       const slides = chapter ? briefedOf(chapter).flatMap(id => { const s = slideOf(id); return s ? [s] : []; }) : [];
-      preloaded = { done: 0, of: slides.length, inMs: 0 };
+      preloaded = { done: 0, of: slides.length, inMs: 0, sent: performance.now() };
+      // (In workers first (briefOffThread.ts): the same marks, off the page's thread; else here, as before.)
+      if (await paintBriefsOffThread(slides)) { preloaded.done = slides.length; return; }
+      preloaded.sent = null;
       for (const slide of slides) {
         const steps = warmSteps([slide]);
         for (let k = 0; k < steps.length;) {
@@ -154,6 +161,8 @@ export function createTableBrief(p: TableParts) {
     preloadShare(): number {
       if (!preloaded) return 0;
       if (preloaded.done >= preloaded.of) return 1;
+      // (In the workers: all under way at once, by the time since they were sent.)
+      if (preloaded.sent !== null) return Math.min(0.9, (performance.now() - preloaded.sent) / (BRIEF_USUAL_MS * preloaded.of));
       return (preloaded.done + Math.min(0.9, preloaded.inMs / BRIEF_USUAL_MS)) / preloaded.of;
     },
     /** The briefing let go (the dive); its maps kept for the way back. */

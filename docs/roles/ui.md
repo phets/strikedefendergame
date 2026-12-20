@@ -37,6 +37,29 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-20): the briefings painted in workers
+
+The owner (2026-12-20): the load's work off the page's thread. The table's load (tableBrief.ts `preload`) sends the
+chapter's briefing slides to two workers of their own (src/ui/board/briefWorker.ts, `?worker&inline`; not the load's
+job pool), which paint every mark and map with the same code (boardArt.ts `warmSteps`, briefArt.ts, the felt's
+`feltOn` with them) on OffscreenCanvas, in the sheets' faces loaded into the worker's `self.fonts`, and hand them back
+as transferred ImageBitmaps; the page keeps them (`keepMarks`, `keepMaps`: never over its own) and the wall lays them
+as before. `seeded` and `canvasOf` live in src/ui/table/canvasKit.ts (an OffscreenCanvas in a worker) so the worker
+does not pull in slideArt's projector and three.js.
+
+- **Fallback:** no Worker or OffscreenCanvas, faces not in, `?traces=off`, a worker's error or no answer in 30 s: the
+  old paced path on the page (briefOffThread.ts `canPaintOffThread`). `?briefWorker=off` forces it (the check, the
+  measures' before).
+- **Pixel-identical:** `node tools/briefWorkerCheck.mjs` (headless on the GPU): a `?briefWorker=off` page, then a
+  worker paints the same slides and `__brief.compareWorker()` compares them: 96 marks and 4 maps, 10.06 M pixels, 0
+  apart; then the player's page must say it painted in the workers.
+- **Measured** (5080, built file, 2 runs each, `?briefWorker=off` vs on): the briefings' main-thread time (dev,
+  `preload` inclusive) 3926 ms to under the profile's floor (boardArt.ts 175 ms left, the other sheets); gameReady
+  53.8/54.3 to 49.6/50.6 s; long tasks 115/114 (14.7/14.9 s) to 48/48 (11.3/11.5 s); page busy 21.8/22.0 to
+  17.5/18.6 s; the longest task 1288/1296 to 1372/1497 ms (a world warm-up slice, START_SLICE_MS, not the briefings).
+- **Not yet:** the mission slide's felt (missionSlide.ts `paintMissionSlide`, synchronous in tableScene.ts) is still
+  on the page: a follow-up.
+
 ## Current state (2026-12-20): the mission objectives on the battle map (round 2, regular line)
 
 The owner's pick (2026-12-20) of the objective mock-ups: B's red and blue arrows without the hatched ground, the words

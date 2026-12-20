@@ -8,6 +8,7 @@
  * @module
  */
 import { SLIDE_PX } from './projector';
+import { canvasOf, seeded } from './canvasKit';
 
 /** The slide's stored light: a byte is that much light let through over 1.15 (projector.ts reads ×1.15), so the
  * sheet's bent-light rim can be brighter than the bare light. Clear (no sheet), the sheet's body (the owner,
@@ -15,14 +16,8 @@ import { SLIDE_PX } from './projector';
  * wallSlides.ts BODY follow it), its rim's bright and dark lines. */
 const PASS = { clear: 222, body: 216, bright: 246, dark: 128 } as const;
 
-/** A seeded random draw (the same slide every page). */
-export function seeded(seed: number): () => number {
-  let s = seed % 2147483647; if (s <= 0) s += 2147483646;
-  return () => (s = (s * 16807) % 2147483647) / 2147483647;
-}
-
-/** A canvas `w` x `h`. */
-export const canvasOf = (w: number, h: number): HTMLCanvasElement => Object.assign(document.createElement('canvas'), { width: w, height: h });
+// (The seeded draw and the canvas, in their own file so a worker can paint with them: canvasKit.ts.)
+export { canvasOf, seeded } from './canvasKit';
 const ctxOf = (c: HTMLCanvasElement) => c.getContext('2d', { willReadFrequently: true })!;
 
 /** The slide being painted: the light let through by its ink (RGB, the logo's in colour), its second ink (G: the year's
