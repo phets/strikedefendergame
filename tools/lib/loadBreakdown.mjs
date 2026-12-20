@@ -158,7 +158,7 @@ export function tailOf(events, r) {
 
 /** The tail's summary line (tailOf), or none. */
 function tailLine(t) {
-  if (!t?.bins?.length) return '- Tail: not measured (the page clock not found in the trace, or no world ready seen).';
+  if (!t || t.loadStartMs === null || t.worldReadyMs === null || t.laidAfterWorldMs === undefined) return '- Tail: not measured (the page clock not found in the trace, or no world ready seen).';
   const load = ` The load (the world's start to the game ready): **${t.readyMs - t.loadStartMs} ms**, the page only waiting ${t.loadWaitingMs} ms of it.`;
   return `- Tail (the world ready at ${t.worldReadyMs} ms to the game ready at ${t.readyMs} ms): **${t.readyMs - t.worldReadyMs} ms**, of it the page only waiting ${t.waitingMs} ms (bins of ${BIN_MS} ms under ${WAITING_SHARE * 100} % busy); page busy ${t.pageBusyMs} ms, the GPU process ${t.gpuBusyMs} ms; laid in ${t.laidAfterWorldMs} ms after the world ready.${load}\n- Tail bins (ms from the world ready, page busy ms, GPU process busy ms): ${t.bins.map(b => b.join('/')).join(' ')}`;
 }

@@ -243,7 +243,8 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   game ready, 22.1/22.0 s before, 17.4/16.8 s after; from the world ready to the game ready, 5.65/5.65 s before,
   0.07/0.07 s after; the page only waiting on the GPU (half seconds under 25 % busy) over the load, 3.0/2.5 s before,
   0.5/1.5 s after. The world's own walk takes about 0.6 s longer (6.8 to 7.4 s). smoke:owner's worst early frame is
-  unchanged within its noise (7 runs each, interleaved: median 20 ms before, 21 after). No picture changed
+  unchanged within its noise (7 runs each, interleaved: median 20 ms before, 21 after). Merged with #745 and #746 (the
+  briefings and the dirt in workers): the load 14.7 s, the world ready to the game ready 66 ms, worst early frame 20 ms. No picture changed
   (`docs/shots/warm-walk/`, before left, after right). The profiler (`tailOf`): the trace laid on the page's clock by
   its long tasks, the game ready as first seen by a frame (read after the trace stops, it came 4 to 5 s late), the
   trace's buffer 2 GB (Chrome's default dropped the load's last 4 s).
