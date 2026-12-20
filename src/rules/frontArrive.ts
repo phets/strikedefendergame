@@ -32,10 +32,10 @@ import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph'
 import type { Balance } from './spec';
 import { isCounter, isFlank, isTogether, sectorOf, type Battle, type Vehicle } from './state';
 import type { FrontState } from './front';
-import { standOffOf, bendAt, depthOf, frameOf, gapToPoint, isWaterAt, leftOf, pointOf, theirDepth, type Frame, type FrontSpec, type PlatoonPlan } from './frontFrame';
+import { acrossOf, standOffOf, bendAt, depthOf, frameOf, gapToPoint, isWaterAt, leftOf, pointOf, theirDepth, type Frame, type FrontSpec, type PlatoonPlan } from './frontFrame';
 import { joinLine } from './frontBound';
 import { keyOf, noise } from './frontGround';
-import { isBridgeAhead, isOnBank, isRiverEdge, topOf } from './frontRiver';
+import { isBridgeAhead, isByWater, isOnBank, isRiverEdge, topOf } from './frontRiver';
 import { flankCorner, flankStretch } from './frontFlank';
 import { holdOf, isHolding, startOf } from './frontObjective';
 
@@ -240,6 +240,21 @@ function isHouseBetween(b: Balance, f: FrontSpec, q: Frame, x: number, y: number
   return false;
 }
 
+/** How far along the strip our line stands where our road runs at `p`, m: the furthest line of the stretches `p` lies
+ * across, each read ROAD_SIDE_M wider on both sides (a road on the bound between two stretches is on both); off the
+ * strip's side, the end stretch's. One of our platoons leaves its road there at the latest, whatever stretch it is
+ * bound for: our road never takes it past our own line (the owner, 2026-12-20: our tanks drove the L1026 into
+ * Geisa's middle beside the border's held stretch, bound for the north stretch's far line). */
+function lineHere(f: FrontSpec, q: Frame, front: FrontState, p: XY): number {
+  const across = acrossOf(f, q, p.x, p.y), end = across < leftOf(f, 0) ? 0 : f.stretches - 1;
+  let most = -Infinity;
+  for (let k = 0; k < f.stretches; k++) if (across >= leftOf(f, k) - ROAD_SIDE_M && across < leftOf(f, k) + f.width + ROAD_SIDE_M) most = Math.max(most, front.line[k]!);
+  return most > -Infinity ? most : front.line[end]!;
+}
+
+/** How far past a stretch's side our road still runs on it, m (lineHere). */
+const ROAD_SIDE_M = 30;
+
 /** How near a bridge's end a tank on its road is when it must leave the road rather than cross (src/rules/frontRiver.ts
  * isBridgeAhead), m. */
 const BRIDGE_M = 12;
@@ -293,6 +308,8 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     }
     const line = theirDepth(f, q, front, k, 0), leave = leaveOf(f, front, v.id);
     if (!isEnd && (depth > line + leave || (depth > line - leave && isHouseBetween(b, f, q, p.x, p.y, line, k))) && !isBridgeAhead(f, f.ground?.bridges, p, line, BRIDGE_M)) continue;
+    // (Never off its road on a bridge: it leaves on the bank.)
+    if (!isEnd && isByWater(f.ground?.rivers, p.x, p.y, BRIDGE_M)) continue;
     Object.assign(v, { at: { x: p.x, y: p.y }, facing: p.heading, isMoving: true, reloadAt: s.time });
     joinLine(s, b, f, q, front, v, v.at!, k, false);
     theirsOn[k]!++;
@@ -310,7 +327,8 @@ export function joinFront(s: Battle, b: Balance, f: FrontSpec, q: Frame, front: 
     const skip = t.move === undefined ? 0 : takenByOurs(front, t.move, key), k = front.joins[key] ?? (a?.to === 'thinnest' ? thinnest(f, front, oursOn, theirsOn, skip) : weakest(f, q, front, 1, oursOn, undefined, skip));
     // (Kept to its road past a house no further than its stretch's hold line: src/rules/frontObjective.ts.)
     const line = front.line[k]!, leave = leaveOf(f, front, t.id), isShort = depth < line - leave || (depth < Math.min(line + leave, holdOf(f, k)) && isHouseBetween(b, f, q, p.x, p.y, line, k));
-    if (isShort && t.along < (f.road ?? road).length && !isBridgeAhead(f, f.ground?.bridges, p, line, BRIDGE_M)) continue;
+    if (isShort && t.along < (f.road ?? road).length && depth < lineHere(f, q, front, p) && !isBridgeAhead(f, f.ground?.bridges, p, line, BRIDGE_M)) continue;
+    if (t.along < (f.road ?? road).length && isByWater(f.ground?.rivers, p.x, p.y, BRIDGE_M)) continue;
     front.joins[key] = k;
     Object.assign(t, { along: undefined, reloadAt: s.time });
     joinLine(s, b, f, q, front, t, t, k, true);

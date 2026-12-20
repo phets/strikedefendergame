@@ -227,7 +227,10 @@ export function wayOn(g: FrontGround, f: FrontPlan, from: XY, to: XY, key: numbe
   };
   const start = cellOf(from), goal = cellOf(to);
   if (start === goal) return [to.x, to.y];
-  const found = searchWay(g, start, goal, key, wander, isOurs ? g.held : undefined, ahead);
+  // (Near the two ends first; where that finds none, the whole ground: a way round a river's bend may lead far back.)
+  // (Only from open ground: a tank in a cell no tank may enter leaves it by the near search's shortest way.)
+  const held = isOurs ? g.held : undefined, isOpen = g.pass[start]! > 0 && !held?.[start];
+  const found = searchWay(g, start, goal, key, wander, held, ahead) ?? (isOpen ? searchWay(g, start, goal, key, wander, held, ahead, true) : null);
   return found ? wayPlaces(g, f, found, to) : null;
 }
 
@@ -250,10 +253,12 @@ function searchOf(g: FrontGround): Search {
  * goal back to the start; null when the goal cannot be reached without entering water or a house once out of one.
  * The cells of `held` (our tanks' ways: past a hold line) are as a house; those `ahead` closes (the enemy's: ahead
  * of his line) cost `COST.ahead` times as much, dearer than any ground he may cross but never as a house or the water,
- * so he drives round in front of us only where nothing else leads to his place. */
-function searchWay(g: FrontGround, start: number, goal: number, key: number, wander: number, held?: Uint8Array, ahead?: Ahead): number[] | null {
-  const s = searchOf(g), na = g.na, si = Math.floor(start / na), sj = start % na, gi = Math.floor(goal / na), gj = goal % na;
-  const i0 = Math.max(0, Math.min(si, gi) - ROUND), i1 = Math.min(g.nd - 1, Math.max(si, gi) + ROUND), j0 = Math.max(0, Math.min(sj, gj) - ROUND), j1 = Math.min(na - 1, Math.max(sj, gj) + ROUND);
+ * so he drives round in front of us only where nothing else leads to his place. Looked for within ROUND cells of the
+ * two ends' box; `isWide` (from a cell a tank may enter), over the whole ground and never into a cell it may not (so a
+ * dear way over the water never hides the long way round to a bridge). */
+function searchWay(g: FrontGround, start: number, goal: number, key: number, wander: number, held?: Uint8Array, ahead?: Ahead, isWide = false): number[] | null {
+  const s = searchOf(g), na = g.na, si = Math.floor(start / na), sj = start % na, gi = Math.floor(goal / na), gj = goal % na, round = isWide ? Math.max(g.nd, na) : ROUND;
+  const i0 = Math.max(0, Math.min(si, gi) - round), i1 = Math.min(g.nd - 1, Math.max(si, gi) + round), j0 = Math.max(0, Math.min(sj, gj) - round), j1 = Math.min(na - 1, Math.max(sj, gj) + round);
   s.cost[start] = 0; s.rank[start] = 0; s.from[start] = -1; s.mark[start] = s.run;
   pushCell(s, start);
   while (s.heap.length) {
@@ -264,7 +269,9 @@ function searchWay(g: FrontGround, start: number, goal: number, key: number, wan
       if (i < i0 || i > i1 || j < j0 || j > j1) continue;
       // (No corner is cut past a cell no tank may enter.)
       if (di && dj && (!g.pass[ci * na + j] || !g.pass[i * na + cj])) continue;
-      const pass = held?.[n] ? 0 : g.pass[n]! * (ahead && isAhead(g, ahead, i, j) ? COST.ahead : 1), cost = s.cost[c]! + far * (pass ? pass * (1 + wander * (noise(key, i >> 1, j >> 1) - 0.5)) : COST.never);
+      const pass = held?.[n] ? 0 : g.pass[n]! * (ahead && isAhead(g, ahead, i, j) ? COST.ahead : 1);
+      if (isWide && !pass) continue;
+      const cost = s.cost[c]! + far * (pass ? pass * (1 + wander * (noise(key, i >> 1, j >> 1) - 0.5)) : COST.never);
       if (s.mark[n] === s.run && s.cost[n]! <= cost) continue;
       s.cost[n] = cost; s.from[n] = c; s.mark[n] = s.run;
       s.rank[n] = cost + Math.hypot(i - gi, j - gj) * (1 - wander / 2);

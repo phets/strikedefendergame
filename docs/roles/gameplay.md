@@ -481,5 +481,37 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   `tools/blueEntryShots.mjs`
   pictures it. In a later act (none uses `whole` yet) no platoon starts on the road: `isFirst` is the battle's
   first platoon only.
+- **ULSTER's river and Geisa** (the owner, 2026-12-20, after playing mission 2: "blue units reach the center of geisa
+  and cross the river"; a tank of ours stood in the Ulster south of Geisa's houses). Three causes, three rules:
+  - **The way search's box:** `frontGround.ts wayOn` looks for a way within ROUND (12) cells of the two ends' box. A
+    tank on Geisa's west edge bound for stretch 0 (the B278's bridge, 1270 m across the strip) must go far back round
+    the Ulster's bend, outside that box, so no way was found, not even to the bridge; `frontBound.ts takeSpot`'s
+    fallback then sent it on the straight way, over the water. Now, where the near search finds nothing, a tank on
+    open ground searches the whole ground, never stepping into a cell no tank may enter. The near search runs first,
+    so every way it found before is the same.
+  - **The fallback** never drives over the river (`frontRiver.ts isOverWater`): with the water between, the tank stands
+    until a later bound finds a way. A found way's first leg (straight from where the tank is; off the cells, that can
+    be over the river) is checked the same way.
+  - **Our road never past our own line** (`frontArrive.ts lineHere`): a platoon leaves its road at the latest where
+    the road passes our line on the stretches there (ROAD_SIDE_M 30 m wider each side; off the strip, the end
+    stretch's). Before, it drove the L1026 deep into Geisa (and toward the town bridge) as long as it was short of
+    the far line of the stretch it was bound for. On ULSTER our platoons now leave the L1026 at Geisa's west edge,
+    about (250, -3865), where the road leaves stretch 3 for the border's held stretch 4.
+  - **No tank leaves its road on a bridge** (`frontRiver.ts isByWater`, within BRIDGE_M of the water): a red column
+    left the road on the town bridge, off the front's cells, and drove up the river bed.
+  - `tests/ulsterRiver.test.ts` pins it (fails on the old rules: no way found, 13912 tank-steps in the water).
+    `tools/ulsterRiverShots.mjs` pictures it.
+- **ULSTER harder** (the owner, 2026-12-20: "Mission 2 is too easy"; data only, `src/missions/geisa/m2.json`):
+  - red's columns every 25 s (was 30);
+  - a third ZSU with red's line, on stretch 0 behind the B278's bridge, the objective;
+  - ZSUs in five east columns (waves 4, 6, 12, 20, 28; were 6 and 19);
+  - BMP-2s lead the columns to Geisa's north edge (`ne-town`: squads into the houses), and BTR-80s lead the east road's
+    others (smoke when hit near);
+  - our platoons every 60 s (was 45);
+  - the speed star 11:00 (was 14:20).
+  - Rules stand-in (one of red's line tanks knocked out every N s, seed 42, no AA modelled): before, 5 s won 7:08,
+    8 s 8:16, 12 s 10:01, all inside the old star; after, 5 s won 7:12, 8 s 7:38, 10 s 8:01, 12 s undecided at
+    20 min (the lines stall short of the banks). The stand-in does not feel the extra air defence; the speed star
+    sits just above its good runs.
 - **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.
