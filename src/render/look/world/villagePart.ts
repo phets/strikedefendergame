@@ -15,7 +15,6 @@ import { footprintsAround, footprintsIn, footprintsOf, townOf, createVillage } f
 import { placeFile } from '../../core/patchFiles';
 import { isInBox } from '../../../area/patchBox';
 import { collapseLook, createHouseCollapses, type HouseCollapses } from '../../destruction/collapse';
-import { propPlanInPieces } from '../../props/propPlan';
 import { fromWater } from '../../ground/riverWater';
 import { driveRibbons } from '../../houses/driveRibbons';
 import { drivesOf, openHedges } from '../../houses/drives';
@@ -31,6 +30,8 @@ import { hedgesInPieces } from '../../houses/gardens';
 import { borderGround, borderPlaces, controlStrip, loadBorderCourse } from '../../props/borderCourse';
 import type { LoosePuff } from '../../units/smoke';
 import { bytesOf } from './patchData';
+import { roadEdgeOf, type EdgeBytes } from '../../houses/villageSite';
+import { propsPlanned, shapesOffThread } from './villageOffThread';
 import type { WorldPart } from './worldPart';
 
 /** How long the scene's build waits for the collapses' bakes and warm-up, ms (about 1.3 s on the 5080). */
@@ -92,9 +93,6 @@ export function noVillage(): Village {
   return { roofTopAt: () => null, hideHouse: () => false, damageHouse: () => false, houseAt: () => null, collapses: null, props: null, within: null, buildings: undefined, landmarkDust: () => [], fellLandmark: () => false, standLandmarks: () => undefined };
 }
 
-/** How far off the patch its edges' bake is read no more, m, and the road edge's distance given beyond it: none near. */
-const OFF_EDGES = 100;
-
 /** The buildings beyond `box` (by their index in the area's) that place `at`'s battles can destroy: its patch's rows of
  * the area's structures.json (tools/bake/structures.ts) whose middle lies off the patch; none if it has no file. */
 async function joinedBeyond(at: { area: string; patch: string }, box: { x0: number; y0: number; w: number; h: number }): Promise<Set<number>> {
@@ -117,7 +115,7 @@ export const villagePart: WorldPart = {
   name: 'village',
   isIn: s => !!s.houses,
   stage: () => 'houses',
-  async build({ renderer, s, at, p, urls, grid, bilinear, scene, reach, parts, info, world }) {
+  async build({ renderer, s, at, p, urls, heights, grid, bilinear, scene, reach, parts, info, world }) {
     const houseMats = world.houseMats;
     // (The drawn roofs' tops: none until the houses are built.)
     let roofTopAt: (x: number, y: number) => number | null = () => null;
@@ -132,14 +130,9 @@ export const villagePart: WorldPart = {
     /** The farm and village kits' props (props.ts), with the houses. */
     let props: Props | null = null;
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
-    const eb = await bytesOf(urls.edges), en = p.weights.nx, eny = p.weights.ny, es = p.weights.step;
-    const roadEdge = (x: number, y: number) => {
-      // (Well off the patch, its edges' bake has nothing: no road's edge near, as the far villages' houses are drawn. A
-      // house of the patch's at its edge reads its edge's cells as before.)
-      if (!isInBox({ x0: p.box.x0 - OFF_EDGES, y0: p.box.y0 - OFF_EDGES, w: p.box.w + 2 * OFF_EDGES, h: p.box.h + 2 * OFF_EDGES }, x, y)) return OFF_EDGES;
-      const i = Math.min(en - 1, Math.max(0, Math.round((x - p.box.x0) / es))), j = Math.min(eny - 1, Math.max(0, Math.round((y - p.box.y0) / es))), k = 4 * (j * en + i);
-      return (eb[k]! - eb[k + 1]!) / 10;
-    };
+    // (villageSite.ts: three-free, so the load's workers read them as the page does.)
+    const edges: EdgeBytes = { bytes: await bytesOf(urls.edges), box: p.box, nx: p.weights.nx, ny: p.weights.ny, step: p.weights.step };
+    const roadEdge = roadEdgeOf(edges);
     const town = townOf(at.patch, (p as { oldTown?: { x: number; y: number } }).oldTown);
     // A patch's summit (the Brocken's station of 1985, summit.ts): the map's buildings inside its wall left out, its own
     // structures drawn in their place. (Left out with a warning if its model does not load: the map's houses stand.)
@@ -178,9 +171,16 @@ export const villagePart: WorldPart = {
     const fpNear = [...fp, ...footprintsOf(buildings.bin, json, joined, farAt)];
     const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(urls.buildingsBin)).buffer), json, { x: p.box.x0 + p.box.w / 2, y: p.box.y0 + p.box.h / 2, reach: Math.min(reach, FAR_REACH) }, p.box, farAt, joined), groundAt: farAt } : undefined;
     await s.step?.();
-    const v = await createVillage(renderer, fpNear, { trim: new URL('../../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../../packed', import.meta.url).href }, joined.size ? farAt : bilinear, roadEdge, beyond, town, s.step);
+    // (The houses' shapes worked out in the load's workers, the patch's and the far villages' side by side, on the same
+    // ground and roads rebuilt there from the same numbers: shapesOffThread.)
+    const ground = { surface: { heights, box: p.box, step: p.heights.step, nx: p.heights.nx, ny: p.heights.ny }, far: { x0: grid.x0, y0: grid.y0, step: grid.step, nx: grid.nx, ny: grid.ny, heights: grid.heights } };
+    const elsewhere = shapesOffThread(fpNear, beyond?.footprints ?? null, joined.size ? ground : { ...ground, far: null }, ground, edges);
+    const v = await createVillage(renderer, fpNear, { trim: new URL('../../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../../packed', import.meta.url).href }, joined.size ? farAt : bilinear, roadEdge, beyond, town, s.step, elsewhere);
     // The yards' drives to the roads, and the hedges opened where a drive, a road or a farm track crosses them (drives.ts).
     const drives = drivesOf(fp, roadEdge), hedgeBin = openHedges(new Float32Array((await bytesOf(urls.hedges)).buffer), drives, roadEdge);
+    // The farm and village kits' props at their real densities (propPlan.ts): from the patch's fields, roads, houses and
+    // gardens, the same every battle; asked of a load worker now, so they are placed while the rest is built here.
+    const planned = OFF_PROPS ? null : propsPlanned(urls, p, edges, fp.filter(f => f.index !== undefined).map(f => ({ index: f.index!, ring: f.ring, isBarn: v.paintOf(f.index!)?.wall === 'wall_barn_boards' })), hedgeRuns(hedgeBin), drives, s.step);
     const hg = await paced(hedgesInPieces(hedgeBin), s.step);
     await s.step?.();
     const summitGroup = top ? top.place(bilinear) : null;
@@ -241,21 +241,8 @@ export const villagePart: WorldPart = {
       return at;
     };
     collapses = createHouseCollapses(COLLAPSE_DIR, collapseLook(v.trim, v.sheet, kit), k => byIndex.get(k) ?? null, v.hide, nearAt, v.paintOf);
-    // The farm and village kits at their real densities (propPlan.ts): from the patch's fields, roads, houses and
-    // gardens, the same every battle.
-    if (!OFF_PROPS) {
-      const fb = await bytesOf(urls.fields), pb = await bytesOf(urls.plots), cell = (x: number, y: number) => 4 * (Math.min(eny - 1, Math.max(0, Math.round((y - p.box.y0) / es))) * en + Math.min(en - 1, Math.max(0, Math.round((x - p.box.x0) / es))));
-      const pf = (p as unknown as { fields: { step: number; nx: number; ny: number; list: number[][]; edgeUnit?: number } }).fields;
-      // (The area's roads touching the patch only: the area has some eighteen thousand.)
-      const inBox = ([x, y]: [number, number]) => x >= p.box.x0 && y >= p.box.y0 && x <= p.box.x0 + p.box.w && y <= p.box.y0 + p.box.h;
-      const roads = ((await (await fetch(urls.network)).json()) as { roads: { pts: [number, number][]; width?: number }[] }).roads.filter(r => r.pts.some(inBox));
-      // (In pieces, a house at a time, within the frame's budget: at once it was one frame of 130 ms behind the chooser.)
-      const plan = await paced(propPlanInPieces({
-        houses: fp.filter(f => f.index !== undefined).map(f => ({ index: f.index!, ring: f.ring, isBarn: v.paintOf(f.index!)?.wall === 'wall_barn_boards' })),
-        fields: { x0: p.box.x0, y0: p.box.y0, step: pf.step, n: pf.nx, ny: pf.ny, cells: fb, list: pf.list, edgeUnit: pf.edgeUnit ?? 1 },
-        roadAt: roadEdge, houseAt: (x, y) => eb[cell(x, y) + 3]! / 10 - 12.8, plotAt: (x, y) => pb[cell(x, y)]!, roads,
-        hedges: hedgeRuns(hedgeBin), drives,
-      }), s.step);
+    if (planned) {
+      const plan = await planned;
       // (A table's border, areaSpecials.ts `border`: the kit's pieces with the props, the farm's props kept off its
       // ground, and its control strip; left out with a warning if its course does not load.)
       const course = own?.border ? await loadBorderCourse(own.border) : null;
