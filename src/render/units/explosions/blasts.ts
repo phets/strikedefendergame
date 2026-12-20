@@ -18,6 +18,7 @@ import * as THREE from 'three/webgpu';
 import { ktx2Loader } from '../../core/ktx2';
 import { createBlastGround, type GroundSpot } from './blastGround';
 import { dirtAtlas } from './dirtAtlas';
+import { offThread } from '../../core/workerPool';
 import { BLAST_S, billows, chunks, column, core, fireball, hotPuffs, landingPuffs, skirt } from './blastLayers';
 import { fxShare, createParticleLayer, setFxFrame, type FxSpot } from './gpuFx';
 import type { HeightFn } from '../../types';
@@ -37,7 +38,8 @@ const FILES: Record<string, string> = Object.fromEntries(Object.entries(import.m
 
 /** The sheets, loaded for `renderer` (a blank sheet, and a warning, for one not packed). */
 export async function blastSheets(renderer: THREE.WebGPURenderer): Promise<BlastSheets> {
-  const loader = ktx2Loader(renderer);
+  // (The dirt atlas's texels drawn in a load worker while the sheets load; where there is none, here: the same.)
+  const dirt = offThread('dirtAtlas', undefined).catch(() => undefined), loader = ktx2Loader(renderer);
   const load = async (name: string): Promise<THREE.Texture> => {
     const url = FILES[name];
     if (!url) { console.warn(`blasts: packed/fx/${name}.ktx2 missing (npm run pack:assets)`); const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; }
@@ -47,7 +49,7 @@ export async function blastSheets(renderer: THREE.WebGPURenderer): Promise<Blast
     return t;
   };
   const [fire, smoke, flame] = await Promise.all(['fire', 'smoke', 'flame'].map(load));
-  return { fire: fire!, smoke: smoke!, flame: flame!, dirt: dirtAtlas() };
+  return { fire: fire!, smoke: smoke!, flame: flame!, dirt: dirtAtlas(await dirt) };
 }
 
 /** The light the fire throws on the ground after the flash (0 to 1) at `age` s: the fireball's, short. (No ground

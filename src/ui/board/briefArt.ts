@@ -14,19 +14,19 @@
  * @module
  */
 import { feltOn } from '../table/feltStroke';
-import { canvasOf } from '../table/slideArt';
+import { canvasOf, type Picture } from '../table/canvasKit';
 import type { Ink } from './boardLayout';
 import { briefMarks, briefStage, MAP_FRAME, type BriefMarks, type BriefDef, type BriefGround, type Mark } from './briefMap';
 import { MAP_PAD_MM } from './briefLayout';
 import type { Mission } from '../../rules/mission';
 
 /** What a map is painted from: the mission, its briefing's choices, its baked ground. */
-type MapSource = { mission: Mission; def: BriefDef; ground: BriefGround };
+export type MapSource = { mission: Mission; def: BriefDef; ground: BriefGround };
 
 /** What the painter is lent by boardArt.ts: its name (the wall's or the sheet picture's: each kept apart), the inks' light let through (RGB 0-255), the pen's tip (px), the slide's
  * texels a millimetre, and typed writing painted as the sheets type it (white, its ink multiplied on; its origin its
  * capitals' middle line at its left end). */
-export interface MapKit { name: string; pen: Readonly<Record<Ink, readonly [number, number, number]>>; tip: number; texMm: number; typed(text: string, ink: Ink): { c: HTMLCanvasElement; ox: number; oy: number } }
+export interface MapKit { name: string; pen: Readonly<Record<Ink, readonly [number, number, number]>>; tip: number; texMm: number; typed(text: string, ink: Ink): { c: Picture; ox: number; oy: number } }
 
 /** A tile of the map's canvas painted at a time, px (smaller where the felt must find the strokes' way itself, which
  * costs more than a hatch's given way), and how far past it its strokes are drawn (their felt then finds no edge at the
@@ -46,13 +46,26 @@ const tileCanvases: Record<number, HTMLCanvasElement> = {};
 
 /** The maps' sources by mission id (tableBrief.ts registers them), and the maps painted or being painted. */
 const sources = new Map<string, MapSource>();
-const maps = new Map<string, { canvas: HTMLCanvasElement | null; job: (() => boolean) | null }>();
+const maps = new Map<string, { canvas: Picture | null; job: (() => boolean) | null }>();
 
 /** Mission `id`'s map's source, for its jobs and its draw. */
 export function registerBriefMap(id: string, src: MapSource): void { sources.set(id, src); }
 
+/** Mission `id`'s map's source, as registered (the briefings' worker is sent it), or undefined. */
+export const briefMapSource = (id: string): MapSource | undefined => sources.get(id);
+
 /** Every map kept freed (another chapter's map put in the case). */
 export function freeBriefMaps(): void { maps.clear(); }
+
+/** The maps painted, by mission id and kit (`<id> <kit>`), with their pictures (the briefings' worker hands them to the
+ * page: briefWorker.ts). */
+export const paintedMaps = (): [string, Picture][] => [...maps].flatMap(([key, m]) => (m.canvas ? [[key, m.canvas] as [string, Picture]] : []));
+
+/** Maps painted elsewhere (the briefings' worker: the very same maps) kept, where the page has not painted its own;
+ * a job the page had begun on one is dropped for it. */
+export function keepMaps(list: readonly (readonly [string, Picture])[]): void {
+  for (const [key, canvas] of list) if (!maps.get(key)?.canvas) maps.set(key, { canvas, job: null });
+}
 
 /** The map's canvas size, px, at `texMm` texels a millimetre (its frame and the pad round it). */
 const sizeOf = (texMm: number) => ({ w: Math.ceil((MAP_FRAME.x1 - MAP_FRAME.x0 + 2 * MAP_PAD_MM) * texMm), h: Math.ceil((MAP_FRAME.y1 - MAP_FRAME.y0 + 2 * MAP_PAD_MM) * texMm) });
@@ -131,7 +144,7 @@ export function briefMapJob(id: string, kit: MapKit): (() => boolean) | null {
 }
 
 /** Mission `id`'s map painted (its whole job at once, if not painted ahead: the pictures' and the tests'), or null. */
-export function briefMapCanvas(id: string, kit: MapKit): HTMLCanvasElement | null {
+export function briefMapCanvas(id: string, kit: MapKit): Picture | null {
   const job = briefMapJob(id, kit);
   if (job) while (job()) { /* (the whole job) */ }
   return maps.get(`${id} ${kit.name}`)?.canvas ?? null;

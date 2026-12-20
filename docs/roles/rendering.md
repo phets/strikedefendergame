@@ -218,14 +218,18 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   slopes' shade and the canopy hull are built on the page (woodsPart.ts). Second: the marks' woods footprints
   (`treeCoversJob`: woodsCover and crownsCover), started by `markLayer.startWoods` as soon as the trees are made
   (`WorldContext.treesMade`) and taken by `setWoods` for those very trees; the trees go over copied.
+  Third: the blasts' dirt atlas (`dirtAtlasJob`), its pure texels split out of dirtAtlas.ts into dirtPixels.ts (no
+  three: `tests/render/jobsThreeFree.test.ts` refuses any job whose imports reach three, which would put the renderer
+  into every worker's inlined copy). The felt's fields (`feltOn`) are left to the UI lane's briefings worker: every
+  caller is the briefings' or the slides' canvas painting.
   The trees' job starts at the world's very start (`world/woodsAhead.ts` `startWoodsAhead`, called first thing in
   `prepareLookWorld`), from the place's own files, so it runs beside the ground's build; the woods take it
   (`takeWoodsAhead`) only for that very place and play box, else make their own (`window.__look.treesAhead` says which;
   `tools/loadProfile.mjs` prints it).
-- **Next, biggest first:** the felt's fields (`feltOn`, pure on a layer's pixels), the briefings' painting
-  (OffscreenCanvas; fonts would have to load in the worker), the relief paint, woods cover, acetate and grain, and the
-  houses' shapes. Pure jobs could also start during the opening's idle seconds. Starting slices are `START_SLICE_MS`
-  1 s by the owner's choice, so the load's long tasks are by design until he says otherwise.
+- **Next, biggest first:** the combined warm-up walk (the table lay-in's pipelines asked for with the world's: the
+  ~10 s GPU-bound tail), then the houses' shapes and props as jobs (their height and road-edge closures rebuilt from
+  data; farHeight uses THREE.MathUtils). Starting slices stay `START_SLICE_MS` 1 s (the owner, 2026-12-20: keep them),
+  so the load's long tasks are by design.
 
 ## Current state (2026-12-18)
 
