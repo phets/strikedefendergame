@@ -216,6 +216,7 @@ export function writeBreakdown(r) {
 - World stages (ms from the world's start): ${JSON.stringify(r.stages)}
 - First seen on the page's clock (ms): ${JSON.stringify(r.seenAt)}
 ${tailLine(r.tail)}
+- The woods took the trees started ahead: ${r.treesAhead}
 
 ## The page thread's time by what was at the top of the stack (ms)
 ${rows(r.charged.bucket, ['work', 'ms'])}

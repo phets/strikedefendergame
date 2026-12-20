@@ -222,10 +222,10 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   three: `tests/render/jobsThreeFree.test.ts` refuses any job whose imports reach three, which would put the renderer
   into every worker's inlined copy). The felt's fields (`feltOn`) are left to the UI lane's briefings worker: every
   caller is the briefings' or the slides' canvas painting.
-- **Next, biggest first:** the felt's fields (`feltOn`, pure on a layer's pixels), the briefings' painting
-  (OffscreenCanvas; fonts would have to load in the worker), the relief paint, woods cover, acetate and grain, and the
-  houses' shapes. Pure jobs could also start during the opening's idle seconds. Starting slices are `START_SLICE_MS`
-  1 s by the owner's choice, so the load's long tasks are by design until he says otherwise.
+  The trees' job starts at the world's very start (`world/woodsAhead.ts` `startWoodsAhead`, called first thing in
+  `prepareLookWorld`), from the place's own files, so it runs beside the ground's build; the woods take it
+  (`takeWoodsAhead`) only for that very place and play box, else make their own (`window.__look.treesAhead` says which;
+  `tools/loadProfile.mjs` prints it).
 - **One warm-up walk for both chains** (`perf/warm-walk`): the world built behind the table was walked twice, first
   through the battle's chain (lookView.ts `warmBehind`), then, only once that had ended, through the table's
   (worldLayer.ts `warm`), and the table's pipelines were compiled with the page idle: 5.6 s from the world ready to
@@ -248,8 +248,9 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   (`docs/shots/warm-walk/`, before left, after right). The profiler (`tailOf`): the trace laid on the page's clock by
   its long tasks, the game ready as first seen by a frame (read after the trace stops, it came 4 to 5 s late), the
   trace's buffer 2 GB (Chrome's default dropped the load's last 4 s).
-- **Next, on the load:** the briefings are now painted before the lay-in, so the path is the world's build (16 to 17 s
-  from its start to its ready): its main-thread work into the load workers, as planned above.
+- **Next, biggest first:** the houses' shapes and props as jobs (their height and road-edge closures rebuilt from
+  data; farHeight uses THREE.MathUtils): with the tail gone, the world's build is the load's path. Starting slices stay
+  `START_SLICE_MS` 1 s (the owner, 2026-12-20: keep them), so the load's long tasks are by design.
 
 ## Current state (2026-12-18)
 
