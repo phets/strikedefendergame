@@ -11,6 +11,7 @@
  *   gone);
  * - `live-b`: `live` 1.5 s later (the arrows' chevrons slid on);
  * - `train-<k>`, `train-<k>-b`: arrow k's chevron train from 300 m over its way's middle, 1.5 s apart;
+ * - `pens`: arrow 0's train where it starts, by our line, from 450 m with the LIGHT's aim hovered beside it (one pen for all three);
  * - `close-<k>`: objective k's middle (its tag in the light look) from 650 m (play distance), as the rules have it.
  *
  * The frame's pace and GPU time with the objectives drawn and without (staged off) at the opening camera go in
@@ -97,6 +98,16 @@ try {
     await page.evaluate(([px, py]) => window.__strike.lookAtPoint(px, py, 300), [x, y]);
     await shot(`train-${k}`);
     await shot(`train-${k}-b`);
+  }
+  // (The pen compared: arrow 0's train near our line (the tanks' zone lines) with the LIGHT's aim hovered beside it.)
+  if (arrows.length) {
+    const [x, y] = arrows[0].path[0];
+    await page.evaluate(([px, py]) => window.__strike.lookAtPoint(px, py, 450), [x, y]);
+    await page.evaluate(() => { window.__strike.stageFleet(['light', 'hog']); window.__strike.pickType('light'); });
+    await page.waitForTimeout(400);
+    await page.mouse.move(VW * 0.6, VH * 0.4, { steps: 6 });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: join(out, `${mission}-pens.png`) });
   }
   await page.evaluate(c => window.__strike.lookFrom(c), opening);
 } catch (e) {

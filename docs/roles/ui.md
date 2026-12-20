@@ -98,6 +98,10 @@ HOLD / DESTROY (not "flatten") / REACH / TAKE, B's and C's custom shapes on the 
   markNode.ts): measured with the sheet's fine bend taken back as a film mark is (no wave), its felt solid (SOLID_FELT:
   no light core), no pool at its polyline's ends (the closed trace had a blob where it started and ended), its colours
   parted at most STEADY_PARTING (0.12) of its half width. Every stroke of the light look is steady.
+- **The felt's irregularities back (the owner, 2026-12-20: "They all need the hand-drawn irregularities like the tanks'
+  stroke"):** a steady stroke's felt is no longer held solid; only its rims are not heavier than its middle (feltOf's
+  `edge` 1), so its streaks, breaks and swells run along it as the tanks' line's. A stroke on film (the aim's starburst,
+  lanes, chevrons) takes the felt's whole grain now, not a quarter of it (`FILM.grain` gone).
 - **Not done:** M2's held south stretch has no HOLD mark (the mock had none); a tag is written once upright to the
   opening view, so a turned camera reads it turned.
 

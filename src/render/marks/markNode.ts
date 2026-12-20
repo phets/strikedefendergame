@@ -397,7 +397,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
     felt.assign(feltOf(t0, t1, q, { dist, along, dpx, reach, half, across, isFill, goesOn }, max(cover, max(lampR, lampB)), lamp.mpp));
     // (A stroke inked `solid` (flag 2048, the air defence's rings): the felt's streaks and breaks kept above SOLID_FELT,
     // a pen pressed harder: a small ring's breaks read as beads, not a line.)
-    If(t0.y.mod(4096).greaterThan(2047.5).or(isSteady), () => { felt.assign(max(felt, SOLID_FELT)); });
+    If(t0.y.mod(4096).greaterThan(2047.5), () => { felt.assign(max(felt, SOLID_FELT)); });
     // (On a cutout of film (FILM_INKS'): cut a margin round the ink, one clean line (no wander: a cut that wandered by
     // the pixel read beaded), measured in px across the shape's own edge (a fill's too); a run's shapes' cuts one piece,
     // the pieces joined smoothly at the run's end (joinFilm: a lane's edge of dots and dashes otherwise cut a scalloped
@@ -426,8 +426,10 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, colour: THREE.Node<'ve
   // strength up, the haze not thinning them (a preview's lighter hand greyer; a fill keeps its own alpha), the pen's
   // share of a px where it is thinner than one, the felt tip's grain a light texture in it.)
   const strength = select(isFilm, seen.mul(select(isFill, t3.w, clamp(t3.w.div(FILM.fullAt), 0, 1).mul(pen))), t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1))).mul(pen));
-  // (A fill on film none at all: one flat, even grey; a fan's triangles each heavier at their own rims streaked it.)
-  felt.assign(select(isFilm, select(isFill, float(1), mix(float(1), felt, FILM.grain)), felt));
+  // (A fill on film none at all: one flat, even grey; a fan's triangles each heavier at their own rims streaked it. A
+  // stroke on film the felt tip's whole grain, as the tanks' lines (the owner, 2026-12-20: "They all need the
+  // hand-drawn irregularities like the tanks' stroke"; it was a quarter of it, and read flat).)
+  felt.assign(select(isFilm.and(isFill), float(1), felt));
   // Into the run; laid on at its last shape (a lone shape is a run of one).
   const g = glow.mul(strength), c = casing.mul(seen), v = cover.mul(strength).mul(felt);
   run.glowRgb.assign(select(g.greaterThanEqual(run.glow), rgb, run.glowRgb)); run.glow.assign(max(run.glow, g));
@@ -453,7 +455,9 @@ function feltOf(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, q: V2, m: Measur
   If(covered.greaterThan(0.002), () => {
     const slant = vec2(q.x.mul(0.8).add(q.y.mul(0.6)), q.y.mul(0.8).sub(q.x.mul(0.6)));
     const g = feltAt(select(m.isFill, slant.x, m.along), select(m.isFill, slant.y, m.dist), mpp);
-    const edge = select(m.isFill, clamp(m.dpx.add(FILL_RIM_PX).div(FILL_RIM_PX), 0, 1), m.reach.div(m.half.max(0.5)));
+    // (A `steady` stroke's ink no heavier at its rims than down its middle: wide, the rims read as a glossy tube; its
+    // streaks, breaks and swells along it are the tanks' line's.)
+    const edge = select(m.isFill, clamp(m.dpx.add(FILL_RIM_PX).div(FILL_RIM_PX), 0, 1), select(t0.y.mod(8192).greaterThan(4095.5), float(1), m.reach.div(m.half.max(0.5))));
     felt.assign(strokeDensity(g, edge));
     // (A segment's ends: its start where it starts its polyline (nothing along before it), its end where nothing goes on.)
     // (A `steady` stroke's polyline never pooled: a hand tracing a cutout's edge round without lifting the pen.)
