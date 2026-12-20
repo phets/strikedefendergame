@@ -114,6 +114,7 @@
         2
       ],
       "gap": 110,
+      "back": "mirror",
       "with": [
         {
           "type": "zsu234",

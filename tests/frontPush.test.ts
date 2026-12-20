@@ -61,7 +61,7 @@ function run(seconds: number, each: (s: Battle) => void): Battle {
 /** The step's record of a run (kept once: the runs are a few seconds each). */
 const RUN = (() => {
   const taken: { post: number; id: string; t: number }[] = [], beyond: string[] = [], over: string[] = [];
-  let posts = 0, firstHeld = Infinity, pushedWhenFull = -1;
+  let posts = 0, firstHeld = Infinity, pushedWhenFull = -1, held: Battle | null = null;
   const s = run(600, s => {
     const f = s.cfg.front!, front = s.front!;
     posts = f.posts!.length;
@@ -71,9 +71,10 @@ const RUN = (() => {
     }
     front.line.forEach((d, k) => { if (d > f.limits![k]! + 1e-6) over.push(`stretch ${k} at ${d.toFixed(0)} m, ${s.time.toFixed(1)} s`); });
     if (pushedWhenFull < 0 && f.posts!.every((_, n) => front.ours.some(t => t.post === n && t.hp > 0))) pushedWhenFull = front.pushed ?? 0;
-    if (firstHeld === Infinity && isObjectiveDone(s, NW)) firstHeld = s.time;
+    // (The battle as it stood when NW Geisa was first held: its vehicles and our tanks copied.)
+    if (firstHeld === Infinity && isObjectiveDone(s, NW)) { firstHeld = s.time; held = { ...s, vehicles: s.vehicles.map(v => ({ ...v })), front: { ...front, ours: front.ours.map(t => ({ ...t })) } }; }
   });
-  return { s, taken, beyond, over, posts, firstHeld, pushedWhenFull };
+  return { s, taken, beyond, over, posts, firstHeld, pushedWhenFull, held };
 })();
 
 describe('the limit of advance (a rule, never drawn)', () => {
@@ -188,9 +189,9 @@ describe('OBJ NW GEISA', () => {
     expect(NW.done).toBe('held');
     expect(RUN.firstHeld).toBeLessThan(600);
     /** The run's battle with its vehicles and our tanks copied (a battle holds functions: no structuredClone). */
-    const copy = (): Battle => ({ ...RUN.s, vehicles: RUN.s.vehicles.map(v => ({ ...v })), front: { ...RUN.s.front!, ours: RUN.s.front!.ours.map(t => ({ ...t })) } });
+    const at = RUN.held!, copy = (): Battle => ({ ...at, vehicles: at.vehicles.map(v => ({ ...v })), front: { ...at.front!, ours: at.front!.ours.map(t => ({ ...t })) } });
     const s = copy();
-    // (Held at the run's end; an enemy vehicle driven into it takes it back.)
+    // (Held when first taken; an enemy vehicle driven into it takes it back.)
     expect(isAreaHeld(s, NW.ring)).toBe(true);
     const v = s.vehicles.find(q => q.hp > 0)!;
     v.at = { x: 358, y: -3905 };

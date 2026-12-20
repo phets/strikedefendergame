@@ -82,6 +82,8 @@ export interface FrontPlan {
   meeting?: true;
   ours: { type: string; each: number | number[]; at: number | number[]; entry?: [number, number]; arrive?: PlatoonPlan };
   theirs: { type: string; each: number | number[]; gap: number; with?: { type: string; stretch: number; behind: number }[];
+    /** `mirror`: at the start his line keeps as far beyond the border as ours stands short of it (src/rules/frontMirror.ts). */
+    back?: 'mirror';
     /** The line kept full: each tank lost replaced by one driving up a road (src/rules/frontRefill.ts). */
     refill?: RefillPlan };
   /** The enemy's reserve, parked in view behind his line (src/rules/frontReserve.ts): his columns are taken from it,

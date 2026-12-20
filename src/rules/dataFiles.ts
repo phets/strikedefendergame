@@ -193,7 +193,7 @@ function checkMissionFront(out: Problems, v: unknown): void {
     checkString(out, `front.${side}.type`, line.type);
     checkPerStretch(out, `front.${side}.each`, line.each, n);
     if (side === 'ours') checkPerStretch(out, 'front.ours.at', line.at, n);
-    else checkNumber(out, 'front.theirs.gap', line.gap, 0);
+    else { checkNumber(out, 'front.theirs.gap', line.gap, 0); checkString(out, 'front.theirs.back', line.back, ['mirror'], true); }
   }
   const entry = fieldsOf(f.ours)?.entry;
   if (entry !== undefined) checkPoint(out, 'front.ours.entry', entry);
