@@ -20,7 +20,7 @@ import { zoneOf } from '../src/rules/frontSources';
 import { takeOf } from '../src/rules/frontTake';
 import { loadMission } from '../src/rules/dataFiles';
 import { VERB_TEXT, isObjectiveDone, isStretchThreatened, threatenedOf, type ObjectiveMark } from '../src/rules/objectives';
-import { CHEVRON, arrowOutline, chevronAt, roundedLine, zigzagOf } from '../src/ui/objectiveInk';
+import { CHEVRON, CHEVRON_CORNERS, arrowOutline, chevronAt, roundedLine, zigzagOf } from '../src/ui/objectiveInk';
 import { makeArea, type AreaFile, type River, type Road } from '../src/area/area';
 import { type StructureRow } from '../src/rules/buildings';
 import { MISSIONS } from '../src/missions';
@@ -137,5 +137,14 @@ describe('the objectives on the map', () => {
     // (The train wraps: a chevron comes round to the start again.)
     const span = Math.ceil(1500 / CHEVRON.everyM) * CHEVRON.everyM;
     expect(chevronAt(1500, 2, 5, out)[0]).toBeCloseTo(chevronAt(1500, 2, 5 + span / CHEVRON.speedMps, new Float64Array(2))[0]!);
+  });
+
+  it('cuts each chevron an even width: both edges of an arm parallel, CHEVRON.armM apart, mirrored about its way', () => {
+    const c = CHEVRON_CORNERS, dist = (p: readonly number[], a: readonly number[], b: readonly number[]) => Math.abs((b[0]! - a[0]!) * (a[1]! - p[1]!) - (a[0]! - p[0]!) * (b[1]! - a[1]!)) / Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!);
+    // (The top arm: outer edge c0 to c1, inner edge c5 to c4; the bottom arm: c1 to c2, c4 to c3.)
+    for (const [p, a, b] of [[c[5]!, c[0]!, c[1]!], [c[4]!, c[0]!, c[1]!], [c[3]!, c[1]!, c[2]!], [c[4]!, c[1]!, c[2]!]] as const) expect(dist(p, a, b)).toBeCloseTo(CHEVRON.armM, 6);
+    for (const [k, j] of [[0, 2], [5, 3]] as const) { expect(c[k]![0]).toBeCloseTo(c[j]![0]); expect(c[k]![1]).toBeCloseTo(-c[j]![1]); }
+    expect(c[1]![1]).toBe(0);
+    expect(c[4]![1]).toBe(0);
   });
 });

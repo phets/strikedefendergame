@@ -65,9 +65,9 @@ const LOOK: Look = typeof location !== 'undefined' && new URLSearchParams(locati
 const FILM_LETTERS = 0.55;
 
 /** A train's chevrons, cut out of the acetate (the owner's "cutout arrows"): each one's length along the way and half
- * width, m, its arms' thickness, m, the gap from one to the next, m, how fast they slide, m/s (calm: a 1.5 km push in
+ * width (its centre line's, m), its arms' thickness square across them, m, the gap from one to the next, m, how fast they slide, m/s (calm: a 1.5 km push in
  * about a minute), how far they fade in at the start and out at the end, m, and their ink's strength. */
-export const CHEVRON = { lengthM: 48, halfM: 34, armM: 16, everyM: 150, speedMps: 24, fadeM: 180, alpha: 0.8 } as const;
+export const CHEVRON = { lengthM: 48, halfM: 34, armM: 9, everyM: 150, speedMps: 24, fadeM: 180, alpha: 0.8 } as const;
 
 /** How many points a hand-rounded line lays between two of its given points (a closed outline's, an arrow's path's). */
 const SMOOTH_STEPS = 6;
@@ -184,10 +184,23 @@ export function chevronAt(length: number, k: number, tS: number, out: Float64Arr
   return out;
 }
 
-/** The six corners of a chevron at (x, y) heading (ux, uy), into `out` (outer back, tip, outer back; then inner). */
+/** A chevron's six corners in its own frame (u along its way, v to its left), m: its centre line from the back of one
+ * arm to the tip and back to the other's, each arm offset CHEVRON.armM / 2 square to either side, so both edges of an
+ * arm run parallel (an even width all along it) and meet their twins at the tip on a mitre (the outer tip and the inner
+ * corner crisp). In order: outer back, outer tip, outer back; inner back, inner corner, inner back. Made once. */
+export const CHEVRON_CORNERS: readonly (readonly [number, number])[] = (() => {
+  const h = CHEVRON.lengthM / 2, w = CHEVRON.halfM, d = CHEVRON.armM / 2, len = Math.hypot(2 * h, w);
+  // (The top arm's way from its back (-h, w) to the tip (h, 0), and its outward normal; the bottom arm mirrors it.)
+  const ux = (2 * h) / len, uy = -w / len, nx = -uy, ny = ux;
+  // (Where an offset of the top arm's line by `o` crosses the axis v = 0: the tip's mitre.)
+  const tipAt = (o: number) => -h + o * nx - ((w + o * ny) / uy) * ux;
+  const outer = tipAt(d), inner = tipAt(-d);
+  return [[-h + nx * d, w + ny * d], [outer, 0], [-h + nx * d, -w - ny * d], [-h - nx * d, -w + ny * d], [inner, 0], [-h - nx * d, w - ny * d]];
+})();
+
+/** The six corners of a chevron at (x, y) heading (ux, uy) (CHEVRON_CORNERS), into `out`. */
 function chevronCorners(x: number, y: number, ux: number, uy: number, out: Pt[]): void {
-  const h = CHEVRON.lengthM / 2, w = CHEVRON.halfM, t = CHEVRON.armM, put = (p: Pt, u: number, v: number) => { p.x = x + ux * u - uy * v; p.y = y + uy * u + ux * v; };
-  put(out[0]!, -h, w); put(out[1]!, h, 0); put(out[2]!, -h, -w); put(out[3]!, -h + t, -w); put(out[4]!, h - t, 0); put(out[5]!, -h + t, w);
+  for (let k = 0; k < 6; k++) { const [u, v] = CHEVRON_CORNERS[k]!, p = out[k]!; p.x = x + ux * u - uy * v; p.y = y + uy * u + ux * v; }
 }
 
 /** The objectives' ink of a battle on `plan` (none: it draws nothing), its tags upright to a camera turned `az`, in look
