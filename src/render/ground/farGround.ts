@@ -20,14 +20,15 @@ import { groundLife, groundSample, type PatchFile } from './patchGround';
 import { waterMaskOf, waterSurface } from './waterLook';
 import { fromWater } from './riverWater';
 import { biasTowardEye, GROUND_BIAS } from './groundBias';
+import { farHeight, outsideBox } from './heightsAt';
 
 type F = THREE.Node<'float'>;
 type V = THREE.Node<'vec3'>;
 
-/** How far round the patch's middle the far ground reaches, m; how deep into the patch it overlaps and dissolves, m;
- * over how far outside the patch its heights ease onto the grid's, m. */
+/** How far round the patch's middle the far ground reaches, m; how deep into the patch it overlaps and dissolves, m
+ * (how far outside it its heights ease onto the grid's: heightsAt.ts). */
 export const REACH = 6500;
-const BLEND = 260, EASE = 90;
+const BLEND = 260;
 /** How far over the patch's surface the far ground's nodes on it lie, m. */
 const NODE_LIFT = 0.08;
 /** On the patch, how far from a river course's water the far ground is wholly left out, m, and from how far it is drawn
@@ -56,19 +57,10 @@ const FIELD = { length: 230, width: 95, block: 700, wander: 14, verge: 2.5 } as 
 const CROPS: readonly (readonly [number, number, number])[] = [[0.42, 0.29, 0.07], [0.5, 0.37, 0.12], [0.34, 0.28, 0.13], [0.04, 0.1, 0.02], [0.05, 0.09, 0.025], [0.16, 0.18, 0.06], [0.42, 0.33, 0.15], [-1, -1, -1], [0.42, 0.29, 0.07], [-1, -1, -1]];
 
 /** How far outside the patch's box a point is, m (negative inside). */
-const outsideOf = (patch: PatchFile) => { const b = patch.box; return (x: number, y: number) => Math.max(b.x0 - x, x - (b.x0 + b.w), b.y0 - y, y - (b.y0 + b.h)); };
+const outsideOf = (patch: PatchFile) => outsideBox(patch.box);
 
-/** The far ground's height (its roads and villages stand on it): the grid's, bilinear; just outside the patch easing
- * from the patch's edge (`surfaceAt`, clamped to its box) onto it, over EASE m. */
-export function farHeight(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number): (x: number, y: number) => number {
-  const outside = outsideOf(patch);
-  const gridAt = (x: number, y: number) => {
-    const gx = Math.min(grid.nx - 1.001, Math.max(0, (x - grid.x0) / grid.step)), gy = Math.min(grid.ny - 1.001, Math.max(0, (y - grid.y0) / grid.step));
-    const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * grid.nx + i, h = grid.heights;
-    return (h[k]! * (1 - u) + h[k + 1]! * u) * (1 - v) + (h[k + grid.nx]! * (1 - u) + h[k + grid.nx + 1]! * u) * v;
-  };
-  return (x, y) => { const d = outside(x, y); return d <= 0 ? surfaceAt(x, y) : THREE.MathUtils.lerp(surfaceAt(x, y), gridAt(x, y), THREE.MathUtils.smoothstep(d, 0, EASE)); };
-}
+// (The far ground's height, three-free for the load's workers: heightsAt.ts.)
+export { farHeight };
 
 /** How much of the far ground's paint is drawn at a node (x, y) on patch `patch` (1 beyond its rivers' courses, 0 near
  * their water: RIVER_CUT, RIVER_KEEP); 1 off the patch and on a patch without courses. */

@@ -52,6 +52,7 @@ import { riverPart } from './world/riverPart';
 import { deckHeight } from '../bridges/bridgeKit';
 import { riverBanks } from '../ground/hardEdges';
 import { BATTLE_NEAR } from '../ground/groundBias';
+import { surfaceOf } from '../ground/heightsAt';
 import type { PatchBox } from '../../area/patchBox';
 
 /** Geisa's middle in the area's frame, m (50.7155 N, 9.9524 E): its patch's middle (the look pages' views are set
@@ -278,11 +279,8 @@ export async function createLookScene(renderer: THREE.WebGPURenderer, s: PatchSt
   };
   // The drawn ground, bilinear between the patch's heights (as the ground's mesh lies, to a centimetre): the houses'
   // walls stand on it, the game's vehicles are draped on it.
-  const hs = p.heights.step, bilinear = (x: number, y: number) => {
-    const gx = Math.min(n - 1.001, Math.max(0, (x - p.box.x0) / hs)), gy = Math.min(rows - 1.001, Math.max(0, (y - p.box.y0) / hs));
-    const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * n + i;
-    return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + n]! * (1 - u) + heights[k + n + 1]! * u) * v;
-  };
+  // (heightsAt.ts: three-free, so the load's workers stand the houses on the very same ground.)
+  const bilinear = surfaceOf({ heights, box: p.box, step: p.heights.step, nx: n, ny: rows });
   // The world's parts, each where the step asks for it, a picture of the world so far at the end of each stage.
   const context: WorldContext = { renderer, s, at, p, urls, heights, grid, groundAt, bilinear, scene, sun, play, reach, textures: { color, weights, fields, edges, plots }, hullFrom, ...(s.step ? { step: s.step } : {}), ...(marks ? { treesMade: (trees: Float32Array) => marks.layer.startWoods(trees) } : {}), parts, info, world };
   for (const part of WORLD_PARTS) {

@@ -56,7 +56,7 @@ const WIDE = [{ from: 20, pitch: 28 }, { from: 14, pitch: 35 }] as const;
  * house small on the screen, src/render/farForced.ts), the same walls, roofs, overhangs and fascias, built from the same
  * seeded draws so nothing moves between the two, without the openings, the plinth's bands, the verges, the ridge caps,
  * the dormers and roof windows; each wall one quad from the skirt to the eaves. */
-type HouseLevel = 'near' | 'far';
+export type HouseLevel = 'near' | 'far';
 
 /** The shapes of every footprint in `list` (the module comment). */
 export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: HeightFn, roadAt?: (x: number, y: number) => number, level: HouseLevel = 'near'): Shapes {

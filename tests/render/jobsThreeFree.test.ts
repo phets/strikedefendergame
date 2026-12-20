@@ -27,5 +27,5 @@ it('no job imports three', () => {
   const all = [...importsOf(resolve('src/render/core/jobWorker.ts'))];
   expect(all.filter(m => /^three/.test(m))).toEqual([]);
   // (And the jobs it runs are in the walk.)
-  expect(all.some(m => m.endsWith('woodsCover.ts')) && all.some(m => m.endsWith('areaForest.ts')) && all.some(m => m.endsWith('dirtPixels.ts'))).toBe(true);
+  expect(all.some(m => m.endsWith('woodsCover.ts')) && all.some(m => m.endsWith('areaForest.ts')) && all.some(m => m.endsWith('dirtPixels.ts')) && all.some(m => m.endsWith('houseShapes.ts')) && all.some(m => m.endsWith('propPlan.ts'))).toBe(true);
 });

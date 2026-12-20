@@ -226,6 +226,14 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   `prepareLookWorld`), from the place's own files, so it runs beside the ground's build; the woods take it
   (`takeWoodsAhead`) only for that very place and play box, else make their own (`window.__look.treesAhead` says which;
   `tools/loadProfile.mjs` prints it).
+  Fourth and fifth (`perf/houses-worker`): the houses' shapes (`houseShapes`: the patch's and the far villages', in two workers side by side,
+  asked by `createVillage` through `ShapesElsewhere` once the trim sheet is read, while its textures load) and the props'
+  places (`propPlan`, asked as soon as the drives and hedges are known; fields.bin and plots.bin go over transferred).
+  Their closures are rebuilt in the worker from plain data: `heightsAt.ts` (the patch's surface, now lookScene's
+  `bilinear`, and `farHeight`, moved out of farGround.ts with three's lerp and smoothstep written out) and
+  `villageSite.ts` (`roadEdgeOf`, `houseEdgeOf`, `cellOf`; the outlines packed with `packRings`, since a ring is a view
+  into the whole buildings.bin that a message would copy once a ring). Bit-identical on Geisa's files
+  (`tests/render/villageJobs.test.ts`, against the old closures written out).
 - **One warm-up walk for both chains** (`perf/warm-walk`): the world built behind the table was walked twice, first
   through the battle's chain (lookView.ts `warmBehind`), then, only once that had ended, through the table's
   (worldLayer.ts `warm`), and the table's pipelines were compiled with the page idle: 5.6 s from the world ready to
@@ -248,9 +256,10 @@ stack (`art/ops-room-*`, #725 to #736) goes to main with it (branch `art/ops-roo
   (`docs/shots/warm-walk/`, before left, after right). The profiler (`tailOf`): the trace laid on the page's clock by
   its long tasks, the game ready as first seen by a frame (read after the trace stops, it came 4 to 5 s late), the
   trace's buffer 2 GB (Chrome's default dropped the load's last 4 s).
-- **Next, biggest first:** the houses' shapes and props as jobs (their height and road-edge closures rebuilt from
-  data; farHeight uses THREE.MathUtils): with the tail gone, the world's build is the load's path. Starting slices stay
-  `START_SLICE_MS` 1 s (the owner, 2026-12-20: keep them), so the load's long tasks are by design.
+- **Next, biggest first:** with the tail gone, the world's build is the load's path: what is left of it on the page
+  (three's node building in the warm-up, the relief paint, the woods cover, acetate and grain; network.json's parse,
+  6 MB, for the props' roads). Starting slices stay `START_SLICE_MS` 1 s (the owner, 2026-12-20: keep them), so the
+  load's long tasks are by design.
 
 ## Current state (2026-12-18)
 
