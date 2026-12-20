@@ -58,6 +58,8 @@ export interface WorldContext {
   readonly hullFrom: UniformNode<'float', number>;
   /** Awaited between the build's pieces (the world's slicer behind the sand table). */
   readonly step?: Step;
+  /** Told the full-area trees as soon as they are made (the marks start their woods' footprints off the page's thread). */
+  readonly treesMade?: (trees: Float32Array) => void;
   /** The scene's parts by name (the picture settings hide some, ?hide= any). */
   readonly parts: Record<string, THREE.Object3D[]>;
   /** The step's numbers for the report. */
