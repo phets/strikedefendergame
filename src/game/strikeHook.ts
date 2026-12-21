@@ -18,7 +18,7 @@ import type { BattleMemos } from './battleMemos';
 import { pickedAsset, type BattleCtx } from './battleCtx';
 import { drawnFlight } from './drawnPass';
 import { frontReportOf } from './frontReport';
-import { isFlattened, sourceOfWave, zoneOf } from '../rules/frontSources';
+import { isFlattened, isPush, sourceOfWave, zoneOf } from '../rules/frontSources';
 import { isStanding } from '../rules/buildings';
 import { pointOf } from '../rules/frontFrame';
 import { FALL_S } from './egress';
@@ -157,6 +157,9 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
       return n;
     },
     buyNow(id) { const a = table.assets.find(q => q.id === id); if (!a) return false; battle.arriving.push({ asset: a, at: battle.time }); return true; },
+    breakPush: () => { const w = table.waves, f = battle.front; if (!w || !f) return; for (const v of battle.vehicles) if (v.hp > 0 && ((v.wave >= 0 && v.along >= 0 && !v.isTurned && isPush(w, v.wave)) || (v.at && v.stretch !== undefined && f.flow[v.stretch]! < 0))) v.hp = 0; },
+    calledOffAt: () => battle.front?.calledOffAt ?? null,
+    turnedVehicles: () => battle.vehicles.filter(v => v.hp > 0 && v.isTurned && v.along > 0).map(v => { const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; }),
     roadVehicles: () => battle.vehicles.filter(v => v.hp > 0 && v.along > 0 && !v.at).map(v => { const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; }),
     leadIn(seconds, aa) { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && (!aa || !!typeOf(table, w).aa)); if (!v) return null; const p = placeAfter(battle, table, v, seconds); return { x: p.x, y: p.y }; },
     vehicleNow(id) { const v = battle.vehicles.find(w => w.id === id); if (!v || v.along < 0) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },

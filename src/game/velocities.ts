@@ -57,6 +57,7 @@ export function createVelocities() {
  * road's heading where it is, a straight line; off the roads at its measured velocity (`measured`). */
 export function predictedOf(s: Battle, b: Balance, v: Vehicle, measured: (id: string) => XY, inS: number): XY {
   if (v.at) return deadReckoned(vehiclePlace(s, v), measured(v.id), inS);
-  const now = placeAlong(s.routes[v.route]!, Math.max(0, v.along));
+  // (Facing back down its road once turned back: src/rules/frontCallOff.ts.)
+  const now = v.isTurned ? vehiclePlace(s, v) : placeAlong(s.routes[v.route]!, Math.max(0, v.along));
   return deadReckoned(now, roadVelocity(now, speedOf(s, b, v)), inS);
 }

@@ -39,6 +39,14 @@ Every sound in the game: effects, engines, radio voices, music.
     throwaway test: all 33 traces were identical.
 - **The heard log:** `window.__audio.heard` is `heardLog` in `src/audio/heard.ts`.
 
+## Current state (2026-12-21): the owner's placeholder lines
+
+`vo-ctl-calledoff-1.mp3` and `vo-ctl-over-geisa-hold-1.mp3` (BORDER's attack called off, src/rules/frontCallOff.ts)
+are the owner's own recordings (trimmed, mono 44.1 kHz 128 kb/s, loudness-normalised to -21 LUFS like the ElevenLabs
+clips; the radio's sound is applied in code), marked `placeholder` in the manifest: `node tools/voices/generate.mjs
+--only calledoff` (and `--only over`) makes them again in Matilda's voice over his once the credits are back (the
+free plan's 10,000 were spent on 2026-12-21).
+
 ## Current state (2026-12-06)
 
 - **Wave 1, lane 6 done:** #459 (C15, the sound table, `SoundCue` and `HudCue`) and C16 (`play…` verbs, `…S` times).

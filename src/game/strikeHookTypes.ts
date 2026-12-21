@@ -122,6 +122,12 @@ export interface StrikeHook {
   bendAhead(minDeg: number, within: number): { x: number; y: number; ahead: number; id: string; turn: number } | null;
   /** Where each enemy vehicle still driving on its road is (the area's m; the prediction's pictures). */
   roadVehicles(): { x: number; y: number }[];
+  /** For the call-off's pictures (tools/callOffShots.mjs): knocks out the push's vehicles on the map and the enemy's
+   * line tanks on a stretch that gives (a player breaking the push); when the attack was called off (game time, s, or
+   * null, src/rules/frontCallOff.ts); and where each vehicle turned back still on its road is (the area's m). */
+  breakPush(): void;
+  calledOffAt(): number | null;
+  turnedVehicles(): { x: number; y: number }[];
   /** Has asset `id` join the fleet at the next step, unbought (the drop's pictures); false when there is none. */
   buyNow(id: string): boolean;
   /** Ground point (x, y) on the screen, px, or null behind the camera (the marks' pictures). */

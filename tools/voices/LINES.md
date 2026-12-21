@@ -551,6 +551,8 @@ Built by `node tools/voices/lines.mjs`: 718 clips, 688 files to generate, 19740 
 | `vo-ctl-keepout-quay-1.mp3` | They're close to the quay. |
 | `vo-ctl-keepout-quay-2.mp3` | Half a minute and they're at the quay. |
 | `vo-ctl-keepout-quay-3.mp3` | One's nearly at the quay. |
+| `vo-ctl-calledoff-1.mp3` | No more columns on the road. (placeholder: the owner's recording) |
+| `vo-ctl-over-geisa-hold-1.mp3` | It looks like the assault is over. Well done, the border is safe. (placeholder: the owner's recording) |
 | `vo-ctl-landing-1.mp3` | They're on the beach! |
 | `vo-ctl-landing-2.mp3` | They're ashore! |
 | `vo-ctl-landing-3.mp3` | Landing, they're out of the water! |

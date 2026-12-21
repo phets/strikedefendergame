@@ -22,6 +22,7 @@ export type RadioEvent = { t: number; by: RadioSpeaker; priority: 1 | 2 | 3 | 4 
   | { is: 'waveIn'; wave: number; who: 'column' | 'amphibians'; from: string; mix: Record<string, number>; at: string; inS: number }
   | { is: 'aaSpotted'; kind: string; from: string }
   | { is: 'landed'; from: string }
+  | { is: 'calledOff' } | { is: 'attackOver' }
   | { is: 'underAttack'; at: string } | { is: 'positionLost'; at: string }
   | { is: 'starAtRisk'; star: 'keepOut'; at: string } | ({ is: 'starAtRisk'; star: 'noLoss' } & RadioAsset)
   | { is: 'starAtRisk'; star: 'tempo' | 'thrift' });
@@ -33,6 +34,8 @@ export interface RadioWatch {
   strikes: Set<string>; pending: Map<string, { asset: string; at: number; n: number }>; kills: number;
   hp: Record<string, number>; falls: number; ready: Record<string, boolean>; waves: Set<number>; landed: Set<number>;
   insides: number[]; isLost: boolean; risks: Set<string>;
+  /** The enemy's attack called off, and then over, the win at hand (src/rules/frontCallOff.ts): each said once. */
+  isCalledOff: boolean; isOver: boolean;
 }
 
 /** Fleet asset `id` as the radio names it, by what watcher `w` saw of it. */

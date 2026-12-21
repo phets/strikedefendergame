@@ -42,6 +42,8 @@ function stemOf(e: RadioEventLike, missionId: string): { speaker: string; event:
     case 'waveIn': return { speaker: 'controller', event: 'wave', stem: `wave-${missionId}` };
     case 'aaSpotted': { const ev = e.kind === 'sa9' ? 'aaSa9' : 'aaShilka'; return { speaker: 'controller', event: ev, stem: ev }; }
     case 'landed': return { speaker: 'controller', event: 'landing', stem: 'landing' };
+    case 'calledOff': return { speaker: 'controller', event: 'calledOff', stem: 'calledOff' };
+    case 'attackOver': return { speaker: 'controller', event: 'attackOver', stem: `attackOver-${missionId}` };
     case 'underAttack': case 'positionLost': return { speaker: 'controller', event: e.is, stem: `${e.is}-${placeKeyOf(str('at'))}` };
     case 'starAtRisk': {
       const star = str('star');

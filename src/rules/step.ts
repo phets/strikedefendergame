@@ -33,7 +33,8 @@ export function stepBattle(s: Battle, b: Balance): void {
   s.time += STEP;
   // A front mission in acts: the next act begins when it is due (src/rules/front.ts).
   if (s.front) changeAct(s, b);
-  if (!isLost(s) && s.time >= s.nextColumn) {
+  // (None once the enemy's attack is called off: src/rules/frontCallOff.ts.)
+  if (!isLost(s) && s.time >= s.nextColumn && s.front?.calledOffAt === undefined) {
     // Its entry's route, or that route's detour once its bridge is down (src/rules/bridges.ts, waveRouteOf).
     const route = waveRouteOf(s), types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
     // It queues behind the last vehicle still on its road (convoy spacing: a column never comes on into another; the

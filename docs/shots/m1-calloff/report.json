@@ -1,0 +1,100 @@
+{
+  "shots": [
+    {
+      "name": "1-before",
+      "t": 180.2400000000055,
+      "calledOffAt": null,
+      "turned": 0,
+      "onRoads": 20,
+      "paused": false,
+      "kills": 9,
+      "camera": {
+        "at": {
+          "x": 700,
+          "y": -3800
+        },
+        "dist": 2300
+      }
+    },
+    {
+      "name": "2-called-off",
+      "t": 227.1800000000095,
+      "calledOffAt": 226.60000000004212,
+      "turned": 20,
+      "onRoads": 20,
+      "paused": false,
+      "kills": 11,
+      "camera": {
+        "at": {
+          "x": 700,
+          "y": -3800
+        },
+        "dist": 2300
+      }
+    },
+    {
+      "name": "3-turned-close",
+      "t": 238.8400000000105,
+      "calledOffAt": 226.60000000004212,
+      "turned": 19,
+      "onRoads": 19,
+      "paused": false,
+      "kills": 12,
+      "camera": {
+        "at": {
+          "x": -310.9242068787318,
+          "y": -3915.9
+        },
+        "dist": 500
+      }
+    },
+    {
+      "name": "4-driving-off",
+      "t": 256.9800000000119,
+      "calledOffAt": 226.60000000004212,
+      "turned": 16,
+      "onRoads": 16,
+      "paused": false,
+      "kills": 12,
+      "camera": {
+        "at": {
+          "x": 700,
+          "y": -3800
+        },
+        "dist": 2300
+      }
+    },
+    {
+      "name": "5-roads-emptying",
+      "t": 286.7800000000102,
+      "calledOffAt": 226.60000000004212,
+      "turned": 14,
+      "onRoads": 14,
+      "paused": false,
+      "kills": 13,
+      "camera": {
+        "at": {
+          "x": 700,
+          "y": -3800
+        },
+        "dist": 2300
+      }
+    }
+  ],
+  "log": [
+    {
+      "calledOffAt": 226.60000000004212
+    },
+    {
+      "end": {
+        "t": 374.8600000000052,
+        "calledOffAt": 226.60000000004212,
+        "turned": 3,
+        "onRoads": 3,
+        "paused": true,
+        "kills": 20
+      }
+    }
+  ],
+  "errors": []
+}

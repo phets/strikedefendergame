@@ -65,7 +65,8 @@ async function main() {
   const o = argsOf(process.argv.slice(2));
   const clips = JSON.parse(readFileSync(join(ROOT, 'src/audio/voices/manifest.json'), 'utf8')).clips;
   const todo = todoOf(clips).filter(c => !o.only || c.speaker === o.only || c.file.includes(`-${o.only}-`));
-  const left = todo.filter(c => !existsSync(join(o.out, c.file)));
+  // (A placeholder, the owner's own recording, is made again over his: lines.mjs.)
+  const left = todo.filter(c => c.placeholder || !existsSync(join(o.out, c.file)));
   const chars = left.reduce((s, c) => s + (c.say ?? c.text).length, 0);
   if (o.dry) {
     for (const c of left) console.log(`${c.file}  [${voiceOf(c).name}]  ${c.say ?? c.text}`);
