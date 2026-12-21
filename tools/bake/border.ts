@@ -134,7 +134,7 @@ export function eased(line: readonly P[], ease: number): P[] {
     const a = line[i - 1]!, b = line[i]!, n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP));
     for (let j = 1; j <= n; j++) pts.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]);
   }
-  const k = Math.round(ease / STEP / 2), out = pts.map((p, i): P => {
+  const k = Math.round(ease / STEP / 2), out = pts.map((_, i): P => {
     const r = Math.min(k, i, pts.length - 1 - i);
     let x = 0, y = 0;
     for (let j = i - r; j <= i + r; j++) { x += pts[j]![0]; y += pts[j]![1]; }
