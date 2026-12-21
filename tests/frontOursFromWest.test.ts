@@ -15,7 +15,7 @@ import { roadGraph } from '../src/rules/roadGraph';
 import { startMission } from '../src/rules/mission';
 import { stepBattle } from '../src/rules/step';
 import { onOurRoad } from '../src/rules/frontArrive';
-import { depthOf, frameOf } from '../src/rules/frontFrame';
+import { acrossOf, depthOf, frameOf, leftOf, onStretch } from '../src/rules/frontFrame';
 import { makeArea, type AreaFile, type River } from '../src/area/area';
 import { MISSIONS } from '../src/missions';
 
@@ -49,9 +49,9 @@ function platoonStart(id: string) {
 
 describe('our platoons come from our own side', () => {
   it.each(['geisa-hold', 'geisa-nw', 'geisa-south', 'geisa-town'])('%s: start on their road behind our line', id => {
-    const { f, depth } = platoonStart(id);
-    const at = f.ours.at;
-    expect(depth).toBeLessThan(Math.min(...(Array.isArray(at) ? at : [at])) - f.join.leave);
+    // (Behind the line of the stretch it starts on: GEISA SOUTH's line follows the road, its stretches not level.)
+    const { f, depth, at } = platoonStart(id), q = frameOf(f), k = Math.max(0, Math.min(f.stretches - 1, Math.floor((acrossOf(f, q, at.x, at.y) - leftOf(f, 0)) / f.width)));
+    expect(depth).toBeLessThan(onStretch(f.ours.at, k) - f.join.leave);
   });
 
   it.each(['geisa-hold', 'geisa-nw'])('%s: start west of the border', id => {
