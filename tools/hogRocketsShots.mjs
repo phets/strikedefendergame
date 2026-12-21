@@ -14,6 +14,8 @@ import { join } from 'node:path';
 import { AWAKE_FLAGS, launchBrowser, startVite } from './lib/lookPage.mjs';
 
 const out = process.argv[2], at = Number(process.argv[3] ?? 70);
+/** The camera's distance over the enemy's line, m. */
+const DIST = 700;
 if (!out) throw new Error('hogRocketsShots: node tools/hogRocketsShots.mjs <out folder> [at]');
 /** The saves: a progress with nothing bought, and with the HOG's path A bought to its second node. */
 const SAVES = {
@@ -36,14 +38,18 @@ try {
     await page.keyboard.press('Space');
     await page.evaluate(() => { window.__strike.setMoney(9999); window.__strike.pickType('hog'); });
     await page.waitForTimeout(600);
-    const line = await page.evaluate(() => {
-      const pts = window.__strike.lineOnScreen();
-      return pts.length ? { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length } : null;
-    });
-    const p = line ?? { x: 800, y: 450 };
-    await page.mouse.move(p.x - 120, p.y + 30, { steps: 4 });
+    // (Close over the enemy's line: its middle tank, the camera DIST m off, the call drawn across its middle.)
+    const p = await page.evaluate(d => {
+      const t = window.__strike.front()?.tanks.filter(q => q.side === 'theirs') ?? [], mx = t.reduce((a, q) => a + q.x, 0) / t.length, my = t.reduce((a, q) => a + q.y, 0) / t.length;
+      const mid = t.reduce((a, q) => (Math.hypot(q.x - mx, q.y - my) < Math.hypot(a.x - mx, a.y - my) ? q : a));
+      window.__strike.lookAtPoint(mid.x, mid.y, d);
+      return { x: mid.x, y: mid.y };
+    }, DIST);
+    await page.waitForTimeout(800);
+    const q = await page.evaluate(({ x, y }) => window.__strike.screenOf(x, y), p) ?? { x: 800, y: 450 };
+    await page.mouse.move(q.x - 220, q.y + 40, { steps: 4 });
     await page.mouse.down();
-    await page.mouse.move(p.x + 120, p.y - 30, { steps: 20 });
+    await page.mouse.move(q.x + 220, q.y - 40, { steps: 20 });
     await page.waitForTimeout(600);
     await page.screenshot({ path: join(dir, 'aim.png') });
     await page.mouse.up();
