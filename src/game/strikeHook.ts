@@ -25,6 +25,8 @@ import { FALL_S } from './egress';
 import type { HudCue } from './hudCues';
 import { hoverReachOf } from '../ui/hoverReach';
 import { drawCensus } from '../render/core/drawCensus';
+import { listEntriesUsed } from '../render/marks/markUpload';
+import { LIST_ROW, LIST_ROWS } from '../render/marks/markLayout';
 import { walkCensus } from '../render/core/walkCensus';
 import { setSkipEmpty } from '../render/core/rendererInternals';
 import { pileBatchMs, pileLodStats, pileProbe, pileSpots, setPileBatch, setPileLod } from '../render/destruction/settledBatch';
@@ -156,6 +158,7 @@ export function createStrikeHook(ctx: BattleCtx, parts: HookParts): StrikeHook {
       if (d) for (let k = 0; k < d.length; k += 20) { if (!d[k] && !d[k + 2] && !d[k + 3]) continue; n[d[k]!] = (n[d[k]!] ?? 0) + 1; }
       return n;
     },
+    marksUse() { const m = view.marks; return m ? { left: m.left(), listUsed: listEntriesUsed(m.gpu), listRoom: LIST_ROW * LIST_ROWS } : null; },
     buyNow(id) { const a = table.assets.find(q => q.id === id); if (!a) return false; battle.arriving.push({ asset: a, at: battle.time }); return true; },
     breakPush: () => { const w = table.waves, f = battle.front; if (!w || !f) return; for (const v of battle.vehicles) if (v.hp > 0 && ((v.wave >= 0 && v.along >= 0 && !v.isTurned && isPush(w, v.wave)) || (v.at && v.stretch !== undefined && f.flow[v.stretch]! < 0))) v.hp = 0; },
     calledOffAt: () => battle.front?.calledOffAt ?? null,
